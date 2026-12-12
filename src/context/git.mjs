@@ -1,0 +1,153 @@
+import { execFile } from 'node:child_process';
+import { lstat, readdir } from 'node:fs/promises';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import { boundedText, redact, safeLabel, safeRelative, scopedPath } from './safety.mjs';
+
+const exec = promisify(execFile);
+const refName = /^(?:[a-f0-9]{7,64}|[A-Za-z0-9_][A-Za-z0-9_./-]{0,179})$/i;
+const regularMode = /^(?:100[0-7]{3}|000000)$/;
+
+function validRef(ref) {
+  return typeof ref === 'string' && refName.test(ref) && !ref.includes('..') &&
+    !ref.split('/').some(part => !part || part.startsWith('.') || part.endsWith('.') || part.endsWith('.lock'));
+}
+
+function gitEnvironment() {
+  const environment = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^git_/i.test(key)));
+  return { ...environment, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_TERMINAL_PROMPT: '0', GIT_NO_LAZY_FETCH: '1', GIT_NO_REPLACE_OBJECTS: '1', GIT_OPTIONAL_LOCKS: '0' };
+}
+
+async function runGit(directory, arguments_, maxBuffer = 512 * 1024) {
+  const { stdout } = await exec('git', [
+    '--no-pager', '--literal-pathspecs', `--git-dir=${directory}`, '-c', 'core.bare=true', '-c', 'core.fsmonitor=false',
+    '-c', 'core.hooksPath=', '-c', 'core.attributesFile=', '-c', 'diff.submodule=short', ...arguments_,
+  ], { cwd: path.dirname(directory), env: gitEnvironment(), timeout: 5000, maxBuffer, windowsHide: true });
+  return stdout;
+}
+
+async function verifyGitStorage(directory) {
+  const pending = ['refs', 'objects', 'info'].map(name => path.join(directory, name));
+  let entriesSeen = 0;
+  while (pending.length) {
+    const current = pending.pop();
+    const entries = await readdir(current, { withFileTypes: true }).catch(error => {
+      if (error.code === 'ENOENT') return [];
+      throw error;
+    });
+    entriesSeen += entries.length;
+    if (entriesSeen > 100_000) throw new Error('git-metadata-limit');
+    for (const entry of entries) {
+      if (entry.isDirectory()) pending.push(path.join(current, entry.name));
+      else if (!entry.isFile()) throw new Error('unsupported-git-storage');
+    }
+  }
+}
+
+async function verifyGitDirectory(root, relative) {
+  const gitPath = [relative === '.' ? '' : relative, '.git'].filter(Boolean).join('/');
+  const directory = await scopedPath(root, gitPath);
+  if (!(await lstat(directory)).isDirectory()) throw new Error('unsupported-git-directory');
+  const configPath = await scopedPath(root, `${gitPath}/config`);
+  const config = await boundedText(configPath, 64 * 1024);
+  if (/^\uFEFF?\s*\[\s*(?:include|includeif|extensions)(?=[\s".\]])/im.test(config) ||
+      /^\s*(?:worktree|promisor)\s*=/im.test(config)) throw new Error('unsupported-git-configuration');
+  for (const entry of ['HEAD', 'objects', 'objects/info', 'refs', 'info', 'packed-refs', 'shallow', 'commondir', 'objects/info/alternates']) {
+    try {
+      await scopedPath(root, `${gitPath}/${entry}`);
+      if (entry === 'commondir' || entry.endsWith('/alternates')) throw new Error('external-git-storage');
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
+  await verifyGitStorage(directory);
+  return directory;
+}
+
+function area(repository, name) {
+  const normalized = value => value.toLowerCase().split(/[/. _-]+/);
+  const fileParts = normalized(name);
+  const repoParts = normalized(repository);
+  for (const parts of [fileParts, repoParts]) {
+    if (parts.some(part => ['frontend', 'ui', 'client', 'web', 'browser', 'mobile'].includes(part))) return 'frontend';
+    if (parts.some(part => ['backend', 'api', 'server', 'service', 'services', 'database', 'db', 'migrations'].includes(part))) return 'backend';
+  }
+  if (/\.(?:jsx|tsx|vue|svelte|css|scss|html)$/i.test(name)) return 'frontend';
+  return 'unknown';
+}
+
+function rawFiles(raw) {
+  const fields = raw.split('\0');
+  const result = [];
+  for (let index = 0; index + 1 < fields.length; index += 2) {
+    const modes = /^:(\d{6}) (\d{6}) [a-f0-9]+ [a-f0-9]+ ([AMDT])$/.exec(fields[index]);
+    const file = fields[index + 1];
+    if (!modes || file.includes('\\') || safeRelative(file) !== file ||
+      !regularMode.test(modes[1]) || !regularMode.test(modes[2])) continue;
+    result.push({ file, status: modes[3] });
+  }
+  return { files: result, excluded: Math.floor((fields.length - 1) / 2) - result.length };
+}
+
+function parseHunks(patch) {
+  const hunks = [];
+  for (const section of redact(patch).split(/(?=^@@ )/m).slice(1, 7)) {
+    const lines = section.trimEnd().split('\n');
+    const match = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(lines.shift());
+    if (!match) continue;
+    const text = lines.slice(0, 18).map(line => line.slice(0, 400)).join('\n');
+    hunks.push({ oldStart: Number(match[1]), newStart: Number(match[2]), text });
+  }
+  return hunks;
+}
+
+export async function gitEvidence(root, repositories, relevance, gaps) {
+  const changes = [];
+  const provenance = [];
+  if (!Array.isArray(repositories)) return { changes, provenance };
+  if (repositories.length > 4) gaps.push({ code: 'repository-limit' });
+  for (const repo of repositories.slice(0, 4)) {
+    const relative = safeRelative(repo?.path, { dot: true });
+    if (!relative || !validRef(repo.base) || !validRef(repo.head)) {
+      gaps.push({ code: 'invalid-git-scope' });
+      continue;
+    }
+    const label = safeLabel(repo.name, 80) || relative;
+    try {
+      const directory = await verifyGitDirectory(root, relative);
+      const hashes = await Promise.all([repo.base, repo.head].map(async ref =>
+        (await runGit(directory, ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`], 1024)).trim()));
+      if (hashes.some(hash => !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(hash))) throw new Error('invalid-commit');
+      const [base, head] = hashes;
+      const options = ['diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--no-color', '--ignore-submodules=all'];
+      const raw = await runGit(directory, [...options, '--raw', '--diff-filter=AMDT', '-z', base, head, '--']);
+      const { files, excluded } = rawFiles(raw);
+      if (excluded) gaps.push({ code: 'git-paths-omitted', source: label });
+      if (files.length > 20) gaps.push({ code: 'git-change-limit', source: label });
+      const selected = files.sort((left, right) => relevance(right.file) - relevance(left.file)).slice(0, 20);
+      provenance.push({ repository: label, path: relative, base, head });
+      for (let index = 0; index < selected.length; index += 4) {
+        const batch = await Promise.all(selected.slice(index, index + 4).map(async ({ file, status }) => {
+          const source = relative === '.' ? file : `${relative}/${file}`;
+          const change = { repository: label, source, layer: area(label, file), status, hunks: [] };
+          try {
+            const patch = await runGit(directory, [...options, '--no-function-context', '--unified=2', base, head, '--', file], 128 * 1024);
+            change.hunks = parseHunks(patch);
+            if (patch.includes('Binary files ')) gaps.push({ code: 'binary-change', source });
+            if ((patch.match(/^@@ /gm)?.length ?? 0) > change.hunks.length || /^.{401}/m.test(patch)) {
+              gaps.push({ code: 'git-hunks-clipped', source });
+            }
+          } catch {
+            gaps.push({ code: 'git-patch-unavailable', source });
+          }
+          return change;
+        }));
+        changes.push(...batch);
+      }
+    } catch {
+      gaps.push({ code: 'git-unavailable', source: label });
+    }
+  }
+  return { changes, provenance };
+}

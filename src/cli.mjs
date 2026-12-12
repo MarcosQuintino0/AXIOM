@@ -1,0 +1,54 @@
+#!/usr/bin/env node
+import {readFileSync, writeFileSync} from 'node:fs'
+import {resolve,join} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {withRun,read,requireThat} from './core/store.mjs'
+import {experiment,close,policy,verified} from './modules/investigation.mjs'
+import {html} from './modules/report.mjs'
+
+const base=fileURLToPath(new URL('../',import.meta.url))
+const getText=p=>readFileSync(join(base,p),'utf8')
+const body=(file)=>file?read(resolve(file)):JSON.parse(readFileSync(0,'utf8').replace(/^\uFEFF/,''))
+export async function main(root,[cmd,arg,n]){
+  if(cmd==='skill') return getText('skills/qa-investigar/SKILL.md')
+  if(cmd==='help'||!cmd) return getText('skills/qa-investigar/references/protocolo.md')
+  if(cmd==='actions') return getText('docs/experiments.md')
+  return withRun(root,cmd,async ctx=>{
+    const {mission:m,state:s,dir}=ctx
+    const budget=policy(m)
+    if(cmd==='mission') return {...m,budget}
+    if(cmd==='status')return s
+    if(cmd==='context'){
+      s.contextCalls++
+      const {buildContext}=await import('./context/index.mjs')
+      const zoho=process.env.QA_ZOHO_CONFIG?read(process.env.QA_ZOHO_CONFIG):undefined
+      return buildContext({mission:m,root,query:arg||m.prompt,limit:Math.min(24000,Math.max(500,Number(n)||7000)),cacheDir:join(dir,'cache'),zoho})
+    }
+    if(cmd==='run'||cmd==='replay'){
+      const {runExperiment}=await import('./tools/browser.mjs')
+      return experiment(ctx,cmd==='run'?body(arg):{replay:arg},runExperiment)
+    }
+    if(cmd==='evidence'){
+      const run=s.runs.find(r=>r.id===arg)
+      requireThat(run,'ID desconhecido')
+      return verified(dir,run,n==='plan'?'plan':'result')
+    }
+    if(cmd==='close'){
+      const report=close(ctx,body(arg))
+      writeFileSync(join(dir,'report.html'),html(report))
+      return {id:s.id,report:join(dir,'report.html'),findings:report.findings.length,executions:report.executions}
+    }
+    throw Error('Comando desconhecido. Use help.')
+  })
+}
+export async function cli(root,args){
+  try{
+    const result=await main(root,args)
+    console.log(typeof result==='string'?result:JSON.stringify(result))
+  } catch(e){console.error(JSON.stringify({error:e.message}));process.exitCode=1}
+}
+if(resolve(process.argv[1]||'')===fileURLToPath(import.meta.url)){
+  const argv=process.argv.slice(2)
+  const root=argv[0]==='--root'?resolve(argv.splice(0,2)[1]):process.cwd()
+  await cli(root,argv)
+}

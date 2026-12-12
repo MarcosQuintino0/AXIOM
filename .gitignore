@@ -1,0 +1,10 @@
+node_modules/
+.qa/
+artifacts/
+results/
+*.zip
+.env*
+!.env.example
+*.log
+**/storageState.json
+coverage/
