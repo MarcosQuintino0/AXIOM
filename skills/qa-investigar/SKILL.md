@@ -9,6 +9,12 @@ Use o comando QA fornecido pelo operador (ou `node src/cli.mjs --root PASTA`). L
 
 ## Estratégia
 
+Em `brief` use a missão e as referências já recebidas. Comece pela regra, faça uma leitura dirigida dos fontes listados e distribua o tempo pelos riscos independentes. Para cada risco procure uma condição que deve funcionar e outra que possa contradizer a regra. Se um resultado interromper o plano, retome as verificações que ficaram depois dele. Encerre quando as hipóteses de alto impacto estiverem resolvidas e os limites restantes declarados. Não é necessário gastar toda a cota.
+
+Antes de escrever uma sequência longa, confirme os controles em uma observação curta. Uma ação ou espera para um elemento exige um alvo único. Use um contêiner estável para restringir o seletor quando existirem repetições. Confira o nome acessível, o tipo real do campo e o estado que comprova o fim da operação. Prefira uma mudança persistida ou um elemento exclusivo do próximo estado a um aviso transitório. Uma lista de textos requer `all:true`.
+
+Economize contexto com `read` nos trechos relevantes, `column` para identificar linhas e asserções sobre valores salvos. Se a fonte de referência vier da própria aplicação, confira uma amostra com cálculo ou regra independente. Evite fixar valores copiados da primeira resposta. Registre as dependências de dados para permitir a repetição em outra instância.
+
 Separe incoerências da massa preexistente de efeitos que a aplicação produz. Se uma anomalia já existia, tente criar um registro de controle e percorrer a jornada. Sem regra de integridade histórica ou reprodução da origem, descreva a incerteza em limitations em vez de atribuir a divergência ao produto.
 
 No modo `brief`, missão e referências já estão na resposta. Confira uma vez qual é o formato real dos dados antes de criar a asserção. Para tabelas prefira `cells` ou identifique a célula por coluna. Teste a mesma comparação num exemplo conhecido. Se a verificação também acusar erro no controle, descarte essa asserção e reavalie a observação por outra via. Separe falha de formato de discrepância de negócio.
