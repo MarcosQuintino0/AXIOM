@@ -2,7 +2,12 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { withRun, read, requireThat } from './core/store.mjs'
+import { withRun, read, requireThat, save } from './core/store.mjs'
+import { plan, schedule, account } from './modules/planning.mjs'
+import { dispatch } from './modules/dispatch.mjs'
+import { snapshot, watch } from './modules/dashboard.mjs'
+import { release } from './modules/release.mjs'
+import { remember, recall } from './modules/library.mjs'
 import { experiment, close, policy, verified } from './modules/investigation.mjs'
 import { html } from './modules/report.mjs'
 import { handoff, review, exportKnowledge } from './modules/review.mjs'
@@ -14,12 +19,53 @@ const getText = (p) => readFileSync(join(base, p), 'utf8')
 const body = (file) =>
   file ? read(resolve(file)) : JSON.parse(readFileSync(0, 'utf8').replace(/^\uFEFF/, ''))
 export async function main(root, [cmd, arg, n]) {
+  if (cmd === '--version') return 'V'+read(join(base,'package.json')).version
   if (cmd === 'skill') return getText('skills/qa-investigar/SKILL.md')
   if (cmd === 'help' || !cmd) return getText('skills/qa-investigar/references/protocolo.md')
   if (cmd === 'actions') return getText('docs/experiments.md')
   return withRun(root, cmd, async (ctx) => {
     const { mission: m, state: s, dir } = ctx
     const budget = policy(m)
+    if (cmd === 'dashboard') return snapshot(ctx)
+    if (cmd === 'watch') return watch(root).then(({url})=>url)
+    if (cmd === 'remember') return remember(ctx,body(arg))
+    if (cmd === 'recall') return recall(ctx,arg)
+    if (cmd === 'usage') return account(ctx,body(arg))
+    if (cmd === 'release') return release(ctx,arg?body(arg):{})
+    if (cmd === 'suite') {
+      const {suite}=await import('./modules/suite.mjs')
+      return suite(ctx,arg?body(arg):{})
+    }
+    if (['bug','retest','automate'].includes(cmd)) {
+      const {lifecycle}=await import('./modules/lifecycle.mjs')
+      return lifecycle(ctx,cmd,arg,n?body(n):{})
+    }
+    if (cmd === 'plan') return plan(ctx,body(arg))
+    if (cmd === 'next') return schedule(ctx)
+    if (cmd === 'dispatch') {
+      const {runExperiment}=await import('./tools/browser.mjs')
+      return dispatch(ctx,body(arg),runExperiment)
+    }
+    if (cmd === 'impact') {
+      requireThat(!s.closed,'Relato fechado')
+      const {impact}=await import('./context/impact.mjs')
+      const result=await impact(ctx,arg??m.prompt)
+      save(join(dir,'impact.json'),result)
+      const {changes,risks,gaps,provenance}=result
+      s.analysis={changes:changes.map(({id,source,repository,status,layer})=>({id,source,repository,status,layer})),
+        risks:risks.map(({id,title,priority,reason,changes,confidence})=>({id,title,priority,reason,changes,confidence})),
+        gaps,provenance:{repositories:provenance.repositories}}
+      s.contextCalls++
+      if(m.output!=='compact')return result
+      const labels=new Map(result.nodes.map(node=>[node.id,node.label]))
+      return {...s.analysis,risks:s.analysis.risks.slice(0,16),changes:s.analysis.changes.slice(0,20),
+        risksTotal:risks.length,changesTotal:changes.length,
+        evidence:risks.slice(0,10).map(r=>({id:r.id,source:r.evidence?.[0]?.source,line:r.evidence?.[0]?.line})),
+        paths:result.impactPaths.slice(0,6).map(path=>({
+          from:changes.find(c=>c.id===path.change)?.source,to:labels.get(path.target),
+          confidence:path.confidence,depth:path.edges.length
+        }))}
+    }
     if (cmd === 'mission') return { ...m, budget }
     if (cmd === 'brief')
       return [
@@ -58,7 +104,12 @@ export async function main(root, [cmd, arg, n]) {
     if (cmd === 'run' || cmd === 'replay') {
       const { runExperiment } = await import('./tools/browser.mjs')
       const result = await experiment(ctx, cmd === 'run' ? body(arg) : { replay: arg }, runExperiment)
-      return m.output === 'compact' ? concise(result) : result
+      const output=m.output === 'compact' ? concise(result) : result
+      if(s.candidates?.length){
+        const {next,left}=schedule(ctx)
+        output.guidance={next:next?.id,action:next?.action,left}
+      }
+      return output
     }
     if (cmd === 'evidence') {
       const run = s.runs.find((r) => r.id === arg)

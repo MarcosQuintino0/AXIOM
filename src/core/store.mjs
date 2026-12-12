@@ -4,6 +4,7 @@ import {
   writeFileSync,
   mkdirSync,
   unlinkSync,
+  linkSync,
   renameSync,
   appendFileSync,
 } from 'node:fs'
@@ -33,7 +34,10 @@ export async function withRun(root, command, action) {
       if (e.code === 'ESRCH') unlinkSync(lock)
     }
   }
-  writeFileSync(lock, JSON.stringify({ pid: process.pid }), { flag: 'wx' })
+  // Publish the entire PID atomically so a crash cannot leave an empty lock.
+  const claim=lock+'.'+randomUUID()
+  writeFileSync(claim, JSON.stringify({ pid: process.pid }), { flag: 'wx' })
+  try { linkSync(claim,lock) } finally { unlinkSync(claim) }
   const begin = Date.now()
   let state, err
   try {

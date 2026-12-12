@@ -1,27 +1,22 @@
 import { join } from 'node:path'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { digest, now, read, save, requireThat as check } from '../core/store.mjs'
+import { schedule, validatePlan } from './planning.mjs'
+import { databaseReader } from './database.mjs'
 
-export function policy(m) {
-  const u = new URL(m.url)
-  check(
-    ['http:', 'https:'].includes(u.protocol) &&
-      ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname) &&
-      !u.username &&
-      !u.password,
-    'Somente aplicação local autorizada',
-  )
-  check(['ticket', 'explore'].includes(m.mode) && m.prompt?.trim(), 'Modo ou missão inválidos')
-  check(
-    m.environment === 'lab' && m.authorized === true,
-    'Defina environment=lab e authorized=true em uma missão local autorizada',
-  )
-  const { maxRuns = 12, maxSteps = 150, maxMinutes = 20 } = m.budget ?? {}
-  for (const n of [maxRuns, maxSteps, maxMinutes])
-    check(Number.isSafeInteger(n) && n > 0, 'Orçamento inválido')
-  return { maxRuns, maxSteps, maxMinutes }
-}
+import { policy } from '../core/policy.mjs'
+export { policy }
+
 const hasText = (v) => typeof v === 'string' && !!v.trim()
+function checksProduct(plan,index) {
+  const step=plan.steps[index-1]
+  if(step?.action!=='assert')return false
+  const ref=value=>value && typeof value.ref==='string' &&
+    Object.keys(value).every(k=>['ref','path','column','aggregate'].includes(k)) &&
+    plan.steps.slice(0,index-1).some(s=>s.saveAs===value.ref && s.action!=='assert')
+  const dom=step.actual?.target && Object.keys(step.actual).every(k=>['target','property'].includes(k))
+  return Boolean(dom || ref(step.actual)||ref(step.expected))
+}
 function requireStrings(obj, keys) {
   for (const k of keys) check(hasText(obj[k]), 'Campo obrigatório: ' + k)
 }
@@ -38,6 +33,7 @@ export async function experiment(ctx, input, runner) {
     plan = verified(dir, origin, 'plan')
   }
   check(Array.isArray(plan.steps) && plan.steps.length > 0, 'Informe steps')
+  const risks=validatePlan(ctx,plan)
   check(
     s.runs.reduce((n, r) => n + r.steps, 0) + plan.steps.length <= limit.maxSteps,
     'Limite de ações excedido',
@@ -61,6 +57,7 @@ export async function experiment(ctx, input, runner) {
     steps: plan.steps.length,
     replayOf: origin?.id,
     statement: plan.hypothesis,
+    risks,
     status: 'interrupted',
   }
   const outDir = join(dir, id)
@@ -75,13 +72,17 @@ export async function experiment(ctx, input, runner) {
   flush()
   let result
   try {
-    result = await runner({ url: m.url, steps: plan.steps, outDir, timeoutMs: Math.min(45000, remaining) })
+    result = await runner({ url: m.url, steps: plan.steps, outDir, timeoutMs: Math.min(45000, remaining), databaseReader: databaseReader(ctx) })
   } catch (error) {
     result = { status: 'error', message: error.message }
   }
   store('result', result)
   run.status = result.status
+  const directFailure=result.status==='failed' && checksProduct(plan,result.error?.step)
+  run.checked=directFailure || (result.status==='passed' && Boolean(result.observations?.some(o=>o.action==='assert'&&checksProduct(plan,o.step))))
+  if(directFailure)run.failureKey=digest(JSON.stringify([plan.steps.slice(0,result.error.step),result.error.actual,result.error.expected]))
   run.finished = now()
+  flush()
   return { id, ...result, remainingRuns: limit.maxRuns - s.runs.length }
 }
 export function verified(dir, run, type) {
@@ -103,7 +104,9 @@ export function close(ctx, input) {
       'Indique execução com hipótese e observação válida',
     )
     verified(dir, r, 'result')
-    verified(dir, r, 'plan')
+    const plan=verified(dir, r, 'plan')
+    check(plan.steps.some((step,i)=>['text','snapshot','api','download','cells','database','geometry','controls'].includes(step.action)||checksProduct(plan,i+1)),
+      'Relato sem observação do produto')
     const repeat = s.runs.find((x) => x.id === f.replay && x.replayOf === r.id)
     if (f.replay) {
       check(repeat?.resultHash && repeat.status === r.status, 'Replay incompatível')
@@ -138,6 +141,7 @@ export function close(ctx, input) {
     started: s.opened,
     closed: now(),
     summary: input.summary,
+    coverage: schedule(ctx).cases,
     limitations: input.limitations,
     discarded: input.discarded,
     findings,

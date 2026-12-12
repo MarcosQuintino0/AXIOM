@@ -1,6 +1,6 @@
 # QA Intelligence
 
-**V0.0.1** · [Avaliação cega da investigação de pedidos](docs/pedidos.md)
+**V0.0.1** na main · [Avaliação cega de pedidos](docs/pedidos.md) · [Novidades em develop](docs/plataforma.md)
 
 Plataforma modular de engenharia de qualidade. A primeira entrega investiga defeitos funcionais em uma aplicação local autorizada, a partir de um chamado, uma mudança ou uma tela. A IA do cliente interpreta a missão e escreve experimentos. Node e Playwright executam os passos, limitam o escopo e persistem os resultados.
 
@@ -41,10 +41,14 @@ O comando close cria .qa/report.html e .qa/report.json. Resultados, planos, logs
 
 ## Mais informações
 
+- [Planejamento, orçamento, painel e notas de versão](docs/plataforma.md)
+- [Análise de impacto](docs/impacto.md)
+- [Chamados, reteste e automação permanente](docs/ciclo.md)
+
 - [Resultados e limitações do piloto](docs/pilot.md)
 - [Arquitetura e limites](docs/architecture.md)
 - [Entrada e saída dos comandos](skills/qa-investigar/references/protocolo.md)
 - [Linguagem dos experimentos](docs/experiments.md)
 - [Git local, indexação e adaptador Zoho Sprints](docs/context.md)
 
-O laboratório, gabaritos, dados de produto e campanhas ficam em diretórios independentes. Os testes deste repositório usam somente exemplos genéricos. Geração de automação de regressão, abertura externa de chamados e release notes permanecem como módulos futuros.
+O laboratório, gabaritos, dados de produto e campanhas ficam em diretórios independentes. Os testes deste repositório usam somente exemplos genéricos. Chamados e notas de versão ficam locais. A integração completa com o Zoho foi adiada.

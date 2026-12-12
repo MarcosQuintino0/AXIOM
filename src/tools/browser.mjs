@@ -6,13 +6,18 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { isDeepStrictEqual, stripVTControlCharacters } from 'node:util'
+import { createNetworkControls } from './network-controls.mjs'
 
 const responseLimit = 256 * 1024
 const snapshotLimit = 12_000
 const logLimit = 80
 const redirectStatuses = new Set([301, 302, 303, 307, 308])
 const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]'])
-const valueActions = new Set(['api', 'assert', 'download', 'select', 'snapshot', 'text', 'cells', 'controls'])
+const valueActions = new Set([
+  'api', 'assert', 'database', 'download', 'select', 'snapshot', 'text', 'cells', 'controls', 'geometry', 'networkWait',
+])
+const sessionNames = new Set(['primary', 'secondary'])
+const sessionOptions = ['timezoneId', 'time', 'width', 'height']
 
 class AssertionFailure extends Error {
   constructor(operator, actual, expected) {
@@ -54,6 +59,36 @@ async function lookupLoopback({ hostname }) {
 function requiredString(value, field) {
   if (typeof value !== 'string' || !value.length) throw new Error(`${field} must be a non-empty string`)
   return value
+}
+
+function viewportSize({ width, height }) {
+  if ([width, height].some((value) => !Number.isInteger(value) || value < 1 || value > 4096)) {
+    throw new Error('Viewport width and height must be integers between 1 and 4096')
+  }
+  return { width, height }
+}
+
+function clockTime(time) {
+  if (
+    typeof time !== 'string' ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(time) ||
+    !Number.isFinite(Date.parse(time))
+  ) {
+    throw new Error('time must be an ISO 8601 date-time with Z or a numeric UTC offset')
+  }
+  return new Date(time)
+}
+
+async function withinTime(operation, timeout) {
+  const timer = new AbortController()
+  const expiry = delay(timeout, undefined, { signal: timer.signal }).then(() => {
+    throw new Error('Execution time budget exhausted')
+  })
+  try {
+    return await Promise.race([operation, expiry])
+  } finally {
+    timer.abort()
+  }
 }
 
 function locatorFor(page, target) {
@@ -179,6 +214,46 @@ function savedValue(operand, saved) {
   return value
 }
 
+function apiBody(value, saved) {
+  const resolved = savedValue(value, saved)
+  if (resolved !== value) return resolved
+  if (Array.isArray(value)) return value.map((item) => apiBody(item, saved))
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, apiBody(item, saved)]))
+  }
+  return value
+}
+
+function apiUrl(step, base, saved) {
+  const url = localUrl(step.url, base)
+  if (step.pathSegments !== undefined) {
+    if (!Array.isArray(step.pathSegments) || !step.pathSegments.length) {
+      throw new Error('api.pathSegments must be a non-empty array')
+    }
+    const segments = step.pathSegments.map((operand) => {
+      const value = savedValue(operand, saved)
+      if (!(typeof value === 'string' || Number.isSafeInteger(value)) || ['', '.', '..'].includes(value)) {
+        throw new Error('API path segments must be non-empty strings or safe integers and cannot be . or ..')
+      }
+      return encodeURIComponent(value)
+    })
+    url.pathname = `${url.pathname.replace(/\/$/, '')}/${segments.join('/')}`
+  }
+  if (step.query !== undefined) {
+    if (!step.query || typeof step.query !== 'object' || Array.isArray(step.query)) {
+      throw new Error('api.query must be an object')
+    }
+    for (const [key, operand] of Object.entries(step.query)) {
+      const value = savedValue(operand, saved)
+      if (!['string', 'boolean'].includes(typeof value) && !Number.isFinite(value)) {
+        throw new Error('API query values must be strings, booleans, or finite numbers')
+      }
+      url.searchParams.set(key, value)
+    }
+  }
+  return localUrl(url.href, base)
+}
+
 async function locatorValue(locator, property, timeout) {
   switch (property) {
     case 'visible':
@@ -196,6 +271,38 @@ async function locatorValue(locator, property, timeout) {
     default:
       throw new Error(`Unknown target property: ${property}`)
   }
+}
+
+async function readGeometry(locator, timeout) {
+  return locator.evaluate((node) => {
+    const { x, y, width, height, left, right, top, bottom } = node.getBoundingClientRect()
+    const { clientWidth, clientHeight, scrollWidth, scrollHeight } = node
+    const viewport = { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }
+    const outside = {
+      x: left < 0 || right > viewport.width,
+      y: top < 0 || bottom > viewport.height,
+    }
+    const clipped = { x: false, y: false }
+    const clips = (overflow) => ['hidden', 'clip', 'auto', 'scroll'].includes(overflow)
+    for (let parent = node.parentElement; parent && parent !== document.documentElement; parent = parent.parentElement) {
+      const style = getComputedStyle(parent)
+      if (style.display === 'contents' || style.display === 'inline') continue
+      const bounds = parent.getBoundingClientRect()
+      const parentLeft = bounds.left + parent.clientLeft
+      const parentTop = bounds.top + parent.clientTop
+      clipped.x ||= clips(style.overflowX) && (left < parentLeft || right > parentLeft + parent.clientWidth)
+      clipped.y ||= clips(style.overflowY) && (top < parentTop || bottom > parentTop + parent.clientHeight)
+    }
+    return {
+      viewport,
+      rect: { x, y, width, height },
+      client: { width: clientWidth, height: clientHeight },
+      scroll: { width: scrollWidth, height: scrollHeight },
+      overflow: { x: Math.max(0, scrollWidth - clientWidth), y: Math.max(0, scrollHeight - clientHeight) },
+      outside,
+      clipped,
+    }
+  }, undefined, { timeout })
 }
 
 function parseCsv(source) {
@@ -267,12 +374,33 @@ async function readApi(context, step, url, timeout) {
   }
 }
 
-async function runStep(step, { page, context, base, saved, directory, index, timeout }) {
+async function runStep(step, { page, context, network, base, saved, directory, index, timeout, databaseReader }) {
   const action = requiredString(step?.action, 'action')
   const target = () => locatorFor(page, step.target)
   switch (action) {
     case 'snapshot':
       return snapshot(page, base, timeout)
+    case 'clock':
+      await page.clock.setFixedTime(clockTime(step.time))
+      return
+    case 'viewport':
+      await page.setViewportSize(viewportSize(step))
+      return
+    case 'offline':
+      if (typeof step.enabled !== 'boolean') throw new Error('offline.enabled must be a boolean')
+      await context.setOffline(step.enabled)
+      network.setOffline(step.enabled)
+      return
+    case 'geometry':
+      return readGeometry(step.target === undefined ? page.locator('html') : target(), timeout)
+    case 'network':
+      network.arm(step)
+      return
+    case 'networkWait':
+      return network.wait(step, timeout)
+    case 'networkRelease':
+      network.release(step.rule)
+      return
     case 'navigate': {
       const url = localUrl(step.url, new URL(page.url()))
       localUrl(url.href, base)
@@ -372,8 +500,18 @@ async function runStep(step, { page, context, base, saved, directory, index, tim
       if (!compare(actual, expected)) throw new AssertionFailure(step.operator, actual, expected)
       return { operator: step.operator, actual, expected }
     }
-    case 'api':
-      return readApi(context, step, localUrl(step.url, base), timeout)
+    case 'api': {
+      if (step.resolveRefs !== undefined && typeof step.resolveRefs !== 'boolean') {
+        throw new Error('api.resolveRefs must be a boolean')
+      }
+      const request = step.resolveRefs && Object.hasOwn(step, 'body')
+        ? { ...step, body: apiBody(step.body, saved) }
+        : step
+      return readApi(context, request, apiUrl(step, base, saved), timeout)
+    }
+    case 'database':
+      if (typeof databaseReader !== 'function') throw new Error('Leitura de banco não autorizada')
+      return databaseReader(step)
     case 'download': {
       if (!['text','csv'].includes(step.format ?? 'csv')) throw Error('Unknown download format')
       const started = performance.now()
@@ -464,9 +602,10 @@ async function originProxy(base, localLookup, log) {
     incoming.pipe(upstream)
   })
 
-  const port = Number(base.port || 443)
+  // Playwright's separate HTTP client also uses CONNECT for HTTP origins.
+  const port = Number(base.port || (base.protocol === 'https:' ? 443 : 80))
   server.on('connect', (request, downstream, head) => {
-    if (base.protocol !== 'https:' || request.url !== `${base.hostname}:${port}`) {
+    if (request.url !== `${base.hostname}:${port}`) {
       log('blocked-request', request.url)
       downstream.destroy()
       return
@@ -488,7 +627,7 @@ async function originProxy(base, localLookup, log) {
   return server
 }
 
-async function installNetworkPolicy(context, base, log) {
+async function installNetworkPolicy(context, base, log, network) {
   await context.routeWebSocket('**/*', async (socket) => {
     log('blocked-websocket', logLocation(socket.url()))
     await socket.close({ code: 1008 })
@@ -502,22 +641,34 @@ async function installNetworkPolicy(context, base, log) {
       await route.abort('blockedbyclient')
       return
     }
-    await route.continue()
+    if (!(await network.intercept(route))) await route.continue()
   })
 }
 
+function allowsResponseRedirect(response, url, base, log) {
+  const location = response.headers().location
+  if (!redirectStatuses.has(response.status()) || !location) return true
+  try {
+    localUrl(new URL(location, url).href, base)
+    return true
+  } catch {
+    log('blocked-redirect', logLocation(url.href))
+    return false
+  }
+}
+
 /** Runs a serializable, declarative experiment against one loopback origin. */
-export async function runExperiment({ url, steps = [], outDir, timeoutMs = 30_000 } = {}) {
+export async function runExperiment({ url, steps = [], outDir, timeoutMs = 30_000, databaseReader } = {}) {
   const started = performance.now()
   const observations = []
   const artifacts = {}
   const logs = []
+  const sessions = new Map()
   let droppedLogs = 0
   let browser
-  let context
-  let traceStarted = false
+  let requestClient
   let proxy
-  let page
+  let active
   let base
   let directory
   let stage = { step: 0, action: 'setup' }
@@ -537,6 +688,43 @@ export async function runExperiment({ url, steps = [], outDir, timeoutMs = 30_00
     return milliseconds
   }
 
+  async function openSession(name, config = {}) {
+    const viewport = config.width !== undefined || config.height !== undefined ? viewportSize(config) : undefined
+    const timezoneId = config.timezoneId === undefined ? undefined : requiredString(config.timezoneId, 'timezoneId')
+    const time = config.time === undefined ? undefined : clockTime(config.time)
+    const sessionLog = (type, message) => log(type, name === 'primary' ? message : `[${name}] ${message}`)
+    const network = createNetworkControls({
+      resolveUrl: (url) => localUrl(url, base),
+      remaining,
+      log: sessionLog,
+      canRedirect: (response, url) => allowsResponseRedirect(response, url, base, sessionLog),
+      // Response cookies must reach Chromium through the delayed route, not through the fetching client.
+      openRequestClient: () => requestClient.newContext({
+        proxy: { server: `http://127.0.0.1:${proxy.address().port}` },
+        ignoreHTTPSErrors: true,
+      }),
+    })
+    const session = { name, network }
+    active = session
+    sessions.set(name, session)
+    session.context = await browser.newContext({
+      acceptDownloads: true,
+      serviceWorkers: 'block',
+      ignoreHTTPSErrors: true,
+      timezoneId,
+      viewport,
+    })
+    await installNetworkPolicy(session.context, base, sessionLog, network)
+    await session.context.tracing.start({ screenshots: true, snapshots: true })
+    session.traceStarted = true
+    const page = await session.context.newPage()
+    session.page = page
+    page.on('console', (message) => sessionLog(`console-${message.type()}`, message.text()))
+    page.on('pageerror', (error) => sessionLog('page-error', error.message))
+    if (time) await page.clock.setFixedTime(time)
+    await page.goto(base.href, { waitUntil: 'domcontentloaded', timeout: Math.min(remaining(), 4500) })
+  }
+
   try {
     if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120_000)
       throw new Error('timeoutMs must be between 1 and 120000')
@@ -546,7 +734,8 @@ export async function runExperiment({ url, steps = [], outDir, timeoutMs = 30_00
     const localLookup = await lookupLoopback(base)
     directory = outDir ? resolve(outDir) : await mkdtemp(join(tmpdir(), 'qa-experiment-'))
     await mkdir(directory, { recursive: true })
-    const { chromium } = await import('playwright')
+    const { chromium, request } = await import('playwright')
+    requestClient = request
     proxy = await originProxy(base, localLookup, log)
     browser = await chromium.launch({
       headless: true,
@@ -559,25 +748,20 @@ export async function runExperiment({ url, steps = [], outDir, timeoutMs = 30_00
         '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
       ],
     })
-    context = await browser.newContext({
-      acceptDownloads: true,
-      serviceWorkers: 'block',
-      ignoreHTTPSErrors: true,
-    })
-    await installNetworkPolicy(context, base, log)
-    await context.tracing.start({ screenshots: true, snapshots: true })
-    traceStarted = true
-    page = await context.newPage()
-    page.on('console', (message) => log(`console-${message.type()}`, message.text()))
-    page.on('pageerror', (error) => log('page-error', error.message))
-    stage = { step: 0, action: 'open' }
-    stageStarted = performance.now()
-    await page.goto(base.href, { waitUntil: 'domcontentloaded', timeout: Math.min(remaining(), 4500) })
+    const explicitPrimary = steps[0]?.action === 'session' && steps[0].name === 'primary'
+    if (!explicitPrimary) {
+      stage = { step: 0, action: 'open' }
+      stageStarted = performance.now()
+      await withinTime(openSession('primary'), Math.min(remaining(), 4500))
+    }
 
     const saved = new Map()
     for (const [offset, step] of steps.entries()) {
       const index = offset + 1
-      stage = { step: index, action: step?.action ?? '(missing)' }
+      const action = step?.action ?? '(missing)'
+      const name = action === 'session' ? step.name : active?.name
+      stage = { step: index, action }
+      if (action === 'session' || sessions.size > 1) stage.session = name
       stageStarted = performance.now()
       if (step?.saveAs !== undefined) {
         requiredString(step.saveAs, 'saveAs')
@@ -585,7 +769,23 @@ export async function runExperiment({ url, steps = [], outDir, timeoutMs = 30_00
         if (!valueActions.has(step.action)) throw new Error('This action produces no value to save')
       }
       const timeout = Math.min(remaining(), 4500)
-      const value = await runStep(step, { page, context, base, saved, directory, index, timeout })
+      let value
+      if (action === 'session') {
+        if (!sessionNames.has(name)) throw new Error('session.name must be primary or secondary')
+        if (sessions.has(name)) {
+          if (sessionOptions.some((option) => Object.hasOwn(step, option))) {
+            throw new Error('Session options are only available when opening a session')
+          }
+          active = sessions.get(name)
+        } else {
+          await withinTime(openSession(name, step), timeout)
+        }
+      } else {
+        value = await withinTime(
+          runStep(step, { ...active, base, saved, directory, index, timeout, databaseReader }),
+          timeout,
+        )
+      }
       if (step.saveAs !== undefined) saved.set(step.saveAs, value)
       observations.push({
         ...stage,
@@ -593,11 +793,14 @@ export async function runExperiment({ url, steps = [], outDir, timeoutMs = 30_00
         value,
         saveAs: step.saveAs,
       })
-      localUrl(page.url(), base)
+      localUrl(active.page.url(), base)
     }
     stage = { step: steps.length + 1, action: 'final-snapshot' }
+    if (sessions.size > 1) stage.session = active.name
     stageStarted = performance.now()
-    finalSnapshot = await snapshot(page, base, Math.min(remaining(), 4500))
+    for (const { network } of sessions.values()) network.verifyCompleted()
+    const timeout = Math.min(remaining(), 4500)
+    finalSnapshot = await withinTime(snapshot(active.page, base, timeout), timeout)
   } catch (cause) {
     status = cause instanceof AssertionFailure ? 'failed' : 'error'
     error = {
@@ -614,23 +817,30 @@ export async function runExperiment({ url, steps = [], outDir, timeoutMs = 30_00
         log('evidence-error', `${name}: ${cause.message}`)
       }
     }
-    if (page && !page.isClosed()) {
+    for (const { network } of sessions.values()) network.dispose()
+    const finalPage = active?.page
+    if (finalPage && !finalPage.isClosed()) {
       if (!finalSnapshot)
         await evidence('final-snapshot', async () => {
-          finalSnapshot = await snapshot(page, base, 1000)
+          finalSnapshot = await withinTime(snapshot(finalPage, base, 1000), 1000)
         })
       await evidence('screenshot', async () => {
         const path = join(directory, 'screenshot.png')
-        await page.screenshot({ path, timeout: 2000 })
+        await finalPage.screenshot({ path, timeout: 2000 })
         artifacts.screenshot = path
       })
     }
-    if (traceStarted)
-      await evidence('trace', async () => {
-        const path = join(directory, 'trace.zip')
-        await context.tracing.stop({ path })
-        artifacts.trace = path
+    const traces = {}
+    for (const session of sessions.values()) {
+      if (!session.traceStarted) continue
+      await evidence(`trace-${session.name}`, async () => {
+        const path = join(directory, session.name === 'primary' ? 'trace.zip' : 'trace-secondary.zip')
+        await session.context.tracing.stop({ path })
+        traces[session.name] = path
       })
+    }
+    if (traces[active?.name]) artifacts.trace = traces[active.name]
+    if (sessions.size > 1) artifacts.traces = traces
     if (browser) await evidence('browser-close', () => browser.close())
     if (proxy) proxy.close()
     if (directory)

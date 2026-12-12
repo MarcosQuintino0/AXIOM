@@ -9,6 +9,8 @@ Use o comando QA fornecido pelo operador (ou `node src/cli.mjs --root PASTA`). L
 
 ## Estratégia
 
+Ao receber repositórios, execute `impact` e confirme os vínculos importantes com o código. Registre uma lista breve de riscos em `plan` antes das verificações de negócio. Associe os planos a esses riscos, confira `next` se mudar de direção e explique lacunas no fechamento. Um vínculo inferido é uma pista. Se a missão permitir, compare o que é exibido, persistido e retornado pelo serviço. Considere sequências, ações concorrentes, conectividade, horário e tamanhos de tela conforme as características observadas. Para fluxos assíncronos, comprove a ordem dos eventos e o estado final. Use um controle sem interferência.
+
 Se a missão cobrir uma área ampla, organize a investigação pelas responsabilidades funcionais, pelos caminhos de leitura e gravação e pelos efeitos observáveis. Em trabalho distribuído, priorize a área atribuída a você. Mapeie primeiro as regras relevantes e suas implementações. Quando várias regras estiverem envolvidas, reduza os dados a uma variação por vez. Separe as comparações independentes para que uma falha inicial não esconda as seguintes. Use dados de controle neutros e outra via de observação para distinguir problemas diferentes. Preserve uma parte do orçamento para operações ainda não examinadas. Uma divergência anterior não encerra a investigação. Registre apenas divergências verificadas.
 
 Use `controls` no contêiner do formulário para identificar tipo e seletor de campos ambíguos. Reavalie a tela após mudanças de estado. Em erros de leitura, preserve o conteúdo e compare uma amostra mínima em formato original com uma válida. Um erro do analisador é uma pista que precisa de evidência observável.

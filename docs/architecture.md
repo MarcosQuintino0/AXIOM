@@ -14,6 +14,16 @@ flowchart LR
   G --> H[Relato fechado]
   H --> I[Revisão independente]
   I --> J[Conhecimento exportável]
+  C --> K[Impacto e riscos]
+  K --> L[Planos e orçamento]
+  L --> E
+  G --> L
+  I --> N[Chamado local]
+  N --> O[Reteste]
+  O --> P[Regressão permanente]
+  O --> Q[Notas de versão]
+  K --> Q
+  G --> R[Painel]
 ```
 
 ## Contratos e composição
@@ -23,7 +33,7 @@ flowchart LR
 - O módulo de investigação registra hipóteses, situação das execuções, limites e assinaturas SHA-256 dos planos e resultados. É possível retomar o estado a partir de .qa/state.json. Mudar a missão exige novo diretório. Interrupções depois de uma escrita podem deixar dados parciais no servidor. Restaure a massa com o operador do produto.
 - A ferramenta de navegador executa somente a linguagem de passos declarada. Cada invocação abre um Chromium limpo. É possível testar UI, API, CSV e relações entre estados. Uma asserção que falhou difere de um erro técnico. Um passo passado só comprova aquela observação.
 - O módulo de revisão lê o contrato report.json, versão 1. A passagem para o revisor omite a causa sugerida, planos e contexto interno. Uma confirmação com referência externa ao replay é necessária para emitir uma regra. O operador decide se a promove a documentação de um produto. A memória entre campanhas cegas é desativada.
-- Abertura no Zoho, geração de release notes e automação permanente terão módulos próprios. Poderão consumir o item de trabalho, mudanças e relatórios selados sem importar o navegador. Nenhum desses publicadores foi habilitado. Não copie automaticamente um experimento para Cypress.
+- O módulo de ciclo cria o chamado local. O reteste usa as evidências seladas, o validador de regressão compara duas versões e a suíte executa passos declarativos revisados. As notas de versão consultam mudanças e comprovantes de reteste. O painel lê o estado da missão. Veja os [contratos operacionais](plataforma.md). A publicação externa continua desativada.
 
 ## Confiança e limites
 

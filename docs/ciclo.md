@@ -1,0 +1,87 @@
+# Chamados, reteste e regressão
+
+Execute os comandos na raiz da missão ou use `--root PASTA`. A missão precisa autorizar uma aplicação local (`environment: "lab"`, `authorized: true`). As operações preservam o relatório fechado da investigação e registram o ciclo em `.qa/bugs/<achado>/`.
+
+## Chamado local
+
+```powershell
+node src/cli.mjs handoff F1
+node src/cli.mjs review revisao.json
+node src/cli.mjs bug F1
+```
+
+O revisor confirma a divergência após reprodução independente e registra `finding`, `verdict`, `reviewer`, `reason` e `reproduction`. `bug` exige o último veredito `confirmed` para o relatório fechado, confere o SHA-256 dos planos e resultados citados e gera `bug.md` e `bug.json`. Repetir o comando abre o chamado existente. O ciclo bloqueia outro chamado ligado à mesma asserção falha do mesmo experimento. Manifestações em experimentos diferentes exigem deduplicação na revisão. Os arquivos ficam disponíveis para revisão local.
+
+## Reteste na versão corrigida
+
+```powershell
+node src/cli.mjs retest F1 reteste.json
+node src/cli.mjs retest F1
+```
+
+Informe a versão instalada e como restaurou a massa sintética. A URL mantém o caminho, parâmetros e fragmento da missão original. O operador identifica a versão instalada e garante que o servidor indicado corresponda a ela.
+
+```json
+{
+  "url": "http://127.0.0.1:3002/",
+  "version": "v2",
+  "setup": "Restaurar o cenário sintético de registro e conferir que a fila está vazia",
+  "prerequisites": ["E1"]
+}
+```
+
+Quando os passos de reprodução citam execuções preparatórias, informe seus IDs em ordem original. Cada execução precisa ter precedido o defeito e conter uma asserção aprovada. Use preparações seguras para repetir com a massa restaurada. Cada execução inicia um contexto Chromium limpo, portanto a preparação entre execuções depende de estado persistido no servidor. Se o fluxo depender de sessão ou estado do navegador, a reprodução precisa incluí-lo no próprio plano.
+
+O reteste repete os planos registrados e confirma os resultados esperados da preparação. `fixed` exige execução concluída com aprovação da asserção que falhou e o mesmo valor esperado. `still-failing` exige a mesma falha, com a mesma asserção e valores. Erros de abertura, preparo, tempo, seletores ou mudanças na comparação ficam como `retest-inconclusive`. Achados observacionais podem gerar chamados. Para retestá-los por este comando, registre e revise uma reprodução com asserção. Cada tentativa guarda a preparação, os resultados, o critério de comparação e seus hashes na pasta local do chamado.
+
+## Regressão permanente
+
+Parta de uma reprodução mínima que você possa executar de um estado conhecido. Identifique a origem da regra, verifique os seletores e projete ações de preparação e verificações que comprovem a massa. Termine com uma asserção que observe o defeito e mantenha o comparador e o esperado comprovados na investigação. Considere os outros testes da suíte e use identificadores sintéticos ou dados de um ambiente restaurável. Confirme `synthetic` somente após revisar todos os campos e passos.
+
+```json
+{
+  "title": "Mostra o estado salvo ao reabrir",
+  "reviewer": "Equipe de QA",
+  "rationale": "O estado mostrado após reabrir é o resultado da operação de salvar",
+  "fixture": "Restaurar o registro sintético 17 antes da execução",
+  "synthetic": true,
+  "steps": [
+    { "action": "click", "target": { "testId": "save-record" } },
+    { "action": "wait", "target": { "role": "status", "name": "Operação concluída" } },
+    { "action": "reload" },
+    { "action": "assert", "actual": { "target": { "testId": "record-state" } }, "operator": "equals", "expected": "Salvo" }
+  ]
+}
+```
+
+```powershell
+node src/cli.mjs automate F1 regressao.json
+node src/cli.mjs automate F1
+```
+
+Um reteste vigente aprovado libera a validação. Mantenha as duas versões disponíveis em origens locais distintas e restaure a massa de cada uma. Por padrão são usadas as instâncias da investigação e do reteste. Informe `baseline` ou `fixed` com `{ "url": "...", "version": "..." }` para apontar à instância correspondente em outra porta. Use caminhos relativos à origem nos passos, como `/registros/17`. O validador executa a regressão nas duas versões e gera o teste quando a asserção central reproduz a falha original, inclusive seus valores, e o cenário passa na corrigida. Uma validação rejeitada registra os resultados para revisão.
+
+O teste padrão fica em `qa-regressions/f1.test.mjs` na raiz da missão. O campo `output` aceita um caminho relativo livre com extensão `.test.mjs` no projeto. O registro local contém os hashes dos passos e do teste gerado. O teste usa `node:test`, recebe `QA_BASE_URL` e executa os passos pelo pacote `qa-intelligence/regression`. Em outro projeto, instale o pacote local e o Chromium do Playwright antes de rodar:
+
+```powershell
+npm install --save-dev C:\QA-inteligence
+npx playwright install chromium
+$env:QA_BASE_URL = 'http://127.0.0.1:3002/'
+node --test qa-regressions/f1.test.mjs
+```
+
+Use massa sintética também no ambiente. O pacote rejeita padrões reconhecíveis de dados pessoais e segredos nos passos e no texto da regressão. Capturas, traces e resultados gravados em `.qa/` podem conter o estado completo da aplicação e ficam na pasta local de evidências.
+
+## Integridade e seleção
+
+Se o experimento original ler o banco, o reteste requer databasePath para o banco corrigido dentro da pasta da missão, com as mesmas permissões de leitura. Uma regressão permanente não pode depender dessa consulta privilegiada. Prepare uma reprodução pelas interfaces do produto antes de gerar o teste.
+
+A comparação central preserva os seletores, operador, projeções e ações de origem de observações salvas. Usar outro seletor com os mesmos valores reprova a validação. Uma mudança de seletor exige verificar novamente a reprodução. O revisor continua responsável por conferir a preparação e o vínculo funcional com o defeito.
+
+O comando suite lista as regressões elegíveis da missão por afinidade textual com as mudanças. A ordem ajuda a escolher testes, sem provar o impacto. Para executar use suite arquivo.json com uma seleção explícita.
+
+```json
+{"execute":true,"synthetic":true,"version":"v3","url":"http://127.0.0.1:3003/","findings":["F1"]}
+```
+
+O executor verifica evidências e o arquivo gerado, reproduz o plano declarativo e registra cada resultado em .qa/suites. Um reteste interrompido ou uma revisão revogada retira o teste da seleção. Use massa isolada por teste quando houver mutações.

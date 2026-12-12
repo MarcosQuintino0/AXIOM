@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { readFileSync, existsSync } from 'node:fs'
 import { digest, read, requireThat as check, save, now } from '../core/store.mjs'
 
-function sealed({ dir, state }) {
+export function sealed({ dir, state }) {
   const p = join(dir, 'report.json')
   check(state.closed && digest(readFileSync(p)) === state.reportHash, 'Relato aberto ou alterado')
   return read(p)
