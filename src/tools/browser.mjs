@@ -14,6 +14,7 @@ const logLimit = 80
 const redirectStatuses = new Set([301, 302, 303, 307, 308])
 const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]'])
 const valueActions = new Set([
+  'formAudit',
   'api', 'assert', 'database', 'download', 'select', 'snapshot', 'text', 'cells', 'controls', 'geometry', 'networkWait', 'inspect',
 ])
 const sessionNames = new Set(['primary', 'secondary'])
@@ -162,6 +163,35 @@ const comparators = new Map(
     lessThan: (actual, expected) => compareNumbers(actual, expected, (a, b) => a < b),
   }),
 )
+
+// Re-evaluate only pure comparisons of previously captured observations. A
+// skipped click, live locator or new request must never be simulated here.
+export function inspectPending(plan,result) {
+  if(result.status!=='failed'||result.error?.action!=='assert'||result.unsettledNetwork?.length)return []
+  const saved=new Map()
+  for(const o of result.observations??[]){
+    const original=plan.steps[o.step-1]
+    if(o.step>=result.error.step||!o.saveAs||original?.saveAs!==o.saveAs||o.action!==original.action||
+      o.action==='assert'||o.value===undefined)continue
+    if(saved.has(o.saveAs))return []
+    saved.set(o.saveAs,o.value)
+  }
+  const rows=[]
+  for(let i=result.error.step;i<plan.steps.length;i++){
+    const item=plan.steps[i]
+    if(item.action!=='assert')break
+    const compare=comparators.get(item.operator)
+    if(!compare||!Object.hasOwn(item,'actual')||!Object.hasOwn(item,'expected')||
+      item.actual?.target||item.saveAs)continue
+    try{
+      const actual=savedValue(item.actual,saved),expected=savedValue(item.expected,saved)
+      if(actual===item.actual&&expected===item.expected)continue
+      rows.push({step:i+1,operator:item.operator,pass:compare(actual,expected),
+        refs:[item.actual,item.expected].filter(x=>x&&saved.has(x.ref)).map(x=>x.ref)})
+    }catch{ /* Missing or non-comparable data must stay pending. */ }
+  }
+  return rows
+}
 
 function compareNumbers(actual, expected, predicate) {
   if (!Number.isFinite(actual) || !Number.isFinite(expected))
@@ -391,6 +421,10 @@ async function runStep(step, { page, context, network, base, saved, directory, i
       await context.setOffline(step.enabled)
       network.setOffline(step.enabled)
       return
+    case 'formAudit': {
+      const {formAudit}=await import('./form-audit.mjs')
+      return formAudit(step.target?target():page.locator('body'),timeout)
+    }
     case 'inspect': {
       const {inspect}=await import('./inspect.mjs')
       return inspect(target(),timeout)

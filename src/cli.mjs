@@ -90,6 +90,10 @@ export async function main(root, [cmd, arg, n]) {
     }
     if (cmd === 'plan') return plan(ctx,body(arg))
     if (cmd === 'next') return schedule(ctx)
+    if (cmd === 'map' || cmd === 'critic') {
+      const { coverageMap, critic } = await import('./modules/coverage.mjs')
+      return cmd === 'map' ? coverageMap(ctx, body(arg)) : critic(ctx)
+    }
     if (cmd === 'dispatch') {
       const {runExperiment}=await import('./tools/browser.mjs')
       return dispatch(ctx,body(arg),runExperiment)

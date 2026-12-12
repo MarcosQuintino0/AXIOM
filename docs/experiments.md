@@ -20,6 +20,7 @@ Cada objeto tem um `action`. Ações com `target` aceitam uma string CSS ou um o
 | `viewport` | `width`, `height` em pixels CSS, entre 1 e 4.096 | — |
 | `geometry` | `target` opcional para um elemento único, padrão `html` | `{viewport,rect,client,scroll,overflow,outside,clipped}` |
 | `inspect` | `target` único | Visibilidade, foco, índice de tabulação, contraste estimado, dimensões, fonte, recorte e acesso ao centro pelo ponteiro. |
+| `formAudit` | `target` opcional | Examina até 60 elementos visíveis ou ocultos na ordem do DOM e sugere sinais de contraste, teclado, recorte e obstrução em elementos ativos. Confira `truncated`. Reproduza com inspect ou uma ação real antes de relatar. |
 | `offline` | `enabled` booleano | — |
 | `network` | `rule`, `url` exata, `effect` (`hold`, `delay` ou `abort`), `ms` para `delay` | — |
 | `networkWait` | `rule`, `state` (`matched`, `holding` ou `completed`, padrão `completed`) | `{rule,url,method,effect,state,status}`. `status` é disponibilizado após resposta HTTP |

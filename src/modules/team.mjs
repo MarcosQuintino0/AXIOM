@@ -2,6 +2,7 @@ import { digest, now, requireThat as check } from '../core/store.mjs'
 import { safeLabel } from '../context/safety.mjs'
 import { remaining, schedule, account } from './planning.mjs'
 import { assertionGaps, experiment, verified } from './investigation.mjs'
+import { inspectPending } from '../tools/browser.mjs'
 
 const specialties = [
   ['concorrência',/concorr|simult|ass[ií]ncron|sess[oã]|fila|race|reenvio/],
@@ -22,11 +23,14 @@ export function evidenceSummary(ctx,id) {
   const run=ctx.state.runs.find(r=>r.id===id)
   check(run?.resultHash,'Execução incompleta ou ausente')
   const result=verified(ctx.dir,run,'result')
+  const plan=verified(ctx.dir,run,'plan')
+  const offline=inspectPending(plan,result)
   const assertions=result.observations?.filter(o=>o.action==='assert')??[]
   const err=result.error
   const fields=(result.observations??[]).filter(o=>o.action!=='assert'&&o.value!==undefined)
   return {id,status:run.status,risks:run.risks,hypothesis:note(run.statement),
-    ...assertionGaps(verified(ctx.dir,run,'plan'),result),
+    ...assertionGaps(plan,result),
+    ...(offline.length?{offline}:{ }),
     verifiedAssertions:assertions.length,steps:fields.map(o=>[o.step,o.saveAs??o.action]),
     failure:err?{step:err.step,action:err.action,operator:err.operator,message:note(err.message),
       actual:note(JSON.stringify(err.actual)),expected:note(JSON.stringify(err.expected))}:note(result.message)||undefined,

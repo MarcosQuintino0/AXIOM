@@ -8,7 +8,7 @@ import { policy } from '../core/policy.mjs'
 export { policy }
 
 const hasText = (v) => typeof v === 'string' && !!v.trim()
-function checksProduct(plan,index) {
+export function checksProduct(plan,index) {
   const step=plan.steps[index-1]
   if(step?.action!=='assert')return false
   const ref=value=>value && typeof value.ref==='string' &&

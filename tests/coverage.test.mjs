@@ -1,0 +1,174 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { read, save, withRun } from '../src/core/store.mjs'
+import { main } from '../src/cli.mjs'
+import { coverageCounts } from '../src/modules/coverage.mjs'
+import { experiment } from '../src/modules/investigation.mjs'
+
+const cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url))
+import { combinations } from '../src/modules/combinations.mjs'
+
+test('matriz prioriza interações, respeita exclusões e não promove projeções a evidências', t => {
+  const { send } = fixture(t)
+  const matrix = { factors: { a: ['1','2'], b: ['1','2'], c: ['1','2'] },
+    exclude: [{ a:'1', b:'2' }], tried: [{ a:'1', b:'1', c:'1' }], limit: 1 }
+  const first = send('map', { matrix })
+  assert.equal(first.combinations, 6)
+  assert.equal(first.feasiblePairs, 11)
+  assert.equal(first.declaredPairs, 3)
+  assert.equal(first.projectedPairs, 6)
+  assert.equal(first.suggestions.length, 1)
+  assert.equal(send('map', {}).counts.verified, 0)
+  const full = combinations({ ...matrix, limit: 10 })
+  assert.equal(full.projectedPairs, 11)
+  assert.ok(full.suggestions.every(({values:v}) => !(v.a === '1' && v.b === '2')))
+  const tried = [...matrix.tried, ...full.suggestions.map(s => s.values)]
+  assert.deepEqual(combinations({ ...matrix, tried }).suggestions, [])
+  assert.throws(() => combinations({ ...matrix, tried: [{a:'1', b:'2', c:'2'}] }))
+  assert.throws(() => combinations({ ...matrix, tried: [{a:'1'}] }))
+  assert.throws(() => combinations({ ...matrix, limit:0 }))
+  assert.throws(() => combinations({ factors:{a:['x','x'], b:['y','z']} }))
+})
+
+test('os pares projetados correspondem às combinações concretas em seis fatores', () => {
+  const keys = [...'abcdef']
+  const factors = Object.fromEntries(keys.map(k => [k, [...'123']]))
+  const { suggestions, projectedPairs, feasiblePairs } = combinations({ factors, limit: 30 })
+  const seen = new Set()
+  for (const { values } of suggestions) for (const k of keys) for (const j of keys) {
+    if (k < j) seen.add(k + values[k] + j + values[j])
+  }
+  assert.equal(feasiblePairs, 135)
+  assert.equal(projectedPairs, seen.size)
+  assert.equal(projectedPairs, feasiblePairs)
+  assert.ok(suggestions.length < 30)
+})
+const statement = {
+  hypothesis: 'O valor salvo é igual à entrada', expected: 'O valor original reaparece na leitura',
+  alternative: 'A tela mostra uma cópia anterior', source: 'guia.md:4',
+}
+const contract = { statement: statement.expected, source: statement.source, priority: 'high' }
+const hypothesis = { statement: statement.hypothesis, alternative: statement.alternative,
+  discriminator: 'Leia após mudar o estado inicial', rules: ['C1'], risks: ['R1'] }
+const assertValue = { action: 'assert', operator: 'equals', actual: { target: 'output' }, expected: 'novo' }
+
+function fixture(t, budget = {}, url = 'http://127.0.0.1:3211') {
+  const root = mkdtempSync(join(tmpdir(), 'qa-coverage-'))
+  t.after(() => rmSync(root, { force: true, recursive: true }))
+  const send = (command, body) => JSON.parse(execFileSync(process.execPath, [cli, '--root', root, command], {
+    input: body === undefined ? undefined : '\uFEFF' + JSON.stringify(body), encoding: 'utf8',
+  }))
+  const run = (steps, response, risks = ['R1']) => withRun(root, 'run', ctx =>
+    experiment(ctx, { ...statement, steps, risks }, async () => response))
+  save(join(root, 'mission.json'), {
+    environment: 'lab', authorized: true, mode: 'explore', prompt: 'Verificar gravação e histórico',
+    url, budget,
+  })
+  send('plan', { auto: false, risks: [
+    { title: 'Gravação', reason: 'A alteração precisa sobreviver a uma nova leitura', priority: 'high' },
+    { title: 'Histórico', reason: 'A versão anterior alimenta outras operações', priority: 'medium' },
+  ] })
+  return { root, send, run }
+}
+
+test('map via stdin e critic distinguem planejamento, divergência, bloqueio e risco não testado', async t => {
+  const { root, send, run } = fixture(t, { maxRuns: 1 })
+  const declared = send('map', { rules: [contract], hypotheses: [hypothesis], decisions: [
+    { subject: 'C1', action: 'approve', reason: 'O guia da versão exige persistência', considered: ['R2'] },
+  ] })
+  assert.deepEqual(declared.added, { rules: ['C1'], hypotheses: ['Q1'], decisions: ['D1'], links: [] })
+  assert.equal(declared.counts.approved, 1)
+  assert.equal(declared.counts.attempted, 0)
+
+  await run([{ action: 'snapshot' }, assertValue, assertValue], {
+    status: 'failed', observations: [{ step: 1, action: 'snapshot', value: {} }],
+    error: { step: 2, action: 'assert', actual: 'anterior', expected: 'novo' },
+  })
+  assert.deepEqual((await main(root, ['digest', 'E1'])).uncheckedAssertions, [3])
+  assert.equal(send('map', {}).counts.verified, 0)
+  const linked = send('map', { links: [
+    { rule: 'C1', hypothesis: 'Q1', run: 'E1', role: 'challenge', assertions: [2, 3], condition: 'Leitura após alteração' },
+  ] })
+  assert.equal(linked.counts.verified, 1)
+  assert.equal(linked.counts.divergent, 1)
+  const review = send('critic')
+  assert.equal(review.throughRun, 'E1')
+  assert.equal(review.next, null)
+  assert.equal(review.totals['untested-risk'], 1)
+  assert.equal(review.totals['missing-contrast'], 1)
+  assert.deepEqual(review.priorities.find(gap => gap.kind === 'unreached-assertions').assertions, [3])
+  const view = send('map', {})
+  assert.deepEqual(view.links[0].checked, [{ step: 2, outcome: 'failed' }])
+  assert.deepEqual(view.links[0].unchecked, [3])
+  assert.deepEqual(view.reviews[0], review)
+  assert.deepEqual(await withRun(root, 'measure', coverageCounts), view.counts)
+})
+
+test('controles e variações exigem resultados válidos de planos distintos', async t => {
+  const { send, run } = fixture(t)
+  const passed = { status: 'passed', observations: [{ step: 1, action: 'assert' }, { step: 2, action: 'assert' }] }
+  const literal = { action: 'assert', operator: 'equals', actual: 1, expected: 1 }
+  await run([literal, assertValue], passed)
+  send('map', { rules: [{ ...contract, status: 'approved', reason: 'Guia da versão' }],
+    hypotheses: [{ run: 'E1', rules: ['C1'], discriminator: hypothesis.discriminator }], links: [
+      { rule: 'C1', hypothesis: 'Q1', run: 'E1', role: 'control', assertions: [1], condition: 'Valor conhecido' },
+    ] })
+  assert.equal(send('map', {}).counts.verified, 0)
+  await run([literal, assertValue], passed)
+  send('map', { links: [
+    { rule: 'C1', hypothesis: 'Q1', run: 'E2', role: 'control', assertions: [2], condition: 'Entrada válida conhecida' },
+    { rule: 'C1', hypothesis: 'Q1', run: 'E1', role: 'challenge', assertions: [2], condition: 'Repete o mesmo plano' },
+  ] })
+  assert.equal(send('map', {}).counts.verified, 1)
+  assert.equal(send('map', {}).counts.contrasted, 0)
+  await run([literal, { ...assertValue, expected: 'outro' }], passed)
+  const result = send('map', { links: [
+    { rule: 'C1', hypothesis: 'Q1', run: 'E3', role: 'challenge', assertions: [2], condition: 'Segunda classe de entrada' },
+  ] })
+  assert.equal(result.counts.contrasted, 1)
+  assert.equal(send('critic').totals['missing-contrast'], undefined)
+})
+
+test('vínculos inválidos são descartados sem gravar parcialmente e a evidência adulterada é recusada', async t => {
+  const { root, run } = fixture(t)
+  const request = join(root, 'map.json')
+  await run([{ action: 'snapshot' }, assertValue], { status: 'passed', observations: [{ step: 2, action: 'assert' }] })
+  const entry = { rule: 'C1', hypothesis: 'Q1', run: 'E1', role: 'control', assertions: [1], condition: 'Entrada conhecida' }
+  save(request, { rules: [contract], hypotheses: [hypothesis], links: [entry] })
+  await assert.rejects(main(root, ['map', request]), /passos de asserção/)
+  assert.equal(read(join(root, '.qa', 'state.json')).coverage, undefined)
+  save(request, { rules: [contract], hypotheses: [hypothesis], links: [{ ...entry, assertions: [2] }] })
+  await main(root, ['map', request])
+  assert.equal(read(join(root, '.qa', 'state.json')).coverage.links[0].id, 'L1')
+  save(join(root, '.qa', 'E1', 'result.json'), { status: 'passed' })
+  await assert.rejects(main(root, ['critic']), /Evidência alterada: E1/)
+})
+
+test('verifica uma regra com a asserção registrada por run no navegador', async t => {
+  const server = createServer((_, response) => {
+    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+    response.end('<!doctype html><title>Pedido</title><output>novo</output>')
+  }).listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve())))
+  const { root, send } = fixture(t, {}, 'http://127.0.0.1:' + server.address().port)
+  send('map', { rules: [{ ...contract, status: 'approved', reason: 'Guia da versão' }], hypotheses: [hypothesis] })
+  const request = join(root, 'run.json')
+  save(request, { ...statement, risks: ['R1'], steps: [assertValue] })
+  const result = await main(root, ['run', request])
+  assert.equal(result.status, 'passed')
+  assert.equal((await main(root, ['digest', result.id])).verifiedAssertions, 1)
+  send('map', { links: [
+    { rule: 'C1', hypothesis: 'Q1', run: result.id, role: 'control', assertions: [1], condition: 'Valor conhecido na interface' },
+  ] })
+  assert.equal(send('critic').counts.verified, 1)
+  const orient = await main(root, ['orient'])
+  for (const example of ['plan {', 'map {', 'run {', 'close {']) assert.ok(orient.includes(example))
+})

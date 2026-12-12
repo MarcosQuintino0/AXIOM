@@ -56,6 +56,8 @@ O comando `node examples/validated-cycle.mjs` cria uma missão temporária e ver
 ### Referências
 
 - [Planejamento, orçamento, painel e notas de versão](docs/plataforma.md)
+- [Validação V4 e limites de generalização](docs/validacao-v4.md)
+- [Mapa de regras, combinações e revisão de evidências](docs/cobertura.md)
 - [Validação V3 e 15 missões cegas](docs/validacao-v3.md)
 - [Resultados das seis investigações cegas](docs/validacao-v2.md)
 - [Análise de impacto](docs/impacto.md)
