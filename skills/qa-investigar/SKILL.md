@@ -9,6 +9,8 @@ Use o comando QA fornecido pelo operador (ou `node src/cli.mjs --root PASTA`). L
 
 ## Estratégia
 
+Se a missão cobrir uma área ampla, organize a investigação pelas responsabilidades funcionais, pelos caminhos de leitura e gravação e pelos efeitos observáveis. Em trabalho distribuído, priorize a área atribuída a você. Mapeie primeiro as regras relevantes e suas implementações. Quando várias regras estiverem envolvidas, reduza os dados a uma variação por vez. Separe as comparações independentes para que uma falha inicial não esconda as seguintes. Use dados de controle neutros e outra via de observação para distinguir problemas diferentes. Preserve uma parte do orçamento para operações ainda não examinadas. Uma divergência anterior não encerra a investigação. Registre apenas divergências verificadas.
+
 Use `controls` no contêiner do formulário para identificar tipo e seletor de campos ambíguos. Reavalie a tela após mudanças de estado. Em erros de leitura, preserve o conteúdo e compare uma amostra mínima em formato original com uma válida. Um erro do analisador é uma pista que precisa de evidência observável.
 
 Em `brief` use a missão e as referências já recebidas. Comece pela regra, faça uma leitura dirigida dos fontes listados e distribua o tempo pelos riscos independentes. Para cada risco procure uma condição que deve funcionar e outra que possa contradizer a regra. Se um resultado interromper o plano, retome as verificações que ficaram depois dele. Encerre quando as hipóteses de alto impacto estiverem resolvidas e os limites restantes declarados. Não é necessário gastar toda a cota.
@@ -30,4 +32,4 @@ Escolha um experimento curto que possa partir da massa inicial. Quando uma etapa
 5. Uma pista nova pode mudar o próximo experimento. Reduza a reprodução até o menor conjunto de passos que conserve o efeito. Teste a alternativa, repita com `replay` se seguro e confira os dois resultados. Repetição do mesmo teste não equivale a validação independente. Deduplicate manifestações da mesma falha.
 6. Encerre com `close` ao cobrir os riscos relevantes, esgotar o orçamento ou faltar precondição. Não apresente um fluxo não observado como bug. Separe divergências sustentadas de hipóteses descartadas e pendências. Registre limitações mesmo sem descobertas. Mantenha dados sensíveis fora do texto. O operador revisa o relato em ambiente restaurado antes de confirmar.
 
-Consulte [protocolo](references/protocolo.md) para os contratos. Não publique, não crie automação permanente e não modifique o que está testando.
+Consulte [protocolo](references/protocolo.md) para os contratos e [cobertura](references/cobertura.md) ao planejar várias missões ou consolidar as evidências. Não publique, não crie automação permanente e não modifique o que está testando.
