@@ -7,6 +7,7 @@ import { experiment, close, policy, verified } from './modules/investigation.mjs
 import { html } from './modules/report.mjs'
 import { handoff, review, exportKnowledge } from './modules/review.mjs'
 import { concise } from './core/presentation.mjs'
+import { boundedText, redact, safeRelative, scopedPath } from './context/safety.mjs'
 
 const base = fileURLToPath(new URL('../', import.meta.url))
 const getText = (p) => readFileSync(join(base, p), 'utf8')
@@ -31,6 +32,16 @@ export async function main(root, [cmd, arg, n]) {
     if (cmd === 'review') return review(ctx, body(arg))
     if (cmd === 'knowledge') return exportKnowledge(ctx, body(arg))
     if (cmd === 'status') return s
+    if (cmd === 'read') {
+      const file = safeRelative(arg)
+      const start = Number(n ?? 1)
+      requireThat(file && [...(m.documents ?? []), ...(m.sources ?? [])].includes(file), 'Arquivo fora da missão')
+      requireThat(Number.isSafeInteger(start) && start > 0, 'Linha inválida')
+      const text = redact(await boundedText(await scopedPath(root, file), 256 * 1024))
+      const lines = text.replace(/\r\n?/g,'\n').split('\n')
+      s.contextCalls++
+      return lines.slice(start - 1, start + 119).map((line,i) => (start+i)+' '+line).join('\n').slice(0,12000)
+    }
     if (cmd === 'context') {
       s.contextCalls++
       const { buildContext } = await import('./context/index.mjs')

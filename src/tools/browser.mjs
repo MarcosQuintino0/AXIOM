@@ -139,7 +139,7 @@ function savedValue(operand, saved) {
     !operand ||
     typeof operand !== 'object' ||
     !Object.hasOwn(operand, 'ref') ||
-    Object.keys(operand).some((key) => !['ref', 'path'].includes(key))
+    Object.keys(operand).some((key) => !['ref', 'path', 'column', 'aggregate'].includes(key))
   )
     return operand
 
@@ -157,6 +157,24 @@ function savedValue(operand, saved) {
       throw new Error(`Observation path does not exist: ${ref}`)
     }
     value = value[key]
+  }
+  if (Object.hasOwn(operand, 'column')) {
+    const key = operand.column
+    if (!Array.isArray(value) || !(typeof key === 'string' || Number.isSafeInteger(key)))
+      throw Error('column requires an array and a field or index')
+    value = value.map(row => {
+      if (!row || typeof row !== 'object' || !Object.hasOwn(row,key)) throw Error('Missing column')
+      return row[key]
+    })
+  }
+  if (Object.hasOwn(operand,'aggregate')) {
+    if (!Array.isArray(value)) throw Error('aggregate requires an array')
+    if (operand.aggregate === 'count') return value.length
+    if (operand.aggregate !== 'sum' || !value.every(Number.isSafeInteger))
+      throw Error('Expected count or sum of safe integers')
+    const sum = value.reduce((acc,n)=>acc+BigInt(n),0n)
+    if (!Number.isSafeInteger(Number(sum))) throw Error('Sum out of range')
+    return Number(sum)
   }
   return value
 }
@@ -224,6 +242,8 @@ function parseCsv(source) {
 
 async function readApi(context, step, url, timeout) {
   const method = step.method ?? 'GET'
+  const format = step.format ?? 'json'
+  if (!['csv','json'].includes(format)) throw Error('Unknown API format')
   if (!['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(method))
     throw new Error('Unsupported HTTP method')
   if (['GET', 'HEAD'].includes(method) && Object.hasOwn(step, 'body'))
@@ -234,12 +254,13 @@ async function readApi(context, step, url, timeout) {
     data: JSON.stringify(step.body),
     timeout,
     maxRedirects: 0,
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    headers: { Accept: format==='csv'?'text/csv':'application/json', 'Content-Type': 'application/json' },
   })
   try {
     const content = await response.body()
     if (content.length > responseLimit) throw new Error('API response exceeds 256 KiB')
-    return { status: response.status(), body: content.length ? JSON.parse(content.toString('utf8')) : null }
+    const text = content.toString('utf8')
+    return { status: response.status(), body: !content.length ? null : format==='csv'?parseCsv(text):JSON.parse(text) }
   } finally {
     await response.dispose()
   }

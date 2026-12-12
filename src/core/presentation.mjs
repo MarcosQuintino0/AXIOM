@@ -19,7 +19,7 @@ export function concise(result) {
         value:
           size <= 13000
             ? value
-            : { omitted: true, characters: size, read: 'evidence ' + result.id + ' step ' + o.step },
+            : { omitted: true, characters: size, read: 'evidence ' + result.id + ' ' + o.step },
         saveAs: o.saveAs,
       }
     })
@@ -28,7 +28,8 @@ export function concise(result) {
     id: result.id,
     status: result.status,
     observations,
-    finalSnapshot: tree(result.finalSnapshot, 'final'),
+    finalSnapshot: result.observations?.some(o=>o.action==='api') && result.observations.every(o=>['api','assert'].includes(o.action))
+      ? undefined : tree(result.finalSnapshot, 'final'),
     error: result.error ?? result.message,
     logs,
     durationMs: result.durationMs,

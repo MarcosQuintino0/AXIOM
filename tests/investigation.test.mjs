@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { withRun, save } from '../src/core/store.mjs'
 import { policy, experiment, close } from '../src/modules/investigation.mjs'
 import { html } from '../src/modules/report.mjs'
+import { main } from '../src/cli.mjs'
 const m = {
   authorized: true,
   environment: 'lab',
@@ -29,6 +30,16 @@ function folder(t) {
   save(join(root, 'mission.json'), m)
   return root
 }
+test('leitura limitada à missão, com linhas e remoção de segredos',async t=>{
+  const root=folder(t)
+  save(join(root,'mission.json'),{...m,documents:['guide.md','../outside']})
+  writeFileSync(join(root,'guide.md'),'skip\ntoken=abcde\n'+('x\n'.repeat(300)))
+  const data=await main(root,['read','guide.md','2'])
+  assert.equal(data.split('\n').length,120)
+  assert.match(data,/^2 token=\[REDACTED\]/)
+  for(const file of ['mission.json','../outside','.qa/state.json'])
+    await assert.rejects(main(root,['read',file]),/fora da missão/)
+})
 test('nega produção e destinos externos', () => {
   for (const override of [
     { authorized: false },

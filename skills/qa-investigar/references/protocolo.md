@@ -4,6 +4,7 @@ Acrescente cada comando à CLI fornecida. As respostas são JSON, exceto textos 
 - brief reúne skill, missão e referências em uma resposta. mission mostra a missão e o limite. status mostra execuções, tempo inicial e hipóteses.
 - Saída compacta substitui árvores repetidas por sameAs e omite valores muito longos. Use evidence E2 3 para consultar o terceiro passo ou evidence E2 para o registro completo.
 - context "termos de busca" 5000 recupera excertos e alterações. O segundo valor limita caracteres. Mude os termos quando necessário.
+- read caminho linhaInicial mostra até 120 linhas de um arquivo listado na missão, desde a linha solicitada, por padrão 1. Leia a regra e a implementação relevante. Em planos somente de API, a árvore final fica em evidence.
 - actions mostra a referência do executor.
 - run lê um JSON UTF-8 da entrada padrão ou de arquivo. Exemplo para observar a tela
   {"steps":[{"action":"snapshot"}]}

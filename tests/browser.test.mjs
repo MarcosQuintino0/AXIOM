@@ -30,6 +30,29 @@ let siblingUrl
 let folder
 let siblingRequests = 0
 
+test('projeta campos CSV e soma inteiros em respostas JSON', async () => {
+  const result = await runExperiment({
+    url: targetUrl,
+    outDir: join(folder, 'projection'),
+    steps: [
+      { action:'api',url:'/data.csv',format:'csv',saveAs:'csv' },
+      { action:'assert',actual:{ref:'csv',path:['body'],column:1},operator:'equals',expected:['value','a"b',''] },
+      { action:'api',url:'/json',saveAs:'data' },
+      { action:'assert',actual:{ref:'data',path:['body','rows'],aggregate:'sum'},operator:'equals',expected:4 },
+      { action:'assert',actual:{ref:'data',path:['body','rows'],aggregate:'count'},operator:'equals',expected:3 }
+    ],
+  })
+  assert.equal(result.status,'passed',JSON.stringify(result.error))
+})
+test('não soma textos como se fossem inteiros', async () => {
+  const result=await runExperiment({url:targetUrl,outDir:join(folder,'noninteger'),steps:[
+    {action:'api',url:'/data.csv',format:'csv',saveAs:'csv'},
+    {action:'assert',actual:{ref:'csv',path:['body'],column:1,aggregate:'sum'},operator:'equals',expected:0}
+  ]})
+  assert.equal(result.status,'error')
+  assert.match(result.error.message,/safe integers/)
+})
+
 test('cells distingue colunas que dariam a mesma sequência de dígitos', async () => {
   const result = await runExperiment({
     url: targetUrl,

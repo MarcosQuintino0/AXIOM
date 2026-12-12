@@ -29,6 +29,9 @@ Use `saveAs` para guardar o valor de um passo. Cada nome é único. Um operando 
 
 ## Asserções
 
+Em api, use `"format":"csv"` para receber em body as linhas CSV como listas de textos. O padrão é JSON.
+Em referências, após path, `column` extrai um campo ou índice de cada linha. O campo opcional `aggregate` aceita `count` para contar elementos ou `sum` para somar inteiros seguros. Por exemplo `{"ref":"r","path":["body","rows"],"column":"value","aggregate":"sum"}`. Compare conjuntos com o mesmo escopo e confira se a resposta inclui todas as páginas.
+
 Use valores JSON literais ou referências em `actual` e `expected`. `actual` também aceita `{target,property}`, com `property` igual a `text` (padrão), `texts`, `value`, `checked`, `visible` ou `count`. `count`, `texts` e `visible` medem o estado no momento da asserção. Use `wait` ou outro sinal do produto antes de medir uma atualização assíncrona.
 
 | `operator` | Critério |
