@@ -9,6 +9,12 @@ Use o comando QA fornecido pelo operador (ou `node src/cli.mjs --root PASTA`). L
 
 ## Estratégia
 
+Separe incoerências da massa preexistente de efeitos que a aplicação produz. Se uma anomalia já existia, tente criar um registro de controle e percorrer a jornada. Sem regra de integridade histórica ou reprodução da origem, descreva a incerteza em limitations em vez de atribuir a divergência ao produto.
+
+No modo `brief`, missão e referências já estão na resposta. Confira uma vez qual é o formato real dos dados antes de criar a asserção. Para tabelas prefira `cells` ou identifique a célula por coluna. Teste a mesma comparação num exemplo conhecido. Se a verificação também acusar erro no controle, descarte essa asserção e reavalie a observação por outra via. Separe falha de formato de discrepância de negócio.
+
+Escolha um experimento curto que possa partir da massa inicial. Quando uma etapa depender de escrita anterior, inclua na reprodução os IDs das execuções preparatórias e suas pré-condições. Não repita uma ação irreversível na mesma massa. Não trate uma nova leitura como repetição da operação original.
+
 1. Formule o resultado esperado a partir da demanda, documentação, exemplo ou relação logicamente necessária, antes de examinar a implementação. Registre incertezas de versão, escopo e regras. Observe a tela e faça uma operação simples de controle.
 2. Para chamado, compare cada critério com o diff, consumidores e testes encontrados por `context`. Procure efeitos em caminhos relacionados. Para exploração, identifique operações, transições e estados. Para um sintoma, tente refutar a interpretação do usuário. Uma dependência isolada não prova impacto.
 3. Escolha hipóteses pelo impacto, indícios e possibilidade de distingui-las usando a massa disponível. Inclua uma explicação alternativa. Varie uma condição de cada vez. Use valores distinguíveis, filtre variações intencionais e compare identidades e valores, não só contagens. Confirme condições de validade de propriedades e de caminhos equivalentes.

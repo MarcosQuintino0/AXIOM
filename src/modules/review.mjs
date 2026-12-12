@@ -1,0 +1,37 @@
+import {join} from 'node:path'
+import {readFileSync,existsSync} from 'node:fs'
+import {digest,read,requireThat as check,save,now} from '../core/store.mjs'
+
+function sealed({dir,state}){
+ const p=join(dir,'report.json')
+ check(state.closed&&digest(readFileSync(p))===state.reportHash,'Relato aberto ou alterado')
+ return read(p)
+}
+// Independent reviewers receive only the information available to a developer.
+export function handoff(ctx,id){
+ const r=sealed(ctx)
+ const f=r.findings.find(f=>f.id===id)
+ check(f,'Achado ausente')
+ const {title,steps,source,expected,observed,impact}=f
+ return {title,steps,source,expected,observed,impact,environment:r.environment,version:r.version}
+}
+export function review(ctx,decision){
+ const {finding,verdict,reason,reviewer,reproduction}=decision
+ handoff(ctx,finding)
+ check(['confirmed','refuted','inconclusive'].includes(verdict),'Veredito inválido')
+ for(const t of [reason,reviewer,reproduction])check(typeof t==='string'&&!!t.trim(),'Indique revisor, evidência independente e motivo')
+ const file=join(ctx.dir,'reviews.json')
+ const previous=existsSync(file)?read(file):[]
+ const record={finding,verdict,reason,reviewer,reproduction,at:now(),reportHash:ctx.state.reportHash}
+ save(file,[...previous,record])
+ return record
+}
+export function exportKnowledge(ctx,input){
+ const {finding,rule,applies,source,version,expires}=input
+ const item=handoff(ctx,finding)
+ const previous=read(join(ctx.dir,'reviews.json')).findLast(d=>d.finding===finding)
+ check(previous?.verdict==='confirmed'&&previous.reportHash===ctx.state.reportHash,'Exige revisão confirmada vigente')
+ for(const t of [rule,applies,source,version,expires])check(typeof t==='string'&&!!t.trim(),'Preencha regra, aplicabilidade, origem, versão e validade')
+ check(Date.parse(expires)>Date.now(),'Regra sem validade futura')
+ return {schema:1,rule,applies,source,version,expires,reviewer:previous.reviewer,provenance:{reportHash:ctx.state.reportHash,finding,title:item.title,reviewedAt:previous.at}}
+}

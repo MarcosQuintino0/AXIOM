@@ -12,7 +12,7 @@ const snapshotLimit = 12_000;
 const logLimit = 80;
 const redirectStatuses = new Set([301, 302, 303, 307, 308]);
 const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
-const valueActions = new Set(['api', 'assert', 'download', 'select', 'snapshot', 'text']);
+const valueActions = new Set(['api', 'assert', 'download', 'select', 'snapshot', 'text', 'cells']);
 
 class AssertionFailure extends Error {
   constructor(operator, actual, expected) {
@@ -248,6 +248,13 @@ async function runStep(step, { page, context, base, saved, directory, index, tim
       return;
     }
     case 'text': return locatorValue(target(), step.all ? 'texts' : 'text', timeout);
+    case 'cells': {
+      const row = target();
+      await row.waitFor({ state: 'visible', timeout });
+      const values = await row.locator(':scope > td, :scope > th, :scope > [role="cell"], :scope > [role="gridcell"]').allInnerTexts();
+      if (!values.length) throw new Error('Expected one identifiable row with direct table cells');
+      return values.map(v => v.trim());
+    }
     case 'assert': {
       const compare = comparators.get(step.operator);
       if (!compare) throw new Error(`Unknown assertion operator: ${step.operator}`);

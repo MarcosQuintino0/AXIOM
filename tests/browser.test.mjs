@@ -11,6 +11,7 @@ const page = `<!doctype html><title>Experiment fixture</title>
 <label for="color">Color</label><select id="color"><option value="red">Red</option><option value="green">Green</option></select>
 <label>Enabled <input type="checkbox"></label>
 <button id="save">Save</button>
+<table><tbody><tr><td>12</td><td>3</td><td>45</td></tr></tbody></table>
 <p data-testid="status">Pending</p><ul><li>A</li><li>B</li><li>A</li></ul>
 <a href="/data.csv" download>Download</a>
 <script>
@@ -28,6 +29,15 @@ let targetUrl;
 let siblingUrl;
 let folder;
 let siblingRequests = 0;
+
+test('cells distingue colunas que dariam a mesma sequência de dígitos', async () => {
+  const result=await runExperiment({url:targetUrl,outDir:join(folder,'cells'),steps:[
+    {action:'cells',target:'tbody tr',saveAs:'row'},
+    {action:'assert',actual:{ref:'row'},operator:'equals',expected:['12','3','45']},
+    {action:'assert',actual:{ref:'row'},operator:'notEquals',expected:['1','23','45']}
+  ]})
+  assert.equal(result.status,'passed',JSON.stringify(result.error))
+})
 
 function listen(server) {
   return new Promise(resolve => server.listen(0, '127.0.0.1', () => {

@@ -11,6 +11,7 @@ Cada objeto tem um `action`. Ações com `target` aceitam uma string CSS ou um o
 | `action` | Campos adicionais | Valor observado |
 | --- | --- | --- |
 | `snapshot` | — | `{url,title,aria,truncated}` com árvore acessível de até 12.000 caracteres |
+| `cells` | `target` de uma única linha visível | Lista de textos de células diretas da linha. Compare como lista ou pelo índice salvo, preservando os limites entre os valores. |
 | `navigate` | `url` relativa à página atual ou absoluta | — |
 | `reload` | — | — |
 | `click` | `target` | — |

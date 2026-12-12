@@ -5,6 +5,8 @@ import {fileURLToPath} from 'node:url'
 import {withRun,read,requireThat} from './core/store.mjs'
 import {experiment,close,policy,verified} from './modules/investigation.mjs'
 import {html} from './modules/report.mjs'
+import {handoff,review,exportKnowledge} from './modules/review.mjs'
+import {concise} from './core/presentation.mjs'
 
 const base=fileURLToPath(new URL('../',import.meta.url))
 const getText=p=>readFileSync(join(base,p),'utf8')
@@ -17,6 +19,10 @@ export async function main(root,[cmd,arg,n]){
     const {mission:m,state:s,dir}=ctx
     const budget=policy(m)
     if(cmd==='mission') return {...m,budget}
+    if(cmd==='brief') return [getText('skills/qa-investigar/SKILL.md'),JSON.stringify({...m,budget}),getText('skills/qa-investigar/references/protocolo.md'),getText('docs/experiments.md')].join('\n')
+    if(cmd==='handoff')return handoff(ctx,arg)
+    if(cmd==='review')return review(ctx,body(arg))
+    if(cmd==='knowledge')return exportKnowledge(ctx,body(arg))
     if(cmd==='status')return s
     if(cmd==='context'){
       s.contextCalls++
@@ -26,12 +32,15 @@ export async function main(root,[cmd,arg,n]){
     }
     if(cmd==='run'||cmd==='replay'){
       const {runExperiment}=await import('./tools/browser.mjs')
-      return experiment(ctx,cmd==='run'?body(arg):{replay:arg},runExperiment)
+      const result=await experiment(ctx,cmd==='run'?body(arg):{replay:arg},runExperiment)
+      return m.output==='compact'?concise(result):result
     }
     if(cmd==='evidence'){
       const run=s.runs.find(r=>r.id===arg)
       requireThat(run,'ID desconhecido')
-      return verified(dir,run,n==='plan'?'plan':'result')
+      const value=verified(dir,run,n==='plan'?'plan':'result')
+      if(n&&/^\d+$/.test(n))return value.observations?.find(o=>o.step===Number(n))??null
+      return value
     }
     if(cmd==='close'){
       const report=close(ctx,body(arg))
