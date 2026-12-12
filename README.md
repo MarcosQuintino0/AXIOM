@@ -42,6 +42,7 @@ O comando close cria .qa/report.html e .qa/report.json. Resultados, planos, logs
 ## Mais informações
 
 - [Planejamento, orçamento, painel e notas de versão](docs/plataforma.md)
+- [Resultados das seis investigações cegas](docs/validacao-v2.md)
 - [Análise de impacto](docs/impacto.md)
 - [Chamados, reteste e automação permanente](docs/ciclo.md)
 
