@@ -18,14 +18,18 @@ export function account({state:s}, sample) {
   s.usage=[...(s.usage??[]).filter(u=>u.agent!==agent),usage]
   return usage
 }
+export function allRuns(s) {
+  return [...s.runs,...(s.comparisons??[]).flatMap(c=>c.runs??[])]
+}
 export function remaining(ctx) {
   const {mission:m,state:s}=ctx, p=policy(m), usage=s.usage??[]
   const total=usage.reduce((v,u)=>v+u.input+u.output,0)
   const cached=usage.reduce((v,u)=>v+u.cached,0)
   const max=m.budget?.maxTokens
   if(max!==undefined)check(Number.isSafeInteger(max)&&max>0,'Limite de tokens inválido')
+  const runs=allRuns(s)
   const result={
-    runs:p.maxRuns-s.runs.length,steps:p.maxSteps-s.runs.reduce((n,r)=>n+r.steps,0),
+    runs:p.maxRuns-runs.length,steps:p.maxSteps-runs.reduce((n,r)=>n+r.steps,0),
     seconds:Math.max(0,Math.ceil((Date.parse(s.opened)+60000*p.maxMinutes-Date.now())/1000)),
     tokens:max===undefined?null:Math.max(0,max-total),
     usage:usage.length?{total,cached,uncachedAndOutput:total-cached}:null,

@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { digest, now, read, save, requireThat as check } from '../core/store.mjs'
-import { schedule, validatePlan } from './planning.mjs'
+import { schedule, validatePlan, allRuns } from './planning.mjs'
 import { databaseReader } from './database.mjs'
 
 import { policy } from '../core/policy.mjs'
@@ -24,7 +24,8 @@ export async function experiment(ctx, input, runner) {
   const { state: s, mission: m, dir, flush } = ctx
   const limit = policy(m)
   const remaining = Date.parse(s.opened) + limit.maxMinutes * 60000 - Date.now()
-  check(!s.closed && s.runs.length < limit.maxRuns && remaining > 0, 'Sessão fechada ou orçamento esgotado')
+  const consumed=allRuns(s)
+  check(!s.closed && consumed.length < limit.maxRuns && remaining > 0, 'Sessão fechada ou orçamento esgotado')
   let origin,
     plan = input
   if (input.replay) {
@@ -35,7 +36,7 @@ export async function experiment(ctx, input, runner) {
   check(Array.isArray(plan.steps) && plan.steps.length > 0, 'Informe steps')
   const risks=validatePlan(ctx,plan)
   check(
-    s.runs.reduce((n, r) => n + r.steps, 0) + plan.steps.length <= limit.maxSteps,
+    consumed.reduce((n, r) => n + r.steps, 0) + plan.steps.length <= limit.maxSteps,
     'Limite de ações excedido',
   )
   if (plan.hypothesis) {
@@ -78,12 +79,20 @@ export async function experiment(ctx, input, runner) {
   }
   store('result', result)
   run.status = result.status
-  const directFailure=result.status==='failed' && checksProduct(plan,result.error?.step)
+  if(result.unsettledNetwork?.length)run.incompleteNetwork=true
+  const directFailure=result.status==='failed' && !run.incompleteNetwork && checksProduct(plan,result.error?.step)
   run.checked=directFailure || (result.status==='passed' && Boolean(result.observations?.some(o=>o.action==='assert'&&checksProduct(plan,o.step))))
   if(directFailure)run.failureKey=digest(JSON.stringify([plan.steps.slice(0,result.error.step),result.error.actual,result.error.expected]))
   run.finished = now()
   flush()
-  return { id, ...result, remainingRuns: limit.maxRuns - s.runs.length }
+  return { id, ...result, ...assertionGaps(plan,result), remainingRuns: limit.maxRuns - consumed.length - 1 }
+}
+export function assertionGaps(plan,result) {
+  if(result.status==='passed')return {}
+  const done=new Set((result.observations??[]).filter(o=>o.action==='assert').map(o=>o.step))
+  if(result.status==='failed'&&result.error?.action==='assert')done.add(result.error.step)
+  const skipped=plan.steps.flatMap((s,i)=>s.action==='assert'&&!done.has(i+1)?[i+1]:[])
+  return skipped.length?{uncheckedAssertions:skipped}:{}
 }
 export function verified(dir, run, type) {
   const f = join(dir, run.id, type + '.json')
@@ -99,17 +108,19 @@ export function close(ctx, input) {
   const findings = input.findings.map((f, i) => {
     requireStrings(f, ['title', 'expected', 'source', 'observed', 'alternative', 'impact', 'steps'])
     const r = s.runs.find((x) => x.id === f.run)
+    check(!r?.incompleteNetwork,'Confirme o resultado com as regras de rede concluídas')
     check(
       r?.resultHash && ['failed', 'passed'].includes(r.status) && r.statement,
       'Indique execução com hipótese e observação válida',
     )
-    verified(dir, r, 'result')
+    const result=verified(dir, r, 'result')
     const plan=verified(dir, r, 'plan')
-    check(plan.steps.some((step,i)=>['text','snapshot','api','download','cells','database','geometry','controls'].includes(step.action)||checksProduct(plan,i+1)),
+    const reached=r.status==='passed'?plan.steps.length:result.error?.step??0
+    check(plan.steps.slice(0,reached).some((step,i)=>['text','snapshot','api','download','cells','database','geometry','inspect','controls'].includes(step.action)||checksProduct(plan,i+1)),
       'Relato sem observação do produto')
     const repeat = s.runs.find((x) => x.id === f.replay && x.replayOf === r.id)
     if (f.replay) {
-      check(repeat?.resultHash && repeat.status === r.status, 'Replay incompatível')
+      check(repeat?.resultHash && !repeat.incompleteNetwork && repeat.status === r.status, 'Replay incompatível')
       verified(dir, repeat, 'result')
     }
     return {

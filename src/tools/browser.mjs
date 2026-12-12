@@ -14,7 +14,7 @@ const logLimit = 80
 const redirectStatuses = new Set([301, 302, 303, 307, 308])
 const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]'])
 const valueActions = new Set([
-  'api', 'assert', 'database', 'download', 'select', 'snapshot', 'text', 'cells', 'controls', 'geometry', 'networkWait',
+  'api', 'assert', 'database', 'download', 'select', 'snapshot', 'text', 'cells', 'controls', 'geometry', 'networkWait', 'inspect',
 ])
 const sessionNames = new Set(['primary', 'secondary'])
 const sessionOptions = ['timezoneId', 'time', 'width', 'height']
@@ -391,6 +391,10 @@ async function runStep(step, { page, context, network, base, saved, directory, i
       await context.setOffline(step.enabled)
       network.setOffline(step.enabled)
       return
+    case 'inspect': {
+      const {inspect}=await import('./inspect.mjs')
+      return inspect(target(),timeout)
+    }
     case 'geometry':
       return readGeometry(step.target === undefined ? page.locator('html') : target(), timeout)
     case 'network':
@@ -676,6 +680,7 @@ export async function runExperiment({ url, steps = [], outDir, timeoutMs = 30_00
   let status = 'passed'
   let error
   let finalSnapshot
+  let unsettledNetwork
 
   const log = (type, message) => {
     if (logs.length < logLimit)
@@ -803,6 +808,16 @@ export async function runExperiment({ url, steps = [], outDir, timeoutMs = 30_00
     finalSnapshot = await withinTime(snapshot(active.page, base, timeout), timeout)
   } catch (cause) {
     status = cause instanceof AssertionFailure ? 'failed' : 'error'
+    if (status === 'failed') {
+      for (const [session, { network }] of sessions) {
+        try {
+          network.verifyCompleted()
+        } catch (pending) {
+          unsettledNetwork ??= []
+          unsettledNetwork.push({ session, message: pending.message })
+        }
+      }
+    }
     error = {
       ...stage,
       durationMs: Math.round(performance.now() - stageStarted),
@@ -856,6 +871,7 @@ export async function runExperiment({ url, steps = [], outDir, timeoutMs = 30_00
     observations,
     finalSnapshot,
     error,
+    unsettledNetwork,
     artifacts,
     logs,
     droppedLogs,

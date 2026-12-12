@@ -1,6 +1,6 @@
 # QA Intelligence
 
-**V0.0.1** na main · [Avaliação cega de pedidos](docs/pedidos.md) · [Novidades em develop](docs/plataforma.md)
+**V0.0.1** na main · [Ciclo de investigação](docs/plataforma.md) · [Equipe e central de qualidade](docs/equipe.md)
 
 Plataforma modular de engenharia de qualidade. A primeira entrega investiga defeitos funcionais em uma aplicação local autorizada, a partir de um chamado, uma mudança ou uma tela. A IA do cliente interpreta a missão e escreve experimentos. Node e Playwright executam os passos, limitam o escopo e persistem os resultados.
 
@@ -41,7 +41,22 @@ O comando close cria .qa/report.html e .qa/report.json. Resultados, planos, logs
 
 ## Mais informações
 
+### Capacidades em develop
+
+| Objetivo | Comandos e documentação |
+|---|---|
+| Entender o sistema e estimar riscos | [graph, predict e diagnose](docs/inteligencia.md) |
+| Planejar com especialistas e medir custos | [orient, pulse, team, digest e cost](docs/equipe.md) |
+| Investigar por propriedades e reduzir falhas | [explore](docs/exploracao.md) |
+| Comparar versões, dados, acessibilidade e pixels | [compare](docs/comparacao.md) |
+| Reunir investigações e revisar estratégias | [center, learn e evaluate](docs/equipe.md) |
+
+O comando `node examples/validated-cycle.mjs` cria uma missão temporária e verifica o percurso entre um commit Git, uma cobrança incorreta, a comparação das versões, o reteste e a regressão permanente. O exemplo usa uma proposta determinística e dois servidores locais sintéticos.
+
+### Referências
+
 - [Planejamento, orçamento, painel e notas de versão](docs/plataforma.md)
+- [Validação V3 e 15 missões cegas](docs/validacao-v3.md)
 - [Resultados das seis investigações cegas](docs/validacao-v2.md)
 - [Análise de impacto](docs/impacto.md)
 - [Chamados, reteste e automação permanente](docs/ciclo.md)

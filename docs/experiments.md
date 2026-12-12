@@ -6,6 +6,8 @@ A URL inicial aceita HTTP(S) para `localhost`, `127.0.0.1` ou `[::1]`. As requis
 
 ## Passos
 
+Para receber só parte do manual use `actions api,assert` ou outro conjunto de até oito ações.
+
 Cada objeto tem um `action`. Ações com `target` aceitam uma string CSS ou um objeto `{css}`, `{role,name?,exact?}`, `{label,exact?}`, `{text,exact?}` ou `{testId}`. `exact` tem padrão `true`.
 
 | `action` | Campos adicionais | Valor observado |
@@ -17,6 +19,7 @@ Cada objeto tem um `action`. Ações com `target` aceitam uma string CSS ou um o
 | `clock` | `time` no formato ISO 8601 com `Z` ou deslocamento UTC explícito | — |
 | `viewport` | `width`, `height` em pixels CSS, entre 1 e 4.096 | — |
 | `geometry` | `target` opcional para um elemento único, padrão `html` | `{viewport,rect,client,scroll,overflow,outside,clipped}` |
+| `inspect` | `target` único | Visibilidade, foco, índice de tabulação, contraste estimado, dimensões, fonte, recorte e acesso ao centro pelo ponteiro. |
 | `offline` | `enabled` booleano | — |
 | `network` | `rule`, `url` exata, `effect` (`hold`, `delay` ou `abort`), `ms` para `delay` | — |
 | `networkWait` | `rule`, `state` (`matched`, `holding` ou `completed`, padrão `completed`) | `{rule,url,method,effect,state,status}`. `status` é disponibilizado após resposta HTTP |
@@ -88,6 +91,8 @@ Capture um estado inicial e use a referência desse valor para verificar uma mud
 
 ## Evitar erros de execução
 
+Depois de `press` com Tab, use `inspect` no próximo campo e confira `focus` com uma referência salva. Os campos `centerReceivesPointer`, `clippedX`, `clippedY`, `outsideViewport` e `fontPx` ajudam a verificar obstruções e responsividade. O contraste compara as cores CSS sólidas do texto e do fundo. O valor `null` indica fundo complexo ou indefinido. Valide os pixels finais e o requisito antes de concluir. O teste não certifica conformidade de acessibilidade.
+
 Antes de agir sobre uma lista, confira quantos itens correspondem ao seletor. Restrinja a ação à linha identificada por uma chave única. Quando esperar uma atualização, use o estado terminal da operação e verifique a ordem observada. Uma espera vencida sozinha não confirma defeito.
 
 ## Resultado
@@ -99,3 +104,7 @@ Antes de agir sobre uma lista, confira quantos itens correspondem ao seletor. Re
 ## Persistência local
 
 Somente quando o operador autorizar SQLite sintético na missão, por exemplo com `"database":{"path":"data/qa.sqlite","tables":{"items":["id","qty"]}}`, use o passo `{"action":"database","table":"items","columns":["qty"],"where":{"id":1},"saveAs":"db"}`. Compare com `{"ref":"db","path":["rows",0,"qty"]}`. Confira hasMore antes de calcular totais. A leitura restringe tabelas físicas e colunas, exige de 1 a 6 igualdades e retorna até 12 colunas e 30 linhas. Não aceita SQL livre.
+
+## Verificações interrompidas
+
+Se um experimento parar antes de concluir as asserções, `run` e `digest` listam em `uncheckedAssertions` os números dos passos sem resultado. Uma comparação divergente concluída não entra na lista. Uma comparação que expirou entra. Identifique a precondição, confirme o estado e separe regras independentes na retomada. O fechamento recusa relatos cuja única observação do produto ficaria depois da interrupção.

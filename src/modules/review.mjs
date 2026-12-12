@@ -52,7 +52,9 @@ export function review(ctx, decision) {
     check(typeof t === 'string' && !!t.trim(), 'Indique revisor, evidência independente e motivo')
   const file = join(ctx.dir, 'reviews.json')
   const previous = existsSync(file) ? read(file) : []
+  if(decision.issue!==undefined)check(typeof decision.issue==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(decision.issue),'Identificador de problema inválido')
   const record = {
+    ...(decision.issue?{issue:decision.issue}:{}),
     finding,
     verdict,
     reason,

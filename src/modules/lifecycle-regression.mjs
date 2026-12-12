@@ -13,7 +13,7 @@ const operators = new Set(['equals', 'notEquals', 'sameMultiset', 'contains', 'g
 const actions = new Set([
   'navigate', 'reload', 'click', 'fill', 'select', 'check', 'press', 'wait', 'text', 'cells', 'api',
   'download', 'session', 'geometry', 'viewport', 'clock', 'offline', 'network', 'networkWait',
-  'networkRelease', 'assert',
+  'networkRelease', 'assert', 'inspect',
 ])
 
 export function cleanText(value) {

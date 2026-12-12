@@ -229,3 +229,5 @@ export async function gitEvidence(root, repositories, relevance, gaps) {
   }
   return { changes, provenance }
 }
+
+export { runGit, validRef, verifyGitDirectory }

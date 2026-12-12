@@ -4,8 +4,10 @@ import { existsSync, writeFileSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { digest, read, requireThat as check } from '../core/store.mjs'
 import { redact } from '../context/safety.mjs'
-import { schedule } from './planning.mjs'
+import { schedule, allRuns } from './planning.mjs'
 import { policy } from './investigation.mjs'
+import { cost } from './metrics.mjs'
+import { pulse } from './team.mjs'
 
 const h=v=>redact(String(v??'')).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const number=n=>n.toLocaleString('pt-BR')
@@ -25,8 +27,8 @@ export function dashboard(ctx,live=false){
   const findings=s.closed?read(report).findings:[]
   const analysis=s.analysis
   const actions=limit.maxSteps-left.steps
-  const total=s.runs.length
-  const err=s.runs.filter(r=>r.status==='error').length
+  const total=allRuns(s).length
+  const err=allRuns(s).filter(r=>r.status==='error').length
   const tested=cases.filter(c=>['checked','divergence','repeated'].includes(c.status)).length
   const output=['<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QA Intelligence · Painel local</title>',
     live?'<meta http-equiv="refresh" content="8">':'',
@@ -38,6 +40,31 @@ export function dashboard(ctx,live=false){
     left.usage?'<p>'+number(left.usage.cached)+' tokens em cache · '+number(left.usage.uncachedAndOutput)+' de entrada nova e saída</p>':'',
     left.tokens!==null?'<p>'+number(left.tokens)+' tokens restantes no último registro</p>':'',
     '</section>']
+  const stats=cost(ctx)
+  const board=pulse(ctx)
+  if(s.jobs?.length||stats.tokens){
+    output.push('<section><h2>Equipe e eficiência</h2><p>'+stats.duplicatesAvoided+' repetições evitadas · '+board.active.length+' atribuições ativas</p>')
+    if(stats.tokensPerIssue!=null)output.push('<p>'+number(Math.round(stats.tokensPerIssue))+' tokens por problema confirmado</p>')
+    if(stats.amount!=null)output.push('<p>Custo estimado · '+h(stats.currency)+' '+h(stats.amount.toFixed(5))+'</p>')
+    if(stats.unmeasuredAgents.length)output.push('<p>Telemetria incompleta · '+stats.unmeasuredAgents.length+' agentes sem medição</p>')
+    for(const t of s.jobs??[])output.push('<details><summary>'+h(t.id)+' · '+h(t.role)+' · '+h(t.risk)+' · '+h(t.status)+'</summary><p>'+h(t.agent)+' · '+h(t.model)+' · '+h(t.effort)+'</p><p>'+h(t.reason)+' · '+h(t.note)+' '+h(t.run)+'</p></details>')
+    output.push('</section>')
+  }
+  if(s.intelligence||s.exploration||s.comparisons||s.improvement){
+    output.push('<section><h2>Análises e decisões</h2>')
+    for(const [cmd,g] of Object.entries(s.intelligence??{})){
+      output.push('<p>'+h(cmd)+' · '+h(g.nodes)+' itens · '+h(g.edges)+' relações · '+h(g.contradictions)+' contradições · '+h(g.gaps)+' lacunas</p>')
+      if(g.stale)output.push('<p>Revisão anterior. Gere a análise novamente.</p>')
+      if(g.risks!=null)output.push('<p>'+h(g.risks)+' riscos estimados</p>')
+      if(g.candidates!=null)output.push('<p>'+h(g.candidates)+' possíveis origens para revisar</p>')
+      if(!live&&/^intelligence-(graph|predict|diagnose)\.json$/.test(g.artifact))output.push('<a href="'+h(g.artifact)+'">Consultar análise</a>')
+    }
+    const x=s.exploration
+    if(x)output.push('<p>Exploração · '+h(x.attempts)+' tentativas · '+h(x.reproduced)+' divergências reproduzidas</p>',live?'':'<a href="exploration.json">Ver decisões e alternativas</a>')
+    for(const c of s.comparisons??[])output.push('<p>'+h(c.id)+' · '+h(c.baseline?.version)+' → '+h(c.candidate?.version)+' · '+h(c.status)+'</p>')
+    if(s.improvement)output.push('<p>Aprendizado · '+h(s.improvement.count)+' registros · '+h(s.improvement.status)+'</p>')
+    output.push('</section>')
+  }
   if(analysis)output.push('<section><h2>Impacto das mudanças</h2><p>'+analysis.changes.length+' arquivos alterados · '+analysis.risks.length+' riscos · '+analysis.gaps.length+' lacunas</p>',
     ...analysis.changes.map(c=>'<p>'+h(c.repository)+' · '+h(c.source)+' ('+h(c.status)+')</p>'),
     ...analysis.risks.map(r=>'<details><summary><span>'+h(r.title)+'</span>'+h(({high:'Alta',medium:'Média',low:'Baixa'})[r.priority])+'</summary><p>'+h(analysis.changes.filter(c=>r.changes.includes(c.id)).map(c=>c.source).join(', '))+'</p></details>'),

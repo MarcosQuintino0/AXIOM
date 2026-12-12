@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process'
 import { strict as assert } from 'node:assert'
 import { main } from '../src/cli.mjs'
 import { save } from '../src/core/store.mjs'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 export async function demo(parent=tmpdir()){
   const root=mkdtempSync(join(parent,'qa-cycle-'))
@@ -43,17 +43,32 @@ export async function demo(parent=tmpdir()){
     const base=commit('Cálculo do serviço')
     writeFileSync(join(root,'summary.js'),'export function amount(price, units, fee) { return price * units + fee * units }\n')
     const head=commit('Acrescentar taxa fixa ao comprovante')
-    const broken=await start(240),fixed=await start(220)
+    const {amount}=await import(pathToFileURL(join(root,'summary.js')))
+    const broken=await start(amount(100,2,20)),fixed=await start(100*2+20)
     json('mission',{project:'demo',prompt:'Verificar a cobrança de uma taxa por serviço',mode:'ticket',version:'amostra-1',authorized:true,
       ticket:{id:'QA-23',title:'Taxa única por serviço',acceptanceCriteria:['A taxa fixa é aplicada uma vez ao valor total']},
+      comparison:{targets:[{version:'amostra-2',url:fixed}]},
       environment:'lab',url:broken,sources:['summary.js'],repositories:[{name:'serviços',path:'.',base,head}]})
     const impact=await cmd('impact')
     assert.equal(impact.changes.length,1)
+    const graph=await cmd('graph')
+    assert.ok(graph.nodes.length)
+    assert.ok((await cmd('predict')).risks.length)
     await cmd('plan',json('risk',{risks:[]}))
     const plan={risks:['R1'],hypothesis:'A taxa é cobrada uma vez no comprovante',expected:'220 centavos',source:'QA-23',alternative:'O valor da taxa pode estar somado ao preço unitário',
       steps:[{action:'assert',actual:{target:'#amount'},operator:'equals',expected:'220'}]}
-    assert.equal((await cmd('run',json('check',plan))).status,'failed')
+    const task=await cmd('team',json('claim',{action:'claim',agent:'demo',risk:'R1'}))
+    assert.equal((await cmd('team',json('check',{action:'execute',id:task.id,agent:'demo',
+      note:'Usar duas unidades para separar cobrança única e unitária',plan}))).status,'failed')
     assert.equal((await cmd('replay','E1')).status,'failed')
+    await cmd('diagnose',json('diagnosis',{symptom:'Cobrança duplicada na função amount',files:['summary.js'],runIds:['E1','E2']}))
+    const comparison=await cmd('compare',json('comparison',{
+      candidate:{version:'amostra-2',url:fixed},
+      fixture:{id:'two-units',setup:'Duas unidades com taxa fixa na abertura',synthetic:true,isolated:true},
+      steps:[{action:'text',target:'#amount'}],
+      checks:[{id:'total',at:1,rule:{expectation:'change',source:'QA-23',baseline:'240',candidate:'220'}}]
+    }))
+    assert.equal(comparison.status,'expected-change')
     await cmd('close',json('result',{summary:'Cobrança de taxa em duplicidade',findings:[{...plan,run:'E1',replay:'E2',
       title:'Taxa fixa de serviço é cobrada duas vezes',steps:'Abrir o comprovante de duas unidades a 100 centavos e taxa de 20 centavos.',observed:'240 centavos',impact:'O preço exibido excede o valor contratado.'}],discarded:[],limitations:['Exemplo didático com dados fictícios']}))
     const original=await (await fetch(broken+'api/summary')).json()

@@ -27,10 +27,12 @@ export function concise(result) {
   return {
     id: result.id,
     status: result.status,
+    uncheckedAssertions: result.uncheckedAssertions,
     observations,
     finalSnapshot: result.observations?.some(o=>o.action==='api') && result.observations.every(o=>['api','assert'].includes(o.action))
       ? undefined : tree(result.finalSnapshot, 'final'),
     error: result.error ?? result.message,
+    ...(result.unsettledNetwork?.length?{unsettledNetwork:result.unsettledNetwork}:{}),
     logs,
     durationMs: result.durationMs,
     remainingRuns: result.remainingRuns,

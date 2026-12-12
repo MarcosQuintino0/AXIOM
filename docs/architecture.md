@@ -24,6 +24,16 @@ flowchart LR
   O --> Q[Notas de versão]
   K --> Q
   G --> R[Painel]
+  C --> S[Grafo versionado]
+  S --> K
+  S --> T[Diagnóstico com evidências]
+  E --> U[Exploração e redução]
+  E --> V[Comparação de versões]
+  L --> W[Equipe e cotas]
+  W --> E
+  I --> X[Proposta de melhoria]
+  X --> Y[Avaliação cega reservada]
+  R --> Z[Central de investigações]
 ```
 
 ## Contratos e composição

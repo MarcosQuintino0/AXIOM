@@ -54,8 +54,12 @@ test('nega produção e destinos externos', () => {
 test('retoma, reproduz, limita orçamento e fecha sem título HTML injetado', async (t) => {
   const root = folder(t)
   const run = (input) =>
-    withRun(root, 'run', (ctx) => experiment(ctx, input, async () => ({ status: 'failed' })))
-  await run(plan)
+    withRun(root, 'run', (ctx) => experiment(ctx, input, async () => ({
+      status: 'failed',
+      observations: [{ step: 1, action: 'snapshot', value: { aria: 'G' } }],
+      error: { step: 2, action: 'assert', operator: 'equals', actual: 'G', expected: 'A' },
+    })))
+  await run({ ...plan, steps: [...plan.steps, { action: 'assert', actual: { target: 'output' }, operator: 'equals', expected: 'A' }] })
   await run({ replay: 'E1' })
   await assert.rejects(run(plan), /orçamento/)
   const r = await withRun(root, 'close', (ctx) => close(ctx, report))

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { withRun, read, requireThat, save } from './core/store.mjs'
 import { plan, schedule, account } from './modules/planning.mjs'
 import { dispatch } from './modules/dispatch.mjs'
+import { team, pulse, evidenceSummary } from './modules/team.mjs'
 import { snapshot, watch } from './modules/dashboard.mjs'
 import { release } from './modules/release.mjs'
 import { remember, recall } from './modules/library.mjs'
@@ -19,13 +20,60 @@ const getText = (p) => readFileSync(join(base, p), 'utf8')
 const body = (file) =>
   file ? read(resolve(file)) : JSON.parse(readFileSync(0, 'utf8').replace(/^\uFEFF/, ''))
 export async function main(root, [cmd, arg, n]) {
+  if(cmd==='center'){
+    const {center}=await import('./modules/center.mjs')
+    const result=await center(root,body(arg))
+    return result.url??result
+  }
   if (cmd === '--version') return 'V'+read(join(base,'package.json')).version
   if (cmd === 'skill') return getText('skills/qa-investigar/SKILL.md')
   if (cmd === 'help' || !cmd) return getText('skills/qa-investigar/references/protocolo.md')
-  if (cmd === 'actions') return getText('docs/experiments.md')
+  if (cmd === 'actions') {
+    const docs=getText('docs/experiments.md')
+    if(!arg)return docs
+    const sections=docs.split(/^## /m)
+    const names=arg.split(',')
+    requireThat(names.length<=8&&names.every(name=>/^[a-zA-Z]+$/.test(name)),'Selecione até oito ações')
+    const fragments=names.map(name=>{
+      const row=docs.split('\n').find(line=>line.startsWith('| `'+name+'` |'))
+      const heading=({assert:'Asserções',database:'Persistência',network:'Latência',session:'Duas sessões',api:'Dados criados'})[name]
+      const details=heading&&sections.find(s=>s.startsWith(heading))
+      requireThat(row||details,'Ação desconhecida')
+      return [row,details].filter(Boolean).join('\n')
+    })
+    return [...new Set(fragments)].join('\n')
+  }
   return withRun(root, cmd, async (ctx) => {
     const { mission: m, state: s, dir } = ctx
     const budget = policy(m)
+    if (cmd === 'orient') return [
+      getText('skills/qa-investigar/references/inicio.md'),JSON.stringify({...m,budget})].join('\n')
+    if (cmd === 'pulse') return pulse(ctx)
+    if (cmd === 'digest') return evidenceSummary(ctx,arg)
+    if (cmd === 'team') {
+      const {runExperiment}=await import('./tools/browser.mjs')
+      return team(ctx,body(arg),runExperiment)
+    }
+    if (cmd === 'explore') {
+      const {explore}=await import('./modules/exploration.mjs')
+      return explore(ctx,body(arg))
+    }
+    if (cmd === 'compare') {
+      const {compare}=await import('./modules/compare.mjs')
+      return compare(ctx,arg?body(arg):{})
+    }
+    if (['graph','predict','diagnose'].includes(cmd)) {
+      const {intelligence}=await import('./modules/intelligence.mjs')
+      return intelligence(ctx,cmd,arg?body(arg):{})
+    }
+    if (cmd === 'learn' || cmd === 'evaluate') {
+      const {improve}=await import('./modules/improve.mjs')
+      return improve(ctx,cmd,body(arg))
+    }
+    if (cmd === 'cost') {
+      const {cost}=await import('./modules/metrics.mjs')
+      return cost(ctx)
+    }
     if (cmd === 'dashboard') return snapshot(ctx)
     if (cmd === 'watch') return watch(root).then(({url})=>url)
     if (cmd === 'remember') return remember(ctx,body(arg))

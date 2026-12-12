@@ -10,6 +10,8 @@ Acrescente cada comando à CLI fornecida. As respostas são JSON, exceto textos 
 - Quando a missão listar database, em um plano use `{"action":"database","table":"items","columns":["id"],"where":{"id":1},"saveAs":"db"}` com as tabelas e colunas permitidas e de 1 a 6 filtros de igualdade. Cada filtro requer texto de até 200 caracteres ou inteiro seguro. Não use listas, null, objetos, booleanos nem where vazio. Para conferir ausência, filtre por uma chave conhecida e compare rows com []. A observação tem rows e hasMore. Limite padrão de 10 linhas, máximo de 30. Sem SQL arbitrário.
 - read caminho linhaInicial mostra até 120 linhas de um arquivo listado na missão, desde a linha solicitada, por padrão 1. Leia a regra e a implementação relevante. Em planos somente de API, a árvore final fica em evidence.
 - actions mostra a referência do executor.
+- actions api,assert mostra apenas as seções solicitadas. digest E1 resume o experimento. Com pulse confira as tarefas dos especialistas. O cliente mediado pode limitar as funções disponíveis.
+- Em missões diretas, graph, predict e diagnose consultam relações e indícios. Consulte os contratos em docs/inteligencia.md. Para explorar combinações use explore com uma campanha conforme docs/exploracao.md. Para comparar duas versões autorizadas use compare conforme docs/comparacao.md. Em missões cegas, versões de referência e adjudicação ficam reservadas ao avaliador.
 - run lê um JSON UTF-8 da entrada padrão ou de arquivo. Exemplo para observar a tela
   {"steps":[{"action":"snapshot"}]}
 - Cada run inicia na URL inicial. Para sustentar um relato use um plano com estes campos, todos strings exceto steps
