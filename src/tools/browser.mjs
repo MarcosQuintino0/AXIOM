@@ -12,7 +12,7 @@ const snapshotLimit = 12_000
 const logLimit = 80
 const redirectStatuses = new Set([301, 302, 303, 307, 308])
 const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]'])
-const valueActions = new Set(['api', 'assert', 'download', 'select', 'snapshot', 'text', 'cells'])
+const valueActions = new Set(['api', 'assert', 'download', 'select', 'snapshot', 'text', 'cells', 'controls'])
 
 class AssertionFailure extends Error {
   constructor(operator, actual, expected) {
@@ -243,7 +243,7 @@ function parseCsv(source) {
 async function readApi(context, step, url, timeout) {
   const method = step.method ?? 'GET'
   const format = step.format ?? 'json'
-  if (!['csv','json'].includes(format)) throw Error('Unknown API format')
+  if (!['csv','json','text'].includes(format)) throw Error('Unknown API format')
   if (!['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(method))
     throw new Error('Unsupported HTTP method')
   if (['GET', 'HEAD'].includes(method) && Object.hasOwn(step, 'body'))
@@ -254,12 +254,13 @@ async function readApi(context, step, url, timeout) {
     data: JSON.stringify(step.body),
     timeout,
     maxRedirects: 0,
-    headers: { Accept: format==='csv'?'text/csv':'application/json', 'Content-Type': 'application/json' },
+    headers: { Accept: format==='text'?'*/*':format==='csv'?'text/csv':'application/json', 'Content-Type': 'application/json' },
   })
   try {
     const content = await response.body()
     if (content.length > responseLimit) throw new Error('API response exceeds 256 KiB')
     const text = content.toString('utf8')
+    if (format === 'text') return { status: response.status(), body: text }
     return { status: response.status(), body: !content.length ? null : format==='csv'?parseCsv(text):JSON.parse(text) }
   } finally {
     await response.dispose()
@@ -320,6 +321,31 @@ async function runStep(step, { page, context, base, saved, directory, index, tim
     }
     case 'text':
       return locatorValue(target(), step.all ? 'texts' : 'text', timeout)
+    case 'controls': {
+      const container = step.target ? target() : page.locator('body')
+      return container.evaluate(root => {
+        const cssFor = el => {
+          const path = []
+          for (let node = el; node; node = node.parentElement) {
+            if (node.id && document.querySelectorAll('#' + CSS.escape(node.id)).length === 1) {
+              path.unshift('#' + CSS.escape(node.id))
+              break
+            }
+            const index = node.parentElement ? Array.prototype.indexOf.call(node.parentElement.children, node) + 1 : 1
+            path.unshift(node.localName + ':nth-child(' + index + ')')
+          }
+          return path.join('>')
+        }
+        const visible = [...root.querySelectorAll('input:not([type=hidden]),textarea,select,button')]
+          .filter(el=>el.getClientRects().length && getComputedStyle(el).visibility==='visible')
+        const controls = visible.slice(0,32).map(el => ({
+          type: el.type, disabled: el.disabled,
+          label: (el.getAttribute('aria-label') || el.labels?.[0]?.innerText || (el.tagName==='BUTTON'?el.innerText:el.placeholder) || '').trim().slice(0,100),
+          css: cssFor(el).slice(0,500)
+        }))
+        return { count: visible.length, controls }
+      }, undefined, { timeout })
+    }
     case 'cells': {
       const row = target()
       await row.waitFor({ state: 'visible', timeout })
@@ -349,6 +375,7 @@ async function runStep(step, { page, context, base, saved, directory, index, tim
     case 'api':
       return readApi(context, step, localUrl(step.url, base), timeout)
     case 'download': {
+      if (!['text','csv'].includes(step.format ?? 'csv')) throw Error('Unknown download format')
       const started = performance.now()
       const [download] = await Promise.all([
         page.waitForEvent('download', { timeout }),
@@ -368,10 +395,11 @@ async function runStep(step, { page, context, base, saved, directory, index, tim
       }
       if ((await stat(file)).size > responseLimit) throw new Error('CSV download exceeds 256 KiB')
       const bytes = await readFile(file)
-      const rows = parseCsv(bytes.toString('utf8'))
       const artifact = join(directory, `download-${index}.csv`)
       await writeFile(artifact, bytes)
-      return { rows, artifact }
+      const text = bytes.toString('utf8')
+      if (step.format === 'text') return { text, artifact }
+      return { rows: parseCsv(text), artifact }
     }
     default:
       throw new Error(`Unsupported action: ${action}`)

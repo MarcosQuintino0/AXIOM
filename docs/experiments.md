@@ -11,6 +11,7 @@ Cada objeto tem um `action`. Ações com `target` aceitam uma string CSS ou um o
 | `action` | Campos adicionais | Valor observado |
 | --- | --- | --- |
 | `snapshot` | — | `{url,title,aria,truncated}` com árvore acessível de até 12.000 caracteres |
+| `controls` | `target` opcional de um contêiner único | `{count,controls}` até 32 campos ou botões visíveis com tipo, rótulo aproximado, estado e seletor CSS do DOM atual. Consulte de novo se o formulário mudar. |
 | `cells` | `target` de uma única linha visível | Lista de textos de células diretas da linha. Compare como lista ou pelo índice salvo, preservando os limites entre os valores. |
 | `navigate` | `url` relativa à página atual ou absoluta | — |
 | `reload` | — | — |
@@ -28,6 +29,8 @@ Cada objeto tem um `action`. Ações com `target` aceitam uma string CSS ou um o
 Use `saveAs` para guardar o valor de um passo. Cada nome é único. Um operando `{ "ref": "observacao", "path": ["campo", 0] }` lê o valor salvo. Omita `path` para ler o valor inteiro. Caminhos usam chaves de objetos ou índices de arrays.
 
 ## Asserções
+
+Se um arquivo ou resposta não puder ser interpretado, verifique o conteúdo original com `"format":"text"` na ação `download` (campo text) ou `api` (campo body), com o mesmo limite de tamanho. Compare com a regra do formato e com uma amostra válida antes de atribuir o erro ao sistema.
 
 Em api, use `"format":"csv"` para receber em body as linhas CSV como listas de textos. O padrão é JSON.
 Em referências, após path, `column` extrai um campo ou índice de cada linha. O campo opcional `aggregate` aceita `count` para contar elementos ou `sum` para somar inteiros seguros. Por exemplo `{"ref":"r","path":["body","rows"],"column":"value","aggregate":"sum"}`. Compare conjuntos com o mesmo escopo e confira se a resposta inclui todas as páginas.

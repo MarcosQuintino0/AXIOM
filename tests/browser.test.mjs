@@ -30,6 +30,17 @@ let siblingUrl
 let folder
 let siblingRequests = 0
 
+test('inspeciona controles e compara arquivo original com resposta direta', async () => {
+  const result = await runExperiment({ url:targetUrl, outDir:join(folder,'controls'), steps:[
+    {action:'controls',target:'body',saveAs:'fields'},
+    {action:'assert',actual:{ref:'fields',path:['controls',1,'css']},operator:'equals',expected:'#color'},
+    {action:'api',url:'/data.csv',format:'text',saveAs:'raw'},
+    {action:'download',target:'a',format:'text',saveAs:'file'},
+    {action:'assert',actual:{ref:'file',path:['text']},operator:'equals',expected:{ref:'raw',path:['body']}}
+  ]})
+  assert.equal(result.status,'passed',JSON.stringify(result.error))
+})
+
 test('projeta campos CSV e soma inteiros em respostas JSON', async () => {
   const result = await runExperiment({
     url: targetUrl,

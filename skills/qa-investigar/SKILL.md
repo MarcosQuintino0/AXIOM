@@ -9,6 +9,8 @@ Use o comando QA fornecido pelo operador (ou `node src/cli.mjs --root PASTA`). L
 
 ## Estratégia
 
+Use `controls` no contêiner do formulário para identificar tipo e seletor de campos ambíguos. Reavalie a tela após mudanças de estado. Em erros de leitura, preserve o conteúdo e compare uma amostra mínima em formato original com uma válida. Um erro do analisador é uma pista que precisa de evidência observável.
+
 Em `brief` use a missão e as referências já recebidas. Comece pela regra, faça uma leitura dirigida dos fontes listados e distribua o tempo pelos riscos independentes. Para cada risco procure uma condição que deve funcionar e outra que possa contradizer a regra. Se um resultado interromper o plano, retome as verificações que ficaram depois dele. Encerre quando as hipóteses de alto impacto estiverem resolvidas e os limites restantes declarados. Não é necessário gastar toda a cota.
 
 Antes de escrever uma sequência longa, confirme os controles em uma observação curta. Uma ação ou espera para um elemento exige um alvo único. Use um contêiner estável para restringir o seletor quando existirem repetições. Confira o nome acessível, o tipo real do campo e o estado que comprova o fim da operação. Prefira uma mudança persistida ou um elemento exclusivo do próximo estado a um aviso transitório. Uma lista de textos requer `all:true`.
