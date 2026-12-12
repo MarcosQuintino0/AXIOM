@@ -1,41 +1,80 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,writeFileSync,rmSync} from 'node:fs'
-import {tmpdir} from 'node:os'
-import {join} from 'node:path'
-import {withRun,save} from '../src/core/store.mjs'
-import {policy,experiment,close} from '../src/modules/investigation.mjs'
-import {html} from '../src/modules/report.mjs'
-const m={authorized:true,environment:'lab',url:'http://127.0.0.1:3211',mode:'explore',prompt:'<script>',budget:{maxRuns:2}}
-const plan={expected:'A',hypothesis:'B',alternative:'D',source:'E',steps:[{action:'snapshot'}]}
-const f={...plan,title:'F',steps:'1. click',observed:'G',impact:'H',run:'E1',replay:'E2'}
-const report={summary:'test',limitations:[],discarded:[],findings:[f]}
-function folder(t){const root=mkdtempSync(join(tmpdir(),'qa-'));t.after(()=>rmSync(root,{recursive:true,force:true}));save(join(root,'mission.json'),m);return root}
-test('nega produção e destinos externos',()=>{
- for(const override of [{authorized:false},{url:'https://example.com'},{environment:'prd'},{url:'file:///x'},{mode:null}]){
-  assert.throws(()=>policy({...m,...override}))
- }
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { withRun, save } from '../src/core/store.mjs'
+import { policy, experiment, close } from '../src/modules/investigation.mjs'
+import { html } from '../src/modules/report.mjs'
+const m = {
+  authorized: true,
+  environment: 'lab',
+  url: 'http://127.0.0.1:3211',
+  mode: 'explore',
+  prompt: '<script>',
+  budget: { maxRuns: 2 },
+}
+const plan = {
+  expected: 'A',
+  hypothesis: 'B',
+  alternative: 'D',
+  source: 'E',
+  steps: [{ action: 'snapshot' }],
+}
+const f = { ...plan, title: 'F', steps: '1. click', observed: 'G', impact: 'H', run: 'E1', replay: 'E2' }
+const report = { summary: 'test', limitations: [], discarded: [], findings: [f] }
+function folder(t) {
+  const root = mkdtempSync(join(tmpdir(), 'qa-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  save(join(root, 'mission.json'), m)
+  return root
+}
+test('nega produção e destinos externos', () => {
+  for (const override of [
+    { authorized: false },
+    { url: 'https://example.com' },
+    { environment: 'prd' },
+    { url: 'file:///x' },
+    { mode: null },
+  ]) {
+    assert.throws(() => policy({ ...m, ...override }))
+  }
 })
-test('retoma, reproduz, limita orçamento e fecha sem título HTML injetado',async t=>{
- const root=folder(t)
- const run=input=>withRun(root,'run',ctx=>experiment(ctx,input,async()=>({status:'failed'})))
- await run(plan);await run({replay:'E1'})
- await assert.rejects(run(plan),/orçamento/)
- const r=await withRun(root,'close',ctx=>close(ctx,report))
- assert.equal(r.findings.length,1);assert.ok(!html(r).includes('<script>'))
- await assert.rejects(withRun(root,'close',ctx=>close(ctx,report)),/encerrada/)
+test('retoma, reproduz, limita orçamento e fecha sem título HTML injetado', async (t) => {
+  const root = folder(t)
+  const run = (input) =>
+    withRun(root, 'run', (ctx) => experiment(ctx, input, async () => ({ status: 'failed' })))
+  await run(plan)
+  await run({ replay: 'E1' })
+  await assert.rejects(run(plan), /orçamento/)
+  const r = await withRun(root, 'close', (ctx) => close(ctx, report))
+  assert.equal(r.findings.length, 1)
+  assert.ok(!html(r).includes('<script>'))
+  await assert.rejects(
+    withRun(root, 'close', (ctx) => close(ctx, report)),
+    /encerrada/,
+  )
 })
-test('recusa registros inventados, erros técnicos e alteração posterior',async t=>{
- const root=folder(t),end=()=>withRun(root,'close',ctx=>close(ctx,{...report,findings:[{...f,replay:undefined}]}))
- await assert.rejects(end(),/execução/)
- await withRun(root,'run',ctx=>experiment(ctx,plan,async()=>({status:'passed'})))
- writeFileSync(join(root,'.qa/E1/result.json'),'{}')
- await assert.rejects(end(),/alterada/)
- save(join(root,'mission.json'),{...m,prompt:'outra'})
- await assert.rejects(end(),/mudou/)
+test('recusa registros inventados, erros técnicos e alteração posterior', async (t) => {
+  const root = folder(t),
+    end = () =>
+      withRun(root, 'close', (ctx) => close(ctx, { ...report, findings: [{ ...f, replay: undefined }] }))
+  await assert.rejects(end(), /execução/)
+  await withRun(root, 'run', (ctx) => experiment(ctx, plan, async () => ({ status: 'passed' })))
+  writeFileSync(join(root, '.qa/E1/result.json'), '{}')
+  await assert.rejects(end(), /alterada/)
+  save(join(root, 'mission.json'), { ...m, prompt: 'outra' })
+  await assert.rejects(end(), /mudou/)
 })
-test('erro técnico não permite relato',async t=>{
- const root=folder(t)
- await withRun(root,'run',ctx=>experiment(ctx,plan,async()=>{throw Error('Timeout')}))
- await assert.rejects(withRun(root,'close',ctx=>close(ctx,report)),/execução/)
+test('erro técnico não permite relato', async (t) => {
+  const root = folder(t)
+  await withRun(root, 'run', (ctx) =>
+    experiment(ctx, plan, async () => {
+      throw Error('Timeout')
+    }),
+  )
+  await assert.rejects(
+    withRun(root, 'close', (ctx) => close(ctx, report)),
+    /execução/,
+  )
 })

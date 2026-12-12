@@ -1,0 +1,20 @@
+{
+  "mode": "ticket",
+  "prompt": "Investigue a alteração e documente as hipóteses descartadas.",
+  "ticket": {
+    "id": "EX-01",
+    "title": "Atualizar um registro",
+    "description": "A alteração deve persistir após salvar.",
+    "acceptanceCriteria": ["Preservar os demais campos independentes."]
+  },
+  "environment": "lab",
+  "authorized": false,
+  "version": "preencher",
+  "setup": "Identificar a massa sintética e como restaurá-la, sem senhas ou dados sensíveis.",
+  "url": "http://127.0.0.1:3000/",
+  "budget": { "maxRuns": 12, "maxSteps": 150, "maxMinutes": 20 },
+  "output": "compact",
+  "sources": [],
+  "documents": [],
+  "repositories": []
+}
