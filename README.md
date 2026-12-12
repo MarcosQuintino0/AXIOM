@@ -1,5 +1,7 @@
 # QA Intelligence
 
+**V0.0.1** · [Avaliação cega da investigação de pedidos](docs/pedidos.md)
+
 Plataforma modular de engenharia de qualidade. A primeira entrega investiga defeitos funcionais em uma aplicação local autorizada, a partir de um chamado, uma mudança ou uma tela. A IA do cliente interpreta a missão e escreve experimentos. Node e Playwright executam os passos, limitam o escopo e persistem os resultados.
 
 ## Início rápido
