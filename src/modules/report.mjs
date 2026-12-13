@@ -26,6 +26,20 @@ export function html(r) {
   <a href="${f.run}/result.json">Evidências</a> · <a href="${f.run}/plan.json">Experimento</a></section>`,
     )
     .join('')}
+  ${r.portfolio ? `<h2>Operações investigadas</h2>
+  <p>${h(r.portfolio.verified)} de ${h(r.portfolio.total)} operações com verificações vinculadas.</p>
+  <ul>${r.portfolio.operations.map(item=>'<li>'+h(item.name)+' · '+h(({verified:'verificada',probed:'observada',unprobed:'pendente'})[item.status]??item.status)+'</li>').join('')}</ul>` : ''}
+  ${r.flows ? `<h2>Efeitos das operações</h2>
+  <p>${h(r.flows.observed)} de ${h(r.flows.total)} efeitos observados. Ainda há ${h(r.flows.unresolved)} com verificações pendentes.</p>
+  ${r.flows.edges.map(e => '<details><summary>' + h(e.risk) + ' · ' + h(e.from) + ' → ' + h(e.event) + ' → ' + h(e.to) +
+    '</summary><ul>' + e.effects.map(x => '<li>' + h(x.name) + ' · ' + (x.observed ? 'observado' : 'sem observação') +
+    (x.unresolved ? ' · falta verificar' : '') + '</li>').join('') + '</ul></details>').join('')}` : ''}
+  ${r.coverage?.length ? '<h2>O que foi verificado</h2><ul>' + r.coverage.map(c =>
+    '<li>'+h(c.id)+' · '+h(c.title)+' — '+(c.evidence?.length ? c.evidence.map(e=>h(e.run)+' passo '+h(e.step)+
+    (e.outcome==='failed'?' (divergiu)':' (passou)')).join(', ') : 'sem asserção funcional atribuída')+'</li>').join('')+'</ul>' : ''}
+  ${r.reviews?.length ? '<details><summary>Revisões e escolhas</summary>'+r.reviews.map(v=>'<p>'+h(v.id)+' após '+h(v.throughRun)+
+    (v.automatic?' (automática)':'')+' · '+h(v.next?.action??'Sem sugestão')+'</p>'+
+    (r.decisions??[]).filter(d=>d.review===v.id).map(d=>'<p>'+h(d.appliedTo)+' · '+h(d.subject)+' — '+h(d.reason)+'</p>').join('')).join('')+'</details>' : ''}
   <h2>Limites</h2><ul>${r.limitations.map((v) => '<li>' + h(v) + '</li>').join('')}</ul>
   <details><summary>Hipóteses descartadas</summary>${r.discarded.map((v) => '<p>' + h(v) + '</p>').join('')}</details>
   <details><summary>Diário de execução</summary>${r.runs.map((e) => '<p><a href="' + e.id + '/plan.json">' + e.id + '</a> ' + h(e.statement) + ' · ' + h(e.status) + '</p>').join('')}</details>

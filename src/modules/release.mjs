@@ -1,7 +1,7 @@
 import { join } from 'node:path'
-import { existsSync, writeFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { safeLabel } from '../context/safety.mjs'
-import { read, save, requireThat as check } from '../core/store.mjs'
+import { read, save, requireThat as check, writeArtifact } from '../core/store.mjs'
 import { sealed } from './review.mjs'
 import { verifiedRetest } from './lifecycle.mjs'
 
@@ -55,7 +55,7 @@ export function release(ctx,input={}) {
   if(!technical.length)lines.push('Nenhum arquivo alterado identificado no intervalo informado.')
   for(const repo of doc.revisions)lines.push('','Revisão '+md(repo.repository)+' · '+md(repo.base)+' → '+md(repo.head))
   if(doc.gaps.length)lines.push('','## Limitações','',...doc.gaps.map(g=>'- '+md(g)))
-  writeFileSync(join(dir,'release.md'),lines.join('\n')+'\n')
+  writeArtifact(join(dir,'release.md'),lines.join('\n')+'\n')
   save(join(dir,'release.json'),doc)
   return doc
 }

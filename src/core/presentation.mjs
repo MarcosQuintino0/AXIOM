@@ -1,25 +1,34 @@
 // Preserve raw evidence. Avoid feeding repeated trees, redirects and success logs back into the model.
 export function concise(result) {
   const seen = new Map()
+  const passed = []
+  let remaining = 12000
   const tree = (value, id) => {
-    if (!value?.aria) return value
     const key = JSON.stringify(value)
-    if (seen.has(key)) return { sameAs: seen.get(key) }
-    seen.set(key, id)
+    if (!key) return value
+    if (key.length > 100 || value?.aria) {
+      if (seen.has(key)) return { sameAs: seen.get(key) }
+      seen.set(key, id)
+    }
+    if (key.length > Math.min(remaining, 6000)) {
+      const read = 'evidence ' + result.id + (id === 'final' ? '' : ' ' + id)
+      return { omitted:true, characters:key.length, read, ...(value?.status !== undefined ? {status:value.status} : {}) }
+    }
+    remaining -= key.length
     return value
   }
   const observations = result.observations
-    ?.filter((o) => o.value !== undefined)
+    ?.filter((o) => {
+      if (o.action !== 'assert') return o.value !== undefined
+      passed.push(o.step)
+      return false
+    })
     .map((o) => {
       const value = tree(o.value, o.step)
-      const size = JSON.stringify(value)?.length ?? 0
       return {
         step: o.step,
         action: o.action,
-        value:
-          size <= 13000
-            ? value
-            : { omitted: true, characters: size, read: 'evidence ' + result.id + ' ' + o.step },
+        value,
         saveAs: o.saveAs,
       }
     })
@@ -27,8 +36,10 @@ export function concise(result) {
   return {
     id: result.id,
     status: result.status,
+    ...(result.riskEvidence ? {riskEvidence:result.riskEvidence.map(({risk,step,outcome})=>({risk,step,outcome}))} : {}),
     uncheckedAssertions: result.uncheckedAssertions,
     observations,
+    ...(passed.length ? { passedAssertions: passed } : {}),
     finalSnapshot: result.observations?.some(o=>o.action==='api') && result.observations.every(o=>['api','assert'].includes(o.action))
       ? undefined : tree(result.finalSnapshot, 'final'),
     error: result.error ?? result.message,

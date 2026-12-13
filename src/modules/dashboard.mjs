@@ -1,8 +1,8 @@
 import { createServer } from 'node:http'
 import { randomBytes } from 'node:crypto'
-import { existsSync, writeFileSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { digest, read, requireThat as check } from '../core/store.mjs'
+import { digest, read, requireThat as check, writeArtifact } from '../core/store.mjs'
 import { redact } from '../context/safety.mjs'
 import { schedule, allRuns } from './planning.mjs'
 import { policy } from './investigation.mjs'
@@ -108,7 +108,7 @@ export function dashboard(ctx,live=false){
 }
 export function snapshot(ctx){
   const path=join(ctx.dir,'dashboard.html')
-  writeFileSync(path,dashboard(ctx))
+  writeArtifact(path,dashboard(ctx))
   return {path}
 }
 export async function watch(root){

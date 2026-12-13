@@ -1,9 +1,10 @@
 import { digest, now, requireThat as check } from '../core/store.mjs'
 import { safeLabel } from '../context/safety.mjs'
-import { assertionGaps, checksProduct, verified } from './investigation.mjs'
+import { assertionGaps, checksBehavior, verified } from './investigation.mjs'
 import { schedule } from './planning.mjs'
-import { inspectPending } from '../tools/browser.mjs'
+import { inspectPending, interruptedChecks } from '../tools/browser.mjs'
 import { combinations } from './combinations.mjs'
+import { conditionKey, scenarioSignature } from './scenario.mjs'
 
 const priority = { high: 3, medium: 2, low: 1 }
 const collections = ['rules', 'hypotheses', 'decisions', 'links']
@@ -37,7 +38,7 @@ function runEvidence(ctx, run) {
   const result = run.resultHash ? verified(ctx.dir, run, 'result') : { status: 'interrupted' }
   const reached = new Map((result.observations ?? []).filter(o => o.action === 'assert').map(o => [o.step, 'passed']))
   if (result.status === 'failed' && result.error?.action === 'assert') reached.set(result.error.step, 'failed')
-  const checked = new Map([...reached].filter(([step, outcome]) => !run.incompleteNetwork && checksProduct(plan, step) &&
+  const checked = new Map([...reached].filter(([step, outcome]) => !run.incompleteNetwork && checksBehavior(plan, step) &&
     (outcome === 'failed' ? Boolean(run.failureKey) : result.status === 'passed' || Boolean(run.failureKey))))
   return { run, plan, result, checked, reached,
     signature: digest(JSON.stringify(plan.steps)),
@@ -107,10 +108,15 @@ function evidenceReader(ctx) {
 }
 
 function snapshot(ledger, getEvidence) {
+  const signatures = new Map()
   const links = ledger.links.map(link => {
     const evidence = getEvidence(link.run)
     const reached = link.assertions.filter(step => evidence.reached.has(step))
     const checked = link.assertions.flatMap(step => evidence.checked.has(step) ? [{ step, outcome: evidence.checked.get(step) }] : [])
+    if (checked.length) {
+      const lastCheck = Math.max(...checked.map(assertion => assertion.step))
+      signatures.set(link.id, scenarioSignature(evidence.plan.steps, lastCheck))
+    }
     return { ...link, status: evidence.result.status, reached, checked, unchecked: link.assertions.filter(step => !reached.includes(step)) }
   })
   const contrast = new Set(ledger.hypotheses.flatMap(hypothesis => hypothesis.rules.filter(rule => {
@@ -118,7 +124,8 @@ function snapshot(ledger, getEvidence) {
     const controls = verified.filter(link => link.role === 'control' && link.checked.length === link.assertions.length &&
       link.checked.every(assertion => assertion.outcome === 'passed'))
     return controls.some(control => verified.some(challenge => challenge.role === 'challenge' &&
-      getEvidence(control.run).signature !== getEvidence(challenge.run).signature))
+      control.run !== challenge.run && conditionKey(control.condition) !== conditionKey(challenge.condition) &&
+      signatures.get(control.id) !== signatures.get(challenge.id)))
   }).map(rule => hypothesis.id + '/' + rule)))
   const rules = ledger.rules.map(rule => {
     const approved = rule.status === 'approved' || ledger.decisions.some(d => d.subject === rule.id && d.action === 'approve')
@@ -166,24 +173,36 @@ export function coverageMap(ctx, input) {
   return { ...ledger, links: view.links, stages: view.rules, counts: view.counts }
 }
 
-export function critic(ctx) {
+export function critic(ctx, { automatic = false, scheduled } = {}) {
   const ledger = structuredClone(ctx.state.coverage ?? newMap())
   const getEvidence = evidenceReader(ctx)
   const view = snapshot(ledger, getEvidence)
-  const { cases, left, omitted } = schedule(ctx)
+  const { cases, left, omitted, flows } = scheduled ?? schedule(ctx)
   const gaps = []
   function flag(kind, subject, rank, next, fields = {}) {
-    const decision = ledger.decisions.findLast(item => item.subject === subject && item.action !== 'approve')
+    const decision = ledger.decisions.findLast(item => item.subject === subject && item.action !== 'approve' && !item.appliedTo)
     const postponed = ['defer', 'discard'].includes(decision?.action)
+    const repeats = automatic ? ledger.reviews.filter(r=>r.automatic && r.next?.kind===kind &&
+      r.next.subject===subject && r.throughRun!==ctx.state.runs.at(-1)?.id).length : 0
     gaps.push({ kind, subject, next, ...fields, ...(decision ? { decision: decision.id } : {}),
-      rank: rank + (postponed ? -100 : decision?.action === 'prioritize' ? 15 : 0), postponed })
+      rank: rank - Math.min(repeats*8,24) + (postponed ? -100 : decision?.action === 'prioritize' ? 15 : 0), postponed })
   }
-  if (!ledger.rules.length) flag('no-rules', 'map', 45, 'Registre uma expectativa verificável e sua fonte para a próxima área de maior impacto.')
+  if (!ledger.rules.length && !flows) flag('no-rules', 'map', automatic ? 4 : 45, 'Registre uma expectativa verificável e sua fonte para a próxima área de maior impacto.')
+  if (flows?.next) {
+    const probe = flows.next
+    flag('effect-gap', probe.risk, 46, probe.reason, { probe })
+  }
   for (const risk of cases) {
     const rank = priority[risk.priority] * 10
     if (!risk.runs.length) flag('untested-risk', risk.id, rank + 14, 'Teste a condição de maior impacto com controle válido e uma variação que possa contrariar a expectativa.', { title: risk.title })
     else if (['observed', 'blocked'].includes(risk.status)) flag('unchecked-risk', risk.id, rank + 12,
       'Confirme a precondição e acrescente uma asserção sobre o efeito observável, por outra via autorizada se necessário.', { runs: risk.runs })
+    else if (risk.status === 'checked' && !risk.flow && !view.links.some(l=>risk.runs.includes(l.run) && l.checked.length)) {
+      const samples = new Set((risk.evidence ?? []).map(({ run, step }) => scenarioSignature(getEvidence(run).plan.steps, step)))
+      if (samples.size === 1) flag('single-path', risk.id, rank + 8,
+        'Só uma preparação observada. Escolha outra entrada válida que passe por um ramo diferente e confira a mesma regra.',
+        { title: risk.title })
+    }
   }
   for (const [index, rule] of ledger.rules.entries()) {
     const stage = view.rules[index]
@@ -222,7 +241,8 @@ export function critic(ctx) {
     const pending = evidence.unchecked.filter(step => !reachedByPlan.get(evidence.signature).has(step))
     if (pending.length) {
       const offline=inspectPending(evidence.plan,evidence.result).filter(row=>pending.includes(row.step))
-      const signals=offline.filter(row=>!row.pass).map(row=>row.step)
+      const hints=interruptedChecks(evidence.plan,evidence.result).filter(row=>pending.includes(row.step))
+      const signals=[...offline.filter(row=>!row.pass),...hints].map(row=>row.step)
       flag('unreached-assertions', run.id, rank + (signals.length?18:10),
         signals.length?'Confira digest e isole a divergência em um novo plano com controle.':
           'Retome os passos em um plano independente que preserve as precondições.',
@@ -230,7 +250,8 @@ export function critic(ctx) {
     }
     if (['error', 'interrupted'].includes(run.status) || run.incompleteNetwork) flag('blocked-experiment', run.id, rank + 8,
       'Identifique a etapa técnica que impediu a verificação antes de variar o comportamento do produto.')
-    if (run.checked && !view.links.some(link => link.run === run.id && link.checked.length)) flag('unmapped-experiment', run.id, rank + 5,
+    const mappedEffect = run.probes?.some(probe => ['passed', 'failed'].includes(probe.outcome))
+    if (run.checked && !mappedEffect && !view.links.some(link => link.run === run.id && link.checked.length)) flag('unmapped-experiment', run.id, automatic ? 3 : rank + 5,
       'Consulte digest e vincule os passos pertinentes à regra e à hipótese já registradas.')
     if (run.failureKey && !divergent.has(run.failureKey)) {
       divergent.add(run.failureKey)
@@ -245,8 +266,9 @@ export function critic(ctx) {
     'Revise os critérios ou riscos de impacto omitidos na fila automática e registre os que se aplicam.', { omitted })
   const totals = Object.fromEntries([...new Set(gaps.map(item => item.kind))].map(kind => [kind, gaps.filter(item => item.kind === kind).length]))
   const priorities = gaps.sort((a, b) => b.rank - a.rank).slice(0, 8).map(({ rank, ...item }) => item)
-  const next = left.stop ? null : priorities.find(item => !item.postponed) ?? null
-  record(ledger.reviews, 'V', { budget: left, counts: view.counts, totals, priorities, next,
+  const next = left.stop ? null : priorities.find(item => !item.postponed &&
+    (!automatic || !['no-rules','unmapped-experiment'].includes(item.kind))) ?? null
+  record(ledger.reviews, 'V', { ...(automatic ? {automatic:true} : {}), budget: left, counts: view.counts, totals, priorities, next,
     remainingGaps: gaps.length - priorities.length, throughRun: ctx.state.runs.at(-1)?.id ?? null,
     throughDecision: ledger.decisions.at(-1)?.id ?? null })
   ctx.state.coverage = ledger

@@ -32,7 +32,12 @@ function gitEnvironment() {
   }
 }
 
+const readCommands = new Set(['rev-parse', 'diff', 'merge-base', 'log'])
+const fullHash = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/
+
+// Only fixed queries below may construct argv. No mission or agent supplies Git options.
 async function runGit(directory, arguments_, maxBuffer = 512 * 1024) {
+  if (!readCommands.has(arguments_[0])) throw Error('Git somente leitura')
   const { stdout } = await exec(
     'git',
     [
@@ -54,6 +59,26 @@ async function runGit(directory, arguments_, maxBuffer = 512 * 1024) {
     { cwd: path.dirname(directory), env: gitEnvironment(), timeout: 5000, maxBuffer, windowsHide: true },
   )
   return stdout
+}
+
+export async function resolveRef(directory, ref) {
+  if (!validRef(ref)) throw Error('Referência inválida')
+  const value = (await runGit(directory, ['rev-parse', '--verify', '--end-of-options', ref + '^{commit}'], 1024)).trim()
+  if (!fullHash.test(value)) throw Error('Hash de commit inválido')
+  return value
+}
+
+export async function isAncestor(directory, before, after) {
+  if (!fullHash.test(before) || !fullHash.test(after)) throw Error('Intervalo Git inválido')
+  await runGit(directory, ['merge-base', '--is-ancestor', before, after], 1024)
+}
+
+export async function fileHistory(directory, good, bad, file) {
+  if (!fullHash.test(good) || !fullHash.test(bad) || !safeRelative(file)) throw Error('Consulta Git inválida')
+  return runGit(directory, [
+    'log', '--full-history', '--format=%H%x00%ct%x00%s', '--no-notes',
+    '-n', '41', good + '..' + bad, '--', file,
+  ], 256 * 1024)
 }
 
 async function verifyGitStorage(directory) {
@@ -175,16 +200,7 @@ export async function gitEvidence(root, repositories, relevance, gaps) {
     const label = safeLabel(repo.name, 80) || relative
     try {
       const directory = await verifyGitDirectory(root, relative)
-      const hashes = await Promise.all(
-        [repo.base, repo.head].map(async (ref) =>
-          (
-            await runGit(directory, ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`], 1024)
-          ).trim(),
-        ),
-      )
-      if (hashes.some((hash) => !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(hash)))
-        throw new Error('invalid-commit')
-      const [base, head] = hashes
+      const [base, head] = await Promise.all([repo.base, repo.head].map(ref => resolveRef(directory, ref)))
       const options = [
         'diff',
         '--no-ext-diff',
@@ -230,4 +246,4 @@ export async function gitEvidence(root, repositories, relevance, gaps) {
   return { changes, provenance }
 }
 
-export { runGit, validRef, verifyGitDirectory }
+export { validRef, verifyGitDirectory }

@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { digest, read, requireThat as check, save } from '../core/store.mjs'
+import { checkOutput, digest, read, requireThat as check, save } from '../core/store.mjs'
 import { exportKnowledge } from './review.mjs'
 import { redact } from '../context/safety.mjs'
 
@@ -18,6 +18,7 @@ export function remember(ctx,input) {
   for (const item of [rule.rule,rule.source,rule.applies,rule.reviewer])
     check(item.length<=1200 && redact(item)===item,'Revise tamanho e dados sensíveis antes de salvar')
   const id=digest(JSON.stringify([rule.provenance.reportHash,input.finding,rule.rule]))
+  checkOutput(dir, true)
   mkdirSync(dir,{recursive:true})
   save(join(dir,id+'.json'),{id,rule,origin:resolve(ctx.dir)})
   return {id,expires:rule.expires}

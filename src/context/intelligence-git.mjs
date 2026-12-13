@@ -1,4 +1,4 @@
-import { gitEvidence, runGit, validRef, verifyGitDirectory } from './git.mjs'
+import { fileHistory, gitEvidence, isAncestor, resolveRef, validRef, verifyGitDirectory } from './git.mjs'
 import { analyzeLines } from './impact-signals.mjs'
 import { cachedIndex, contentId } from './intelligence-store.mjs'
 import { codeTokens, distinct, projectPath, text, tokens } from './intelligence-evidence.mjs'
@@ -13,13 +13,6 @@ const changeSignals = {
 
 export const inside = (root, file) => root === '.' || file.startsWith(root + '/')
 export const fileInRepo = (root, file) => root === '.' ? file : file.slice(root.length + 1)
-
-async function resolveRef(directory, ref) {
-  if (!validRef(ref)) throw Error('Referência inválida')
-  const value = (await runGit(directory, ['rev-parse', '--verify', '--end-of-options', ref + '^{commit}'], 1024)).trim()
-  if (!fullHash.test(value)) throw Error('Hash de commit inválido')
-  return value
-}
 
 function changesForPatch(source, hunks) {
   const edits = []
@@ -111,10 +104,6 @@ export async function indexGit(root, specs, store, stats, gaps) {
   return { repositories, changes }
 }
 
-async function isAncestor(directory, before, after) {
-  await runGit(directory, ['merge-base', '--is-ancestor', before, after], 1024)
-}
-
 async function candidateRange(repo, knownGood, knownBad) {
   const { directory, base, head } = repo
   const [good, bad] = await Promise.all([
@@ -146,10 +135,7 @@ export async function commitsForFiles(repositories, files, { knownGood, knownBad
     }
     for (const source of selected) {
       try {
-        const log = await runGit(repo.directory, [
-          'log', '--full-history', '--format=%H%x00%ct%x00%s', '--no-notes',
-          '-n', '41', range.good + '..' + range.bad, '--', fileInRepo(repo.path, source),
-        ], 256 * 1024)
+        const log = await fileHistory(repo.directory, range.good, range.bad, fileInRepo(repo.path, source))
         const rows = log.trimEnd().split('\n').filter(Boolean)
         if (rows.length > 40) gaps.push({ code: 'commit-candidate-limit', source })
         for (const row of rows.slice(0, 40)) {

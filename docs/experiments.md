@@ -32,11 +32,11 @@ Cada objeto tem um `action`. Ações com `target` aceitam uma string CSS ou um o
 | `select` | `target`, `value` string ou lista de valores das opções | Valores selecionados |
 | `check` | `target`, `checked` booleano, padrão `true` | — |
 | `press` | `target`, `key` no formato Playwright, como `Enter` | — |
-| `wait` | `target` e `state` (`visible`, `hidden`, `attached`, `detached`) ou `ms` (0 a 4.000) | — |
+| `wait` | `target` e `state` (`visible`, `hidden`, `attached`, `detached`), `target` e `changedFrom: {"ref":"antes"}` ou `ms` (0 a 4.000) | changedFrom devolve o primeiro texto visível, não vazio e diferente do anterior. Verifique o estado final com assert. |
 | `text` | `target`, `all` opcional | Texto visível com espaços externos removidos. Com `all: true`, lista em ordem do DOM |
 | `api` | `url` relativa à origem ou absoluta, `method` (`GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`), `body` JSON, `pathSegments`, `query` e `resolveRefs` opcionais | `{status,body}`. `GET` é o padrão, corpo vazio vira `null`, resposta limitada a 256 KiB |
 | `download` | `target` que dispara o download | `{rows,artifact}`. CSV UTF-8 com vírgulas, até 256 KiB, com cabeçalho na primeira linha quando presente |
-| `assert` | `actual`, `operator`, `expected` | Comparação realizada |
+| `assert` | `actual`, `operator`, `expected`. Opcional `eventuallyMs` de 200 a 3500 para `actual.target` | Com janela, relê apenas o DOM até o esperado ficar estável por 100 ms. Se terminar instável, registra erro técnico. Antes de conferir ausência ou um valor que já existia, comprove a conclusão da operação. |
 
 Use `saveAs` para guardar o valor de um passo. Cada nome é único. Um operando `{ "ref": "observacao", "path": ["campo", 0] }` lê o valor salvo. Omita `path` para ler o valor inteiro. Caminhos usam chaves de objetos ou índices de arrays.
 

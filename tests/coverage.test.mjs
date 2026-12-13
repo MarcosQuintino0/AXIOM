@@ -130,9 +130,36 @@ test('controles e variações exigem resultados válidos de planos distintos', a
   assert.equal(send('map', {}).counts.contrasted, 0)
   await run([literal, { ...assertValue, expected: 'outro' }], passed)
   const result = send('map', { links: [
-    { rule: 'C1', hypothesis: 'Q1', run: 'E3', role: 'challenge', assertions: [2], condition: 'Segunda classe de entrada' },
+    { rule: 'C1', hypothesis: 'Q1', run: 'E3', role: 'challenge', assertions: [2], condition: 'Mudou só o esperado' },
   ] })
-  assert.equal(result.counts.contrasted, 1)
+  assert.equal(result.counts.contrasted, 0)
+  await run([{action:'click', target:'button'}, assertValue], {status:'passed',
+    observations:[{step:1, action:'click'}, {step:2, action:'assert'}]})
+  const varied = send('map', {links:[
+    { rule: 'C1', hypothesis: 'Q1', run: 'E4', role: 'challenge', assertions: [2], condition: 'Após ação do usuário' },
+  ]})
+  assert.equal(varied.counts.contrasted, 1)
+  assert.equal(send('critic').totals['missing-contrast'], undefined)
+})
+
+test('o crítico só fecha o contraste quando a preparação muda antes da captura asserida', async t => {
+  const { send, run } = fixture(t)
+  const capture = { action: 'api', url: '/registro', saveAs: 'registro' }
+  const assertion = { ...assertValue, actual: { ref: 'registro', path: ['body', 'valor'] } }
+  const result = step => ({ status: 'passed', observations: [{ step, action: 'assert' }] })
+  const link = (run, role, step, condition) => ({ run, role, rule: 'C1', hypothesis: 'Q1', assertions: [step], condition })
+  await run([capture, assertion], result(2))
+  send('map', {
+    rules: [{ ...contract, status: 'approved', reason: 'Guia da versão' }], hypotheses: [hypothesis],
+    links: [link('E1', 'control', 2, 'Entrada conhecida')],
+  })
+  await run([capture, { action: 'api', url: '/auxiliar' }, assertion], result(3))
+  assert.equal(send('map', { links: [link('E2', 'challenge', 3, 'Consulta auxiliar')] }).counts.contrasted, 0)
+  await run([{ ...capture, method: 'GET', format: 'json', resolveRefs: false }, assertion], result(2))
+  assert.equal(send('map', { links: [link('E3', 'challenge', 2, 'Uma nova descrição da leitura')] }).counts.contrasted, 0)
+  assert.equal(send('critic').totals['missing-contrast'], 1)
+  await run([{ ...capture, query: { versao: 'anterior' } }, assertion], result(2))
+  assert.equal(send('map', { links: [link('E4', 'challenge', 2, 'Registro de uma versão anterior')] }).counts.contrasted, 1)
   assert.equal(send('critic').totals['missing-contrast'], undefined)
 })
 

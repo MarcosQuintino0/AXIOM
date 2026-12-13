@@ -108,7 +108,17 @@ export async function sourceEvidence(root, mission, terms, cacheDir, gaps) {
   ]) {
     if (!Array.isArray(mission[field])) continue
     if (mission[field].length > 80) gaps.push({ code: 'source-limit' })
-    for (const requested of mission[field].slice(0, 80)) {
+    // Rank names, not contents, before applying the I/O budget. A relevant
+    // module may be declared after a large set of unrelated translations.
+    const declared = mission[field].slice(0, 4096)
+    const weighted = declared.map(requested => {
+      const file = safeRelative(requested)
+      const matches = file ? new Set(words(file).filter(term => terms.has(term))) : new Set()
+      return { requested, score: matches.size }
+    })
+    if (declared.length > 80 || candidates.size + declared.length > 80)
+      weighted.sort((a,b) => b.score - a.score)
+    for (const { requested } of weighted.slice(0, 80)) {
       const source = safeRelative(requested)
       if (!source || (cache && source.startsWith(`${cache}/`))) {
         gaps.push({ code: 'source-path-omitted' })

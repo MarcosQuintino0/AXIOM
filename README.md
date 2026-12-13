@@ -2,7 +2,23 @@
 
 **V0.0.1** na main · [Ciclo de investigação](docs/plataforma.md) · [Equipe e central de qualidade](docs/equipe.md)
 
-Plataforma modular de engenharia de qualidade. A primeira entrega investiga defeitos funcionais em uma aplicação local autorizada, a partir de um chamado, uma mudança ou uma tela. A IA do cliente interpreta a missão e escreve experimentos. Node e Playwright executam os passos, limitam o escopo e persistem os resultados.
+O QA Intelligence investiga defeitos funcionais e regressões em aplicações locais autorizadas. A partir de um chamado, de uma alteração ou de exploração aberta, a IA do cliente propõe hipóteses e escolhe os testes. Node e Playwright executam os passos e guardam as evidências para revisão.
+
+Por exemplo, ao cancelar uma reserva, o cliente consegue usar de novo todo o saldo liberado? O teste pode comparar o saldo exibido com a quantidade aceita no próximo pedido. Esse é o escopo da investigação funcional. Produção, testes de invasão e pesquisa de vulnerabilidades de segurança ficam fora dele.
+
+| Quero | Por onde começar |
+|---|---|
+| Preparar uma missão e restaurar os dados entre testes | [Guia do laboratório](docs/laboratorio.md) |
+| Escolher o que testar e qual efeito verificar | [Categorias de defeitos funcionais](docs/defeitos-funcionais.md) |
+| Comparar versões da skill e interpretar os resultados | [Critérios de excelência](docs/criterios-excelencia.md) |
+
+## Permissões das skills
+
+O frontend e o backend investigados são somente leitura. Use uma pasta de missão própria para os arquivos de QA. Reserve `.qa/` para registros e evidências e `qa-regressions/` para testes permanentes. Mantenha o diretório de memória e a central de relatórios fora dos fontes. Dados de teste podem mudar pelas interfaces autorizadas da aplicação.
+
+A CLI usa o Git apenas para consultas locais. Commit e push exigem autorização explícita do usuário para cada operação, repositório e branch, inclusive ao delegar. A autorização para investigar não concede essas permissões. Veja [as regras do projeto](AGENTS.md).
+
+Para impor o limite também fora da CLI, disponibilize os fontes ao investigador com permissões de leitura no sistema operacional e conceda escrita apenas na área de QA. Execute os serviços que precisam gravar estado em processos separados. As instruções das skills não controlam outros programas com acesso de escrita.
 
 ## Início rápido
 
@@ -19,15 +35,15 @@ Use uma pasta por investigação, fora do repositório. Copie [o exemplo](exampl
 
 ```powershell
 $pasta = 'C:\QA-sessoes\exemplo'
-node src/cli.mjs --root $pasta brief
+node src/cli.mjs --root $pasta orient
 node src/cli.mjs --root $pasta context "termos de negócio" 6000
 '{"steps":[{"action":"snapshot"}]}' | node src/cli.mjs --root $pasta run
 node src/cli.mjs --root $pasta status
 ```
 
-Para investigação com IA, dê ao agente a [skill](skills/qa-investigar/SKILL.md) e o comando da sessão. Exemplo de pedido para Codex ou Claude Code com o terminal na raiz do produto
+Para investigar com IA, abra o terminal na raiz do QA Intelligence e forneça a [skill](skills/qa-investigar/SKILL.md) e o comando da sessão ao agente. Adapte o pedido abaixo à pasta da missão.
 
-> Use a skill em skills/qa-investigar/SKILL.md. Investigue a missão local de C:\QA-sessoes\exemplo. Use node src/cli.mjs --root C:\QA-sessoes\exemplo como comando base. Consulte brief, faça os experimentos, feche o relatório e descreva o que não foi possível verificar.
+> Use a skill em `skills/qa-investigar/SKILL.md` para investigar a missão funcional no laboratório local. Comece com `node src/cli.mjs --root C:\QA-sessoes\exemplo orient`. Use apenas os dados sintéticos e as interfaces autorizadas. Confira a regra, varie uma condição relevante e verifique o efeito. Feche o relatório com as evidências e as limitações.
 
 A CLI funciona sem modelo embutido. O agente precisa do caminho da skill ou de uma instalação feita pelo operador. Em PowerShell 5, defina `$OutputEncoding = [Text.UTF8Encoding]::new($false)` para preservar acentos ao enviar JSON pela entrada padrão.
 
@@ -57,6 +73,12 @@ O comando `node examples/validated-cycle.mjs` cria uma missão temporária e ver
 
 - [Planejamento, orçamento, painel e notas de versão](docs/plataforma.md)
 - [Validação V4 e limites de generalização](docs/validacao-v4.md)
+- [Mapa de fluxos e efeitos de uma ação](docs/fluxos.md)
+- [Como escolher o próximo teste e verificar cada risco](docs/investigacao-adaptativa.md)
+- [Validação V5 da investigação funcional cega](docs/validacao-v5.md)
+- [Validação V6 e comparação de estratégias](docs/validacao-v6.md)
+- [Validação V8, melhorias e resultados nos casos reservados](docs/validacao-v8.md)
+- [Validação V9, descoberta de problemas e transferência entre sistemas](docs/validacao-v9.md)
 - [Mapa de regras, combinações e revisão de evidências](docs/cobertura.md)
 - [Validação V3 e 15 missões cegas](docs/validacao-v3.md)
 - [Resultados das seis investigações cegas](docs/validacao-v2.md)

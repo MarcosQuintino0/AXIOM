@@ -44,6 +44,8 @@ A central é um comando do operador. O parâmetro root aponta para a pasta pai d
 
 ## Aprender sem contaminar a avaliação
 
+Use o [guia do laboratório](laboratorio.md) para preparar sessões independentes. A triagem descrita aqui avalia uma proposta de mudança. Para interpretar a descoberta de defeitos em vários sistemas, consulte os [critérios de excelência](criterios-excelencia.md).
+
 Após o fechamento, use [qa-evoluir](../skills/qa-evoluir/SKILL.md). O comando `learn` aceita incidente externo, achado ou experimento e cria um rascunho rastreável, por exemplo:
 
 ```json

@@ -40,6 +40,23 @@ test('leitura limitada à missão, com linhas e remoção de segredos',async t=>
   for(const file of ['mission.json','../outside','.qa/state.json'])
     await assert.rejects(main(root,['read',file]),/fora da missão/)
 })
+test('o replay precisa reproduzir o mesmo passo e os mesmos valores, mesmo quando ambos os testes falham',async t=>{
+  for (const changed of [{step:3},{actual:'outro'},{operator:'contains'},{expected:'mudou'}]) {
+    const root=folder(t)
+    const assertion={action:'assert',actual:{target:'output'},operator:'equals',expected:'A'}
+    const run=(input,overrides={})=>withRun(root,'run',ctx=>experiment(ctx,input,async()=>({
+      status:'failed',observations:[{step:1,action:'snapshot',value:{aria:'G'}}],
+      error:{step:2,action:'assert',actual:'G',operator:'equals',expected:'A',...overrides}
+    })))
+    await run({...plan,steps:[...plan.steps,assertion,assertion]})
+    await run({replay:'E1'},changed)
+    await assert.rejects(withRun(root,'close',ctx=>close(ctx,report)),/outro passo ou com outro valor/)
+    const reportWithCaveat=await withRun(root,'close',ctx=>close(ctx,{...report,
+      findings:[{...f,replay:undefined}],limitations:['Repetição divergente']}))
+    assert.equal(reportWithCaveat.findings[0].state,'divergência observada')
+    assert.match(reportWithCaveat.limitations.at(-1),/E2 não confirmou a mesma falha de E1/)
+  }
+})
 test('nega produção e destinos externos', () => {
   for (const override of [
     { authorized: false },

@@ -2,7 +2,8 @@ import { digest, now, requireThat as check } from '../core/store.mjs'
 import { safeLabel } from '../context/safety.mjs'
 import { remaining, schedule, account } from './planning.mjs'
 import { assertionGaps, experiment, verified } from './investigation.mjs'
-import { inspectPending } from '../tools/browser.mjs'
+import { inspectPending, interruptedChecks } from '../tools/browser.mjs'
+import { pendingCases } from './portfolio.mjs'
 
 const specialties = [
   ['concorrência',/concorr|simult|ass[ií]ncron|sess[oã]|fila|race|reenvio/],
@@ -25,12 +26,17 @@ export function evidenceSummary(ctx,id) {
   const result=verified(ctx.dir,run,'result')
   const plan=verified(ctx.dir,run,'plan')
   const offline=inspectPending(plan,result)
+  const pending=pendingCases(plan,result,offline)
+  const hints=interruptedChecks(plan,result)
   const assertions=result.observations?.filter(o=>o.action==='assert')??[]
   const err=result.error
   const fields=(result.observations??[]).filter(o=>o.action!=='assert'&&o.value!==undefined)
   return {id,status:run.status,risks:run.risks,hypothesis:note(run.statement),
     ...assertionGaps(plan,result),
+    ...(run.riskEvidence?.length ? { riskEvidence:run.riskEvidence } : {}),
     ...(offline.length?{offline}:{ }),
+    ...(pending.length?{pendingCases:pending}:{}),
+    ...(hints.length?{unverifiedStatusHints:hints}:{}),
     verifiedAssertions:assertions.length,steps:fields.map(o=>[o.step,o.saveAs??o.action]),
     failure:err?{step:err.step,action:err.action,operator:err.operator,message:note(err.message),
       actual:note(JSON.stringify(err.actual)),expected:note(JSON.stringify(err.expected))}:note(result.message)||undefined,
@@ -40,8 +46,8 @@ function assignments(ctx) {
   const {state:s,mission:m}=ctx
   const {left,cases}=schedule(ctx)
   const taken=(s.jobs??[]).filter(active)
-  const waiting=cases.filter(c=>!['checked','repeated'].includes(c.status)&&c.runs.length<3&&!taken.some(t=>t.risk===c.id))
-    .sort((a,b)=>b.weight-a.weight||a.runs.length-b.runs.length)
+  const waiting=cases.filter(c=>!['checked','repeated'].includes(c.status)&&c.linkedRuns.length<3&&!taken.some(t=>t.risk===c.id))
+    .sort((a,b)=>b.weight-a.weight||a.linkedRuns.length-b.linkedRuns.length)
   const slots=Math.max(0,Math.min((m.budget?.maxAgents??1)-taken.length,left.runs-taken.length,
     Math.max(1,Math.floor(left.steps/4))-taken.length,left.tokens??Infinity))
   const choices=[]
@@ -70,7 +76,7 @@ export function pulse(ctx) {
   const {state:s}=ctx
   const board=assignments(ctx)
   return {...board,shared:(s.jobs??[]).filter(t=>t.note).slice(-8).map(({id,risk,agent,note,run})=>({id,risk,agent,note,run})),
-    recent:s.runs.slice(-5).map(r=>({id:r.id,status:r.status,risks:r.risks,checked:r.checked}))}
+    recent:s.runs.slice(-5).map(r=>({id:r.id,status:r.status,risks:r.risks,riskEvidence:r.riskEvidence??[]}))}
 }
 
 export async function team(ctx,input,runner) {
@@ -88,7 +94,8 @@ export async function team(ctx,input,runner) {
     const task={...choice,id:'T'+(jobs.length+1),agent,status:'assigned',at:now(),
       until:new Date(Date.now()+Math.min(board.left.seconds,300)*1000).toISOString()}
     jobs.push(task)
-    return {...task,shared:board.shared,prior:board.recent}
+    return {...task,shared:board.shared,prior:board.recent,
+      limits:'Frontend e backend somente leitura. Use apenas a área de QA. Sem commit ou push sem autorização explícita do usuário para cada operação. Repassar estes limites ao delegar.'}
   }
   const task=jobs.find(t=>t.id===input.id)
   check(task&&task.agent===agent&&active(task),'Atribuição inválida ou expirada')

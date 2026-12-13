@@ -63,6 +63,7 @@ test('atribuições expiram, duplicatas não ganham cobertura e o orçamento de 
   await withRun(fixture(t),'test',async ctx=>{
     plan(ctx,{risks})
     const a=await team(ctx,{action:'claim',agent:'qa1'})
+    assert.match(a.limits, /somente leitura.*commit ou push.*autorização explícita/)
     await assert.rejects(team(ctx,{action:'claim',agent:'qa2',risk:a.risk}),/disponível/)
     ctx.state.jobs[0].until='2000-01-01'
     const b=await team(ctx,{action:'claim',agent:'qa2',risk:a.risk})

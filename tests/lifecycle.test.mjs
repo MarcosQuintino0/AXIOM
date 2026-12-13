@@ -108,6 +108,10 @@ test('registra chamado, compara versões com preparação e gera regressão exec
     steps: [...preparation, { action: 'reload' }, reproduction[1]],
   }
   const file = join(root, 'qa-regressions', 'f1.test.mjs')
+  for (const output of ['frontend/test.test.mjs', 'backend/test.test.mjs', 'qa-regressions/../backend/test.test.mjs']) {
+    await assert.rejects(lifecycle(ctx, 'automate', 'F1', { ...automation, output }), /qa-regressions/)
+    assert.equal(existsSync(join(root, output)), false)
+  }
   await assert.rejects(lifecycle(ctx, 'automate', 'F1', { ...automation, fixture: 'qa@example.org' }), /dados sensíveis/)
   const weak = await lifecycle(ctx, 'automate', 'F1', {
     ...automation, steps: [...preparation, { ...reproduction[1], expected: 'Inexistente' }],

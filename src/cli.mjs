@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { withRun, read, requireThat, save } from './core/store.mjs'
+import { withRun, read, requireThat, save, writeArtifact } from './core/store.mjs'
 import { plan, schedule, account } from './modules/planning.mjs'
 import { dispatch } from './modules/dispatch.mjs'
 import { team, pulse, evidenceSummary } from './modules/team.mjs'
+import { witnesses } from './modules/witnesses.mjs'
+import { followEffects, strategy } from './modules/strategy.mjs'
 import { snapshot, watch } from './modules/dashboard.mjs'
 import { release } from './modules/release.mjs'
 import { remember, recall } from './modules/library.mjs'
@@ -49,7 +51,7 @@ export async function main(root, [cmd, arg, n]) {
     if (cmd === 'orient') return [
       getText('skills/qa-investigar/references/inicio.md'),JSON.stringify({...m,budget})].join('\n')
     if (cmd === 'pulse') return pulse(ctx)
-    if (cmd === 'digest') return evidenceSummary(ctx,arg)
+    if (cmd === 'digest') return arg ? evidenceSummary(ctx,arg) : witnesses(ctx)
     if (cmd === 'team') {
       const {runExperiment}=await import('./tools/browser.mjs')
       return team(ctx,body(arg),runExperiment)
@@ -88,7 +90,26 @@ export async function main(root, [cmd, arg, n]) {
       const {lifecycle}=await import('./modules/lifecycle.mjs')
       return lifecycle(ctx,cmd,arg,n?body(n):{})
     }
-    if (cmd === 'plan') return plan(ctx,body(arg))
+    if (cmd === 'plan') {
+      const result = plan(ctx,body(arg))
+      // Show the link conventions before the first plan that can spend the budget.
+      // Operation steps and assertion steps belong to different indexes in a request.
+      if (!s.runs.length && !result.left.stop && (result.portfolio || result.flows)) {
+        result.runLinks = {
+          ...(result.portfolio && {operations:
+            'Em run, use [{"name":"nome do catálogo","steps":[1]}] para a ação ou leitura no passo 1. Não inclua assert, wait ou preparação técnica. Em samples, use operation por linha.'}),
+          ...(result.flows && {probes:
+            'Use o número da asserção em step. Para um mesmo risco e efeito, separe control e challenge em execuções distintas. Mude a condição e o preparo sem repetir uma gravação na mesma massa.'}),
+          checks: 'Conte os passos desde 1. Em riskChecks indique o passo do assert. Uma asserção pertence a um risco. Para o mesmo passo, o vínculo de probes já basta.',
+        }
+      }
+      if (s.operations?.length && m.sources?.length) {
+        const {findLeads} = await import('./modules/leads.mjs')
+        s.leads = await findLeads(ctx)
+        if (s.leads.length) result.leads = s.leads.slice(0,6)
+      }
+      return result
+    }
     if (cmd === 'next') return schedule(ctx)
     if (cmd === 'map' || cmd === 'critic') {
       const { coverageMap, critic } = await import('./modules/coverage.mjs')
@@ -155,11 +176,72 @@ export async function main(root, [cmd, arg, n]) {
     }
     if (cmd === 'run' || cmd === 'replay') {
       const { runExperiment } = await import('./tools/browser.mjs')
-      const result = await experiment(ctx, cmd === 'run' ? body(arg) : { replay: arg }, runExperiment)
+      const input = cmd === 'run' ? body(arg) : { replay: arg }
+      const {critic,coverageMap} = await import('./modules/coverage.mjs')
+      let pending
+      if (input?.choice !== undefined) {
+        const choice = input.choice
+        const review = s.coverage?.reviews.at(-1)
+        requireThat(!input.replay && review && review.throughRun === s.runs.at(-1)?.id &&
+          choice && choice.review === review.id && Array.isArray(input.risks) && input.risks.includes(choice.subject) &&
+          Array.isArray(choice.considered) && choice.considered.some(x=>x!==choice.subject),
+          'Em choice, use a revisão atual, um risco desta execução e uma alternativa considerada')
+        // Validate before spending the budget. Do not award a decision for a rejected plan.
+        const draft = {...ctx,state:{...s}}
+        coverageMap(draft,{decisions:[{...choice,action:'prioritize'}]})
+        pending = draft.state.coverage
+      }
+      const result = await experiment(ctx, input, runExperiment)
+      if (pending) {
+        pending.decisions.at(-1).appliedTo=result.id
+        s.coverage=pending
+      }
       const output=m.output === 'compact' ? concise(result) : result
-      if(s.candidates?.length){
-        const {next,left}=schedule(ctx)
-        output.guidance={next:next?.id,action:next?.action,left}
+      if (result.uncheckedAssertions?.length) {
+        const {offline,unverifiedStatusHints,pendingCases}=evidenceSummary(ctx,result.id)
+        const signals=[...(offline??[]).filter(x=>!x.pass),...(unverifiedStatusHints??[])]
+        if (signals.length) output.unverifiedSteps=signals.map(x=>x.step)
+        if (pendingCases) output.pendingCases=pendingCases.slice(0,5)
+      }
+      if(s.candidates?.length || s.coverage?.rules?.length){
+        const scheduled=schedule(ctx)
+        const {next,left,flows,portfolio}=scheduled
+        output.guidance={next:next?.id,action:next?.action,left,strategy:strategy(ctx,scheduled,result)}
+        if (!left.stop && result.observations?.some(o=>o.action==='api')) {
+          const follow=followEffects(verified(dir,s.runs.at(-1),'plan'),result)
+          if (follow) output.guidance.persistence=follow
+        }
+        const review=critic(ctx,{scheduled,automatic:true})
+        const focus=review.next
+        output.guidance.review={id:review.id,throughRun:review.throughRun,
+          next:focus ? {kind:focus.kind,subject:focus.subject,action:focus.next,
+            signals:focus.signals,assertions:focus.assertions,discriminator:focus.discriminator} : null}
+        if(portfolio){
+          const {total,unprobed,probed,verified,next:priorities}=portfolio
+          output.guidance.operations={total,unprobed,probed,verified,next:priorities.slice(0,4)}
+          if (portfolio.interaction && !flows) output.guidance.interaction=portfolio.interaction
+          else if (portfolio.challenge && !flows && ['passed','failed'].includes(result.status))
+            output.guidance.challenge=portfolio.challenge
+          if (!left.stop && s.leads?.length) {
+            const order = new Map(portfolio.operations.map(op=>[op.name,op.checks]))
+            const unused = s.leads.filter(l=>order.has(l.operation) && !(s.offeredLeads??[]).includes(l.operation))
+            const lead = unused.sort((a,b)=>order.get(a.operation)-order.get(b.operation))[0]
+            if (lead) {
+              output.guidance.lead=lead
+              s.offeredLeads=[...(s.offeredLeads??[]),lead.operation]
+            }
+          }
+        }
+        if(flows){
+          const {total,observed,unresolved,next:probe,journey}=flows
+          output.guidance.effects={total,observed,unresolved,next:probe}
+          if (journey && result.status==='passed') output.guidance.journey=journey
+        }
+      }
+      if (result.remainingRuns <= 1 && s.runs.some(r => r.status === 'failed')) {
+        const {candidates} = witnesses(ctx)
+        if (candidates.length) output.review = {command:'digest', candidates:candidates.slice(0,4).map(
+          ({run,step,intervening,identical}) => ({run,step,intervening,identical}))}
       }
       return output
     }
@@ -172,7 +254,7 @@ export async function main(root, [cmd, arg, n]) {
     }
     if (cmd === 'close') {
       const report = close(ctx, body(arg))
-      writeFileSync(join(dir, 'report.html'), html(report))
+      writeArtifact(join(dir, 'report.html'), html(report))
       return {
         id: s.id,
         report: join(dir, 'report.html'),

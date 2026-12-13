@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, mkdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { read, digest, save, now, requireThat as check } from '../core/store.mjs'
+import { read, digest, save, now, requireThat as check, checkOutput } from '../core/store.mjs'
 import { scopedPath, safeRelative } from '../context/safety.mjs'
 import { sealed } from './review.mjs'
 import { latestReceipt, testSource, verifiedRetest } from './lifecycle.mjs'
@@ -45,6 +45,7 @@ export async function suite(ctx,input={}) {
   check(input.execute===true&&input.synthetic===true&&typeof input.version==='string'&&input.version.trim()&&ids,'Confirme massa sintética, versão e lista de regressões')
   const url=loopbackUrl(input.url).href
   const folder=join(dir,'suites',randomUUID())
+  checkOutput(join(dir,'suites'),true)
   mkdirSync(folder,{recursive:true})
   const record={version:input.version,started:now(),selection,results:[]}
   const file=join(folder,'suite.json')

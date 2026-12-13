@@ -1,8 +1,7 @@
-import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createServer } from 'node:http'
 import { randomBytes } from 'node:crypto'
-import { digest, read, requireThat as check } from '../core/store.mjs'
+import { digest, read, requireThat as check, writeArtifact } from '../core/store.mjs'
 import { policy } from '../core/policy.mjs'
 import { safeRelative,scopedPath,safeLabel } from '../context/safety.mjs'
 import { cost } from './metrics.mjs'
@@ -55,7 +54,7 @@ async function render(root,paths,route){
       if(seen.has(ctx.state.id))continue
       const url=route?route+'/'+i:relative.split('/').map(encodeURIComponent).join('/')+'/.qa/dashboard.html'
       const data=row(ctx,url)
-      if(!route)writeFileSync(join(ctx.dir,'dashboard.html'),dashboard(ctx))
+      if(!route)writeArtifact(join(ctx.dir,'dashboard.html'),dashboard(ctx))
       seen.add(ctx.state.id)
       rows.push(data)
     }catch{rows.push({html:'<article data-flags="erros"><h2>Sessão '+(i+1)+' indisponível</h2><p>Confira arquivos, versão da missão e integridade das evidências.</p></article>'})}
@@ -85,7 +84,7 @@ export async function center(root,config){
   check(Array.isArray(sessions)&&sessions.length>0&&sessions.length<=200&&sessions.every(p=>safeRelative(p,{dot:true})===p),'Liste até 200 pastas relativas autorizadas')
   if(!live){
     const path=join(root,'qa-center.html')
-    writeFileSync(path,document(await render(root,sessions),false))
+    writeArtifact(path,document(await render(root,sessions),false))
     return {path}
   }
   const route='/'+randomBytes(24).toString('hex')

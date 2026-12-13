@@ -1,0 +1,211 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync, readFileSync, readdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { withRun, read } from '../src/core/store.mjs'
+import { main } from '../src/cli.mjs'
+
+function mission(t) {
+  const root = mkdtempSync(join(tmpdir(), 'qa-reads-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  writeFileSync(
+    join(root, 'mission.json'),
+    JSON.stringify({
+      mode: 'explore',
+      url: 'http://localhost:4010/',
+      prompt: 'Inspecionar',
+      environment: 'lab',
+      authorized: true,
+      documents: ['manual.md'],
+      sources: ['valor.js', 'valor.test.js'],
+    }),
+  )
+  for (const n of ['manual.md', 'valor.js', 'valor.test.js']) writeFileSync(join(root, n), n)
+  return root
+}
+test('leituras simultâneas preservam documentos e registro individual de cada comando', async (t) => {
+  const root = mission(t)
+  const names = ['manual.md', 'valor.js', 'valor.test.js']
+  const results = await Promise.allSettled(names.map((n) => main(root, ['read', n, '1'])))
+  assert.deepEqual(
+    results.map((t) => t.status),
+    names.map(() => 'fulfilled'),
+  )
+  assert.deepEqual(
+    results.map((t) => t.value),
+    names.map((n) => '1 ' + n),
+  )
+  const state = read(join(root, '.qa/state.json'))
+  assert.equal(state.contextCalls, 3)
+  const attempts = readFileSync(join(root, '.qa/attempts.jsonl'), 'utf8')
+    .trim()
+    .split('\n')
+    .map(JSON.parse)
+  assert.deepEqual(state.events, attempts)
+  assert.equal(attempts.length, 3)
+  assert.deepEqual(
+    readdirSync(join(root, '.qa')).filter((n) => n.startsWith('lock')),
+    [],
+  )
+})
+test('só a aquisição é repetida, nunca a ação ou uma gravação concorrente', async (t) => {
+  const root = mission(t)
+  let hits = 0
+  await withRun(root, 'read', async () => {
+    await assert.rejects(
+      withRun(root, 'run', () => {
+        hits++
+      }),
+      { code: 'EEXIST' },
+    )
+  })
+  await assert.rejects(
+    withRun(root, 'read', () => {
+      hits++
+      throw Object.assign(Error('falha na ação'), { code: 'EEXIST' })
+    }),
+    /falha na ação/,
+  )
+  assert.equal(hits, 1)
+  assert.equal(read(join(root, '.qa/state.json')).events.length, 2)
+})
+test('uma leitura aguarda e observa o estado salvo, sem sobrepor o detentor', async (t) => {
+  const root = mission(t)
+  const values = await Promise.allSettled([
+    withRun(root, 'plan', async ({ state }) => {
+      await delay(80)
+      state.marker = 'pronto'
+    }),
+    withRun(root, 'read', ({ state }) => state.marker),
+  ])
+  assert.equal(values[1].value, 'pronto')
+  assert.equal(read(join(root, '.qa/state.json')).marker, 'pronto')
+})
+
+test('duas leituras recuperam o mesmo lock órfão sem perder atualizações', async (t) => {
+  const root = mission(t)
+  mkdirSync(join(root, '.qa'))
+  writeFileSync(join(root, '.qa/lock'), JSON.stringify({ pid: 2147483647 }))
+  // Both processes see the old owner. The second resumes after the first enters.
+  const child = `
+  import {withRun} from '${new URL('../src/core/store.mjs', import.meta.url).href}'
+  import {existsSync,writeFileSync,unlinkSync} from 'node:fs'
+  import {setTimeout as delay} from 'node:timers/promises'
+  const id=Number(process.argv[1])
+  const kill=process.kill
+  let first=true
+  process.kill=(pid,sig)=>{
+   if(pid!==2147483647)return kill(pid,sig)
+   if(first){
+    first=false
+    writeFileSync('ready'+id,'')
+    const deadline=Date.now()+5000
+    while(!existsSync('ready'+(1-id))||id===1&&!existsSync('entered')){
+     if(Date.now()>deadline)throw Error('barreira expirou')
+     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,5)
+    }
+   }
+   throw Object.assign(Error('órfão'),{code:'ESRCH'})
+  }
+  await withRun(process.cwd(),'read',async({state})=>{
+   writeFileSync('exclusive','',{flag:'wx'})
+   writeFileSync('entered','')
+   await delay(200)
+   state.visits=(state.visits??0)+1
+   unlinkSync('exclusive')
+  })
+ `
+  const results = await Promise.allSettled(
+    [0, 1].map((id) =>
+      promisify(execFile)(process.execPath, ['--input-type=module', '-e', child, String(id)], {
+        cwd: root,
+        timeout: 12000,
+      }),
+    ),
+  )
+  for (const item of results) if (item.status === 'rejected') throw item.reason
+  const state = read(join(root, '.qa/state.json'))
+  assert.equal(state.visits, 2)
+  const attempts = readFileSync(join(root, '.qa/attempts.jsonl'), 'utf8')
+    .trim()
+    .split('\n')
+    .map(JSON.parse)
+  assert.deepEqual(state.events, attempts)
+  assert.deepEqual(
+    attempts.map((x) => x.status),
+    ['ok', 'ok'],
+  )
+})
+test('um lock ativo tem espera limitada e permanece com o dono', async (t) => {
+  const root = mission(t)
+  await withRun(root, 'plan', async () => {
+    await assert.rejects(
+      withRun(root, 'read', () => assert.fail('executou com lock ocupado')),
+      { code: 'EEXIST' },
+    )
+    assert.equal(read(join(root, '.qa/lock')).pid, process.pid)
+  })
+  assert.equal(read(join(root, '.qa/state.json')).events.length, 1)
+})
+
+test('recuperação nunca apaga o lock de um sucessor que trocou durante a consulta', async (t) => {
+  const root = mission(t)
+  const lock = join(root, '.qa/lock')
+  mkdirSync(join(root, '.qa'))
+  writeFileSync(lock, JSON.stringify({ pid: 2147483647 }))
+  const successor = { pid: process.pid, token: 'atual' }
+  // Simulate another cleaner finishing and two short jobs handing over ownership.
+  t.mock.method(process, 'kill', (pid) => {
+    if (pid === process.pid) return true
+    writeFileSync(
+      lock,
+      JSON.stringify(pid === 2147483647 ? { pid: 2147483646, token: 'intermediario' } : successor),
+    )
+    throw Object.assign(Error('encerrado'), { code: 'ESRCH' })
+  })
+  await assert.rejects(
+    withRun(root, 'run', () => assert.fail('sobrepôs outro processo')),
+    { code: 'EEXIST' },
+  )
+  assert.ok(['intermediario', 'atual'].includes(read(lock).token))
+})
+
+test('a limpeza distingue outro comando com o mesmo PID pelo token', async (t) => {
+  const root = mission(t)
+  const lock = join(root, '.qa/lock')
+  mkdirSync(join(root, '.qa'))
+  const original = { pid: 2147483647, token: 'anterior' }
+  const successor = { ...original, token: 'seguinte' }
+  writeFileSync(lock, JSON.stringify(original))
+  t.mock.method(process, 'kill', () => {
+    writeFileSync(lock, JSON.stringify(successor))
+    throw Object.assign(Error('encerrado'), { code: 'ESRCH' })
+  })
+  await assert.rejects(
+    withRun(root, 'run', () => assert.fail('sobrepôs outro comando')),
+    { code: 'EEXIST' },
+  )
+  assert.deepEqual(read(lock), successor)
+})
+
+test('uma leitura recupera a missão quando o processo termina dentro da ação', async (t) => {
+  const root = mission(t)
+  const child = `
+  import {withRun} from '${new URL('../src/core/store.mjs', import.meta.url).href}'
+  await withRun(process.cwd(),'read',()=>process.exit(17))
+ `
+  await assert.rejects(
+    promisify(execFile)(process.execPath, ['--input-type=module', '-e', child], {
+      cwd: root,
+      timeout: 10000,
+    }),
+    { code: 17 },
+  )
+  assert.ok(read(join(root, '.qa/lock')).token)
+  assert.equal(await main(root, ['read', 'manual.md', '1']), '1 manual.md')
+  assert.equal(read(join(root, '.qa/state.json')).contextCalls, 1)
+})

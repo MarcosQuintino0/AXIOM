@@ -12,6 +12,22 @@ test('preserva evidência e remove só a duplicação da saída curta', () => {
   assert.deepEqual(concise(r).finalSnapshot, { sameAs: 1 })
   assert.equal(r.finalSnapshot.aria, 'hello')
 })
+test('resumo limita valores grandes, conserva falhas e permite recuperar o dado exato', () => {
+  const large = {status:200, body:'x'.repeat(7000)}
+  const r = {id:'E7',status:'failed',observations:[
+    {step:1,action:'api',value:large},{step:2,action:'assert',value:{actual:true}},
+    {step:3,action:'api',value:large},{step:4,action:'api',value:{status:422,body:'aviso'}},
+  ],error:{step:5,action:'assert',expected:200,actual:422},uncheckedAssertions:[6]}
+  const view = concise(r)
+  assert.deepEqual(view.passedAssertions,[2])
+  assert.equal(view.observations[0].value.read,'evidence E7 1')
+  assert.equal(view.observations[0].value.status,200)
+  assert.deepEqual(view.observations[1].value,{sameAs:1})
+  assert.equal(view.observations[2].value.body,'aviso')
+  assert.deepEqual(view.error,r.error)
+  assert.deepEqual(view.uncheckedAssertions,[6])
+  assert.equal(r.observations[0].value.body.length,7000)
+})
 test('relato independente exclui causa e decisões. Uma revisão posterior pode revogar o achado', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'qa-review'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))

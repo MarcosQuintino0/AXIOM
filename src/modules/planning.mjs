@@ -1,10 +1,110 @@
-import { requireThat as check, now } from '../core/store.mjs'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
+import { digest, requireThat as check, now } from '../core/store.mjs'
 import { safeLabel } from '../context/safety.mjs'
 import { policy } from '../core/policy.mjs'
+import { applyProbeResults, flowReview, journey, normalizeFlow } from './flows.mjs'
+import { declareOperations, portfolio } from './portfolio.mjs'
 
 const score = { high: 3, medium: 2, low: 1 }
 const clean = v => safeLabel(v, 400).trim()
 const key = s => s.normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim()
+
+const hasText = value => typeof value === 'string' && !!value.trim()
+
+function referenceSource(plan, index, value) {
+  if (!value || !hasText(value.ref) ||
+    !Object.keys(value).every(field => ['ref', 'path', 'column', 'aggregate'].includes(field)) ||
+    (Object.hasOwn(value, 'path') && (!Array.isArray(value.path) ||
+      !value.path.every(part => typeof part === 'string' || Number.isInteger(part))))) return undefined
+  const source = plan.steps.slice(0, index - 1).findLast(step => step?.saveAs === value.ref)
+  return source?.action === 'assert' ? undefined : source
+}
+
+function hasDOMValue(actual) {
+  return Boolean(actual?.target && Object.keys(actual).every(field => ['target', 'property'].includes(field)))
+}
+
+export function checksProduct(plan, index) {
+  const step = plan.steps[index - 1]
+  if (step?.action !== 'assert' || !hasText(step.operator) || !Object.hasOwn(step, 'actual') ||
+    !Object.hasOwn(step, 'expected')) return false
+  return Boolean(hasDOMValue(step.actual) || referenceSource(plan, index, step.actual) ||
+    referenceSource(plan, index, step.expected))
+}
+
+export function checksBehavior(plan, index) {
+  if (!checksProduct(plan, index)) return false
+  const { actual, expected, operator } = plan.steps[index - 1]
+  if (isDeepStrictEqual(actual, expected)) return false
+  if (hasDOMValue(actual)) return true
+  for (const [operand, other] of [[actual, expected], [expected, actual]]) {
+    const source = referenceSource(plan, index, operand)
+    if (!source) continue
+    const statusOnly = ['api', 'networkWait'].includes(source.action) && operand.path?.length === 1 && operand.path[0] === 'status'
+    // A specific client refusal can itself be the rule under test.
+    if (!statusOnly || (operator === 'equals' && Number.isInteger(other) && other >= 400 && other < 500)) return true
+  }
+  return false
+}
+
+export function verified(dir, run, type) {
+  const bytes = readFileSync(join(dir, run.id, type + '.json'))
+  check(digest(bytes) === run[type + 'Hash'], 'Evidência alterada: ' + run.id)
+  return JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, ''))
+}
+
+export function validateRiskChecks(plan, risks, probes) {
+  if (plan.riskChecks === undefined) return undefined
+  check(Array.isArray(plan.riskChecks) && plan.riskChecks.length <= plan.steps.length, 'Vínculos em riskChecks inválidos')
+  const checkedSteps = new Set()
+  const probedRisks = new Map((probes ?? []).map(probe => [probe.step, probe.risk]))
+  return plan.riskChecks.map(link => {
+    check(link && risks.includes(link.risk), 'Vincule riskChecks a um risco de run.risks')
+    const { risk, step } = link
+    check(Number.isSafeInteger(step) && step > 0 && step <= plan.steps.length && checksBehavior(plan, step),
+      'Vincule riskChecks ao passo de uma asserção funcional do produto')
+    check(!checkedSteps.has(step) && (!probedRisks.has(step) || probedRisks.get(step) === risk),
+      'Vincule cada passo de riskChecks a um único risco, em acordo com probes')
+    checkedSteps.add(step)
+    return { risk, step }
+  })
+}
+
+function explicitRiskLinks(run) {
+  return [...(run.riskChecks ?? []), ...(run.probes ?? [])]
+}
+
+export function collectRiskEvidence(plan, result, run) {
+  if (run.incompleteNetwork || result.unsettledNetwork?.length || !['passed', 'failed'].includes(result.status)) return []
+  const links = explicitRiskLinks(run)
+  const declared = new Map(links.map(({ step, risk }) => [step, risk]))
+  const soleRisk = !links.length && !run.riskChecks && run.risks?.length === 1 ? run.risks[0] : undefined
+  const errorStep = result.status === 'failed' ? result.error?.step : undefined
+  const outcomes = new Map((result.observations ?? []).filter(observation => observation.action === 'assert' &&
+    (errorStep === undefined || observation.step < errorStep)).map(observation => [observation.step, 'passed']))
+  if (run.failureKey && result.status === 'failed' && result.error?.action === 'assert') outcomes.set(errorStep, 'failed')
+  return [...outcomes].flatMap(([step, outcome]) => {
+    const risk = declared.get(step) ?? soleRisk
+    if (!risk || !checksBehavior(plan, step)) return []
+    return [{ risk, step, outcome, ...(outcome === 'failed' ? { failureKey: run.failureKey } : {}) }]
+  })
+}
+
+function reviewRiskRuns({ state, dir }) {
+  return state.runs.map(run => {
+    if (run.riskEvidence || !dir || !run.planHash || !run.resultHash || !run.risks?.length ||
+      (run.risks.length > 1 && !explicitRiskLinks(run).length)) return run
+    // Lift risk evidence for older sessions from the sealed artifacts without rewriting them.
+    const plan = verified(dir, run, 'plan')
+    const result = verified(dir, run, 'result')
+    const riskEvidence = collectRiskEvidence(plan, result, run)
+    const probes = run.probes?.map(probe => ({ ...probe }))
+    applyProbeResults(probes, result, riskEvidence)
+    return { ...run, probes, riskEvidence }
+  })
+}
 
 // One session owns a shared ledger. A host can allocate work to different
 // investigators without creating a fresh quota for every investigator.
@@ -42,14 +142,23 @@ export function plan(ctx,input) {
   const {state:s,mission:m}=ctx
   check(!s.closed,'Sessão encerrada')
   const existing=[...(s.candidates??[])]
-  const add=({title,reason,priority='medium',area='geral',source,after=[],origin})=>{
+  const add=({title,reason,priority='medium',area='geral',source,after=[],origin,flow})=>{
     const name=clean(title), rationale=clean(reason), group=clean(area)
     check(name&&rationale&&group&&Object.hasOwn(score,priority),'Informe título, área, motivo e prioridade válida')
     check(Array.isArray(after)&&after.every(id=>existing.some(c=>c.id===id)),'Risco relacionado desconhecido')
-    if(existing.some(c=>key(c.title)===key(name)&&key(c.area)===key(group)))return
+    const edge=normalizeFlow(flow)
+    const matching=existing.findIndex(c=>key(c.title)===key(name)&&key(c.area)===key(group))
+    if(matching!==-1){
+      const current=existing[matching]
+      if(edge){
+        check(!current.flow || JSON.stringify(current.flow)===JSON.stringify(edge),'Fluxo já registrado para esse risco')
+        existing[matching]={...current,flow:edge}
+      }
+      return
+    }
     check(existing.length<100,'Limite de 100 riscos')
     existing.push({id:'R'+(existing.length+1),title:name,reason:rationale,priority,area:group,
-      source:clean(source),after:[...new Set(after)],origin,at:now()})
+      source:clean(source),after:[...new Set(after)],origin,at:now(),...(edge?{flow:edge}:{})})
   }
   let omitted
   if(input.auto!==false && !existing.length){
@@ -63,6 +172,7 @@ export function plan(ctx,input) {
   check(Array.isArray(input.risks??[]),'risks deve ser uma lista')
   for (const risk of input.risks??[])add({...risk,origin:'investigator'})
   check(existing.length,'Registre ao menos um risco justificado')
+  declareOperations(ctx,input.operations)
   if(omitted)s.omitted=omitted
   s.candidates=existing
   return schedule(ctx)
@@ -71,15 +181,24 @@ export function plan(ctx,input) {
 export function schedule(ctx) {
   const {state:s,mission:m}=ctx
   const left=remaining(ctx)
+  const runs=reviewRiskRuns(ctx)
+  const linkedRisks=new Map(runs.map(run=>{
+    const links=explicitRiskLinks(run)
+    return [run.id,new Set(links.length || run.riskChecks ? links.map(link=>link.risk) :
+      run.risks?.length===1 ? run.risks : [])]
+  }))
+  const diverged=new Set(runs.flatMap(run=>(run.riskEvidence??[]).filter(item=>item.outcome==='failed').map(item=>item.risk)))
   const cases=(s.candidates??[]).map(c=>{
-    const attempts=s.runs.filter(r=>r.risks?.includes(c.id))
+    const attempts=runs.filter(r=>r.risks?.includes(c.id))
+    const linkedRuns=attempts.filter(r=>linkedRisks.get(r.id).has(c.id)).map(r=>r.id)
     const observed=attempts.filter(r=>['failed','passed'].includes(r.status))
-    const failed=observed.filter(r=>r.status==='failed'&&r.failureKey)
+    const evidence=attempts.flatMap(r=>(r.riskEvidence??[]).filter(item=>item.risk===c.id).map(({risk,...item})=>({run:r.id,...item})))
+    const failed=evidence.filter(item=>item.outcome==='failed')
     let status='open'
-    if (failed.length) status=failed.length>1 && new Set(failed.map(r=>r.failureKey)).size===1?'repeated':'divergence'
-    else if(observed.some(r=>r.checked))status='checked'
+    if (failed.length) status=failed.length>1 && new Set(failed.map(item=>item.failureKey)).size===1?'repeated':'divergence'
+    else if(evidence.length)status='checked'
     else if(attempts.length)status=observed.length?'observed':'blocked'
-    const triggered=c.after.filter(id=>s.runs.some(r=>r.failureKey&&r.risks?.includes(id)))
+    const triggered=c.after.filter(id=>diverged.has(id))
     const weight=score[c.priority]*10+(triggered.length?20:0)
     const action={
       open:'Variar uma condição e conferir uma regra independente',
@@ -89,10 +208,10 @@ export function schedule(ctx) {
       repeated:'Encaminhar as evidências para revisão',
       checked:'Registrar os limites da amostra',
     }[status]
-    return {...c,status,action,triggered,weight,runs:attempts.map(r=>r.id)}
+    return {...c,status,action,triggered,weight,runs:attempts.map(r=>r.id),linkedRuns,evidence}
   })
-  const pending=cases.filter(c=>!['checked','repeated'].includes(c.status)&&c.runs.length<3)
-    .sort((a,b)=>b.weight-a.weight||a.runs.length-b.runs.length)
+  const pending=cases.filter(c=>!['checked','repeated'].includes(c.status)&&c.linkedRuns.length<3)
+    .sort((a,b)=>b.weight-a.weight||a.linkedRuns.length-b.linkedRuns.length)
   const groups=[...new Set(pending.filter(c=>c.priority==='high'||c.triggered.length).map(c=>c.area))]
   if(!groups.length && pending.length) groups.push(pending[0].area)
   const limit=m.budget?.maxAgents??1
@@ -110,7 +229,15 @@ export function schedule(ctx) {
     if(!lane.areas.includes(c.area))lane.areas.push(c.area)
   }
   const next=left.stop?null:pending[0]??null
-  return {left,next,lanes,cases,omitted:s.omitted,unassigned:s.runs.filter(r=>!r.risks?.length).map(r=>r.id)}
+  const flows=flowReview({...s,runs},left.stop,diverged,ctx.dir ? run => verified(ctx.dir, run, 'plan') : undefined)
+  if (flows && !left.stop && left.runs>=2 && left.steps>=6 && m.mode!=='ticket') {
+    const route=journey(flows)
+    if (route) flows.journey=route
+  }
+  const coverage=portfolio(ctx,left)
+  return {left,next,lanes,cases,omitted:s.omitted,unassigned:s.runs.filter(r=>!r.risks?.length).map(r=>r.id),
+    ...(coverage?{portfolio:coverage}:{}),
+    ...(flows?{flows}:{})}
 }
 
 export function validatePlan(ctx,plan) {

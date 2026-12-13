@@ -18,6 +18,12 @@ const page = `<!doctype html><title>Experiment fixture</title>
   const nameInput = document.querySelector('#name');
   document.querySelector('#save').addEventListener('click', () => {
     localStorage.setItem('name', nameInput.value);
+    if (nameInput.value === 'delayed') {
+      const status = document.querySelector('[data-testid="status"]');
+      status.textContent = 'Saving';
+      setTimeout(() => { status.textContent = 'Done' }, 230);
+      return;
+    }
     document.querySelector('[data-testid="status"]').textContent = 'Saved';
   });
   nameInput.value = localStorage.getItem('name') || '';
@@ -39,6 +45,38 @@ test('inspeciona controles e compara arquivo original com resposta direta', asyn
     {action:'assert',actual:{ref:'file',path:['text']},operator:'equals',expected:{ref:'raw',path:['body']}}
   ]})
   assert.equal(result.status,'passed',JSON.stringify(result.error))
+})
+
+test('aguarda uma mudança observável antes de conferir o texto e recusa espera ambígua', async () => {
+  const target = {testId:'status'}
+  const result = await runExperiment({url:targetUrl, outDir:join(folder,'changed'),steps:[
+    {action:'text',target,saveAs:'before'},
+    {action:'click',target:'#save'},
+    {action:'wait',target,changedFrom:{ref:'before'},saveAs:'after'},
+    {action:'assert',actual:{ref:'after'},operator:'equals',expected:'Saved'},
+  ]})
+  assert.equal(result.status,'passed',JSON.stringify(result.error))
+  const ambiguous = await runExperiment({url:targetUrl,outDir:join(folder,'invalid-wait'),
+    steps:[{action:'wait',target,changedFrom:'old',ms:0}]})
+  assert.equal(ambiguous.status,'error')
+})
+
+test('a janela da asserção aguarda o resultado sem repetir a ação e detecta erro estável', async () => {
+  const check = { action:'assert', actual:{target:{testId:'status'}}, operator:'equals', expected:'Done', eventuallyMs:1800 }
+  const result = await runExperiment({url:targetUrl,outDir:join(folder,'settle'),steps:[
+    {action:'fill',target:'#name',value:'delayed'},
+    {action:'click',target:'#save'},check,{...check,expected:'Other',eventuallyMs:300}
+  ]})
+  assert.equal(result.observations.filter(o=>o.action==='click').length,1)
+  assert.ok(result.observations[2]?.value.samples>=2)
+  assert.equal(result.status,'failed')
+  assert.equal(result.error.step,4)
+  assert.equal(result.error.actual,'Done')
+  const bad = await runExperiment({url:targetUrl,outDir:join(folder,'no-poll-api'),steps:[
+    {action:'api',url:'/json',saveAs:'data'}, {...check,actual:{ref:'data',path:['status']},expected:200}
+  ]})
+  assert.equal(bad.status,'error')
+  assert.match(bad.error.message,/live target/)
 })
 
 test('projeta campos CSV e soma inteiros em respostas JSON', async () => {

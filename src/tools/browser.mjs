@@ -164,6 +164,32 @@ const comparators = new Map(
   }),
 )
 
+// Diagnostic only. A timeout can hide a check of an earlier HTTP response.
+export function interruptedChecks(plan,result) {
+  const stop=result.error?.step
+  if(result.status!=='error'||!Number.isInteger(stop)||stop<1||result.unsettledNetwork?.length||
+     plan.steps[stop-1]?.action!==result.error.action)return []
+  const requests=new Map()
+  for(const o of result.observations??[]){
+    const step=plan.steps[o.step-1]
+    if(o.step>=stop||!o.saveAs||o.action!=='api'||step?.action!=='api'||step.saveAs!==o.saveAs||
+      !Number.isInteger(o.value?.status))continue
+    if(requests.has(o.saveAs))return []
+    requests.set(o.saveAs,o)
+  }
+  const hints=[]
+  for(let i=stop;i<plan.steps.length;i++){
+    const item=plan.steps[i]
+    if(item?.saveAs)requests.delete(item.saveAs)
+    if(item?.action!=='assert'||item.operator!=='equals'||Object.hasOwn(item,'eventuallyMs')||
+       !savedReference(item.actual)||Object.hasOwn(item.actual,'column')||Object.hasOwn(item.actual,'aggregate')||
+       !Number.isInteger(item.expected)||!isDeepStrictEqual(item.actual?.path,['status']))continue
+    const o=requests.get(item.actual.ref)
+    if(o&&o.value.status!==item.expected)hints.push({step:i+1,source:o.step,actual:o.value.status,expected:item.expected})
+  }
+  return hints
+}
+
 // Re-evaluate only pure comparisons of previously captured observations. A
 // skipped click, live locator or new request must never be simulated here.
 export function inspectPending(plan,result) {
@@ -182,12 +208,12 @@ export function inspectPending(plan,result) {
     if(item.action!=='assert')break
     const compare=comparators.get(item.operator)
     if(!compare||!Object.hasOwn(item,'actual')||!Object.hasOwn(item,'expected')||
-      item.actual?.target||item.saveAs)continue
+      Object.hasOwn(item,'eventuallyMs')||liveReference(item.actual)||item.saveAs)continue
     try{
       const actual=savedValue(item.actual,saved),expected=savedValue(item.expected,saved)
       if(actual===item.actual&&expected===item.expected)continue
       rows.push({step:i+1,operator:item.operator,pass:compare(actual,expected),
-        refs:[item.actual,item.expected].filter(x=>x&&saved.has(x.ref)).map(x=>x.ref)})
+        refs:[item.actual,item.expected].filter(x=>savedReference(x)&&saved.has(x.ref)).map(x=>x.ref)})
     }catch{ /* Missing or non-comparable data must stay pending. */ }
   }
   return rows
@@ -199,14 +225,18 @@ function compareNumbers(actual, expected, predicate) {
   return predicate(actual, expected)
 }
 
+function liveReference(operand) {
+  return operand && typeof operand === 'object' && Object.hasOwn(operand, 'target') &&
+    Object.keys(operand).every(key => ['target', 'property'].includes(key))
+}
+
+function savedReference(operand) {
+  return operand && typeof operand === 'object' && Object.hasOwn(operand, 'ref') &&
+    Object.keys(operand).every(key => ['ref', 'path', 'column', 'aggregate'].includes(key))
+}
+
 function savedValue(operand, saved) {
-  if (
-    !operand ||
-    typeof operand !== 'object' ||
-    !Object.hasOwn(operand, 'ref') ||
-    Object.keys(operand).some((key) => !['ref', 'path', 'column', 'aggregate'].includes(key))
-  )
-    return operand
+  if (!savedReference(operand)) return operand
 
   const { ref, path = [] } = operand
   if (!saved.has(ref)) throw new Error(`Unknown observation reference: ${ref}`)
@@ -475,6 +505,20 @@ async function runStep(step, { page, context, network, base, saved, directory, i
       await target().press(requiredString(step.key, 'press.key'), { timeout })
       return
     case 'wait': {
+      if (Object.hasOwn(step, 'changedFrom')) {
+        const previous = savedValue(step.changedFrom, saved)
+        if (typeof previous !== 'string' || !step.target || step.ms !== undefined || step.state !== undefined)
+          throw new Error('wait.changedFrom requires prior text and a unique target, without ms or state')
+        const field = target()
+        const end = performance.now() + timeout
+        while (performance.now() < end) {
+          await field.waitFor({ state:'visible', timeout:Math.max(1, end - performance.now()) })
+          const value = await locatorValue(field, 'text', Math.max(1, end - performance.now()))
+          if (value && value !== previous.trim()) return value
+          await delay(40)
+        }
+        throw new Error('Text transition not observed within the remaining budget')
+      }
       if (step.target !== undefined) {
         await target().waitFor({ timeout, state: step.state ?? 'visible' })
         return
@@ -527,14 +571,38 @@ async function runStep(step, { page, context, network, base, saved, directory, i
       if (!Object.hasOwn(step, 'actual') || !Object.hasOwn(step, 'expected'))
         throw new Error('assert requires actual and expected')
       const operand = step.actual
-      const actual =
-        operand &&
-        typeof operand === 'object' &&
-        Object.hasOwn(operand, 'target') &&
-        Object.keys(operand).every((key) => ['target', 'property'].includes(key))
-          ? await locatorValue(locatorFor(page, operand.target), operand.property ?? 'text', timeout)
-          : savedValue(operand, saved)
+      const live = liveReference(operand)
       const expected = savedValue(step.expected, saved)
+      if (Object.hasOwn(step,'eventuallyMs')) {
+        const window = step.eventuallyMs
+        if (!live || !Number.isInteger(window) || window < 200 || window > 3500)
+          throw new Error('eventuallyMs requires a live target and 200 to 3500 ms')
+        if (timeout <= window + 50) throw new Error('Insufficient budget for observation window')
+        // Only read the DOM again. Never repeat an interaction or API request.
+        const field = locatorFor(page,operand.target)
+        const end = performance.now() + window
+        let since, previous, samples = 0
+        while (true) {
+          // The last poll starts at the deadline. Reserve the 50 ms already
+          // budgeted above for its DOM round trip, including timer jitter.
+          const actual = await locatorValue(field, operand.property ?? 'text', Math.max(1,end+50-performance.now()))
+          const now = performance.now()
+          if (!samples || !isDeepStrictEqual(actual,previous)) since = now
+          previous = actual
+          samples++
+          const stable = now - since >= 100
+          const matches = compare(actual,expected)
+          if (stable && matches) return {operator:step.operator,actual,expected,samples}
+          if (now >= end) {
+            if (!stable) throw new Error('Unstable observation at the end of the assertion window')
+            throw new AssertionFailure(step.operator,actual,expected)
+          }
+          await delay(Math.min(45,Math.ceil(end-now)))
+        }
+      }
+      const actual = live
+        ? await locatorValue(locatorFor(page, operand.target), operand.property ?? 'text', timeout)
+        : savedValue(operand, saved)
       if (!compare(actual, expected)) throw new AssertionFailure(step.operator, actual, expected)
       return { operator: step.operator, actual, expected }
     }
@@ -805,7 +873,8 @@ export async function runExperiment({ url, steps = [], outDir, timeoutMs = 30_00
       if (step?.saveAs !== undefined) {
         requiredString(step.saveAs, 'saveAs')
         if (saved.has(step.saveAs)) throw new Error(`Observation already saved: ${step.saveAs}`)
-        if (!valueActions.has(step.action)) throw new Error('This action produces no value to save')
+        const observesChange = step.action === 'wait' && Object.hasOwn(step, 'changedFrom')
+        if (!valueActions.has(step.action) && !observesChange) throw new Error('This action produces no value to save')
       }
       const timeout = Math.min(remaining(), 4500)
       let value

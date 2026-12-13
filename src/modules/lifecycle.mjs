@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { safeRelative, scopedPath } from '../context/safety.mjs'
 import { databaseReader } from './database.mjs'
-import { digest, now, read, requireThat as check, save } from '../core/store.mjs'
+import { digest, now, read, requireThat as check, save, writeArtifact } from '../core/store.mjs'
 import { policy, verified } from './investigation.mjs'
 import { cleanText, loopbackUrl, runRegression, validateFixture, validateSteps } from './lifecycle-regression.mjs'
 import { handoff } from './review.mjs'
@@ -104,7 +104,7 @@ function writeBug(dir, bug) {
     check(!stat || stat.isFile(), 'O chamado e o histórico precisam usar arquivos da missão')
   }
   save(machine, bug)
-  writeFileSync(document, markdown(bug), { mode: 0o600 })
+  writeArtifact(document, markdown(bug))
 }
 
 function loadBug(ctx, dir, finding) {
@@ -336,8 +336,8 @@ export function testSource(title, steps) {
 
 function prepareOutput(root, output, finding) {
   const relative = safeRelative(output ?? `qa-regressions/${finding.toLowerCase()}.test.mjs`)
-  check(relative && !relative.split('/').some((name) => name.startsWith('.')) && relative.endsWith('.test.mjs'),
-    'Indique uma saída .test.mjs dentro da raiz do projeto')
+  check(relative?.startsWith('qa-regressions/') && !relative.split('/').some((name) => name.startsWith('.')) && relative.endsWith('.test.mjs'),
+    'Gere testes .test.mjs somente em qa-regressions/ na pasta de QA')
   const parents = relative.split('/').slice(0, -1)
   let directory = root
   for (const name of parents) {

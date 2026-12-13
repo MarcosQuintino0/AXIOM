@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {inspectPending,runExperiment} from '../src/tools/browser.mjs'
+import {inspectPending,interruptedChecks,runExperiment} from '../src/tools/browser.mjs'
 import {once} from 'node:events'
 import {createServer} from 'node:http'
 import {mkdtempSync,rmSync} from 'node:fs'
@@ -9,6 +9,17 @@ import {join} from 'node:path'
 const a=(actual,expected)=>({action:'assert',actual,expected,operator:'equals'})
 const ref={ref:'a',path:['body','price']}
 const request={action:'api',saveAs:'a'}
+test('um erro técnico deixa pistas de status já recebido, sem contar verificações puladas',()=>{
+  const status={ref:'a',path:['status']}
+  const steps=[request,{action:'wait'},{action:'click'},a(status,409),a(status,201),a({ref:'b',path:['status']},409)]
+  const err={status:'error',error:{step:2,action:'wait'},observations:[{step:1,action:'api',saveAs:'a',value:{status:201}}]}
+  assert.deepEqual(interruptedChecks({steps},err),[{step:4,source:1,actual:201,expected:409}])
+  assert.deepEqual(inspectPending({steps},err),[])
+  assert.deepEqual(interruptedChecks({steps},{...err,unsettledNetwork:[{}]}),[])
+  assert.deepEqual(interruptedChecks({steps},{...err,status:'passed'}),[])
+  assert.deepEqual(interruptedChecks({steps:steps.with(2,request)},err),[])
+  assert.deepEqual(interruptedChecks({steps:steps.with(0,{action:'text',saveAs:'a'})},err),[])
+})
 const plan={steps:[request,a(ref,100),a(ref,110),a(ref,120),a({target:'button'},'Pending'),{action:'click'},a(ref,110)]}
 const result={status:'failed',error:{step:2,action:'assert'},observations:[{step:1,action:'api',saveAs:'a',value:{body:{price:110}}}]}
 test('reanálise local separa sinais, lacunas e ações com efeitos',()=>{

@@ -31,7 +31,7 @@ export async function openIntelligenceStore(ctx, project, version, gaps) {
     }
     const file = path.join(directory, 'intelligence-v' + format + '.sqlite')
     await lstat(file).then((entry) => {
-      if (!entry.isFile() || entry.isSymbolicLink()) throw Error('Índice inválido')
+      if (!entry.isFile() || entry.nlink !== 1) throw Error('Índice inválido')
     }).catch((error) => { if (error.code !== 'ENOENT') throw error })
     const { DatabaseSync } = await import('node:sqlite')
     const db = new DatabaseSync(file, { timeout: 3000 })

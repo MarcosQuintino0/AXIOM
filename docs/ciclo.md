@@ -61,7 +61,7 @@ node src/cli.mjs automate F1
 
 Um reteste vigente aprovado libera a validação. Mantenha as duas versões disponíveis em origens locais distintas e restaure a massa de cada uma. Por padrão são usadas as instâncias da investigação e do reteste. Informe `baseline` ou `fixed` com `{ "url": "...", "version": "..." }` para apontar à instância correspondente em outra porta. Use caminhos relativos à origem nos passos, como `/registros/17`. O validador executa a regressão nas duas versões e gera o teste quando a asserção central reproduz a falha original, inclusive seus valores, e o cenário passa na corrigida. Uma validação rejeitada registra os resultados para revisão.
 
-O teste padrão fica em `qa-regressions/f1.test.mjs` na raiz da missão. O campo `output` aceita um caminho relativo livre com extensão `.test.mjs` no projeto. O registro local contém os hashes dos passos e do teste gerado. O teste usa `node:test`, recebe `QA_BASE_URL` e executa os passos pelo pacote `qa-intelligence/regression`. Em outro projeto, instale o pacote local e o Chromium do Playwright antes de rodar:
+O teste padrão fica em `qa-regressions/f1.test.mjs` na raiz da missão de QA. O campo `output` aceita apenas arquivos `.test.mjs` dentro de `qa-regressions/`, inclusive subpastas sem links. A restrição também se aplica à restauração de testes gerados. Para testes antigos fora dessa pasta, preserve o registro original e faça uma nova validação na área de QA. O registro local contém os hashes dos passos e do teste gerado. O teste usa `node:test`, recebe `QA_BASE_URL` e executa os passos pelo pacote `qa-intelligence/regression`. Instale dependências somente no projeto de automação autorizado e separado dos fontes do produto.
 
 ```powershell
 npm install --save-dev C:\QA-inteligence
