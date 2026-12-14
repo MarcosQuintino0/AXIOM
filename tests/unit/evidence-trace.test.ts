@@ -68,6 +68,8 @@ test('unknown labels are never reported as identified product versions', () => {
 
 test('a trace retains only explicit dates and redacted excerpts', () => {
   assert.equal(step('plan', 'E1', 'invalid date', {}).at, null)
+  assert.equal(step('plan', 'E1', '2026-02-31T00:00:00Z', {}).at, null)
+  assert.equal(step('plan', 'E1', '2024-02-29T23:45:01-03:00', {}).at, '2024-02-29T23:45:01-03:00')
   assert.equal(step('plan', 'E1', '2026-01-01', {}).at, '2026-01-01')
   assert.equal(label('token=example'), 'token=[REDACTED]')
   assert.equal(label('a'.repeat(5000)).length, 4000)

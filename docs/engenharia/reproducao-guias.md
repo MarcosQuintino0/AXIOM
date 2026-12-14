@@ -91,15 +91,3 @@ e os registros do navegador. Publique apenas resumos revisados.
 Os [testes do estudo](../../tests/contracts/guide-study.test.ts) usam duas
 respostas simuladas para conferir a comparação, inclusive uma resposta com
 valores copiados e quantidade incorreta. Esses dados ficam fora da amostra.
-
-## Primeira leitura independente
-
-Em 14/12/2026, um agente em contexto limpo recebeu apenas o pacote de leitor
-do caso sintético QA-23-ui-v1. Informou quatro ações na ordem correta,
-esperado de 220 centavos e observado de 240 centavos. O Chromium confirmou
-240 centavos em 1,076 s. O leitor informou 7,392 s de leitura, sem dúvidas,
-ambiguidades ou lacunas. Um caso e um leitor automatizado não permitem
-estimar a taxa de sucesso de usuários humanos. O comparativo ficou nulo.
-
-Identificador do guia (SHA-256):
-`1e9acd71fda606ebca1b5d6d8c13e7dab7c951ac2cb151b4bd4b0d9e0d7ba2ca`.

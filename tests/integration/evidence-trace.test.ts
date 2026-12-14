@@ -332,3 +332,33 @@ test('a changed decision cannot be presented as the one supporting a sealed repo
   assert.equal(trace.firstGap?.code, 'invalid-report')
   assert.deepEqual(trace.evidence, [])
 })
+
+test('browser lifecycle errors preserve sealed technical evidence only at the matching stage', async (t) => {
+  const { root } = session(t)
+  await withRun(root, 'plan', (ctx) => plan(ctx, {}))
+  for (const error of [
+    { action: 'setup', step: 0 },
+    { action: 'open', step: 0 },
+    { action: 'final-snapshot', step: 3 },
+    { action: 'open', step: 3 },
+  ]) {
+    await withRun(root, 'run', (ctx) =>
+      experiment(ctx, input, async () => ({ status: 'error', error })),
+    )
+  }
+  const trace = readEvidenceTrace(root)
+  const outcomes = trace.decisions.filter((row) => row.stage === 'observation')
+  assert.deepEqual(
+    outcomes.map((row) => row.issues),
+    [['technical-outcome'], ['technical-outcome'], ['technical-outcome'], ['invalid-artifact']],
+  )
+  assert.deepEqual(
+    outcomes.map((row) => row.facts.failureStep),
+    [0, 0, 3, undefined],
+  )
+  for (const row of outcomes.slice(0, 3)) {
+    assert.equal(row.facts.status, 'error')
+    assert.match(String(row.facts.hash), /^[a-f0-9]{64}$/)
+    assert.deepEqual(row.facts.checks, [])
+  }
+})

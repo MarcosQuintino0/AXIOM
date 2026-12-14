@@ -91,6 +91,7 @@ test('invalid timestamps, mixed studies and unsupported commands are rejected be
     parseAnswer({ ...answer, study: 'demo', guideHash: 'hash', ...fields }, 'demo', 'hash')
   assert.throws(() => parse({ study: 'other' }), /another guide/)
   assert.throws(() => parse({ guideHash: 'other' }), /another guide/)
+  assert.throws(() => parse({ startedAt: '2026-02-31T00:00:00Z' }), /Invalid timestamp/)
   assert.throws(() => parse({ finishedAt: null }), /UTC timestamp/)
   assert.throws(() => parse({ finishedAt: '2026-12-14T01:24:58Z' }), /before starting/)
   assert.throws(() => parse({ gaps: [null] }), /reader notes/)

@@ -1,5 +1,6 @@
 import { safeLabel } from '../../context/safety.js'
 import { arrayOf } from '../../core/shared/assertions.js'
+import { isCalendarTime } from '../../core/shared/calendar.js'
 
 export interface ArtifactPair {
   run: string
@@ -109,6 +110,6 @@ export function step(
   facts: TraceStep['facts'],
   issues: string[] = [],
 ): TraceStep {
-  const timestamp = typeof at === 'string' && Number.isFinite(Date.parse(at)) ? label(at) : null
+  const timestamp = isCalendarTime(at) ? label(at) : null
   return { stage, ref, at: timestamp, facts, issues }
 }

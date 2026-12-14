@@ -1,4 +1,5 @@
 import { arrayOf, isRecord, requireThat } from '../../src/core/shared/assertions.js'
+import { isCalendarTime } from '../../src/core/shared/calendar.js'
 import type { Choice } from './lab.js'
 
 function text(value: unknown): value is string {
@@ -22,9 +23,8 @@ function time(value: unknown) {
     text(value) && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(value),
     'Expected UTC timestamp',
   )
-  const ms = Date.parse(value)
-  requireThat(Number.isFinite(ms), 'Invalid timestamp')
-  return ms
+  requireThat(isCalendarTime(value), 'Invalid timestamp')
+  return Date.parse(value)
 }
 
 function duration(start: unknown, end: unknown) {

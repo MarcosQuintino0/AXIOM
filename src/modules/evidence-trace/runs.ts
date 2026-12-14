@@ -54,6 +54,15 @@ function loadPlan(dir: string, run: RunRecord) {
   return { plan, risks }
 }
 
+function technicalStage(result: ExperimentResult, size: number) {
+  if (result.status !== 'error' || !isRecord(result.error)) return false
+  const { step, action } = result.error
+  return (
+    (step === 0 && (action === 'open' || action === 'setup')) ||
+    (step === size + 1 && action === 'final-snapshot')
+  )
+}
+
 function loadResult(dir: string, run: RunRecord, plan: ExperimentPlan) {
   checkOutput(join(dir, run.id, 'result.json'))
   const result = verified(dir, run, 'result')
@@ -68,7 +77,10 @@ function loadResult(dir: string, run: RunRecord, plan: ExperimentPlan) {
     Array.isArray(result.observations ?? []) && result.observations?.every(reached) !== false,
     'Invalid observations',
   )
-  check(!result.error || reached(result.error), 'Invalid error')
+  check(
+    !result.error || reached(result.error) || technicalStage(result, plan.steps.length),
+    'Invalid error',
+  )
   return result
 }
 
