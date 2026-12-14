@@ -1,13 +1,13 @@
 import { isDeepStrictEqual } from 'node:util'
 
 /** Narrows a value before reading fields from declarative input or an observation. */
-export function isRecord(value: unknown): value is Record<PropertyKey, unknown> {
+export function isObjectLike(value: unknown): value is Record<PropertyKey, unknown> {
   return value !== null && typeof value === 'object'
 }
 
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical)
-  if (isRecord(value)) {
+  if (isObjectLike(value)) {
     return Object.fromEntries(
       Object.keys(value)
         .sort()
@@ -79,7 +79,7 @@ export function liveReference(
   operand: unknown,
 ): operand is { target: unknown; property?: unknown } {
   return (
-    isRecord(operand) &&
+    isObjectLike(operand) &&
     Object.hasOwn(operand, 'target') &&
     Object.keys(operand).every((key) => ['target', 'property'].includes(key))
   )
@@ -95,7 +95,7 @@ interface SavedReference {
 /** Recognizes the exact field set that describes a saved observation. */
 export function savedReference(operand: unknown): operand is SavedReference {
   return (
-    isRecord(operand) &&
+    isObjectLike(operand) &&
     Object.hasOwn(operand, 'ref') &&
     Object.keys(operand).every((key) => ['ref', 'path', 'column', 'aggregate'].includes(key))
   )
@@ -114,7 +114,7 @@ function valueAtPath(value: unknown, path: unknown, ref: string): unknown {
   const keys: readonly unknown[] = path
   let current = value
   for (const key of keys) {
-    if (!isPropertyKey(key) || !isRecord(current) || !Object.hasOwn(current, key)) {
+    if (!isPropertyKey(key) || !isObjectLike(current) || !Object.hasOwn(current, key)) {
       throw new Error(`Observation path does not exist: ${ref}`)
     }
     current = current[key]
@@ -127,7 +127,7 @@ function projectColumn(value: unknown, key: unknown): unknown[] {
     throw new Error('column requires an array and a field or index')
   }
   return value.map((row: unknown) => {
-    if (!isRecord(row) || !Object.hasOwn(row, key)) throw new Error('Missing column')
+    if (!isObjectLike(row) || !Object.hasOwn(row, key)) throw new Error('Missing column')
     return row[key]
   })
 }

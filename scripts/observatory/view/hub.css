@@ -1,3 +1,24 @@
+.campaigns {
+  margin-top: 20px;
+  padding: 20px;
+}
+.campaigns li {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-top: 1px solid var(--edge);
+}
+.campaigns ul {
+  margin: 0;
+  padding: 0;
+}
+.campaigns small,
+.campaigns p {
+  color: var(--muted);
+}
 :root {
   --surface: #141c29;
   --edge: #2a3647;

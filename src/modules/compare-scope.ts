@@ -5,7 +5,7 @@ import type { ComparisonTarget, ComparisonTargets } from '../contracts/compariso
 import type { PropertyPath } from '../contracts/planning.js'
 import { requireThat as check } from '../core/shared/assertions.js'
 import type { Mission, RunContext } from '../core/types.js'
-import { isRecord } from '../tools/browser-values.js'
+import { isObjectLike } from '../tools/browser-values.js'
 import { maxScreenshotPixels } from '../tools/visual-diff.js'
 import { loopbackUrl, validateFixture } from './lifecycle-regression.js'
 
@@ -47,7 +47,7 @@ export function checkShape(
   label: string,
 ): asserts value is Record<string, unknown> {
   check(
-    isRecord(value) &&
+    isObjectLike(value) &&
       !Array.isArray(value) &&
       Object.keys(value).every((key) => fields.includes(key)),
     `Campos inválidos em ${label}`,
@@ -117,7 +117,7 @@ export function validateCompareSteps(
   validateFixture(steps)
   for (const step of steps) {
     check(
-      isRecord(step) && typeof step.action === 'string' && knownActions.has(step.action),
+      isObjectLike(step) && typeof step.action === 'string' && knownActions.has(step.action),
       'Ação de comparação inexistente',
     )
     check(
@@ -157,14 +157,14 @@ export function comparisonTargets(mission: Mission, candidate: unknown): Compari
     'Use origens locais distintas com a mesma rota, parâmetros e fragmento',
   )
   const comparison: unknown = mission.comparison
-  const targets = isRecord(comparison) ? comparison.targets : undefined
+  const targets = isObjectLike(comparison) ? comparison.targets : undefined
   check(
     Array.isArray(targets) && targets.length > 0 && targets.length <= 20,
     'Registre os alvos autorizados em mission.comparison.targets',
   )
   const matching = targets.filter(
     (item) =>
-      isRecord(item) &&
+      isObjectLike(item) &&
       item.version === candidateVersion &&
       typeof item.url === 'string' &&
       loopbackUrl(item.url).href === candidateUrl.href,
@@ -177,7 +177,7 @@ export function comparisonTargets(mission: Mission, candidate: unknown): Compari
     baseline: {
       version: originalVersion,
       url: baselineUrl.href,
-      databasePath: isRecord(database) ? database.path : undefined,
+      databasePath: isObjectLike(database) ? database.path : undefined,
     },
     candidate: {
       version: candidateVersion,

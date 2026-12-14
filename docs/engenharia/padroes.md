@@ -16,7 +16,7 @@ Use o [mapa da arquitetura](arquitetura.md) para localizar o módulo responsáve
 - Mantenha `Mission` e `RunState` fechados em `src/core/types.ts`. Contratos usados por mais de uma camada ficam em `src/contracts/`. Evite ampliar interfaces a distância, adicionar índices genéricos ou aceitar dados externos com uma conversão de tipo sem verificação.
 - Isole transformações determinísticas de navegador, arquivos, banco e processos. Componha funções pequenas com nomes que descrevam a regra. Dê nomes às condições complexas e limite o número de responsabilidades de cada arquivo.
 - Documente contratos públicos e decisões difíceis em TSDoc. Inclua restrições, efeitos e condições de erro quando relevantes. Evite repetir o que o nome já explica. Ao encontrar uma violação, corrija a causa. A configuração inline está bloqueada. O arquivo `src/context/safety.ts` permite expressões regulares com caracteres de controle para validar caminhos e limpar evidências.
-- Mantenha `dist/` fora do Git. O adaptador `src/cli.mjs` preserva os comandos existentes. Arquivos de regressão gerados continuam em JavaScript ESM para rodar nos consumidores. Atualize o lockfile junto com as dependências.
+- Mantenha `dist/` fora do Git. O build recria essa pasta gerada. Guarde arquivos próprios fora dela e evite compilar durante uma execução da CLI. O adaptador `src/cli.mjs` preserva os comandos existentes. Arquivos de regressão gerados continuam em JavaScript ESM para rodar nos consumidores. Atualize o lockfile junto com as dependências.
 
 Consulte os [limites e exemplos de correção](qualidade.md) antes de reorganizar um módulo. O controle de complexidade protege funções novas mesmo em arquivos antigos.
 
@@ -42,7 +42,7 @@ Preserve os testes negativos. Registre falhas de infraestrutura separadamente. A
 | `npm run lint` e `npm run lint:docs` | Conferir regras de código e estrutura Markdown |
 | `npm run quality` | Verificar tipos, lint, arquitetura, duplicação, formatação e Markdown |
 | `npm run lint:architecture` | Verificar as dependências entre camadas e ciclos |
-| `npm run lint:duplicates` | Detectar cópias em `src/` |
+| `npm run lint:duplicates` | Detectar cópias em `src/` e `scripts/` |
 | `npm run lint:prune` | Registrar reduções após simplificar funções antigas |
 | `npm run format` | Aplicar o Prettier ao código e à configuração |
 | `npm run validar:skills` | Conferir metadados das skills e links locais cobertos pelo validador |

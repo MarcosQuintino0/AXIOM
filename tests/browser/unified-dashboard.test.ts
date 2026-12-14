@@ -43,6 +43,17 @@ test('missing, duplicate or failed inspections cannot report zero alerts', () =>
     row.command === 'lint:integrity' ? { ...row, warnings: ['reviewed move'] } : row,
   )
   assert.match(overview(data, { map, results: reviewed }), /Validação local aprovada/)
+  const withMetrics = renderObservatory(data, {
+    map,
+    results,
+    campaigns: [
+      { startedAt: '2026-12-14T00:00:00Z', durationMs: 5000, tokens: 140, distinct: 1 },
+      { startedAt: null, durationMs: null, tokens: null, distinct: null },
+    ],
+  })
+  assert.match(withMetrics, /140 tokens/)
+  assert.match(withMetrics, /— tokens/)
+  assert.match(renderObservatory(data, { map, results, campaigns: [] }), /Sem campanhas locais/)
   const inspection = results.filter((row) => row.command === maintenance)
   const rest = results.filter((row) => row.command !== maintenance)
   for (const current of [

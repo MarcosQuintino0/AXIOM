@@ -1,7 +1,8 @@
 import { type SourceChange, sourceChanges } from './changes.js'
 import { coverageIndex, measureFile } from './measurement.js'
 
-const targets = { lines: 90, branches: 85 }
+/** Thresholds shared by the source and engineering profiles. */
+export const targets = { lines: 90, branches: 85 }
 
 interface Counts {
   covered: number
@@ -79,6 +80,28 @@ function outcome(
   return 'passed'
 }
 
+function profile(files: FileResult[], errors: string[]) {
+  const lines = metric(files, 'lines')
+  const branches = metric(files, 'branches')
+  return { lines, branches, status: outcome(lines, branches, errors) }
+}
+
+function reviewSignals(files: FileResult[]) {
+  return files.flatMap((file) => {
+    const branches = file.measurement?.branches
+    if (!branches?.total || branches.covered * 100 >= 70 * branches.total) return []
+    return [
+      file.path +
+        ' · ' +
+        branches.covered +
+        '/' +
+        branches.total +
+        ' changed branches' +
+        (branches.total < 5 ? ' (small sample)' : ''),
+    ]
+  })
+}
+
 /** Report missing evidence explicitly without treating a documentation-only diff as a failure. */
 export function coverageReport(
   root: string,
@@ -100,16 +123,28 @@ export function coverageReport(
   } catch (error) {
     errors.push(failure(error))
   }
-  const lines = metric(files, 'lines')
-  const branches = metric(files, 'branches')
+  const source = profile(
+    files.filter((file) => file.path.startsWith('src/')),
+    errors,
+  )
+  const engineering = profile(
+    files.filter((file) => file.path.startsWith('scripts/')),
+    errors,
+  )
+  const status =
+    [source.status, engineering.status].find(
+      (value) => value === 'unavailable' || value === 'below-target',
+    ) ??
+    (source.status === 'passed' || engineering.status === 'passed' ? 'passed' : 'not-applicable')
   return {
     schema: 1,
     base,
     head,
     input,
-    status: outcome(lines, branches, errors),
-    lines,
-    branches,
+    ...source,
+    status,
+    engineering,
+    review: reviewSignals(files),
     files,
     errors,
   }

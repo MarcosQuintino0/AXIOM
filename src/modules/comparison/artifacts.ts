@@ -5,14 +5,14 @@ import { isAbsolute, join } from 'node:path'
 import { safeRelative } from '../../context/safety.js'
 import type { ArtifactReceipt } from '../../contracts/comparison.js'
 import { requireThat as check } from '../../core/shared/assertions.js'
-import { isRecord } from '../../tools/browser-values.js'
+import { isObjectLike } from '../../tools/browser-values.js'
 
 /** Rejects existing comparison paths that are not local directories. */
 export function localDirectory(path: string) {
   try {
     check(lstatSync(path).isDirectory(), 'Use um diretório de comparação dentro da missão')
   } catch (error) {
-    if (!isRecord(error) || error.code !== 'ENOENT') throw error
+    if (!isObjectLike(error) || error.code !== 'ENOENT') throw error
   }
 }
 
@@ -102,7 +102,7 @@ export function readArtifact(
 /** Decode only bytes matching their receipt in this session. */
 export function readSealedRecord<T extends object>(directory: string, receipt: ArtifactReceipt): T {
   const value: unknown = JSON.parse(readArtifact(directory, receipt).toString('utf8'))
-  check(isRecord(value) && !Array.isArray(value), 'Invalid comparison record')
+  check(isObjectLike(value) && !Array.isArray(value), 'Invalid comparison record')
   // Type rationale: each caller supplies its local writer's record type after receipt verification.
   return value as T
 }

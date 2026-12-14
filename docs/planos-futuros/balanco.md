@@ -54,7 +54,7 @@ Para consultar o estado da sua revisão, execute
 | Complexidade cognitiva | 26 | Priorizar fluxos críticos com histórico de defeitos e pouca cobertura. |
 | Conversões de tipo a revisar | 11 | Começar pelas entradas de JSON e da CLI. Exigir evidência de validação antes de confiar no tipo. |
 
-Esses avisos continuam visíveis. O levantamento estático não determina quais
+Esses avisos pertencem à medição histórica do PR 13. A revisão do PR 15 zerou a contagem. O levantamento estático não determina quais
 são defeitos. A decisão de integração preservou os limites existentes e as
 verificações executáveis, inclusive as que impedem nova dívida estrutural.
 

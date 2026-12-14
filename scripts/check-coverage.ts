@@ -20,5 +20,15 @@ function describe({ covered, total, percent, target }: typeof report.lines) {
 
 console.log('Diff coverage (' + mode + '): ' + report.status)
 console.log('Lines: ' + describe(report.lines) + '. Branches: ' + describe(report.branches) + '.')
+console.log(
+  'Engineering: ' +
+    report.engineering.status +
+    '. Lines: ' +
+    describe(report.engineering.lines) +
+    '. Branches: ' +
+    describe(report.engineering.branches) +
+    '.',
+)
+for (const signal of report.review) console.warn('Review: ' + signal)
 for (const error of report.errors) console.warn(error)
 if (values.strict && ['unavailable', 'below-target'].includes(report.status)) process.exitCode = 1

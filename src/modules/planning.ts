@@ -7,6 +7,7 @@ import type {
 } from '../contracts/planning.js'
 import { verified } from '../core/persistence/evidence.js'
 import { policy } from '../core/policy.js'
+import { usageTotals, validSessionTime } from '../core/session/usage.js'
 import { requireThat as check } from '../core/shared/assertions.js'
 import { now } from '../core/shared/clock.js'
 import type { RunContext, RunState } from '../core/types.js'
@@ -43,7 +44,9 @@ export function account({ state }: Pick<RunContext, 'state'>, sample: UsageSampl
     'Amostra anterior ao acumulado',
   )
   const usage = { agent, input, cached, output, at: now() }
-  state.usage = [...(state.usage ?? []).filter((entry) => entry.agent !== agent), usage]
+  const next = [...(state.usage ?? []).filter((entry) => entry.agent !== agent), usage]
+  usageTotals(next)
+  state.usage = next
   return usage
 }
 
@@ -58,8 +61,8 @@ export function remaining(ctx: PlanningContext): BudgetRemaining {
   const { mission, state } = ctx,
     limits = policy(mission),
     usage = state.usage ?? []
-  const total = usage.reduce((total, entry) => total + entry.input + entry.output, 0)
-  const cached = usage.reduce((total, entry) => total + entry.cached, 0)
+  const { total, cached } = usageTotals(usage)
+  check(validSessionTime(state.opened), 'Invalid session opened')
   const max = mission.budget?.maxTokens
   if (max !== undefined)
     check(

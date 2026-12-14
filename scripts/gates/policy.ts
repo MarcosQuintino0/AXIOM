@@ -17,6 +17,13 @@ export interface Result extends Gate {
 
 const rules: Gate[] = [
   {
+    command: 'lint:policy',
+    title: 'Proteção das regras',
+    action: 'Revise os limites e os controles obrigatórios em relação à base do PR.',
+    phase: 'static',
+    level: 'blocker',
+  },
+  {
     command: 'typecheck',
     title: 'Tipos',
     action: 'Confira a assinatura e valide os dados de entrada.',
@@ -132,29 +139,4 @@ export function plan(profile: string): Gate[] {
   throw new Error('Unknown gate profile: ' + profile)
 }
 
-/** Integrity notes can accompany a reviewed change. Maintenance must have no diagnostics. */
-export function passedGate(result: Result): boolean {
-  return (
-    result.status === 'passed' &&
-    result.exitCode === 0 &&
-    (result.command !== 'inspect:maintainability' || result.warnings.length === 0)
-  )
-}
-
-/** Evaluate the expected command list, never the severity asserted by an external result. */
-export function approved(expected: Gate[], results: Result[]): boolean {
-  if (!expected.some((rule) => rule.level === 'blocker') || results.length !== expected.length)
-    return false
-  return expected.every((rule) => {
-    const rows = results.filter((entry) => entry.command === rule.command)
-    const result = rows[0]
-    if (!result || rows.length !== 1 || result.status === 'unavailable') return false
-    return (
-      passedGate(result) ||
-      (result.status === 'failed' &&
-        rule.level === 'warning' &&
-        result.exitCode === 1 &&
-        result.warnings.length > 0)
-    )
-  })
-}
+export { approved, passedGate } from './decision.js'

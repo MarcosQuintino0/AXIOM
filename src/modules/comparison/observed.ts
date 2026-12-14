@@ -1,6 +1,6 @@
 import type { PropertyPath } from '../../contracts/planning.js'
 import { requireThat as check } from '../../core/shared/assertions.js'
-import { isRecord } from '../../tools/browser-values.js'
+import { isObjectLike } from '../../tools/browser-values.js'
 import type { ComparisonExecution, ComparisonRunResult } from '../compare-records.js'
 import type { ComparisonPoint } from './assessment.js'
 
@@ -15,7 +15,7 @@ function sameRoute(value: unknown, origin: string | undefined) {
 
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical)
-  if (isRecord(value)) {
+  if (isObjectLike(value)) {
     return Object.fromEntries(
       Object.keys(value)
         .sort()
@@ -38,7 +38,7 @@ export function unordered(list: unknown) {
 /** Projects a value by its recorded path, distinguishing absence from a null value. */
 export function project(value: unknown, path: PropertyPath = []): unknown {
   for (const key of path) {
-    if (!isRecord(value) || !Object.hasOwn(value, key)) return missing
+    if (!isObjectLike(value) || !Object.hasOwn(value, key)) return missing
     value = value[key]
   }
   return value
@@ -76,23 +76,25 @@ function completeControls(value: Record<string, unknown>) {
 }
 
 function snapshot(value: unknown, origin: string | undefined) {
-  if (!isRecord(value) || value.truncated) return missing
+  if (!isObjectLike(value) || value.truncated) return missing
   return { ...value, url: sameRoute(value.url, origin) }
 }
 
 function normalizedValue(action: string, value: unknown, origin: string | undefined) {
-  if (action === 'assert') return { ...(isRecord(value) ? value : {}), passed: true }
+  if (action === 'assert') return { ...(isObjectLike(value) ? value : {}), passed: true }
   switch (action) {
     case 'snapshot':
       return snapshot(value, origin)
     case 'networkWait':
-      return isRecord(value) ? { ...value, url: sameRoute(value.url, origin) } : missing
+      return isObjectLike(value) ? { ...value, url: sameRoute(value.url, origin) } : missing
     case 'database':
-      return !isRecord(value) || value.hasMore ? missing : { ...value, rows: unordered(value.rows) }
+      return !isObjectLike(value) || value.hasMore
+        ? missing
+        : { ...value, rows: unordered(value.rows) }
     case 'controls':
-      return isRecord(value) ? completeControls(value) : missing
+      return isObjectLike(value) ? completeControls(value) : missing
     case 'download':
-      return isRecord(value)
+      return isObjectLike(value)
         ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'artifact'))
         : missing
     default:

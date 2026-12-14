@@ -32,6 +32,14 @@ integrar, confira também a [política de revisão](../governanca/qualidade.md).
   merecem análise. Seu conteúdo orienta a revisão. A falha na geração é
   um erro de execução. Nenhuma média compensa uma verificação obrigatória.
 
+## Proteção dos controles
+
+Antes de alterar uma regra, confira o [guia de manutenção por agentes](consolidacao.md).
+O controle `npm run lint:policy` verifica os limites mínimos e lista os arquivos
+que exigem revisão. Os relatórios JSON dos perfis incluem a revisão do checkout
+e a base explícita, quando fornecida. Uma troca de revisão interrompe o perfil.
+Para resultados reproduzíveis use um checkout limpo.
+
 ## Diagnósticos de manutenção
 
 A configuração do Knip declara entradas carregadas por caminho e páginas

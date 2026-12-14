@@ -1,6 +1,7 @@
 import ts from 'typescript'
 
 import { compareTests, replacementHash, type TestShape } from './integrity-loss.js'
+import { constantAssertion, constantValue } from './observations.js'
 
 type Files = ReadonlyMap<string, string>
 interface Report {
@@ -8,6 +9,8 @@ interface Report {
   warnings: string[]
 }
 interface Scope {
+  constants: Set<string>
+  errors: string[]
   names: Map<string, string>
   options: Map<string, ts.ObjectLiteralExpression>
   owner?: string
@@ -121,11 +124,43 @@ function bindPattern(variable: ts.BindingName, alias: string, scope: Scope) {
   }
 }
 
+function shadow(name: ts.BindingName, scope: Scope) {
+  if (ts.isIdentifier(name)) {
+    scope.constants.delete(name.text)
+    scope.names.delete(name.text)
+    scope.options.delete(name.text)
+    return
+  }
+  for (const field of name.elements) if (ts.isBindingElement(field)) shadow(field.name, scope)
+}
+
+function parameters(node: ts.SignatureDeclaration, parent: Scope) {
+  const scope = childScope(parent)
+  for (const parameter of node.parameters) shadow(parameter.name, scope)
+  return scope
+}
+
+function scopeFor(node: ts.Node, parent: Scope) {
+  if (ts.isFunctionLike(node)) return parameters(node, parent)
+  if (ts.isBlock(node) || ts.isIterationStatement(node, false) || ts.isCatchClause(node))
+    return childScope(parent)
+  return parent
+}
+
 function localBindings(node: ts.VariableDeclaration, scope: Scope) {
+  shadow(node.name, scope)
   if (!node.initializer) return
   const value = unwrap(node.initializer)
   bindPattern(node.name, binding(value, scope), scope)
   if (!ts.isIdentifier(node.name)) return
+  if (
+    scope.owner &&
+    ts.isVariableDeclarationList(node.parent) &&
+    node.parent.flags & ts.NodeFlags.Const &&
+    constantValue(value, scope.constants)
+  )
+    scope.constants.add(node.name.text)
+  else scope.constants.delete(node.name.text)
   const object = options(value, scope)
   if (object) scope.options.set(node.name.text, object)
   else scope.options.delete(node.name.text)
@@ -189,7 +224,12 @@ function blockedFlag(call: ts.CallExpression, name: string, scope: Scope) {
 }
 
 function childScope(scope: Scope): Scope {
-  return { ...scope, names: new Map(scope.names), options: new Map(scope.options) }
+  return {
+    ...scope,
+    constants: new Set(scope.constants),
+    names: new Map(scope.names),
+    options: new Map(scope.options),
+  }
 }
 
 function registerTest(scope: Scope, call: ts.CallExpression, inventory: Inventory) {
@@ -205,7 +245,7 @@ function registerTest(scope: Scope, call: ts.CallExpression, inventory: Inventor
     return
   }
   test.bodies.push(printed(callback.body))
-  const local = childScope(scope)
+  const local = parameters(callback, scope)
   local.owner = owner
   const context = callback.parameters[0]?.name
   if (context) bindPattern(context, 'context', local)
@@ -288,6 +328,12 @@ function registerAssertion(
   inventory: Inventory,
 ) {
   const method = name === 'assert' || name === 'assert.strict' ? 'ok' : name.slice('assert.'.length)
+  if (scope.owner && constantAssertion(call, method, scope.constants)) {
+    scope.errors.push(
+      sourceLine(call) + ' Both sides of the assertion are constant. Check an observed result.',
+    )
+    return
+  }
   const checks = bucket(inventory, scope.owner ?? '<helper>')
   checks.count++
   checks.assertions.push(signature(method, call))
@@ -296,27 +342,34 @@ function registerAssertion(
   if (key && scope.owner) checks.keys.add(key)
 }
 
+function inspectCall(node: ts.CallExpression, scope: Scope, inventory: Inventory) {
+  const name = binding(node.expression, scope)
+  const flag = blockedFlag(node, name, scope)
+  if (flag)
+    scope.errors.push(sourceLine(node) + ' Disabled or focused node:test case (' + flag + ').')
+  if (name === 'assert' || name.startsWith('assert.'))
+    registerAssertion(node, name, scope, inventory)
+  const test = name === 'test' ? registerTest(scope, node, inventory) : undefined
+  if (test) {
+    if (!flag && ts.isBlock(test.body) && !test.body.statements.length)
+      scope.errors.push(sourceLine(node) + ' Empty test body.')
+  }
+  return test
+}
+
 function scanTests(path: string, text: string, errors: string[]) {
   const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true)
-  const root: Scope = { names: new Map(), options: new Map() }
+  const root: Scope = { constants: new Set(), errors, names: new Map(), options: new Map() }
   const inventory: Inventory = new Map()
   for (const node of source.statements) if (ts.isImportDeclaration(node)) importNames(node, root)
   function visit(node: ts.Node, parent: Scope) {
-    const scope = ts.isBlock(node) ? childScope(parent) : parent
+    const scope = scopeFor(node, parent)
     if (ts.isVariableDeclaration(node)) localBindings(node, scope)
     if (ts.isCallExpression(node)) {
-      const name = binding(node.expression, scope)
-      const flag = blockedFlag(node, name, scope)
-      if (flag)
-        errors.push(sourceLine(node) + ' Disabled or focused node:test case (' + flag + ').')
-      if (name === 'assert' || name.startsWith('assert.'))
-        registerAssertion(node, name, scope, inventory)
-      if (name === 'test') {
-        const test = registerTest(scope, node, inventory)
-        if (test) {
-          visit(test.body, test.local)
-          return
-        }
+      const test = inspectCall(node, scope, inventory)
+      if (test) {
+        visit(test.body, test.local)
+        return
       }
     }
     ts.forEachChild(node, (child) => visit(child, scope))

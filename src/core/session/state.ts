@@ -6,6 +6,7 @@ import { read } from '../persistence/json.js'
 import { isRecord, requireThat } from '../shared/assertions.js'
 import { now } from '../shared/clock.js'
 import type { CommandEvent, Hypothesis, RunState } from '../types.js'
+import { checkSections } from './internal/sections.js'
 
 const schema = 1
 
@@ -57,6 +58,7 @@ function checkStateIdentity(state: Record<string, unknown>): void {
 function assertRunState(value: unknown): asserts value is RunState {
   requireThat(isRecord(value), 'Session file must contain an object')
   checkStateIdentity(value)
+  checkSections(value, isRun)
   const { runs, hypotheses, events, contextCalls } = value
   requireThat(
     Array.isArray(runs) &&

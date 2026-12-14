@@ -13,7 +13,7 @@ verificações estáticas, sem abrir o navegador.
 | Fluxo de dados | O ESLint rejeita uso inseguro de `any` e promessas ignoradas em `src` e `scripts` TypeScript. | Receba dados como `unknown`, valide o formato e trate o erro perto da origem. |
 | Leitura | Imports ordenados, nomes consistentes e documentação nas funções públicas verificadas pelo ESLint | Explique restrições, efeitos ou o motivo da decisão. A revisão avalia se o texto ajuda. |
 | Estrutura | Até 50 linhas por função e 450 por arquivo TypeScript de produção ou scripts, sem brancos e comentários. Profundidade até 3 e complexidade modificada até 12. | Separe validação, transformação e persistência quando tiverem motivos diferentes para mudar. |
-| Duplicação | `jscpd` verifica cópias exatas em `src/` a partir de 12 linhas e 120 tokens, com tolerância zero. | Extraia uma regra comum se os dois usos devem evoluir juntos. |
+| Duplicação | `jscpd` verifica cópias exatas em `src/` e `scripts/` a partir de 12 linhas e 120 tokens, com tolerância zero. | Extraia uma regra comum se os dois usos devem evoluir juntos. |
 
 As regras estruturais e a análise de uso inseguro por tipo estão em
 [eslint.quality.mjs](../../eslint.quality.mjs). Testes e exemplos têm checagem

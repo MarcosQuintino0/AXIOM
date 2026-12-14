@@ -3,11 +3,11 @@ import { setTimeout as delay } from 'node:timers/promises'
 import type { Locator, Page } from 'playwright'
 
 import type { SessionName } from './browser-types.js'
-import { isRecord } from './browser-values.js'
+import { isObjectLike } from './browser-values.js'
 
 /** Extracts a displayable message from an arbitrary rejection. */
 export function errorMessage(cause: unknown): string {
-  return isRecord(cause) && 'message' in cause ? String(cause.message) : String(cause)
+  return isObjectLike(cause) && 'message' in cause ? String(cause.message) : String(cause)
 }
 
 /** Validates a declarative session name. */

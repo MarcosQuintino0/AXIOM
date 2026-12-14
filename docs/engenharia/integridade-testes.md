@@ -5,6 +5,12 @@ e aplica uma segunda verificação aos arquivos executáveis `tests/**/*.test.ts
 O relatório local fica em `artifacts/engineering/integrity.json`. Cada perda
 sem justificativa válida bloqueia a integração, mesmo se outro teste crescer.
 
+O controle também rejeita corpos de teste vazios e verificações diretas
+entre expressões primitivas constantes, incluindo constantes locais simples.
+Uma chamada de função pode continuar sem relação com a correção. Para cada
+bug, registre no PR o comando, a revisão original, a falha esperada e o resultado
+depois da correção. Preserve o [histórico de regressões](consolidacao.md).
+
 ## Como interpretar o relatório
 
 | Campo | Leitura |

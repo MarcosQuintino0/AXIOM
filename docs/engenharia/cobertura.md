@@ -1,7 +1,14 @@
 # Cobertura das mudanças
 
-O relatório mostra quais linhas e caminhos de decisão em `src/` ainda precisam
-de teste. As metas iniciais são **90% das linhas** e **85% dos ramos** do
+O relatório separa as linhas e decisões alteradas em `src/` das alterações
+em `scripts/gates`, `coverage`, `engineering`, `generators`, `observatory` e
+`scripts/integrar.ts`. A raiz dos cinco diretórios de engenharia é `scripts/`.
+O campo `engineering` tem totais próprios. A decisão geral exige aprovação dos
+dois conjuntos aplicáveis, sem compensação de um pelo outro. A lista `review`
+sinaliza arquivos com menos de 70% dos ramos alterados exercitados e destaca
+amostras com menos de cinco ramos. Revise os casos concretos antes de concluir
+que uma cobertura local baixa exige outro teste.
+ As metas iniciais são **90% das linhas** e **85% dos ramos** do
 conjunto alterado. O trabalho Linux do PR executa o modo estrito após a coleta.
 Uma mudança mensurável abaixo de qualquer meta ou uma coleta indisponível
 bloqueia a integração. O modo local padrão produz o relatório para diagnóstico.
