@@ -1,0 +1,10 @@
+{
+  "hypothesis": "Cart total should include the service fee",
+  "source": "Synthetic cart contract 1",
+  "expected": "12 credits",
+  "alternative": "A coupon may be active",
+  "steps": [
+    { "action": "text", "target": "#total", "saveAs": "total" },
+    { "action": "assert", "actual": { "ref": "total" }, "operator": "equals", "expected": "12" }
+  ]
+}

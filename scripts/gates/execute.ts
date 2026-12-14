@@ -10,7 +10,7 @@ function reportPath(command: string) {
   return undefined
 }
 
-function readWarnings(path: string): string[] | undefined {
+function parseWarnings(path: string): string[] | undefined {
   if (!existsSync(path)) return undefined
   const report: unknown = JSON.parse(readFileSync(path, 'utf8'))
   if (!isRecord(report) || !Array.isArray(report.warnings)) return undefined
@@ -18,6 +18,15 @@ function readWarnings(path: string): string[] | undefined {
   return values.every((entry): entry is string => typeof entry === 'string' && entry.length > 0)
     ? values
     : undefined
+}
+
+function readWarnings(path: string) {
+  try {
+    return parseWarnings(path)
+  } catch (error) {
+    console.error('Unable to read ' + path, error)
+    return undefined
+  }
 }
 
 /** Execute fixed scripts through npm's JS entrypoint, without accepting stale evidence. */

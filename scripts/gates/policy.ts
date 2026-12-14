@@ -26,7 +26,7 @@ const rules: Gate[] = [
   {
     command: 'lint',
     title: 'Qualidade do código',
-    action: 'Corrija os diagnósticos e reduza limites antigos com lint:prune.',
+    action: 'Corrija os diagnósticos sem criar exceções no registro de limites.',
     phase: 'static',
     level: 'blocker',
   },

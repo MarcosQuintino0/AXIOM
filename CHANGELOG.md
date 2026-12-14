@@ -2,6 +2,9 @@
 
 ## Ainda sem versão oficial
 
+- A [central de verificações](docs/engenharia/controles.md) registra decisões por perfil em HTML escuro e JSON. Inclui alertas de manutenção, dependências sem uso, integridade de testes e testes de instalação do pacote. A CI do Linux mede a cobertura das mudanças.
+- Os [geradores](docs/engenharia/geradores.md) criam rascunhos de skills, ferramentas, módulos e integrações e impedem a entrega de componentes incompletos.
+
 - Corrigida a leitura de arquivos em pastas temporárias do Windows com nome curto. A verificação de escopo compara caminhos canônicos e continua recusando referências externas.
 
 - O [mapa de dependências](docs/engenharia/mapa-dependencias.md) mostra consumidores e frequência de mudanças. A validação de arquitetura verifica também pastas internas e novas camadas. Contexto, inteligência e ferramentas deixam de exigir limites estruturais antigos.

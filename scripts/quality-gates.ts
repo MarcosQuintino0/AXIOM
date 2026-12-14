@@ -24,7 +24,7 @@ console.table(
   results.map(({ command, level, status, durationMs, warnings }) => ({
     command,
     level,
-    status,
+    status: level === 'warning' && status === 'failed' && warnings.length ? 'review' : status,
     durationMs,
     warnings: warnings.length,
   })),

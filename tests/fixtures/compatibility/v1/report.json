@@ -1,0 +1,32 @@
+{
+  "id": "synthetic-cart-v1",
+  "closed": "2025-06-01T10:04:00.000Z",
+  "runs": [
+    {
+      "id": "E1",
+      "statement": "Cart total should include the service fee",
+      "steps": 2,
+      "status": "failed",
+      "started": "2025-06-01T10:02:00.000Z",
+      "checked": true,
+      "planHash": "248ce2fa2e15db39f1bad050506a1817359d35716745fb399dc14f7d822b152a",
+      "resultHash": "739e837d462c46db3380138103c3474cd94b74975a014069a60e69c9b742a832"
+    }
+  ],
+  "environment": "lab",
+  "version": 1,
+  "findings": [
+    {
+      "id": "F1",
+      "title": "Missing service fee",
+      "steps": "Open the cart and inspect the total",
+      "source": "Synthetic cart contract 1",
+      "expected": "12 credits",
+      "alternative": "A coupon may be active",
+      "observed": "10 credits",
+      "impact": "The displayed price is understated",
+      "run": "E1",
+      "cause": "An unconfirmed calculation detail"
+    }
+  ]
+}

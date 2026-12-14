@@ -7,7 +7,7 @@ results/
 !.env.example
 *.log
 **/storageState.json
-coverage/
+/coverage/
 !evals/results/
 evals/results/*
 !evals/results/*.md

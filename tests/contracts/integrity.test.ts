@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+
+import { inspectIntegrity, isFix } from '../../scripts/gates/integrity.js'
+import { present, record } from '../support/fixtures.js'
+
+const imports =
+  "import check from 'node:assert/strict'; import { test as example } from 'node:test';\n"
+const path = 'tests/unit/order.test.ts'
+const example = (body: string, title = 'amount') =>
+  imports + "example('" + title + "',ctx=>{" + body + '})'
+const subject = (text: string) => new Map([[path, text]])
+const baseline = subject(example('check.equal(price, 4); check.ok(item)'))
+const inspect = (text: string, fix = false) => inspectIntegrity(subject(text), baseline, fix)
+
+test('scaffolds block integration only in production sources and skills', () => {
+  const marker = 'QA_SCAFFOLD_INCOMPLETE'
+  const files = new Map([
+    ['src/area.ts', marker],
+    ['skills/name/SKILL.md', 'Title\n' + marker],
+    ['docs/model.md', marker],
+    [path, "const text='" + marker + "'"],
+  ])
+  const { errors } = inspectIntegrity(files, new Map(), false)
+  assert.equal(errors.length, 2)
+  assert.match(errors.join('\n'), /src\/area\.ts:1/)
+  assert.match(errors.join('\n'), /skills\/name\/SKILL.md:2/)
+})
+
+test('node:test aliases, options, focused suites and test contexts cannot disable tests', () => {
+  for (const invalid of [
+    "example.skip('a',()=>{})",
+    "example['only']('a',()=>{})",
+    "example.todo('a')",
+    "example('a', ({skip: ignore})=>ignore())",
+    "example('description', {skip: 'later'}, ()=>{})",
+    "example('description', {only: conditional}, ()=>{})",
+    "example('description', {todo: true}, ()=>{})",
+    "example('a', ctx => ctx.skip())",
+    "example('a', ctx => ctx.todo())",
+    "example('a', ctx => ctx.runOnly(true))",
+    "example('a', ctx => ctx.test('nested',{skip:true},()=>{}))",
+    "import run from 'node:test'; run.only('a')",
+    "import {describe as suite} from 'node:test'; suite.skip('a')",
+    "import * as nodes from 'node:test'; nodes.it.todo('a')",
+    "const paused=example.skip; paused('a')",
+    "const options={skip:true};example('a',options,()=>{})",
+  ]) {
+    const { errors } = inspect(imports + invalid)
+    assert.equal(errors.length, 1, invalid)
+    assert.match(errors[0] ?? '', /order\.test\.ts:2/, invalid)
+  }
+})
+
+test('unrelated calls, string fixtures, disabled flags set to false and comments are inert', () => {
+  const source =
+    imports +
+    "// example.skip('x')\nexample('suite.todo()', { skip:false, only:false, todo:false }, ctx=>{ other.skip(); ctx.runOnly(false); check.ok(result) })"
+  assert.deepEqual(inspect(source).errors, [])
+})
+
+test('assertion loss or weakening is a local warning even when sibling tests grow', () => {
+  const replaced =
+    example('check.ok(price);check.ok(item)') + ";example('new',()=>check.deepEqual(rows,[1,2]))"
+  const { warnings, errors } = inspect(replaced)
+  assert.deepEqual(errors, [])
+  assert.match(warnings.join('\n'), /amount.*specific/)
+  assert.match(inspect(example('check.equal(price,4)')).warnings.join('\n'), /2.*1/)
+  const removed = inspectIntegrity(new Map(), baseline, false)
+  assert.match(removed.warnings.join('\n'), /order.test.ts.*2.*0/)
+})
+
+test('fix titles and branches require a changed effective assertion in a runnable test', () => {
+  for (const title of [
+    'fix: totals',
+    'fix(order)!: rounding',
+    'Correção de valor',
+    'Corrige o total',
+    'hotfix: price',
+  ]) {
+    assert.ok(isFix('codex/feature/order', title), title)
+  }
+  assert.ok(isFix('codex/fix/order', ''))
+  assert.equal(isFix('codex/feature/fix', 'docs: explain fixes'), false)
+  for (const body of [
+    "check.equal(price,4,'price changed');check.ok(item)",
+    'check.equal(price, 4); check.ok(item); /* check.equal(total,5) */',
+    'check.ok(true)',
+    'check.ok(2===2)',
+    'check.ok(total===total)',
+    'check.equal(actual,actual)',
+    'check.equal(2,2)',
+    "check.fail('todo')",
+    'check.ok(price)',
+  ]) {
+    const report = inspect(example(body, 'renamed'), true)
+    assert.match(report.errors.join('\n'), /regression/, body)
+  }
+  assert.deepEqual(inspect(example('check.equal(price,5); check.ok(item)'), true).errors, [])
+  const alias =
+    "import { strictEqual as verify } from 'node:assert';import {it} from 'node:test';it('new',()=>verify(sum,3))"
+  assert.deepEqual(inspect(alias, true).errors, [])
+  assert.match(
+    inspectIntegrity(new Map([['tests/helper.ts', alias]]), new Map(), true).errors.join('\n'),
+    /regression/,
+  )
+  assert.match(inspectIntegrity(subject(alias), undefined, true).errors.join('\n'), /base/)
+})
+
+test('comparison predicates and context assertions qualify but a moved test does not', () => {
+  assert.deepEqual(inspect(example('check.ok(total >= limit)'), true).errors, [])
+  assert.deepEqual(inspect(example('ctx.assert.equal(total, 5)'), true).errors, [])
+  const moved = new Map([['tests/unit/moved.test.ts', present(baseline.get(path))]])
+  const report = inspectIntegrity(moved, baseline, true)
+  assert.match(report.errors.join('\n'), /regression/)
+  assert.match(report.warnings.join('\n'), /2.*0/)
+})
+
+test('the CLI fails on incomplete files and writes a machine-readable report without a Git checkout', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'qa-integrity-'))
+  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  for (const folder of ['src', 'tests', 'skills']) mkdirSync(join(cwd, folder))
+  writeFileSync(join(cwd, 'src', 'draft.ts'), '// QA_SCAFFOLD_INCOMPLETE')
+  const script = fileURLToPath(new URL('../../scripts/check-integrity.ts', import.meta.url))
+  const run = (base: string) =>
+    spawnSync(process.execPath, ['--import', import.meta.resolve('tsx'), script], {
+      cwd,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        QA_PR_TITLE: '',
+        QA_BASE_SHA: base,
+        GITHUB_HEAD_REF: 'codex/feature/demo',
+      },
+    })
+  const result = run('')
+  assert.equal(result.status, 1, result.stderr)
+  const report = () =>
+    record(JSON.parse(readFileSync(join(cwd, 'artifacts/engineering/integrity.json'), 'utf8')))
+  const first = report()
+  assert.ok(Array.isArray(first.errors))
+  assert.ok(Array.isArray(first.warnings))
+  assert.match(first.errors.join('\n'), /src\/draft.ts/)
+  assert.match(first.warnings.join('\n'), /base/)
+  const malformed = run('bad-base')
+  assert.equal(malformed.status, 1, malformed.stderr)
+  assert.match(malformed.stderr, /Invalid QA_BASE_SHA/)
+  assert.equal(report().base, null)
+})
