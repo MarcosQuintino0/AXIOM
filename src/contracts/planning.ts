@@ -219,8 +219,6 @@ export interface TeamJob {
   source: string
   steps: number
   tokens: number | null
-  reserveTokens?: number
-  awaitingUsage?: boolean
   agent: string
   status: string
   at: string
