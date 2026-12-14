@@ -52,7 +52,9 @@
     "lint:architecture": "tsx scripts/check-architecture.ts",
     "lint:duplicates": "jscpd --min-lines 12 --min-tokens 120 --threshold 0 --silent src",
     "quality": "npm run typecheck && npm run lint && npm run lint:architecture && npm run lint:duplicates && npm run format:check && npm run lint:docs",
-    "lint:report": "eslint --config eslint.quality.mjs src scripts"
+    "lint:report": "eslint --config eslint.quality.mjs src scripts",
+    "measure": "tsx scripts/measure.ts",
+    "skills:lab": "tsx scripts/skills-lab.ts"
   },
   "dependencies": {
     "playwright": "1.66.0"

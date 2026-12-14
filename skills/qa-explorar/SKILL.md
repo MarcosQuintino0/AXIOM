@@ -11,6 +11,8 @@ Durante o QA, mantenha o Git somente leitura. Nos projetos investigados, cada op
 
 Leia `qa mission`, `qa actions` e o [contrato de exploração](../../docs/exploracao.md). Identifique o fluxo em escopo e a fonte da regra. Quando houver análise de impacto ou critérios de aceite, associe as hipóteses aos riscos registrados em `qa plan`.
 
+Se o controle falhar, registre a diferença e interrompa a comparação. Descreva como restaurar o estado inicial com os mecanismos autorizados do laboratório, por exemplo recarregando a massa sintética original e conferindo identificadores, quantidades e ordem. Se não houver restauração autorizada, solicite uma nova massa. Repita primeiro o controle e só então aplique a variação. Uma variante não executada continua sem cobertura.
+
 1. Escolha operações que exponham estados observáveis. Para cada cenário, escreva a propriedade ou a relação esperada, a fonte da regra e uma explicação alternativa. Inclua um controle que deva passar e indique os domínios válidos para a relação.
 2. Use domínios curtos com valores típicos, limites, repetições e combinações relevantes. Para comparar duas variantes, observe ambas e compare o que deve ser preservado. Use preparos como pré-condições e escreva cenários independentes para verificações que não devem bloquear umas às outras.
 3. Use `when` para uma verificação adicional que dependa de evidência. Em fluxos assíncronos, observe a ordem de respostas e o estado final. Para recuperação, observe a falha simulada e a operação bem-sucedida após a restauração. Compare com o fluxo regular.
