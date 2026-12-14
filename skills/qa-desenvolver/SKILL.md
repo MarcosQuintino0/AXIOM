@@ -13,4 +13,4 @@ description: Desenvolver o próprio QA Intelligence, criar ou alterar skills, im
 
 ## Limites
 
-Frontend e backend são somente leitura durante o QA. Fora do fluxo autorizado do QA Intelligence, cada operação de Git requer autorização explícita do usuário por repositório e branch. Autorizar commit não autoriza push. Mantenha a CLI investigativa em somente leitura para Git.
+Frontend e backend são somente leitura durante o QA. Fora do fluxo autorizado do QA Intelligence, cada commit ou push exige autorização explícita do usuário por repositório e branch. Autorizar commit não autoriza push. Mantenha a CLI investigativa em somente leitura para Git.
