@@ -120,3 +120,17 @@ test('unsupported instructions and malformed examples fail without executing Mar
     assert.ok(result.issues.some((line) => line.includes('SKILL.md:') && line.endsWith(reason)))
   }
 })
+
+test('links to local reports outside the checked page set must have a matching heading', (t) => {
+  const dir = workspace(t)
+  mkdirSync(join(dir, 'evals', 'results'), { recursive: true })
+  writeFileSync(join(dir, 'evals', 'results', 'example.md'), '# Results')
+  writeFileSync(
+    join(dir, 'README.md'),
+    '[ok](evals/results/example.md#results) [missing](evals/results/example.md#other)',
+  )
+  const result = checkPages(dir, contracts)
+  assert.equal(result.links, 2)
+  assert.equal(result.issues.length, 1)
+  assert.match(result.issues[0] ?? '', /Unknown heading: .*#other/)
+})

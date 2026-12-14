@@ -178,7 +178,7 @@
       "capabilities": ["evidence", "investigation"],
       "determinism": "environment",
       "resources": ["mission", "sources", "git"],
-      "effects": ["session-log", "artifacts", "session-write"],
+      "effects": ["cache", "session-log", "artifacts", "session-write"],
       "input": "Optional source query and scope",
       "output": "Candidate explanations with supporting observations",
       "example": "qa diagnose diagnose.json"
@@ -300,7 +300,7 @@
       "capabilities": ["context", "knowledge"],
       "determinism": "environment",
       "resources": ["mission", "sources", "git"],
-      "effects": ["session-log", "artifacts", "session-write"],
+      "effects": ["cache", "session-log", "artifacts", "session-write"],
       "input": "Optional source query and scope",
       "output": "Source relationships and provenance",
       "example": "qa graph graph.json"
@@ -482,7 +482,7 @@
       "capabilities": ["planning", "investigation"],
       "determinism": "environment",
       "resources": ["mission", "sources", "git"],
-      "effects": ["session-log", "artifacts", "session-write"],
+      "effects": ["cache", "session-log", "artifacts", "session-write"],
       "input": "Optional source query and scope",
       "output": "Ranked test hypotheses, not confirmed defects",
       "example": "qa predict predict.json"

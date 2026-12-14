@@ -70,8 +70,12 @@ function checkLink(root: string, page: Page, href: string, pages: Map<string, Pa
   const source = resolve(root, page.path)
   const target = file ? resolve(dirname(source), file) : source
   if (!localPath(root, target)) return 'Missing or non-local reference: ' + href
-  if (anchor && target.endsWith('.md') && !pages.get(target)?.anchors.has(anchor))
-    return 'Unknown heading: ' + href
+  if (anchor && target.endsWith('.md')) {
+    if (!lstatSync(target).isFile()) return 'Not a Markdown file: ' + href
+    const anchors =
+      pages.get(target)?.anchors ?? headings(parser.parse(readFileSync(target, 'utf8'), {}))
+    if (!anchors.has(anchor)) return 'Unknown heading: ' + href
+  }
   return undefined
 }
 

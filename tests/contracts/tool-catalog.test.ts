@@ -216,3 +216,9 @@ test('only explicit local measurements with bounded fields are persisted and ver
   writeFileSync(file, JSON.stringify({ ...event, product: 'private-example' }))
   assert.throws(() => usageSummary(root, load()), /^Error: Invalid local tool metric on line 1$/)
 })
+
+test('tools building a revision declare their possible persistent cache effect', () => {
+  for (const id of ['graph', 'predict', 'diagnose']) {
+    assert.ok(registry.find((tool) => tool.id === id)?.effects.includes('cache'), id)
+  }
+})
