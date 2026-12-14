@@ -50,6 +50,7 @@ conversão. O controle detecta a presença do texto. A revisão avalia se faz
 sentido. Blocos `catch` vazios em `src` e `scripts` bloqueiam a mudança.
 
 Em PRs o trabalho Linux fornece a [cobertura diferencial](cobertura.md)
-com `npm run coverage`. Examine as linhas descobertas e as lacunas de medição.
+com `npm run coverage` e aplica `npm run coverage:diff -- --strict`.
+Confira as linhas descobertas e as lacunas de medição.
 Os relatórios de engenharia ficam nos artefatos da CI por 30 dias. A criação
 de uma candidata local não autoriza publicar a versão na main.

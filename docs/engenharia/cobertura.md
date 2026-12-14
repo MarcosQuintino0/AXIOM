@@ -2,8 +2,19 @@
 
 O relatório mostra quais linhas e caminhos de decisão em `src/` ainda precisam
 de teste. As metas iniciais são **90% das linhas** e **85% dos ramos** do
-conjunto alterado. Durante a calibração, o relatório é informativo. Use o modo
-estrito para tornar as duas metas obrigatórias.
+conjunto alterado. O trabalho Linux do PR executa o modo estrito após a coleta.
+Uma mudança mensurável abaixo de qualquer meta ou uma coleta indisponível
+bloqueia a integração. O modo local padrão produz o relatório para diagnóstico.
+
+Esses valores são limites de engenharia escolhidos após [um primeiro caso
+pequeno](https://github.com/MarcosQuintino0/QA-inteligence/actions/runs/49215671717)
+com 12/12 linhas e 6/6 ramos. Uma coleta local durante o desenvolvimento do
+PR 12 mediu 687/749 linhas e 175/194 ramos antes dos ajustes de revisão. Nos
+PRs 10 e 11 não houve diferença mensurável em `src/`. Confira o relatório do
+SHA final de cada PR. Os exemplos de fronteira nos testes exercitam igualdade
+exata e perdas independentes de linhas ou ramos. A cobertura mede execução.
+A [integridade das asserções](integridade-testes.md) e o [piloto de mutação](mutacao.md)
+avaliam aspectos diferentes dos testes.
 
 ## Como medir
 

@@ -42,7 +42,9 @@ jobs:
         run: npx playwright install chromium --only-shell
       - name: Run tests and collect changed-line coverage on Linux
         if: runner.os == 'Linux'
-        run: npm run coverage
+        run: |
+          npm run coverage
+          npm run coverage:diff -- --strict
         env:
           QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
       - name: Run tests on Windows
