@@ -389,4 +389,5 @@ export async function runCli() {
   await cli(root, argv)
 }
 
-if (resolve(process.argv[1] || '') === fileURLToPath(import.meta.url)) await runCli()
+if (import.meta.main ?? resolve(process.argv[1] || '') === fileURLToPath(import.meta.url))
+  await runCli()

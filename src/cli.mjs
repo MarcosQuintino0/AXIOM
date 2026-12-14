@@ -5,4 +5,5 @@ import { fileURLToPath } from 'node:url'
 import { runCli } from '../dist/cli.js'
 
 export { cli, main } from '../dist/cli.js'
-if (resolve(process.argv[1] || '') === fileURLToPath(import.meta.url)) await runCli()
+if (import.meta.main ?? resolve(process.argv[1] || '') === fileURLToPath(import.meta.url))
+  await runCli()

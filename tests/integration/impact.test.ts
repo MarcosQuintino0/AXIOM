@@ -76,7 +76,7 @@ test('traces a real Git migration and API change to Python, TypeScript, docs and
       'src/views/Details.ts':
         'import {replace} from "../billing.js";\nexport const save = (id) => replace(id);\n',
       'tests/details.test.ts':
-        'import {save} from "../../src/views/Details";\ntest("returns the saved invoice", () => save(1));\n',
+        'import {save} from "../src/views/Details";\ntest("returns the saved invoice", () => save(1));\n',
       'src/wrong-method.ts': 'export const read = () => fetch("/v1/invoices/{id}");\n',
     },
     {

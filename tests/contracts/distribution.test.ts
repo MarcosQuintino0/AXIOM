@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert'
-import { spawnSync } from 'node:child_process'
+import { execSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -78,4 +78,28 @@ test('published regression entry rejects an empty plan before starting a browser
     runRegression({ baseUrl: 'http://localhost:8080', steps: [] }),
     /1 a 100 passos/,
   )
+})
+
+test('npm includes the build, declarations and offline assets in the installable package', () => {
+  // The checkout also contains ignored files. Only npm knows which ones ship.
+  const manifest = execSync('npm pack --dry-run --json --ignore-scripts', {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 30000,
+  })
+  const packages: { files: { path: string }[] }[] = JSON.parse(manifest)
+  const files = new Set(packages[0]?.files.map((file) => file.path))
+  for (const path of [
+    'src/cli.mjs',
+    'dist/cli.js',
+    'dist/modules/lifecycle-regression.js',
+    'dist/modules/lifecycle-regression.d.ts',
+    'dist/modules/guide/guide.css',
+    'dist/modules/guide/guide.js',
+    'docs/experiments.md',
+    'skills/qa-investigar/SKILL.md',
+    'skills/qa-investigar/references/protocolo.md',
+    'skills/qa-investigar/references/inicio.md',
+  ])
+    assert.ok(files.has(path), 'Missing package file: ' + path)
 })

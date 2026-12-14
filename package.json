@@ -3,6 +3,16 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
+  "files": [
+    "dist/",
+    "src/cli.mjs",
+    "docs/",
+    "skills/",
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "ROADMAP.md"
+  ],
   "exports": {
     "./regression": {
       "types": "./dist/modules/lifecycle-regression.d.ts",
