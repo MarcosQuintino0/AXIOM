@@ -10,26 +10,28 @@ A publicação na main continua sujeita à autorização específica do propriet
 - [x] Fluxo de trabalho isolado, revisão independente e validação do SHA antes de integrar. [PR 2](https://github.com/MarcosQuintino0/QA-inteligence/pull/2).
 - [x] TypeScript estrito, formatação, lint, build e testes. [PR 4](https://github.com/MarcosQuintino0/QA-inteligence/pull/4) e [PR 5](https://github.com/MarcosQuintino0/QA-inteligence/pull/5).
 - [x] Limites de 50 linhas por função, 450 por arquivo, profundidade 3, complexidade 12, documentação pública, imports, uso inseguro de tipos, ciclos, duplicações e controle de dívida decrescente. [Regras vigentes](../engenharia/qualidade.md).
-- [ ] Centralizar os controles em bloqueio, alerta com justificativa e informação. Mostrar o motivo, a evidência e a correção. Ausência de verificação obrigatória impede aprovação.
+- [x] Centralizar os controles em bloqueio, alerta com justificativa e informação. Mostrar o motivo, a evidência e a correção. Ausência de verificação obrigatória impede aprovação. [PR 9](https://github.com/MarcosQuintino0/QA-inteligence/pull/9).
 - [ ] Verificação rápida local, análise de mudanças e suíte no PR, verificações pesadas periódicas e compatibilidade completa da candidata. Controlar custo de IA por orçamento aprovado.
 - [x] Exibir tendências de saúde de engenharia em HTML escuro, com detalhes por versão e sem média que oculte falhas críticas. [PR 6](https://github.com/MarcosQuintino0/QA-inteligence/pull/6).
 
 ## Engenharia e arquitetura
 
-- [ ] Detectar código morto, dependências e exportações inutilizadas, preservando APIs públicas e carregamento dinâmico. Avaliar Knip.
-- [ ] Medir complexidade cognitiva, sinalizar mais de quatro parâmetros, TODO sem referência, conversões injustificadas e tratamento vazio de erros. Avaliar ESLint SonarJS.
+- [x] Detectar código morto, dependências e exportações inutilizadas, preservando APIs públicas e carregamento dinâmico. Avaliar Knip. [PR 9](https://github.com/MarcosQuintino0/QA-inteligence/pull/9).
+- [x] Medir complexidade cognitiva, sinalizar mais de quatro parâmetros, TODO sem referência, conversões injustificadas e tratamento vazio de erros. Avaliar ESLint SonarJS. [PR 9](https://github.com/MarcosQuintino0/QA-inteligence/pull/9).
 - [x] Verificar camadas desconhecidas e pastas internas. Publicar o mapa de dependências, consumidores e alterações. [PR 7](https://github.com/MarcosQuintino0/QA-inteligence/pull/7).
 - [ ] Inspecionar fronteiras internas, novas camadas, dependências de produtos no núcleo, contratos fora de lugar, lógica na CLI e alterações sem decisão arquitetural. Gerar mapa navegável e destacar acoplamento crescente.
 - [ ] Cruzar tamanho, complexidade, frequência de mudança, defeitos, dependências, cobertura, importância e esforço para priorizar refatorações. Indicar dados ausentes.
 - [x] Eliminar a dívida estrutural inicial de 202 ocorrências em 39 arquivos sem elevar limites. Priorizar critic, compileScenario, compare e impact. [PR 8](https://github.com/MarcosQuintino0/QA-inteligence/pull/8).
-- [ ] Padronizar geradores create:skill, create:tool, create:module e create:integration com documentação, contratos e testes adequados, sem sobrescrever trabalho existente.
+- [x] Padronizar geradores create:skill, create:tool, create:module e create:integration com documentação, contratos e testes adequados, sem sobrescrever trabalho existente. [PR 9](https://github.com/MarcosQuintino0/QA-inteligence/pull/9).
 - [ ] Conferir comandos, exemplos executáveis, contratos públicos, links e referências da documentação. Destacar recursos experimentais e gerar referências a partir dos contratos.
-- [ ] Validar instalação limpa de um pacote real, comandos anteriores, JSON, sessões históricas, relatórios antigos, regressões geradas, versões, recursos estáticos, Windows e Linux.
+- [x] Validar instalação limpa de um pacote real, comandos anteriores, JSON, sessões históricas, relatórios antigos, regressões geradas, versões, recursos estáticos, Windows e Linux. [PR 9](https://github.com/MarcosQuintino0/QA-inteligence/pull/9).
 
 ## Eficácia e confiabilidade dos testes
 
+- [x] Medir linhas e ramos alterados, inclusive arquivos ausentes da execução. [PR 9](https://github.com/MarcosQuintino0/QA-inteligence/pull/9).
 - [ ] Medir a cobertura das mudanças e calibrar 90% de linhas e 85% de ramos. Evitar exclusões silenciosas.
 - [ ] Experimentar StrykerJS. Medir mutações detectadas, sobreviventes e equivalentes. Calibrar 80% geral e 90% no núcleo crítico.
+- [x] Recusar rascunhos, marcações de testes desligados e correções sem nova asserção detectável. Alertar sobre perda de asserções. [PR 9](https://github.com/MarcosQuintino0/QA-inteligence/pull/9).
 - [ ] Exigir regressão para correções, identificar testes desativados, instáveis ou ignorados sem justificativa e impedir enfraquecimento de asserções.
 - [ ] Adicionar propriedades geradas, contratos, snapshots, comparação com versões preservadas, regressão visual e compatibilidade de dados históricos.
 - [x] Reconciliar tentativas interrompidas e reservas de lotes, inclusive com saldo esgotado. [PR 8](https://github.com/MarcosQuintino0/QA-inteligence/pull/8).

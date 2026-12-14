@@ -2,6 +2,9 @@
 
 ## Ainda sem versão oficial
 
+- O catálogo de ferramentas relaciona as skills a recursos, efeitos e exemplos. A validação percorre documentação local e executa exemplos sintéticos da CLI. O [ensaio de estabilidade](docs/engenharia/estabilidade.md) distingue intermitência de falha persistente. A [matriz de recuperação](docs/engenharia/recuperacao.md) reúne dez condições de interrupção ou dados incompletos.
+- O [piloto de mutação](evals/results/mutacao.md) compara a reação dos testes às mesmas alterações em dois arquivos. Os limites permanecem em calibração.
+
 - A [central de verificações](docs/engenharia/controles.md) registra decisões por perfil em HTML escuro e JSON. Inclui alertas de manutenção, dependências sem uso, integridade de testes e testes de instalação do pacote. A CI do Linux mede a cobertura das mudanças.
 - Os [geradores](docs/engenharia/geradores.md) criam rascunhos de skills, ferramentas, módulos e integrações e impedem a entrega de componentes incompletos.
 
