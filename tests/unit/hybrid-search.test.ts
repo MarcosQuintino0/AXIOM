@@ -196,3 +196,25 @@ test('input order, punctuation, limits and unrelated data never create incidenta
     assert.throws(() => searchKnowledge(view, { text: 'preço', ...options }))
   }
 })
+
+test('a minority claim stays visible when many sources agree with the strongest match', () => {
+  const majority = Array.from({ length: 7 }, (_, index) =>
+    record('A' + index, index === 0 ? 'Comissão' : 'Taxa usual', {
+      claim: { key: 'rate', value: '5%' },
+    }),
+  )
+  const minority = record('Z', 'Valor previsto', { claim: { key: 'rate', value: '10%' } })
+  const view = snapshot(...majority, minority)
+  view.conflicts = [{ key: 'rate', ids: view.items.map((item) => item.id) }]
+  const result = searchKnowledge(view, { text: 'comissão', limit: 2 })
+  assert.deepEqual(
+    result.hits.map((hit) => hit.id),
+    ['A0', 'Z'],
+  )
+  assert.deepEqual(result.hits[0]?.conflicts, ['Z'])
+  assert.equal(result.hits[0]?.conflictCount, 1)
+  assert.equal(result.hits[1]?.via?.relation, 'conflicts')
+  assert.deepEqual(result.hits[1]?.conflicts, ['A0', 'A1', 'A2', 'A3', 'A4'])
+  assert.equal(result.hits[1]?.conflictCount, 7)
+  assert.deepEqual(result.conflicts, view.conflicts)
+})

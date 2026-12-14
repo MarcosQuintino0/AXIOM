@@ -61,7 +61,9 @@ function related(
       .filter((entry) => entry !== undefined)
       .sort((left, right) => right.score - left.score)[0]
     if (!anchor) continue
-    for (const peer of ids) connect(peer, anchor.item.id, 'conflicts')
+    for (const peer of ids)
+      if (byId.get(peer)?.claim?.value !== anchor.item.claim?.value)
+        connect(peer, anchor.item.id, 'conflicts')
   }
   return linked
 }
@@ -98,6 +100,29 @@ function activeConflicts(view: KnowledgeView, records: KnowledgeRecord[]) {
   return groups
 }
 
+interface ConflictGroup {
+  ids: string[]
+}
+
+function disagreements(groups: ConflictGroup[], records: KnowledgeRecord[]) {
+  const values = new Map(records.map((item) => [item.id, item.claim?.value]))
+  const result = new Map<string, { conflictCount: number; conflicts: string[] }>()
+  for (const { ids } of groups) {
+    const positions = Map.groupBy(ids, (id) => values.get(id))
+    for (const [value, agreeing] of positions) {
+      // Share a bounded sample per position, even when thousands of sources agree.
+      const sample: string[] = []
+      for (const id of ids) {
+        if (values.get(id) !== value) sample.push(id)
+        if (sample.length === 5) break
+      }
+      const summary = { conflictCount: ids.length - agreeing.length, conflicts: sample }
+      for (const id of agreeing) result.set(id, summary)
+    }
+  }
+  return result
+}
+
 /** Rank only the authorized snapshot. Direct evidence can expand to neighbors, never to their neighbors. */
 export function rank(view: KnowledgeView, text: string, mode: Mode) {
   const records = view.items.filter((item) => valid(item, view)).sort(byId)
@@ -114,5 +139,10 @@ export function rank(view: KnowledgeView, text: string, mode: Mode) {
     if (glossaryEntry(item) && conflicts.has(item.id) && match(item).score > 0)
       relevant.add(item.id)
   const warnings = groups.filter((group) => group.ids.some((id) => relevant.has(id)))
-  return { candidates, conflicts, warnings, inactive: view.items.length - records.length }
+  return {
+    candidates,
+    conflicts: disagreements(warnings, records),
+    warnings,
+    inactive: view.items.length - records.length,
+  }
 }

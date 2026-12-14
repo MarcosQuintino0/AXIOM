@@ -38,7 +38,7 @@ function cite(item: KnowledgeRecord) {
   return { id, kind, source, origin, line, digest, version, validFrom, validTo, claim, review }
 }
 
-function evidence(row: Ranked, conflicts: Map<string, string[]>) {
+function evidence(row: Ranked, conflicts: ReturnType<typeof rank>['conflicts']) {
   const { item, proof, score, matched } = row
   const peers = conflicts.get(item.id)
   return {
@@ -47,15 +47,7 @@ function evidence(row: Ranked, conflicts: Map<string, string[]>) {
     score,
     matched,
     ...(proof ? { via: { relation: proof.relation, ...cite(proof.record) } } : {}),
-    ...(peers
-      ? {
-          conflictCount: peers.length - 1,
-          conflicts: peers
-            .slice(0, 6)
-            .filter((id) => id !== item.id)
-            .slice(0, 5),
-        }
-      : {}),
+    ...peers,
   }
 }
 
