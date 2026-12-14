@@ -11,7 +11,7 @@ A publicação na main continua sujeita à autorização específica do propriet
 - [x] TypeScript estrito, formatação, lint, build e testes. [PR 4](https://github.com/MarcosQuintino0/QA-inteligence/pull/4) e [PR 5](https://github.com/MarcosQuintino0/QA-inteligence/pull/5).
 - [x] Limites de 50 linhas por função, 450 por arquivo, profundidade 3, complexidade 12, documentação pública, imports, uso inseguro de tipos, ciclos, duplicações e controle de dívida decrescente. [Regras vigentes](../engenharia/qualidade.md).
 - [x] Centralizar os controles em bloqueio, alerta com justificativa e informação. Mostrar o motivo, a evidência e a correção. Ausência de verificação obrigatória impede aprovação. [PR 9](https://github.com/MarcosQuintino0/QA-inteligence/pull/9).
-- [ ] Verificação rápida local, análise de mudanças e suíte no PR, verificações pesadas periódicas e compatibilidade completa da candidata. Controlar custo de IA por orçamento aprovado.
+- [x] Verificação rápida local, análise de mudanças e suíte no PR, verificações pesadas periódicas e compatibilidade completa da candidata. Controlar custo de IA por orçamento aprovado. [PR 11](https://github.com/MarcosQuintino0/QA-inteligence/pull/11).
 - [x] Exibir tendências de saúde de engenharia em HTML escuro, com detalhes por versão e sem média que oculte falhas críticas. [PR 6](https://github.com/MarcosQuintino0/QA-inteligence/pull/6).
 
 ## Engenharia e arquitetura
@@ -43,11 +43,11 @@ A publicação na main continua sujeita à autorização específica do propriet
 
 - [x] Definir contratos de entrada, saída, ferramentas, limites, dados insuficientes, exemplos, ativação e não ativação para cada skill. [PR 6](https://github.com/MarcosQuintino0/QA-inteligence/pull/6).
 - [x] Criar qa-qualidade, qa-arquitetura e qa-avaliar-skill para manutenção interna, com testes e fronteiras claras. Preservar a decisão sobre revisão de código dos produtos. [PR 6](https://github.com/MarcosQuintino0/QA-inteligence/pull/6).
-- [ ] Laboratório por skill com casos de desenvolvimento e reserva separada, verificações determinísticas e avaliação comportamental por agentes distintos. Amostras, custos, versões, modelo e repetições explícitos.
-- [ ] Calibrar ativação ≥ 95%, seleção incorreta ≤ 5%, contrato de saída e escopo 100%, zero afirmação crítica sem fonte e zero regressão crítica. Aplicar os [critérios de descoberta](../criterios-excelencia.md) quando pertinentes.
+- [x] Laboratório por skill com casos de desenvolvimento e reserva separada, verificações determinísticas e avaliação comportamental por agentes distintos. Amostras, custos, versões, modelo e repetições explícitos. [PR 11](https://github.com/MarcosQuintino0/QA-inteligence/pull/11).
+- [x] Calibrar ativação ≥ 95%, seleção incorreta ≤ 5%, contrato de saída e escopo 100%, zero afirmação crítica sem fonte e zero regressão crítica. Aplicar os [critérios de descoberta](../criterios-excelencia.md) quando pertinentes. [PR 11](https://github.com/MarcosQuintino0/QA-inteligence/pull/11).
 - [x] Painel HTML escuro para **todas as skills** com busca, detalhe, casos, testes, datas, evolução por métrica, amostra, origem, versão e variação em pontos percentuais somente entre amostras comparáveis. Mostrar lacunas e perdas. Nunca converter ausência de medição em zero. [PR 6](https://github.com/MarcosQuintino0/QA-inteligence/pull/6).
 - [ ] Conferir a reprodução manual de cada guia com um leitor independente em contexto limpo. Medir sucesso, tempo, dúvidas e informação ausente. Comparar com usuários humanos quando houver amostra.
-- [ ] Medir regressões por capacidade, com histórico de controles, ganhos e perdas, sem promover uma versão com queda crítica escondida pela média.
+- [x] Medir regressões por capacidade, com histórico de controles, ganhos e perdas, sem promover uma versão com queda crítica escondida pela média. [PR 11](https://github.com/MarcosQuintino0/QA-inteligence/pull/11).
 
 | Skill | Resultado que importa |
 | --- | --- |
@@ -76,6 +76,6 @@ A publicação na main continua sujeita à autorização específica do propriet
 - [x] [Catálogo compartilhado](ferramentas-compartilhadas.md) com descoberta por capacidade, contratos, exemplos, versão, determinismo, recursos necessários, efeitos e métricas de uso. Consultar antes de criar ferramentas. [PR 10](https://github.com/MarcosQuintino0/QA-inteligence/pull/10).
 - [ ] Contrato de evidência comum. Exigir observado, esperado, origem, reprodução, registros, ambiente, versão conhecida ou explicitamente desconhecida, impacto, alternativas e limitações pertinentes.
 - [ ] Registrar decisões observáveis e referências desde o pedido até a conclusão. Reproduzir a sequência e identificar a primeira lacuna demonstrável sem inferir raciocínio privado.
-- [ ] Medir início, duração, memória, processamento por tamanho, armazenamento, tokens de entrada, saída e cache, custo agregado de agentes e custo e tempo por defeito confirmado. Interpretar economia junto com qualidade.
+- [x] Medir início, duração, memória, processamento por tamanho, armazenamento, tokens de entrada, saída e cache, custo agregado de agentes e custo e tempo por defeito confirmado. Interpretar economia junto com qualidade. [PR 11](https://github.com/MarcosQuintino0/QA-inteligence/pull/11).
 - [ ] [Conhecimento por produto](conhecimento.md) com ingestão, histórico, proveniência, validade, conflitos, deduplicação, busca textual e semântica, relações, avaliação da recuperação e aprendizado confirmado. Testar isolamento e versões.
 - [ ] Validar as entregas com [aprendizado](aprendizado.md), [arquitetura](arquitetura.md), [skills](skills.md) e [auditoria](auditoria.md). Registrar utilidade e custo de manutenção antes de adotar novas abstrações.

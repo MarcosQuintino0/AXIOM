@@ -2,6 +2,9 @@
 
 ## Ainda sem versão oficial
 
+- O [mapa de dependências](docs/engenharia/mapa-dependencias.md) identifica crescimento por arquivo e mostra as razões para revisar cada área. A validação verifica fronteiras e decisões arquiteturais.
+- A [trilha de evidências](docs/engenharia/evidencia.md) aponta a primeira lacuna observável. O [estudo dos guias](docs/engenharia/reproducao-guias.md) mede uma leitura independente e reproduz as ações no Chromium.
+
 - O [laboratório de respostas](docs/engenharia/laboratorio-skills.md) separa executor e avaliação, registra custos quando disponíveis e compara perdas críticas por capacidade. O painel inclui 57 observações de desenvolvimento em três rodadas.
 - As instruções de relato distinguem autoria e conclusão. A exploração explicita como restaurar o estado inicial antes de repetir um controle inválido.
 
