@@ -1,0 +1,228 @@
+import { lstat, readdir, realpath } from 'node:fs/promises'
+import path from 'node:path'
+import { digest } from '../core/store.js'
+import { boundedText, isRecord, scopedPath } from './safety.js'
+import { text } from './intelligence-evidence.js'
+
+import type { RunContext } from '../core/types.js'
+import type { EvidenceGap } from './evidence-types.js'
+import type { RuleEvidence } from './intelligence-evidence.js'
+
+export interface ConfirmedFinding {
+  finding: string
+  reportHash: string
+  reviewedAt: string
+  version: string | null
+  title: string
+  summary: string
+  origin: 'confirmed-finding'
+}
+
+interface ReviewedReport {
+  findings: unknown[]
+  reviews: unknown[]
+  version: string | null
+  reportHash: string
+}
+
+const maxJson = 2 * 1024 * 1024
+const hashPattern = /^[a-f0-9]{64}$/
+const findingPattern = /^F[1-9]\d{0,6}$/
+const originDirectory = '.qa'
+const json = async (
+  directory: string,
+  filename: string,
+): Promise<{ value: unknown; raw: string }> => {
+  const raw = await boundedText(await scopedPath(directory, filename), maxJson)
+  return { value: JSON.parse(raw), raw }
+}
+
+async function readReviewedReport(
+  root: string,
+  directory: string,
+  state: unknown,
+  version: string | null,
+): Promise<ReviewedReport | null> {
+  try {
+    if (
+      !isRecord(state) ||
+      !state.closed ||
+      typeof state.reportHash !== 'string' ||
+      !hashPattern.test(state.reportHash)
+    )
+      return null
+    const origin = await scopedPath(root, originDirectory)
+    if ((await realpath(directory)) !== (await realpath(origin))) return null
+    const [{ value: report, raw }, { value: reviews }] = await Promise.all([
+      json(origin, 'report.json'),
+      json(origin, 'reviews.json'),
+    ])
+    if (
+      !isRecord(report) ||
+      digest(raw) !== state.reportHash ||
+      report.id !== state.id ||
+      report.version !== version ||
+      !Array.isArray(report.findings) ||
+      !Array.isArray(reviews)
+    )
+      return null
+    return { findings: report.findings, reviews, version, reportHash: state.reportHash }
+  } catch {
+    return null
+  }
+}
+
+function findingAt(
+  context: ReviewedReport | null | undefined,
+  id: unknown,
+): ConfirmedFinding | null {
+  if (!context || typeof id !== 'string' || !findingPattern.test(id)) return null
+  const { findings, reviews, reportHash, version } = context
+  const decision = reviews.findLast(
+    (item): item is Record<string, unknown> => isRecord(item) && item.finding === id,
+  )
+  const finding = findings.find(
+    (item): item is Record<string, unknown> => isRecord(item) && item.id === id,
+  )
+  if (
+    !finding ||
+    decision?.reportHash !== reportHash ||
+    decision.verdict !== 'confirmed' ||
+    typeof decision.at !== 'string' ||
+    !Number.isFinite(Date.parse(decision.at)) ||
+    !text(decision.reproduction, 300) ||
+    !text(decision.reviewer, 120)
+  )
+    return null
+  return {
+    finding: id,
+    reportHash,
+    reviewedAt: decision.at,
+    version,
+    title: text(finding.title, 220),
+    summary: text(finding.impact, 450),
+    origin: 'confirmed-finding',
+  }
+}
+
+async function libraryEntries(project: string | null, gaps: EvidenceGap[]) {
+  if (!process.env.QA_MEMORY_DIR || !project) return []
+  try {
+    const library = await realpath(path.resolve(process.env.QA_MEMORY_DIR))
+    const directory = await scopedPath(library, digest(project))
+    if (!(await lstat(directory)).isDirectory()) return []
+    const names = (await readdir(directory))
+      .filter((name) => /^[a-f0-9]{64}\.json$/.test(name))
+      .sort()
+    if (names.length > 80) gaps.push({ code: 'history-entry-limit' })
+    const entries: Record<string, unknown>[] = []
+    for (const name of names.slice(0, 80)) {
+      try {
+        const { value } = await json(directory, name)
+        if (!isRecord(value) || value.id !== name.slice(0, -5))
+          throw Error('Identificador de registro inválido')
+        entries.push(value)
+      } catch {
+        gaps.push({ code: 'history-entry-unavailable' })
+      }
+    }
+    return entries
+  } catch (error) {
+    if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT'))
+      gaps.push({ code: 'history-library-unavailable' })
+    return []
+  }
+}
+
+async function libraryOrigin(origin: string, project: string | null, version: string) {
+  try {
+    if (!path.isAbsolute(origin) || path.basename(origin) !== originDirectory) return null
+    const root = await realpath(path.dirname(origin))
+    const directory = await scopedPath(root, originDirectory)
+    const { value: mission } = await json(root, 'mission.json')
+    if (
+      !isRecord(mission) ||
+      mission.blind ||
+      mission.project !== project ||
+      mission.version !== version
+    )
+      return null
+    const { value: state } = await json(directory, 'state.json')
+    if (!isRecord(state) || digest(JSON.stringify(mission)) !== state.missionHash) return null
+    return readReviewedReport(root, origin, state, version)
+  } catch {
+    return null
+  }
+}
+
+/** Reconcile reusable rules and findings against their reviewed evidence. */
+export async function confirmedHistory(
+  ctx: RunContext,
+  project: string | null,
+  version: string | null,
+  gaps: EvidenceGap[],
+) {
+  if (ctx.mission.blind) return { history: [], rules: [] }
+  const history = new Map<string, ConfirmedFinding>()
+  const rules: RuleEvidence[] = []
+  if (ctx.state.closed) {
+    const local = await readReviewedReport(ctx.root, ctx.dir, ctx.state, version)
+    for (const finding of local?.findings.slice(0, 80) ?? []) {
+      const evidence = findingAt(local, isRecord(finding) ? finding.id : undefined)
+      if (evidence) history.set(evidence.reportHash + evidence.finding, evidence)
+    }
+  }
+  const reports = new Map<string, ReviewedReport | null>()
+  for (const entry of await libraryEntries(project, gaps)) {
+    const rule = entry.rule
+    const provenance = isRecord(rule) && isRecord(rule.provenance) ? rule.provenance : undefined
+    if (
+      !isRecord(rule) ||
+      !provenance ||
+      typeof provenance.reportHash !== 'string' ||
+      !hashPattern.test(provenance.reportHash) ||
+      typeof entry.origin !== 'string' ||
+      typeof entry.id !== 'string' ||
+      typeof rule.version !== 'string' ||
+      !text(rule.version, 160) ||
+      entry.id !== digest(JSON.stringify([provenance.reportHash, provenance.finding, rule.rule]))
+    ) {
+      gaps.push({ code: 'history-entry-unavailable' })
+      continue
+    }
+    const key = JSON.stringify([entry.origin, rule.version])
+    if (!reports.has(key))
+      reports.set(key, await libraryOrigin(entry.origin, project, rule.version))
+    const evidence = findingAt(reports.get(key), provenance.finding)
+    if (
+      !evidence ||
+      evidence.reportHash !== provenance.reportHash ||
+      evidence.reviewedAt !== provenance.reviewedAt
+    ) {
+      gaps.push({ code: 'history-confirmation-unavailable' })
+      continue
+    }
+    history.set(evidence.reportHash + evidence.finding, evidence)
+    if (rule.version !== version) continue
+    if (typeof rule.expires !== 'string' || !(Date.parse(rule.expires) > Date.now())) {
+      gaps.push({ code: 'history-rule-expired' })
+      continue
+    }
+    const statement = text(rule.rule, 450)
+    if (!statement) continue
+    rules.push({
+      subject: text(rule.applies, 160),
+      statement,
+      value: '',
+      scope: '',
+      source: text(rule.source, 180),
+      origin: 'confirmed-rule',
+      revision: entry.id,
+      expires: rule.expires,
+      reportHash: evidence.reportHash,
+      reviewedAt: evidence.reviewedAt,
+      finding: evidence.finding,
+    })
+  }
+  return { history: [...history.values()], rules }
+}

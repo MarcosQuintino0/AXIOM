@@ -1,0 +1,18 @@
+{
+  "globs": ["*.md", "docs/**/*.md", "skills/**/*.md", ".github/**/*.md"],
+  "config": {
+    "default": false,
+    "MD001": true,
+    "MD011": true,
+    "MD018": true,
+    "MD019": true,
+    "MD020": true,
+    "MD023": true,
+    "MD034": true,
+    "MD039": true,
+    "MD042": true,
+    "MD045": true,
+    "MD052": true,
+    "MD053": true
+  }
+}

@@ -16,7 +16,7 @@ Use uma pasta de missão separada dos fontes. Copie o [modelo de missão](../exa
 | `sources`, `documents` e `repositories` | Inclua somente material de leitura permitido para essa missão. |
 | `budget` | Defina o máximo de experimentos, passos e minutos. Consulte os [limites de execução](plataforma.md). |
 
-**O que a CLI confere.** A [política da missão](../src/core/policy.mjs) aceita HTTP ou HTTPS com host `localhost`, `127.0.0.1` ou `[::1]`, sem credenciais na URL. Exige ambiente `lab`, autorização declarada, modo válido, instrução preenchida e limites positivos.
+**O que a CLI confere.** A [política da missão](../src/core/policy.ts) aceita HTTP ou HTTPS com host `localhost`, `127.0.0.1` ou `[::1]`, sem credenciais na URL. Exige ambiente `lab`, autorização declarada, modo válido, instrução preenchida e limites positivos.
 
 **O que cabe ao operador.** Confira a autorização real, a origem dos dados e o isolamento da instância. Um serviço local pode enviar e-mails, acionar integrações ou gerar cobranças reais. Use uma instância de teste com esses efeitos desativados ou simulados. Se faltar uma condição, registre o bloqueio e prossiga com verificações independentes que estejam autorizadas. Veja os [limites da arquitetura](architecture.md).
 

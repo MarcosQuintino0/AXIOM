@@ -24,6 +24,8 @@ Para impor o limite também fora da CLI, disponibilize os fontes ao investigador
 
 ## Início rápido
 
+O `npm ci` já compila o projeto. Ao editar o código, execute `npm run build` antes de usar a CLI compilada. O comando `npm run check` reúne as verificações estáticas e os testes. Consulte os [padrões de engenharia](docs/engenharia/padroes.md) e o [mapa da arquitetura](docs/engenharia/arquitetura.md).
+
 Requer Node 24 e o Chromium correspondente à versão fixada no lockfile.
 
 ```powershell
@@ -69,7 +71,7 @@ O comando close cria `.qa/report.html`, `.qa/report.json` e um [guia de reprodu�
 | Comparar versões, dados, acessibilidade e pixels | [compare](docs/comparacao.md) |
 | Reunir investigações e revisar estratégias | [center, learn e evaluate](docs/equipe.md) |
 
-O comando `node examples/validated-cycle.mjs` cria uma missão temporária e verifica o percurso entre um commit Git, uma cobrança incorreta, a comparação das versões, o reteste e a regressão permanente. O exemplo usa uma proposta determinística e dois servidores locais sintéticos.
+O comando `npm run example` cria uma missão temporária e verifica o percurso entre um commit Git, uma cobrança incorreta, a comparação das versões, o reteste e a regressão permanente. O exemplo usa uma proposta determinística e dois servidores locais sintéticos.
 
 ### Referências
 

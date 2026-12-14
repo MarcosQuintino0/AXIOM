@@ -1,0 +1,7 @@
+dist/
+coverage/
+artifacts/
+results/
+evals/
+.qa/
+package-lock.json

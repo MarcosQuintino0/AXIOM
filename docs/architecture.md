@@ -38,6 +38,8 @@ flowchart LR
 
 ## Contratos e composição
 
+Para localizar uma mudança no código, consulte o [mapa de módulos](engenharia/arquitetura.md).
+
 - A missão descreve um produto autorizado. No modo ticket o contrato inclui descrição, critérios de aceite e, opcionalmente, identificador Zoho. No modo explore a instrução delimita a área. Um sintoma ou uma branch podem compor qualquer uma dessas instruções.
 - O coletor em src/context aceita até quatro repositórios locais com base e revisão explícitas. Ele limita e ordena excertos por termos e arquivo, sinaliza lacunas e liga testes por nomes. Esses indícios não provam causalidade. O adaptador remoto de leitura está isolado, com simulação em testes.
 - O módulo de investigação registra hipóteses, situação das execuções, limites e assinaturas SHA-256 dos planos e resultados. É possível retomar o estado a partir de .qa/state.json. Mudar a missão exige novo diretório. Interrupções depois de uma escrita podem deixar dados parciais no servidor. Restaure a massa com o operador do produto.

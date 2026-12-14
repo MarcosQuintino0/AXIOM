@@ -2,7 +2,7 @@
 
 ## Desenvolver esta ferramenta
 
-Para criar ou alterar o próprio QA Intelligence, siga [qa-desenvolver](skills/qa-desenvolver/SKILL.md) e o [fluxo de contribuição](CONTRIBUTING.md). Para investigar um produto, siga a seção de QA abaixo.
+Para criar ou alterar o próprio QA Intelligence, siga [qa-desenvolver](skills/qa-desenvolver/SKILL.md), os [padrões de engenharia](docs/engenharia/padroes.md) e o [fluxo de contribuição](CONTRIBUTING.md). Para investigar um produto, siga a seção de QA abaixo.
 
 O proprietário autorizou de forma permanente, **somente em MarcosQuintino0/QA-inteligence**, o seguinte fluxo para trabalhos solicitados. Uma instrução posterior do usuário pode restringir ou revogar essa autorização.
 

@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./regression": "./src/modules/lifecycle-regression.mjs"
+    "./regression": {
+      "types": "./dist/modules/lifecycle-regression.d.ts",
+      "default": "./dist/modules/lifecycle-regression.js"
+    }
   },
   "engines": {
     "node": ">=24"
@@ -13,12 +16,39 @@
     "qa": "./src/cli.mjs"
   },
   "scripts": {
-    "test": "node --test --test-concurrency=1",
+    "prepare": "npm run build",
+    "build": "tsc -p tsconfig.build.json && tsx scripts/copy-assets.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src tests scripts examples --max-warnings=0",
+    "lint:docs": "markdownlint-cli2",
+    "format": "prettier --write src tests scripts examples package.json tsconfig*.json eslint.config.mjs",
+    "format:check": "prettier --check src tests scripts examples package.json tsconfig*.json eslint.config.mjs",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run lint:docs && npm run validar:skills && npm test",
+    "test": "npm run build && npm run test:all",
+    "test:all": "node --import tsx --test --test-concurrency=1 \"tests/**/*.test.ts\"",
+    "coverage": "npm run build && c8 --include \"src/**/*.ts\" --reporter=text --reporter=html npm run test:all",
     "qa": "node src/cli.mjs",
-    "validar:skills": "node scripts/validar-skills.mjs",
-    "integrar": "node scripts/integrar.mjs"
+    "example": "tsx examples/validated-cycle.ts",
+    "validar:skills": "tsx scripts/validar-skills.ts",
+    "integrar": "tsx scripts/integrar.ts",
+    "test:integration": "npm run build && node --import tsx --test --test-concurrency=1 \"tests/integration/*.test.ts\"",
+    "test:unit": "npm run build && node --import tsx --test --test-concurrency=1 \"tests/unit/*.test.ts\"",
+    "test:contracts": "npm run build && node --import tsx --test --test-concurrency=1 \"tests/contracts/*.test.ts\"",
+    "test:browser": "npm run build && node --import tsx --test --test-concurrency=1 \"tests/browser/*.test.ts\""
   },
   "dependencies": {
     "playwright": "1.66.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.5",
+    "c8": "^12.0.0",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "markdownlint-cli2": "^0.24.2",
+    "prettier": "^3.10.2",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.75.0"
   }
 }

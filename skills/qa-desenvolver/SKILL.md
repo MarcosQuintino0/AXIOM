@@ -11,6 +11,21 @@ description: Desenvolver o próprio QA Intelligence, criar ou alterar skills, im
 4. Peça a outro agente que revise o diff final contra a base, sem alterar arquivos, fazer push ou integrar. Registre achados e soluções. Corrija as falhas, repita as verificações afetadas e atualize o PR. Interrompa repetições sem nova hipótese. Em bloqueio real, mantenha o PR aberto e explique a pendência.
 5. Siga [a integração](../../docs/governanca/desenvolvimento.md) para verificar a revisão exata, sair de rascunho, integrar e confirmar o resultado remoto. Informe PR, commit, testes, riscos e estado da main. Para preparar uma entrega, siga [versionamento](../../docs/governanca/versionamento.md). Aprovar a develop não autoriza publicar.
 
+## Código e verificação
+
+- Use TypeScript estrito e siga os
+  [padrões de engenharia](../../docs/engenharia/padroes.md). Escreva novos
+  identificadores, comentários, TSDoc, títulos de testes e mensagens técnicas em
+  inglês. Preserve os contratos localizados apresentados ao usuário.
+- Localize os pontos afetados no
+  [mapa de módulos](../../docs/engenharia/arquitetura.md). Exercite o fluxo
+  pela entrada que o usuário usa, com dados sintéticos.
+- Use Node 24 e instale as dependências com `npm ci`. Para alterações de código
+  ou processo, use `npm run check` e registre as verificações executadas. Para
+  rodar um teste direcionado que lê o build, execute `npm run build` antes de
+  `node --import tsx --test tests/GRUPO/ARQUIVO.test.ts`. A validação isolada dos
+  contratos das skills é `npm run validar:skills`.
+
 ## Limites
 
 Frontend e backend são somente leitura durante o QA. Fora do fluxo autorizado do QA Intelligence, cada commit ou push exige autorização explícita do usuário por repositório e branch. Autorizar commit não autoriza push. Mantenha a CLI investigativa em somente leitura para Git.
