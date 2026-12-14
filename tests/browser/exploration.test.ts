@@ -5,8 +5,10 @@ import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
-import { explore } from '../../src/modules/exploration.js'
+
 import { read, withRun } from '../../src/core/store.js'
+import type { RunState } from '../../src/core/types.js'
+import { explore } from '../../src/modules/exploration.js'
 import { port, present } from '../support/fixtures.js'
 
 const page = `<!doctype html><title>Search preview</title>
@@ -201,19 +203,19 @@ test('runs a healthy control, replays the same mismatch, prioritizes a linked ch
     ['api', 'assert'],
   )
   assert.equal(present(minimized.steps[0]?.query).value, 3)
-  const stored = read(join(root, '.qa', 'state.json'))
-  assert.equal(stored.runs[7].replayOf, 'E7')
-  assert.equal(stored.exploration.reproduced, 1)
+  const stored = read<RunState>(join(root, '.qa', 'state.json'))
+  assert.equal(stored.runs[7]?.replayOf, 'E7')
+  assert.equal(stored.exploration?.reproduced, 1)
   const file = join(root, '.qa', 'exploration.json')
-  const ledger = read(file)
+  const ledger = read<{ campaigns: { attempts: Record<string, unknown>[] }[] }>(file)
   assert.equal(ledger.campaigns.length, 1)
-  const last = ledger.campaigns[0].attempts.at(-1)
+  const last = present(ledger.campaigns[0]?.attempts.at(-1))
   last.outcome = 'pending'
   for (const field of ['run', 'failure', 'passed']) delete last[field]
   await writeFile(file, JSON.stringify(ledger))
   const resumed = await execute(root, input)
   assert.deepEqual(resumed.decisions, JSON.parse(JSON.stringify(result.decisions)))
-  assert.equal(read(join(root, '.qa', 'state.json')).runs.length, 8)
+  assert.equal(read<RunState>(join(root, '.qa', 'state.json')).runs.length, 8)
 })
 
 test('generates unique seeded Cartesian combinations and compares separately observed permutations', async () => {
@@ -406,5 +408,5 @@ test('rejects out-of-origin values, unsupported operations and assertions withou
   const constant = quantity('intact', { checks: [property('constant', 'left', 'right')] })
   await assert.rejects(execute(root, { scenarios: [constant] }), /precisa observar o produto/)
   assert.equal(requests, start)
-  assert.deepEqual(read(join(root, '.qa', 'state.json')).runs, [])
+  assert.deepEqual(read<RunState>(join(root, '.qa', 'state.json')).runs, [])
 })

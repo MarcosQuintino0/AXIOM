@@ -1,8 +1,10 @@
-import { digest, requireThat as check, now } from '../core/store.js'
-import { remaining, schedule, validatePlan } from './planning.js'
-import { experiment } from './investigation.js'
+import { type ExperimentPlan, isRecord } from '../contracts/planning.js'
+import { requireThat as check } from '../core/shared/assertions.js'
+import { now } from '../core/shared/clock.js'
+import { digest } from '../core/shared/hash.js'
 import type { RunContext } from '../core/types.js'
-import { isRecord, type ExperimentPlan } from './planning-types.js'
+import { experiment } from './investigation.js'
+import { remaining, schedule, validatePlan } from './planning.js'
 
 interface DispatchInput {
   plans?: ExperimentPlan[]
@@ -32,7 +34,7 @@ export function expandMatrix(input: DispatchInput): ExperimentPlan[] {
   return cases.map((values) => {
     check(isRecord(values), 'Exemplo inválido')
     const used = new Set<string>()
-    const plan: ExperimentPlan = JSON.parse(template, (_: string, v: unknown) => {
+    const plan: unknown = JSON.parse(template, (_: string, v: unknown) => {
       if (!isRecord(v) || !Object.hasOwn(v, 'param') || Object.keys(v).length !== 1) return v
       check(typeof v.param === 'string' && Object.hasOwn(values, v.param), 'Parâmetro ausente')
       const value = values[v.param]
@@ -50,7 +52,8 @@ export function expandMatrix(input: DispatchInput): ExperimentPlan[] {
       used.size > 0 && Object.keys(values).every((k) => used.has(k)),
       'Exemplo sem uso no modelo',
     )
-    return plan
+    check(isRecord(plan) && Array.isArray(plan.steps), 'Modelo de teste inv\u00e1lido')
+    return plan as ExperimentPlan
   })
 }
 

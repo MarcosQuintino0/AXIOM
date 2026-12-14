@@ -1,19 +1,19 @@
-import { requireThat as check } from '../core/store.js'
 import { safeLabel } from '../context/safety.js'
-import { canonicalDigest, conditionKey as key, scenarioSignature } from './scenario.js'
 import {
-  isRecord as record,
   type ExperimentPlan,
   type ExperimentResult,
   type FlowStrategy,
   type FlowSuggestion,
+  isRecord as record,
   type Probe,
   type ProbeRole,
   type Risk,
   type RiskEvidence,
   type RiskFlow,
   type RunRecord,
-} from './planning-types.js'
+} from '../contracts/planning.js'
+import { requireThat as check } from '../core/shared/assertions.js'
+import { canonicalDigest, conditionKey as key, scenarioSignature } from './scenario.js'
 
 interface FlowAttempt extends Probe {
   run: string
@@ -331,27 +331,31 @@ export function journey({
     outgoing.push(edge)
     exits.set(from, outgoing)
     const steps = new Map<string, number>()
-    for (const a of edge.effects.flatMap((e) => e.attempts)) {
-      if (a.outcome !== 'passed') continue
-      steps.set(a.run, Math.min(steps.get(a.run) ?? Infinity, a.step))
+    for (const attempt of edge.effects.flatMap((e) => e.attempts)) {
+      if (attempt.outcome !== 'passed') continue
+      steps.set(attempt.run, Math.min(steps.get(attempt.run) ?? Infinity, attempt.step))
     }
     seen.set(edge, steps)
   }
-  for (const a of ordered) {
-    for (const b of exits.get(key(a.to)) ?? []) {
-      const back = key(a.from) === key(b.to)
-      const direct = exits.get(key(a.from))?.find((e) => key(e.to) === key(b.to))
+  for (const firstEdge of ordered) {
+    for (const secondEdge of exits.get(key(firstEdge.to)) ?? []) {
+      const back = key(firstEdge.from) === key(secondEdge.to)
+      const direct = exits.get(key(firstEdge.from))?.find((e) => key(e.to) === key(secondEdge.to))
       if (!back && !direct) continue
       if (
-        b.effects.some((e) =>
-          e.attempts.some((p) => observed(p) && (seen.get(a)?.get(p.run) ?? Infinity) < p.step),
+        secondEdge.effects.some((e) =>
+          e.attempts.some(
+            (p) => observed(p) && (seen.get(firstEdge)?.get(p.run) ?? Infinity) < p.step,
+          ),
         )
       )
         continue
-      const consumer = exits.get(key(b.to))?.find((e) => e !== a && e !== b)
+      const consumer = exits
+        .get(key(secondEdge.to))
+        ?.find((e) => e !== firstEdge && e !== secondEdge)
       return {
         kind: back ? 'return' : 'shortcut',
-        via: [a.risk, b.risk],
+        via: [firstEdge.risk, secondEdge.risk],
         ...(direct && { direct: direct.risk }),
         ...(consumer && { consumer: consumer.risk }),
         action:

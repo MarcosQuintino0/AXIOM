@@ -24,7 +24,7 @@ Para impor o limite também fora da CLI, disponibilize os fontes ao investigador
 
 ## Início rápido
 
-O `npm ci` já compila o projeto. Em um checkout limpo, inclua as dependências de desenvolvimento para o build. Para distribuir apenas o runtime, use `npm pack` após a instalação e instale o pacote gerado no projeto de automação. Ao editar o código, execute `npm run build` antes de usar a CLI compilada. O comando `npm run check` reúne as verificações estáticas e os testes. Consulte os [padrões de engenharia](docs/engenharia/padroes.md) e o [mapa da arquitetura](docs/engenharia/arquitetura.md).
+O `npm ci` já compila o projeto. Em um checkout limpo, inclua as dependências de desenvolvimento para o build. Para distribuir apenas o runtime, use `npm pack` após a instalação e instale o pacote gerado no projeto de automação. Ao editar o código, execute `npm run build` antes de usar a CLI compilada. O comando `npm run check` reúne as verificações estáticas e os testes. Consulte os [padrões de engenharia](docs/engenharia/padroes.md), o [mapa da arquitetura](docs/engenharia/arquitetura.md) e os [controles de qualidade](docs/engenharia/qualidade.md).
 
 Requer Node 24 e o Chromium correspondente à versão fixada no lockfile.
 

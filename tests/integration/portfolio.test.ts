@@ -1,23 +1,24 @@
-import { field, present, runFixture } from '../support/fixtures.js'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
+
+import type {
+  ExperimentError,
+  ExperimentPlan,
+  ExperimentStep,
+  Observation,
+} from '../../src/contracts/planning.js'
 import { digest } from '../../src/core/store.js'
+import type { RunContext } from '../../src/core/types.js'
 import {
   declareOperations,
   portfolio,
   validateOperationLinks,
 } from '../../src/modules/portfolio.js'
 import { expandSamples } from '../../src/modules/samples.js'
-import type {
-  ExperimentError,
-  ExperimentPlan,
-  ExperimentStep,
-  Observation,
-} from '../../src/modules/planning-types.js'
-import type { RunContext } from '../../src/core/types.js'
+import { field, present, runFixture } from '../support/fixtures.js'
 
 const left = { runs: 10, steps: 20, seconds: 60, tokens: null, stop: false, usage: null }
 const observe = <T extends object>(step: number, action: string, fields?: T) => ({

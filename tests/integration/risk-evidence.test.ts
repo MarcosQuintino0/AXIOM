@@ -1,20 +1,17 @@
-import { present } from '../support/fixtures.js'
-import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import test, { type TestContext } from 'node:test'
+
+import type { ExperimentResult, ProbeInput, RiskEvidence } from '../../src/contracts/planning.js'
 import { digest, save, withRun } from '../../src/core/store.js'
+import type { RunContext } from '../../src/core/types.js'
 import { dispatch } from '../../src/modules/dispatch.js'
 import { experiment } from '../../src/modules/investigation.js'
 import { plan, schedule } from '../../src/modules/planning.js'
 import { pulse } from '../../src/modules/team.js'
-import type {
-  ExperimentResult,
-  ProbeInput,
-  RiskEvidence,
-} from '../../src/modules/planning-types.js'
-import type { RunContext } from '../../src/core/types.js'
+import { present } from '../support/fixtures.js'
 
 const flow = {
   from: 'Aberto',

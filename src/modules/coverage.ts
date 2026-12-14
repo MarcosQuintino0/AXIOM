@@ -1,21 +1,23 @@
-import { digest, now, requireThat as check } from '../core/store.js'
 import { safeLabel } from '../context/safety.js'
-import { assertionGaps, checksBehavior, verified } from './investigation.js'
-import { schedule } from './planning.js'
-import { inspectPending, interruptedChecks } from '../tools/browser.js'
-import { combinations } from './combinations.js'
-import { conditionKey, scenarioSignature } from './scenario.js'
-import type { RunContext } from '../core/types.js'
 import {
-  isPriority,
-  isRecord,
   type AssertionOutcome,
   type CoverageCounts,
   type CoverageGap,
   type CoverageLedger,
   type ExperimentResult,
+  isPriority,
+  isRecord,
   type RunRecord,
-} from './planning-types.js'
+} from '../contracts/planning.js'
+import { requireThat as check } from '../core/shared/assertions.js'
+import { now } from '../core/shared/clock.js'
+import { digest } from '../core/shared/hash.js'
+import type { RunContext } from '../core/types.js'
+import { inspectPending, interruptedChecks } from '../tools/browser.js'
+import { combinations } from './combinations.js'
+import { assertionGaps, checksBehavior, verified } from './investigation.js'
+import { schedule } from './planning.js'
+import { conditionKey, scenarioSignature } from './scenario.js'
 
 type CoverageContext = Pick<RunContext, 'state' | 'mission' | 'dir'>
 type RankedGap = CoverageGap & { rank: number }

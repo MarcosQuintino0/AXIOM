@@ -1,17 +1,19 @@
-import { digest, now, requireThat as check } from '../core/store.js'
 import { safeLabel } from '../context/safety.js'
-import { remaining, schedule, account } from './planning.js'
-import { assertionGaps, experiment, verified } from './investigation.js'
-import { inspectPending, interruptedChecks } from '../tools/browser.js'
-import { pendingCases } from './portfolio.js'
-import type { RunContext } from '../core/types.js'
 import {
-  isRecord,
   type ExperimentPlan,
+  isRecord,
   type RunRecord,
   type TeamJob,
   type UsageSample,
-} from './planning-types.js'
+} from '../contracts/planning.js'
+import { requireThat as check } from '../core/shared/assertions.js'
+import { now } from '../core/shared/clock.js'
+import { digest } from '../core/shared/hash.js'
+import type { RunContext } from '../core/types.js'
+import { inspectPending, interruptedChecks } from '../tools/browser.js'
+import { assertionGaps, experiment, verified } from './investigation.js'
+import { account, remaining, schedule } from './planning.js'
+import { pendingCases } from './portfolio.js'
 
 type Runner = Parameters<typeof experiment>[2]
 interface TeamInput {
@@ -130,26 +132,26 @@ function assignments(ctx: RunContext) {
   )
   const choices: Omit<TeamJob, 'id' | 'steps' | 'tokens' | 'agent' | 'status' | 'at' | 'until'>[] =
     []
-  for (const c of waiting) {
+  for (const candidate of waiting) {
     if (choices.length >= slots || left.stop) break
-    const role = roleOf(c)
+    const role = roleOf(candidate)
     if ([...taken, ...choices].some((w) => w.role === role)) continue
     const complex =
-      c.triggered.length > 0 ||
-      c.status === 'divergence' ||
-      (c.priority === 'high' && role === 'concorrência')
+      candidate.triggered.length > 0 ||
+      candidate.status === 'divergence' ||
+      (candidate.priority === 'high' && role === 'concorrência')
     const profile = complex ? 'deep' : 'standard'
     choices.push({
-      risk: c.id,
+      risk: candidate.id,
       role,
-      priority: c.priority,
-      reason: c.reason,
-      action: c.action,
+      priority: candidate.priority,
+      reason: candidate.reason,
+      action: candidate.action,
       model: safeLabel(m.models?.[profile], 80) || 'gpt-6.2-sol',
       effort: complex ? 'xhigh' : 'high',
-      triggered: c.triggered,
-      title: c.title,
-      source: c.source,
+      triggered: candidate.triggered,
+      title: candidate.title,
+      source: candidate.source,
     })
   }
   const room = left.steps - taken.reduce((n, t) => n + t.steps, 0)

@@ -34,6 +34,7 @@ function requireThat(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message)
 }
 
+/** Check the reviewed head, target, status and CI evidence before integration. */
 export function validate(pr: PullRequest, id: string, sha: string) {
   requireThat(
     pr.number === Number(id) &&
@@ -52,7 +53,10 @@ export function validate(pr: PullRequest, id: string, sha: string) {
     'Revisão pendente ou com objeções',
   )
   requireThat(pr.headRefOid === sha, 'O commit mudou. Revise novamente')
-  const checks = pr.statusCheckRollup
+  validateChecks(pr.statusCheckRollup)
+}
+
+function validateChecks(checks: PullRequest['statusCheckRollup']) {
   for (const [workflow, job] of required) {
     const match = checks.filter((c) => c.workflowName === workflow && c.name === job)
     requireThat(
@@ -74,6 +78,7 @@ function gh(...args: string[]) {
   return execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim()
 }
 
+/** Recheck the GitHub head immediately before requesting a squash merge. Dry run by default. */
 export function integrate(args: string[], run = gh) {
   const [id = '', sha = '', option] = args
   requireThat(
@@ -85,7 +90,7 @@ export function integrate(args: string[], run = gh) {
   const fields =
     'number,url,state,isDraft,headRefName,headRefOid,baseRefName,baseRefOid,isCrossRepository,mergeable,reviewDecision,statusCheckRollup'
   const read = (): PullRequest =>
-    JSON.parse(run('pr', 'view', id, '--repo', repo, '--json', fields))
+    JSON.parse(run('pr', 'view', id, '--repo', repo, '--json', fields)) as PullRequest
   const first = read()
   validate(first, id, sha)
   const comparison = run(

@@ -1,12 +1,13 @@
-import { requireThat as check } from '../core/store.js'
 import { isDeepStrictEqual } from 'node:util'
+
 import {
-  isRecord as record,
   type ExperimentPlan,
   type ExperimentStep,
+  isRecord as record,
   type PropertyPath,
   type RiskCheck,
-} from './planning-types.js'
+} from '../contracts/planning.js'
+import { requireThat as check } from '../core/shared/assertions.js'
 
 const keys = (value: unknown, allowed: readonly string[]): value is Record<string, unknown> =>
   record(value) && Object.keys(value).every((key) => allowed.includes(key))

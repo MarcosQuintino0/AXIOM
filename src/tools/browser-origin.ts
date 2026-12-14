@@ -1,13 +1,22 @@
 import { lookup } from 'node:dns/promises'
-import { createServer, request as requestHttp, type IncomingHttpHeaders } from 'node:http'
+import {
+  createServer,
+  type IncomingHttpHeaders,
+  type IncomingMessage,
+  request as requestHttp,
+  type ServerResponse,
+} from 'node:http'
 import { connect, type LookupFunction } from 'node:net'
+import type { Duplex } from 'node:stream'
+
 import type { APIResponse, BrowserContext, Route } from 'playwright'
+
+import type { BrowserLog } from './browser-types.js'
+
+export type { BrowserLog } from './browser-types.js'
 
 const redirectStatuses = new Set([301, 302, 303, 307, 308])
 const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]'])
-
-/** Receives bounded browser and proxy event messages. */
-export type BrowserLog = (type: string, message: unknown) => void
 
 interface RouteInterceptor {
   intercept(route: Route): Promise<boolean>
@@ -55,87 +64,117 @@ function logLocation(url: string | undefined) {
   }
 }
 
+interface ProxyTarget {
+  base: URL
+  hostname: string
+  localLookup: LookupFunction | undefined
+  log: BrowserLog
+}
+
+function sendProxyResponse(
+  response: IncomingMessage,
+  outgoing: ServerResponse,
+  url: URL,
+  log: BrowserLog,
+): void {
+  const status = response.statusCode
+  if (status === undefined) {
+    outgoing.destroy()
+    response.destroy()
+    return
+  }
+  if (redirectStatuses.has(status) && response.headers.location) {
+    try {
+      localUrl(response.headers.location, url)
+    } catch {
+      log('blocked-redirect', logLocation(url.href))
+      outgoing.destroy()
+      response.destroy()
+      return
+    }
+  }
+  outgoing.writeHead(status, response.headers)
+  response.on('error', () => outgoing.destroy())
+  response.pipe(outgoing)
+}
+
+function forwardProxyRequest(
+  incoming: IncomingMessage,
+  outgoing: ServerResponse,
+  { base, hostname, localLookup, log }: ProxyTarget,
+): void {
+  let url
+  try {
+    url = localUrl(new URL(incoming.url ?? '').href, base)
+    if (url.protocol !== 'http:') throw new Error('Expected HTTP proxy request')
+  } catch {
+    log('blocked-request', logLocation(incoming.url))
+    outgoing.destroy()
+    return
+  }
+  const headers: IncomingHttpHeaders = { ...incoming.headers, host: base.host }
+  delete headers['proxy-authorization']
+  delete headers['proxy-connection']
+  const upstream = requestHttp(
+    {
+      hostname,
+      ...(localLookup ? { lookup: localLookup } : {}),
+      port: base.port || 80,
+      ...(incoming.method ? { method: incoming.method } : {}),
+      agent: false,
+      path: `${url.pathname}${url.search}`,
+      headers,
+    },
+    (response) => sendProxyResponse(response, outgoing, url, log),
+  )
+  upstream.on('error', (error) => {
+    log('request-error', `${logLocation(url.href)} ${error.message}`)
+    outgoing.destroy()
+  })
+  outgoing.on('close', () => upstream.destroy())
+  incoming.pipe(upstream)
+}
+
+function openProxyTunnel(
+  request: IncomingMessage,
+  downstream: Duplex,
+  head: Buffer,
+  port: number,
+  { base, hostname, localLookup, log }: ProxyTarget,
+): void {
+  if (request.url !== `${base.hostname}:${port}`) {
+    log('blocked-request', request.url)
+    downstream.destroy()
+    return
+  }
+  const upstream = connect(
+    { host: hostname, port, ...(localLookup ? { lookup: localLookup } : {}) },
+    () => {
+      downstream.write('HTTP/1.1 200 Connection Established\r\n\r\n')
+      if (head.length) upstream.write(head)
+      downstream.pipe(upstream).pipe(downstream)
+    },
+  )
+  upstream.on('error', () => downstream.destroy())
+  downstream.on('error', () => upstream.destroy())
+  downstream.on('close', () => upstream.destroy())
+}
+
 /** Starts a proxy that forwards requests to the experiment origin. */
 export async function originProxy(
   base: URL,
   localLookup: LookupFunction | undefined,
   log: BrowserLog,
 ) {
-  const hostname = base.hostname.replace(/^\[|\]$/g, '')
-  const server = createServer((incoming, outgoing) => {
-    let url
-    try {
-      url = localUrl(new URL(incoming.url ?? '').href, base)
-      if (url.protocol !== 'http:') throw new Error('Expected HTTP proxy request')
-    } catch {
-      log('blocked-request', logLocation(incoming.url))
-      outgoing.destroy()
-      return
-    }
-    const headers: IncomingHttpHeaders = { ...incoming.headers, host: base.host }
-    delete headers['proxy-authorization']
-    delete headers['proxy-connection']
-    const upstream = requestHttp(
-      {
-        hostname,
-        ...(localLookup ? { lookup: localLookup } : {}),
-        port: base.port || 80,
-        ...(incoming.method ? { method: incoming.method } : {}),
-        agent: false,
-        path: `${url.pathname}${url.search}`,
-        headers,
-      },
-      (response) => {
-        const status = response.statusCode
-        if (status === undefined) {
-          outgoing.destroy()
-          response.destroy()
-          return
-        }
-        if (redirectStatuses.has(status) && response.headers.location) {
-          try {
-            localUrl(response.headers.location, url)
-          } catch {
-            log('blocked-redirect', logLocation(url.href))
-            outgoing.destroy()
-            response.destroy()
-            return
-          }
-        }
-        outgoing.writeHead(status, response.headers)
-        response.on('error', () => outgoing.destroy())
-        response.pipe(outgoing)
-      },
-    )
-    upstream.on('error', (error) => {
-      log('request-error', `${logLocation(url.href)} ${error.message}`)
-      outgoing.destroy()
-    })
-    outgoing.on('close', () => upstream.destroy())
-    incoming.pipe(upstream)
-  })
-
+  const target = { base, hostname: base.hostname.replace(/^\[|\]$/g, ''), localLookup, log }
+  const server = createServer((incoming, outgoing) =>
+    forwardProxyRequest(incoming, outgoing, target),
+  )
   // Playwright's separate HTTP client also uses CONNECT for HTTP origins.
   const port = Number(base.port || (base.protocol === 'https:' ? 443 : 80))
-  server.on('connect', (request, downstream, head) => {
-    if (request.url !== `${base.hostname}:${port}`) {
-      log('blocked-request', request.url)
-      downstream.destroy()
-      return
-    }
-    const upstream = connect(
-      { host: hostname, port, ...(localLookup ? { lookup: localLookup } : {}) },
-      () => {
-        downstream.write('HTTP/1.1 200 Connection Established\r\n\r\n')
-        if (head.length) upstream.write(head)
-        downstream.pipe(upstream).pipe(downstream)
-      },
-    )
-    upstream.on('error', () => downstream.destroy())
-    downstream.on('error', () => upstream.destroy())
-    downstream.on('close', () => upstream.destroy())
-  })
-
+  server.on('connect', (request, downstream, head) =>
+    openProxyTunnel(request, downstream, head, port, target),
+  )
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)
     server.listen(0, '127.0.0.1', resolve)

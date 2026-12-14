@@ -1,11 +1,6 @@
 import { createHash } from 'node:crypto'
 import { realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
-import { gitEvidence } from './git.js'
-import { analyzeLines, importCandidates } from './impact-signals.js'
-import { buildImpactRisks } from './impact-risks.js'
-import { boundedText, redact, safeLabel, safeRelative, scopedPath } from './safety.js'
-import { isTest, words } from './sources.js'
 
 import type {
   Confidence,
@@ -21,6 +16,11 @@ import type {
   SourceSignal,
   SourceVersion,
 } from './evidence-types.js'
+import { gitEvidence } from './git.js'
+import { buildImpactRisks } from './impact-risks.js'
+import { analyzeLines, importCandidates } from './impact-signals.js'
+import { boundedText, redact, safeLabel, safeRelative, scopedPath } from './safety.js'
+import { isTest, words } from './sources.js'
 
 interface ImpactOptions {
   root?: string
@@ -139,7 +139,8 @@ function selectedRepositories(
   if (!Array.isArray(entries)) return []
   if (entries.length > 4) gaps.push({ code: 'repository-limit' })
   const seen = new Set()
-  return entries.slice(0, 4).filter((entry: RepositorySpec) => {
+  const repositories: readonly RepositorySpec[] = entries
+  return repositories.slice(0, 4).filter((entry: RepositorySpec) => {
     const relative = safeRelative(entry?.path, { dot: true })
     if (!relative) {
       gaps.push({ code: 'invalid-git-scope' })
@@ -406,7 +407,9 @@ export async function impact({ root, mission }: ImpactOptions = {}, query?: unkn
         mission.ticket?.title,
         mission.ticket?.description,
         ...(Array.isArray(mission.ticket?.acceptanceCriteria)
-          ? mission.ticket.acceptanceCriteria.slice(0, 12)
+          ? mission.ticket.acceptanceCriteria
+              .slice(0, 12)
+              .map((criterion: unknown) => safeLabel(criterion, 1000))
           : []),
       ]
         .map((value) => safeLabel(value, 1000))

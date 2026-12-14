@@ -1,13 +1,14 @@
-import test, { type TestContext } from 'node:test'
-import { stringValue } from '../support/fixtures.js'
 import assert from 'node:assert/strict'
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { withRun, save } from '../../src/core/store.js'
-import { policy, experiment, close } from '../../src/modules/investigation.js'
-import { html } from '../../src/modules/report.js'
+import test, { type TestContext } from 'node:test'
+
 import { main } from '../../src/cli.js'
+import { save, withRun } from '../../src/core/store.js'
+import { close, experiment, policy } from '../../src/modules/investigation.js'
+import { html } from '../../src/modules/report.js'
+import { stringValue } from '../support/fixtures.js'
 const m = {
   authorized: true,
   environment: 'lab',
@@ -91,7 +92,7 @@ test('a replay must reproduce the same step and values even when both runs fail'
         limitations: ['Repetição divergente'],
       }),
     )
-    assert.equal(reportWithCaveat.findings[0].state, 'divergência observada')
+    assert.equal(reportWithCaveat.findings[0]?.state, 'divergência observada')
     assert.match(
       stringValue(reportWithCaveat.limitations.at(-1)),
       /E2 não confirmou a mesma falha de E1/,

@@ -5,10 +5,7 @@ const privatePath =
   /(?:^|[._-])(?:credentials?|secrets?|passwords?|tokens?|keystore|vault)(?:[._-]|$)/i
 const privateNames =
   /^(?:\.env(?:\.|$)|\.git$|\.ssh$|\.aws$|\.npmrc$|\.netrc$|\.pypirc$|id_(?:rsa|ed25519|ecdsa)|.*\.(?:pem|key|pfx|p12|jks|kdbx)$)/i
-/** Narrow decoded JSON to a record before reading its fields. */
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
+export { isRecord } from '../contracts/record.js'
 
 const reservedName = /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(?:\.|$)/i
 

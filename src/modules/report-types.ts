@@ -1,4 +1,4 @@
-import type { RunRecord } from './planning-types.js'
+import type { RunRecord } from '../contracts/planning.js'
 
 /** Stable subset of report.json consumed during independent review and retesting. */
 export interface ReportSnapshot {

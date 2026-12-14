@@ -1,19 +1,18 @@
-import { verified } from '../modules/investigation.js'
-import { distinct, projectPath, tokens } from './intelligence-evidence.js'
-import { commitsForFiles } from './intelligence-git.js'
-import { impacts, relevance } from './intelligence-graph.js'
-import { itemId } from './intelligence-store.js'
-import { isTest } from './sources.js'
-
+import { verified } from '../core/persistence/evidence.js'
 import type { RunContext } from '../core/types.js'
 import type { EvidenceGap, FileKind } from './evidence-types.js'
+import { distinct, projectPath, tokens } from './intelligence-evidence.js'
 import type { CommitBounds, IndexedRepository, PatchLocation } from './intelligence-git.js'
+import { commitsForFiles } from './intelligence-git.js'
 import type {
   ChangeNode,
   KnowledgeGraph,
   KnowledgeNode,
   KnowledgeProvenance,
 } from './intelligence-graph.js'
+import { impacts, relevance } from './intelligence-graph.js'
+import { itemId } from './intelligence-store.js'
+import { isTest } from './sources.js'
 
 export interface DiagnosisInput extends CommitBounds {
   query: string

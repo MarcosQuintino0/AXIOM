@@ -351,25 +351,9 @@ export interface ExplorationSummary {
   reproduced: number
 }
 
-/** Recognize a JSON object suitable for named property access. */
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
+export { isRecord } from './record.js'
 
 /** Restrict a dynamically read property to the supported priority levels. */
 export function isPriority(value: unknown): value is Priority {
   return value === 'low' || value === 'medium' || value === 'high'
-}
-
-declare module '../core/types.js' {
-  interface RunState {
-    candidates?: Risk[]
-    coverage?: CoverageLedger
-    operations?: Operation[]
-    jobs?: TeamJob[]
-    batches?: DispatchBatch[]
-    usage?: UsageEntry[]
-    omitted?: OmittedRisks
-    exploration?: ExplorationSummary
-  }
 }

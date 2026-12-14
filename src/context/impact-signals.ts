@@ -1,6 +1,7 @@
 import path from 'node:path'
-import { safeLabel } from './safety.js'
+
 import type { FileKind, SignalDefinition, SourceLine, SourceSignal } from './evidence-types.js'
+import { safeLabel } from './safety.js'
 
 interface CommentState {
   block: boolean
@@ -125,7 +126,7 @@ export function importCandidates(reference: string, source: string, repository: 
     const leading = /^\.+/.exec(reference)?.[0].length ?? 0
     const module = reference.slice(leading).replaceAll('.', '/')
     const bases = leading
-      ? [path.posix.join(dir, ...Array(leading - 1).fill('..'), module)]
+      ? [path.posix.join(dir, ...Array<string>(leading - 1).fill('..'), module)]
       : [path.posix.join(root, module), path.posix.join(root, 'src', module)]
     return bases.flatMap((base) => [`${base}.py`, path.posix.join(base, '__init__.py')])
   }

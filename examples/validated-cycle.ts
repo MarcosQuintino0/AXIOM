@@ -1,14 +1,15 @@
 // Run as npm run example. No credentials or external services.
-import { port } from '../src/core/server.js'
-import { createServer, type Server } from 'node:http'
+import { strict as assert } from 'node:assert'
+import { execFileSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync } from 'node:fs'
+import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { execFileSync } from 'node:child_process'
-import { strict as assert } from 'node:assert'
-import { main } from '../src/cli.js'
-import { save } from '../src/core/store.js'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+
+import { main } from '../src/cli.js'
+import { port } from '../src/core/server.js'
+import { save } from '../src/core/store.js'
 
 export async function demo(parent = tmpdir()) {
   const root = mkdtempSync(join(parent, 'qa-cycle-'))
@@ -35,7 +36,7 @@ export async function demo(parent = tmpdir()) {
     git('-c', 'user.name=QA Demo', '-c', 'user.email=qa@example.invalid', 'commit', '-qm', title)
     return git('rev-parse', 'HEAD')
   }
-  const cmd = (...args: string[]) => main(root, args)
+  const cmd = <Response = unknown>(...args: string[]) => main<Response>(root, args)
   function json(key: string, data: unknown) {
     const file = join(root, key + '.json')
     save(file, data)
@@ -73,11 +74,11 @@ export async function demo(parent = tmpdir()) {
       sources: ['summary.js'],
       repositories: [{ name: 'serviços', path: '.', base, head }],
     })
-    const impact = await cmd('impact')
+    const impact = await cmd<{ changes: { id: string }[] }>('impact')
     assert.equal(impact.changes.length, 1)
-    const graph = await cmd('graph')
+    const graph = await cmd<{ nodes: unknown[] }>('graph')
     assert.ok(graph.nodes.length)
-    assert.ok((await cmd('predict')).risks.length)
+    assert.ok((await cmd<{ risks: unknown[] }>('predict')).risks.length)
     await cmd('plan', json('risk', { risks: [] }))
     const plan = {
       risks: ['R1'],
@@ -89,10 +90,13 @@ export async function demo(parent = tmpdir()) {
         { action: 'assert', actual: { target: '#amount' }, operator: 'equals', expected: '220' },
       ],
     }
-    const task = await cmd('team', json('claim', { action: 'claim', agent: 'demo', risk: 'R1' }))
+    const task = await cmd<{ id: string }>(
+      'team',
+      json('claim', { action: 'claim', agent: 'demo', risk: 'R1' }),
+    )
     assert.equal(
       (
-        await cmd(
+        await cmd<{ status: string }>(
           'team',
           json('check', {
             action: 'execute',
@@ -105,7 +109,7 @@ export async function demo(parent = tmpdir()) {
       ).status,
       'failed',
     )
-    assert.equal((await cmd('replay', 'E1')).status, 'failed')
+    assert.equal((await cmd<{ status: string }>('replay', 'E1')).status, 'failed')
     await cmd(
       'diagnose',
       json('diagnosis', {
@@ -114,7 +118,7 @@ export async function demo(parent = tmpdir()) {
         runIds: ['E1', 'E2'],
       }),
     )
-    const comparison = await cmd(
+    const comparison = await cmd<{ status: string }>(
       'compare',
       json('comparison', {
         candidate: { version: 'amostra-2', url: fixed },
@@ -166,8 +170,8 @@ export async function demo(parent = tmpdir()) {
         reproduction: 'O endpoint de resumo informou 240 centavos no controle independente.',
       }),
     )
-    const bug = await cmd('bug', 'F1')
-    const result = await cmd(
+    const bug = await cmd<{ markdown: string }>('bug', 'F1')
+    const result = await cmd<{ status: string }>(
       'retest',
       'F1',
       json('fix', {
@@ -177,7 +181,7 @@ export async function demo(parent = tmpdir()) {
       }),
     )
     assert.equal(result.status, 'fixed', JSON.stringify(result))
-    const generated = await cmd(
+    const generated = await cmd<{ status: string; test: string }>(
       'automate',
       'F1',
       json('automation', {
@@ -193,8 +197,8 @@ export async function demo(parent = tmpdir()) {
       }),
     )
     assert.equal(generated.status, 'validated')
-    assert.equal((await cmd('suite')).selection.length, 1)
-    const suite = await cmd(
+    assert.equal((await cmd<{ selection: unknown[] }>('suite')).selection.length, 1)
+    const suite = await cmd<{ passed: boolean; file: string }>(
       'suite',
       json('suite', {
         url: fixed,
@@ -214,12 +218,12 @@ export async function demo(parent = tmpdir()) {
             type: 'fixed',
             finding: 'F1',
             text: 'O comprovante inclui a taxa uma única vez.',
-            changes: [impact.changes[0].id],
+            changes: [impact.changes[0]?.id],
           },
         ],
       }),
     )
-    const dashboard = await cmd('dashboard')
+    const dashboard = await cmd<{ path: string }>('dashboard')
     return {
       root,
       dashboard: dashboard.path,

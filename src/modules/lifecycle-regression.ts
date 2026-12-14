@@ -1,18 +1,21 @@
-import type { JsonObject } from '../core/types.js'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
+
 import { redact } from '../context/safety.js'
-import { requireThat as check } from '../core/store.js'
+import { isRecord, requireThat as check } from '../core/shared/assertions.js'
 import { runExperiment } from '../tools/browser.js'
 
 const privateValue =
   /[\w.%+-]+@[\w.-]+\.[a-z]{2,}|\b\d{3}\.\d{3}\.\d{3}-\d{2}\b|\(\d{2}\)\s*\d{4,5}-\d{4}|\b(?:\d[ -]?){13,19}\b/i
 const privateField =
   /password|passwd|secret|token|authorization|cookie|api[-_ ]?key|credential|\bcpf\b|\bemail\b|storage[-_ ]?state/i
-const reference = (v: JsonObject | undefined) =>
-  v && typeof v === 'object' && typeof v.ref === 'string'
+function referencesObservation(value: unknown): boolean {
+  return (
+    value !== null && typeof value === 'object' && 'ref' in value && typeof value.ref === 'string'
+  )
+}
 const operators = new Set([
   'equals',
   'notEquals',
@@ -46,10 +49,12 @@ const actions = new Set([
   'inspect',
 ])
 
+/** Redact sensitive values before a fixture or its evidence is exported. */
 export function cleanText(value: string) {
   return redact(value).replace(new RegExp(privateValue.source, 'gi'), '[REDACTED]')
 }
 
+/** Reject sensitive values and field names anywhere in the fixture. */
 export function validateFixture(value: unknown) {
   if (typeof value === 'string') {
     check(
@@ -67,48 +72,63 @@ export function validateFixture(value: unknown) {
   }
 }
 
-export function validateSteps(steps: readonly JsonObject[]) {
+function validateRoute(url: unknown): void {
+  check(
+    typeof url === 'string' &&
+      /^\/(?![/\\])/.test(url) &&
+      !/[\\\s]/.test(url) &&
+      !privateField.test(decodeURIComponent(url)),
+    'Use uma rota local relativa à origem, sem dados sensíveis',
+  )
+}
+
+function validateAssertion(step: Record<string, unknown>): void {
+  const { actual, expected, operator } = step
+  const target = isRecord(actual) ? actual.target : undefined
+  check(
+    (referencesObservation(actual) || target || referencesObservation(expected)) &&
+      typeof operator === 'string' &&
+      operators.has(operator) &&
+      'expected' in step &&
+      'actual' in step &&
+      !isDeepStrictEqual(actual, expected),
+    'Cada asserção deve comparar uma observação com um resultado esperado distinto',
+  )
+}
+
+function validateStep(step: unknown): string {
+  check(
+    isRecord(step) && typeof step.action === 'string' && actions.has(step.action),
+    'Use ações de reprodução e asserção na regressão',
+  )
+  const { action } = step
+  if ('url' in step) validateRoute(step.url)
+  if (['navigate', 'api', 'network'].includes(action))
+    check('url' in step, 'Indique a rota local do passo')
+  if (action === 'fill')
+    check(
+      !privateField.test(JSON.stringify(step.target ?? '')),
+      'Use uma fixture sem preenchimento de credenciais',
+    )
+  if (action === 'wait') check(step.target && !('ms' in step), 'Espere por um estado observável')
+  if (action === 'assert') validateAssertion(step)
+  return action
+}
+
+/** Validate recorded actions and the final assertion before launching a regression. */
+export function validateSteps(steps: unknown): asserts steps is readonly Record<string, unknown>[] {
   check(
     Array.isArray(steps) && steps.length >= 1 && steps.length <= 100,
     'A regressão exige de 1 a 100 passos',
   )
   validateFixture(steps)
-  for (const step of steps) {
-    check(actions.has(step?.action), 'Use ações de reprodução e asserção na regressão')
-    if ('url' in step) {
-      check(
-        typeof step.url === 'string' &&
-          /^\/(?![/\\])/.test(step.url) &&
-          !/[\\\s]/.test(step.url) &&
-          !privateField.test(decodeURIComponent(step.url)),
-        'Use uma rota local relativa à origem, sem dados sensíveis',
-      )
-    }
-    if (['navigate', 'api', 'network'].includes(step.action))
-      check('url' in step, 'Indique a rota local do passo')
-    if (step.action === 'fill') {
-      check(
-        !privateField.test(JSON.stringify(step.target ?? '')),
-        'Use uma fixture sem preenchimento de credenciais',
-      )
-    }
-    if (step.action === 'wait')
-      check(step.target && !('ms' in step), 'Espere por um estado observável')
-    if (step.action === 'assert') {
-      const { actual, expected, operator } = step
-      check(
-        (reference(actual) || actual?.target || reference(expected)) &&
-          operators.has(operator) &&
-          'expected' in step &&
-          'actual' in step &&
-          !isDeepStrictEqual(actual, expected),
-        'Cada asserção deve comparar uma observação com um resultado esperado distinto',
-      )
-    }
-  }
-  check(steps.at(-1)?.action === 'assert', 'Termine a regressão com a asserção central')
+  const entries: readonly unknown[] = steps
+  let finalAction: string | undefined
+  for (const step of entries) finalAction = validateStep(step)
+  check(finalAction === 'assert', 'Termine a regressão com a asserção central')
 }
 
+/** Validates the loopback origin and rejects credentials or sensitive URL data. */
 export function loopbackUrl(value: unknown) {
   check(typeof value === 'string' && value.length > 0, 'Informe a URL local da aplicação')
   const url = new URL(value)

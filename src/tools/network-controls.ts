@@ -1,5 +1,6 @@
 import { EventEmitter, once } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
+
 import type { APIRequestContext, APIResponse, Route } from 'playwright'
 
 type WaitState = 'matched' | 'holding' | 'completed'
@@ -32,6 +33,7 @@ interface NetworkArmInput {
 
 /** Coordinates one-shot response controls and tracks the states each rule reached. */
 
+/** Track the lifecycle of network actions for one browser session. */
 export function createNetworkControls({
   resolveUrl,
   remaining,

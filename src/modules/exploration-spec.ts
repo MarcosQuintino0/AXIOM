@@ -1,12 +1,14 @@
 import { isDeepStrictEqual } from 'node:util'
-import { digest, requireThat as check } from '../core/store.js'
-import type { RunContext } from '../core/types.js'
+
 import {
-  isPriority,
-  isRecord as isObject,
   type ExperimentPlan,
   type ExperimentStep,
-} from './planning-types.js'
+  isPriority,
+  isRecord as isObject,
+} from '../contracts/planning.js'
+import { requireThat as check } from '../core/shared/assertions.js'
+import { digest } from '../core/shared/hash.js'
+import type { RunContext } from '../core/types.js'
 
 /** Selected parameter indices and omitted steps for one execution. */
 export interface ScenarioVariant {
@@ -179,6 +181,11 @@ function observation(operand: unknown, saved: Map<string, string>, allowTarget: 
   return undefined
 }
 
+function explorationOrigin(url: string | undefined): URL {
+  check(typeof url === 'string', 'Mission URL is required for exploration')
+  return new URL(url)
+}
+
 function compileScenario(raw: unknown, ctx: Pick<RunContext, 'state' | 'mission'>) {
   check(
     isObject(raw) && isId(raw.id),
@@ -238,7 +245,7 @@ function compileScenario(raw: unknown, ctx: Pick<RunContext, 'state' | 'mission'
   const saved = new Map<string, string>()
   const steps: ScenarioStep[] = []
   const rawSteps: unknown[] = raw.steps
-  const origin = new URL(ctx.mission.url)
+  const origin = explorationOrigin(ctx.mission.url)
   for (const step of rawSteps) {
     check(
       isObject(step) && typeof step.action === 'string' && actions.has(step.action),

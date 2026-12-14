@@ -2,6 +2,10 @@
 
 ## Ainda sem versão oficial
 
+- O núcleo separa política, sessão, persistência e apresentação. A leitura de sessões rejeita registros inválidos e preserva o arquivo para diagnóstico. Análises locais de histórico continuam aceitando missões sem URL ou instrução.
+- A CLI, o navegador, os relatórios e o ciclo de reteste agora usam módulos específicos e contratos explícitos. Os caminhos públicos existentes continuam disponíveis.
+- A integração verifica dependências entre camadas, duplicações, uso de tipos, documentação de funções públicas e crescimento de [complexidade e tamanho](docs/engenharia/qualidade.md).
+
 - Código de produção, ferramentas, scripts, exemplo e testes migrados para TypeScript estrito. O comando `node src/cli.mjs` e a importação `qa-intelligence/regression` continuam disponíveis após `npm ci`.
 - A auditoria de formulários ganhou testes unitários das regras. Novos testes de contrato verificam a CLI, a leitura de sessões anteriores e a entrada pública de regressão.
 - O comando `npm run check` reúne tipos, lint de código e Markdown, formatação, validação das skills e testes. A integração contínua verifica esses requisitos nos PRs. Consulte os [padrões](docs/engenharia/padroes.md) e a [arquitetura](docs/engenharia/arquitetura.md).

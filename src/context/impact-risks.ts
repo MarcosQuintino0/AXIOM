@@ -1,5 +1,3 @@
-import { safeLabel } from './safety.js'
-
 import type { Relevance } from './evidence-types.js'
 import type {
   EvidenceKey,
@@ -10,6 +8,7 @@ import type {
   SignalsByFile,
   Snapshot,
 } from './impact.js'
+import { safeLabel } from './safety.js'
 
 export interface ImpactRisk {
   id: string

@@ -1,14 +1,16 @@
-import { present } from '../support/fixtures.js'
-import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { pathToFileURL } from 'node:url'
+
 import { chromium } from 'playwright'
+
 import { main } from '../../src/cli.js'
-import { center } from '../../src/modules/center.js'
 import { save } from '../../src/core/store.js'
+import { center } from '../../src/modules/center.js'
+import { present } from '../support/fixtures.js'
 
 test('the local center isolates sessions and checks search, updates and layouts', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'center-'))

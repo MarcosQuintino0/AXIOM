@@ -1,13 +1,13 @@
 import { boundedText, redact, safeRelative, scopedPath } from '../context/safety.js'
 import { isTest } from '../context/sources.js'
-import type { Priority } from './planning-types.js'
+import type { Priority } from '../contracts/planning.js'
 
 interface Operation {
   name: string
   priority?: Priority
 }
 
-interface Position {
+export interface Position {
   file: string
   line: number
 }

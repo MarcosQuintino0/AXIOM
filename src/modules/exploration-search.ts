@@ -1,16 +1,16 @@
-import { digest } from '../core/store.js'
+import type {
+  BudgetRemaining,
+  ExperimentPlan,
+  ExperimentResult,
+  RunRecord,
+} from '../contracts/planning.js'
+import { digest } from '../core/shared/hash.js'
 import {
   canonical,
   type CompiledScenario,
   type ExplorationSpec,
   type ScenarioVariant,
 } from './exploration-spec.js'
-import type {
-  BudgetRemaining,
-  ExperimentPlan,
-  ExperimentResult,
-  RunRecord,
-} from './planning-types.js'
 
 type Phase = 'case' | 'control' | 'replay' | 'shrink' | 'confirm-shrink'
 interface DecisionMetadata {
@@ -131,9 +131,9 @@ function observedFeatures(attempts: ExplorationAttempt[]) {
   )
 }
 
-function gcd(a: bigint, b: bigint) {
-  while (b) [a, b] = [b, a % b]
-  return a
+function gcd(dividend: bigint, divisor: bigint) {
+  while (divisor) [dividend, divisor] = [divisor, dividend % divisor]
+  return dividend
 }
 
 function nextVariant(

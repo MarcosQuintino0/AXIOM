@@ -1,6 +1,8 @@
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
-import { now, requireThat as check, save } from '../core/store.js'
+
+import type { EvidenceGap, IndexStats, RepositoryEvidence } from '../context/evidence-types.js'
+import type { DiagnosisInput } from '../context/intelligence-analysis.js'
 import { diagnoseCause, predictRisk } from '../context/intelligence-analysis.js'
 import {
   declaredFiles,
@@ -10,15 +12,15 @@ import {
   text,
 } from '../context/intelligence-evidence.js'
 import { indexGit } from '../context/intelligence-git.js'
+import type { Invalidation, KnowledgeGraph } from '../context/intelligence-graph.js'
 import { assembleGraph, invalidated, retrieve } from '../context/intelligence-graph.js'
 import { confirmedHistory } from '../context/intelligence-history.js'
 import { contentId, openIntelligenceStore } from '../context/intelligence-store.js'
 import { isRecord, redact, scopedPath } from '../context/safety.js'
-
+import { save } from '../core/persistence/json.js'
+import { requireThat as check } from '../core/shared/assertions.js'
+import { now } from '../core/shared/clock.js'
 import type { Mission, RunContext } from '../core/types.js'
-import type { EvidenceGap, IndexStats, RepositoryEvidence } from '../context/evidence-types.js'
-import type { Invalidation, KnowledgeGraph } from '../context/intelligence-graph.js'
-import type { DiagnosisInput } from '../context/intelligence-analysis.js'
 
 export type IntelligenceCommand = 'graph' | 'predict' | 'diagnose'
 

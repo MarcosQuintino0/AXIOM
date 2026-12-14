@@ -1,13 +1,14 @@
 import { lstat, mkdir, realpath } from 'node:fs/promises'
 import path from 'node:path'
-import { digest } from '../core/store.js'
-import { scopedPath } from './safety.js'
-
 import type { DatabaseSync } from 'node:sqlite'
+
+import { hasErrorCode } from '../core/shared/assertions.js'
+import { digest } from '../core/shared/hash.js'
 import type { RunContext } from '../core/types.js'
 import type { EvidenceGap, IndexStats } from './evidence-types.js'
 import type { KnowledgeGraph, PreviousRevision } from './intelligence-graph.js'
-import { readKnowledgeGraph } from './intelligence-graph.js'
+import { readKnowledgeGraph } from './intelligence-snapshot.js'
+import { scopedPath } from './safety.js'
 
 export type IntelligenceStore = ReturnType<typeof store>
 type CacheDecoder<T> = (value: unknown) => T | null
@@ -22,8 +23,8 @@ export const itemId = (kind: string, ...identity: unknown[]) =>
 
 async function secureDirectory(root: string, name: string) {
   const directory = path.join(root, name)
-  await mkdir(directory, { mode: 0o700 }).catch((error) => {
-    if (error.code !== 'EEXIST') throw error
+  await mkdir(directory, { mode: 0o700 }).catch((error: unknown) => {
+    if (!hasErrorCode(error, 'EEXIST')) throw error
   })
   const scoped = await scopedPath(root, name)
   if (!(await lstat(scoped)).isDirectory()) throw Error('Pasta de inteligência inválida')

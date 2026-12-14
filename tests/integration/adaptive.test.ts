@@ -1,17 +1,18 @@
-import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createServer } from 'node:http'
 import { once } from 'node:events'
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { save, writeArtifact } from '../../src/core/store.js'
+import { test } from 'node:test'
+
 import { main } from '../../src/cli.js'
+import { save, writeArtifact } from '../../src/core/store.js'
 import { findLeads } from '../../src/modules/leads.js'
-import { strategy, followEffects } from '../../src/modules/strategy.js'
-import { expandSamples } from '../../src/modules/samples.js'
 import { collectRiskEvidence } from '../../src/modules/planning.js'
 import { validateOperationLinks } from '../../src/modules/portfolio.js'
+import { expandSamples } from '../../src/modules/samples.js'
+import { followEffects, strategy } from '../../src/modules/strategy.js'
 import { port, present, runFixture } from '../support/fixtures.js'
 
 test('a write or rejection suggests a second read without repeating the operation', () => {
@@ -228,16 +229,33 @@ test('the decision uses the previous review without attributing an automatic cho
     output: 'compact',
   })
   writeArtifact(join(root, 'total.js'), 'return Math.round(x)')
-  const send = (cmd: string, data: unknown) => {
+  type GuidedRun = {
+    id: string
+    guidance: {
+      review: { next: { kind: string; subject: string } | null }
+      lead?: { operation: string }
+    }
+  }
+  type Responses = {
+    plan: { leads: { operation: string }[] }
+    run: GuidedRun
+    map: {
+      counts: { decisions: number; reviews: number }
+      decisions: { appliedTo: string }[]
+      reviews: { throughDecision: string; totals: Record<string, number> }[]
+    }
+    close: unknown
+  }
+  const send = <Command extends keyof Responses>(cmd: Command, data: unknown) => {
     const file = join(root, 'arg.json')
     save(file, data)
-    return main(root, [cmd, file])
+    return main<Responses[Command]>(root, [cmd, file])
   }
   const plan = await send('plan', {
     operations: ['total', 'saldo'],
     risks: ['total', 'saldo'].map((title) => ({ title, reason: title, priority: 'high' })),
   })
-  assert.equal(plan.leads[0].operation, 'total')
+  assert.equal(plan.leads[0]?.operation, 'total')
   const run = (
     risk: string,
     name: string,
@@ -263,9 +281,9 @@ test('the decision uses the previous review without attributing an automatic cho
       ],
     })
   const first = await run('R1', 'total', 8)
-  assert.equal(first.guidance.review.next.subject, 'R2')
-  assert.equal(first.guidance.review.next.kind, 'untested-risk')
-  assert.equal(first.guidance.lead.operation, 'total')
+  assert.equal(first.guidance.review.next?.subject, 'R2')
+  assert.equal(first.guidance.review.next?.kind, 'untested-risk')
+  assert.equal(first.guidance.lead?.operation, 'total')
   const choice = {
     review: 'V1',
     subject: 'R2',
@@ -277,17 +295,17 @@ test('the decision uses the previous review without attributing an automatic cho
   assert.equal((await send('map', {})).counts.decisions, 0)
   const second = await run('R2', 'saldo', 3, choice)
   assert.equal(second.id, 'E2')
-  assert.equal(second.guidance.review.next.kind, 'divergence-to-isolate')
-  assert.equal(second.guidance.review.next.subject, 'E2')
+  assert.equal(second.guidance.review.next?.kind, 'divergence-to-isolate')
+  assert.equal(second.guidance.review.next?.subject, 'E2')
   assert.equal(second.guidance.lead, undefined)
-  const replay = await main(root, ['replay', 'E2'])
+  const replay = await main<GuidedRun>(root, ['replay', 'E2'])
   assert.equal(replay.guidance.review.next, null)
   const view = await send('map', {})
   assert.equal(view.counts.reviews, 3)
   assert.equal(view.counts.decisions, 1)
-  assert.equal(view.decisions[0].appliedTo, 'E2')
-  assert.equal(view.reviews[1].throughDecision, 'D1')
-  assert.equal(view.reviews[2].totals['repeated-divergence'], 1)
+  assert.equal(view.decisions[0]?.appliedTo, 'E2')
+  assert.equal(view.reviews[1]?.throughDecision, 'D1')
+  assert.equal(view.reviews[2]?.totals['repeated-divergence'], 1)
   await send('close', { summary: 'testes', findings: [], discarded: [], limitations: ['dúvida'] })
   const html = readFileSync(join(root, '.qa', 'report.html'), 'utf8')
   assert.match(html, /Total observado, falta saldo/)

@@ -1,11 +1,12 @@
-import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { inspectPending, interruptedChecks, runExperiment } from '../../src/tools/browser.js'
 import { once } from 'node:events'
-import { createServer } from 'node:http'
 import { mkdtempSync, rmSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { test } from 'node:test'
+
+import { inspectPending, interruptedChecks, runExperiment } from '../../src/tools/browser.js'
 import { field, port, present } from '../support/fixtures.js'
 const a = (actual: unknown, expected: unknown) => ({
   action: 'assert',

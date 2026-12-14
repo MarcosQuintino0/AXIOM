@@ -1,78 +1,113 @@
-import type { RunContext, JsonObject } from '../core/types.js'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { read, requireThat as check } from '../core/store.js'
-import { allRuns, schedule } from './planning.js'
-import { sealed } from './review.js'
 
-export function cost(ctx: RunContext) {
-  const { state: s, mission: m, dir } = ctx
-  const { left, cases } = schedule(ctx)
-  const report = s.closed ? sealed(ctx) : null
-  const reviews =
-    report && existsSync(join(dir, 'reviews.json'))
-      ? read<JsonObject[]>(join(dir, 'reviews.json'))
-      : []
-  const verdicts = (report?.findings ?? []).map(
-    (f) =>
-      reviews.findLast((r: JsonObject) => r.reportHash === s.reportHash && r.finding === f.id)
-        ?.verdict,
+import type { BudgetRemaining } from '../contracts/planning.js'
+import { requireThat as check } from '../core/shared/assertions.js'
+import type { Mission, RunContext, RunState } from '../core/types.js'
+import { allRuns, schedule } from './planning.js'
+import { readReviewHistory, sealed } from './review.js'
+
+function findingMetrics(ctx: RunContext) {
+  const { dir, state } = ctx
+  const report = state.closed ? sealed(ctx) : null
+  const file = join(dir, 'reviews.json')
+  const reviews = report && existsSync(file) ? readReviewHistory(file) : []
+  const latest = new Map(
+    reviews
+      .filter((review) => review.reportHash === state.reportHash)
+      .map((review) => [review.finding, review]),
   )
-  const confirmed = verdicts.filter((x: string) => x === 'confirmed').length
-  const refuted = verdicts.filter((x: string) => x === 'refuted').length
-  const latest = reviews
-    .filter((r: JsonObject) => r.reportHash === s.reportHash)
-    .reduce((a, r) => a.set(r.finding, r), new Map<string, JsonObject>())
-  const unique = new Set(
-    [...latest.values()].filter((r) => r.verdict === 'confirmed').map((r) => r.issue ?? r.finding),
+  const verdicts = (report?.findings ?? []).map(({ id }) => latest.get(id)?.verdict)
+  const confirmed = verdicts.filter((verdict) => verdict === 'confirmed').length
+  const refuted = verdicts.filter((verdict) => verdict === 'refuted').length
+  const distinct = new Set(
+    [...latest.values()]
+      .filter((review) => review.verdict === 'confirmed')
+      .map((review) => review.issue ?? review.finding),
   ).size
-  const u = left.usage
-  const rates = m.pricing
-  const output = (s.usage ?? []).reduce((n: number, x: JsonObject) => n + x.output, 0)
-  const fresh = u ? u.uncachedAndOutput - output : null
-  let amount = null
-  if (rates) {
-    check(
-      /^[A-Z]{3}$/.test(rates.currency) &&
-        ['input', 'cached', 'output'].every(
-          (k) => Number.isFinite(rates[k]) && rates[k] >= 0 && rates[k] < 1e9,
-        ),
-      'Tarifas por milhão inválidas',
-    )
-    if (u && fresh !== null)
-      amount = (rates.input * fresh + rates.cached * u.cached + rates.output * output) / 1e6
-  }
-  const runs = allRuns(s)
+  const reviewed = confirmed + refuted
   return {
-    tokens: u ? { ...u, fresh, output } : null,
-    amount,
-    currency: rates?.currency ?? null,
-    tokensPerIssue: unique && u ? u.total / unique : null,
-    costPerIssue: unique && amount !== null ? amount / unique : null,
     confirmed,
-    distinct: unique,
+    distinct,
     refuted,
-    pending: verdicts.length - confirmed - refuted,
-    precision: confirmed + refuted ? confirmed / (confirmed + refuted) : null,
-    reviewed: confirmed + refuted,
-    issuesGroupedBy: 'issue ou ID local quando ausente',
-    elapsedMs: Math.max(0, Date.parse(s.closed ?? new Date().toISOString()) - Date.parse(s.opened)),
+    pending: verdicts.length - reviewed,
+    precision: reviewed ? confirmed / reviewed : null,
+    reviewed,
+  }
+}
+
+function tokenUsage(state: RunState, usage: BudgetRemaining['usage']) {
+  if (!usage) return null
+  const output = (state.usage ?? []).reduce((total, sample) => total + sample.output, 0)
+  return { ...usage, fresh: usage.uncachedAndOutput - output, output }
+}
+
+function tokenCost(
+  rates: Mission['pricing'],
+  tokens: ReturnType<typeof tokenUsage>,
+): number | null {
+  if (!rates) return null
+  check(
+    typeof rates.currency === 'string' &&
+      /^[A-Z]{3}$/.test(rates.currency) &&
+      (['input', 'cached', 'output'] as const).every((key) => {
+        const rate = rates[key]
+        return Number.isFinite(rate) && rate >= 0 && rate < 1e9
+      }),
+    'Tarifas por milhão inválidas',
+  )
+  if (!tokens) return null
+  return (
+    (rates.input * tokens.fresh + rates.cached * tokens.cached + rates.output * tokens.output) / 1e6
+  )
+}
+
+function executionMetrics(state: RunState) {
+  const runs = allRuns(state)
+  return {
+    elapsedMs: Math.max(
+      0,
+      Date.parse(state.closed ?? new Date().toISOString()) - Date.parse(state.opened),
+    ),
     experiments: runs.length,
-    errors: runs.filter((r) => ['error', 'interrupted'].includes(r.status)).length,
-    steps: runs.reduce((n, r) => n + r.steps, 0),
-    risks: cases.length,
-    checked: cases.filter((c: JsonObject) =>
-      ['checked', 'divergence', 'repeated'].includes(c.status),
-    ).length,
+    errors: runs.filter((run) => ['error', 'interrupted'].includes(run.status)).length,
+    steps: runs.reduce((total, run) => total + run.steps, 0),
+  }
+}
+
+function teamMetrics(state: RunState) {
+  const measured = new Set(state.usage?.map((sample) => sample.agent))
+  const jobs = state.jobs ?? []
+  return {
     unmeasuredAgents: [
-      ...new Set(
-        (s.jobs ?? [])
-          .filter((t: JsonObject) => !s.usage?.some((u: JsonObject) => u.agent === t.agent))
-          .map((t: JsonObject) => t.agent),
-      ),
+      ...new Set(jobs.map((job) => job.agent).filter((agent) => !measured.has(agent))),
     ],
-    duplicatesAvoided: (s.jobs ?? []).filter((j: JsonObject) => j.status === 'duplicate').length,
-    commands: s.events.length,
-    commandErrors: s.events.filter((x) => x.status === 'error').length,
+    duplicatesAvoided: jobs.filter((job) => job.status === 'duplicate').length,
+  }
+}
+
+/** Summarize session cost, reviewed issues, completed work, and command outcomes. */
+export function cost(ctx: RunContext) {
+  const { mission, state } = ctx
+  const { left, cases } = schedule(ctx)
+  const findings = findingMetrics(ctx)
+  const { distinct } = findings
+  const tokens = tokenUsage(state, left.usage)
+  const amount = tokenCost(mission.pricing, tokens)
+  return {
+    tokens,
+    amount,
+    currency: mission.pricing?.currency ?? null,
+    tokensPerIssue: distinct && tokens ? tokens.total / distinct : null,
+    costPerIssue: distinct && amount !== null ? amount / distinct : null,
+    ...findings,
+    issuesGroupedBy: 'issue ou ID local quando ausente',
+    ...executionMetrics(state),
+    risks: cases.length,
+    checked: cases.filter((item) => ['checked', 'divergence', 'repeated'].includes(item.status))
+      .length,
+    ...teamMetrics(state),
+    commands: state.events.length,
+    commandErrors: state.events.filter((event) => event.status === 'error').length,
   }
 }

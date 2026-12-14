@@ -1,25 +1,53 @@
+import { requireThat } from './shared/assertions.js'
 import type { Mission, MissionBudget } from './types.js'
-import { requireThat as check } from './store.js'
 
-/** Validate the local mission and fill in the execution limits used by every runner. */
-export function policy(
-  m: Mission,
-): MissionBudget & { maxRuns: number; maxSteps: number; maxMinutes: number } {
-  const u = new URL(m.url)
-  check(
-    ['http:', 'https:'].includes(u.protocol) &&
-      ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname) &&
-      !u.username &&
-      !u.password,
+const LOCAL_PROTOCOLS = new Set(['http:', 'https:'])
+const LOOPBACK_HOSTNAMES = new Set(['127.0.0.1', 'localhost', '[::1]'])
+const MISSION_MODES = new Set<Mission['mode']>(['ticket', 'explore'])
+const DEFAULT_EXECUTION_LIMITS = { maxRuns: 12, maxSteps: 150, maxMinutes: 20 }
+
+type ExecutionBudget = MissionBudget &
+  Required<Pick<MissionBudget, 'maxRuns' | 'maxSteps' | 'maxMinutes'>>
+
+function validateMission(mission: Mission): void {
+  requireThat(typeof mission.url === 'string', 'Mission URL is required for execution')
+  const url = new URL(mission.url)
+  requireThat(
+    LOCAL_PROTOCOLS.has(url.protocol) &&
+      LOOPBACK_HOSTNAMES.has(url.hostname) &&
+      !url.username &&
+      !url.password,
     'Somente aplicação local autorizada',
   )
-  check(['ticket', 'explore'].includes(m.mode) && m.prompt?.trim(), 'Modo ou missão inválidos')
-  check(
-    m.environment === 'lab' && m.authorized === true,
+  requireThat(
+    MISSION_MODES.has(mission.mode) && typeof mission.prompt === 'string' && mission.prompt.trim(),
+    'Modo ou missão inválidos',
+  )
+  requireThat(
+    mission.environment === 'lab' && mission.authorized === true,
     'Defina environment=lab e authorized=true em uma missão local autorizada',
   )
-  const { maxRuns = 12, maxSteps = 150, maxMinutes = 20 } = m.budget ?? {}
-  for (const n of [maxRuns, maxSteps, maxMinutes])
-    check(Number.isSafeInteger(n) && n > 0, 'Orçamento inválido')
-  return { maxRuns, maxSteps, maxMinutes, ...m.budget }
+}
+
+function resolveExecutionBudget(budget: MissionBudget | undefined): ExecutionBudget {
+  const {
+    maxRuns = DEFAULT_EXECUTION_LIMITS.maxRuns,
+    maxSteps = DEFAULT_EXECUTION_LIMITS.maxSteps,
+    maxMinutes = DEFAULT_EXECUTION_LIMITS.maxMinutes,
+    ...additionalLimits
+  } = budget ?? {}
+
+  for (const limit of [maxRuns, maxSteps, maxMinutes]) {
+    requireThat(Number.isSafeInteger(limit) && limit > 0, 'Orçamento inválido')
+  }
+  return { maxRuns, maxSteps, maxMinutes, ...additionalLimits }
+}
+
+/**
+ * Resolve the execution limits for an explicitly authorized local laboratory mission.
+ * The URL must use HTTP or HTTPS on a loopback host and must omit credentials.
+ */
+export function policy(mission: Mission): ExecutionBudget {
+  validateMission(mission)
+  return resolveExecutionBudget(mission.budget)
 }

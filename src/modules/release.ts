@@ -1,12 +1,14 @@
-import { join } from 'node:path'
 import { existsSync } from 'node:fs'
-import { isRecord, safeLabel } from '../context/safety.js'
-import { read, save, requireThat as check, writeArtifact } from '../core/store.js'
-import { sealed } from './review.js'
-import { verifiedRetest } from './lifecycle.js'
+import { join } from 'node:path'
 
-import type { RunContext } from '../core/types.js'
 import type { EvidenceGap, RepositoryEvidence } from '../context/evidence-types.js'
+import { isRecord, safeLabel } from '../context/safety.js'
+import { writeArtifact } from '../core/persistence/artifacts.js'
+import { read, save } from '../core/persistence/json.js'
+import { requireThat as check } from '../core/shared/assertions.js'
+import type { RunContext } from '../core/types.js'
+import { verifiedRetest } from './lifecycle.js'
+import { sealed } from './review.js'
 
 interface ReleaseAnalysis {
   changes?: { id: string; source: string; repository: string; status: string }[]
@@ -37,9 +39,9 @@ const md = (v: unknown) => label(v).replace(/[\\`*_[\]<>#|!]/g, (c) => '\\' + c)
 /** Draft local release notes from approved functional evidence. */
 export function release(ctx: RunContext, input: unknown = {}) {
   const { state: s, dir, mission: m } = ctx
-  const a: ReleaseAnalysis | undefined = s.analysis
-  check(a, 'Execute impact antes de gerar notas')
-  const changes = a.changes ?? []
+  const analysis: ReleaseAnalysis | undefined = s.analysis
+  check(analysis, 'Execute impact antes de gerar notas')
+  const changes = analysis.changes ?? []
   const titles = { new: 'Novidades', changed: 'Alterações', fixed: 'Correções' }
   const reviews = existsSync(join(dir, 'reviews.json'))
     ? read<ReleaseReview[]>(join(dir, 'reviews.json'))
@@ -78,7 +80,9 @@ export function release(ctx: RunContext, input: unknown = {}) {
         'Revisão confirmada obrigatória',
       )
       const folder = join(dir, 'bugs', id),
-        bug = read(join(folder, 'bug.json'))
+        bug = read<{ finding: string; reportHash: string; history: unknown[] }>(
+          join(folder, 'bug.json'),
+        )
       check(bug.finding === id && bug.reportHash === s.reportHash, 'Chamado inválido')
       check(
         verifiedRetest(folder, bug).fixed.version === version,
@@ -89,13 +93,15 @@ export function release(ctx: RunContext, input: unknown = {}) {
     return { type, text: label(text), changes: [...new Set(linkedChanges)] }
   })
   const outstanding = []
-  for (const f of findings) {
-    if (notes.some((n) => n.finding === f.id)) continue
-    const review = reviews.findLast((r) => r.finding === f.id && r.reportHash === s.reportHash)
+  for (const finding of findings) {
+    if (notes.some((n) => n.finding === finding.id)) continue
+    const review = reviews.findLast(
+      (r) => r.finding === finding.id && r.reportHash === s.reportHash,
+    )
     if (review?.verdict !== 'refuted')
       outstanding.push({
-        id: f.id,
-        title: label(f.title),
+        id: finding.id,
+        title: label(finding.title),
         status:
           review?.verdict === 'confirmed' ? 'confirmado na versão investigada' : 'aguarda revisão',
       })
@@ -114,9 +120,9 @@ export function release(ctx: RunContext, input: unknown = {}) {
     ticket,
     entries: notes,
     changes: technical,
-    revisions: a.provenance?.repositories ?? [],
+    revisions: analysis.provenance?.repositories ?? [],
     outstanding,
-    gaps: (a.gaps ?? []).map((g) => label(g.code)),
+    gaps: (analysis.gaps ?? []).map((g) => label(g.code)),
   }
   const lines = [
     '# Notas da versão ' + md(version),

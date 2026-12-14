@@ -6,10 +6,14 @@ export const maxScreenshotPixels = 4_194_304
 
 function paeth(left: number, above: number, corner: number) {
   const estimate = left + above - corner
-  const a = Math.abs(estimate - left)
-  const b = Math.abs(estimate - above)
-  const c = Math.abs(estimate - corner)
-  return a <= b && a <= c ? left : b <= c ? above : corner
+  const distanceLeft = Math.abs(estimate - left)
+  const distanceAbove = Math.abs(estimate - above)
+  const distanceCorner = Math.abs(estimate - corner)
+  return distanceLeft <= distanceAbove && distanceLeft <= distanceCorner
+    ? left
+    : distanceAbove <= distanceCorner
+      ? above
+      : corner
 }
 
 /** Pixel data decoded from a Chromium screenshot. */
@@ -172,18 +176,24 @@ export function pixelDiff(
     sumDelta = 0
   for (let row = 0; row < height; row++) {
     for (let col = 0; col < width; col++) {
-      const p = (y + row) * first.width + x + col
-      const a = p * first.channels
-      const b = p * second.channels
-      const r = Math.abs(first.pixels.readUInt8(a) - second.pixels.readUInt8(b))
-      const g = Math.abs(first.pixels.readUInt8(a + 1) - second.pixels.readUInt8(b + 1))
-      const bDelta = Math.abs(first.pixels.readUInt8(a + 2) - second.pixels.readUInt8(b + 2))
-      const alpha = Math.abs(
-        (first.channels === 4 ? first.pixels.readUInt8(a + 3) : 255) -
-          (second.channels === 4 ? second.pixels.readUInt8(b + 3) : 255),
+      const pixelIndex = (y + row) * first.width + x + col
+      const firstOffset = pixelIndex * first.channels
+      const secondOffset = pixelIndex * second.channels
+      const redDelta = Math.abs(
+        first.pixels.readUInt8(firstOffset) - second.pixels.readUInt8(secondOffset),
       )
-      const different = Math.max(r, g, bDelta, alpha) > channelTolerance
-      sumDelta += r + g + bDelta + alpha
+      const greenDelta = Math.abs(
+        first.pixels.readUInt8(firstOffset + 1) - second.pixels.readUInt8(secondOffset + 1),
+      )
+      const bDelta = Math.abs(
+        first.pixels.readUInt8(firstOffset + 2) - second.pixels.readUInt8(secondOffset + 2),
+      )
+      const alpha = Math.abs(
+        (first.channels === 4 ? first.pixels.readUInt8(firstOffset + 3) : 255) -
+          (second.channels === 4 ? second.pixels.readUInt8(secondOffset + 3) : 255),
+      )
+      const different = Math.max(redDelta, greenDelta, bDelta, alpha) > channelTolerance
+      sumDelta += redDelta + greenDelta + bDelta + alpha
       if (different) {
         changedPixels++
         if (tiles) {
@@ -198,9 +208,9 @@ export function pixelDiff(
       if (scanlines) {
         const pos = row * diffStride + 1 + col * 3
         const gray = Math.round(
-          (second.pixels.readUInt8(b) +
-            second.pixels.readUInt8(b + 1) +
-            second.pixels.readUInt8(b + 2)) /
+          (second.pixels.readUInt8(secondOffset) +
+            second.pixels.readUInt8(secondOffset + 1) +
+            second.pixels.readUInt8(secondOffset + 2)) /
             12 +
             160,
         )
@@ -225,15 +235,15 @@ export function pixelDiff(
       .map(([tile, count]) => {
         const dx = (tile % tileColumns) * tileSize
         const dy = Math.floor(tile / tileColumns) * tileSize
-        const w = Math.min(tileSize, width - dx)
-        const h = Math.min(tileSize, height - dy)
+        const tileWidth = Math.min(tileSize, width - dx)
+        const tileHeight = Math.min(tileSize, height - dy)
         return {
           x: x + dx,
           y: y + dy,
-          width: w,
-          height: h,
+          width: tileWidth,
+          height: tileHeight,
           changedPixels: count,
-          pixelRatio: count / (w * h),
+          pixelRatio: count / (tileWidth * tileHeight),
         }
       })
       .sort((a, b) => b.changedPixels - a.changedPixels)

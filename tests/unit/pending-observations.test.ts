@@ -1,7 +1,8 @@
-import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import type { ExperimentStep } from '../../src/contracts/planning.js'
 import { inspectPending, interruptedChecks } from '../../src/tools/browser.js'
-import type { ExperimentStep } from '../../src/modules/planning-types.js'
 
 const request = { action: 'api', saveAs: 'receipt' }
 const observations = [{ ...request, step: 1, value: { status: 200, body: { total: 12 } } }]

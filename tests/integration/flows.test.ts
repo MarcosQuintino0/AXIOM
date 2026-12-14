@@ -1,17 +1,19 @@
-import { present } from '../support/fixtures.js'
-import test, { type TestContext } from 'node:test'
-import { main } from '../../src/cli.js'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import test, { type TestContext } from 'node:test'
+
+import { main } from '../../src/cli.js'
+import type { ExperimentResult } from '../../src/contracts/planning.js'
 import { digest, read, save, withRun } from '../../src/core/store.js'
-import { flowReview } from '../../src/modules/flows.js'
+import type { RunState } from '../../src/core/types.js'
 import { critic } from '../../src/modules/coverage.js'
-import { plan, schedule } from '../../src/modules/planning.js'
+import { flowReview } from '../../src/modules/flows.js'
 import { close, experiment } from '../../src/modules/investigation.js'
+import { plan, schedule } from '../../src/modules/planning.js'
 import { scenarioSignature } from '../../src/modules/scenario.js'
-import type { ExperimentResult } from '../../src/modules/planning-types.js'
+import { present } from '../support/fixtures.js'
 
 const flow = {
   from: 'Pedido em rascunho',
@@ -267,8 +269,9 @@ test('the review uses the sealed plan from a prior flow execution', async (t) =>
   await qa.plan(candidate)
   await qa.run({ steps: [{ ...action, method: 'GET' }, assertion] })
   const statePath = join(qa.root, '.qa', 'state.json')
-  const state = read(statePath)
-  const savedProbe = state.runs[0].probes[0]
+  const state = read<RunState>(statePath)
+  const savedProbe = state.runs[0]?.probes?.[0]
+  assert.ok(savedProbe)
   delete savedProbe.signatureVersion
   savedProbe.signature = digest(JSON.stringify([{ action: 'api', method: 'GET', url: action.url }]))
   save(statePath, state)
@@ -279,7 +282,7 @@ test('the review uses the sealed plan from a prior flow execution', async (t) =>
     present(present(present(present(flows).edges[0]).effects[0]).strategies[0]).contrasted,
     false,
   )
-  assert.equal(read(statePath).runs[0].probes[0].signature, savedProbe.signature)
+  assert.equal(read<RunState>(statePath).runs[0]?.probes?.[0]?.signature, savedProbe.signature)
   await qa.run({
     steps: [{ ...action, query: { situacao: 'confirmado' } }, assertion],
     probes: [{ ...challenge, condition: 'Pedido já confirmado' }],
@@ -388,6 +391,8 @@ test('the first guidance distinguishes actions from assertions without executing
   const file = join(qa.root, 'roteiro.json')
   save(file, { auto: false, operations: ['Reservar'], risks: [candidate] })
   const agenda = await main(qa.root, ['plan', file])
+  assert.ok(agenda.runLinks?.operations && agenda.runLinks.probes)
+  assert.ok(agenda.portfolio && agenda.flows)
   assert.match(agenda.runLinks.operations, /Não inclua assert/)
   assert.match(agenda.runLinks.probes, /execuções distintas/)
   assert.equal(agenda.portfolio.verified, 0)
@@ -404,6 +409,6 @@ test('the probe format appears only when a flow exists', async (t) => {
   assert.equal((await main(qa.root, ['plan', file])).runLinks, undefined)
   save(file, { operations: ['Reservar'] })
   const agenda = await main(qa.root, ['plan', file])
-  assert.ok(agenda.runLinks.operations)
+  assert.ok(agenda.runLinks?.operations)
   assert.equal(agenda.runLinks.probes, undefined)
 })

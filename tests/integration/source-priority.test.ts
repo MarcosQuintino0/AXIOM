@@ -1,10 +1,11 @@
-import { present } from '../support/fixtures.js'
-import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { test } from 'node:test'
+
 import { sourceEvidence } from '../../src/context/sources.js'
+import { present } from '../support/fixtures.js'
 
 test('prioritizes a relevant path outside the first 80 without increasing the read limit', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'qa-names-'))

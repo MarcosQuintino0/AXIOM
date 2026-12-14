@@ -5,16 +5,20 @@ const steps = [...document.querySelectorAll<HTMLElement>('.step')]
 const dialog = document.querySelector('dialog')!
 let current = 0
 
-function draw(i: number) {
-  current = i
-  frames.forEach((frame, k) => {
-    frame.hidden = k !== i
-    steps[k]!.querySelector('button')!.setAttribute('aria-current', k === i ? 'step' : 'false')
-    steps[k]!.querySelector<HTMLElement>('.copy')!.hidden = k !== i
+function draw(stepIndex: number) {
+  current = stepIndex
+  frames.forEach((frame, index) => {
+    frame.hidden = index !== stepIndex
+    steps[index]!.querySelector('button')!.setAttribute(
+      'aria-current',
+      index === stepIndex ? 'step' : 'false',
+    )
+    steps[index]!.querySelector<HTMLElement>('.copy')!.hidden = index !== stepIndex
   })
-  byId<HTMLButtonElement>('prev').disabled = !i
-  byId('count').textContent = 'Passo ' + (i + 1) + ' de ' + frames.length
-  byId('next').textContent = i === frames.length - 1 ? 'Validar resultado' : 'Próximo passo →'
+  byId<HTMLButtonElement>('prev').disabled = stepIndex === 0
+  byId('count').textContent = 'Passo ' + (stepIndex + 1) + ' de ' + frames.length
+  byId('next').textContent =
+    stepIndex === frames.length - 1 ? 'Validar resultado' : 'Próximo passo →'
   if (dialog.open) enlarge()
 }
 
@@ -55,10 +59,12 @@ window.addEventListener('beforeprint', () => {
 })
 document.querySelector('form')!.onsubmit = (event) => {
   event.preventDefault()
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob(['\uFEFF', record()], { type: 'text/plain;charset=utf-8' }))
-  a.download = 'validacao-' + document.querySelector('main')!.dataset.finding + '.txt'
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+  const download = document.createElement('a')
+  download.href = URL.createObjectURL(
+    new Blob(['\uFEFF', record()], { type: 'text/plain;charset=utf-8' }),
+  )
+  download.download = 'validacao-' + document.querySelector('main')!.dataset.finding + '.txt'
+  download.click()
+  setTimeout(() => URL.revokeObjectURL(download.href), 5000)
 }
 draw(0)

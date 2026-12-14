@@ -2,7 +2,6 @@ import { execFile } from 'node:child_process'
 import { lstat, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { boundedText, redact, safeLabel, safeRelative, scopedPath } from './safety.js'
 
 import type {
   EvidenceGap,
@@ -12,11 +11,13 @@ import type {
   RepositoryEvidence,
   RepositorySpec,
 } from './evidence-types.js'
+import { boundedText, redact, safeLabel, safeRelative, scopedPath } from './safety.js'
 
 const exec = promisify(execFile)
 const refName = /^(?:[a-f0-9]{7,64}|[A-Za-z0-9_][A-Za-z0-9_./-]{0,179})$/i
 const regularMode = /^(?:100[0-7]{3}|000000)$/
 
+/** Accept only declared commit identifiers or branch names supported by the local reader. */
 function validRef(ref: unknown): ref is string {
   return (
     typeof ref === 'string' &&
@@ -50,10 +51,10 @@ const fullHash = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/
 // Only fixed queries below may construct argv. No mission or agent supplies Git options.
 async function runGit(
   directory: string,
-  arguments_: [GitCommand, ...string[]],
+  commandArguments: [GitCommand, ...string[]],
   maxBuffer = 512 * 1024,
 ) {
-  if (!readCommands.has(arguments_[0])) throw Error('Git somente leitura')
+  if (!readCommands.has(commandArguments[0])) throw Error('Git somente leitura')
   const { stdout } = await exec(
     'git',
     [
@@ -70,7 +71,7 @@ async function runGit(
       'core.attributesFile=',
       '-c',
       'diff.submodule=short',
-      ...arguments_,
+      ...commandArguments,
     ],
     {
       cwd: path.dirname(directory),
@@ -137,6 +138,7 @@ async function verifyGitStorage(directory: string) {
   }
 }
 
+/** Resolve a workspace repository and check the Git directory before reading history. */
 async function verifyGitDirectory(root: string, relative: string) {
   const gitPath = [relative === '.' ? '' : relative, '.git'].filter(Boolean).join('/')
   const directory = await scopedPath(root, gitPath)

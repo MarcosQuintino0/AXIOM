@@ -109,42 +109,49 @@ function isSafeInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value)
 }
 
+function valueAtPath(value: unknown, path: unknown, ref: string): unknown {
+  if (!Array.isArray(path)) throw new Error('Reference path must be an array')
+  const keys: readonly unknown[] = path
+  let current = value
+  for (const key of keys) {
+    if (!isPropertyKey(key) || !isRecord(current) || !Object.hasOwn(current, key)) {
+      throw new Error(`Observation path does not exist: ${ref}`)
+    }
+    current = current[key]
+  }
+  return current
+}
+
+function projectColumn(value: unknown, key: unknown): unknown[] {
+  if (!Array.isArray(value) || !(typeof key === 'string' || isSafeInteger(key))) {
+    throw new Error('column requires an array and a field or index')
+  }
+  return value.map((row: unknown) => {
+    if (!isRecord(row) || !Object.hasOwn(row, key)) throw new Error('Missing column')
+    return row[key]
+  })
+}
+
+function aggregateValues(value: unknown, operation: unknown): number {
+  if (!Array.isArray(value)) throw new Error('aggregate requires an array')
+  if (operation === 'count') return value.length
+  if (operation !== 'sum' || !value.every(isSafeInteger)) {
+    throw new Error('Expected count or sum of safe integers')
+  }
+  const sum = value.reduce((total, number) => total + BigInt(number), 0n)
+  if (!Number.isSafeInteger(Number(sum))) throw new Error('Sum out of range')
+  return Number(sum)
+}
+
 /** Resolves an observation reference and its optional path, column and aggregation. */
 export function savedValue(operand: unknown, saved: ReadonlyMap<string, unknown>): unknown {
   if (!savedReference(operand)) return operand
   const { ref, path = [] } = operand
   if (typeof ref !== 'string' || !saved.has(ref))
     throw new Error(`Unknown observation reference: ${ref}`)
-  if (!Array.isArray(path)) throw new Error('Reference path must be an array')
-
-  let value = saved.get(ref)
-  for (const key of path) {
-    if (!isPropertyKey(key) || !isRecord(value) || !Object.hasOwn(value, key)) {
-      throw new Error(`Observation path does not exist: ${ref}`)
-    }
-    value = value[key]
-  }
-
-  if (Object.hasOwn(operand, 'column')) {
-    const key = operand.column
-    if (!Array.isArray(value) || !(typeof key === 'string' || isSafeInteger(key))) {
-      throw new Error('column requires an array and a field or index')
-    }
-    value = value.map((row) => {
-      if (!isRecord(row) || !Object.hasOwn(row, key)) throw new Error('Missing column')
-      return row[key]
-    })
-  }
-
-  if (Object.hasOwn(operand, 'aggregate')) {
-    if (!Array.isArray(value)) throw new Error('aggregate requires an array')
-    if (operand.aggregate === 'count') return value.length
-    if (operand.aggregate !== 'sum' || !value.every(isSafeInteger)) {
-      throw new Error('Expected count or sum of safe integers')
-    }
-    const sum = value.reduce((total, number) => total + BigInt(number), 0n)
-    if (!Number.isSafeInteger(Number(sum))) throw new Error('Sum out of range')
-    return Number(sum)
-  }
-  return value
+  const selected = valueAtPath(saved.get(ref), path, ref)
+  const value = Object.hasOwn(operand, 'column')
+    ? projectColumn(selected, operand.column)
+    : selected
+  return Object.hasOwn(operand, 'aggregate') ? aggregateValues(value, operand.aggregate) : value
 }
