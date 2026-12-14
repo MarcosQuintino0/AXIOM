@@ -96,6 +96,7 @@ export function dashboard(ctx,live=false){
     const automation=bug?.history.findLast(v=>v.action==='automate')
     output.push('<details><summary><span>'+h(f.id)+' · '+h(f.title)+'</span>'+tag(current?.verdict??'Pendente')+'</summary><p>'+h(f.observed)+'</p><p>'+h(current?.reason??f.impact)+'</p>',
       state?'<p>'+state+(automation?.status==='validated'?' · Regressão validada':'')+'</p>':'',
+      !live&&f.guide?'<a href="'+h(f.id)+'.html">Guia de reprodução</a> ':'',
       !live&&bug?'<a href="bugs/'+h(f.id)+'/bug.md">Abrir chamado local</a>':'','</details>')
   }
   if(!live){

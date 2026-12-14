@@ -60,3 +60,11 @@ Consulte `digest` sem argumentos e selecione a evidência mais direta do sintoma
 Use `replay` apenas quando a repetição for segura e confira o passo e os valores nos dois resultados. Não repita uma ação irreversível na mesma massa. Reler o estado não repete a operação, e repetir o teste não valida a regra de forma independente.
 
 Use `close` ao resolver riscos prioritários, esgotar recursos ou encontrar bloqueios reais. Relate controle, expectativa, resultado, impacto e explicação alternativa. Agrupe manifestações da mesma falha e separe efeitos corrigíveis independentemente. Mantenha convenções incertas, cobertura ausente e casos inconclusivos nas limitações. Sem evidência, use `findings` vazio. Preserve dados sensíveis. A confirmação final depende de revisão em ambiente restaurado. Para equipes, consulte [cobertura ampla](references/cobertura.md). Não publique nem crie automação permanente.
+
+## 5. Entregue a reprodução manual
+
+Para cada achado, prepare `guide` conforme o [guia de reprodução](../../docs/guia-reproducao.md). Descreva a preparação, a regra com fonte, as ações na ordem, os campos úteis e o que deve acontecer após cada ação. Use rótulos observados. Se a evidência for só da API, explique como repetir a chamada no laboratório e assinale a falta de validação pela tela. Não invente botões.
+
+Quando a missão autorizar SQLite sintético, procure dados compatíveis com um passo `database` antes de testar, se isso ajudar a reprodução. Selecione o mínimo de colunas, use filtros de igualdade e limite pequeno. Vincule a observação em `guide.database`. Sem autorização, use apenas as demais fontes permitidas. Se faltar massa, registre o impedimento. Nunca inclua dados pessoais ou segredos no relatório.
+
+Entregue o caminho retornado em `report` e os HTML escuros individuais em `guides`. Abra o guia de cada achado e confira regras, dados e passos. Percorrer as ilustrações não comprova a reprodução. A revisão independente continua em `qa-revisar`.

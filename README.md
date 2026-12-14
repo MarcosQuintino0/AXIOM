@@ -49,7 +49,7 @@ A CLI funciona sem modelo embutido. O agente precisa do caminho da skill ou de u
 
 ## Revisão
 
-O comando close cria .qa/report.html e .qa/report.json. Resultados, planos, logs, screenshots e traces ficam em subdiretórios E1, E2 etc. Os caminhos contêm dados privados da sessão. Não inclua a pasta .qa no controle de versão.
+O comando close cria `.qa/report.html`, `.qa/report.json` e um [guia de reprodução em modo escuro](docs/guia-reproducao.md) por achado, como `.qa/F1.html`. A skill `qa-investigar` prepara os passos e a CLI devolve os caminhos em `guides`. Resultados, planos, logs, screenshots e traces ficam em subdiretórios E1, E2 etc. Os caminhos contêm dados privados da sessão. Não inclua a pasta .qa no controle de versão.
 
 1. Use `handoff F1` em um relato fechado para gerar a passagem mínima para um revisor independente. Forneça somente esse texto e uma instância restaurada.
 2. O operador registra o parecer com `review parecer.json`. Campos necessários são finding, reviewer, reproduction (referência à evidência), reason e verdict (confirmed, refuted ou inconclusive).

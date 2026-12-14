@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { withRun, read, requireThat, save, writeArtifact } from './core/store.mjs'
+import { withRun, read, requireThat, save } from './core/store.mjs'
 import { plan, schedule, account } from './modules/planning.mjs'
 import { dispatch } from './modules/dispatch.mjs'
 import { team, pulse, evidenceSummary } from './modules/team.mjs'
@@ -12,7 +12,6 @@ import { snapshot, watch } from './modules/dashboard.mjs'
 import { release } from './modules/release.mjs'
 import { remember, recall } from './modules/library.mjs'
 import { experiment, close, policy, verified } from './modules/investigation.mjs'
-import { html } from './modules/report.mjs'
 import { handoff, review, exportKnowledge } from './modules/review.mjs'
 import { concise } from './core/presentation.mjs'
 import { boundedText, redact, safeRelative, scopedPath } from './context/safety.mjs'
@@ -254,10 +253,10 @@ export async function main(root, [cmd, arg, n]) {
     }
     if (cmd === 'close') {
       const report = close(ctx, body(arg))
-      writeArtifact(join(dir, 'report.html'), html(report))
       return {
         id: s.id,
         report: join(dir, 'report.html'),
+        guides: report.findings.map(f => join(dir, f.id + '.html')),
         findings: report.findings.length,
         executions: report.executions,
       }
