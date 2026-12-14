@@ -18,6 +18,7 @@ A publicação na main continua sujeita à autorização específica do propriet
 
 - [ ] Detectar código morto, dependências e exportações inutilizadas, preservando APIs públicas e carregamento dinâmico. Avaliar Knip.
 - [ ] Medir complexidade cognitiva, sinalizar mais de quatro parâmetros, TODO sem referência, conversões injustificadas e tratamento vazio de erros. Avaliar ESLint SonarJS.
+- [x] Verificar camadas desconhecidas e pastas internas. Publicar o mapa de dependências, consumidores e alterações. [PR 7](https://github.com/MarcosQuintino0/QA-inteligence/pull/7).
 - [ ] Inspecionar fronteiras internas, novas camadas, dependências de produtos no núcleo, contratos fora de lugar, lógica na CLI e alterações sem decisão arquitetural. Gerar mapa navegável e destacar acoplamento crescente.
 - [ ] Cruzar tamanho, complexidade, frequência de mudança, defeitos, dependências, cobertura, importância e esforço para priorizar refatorações. Indicar dados ausentes.
 - [ ] Eliminar a dívida estrutural inicial de 202 ocorrências em 39 arquivos sem elevar limites. Priorizar critic, compileScenario, compare e impact.

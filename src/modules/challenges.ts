@@ -38,6 +38,29 @@ function copies(
   return matches
 }
 
+function eligibleComparison(request: Request, value: unknown, passed: boolean) {
+  return (
+    passed &&
+    ['number', 'boolean', 'string'].includes(typeof value) &&
+    (JSON.stringify(request.body)?.length ?? 0) <= 4096 &&
+    String(value).length <= 256
+  )
+}
+
+function refineModel(
+  model: Model,
+  fields: Set<string>,
+  token: string,
+  value: unknown,
+  ref: Example,
+) {
+  if (value !== model.first) model.constant = false
+  check(model.fields, 'Modelo de comparação sem campos')
+  for (const field of model.fields) if (!fields.has(field)) model.fields.delete(field)
+  if (token !== model.token && (model.examples.length === 1 || value !== model.first))
+    model.examples[1] = ref
+}
+
 /** Update the possible explanations for a reached assertion. */
 export function recordComparison(
   models: ComparisonModels,
@@ -59,12 +82,7 @@ export function recordComparison(
   const model: Model = models.get(key) ?? { examples: [], constant: true }
   models.set(key, model)
   if (model.skip) return
-  if (
-    !passed ||
-    !['number', 'boolean', 'string'].includes(typeof value) ||
-    (JSON.stringify(request.body)?.length ?? 0) > 4096 ||
-    String(value).length > 256
-  ) {
+  if (!eligibleComparison(request, value, passed)) {
     model.skip = true
     return
   }
@@ -77,11 +95,7 @@ export function recordComparison(
     model.examples.push(ref)
     return
   }
-  if (value !== model.first) model.constant = false
-  check(model.fields, 'Modelo de comparação sem campos')
-  for (const field of model.fields) if (!fields.has(field)) model.fields.delete(field)
-  if (token !== model.token && (model.examples.length === 1 || value !== model.first))
-    model.examples[1] = ref
+  refineModel(model, fields, token, value, ref)
 }
 
 /** Suggest a distinguishing observation for a compatible explanation. */

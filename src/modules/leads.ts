@@ -110,20 +110,20 @@ function decision(line: string) {
   }
 }
 
-/** Rank text-based leads in the mission's authorized source files. */
-export async function findLeads({
-  root,
-  mission,
-  state,
-}: {
-  root: string
-  mission: { sources?: unknown }
-  state: { operations?: Operation[] }
-}) {
-  if (!Array.isArray(mission.sources) || !state.operations?.length) return []
+type Operations = Map<string, Operation>
+type OperationIndex = { operations: Operations; modules: Map<string, Operations> }
+interface SourceFile {
+  file: string
+  owner: Operation | undefined
+  methods: Operations | undefined
+  test: boolean
+  score: number
+}
+
+function indexOperations(catalog: Operation[]): OperationIndex {
   const operations = new Map<string, Operation>(),
     modules = new Map<string, Map<string, Operation>>()
-  for (const op of state.operations) {
+  for (const op of catalog) {
     const id = key(op.name)
     if (id.length >= 3 && !operations.has(id)) operations.set(id, op)
     const parts = op.name.split('.')
@@ -135,10 +135,25 @@ export async function findLeads({
       modules.set(moduleName, methods)
     }
   }
-  if (!operations.size) return []
-  const sources: unknown[] = mission.sources
-  const files = new Set(sources.slice(0, 4096).map((s) => safeRelative(s)))
-  const ranked = []
+
+  return { operations, modules }
+}
+
+function identifySource(file: string, { operations, modules }: OperationIndex): SourceFile {
+  const parts = file.split('/')
+  const stem = (parts.at(-1) ?? '').replace(/\.[^.]+$/, '').replace(/[._-](test|spec|e2e)$/i, '')
+  const parent = stem === 'index' && parts.length > 1 ? key(parts.at(-2) ?? '') : undefined
+  const owner = operations.get(key(stem)) ?? (parent ? operations.get(parent) : undefined)
+  const methods = modules.get(key(stem)) ?? (parent ? modules.get(parent) : undefined)
+  const related = [...(methods?.values() ?? []), ...(owner ? [owner] : [])]
+  const score = Math.max(0, ...related.map((op) => rank[op.priority ?? 'medium'] ?? 2))
+
+  return { file, owner, methods, test: isTest(file), score }
+}
+
+function rankedFiles(sources: unknown[], index: OperationIndex) {
+  const files = new Set(sources.slice(0, 4096).map((entry) => safeRelative(entry)))
+  const ranked: SourceFile[] = []
   for (const file of files) {
     if (
       !file ||
@@ -146,72 +161,112 @@ export async function findLeads({
       !/\.(?:[cm]?[jt]sx?|py|rb|php|java|kt|cs|go|rs|vue|svelte)$/i.test(file)
     )
       continue
-    const parts = file.split('/')
-    const stem = (parts.at(-1) ?? '').replace(/\.[^.]+$/, '').replace(/[._-](test|spec|e2e)$/i, '')
-    const parent = stem === 'index' && parts.length > 1 ? key(parts.at(-2) ?? '') : undefined
-    const owner = operations.get(key(stem)) ?? (parent ? operations.get(parent) : undefined)
-    const methods = modules.get(key(stem)) ?? (parent ? modules.get(parent) : undefined)
-    const related = [...(methods?.values() ?? []), ...(owner ? [owner] : [])]
-    const score = Math.max(0, ...related.map((op) => rank[op.priority ?? 'medium'] ?? 2))
-    ranked.push({ file, owner, methods, test: isTest(file), score })
+
+    ranked.push(identifySource(file, index))
   }
   ranked.sort((a, b) => b.score - a.score)
   const tests = ranked.filter((f) => f.test).slice(0, 8)
   const code = ranked.filter((f) => !f.test).slice(0, 32 - tests.length)
-  const references = new Map<Operation, Position>(),
-    choices = new Map<Operation, Map<number | 'joint', Lead>>()
-  for (const { file, owner, methods, test } of [...tests, ...code]) {
-    let source
-    try {
-      source = redact(await boundedText(await scopedPath(root, file), 256 * 1024))
-    } catch {
-      continue
-    }
-    // Resolve a bare method declaration only in its matching module.
-    const definitions = methods ? new Map([...operations, ...methods]) : operations
-    let nearby: { op: Operation; index: number } | undefined
-    let entry: ReturnType<typeof declaration>
-    for (const [i, raw] of source.split(/\r?\n/).slice(0, 3000).entries()) {
-      const line = raw.trim().slice(0, 500)
-      if (skip(line)) continue
-      if (test) {
-        for (const word of terms(line)) {
-          const op = operations.get(word)
-          if (op && !references.has(op)) references.set(op, { file, line: i + 1 })
-        }
-        continue
-      }
-      const signature = declaration(line, i, definitions)
-      if (signature) {
-        entry = signature
-        nearby = undefined
-      }
-      const local = entry?.op && i - entry.index < 28 ? entry : undefined
-      if (!local && !owner) {
-        const match = terms(line)
-          .map((word) => operations.get(word))
-          .find((op) => op !== undefined)
-        if (match) nearby = { op: match, index: i }
-      }
-      // After a new declaration, the file name alone no longer identifies the operation.
-      if (!local && entry && owner) continue
-      const op = local ? local.op : (owner ?? (nearby && i - nearby.index <= 5 ? nearby.op : null))
-      if (!op) continue
-      const hint = decision(line)
-      if (!hint) continue
-      const options = choices.get(op) ?? new Map<number | 'joint', Lead>()
-      choices.set(op, options)
-      const score = hint.score + (local ? 10 : Number(!!owner))
-      if (score > (options.get(hint.kind)?.score ?? -1))
-        options.set(hint.kind, {
-          file,
-          line: i + 1,
-          try: hint.try,
-          score,
-          ...(local && { definition: local.definition }),
-        })
+
+  return [...tests, ...code]
+}
+
+type LeadChoices = Map<Operation, Map<number | 'joint', Lead>>
+type Entry = NonNullable<ReturnType<typeof declaration>>
+type Nearby = { op: Operation; index: number }
+interface Location {
+  entry: Entry | undefined
+  nearby: Nearby | undefined
+}
+
+function* lines(text: string) {
+  for (const [index, raw] of text.split(/\r?\n/).slice(0, 3000).entries()) {
+    const line = raw.trim().slice(0, 500)
+    if (!skip(line)) yield { line, index }
+  }
+}
+
+function indexTest(
+  text: string,
+  file: string,
+  operations: Operations,
+  references: Map<Operation, Position>,
+) {
+  for (const { line, index } of lines(text)) {
+    for (const word of terms(line)) {
+      const op = operations.get(word)
+      if (op && !references.has(op)) references.set(op, { file, line: index + 1 })
     }
   }
+}
+
+function lineMatch(
+  line: string,
+  index: number,
+  operations: Operations,
+  previous: Nearby | undefined,
+) {
+  const op = terms(line)
+    .map((word) => operations.get(word))
+    .find((item) => item !== undefined)
+  return op ? { op, index } : previous
+}
+
+function locationOwner(
+  location: Location,
+  owner: Operation | undefined,
+  operations: Operations,
+  { index, line }: { index: number; line: string },
+) {
+  const { entry } = location
+  if (entry?.op && index - entry.index < 28)
+    return { op: entry.op, bonus: 10, definition: entry.definition }
+  // After any declaration the file name alone no longer identifies the operation.
+  if (owner) return entry ? undefined : { op: owner, bonus: 1 }
+  const nearby = lineMatch(line, index, operations, location.nearby)
+  location.nearby = nearby
+  if (nearby && index - nearby.index <= 5) return { op: nearby.op, bonus: 0 }
+  return undefined
+}
+
+function rankDecision(
+  choices: LeadChoices,
+  owner: NonNullable<ReturnType<typeof locationOwner>>,
+  position: Position,
+  line: string,
+) {
+  const hint = decision(line)
+  if (!hint) return
+  const { op, bonus, definition } = owner
+  const options = choices.get(op) ?? new Map<number | 'joint', Lead>()
+  choices.set(op, options)
+  const score = hint.score + bonus
+  if (score > (options.get(hint.kind)?.score ?? -1)) {
+    options.set(hint.kind, { ...position, try: hint.try, score, ...(definition && { definition }) })
+  }
+}
+
+function indexCode(
+  text: string,
+  { file, owner, methods }: SourceFile,
+  operations: Operations,
+  choices: LeadChoices,
+) {
+  // Resolve bare method declarations only inside their owning module.
+  const definitions = methods ? new Map([...operations, ...methods]) : operations
+  const location: Location = { entry: undefined, nearby: undefined }
+  for (const { line, index } of lines(text)) {
+    const signature = declaration(line, index, definitions)
+    if (signature) {
+      location.entry = signature
+      location.nearby = undefined
+    }
+    const operation = locationOwner(location, owner, operations, { line, index })
+    if (operation) rankDecision(choices, operation, { file, line: index + 1 }, line)
+  }
+}
+
+function selectLeads(choices: LeadChoices, references: Map<Operation, Position>) {
   const best = []
   for (const [op, options] of choices) {
     const [first, second] = [...options.values()].sort((a, b) => b.score - a.score)
@@ -237,4 +292,34 @@ export async function findLeads({
     .sort((a, b) => b.priority - a.priority || b.score - a.score)
     .slice(0, 12)
     .map((x) => x.lead)
+}
+
+/** Rank text-based leads in the mission's authorized source files. */
+export async function findLeads({
+  root,
+  mission,
+  state,
+}: {
+  root: string
+  mission: { sources?: unknown }
+  state: { operations?: Operation[] }
+}) {
+  if (!Array.isArray(mission.sources) || !state.operations?.length) return []
+
+  const index = indexOperations(state.operations)
+  if (!index.operations.size) return []
+  const references = new Map<Operation, Position>()
+  const choices: LeadChoices = new Map()
+  for (const source of rankedFiles(mission.sources, index)) {
+    let text
+    try {
+      text = redact(await boundedText(await scopedPath(root, source.file), 256 * 1024))
+    } catch {
+      // A missing or unreadable source contributes no evidence.
+      continue
+    }
+    if (source.test) indexTest(text, source.file, index.operations, references)
+    else indexCode(text, source, index.operations, choices)
+  }
+  return selectLeads(choices, references)
 }

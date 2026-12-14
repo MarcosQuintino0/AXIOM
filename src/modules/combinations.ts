@@ -8,8 +8,24 @@ function isLabel(value: unknown): value is string {
   return typeof value === 'string' && value.length <= 60 && value.trim() === value && Boolean(value)
 }
 
-/** Search feasible pairs and optional triples within the caller's constraints. */
-export function combinations(input: unknown) {
+interface Matrix {
+  keys: string[]
+  labels: Map<string, string[]>
+  rows: MatrixRow[]
+}
+
+interface Candidate {
+  row: MatrixRow
+  pairs: string[]
+  triple: string | undefined
+}
+
+interface RemainingCoverage {
+  pairs: Set<string>
+  triples: Set<string | undefined>
+}
+
+function matrixInput(input: unknown) {
   check(
     isRecord(input) &&
       Object.keys(input).every((k) =>
@@ -26,7 +42,10 @@ export function combinations(input: unknown) {
       limit <= 30,
     'Informe fatores e limite de 1 a 30',
   )
-  const keys = Object.keys(factors)
+  return { factors, exclude, tried, limit, focus }
+}
+
+function focusAxes(focus: unknown, keys: string[]) {
   let axes: number[] | undefined
   if (focus !== undefined) {
     check(
@@ -38,6 +57,10 @@ export function combinations(input: unknown) {
     )
     axes = focus.map((name: string) => keys.indexOf(name))
   }
+  return axes
+}
+
+function enumerate(factors: Record<string, unknown>, keys: string[]): Matrix {
   check(
     keys.length >= 2 &&
       keys.length <= 8 &&
@@ -61,78 +84,129 @@ export function combinations(input: unknown) {
       rows.length * values.length <= 4096,
       'Divida a matriz em até 4096 combinações por consulta',
     )
-    rows = rows.flatMap((r) => values.map((_, i) => [...r, i]))
+    rows = rows.flatMap((row) => values.map((_, index) => [...row, index]))
   }
-  function patterns(items: unknown, complete: boolean): Condition[][] {
-    check(Array.isArray(items) && items.length <= 100, 'Informe até 100 condições por lista')
-    return items.map((item) => {
+  return { keys, labels, rows }
+}
+
+function patterns(items: unknown, complete: boolean, { keys, labels }: Matrix): Condition[][] {
+  check(Array.isArray(items) && items.length <= 100, 'Informe até 100 condições por lista')
+  return items.map((item) => {
+    check(
+      isRecord(item) &&
+        Object.keys(item).length &&
+        (!complete || Object.keys(item).length === keys.length),
+      'Condição inválida, informe todos os fatores em tried',
+    )
+    return Object.entries(item).map(([key, value]) => {
+      const index = typeof value === 'string' ? labels.get(key)?.indexOf(value) : undefined
       check(
-        isRecord(item) &&
-          Object.keys(item).length &&
-          (!complete || Object.keys(item).length === keys.length),
+        index !== undefined && index >= 0,
         'Condição inválida, informe todos os fatores em tried',
       )
-      return Object.entries(item).map(([key, value]) => {
-        const index = typeof value === 'string' ? labels.get(key)?.indexOf(value) : undefined
-        check(
-          index !== undefined && index >= 0,
-          'Condição inválida, informe todos os fatores em tried',
-        )
-        return [keys.indexOf(key), index]
-      })
+      return [keys.indexOf(key), index]
     })
-  }
-  const blocked = patterns(exclude, false)
-  const valid = rows.filter((r) => !blocked.some((p) => p.every(([i, v]) => r[i] === v)))
+  })
+}
+
+function matches(row: MatrixRow, pattern: Condition[]) {
+  return pattern.every(([axis, value]) => row[axis] === value)
+}
+
+function feasibleCandidates(
+  matrix: Matrix,
+  exclude: unknown,
+  axes: number[] | undefined,
+): Candidate[] {
+  const { rows } = matrix
+  const blocked = patterns(exclude, false, matrix)
+  const valid = rows.filter((row) => !blocked.some((pattern) => matches(row, pattern)))
   check(valid.length > 0, 'Todas as combinações foram excluídas')
   const pairs = (row: MatrixRow) =>
-    row.flatMap((v, i) => row.slice(0, i).map((w, j) => [j, w, i, v].join('/')))
-  const candidates = valid.map((row) => ({
+    row.flatMap((value, axis) =>
+      row.slice(0, axis).map((prior, index) => [index, prior, axis, value].join('/')),
+    )
+  return valid.map((row) => ({
     row,
     pairs: pairs(row),
     triple: axes?.map((i) => row[i]).join('/'),
   }))
+}
+
+function markCovered({ pairs, triples }: RemainingCoverage, candidate: Candidate) {
+  for (const pair of candidate.pairs) pairs.delete(pair)
+  return triples.delete(candidate.triple)
+}
+
+function bestCandidate(candidates: Candidate[], { pairs: missing, triples }: RemainingCoverage) {
+  let best: Candidate | undefined
+  let gain = 0
+  for (const candidate of candidates) {
+    // With an explicit focus, break ties between new triples by pair gain.
+    if (triples.size && !triples.has(candidate.triple)) continue
+    const score = candidate.pairs.reduce((total, pair) => total + Number(missing.has(pair)), 0)
+    if (!best || score > gain) {
+      gain = score
+      best = candidate
+    }
+  }
+  check(best, 'Não há combinações disponíveis')
+
+  return { best, gain }
+}
+
+function rowValues({ keys, labels }: Matrix, row: MatrixRow) {
+  return Object.fromEntries(
+    row.map((valueIndex, axis) => {
+      const key = keys[axis]
+      check(key !== undefined, 'Fator inválido')
+      const value = labels.get(key)?.[valueIndex]
+      check(value !== undefined, 'Rótulo inválido')
+      return [key, value]
+    }),
+  )
+}
+
+function suggest(
+  matrix: Matrix,
+  candidates: Candidate[],
+  remaining: RemainingCoverage,
+  options: { limit: number; focused: boolean },
+) {
+  const { limit, focused } = options
+  const { pairs: missing, triples } = remaining
+  const suggestions: { values: Record<string, string>; gain: number; newTriple?: boolean }[] = []
+  while ((missing.size || triples.size) && suggestions.length < limit) {
+    const { best, gain } = bestCandidate(candidates, remaining)
+    const newTriple = markCovered(remaining, best)
+    const values = rowValues(matrix, best.row)
+    suggestions.push({ values, gain, ...(focused && { newTriple }) })
+  }
+  return suggestions
+}
+
+/** Search feasible pairs and optional triples within the caller's constraints. */
+export function combinations(input: unknown) {
+  const { factors, exclude, tried, limit, focus } = matrixInput(input)
+  const keys = Object.keys(factors)
+  const axes = focusAxes(focus, keys)
+  const matrix = enumerate(factors, keys)
+  const candidates = feasibleCandidates(matrix, exclude, axes)
   const triples = new Set(axes ? candidates.map((c) => c.triple) : [])
   const feasibleTriples = triples.size
   const missing = new Set(candidates.flatMap((c) => c.pairs))
   const feasible = missing.size
-  for (const prior of patterns(tried, true)) {
-    const found = candidates.find((c) => prior.every(([i, v]) => c.row[i] === v))
+  const remaining = { pairs: missing, triples }
+  for (const prior of patterns(tried, true, matrix)) {
+    const found = candidates.find(({ row }) => matches(row, prior))
     check(found, 'Amostra anterior excluída')
-    triples.delete(found.triple)
-    for (const pair of found.pairs) missing.delete(pair)
+    markCovered(remaining, found)
   }
   const previous = feasible - missing.size
   const declaredTriples = feasibleTriples - triples.size
-  const suggestions: { values: Record<string, string>; gain: number; newTriple?: boolean }[] = []
-  while ((missing.size || triples.size) && suggestions.length < limit) {
-    let best,
-      gain = 0
-    for (const candidate of candidates) {
-      // With an explicit focus, break ties between new triples by pair gain.
-      if (triples.size && !triples.has(candidate.triple)) continue
-      const score = candidate.pairs.reduce((n, p) => n + Number(missing.has(p)), 0)
-      if (!best || score > gain) {
-        gain = score
-        best = candidate
-      }
-    }
-    check(best, 'Não há combinações disponíveis')
-    for (const pair of best.pairs) missing.delete(pair)
-    const newTriple = triples.delete(best.triple)
-    const values = Object.fromEntries(
-      best.row.map((valueIndex, axis) => {
-        const key = keys[axis]
-        check(key !== undefined, 'Fator inválido')
-        const value = labels.get(key)?.[valueIndex]
-        check(value !== undefined, 'Rótulo inválido')
-        return [key, value]
-      }),
-    )
-    suggestions.push({ values, gain, ...(axes && { newTriple }) })
-  }
+  const suggestions = suggest(matrix, candidates, remaining, { limit, focused: axes !== undefined })
   return {
-    combinations: valid.length,
+    combinations: candidates.length,
     feasiblePairs: feasible,
     declaredPairs: previous,
     projectedPairs: feasible - missing.size,
