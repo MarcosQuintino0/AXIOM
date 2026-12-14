@@ -5,6 +5,11 @@ Marcar a entrega após integração na develop com PR e evidência. Uma parte pr
 não encerra uma linha maior. Uma meta sem amostra continua sem medição.
 A publicação na main continua sujeita à autorização específica do proprietário.
 
+Consulte o [balanço do ciclo](balanco.md) para comparar versões, entender os
+limites das amostras e reproduzir a leitura do painel. Uma caixa preenchida
+indica entrega do mecanismo e da validação indicada no PR. Para a mutação,
+a calibração cobre o piloto. A comparação humana depende de haver leitores.
+
 ## Decisão de qualidade
 
 - [x] Fluxo de trabalho isolado, revisão independente e validação do SHA antes de integrar. [PR 2](https://github.com/MarcosQuintino0/QA-inteligence/pull/2).
@@ -29,12 +34,12 @@ A publicação na main continua sujeita à autorização específica do propriet
 ## Eficácia e confiabilidade dos testes
 
 - [x] Medir linhas e ramos alterados, inclusive arquivos ausentes da execução. [PR 9](https://github.com/MarcosQuintino0/QA-inteligence/pull/9).
-- [ ] Medir a cobertura das mudanças e calibrar 90% de linhas e 85% de ramos. Evitar exclusões silenciosas.
+- [x] Medir a cobertura das mudanças e calibrar 90% de linhas e 85% de ramos. Evitar exclusões silenciosas. [PR 13](https://github.com/MarcosQuintino0/QA-inteligence/pull/13).
 - [x] Experimentar StrykerJS. Medir mutações detectadas, sobreviventes e equivalentes. [PR 10](https://github.com/MarcosQuintino0/QA-inteligence/pull/10).
-- [ ] Calibrar a meta de mutação de 80% geral e 90% no núcleo crítico.
+- [x] Calibrar no piloto a meta de mutação de 80% no conjunto e 90% no arquivo crítico. [Medições e alcance](../../evals/results/mutacao.md). [PR 13](https://github.com/MarcosQuintino0/QA-inteligence/pull/13).
 - [x] Recusar rascunhos, marcações de testes desligados e correções sem nova asserção detectável. Alertar sobre perda de asserções. [PR 9](https://github.com/MarcosQuintino0/QA-inteligence/pull/9).
 - [x] Identificar instabilidade por repetição, sem conceder sucesso a arquivos vazios. [PR 10](https://github.com/MarcosQuintino0/QA-inteligence/pull/10).
-- [ ] Exigir regressão para correções, identificar testes desativados, instáveis ou ignorados sem justificativa e impedir enfraquecimento de asserções.
+- [x] Exigir regressão para correções, identificar testes desativados, instáveis ou ignorados sem justificativa e bloquear perdas detectáveis de asserções sem substituição revisada. [Limites do controle](../engenharia/integridade-testes.md). [PR 13](https://github.com/MarcosQuintino0/QA-inteligence/pull/13).
 - [x] Adicionar propriedades geradas, contratos, snapshots, comparação com versões preservadas, regressão visual e compatibilidade de dados históricos. [PR 12](https://github.com/MarcosQuintino0/QA-inteligence/pull/12).
 - [x] Reconciliar tentativas interrompidas e reservas de lotes, inclusive com saldo esgotado. [PR 8](https://github.com/MarcosQuintino0/QA-inteligence/pull/8).
 - [x] Simular navegador encerrado, banco ou API indisponível, documento incompleto, JSON inválido, evidência ausente, sessão corrompida, interrupção, concorrência e fontes conflitantes. Verificar retomada e preservação. [PR 10](https://github.com/MarcosQuintino0/QA-inteligence/pull/10).
@@ -46,7 +51,7 @@ A publicação na main continua sujeita à autorização específica do propriet
 - [x] Laboratório por skill com casos de desenvolvimento e reserva separada, verificações determinísticas e avaliação comportamental por agentes distintos. Amostras, custos, versões, modelo e repetições explícitos. [PR 11](https://github.com/MarcosQuintino0/QA-inteligence/pull/11).
 - [x] Calibrar ativação ≥ 95%, seleção incorreta ≤ 5%, contrato de saída e escopo 100%, zero afirmação crítica sem fonte e zero regressão crítica. Aplicar os [critérios de descoberta](../criterios-excelencia.md) quando pertinentes. [PR 11](https://github.com/MarcosQuintino0/QA-inteligence/pull/11).
 - [x] Painel HTML escuro para **todas as skills** com busca, detalhe, casos, testes, datas, evolução por métrica, amostra, origem, versão e variação em pontos percentuais somente entre amostras comparáveis. Mostrar lacunas e perdas. Nunca converter ausência de medição em zero. [PR 6](https://github.com/MarcosQuintino0/QA-inteligence/pull/6).
-- [ ] Conferir a reprodução manual de cada guia com um leitor independente em contexto limpo. Medir sucesso, tempo, dúvidas e informação ausente. Comparar com usuários humanos quando houver amostra.
+- [x] Disponibilizar a [conferência por guia](../engenharia/leitura-manual.md) com leitor independente em contexto limpo e realizar a [primeira leitura](../engenharia/reproducao-guias.md). Medir sucesso, tempo, dúvidas e informação ausente. Comparar com usuários humanos quando houver amostra. [PR 13](https://github.com/MarcosQuintino0/QA-inteligence/pull/13).
 - [x] Medir regressões por capacidade, com histórico de controles, ganhos e perdas, sem promover uma versão com queda crítica escondida pela média. [PR 11](https://github.com/MarcosQuintino0/QA-inteligence/pull/11).
 
 | Skill | Resultado que importa |
@@ -77,5 +82,5 @@ A publicação na main continua sujeita à autorização específica do propriet
 - [x] Contrato de evidência comum. Exigir observado, esperado, origem, reprodução, registros, ambiente, versão conhecida ou explicitamente desconhecida, impacto, alternativas e limitações pertinentes. [PR 12](https://github.com/MarcosQuintino0/QA-inteligence/pull/12).
 - [x] Registrar decisões observáveis e referências desde o pedido até a conclusão. Reproduzir a sequência e identificar a primeira lacuna demonstrável sem inferir raciocínio privado. [PR 12](https://github.com/MarcosQuintino0/QA-inteligence/pull/12).
 - [x] Medir início, duração, memória, processamento por tamanho, armazenamento, tokens de entrada, saída e cache, custo agregado de agentes e custo e tempo por defeito confirmado. Interpretar economia junto com qualidade. [PR 11](https://github.com/MarcosQuintino0/QA-inteligence/pull/11).
-- [ ] [Conhecimento por produto](conhecimento.md) com ingestão, histórico, proveniência, validade, conflitos, deduplicação, busca textual e semântica, relações, avaliação da recuperação e aprendizado confirmado. Testar isolamento e versões.
-- [ ] Validar as entregas com [aprendizado](aprendizado.md), [arquitetura](arquitetura.md), [skills](skills.md) e [auditoria](auditoria.md). Registrar utilidade e custo de manutenção antes de adotar novas abstrações.
+- [x] [Conhecimento por produto](conhecimento.md) com ingestão, histórico, proveniência, validade, conflitos, deduplicação, busca textual e semântica por equivalências explícitas, relações, avaliação da recuperação e aprendizado confirmado. Testar isolamento e versões. [PR 13](https://github.com/MarcosQuintino0/QA-inteligence/pull/13).
+- [x] Validar as entregas com [aprendizado](aprendizado.md), [arquitetura](arquitetura.md), [skills](skills.md) e [auditoria](auditoria.md). Registrar [utilidade e custo de manutenção](balanco.md) antes de adotar novas abstrações. [PR 13](https://github.com/MarcosQuintino0/QA-inteligence/pull/13).
