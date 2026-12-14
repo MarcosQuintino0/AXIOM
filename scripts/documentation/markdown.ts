@@ -89,6 +89,7 @@ function cliInvocation(line: string) {
   if (parts[0] === 'actions') return parts
   if (parts[0] === 'qa') return parts.slice(1)
   if (parts[0] === 'node' && parts[1]?.replace(/^\.\//, '') === 'src/cli.mjs') return parts.slice(2)
+  if (parts.slice(0, 5).join(' ') === 'npm run --silent qa --') return parts.slice(5)
   if (parts.slice(0, 4).join(' ') === 'npm run qa --') return parts.slice(4)
   return []
 }
@@ -110,7 +111,7 @@ function checkInvocation(args: string[], contracts: Contracts) {
 
 function checkCommands(text: string, contracts: Contracts) {
   const issues: string[] = []
-  for (const match of text.matchAll(/\bnpm\s+run\s+([a-zA-Z0-9:_-]+)/g)) {
+  for (const match of text.matchAll(/\bnpm\s+run\s+(?:--silent\s+)?([a-zA-Z0-9:_-]+)/g)) {
     if (!Object.hasOwn(contracts.manifest.scripts, match[1] ?? ''))
       issues.push('Unknown npm script: ' + match[1])
   }
