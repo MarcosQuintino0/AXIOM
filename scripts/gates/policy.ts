@@ -66,6 +66,20 @@ const rules: Gate[] = [
     level: 'blocker',
   },
   {
+    command: 'tools:check',
+    title: 'Catálogo de ferramentas',
+    action: 'Confira os vínculos entre as ferramentas, contratos e skills.',
+    phase: 'static',
+    level: 'blocker',
+  },
+  {
+    command: 'docs:check',
+    title: 'Referência executável',
+    action: 'Corrija os links e exemplos. Gere a referência com docs:generate.',
+    phase: 'static',
+    level: 'blocker',
+  },
+  {
     command: 'lint:integrity',
     title: 'Integridade dos testes e componentes',
     action: 'Conclua modelos incompletos e restaure testes desativados.',
