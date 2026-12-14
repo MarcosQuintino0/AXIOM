@@ -1,0 +1,37 @@
+# Base de conhecimento por produto
+
+[Voltar ao índice](README.md) · [Arquitetura](arquitetura.md)
+
+> Conheça este sistema a partir dos repositórios e documentos indicados. Nas próximas investigações, mostre as regras aplicáveis, as mudanças recentes e o que ainda está em dúvida.
+
+A ideia é reaproveitar o que um analista experiente saberia perguntar. O sistema deveria conseguir explicar **como sabe**, **para qual versão** e **com quais limitações**.
+
+## Fontes e interpretação
+
+| Material autorizado | O que pode ensinar | Cuidado ao interpretar |
+|---|---|---|
+| Código, contratos de API e metadados permitidos | Localização de comportamentos, entidades, efeitos e dependências | O comportamento implementado pode conter o defeito |
+| Manuais, especificações e Confluence | Regra prevista, exceções e exemplos | A página pode se referir a outra versão ou unidade |
+| Chamados do Zoho e critérios de aceite | Intenção, decisões e mudanças solicitadas | Solicitação, decisão aprovada e entrega são eventos diferentes |
+| Commits e notas de versão | Quando e por que um comportamento mudou | Um commit ou rascunho não comprova que uma versão foi disponibilizada |
+| Testes e evidências de QA | O que foi observado, verificado, refutado ou corrigido | Um teste aprovado pode deixar parte da regra sem verificação |
+
+Já existem [fontes declaradas e consulta de chamado específico](../context.md), [grafo, regras e histórico](../inteligencia.md). O adaptador Zoho foi exercitado com respostas simuladas. A coleta histórica do Zoho e a leitura do Confluence são ideias em aberto. A consulta às fontes respeita o acesso da missão, com os arquivos do produto em somente leitura.
+
+## Capacidades desejadas
+
+- [ ] **KB-01 · Conhecer o produto.** A ideia de `qa-onboarding` reúne inventário de fontes, módulos, jornadas, termos equivalentes, regras e histórico. O resultado mostraria o que foi lido, o que ficou de fora e o que exige decisão de negócio.
+- [ ] **KB-02 · Consulta híbrida.** Combinar palavras exatas, relações do grafo, regras estruturadas, memória temporal e histórico experimental. RAG significa recuperar referências relevantes para fundamentar a resposta da IA. Busca semântica poderia relacionar “desfazer pagamento” e “estorno”. SQLite, FTS5, relações em tabelas e vetores locais são alternativas em discussão. O benefício de embeddings e o custo de manutenção ainda são desconhecidos.
+- [ ] **KB-03 · Contexto sob medida.** Diante de uma tarefa, recuperar regras aplicáveis, efeitos indiretos, defeitos relacionados, testes existentes e lacunas. Oferecer resumos com referências que o agente possa aprofundar sem carregar todos os documentos. Informar o que o orçamento deixou de fora.
+- [ ] **KB-04 · Histórico e sincronização.** Reaproveitar o conteúdo inalterado e reavaliar relações dependentes quando uma fonte mudar. Distinguir remoção, indisponibilidade e revogação de acesso. Uma atualização incompleta preservaria a última revisão íntegra e mostraria a defasagem. Restrições de acesso prevalecem sobre qualquer revisão preservada, inclusive nos conteúdos derivados.
+- [ ] **KB-05 · Conhecimento verificável.** Uma afirmação pode ser documentada, observada, inferida, confirmada, contraditória, desatualizada ou refutada. Manter origem e validade separadas da conclusão da revisão. Uma evidência revogada deixa de sustentar consultas futuras.
+- [ ] **KB-06 · Mapa navegável do produto.** Relacionar funcionalidades, entidades, fluxos, regras, chamados, commits, releases, defeitos e testes. Mostrar também áreas pouco conhecidas, documentação ausente e versões possivelmente afetadas por um defeito anterior.
+- [ ] **KB-07 · Documentação viva.** Responder perguntas funcionais com fontes e exemplos, destacar conflitos que mudam o resultado esperado e preservar a decisão do especialista com sua vigência.
+
+## Exemplo de uma regra que mudou
+
+Uma página antiga indica comissão de 5% sobre o valor bruto. O código usa 4% sobre o valor líquido. Um chamado solicita 4% e uma nota de versão menciona a alteração. Ainda precisamos saber se a nota foi publicada, a qual versão se aplica e se a regra vale para a categoria de vendedor testada.
+
+Uma ficha útil guardaria o produto, assunto, condição, exceção, fórmula quando conhecida, unidade, versão dos componentes, vigência, trecho original, origem, revisão e evidências. Datas de solicitação, implementação, publicação e início de vigência podem divergir. Se faltar uma decisão, a pergunta ao especialista poderia ser “Em vendas anteriores ao fechamento, qual percentual vale para esta categoria?”.
+
+O agente poderia então comparar a comissão de uma venda antes e depois do fechamento. Até resolver o conflito, a diferença é uma observação. O [parecer independente](../ciclo.md) continua sendo necessário para confirmar um defeito.
