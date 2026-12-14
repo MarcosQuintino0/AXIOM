@@ -69,7 +69,9 @@
     "docs:generate": "npm run build && tsx scripts/check-documentation.ts --write",
     "tools": "tsx scripts/tools.ts",
     "tools:check": "tsx scripts/tools.ts validate",
-    "test:stability": "npm run build && tsx scripts/stability/run.ts"
+    "test:stability": "npm run build && tsx scripts/stability/run.ts",
+    "measure": "tsx scripts/measure.ts",
+    "skills:lab": "tsx scripts/skills-lab.ts"
   },
   "dependencies": {
     "playwright": "1.66.0"

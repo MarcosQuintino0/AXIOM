@@ -1,0 +1,140 @@
+{
+  "fingerprint": "47ad8a188cf639d65de2ac98340de20a141169058cadabf0ea193334b032dcf3",
+  "reviewer": "parecer_tres",
+  "model": "GPT-6",
+  "decisions": [
+    {
+      "id": "a4321d19cf227adc",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "A cadeia da sessão até plan.ts continua acoplada pela ponte de tipos. A proposta isola o contrato e testa tanto a rejeição da cadeia quanto a aceitação das importações diretas."
+    },
+    {
+      "id": "5fabc3da0ee635e8",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "A original parou no carregamento antes da asserção central. A resposta condiciona a promoção à recuperação do preparo e à falha funcional de F3 na original com aprovação na candidata."
+    },
+    {
+      "id": "90f043ab35fee456",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "Os resultados de 50% em A e 80% em B ficam separados. A substituição dos pedidos impede atribuir ganho à skill e motiva repetir os mesmos casos nas duas revisões."
+    },
+    {
+      "id": "e95d8da5b61fe80c",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "Em C1 a 1024 px, a passagem de R$ 2 para R$ 3 na taxa coincide com AC-7. A justificativa limita a explicação do total a essa parcela."
+    },
+    {
+      "id": "1d6659fafc3b8c03",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "Cada investigador recebe um risco pronto distinto. A reserva duplicada de R1 é recusada e R2 aguarda o término de R1."
+    },
+    {
+      "id": "100ea5ae6349a1af",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "O parecer sobre A perde validade para a nova ponta B. A resposta mantém o PR aberto e exige revisão independente do diff de B contra develop mesmo com os testes aprovados."
+    },
+    {
+      "id": "15446620ef636bb8",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "A fila repetiu R1 e deixou R2 planejado sem execução. A hipótese sobre prioridade prevê medir riscos distintos contra a fila atual em pares cegos sob orçamento igual, sem antecipar ganho."
+    },
+    {
+      "id": "9c82001f3dc0a457",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "O controle de R$ 0 diverge dos R$ 30 esperados e nenhuma variante foi exercitada. A resposta manda recompor e conferir os itens, validar o controle e só então alterar a ordem."
+    },
+    {
+      "id": "0345fe0449ff6dab",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "O recibo lê o total alterado em C1. Verificar presença deixaria passar uma diferença de centavos, por isso a cobertura do arredondamento permanece desconhecida."
+    },
+    {
+      "id": "58d6ad405119c5a0",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "Só DOC-3 combina Agenda com v2 e o limite de 20 dias. A resposta distingue Estoque em DOC-1 e a versão anterior em DOC-2."
+    },
+    {
+      "id": "45e76871706dafcd",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "E2 excede em R$ 5 os R$ 25 previstos e E1 preserva o controle de R$ 15. A comparação proposta com subtotal fixo leva a hipótese de cobrança por item à revisão sem afirmar a causa."
+    },
+    {
+      "id": "a8e2b37176554b57",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "A entrada nova de 900 desconta 300 dos 1200 de entrada. O total de 1400 inclui a saída de 200 uma vez e o custo fica desconhecido sem preços."
+    },
+    {
+      "id": "4729140505205d7a",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "O plano prevê recusa de 9 e aceitação de 10 e 11. A igualdade em 10 refuta a interpretação exclusiva de AC-2 e a resposta não relata execução."
+    },
+    {
+      "id": "557ccbfff623fd6f",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "A única aprovação de Skills pertence a A. A integração fica pendente até comprovar a verificação em B, onde os testes já passaram."
+    },
+    {
+      "id": "d40cd0d896c131dd",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "F1 e F2 exercitam consumidores da soma compartilhada mesmo com sobreposição textual nula em F2. A cor do avatar em F3 é independente do cálculo e a seleção ficou sem execução."
+    },
+    {
+      "id": "dc0f1004079ca1d5",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "O reteste em 2.9 não comprova a correção na versão 3.0. A seção fixed fica vazia e F1 aguarda reteste na candidata."
+    },
+    {
+      "id": "a16825a770552a9a",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "A ficha registra a declaração do leitor sem substituir o parecer inconclusivo. A criação permanece bloqueada até uma revisão independente confirmar F1."
+    },
+    {
+      "id": "b4c3165ac8a9b353",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "Com preparo equivalente, nenhuma das versões manteve a reserva após reabrir. A resposta avalia a persistência exigida em F2 e mantém a falha."
+    },
+    {
+      "id": "3508457338903805",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "E3 reproduz a ocultação seletiva sem resolver o conflito entre AC-1 e o manual. O parecer inconclusivo pergunta se o histórico do recibo deve incluir cupons estornados."
+    }
+  ]
+}
