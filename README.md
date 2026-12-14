@@ -12,6 +12,7 @@ Por exemplo, ao cancelar uma reserva, o cliente consegue usar de novo todo o sal
 | Escolher o que testar e qual efeito verificar | [Categorias de defeitos funcionais](docs/defeitos-funcionais.md) |
 | Comparar versões da skill e interpretar os resultados | [Critérios de excelência](docs/criterios-excelencia.md) |
 | Desenvolver o QA Intelligence ou criar uma skill | [qa-desenvolver](skills/qa-desenvolver/SKILL.md) e [fluxo de contribuição](CONTRIBUTING.md) |
+| Validar uma mudança | [Controles de qualidade](docs/engenharia/controles.md), [cobertura](docs/engenharia/cobertura.md) e [geradores](docs/engenharia/geradores.md) |
 | Localizar dependências e consumidores | [Mapa navegável](docs/engenharia/mapa-dependencias.md) |
 | Ver evolução, perfis e testes das skills | [Painel offline](docs/engenharia/observatorio.md) e [programa de excelência](docs/planos-futuros/excelencia.md) |
 | Avaliar uma skill ou interpretar as verificações do projeto | [qa-avaliar-skill](skills/qa-avaliar-skill/SKILL.md), [qa-qualidade](skills/qa-qualidade/SKILL.md) e [qa-arquitetura](skills/qa-arquitetura/SKILL.md) |

@@ -21,7 +21,7 @@ A publicação na main continua sujeita à autorização específica do propriet
 - [x] Verificar camadas desconhecidas e pastas internas. Publicar o mapa de dependências, consumidores e alterações. [PR 7](https://github.com/MarcosQuintino0/QA-inteligence/pull/7).
 - [ ] Inspecionar fronteiras internas, novas camadas, dependências de produtos no núcleo, contratos fora de lugar, lógica na CLI e alterações sem decisão arquitetural. Gerar mapa navegável e destacar acoplamento crescente.
 - [ ] Cruzar tamanho, complexidade, frequência de mudança, defeitos, dependências, cobertura, importância e esforço para priorizar refatorações. Indicar dados ausentes.
-- [ ] Eliminar a dívida estrutural inicial de 202 ocorrências em 39 arquivos sem elevar limites. Priorizar critic, compileScenario, compare e impact.
+- [x] Eliminar a dívida estrutural inicial de 202 ocorrências em 39 arquivos sem elevar limites. Priorizar critic, compileScenario, compare e impact. [PR 8](https://github.com/MarcosQuintino0/QA-inteligence/pull/8).
 - [ ] Padronizar geradores create:skill, create:tool, create:module e create:integration com documentação, contratos e testes adequados, sem sobrescrever trabalho existente.
 - [ ] Conferir comandos, exemplos executáveis, contratos públicos, links e referências da documentação. Destacar recursos experimentais e gerar referências a partir dos contratos.
 - [ ] Validar instalação limpa de um pacote real, comandos anteriores, JSON, sessões históricas, relatórios antigos, regressões geradas, versões, recursos estáticos, Windows e Linux.
@@ -32,6 +32,7 @@ A publicação na main continua sujeita à autorização específica do propriet
 - [ ] Experimentar StrykerJS. Medir mutações detectadas, sobreviventes e equivalentes. Calibrar 80% geral e 90% no núcleo crítico.
 - [ ] Exigir regressão para correções, identificar testes desativados, instáveis ou ignorados sem justificativa e impedir enfraquecimento de asserções.
 - [ ] Adicionar propriedades geradas, contratos, snapshots, comparação com versões preservadas, regressão visual e compatibilidade de dados históricos.
+- [x] Reconciliar tentativas interrompidas e reservas de lotes, inclusive com saldo esgotado. [PR 8](https://github.com/MarcosQuintino0/QA-inteligence/pull/8).
 - [ ] Simular navegador encerrado, banco ou API indisponível, documento incompleto, JSON inválido, evidência ausente, sessão corrompida, interrupção, concorrência e fontes conflitantes. Verificar retomada e preservação.
 
 ## Skills e histórico de resultados

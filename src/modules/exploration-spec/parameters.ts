@@ -24,12 +24,10 @@ export function canonical(value: unknown): unknown {
 }
 
 function validateUrl(value: unknown, origin: URL) {
-  let url: URL | undefined
-  try {
-    if (typeof value === 'string' && value.length) url = new URL(value, origin)
-  } catch {
-    /* Report the scoped error below. */
-  }
+  const url =
+    typeof value === 'string' && value.length && URL.canParse(value, origin)
+      ? new URL(value, origin)
+      : undefined
   check(
     url &&
       url.protocol === origin.protocol &&
