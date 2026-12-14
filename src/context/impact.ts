@@ -1,9 +1,7 @@
-import { createHash } from 'node:crypto'
 import { realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 
 import type {
-  Confidence,
   EvidenceGap,
   FileChange,
   FileKind,
@@ -12,26 +10,28 @@ import type {
   Relevance,
   RepositoryEvidence,
   RepositorySpec,
-  SourceSignal,
-  SourceVersion,
 } from './evidence-types.js'
 import { gitEvidence } from './git.js'
+import { fact, hash, key, limits } from './impact/evidence.js'
+import { associateSignals, changePaths, graph, type ImpactNetwork } from './impact/graph.js'
 import { buildImpactRisks } from './impact-risks.js'
-import { analyzeLines, importCandidates } from './impact-signals.js'
-import type {
-  EdgeKind,
-  ImpactEdge,
-  ImpactEvidence,
-  ImpactFile,
-  ImpactNode,
-  ImpactPath,
-  NodeKind,
-  NodeProperties,
-  Snapshot,
-  SnapshotLine,
-} from './impact-types.js'
+import type { ImpactChange, ImpactFile, Snapshot, SnapshotLine } from './impact-types.js'
 import { boundedText, redact, safeLabel, safeRelative, scopedPath } from './safety.js'
 import { isTest, words } from './sources.js'
+
+export type { ImpactNetwork } from './impact/graph.js'
+export type {
+  Coverage,
+  EvidenceKey,
+  ImpactChange,
+  ImpactChangeWithCoverage,
+  ImpactEdge,
+  ImpactEvidence,
+  ImpactNode,
+  ImpactPath,
+  SignalsByFile,
+  Snapshot,
+} from './impact-types.js'
 
 function firstCriteria(input: unknown): unknown[] {
   if (!Array.isArray(input)) return []
@@ -43,49 +43,7 @@ interface ImpactOptions {
   root?: string
   mission?: MissionSources
 }
-export type {
-  ImpactEdge,
-  ImpactEvidence,
-  ImpactNode,
-  ImpactPath,
-  Snapshot,
-} from './impact-types.js'
 
-export interface Coverage {
-  status: 'unknown'
-  tests: string[]
-}
-
-export type EvidenceKey = (kind: string, ...parts: unknown[]) => string
-export type SignalsByFile = Map<string | undefined, (SourceSignal & { evidence: ImpactEvidence })[]>
-export type ImpactNetwork = ReturnType<typeof graph>
-export type ImpactChange = ReturnType<typeof diagnostics> & {
-  id: string
-  nodeId: string | undefined
-  repositoryPath: string | undefined
-  commits: { base: string | undefined; head: string | undefined }
-}
-export type ImpactChangeWithCoverage = ImpactChange & { coverage: Coverage; symbols: string[] }
-
-const limits = {
-  sources: 80,
-  bytesPerSource: 256 * 1024,
-  linesPerSource: 12_000,
-  lineLength: 4000,
-  signalsPerSnapshot: 120,
-  nodes: 320,
-  edges: 640,
-  pathDepth: 8,
-  pathsPerChange: 50,
-}
-const hash = (value: string) => createHash('sha256').update(value).digest('hex')
-const key: EvidenceKey = (kind, ...parts) => `${kind}-${hash(JSON.stringify(parts)).slice(0, 20)}`
-const fact = (
-  source: string,
-  line: number,
-  version: SourceVersion,
-  text: string,
-): ImpactEvidence => ({ source, line, version, text: safeLabel(text.trim(), 160) })
 const isWithin = (root: string, source: string) => root === '.' || source.startsWith(`${root}/`)
 const compare = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0)
 
@@ -95,7 +53,7 @@ function selectedRepositories(
 ): RepositorySpec[] {
   if (!Array.isArray(entries)) return []
   if (entries.length > 4) gaps.push({ code: 'repository-limit' })
-  const seen = new Set()
+  const seen = new Set<string>()
   const repositories: readonly RepositorySpec[] = entries
   return repositories.slice(0, 4).filter((entry: RepositorySpec) => {
     const relative = safeRelative(entry?.path, { dot: true })
@@ -137,7 +95,7 @@ function explicitSources(mission: MissionSources, gaps: EvidenceGap[]) {
 
 function patchLines(hunks: PatchHunk[], version: 'base' | 'head') {
   const lines: SnapshotLine[] = []
-  const seen = new Set()
+  const seen = new Set<number>()
   const include = version === 'base' ? '-' : '+'
   for (const hunk of hunks) {
     let line = version === 'base' ? hunk.oldStart : hunk.newStart
@@ -183,179 +141,7 @@ function diagnostics(
   }
 }
 
-function graph(gaps: EvidenceGap[]) {
-  const nodes = new Map<string, ImpactNode>()
-  const edges = new Map<string, ImpactEdge>()
-  function ensureNode(
-    kind: NodeKind,
-    identity: unknown[],
-    properties: NodeProperties,
-  ): string | undefined {
-    const id = key(kind, ...identity)
-    if (!nodes.has(id)) {
-      if (nodes.size >= limits.nodes) {
-        if (!gaps.some(({ code }) => code === 'graph-node-limit'))
-          gaps.push({ code: 'graph-node-limit' })
-        return undefined
-      }
-      nodes.set(id, { id, kind, ...properties })
-    }
-    return id
-  }
-  function link(
-    from: string | undefined,
-    to: string | undefined,
-    kind: EdgeKind,
-    confidence: Confidence,
-    evidence: ImpactEvidence,
-  ) {
-    if (!from || !to || from === to) return
-    const id = key('edge', from, to, kind)
-    const edge = edges.get(id)
-    if (edge) {
-      if (
-        edge.evidence.length < 5 &&
-        !edge.evidence.some(
-          (item) =>
-            item.source === evidence.source &&
-            item.line === evidence.line &&
-            item.version === evidence.version,
-        )
-      )
-        edge.evidence.push(evidence)
-    } else if (edges.size < limits.edges) {
-      edges.set(id, { id, from, to, kind, confidence, evidence: [evidence] })
-    } else if (!gaps.some(({ code }) => code === 'graph-edge-limit')) {
-      gaps.push({ code: 'graph-edge-limit' })
-    }
-  }
-  return { nodes, edges, ensureNode, link }
-}
-
-function reachable(
-  change: ImpactChange,
-  network: ImpactNetwork,
-  outgoing: Map<string, ImpactEdge[]>,
-  gaps: EvidenceGap[],
-) {
-  if (!change.nodeId) return []
-  const pending: { target: string; edges: string[]; confidence: Confidence }[] = [
-    { target: change.nodeId, edges: [], confidence: 'observed' },
-  ]
-  const visited = new Set([change.nodeId])
-  const paths: ImpactPath[] = []
-  let clipped = false
-  for (const current of pending) {
-    for (const edge of outgoing.get(current.target) ?? []) {
-      if (visited.has(edge.to)) continue
-      if (paths.length >= limits.pathsPerChange || current.edges.length >= limits.pathDepth) {
-        clipped = true
-        continue
-      }
-      const downstream = network.nodes.get(edge.to)
-      const result: ImpactPath = {
-        change: change.id,
-        target: edge.to,
-        edges: [...current.edges, edge.id],
-        confidence: current.confidence === 'inferred' ? 'inferred' : edge.confidence,
-      }
-      if (downstream?.kind === 'test') result.coverage = 'unknown'
-      paths.push(result)
-      pending.push(result)
-      visited.add(edge.to)
-    }
-  }
-  if (clipped) gaps.push({ code: 'impact-path-limit', source: change.source })
-  return paths
-}
-
-function associateSignals(
-  snapshots: Snapshot[],
-  files: Map<string, ImpactFile>,
-  network: ImpactNetwork,
-  gaps: EvidenceGap[],
-) {
-  const { ensureNode, link } = network
-  const evidenceByFile: SignalsByFile = new Map()
-  for (const { file, lines, version } of snapshots) {
-    const { source, kind, repositoryPath, id } = file
-    let signals = 0
-    analyzeLines(lines, source, kind, (signal) => {
-      if (signals++ >= limits.signalsPerSnapshot) return
-      const { type, value, role, line, text, edited, startLine, endLine } = signal
-      const evidence = {
-        ...fact(source, line, version, text),
-        ...(startLine && endLine !== undefined ? { startLine, endLine } : {}),
-      }
-      if (edited && type !== 'import') {
-        const collected = evidenceByFile.get(id) ?? []
-        collected.push({ ...signal, evidence })
-        evidenceByFile.set(id, collected)
-      }
-      if (type === 'import') {
-        const candidates = [...new Set(importCandidates(value, source, repositoryPath))].filter(
-          (candidate) =>
-            candidate !== source && safeRelative(candidate) === candidate && files.has(candidate),
-        )
-        if (candidates.length === 1 && candidates[0]) {
-          const target = files.get(candidates[0])
-          link(target?.id, id, kind === 'test' ? 'tested-by' : 'imported-by', 'inferred', evidence)
-        } else if (candidates.length > 1)
-          gaps.push({ code: 'ambiguous-local-import', source, line })
-      }
-      if (type === 'symbol') {
-        const symbol = ensureNode('symbol', [source, value], {
-          label: value,
-          source,
-          repository: file.repository,
-        })
-        link(id, symbol, 'declares-symbol', 'observed', evidence)
-      }
-      if (type === 'endpoint') {
-        const endpoint = ensureNode('endpoint', [value], { label: value })
-        if (role === 'provider') link(id, endpoint, 'declares-endpoint', 'observed', evidence)
-        if (role === 'consumer')
-          link(
-            endpoint,
-            id,
-            kind === 'test' ? 'endpoint-tested-by' : 'endpoint-consumed-by',
-            'inferred',
-            evidence,
-          )
-        if (role === 'document') link(endpoint, id, 'endpoint-documented-by', 'inferred', evidence)
-      }
-      if (type === 'table') {
-        const table = ensureNode('table', [value], { label: value })
-        if (role === 'schema') link(id, table, 'declares-table', 'observed', evidence)
-        if (role === 'write') link(id, table, 'writes-table', 'inferred', evidence)
-        if (role !== 'schema')
-          link(
-            table,
-            id,
-            role === 'write' ? 'table-written-by' : 'table-read-by',
-            'inferred',
-            evidence,
-          )
-      }
-    })
-    if (signals > limits.signalsPerSnapshot)
-      gaps.push({ code: 'source-signal-limit', source, version })
-  }
-  return evidenceByFile
-}
-
-/** Map observed changes and inferred downstream impact within an explicit mission scope. */
-export async function impact({ root, mission }: ImpactOptions = {}, query?: unknown) {
-  if (!mission || (mission.mode !== 'ticket' && mission.mode !== 'explore'))
-    throw new TypeError('mission.mode must be ticket or explore')
-  if (typeof root !== 'string' || !path.isAbsolute(root))
-    throw new TypeError('root must be an absolute directory')
-  const workspace = await realpath(root)
-  if (!(await stat(workspace)).isDirectory())
-    throw new TypeError('root must be an absolute directory')
-  const gaps: EvidenceGap[] = []
-  const repositories = selectedRepositories(mission.repositories, gaps)
-  const scope = explicitSources(mission, gaps)
+function impactRelevance(mission: MissionSources, query: unknown): Relevance {
   const terms = new Set(
     words(
       [
@@ -369,16 +155,17 @@ export async function impact({ root, mission }: ImpactOptions = {}, query?: unkn
         .join(' '),
     ).slice(0, 150),
   )
-  const relevance = (input: string) => new Set(words(input).filter((word) => terms.has(word))).size
-  const { changes: diffs, provenance } = await gitEvidence(workspace, repositories, relevance, gaps)
-  if (!provenance.length) gaps.push({ code: 'git-evidence-missing' })
-  else if (!diffs.length) gaps.push({ code: 'git-no-visible-changes' })
-  if (!scope.size) gaps.push({ code: 'explicit-sources-missing' })
+  return (input: string) => new Set(words(input).filter((word) => terms.has(word))).size
+}
 
-  const network = graph(gaps)
+function sourceIndex(
+  scope: Map<string, FileKind>,
+  provenance: RepositoryEvidence[],
+  network: ImpactNetwork,
+  gaps: EvidenceGap[],
+) {
   const files = new Map<string, ImpactFile>()
   const snapshots: Snapshot[] = []
-  const sourceProvenance = []
   const repositoryPaths = provenance
     .slice()
     .sort((left, right) => right.path.length - left.path.length)
@@ -392,7 +179,18 @@ export async function impact({ root, mission }: ImpactOptions = {}, query?: unkn
     files.set(source, file)
     return file
   }
-  const observedChanges = diffs.map((diff): ImpactChange => {
+
+  return { ensureFile, repositoryPaths, files, snapshots, gaps }
+}
+
+type SourceIndex = ReturnType<typeof sourceIndex>
+
+function observeChanges(
+  diffs: FileChange[],
+  { repositoryPaths, ensureFile, snapshots, gaps }: SourceIndex,
+  relevance: Relevance,
+) {
+  return diffs.map((diff): ImpactChange => {
     const repo = repositoryPaths.find(
       ({ path, repository }) => repository === diff.repository && isWithin(path, diff.source),
     )
@@ -413,6 +211,14 @@ export async function impact({ root, mission }: ImpactOptions = {}, query?: unkn
       commits: { base: repo?.base, head: repo?.head },
     }
   })
+}
+
+async function workspaceSnapshots(
+  workspace: string,
+  scope: Map<string, FileKind>,
+  { repositoryPaths, ensureFile, snapshots, gaps }: SourceIndex,
+) {
+  const sourceProvenance = []
   for (const source of scope.keys()) {
     try {
       const raw = await boundedText(await scopedPath(workspace, source), limits.bytesPerSource)
@@ -448,30 +254,37 @@ export async function impact({ root, mission }: ImpactOptions = {}, query?: unkn
       gaps.push({ code: 'source-unavailable', source })
     }
   }
+
+  return sourceProvenance
+}
+
+/** Map observed changes and inferred downstream impact within an explicit mission scope. */
+export async function impact({ root, mission }: ImpactOptions = {}, query?: unknown) {
+  if (!mission || (mission.mode !== 'ticket' && mission.mode !== 'explore'))
+    throw new TypeError('mission.mode must be ticket or explore')
+  if (typeof root !== 'string' || !path.isAbsolute(root))
+    throw new TypeError('root must be an absolute directory')
+  const workspace = await realpath(root)
+  if (!(await stat(workspace)).isDirectory())
+    throw new TypeError('root must be an absolute directory')
+  const gaps: EvidenceGap[] = []
+  const repositories = selectedRepositories(mission.repositories, gaps)
+  const scope = explicitSources(mission, gaps)
+
+  const relevance = impactRelevance(mission, query)
+  const { changes: diffs, provenance } = await gitEvidence(workspace, repositories, relevance, gaps)
+  if (!provenance.length) gaps.push({ code: 'git-evidence-missing' })
+  else if (!diffs.length) gaps.push({ code: 'git-no-visible-changes' })
+  if (!scope.size) gaps.push({ code: 'explicit-sources-missing' })
+
+  const network = graph(gaps)
+
+  const index = sourceIndex(scope, provenance, network, gaps)
+  const observedChanges = observeChanges(diffs, index, relevance)
+  const sourceProvenance = await workspaceSnapshots(workspace, scope, index)
+  const { files, snapshots } = index
   const signals = associateSignals(snapshots, files, network, gaps)
-  const outgoing = new Map<string, ImpactEdge[]>()
-  for (const edge of network.edges.values()) {
-    const children = outgoing.get(edge.from) ?? []
-    children.push(edge)
-    outgoing.set(edge.from, children)
-  }
-  const impactPaths: ImpactPath[] = []
-  const changes = observedChanges.map((change): ImpactChangeWithCoverage => {
-    const paths = reachable(change, network, outgoing, gaps)
-    impactPaths.push(...paths)
-    const tests = paths
-      .filter(({ target }) => network.nodes.get(target)?.kind === 'test')
-      .map(({ target }) => target)
-    const symbols = [
-      ...new Set(
-        (change.nodeId ? (outgoing.get(change.nodeId) ?? []) : [])
-          .filter(({ kind }) => kind === 'declares-symbol')
-          .filter(({ evidence }) => evidence.some(({ version }) => version !== 'workspace'))
-          .map(({ to }) => to),
-      ),
-    ]
-    return { ...change, coverage: { status: 'unknown', tests }, symbols }
-  })
+  const { changes, impactPaths } = changePaths(network, observedChanges, gaps)
   const tests = [...files.values()].filter(({ kind }) => kind === 'test').map(({ id }) => id)
   if (!tests.length) gaps.push({ code: 'existing-tests-unseen' })
   const risks = buildImpactRisks(changes, network, impactPaths, signals, snapshots, relevance, key)

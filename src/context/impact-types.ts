@@ -1,4 +1,11 @@
-import type { Confidence, FileKind, SourceLine, SourceVersion } from './evidence-types.js'
+import type {
+  Confidence,
+  FileChange,
+  FileKind,
+  SourceLine,
+  SourceSignal,
+  SourceVersion,
+} from './evidence-types.js'
 export type NodeKind = FileKind | 'symbol' | 'endpoint' | 'table'
 export type EdgeKind =
   | 'tested-by'
@@ -65,3 +72,20 @@ export interface ImpactPath {
   confidence: Confidence
   coverage?: 'unknown'
 }
+
+export interface Coverage {
+  status: 'unknown'
+  tests: string[]
+}
+
+export type EvidenceKey = (kind: string, ...parts: unknown[]) => string
+export type SignalsByFile = Map<string | undefined, (SourceSignal & { evidence: ImpactEvidence })[]>
+export type ImpactChange = Pick<FileChange, 'source' | 'repository' | 'status' | 'layer'> & {
+  lineCounts: { addedObserved: number; removedObserved: number }
+  evidence: ImpactEvidence[]
+  id: string
+  nodeId: string | undefined
+  repositoryPath: string | undefined
+  commits: { base: string | undefined; head: string | undefined }
+}
+export type ImpactChangeWithCoverage = ImpactChange & { coverage: Coverage; symbols: string[] }

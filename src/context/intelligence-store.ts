@@ -81,6 +81,19 @@ export async function openIntelligenceStore(
   }
 }
 
+function predecessorOf(
+  latest: { revision?: unknown; predecessor?: unknown } | undefined,
+  revision: string,
+) {
+  const candidate = latest?.revision === revision ? latest.predecessor : latest?.revision
+  return typeof candidate === 'string' ? candidate : null
+}
+
+function previousRevision(data: unknown, predecessor: string | null): PreviousRevision | null {
+  const graph = typeof data === 'string' ? readKnowledgeGraph(JSON.parse(data)) : null
+  return graph && predecessor ? { revision: predecessor, graph } : null
+}
+
 function store(db: DatabaseSync) {
   const cached = db.prepare('SELECT data FROM cache WHERE id = ?')
   const cacheInsert = db.prepare('INSERT OR IGNORE INTO cache VALUES (?, ?)')
@@ -111,17 +124,13 @@ function store(db: DatabaseSync) {
       db.exec('BEGIN IMMEDIATE')
       try {
         const latest = head.get(scope)
-        const predecessorValue =
-          latest?.revision === revision ? latest.predecessor : latest?.revision
-        const predecessor = typeof predecessorValue === 'string' ? predecessorValue : null
+        const predecessor = predecessorOf(latest, revision)
         insert.run(scope, revision, encoded)
         if (typeof latest?.collected !== 'number' || latest.collected <= collected)
           advance.run(scope, revision, predecessor, collected)
         const previous = predecessor ? snapshot.get(scope, predecessor) : null
         db.exec('COMMIT')
-        const previousGraph =
-          typeof previous?.data === 'string' ? readKnowledgeGraph(JSON.parse(previous.data)) : null
-        return previousGraph && predecessor ? { revision: predecessor, graph: previousGraph } : null
+        return previousRevision(previous?.data, predecessor)
       } catch (error) {
         if (db.isTransaction) db.exec('ROLLBACK')
         throw error
@@ -131,6 +140,24 @@ function store(db: DatabaseSync) {
       db.close()
     },
   }
+}
+
+function readCachedEntry<T>(
+  index: IntelligenceStore,
+  key: string,
+  decode: CacheDecoder<T>,
+  gaps: EvidenceGap[],
+) {
+  try {
+    const cached = index.cacheGet(key)
+    if (cached === null) return null
+    const value = decode(cached)
+    if (value !== null) return { value }
+  } catch {
+    // A malformed cache entry has the same recovery path as a cache decode failure.
+  }
+  gaps.push({ code: 'index-entry-unavailable' })
+  return null
 }
 
 /** Reuse a valid index entry or rebuild it from scoped evidence. */
@@ -143,20 +170,10 @@ export async function cachedIndex<T>(
   decode: CacheDecoder<T>,
   canPersist: (value: T) => boolean = () => true,
 ): Promise<T> {
-  if (index) {
-    try {
-      const cached = index.cacheGet(key)
-      if (cached !== null) {
-        const value = decode(cached)
-        if (value !== null) {
-          stats.reused++
-          return value
-        }
-        gaps.push({ code: 'index-entry-unavailable' })
-      }
-    } catch {
-      gaps.push({ code: 'index-entry-unavailable' })
-    }
+  const reused = index && readCachedEntry(index, key, decode, gaps)
+  if (reused) {
+    stats.reused++
+    return reused.value
   }
   const value = await build()
   stats.indexed++

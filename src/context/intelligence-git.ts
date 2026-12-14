@@ -99,7 +99,7 @@ export const inside = (root: string, file: string) => root === '.' || file.start
 export const fileInRepo = (root: string, file: string) =>
   root === '.' ? file : file.slice(root.length + 1)
 
-function changesForPatch(source: string, hunks: PatchHunk[]): PatchSummary {
+function patchSnapshots(hunks: PatchHunk[]) {
   const edits: (PatchLocation & { terms: string[] })[] = []
   const snapshots: Record<PatchSide, SourceLine[]> = { base: [], head: [] }
   for (const hunk of hunks) {
@@ -118,6 +118,11 @@ function changesForPatch(source: string, hunks: PatchHunk[]): PatchSummary {
       if (marker !== '-') update('head', added++, marker === '+')
     }
   }
+  return { snapshots, edits }
+}
+
+function changesForPatch(source: string, hunks: PatchHunk[]): PatchSummary {
+  const { snapshots, edits } = patchSnapshots(hunks)
   const signals: PatchSignal[] = []
   for (const side of ['base', 'head'] as const) {
     const lines = snapshots[side]
@@ -224,6 +229,53 @@ function decodeRange(value: unknown): GitRange | null {
   return { available: value.available, changes: value.changes, gaps: value.gaps }
 }
 
+function repositoryRequest(spec: RepositorySpec, seen: Set<string>) {
+  const relative = projectPath(spec?.path, { dot: true })
+  const key = process.platform === 'win32' ? relative?.toLowerCase() : relative
+  if (!key || !relative || seen.has(key) || !validRef(spec?.base) || !validRef(spec?.head)) {
+    return undefined
+  }
+  seen.add(key)
+  const label = text(spec.name, 80) || relative
+
+  return { relative, label, base: spec.base, head: spec.head }
+}
+
+type RepositoryRequest = NonNullable<ReturnType<typeof repositoryRequest>>
+interface IndexContext {
+  root: string
+  store: IntelligenceStore | null
+  stats: IndexStats
+  gaps: EvidenceGap[]
+}
+
+async function loadRepository(
+  { root, store, stats, gaps }: IndexContext,
+  request: RepositoryRequest,
+) {
+  const { relative, label } = request
+  const directory = await verifyGitDirectory(root, relative)
+  const [base, head] = await Promise.all([
+    resolveRef(directory, request.base),
+    resolveRef(directory, request.head),
+  ])
+  const repo = { directory, path: relative, repository: label, base, head }
+  const data = await cachedIndex(
+    store,
+    stats,
+    gaps,
+    contentId(['git', relative, label, base, head]),
+    async () => {
+      const result = await collectRange(root, repo)
+      if (!result.available) throw Error('Metadados Git indisponíveis')
+      return result
+    },
+    decodeRange,
+    (entry) => !entry.gaps.some(({ code }) => code === 'git-patch-unavailable'),
+  )
+  return { repo, data }
+}
+
 /** Index bounded Git changes for the explicitly declared repositories. */
 export async function indexGit(
   root: string,
@@ -234,38 +286,19 @@ export async function indexGit(
 ) {
   const specs: readonly RepositorySpec[] = Array.isArray(entries) ? entries : []
   if (specs.length > 4) gaps.push({ code: 'repository-limit' })
-  const seen = new Set()
+  const seen = new Set<string>()
   const repositories: IndexedRepository[] = []
   const changes: IndexedChange[] = []
   for (const spec of specs.slice(0, 4)) {
-    const relative = projectPath(spec?.path, { dot: true })
-    const key = process.platform === 'win32' ? relative?.toLowerCase() : relative
-    if (!key || !relative || seen.has(key) || !validRef(spec?.base) || !validRef(spec?.head)) {
+    const request = repositoryRequest(spec, seen)
+    if (!request) {
       gaps.push({ code: 'invalid-git-scope' })
       continue
     }
-    seen.add(key)
-    const label = text(spec.name, 80) || relative
+    const { relative, label } = request
     try {
-      const directory = await verifyGitDirectory(root, relative)
-      const [base, head] = await Promise.all([
-        resolveRef(directory, spec.base),
-        resolveRef(directory, spec.head),
-      ])
-      const repo = { directory, path: relative, repository: label, base, head }
-      const data = await cachedIndex(
-        store,
-        stats,
-        gaps,
-        contentId(['git', relative, label, base, head]),
-        async () => {
-          const result = await collectRange(root, repo)
-          if (!result.available) throw Error('Metadados Git indisponíveis')
-          return result
-        },
-        decodeRange,
-        (entry) => !entry.gaps.some(({ code }) => code === 'git-patch-unavailable'),
-      )
+      const { repo, data } = await loadRepository({ root, store, stats, gaps }, request)
+      const { base, head } = repo
       repositories.push(repo)
       gaps.push(...data.gaps)
       for (const change of data.changes)
@@ -295,6 +328,45 @@ async function candidateRange(
   return { good, bad }
 }
 
+interface HistoryContext {
+  repo: IndexedRepository
+  range: CommitEvidence['range']
+  commits: Map<string, CommitEvidence>
+  gaps: EvidenceGap[]
+}
+
+async function collectFileHistory({ repo, range, commits, gaps }: HistoryContext, source: string) {
+  try {
+    const log = await fileHistory(
+      repo.directory,
+      range.good,
+      range.bad,
+      fileInRepo(repo.path, source),
+    )
+    const rows = log.trimEnd().split('\n').filter(Boolean)
+    if (rows.length > 40) gaps.push({ code: 'commit-candidate-limit', source })
+    for (const row of rows.slice(0, 40)) {
+      const [hash, time, title] = row.split('\0')
+      if (!hash || !time || !fullHash.test(hash) || !/^\d{1,12}$/.test(time)) continue
+      const key = repo.path + ':' + hash
+      const previous = commits.get(key)
+      if (previous) previous.sources.push(source)
+      else
+        commits.set(key, {
+          commit: hash,
+          repository: repo.repository,
+          path: repo.path,
+          subject: text(title, 180),
+          time: Number(time),
+          sources: [source],
+          range,
+        })
+    }
+  } catch {
+    gaps.push({ code: 'commit-log-unavailable', source })
+  }
+}
+
 /** Collect bounded commit candidates for eligible files. */
 export async function commitsForFiles(
   repositories: IndexedRepository[],
@@ -322,37 +394,8 @@ export async function commitsForFiles(
       gaps.push({ code: 'commit-range-unavailable-or-diverged', source: repo.repository })
       continue
     }
-    for (const source of selected) {
-      try {
-        const log = await fileHistory(
-          repo.directory,
-          range.good,
-          range.bad,
-          fileInRepo(repo.path, source),
-        )
-        const rows = log.trimEnd().split('\n').filter(Boolean)
-        if (rows.length > 40) gaps.push({ code: 'commit-candidate-limit', source })
-        for (const row of rows.slice(0, 40)) {
-          const [hash, time, title] = row.split('\0')
-          if (!hash || !time || !fullHash.test(hash) || !/^\d{1,12}$/.test(time)) continue
-          const key = repo.path + ':' + hash
-          const previous = commits.get(key)
-          if (previous) previous.sources.push(source)
-          else
-            commits.set(key, {
-              commit: hash,
-              repository: repo.repository,
-              path: repo.path,
-              subject: text(title, 180),
-              time: Number(time),
-              sources: [source],
-              range,
-            })
-        }
-      } catch {
-        gaps.push({ code: 'commit-log-unavailable', source })
-      }
-    }
+    const context = { repo, range, commits, gaps }
+    for (const source of selected) await collectFileHistory(context, source)
   }
   return [...commits.values()]
 }
