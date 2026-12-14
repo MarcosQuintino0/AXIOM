@@ -24,6 +24,19 @@ apenas a mensagem de uma igualdade mantÃ©m a verificaÃ§Ã£o. Trocar
 `assert.equal(total, 220)` por `assert.ok(total)` permite o valor incorreto
 240 e gera um bloqueio. Trocar 220 por outro valor tambÃ©m exige revisÃ£o.
 
+Adicionar `await` à mesma chamada de `assert.rejects` ou `assert.doesNotReject`
+preserva a verificação. Retirá-lo ou alterar o predicado exige revisão.
+A comparação reserva as correspondências exatas antes de considerar melhorias.
+Uma chamada aguardada não substitui duas chamadas anteriores.
+
+O controle resolve o modo de igualdade pelos imports e aliases locais.
+Com `node:assert/strict`, `equal` equivale a `strictEqual`. Trocar apenas o
+import por `node:assert` perde o modo estrito em `equal`, `deepEqual`,
+`notEqual` e `notDeepEqual`. Use os métodos estritos explícitos ou mantenha
+o import estrito. A mudança inversa preserva a verificação para os mesmos
+operandos. Confira os casos de tipos diferentes na revisão, especialmente
+nas comparações negativas.
+
 Ao mover um teste, preserve seu corpo e mantenha o destino na suÃ­te.
 Cada grupo novo pode explicar uma Ãºnica remoÃ§Ã£o. Um grupo que jÃ¡ existia,
 um arquivo auxiliar ou um destino com menos asserÃ§Ãµes deixa a perda pendente.

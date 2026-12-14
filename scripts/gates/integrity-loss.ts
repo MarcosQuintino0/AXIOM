@@ -1,10 +1,15 @@
 import { isRecord, requireThat } from '../../src/core/shared/assertions.js'
 import { digest as hash } from '../../src/core/shared/hash.js'
 
+interface Signature {
+  key: string
+  upgrade: string | undefined
+}
+
 export interface TestShape {
   cases: number
   bodies: string[]
-  assertions: string[]
+  assertions: Signature[]
 }
 type Shapes = ReadonlyMap<string, TestShape>
 
@@ -16,17 +21,24 @@ interface Loss {
 }
 
 function fingerprint(shape: TestShape) {
-  return hash(JSON.stringify([shape.cases, [...shape.assertions].sort(), shape.bodies]))
+  return hash(
+    JSON.stringify([shape.cases, shape.assertions.map(({ key }) => key).sort(), shape.bodies]),
+  )
 }
 
-function missing(before: string[], after: string[]) {
+function missing(before: Signature[], after: Signature[]) {
   const counts = new Map<string, number>()
-  for (const key of after) counts.set(key, (counts.get(key) ?? 0) + 1)
-  return before.filter((key) => {
+  for (const { key } of after) counts.set(key, (counts.get(key) ?? 0) + 1)
+  function consume(key: string) {
     const remaining = counts.get(key) ?? 0
     if (remaining) counts.set(key, remaining - 1)
-    return remaining === 0
-  })
+    return remaining > 0
+  }
+  // Reserve exact matches first so a single awaited assertion cannot cover two former calls.
+  return before
+    .filter(({ key }) => !consume(key))
+    .filter(({ upgrade }) => !upgrade || !consume(upgrade))
+    .map(({ key }) => key)
 }
 
 function relocationOptions(before: Shapes, after: Shapes) {

@@ -52,7 +52,7 @@ function importNames(node: ts.ImportDeclaration, scope: Scope) {
     )
   )
     return
-  const root = specifier === 'node:test' ? 'test' : 'assert'
+  const root = moduleBinding(specifier)
   if (clause.name) scope.names.set(clause.name.text, root)
   const bindings = clause.namedBindings
   if (!bindings) return
@@ -64,9 +64,26 @@ function importNames(node: ts.ImportDeclaration, scope: Scope) {
     }
 }
 
+const strictMethods = new Map([
+  ['equal', 'strictEqual'],
+  ['notEqual', 'notStrictEqual'],
+  ['deepEqual', 'deepStrictEqual'],
+  ['notDeepEqual', 'notDeepStrictEqual'],
+])
+
+function moduleBinding(specifier: string) {
+  if (specifier === 'node:test') return 'test'
+  return specifier.endsWith('/strict') ? 'assert.strict' : 'assert'
+}
+
 function member(parent: string, property: string) {
   if (parent === 'test' && suites.has(property)) return 'test'
-  if (parent === 'assert' && ['default', 'strict'].includes(property)) return 'assert'
+  if (parent === 'assert' || parent === 'assert.strict') {
+    if (property === 'default') return parent
+    if (property === 'strict') return 'assert.strict'
+    const method = parent === 'assert.strict' ? strictMethods.get(property) : undefined
+    return 'assert.' + (method ?? property)
+  }
   if (parent === 'context' && ['test', 'assert'].includes(property)) return property
   return parent ? parent + '.' + property : ''
 }
@@ -252,12 +269,19 @@ function assertionKey(method: string, call: ts.CallExpression) {
 
 function signature(method: string, call: ts.CallExpression) {
   const [actual, expected] = call.arguments
-  const asynchronous = method === 'rejects' || method === 'doesNotReject'
-  const errorCheck = asynchronous || method === 'throws' || method === 'doesNotThrow'
+  const asynchronous = ['rejects', 'doesNotReject'].includes(method)
+  const errorCheck = asynchronous || ['throws', 'doesNotThrow'].includes(method)
   const message = errorCheck && expected && ts.isStringLiteralLike(expected)
   const args = [actual, method === 'ok' || message ? undefined : expected]
   const awaited = asynchronous && ts.isAwaitExpression(call.parent)
-  return JSON.stringify([method, awaited, ...args.map((arg) => arg && printed(unwrap(arg)))])
+  const operands = args.map((arg) => arg && printed(unwrap(arg)))
+  const key = JSON.stringify([method, awaited, ...operands])
+  const stronger = strictMethods.get(method)
+  const upgrade =
+    stronger || (asynchronous && !awaited)
+      ? JSON.stringify([stronger ?? method, asynchronous, ...operands])
+      : undefined
+  return { key, upgrade }
 }
 
 function registerAssertion(
@@ -266,7 +290,7 @@ function registerAssertion(
   scope: Scope,
   inventory: Inventory,
 ) {
-  const method = name === 'assert' ? 'ok' : name.slice('assert.'.length)
+  const method = name === 'assert' || name === 'assert.strict' ? 'ok' : name.slice('assert.'.length)
   const checks = bucket(inventory, scope.owner ?? '<helper>')
   checks.count++
   checks.assertions.push(signature(method, call))

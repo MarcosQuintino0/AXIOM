@@ -255,3 +255,72 @@ test('a targeted review requires changed executable coverage and expires when th
   )
   assert.throws(() => gate(new Map(), baseline, [review]), /changed replacement/)
 })
+
+test('adding await to the same rejection check is safe but losing it or changing its predicate is not', () => {
+  const asyncTest = (body: string) =>
+    subject(imports + "example('operation',async()=>{" + body + '})')
+  for (const call of [
+    'check.rejects(fetchAmount(), /absent/)',
+    'check.doesNotReject(fetchAmount())',
+  ]) {
+    const original = asyncTest(call)
+    const awaited = asyncTest('await ' + call)
+    assert.deepEqual(gate(awaited, original).losses, [])
+    assert.equal(gate(original, awaited).errors.length, 1)
+    const both = asyncTest(call + '; await ' + call)
+    assert.equal(gate(awaited, both).losses[0]?.removedAssertions.length, 1)
+    assert.deepEqual(gate(asyncTest('await ' + call + '; await ' + call), both).errors, [])
+  }
+  assert.equal(
+    gate(
+      asyncTest('await check.rejects(fetchAmount(), /other/)'),
+      asyncTest('check.rejects(fetchAmount(), /absent/)'),
+    ).errors.length,
+    1,
+  )
+})
+
+test('strict equality cannot become coercive through default, namespace, destructured or named aliases', () => {
+  for (const method of ['equal', 'notEqual', 'deepEqual', 'notDeepEqual']) {
+    for (const [binding, body] of [
+      ['assert', 'assert.' + method],
+      ['* as ns', 'ns.' + method],
+      ['{ ' + method + ' as compare }', 'compare'],
+      ['check', 'const { ' + method + ': cmp } = check; cmp'],
+      ['check', "const verify = check['" + method + "']; verify"],
+    ] as const) {
+      const source = (module: string) =>
+        subject(
+          "import {test} from 'node:test'; import " +
+            binding +
+            " from '" +
+            module +
+            "';test('amount',()=>{" +
+            body +
+            '(total, 100)})',
+        )
+      const strict = source('node:assert/strict')
+      const legacy = source('node:assert')
+      assert.equal(gate(legacy, strict).losses.length, 1, body)
+      assert.equal(gate(legacy, strict).errors.length, 1, body)
+      assert.deepEqual(gate(strict, legacy).errors, [], body)
+    }
+  }
+})
+
+test('strict named imports, aliases and explicit strict methods keep the same effective comparison', () => {
+  const original = subject(example('check.equal(total, 100)'))
+  const explicit = example('check.strictEqual(total, 100)').replace('node:assert/strict', 'assert')
+  for (const source of [
+    explicit,
+    example('check.strict.equal(total,100)').replace('node:assert/strict', 'node:assert'),
+    example('check.equal(total,100)').replace(
+      "check from 'node:assert/strict'",
+      "{strict as check} from 'assert'",
+    ),
+    example('ctx.assert.strictEqual(total, 100)'),
+  ])
+    assert.deepEqual(gate(subject(source), original).errors, [])
+  const loose = example('check.equal(total,100)').replace('node:assert/strict', 'assert')
+  assert.equal(gate(subject(loose), subject(explicit)).errors.length, 1)
+})
