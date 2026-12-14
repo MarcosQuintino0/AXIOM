@@ -5,6 +5,7 @@ import { parseBatch } from './lab/comparison/sample.js'
 import { compareBatches, evaluateBatch } from './lab/decision.js'
 import { prepareExercise } from './lab/exercise.js'
 import { grade, reviewPacket } from './lab/grading.js'
+import { labMeasurements } from './observatory/lab.js'
 import { loadData } from './observatory/validation.js'
 
 const { values, positionals } = parseArgs({
@@ -13,9 +14,15 @@ const { values, positionals } = parseArgs({
     repetitions: { type: 'string', default: '1' },
     reserve: { type: 'string' },
     budget: { type: 'string' },
+    date: { type: 'string' },
+    source: { type: 'string' },
+    round: { type: 'string' },
   },
 })
 const [command, first, second] = positionals
+const publishing =
+  values.date !== undefined || values.source !== undefined || values.round !== undefined
+if (publishing && command !== 'score') throw new Error('Measurement options require score')
 function write(
   name: string,
   data: unknown,
@@ -59,12 +66,14 @@ else if (command === 'review' && positionals.length === 2)
 else if (command === 'score' && positionals.length === 3) {
   const batch = grade(exercise(), read(first), read(second))
   const result = evaluateBatch(batch)
+  const measurements = publishing ? labMeasurements('.', batch, values) : undefined
   write('batch', batch)
   write('assessment', result)
+  if (measurements) write('measurements', measurements, batch.stage)
   console.log(result.overall)
   if (!result.complete || result.eligibility === 'blocked') process.exitCode = 1
 } else if (command === 'compare' && positionals.length === 3) compare()
 else
   throw new Error(
-    'Use prepare, review <answers>, score <answers> <decisions>, or compare <baseline> <candidate>',
+    'Use prepare, review <answers>, score <answers> <decisions> [--date YYYY-MM-DD --source FILE --round N], or compare <baseline> <candidate>',
   )

@@ -19,6 +19,10 @@ export interface SkillCase {
 }
 
 export interface Measurement {
+  /** Optional, documented chronological order across dates; absence preserves alternative comparisons. */
+  round?: number
+  /** Exact sample, stage, protocol and target identities for generated laboratory measurements. */
+  cohort?: string
   skill: string
   date: string
   version: string

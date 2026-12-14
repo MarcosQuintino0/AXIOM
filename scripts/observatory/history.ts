@@ -6,19 +6,24 @@ import { checked, closed, count, loadData, textValue } from './validation.js'
 
 const date = { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }
 const source = { type: 'string', pattern: '^(docs|evals/results)/[a-z0-9_/-]+[.]md$' }
-const measurement = closed({
-  skill: textValue,
-  metric: textValue,
-  kind: { enum: ['contract', 'behavior', 'outcome'] },
-  date,
-  version: textValue,
-  protocol: textValue,
-  model: textValue,
-  passed: count,
-  total: { ...count, minimum: 1 },
-  source,
-  note: textValue,
-})
+const measurement = closed(
+  {
+    round: { ...count, minimum: 1 },
+    cohort: { type: 'string', pattern: '^[0-9a-f]{64}$' },
+    skill: textValue,
+    metric: textValue,
+    kind: { enum: ['contract', 'behavior', 'outcome'] },
+    date,
+    version: textValue,
+    protocol: textValue,
+    model: textValue,
+    passed: count,
+    total: { ...count, minimum: 1 },
+    source,
+    note: textValue,
+  },
+  ['round', 'cohort'],
+)
 const engineering = closed({
   date,
   version: textValue,
@@ -67,11 +72,23 @@ function groupKey(point: Measurement) {
     point.protocol,
     point.model,
     point.total,
+    point.cohort,
+    point.round !== undefined,
   ])
 }
 
 function series(points: Measurement[]): Series {
-  points.sort((left, right) => left.date.localeCompare(right.date))
+  points.sort((left, right) =>
+    left.round !== undefined && right.round !== undefined
+      ? left.round - right.round
+      : left.date.localeCompare(right.date),
+  )
+  for (const [index, point] of points.entries()) {
+    const prior = points[index - 1]
+    if (!prior || point.round === undefined) continue
+    if (point.round === prior.round) throw new Error('Duplicate round for ' + point.skill)
+    if (point.date < prior.date) throw new Error('Round dates go backwards for ' + point.skill)
+  }
   const first = points.at(0)
   const last = points.at(-1)
   if (!first || !last) throw new Error('Missing measurements')
@@ -83,7 +100,8 @@ function series(points: Measurement[]): Series {
 // A batch containing alternatives on more than one date cannot form one chronological line.
 function splitAlternatives(points: Measurement[]): Series[] {
   const dates = new Set(points.map((point) => point.date))
-  if (dates.size === 1 || dates.size === points.length) return [series(points)]
+  if (points[0]?.round !== undefined || dates.size === 1 || dates.size === points.length)
+    return [series(points)]
   const alternatives = Map.groupBy(points, (point) => point.version)
   return Array.from(alternatives, ([variant, entries]) => ({ ...series(entries), variant }))
 }
@@ -94,7 +112,9 @@ export function groupHistory(records: Measurement[]): Series[] {
   const seen = new Set<string>()
   for (const point of records) {
     const key = groupKey(point)
-    const id = JSON.stringify([key, point.date, point.version])
+    if (point.round !== undefined && (!Number.isSafeInteger(point.round) || point.round < 1))
+      throw new Error('Invalid round')
+    const id = JSON.stringify([key, point.date, point.version, point.round])
     if (seen.has(id)) throw new Error('Duplicate measurement: ' + id)
     seen.add(id)
     const points = groups.get(key) ?? []

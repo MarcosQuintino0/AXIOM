@@ -40,8 +40,12 @@ function rateChange(points: number | null): string {
   return `<strong class="delta ${trend}">${prefix}${numberLabel(points)} p.p.</strong>`
 }
 
+function stamp(point: Measurement) {
+  return day(point.date) + (point.round === undefined ? '' : ' · R' + point.round)
+}
+
 function dot(point: Measurement, index: number, points: Measurement[]): string {
-  const title = `${day(point.date)} · ${escapeHtml(point.version)} · ${score(point)} (${point.passed}/${point.total})`
+  const title = `${stamp(point)} · ${escapeHtml(point.version)} · ${score(point)} (${point.passed}/${point.total})`
   const left = points.length === 1 ? 50 : (index * 100) / (points.length - 1)
   return `<span class="dot" title="${title}" style="left:${left}%;bottom:${percentage(point)}%"></span>`
 }
@@ -70,13 +74,14 @@ function chart(points: Measurement[], chartId: string): string {
   const first = points.at(0)
   const last = points.at(-1)
   if (!first || !last || points.length < 2) return ''
-  if (first.date === last.date) return `<ol class="pairs">${points.map(pairedPoint).join('')}</ol>`
+  if (first.date === last.date && first.round === undefined)
+    return `<ol class="pairs">${points.map(pairedPoint).join('')}</ol>`
   const rows = [100, 75, 50, 25, 0]
     .map((tick) => `<div class="guide" style="bottom:${tick}%"><span>${tick}%</span></div>`)
     .join('')
   return `<div class="plot" aria-hidden="true">
     <div class="grid">${rows}${trace(points, chartId)}${points.map(dot).join('')}</div>
-    <div class="axis"><span>${day(first.date)}</span><span>${day(last.date)}</span></div>
+    <div class="axis"><span>${stamp(first)}</span><span>${stamp(last)}</span></div>
   </div>`
 }
 
@@ -85,7 +90,7 @@ function historyRow(point: Measurement, index: number, points: Measurement[]): s
   const delta = before ? rateChange(percentage(point) - percentage(before)) : '—'
   return `<li>
     <div class="row-line">
-      <span>${day(point.date)}<small>${escapeHtml(point.version)}</small></span>
+      <span>${stamp(point)}<small>${escapeHtml(point.version)}</small></span>
       <strong>${score(point)}</strong>
       <span>${point.passed} de ${point.total}</span><span>${delta}</span>
     </div>
@@ -97,16 +102,16 @@ function overview(group: Series, first: Measurement, last: Measurement): string 
   if (group.points.length === 1) {
     const result = last.total === 1 ? last.passed + ' de 1' : score(last)
     return `<div class="score-line"><strong class="score">${result}</strong>${rateChange(null)}</div>
-      <p class="sample">${last.passed} de ${last.total} em ${day(last.date)} · ${escapeHtml(last.version)}</p>
+      <p class="sample">${last.passed} de ${last.total} em ${stamp(last)} · ${escapeHtml(last.version)}</p>
       <p class="description">${last.total === 1 ? 'Um único caso não estima a eficácia geral da skill.' : 'Falta outra medição pelo mesmo protocolo, modelo e tamanho de amostra.'}</p>`
   }
-  if (first.date === last.date) {
-    return `<div class="score-line"><strong>Versões em ${day(first.date)}</strong>${rateChange(group.delta)}</div>
+  if (first.date === last.date && first.round === undefined) {
+    return `<div class="score-line"><strong>Versões em ${stamp(first)}</strong>${rateChange(group.delta)}</div>
       <p class="description">Diferença entre a última e a primeira alternativa na mesma data. A comparação experimental não indica adoção da proposta.</p>`
   }
   return `<div class="score-line"><strong class="score">${score(last)}</strong>${rateChange(group.delta)}</div>
-    <p class="sample">${last.passed} de ${last.total} em ${day(last.date)} · ${escapeHtml(last.version)}</p>
-    <p class="description">Em ${day(first.date)}, o resultado foi ${score(first)} (${first.passed} de ${first.total}). Variação desde a primeira medição em pontos percentuais.</p>`
+    <p class="sample">${last.passed} de ${last.total} em ${stamp(last)} · ${escapeHtml(last.version)}</p>
+    <p class="description">Em ${stamp(first)}, o resultado foi ${score(first)} (${first.passed} de ${first.total}). Variação desde a primeira medição em pontos percentuais.</p>`
 }
 
 function summary(group: Series, first: Measurement, last: Measurement): string {
@@ -115,7 +120,8 @@ function summary(group: Series, first: Measurement, last: Measurement): string {
     : ''
   return `<div class="series-label"><span class="tag">${category(group)}</span> ${escapeHtml(group.metric)}</div>
     <div class="description">Protocolo ${escapeHtml(group.protocol)} · Modelo ${escapeHtml(group.model)}</div>
-    ${guidance}${overview(group, first, last)}`
+    ${guidance}${overview(group, first, last)}
+    ${group.points.length > 1 && last.total === 1 ? '<p class="notice">Um único caso por medição não estima a eficácia geral da skill.</p>' : ''}`
 }
 
 function seriesCard(group: Series, chartId: string, selected: boolean): string {
@@ -133,8 +139,14 @@ function seriesCard(group: Series, chartId: string, selected: boolean): string {
 }
 
 function selector(group: Series, index: number): string {
-  const variant = group.variant ? ' · ' + escapeHtml(group.variant) : ''
-  return `<option value="${index}">${category(group)} · ${escapeHtml(group.metric)}${variant} · n=${group.points[0]?.total} · ${escapeHtml(group.protocol)} · ${escapeHtml(group.model)}</option>`
+  const variant = group.variant
+    ? ' · ' + escapeHtml(group.variant)
+    : group.points[0]?.round
+      ? ' · Rodadas'
+      : ''
+  const cohort = group.points[0]?.cohort
+  const suffix = cohort ? ' · ' + escapeHtml(cohort.slice(0, 8)) : ''
+  return `<option value="${index}">${category(group)} · ${escapeHtml(group.metric)}${variant} · n=${group.points[0]?.total} · ${escapeHtml(group.protocol)} · ${escapeHtml(group.model)}${suffix}</option>`
 }
 
 /** Draw each metric/protocol/model cohort on its own scale, with all source rows available. */
