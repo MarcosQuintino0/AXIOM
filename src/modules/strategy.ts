@@ -166,8 +166,7 @@ function sampleCapacity(
 }
 
 function choosePhase(
-  steps: number,
-  availableRuns: number,
+  { steps = 0, runs: availableRuns = 0 }: StrategyStatus['left'],
   mode: string,
   portfolio: StrategyStatus['portfolio'],
   runs: number,
@@ -190,7 +189,7 @@ export function strategy(
   const runs: RunRecord[] = state.runs
   const recent = runs.at(-1)
   const signals = runs.filter((r) => r.failureKey && !r.incompleteNetwork && !r.replayOf)
-  const phase = choosePhase(steps, availableRuns, mission.mode, portfolio, runs.length)
+  const phase = choosePhase(left, mission.mode, portfolio, runs.length)
   if (result.status === 'error' || recent?.incompleteNetwork)
     return {
       phase: 'recover',

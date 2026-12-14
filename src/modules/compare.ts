@@ -80,6 +80,15 @@ function list(history: ComparisonEntry[]) {
   }
 }
 
+function verifyRuns(directory: string, runs: SavedExecution[]) {
+  for (const run of runs) {
+    if (run.plan) readArtifact(directory, run.plan, false)
+    if (run.result) readArtifact(directory, run.result, false)
+    for (const receipt of Object.values(run.artifacts ?? {}))
+      readArtifact(directory, receipt, false)
+  }
+}
+
 function detail(parent: string, history: ComparisonEntry[], id: unknown): Detail {
   check(typeof id === 'string' && comparisonId.test(id), 'ID de comparação inválido')
   const entry = history.find((row) => row.id === id)
@@ -88,12 +97,7 @@ function detail(parent: string, history: ComparisonEntry[], id: unknown): Detail
   localDirectory(parent)
   localDirectory(directory)
   const request = readSealedRecord<ComparisonRequest>(directory, entry.request)
-  for (const run of entry.runs) {
-    if (run.plan) readArtifact(directory, run.plan, false)
-    if (run.result) readArtifact(directory, run.result, false)
-    for (const receipt of Object.values(run.artifacts ?? {}))
-      readArtifact(directory, receipt, false)
-  }
+  verifyRuns(directory, entry.runs)
   if (!entry.result) return { ...entry, status: 'interrupted', request }
   const result = readSealedRecord<Omit<ComparisonResult, 'receipt'>>(directory, entry.result)
   for (const view of result.viewports) {
@@ -143,8 +147,7 @@ function startComparison(
 
 function reviewViewport(
   request: ComparisonRequest,
-  directory: string,
-  index: number,
+  { directory, index }: { directory: string; index: number },
   viewport: ComparisonViewport,
   completed: ComparisonExecution[],
 ): ViewportReport {
@@ -186,7 +189,7 @@ async function runViewports(
   for (const { viewport, runs } of tasks) {
     const completed: ComparisonExecution[] = []
     for (const task of runs) completed.push(await execute(context, task))
-    views.push(reviewViewport(request, directory, views.length, viewport, completed))
+    views.push(reviewViewport(request, { directory, index: views.length }, viewport, completed))
   }
   return views
 }

@@ -18,7 +18,6 @@ export {
   classify,
   type ExplorationAttempt,
   type ExplorationChoice,
-  reproduced,
 } from './exploration/attempts.js'
 
 const noRemoval = (indices: number[]): ScenarioVariant => ({ indices, removed: [] })
@@ -146,15 +145,19 @@ function verifiedSample(
 }
 
 type WorkBudget = Pick<BudgetRemaining, 'runs' | 'steps' | 'stop'>
+interface ChoiceReason extends DecisionMetadata {
+  tier: number
+  reason: string
+  count?: number
+}
+
 function choiceCollector(budget: WorkBudget) {
   const choices: ExplorationChoice[] = []
   const add = (
     scenario: CompiledScenario,
     phase: Phase,
     variant: ScenarioVariant,
-    tier: number,
-    reason: string,
-    extra: DecisionMetadata & { count?: number } = {},
+    { tier, reason, ...extra }: ChoiceReason,
   ) => {
     const steps = scenario.steps.length + scenario.checks.length - variant.removed.length
     // A reduction must leave enough budget to replay the smaller example.
@@ -204,50 +207,53 @@ function unconfirmedShrink(records: ExplorationAttempt[], focus: string) {
   )
 }
 
-function addFollowUps(
-  { attempts, shrinkLeft, add }: SearchContext,
+function addReplay(
+  add: SearchContext['add'],
   { scenario, records }: ScenarioHistory,
+  group: ExplorationAttempt[],
+  focus: string,
 ) {
+  const candidate = group.find(
+    (candidate) => !records.some((attempt) => attempt.replayOf === candidate.number),
+  )
+  if (candidate)
+    add(scenario, 'replay', candidate.variant, {
+      tier: 8,
+      reason: 'Conferir se a mesma asserção falha com os mesmos valores',
+      focus,
+      replayOf: candidate.number,
+      evidence: candidate.run,
+    })
+}
+
+function addFollowUps({ attempts, shrinkLeft, add }: SearchContext, history: ScenarioHistory) {
+  const { scenario, records } = history
   for (const [focus, group] of failureGroups(records)) {
     const best = verifiedSample(attempts, records, focus)
     if (!best) {
-      const candidate = group.find(
-        (candidate) => !records.some((attempt) => attempt.replayOf === candidate.number),
-      )
-      if (candidate)
-        add(
-          scenario,
-          'replay',
-          candidate.variant,
-          8,
-          'Conferir se a mesma asserção falha com os mesmos valores',
-          { focus, replayOf: candidate.number, evidence: candidate.run },
-        )
+      addReplay(add, history, group, focus)
       continue
     }
     const proposed = unconfirmedShrink(records, focus)
     if (shrinkLeft >= 1 && proposed) {
-      add(
-        scenario,
-        'confirm-shrink',
-        proposed.variant,
-        7,
-        'Confirmar os valores observados na reprodução reduzida',
-        { focus, replayOf: proposed.number, evidence: proposed.run },
-      )
+      add(scenario, 'confirm-shrink', proposed.variant, {
+        tier: 7,
+        reason: 'Confirmar os valores observados na reprodução reduzida',
+        focus,
+        replayOf: proposed.number,
+        evidence: proposed.run,
+      })
       continue
     }
     if (shrinkLeft < 2) continue
     const variant = findShrink(scenario, best, records, focus)
     if (variant)
-      add(
-        scenario,
-        'shrink',
-        variant,
-        4,
-        'Experimentar valores menores ou passos dispensáveis após replay',
-        { focus, evidence: best.run },
-      )
+      add(scenario, 'shrink', variant, {
+        tier: 4,
+        reason: 'Experimentar valores menores ou passos dispensáveis após replay',
+        focus,
+        evidence: best.run,
+      })
   }
 }
 
@@ -267,7 +273,9 @@ function addCase(
         : sample.novelty
           ? 'Cobrir valores ou pares ainda sem observação'
           : 'Testar outra combinação de valores'
-  add(scenario, 'case', sample.variant, tier, reason, {
+  add(scenario, 'case', sample.variant, {
+    tier,
+    reason,
     novelty: sample.novelty,
     count,
     evidence: trigger?.run ?? control?.run,
@@ -280,15 +288,12 @@ function addScenario(context: SearchContext, scenario: CompiledScenario) {
   const { trigger, control } = history
   if (scenario.when && !trigger) return
   if (scenario.control && !control) {
-    if (cases < spec.maxCases)
-      add(
-        scenario,
-        'control',
-        noRemoval(scenario.control),
-        trigger ? 6 : 5,
-        'Verificar a asserção com o controle declarado',
-        { evidence: trigger?.run },
-      )
+    if (cases >= spec.maxCases) return
+    add(scenario, 'control', noRemoval(scenario.control), {
+      tier: trigger ? 6 : 5,
+      reason: 'Verificar a asserção com o controle declarado',
+      evidence: trigger?.run,
+    })
     return
   }
   if (control && control.outcome !== 'passed') return

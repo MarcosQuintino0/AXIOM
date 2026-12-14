@@ -21,7 +21,7 @@ import {
   sameFailure,
   successAt,
 } from './evidence.js'
-import type { BugRecord } from './records.js'
+import type { ActiveBug } from './records.js'
 import { beginAttempt, textRequired } from './records.js'
 
 type Confirmed = ReturnType<typeof confirmed>
@@ -72,12 +72,16 @@ async function retestDatabase(
   return { reader, databasePath: path }
 }
 
+interface RetestTarget {
+  target: URL
+  reader: DatabaseReader | undefined
+}
+
 async function executeRetest(
   dir: string,
   execution: Execution,
   relative: string,
-  target: URL,
-  reader: DatabaseReader | undefined,
+  { target, reader }: RetestTarget,
 ) {
   const outDir = join(dir, relative)
   mkdirSync(outDir)
@@ -120,20 +124,14 @@ function verificationStatus(execution: Execution, result: ExperimentResult, fail
   return 'retest-inconclusive'
 }
 
-async function runPreparations(
-  dir: string,
-  executions: Execution[],
-  target: URL,
-  reader: DatabaseReader | undefined,
-) {
+async function runPreparations(dir: string, executions: Execution[], destination: RetestTarget) {
   const prepared = []
   for (const execution of executions) {
     const { result, receipt } = await executeRetest(
       dir,
       execution,
       `preparation-${execution.source.id}`,
-      target,
-      reader,
+      destination,
     )
     prepared.push(receipt)
     if (!samePreparation(execution.previous, result)) return { prepared, passed: false }
@@ -144,8 +142,7 @@ async function runPreparations(
 /** Replay sealed preparations and the original failing assertion against the corrected version. */
 export async function retest(
   ctx: RunContext,
-  dir: string,
-  bug: BugRecord,
+  { dir, bug }: ActiveBug,
   data: Confirmed,
   input: Record<string, unknown>,
 ) {
@@ -165,7 +162,8 @@ export async function retest(
     prerequisites: preparations.map(({ run }) => run.id),
     comparison: { source: main.source, step: failure.step, operator: failure.operator },
   })
-  const { prepared, passed } = await runPreparations(session.attemptDir, executions, target, reader)
+  const destination = { target, reader }
+  const { prepared, passed } = await runPreparations(session.attemptDir, executions, destination)
   if (!passed) {
     bug.status = 'retest-inconclusive'
     return session.finish(bug.status, {
@@ -177,8 +175,7 @@ export async function retest(
     session.attemptDir,
     main,
     'verification',
-    target,
-    reader,
+    destination,
   )
   bug.status = verificationStatus(main, result, failure)
   return session.finish(bug.status, {

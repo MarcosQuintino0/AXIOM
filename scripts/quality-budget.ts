@@ -11,10 +11,12 @@ const allowedRule = /^(?:complexity|max-lines-per-function|max-depth|max-lines):
 export function parseLimits(text: string): Limits {
   const budget: unknown = JSON.parse(text)
   if (!isRecord(budget)) throw new Error('Expected a lint budget object')
+  const limits: Limits = {}
   for (const [path, rules] of Object.entries(budget)) {
     if (!/^src\/(context|modules|tools)\/[a-z0-9/-]+\.ts$/.test(path) || !isRecord(rules)) {
       throw new Error('Invalid legacy scope: ' + path)
     }
+    const validated: Record<string, number> = {}
     for (const [key, value] of Object.entries(rules)) {
       if (
         !allowedRule.test(key) ||
@@ -24,9 +26,11 @@ export function parseLimits(text: string): Limits {
       ) {
         throw new Error('Invalid lint limit: ' + path + ' ' + key)
       }
+      validated[key] = value
     }
+    limits[path] = validated
   }
-  return budget as Limits
+  return limits
 }
 
 /** A reduction in one function cannot be spent on another function or rule. */

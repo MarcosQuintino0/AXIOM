@@ -71,6 +71,9 @@ test('defaults to a dry run and pins the reviewed commit when integrating into d
 test('rejects another source, main, a draft, pending checks or ambiguous validation', () => {
   for (const change of [
     { baseRefName: 'main' },
+    { baseRefOid: 'not-a-sha' },
+    { isDraft: 'false' },
+    { statusCheckRollup: [tests, windows, skills, { ...skills, name: {} }] },
     { isDraft: true },
     { state: 'CLOSED' },
     { isCrossRepository: true },

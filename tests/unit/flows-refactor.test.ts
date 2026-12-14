@@ -173,15 +173,14 @@ test('canonicalizes API aliases and ignores actions after the last capture unles
 test('rejecting any comparison permanently retires that explanation alone', () => {
   const models: ComparisonModels = new Map()
   function add(url: string, value: number, passed: boolean) {
-    recordComparison(
-      models,
-      'setup',
-      { url, body: { total: value } },
-      ['total'],
-      { run: 'E' + value, step: 2 },
+    recordComparison(models, {
+      context: 'setup',
+      request: { url, body: { total: value } },
+      path: ['total'],
+      ref: { run: 'E' + value, step: 2 },
       value,
       passed,
-    )
+    })
   }
   for (const url of ['/first', '/second']) {
     add(url, 1, true)

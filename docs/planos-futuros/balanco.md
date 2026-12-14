@@ -41,8 +41,9 @@ cada sistema. Executar a mesma suíte no Windows e no Ubuntu não dobra a amostr
 
 O [inventário](../../evals/observatory/engineering.json) soma violações de
 complexidade, profundidade, tamanho de função e tamanho de arquivo. O zero
-vale para essas quatro famílias. A manutenção ainda tem **122 avisos**
-na verificação local do PR 13. O diagnóstico pode ser reproduzido com
+vale para essas quatro famílias. A verificação local do PR 13 registrou **122 avisos** de manutenção.
+A [revisão posterior](../engenharia/manutencao.md) tratou os quatro grupos.
+Para consultar o estado da sua revisão, execute
 `npm run inspect:maintainability`. Consulte o arquivo
 `artifacts/engineering/maintenance.json` antes de alterar uma API.
 

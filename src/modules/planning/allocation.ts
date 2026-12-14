@@ -127,13 +127,13 @@ export function assignLanes(pending: ScheduledRisk[], left: BudgetRemaining, lim
         Math.max(1, Math.floor(left.steps / 12)),
       )
   const lanes = createLanes(laneCount, left)
-  if (laneCount)
-    for (const candidate of pending) {
-      const index = groups.indexOf(candidate.area)
-      const lane = lanes[index < 0 ? 0 : index % laneCount]
-      if (!lane) continue
-      lane.risks.push(candidate.id)
-      if (!lane.areas.includes(candidate.area)) lane.areas.push(candidate.area)
-    }
+  if (!laneCount) return lanes
+  for (const candidate of pending) {
+    const index = groups.indexOf(candidate.area)
+    const lane = lanes[index < 0 ? 0 : index % laneCount]
+    if (!lane) continue
+    lane.risks.push(candidate.id)
+    if (!lane.areas.includes(candidate.area)) lane.areas.push(candidate.area)
+  }
   return lanes
 }

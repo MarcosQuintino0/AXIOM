@@ -5,6 +5,7 @@ import { digest } from '../core/shared/hash.js'
 import type { RunContext } from '../core/types.js'
 import { experiment } from './investigation.js'
 import { remaining, schedule, validatePlan, verified } from './planning.js'
+import { planEnvelope } from './planning/input.js'
 import { linkReservation } from './team/reservation.js'
 
 interface DispatchInput {
@@ -63,8 +64,7 @@ export function expandMatrix(input: DispatchInput): ExperimentPlan[] {
       used.size > 0 && Object.keys(values).every((key) => used.has(key)),
       'Exemplo sem uso no modelo',
     )
-    check(isRecord(plan) && Array.isArray(plan.steps), 'Modelo de teste inv\u00e1lido')
-    return plan as ExperimentPlan
+    return planEnvelope(plan, 'Modelo de teste inv\u00e1lido')
   })
 }
 

@@ -228,6 +228,20 @@ function addCurrentRule(
   })
 }
 
+async function collectLocalFindings(
+  ctx: RunContext,
+  version: string | null,
+  history: Map<string, ConfirmedFinding>,
+) {
+  if (!ctx.state.closed) return
+  const local = await readReviewedReport(ctx.root, ctx.dir, ctx.state, version)
+  if (!local) return
+  for (const finding of local.findings.slice(0, 80)) {
+    const evidence = findingAt(local, isRecord(finding) ? finding.id : undefined)
+    if (evidence) history.set(evidence.reportHash + evidence.finding, evidence)
+  }
+}
+
 /** Reconcile reusable rules and findings against their reviewed evidence. */
 export async function confirmedHistory(
   ctx: RunContext,
@@ -238,13 +252,7 @@ export async function confirmedHistory(
   if (ctx.mission.blind) return { history: [], rules: [] }
   const history = new Map<string, ConfirmedFinding>()
   const rules: RuleEvidence[] = []
-  if (ctx.state.closed) {
-    const local = await readReviewedReport(ctx.root, ctx.dir, ctx.state, version)
-    for (const finding of local?.findings.slice(0, 80) ?? []) {
-      const evidence = findingAt(local, isRecord(finding) ? finding.id : undefined)
-      if (evidence) history.set(evidence.reportHash + evidence.finding, evidence)
-    }
-  }
+  await collectLocalFindings(ctx, version, history)
   const reports = new Map<string, ReviewedReport | null>()
   for (const entry of await libraryEntries(project, gaps)) {
     const current = readRuleEntry(entry)

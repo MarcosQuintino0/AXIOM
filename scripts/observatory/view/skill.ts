@@ -76,24 +76,20 @@ export function detail(skill: SkillDetail, index: number): string {
   </article>`
 }
 
+function measurementLabel(skill: SkillDetail, measured: boolean, outcome: boolean) {
+  if (outcome) return 'Resultado'
+  if (!measured) return 'Sem medição'
+  const practiced = skill.series.some(
+    (group) => group.kind === 'behavior' && !routing(group) && group.points.length,
+  )
+  return practiced ? 'Comportamento' : 'Seleção'
+}
+
 function directoryRow(skill: SkillDetail, index: number): string {
   const measured = hasMeasures(skill)
   const failure = failed(skill) > 0
-  const catalogOnly =
-    measured &&
-    !skill.series.some(
-      (group) => group.kind === 'behavior' && !routing(group) && group.points.length,
-    )
   const outcome = skill.series.some((group) => group.kind === 'outcome' && group.points.length)
-  const badge = failure
-    ? 'Falha'
-    : outcome
-      ? 'Resultado'
-      : measured
-        ? catalogOnly
-          ? 'Seleção'
-          : 'Comportamento'
-        : 'Sem medição'
+  const badge = failure ? 'Falha' : measurementLabel(skill, measured, outcome)
   const state = failure ? 'loss' : measured ? 'gain' : 'neutral'
   return `<button type="button" class="skill-row" data-row data-measured="${measured}"
     data-outcome="${outcome}" data-category="${escapeHtml(skill.category)}" data-failure="${failure}"

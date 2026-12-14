@@ -1,5 +1,29 @@
 # Observatório das skills
 
+## Painel completo
+
+Com Node 24, `npm ci` e [Chromium instalado](padroes.md), execute
+`npm run dashboard` e abra `artifacts/dashboard/index.html`. O comando
+executa o perfil completo de candidata e inclui os resultados dessa execução.
+O arquivo é autônomo, funciona offline e pode ser aberto no celular.
+
+- **Início** mostra o que passou e o que precisa de revisão. Clique nos cartões
+  para ver os detalhes. Uma contagem ausente aparece como traço.
+- **Skills** reúne objetivos, exemplos, exercícios e medições. Um atalho de
+  mudança abre a série que originou a comparação.
+- **Engenharia** reúne versões registradas. O número histórico de testes
+  corresponde à revisão indicada no gráfico.
+- **Arquitetura** explica as pastas e permite pesquisar um arquivo e seguir
+  suas dependências.
+- **Qualidade** lista primeiro as falhas. Abra a linha para consultar o comando,
+  o motivo da verificação e os avisos disponíveis.
+
+A aprovação vale para a execução local. As verificações remotas e a revisão
+independente continuam necessárias. O mapa de conhecimento de cada produto
+continua separado para preservar o isolamento entre produtos.
+
+## Somente skills e histórico
+
 Execute `npm ci` em um checkout do repositório e depois `npm run skills:dashboard`.
 Abra `artifacts/observatory/index.html` no navegador. O HTML escuro funciona
 offline e pode ser lido sem servidor. No GitHub Actions, o trabalho Skills

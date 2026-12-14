@@ -21,6 +21,7 @@ import {
   validatePlan,
   validateRiskChecks,
 } from '../planning.js'
+import { planEnvelope } from '../planning/input.js'
 import { validateOperationLinks } from '../portfolio.js'
 import { expandSamples } from '../samples.js'
 
@@ -38,9 +39,7 @@ function resolvePlan(context: RunContext, input: unknown) {
     requireThat(origin?.resultHash, 'Experimento anterior incompleto ou inexistente')
     return { plan: verified(context.dir, origin, 'plan'), origin }
   }
-  requireThat(isRecord(expanded) && Array.isArray(expanded.steps), 'Informe steps')
-  // The planning validators check links, and the runner validates individual actions.
-  return { plan: expanded as ExperimentPlan, origin: undefined }
+  return { plan: planEnvelope(expanded, 'Informe steps'), origin: undefined }
 }
 
 function recordHypothesis(
@@ -117,8 +116,7 @@ function storeEvidence(
 
 async function invokeRunner(
   context: RunContext,
-  run: RunRecord,
-  plan: ExperimentPlan,
+  { run, plan }: { run: RunRecord; plan: ExperimentPlan },
   availableTime: number,
   runner: Runner,
 ): Promise<ExperimentResult> {
@@ -192,7 +190,7 @@ export async function experiment(context: RunContext, input: unknown, runner: Ru
   const { plan, origin } = resolvePlan(context, input)
   const availableSteps = maxSteps - consumed.reduce((total, run) => total + run.steps, 0)
   const run = reserveRun(context, plan, origin, availableSteps)
-  const result = await invokeRunner(context, run, plan, availableTime, runner)
+  const result = await invokeRunner(context, { run, plan }, availableTime, runner)
   const riskEvidence = finishRun(context, plan, result, run)
   return {
     id: run.id,

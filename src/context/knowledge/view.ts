@@ -1,5 +1,6 @@
 import { fingerprint, retain } from './merge.js'
 import type {
+  KnowledgeConflict,
   KnowledgeGap,
   KnowledgeItem,
   KnowledgeRecord,
@@ -12,7 +13,7 @@ function valid(item: KnowledgeItem, date: string) {
   return (!item.validFrom || date >= item.validFrom) && (!item.validTo || date <= item.validTo)
 }
 
-function conflicts(items: KnowledgeRecord[]) {
+function conflicts(items: KnowledgeRecord[]): KnowledgeConflict[] {
   const groups = new Map<string, { ids: string[]; values: Set<string> }>()
   for (const item of items) {
     if (!item.claim) continue

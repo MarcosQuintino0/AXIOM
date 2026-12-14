@@ -162,27 +162,42 @@ function nextEdges(outgoing: KnowledgeEdge[] = [], incoming: KnowledgeEdge[] = [
   ]
 }
 
+interface FileRoute {
+  source: string
+  kind: KnowledgeNode['kind']
+  edges: KnowledgeEdge[]
+}
+
+function appendFileRoute(
+  routes: FileRoute[],
+  destination: KnowledgeNode | undefined,
+  edge: KnowledgeEdge,
+  edges: KnowledgeEdge[],
+) {
+  if (destination && edge.kind !== 'changes' && fileKinds.has(destination.kind)) {
+    routes.push({ source: destination.label, kind: destination.kind, edges })
+  }
+}
+
 /** Trace bounded downstream paths through the retrieved knowledge graph. */
 export function impacts(graph: KnowledgeGraph, start: string) {
   const index = new Map(graph.nodes.map((node) => [node.id, node]))
   const outgoing = Map.groupBy(graph.edges, ({ from }) => from)
   const incoming = Map.groupBy(graph.edges, ({ to }) => to)
-  const routes = []
+  const routes: FileRoute[] = []
   const pending: { id: string; edges: KnowledgeEdge[] }[] = [{ id: start, edges: [] }]
   const seen = new Set([start])
-  for (let offset = 0; offset < pending.length && pending.length < 40; offset++) {
-    const current = pending[offset]
-    if (!current || current.edges.length >= 4) continue
+  // Iteration includes appended entries, preserving breadth-first discovery order.
+  for (const current of pending) {
+    if (current.edges.length >= 4) continue
     const downstream = nextEdges(outgoing.get(current.id), incoming.get(current.id))
     for (const { edge, next } of downstream) {
       if (seen.has(next)) continue
       seen.add(next)
       const edges = [...current.edges, edge]
       pending.push({ id: next, edges })
-      const destination = index.get(next)
-      if (destination && edge.kind !== 'changes' && fileKinds.has(destination.kind))
-        routes.push({ source: destination.label, kind: destination.kind, edges })
-      if (pending.length >= 40) break
+      appendFileRoute(routes, index.get(next), edge, edges)
+      if (pending.length >= 40) return routes
     }
   }
   return routes

@@ -7,6 +7,12 @@ import { summary } from './gates/report.js'
 
 const profile = process.argv[2] ?? 'check'
 const expected = plan(profile)
+const dashboard = process.argv.includes('--dashboard')
+  ? await import('./observatory/dashboard.js')
+  : undefined
+if (dashboard && profile !== 'release')
+  throw new Error('A complete dashboard requires the release profile')
+const revision = dashboard?.startDashboard(process.cwd())
 const pkg: unknown = JSON.parse(readFileSync('package.json', 'utf8'))
 if (!isRecord(pkg) || !isRecord(pkg.scripts)) throw new Error('Missing scripts')
 const commands = new Set(
@@ -30,4 +36,5 @@ console.table(
   })),
 )
 console.log(path + '.html')
+if (dashboard && revision) dashboard.writeDashboard(process.cwd(), results, revision)
 if (!data.ok) process.exitCode = 1

@@ -25,7 +25,7 @@ import {
   sameFailure,
   successAt,
 } from './evidence.js'
-import type { BugRecord, CycleReceipt, VersionTarget } from './records.js'
+import type { ActiveBug, BugRecord, CycleReceipt, VersionTarget } from './records.js'
 import {
   beginAttempt,
   optionalStat,
@@ -39,7 +39,7 @@ type Confirmed = ReturnType<typeof confirmed>
 type VerifiedRetest = ReturnType<typeof verifiedRetest>
 
 /** Emit a standalone ESM test that invokes the public regression runner. */
-export function testSource(title: string, steps: readonly ExperimentStepInput[]) {
+function testSource(title: string, steps: readonly ExperimentStepInput[]) {
   validateFixture(title)
   validateSteps(steps)
   return `import test from 'node:test'\nimport assert from 'node:assert/strict'\nimport { runRegression } from 'qa-intelligence/regression'\n\nconst steps = ${JSON.stringify(steps, null, 2)}\n\ntest(${JSON.stringify(title)}, async () => {\n  const result = await runRegression({ baseUrl: process.env.QA_BASE_URL, steps })\n  assert.equal(result.status, 'passed',\n    \`Regressão: \${result.status} na etapa \${result.error?.step ?? '?'} (\${result.error?.action ?? '?'})\`)\n})\n`
@@ -175,12 +175,13 @@ async function validateRegression(
   return { result, evidence: { ...collectResult(outDir, result), path: `${name}/result.json` } }
 }
 
+type Validation = Awaited<ReturnType<typeof validateRegression>>
+
 function provesRegression(
   data: Confirmed,
   original: NonNullable<ReturnType<typeof failureAt>>,
   steps: readonly ExperimentStepInput[],
-  broken: Awaited<ReturnType<typeof validateRegression>>,
-  healthy: Awaited<ReturnType<typeof validateRegression>>,
+  { broken, healthy }: { broken: Validation; healthy: Validation },
 ): boolean {
   const failure = failureAt({ steps }, broken.result)
   return (
@@ -197,8 +198,7 @@ function provesRegression(
 /** Validate a regression against both sealed versions, then write or restore the standalone test. */
 export async function automate(
   ctx: RunContext,
-  dir: string,
-  bug: BugRecord,
+  { dir, bug }: ActiveBug,
   data: Confirmed,
   input: Record<string, unknown>,
 ) {
@@ -225,7 +225,7 @@ export async function automate(
   const broken = await validateRegression(session.attemptDir, baseline.url, 'baseline', steps)
   const healthy = await validateRegression(session.attemptDir, fixed.url, 'fixed', steps)
   const validation = { baseline: broken.evidence, fixed: healthy.evidence }
-  if (!provesRegression(data, originalFailure, steps, broken, healthy))
+  if (!provesRegression(data, originalFailure, steps, { broken, healthy }))
     return session.finish('validation-failed', {
       validation,
       reason:

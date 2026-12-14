@@ -49,27 +49,23 @@ function openSession(root: string): RunContext {
 function recordedChoices({ state, mission }: RunContext): TraceStep[] {
   const choices = [
     step('request', 'mission.json', state.opened, {
-      request: label(mission.prompt),
-      mode: mission.mode,
+      facts: { request: label(mission.prompt), mode: mission.mode },
     }),
   ]
   for (const [index, risk] of (state.candidates ?? []).entries()) {
     const { id, source, title, priority, reason, at } = risk
     const complete = [id, source, title, priority, reason].every((value) => label(value))
     choices.push(
-      step(
-        'risk',
-        '.qa/state.json#candidates/' + index,
-        at,
-        {
+      step('risk', '.qa/state.json#candidates/' + index, at, {
+        facts: {
           id: label(id),
           source: label(source),
           title: label(title),
           priority: label(priority),
           reason: label(reason),
         },
-        complete ? [] : ['incomplete-risk'],
-      ),
+        issues: complete ? [] : ['incomplete-risk'],
+      }),
     )
   }
   for (const [index, decision] of (state.coverage?.decisions ?? []).entries()) {
@@ -77,19 +73,16 @@ function recordedChoices({ state, mission }: RunContext): TraceStep[] {
     const alternatives = declarations(considered)
     const complete = alternatives && [id, action, subject, reason].every((value) => label(value))
     choices.push(
-      step(
-        'decision',
-        '.qa/state.json#coverage/decisions/' + index,
-        at,
-        {
+      step('decision', '.qa/state.json#coverage/decisions/' + index, at, {
+        facts: {
           id: label(id),
           action: label(action),
           subject: label(subject),
           reason: label(reason),
           considered: alternatives,
         },
-        complete ? [] : ['incomplete-decision'],
-      ),
+        issues: complete ? [] : ['incomplete-decision'],
+      }),
     )
   }
   return choices
@@ -103,8 +96,7 @@ function replay(ctx: RunContext, selected?: string): EvidenceTrace {
     const { command, status, at } = event
     decisions.push(
       step('command', '.qa/state.json#events/' + index, at, {
-        command: label(command),
-        status: label(status),
+        facts: { command: label(command), status: label(status) },
       }),
     )
   }

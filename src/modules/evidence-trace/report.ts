@@ -56,7 +56,7 @@ function readReviews(ctx: RunContext, steps: TraceStep[]) {
     checkOutput(file)
     return existsSync(file) ? readReviewHistory(file) : []
   } catch {
-    steps.push(step('review', reviewsFile, null, {}, ['invalid-reviews']))
+    steps.push(step('review', reviewsFile, null, { issues: ['invalid-reviews'] }))
     return []
   }
 }
@@ -73,23 +73,25 @@ function reviewSteps(ctx: RunContext, history: ReviewRecord[], id: string) {
     const { reason, reviewer, reproduction, verdict, at } = entry
     const valid = [reason, reviewer, reproduction].every((value) => label(value))
     return [
-      step(
-        'review',
-        reviewsFile + '#/' + index,
-        at,
-        {
+      step('review', reviewsFile + '#/' + index, at, {
+        facts: {
           finding: id,
           reviewer: label(reviewer),
           reproduction: label(reproduction),
           verdict,
           reason: label(reason),
         },
-        valid ? [] : ['incomplete-review'],
-      ),
+        issues: valid ? [] : ['incomplete-review'],
+      }),
     ]
   })
   if (!records.length)
-    records.push(step('review', reviewsFile, null, { finding: id }, ['missing-current-review']))
+    records.push(
+      step('review', reviewsFile, null, {
+        facts: { finding: id },
+        issues: ['missing-current-review'],
+      }),
+    )
   return records
 }
 
@@ -131,13 +133,10 @@ function findingEvidence(
     )
   )
     issues.push('incomplete-hypothesis')
-  const event = step(
-    'finding',
-    reportFile + '#findings/' + id,
-    ctx.state.closed,
-    { finding: id, run: label(run), replay: label(replay) || null },
+  const event = step('finding', reportFile + '#findings/' + id, ctx.state.closed, {
+    facts: { finding: id, run: label(run), replay: label(replay) || null },
     issues,
-  )
+  })
   return { item, event }
 }
 
@@ -149,14 +148,14 @@ export function traceReport(
   selected?: string,
 ): Evidence[] {
   if (!ctx.state.closed) {
-    steps.push(step('report', reportFile, null, {}, ['missing-conclusion']))
+    steps.push(step('report', reportFile, null, { issues: ['missing-conclusion'] }))
     return []
   }
   let report: Report
   try {
     report = readReport(ctx)
   } catch {
-    steps.push(step('report', reportFile, ctx.state.closed, {}, ['invalid-report']))
+    steps.push(step('report', reportFile, ctx.state.closed, { issues: ['invalid-report'] }))
     return []
   }
   const limitations = declarations(field(report, 'limitations'))
@@ -166,7 +165,9 @@ export function traceReport(
   if (!limitations) issues.push('missing-limitations')
   const findings = report.findings.filter((item) => !selected || item.id === selected)
   if (selected && !findings.length) issues.push('unknown-finding')
-  steps.push(step('report', reportFile, ctx.state.closed, { summary, limitations }, issues))
+  steps.push(
+    step('report', reportFile, ctx.state.closed, { facts: { summary, limitations }, issues }),
+  )
   const history = readReviews(ctx, steps)
   return findings.map((finding) => {
     const { item, event } = findingEvidence(ctx, finding, proofs, limitations)

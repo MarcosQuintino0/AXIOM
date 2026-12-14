@@ -1,6 +1,8 @@
 import { execFileSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 
+import { isRecord } from '../src/contracts/record.js'
+
 const repo = 'MarcosQuintino0/QA-inteligence'
 const required = [
   ['Qualidade', 'Testes'],
@@ -75,6 +77,39 @@ function validateChecks(checks: PullRequest['statusCheckRollup']) {
   }
 }
 
+function isCheck(value: unknown): value is PullRequest['statusCheckRollup'][number] {
+  const fields = ['workflowName', 'name', 'status', 'conclusion', 'state']
+  return (
+    isRecord(value) &&
+    typeof value.__typename === 'string' &&
+    fields.every((field) => value[field] === undefined || typeof value[field] === 'string')
+  )
+}
+
+function isPullRequest(value: unknown): value is PullRequest {
+  if (!isRecord(value)) return false
+  const requiredText = [
+    'url',
+    'headRefName',
+    'baseRefName',
+    'state',
+    'mergeable',
+    'headRefOid',
+    'baseRefOid',
+  ]
+  return (
+    requiredText.every((field) => typeof value[field] === 'string') &&
+    typeof value.baseRefOid === 'string' &&
+    /^[a-f0-9]{40}$/.test(value.baseRefOid) &&
+    typeof value.number === 'number' &&
+    typeof value.isDraft === 'boolean' &&
+    typeof value.isCrossRepository === 'boolean' &&
+    (value.reviewDecision === undefined || typeof value.reviewDecision === 'string') &&
+    Array.isArray(value.statusCheckRollup) &&
+    value.statusCheckRollup.every(isCheck)
+  )
+}
+
 function gh(...args: string[]) {
   return execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim()
 }
@@ -90,8 +125,11 @@ export function integrate(args: string[], run = gh) {
   )
   const fields =
     'number,url,state,isDraft,headRefName,headRefOid,baseRefName,baseRefOid,isCrossRepository,mergeable,reviewDecision,statusCheckRollup'
-  const read = (): PullRequest =>
-    JSON.parse(run('pr', 'view', id, '--repo', repo, '--json', fields)) as PullRequest
+  const read = () => {
+    const value: unknown = JSON.parse(run('pr', 'view', id, '--repo', repo, '--json', fields))
+    requireThat(isPullRequest(value), 'Resposta de revisão inválida')
+    return value
+  }
   const first = read()
   validate(first, id, sha)
   const comparison = run(

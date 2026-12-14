@@ -1,5 +1,15 @@
 // Runs offline in the generated document. No requests, HTML input or session writes.
-const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
+function byId(id: string) {
+  const element = document.getElementById(id)
+  if (!element) throw new Error('Missing guide element: ' + id)
+  return element
+}
+
+function control<T extends HTMLElement>(id: string, expected: new () => T) {
+  const element = byId(id)
+  if (!(element instanceof expected)) throw new Error('Invalid guide control: ' + id)
+  return element
+}
 const frames = [...document.querySelectorAll<HTMLElement>('[data-frame]')]
 const steps = [...document.querySelectorAll<HTMLElement>('.step')]
 const dialog = document.querySelector('dialog')!
@@ -15,7 +25,7 @@ function draw(stepIndex: number) {
     )
     steps[index]!.querySelector<HTMLElement>('.copy')!.hidden = index !== stepIndex
   })
-  byId<HTMLButtonElement>('prev').disabled = stepIndex === 0
+  control('prev', HTMLButtonElement).disabled = stepIndex === 0
   byId('count').textContent = 'Passo ' + (stepIndex + 1) + ' de ' + frames.length
   byId('next').textContent =
     stepIndex === frames.length - 1 ? 'Validar resultado' : 'Próximo passo →'
@@ -42,13 +52,13 @@ byId('reset').onclick = () => draw(0)
 byId('zoom').onclick = enlarge
 byId('dismiss').onclick = () => dialog.close()
 byId('print').onclick = () => window.print()
-const outcome = byId<HTMLSelectElement>('outcome')
+const outcome = control('outcome', HTMLSelectElement)
 function record() {
   return [
     document.title,
     byId('prova').querySelector('p')!.textContent,
     outcome.value || 'Pendente',
-    byId<HTMLTextAreaElement>('notes').value.trim(),
+    control('notes', HTMLTextAreaElement).value.trim(),
   ].join('\n')
 }
 outcome.onchange = () => {

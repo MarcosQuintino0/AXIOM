@@ -11,7 +11,7 @@ interface PersistedEdge {
   kind: string
 }
 
-export interface PersistedGraph {
+interface PersistedGraph {
   nodes: PersistedNode[]
   edges: PersistedEdge[]
 }

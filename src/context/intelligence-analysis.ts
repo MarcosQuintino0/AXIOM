@@ -26,18 +26,18 @@ export interface DiagnosisInput extends CommitBounds {
   files: string[]
 }
 
-export interface RiskReason {
+interface RiskReason {
   kind: keyof typeof explanations
   points: number
   detail: string
   evidence: KnowledgeProvenance[]
 }
 
-export interface CandidateEvidence extends KnowledgeProvenance {
+interface CandidateEvidence extends KnowledgeProvenance {
   commit?: string
 }
 
-export interface Candidate {
+interface Candidate {
   id: string
   kind: 'commit' | 'area'
   status: 'hypothesis'
@@ -354,14 +354,18 @@ function rankCandidates(
   return candidates
 }
 
+interface DiagnosisContext {
+  graph: KnowledgeGraph
+  repositories: IndexedRepository[]
+  declared: ReadonlyMap<string, FileKind>
+  gaps: EvidenceGap[]
+}
+
 /** Rank commit and file hypotheses from verified observations and scoped changes. */
 export async function diagnoseCause(
   ctx: RunContext,
-  graph: KnowledgeGraph,
-  repositories: IndexedRepository[],
-  declared: ReadonlyMap<string, FileKind>,
+  { graph, repositories, declared, gaps }: DiagnosisContext,
   input: DiagnosisInput,
-  gaps: EvidenceGap[],
 ) {
   const { query, limit, runIds, files } = input
   const requested = requestedFiles(graph, declared, files, gaps)

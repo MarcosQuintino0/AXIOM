@@ -39,7 +39,51 @@ test('a release needs every required result once, with a successful exit', () =>
   }
 })
 
+test('a reviewed integrity change with a successful exit can include informational notes', () => {
+  const reviewed = passed.map((row) =>
+    row.command === 'lint:integrity' ? { ...row, warnings: ['reviewed move'] } : row,
+  )
+  assert.equal(approved(rules, reviewed), true)
+  assert.match(summary('release', rules, reviewed).html, /reviewed move/)
+  const failed = reviewed.map((row) =>
+    row.command === 'lint:integrity' ? { ...row, status: 'failed' as const, exitCode: 1 } : row,
+  )
+  assert.equal(approved(rules, failed), false)
+})
+
+test('maintenance diagnostics block every profile that runs the inspection', () => {
+  for (const profile of ['static', 'check', 'release']) {
+    const expected = plan(profile)
+    const diagnostics = passed
+      .filter((row) => expected.some((rule) => row.command === rule.command))
+      .map((row) =>
+        row.command === 'inspect:maintainability' ? { ...row, warnings: ['unused export'] } : row,
+      )
+    assert.equal(approved(expected, diagnostics), false)
+    assert.match(summary(profile, expected, diagnostics).html, /Manutenção<\/strong><span>Falhou/)
+    assert.equal(
+      approved(
+        expected,
+        diagnostics.map((row) =>
+          row.warnings.length ? { ...row, status: 'failed', exitCode: 1 } : row,
+        ),
+      ),
+      false,
+    )
+  }
+})
+
 test('a warning needs current evidence, a diagnostic and an expected exit', () => {
+  const rules = plan('release').map((rule) =>
+    rule.command === 'inspect:maintainability' ? { ...rule, level: 'warning' as const } : rule,
+  )
+  const passed: Result[] = rules.map((rule) => ({
+    ...rule,
+    status: 'passed',
+    exitCode: 0,
+    durationMs: 4,
+    warnings: [],
+  }))
   const result = passed.map((row) =>
     row.level === 'warning'
       ? { ...row, status: 'failed' as const, exitCode: 1, warnings: ['<unsafe>'] }

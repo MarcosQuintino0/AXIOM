@@ -22,10 +22,6 @@ import { isRecord } from './browser-values.js'
 export { inspectPending, interruptedChecks } from './browser-diagnostics.js'
 export type {
   DatabaseReader,
-  ExperimentArtifacts,
-  ExperimentError,
-  ExperimentLog,
-  ExperimentObservation,
   ExperimentOptions,
   ExperimentResult,
   ExperimentStep,
@@ -63,10 +59,14 @@ function observationName(
   return name
 }
 
+interface ActiveExperiment {
+  runtime: BrowserRuntime
+  progress: ExperimentProgress
+  scope: ActionScope
+}
+
 async function executeStep(
-  runtime: BrowserRuntime,
-  progress: ExperimentProgress,
-  scope: ActionScope,
+  { runtime, progress, scope }: ActiveExperiment,
   input: unknown,
   index: number,
 ): Promise<void> {
@@ -103,18 +103,17 @@ async function executeStep(
 }
 
 async function executePlan(
-  runtime: BrowserRuntime,
-  progress: ExperimentProgress,
-  scope: ActionScope,
+  experiment: ActiveExperiment,
   steps: readonly unknown[],
 ): Promise<BrowserSnapshot> {
+  const { runtime, progress, scope } = experiment
   if (!beginsWithPrimarySession(steps[0])) {
     progress.stage = { step: 0, action: 'open' }
     progress.stageStarted = performance.now()
     await runtime.selectSession('primary', {}, runtime.stepTimeout())
   }
   for (const [offset, input] of steps.entries()) {
-    await executeStep(runtime, progress, scope, input, offset + 1)
+    await executeStep(experiment, input, offset + 1)
   }
   progress.stage = { step: steps.length + 1, action: 'final-snapshot' }
   const { page } = runtime.currentSession()
@@ -158,7 +157,10 @@ export async function runExperiment({
   try {
     validatePlan(timeoutMs, steps)
     const scope = await runtime.start(url, outDir)
-    finalSnapshot = await executePlan(runtime, progress, { ...scope, databaseReader }, steps)
+    finalSnapshot = await executePlan(
+      { runtime, progress, scope: { ...scope, databaseReader } },
+      steps,
+    )
   } catch (cause) {
     status = cause instanceof AssertionFailure ? 'failed' : 'error'
     if (status === 'failed') unsettledNetwork = runtime.pendingNetwork()

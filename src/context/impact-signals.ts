@@ -103,14 +103,18 @@ type RouteMatch = (
   role: 'provider' | 'consumer',
 ) => void
 
+interface SourceSpan {
+  text: string
+  anchors: SourceLine[]
+}
+
 // For multiline statements, preserve the source range and anchor on the first edited line.
 function signalWriter(input: SourceLine, line: string, emit: (signal: SourceSignal) => void) {
   const add = (
     signal: SignalDefinition,
     value?: string,
     verb?: string,
-    text = line,
-    anchors = [input],
+    { text, anchors }: SourceSpan = { text: line, anchors: [input] },
   ) => {
     const location = anchors.find(({ edited }) => edited) ?? input
     const last = anchors.at(-1)
@@ -130,19 +134,12 @@ function signalWriter(input: SourceLine, line: string, emit: (signal: SourceSign
     verb: string | undefined,
     route: string | undefined,
     role: 'provider' | 'consumer' | 'document',
-    text?: string,
-    anchors?: SourceLine[],
+    span?: SourceSpan,
   ) => {
     if (!verb || !route) return
     const normalized = routePath(route)
     if (normalized && methods.has(verb.toUpperCase()))
-      add(
-        { type: 'endpoint', role },
-        `${verb.toUpperCase()} ${normalized}`,
-        undefined,
-        text,
-        anchors,
-      )
+      add({ type: 'endpoint', role }, `${verb.toUpperCase()} ${normalized}`, undefined, span)
   }
 
   return { add, endpoint }
@@ -183,6 +180,11 @@ function declarations(line: string, add: AddSignal) {
   }
 }
 
+function completesStatement(continuedImport: boolean, continuation: string) {
+  if (continuedImport) return continuation.includes('}')
+  return continuation.includes(')') || /^\w+\s*,\s*$/.test(continuation)
+}
+
 function statementAt(lines: SourceLine[], index: number, input: SourceLine, line: string) {
   const continuedImport = /^\s*(?:import(?:\s+type)?|export)\s*\{[^}]*$/.test(line)
   const anchors = [input]
@@ -194,12 +196,7 @@ function statementAt(lines: SourceLine[], index: number, input: SourceLine, line
       if (/^(?:\/\/|\/\*|--|#)/.test(continuation)) break
       anchors.push(next)
       statement += ' ' + continuation
-      if (
-        continuedImport
-          ? continuation.includes('}')
-          : continuation.includes(')') || /^\w+\s*,\s*$/.test(continuation)
-      )
-        break
+      if (completesStatement(continuedImport, continuation)) break
     }
   }
 
@@ -268,6 +265,26 @@ function sqlSignals(line: string, ext: string, state: ScannerState, add: AddSign
   if (line.includes(';')) state.sql = false
 }
 
+function freshScanner(): ScannerState {
+  return { block: false, sql: false, openApi: null, pathsIndent: null }
+}
+
+function shouldScanRoutes(kind: FileKind, ext: string) {
+  return kind === 'document' || /^\.(?:yaml|yml|json)$/.test(ext)
+}
+
+function statementSignals(
+  { statement, anchors }: ReturnType<typeof statementAt>,
+  ext: string,
+  { add, endpoint }: ReturnType<typeof signalWriter>,
+) {
+  const span = { text: statement, anchors }
+  for (const reference of imports(statement, ext)) {
+    add({ type: 'import', role: 'import' }, reference, undefined, span)
+  }
+  requestRoutes(statement, (verb, route, role) => endpoint(verb, route, role, span))
+}
+
 /** Extract structural signals from redacted, line-numbered evidence. */
 export function analyzeLines(
   lines: SourceLine[],
@@ -276,29 +293,19 @@ export function analyzeLines(
   emit: (signal: SourceSignal) => void,
 ) {
   const ext = path.posix.extname(source).toLowerCase()
-  const state: ScannerState = { block: false, sql: false, openApi: null, pathsIndent: null }
+  let state = freshScanner()
   let previous: number | undefined
   for (const [index, input] of lines.entries()) {
-    if (previous !== undefined && input.line !== previous + 1) {
-      state.block = false
-      state.sql = false
-      state.openApi = null
-      state.pathsIndent = null
-    }
+    if (previous !== undefined && input.line !== previous + 1) state = freshScanner()
     previous = input.line
     const line = kind === 'document' ? input.text : stripComment(input.text, state, ext)
     if (!line.trim()) continue
 
-    const { add, endpoint } = signalWriter(input, line, emit)
-    if (kind === 'document' || /^\.(?:yaml|yml|json)$/.test(ext))
-      documentRoutes(line, state, endpoint)
+    const writer = signalWriter(input, line, emit)
+    if (shouldScanRoutes(kind, ext)) documentRoutes(line, state, writer.endpoint)
     if (kind === 'document') continue
-    declarations(line, add)
-    const { statement, anchors } = statementAt(lines, index, input, line)
-    for (const reference of imports(statement, ext))
-      add({ type: 'import', role: 'import' }, reference, undefined, statement, anchors)
-
-    requestRoutes(statement, (verb, route, role) => endpoint(verb, route, role, statement, anchors))
-    sqlSignals(line, ext, state, add)
+    declarations(line, writer.add)
+    statementSignals(statementAt(lines, index, input, line), ext, writer)
+    sqlSignals(line, ext, state, writer.add)
   }
 }

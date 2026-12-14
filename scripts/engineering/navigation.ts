@@ -6,10 +6,8 @@ const order = document.querySelector<HTMLSelectElement>('#order')
 const count = document.querySelector<HTMLElement>('#count')
 const heading = document.querySelector<HTMLElement>('#active')
 
-function navigateMap() {
-  const panel =
-    document.getElementById(location.hash.slice(1)) ??
-    document.querySelector<HTMLElement>('[data-panel]')
+function navigateMap(id = location.hash.slice(1)) {
+  const panel = document.getElementById(id) ?? document.querySelector<HTMLElement>('[data-panel]')
   if (!panel?.matches('[data-panel]')) return
   for (const item of document.querySelectorAll<HTMLElement>('[data-panel]'))
     item.hidden = item !== panel
@@ -45,7 +43,17 @@ function selectFiles() {
 search?.addEventListener('input', selectFiles)
 scope?.addEventListener('change', selectFiles)
 order?.addEventListener('change', selectFiles)
-window.addEventListener('hashchange', navigateMap)
+window.addEventListener('hashchange', () => navigateMap())
+// Fragment links in srcdoc otherwise resolve against the parent report URL.
+if (window.parent !== window) {
+  document.addEventListener('click', (event) => {
+    const anchor = event.target instanceof Element && event.target.closest('a[href^="#"]')
+    if (!anchor) return
+    event.preventDefault()
+    navigateMap(anchor.getAttribute('href')?.slice(1))
+    heading?.scrollIntoView({ block: 'nearest' })
+  })
+}
 selectFiles()
 navigateMap()
 export {}

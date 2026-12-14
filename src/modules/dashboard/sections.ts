@@ -80,9 +80,7 @@ export function overviewSection(
   { state, mission }: RunContext,
   { usage, steps, tokens }: PlanSchedule['left'],
   limits: { maxRuns: number; maxSteps: number },
-  runs: readonly RunRecord[],
-  findingCount: number,
-  live: boolean,
+  { runs, findingCount, live }: { runs: readonly RunRecord[]; findingCount: number; live: boolean },
 ): string {
   const phase = state.closed
     ? 'Investigação encerrada'

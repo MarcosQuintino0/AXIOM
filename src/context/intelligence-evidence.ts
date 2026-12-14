@@ -5,21 +5,20 @@ import { digest } from '../core/shared/hash.js'
 import type {
   EvidenceGap,
   FileKind,
-  IndexStats,
   MissionSources,
   SignalDefinition,
   SourceLine,
 } from './evidence-types.js'
 import { analyzeLines } from './impact-signals.js'
 import { projectPath } from './intelligence/terms.js'
-import type { IntelligenceStore } from './intelligence-store.js'
+import type { IndexContext } from './intelligence-store.js'
 import { cachedIndex, contentId } from './intelligence-store.js'
 import { boundedText, isRecord, redact, scopedPath } from './safety.js'
 import { isTest } from './sources.js'
 
 export { arrayOf } from '../core/shared/assertions.js'
 export { declaredRules, type RuleEvidence } from './intelligence/rules.js'
-export { type SchemaColumn, schemaDefinitions, type SchemaEvidence } from './intelligence/schema.js'
+export { schemaDefinitions, type SchemaEvidence } from './intelligence/schema.js'
 export { codeTokens, distinct, projectPath, text, tokens } from './intelligence/terms.js'
 
 export type IndexedSignal = SignalDefinition & {
@@ -29,12 +28,12 @@ export type IndexedSignal = SignalDefinition & {
   endLine?: number | undefined
 }
 
-export interface Excerpt {
+interface Excerpt {
   summary: string
   line: number
   endLine: number
 }
-export interface Dependency {
+interface Dependency {
   name: string
   constraint: string | undefined
   field: string
@@ -58,6 +57,17 @@ const maxSources = 80
 const fileLimit = 256 * 1024
 const dependencyName = /^(?:@[a-z\d._-]+\/)?[a-z\d][a-z\d._-]{0,137}$/i
 
+function registerFile(
+  files: Map<string, FileKind>,
+  candidate: unknown,
+  kind: FileKind,
+  gaps: EvidenceGap[],
+) {
+  const source = projectPath(candidate)
+  if (!source) gaps.push({ code: 'source-path-omitted' })
+  else if (!files.has(source)) files.set(source, kind === 'file' && isTest(source) ? 'test' : kind)
+}
+
 /** Return declared files eligible for indexing. */
 export function declaredFiles(mission: MissionSources, gaps: EvidenceGap[]) {
   const files = new Map<string, FileKind>()
@@ -69,10 +79,7 @@ export function declaredFiles(mission: MissionSources, gaps: EvidenceGap[]) {
     if (!Array.isArray(values)) continue
     if (values.length > maxSources) gaps.push({ code: 'source-limit' })
     for (const candidate of values.slice(0, maxSources)) {
-      const source = projectPath(candidate)
-      if (!source) gaps.push({ code: 'source-path-omitted' })
-      else if (!files.has(source))
-        files.set(source, kind === 'file' && isTest(source) ? 'test' : kind)
+      registerFile(files, candidate, kind, gaps)
     }
   }
   if (files.size > maxSources) gaps.push({ code: 'source-limit' })
@@ -97,6 +104,10 @@ function documentExcerpts(source: string, clipped: SourceLine[], gaps: EvidenceG
   return excerpts
 }
 
+function versionConstraint(value: unknown) {
+  return typeof value === 'string' && /^[0-9xXvV.*^~<>= |+-]{1,50}$/.test(value) ? value : undefined
+}
+
 function collectDependencies(
   manifest: Record<string, unknown>,
   dependencies: Dependency[],
@@ -115,8 +126,7 @@ function collectDependencies(
         gaps.push({ code: 'dependency-limit', source })
         return
       }
-      const constraint =
-        typeof raw === 'string' && /^[0-9xXvV.*^~<>= |+-]{1,50}$/.test(raw) ? raw : undefined
+      const constraint = versionConstraint(raw)
       dependencies.push({ name, constraint, field })
     }
   }
@@ -244,24 +254,19 @@ function isDependency(value: unknown): value is Dependency {
 export async function indexFiles(
   root: string,
   files: ReadonlyMap<string, FileKind>,
-  store: IntelligenceStore | null,
-  stats: IndexStats,
-  gaps: EvidenceGap[],
+  context: IndexContext,
 ) {
+  const { gaps } = context
   const indexed: IndexedFile[] = []
   for (const [source, kind] of files) {
     try {
       const raw = await boundedText(await scopedPath(root, source), fileLimit)
       const content = redact(raw).replace(/\r\n?/g, '\n')
       const hash = digest(content)
-      const extracted = await cachedIndex(
-        store,
-        stats,
-        gaps,
-        contentId(['file', source, kind, hash]),
-        () => extractFile(source, kind, content),
-        decodeFile,
-      )
+      const extracted = await cachedIndex(context, contentId(['file', source, kind, hash]), {
+        build: () => extractFile(source, kind, content),
+        decode: decodeFile,
+      })
       gaps.push(...extracted.gaps)
       indexed.push({ source, kind, hash, ...extracted })
     } catch {

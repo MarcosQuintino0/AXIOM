@@ -108,8 +108,7 @@ async function selectCandidates(ctx: RunContext, ids: string[] | undefined): Pro
 
 async function executeSuite(
   dir: string,
-  url: URL,
-  version: string,
+  { url, version }: { url: URL; version: string },
   candidates: Candidate[],
   selection: Selection[],
 ) {
@@ -152,5 +151,10 @@ export async function suite(ctx: RunContext, input: unknown = {}) {
       ids,
     'Confirme massa sintética, versão e lista de regressões',
   )
-  return executeSuite(ctx.dir, loopbackUrl(input.url), input.version, candidates, selection)
+  return executeSuite(
+    ctx.dir,
+    { url: loopbackUrl(input.url), version: input.version },
+    candidates,
+    selection,
+  )
 }

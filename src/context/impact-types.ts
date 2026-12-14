@@ -73,7 +73,7 @@ export interface ImpactPath {
   coverage?: 'unknown'
 }
 
-export interface Coverage {
+interface Coverage {
   status: 'unknown'
   tests: string[]
 }

@@ -38,22 +38,28 @@ function pythonImports(line: string) {
   return result
 }
 
+function rubyImports(line: string) {
+  const path = /^\s*require_relative\s*\(?\s*['"]([^'"]+)['"]/.exec(line)?.[1]
+  if (!path) return []
+  return [path.startsWith('.') ? path : './' + path]
+}
+
+function rustImports(line: string) {
+  const result: string[] = []
+  const module = /^\s*(?:pub(?:\(crate\))?\s+)?mod\s+(\w+)\s*;/.exec(line)
+  const uses = /^\s*use\s+((?:crate|self|super)(?:::\w+)+)/.exec(line)
+  if (module) result.push('self::' + module[1])
+  if (uses?.[1]) result.push(uses[1])
+  return result
+}
+
 /** Extract literal local import references without loading any external module. */
 export function imports(line: string, ext: string) {
   if (/^\.(?:[cm]?[jt]sx?|vue|svelte)$/.test(ext)) return scriptImports(line)
   if (ext === '.py') return pythonImports(line)
-  const result: string[] = []
-  if (ext === '.rb') {
-    const require = /^\s*require_relative\s*\(?\s*['"]([^'"]+)['"]/.exec(line)
-    if (require?.[1]) result.push(require[1].startsWith('.') ? require[1] : './' + require[1])
-  }
-  if (ext === '.rs') {
-    const module = /^\s*(?:pub(?:\(crate\))?\s+)?mod\s+(\w+)\s*;/.exec(line)
-    const uses = /^\s*use\s+((?:crate|self|super)(?:::\w+)+)/.exec(line)
-    if (module) result.push(`self::${module[1]}`)
-    if (uses?.[1]) result.push(uses[1])
-  }
-  return result
+  if (ext === '.rb') return rubyImports(line)
+  if (ext === '.rs') return rustImports(line)
+  return []
 }
 
 function pythonCandidates(reference: string, dir: string, root: string) {

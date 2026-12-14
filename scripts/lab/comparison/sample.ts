@@ -97,16 +97,20 @@ function protocolScope(batch: LabBatch) {
   return planned || historical ? ('behavior' as const) : ('combined' as const)
 }
 
+function checkDirected(batch: LabBatch, issues: string[]) {
+  if (batch.expected.some((row) => row.kind !== 'behavior'))
+    issues.push('Directed behavior protocol cannot include routing targets')
+  if (batch.observations.some((row) => !row.selectedCorrectly))
+    issues.push('Directed behavior protocol cannot attribute an incorrect selection')
+}
+
 /** Reject malformed inputs. Retain diagnostics and only unambiguous observations in partial reports. */
 export function indexBatch(batch: LabBatch) {
   parseBatch(batch)
   const issues: string[] = []
   const plan = planSample(batch.expected, issues)
   const scope = protocolScope(batch)
-  if (scope === 'behavior' && batch.expected.some((row) => row.kind !== 'behavior'))
-    issues.push('Directed behavior protocol cannot include routing targets')
-  if (scope === 'behavior' && batch.observations.some((row) => !row.selectedCorrectly))
-    issues.push('Directed behavior protocol cannot attribute an incorrect selection')
+  if (scope === 'behavior') checkDirected(batch, issues)
   const observations = new Map<string, LabObservation>()
   const seen = new Set<string>()
   for (const row of batch.observations) {

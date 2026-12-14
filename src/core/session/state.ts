@@ -5,7 +5,7 @@ import { checkOutput } from '../persistence/artifacts.js'
 import { read } from '../persistence/json.js'
 import { isRecord, requireThat } from '../shared/assertions.js'
 import { now } from '../shared/clock.js'
-import type { CommandEvent, RunState } from '../types.js'
+import type { CommandEvent, Hypothesis, RunState } from '../types.js'
 
 const schema = 1
 
@@ -32,12 +32,15 @@ function isRun(value: unknown): boolean {
   )
 }
 
-function isHypothesis(value: unknown): boolean {
+function isHypothesis(value: unknown): value is Hypothesis {
   return (
     isRecord(value) &&
     typeof value.id === 'string' &&
     typeof value.statement === 'string' &&
-    typeof value.at === 'string'
+    typeof value.at === 'string' &&
+    (value.source === undefined || typeof value.source === 'string') &&
+    (value.expected === undefined || typeof value.expected === 'string') &&
+    (value.alternative === undefined || typeof value.alternative === 'string')
   )
 }
 

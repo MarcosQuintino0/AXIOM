@@ -107,8 +107,7 @@ export function step(
   stage: Stage,
   ref: string,
   at: unknown,
-  facts: TraceStep['facts'],
-  issues: string[] = [],
+  { facts = {}, issues = [] }: Partial<Pick<TraceStep, 'facts' | 'issues'>>,
 ): TraceStep {
   const timestamp = isCalendarTime(at) ? label(at) : null
   return { stage, ref, at: timestamp, facts, issues }

@@ -14,6 +14,10 @@ function example(value: unknown) {
     : { preview: result.slice(0, 240), truncated: true }
 }
 
+function ownValue(record: Record<string, unknown>, key: string) {
+  return Object.hasOwn(record, key) ? record[key] : missing
+}
+
 function changedPaths(base: unknown, candidate: unknown) {
   const changes: PropertyPath[] = []
   function visit(previous: unknown, current: unknown, path: PropertyPath) {
@@ -25,11 +29,7 @@ function changedPaths(base: unknown, candidate: unknown) {
       path.length < 12
     ) {
       for (const key of new Set([...Object.keys(previous), ...Object.keys(current)])) {
-        visit(
-          Object.hasOwn(previous, key) ? previous[key] : missing,
-          Object.hasOwn(current, key) ? current[key] : missing,
-          [...path, key],
-        )
+        visit(ownValue(previous, key), ownValue(current, key), [...path, key])
         if (changes.length === 12) break
       }
     } else changes.push(path)
@@ -97,8 +97,10 @@ function valueVerdict(
   base: unknown,
   candidate: unknown,
   rule: ComparisonRule | undefined,
-  step: ComparisonStep | undefined,
-  assertionSource: string | undefined,
+  {
+    step,
+    assertionSource,
+  }: { step: ComparisonStep | undefined; assertionSource: string | undefined },
 ) {
   if (rule) return ruleVerdict(base, candidate, rule)
   if (assertionSource && step?.action === 'assert' && sameAssertionFailed(base, candidate)) {
@@ -134,7 +136,7 @@ export function valueReport(
   const [base, next] = [baseline[0], candidate[0]]
   const source = item.rule?.source ?? assertionSource
   return {
-    ...valueVerdict(base, next, item.rule, step, assertionSource),
+    ...valueVerdict(base, next, item.rule, { step, assertionSource }),
     source,
     baseline: example(base),
     candidate: example(next),

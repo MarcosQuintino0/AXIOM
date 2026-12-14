@@ -8,9 +8,7 @@ import { confirmed } from './lifecycle/evidence.js'
 import { checkDirectory, latestReceipt, openBug, readBug, writeBug } from './lifecycle/records.js'
 import { retest } from './lifecycle/retest.js'
 
-export { testSource } from './lifecycle/automation.js'
-export { comparisonSource } from './lifecycle/evidence.js'
-export { latestReceipt, verifiedRetest } from './lifecycle/records.js'
+export { verifiedRetest } from './lifecycle/records.js'
 
 /** Validate the current review and dispatch the local bug, retest or automation command. */
 export async function lifecycle(
@@ -38,7 +36,8 @@ export async function lifecycle(
   check(bug, `Gere o chamado com bug ${finding}`)
   check(command === 'retest' || command === 'automate', 'Comando do ciclo desconhecido')
   if (!Object.keys(input).length) return latestReceipt(dir, bug, command)
+  const active = { dir, bug }
   return command === 'retest'
-    ? retest(ctx, dir, bug, data, input)
-    : automate(ctx, dir, bug, data, input)
+    ? retest(ctx, active, data, input)
+    : automate(ctx, active, data, input)
 }
