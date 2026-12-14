@@ -1,21 +1,18 @@
 import { safeLabel } from '../context/safety.js'
 import {
-  type AssertionOutcome,
   type CoverageCounts,
   type CoverageGap,
   type CoverageLedger,
-  type ExperimentResult,
   isPriority,
   isRecord,
   type RunRecord,
 } from '../contracts/planning.js'
 import { requireThat as check } from '../core/shared/assertions.js'
 import { now } from '../core/shared/clock.js'
-import { digest } from '../core/shared/hash.js'
 import type { RunContext } from '../core/types.js'
 import { inspectPending, interruptedChecks } from '../tools/browser.js'
 import { combinations } from './combinations.js'
-import { assertionGaps, checksBehavior, verified } from './investigation.js'
+import { runEvidence } from './coverage-evidence.js'
 import { schedule } from './planning.js'
 import { conditionKey, scenarioSignature } from './scenario.js'
 
@@ -65,38 +62,6 @@ function record<T extends { id: string; at: string }>(
   const id = prefix + (list.length + 1)
   list.push(build({ id, at: now() }))
   return id
-}
-
-function runEvidence(ctx: CoverageContext, run: RunRecord) {
-  const plan = verified(ctx.dir, run, 'plan')
-  const result: ExperimentResult = run.resultHash
-    ? verified(ctx.dir, run, 'result')
-    : { status: 'interrupted' }
-  const reached = new Map<number, AssertionOutcome>(
-    (result.observations ?? []).filter((o) => o.action === 'assert').map((o) => [o.step, 'passed']),
-  )
-  if (result.status === 'failed' && result.error?.action === 'assert')
-    reached.set(result.error.step, 'failed')
-  const checked = new Map(
-    [...reached].filter(
-      ([step, outcome]) =>
-        !run.incompleteNetwork &&
-        checksBehavior(plan, step) &&
-        (outcome === 'failed'
-          ? Boolean(run.failureKey)
-          : result.status === 'passed' || Boolean(run.failureKey)),
-    ),
-  )
-  const unchecked: number[] = assertionGaps(plan, result).uncheckedAssertions ?? []
-  return {
-    run,
-    plan,
-    result,
-    checked,
-    reached,
-    signature: digest(JSON.stringify(plan.steps)),
-    unchecked,
-  }
 }
 
 function entries(

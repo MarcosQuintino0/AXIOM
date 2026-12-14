@@ -6,9 +6,9 @@ import { writeArtifact } from '../core/persistence/artifacts.js'
 import { read } from '../core/persistence/json.js'
 import { policy } from '../core/policy.js'
 import { port } from '../core/server.js'
+import { loadMission } from '../core/session/mission.js'
 import { requireThat as check } from '../core/shared/assertions.js'
-import { digest } from '../core/shared/hash.js'
-import type { Mission, RunContext, RunState } from '../core/types.js'
+import type { RunContext, RunState } from '../core/types.js'
 import {
   decisionSection,
   evidenceSection,
@@ -66,9 +66,9 @@ export function snapshot(context: RunContext) {
 
 function livePage(root: string) {
   const dir = join(root, '.qa')
-  const mission = read<Mission>(join(root, 'mission.json'))
+  const { mission, hash } = loadMission(join(root, 'mission.json'))
   const state = read<RunState>(join(dir, 'state.json'))
-  check(digest(JSON.stringify(mission)) === state.missionHash, 'Missão alterada')
+  check(hash === state.missionHash, 'Missão alterada')
   return dashboard(
     {
       state,

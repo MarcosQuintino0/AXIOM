@@ -51,7 +51,7 @@ estática. Uma função curta ainda pode fazer coisas demais.
 
 Como referência, a aplicação das mesmas quatro regras estruturais a `src` e
 `scripts` em `79ad481` apontou 281 ocorrências. Na adoção dos controles ficaram
-203 em 39 arquivos antigos. A contagem inclui vários blocos da mesma função.
+202 em 39 arquivos antigos. A contagem inclui vários blocos da mesma função.
 As cinco regras de uso inseguro de `any` apontaram 683 ocorrências na base e
 zero na adoção. Essas contagens medem avisos do analisador. Vários avisos podem
 ter uma causa comum e a eficácia de descoberta de bugs exige avaliação própria.

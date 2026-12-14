@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { Linter } from 'eslint'
+import { ESLint, Linter } from 'eslint'
 import ts from 'typescript'
 
 import { assertNoIncrease, parseLimits } from '../../scripts/quality-budget.js'
@@ -49,4 +49,19 @@ test('real lint messages distinguish neighboring functions and anonymous callbac
   assert.ok(issue)
   assert.equal(measure(source, { ...issue, message: 'unknown measurement' }), undefined)
   assert.equal(measure(source, { ...issue, ruleId: 'other' }), undefined)
+})
+
+test('source comments cannot turn off project lint rules', async () => {
+  const eslint = new ESLint({ overrideConfigFile: 'eslint.quality.mjs' })
+  const body = Array.from(
+    { length: 15 },
+    (_, index) => 'if (flag === ' + index + ') return true',
+  ).join('\n')
+  const code = 'function match(flag: number) {\n' + body + '\nreturn false\n}'
+  for (const directive of ["/* eslint complexity: 'off' */", '/* eslint-disable complexity */']) {
+    const [result] = await eslint.lintText(directive + '\n' + code, {
+      filePath: 'src/core/policy.ts',
+    })
+    assert.ok(result?.messages.some((issue) => issue.ruleId === 'complexity'))
+  }
 })

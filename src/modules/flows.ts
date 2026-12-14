@@ -305,11 +305,7 @@ function reviewEffect(
   }
 }
 
-/** Suggest a comparison between routes with matching state labels. */
-export function journey({
-  edges,
-  next,
-}: {
+interface JourneyOptions {
   edges: {
     risk: string
     from: string
@@ -318,7 +314,10 @@ export function journey({
     effects: { attempts: { run: string; step: number; outcome: Probe['outcome'] }[] }[]
   }[]
   next?: { role: ProbeRole } | null
-}) {
+}
+
+/** Suggest a comparison between routes with matching state labels. */
+export function journey({ edges, next }: JourneyOptions) {
   if (next?.role === 'confirmation') return
   const exits = new Map<string, typeof edges>()
   const ordered = edges

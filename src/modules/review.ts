@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import type { RunRecord } from '../contracts/planning.js'
 import { read, save } from '../core/persistence/json.js'
+import { normalizeVersionLabel } from '../core/persistence/version.js'
 import { isRecord, requireThat as check } from '../core/shared/assertions.js'
 import { now } from '../core/shared/clock.js'
 import { digest } from '../core/shared/hash.js'
@@ -78,7 +79,7 @@ function readSealedReport({ dir, state }: RunContext) {
   const bytes = readFileSync(join(dir, 'report.json'))
   const reportHash = digest(bytes)
   check(reportHash === state.reportHash, 'Relato aberto ou alterado')
-  const report: unknown = JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, ''))
+  const report = normalizeVersionLabel(JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, '')))
   check(isSealedReport(report), 'Relato inválido')
   return { report, reportHash }
 }

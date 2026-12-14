@@ -5,7 +5,6 @@ import { checkOutput } from '../persistence/artifacts.js'
 import { save } from '../persistence/json.js'
 import { requireThat } from '../shared/assertions.js'
 import { now } from '../shared/clock.js'
-import { digest } from '../shared/hash.js'
 import type { RunContext, RunState } from '../types.js'
 import { recordCommandAttempt } from './history.js'
 import { withSessionLock } from './lock.js'
@@ -39,8 +38,7 @@ async function executeCommand<T>(
   let state: RunState | undefined
   let status: 'error' | 'ok' = 'error'
   try {
-    const mission = loadMission(join(root, 'mission.json'))
-    const hash = digest(JSON.stringify(mission))
+    const { mission, hash } = loadMission(join(root, 'mission.json'))
     const loadedState = loadRunState(stateFile, hash)
     state = loadedState
     requireThat(

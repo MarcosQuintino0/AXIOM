@@ -18,9 +18,9 @@
     "max-lines-per-function:associateSignals": 74,
     "max-lines-per-function:associateSignals/<callback#1>": 58,
     "complexity:associateSignals/<callback#1>": 24,
-    "max-lines-per-function:impact": 150,
-    "complexity:impact": 23,
-    "max-lines:<file>": 517
+    "max-lines-per-function:impact": 146,
+    "complexity:impact": 22,
+    "max-lines:<file>": 478
   },
   "src/context/index.ts": {
     "max-lines-per-function:fitContext": 72,
@@ -101,7 +101,7 @@
     "max-lines-per-function:observed": 55,
     "complexity:observed": 38,
     "complexity:fixtureProblems": 14,
-    "max-lines:<file>": 793,
+    "max-lines:<file>": 759,
     "complexity:valueVerdict": 21,
     "max-lines-per-function:visualReport": 76,
     "complexity:visualReport": 18,
@@ -126,7 +126,7 @@
     "max-lines-per-function:snapshot": 93,
     "max-lines-per-function:critic": 296,
     "complexity:critic": 59,
-    "max-lines:<file>": 663
+    "max-lines:<file>": 629
   },
   "src/modules/dispatch.ts": {
     "max-lines-per-function:dispatch": 108,
@@ -157,7 +157,6 @@
     "complexity:applyProbeResults": 24,
     "max-lines-per-function:reviewEffect": 124,
     "max-lines-per-function:reviewEffect/<callback#4>": 55,
-    "max-lines-per-function:journey": 61,
     "complexity:journey": 20,
     "max-lines-per-function:flowReview": 64,
     "complexity:flowReview": 18
@@ -201,7 +200,7 @@
     "complexity:portfolio": 16
   },
   "src/modules/release.ts": {
-    "max-lines-per-function:release": 147,
+    "max-lines-per-function:release": 129,
     "complexity:release": 29
   },
   "src/modules/samples.ts": {
@@ -252,8 +251,8 @@
   "src/tools/visual-diff.ts": {
     "max-lines-per-function:decodeScreenshot": 68,
     "complexity:decodeScreenshot": 34,
-    "max-lines-per-function:pixelDiff": 100,
-    "complexity:pixelDiff": 27,
+    "max-lines-per-function:pixelDiff": 90,
+    "complexity:pixelDiff": 24,
     "max-depth:pixelDiff": 4
   }
 }

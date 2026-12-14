@@ -12,87 +12,44 @@ import type {
   Relevance,
   RepositoryEvidence,
   RepositorySpec,
-  SourceLine,
   SourceSignal,
   SourceVersion,
 } from './evidence-types.js'
 import { gitEvidence } from './git.js'
 import { buildImpactRisks } from './impact-risks.js'
 import { analyzeLines, importCandidates } from './impact-signals.js'
+import type {
+  EdgeKind,
+  ImpactEdge,
+  ImpactEvidence,
+  ImpactFile,
+  ImpactNode,
+  ImpactPath,
+  NodeKind,
+  NodeProperties,
+  Snapshot,
+  SnapshotLine,
+} from './impact-types.js'
 import { boundedText, redact, safeLabel, safeRelative, scopedPath } from './safety.js'
 import { isTest, words } from './sources.js'
+
+function firstCriteria(input: unknown): unknown[] {
+  if (!Array.isArray(input)) return []
+  const criteria: unknown[] = input
+  return criteria.slice(0, 12)
+}
 
 interface ImpactOptions {
   root?: string
   mission?: MissionSources
 }
-
-type NodeKind = FileKind | 'symbol' | 'endpoint' | 'table'
-type EdgeKind =
-  | 'tested-by'
-  | 'imported-by'
-  | 'declares-symbol'
-  | 'declares-endpoint'
-  | 'endpoint-tested-by'
-  | 'endpoint-consumed-by'
-  | 'endpoint-documented-by'
-  | 'declares-table'
-  | 'writes-table'
-  | 'table-written-by'
-  | 'table-read-by'
-
-interface NodeProperties {
-  label: string
-  source?: string
-  repository?: string | undefined
-}
-
-export interface ImpactNode extends NodeProperties {
-  id: string
-  kind: NodeKind
-}
-
-export interface ImpactEvidence {
-  source: string
-  line: number
-  version: SourceVersion
-  text: string
-  startLine?: number
-  endLine?: number
-}
-
-export interface ImpactEdge {
-  id: string
-  from: string
-  to: string
-  kind: EdgeKind
-  confidence: Confidence
-  evidence: ImpactEvidence[]
-}
-
-interface ImpactFile {
-  id: string | undefined
-  source: string
-  kind: FileKind
-  repository: string | undefined
-  repositoryPath: string
-}
-
-type SnapshotLine = SourceLine & { version: SourceVersion; edited: boolean }
-
-export interface Snapshot {
-  file: ImpactFile
-  lines: SnapshotLine[]
-  version: SourceVersion
-}
-
-export interface ImpactPath {
-  change: string
-  target: string
-  edges: string[]
-  confidence: Confidence
-  coverage?: 'unknown'
-}
+export type {
+  ImpactEdge,
+  ImpactEvidence,
+  ImpactNode,
+  ImpactPath,
+  Snapshot,
+} from './impact-types.js'
 
 export interface Coverage {
   status: 'unknown'
@@ -406,11 +363,7 @@ export async function impact({ root, mission }: ImpactOptions = {}, query?: unkn
         mission.prompt,
         mission.ticket?.title,
         mission.ticket?.description,
-        ...(Array.isArray(mission.ticket?.acceptanceCriteria)
-          ? mission.ticket.acceptanceCriteria
-              .slice(0, 12)
-              .map((criterion: unknown) => safeLabel(criterion, 1000))
-          : []),
+        ...firstCriteria(mission.ticket?.acceptanceCriteria),
       ]
         .map((value) => safeLabel(value, 1000))
         .join(' '),

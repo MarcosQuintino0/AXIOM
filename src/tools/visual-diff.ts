@@ -152,6 +152,25 @@ function encodeDiff(width: number, height: number, scanlines: Buffer) {
   ])
 }
 
+function writeDiffPixel(
+  scanlines: Buffer,
+  pos: number,
+  second: Screenshot,
+  secondOffset: number,
+  different: boolean,
+): void {
+  const gray = Math.round(
+    (second.pixels.readUInt8(secondOffset) +
+      second.pixels.readUInt8(secondOffset + 1) +
+      second.pixels.readUInt8(secondOffset + 2)) /
+      12 +
+      160,
+  )
+  scanlines[pos] = different ? 209 : gray
+  scanlines[pos + 1] = different ? 13 : gray
+  scanlines[pos + 2] = different ? 91 : gray
+}
+
 /** Compares screenshot pixels and optionally builds a PNG with highlighted changes. */
 export function pixelDiff(
   first: Screenshot,
@@ -185,15 +204,15 @@ export function pixelDiff(
       const greenDelta = Math.abs(
         first.pixels.readUInt8(firstOffset + 1) - second.pixels.readUInt8(secondOffset + 1),
       )
-      const bDelta = Math.abs(
+      const blueDelta = Math.abs(
         first.pixels.readUInt8(firstOffset + 2) - second.pixels.readUInt8(secondOffset + 2),
       )
       const alpha = Math.abs(
         (first.channels === 4 ? first.pixels.readUInt8(firstOffset + 3) : 255) -
           (second.channels === 4 ? second.pixels.readUInt8(secondOffset + 3) : 255),
       )
-      const different = Math.max(redDelta, greenDelta, bDelta, alpha) > channelTolerance
-      sumDelta += redDelta + greenDelta + bDelta + alpha
+      const different = Math.max(redDelta, greenDelta, blueDelta, alpha) > channelTolerance
+      sumDelta += redDelta + greenDelta + blueDelta + alpha
       if (different) {
         changedPixels++
         if (tiles) {
@@ -206,17 +225,7 @@ export function pixelDiff(
         }
       }
       if (scanlines) {
-        const pos = row * diffStride + 1 + col * 3
-        const gray = Math.round(
-          (second.pixels.readUInt8(secondOffset) +
-            second.pixels.readUInt8(secondOffset + 1) +
-            second.pixels.readUInt8(secondOffset + 2)) /
-            12 +
-            160,
-        )
-        scanlines[pos] = different ? 209 : gray
-        scanlines[pos + 1] = different ? 13 : gray
-        scanlines[pos + 2] = different ? 91 : gray
+        writeDiffPixel(scanlines, row * diffStride + 1 + col * 3, second, secondOffset, different)
       }
     }
   }

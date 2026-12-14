@@ -7,7 +7,7 @@ import test from 'node:test'
 import { save } from '../../src/core/persistence/json.js'
 import { concise } from '../../src/core/presentation.js'
 import { digest } from '../../src/core/shared/hash.js'
-import { exportKnowledge, handoff, review } from '../../src/modules/review.js'
+import { exportKnowledge, handoff, review, sealed } from '../../src/modules/review.js'
 import { field, present, runFixture } from '../support/fixtures.js'
 test('preserves evidence and removes only duplication from concise output', () => {
   const tree = { aria: 'hello' },
@@ -80,4 +80,18 @@ test('the independent report excludes causes and decisions, and a later review c
   assert.throws(() => exportKnowledge(ctx, { ...input, expires: '2000-01-01' }))
   review(ctx, { ...decision, verdict: 'refuted' })
   assert.throws(() => exportKnowledge(ctx, input))
+})
+
+test('reading a numeric version from a legacy sealed report preserves its bytes', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'qa-review'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const file = join(dir, 'report.json')
+  save(file, { version: 1, findings: [] })
+  const original = readFileSync(file)
+  const ctx = runFixture({
+    dir,
+    state: { closed: '2026-01-01T00:00:00.000Z', reportHash: digest(original) },
+  })
+  assert.equal(sealed(ctx).version, '1')
+  assert.deepEqual(readFileSync(file), original)
 })

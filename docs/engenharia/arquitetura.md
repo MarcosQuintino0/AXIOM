@@ -36,7 +36,7 @@ flowchart LR
 | Se a mudança for em | Comece por |
 | --- | --- |
 | Comando novo | `src/cli/workspace.ts` e o grupo de comandos em `src/cli/`. Deixe `src/cli.ts` cuidar da entrada e da saída. |
-| Formato da missão ou sessão | `src/core/types.ts` e os leitores de `src/core/session/`. Uma análise de histórico pode dispensar URL e instrução. A política de execução exige os dois campos. |
+| Formato da missão ou sessão | `src/core/types.ts` e os leitores de `src/core/session/`. A análise interna de histórico pode dispensar URL e instrução. Os comandos de sessão da CLI exigem os dois campos. |
 | Acesso simultâneo, histórico e retomada | `src/core/session/lock.ts`, `history.ts`, `state.ts` e `transaction.ts`. Verifique se uma falha preserva o arquivo anterior. |
 | Leitura e gravação | `src/core/persistence/`. Importe a operação específica. `src/core/store.ts` mantém compatibilidade com consumidores antigos. |
 | Resumo de evidências | `src/core/presentation.ts`. Teste limites, ordem, deduplicação e conservação dos dados completos. |

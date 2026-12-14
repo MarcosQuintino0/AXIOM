@@ -29,7 +29,7 @@ export function safeRelative(
         !name ||
         name === '.' ||
         name === '..' ||
-        // eslint-disable-next-line no-control-regex -- Reject control characters in declared paths.
+        // Reject control characters in declared paths.
         /[\x00-\x1f\x7f:<>|?*"~]|[. ]$/.test(name) ||
         reservedName.test(name) ||
         (!(git && name === '.git') && (privatePath.test(name) || privateNames.test(name))),
@@ -102,7 +102,7 @@ export function redact(value: string) {
         /((?:[\w.-]*?(?:password|passwd|pwd|secret|token|api[-_. ]?key|authorization|cookie)[\w.-]*|private[-_. ]?key)["']?\s*[:=]\s*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s,;"'&}]+)/gi,
         '$1[REDACTED]',
       )
-      // eslint-disable-next-line no-control-regex -- Remove unsafe control characters from evidence.
+      // Remove unsafe control characters from evidence.
       .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g, '')
   )
 }

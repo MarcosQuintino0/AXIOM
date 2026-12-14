@@ -6,6 +6,7 @@ import prettier from 'eslint-config-prettier'
 
 export default [
   { ignores: ['dist/**', 'coverage/**', 'artifacts/**', 'results/**'] },
+  { linterOptions: { noInlineConfig: true } },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -29,6 +30,11 @@ export default [
   {
     files: ['src/cli.mjs', 'examples/validated-cycle.mjs'],
     languageOptions: { globals: { process: 'readonly' } },
+  },
+  {
+    // Path validation and evidence redaction intentionally match control characters.
+    files: ['src/context/safety.ts'],
+    rules: { 'no-control-regex': 'off' },
   },
   prettier,
 ]

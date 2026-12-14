@@ -4,7 +4,6 @@ import { join, posix, relative, sep } from 'node:path'
 import ts from 'typescript'
 
 const FORBIDDEN_LAYERS = new Map<string, readonly string[]>([
-  ['core', ['modules', 'tools', 'context', 'cli', 'legacy']],
   ['context', ['modules', 'cli']],
   ['tools', ['modules', 'cli']],
   ['modules', ['cli']],
@@ -116,6 +115,7 @@ function layer(file: string): string {
 function breaksBoundary(file: string, target: string): boolean {
   const origin = layer(file)
   const destination = layer(target)
+  if (origin === 'core') return destination !== 'contracts' && destination !== 'core'
   if (origin === 'contracts') return destination !== 'contracts'
   return FORBIDDEN_LAYERS.get(origin)?.includes(destination) ?? false
 }

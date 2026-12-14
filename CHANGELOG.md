@@ -2,7 +2,7 @@
 
 ## Ainda sem versão oficial
 
-- O núcleo separa política, sessão, persistência e apresentação. A leitura de sessões rejeita registros inválidos e preserva o arquivo para diagnóstico. Análises locais de histórico continuam aceitando missões sem URL ou instrução.
+- O núcleo separa política, sessão, persistência e apresentação. A leitura de sessões rejeita registros inválidos e preserva o arquivo para diagnóstico. A análise interna de histórico continua aceitando missões sem URL ou instrução. Versões numéricas antigas são lidas como texto sem modificar a missão ou o relatório selado.
 - A CLI, o navegador, os relatórios e o ciclo de reteste agora usam módulos específicos e contratos explícitos. Os caminhos públicos existentes continuam disponíveis.
 - A integração verifica dependências entre camadas, duplicações, uso de tipos, documentação de funções públicas e crescimento de [complexidade e tamanho](docs/engenharia/qualidade.md).
 

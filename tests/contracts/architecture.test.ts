@@ -145,3 +145,15 @@ test('counts inline type specifiers as runtime edges when verbatim module syntax
     )
   }
 })
+
+test('core cannot import an unclassified bridge to another layer', (context) => {
+  const issues = checkFixture(context, {
+    'src/core/session.ts': "import '../shared/bridge.js'",
+    'src/shared/bridge.ts': "export * from '../modules/plan.js'",
+    'src/modules/plan.ts': 'export const plan = 1',
+  })
+  assert.deepEqual(
+    issues.map(({ code, file }) => [code, file]),
+    [['boundary', 'core/session.ts']],
+  )
+})

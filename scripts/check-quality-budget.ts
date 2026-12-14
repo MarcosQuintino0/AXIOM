@@ -13,11 +13,7 @@ function collect(result: ESLint.LintResult, current: Limits) {
   const path = relative(process.cwd(), result.filePath).split(sep).join('/')
   const source = ts.createSourceFile(path, result.source ?? '', ts.ScriptTarget.Latest, true)
   const blocking: Linter.LintMessage[] = []
-  for (const issue of result.suppressedMessages) {
-    if (path !== 'src/context/safety.ts' || issue.ruleId !== 'no-control-regex') {
-      blocking.push({ ...issue, message: 'Unapproved suppression: ' + issue.message })
-    }
-  }
+  blocking.push(...result.suppressedMessages)
   for (const issue of result.messages) {
     const metric = measure(source, issue)
     if (!metric) {

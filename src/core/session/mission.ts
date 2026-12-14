@@ -1,5 +1,7 @@
 import { read } from '../persistence/json.js'
+import { normalizeVersionLabel } from '../persistence/version.js'
 import { isRecord, requireThat } from '../shared/assertions.js'
+import { digest } from '../shared/hash.js'
 import type { Mission } from '../types.js'
 
 const budgetLimits = ['maxRuns', 'maxSteps', 'maxMinutes', 'maxTokens', 'maxAgents']
@@ -47,12 +49,18 @@ function assertMission(value: unknown): asserts value is Mission {
       (value.prompt === undefined || typeof value.prompt === 'string'),
     'Modo ou missão inválidos',
   )
+  requireThat(
+    value.version === undefined || typeof value.version === 'string',
+    'Invalid mission version',
+  )
   checkMissionOptions(value)
 }
 
-/** Load the mission envelope intact. Policy and command-specific restrictions are applied by callers. */
-export function loadMission(file: string): Mission {
-  const mission = read<unknown>(file)
+/** Preserve the original session identity when a legacy version label is normalized. */
+export function loadMission(file: string): { mission: Mission; hash: string } {
+  const original = read(file)
+  const hash = digest(JSON.stringify(original))
+  const mission = normalizeVersionLabel(original)
   assertMission(mission)
-  return mission
+  return { mission, hash }
 }

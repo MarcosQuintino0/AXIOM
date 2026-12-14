@@ -7,6 +7,8 @@ import test from 'node:test'
 
 import { digest, read, save, withRun } from '../../src/core/store.js'
 import type { CommandEvent, RunState } from '../../src/core/types.js'
+import { close } from '../../src/modules/investigation.js'
+import { cost } from '../../src/modules/metrics.js'
 
 const mission = {
   mode: 'ticket',
@@ -161,4 +163,28 @@ test('rejects a malformed lock owner before probing a process or modifying the l
   assert.equal(readFileSync(paths.lock, 'utf8'), bytes)
   assert.equal(existsSync(paths.state), false)
   assert.equal(existsSync(paths.attempts), false)
+})
+
+test('numeric mission versions survive closing and reopening without changing session identity', async (t) => {
+  const paths = fixture(t)
+  const original = { ...mission, version: 1 }
+  save(paths.input, original)
+  const report = await withRun(paths.root, 'close', (context) =>
+    close(context, { summary: 'Verified', findings: [], limitations: [], discarded: [] }),
+  )
+  assert.equal(report.version, '1')
+  const metrics = await withRun(paths.root, 'cost', cost)
+  assert.equal(metrics.distinct, 0)
+  assert.equal(read<RunState>(paths.state).missionHash, digest(JSON.stringify(original)))
+  assert.deepEqual(read(paths.input), original)
+})
+
+test('an invalid version cannot create a sealed session', async (t) => {
+  const paths = fixture(t)
+  save(paths.input, { ...mission, version: { label: '1' } })
+  await assert.rejects(
+    withRun(paths.root, 'close', () => assert.fail()),
+    /Invalid mission version/,
+  )
+  assert.equal(existsSync(paths.state), false)
 })

@@ -36,6 +36,31 @@ const label = (v: unknown) =>
     .replace(/[\r\n]+/g, ' ')
     .trim()
 const md = (v: unknown) => label(v).replace(/[\\`*_[\]<>#|!]/g, (c) => '\\' + c)
+function confirmedFix(
+  id: unknown,
+  ctx: RunContext,
+  version: string,
+  findings: readonly { id: string }[],
+  reviews: readonly ReleaseReview[],
+): string {
+  check(
+    typeof id === 'string' && /^F[1-9]\d*$/.test(id) && findings.some((f) => f.id === id),
+    'Informe um achado selado para a correção',
+  )
+  const review = reviews.findLast((r) => r.finding === id)
+  check(
+    review && review.reportHash === ctx.state.reportHash && review.verdict === 'confirmed',
+    'Revisão confirmada obrigatória',
+  )
+  const folder = join(ctx.dir, 'bugs', id),
+    bug = read<{ finding: string; reportHash: string; history: unknown[] }>(
+      join(folder, 'bug.json'),
+    )
+  check(bug.finding === id && bug.reportHash === ctx.state.reportHash, 'Chamado inválido')
+  check(verifiedRetest(folder, bug).fixed.version === version, 'Reteste ausente para esta versão')
+  return id
+}
+
 /** Draft local release notes from approved functional evidence. */
 export function release(ctx: RunContext, input: unknown = {}) {
   const { state: s, dir, mission: m } = ctx
@@ -69,25 +94,7 @@ export function release(ctx: RunContext, input: unknown = {}) {
       'Associe alterações conhecidas',
     )
     if (type === 'fixed') {
-      const id = entry.finding
-      check(
-        typeof id === 'string' && /^F[1-9]\d*$/.test(id) && findings.some((f) => f.id === id),
-        'Informe um achado selado para a correção',
-      )
-      const review = reviews.findLast((r) => r.finding === id)
-      check(
-        review && review.reportHash === s.reportHash && review.verdict === 'confirmed',
-        'Revisão confirmada obrigatória',
-      )
-      const folder = join(dir, 'bugs', id),
-        bug = read<{ finding: string; reportHash: string; history: unknown[] }>(
-          join(folder, 'bug.json'),
-        )
-      check(bug.finding === id && bug.reportHash === s.reportHash, 'Chamado inválido')
-      check(
-        verifiedRetest(folder, bug).fixed.version === version,
-        'Reteste ausente para esta versão',
-      )
+      const id = confirmedFix(entry.finding, ctx, version, findings, reviews)
       return { type, text: label(text), finding: id, changes: [...new Set(linkedChanges)] }
     }
     return { type, text: label(text), changes: [...new Set(linkedChanges)] }
