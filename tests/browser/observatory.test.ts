@@ -220,3 +220,33 @@ test('a single routing miss is separate from both contract checks and outcome me
   await page.getByLabel('Medições e falhas').selectOption('fail')
   assert.equal(await page.locator('[data-row]:visible b').innerText(), 'qa-beta')
 })
+
+test('repeated alternatives never create an artificial gain between stable versions', async (context) => {
+  const data = sample()
+  const first = data.skills[0]
+  assert.ok(first)
+  first.series = groupHistory(
+    ['2026-12-01', '2026-12-02'].flatMap((date) => [
+      { ...initial, date, version: 'A', passed: 5 },
+      { ...initial, date, version: 'B', passed: 8 },
+    ]),
+  )
+  assert.deepEqual(
+    first.series.map((group) => [group.variant, group.delta]),
+    [
+      ['A', 0],
+      ['B', 0],
+    ],
+  )
+  const page = await openDashboard(context, data)
+  const select = page.locator('[data-metric]:visible')
+  for (const [index, label] of ['A', 'B'].entries()) {
+    assert.ok(
+      (await select.locator('option').nth(index).innerText()).includes(' · ' + label + ' · '),
+    )
+    await select.selectOption(String(index))
+    const series = page.locator('[data-series]:visible')
+    assert.equal(await series.locator('.history li').count(), 2)
+    assert.doesNotMatch(await series.innerText(), /30 p\.p\./)
+  }
+})

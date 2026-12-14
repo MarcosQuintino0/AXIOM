@@ -107,3 +107,10 @@ test('the metrics example agrees with the session ledger, including repeated sam
   const { fresh, cached, total } = present(result.tokens)
   assert.deepEqual({ fresh, cached, total, cost: result.amount }, output)
 })
+
+test('a passed quality decision requires actual evidence even without outstanding items', () => {
+  const validate = validator('qa-qualidade', 'output')
+  const decision = { ...behavior('qa-qualidade').output, decision: 'passed', missing: [] }
+  assert.equal(validate({ ...decision, evidence: [] }), false)
+  assert.equal(validate({ ...decision, evidence: ['CI run 42 passed'] }), true)
+})

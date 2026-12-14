@@ -133,7 +133,8 @@ function seriesCard(group: Series, chartId: string, selected: boolean): string {
 }
 
 function selector(group: Series, index: number): string {
-  return `<option value="${index}">${category(group)} · ${escapeHtml(group.metric)} · n=${group.points[0]?.total} · ${escapeHtml(group.protocol)} · ${escapeHtml(group.model)}</option>`
+  const variant = group.variant ? ' · ' + escapeHtml(group.variant) : ''
+  return `<option value="${index}">${category(group)} · ${escapeHtml(group.metric)}${variant} · n=${group.points[0]?.total} · ${escapeHtml(group.protocol)} · ${escapeHtml(group.model)}</option>`
 }
 
 /** Draw each metric/protocol/model cohort on its own scale, with all source rows available. */

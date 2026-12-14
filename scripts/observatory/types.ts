@@ -33,6 +33,7 @@ export interface Measurement {
 }
 
 export interface Series {
+  variant?: string
   metric: string
   kind: Measurement['kind']
   protocol: string

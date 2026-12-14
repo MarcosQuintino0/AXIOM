@@ -80,6 +80,14 @@ function series(points: Measurement[]): Series {
   return { metric, kind, protocol, model, points, delta }
 }
 
+// A batch containing alternatives on more than one date cannot form one chronological line.
+function splitAlternatives(points: Measurement[]): Series[] {
+  const dates = new Set(points.map((point) => point.date))
+  if (dates.size === 1 || dates.size === points.length) return [series(points)]
+  const alternatives = Map.groupBy(points, (point) => point.version)
+  return Array.from(alternatives, ([variant, entries]) => ({ ...series(entries), variant }))
+}
+
 /** Separate cohorts, sample sizes and protocols before computing percentage-point changes. */
 export function groupHistory(records: Measurement[]): Series[] {
   const groups = new Map<string, Measurement[]>()
@@ -93,7 +101,7 @@ export function groupHistory(records: Measurement[]): Series[] {
     points.push(point)
     groups.set(key, points)
   }
-  return [...groups.values()].map(series)
+  return [...groups.values()].flatMap(splitAlternatives)
 }
 
 /** Load dated engineering snapshots separately from observations about skills. */
