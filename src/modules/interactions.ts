@@ -151,6 +151,13 @@ export function addObservation(
   group.all?.set(body.code, row)
 }
 
+function compatibleContainers(before: BodyNode, after: BodyNode) {
+  return (
+    before.array === after.array &&
+    (!before.array || before.children?.size === after.children?.size)
+  )
+}
+
 function isolatedChange(base: BodyNode, variant: BodyNode) {
   let change: Change | undefined
   function record(path: string[], before: BodyNode | undefined, after: BodyNode | undefined) {
@@ -167,11 +174,7 @@ function isolatedChange(base: BodyNode, variant: BodyNode) {
     if (!before || !after) return record(path, before, after)
     if (!before.children || !after.children)
       return before.children === after.children && record(path, before, after)
-    if (
-      before.array !== after.array ||
-      (before.array && before.children.size !== after.children.size)
-    )
-      return false
+    if (!compatibleContainers(before, after)) return false
 
     const keys = new Set([...before.children.keys(), ...after.children.keys()])
     for (const key of keys) {
@@ -193,38 +196,57 @@ function codeWithChange(node: BodyNode | undefined, change: Change, depth = 0): 
   return containerCode(children, node.array, 'code')
 }
 
+interface IsolatedVariant {
+  row: Row
+  path: string[]
+}
+
+interface CombinationSearch {
+  rows: Map<string, Row>
+  acrossLayouts: boolean
+  passed: Row[]
+}
+
+function combinesWith(other: IsolatedVariant, change: Change, rows: Map<string, Row>): boolean {
+  // One field can contain another. Their changes only combine if the paths diverge.
+  if (!change.path.some((key, index) => index < other.path.length && key !== other.path[index]))
+    return false
+  if (other.row.body.leaves + change.leafDelta > maxLeaves) return false
+  const combined = codeWithChange(other.row.body, change)
+  return combined !== undefined && combined.length <= maxBodyLength && !rows.has(combined)
+}
+
+function firstMissingVariant(base: Row, search: CombinationSearch) {
+  const isolated: IsolatedVariant[] = []
+  for (const row of search.passed) {
+    const change = isolatedChange(base.body, row.body)
+    if (!change) continue
+    for (const other of isolated) {
+      if (
+        search.acrossLayouts &&
+        base.body.layout === row.body.layout &&
+        base.body.layout === other.row.body.layout
+      )
+        continue
+      if (!combinesWith(other, change, search.rows)) continue
+      return {
+        base: base.ref,
+        variants: [other.row.ref, row.ref],
+        action:
+          'Duas variações isoladas passaram. Se forem compatíveis e sem efeitos colaterais, teste as duas juntas com uma expectativa independente.',
+      }
+    }
+    isolated.push({ row, path: change.path })
+  }
+  return undefined
+}
+
 function missingCombination(rows: Map<string, Row> | undefined, acrossLayouts = false) {
   if (!rows || rows.size < 3 || rows.size > maxRows) return
   const passed = [...rows.values()].filter((row) => row.passed === true)
   for (const base of passed) {
-    const isolated: { row: Row; path: string[] }[] = []
-    for (const row of passed) {
-      const change = isolatedChange(base.body, row.body)
-      if (!change) continue
-      for (const other of isolated) {
-        if (
-          acrossLayouts &&
-          base.body.layout === row.body.layout &&
-          base.body.layout === other.row.body.layout
-        )
-          continue
-        // One field can contain another. Their changes only combine if the paths diverge.
-        if (
-          !change.path.some((key, index) => index < other.path.length && key !== other.path[index])
-        )
-          continue
-        if (other.row.body.leaves + change.leafDelta > maxLeaves) continue
-        const combined = codeWithChange(other.row.body, change)
-        if (combined !== undefined && combined.length <= maxBodyLength && !rows.has(combined))
-          return {
-            base: base.ref,
-            variants: [other.row.ref, row.ref],
-            action:
-              'Duas variações isoladas passaram. Se forem compatíveis e sem efeitos colaterais, teste as duas juntas com uma expectativa independente.',
-          }
-      }
-      isolated.push({ row, path: change.path })
-    }
+    const match = firstMissingVariant(base, { rows, acrossLayouts, passed })
+    if (match) return match
   }
   return undefined
 }
