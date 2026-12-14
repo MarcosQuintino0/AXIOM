@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import ts from 'typescript'
 
 import { escapeHtml as escape } from '../../src/modules/dashboard/html.js'
+import { layer } from '../architecture.js'
 import type { DependencyMap, FileSummary } from './map.js'
 
 type References = Map<string, string>
@@ -20,7 +21,7 @@ function link(path: string, refs: References, detail: string) {
 function listLink(node: FileSummary, refs: References) {
   const debt = Object.keys(node.debt).length
   return `<a data-file="${escape(node.path)}" href="#${refs.get(node.path)}"
-    data-debt="${debt}" data-changes="${node.changes}" data-consumers="${node.consumers.length}" data-edges="${node.runtime}">
+    data-layer="${escape(layer(node.path))}" data-debt="${debt}" data-changes="${node.changes}" data-consumers="${node.consumers.length}" data-edges="${node.runtime}">
     ${escape(node.path)}
     <small>${debt} limites · ${node.changes} alterações · ${node.consumers.length} consumidores</small></a>`
 }
@@ -45,16 +46,8 @@ function renderDetails(node: FileSummary, refs: References, index: number) {
 }
 
 function directory(nodes: FileSummary[], refs: References) {
-  const layers = [
-    ...new Set(
-      nodes
-        .map((node) => node.path.split('/')[0])
-        .filter((name) => name && !name.endsWith('.ts') && !name.endsWith('.mjs')),
-    ),
-  ]
-  const options = layers.map(
-    (layer) => `<option value="${escape(layer)}/">${escape(layer)}</option>`,
-  )
+  const layers = [...new Set(nodes.map((node) => layer(node.path)))]
+  const options = layers.map((name) => `<option value="${escape(name)}">${escape(name)}</option>`)
   return `<aside><label>Buscar arquivo<input type="search" id="filter" placeholder="Ex. core/session"></label>
     <label>Camada<select id="scope"><option value="">Todas</option>${options.join('')}</select></label>
     <label>Ordenar por<select id="order"><option value="debt">Limites antigos</option>

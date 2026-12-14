@@ -45,6 +45,7 @@ test('the architecture map navigates runtime and type edges separately, filters 
     ],
     ['modules/review.ts', [{ target: 'core/event.ts', kind: 'type', line: 6 }]],
     ['core/event.ts', []],
+    ['cli.mjs', []],
   ])
   const nodes = summarizeSources(sources, new Map([['cli.ts', 2]]), {
     'src/modules/review.ts': { 'complexity:review': 15 },
@@ -76,7 +77,14 @@ test('the architecture map navigates runtime and type edges separately, filters 
   assert.equal(await page.locator('#active').innerText(), 'core/event.ts')
   await page.locator('#order').selectOption('changes')
   assert.equal(await page.locator('#files a').first().getAttribute('data-file'), 'cli.ts')
-  await page.locator('#scope').selectOption('modules/')
+  await page.locator('#scope').selectOption('cli')
+  assert.deepEqual(
+    await page
+      .locator('#files a:visible')
+      .evaluateAll((items) => items.map((item) => item.getAttribute('data-file'))),
+    ['cli.ts', 'cli.mjs'],
+  )
+  await page.locator('#scope').selectOption('modules')
   await page.locator('#filter').fill('review')
   assert.equal(await page.locator('#files a:visible').count(), 1)
   assert.equal(await page.evaluate(() => document.body.scrollWidth <= window.innerWidth), true)

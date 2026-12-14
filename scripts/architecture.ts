@@ -117,7 +117,8 @@ function dependencies(file: string, contents: string): Dependency[] {
   return references
 }
 
-function layer(file: string): string {
+/** Classify a source path for both the dependency gate and the map. */
+export function layer(file: string): string {
   if (file === 'cli.ts' || file === 'cli.mjs') return 'cli'
   return file.split('/')[0] ?? ''
 }

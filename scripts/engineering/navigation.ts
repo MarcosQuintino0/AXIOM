@@ -18,14 +18,16 @@ function navigateMap() {
   if (heading) heading.textContent = panel.dataset.panel ?? ''
 }
 
-function matches(file: HTMLElement, prefix: string, query: string) {
+function matches(file: HTMLElement, selectedLayer: string, query: string) {
   const path = file.dataset.file ?? ''
-  return path.startsWith(prefix) && path.toLowerCase().includes(query)
+  return (
+    (!selectedLayer || file.dataset.layer === selectedLayer) && path.toLowerCase().includes(query)
+  )
 }
 
 function selectFiles() {
   const field = order?.value ?? 'debt'
-  const prefix = scope?.value ?? ''
+  const selectedLayer = scope?.value ?? ''
   const query = search?.value.toLowerCase().trim() ?? ''
   let total = 0
   files.sort(
@@ -34,7 +36,7 @@ function selectFiles() {
       (left.dataset.file ?? '').localeCompare(right.dataset.file ?? ''),
   )
   for (const file of files) {
-    file.hidden = !matches(file, prefix, query)
+    file.hidden = !matches(file, selectedLayer, query)
     if (!file.hidden) total++
     list?.append(file)
   }

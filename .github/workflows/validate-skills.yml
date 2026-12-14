@@ -17,6 +17,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -24,9 +25,12 @@ jobs:
       - run: npm ci
       - run: npm run validar:skills
       - run: npm run skills:dashboard
+      - run: npm run inspect:architecture
       - uses: actions/upload-artifact@v4
         with:
           name: qa-observatory
-          path: artifacts/observatory/
+          path: |
+            artifacts/observatory/
+            artifacts/engineering/
           if-no-files-found: error
           retention-days: 30
