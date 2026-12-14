@@ -2,6 +2,8 @@
 
 ## Ainda sem versão oficial
 
+- Corrigida a leitura de arquivos em pastas temporárias do Windows com nome curto. A verificação de escopo compara caminhos canônicos e continua recusando referências externas.
+
 - O [observatório](docs/engenharia/observatorio.md) permite consultar o perfil, os cenários de teste e as medições de cada skill em HTML escuro offline. A primeira avaliação de seleção usa 38 pedidos de desenvolvimento.
 - Três skills internas tratam qualidade, arquitetura e avaliação de skills. O validador confere os contratos e os exemplos sintéticos das 19 skills.
 - A integração exige os trabalhos de testes no Windows e no Ubuntu. Os módulos de cobertura, exploração e comparação tiveram responsabilidades separadas e testes de caracterização adicionados.
