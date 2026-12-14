@@ -108,3 +108,10 @@ A inicialização dominou o tempo nestes volumes. A medição anterior na mesma 
 ## Uso em TypeScript
 
 Importe `validateBudget` e `summarizeCampaign` do [módulo de campanha](../../scripts/measurements/campaign.ts). A primeira função lança erro antes da execução se a aprovação, os preços ou os limites forem inválidos. A segunda recebe plano e resultado, revalida os dados e devolve as métricas sem gravar arquivos. Para persistir, use `saveCampaign` e `campaignHistory` do [módulo de histórico](../../scripts/measurements/history.ts). Os [testes de contrato](../../tests/contracts/measurements.test.ts) cobrem os limites e as ausências.
+
+## Quando o cache não foi medido
+
+O campo `minimumAmount` usa o preço de entrada mais baixo para os tokens de
+origem desconhecida e soma o custo observado de saída. Se até esse piso
+exceder o orçamento, o estado será `exceeded`. A cobrança total continua
+desconhecida. Um piso abaixo do limite não comprova que o orçamento foi respeitado.
