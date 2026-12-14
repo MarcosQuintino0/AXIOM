@@ -23,19 +23,21 @@ A publicação na main continua sujeita à autorização específica do propriet
 - [ ] Cruzar tamanho, complexidade, frequência de mudança, defeitos, dependências, cobertura, importância e esforço para priorizar refatorações. Indicar dados ausentes.
 - [x] Eliminar a dívida estrutural inicial de 202 ocorrências em 39 arquivos sem elevar limites. Priorizar critic, compileScenario, compare e impact. [PR 8](https://github.com/MarcosQuintino0/QA-inteligence/pull/8).
 - [x] Padronizar geradores create:skill, create:tool, create:module e create:integration com documentação, contratos e testes adequados, sem sobrescrever trabalho existente. [PR 9](https://github.com/MarcosQuintino0/QA-inteligence/pull/9).
-- [ ] Conferir comandos, exemplos executáveis, contratos públicos, links e referências da documentação. Destacar recursos experimentais e gerar referências a partir dos contratos.
+- [x] Conferir comandos, exemplos executáveis, contratos públicos, links e referências da documentação. Destacar recursos experimentais e gerar referências a partir dos contratos. [PR 10](https://github.com/MarcosQuintino0/QA-inteligence/pull/10).
 - [x] Validar instalação limpa de um pacote real, comandos anteriores, JSON, sessões históricas, relatórios antigos, regressões geradas, versões, recursos estáticos, Windows e Linux. [PR 9](https://github.com/MarcosQuintino0/QA-inteligence/pull/9).
 
 ## Eficácia e confiabilidade dos testes
 
 - [x] Medir linhas e ramos alterados, inclusive arquivos ausentes da execução. [PR 9](https://github.com/MarcosQuintino0/QA-inteligence/pull/9).
 - [ ] Medir a cobertura das mudanças e calibrar 90% de linhas e 85% de ramos. Evitar exclusões silenciosas.
-- [ ] Experimentar StrykerJS. Medir mutações detectadas, sobreviventes e equivalentes. Calibrar 80% geral e 90% no núcleo crítico.
+- [x] Experimentar StrykerJS. Medir mutações detectadas, sobreviventes e equivalentes. [PR 10](https://github.com/MarcosQuintino0/QA-inteligence/pull/10).
+- [ ] Calibrar a meta de mutação de 80% geral e 90% no núcleo crítico.
 - [x] Recusar rascunhos, marcações de testes desligados e correções sem nova asserção detectável. Alertar sobre perda de asserções. [PR 9](https://github.com/MarcosQuintino0/QA-inteligence/pull/9).
+- [x] Identificar instabilidade por repetição, sem conceder sucesso a arquivos vazios. [PR 10](https://github.com/MarcosQuintino0/QA-inteligence/pull/10).
 - [ ] Exigir regressão para correções, identificar testes desativados, instáveis ou ignorados sem justificativa e impedir enfraquecimento de asserções.
 - [ ] Adicionar propriedades geradas, contratos, snapshots, comparação com versões preservadas, regressão visual e compatibilidade de dados históricos.
 - [x] Reconciliar tentativas interrompidas e reservas de lotes, inclusive com saldo esgotado. [PR 8](https://github.com/MarcosQuintino0/QA-inteligence/pull/8).
-- [ ] Simular navegador encerrado, banco ou API indisponível, documento incompleto, JSON inválido, evidência ausente, sessão corrompida, interrupção, concorrência e fontes conflitantes. Verificar retomada e preservação.
+- [x] Simular navegador encerrado, banco ou API indisponível, documento incompleto, JSON inválido, evidência ausente, sessão corrompida, interrupção, concorrência e fontes conflitantes. Verificar retomada e preservação. [PR 10](https://github.com/MarcosQuintino0/QA-inteligence/pull/10).
 
 ## Skills e histórico de resultados
 
@@ -71,7 +73,7 @@ A publicação na main continua sujeita à autorização específica do propriet
 
 ## Ferramentas, evidência e conhecimento
 
-- [ ] [Catálogo compartilhado](ferramentas-compartilhadas.md) com descoberta por capacidade, contratos, exemplos, versão, determinismo, recursos necessários, efeitos e métricas de uso. Consultar antes de criar ferramentas.
+- [x] [Catálogo compartilhado](ferramentas-compartilhadas.md) com descoberta por capacidade, contratos, exemplos, versão, determinismo, recursos necessários, efeitos e métricas de uso. Consultar antes de criar ferramentas. [PR 10](https://github.com/MarcosQuintino0/QA-inteligence/pull/10).
 - [ ] Contrato de evidência comum. Exigir observado, esperado, origem, reprodução, registros, ambiente, versão conhecida ou explicitamente desconhecida, impacto, alternativas e limitações pertinentes.
 - [ ] Registrar decisões observáveis e referências desde o pedido até a conclusão. Reproduzir a sequência e identificar a primeira lacuna demonstrável sem inferir raciocínio privado.
 - [ ] Medir início, duração, memória, processamento por tamanho, armazenamento, tokens de entrada, saída e cache, custo agregado de agentes e custo e tempo por defeito confirmado. Interpretar economia junto com qualidade.
