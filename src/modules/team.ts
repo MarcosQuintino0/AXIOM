@@ -15,6 +15,7 @@ import { assertionGaps, experiment, verified } from './investigation.js'
 import { account, remaining } from './planning.js'
 import { pendingCases } from './portfolio.js'
 import { active, assignments } from './team/assignments.js'
+import { linkReservation } from './team/reservation.js'
 
 type Runner = Parameters<typeof experiment>[2]
 interface TeamInput {
@@ -189,10 +190,11 @@ async function executeAssignment(
     !remaining(ctx).stop && plan.steps.length <= remaining(ctx).steps,
     'Sem orçamento para esta execução',
   )
-  Object.assign(task, { status: 'started', run: 'E' + (runs.length + 1), note: reason })
-  ctx.flush()
+  const execution = linkReservation(ctx, (run) => {
+    Object.assign(task, { status: 'started', run, note: reason })
+  })
   const result = await experiment(
-    ctx,
+    execution,
     { ...plan, risks: [task.risk] },
     runner ??
       (() => {
@@ -300,8 +302,10 @@ async function applyProposal(
     )
   } catch (error) {
     const reason = note(error instanceof Error ? error.message : String(error))
-    if (task.status === 'assigned')
-      Object.assign(task, { status: 'blocked', note: reason, finished: now() })
+    // A claim is a snapshot. Only its still-assigned ledger entry may transition to blocked.
+    const stored = ctx.state.jobs?.find((job) => job.id === task.id && job.agent === task.agent)
+    if (stored?.status === 'assigned')
+      Object.assign(stored, { status: 'blocked', note: reason, finished: now() })
     return { id: task.id, status: 'blocked', reason }
   }
 }

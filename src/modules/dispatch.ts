@@ -4,7 +4,8 @@ import { now } from '../core/shared/clock.js'
 import { digest } from '../core/shared/hash.js'
 import type { RunContext } from '../core/types.js'
 import { experiment } from './investigation.js'
-import { remaining, schedule, validatePlan } from './planning.js'
+import { remaining, schedule, validatePlan, verified } from './planning.js'
+import { linkReservation } from './team/reservation.js'
 
 interface DispatchInput {
   plans?: ExperimentPlan[]
@@ -99,25 +100,44 @@ function validatedQueue(ctx: RunContext, plans: ExperimentPlan[]) {
   return queue
 }
 
-function resumeBatch(
-  ctx: RunContext,
-  record: DispatchBatch,
-  plans: ExperimentPlan[],
-  queue: QueueItem[],
-) {
-  // A started item may have written to the target before the process died.
-  // Preserve it separately for manual reconciliation and never auto-retry it.
-  if (record.current) {
-    const { index, id } = record.current
-    const run = ctx.state.runs.find((run) => run.id === id)
-    const risk = plans[index - 1]?.risks?.[0]
-    check(risk, 'Plano inválido')
-    record.executed.push({ index, id, status: run?.status ?? 'interrupted', risk })
-    delete record.current
-  }
+function attemptId(record: DispatchBatch, index: number) {
+  return record.id + ':' + index
+}
+
+function reservedRun(ctx: RunContext, id: string, plan: ExperimentPlan) {
+  // Older sessions predicted the next run ID. A different experiment may have
+  // claimed it after a crash, even for the same risk and plan.
+  const { runs, jobs, batches } = ctx.state
+  const run = runs.find((candidate) => candidate.id === id)
+  if (!run?.planHash || run.replayOf) return undefined
+  if (jobs?.some((job) => job.run === id && job.status !== 'duplicate')) return undefined
+  if (batches?.some((batch) => batch.executed.some((entry) => entry.id === id))) return undefined
+  const saved = verified(ctx.dir, run, 'plan')
+  return JSON.stringify(saved) === JSON.stringify(plan) ? run : undefined
+}
+
+function reconcileAttempt(ctx: RunContext, record: DispatchBatch, queue: QueueItem[]) {
+  if (!record.current) return false
+  const { index, id } = record.current
+  const item = queue.find((item) => item.index === index)
+  check(item, 'Plano inválido')
+  const run = reservedRun(ctx, id, item.plan)
+  record.executed.push({
+    index,
+    id: run?.id ?? attemptId(record, index),
+    status: run?.status ?? 'interrupted',
+    risk: item.risk,
+  })
+  delete record.current
+  return true
+}
+
+function resumeBatch(ctx: RunContext, record: DispatchBatch, queue: QueueItem[]) {
+  // Never auto-retry an interrupted item. It may already have affected the product.
+  const reconciled = reconcileAttempt(ctx, record, queue)
   const { skipped } = record
   const pending = queue.filter((item) => skipped.includes(item.index))
-  check(pending.length, 'Não há itens pendentes')
+  check(reconciled || pending.length, 'Não há itens pendentes')
   delete record.finished
   return { record, queue: pending }
 }
@@ -131,7 +151,7 @@ function prepareBatch(ctx: RunContext, input: DispatchInput) {
   const existing = batches.find((batch) => batch.signature === signature)
   if (input.resume !== undefined) {
     check(existing && input.resume === existing.id, 'O lote ou o conteúdo mudou')
-    return resumeBatch(ctx, existing, plans, queue)
+    return resumeBatch(ctx, existing, queue)
   }
   check(
     !existing,
@@ -188,10 +208,14 @@ export async function dispatch(
       item: { plan, index },
       risk,
     } = next
-    record.current = { index, id: 'E' + (ctx.state.runs.length + 1) }
+    const attempt = { index, id: attemptId(record, index) }
+    record.current = attempt
     record.skipped = queue.map((item) => item.index)
     ctx.flush()
-    const result = await experiment(ctx, plan, runner)
+    const execution = linkReservation(ctx, (id) => {
+      attempt.id = id
+    })
+    const result = await experiment(execution, plan, runner)
     executed.push({
       index,
       id: result.id,

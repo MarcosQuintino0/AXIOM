@@ -129,7 +129,7 @@ test('resume records an interrupted assignment once and continues only with pend
   }
   await assert.rejects(dispatch(context, { plans }, runner), /simulated stop/)
   const batch = present(context.state.batches?.[0])
-  assert.deepEqual(batch.current, { index: 2, id: 'E1' })
+  assert.deepEqual(batch.current, { index: 2, id: 'B1:2' })
   assert.deepEqual(batch.skipped, [1])
   const resumed = await dispatch(context, { plans, resume: batch.id }, runner)
   assert.equal(executions, 1)
@@ -139,6 +139,10 @@ test('resume records an interrupted assignment once and continues only with pend
       [2, 'interrupted', 'R2'],
       [1, 'passed', 'R1'],
     ],
+  )
+  assert.deepEqual(
+    resumed.executed.map((item) => item.id),
+    ['B1:2', 'E1'],
   )
   assert.deepEqual(resumed.skipped, [])
   await assert.rejects(dispatch(context, { plans, resume: batch.id }, runner), /pendentes/)
@@ -183,4 +187,97 @@ test('draft notes retain the input order in JSON, group Markdown by category and
   )
   assert.equal(readFileSync(join(context.dir, 'release.md'), 'utf8'), markdown)
   assert.deepEqual(JSON.parse(readFileSync(join(context.dir, 'release.json'), 'utf8')), doc)
+})
+
+test('blocked proposals release the stored lease and never point to a later successful run', async (t) => {
+  const context = session(t)
+  const saved: string[][] = []
+  context.flush = () => {
+    saved.push(context.state.jobs?.map((job) => job.status) ?? [])
+  }
+  let executions = 0
+  const { events, board } = await orchestrate(context, {
+    rounds: 1,
+    propose({ risk }) {
+      if (risk === 'R1') throw new Error('cancelled')
+      const plan = task(risk)
+      if (risk === 'R2') plan.operations = ['unregistered']
+      return { plan, note: 'Check amount', usage: { input: 2, output: 1 } }
+    },
+    runner: async () => {
+      executions++
+      return { status: 'passed', observations: [{ step: 1, action: 'assert' }] }
+    },
+  })
+  assert.equal(executions, 1)
+  assert.deepEqual(
+    events.map((event) => ('status' in event ? event.status : null)),
+    ['blocked', 'blocked', 'passed'],
+  )
+  const jobs = present(context.state.jobs)
+  assert.deepEqual(
+    jobs.map(({ risk, status, run }) => [risk, status, run]),
+    [
+      ['R2', 'blocked', undefined],
+      ['R1', 'blocked', undefined],
+      ['R4', 'passed', 'E1'],
+    ],
+  )
+  assert.match(present(jobs[0]?.note), /catálogo/)
+  assert.match(present(jobs[1]?.note), /indisponível/)
+  assert.ok(jobs.every((job) => job.finished))
+  assert.deepEqual(saved.at(-1), ['blocked', 'blocked', 'passed'])
+  assert.deepEqual(board.active, [])
+  assert.equal(board.left.tokens, 17)
+  assert.equal(board.available[0]?.risk, 'R2')
+  const retry = await team(context, { action: 'claim', agent: 'worker-1', risk: 'R2' })
+  assert.equal(retry.id, 'T4')
+})
+
+test('rejected proposals do not overwrite already released jobs', async (t) => {
+  const context = session(t)
+  const { events } = await orchestrate(context, {
+    rounds: 1,
+    async propose({ agent, id }) {
+      await team(context, { agent, id, action: 'release', note: 'Manual review' })
+      throw new Error('cancelled')
+    },
+    runner: async () => assert.fail('A released job cannot run'),
+  })
+  assert.equal(events.length, 3)
+  assert.deepEqual(
+    context.state.jobs?.map((job) => job.status),
+    ['released', 'released', 'released'],
+  )
+  assert.ok(context.state.jobs?.every((job) => job.note === 'Manual review'))
+})
+
+test('invalid proposals retain their usage and free every assignment without executing a step', async (t) => {
+  const context = session(t)
+  let executions = 0
+  const { board } = await orchestrate(context, {
+    propose: ({ risk }) => ({
+      usage: { input: 1, output: 1 },
+      plan: { ...task(risk), steps: [] },
+      note: 'Invalid plan',
+    }),
+    runner: async () => {
+      executions++
+      return { status: 'passed' }
+    },
+  })
+  assert.equal(executions, 0)
+  assert.equal(board.left.tokens, 17)
+  assert.deepEqual(board.active, [])
+  assert.deepEqual(
+    context.state.jobs?.map((job) => job.status),
+    ['blocked', 'blocked', 'blocked'],
+  )
+  assert.ok(
+    context.state.jobs?.every(
+      (job) => job.finished && job.note === 'Plano fora da cota' && !job.run,
+    ),
+  )
+  assert.equal(context.state.runs.length, 0)
+  assert.equal(board.available.length, 3)
 })
