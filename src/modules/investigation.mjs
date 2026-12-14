@@ -1,7 +1,10 @@
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { mkdirSync, readFileSync } from 'node:fs'
-import { checkOutput, digest, now, save, requireThat as check } from '../core/store.mjs'
+import { checkOutput, digest, now, save, writeArtifact, requireThat as check } from '../core/store.mjs'
+import { reproductionGuide } from './guide/model.mjs'
+import { guidePage } from './guide/render.mjs'
+import { html } from './report.mjs'
 import { allRuns, checksBehavior, checksProduct, collectRiskEvidence, schedule, validatePlan, validateRiskChecks, verified } from './planning.mjs'
 import { databaseReader } from './database.mjs'
 import { applyProbeResults, validateProbes } from './flows.mjs'
@@ -149,6 +152,7 @@ export function close(ctx, input) {
     }
     return {
       id: 'F' + (i + 1),
+      guide: reproductionGuide(ctx, f, plan, result),
       ...Object.fromEntries(
         [
           'title',
@@ -191,6 +195,11 @@ export function close(ctx, input) {
     executions: s.runs.length,
     actions: s.runs.reduce((n, x) => n + x.steps, 0),
   }
+  // Check all destinations before closing. A rejected path must leave close retryable.
+  for (const file of ['report.json','report.html',...findings.map(f=>f.id+'.html')])
+    checkOutput(join(dir,file))
+  for (const f of findings) writeArtifact(join(dir,f.id+'.html'), guidePage(report,f))
+  writeArtifact(join(dir,'report.html'),html(report))
   save(join(dir, 'report.json'), report)
   s.closed = report.closed
   s.reportHash = digest(readFileSync(join(dir, 'report.json')))

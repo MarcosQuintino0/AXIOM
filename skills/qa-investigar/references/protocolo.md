@@ -63,3 +63,13 @@ Para comparar cálculos POST sem efeitos colaterais, substitua steps por "relati
   {"summary":"...","findings":[{"title":"...","run":"E2","replay":"E3","steps":"pré-condições, massa e passos em texto","expected":"...","source":"origem do esperado","observed":"...","alternative":"alternativa considerada e como foi avaliada","impact":"...","cause":"opcional, hipótese"}],"discarded":["hipótese e motivo"],"limitations":["..."]}
   replay e cause são opcionais. Use findings vazio se faltar evidência. Um run sem hipótese ou com erro técnico não sustenta relato. Registre incertezas em limitations. O relatório final fica em .qa/report.json e .qa/report.html.
 - PowerShell, envie JSON por entrada padrão com $OutputEncoding=[Text.UTF8Encoding]::new($false) e um here-string literal ou use arquivo UTF-8. Em sessão mediada não crie arquivos, use entrada padrão.
+
+### Guia visual por achado
+
+Em cada finding de close, preserve steps em texto e acrescente guide. Exemplo do campo opcional
+
+    {"guide":{"setup":"Item sintético no ambiente restaurado","rule":"O saldo inclui a devolução","severity":"alta","control":"Conferir o saldo sem devolução","steps":[{"title":"Abra o item","screen":"Itens","kind":"row","target":"Item 7","fields":[["Saldo","4"]],"instruction":"Selecione o item 7.","expected":"A ficha mostra o saldo anterior."}]}}
+
+Use 1 a 24 passos, até oito pares de textos curtos em fields e kind button, field, row, api ou read. target é obrigatório salvo para read. O número opcional at referencia uma observação alcançada no run do achado. Não invente telas. A comparação final é automática. Se a regra for incerta, indique a incerteza em source e limitations. Informe severity somente com justificativa em impact. Valores válidos são baixa, média, alta e crítica.
+
+Somente com uma leitura autorizada já realizada, inclua dentro de guide o campo "database":{"run":"E1","step":1,"idColumn":"id"}. Omita idColumn se o identificador não for sintético e adequado para divulgação. O guia mostra no máximo três identificadores. A página não consulta o banco. A validação preenchida no HTML não grava review.
