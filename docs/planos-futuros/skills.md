@@ -6,7 +6,7 @@ O agente escolhe uma estratégia. A skill oferece um método. As ferramentas dã
 
 ## As 16 skills da referência original
 
-O [observatório](../engenharia/observatorio.md) acompanha o catálogo atual, incluindo as três skills de manutenção propostas no [programa de excelência](excelencia.md).
+O [observatório](../engenharia/observatorio.md) acompanha o catálogo atual, incluindo as três skills de manutenção entregues pelo [programa de excelência](excelencia.md).
 
 A coluna da direita registra como cada uma poderia aproveitar a memória ou ferramentas adicionais. São possibilidades de evolução.
 
