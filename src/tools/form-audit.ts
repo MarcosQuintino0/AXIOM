@@ -1,4 +1,5 @@
 import type { Locator } from 'playwright'
+
 import { classifyFormSignals, type FormSignal } from './form-signals.js'
 import { inspect } from './inspect.js'
 

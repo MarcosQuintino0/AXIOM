@@ -8,13 +8,14 @@ import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+
 import { digest, now, read, save } from '../../src/core/store.js'
 import { close, experiment } from '../../src/modules/investigation.js'
 import { lifecycle } from '../../src/modules/lifecycle.js'
-import { suite } from '../../src/modules/suite.js'
 import { review } from '../../src/modules/review.js'
+import { suite } from '../../src/modules/suite.js'
 import { runExperiment } from '../../src/tools/browser.js'
-import { present, field, port, runFixture, stringValue } from '../support/fixtures.js'
+import { field, port, present, runFixture, stringValue } from '../support/fixtures.js'
 
 const exec = promisify(execFile)
 const preparation = [
@@ -219,7 +220,9 @@ test('records a ticket, compares versions with setup and generates an executable
   await runGenerated(fixed)
 
   assert.equal((await suite(ctx)).selection.length, 1)
-  const approved = read(stringValue(field(present(bug), 'json')))
+  const approved = read<{ history: { action: string; status: string }[] }>(
+    stringValue(field(present(bug), 'json')),
+  )
   const started = approved.history.find(
     (r: { action: string; status: string }) => r.action === 'retest' && r.status === 'started',
   )

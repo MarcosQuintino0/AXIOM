@@ -1,13 +1,15 @@
-import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
-import { mkdirSync, mkdtempSync, writeFileSync, rmSync, readFileSync, readdirSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import test, { type TestContext } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import { withRun, read } from '../../src/core/store.js'
+import { promisify } from 'node:util'
+
 import { main } from '../../src/cli.js'
+import { read, withRun } from '../../src/core/store.js'
+import type { RunState } from '../../src/core/types.js'
 
 function mission(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'qa-reads-'))
@@ -42,7 +44,7 @@ test('concurrent reads preserve documents and log each command individually', as
     }),
     names.map((n) => '1 ' + n),
   )
-  const state = read(join(root, '.qa/state.json'))
+  const state = read<RunState & { marker?: string; visits?: number }>(join(root, '.qa/state.json'))
   assert.equal(state.contextCalls, 3)
   const attempts = readFileSync(join(root, '.qa/attempts.jsonl'), 'utf8')
     .trim()
@@ -74,20 +76,27 @@ test('retries only lock acquisition and avoids repeating the action or a concurr
     /falha na ação/,
   )
   assert.equal(hits, 1)
-  assert.equal(read(join(root, '.qa/state.json')).events.length, 2)
+  assert.equal(
+    read<RunState & { marker?: string; visits?: number }>(join(root, '.qa/state.json')).events
+      .length,
+    2,
+  )
 })
 test('a read waits for saved state without overwriting the lock holder', async (t) => {
   const root = mission(t)
   const values = await Promise.allSettled([
     withRun(root, 'plan', async ({ state }) => {
       await delay(80)
-      state.marker = 'pronto'
+      Object.assign(state, { marker: 'pronto' })
     }),
-    withRun(root, 'read', ({ state }) => state.marker),
+    withRun(root, 'read', ({ state }) => ('marker' in state ? state.marker : undefined)),
   ])
   assert.equal(values[1].status, 'fulfilled')
   assert.equal(values[1].value, 'pronto')
-  assert.equal(read(join(root, '.qa/state.json')).marker, 'pronto')
+  assert.equal(
+    read<RunState & { marker?: string; visits?: number }>(join(root, '.qa/state.json')).marker,
+    'pronto',
+  )
 })
 
 test('two reads recover the same orphaned lock without losing updates', async (t) => {
@@ -132,7 +141,7 @@ test('two reads recover the same orphaned lock without losing updates', async (t
     ),
   )
   for (const item of results) if (item.status === 'rejected') throw item.reason
-  const state = read(join(root, '.qa/state.json'))
+  const state = read<RunState & { marker?: string; visits?: number }>(join(root, '.qa/state.json'))
   assert.equal(state.visits, 2)
   const attempts = readFileSync(join(root, '.qa/attempts.jsonl'), 'utf8')
     .trim()
@@ -151,9 +160,13 @@ test('waits for an active lock within a limit and preserves its owner', async (t
       withRun(root, 'read', () => assert.fail('executou com lock ocupado')),
       { code: 'EEXIST' },
     )
-    assert.equal(read(join(root, '.qa/lock')).pid, process.pid)
+    assert.equal(read<{ pid: number; token: string }>(join(root, '.qa/lock')).pid, process.pid)
   })
-  assert.equal(read(join(root, '.qa/state.json')).events.length, 1)
+  assert.equal(
+    read<RunState & { marker?: string; visits?: number }>(join(root, '.qa/state.json')).events
+      .length,
+    1,
+  )
 })
 
 test('recovery preserves a successor lock replaced during the ownership check', async (t) => {
@@ -175,7 +188,7 @@ test('recovery preserves a successor lock replaced during the ownership check', 
     withRun(root, 'run', () => assert.fail('sobrepôs outro processo')),
     { code: 'EEXIST' },
   )
-  assert.ok(['intermediario', 'atual'].includes(read(lock).token))
+  assert.ok(['intermediario', 'atual'].includes(read<{ token: string }>(lock).token))
 })
 
 test('cleanup distinguishes another command with the same PID by its token', async (t) => {
@@ -209,7 +222,11 @@ test('a read recovers the mission when the process exits inside an action', asyn
     }),
     { code: 17 },
   )
-  assert.ok(read(join(root, '.qa/lock')).token)
+  assert.ok(read<{ pid: number; token: string }>(join(root, '.qa/lock')).token)
   assert.equal(await main(root, ['read', 'manual.md', '1']), '1 manual.md')
-  assert.equal(read(join(root, '.qa/state.json')).contextCalls, 1)
+  assert.equal(
+    read<RunState & { marker?: string; visits?: number }>(join(root, '.qa/state.json'))
+      .contextCalls,
+    1,
+  )
 })

@@ -1,6 +1,5 @@
-import { isRecord, safeLabel } from './safety.js'
-
 import type { TicketEvidence } from './evidence-types.js'
+import { isRecord, safeLabel } from './safety.js'
 
 export interface ZohoConfig {
   enabled?: unknown

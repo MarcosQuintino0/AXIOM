@@ -1,23 +1,26 @@
-import type { PropertyPath } from './planning-types.js'
-import { isRecord } from '../tools/browser-values.js'
 import { isDeepStrictEqual as equal } from 'node:util'
-import {
-  checkText,
-  checkShape,
-  readArtifact,
-  validatePath,
-  type ArtifactReceipt,
-  type ComparisonPrecondition,
-  type ComparisonStep,
-  type VersionCheck,
-} from './compare-scope.js'
-import { requireThat as check } from '../core/store.js'
+
+import type { ComparisonStatus } from '../contracts/comparison.js'
+import type { PropertyPath } from '../contracts/planning.js'
+import { requireThat as check } from '../core/shared/assertions.js'
+import { isRecord } from '../tools/browser-values.js'
 import {
   decodeScreenshot,
   pixelDiff,
   type Screenshot,
   type ScreenshotRegion,
 } from '../tools/visual-diff.js'
+import type { ComparisonExecution, ExecutionGroups } from './compare-records.js'
+import {
+  type ArtifactReceipt,
+  checkShape,
+  checkText,
+  type ComparisonPrecondition,
+  type ComparisonStep,
+  readArtifact,
+  validatePath,
+  type VersionCheck,
+} from './compare-scope.js'
 
 type ComparisonPoint = number | 'screenshot' | 'accessibility' | 'layout' | 'duration'
 type ComparisonMode = 'exact' | 'unordered'
@@ -51,49 +54,7 @@ interface ComparisonCheck {
   visual?: VisualOptions | undefined
   timing?: TimingOptions | undefined
 }
-
-interface CapturedObservation {
-  step: number
-  action: string
-  value?: unknown
-  durationMs?: number | undefined
-}
-
-interface CapturedError {
-  message?: string
-  step?: number
-  action: string
-  actual?: unknown
-  expected?: unknown
-  operator?: string
-}
-
-/** Runner evidence consumed by the comparison, including recordings from older runs. */
-export interface ComparisonRunResult {
-  status: string
-  observations?: readonly CapturedObservation[] | undefined
-  finalSnapshot?: unknown
-  durationMs?: number | undefined
-  unsettledNetwork?: readonly unknown[] | undefined
-  error?: CapturedError | undefined
-}
-
-/** Replay metadata used to locate observations and verify evidence. */
-export interface ComparisonExecution {
-  side: string
-  indexes: readonly number[]
-  artifactsVerified?: boolean | undefined
-  result?: ComparisonRunResult | undefined
-  origin?: string | undefined
-  layoutStep?: number | undefined
-  versionStep?: number | undefined
-  version?: string | undefined
-  artifacts?: Record<string, ArtifactReceipt> | undefined
-  attempt?: number | undefined
-  status?: string | undefined
-}
-
-type ExecutionGroups = readonly [readonly ComparisonExecution[], readonly ComparisonExecution[]]
+export type { ComparisonExecution, ComparisonRunResult } from './compare-records.js'
 
 /** Inputs required to assess a pair of groups of repeated executions. */
 export interface ComparisonInput {
@@ -108,7 +69,7 @@ export interface ComparisonInput {
 }
 
 /** Outcome of an observed difference against the applicable comparison rule. */
-export type ComparisonStatus = 'unchanged' | 'regression' | 'expected-change' | 'inconclusive'
+export type { ComparisonStatus } from '../contracts/comparison.js'
 
 interface Verdict {
   status: ComparisonStatus
@@ -510,11 +471,20 @@ function example(value: unknown) {
 
 function changedPaths(base: unknown, candidate: unknown) {
   const changes: PropertyPath[] = []
-  function visit(a: unknown, b: unknown, path: PropertyPath) {
-    if (changes.length === 12 || equal(a, b)) return
-    if (isRecord(a) && isRecord(b) && Array.isArray(a) === Array.isArray(b) && path.length < 12) {
-      for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
-        visit(has(a, key) ? a[key] : missing, has(b, key) ? b[key] : missing, [...path, key])
+  function visit(previous: unknown, current: unknown, path: PropertyPath) {
+    if (changes.length === 12 || equal(previous, current)) return
+    if (
+      isRecord(previous) &&
+      isRecord(current) &&
+      Array.isArray(previous) === Array.isArray(current) &&
+      path.length < 12
+    ) {
+      for (const key of new Set([...Object.keys(previous), ...Object.keys(current)])) {
+        visit(
+          has(previous, key) ? previous[key] : missing,
+          has(current, key) ? current[key] : missing,
+          [...path, key],
+        )
         if (changes.length === 12) break
       }
     } else changes.push(path)
@@ -539,10 +509,10 @@ function ariaDelta(base: unknown, candidate: unknown) {
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
-  function removed(a: string[], b: string[]) {
+  function removed(originalLines: string[], remainingLines: string[]) {
     const counts = new Map<string, number>()
-    for (const line of b) counts.set(line, (counts.get(line) ?? 0) + 1)
-    return a
+    for (const line of remainingLines) counts.set(line, (counts.get(line) ?? 0) + 1)
+    return originalLines
       .filter((line: string) => {
         const count = counts.get(line) ?? 0
         if (count) counts.set(line, count - 1)

@@ -1,0 +1,258 @@
+{
+  "src/context/git.ts": {
+    "max-lines-per-function:gitEvidence": 87,
+    "complexity:gitEvidence": 15
+  },
+  "src/context/impact-risks.ts": {
+    "max-lines-per-function:buildImpactRisks": 136,
+    "complexity:buildImpactRisks": 25
+  },
+  "src/context/impact-signals.ts": {
+    "complexity:imports": 21,
+    "complexity:importCandidates": 14,
+    "max-lines-per-function:analyzeLines": 155,
+    "complexity:analyzeLines": 66,
+    "max-depth:analyzeLines": 28
+  },
+  "src/context/impact.ts": {
+    "max-lines-per-function:associateSignals": 74,
+    "max-lines-per-function:associateSignals/<callback#1>": 58,
+    "complexity:associateSignals/<callback#1>": 24,
+    "max-lines-per-function:impact": 146,
+    "complexity:impact": 22,
+    "max-lines:<file>": 478
+  },
+  "src/context/index.ts": {
+    "max-lines-per-function:fitContext": 72,
+    "complexity:fitContext": 25,
+    "max-lines-per-function:buildContext": 68,
+    "complexity:buildContext": 30
+  },
+  "src/context/intelligence-analysis.ts": {
+    "max-lines-per-function:predictRisk": 84,
+    "complexity:predictRisk": 16,
+    "complexity:observedRuns/<callback#1>": 15,
+    "max-lines-per-function:diagnoseCause": 94,
+    "complexity:diagnoseCause": 13
+  },
+  "src/context/intelligence-evidence.ts": {
+    "max-lines-per-function:extractFile": 61,
+    "complexity:extractFile": 18,
+    "max-depth:extractFile": 14,
+    "max-lines-per-function:declaredRules": 77,
+    "complexity:declaredRules": 39,
+    "max-lines-per-function:schemaDefinitions": 64,
+    "complexity:schemaDefinitions": 22,
+    "max-depth:schemaDefinitions": 4
+  },
+  "src/context/intelligence-git.ts": {
+    "max-lines-per-function:changesForPatch": 55,
+    "max-lines-per-function:indexGit": 53,
+    "complexity:indexGit": 19,
+    "max-lines-per-function:commitsForFiles": 60,
+    "complexity:commitsForFiles": 16,
+    "max-depth:commitsForFiles": 18
+  },
+  "src/context/intelligence-graph.ts": {
+    "max-lines-per-function:addIndexedFile": 60,
+    "complexity:addIndexedFile": 20,
+    "max-lines-per-function:addRules": 85,
+    "max-lines-per-function:assembleGraph": 62,
+    "max-lines-per-function:retrieve": 52,
+    "max-lines:<file>": 565,
+    "max-depth:retrieve": 4,
+    "complexity:invalidated": 15,
+    "complexity:impacts": 13
+  },
+  "src/context/intelligence-history.ts": {
+    "complexity:readReviewedReport": 13,
+    "complexity:libraryEntries": 13,
+    "max-depth:libraryEntries": 4,
+    "max-lines-per-function:confirmedHistory": 70,
+    "complexity:confirmedHistory": 28
+  },
+  "src/context/intelligence-store.ts": {
+    "complexity:store/commit": 16,
+    "max-depth:cachedIndex": 4
+  },
+  "src/context/sources.ts": {
+    "max-lines-per-function:tokenize": 51,
+    "complexity:tokenize": 14,
+    "max-lines-per-function:sourceEvidence": 89,
+    "complexity:sourceEvidence": 30,
+    "max-depth:sourceEvidence": 8
+  },
+  "src/context/zoho.ts": {
+    "max-lines-per-function:readZohoTicket": 75,
+    "complexity:readZohoTicket": 26
+  },
+  "src/modules/challenges.ts": {
+    "complexity:recordComparison": 18
+  },
+  "src/modules/combinations.ts": {
+    "max-lines-per-function:combinations": 136,
+    "complexity:combinations": 34
+  },
+  "src/modules/compare-observations.ts": {
+    "complexity:visualOptions": 20,
+    "max-lines-per-function:validateChecks": 74,
+    "max-lines-per-function:validateChecks/<callback#1>": 62,
+    "complexity:validateChecks/<callback#1>": 41,
+    "max-lines-per-function:observed": 55,
+    "complexity:observed": 38,
+    "complexity:fixtureProblems": 14,
+    "max-lines:<file>": 759,
+    "complexity:valueVerdict": 21,
+    "max-lines-per-function:visualReport": 76,
+    "complexity:visualReport": 18,
+    "max-lines-per-function:compareObservations": 83,
+    "complexity:compareObservations/<callback#3>": 17
+  },
+  "src/modules/compare-scope.ts": {
+    "max-lines-per-function:prepareSteps": 68,
+    "max-lines-per-function:seal": 55,
+    "complexity:seal": 14
+  },
+  "src/modules/compare.ts": {
+    "complexity:outputArtifacts": 13,
+    "max-lines-per-function:execute": 70,
+    "max-lines-per-function:compare": 198,
+    "complexity:compare": 29,
+    "max-lines:<file>": 504
+  },
+  "src/modules/coverage.ts": {
+    "max-lines-per-function:addEntries": 124,
+    "complexity:addEntries": 23,
+    "max-lines-per-function:snapshot": 93,
+    "max-lines-per-function:critic": 296,
+    "complexity:critic": 59,
+    "max-lines:<file>": 629
+  },
+  "src/modules/dispatch.ts": {
+    "max-lines-per-function:dispatch": 108,
+    "complexity:dispatch": 17
+  },
+  "src/modules/exploration-search.ts": {
+    "complexity:classify": 19,
+    "complexity:triggeredBy/<callback#1>": 24,
+    "max-lines-per-function:selectWork": 129,
+    "complexity:selectWork": 30,
+    "max-depth:selectWork": 22,
+    "max-lines-per-function:summarize": 55,
+    "complexity:summarize": 15
+  },
+  "src/modules/exploration-spec.ts": {
+    "max-lines-per-function:compileScenario": 190,
+    "complexity:compileScenario": 52,
+    "max-depth:compileScenario": 4,
+    "complexity:explorationSpec": 17
+  },
+  "src/modules/exploration.ts": {
+    "max-lines-per-function:explore": 111,
+    "complexity:explore": 18
+  },
+  "src/modules/flows.ts": {
+    "max-lines-per-function:validateProbes": 56,
+    "complexity:validateProbes/<callback#2>": 13,
+    "complexity:applyProbeResults": 24,
+    "max-lines-per-function:reviewEffect": 124,
+    "max-lines-per-function:reviewEffect/<callback#4>": 55,
+    "complexity:journey": 20,
+    "max-lines-per-function:flowReview": 64,
+    "complexity:flowReview": 18
+  },
+  "src/modules/intelligence.ts": {
+    "complexity:options": 16,
+    "max-lines-per-function:intelligence": 101,
+    "complexity:intelligence": 14
+  },
+  "src/modules/interactions.ts": {
+    "complexity:isolatedChange/compare": 14,
+    "complexity:missingCombination": 17,
+    "max-depth:missingCombination": 16
+  },
+  "src/modules/leads.ts": {
+    "max-lines-per-function:findLeads": 125,
+    "complexity:findLeads": 69,
+    "max-depth:findLeads": 13
+  },
+  "src/modules/planning.ts": {
+    "complexity:checksBehavior": 17,
+    "complexity:collectRiskEvidence": 16,
+    "max-lines-per-function:plan": 95,
+    "complexity:plan": 17,
+    "max-lines-per-function:schedule": 128,
+    "complexity:schedule": 26,
+    "max-lines:<file>": 487
+  },
+  "src/modules/portfolio.ts": {
+    "complexity:declareOperations": 19,
+    "complexity:pendingCases": 29,
+    "complexity:sourceValue": 16,
+    "complexity:shape": 13,
+    "max-lines-per-function:collectEvidence": 135,
+    "complexity:collectEvidence": 81,
+    "max-depth:collectEvidence": 13,
+    "complexity:reviewRuns": 19,
+    "max-lines:<file>": 568,
+    "max-lines-per-function:recommendations": 51,
+    "max-lines-per-function:portfolio": 65,
+    "complexity:portfolio": 16
+  },
+  "src/modules/release.ts": {
+    "max-lines-per-function:release": 129,
+    "complexity:release": 29
+  },
+  "src/modules/samples.ts": {
+    "max-lines-per-function:expandSamples": 86,
+    "complexity:expandSamples": 31,
+    "complexity:variantAssertion": 14,
+    "max-lines-per-function:expandRelations": 64,
+    "complexity:expandRelations": 16
+  },
+  "src/modules/scenario.ts": {
+    "complexity:setupStep": 17,
+    "complexity:scenarioSignature": 13
+  },
+  "src/modules/strategy.ts": {
+    "complexity:followEffects": 27,
+    "max-lines-per-function:strategy": 76,
+    "complexity:strategy": 31
+  },
+  "src/modules/team.ts": {
+    "max-lines-per-function:assignments": 71,
+    "complexity:assignments": 23,
+    "max-lines-per-function:team": 84,
+    "complexity:team": 17,
+    "max-lines-per-function:orchestrate": 83,
+    "complexity:orchestrate": 26,
+    "max-depth:orchestrate": 8
+  },
+  "src/modules/witnesses.ts": {
+    "max-lines-per-function:witnesses": 88,
+    "complexity:witnesses": 25
+  },
+  "src/tools/form-signals.ts": {
+    "complexity:classifyFormSignals": 19
+  },
+  "src/tools/inspect.ts": {
+    "max-lines-per-function:inspect": 76,
+    "max-lines-per-function:inspect/<callback#1>": 70,
+    "complexity:inspect/<callback#1>": 29,
+    "max-depth:inspect/<callback#1>": 4
+  },
+  "src/tools/network-controls.ts": {
+    "max-lines-per-function:createNetworkControls": 169,
+    "complexity:createNetworkControls/arm": 16,
+    "max-lines-per-function:createNetworkControls/intercept": 53,
+    "complexity:createNetworkControls/intercept": 14,
+    "max-depth:createNetworkControls/intercept": 4
+  },
+  "src/tools/visual-diff.ts": {
+    "max-lines-per-function:decodeScreenshot": 68,
+    "complexity:decodeScreenshot": 34,
+    "max-lines-per-function:pixelDiff": 90,
+    "complexity:pixelDiff": 24,
+    "max-depth:pixelDiff": 4
+  }
+}

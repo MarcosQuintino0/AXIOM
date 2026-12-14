@@ -1,4 +1,4 @@
-import { requireThat as check } from '../core/store.js'
+import { requireThat as check } from '../core/shared/assertions.js'
 import { canonicalDigest } from './scenario.js'
 
 interface Example {

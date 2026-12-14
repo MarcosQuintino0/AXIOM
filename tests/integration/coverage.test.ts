@@ -1,27 +1,29 @@
-import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { createServer } from 'node:http'
 import { once } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import test, { type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { read, save, withRun } from '../../src/core/store.js'
-import { main } from '../../src/cli.js'
-import { coverageCounts } from '../../src/modules/coverage.js'
-import { experiment } from '../../src/modules/investigation.js'
-import { port, present } from '../support/fixtures.js'
 
-const cli = fileURLToPath(new URL('../../src/cli.mjs', import.meta.url))
-import { combinations } from '../../src/modules/combinations.js'
+import { main } from '../../src/cli.js'
 import type {
   CoverageCounts,
   CoverageGap,
   CoverageReview,
   ExperimentResult,
   ExperimentStep,
-} from '../../src/modules/planning-types.js'
+} from '../../src/contracts/planning.js'
+import { read, save, withRun } from '../../src/core/store.js'
+import type { RunState } from '../../src/core/types.js'
+import { combinations } from '../../src/modules/combinations.js'
+import { coverageCounts } from '../../src/modules/coverage.js'
+import { experiment } from '../../src/modules/investigation.js'
+import { port, present } from '../support/fixtures.js'
+
+const cli = fileURLToPath(new URL('../../src/cli.mjs', import.meta.url))
 
 test('the matrix prioritizes interactions, honors exclusions and keeps projections separate from evidence', (t) => {
   const { send } = fixture(t)
@@ -353,14 +355,14 @@ test('discards invalid links without partial writes and rejects tampered evidenc
   }
   save(request, { rules: [contract], hypotheses: [hypothesis], links: [entry] })
   await assert.rejects(main(root, ['map', request]), /passos de asserção/)
-  assert.equal(read(join(root, '.qa', 'state.json')).coverage, undefined)
+  assert.equal(read<RunState>(join(root, '.qa', 'state.json')).coverage, undefined)
   save(request, {
     rules: [contract],
     hypotheses: [hypothesis],
     links: [{ ...entry, assertions: [2] }],
   })
   await main(root, ['map', request])
-  assert.equal(read(join(root, '.qa', 'state.json')).coverage.links[0].id, 'L1')
+  assert.equal(read<RunState>(join(root, '.qa', 'state.json')).coverage?.links[0]?.id, 'L1')
   save(join(root, '.qa', 'E1', 'result.json'), { status: 'passed' })
   await assert.rejects(main(root, ['critic']), /Evidência alterada: E1/)
 })

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import type { Server } from 'node:net'
+
 import type { Mission, RunContext, RunState } from '../../src/core/types.js'
 
 export function present<T>(value: T | null | undefined): T {

@@ -1,12 +1,9 @@
 import { stat } from 'node:fs/promises'
 import path from 'node:path'
-import { digest } from '../core/store.js'
-import { analyzeLines } from './impact-signals.js'
-import { cachedIndex, contentId } from './intelligence-store.js'
-import { boundedText, isRecord, redact, safeLabel, safeRelative, scopedPath } from './safety.js'
-import { isTest, words } from './sources.js'
-
 import type { DatabaseSync } from 'node:sqlite'
+
+import { arrayOf } from '../core/shared/assertions.js'
+import { digest } from '../core/shared/hash.js'
 import type {
   EvidenceGap,
   FileKind,
@@ -14,8 +11,13 @@ import type {
   MissionSources,
   SignalDefinition,
 } from './evidence-types.js'
+import { analyzeLines } from './impact-signals.js'
 import type { IntelligenceStore } from './intelligence-store.js'
+import { cachedIndex, contentId } from './intelligence-store.js'
 import type { RelativePathOptions } from './safety.js'
+import { boundedText, isRecord, redact, safeLabel, safeRelative, scopedPath } from './safety.js'
+import { isTest, words } from './sources.js'
+export { arrayOf } from '../core/shared/assertions.js'
 
 export type IndexedSignal = SignalDefinition & {
   value: string
@@ -106,13 +108,18 @@ const termsLimit = 80
 const semanticIdentifier = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/
 const dependencyName = /^(?:@[a-z\d._-]+\/)?[a-z\d][a-z\d._-]{0,137}$/i
 
+/** Deduplicate values in first-seen order. */
 export const distinct = <T>(values: Iterable<T>) => [...new Set(values)]
+/** Restrict declared sources to project files outside the QA session. */
 export const projectPath = (source: unknown, options?: RelativePathOptions) => {
   const value = safeRelative(source, options)
   return value && !value.split('/').some((part) => part.toLowerCase() === '.qa') ? value : null
 }
+/** Normalize a label for the evidence index and limit its size. */
 export const text = (value: unknown, limit: number) => safeLabel(value, limit).trim()
+/** Keep a bounded set of unique search terms. */
 export const tokens = (value: string) => distinct(words(value)).slice(0, termsLimit)
+/** Index code terms after dropping quoted literals. */
 export const codeTokens = (value: string) =>
   tokens(value.replace(/(["'\x60])(?:\\.|(?!\1).)*\1/g, ' '))
 
@@ -218,10 +225,7 @@ function decodeFile(value: unknown): FileContent | null {
   }
 }
 
-export function arrayOf<T>(value: unknown, accepts: (entry: unknown) => entry is T): value is T[] {
-  return Array.isArray(value) && value.every(accepts)
-}
-
+/** Check an evidence gap decoded from a cached index. */
 export function isEvidenceGap(value: unknown): value is EvidenceGap {
   return (
     isRecord(value) &&
@@ -235,6 +239,7 @@ export function isEvidenceGap(value: unknown): value is EvidenceGap {
   )
 }
 
+/** Check a cached definition before reusing its source coordinates. */
 export function isSignalDefinition(
   value: Record<string, unknown>,
 ): value is Record<string, unknown> & SignalDefinition {

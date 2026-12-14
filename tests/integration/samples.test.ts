@@ -1,11 +1,12 @@
-import { present, runFixture } from '../support/fixtures.js'
-import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { expandSamples } from '../../src/modules/samples.js'
+import { test } from 'node:test'
+
+import type { ExperimentPlan } from '../../src/contracts/planning.js'
 import { experiment } from '../../src/modules/investigation.js'
-import { inspectPending } from '../../src/tools/browser.js'
 import { pendingCases } from '../../src/modules/portfolio.js'
-import type { ExperimentPlan } from '../../src/modules/planning-types.js'
+import { expandSamples } from '../../src/modules/samples.js'
+import { inspectPending } from '../../src/tools/browser.js'
+import { present, runFixture } from '../support/fixtures.js'
 const cases = [
   { body: { x: 3 }, expected: 9 },
   { body: { x: 0 }, expected: 0 },

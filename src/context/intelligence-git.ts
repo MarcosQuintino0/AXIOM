@@ -1,25 +1,3 @@
-import {
-  fileHistory,
-  gitEvidence,
-  isAncestor,
-  resolveRef,
-  validRef,
-  verifyGitDirectory,
-} from './git.js'
-import { analyzeLines } from './impact-signals.js'
-import { cachedIndex, contentId } from './intelligence-store.js'
-import {
-  arrayOf,
-  codeTokens,
-  distinct,
-  isEvidenceGap,
-  isSignalDefinition,
-  projectPath,
-  text,
-  tokens,
-} from './intelligence-evidence.js'
-
-import { isRecord } from './safety.js'
 import type {
   EvidenceGap,
   FileChange,
@@ -30,7 +8,28 @@ import type {
   SignalDefinition,
   SourceLine,
 } from './evidence-types.js'
+import {
+  fileHistory,
+  gitEvidence,
+  isAncestor,
+  resolveRef,
+  validRef,
+  verifyGitDirectory,
+} from './git.js'
+import { analyzeLines } from './impact-signals.js'
+import {
+  arrayOf,
+  codeTokens,
+  distinct,
+  isEvidenceGap,
+  isSignalDefinition,
+  projectPath,
+  text,
+  tokens,
+} from './intelligence-evidence.js'
 import type { IntelligenceStore } from './intelligence-store.js'
+import { cachedIndex, contentId } from './intelligence-store.js'
+import { isRecord } from './safety.js'
 
 export interface IndexedRepository extends RepositoryEvidence {
   directory: string
@@ -94,7 +93,9 @@ const changeSignals = {
     /^(?:dependency|dependencies|lockfile|package|requirements|pom|gradle|cargo|gemfile)$/,
 }
 
+/** Test repository membership using project-relative paths. */
 export const inside = (root: string, file: string) => root === '.' || file.startsWith(root + '/')
+/** Remove the repository prefix from a project-relative file. */
 export const fileInRepo = (root: string, file: string) =>
   root === '.' ? file : file.slice(root.length + 1)
 

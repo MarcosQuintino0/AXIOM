@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { present } from '../support/fixtures.js'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -7,10 +6,12 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import test, { type TestContext } from 'node:test'
+
 import { digest, save, withRun } from '../../src/core/store.js'
 import { intelligence, type IntelligenceCommand } from '../../src/modules/intelligence.js'
 import { remember } from '../../src/modules/library.js'
 import { review } from '../../src/modules/review.js'
+import { present } from '../support/fixtures.js'
 
 function git(root: string, ...args: string[]) {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8', windowsHide: true }).trim()

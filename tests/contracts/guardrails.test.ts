@@ -1,17 +1,18 @@
-import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   linkSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test, { type TestContext } from 'node:test'
+
 import { main } from '../../src/cli.js'
 import * as git from '../../src/context/git.js'
 

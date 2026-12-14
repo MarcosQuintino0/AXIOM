@@ -1,10 +1,11 @@
-import { present, runFixture } from '../support/fixtures.js'
-import test from 'node:test'
 import assert from 'node:assert/strict'
+import test from 'node:test'
+
+import type { Priority, ProbeOutcome } from '../../src/contracts/planning.js'
 import { combinations } from '../../src/modules/combinations.js'
 import { coverageMap } from '../../src/modules/coverage.js'
 import { journey } from '../../src/modules/flows.js'
-import type { Priority, ProbeOutcome } from '../../src/modules/planning-types.js'
+import { present, runFixture } from '../support/fixtures.js'
 
 const factors = {
   state: ['new', 'restored'],

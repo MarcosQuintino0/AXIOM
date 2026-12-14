@@ -20,6 +20,11 @@ description: Desenvolver o próprio QA Intelligence, criar ou alterar skills, im
 - Localize os pontos afetados no
   [mapa de módulos](../../docs/engenharia/arquitetura.md). Exercite o fluxo
   pela entrada que o usuário usa, com dados sintéticos.
+- Consulte os [limites de qualidade](../../docs/engenharia/qualidade.md).
+  Verifique responsabilidades, ciclos, nomes, conversões de tipos e duplicações.
+  Corrija novos excessos na origem. Use `npm run lint:prune` apenas para reduzir
+  a dívida existente. Na revisão, confira as regras alteradas e os testes
+  negativos que demonstram a rejeição de regressões.
 - Use Node 24 e instale as dependências com `npm ci`. Para alterações de código
   ou processo, use `npm run check` e registre as verificações executadas. Para
   rodar um teste direcionado que lê o build, execute `npm run build` antes de

@@ -1,8 +1,9 @@
 import { isDeepStrictEqual } from 'node:util'
-import { verified, checksProduct } from './investigation.js'
+
 import { safeLabel } from '../context/safety.js'
+import { isRecord, type Observation, type RunRecord } from '../contracts/planning.js'
 import type { RunContext } from '../core/types.js'
-import { isRecord, type Observation, type RunRecord } from './planning-types.js'
+import { checksProduct, verified } from './investigation.js'
 
 /** Index observed assertion failures and the observations they depend on. */
 export function witnesses({ state, dir }: Pick<RunContext, 'state' | 'dir'>) {

@@ -1,22 +1,27 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { digest, requireThat as check, now } from '../core/store.js'
-import type { JsonObject, RunContext, RunState } from '../core/types.js'
+
+import { safeLabel } from '../context/safety.js'
 import {
-  isPriority,
-  isRecord,
   type AssertionOutcome,
   type BudgetRemaining,
   type ExperimentPlan,
   type ExperimentResult,
+  isPriority,
+  isRecord,
   type OmittedRisks,
   type Probe,
   type RiskCheck,
   type RiskEvidence,
   type RunRecord,
   type UsageSample,
-} from './planning-types.js'
+} from '../contracts/planning.js'
+import { verified } from '../core/persistence/evidence.js'
+import { policy } from '../core/policy.js'
+import { requireThat as check } from '../core/shared/assertions.js'
+import { now } from '../core/shared/clock.js'
+import type { RunContext, RunState } from '../core/types.js'
+import { applyProbeResults, flowReview, journey, normalizeFlow } from './flows.js'
+import { declareOperations, portfolio } from './portfolio.js'
 
 type PlanningContext = Omit<Pick<RunContext, 'state' | 'mission' | 'dir'>, 'dir'> & { dir?: string }
 interface RiskInput {
@@ -34,10 +39,6 @@ interface PlanningInput {
   risks?: RiskInput[]
   operations?: unknown
 }
-import { safeLabel } from '../context/safety.js'
-import { policy } from '../core/policy.js'
-import { applyProbeResults, flowReview, journey, normalizeFlow } from './flows.js'
-import { declareOperations, portfolio } from './portfolio.js'
 
 const score = { high: 3, medium: 2, low: 1 }
 const clean = (v: unknown) => safeLabel(v, 400).trim()
@@ -117,26 +118,7 @@ export function checksBehavior(plan: ExperimentPlan, index: number) {
   return false
 }
 
-/** Verify a sealed plan or result before reading it. */
-export function verified(dir: string, run: RunRecord | JsonObject, type: 'plan'): ExperimentPlan
-export function verified(dir: string, run: RunRecord | JsonObject, type: 'result'): ExperimentResult
-export function verified<T = JsonObject>(
-  dir: string,
-  run: RunRecord | JsonObject,
-  type: 'plan' | 'result',
-): T
-export function verified(
-  dir: string,
-  run: RunRecord | JsonObject,
-  type: 'plan' | 'result',
-): unknown {
-  const bytes = readFileSync(join(dir, run.id, type + '.json'))
-  check(
-    digest(bytes) === (type === 'plan' ? run.planHash : run.resultHash),
-    'Evidência alterada: ' + run.id,
-  )
-  return JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, ''))
-}
+export { verified } from '../core/persistence/evidence.js'
 
 /** Validate explicit links between risks and functional assertions. */
 export function validateRiskChecks(
@@ -254,14 +236,14 @@ export function account({ state: s }: Pick<RunContext, 'state'>, sample: UsageSa
   return usage
 }
 /** Include both direct and comparison executions in budget calculations. */
-export function allRuns(s: RunState): RunRecord[] {
-  const comparisons: { runs?: RunRecord[] }[] = s.comparisons ?? []
-  return [...s.runs, ...comparisons.flatMap((c) => c.runs ?? [])]
+export function allRuns(state: RunState): RunRecord[] {
+  const comparisons: { runs?: RunRecord[] }[] = state.comparisons ?? []
+  return [...state.runs, ...comparisons.flatMap((c) => c.runs ?? [])]
 }
 /** Calculate the unspent shared session budget. */
 export function remaining(ctx: PlanningContext): BudgetRemaining {
   const { mission: m, state: s } = ctx,
-    p = policy(m),
+    limits = policy(m),
     usage = s.usage ?? []
   const total = usage.reduce((v, u) => v + u.input + u.output, 0)
   const cached = usage.reduce((v, u) => v + u.cached, 0)
@@ -273,11 +255,11 @@ export function remaining(ctx: PlanningContext): BudgetRemaining {
     )
   const runs = allRuns(s)
   const result = {
-    runs: p.maxRuns - runs.length,
-    steps: p.maxSteps - runs.reduce((n, r) => n + r.steps, 0),
+    runs: limits.maxRuns - runs.length,
+    steps: limits.maxSteps - runs.reduce((n, r) => n + r.steps, 0),
     seconds: Math.max(
       0,
-      Math.ceil((Date.parse(s.opened) + 60000 * p.maxMinutes - Date.now()) / 1000),
+      Math.ceil((Date.parse(s.opened) + 60000 * limits.maxMinutes - Date.now()) / 1000),
     ),
     tokens: max === undefined ? null : Math.max(0, max - total),
     usage: usage.length ? { total, cached, uncachedAndOutput: total - cached } : null,
@@ -462,7 +444,7 @@ export function schedule(ctx: PlanningContext) {
   if (!groups.length && pending[0]) groups.push(pending[0].area)
   const limit = m.budget?.maxAgents ?? 1
   check(Number.isSafeInteger(limit) && limit > 0 && limit <= 16, 'Limite de agentes inválido')
-  const n = left.stop
+  const laneCount = left.stop
     ? 0
     : Math.min(
         limit,
@@ -470,8 +452,8 @@ export function schedule(ctx: PlanningContext) {
         Math.max(1, Math.floor(left.runs / 3)),
         Math.max(1, Math.floor(left.steps / 12)),
       )
-  const lanes = Array.from({ length: n }, (_, i) => {
-    const quota = (v: number) => Math.floor(v / n) + (i < v % n ? 1 : 0)
+  const lanes = Array.from({ length: laneCount }, (_, i) => {
+    const quota = (v: number) => Math.floor(v / laneCount) + (i < v % laneCount ? 1 : 0)
     const areas: string[] = [],
       risks: string[] = []
     return {
@@ -483,13 +465,13 @@ export function schedule(ctx: PlanningContext) {
       tokens: left.tokens == null ? null : quota(left.tokens),
     }
   })
-  if (n)
-    for (const c of pending) {
-      const index = groups.indexOf(c.area)
-      const lane = lanes[index < 0 ? 0 : index % n]
+  if (laneCount)
+    for (const candidate of pending) {
+      const index = groups.indexOf(candidate.area)
+      const lane = lanes[index < 0 ? 0 : index % laneCount]
       if (!lane) continue
-      lane.risks.push(c.id)
-      if (!lane.areas.includes(c.area)) lane.areas.push(c.area)
+      lane.risks.push(candidate.id)
+      if (!lane.areas.includes(candidate.area)) lane.areas.push(candidate.area)
     }
   const next = left.stop ? null : (pending[0] ?? null)
   const { dir } = ctx

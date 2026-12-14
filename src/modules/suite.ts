@@ -1,70 +1,148 @@
-import type { RunContext, JsonObject } from '../core/types.js'
-import { existsSync, readFileSync, mkdirSync } from 'node:fs'
-import { join, dirname } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { read, digest, save, now, requireThat as check, checkOutput } from '../core/store.js'
-import { scopedPath, safeRelative } from '../context/safety.js'
-import { sealed } from './review.js'
-import { latestReceipt, testSource, verifiedRetest } from './lifecycle.js'
-import { runRegression, loopbackUrl } from './lifecycle-regression.js'
-import { words } from '../context/sources.js'
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
 
-// Select first. Only replay reviewed declarative steps; never import arbitrary project files.
-/** Select reviewed regressions by impact. Running them also requires an explicit synthetic fixture and version. */
-export async function suite(ctx: RunContext, input: JsonObject = {}) {
-  const { state: s, dir, root } = ctx
-  const ids = input.findings
-  check(s.closed, 'Feche a investigação antes de selecionar regressões')
+import { safeRelative, scopedPath } from '../context/safety.js'
+import { words } from '../context/sources.js'
+import { checkOutput } from '../core/persistence/artifacts.js'
+import { save } from '../core/persistence/json.js'
+import { isRecord, requireThat as check } from '../core/shared/assertions.js'
+import { now } from '../core/shared/clock.js'
+import type { RunContext } from '../core/types.js'
+import type { ExperimentStep } from '../tools/browser-types.js'
+import { validatedAutomation } from './lifecycle/automation.js'
+import { fileHash, findingId } from './lifecycle/evidence.js'
+import { latestReceipt, readBug, readReceipt, verifiedRetest } from './lifecycle/records.js'
+import { loopbackUrl, runRegression } from './lifecycle-regression.js'
+import { readReviewHistory, sealed } from './review.js'
+
+interface Selection {
+  id: string
+  title: string
+  test: string
+  overlap: string[]
+}
+
+interface Candidate extends Selection {
+  steps: readonly ExperimentStep[]
+}
+
+interface SuiteRecord {
+  version: string
+  started: string
+  selection: Selection[]
+  results: { finding: string; status: string; step: number | undefined }[]
+  finished?: string
+  passed?: boolean
+}
+
+type Finding = ReturnType<typeof sealed>['findings'][number]
+
+function selectedFindings(value: unknown): string[] | undefined {
   check(
-    ids === undefined ||
-      (Array.isArray(ids) &&
-        ids.length > 0 &&
-        ids.every((id) => /^F[1-9]\d*$/.test(id)) &&
-        new Set(ids).size === ids.length),
+    value === undefined ||
+      (Array.isArray(value) &&
+        value.length > 0 &&
+        new Set(value).size === value.length &&
+        value.every((id: unknown): id is string => typeof id === 'string' && findingId.test(id))),
     'Seleção inválida',
   )
-  const changed = new Set(
-    words((s.analysis?.changes ?? []).map((c: JsonObject) => c.source).join(' ')),
+  return value
+}
+
+function hasCurrentApproval(ctx: RunContext, finding: string): boolean {
+  const review = readReviewHistory(join(ctx.dir, 'reviews.json')).findLast(
+    (entry) => entry.finding === finding,
   )
-  const candidates = []
-  for (const f of sealed(ctx).findings) {
-    if (ids && !ids.includes(f.id)) continue
-    const folder = join(dir, 'bugs', f.id),
-      file = join(folder, 'bug.json')
-    if (!existsSync(file)) continue
-    const review = read(join(dir, 'reviews.json')).findLast((r: JsonObject) => r.finding === f.id)
-    if (review?.reportHash !== s.reportHash || review.verdict !== 'confirmed') continue
-    const bug = read(file)
-    if (bug.status !== 'fixed') continue
-    check(bug.reportHash === s.reportHash && bug.finding === f.id, 'Chamado fora da revisão atual')
-    if (latestReceipt(folder, bug, 'retest')?.status !== 'fixed') continue
-    verifiedRetest(folder, bug)
-    const latest = latestReceipt(folder, bug, 'automate')
-    if (latest?.status !== 'validated') continue
-    const stepFile = join(
-      folder,
-      dirname(bug.history.findLast((r: JsonObject) => r.action === 'automate').receipt),
-      'steps.json',
-    )
-    check(digest(readFileSync(stepFile)) === latest.stepsHash, 'Plano da regressão alterado')
-    const steps = read<JsonObject[]>(stepFile)
-    const path = safeRelative(latest.test)
-    check(
-      path &&
-        digest(readFileSync(await scopedPath(root, path))) === latest.testHash &&
-        digest(testSource(latest.title, steps)) === latest.testHash,
-      'Teste gerado alterado',
-    )
-    const overlap = [
-      ...new Set(
-        words(f.title + ' ' + f.source + ' ' + latest.title).filter((w) => changed.has(w)),
-      ),
-    ]
-    candidates.push({ id: f.id, title: latest.title, test: path, overlap, steps })
+  return review?.verdict === 'confirmed' && review.reportHash === ctx.state.reportHash
+}
+
+async function approvedCandidate(ctx: RunContext, finding: Finding, changed: Set<string>) {
+  if (!findingId.test(finding.id)) return undefined
+  const folder = join(ctx.dir, 'bugs', finding.id)
+  const bug = readBug(folder)
+  if (!bug) return undefined
+  if (!hasCurrentApproval(ctx, finding.id)) return undefined
+  if (bug.status !== 'fixed') return undefined
+  check(
+    bug.reportHash === ctx.state.reportHash && bug.finding === finding.id,
+    'Chamado fora da revisão atual',
+  )
+  if (latestReceipt(folder, bug, 'retest')?.status !== 'fixed') return undefined
+  verifiedRetest(folder, bug)
+  const entry = bug.history.findLast((item) => item.action === 'automate')
+  if (!entry) return undefined
+  const { file, record } = readReceipt(folder, entry)
+  if (record.status !== 'validated') return undefined
+  const approved = validatedAutomation(file, record, 'suite')
+  const test = safeRelative(approved.test)
+  check(
+    test && fileHash(await scopedPath(ctx.root, test)) === approved.testHash,
+    'Teste gerado alterado',
+  )
+  const matched = words(finding.title + ' ' + finding.source + ' ' + approved.title).filter(
+    (word) => changed.has(word),
+  )
+  return {
+    id: finding.id,
+    title: approved.title,
+    test,
+    overlap: [...new Set(matched)],
+    steps: approved.steps,
+  }
+}
+
+async function selectCandidates(ctx: RunContext, ids: string[] | undefined): Promise<Candidate[]> {
+  const changes = ctx.state.analysis?.changes ?? []
+  const changed = new Set(words(changes.map((change) => change.source).join(' ')))
+  const candidates: Candidate[] = []
+  for (const finding of sealed(ctx).findings) {
+    if (ids && !ids.includes(finding.id)) continue
+    const candidate = await approvedCandidate(ctx, finding, changed)
+    if (candidate) candidates.push(candidate)
   }
   if (ids) check(ids.length === candidates.length, 'Seleção inclui regressão indisponível')
-  candidates.sort((a, b) => b.overlap.length - a.overlap.length)
-  const selection = candidates.map(({ steps, ...c }) => c)
+  candidates.sort((first, second) => second.overlap.length - first.overlap.length)
+  return candidates
+}
+
+async function executeSuite(
+  dir: string,
+  url: URL,
+  version: string,
+  candidates: Candidate[],
+  selection: Selection[],
+) {
+  const folder = join(dir, 'suites', randomUUID())
+  checkOutput(join(dir, 'suites'), true)
+  mkdirSync(folder, { recursive: true })
+  const record: SuiteRecord = { version, started: now(), selection, results: [] }
+  const file = join(folder, 'suite.json')
+  save(file, record)
+  for (const candidate of candidates) {
+    const outDir = join(folder, candidate.id)
+    mkdirSync(outDir)
+    const result = await runRegression({ baseUrl: url.href, steps: candidate.steps, outDir })
+    save(join(outDir, 'result.json'), result)
+    record.results.push({ finding: candidate.id, status: result.status, step: result.error?.step })
+    save(file, record)
+    if (result.status === 'error') break
+  }
+  record.finished = now()
+  record.passed =
+    record.results.length === selection.length &&
+    record.results.every((result) => result.status === 'passed')
+  save(file, record)
+  return { ...record, file }
+}
+
+/** Select reviewed regressions by impact and optionally run them with an explicit synthetic fixture. */
+export async function suite(ctx: RunContext, input: unknown = {}) {
+  check(ctx.state.closed, 'Feche a investigação antes de selecionar regressões')
+  check(isRecord(input), 'Seleção inválida')
+  const ids = selectedFindings(input.findings)
+  const candidates = await selectCandidates(ctx, ids)
+  const selection = candidates.map(({ steps, ...candidate }) => candidate)
   if (!input.execute) return { selection }
   check(
     input.execute === true &&
@@ -74,32 +152,5 @@ export async function suite(ctx: RunContext, input: JsonObject = {}) {
       ids,
     'Confirme massa sintética, versão e lista de regressões',
   )
-  const url = loopbackUrl(input.url).href
-  const folder = join(dir, 'suites', randomUUID())
-  checkOutput(join(dir, 'suites'), true)
-  mkdirSync(folder, { recursive: true })
-  const record: {
-    version: string
-    started: string
-    selection: typeof selection
-    results: JsonObject[]
-    finished?: string
-    passed?: boolean
-  } = { version: input.version, started: now(), selection, results: [] }
-  const file = join(folder, 'suite.json')
-  save(file, record)
-  for (const c of candidates) {
-    const outDir = join(folder, c.id)
-    mkdirSync(outDir)
-    const result = await runRegression({ baseUrl: url, steps: c.steps, outDir })
-    save(join(outDir, 'result.json'), result)
-    record.results.push({ finding: c.id, status: result.status, step: result.error?.step })
-    save(file, record)
-    if (result.status === 'error') break
-  }
-  record.finished = now()
-  record.passed =
-    record.results.length === selection.length && record.results.every((r) => r.status === 'passed')
-  save(file, record)
-  return { ...record, file }
+  return executeSuite(ctx.dir, loopbackUrl(input.url), input.version, candidates, selection)
 }

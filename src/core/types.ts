@@ -1,7 +1,17 @@
-import type { RunRecord } from '../modules/planning-types.js'
-/** Open records at the legacy CLI / persisted JSON boundary. Validate before use. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- Unversioned extension fields are validated by each command.
-export type JsonObject = Record<string, any>
+import type { ComparisonEntry, ComparisonTarget } from '../contracts/comparison.js'
+import type { AnalysisSnapshot, IntelligenceSummary, OperationLead } from '../contracts/evidence.js'
+import type {
+  CoverageLedger,
+  DispatchBatch,
+  ExplorationSummary,
+  OmittedRisks,
+  Operation,
+  Risk,
+  RunRecord,
+  TeamJob,
+  UsageEntry,
+} from '../contracts/planning.js'
+
 /** Limits shared by planning, execution, and reporting. */
 export interface MissionBudget {
   maxRuns?: number
@@ -12,17 +22,34 @@ export interface MissionBudget {
 }
 
 /** Mission configuration read from the operator-owned JSON file. */
-export interface Mission extends JsonObject {
-  url: string
+export interface Mission {
+  url?: string
   mode: 'ticket' | 'explore'
-  prompt: string
+  prompt?: string
   sources?: string[]
-  database?: JsonObject
+  database?: { path: string; tables: Record<string, string[]> }
+  comparison?: { targets: ComparisonTarget[]; versionCheck?: unknown }
+  project?: string
+  version?: string
+  setup?: string
+  output?: string
+  blind?: boolean
+  repositories?: { path: string; name?: string; base?: string; head?: string }[]
+  models?: Record<string, string>
+  pricing?: { input: number; cached: number; output: number; currency: string }
+  ticket?: {
+    id?: string
+    title?: string
+    description?: string
+    acceptanceCriteria?: string[]
+    zohoItemId?: string
+  }
   budget?: MissionBudget
   documents?: string[]
   authorized?: boolean
   environment?: string
 }
+
 /** Events are append-only. Older sessions may omit the duration. */
 export interface CommandEvent {
   command: string
@@ -31,16 +58,46 @@ export interface CommandEvent {
   at?: string
 }
 
-/** Persisted session state. Planning contributes additional fields by declaration merging. */
-export interface RunState extends JsonObject {
+/** A business claim saved before the first execution of a plan. */
+export interface Hypothesis {
+  id: string
+  statement: string
+  at: string
+  source?: string | undefined
+  expected?: string | undefined
+  alternative?: string | undefined
+}
+
+/** Complete session schema, including optional records contributed by each command. */
+export interface RunState {
   id: string
   missionHash: string
   opened: string
   runs: RunRecord[]
   events: CommandEvent[]
-  hypotheses: JsonObject[]
+  hypotheses: Hypothesis[]
+  schema?: 1
+  closed?: string
+  reportHash?: string
+  comparisons?: ComparisonEntry[]
+  improvementHash?: string
+  improvement?: { count: number; status: string; at: string }
+  analysis?: AnalysisSnapshot
+  intelligence?: Partial<Record<'graph' | 'predict' | 'diagnose', IntelligenceSummary>>
+  leads?: OperationLead[]
+  offeredLeads?: string[]
   contextCalls: number
+
+  candidates?: Risk[]
+  coverage?: CoverageLedger
+  operations?: Operation[]
+  jobs?: TeamJob[]
+  batches?: DispatchBatch[]
+  usage?: UsageEntry[]
+  omitted?: OmittedRisks
+  exploration?: ExplorationSummary
 }
+
 /** One locked session. Flush before a potentially interruptible external operation. */
 export interface RunContext {
   state: RunState

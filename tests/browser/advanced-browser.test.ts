@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
 import { mkdtemp, rm, stat } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { once } from 'node:events'
 import { after, before, test } from 'node:test'
+
+import type { ExperimentStep } from '../../src/contracts/planning.js'
 import { runExperiment } from '../../src/tools/browser.js'
 import { field, port, present } from '../support/fixtures.js'
-import type { ExperimentStep } from '../../src/modules/planning-types.js'
 
 const fixture = `<!doctype html><title>Advanced experiment fixture</title>
 <style>

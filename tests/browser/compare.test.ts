@@ -1,24 +1,25 @@
-import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
-import { once } from 'node:events'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import test, { type TestContext } from 'node:test'
+
 import { save, withRun } from '../../src/core/store.js'
+import type { RunContext } from '../../src/core/types.js'
 import { compare } from '../../src/modules/compare.js'
 import {
   compareObservations,
-  validateChecks,
   type ComparisonObservation,
+  validateChecks,
 } from '../../src/modules/compare-observations.js'
 import { experiment } from '../../src/modules/investigation.js'
 import { remaining } from '../../src/modules/planning.js'
 import { runExperiment } from '../../src/tools/browser.js'
 import { decodeScreenshot } from '../../src/tools/visual-diff.js'
 import { port, present } from '../support/fixtures.js'
-import type { RunContext } from '../../src/core/types.js'
 
 interface ComparisonSample {
   side: string

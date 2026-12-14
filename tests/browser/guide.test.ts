@@ -1,17 +1,19 @@
-import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, existsSync, linkSync, unlinkSync } from 'node:fs'
-import { join } from 'node:path'
-import { tmpdir } from 'node:os'
-import { pathToFileURL } from 'node:url'
+import { existsSync, linkSync, mkdtempSync, readFileSync, rmSync, unlinkSync } from 'node:fs'
 import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import test, { type TestContext } from 'node:test'
+import { pathToFileURL } from 'node:url'
+
 import { chromium } from 'playwright'
+
 import { main } from '../../src/cli.js'
-import { save, read, withRun, digest } from '../../src/core/store.js'
+import type { ExperimentStep, Observation } from '../../src/contracts/planning.js'
+import { digest, read, save, withRun } from '../../src/core/store.js'
 import { experiment } from '../../src/modules/investigation.js'
 import { port, present } from '../support/fixtures.js'
-import type { ExperimentStep, Observation } from '../../src/modules/planning-types.js'
 
 const finding = {
   title: 'Saldo após reserva',
@@ -67,10 +69,15 @@ function fixture(t: TestContext, extra: Record<string, unknown> = {}) {
     url: 'http://127.0.0.1:3333',
     ...extra,
   })
-  const call = async (cmd: string, data?: object) => {
-    if (!data) return main(root, [cmd])
+  type Results = {
+    run: { status: string; error?: { step: number } }
+    close: { report: string; guides: string[] }
+    dashboard: { path: string }
+  }
+  const call = async <Command extends keyof Results>(cmd: Command, data?: object) => {
+    if (!data) return main<Results[Command]>(root, [cmd])
     save(join(root, 'input.json'), data)
-    return main(root, [cmd, join(root, 'input.json')])
+    return main<Results[Command]>(root, [cmd, join(root, 'input.json')])
   }
   return { root, call, file: (name: string) => join(root, '.qa', name) }
 }
@@ -112,7 +119,7 @@ test('renders a dark guide per finding with illustration, a real query, printing
     ],
   })
   assert.equal(result.status, 'failed', JSON.stringify(result.error))
-  assert.equal(result.error.step, 4)
+  assert.equal(result.error?.step, 4)
   assert.equal(digest(readFileSync(path)), before)
   const guide2 = { ...guide, setup: 'Outro registro' }
   const unsafe = '</script><script>window.extra=true</script>'
@@ -198,7 +205,7 @@ test('rejects a legacy contract, missing access, missing findings and invalid de
     /autorizada/,
   )
   const { guides } = await call('close', input([finding]))
-  const source = readFileSync(guides[0], 'utf8')
+  const source = readFileSync(present(guides[0]), 'utf8')
   assert.match(source, /Sem autorização para ler/)
   assert.match(source, /Consultar saldo/)
   assert.doesNotMatch(source, /class="target /)
@@ -221,11 +228,11 @@ test('the read must exist in the intact plan and may return zero candidates', as
     call('close', input([{ ...finding, run: 'E2', guide: { database } }]))
   await assert.rejects(end({ ...guide.database, step: 2 }), /consulta SQLite/)
   await assert.rejects(end({ ...guide.database, idColumn: 'category' }), /idColumn/)
-  const plan = read(file('E1/plan.json'))
+  const plan = read<Record<string, unknown>>(file('E1/plan.json'))
   save(file('E1/plan.json'), { ...plan, steps: [] })
   await assert.rejects(end(guide.database), /Evidência alterada/)
   save(file('E1/plan.json'), plan)
   const { guides } = await end(guide.database)
-  assert.match(readFileSync(guides[0], 'utf8'), /Nenhum registro compatível/)
-  assert.match(readFileSync(guides[0], 'utf8'), /A interface não foi validada/)
+  assert.match(readFileSync(present(guides[0]), 'utf8'), /Nenhum registro compatível/)
+  assert.match(readFileSync(present(guides[0]), 'utf8'), /A interface não foi validada/)
 })

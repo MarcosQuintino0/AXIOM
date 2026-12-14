@@ -1,19 +1,22 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { now, read, save, requireThat as check } from '../core/store.js'
+
+import { read, save } from '../core/persistence/json.js'
 import { policy } from '../core/policy.js'
-import { experiment, verified } from './investigation.js'
-import { remaining } from './planning.js'
+import { requireThat as check } from '../core/shared/assertions.js'
+import { now } from '../core/shared/clock.js'
+import type { RunContext } from '../core/types.js'
 import { runExperiment } from '../tools/browser.js'
+import type { ExplorationAttempt, ExplorationChoice } from './exploration-search.js'
 import { classify, selectWork, summarize } from './exploration-search.js'
 import {
   compileCase,
+  type ExplorationSpec,
   explorationSpec,
   parametersFor,
-  type ExplorationSpec,
 } from './exploration-spec.js'
-import type { RunContext } from '../core/types.js'
-import type { ExplorationAttempt, ExplorationChoice } from './exploration-search.js'
+import { experiment, verified } from './investigation.js'
+import { remaining } from './planning.js'
 
 interface CampaignAttempt extends ExplorationAttempt {
   reason: string

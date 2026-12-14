@@ -1,13 +1,14 @@
-import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { DatabaseSync } from 'node:sqlite'
-import { createServer } from 'node:http'
 import { mkdtempSync, rmSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { databaseReader } from '../../src/modules/database.js'
-import { save } from '../../src/core/store.js'
+import { DatabaseSync } from 'node:sqlite'
+import { test } from 'node:test'
+
 import { main } from '../../src/cli.js'
+import { save } from '../../src/core/store.js'
+import { databaseReader } from '../../src/modules/database.js'
 import { port, present } from '../support/fixtures.js'
 
 test('verifies persistence through the browser using only the tables and columns allowed by the mission', async (t) => {
@@ -69,7 +70,10 @@ test('verifies persistence through the browser using only the tables and columns
   assert.equal(result.status, 'passed', JSON.stringify(result.error))
   const invoke = (cmd: string, body: unknown, finding?: string) => {
     save(input, body)
-    return main(root, finding ? [cmd, finding, input] : [cmd, input])
+    return main<{ status: string; id: string }>(
+      root,
+      finding ? [cmd, finding, input] : [cmd, input],
+    )
   }
   const alternate = new DatabaseSync(join(root, 'corrected.sqlite'))
   alternate.exec('CREATE TABLE items(id INTEGER, cents INTEGER);INSERT INTO items VALUES(1, 500)')

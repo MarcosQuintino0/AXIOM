@@ -1,18 +1,19 @@
-import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createServer } from 'node:http'
-import { once } from 'node:events'
-import { expandSamples } from '../../src/modules/samples.js'
+import { test } from 'node:test'
+
 import { read, save, withRun } from '../../src/core/store.js'
-import { experiment, close } from '../../src/modules/investigation.js'
-import { plan, schedule } from '../../src/modules/planning.js'
-import { runExperiment } from '../../src/tools/browser.js'
-import { html } from '../../src/modules/report.js'
-import { field, port, present } from '../support/fixtures.js'
 import type { RunContext } from '../../src/core/types.js'
+import { close, experiment } from '../../src/modules/investigation.js'
+import { plan, schedule } from '../../src/modules/planning.js'
+import { html } from '../../src/modules/report.js'
+import { expandSamples } from '../../src/modules/samples.js'
+import { runExperiment } from '../../src/tools/browser.js'
+import { field, port, present } from '../support/fixtures.js'
 
 const relations = {
   sideEffectFree: true,
@@ -248,8 +249,10 @@ test('the exact numeric expectation catches a deviation an ordering comparison w
     ...input.relations.variants.slice(0, 2).map((row) => row.body),
   ]
   assert.deepEqual(requests, [...requestPrefix, ...requestPrefix])
-  const sealed = read(join(root, '.qa', 'E1', 'plan.json'))
-  assert.equal(sealed.steps[8].transform.scale, 2)
+  const sealed = read<{ steps: { transform?: { scale: number } }[] }>(
+    join(root, '.qa', 'E1', 'plan.json'),
+  )
+  assert.equal(sealed.steps[8]?.transform?.scale, 2)
   const summary = await run(schedule)
   assert.equal(present(present(summary.portfolio).operations[0]?.check).step, 9)
   assert.equal(present(present(summary.portfolio).operations[0]?.check).source, 7)

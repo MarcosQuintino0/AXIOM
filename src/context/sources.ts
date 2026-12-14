@@ -1,9 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, rename, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { boundedText, redact, safeRelative, scopedPath } from './safety.js'
 
+import { hasErrorCode } from '../core/shared/assertions.js'
 import type { EvidenceGap, MissionSources } from './evidence-types.js'
+import { boundedText, redact, safeRelative, scopedPath } from './safety.js'
 
 type SourceKind = 'document' | 'source' | 'test'
 
@@ -71,8 +72,8 @@ async function prepareCache(root: string, cacheDir: unknown) {
       await scopedPath(root, current)
     } catch (error) {
       if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error
-      await mkdir(path.join(root, current), { mode: 0o700 }).catch((mkdirError) => {
-        if (mkdirError.code !== 'EEXIST') throw mkdirError
+      await mkdir(path.join(root, current), { mode: 0o700 }).catch((mkdirError: unknown) => {
+        if (!hasErrorCode(mkdirError, 'EEXIST')) throw mkdirError
       })
       await scopedPath(root, current)
     }

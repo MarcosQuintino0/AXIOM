@@ -10,6 +10,8 @@ flowchart LR
   Operator["Operador ou agente com skill"] --> CLI["src/cli.ts · comandos"]
   Mission["mission.json"] --> Core["src/core · política e sessão"]
   CLI --> Core
+  Core --> Contracts["src/contracts · contratos compartilhados"]
+  Domain --> Contracts
   CLI --> Context["src/context · evidências e impacto"]
   CLI --> Domain["src/modules · regras e fluxo de QA"]
   Domain --> Context
@@ -22,12 +24,29 @@ flowchart LR
 
 | Mudança | Onde começar | Como verificar |
 | --- | --- | --- |
-| Entrada, escopo e estado | [CLI](../../src/cli.ts), [tipos da missão e sessão](../../src/core/types.ts), [política](../../src/core/policy.ts) e [persistência](../../src/core/store.ts). | Teste o comando com uma missão válida e com entrada rejeitada. Para persistência, exercite retomada e leitura de estado existente. |
+| Entrada, escopo e estado | [CLI](../../src/cli.ts), [tipos da missão e sessão](../../src/core/types.ts), [política](../../src/core/policy.ts) e [transação](../../src/core/session/transaction.ts). | Teste o comando com uma missão válida e com entrada rejeitada. Para persistência, exercite retomada e leitura de estado existente. |
 | Contexto, diff e inteligência | [Coletor](../../src/context/index.ts), [impacto](../../src/context/impact.ts) e [comandos de inteligência](../../src/modules/intelligence.ts). O [grafo](../../src/context/intelligence-graph.ts) reúne sinais, regras e achados com proveniência. | Verifique caminhos declarados, limites, lacunas, invalidação e associação de hipóteses a evidências. |
 | Planejamento e execução | [Planejamento](../../src/modules/planning.ts) valida planos, limites e vínculos. [Investigação](../../src/modules/investigation.ts) registra a execução. [Navegador](../../src/tools/browser.ts) executa passos declarativos. | Exercite `run` com um controle e um caso divergente. Ao mudar um passo, siga o protocolo em [experimentos](../experiments.md) e verifique a ação real no laboratório. |
 | Comparação e cobertura | [Comparação](../../src/modules/compare.ts), [cobertura](../../src/modules/coverage.ts), [fluxos](../../src/modules/flows.ts) e [exploração](../../src/modules/exploration.ts). | Compare evidências das mesmas ações nas duas versões. Verifique se o resultado distingue observação, lacuna e inferência. |
 | Fechamento e regressão | [Relato](../../src/modules/report.ts), [guia](../../src/modules/guide/model.ts), [revisão](../../src/modules/review.ts), [ciclo](../../src/modules/lifecycle.ts) e [executor de regressão](../../src/modules/lifecycle-regression.ts). | Exercite fechamento, revisão e reteste com os artefatos da sessão. Ao mudar o executor, rode o teste gerado no formato documentado em [ciclo](../ciclo.md). |
 | Apresentação local | [Painel](../../src/modules/dashboard.ts), [central](../../src/modules/center.ts) e [renderização do guia](../../src/modules/guide/render.ts). | Abra a saída local com dados sintéticos e confira os estados vazio, preenchido e indisponível. |
+
+## Quem é responsável por cada decisão
+
+| Se a mudança for em | Comece por |
+| --- | --- |
+| Comando novo | `src/cli/workspace.ts` e o grupo de comandos em `src/cli/`. Deixe `src/cli.ts` cuidar da entrada e da saída. |
+| Formato da missão ou sessão | `src/core/types.ts` e os leitores de `src/core/session/`. A análise interna de histórico pode dispensar URL e instrução. Os comandos de sessão da CLI exigem os dois campos. |
+| Acesso simultâneo, histórico e retomada | `src/core/session/lock.ts`, `history.ts`, `state.ts` e `transaction.ts`. Verifique se uma falha preserva o arquivo anterior. |
+| Leitura e gravação | `src/core/persistence/`. Importe a operação específica. `src/core/store.ts` mantém compatibilidade com consumidores antigos. |
+| Resumo de evidências | `src/core/presentation.ts`. Teste limites, ordem, deduplicação e conservação dos dados completos. |
+| Observação pelo navegador | `src/tools/browser.ts` coordena os módulos `browser-*.ts`. Uma regra de CSV pertence a `browser-csv.ts`. |
+| Fluxo de investigação | `src/modules/investigation/` registra execução e fechamento. `src/modules/lifecycle/` trata evidências persistidas, reteste e automação. |
+
+A CLI pode chamar os módulos. Os módulos podem chamar contexto e ferramentas,
+que não podem depender dos módulos nem da CLI. O núcleo só depende de contratos
+e de suas próprias unidades entre as camadas da aplicação. Os contratos ficam
+independentes das outras camadas. Veja os [controles de qualidade](qualidade.md).
 
 ## Evolução do código
 

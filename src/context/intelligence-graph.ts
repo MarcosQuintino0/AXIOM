@@ -1,12 +1,7 @@
-import { importCandidates } from './impact-signals.js'
-import { arrayOf, distinct, projectPath, tokens } from './intelligence-evidence.js'
-import { inside } from './intelligence-git.js'
-import { contentId, itemId } from './intelligence-store.js'
-import { isTest } from './sources.js'
-
-import { isRecord } from './safety.js'
 import type { Confidence, EvidenceGap, FileKind, RepositoryEvidence } from './evidence-types.js'
+import { importCandidates } from './impact-signals.js'
 import type { IndexedFile, RuleEvidence, SchemaEvidence } from './intelligence-evidence.js'
+import { distinct, projectPath, tokens } from './intelligence-evidence.js'
 import type {
   IndexedChange,
   IndexedRepository,
@@ -14,7 +9,13 @@ import type {
   PatchLocation,
   PatchSignal,
 } from './intelligence-git.js'
+import { inside } from './intelligence-git.js'
 import type { ConfirmedFinding } from './intelligence-history.js'
+import type { PreviousRevision } from './intelligence-snapshot.js'
+import { contentId, itemId } from './intelligence-store.js'
+import { isTest } from './sources.js'
+export type { PersistedGraph, PreviousRevision } from './intelligence-snapshot.js'
+export { readKnowledgeGraph } from './intelligence-snapshot.js'
 
 export interface KnowledgeProvenance {
   kind: string
@@ -109,27 +110,6 @@ export interface KnowledgeGraph {
   edges: KnowledgeEdge[]
   contradictions: Contradiction[]
   repositories: RepositoryEvidence[]
-}
-
-interface PersistedNode {
-  id: string
-  kind: string
-  provenance: Pick<KnowledgeProvenance, 'kind' | 'source' | 'expires'>
-}
-
-interface PersistedEdge {
-  id: string
-  kind: string
-}
-
-export interface PersistedGraph {
-  nodes: PersistedNode[]
-  edges: PersistedEdge[]
-}
-
-export interface PreviousRevision {
-  revision: string
-  graph: PersistedGraph
 }
 
 export interface Invalidation {
@@ -456,6 +436,7 @@ function wordScore(label: string, terms: ReadonlySet<string>) {
   return tokens(label).filter((term) => terms.has(term)).length
 }
 
+/** Rank evidence against the query using exact matches and shared terms. */
 export function relevance(node: KnowledgeNode, terms: ReadonlySet<string>, query = '') {
   const label = node.label.toLowerCase()
   const exact = query && label.includes(query.toLowerCase()) ? 16 : 0
@@ -525,33 +506,6 @@ export function retrieve(graph: KnowledgeGraph, query: string, limit: number) {
     },
     matched: matches.length,
   }
-}
-
-function isPersistedNode(value: unknown): value is PersistedNode {
-  return (
-    isRecord(value) &&
-    typeof value.id === 'string' &&
-    typeof value.kind === 'string' &&
-    isRecord(value.provenance) &&
-    typeof value.provenance.kind === 'string' &&
-    (value.provenance.source === undefined || typeof value.provenance.source === 'string') &&
-    (value.provenance.expires === undefined || typeof value.provenance.expires === 'string')
-  )
-}
-
-function isPersistedEdge(value: unknown): value is PersistedEdge {
-  return isRecord(value) && typeof value.id === 'string' && typeof value.kind === 'string'
-}
-
-/** Decode the fields needed for comparison with the preceding revision. */
-export function readKnowledgeGraph(value: unknown): PersistedGraph | null {
-  if (
-    !isRecord(value) ||
-    !arrayOf(value.nodes, isPersistedNode) ||
-    !arrayOf(value.edges, isPersistedEdge)
-  )
-    return null
-  return { nodes: value.nodes, edges: value.edges }
 }
 
 /** Identify evidence superseded or lost since the prior revision. */

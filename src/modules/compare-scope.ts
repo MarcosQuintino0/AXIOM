@@ -1,6 +1,20 @@
-import type { RunContext, Mission } from '../core/types.js'
+import { createHash } from 'node:crypto'
+import { closeSync, fstatSync, lstatSync, openSync, readSync } from 'node:fs'
+import { lstat } from 'node:fs/promises'
+import { isAbsolute, join } from 'node:path'
+
+import { safeRelative, scopedPath } from '../context/safety.js'
+import type {
+  ArtifactReceipt,
+  ComparisonTarget,
+  ComparisonTargets,
+} from '../contracts/comparison.js'
+import type { PropertyPath } from '../contracts/planning.js'
+import { requireThat as check } from '../core/shared/assertions.js'
+import type { Mission, RunContext } from '../core/types.js'
 import { isRecord } from '../tools/browser-values.js'
-import type { PropertyPath } from './planning-types.js'
+import { maxScreenshotPixels } from '../tools/visual-diff.js'
+import { loopbackUrl, validateFixture } from './lifecycle-regression.js'
 
 /** A validated comparison plan step. */
 export interface ComparisonStep extends Record<string, unknown> {
@@ -8,17 +22,7 @@ export interface ComparisonStep extends Record<string, unknown> {
   saveAs?: string | undefined
 }
 
-export interface ComparisonTarget {
-  version: string
-  url: string
-  databasePath?: unknown
-}
-
-/** Distinct authorized versions compared against the same route. */
-export interface ComparisonTargets {
-  baseline: ComparisonTarget
-  candidate: ComparisonTarget
-}
+export type { ComparisonTarget, ComparisonTargets } from '../contracts/comparison.js'
 
 /** One browser viewport used for both versions. */
 export interface ComparisonViewport {
@@ -41,19 +45,7 @@ export interface ComparisonPrecondition {
 }
 
 /** Digest of an evidence file stored relative to the comparison directory. */
-export interface ArtifactReceipt {
-  path: string
-  hash: string
-  bytes: number
-}
-import { closeSync, fstatSync, lstatSync, openSync, readSync } from 'node:fs'
-import { lstat } from 'node:fs/promises'
-import { isAbsolute, join } from 'node:path'
-import { createHash } from 'node:crypto'
-import { safeRelative, scopedPath } from '../context/safety.js'
-import { requireThat as check } from '../core/store.js'
-import { loopbackUrl, validateFixture } from './lifecycle-regression.js'
-import { maxScreenshotPixels } from '../tools/visual-diff.js'
+export type { ArtifactReceipt } from '../contracts/comparison.js'
 
 /** Checks an input object against the allowed keys for its scope. */
 export function checkShape(
@@ -185,7 +177,7 @@ export function comparisonTargets(mission: Mission, candidate: unknown): Compari
       loopbackUrl(item.url).href === candidateUrl.href,
   )
   check(matching.length === 1, 'A candidata exige uma autorização única de versão e URL na missão')
-  const [match] = matching
+  const match: unknown = matching[0]
   checkShape(match, ['version', 'url', 'databasePath'], 'mission.comparison.targets')
   const database: unknown = mission.database
   return {
@@ -403,16 +395,16 @@ function seal(directory: string, relative: string, load = false) {
     let total = 0
     while (total < stat.size) {
       const offset = load ? total : 0
-      const n = readSync(
+      const bytesRead = readSync(
         fd,
         bytes,
         offset,
         Math.min(bytes.length - offset, stat.size - total),
         null,
       )
-      check(n, 'A evidência mudou durante a leitura')
-      hash.update(bytes.subarray(offset, offset + n))
-      total += n
+      check(bytesRead, 'A evidência mudou durante a leitura')
+      hash.update(bytes.subarray(offset, offset + bytesRead))
+      total += bytesRead
     }
     const final = fstatSync(fd)
     check(

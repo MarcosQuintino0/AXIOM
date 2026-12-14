@@ -1,5 +1,5 @@
-import { requireThat as check } from '../core/store.js'
-import { isRecord } from './planning-types.js'
+import { isRecord } from '../contracts/planning.js'
+import { requireThat as check } from '../core/shared/assertions.js'
 
 type MatrixRow = number[]
 type Condition = [factor: number, value: number]
@@ -108,17 +108,17 @@ export function combinations(input: unknown) {
   while ((missing.size || triples.size) && suggestions.length < limit) {
     let best,
       gain = 0
-    for (const c of candidates) {
+    for (const candidate of candidates) {
       // With an explicit focus, break ties between new triples by pair gain.
-      if (triples.size && !triples.has(c.triple)) continue
-      const score = c.pairs.reduce((n, p) => n + Number(missing.has(p)), 0)
+      if (triples.size && !triples.has(candidate.triple)) continue
+      const score = candidate.pairs.reduce((n, p) => n + Number(missing.has(p)), 0)
       if (!best || score > gain) {
         gain = score
-        best = c
+        best = candidate
       }
     }
     check(best, 'Não há combinações disponíveis')
-    for (const p of best.pairs) missing.delete(p)
+    for (const pair of best.pairs) missing.delete(pair)
     const newTriple = triples.delete(best.triple)
     const values = Object.fromEntries(
       best.row.map((valueIndex, axis) => {

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+
 import { runRegression } from 'qa-intelligence/regression'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))

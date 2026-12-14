@@ -1,12 +1,13 @@
-import { present, stateFixture } from '../support/fixtures.js'
-import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { save, digest } from '../../src/core/store.js'
+import { test } from 'node:test'
+
+import type { ExperimentStep } from '../../src/contracts/planning.js'
+import { digest, save } from '../../src/core/store.js'
 import { witnesses } from '../../src/modules/witnesses.js'
-import type { ExperimentStep } from '../../src/modules/planning-types.js'
+import { present, stateFixture } from '../support/fixtures.js'
 
 test('the digest orders failures by dependency, separates different replays and validates integrity', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'qa-witnesses-'))

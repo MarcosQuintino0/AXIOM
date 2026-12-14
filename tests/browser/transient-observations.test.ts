@@ -1,12 +1,13 @@
-import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createServer } from 'node:http'
 import { mkdtemp, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import test from 'node:test'
+
+import type { ExperimentStep } from '../../src/contracts/planning.js'
 import { runExperiment } from '../../src/tools/browser.js'
-import { present, port } from '../support/fixtures.js'
-import type { ExperimentStep } from '../../src/modules/planning-types.js'
+import { port, present } from '../support/fixtures.js'
 
 test('a temporary observation survives the first assertion failure without counting as a completed comparison', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'qa-preview-'))

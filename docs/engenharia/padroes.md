@@ -13,10 +13,12 @@ Use o [mapa da arquitetura](arquitetura.md) para localizar o módulo responsáve
 - Escreva código, nomes, comentários, TSDoc, títulos de testes e novas mensagens técnicas em inglês. Escreva a documentação do projeto em português. Preserve textos localizados de relatórios, exemplos e mensagens que fazem parte de contratos existentes.
 - Use TypeScript estrito e ESM. Nos imports relativos, indique a extensão `.js` que existirá na distribuição. Use `import type` para dependências que só existem durante a verificação de tipos.
 - Defina entradas e saídas no limite de cada módulo. Prefira tipos de domínio, uniões discriminadas e `unknown` para conteúdo externo. Valide JSON, argumentos e respostas em execução. Um tipo genérico em `read<T>` serve para descrever dados e por si só não valida o arquivo.
-- O tipo aberto `JsonObject` dá suporte a registros legados com campos dinâmicos. Ao tocar nesses registros, substitua o acesso genérico por contratos específicos e testes de compatibilidade. Evite propagar esse tipo para novos módulos.
+- Mantenha `Mission` e `RunState` fechados em `src/core/types.ts`. Contratos usados por mais de uma camada ficam em `src/contracts/`. Evite ampliar interfaces a distância, adicionar índices genéricos ou aceitar dados externos com uma conversão de tipo sem verificação.
 - Isole transformações determinísticas de navegador, arquivos, banco e processos. Componha funções pequenas com nomes que descrevam a regra. Dê nomes às condições complexas e limite o número de responsabilidades de cada arquivo.
-- Documente contratos públicos e decisões difíceis em TSDoc. Inclua restrições, efeitos e condições de erro quando relevantes. Evite repetir o que o nome já explica. Justifique localmente qualquer exceção de lint.
+- Documente contratos públicos e decisões difíceis em TSDoc. Inclua restrições, efeitos e condições de erro quando relevantes. Evite repetir o que o nome já explica. Ao encontrar uma violação, corrija a causa. A configuração inline está bloqueada. O arquivo `src/context/safety.ts` permite expressões regulares com caracteres de controle para validar caminhos e limpar evidências.
 - Mantenha `dist/` fora do Git. O adaptador `src/cli.mjs` preserva os comandos existentes. Arquivos de regressão gerados continuam em JavaScript ESM para rodar nos consumidores. Atualize o lockfile junto com as dependências.
+
+Consulte os [limites e exemplos de correção](qualidade.md) antes de reorganizar um módulo. O controle de complexidade protege funções novas mesmo em arquivos antigos.
 
 ## Testes
 
@@ -38,6 +40,10 @@ Preserve os testes negativos. Registre falhas de infraestrutura separadamente. A
 | `npm run build` | Atualizar a distribuição após editar `src/`, inclusive os recursos do guia HTML |
 | `npm run typecheck` | Conferir tipos do código, scripts, exemplo e testes |
 | `npm run lint` e `npm run lint:docs` | Conferir regras de código e estrutura Markdown |
+| `npm run quality` | Verificar tipos, lint, arquitetura, duplicação, formatação e Markdown |
+| `npm run lint:architecture` | Verificar as dependências entre camadas e ciclos |
+| `npm run lint:duplicates` | Detectar cópias em `src/` |
+| `npm run lint:prune` | Registrar reduções após simplificar funções antigas |
 | `npm run format` | Aplicar o Prettier ao código e à configuração |
 | `npm run validar:skills` | Conferir metadados das skills e links locais cobertos pelo validador |
 | `npm test` | Recompilar e rodar a suíte completa, incluindo integração com Chromium |

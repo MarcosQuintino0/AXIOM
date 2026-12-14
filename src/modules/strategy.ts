@@ -1,11 +1,11 @@
-import type { RunContext } from '../core/types.js'
+import type { BudgetRemaining, Priority } from '../contracts/planning.js'
 import {
-  isRecord,
   type ExperimentPlan,
   type ExperimentResult,
+  isRecord,
   type RunRecord,
-} from './planning-types.js'
-import type { BudgetRemaining, Priority } from './planning-types.js'
+} from '../contracts/planning.js'
+import type { RunContext } from '../core/types.js'
 
 interface StrategyStatus {
   left: { stop: boolean } & Partial<Pick<BudgetRemaining, 'steps' | 'runs'>>
@@ -34,12 +34,12 @@ export function followEffects(plan: ExperimentPlan, result: ExperimentResult) {
   const reads = new Set<string>()
   for (const item of result.observations ?? []) {
     if (item.step <= write + 1) continue
-    const s = steps[item.step - 1]
-    if (s?.action !== item.action) continue
-    if (s.action === 'assert') {
-      if (isRecord(s.actual) && s.actual.target) return undefined
+    const step = steps[item.step - 1]
+    if (step?.action !== item.action) continue
+    if (step.action === 'assert') {
+      if (isRecord(step.actual) && step.actual.target) return undefined
       if (
-        [s.actual, s.expected].some(
+        [step.actual, step.expected].some(
           (v) =>
             isRecord(v) &&
             typeof v.ref === 'string' &&
@@ -50,12 +50,12 @@ export function followEffects(plan: ExperimentPlan, result: ExperimentResult) {
         return undefined
     }
     if (
-      s.saveAs &&
-      s.saveAs === item.saveAs &&
-      (['database', 'text', 'cells', 'inspect', 'snapshot'].includes(s.action) ||
-        (s.action === 'api' && (s.method ?? 'GET') === 'GET'))
+      step.saveAs &&
+      step.saveAs === item.saveAs &&
+      (['database', 'text', 'cells', 'inspect', 'snapshot'].includes(step.action) ||
+        (step.action === 'api' && (step.method ?? 'GET') === 'GET'))
     )
-      reads.add(s.saveAs)
+      reads.add(step.saveAs)
   }
   const refused = status >= 400
   return {

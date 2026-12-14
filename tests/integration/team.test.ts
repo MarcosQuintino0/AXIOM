@@ -1,16 +1,17 @@
-import { field, present, stringValue } from '../support/fixtures.js'
-import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { withRun, save } from '../../src/core/store.js'
-import { plan, remaining } from '../../src/modules/planning.js'
-import { team, orchestrate, pulse } from '../../src/modules/team.js'
+import { test, type TestContext } from 'node:test'
+
 import { main } from '../../src/cli.js'
+import type { TeamJob } from '../../src/contracts/planning.js'
+import { save, withRun } from '../../src/core/store.js'
 import { evaluate } from '../../src/modules/improve.js'
-import { experiment, close } from '../../src/modules/investigation.js'
-import type { TeamJob } from '../../src/modules/planning-types.js'
+import { close, experiment } from '../../src/modules/investigation.js'
+import { plan, remaining } from '../../src/modules/planning.js'
+import { orchestrate, pulse, team } from '../../src/modules/team.js'
+import { field, present, stringValue } from '../support/fixtures.js'
 
 function fixture(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'qa-team-'))
@@ -142,7 +143,31 @@ test('assignments expire, duplicates grant no coverage and the comparison budget
       'duplicate',
     )
     assert.equal(pulse(ctx).pending, 1)
-    ctx.state.comparisons = [{ runs: [{ steps: 38 }] }]
+    const receipt = { path: 'request.json', hash: 'fixture', bytes: 1 }
+    assert.ok(ctx.mission.url)
+    ctx.state.comparisons = [
+      {
+        id: 'C1',
+        started: ctx.state.opened,
+        status: 'started',
+        fixture: { id: 'fixture' },
+        request: receipt,
+        baseline: { version: '1', url: ctx.mission.url },
+        candidate: { version: '2', url: ctx.mission.url },
+        runs: [
+          {
+            id: 'E1',
+            side: 'baseline',
+            viewport: 'desktop',
+            attempt: 1,
+            steps: 38,
+            started: ctx.state.opened,
+            status: 'passed',
+            plan: receipt,
+          },
+        ],
+      },
+    ]
     assert.equal(remaining(ctx).steps, 1)
     await assert.rejects(experiment(ctx, { steps: [{}, {}] }, runner), /Limite/)
   })
@@ -204,7 +229,7 @@ test('incident learning is auditable and preserves the skill', async (t) => {
   const call = (cmd: string, body: Record<string, unknown>) => {
     const p = join(root, 'input.json')
     save(p, body)
-    return main(root, [cmd, p])
+    return main<{ status: string; revision?: string }>(root, [cmd, p])
   }
   const skill = await main(root, ['skill'])
   await call('close', {

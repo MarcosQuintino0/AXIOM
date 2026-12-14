@@ -1,18 +1,30 @@
-import type { RunContext } from '../core/types.js'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { now, requireThat as check, save } from '../core/store.js'
-import { runExperiment, type DatabaseReader, type ExperimentOptions } from '../tools/browser.js'
+
+import type { ComparisonEntry, SavedExecution } from '../contracts/comparison.js'
+import { save } from '../core/persistence/json.js'
+import { requireThat as check } from '../core/shared/assertions.js'
+import { now } from '../core/shared/clock.js'
+import type { RunContext } from '../core/types.js'
+import { type DatabaseReader, type ExperimentOptions, runExperiment } from '../tools/browser.js'
 import { isRecord } from '../tools/browser-values.js'
-import { verified } from './investigation.js'
-import { remaining } from './planning.js'
-import { databaseReader } from './database.js'
-import { cleanText, validateFixture } from './lifecycle-regression.js'
 import {
+  compareObservations,
+  type ComparisonExecution,
+  type ComparisonRunResult,
+  type ComparisonStatus,
+  validateChecks,
+  validatePreconditions,
+} from './compare-observations.js'
+import {
+  type ArtifactReceipt,
   checkShape,
   checkText,
   comparisonDatabases,
+  type ComparisonPrecondition,
+  type ComparisonTargets,
   comparisonTargets,
+  type ComparisonViewport,
   comparisonViewports,
   localDirectory,
   prepareSteps,
@@ -20,19 +32,11 @@ import {
   sealArtifact,
   validateCompareSteps,
   validateVersionCheck,
-  type ArtifactReceipt,
-  type ComparisonPrecondition,
-  type ComparisonTargets,
-  type ComparisonViewport,
 } from './compare-scope.js'
-import {
-  compareObservations,
-  validateChecks,
-  validatePreconditions,
-  type ComparisonExecution,
-  type ComparisonRunResult,
-  type ComparisonStatus,
-} from './compare-observations.js'
+import { databaseReader } from './database.js'
+import { verified } from './investigation.js'
+import { cleanText, validateFixture } from './lifecycle-regression.js'
+import { remaining } from './planning.js'
 
 const comparisonId = /^C[1-9]\d*$/
 const experimentId = /^E[1-9]\d*$/
@@ -57,34 +61,6 @@ interface ComparisonFixture {
   synthetic: true
   isolated: true
   preconditions: ComparisonPrecondition[]
-}
-
-interface SavedExecution {
-  id: string
-  side: Side
-  viewport: string
-  attempt: number
-  steps: number
-  started: string
-  status: ExecutionStatus | 'interrupted'
-  plan: ArtifactReceipt
-  finished?: string
-  result?: ArtifactReceipt
-  artifacts?: Record<string, ArtifactReceipt>
-  evidenceError?: string
-}
-
-interface ComparisonEntry extends ComparisonTargets {
-  id: string
-  started: string
-  status: 'started' | ComparisonStatus
-  fixture: { id: string }
-  runs: SavedExecution[]
-  request: ArtifactReceipt
-  finished?: string
-  counts?: ComparisonCounts
-  result?: ArtifactReceipt
-  resultHash?: string
 }
 
 type PreparedReplay = ReturnType<typeof prepareSteps>
@@ -190,6 +166,13 @@ function list(history: ComparisonEntry[]) {
   }
 }
 
+// Only decode bytes whose length and digest match the receipt for this session.
+function readSealedRecord<T>(directory: string, receipt: ArtifactReceipt): T {
+  const value: unknown = JSON.parse(readArtifact(directory, receipt).toString('utf8'))
+  check(isRecord(value) && !Array.isArray(value), 'Invalid comparison record')
+  return value as T
+}
+
 function detail(parent: string, history: ComparisonEntry[], id: unknown): Detail {
   check(typeof id === 'string' && comparisonId.test(id), 'ID de comparação inválido')
   const entry = history.find((row) => row.id === id)
@@ -197,9 +180,7 @@ function detail(parent: string, history: ComparisonEntry[], id: unknown): Detail
   const directory = join(parent, id)
   localDirectory(parent)
   localDirectory(directory)
-  const request: ComparisonRequest = JSON.parse(
-    readArtifact(directory, entry.request).toString('utf8'),
-  )
+  const request = readSealedRecord<ComparisonRequest>(directory, entry.request)
   for (const run of entry.runs) {
     if (run.plan) readArtifact(directory, run.plan, false)
     if (run.result) readArtifact(directory, run.result, false)
@@ -207,9 +188,7 @@ function detail(parent: string, history: ComparisonEntry[], id: unknown): Detail
       readArtifact(directory, receipt, false)
   }
   if (!entry.result) return { ...entry, status: 'interrupted', request }
-  const result: Omit<ComparisonResult, 'receipt'> = JSON.parse(
-    readArtifact(directory, entry.result).toString('utf8'),
-  )
+  const result = readSealedRecord<Omit<ComparisonResult, 'receipt'>>(directory, entry.result)
   for (const view of result.viewports) {
     for (const check of view.observations) {
       if (check.visual?.difference) readArtifact(directory, check.visual.difference, false)
@@ -315,7 +294,7 @@ async function execute(
   ctx.flush()
   let verifiedResult: ComparisonRunResult | undefined
   if (run.result && !run.evidenceError) {
-    verifiedResult = JSON.parse(readArtifact(directory, run.result).toString('utf8'))
+    verifiedResult = readSealedRecord<ComparisonRunResult>(directory, run.result)
   }
   return {
     ...run,

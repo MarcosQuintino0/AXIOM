@@ -1,12 +1,12 @@
 import { lstat, readdir, realpath } from 'node:fs/promises'
 import path from 'node:path'
-import { digest } from '../core/store.js'
-import { boundedText, isRecord, scopedPath } from './safety.js'
-import { text } from './intelligence-evidence.js'
 
+import { digest } from '../core/shared/hash.js'
 import type { RunContext } from '../core/types.js'
 import type { EvidenceGap } from './evidence-types.js'
 import type { RuleEvidence } from './intelligence-evidence.js'
+import { text } from './intelligence-evidence.js'
+import { boundedText, isRecord, scopedPath } from './safety.js'
 
 export interface ConfirmedFinding {
   finding: string

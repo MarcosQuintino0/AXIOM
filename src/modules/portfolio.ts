@@ -1,26 +1,27 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
+
 import { safeLabel } from '../context/safety.js'
-import { digest, requireThat as check } from '../core/store.js'
-import { expandSamples } from './samples.js'
-import { addObservation, interaction } from './interactions.js'
-import { recordComparison, challenge, type ComparisonModels } from './challenges.js'
-import type { RunContext } from '../core/types.js'
-import type { InteractionGroups } from './interactions.js'
 import {
-  isPriority,
-  isRecord as record,
   type BudgetRemaining,
   type ExperimentPlan,
   type ExperimentResult,
   type ExperimentStep,
+  isPriority,
+  isRecord as record,
   type Observation,
   type Operation,
   type OperationLink,
   type PropertyPath,
   type RunRecord,
-} from './planning-types.js'
+} from '../contracts/planning.js'
+import { verified } from '../core/persistence/evidence.js'
+import { requireThat as check } from '../core/shared/assertions.js'
+import { digest } from '../core/shared/hash.js'
+import type { RunContext } from '../core/types.js'
+import { challenge, type ComparisonModels, recordComparison } from './challenges.js'
+import type { InteractionGroups } from './interactions.js'
+import { addObservation, interaction } from './interactions.js'
+import { expandSamples } from './samples.js'
 
 /** Reference to a numbered step in a sealed run. */
 export interface StepRef {
@@ -242,15 +243,6 @@ export function validateOperationLinks(
   })
 }
 
-function readEvidence<T>(dir: string, run: RunRecord, kind: 'plan' | 'result'): T {
-  const data = readFileSync(join(dir, run.id, `${kind}.json`))
-  check(
-    digest(data) === (kind === 'plan' ? run.planHash : run.resultHash),
-    'Evidência alterada: ' + run.id,
-  )
-  return JSON.parse(data.toString('utf8').replace(/^\uFEFF/, ''))
-}
-
 function sourceValue(
   operand: unknown,
   captured: Map<string, Observation>,
@@ -469,9 +461,9 @@ function reviewRuns(ctx: PortfolioContext, byName: Map<string, OperationAudit>) 
       run.technical
     )
       continue
-    const plan = readEvidence<ExperimentPlan>(ctx.dir, run, 'plan')
+    const plan = verified(ctx.dir, run, 'plan')
     if (!plan.operations?.length || plan.counted === false) continue
-    const result = readEvidence<ExperimentResult>(ctx.dir, run, 'result')
+    const result = verified(ctx.dir, run, 'result')
     if (
       result.status !== run.status ||
       result.unsettledNetwork?.length ||

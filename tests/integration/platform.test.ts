@@ -1,20 +1,21 @@
-import { field, present } from '../support/fixtures.js'
-import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test, type TestContext } from 'node:test'
+
 import { main } from '../../src/cli.js'
-import { withRun, save, read } from '../../src/core/store.js'
-import { dispatch, expandMatrix } from '../../src/modules/dispatch.js'
-import { schedule, plan, account } from '../../src/modules/planning.js'
-import { close, experiment } from '../../src/modules/investigation.js'
-import { review } from '../../src/modules/review.js'
-import { remember } from '../../src/modules/library.js'
+import type { ExperimentPlan } from '../../src/contracts/planning.js'
+import { read, save, withRun } from '../../src/core/store.js'
 import { watch } from '../../src/modules/dashboard.js'
+import { dispatch, expandMatrix } from '../../src/modules/dispatch.js'
+import { close, experiment } from '../../src/modules/investigation.js'
+import { remember } from '../../src/modules/library.js'
+import { account, plan, schedule } from '../../src/modules/planning.js'
 import { release } from '../../src/modules/release.js'
-import type { ExperimentPlan } from '../../src/modules/planning-types.js'
+import { review } from '../../src/modules/review.js'
 import type { ExperimentOptions } from '../../src/tools/browser.js'
+import { field, present } from '../support/fixtures.js'
 
 const mission = {
   project: 'exemplo',
@@ -101,7 +102,13 @@ test('shows filtered criteria and impact excerpts', async (t) => {
     async (ctx) => {
       ctx.state.analysis = {
         changes: [],
+        gaps: [],
+        provenance: { repositories: [] },
         risks: Array.from({ length: 17 }, (_, i) => ({
+          id: 'R' + i,
+          priority: 'low',
+          changes: [],
+          confidence: 'inferred',
           title: 'risco ' + i,
           reason: 'afeta o cliente',
         })),
@@ -193,7 +200,7 @@ test('honors the global quota across cache hits, execution errors and resumption
     assert.throws(() => account(ctx, { agent: 'two', input: 1, output: 1 }), /anterior/)
   })
   const result = await main(root, ['next'])
-  assert.equal(result.left.usage.uncachedAndOutput, 230)
+  assert.equal(result.left.usage?.uncachedAndOutput, 230)
   assert.equal(result.next, null)
   await assert.rejects(
     withRun(root, 'test', (ctx) => experiment(ctx, testPlan('R1', 1), runner)),
@@ -258,7 +265,9 @@ test('memory records approval, provenance, scope and revocation', async (t) => {
 test('notes require real references and keep findings separate from fixes', async (t) => {
   await withRun(fixture(t), 'test', (ctx) => {
     ctx.state.analysis = {
-      changes: [{ id: 'C1', source: 'form.ts', repository: 'ui', status: 'M' }],
+      changes: [{ id: 'C1', source: 'form.ts', repository: 'ui', status: 'M', layer: 'frontend' }],
+      risks: [],
+      provenance: { repositories: [] },
       gaps: [],
     }
     assert.throws(
@@ -276,7 +285,10 @@ test('notes require real references and keep findings separate from fixes', asyn
     assert.equal(out.status, 'draft')
     assert.ok(!md.includes('<script>') && !md.includes('abc'))
     assert.ok(md.includes('form.ts'))
-    assert.deepEqual(read(join(ctx.dir, 'release.json')).entries, out.entries)
+    assert.deepEqual(
+      read<{ entries: unknown[] }>(join(ctx.dir, 'release.json')).entries,
+      out.entries,
+    )
   })
 })
 

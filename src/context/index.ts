@@ -1,10 +1,6 @@
 import { realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
-import { gitEvidence } from './git.js'
-import { safeLabel } from './safety.js'
-import { isTest, sourceEvidence, words } from './sources.js'
-import { readZohoTicket } from './zoho.js'
-import type { ZohoConfig, ZohoProvenance } from './zoho.js'
+
 import type {
   EvidenceGap,
   FileChange,
@@ -14,7 +10,12 @@ import type {
   TicketEvidence,
   TicketInput,
 } from './evidence-types.js'
+import { gitEvidence } from './git.js'
+import { safeLabel } from './safety.js'
 import type { SourceCacheStats, SourceExcerpt, SourceProvenance } from './sources.js'
+import { isTest, sourceEvidence, words } from './sources.js'
+import type { ZohoConfig, ZohoProvenance } from './zoho.js'
+import { readZohoTicket } from './zoho.js'
 
 interface TestLink {
   source: string

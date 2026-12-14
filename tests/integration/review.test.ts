@@ -1,12 +1,14 @@
-import { field, present, runFixture } from '../support/fixtures.js'
-import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
-import { save, digest } from '../../src/core/store.js'
+import test from 'node:test'
+
+import { save } from '../../src/core/persistence/json.js'
 import { concise } from '../../src/core/presentation.js'
-import { review, handoff, exportKnowledge } from '../../src/modules/review.js'
+import { digest } from '../../src/core/shared/hash.js'
+import { exportKnowledge, handoff, review, sealed } from '../../src/modules/review.js'
+import { field, present, runFixture } from '../support/fixtures.js'
 test('preserves evidence and removes only duplication from concise output', () => {
   const tree = { aria: 'hello' },
     r = { observations: [{ step: 1, value: tree }], finalSnapshot: tree }
@@ -29,10 +31,11 @@ test('the summary limits large values, preserves failures and allows exact value
   }
   const view = concise(r)
   assert.deepEqual(view.passedAssertions, [2])
-  assert.equal(view.observations[0].value.read, 'evidence E7 1')
-  assert.equal(view.observations[0].value.status, 200)
-  assert.deepEqual(view.observations[1].value, { sameAs: 1 })
-  assert.equal(view.observations[2].value.body, 'aviso')
+  const [first, duplicate, response] = present(view.observations)
+  assert.equal(field(first?.value, 'read'), 'evidence E7 1')
+  assert.equal(field(first?.value, 'status'), 200)
+  assert.deepEqual(duplicate?.value, { sameAs: 1 })
+  assert.equal(field(response?.value, 'body'), 'aviso')
   assert.deepEqual(view.error, r.error)
   assert.deepEqual(view.uncheckedAssertions, [6])
   const value = present(r.observations[0]).value
@@ -48,7 +51,10 @@ test('the independent report excludes causes and decisions, and a later review c
     runs: [{ id: 'E1' }, { id: 'E2' }, { id: 'E3' }],
     findings: [{ id: 'F1', title: 'a', run: 'E2', steps: 'Após E1', cause: 'hidden' }],
   })
-  const ctx = runFixture({ dir, state: { closed: true, reportHash: digest(readFileSync(file)) } })
+  const ctx = runFixture({
+    dir,
+    state: { closed: '2026-01-01T00:00:00.000Z', reportHash: digest(readFileSync(file)) },
+  })
   assert.equal(field(handoff(ctx, 'F1'), 'cause'), undefined)
   assert.deepEqual(
     handoff(ctx, 'F1').evidence.map((r: { observations: string }) => r.observations),
@@ -74,4 +80,18 @@ test('the independent report excludes causes and decisions, and a later review c
   assert.throws(() => exportKnowledge(ctx, { ...input, expires: '2000-01-01' }))
   review(ctx, { ...decision, verdict: 'refuted' })
   assert.throws(() => exportKnowledge(ctx, input))
+})
+
+test('reading a numeric version from a legacy sealed report preserves its bytes', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'qa-review'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const file = join(dir, 'report.json')
+  save(file, { version: 1, findings: [] })
+  const original = readFileSync(file)
+  const ctx = runFixture({
+    dir,
+    state: { closed: '2026-01-01T00:00:00.000Z', reportHash: digest(original) },
+  })
+  assert.equal(sealed(ctx).version, '1')
+  assert.deepEqual(readFileSync(file), original)
 })
