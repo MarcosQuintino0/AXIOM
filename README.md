@@ -11,12 +11,14 @@ Por exemplo, ao cancelar uma reserva, o cliente consegue usar de novo todo o sal
 | Preparar uma missão e restaurar os dados entre testes | [Guia do laboratório](docs/laboratorio.md) |
 | Escolher o que testar e qual efeito verificar | [Categorias de defeitos funcionais](docs/defeitos-funcionais.md) |
 | Comparar versões da skill e interpretar os resultados | [Critérios de excelência](docs/criterios-excelencia.md) |
+| Desenvolver o QA Intelligence ou criar uma skill | [qa-desenvolver](skills/qa-desenvolver/SKILL.md) e [fluxo de contribuição](CONTRIBUTING.md) |
+| Consultar entregas e prioridades | [Mudanças](CHANGELOG.md) e [roadmap](ROADMAP.md) |
 
 ## Permissões das skills
 
 O frontend e o backend investigados são somente leitura. Use uma pasta de missão própria para os arquivos de QA. Reserve `.qa/` para registros e evidências e `qa-regressions/` para testes permanentes. Mantenha o diretório de memória e a central de relatórios fora dos fontes. Dados de teste podem mudar pelas interfaces autorizadas da aplicação.
 
-A CLI usa o Git apenas para consultas locais. Commit e push exigem autorização explícita do usuário para cada operação, repositório e branch, inclusive ao delegar. A autorização para investigar não concede essas permissões. Veja [as regras do projeto](AGENTS.md).
+A CLI usa o Git apenas para consultas locais. Investigar um produto não concede autorização para versioná-lo. Consulte os [limites por repositório](AGENTS.md).
 
 Para impor o limite também fora da CLI, disponibilize os fontes ao investigador com permissões de leitura no sistema operacional e conceda escrita apenas na área de QA. Execute os serviços que precisam gravar estado em processos separados. As instruções das skills não controlam outros programas com acesso de escrita.
 
