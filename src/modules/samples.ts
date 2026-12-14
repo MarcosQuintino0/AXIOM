@@ -32,12 +32,16 @@ function isResponsePath(path: unknown, allowStatus: boolean): path is PropertyPa
 
 function sampleTable(samples: unknown) {
   check(
+    !record(samples) || !Object.hasOwn(samples, 'method'),
+    'Remova samples.method. O lote usa POST. Para outro método use steps.',
+  )
+  check(
     keys(samples, ['url', 'path', 'cases', 'sideEffectFree']) && samples.sideEffectFree === true,
     'Confirme que a operação é um cálculo independente sem efeitos colaterais',
   )
   const { url, path, cases } = samples
   check(isLocalPath(url), 'Use um caminho local em samples')
-  check(isResponsePath(path, true), 'Caminho de resposta inválido')
+  check(path === undefined || isResponsePath(path, true), 'Caminho de resposta inválido')
   check(Array.isArray(cases) && cases.length >= 2 && cases.length <= 20, 'Informe 2 a 20 casos')
 
   return { url, path, cases }
@@ -94,8 +98,16 @@ function bindSample(
 export function expandSamples(input: { samples: unknown } | { relations: unknown }): ExperimentPlan
 export function expandSamples<T>(input: T): T | ExperimentPlan
 export function expandSamples(input: unknown): unknown {
+  check(
+    !record(input) || !Object.hasOwn(input, 'independentSamples'),
+    'Use samples.sideEffectFree para declarar cálculos independentes',
+  )
   if (record(input) && Object.hasOwn(input, 'relations')) return expandRelations(input)
   if (!record(input) || !Object.hasOwn(input, 'samples')) return input
+  return compileSamples(input)
+}
+
+function compileSamples(input: Record<string, unknown>) {
   const { samples, ...plan } = input
   check(
     !Object.hasOwn(plan, 'steps') && !Object.hasOwn(plan, 'replay'),
@@ -110,11 +122,13 @@ export function expandSamples(input: unknown): unknown {
   const checks: ExperimentStep[] = []
   for (const [index, row] of cases.entries()) {
     check(
-      keys(row, ['body', 'expected', 'operation', 'risk']) &&
+      keys(row, ['body', 'expected', 'operation', 'risk', 'path']) &&
         Object.hasOwn(row, 'body') &&
         Object.hasOwn(row, 'expected'),
       'Cada caso exige body e expected',
     )
+    const target = row.path === undefined ? path : row.path
+    check(isResponsePath(target, true), 'Caminho de resposta inválido no caso ' + (index + 1))
     check(literalExpectation(row.expected), 'Informe uma expectativa literal')
 
     bindSample(row, bindings, { step: index + 1, assertion: cases.length + index + 1 }, plan.risks)
@@ -125,13 +139,14 @@ export function expandSamples(input: unknown): unknown {
     actions.push({ action: 'api', method: 'POST', url, body: row.body, saveAs: ref })
     checks.push({
       action: 'assert',
-      actual: { ref, path },
+      actual: { ref, path: target },
       operator: 'equals',
       expected: row.expected,
     })
   }
   return {
     ...plan,
+    independentSamples: true,
     ...(riskChecks ? { riskChecks } : {}),
     ...(byOperation
       ? { operations: Array.from(byOperation, ([name, steps]) => ({ name, steps })) }

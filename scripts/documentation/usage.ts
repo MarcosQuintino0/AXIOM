@@ -44,6 +44,7 @@ export const usage: Readonly<Record<string, readonly [string, string]>> = {
   handoff: ['F1', 'Prepara a passagem para revisão independente.'],
   review: ['parecer.json', 'Registra a conclusão do revisor.'],
   knowledge: ['regra.json', 'Exporta uma regra confirmada.'],
+  preflight: ['experimento.json', 'Confere o plano e estima o saldo sem reservar uma execução.'],
   run: ['experimento.json', 'Reserva e executa os passos do experimento.'],
   replay: ['E1', 'Repete um plano registrado.'],
   evidence: ['E1 [plan ou passo]', 'Lê o plano, o resultado ou uma observação numerada.'],

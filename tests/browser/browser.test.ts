@@ -377,3 +377,31 @@ test('rejects an external initial URL and treats malformed assertions as executi
   assert.equal(malformed.status, 'error')
   assert.match(present(malformed.error).message, /Unknown observation reference/)
 })
+
+test('a delayed excluded item must fail even after a stable initial absence', async () => {
+  const check = {
+    action: 'assert',
+    actual: { target: { testId: 'status' } },
+    operator: 'notContains',
+    expected: 'Done',
+    eventuallyMs: 800,
+  }
+  const result = await runExperiment({
+    url: targetUrl,
+    outDir: join(folder, 'exclude'),
+    steps: [
+      { action: 'fill', target: '#name', value: 'delayed' },
+      { action: 'click', target: '#save' },
+      check,
+    ],
+  })
+  assert.equal(result.status, 'failed')
+  assert.equal(result.error?.actual, 'Done')
+  assert.equal(result.error?.step, 3)
+  const stable = await runExperiment({
+    url: targetUrl,
+    outDir: join(folder, 'absent'),
+    steps: [{ ...check, eventuallyMs: 300 }],
+  })
+  assert.equal(stable.status, 'passed')
+})

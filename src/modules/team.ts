@@ -14,6 +14,7 @@ import { inspectPending, interruptedChecks } from '../tools/browser.js'
 import { assertionGaps, experiment, verified } from './investigation.js'
 import { account, remaining } from './planning.js'
 import { pendingCases } from './portfolio.js'
+import { refusedSamples } from './portfolio/refusals.js'
 import { active, assignments } from './team/assignments.js'
 import { linkReservation } from './team/reservation.js'
 
@@ -59,6 +60,11 @@ const note = (value: unknown) => safeLabel(value, 440).trim()
 const validAgent = (value: unknown) =>
   typeof value === 'string' && /^[a-zA-Z0-9_-]{1,48}$/.test(value)
 
+function refusalHints(...args: Parameters<typeof refusedSamples>) {
+  const refusals = refusedSamples(...args)
+  return refusals ? { refusedSamples: refusals } : {}
+}
+
 /** Summarize a sealed experiment's observable evidence and pending checks. */
 export function evidenceSummary(ctx: RunContext, id: string) {
   const run = ctx.state.runs.find((item) => item.id === id)
@@ -82,6 +88,7 @@ export function evidenceSummary(ctx: RunContext, id: string) {
     ...assertionGaps(plan, result),
     ...(run.riskEvidence?.length ? { riskEvidence: run.riskEvidence } : {}),
     ...(offline.length ? { offline } : {}),
+    ...refusalHints(plan, result),
     ...(pending.length ? { pendingCases: pending } : {}),
     ...(hints.length ? { unverifiedStatusHints: hints } : {}),
     verifiedAssertions: assertions.length,

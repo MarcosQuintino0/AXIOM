@@ -1,6 +1,6 @@
 # Experimentos declarativos
 
-`runExperiment({ url, steps, outDir, timeoutMs })` abre `url` em uma sessão Chromium nova, executa até 100 passos em ordem e captura a tela final. `timeoutMs` limita abertura, passos e observação final, com padrão de 30.000 ms e máximo de 120.000 ms. Cada passo tem até 4.500 ms. A coleta de evidências pode usar tempo adicional. `outDir` recebe os artefatos e deve ser exclusivo para cada execução. Sem `outDir`, o executor cria uma pasta temporária.
+`runExperiment({ url, steps, outDir, timeoutMs })` abre `url` em uma sessão Chromium nova, executa até 100 passos em ordem (até 1.500 se todos forem `api` ou `assert`) e captura a tela final. `timeoutMs` limita abertura, passos e observação final, com padrão de 30.000 ms e máximo de 120.000 ms. Cada passo tem até 4.500 ms. A coleta de evidências pode usar tempo adicional. `outDir` recebe os artefatos e deve ser exclusivo para cada execução. Sem `outDir`, o executor cria uma pasta temporária.
 
 A URL inicial aceita HTTP(S) para `localhost`, `127.0.0.1` ou `[::1]`. As requisições e os redirecionamentos do navegador precisam usar o mesmo protocolo, host e porta. WebSockets e service workers são bloqueados. `api` compartilha cookies com o navegador, retorna o status e a resposta JSON da requisição e encerra ao receber um redirecionamento. O executor registra tentativas de carregar recursos externos.
 
@@ -85,6 +85,7 @@ Use valores JSON literais ou referências em `actual` e `expected`. `actual` tam
 | --- | --- |
 | `equals` / `notEquals` | Igualdade profunda ou diferença. Arrays preservam a ordem |
 | `sameMultiset` | Duas listas com os mesmos elementos e as mesmas quantidades de cada item, em qualquer ordem |
+| `notContains` | Ausência de substring ou elemento profundamente igual. Com `eventuallyMs`, exige estabilidade ao fim da janela. Confirme separadamente a conclusão da operação. |
 | `contains` | Substring em um texto ou elemento profundamente igual em uma lista |
 | `greaterThan` / `lessThan` | Comparação estrita entre números finitos |
 

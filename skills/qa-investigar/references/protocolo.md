@@ -4,6 +4,14 @@
 
 Durante o QA, mantenha o Git somente leitura. Nos projetos investigados, cada operação de versionamento exige autorização explícita do usuário por repositório e branch. Autorizar commit não autoriza push. Para desenvolver o próprio QA Intelligence, siga [a política do projeto](../../../AGENTS.md).
 
+## Conferir o plano
+
+`preflight` recebe o mesmo JSON de `run`. Expande tabelas, confere referências e mostra os passos, o saldo projetado e `canRepeat`. Essa última estimativa considera apenas passos e tentativas. O comando registra a consulta no histórico sem abrir navegador, reservar ensaio ou atestar que as ações funcionam na aplicação. A execução revalida o saldo.
+
+Para `text` simples use a referência direta, sem caminho. Em `press` indique o alvo. Em uma consulta concluída, combine `contains` e `notContains` para conferir inclusão e exclusão na mesma leitura. Se usar `eventuallyMs` com exclusão, aguarde o fim da janela e comprove também a conclusão da operação.
+
+Em `samples`, cada linha pode ter seu próprio `path`. Sem caminho geral, informe um por linha. O lote usa POST e exige de 2 a 20 cálculos independentes. Se faltar o campo esperado em várias recusas 400 ou 422, `refusedSamples` aponta linhas para revisão. Preserve o controle e confira o formato da chamada. Um status por si só não comprova defeito. Em `close`, use um único ID em `run` por achado e cite os controles em `observed`.
+
 ## Escolher o próximo teste
 
 - Use `map` com `matrix.focus` para informar três nomes distintos de fatores cuja combinação afeta uma decisão. A matriz prioriza trios viáveis ausentes em `tried` e desempata por pares novos. `gain` conta só pares. `newTriple` indica novidade no trio. Uma sugestão não prova execução.

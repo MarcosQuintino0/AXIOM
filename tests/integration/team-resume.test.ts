@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 
 import type { ExperimentPlan } from '../../src/contracts/planning.js'
+import { digest } from '../../src/core/shared/hash.js'
 import { save, withRun } from '../../src/core/store.js'
 import type { MissionBudget, RunContext } from '../../src/core/types.js'
 import { dispatch } from '../../src/modules/dispatch.js'
@@ -326,6 +327,49 @@ test('only the batch linked at reservation can claim the run when two current ID
     const actual = await dispatch(ctx, { plans: only, resume: 'B2' }, noExecution)
     assert.deepEqual(actual.executed, [{ index: 1, id: 'E1', status: 'passed', risk: 'R1' }])
     assert.equal(actual.current, undefined)
+    assert.equal(ctx.state.runs.length, 1)
+  })
+})
+
+test('dispatch checks every pending plan before the first reservation and accepts long API runs', async (t) => {
+  const root = setup(t, { maxSteps: 101 })
+  await withRun(root, 'dispatch', async (ctx) => {
+    plan(ctx, { auto: false, risks: [{ title: 'Price', reason: 'Amount' }] })
+    const first = invoice('R1', '20')
+    const calls = Array.from({ length: 101 }, () => ({ action: 'api', url: '/total' }))
+    const run = { ...first, steps: calls }
+    for (const [steps, error] of [
+      [[{ action: 'press' }], /press exige target/],
+      [[...calls.slice(0, 100), { action: 'snapshot' }], /100 passos/],
+    ] as const) {
+      await assert.rejects(
+        dispatch(ctx, { plans: [first, { ...first, steps: [...steps] }] }, noExecution),
+        error,
+      )
+      assert.deepEqual(ctx.state.runs, [])
+      assert.equal(ctx.state.batches, undefined)
+    }
+    const batch = await dispatch(ctx, { plans: [run] }, async ({ steps }) => {
+      assert.equal(steps?.length, 101)
+      return { status: 'passed', observations: [] }
+    })
+    assert.equal(batch.executed[0]?.id, 'E1')
+    assert.equal(batch.left.steps, 0)
+  })
+})
+
+test('resume reconciles a legacy attempt even if its steps no longer pass admission', async (t) => {
+  const root = setup(t)
+  await interrupt(root, 'before')
+  await withRun(root, 'resume', async (ctx) => {
+    const legacy = [{ ...invoice('R1', '20'), steps: [{ action: 'press' }] }, invoice('R2', '35')]
+    const batch = present(ctx.state.batches?.[0])
+    batch.signature = digest(JSON.stringify(legacy))
+    const result = await dispatch(ctx, { plans: legacy, resume: batch.id }, pass)
+    assert.deepEqual(
+      result.executed.map(({ status }) => status),
+      ['interrupted', 'passed'],
+    )
     assert.equal(ctx.state.runs.length, 1)
   })
 })

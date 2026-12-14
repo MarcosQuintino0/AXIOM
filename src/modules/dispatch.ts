@@ -1,4 +1,5 @@
 import { type DispatchBatch, type ExperimentPlan, isRecord } from '../contracts/planning.js'
+import { checkRunLimits } from '../core/run-limits.js'
 import { requireThat as check } from '../core/shared/assertions.js'
 import { now } from '../core/shared/clock.js'
 import { digest } from '../core/shared/hash.js'
@@ -68,15 +69,11 @@ export function expandMatrix(input: DispatchInput): ExperimentPlan[] {
   })
 }
 
-function validatedQueue(ctx: RunContext, plans: ExperimentPlan[]) {
+function validatedQueue(ctx: RunContext, plans: ExperimentPlan[], pending?: number[]) {
   const queue: QueueItem[] = plans.map((plan, i) => {
-    check(
-      !plan.replay &&
-        Array.isArray(plan.steps) &&
-        plan.steps.length > 0 &&
-        plan.steps.length <= 100,
-      'Plano inválido',
-    )
+    check(!plan.replay && Array.isArray(plan.steps) && plan.steps.length > 0, 'Plano inválido')
+    // Reconcile legacy attempts without reapplying newer admission rules to spent items.
+    if (!pending || pending.includes(i + 1)) checkRunLimits(plan.steps)
     const risks = validatePlan(ctx, plan)
     const risk = risks[0]
     check(risk && risks.length === 1, 'Atribua um risco principal por plano')
@@ -170,19 +167,20 @@ function prepareBatch(ctx: RunContext, input: DispatchInput) {
   check(Array.isArray(plans) && plans.length > 0 && plans.length <= 30, 'Envie de 1 a 30 planos')
   // A matching signature proves these plans were validated on admission.
   // When the budget is spent, do not admit any items to the execution queue.
-  const queue = reconcileOnly ? [] : validatedQueue(ctx, plans)
   const signature = digest(JSON.stringify(plans))
   const batches = ctx.state.batches ?? []
   const existing = batches.find((batch) => batch.signature === signature)
   if (input.resume !== undefined) {
     check(existing && input.resume === existing.id, 'O lote ou o conteúdo mudou')
     check(!reconcileOnly || existing.current, unavailable)
+    const queue = reconcileOnly ? [] : validatedQueue(ctx, plans, existing.skipped)
     return resumeBatch(ctx, existing, plans, queue)
   }
   check(
     !existing,
     'Lote já registrado. Use resume com o ID do lote para executar somente pendências',
   )
+  const queue = validatedQueue(ctx, plans)
   const record: DispatchBatch = {
     id: 'B' + (batches.length + 1),
     signature,

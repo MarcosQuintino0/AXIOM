@@ -48,6 +48,7 @@ Use uma [missão local autorizada](../laboratorio.md) com dados sintéticos e á
 | `qa orient` | Mostra o roteiro inicial e a missão validada. |
 | `qa plan plano.json` | Registra riscos e ordena os próximos casos. |
 | `qa predict [consulta.json]` | Prioriza hipóteses que exigem confirmação. |
+| `qa preflight experimento.json` | Confere o plano e estima o saldo sem reservar uma execução. |
 | `qa pulse` | Resume as atribuições e observações da equipe. |
 | `qa read arquivo [linha]` | Lê uma fonte declarada na missão. |
 | `qa recall [termos]` | Busca regras elegíveis para a versão. |

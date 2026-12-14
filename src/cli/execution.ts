@@ -3,7 +3,7 @@ import { concise } from '../core/presentation.js'
 import { requireThat } from '../core/shared/assertions.js'
 import type { RunContext } from '../core/types.js'
 import type { coverageMap } from '../modules/coverage.js'
-import { experiment } from '../modules/investigation.js'
+import { experiment, preflight } from '../modules/investigation.js'
 import { evidenceSummary } from '../modules/team.js'
 import { witnesses } from '../modules/witnesses.js'
 import { executionGuidance } from './execution-guidance.js'
@@ -55,13 +55,24 @@ function prepareDecision(
 
 function unverifiedEvidence(context: RunContext, result: ExecutionResult) {
   if (!result.uncheckedAssertions?.length) return {}
-  const { offline, unverifiedStatusHints, pendingCases } = evidenceSummary(context, result.id)
+  const { offline, unverifiedStatusHints, pendingCases, refusedSamples } = evidenceSummary(
+    context,
+    result.id,
+  )
   const signals = [
     ...(offline ?? []).filter((item) => !item.pass),
     ...(unverifiedStatusHints ?? []),
   ]
   return {
     ...(signals.length ? { unverifiedSteps: signals.map((signal) => signal.step) } : {}),
+    ...(refusedSamples && context.mission.mode !== 'ticket' && !context.state.runs.at(-1)?.replayOf
+      ? {
+          refusedSamples: {
+            ...refusedSamples,
+            rows: refusedSamples.rows.slice(0, maxPendingCases),
+          },
+        }
+      : {}),
     ...(pendingCases ? { pendingCases: pendingCases.slice(0, maxPendingCases) } : {}),
   }
 }
@@ -109,6 +120,14 @@ async function execute(
     ...(guidance ? { guidance } : {}),
     ...finalReview(context, result.remainingRuns),
   }
+}
+
+/** Validate a proposed run and its decision without committing either. */
+export async function preflightCommand(context: RunContext, file?: string) {
+  const input = readBody<ExecutionInput>(file)
+  const { coverageMap } = await import('../modules/coverage.js')
+  prepareDecision(context, input, coverageMap)
+  return preflight(context, input)
 }
 
 /** Execute an experiment plan after validating any decision associated with the current review. */
