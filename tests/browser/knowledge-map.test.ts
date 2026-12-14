@@ -185,3 +185,44 @@ test('the offline map preserves search while navigating conflicting claims, sour
   assert.equal(await page.locator('#results button').count(), 0)
   assert.deepEqual(errors, [])
 })
+
+test('a reviewed proposition is displayed alongside its refutation even when opened offline', async (t) => {
+  const root = folder(t)
+  const prior = ingestKnowledge(root, scope, { items: [manual] })
+  const decision: KnowledgeItem = {
+    id: 'initial-assumption',
+    source: 'lab',
+    kind: 'decision',
+    version: scope.version,
+    derivedFrom: [manual.id],
+    origin: 'findings.md',
+    line: 9,
+    text: 'A different rate applies',
+    validFrom: scope.asOf,
+    validTo: '2026-02-28',
+    review: {
+      organization: scope.organization,
+      product: scope.product,
+      reviewedOn: scope.asOf,
+      revision: prior.revision,
+      author: 'writer',
+      reviewer: 'reader',
+      verdict: 'refuted',
+      reason: 'The exception does not apply',
+      references: prior.items.map(({ id, digest }) => ({ id, digest })),
+    },
+  }
+  const file = join(root, 'decision.html')
+  const view = ingestKnowledge(root, scope, { items: [decision] })
+  writeFileSync(file, renderKnowledgeMap(view))
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ offline: true, viewport: { width: 390, height: 830 } })
+  await page.goto(pathToFileURL(file).href)
+  await page.getByRole('searchbox').fill('initial-assumption')
+  const details = await page.locator('#detail').innerText()
+  assert.match(details, /A different rate applies/)
+  assert.match(details, /Refutado/)
+  assert.match(details, /The exception does not apply/)
+  assert.match(details, /reader/)
+})
