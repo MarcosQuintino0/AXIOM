@@ -11,6 +11,13 @@ export default [
       parserOptions: { project: './tsconfig.json', tsconfigRootDir: import.meta.dirname },
     },
     rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'CatchClause > BlockStatement[body.length=0]',
+          message: 'Handle the failure explicitly.',
+        },
+      ],
       complexity: ['error', { max: 12, variant: 'modified' }],
       'max-depth': ['error', 3],
       'max-lines': ['error', { max: 450, skipBlankLines: true, skipComments: true }],
