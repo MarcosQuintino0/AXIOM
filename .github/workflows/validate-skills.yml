@@ -1,0 +1,23 @@
+name: Contrato das skills
+on:
+  pull_request:
+    branches: [develop, main]
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+concurrency:
+  group: skills-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  skills:
+    name: Skills
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm run validar:skills

@@ -14,7 +14,9 @@
   },
   "scripts": {
     "test": "node --test --test-concurrency=1",
-    "qa": "node src/cli.mjs"
+    "qa": "node src/cli.mjs",
+    "validar:skills": "node scripts/validar-skills.mjs",
+    "integrar": "node scripts/integrar.mjs"
   },
   "dependencies": {
     "playwright": "1.66.0"

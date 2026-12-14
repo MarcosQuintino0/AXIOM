@@ -8,3 +8,6 @@ results/
 *.log
 **/storageState.json
 coverage/
+!evals/results/
+evals/results/*
+!evals/results/*.md
