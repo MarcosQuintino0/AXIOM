@@ -1,5 +1,5 @@
 import { escapeHtml as escape } from '../observatory/view/format.js'
-import { approved, type Gate, type Result } from './policy.js'
+import { approved, passedGate, type Gate, type Result } from './policy.js'
 
 const titles = { blocker: 'Obrigatório', warning: 'Alerta', insight: 'Informação' }
 const labels = { passed: 'Passou', failed: 'Falhou', unavailable: 'Indisponível' }
@@ -9,8 +9,9 @@ function renderRow(item: Result) {
   const detail = notes
     ? `<details><summary>${item.warnings.length} alertas para revisão</summary><ol>${notes}</ol></details>`
     : ''
-  const label = item.warnings.length && item.level === 'warning' ? 'Revisar' : labels[item.status]
-  return `<article class="${item.status}"><div><strong>${escape(item.title)}</strong><span>${label}</span></div>
+  const status = item.status === 'passed' && !passedGate(item) ? 'failed' : item.status
+  const label = item.warnings.length && item.level === 'warning' ? 'Revisar' : labels[status]
+  return `<article class="${status}"><div><strong>${escape(item.title)}</strong><span>${label}</span></div>
  <p>${titles[item.level]} · npm run ${escape(item.command)} · ${item.durationMs} ms · saída ${item.exitCode ?? 'ausente'}</p>
  ${item.status !== 'passed' || notes ? escape(item.action) : ''}${detail}</article>`
 }

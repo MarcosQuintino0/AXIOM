@@ -132,6 +132,15 @@ export function plan(profile: string): Gate[] {
   throw new Error('Unknown gate profile: ' + profile)
 }
 
+/** Integrity notes can accompany a reviewed change. Maintenance must have no diagnostics. */
+export function passedGate(result: Result): boolean {
+  return (
+    result.status === 'passed' &&
+    result.exitCode === 0 &&
+    (result.command !== 'inspect:maintainability' || result.warnings.length === 0)
+  )
+}
+
 /** Evaluate the expected command list, never the severity asserted by an external result. */
 export function approved(expected: Gate[], results: Result[]): boolean {
   if (!expected.some((rule) => rule.level === 'blocker') || results.length !== expected.length)
@@ -141,7 +150,7 @@ export function approved(expected: Gate[], results: Result[]): boolean {
     const result = rows[0]
     if (!result || rows.length !== 1 || result.status === 'unavailable') return false
     return (
-      (result.status === 'passed' && result.exitCode === 0 && result.warnings.length === 0) ||
+      passedGate(result) ||
       (result.status === 'failed' &&
         rule.level === 'warning' &&
         result.exitCode === 1 &&

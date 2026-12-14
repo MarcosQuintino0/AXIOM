@@ -1,6 +1,6 @@
 import type { DependencyMap } from '../../engineering/map.js'
 import { renderMap } from '../../engineering/render.js'
-import { approved, plan, type Result } from '../../gates/policy.js'
+import { approved, passedGate, plan, type Result } from '../../gates/policy.js'
 import type { EngineeringSnapshot, Observatory, SkillDetail } from '../types.js'
 import { day, escapeHtml as escape, icon, numberLabel } from './format.js'
 import { availableSeries, routing } from './trend.js'
@@ -15,8 +15,7 @@ function runStatus(run: DashboardRun) {
   const rows = rules.map((rule) => {
     const matches = run.results.filter((entry) => entry.command === rule.command)
     const result = matches.length === 1 ? matches[0] : undefined
-    const pass =
-      result?.status === 'passed' && result.exitCode === 0 && result.warnings.length === 0
+    const pass = !!result && passedGate(result)
     return { rule, result, pass }
   })
   const required = rows.filter((row) => row.rule.level === 'blocker')

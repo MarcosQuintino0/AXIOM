@@ -39,6 +39,18 @@ test('a release needs every required result once, with a successful exit', () =>
   }
 })
 
+test('a reviewed integrity change with a successful exit can include informational notes', () => {
+  const reviewed = passed.map((row) =>
+    row.command === 'lint:integrity' ? { ...row, warnings: ['reviewed move'] } : row,
+  )
+  assert.equal(approved(rules, reviewed), true)
+  assert.match(summary('release', rules, reviewed).html, /reviewed move/)
+  const failed = reviewed.map((row) =>
+    row.command === 'lint:integrity' ? { ...row, status: 'failed' as const, exitCode: 1 } : row,
+  )
+  assert.equal(approved(rules, failed), false)
+})
+
 test('maintenance diagnostics block every profile that runs the inspection', () => {
   for (const profile of ['static', 'check', 'release']) {
     const expected = plan(profile)
@@ -48,6 +60,7 @@ test('maintenance diagnostics block every profile that runs the inspection', () 
         row.command === 'inspect:maintainability' ? { ...row, warnings: ['unused export'] } : row,
       )
     assert.equal(approved(expected, diagnostics), false)
+    assert.match(summary(profile, expected, diagnostics).html, /Manutenção<\/strong><span>Falhou/)
     assert.equal(
       approved(
         expected,

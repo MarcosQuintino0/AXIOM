@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 
 import { chromium } from 'playwright'
 
 import { collectMap } from '../../scripts/engineering/map.js'
 import { plan, type Result } from '../../scripts/gates/policy.js'
+import { startDashboard, writeDashboard } from '../../scripts/observatory/dashboard.js'
 import { buildObservatory } from '../../scripts/observatory/report.js'
 import { overview } from '../../scripts/observatory/view/hub.js'
 import { renderObservatory } from '../../scripts/observatory/view/index.js'
@@ -20,7 +24,25 @@ const results: Result[] = plan('release').map((rule) => ({
 }))
 const maintenance = 'inspect:maintainability'
 
+test('a failed refresh replaces stale approval and a revision change prevents publication', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'qa-dashboard-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const file = join(root, 'artifacts', 'dashboard', 'index.html')
+  mkdirSync(join(root, 'artifacts', 'dashboard'), { recursive: true })
+  writeFileSync(file, 'prior approval')
+  assert.throws(() => startDashboard(root), /git/)
+  assert.match(readFileSync(file, 'utf8'), /Validação incompleta/)
+  assert.throws(
+    () => writeDashboard(process.cwd(), results, 'another-revision'),
+    /Revision changed/,
+  )
+})
+
 test('missing, duplicate or failed inspections cannot report zero alerts', () => {
+  const reviewed = results.map((row) =>
+    row.command === 'lint:integrity' ? { ...row, warnings: ['reviewed move'] } : row,
+  )
+  assert.match(overview(data, { map, results: reviewed }), /Validação local aprovada/)
   const inspection = results.filter((row) => row.command === maintenance)
   const rest = results.filter((row) => row.command !== maintenance)
   for (const current of [
