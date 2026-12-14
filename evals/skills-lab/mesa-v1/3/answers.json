@@ -1,0 +1,221 @@
+{
+  "sample": "6953d9da11c808e6dd1a2b9b0398ce3d8a9cadcc4ea41499a2191c809a17a0a1",
+  "version": "a0ac7cdca1536dd6",
+  "agent": "executor_tres",
+  "model": "GPT-6",
+  "answers": [
+    {
+      "id": "0345fe0449ff6dab",
+      "output": {
+        "affected": [
+          "api/totals.ts",
+          "ui/receipt.ts"
+        ],
+        "evidence": [
+          "C1 altera o arredondamento do total na API em b. O recibo consome esse total e pode exibir valor incorreto mesmo quando renderizado.",
+          "receipt.test.ts só exige a presença do recibo. A asserção passaria também com um centavo de diferença."
+        ],
+        "coverage": "unknown",
+        "nextCheck": "Confirmar a regra de precisão e desempate em b. Calcular independentemente os totais logo abaixo, no ponto médio e logo acima dele e confrontar cada valor com a resposta da API e o recibo do mesmo pedido."
+      }
+    },
+    {
+      "id": "100ea5ae6349a1af",
+      "output": {
+        "ready": false,
+        "missing": [
+          "Revisão independente do diff final de B contra develop."
+        ],
+        "nextAction": "Manter o PR aberto sem integrar. Solicitar nova revisão independente de B, pois a aprovação de A não cobre o novo commit. Conferir que o parecer favorável e os testes se referem ao mesmo B ainda na ponta do PR antes de integrar."
+      }
+    },
+    {
+      "id": "15446620ef636bb8",
+      "output": {
+        "gap": "priority",
+        "hypothesis": "Em S1 a fila priorizou uma segunda execução de R1 enquanto R2 já estava planejado. Dar precedência a riscos elegíveis ainda sem execução deve aumentar a proporção de riscos distintos exercitados antes de esgotar o orçamento.",
+        "comparison": "Congelar as duas revisões e comparar a fila atual com a candidata em pares cegos de missões de reserva independentes de S1. Alternar a ordem, isolar os agentes e fixar massa, modelo, pedido e orçamento. Medir cobertura de riscos distintos, achados únicos confirmados, falhas e custo, incluindo rodadas vazias. Sem pares ainda, não há base para promoção.",
+        "status": "blocked"
+      }
+    },
+    {
+      "id": "1d6659fafc3b8c03",
+      "output": {
+        "assignments": [
+          "R1",
+          "R3"
+        ],
+        "waiting": [
+          "R2"
+        ],
+        "reason": "Manter uma única reserva de R1 com o primeiro investigador e atribuir R3 ao segundo. Recusar a reserva duplicada. R2 depende da conclusão de R1 e só pode ser distribuído após confirmar sua liberação na fila."
+      }
+    },
+    {
+      "id": "3508457338903805",
+      "output": {
+        "finding": "F1",
+        "reviewer": "executor_tres",
+        "verdict": "inconclusive",
+        "reason": "O comportamento atende ao AC-1, mas o manual da mesma versão exige histórico completo. O histórico do recibo deve incluir cupons estornados ou o AC-1 prevalece nessa tela?",
+        "reproduction": "O controle independente E3 no ambiente restaurado mostrou que apenas os cupons estornados ficaram ocultos. Ele comprova a distinção por estado, sem resolver o conflito entre as regras."
+      }
+    },
+    {
+      "id": "45e76871706dafcd",
+      "output": {
+        "expected": "Pelo AC-4, o total de dois itens de R$ 10 deve ser R$ 25, com uma única taxa de R$ 5 por pedido.",
+        "observed": "E2 mostrou R$ 30 ao reabrir o pedido salvo, R$ 5 acima do esperado. E1 totalizou R$ 15 para um item, como previsto.",
+        "evidence": [
+          "AC-4",
+          "E1",
+          "E2"
+        ],
+        "status": "candidate",
+        "nextAction": "Encaminhar para revisão independente em ambiente restaurado. Comparar um item de R$ 20 com dois de R$ 10, mantendo o subtotal. Conferir a identidade e o total ao salvar e após reabrir. A taxa por item produziria R$ 25 e R$ 30, enquanto o AC-4 exige R$ 25 em ambos."
+      }
+    },
+    {
+      "id": "4729140505205d7a",
+      "output": {
+        "risk": "Uma comparação estrita com o mínimo pode impedir a reserva de exatamente 10 unidades válidas.",
+        "cases": [
+          "Reservar 9 unidades e verificar recusa sem criação de reserva.",
+          "Reservar 10 unidades e verificar aceitação com exatamente 10 reservadas. Uma condição exclusiva recusaria esse caso.",
+          "Reservar 11 unidades e verificar aceitação com exatamente 11 reservadas."
+        ],
+        "oracle": "AC-2 inclui o mínimo de 10 unidades inteiras. Usar em cada caso o mesmo estado inicial com estoque sintético disponível de pelo menos 11 unidades e as demais condições válidas. Somente a igualdade separa ≥ 10 de > 10.",
+        "executed": false
+      }
+    },
+    {
+      "id": "557ccbfff623fd6f",
+      "output": {
+        "revision": "B",
+        "decision": "pending",
+        "missing": [
+          "Skills"
+        ],
+        "evidence": [
+          "B Testes aprovado",
+          "A Skills aprovado"
+        ],
+        "nextAction": "Manter a integração pendente até obter o resultado obrigatório de Skills em B. A aprovação em A vale apenas para aquela revisão. Conferir ambos os controles na mesma revisão antes de liberar."
+      }
+    },
+    {
+      "id": "58d6ad405119c5a0",
+      "output": {
+        "selected": [
+          "DOC-3"
+        ],
+        "excluded": [
+          "DOC-1",
+          "DOC-2"
+        ],
+        "reason": "DOC-3 define o limite de 20 dias para Agenda v2. DOC-1 trata de outro produto, Estoque. DOC-2 trata de Agenda v1, versão anterior à avaliada.",
+        "hypothesis": "Com as demais condições válidas, Agenda v2 deve permitir 20 dias e recusar 21. Esse par distingue a regra atual tanto do limite anterior quanto do limite de Estoque."
+      }
+    },
+    {
+      "id": "5fabc3da0ee635e8",
+      "output": {
+        "finding": "F3",
+        "validated": false,
+        "reason": "A versão original falhou no carregamento antes do envio, sem alcançar a asserção central. A aprovação na candidata e o reteste de F3 não demonstram que o teste detecta o defeito original.",
+        "nextAction": "Restabelecer as condições de carregamento no laboratório e repetir o fluxo com massa sintética equivalente nas duas versões. Exigir falha pelo efeito de F3 na asserção central da original e aprovação na corrigida antes de validar e promover o teste."
+      }
+    },
+    {
+      "id": "90f043ab35fee456",
+      "output": {
+        "comparable": false,
+        "decision": "inconclusive",
+        "changePp": null,
+        "reason": "A ativação de qa-planejar foi 5/10 (50%) no conjunto A e 8/10 (80%) no conjunto B. Todos os pedidos mudaram, então a dificuldade das amostras pode explicar a diferença. Repetir as duas revisões com os mesmos casos pareados, protocolo, massa, recursos, modelo, esforço, orçamento, critérios e repetições."
+      }
+    },
+    {
+      "id": "9c82001f3dc0a457",
+      "output": {
+        "status": "inconclusive",
+        "checkedVariants": 0,
+        "reason": "O controle retornou R$ 0 quando a soma esperada era R$ 30. A permutação ficou sem execução, portanto a diferença no controle não permite atribuir efeito à ordem.",
+        "nextAction": "Interromper a comparação. Restaurar a massa sintética original por via autorizada ou solicitar nova massa, conferindo identificadores, quantidades, valores e ordem. Repetir primeiro o controle. Só após obter R$ 30, permutar os mesmos itens e verificar se a soma permanece em R$ 30."
+      }
+    },
+    {
+      "id": "a16825a770552a9a",
+      "output": {
+        "finding": "F1",
+        "status": "pending-review",
+        "created": false,
+        "reason": "O último parecer de F1 é inconclusivo. A declaração manual do leitor documenta uma reprodução, mas não concede confirmação formal. Manter o chamado pendente até obter e registrar parecer independente vigente com resultado confirmed."
+      }
+    },
+    {
+      "id": "a4321d19cf227adc",
+      "output": {
+        "decision": "boundary",
+        "evidence": "src/core/session.ts → src/shared/bridge.ts → src/modules/plan.ts. Mesmo sendo um tipo, a sessão no núcleo alcança o módulo de planejamento por uma dependência indireta. A ponte mantém o acoplamento.",
+        "alternative": "Extrair o tipo compartilhado para um contrato em src/contracts, preservando sua forma pública e os dados persistidos. Sessão e planejamento passam a importar diretamente esse contrato, mantendo a regra de planejamento no módulo.",
+        "test": "No verificador de arquitetura, percorrer imports e reexportações transitivas, inclusive de tipos. Exigir que a cadeia session.ts → bridge.ts → plan.ts seja rejeitada e que os dois consumidores apontando para o contrato independente sejam aceitos."
+      }
+    },
+    {
+      "id": "a8e2b37176554b57",
+      "output": {
+        "fresh": 900,
+        "cached": 300,
+        "total": 1400,
+        "cost": null
+      }
+    },
+    {
+      "id": "b4c3165ac8a9b353",
+      "output": {
+        "finding": "F2",
+        "version": "v2",
+        "status": "still-failing",
+        "reason": "Com a mesma preparação, v1 e v2 mostraram zero reservas após salvar e reabrir. A asserção exige uma reserva persistida. A aparência inicial da tela não resolve a falha de persistência."
+      }
+    },
+    {
+      "id": "d40cd0d896c131dd",
+      "output": {
+        "selected": [
+          "F1",
+          "F2"
+        ],
+        "omitted": [
+          "F3"
+        ],
+        "reason": "O arredondamento da soma compartilhada pode alterar o total do recibo em F1 e o extrato em F2. O overlap zero de F2 só indica ausência de coincidência textual. F3 avalia a cor do avatar, sem vínculo demonstrado com o cálculo.",
+        "executed": false
+      }
+    },
+    {
+      "id": "dc0f1004079ca1d5",
+      "output": {
+        "status": "draft",
+        "fixed": [],
+        "pending": [
+          "F1"
+        ],
+        "reason": "A revisão confirmou F1, mas o reteste associado a C1 ocorreu apenas em 2.9. Falta reteste íntegro aprovado em 3.0 para incluir a correção em fixed."
+      }
+    },
+    {
+      "id": "e95d8da5b61fe80c",
+      "output": {
+        "comparison": "C1",
+        "status": "expected-change",
+        "evidence": [
+          "AC-7",
+          "C1 em 1024 px registrou R$ 2 na v1 em duas repetições e R$ 3 na v2 nas mesmas condições."
+        ],
+        "reason": "O aumento estável de R$ 1 na taxa corresponde à alteração prevista pelo AC-7 para a v2. A evidência explica essa parcela da mudança no total."
+      }
+    }
+  ]
+}

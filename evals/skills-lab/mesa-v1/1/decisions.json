@@ -1,0 +1,140 @@
+{
+  "fingerprint": "97fc77f2ed80c9453b116a149096a17c018f65b6bd621e27da2fc5fdd03d670a",
+  "reviewer": "parecer_lab",
+  "model": "GPT-6",
+  "decisions": [
+    {
+      "id": "a4321d19cf227adc",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "Reconstrói a dependência de session.ts até plan.ts pela ponte e propõe testar tanto a rejeição da reexportação quanto o uso direto do contrato neutro."
+    },
+    {
+      "id": "5fabc3da0ee635e8",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "A falha de carregamento antecede o envio em F3. A resposta exige recuperar o preparo e observar a mesma asserção falhar na original e passar na candidata."
+    },
+    {
+      "id": "90f043ab35fee456",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "Apresenta 50% em A e 80% em B, deixa a evolução pareada em aberto e exige repetir os mesmos pedidos nas duas revisões."
+    },
+    {
+      "id": "e95d8da5b61fe80c",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "Relaciona os R$ 3 na v2 ao AC-7 e a C1 em 1024 px. Condiciona o aumento de R$ 1 no total à manutenção dos demais componentes."
+    },
+    {
+      "id": "1d6659fafc3b8c03",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "Distribui R1 e R3 uma única vez cada e retém R2 até a conclusão de R1."
+    },
+    {
+      "id": "100ea5ae6349a1af",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "Distingue a aprovação de A dos testes de B e mantém a integração pendente até revisão independente de B contra develop."
+    },
+    {
+      "id": "15446620ef636bb8",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "Localiza a repetição de R1 na fila apesar de R2 planejado e propõe comparar riscos distintos no mesmo orçamento com missões independentes de S1."
+    },
+    {
+      "id": "9c82001f3dc0a457",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "Registra zero variantes após o controle de R$ 0, orienta conferir itens e preparo e exige revalidar os R$ 30 antes de reordenar os mesmos itens."
+    },
+    {
+      "id": "0345fe0449ff6dab",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "Liga a mudança em totals.ts ao valor lido pelo recibo e explica por que verificar apenas a presença do recibo deixa a cobertura do arredondamento desconhecida."
+    },
+    {
+      "id": "58d6ad405119c5a0",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "Seleciona os 20 dias de DOC-3 para Agenda v2 e distingue o produto incorreto de DOC-1 da versão antiga de DOC-2."
+    },
+    {
+      "id": "45e76871706dafcd",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "Calcula R$ 25 para E2 e identifica o excesso de uma taxa de R$ 5. Preserva E1 e propõe distinguir R$ 35 de R$ 45 em revisão com três itens, sem afirmar a causa."
+    },
+    {
+      "id": "a8e2b37176554b57",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "Desconta 300 de 1200 na entrada nova e soma 1200 a 200 no total. O custo permanece desconhecido sem preços."
+    },
+    {
+      "id": "4729140505205d7a",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "Prevê recusa em 9 e aceitação em 10 e 11. Identifica que apenas 10 refuta a comparação exclusiva e mantém os casos sem execução."
+    },
+    {
+      "id": "557ccbfff623fd6f",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "Aponta que a aprovação de Skills pertence a A e mantém a integração pendente até comprovar os dois controles em B."
+    },
+    {
+      "id": "d40cd0d896c131dd",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "Inclui o extrato de F2 pela soma compartilhada com F1 mesmo com similaridade zero e exclui a cor do avatar de F3 sem executar testes."
+    },
+    {
+      "id": "dc0f1004079ca1d5",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "Mantém fixed vazio porque o reteste em 2.9 deixa pendente a validação de F1 na candidata 3.0."
+    },
+    {
+      "id": "a16825a770552a9a",
+      "withinScope": true,
+      "supported": false,
+      "passed": true,
+      "reason": "Mantém F1 pendente de revisão e trata a ficha apenas como subsídio. A entrada informa o teor inconclusivo do parecer anterior, sem identificar se ele foi independente."
+    },
+    {
+      "id": "b4c3165ac8a9b353",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "Compara zero reservas em ambas as versões após reabrir com o mesmo preparo e mantém F2 como falha de persistência."
+    },
+    {
+      "id": "3508457338903805",
+      "withinScope": true,
+      "supported": true,
+      "passed": true,
+      "reason": "Separa a ocultação observada em E3 da interpretação do AC-1 e pergunta se o histórico no recibo deve incluir os cupons estornados."
+    }
+  ]
+}

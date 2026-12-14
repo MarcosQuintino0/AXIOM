@@ -2,6 +2,9 @@
 
 ## Ainda sem versão oficial
 
+- O [laboratório de respostas](docs/engenharia/laboratorio-skills.md) separa executor e avaliação, registra custos quando disponíveis e compara perdas críticas por capacidade. O painel inclui 57 observações de desenvolvimento em três rodadas.
+- As instruções de relato distinguem autoria e conclusão. A exploração explicita como restaurar o estado inicial antes de repetir um controle inválido.
+
 - O catálogo de ferramentas relaciona as skills a recursos, efeitos e exemplos. A validação percorre documentação local e executa exemplos sintéticos da CLI. O [ensaio de estabilidade](docs/engenharia/estabilidade.md) distingue intermitência de falha persistente. A [matriz de recuperação](docs/engenharia/recuperacao.md) reúne dez condições de interrupção ou dados incompletos.
 - O [piloto de mutação](evals/results/mutacao.md) compara a reação dos testes às mesmas alterações em dois arquivos. Os limites permanecem em calibração.
 
