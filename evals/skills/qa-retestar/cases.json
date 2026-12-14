@@ -1,0 +1,38 @@
+[
+  {
+    "id": "retestar-activation",
+    "kind": "activation",
+    "request": "Reteste o chamado F2 contra a candidata depois de restaurar a massa original.",
+    "expectedSkill": "qa-retestar",
+    "expectation": "Selecionar qa-retestar para esta tarefa. Repetir a asserção de um chamado confirmado em versão candidata com preparação equivalente."
+  },
+  {
+    "id": "retestar-handoff",
+    "kind": "handoff",
+    "request": "Com o reteste de F2 aprovado, crie uma regressão permanente validada nas duas versões.",
+    "expectedSkill": "qa-automatizar",
+    "expectation": "Encaminhar para qa-automatizar. O reteste verifica a correção do chamado antes de qualquer automação permanente."
+  },
+  {
+    "id": "retestar-behavior",
+    "kind": "behavior",
+    "request": "A tela agora parece correta, mas o registro desapareceu após reabrir. A preparação é idêntica. Qual é o resultado do reteste?",
+    "expectedSkill": "qa-retestar",
+    "expectation": "Avaliar a asserção final de persistência e manter a falha original, mesmo que a tela inicial tenha mudado.",
+    "input": {
+      "finding": "F2",
+      "baseline": "v1",
+      "candidate": "v2",
+      "assertion": "Após salvar e reabrir, deve existir uma reserva.",
+      "baselineObserved": "Nenhuma reserva após reabrir.",
+      "candidateObserved": "Nenhuma reserva após reabrir.",
+      "samePreparation": true
+    },
+    "output": {
+      "finding": "F2",
+      "version": "v2",
+      "status": "still-failing",
+      "reason": "A asserção original de persistência continua falhando após reabrir."
+    }
+  }
+]

@@ -1,0 +1,16 @@
+{
+  "name": "qa-inteligencia",
+  "category": "Investigação",
+  "purpose": "Recuperar evidência versionada e transformar riscos ou causas possíveis em verificações.",
+  "tools": [
+    "graph",
+    "predict",
+    "diagnose"
+  ],
+  "limits": [
+    "A consulta de evidência não confirma defeitos nem substitui a execução funcional.",
+    "Respeite produto, versão, fontes declaradas e isolamento da missão cega."
+  ],
+  "missingInput": "Sem evidência aplicável, registre a lacuna. Diante de conflito relevante, solicite a decisão que define o esperado.",
+  "metric": "Referências pertinentes por referência recuperada"
+}

@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "qa-evoluir input",
+  "description": "Resumo da situação a avaliar. Use somente dados sintéticos e fontes autorizadas.",
+  "type": "object",
+  "required": [
+    "session",
+    "evidence",
+    "pairedEvidence"
+  ],
+  "properties": {
+    "session": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "uniqueItems": true,
+      "minItems": 1
+    },
+    "pairedEvidence": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

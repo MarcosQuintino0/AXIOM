@@ -10,8 +10,16 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test:
-    name: Testes
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            job: Testes
+          - os: windows-latest
+            job: Windows
+    name: ${{ matrix.job }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

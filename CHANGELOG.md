@@ -2,6 +2,10 @@
 
 ## Ainda sem versão oficial
 
+- O [observatório](docs/engenharia/observatorio.md) permite consultar o perfil, os cenários de teste e as medições de cada skill em HTML escuro offline. A primeira avaliação de seleção usa 38 pedidos de desenvolvimento.
+- Três skills internas tratam qualidade, arquitetura e avaliação de skills. O validador confere os contratos e os exemplos sintéticos das 19 skills.
+- A integração exige os trabalhos de testes no Windows e no Ubuntu. Os módulos de cobertura, exploração e comparação tiveram responsabilidades separadas e testes de caracterização adicionados.
+
 - O núcleo separa política, sessão, persistência e apresentação. A leitura de sessões rejeita registros inválidos e preserva o arquivo para diagnóstico. A análise interna de histórico continua aceitando missões sem URL ou instrução. Versões numéricas antigas são lidas como texto sem modificar a missão ou o relatório selado.
 - A CLI, o navegador, os relatórios e o ciclo de reteste agora usam módulos específicos e contratos explícitos. Os caminhos públicos existentes continuam disponíveis.
 - A integração verifica dependências entre camadas, duplicações, uso de tipos, documentação de funções públicas e crescimento de [complexidade e tamanho](docs/engenharia/qualidade.md).

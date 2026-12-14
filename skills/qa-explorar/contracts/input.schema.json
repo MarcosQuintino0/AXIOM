@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "qa-explorar input",
+  "description": "Resumo da situação a avaliar. Use somente dados sintéticos e fontes autorizadas.",
+  "type": "object",
+  "required": [
+    "property",
+    "controlExpected",
+    "controlObserved",
+    "variantExecuted"
+  ],
+  "properties": {
+    "property": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "controlExpected": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "controlObserved": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "variantExecuted": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

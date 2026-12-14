@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 const repo = 'MarcosQuintino0/QA-inteligence'
 const required = [
   ['Qualidade', 'Testes'],
+  ['Qualidade', 'Windows'],
   ['Contrato das skills', 'Skills'],
 ]
 const branch = /^codex\/(feature|improvement|fix|experiment|refactor|docs|release)\/[\w./-]+$/
