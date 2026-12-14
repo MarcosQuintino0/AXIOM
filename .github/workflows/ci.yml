@@ -28,3 +28,5 @@ jobs:
       - run: npm run lint:docs
       - run: npx playwright install --with-deps chromium --only-shell
       - run: npm test
+      - name: Legacy example command
+        run: node examples/validated-cycle.mjs

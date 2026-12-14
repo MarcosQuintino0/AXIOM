@@ -20,6 +20,9 @@ export default [
       'prefer-const': 'error',
     },
   },
-  { files: ['src/cli.mjs'], languageOptions: { globals: { process: 'readonly' } } },
+  {
+    files: ['src/cli.mjs', 'examples/validated-cycle.mjs'],
+    languageOptions: { globals: { process: 'readonly' } },
+  },
   prettier,
 ]
