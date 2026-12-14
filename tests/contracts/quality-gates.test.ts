@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { ESLint } from 'eslint'
+import { ESLint, Linter } from 'eslint'
 
 import { runGate } from '../../scripts/gates/execute.js'
 import { approved, plan, type Result } from '../../scripts/gates/policy.js'
@@ -81,5 +81,22 @@ test('maintenance rules distinguish TODO references and const assertions from re
     'max-params',
     'qa/review',
     'qa/review',
+  ])
+})
+
+test('the effective lint configuration enforces empty handlers and parameter naming together', async () => {
+  const engine = new ESLint({ overrideConfigFile: 'eslint.quality.mjs' })
+  const config = await engine.calculateConfigForFile('scripts/quality-gates.ts')
+  const restriction = config?.rules?.['no-restricted-syntax']
+  assert.ok(restriction)
+  const messages = new Linter()
+    .verify('function sample(p){try{return JSON.parse(p)}catch{/* ignored */}}', {
+      rules: { 'no-restricted-syntax': restriction },
+    })
+    .filter((item) => item.ruleId === 'no-restricted-syntax')
+    .map((item) => item.message)
+  assert.deepEqual(messages, [
+    'Name the parameter after its role.',
+    'Handle the failure explicitly.',
   ])
 })

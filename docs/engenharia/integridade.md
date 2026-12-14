@@ -17,7 +17,7 @@ A análise lê a árvore sintática de TypeScript nos arquivos JavaScript e Type
 
 O comando usa `QA_BASE_SHA` com os 40 dígitos hexadecimais do commit base do PR. Sem essa variável, tenta o ancestral comum de `HEAD` e `origin/develop`. Se não encontrar essa base local, mantém as verificações independentes de Git e emite um aviso. Em uma correção a falta de base bloqueia a comparação.
 
-A identificação de uma correção considera a branch de origem em `GITHUB_HEAD_REF` ou a branch local e o título em `QA_PR_TITLE`. São exemplos `codex/fix/total`, `fix(invoice): round totals` e `Corrige o total da fatura`. A regra também reconhece os prefixos de branch `hotfix/` e `bugfix/`, com ou sem `codex/`.
+A identificação de uma correção considera a branch de origem em `GITHUB_HEAD_REF` ou a branch local e os títulos dos commits da mudança, excluindo merges. A decisão independe de edições posteriores no título do PR. São exemplos `codex/fix/total`, `fix(invoice): round totals` e `Corrige o total da fatura`. A regra também reconhece os prefixos de branch `hotfix/` e `bugfix/`, com ou sem `codex/`.
 
 O controle compara o conjunto de asserções nos testes modificados, novos e removidos. Usa o método e até os dois primeiros argumentos impressos pela árvore sintática. Para `assert.ok` e `assert(...)`, considera somente comparações binárias no primeiro argumento. Ignora verificações de mera presença, `assert.fail`, comparações entre dois literais simples ou entre expressões textualmente idênticas. Mudar apenas o nome do teste, copiar uma asserção já presente nos arquivos comparados ou ajustar a mensagem de `assert.equal` não comprova regressão.
 

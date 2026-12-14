@@ -133,7 +133,6 @@ test('the CLI fails on incomplete files and writes a machine-readable report wit
       encoding: 'utf8',
       env: {
         ...process.env,
-        QA_PR_TITLE: '',
         QA_BASE_SHA: base,
         GITHUB_HEAD_REF: 'codex/feature/demo',
       },

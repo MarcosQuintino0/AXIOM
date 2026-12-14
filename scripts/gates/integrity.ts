@@ -21,7 +21,7 @@ const suites = new Set(['test', 'it', 'suite', 'describe', 'default'])
 const printer = ts.createPrinter({ removeComments: true })
 const marker = 'QA_SCAFFOLD_INCOMPLETE'
 
-/** Identify fix work from either the source branch or the PR title, including conventional commits. */
+/** Identify fix work from either the source branch or the titles of non-merge commits. */
 export function isFix(branch: string, title: string) {
   return (
     /^(?:codex\/)?(?:fix|hotfix|bugfix)\//i.test(branch) ||

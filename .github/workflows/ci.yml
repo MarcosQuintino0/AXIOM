@@ -34,7 +34,6 @@ jobs:
       - run: npm run quality
         env:
           QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          QA_PR_TITLE: ${{ github.event.pull_request.title }}
       - name: Install Chromium with Linux libraries
         if: runner.os == 'Linux'
         run: npx playwright install --with-deps chromium --only-shell

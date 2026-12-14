@@ -62,8 +62,9 @@ function baseTests(sha: string, current: Map<string, string>) {
 
 function check() {
   const branch = process.env.GITHUB_HEAD_REF || optionalGit('branch', '--show-current')
-  const fix = isFix(branch, process.env.QA_PR_TITLE ?? '')
   const sha = baseRevision()
+  const subjects = sha ? git('log', '--no-merges', '--format=%s', sha + '..HEAD').split('\n') : []
+  const fix = isFix(branch, '') || subjects.some((subject) => isFix('', subject))
   const current = readWorkingTree()
   const base = sha ? baseTests(sha, current) : undefined
   const report = inspectIntegrity(current, base, fix)
