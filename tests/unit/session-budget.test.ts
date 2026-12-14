@@ -48,7 +48,7 @@ test('invalid session fields fail at load without changing the original evidence
     exploration: [{}],
     improvement: [{}],
     closed: [true],
-    opened: ['not-a-date'],
+    opened: ['not-a-date', '2026-02-30T00:00:00.000Z'],
   }
   for (const [key, values] of Object.entries(invalid))
     for (const value of values) {

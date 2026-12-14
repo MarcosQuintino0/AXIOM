@@ -124,7 +124,31 @@ function bindPattern(variable: ts.BindingName, alias: string, scope: Scope) {
   }
 }
 
+function shadow(name: ts.BindingName, scope: Scope) {
+  if (ts.isIdentifier(name)) {
+    scope.constants.delete(name.text)
+    scope.names.delete(name.text)
+    scope.options.delete(name.text)
+    return
+  }
+  for (const field of name.elements) if (ts.isBindingElement(field)) shadow(field.name, scope)
+}
+
+function parameters(node: ts.SignatureDeclaration, parent: Scope) {
+  const scope = childScope(parent)
+  for (const parameter of node.parameters) shadow(parameter.name, scope)
+  return scope
+}
+
+function scopeFor(node: ts.Node, parent: Scope) {
+  if (ts.isFunctionLike(node)) return parameters(node, parent)
+  if (ts.isBlock(node) || ts.isIterationStatement(node, false) || ts.isCatchClause(node))
+    return childScope(parent)
+  return parent
+}
+
 function localBindings(node: ts.VariableDeclaration, scope: Scope) {
+  shadow(node.name, scope)
   if (!node.initializer) return
   const value = unwrap(node.initializer)
   bindPattern(node.name, binding(value, scope), scope)
@@ -221,7 +245,7 @@ function registerTest(scope: Scope, call: ts.CallExpression, inventory: Inventor
     return
   }
   test.bodies.push(printed(callback.body))
-  const local = childScope(scope)
+  const local = parameters(callback, scope)
   local.owner = owner
   const context = callback.parameters[0]?.name
   if (context) bindPattern(context, 'context', local)
@@ -339,7 +363,7 @@ function scanTests(path: string, text: string, errors: string[]) {
   const inventory: Inventory = new Map()
   for (const node of source.statements) if (ts.isImportDeclaration(node)) importNames(node, root)
   function visit(node: ts.Node, parent: Scope) {
-    const scope = ts.isBlock(node) ? childScope(parent) : parent
+    const scope = scopeFor(node, parent)
     if (ts.isVariableDeclaration(node)) localBindings(node, scope)
     if (ts.isCallExpression(node)) {
       const test = inspectCall(node, scope, inventory)

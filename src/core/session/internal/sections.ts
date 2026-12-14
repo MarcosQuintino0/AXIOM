@@ -1,6 +1,6 @@
 import { isPriority } from '../../../contracts/planning.js'
 import { isRecord, requireThat } from '../../shared/assertions.js'
-import { usageTotals } from '../usage.js'
+import { usageTotals, validSessionTime } from '../usage.js'
 
 type Row = Record<string, unknown>
 function list(value: unknown, valid: (item: Row) => boolean = () => true) {
@@ -93,8 +93,5 @@ export function checkSections(state: Row, validRun: (value: unknown) => boolean)
     if (state[key] !== undefined)
       requireThat(typeof state[key] === 'string', 'Invalid session ' + key)
   }
-  requireThat(
-    typeof state.opened === 'string' && Number.isFinite(Date.parse(state.opened)),
-    'Invalid session opened',
-  )
+  requireThat(validSessionTime(state.opened), 'Invalid session opened')
 }

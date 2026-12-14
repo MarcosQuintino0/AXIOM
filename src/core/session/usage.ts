@@ -1,5 +1,12 @@
 import { isRecord, requireThat } from '../shared/assertions.js'
 
+/** Reject calendar rollovers in ISO dates without shifting legacy offsets to a different day. */
+export function validSessionTime(value: unknown) {
+  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) return false
+  const day = value.slice(0, 10)
+  return !/^\d{4}-\d\d-\d\d$/.test(day) || new Date(day).toISOString().startsWith(day)
+}
+
 function count(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 }
@@ -22,7 +29,7 @@ export function usageTotals(samples: unknown) {
     requireThat(count(input), path + '.input')
     requireThat(count(output), path + '.output')
     requireThat(count(sample.cached) && sample.cached <= input, path + '.cached')
-    requireThat(typeof at === 'string' && Number.isFinite(Date.parse(at)), path + '.at')
+    requireThat(validSessionTime(at), path + '.at')
     total += input + output
     cached += sample.cached
     requireThat(Number.isSafeInteger(total), 'Invalid session usage total')

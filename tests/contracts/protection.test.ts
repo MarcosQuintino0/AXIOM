@@ -49,6 +49,14 @@ test('weakening coverage, lint, compilation and command wiring is visible', () =
   assert.ok(policyErrors(floor, config).includes('Missing or relaxed lint rule: max-depth'))
 })
 
+test('the candidate must run the validated example and the requested profiles', () => {
+  for (const command of ['example', 'check', 'gates:test', 'gates:release', 'dashboard']) {
+    const { floor, config } = fixture()
+    config.commands[command] = 'echo ok'
+    assert.deepEqual(policyErrors(floor, config), ['Command changed: ' + command])
+  }
+})
+
 test('the base floor detects simultaneous edits and permits stricter thresholds', () => {
   const { floor } = fixture()
   const next = structuredClone(floor)

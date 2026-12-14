@@ -83,6 +83,9 @@ test('advisory failures need the right exit and current evidence in a blocking p
 
 test('usage rejects malformed samples and every invalid counter with an actionable field path', () => {
   const row = { agent: 'Agent_1-A', input: 4, cached: 4, output: 0, at: '2026-02-01T01:00:00Z' }
+  for (const at of ['2024-02-29T23:59:59.999Z', '2026-01-31T23:59:59-03:00', '2026-03-01']) {
+    assert.deepEqual(usageTotals([{ ...row, at }]), { total: 4, cached: 4 })
+  }
   assert.deepEqual(usageTotals([]), { total: 0, cached: 0 })
   assert.deepEqual(
     usageTotals([row, { ...row, agent: 'a'.repeat(48), input: 5, cached: 3, output: 6 }]),
@@ -96,7 +99,7 @@ test('usage rejects malformed samples and every invalid counter with an actionab
     input: [-1, 0.1, '4', null, Infinity],
     output: [-1, 2.5, NaN, false],
     cached: [-1, 5, 0.1, undefined],
-    at: [1, false, 'not-a-date', ''],
+    at: [1, false, 'not-a-date', '', '2026-02-30T00:00:00Z', '2026-02-30T22:00:00.000Z'],
   })) {
     for (const value of values)
       assert.throws(

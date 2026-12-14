@@ -108,6 +108,27 @@
       "node scripts/clean-build.ts",
       "tsc -p tsconfig.build.json",
       "tsx scripts/copy-assets.ts"
+    ],
+    "example": [
+      "tsx examples/validated-cycle.ts"
+    ],
+    "check": [
+      "tsx scripts/quality-gates.ts check"
+    ],
+    "gates:test": [
+      "tsx scripts/quality-gates.ts test"
+    ],
+    "gates:release": [
+      "tsx scripts/quality-gates.ts release"
+    ],
+    "dashboard": [
+      "tsx scripts/quality-gates.ts release --dashboard"
+    ],
+    "test:stability": [
+      "npm run build && tsx scripts/stability/run.ts"
+    ],
+    "test:mutation": [
+      "tsx scripts/mutation/run.ts"
     ]
   }
 }

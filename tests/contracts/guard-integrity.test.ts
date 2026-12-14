@@ -21,6 +21,7 @@ test('a constant cannot replace an observed value, even when the assertion stays
     'assert.equal(50+50,100)',
     'assert.equal(100,100)',
     'const price=50;const total=2*price;assert.equal(total,100)',
+    'const total=100;readTotals().forEach(total=>assert.equal(total,100));assert.equal(total,100)',
     'assert.ok(true)',
     'assert.equal((-1 as number),-1)',
   ]) {
@@ -37,6 +38,11 @@ test('a constant cannot replace an observed value, even when the assertion stays
 test('real observations and helper-based tests are preserved', () => {
   for (const body of [
     'const expected=100;assert.equal(calculate(items),expected)',
+    'const total=100;readTotals().forEach(total=>assert.equal(total,100))',
+    'const total=100;{const {total}=calculate();assert.equal(total,100)}',
+    'const total=100;{let total;total=calculate();assert.equal(total,100)}',
+    'const total=100;readTotals().forEach(([{value:total}])=>assert.equal(total,100))',
+    'const total=100;for(const total of readTotals()){assert.equal(total,100)}',
     'verifyReport(report)',
     'const total=100;assert.equal(total,calculate(items))',
     'const total=100;{const total=calculate(items);assert.equal(total,100)}',

@@ -24,14 +24,15 @@ export function startDashboard(root: string) {
 /** Include only aggregate campaign data and distinguish missing measurements from invalid files. */
 export function measurements(root: string) {
   try {
-    return campaignHistory(join(root, 'artifacts', 'measurements', 'campaigns'))
-      .campaigns.slice(-5)
-      .map(({ startedAt, durationMs, tokens, distinct }) => ({
-        startedAt,
-        durationMs,
-        tokens,
-        distinct,
-      }))
+    const { campaigns } = campaignHistory(join(root, 'artifacts', 'measurements', 'campaigns'))
+    const dated = campaigns.filter((row) => row.startedAt !== null).slice(-5)
+    const undated = campaigns.filter((row) => row.startedAt === null).slice(0, 5 - dated.length)
+    return [...dated, ...undated].map(({ startedAt, durationMs, tokens, distinct }) => ({
+      startedAt,
+      durationMs,
+      tokens,
+      distinct,
+    }))
   } catch {
     console.warn('Campaign history unavailable. Check the local measurement records.')
     return undefined

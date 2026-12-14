@@ -54,6 +54,7 @@ test('the quality dashboard keeps the last five campaign totals and no agent or 
   assert.deepEqual(measurements(root), [])
   for (let id = 1; id <= 6; id++)
     saveCampaign(history, { ...plan, id: 'trial-' + id }, { ...result, durationMs: id })
+  saveCampaign(history, { ...plan, id: 'no-date' }, { usage: result.usage })
   const rows = measurements(root)
   assert.deepEqual(
     rows?.map((row) => row.durationMs),
