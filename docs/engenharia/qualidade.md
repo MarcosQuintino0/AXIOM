@@ -20,26 +20,18 @@ As regras estruturais e a análise de uso inseguro por tipo estão em
 de tipos, formatação e as regras de [eslint.config.mjs](../../eslint.config.mjs).
 Os cenários de teste podem ser mais longos para manter a sequência legível.
 
-## Como reduzir o legado
+## Como manter os limites sem exceção
 
-O [registro de limites](../../quality/legacy-limits.json) guarda apenas excessos
-de tamanho, complexidade e profundidade em arquivos antigos de `context`,
-`modules` e `tools`. Nenhum arquivo novo desta reorganização recebeu exceção.
-O limite de tamanho de arquivo vale para o arquivo inteiro. As demais medidas
-usam a função e seu escopo. Ocorrências de profundidade são somadas dentro do
-mesmo escopo. Callbacks anônimos são numerados em ordem de origem.
+O [registro de limites](../../quality/legacy-limits.json) chegou a zero.
+Use `npm run lint:report` para localizar excessos sem aplicar tolerâncias.
+O comando `npm run lint` também verifica o registro. A CI usa `QA_BASE_SHA`
+para comparar as exceções com a base real do PR. Adicionar uma entrada a um
+registro vazio aumenta o limite e bloqueia a integração.
 
-1. Use `npm run lint:report` para localizar excessos pela linha. Esse diagnóstico
-   inclui os antigos e por isso pode terminar com código diferente de zero.
-2. Se a complexidade de uma função antiga cair de 17 para 14, rode
-   `npm run lint:prune` e inclua a redução no PR. Quando a função chegar a 12,
-   sua entrada desaparece. O comando recusa novos excessos e aumentos.
-3. Execute `npm run check`. No PR, a CI compara o registro ao da revisão base
-   usando `QA_BASE_SHA`. A inclusão inicial do registro é a única situação em
-   que ainda não há limites anteriores nesse histórico.
-4. Ao mover ou renomear uma função com dívida, reduza-a antes. Ao alterar a
-   ordem dos callbacks, prefira dar nomes às operações complexas e testá-las
-   isoladamente. Uma redução em outra função não compensa uma piora.
+Ao ultrapassar um limite, separe responsabilidades e valide o comportamento
+com testes. Uma função que escolhe o próximo trabalho não precisa também
+gravar a sessão. Mantenha explícita a ordem entre reserva, execução e gravação
+do resultado. Teste a retomada antes e depois de cada uma dessas gravações.
 
 ## Como revisar uma mudança de arquitetura
 

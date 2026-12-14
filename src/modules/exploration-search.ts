@@ -1,122 +1,29 @@
-import type {
-  BudgetRemaining,
-  ExperimentPlan,
-  ExperimentResult,
-  RunRecord,
-} from '../contracts/planning.js'
+import type { BudgetRemaining } from '../contracts/planning.js'
 import { digest } from '../core/shared/hash.js'
 import {
-  canonical,
-  type CompiledScenario,
-  type ExplorationSpec,
-  type ScenarioVariant,
-} from './exploration-spec.js'
+  comparable,
+  type DecisionMetadata,
+  type ExplorationAttempt,
+  type ExplorationChoice,
+  type Failure,
+  type Phase,
+  previousAttempt,
+  reproduced,
+  tested,
+  triggeredBy,
+} from './exploration/attempts.js'
+import type { CompiledScenario, ExplorationSpec, ScenarioVariant } from './exploration-spec.js'
 
-type Phase = 'case' | 'control' | 'replay' | 'shrink' | 'confirm-shrink'
-interface DecisionMetadata {
-  evidence?: string | undefined
-  novelty?: number | undefined
-  focus?: string | undefined
-  replayOf?: number | undefined
-}
-/** One ranked candidate for the next campaign execution. */
-export interface ExplorationChoice extends DecisionMetadata {
-  scenario: string
-  phase: Phase
-  variant: ScenarioVariant
-  tier: number
-  priority: number
-  reason: string
-  steps: number
-  blocked: boolean
-  count?: number
-}
-interface Failure {
-  check: string
-  operator: string | undefined
-  signature: string
-  evidence: string
-}
-/** The selected campaign action and its observed outcome. */
-export interface ExplorationAttempt extends DecisionMetadata {
-  number: number
-  scenario: string
-  phase: Phase
-  variant: ScenarioVariant
-  outcome: 'passed' | 'failed' | 'error' | 'interrupted' | 'pending'
-  run?: string | undefined
-  failure?: Failure
-  passed?: string[]
-  error?: string
-}
+export {
+  classify,
+  type ExplorationAttempt,
+  type ExplorationChoice,
+  reproduced,
+} from './exploration/attempts.js'
 
 const noRemoval = (indices: number[]): ScenarioVariant => ({ indices, removed: [] })
-const comparable = (attempt: ExplorationAttempt) => ['case', 'control'].includes(attempt.phase)
-const tested = (attempt: ExplorationAttempt) =>
-  comparable(attempt) && ['passed', 'failed'].includes(attempt.outcome)
 const shrinkPhase = (attempt: ExplorationAttempt) =>
   ['shrink', 'confirm-shrink'].includes(attempt.phase)
-const checkKey = (entry: ExplorationAttempt) => entry.failure?.signature
-
-function mismatch(actual: unknown, expected: unknown) {
-  if (typeof actual === 'number' && typeof expected === 'number')
-    return Math.sign(actual - expected)
-  if (Array.isArray(actual) && Array.isArray(expected))
-    return `array:${Math.sign(actual.length - expected.length)}`
-  const type = (value: unknown) =>
-    value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value
-  return [type(actual), type(expected)]
-}
-
-/** Classify observed scenario checks and seal a comparable failure fingerprint. */
-export function classify(
-  scenario: CompiledScenario,
-  plan: ExperimentPlan,
-  result: ExperimentResult,
-  run: RunRecord,
-): Pick<ExplorationAttempt, 'outcome' | 'passed' | 'failure' | 'error'> {
-  const passed =
-    result.observations?.flatMap(({ action, saveAs }) =>
-      action === 'assert' && saveAs && scenario.checkIds.has(saveAs) ? [saveAs] : [],
-    ) ?? []
-  if (result.status === 'passed' && passed.length === scenario.checks.length)
-    return { outcome: 'passed', passed }
-  const failure = result.error
-  const step = failure ? plan.steps[failure.step - 1] : undefined
-  const id = step?.saveAs
-  const unsettled = result.unsettledNetwork?.[0]
-  if (unsettled) return { outcome: 'error', passed, error: unsettled.message }
-  if (result.status !== 'failed' || !run.checked || !id || !failure || !scenario.checkIds.has(id)) {
-    const prerequisite =
-      result.status === 'failed' ? 'Pré-condição do cenário não satisfeita' : undefined
-    return {
-      outcome: 'error',
-      passed,
-      error: prerequisite ?? result.error?.message ?? result.message ?? 'Execução incompleta',
-    }
-  }
-  const { operator, actual, expected } = failure
-  return {
-    outcome: 'failed',
-    passed,
-    failure: {
-      check: id,
-      operator,
-      signature: digest(JSON.stringify([id, operator, mismatch(actual, expected)])),
-      evidence: digest(JSON.stringify(canonical([id, operator, actual, expected]))),
-    },
-  }
-}
-
-/** Test whether a replay reproduced the originally observed failure values. */
-export function reproduced(attempts: ExplorationAttempt[], confirmation: ExplorationAttempt) {
-  const prior = previousAttempt(attempts, confirmation.replayOf)
-  return prior?.failure && prior.failure.evidence === confirmation.failure?.evidence
-}
-
-function previousAttempt(attempts: ExplorationAttempt[], number: number | undefined) {
-  return number === undefined ? undefined : attempts[number - 1]
-}
 
 function* features(indices: number[]) {
   for (const [i, value] of indices.entries()) {
@@ -176,36 +83,6 @@ function nextVariant(
     }
   }
   return best ? { variant: best, novelty } : undefined
-}
-
-function triggeredBy({ when }: CompiledScenario, attempts: ExplorationAttempt[]) {
-  if (!when) return undefined
-  return attempts.find((attempt) => {
-    if (when.scenario !== attempt.scenario) return false
-    const original = previousAttempt(attempts, attempt.replayOf)
-    const hasCheck =
-      !when.check ||
-      attempt.failure?.check === when.check ||
-      original?.failure?.check === when.check
-    if (when.outcome === 'reproduced')
-      return hasCheck && attempt.phase === 'replay' && reproduced(attempts, attempt)
-    if (when.outcome === 'inconclusive') {
-      return (
-        hasCheck &&
-        ((attempt.phase === 'replay' && !reproduced(attempts, attempt)) ||
-          (attempt.phase === 'control' && attempt.outcome !== 'passed'))
-      )
-    }
-    if (when.outcome === 'error')
-      return comparable(attempt) && ['error', 'interrupted'].includes(attempt.outcome)
-    if (when.outcome === 'passed')
-      return (
-        attempt.phase === 'case' &&
-        attempt.outcome === 'passed' &&
-        (!when.check || attempt.passed?.includes(when.check))
-      )
-    return hasCheck && attempt.phase === 'case' && attempt.outcome === 'failed'
-  })
 }
 
 function* smallerVariants(
@@ -268,15 +145,9 @@ function verifiedSample(
   )
 }
 
-/** Rank feasible next steps from the campaign's observed attempts and budget. */
-export function selectWork(
-  spec: ExplorationSpec,
-  attempts: ExplorationAttempt[],
-  budget: Pick<BudgetRemaining, 'runs' | 'steps' | 'stop'>,
-) {
+type WorkBudget = Pick<BudgetRemaining, 'runs' | 'steps' | 'stop'>
+function choiceCollector(budget: WorkBudget) {
   const choices: ExplorationChoice[] = []
-  const cases = attempts.filter(({ phase }) => phase === 'case').length
-  const shrinkLeft = spec.maxShrinkRuns - attempts.filter(shrinkPhase).length
   const add = (
     scenario: CompiledScenario,
     phase: Phase,
@@ -286,6 +157,7 @@ export function selectWork(
     extra: DecisionMetadata & { count?: number } = {},
   ) => {
     const steps = scenario.steps.length + scenario.checks.length - variant.removed.length
+    // A reduction must leave enough budget to replay the smaller example.
     const reserve = phase === 'shrink' ? 2 : 1
     const blocked = budget.stop || budget.runs < reserve || budget.steps < reserve * steps
     choices.push({
@@ -301,98 +173,143 @@ export function selectWork(
     })
   }
 
-  for (const scenario of spec.scenarios) {
-    const trigger = triggeredBy(scenario, attempts)
-    if (scenario.when && !trigger) continue
-    const records = attempts.filter((attempt) => attempt.scenario === scenario.id)
-    const control = records.find(({ phase }) => phase === 'control')
-    const count = records.filter(({ phase }) => phase === 'case').length
-    if (scenario.control && !control) {
-      if (cases < spec.maxCases)
+  return { choices, add }
+}
+
+interface SearchContext {
+  spec: ExplorationSpec
+  attempts: ExplorationAttempt[]
+  cases: number
+  shrinkLeft: number
+  add: ReturnType<typeof choiceCollector>['add']
+}
+
+function scenarioHistory(scenario: CompiledScenario, attempts: ExplorationAttempt[]) {
+  const records = attempts.filter((attempt) => attempt.scenario === scenario.id)
+  const control = records.find(({ phase }) => phase === 'control')
+
+  const trigger = triggeredBy(scenario, attempts)
+  return { scenario, records, control, trigger }
+}
+
+type ScenarioHistory = ReturnType<typeof scenarioHistory>
+
+function unconfirmedShrink(records: ExplorationAttempt[], focus: string) {
+  return records.findLast(
+    (attempt) =>
+      attempt.phase === 'shrink' &&
+      attempt.focus === focus &&
+      attempt.failure?.signature === focus &&
+      !records.some((row) => row.replayOf === attempt.number),
+  )
+}
+
+function addFollowUps(
+  { attempts, shrinkLeft, add }: SearchContext,
+  { scenario, records }: ScenarioHistory,
+) {
+  for (const [focus, group] of failureGroups(records)) {
+    const best = verifiedSample(attempts, records, focus)
+    if (!best) {
+      const candidate = group.find(
+        (candidate) => !records.some((attempt) => attempt.replayOf === candidate.number),
+      )
+      if (candidate)
         add(
           scenario,
-          'control',
-          noRemoval(scenario.control),
-          trigger ? 6 : 5,
-          'Verificar a asserção com o controle declarado',
-          { evidence: trigger?.run },
+          'replay',
+          candidate.variant,
+          8,
+          'Conferir se a mesma asserção falha com os mesmos valores',
+          { focus, replayOf: candidate.number, evidence: candidate.run },
         )
       continue
     }
-    if (control && control.outcome !== 'passed') continue
-
-    if (scenario.repeatable) {
-      for (const [focus, group] of failureGroups(records)) {
-        const best = verifiedSample(attempts, records, focus)
-        if (!best) {
-          const candidate = group.find(
-            (candidate) => !records.some((attempt) => attempt.replayOf === candidate.number),
-          )
-          if (candidate)
-            add(
-              scenario,
-              'replay',
-              candidate.variant,
-              8,
-              'Conferir se a mesma asserção falha com os mesmos valores',
-              { focus, replayOf: candidate.number, evidence: candidate.run },
-            )
-          continue
-        }
-        const proposed = records.findLast(
-          (attempt) =>
-            attempt.phase === 'shrink' &&
-            attempt.focus === focus &&
-            checkKey(attempt) === focus &&
-            !records.some((row) => row.replayOf === attempt.number),
-        )
-        if (shrinkLeft >= 1 && proposed) {
-          add(
-            scenario,
-            'confirm-shrink',
-            proposed.variant,
-            7,
-            'Confirmar os valores observados na reprodução reduzida',
-            { focus, replayOf: proposed.number, evidence: proposed.run },
-          )
-          continue
-        }
-        if (shrinkLeft >= 2) {
-          const variant = findShrink(scenario, best, records, focus)
-          if (variant)
-            add(
-              scenario,
-              'shrink',
-              variant,
-              4,
-              'Experimentar valores menores ou passos dispensáveis após replay',
-              { focus, evidence: best.run },
-            )
-        }
-      }
+    const proposed = unconfirmedShrink(records, focus)
+    if (shrinkLeft >= 1 && proposed) {
+      add(
+        scenario,
+        'confirm-shrink',
+        proposed.variant,
+        7,
+        'Confirmar os valores observados na reprodução reduzida',
+        { focus, replayOf: proposed.number, evidence: proposed.run },
+      )
+      continue
     }
-
-    if (cases < spec.maxCases) {
-      const sample = nextVariant(scenario, spec.seed, records)
-      if (sample) {
-        const tier = !count ? (trigger ? 6 : 5) : 3
-        const reason =
-          trigger && !count
-            ? 'Seguir o gatilho observado'
-            : !count
-              ? 'Cobrir um cenário ainda sem amostra'
-              : sample.novelty
-                ? 'Cobrir valores ou pares ainda sem observação'
-                : 'Testar outra combinação de valores'
-        add(scenario, 'case', sample.variant, tier, reason, {
-          novelty: sample.novelty,
-          count,
-          evidence: trigger?.run ?? control?.run,
-        })
-      }
-    }
+    if (shrinkLeft < 2) continue
+    const variant = findShrink(scenario, best, records, focus)
+    if (variant)
+      add(
+        scenario,
+        'shrink',
+        variant,
+        4,
+        'Experimentar valores menores ou passos dispensáveis após replay',
+        { focus, evidence: best.run },
+      )
   }
+}
 
+function addCase(
+  { spec, add }: SearchContext,
+  { scenario, records, trigger, control }: ScenarioHistory,
+) {
+  const count = records.filter(({ phase }) => phase === 'case').length
+  const sample = nextVariant(scenario, spec.seed, records)
+  if (!sample) return
+  const tier = !count ? (trigger ? 6 : 5) : 3
+  const reason =
+    trigger && !count
+      ? 'Seguir o gatilho observado'
+      : !count
+        ? 'Cobrir um cenário ainda sem amostra'
+        : sample.novelty
+          ? 'Cobrir valores ou pares ainda sem observação'
+          : 'Testar outra combinação de valores'
+  add(scenario, 'case', sample.variant, tier, reason, {
+    novelty: sample.novelty,
+    count,
+    evidence: trigger?.run ?? control?.run,
+  })
+}
+
+function addScenario(context: SearchContext, scenario: CompiledScenario) {
+  const { spec, attempts, cases, add } = context
+  const history = scenarioHistory(scenario, attempts)
+  const { trigger, control } = history
+  if (scenario.when && !trigger) return
+  if (scenario.control && !control) {
+    if (cases < spec.maxCases)
+      add(
+        scenario,
+        'control',
+        noRemoval(scenario.control),
+        trigger ? 6 : 5,
+        'Verificar a asserção com o controle declarado',
+        { evidence: trigger?.run },
+      )
+    return
+  }
+  if (control && control.outcome !== 'passed') return
+
+  if (scenario.repeatable) addFollowUps(context, history)
+  if (cases < spec.maxCases) addCase(context, history)
+}
+
+/** Rank feasible next steps from the campaign's observed attempts and budget. */
+export function selectWork(
+  spec: ExplorationSpec,
+  attempts: ExplorationAttempt[],
+  budget: WorkBudget,
+) {
+  const { choices, add } = choiceCollector(budget)
+  const cases = attempts.filter(({ phase }) => phase === 'case').length
+  const shrinkLeft = spec.maxShrinkRuns - attempts.filter(shrinkPhase).length
+
+  const context = { spec, attempts, cases, shrinkLeft, add }
+  for (const scenario of spec.scenarios) addScenario(context, scenario)
+  // Stable sorting leaves exact ties in the order declared by the campaign.
   choices.sort(
     (a, b) =>
       b.tier - a.tier ||
@@ -407,59 +324,71 @@ function jsonCount(count: bigint) {
   return count <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(count) : count.toString()
 }
 
+function scenarioCoverage({ scenario, control, trigger, records }: ScenarioHistory) {
+  const measured = records.filter(tested)
+  return {
+    scenario: scenario.id,
+    possible: jsonCount(scenario.combinations),
+    sampled: records.filter(comparable).length,
+    observed: measured.length,
+    checks: scenario.checks.map(({ id, kind }) => ({
+      id,
+      kind,
+      passed: measured.filter(({ passed }) => passed?.includes(id)).length,
+      failed: measured.filter(({ failure }) => failure?.check === id).length,
+    })),
+    control: control
+      ? { run: control.run, outcome: control.outcome }
+      : scenario.control
+        ? { outcome: 'pending' }
+        : null,
+    gate: scenario.when ? { ...scenario.when, run: trigger?.run } : undefined,
+  }
+}
+
+function scenarioDivergences(
+  { scenario, records }: ScenarioHistory,
+  attempts: ExplorationAttempt[],
+) {
+  const divergences = []
+  for (const [signature, group] of failureGroups(records)) {
+    const replay = records.find(
+      (entry) =>
+        entry.phase === 'replay' && entry.focus === signature && reproduced(attempts, entry),
+    )
+    const best = verifiedSample(attempts, records, signature)
+    const first = group[0]
+    if (!first) continue
+    divergences.push({
+      scenario: scenario.id,
+      check: first.failure.check,
+      status: replay ? 'reproduced' : 'unconfirmed',
+      runs: group.map((entry) => entry.run),
+      run: replay ? previousAttempt(attempts, replay.replayOf)?.run : first.run,
+      replay: replay?.run,
+      minimized:
+        best?.phase === 'confirm-shrink'
+          ? {
+              run: previousAttempt(attempts, best.replayOf)?.run,
+              replay: best.run,
+              removedSteps: best.variant.removed.map((index) => index + 1),
+              indices: best.variant.indices,
+            }
+          : undefined,
+    })
+  }
+
+  return divergences
+}
+
 /** Summarize checked scenario coverage and confirmed divergences. */
 export function summarize(spec: ExplorationSpec, attempts: ExplorationAttempt[]) {
   const coverage = []
   const divergences = []
   for (const scenario of spec.scenarios) {
-    const records = attempts.filter((attempt) => attempt.scenario === scenario.id)
-    const control = records.find(({ phase }) => phase === 'control')
-    const trigger = triggeredBy(scenario, attempts)
-    const measured = records.filter(tested)
-    coverage.push({
-      scenario: scenario.id,
-      possible: jsonCount(scenario.combinations),
-      sampled: records.filter(comparable).length,
-      observed: measured.length,
-      checks: scenario.checks.map(({ id, kind }) => ({
-        id,
-        kind,
-        passed: measured.filter(({ passed }) => passed?.includes(id)).length,
-        failed: measured.filter(({ failure }) => failure?.check === id).length,
-      })),
-      control: control
-        ? { run: control.run, outcome: control.outcome }
-        : scenario.control
-          ? { outcome: 'pending' }
-          : null,
-      gate: scenario.when ? { ...scenario.when, run: trigger?.run } : undefined,
-    })
-    for (const [signature, group] of failureGroups(records)) {
-      const replay = records.find(
-        (entry) =>
-          entry.phase === 'replay' && entry.focus === signature && reproduced(attempts, entry),
-      )
-      const best = verifiedSample(attempts, records, signature)
-      const first = group[0]
-      if (!first) continue
-      divergences.push({
-        scenario: scenario.id,
-        check: first.failure.check,
-        status: replay ? 'reproduced' : 'unconfirmed',
-        runs: group.map((entry) => entry.run),
-        run: replay ? previousAttempt(attempts, replay.replayOf)?.run : first.run,
-        replay: replay?.run,
-        minimized:
-          best?.phase === 'confirm-shrink'
-            ? {
-                run: previousAttempt(attempts, best.replayOf)?.run,
-                replay: best.run,
-                removedSteps: best.variant.removed.map((index) => index + 1),
-                indices: best.variant.indices,
-              }
-            : undefined,
-      })
-    }
+    const history = scenarioHistory(scenario, attempts)
+    coverage.push(scenarioCoverage(history))
+    divergences.push(...scenarioDivergences(history, attempts))
   }
   return { coverage, divergences }
 }

@@ -48,33 +48,33 @@ function canonicalBody(value: unknown, captures: Map<string, number>): unknown {
   )
 }
 
+function apiStep(step: ExperimentStep, captures: Map<string, number>) {
+  const { action, url, method, format, body, pathSegments, query, resolveRefs } = step
+  const segments = Array.isArray(pathSegments)
+    ? pathSegments.map((value) => canonicalReference(value, captures))
+    : pathSegments
+  const parameters =
+    query && typeof query === 'object' && !Array.isArray(query)
+      ? Object.fromEntries(
+          Object.entries(query).map(([key, value]) => [key, canonicalReference(value, captures)]),
+        )
+      : query
+  return {
+    action,
+    url,
+    method: method ?? 'GET',
+    format: format ?? 'json',
+    pathSegments: segments,
+    ...(parameters && Object.keys(parameters).length ? { query: parameters } : {}),
+    ...(Object.hasOwn(step, 'body') &&
+      (resolveRefs ? { resolveRefs, body: canonicalBody(body, captures) } : { body })),
+  }
+}
+
 function setupStep({ saveAs: _saveAs, ...step }: ExperimentStep, captures: Map<string, number>) {
   switch (step.action) {
-    case 'api': {
-      const { action, url, method, format, body, pathSegments, query, resolveRefs } = step
-      const segments = Array.isArray(pathSegments)
-        ? pathSegments.map((value) => canonicalReference(value, captures))
-        : pathSegments
-      const parameters =
-        query && typeof query === 'object' && !Array.isArray(query)
-          ? Object.fromEntries(
-              Object.entries(query).map(([key, value]) => [
-                key,
-                canonicalReference(value, captures),
-              ]),
-            )
-          : query
-      return {
-        action,
-        url,
-        method: method ?? 'GET',
-        format: format ?? 'json',
-        pathSegments: segments,
-        ...(parameters && Object.keys(parameters).length ? { query: parameters } : {}),
-        ...(Object.hasOwn(step, 'body') &&
-          (resolveRefs ? { resolveRefs, body: canonicalBody(body, captures) } : { body })),
-      }
-    }
+    case 'api':
+      return apiStep(step, captures)
     case 'check':
       return { ...step, checked: step.checked ?? true }
     case 'download':
@@ -90,10 +90,7 @@ function setupStep({ saveAs: _saveAs, ...step }: ExperimentStep, captures: Map<s
   }
 }
 
-/** Hash the preparation that can affect a selected assertion. */
-export function scenarioSignature(steps: readonly ExperimentStep[], index: number) {
-  const assertion = steps[index - 1]
-  const prior = steps.slice(0, index - 1)
+function lastRelevantCapture(prior: ExperimentStep[], assertion: ExperimentStep | undefined) {
   const live =
     isRecord(assertion?.actual) &&
     assertion.actual.target &&
@@ -102,10 +99,16 @@ export function scenarioSignature(steps: readonly ExperimentStep[], index: numbe
   const refs = [assertion?.actual, assertion?.expected]
     .filter(isReference)
     .map((value) => value.ref)
-  const lastCapture =
-    live || !refs.length
-      ? -1
-      : prior.findLastIndex((step) => step?.saveAs !== undefined && refs.includes(step.saveAs))
+  return live || !refs.length
+    ? -1
+    : prior.findLastIndex((step) => step?.saveAs !== undefined && refs.includes(step.saveAs))
+}
+
+/** Hash the preparation that can affect a selected assertion. */
+export function scenarioSignature(steps: readonly ExperimentStep[], index: number) {
+  const assertion = steps[index - 1]
+  const prior = steps.slice(0, index - 1)
+  const lastCapture = lastRelevantCapture(prior, assertion)
   const captures = new Map<string, number>()
   const setup = []
   for (const step of prior.slice(0, lastCapture < 0 ? prior.length : lastCapture + 1)) {

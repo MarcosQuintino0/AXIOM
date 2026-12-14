@@ -16,6 +16,80 @@ const validPart = (value: unknown): value is string | number =>
   (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) ||
   (typeof value === 'string' && Boolean(value.trim()) && value.length <= 120)
 
+function isLocalPath(url: unknown): url is string {
+  return typeof url === 'string' && /^\/(?!\/)/.test(url) && !/[\\\s#]/.test(url)
+}
+
+function isResponsePath(path: unknown, allowStatus: boolean): path is PropertyPath {
+  return (
+    Array.isArray(path) &&
+    path.length > 0 &&
+    path.length <= 12 &&
+    (path[0] === 'body' || (allowStatus && path[0] === 'status')) &&
+    path.every(validPart)
+  )
+}
+
+function sampleTable(samples: unknown) {
+  check(
+    keys(samples, ['url', 'path', 'cases', 'sideEffectFree']) && samples.sideEffectFree === true,
+    'Confirme que a operação é um cálculo independente sem efeitos colaterais',
+  )
+  const { url, path, cases } = samples
+  check(isLocalPath(url), 'Use um caminho local em samples')
+  check(isResponsePath(path, true), 'Caminho de resposta inválido')
+  check(Array.isArray(cases) && cases.length >= 2 && cases.length <= 20, 'Informe 2 a 20 casos')
+
+  return { url, path, cases }
+}
+
+function sampleBindings(plan: Record<string, unknown>, cases: unknown[]) {
+  const byOperation = new Map<string, number[]>()
+  const riskChecks: RiskCheck[] = []
+  const operations = cases.some((row) => record(row) && Object.hasOwn(row, 'operation'))
+  const risks = cases.some((row) => record(row) && Object.hasOwn(row, 'risk'))
+  check(
+    !operations || plan.operations === undefined,
+    'Defina operações por linha ou no plano, nunca nos dois',
+  )
+  check(
+    !risks || (plan.riskChecks === undefined && plan.probes === undefined),
+    'Defina vínculos de risco por linha ou no plano',
+  )
+
+  return {
+    byOperation: operations ? byOperation : undefined,
+    riskChecks: risks ? riskChecks : undefined,
+  }
+}
+
+function bindSample(
+  row: Record<string, unknown>,
+  bindings: ReturnType<typeof sampleBindings>,
+  position: { step: number; assertion: number },
+  declaredRisks: unknown,
+) {
+  const { byOperation, riskChecks } = bindings
+  if (byOperation) {
+    check(
+      typeof row.operation === 'string' && row.operation.trim(),
+      'Informe operation em todas as linhas',
+    )
+    const steps = byOperation.get(row.operation) ?? []
+    steps.push(position.step)
+    byOperation.set(row.operation, steps)
+  }
+  if (riskChecks) {
+    check(
+      typeof row.risk === 'string' &&
+        Array.isArray(declaredRisks) &&
+        declaredRisks.includes(row.risk),
+      'Informe risk de run.risks em todas as linhas',
+    )
+    riskChecks.push({ risk: row.risk, step: position.assertion })
+  }
+}
+
 /** Compile an explicit sample table or relation into auditable steps. */
 export function expandSamples(input: { samples: unknown } | { relations: unknown }): ExperimentPlan
 export function expandSamples<T>(input: T): T | ExperimentPlan
@@ -27,39 +101,13 @@ export function expandSamples(input: unknown): unknown {
     !Object.hasOwn(plan, 'steps') && !Object.hasOwn(plan, 'replay'),
     'Separe samples de steps e replay',
   )
-  check(
-    keys(samples, ['url', 'path', 'cases', 'sideEffectFree']) && samples.sideEffectFree === true,
-    'Confirme que a operação é um cálculo independente sem efeitos colaterais',
-  )
-  const { url, path, cases } = samples
-  check(
-    typeof url === 'string' && /^\/(?!\/)/.test(url) && !/[\\\s#]/.test(url),
-    'Use um caminho local em samples',
-  )
-  check(
-    Array.isArray(path) &&
-      path.length > 0 &&
-      path.length <= 12 &&
-      (path[0] === 'body' || path[0] === 'status') &&
-      path.every(validPart),
-    'Caminho de resposta inválido',
-  )
-  check(Array.isArray(cases) && cases.length >= 2 && cases.length <= 20, 'Informe 2 a 20 casos')
-  const unique = new Set()
-  const actions: ExperimentStep[] = [],
-    checks: ExperimentStep[] = []
-  const byOperation = new Map<string, number[]>(),
-    riskChecks: RiskCheck[] = []
-  const operations = cases.some((row) => record(row) && Object.hasOwn(row, 'operation'))
-  const risks = cases.some((row) => record(row) && Object.hasOwn(row, 'risk'))
-  check(
-    !operations || plan.operations === undefined,
-    'Defina operações por linha ou no plano, nunca nos dois',
-  )
-  check(
-    !risks || (plan.riskChecks === undefined && plan.probes === undefined),
-    'Defina vínculos de risco por linha ou no plano',
-  )
+
+  const { url, path, cases } = sampleTable(samples)
+  const bindings = sampleBindings(plan, cases)
+  const { riskChecks, byOperation } = bindings
+  const unique = new Set<string>()
+  const actions: ExperimentStep[] = []
+  const checks: ExperimentStep[] = []
   for (const [index, row] of cases.entries()) {
     check(
       keys(row, ['body', 'expected', 'operation', 'risk']) &&
@@ -68,22 +116,8 @@ export function expandSamples(input: unknown): unknown {
       'Cada caso exige body e expected',
     )
     check(literalExpectation(row.expected), 'Informe uma expectativa literal')
-    if (operations) {
-      check(
-        typeof row.operation === 'string' && row.operation.trim(),
-        'Informe operation em todas as linhas',
-      )
-      const steps = byOperation.get(row.operation) ?? []
-      steps.push(index + 1)
-      byOperation.set(row.operation, steps)
-    }
-    if (risks) {
-      check(
-        typeof row.risk === 'string' && Array.isArray(plan.risks) && plan.risks.includes(row.risk),
-        'Informe risk de run.risks em todas as linhas',
-      )
-      riskChecks.push({ risk: row.risk, step: cases.length + index + 1 })
-    }
+
+    bindSample(row, bindings, { step: index + 1, assertion: cases.length + index + 1 }, plan.risks)
     const signature = JSON.stringify(row.body)
     check(signature !== undefined && !unique.has(signature), 'Amostra repetida ou ausente')
     unique.add(signature)
@@ -98,8 +132,8 @@ export function expandSamples(input: unknown): unknown {
   }
   return {
     ...plan,
-    ...(risks ? { riskChecks } : {}),
-    ...(operations
+    ...(riskChecks ? { riskChecks } : {}),
+    ...(byOperation
       ? { operations: Array.from(byOperation, ([name, steps]) => ({ name, steps })) }
       : {}),
     steps: [...actions, ...checks],
@@ -120,6 +154,34 @@ function literalExpectation(value: unknown) {
     return isDeepStrictEqual(value, JSON.parse(JSON.stringify(value)))
   } catch {
     return false
+  }
+}
+
+function transformedExpectation(
+  transform: unknown,
+  controlExpected: unknown,
+  control: { ref: string; path: PropertyPath },
+) {
+  check(
+    keys(transform, ['scale', 'offset']) && Object.keys(transform).length > 0,
+    'Informe scale, offset ou ambos em transform',
+  )
+  const { scale = 1, offset = 0 } = transform
+  check(
+    typeof controlExpected === 'number' &&
+      typeof scale === 'number' &&
+      typeof offset === 'number' &&
+      [controlExpected, scale, offset].every(Number.isFinite) &&
+      literalExpectation(controlExpected),
+    'Transform exige controle, scale e offset numéricos e finitos, com controle preservado no replay',
+  )
+  const expected = controlExpected * scale + offset
+  check(Number.isFinite(expected), 'Resultado de transform deve ser finito')
+  // The control must first match its exact literal. Compiling from that literal
+  // preserves the relation and gives replay the same numeric expectation.
+  return {
+    expected: expected === 0 ? 0 : expected,
+    transform: { control, scale, offset },
   }
 }
 
@@ -148,52 +210,19 @@ function variantAssertion(
     return { ...assertion, expected: row.expected }
   }
 
-  const { transform } = row
-  check(
-    keys(transform, ['scale', 'offset']) && Object.keys(transform).length > 0,
-    'Informe scale, offset ou ambos em transform',
-  )
-  const { scale = 1, offset = 0 } = transform
-  check(
-    typeof controlExpected === 'number' &&
-      typeof scale === 'number' &&
-      typeof offset === 'number' &&
-      [controlExpected, scale, offset].every(Number.isFinite) &&
-      literalExpectation(controlExpected),
-    'Transform exige controle, scale e offset numéricos e finitos, com controle preservado no replay',
-  )
-  const expected = controlExpected * scale + offset
-  check(Number.isFinite(expected), 'Resultado de transform deve ser finito')
-  // The control must first match its exact literal. Compiling from that literal
-  // preserves the relation and gives replay the same numeric expectation.
-  return {
-    ...assertion,
-    expected: expected === 0 ? 0 : expected,
-    transform: { control, scale, offset },
-  }
+  return { ...assertion, ...transformedExpectation(row.transform, controlExpected, control) }
 }
 
-function expandRelations({ relations, ...plan }: Record<string, unknown>): ExperimentPlan {
-  check(
-    !['steps', 'samples', 'replay'].some((k) => Object.hasOwn(plan, k)),
-    'Separe relations de outros planos',
-  )
+function relationTable(relations: unknown) {
   check(
     keys(relations, ['url', 'path', 'sideEffectFree', 'control', 'variants']) &&
       relations.sideEffectFree === true,
     'Relations exige um cálculo independente sem efeitos colaterais',
   )
   const { url, path, control, variants } = relations
+  check(isLocalPath(url), 'Use um caminho local em relations')
   check(
-    typeof url === 'string' && /^\/(?!\/)/.test(url) && !/[\\\s#]/.test(url),
-    'Use um caminho local em relations',
-  )
-  check(
-    Array.isArray(path) &&
-      path.length > 0 &&
-      path.length <= 12 &&
-      path[0] === 'body' &&
-      path.every(validPart),
+    isResponsePath(path, false),
     'Informe o caminho da propriedade observada no corpo da resposta',
   )
   check(
@@ -207,13 +236,23 @@ function expandRelations({ relations, ...plan }: Record<string, unknown>): Exper
     Array.isArray(variants) && variants.length >= 1 && variants.length <= 12,
     'Informe 1 a 12 variantes',
   )
-  const targetUrl = url
-  const bodies = [control.body],
-    steps: ExperimentStep[] = []
+
+  return { url, path, control, variants }
+}
+
+function expandRelations({ relations, ...plan }: Record<string, unknown>): ExperimentPlan {
+  check(
+    !['steps', 'samples', 'replay'].some((k) => Object.hasOwn(plan, k)),
+    'Separe relations de outros planos',
+  )
+
+  const { url, path, control, variants } = relationTable(relations)
+  const bodies = [control.body]
+  const steps: ExperimentStep[] = []
   const value = (ref: string) => ({ ref, path })
   function request(body: unknown, ref: string) {
     steps.push(
-      { action: 'api', method: 'POST', url: targetUrl, body, saveAs: ref },
+      { action: 'api', method: 'POST', url, body, saveAs: ref },
       { action: 'assert', actual: { ref, path: ['status'] }, operator: 'equals', expected: 200 },
     )
   }
