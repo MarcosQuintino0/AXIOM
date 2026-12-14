@@ -1,5 +1,7 @@
 import ts from 'typescript'
 
+import { compareTests, replacementHash, type TestShape } from './integrity-loss.js'
+
 type Files = ReadonlyMap<string, string>
 interface Report {
   errors: string[]
@@ -10,7 +12,7 @@ interface Scope {
   options: Map<string, ts.ObjectLiteralExpression>
   owner?: string
 }
-interface Checks {
+interface Checks extends TestShape {
   count: number
   specific: number
   keys: Set<string>
@@ -131,16 +133,22 @@ function optionFlag(
       const flag = nested && optionFlag(nested, scope, seen)
       if (flag) return flag
     }
-    if (!entry.name) continue
-    const name = propertyName(entry.name)
-    if (!flags.has(name)) continue
-    if (
-      !ts.isPropertyAssignment(entry) ||
-      unwrap(entry.initializer).kind !== ts.SyntaxKind.FalseKeyword
-    )
-      return name
+    const flag = directFlag(entry)
+    if (flag) return flag
   }
   return undefined
+}
+
+function directFlag(entry: ts.ObjectLiteralElementLike) {
+  if (!entry.name) return
+  const name = propertyName(entry.name)
+  if (!flags.has(name)) return
+  if (
+    ts.isPropertyAssignment(entry) &&
+    unwrap(entry.initializer).kind === ts.SyntaxKind.FalseKeyword
+  )
+    return
+  return name
 }
 
 function propertyName(name: ts.PropertyName) {
@@ -167,24 +175,30 @@ function childScope(scope: Scope): Scope {
   return { ...scope, names: new Map(scope.names), options: new Map(scope.options) }
 }
 
-function testScope(
-  scope: Scope,
-  call: ts.CallExpression,
-  callback: ts.ArrowFunction | ts.FunctionExpression,
-) {
-  const local = childScope(scope)
+function registerTest(scope: Scope, call: ts.CallExpression, inventory: Inventory) {
+  const callback = call.arguments.at(-1)
   const title = call.arguments[0]
   const name = title && title !== callback ? printed(title) : '<anonymous>'
-  local.owner = scope.owner ? scope.owner + ' / ' + name : name
+  const owner = scope.owner ? scope.owner + ' / ' + name : name
+  const test = bucket(inventory, owner)
+  test.cases++
+  if (!callback) return
+  if (!ts.isArrowFunction(callback) && !ts.isFunctionExpression(callback)) {
+    test.bodies.push(printed(callback))
+    return
+  }
+  test.bodies.push(printed(callback.body))
+  const local = childScope(scope)
+  local.owner = owner
   const context = callback.parameters[0]?.name
   if (context) bindPattern(context, 'context', local)
-  return local
+  return { body: callback.body, local }
 }
 
 function bucket(inventory: Inventory, owner: string) {
   let entry = inventory.get(owner)
   if (!entry) {
-    entry = { count: 0, specific: 0, keys: new Set() }
+    entry = { count: 0, specific: 0, keys: new Set(), cases: 0, assertions: [], bodies: [] }
     inventory.set(owner, entry)
   }
   return entry
@@ -236,6 +250,16 @@ function assertionKey(method: string, call: ts.CallExpression) {
   return method + ':' + args.map(printed).join(',')
 }
 
+function signature(method: string, call: ts.CallExpression) {
+  const [actual, expected] = call.arguments
+  const asynchronous = method === 'rejects' || method === 'doesNotReject'
+  const errorCheck = asynchronous || method === 'throws' || method === 'doesNotThrow'
+  const message = errorCheck && expected && ts.isStringLiteralLike(expected)
+  const args = [actual, method === 'ok' || message ? undefined : expected]
+  const awaited = asynchronous && ts.isAwaitExpression(call.parent)
+  return JSON.stringify([method, awaited, ...args.map((arg) => arg && printed(unwrap(arg)))])
+}
+
 function registerAssertion(
   call: ts.CallExpression,
   name: string,
@@ -245,6 +269,7 @@ function registerAssertion(
   const method = name === 'assert' ? 'ok' : name.slice('assert.'.length)
   const checks = bucket(inventory, scope.owner ?? '<helper>')
   checks.count++
+  checks.assertions.push(signature(method, call))
   const key = assertionKey(method, call)
   if (key && method !== 'ok' && call.arguments.length >= 2) checks.specific++
   if (key && scope.owner) checks.keys.add(key)
@@ -266,9 +291,9 @@ function scanTests(path: string, text: string, errors: string[]) {
       if (name === 'assert' || name.startsWith('assert.'))
         registerAssertion(node, name, scope, inventory)
       if (name === 'test') {
-        const callback = node.arguments.at(-1)
-        if (callback && (ts.isArrowFunction(callback) || ts.isFunctionExpression(callback))) {
-          visit(callback.body, testScope(scope, node, callback))
+        const test = registerTest(scope, node, inventory)
+        if (test) {
+          visit(test.body, test.local)
           return
         }
       }
@@ -308,24 +333,40 @@ function checkRegression(
   report: Report,
   base: Files | undefined,
   fix: boolean,
-  before: Set<string>,
-  after: Set<string>,
+  keys: { before: Set<string>; after: Set<string> },
 ) {
   if (!base) {
     const messages = fix ? report.errors : report.warnings
     messages.push('No Git base for comparison. Set QA_BASE_SHA to a local base commit.')
-  } else if (fix && ![...after].some((key) => !before.has(key))) {
+  } else if (fix && ![...keys.after].some((key) => !keys.before.has(key))) {
     report.errors.push(
       'Fix requires a regression assertion in tests/**/*.test.ts. Add a check that fails before the fix.',
     )
   }
 }
 
+function addTests(path: string, inventory: Inventory, tree: Map<string, TestShape>) {
+  if (!path.endsWith('.test.ts')) return
+  for (const [owner, checks] of inventory) tree.set(path + ' · ' + owner, checks)
+}
+
+function hasReplacement(prior: Inventory, current: Inventory) {
+  for (const [owner, checks] of current) {
+    if (owner === '<helper>') continue
+    const old = prior.get(owner)
+    for (const key of checks.keys) if (!old?.keys.has(key)) return true
+  }
+  return false
+}
+
 /** Inspect source text without executing fixtures. Use the base test tree for regression checks. */
-export function inspectIntegrity(files: Files, base: Files | undefined, fix: boolean): Report {
+export function inspectIntegrity(files: Files, base: Files | undefined, fix: boolean) {
   const report: Report = { errors: [], warnings: [] }
   const before = new Set<string>()
   const after = new Set<string>()
+  const original = new Map<string, TestShape>()
+  const updated = new Map<string, TestShape>()
+  const replacements: Record<string, string> = {}
   for (const path of new Set([...files.keys(), ...(base?.keys() ?? [])])) {
     const text = files.get(path) ?? ''
     if (/^(src|skills)\//.test(path)) checkScaffold(path, text, report)
@@ -334,10 +375,14 @@ export function inspectIntegrity(files: Files, base: Files | undefined, fix: boo
     const old = base?.get(path)
     if (old === text) continue
     const prior = old === undefined ? new Map<string, Checks>() : scanTests(path, old, [])
+    addTests(path, prior, original)
+    addTests(path, current, updated)
+    if (path.endsWith('.test.ts') && hasReplacement(prior, current))
+      replacements[path] = replacementHash(text)
     compareCounts(path, prior, current, report.warnings)
     collectKeys(path, prior, before)
     collectKeys(path, current, after)
   }
-  checkRegression(report, base, fix, before, after)
-  return report
+  checkRegression(report, base, fix, { before, after })
+  return { ...report, ...compareTests(original, updated), replacements }
 }

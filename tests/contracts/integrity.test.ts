@@ -7,6 +7,7 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { inspectIntegrity, isFix } from '../../scripts/gates/integrity.js'
+import { enforceIntegrity, replacementHash } from '../../scripts/gates/integrity-loss.js'
 import { present, record } from '../support/fixtures.js'
 
 const imports =
@@ -150,4 +151,107 @@ test('the CLI fails on incomplete files and writes a machine-readable report wit
   assert.equal(malformed.status, 1, malformed.stderr)
   assert.match(malformed.stderr, /Invalid QA_BASE_SHA/)
   assert.equal(report().base, null)
+})
+
+function gate(current: Map<string, string>, base = baseline, input: unknown = []) {
+  const report = inspectIntegrity(current, base, false)
+  const reviewed = enforceIntegrity(report, input)
+  return { ...report, reviewed }
+}
+
+test('the gate blocks deletion, generic substitutes and unrelated replacements without removing warnings', () => {
+  const deleted = gate(new Map())
+  assert.equal(deleted.losses.length, 1)
+  assert.equal(deleted.losses[0]?.removedCases, 1)
+  assert.equal(deleted.losses[0]?.removedAssertions.length, 2)
+  assert.match(deleted.errors.join(' '), /order.test.ts.*lost 1/)
+  assert.match(deleted.warnings.join(' '), /2 -> 0/)
+  for (const text of [
+    example('check.ok(price); check.ok(item)'),
+    example('check.equal(price, price);check.ok(item)'),
+    example('check.equal(other,4);check.ok(item)'),
+    example('check.equal(price,4);check.ok(other)'),
+    example('check.equal(price,4)') + "; example('sibling',()=>check.ok(item))",
+  ]) {
+    const report = gate(subject(text))
+    assert.equal(report.errors.length, 1, text)
+    assert.equal(report.losses[0]?.removedAssertions.length, 1, text)
+  }
+  const helper = new Map([['tests/shared.ts', present(baseline.get(path))]])
+  assert.equal(gate(helper).errors.length, 1)
+  const noCheck = subject(example('verifyTotals()'))
+  assert.equal(gate(new Map(), noCheck).losses[0]?.removedCases, 1)
+})
+
+test('the gate tracks repetitions, rejection predicates and explicit awaits', () => {
+  for (const [before, after] of [
+    ['check.ok(price);check.ok(price)', 'check.ok(price)'],
+    ['check.throws(run,/missing/)', 'check.throws(run)'],
+    ['await check.rejects(load(),/error/)', 'check.rejects(load(),/error/)'],
+    ['ctx.assert.ok(a===b)', 'ctx.assert.ok(a)'],
+  ] as const) {
+    const report = gate(subject(example(after)), subject(example(before)))
+    assert.equal(report.losses[0]?.removedAssertions.length, 1, before)
+    assert.equal(report.errors.length, 1)
+  }
+  const repeated = subject(example('check.ok(price)') + "; example('amount',()=>check.ok(price))")
+  const single = subject(example('check.ok(price);check.ok(price)'))
+  assert.equal(gate(single, repeated).losses[0]?.removedCases, 1)
+})
+
+test('a moved and renamed case matches once and a changed message alone preserves the assertion', () => {
+  const moved = new Map([
+    ['tests/integration/new.test.ts', example('check.equal(price,4);check.ok(item)', 'total')],
+  ])
+  const report = gate(moved)
+  assert.deepEqual(report.errors, [])
+  assert.equal(report.moved.length, 1)
+  assert.match(present(report.moved[0]).to, /new.test.ts.*total/)
+  const two = new Map([
+    ...baseline,
+    ['tests/unit/extra.test.ts', present(baseline.get(path))] as const,
+  ])
+  const partial = gate(moved, two)
+  assert.equal(partial.moved.length, 1)
+  assert.equal(partial.errors.length, 1)
+  assert.deepEqual(
+    gate(subject(example("check.ok(item,'item');check.equal(price,4,'price')"))).errors,
+    [],
+  )
+  assert.deepEqual(
+    gate(subject(example('check.equal(price,4);check.ok(item);check.ok(extra)'))).errors,
+    [],
+  )
+})
+
+test('a targeted review requires changed executable coverage and expires when the replacement changes', () => {
+  const text = example('check.deepEqual({price},{price:4});check.ok(item)')
+  const revised = subject(text)
+  const candidate = gate(revised)
+  const review = {
+    id: present(candidate.losses[0]).id,
+    reason: 'Verify the entire invoice response instead of its price alone',
+    reference: '#42',
+    replacement: path,
+    replacementHash: replacementHash(text),
+  }
+  const accepted = gate(revised, baseline, [review])
+  assert.deepEqual(accepted.errors, [])
+  assert.deepEqual(accepted.reviewed, [review])
+  assert.match(accepted.warnings.join(' '), /#42/)
+  assert.equal(replacementHash(text), replacementHash(text.replaceAll('\n', '\r\n')))
+  for (const change of [
+    { id: 'a'.repeat(64) },
+    { reference: '' },
+    { reason: '' },
+    { replacement: 'tests/helper.ts' },
+  ]) {
+    assert.throws(() => gate(revised, baseline, [{ ...review, ...change }]))
+  }
+  assert.throws(() => gate(revised, baseline, [review, review]), /duplicate/)
+  assert.throws(
+    () => gate(subject(text + '\n// changed'), baseline, [review]),
+    /changed replacement/,
+  )
+  assert.throws(() => gate(new Map(), baseline, [review]), /changed replacement/)
 })

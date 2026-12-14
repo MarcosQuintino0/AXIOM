@@ -23,11 +23,11 @@ A execução inicial tem limite de um minuto. O limite de cada mutante inclui 4 
 
 ## Escopo e leitura
 
-| Alvo completo | Comportamento observado | Referência para calibrar |
+| Alvo completo | Comportamento observado | Decisão para esta seleção |
 | --- | --- | --- |
-| [Política de missão](../../src/core/policy.ts) | Pré-condições da execução local, orçamento e valores padrão | 90% no arquivo crítico |
-| [Sinais de formulário](../../src/tools/form-signals.ts) | Contraste, clique, recorte e acesso pelo teclado | 80% |
-| Amostra combinada | Soma dos mutantes mortos dividida pela soma dos gerados | 80% |
+| [Política de missão](../../src/core/policy.ts) | Pré-condições da execução local, orçamento e valores padrão | Exigir pelo menos 90% no arquivo crítico |
+| [Sinais de formulário](../../src/tools/form-signals.ts) | Contraste, clique, recorte e acesso pelo teclado | 80% como indicador individual |
+| Amostra combinada | Soma dos mutantes mortos dividida pela soma dos gerados | Exigir pelo menos 80% no total |
 
 Em `artifacts/mutation/pilot/` e `artifacts/mutation/baseline/`, consulte os três arquivos da rodada.
 
@@ -39,7 +39,46 @@ O [resumo](../../scripts/mutation/summary.ts) divide apenas os mortos por todos 
 
 O executor de comandos avalia o código de saída do processo. Uma falha de infraestrutura também pode provocar saída diferente de zero. Revise a causa das mortes relevantes em `mutation.json`. A análise de cobertura está desligada nesse executor. Um valor zero em `noCoverage` não comprova que cada linha foi exercitada.
 
-As metas servem para calibração. Uma pontuação abaixo delas pede análise e não bloqueia por si só. Falha de execução inicial, alvo ausente ou inesperado, tempo excedido ou estado não classificado interrompem a validação com erro. Não trate um relatório anterior como resultado de uma execução interrompida.
+## Decisão do ensaio periódico
+
+O [ensaio periódico](../../.github/workflows/engineering.yml) usa o modo normal. A
+[decisão do piloto](../../scripts/mutation/calibration.ts) exige que as duas
+metas sejam satisfeitas simultaneamente. Uma queda abaixo de qualquer mínimo
+falha a etapa. O arquivo de sinais de formulário contribui para o total. Sua
+taxa isolada é informativa. A referência com `--baseline` exibe os mesmos
+desvios sem bloquear por pontuação.
+
+Cada comparação usa `100 × mortos ≥ meta × gerados`, antes do arredondamento.
+Por exemplo, 2.708 mortes entre 3.009 mutantes aparecem como 90,00% quando
+arredondadas. A meta crítica exige ao menos 2.709 mortes nessa amostra.
+O log registra as frações, os mínimos e quantas mortes faltaram. Em
+`summary.json`, examine `decision.outcome`, `decision.blocking` e cada item de
+`decision.criteria`. Se um único sobrevivente já for suficiente para perder
+a meta, `coarseSample` sinaliza a baixa resolução daquela amostra.
+
+Falha da execução inicial, alvo ausente ou inesperado, tempo excedido ou estado
+não classificado interrompem a validação em ambos os modos. Quando os dois
+alvos fornecem dados, o resumo é gravado antes de encerrar por pontuação
+insuficiente ou execução incompleta. Se a coleta falhar antes disso, descarte
+qualquer resumo anterior. O fluxo periódico preserva os artefatos mesmo após
+uma falha da etapa.
+
+Na [medição histórica](../../evals/results/mutacao.md), o mínimo foi de 101
+mortes em 126 mutantes no total e 55 em 61 na política. A referência alcançou
+118 e 56. A seleção ampliada alcançou 125 e 61, mantendo o equivalente como
+sobrevivente. A reaplicação das regras aos dois relatórios históricos
+confirmou que ambos atendem aos mínimos. São as mesmas medições originais.
+Os limites deixariam passar a perda das sete mortes adicionais. Por isso,
+compare também os sobreviventes e as alterações nos testes.
+
+O campo `decision.projectEvidence` permanece `insufficient`. Os dois arquivos
+foram selecionados para desenvolvimento e não representam todo o núcleo ou
+todos os módulos. A decisão vale apenas para o piloto. Para verificar o
+cálculo sem rodar o Stryker, execute
+
+```sh
+node --import tsx --test tests/unit/mutation-summary.test.ts tests/unit/mutation-calibration.test.ts
+```
 
 ## Evoluir o ensaio
 

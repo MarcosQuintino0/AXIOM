@@ -1,0 +1,67 @@
+# Preservação das asserções
+
+O comando `npm run lint:integrity` mantém os [avisos de contagem](integridade.md)
+e aplica uma segunda verificação aos arquivos executáveis `tests/**/*.test.ts`.
+O relatório local fica em `artifacts/engineering/integrity.json`. Cada perda
+sem justificativa válida bloqueia a integração, mesmo se outro teste crescer.
+
+## Como interpretar o relatório
+
+| Campo | Leitura |
+| --- | --- |
+| `base` | SHA da comparação. A CI usa a base do PR. |
+| `warnings` | Quedas de contagem no caminho original e justificativas registradas. |
+| `moved` | Origem e destino de grupos movidos ou renomeados com o mesmo corpo e as mesmas verificações. |
+| `losses` | Declarações removidas e assinaturas de asserções que desapareceram em cada grupo, incluindo repetições. |
+| `replacements` | Arquivos executáveis com asserção específica nova no grupo e hash do arquivo inteiro. |
+| `reviewed` | Justificativas aceitas pelo formato e vinculadas às perdas desta comparação. A equivalência funcional exige revisão independente. |
+| `errors` | Bloqueios. Qualquer entrada encerra o comando com código 1. |
+
+O agrupamento considera caminho e título, incluindo suítes. A comparação
+conserva o método, os argumentos relevantes e o uso direto de `await` em
+`rejects` e `doesNotReject`. Reordenar asserções no mesmo teste ou ajustar
+apenas a mensagem de uma igualdade mantém a verificação. Trocar
+`assert.equal(total, 220)` por `assert.ok(total)` permite o valor incorreto
+240 e gera um bloqueio. Trocar 220 por outro valor também exige revisão.
+
+Ao mover um teste, preserve seu corpo e mantenha o destino na suíte.
+Cada grupo novo pode explicar uma única remoção. Um grupo que já existia,
+um arquivo auxiliar ou um destino com menos asserções deixa a perda pendente.
+O aviso de queda de contagem no arquivo antigo permanece para conferência.
+
+## Quando uma mudança é intencional
+
+Primeiro restaure toda verificação perdida por engano. Se a refatoração
+alterou a forma da verificação, mostre como o substituto rejeita o mesmo
+contraexemplo. Para cada perda intencional, inclua no PR uma entrada no arquivo
+`quality/integrity-reviews/<SHA-base>.json`. Use o valor completo de `base`
+no nome do arquivo. O conteúdo é uma lista JSON com estes campos em cada objeto.
+
+| Campo | O que preencher |
+| --- | --- |
+| `id` | Copie o identificador da perda em `losses`. |
+| `reason` | Explique o comportamento preservado e o contraexemplo coberto em pelo menos 20 caracteres. |
+| `reference` | Número de chamado ou PR como `#42`, ou endereço HTTPS da discussão. |
+| `replacement` | Caminho do teste substituto listado em `replacements`. |
+| `replacementHash` | Hash correspondente ao caminho em `replacements`. O cálculo normaliza finais de linha. |
+
+Execute o controle outra vez. Uma mudança no substituto invalida o hash.
+IDs duplicados ou desconhecidos bloqueiam. Uma nova base requer nova análise.
+A justificativa trata somente a perda indicada. Continuam valendo as barreiras
+de testes desativados, rascunhos e regressão obrigatória em correções.
+
+## Limites
+
+A análise sintática pode exigir justificativa até para uma asserção mais
+forte. Também pode deixar passar alterações em dados de entrada, condições de
+execução, auxiliares externos e expressões dinâmicas. Títulos repetidos formam
+um grupo. A ferramenta confere os vínculos da justificativa sem consultar a
+discussão externa. A revisão do PR precisa verificar a equivalência de cobertura.
+
+A [comparação](../../scripts/gates/integrity-loss.ts) é aplicada pelo
+[comando](../../scripts/check-integrity.ts). Para exercer o controle com
+[casos sintéticos](../../tests/contracts/integrity.test.ts), execute na raiz do projeto.
+
+```sh
+node --import tsx --test --test-concurrency=1 tests/contracts/integrity.test.ts
+```
