@@ -239,7 +239,8 @@ export interface DispatchBatch {
     triggered?: string[]
   }[]
   skipped: number[]
-  current?: { index: number; id: string }
+  /** Set reserved only in the same persisted write as the run. Older IDs may be predictions. */
+  current?: { index: number; id: string; reserved?: true }
   finished?: string
 }
 

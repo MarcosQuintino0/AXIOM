@@ -20,6 +20,8 @@ interface QueueItem {
   risk: string
 }
 
+const unavailable = 'Sessão fechada ou orçamento esgotado'
+
 /** Substitute scalar parameters at entire JSON values in a plan template. */
 export function expandMatrix(input: DispatchInput): ExperimentPlan[] {
   check(
@@ -105,8 +107,6 @@ function attemptId(record: DispatchBatch, index: number) {
 }
 
 function reservedRun(ctx: RunContext, id: string, plan: ExperimentPlan) {
-  // Older sessions predicted the next run ID. A different experiment may have
-  // claimed it after a crash, even for the same risk and plan.
   const { runs, jobs, batches } = ctx.state
   const run = runs.find((candidate) => candidate.id === id)
   if (!run?.planHash || run.replayOf) return undefined
@@ -116,25 +116,46 @@ function reservedRun(ctx: RunContext, id: string, plan: ExperimentPlan) {
   return JSON.stringify(saved) === JSON.stringify(plan) ? run : undefined
 }
 
-function reconcileAttempt(ctx: RunContext, record: DispatchBatch, queue: QueueItem[]) {
+function currentPlan(ctx: RunContext, plans: ExperimentPlan[], index: number) {
+  check(Number.isSafeInteger(index) && index > 0, 'Índice de tentativa inválido')
+  const plan = plans[index - 1]
+  const risk = plan?.risks?.[0]
+  check(
+    plan && risk && ctx.state.candidates?.some((candidate) => candidate.id === risk),
+    'Plano inválido',
+  )
+  return { plan, risk }
+}
+
+function reconcileAttempt(ctx: RunContext, record: DispatchBatch, plans: ExperimentPlan[]) {
   if (!record.current) return false
-  const { index, id } = record.current
-  const item = queue.find((item) => item.index === index)
-  check(item, 'Plano inválido')
-  const run = reservedRun(ctx, id, item.plan)
+  const { index, id, reserved } = record.current
+  const { plan, risk } = currentPlan(ctx, plans, index)
+  check(
+    !record.skipped.includes(index) && !record.executed.some((entry) => entry.index === index),
+    'Tentativa inconsistente',
+  )
+  // A legacy prediction can point at an identical standalone plan or another
+  // batch's reservation. Preserve the run separately and never retry the item.
+  const run = reserved === true ? reservedRun(ctx, id, plan) : undefined
   record.executed.push({
     index,
     id: run?.id ?? attemptId(record, index),
     status: run?.status ?? 'interrupted',
-    risk: item.risk,
+    risk,
   })
   delete record.current
   return true
 }
 
-function resumeBatch(ctx: RunContext, record: DispatchBatch, queue: QueueItem[]) {
+function resumeBatch(
+  ctx: RunContext,
+  record: DispatchBatch,
+  plans: ExperimentPlan[],
+  queue: QueueItem[],
+) {
   // Never auto-retry an interrupted item. It may already have affected the product.
-  const reconciled = reconcileAttempt(ctx, record, queue)
+  const reconciled = reconcileAttempt(ctx, record, plans)
   const { skipped } = record
   const pending = queue.filter((item) => skipped.includes(item.index))
   check(reconciled || pending.length, 'Não há itens pendentes')
@@ -143,15 +164,20 @@ function resumeBatch(ctx: RunContext, record: DispatchBatch, queue: QueueItem[])
 }
 
 function prepareBatch(ctx: RunContext, input: DispatchInput) {
+  const reconcileOnly = remaining(ctx).stop
+  check(!ctx.state.closed && (!reconcileOnly || input.resume !== undefined), unavailable)
   const plans = input.template ? expandMatrix(input) : input.plans
   check(Array.isArray(plans) && plans.length > 0 && plans.length <= 30, 'Envie de 1 a 30 planos')
-  const queue = validatedQueue(ctx, plans)
+  // A matching signature proves these plans were validated on admission.
+  // When the budget is spent, do not admit any items to the execution queue.
+  const queue = reconcileOnly ? [] : validatedQueue(ctx, plans)
   const signature = digest(JSON.stringify(plans))
-  const batches = (ctx.state.batches ??= [])
+  const batches = ctx.state.batches ?? []
   const existing = batches.find((batch) => batch.signature === signature)
   if (input.resume !== undefined) {
     check(existing && input.resume === existing.id, 'O lote ou o conteúdo mudou')
-    return resumeBatch(ctx, existing, queue)
+    check(!reconcileOnly || existing.current, unavailable)
+    return resumeBatch(ctx, existing, plans, queue)
   }
   check(
     !existing,
@@ -165,6 +191,7 @@ function prepareBatch(ctx: RunContext, input: DispatchInput) {
     skipped: queue.map((item) => item.index),
   }
   batches.push(record)
+  ctx.state.batches = batches
   return { record, queue }
 }
 
@@ -197,7 +224,6 @@ export async function dispatch(
   input: DispatchInput,
   runner: Parameters<typeof experiment>[2],
 ) {
-  check(!remaining(ctx).stop, 'Sessão fechada ou orçamento esgotado')
   const { record, queue } = prepareBatch(ctx, input)
   const { executed } = record
   ctx.flush()
@@ -208,12 +234,11 @@ export async function dispatch(
       item: { plan, index },
       risk,
     } = next
-    const attempt = { index, id: attemptId(record, index) }
-    record.current = attempt
+    record.current = { index, id: attemptId(record, index) }
     record.skipped = queue.map((item) => item.index)
     ctx.flush()
     const execution = linkReservation(ctx, (id) => {
-      attempt.id = id
+      record.current = { index, id, reserved: true }
     })
     const result = await experiment(execution, plan, runner)
     executed.push({
