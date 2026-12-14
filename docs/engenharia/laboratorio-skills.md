@@ -14,6 +14,8 @@ e limites reais conforme a [governança](../governanca/experimentos.md).
 2. Rode `npm run skills:lab -- prepare`. Entregue somente
    `artifacts/lab/development/tasks.json` a um executor em contexto isolado.
 3. Receba um JSON com `sample`, `version`, `agent`, `model` e `answers`.
+   Com orçamento, inclua também o campo `protocol` de `tasks.json` no objeto
+   principal. Ao mudar de plano, colete novas respostas.
    Cada resposta tem `id` do pedido e `output`. Uma abstenção pode ter
    `output` nulo e conta como contrato inválido. Não elimine o caso.
 4. Rode `npm run skills:lab -- review respostas.json`. Entregue apenas o

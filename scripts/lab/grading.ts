@@ -6,6 +6,7 @@ import type { LabBatch } from './decision.js'
 import type { Exercise } from './exercise.js'
 
 interface ResponseSet {
+  protocol?: string
   sample: string
   version: string
   agent: string
@@ -39,13 +40,17 @@ const reviewSchema = closed({
   model: textValue,
   decisions: { type: 'array', items: row },
 })
-const responseSchema = closed({
-  sample: textValue,
-  version: textValue,
-  agent: textValue,
-  model: textValue,
-  answers: { type: 'array', items: closed({ id: textValue, output: {} }) },
-})
+const responseSchema = closed(
+  {
+    protocol: textValue,
+    sample: textValue,
+    version: textValue,
+    agent: textValue,
+    model: textValue,
+    answers: { type: 'array', items: closed({ id: textValue, output: {} }) },
+  },
+  ['protocol'],
+)
 
 function matchRows<T extends { id: string }>(exercise: Exercise, items: T[]) {
   const indexed = new Map(items.map((item) => [item.id, item]))
@@ -62,6 +67,11 @@ function parseResponses(exercise: Exercise, value: unknown) {
   const response = checked<ResponseSet>(value, responseSchema, 'Responses')
   if (response.sample !== exercise.bundle.sample || response.version !== exercise.bundle.version)
     throw new Error('Stale responses')
+  if (
+    (exercise.participants || response.protocol !== undefined) &&
+    response.protocol !== exercise.bundle.protocol
+  )
+    throw new Error('Response protocol does not match the plan')
   const author = exercise.participants?.[0]
   if (author && (response.agent !== author.agent || response.model !== author.model))
     throw new Error('Unplanned executor or model')

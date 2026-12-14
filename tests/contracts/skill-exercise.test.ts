@@ -93,12 +93,15 @@ test('reserved prompts reject development overlap and use distinct repetition id
   assert.notEqual(reserved.bundle.protocol, revised.bundle.protocol)
   const set = {
     sample: reserved.bundle.sample,
+    protocol: reserved.bundle.protocol,
     version: reserved.bundle.version,
     agent: 'author',
     model: 'A',
     answers: reserved.bundle.tasks.map((task) => ({ id: task.id, output: {} })),
   }
   assert.throws(() => reviewPacket(reserved, { ...set, model: 'B' }), /Unplanned/)
+  assert.throws(() => reviewPacket(revised, set), /protocol/)
+  assert.throws(() => reviewPacket(reserved, { ...set, protocol: undefined }), /protocol/)
   const packet = reviewPacket(reserved, set)
   assert.throws(
     () =>
