@@ -1,5 +1,11 @@
 # Geradores do QA Intelligence
 
+Antes de criar uma ferramenta, consulte o [catálogo](ferramentas.md) com
+`npm run tools -- list --capability reporting` ou outra capacidade pertinente.
+Ao finalizar a implementação, registre os contratos em `quality/tools/` e
+valide com `npm run tools:check` antes de referenciar o ID em uma skill.
+
+
 Os comandos criam rascunhos no checkout de desenvolvimento do QA Intelligence.
 Use a raiz do repositório com as dependências instaladas. Confira o
 [mapa de módulos](arquitetura.md) e procure uma capacidade existente que

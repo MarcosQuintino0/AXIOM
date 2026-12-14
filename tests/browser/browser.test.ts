@@ -105,7 +105,7 @@ test('the assertion window waits for the result without repeating the action and
   assert.equal(result.observations.filter((o) => o.action === 'click').length, 1)
   const samples = field(present(result.observations[2]).value, 'samples')
   assert.ok(typeof samples === 'number' && samples >= 2)
-  assert.equal(result.status, 'failed')
+  assert.equal(result.status, 'failed', JSON.stringify(result.error))
   assert.equal(present(result.error).step, 4)
   assert.equal(present(result.error).actual, 'Done')
   const bad = await runExperiment({
