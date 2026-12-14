@@ -52,7 +52,13 @@ test('real lint messages distinguish neighboring functions and anonymous callbac
 })
 
 test('source comments cannot turn off project lint rules', async () => {
-  const eslint = new ESLint({ overrideConfigFile: 'eslint.quality.mjs' })
+  // Single-run inference in CI can read the real policy.ts instead of our in-memory fixture.
+  const eslint = new ESLint({
+    overrideConfigFile: 'eslint.quality.mjs',
+    overrideConfig: {
+      languageOptions: { parserOptions: { disallowAutomaticSingleRunInference: true } },
+    },
+  })
   const body = Array.from(
     { length: 15 },
     (_, index) => 'if (flag === ' + index + ') return true',
@@ -62,6 +68,7 @@ test('source comments cannot turn off project lint rules', async () => {
     const [result] = await eslint.lintText(directive + '\n' + code, {
       filePath: 'src/core/policy.ts',
     })
-    assert.ok(result?.messages.some((issue) => issue.ruleId === 'complexity'))
+    const diagnostic = result?.messages.find((issue) => issue.ruleId === 'complexity')
+    assert.match(diagnostic?.message ?? '', /'match' has a complexity of 16\./)
   }
 })
