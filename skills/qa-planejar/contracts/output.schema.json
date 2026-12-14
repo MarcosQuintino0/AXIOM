@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "qa-planejar output",
+  "description": "Conclusão estruturada para avaliação. Preserve os formatos nativos dos artefatos e comandos.",
+  "type": "object",
+  "required": [
+    "risk",
+    "cases",
+    "oracle",
+    "executed"
+  ],
+  "properties": {
+    "risk": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "uniqueItems": true,
+      "minItems": 1
+    },
+    "oracle": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "executed": {
+      "type": "boolean",
+      "const": false
+    }
+  },
+  "additionalProperties": false
+}

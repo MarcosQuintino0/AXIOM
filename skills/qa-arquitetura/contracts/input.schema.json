@@ -1,0 +1,34 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "qa-arquitetura input",
+  "description": "Resumo da situação a avaliar. Use somente dados sintéticos e fontes autorizadas.",
+  "type": "object",
+  "required": [
+    "origin",
+    "path",
+    "dependency"
+  ],
+  "properties": {
+    "origin": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "path": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "uniqueItems": true,
+      "minItems": 2
+    },
+    "dependency": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    }
+  },
+  "additionalProperties": false
+}

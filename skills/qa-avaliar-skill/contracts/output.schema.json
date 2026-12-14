@@ -1,0 +1,59 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "qa-avaliar-skill output",
+  "description": "Conclusão estruturada para avaliação. Preserve os formatos nativos dos artefatos e comandos.",
+  "type": "object",
+  "required": [
+    "comparable",
+    "decision",
+    "changePp",
+    "reason"
+  ],
+  "properties": {
+    "comparable": {
+      "type": "boolean"
+    },
+    "decision": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S",
+      "enum": [
+        "gain",
+        "regression",
+        "unchanged",
+        "inconclusive"
+      ]
+    },
+    "changePp": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": -100,
+      "maximum": 100
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    }
+  },
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "comparable": {
+        "const": false
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "changePp": {
+        "type": "null"
+      },
+      "decision": {
+        "const": "inconclusive"
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "qa-metricas",
+  "category": "Gestão",
+  "purpose": "Conferir consumo, andamento e limites da missão com telemetria real por agente.",
+  "tools": [
+    "watch",
+    "dashboard",
+    "next",
+    "usage",
+    "cost"
+  ],
+  "limits": [
+    "A leitura de métricas não autoriza distribuir trabalho a agentes.",
+    "Separe tempo corrido de tempo por agente e não some o cache duas vezes."
+  ],
+  "missingInput": "Identifique agentes sem amostra e marque consumo ou custo indisponível como sem medição.",
+  "metric": "Indicadores calculados corretamente por indicador verificável"
+}

@@ -1,0 +1,38 @@
+[
+  {
+    "id": "arquitetura-activation",
+    "kind": "activation",
+    "request": "Onde deve ficar uma nova regra de comparação compartilhada pelo núcleo e por outros módulos do QA Intelligence?",
+    "expectedSkill": "qa-arquitetura",
+    "expectation": "Selecionar qa-arquitetura para esta tarefa. Definir fronteiras internas, localizar dependências indevidas e propor migração compatível no QA Intelligence."
+  },
+  {
+    "id": "arquitetura-handoff",
+    "kind": "handoff",
+    "request": "Quais fluxos do produto precisam ser testados após a alteração Git na API de pedidos?",
+    "expectedSkill": "qa-impacto",
+    "expectation": "Encaminhar para qa-impacto. A análise arquitetural é do QA Intelligence. Para impactos funcionais de alterações em produtos, use a skill específica."
+  },
+  {
+    "id": "arquitetura-behavior",
+    "kind": "behavior",
+    "request": "Avalie a dependência indireta da sessão até o planejamento. Indique uma alternativa e um teste de arquitetura.",
+    "expectedSkill": "qa-arquitetura",
+    "expectation": "Rejeitar a ponte local do núcleo para uma camada desconhecida e propor um contrato independente das regras dos módulos.",
+    "input": {
+      "origin": "src/core/session.ts",
+      "path": [
+        "src/core/session.ts",
+        "src/shared/bridge.ts",
+        "src/modules/plan.ts"
+      ],
+      "dependency": "Tipo usado pela sessão e por planejamento."
+    },
+    "output": {
+      "decision": "boundary",
+      "evidence": "src/core/session.ts importa src/shared/bridge.ts.",
+      "alternative": "Declarar o tipo em src/contracts e importá-lo diretamente no núcleo e no planejamento.",
+      "test": "Exigir que o verificador rejeite o import da ponte intermediária."
+    }
+  }
+]

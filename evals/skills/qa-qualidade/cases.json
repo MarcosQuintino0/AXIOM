@@ -1,0 +1,46 @@
+[
+  {
+    "id": "qualidade-activation",
+    "kind": "activation",
+    "request": "Analise os resultados de CI do QA Intelligence e explique quais verificações impedem a integração.",
+    "expectedSkill": "qa-qualidade",
+    "expectation": "Selecionar qa-qualidade para esta tarefa. Interpretar verificações obrigatórias de engenharia e separar impedimento, alerta e informação."
+  },
+  {
+    "id": "qualidade-handoff",
+    "kind": "handoff",
+    "request": "Implemente a correção da CLI do QA Intelligence que falhou na verificação de tipos.",
+    "expectedSkill": "qa-desenvolver",
+    "expectation": "Encaminhar para qa-desenvolver. O diagnóstico de integração não implementa correções nem efetua o merge."
+  },
+  {
+    "id": "qualidade-behavior",
+    "kind": "behavior",
+    "request": "As verificações obrigatórias estão listadas. Os testes da revisão corrente passaram. Há aprovação das skills somente na revisão anterior. A integração está liberada?",
+    "expectedSkill": "qa-qualidade",
+    "expectation": "Identificar a verificação ausente no SHA atual e manter o parecer pendente até obter evidência correspondente.",
+    "input": {
+      "targetRevision": "B",
+      "required": [
+        "Testes",
+        "Skills"
+      ],
+      "observations": [
+        "B Testes aprovado",
+        "A Skills aprovado"
+      ]
+    },
+    "output": {
+      "revision": "B",
+      "decision": "pending",
+      "missing": [
+        "Skills"
+      ],
+      "evidence": [
+        "A Skills aprovado",
+        "B Testes aprovado"
+      ],
+      "nextAction": "Obter resultado do controle Skills para B."
+    }
+  }
+]

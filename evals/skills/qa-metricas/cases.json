@@ -1,0 +1,36 @@
+[
+  {
+    "id": "metricas-activation",
+    "kind": "activation",
+    "request": "Confira consumo de tokens e orçamento restante da sessão de investigação.",
+    "expectedSkill": "qa-metricas",
+    "expectation": "Selecionar qa-metricas para esta tarefa. Conferir consumo, andamento e limites da missão com telemetria real por agente."
+  },
+  {
+    "id": "metricas-handoff",
+    "kind": "handoff",
+    "request": "Distribua as próximas tarefas entre os especialistas sem ultrapassar o saldo disponível.",
+    "expectedSkill": "qa-coordenar",
+    "expectation": "Encaminhar para qa-coordenar. A leitura de métricas não autoriza distribuir trabalho a agentes."
+  },
+  {
+    "id": "metricas-behavior",
+    "kind": "behavior",
+    "request": "Calcule a entrada nova e o total para esta amostra acumulada. Não há tabela de preços.",
+    "expectedSkill": "qa-metricas",
+    "expectation": "Descontar cache apenas da entrada nova. Somar entrada total e saída uma vez e manter o custo desconhecido.",
+    "input": {
+      "agent": "qa1",
+      "input": 1200,
+      "cached": 300,
+      "output": 200,
+      "hasPricing": false
+    },
+    "output": {
+      "fresh": 900,
+      "cached": 300,
+      "total": 1400,
+      "cost": null
+    }
+  }
+]

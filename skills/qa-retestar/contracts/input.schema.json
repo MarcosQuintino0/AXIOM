@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "qa-retestar input",
+  "description": "Resumo da situação a avaliar. Use somente dados sintéticos e fontes autorizadas.",
+  "type": "object",
+  "required": [
+    "finding",
+    "baseline",
+    "candidate",
+    "assertion",
+    "baselineObserved",
+    "candidateObserved",
+    "samePreparation"
+  ],
+  "properties": {
+    "finding": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "baseline": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "candidate": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "assertion": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "baselineObserved": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "candidateObserved": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "samePreparation": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

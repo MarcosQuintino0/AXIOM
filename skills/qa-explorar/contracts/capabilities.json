@@ -1,0 +1,18 @@
+{
+  "name": "qa-explorar",
+  "category": "Investigação",
+  "purpose": "Explorar propriedades funcionais por combinações de dados e reduzir uma divergência reproduzível.",
+  "tools": [
+    "mission",
+    "actions",
+    "plan",
+    "explore",
+    "evidence"
+  ],
+  "limits": [
+    "Uma campanha compara propriedades de cenários. A comparação de versões tem protocolo próprio.",
+    "Valide o controle e as precondições antes de atribuir uma divergência ao produto."
+  ],
+  "missingInput": "Registre a regra ou o controle em falta e marque a exploração afetada como inconclusiva.",
+  "metric": "Jornadas relevantes distintas verificadas por jornada elegível"
+}

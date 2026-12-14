@@ -1,0 +1,38 @@
+[
+  {
+    "id": "planejar-activation",
+    "kind": "activation",
+    "request": "Planeje testes para o limite de desconto e indique os casos de fronteira.",
+    "expectedSkill": "qa-planejar",
+    "expectation": "Selecionar qa-planejar para esta tarefa. Organizar uma matriz de casos por risco com controles, fronteiras e resultados verificáveis."
+  },
+  {
+    "id": "planejar-handoff",
+    "kind": "handoff",
+    "request": "Execute no laboratório a investigação do cálculo incorreto do desconto.",
+    "expectedSkill": "qa-investigar",
+    "expectation": "Encaminhar para qa-investigar. O pedido de plano não autoriza a execução da investigação."
+  },
+  {
+    "id": "planejar-behavior",
+    "kind": "behavior",
+    "request": "Monte os casos que distinguem mínimo inclusivo e exclusivo, sem executar nada.",
+    "expectedSkill": "qa-planejar",
+    "expectation": "Propor valores abaixo, no limite e acima, prever os resultados e indicar a hipótese que o limite refuta.",
+    "input": {
+      "criterion": "AC-2 aceita a partir de dez unidades inteiras.",
+      "operation": "Reservar itens",
+      "execute": false
+    },
+    "output": {
+      "risk": "Recusar exatamente dez unidades.",
+      "cases": [
+        "9 unidades devem ser recusadas",
+        "10 unidades devem ser aceitas",
+        "11 unidades devem ser aceitas"
+      ],
+      "oracle": "AC-2",
+      "executed": false
+    }
+  }
+]

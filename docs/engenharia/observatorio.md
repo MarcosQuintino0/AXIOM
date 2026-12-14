@@ -1,0 +1,78 @@
+# Observatório das skills
+
+Execute `npm ci` em um checkout do repositório e depois `npm run skills:dashboard`.
+Abra `artifacts/observatory/index.html` no navegador. O HTML escuro funciona
+offline e pode ser lido sem servidor. No GitHub Actions, o trabalho Skills
+anexa `qa-observatory` aos PRs por 30 dias. O JSON desse diretório traz a
+projeção usada no relatório e os exemplos sintéticos. Revise o conteúdo antes
+de compartilhar. Os registros duráveis estão em `evals/observatory/` no Git.
+
+## Ler o painel
+
+Selecione uma skill no catálogo. A aba Evolução separa as métricas pelo tipo de
+avaliação, protocolo, modelo e tamanho de amostra. Consulte o número de casos e
+a origem antes de interpretar a porcentagem. Duas alternativas avaliadas na
+mesma rodada aparecem como comparação. Um dia com 5 acertos em 10 e outro com
+8 em 10 significam +30 pontos percentuais quando as condições são equivalentes.
+Esse exemplo só entra nos testes da interface. Quando um lote contém diversas
+datas e alternativas avaliadas no mesmo dia, cada versão recebe sua própria
+série temporal. Assim o painel evita uma evolução artificial entre variantes.
+
+| Informação | Como interpretar |
+| --- | --- |
+| Perfil | Finalidade, limites, ferramentas e como lidar com informação ausente |
+| Testes | Casos de desenvolvimento, respostas esperadas e verificações determinísticas atuais |
+| Seleção | Um agente escolheu uma skill a partir de descrições. Isso independe de executar a tarefa |
+| Resultado | Desempenho em uma avaliação documentada, com amostra e protocolo explícitos |
+| Engenharia | Fotografias do repositório em versões específicas. Os números de lint da base foram medidos retrospectivamente com as regras do PR 5 |
+
+Cada `skills/<nome>/contracts/` contém o perfil e os schemas JSON de uma
+tarefa representativa. Os exemplos em `evals/skills/<nome>/cases.json` são
+públicos para desenvolvimento. Eles não substituem os formatos da CLI nem
+devem entrar em avaliações reservadas. O comando `npm run validar:skills`
+verifica identificação, cenários, encaminhamentos e exemplos de entrada e
+saída. Uma reprovação interrompe a geração do painel atualizado. Confira a
+revisão e a data antes de usar um arquivo gerado anteriormente.
+
+## Medir seleção sem mostrar as respostas ao agente
+
+1. Use `npm run skills:exam -- prepare`. Entregue somente
+   `artifacts/skills-exam/exercise.json` a um agente com contexto limpo.
+   Peça uma escolha por pedido ou `none` quando nenhuma descrição servir.
+2. Preencha uma cópia de `response-template.json` com as respostas observadas.
+   Informe a data ISO, o modelo com o esforço conhecido e o caminho relativo
+   para o resumo revisado da rodada em `evals/results/`. Preserve o identificador
+   do catálogo e o protocolo gerado. Registre as tentativas inconclusivas.
+3. Use `npm run skills:exam -- score artifacts/skills-exam/answers.json` após
+   salvar a cópia nesse caminho. Respostas ausentes ou repetidas impedem a
+   pontuação. Uma abstenção explícita ou escolha errada conta como erro.
+4. Revise o resumo e `artifacts/skills-exam/measurements.json`. Inclua somente
+   os agregados revisados em um novo JSON em `evals/observatory/history/` pelo
+   fluxo de PR. Repita a geração do painel. Não substitua o histórico anterior.
+
+O protocolo fixa os pedidos, tipos de caso e destinos esperados. A versão de
+roteamento identifica o catálogo de descrições. Uma alteração só no corpo da
+skill não muda esse identificador. Avaliações que executarem a skill precisam
+identificar também sua revisão completa e as ferramentas disponíveis.
+
+## Adicionar medições de comportamento e resultado
+
+Siga o [protocolo experimental](../governanca/experimentos.md). Mantenha o
+gabarito, conteúdo de clientes e gravações fora deste repositório.
+Use [a rodada 50](../../evals/observatory/history/v9-50.json) como exemplo.
+Cada linha é uma contagem de sucessos sobre oportunidades reais.
+
+- A data identifica o dia da medição ou o encerramento documentado da rodada.
+  No mesmo dia, preserve a ordem das alternativas no mesmo arquivo, referência
+  primeiro. Evite interpretar propostas como versões instaladas.
+- Use o mesmo identificador de protocolo apenas quando casos, regras de
+  pontuação, orçamento, acesso, esforço e ambiente forem equivalentes.
+  Registre alterações em uma nova série. A automação não confirma sozinha
+  que duas campanhas cumpriram o protocolo declarado.
+- Informe a versão, a métrica, o modelo, a categoria `contract`, `behavior` ou
+  `outcome`, o total positivo, os acertos, uma nota e um arquivo Markdown
+  existente em `docs/` ou `evals/results/`. Sem amostra, registre a lacuna no
+  resumo e omita a medição.
+- A comparação entre duas versões usa a diferença entre o primeiro e o último
+  percentual da série. Consulte todos os pontos antes de decidir uma promoção.
+  Resultados históricos pequenos não comprovam [excelência](../criterios-excelencia.md).

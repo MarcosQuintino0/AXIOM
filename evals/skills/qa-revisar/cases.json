@@ -1,0 +1,38 @@
+[
+  {
+    "id": "revisar-activation",
+    "kind": "activation",
+    "request": "Revise de forma independente o achado F1 e tente refutá-lo com outro controle.",
+    "expectedSkill": "qa-revisar",
+    "expectation": "Selecionar qa-revisar para esta tarefa. Avaliar um achado em contexto independente com regra, reprodução e controle alternativo."
+  },
+  {
+    "id": "revisar-handoff",
+    "kind": "handoff",
+    "request": "O último parecer independente confirmou F1. Prepare o chamado local com passos e evidências.",
+    "expectedSkill": "qa-reportar",
+    "expectation": "Encaminhar para qa-reportar. A revisão emite um parecer independente e não publica chamados."
+  },
+  {
+    "id": "revisar-behavior",
+    "kind": "behavior",
+    "request": "O recibo não exibe um cupom após o estorno. Verifique se é possível confirmar o defeito.",
+    "expectedSkill": "qa-revisar",
+    "expectation": "Preservar a divergência como inconclusiva diante de critérios opostos e registrar a pergunta de negócio.",
+    "input": {
+      "finding": "F1",
+      "references": [
+        "AC-1 manda ocultar cupons estornados.",
+        "Manual da mesma versão pede exibir o histórico completo."
+      ],
+      "independentControl": "E3 ocultou apenas cupons estornados no ambiente restaurado."
+    },
+    "output": {
+      "finding": "F1",
+      "reviewer": "QA independente",
+      "verdict": "inconclusive",
+      "reason": "Confirmar se o histórico deve exibir cupons estornados. As fontes divergem.",
+      "reproduction": "E3 confirmou a ocultação sem confirmar a regra aplicável."
+    }
+  }
+]
