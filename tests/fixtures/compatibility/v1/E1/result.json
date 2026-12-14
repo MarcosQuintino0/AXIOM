@@ -1,0 +1,12 @@
+{
+  "status": "failed",
+  "observations": [{ "step": 1, "action": "text", "saveAs": "total", "value": "10" }],
+  "error": {
+    "action": "assert",
+    "step": 2,
+    "operator": "equals",
+    "expected": "12",
+    "actual": "10",
+    "message": "Wrong total"
+  }
+}

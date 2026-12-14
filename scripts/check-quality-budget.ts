@@ -29,7 +29,7 @@ function collect(result: ESLint.LintResult, current: Limits) {
 async function check() {
   const allowed = approvedLimits(process.env.QA_BASE_SHA)
   const current: Limits = {}
-  const results = await eslint.lintFiles(['src', 'scripts', 'tests', 'examples'])
+  const results = await eslint.lintFiles(['src', 'scripts', 'tests', 'examples', 'eslint*.mjs'])
   const findings = results
     .filter((result) => result.messages.length || result.suppressedMessages.length)
     .map((result) => collect(result, current))

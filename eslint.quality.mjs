@@ -26,6 +26,10 @@ export default [
       'no-restricted-syntax': [
         'error',
         {
+          selector: 'CatchClause > BlockStatement[body.length=0]',
+          message: 'Handle the failure explicitly.',
+        },
+        {
           selector: 'FunctionDeclaration > Identifier.params[name=/^[a-z]$/]',
           message: 'Name the parameter after its role.',
         },

@@ -1,0 +1,13 @@
+{
+  "entry": [
+    "eslint.maintenance.mjs",
+    "scripts/engineering/navigation.ts",
+    "src/cli.ts",
+    "src/modules/lifecycle-regression.ts",
+    "src/modules/guide/guide.ts",
+    "scripts/observatory/view/client.ts",
+    "tests/**/*.test.ts",
+    "tests/types/*.contract.ts"
+  ],
+  "project": ["src/**/*.ts","scripts/**/*.ts","tests/**/*.ts","examples/**/*.ts"]
+}
