@@ -15,7 +15,7 @@ export async function repeat(files: string[]) {
     results.set(key, state)
   }
   stream.on('test:pass', (entry) => {
-    if (!entry.file) return
+    if (!entry.file || entry.details.type === 'suite') return
     const file = resolve(entry.file)
     if (entry.line === 1 && entry.column === 1 && resolve(entry.name) === file) return
     missing.delete(file)

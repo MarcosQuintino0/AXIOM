@@ -11,6 +11,10 @@ test('the stability runner cannot count an empty file as a real case', (t) => {
   t.after(() => rmSync(root, { recursive: true, force: true }))
   writeFileSync(join(root, 'empty.mjs'), 'export {}')
   writeFileSync(join(root, 'real.mjs'), "import test from 'node:test';test('actual',()=>{})")
+  writeFileSync(
+    join(root, 'suite.mjs'),
+    "import {describe} from 'node:test';describe('empty suite',()=>{})",
+  )
   const runner = pathToFileURL(join(process.cwd(), 'scripts/stability/runner.ts')).href
   const script = join(root, 'check.mjs')
   writeFileSync(
@@ -23,10 +27,18 @@ test('the stability runner cannot count an empty file as a real case', (t) => {
   delete env.NODE_TEST_CONTEXT
   const child = spawnSync(
     process.execPath,
-    ['--import', 'tsx', script, join(root, 'empty.mjs'), join(root, 'real.mjs')],
+    [
+      '--import',
+      'tsx',
+      script,
+      join(root, 'suite.mjs'),
+      join(root, 'empty.mjs'),
+      join(root, 'real.mjs'),
+    ],
     { encoding: 'utf8', env },
   )
   assert.equal(child.status, 0, child.stderr)
+  assert.match(child.stdout, /suite.mjs \(no test cases\)","disabled"/)
   assert.match(child.stdout, /actual","passed"/)
   assert.match(child.stdout, /empty.mjs \(no test cases\)","disabled"/)
 })
