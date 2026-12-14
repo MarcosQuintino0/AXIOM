@@ -1,0 +1,16 @@
+{
+  "name": "qa-qualidade",
+  "category": "Engenharia",
+  "purpose": "Interpretar verificações obrigatórias de engenharia e separar impedimento, alerta e informação.",
+  "tools": [
+    "npm",
+    "git",
+    "gh"
+  ],
+  "limits": [
+    "O diagnóstico de integração não implementa correções nem efetua o merge.",
+    "Use evidência vinculada ao SHA alvo. Uma verificação obrigatória ausente impede a aprovação."
+  ],
+  "missingInput": "Identifique a revisão e os controles obrigatórios faltantes. Registre a pendência sem presumir sucesso.",
+  "metric": "Bloqueios de integração identificados corretamente por decisão avaliada"
+}

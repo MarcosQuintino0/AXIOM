@@ -93,41 +93,6 @@
     "max-lines-per-function:combinations": 136,
     "complexity:combinations": 34
   },
-  "src/modules/compare-observations.ts": {
-    "complexity:visualOptions": 20,
-    "max-lines-per-function:validateChecks": 74,
-    "max-lines-per-function:validateChecks/<callback#1>": 62,
-    "complexity:validateChecks/<callback#1>": 41,
-    "max-lines-per-function:observed": 55,
-    "complexity:observed": 38,
-    "complexity:fixtureProblems": 14,
-    "max-lines:<file>": 759,
-    "complexity:valueVerdict": 21,
-    "max-lines-per-function:visualReport": 76,
-    "complexity:visualReport": 18,
-    "max-lines-per-function:compareObservations": 83,
-    "complexity:compareObservations/<callback#3>": 17
-  },
-  "src/modules/compare-scope.ts": {
-    "max-lines-per-function:prepareSteps": 68,
-    "max-lines-per-function:seal": 55,
-    "complexity:seal": 14
-  },
-  "src/modules/compare.ts": {
-    "complexity:outputArtifacts": 13,
-    "max-lines-per-function:execute": 70,
-    "max-lines-per-function:compare": 198,
-    "complexity:compare": 29,
-    "max-lines:<file>": 504
-  },
-  "src/modules/coverage.ts": {
-    "max-lines-per-function:addEntries": 124,
-    "complexity:addEntries": 23,
-    "max-lines-per-function:snapshot": 93,
-    "max-lines-per-function:critic": 296,
-    "complexity:critic": 59,
-    "max-lines:<file>": 629
-  },
   "src/modules/dispatch.ts": {
     "max-lines-per-function:dispatch": 108,
     "complexity:dispatch": 17
@@ -140,12 +105,6 @@
     "max-depth:selectWork": 22,
     "max-lines-per-function:summarize": 55,
     "complexity:summarize": 15
-  },
-  "src/modules/exploration-spec.ts": {
-    "max-lines-per-function:compileScenario": 190,
-    "complexity:compileScenario": 52,
-    "max-depth:compileScenario": 4,
-    "complexity:explorationSpec": 17
   },
   "src/modules/exploration.ts": {
     "max-lines-per-function:explore": 111,

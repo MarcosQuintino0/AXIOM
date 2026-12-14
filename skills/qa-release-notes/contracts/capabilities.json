@@ -1,0 +1,15 @@
+{
+  "name": "qa-release-notes",
+  "category": "Gestão",
+  "purpose": "Elaborar um rascunho de notas de versão a partir de mudanças rastreadas e efeitos comprovados.",
+  "tools": [
+    "impact",
+    "release"
+  ],
+  "limits": [
+    "O rascunho local não substitui análise de impacto nem autoriza publicação.",
+    "Correções exigem confirmação independente e reteste aprovado na versão indicada."
+  ],
+  "missingInput": "Registre o intervalo ou efeito faltante e mantenha mudanças sem comprovação fora do texto ao usuário.",
+  "metric": "Afirmações publicáveis sustentadas por evidência por afirmação proposta"
+}

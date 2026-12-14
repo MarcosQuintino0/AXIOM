@@ -1,0 +1,16 @@
+{
+  "name": "qa-automatizar",
+  "category": "Validação",
+  "purpose": "Transformar um defeito confirmado e retestado em um teste permanente com validação nas duas versões.",
+  "tools": [
+    "bug",
+    "retest",
+    "automate"
+  ],
+  "limits": [
+    "A geração de um novo teste exige confirmação e reteste aprovado.",
+    "Grave apenas em qa-regressions no espaço de QA. O teste deve falhar na asserção central da versão original e passar na corrigida."
+  ],
+  "missingInput": "Sem os registros necessários ou as duas versões acessíveis, detalhe o bloqueio antes de promover a automação.",
+  "metric": "Regressões sensíveis ao defeito e estáveis após a correção por teste proposto"
+}

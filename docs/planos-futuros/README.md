@@ -2,7 +2,11 @@
 
 O QA Intelligence deve conseguir atender produtos diferentes, acumular conhecimento confiável sobre cada um e oferecer ferramentas reutilizáveis a qualquer skill. A pergunta que liga essas ideias é simples. **Que informação ou capacidade permitiria ao agente tomar uma decisão melhor?**
 
-Esta pasta registra a conversa de 13/12/2026. As propostas continuam abertas, sem prioridade, cronograma, versão de entrega ou autorização de execução. Os nomes ilustram ideias. O [roadmap vigente](../../ROADMAP.md) e as [regras do projeto](../../AGENTS.md) permanecem como estão.
+Esta pasta registra a conversa de 13/12/2026. As propostas originais ficaram abertas até a priorização posterior. O registro abaixo identifica o escopo autorizado. Os nomes ilustram ideias. O [roadmap vigente](../../ROADMAP.md) e as [regras do projeto](../../AGENTS.md) permanecem como estão.
+
+## Programa de melhoria aprovado em 14/12/2026
+
+O [registro de excelência](excelencia.md) detalha os controles, o painel histórico, as novas skills e as entregas autorizadas. As demais propostas permanecem como referência.
 
 ## Onde encontrar cada ideia
 

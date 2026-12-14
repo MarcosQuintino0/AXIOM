@@ -1,0 +1,15 @@
+{
+  "name": "qa-evoluir",
+  "category": "Engenharia",
+  "purpose": "Diagnosticar lacunas de investigação e avaliar propostas de estratégia com pares independentes.",
+  "tools": [
+    "learn",
+    "evaluate"
+  ],
+  "limits": [
+    "A revisão de estratégia não substitui a medição da ativação de outra skill.",
+    "Separe desenvolvimento e reserva. Preserve casos vazios, custos e perdas. Não promova automaticamente."
+  ],
+  "missingInput": "Sem pares comparáveis, registre evidência insuficiente e a hipótese específica que justificaria nova rodada.",
+  "metric": "Propostas avaliadas com hipótese refutável e decisão sustentada por proposta analisada"
+}

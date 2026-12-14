@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "qa-planejar input",
+  "description": "Resumo da situação a avaliar. Use somente dados sintéticos e fontes autorizadas.",
+  "type": "object",
+  "required": [
+    "criterion",
+    "operation",
+    "execute"
+  ],
+  "properties": {
+    "criterion": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "operation": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "execute": {
+      "type": "boolean",
+      "const": false
+    }
+  },
+  "additionalProperties": false
+}

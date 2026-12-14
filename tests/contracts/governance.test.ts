@@ -12,6 +12,7 @@ const ok = (workflowName: string, name: string) => ({
   conclusion: 'SUCCESS',
 })
 const tests = ok('Qualidade', 'Testes')
+const windows = ok('Qualidade', 'Windows')
 const skills = ok('Contrato das skills', 'Skills')
 const pr = {
   number: 12,
@@ -24,7 +25,7 @@ const pr = {
   mergeable: 'MERGEABLE',
   isDraft: false,
   state: 'OPEN',
-  statusCheckRollup: [tests, skills],
+  statusCheckRollup: [tests, windows, skills],
 }
 
 function mock(changes: object = {}, comparison = 'ahead', second: object = {}) {
@@ -78,11 +79,15 @@ test('rejects another source, main, a draft, pending checks or ambiguous validat
     { reviewDecision: 'CHANGES_REQUESTED' },
     { mergeable: 'CONFLICTING' },
     { statusCheckRollup: [] },
-    { statusCheckRollup: [tests, tests, skills] },
+    { statusCheckRollup: [tests, windows, tests, skills] },
+    { statusCheckRollup: [windows, skills] },
+    { statusCheckRollup: [tests, skills] },
+    { statusCheckRollup: [tests, windows] },
+    { statusCheckRollup: [tests, { ...windows, conclusion: 'FAILURE' }, skills] },
     { statusCheckRollup: [tests] },
-    { statusCheckRollup: [tests, { ...skills, status: 'IN_PROGRESS' }] },
-    { statusCheckRollup: [{ ...tests, conclusion: 'FAILURE' }, skills] },
-    { statusCheckRollup: [tests, skills, { state: 'PENDING' }] },
+    { statusCheckRollup: [tests, windows, { ...skills, status: 'IN_PROGRESS' }] },
+    { statusCheckRollup: [{ ...tests, conclusion: 'FAILURE' }, windows, skills] },
+    { statusCheckRollup: [tests, windows, skills, { state: 'PENDING' }] },
   ]) {
     const { run, merges } = mock(change)
     assert.throws(() => integrate(['12', sha, '--integrar'], run))

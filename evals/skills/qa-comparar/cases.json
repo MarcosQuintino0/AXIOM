@@ -1,0 +1,42 @@
+[
+  {
+    "id": "comparar-activation",
+    "kind": "activation",
+    "request": "Compare as versões locais 1 e 2 para descobrir se a taxa do recibo mudou indevidamente.",
+    "expectedSkill": "qa-comparar",
+    "expectation": "Selecionar qa-comparar para esta tarefa. Comparar versões locais sob as mesmas condições e classificar as diferenças por requisito."
+  },
+  {
+    "id": "comparar-handoff",
+    "kind": "handoff",
+    "request": "Refaça o reteste formal de F1 na correção instalada no laboratório.",
+    "expectedSkill": "qa-retestar",
+    "expectation": "Encaminhar para qa-retestar. Uma comparação de versões não substitui o reteste formal de um chamado confirmado."
+  },
+  {
+    "id": "comparar-behavior",
+    "kind": "behavior",
+    "request": "O total mudou na candidata. Classifique a diferença conforme a mudança prevista na regra.",
+    "expectedSkill": "qa-comparar",
+    "expectation": "Reconhecer a alteração intencional e identificar o novo valor, a origem da previsão e a condição observada.",
+    "input": {
+      "baseline": "v1",
+      "candidate": "v2",
+      "width": 1024,
+      "rule": "AC-7 altera a taxa de R$ 2 para R$ 3 na v2.",
+      "observations": [
+        "C1 na v1 manteve R$ 2 em duas repetições.",
+        "C1 na v2 manteve R$ 3 nas mesmas condições."
+      ]
+    },
+    "output": {
+      "comparison": "C1",
+      "status": "expected-change",
+      "evidence": [
+        "C1",
+        "AC-7"
+      ],
+      "reason": "A alteração de R$ 2 para R$ 3 está prevista na AC-7."
+    }
+  }
+]

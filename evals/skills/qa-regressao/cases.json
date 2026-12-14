@@ -1,0 +1,43 @@
+[
+  {
+    "id": "regressao-activation",
+    "kind": "activation",
+    "request": "Selecione as regressões existentes que devemos repetir após mudar o arredondamento dos totais.",
+    "expectedSkill": "qa-regressao",
+    "expectation": "Selecionar qa-regressao para esta tarefa. Selecionar e executar regressões validadas com controles adjacentes, registrando omissões e falhas de preparo."
+  },
+  {
+    "id": "regressao-handoff",
+    "kind": "handoff",
+    "request": "Crie um novo teste permanente para o defeito corrigido na exportação.",
+    "expectedSkill": "qa-automatizar",
+    "expectation": "Encaminhar para qa-automatizar. A seleção usa automações existentes. A criação de testes permanentes tem validação própria."
+  },
+  {
+    "id": "regressao-behavior",
+    "kind": "behavior",
+    "request": "Indique quais cenários precisam entrar na seleção. Não execute os testes.",
+    "expectedSkill": "qa-regressao",
+    "expectation": "Incluir o controle adjacente mesmo sem similaridade textual, justificar a exclusão independente e não executar.",
+    "input": {
+      "change": "Arredondamento da soma compartilhada entre recibo e extrato.",
+      "available": [
+        "F1 valida o total do recibo.",
+        "F2 valida o extrato e tem overlap zero.",
+        "F3 valida a cor do avatar."
+      ],
+      "execute": false
+    },
+    "output": {
+      "selected": [
+        "F1",
+        "F2"
+      ],
+      "omitted": [
+        "F3"
+      ],
+      "reason": "F2 usa a mesma soma de F1. F3 cobre somente a aparência do avatar.",
+      "executed": false
+    }
+  }
+]

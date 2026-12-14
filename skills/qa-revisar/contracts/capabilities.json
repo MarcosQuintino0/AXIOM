@@ -1,0 +1,15 @@
+{
+  "name": "qa-revisar",
+  "category": "Validação",
+  "purpose": "Avaliar um achado em contexto independente com regra, reprodução e controle alternativo.",
+  "tools": [
+    "handoff",
+    "review"
+  ],
+  "limits": [
+    "A revisão emite um parecer independente e não publica chamados.",
+    "Não use gabarito nem a causa sugerida. O replay original por si só não confirma o achado."
+  ],
+  "missingInput": "Sem regra inequívoca ou instância restaurada, registre a limitação e um parecer inconclusivo.",
+  "metric": "Pareceres corretos por achado submetido à revisão"
+}

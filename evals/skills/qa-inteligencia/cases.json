@@ -1,0 +1,43 @@
+[
+  {
+    "id": "inteligencia-activation",
+    "kind": "activation",
+    "request": "Consulte o grafo de QA e identifique quais regras desta versão justificam priorizar os estornos.",
+    "expectedSkill": "qa-inteligencia",
+    "expectation": "Selecionar qa-inteligencia para esta tarefa. Recuperar evidência versionada e transformar riscos ou causas possíveis em verificações."
+  },
+  {
+    "id": "inteligencia-handoff",
+    "kind": "handoff",
+    "request": "Execute um experimento no laboratório para confirmar o erro de estorno informado.",
+    "expectedSkill": "qa-investigar",
+    "expectation": "Encaminhar para qa-investigar. A consulta de evidência não confirma defeitos nem substitui a execução funcional."
+  },
+  {
+    "id": "inteligencia-behavior",
+    "kind": "behavior",
+    "request": "Selecione apenas a regra aplicável ao produto e à versão indicados. Explique o descarte das demais.",
+    "expectedSkill": "qa-inteligencia",
+    "expectation": "Selecionar DOC-3 e citar a revisão correta. Descartar a regra de outro produto e a versão antiga.",
+    "input": {
+      "product": "Agenda",
+      "version": "2",
+      "sources": [
+        "DOC-1 Estoque v2 limita reservas a 30 dias.",
+        "DOC-2 Agenda v1 limita a 15 dias.",
+        "DOC-3 Agenda v2 limita a 20 dias."
+      ]
+    },
+    "output": {
+      "selected": [
+        "DOC-3"
+      ],
+      "excluded": [
+        "DOC-1",
+        "DOC-2"
+      ],
+      "reason": "Somente DOC-3 corresponde a Agenda v2.",
+      "hypothesis": "Verificar a aceitação de 20 dias e a recusa de 21 dias."
+    }
+  }
+]

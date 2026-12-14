@@ -1,0 +1,16 @@
+{
+  "name": "qa-reportar",
+  "category": "Validação",
+  "purpose": "Preparar um chamado local reprodutível a partir de um achado com parecer independente vigente.",
+  "tools": [
+    "handoff",
+    "review",
+    "bug"
+  ],
+  "limits": [
+    "Somente o parecer independente vigente pode liberar um chamado.",
+    "Preserve dados privados e mantenha o rascunho local. A ficha do guia não substitui o parecer."
+  ],
+  "missingInput": "Identifique o parecer, a versão ou o passo ausente. Mantenha o chamado pendente até recuperar a evidência.",
+  "metric": "Guias reproduzidos de forma independente por guia encaminhado"
+}

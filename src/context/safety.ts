@@ -42,13 +42,17 @@ export function safeRelative(
 
 /** Resolve a declared workspace path without following symbolic links. */
 export async function scopedPath(root: string, relative: string) {
+  if ((await lstat(root)).isSymbolicLink()) throw new Error('symbolic-link')
   if (relative === '.') return root
+  // A Windows temporary directory may use an 8.3 alias while its children use long names.
+  const canonicalRoot = await realpath(root)
   let current = root
-  for (const part of relative.split('/')) {
+  for (const part of relative.split(/[\\/]/)) {
+    if (part === '..') throw new Error('outside-root')
     current = path.join(current, part)
     if ((await lstat(current)).isSymbolicLink()) throw new Error('symbolic-link')
   }
-  const resolved = path.relative(root, await realpath(current))
+  const resolved = path.relative(canonicalRoot, await realpath(current))
   if (resolved === '..' || resolved.startsWith(`..${path.sep}`) || path.isAbsolute(resolved))
     throw new Error('outside-root')
   return current

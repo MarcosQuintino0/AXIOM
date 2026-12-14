@@ -1,0 +1,22 @@
+{
+  "name": "qa-coordenar",
+  "category": "Gestão",
+  "purpose": "Dividir riscos entre especialistas, respeitar dependências e consolidar evidências dentro do orçamento.",
+  "tools": [
+    "orient",
+    "plan",
+    "pulse",
+    "team",
+    "digest",
+    "usage",
+    "replay",
+    "close",
+    "handoff"
+  ],
+  "limits": [
+    "Coordenação distribui responsabilidades e não gera testes permanentes.",
+    "Delegue somente com autorização e envie o contexto mínimo. Preserve o limite compartilhado da equipe."
+  ],
+  "missingInput": "Sem especialistas disponíveis ou sem autorização para delegar, planeje processamento local e registre a limitação.",
+  "metric": "Tarefas úteis sem duplicação por atribuição concluída"
+}
