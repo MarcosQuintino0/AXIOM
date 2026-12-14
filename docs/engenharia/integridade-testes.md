@@ -24,18 +24,19 @@ apenas a mensagem de uma igualdade mant√©m a verifica√ß√£o. Trocar
 `assert.equal(total, 220)` por `assert.ok(total)` permite o valor incorreto
 240 e gera um bloqueio. Trocar 220 por outro valor tamb√©m exige revis√£o.
 
-Adicionar `await` ‡ mesma chamada de `assert.rejects` ou `assert.doesNotReject`
-preserva a verificaÁ„o. Retir·-lo ou alterar o predicado exige revis„o.
-A comparaÁ„o reserva as correspondÍncias exatas antes de considerar melhorias.
-Uma chamada aguardada n„o substitui duas chamadas anteriores.
+Adicionar `await` √† mesma chamada de `assert.rejects` ou `assert.doesNotReject`
+preserva a verifica√ß√£o. Retir√°-lo ou alterar o predicado exige revis√£o.
+A compara√ß√£o reserva as correspond√™ncias exatas antes de considerar melhorias.
+Uma chamada aguardada n√£o substitui duas chamadas anteriores.
 
 O controle resolve o modo de igualdade pelos imports e aliases locais.
 Com `node:assert/strict`, `equal` equivale a `strictEqual`. Trocar apenas o
 import por `node:assert` perde o modo estrito em `equal`, `deepEqual`,
-`notEqual` e `notDeepEqual`. Use os mÈtodos estritos explÌcitos ou mantenha
-o import estrito. A mudanÁa inversa preserva a verificaÁ„o para os mesmos
-operandos. Confira os casos de tipos diferentes na revis„o, especialmente
-nas comparaÁıes negativas.
+`notEqual` e `notDeepEqual`. Use os m√©todos estritos expl√≠citos ou mantenha
+o import estrito. A troca de modo exige revis√£o nos dois sentidos. Por exemplo,
+o modo estrito aceita que o texto `'100'` seja diferente do n√∫mero `100`.
+Al√©m disso, `strictEqual(NaN, NaN)` passa e a compara√ß√£o positiva com coer√ß√£o
+falha. Mudar apenas o alias sem alterar o modo efetivo preserva a assinatura.
 
 Ao mover um teste, preserve seu corpo e mantenha o destino na su√≠te.
 Cada grupo novo pode explicar uma √∫nica remo√ß√£o. Um grupo que j√° existia,

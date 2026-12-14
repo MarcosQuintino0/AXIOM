@@ -151,3 +151,9 @@ test('links to local reports outside the checked page set must have a matching h
   assert.equal(result.issues.length, 1)
   assert.match(result.issues[0] ?? '', /Unknown heading: .*#other/)
 })
+
+test('a Markdown file with mixed encodings cannot silently replace accented characters', (t) => {
+  const dir = workspace(t)
+  writeFileSync(join(dir, 'README.md'), Buffer.from([35, 32, 0xc3, 0x81, 10, 0xe0, 32]))
+  assert.throws(() => checkPages(dir, contracts), /Invalid UTF-8 in .*README.md/)
+})

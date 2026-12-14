@@ -14,6 +14,15 @@ interface Page {
   anchors: Set<string>
 }
 
+function readMarkdown(path: string) {
+  const bytes = readFileSync(path)
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch (cause) {
+    throw new Error('Invalid UTF-8 in ' + path, { cause })
+  }
+}
+
 function headings(tokens: Token[]) {
   const anchors = new Set<string>()
   for (const [index, token] of tokens.entries()) {
@@ -37,7 +46,7 @@ function loadPages(root: string) {
   }).sort()
   const pages = new Map<string, Page>()
   for (const path of files) {
-    const tokens = parser.parse(readFileSync(join(root, path), 'utf8'), {})
+    const tokens = parser.parse(readMarkdown(join(root, path)), {})
     pages.set(resolve(root, path), { path, tokens, anchors: headings(tokens) })
   }
   return pages
@@ -59,8 +68,7 @@ function localPath(root: string, target: string) {
 
 function checkHeading(target: string, anchor: string, href: string, pages: Map<string, Page>) {
   if (!lstatSync(target).isFile()) return 'Not a Markdown file: ' + href
-  const anchors =
-    pages.get(target)?.anchors ?? headings(parser.parse(readFileSync(target, 'utf8'), {}))
+  const anchors = pages.get(target)?.anchors ?? headings(parser.parse(readMarkdown(target), {}))
   if (!anchors.has(anchor)) return 'Unknown heading: ' + href
   return undefined
 }

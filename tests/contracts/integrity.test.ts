@@ -280,7 +280,7 @@ test('adding await to the same rejection check is safe but losing it or changing
   )
 })
 
-test('strict equality cannot become coercive through default, namespace, destructured or named aliases', () => {
+test('changing effective equality mode requires review through default, namespace, destructured or named aliases', () => {
   for (const method of ['equal', 'notEqual', 'deepEqual', 'notDeepEqual']) {
     for (const [binding, body] of [
       ['assert', 'assert.' + method],
@@ -303,7 +303,9 @@ test('strict equality cannot become coercive through default, namespace, destruc
       const legacy = source('node:assert')
       assert.equal(gate(legacy, strict).losses.length, 1, body)
       assert.equal(gate(legacy, strict).errors.length, 1, body)
-      assert.deepEqual(gate(strict, legacy).errors, [], body)
+      assert.equal(gate(strict, legacy).losses.length, 1, body)
+      assert.equal(gate(strict, legacy).errors.length, 1, body)
+      assert.ok(Object.keys(gate(strict, legacy).replacements).length > 0, body)
     }
   }
 })
