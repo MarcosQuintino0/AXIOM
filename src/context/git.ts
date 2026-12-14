@@ -240,6 +240,102 @@ function parseHunks(patch: string): PatchHunk[] {
   return hunks
 }
 
+interface GitReport {
+  changes: FileChange[]
+  provenance: RepositoryEvidence[]
+  gaps: EvidenceGap[]
+  relevance: Relevance
+}
+
+interface RevisionPair extends RepositoryEvidence {
+  directory: string
+}
+
+const diffOptions: [GitCommand, ...string[]] = [
+  'diff',
+  '--no-ext-diff',
+  '--no-textconv',
+  '--no-renames',
+  '--no-color',
+  '--ignore-submodules=all',
+]
+
+async function readPatch(
+  pair: RevisionPair,
+  entry: { file: string; status: string },
+  gaps: EvidenceGap[],
+) {
+  const { file, status } = entry
+  const { path: relative, directory, base, head, repository: label } = pair
+  const source = relative === '.' ? file : `${relative}/${file}`
+  const change: FileChange = {
+    repository: label,
+    source,
+    layer: area(label, file),
+    status,
+    hunks: [],
+  }
+  try {
+    const patch = await runGit(
+      directory,
+      [...diffOptions, '--no-function-context', '--unified=2', base, head, '--', file],
+      128 * 1024,
+    )
+    change.hunks = parseHunks(patch)
+    if (patch.includes('Binary files ')) gaps.push({ code: 'binary-change', source })
+    if ((patch.match(/^@@ /gm)?.length ?? 0) > change.hunks.length || /^.{401}/m.test(patch)) {
+      gaps.push({ code: 'git-hunks-clipped', source })
+    }
+  } catch {
+    gaps.push({ code: 'git-patch-unavailable', source })
+  }
+  return change
+}
+
+async function inspectRepository(root: string, repo: RepositorySpec, report: GitReport) {
+  const { changes, gaps, relevance, provenance } = report
+  const relative = safeRelative(repo?.path, { dot: true })
+  if (!repo || !relative || !validRef(repo.base) || !validRef(repo.head)) {
+    gaps.push({ code: 'invalid-git-scope' })
+    return
+  }
+  const label = safeLabel(repo.name, 80) || relative
+  try {
+    const directory = await verifyGitDirectory(root, relative)
+    const [base, head] = await Promise.all([
+      resolveRef(directory, repo.base),
+      resolveRef(directory, repo.head),
+    ])
+    const raw = await runGit(directory, [
+      ...diffOptions,
+      '--raw',
+      '--diff-filter=AMDT',
+      '-z',
+      base,
+      head,
+      '--',
+    ])
+    const { files, excluded } = rawFiles(raw)
+    if (excluded) gaps.push({ code: 'git-paths-omitted', source: label })
+    if (files.length > 20) gaps.push({ code: 'git-change-limit', source: label })
+    const selected = files
+      .sort((left, right) => relevance(right.file) - relevance(left.file))
+      .slice(0, 20)
+
+    const evidence = { repository: label, path: relative, base, head }
+    provenance.push(evidence)
+    const pair = { ...evidence, directory }
+    for (let index = 0; index < selected.length; index += 4) {
+      const batch = await Promise.all(
+        selected.slice(index, index + 4).map((entry) => readPatch(pair, entry, gaps)),
+      )
+      changes.push(...batch)
+    }
+  } catch {
+    gaps.push({ code: 'git-unavailable', source: label })
+  }
+}
+
 /** Read bounded diffs from the declared Git references. */
 export async function gitEvidence(
   root: string,
@@ -252,80 +348,9 @@ export async function gitEvidence(
   if (!repositories || !Array.isArray(repositories)) return { changes, provenance }
   if (repositories.length > 4) gaps.push({ code: 'repository-limit' })
   const scoped: readonly RepositorySpec[] = repositories.slice(0, 4)
-  for (const repo of scoped) {
-    const relative = safeRelative(repo?.path, { dot: true })
-    if (!repo || !relative || !validRef(repo.base) || !validRef(repo.head)) {
-      gaps.push({ code: 'invalid-git-scope' })
-      continue
-    }
-    const label = safeLabel(repo.name, 80) || relative
-    try {
-      const directory = await verifyGitDirectory(root, relative)
-      const [base, head] = await Promise.all([
-        resolveRef(directory, repo.base),
-        resolveRef(directory, repo.head),
-      ])
-      const options: [GitCommand, ...string[]] = [
-        'diff',
-        '--no-ext-diff',
-        '--no-textconv',
-        '--no-renames',
-        '--no-color',
-        '--ignore-submodules=all',
-      ]
-      const raw = await runGit(directory, [
-        ...options,
-        '--raw',
-        '--diff-filter=AMDT',
-        '-z',
-        base,
-        head,
-        '--',
-      ])
-      const { files, excluded } = rawFiles(raw)
-      if (excluded) gaps.push({ code: 'git-paths-omitted', source: label })
-      if (files.length > 20) gaps.push({ code: 'git-change-limit', source: label })
-      const selected = files
-        .sort((left, right) => relevance(right.file) - relevance(left.file))
-        .slice(0, 20)
-      provenance.push({ repository: label, path: relative, base, head })
-      for (let index = 0; index < selected.length; index += 4) {
-        const batch = await Promise.all(
-          selected.slice(index, index + 4).map(async ({ file, status }) => {
-            const source = relative === '.' ? file : `${relative}/${file}`
-            const change: FileChange = {
-              repository: label,
-              source,
-              layer: area(label, file),
-              status,
-              hunks: [],
-            }
-            try {
-              const patch = await runGit(
-                directory,
-                [...options, '--no-function-context', '--unified=2', base, head, '--', file],
-                128 * 1024,
-              )
-              change.hunks = parseHunks(patch)
-              if (patch.includes('Binary files ')) gaps.push({ code: 'binary-change', source })
-              if (
-                (patch.match(/^@@ /gm)?.length ?? 0) > change.hunks.length ||
-                /^.{401}/m.test(patch)
-              ) {
-                gaps.push({ code: 'git-hunks-clipped', source })
-              }
-            } catch {
-              gaps.push({ code: 'git-patch-unavailable', source })
-            }
-            return change
-          }),
-        )
-        changes.push(...batch)
-      }
-    } catch {
-      gaps.push({ code: 'git-unavailable', source: label })
-    }
-  }
+
+  const report = { changes, provenance, gaps, relevance }
+  for (const repo of scoped) await inspectRepository(root, repo, report)
   return { changes, provenance }
 }
 

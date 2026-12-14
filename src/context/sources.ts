@@ -33,6 +33,11 @@ interface Tokenization {
   writeFailed?: boolean
 }
 
+const maxSources = 80
+const maxCandidates = 4096
+const linesPerWindow = 6
+const maxWindows = 3
+const maxExcerptLine = 360
 const maxFile = 256 * 1024
 const maxCacheEntry = 1024 * 1024
 const commonWords = new Set(
@@ -81,6 +86,38 @@ async function prepareCache(root: string, cacheDir: unknown) {
   return relative
 }
 
+function validTokens(tokens: unknown): tokens is string[] {
+  return (
+    Array.isArray(tokens) &&
+    tokens.length <= 40 &&
+    tokens.every(
+      (token: unknown) => typeof token === 'string' && /^[\p{L}\p{N}]{2,46}$/u.test(token),
+    )
+  )
+}
+
+async function cachedTokens(root: string, relative: string, hash: string, lineCount: number) {
+  try {
+    const cached: unknown = JSON.parse(
+      await boundedText(await scopedPath(root, relative), maxCacheEntry),
+    )
+    if (
+      typeof cached === 'object' &&
+      cached !== null &&
+      'hash' in cached &&
+      cached.hash === hash &&
+      'tokens' in cached &&
+      Array.isArray(cached.tokens) &&
+      cached.tokens.length === lineCount &&
+      cached.tokens.every(validTokens)
+    )
+      return cached.tokens
+  } catch {
+    // A missing or damaged cache entry can be regenerated from the source.
+  }
+  return undefined
+}
+
 async function tokenize(
   root: string,
   cache: string | undefined,
@@ -88,33 +125,10 @@ async function tokenize(
   hash: string,
 ): Promise<Tokenization> {
   const relative = `${cache}/v1-${hash}.json`
+
   if (cache) {
-    try {
-      const cached: unknown = JSON.parse(
-        await boundedText(await scopedPath(root, relative), maxCacheEntry),
-      )
-      if (
-        typeof cached === 'object' &&
-        cached !== null &&
-        'hash' in cached &&
-        cached.hash === hash &&
-        'tokens' in cached &&
-        Array.isArray(cached.tokens) &&
-        cached.tokens.length === lines.length &&
-        cached.tokens.every(
-          (tokens: unknown): tokens is string[] =>
-            Array.isArray(tokens) &&
-            tokens.length <= 40 &&
-            tokens.every(
-              (token) => typeof token === 'string' && /^[\p{L}\p{N}]{2,46}$/u.test(token),
-            ),
-        )
-      ) {
-        return { tokens: cached.tokens, hit: true }
-      }
-    } catch {
-      // A missing or damaged cache entry can be regenerated from the source.
-    }
+    const cached = await cachedTokens(root, relative, hash, lines.length)
+    if (cached) return { tokens: cached, hit: true }
   }
   const tokens = lines.map((line) => [...new Set(words(line.slice(0, 1000)))].slice(0, 40))
   if (cache) {
@@ -134,44 +148,46 @@ async function tokenize(
   return { tokens, hit: false }
 }
 
-/** Rank declared source paths and collect bounded, redacted excerpts. */
-export async function sourceEvidence(
-  root: string,
+async function openCache(root: string, cacheDir: unknown, gaps: EvidenceGap[]) {
+  if (cacheDir == null) return undefined
+  try {
+    return await prepareCache(root, cacheDir)
+  } catch {
+    gaps.push({ code: 'cache-unavailable' })
+    return undefined
+  }
+}
+
+function rankedPaths(values: readonly unknown[], terms: ReadonlySet<string>, selected: number) {
+  // Rank names, not contents, before applying the I/O budget. A relevant
+  // module may be declared after a large set of unrelated translations.
+  const declared: unknown[] = values.slice(0, maxCandidates)
+  const weighted = declared.map((requested) => {
+    const file = safeRelative(requested)
+    const matches = file ? new Set(words(file).filter((term) => terms.has(term))) : new Set()
+    return { requested, score: matches.size }
+  })
+  if (selected + declared.length > maxSources)
+    weighted.sort((first, second) => second.score - first.score)
+
+  return weighted.slice(0, maxSources)
+}
+
+function declaredCandidates(
   mission: MissionSources,
   terms: ReadonlySet<string>,
-  cacheDir: unknown,
+  cache: string | undefined,
   gaps: EvidenceGap[],
 ) {
-  const excerpts: (SourceExcerpt & { score: number })[] = []
-  const provenance: SourceProvenance[] = []
   const candidates = new Map<string, SourceKind>()
-  const cacheInfo: SourceCacheStats = { hits: 0, misses: 0 }
-  let cache
-  if (cacheDir != null) {
-    try {
-      cache = await prepareCache(root, cacheDir)
-    } catch {
-      gaps.push({ code: 'cache-unavailable' })
-    }
-  }
   for (const [field, kind] of [
     ['documents', 'document'],
     ['sources', 'source'],
   ] as const) {
     const values = mission[field]
     if (!values || !Array.isArray(values)) continue
-    if (values.length > 80) gaps.push({ code: 'source-limit' })
-    // Rank names, not contents, before applying the I/O budget. A relevant
-    // module may be declared after a large set of unrelated translations.
-    const declared: unknown[] = values.slice(0, 4096)
-    const weighted = declared.map((requested) => {
-      const file = safeRelative(requested)
-      const matches = file ? new Set(words(file).filter((term) => terms.has(term))) : new Set()
-      return { requested, score: matches.size }
-    })
-    if (declared.length > 80 || candidates.size + declared.length > 80)
-      weighted.sort((a, b) => b.score - a.score)
-    for (const { requested } of weighted.slice(0, 80)) {
+    if (values.length > maxSources) gaps.push({ code: 'source-limit' })
+    for (const { requested } of rankedPaths(values, terms, candidates.size)) {
       const source = safeRelative(requested)
       if (!source || (cache && source.startsWith(`${cache}/`))) {
         gaps.push({ code: 'source-path-omitted' })
@@ -180,48 +196,98 @@ export async function sourceEvidence(
       if (!candidates.has(source)) candidates.set(source, isTest(source) ? 'test' : kind)
     }
   }
-  if (candidates.size > 80) gaps.push({ code: 'source-limit' })
-  for (const [source, kind] of [...candidates].slice(0, 80)) {
-    try {
-      const raw = await boundedText(await scopedPath(root, source), maxFile)
-      const content = redact(raw).replace(/\r\n?/g, '\n')
-      const hash = createHash('sha256').update(content).digest('hex')
-      const lines = content.split('\n')
-      if (lines.at(-1) === '') lines.pop()
-      const { tokens, hit, writeFailed } = await tokenize(root, cache, lines, hash)
-      if (cache) cacheInfo[hit ? 'hits' : 'misses']++
-      if (writeFailed && !gaps.some((gap) => gap.code === 'cache-write-unavailable'))
-        gaps.push({ code: 'cache-write-unavailable' })
-      provenance.push({ source, kind, sha256: hash })
-      const pathScore = words(source).filter((term) => terms.has(term)).length * 2
-      const windows = []
-      for (let offset = 0; offset < lines.length; offset += 6) {
-        const slice = lines.slice(offset, offset + 6)
-        if (!slice.some((line) => line.trim())) continue
-        const matches = new Set(
-          tokens
-            .slice(offset, offset + 6)
-            .flat()
-            .filter((term) => terms.has(term)),
-        )
-        const score = matches.size * 4 + pathScore + (kind === 'document' ? 1 : 0)
-        if (offset === 0 || matches.size)
-          windows.push({
-            source,
-            kind,
-            startLine: offset + 1,
-            endLine: offset + slice.length,
-            text: slice.map((line) => line.slice(0, 360)).join('\n'),
-            score,
-          })
-      }
-      windows.sort((left, right) => right.score - left.score)
-      excerpts.push(...windows.slice(0, 3))
-      if (windows.length > 3 || lines.some((line) => line.length > 360))
-        gaps.push({ code: 'source-excerpts-clipped', source })
-    } catch {
-      gaps.push({ code: 'source-unavailable', source })
-    }
+  if (candidates.size > maxSources) gaps.push({ code: 'source-limit' })
+
+  return [...candidates].slice(0, maxSources)
+}
+
+type RankedExcerpt = SourceExcerpt & { score: number }
+interface DocumentTokens {
+  source: string
+  kind: SourceKind
+  lines: string[]
+  tokens: string[][]
+}
+
+function rankedWindows(
+  { source, kind, lines, tokens }: DocumentTokens,
+  terms: ReadonlySet<string>,
+) {
+  const pathScore = words(source).filter((term) => terms.has(term)).length * 2
+  const windows = []
+  for (let offset = 0; offset < lines.length; offset += linesPerWindow) {
+    const slice = lines.slice(offset, offset + linesPerWindow)
+    if (!slice.some((line) => line.trim())) continue
+    const matches = new Set(
+      tokens
+        .slice(offset, offset + linesPerWindow)
+        .flat()
+        .filter((term) => terms.has(term)),
+    )
+    const score = matches.size * 4 + pathScore + (kind === 'document' ? 1 : 0)
+    if (offset === 0 || matches.size)
+      windows.push({
+        source,
+        kind,
+        startLine: offset + 1,
+        endLine: offset + slice.length,
+        text: slice.map((line) => line.slice(0, maxExcerptLine)).join('\n'),
+        score,
+      })
+  }
+  windows.sort((left, right) => right.score - left.score)
+
+  return windows
+}
+
+interface SourceRequest {
+  root: string
+  terms: ReadonlySet<string>
+  cache: string | undefined
+  gaps: EvidenceGap[]
+  cacheInfo: SourceCacheStats
+  provenance: SourceProvenance[]
+  excerpts: RankedExcerpt[]
+}
+
+async function collectSource(source: string, kind: SourceKind, request: SourceRequest) {
+  const { root, cache, terms, gaps, cacheInfo, provenance, excerpts } = request
+  try {
+    const raw = await boundedText(await scopedPath(root, source), maxFile)
+    const content = redact(raw).replace(/\r\n?/g, '\n')
+    const hash = createHash('sha256').update(content).digest('hex')
+    const lines = content.split('\n')
+    if (lines.at(-1) === '') lines.pop()
+    const { tokens, hit, writeFailed } = await tokenize(root, cache, lines, hash)
+    if (cache) cacheInfo[hit ? 'hits' : 'misses']++
+    if (writeFailed && !gaps.some((gap) => gap.code === 'cache-write-unavailable'))
+      gaps.push({ code: 'cache-write-unavailable' })
+    provenance.push({ source, kind, sha256: hash })
+
+    const windows = rankedWindows({ source, kind, lines, tokens }, terms)
+    excerpts.push(...windows.slice(0, maxWindows))
+    if (windows.length > maxWindows || lines.some((line) => line.length > maxExcerptLine))
+      gaps.push({ code: 'source-excerpts-clipped', source })
+  } catch {
+    gaps.push({ code: 'source-unavailable', source })
+  }
+}
+
+/** Rank declared source paths and collect bounded, redacted excerpts. */
+export async function sourceEvidence(
+  root: string,
+  mission: MissionSources,
+  terms: ReadonlySet<string>,
+  cacheDir: unknown,
+  gaps: EvidenceGap[],
+) {
+  const excerpts: RankedExcerpt[] = []
+  const provenance: SourceProvenance[] = []
+  const cacheInfo: SourceCacheStats = { hits: 0, misses: 0 }
+  const cache = await openCache(root, cacheDir, gaps)
+  const request = { root, cache, terms, gaps, cacheInfo, provenance, excerpts }
+  for (const [source, kind] of declaredCandidates(mission, terms, cache, gaps)) {
+    await collectSource(source, kind, request)
   }
   excerpts.sort((left, right) => right.score - left.score)
   return { excerpts, provenance, cacheInfo }
