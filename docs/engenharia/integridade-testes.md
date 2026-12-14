@@ -35,8 +35,8 @@ import por `node:assert` perde o modo estrito em `equal`, `deepEqual`,
 `notEqual` e `notDeepEqual`. Use os métodos estritos explícitos ou mantenha
 o import estrito. A troca de modo exige revisão nos dois sentidos. Por exemplo,
 o modo estrito aceita que o texto `'100'` seja diferente do número `100`.
-Além disso, `strictEqual(NaN, NaN)` passa e a comparação positiva com coerção
-falha. Mudar apenas o alias sem alterar o modo efetivo preserva a assinatura.
+No modo legado, `equal(-0, 0)` passa. Já `strictEqual(-0, 0)` falha.
+Mudar apenas o alias sem alterar o modo efetivo preserva a assinatura.
 
 Ao mover um teste, preserve seu corpo e mantenha o destino na suíte.
 Cada grupo novo pode explicar uma única remoção. Um grupo que já existia,

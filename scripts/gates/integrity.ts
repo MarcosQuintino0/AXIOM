@@ -276,7 +276,7 @@ function signature(method: string, call: ts.CallExpression) {
   const awaited = asynchronous && ts.isAwaitExpression(call.parent)
   const operands = args.map((arg) => arg && printed(unwrap(arg)))
   const key = JSON.stringify([method, awaited, ...operands])
-  // Comparing with coercion and comparing with Object.is are not interchangeable, even for NaN.
+  // Comparing with coercion and comparing with Object.is are not interchangeable, even for signed zero.
   const upgrade = asynchronous && !awaited ? JSON.stringify([method, true, ...operands]) : undefined
   return { key, upgrade }
 }
