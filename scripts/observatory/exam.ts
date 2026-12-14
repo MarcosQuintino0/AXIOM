@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { digest } from '../../src/core/shared/hash.js'
+import { selectionGoals } from '../lab/comparison/metrics.js'
 import type { Measurement, SkillCase, SkillDetail } from './types.js'
 import { checked, closed, textValue } from './validation.js'
 
@@ -64,6 +65,8 @@ export function routingExam(root: string, skills: SkillDetail[]) {
   return { protocol, version, catalog, tasks }
 }
 
+const selectionLabels = { activation: 'Ativação correta', handoff: 'Encaminhamento correto' }
+
 function grade(entries: Trial[], answers: Map<string, string>, response: Response): Measurement {
   const first = entries[0]
   if (!first) throw new Error('A routing cohort cannot be empty')
@@ -78,7 +81,7 @@ function grade(entries: Trial[], answers: Map<string, string>, response: Respons
     protocol,
     skill: first.skill,
     kind: 'behavior',
-    metric: activation ? 'Ativação correta' : 'Encaminhamento correto',
+    metric: activation ? selectionLabels.activation : selectionLabels.handoff,
     passed,
     total: entries.length,
     note: 'Seleção pelo catálogo em casos de desenvolvimento. A amostra não mede execução da skill.',
@@ -101,4 +104,53 @@ export function scoreRouting(root: string, skills: SkillDetail[], value: unknown
   }
   const groups = Map.groupBy(trials(skills), ({ skill, item }) => skill + '/' + item.kind)
   return Array.from(groups.values(), (group) => grade(group, answers, response))
+}
+
+function routingControls(skill: string, measurements: Measurement[]) {
+  const positive = measurements.find(
+    (row) => row.skill === skill && row.metric === selectionLabels.activation,
+  )
+  const negative = measurements.find(
+    (row) => row.skill === skill && row.metric === selectionLabels.handoff,
+  )
+  const activation = { count: positive?.passed ?? 0, total: positive?.total ?? 0 }
+  const incorrectSelection = {
+    count: negative ? negative.total - negative.passed : 0,
+    total: negative?.total ?? 0,
+  }
+  return {
+    skill,
+    activation,
+    incorrectSelection,
+    goals: selectionGoals(activation, incorrectSelection),
+  }
+}
+
+/** Evaluate selection separately. A correct destination says nothing about task execution. */
+export function assessRouting(root: string, skills: SkillDetail[], value: unknown) {
+  const measurements = scoreRouting(root, skills, value)
+  const first = measurements[0]
+  if (!first) throw new Error('No selection measurements')
+  const bySkill = skills.map((skill) => routingControls(skill.name, measurements))
+  const controls = bySkill.flatMap((row) => Object.values(row.goals))
+  const eligibility = controls.includes(false)
+    ? 'blocked'
+    : controls.includes(null)
+      ? 'insufficient'
+      : 'development-only'
+  const { protocol, version, model, date, source } = first
+  const assessment = {
+    scope: 'selection',
+    stage: 'development',
+    certified: false,
+    discovery: 'not-assessed',
+    protocol,
+    version,
+    model,
+    date,
+    source,
+    bySkill,
+    eligibility,
+  } as const
+  return { measurements, assessment }
 }

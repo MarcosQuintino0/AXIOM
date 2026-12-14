@@ -253,3 +253,43 @@ test('malformed observations never coerce values or expose unreviewed fields', (
   Object.assign(extra.observations[0] ?? {}, { rawText: 'do not publish' })
   assert.throws(() => evaluateBatch(extra), /additional properties/)
 })
+
+test('only an explicit directed protocol may omit selection controls in a reserved assessment', () => {
+  const critical = target('assigned', { critical: true })
+  const planned = 'behavior-v1 / ' + 'a'.repeat(64) + ' / reviewer synthetic'
+  const batch = sample([critical], { stage: 'holdout', protocol: planned })
+  const assessment = evaluateBatch(batch)
+  assert.equal(assessment.scope, 'behavior')
+  assert.equal(assessment.eligibility, 'review-only')
+  assert.equal(assessment.overall.goals.activation, null)
+  assert.equal(assessment.overall.goals.incorrectSelection, null)
+  assert.equal(assessment.certified, false)
+  assert.equal(assessment.discovery, 'not-assessed')
+  for (const protocol of [
+    'unknown',
+    'behavior-v1',
+    'behavior-v1 / reviewer synthetic',
+    'behavior-v1 / short / reviewer synthetic',
+  ]) {
+    const conservative = evaluateBatch({ ...batch, protocol })
+    assert.equal(conservative.scope, 'combined')
+    assert.equal(conservative.eligibility, 'insufficient')
+  }
+  const mixed = sample([critical, target('activation', { kind: 'activation' })], {
+    stage: 'holdout',
+    protocol: planned,
+  })
+  assert.equal(evaluateBatch(mixed).eligibility, 'incomplete')
+  assert.equal(compareBatches(mixed, mixed).comparable, false)
+  const misrouted = structuredClone(batch)
+  change(misrouted, 'assigned', { selectedCorrectly: false })
+  assert.equal(evaluateBatch(misrouted).eligibility, 'incomplete')
+  const noCritical = sample([target('ordinary')], { stage: 'holdout', protocol: planned })
+  assert.equal(evaluateBatch(noCritical).eligibility, 'insufficient')
+  for (const key of ['supported', 'outputValid', 'withinScope'] as const) {
+    const failed = structuredClone(batch)
+    change(failed, 'assigned', { [key]: false })
+    assert.equal(evaluateBatch(failed).eligibility, 'blocked')
+    assert.equal(compareBatches(batch, failed).decision, 'regression')
+  }
+})
