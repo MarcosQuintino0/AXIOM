@@ -66,6 +66,7 @@ function logLocation(url: string | undefined) {
 
 interface ProxyTarget {
   base: URL
+  port: number
   hostname: string
   localLookup: LookupFunction | undefined
   log: BrowserLog
@@ -101,7 +102,7 @@ function sendProxyResponse(
 function forwardProxyRequest(
   incoming: IncomingMessage,
   outgoing: ServerResponse,
-  { base, hostname, localLookup, log }: ProxyTarget,
+  { base, port, hostname, localLookup, log }: ProxyTarget,
 ): void {
   let url
   try {
@@ -119,7 +120,7 @@ function forwardProxyRequest(
     {
       hostname,
       ...(localLookup ? { lookup: localLookup } : {}),
-      port: base.port || 80,
+      port,
       ...(incoming.method ? { method: incoming.method } : {}),
       agent: false,
       path: `${url.pathname}${url.search}`,
@@ -139,8 +140,7 @@ function openProxyTunnel(
   request: IncomingMessage,
   downstream: Duplex,
   head: Buffer,
-  port: number,
-  { base, hostname, localLookup, log }: ProxyTarget,
+  { base, port, hostname, localLookup, log }: ProxyTarget,
 ): void {
   if (request.url !== `${base.hostname}:${port}`) {
     log('blocked-request', request.url)
@@ -166,14 +166,14 @@ export async function originProxy(
   localLookup: LookupFunction | undefined,
   log: BrowserLog,
 ) {
-  const target = { base, hostname: base.hostname.replace(/^\[|\]$/g, ''), localLookup, log }
+  // Playwright's separate HTTP client also uses CONNECT for HTTP origins.
+  const port = Number(base.port || (base.protocol === 'https:' ? 443 : 80))
+  const target = { base, port, hostname: base.hostname.replace(/^\[|\]$/g, ''), localLookup, log }
   const server = createServer((incoming, outgoing) =>
     forwardProxyRequest(incoming, outgoing, target),
   )
-  // Playwright's separate HTTP client also uses CONNECT for HTTP origins.
-  const port = Number(base.port || (base.protocol === 'https:' ? 443 : 80))
   server.on('connect', (request, downstream, head) =>
-    openProxyTunnel(request, downstream, head, port, target),
+    openProxyTunnel(request, downstream, head, target),
   )
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)

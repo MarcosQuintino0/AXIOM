@@ -88,15 +88,14 @@ function observeStep(
 function creditSources(
   session: EvidenceSession,
   index: number,
-  step: ExperimentStep,
-  failed: boolean,
-  match: MatchedAssertion,
+  assertion: { step: ExperimentStep; failed: boolean; match: MatchedAssertion },
 ) {
+  const { match, failed } = assertion
   const credited = new Set<OperationAudit>()
   for (const source of match.matched) {
     const checked = session.byStep.get(source)
     if (!checked) continue
-    recordRequest(session, checked, { run: session.run, step: source }, { step, failed, match })
+    recordRequest(session, checked, { run: session.run, step: source }, assertion)
     if (credited.has(checked)) continue
     credited.add(checked)
     checked.checks++
@@ -108,8 +107,10 @@ function checkAssertion(
   session: EvidenceSession,
   index: number,
   step: ExperimentStep,
-  observation: Observation | undefined,
-  failed: Observation | undefined,
+  {
+    observation,
+    failed,
+  }: { observation: Observation | undefined; failed: Observation | undefined },
 ) {
   const failure = failed?.step === index ? failed : undefined
   const data = failure ?? (observation?.action === 'assert' ? observation.value : undefined)
@@ -122,15 +123,13 @@ function checkAssertion(
     )
     if (interaction) match.matched.push(interaction.step)
   }
-  creditSources(session, index, step, Boolean(failure), match)
+  creditSources(session, index, { step, failed: Boolean(failure), match })
   rememberCapture(session.captured, observation)
 }
 
 function collectEvidence(
-  plan: ExperimentPlan,
-  result: ExperimentResult,
+  { plan, result, run }: { plan: ExperimentPlan; result: ExperimentResult; run: string },
   links: OperationLink[],
-  run: string,
   byName: Map<string, OperationAudit>,
 ) {
   const batch = sampleSteps(plan.steps).length > 0
@@ -154,7 +153,7 @@ function collectEvidence(
     const index = offset + 1
     if (failed && index > failed.step) break
     const observation = observations.get(index)
-    if (step.action === 'assert') checkAssertion(session, index, step, observation, failed)
+    if (step.action === 'assert') checkAssertion(session, index, step, { observation, failed })
     else observeStep(session, index, step, observation)
   }
 }
@@ -189,6 +188,6 @@ export function reviewRuns(ctx: PortfolioContext, byName: Map<string, OperationA
     if (!plan.operations?.length || plan.counted === false) continue
     const result = verified(ctx.dir, run, 'result')
     if (!eligibleResult(run, result)) continue
-    collectEvidence(plan, result, validateOperationLinks(ctx, plan), run.id, byName)
+    collectEvidence({ plan, result, run: run.id }, validateOperationLinks(ctx, plan), byName)
   }
 }

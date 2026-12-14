@@ -43,8 +43,7 @@ export function graph(gaps: EvidenceGap[]) {
     from: string | undefined,
     to: string | undefined,
     kind: EdgeKind,
-    confidence: Confidence,
-    evidence: ImpactEvidence,
+    { confidence, evidence }: { confidence: Confidence; evidence: ImpactEvidence },
   ) {
     if (!from || !to || from === to) return
     const id = key('edge', from, to, kind)
@@ -69,6 +68,28 @@ export function graph(gaps: EvidenceGap[]) {
   return { nodes, edges, ensureNode, link }
 }
 
+type PathStep = Pick<ImpactPath, 'target' | 'edges' | 'confidence'>
+
+function nextPath(
+  change: string,
+  current: PathStep,
+  edge: ImpactEdge,
+  network: ImpactNetwork,
+): ImpactPath {
+  const path: ImpactPath = {
+    change,
+    target: edge.to,
+    edges: [...current.edges, edge.id],
+    confidence: current.confidence === 'inferred' ? 'inferred' : edge.confidence,
+  }
+  if (network.nodes.get(edge.to)?.kind === 'test') path.coverage = 'unknown'
+  return path
+}
+
+function exceedsPathLimit(count: number, current: PathStep) {
+  return count >= limits.pathsPerChange || current.edges.length >= limits.pathDepth
+}
+
 function reachable(
   change: ImpactChange,
   network: ImpactNetwork,
@@ -76,27 +97,18 @@ function reachable(
   gaps: EvidenceGap[],
 ) {
   if (!change.nodeId) return []
-  const pending: { target: string; edges: string[]; confidence: Confidence }[] = [
-    { target: change.nodeId, edges: [], confidence: 'observed' },
-  ]
+  const pending: PathStep[] = [{ target: change.nodeId, edges: [], confidence: 'observed' }]
   const visited = new Set([change.nodeId])
   const paths: ImpactPath[] = []
   let clipped = false
   for (const current of pending) {
     for (const edge of outgoing.get(current.target) ?? []) {
       if (visited.has(edge.to)) continue
-      if (paths.length >= limits.pathsPerChange || current.edges.length >= limits.pathDepth) {
+      if (exceedsPathLimit(paths.length, current)) {
         clipped = true
         continue
       }
-      const downstream = network.nodes.get(edge.to)
-      const result: ImpactPath = {
-        change: change.id,
-        target: edge.to,
-        edges: [...current.edges, edge.id],
-        confidence: current.confidence === 'inferred' ? 'inferred' : edge.confidence,
-      }
-      if (downstream?.kind === 'test') result.coverage = 'unknown'
+      const result = nextPath(change.id, current, edge, network)
       paths.push(result)
       pending.push(result)
       visited.add(edge.to)
@@ -128,7 +140,10 @@ function connectImport(
   )
   if (candidates.length === 1 && candidates[0]) {
     const target = files.get(candidates[0])
-    link(target?.id, id, kind === 'test' ? 'tested-by' : 'imported-by', 'inferred', evidence)
+    link(target?.id, id, kind === 'test' ? 'tested-by' : 'imported-by', {
+      confidence: 'inferred',
+      evidence,
+    })
   } else if (candidates.length > 1) gaps.push({ code: 'ambiguous-local-import', source, line })
 }
 
@@ -139,16 +154,15 @@ function connectEndpoint(
   { ensureNode, link }: ImpactNetwork,
 ) {
   const endpoint = ensureNode('endpoint', [value], { label: value })
-  if (role === 'provider') link(id, endpoint, 'declares-endpoint', 'observed', evidence)
+  if (role === 'provider')
+    link(id, endpoint, 'declares-endpoint', { confidence: 'observed', evidence })
   if (role === 'consumer')
-    link(
-      endpoint,
-      id,
-      kind === 'test' ? 'endpoint-tested-by' : 'endpoint-consumed-by',
-      'inferred',
+    link(endpoint, id, kind === 'test' ? 'endpoint-tested-by' : 'endpoint-consumed-by', {
+      confidence: 'inferred',
       evidence,
-    )
-  if (role === 'document') link(endpoint, id, 'endpoint-documented-by', 'inferred', evidence)
+    })
+  if (role === 'document')
+    link(endpoint, id, 'endpoint-documented-by', { confidence: 'inferred', evidence })
 }
 
 function connectSignal(
@@ -158,7 +172,7 @@ function connectSignal(
   context: SignalContext,
 ) {
   const { source, id } = file
-  const { type, role, value } = signal
+  const { type, value } = signal
   const { ensureNode, link } = context.network
   if (type === 'import') return connectImport(file, value, evidence, context)
   if (type === 'symbol') {
@@ -167,16 +181,24 @@ function connectSignal(
       source,
       repository: file.repository,
     })
-    link(id, symbol, 'declares-symbol', 'observed', evidence)
+    link(id, symbol, 'declares-symbol', { confidence: 'observed', evidence })
   }
   if (type === 'endpoint') return connectEndpoint(file, signal, evidence, context.network)
-  if (type === 'table') {
-    const table = ensureNode('table', [value], { label: value })
-    if (role === 'schema') link(id, table, 'declares-table', 'observed', evidence)
-    if (role === 'write') link(id, table, 'writes-table', 'inferred', evidence)
-    if (role !== 'schema')
-      link(table, id, role === 'write' ? 'table-written-by' : 'table-read-by', 'inferred', evidence)
-  }
+  if (type === 'table') connectTable(id, signal, evidence, context.network)
+}
+
+function connectTable(
+  id: ImpactFile['id'],
+  { value, role }: Extract<SourceSignal, { type: 'table' }>,
+  evidence: ImpactEvidence,
+  { ensureNode, link }: ImpactNetwork,
+) {
+  const table = ensureNode('table', [value], { label: value })
+  if (role === 'schema')
+    return link(id, table, 'declares-table', { confidence: 'observed', evidence })
+  const inferred = { confidence: 'inferred', evidence } as const
+  if (role === 'write') link(id, table, 'writes-table', inferred)
+  link(table, id, role === 'write' ? 'table-written-by' : 'table-read-by', inferred)
 }
 
 function associateSnapshot({ file, lines, version }: Snapshot, context: SignalContext) {

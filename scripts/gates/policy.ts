@@ -1,4 +1,4 @@
-export type Level = 'blocker' | 'warning' | 'insight'
+type Level = 'blocker' | 'warning' | 'insight'
 type Phase = 'static' | 'test' | 'release'
 export interface Gate {
   command: string
@@ -96,9 +96,9 @@ const rules: Gate[] = [
   {
     command: 'inspect:maintainability',
     title: 'Manutenção',
-    action: 'Justifique alertas novos na revisão e registre as correções.',
+    action: 'Corrija os avisos de manutenção e repita a verificação.',
     phase: 'static',
-    level: 'warning',
+    level: 'blocker',
   },
   {
     command: 'inspect:architecture',
@@ -141,7 +141,7 @@ export function approved(expected: Gate[], results: Result[]): boolean {
     const result = rows[0]
     if (!result || rows.length !== 1 || result.status === 'unavailable') return false
     return (
-      (result.status === 'passed' && result.exitCode === 0) ||
+      (result.status === 'passed' && result.exitCode === 0 && result.warnings.length === 0) ||
       (result.status === 'failed' &&
         rule.level === 'warning' &&
         result.exitCode === 1 &&

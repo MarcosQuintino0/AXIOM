@@ -21,6 +21,10 @@ export function day(value: string): string {
 }
 
 const icons = {
+  arrow: 'M4 12h16m-7-7 7 7-7 7',
+  check: 'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM8 12l3 3 5-6',
+  map: 'M9 3h6v5H9zM3 16h6v5H3zm12 0h6v5h-6zM12 8v4m-6 4v-4h12v4',
+  grid: 'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z',
   brand: 'M4 16V9m6 10V5m6 11V8m5 5v-2',
   search: 'M18 10a7.5 7.5 0 1 0-15 0a7.5 7.5 0 0 0 15 0Zm-2.2 5.5L21 21',
   skills: 'm12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5',

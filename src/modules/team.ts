@@ -169,8 +169,7 @@ function validateExperiment(
 async function executeAssignment(
   ctx: RunContext,
   task: TeamJob,
-  plan: ExperimentPlan,
-  reason: string,
+  { plan, reason }: { plan: ExperimentPlan; reason: string },
   runner?: Runner,
 ): Promise<TeamEvent> {
   const { runs } = ctx.state
@@ -245,7 +244,7 @@ export async function team(
 
   const plan = input.plan
   validateExperiment(plan, task)
-  return executeAssignment(ctx, task, plan, reason, runner)
+  return executeAssignment(ctx, task, { plan, reason }, runner)
 }
 
 type ProposalResult = PromiseSettledResult<Proposal>

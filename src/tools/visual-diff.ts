@@ -26,10 +26,14 @@ interface DiffMetrics {
   regions?: (ScreenshotRegion & { changedPixels: number; pixelRatio: number })[]
 }
 
+interface DiffOverlay {
+  scanlines: Buffer
+  second: Screenshot
+}
+
 function writeDiffPixel(
-  scanlines: Buffer,
+  { scanlines, second }: DiffOverlay,
   pos: number,
-  second: Screenshot,
   secondOffset: number,
   different: boolean,
 ): void {
@@ -125,7 +129,7 @@ function comparePixels(
   const { channelTolerance = 0, image = false, details = false } = options
   const map = details ? createHeatmap(area) : undefined
   const diffStride = width * 3 + 1
-  const scanlines = image ? Buffer.alloc(diffStride * height) : undefined
+  const overlay = image ? { scanlines: Buffer.alloc(diffStride * height), second } : undefined
   let changedPixels = 0
   let sumDelta = 0
   for (let row = 0; row < height; row++) {
@@ -149,12 +153,12 @@ function comparePixels(
         changedPixels++
         markChange(map, col, row)
       }
-      if (scanlines) {
-        writeDiffPixel(scanlines, row * diffStride + 1 + col * 3, second, secondOffset, different)
+      if (overlay) {
+        writeDiffPixel(overlay, row * diffStride + 1 + col * 3, secondOffset, different)
       }
     }
   }
-  return { changedPixels, sumDelta, map, scanlines }
+  return { changedPixels, sumDelta, map, scanlines: overlay?.scanlines }
 }
 
 function comparisonArea(

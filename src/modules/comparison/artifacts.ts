@@ -100,8 +100,9 @@ export function readArtifact(
 }
 
 /** Decode only bytes matching their receipt in this session. */
-export function readSealedRecord<T>(directory: string, receipt: ArtifactReceipt): T {
+export function readSealedRecord<T extends object>(directory: string, receipt: ArtifactReceipt): T {
   const value: unknown = JSON.parse(readArtifact(directory, receipt).toString('utf8'))
   check(isRecord(value) && !Array.isArray(value), 'Invalid comparison record')
+  // Type rationale: each caller supplies its local writer's record type after receipt verification.
   return value as T
 }

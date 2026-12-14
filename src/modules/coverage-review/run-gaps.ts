@@ -42,38 +42,39 @@ function pendingGaps(
       pending.includes(row.step),
     )
     const signals = [...offline.filter((row) => !row.pass), ...hints].map((row) => row.step)
-    flag(
-      'unreached-assertions',
-      evidence.run.id,
-      rank + (signals.length ? 18 : 10),
-      signals.length
+    flag({
+      kind: 'unreached-assertions',
+      subject: evidence.run.id,
+      rank: rank + (signals.length ? 18 : 10),
+      next: signals.length
         ? 'Confira digest e isole a divergência em um novo plano com controle.'
         : 'Retome os passos em um plano independente que preserve as precondições.',
-      { assertions: pending, ...(signals.length ? { signals } : {}) },
-    )
+      assertions: pending,
+      ...(signals.length ? { signals } : {}),
+    })
   }
 }
 
 function executionGaps(run: RunRecord, rank: number, { view, automatic, flag }: RunReview) {
   if (['error', 'interrupted'].includes(run.status) || run.incompleteNetwork)
-    flag(
-      'blocked-experiment',
-      run.id,
-      rank + 8,
-      'Identifique a etapa técnica que impediu a verificação antes de variar o comportamento do produto.',
-    )
+    flag({
+      kind: 'blocked-experiment',
+      subject: run.id,
+      rank: rank + 8,
+      next: 'Identifique a etapa técnica que impediu a verificação antes de variar o comportamento do produto.',
+    })
   const mappedEffect = run.probes?.some((probe) => ['passed', 'failed'].includes(probe.outcome))
   if (
     run.checked &&
     !mappedEffect &&
     !view.links.some((link) => link.run === run.id && link.checked.length)
   )
-    flag(
-      'unmapped-experiment',
-      run.id,
-      automatic ? 3 : rank + 5,
-      'Consulte digest e vincule os passos pertinentes à regra e à hipótese já registradas.',
-    )
+    flag({
+      kind: 'unmapped-experiment',
+      subject: run.id,
+      rank: automatic ? 3 : rank + 5,
+      next: 'Consulte digest e vincule os passos pertinentes à regra e à hipótese já registradas.',
+    })
 }
 
 function divergenceGap(
@@ -88,21 +89,21 @@ function divergenceGap(
       .filter((other) => other.failureKey === run.failureKey)
       .map((other) => other.id)
     if (matchingRuns.length > 1)
-      flag(
-        'repeated-divergence',
-        run.id,
-        rank + 5,
-        'Confira a regra e a alternativa por uma observação independente antes de encaminhar a evidência.',
-        { runs: matchingRuns },
-      )
+      flag({
+        kind: 'repeated-divergence',
+        subject: run.id,
+        rank: rank + 5,
+        next: 'Confira a regra e a alternativa por uma observação independente antes de encaminhar a evidência.',
+        runs: matchingRuns,
+      })
     else
-      flag(
-        'divergence-to-isolate',
-        run.id,
-        rank + 15,
-        'Isole a condição mínima, tente refutar a explicação alternativa e avalie um replay seguro.',
-        { runs: matchingRuns },
-      )
+      flag({
+        kind: 'divergence-to-isolate',
+        subject: run.id,
+        rank: rank + 15,
+        next: 'Isole a condição mínima, tente refutar a explicação alternativa e avalie um replay seguro.',
+        runs: matchingRuns,
+      })
   }
 }
 

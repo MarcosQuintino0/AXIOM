@@ -30,4 +30,9 @@ console.table(
   })),
 )
 console.log(path + '.html')
+if (process.argv.includes('--dashboard')) {
+  if (profile !== 'release') throw new Error('A complete dashboard requires the release profile')
+  const { writeDashboard } = await import('./observatory/dashboard.js')
+  writeDashboard(process.cwd(), results)
+}
 if (!data.ok) process.exitCode = 1

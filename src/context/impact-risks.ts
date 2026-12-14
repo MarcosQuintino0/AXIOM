@@ -62,19 +62,22 @@ function relatedImpact(network: ImpactNetwork, paths: ImpactPath[]) {
   }
 }
 
+type RiskInput = Pick<ImpactRisk, 'reason' | 'title' | 'priority' | 'evidence'> &
+  Partial<Pick<ImpactRisk, 'affected' | 'edges'>>
+
 function riskWriter(
   { change, related, edges }: ImpactReview,
   risks: ImpactRisk[],
   key: EvidenceKey,
 ) {
-  function add(
-    reason: string,
-    title: string,
-    priority: ImpactRisk['priority'],
-    evidence: ImpactEvidence[],
+  function add({
+    reason,
+    title,
+    priority,
+    evidence,
     affected = related,
-    riskEdges = edges,
-  ) {
+    edges: riskEdges = edges,
+  }: RiskInput) {
     risks.push({
       id: key('risk', change.id, reason),
       title,
@@ -122,20 +125,20 @@ type Edits = ReturnType<typeof editedSignals>
 function ruleChanges({ change }: ImpactReview, edits: Edits, add: AddRisk) {
   const { authorizationLines, dataLines, tables, evidenceFor } = edits
   if (authorizationLines.length || authorization.test(tokenized(change.source)))
-    add(
-      'authorization-changed',
-      'Regras de acesso podem mudar',
-      'high',
-      evidenceFor(authorizationLines),
-    )
+    add({
+      reason: 'authorization-changed',
+      title: 'Regras de acesso podem mudar',
+      priority: 'high',
+      evidence: evidenceFor(authorizationLines),
+    })
   if (tables.length || dataLines.length || dataContract.test(tokenized(change.source))) {
     const priority = tables.length ? 'high' : 'medium'
-    add(
-      'data-contract-changed',
-      'Estrutura ou contrato de dados pode afetar operações',
+    add({
+      reason: 'data-contract-changed',
+      title: 'Estrutura ou contrato de dados pode afetar operações',
       priority,
-      tables.length ? tables.map(({ evidence }) => evidence) : evidenceFor(dataLines),
-    )
+      evidence: tables.length ? tables.map(({ evidence }) => evidence) : evidenceFor(dataLines),
+    })
   }
 }
 
@@ -146,36 +149,36 @@ function consumerChanges(
 ) {
   const { providers, callers, tables, failureLines } = edits
   if (providers.length || callers.length) {
-    add(
-      'endpoint-contract-changed',
-      'Chamadas HTTP podem mudar de comportamento',
-      related.length && providers.length ? 'high' : 'medium',
-      [...providers, ...callers].map(({ evidence }) => evidence),
-    )
+    add({
+      reason: 'endpoint-contract-changed',
+      title: 'Chamadas HTTP podem mudar de comportamento',
+      priority: related.length && providers.length ? 'high' : 'medium',
+      evidence: [...providers, ...callers].map(({ evidence }) => evidence),
+    })
   }
   if (failureLines.length)
-    add(
-      'failure-handling-changed',
-      'Falhas e novas tentativas podem seguir outro caminho',
-      'medium',
-      failureLines,
-    )
+    add({
+      reason: 'failure-handling-changed',
+      title: 'Falhas e novas tentativas podem seguir outro caminho',
+      priority: 'medium',
+      evidence: failureLines,
+    })
   if (affectsFile && !providers.length && !tables.length)
-    add(
-      'downstream-dependencies',
-      'Arquivos dependentes podem ser afetados',
-      'medium',
-      change.evidence,
-    )
+    add({
+      reason: 'downstream-dependencies',
+      title: 'Arquivos dependentes podem ser afetados',
+      priority: 'medium',
+      evidence: change.evidence,
+    })
   if (isFile && !change.coverage.tests.length)
-    add(
-      'test-link-unseen',
-      'A análise não encontrou testes associados à mudança',
-      'low',
-      change.evidence,
-      [],
-      [],
-    )
+    add({
+      reason: 'test-link-unseen',
+      title: 'A análise não encontrou testes associados à mudança',
+      priority: 'low',
+      evidence: change.evidence,
+      affected: [],
+      edges: [],
+    })
 }
 
 function rankRisks(risks: ImpactRisk[], changes: ImpactChangeWithCoverage[], relevance: Relevance) {
@@ -192,13 +195,17 @@ function rankRisks(risks: ImpactRisk[], changes: ImpactChangeWithCoverage[], rel
   )
 }
 
+interface ImpactInputs {
+  changes: ImpactChangeWithCoverage[]
+  network: ImpactNetwork
+  impactPaths: ImpactPath[]
+  signals: SignalsByFile
+  snapshots: Snapshot[]
+}
+
 /** Rank regression hypotheses supported by patch evidence and impact paths. */
 export function buildImpactRisks(
-  changes: ImpactChangeWithCoverage[],
-  network: ImpactNetwork,
-  impactPaths: ImpactPath[],
-  signals: SignalsByFile,
-  snapshots: Snapshot[],
+  { changes, network, impactPaths, signals, snapshots }: ImpactInputs,
   relevance: Relevance,
   key: EvidenceKey,
 ) {

@@ -31,14 +31,13 @@ function fixture() {
       } = {},
     ) {
       const ref = { run: `E${++counter}`, step: 1 }
-      addObservation(
-        groups,
-        { action: 'api', method: 'POST', url: '/operation', body, ...request },
+      addObservation(groups, {
+        request: { action: 'api', method: 'POST', url: '/operation', body, ...request },
         path,
         ref,
         passed,
         context,
-      )
+      })
       return ref
     },
     suggestion: () => interaction(groups),

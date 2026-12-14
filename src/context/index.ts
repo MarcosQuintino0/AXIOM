@@ -319,7 +319,7 @@ export async function buildContext({
   const terms = searchTerms(query, mission, ticket)
   const relevance = (input: string) => words(input).filter((word) => terms.has(word)).length
   const [fileResult, gitResult] = await Promise.all([
-    sourceEvidence(workspace, mission, terms, cacheDir, gaps),
+    sourceEvidence(workspace, mission, terms, { cacheDir, gaps }),
     gitEvidence(workspace, mission.repositories, relevance, gaps),
   ])
   const { changes, provenance: repositories } = gitResult

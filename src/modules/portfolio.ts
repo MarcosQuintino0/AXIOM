@@ -6,7 +6,6 @@ import { reviewRuns } from './portfolio/evidence.js'
 import type { OperationAudit, OperationSummary, PortfolioContext } from './portfolio/types.js'
 
 export { declareOperations, pendingCases, validateOperationLinks } from './portfolio/catalog.js'
-export type { OperationSummary, StepRef } from './portfolio/types.js'
 
 const priorities = { low: 1, medium: 2, high: 3 }
 

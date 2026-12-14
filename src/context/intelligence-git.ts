@@ -1,7 +1,6 @@
 import type {
   EvidenceGap,
   FileChange,
-  IndexStats,
   PatchHunk,
   RepositoryEvidence,
   RepositorySpec,
@@ -27,7 +26,7 @@ import {
   text,
   tokens,
 } from './intelligence-evidence.js'
-import type { IntelligenceStore } from './intelligence-store.js'
+import type { IndexContext } from './intelligence-store.js'
 import { cachedIndex, contentId } from './intelligence-store.js'
 import { isRecord } from './safety.js'
 
@@ -96,8 +95,12 @@ const changeSignals = {
 /** Test repository membership using project-relative paths. */
 export const inside = (root: string, file: string) => root === '.' || file.startsWith(root + '/')
 /** Remove the repository prefix from a project-relative file. */
-export const fileInRepo = (root: string, file: string) =>
+const fileInRepo = (root: string, file: string) =>
   root === '.' ? file : file.slice(root.length + 1)
+
+function patchMarker(marker: string | undefined) {
+  return marker === '+' || marker === '-' || marker === ' '
+}
 
 function patchSnapshots(hunks: PatchHunk[]) {
   const edits: (PatchLocation & { terms: string[] })[] = []
@@ -107,7 +110,7 @@ function patchSnapshots(hunks: PatchHunk[]) {
     let added = hunk.newStart
     for (const row of hunk.text.split('\n')) {
       const marker = row[0]
-      if (marker !== '+' && marker !== '-' && marker !== ' ') continue
+      if (!patchMarker(marker)) continue
       const raw = row.slice(1)
       const update = (side: PatchSide, line: number, edited: boolean) => {
         if (!line) return
@@ -242,17 +245,7 @@ function repositoryRequest(spec: RepositorySpec, seen: Set<string>) {
 }
 
 type RepositoryRequest = NonNullable<ReturnType<typeof repositoryRequest>>
-interface IndexContext {
-  root: string
-  store: IntelligenceStore | null
-  stats: IndexStats
-  gaps: EvidenceGap[]
-}
-
-async function loadRepository(
-  { root, store, stats, gaps }: IndexContext,
-  request: RepositoryRequest,
-) {
+async function loadRepository(root: string, context: IndexContext, request: RepositoryRequest) {
   const { relative, label } = request
   const directory = await verifyGitDirectory(root, relative)
   const [base, head] = await Promise.all([
@@ -260,19 +253,15 @@ async function loadRepository(
     resolveRef(directory, request.head),
   ])
   const repo = { directory, path: relative, repository: label, base, head }
-  const data = await cachedIndex(
-    store,
-    stats,
-    gaps,
-    contentId(['git', relative, label, base, head]),
-    async () => {
+  const data = await cachedIndex(context, contentId(['git', relative, label, base, head]), {
+    async build() {
       const result = await collectRange(root, repo)
       if (!result.available) throw Error('Metadados Git indisponíveis')
       return result
     },
-    decodeRange,
-    (entry) => !entry.gaps.some(({ code }) => code === 'git-patch-unavailable'),
-  )
+    decode: decodeRange,
+    canPersist: (entry) => !entry.gaps.some(({ code }) => code === 'git-patch-unavailable'),
+  })
   return { repo, data }
 }
 
@@ -280,10 +269,9 @@ async function loadRepository(
 export async function indexGit(
   root: string,
   entries: readonly RepositorySpec[] | undefined,
-  store: IntelligenceStore | null,
-  stats: IndexStats,
-  gaps: EvidenceGap[],
+  context: IndexContext,
 ) {
+  const { gaps } = context
   const specs: readonly RepositorySpec[] = Array.isArray(entries) ? entries : []
   if (specs.length > 4) gaps.push({ code: 'repository-limit' })
   const seen = new Set<string>()
@@ -297,7 +285,7 @@ export async function indexGit(
     }
     const { relative, label } = request
     try {
-      const { repo, data } = await loadRepository({ root, store, stats, gaps }, request)
+      const { repo, data } = await loadRepository(root, context, request)
       const { base, head } = repo
       repositories.push(repo)
       gaps.push(...data.gaps)

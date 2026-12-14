@@ -9,8 +9,6 @@ import { isRecord } from '../tools/browser-values.js'
 import { maxScreenshotPixels } from '../tools/visual-diff.js'
 import { loopbackUrl, validateFixture } from './lifecycle-regression.js'
 
-export { localDirectory, readArtifact, sealArtifact } from './comparison/artifacts.js'
-
 /** A validated comparison plan step. */
 export interface ComparisonStep extends Record<string, unknown> {
   action: string
@@ -332,9 +330,15 @@ export function prepareSteps(
   plan: ComparisonStep[],
   baseline: URL,
   target: ComparisonTarget,
-  viewport: ComparisonViewport,
-  versionCheck: VersionCheck | undefined,
-  preconditions: ComparisonPrecondition[],
+  {
+    viewport,
+    versionCheck,
+    preconditions,
+  }: {
+    viewport: ComparisonViewport
+    versionCheck: VersionCheck | undefined
+    preconditions: ComparisonPrecondition[]
+  },
 ) {
   const [first] = plan
   check(first, 'Informe de 1 a 100 passos declarativos')

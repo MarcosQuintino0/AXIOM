@@ -27,6 +27,12 @@ interface StoredHandoff extends Record<string, unknown> {
   evidence: HandoffEvidence[]
 }
 
+/** A local finding and the directory that owns its sealed lifecycle history. */
+export interface ActiveBug {
+  dir: string
+  bug: BugRecord
+}
+
 export interface BugRecord {
   finding: string
   reportHash: string

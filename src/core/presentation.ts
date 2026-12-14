@@ -11,12 +11,12 @@ type EvidenceObservation = Pick<Observation, 'step' | 'value' | 'saveAs'> & {
   action?: Observation['action'] | undefined
 }
 
-export interface EvidenceLog {
+interface EvidenceLog {
   type: string
   message?: string | undefined
 }
 
-export interface NetworkWarning {
+interface NetworkWarning {
   message: string
   session?: string | undefined
 }
@@ -36,7 +36,7 @@ interface EvidenceResult {
   remainingRuns?: number | undefined
 }
 
-export interface PresentedObservation {
+interface PresentedObservation {
   step: number
   action: string | undefined
   value: unknown

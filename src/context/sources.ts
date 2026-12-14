@@ -174,6 +174,20 @@ function rankedPaths(values: readonly unknown[], terms: ReadonlySet<string>, sel
   return weighted.slice(0, maxSources)
 }
 
+function recordCandidate(
+  candidates: Map<string, SourceKind>,
+  requested: unknown,
+  kind: SourceKind,
+  { cache, gaps }: Pick<SourceRequest, 'cache' | 'gaps'>,
+) {
+  const source = safeRelative(requested)
+  if (!source || (cache && source.startsWith(cache + '/'))) {
+    gaps.push({ code: 'source-path-omitted' })
+    return
+  }
+  if (!candidates.has(source)) candidates.set(source, isTest(source) ? 'test' : kind)
+}
+
 function declaredCandidates(
   mission: MissionSources,
   terms: ReadonlySet<string>,
@@ -189,12 +203,7 @@ function declaredCandidates(
     if (!values || !Array.isArray(values)) continue
     if (values.length > maxSources) gaps.push({ code: 'source-limit' })
     for (const { requested } of rankedPaths(values, terms, candidates.size)) {
-      const source = safeRelative(requested)
-      if (!source || (cache && source.startsWith(`${cache}/`))) {
-        gaps.push({ code: 'source-path-omitted' })
-        continue
-      }
-      if (!candidates.has(source)) candidates.set(source, isTest(source) ? 'test' : kind)
+      recordCandidate(candidates, requested, kind, { cache, gaps })
     }
   }
   if (candidates.size > maxSources) gaps.push({ code: 'source-limit' })
@@ -279,8 +288,7 @@ export async function sourceEvidence(
   root: string,
   mission: MissionSources,
   terms: ReadonlySet<string>,
-  cacheDir: unknown,
-  gaps: EvidenceGap[],
+  { cacheDir, gaps }: { cacheDir: unknown; gaps: EvidenceGap[] },
 ) {
   const excerpts: RankedExcerpt[] = []
   const provenance: SourceProvenance[] = []

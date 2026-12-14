@@ -47,13 +47,16 @@ function eligibleComparison(request: Request, value: unknown, passed: boolean) {
   )
 }
 
-function refineModel(
-  model: Model,
-  fields: Set<string>,
-  token: string,
-  value: unknown,
-  ref: Example,
-) {
+interface Comparison {
+  context: string
+  request: Request
+  path: readonly (string | number)[]
+  ref: Example
+  value: unknown
+  passed: boolean
+}
+
+function refineModel(model: Model, fields: Set<string>, token: string, { value, ref }: Comparison) {
   if (value !== model.first) model.constant = false
   check(model.fields, 'Modelo de comparação sem campos')
   for (const field of model.fields) if (!fields.has(field)) model.fields.delete(field)
@@ -62,15 +65,8 @@ function refineModel(
 }
 
 /** Update the possible explanations for a reached assertion. */
-export function recordComparison(
-  models: ComparisonModels,
-  context: string,
-  request: Request,
-  path: readonly (string | number)[],
-  ref: Example,
-  value: unknown,
-  passed: boolean,
-) {
+export function recordComparison(models: ComparisonModels, comparison: Comparison) {
+  const { context, request, path, ref, value, passed } = comparison
   const key = JSON.stringify([
     context,
     request.url,
@@ -95,7 +91,7 @@ export function recordComparison(
     model.examples.push(ref)
     return
   }
-  refineModel(model, fields, token, value, ref)
+  refineModel(model, fields, token, comparison)
 }
 
 /** Suggest a distinguishing observation for a compatible explanation. */

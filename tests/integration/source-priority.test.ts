@@ -15,8 +15,11 @@ test('prioritizes a relevant path outside the first 80 without increasing the re
     'billingTotals.js',
   ]
   await Promise.all(sources.map((file) => writeFile(join(root, file), 'export const total=0')))
-  const gaps: Parameters<typeof sourceEvidence>[4] = []
-  const { provenance } = await sourceEvidence(root, { sources }, new Set(['billing']), null, gaps)
+  const gaps: Parameters<typeof sourceEvidence>[3]['gaps'] = []
+  const { provenance } = await sourceEvidence(root, { sources }, new Set(['billing']), {
+    cacheDir: null,
+    gaps,
+  })
   assert.equal(provenance.length, 80)
   assert.equal(present(provenance[0]).source, 'billingTotals.js')
   assert.ok(gaps.some((g) => g.code === 'source-limit'))

@@ -59,23 +59,28 @@ function lineCounts(data: Record<string, unknown>, changed: number[]) {
   }
 }
 
+function branchData(raw: unknown, hits: Record<string, unknown>, id: string) {
+  const branch = table(raw, 'branch')
+  const counts: unknown = hits[id]
+  const locations = branch.locations
+  if (
+    !Array.isArray(counts) ||
+    !Array.isArray(locations) ||
+    counts.length !== locations.length ||
+    !counts.length
+  )
+    throw new Error('Invalid branch arms: ' + id)
+  const decision = branch.line === undefined ? startLine(branch.loc) : checkedCount(branch.line)
+  if (!decision) throw new Error('Invalid branch line: ' + id)
+  return { counts, locations, decision }
+}
+
 function branchCounts(data: Record<string, unknown>, changed: Set<number>) {
   const { map, hits } = counters(data, 'branchMap', 'b')
   let total = 0
   const missed: { line: number; id: string; arm: number }[] = []
   for (const [id, raw] of Object.entries(map)) {
-    const branch = table(raw, 'branch')
-    const counts: unknown = hits[id]
-    const locations = branch.locations
-    if (
-      !Array.isArray(counts) ||
-      !Array.isArray(locations) ||
-      counts.length !== locations.length ||
-      !counts.length
-    )
-      throw new Error('Invalid branch arms: ' + id)
-    const decision = branch.line === undefined ? startLine(branch.loc) : checkedCount(branch.line)
-    if (!decision) throw new Error('Invalid branch line: ' + id)
+    const { counts, locations, decision } = branchData(raw, hits, id)
     for (const [arm, location] of locations.entries()) {
       const line = startLine(location)
       const count = checkedCount(counts[arm])

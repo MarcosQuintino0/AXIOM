@@ -2,6 +2,9 @@
 
 ## Ainda sem versão oficial
 
+- O [painel unificado](docs/engenharia/observatorio.md) reúne skills, evolução, arquitetura e qualidade em um HTML offline com o comando `npm run dashboard`.
+- Os [122 avisos de manutenção](docs/engenharia/manutencao.md) foram tratados. Novos avisos bloqueiam a integração. Papéis de interface desconhecidos e estados de espera inválidos são rejeitados com erro explícito.
+
 - A [base por produto](docs/engenharia/conhecimento-produtos.md) recebe exportações locais e guarda a vigência das fontes, conflitos e pareceres revisados. O mapa e a busca respeitam a visão autorizada.
 - O [observatório](docs/engenharia/observatorio.md) preserva a ordem das rodadas. O laboratório exporta as medições para revisão. Os guias permitem [registrar leituras manuais](docs/engenharia/leitura-manual.md).
 - A CI passa a exigir a cobertura diferencial mínima. A [integridade](docs/engenharia/integridade-testes.md) verifica perdas de asserções por teste. O [piloto de mutação](docs/engenharia/mutacao.md) aplica metas aos dois arquivos avaliados.

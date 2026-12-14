@@ -39,7 +39,38 @@ test('a release needs every required result once, with a successful exit', () =>
   }
 })
 
+test('maintenance diagnostics block every profile that runs the inspection', () => {
+  for (const profile of ['static', 'check', 'release']) {
+    const expected = plan(profile)
+    const diagnostics = passed
+      .filter((row) => expected.some((rule) => row.command === rule.command))
+      .map((row) =>
+        row.command === 'inspect:maintainability' ? { ...row, warnings: ['unused export'] } : row,
+      )
+    assert.equal(approved(expected, diagnostics), false)
+    assert.equal(
+      approved(
+        expected,
+        diagnostics.map((row) =>
+          row.warnings.length ? { ...row, status: 'failed', exitCode: 1 } : row,
+        ),
+      ),
+      false,
+    )
+  }
+})
+
 test('a warning needs current evidence, a diagnostic and an expected exit', () => {
+  const rules = plan('release').map((rule) =>
+    rule.command === 'inspect:maintainability' ? { ...rule, level: 'warning' as const } : rule,
+  )
+  const passed: Result[] = rules.map((rule) => ({
+    ...rule,
+    status: 'passed',
+    exitCode: 0,
+    durationMs: 4,
+    warnings: [],
+  }))
   const result = passed.map((row) =>
     row.level === 'warning'
       ? { ...row, status: 'failed' as const, exitCode: 1, warnings: ['<unsafe>'] }

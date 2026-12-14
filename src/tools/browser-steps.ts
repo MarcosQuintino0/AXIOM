@@ -12,13 +12,12 @@ import {
   snapshot,
 } from './browser-dom.js'
 import { downloadObservation, requestObservation } from './browser-http.js'
-import { clockTime, requiredString, viewportSize } from './browser-operation.js'
+import { clockTime, requiredString, viewportSize, waitState } from './browser-operation.js'
 import { localUrl } from './browser-origin.js'
 import type { ExperimentStep, StepContext } from './browser-types.js'
 import { savedValue } from './browser-values.js'
 
 type Action = (step: ExperimentStep, context: StepContext) => unknown
-type WaitState = NonNullable<NonNullable<Parameters<Locator['waitFor']>[0]>['state']>
 
 function target(step: ExperimentStep, { page }: StepContext): Locator {
   return locatorFor(page, step.target)
@@ -81,8 +80,7 @@ async function waitForChange(step: ExperimentStep, context: StepContext) {
 async function wait(step: ExperimentStep, context: StepContext) {
   if (Object.hasOwn(step, 'changedFrom')) return waitForChange(step, context)
   if (step.target !== undefined) {
-    // The locator validates its supported wait states.
-    const state = (step.state ?? 'visible') as WaitState
+    const state = waitState(step.state)
     await target(step, context).waitFor({ timeout: context.timeout, state })
     return
   }

@@ -162,15 +162,23 @@ function readCachedEntry<T>(
   }
 }
 
+export interface IndexContext {
+  store: IntelligenceStore | null
+  stats: IndexStats
+  gaps: EvidenceGap[]
+}
+
+interface CachePolicy<T> {
+  build: () => T | Promise<T>
+  decode: CacheDecoder<T>
+  canPersist?: (value: T) => boolean
+}
+
 /** Reuse a valid index entry or rebuild it from scoped evidence. */
 export async function cachedIndex<T>(
-  index: IntelligenceStore | null,
-  stats: IndexStats,
-  gaps: EvidenceGap[],
+  { store: index, stats, gaps }: IndexContext,
   key: string,
-  build: () => T | Promise<T>,
-  decode: CacheDecoder<T>,
-  canPersist: (value: T) => boolean = () => true,
+  { build, decode, canPersist = () => true }: CachePolicy<T>,
 ): Promise<T> {
   const reused = index && readCachedEntry(index, key, decode, gaps)
   if (reused) {

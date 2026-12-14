@@ -4,13 +4,8 @@ import { scenarioSignature } from '../scenario.js'
 import type { CoverageSnapshot, EvidenceReader } from './snapshot.js'
 
 export type Schedule = ReturnType<typeof schedule>
-export type GapReporter = (
-  kind: string,
-  subject: string,
-  rank: number,
-  next: string,
-  fields?: Partial<Omit<CoverageGap, 'kind' | 'subject' | 'next' | 'postponed' | 'decision'>>,
-) => void
+type GapInput = Omit<CoverageGap, 'postponed' | 'decision'> & { rank: number }
+export type GapReporter = (gap: GapInput) => void
 export const priority = { high: 3, medium: 2, low: 1 }
 
 /** Report missing paths without counting unverified observations as behavioral coverage. */
@@ -23,21 +18,21 @@ export function riskGaps(
   for (const risk of cases) {
     const rank = priority[risk.priority] * 10
     if (!risk.runs.length)
-      flag(
-        'untested-risk',
-        risk.id,
-        rank + 14,
-        'Teste a condição de maior impacto com controle válido e uma variação que possa contrariar a expectativa.',
-        { title: risk.title },
-      )
+      flag({
+        kind: 'untested-risk',
+        subject: risk.id,
+        rank: rank + 14,
+        next: 'Teste a condição de maior impacto com controle válido e uma variação que possa contrariar a expectativa.',
+        title: risk.title,
+      })
     else if (['observed', 'blocked'].includes(risk.status))
-      flag(
-        'unchecked-risk',
-        risk.id,
-        rank + 12,
-        'Confirme a precondição e acrescente uma asserção sobre o efeito observável, por outra via autorizada se necessário.',
-        { runs: risk.runs },
-      )
+      flag({
+        kind: 'unchecked-risk',
+        subject: risk.id,
+        rank: rank + 12,
+        next: 'Confirme a precondição e acrescente uma asserção sobre o efeito observável, por outra via autorizada se necessário.',
+        runs: risk.runs,
+      })
     else if (
       risk.status === 'checked' &&
       !risk.flow &&
@@ -49,13 +44,13 @@ export function riskGaps(
         ),
       )
       if (samples.size === 1)
-        flag(
-          'single-path',
-          risk.id,
-          rank + 8,
-          'Só uma preparação observada. Escolha outra entrada válida que passe por um ramo diferente e confira a mesma regra.',
-          { title: risk.title },
-        )
+        flag({
+          kind: 'single-path',
+          subject: risk.id,
+          rank: rank + 8,
+          next: 'Só uma preparação observada. Escolha outra entrada válida que passe por um ramo diferente e confira a mesma regra.',
+          title: risk.title,
+        })
     }
   }
 }
@@ -67,33 +62,33 @@ export function ruleGaps(ledger: CoverageLedger, view: CoverageSnapshot, flag: G
     if (!stage) continue
     const rank = priority[rule.priority] * 10
     if (!stage.approved)
-      flag(
-        'unapproved-rule',
-        rule.id,
-        rank + 10,
-        'Localize a fonte aplicável à versão ou demonstre por que a propriedade precisa valer.',
-      )
+      flag({
+        kind: 'unapproved-rule',
+        subject: rule.id,
+        rank: rank + 10,
+        next: 'Localize a fonte aplicável à versão ou demonstre por que a propriedade precisa valer.',
+      })
     if (!stage.planned)
-      flag(
-        'unplanned-rule',
-        rule.id,
-        rank + 8,
-        'Formule uma hipótese, uma explicação alternativa e a observação que distinguiria as duas.',
-      )
+      flag({
+        kind: 'unplanned-rule',
+        subject: rule.id,
+        rank: rank + 8,
+        next: 'Formule uma hipótese, uma explicação alternativa e a observação que distinguiria as duas.',
+      })
     else if (!stage.attempted)
-      flag(
-        'untried-rule',
-        rule.id,
-        rank + 12,
-        'Amostre uma classe de entrada ou estado de alto impacto e registre o vínculo do experimento.',
-      )
+      flag({
+        kind: 'untried-rule',
+        subject: rule.id,
+        rank: rank + 12,
+        next: 'Amostre uma classe de entrada ou estado de alto impacto e registre o vínculo do experimento.',
+      })
     else if (!stage.verified && stage.approved)
-      flag(
-        'unchecked-rule',
-        rule.id,
-        rank + 9,
-        'Associe a regra ao passo que verifica o efeito da operação em uma observação do produto.',
-      )
+      flag({
+        kind: 'unchecked-rule',
+        subject: rule.id,
+        rank: rank + 9,
+        next: 'Associe a regra ao passo que verifica o efeito da operação em uma observação do produto.',
+      })
   }
 }
 
@@ -109,29 +104,28 @@ function hypothesisGap(
   const rulePriority = ledger.rules.find((item) => item.id === rule)?.priority ?? 'medium'
   const rank = priority[rulePriority] * 10
   if (!attempts.length && view.rules.find((item) => item.id === rule)?.attempted) {
-    flag(
-      'untried-hypothesis',
-      hypothesis.id,
-      rank + 7,
-      'Execute a observação que distingue a hipótese da alternativa.',
-      { rule, discriminator: hypothesis.discriminator },
-    )
+    flag({
+      kind: 'untried-hypothesis',
+      subject: hypothesis.id,
+      rank: rank + 7,
+      next: 'Execute a observação que distingue a hipótese da alternativa.',
+      rule,
+      discriminator: hypothesis.discriminator,
+    })
   }
   if (
     attempts.some((link) => link.checked.length) &&
     !view.contrast.has(hypothesis.id + '/' + rule)
   ) {
-    flag(
-      'missing-contrast',
-      hypothesis.id,
-      rank + 6,
-      'Complete o par com um controle válido e um plano distinto que varie a condição discriminante.',
-      {
-        rule,
-        discriminator: hypothesis.discriminator,
-        runs: [...new Set(attempts.map((link) => link.run))],
-      },
-    )
+    flag({
+      kind: 'missing-contrast',
+      subject: hypothesis.id,
+      rank: rank + 6,
+      next: 'Complete o par com um controle válido e um plano distinto que varie a condição discriminante.',
+      rule,
+      discriminator: hypothesis.discriminator,
+      runs: [...new Set(attempts.map((link) => link.run))],
+    })
   }
 }
 

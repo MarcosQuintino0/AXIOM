@@ -269,7 +269,7 @@ export interface CoverageHypothesis extends Entry {
 }
 
 /** A recorded connection between a rule, hypothesis, and observed assertions. */
-export interface CoverageLink extends Entry {
+interface CoverageLink extends Entry {
   hypothesis: string
   rule: string
   run: string

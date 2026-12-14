@@ -1,6 +1,6 @@
 import type { Locator, Page } from 'playwright'
 
-import { requiredString } from './browser-operation.js'
+import { requiredString, targetRole } from './browser-operation.js'
 import { localUrl } from './browser-origin.js'
 import type { BrowserSnapshot } from './browser-types.js'
 import { isRecord } from './browser-values.js'
@@ -21,8 +21,7 @@ export function locatorFor(page: Page, input: unknown): Locator {
   if (typeof exact !== 'boolean') throw new Error('target.exact must be a boolean')
   if (target.role !== undefined) {
     const name = target.name === undefined ? undefined : requiredString(target.name, 'target.name')
-    // Playwright validates ARIA roles when it resolves the selector.
-    const role = requiredString(target.role, 'target.role') as Parameters<Page['getByRole']>[0]
+    const role = targetRole(target.role)
     return page.getByRole(role, { ...(name === undefined ? {} : { name }), exact })
   }
   if (target.label !== undefined)
@@ -73,7 +72,7 @@ function geometrySnapshot(node: Element) {
   }
   const clippingOverflow = ['hidden', 'clip', 'auto', 'scroll']
   const bounds = {
-    clips(overflow: string, start: number, end: number, edge: number, size: number) {
+    clips(overflow: string, [start, end]: [number, number], edge: number, size: number) {
       return clippingOverflow.includes(overflow) && (start < edge || end > edge + size)
     },
   }
@@ -88,15 +87,13 @@ function geometrySnapshot(node: Element) {
     const rect = parent.getBoundingClientRect()
     clipped.x ||= bounds.clips(
       style.overflowX,
-      left,
-      right,
+      [left, right],
       rect.left + parent.clientLeft,
       parent.clientWidth,
     )
     clipped.y ||= bounds.clips(
       style.overflowY,
-      top,
-      bottom,
+      [top, bottom],
       rect.top + parent.clientTop,
       parent.clientHeight,
     )

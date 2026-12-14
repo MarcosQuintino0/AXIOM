@@ -75,14 +75,16 @@ function completeControls(value: Record<string, unknown>) {
   return value
 }
 
+function snapshot(value: unknown, origin: string | undefined) {
+  if (!isRecord(value) || value.truncated) return missing
+  return { ...value, url: sameRoute(value.url, origin) }
+}
+
 function normalizedValue(action: string, value: unknown, origin: string | undefined) {
   if (action === 'assert') return { ...(isRecord(value) ? value : {}), passed: true }
-  if (action === 'snapshot')
-    return !isRecord(value) || value.truncated
-      ? missing
-      : { ...value, url: sameRoute(value.url, origin) }
-
   switch (action) {
+    case 'snapshot':
+      return snapshot(value, origin)
     case 'networkWait':
       return isRecord(value) ? { ...value, url: sameRoute(value.url, origin) } : missing
     case 'database':

@@ -124,11 +124,8 @@ function outcomeIssues(run: RunRecord, result: ExperimentResult) {
 
 function planStep(ctx: RunContext, run: RunRecord, plan: ExperimentPlan, risks: string[]) {
   const missing = risks.some((risk) => !ctx.state.candidates?.some((entry) => entry.id === risk))
-  return step(
-    'plan',
-    '.qa/' + run.id + '/plan.json',
-    run.started,
-    {
+  return step('plan', '.qa/' + run.id + '/plan.json', run.started, {
+    facts: {
       risks,
       replayOf: label(run.replayOf) || null,
       hash: label(run.planHash),
@@ -137,8 +134,8 @@ function planStep(ctx: RunContext, run: RunRecord, plan: ExperimentPlan, risks: 
       origin: label(plan.source),
       alternative: label(plan.alternative),
     },
-    missing ? ['unknown-risk'] : [],
-  )
+    issues: missing ? ['unknown-risk'] : [],
+  })
 }
 
 function inspectRun(
@@ -160,11 +157,8 @@ function inspectRun(
     const issues = outcomeIssues(run, result)
     if (!replayMatches(run, proof, proofs)) issues.push('replay-mismatch')
     steps.push(
-      step(
-        stage,
-        ref,
-        finished,
-        {
+      step(stage, ref, finished, {
+        facts: {
           status: label(result.status),
           hash: proof.record.resultHash,
           failureStep: result.error?.step ?? null,
@@ -173,12 +167,12 @@ function inspectRun(
           ),
         },
         issues,
-      ),
+      }),
     )
     if (!issues.length) proofs.set(id, proof)
   } catch (cause) {
     const error = hasErrorCode(cause, 'ENOENT') ? 'missing-artifact' : 'invalid-artifact'
-    steps.push(step(stage, ref, stage === 'plan' ? started : finished, {}, [error]))
+    steps.push(step(stage, ref, stage === 'plan' ? started : finished, { issues: [error] }))
   }
 }
 
@@ -191,7 +185,8 @@ export function runProofs(ctx: RunContext, steps: TraceStep[]) {
     ids.add(run.id)
     inspectRun(ctx, run, proofs, steps)
   }
-  if (!ids.size) steps.push(step('plan', '.qa/state.json#runs', null, {}, ['missing-experiment']))
+  if (!ids.size)
+    steps.push(step('plan', '.qa/state.json#runs', null, { issues: ['missing-experiment'] }))
   return proofs
 }
 
@@ -214,12 +209,9 @@ export function traceCriteria(ctx: RunContext, proofs: Map<string, RunProof>) {
         .map((item) => record.run + '#' + item.step + ' ' + item.outcome),
     )
     const issues = risk ? (checks.length ? [] : ['untested-criterion']) : ['unmapped-criterion']
-    return step(
-      'criterion',
-      'mission.json#ticket.acceptanceCriteria/' + index,
-      null,
-      { expected: label(entry), risk: label(risk?.id) || null, checks },
+    return step('criterion', 'mission.json#ticket.acceptanceCriteria/' + index, null, {
+      facts: { expected: label(entry), risk: label(risk?.id) || null, checks },
       issues,
-    )
+    })
   })
 }

@@ -43,13 +43,10 @@ function linkImport(
       candidate !== file.source && projectPath(candidate) === candidate && files.has(candidate),
   )
   if (matches.length === 1 && matches[0])
-    edge(
-      file.kind === 'test' ? 'test-references' : 'imports',
-      id,
-      files.get(matches[0]),
-      evidence,
-      'inferred',
-    )
+    edge(file.kind === 'test' ? 'test-references' : 'imports', id, files.get(matches[0]), {
+      provenance: evidence,
+      confidence: 'inferred',
+    })
   if (matches.length > 1) gaps.push({ code: 'ambiguous-local-import', source: file.source, line })
 }
 
@@ -62,19 +59,32 @@ function linkSignal(context: FileContext, signal: IndexedSignal) {
   } = context
   const { type, value, role, line, startLine, endLine } = signal
   const evidence = fileFact(file, startLine ?? line, endLine)
-  if (type === 'import') {
-    linkImport(context, value, line, evidence)
-  } else if (type === 'symbol') {
-    const symbol = node('symbol', [file.source, value], value, { provenance: evidence })
-    edge('declares', id, symbol, evidence)
-  } else if (type === 'endpoint') {
-    const endpoint = node('endpoint', [value], value, { provenance: evidence })
-    const kind = { consumer: 'calls', provider: 'serves', document: 'documents' }[role]
-    if (kind) edge(kind, id, endpoint, evidence, role === 'consumer' ? 'inferred' : 'observed')
-  } else if (type === 'table') {
-    const table = node('table-reference', [repo?.path, value], value, { provenance: evidence })
-    const kind = { read: 'reads-from', write: 'writes-to', schema: 'defines-table' }[role]
-    if (kind) edge(kind, id, table, evidence, role === 'schema' ? 'observed' : 'inferred')
+  switch (type) {
+    case 'import':
+      return linkImport(context, value, line, evidence)
+    case 'symbol': {
+      const symbol = node('symbol', [file.source, value], value, { provenance: evidence })
+      return edge('declares', id, symbol, { provenance: evidence })
+    }
+    case 'endpoint': {
+      const endpoint = node('endpoint', [value], value, { provenance: evidence })
+      const kind = { consumer: 'calls', provider: 'serves', document: 'documents' }[role]
+      if (kind)
+        edge(kind, id, endpoint, {
+          provenance: evidence,
+          confidence: role === 'consumer' ? 'inferred' : 'observed',
+        })
+      return
+    }
+    case 'table': {
+      const table = node('table-reference', [repo?.path, value], value, { provenance: evidence })
+      const kind = { read: 'reads-from', write: 'writes-to', schema: 'defines-table' }[role]
+      if (kind)
+        edge(kind, id, table, {
+          provenance: evidence,
+          confidence: role === 'schema' ? 'observed' : 'inferred',
+        })
+    }
   }
 }
 
@@ -99,7 +109,7 @@ export function addIndexedFile(
       summary,
       provenance: evidence,
     })
-    edge('contains', id, excerpt, evidence)
+    edge('contains', id, excerpt, { provenance: evidence })
   }
   for (const { name, constraint, field } of file.dependencies) {
     const evidence = { ...fileFact(file), field: field + '.' + name }
@@ -108,8 +118,8 @@ export function addIndexedFile(
       constraint,
       provenance: evidence,
     })
-    edge('requires', id, requirement, evidence)
-    edge('references-package', requirement, dependency, evidence)
+    edge('requires', id, requirement, { provenance: evidence })
+    edge('references-package', requirement, dependency, { provenance: evidence })
   }
 }
 
@@ -159,8 +169,8 @@ function addRule(rule: RuleEvidence, files: NodeIndex, findings: NodeIndex, grap
     subject,
     { summary: statement, value, scope, provenance },
   )
-  if (files.has(source)) edge('declares-rule', files.get(source), id, provenance)
-  if (reportHash) edge('derived-from', id, findings.get(reportHash + finding), provenance)
+  if (files.has(source)) edge('declares-rule', files.get(source), id, { provenance })
+  if (reportHash) edge('derived-from', id, findings.get(reportHash + finding), { provenance })
   return { id, provenance }
 }
 
@@ -176,7 +186,8 @@ function addContradictions(assertions: Assertions, { node, edge }: GraphBuilder)
       scope,
       provenance: first.provenance,
     })
-    for (const claim of claims) edge('disagrees-on', conflict, claim.id, claim.provenance)
+    for (const claim of claims)
+      edge('disagrees-on', conflict, claim.id, { provenance: claim.provenance })
   }
   return contradictions
 }

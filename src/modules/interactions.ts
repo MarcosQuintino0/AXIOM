@@ -123,14 +123,18 @@ function observationKey(request: ExperimentStep, path: PropertyPath, context: st
   ])
 }
 
+interface InteractionObservation {
+  request: ExperimentStep
+  path: PropertyPath
+  ref: ObservationRef
+  passed: boolean
+  context?: string | undefined
+}
+
 /** Record a bounded request body for comparison with compatible observations. */
 export function addObservation(
   groups: InteractionGroups,
-  request: ExperimentStep,
-  path: PropertyPath,
-  ref: ObservationRef,
-  passed: boolean,
-  context?: string,
+  { request, path, ref, passed, context }: InteractionObservation,
 ) {
   const key = observationKey(request, path, context)
   if (key === undefined) return

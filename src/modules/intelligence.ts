@@ -157,8 +157,7 @@ function publish(
   ctx: RunContext,
   cmd: IntelligenceCommand,
   result: IntelligenceResult,
-  artifact: string | undefined,
-  totals: Totals,
+  { artifact, totals }: { artifact: string | undefined; totals: Totals },
 ) {
   const overview: IntelligenceOverview = {
     at: now(),
@@ -196,14 +195,15 @@ async function indexGraph(
   store: ProjectStore,
 ) {
   const { mission } = ctx
-  const indexed = await indexFiles(workspace, files, store, stats, gaps)
+  const context = { store, stats, gaps }
+  const indexed = await indexFiles(workspace, files, context)
   const rules = declaredRules(
     mission,
     new Map(indexed.map((file) => [file.source, file])),
     version,
     gaps,
   )
-  const git = await indexGit(workspace, mission.repositories, store, stats, gaps)
+  const git = await indexGit(workspace, mission.repositories, context)
   const repositories = git.repositories
   const metadata = await schemaDefinitions(workspace, mission.database, gaps)
   const confirmed = await confirmedHistory({ ...ctx, root: workspace }, project, version, gaps)
@@ -282,7 +282,7 @@ async function commandDetails(
   } else if (cmd === 'predict') {
     return predictRisk(graph, opts.query, opts.limit, gaps)
   } else {
-    return await diagnoseCause(ctx, graph, repositories, files, opts, gaps)
+    return await diagnoseCause(ctx, { graph, repositories, declared: files, gaps }, opts)
   }
 }
 
@@ -339,6 +339,6 @@ export async function intelligence(
   const details = await commandDetails(cmd, opts, snapshot)
   const artifact = await writeArtifact(snapshot, cmd, { ...common, ...details })
   const result = { ...common, ...details, gaps: uniqueGaps(gaps) }
-  publish(ctx, cmd, result, artifact, totals)
+  publish(ctx, cmd, result, { artifact, totals })
   return result
 }

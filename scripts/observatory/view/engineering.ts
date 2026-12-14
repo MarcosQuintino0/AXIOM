@@ -42,9 +42,8 @@ function comparison(points: EngineeringSnapshot[], metric: Metric): string {
 export function engineering(points: EngineeringSnapshot[]): string {
   if (!points.length)
     return '<section class="panel empty"><h2>Sem registros de engenharia</h2></section>'
-  const cards = (Object.keys(labels) as Metric[])
-    .map((metric) => comparison(points, metric))
-    .join('')
+  const metrics: Metric[] = ['tests', 'unsafe', 'complexity', 'depth', 'longFunctions', 'longFiles']
+  const cards = metrics.map((metric) => comparison(points, metric)).join('')
   const sources = points
     .map(
       (point) =>

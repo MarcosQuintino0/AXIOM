@@ -22,11 +22,15 @@ function isAssertionWindow(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 200 && value <= 3500
 }
 
+interface Expectation {
+  operator: string
+  expected: unknown
+  compare: Comparator
+}
+
 async function assertEventually(
   read: ReadActual,
-  operator: string,
-  expected: unknown,
-  compare: Comparator,
+  { operator, expected, compare }: Expectation,
   window: number,
 ) {
   const end = performance.now() + window
@@ -69,7 +73,7 @@ export async function runAssertion(step: ExperimentStep, { page, saved, timeout 
     if (timeout <= window + 50) throw new Error('Insufficient budget for observation window')
     const field = locatorFor(page, operand.target)
     const read = (remaining: number) => locatorValue(field, operand.property ?? 'text', remaining)
-    return assertEventually(read, operator, expected, compare, window)
+    return assertEventually(read, { operator, expected, compare }, window)
   }
   const actual = live
     ? await locatorValue(locatorFor(page, operand.target), operand.property ?? 'text', timeout)

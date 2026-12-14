@@ -24,11 +24,10 @@ integrar, confira também a [política de revisão](../governanca/qualidade.md).
   a decisão. O [teste de integridade](integridade.md) recusa rascunhos e
   testes desativados. A [instalação do pacote](../../tests/contracts/consumer-install.test.ts)
   usa um consumidor temporário e o cache do npm após `npm ci`.
-- **Alerta**. Revise cada diagnóstico novo na mudança. Registre no PR por que
-  ele foi aceito ou como foi corrigido. O comando `npm run inspect:maintainability`
-  retorna 1 ao emitir avisos. O perfil aceita esse código apenas acompanhado
-  de diagnósticos da mesma execução. Um analisador indisponível bloqueia a
-  decisão. A justificativa é conferida por revisão independente.
+- **Manutenção obrigatória**. Execute `npm run inspect:maintainability`.
+  Cada aviso bloqueia o perfil até a correção. O comando retorna 1 se houver
+  diagnósticos. Um analisador indisponível também bloqueia a decisão.
+  Consulte o [tratamento dos 122 avisos](manutencao.md).
 - **Informação**. O [mapa](mapa-dependencias.md) mostra os consumidores que
   merecem análise. Seu conteúdo orienta a revisão. A falha na geração é
   um erro de execução. Nenhuma média compensa uma verificação obrigatória.

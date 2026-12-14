@@ -1,5 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises'
 
+import type { Locator, Page } from 'playwright'
+
 import type { SessionName } from './browser-types.js'
 import { isRecord } from './browser-values.js'
 
@@ -18,6 +20,114 @@ export function requiredString(value: unknown, field: string): string {
   if (typeof value !== 'string' || !value.length)
     throw new Error(`${field} must be a non-empty string`)
   return value
+}
+
+type AriaRole = Parameters<Page['getByRole']>[0]
+type WaitState = NonNullable<NonNullable<Parameters<Locator['waitFor']>[0]>['state']>
+
+/** Reject invalid states before starting a wait. A missing state defaults to visibility. */
+export function waitState(input: unknown): WaitState {
+  const state = input ?? 'visible'
+  if (state === 'visible' || state === 'hidden' || state === 'attached' || state === 'detached')
+    return state
+  throw new Error('wait.state must be visible, hidden, attached or detached')
+}
+
+// Playwright can count a misspelled role as zero matches. Keep this list exhaustive at compile time.
+const ariaRoles: Record<AriaRole, true> = {
+  alert: true,
+  alertdialog: true,
+  application: true,
+  article: true,
+  banner: true,
+  blockquote: true,
+  button: true,
+  caption: true,
+  cell: true,
+  checkbox: true,
+  code: true,
+  columnheader: true,
+  combobox: true,
+  complementary: true,
+  contentinfo: true,
+  definition: true,
+  deletion: true,
+  dialog: true,
+  directory: true,
+  document: true,
+  emphasis: true,
+  feed: true,
+  figure: true,
+  form: true,
+  generic: true,
+  grid: true,
+  gridcell: true,
+  group: true,
+  heading: true,
+  img: true,
+  insertion: true,
+  link: true,
+  list: true,
+  listbox: true,
+  listitem: true,
+  log: true,
+  main: true,
+  marquee: true,
+  math: true,
+  meter: true,
+  menu: true,
+  menubar: true,
+  menuitem: true,
+  menuitemcheckbox: true,
+  menuitemradio: true,
+  navigation: true,
+  none: true,
+  note: true,
+  option: true,
+  paragraph: true,
+  presentation: true,
+  progressbar: true,
+  radio: true,
+  radiogroup: true,
+  region: true,
+  row: true,
+  rowgroup: true,
+  rowheader: true,
+  scrollbar: true,
+  search: true,
+  searchbox: true,
+  separator: true,
+  slider: true,
+  spinbutton: true,
+  status: true,
+  strong: true,
+  subscript: true,
+  superscript: true,
+  switch: true,
+  tab: true,
+  table: true,
+  tablist: true,
+  tabpanel: true,
+  term: true,
+  textbox: true,
+  time: true,
+  timer: true,
+  toolbar: true,
+  tooltip: true,
+  tree: true,
+  treegrid: true,
+  treeitem: true,
+}
+
+function isAriaRole(value: string): value is AriaRole {
+  return Object.hasOwn(ariaRoles, value)
+}
+
+/** Resolve case-insensitive role names without treating typos as an absent element. */
+export function targetRole(input: unknown): AriaRole {
+  const role = requiredString(input, 'target.role').trim().toLowerCase()
+  if (!isAriaRole(role)) throw new Error('Unsupported target.role')
+  return role
 }
 
 function isViewportDimension(value: unknown): value is number {

@@ -91,22 +91,34 @@ function prediction(filter: number, left: number, above: number, corner: number)
   }
 }
 
-function reconstruct(raw: Buffer, height: number, stride: number, channels: number) {
-  const pixels = Buffer.allocUnsafe(height * stride)
-  for (let y = 0; y < height; y++) {
-    const row = y * stride
-    const start = y * (stride + 1)
-    const filter = raw.readUInt8(start)
-    if (filter > 4) throw Error('Filtro da captura PNG inválido')
-    for (let x = 0; x < stride; x++) {
-      const i = row + x
-      const left = x >= channels ? pixels.readUInt8(i - channels) : 0
-      const above = y ? pixels.readUInt8(i - stride) : 0
-      const corner = y && x >= channels ? pixels.readUInt8(i - stride - channels) : 0
-      const offset = prediction(filter, left, above, corner)
-      pixels[i] = raw.readUInt8(start + x + 1) + offset
-    }
+interface ScanlineLayout {
+  stride: number
+  channels: number
+}
+
+function reconstructRow(
+  raw: Buffer,
+  pixels: Buffer,
+  rowIndex: number,
+  { stride, channels }: ScanlineLayout,
+) {
+  const row = rowIndex * stride
+  const start = rowIndex * (stride + 1)
+  const filter = raw.readUInt8(start)
+  if (filter > 4) throw Error('Filtro da captura PNG inválido')
+  for (let x = 0; x < stride; x++) {
+    const i = row + x
+    const left = x >= channels ? pixels.readUInt8(i - channels) : 0
+    const above = rowIndex ? pixels.readUInt8(i - stride) : 0
+    const corner = rowIndex && x >= channels ? pixels.readUInt8(i - stride - channels) : 0
+    const offset = prediction(filter, left, above, corner)
+    pixels[i] = raw.readUInt8(start + x + 1) + offset
   }
+}
+
+function reconstruct(raw: Buffer, height: number, layout: ScanlineLayout) {
+  const pixels = Buffer.allocUnsafe(height * layout.stride)
+  for (let y = 0; y < height; y++) reconstructRow(raw, pixels, y, layout)
   return pixels
 }
 
@@ -118,7 +130,7 @@ export function decodeScreenshot(bytes: Buffer): Screenshot {
   const size = height * (stride + 1)
   const raw = inflateSync(compressed, { maxOutputLength: size })
   if (raw.length !== size) throw Error('Linhas da captura PNG incompletas')
-  return { width, height, channels, pixels: reconstruct(raw, height, stride, channels) }
+  return { width, height, channels, pixels: reconstruct(raw, height, { stride, channels }) }
 }
 
 const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {

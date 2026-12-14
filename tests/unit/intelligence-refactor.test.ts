@@ -166,17 +166,13 @@ test('a corrupt cached entry triggers one rebuild while a valid empty array is r
   }
   let calls = 0
   const fetch = () =>
-    cachedIndex(
-      store,
-      stats,
-      gaps,
-      'fees',
-      () => {
+    cachedIndex({ store, stats, gaps }, 'fees', {
+      build: () => {
         calls++
         return [] as unknown[]
       },
-      (value) => (Array.isArray(value) ? value : null),
-    )
+      decode: (value) => (Array.isArray(value) ? value : null),
+    })
   assert.deepEqual(await fetch(), [])
   assert.deepEqual(await fetch(), [])
   assert.equal(calls, 1)
@@ -200,14 +196,10 @@ test('a failed cache read records a gap and rebuilds the requested key exactly o
     },
     close() {},
   }
-  const result = await cachedIndex(
-    store,
-    stats,
-    gaps,
-    'fees',
-    () => ['reconstructed'],
-    () => null,
-  )
+  const result = await cachedIndex({ store, stats, gaps }, 'fees', {
+    build: () => ['reconstructed'],
+    decode: () => null,
+  })
   assert.deepEqual(result, ['reconstructed'])
   assert.deepEqual(stored, [{ key: 'fees', value: ['reconstructed'] }])
   assert.deepEqual(stats, { indexed: 1, reused: 0 })

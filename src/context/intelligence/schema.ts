@@ -11,7 +11,7 @@ interface SchemaGrant {
   tables?: unknown
 }
 
-export interface SchemaColumn {
+interface SchemaColumn {
   name: string
   affinity: ReturnType<typeof affinity>
   required: boolean

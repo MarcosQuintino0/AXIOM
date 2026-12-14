@@ -13,8 +13,7 @@ import { contentId, itemId } from './intelligence-store.js'
 import { isTest } from './sources.js'
 
 export { impacts, invalidated, relevance, retrieve } from './intelligence/graph-query.js'
-export type { PersistedGraph, PreviousRevision } from './intelligence-snapshot.js'
-export { readKnowledgeGraph } from './intelligence-snapshot.js'
+export type { PreviousRevision } from './intelligence-snapshot.js'
 
 export interface KnowledgeProvenance {
   kind: string
@@ -161,8 +160,10 @@ function builder(gaps: EvidenceGap[], version: string | null) {
     kind: string,
     from: string | null | undefined,
     to: string | null | undefined,
-    provenance: KnowledgeProvenance,
-    confidence: Confidence = 'observed',
+    {
+      provenance,
+      confidence = 'observed',
+    }: { provenance: KnowledgeProvenance; confidence?: Confidence },
   ) {
     if (!from || !to || from === to) return
     const id = itemId('edge', kind, from, to)
@@ -191,11 +192,11 @@ function addSchemas(metadata: SchemaEvidence[], files: NodeIndex, graph: GraphBu
   for (const { source, table, columns, hash } of metadata) {
     const provenance = { kind: 'authorized-schema', source, hash, table }
     const id = node('schema-table', [source, table], table, { provenance })
-    if (files.has(source)) edge('grants-schema', files.get(source), id, provenance)
+    if (files.has(source)) edge('grants-schema', files.get(source), id, { provenance })
     for (const reference of tableReferences.filter(
       ({ label }) => label.toLowerCase().replace(/^main\./, '') === table.toLowerCase(),
     )) {
-      edge('schema-name-match', reference.id, id, provenance, 'inferred')
+      edge('schema-name-match', reference.id, id, { provenance, confidence: 'inferred' })
     }
     for (const column of columns) {
       const { name, affinity, required, primaryKey } = column
@@ -206,7 +207,7 @@ function addSchemas(metadata: SchemaEvidence[], files: NodeIndex, graph: GraphBu
         primaryKey,
         provenance: evidence,
       })
-      edge('has-column', id, item, evidence)
+      edge('has-column', id, item, { provenance: evidence })
     }
   }
 }
@@ -228,27 +229,32 @@ function addChanges(changes: IndexedChange[], files: NodeIndex, graph: GraphBuil
       signals,
       provenance,
     })
-    edge('changes', change, files.get(source), provenance)
+    edge('changes', change, files.get(source), { provenance })
   }
 }
 
+function connectChangedInterface(
+  { path, source, repository, base, head }: IndexedChange,
+  { type, value, role, line, side }: PatchSignal,
+  { node, edge }: GraphBuilder,
+) {
+  if (role !== 'provider' && role !== 'schema') return
+  const provenance = { kind: 'git-diff', source, repository, path, base, head, line, side }
+  const target =
+    role === 'provider'
+      ? node('endpoint', [value], value, { provenance })
+      : node('table-reference', [path, value], value, { provenance })
+  edge(
+    type === 'endpoint' ? 'changed-interface' : 'changed-schema',
+    itemId('change', path, source),
+    target,
+    { provenance },
+  )
+}
+
 function addChangedInterfaces(changes: IndexedChange[], graph: GraphBuilder) {
-  const { node, edge } = graph
-  for (const { path, source, repository, base, head, signals } of changes) {
-    for (const { type, value, role, line, side } of signals) {
-      if (role !== 'provider' && role !== 'schema') continue
-      const provenance = { kind: 'git-diff', source, repository, path, base, head, line, side }
-      const target =
-        role === 'provider'
-          ? node('endpoint', [value], value, { provenance })
-          : node('table-reference', [path, value], value, { provenance })
-      edge(
-        type === 'endpoint' ? 'changed-interface' : 'changed-schema',
-        itemId('change', path, source),
-        target,
-        provenance,
-      )
-    }
+  for (const change of changes) {
+    for (const signal of change.signals) connectChangedInterface(change, signal, graph)
   }
 }
 

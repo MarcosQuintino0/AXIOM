@@ -106,3 +106,40 @@ function bindDirectory() {
 bindButtons(document, '[data-page]', '[data-screen]')
 group('[data-detail]').forEach(bindDetail)
 bindDirectory()
+
+function jump(target: string) {
+  const tab = group<HTMLButtonElement>('[data-page]').find(
+    (button) => button.getAttribute('aria-controls') === target,
+  )
+  if (!tab) return
+  tab.click()
+  tab.focus({ preventScroll: true })
+  window.scrollTo(0, 0)
+}
+
+group('[data-jump]').forEach((button) =>
+  button.addEventListener('click', () => jump(button.dataset.jump ?? '')),
+)
+group('[data-skill]').forEach((button) =>
+  button.addEventListener('click', () => {
+    jump('skills')
+    element<HTMLButtonElement>('#clear').click()
+    const selected = group<HTMLButtonElement>('[data-row]').find(
+      (row) => element('b', row).textContent === button.dataset.skill,
+    )
+    if (!selected) return
+    selected.click()
+    const panel = element('[data-detail]:not([hidden])')
+    element<HTMLButtonElement>('[data-tab]', panel).click()
+    const picker = panel.querySelector<HTMLSelectElement>('[data-metric]')
+    if (picker) {
+      const index = Number(button.dataset.group)
+      if (Number.isInteger(index) && index >= 0 && index < picker.options.length) {
+        picker.selectedIndex = index
+        picker.dispatchEvent(new Event('change'))
+      }
+    }
+    element('h2', panel).focus({ preventScroll: true })
+    panel.scrollIntoView({ block: 'start' })
+  }),
+)

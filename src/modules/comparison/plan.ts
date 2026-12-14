@@ -152,14 +152,11 @@ function replayTasks(request: ComparisonRequest, baseline: URL) {
         attempt: i + 1,
         viewport,
         ...request[side],
-        ...prepareSteps(
-          planSteps,
-          baseline,
-          request[side],
+        ...prepareSteps(planSteps, baseline, request[side], {
           viewport,
           versionCheck,
-          fixture.preconditions,
-        ),
+          preconditions: fixture.preconditions,
+        }),
       }))
     }).flat(),
   }))

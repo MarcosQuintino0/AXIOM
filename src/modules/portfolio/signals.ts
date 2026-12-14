@@ -7,8 +7,13 @@ import { addObservation } from '../interactions.js'
 import type { OperationAudit, SourceValue, StepRef } from './types.js'
 import type { MatchedAssertion } from './values.js'
 
+function stringShape(value: string) {
+  if (value === '') return 'empty'
+  return value.trim() ? 'text' : 'blank'
+}
+
 function simpleShape(value: unknown) {
-  if (typeof value === 'string') return value === '' ? 'empty' : !value.trim() ? 'blank' : 'text'
+  if (typeof value === 'string') return stringShape(value)
   if (typeof value === 'number')
     return value === 0
       ? 'zero'
@@ -98,6 +103,7 @@ export function recordRequest(
     return
   const context = setupKey(session, ref.step, operand)
   const passed = !failed && isDeepStrictEqual(value, step.expected)
-  addObservation(checked.groups, request, operand.path, ref, passed, context)
-  recordComparison(checked.models, context, request, operand.path, ref, value, passed)
+  const observation = { request, path: operand.path, ref, passed, context }
+  addObservation(checked.groups, observation)
+  recordComparison(checked.models, { ...observation, value })
 }

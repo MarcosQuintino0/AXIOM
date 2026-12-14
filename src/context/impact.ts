@@ -21,13 +21,9 @@ import { isTest, words } from './sources.js'
 
 export type { ImpactNetwork } from './impact/graph.js'
 export type {
-  Coverage,
   EvidenceKey,
-  ImpactChange,
   ImpactChangeWithCoverage,
-  ImpactEdge,
   ImpactEvidence,
-  ImpactNode,
   ImpactPath,
   SignalsByFile,
   Snapshot,
@@ -71,6 +67,17 @@ function selectedRepositories(
   })
 }
 
+function declareSource(
+  sources: Map<string, FileKind>,
+  requested: unknown,
+  kind: FileKind,
+  gaps: EvidenceGap[],
+) {
+  const source = safeRelative(requested)
+  if (!source) gaps.push({ code: 'source-path-omitted' })
+  else if (!sources.has(source)) sources.set(source, isTest(source) ? 'test' : kind)
+}
+
 function explicitSources(mission: MissionSources, gaps: EvidenceGap[]) {
   const sources = new Map<string, FileKind>()
   for (const [field, kind] of [
@@ -81,34 +88,32 @@ function explicitSources(mission: MissionSources, gaps: EvidenceGap[]) {
     if (!Array.isArray(values)) continue
     if (values.length > limits.sources) gaps.push({ code: 'source-limit' })
     for (const requested of values.slice(0, limits.sources)) {
-      const source = safeRelative(requested)
-      if (!source) {
-        gaps.push({ code: 'source-path-omitted' })
-      } else if (!sources.has(source)) {
-        sources.set(source, isTest(source) ? 'test' : kind)
-      }
+      declareSource(sources, requested, kind, gaps)
     }
   }
   if (sources.size > limits.sources) gaps.push({ code: 'source-limit' })
   return new Map([...sources].slice(0, limits.sources))
 }
 
-function patchLines(hunks: PatchHunk[], version: 'base' | 'head') {
-  const lines: SnapshotLine[] = []
-  const seen = new Set<number>()
+function patchRows(hunk: PatchHunk, version: 'base' | 'head') {
   const include = version === 'base' ? '-' : '+'
+  let line = version === 'base' ? hunk.oldStart : hunk.newStart
+  const rows: SnapshotLine[] = []
+  for (const row of hunk.text.split('\n')) {
+    if (row[0] !== include && row[0] !== ' ') continue
+    rows.push({ line: line++, text: row.slice(1), version, edited: row[0] === include })
+  }
+  return rows
+}
+
+function patchLines(hunks: PatchHunk[], version: 'base' | 'head') {
+  const lines = new Map<number, SnapshotLine>()
   for (const hunk of hunks) {
-    let line = version === 'base' ? hunk.oldStart : hunk.newStart
-    for (const row of hunk.text.split('\n')) {
-      if (row[0] !== include && row[0] !== ' ') continue
-      if (line > 0 && !seen.has(line)) {
-        lines.push({ line, text: row.slice(1), version, edited: row[0] === include })
-        seen.add(line)
-      }
-      line++
+    for (const row of patchRows(hunk, version)) {
+      if (row.line > 0 && !lines.has(row.line)) lines.set(row.line, row)
     }
   }
-  return lines.sort((left, right) => left.line - right.line)
+  return [...lines.values()].sort((left, right) => left.line - right.line)
 }
 
 function diagnostics(
@@ -287,7 +292,11 @@ export async function impact({ root, mission }: ImpactOptions = {}, query?: unkn
   const { changes, impactPaths } = changePaths(network, observedChanges, gaps)
   const tests = [...files.values()].filter(({ kind }) => kind === 'test').map(({ id }) => id)
   if (!tests.length) gaps.push({ code: 'existing-tests-unseen' })
-  const risks = buildImpactRisks(changes, network, impactPaths, signals, snapshots, relevance, key)
+  const risks = buildImpactRisks(
+    { changes, network, impactPaths, signals, snapshots },
+    relevance,
+    key,
+  )
   const uniqueGaps = [...new Map(gaps.map((gap) => [JSON.stringify(gap), gap])).values()].sort(
     (left, right) =>
       compare(left.code, right.code) || compare(left.source ?? '', right.source ?? ''),

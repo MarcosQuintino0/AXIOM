@@ -17,10 +17,9 @@ import { valueReport } from './comparison/value-report.js'
 import { visualReport } from './comparison/visual-report.js'
 
 export type { ComparisonStatus } from '../contracts/comparison.js'
-export type { ComparisonExecution, ComparisonRunResult } from './compare-records.js'
+export type { ComparisonExecution } from './compare-records.js'
 export type { ComparisonInput, ComparisonObservation } from './comparison/assessment.js'
-export { validateChecks, validatePreconditions } from './comparison/checks.js'
-export { project } from './comparison/observed.js'
+export { validateChecks } from './comparison/checks.js'
 
 function matchesVersion(execution: ComparisonExecution, versionCheck: VersionCheck) {
   const version = execution.result?.observations?.find(

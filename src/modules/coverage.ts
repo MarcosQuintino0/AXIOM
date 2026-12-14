@@ -79,7 +79,7 @@ export function coverageMap(ctx: CoverageContext, input: unknown) {
 }
 
 function rankedReporter({ ledger, automatic, runs }: Review, gaps: RankedGap[]): GapReporter {
-  return (kind, subject, rank, next, fields = {}) => {
+  return ({ kind, subject, rank, next, ...fields }) => {
     const decision = ledger.decisions.findLast(
       (item) => item.subject === subject && item.action !== 'approve' && !item.appliedTo,
     )
@@ -114,15 +114,15 @@ function collectGaps(review: Review) {
   const gaps: RankedGap[] = []
   const flag = rankedReporter(review, gaps)
   if (!ledger.rules.length && !flows)
-    flag(
-      'no-rules',
-      'map',
-      automatic ? 4 : 45,
-      'Registre uma expectativa verificável e sua fonte para a próxima área de maior impacto.',
-    )
+    flag({
+      kind: 'no-rules',
+      subject: 'map',
+      rank: automatic ? 4 : 45,
+      next: 'Registre uma expectativa verificável e sua fonte para a próxima área de maior impacto.',
+    })
   if (flows?.next) {
     const probe = flows.next
-    flag('effect-gap', probe.risk, 46, probe.reason, { probe })
+    flag({ kind: 'effect-gap', subject: probe.risk, rank: 46, next: probe.reason, probe })
   }
 
   riskGaps(cases, view, getEvidence, flag)
@@ -130,13 +130,13 @@ function collectGaps(review: Review) {
   hypothesisGaps(ledger, view, flag)
   runGaps({ runs, cases, automatic, view, getEvidence, flag })
   if (omitted?.criteria || omitted?.impact)
-    flag(
-      'omitted-risks',
-      'plan',
-      42,
-      'Revise os critérios ou riscos de impacto omitidos na fila automática e registre os que se aplicam.',
-      { omitted },
-    )
+    flag({
+      kind: 'omitted-risks',
+      subject: 'plan',
+      rank: 42,
+      next: 'Revise os critérios ou riscos de impacto omitidos na fila automática e registre os que se aplicam.',
+      omitted,
+    })
 
   return gaps
 }

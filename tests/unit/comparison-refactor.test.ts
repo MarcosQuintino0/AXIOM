@@ -83,14 +83,11 @@ test('version and fixture checks retain plan indexes and the correct secondary v
     { action: 'session', name: 'secondary' },
     { action: 'session', name: 'primary' },
   ]
-  const replay = prepareSteps(
-    plan,
-    baseline,
-    candidate,
-    { id: 'phone', width: 375, height: 812 },
-    { url: '/version', path: ['version'] },
-    [{ step: 2, equals: 200, path: ['status'] }],
-  )
+  const replay = prepareSteps(plan, baseline, candidate, {
+    viewport: { id: 'phone', width: 375, height: 812 },
+    versionCheck: { url: '/version', path: ['version'] },
+    preconditions: [{ step: 2, equals: 200, path: ['status'] }],
+  })
   assert.deepEqual(replay.indexes, [1, 5, 7, 8])
   assert.equal(replay.versionStep, 2)
   assert.equal(replay.layoutStep, 9)

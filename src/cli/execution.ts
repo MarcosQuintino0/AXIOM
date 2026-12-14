@@ -15,6 +15,11 @@ const finalReviewThreshold = 1
 
 type ExecutionResult = Awaited<ReturnType<typeof experiment>>
 type ExecutionInput = Record<string, unknown>
+type ExecutionOutput = (ExecutionResult | ReturnType<typeof concise>) &
+  ReturnType<typeof unverifiedEvidence> &
+  ReturnType<typeof finalReview> & {
+    guidance?: NonNullable<ReturnType<typeof executionGuidance>>
+  }
 
 function choiceMatchesRun({ subject, considered }: Record<string, unknown>, risks: unknown) {
   return (
@@ -79,7 +84,11 @@ function finalReview(context: RunContext, remainingRuns: number) {
   }
 }
 
-async function execute(context: RunContext, command: 'run' | 'replay', argument?: string) {
+async function execute(
+  context: RunContext,
+  command: 'run' | 'replay',
+  argument?: string,
+): Promise<ExecutionOutput> {
   const { runExperiment } = await import('../tools/browser.js')
   const input = command === 'run' ? readBody<ExecutionInput>(argument) : { replay: argument }
   const { critic, coverageMap } = await import('../modules/coverage.js')

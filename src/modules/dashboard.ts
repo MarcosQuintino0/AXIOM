@@ -32,14 +32,11 @@ export function dashboard(context: RunContext, live = false): string {
   const scheduled = schedule(context)
   const limits = policy(mission)
   const { findings, reviews } = readReportPreview(context)
-  const overview = overviewSection(
-    context,
-    scheduled.left,
-    limits,
-    allRuns(state),
-    findings.length,
+  const overview = overviewSection(context, scheduled.left, limits, {
+    runs: allRuns(state),
+    findingCount: findings.length,
     live,
-  )
+  })
   const stats = cost(context)
   const board = pulse(context)
   return [
