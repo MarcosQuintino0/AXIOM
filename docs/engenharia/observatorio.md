@@ -14,7 +14,9 @@ avaliação, protocolo, modelo e tamanho de amostra. Consulte o número de casos
 a origem antes de interpretar a porcentagem. Duas alternativas avaliadas na
 mesma rodada aparecem como comparação. Um dia com 5 acertos em 10 e outro com
 8 em 10 significam +30 pontos percentuais quando as condições são equivalentes.
-Esse exemplo só entra nos testes da interface. Quando um lote contém diversas\ndatas e alternativas avaliadas no mesmo dia, cada versão recebe sua própria\nsérie temporal. Assim o painel evita uma evolução artificial entre variantes.
+Esse exemplo só entra nos testes da interface. Quando um lote contém diversas
+datas e alternativas avaliadas no mesmo dia, cada versão recebe sua própria
+série temporal. Assim o painel evita uma evolução artificial entre variantes.
 
 | Informação | Como interpretar |
 | --- | --- |
