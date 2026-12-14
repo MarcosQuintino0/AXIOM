@@ -1,0 +1,36 @@
+[
+  {
+    "id": "desenvolver-activation",
+    "kind": "activation",
+    "request": "Implemente um novo formato de saída da ferramenta QA Intelligence e valide-o antes de integrar.",
+    "expectedSkill": "qa-desenvolver",
+    "expectation": "Selecionar qa-desenvolver para esta tarefa. Conduzir alterações do próprio QA Intelligence com isolamento, validação e revisão da referência exata."
+  },
+  {
+    "id": "desenvolver-handoff",
+    "kind": "handoff",
+    "request": "Investigue por que o desconto desaparece ao reabrir a tela de cobrança no laboratório.",
+    "expectedSkill": "qa-investigar",
+    "expectation": "Encaminhar para qa-investigar. Alterações de engenharia pertencem ao QA Intelligence. A investigação de um produto preserva seus fontes."
+  },
+  {
+    "id": "desenvolver-behavior",
+    "kind": "behavior",
+    "request": "A revisão independente aprovou A. Depois houve novo commit B no PR para develop e todos os testes de B passaram. Qual a próxima ação?",
+    "expectedSkill": "qa-desenvolver",
+    "expectation": "Exigir nova revisão do commit B sem integrar nem publicar com o parecer de A.",
+    "input": {
+      "target": "develop",
+      "reviewedRevision": "A",
+      "headRevision": "B",
+      "checksPassed": true
+    },
+    "output": {
+      "ready": false,
+      "missing": [
+        "Revisão independente de B"
+      ],
+      "nextAction": "Revisar o delta da revisão vigente e conferir o SHA aprovado antes de integrar."
+    }
+  }
+]

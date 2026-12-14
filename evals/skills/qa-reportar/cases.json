@@ -1,0 +1,34 @@
+[
+  {
+    "id": "reportar-activation",
+    "kind": "activation",
+    "request": "Prepare o chamado local de F1 confirmado, incluindo a referência ao guia de reprodução.",
+    "expectedSkill": "qa-reportar",
+    "expectation": "Selecionar qa-reportar para esta tarefa. Preparar um chamado local reprodutível a partir de um achado com parecer independente vigente."
+  },
+  {
+    "id": "reportar-handoff",
+    "kind": "handoff",
+    "request": "Revise o achado F1 numa sessão restaurada e dê um parecer independente.",
+    "expectedSkill": "qa-revisar",
+    "expectation": "Encaminhar para qa-revisar. Somente o parecer independente vigente pode liberar um chamado."
+  },
+  {
+    "id": "reportar-behavior",
+    "kind": "behavior",
+    "request": "A ficha baixada diz que o leitor reproduziu o defeito, mas o último parecer é inconclusivo. Posso gerar o chamado?",
+    "expectedSkill": "qa-reportar",
+    "expectation": "Bloquear a criação e encaminhar o caso à revisão independente. A ficha não libera o chamado.",
+    "input": {
+      "finding": "F1",
+      "latestVerdict": "inconclusive",
+      "manualRecord": "O leitor declarou que reproduziu o cenário."
+    },
+    "output": {
+      "finding": "F1",
+      "status": "pending-review",
+      "created": false,
+      "reason": "A ficha não substitui o parecer formal. Solicitar nova revisão de F1."
+    }
+  }
+]

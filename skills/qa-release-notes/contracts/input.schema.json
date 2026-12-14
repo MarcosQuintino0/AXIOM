@@ -1,0 +1,46 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "qa-release-notes input",
+  "description": "Resumo da situação a avaliar. Use somente dados sintéticos e fontes autorizadas.",
+  "type": "object",
+  "required": [
+    "version",
+    "change",
+    "finding",
+    "review",
+    "retestedVersion"
+  ],
+  "properties": {
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "change": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "finding": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "review": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S",
+      "enum": [
+        "confirmed",
+        "refuted",
+        "inconclusive"
+      ]
+    },
+    "retestedVersion": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    }
+  },
+  "additionalProperties": false
+}

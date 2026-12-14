@@ -1,0 +1,179 @@
+# Conhecimento local por produto
+
+Um manual prevê 5% de comissão e o teste de uma venda registrou 4%. Para saber
+se há um defeito, o QA precisa recuperar as duas referências, conferir a versão
+e perguntar quais condições se aplicam à venda. A base sinaliza essa divergência
+sem escolher a regra vencedora.
+
+## Consultar pela linha de comando
+
+No checkout de desenvolvimento, crie uma pasta de QA privada, por exemplo
+`../qa-sales`. Guarde nela o escopo em `scope.json` e o lote de exemplo
+abaixo em `sales.json`. Use PowerShell 7.4 ou superior ou um shell UTF-8.
+
+```json
+{
+  "organization": "north",
+  "product": "sales",
+  "version": "2.1",
+  "asOf": "2026-04-02",
+  "sources": ["manual", "lab"],
+  "blind": false
+}
+```
+
+```sh
+npm run --silent knowledge -- sync ../qa-sales scope.json sales.json
+npm run --silent knowledge -- query ../qa-sales scope.json "commission" --limit 4 --max-chars 3500
+npm run --silent knowledge -- query ../qa-sales scope.json "commission" --mode lexical
+npm run --silent knowledge -- view ../qa-sales scope.json
+npm run --silent knowledge -- history ../qa-sales scope.json
+npm run --silent knowledge -- map ../qa-sales scope.json > ../qa-sales/sales.html
+```
+
+O primeiro comando atualiza as fontes no banco. As consultas leem o último
+estado aplicável. O histórico devolve as revisões permitidas na data escolhida.
+A [consulta híbrida](consulta-hibrida.md) limita o campo `context`, que contém
+as referências recuperadas. Examine os diagnósticos antes de enviá-lo ao agente.
+O [mapa do produto](mapa-produto.md) contém toda a visão autorizada.
+Guarde a saída apenas na área de QA. Consulte o [parecer independente](parecer-conhecimento.md)
+para registrar uma confirmação ou refutação. A relação `referencedBy` indica
+uma citação, inclusive quando o parecer rejeita a hipótese inicial.
+
+## Escopo da missão
+
+Use uma pasta de QA existente, privada e separada dos repositórios do produto.
+Cada par de organização e produto tem um banco SQLite próprio nessa pasta, em
+`.qa/knowledge/<hash>.sqlite`. A versão é uma etiqueta exata dentro do banco.
+A leitura de uma versão desconhecida retorna uma visão vazia, com revisão zero.
+
+O chamador define o escopo a partir da autorização da missão. Um documento,
+um chamado e o conteúdo de uma exportação nunca concedem autorização. Em
+avaliações cegas, mantenha a integração desligada. Todas as operações recusam
+`blind: true` e a ausência do campo, inclusive a leitura de uma exportação.
+
+```ts
+const scope = parseScope({
+  organization: 'north',
+  product: 'sales',
+  version: '2.1',
+  asOf: '2026-04-02',
+  sources: ['manual', 'lab'],
+  blind: false,
+})
+const batch = readKnowledgeExport(qaRoot, scope, 'exports/sales-2.1.json')
+const saved = ingestKnowledge(qaRoot, scope, batch)
+const view = readKnowledge(qaRoot, scope)
+const history = knowledgeHistory(qaRoot, scope)
+```
+
+As funções síncronas e os tipos ficam na [API de conhecimento](../../src/context/knowledge/index.ts).
+A lista de fontes é obrigatória. Uma lista vazia não libera nenhum item.
+Identificadores têm até 100 caracteres, começam por letra ou número e aceitam
+também ponto, sublinhado, dois-pontos e hífen. Maiúsculas e minúsculas importam.
+
+## Preparar uma exportação
+
+Escolha explicitamente o arquivo do produto e da organização corretos. Cada arquivo identifica
+a organização, o produto e a versão. Uma divergência com o escopo impede a
+importação, inclusive se o arquivo só contiver remoções. Confira a procedência
+antes de aceitar esses identificadores. Use um JSON UTF-8 de até 4 MiB, em caminho relativo à pasta de QA,
+fora de `.qa`, sem links. Prepare só trechos autorizados e já higienizados.
+O filtro de conteúdo do projeto é uma verificação adicional e não garante a
+remoção de dados pessoais.
+
+```json
+{
+  "organization": "north",
+  "product": "sales",
+  "version": "2.1",
+  "items": [
+    {
+      "id": "commission-rate",
+      "source": "manual",
+      "kind": "rule",
+      "origin": "commissions.md",
+      "line": 14,
+      "version": "2.1",
+      "validFrom": "2026-04-01",
+      "text": "Standard sales pay 5% commission.",
+      "claim": { "key": "standard.commission", "value": "5%" }
+    },
+    {
+      "id": "sale-01",
+      "source": "lab",
+      "kind": "evidence",
+      "origin": "sales-run.json",
+      "line": 9,
+      "version": "2.1",
+      "text": "The commission was 4% on a standard sale.",
+      "claim": { "key": "standard.commission", "value": "4%" }
+    }
+  ]
+}
+```
+
+- Use `document`, `rule`, `release`, `ticket`, `commit`, `code`, `test` ou
+  `evidence` conforme a origem. A linha começa em 1. O texto aceita até
+  32.000 unidades UTF-16. A origem serve para citação e nunca é aberta pelo núcleo.
+- Declare em `derivedFrom` todos os IDs dos itens usados para elaborar uma
+  síntese ou inferência. Devem estar na mesma versão e ter acesso permitido.
+  Um exemplo seria `"derivedFrom": ["commission-rate", "sale-01"]`.
+  Uma observação independente preserva sua própria procedência.
+- Informe datas de vigência opcionais em `validFrom` e `validTo` no formato
+  `AAAA-MM-DD`, com ambas as pontas incluídas. A data `asOf` indica quando
+  a revisão foi registrada ou para qual dia consultá-la.
+- `claim` é opcional. Valores distintos na mesma chave explícita entre itens
+  visíveis aparecem em `conflicts`. Cada chave deve representar uma condição
+  comparável, inclusive unidade e categoria quando relevantes.
+
+## Sincronizar com segurança
+
+**Envie o conteúdo completo de cada fonte atualizada para aquela versão.**
+Se a coleta estiver parcial, declare a fonte indisponível. O núcleo não consegue
+distinguir uma exportação truncada, porém válida, de uma edição intencional.
+Escolha IDs de fonte pequenos o suficiente para atualizar cada unidade inteira.
+
+| Ocorrência | Lote | Resultado |
+| --- | --- | --- |
+| Uma fonte ficou fora da coleta | Omita a fonte | Preserva seu estado anterior |
+| Mesma informação em outra ordem | Reenvie os itens completos | Mantém a revisão e reaproveita os registros |
+| Falha temporária na coleta | `{"items":[],"unavailable":["manual"]}` | Sinaliza defasagem com `stale` na fonte e em todos os derivados |
+| Material removido nesta versão | `{"items":[],"removed":["manual"]}` | Retira os itens atuais e os derivados, preservando as revisões anteriores |
+| Missão com menos permissões | Reduza `scope.sources` | Oculta as fontes e seus derivados nesta leitura, inclusive no histórico |
+| Acesso revogado para o produto | `{"items":[],"revoked":["manual"]}` | Retira a fonte e seus derivados de todas as revisões e versões desse produto e bloqueia nova importação da fonte |
+
+A mudança de um item invalida seus derivados diretos e indiretos. Recalcule-os
+antes de reenviar suas fontes completas. Uma sincronização explícita pode
+restabelecer uma fonte removida ou indisponível. **A revogação é permanente
+nesta base.** Para aplicá-la, use uma operação separada, com autorização
+explícita para a fonte, confirme `revoked` nas lacunas e retire a fonte das
+permissões futuras. Descarte as cópias e os índices anteriores à revogação.
+Nenhum arquivo exportado, resposta já entregue ou backup externo é modificado.
+
+Cada lote é transacional. Um erro em qualquer item cancela todas as alterações
+do lote, inclusive uma revogação combinada com uma edição inválida. Corrija a
+entrada antes de repetir. Não retroceda a data de sincronização de uma versão.
+A base admite até 10.000 itens por revisão e exige IDs únicos, exceto cópias
+idênticas. Uma dependência ausente ou cíclica impede a atualização.
+
+## Conferir o resultado
+
+Confira a revisão, as lacunas em `gaps`, a origem e a vigência antes de concluir.
+Uma lacuna pode indicar ausência de fonte, remoção, indisponibilidade, revogação,
+vigência insuficiente ou dependência inacessível. A [consulta híbrida](consulta-hibrida.md)
+descarta itens defasados. Releia a visão sempre que o acesso mudar.
+
+`readKnowledge` seleciona a última revisão até o dia solicitado e verifica a
+vigência naquele dia. `knowledgeHistory` avalia cada revisão na data de registro.
+As duas operações respeitam as permissões atuais e as revogações do produto.
+O resumo SHA-256 vincula o texto à procedência e aos demais campos do registro.
+Ele ajuda a detectar alterações acidentais. O banco local precisa de controle
+de acesso na pasta e não oferece autenticação de usuários nem criptografia.
+
+Os [testes de persistência e isolamento](../../tests/unit/knowledge-snapshots.test.ts)
+usam exclusivamente dados sintéticos e pastas temporárias.
+
+```sh
+node --import tsx --test tests/unit/knowledge-snapshots.test.ts
+```

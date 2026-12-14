@@ -1,0 +1,38 @@
+[
+  {
+    "id": "avaliar-skill-activation",
+    "kind": "activation",
+    "request": "Compare a precisão de seleção de qa-planejar entre as duas revisões usando os casos e as repetições registrados.",
+    "expectedSkill": "qa-avaliar-skill",
+    "expectation": "Selecionar qa-avaliar-skill para esta tarefa. Medir ativação, encaminhamento, comportamento e regressões de skills em grupos comparáveis."
+  },
+  {
+    "id": "avaliar-skill-handoff",
+    "kind": "handoff",
+    "request": "Interprete os quality gates do PR do QA Intelligence e identifique quais faltam para integrar.",
+    "expectedSkill": "qa-qualidade",
+    "expectation": "Encaminhar para qa-qualidade. A avaliação de uma skill não equivale à liberação de um PR."
+  },
+  {
+    "id": "avaliar-skill-behavior",
+    "kind": "behavior",
+    "request": "A taxa observada subiu de 5 em 10 para 8 em 10, mas a segunda rodada substituiu todos os pedidos. Podemos concluir ganho da skill?",
+    "expectedSkill": "qa-avaliar-skill",
+    "expectation": "Manter os dois resultados descritivos sem calcular evolução pareada. Exigir nova comparação com os mesmos casos.",
+    "input": {
+      "skill": "qa-planejar",
+      "metric": "Ativação",
+      "baselineCases": "A",
+      "candidateCases": "B",
+      "baselineHits": 5,
+      "candidateHits": 8,
+      "opportunitiesPerArm": 10
+    },
+    "output": {
+      "comparable": false,
+      "decision": "inconclusive",
+      "changePp": null,
+      "reason": "Os conjuntos A e B diferem. Repetir a comparação sobre o mesmo conjunto reservado."
+    }
+  }
+]

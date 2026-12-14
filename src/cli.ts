@@ -1,0 +1,72 @@
+#!/usr/bin/env node
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { actionDocumentation, help, skill, version } from './cli/documentation.js'
+import { readBody } from './cli/input.js'
+import { runWorkspaceCommand } from './cli/workspace.js'
+
+type KnownResults = {
+  status: import('./core/types.js').RunState
+  dashboard: ReturnType<typeof import('./modules/dashboard.js').snapshot>
+  cost: ReturnType<typeof import('./modules/metrics.js').cost>
+  recall: Awaited<ReturnType<typeof import('./modules/library.js').recall>>
+  next: ReturnType<typeof import('./modules/planning.js').schedule>
+  plan: Awaited<ReturnType<typeof import('./cli/planning.js').planCommand>>
+  run: { id: string; status: string; error?: unknown }
+  replay: { id: string; status: string; error?: unknown }
+  close: { id: string; report: string; guides: string[]; findings: number; executions: number }
+}
+
+type TextCommand = 'help' | 'actions' | 'skill' | 'orient' | 'read' | 'brief' | '--version'
+
+async function centerCommand(root: string, file?: string) {
+  const { center } = await import('./modules/center.js')
+  const result = await center(root, readBody(file))
+  return 'url' in result ? result.url : result
+}
+
+/** Dispatch a command relative to a QA workspace. Only the process adapter writes stdout. */
+export function main(root: string, args: [TextCommand, ...string[]]): Promise<string>
+export function main(
+  root: string,
+  args: ['digest', string],
+): Promise<ReturnType<typeof import('./modules/team.js').evidenceSummary>>
+export function main<Command extends keyof KnownResults>(
+  root: string,
+  args: [Command, ...string[]],
+): Promise<KnownResults[Command]>
+/** Dispatch a command with the caller's expected result shape. */
+export function main<T = unknown>(root: string, args: string[]): Promise<T>
+export async function main(
+  root: string,
+  [command = 'help', argument, detail]: string[],
+): Promise<unknown> {
+  if (!command || command === 'help') return help()
+  if (command === '--version') return version()
+  if (command === 'skill') return skill()
+  if (command === 'actions') return actionDocumentation(argument)
+  if (command === 'center') return centerCommand(root, argument)
+  return runWorkspaceCommand(root, command, argument, detail)
+}
+
+/** Print a command result or report a failure through stderr and the process exit code. */
+export async function cli(root: string, args: string[]) {
+  try {
+    const result = await main<unknown>(root, args)
+    console.log(typeof result === 'string' ? result : JSON.stringify(result))
+  } catch (error) {
+    console.error(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }))
+    process.exitCode = 1
+  }
+}
+
+/** Share argument handling between the installed binary and the compatibility launcher. */
+export async function runCli() {
+  const argv = process.argv.slice(2)
+  const root = argv[0] === '--root' ? resolve(argv.splice(0, 2)[1]!) : process.cwd()
+  await cli(root, argv)
+}
+
+if (import.meta.main ?? resolve(process.argv[1] || '') === fileURLToPath(import.meta.url))
+  await runCli()

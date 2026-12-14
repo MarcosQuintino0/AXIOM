@@ -1,0 +1,5 @@
+# Resultados
+
+Para cada EXP-NNNN, registre versões, pares concluídos, metas, defeitos distintos, perdas, falsos positivos, tempo, tokens, falhas de preparo e justificativa da decisão. Indique claramente o que não foi medido. Use apenas dados sintéticos sanitizados e links relativos ao material revisado.
+
+O diretório é específico das avaliações. A pasta results de uma execução local continua ignorada.

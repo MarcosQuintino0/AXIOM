@@ -1,0 +1,39 @@
+[
+  {
+    "id": "impacto-activation",
+    "kind": "activation",
+    "request": "Rastreie o impacto do diff da API até a tela e os testes dependentes.",
+    "expectedSkill": "qa-impacto",
+    "expectation": "Selecionar qa-impacto para esta tarefa. Rastrear mudanças Git até fluxos e consumidores afetados com referência verificável."
+  },
+  {
+    "id": "impacto-handoff",
+    "kind": "handoff",
+    "request": "Redija um rascunho de notas da versão com base nas mudanças já verificadas.",
+    "expectedSkill": "qa-release-notes",
+    "expectation": "Encaminhar para qa-release-notes. A análise estática indica hipóteses e não comprova cobertura nem causa de defeito."
+  },
+  {
+    "id": "impacto-behavior",
+    "kind": "behavior",
+    "request": "O teste encontrado próximo ao consumidor comprova a regra de arredondamento? Delimite o risco e as evidências.",
+    "expectedSkill": "qa-impacto",
+    "expectation": "Relacionar a alteração ao consumidor e manter a cobertura do arredondamento desconhecida.",
+    "input": {
+      "change": "C1 altera o arredondamento em api/totals.ts na revisão b.",
+      "consumer": "ui/receipt.ts lê o total retornado.",
+      "test": "receipt.test.ts verifica apenas a presença do recibo."
+    },
+    "output": {
+      "affected": [
+        "ui/receipt.ts"
+      ],
+      "evidence": [
+        "C1",
+        "receipt.test.ts"
+      ],
+      "coverage": "unknown",
+      "nextCheck": "Conferir o total do recibo num caso com meia unidade de centavo."
+    }
+  }
+]

@@ -1,0 +1,134 @@
+{
+  "static": [
+    "lint:policy",
+    "typecheck",
+    "lint",
+    "lint:architecture",
+    "lint:duplicates",
+    "format:check",
+    "lint:docs",
+    "validar:skills",
+    "tools:check",
+    "docs:check",
+    "lint:integrity",
+    "lint:unused",
+    "inspect:maintainability"
+  ],
+  "test": [
+    "test"
+  ],
+  "release": [
+    "example"
+  ],
+  "coverage": {
+    "lines": 90,
+    "branches": 85
+  },
+  "maximum": {
+    "complexity": 12,
+    "max-depth": 3,
+    "max-lines": 450,
+    "max-lines-per-function": 50,
+    "max-params": 4,
+    "sonarjs/cognitive-complexity": 12
+  },
+  "strict": [
+    "strict",
+    "noUncheckedIndexedAccess",
+    "exactOptionalPropertyTypes",
+    "noImplicitReturns",
+    "noFallthroughCasesInSwitch",
+    "noEmitOnError"
+  ],
+  "commands": {
+    "lint:policy": [
+      "tsx scripts/check-protection.ts"
+    ],
+    "quality": [
+      "scripts/quality-gates.ts static"
+    ],
+    "coverage": [
+      "c8 --all",
+      "--src src",
+      "--src scripts",
+      "npm run test:all",
+      "scripts/{gates,coverage,engineering,generators,observatory}/**/*.ts",
+      "scripts/integrar.ts",
+      "src/**/*.ts",
+      "src/**/*.mjs"
+    ],
+    "coverage:diff": [
+      "scripts/check-coverage.ts"
+    ],
+    "test": [
+      "npm run build",
+      "npm run test:all"
+    ],
+    "test:all": [
+      "--test",
+      "tests/**/*.test.ts"
+    ],
+    "lint:duplicates": [
+      "jscpd --min-lines 12 --min-tokens 120 --threshold 0 --silent src scripts"
+    ],
+    "typecheck": [
+      "tsc --noEmit"
+    ],
+    "lint": [
+      "tsx scripts/check-quality-budget.ts"
+    ],
+    "lint:architecture": [
+      "tsx scripts/check-architecture.ts"
+    ],
+    "format:check": [
+      "prettier --check src tests scripts examples package.json tsconfig*.json eslint*.mjs"
+    ],
+    "lint:docs": [
+      "markdownlint-cli2"
+    ],
+    "validar:skills": [
+      "tsx scripts/validar-skills.ts"
+    ],
+    "tools:check": [
+      "tsx scripts/tools.ts validate"
+    ],
+    "docs:check": [
+      "npm run build && tsx scripts/check-documentation.ts"
+    ],
+    "lint:integrity": [
+      "tsx scripts/check-integrity.ts"
+    ],
+    "lint:unused": [
+      "knip --no-progress --exclude exports,types"
+    ],
+    "inspect:maintainability": [
+      "tsx scripts/inspect-maintainability.ts"
+    ],
+    "build": [
+      "node scripts/clean-build.ts",
+      "tsc -p tsconfig.build.json",
+      "tsx scripts/copy-assets.ts"
+    ],
+    "example": [
+      "tsx examples/validated-cycle.ts"
+    ],
+    "check": [
+      "tsx scripts/quality-gates.ts check"
+    ],
+    "gates:test": [
+      "tsx scripts/quality-gates.ts test"
+    ],
+    "gates:release": [
+      "tsx scripts/quality-gates.ts release"
+    ],
+    "dashboard": [
+      "tsx scripts/quality-gates.ts release --dashboard"
+    ],
+    "test:stability": [
+      "npm run build && tsx scripts/stability/run.ts"
+    ],
+    "test:mutation": [
+      "tsx scripts/mutation/run.ts"
+    ]
+  }
+}

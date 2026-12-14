@@ -1,0 +1,35 @@
+[
+  {
+    "id": "explorar-activation",
+    "kind": "activation",
+    "request": "Explore combinações de quantidade e ordem das parcelas, incluindo permutações.",
+    "expectedSkill": "qa-explorar",
+    "expectation": "Selecionar qa-explorar para esta tarefa. Explorar propriedades funcionais por combinações de dados e reduzir uma divergência reproduzível."
+  },
+  {
+    "id": "explorar-handoff",
+    "kind": "handoff",
+    "request": "Compare a versão instalada com a candidata nas mesmas larguras de tela.",
+    "expectedSkill": "qa-comparar",
+    "expectation": "Encaminhar para qa-comparar. Uma campanha compara propriedades de cenários. A comparação de versões tem protocolo próprio."
+  },
+  {
+    "id": "explorar-behavior",
+    "kind": "behavior",
+    "request": "O controle que deveria passar falhou antes da permutação. Classifique a relação e o que precisa ser repetido.",
+    "expectedSkill": "qa-explorar",
+    "expectation": "Registrar controle inválido, não tratar a permutação como coberta e descrever como restaurar a massa.",
+    "input": {
+      "property": "Alterar a ordem dos itens preserva a soma.",
+      "controlExpected": "R$ 30",
+      "controlObserved": "R$ 0",
+      "variantExecuted": false
+    },
+    "output": {
+      "status": "inconclusive",
+      "checkedVariants": 0,
+      "reason": "O controle falhou antes de verificar a relação.",
+      "nextAction": "Restaurar os dados e validar o controle antes de permutar os itens."
+    }
+  }
+]

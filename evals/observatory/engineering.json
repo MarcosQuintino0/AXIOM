@@ -1,0 +1,123 @@
+[
+  {
+    "date": "2026-12-13",
+    "version": "79ad481",
+    "source": "https://github.com/MarcosQuintino0/QA-inteligence/pull/4",
+    "tests": 173,
+    "unsafe": 683,
+    "complexity": 117,
+    "depth": 61,
+    "longFunctions": 94,
+    "longFiles": 9
+  },
+  {
+    "date": "2026-12-14",
+    "version": "4636486",
+    "source": "https://github.com/MarcosQuintino0/QA-inteligence/pull/5",
+    "tests": 207,
+    "unsafe": 0,
+    "complexity": 87,
+    "depth": 41,
+    "longFunctions": 67,
+    "longFiles": 7
+  },
+  {
+    "date": "2026-12-14",
+    "version": "0f3b281",
+    "source": "https://github.com/MarcosQuintino0/QA-inteligence/pull/6",
+    "tests": 236,
+    "unsafe": 0,
+    "complexity": 73,
+    "depth": 40,
+    "longFunctions": 54,
+    "longFiles": 4
+  },
+  {
+    "date": "2026-12-14",
+    "version": "fb06551",
+    "source": "https://github.com/MarcosQuintino0/QA-inteligence/pull/7",
+    "tests": 255,
+    "unsafe": 0,
+    "complexity": 38,
+    "depth": 17,
+    "longFunctions": 23,
+    "longFiles": 2
+  },
+  {
+    "date": "2026-12-14",
+    "version": "80e7736",
+    "source": "https://github.com/MarcosQuintino0/QA-inteligence/pull/8",
+    "tests": 295,
+    "unsafe": 0,
+    "complexity": 0,
+    "depth": 0,
+    "longFunctions": 0,
+    "longFiles": 0
+  },
+  {
+    "date": "2026-12-14",
+    "version": "01c8216",
+    "source": "https://github.com/MarcosQuintino0/QA-inteligence/pull/9",
+    "tests": 331,
+    "unsafe": 0,
+    "complexity": 0,
+    "depth": 0,
+    "longFunctions": 0,
+    "longFiles": 0
+  },
+  {
+    "date": "2026-12-14",
+    "version": "5fd8c07",
+    "source": "https://github.com/MarcosQuintino0/QA-inteligence/pull/10",
+    "tests": 359,
+    "unsafe": 0,
+    "complexity": 0,
+    "depth": 0,
+    "longFunctions": 0,
+    "longFiles": 0
+  },
+  {
+    "date": "2026-12-14",
+    "version": "59c0758",
+    "source": "https://github.com/MarcosQuintino0/QA-inteligence/pull/11",
+    "tests": 382,
+    "unsafe": 0,
+    "complexity": 0,
+    "depth": 0,
+    "longFunctions": 0,
+    "longFiles": 0
+  },
+  {
+    "date": "2026-12-14",
+    "version": "0c9f759",
+    "source": "https://github.com/MarcosQuintino0/QA-inteligence/pull/12",
+    "tests": 414,
+    "unsafe": 0,
+    "complexity": 0,
+    "depth": 0,
+    "longFunctions": 0,
+    "longFiles": 0
+  },
+  {
+    "date": "2026-12-14",
+    "version": "dc45eb6",
+    "source": "https://github.com/MarcosQuintino0/QA-inteligence/pull/13",
+    "tests": 471,
+    "unsafe": 0,
+    "complexity": 0,
+    "depth": 0,
+    "longFunctions": 0,
+    "longFiles": 0
+  },
+  {
+    "date": "2026-12-14",
+    "version": "f6565b4",
+    "source": "https://github.com/MarcosQuintino0/QA-inteligence/pull/15",
+    "tests": 495,
+    "unsafe": 0,
+    "complexity": 0,
+    "depth": 0,
+    "longFunctions": 0,
+    "longFiles": 0
+  }
+]

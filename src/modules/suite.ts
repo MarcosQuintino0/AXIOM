@@ -1,0 +1,160 @@
+import { randomUUID } from 'node:crypto'
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { safeRelative, scopedPath } from '../context/safety.js'
+import { words } from '../context/sources.js'
+import type { ExperimentStepInput } from '../contracts/experiment-input.js'
+import { checkOutput } from '../core/persistence/artifacts.js'
+import { save } from '../core/persistence/json.js'
+import { isRecord, requireThat as check } from '../core/shared/assertions.js'
+import { now } from '../core/shared/clock.js'
+import type { RunContext } from '../core/types.js'
+import { validatedAutomation } from './lifecycle/automation.js'
+import { fileHash, findingId } from './lifecycle/evidence.js'
+import { latestReceipt, readBug, readReceipt, verifiedRetest } from './lifecycle/records.js'
+import { loopbackUrl, runRegression } from './lifecycle-regression.js'
+import { readReviewHistory, sealed } from './review.js'
+
+interface Selection {
+  id: string
+  title: string
+  test: string
+  overlap: string[]
+}
+
+interface Candidate extends Selection {
+  steps: readonly ExperimentStepInput[]
+}
+
+interface SuiteRecord {
+  version: string
+  started: string
+  selection: Selection[]
+  results: { finding: string; status: string; step: number | undefined }[]
+  finished?: string
+  passed?: boolean
+}
+
+type Finding = ReturnType<typeof sealed>['findings'][number]
+
+function selectedFindings(value: unknown): string[] | undefined {
+  check(
+    value === undefined ||
+      (Array.isArray(value) &&
+        value.length > 0 &&
+        new Set(value).size === value.length &&
+        value.every((id: unknown): id is string => typeof id === 'string' && findingId.test(id))),
+    'Seleção inválida',
+  )
+  return value
+}
+
+function hasCurrentApproval(ctx: RunContext, finding: string): boolean {
+  const review = readReviewHistory(join(ctx.dir, 'reviews.json')).findLast(
+    (entry) => entry.finding === finding,
+  )
+  return review?.verdict === 'confirmed' && review.reportHash === ctx.state.reportHash
+}
+
+async function approvedCandidate(ctx: RunContext, finding: Finding, changed: Set<string>) {
+  if (!findingId.test(finding.id)) return undefined
+  const folder = join(ctx.dir, 'bugs', finding.id)
+  const bug = readBug(folder)
+  if (!bug) return undefined
+  if (!hasCurrentApproval(ctx, finding.id)) return undefined
+  if (bug.status !== 'fixed') return undefined
+  check(
+    bug.reportHash === ctx.state.reportHash && bug.finding === finding.id,
+    'Chamado fora da revisão atual',
+  )
+  if (latestReceipt(folder, bug, 'retest')?.status !== 'fixed') return undefined
+  verifiedRetest(folder, bug)
+  const entry = bug.history.findLast((item) => item.action === 'automate')
+  if (!entry) return undefined
+  const { file, record } = readReceipt(folder, entry)
+  if (record.status !== 'validated') return undefined
+  const approved = validatedAutomation(file, record, 'suite')
+  const test = safeRelative(approved.test)
+  check(
+    test && fileHash(await scopedPath(ctx.root, test)) === approved.testHash,
+    'Teste gerado alterado',
+  )
+  const matched = words(finding.title + ' ' + finding.source + ' ' + approved.title).filter(
+    (word) => changed.has(word),
+  )
+  return {
+    id: finding.id,
+    title: approved.title,
+    test,
+    overlap: [...new Set(matched)],
+    steps: approved.steps,
+  }
+}
+
+async function selectCandidates(ctx: RunContext, ids: string[] | undefined): Promise<Candidate[]> {
+  const changes = ctx.state.analysis?.changes ?? []
+  const changed = new Set(words(changes.map((change) => change.source).join(' ')))
+  const candidates: Candidate[] = []
+  for (const finding of sealed(ctx).findings) {
+    if (ids && !ids.includes(finding.id)) continue
+    const candidate = await approvedCandidate(ctx, finding, changed)
+    if (candidate) candidates.push(candidate)
+  }
+  if (ids) check(ids.length === candidates.length, 'Seleção inclui regressão indisponível')
+  candidates.sort((first, second) => second.overlap.length - first.overlap.length)
+  return candidates
+}
+
+async function executeSuite(
+  dir: string,
+  { url, version }: { url: URL; version: string },
+  candidates: Candidate[],
+  selection: Selection[],
+) {
+  const folder = join(dir, 'suites', randomUUID())
+  checkOutput(join(dir, 'suites'), true)
+  mkdirSync(folder, { recursive: true })
+  const record: SuiteRecord = { version, started: now(), selection, results: [] }
+  const file = join(folder, 'suite.json')
+  save(file, record)
+  for (const candidate of candidates) {
+    const outDir = join(folder, candidate.id)
+    mkdirSync(outDir)
+    const result = await runRegression({ baseUrl: url.href, steps: candidate.steps, outDir })
+    save(join(outDir, 'result.json'), result)
+    record.results.push({ finding: candidate.id, status: result.status, step: result.error?.step })
+    save(file, record)
+    if (result.status === 'error') break
+  }
+  record.finished = now()
+  record.passed =
+    record.results.length === selection.length &&
+    record.results.every((result) => result.status === 'passed')
+  save(file, record)
+  return { ...record, file }
+}
+
+/** Select reviewed regressions by impact and optionally run them with an explicit synthetic fixture. */
+export async function suite(ctx: RunContext, input: unknown = {}) {
+  check(ctx.state.closed, 'Feche a investigação antes de selecionar regressões')
+  check(isRecord(input), 'Seleção inválida')
+  const ids = selectedFindings(input.findings)
+  const candidates = await selectCandidates(ctx, ids)
+  const selection = candidates.map(({ steps, ...candidate }) => candidate)
+  if (!input.execute) return { selection }
+  check(
+    input.execute === true &&
+      input.synthetic === true &&
+      typeof input.version === 'string' &&
+      input.version.trim() &&
+      ids,
+    'Confirme massa sintética, versão e lista de regressões',
+  )
+  return executeSuite(
+    ctx.dir,
+    { url: loopbackUrl(input.url), version: input.version },
+    candidates,
+    selection,
+  )
+}

@@ -22,12 +22,12 @@ A liberação usa `{"action":"release","agent":"qa1","id":"T1","note":"Dados ins
 
 ### Adaptador programático
 
-Um cliente Node pode usar o adaptador abaixo. `propose` é fornecido pelo cliente responsável por iniciar agentes. Recebe uma cópia da atribuição com excertos e decisões breves. Deve retornar `{plan,note,usage:{input,cached,output}}`. Com limite de tokens a medição é obrigatória neste adaptador. As chamadas de modelos já iniciadas podem ultrapassar a cota. Os próximos experimentos respeitam o saldo atualizado.
+Um cliente Node pode usar o adaptador abaixo a partir da raiz deste repositório após `npm run build`. `propose` é fornecido pelo cliente responsável por iniciar agentes. Recebe uma cópia da atribuição com excertos e decisões breves. Deve retornar `{plan,note,usage:{input,cached,output}}`. Com limite de tokens a medição é obrigatória neste adaptador. As chamadas de modelos já iniciadas podem ultrapassar a cota. Os próximos experimentos respeitam o saldo atualizado.
 
 ```js
-import {withRun} from './src/core/store.mjs'
-import {orchestrate} from './src/modules/team.mjs'
-import {runExperiment} from './src/tools/browser.mjs'
+import {withRun} from './dist/core/store.js'
+import {orchestrate} from './dist/modules/team.js'
+import {runExperiment} from './dist/tools/browser.js'
 export const coordinate = (root,propose) =>
   withRun(root,'orchestrate',ctx=>orchestrate(ctx,{propose,runner:runExperiment,rounds:3}))
 ```

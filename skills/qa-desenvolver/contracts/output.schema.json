@@ -1,0 +1,46 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "qa-desenvolver output",
+  "description": "Conclusão estruturada para avaliação. Preserve os formatos nativos dos artefatos e comandos.",
+  "type": "object",
+  "required": [
+    "ready",
+    "missing",
+    "nextAction"
+  ],
+  "properties": {
+    "ready": {
+      "type": "boolean"
+    },
+    "missing": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "uniqueItems": true
+    },
+    "nextAction": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    }
+  },
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "ready": {
+        "const": true
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "missing": {
+        "type": "array",
+        "maxItems": 0
+      }
+    }
+  }
+}

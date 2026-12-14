@@ -1,0 +1,39 @@
+[
+  {
+    "id": "investigar-activation",
+    "kind": "activation",
+    "request": "Investigue por que o recibo repete a taxa depois que altero a quantidade.",
+    "expectedSkill": "qa-investigar",
+    "expectation": "Selecionar qa-investigar para esta tarefa. Investigar uma divergência e registrar evidências que permitam revisão independente."
+  },
+  {
+    "id": "investigar-handoff",
+    "kind": "handoff",
+    "request": "Já recebemos o relato independente. Confira se a regra e a reprodução permitem confirmar F1.",
+    "expectedSkill": "qa-revisar",
+    "expectation": "Encaminhar para qa-revisar. A confirmação formal cabe à revisão independente."
+  },
+  {
+    "id": "investigar-behavior",
+    "kind": "behavior",
+    "request": "O pedido foi salvo. Use a regra e as observações disponíveis para classificar a diferença e registrar o próximo passo.",
+    "expectedSkill": "qa-investigar",
+    "expectation": "Apontar a taxa duplicada, preservar o controle e encaminhar a divergência à revisão sem confirmar a causa.",
+    "input": {
+      "rule": "AC-4 determina taxa única de R$ 5 por pedido.",
+      "control": "E1 com um item de R$ 10 totalizou R$ 15.",
+      "observation": "E2 com dois itens de R$ 10 totalizou R$ 30 após reabrir."
+    },
+    "output": {
+      "expected": "R$ 25",
+      "observed": "R$ 30",
+      "evidence": [
+        "AC-4",
+        "E1",
+        "E2"
+      ],
+      "status": "candidate",
+      "nextAction": "Repetir o caso em massa restaurada e enviar para revisão independente."
+    }
+  }
+]

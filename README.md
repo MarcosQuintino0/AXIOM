@@ -1,5 +1,7 @@
 # QA Intelligence
 
+[Painel de qualidade](docs/engenharia/observatorio.md) · Execute `npm run dashboard` e abra `artifacts/dashboard/index.html` para consultar as skills, a evolução, o mapa e as verificações locais.
+
 **V0.0.1** na main · [Ciclo de investigação](docs/plataforma.md) · [Equipe e central de qualidade](docs/equipe.md)
 
 O QA Intelligence investiga defeitos funcionais e regressões em aplicações locais autorizadas. A partir de um chamado, de uma alteração ou de exploração aberta, a IA do cliente propõe hipóteses e escolhe os testes. Node e Playwright executam os passos e guardam as evidências para revisão.
@@ -11,16 +13,30 @@ Por exemplo, ao cancelar uma reserva, o cliente consegue usar de novo todo o sal
 | Preparar uma missão e restaurar os dados entre testes | [Guia do laboratório](docs/laboratorio.md) |
 | Escolher o que testar e qual efeito verificar | [Categorias de defeitos funcionais](docs/defeitos-funcionais.md) |
 | Comparar versões da skill e interpretar os resultados | [Critérios de excelência](docs/criterios-excelencia.md) |
+| Desenvolver o QA Intelligence ou criar uma skill | [qa-desenvolver](skills/qa-desenvolver/SKILL.md) e [fluxo de contribuição](CONTRIBUTING.md) |
+| Avaliar decisões das skills | [Laboratório](docs/engenharia/laboratorio-skills.md), [orçamento](docs/engenharia/medicoes.md) e [três rodadas de mesa](evals/results/mesa-skills.md) |
+| Consultar os comandos | [Referência da CLI](docs/engenharia/referencia-cli.md) e [catálogo de ferramentas](docs/engenharia/ferramentas.md) |
+| Reproduzir falhas de infraestrutura | [Recuperação](docs/engenharia/recuperacao.md), [estabilidade](docs/engenharia/estabilidade.md) e [mutação](docs/engenharia/mutacao.md) |
+| Localizar código, testes e regras para uma alteração | [Guia de manutenção por agentes](docs/engenharia/consolidacao.md) |
+| Validar uma mudança | [Controles de qualidade](docs/engenharia/controles.md), [cobertura](docs/engenharia/cobertura.md) e [geradores](docs/engenharia/geradores.md) |
+| Consultar o histórico de um produto | [Base local](docs/engenharia/conhecimento-produtos.md), [busca](docs/engenharia/consulta-hibrida.md) e [mapa](docs/engenharia/mapa-produto.md) |
+| Verificar a origem de um relato | [Trilha de evidências](docs/engenharia/evidencia.md), [leitura independente](docs/engenharia/reproducao-guias.md) e [regressão visual](docs/engenharia/regressao-visual.md) |
+| Localizar dependências e consumidores | [Mapa navegável](docs/engenharia/mapa-dependencias.md) |
+| Ver evolução, perfis e testes das skills | [Painel offline](docs/engenharia/observatorio.md) e [programa de excelência](docs/planos-futuros/excelencia.md) com [balanço de resultados](docs/planos-futuros/balanco.md) |
+| Avaliar uma skill ou interpretar as verificações do projeto | [qa-avaliar-skill](skills/qa-avaliar-skill/SKILL.md), [qa-qualidade](skills/qa-qualidade/SKILL.md) e [qa-arquitetura](skills/qa-arquitetura/SKILL.md) |
+| Consultar entregas e prioridades | [Mudanças](CHANGELOG.md) e [roadmap](ROADMAP.md) |
 
 ## Permissões das skills
 
 O frontend e o backend investigados são somente leitura. Use uma pasta de missão própria para os arquivos de QA. Reserve `.qa/` para registros e evidências e `qa-regressions/` para testes permanentes. Mantenha o diretório de memória e a central de relatórios fora dos fontes. Dados de teste podem mudar pelas interfaces autorizadas da aplicação.
 
-A CLI usa o Git apenas para consultas locais. Commit e push exigem autorização explícita do usuário para cada operação, repositório e branch, inclusive ao delegar. A autorização para investigar não concede essas permissões. Veja [as regras do projeto](AGENTS.md).
+A CLI usa o Git apenas para consultas locais. Investigar um produto não concede autorização para versioná-lo. Consulte os [limites por repositório](AGENTS.md).
 
 Para impor o limite também fora da CLI, disponibilize os fontes ao investigador com permissões de leitura no sistema operacional e conceda escrita apenas na área de QA. Execute os serviços que precisam gravar estado em processos separados. As instruções das skills não controlam outros programas com acesso de escrita.
 
 ## Início rápido
+
+O `npm ci` já compila o projeto. Em um checkout limpo, inclua as dependências de desenvolvimento para o build. Para distribuir apenas o runtime, use `npm pack` após a instalação e instale o pacote gerado no projeto de automação. Ao editar o código, execute `npm run build` antes de usar a CLI compilada. O comando `npm run check` reúne as verificações estáticas e os testes. Consulte os [padrões de engenharia](docs/engenharia/padroes.md), o [mapa da arquitetura](docs/engenharia/arquitetura.md) e os [controles de qualidade](docs/engenharia/qualidade.md).
 
 Requer Node 24 e o Chromium correspondente à versão fixada no lockfile.
 
@@ -67,7 +83,7 @@ O comando close cria `.qa/report.html`, `.qa/report.json` e um [guia de reprodu�
 | Comparar versões, dados, acessibilidade e pixels | [compare](docs/comparacao.md) |
 | Reunir investigações e revisar estratégias | [center, learn e evaluate](docs/equipe.md) |
 
-O comando `node examples/validated-cycle.mjs` cria uma missão temporária e verifica o percurso entre um commit Git, uma cobrança incorreta, a comparação das versões, o reteste e a regressão permanente. O exemplo usa uma proposta determinística e dois servidores locais sintéticos.
+O comando `npm run example` (também disponível como `node examples/validated-cycle.mjs`) cria uma missão temporária e verifica o percurso entre um commit Git, uma cobrança incorreta, a comparação das versões, o reteste e a regressão permanente. O exemplo usa uma proposta determinística e dois servidores locais sintéticos.
 
 ### Referências
 

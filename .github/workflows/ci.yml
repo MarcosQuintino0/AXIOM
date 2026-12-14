@@ -1,0 +1,71 @@
+name: Qualidade
+on:
+  pull_request:
+    branches: [develop, main]
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+concurrency:
+  group: testes-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            job: Testes
+          - os: windows-latest
+            job: Windows
+    name: ${{ matrix.job }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Verify required profiles independently of npm script wiring
+        run: node --import tsx scripts/check-protection.ts
+        env:
+          QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      - run: npm run quality
+        env:
+          QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      - name: Install Chromium with Linux libraries
+        if: runner.os == 'Linux'
+        run: npx playwright install --with-deps chromium --only-shell
+      - name: Install Chromium on Windows
+        if: runner.os == 'Windows'
+        run: npx playwright install chromium --only-shell
+      - name: Run tests and collect changed-line coverage on Linux
+        if: runner.os == 'Linux'
+        run: |
+          npm run coverage
+          npm run coverage:diff -- --strict
+        env:
+          QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      - name: Link architecture measurements to fresh coverage
+        if: runner.os == 'Linux'
+        run: npm run inspect:architecture
+        env:
+          QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      - name: Run tests on Windows
+        if: runner.os == 'Windows'
+        run: npm run gates:test
+      - name: Legacy example command
+        run: node examples/validated-cycle.mjs
+      - name: Preserve quality reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-${{ matrix.job }}
+          path: artifacts/engineering/
+          if-no-files-found: error
+          retention-days: 30

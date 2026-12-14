@@ -1,0 +1,24 @@
+# Como alterar o QA Intelligence
+
+A [política de autorização](AGENTS.md) distingue o desenvolvimento do projeto de uma missão sobre outro sistema. Use a skill interna [qa-desenvolver](skills/qa-desenvolver/SKILL.md) para conduzir o trabalho. Em uma análise solicitada sem implementação, entregue apenas o diagnóstico.
+
+```mermaid
+flowchart LR
+  D[develop atual] --> B[Branch codex por tarefa]
+  B --> P[PR em rascunho]
+  P --> Q{Testes e revisão}
+  Q -->|Pendência| B
+  Q -->|Aprovado| I[Integração na develop]
+  I --> R[Relatório da candidata]
+  R --> A{Autorização específica}
+  A -->|Sim| M[main]
+  A -->|Ainda não| R
+```
+
+1. Confira [branches e isolamento](docs/governanca/branches.md). Comece com a develop remota atualizada.
+2. Defina os [critérios de qualidade](docs/governanca/qualidade.md). Para hipóteses experimentais, registre [referência e orçamento](docs/governanca/experimentos.md).
+3. Consulte os [padrões de engenharia](docs/engenharia/padroes.md) e o [mapa da arquitetura](docs/engenharia/arquitetura.md). Execute `npm ci`, `npx playwright install chromium --only-shell`, `npm run check` e os testes indicados. Use Node 24. Registre a mudança no [histórico](CHANGELOG.md) quando afetar o uso ou o processo.
+4. Siga o [procedimento de PR e integração](docs/governanca/desenvolvimento.md). A automação de verificação é somente leitura. O agente conduz o merge após a revisão.
+5. Consulte [versionamento e entregas](docs/governanca/versionamento.md) antes de propor uma publicação.
+
+Decisões duradouras ficam em [arquitetura](docs/arquitetura/decisoes/0001-integracao.md). O [roadmap](ROADMAP.md) separa entregas de hipóteses futuras.

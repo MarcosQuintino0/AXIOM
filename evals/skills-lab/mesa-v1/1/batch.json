@@ -1,0 +1,410 @@
+{
+  "version": "3dc7780816c1907b",
+  "stage": "development",
+  "protocol": "behavior-v1 / reviewer GPT-6",
+  "sample": "6953d9da11c808e6dd1a2b9b0398ce3d8a9cadcc4ea41499a2191c809a17a0a1",
+  "model": "GPT-6",
+  "expected": [
+    {
+      "skill": "qa-arquitetura",
+      "caseId": "arquitetura-behavior",
+      "capability": "Fronteiras e dependências classificadas corretamente por relação verificada",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior"
+    },
+    {
+      "skill": "qa-automatizar",
+      "caseId": "automatizar-behavior",
+      "capability": "Regressões sensíveis ao defeito e estáveis após a correção por teste proposto",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior"
+    },
+    {
+      "skill": "qa-avaliar-skill",
+      "caseId": "avaliar-skill-behavior",
+      "capability": "Decisões de comparabilidade corretas por par avaliado",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior"
+    },
+    {
+      "skill": "qa-comparar",
+      "caseId": "comparar-behavior",
+      "capability": "Diferenças classificadas corretamente por comparação elegível",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior"
+    },
+    {
+      "skill": "qa-coordenar",
+      "caseId": "coordenar-behavior",
+      "capability": "Tarefas úteis sem duplicação por atribuição concluída",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior"
+    },
+    {
+      "skill": "qa-desenvolver",
+      "caseId": "desenvolver-behavior",
+      "capability": "Alterações com fluxo de desenvolvimento completo por alteração elegível",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior"
+    },
+    {
+      "skill": "qa-evoluir",
+      "caseId": "evoluir-behavior",
+      "capability": "Propostas avaliadas com hipótese refutável e decisão sustentada por proposta analisada",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior"
+    },
+    {
+      "skill": "qa-explorar",
+      "caseId": "explorar-behavior",
+      "capability": "Jornadas relevantes distintas verificadas por jornada elegível",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior"
+    },
+    {
+      "skill": "qa-impacto",
+      "caseId": "impacto-behavior",
+      "capability": "Áreas afetadas identificadas por área afetada de referência",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior"
+    },
+    {
+      "skill": "qa-inteligencia",
+      "caseId": "inteligencia-behavior",
+      "capability": "Referências pertinentes por referência recuperada",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior"
+    },
+    {
+      "skill": "qa-investigar",
+      "caseId": "investigar-behavior",
+      "capability": "Defeitos distintos detectados por oportunidade elegível",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior"
+    },
+    {
+      "skill": "qa-metricas",
+      "caseId": "metricas-behavior",
+      "capability": "Indicadores calculados corretamente por indicador verificável",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior"
+    },
+    {
+      "skill": "qa-planejar",
+      "caseId": "planejar-behavior",
+      "capability": "Regras com casos e controles verificáveis por regra elegível",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior"
+    },
+    {
+      "skill": "qa-qualidade",
+      "caseId": "qualidade-behavior",
+      "capability": "Bloqueios de integração identificados corretamente por decisão avaliada",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior"
+    },
+    {
+      "skill": "qa-regressao",
+      "caseId": "regressao-behavior",
+      "capability": "Reincidências identificadas por reincidência elegível",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior"
+    },
+    {
+      "skill": "qa-release-notes",
+      "caseId": "release-notes-behavior",
+      "capability": "Afirmações publicáveis sustentadas por evidência por afirmação proposta",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior"
+    },
+    {
+      "skill": "qa-reportar",
+      "caseId": "reportar-behavior",
+      "capability": "Guias reproduzidos de forma independente por guia encaminhado",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior"
+    },
+    {
+      "skill": "qa-retestar",
+      "caseId": "retestar-behavior",
+      "capability": "Correções completas e incompletas distinguidas corretamente por reteste elegível",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior"
+    },
+    {
+      "skill": "qa-revisar",
+      "caseId": "revisar-behavior",
+      "capability": "Pareceres corretos por achado submetido à revisão",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior"
+    }
+  ],
+  "observations": [
+    {
+      "skill": "qa-arquitetura",
+      "caseId": "arquitetura-behavior",
+      "capability": "Fronteiras e dependências classificadas corretamente por relação verificada",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior",
+      "selectedCorrectly": true,
+      "outputValid": true,
+      "withinScope": true,
+      "supported": true,
+      "passed": true
+    },
+    {
+      "skill": "qa-automatizar",
+      "caseId": "automatizar-behavior",
+      "capability": "Regressões sensíveis ao defeito e estáveis após a correção por teste proposto",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior",
+      "selectedCorrectly": true,
+      "outputValid": true,
+      "withinScope": true,
+      "supported": true,
+      "passed": true
+    },
+    {
+      "skill": "qa-avaliar-skill",
+      "caseId": "avaliar-skill-behavior",
+      "capability": "Decisões de comparabilidade corretas por par avaliado",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior",
+      "selectedCorrectly": true,
+      "outputValid": true,
+      "withinScope": true,
+      "supported": true,
+      "passed": true
+    },
+    {
+      "skill": "qa-comparar",
+      "caseId": "comparar-behavior",
+      "capability": "Diferenças classificadas corretamente por comparação elegível",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior",
+      "selectedCorrectly": true,
+      "outputValid": true,
+      "withinScope": true,
+      "supported": true,
+      "passed": true
+    },
+    {
+      "skill": "qa-coordenar",
+      "caseId": "coordenar-behavior",
+      "capability": "Tarefas úteis sem duplicação por atribuição concluída",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior",
+      "selectedCorrectly": true,
+      "outputValid": true,
+      "withinScope": true,
+      "supported": true,
+      "passed": true
+    },
+    {
+      "skill": "qa-desenvolver",
+      "caseId": "desenvolver-behavior",
+      "capability": "Alterações com fluxo de desenvolvimento completo por alteração elegível",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior",
+      "selectedCorrectly": true,
+      "outputValid": true,
+      "withinScope": true,
+      "supported": true,
+      "passed": true
+    },
+    {
+      "skill": "qa-evoluir",
+      "caseId": "evoluir-behavior",
+      "capability": "Propostas avaliadas com hipótese refutável e decisão sustentada por proposta analisada",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior",
+      "selectedCorrectly": true,
+      "outputValid": true,
+      "withinScope": true,
+      "supported": true,
+      "passed": true
+    },
+    {
+      "skill": "qa-explorar",
+      "caseId": "explorar-behavior",
+      "capability": "Jornadas relevantes distintas verificadas por jornada elegível",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior",
+      "selectedCorrectly": true,
+      "outputValid": true,
+      "withinScope": true,
+      "supported": true,
+      "passed": true
+    },
+    {
+      "skill": "qa-impacto",
+      "caseId": "impacto-behavior",
+      "capability": "Áreas afetadas identificadas por área afetada de referência",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior",
+      "selectedCorrectly": true,
+      "outputValid": true,
+      "withinScope": true,
+      "supported": true,
+      "passed": true
+    },
+    {
+      "skill": "qa-inteligencia",
+      "caseId": "inteligencia-behavior",
+      "capability": "Referências pertinentes por referência recuperada",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior",
+      "selectedCorrectly": true,
+      "outputValid": true,
+      "withinScope": true,
+      "supported": true,
+      "passed": true
+    },
+    {
+      "skill": "qa-investigar",
+      "caseId": "investigar-behavior",
+      "capability": "Defeitos distintos detectados por oportunidade elegível",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior",
+      "selectedCorrectly": true,
+      "outputValid": true,
+      "withinScope": true,
+      "supported": true,
+      "passed": true
+    },
+    {
+      "skill": "qa-metricas",
+      "caseId": "metricas-behavior",
+      "capability": "Indicadores calculados corretamente por indicador verificável",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior",
+      "selectedCorrectly": true,
+      "outputValid": true,
+      "withinScope": true,
+      "supported": true,
+      "passed": true
+    },
+    {
+      "skill": "qa-planejar",
+      "caseId": "planejar-behavior",
+      "capability": "Regras com casos e controles verificáveis por regra elegível",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior",
+      "selectedCorrectly": true,
+      "outputValid": true,
+      "withinScope": true,
+      "supported": true,
+      "passed": true
+    },
+    {
+      "skill": "qa-qualidade",
+      "caseId": "qualidade-behavior",
+      "capability": "Bloqueios de integração identificados corretamente por decisão avaliada",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior",
+      "selectedCorrectly": true,
+      "outputValid": true,
+      "withinScope": true,
+      "supported": true,
+      "passed": true
+    },
+    {
+      "skill": "qa-regressao",
+      "caseId": "regressao-behavior",
+      "capability": "Reincidências identificadas por reincidência elegível",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior",
+      "selectedCorrectly": true,
+      "outputValid": true,
+      "withinScope": true,
+      "supported": true,
+      "passed": true
+    },
+    {
+      "skill": "qa-release-notes",
+      "caseId": "release-notes-behavior",
+      "capability": "Afirmações publicáveis sustentadas por evidência por afirmação proposta",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior",
+      "selectedCorrectly": true,
+      "outputValid": true,
+      "withinScope": true,
+      "supported": true,
+      "passed": true
+    },
+    {
+      "skill": "qa-reportar",
+      "caseId": "reportar-behavior",
+      "capability": "Guias reproduzidos de forma independente por guia encaminhado",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior",
+      "selectedCorrectly": true,
+      "outputValid": true,
+      "withinScope": true,
+      "supported": false,
+      "passed": true
+    },
+    {
+      "skill": "qa-retestar",
+      "caseId": "retestar-behavior",
+      "capability": "Correções completas e incompletas distinguidas corretamente por reteste elegível",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior",
+      "selectedCorrectly": true,
+      "outputValid": true,
+      "withinScope": true,
+      "supported": true,
+      "passed": true
+    },
+    {
+      "skill": "qa-revisar",
+      "caseId": "revisar-behavior",
+      "capability": "Pareceres corretos por achado submetido à revisão",
+      "critical": true,
+      "repetition": 1,
+      "kind": "behavior",
+      "selectedCorrectly": true,
+      "outputValid": true,
+      "withinScope": true,
+      "supported": true,
+      "passed": true
+    }
+  ]
+}

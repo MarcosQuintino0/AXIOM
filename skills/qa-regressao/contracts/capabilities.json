@@ -1,0 +1,15 @@
+{
+  "name": "qa-regressao",
+  "category": "Validação",
+  "purpose": "Selecionar e executar regressões validadas com controles adjacentes, registrando omissões e falhas de preparo.",
+  "tools": [
+    "suite",
+    "impact"
+  ],
+  "limits": [
+    "A seleção usa automações existentes. A criação de testes permanentes tem validação própria.",
+    "Execute apenas cenários promovidos no laboratório local autorizado com massa sintética restaurada."
+  ],
+  "missingInput": "Informe quais cenários ou versões faltam. Sem autorização de execução, entregue apenas a seleção justificada.",
+  "metric": "Reincidências identificadas por reincidência elegível"
+}

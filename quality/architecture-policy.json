@@ -1,0 +1,38 @@
+[
+  {
+    "name": "contracts",
+    "allows": ["contracts"],
+    "reason": "Tipos compartilhados entre as camadas sem depender de implementações.",
+    "decision": "docs/engenharia/mapa-dependencias.md"
+  },
+  {
+    "name": "core",
+    "allows": ["core", "contracts"],
+    "reason": "Política, armazenamento e sessão independem do produto e dos comandos.",
+    "decision": "docs/engenharia/mapa-dependencias.md"
+  },
+  {
+    "name": "context",
+    "allows": ["context", "core", "contracts"],
+    "reason": "Coletores de evidências usam política e contratos sem executar os fluxos de QA.",
+    "decision": "docs/engenharia/mapa-dependencias.md"
+  },
+  {
+    "name": "tools",
+    "allows": ["tools", "core", "contracts"],
+    "reason": "Adaptadores de execução e inspeção ficam independentes da investigação.",
+    "decision": "docs/engenharia/mapa-dependencias.md"
+  },
+  {
+    "name": "modules",
+    "allows": ["modules", "context", "tools", "core", "contracts"],
+    "reason": "As regras de QA coordenam evidências, ferramentas e sessões.",
+    "decision": "docs/engenharia/mapa-dependencias.md"
+  },
+  {
+    "name": "cli",
+    "allows": ["cli", "modules", "context", "tools", "core", "contracts"],
+    "reason": "Entradas de terminal convertem argumentos, delegam operações e apresentam resultados.",
+    "decision": "docs/engenharia/mapa-dependencias.md"
+  }
+]

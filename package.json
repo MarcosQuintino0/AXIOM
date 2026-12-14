@@ -3,8 +3,21 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
+  "files": [
+    "dist/",
+    "src/cli.mjs",
+    "docs/",
+    "skills/",
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "ROADMAP.md"
+  ],
   "exports": {
-    "./regression": "./src/modules/lifecycle-regression.mjs"
+    "./regression": {
+      "types": "./dist/modules/lifecycle-regression.d.ts",
+      "default": "./dist/modules/lifecycle-regression.js"
+    }
   },
   "engines": {
     "node": ">=24"
@@ -13,10 +26,81 @@
     "qa": "./src/cli.mjs"
   },
   "scripts": {
-    "test": "node --test --test-concurrency=1",
-    "qa": "node src/cli.mjs"
+    "guide:reading": "tsx scripts/guide-reading.ts",
+    "knowledge": "tsx scripts/knowledge.ts",
+    "prepare": "npm run build",
+    "build": "node scripts/clean-build.ts && tsc -p tsconfig.build.json && tsx scripts/copy-assets.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsx scripts/check-quality-budget.ts",
+    "lint:docs": "markdownlint-cli2",
+    "format": "prettier --write src tests scripts examples package.json tsconfig*.json eslint*.mjs",
+    "format:check": "prettier --check src tests scripts examples package.json tsconfig*.json eslint*.mjs",
+    "check": "tsx scripts/quality-gates.ts check",
+    "test": "npm run build && npm run test:all",
+    "test:all": "node --import tsx --test --test-concurrency=1 \"tests/**/*.test.ts\"",
+    "coverage": "npm run build && c8 --all --src src --src scripts --include \"src/**/*.ts\" --include \"src/**/*.mjs\" --include \"scripts/{gates,coverage,engineering,generators,observatory}/**/*.ts\" --include \"scripts/integrar.ts\" --exclude-after-remap --reporter=json --reporter=html --reporter=text-summary npm run test:all && npm run coverage:diff",
+    "qa": "node src/cli.mjs",
+    "example": "tsx examples/validated-cycle.ts",
+    "validar:skills": "tsx scripts/validar-skills.ts",
+    "inspect:architecture": "tsx scripts/inspect-architecture.ts",
+    "dashboard": "tsx scripts/quality-gates.ts release --dashboard",
+    "skills:dashboard": "tsx scripts/skills-dashboard.ts",
+    "skills:exam": "tsx scripts/skills-exam.ts",
+    "integrar": "tsx scripts/integrar.ts",
+    "test:integration": "npm run build && node --import tsx --test --test-concurrency=1 \"tests/integration/*.test.ts\"",
+    "test:unit": "npm run build && node --import tsx --test --test-concurrency=1 \"tests/unit/*.test.ts\"",
+    "test:contracts": "npm run build && node --import tsx --test --test-concurrency=1 \"tests/contracts/*.test.ts\"",
+    "test:browser": "npm run build && node --import tsx --test --test-concurrency=1 \"tests/browser/*.test.ts\"",
+    "lint:prune": "npm run lint -- --prune",
+    "lint:architecture": "tsx scripts/check-architecture.ts",
+    "lint:duplicates": "jscpd --min-lines 12 --min-tokens 120 --threshold 0 --silent src scripts",
+    "quality": "tsx scripts/quality-gates.ts static",
+    "lint:report": "eslint --config eslint.quality.mjs src scripts",
+    "gates:release": "tsx scripts/quality-gates.ts release",
+    "gates:test": "tsx scripts/quality-gates.ts test",
+    "lint:unused": "knip --no-progress --exclude exports,types",
+    "lint:integrity": "tsx scripts/check-integrity.ts",
+    "inspect:maintainability": "tsx scripts/inspect-maintainability.ts",
+    "create:skill": "tsx scripts/create-component.ts skill",
+    "create:tool": "tsx scripts/create-component.ts tool",
+    "create:module": "tsx scripts/create-component.ts module",
+    "create:integration": "tsx scripts/create-component.ts integration",
+    "coverage:diff": "tsx scripts/check-coverage.ts",
+    "test:mutation": "tsx scripts/mutation/run.ts",
+    "docs:check": "npm run build && tsx scripts/check-documentation.ts",
+    "docs:generate": "npm run build && tsx scripts/check-documentation.ts --write",
+    "tools": "tsx scripts/tools.ts",
+    "tools:check": "tsx scripts/tools.ts validate",
+    "test:stability": "npm run build && tsx scripts/stability/run.ts",
+    "measure": "tsx scripts/measure.ts",
+    "skills:lab": "tsx scripts/skills-lab.ts",
+    "guide:study": "tsx scripts/guide-study.ts",
+    "evidence:trace": "tsx scripts/evidence-trace.ts",
+    "lint:policy": "tsx scripts/check-protection.ts"
   },
   "dependencies": {
     "playwright": "1.66.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@stryker-mutator/core": "10.1.1",
+    "@types/node": "^24.19.5",
+    "ajv": "^8.20.0",
+    "c8": "^12.0.0",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-import-x": "^4.20.1",
+    "eslint-plugin-jsdoc": "^63.3.3",
+    "eslint-plugin-simple-import-sort": "^14.0.0",
+    "eslint-plugin-sonarjs": "^4.2.3",
+    "fast-check": "^4.11.0",
+    "jscpd": "^5.4.3",
+    "knip": "^6.56.0",
+    "markdown-it": "^15.0.3",
+    "markdownlint-cli2": "^0.24.2",
+    "prettier": "^3.10.2",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.75.0"
   }
 }
