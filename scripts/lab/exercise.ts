@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { Ajv } from 'ajv'
 
 import { digest } from '../../src/core/shared/hash.js'
+import { validateBudget } from '../measurements/campaign.js'
 import { loadCatalog } from '../observatory/catalog.js'
 import { checked, closed, contractFile, textValue } from '../observatory/validation.js'
 import type { LabTarget } from './decision.js'
@@ -88,8 +89,38 @@ function prepareTask(root: string, item: Trial, repetition: number) {
   return { target, expectation, task: { id, skill, request, input, contract, instructions } }
 }
 
+function conditions(value: unknown, stage: string) {
+  if (value === undefined && stage === 'development')
+    return { protocol: 'behavior-v1', participants: undefined }
+  const { plan } = validateBudget(value)
+  const { currency, maxTokens, maxCost, agents } = plan
+  if (
+    agents.length !== 2 ||
+    agents.some((agent) => !agent.input || !agent.output) ||
+    new Set(agents.map((agent) => agent.agent.toLowerCase())).size !== 2
+  ) {
+    throw new Error('Plan one executor and one independent reviewer with input and output')
+  }
+  const roles = agents.map(({ model, input, output, cached, pricing }) => ({
+    model,
+    input,
+    output,
+    cached,
+    pricing,
+  }))
+  return {
+    protocol: 'behavior-v1 / ' + digest(JSON.stringify([currency, maxTokens, maxCost, roles])),
+    participants: agents,
+  }
+}
+
 /** Keep the scoring criteria separate from the prompts delivered to the responding agent. */
-export function prepareExercise(root: string, repetitions: number, reserve?: unknown) {
+export function prepareExercise(
+  root: string,
+  repetitions: number,
+  reserve?: unknown,
+  budget?: unknown,
+) {
   if (!Number.isSafeInteger(repetitions) || repetitions < 1 || repetitions > 20)
     throw new Error('Invalid repetitions')
   const sample = trials(root, reserve)
@@ -110,13 +141,14 @@ export function prepareExercise(root: string, repetitions: number, reserve?: unk
     ),
   ).slice(0, 16)
   const stage = reserve === undefined ? ('development' as const) : ('holdout' as const)
+  const { protocol, participants } = conditions(budget, stage)
   const key = {
     stage,
     version,
     repetitions,
     sample: digest(JSON.stringify(sample)),
-    protocol: 'behavior-v1',
+    protocol,
   }
-  return { bundle: { ...key, tasks }, entries }
+  return { bundle: { ...key, tasks }, entries, participants }
 }
 export type Exercise = ReturnType<typeof prepareExercise>

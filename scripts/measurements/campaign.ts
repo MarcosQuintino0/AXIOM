@@ -121,7 +121,14 @@ function agentCost(plan: BudgetAgent, actual: Sample | undefined) {
   const { agent, model } = plan
   const cached = actual?.cached ?? null
   const charge = actual && cached !== null ? costUnits({ ...actual, cached }, plan.pricing) : null
+  const floor = actual
+    ? costUnits(
+        { ...actual, cached: plan.pricing.input > plan.pricing.cached ? actual.input : 0 },
+        plan.pricing,
+      )
+    : 0n
   return {
+    floor,
     agent,
     model,
     input: actual?.input ?? null,
@@ -147,7 +154,9 @@ function totals(plan: CampaignPlan, usage: Sample[]) {
     'total token',
   )
   const knownCharges = rows.reduce((sum, row) => sum + (row.charge ?? 0n), 0n)
-  const agents = rows.map(({ charge, ...row }) => ({
+  const minimumCharges = rows.reduce((sum, row) => sum + (row.charge ?? row.floor), 0n)
+  const agents = rows.map(({ charge, floor, ...row }) => ({
+    minimumCharge: row.tokens === null ? null : amount(charge ?? floor),
     ...row,
     amount: charge === null ? null : amount(charge),
   }))
@@ -159,6 +168,7 @@ function totals(plan: CampaignPlan, usage: Sample[]) {
     unmeasuredAgents,
     unpricedAgents,
     knownTokens: usage.length ? knownTokens : null,
+    minimumAmount: usage.length ? amount(minimumCharges) : null,
     knownAmount: unpricedAgents.length === rows.length ? null : amount(knownCharges),
     tokens: unmeasuredAgents.length ? null : knownTokens,
     input: unmeasuredAgents.length ? null : input,
@@ -166,7 +176,7 @@ function totals(plan: CampaignPlan, usage: Sample[]) {
     cached: complete ? cached : null,
     cacheFraction: complete && input ? cached / input : null,
     amount: complete ? amount(knownCharges) : null,
-    budgetStatus: budgetStatus(plan, knownTokens, knownCharges, complete),
+    budgetStatus: budgetStatus(plan, knownTokens, minimumCharges, complete),
   }
 }
 

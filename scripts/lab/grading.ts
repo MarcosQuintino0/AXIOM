@@ -62,6 +62,9 @@ function parseResponses(exercise: Exercise, value: unknown) {
   const response = checked<ResponseSet>(value, responseSchema, 'Responses')
   if (response.sample !== exercise.bundle.sample || response.version !== exercise.bundle.version)
     throw new Error('Stale responses')
+  const author = exercise.participants?.[0]
+  if (author && (response.agent !== author.agent || response.model !== author.model))
+    throw new Error('Unplanned executor or model')
   return response
 }
 
@@ -74,19 +77,33 @@ export function reviewPacket(exercise: Exercise, value: unknown) {
     return { id, skill, request, input, expectation, output: answer(id).output }
   })
   return {
-    fingerprint: digest(JSON.stringify([exercise.bundle.protocol, exercise.bundle.version, rows])),
+    fingerprint: digest(
+      JSON.stringify([
+        'review-v2',
+        exercise.bundle.protocol,
+        exercise.bundle.stage,
+        response.sample,
+        response.version,
+        response.agent,
+        response.model,
+        rows,
+      ]),
+    ),
     rows,
   }
 }
 
 function actor(name: string) {
-  return name.trim().toLowerCase().normalize('NFKC')
+  return name.normalize('NFKC').trim().toLowerCase()
 }
 
 /** Bind judgments to the actual outputs, evaluate schemas independently and retain failed attempts. */
 export function grade(exercise: Exercise, value: unknown, verdict: unknown): LabBatch {
   const response = parseResponses(exercise, value)
   const review = checked<Review>(verdict, reviewSchema, 'Review')
+  const judge = exercise.participants?.[1]
+  if (judge && (review.reviewer !== judge.agent || review.model !== judge.model))
+    throw new Error('Unplanned reviewer or model')
   if (actor(response.agent) === actor(review.reviewer))
     throw new Error('Independent reviewer required')
   if (review.fingerprint !== reviewPacket(exercise, response).fingerprint)

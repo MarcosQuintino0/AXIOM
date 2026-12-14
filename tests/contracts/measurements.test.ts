@@ -235,3 +235,18 @@ test('the local scale benchmark retains each sample and checks the signal order 
   }
   assert.deepEqual(record(JSON.parse(readFileSync(report.path, 'utf8'))).batches, report.batches)
 })
+
+test('known output charges can exceed the limit even if cache counters are unavailable', () => {
+  const limits = {
+    ...plan,
+    maxTokens: 100,
+    maxCost: 0.000002,
+    agents: [
+      { ...reviewer, input: 1, output: 0, cached: 0, pricing: { input: 1, cached: 0, output: 10 } },
+    ],
+  }
+  const result = summarizeCampaign(limits, { usage: [{ agent: 'reviewer', input: 1, output: 5 }] })
+  assert.equal(result.amount, null)
+  assert.equal(result.minimumAmount, 0.00005)
+  assert.equal(result.budgetStatus, 'exceeded')
+})

@@ -45,7 +45,9 @@ test('an independent judgment cannot override schema failure or approve a differ
   assert.equal(result.overall.outputValid.count, 0)
   assert.equal(result.overall.success.count, 0)
   assert.equal(result.overall.activation.percent, null)
-  assert.throws(() => grade(exercise, response, { ...review, reviewer: ' ACTOR ' }), /Independent/)
+  assert.throws(() => grade(exercise, { ...response, model: 'changed' }, review), /match/)
+  assert.throws(() => grade(exercise, { ...response, agent: 'replacement' }, review), /match/)
+  assert.throws(() => grade(exercise, response, { ...review, reviewer: ' 𝐀CTOR ' }), /Independent/)
   assert.throws(
     () =>
       grade(
@@ -67,7 +69,47 @@ test('reserved prompts reject development overlap and use distinct repetition id
     capability: 'boundary',
     input: { criterion: 'Minimum 15', operation: 'Choose', execute: false },
   }
-  const reserved = prepareExercise('.', 2, [row])
+  const agent = {
+    model: 'A',
+    input: 10,
+    output: 30,
+    cached: 0,
+    pricing: { input: 1, output: 1, cached: 0 },
+  }
+  const budget = {
+    id: 'synthetic',
+    approved: true,
+    maxCost: 1,
+    maxTokens: 100,
+    currency: 'BRL',
+    agents: [
+      { ...agent, agent: 'author' },
+      { ...agent, agent: 'reviewer' },
+    ],
+  }
+  assert.throws(() => prepareExercise('.', 2, [row]), /approval/)
+  const reserved = prepareExercise('.', 2, [row], budget)
+  const revised = prepareExercise('.', 2, [row], { ...budget, maxTokens: 101 })
+  assert.notEqual(reserved.bundle.protocol, revised.bundle.protocol)
+  const set = {
+    sample: reserved.bundle.sample,
+    version: reserved.bundle.version,
+    agent: 'author',
+    model: 'A',
+    answers: reserved.bundle.tasks.map((task) => ({ id: task.id, output: {} })),
+  }
+  assert.throws(() => reviewPacket(reserved, { ...set, model: 'B' }), /Unplanned/)
+  const packet = reviewPacket(reserved, set)
+  assert.throws(
+    () =>
+      grade(reserved, set, {
+        fingerprint: packet.fingerprint,
+        reviewer: 'reviewer',
+        model: 'B',
+        decisions: [],
+      }),
+    /Unplanned/,
+  )
   assert.equal(reserved.bundle.stage, 'holdout')
   assert.equal(new Set(reserved.bundle.tasks.map((task) => task.id)).size, 2)
   assert.throws(() => prepareExercise('.', 1, [{ ...row, request: tasks[0]?.request }]), /overlap/)
