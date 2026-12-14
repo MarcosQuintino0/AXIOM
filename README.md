@@ -17,6 +17,7 @@ Por exemplo, ao cancelar uma reserva, o cliente consegue usar de novo todo o sal
 | Reproduzir falhas de infraestrutura | [Recuperação](docs/engenharia/recuperacao.md), [estabilidade](docs/engenharia/estabilidade.md) e [mutação](docs/engenharia/mutacao.md) |
 | Validar uma mudança | [Controles de qualidade](docs/engenharia/controles.md), [cobertura](docs/engenharia/cobertura.md) e [geradores](docs/engenharia/geradores.md) |
 | Consultar o histórico de um produto | [Base local](docs/engenharia/conhecimento-produtos.md), [busca](docs/engenharia/consulta-hibrida.md) e [mapa](docs/engenharia/mapa-produto.md) |
+| Verificar a origem de um relato | [Trilha de evidências](docs/engenharia/evidencia.md), [leitura independente](docs/engenharia/reproducao-guias.md) e [regressão visual](docs/engenharia/regressao-visual.md) |
 | Localizar dependências e consumidores | [Mapa navegável](docs/engenharia/mapa-dependencias.md) |
 | Ver evolução, perfis e testes das skills | [Painel offline](docs/engenharia/observatorio.md) e [programa de excelência](docs/planos-futuros/excelencia.md) |
 | Avaliar uma skill ou interpretar as verificações do projeto | [qa-avaliar-skill](skills/qa-avaliar-skill/SKILL.md), [qa-qualidade](skills/qa-qualidade/SKILL.md) e [qa-arquitetura](skills/qa-arquitetura/SKILL.md) |

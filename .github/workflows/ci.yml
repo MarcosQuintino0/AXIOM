@@ -47,6 +47,11 @@ jobs:
           npm run coverage:diff -- --strict
         env:
           QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      - name: Link architecture measurements to fresh coverage
+        if: runner.os == 'Linux'
+        run: npm run inspect:architecture
+        env:
+          QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
       - name: Run tests on Windows
         if: runner.os == 'Windows'
         run: npm run gates:test

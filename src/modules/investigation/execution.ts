@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import type { ExperimentOptions } from '../../contracts/experiment-input.js'
 import type { ExperimentPlan, ExperimentResult, RunRecord } from '../../contracts/planning.js'
 import { checkOutput } from '../../core/persistence/artifacts.js'
 import { verified } from '../../core/persistence/evidence.js'
@@ -10,7 +11,6 @@ import { isRecord, requireThat } from '../../core/shared/assertions.js'
 import { now } from '../../core/shared/clock.js'
 import { digest } from '../../core/shared/hash.js'
 import type { RunContext } from '../../core/types.js'
-import type { ExperimentOptions } from '../../tools/browser-types.js'
 import { databaseReader } from '../database.js'
 import { applyProbeResults, validateProbes } from '../flows.js'
 import {

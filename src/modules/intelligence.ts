@@ -1,12 +1,6 @@
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 
-import type {
-  EvidenceGap,
-  FileKind,
-  IndexStats,
-  RepositoryEvidence,
-} from '../context/evidence-types.js'
 import type { DiagnosisInput } from '../context/intelligence-analysis.js'
 import { diagnoseCause, predictRisk } from '../context/intelligence-analysis.js'
 import {
@@ -22,6 +16,12 @@ import { assembleGraph, invalidated, retrieve } from '../context/intelligence-gr
 import { confirmedHistory } from '../context/intelligence-history.js'
 import { contentId, openIntelligenceStore } from '../context/intelligence-store.js'
 import { isRecord, redact, scopedPath } from '../context/safety.js'
+import type {
+  EvidenceGap,
+  FileKind,
+  IndexStats,
+  RepositoryEvidence,
+} from '../contracts/evidence.js'
 import { save } from '../core/persistence/json.js'
 import { requireThat as check } from '../core/shared/assertions.js'
 import { now } from '../core/shared/clock.js'

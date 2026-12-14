@@ -7,7 +7,8 @@ import {
   type Observation,
   type RunRecord,
 } from '../contracts/planning.js'
-import type { RunContext } from '../core/types.js'
+import type { RunContext, RunState } from '../core/types.js'
+import type { OperationSummary } from './portfolio/types.js'
 
 interface StrategyStatus {
   left: { stop: boolean } & Partial<Pick<BudgetRemaining, 'steps' | 'runs'>>
@@ -200,4 +201,23 @@ export function strategy(
   const action = nextAction(phase, pivotRisk(cases, recent, flows), signals.length)
   const sample = sampleCapacity(status, result, steps, availableRuns)
   return sample ? { phase, action, ...sample } : { phase, action }
+}
+
+/** Offer a clue for the least checked eligible operation, retaining the original order on ties. */
+export function offerLead(
+  state: Pick<RunState, 'leads' | 'offeredLeads'>,
+  operations: readonly Pick<OperationSummary, 'name' | 'checks'>[],
+  left: Pick<BudgetRemaining, 'stop'>,
+) {
+  if (left.stop || !state.leads?.length) return undefined
+  const checks = new Map(operations.map((operation) => [operation.name, operation.checks]))
+  const offered = state.offeredLeads ?? []
+  const unused = state.leads.filter(
+    (lead) => checks.has(lead.operation) && !offered.includes(lead.operation),
+  )
+  const [lead] = unused.sort(
+    (first, second) => (checks.get(first.operation) ?? 0) - (checks.get(second.operation) ?? 0),
+  )
+  if (lead) state.offeredLeads = [...offered, lead.operation]
+  return lead
 }

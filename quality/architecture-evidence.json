@@ -1,0 +1,32 @@
+[
+  {
+    "file": "modules/dispatch.ts",
+    "importance": "high",
+    "effort": "medium",
+    "confirmed": [
+      {
+        "id": "resume-run-attribution",
+        "source": "tests/integration/team-resume.test.ts"
+      }
+    ],
+    "reason": "Retomar um lote exige associar evidências à execução correta e evitar repetir ações. A alteração envolve o registro do lote e a reserva."
+  },
+  {
+    "file": "modules/team.ts",
+    "importance": "high",
+    "effort": "medium",
+    "confirmed": [
+      {
+        "id": "blocked-assignment",
+        "source": "tests/unit/team-refactor.test.ts"
+      }
+    ],
+    "reason": "O bloqueio indevido de uma atribuição retém orçamento e atrasa a rodada. A revisão envolve propostas, reservas e persistência."
+  },
+  {
+    "file": "core/policy.ts",
+    "importance": "high",
+    "effort": "small",
+    "reason": "Valida a missão e os limites de execução. As regras estão concentradas em um arquivo com testes isolados."
+  }
+]

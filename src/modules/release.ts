@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import type { EvidenceGap, RepositoryEvidence } from '../context/evidence-types.js'
 import { isRecord, safeLabel } from '../context/safety.js'
+import type { EvidenceGap, RepositoryEvidence } from '../contracts/evidence.js'
 import { writeArtifact } from '../core/persistence/artifacts.js'
 import { read, save } from '../core/persistence/json.js'
 import { requireThat as check } from '../core/shared/assertions.js'

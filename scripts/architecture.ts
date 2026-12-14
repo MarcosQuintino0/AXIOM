@@ -1,16 +1,14 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { join, posix, relative, sep } from 'node:path'
+import { dirname, join, posix, relative, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import ts from 'typescript'
 
-const LAYERS = new Map<string, readonly string[]>([
-  ['contracts', ['contracts']],
-  ['core', ['core', 'contracts']],
-  ['context', ['context', 'core', 'contracts']],
-  ['tools', ['tools', 'core', 'contracts']],
-  ['modules', ['modules', 'context', 'tools', 'core', 'contracts']],
-  ['cli', ['cli', 'modules', 'context', 'tools', 'core', 'contracts']],
-])
+import { type SourceFacts, sourceFacts } from './engineering/facts.js'
+import { checkPolicy, layerRules } from './engineering/policy.js'
+
+const declared = layerRules()
+const LAYERS = new Map(declared.map((rule) => [rule.name, rule.allows]))
 const LEGACY_STORE = 'core/store.ts'
 const CORE_TYPES = 'core/types.ts'
 
@@ -23,6 +21,8 @@ type IssueCode =
   | 'core-augmentation'
   | 'missing-source'
   | 'cycle'
+  | 'decision'
+  | 'product-core'
 
 interface SyntaxReference {
   specifier: ts.Node | undefined
@@ -96,8 +96,9 @@ function localTarget(file: string, specifier: string): string | undefined {
   return target.replace(/\.js$/, '.ts')
 }
 
-function dependencies(file: string, contents: string): Dependency[] {
-  const source = ts.createSourceFile(file, contents, ts.ScriptTarget.Latest)
+/** Resolve local edges without evaluating the source, including files read from Git. */
+export function dependencies(source: ts.SourceFile): Dependency[] {
+  const file = source.fileName
   const references: Dependency[] = []
 
   function inspect(node: ts.Node): void {
@@ -216,6 +217,7 @@ function runtimeCycles(sources: ReadonlyMap<string, Dependency[]>): Architecture
 }
 
 export interface SourceGraph {
+  facts: ReadonlyMap<string, SourceFacts>
   sources: ReadonlyMap<string, Dependency[]>
   issues: ArchitectureIssue[]
 }
@@ -226,11 +228,27 @@ export function inspectArchitecture(sourceRoot: string): SourceGraph {
     .filter((entry) => entry.isFile() && isSourceFile(entry.name))
     .map((entry) => relative(sourceRoot, join(entry.parentPath, entry.name)).split(sep).join('/'))
     .sort()
-  const sources = new Map(
-    files.map((file) => [file, dependencies(file, readFileSync(join(sourceRoot, file), 'utf8'))]),
-  )
+  const sources = new Map<string, Dependency[]>()
+  const facts = new Map<string, SourceFacts>()
+  for (const file of files) {
+    const source = ts.createSourceFile(
+      file,
+      readFileSync(join(sourceRoot, file), 'utf8'),
+      ts.ScriptTarget.Latest,
+    )
+    sources.set(file, dependencies(source))
+    facts.set(file, sourceFacts(source, layer(file) === 'cli'))
+  }
   const issues: ArchitectureIssue[] = []
   for (const [file, references] of sources) {
+    if (/^core\/(?:.*\/)?products?\//.test(file)) {
+      issues.push({
+        code: 'product-core',
+        file,
+        line: 1,
+        message: 'Product-specific adapters cannot live under core.',
+      })
+    }
     if (!LAYERS.has(layer(file))) {
       issues.push({
         code: 'unclassified',
@@ -244,10 +262,15 @@ export function inspectArchitecture(sourceRoot: string): SourceGraph {
       if (issue) issues.push(issue)
     }
   }
-  return { sources, issues: [...issues, ...runtimeCycles(sources)] }
+  return { sources, facts, issues: [...issues, ...runtimeCycles(sources)] }
 }
 
 /** Check layer boundaries, compatibility boundaries and runtime cycles for statically resolved source imports. */
 export function checkArchitecture(sourceRoot: string): ArchitectureIssue[] {
-  return inspectArchitecture(sourceRoot).issues
+  const { issues } = inspectArchitecture(sourceRoot)
+  // Synthetic fixture roots exercise imports without looking up the enclosing PR history.
+  const projectSource = fileURLToPath(new URL('../src', import.meta.url))
+  if (resolve(sourceRoot) !== resolve(projectSource)) return issues
+  const review = checkPolicy(dirname(resolve(sourceRoot)), process.env.QA_BASE_SHA, declared)
+  return [...issues, ...review.issues]
 }
