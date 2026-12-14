@@ -2,6 +2,9 @@
 
 ## Ainda sem versão oficial
 
+- A [central de verificações](docs/engenharia/controles.md) registra decisões por perfil em HTML escuro e JSON. Inclui alertas de manutenção, dependências sem uso, integridade de testes e testes de instalação do pacote. A CI do Linux mede a cobertura das mudanças.
+- Os [geradores](docs/engenharia/geradores.md) criam rascunhos de skills, ferramentas, módulos e integrações e impedem a entrega de componentes incompletos.
+
 - A retomada de lotes consegue reconciliar uma tentativa mesmo após esgotar o orçamento. O vínculo com o executor é gravado com a reserva. Se faltar a marca em uma sessão antiga, a tentativa fica interrompida para revisão manual. A evidência original permanece disponível e a ferramenta não repete a operação.
 - Propostas rejeitadas passam a liberar a atribuição registrada. A refatoração dos módulos de análise e coordenação elimina as últimas exceções de tamanho, profundidade e complexidade.
 - Corrigida a leitura de arquivos em pastas temporárias do Windows com nome curto. A verificação de escopo compara caminhos canônicos e continua recusando referências externas.

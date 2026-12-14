@@ -10,6 +10,8 @@ Liste decisões, componentes, skills afetadas e compatibilidade.
 
 Informe comandos, ambiente, resultado, falhas, itens não executados e justificativa. Para experimentos, inclua a referência e o link para resultados sanitizados, com ganhos e perdas.
 
+Registre alertas novos, a justificativa para mantê-los e a cobertura das linhas e ramos alterados quando aplicável. Para correções, mostre o teste reproduzindo a falha anterior.
+
 ## Revisão
 
 Identifique o responsável pela revisão independente, a revisão do código avaliada, os problemas encontrados, as correções e as pendências. Em documentação isolada, indique a revisão pelo autor.

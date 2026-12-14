@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "mode": "ticket",
+  "prompt": "Check the legacy cart total",
+  "environment": "lab",
+  "authorized": true,
+  "url": "http://127.0.0.1:3031"
+}

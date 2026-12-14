@@ -148,16 +148,18 @@ function readCachedEntry<T>(
   decode: CacheDecoder<T>,
   gaps: EvidenceGap[],
 ) {
+  function unavailable() {
+    gaps.push({ code: 'index-entry-unavailable' })
+    return null
+  }
   try {
     const cached = index.cacheGet(key)
     if (cached === null) return null
     const value = decode(cached)
-    if (value !== null) return { value }
+    return value === null ? unavailable() : { value }
   } catch {
-    // A malformed cache entry has the same recovery path as a cache decode failure.
+    return unavailable()
   }
-  gaps.push({ code: 'index-entry-unavailable' })
-  return null
 }
 
 /** Reuse a valid index entry or rebuild it from scoped evidence. */
