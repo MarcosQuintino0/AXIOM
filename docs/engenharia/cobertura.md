@@ -8,8 +8,8 @@ bloqueia a integração. O modo local padrão produz o relatório para diagnóst
 
 Esses valores são limites de engenharia escolhidos após [um primeiro caso
 pequeno](https://github.com/MarcosQuintino0/QA-inteligence/actions/runs/49215671717)
-com 12/12 linhas e 6/6 ramos. Uma coleta local durante o desenvolvimento do
-PR 12 mediu 687/749 linhas e 175/194 ramos antes dos ajustes de revisão. Nos
+com 12/12 linhas e 6/6 ramos. O [PR 12](https://github.com/MarcosQuintino0/QA-inteligence/actions/runs/49220475702)
+mediu 712/774 linhas e 186/206 ramos após os ajustes de revisão. Nos
 PRs 10 e 11 não houve diferença mensurável em `src/`. Confira o relatório do
 SHA final de cada PR. Os exemplos de fronteira nos testes exercitam igualdade
 exata e perdas independentes de linhas ou ramos. A cobertura mede execução.

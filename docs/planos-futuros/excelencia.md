@@ -19,8 +19,8 @@ A publicação na main continua sujeita à autorização específica do propriet
 - [x] Detectar código morto, dependências e exportações inutilizadas, preservando APIs públicas e carregamento dinâmico. Avaliar Knip. [PR 9](https://github.com/MarcosQuintino0/QA-inteligence/pull/9).
 - [x] Medir complexidade cognitiva, sinalizar mais de quatro parâmetros, TODO sem referência, conversões injustificadas e tratamento vazio de erros. Avaliar ESLint SonarJS. [PR 9](https://github.com/MarcosQuintino0/QA-inteligence/pull/9).
 - [x] Verificar camadas desconhecidas e pastas internas. Publicar o mapa de dependências, consumidores e alterações. [PR 7](https://github.com/MarcosQuintino0/QA-inteligence/pull/7).
-- [ ] Inspecionar fronteiras internas, novas camadas, dependências de produtos no núcleo, contratos fora de lugar, lógica na CLI e alterações sem decisão arquitetural. Gerar mapa navegável e destacar acoplamento crescente.
-- [ ] Cruzar tamanho, complexidade, frequência de mudança, defeitos, dependências, cobertura, importância e esforço para priorizar refatorações. Indicar dados ausentes.
+- [x] Inspecionar fronteiras internas, novas camadas, dependências de produtos no núcleo, contratos fora de lugar, lógica na CLI e alterações sem decisão arquitetural. Gerar mapa navegável e destacar acoplamento crescente. [PR 12](https://github.com/MarcosQuintino0/QA-inteligence/pull/12).
+- [x] Cruzar tamanho, complexidade, frequência de mudança, defeitos, dependências, cobertura, importância e esforço para priorizar refatorações. Indicar dados ausentes. [PR 12](https://github.com/MarcosQuintino0/QA-inteligence/pull/12).
 - [x] Eliminar a dívida estrutural inicial de 202 ocorrências em 39 arquivos sem elevar limites. Priorizar critic, compileScenario, compare e impact. [PR 8](https://github.com/MarcosQuintino0/QA-inteligence/pull/8).
 - [x] Padronizar geradores create:skill, create:tool, create:module e create:integration com documentação, contratos e testes adequados, sem sobrescrever trabalho existente. [PR 9](https://github.com/MarcosQuintino0/QA-inteligence/pull/9).
 - [x] Conferir comandos, exemplos executáveis, contratos públicos, links e referências da documentação. Destacar recursos experimentais e gerar referências a partir dos contratos. [PR 10](https://github.com/MarcosQuintino0/QA-inteligence/pull/10).
@@ -35,7 +35,7 @@ A publicação na main continua sujeita à autorização específica do propriet
 - [x] Recusar rascunhos, marcações de testes desligados e correções sem nova asserção detectável. Alertar sobre perda de asserções. [PR 9](https://github.com/MarcosQuintino0/QA-inteligence/pull/9).
 - [x] Identificar instabilidade por repetição, sem conceder sucesso a arquivos vazios. [PR 10](https://github.com/MarcosQuintino0/QA-inteligence/pull/10).
 - [ ] Exigir regressão para correções, identificar testes desativados, instáveis ou ignorados sem justificativa e impedir enfraquecimento de asserções.
-- [ ] Adicionar propriedades geradas, contratos, snapshots, comparação com versões preservadas, regressão visual e compatibilidade de dados históricos.
+- [x] Adicionar propriedades geradas, contratos, snapshots, comparação com versões preservadas, regressão visual e compatibilidade de dados históricos. [PR 12](https://github.com/MarcosQuintino0/QA-inteligence/pull/12).
 - [x] Reconciliar tentativas interrompidas e reservas de lotes, inclusive com saldo esgotado. [PR 8](https://github.com/MarcosQuintino0/QA-inteligence/pull/8).
 - [x] Simular navegador encerrado, banco ou API indisponível, documento incompleto, JSON inválido, evidência ausente, sessão corrompida, interrupção, concorrência e fontes conflitantes. Verificar retomada e preservação. [PR 10](https://github.com/MarcosQuintino0/QA-inteligence/pull/10).
 
@@ -74,8 +74,8 @@ A publicação na main continua sujeita à autorização específica do propriet
 ## Ferramentas, evidência e conhecimento
 
 - [x] [Catálogo compartilhado](ferramentas-compartilhadas.md) com descoberta por capacidade, contratos, exemplos, versão, determinismo, recursos necessários, efeitos e métricas de uso. Consultar antes de criar ferramentas. [PR 10](https://github.com/MarcosQuintino0/QA-inteligence/pull/10).
-- [ ] Contrato de evidência comum. Exigir observado, esperado, origem, reprodução, registros, ambiente, versão conhecida ou explicitamente desconhecida, impacto, alternativas e limitações pertinentes.
-- [ ] Registrar decisões observáveis e referências desde o pedido até a conclusão. Reproduzir a sequência e identificar a primeira lacuna demonstrável sem inferir raciocínio privado.
+- [x] Contrato de evidência comum. Exigir observado, esperado, origem, reprodução, registros, ambiente, versão conhecida ou explicitamente desconhecida, impacto, alternativas e limitações pertinentes. [PR 12](https://github.com/MarcosQuintino0/QA-inteligence/pull/12).
+- [x] Registrar decisões observáveis e referências desde o pedido até a conclusão. Reproduzir a sequência e identificar a primeira lacuna demonstrável sem inferir raciocínio privado. [PR 12](https://github.com/MarcosQuintino0/QA-inteligence/pull/12).
 - [x] Medir início, duração, memória, processamento por tamanho, armazenamento, tokens de entrada, saída e cache, custo agregado de agentes e custo e tempo por defeito confirmado. Interpretar economia junto com qualidade. [PR 11](https://github.com/MarcosQuintino0/QA-inteligence/pull/11).
 - [ ] [Conhecimento por produto](conhecimento.md) com ingestão, histórico, proveniência, validade, conflitos, deduplicação, busca textual e semântica, relações, avaliação da recuperação e aprendizado confirmado. Testar isolamento e versões.
 - [ ] Validar as entregas com [aprendizado](aprendizado.md), [arquitetura](arquitetura.md), [skills](skills.md) e [auditoria](auditoria.md). Registrar utilidade e custo de manutenção antes de adotar novas abstrações.

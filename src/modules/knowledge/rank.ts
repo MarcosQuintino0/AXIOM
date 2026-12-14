@@ -104,6 +104,19 @@ interface ConflictGroup {
   ids: string[]
 }
 
+function opposingSample(
+  ids: string[],
+  values: ReadonlyMap<string, string | undefined>,
+  value: string | undefined,
+) {
+  const sample: string[] = []
+  for (const id of ids) {
+    if (values.get(id) !== value) sample.push(id)
+    if (sample.length === 5) break
+  }
+  return sample
+}
+
 function disagreements(groups: ConflictGroup[], records: KnowledgeRecord[]) {
   const values = new Map(records.map((item) => [item.id, item.claim?.value]))
   const result = new Map<string, { conflictCount: number; conflicts: string[] }>()
@@ -111,11 +124,7 @@ function disagreements(groups: ConflictGroup[], records: KnowledgeRecord[]) {
     const positions = Map.groupBy(ids, (id) => values.get(id))
     for (const [value, agreeing] of positions) {
       // Share a bounded sample per position, even when thousands of sources agree.
-      const sample: string[] = []
-      for (const id of ids) {
-        if (values.get(id) !== value) sample.push(id)
-        if (sample.length === 5) break
-      }
+      const sample = opposingSample(ids, values, value)
       const summary = { conflictCount: ids.length - agreeing.length, conflicts: sample }
       for (const id of agreeing) result.set(id, summary)
     }

@@ -5,6 +5,10 @@ reproduzem uma divergência. A hipótese é que uma leitura basta para identific
 os controles, os dados, a regra e o resultado investigado. O teste termina na
 primeira resposta. O Chromium executa as escolhas em uma nova sessão local.
 
+Para analisar outros guias gerados em missões sintéticas, use a
+[leitura manual por achado](leitura-manual.md). Ela registra o que o leitor
+fez e o que observou. O ensaio a seguir executa uma simulação no Chromium.
+
 ## Resultado de 14/12/2026
 
 Um agente independente recebeu o guia em contexto limpo e completou **4 de 4
