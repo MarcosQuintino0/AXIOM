@@ -13,7 +13,7 @@ A investigação encontrou 5 de 10 defeitos distintos da amostra. O desempenho n
 | Ciclo de qualidade | Exemplo executável em Git com divergência, revisão, reteste, regressão e painel. A central e os painéis foram conferidos a 375 e 1280 px. |
 | Aprendizado e custos | Rascunho registrado com base em uma missão encerrada. Critérios de avaliação exercitados com dados controlados. Nenhuma estratégia foi promovida automaticamente. Sem tarifa, o custo monetário permanece desconhecido. |
 
-A suíte final passou em 63 de 63 testes do produto e 8 de 8 do laboratório. Use `npm test` na raiz de cada repositório. Para o exemplo integrado, rode `node examples/validated-cycle.mjs` na raiz do produto.
+A suíte final passou em 63 de 63 testes do produto e 8 de 8 do laboratório. Use `npm test` na raiz de cada repositório. Para rodar o exemplo integrado no checkout atual, use `npm run example` na raiz do produto.
 
 ## Campanha cega
 

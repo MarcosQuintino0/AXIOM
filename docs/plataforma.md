@@ -4,7 +4,7 @@ Este guia descreve a branch develop. A tag V0.0.1 preserva a versão anterior. A
 
 ## Exercitar o ciclo em um comando
 
-Depois da instalação indicada no README, execute `node examples/validated-cycle.mjs`. O exemplo monta um repositório Git temporário, sobe dois servidores locais com respostas sintéticas e verifica uma cobrança duplicada. Inclui reprodução, revisão ilustrativa por outra interface, chamado, reteste, teste permanente, execução da suíte e rascunho de notas. Os servidores são encerrados no fim. Abra o arquivo indicado em `dashboard`. Este exemplo é um teste de integração da plataforma, sem descoberta cega.
+Depois da instalação indicada no README, execute `npm run example`. O exemplo monta um repositório Git temporário, sobe dois servidores locais com respostas sintéticas e verifica uma cobrança duplicada. Inclui reprodução, revisão ilustrativa por outra interface, chamado, reteste, teste permanente, execução da suíte e rascunho de notas. Os servidores são encerrados no fim. Abra o arquivo indicado em `dashboard`. Este exemplo é um teste de integração da plataforma, sem descoberta cega.
 
 ## Como orientar a investigação
 

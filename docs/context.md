@@ -8,10 +8,12 @@ npm run qa -- context "checkout confirmação preço" 7000
 
 ## Entradas
 
+Para usar o coletor em um cliente Node a partir da raiz deste repositório, gere `dist/` com `npm run build`.
+
 `root` é o diretório absoluto do escopo autorizado. Na missão, `sources` recebe caminhos de código e testes. `documents` recebe caminhos de documentação ou contratos. Ambos aceitam arquivos explícitos relativos a `root`. Declare cada repositório autorizado pelo seu caminho relativo, com `.` para a raiz. Forneça `base` e `head` locais e um nome opcional. No modo `ticket`, também é possível informar o ID, o título, a descrição e os critérios de aceitação.
 
 ```js
-import { buildContext } from './src/context/index.mjs';
+import { buildContext } from './dist/context/index.js'
 
 const context = await buildContext({
   root: 'C:/workspace/produto',
@@ -34,7 +36,7 @@ const context = await buildContext({
       { path: 'backend', name: 'backend', base: 'origin/main', head: 'HEAD' },
     ],
   },
-});
+})
 ```
 
 ## Saída

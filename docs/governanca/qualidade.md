@@ -8,7 +8,7 @@
 | Arquitetura ou processo | Cenário válido e tentativas inválidas, compatibilidade, comparação anterior, suíte completa e revisão independente. |
 | Descoberta de defeitos | Acrescente [experimento controlado](experimentos.md) quando o comportamento de descoberta mudar. |
 
-A CI executa `npm test` e `npm run validar:skills` em todos os PRs para as duas branches, inclusive documentação. Em texto isolado é dispensável repetir a suíte completa localmente. A verificação estática confere nomes, descrição simples em uma linha, corpo e links locais das entradas e da governança. O conteúdo funcional precisa ser exercitado.
+A CI executa checagem de tipos, ESLint, verificação de formatação, lint de Markdown, `npm test` e `npm run validar:skills` nos PRs para as duas branches. O comando local `npm run check` reúne essas verificações. Em texto isolado é dispensável repetir a suíte completa localmente. O validador das skills confere nomes, descrições em uma linha, corpos e links locais das entradas e da governança. O conteúdo funcional precisa ser exercitado.
 
 Outro agente recebe o pedido, o diff e a revisão exata. Deve conferir riscos, limites de autorização, falhas, testes frágeis e documentação. O agente revisor só lê e informa achados com arquivo, impacto e condição de reprodução. Corrija pendências, repita os testes relevantes e peça nova revisão do que mudou. Um agente sem contexto anterior é preferível em comparações cegas.
 

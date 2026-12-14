@@ -34,7 +34,7 @@ As saídas do seletor ilustram missões diferentes. Em cada missão, o agente s�
 | Horizonte · Gestão | A assinatura já foi paga? | Acesso até o fim do ciclo e interrupção da renovação |
 | Aurora · Clínica | Há fila de espera para a consulta? | Reserva temporária ou disponibilidade imediata da vaga |
 
-O nome “Gestão”, a palavra “cancelamento” ou a versão “4.8” seriam insuficientes para escolher a base. O [índice existente](../../src/context/intelligence-store.mjs) e a [biblioteca de regras](../../src/modules/library.mjs) usam o identificador de projeto informado na missão. Se dois produtos reutilizarem o mesmo valor no mesmo diretório compartilhado, eles apontam para a mesma pasta.
+O nome “Gestão”, a palavra “cancelamento” ou a versão “4.8” seriam insuficientes para escolher a base. O [índice existente](../../src/context/intelligence-store.ts) e a [biblioteca de regras](../../src/modules/library.ts) usam o identificador de projeto informado na missão. Se dois produtos reutilizarem o mesmo valor no mesmo diretório compartilhado, eles apontam para a mesma pasta.
 
 ## Ideias em aberto
 
