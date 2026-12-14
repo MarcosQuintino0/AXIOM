@@ -132,7 +132,7 @@ function collectEvidence(
   links: OperationLink[],
   byName: Map<string, OperationAudit>,
 ) {
-  const batch = sampleSteps(plan.steps).length > 0
+  const batch = sampleSteps(plan.steps, plan.independentSamples).length > 0
   const contexts = new Map<number, string>()
   const byStep = new Map(
     links.flatMap((link) => link.steps.map((step) => [step, byName.get(link.name)])),

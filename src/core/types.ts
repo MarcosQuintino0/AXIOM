@@ -18,6 +18,7 @@ export interface MissionBudget {
   maxSteps?: number
   maxMinutes?: number
   maxTokens?: number
+  reserveTokens?: number
   maxAgents?: number
 }
 

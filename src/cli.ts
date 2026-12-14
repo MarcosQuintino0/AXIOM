@@ -13,6 +13,7 @@ type KnownResults = {
   recall: Awaited<ReturnType<typeof import('./modules/library.js').recall>>
   next: ReturnType<typeof import('./modules/planning.js').schedule>
   plan: Awaited<ReturnType<typeof import('./cli/planning.js').planCommand>>
+  preflight: ReturnType<typeof import('./modules/investigation.js').preflight>
   run: { id: string; status: string; error?: unknown }
   replay: { id: string; status: string; error?: unknown }
   close: { id: string; report: string; guides: string[]; findings: number; executions: number }

@@ -1,5 +1,6 @@
 import { stripVTControlCharacters } from 'node:util'
 
+import { checkStepCount } from '../core/run-limits.js'
 import { AssertionFailure } from './browser-assertion.js'
 import { snapshot } from './browser-dom.js'
 import { ExperimentEvidence } from './browser-evidence.js'
@@ -39,8 +40,7 @@ type ActionScope = Pick<StepContext, 'base' | 'directory' | 'databaseReader'>
 function validatePlan(timeoutMs: number, steps: readonly unknown[]): void {
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120_000)
     throw new Error('timeoutMs must be between 1 and 120000')
-  if (!Array.isArray(steps) || steps.length > 100)
-    throw new Error('steps must be an array with at most 100 entries')
+  checkStepCount(steps)
 }
 
 function beginsWithPrimarySession(first: unknown): boolean {

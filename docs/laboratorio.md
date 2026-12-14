@@ -41,3 +41,7 @@ Ao fechar a sessão, registre o que foi observado, o que ficou pendente e as exp
 - **Após fechar os relatos**, um revisor independente confere a regra e reexecuta o cenário em instâncias restauradas das versões afetada e corrigida, quando disponíveis. Uma divergência nas duas versões exige análise do contrato, do cenário e dos valores observados.
 
 Compare as [versões da aplicação](comparacao.md) para verificar uma correção. Para saber se a **skill** melhorou, compare os investigadores nas mesmas missões conforme os [critérios de excelência](criterios-excelencia.md). Guarde casos individuais e gabaritos fora deste repositório.
+
+## Saldo antes da execução
+
+Use `preflight` com o JSON de `run` para conferir o custo em passos antes de executar. O limite da missão continua valendo para o plano expandido e para o replay. Em `budget`, `reserveTokens` é opcional e deve ser um inteiro não negativo. Uma reserva positiva exige `maxTokens` maior e uma primeira leitura de `usage` antes do ensaio. Atualize o consumo acumulado de cada agente a cada chamada. O saldo desconta o consumo informado e a reserva. A ferramenta depende dessa informação e não interrompe uma chamada externa em andamento.

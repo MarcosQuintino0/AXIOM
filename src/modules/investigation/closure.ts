@@ -88,6 +88,10 @@ function sameFailure(result: ExperimentResult, other: ExperimentResult): boolean
 }
 
 function findingEvidence({ state, dir }: RunContext, finding: FindingInput) {
+  requireThat(
+    typeof finding.run === 'string' && /^E[1-9]\d*$/.test(finding.run),
+    'Indique execução com hipótese e observação válida. Use um único ID por relato, como E2. Cite controles em steps ou observed.',
+  )
   const run = state.runs.find(({ id }) => id === finding.run)
   requireThat(!run?.incompleteNetwork, 'Confirme o resultado com as regras de rede concluídas')
   requireThat(

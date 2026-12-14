@@ -4,7 +4,14 @@ import { isRecord, requireThat } from '../shared/assertions.js'
 import { digest } from '../shared/hash.js'
 import type { Mission } from '../types.js'
 
-const budgetLimits = ['maxRuns', 'maxSteps', 'maxMinutes', 'maxTokens', 'maxAgents']
+const budgetLimits = [
+  'maxRuns',
+  'maxSteps',
+  'maxMinutes',
+  'maxTokens',
+  'reserveTokens',
+  'maxAgents',
+]
 
 function checkBudget(budget: unknown): void {
   if (budget === undefined) return
