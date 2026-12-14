@@ -58,6 +58,7 @@ test('checks type-only dependencies and rejects augmentation of the core types',
       { code: 'boundary', file: 'context/read.ts' },
       { code: 'boundary', file: 'contracts/rule.ts' },
       { code: 'boundary', file: 'core/resolve.ts' },
+      { code: 'unclassified', file: 'legacy/state.ts' },
       { code: 'core-augmentation', file: 'modules/state.ts' },
       { code: 'boundary', file: 'tools/config.ts' },
     ],
@@ -154,6 +155,32 @@ test('core cannot import an unclassified bridge to another layer', (context) => 
   })
   assert.deepEqual(
     issues.map(({ code, file }) => [code, file]),
-    [['boundary', 'core/session.ts']],
+    [
+      ['boundary', 'core/session.ts'],
+      ['unclassified', 'shared/bridge.ts'],
+      ['boundary', 'shared/bridge.ts'],
+    ],
+  )
+})
+
+test('undeclared layers and cross-package internal imports fail even through type-only edges', (context) => {
+  const issues = checkFixture(context, {
+    'src/products/billing.ts': 'export const name = "demo"',
+    'src/modules/facts/internal/token.ts': 'export type Fact = string',
+    'src/modules/facts.ts': "export type { Fact } from './facts/internal/token.js'",
+    'src/modules/facts/example.ts': "import type { Fact } from './internal/token.js'",
+    'src/modules/render.ts': "import type { Fact } from './facts/internal/token.js'",
+    'src/cli.ts': "import './products/billing.js'",
+    'src/tools/form.ts': "import '../context/index.js'",
+    'src/context/index.ts': 'export const source = ""',
+  })
+  assert.deepEqual(
+    issues.map((issue) => [issue.file, issue.code]),
+    [
+      ['cli.ts', 'boundary'],
+      ['modules/render.ts', 'internal'],
+      ['products/billing.ts', 'unclassified'],
+      ['tools/form.ts', 'boundary'],
+    ],
   )
 })

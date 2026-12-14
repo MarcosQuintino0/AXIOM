@@ -28,27 +28,56 @@ type SignalFinding =
 /** One observable signal tied to its position in the audit. */
 export type FormSignal = { position: number; type: string } & SignalFinding
 
-/** Identifies contrast, pointer, clipping and keyboard signals from measured values. */
+function contrastFinding(
+  facts: FormElementFacts,
+  { contrast }: FormMeasurements,
+): SignalFinding | undefined {
+  if (!facts.text || facts.custom || contrast === null) return
+  const minimum = facts.large ? 3 : 4.5
+  if (contrast < minimum) return { reason: 'contrast', measured: contrast }
+  return undefined
+}
+
+function pointerFinding(
+  facts: FormElementFacts,
+  { centerReceivesPointer }: FormMeasurements,
+): SignalFinding | undefined {
+  if (facts.interactive && !facts.custom && centerReceivesPointer === false)
+    return { reason: 'pointer', measured: false }
+  return undefined
+}
+
+function clippingFinding(
+  facts: FormElementFacts,
+  { clippedX, clippedY }: FormMeasurements,
+): SignalFinding | undefined {
+  if (facts.text && (clippedX || clippedY))
+    return { reason: 'clipping', measured: clippedX ? 'horizontal' : 'vertical' }
+  return undefined
+}
+
+function keyboardFinding(
+  facts: FormElementFacts,
+  { tabIndex }: FormMeasurements,
+): SignalFinding | undefined {
+  if (facts.interactive && tabIndex !== undefined && tabIndex < 0)
+    return { reason: 'keyboard', measured: tabIndex }
+  return undefined
+}
+
+const auditOrder = [contrastFinding, pointerFinding, clippingFinding, keyboardFinding]
+
+/** Report observable signals in stable audit order, excluding inactive controls. */
 export function classifyFormSignals(
   position: number,
   facts: FormElementFacts,
   measurements: FormMeasurements,
 ): FormSignal[] {
   if (!measurements.visible || facts.hidden || measurements.disabled) return []
-  const { contrast, centerReceivesPointer, clippedX, clippedY, tabIndex } = measurements
-  const element = { position, type: facts.type }
   const signals: FormSignal[] = []
-  if (facts.text && !facts.custom && contrast !== null && contrast < (facts.large ? 3 : 4.5)) {
-    signals.push({ ...element, reason: 'contrast', measured: contrast })
-  }
-  if (facts.interactive && !facts.custom && centerReceivesPointer === false) {
-    signals.push({ ...element, reason: 'pointer', measured: false })
-  }
-  if (facts.text && (clippedX || clippedY)) {
-    signals.push({ ...element, reason: 'clipping', measured: clippedX ? 'horizontal' : 'vertical' })
-  }
-  if (facts.interactive && tabIndex !== undefined && tabIndex < 0) {
-    signals.push({ ...element, reason: 'keyboard', measured: tabIndex })
+  for (const evaluate of auditOrder) {
+    const finding = evaluate(facts, measurements)
+    if (finding) signals.push({ position, type: facts.type, ...finding })
   }
   return signals
 }

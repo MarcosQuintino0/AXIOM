@@ -147,8 +147,7 @@ function changesRisks(changes: FileChange[], links: TestLink[]) {
     })
 }
 
-function fitContext(context: ContextEvidence, limit: number): Partial<ContextEvidence> {
-  if (JSON.stringify(context).length <= limit) return context
+function contextBudget(context: ContextEvidence, limit: number) {
   const compact: ContextEvidence = {
     mode: context.mode,
     excerpts: [],
@@ -160,13 +159,19 @@ function fitContext(context: ContextEvidence, limit: number): Partial<ContextEvi
     truncated: true,
   }
   const fits = () => JSON.stringify(compact).length <= limit
-  if (!fits()) return limit >= 18 ? { truncated: true } : {}
   function append<T>(list: T[], item: T) {
     list.push(item)
     if (fits()) return true
     list.pop()
     return false
   }
+
+  return { compact, fits, append }
+}
+
+type ContextBudget = ReturnType<typeof contextBudget>
+
+function fitTicket(context: ContextEvidence, { compact, fits, append }: ContextBudget) {
   if (context.ticket) {
     compact.ticket = context.ticket
     if (!fits()) {
@@ -184,8 +189,22 @@ function fitContext(context: ContextEvidence, limit: number): Partial<ContextEvi
     compact.provenance.ticket = context.provenance.ticket
     if (!fits()) delete compact.provenance.ticket
   }
-  for (const gap of context.gaps.slice(0, 4)) append(compact.gaps, gap)
-  for (const repo of context.provenance.repositories) append(compact.provenance.repositories, repo)
+}
+
+function fitChange(change: FileChange, { compact, append }: ContextBudget) {
+  if (append(compact.changes, change)) return
+  const summary: FileChange = { ...change, hunks: [] }
+  for (const hunk of change.hunks)
+    summary.hunks.push({
+      ...hunk,
+      text: hunk.text.split('\n').slice(0, 2).join('\n').slice(0, 260),
+    })
+  if (!append(compact.changes, summary)) append(compact.changes, { ...summary, hunks: [] })
+}
+
+// Keep excerpts, changes and linked tests interleaved so long files cannot consume the entire budget.
+function fitRows(context: ContextEvidence, budget: ContextBudget) {
+  const { compact, append } = budget
   const count = Math.max(
     context.excerpts.length,
     context.changes.length,
@@ -199,25 +218,89 @@ function fitContext(context: ContextEvidence, limit: number): Partial<ContextEvi
       const firstLine = (excerpt.text.split('\n')[0] ?? '').slice(0, 180)
       append(compact.excerpts, { ...excerpt, endLine: excerpt.startLine, text: firstLine })
     }
-    if (change && !append(compact.changes, change)) {
-      const summary: FileChange = { ...change, hunks: [] }
-      for (const hunk of change.hunks)
-        summary.hunks.push({
-          ...hunk,
-          text: hunk.text.split('\n').slice(0, 2).join('\n').slice(0, 260),
-        })
-      if (!append(compact.changes, summary)) append(compact.changes, { ...summary, hunks: [] })
-    }
+
+    if (change) fitChange(change, budget)
     const testLink = context.testLinks[index]
     const risk = context.risks[index]
     if (testLink) append(compact.testLinks, testLink)
     if (risk) append(compact.risks, risk)
   }
+}
+
+function fitContext(context: ContextEvidence, limit: number): Partial<ContextEvidence> {
+  if (JSON.stringify(context).length <= limit) return context
+  const budget = contextBudget(context, limit)
+  const { compact, fits, append } = budget
+  if (!fits()) return limit >= 18 ? { truncated: true } : {}
+  fitTicket(context, budget)
+  for (const gap of context.gaps.slice(0, 4)) append(compact.gaps, gap)
+  for (const repo of context.provenance.repositories) append(compact.provenance.repositories, repo)
+
+  fitRows(context, budget)
   const retained = new Set(compact.excerpts.map(({ source }) => source))
   for (const file of context.provenance.files)
     if (retained.has(file.source)) append(compact.provenance.files, file)
   for (const gap of context.gaps.slice(4)) append(compact.gaps, gap)
   return compact
+}
+
+type ScopedMission = MissionSources & { mode: MissionMode }
+
+function validateMission(mission: MissionSources | undefined): asserts mission is ScopedMission {
+  if (!mission || (mission.mode !== 'ticket' && mission.mode !== 'explore'))
+    throw new TypeError('mission.mode must be ticket or explore')
+}
+
+async function resolveWorkspace(root: string | undefined, limit: number) {
+  if (typeof root !== 'string' || !path.isAbsolute(root))
+    throw new TypeError('root must be an absolute directory')
+  if (!Number.isSafeInteger(limit) || limit < 2)
+    throw new RangeError('limit must be an integer of at least 2 characters')
+  const workspace = await realpath(root)
+  if (!(await stat(workspace)).isDirectory())
+    throw new TypeError('root must be an absolute directory')
+
+  return workspace
+}
+
+async function resolveTicket(
+  mission: ScopedMission,
+  zoho: ZohoConfig | undefined,
+  gaps: EvidenceGap[],
+) {
+  const remote =
+    mission.mode === 'ticket' ? await readZohoTicket(zoho, mission.ticket?.zohoItemId) : {}
+  if (remote.gap) gaps.push({ code: remote.gap })
+  const local = ticketFields(mission.ticket)
+  const ticket = mergeTicket(local, remote.ticket)
+  if (mission.mode === 'ticket') {
+    if (!ticket) gaps.push({ code: 'ticket-context-missing' })
+    if (!ticket?.acceptanceCriteria.length) gaps.push({ code: 'acceptance-criteria-missing' })
+  }
+
+  let provenance: ContextProvenance['ticket']
+  if (local) provenance = { system: 'mission' }
+  if (remote.provenance) provenance = { ...remote.provenance, localFields: Boolean(local) }
+  return { ticket, provenance }
+}
+
+function searchTerms(query: unknown, mission: ScopedMission, ticket: TicketEvidence | undefined) {
+  const criteria = ticket?.acceptanceCriteria.join(' ') ?? ''
+  return new Set(
+    words(
+      [query, mission.prompt, ticket?.title, criteria, ticket?.description]
+        .map((value) => safeLabel(value, 4000))
+        .join(' '),
+    ).slice(0, 150),
+  )
+}
+
+function uniqueGaps(gaps: EvidenceGap[]) {
+  gaps.sort(
+    (left, right) =>
+      left.code.localeCompare(right.code) || (left.source ?? '').localeCompare(right.source ?? ''),
+  )
+  return [...new Map(gaps.map((gap) => [JSON.stringify(gap), gap])).values()]
 }
 
 /** Collect scoped ticket, source, and Git evidence within a serialized size budget. */
@@ -229,33 +312,11 @@ export async function buildContext({
   cacheDir,
   zoho,
 }: ContextOptions = {}) {
-  if (!mission || (mission.mode !== 'ticket' && mission.mode !== 'explore'))
-    throw new TypeError('mission.mode must be ticket or explore')
-  if (typeof root !== 'string' || !path.isAbsolute(root))
-    throw new TypeError('root must be an absolute directory')
-  if (!Number.isSafeInteger(limit) || limit < 2)
-    throw new RangeError('limit must be an integer of at least 2 characters')
-  const workspace = await realpath(root)
-  if (!(await stat(workspace)).isDirectory())
-    throw new TypeError('root must be an absolute directory')
+  validateMission(mission)
+  const workspace = await resolveWorkspace(root, limit)
   const gaps: EvidenceGap[] = []
-  const remote =
-    mission.mode === 'ticket' ? await readZohoTicket(zoho, mission.ticket?.zohoItemId) : {}
-  if (remote.gap) gaps.push({ code: remote.gap })
-  const local = ticketFields(mission.ticket)
-  const ticket = mergeTicket(local, remote.ticket)
-  if (mission.mode === 'ticket') {
-    if (!ticket) gaps.push({ code: 'ticket-context-missing' })
-    if (!ticket?.acceptanceCriteria.length) gaps.push({ code: 'acceptance-criteria-missing' })
-  }
-  const criteria = ticket?.acceptanceCriteria.join(' ') ?? ''
-  const terms = new Set(
-    words(
-      [query, mission.prompt, ticket?.title, criteria, ticket?.description]
-        .map((value) => safeLabel(value, 4000))
-        .join(' '),
-    ).slice(0, 150),
-  )
+  const { ticket, provenance: ticketOrigin } = await resolveTicket(mission, zoho, gaps)
+  const terms = searchTerms(query, mission, ticket)
   const relevance = (input: string) => words(input).filter((word) => terms.has(word)).length
   const [fileResult, gitResult] = await Promise.all([
     sourceEvidence(workspace, mission, terms, cacheDir, gaps),
@@ -267,14 +328,9 @@ export async function buildContext({
   if (!files.length && !changes.length) gaps.push({ code: 'source-evidence-missing' })
   if (!tests) gaps.push({ code: 'existing-tests-unseen' })
   if (mission.mode === 'ticket' && !repositories.length) gaps.push({ code: 'git-evidence-missing' })
-  gaps.sort(
-    (left, right) =>
-      left.code.localeCompare(right.code) || (left.source ?? '').localeCompare(right.source ?? ''),
-  )
-  const uniqueGaps = [...new Map(gaps.map((gap) => [JSON.stringify(gap), gap])).values()]
+
   const provenance: ContextProvenance = { files, repositories, cache: cacheInfo }
-  if (local) provenance.ticket = { system: 'mission' }
-  if (remote.provenance) provenance.ticket = { ...remote.provenance, localFields: Boolean(local) }
+  if (ticketOrigin) provenance.ticket = ticketOrigin
   return fitContext(
     {
       mode: mission.mode,
@@ -283,7 +339,7 @@ export async function buildContext({
       changes,
       testLinks,
       risks: changesRisks(changes, testLinks),
-      gaps: uniqueGaps,
+      gaps: uniqueGaps(gaps),
       provenance,
     },
     limit,

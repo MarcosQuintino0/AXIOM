@@ -40,6 +40,7 @@
     "qa": "node src/cli.mjs",
     "example": "tsx examples/validated-cycle.ts",
     "validar:skills": "tsx scripts/validar-skills.ts",
+    "inspect:architecture": "tsx scripts/inspect-architecture.ts",
     "skills:dashboard": "tsx scripts/skills-dashboard.ts",
     "skills:exam": "tsx scripts/skills-exam.ts",
     "integrar": "tsx scripts/integrar.ts",
