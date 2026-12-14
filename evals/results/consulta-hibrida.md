@@ -1,7 +1,7 @@
 # Consulta híbrida em laboratório sintético
 
 A busca híbrida recuperou cinco referências adicionais nas oito perguntas de
-desenvolvimento. O texto de contexto cresceu de 2.852 para 5.416 caracteres.
+desenvolvimento. O texto de contexto cresceu de 2.852 para 5.420 caracteres.
 Em dois desafios formulados depois, a precisão dos itens devolvidos caiu.
 Esses resultados medem recuperação de referências, sem avaliar descoberta de
 defeitos ou compreensão pelo agente.
@@ -25,7 +25,7 @@ para observar possíveis falhas. As duas amostras são pequenas e públicas.
 | Amostra | Modo | Acertos | Relevantes | Devolvidos | Caracteres de contexto |
 | --- | --- | ---: | ---: | ---: | ---: |
 | hybrid-v1 | lexical | 6 | 11 | 8 | 2852 |
-| hybrid-v1 | hybrid | 11 | 11 | 13 | 5416 |
+| hybrid-v1 | hybrid | 11 | 11 | 13 | 5420 |
 | challenge-v1 | lexical | 1 | 2 | 1 | 359 |
 | challenge-v1 | hybrid | 1 | 2 | 2 | 797 |
 
