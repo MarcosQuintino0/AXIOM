@@ -56,12 +56,7 @@ function validId(id: unknown): id is string {
   return typeof id === 'string' && idPattern.test(id)
 }
 
-/** Retrieve the configured Zoho Sprints record within the read-only scope. */
-export async function readZohoTicket(
-  config: ZohoConfig | undefined,
-  itemId: unknown,
-): Promise<ZohoEvidence> {
-  if (config?.enabled !== true) return {}
+function ticketRequest(config: ZohoConfig, itemId: unknown) {
   const {
     teamId,
     projectId,
@@ -79,13 +74,67 @@ export async function readZohoTicket(
     typeof tokenEnv !== 'string' ||
     !/^ZOHO_[A-Z0-9_]{1,70}$/.test(tokenEnv)
   )
-    return { gap: 'zoho-config-incomplete' }
-  const token = process.env[tokenEnv]
-  if (!token || !/^[A-Za-z0-9._~-]{1,4096}$/.test(token)) return { gap: 'zoho-token-unavailable' }
+    return undefined
   const url = new URL(
     `/zsapi/team/${teamId}/projects/${projectId}/sprints/${sprintId}/item/${itemId}/?action=details`,
     `https://${host}`,
   )
+
+  return { host, itemId, tokenEnv, url }
+}
+
+type RequestScope = NonNullable<ReturnType<typeof ticketRequest>>
+
+function ticketDetails(
+  payload: unknown,
+  { host, itemId }: RequestScope,
+  token: string,
+  config: ZohoConfig,
+): ZohoEvidence {
+  const items: unknown[] = isRecord(payload) && Array.isArray(payload.items) ? payload.items : []
+  const item = items.find(
+    (entry): entry is Record<string, unknown> => isRecord(entry) && entry.itemId === itemId,
+  )
+  if (
+    !isRecord(payload) ||
+    payload.status !== 'success' ||
+    !item ||
+    typeof item.itemName !== 'string'
+  )
+    return { gap: 'zoho-response-unrecognized' }
+  const strip = (value: unknown) =>
+    typeof value === 'string' ? value.replaceAll(token, '[REDACTED]') : ''
+  const criteria =
+    typeof config.acceptanceField === 'string' &&
+    /^UDF_(?:RTEXT|TEXT)\d{1,3}$/.test(config.acceptanceField)
+      ? safeLabel(strip(item[config.acceptanceField]), 1600)
+          .split(/\r?\n/)
+          .filter(Boolean)
+          .slice(0, 10)
+      : []
+  return {
+    ticket: {
+      id: itemId,
+      title: safeLabel(strip(item.itemName), 220),
+      description: safeLabel(strip(item.description), 1600),
+      acceptanceCriteria: criteria,
+    },
+    provenance: { system: 'zoho-sprints', host, itemId },
+  }
+}
+
+/** Retrieve the configured Zoho Sprints record within the read-only scope. */
+export async function readZohoTicket(
+  config: ZohoConfig | undefined,
+  itemId: unknown,
+): Promise<ZohoEvidence> {
+  if (config?.enabled !== true) return {}
+
+  const request = ticketRequest(config, itemId)
+  if (!request) return { gap: 'zoho-config-incomplete' }
+  const { tokenEnv, url } = request
+  const token = process.env[tokenEnv]
+  if (!token || !/^[A-Za-z0-9._~-]{1,4096}$/.test(token)) return { gap: 'zoho-token-unavailable' }
   try {
     const response = await fetch(url, {
       method: 'GET',
@@ -98,36 +147,8 @@ export async function readZohoTicket(
       return { gap: 'zoho-http-unavailable' }
     }
     const payload = await responseJson(response)
-    const items: unknown[] = isRecord(payload) && Array.isArray(payload.items) ? payload.items : []
-    const item = items.find(
-      (entry): entry is Record<string, unknown> => isRecord(entry) && entry.itemId === itemId,
-    )
-    if (
-      !isRecord(payload) ||
-      payload.status !== 'success' ||
-      !item ||
-      typeof item.itemName !== 'string'
-    )
-      return { gap: 'zoho-response-unrecognized' }
-    const strip = (value: unknown) =>
-      typeof value === 'string' ? value.replaceAll(token, '[REDACTED]') : ''
-    const criteria =
-      typeof config.acceptanceField === 'string' &&
-      /^UDF_(?:RTEXT|TEXT)\d{1,3}$/.test(config.acceptanceField)
-        ? safeLabel(strip(item[config.acceptanceField]), 1600)
-            .split(/\r?\n/)
-            .filter(Boolean)
-            .slice(0, 10)
-        : []
-    return {
-      ticket: {
-        id: itemId,
-        title: safeLabel(strip(item.itemName), 220),
-        description: safeLabel(strip(item.description), 1600),
-        acceptanceCriteria: criteria,
-      },
-      provenance: { system: 'zoho-sprints', host, itemId },
-    }
+
+    return ticketDetails(payload, request, token, config)
   } catch {
     return { gap: 'zoho-request-unavailable' }
   }

@@ -1,0 +1,164 @@
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+:root {
+  color-scheme: dark;
+  --accent: #65ebcf;
+  --border: #273242;
+  background: #0c1119;
+  color: #f5f7ff;
+  font:
+    15px/1.55 'Segoe UI',
+    system-ui,
+    sans-serif;
+}
+body {
+  max-width: 1560px;
+  margin: auto;
+  padding: 30px 4vw;
+}
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+a:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 3px solid #c6a4ff;
+}
+header,
+.stats,
+.layout,
+.edges {
+  display: grid;
+  gap: 18px;
+}
+header {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 15px;
+}
+h1 {
+  font-size: clamp(24px, 4vw, 40px);
+  line-height: 1.15;
+  letter-spacing: -1px;
+  margin: 10px 0;
+}
+h2 {
+  font-size: 21px;
+  overflow-wrap: anywhere;
+  margin: 0 0 18px;
+}
+h3 {
+  font-size: 16px;
+  margin: 0 0 8px;
+}
+small,
+p,
+label {
+  color: #a3b4cc;
+}
+strong {
+  color: var(--accent);
+}
+.stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 20px 0;
+}
+.stats b {
+  display: block;
+  font-size: 30px;
+  color: #e7f1ff;
+}
+.layout {
+  grid-template-columns: minmax(270px, 30%) minmax(0, 1fr);
+  align-items: start;
+}
+.edges {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+article,
+aside,
+section,
+.stats div {
+  border: 1px solid var(--border);
+  background: #121b27;
+  border-radius: 16px;
+  padding: 20px;
+  min-width: 0;
+}
+section {
+  background: #0c131e;
+  border-radius: 10px;
+  margin-top: 12px;
+}
+select,
+input {
+  display: block;
+  width: 100%;
+  margin: 4px 0 10px;
+  border: 1px solid #384760;
+  background: #0b1119;
+  border-radius: 8px;
+  padding: 10px;
+}
+#files {
+  max-height: 550px;
+  overflow: auto;
+  margin-top: 10px;
+}
+#files a,
+.edges a {
+  display: block;
+  overflow-wrap: anywhere;
+  border-top: 1px solid #263245;
+  padding: 10px;
+}
+#files a small,
+.edges a small {
+  display: block;
+}
+[aria-current='true'] {
+  background: #173634;
+}
+code,
+li {
+  overflow-wrap: anywhere;
+}
+.tag {
+  font-size: 12px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.warn {
+  color: #ffbd77;
+}
+@media (max-width: 850px) {
+  .layout,
+  .edges,
+  header {
+    grid-template-columns: 1fr;
+  }
+  #files {
+    max-height: 170px;
+  }
+  .stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .stats div,
+  article,
+  aside,
+  section {
+    padding: 14px;
+  }
+  body {
+    padding: 20px 12px;
+  }
+}

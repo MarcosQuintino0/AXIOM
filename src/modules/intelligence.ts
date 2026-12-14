@@ -1,7 +1,12 @@
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 
-import type { EvidenceGap, IndexStats, RepositoryEvidence } from '../context/evidence-types.js'
+import type {
+  EvidenceGap,
+  FileKind,
+  IndexStats,
+  RepositoryEvidence,
+} from '../context/evidence-types.js'
 import type { DiagnosisInput } from '../context/intelligence-analysis.js'
 import { diagnoseCause, predictRisk } from '../context/intelligence-analysis.js'
 import {
@@ -82,12 +87,11 @@ function optionalList(values: unknown, max: number): values is string[] | undefi
   )
 }
 
-function options(
+function checkOptions(
   cmd: IntelligenceCommand,
   input: unknown,
-  mission: Mission,
   version: string | null,
-): DiagnosisInput {
+): asserts input is Record<string, unknown> {
   check(isRecord(input), 'Envie um objeto JSON')
   const allowed = [
     'query',
@@ -103,11 +107,25 @@ function options(
     input.version === undefined || input.version === version,
     'Use a versão declarada na missão',
   )
+}
+
+function resultLimit(cmd: IntelligenceCommand, input: Record<string, unknown>) {
   const limit = input.limit ?? (cmd === 'graph' ? 30 : 12)
   check(
     typeof limit === 'number' && Number.isSafeInteger(limit) && limit >= 1 && limit <= 100,
     'Informe limit entre 1 e 100',
   )
+  return limit
+}
+
+function options(
+  cmd: IntelligenceCommand,
+  input: unknown,
+  mission: Mission,
+  version: string | null,
+): DiagnosisInput {
+  checkOptions(cmd, input, version)
+  const limit = resultLimit(cmd, input)
   const { query: requested, symptom, knownGood, knownBad, files, runIds } = input
   check(
     optionalText(requested) &&
@@ -160,6 +178,135 @@ function publish(
   records[cmd] = overview
 }
 
+interface IndexSession {
+  ctx: RunContext
+  workspace: string
+  project: string | null
+  version: string | null
+  files: Map<string, FileKind>
+  gaps: EvidenceGap[]
+  stats: IndexStats
+  collected: number
+}
+
+type ProjectStore = Awaited<ReturnType<typeof openIntelligenceStore>>
+
+async function indexGraph(
+  { ctx, workspace, project, version, files, gaps, stats }: IndexSession,
+  store: ProjectStore,
+) {
+  const { mission } = ctx
+  const indexed = await indexFiles(workspace, files, store, stats, gaps)
+  const rules = declaredRules(
+    mission,
+    new Map(indexed.map((file) => [file.source, file])),
+    version,
+    gaps,
+  )
+  const git = await indexGit(workspace, mission.repositories, store, stats, gaps)
+  const repositories = git.repositories
+  const metadata = await schemaDefinitions(workspace, mission.database, gaps)
+  const confirmed = await confirmedHistory({ ...ctx, root: workspace }, project, version, gaps)
+  const graph = assembleGraph({
+    indexed,
+    repositories,
+    changes: git.changes,
+    rules: [...rules, ...confirmed.rules],
+    history: confirmed.history,
+    metadata,
+    version,
+    gaps,
+  })
+  return { graph, repositories }
+}
+
+function persistGraph(
+  { ctx: { mission }, version, files, gaps, stats, collected }: IndexSession,
+  store: ProjectStore,
+  graph: KnowledgeGraph,
+  revision: string,
+) {
+  if (!store) return []
+  const scope = contentId([
+    version,
+    [...files].sort(),
+    mission.repositories ?? [],
+    mission.database ?? null,
+  ])
+  try {
+    const previous = store.commit(scope, revision, graph, collected)
+    stats.persisted = true
+    return invalidated(previous, graph, revision, gaps)
+  } catch {
+    gaps.push({ code: 'project-index-write-unavailable' })
+    return []
+  }
+}
+
+async function buildRevision(ctx: RunContext, project: string | null, version: string | null) {
+  const { mission } = ctx
+  const collected = Date.now()
+  const workspace = await realpath(ctx.root)
+  const gaps: EvidenceGap[] = []
+  const files = declaredFiles(mission, gaps)
+  const stats = { indexed: 0, reused: 0, persisted: false }
+  const store = await openIntelligenceStore({ ...ctx, root: workspace }, project, version, gaps)
+  if (mission.blind) gaps.push({ code: 'blind-history-disabled' })
+  else if (!project || !version) gaps.push({ code: 'project-or-version-undeclared' })
+
+  const session = { ctx, workspace, project, version, files, gaps, stats, collected }
+  try {
+    const { graph, repositories } = await indexGraph(session, store)
+    const revision = contentId([revisionFormat, project, version, graph])
+    const invalidations = persistGraph(session, store, graph, revision)
+    return { ...session, graph, repositories, revision, invalidations }
+  } finally {
+    store?.close()
+  }
+}
+
+type Revision = Awaited<ReturnType<typeof buildRevision>>
+
+async function commandDetails(
+  cmd: IntelligenceCommand,
+  opts: DiagnosisInput,
+  { ctx, graph, invalidations, stats, gaps, repositories, files }: Revision,
+): Promise<GraphDetails | PredictDetails | DiagnoseDetails> {
+  if (cmd === 'graph') {
+    return {
+      ...retrieve(graph, opts.query, opts.limit),
+      invalidations,
+      index: stats,
+      repositories: graph.repositories,
+    }
+  } else if (cmd === 'predict') {
+    return predictRisk(graph, opts.query, opts.limit, gaps)
+  } else {
+    return await diagnoseCause(ctx, graph, repositories, files, opts, gaps)
+  }
+}
+
+async function writeArtifact(
+  { ctx, workspace, gaps }: Revision,
+  cmd: IntelligenceCommand,
+  contents: Omit<ResultIdentity, 'gaps'>,
+) {
+  if (ctx.mission.blind) return undefined
+  try {
+    const directory = await scopedPath(workspace, '.qa')
+    check(
+      (await realpath(ctx.dir)) === (await realpath(directory)),
+      'Pasta de inteligência inválida',
+    )
+    const artifact = 'intelligence-' + cmd + '.json'
+    save(path.join(directory, artifact), { ...contents, gaps: uniqueGaps(gaps) })
+    return artifact
+  } catch {
+    gaps.push({ code: 'intelligence-artifact-unavailable' })
+    return undefined
+  }
+}
+
 /** Build, query, or diagnose from the mission's scoped evidence graph. */
 export function intelligence<Command extends IntelligenceCommand>(
   ctx: RunContext,
@@ -181,93 +328,16 @@ export async function intelligence(
   const project = missionIdentity(mission.project)
   const version = missionIdentity(mission.version)
   const opts = options(cmd, input, mission, version)
-  const collected = Date.now()
-  const workspace = await realpath(ctx.root)
-  const gaps: EvidenceGap[] = []
-  const files = declaredFiles(mission, gaps)
-  const stats = { indexed: 0, reused: 0, persisted: false }
-  const store = await openIntelligenceStore({ ...ctx, root: workspace }, project, version, gaps)
-  if (mission.blind) gaps.push({ code: 'blind-history-disabled' })
-  else if (!project || !version) gaps.push({ code: 'project-or-version-undeclared' })
-  let graph: KnowledgeGraph
-  let revision: string
-  let invalidations: Invalidation[] = []
-  let repositories: Awaited<ReturnType<typeof indexGit>>['repositories']
-  try {
-    const indexed = await indexFiles(workspace, files, store, stats, gaps)
-    const rules = declaredRules(
-      mission,
-      new Map(indexed.map((file) => [file.source, file])),
-      version,
-      gaps,
-    )
-    const git = await indexGit(workspace, mission.repositories, store, stats, gaps)
-    repositories = git.repositories
-    const metadata = await schemaDefinitions(workspace, mission.database, gaps)
-    const confirmed = await confirmedHistory({ ...ctx, root: workspace }, project, version, gaps)
-    graph = assembleGraph({
-      indexed,
-      repositories,
-      changes: git.changes,
-      rules: [...rules, ...confirmed.rules],
-      history: confirmed.history,
-      metadata,
-      version,
-      gaps,
-    })
-    revision = contentId([revisionFormat, project, version, graph])
-    if (store) {
-      const scope = contentId([
-        version,
-        [...files].sort(),
-        mission.repositories ?? [],
-        mission.database ?? null,
-      ])
-      try {
-        const previous = store.commit(scope, revision, graph, collected)
-        stats.persisted = true
-        invalidations = invalidated(previous, graph, revision, gaps)
-      } catch {
-        gaps.push({ code: 'project-index-write-unavailable' })
-      }
-    }
-  } finally {
-    store?.close()
-  }
+  const snapshot = await buildRevision(ctx, project, version)
+  const { graph, gaps, revision } = snapshot
   const common = { schema: revisionFormat, project, version, revision }
   const totals = {
     nodes: graph.nodes.length,
     edges: graph.edges.length,
     contradictions: graph.contradictions.length,
   }
-  let details: GraphDetails | PredictDetails | DiagnoseDetails
-  if (cmd === 'graph') {
-    details = {
-      ...retrieve(graph, opts.query, opts.limit),
-      invalidations,
-      index: stats,
-      repositories: graph.repositories,
-    }
-  } else if (cmd === 'predict') {
-    details = predictRisk(graph, opts.query, opts.limit, gaps)
-  } else {
-    details = await diagnoseCause(ctx, graph, repositories, files, opts, gaps)
-  }
-  let artifact
-  if (!mission.blind) {
-    try {
-      const directory = await scopedPath(workspace, '.qa')
-      check(
-        (await realpath(ctx.dir)) === (await realpath(directory)),
-        'Pasta de inteligência inválida',
-      )
-      artifact = 'intelligence-' + cmd + '.json'
-      save(path.join(directory, artifact), { ...common, ...details, gaps: uniqueGaps(gaps) })
-    } catch {
-      artifact = undefined
-      gaps.push({ code: 'intelligence-artifact-unavailable' })
-    }
-  }
+  const details = await commandDetails(cmd, opts, snapshot)
+  const artifact = await writeArtifact(snapshot, cmd, { ...common, ...details })
   const result = { ...common, ...details, gaps: uniqueGaps(gaps) }
   publish(ctx, cmd, result, artifact, totals)
   return result

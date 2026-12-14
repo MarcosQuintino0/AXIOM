@@ -3,29 +3,39 @@ import { join, posix, relative, sep } from 'node:path'
 
 import ts from 'typescript'
 
-const FORBIDDEN_LAYERS = new Map<string, readonly string[]>([
-  ['context', ['modules', 'cli']],
-  ['tools', ['modules', 'cli']],
-  ['modules', ['cli']],
+const LAYERS = new Map<string, readonly string[]>([
+  ['contracts', ['contracts']],
+  ['core', ['core', 'contracts']],
+  ['context', ['context', 'core', 'contracts']],
+  ['tools', ['tools', 'core', 'contracts']],
+  ['modules', ['modules', 'context', 'tools', 'core', 'contracts']],
+  ['cli', ['cli', 'modules', 'context', 'tools', 'core', 'contracts']],
 ])
 const LEGACY_STORE = 'core/store.ts'
 const CORE_TYPES = 'core/types.ts'
 
 type ReferenceKind = 'runtime' | 'type' | 'augmentation'
-type IssueCode = 'boundary' | 'legacy-store' | 'core-augmentation' | 'missing-source' | 'cycle'
+type IssueCode =
+  | 'unclassified'
+  | 'internal'
+  | 'boundary'
+  | 'legacy-store'
+  | 'core-augmentation'
+  | 'missing-source'
+  | 'cycle'
 
 interface SyntaxReference {
   specifier: ts.Node | undefined
   kind: ReferenceKind
 }
 
-interface Dependency {
+export interface Dependency {
   target: string
   kind: ReferenceKind
   line: number
 }
 
-interface ArchitectureIssue {
+export interface ArchitectureIssue {
   code: IssueCode
   file: string
   line: number
@@ -107,7 +117,8 @@ function dependencies(file: string, contents: string): Dependency[] {
   return references
 }
 
-function layer(file: string): string {
+/** Classify a source path for both the dependency gate and the map. */
+export function layer(file: string): string {
   if (file === 'cli.ts' || file === 'cli.mjs') return 'cli'
   return file.split('/')[0] ?? ''
 }
@@ -115,9 +126,14 @@ function layer(file: string): string {
 function breaksBoundary(file: string, target: string): boolean {
   const origin = layer(file)
   const destination = layer(target)
-  if (origin === 'core') return destination !== 'contracts' && destination !== 'core'
-  if (origin === 'contracts') return destination !== 'contracts'
-  return FORBIDDEN_LAYERS.get(origin)?.includes(destination) ?? false
+  return !LAYERS.get(origin)?.includes(destination)
+}
+
+function outsideOwner(file: string, target: string): boolean {
+  const boundary = target.lastIndexOf('/internal/')
+  if (boundary < 0) return false
+  const owner = target.slice(0, boundary)
+  return !file.startsWith(owner + '/') && file !== owner + '.ts'
 }
 
 function isSourceFile(file: string): boolean {
@@ -142,6 +158,14 @@ function dependencyIssue(
   }
   if (breaksBoundary(file, target)) {
     return { code: 'boundary', file, line, message: layer(file) + ' cannot depend on ' + target }
+  }
+  if (outsideOwner(file, target)) {
+    return {
+      code: 'internal',
+      file,
+      line,
+      message: 'Use the public entry point instead of ' + target,
+    }
   }
   if (isSourceFile(target) && !sources.has(target)) {
     return {
@@ -191,8 +215,13 @@ function runtimeCycles(sources: ReadonlyMap<string, Dependency[]>): Architecture
   return issues
 }
 
-/** Check layer boundaries, compatibility boundaries and runtime cycles for statically resolved source imports. */
-export function checkArchitecture(sourceRoot: string): ArchitectureIssue[] {
+export interface SourceGraph {
+  sources: ReadonlyMap<string, Dependency[]>
+  issues: ArchitectureIssue[]
+}
+
+/** Resolve dependencies and record gate findings from the same syntax tree traversal. */
+export function inspectArchitecture(sourceRoot: string): SourceGraph {
   const files = readdirSync(sourceRoot, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && isSourceFile(entry.name))
     .map((entry) => relative(sourceRoot, join(entry.parentPath, entry.name)).split(sep).join('/'))
@@ -202,10 +231,23 @@ export function checkArchitecture(sourceRoot: string): ArchitectureIssue[] {
   )
   const issues: ArchitectureIssue[] = []
   for (const [file, references] of sources) {
+    if (!LAYERS.has(layer(file))) {
+      issues.push({
+        code: 'unclassified',
+        file,
+        line: 1,
+        message: 'Define a dependency policy for ' + layer(file),
+      })
+    }
     for (const reference of references) {
       const issue = dependencyIssue(file, reference, sources)
       if (issue) issues.push(issue)
     }
   }
-  return [...issues, ...runtimeCycles(sources)]
+  return { sources, issues: [...issues, ...runtimeCycles(sources)] }
+}
+
+/** Check layer boundaries, compatibility boundaries and runtime cycles for statically resolved source imports. */
+export function checkArchitecture(sourceRoot: string): ArchitectureIssue[] {
+  return inspectArchitecture(sourceRoot).issues
 }
