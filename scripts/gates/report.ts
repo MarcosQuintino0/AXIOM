@@ -1,5 +1,5 @@
 import { escapeHtml as escape } from '../observatory/view/format.js'
-import { approved, passedGate, type Gate, type Result } from './policy.js'
+import { approved, type Gate, passedGate, type Result } from './policy.js'
 
 const titles = { blocker: 'Obrigatório', warning: 'Alerta', insight: 'Informação' }
 const labels = { passed: 'Passou', failed: 'Falhou', unavailable: 'Indisponível' }
