@@ -1,21 +1,13 @@
 import type { BrowserContext, Page } from 'playwright'
 
+import type { DatabaseReader } from '../contracts/experiment-input.js'
 import type { createNetworkControls } from './network-controls.js'
 
-/** A declarative step whose action-specific fields are validated during execution. */
-export type ExperimentStep = Record<string, unknown>
-
-/** Reads an approved database projection requested by an experiment step. */
-export type DatabaseReader = (step: ExperimentStep) => unknown
-
-/** Inputs to a browser experiment. Steps are validated as they run. */
-export interface ExperimentOptions {
-  url?: unknown
-  steps?: readonly unknown[] | undefined
-  outDir?: string | undefined
-  timeoutMs?: number | undefined
-  databaseReader?: DatabaseReader | undefined
-}
+export type {
+  DatabaseReader,
+  ExperimentOptions,
+  ExperimentStepInput as ExperimentStep,
+} from '../contracts/experiment-input.js'
 
 /** The supported independent browser sessions in one experiment. */
 export type SessionName = 'primary' | 'secondary'

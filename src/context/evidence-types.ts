@@ -1,27 +1,21 @@
-export type MissionMode = 'ticket' | 'explore'
-export type FileKind = 'file' | 'document' | 'test'
-export type SourceVersion = 'base' | 'head' | 'workspace'
-export type Confidence = 'observed' | 'inferred'
+import type { SourceVersion } from '../contracts/evidence.js'
 
-export interface EvidenceGap {
-  code: string
-  source?: string
-  line?: number
-  version?: SourceVersion
-}
+export type {
+  EvidenceGap,
+  FileKind,
+  IndexStats,
+  RepositoryEvidence,
+  SourceVersion,
+} from '../contracts/evidence.js'
+
+export type MissionMode = 'ticket' | 'explore'
+export type Confidence = 'observed' | 'inferred'
 
 export interface RepositorySpec {
   path?: unknown
   name?: unknown
   base?: unknown
   head?: unknown
-}
-
-export interface RepositoryEvidence {
-  repository: string
-  path: string
-  base: string
-  head: string
 }
 
 export interface PatchHunk {
@@ -84,8 +78,3 @@ export type SourceSignal = SignalDefinition &
   }
 
 export type Relevance = (value: string) => number
-export interface IndexStats {
-  indexed: number
-  reused: number
-  persisted?: boolean
-}

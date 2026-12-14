@@ -2,13 +2,13 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 
+import type { ExperimentStepInput } from '../../contracts/experiment-input.js'
 import type { ExperimentResult, RunRecord } from '../../contracts/planning.js'
 import { verified } from '../../core/persistence/evidence.js'
 import { save } from '../../core/persistence/json.js'
 import { isRecord, requireThat as check } from '../../core/shared/assertions.js'
 import { digest } from '../../core/shared/hash.js'
 import type { RunContext } from '../../core/types.js'
-import type { ExperimentStep } from '../../tools/browser-types.js'
 import { loopbackUrl } from '../lifecycle-regression.js'
 import type { RecordedFinding } from '../report-types.js'
 import { handoff, readReviewHistory } from '../review.js'
@@ -40,7 +40,7 @@ export function readVerifiedJson(file: string, hash: string | undefined, message
 
 /** Locate the failed assertion, including the originally observed and expected operands. */
 export function failureAt(
-  plan: { steps: readonly ExperimentStep[] },
+  plan: { steps: readonly ExperimentStepInput[] },
   result: ExperimentResult,
 ): AssertionEvidence | undefined {
   const error = result.error
@@ -88,7 +88,7 @@ export function successAt(result: ExperimentResult, assertion: AssertionEvidence
 }
 
 /** Keep both operands tied to the original comparison and any saved observation producer. */
-export function comparisonSource(steps: readonly ExperimentStep[], index: number) {
+export function comparisonSource(steps: readonly ExperimentStepInput[], index: number) {
   function source(operand: unknown): unknown {
     if (!isRecord(operand) || typeof operand.ref !== 'string') return operand
     const producer = steps.slice(0, index - 1).find((step) => step.saveAs === operand.ref)
@@ -228,7 +228,11 @@ export function compatibleTarget(value: unknown, original: URL): URL {
 }
 
 /** Relocate same-origin absolute step URLs to the authorized version under test. */
-export function relocated(steps: ExperimentStep[], baseline: URL, target: URL): ExperimentStep[] {
+export function relocated(
+  steps: ExperimentStepInput[],
+  baseline: URL,
+  target: URL,
+): ExperimentStepInput[] {
   return steps.map((step) => {
     const { action, url: value } = step
     if (

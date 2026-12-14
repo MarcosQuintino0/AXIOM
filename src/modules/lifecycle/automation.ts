@@ -3,11 +3,11 @@ import { dirname, join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 
 import { safeRelative } from '../../context/safety.js'
+import type { ExperimentStepInput } from '../../contracts/experiment-input.js'
 import { save } from '../../core/persistence/json.js'
 import { requireThat as check } from '../../core/shared/assertions.js'
 import { digest } from '../../core/shared/hash.js'
 import type { RunContext } from '../../core/types.js'
-import type { ExperimentStep } from '../../tools/browser-types.js'
 import {
   loopbackUrl,
   runRegression,
@@ -39,7 +39,7 @@ type Confirmed = ReturnType<typeof confirmed>
 type VerifiedRetest = ReturnType<typeof verifiedRetest>
 
 /** Emit a standalone ESM test that invokes the public regression runner. */
-export function testSource(title: string, steps: readonly ExperimentStep[]) {
+export function testSource(title: string, steps: readonly ExperimentStepInput[]) {
   validateFixture(title)
   validateSteps(steps)
   return `import test from 'node:test'\nimport assert from 'node:assert/strict'\nimport { runRegression } from 'qa-intelligence/regression'\n\nconst steps = ${JSON.stringify(steps, null, 2)}\n\ntest(${JSON.stringify(title)}, async () => {\n  const result = await runRegression({ baseUrl: process.env.QA_BASE_URL, steps })\n  assert.equal(result.status, 'passed',\n    \`Regressão: \${result.status} na etapa \${result.error?.step ?? '?'} (\${result.error?.action ?? '?'})\`)\n})\n`
@@ -168,7 +168,7 @@ async function validateRegression(
   dir: string,
   url: URL,
   name: string,
-  steps: readonly ExperimentStep[],
+  steps: readonly ExperimentStepInput[],
 ) {
   const outDir = join(dir, name)
   const result = await runRegression({ baseUrl: url.href, steps, outDir })
@@ -178,7 +178,7 @@ async function validateRegression(
 function provesRegression(
   data: Confirmed,
   original: NonNullable<ReturnType<typeof failureAt>>,
-  steps: readonly ExperimentStep[],
+  steps: readonly ExperimentStepInput[],
   broken: Awaited<ReturnType<typeof validateRegression>>,
   healthy: Awaited<ReturnType<typeof validateRegression>>,
 ): boolean {
