@@ -73,10 +73,8 @@ const binding = {
   },
 }
 
-/** New tools may add one reviewed descriptor without editing the shared base file. */
-export function descriptors(root: string) {
-  const path = join(root, 'quality', 'tools.json')
-  const { tools } = checked<{ tools: Descriptor[] }>(loadData(path), registry, path)
+function extensions(root: string) {
+  const tools: Descriptor[] = []
   const folder = join(root, 'quality', 'tools')
   if (existsSync(folder)) {
     for (const entry of readdirSync(folder, { withFileTypes: true })) {
@@ -89,6 +87,14 @@ export function descriptors(root: string) {
       tools.push(tool)
     }
   }
+  return tools
+}
+
+/** New tools may add one reviewed descriptor without editing the shared base file. */
+export function descriptors(root: string) {
+  const path = join(root, 'quality', 'tools.json')
+  const { tools } = checked<{ tools: Descriptor[] }>(loadData(path), registry, path)
+  tools.push(...extensions(root))
   const seen = new Set<string>()
   for (const tool of tools) {
     if (seen.has(tool.id)) throw new Error('Duplicate tool: ' + tool.id)

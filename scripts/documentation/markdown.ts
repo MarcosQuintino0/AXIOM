@@ -57,6 +57,14 @@ function localPath(root: string, target: string) {
   return true
 }
 
+function checkHeading(target: string, anchor: string, href: string, pages: Map<string, Page>) {
+  if (!lstatSync(target).isFile()) return 'Not a Markdown file: ' + href
+  const anchors =
+    pages.get(target)?.anchors ?? headings(parser.parse(readFileSync(target, 'utf8'), {}))
+  if (!anchors.has(anchor)) return 'Unknown heading: ' + href
+  return undefined
+}
+
 function checkLink(root: string, page: Page, href: string, pages: Map<string, Page>) {
   if (/^(https?:|mailto:|\/\/)/i.test(href)) return
   let decoded: string
@@ -71,10 +79,7 @@ function checkLink(root: string, page: Page, href: string, pages: Map<string, Pa
   const target = file ? resolve(dirname(source), file) : source
   if (!localPath(root, target)) return 'Missing or non-local reference: ' + href
   if (anchor && target.endsWith('.md')) {
-    if (!lstatSync(target).isFile()) return 'Not a Markdown file: ' + href
-    const anchors =
-      pages.get(target)?.anchors ?? headings(parser.parse(readFileSync(target, 'utf8'), {}))
-    if (!anchors.has(anchor)) return 'Unknown heading: ' + href
+    return checkHeading(target, anchor, href, pages)
   }
   return undefined
 }
@@ -140,22 +145,26 @@ function* elements(page: Page) {
   }
 }
 
+function* pageElements(pages: Map<string, Page>) {
+  for (const page of pages.values()) {
+    for (const element of elements(page)) yield { page, ...element }
+  }
+}
+
 /** Check references and explicit command examples as data. Never execute a line from a document. */
 export function checkPages(root: string, contracts: Contracts) {
   const pages = loadPages(root)
   const issues: string[] = []
   let links = 0
-  for (const page of pages.values()) {
-    for (const { item, line } of elements(page)) {
-      const href = item.attrGet('href') ?? item.attrGet('src')
-      if (typeof href === 'string') {
-        const issue = checkLink(root, page, href, pages)
-        issues.push(...(issue ? [line + issue] : []))
-        links++
-      }
-      if (['fence', 'code_inline', 'code_block'].includes(item.type)) {
-        issues.push(...checkBlock(item, contracts).map((issue) => line + issue))
-      }
+  for (const { page, item, line } of pageElements(pages)) {
+    const href = item.attrGet('href') ?? item.attrGet('src')
+    if (typeof href === 'string') {
+      const issue = checkLink(root, page, href, pages)
+      issues.push(...(issue ? [line + issue] : []))
+      links++
+    }
+    if (['fence', 'code_inline', 'code_block'].includes(item.type)) {
+      issues.push(...checkBlock(item, contracts).map((issue) => line + issue))
     }
   }
   return { pages: pages.size, links, issues }
