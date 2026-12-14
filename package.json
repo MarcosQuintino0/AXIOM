@@ -26,6 +26,7 @@
     "qa": "./src/cli.mjs"
   },
   "scripts": {
+    "knowledge": "tsx scripts/knowledge.ts",
     "prepare": "npm run build",
     "build": "tsc -p tsconfig.build.json && tsx scripts/copy-assets.ts",
     "typecheck": "tsc --noEmit",
