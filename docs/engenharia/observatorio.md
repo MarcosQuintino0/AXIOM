@@ -76,3 +76,54 @@ Cada linha é uma contagem de sucessos sobre oportunidades reais.
 - A comparação entre duas versões usa a diferença entre o primeiro e o último
   percentual da série. Consulte todos os pontos antes de decidir uma promoção.
   Resultados históricos pequenos não comprovam [excelência](../criterios-excelencia.md).
+
+## Exportar uma rodada de mesa para o painel
+
+O laboratório entrega a skill ao executor e o revisor confere o resultado.
+O painel registra uma resposta de comportamento por oportunidade. Este
+exercício não mede a escolha espontânea da skill nem a descoberta de bugs em
+um produto. Para medir seleção, use o fluxo separado de `skills:exam`.
+
+Na pontuação, informe a data e o caminho do resumo revisado. O arquivo Markdown
+precisa existir em `docs/` ou `evals/results/`. Use o mesmo número de repetições,
+reserva e orçamento da preparação. O comando a seguir ilustra uma quarta
+rodada hipotética de desenvolvimento, com uma repetição.
+
+```sh
+npm run skills:lab -- score answers.json decisions.json --date 2026-12-15 --source evals/results/mesa-4.md --round 4
+```
+
+O comando grava `measurements.json` junto com o lote e a avaliação em
+`artifacts/lab/development/` ou `artifacts/lab/holdout/`. Contém as contagens
+por skill e a identificação da amostra, sem respostas, justificativas ou
+identidades dos agentes. Uma resposta reprovada continua no denominador.
+O código de saída da avaliação continua podendo indicar bloqueio mesmo com
+o arquivo gerado. Lotes incompletos não dão origem a uma nova medição.
+Sem as opções de publicação, a pontuação segue o fluxo anterior.
+
+Confira as contagens e a origem. Pelo fluxo de PR, copie o arquivo gerado
+sem editar suas linhas para um **novo** nome em `evals/observatory/history/`.
+Preserve as rodadas anteriores. Execute `npm run skills:dashboard` para
+atualizar o painel. Não copie respostas nem materiais reservados para o histórico.
+
+### Sequência ou alternativas
+
+- Use `round` apenas quando a ordem estiver documentada. É um inteiro positivo
+  único por série, mesmo entre dias. A data pode se repetir, mas não pode
+  retroceder. A ordem dos arquivos não define a sequência. O painel mostra o
+  número da rodada junto à data e liga os pontos em ordem crescente.
+- Se a medição representar uma alternativa, omita `--round`. No mesmo dia
+  as alternativas aparecem em barras. Quando uma data tem múltiplas versões
+  e há outros dias, cada versão fica na própria série. Medições sem número
+  de rodada ficam separadas das numeradas.
+- O campo `cohort` é o SHA-256 da etapa, da amostra completa, do protocolo
+  e das definições das tarefas e repetições. Mudanças nesses dados separam
+  as séries. O agrupamento também considera skill, métrica, tipo, modelo e
+  denominador. Os dados históricos que não possuem esse campo continuam
+  legíveis, sem agrupamento automático com lotes identificados.
+- As [três rodadas de mesa](../../evals/results/mesa-skills.md) de 14/12
+  têm ordem documentada. São três observações por skill, cada uma com um
+  único caso. O [teste de continuidade](../../tests/contracts/lab-measurements.test.ts)
+  acrescenta uma quarta rodada sintética em outra data e verifica se todas
+  as curvas preservam os pontos intermediários. O painel publicado contém
+  apenas as medições documentadas.

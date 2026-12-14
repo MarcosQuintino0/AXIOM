@@ -2,6 +2,10 @@
 
 ## Ainda sem versão oficial
 
+- A [base por produto](docs/engenharia/conhecimento-produtos.md) recebe exportações locais e guarda a vigência das fontes, conflitos e pareceres revisados. O mapa e a busca respeitam a visão autorizada.
+- O [observatório](docs/engenharia/observatorio.md) preserva a ordem das rodadas. O laboratório exporta as medições para revisão. Os guias permitem [registrar leituras manuais](docs/engenharia/leitura-manual.md).
+- A CI passa a exigir a cobertura diferencial mínima. A [integridade](docs/engenharia/integridade-testes.md) verifica perdas de asserções por teste. O [piloto de mutação](docs/engenharia/mutacao.md) aplica metas aos dois arquivos avaliados.
+
 - O [mapa de dependências](docs/engenharia/mapa-dependencias.md) identifica crescimento por arquivo e mostra as razões para revisar cada área. A validação verifica fronteiras e decisões arquiteturais.
 - A [trilha de evidências](docs/engenharia/evidencia.md) aponta a primeira lacuna observável. O [estudo dos guias](docs/engenharia/reproducao-guias.md) mede uma leitura independente e reproduz as ações no Chromium.
 

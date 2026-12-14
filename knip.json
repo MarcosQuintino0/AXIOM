@@ -2,6 +2,7 @@
   "entry": [
     "eslint.maintenance.mjs",
     "scripts/engineering/navigation.ts",
+    "scripts/knowledge-map/client.ts",
     "src/cli.ts",
     "src/modules/lifecycle-regression.ts",
     "src/modules/guide/guide.ts",

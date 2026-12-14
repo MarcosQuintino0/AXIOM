@@ -35,6 +35,41 @@ para avaliar a seleção, a validade da saída, o escopo, o suporte das afirmaç
 e o resultado funcional. Registre uma ausência como ausência. Não invente uma
 observação aprovada nem atribua respostas de outra execução.
 
+## O que cada protocolo mede
+
+**Seleção pelo catálogo** (`scope: selection`). No [exame de
+roteamento](observatorio.md#medir-seleção-sem-mostrar-as-respostas-ao-agente),
+`npm run skills:exam -- score artifacts/skills-exam/answers.json` preserva
+`measurements.json` para o painel e gera `assessment.json` em
+`artifacts/skills-exam/`. Leia em cada skill as ativações corretas e os
+encaminhamentos incorretos sobre seus próprios totais. Uma seleção errada
+ou abstenção conta como falha. Se uma skill perder uma meta ou faltar uma
+categoria, o comando devolve código 1 após registrar a avaliação. São casos
+de desenvolvimento. Acertar o destino não demonstra que a resposta foi útil.
+
+**Comportamento dirigido** (`scope: behavior`). No [laboratório de
+respostas](laboratorio-skills.md), o executor já recebe a skill escolhida. O
+campo histórico `selectedCorrectly` vale verdadeiro por construção. Os totais
+de seleção ficam em zero e suas taxas e metas permanecem `null`. Somente
+o protocolo `behavior-v1 / <hash do plano> / reviewer <modelo>` identifica
+essa avaliação na reserva. O plano recebe um resumo SHA-256 em 64 dígitos
+hexadecimais minúsculos. Em desenvolvimento também se aceita o protocolo
+histórico `behavior-v1 / reviewer <modelo>`. Um alvo de seleção ou uma observação com
+`selectedCorrectly: false` nesses lotes torna a avaliação incompleta e impede
+a comparação.
+
+Nesse protocolo, a reserva pode chegar a `review-only` exclusivamente para
+o comportamento. Exige por skill observações de comportamento, verificação
+de afirmações em casos críticos, contrato de saída e escopo. Examine ainda
+a taxa de sucesso funcional e eventuais regressões críticas antes de decidir.
+A seleção continua dependendo de um exame independente.
+
+**Lote combinado** (`scope: combined`). Os demais protocolos, inclusive os
+antigos sem identificação específica, continuam exigindo todos os controles
+por skill na reserva. A ausência de pedidos de seleção produz `insufficient`
+quando nenhuma meta medida falhou. Um resultado de seleção e uma resposta de
+mesa têm denominadores próprios e não se somam para declarar eficácia.
+
 ## Como ler uma rodada
 
 `evaluateBatch` apresenta o total, cada skill e cada divisão por capacidade e
@@ -67,7 +102,7 @@ tipos incorretos e repetições inválidas são erros de entrada.
 | `blocked` | Pelo menos uma skill violou uma meta medida |
 | `development-only` | Resultado restrito ao desenvolvimento |
 | `insufficient` | Faltam medições de controle ou de comportamento na reserva |
-| `review-only` | Os controles têm medição e atingem as metas. Ainda cabe revisão da amostra e dos resultados |
+| `review-only` | Os controles aplicáveis ao protocolo têm medição e atingem as metas. Ainda cabe revisão da amostra e dos resultados |
 
 A ferramenta não verifica por conta própria se o operador preservou o sigilo
 dos casos, a independência dos agentes ou a representatividade estatística.

@@ -1,6 +1,10 @@
 import { relative, sep } from 'node:path'
 
-interface Observation {
+export const criticalFile = 'src/core/policy.ts'
+export const pilotTargets = [criticalFile, 'src/tools/form-signals.ts'] as const
+export const minimum = { combined: 80, critical: 90 } as const
+
+export interface Observation {
   fileName: string
   status: string
 }
@@ -38,7 +42,10 @@ export function summarizePilot(mutants: readonly Observation[], targets: readonl
     throw new Error('Unplanned source in mutation sample.')
   const files = targets.map((file) => {
     const selected = rows.filter((row) => row.fileName === file)
-    return { file, ...countMutants(selected, file.startsWith('src/core/') ? 90 : 80) }
+    return {
+      file,
+      ...countMutants(selected, file === criticalFile ? minimum.critical : minimum.combined),
+    }
   })
-  return { files, total: countMutants(rows, 80) }
+  return { files, total: countMutants(rows, minimum.combined) }
 }

@@ -89,11 +89,24 @@ export function parseBatch(value: unknown) {
   return checked<LabBatch>(value, schema, 'Lab batch')
 }
 
+// Directed exercises identify the assigned skill up front. Never infer this scope from missing rows.
+function protocolScope(batch: LabBatch) {
+  const planned = /^behavior-v1 \/ [0-9a-f]{64} \/ reviewer \S[^\r\n]*$/.test(batch.protocol)
+  const historical =
+    batch.stage === 'development' && /^behavior-v1 \/ reviewer \S[^\r\n]*$/.test(batch.protocol)
+  return planned || historical ? ('behavior' as const) : ('combined' as const)
+}
+
 /** Reject malformed inputs. Retain diagnostics and only unambiguous observations in partial reports. */
 export function indexBatch(batch: LabBatch) {
   parseBatch(batch)
   const issues: string[] = []
   const plan = planSample(batch.expected, issues)
+  const scope = protocolScope(batch)
+  if (scope === 'behavior' && batch.expected.some((row) => row.kind !== 'behavior'))
+    issues.push('Directed behavior protocol cannot include routing targets')
+  if (scope === 'behavior' && batch.observations.some((row) => !row.selectedCorrectly))
+    issues.push('Directed behavior protocol cannot attribute an incorrect selection')
   const observations = new Map<string, LabObservation>()
   const seen = new Set<string>()
   for (const row of batch.observations) {
@@ -110,6 +123,6 @@ export function indexBatch(batch: LabBatch) {
   for (const key of plan.keys()) {
     if (!seen.has(key)) issues.push('Missing observation ' + key)
   }
-  return { plan, observations, issues }
+  return { scope, plan, observations, issues }
 }
 export type IndexedBatch = ReturnType<typeof indexBatch>

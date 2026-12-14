@@ -9,6 +9,7 @@ Execute `npm run lint:integrity` na raiz do QA Intelligence. O comando lê os ar
 | Marcador `QA_SCAFFOLD_INCOMPLETE` em arquivo de `src/` ou `skills/` | Termine o componente gerado, verifique os contratos e só então retire o marcador. |
 | Teste ou suíte de `node:test` com `skip`, `todo` ou `only`, ou contexto com `runOnly` ativo | Restaure a cobertura prevista. Corrija a dependência do ambiente quando necessário. |
 | Correção sem uma asserção de regressão nova ou alterada | Exercite o comportamento em um arquivo `tests/**/*.test.ts` e verifique o resultado observado. |
+| Remoção de teste ou perda detectável de asserção sem substituição justificada | Confira a [preservação das asserções](integridade-testes.md) e apresente o teste substituto e a justificativa. |
 | SHA explícito inválido ou indisponível | Confira a referência local e o histórico disponível no checkout da CI. |
 
 A análise lê a árvore sintática de TypeScript nos arquivos JavaScript e TypeScript de `tests/`. Reconhece imports ESM de `node:test`, aliases locais simples, `it`, `describe`, `suite`, opções literais e o contexto de uma função definida na chamada do teste. Valores de opção dinâmicos como `skip: condition` bloqueiam quando a opção é visível. O literal `false` desativa o sinalizador. Menções em comentários e strings não desativam testes.
@@ -27,7 +28,7 @@ Para um erro de totalização, capture o total calculado pela interface real do 
 
 O controle agrupa as verificações por arquivo e título do teste, incluindo títulos de suítes. Reúne chamadas fora de funções de teste reconhecidas em um grupo de auxiliares por arquivo. Emite um aviso quando a quantidade total de asserções cai. Se a quantidade se mantém ou cresce, avisa quando diminui o número de verificações específicas. Estas usam um método diferente de `ok`, pelo menos dois argumentos e uma comparação considerada válida pelo critério acima. Um teste vizinho maior não compensa a perda.
 
-Uma renomeação, uma mudança de arquivo ou a extração de um auxiliar pode gerar aviso mesmo quando a cobertura se mantém. Confira se a nova versão ainda rejeita os mesmos contraexemplos. Restaure as verificações perdidas ou explique a equivalência no PR.
+Uma renomeação, uma mudança de arquivo ou a extração de um auxiliar pode gerar aviso mesmo quando a cobertura se mantém. Confira se a nova versão ainda rejeita os mesmos contraexemplos. Restaure as verificações perdidas. Em uma refatoração equivalente, siga o [procedimento de revisão](integridade-testes.md) e documente a equivalência no PR.
 
 ## Limites
 

@@ -119,4 +119,34 @@ test('reserved prompts reject development overlap and use distinct repetition id
   assert.throws(() => prepareExercise('.', 1, [row, row]), /Repeated/)
   assert.throws(() => prepareExercise('.', 1, [{ ...row, input: {} }]), /Invalid case/)
   assert.throws(() => prepareExercise('.', 0))
+
+  const directed = prepareExercise('.', 2, [{ ...row, critical: true }], budget)
+  const valid = {
+    ...set,
+    sample: directed.bundle.sample,
+    version: directed.bundle.version,
+    answers: directed.bundle.tasks.map(({ id }) => ({
+      id,
+      output: { risk: 'Threshold', cases: ['14', '15'], oracle: 'Accept 15 only', executed: false },
+    })),
+  }
+  const judged = grade(directed, valid, {
+    fingerprint: reviewPacket(directed, valid).fingerprint,
+    reviewer: 'reviewer',
+    model: 'A',
+    decisions: valid.answers.map(({ id }) => ({
+      id,
+      withinScope: true,
+      supported: true,
+      passed: true,
+      reason: 'Boundary exercised in plan',
+    })),
+  })
+  const report = evaluateBatch(judged)
+  assert.equal(report.scope, 'behavior')
+  assert.equal(report.eligibility, 'review-only')
+  assert.equal(report.overall.behavior.count, 2)
+  assert.equal(report.overall.activation.total, 0)
+  assert.equal(report.overall.incorrectSelection.total, 0)
+  assert.equal(report.certified, false)
 })

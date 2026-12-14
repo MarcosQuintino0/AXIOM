@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { loadCatalog } from './observatory/catalog.js'
-import { routingExam, scoreRouting } from './observatory/exam.js'
+import { assessRouting, routingExam } from './observatory/exam.js'
 import { groupHistory, loadMeasurements, parseLedger } from './observatory/history.js'
 import { loadData } from './observatory/validation.js'
 
@@ -30,8 +30,11 @@ if (action === 'prepare' && !file) {
     answers: exam.tasks.map(({ id }) => ({ id, selected: '' })),
   })
 } else if (action === 'score' && file) {
-  const result = scoreRouting(root, skills, loadData(file))
-  const ledger = parseLedger(root, result, new Set(skills.map((skill) => skill.name)))
+  const { measurements, assessment } = assessRouting(root, skills, loadData(file))
+  const ledger = parseLedger(root, measurements, new Set(skills.map((skill) => skill.name)))
   groupHistory([...loadMeasurements(root, skills), ...ledger])
   emit('measurements', ledger)
+  emit('assessment', assessment)
+  console.log('Selection only: ' + assessment.eligibility)
+  if (assessment.eligibility !== 'development-only') process.exitCode = 1
 } else throw new Error('Use skills:exam -- prepare or skills:exam -- score <response.json>')

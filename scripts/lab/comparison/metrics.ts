@@ -43,13 +43,22 @@ function metrics(rows: LabObservation[]) {
   }
 }
 
-function goals(values: ReturnType<typeof metrics>) {
-  const { activation, incorrectSelection, outputValid, withinScope, unsupportedCritical } = values
+type Count = { count: number; total: number }
+
+/** Apply the same exact routing thresholds to mixed batches and independent catalog exercises. */
+export function selectionGoals(activation: Count, incorrectSelection: Count) {
   return {
     activation: activation.total ? activation.count * 100 >= 95 * activation.total : null,
     incorrectSelection: incorrectSelection.total
       ? incorrectSelection.count * 100 <= 5 * incorrectSelection.total
       : null,
+  }
+}
+
+function goals(values: ReturnType<typeof metrics>) {
+  const { activation, incorrectSelection, outputValid, withinScope, unsupportedCritical } = values
+  return {
+    ...selectionGoals(activation, incorrectSelection),
     outputValid: outputValid.total ? outputValid.count === outputValid.total : null,
     withinScope: withinScope.total ? withinScope.count === withinScope.total : null,
     unsupportedCritical: unsupportedCritical.total ? unsupportedCritical.count === 0 : null,

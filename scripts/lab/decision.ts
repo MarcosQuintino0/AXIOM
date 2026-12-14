@@ -6,9 +6,13 @@ export type { LabBatch, LabObservation, LabTarget } from './comparison/sample.js
 
 const limits = { certified: false, discovery: 'not-assessed' } as const
 
-function eligibility(batch: LabBatch, complete: boolean, summary: ReturnType<typeof scores>) {
-  if (!complete) return 'incomplete'
-  const controls = summary.bySkill.flatMap((row) => Object.values(row.goals))
+function eligibility(batch: LabBatch, index: IndexedBatch, summary: ReturnType<typeof scores>) {
+  if (index.issues.length) return 'incomplete'
+  const controls = summary.bySkill.flatMap(({ goals }) =>
+    index.scope === 'behavior'
+      ? [goals.outputValid, goals.withinScope, goals.unsupportedCritical]
+      : Object.values(goals),
+  )
   if (controls.includes(false)) return 'blocked'
   if (batch.stage === 'development') return 'development-only'
   if (controls.includes(null) || summary.bySkill.some((row) => !row.behavior.total))
@@ -22,6 +26,7 @@ function assessment(batch: LabBatch, index: IndexedBatch) {
   const complete = !index.issues.length
   return {
     ...limits,
+    scope: index.scope,
     version,
     model,
     stage,
@@ -30,7 +35,7 @@ function assessment(batch: LabBatch, index: IndexedBatch) {
     complete,
     issues: index.issues,
     ...summary,
-    eligibility: eligibility(batch, complete, summary),
+    eligibility: eligibility(batch, index, summary),
   }
 }
 
