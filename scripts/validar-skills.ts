@@ -2,6 +2,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { buildObservatory } from './observatory/report.js'
+
 const root = fileURLToPath(new URL('../', import.meta.url))
 const folder = resolve(root, 'skills')
 const names = readdirSync(folder, { withFileTypes: true })
@@ -17,6 +19,7 @@ const docs = [
   '.github/pull_request_template.md',
   ...[
     'docs/engenharia',
+    'docs/planos-futuros',
     'docs/governanca',
     'docs/releases',
     'docs/arquitetura/decisoes',
@@ -49,4 +52,5 @@ for (const file of [...files, ...docs]) {
       throw new Error(file + ' aponta para ' + link)
   }
 }
+buildObservatory(root)
 console.log(names.length + ' skills verificadas e links locais da governança conferidos.')

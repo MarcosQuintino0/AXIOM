@@ -1,0 +1,15 @@
+{
+  "name": "qa-arquitetura",
+  "category": "Engenharia",
+  "purpose": "Definir fronteiras internas, localizar dependências indevidas e propor migração compatível no QA Intelligence.",
+  "tools": [
+    "git",
+    "npm"
+  ],
+  "limits": [
+    "A análise arquitetural é do QA Intelligence. Para impactos funcionais de alterações em produtos, use a skill específica.",
+    "Verifique o grafo estático e registre importações calculadas ainda incertas. Preserve contratos públicos e registros antigos."
+  ],
+  "missingInput": "Identifique a decisão em aberto e a evidência ausente. Separe a estrutura observada das alternativas propostas.",
+  "metric": "Fronteiras e dependências classificadas corretamente por relação verificada"
+}

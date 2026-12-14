@@ -1,20 +1,15 @@
-import { createHash } from 'node:crypto'
-import { closeSync, fstatSync, lstatSync, openSync, readSync } from 'node:fs'
 import { lstat } from 'node:fs/promises'
-import { isAbsolute, join } from 'node:path'
 
 import { safeRelative, scopedPath } from '../context/safety.js'
-import type {
-  ArtifactReceipt,
-  ComparisonTarget,
-  ComparisonTargets,
-} from '../contracts/comparison.js'
+import type { ComparisonTarget, ComparisonTargets } from '../contracts/comparison.js'
 import type { PropertyPath } from '../contracts/planning.js'
 import { requireThat as check } from '../core/shared/assertions.js'
 import type { Mission, RunContext } from '../core/types.js'
 import { isRecord } from '../tools/browser-values.js'
 import { maxScreenshotPixels } from '../tools/visual-diff.js'
 import { loopbackUrl, validateFixture } from './lifecycle-regression.js'
+
+export { localDirectory, readArtifact, sealArtifact } from './comparison/artifacts.js'
 
 /** A validated comparison plan step. */
 export interface ComparisonStep extends Record<string, unknown> {
@@ -287,21 +282,10 @@ export function validateVersionCheck(input: unknown, baseline: URL): VersionChec
   return { url: input.url, path }
 }
 
-/** Builds one replay and records the positions of the original plan's steps. */
-export function prepareSteps(
-  plan: ComparisonStep[],
-  baseline: URL,
-  target: ComparisonTarget,
-  viewport: ComparisonViewport,
-  versionCheck: VersionCheck | undefined,
-  preconditions: ComparisonPrecondition[],
-) {
-  const [first] = plan
-  check(first, 'Informe de 1 a 100 passos declarativos')
-  const firstIsPrimary = first.action === 'session' && first.name === 'primary'
+function replayAdapter(baseline: URL, target: ComparisonTarget, viewport: ComparisonViewport) {
   const openSessions = new Set<unknown>()
   const targetOrigin = new URL(target.url).origin
-  function adapt(step: ComparisonStep): ComparisonStep {
+  return function adapt(step: ComparisonStep): ComparisonStep {
     if (step.action === 'session' && !openSessions.has(step.name)) {
       openSessions.add(step.name)
       if (viewport.width !== undefined)
@@ -316,24 +300,49 @@ export function prepareSteps(
     }
     return step
   }
+}
+
+function appendVersionCheck(
+  steps: ComparisonStep[],
+  target: ComparisonTarget,
+  versionCheck: VersionCheck,
+) {
+  const versionStep = steps.push({
+    action: 'api',
+    url: versionCheck.url,
+    saveAs: 'qaCompareVersion',
+  })
+  steps.push({
+    action: 'assert',
+    actual: { ref: 'qaCompareVersion', path: ['status'] },
+    operator: 'equals',
+    expected: 200,
+  })
+  steps.push({
+    action: 'assert',
+    actual: { ref: 'qaCompareVersion', path: ['body', ...versionCheck.path] },
+    operator: 'equals',
+    expected: target.version,
+  })
+  return versionStep
+}
+
+/** Builds one replay and records the positions of the original plan's steps. */
+export function prepareSteps(
+  plan: ComparisonStep[],
+  baseline: URL,
+  target: ComparisonTarget,
+  viewport: ComparisonViewport,
+  versionCheck: VersionCheck | undefined,
+  preconditions: ComparisonPrecondition[],
+) {
+  const [first] = plan
+  check(first, 'Informe de 1 a 100 passos declarativos')
+  const firstIsPrimary = first.action === 'session' && first.name === 'primary'
+  const adapt = replayAdapter(baseline, target, viewport)
   const steps = [adapt(firstIsPrimary ? first : { action: 'session', name: 'primary' })]
   const indexes = firstIsPrimary ? [1] : []
-  let versionStep
-  if (versionCheck) {
-    versionStep = steps.push({ action: 'api', url: versionCheck.url, saveAs: 'qaCompareVersion' })
-    steps.push({
-      action: 'assert',
-      actual: { ref: 'qaCompareVersion', path: ['status'] },
-      operator: 'equals',
-      expected: 200,
-    })
-    steps.push({
-      action: 'assert',
-      actual: { ref: 'qaCompareVersion', path: ['body', ...versionCheck.path] },
-      operator: 'equals',
-      expected: target.version,
-    })
-  }
+  const versionStep = versionCheck ? appendVersionCheck(steps, target, versionCheck) : undefined
   for (const [index, planned] of plan.entries()) {
     if (index === 0 && firstIsPrimary) continue
     const expected = preconditions.filter((item) => item.step === index + 1)
@@ -355,91 +364,4 @@ export function prepareSteps(
   const layoutStep = steps.push({ action: 'geometry' })
   check(steps.length <= 100, 'O plano excede 100 ações depois da configuração da comparação')
   return { steps, indexes, layoutStep, versionStep }
-}
-
-/** Rejects existing comparison paths that are not local directories. */
-export function localDirectory(path: string) {
-  try {
-    check(lstatSync(path).isDirectory(), 'Use um diretório de comparação dentro da missão')
-  } catch (error) {
-    if (!isRecord(error) || error.code !== 'ENOENT') throw error
-  }
-}
-
-function seal(directory: string, relative: string, load = false) {
-  check(
-    safeRelative(relative) === relative && !isAbsolute(relative),
-    'Caminho de evidência inválido',
-  )
-  const parts = relative.split('/')
-  let path = directory
-  for (const part of parts.slice(0, -1)) {
-    path = join(path, part)
-    check(lstatSync(path).isDirectory(), 'Diretório de evidência inválido')
-  }
-  const filename = parts.at(-1)
-  check(filename, 'Caminho de evidência inválido')
-  path = join(path, filename)
-  const entry = lstatSync(path)
-  const cap = (relative.endsWith('.zip') ? 128 : 32) * 1024 * 1024
-  check(entry.isFile() && entry.size <= cap, 'Evidência inválida ou acima do limite de tamanho')
-  const fd = openSync(path, 'r')
-  const hash = createHash('sha256')
-  try {
-    const stat = fstatSync(fd)
-    check(
-      stat.dev === entry.dev && stat.ino === entry.ino && stat.isFile() && stat.size === entry.size,
-      'A evidência mudou durante a abertura',
-    )
-    const bytes = Buffer.allocUnsafe(load ? stat.size : Math.min(65536, stat.size))
-    let total = 0
-    while (total < stat.size) {
-      const offset = load ? total : 0
-      const bytesRead = readSync(
-        fd,
-        bytes,
-        offset,
-        Math.min(bytes.length - offset, stat.size - total),
-        null,
-      )
-      check(bytesRead, 'A evidência mudou durante a leitura')
-      hash.update(bytes.subarray(offset, offset + bytesRead))
-      total += bytesRead
-    }
-    const final = fstatSync(fd)
-    check(
-      final.size === stat.size && final.mtimeMs === stat.mtimeMs,
-      'A evidência mudou durante a leitura',
-    )
-    return {
-      path: relative,
-      hash: hash.digest('hex'),
-      bytes: stat.size,
-      content: load ? bytes : undefined,
-    }
-  } finally {
-    closeSync(fd)
-  }
-}
-
-/** Seals evidence metadata without loading the file into memory. */
-export function sealArtifact(directory: string, relative: string): ArtifactReceipt {
-  const { path, hash, bytes } = seal(directory, relative)
-  return { path, hash, bytes }
-}
-
-/** Verifies a sealed artifact and optionally returns its contents. */
-export function readArtifact(directory: string, receipt: ArtifactReceipt, load?: true): Buffer
-export function readArtifact(directory: string, receipt: ArtifactReceipt, load: false): undefined
-export function readArtifact(
-  directory: string,
-  receipt: ArtifactReceipt,
-  load = true,
-): Buffer | undefined {
-  const evidence = seal(directory, receipt.path, load)
-  check(
-    evidence.hash === receipt.hash && evidence.bytes === receipt.bytes,
-    `Evidência alterada: ${receipt.path}`,
-  )
-  return evidence.content
 }

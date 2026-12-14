@@ -1,0 +1,17 @@
+{
+  "name": "qa-planejar",
+  "category": "Investigação",
+  "purpose": "Organizar uma matriz de casos por risco com controles, fronteiras e resultados verificáveis.",
+  "tools": [
+    "mission",
+    "impact",
+    "plan",
+    "next"
+  ],
+  "limits": [
+    "O pedido de plano não autoriza a execução da investigação.",
+    "Explique a dependência entre casos e preserve o orçamento da missão."
+  ],
+  "missingInput": "Identifique critérios ausentes e condicione o esperado à sua confirmação.",
+  "metric": "Regras com casos e controles verificáveis por regra elegível"
+}

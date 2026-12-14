@@ -1,0 +1,75 @@
+# Excelência do QA Intelligence
+
+Escopo aprovado em 14/12/2026. Este registro complementa as propostas anteriores.
+Marcar a entrega após integração na develop com PR e evidência. Uma parte pronta
+não encerra uma linha maior. Uma meta sem amostra continua sem medição.
+A publicação na main continua sujeita à autorização específica do proprietário.
+
+## Decisão de qualidade
+
+- [x] Fluxo de trabalho isolado, revisão independente e validação do SHA antes de integrar. [PR 2](https://github.com/MarcosQuintino0/QA-inteligence/pull/2).
+- [x] TypeScript estrito, formatação, lint, build e testes. [PR 4](https://github.com/MarcosQuintino0/QA-inteligence/pull/4) e [PR 5](https://github.com/MarcosQuintino0/QA-inteligence/pull/5).
+- [x] Limites de 50 linhas por função, 450 por arquivo, profundidade 3, complexidade 12, documentação pública, imports, uso inseguro de tipos, ciclos, duplicações e controle de dívida decrescente. [Regras vigentes](../engenharia/qualidade.md).
+- [ ] Centralizar os controles em bloqueio, alerta com justificativa e informação. Mostrar o motivo, a evidência e a correção. Ausência de verificação obrigatória impede aprovação.
+- [ ] Verificação rápida local, análise de mudanças e suíte no PR, verificações pesadas periódicas e compatibilidade completa da candidata. Controlar custo de IA por orçamento aprovado.
+- [ ] Exibir tendências de saúde de engenharia em HTML escuro, com detalhes por versão e sem média que oculte falhas críticas.
+
+## Engenharia e arquitetura
+
+- [ ] Detectar código morto, dependências e exportações inutilizadas, preservando APIs públicas e carregamento dinâmico. Avaliar Knip.
+- [ ] Medir complexidade cognitiva, sinalizar mais de quatro parâmetros, TODO sem referência, conversões injustificadas e tratamento vazio de erros. Avaliar ESLint SonarJS.
+- [ ] Inspecionar fronteiras internas, novas camadas, dependências de produtos no núcleo, contratos fora de lugar, lógica na CLI e alterações sem decisão arquitetural. Gerar mapa navegável e destacar acoplamento crescente.
+- [ ] Cruzar tamanho, complexidade, frequência de mudança, defeitos, dependências, cobertura, importância e esforço para priorizar refatorações. Indicar dados ausentes.
+- [ ] Eliminar a dívida estrutural inicial de 202 ocorrências em 39 arquivos sem elevar limites. Priorizar critic, compileScenario, compare e impact.
+- [ ] Padronizar geradores create:skill, create:tool, create:module e create:integration com documentação, contratos e testes adequados, sem sobrescrever trabalho existente.
+- [ ] Conferir comandos, exemplos executáveis, contratos públicos, links e referências da documentação. Destacar recursos experimentais e gerar referências a partir dos contratos.
+- [ ] Validar instalação limpa de um pacote real, comandos anteriores, JSON, sessões históricas, relatórios antigos, regressões geradas, versões, recursos estáticos, Windows e Linux.
+
+## Eficácia e confiabilidade dos testes
+
+- [ ] Medir a cobertura das mudanças e calibrar 90% de linhas e 85% de ramos. Evitar exclusões silenciosas.
+- [ ] Experimentar StrykerJS. Medir mutações detectadas, sobreviventes e equivalentes. Calibrar 80% geral e 90% no núcleo crítico.
+- [ ] Exigir regressão para correções, identificar testes desativados, instáveis ou ignorados sem justificativa e impedir enfraquecimento de asserções.
+- [ ] Adicionar propriedades geradas, contratos, snapshots, comparação com versões preservadas, regressão visual e compatibilidade de dados históricos.
+- [ ] Simular navegador encerrado, banco ou API indisponível, documento incompleto, JSON inválido, evidência ausente, sessão corrompida, interrupção, concorrência e fontes conflitantes. Verificar retomada e preservação.
+
+## Skills e histórico de resultados
+
+- [ ] Definir contratos de entrada, saída, ferramentas, limites, dados insuficientes, exemplos, ativação e não ativação para cada skill.
+- [ ] Criar qa-qualidade, qa-arquitetura e qa-avaliar-skill para manutenção interna, com testes e fronteiras claras. Preservar a decisão sobre revisão de código dos produtos.
+- [ ] Laboratório por skill com casos de desenvolvimento e reserva separada, verificações determinísticas e avaliação comportamental por agentes distintos. Amostras, custos, versões, modelo e repetições explícitos.
+- [ ] Calibrar ativação ≥ 95%, seleção incorreta ≤ 5%, contrato de saída e escopo 100%, zero afirmação crítica sem fonte e zero regressão crítica. Aplicar os [critérios de descoberta](../criterios-excelencia.md) quando pertinentes.
+- [ ] Painel HTML escuro para **todas as skills** com busca, detalhe, casos, testes, datas, evolução por métrica, amostra, origem, versão e variação em pontos percentuais somente entre amostras comparáveis. Mostrar lacunas e perdas. Nunca converter ausência de medição em zero.
+- [ ] Conferir a reprodução manual de cada guia com um leitor independente em contexto limpo. Medir sucesso, tempo, dúvidas e informação ausente. Comparar com usuários humanos quando houver amostra.
+- [ ] Medir regressões por capacidade, com histórico de controles, ganhos e perdas, sem promover uma versão com queda crítica escondida pela média.
+
+| Skill | Resultado que importa |
+| --- | --- |
+| qa-investigar | Descoberta de defeitos e confirmação independente |
+| qa-planejar | Regras relevantes cobertas e contraexemplos |
+| qa-explorar | Diversidade e utilidade das jornadas |
+| qa-impacto | Áreas afetadas corretamente identificadas |
+| qa-comparar | Divergências funcionais verdadeiras |
+| qa-reportar | Reprodução manual e clareza |
+| qa-retestar | Distinguir correção parcial e completa |
+| qa-automatizar | Estabilidade e sensibilidade dos testes gerados |
+| qa-regressao | Reincidências detectadas |
+| qa-revisar | Relatos frágeis identificados |
+| qa-release-notes | Fidelidade às mudanças comprovadas |
+| qa-metricas | Exatidão dos indicadores e denominadores |
+| qa-coordenar | Distribuição de trabalho e duplicações evitadas |
+| qa-inteligencia | Recuperação de evidências relevantes |
+| qa-evoluir | Hipóteses testáveis e decisões justificadas |
+| qa-desenvolver | Conformidade de mudanças com o fluxo |
+| qa-qualidade | Interpretação correta de bloqueios |
+| qa-arquitetura | Identificação de limites e dependências inadequadas |
+| qa-avaliar-skill | Veredictos reproduzíveis e comparações válidas |
+
+## Ferramentas, evidência e conhecimento
+
+- [ ] [Catálogo compartilhado](ferramentas-compartilhadas.md) com descoberta por capacidade, contratos, exemplos, versão, determinismo, recursos necessários, efeitos e métricas de uso. Consultar antes de criar ferramentas.
+- [ ] Contrato de evidência comum. Exigir observado, esperado, origem, reprodução, registros, ambiente, versão conhecida ou explicitamente desconhecida, impacto, alternativas e limitações pertinentes.
+- [ ] Registrar decisões observáveis e referências desde o pedido até a conclusão. Reproduzir a sequência e identificar a primeira lacuna demonstrável sem inferir raciocínio privado.
+- [ ] Medir início, duração, memória, processamento por tamanho, armazenamento, tokens de entrada, saída e cache, custo agregado de agentes e custo e tempo por defeito confirmado. Interpretar economia junto com qualidade.
+- [ ] [Conhecimento por produto](conhecimento.md) com ingestão, histórico, proveniência, validade, conflitos, deduplicação, busca textual e semântica, relações, avaliação da recuperação e aprendizado confirmado. Testar isolamento e versões.
+- [ ] Validar as entregas com [aprendizado](aprendizado.md), [arquitetura](arquitetura.md), [skills](skills.md) e [auditoria](auditoria.md). Registrar utilidade e custo de manutenção antes de adotar novas abstrações.

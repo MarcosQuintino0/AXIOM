@@ -1,0 +1,45 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "qa-automatizar input",
+  "description": "Resumo da situação a avaliar. Use somente dados sintéticos e fontes autorizadas.",
+  "type": "object",
+  "required": [
+    "finding",
+    "review",
+    "retest",
+    "baselineFailure",
+    "candidatePassed",
+    "centralAssertionReached"
+  ],
+  "properties": {
+    "finding": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "review": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S",
+      "const": "confirmed"
+    },
+    "retest": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S",
+      "const": "fixed"
+    },
+    "baselineFailure": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "candidatePassed": {
+      "type": "boolean"
+    },
+    "centralAssertionReached": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,16 @@
+{
+  "name": "qa-desenvolver",
+  "category": "Engenharia",
+  "purpose": "Conduzir alterações do próprio QA Intelligence com isolamento, validação e revisão da referência exata.",
+  "tools": [
+    "git",
+    "npm",
+    "gh"
+  ],
+  "limits": [
+    "Alterações de engenharia pertencem ao QA Intelligence. A investigação de um produto preserva seus fontes.",
+    "Preserve trabalho alheio. Publicação na main exige autorização explícita para a revisão em questão."
+  ],
+  "missingInput": "Determine o repositório e a intenção de análise ou implementação. Sem permissão da etapa, registre o impedimento e preserve o trabalho.",
+  "metric": "Alterações com fluxo de desenvolvimento completo por alteração elegível"
+}

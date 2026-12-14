@@ -1,0 +1,15 @@
+{
+  "name": "qa-retestar",
+  "category": "Validação",
+  "purpose": "Repetir a asserção de um chamado confirmado em versão candidata com preparação equivalente.",
+  "tools": [
+    "bug",
+    "retest"
+  ],
+  "limits": [
+    "O reteste verifica a correção do chamado antes de qualquer automação permanente.",
+    "Restaure a massa sintética e preserve a regra. Falhas de preparo ficam inconclusivas."
+  ],
+  "missingInput": "Identifique versão, massa ou asserção ausente e registre o que impede uma comparação válida.",
+  "metric": "Correções completas e incompletas distinguidas corretamente por reteste elegível"
+}

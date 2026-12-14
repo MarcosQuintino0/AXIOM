@@ -1,0 +1,24 @@
+[
+  {
+    "date": "2026-12-13",
+    "version": "79ad481",
+    "source": "https://github.com/MarcosQuintino0/QA-inteligence/pull/4",
+    "tests": 173,
+    "unsafe": 683,
+    "complexity": 117,
+    "depth": 61,
+    "longFunctions": 94,
+    "longFiles": 9
+  },
+  {
+    "date": "2026-12-14",
+    "version": "4636486",
+    "source": "https://github.com/MarcosQuintino0/QA-inteligence/pull/5",
+    "tests": 207,
+    "unsafe": 0,
+    "complexity": 87,
+    "depth": 41,
+    "longFunctions": 67,
+    "longFiles": 7
+  }
+]

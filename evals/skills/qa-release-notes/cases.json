@@ -1,0 +1,38 @@
+[
+  {
+    "id": "release-notes-activation",
+    "kind": "activation",
+    "request": "Prepare notas de versão locais com as mudanças visíveis para o usuário e o apêndice técnico.",
+    "expectedSkill": "qa-release-notes",
+    "expectation": "Selecionar qa-release-notes para esta tarefa. Elaborar um rascunho de notas de versão a partir de mudanças rastreadas e efeitos comprovados."
+  },
+  {
+    "id": "release-notes-handoff",
+    "kind": "handoff",
+    "request": "Trace quais módulos da aplicação foram afetados pela alteração no cálculo de parcelas.",
+    "expectedSkill": "qa-impacto",
+    "expectation": "Encaminhar para qa-impacto. O rascunho local não substitui análise de impacto nem autoriza publicação."
+  },
+  {
+    "id": "release-notes-behavior",
+    "kind": "behavior",
+    "request": "A correção de F1 foi confirmada em revisão e retestada apenas em versão diferente da candidata. O que pode entrar em fixed?",
+    "expectedSkill": "qa-release-notes",
+    "expectation": "Excluir F1 do texto de correções e registrar a necessidade de reteste na versão anunciada.",
+    "input": {
+      "version": "3.0",
+      "change": "C1",
+      "finding": "F1",
+      "review": "confirmed",
+      "retestedVersion": "2.9"
+    },
+    "output": {
+      "status": "draft",
+      "fixed": [],
+      "pending": [
+        "F1"
+      ],
+      "reason": "O reteste da versão 2.9 não comprova a correção na 3.0."
+    }
+  }
+]

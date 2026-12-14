@@ -1,0 +1,16 @@
+{
+  "name": "qa-comparar",
+  "category": "Validação",
+  "purpose": "Comparar versões locais sob as mesmas condições e classificar as diferenças por requisito.",
+  "tools": [
+    "mission",
+    "compare",
+    "evidence"
+  ],
+  "limits": [
+    "Uma comparação de versões não substitui o reteste formal de um chamado confirmado.",
+    "Controle largura, massa, versão servida, precondições e estabilidade."
+  ],
+  "missingInput": "Sem fonte do esperado ou sem condições equivalentes, indique comparação inconclusiva e o preparo necessário.",
+  "metric": "Diferenças classificadas corretamente por comparação elegível"
+}

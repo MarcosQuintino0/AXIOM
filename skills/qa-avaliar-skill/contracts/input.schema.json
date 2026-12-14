@@ -1,0 +1,50 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "qa-avaliar-skill input",
+  "description": "Resumo da situação a avaliar. Use somente dados sintéticos e fontes autorizadas.",
+  "type": "object",
+  "required": [
+    "skill",
+    "metric",
+    "baselineCases",
+    "candidateCases",
+    "baselineHits",
+    "candidateHits",
+    "opportunitiesPerArm"
+  ],
+  "properties": {
+    "skill": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^qa-[a-z0-9-]+$"
+    },
+    "metric": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "baselineCases": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "candidateCases": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "baselineHits": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "candidateHits": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "opportunitiesPerArm": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "additionalProperties": false
+}

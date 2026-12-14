@@ -4,7 +4,9 @@
 
 O agente escolhe uma estratégia. A skill oferece um método. As ferramentas dão meios para executar tarefas específicas. Uma capacidade nova pode caber em uma skill existente ou ser compartilhada sem precisar de uma nova skill.
 
-## As 16 skills presentes na develop consultada
+## As 16 skills da referência original
+
+O [observatório](../engenharia/observatorio.md) acompanha o catálogo atual, incluindo as três skills de manutenção propostas no [programa de excelência](excelencia.md).
 
 A coluna da direita registra como cada uma poderia aproveitar a memória ou ferramentas adicionais. São possibilidades de evolução.
 

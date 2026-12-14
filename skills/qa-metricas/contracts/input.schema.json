@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "qa-metricas input",
+  "description": "Resumo da situação a avaliar. Use somente dados sintéticos e fontes autorizadas.",
+  "type": "object",
+  "required": [
+    "agent",
+    "input",
+    "cached",
+    "output",
+    "hasPricing"
+  ],
+  "properties": {
+    "agent": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "input": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "cached": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "output": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "hasPricing": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

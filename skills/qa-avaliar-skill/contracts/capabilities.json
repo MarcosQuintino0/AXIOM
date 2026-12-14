@@ -1,0 +1,15 @@
+{
+  "name": "qa-avaliar-skill",
+  "category": "Engenharia",
+  "purpose": "Medir ativação, encaminhamento, comportamento e regressões de skills em grupos comparáveis.",
+  "tools": [
+    "npm",
+    "git"
+  ],
+  "limits": [
+    "A avaliação de uma skill não equivale à liberação de um PR.",
+    "Separe exemplos públicos e reserva cega. Fixe o orçamento antes da execução. Não combine protocolos incompatíveis."
+  ],
+  "missingInput": "Sem denominador ou contexto de comparação suficiente, marque o resultado ausente e explique qual dado permitiria comparar.",
+  "metric": "Decisões de comparabilidade corretas por par avaliado"
+}

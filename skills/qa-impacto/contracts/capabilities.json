@@ -1,0 +1,17 @@
+{
+  "name": "qa-impacto",
+  "category": "Investigação",
+  "purpose": "Rastrear mudanças Git até fluxos e consumidores afetados com referência verificável.",
+  "tools": [
+    "mission",
+    "impact",
+    "context",
+    "read"
+  ],
+  "limits": [
+    "A análise estática indica hipóteses e não comprova cobertura nem causa de defeito.",
+    "Inspecione somente os repositórios e referências locais declarados."
+  ],
+  "missingInput": "Registre caminhos ou revisões indisponíveis e indique quais inferências dependem deles.",
+  "metric": "Áreas afetadas identificadas por área afetada de referência"
+}

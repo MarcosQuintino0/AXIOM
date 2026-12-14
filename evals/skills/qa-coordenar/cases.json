@@ -1,0 +1,46 @@
+[
+  {
+    "id": "coordenar-activation",
+    "kind": "activation",
+    "request": "Distribua os riscos da investigação entre especialistas e reserve saldo para a revisão.",
+    "expectedSkill": "qa-coordenar",
+    "expectation": "Selecionar qa-coordenar para esta tarefa. Dividir riscos entre especialistas, respeitar dependências e consolidar evidências dentro do orçamento."
+  },
+  {
+    "id": "coordenar-handoff",
+    "kind": "handoff",
+    "request": "Crie um teste permanente para uma correção já validada no reteste.",
+    "expectedSkill": "qa-automatizar",
+    "expectation": "Encaminhar para qa-automatizar. Coordenação distribui responsabilidades e não gera testes permanentes."
+  },
+  {
+    "id": "coordenar-behavior",
+    "kind": "behavior",
+    "request": "Dois investigadores estão disponíveis. Distribua somente as ações liberadas pelas dependências sem duplicar risco.",
+    "expectedSkill": "qa-coordenar",
+    "expectation": "Liberar R1 e R3 uma vez cada e aguardar R1 antes de liberar R2.",
+    "input": {
+      "authorizedAgents": 2,
+      "ready": [
+        "R1",
+        "R3"
+      ],
+      "dependencies": [
+        "R2 depende de R1."
+      ],
+      "duplicateClaims": [
+        "R1"
+      ]
+    },
+    "output": {
+      "assignments": [
+        "qa1 assume R1",
+        "qa2 assume R3"
+      ],
+      "waiting": [
+        "R2"
+      ],
+      "reason": "A segunda solicitação de R1 é duplicada e R2 ainda depende de R1."
+    }
+  }
+]

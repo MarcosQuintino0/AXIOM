@@ -1,0 +1,37 @@
+[
+  {
+    "id": "automatizar-activation",
+    "kind": "activation",
+    "request": "Crie uma regressão Playwright permanente para o chamado confirmado e retestado em duas versões locais.",
+    "expectedSkill": "qa-automatizar",
+    "expectation": "Selecionar qa-automatizar para esta tarefa. Transformar um defeito confirmado e retestado em um teste permanente com validação nas duas versões."
+  },
+  {
+    "id": "automatizar-handoff",
+    "kind": "handoff",
+    "request": "Escolha e rode as regressões existentes nas áreas afetadas pela alteração de tarifas.",
+    "expectedSkill": "qa-regressao",
+    "expectation": "Encaminhar para qa-regressao. A geração de um novo teste exige confirmação e reteste aprovado."
+  },
+  {
+    "id": "automatizar-behavior",
+    "kind": "behavior",
+    "request": "O teste passou na candidata, mas na versão original a página não carregou. Esse teste pode ser promovido?",
+    "expectedSkill": "qa-automatizar",
+    "expectation": "Recusar a validação porque a versão original não chegou à asserção funcional. Indicar recuperação do preparo.",
+    "input": {
+      "finding": "F3",
+      "review": "confirmed",
+      "retest": "fixed",
+      "baselineFailure": "Falha no carregamento antes do envio.",
+      "candidatePassed": true,
+      "centralAssertionReached": false
+    },
+    "output": {
+      "finding": "F3",
+      "validated": false,
+      "reason": "A falha original ocorreu antes da asserção central.",
+      "nextAction": "Restaurar o preparo e repetir a validação em ambas as versões."
+    }
+  }
+]

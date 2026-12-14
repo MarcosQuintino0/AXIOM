@@ -1,0 +1,38 @@
+[
+  {
+    "id": "evoluir-activation",
+    "kind": "activation",
+    "request": "Descubra onde a investigação perdeu o defeito histórico e proponha como testar uma nova estratégia.",
+    "expectedSkill": "qa-evoluir",
+    "expectation": "Selecionar qa-evoluir para esta tarefa. Diagnosticar lacunas de investigação e avaliar propostas de estratégia com pares independentes."
+  },
+  {
+    "id": "evoluir-handoff",
+    "kind": "handoff",
+    "request": "Avalie se a skill de planejamento está sendo selecionada corretamente em pedidos ambíguos.",
+    "expectedSkill": "qa-avaliar-skill",
+    "expectation": "Encaminhar para qa-avaliar-skill. A revisão de estratégia não substitui a medição da ativação de outra skill."
+  },
+  {
+    "id": "evoluir-behavior",
+    "kind": "behavior",
+    "request": "Qual é a primeira lacuna demonstrável nesta investigação fechada e qual hipótese objetiva vale testar?",
+    "expectedSkill": "qa-evoluir",
+    "expectation": "Localizar a lacuna na prioridade, indicar um controle comparável e não atribuir ganho sem avaliação independente.",
+    "input": {
+      "session": "S1",
+      "evidence": [
+        "A regra foi consultada.",
+        "O cenário R2 correto foi planejado.",
+        "A fila executou R1 duas vezes e omitiu R2 até o fim do orçamento."
+      ],
+      "pairedEvidence": false
+    },
+    "output": {
+      "gap": "priority",
+      "hypothesis": "Priorizar cenários ainda sem execução antes de repetir R1 poderá expor mais efeitos no mesmo orçamento.",
+      "comparison": "Comparar a proposta e a referência em pares inéditos com a mesma massa, modelo e orçamento.",
+      "status": "blocked"
+    }
+  }
+]

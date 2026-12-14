@@ -1,0 +1,21 @@
+{
+  "name": "qa-investigar",
+  "category": "Investigação",
+  "purpose": "Investigar uma divergência e registrar evidências que permitam revisão independente.",
+  "tools": [
+    "orient",
+    "impact",
+    "context",
+    "plan",
+    "run",
+    "evidence",
+    "replay",
+    "close"
+  ],
+  "limits": [
+    "A confirmação formal cabe à revisão independente.",
+    "Use apenas o laboratório local autorizado e preserve os fontes do produto."
+  ],
+  "missingInput": "Sem fonte para o esperado ou sem massa compatível, registre a lacuna e evite confirmar um defeito.",
+  "metric": "Defeitos distintos detectados por oportunidade elegível"
+}
