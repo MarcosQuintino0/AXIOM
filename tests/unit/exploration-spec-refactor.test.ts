@@ -75,6 +75,10 @@ test('spec validation checks every parameter candidate and both sides of a relat
     return explorationSpec(context, { scenarios: [{ ...scenario, ...fields }] }, 7)
   }
   assert.throws(
+    () => validate({ parameters: { ...scenario.parameters, url: ['/calculate', 'http://['] } }),
+    /fora da origem/,
+  )
+  assert.throws(
     () =>
       validate({
         parameters: { ...scenario.parameters, url: ['/calculate', 'http://localhost:3288/'] },

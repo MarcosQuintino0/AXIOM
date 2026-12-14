@@ -183,3 +183,33 @@ test('a corrupt cached entry triggers one rebuild while a valid empty array is r
   assert.deepEqual(stats, { indexed: 1, reused: 1 })
   assert.deepEqual(gaps, [{ code: 'index-entry-unavailable' }])
 })
+
+test('a failed cache read records a gap and rebuilds the requested key exactly once', async () => {
+  const stats = { indexed: 0, reused: 0 }
+  const gaps: EvidenceGap[] = []
+  const stored: unknown[] = []
+  const store: IntelligenceStore = {
+    cacheGet() {
+      throw new Error('Cannot read cache')
+    },
+    cachePut(key, value) {
+      stored.push({ key, value })
+    },
+    commit() {
+      throw new Error('Unexpected commit')
+    },
+    close() {},
+  }
+  const result = await cachedIndex(
+    store,
+    stats,
+    gaps,
+    'fees',
+    () => ['reconstructed'],
+    () => null,
+  )
+  assert.deepEqual(result, ['reconstructed'])
+  assert.deepEqual(stored, [{ key: 'fees', value: ['reconstructed'] }])
+  assert.deepEqual(stats, { indexed: 1, reused: 0 })
+  assert.deepEqual(gaps, [{ code: 'index-entry-unavailable' }])
+})

@@ -118,7 +118,6 @@ test('the CLI creates a tool that rejects incomplete input and cannot report suc
 test('a skill includes a closed contract, a separate handoff, an explicit blocked case and a failing draft test', async (context) => {
   const root = workspace(context)
   const files = await componentFiles(['skill', 'qa-jornada'])
-  writeComponent(root, files)
   // Copy the local development catalog so that the handoff targets exist.
   for (const folder of ['skills', 'evals/skills']) {
     cpSync(fileURLToPath(new URL('../../' + folder + '/', import.meta.url)), join(root, folder), {
@@ -128,6 +127,7 @@ test('a skill includes a closed contract, a separate handoff, an explicit blocke
       errorOnExist: true,
     })
   }
+  writeComponent(root, files)
   const draft = loadCatalog(root).find((entry) => entry.name === 'qa-jornada')
   assert.ok(draft)
   assert.equal(draft.series.length, 0)
