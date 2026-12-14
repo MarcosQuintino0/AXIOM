@@ -11,7 +11,7 @@ import { requireThat as check } from '../../core/shared/assertions.js'
 import { now } from '../../core/shared/clock.js'
 import type { RunContext } from '../../core/types.js'
 import type { ExperimentOptions } from '../../tools/browser.js'
-import { isRecord } from '../../tools/browser-values.js'
+import { isObjectLike } from '../../tools/browser-values.js'
 import type { ComparisonExecution, ComparisonRunResult } from '../compare-records.js'
 import { cleanText } from '../lifecycle-regression.js'
 import { remaining } from '../planning.js'
@@ -24,7 +24,7 @@ type ExecutionStatus = 'passed' | 'failed' | 'error'
 export type ComparisonRunner = (options: ExperimentOptions) => unknown
 
 function getMessage(error: unknown) {
-  const message = isRecord(error) ? (error.message ?? error) : error
+  const message = isObjectLike(error) ? (error.message ?? error) : error
   return cleanText(String(message)).slice(0, 400)
 }
 
@@ -54,7 +54,7 @@ function includeDownloads(
       const file = `download-${observation.step}`
       include(
         file,
-        isRecord(observation.value) ? observation.value.artifact : undefined,
+        isObjectLike(observation.value) ? observation.value.artifact : undefined,
         `${file}.csv`,
       )
     }
@@ -76,8 +76,8 @@ function outputArtifacts(
     )
     found[id] = sealArtifact(directory, path)
   }
-  const files = isRecord(result.artifacts) ? result.artifacts : {}
-  const traces = isRecord(files.traces) ? files.traces : undefined
+  const files = isObjectLike(result.artifacts) ? result.artifacts : {}
+  const traces = isObjectLike(files.traces) ? files.traces : undefined
   include('screenshot', files.screenshot, 'screenshot.png')
   include('log', files.log, 'log.json')
   include('trace-primary', traces?.primary, 'trace.zip')
@@ -125,7 +125,7 @@ async function runReplay(
       timeoutMs: Math.min(45000, left),
       databaseReader: readers[side],
     })
-    check(isRecord(output) && isExecutionStatus(output.status), 'Estado inválido do executor')
+    check(isObjectLike(output) && isExecutionStatus(output.status), 'Estado inválido do executor')
     return { ...output, status: output.status }
   } catch (error) {
     return { status: 'error', error: { action: 'runner', message: getMessage(error) } }

@@ -1,6 +1,6 @@
 import { isDeepStrictEqual as equal } from 'node:util'
 
-import { isRecord } from '../tools/browser-values.js'
+import { isObjectLike } from '../tools/browser-values.js'
 import type { Screenshot } from '../tools/visual-diff.js'
 import type { ComparisonExecution } from './compare-records.js'
 import type { ComparisonStep, VersionCheck } from './compare-scope.js'
@@ -26,7 +26,7 @@ function matchesVersion(execution: ComparisonExecution, versionCheck: VersionChe
     (row) => row.step === execution.versionStep && row.action === 'api',
   )?.value
   return (
-    isRecord(version) &&
+    isObjectLike(version) &&
     version.status === 200 &&
     project(version.body, versionCheck.path) === execution.version
   )
@@ -55,7 +55,7 @@ function fixtureProblems(
 
 function productReference(operand: unknown, steps: readonly ComparisonStep[], position: number) {
   return (
-    isRecord(operand) &&
+    isObjectLike(operand) &&
     typeof operand.ref === 'string' &&
     steps
       .slice(0, position)
@@ -75,7 +75,7 @@ function assertionEvidence(
 ) {
   if (item.path || typeof item.at !== 'number' || !step) return undefined
   const target =
-    isRecord(step.actual) &&
+    isObjectLike(step.actual) &&
     step.actual.target &&
     Object.keys(step.actual).every((key) => ['target', 'property'].includes(key))
   const position = item.at - 1

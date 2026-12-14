@@ -1,7 +1,7 @@
 import { requireThat as check } from '../../core/shared/assertions.js'
 import type { RunContext } from '../../core/types.js'
 import type { DatabaseReader } from '../../tools/browser.js'
-import { isRecord } from '../../tools/browser-values.js'
+import { isObjectLike } from '../../tools/browser-values.js'
 import {
   checkShape,
   checkText,
@@ -110,7 +110,7 @@ function chooseFixture(
     'Confirme massa sintética e isolada para as duas versões',
   )
   const fixture: ComparisonFixture = { ...fixtureInput, synthetic: true, isolated: true }
-  const allowedFixtures = isRecord(grant) ? grant.fixtures : undefined
+  const allowedFixtures = isObjectLike(grant) ? grant.fixtures : undefined
   if (allowedFixtures !== undefined)
     check(
       Array.isArray(allowedFixtures) && allowedFixtures.includes(fixture.id),
@@ -186,7 +186,7 @@ function resolveRequest(
   const checks = validateChecks(input.checks, planSteps, repeats)
   const viewports = comparisonViewports(input.viewports, planSteps)
   const versionCheck = validateVersionCheck(
-    isRecord(grant) ? grant.versionCheck : undefined,
+    isObjectLike(grant) ? grant.versionCheck : undefined,
     baseline,
   )
   return {

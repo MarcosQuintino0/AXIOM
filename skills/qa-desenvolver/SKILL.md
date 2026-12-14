@@ -11,6 +11,16 @@ description: Desenvolver o próprio QA Intelligence, criar ou alterar skills, im
 4. Peça a outro agente que revise o diff final contra a base, sem alterar arquivos, fazer push ou integrar. Registre achados e soluções. Corrija as falhas, repita as verificações afetadas e atualize o PR. Interrompa repetições sem nova hipótese. Em bloqueio real, mantenha o PR aberto e explique a pendência.
 5. Siga [a integração](../../docs/governanca/desenvolvimento.md) para verificar a revisão exata, sair de rascunho, integrar e confirmar o resultado remoto. Informe PR, commit, testes, riscos e estado da main. Para preparar uma entrega, siga [versionamento](../../docs/governanca/versionamento.md). Aprovar a develop não autoriza publicar.
 
+## Escolha de contexto e evidências
+
+Use o [mapa por tipo de mudança](../../docs/engenharia/consolidacao.md).
+Em correções, demonstre a falha e a aprovação com o mesmo teste. Verifique
+compatibilidade de sessões, indisponibilidade das ferramentas e fronteiras
+afetadas. Ao alterar as regras de engenharia, examine `policy.json` em
+`artifacts/engineering/` e peça ao revisor que confira também exclusões,
+workflows, comandos e casos negativos. Para medições locais, registre a
+revisão e diferencie dado ausente de zero.
+
 ## Código e verificação
 
 - Use TypeScript estrito e siga os

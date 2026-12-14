@@ -265,3 +265,19 @@ test('c8 maps a compiled CLI execution back to TypeScript and includes untouched
   const entry = Object.entries(record(doc.fnMap)).find(([, fn]) => field(fn, 'name') === 'version')
   assert.equal(record(doc.f)[present(entry)[0]], 1)
 })
+
+test('uncovered gate logic cannot borrow source coverage and small samples stay visible', (t) => {
+  const { write, data, report } = fixture(t)
+  write('src/new.ts', 'const source = 1\n'.repeat(20))
+  write('scripts/gates/decision.ts', 'const price=4\nconst paid=price>3\n')
+  data({
+    'src/new.ts': counters(Array(20).fill(1), Array(16).fill(1)),
+    'scripts/gates/decision.ts': counters([1, 0], [1, 0]),
+  })
+  const result = report()
+  assert.equal(result.lines.percent, 100)
+  assert.equal(result.engineering.lines.percent, 50)
+  assert.equal(result.engineering.status, 'below-target')
+  assert.equal(result.status, 'below-target')
+  assert.match(result.review.join(' '), /decision.ts.*small sample/)
+})

@@ -8,7 +8,7 @@ import { locatorFor } from './browser-dom.js'
 import { withinTime } from './browser-operation.js'
 import { localUrl } from './browser-origin.js'
 import type { ExperimentStep, StepContext } from './browser-types.js'
-import { isRecord, savedValue } from './browser-values.js'
+import { isObjectLike, savedValue } from './browser-values.js'
 
 const responseLimit = 256 * 1024
 const acceptByFormat = {
@@ -22,7 +22,7 @@ function apiBody(value: unknown, saved: ReadonlyMap<string, unknown>): unknown {
   const resolved = savedValue(value, saved)
   if (resolved !== value) return resolved
   if (Array.isArray(value)) return value.map((item) => apiBody(item, saved))
-  if (isRecord(value)) {
+  if (isObjectLike(value)) {
     return Object.fromEntries(
       Object.entries(value).map(([key, item]) => [key, apiBody(item, saved)]),
     )
@@ -58,7 +58,7 @@ function queryValue(value: unknown): string {
 }
 
 function setQuery(url: URL, input: unknown, saved: ReadonlyMap<string, unknown>): void {
-  if (!isRecord(input) || Array.isArray(input)) throw new Error('api.query must be an object')
+  if (!isObjectLike(input) || Array.isArray(input)) throw new Error('api.query must be an object')
   for (const [key, operand] of Object.entries(input)) {
     url.searchParams.set(key, queryValue(savedValue(operand, saved)))
   }

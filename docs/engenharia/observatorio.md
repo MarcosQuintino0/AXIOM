@@ -22,6 +22,16 @@ A aprovação vale para a execução local. As verificações remotas e a revis�
 independente continuam necessárias. O mapa de conhecimento de cada produto
 continua separado para preservar o isolamento entre produtos.
 
+A seção Qualidade soma a duração dos controles locais. Ela também exibe
+os últimos cinco registros de [campanhas](medicoes.md) disponíveis no
+checkout sem incluir identificadores de agentes ou chamados. Ausência de
+telemetria aparece como dado indisponível. O gráfico de testes reflete os
+marcos publicados em `evals/observatory/engineering.json`.
+
+Os [exercícios de engenharia](../../evals/results/consolidacao-assistida.md)
+medem decisões assistidas em ambiente de desenvolvimento. Consulte a origem
+e o protocolo antes de interpretar qualquer resultado como desempenho geral.
+
 ## Somente skills e histórico
 
 Execute `npm ci` em um checkout do repositório e depois `npm run skills:dashboard`.

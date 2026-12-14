@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { runBenchmark } from '../../scripts/measurements/benchmark.js'
 import { summarizeCampaign, validateBudget } from '../../scripts/measurements/campaign.js'
 import { campaignHistory, saveCampaign } from '../../scripts/measurements/history.js'
+import { measurements } from '../../scripts/observatory/dashboard.js'
 import { present, record } from '../support/fixtures.js'
 
 const author = {
@@ -46,6 +47,27 @@ const result = {
   confirmedIssues: ['A', 'A', 'B'],
   quality: { passed: 42, total: 45, criticalRegressions: 1 },
 }
+
+test('the quality dashboard keeps the last five campaign totals and no agent or issue identifiers', (t) => {
+  const root = fixture(t)
+  const history = join(root, 'artifacts', 'measurements', 'campaigns')
+  assert.deepEqual(measurements(root), [])
+  for (let id = 1; id <= 6; id++)
+    saveCampaign(history, { ...plan, id: 'trial-' + id }, { ...result, durationMs: id })
+  const rows = measurements(root)
+  assert.deepEqual(
+    rows?.map((row) => row.durationMs),
+    [2, 3, 4, 5, 6],
+  )
+  assert.deepEqual(rows?.[0], {
+    durationMs: 2,
+    tokens: 1270,
+    distinct: 2,
+    startedAt: new Date(result.startedAt).toISOString(),
+  })
+  writeFileSync(join(history, 'bad.json'), '{')
+  assert.equal(measurements(root), undefined)
+})
 
 function fixture(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'qa-measurements-'))

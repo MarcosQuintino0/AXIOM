@@ -12,6 +12,8 @@ Informe comandos, ambiente, resultado, falhas, itens não executados e justifica
 
 Registre alertas novos, a justificativa para mantê-los e a cobertura das linhas e ramos alterados quando aplicável. Para correções, mostre o teste reproduzindo a falha anterior.
 
+Em mudanças nas regras, confira a lista de arquivos para revisão em `artifacts/engineering/policy.json`. Explique o impacto nos controles, incluindo exclusões e limites. Em correções, registre o comando, o SHA anterior, o motivo da falha e o resultado posterior do mesmo caso.
+
 ## Revisão
 
 Identifique o responsável pela revisão independente, a revisão do código avaliada, os problemas encontrados, as correções e as pendências. Em documentação isolada, indique a revisão pelo autor.

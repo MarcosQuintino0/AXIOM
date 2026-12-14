@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { collectMap } from '../engineering/map.js'
 import type { Result } from '../gates/policy.js'
+import { campaignHistory } from '../measurements/history.js'
 import { buildObservatory, currentRevision } from './report.js'
 import { renderObservatory } from './view/index.js'
 
@@ -20,13 +21,30 @@ export function startDashboard(root: string) {
   return currentRevision(root)
 }
 
+/** Include only aggregate campaign data and distinguish missing measurements from invalid files. */
+export function measurements(root: string) {
+  try {
+    return campaignHistory(join(root, 'artifacts', 'measurements', 'campaigns'))
+      .campaigns.slice(-5)
+      .map(({ startedAt, durationMs, tokens, distinct }) => ({
+        startedAt,
+        durationMs,
+        tokens,
+        distinct,
+      }))
+  } catch {
+    console.warn('Campaign history unavailable. Check the local measurement records.')
+    return undefined
+  }
+}
+
 /** Compose only fresh check results and the current graph. Product databases stay outside the report. */
 export function writeDashboard(root: string, results: Result[], revision: string) {
   const data = buildObservatory(root)
   const map = collectMap(root)
   if (data.revision !== revision || map.revision !== revision)
     throw new Error('Revision changed while assembling dashboard')
-  const html = renderObservatory(data, { map, results })
+  const html = renderObservatory(data, { map, results, campaigns: measurements(root) })
   const file = reportFile(root)
   writeFileSync(file, html)
   console.log(file)

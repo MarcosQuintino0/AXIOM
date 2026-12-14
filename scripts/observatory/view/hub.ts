@@ -8,6 +8,14 @@ import { availableSeries, routing } from './trend.js'
 export interface DashboardRun {
   map: DependencyMap
   results: Result[]
+  campaigns?:
+    | {
+        startedAt: string | null
+        durationMs: number | null
+        tokens: number | null
+        distinct: number | null
+      }[]
+    | undefined
 }
 
 function runStatus(run: DashboardRun) {
@@ -25,6 +33,7 @@ function runStatus(run: DashboardRun) {
 }
 
 const guide: Record<string, string> = {
+  'lint:policy': 'Os controles obrigatórios e os limites foram preservados?',
   typecheck: 'Os dados enviados de uma parte do projeto para outra têm o formato esperado?',
   lint: 'O código respeita os limites de tamanho, profundidade e complexidade?',
   'lint:architecture': 'Cada parte do sistema usa apenas as dependências permitidas?',
@@ -56,13 +65,36 @@ function control({ rule, result, pass }: ReturnType<typeof runStatus>['rows'][nu
     ${pass ? '' : '<p>' + escape(rule.action) + '</p>'}${notes ? '<ul>' + notes + '</ul>' : ''}</div></details>`
 }
 
+function recent(run: DashboardRun) {
+  const seconds = run.results.reduce((total, item) => total + item.durationMs, 0) / 1000
+  const rows = run.campaigns
+    ?.map(
+      (row) =>
+        '<li><b>' +
+        (row.startedAt ? day(row.startedAt) : 'Data ausente') +
+        '</b><small>' +
+        (row.durationMs === null ? '—' : numberLabel(row.durationMs / 1000)) +
+        ' s · ' +
+        (row.tokens ?? '—') +
+        ' tokens · ' +
+        (row.distinct ?? '—') +
+        ' defeitos confirmados</small></li>',
+    )
+    .join('')
+  const missing = run.campaigns
+    ? 'Sem campanhas locais registradas.'
+    : 'Histórico de campanhas indisponível.'
+  return `<section class="panel campaigns"><h2>Tempo e consumo</h2><p>Os controles desta execução levaram ${numberLabel(seconds)} segundos no total.</p>
+ ${rows ? '<p>Até cinco campanhas locais, em ordem de registro temporal. O traço indica dado ausente. Compare apenas missões equivalentes.</p><ul>' + rows + '</ul>' : '<p>' + missing + '</p>'}</section>`
+}
+
 /** Recompute the decision from this run's results against the required release profile. */
 export function controls(run: DashboardRun) {
   const { rows, ok, count, total } = runStatus(run)
   const sorted = rows.sort((a, b) => Number(a.pass) - Number(b.pass))
   return `<h1>Verificações de qualidade</h1>
     <p class="subtitle">${count} de ${total} controles obrigatórios passaram. ${ok ? 'A validação local terminou com sucesso.' : 'A validação está bloqueada. Confira as falhas ou os resultados ausentes.'} Abra uma linha para ver o comando e os detalhes.</p>
-    <div class="panel controls">${sorted.map(control).join('')}</div>`
+    <div class="panel controls">${sorted.map(control).join('')}</div>${recent(run)}`
 }
 
 const layers = [
@@ -103,7 +135,7 @@ function growth(points: EngineeringSnapshot[]) {
     <b>${point.tests}</b><span style="height:${(point.tests / max) * 100}%"></span><small>${index + 1}</small></li>`,
     )
     .join('')
-  return `<div class="chart-head"><div><h2>Testes aprovados</h2><p>Por versão registrada</p></div>
+  return `<div class="chart-head"><div><h2>Testes aprovados</h2><p>Histórico de versões anteriores</p></div>
   <strong>${last.tests}</strong></div>
   <ol class="growth" aria-label="Testes aprovados por versão, da mais antiga à mais recente">${bars}</ol>
   <p class="footnote">De ${first.tests} a ${last.tests} testes em ${points.length} versões. Último registro de ${day(last.date)} em <code>${escape(last.version)}</code>. A quantidade mede o tamanho da suíte.</p>`

@@ -3,14 +3,15 @@ import type { Locator, Page } from 'playwright'
 import { requiredString, targetRole } from './browser-operation.js'
 import { localUrl } from './browser-origin.js'
 import type { BrowserSnapshot } from './browser-types.js'
-import { isRecord } from './browser-values.js'
+import { isObjectLike } from './browser-values.js'
 
 const snapshotLimit = 12_000
 
 /** Resolves a declarative target with an exact match unless explicitly disabled. */
 export function locatorFor(page: Page, input: unknown): Locator {
   if (typeof input === 'string') return page.locator(`css=${requiredString(input, 'target')}`)
-  if (!isRecord(input)) throw new Error('A CSS, role, label, text, or testId target is required')
+  if (!isObjectLike(input))
+    throw new Error('A CSS, role, label, text, or testId target is required')
   const target = input
   if (target.css !== undefined)
     return page.locator(`css=${requiredString(target.css, 'target.css')}`)

@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util'
 
 import {
   assertionComparator,
-  isRecord,
+  isObjectLike,
   liveReference,
   savedReference,
   savedValue,
@@ -51,7 +51,7 @@ function recordedObservation(
   stop: number,
 ): SavedObservation | undefined {
   if (
-    !isRecord(input) ||
+    !isObjectLike(input) ||
     typeof input.step !== 'number' ||
     typeof input.saveAs !== 'string' ||
     !input.saveAs
@@ -61,7 +61,7 @@ function recordedObservation(
   const original = plan.steps[step - 1]
   if (
     step >= stop ||
-    !isRecord(original) ||
+    !isObjectLike(original) ||
     original.saveAs !== saveAs ||
     action !== original.action
   )
@@ -90,7 +90,7 @@ function collectSaved<T>(
 function readStatus({ step, action, value }: SavedObservation): StatusSource | undefined {
   if (
     action !== 'api' ||
-    !isRecord(value) ||
+    !isObjectLike(value) ||
     typeof value.status !== 'number' ||
     !Number.isInteger(value.status)
   )
@@ -104,7 +104,7 @@ function interruptedStep(plan: DiagnosticPlan, result: DiagnosticExperiment): nu
   const stop = error.step
   if (!Number.isInteger(stop) || stop < 1) return undefined
   const failedStep = plan.steps[stop - 1]
-  if (!isRecord(failedStep) || failedStep.action !== error.action) return undefined
+  if (!isObjectLike(failedStep) || failedStep.action !== error.action) return undefined
   return stop
 }
 
@@ -154,7 +154,7 @@ export function interruptedChecks(plan: DiagnosticPlan, result: DiagnosticExperi
   const hints: StatusHint[] = []
   for (let index = stop; index < plan.steps.length; index++) {
     const item = plan.steps[index]
-    if (!isRecord(item)) continue
+    if (!isObjectLike(item)) continue
     if (typeof item.saveAs === 'string' && item.saveAs) requests.delete(item.saveAs)
     const hint = checkStatus(item, index, requests)
     if (hint) hints.push(hint)
@@ -207,7 +207,7 @@ export function inspectPending(plan: DiagnosticPlan, result: DiagnosticExperimen
   const rows: PendingAssertion[] = []
   for (let index = error.step; index < plan.steps.length; index++) {
     const item = plan.steps[index]
-    if (!isRecord(item) || item.action !== 'assert') break
+    if (!isObjectLike(item) || item.action !== 'assert') break
     const assessment = evaluatePending(item, index, saved)
     if (assessment) rows.push(assessment)
   }

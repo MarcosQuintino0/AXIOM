@@ -2,6 +2,10 @@
 
 ## Ainda sem versão oficial
 
+- A retomada rejeita registros de consumo inválidos antes de calcular o orçamento. O build recria a distribuição local.
+- Os [controles de engenharia](docs/engenharia/consolidacao.md) protegem os requisitos mínimos, detectam asserções constantes e medem mudanças em scripts críticos separadamente.
+- Os ensaios de mutação incluem orçamento e decisão de aprovação. O painel exibe consumo e tempo disponíveis e identifica exercícios assistidos.
+
 - O [painel unificado](docs/engenharia/observatorio.md) reúne skills, evolução, arquitetura e qualidade em um HTML offline com o comando `npm run dashboard`.
 - Os [122 avisos de manutenção](docs/engenharia/manutencao.md) foram tratados. Novos avisos bloqueiam a integração. Papéis de interface desconhecidos e estados de espera inválidos são rejeitados com erro explícito.
 

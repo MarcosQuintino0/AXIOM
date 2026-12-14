@@ -1,7 +1,7 @@
 import { isDeepStrictEqual as equal } from 'node:util'
 
 import type { PropertyPath } from '../../contracts/planning.js'
-import { isRecord } from '../../tools/browser-values.js'
+import { isObjectLike } from '../../tools/browser-values.js'
 import type { ComparisonExecution, ExecutionGroups } from '../compare-records.js'
 import type { ComparisonStep } from '../compare-scope.js'
 import { type ComparisonCheck, type ComparisonRule, verdict } from './assessment.js'
@@ -23,8 +23,8 @@ function changedPaths(base: unknown, candidate: unknown) {
   function visit(previous: unknown, current: unknown, path: PropertyPath) {
     if (changes.length === 12 || equal(previous, current)) return
     if (
-      isRecord(previous) &&
-      isRecord(current) &&
+      isObjectLike(previous) &&
+      isObjectLike(current) &&
       Array.isArray(previous) === Array.isArray(current) &&
       path.length < 12
     ) {
@@ -40,8 +40,8 @@ function changedPaths(base: unknown, candidate: unknown) {
 
 function ariaDelta(base: unknown, candidate: unknown) {
   if (
-    !isRecord(base) ||
-    !isRecord(candidate) ||
+    !isObjectLike(base) ||
+    !isObjectLike(candidate) ||
     typeof base.aria !== 'string' ||
     typeof candidate.aria !== 'string'
   )
@@ -84,8 +84,8 @@ function ruleVerdict(base: unknown, candidate: unknown, rule: ComparisonRule) {
 
 function sameAssertionFailed(base: unknown, candidate: unknown) {
   return (
-    isRecord(base) &&
-    isRecord(candidate) &&
+    isObjectLike(base) &&
+    isObjectLike(candidate) &&
     base.passed === true &&
     candidate.passed === false &&
     base.operator === candidate.operator &&
@@ -106,7 +106,7 @@ function valueVerdict(
   if (assertionSource && step?.action === 'assert' && sameAssertionFailed(base, candidate)) {
     return verdict('regression', 'A mesma asserção passou na referência e falhou na candidata')
   }
-  if (step?.action === 'assert' && isRecord(base) && base.passed === false)
+  if (step?.action === 'assert' && isObjectLike(base) && base.passed === false)
     return verdict('inconclusive', 'A asserção já falhava na referência')
   return equal(base, candidate)
     ? verdict('unchanged', 'A observação se repetiu nas duas versões')

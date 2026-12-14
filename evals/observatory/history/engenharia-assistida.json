@@ -1,0 +1,28 @@
+[
+  {
+    "skill": "qa-qualidade",
+    "metric": "Pareceres conferidos pelo controle de integração",
+    "kind": "outcome",
+    "date": "2026-12-14",
+    "version": "f6565b4",
+    "protocol": "Aplicação assistida de engenharia v1 · desenvolvimento",
+    "model": "Codex · assistido",
+    "passed": 6,
+    "total": 6,
+    "source": "evals/results/consolidacao-assistida.md",
+    "note": "O mesmo agente preparou e interpretou os casos antes de conferir a ferramenta. Amostra pequena, sem avaliação cega."
+  },
+  {
+    "skill": "qa-arquitetura",
+    "metric": "Relações conferidas pelo mapa de dependências",
+    "kind": "outcome",
+    "date": "2026-12-14",
+    "version": "f6565b4",
+    "protocol": "Aplicação assistida de engenharia v1 · desenvolvimento",
+    "model": "Codex · assistido",
+    "passed": 6,
+    "total": 6,
+    "source": "evals/results/consolidacao-assistida.md",
+    "note": "O mesmo agente preparou e interpretou os casos antes de conferir a ferramenta. Amostra pequena, sem avaliação cega."
+  }
+]

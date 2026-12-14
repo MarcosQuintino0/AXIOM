@@ -17,7 +17,7 @@ import type {
   ExperimentStep,
   StepContext,
 } from './browser-types.js'
-import { isRecord } from './browser-values.js'
+import { isObjectLike } from './browser-values.js'
 
 export { inspectPending, interruptedChecks } from './browser-diagnostics.js'
 export type {
@@ -44,7 +44,7 @@ function validatePlan(timeoutMs: number, steps: readonly unknown[]): void {
 }
 
 function beginsWithPrimarySession(first: unknown): boolean {
-  return isRecord(first) && first.action === 'session' && first.name === 'primary'
+  return isObjectLike(first) && first.action === 'session' && first.name === 'primary'
 }
 
 function observationName(
@@ -70,7 +70,7 @@ async function executeStep(
   input: unknown,
   index: number,
 ): Promise<void> {
-  const step: ExperimentStep = isRecord(input) ? input : {}
+  const step: ExperimentStep = isObjectLike(input) ? input : {}
   const action = typeof step.action === 'string' ? step.action : '(missing)'
   const name = action === 'session' ? step.name : runtime.active?.name
   const stage: ExperimentStage = { step: index, action }

@@ -91,6 +91,16 @@ function untrackedFile(root: string, path: string): SourceChange {
   }
 }
 
+const tracked = [
+  'src',
+  'scripts/gates',
+  'scripts/coverage',
+  'scripts/engineering',
+  'scripts/generators',
+  'scripts/observatory',
+  'scripts/integrar.ts',
+]
+
 /** Compare a verified commit with the checkout, including local files not yet staged. */
 export function sourceChanges(root: string, revision: string | undefined) {
   if (!revision || !/^[a-f0-9]{7,40}$/i.test(revision))
@@ -111,7 +121,7 @@ export function sourceChanges(root: string, revision: string | undefined) {
     '--no-textconv',
     base,
     '--',
-    'src',
+    ...tracked,
   )
   const changes = parseChanges(raw)
   for (const path of git(
@@ -121,7 +131,7 @@ export function sourceChanges(root: string, revision: string | undefined) {
     '--exclude-standard',
     '-z',
     '--',
-    'src',
+    ...tracked,
   ).split('\0')) {
     if (path) changes.push(untrackedFile(root, path))
   }

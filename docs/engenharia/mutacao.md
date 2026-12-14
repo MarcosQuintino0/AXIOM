@@ -2,6 +2,15 @@
 
 O StrykerJS aplica uma alteração pequena de cada vez em uma cópia temporária do código. Um mutante é considerado morto quando os testes passam no original e falham com a alteração. Um sobrevivente mostra onde vale investigar o contrato, os testes e a própria alteração.
 
+## Extensão para decisões e orçamento
+
+Execute `npm run test:mutation -- --extended` para verificar as decisões dos
+controles e a soma de consumo em dois arquivos adicionais. O executor exige
+ao menos 80% de mutações detectadas por arquivo, sem erros ou interrupções.
+Consulte `artifacts/mutation/extended/summary.json`. Os denominadores ficam
+separados do piloto original, que mantém os próprios limites. Revise os
+sobreviventes antes de alterar um teste. O workflow periódico executa ambos.
+
 ## Executar
 
 Use Node 24.11 ou posterior da série 24, npm e as dependências de desenvolvimento instaladas com `npm ci`. No diretório do projeto, execute uma rodada por vez.
