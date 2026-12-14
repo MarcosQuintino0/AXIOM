@@ -162,3 +162,13 @@ test('an execution error cannot support a finding', async (t) => {
     /execução/,
   )
 })
+
+test('closure requests one run ID per finding and explains where to cite controls', async (t) => {
+  const root = folder(t)
+  for (const run of ['E1, E2', ['E1', 'E2']]) {
+    await assert.rejects(
+      withRun(root, 'close', (ctx) => close(ctx, { ...report, findings: [{ ...f, run }] })),
+      /findings\[0\]\.run exige um único ID.*observed/,
+    )
+  }
+})
