@@ -70,7 +70,9 @@
     "tools:check": "tsx scripts/tools.ts validate",
     "test:stability": "npm run build && tsx scripts/stability/run.ts",
     "measure": "tsx scripts/measure.ts",
-    "skills:lab": "tsx scripts/skills-lab.ts"
+    "skills:lab": "tsx scripts/skills-lab.ts",
+    "guide:study": "tsx scripts/guide-study.ts",
+    "evidence:trace": "tsx scripts/evidence-trace.ts"
   },
   "dependencies": {
     "playwright": "1.66.0"

@@ -162,3 +162,33 @@ li {
     padding: 20px 12px;
   }
 }
+
+.inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px;
+}
+.inputs div {
+  background: #142231;
+  padding: 10px 12px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.inputs b {
+  display: block;
+  font-size: 16px;
+}
+.priority h3,
+.comparison {
+  color: var(--accent);
+}
+.priority p:last-child {
+  margin-bottom: 0;
+}
+details {
+  margin: 12px 0;
+}
+summary {
+  color: var(--accent);
+  cursor: pointer;
+}

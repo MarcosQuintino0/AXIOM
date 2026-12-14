@@ -2,29 +2,12 @@ import type { RunContext, RunState } from '../core/types.js'
 import type { critic } from '../modules/coverage.js'
 import { type experiment, verified } from '../modules/investigation.js'
 import { schedule } from '../modules/planning.js'
-import { followEffects, strategy } from '../modules/strategy.js'
+import { followEffects, offerLead, strategy } from '../modules/strategy.js'
 
 const maxOperationSuggestions = 4
 
 type ExecutionResult = Awaited<ReturnType<typeof experiment>>
 type Schedule = ReturnType<typeof schedule>
-type Portfolio = NonNullable<Schedule['portfolio']>
-
-function offerLead(state: RunState, portfolio: Portfolio) {
-  if (!state.leads?.length) return undefined
-  const checks = new Map(
-    portfolio.operations.map((operation) => [operation.name, operation.checks]),
-  )
-  const offered = state.offeredLeads ?? []
-  const unused = state.leads.filter(
-    (lead) => checks.has(lead.operation) && !offered.includes(lead.operation),
-  )
-  const [lead] = unused.sort(
-    (first, second) => (checks.get(first.operation) ?? 0) - (checks.get(second.operation) ?? 0),
-  )
-  if (lead) state.offeredLeads = [...offered, lead.operation]
-  return lead
-}
 
 function operationGuidance(state: RunState, { left, flows, portfolio }: Schedule, status: string) {
   if (!portfolio) return {}
@@ -35,7 +18,7 @@ function operationGuidance(state: RunState, { left, flows, portfolio }: Schedule
       : !flows && challenge && ['passed', 'failed'].includes(status)
         ? { challenge }
         : {}
-  const lead = left.stop ? undefined : offerLead(state, portfolio)
+  const lead = offerLead(state, portfolio.operations, left)
   return {
     operations: { total, unprobed, probed, verified, next: next.slice(0, maxOperationSuggestions) },
     ...suggestion,

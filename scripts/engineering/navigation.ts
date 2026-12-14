@@ -26,7 +26,7 @@ function matches(file: HTMLElement, selectedLayer: string, query: string) {
 }
 
 function selectFiles() {
-  const field = order?.value ?? 'debt'
+  const field = order?.value ?? 'rank'
   const selectedLayer = scope?.value ?? ''
   const query = search?.value.toLowerCase().trim() ?? ''
   let total = 0

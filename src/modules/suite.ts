@@ -4,12 +4,12 @@ import { join } from 'node:path'
 
 import { safeRelative, scopedPath } from '../context/safety.js'
 import { words } from '../context/sources.js'
+import type { ExperimentStepInput } from '../contracts/experiment-input.js'
 import { checkOutput } from '../core/persistence/artifacts.js'
 import { save } from '../core/persistence/json.js'
 import { isRecord, requireThat as check } from '../core/shared/assertions.js'
 import { now } from '../core/shared/clock.js'
 import type { RunContext } from '../core/types.js'
-import type { ExperimentStep } from '../tools/browser-types.js'
 import { validatedAutomation } from './lifecycle/automation.js'
 import { fileHash, findingId } from './lifecycle/evidence.js'
 import { latestReceipt, readBug, readReceipt, verifiedRetest } from './lifecycle/records.js'
@@ -24,7 +24,7 @@ interface Selection {
 }
 
 interface Candidate extends Selection {
-  steps: readonly ExperimentStep[]
+  steps: readonly ExperimentStepInput[]
 }
 
 interface SuiteRecord {

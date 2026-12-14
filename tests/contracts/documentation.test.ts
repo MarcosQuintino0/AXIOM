@@ -81,6 +81,23 @@ test('the local link check resolves headings, repeated titles and references, wi
   assert.match(result.issues.join('\n'), /img.png/)
 })
 
+test('silent npm scripts still validate the script name and CLI command', (t) => {
+  const dir = workspace(t)
+  const file = join(dir, 'README.md')
+  writeFileSync(
+    file,
+    [
+      '`npm run --silent qa -- status`',
+      '`npm run --silent unknown`',
+      '`npm run --silent qa -- missingCommand`',
+    ].join('\n'),
+  )
+  const { issues } = checkPages(dir, contracts)
+  assert.equal(issues.length, 2)
+  assert.match(issues.join('\n'), /Unknown npm script: unknown/)
+  assert.match(issues.join('\n'), /missingCommand/)
+})
+
 test('unsupported instructions and malformed examples fail without executing Markdown', (t) => {
   const dir = workspace(t)
   const skill = join(dir, 'skills', 'qa-synthetic')

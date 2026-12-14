@@ -10,7 +10,7 @@ export interface AnalysisSnapshot {
     confidence: string
   }[]
   gaps: { code: string }[]
-  provenance: { repositories: { repository: string; path: string; base: string; head: string }[] }
+  provenance: { repositories: RepositoryEvidence[] }
 }
 
 /** A ranked clue for an operation, without claiming a verified finding. */
@@ -37,4 +37,33 @@ export interface IntelligenceSummary {
   candidates?: number
   artifact?: string
   stale?: boolean
+}
+
+/** Classification shared by evidence collectors and indexing. */
+export type FileKind = 'file' | 'document' | 'test'
+
+/** Revision from which a source observation was read. */
+export type SourceVersion = 'base' | 'head' | 'workspace'
+
+/** Unavailable evidence reported to consumers of an analysis. */
+export interface EvidenceGap {
+  code: string
+  source?: string
+  line?: number
+  version?: SourceVersion
+}
+
+/** Repository and revisions that support a recorded observation. */
+export interface RepositoryEvidence {
+  repository: string
+  path: string
+  base: string
+  head: string
+}
+
+/** Counts reported after building or reusing an evidence index. */
+export interface IndexStats {
+  indexed: number
+  reused: number
+  persisted?: boolean
 }
