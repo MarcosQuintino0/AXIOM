@@ -1,3 +1,5 @@
+import { resolve } from 'node:path'
+
 import type { Finding, FindingsFile, SecurityMission } from '../../contracts/security.js'
 import { commandProblems } from './command-scan.js'
 import { hasScriptSecret } from './mask.js'
@@ -70,6 +72,7 @@ function newState(base: ScanState, files: ReadonlySet<string>): ScanState {
     problems: [],
     mutating: false,
     writes: false,
+    slept: 0,
   }
 }
 
@@ -86,7 +89,9 @@ function builtinProblems(item: { nome: string; bash: string }, state: ScanState)
       .replace(/\/$/, '')
   const known =
     state.mission.fontes.length === 0 ||
-    state.mission.fontes.some((source) => folder(value).endsWith(folder(source)))
+    state.mission.fontes.some(
+      (source) => resolve(value) === resolve(source) || folder(value) === folder(source),
+    )
   return known ? [] : [`${item.nome} deve ser uma das fontes da missão`]
 }
 
@@ -111,6 +116,7 @@ function preparationProblems(file: FindingsFile, mission: SecurityMission) {
     problems: [],
     mutating: false,
     writes: false,
+    slept: 0,
   }
   const problems: string[] = []
   for (const item of file.preparacao.variaveis) {
@@ -135,13 +141,39 @@ function preparationProblems(file: FindingsFile, mission: SecurityMission) {
   return { problems, base }
 }
 
+const SECRET_FILE =
+  /(?:segredo|secrets?|senha|passw\w*|credencia\w*)[\w-]*\.(?:txt|json|env|pem|key|ini|ya?ml|conf|cfg)\b|(?:^|[\s/"'])\.env\b|\.pem\b/i
+const READERS = /^\s*(?:cat|grep|head|tail|sed|awk|cut|base64)\b/
+
+/** A step must not print a secret: read it into a preparacao variable (masked), and never quote it. */
+function secretPrintProblems(finding: Finding): string[] {
+  const reads = finding.poc.passos.flatMap((step, index) =>
+    step.comando && READERS.test(step.comando) && SECRET_FILE.test(step.comando)
+      ? [
+          `passo ${index + 1}: o comando imprime um arquivo que parece guardar um segredo; leia-o em uma variável de preparacao.variaveis (a saída fica mascarada) e use $VARIAVEL no passo`,
+        ]
+      : [],
+  )
+  const quoted = [
+    ...finding.poc.passos.map((step) => step.resultado_esperado),
+    finding.poc.resultado_vulneravel,
+    finding.poc.resultado_corrigido,
+  ].some((text) => hasScriptSecret(text))
+  return [
+    ...reads,
+    ...(quoted
+      ? ['um resultado esperado traz um segredo por extenso; descreva-o sem copiar o valor']
+      : []),
+  ]
+}
+
 function findingProblems(finding: Finding, file: FindingsFile, base: ScanState): string[] {
   const own = [...file.preparacao.arquivos, ...finding.poc.arquivos].map((item) =>
     baseName(item.nome),
   )
   const files = new Set(own)
   const state = newState(base, files)
-  const problems: string[] = [...idProblems(finding.id)]
+  const problems: string[] = [...idProblems(finding.id), ...secretPrintProblems(finding)]
   for (const script of finding.poc.arquivos) {
     state.problems.push(...fileNameProblems(script.nome))
     scanFile(script.nome, script.conteudo, state)
@@ -219,7 +251,7 @@ function restoreProblems(finding: Finding, state: ScanState, files: ReadonlySet<
       `${finding.id}: a prova muda dados, então sem_alteracao_persistente não vale; informe poc.restauracao com um curl que desfaz a mudança${reset ? ' ou o comando de reset da missão' : ''}`,
       ...problems,
     ]
-  const hint = `${finding.id}: a prova muda dados; poc.restauracao precisa de ao menos um passo executável que desfaz a mudança (um curl com -X DELETE/PUT/POST pelo próprio sistema${reset ? ', ou o comando de reset da missão' : ''}), ou informe sem_alteracao_persistente com o motivo se nada persiste`
+  const hint = `${finding.id}: a prova muda dados; poc.restauracao precisa de ao menos um passo executável que desfaz a mudança (um curl com -X DELETE/PUT/POST pelo próprio sistema${reset ? ', ou o comando de reset da missão' : ''}), ou informe sem_alteracao_persistente com o motivo se nada persiste. Se a prova só faz POST de leitura (login, consulta GraphQL, teste de webhook, busca), use restauracao: "ao_final"${reset ? '' : ' (exige comando_reset na missão)'}`
   return runnable ? problems : [hint, ...problems]
 }
 

@@ -190,7 +190,7 @@ test('report explains severity in plain Portuguese and renders optional pieces',
   )
   assert.match(html, /Gravidade alta porque/)
   assert.match(html, /Onde o código vulnerável é usado/)
-  assert.match(html, /node rajada\.mjs/)
+  assert.match(html, /node rajada-F\d+\.mjs/)
   assert.match(html, /Git Bash/)
   assert.match(html, /FONTES/)
   assert.match(html, /apague A\napague B/)

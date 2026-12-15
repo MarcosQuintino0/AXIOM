@@ -14,7 +14,7 @@ import {
 import { declaredFile, isRestoreCommand, restoreLines, shQuote } from '../proof-text.js'
 import { canonicalCommand } from '../shell-grammar.js'
 import { manualBrowserSteps } from './browser-steps.js'
-import { type BurstRules, portableBurstScript } from './burst-script.js'
+import { burstFileName, type BurstRules, portableBurstScript } from './burst-script.js'
 import { CALC_NAME, CALC_SCRIPT, usesCalc } from './calc-script.js'
 import { FINAL_RESET } from './library.js'
 
@@ -24,7 +24,8 @@ interface Context {
   mission: SecurityMission
   rules: BurstRules
   files: readonly ScriptFile[]
-  counter: { next: number }
+  /** Finding being written and how many burst scripts it already has. */
+  finding: { id: string; bursts: number }
 }
 
 function guard(problems: string[]): void {
@@ -49,13 +50,22 @@ function canonical(command: string, allowAssign = false): string {
   return result.text
 }
 
+/** Case-insensitive sed word: [sS][eE]... */
+const ci = (word: string) => [...word].map((char) => `[${char}${char.toUpperCase()}]`).join('')
+
+/** Lines that look like a secret are masked in the printed output of every step. */
+const MASK_SED = [
+  `s/((${['secret', 'segredo', 'senha', 'passw[a-z]*', 'token', 'api[_-]?key', 'chave', 'authorization', 'bearer'].map(ci).join('|')})[A-Za-z_]*["']? *[:=]? *["']?)[A-Za-z0-9+/=._~-]{8,}/\\1****/g`,
+  's/eyJ[A-Za-z0-9_-]{10,}[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]*/eyJ****/g',
+].join('\n')
+
 function step(label: string, command: string): string[] {
   return [
     say('== ' + label),
-    '{',
+    '(',
     canonical(command),
-    `} > .provas.tmp 2>&1`,
-    `head -c ${TRIM} .provas.tmp`,
+    ') > "$QA_TMP/out" 2>&1',
+    `head -c ${TRIM} "$QA_TMP/out" | sed -E -f "$QA_TMP/mask.sed"`,
     'echo',
   ]
 }
@@ -70,7 +80,8 @@ function proofStep(label: string, command: string, context: Context): string[] {
     const spec = declaredFile(command, 'pedido', context.files)
     const script = spec ? portableBurstScript(spec.conteudo, context.rules) : undefined
     if (!script) return [say('== ' + label), say('passo manual: rode a rajada pela CLI do QA')]
-    const name = `rajada-${context.counter.next++}.mjs`
+    context.finding.bursts++
+    const name = burstFileName(context.finding.id, context.finding.bursts)
     return [writeFile({ nome: name, conteudo: script }, true), ...step(label, `node ${name}`)]
   }
   return step(label, command)
@@ -103,7 +114,11 @@ function resetAndPrepare(label: string): string[] {
 
 function findingBlock(finding: Finding, context: Context): string[] {
   guard(idProblems(finding.id))
-  const own = { ...context, files: [...context.files, ...finding.poc.arquivos] }
+  const own = {
+    ...context,
+    files: [...context.files, ...finding.poc.arquivos],
+    finding: { id: finding.id, bursts: 0 },
+  }
   const lines = finding.poc.arquivos.map((item) => writeFile(item))
   finding.poc.passos.forEach((item, index) => {
     if (item.comando)
@@ -147,6 +162,9 @@ function header(mission: SecurityMission, resetDir: string): string[] {
     'cd "$(dirname "$0")" || exit 1',
     'unset http_proxy https_proxy all_proxy no_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY CURL_HOME',
     'curl() { command curl -q -g "$@"; }',
+    'QA_TMP=$(mktemp -d) || exit 1',
+    'trap \'rm -rf "$QA_TMP"\' EXIT',
+    `printf '%s\\n' ${shQuote(MASK_SED)} > "$QA_TMP/mask.sed"`,
     `BASE=\${BASE:-${shQuote(mission.urls[0] ?? '')}}; export BASE`,
   ]
   const source = mission.fontes[0]
@@ -176,7 +194,7 @@ export function proofScript(file: FindingsFile, mission: SecurityMission, resetD
     mission,
     rules: burstRules(mission),
     files: file.preparacao.arquivos,
-    counter: { next: 1 },
+    finding: { id: '', bursts: 0 },
   }
   const lines = [...header(mission, resetDir), ...calcFile(file), ...preparation(file)]
   if (mission.comando_reset) lines.push(say('== reset do laboratório'), ...RESET_OR_STOP)
@@ -185,6 +203,5 @@ export function proofScript(file: FindingsFile, mission: SecurityMission, resetD
   for (const finding of findings) lines.push(...findingBlock(finding, context))
   if (mission.comando_reset && findings.some((item) => item.poc.restauracao.trim() === FINAL_RESET))
     lines.push(say('== reset do laboratório (ao final)'), ...RESET_OR_STOP)
-  lines.push('rm -f .provas.tmp')
   return lines.join('\n') + '\n'
 }

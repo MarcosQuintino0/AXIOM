@@ -1,5 +1,10 @@
 import { isRecord } from '../../../contracts/record.js'
 
+/** File name of the n-th burst script of a finding, the same in the report and in provas.sh. */
+export function burstFileName(findingId: string, ordinal: number): string {
+  return ordinal <= 1 ? `rajada-${findingId}.mjs` : `rajada-${findingId}-${ordinal}.mjs`
+}
+
 export interface BurstRules {
   cap: number
   mutating: boolean
@@ -53,7 +58,7 @@ const fields = ${JSON.stringify(fields)}
 const allowed = ${JSON.stringify(['BASE', ...variables])}
 const count = ${count}
 const sequential = ${plan.sequential}
-if (count > ${rules.cap}) throw new Error('A missão permite no máximo ${rules.cap} pedidos simultâneos')
+if (count > ${rules.cap}) throw new Error('A missão permite no máximo ${rules.cap} pedidos por rajada')
 `
 }
 

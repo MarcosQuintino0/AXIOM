@@ -77,6 +77,22 @@ function fillSeverity(value: Raw): Raw {
   }
 }
 
+const HEADER_ONLY_CWE = new Set(['CWE-693', 'CWE-1021', 'CWE-16', 'CWE-942', 'CWE-346'])
+const HEADER_TITLE = /cabe[cç]alhos?|\bheaders?\b|\bcsp\b|\bhsts\b|x-frame-options|x-content-type/i
+
+/** A finding that is only about missing security headers never goes above low severity. */
+function capHeaderOnly(value: Raw, cwe: readonly string[], title: string): Raw {
+  const only = HEADER_TITLE.test(title) && cwe.every((item) => HEADER_ONLY_CWE.has(item))
+  const severity = value['severidade']
+  if (!only || !['media', 'alta', 'critica'].includes(String(severity))) return {}
+  return {
+    severidade: 'baixa',
+    justificativa_gravidade:
+      value['justificativa_gravidade'] ??
+      'Cabeçalhos de segurança ausentes, sem outro problema comprovado, ficam limitados à gravidade baixa pela ferramenta.',
+  }
+}
+
 function fillFinding(value: unknown): unknown {
   if (!isRecord(value)) return value
   const cwe = texts(value['cwe'])
@@ -85,6 +101,7 @@ function fillFinding(value: unknown): unknown {
   return {
     ...value,
     ...fillSeverity(value),
+    ...capHeaderOnly({ ...value, ...fillSeverity(value) }, cwe, titulo),
     categoria: pick(value, 'categoria') ?? owaspFor(cwe),
     cwe,
     componentes: Array.isArray(value['componentes']) ? value['componentes'] : [],

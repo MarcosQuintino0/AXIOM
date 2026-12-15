@@ -318,8 +318,13 @@ function escapeDouble(text: string): string {
   return text.replace(/[\\"$`]/g, (found) => '\\' + found)
 }
 
+/** Single-quote text; an apostrophe becomes "'" so the output parses back to the same word. */
 function single(text: string): string {
-  return text === '' ? "''" : "'" + text.replaceAll("'", "'\\''") + "'"
+  if (text === '') return "''"
+  return text
+    .split("'")
+    .map((piece) => (piece === '' ? '' : "'" + piece + "'"))
+    .join('"\'"')
 }
 
 function mergeLiterals(word: Word): Word {

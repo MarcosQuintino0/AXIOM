@@ -16,7 +16,7 @@ export function usesCalc(file: FindingsFile): boolean {
   return commands.some((command) => command.includes(CALC_NAME))
 }
 
-export const CALC_SCRIPT = String.raw`import { createHash, createHmac } from 'node:crypto'
+export const CALC_SCRIPT = String.raw`import { createHash, createHmac, createPublicKey } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
 const args = process.argv.slice(2)
@@ -48,7 +48,11 @@ function message() {
 
 function dataFile(name) {
   if (!/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(name)) fail('arquivo de dados deve ser um nome simples')
-  return readFileSync(name, 'utf8').replace(/\r?\n$/, '')
+  try {
+    return readFileSync(name, 'utf8').replace(/\r?\n$/, '')
+  } catch {
+    return fail('arquivo não encontrado: ' + name + ' (declare-o em arquivos)')
+  }
 }
 
 function key() {
@@ -93,6 +97,17 @@ function httpDate() {
   return Number.isNaN(time) ? fail('data HTTP inválida') : String(Math.floor(time / 1000))
 }
 
+function jwkToPem() {
+  let jwk
+  try {
+    jwk = JSON.parse(message())
+  } catch {
+    return fail('a entrada não é uma chave JWK em JSON')
+  }
+  if (jwk.kty !== 'RSA' || jwk.d !== undefined) fail('use a chave PÚBLICA RSA (kty RSA, sem d)')
+  return createPublicKey({ key: jwk, format: 'jwk' }).export({ type: 'spki', format: 'pem' }).trim()
+}
+
 const operations = {
   sha256: () => createHash('sha256').update(message()).digest('hex'),
   sha1: () => createHash('sha1').update(message()).digest('hex'),
@@ -106,6 +121,7 @@ const operations = {
   'base64url-encode': () => b64u(message()),
   'base64url-decode': () => Buffer.from(message(), 'base64url').toString('utf8'),
   'jwt-hs256': jwt,
+  'jwk-to-pem': jwkToPem,
   'epoch-from-http-date': httpDate,
   'now-epoch': () => String(Math.floor(Date.now() / 1000)),
   'json-get': jsonGet,
@@ -128,6 +144,7 @@ export const CALC_OPERATIONS = [
   'base64url-encode',
   'base64url-decode',
   'jwt-hs256',
+  'jwk-to-pem',
   'epoch-from-http-date',
   'now-epoch',
   'json-get',

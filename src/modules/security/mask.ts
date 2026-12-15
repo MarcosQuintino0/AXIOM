@@ -2,7 +2,9 @@ const NAMES =
   '(?:secret|passw(?:or)?d|passphrase|pwd|senha|api[_-]?key|apikey|access[_-]?token|bearer|token|private[_-]?key|credential|signature)'
 /** `name = value`, `name: value` and the same inside escaped JSON strings. */
 const KEY_VALUE = new RegExp(
-  '(' + NAMES + '[\\w-]*\\\\?["\']?\\s*[:=]\\s*\\\\?["\']?)([^\\s"\'`,;)}&\\\\]{3,})',
+  '(' +
+    NAMES +
+    '[\\w-]*\\\\?["\']?\\s*[:=]\\s*\\\\?["\']?)(?!\\$[{(A-Za-z_])([^\\s"\'`,;)}&\\\\]{3,})',
   'gi',
 )
 /** Like KEY_VALUE but skips values read at run time ($VAR, $(...), backticks). */

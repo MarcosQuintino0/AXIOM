@@ -85,7 +85,7 @@ test('legitimate proofs pass the allowlist', () => {
     'curl -s $BASE/x -w "%{http_code}\\n" -o /dev/null',
     'echo hi | base64',
     'sleep 1 && curl -s $BASE/x',
-    'cd $FONTES/src && grep -rn "x" .',
+    'grep -rn "x" $FONTES/src',
   ]
   const files = [{ nome: 'a.txt', conteudo: 'x' }]
   for (const command of ok) assert.equal(check([command], files), '', command)

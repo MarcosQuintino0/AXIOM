@@ -1,18 +1,31 @@
-import { existsSync, readFileSync, statSync } from 'node:fs'
-import { isAbsolute, join, resolve } from 'node:path'
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 
 import type { Finding } from '../../contracts/security.js'
 
 const MAX_BYTES = 5_000_000
 const WINDOW = 3
 
+function insideSource(path: string, sources: readonly string[]): boolean {
+  const real = realpathSync(path)
+  return sources.some((source) => {
+    if (!existsSync(source)) return false
+    const inside = relative(realpathSync(source), real)
+    return inside !== '' && !inside.startsWith('..') && !isAbsolute(inside)
+  })
+}
+
+/** The file a reference names, only when it really lies inside one of the sources. */
 function locate(name: string, sources: readonly string[]): string | undefined {
-  if (isAbsolute(name)) return existsSync(name) && statSync(name).isFile() ? name : undefined
-  for (const source of sources)
-    for (const base of [source, resolve(source, '..')]) {
-      const candidate = join(base, name)
-      if (existsSync(candidate) && statSync(candidate).isFile()) return candidate
-    }
+  if (name.split(/[\\/]/).includes('..')) return undefined
+  const bases = isAbsolute(name)
+    ? ['']
+    : sources.flatMap((source) => [source, resolve(source, '..')])
+  for (const base of bases) {
+    const candidate = base ? join(base, name) : name
+    if (existsSync(candidate) && statSync(candidate).isFile() && insideSource(candidate, sources))
+      return candidate
+  }
   return undefined
 }
 

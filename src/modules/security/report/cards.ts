@@ -3,7 +3,7 @@ import { explainVector } from '../cvss.js'
 import { maskSecrets } from '../mask.js'
 import { declaredFile, ensureGlobOff } from '../proof-text.js'
 import { manualBrowserSteps } from './browser-steps.js'
-import { type BurstRules, portableBurstScript } from './burst-script.js'
+import { burstFileName, type BurstRules, portableBurstScript } from './burst-script.js'
 import { termsIn } from './glossary.js'
 import { anchor, esc, list, paragraphs } from './html.js'
 import { FINAL_RESET } from './library.js'
@@ -85,7 +85,12 @@ function where(finding: Finding): string {
  * A burst step gets a script that needs only Node, and a browser step gets plain manual steps, so
  * a reader without the QA CLI can repeat the proof. The CLI command stays as the operator option.
  */
-function portableScript(command: string, files: readonly ScriptFile[], rules: BurstRules): string {
+function portableScript(
+  command: string,
+  files: readonly ScriptFile[],
+  rules: BurstRules,
+  name: string,
+): string {
   if (command.includes('seguranca navegador')) {
     const spec = declaredFile(command, 'roteiro', files)
     const steps = spec ? manualBrowserSteps(spec.conteudo) : []
@@ -94,7 +99,7 @@ function portableScript(command: string, files: readonly ScriptFile[], rules: Bu
   const spec = declaredFile(command, 'pedido', files)
   const script = spec ? portableBurstScript(spec.conteudo, rules) : undefined
   return script
-    ? `<p>Salve como <code>rajada.mjs</code> e rode <code>node rajada.mjs</code> (Node 18 ou mais novo, no mesmo terminal da preparação).</p>${code(script)}`
+    ? `<p>Salve como <code>${esc(name)}</code> e rode <code>node ${esc(name)}</code> (Node 18 ou mais novo, no mesmo terminal da preparação).</p>${code(script)}`
     : ''
 }
 
@@ -110,9 +115,17 @@ function restoreSentence(text: string, reset: string | undefined): string {
 
 function proof(finding: Finding, shared: readonly ScriptFile[], rules: BurstRules): string {
   const { poc } = finding
+  let bursts = 0
   const steps = poc.passos.map((step) => {
+    const isBurst = step.comando?.includes('seguranca rajada') === true
+    if (isBurst) bursts++
     const script = step.comando
-      ? portableScript(step.comando, [...poc.arquivos, ...shared], rules)
+      ? portableScript(
+          step.comando,
+          [...poc.arquivos, ...shared],
+          rules,
+          burstFileName(finding.id, bursts),
+        )
       : ''
     const command = !step.comando
       ? ''

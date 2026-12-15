@@ -41,10 +41,11 @@ const SHORT_NAMES: Readonly<Record<string, string>> = {
 }
 const WRITES = new Set(['output', 'cookie-jar', 'dump-header'])
 const READS = new Set(['data', 'data-raw', 'data-binary', 'data-urlencode', 'json', 'form'])
-/** A relative path with no ~, drive, parent hops or variables, or a null device. */
-export function isSafeWritePath(value: string): boolean {
-  if (/^(?:\/dev\/null|NUL|\$null|&\d)$/i.test(value)) return true
-  return /^[\w.-][\w./-]*$/.test(value) && !value.split('/').includes('..')
+/** A relative path with no ~, drive, parent hops or variables, or /dev/null (not -, &1 or NUL). */
+function isSafeWritePath(value: string): boolean {
+  if (value === '/dev/null') return true
+  if (/^(?:nul|con|prn|aux|com\d|lpt\d)(?:\..*)?$/i.test(value)) return false
+  return /^[\w.][\w./-]*$/.test(value) && !value.split('/').includes('..')
 }
 
 function declared(name: string, files: ReadonlySet<string>): boolean {

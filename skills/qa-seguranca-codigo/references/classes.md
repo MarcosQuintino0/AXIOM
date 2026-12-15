@@ -35,10 +35,11 @@ Buscas são pontos de partida em qualquer linguagem. Ajuste os nomes ao framewor
 ## Garantias de autenticação em todas as superfícies
 
 - Cada garantia (login, segundo fator, reautenticação, permissão, limite) vale em toda superfície que chega à mesma ação: REST, GraphQL, rotas alternativas ou antigas, websockets, links de exportação e download, páginas renderizadas no servidor. Liste as superfícies do mapa e repita o teste em cada uma; uma só sem a checagem derruba a garantia.
+- Exposição de dados sensíveis por superfície alternativa: para cada entidade com campo mascarado ou omitido (e-mail, documento, telefone, segredo, saldo), compare a resposta de TODA superfície que devolve a mesma entidade (REST, GraphQL, exportação, websocket, versão antiga, notificações), por papel. Mascarado em uma e completo em outra é achado.
 
 ## Injeção em formatos de saída
 
-- Cada exportação ou download (CSV, XLSX, PDF, HTML, e-mail, logs) e cada família de campo que entra nele: células iniciadas por `=`, `+`, `-`, `@` sem neutralização, escape de aspas, quebra de linha e cabeçalhos. Teste todos os formatos e todas as famílias de campo, não só um.
+- Cada exportação ou download (CSV, XLSX, PDF, HTML, e-mail, logs) e cada família de campo que entra nele: células iniciadas por `=`, `+`, `-`, `@` sem neutralização, escape de aspas, quebra de linha e cabeçalhos. Teste todos os formatos e todas as famílias de campo, não só um. Cada caminho de exportação (CSV, XLSX, relatório agendado, download em lote) precisa neutralizar fórmulas; confira o código de cada um separadamente.
 
 ## Cliente (navegador)
 

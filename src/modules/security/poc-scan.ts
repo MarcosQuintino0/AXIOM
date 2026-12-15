@@ -2,10 +2,11 @@ import { isRecord } from '../../contracts/record.js'
 import type { SecurityMission } from '../../contracts/security.js'
 import { browserScriptProblems, parseBrowserScript } from './browser-check.js'
 import { burstLimit, parseBurstSpec } from './burst.js'
-import { curlArguments, isSafeWritePath } from './poc-curl.js'
+import { curlArguments } from './poc-curl.js'
 import { isSessionLogin } from './poc-names.js'
 import { CALC_NAME, CALC_OPERATIONS } from './report/calc-script.js'
 import { assertInScope, ScopeError } from './scope.js'
+import { type Parsed, toolOptions } from './tool-options.js'
 
 /** Marks a variable whose value is computed at run time, so it cannot name a target. */
 export const UNKNOWN = '\u0000'
@@ -21,11 +22,13 @@ export interface ScanState {
   mutating: boolean
   /** Set by any request that can change data, even a login: used to judge a restoration step. */
   writes: boolean
+  /** Seconds of sleep already used by the scanned finding. */
+  slept: number
 }
 
 const CURL = /^curl$/
 const TEXT_TOOLS = new Set(
-  'echo printf grep sed awk cut tr head tail sort uniq wc cat base64 sha256sum shasum date seq sleep test [ export cd true false exit'.split(
+  'echo printf grep sed awk cut tr head tail sort uniq wc cat base64 sha256sum shasum date seq sleep test [ true false'.split(
     ' ',
   ),
 )
@@ -90,11 +93,21 @@ export function requestProblems(args: readonly string[], state: ScanState): stri
 
 const OPERATIONS: readonly string[] = CALC_OPERATIONS
 
-function interpreterProblems(program: string, rest: readonly string[]): string[] {
+/** A --chave-arquivo must name a file declared in arquivos, so the helper never reads others. */
+function keyFileProblems(rest: readonly string[], state: ScanState): string[] {
+  const at = rest.indexOf('--chave-arquivo')
+  if (at < 0) return []
+  const name = (rest[at + 1] ?? '').replace(/^\.\//, '')
+  return state.files.has(name)
+    ? []
+    : [`--chave-arquivo ${name || '(ausente)'} deve ser um arquivo declarado em arquivos`]
+}
+
+function interpreterProblems(program: string, rest: readonly string[], state: ScanState): string[] {
   const calc =
     /^node$/i.test(program) && (rest[0] ?? '') === CALC_NAME && OPERATIONS.includes(rest[1] ?? '')
   return calc
-    ? []
+    ? keyFileProblems(rest, state)
     : [
         `${program} só roda o auxiliar fixo: node qa-calc.mjs <operação> com uma de ${CALC_OPERATIONS.join(', ')}; scripts escritos por você não são aceitos (se o cálculo não existir ali, deixe o achado como provável e explique o cálculo à mão)`,
       ]
@@ -147,10 +160,10 @@ const PATTERN_TOOLS = new Set(['grep', 'sed', 'awk'])
 const OUTSIDE = /^(?:\/(?!dev\/null$)|~|\$\{?HOME\}?|[A-Za-z]:[\\/])/
 
 /** Reads must stay in the current folder or $FONTES: no absolute, ~, $HOME or parent paths. */
-function pathProblems(lower: string, rest: readonly string[]): string[] {
+function pathProblems(lower: string, parsed: Parsed): string[] {
   if (!SAFE_PATH_TOOLS.has(lower)) return []
-  const operands = rest.filter((item) => !item.startsWith('-'))
-  const paths = PATTERN_TOOLS.has(lower) ? operands.slice(1) : operands
+  const skip = PATTERN_TOOLS.has(lower) && !parsed.pattern ? 1 : 0
+  const paths = parsed.operands.slice(skip)
   const hop = paths.some((item) => /(?:^|[\\/])\.\.(?:[\\/]|$)/.test(item))
   const outside = paths.some((item) => OUTSIDE.test(item))
   return hop || outside
@@ -158,63 +171,47 @@ function pathProblems(lower: string, rest: readonly string[]): string[] {
     : []
 }
 
-const AWK_EFFECT = /[>|]|system|getline|close|ENVIRON|@|-f\b|-i\b|--/
-const SED_SCRIPT = /^(?:\d+(?:,\d+)?p|\$p|s(.)(?:(?!\1).)*\1(?:(?!\1).)*\1[gpiI0-9]*)$/
-
-/** sed: only -n/-E/-r, one s/// or p command, so no w, e, r, R or W can appear. */
-function sedProblems(rest: readonly string[]): string[] {
-  const options = rest.filter((item) => item.startsWith('-'))
-  const script = rest.find((item) => !item.startsWith('-')) ?? ''
-  const ok = options.every((item) => /^-[nEr]+$/.test(item)) && SED_SCRIPT.test(script)
-  return ok
-    ? []
-    : ['sed só aceita -n/-E/-r e um comando s/a/b/ ou Np; para o resto use grep, cut ou awk']
-}
-
+/** Option allowlist of a text tool, then reads confined to the folder. */
 function textToolProblems(lower: string, rest: readonly string[]): string[] {
-  const paths = pathProblems(lower, rest)
-  if (paths.length) return paths
-  if (
-    lower === 'sort' &&
-    rest.some((item) =>
-      /^(?:-[a-z]*o|--output|--compress-program|-T|--temporary-directory)/.test(item),
-    )
-  )
-    return ['sort -o/--compress-program/-T gravam ou executam; remova']
-  if (lower === 'date' && rest.some((item) => /^(?:-s|--set)/.test(item)))
-    return ['date -s altera o relógio; remova']
-  if (lower === 'uniq' && rest.filter((item) => !item.startsWith('-')).length > 1)
-    return ['uniq com dois arquivos grava o segundo; remova']
-  if (lower === 'sed') return sedProblems(rest)
-  if (lower === 'awk' && rest.some((item) => AWK_EFFECT.test(item)))
-    return ['awk sem > nem | nem system/getline/-f; para gravar ou executar não use awk']
-  return []
+  const parsed = toolOptions(lower, rest)
+  if (!parsed) return []
+  return parsed.problems.length ? parsed.problems : pathProblems(lower, parsed)
 }
 
 function toolProblems(program: string, rest: readonly string[], state: ScanState): string[] {
   const lower = program.toLowerCase()
   if (lower === 'qa') return qaProblems(rest, state)
-  if (INTERPRETERS.test(lower)) return interpreterProblems(program, rest)
-  const own = ownToolProblems(lower, rest)
+  if (INTERPRETERS.test(lower)) return interpreterProblems(program, rest, state)
+  const own = ownToolProblems(lower, rest, state)
   if (own) return own
   return textToolProblems(lower, rest)
 }
 
 /** Rules of single tools; undefined when the tool has none of its own. */
-function ownToolProblems(lower: string, rest: readonly string[]): string[] | undefined {
-  if (lower === 'sleep')
-    return Number(rest[0]) > 10 || !(Number(rest[0]) >= 0) ? ['sleep até 10 segundos'] : []
-  if (lower === 'printf' && rest.some((item) => item.startsWith('-v')))
-    return ['printf -v atribui variáveis; variáveis só nascem em preparacao.variaveis']
-  if (lower !== 'cd') return undefined
-  const allowed =
-    /^(?:\$\{?FONTES(?:_\d+)?\}?|\$FONTES)/.test(rest[0] ?? '') || isSafeWritePath(rest[0] ?? '')
-  return allowed ? [] : ['cd só para $FONTES ou uma pasta relativa']
+function ownToolProblems(
+  lower: string,
+  rest: readonly string[],
+  state: ScanState,
+): string[] | undefined {
+  const first = Number(rest[0])
+  if (lower === 'sleep') {
+    state.slept += first
+    if (!(first >= 0) || rest.length !== 1 || first > 10) return ['sleep até 10 segundos']
+    return state.slept > 30 ? ['sleep soma mais de 30 segundos no achado'] : []
+  }
+  if (lower === 'seq')
+    return rest.length === 0 ||
+      rest.length > 3 ||
+      rest.some((item) => !/^\d{1,3}$/.test(item)) ||
+      Math.max(...rest.map(Number)) > 50
+      ? ['seq só com números até 50']
+      : []
+  return undefined
 }
 
 function refusal(program: string): string {
   if (
-    /^(?:bash|sh|zsh|dash|pwsh|powershell|cmd|eval|source|\.|exec|env|sudo|xargs|timeout|nohup|unset|set|local|readonly|read|declare|typeset|alias|trap|command|builtin)/i.test(
+    /^(?:bash|sh|zsh|dash|pwsh|powershell|cmd|eval|source|\.|exec|env|sudo|xargs|timeout|nohup|unset|set|local|readonly|read|declare|typeset|alias|trap|command|builtin|cd|exit|export)/i.test(
       program,
     )
   )

@@ -16,7 +16,7 @@ export function idProblems(id: string): string[] {
 }
 
 const CODE_NAME = /\.(?:sh|bash|zsh|mjs|cjs|js|jsx|ts|py|ps1|bat|cmd|rb|php|pl)$/i
-const RESERVED_FILE = /^(?:provas\.sh|rajada-\d+\.mjs|qa-calc\.mjs|\.provas\.tmp|qa_\w*)$/i
+const RESERVED_FILE = /^(?:provas\.sh|rajada-[\w-]+\.mjs|qa-calc\.mjs|\.provas\.tmp|qa_\w*)$/i
 
 /** Why a command may not write to a name: declared files, generated scripts, code or tool config. */
 export function protectedWriteProblems(name: string, files: ReadonlySet<string>): string[] {
