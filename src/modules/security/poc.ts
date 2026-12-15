@@ -1,7 +1,9 @@
 import type { Finding, FindingsFile, SecurityMission } from '../../contracts/security.js'
 import { hasLiteralSecret, hasScriptSecret } from './mask.js'
+import { fileNameProblems, idProblems, variableNameProblems } from './poc-names.js'
 import { placeholderReasons, unsafeReasons } from './poc-rules.js'
 import { scanFile, scanScript, type ScanState } from './poc-scan.js'
+import { isRestoreCommand, restoreLines } from './proof-text.js'
 
 export interface RequestSpec {
   method: string
@@ -89,6 +91,7 @@ function newState(base: ScanState, files: ReadonlySet<string>): ScanState {
     defined: new Set(base.defined),
     problems: [],
     mutating: false,
+    writes: false,
   }
 }
 
@@ -102,21 +105,26 @@ function preparationProblems(file: FindingsFile, mission: SecurityMission) {
     defined,
     problems: [],
     mutating: false,
+    writes: false,
   }
   const problems: string[] = []
   for (const item of file.preparacao.variaveis) {
     const own = newState({ ...base, defined: new Set(defined) }, names)
     own.env = base.env
-    scanScript(item.bash, own)
+    own.problems.push(...commandProblems(item.bash, own, names, true))
+    problems.push(
+      ...variableNameProblems(item.nome).map((text) => `preparacao ${item.nome}: ${text}`),
+    )
     const other = newState(own, names)
     if (item.powershell) scanScript(item.powershell, other)
-    const found = [...own.problems, ...other.problems, ...textProblems(item.bash, true)]
+    const found = [...own.problems, ...other.problems]
     problems.push(...found.map((text) => `preparacao ${item.nome}: ${text}`))
   }
   for (const script of file.preparacao.arquivos) {
     const own = newState(base, names)
     scanFile(script.nome, script.conteudo, own)
     const found = [
+      ...fileNameProblems(script.nome),
       ...own.problems,
       ...unsafeReasons(script.conteudo),
       ...secretInScript(script.conteudo),
@@ -132,8 +140,9 @@ function findingProblems(finding: Finding, file: FindingsFile, base: ScanState):
   )
   const files = new Set(own)
   const state = newState(base, files)
-  const problems: string[] = []
+  const problems: string[] = [...idProblems(finding.id)]
   for (const script of finding.poc.arquivos) {
+    state.problems.push(...fileNameProblems(script.nome))
     scanFile(script.nome, script.conteudo, state)
     for (const reason of unsafeReasons(script.conteudo))
       state.problems.push(`${script.nome}: o script ${reason}`)
@@ -142,13 +151,8 @@ function findingProblems(finding: Finding, file: FindingsFile, base: ScanState):
   }
   finding.poc.passos.forEach((step, index) => {
     if (!step.comando) return
-    const before = state.problems.length
-    scanScript(step.comando, state)
-    state.problems.push(
-      ...textProblems(step.comando, false),
-      ...missingScripts(step.comando, files),
-    )
-    problems.push(...state.problems.splice(before).map((text) => `passo ${index + 1}: ${text}`))
+    const found = commandProblems(step.comando, state, files, false)
+    problems.push(...found.map((text) => `passo ${index + 1}: ${text}`))
   })
   for (const endpoint of finding.endpoints.filter((item) =>
     /^(?:[a-z]+:\/\/|[\w-]+(?:\.[\w-]+)+)/i.test(item),
@@ -163,32 +167,53 @@ function findingProblems(finding: Finding, file: FindingsFile, base: ScanState):
   ]
 }
 
-const RESTORE_COMMAND = /^(?:curl|curl\.exe|iwr|irm|invoke-webrequest|invoke-restmethod|qa\s)/i
-
-function restoreLines(text: string): string[] {
-  return text
-    .split('\n')
-    .map((line) => line.replace(/^\s*(?:[-*]|\d+[.)])\s*/, '').trim())
-    .filter(Boolean)
+/** The one validation every command goes through before it can reach the report or provas.sh. */
+function commandProblems(
+  command: string,
+  state: ScanState,
+  files: ReadonlySet<string>,
+  allowPersonalLogin: boolean,
+): string[] {
+  const before = state.problems.length
+  scanScript(command, state)
+  state.problems.push(
+    ...textProblems(command, allowPersonalLogin),
+    ...missingScripts(command, files),
+  )
+  return state.problems.splice(before)
 }
 
-/** A proof that changes data needs at least one runnable restoration step, or a stated reason. */
-function restoreProblems(finding: Finding, state: ScanState, files: ReadonlySet<string>): string[] {
-  const text = finding.poc.restauracao
-  if (!state.mutating || /^Nada a desfazer:/i.test(text)) return []
-  const reset = state.mission.comando_reset
+function restoreSteps(text: string, state: ScanState, files: ReadonlySet<string>) {
+  const reset = state.mission.comando_reset?.trim()
   const problems: string[] = []
   let runnable = false
   for (const line of restoreLines(text)) {
-    if (reset && line.includes(reset)) runnable = true
-    else if (RESTORE_COMMAND.test(line)) {
+    if (reset && line === reset) runnable = true
+    else if (isRestoreCommand(line)) {
       const own = newState(state, files)
-      scanScript(line, own)
-      problems.push(...own.problems.map((item) => `restauracao: ${item}`))
-      runnable ||= own.problems.length === 0
+      const found = commandProblems(line, own, files, false)
+      problems.push(...found.map((item) => `restauracao: ${item}`))
+      runnable ||= found.length === 0 && own.writes
     }
   }
-  const hint = `${finding.id}: a prova muda dados; poc.restauracao precisa de ao menos um passo executável que desfaz a mudança (um curl pelo próprio sistema${reset ? ', ou o comando de reset da missão' : ''}), ou informe sem_alteracao_persistente com o motivo`
+  return { problems, runnable }
+}
+
+/**
+ * Every restoration command is validated like any step, changing data or not. A proof that
+ * changes data needs at least one that undoes it: a curl that writes, or the mission reset.
+ */
+function restoreProblems(finding: Finding, state: ScanState, files: ReadonlySet<string>): string[] {
+  const text = finding.poc.restauracao
+  const reset = state.mission.comando_reset?.trim()
+  const { problems, runnable } = restoreSteps(text, state, files)
+  if (!state.mutating) return problems
+  if (/^Nada a desfazer:/i.test(text))
+    return [
+      `${finding.id}: a prova muda dados, então sem_alteracao_persistente não vale; informe poc.restauracao com um curl que desfaz a mudança${reset ? ' ou o comando de reset da missão' : ''}`,
+      ...problems,
+    ]
+  const hint = `${finding.id}: a prova muda dados; poc.restauracao precisa de ao menos um passo executável que desfaz a mudança (um curl com -X DELETE/PUT/POST pelo próprio sistema${reset ? ', ou o comando de reset da missão' : ''}), ou informe sem_alteracao_persistente com o motivo se nada persiste`
   return runnable ? problems : [hint, ...problems]
 }
 

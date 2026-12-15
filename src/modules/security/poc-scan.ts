@@ -4,6 +4,7 @@ import { browserScriptProblems, parseBrowserScript } from './browser-check.js'
 import { burstLimit, parseBurstSpec } from './burst.js'
 import { codeProblems } from './poc-code.js'
 import { curlArguments, isSafeWritePath, powershellArguments } from './poc-curl.js'
+import { isSessionLogin, variableNameProblems } from './poc-names.js'
 import {
   afterLeadingSubstitution,
   joinContinuations,
@@ -28,6 +29,8 @@ export interface ScanState {
   problems: string[]
   /** Set when a scanned request, pedido or roteiro can change data on the target. */
   mutating: boolean
+  /** Set by any request that can change data, even a login: used to judge a restoration step. */
+  writes: boolean
 }
 
 const CURL = /^(?:curl|curl\.exe)$/i
@@ -50,7 +53,6 @@ const BUILTINS = new Set(
   ),
 )
 const REDIRECT = /^(?:\d+|&)?(>>?|<<<?|<)(.*)$/
-const SESSION_URL = /login|signin|sign-in|token|\/auth|session/i
 const SAFE_PATH_TOOLS = new Set('cat head tail sort uniq wc cut'.split(' '))
 
 function add(state: ScanState, message: string): void {
@@ -78,7 +80,9 @@ function checkReferences(statement: string, state: ScanState): void {
 /** Why one request target is not acceptable. Payload text is never passed here. */
 function targetProblems(raw: string, state: ScanState): string[] {
   const plain = raw.replace(/\$\([^)]*\)|`[^`]*`/g, 'x')
-  const target = expand(plain, state.env).replace(/[.,;)]+$/, '')
+  const target = expand(plain, state.env)
+    .replace(/[.,;)]+$/, '')
+    .replace(/^(https?:\/\/[^/?#$]+)\$/i, '$1/$')
   if (/\\/.test(target) || /^[a-z][a-z0-9+.-]*:\/\/[^/]*@/i.test(target))
     return [`o alvo ${raw} traz \\ ou usuário@ no endereço, o que esconde o destino real`]
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(target) && !/^https?:\/\//i.test(target))
@@ -107,7 +111,8 @@ function requestProblems(word: string, args: readonly string[], state: ScanState
     : powershellArguments(args, state.files)
   const targets = reading.targets.filter((item) => item !== '')
   const missing = targets.length ? [] : [NO_TARGET]
-  if (reading.mutating && !SESSION_URL.test(targets.join(' '))) state.mutating = true
+  if (reading.mutating) state.writes = true
+  if (reading.mutating && !isSessionLogin(targets, reading.method)) state.mutating = true
   return [
     ...reading.problems,
     ...missing,
@@ -147,9 +152,18 @@ function splitRedirects(tokens: readonly string[]): Split {
   return { words, problems }
 }
 
+const NODE_FILE = /\.(?:mjs|cjs|js)$/
+const PYTHON_FILE = /\.py$/
+
 function interpreterProblems(program: string, rest: readonly string[], state: ScanState): string[] {
   const file = (rest[0] ?? '').replace(/^\.\//, '')
-  if (file && !file.startsWith('-') && state.files.has(file)) return []
+  const wanted = /^node$/i.test(program) ? NODE_FILE : PYTHON_FILE
+  if (file && !file.startsWith('-') && state.files.has(file))
+    return wanted.test(file)
+      ? []
+      : [
+          `${program} só roda ${/^node$/i.test(program) ? '.mjs, .cjs ou .js' : '.py'}; renomeie ${file}`,
+        ]
   if (file && !file.startsWith('-'))
     return [
       `o arquivo ${file} não está em arquivos; declare-o em poc.arquivos ou preparacao.arquivos`,
@@ -222,8 +236,13 @@ function sedProblems(rest: readonly string[]): string[] {
 function textToolProblems(lower: string, rest: readonly string[]): string[] {
   const paths = pathProblems(lower, rest)
   if (paths.length) return paths
-  if (lower === 'sort' && rest.some((item) => /^(?:-[a-z]*o|--output)/.test(item)))
-    return ['sort -o grava arquivo; remova']
+  if (
+    lower === 'sort' &&
+    rest.some((item) =>
+      /^(?:-[a-z]*o|--output|--compress-program|-T|--temporary-directory)/.test(item),
+    )
+  )
+    return ['sort -o/--compress-program/-T gravam ou executam; remova']
   if (lower === 'date' && rest.some((item) => /^(?:-s|--set)/.test(item)))
     return ['date -s altera o relógio; remova']
   if (lower === 'uniq' && rest.filter((item) => !item.startsWith('-')).length > 1)
@@ -268,10 +287,17 @@ function refusal(program: string): string {
   return `o programa ${program} não está na lista permitida (curl, utilitários de texto, node/python3 com arquivo declarado); use curl ou ponha o código em arquivos`
 }
 
+/** NAME=value words before a command set that command's environment. */
+function prefixProblems(words: readonly string[], state: ScanState): void {
+  for (const word of words)
+    for (const problem of variableNameProblems(word.split('=')[0] ?? '')) add(state, problem)
+}
+
 function analyze(tokens: readonly string[], state: ScanState): void {
   const { words, problems } = splitRedirects(tokens)
   for (const problem of problems) add(state, problem)
   const start = words.findIndex((word) => !/^[A-Za-z_]\w*=/.test(word))
+  prefixProblems(words.slice(0, start < 0 ? words.length : start), state)
   if (start < 0) return
   const first = words[start] ?? ''
   const program = first.replace(/^[({@!]+/, '').replace(/\)[\w.]*$/, '')
@@ -313,6 +339,8 @@ function record(statement: string, state: ScanState): string | undefined {
   const match = ASSIGNMENT.exec(statement)
   if (!match) return undefined
   const name = match[1] ?? ''
+  const strict = !statement.startsWith('$') || /^\$env:/i.test(statement)
+  for (const problem of variableNameProblems(name, strict)) add(state, problem)
   const raw = (match[2] ?? '').trim()
   const computed = /\$\(|`|^\(|\$\{[^}]*[:#%/]/.test(raw)
   const value = expand(tokenize(raw).join(' '), state.env)
@@ -324,8 +352,11 @@ function record(statement: string, state: ScanState): string | undefined {
 function scanStatement(raw: string, state: ScanState, depth: number): void {
   const statement = raw.replace(/^(?:(?:do|then|else|elif|if|while|until|!|\{|\()\s+)+/, '').trim()
   if (!statement || /^(?:done|fi|esac|\}|\))$/.test(statement)) return
-  for (const match of statement.matchAll(LOOP_VARIABLE))
-    state.defined.add(match.slice(1).find(Boolean) ?? '')
+  for (const match of statement.matchAll(LOOP_VARIABLE)) {
+    const name = match.slice(1).find(Boolean) ?? ''
+    state.defined.add(name)
+    for (const problem of variableNameProblems(name, false)) add(state, problem)
+  }
   checkReferences(ASSIGNMENT.exec(statement)?.[2] ?? statement, state)
   if (depth < MAX_DEPTH)
     for (const inner of substitutions(statement)) scanScript(inner, state, depth + 1)
@@ -342,7 +373,7 @@ export function scanScript(text: string, state: ScanState, depth = 0): void {
     scanStatement(statement, state, depth)
 }
 
-const CODE_FILE = /\.(?:py|js|mjs|cjs|ts|rb|php)$/i
+const CODE_FILE = /\.(?:py|pyw|js|mjs|cjs|jsx|ts|mts|cts|tsx|rb|php)$/i
 
 /** Check a helper file: shell scripts as scripts, code files as code, JSON burst specs. */
 export function scanFile(name: string, content: string, state: ScanState): void {

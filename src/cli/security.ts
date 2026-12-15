@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
-import { intensities } from '../contracts/security.js'
+import { type FindingsFile, intensities } from '../contracts/security.js'
 import {
   describeOutcome,
   parseBrowserScript,
@@ -144,23 +144,29 @@ function validation(loaded: LoadedMission, input: unknown) {
   }
 }
 
+/** Write provas.sh next to the output; a script that cannot be built is a validation problem. */
+function writeProofs(loaded: LoadedMission, complete: FindingsFile, dir: string): string {
+  const proofs = join(dir, 'provas.sh')
+  writeFileSync(proofs, proofScript(complete, loaded.mission))
+  return proofs
+}
+
 function report(loaded: LoadedMission, values: ReturnType<typeof options>['values']): string {
   if (!values.achados) throw new Error('Informe --achados achados.json')
   const input = readJsonFile(resolve(loaded.cwd, values.achados))
   const { complete, problems } = validation(loaded, input)
-  if (values['so-validar'])
-    return problems.length
-      ? `${problems.length} problema(s); corrija todos e rode de novo:\n- ` + problems.join('\n- ')
-      : 'Sem problemas. Rode "sh provas.sh" uma vez em laboratório recém-reiniciado e então renderize sem --so-validar.'
+  const dir = dirname(resolve(loaded.cwd, values.saida ?? values.achados))
+  if (values['so-validar']) {
+    if (problems.length || !complete)
+      return `${problems.length} problema(s):\n- ` + problems.join('\n- ')
+    return `Sem problemas. Rode uma vez, após reiniciar o laboratório: bash ${writeProofs(loaded, complete, dir)}. Depois renderize sem --so-validar.`
+  }
   if (problems.length || !complete)
     throw new Error('Achados fora das regras:\n- ' + problems.join('\n- '))
   const html = renderReport(complete, burstRules(loaded.mission))
-  const output = values.saida
-    ? resolve(loaded.cwd, values.saida)
-    : join(dirname(resolve(loaded.cwd, values.achados)), 'relatorio.html')
+  const output = values.saida ? resolve(loaded.cwd, values.saida) : join(dir, 'relatorio.html')
   writeFileSync(output, html)
-  const proofs = join(dirname(output), 'provas.sh')
-  writeFileSync(proofs, proofScript(complete))
+  const proofs = writeProofs(loaded, complete, dirname(output))
   return `Relatório escrito em ${output} (${complete.achados.length} achados, ${Math.round(html.length / 1024)} KB). Roteiro executável em ${proofs}.`
 }
 

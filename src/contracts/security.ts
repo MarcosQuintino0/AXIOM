@@ -269,7 +269,10 @@ export function parseFindings(value: unknown): FindingsFile {
     achados: root.each('achados', parseFinding),
     hipoteses_descartadas: root.each(
       'hipoteses_descartadas',
-      (item) => ({ hipotese: item.text('hipotese'), motivo: item.text('motivo') }),
+      (item) => ({
+        hipotese: item.maybeText('hipotese') ?? item.maybeText('titulo') ?? item.text('hipotese'),
+        motivo: item.text('motivo'),
+      }),
       true,
     ),
     cobertura: {

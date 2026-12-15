@@ -1,6 +1,7 @@
 import type { Confidence, Finding, ScriptFile, Severity } from '../../../contracts/security.js'
 import { explainVector } from '../cvss.js'
 import { maskSecrets } from '../mask.js'
+import { declaredFile, ensureGlobOff } from '../proof-text.js'
 import { manualBrowserSteps } from './browser-steps.js'
 import { type BurstRules, portableBurstScript } from './burst-script.js'
 import { termsIn } from './glossary.js'
@@ -86,24 +87,17 @@ function where(finding: Finding): string {
   return list([...files, ...endpoints])
 }
 
-function declared(command: string, option: string, files: readonly ScriptFile[]) {
-  const name = new RegExp('--' + option + '[ =]+["\']?([\\w./\\\\-]+)').exec(command)?.[1]
-  return files.find(
-    (file) => name && file.nome.replaceAll('\\', '/').endsWith(name.replace(/^\.\//, '')),
-  )
-}
-
 /**
  * A burst step gets a script that needs only Node, and a browser step gets plain manual steps, so
  * a reader without the QA CLI can repeat the proof. The CLI command stays as the operator option.
  */
 function portableScript(command: string, files: readonly ScriptFile[], rules: BurstRules): string {
   if (command.includes('seguranca navegador')) {
-    const spec = declared(command, 'roteiro', files)
+    const spec = declaredFile(command, 'roteiro', files)
     const steps = spec ? manualBrowserSteps(spec.conteudo) : []
     return steps.length ? `<p>No seu navegador:</p>${list(steps.map(esc), true)}` : ''
   }
-  const spec = declared(command, 'pedido', files)
+  const spec = declaredFile(command, 'pedido', files)
   const script = spec ? portableBurstScript(spec.conteudo, rules) : undefined
   return script
     ? `<p>Salve como <code>rajada.mjs</code> e rode <code>node rajada.mjs</code> (Node 18 ou mais novo, no mesmo terminal da preparação).</p>${code(script)}`
@@ -121,8 +115,8 @@ function proof(finding: Finding, shared: readonly ScriptFile[], rules: BurstRule
       : script
         ? script +
           '<p class="meta">Alternativa para quem tem a CLI do QA e a missão:</p>' +
-          code(step.comando)
-        : code(step.comando) + powershellNote(step.comando)
+          code(ensureGlobOff(step.comando))
+        : code(ensureGlobOff(step.comando)) + powershellNote(step.comando)
     return `<p>${esc(step.descricao)}</p>${command}<p class="meta">Você deve ver: ${esc(step.resultado_esperado)}</p>`
   })
   return [

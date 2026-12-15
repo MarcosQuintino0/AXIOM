@@ -8,46 +8,10 @@ import { fillFindings } from '../../src/modules/security/report/defaults.js'
 import { proofScript } from '../../src/modules/security/report/proofs.js'
 import { renderReport } from '../../src/modules/security/report/render.js'
 import { baseMission, NOW } from '../support/security-fixtures.js'
+import { buildProof, proofProblems } from '../support/security-proofs.js'
 
-interface Options {
-  restauracao?: string
-  sem?: string
-  files?: { nome: string; conteudo: string }[]
-  mission?: ReturnType<typeof baseMission>
-  resumo?: string
-}
-
-function build(steps: string[], options: Options = {}) {
-  const mission = options.mission ?? baseMission()
-  const poc: Record<string, unknown> = {
-    passos: steps.map((item) => ({ comando: item, esperado: 'x' })),
-    corrigido: 'y',
-    arquivos: options.files ?? [],
-  }
-  if (options.sem) poc['sem_alteracao_persistente'] = options.sem
-  if (options.restauracao) poc['restauracao'] = options.restauracao
-  const input = {
-    achados: [
-      {
-        id: 'F1',
-        titulo: 't',
-        severidade: 'baixa',
-        confianca: 'provavel',
-        resumo: options.resumo ?? 'a',
-        impacto: 'b',
-        evidencia: 'c',
-        poc,
-      },
-    ],
-  }
-  const context = { mission, executions: [], candidateCount: 0, now: NOW, sources: ['/src/app'] }
-  return { file: parseFindings(fillFindings(input, context)), mission }
-}
-
-function check(steps: string[], options: Options = {}): string {
-  const { file, mission } = build(steps, options)
-  return pocProblems(file, mission).join(' | ')
-}
+const build = buildProof
+const check = proofProblems
 
 const RESET = 'curl -s -X DELETE $BASE/a/1'
 
@@ -78,7 +42,8 @@ test('free text is not a restoration; a stated reason or a mission reset command
   const active = baseMission({ intensidade: 'ativo', permite_ativo: true })
   const step = ['curl -s -X POST $BASE/a -d a=1']
   assert.match(check(step, { mission: active, restauracao: 'apague o pedido' }), /executável/)
-  assert.equal(check(step, { mission: active, sem: 'o dado de teste some no reset' }), '')
+  assert.match(check(step, { mission: active, sem: 'some no reset' }), /não vale/)
+  assert.equal(check(['curl -s $BASE/a'], { mission: active, sem: 'só leitura' }), '')
   const reset = baseMission({
     intensidade: 'ativo',
     permite_ativo: true,
@@ -109,8 +74,8 @@ test('rajada with a mutating method and navegador clicks also need a restoration
 })
 
 test('curl globs, last --max-redirs and file-writing flags are handled', () => {
-  assert.match(check(['curl -s "$BASE/a[1-3]"']), /use -g/)
-  assert.equal(check(['curl -sg "$BASE/a[1-3]"']), '')
+  assert.equal(check(['curl -s "$BASE/a[1-3]"']), '')
+  assert.equal(check(['curl -s "${BASE}/a/${ID:-1}"']), '')
   assert.equal(check(['curl -s --max-redirs 5 --max-redirs 0 $BASE/a']), '')
   assert.notEqual(check(['curl -sL --max-redirs 0 --max-redirs 5 $BASE/a']), '')
   assert.notEqual(check(['curl -s -w "%output{x.txt}" $BASE/a']), '')
@@ -176,10 +141,10 @@ test('the report explains known terms inside the card', () => {
 })
 
 test('provas.sh lists every non-hypothesis step with markers and trimmed output', () => {
-  const { file } = build(['curl -s $BASE/a', 'curl -s $BASE/b'], { restauracao: RESET })
-  const text = proofScript(file)
-  assert.match(text, /echo "== F1 passo 1"/)
-  assert.match(text, /echo "== F1 passo 2"/)
+  const { file, mission } = build(['curl -s $BASE/a', 'curl -s $BASE/b'], { restauracao: RESET })
+  const text = proofScript(file, mission)
+  assert.match(text, /== F1 passo 1/)
+  assert.match(text, /== F1 passo 2/)
   assert.match(text, /head -c 400/)
   assert.match(text, /DELETE/)
 })

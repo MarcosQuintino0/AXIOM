@@ -5,6 +5,8 @@ export interface RequestReading {
   targets: string[]
   /** True when the request can change data on the target. */
   mutating: boolean
+  /** Upper-case HTTP method, GET when none is given and POST when only a body is. */
+  method: string
 }
 
 const SHORT_VALUE = new Set('HdXbcowmFAerD')
@@ -84,13 +86,14 @@ interface Walk {
   targets: string[]
   follows: boolean
   stops: boolean
-  globoff: boolean
   mutating: boolean
+  method: string
 }
 
 /** Record what a value option implies: a body or a non-read method changes data. */
 function noteValue(name: string, value: string, walk: Walk): void {
   if (READS.has(name)) walk.mutating = true
+  if (name === 'request') walk.method = value.toUpperCase()
   if (name === 'request' && !/^(?:GET|HEAD)$/i.test(value)) walk.mutating = true
   if (name === 'write-out' && value.includes('%output{'))
     walk.problems.push('-w com %output{...} grava arquivos; remova')
@@ -107,7 +110,6 @@ function longOption(
   const hasInline = arg.includes('=')
   if (LONG_FLAG.has(name)) {
     if (name === 'location') walk.follows = true
-    if (name === 'globoff') walk.globoff = true
     return 0
   }
   if (!LONG_VALUE.has(name)) {
@@ -123,7 +125,6 @@ function longOption(
 
 function noteFlag(char: string, walk: Walk): void {
   if (char === 'L') walk.follows = true
-  if (char === 'g') walk.globoff = true
 }
 
 function shortOptions(
@@ -157,8 +158,8 @@ export function curlArguments(args: readonly string[], files: ReadonlySet<string
     targets: [],
     follows: false,
     stops: false,
-    globoff: false,
     mutating: false,
+    method: '',
   }
   for (let index = 0; index < args.length; index++) {
     const arg = args[index] ?? ''
@@ -170,11 +171,8 @@ export function curlArguments(args: readonly string[], files: ReadonlySet<string
     walk.problems.push(
       '-L segue redirecionamentos para fora do escopo; remova -L ou use --max-redirs 0',
     )
-  if (!walk.globoff && walk.targets.some((item) => /[[{]/.test(item)))
-    walk.problems.push(
-      'o endereço tem [ ou {, que o curl expande em muitas requisições; use -g ou remova',
-    )
-  return { problems: walk.problems, targets: walk.targets, mutating: walk.mutating }
+  const method = walk.method || (walk.mutating ? 'POST' : 'GET')
+  return { problems: walk.problems, targets: walk.targets, mutating: walk.mutating, method }
 }
 
 function powershellValue(arg: string, value: string, files: ReadonlySet<string>): string[] {
@@ -198,9 +196,34 @@ function psValue(args: readonly string[], index: number): [string, number] {
   return [text, extra]
 }
 
+function methodOf(arg: string, value: string): string {
+  return /^-method$/i.test(arg) ? value.toUpperCase() : ''
+}
+
 function changesData(arg: string, value: string): boolean {
   if (/^-(?:body|infile)$/i.test(arg)) return true
   return /^-method$/i.test(arg) && !/^(?:get|head)$/i.test(value)
+}
+
+interface PsRead extends RequestReading {
+  stops: boolean
+}
+
+/** Read one -Name value pair (value may be a spaced hash literal); returns the words used. */
+function psParameter(
+  args: readonly string[],
+  index: number,
+  files: ReadonlySet<string>,
+  read: PsRead,
+) {
+  const arg = args[index] ?? ''
+  const [value, extra] = psValue(args, index)
+  if (/^-uri$/i.test(arg)) read.targets.push(value)
+  read.stops ||= /^-maximumredirection$/i.test(arg) && value === '0'
+  read.mutating ||= changesData(arg, value)
+  read.method = methodOf(arg, value) || read.method
+  read.problems.push(...powershellValue(arg, value, files))
+  return 1 + extra
 }
 
 /** Read Invoke-WebRequest/RestMethod parameters against the allowlist. */
@@ -208,23 +231,19 @@ export function powershellArguments(
   args: readonly string[],
   files: ReadonlySet<string>,
 ): RequestReading {
-  const problems: string[] = []
-  const targets: string[] = []
-  let stops = false
-  let mutating = false
+  const read: PsRead = { problems: [], targets: [], mutating: false, method: '', stops: false }
   for (let index = 0; index < args.length; index++) {
     const arg = args[index] ?? ''
-    if (!arg.startsWith('-')) targets.push(arg)
-    else if (POWERSHELL_VALUE.test(arg)) {
-      const [value, extra] = psValue(args, index)
-      index += 1 + extra
-      if (/^-uri$/i.test(arg)) targets.push(value)
-      stops ||= /^-maximumredirection$/i.test(arg) && value === '0'
-      mutating ||= changesData(arg, value)
-      problems.push(...powershellValue(arg, value, files))
-    } else if (!POWERSHELL_FLAG.test(arg))
-      problems.push(`o parâmetro ${arg} não é permitido em Invoke-WebRequest/RestMethod`)
+    if (!arg.startsWith('-')) read.targets.push(arg)
+    else if (POWERSHELL_VALUE.test(arg)) index += psParameter(args, index, files, read)
+    else if (!POWERSHELL_FLAG.test(arg))
+      read.problems.push(`o parâmetro ${arg} não é permitido em Invoke-WebRequest/RestMethod`)
   }
-  if (!stops) problems.push('use -MaximumRedirection 0 para não seguir redirecionamentos')
-  return { problems, targets, mutating }
+  if (!read.stops) read.problems.push('use -MaximumRedirection 0 para não seguir redirecionamentos')
+  return {
+    problems: read.problems,
+    targets: read.targets,
+    mutating: read.mutating,
+    method: read.method || (read.mutating ? 'POST' : 'GET'),
+  }
 }

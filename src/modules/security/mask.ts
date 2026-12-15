@@ -9,7 +9,7 @@ const KEY_VALUE = new RegExp(
 const KEY_LITERAL = new RegExp(
   '(' +
     NAMES +
-    '[\\w-]*\\\\?["\']?\\s*[:=]\\s*\\\\?["\']?)(?![$(`]|process\\.|os\\.|sys\\.|ENV\\[|getenv|env\\.|args)([^\\s"\'`,;)}&\\\\]{6,})',
+    '[\\w-]*\\\\?["\']?\\s*[:=]\\s*\\\\?["\']?)(?![$(`]|[A-Za-z_$][\\w$.]*\\(|process\\.|os\\.|sys\\.|ENV\\[|getenv|env\\.|args)([^\\s"\'`,;)}&\\\\]{6,})',
   'gi',
 )
 const BEARER = /\b(Bearer|Basic|Token)(\s+)([A-Za-z0-9._~+/=-]{8,})/gi
@@ -80,6 +80,13 @@ export function hasScriptSecret(text: string): boolean {
   return matches(KEY_LITERAL, text) || KNOWN_FORMATS.some((pattern) => matches(pattern, text))
 }
 
+/** A secret-named query value counts only when it is fully literal (no $VAR inside). */
+function literalQuery(text: string): boolean {
+  return [...text.matchAll(new RegExp(SECRET_QUERY.source.replace('`$]+', '`]+'), 'gi'))].some(
+    (match) => !(match[2] ?? '').includes('$'),
+  )
+}
+
 function maskPairs(value: string): string {
   return value.replace(
     /([\w.-]+=)([^;\s]{3,})/g,
@@ -110,7 +117,7 @@ export function hasLiteralSecret(text: string, preparation = false): boolean {
     matches(USERINFO, text) ||
     matches(BASIC_USER, text) ||
     LITERAL_COOKIE.test(text) ||
-    matches(SECRET_QUERY, text) ||
+    literalQuery(text) ||
     LITERAL_HEADER.test(text)
   )
 }

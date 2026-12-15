@@ -232,7 +232,7 @@ test('state-changing proofs need a restoration, and exclusions need a path or UR
   assert.match(build({}), /restauracao/)
   assert.match(build({ restauracao: 'recrie o registro pelo app' }), /executável/)
   assert.equal(build({ restauracao: 'curl -s -X DELETE $BASE/a/1' }), '')
-  assert.equal(build({ sem_alteracao_persistente: 'o registro era de teste e some no reset' }), '')
+  assert.match(build({ sem_alteracao_persistente: 'some no reset' }), /não vale/)
   assert.match(missionProblemsFor({ exclusoes: ['admin'] }).join(' '), /não é um caminho/)
 })
 
