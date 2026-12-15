@@ -81,11 +81,9 @@ export function nucleiPlan(input: PlanInput): ToolPlan {
   )
   args.push(
     '-tags',
-    input.intensity === 'ativo'
-      ? 'exposure,misconfig,tech,panel,cve,takeover'
-      : 'exposure,misconfig,tech,panel',
+    input.intensity === 'ativo' ? 'exposure,misconfig,panel,cve,takeover' : 'exposure,misconfig',
   )
-  args.push('-ud', '/templates', '-severity', 'info,low,medium,high,critical')
+  args.push('-ud', '/templates', '-severity', 'low,medium,high,critical')
   for (const target of input.targets) args.push('-u', target)
   return {
     ...dynamicBase(input, 'nuclei', 'nuclei'),

@@ -18,7 +18,7 @@ import {
 import { collectSources } from './surface/walk.js'
 
 export const allTools = Object.keys(toolIntensity)
-const DEFAULT_TOOLS = ['semgrep', 'gitleaks', 'trivy', 'nmap', 'zap-baseline', 'nuclei']
+const DEFAULT_TOOLS = ['semgrep', 'gitleaks', 'trivy', 'nmap', 'zap-baseline']
 const SPEC_NAMES = /^(?:openapi|swagger)[\w.-]*\.(?:json|ya?ml)$/i
 
 export interface RunOptions {

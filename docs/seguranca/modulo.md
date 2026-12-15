@@ -14,13 +14,13 @@ qa seguranca triagem --missao missao.json
 qa seguranca relatorio --missao missao.json --achados achados.json
 ```
 
-| Etapa | O que faz | Artefato em `.qa/seguranca/<alvo>/` |
-| --- | --- | --- |
-| `validar` | Recusa missão sem autorização válida antes de qualquer execução. | `missao-validada.json` |
-| `mapa` | Lê o código sem rede e ordena arquivos, rotas, pontos sensíveis, segredos e dependências por risco. | `mapa.md`, `mapa.json` |
-| `varrer` | Roda os scanners em contêineres e depois a triagem. Aceita `--ferramentas semgrep,gitleaks` e `--baixar-imagens`. | `ferramentas/`, `execucoes.json`, `candidatos.json` |
-| `triagem` | Normaliza de novo as saídas já gravadas. | `candidatos.json` |
-| `relatorio` | Completa o `achados.json` compacto, valida, confere as provas e gera o HTML. | `relatorio.html` |
+| Etapa       | O que faz                                                                                                                                                                              | Artefato em `.qa/seguranca/<alvo>/`                 |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `validar`   | Recusa missão sem autorização válida antes de qualquer execução.                                                                                                                       | `missao-validada.json`                              |
+| `mapa`      | Lê o código sem rede e ordena arquivos, rotas, pontos sensíveis, segredos e dependências por risco.                                                                                    | `mapa.md`, `mapa.json`                              |
+| `varrer`    | Roda os scanners em contêineres e depois a triagem. Aceita `--ferramentas semgrep,gitleaks` e `--baixar-imagens`. O nuclei é lento e só roda quando pedido com `--ferramentas nuclei`. | `ferramentas/`, `execucoes.json`, `candidatos.json` |
+| `triagem`   | Normaliza de novo as saídas já gravadas.                                                                                                                                               | `candidatos.json`                                   |
+| `relatorio` | Completa o `achados.json` compacto, valida, confere as provas e gera o HTML.                                                                                                           | `relatorio.html`                                    |
 
 A [missão](../../skills/qa-seguranca/references/missao.md) fica fora dos fontes do alvo. Os comandos imprimem apenas um resumo curto. O agente lê `mapa.md` e `candidatos.json`, nunca a saída bruta das ferramentas.
 

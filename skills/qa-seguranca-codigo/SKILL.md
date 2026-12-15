@@ -5,6 +5,8 @@ description: Revisar o código-fonte de um sistema autorizado em busca de falhas
 
 # Revisão estática de segurança
 
+**Limites de QA.** Frontend e backend são somente leitura: nunca altere seus arquivos, nem temporariamente. Cada operação de versionamento exige autorização explícita do usuário por repositório e branch. Autorizar commit não autoriza push.
+
 Fonte somente leitura, dentro de uma missão autorizada ([escopo](../../docs/seguranca/escopo.md)). Comece pelo `mapa.md` de `qa seguranca mapa`. Sem mapa, procure rotas, controladores e middlewares com grep.
 
 1. Leia primeiro os arquivos mais bem pontuados do mapa e depois os que contêm rotas sem controle de acesso detectado. Leia trechos, não arquivos inteiros.

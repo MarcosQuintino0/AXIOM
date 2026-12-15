@@ -5,6 +5,8 @@ description: Registrar achados de segurança em um achados.json compacto, com pr
 
 # Achados e relatório
 
+**Limites de QA.** Frontend e backend são somente leitura: nunca altere seus arquivos, nem temporariamente. Cada operação de versionamento exige autorização explícita do usuário por repositório e branch. Autorizar commit não autoriza push.
+
 Escreva só o que é específico de cada falha. A CLI completa o resto com explicações padrão por classe (CWE), gravidade, restauração e glossário, valida e gera o HTML. Nunca escreva HTML.
 
 1. Crie `achados.json` conforme [o formato](references/achados.md).
