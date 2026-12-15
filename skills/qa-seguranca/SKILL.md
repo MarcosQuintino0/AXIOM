@@ -13,13 +13,13 @@ A leitura do código pelo agente é o motor de detecção. Os scanners complemen
 
 1. **Missão.** `qa seguranca validar --missao m.json`. Se recusar, pare e relate o motivo. Modelo de missão: [missão](references/missao.md).
 2. **Scanners em segundo plano** (execução em background, sem esperar): `qa seguranca varrer --missao m.json`. Leia só o resumo final. Sem Docker, siga sem eles.
-3. **Mapa.** `qa seguranca mapa --missao m.json` e leia `mapa.md`. Ele ordena arquivos, rotas, pontos sensíveis e controles. Leia apenas os arquivos e trechos que ele priorizar.
+3. **Mapa.** `qa seguranca mapa --missao m.json` e leia `mapa.md` (até 8 KB). Ele lista arquivos com faixas de linhas por ponto sensível. Leia só essas faixas (offset/limit), nunca arquivos inteiros.
 4. **Hipóteses.** Revise o código seguindo [qa-seguranca-codigo](../qa-seguranca-codigo/SKILL.md). Prioridade: autorização por objeto, empresa, campo e função; fluxos de autenticação; lógica de negócio, estados e concorrência; injeção, SSRF, arquivos e lado do cliente. Pesquise o que o mapa não mostra com grep dirigido.
-5. **Confirmação.** Teste cada hipótese com a menor ação segura: crie seus próprios dados, junte várias requisições em um único script, restaure o estado. Descarte o que não reproduz e o que parece falha mas tem proteção (consulta parametrizada, lista permitida, checagem de dono). Registre o descarte.
-6. **Candidatos.** Confirme ou descarte cada item de `candidatos.json` que o código ainda não cobriu. Dependências: confirme se o trecho vulnerável é alcançável.
+5. **Confirmação.** Teste cada hipótese com a menor ação segura: crie seus próprios dados, junte todas as verificações ao vivo de uma área em um único script, restaure o estado. Descarte o que não reproduz e o que tem proteção (consulta parametrizada, lista permitida, checagem de dono). Registre o descarte.
+6. **Candidatos.** Perto do fim, rode `qa seguranca triagem --missao m.json` uma vez (até 40 linhas) e confirme ou descarte o que o código ainda não cobriu. Dependência: confirme se o trecho vulnerável é alcançável.
 7. **Achados.** Escreva `achados.json` compacto, só com o que é específico, conforme [qa-seguranca-relatorio](../qa-seguranca-relatorio/SKILL.md). Relacione falhas que se combinam em `cadeia_com`.
-8. **Relatório.** `qa seguranca relatorio --missao m.json --achados achados.json`. O HTML é gerado pela CLI. Nunca escreva HTML.
+8. **Relatório.** `qa seguranca relatorio --missao m.json --achados achados.json` (o HTML sai ao lado do achados.json, ou use `--saida`). A CLI gera o HTML; nunca escreva HTML.
 
 ## Orçamento
 
-Alvo: concluir em até 12 minutos e poucos tokens. Use subagentes em paralelo, um por área do mapa, quando existirem, em modo leitura do código. Pare quando as áreas de maior risco do mapa tiverem sido revisadas e novas hipóteses não aparecerem. Liste em `cobertura.lacunas` o que ficou de fora.
+Alvo: até 12 minutos e poucos tokens. Leia faixas, não arquivos. Sem subagentes aninhados em alvos com menos de ~150 arquivos de código; acima disso, no máximo um por área do mapa, em leitura. Pare quando as áreas de maior risco tiverem sido revisadas e duas leituras seguidas não gerarem hipótese nova. Liste em `cobertura.lacunas` o que ficou de fora.

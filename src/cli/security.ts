@@ -1,8 +1,9 @@
 import { writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { intensities } from '../contracts/security.js'
+import { severityProblems } from '../modules/security/cvss.js'
 import { completeFindings } from '../modules/security/findings.js'
 import {
   type LoadedMission,
@@ -16,7 +17,7 @@ import { renderReport } from '../modules/security/report/render.js'
 import { allTools, runTools } from '../modules/security/runner.js'
 import { toolIntensity } from '../modules/security/scope.js'
 import { buildSurface } from '../modules/security/surface/index.js'
-import { defaultLimits, renderSurface } from '../modules/security/surface/render.js'
+import { renderSurface } from '../modules/security/surface/render.js'
 
 const USAGE = `Uso: qa seguranca ETAPA --missao missao.json
 Etapas: validar | mapa | varrer [--ferramentas a,b] [--baixar-imagens] | triagem | relatorio --achados achados.json [--saida relatorio.html]`
@@ -68,7 +69,7 @@ function surface(loaded: LoadedMission): string {
   return [
     `Mapa pronto em ${map.elapsedMs} ms: ${map.files} arquivos, ${map.routes.length} rotas (${open} sem controle detectado), ${map.sinks.length} pontos sensíveis, ${map.secrets.length} segredos candidatos, ${map.graphql.length} operações GraphQL.`,
     `Prioridades: ${top || 'nenhuma'}.`,
-    `Leia ${join(loaded.dir, 'mapa.md')} (limites: ${defaultLimits.routes} rotas, ${defaultLimits.perKind} pontos por classe). Dados completos em mapa.json.`,
+    `Leia ${join(loaded.dir, 'mapa.md')} (até 8 KB) e depois só os trechos indicados. Dados completos em mapa.json.`,
   ].join('\n')
 }
 
@@ -92,11 +93,12 @@ function report(loaded: LoadedMission, values: ReturnType<typeof options>['value
   if (!values.achados) throw new Error('Informe --achados achados.json')
   const input = readJsonFile(resolve(loaded.cwd, values.achados))
   const complete = completeFindings(loaded, input)
-  const problems = pocProblems(complete, loaded.mission)
-  if (problems.length)
-    throw new Error('Provas de conceito fora das regras:\n- ' + problems.join('\n- '))
+  const problems = [...pocProblems(complete, loaded.mission), ...severityProblems(complete.achados)]
+  if (problems.length) throw new Error('Achados fora das regras:\n- ' + problems.join('\n- '))
   const html = renderReport(complete)
-  const output = resolve(loaded.cwd, values.saida ?? join(loaded.dir, 'relatorio.html'))
+  const output = values.saida
+    ? resolve(loaded.cwd, values.saida)
+    : join(dirname(resolve(loaded.cwd, values.achados)), 'relatorio.html')
   writeFileSync(output, html)
   return `Relatório escrito em ${output} (${complete.achados.length} achados, ${Math.round(html.length / 1024)} KB).`
 }

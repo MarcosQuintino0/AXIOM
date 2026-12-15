@@ -1,4 +1,4 @@
-import type { Confidence, Finding, Severity } from '../../../contracts/security.js'
+import type { Confidence, Finding, ScriptFile, Severity } from '../../../contracts/security.js'
 import { maskSecrets } from '../mask.js'
 import { anchor, esc, list, paragraphs } from './html.js'
 
@@ -38,6 +38,16 @@ function powershellNote(command: string): string {
     : ''
 }
 
+/** Helper scripts shown in full so the reader can save and run them. */
+export function scriptBlocks(files: readonly ScriptFile[]): string {
+  return files
+    .map(
+      (file) =>
+        `<p>Arquivo <code>${esc(file.nome)}</code> (salve com este nome na pasta atual):</p>${code(file.conteudo)}`,
+    )
+    .join('')
+}
+
 function where(finding: Finding): string {
   const files = finding.componentes.map(
     (item) => `<code>${esc(item.arquivo)}${item.linha ? ':' + item.linha : ''}</code>`,
@@ -54,6 +64,7 @@ function proof(finding: Finding): string {
     return `<p>${esc(step.descricao)}</p>${command}<p class="meta">Você deve ver: ${esc(step.resultado_esperado)}</p>`
   })
   return [
+    scriptBlocks(poc.arquivos),
     poc.pre_condicoes.length
       ? '<p><strong>Antes de começar:</strong></p>' + list(poc.pre_condicoes.map(esc))
       : '',
@@ -85,7 +96,7 @@ export function renderCard(finding: Finding, titles: ReadonlyMap<string, string>
 <h3>Como comprovar</h3>${proof(finding)}
 <h3>Como corrigir</h3>${paragraphs(finding.correcao)}
 <h3>Evidência</h3>${code(maskSecrets(finding.evidencia))}
-<h3>Por que esta gravidade</h3><p>${esc(finding.justificativa_gravidade ?? '')} ${esc(SEVERITY_MEANING[severity])} ${esc(CONFIDENCE_MEANING[finding.confianca])}</p>
+<h3>Por que esta gravidade</h3><p>${finding.cvss_vetor ? `CVSS 3.1: <strong>${esc(finding.cvss_pontuacao ?? '?')}</strong> <code>${esc(finding.cvss_vetor)}</code>. ` : ''}${esc(finding.justificativa_gravidade ?? '')} ${esc(SEVERITY_MEANING[severity])} ${esc(CONFIDENCE_MEANING[finding.confianca])}</p>
 ${chain(finding, titles)}
 ${finding.referencias.length ? '<h3>Referências</h3>' + list(finding.referencias.map((reference) => '<code>' + esc(reference) + '</code>')) : ''}
 </section>`

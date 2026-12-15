@@ -54,5 +54,6 @@ export function loadMission(path: string, cwd = process.cwd(), now = new Date())
   const missing = sources.filter((entry) => !existsSync(entry))
   if (missing.length) throw new ScopeError(['fonte inexistente: ' + missing.join(', ')])
   const dir = resolve(cwd, mission.evidencias ?? join('.qa', 'seguranca', slug(mission.alvo.nome)))
+  mkdirSync(dir, { recursive: true })
   return { mission, file, sources, dir, cwd }
 }

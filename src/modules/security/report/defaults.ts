@@ -1,5 +1,6 @@
 import { isRecord } from '../../../contracts/record.js'
 import type { SecurityMission } from '../../../contracts/security.js'
+import { cvssScore, severityOf } from '../cvss.js'
 import { owaspFor } from '../owasp.js'
 import { classFor, DEFAULT_PRECONDITION, DEFAULT_RESTORE } from './library.js'
 
@@ -46,6 +47,18 @@ function fillPoc(source: Raw): Raw {
     resultado_vulneravel: pick(poc, 'resultado_vulneravel', 'vulneravel') ?? lastExpected,
     resultado_corrigido: pick(poc, 'resultado_corrigido', 'corrigido'),
     restauracao: pick(poc, 'restauracao') ?? DEFAULT_RESTORE,
+    arquivos: Array.isArray(poc['arquivos']) ? poc['arquivos'] : [],
+  }
+}
+
+function fillSeverity(value: Raw): Raw {
+  const vector = pick(value, 'cvss_vetor', 'cvss')
+  if (typeof vector !== 'string') return {}
+  const score = cvssScore(vector)
+  return {
+    cvss_vetor: vector,
+    cvss_pontuacao: score?.toFixed(1),
+    severidade: value['severidade'] ?? (score === undefined ? undefined : severityOf(score)),
   }
 }
 
@@ -56,6 +69,7 @@ function fillFinding(value: unknown): unknown {
   const kind = classFor(cwe, titulo)
   return {
     ...value,
+    ...fillSeverity(value),
     categoria: pick(value, 'categoria') ?? owaspFor(cwe),
     cwe,
     componentes: Array.isArray(value['componentes']) ? value['componentes'] : [],
@@ -69,6 +83,22 @@ function fillFinding(value: unknown): unknown {
     referencias: texts(value['referencias']),
     poc: fillPoc(value),
   }
+}
+
+function fillPreparation(value: unknown, mission: SecurityMission): Raw {
+  const raw = isRecord(value) ? value : {}
+  const listed: unknown = raw['variaveis']
+  const variables: unknown[] = Array.isArray(listed) ? listed.slice() : []
+  const hasBase = variables.some((item) => isRecord(item) && item['nome'] === 'BASE')
+  const first = mission.urls[0] ?? ''
+  if (!hasBase)
+    variables.unshift({
+      nome: 'BASE',
+      descricao: 'Endereço do sistema que está sendo testado.',
+      bash: `BASE='${first.replace(/\/$/, '')}'`,
+      powershell: `$BASE = '${first.replace(/\/$/, '')}'`,
+    })
+  return { variaveis: variables, arquivos: Array.isArray(raw['arquivos']) ? raw['arquivos'] : [] }
 }
 
 /** Complete a compact achados.json: the agent writes only what is specific, the module adds the rest. */
@@ -86,6 +116,7 @@ export function fillFindings(input: unknown, context: DefaultContext): unknown {
   const metrics = isRecord(source['metricas']) ? source['metricas'] : {}
   const coverage = isRecord(source['cobertura']) ? source['cobertura'] : {}
   return {
+    preparacao: fillPreparation(source['preparacao'], context.mission),
     missao: {
       nome: context.mission.alvo.nome,
       versao: context.mission.alvo.versao,

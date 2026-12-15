@@ -1,7 +1,7 @@
 import type { Finding, FindingsFile, Severity, ToolExecution } from '../../../contracts/security.js'
 import { parseFindings, severities } from '../../../contracts/security.js'
 import { maskSecrets } from '../mask.js'
-import { renderCard, SEVERITY_LABEL } from './cards.js'
+import { renderCard, scriptBlocks,SEVERITY_LABEL } from './cards.js'
 import { termsIn } from './glossary.js'
 import { anchor, esc, list, paragraphs } from './html.js'
 import { STYLE } from './style.js'
@@ -48,6 +48,16 @@ function summary(findings: readonly Finding[]): string {
       `<a href="#${anchor(finding.id)}"><strong>${esc(finding.id)}</strong></a> <span class="badge ${finding.severidade}">${SEVERITY_LABEL[finding.severidade]}</span> ${esc(finding.resumo_simples.split('\n')[0] ?? '')}`,
   )
   return `<ul class="summary">${items.map((item) => '<li>' + item + '</li>').join('')}</ul>`
+}
+
+function preparation(file: FindingsFile): string {
+  const { variaveis, arquivos } = file.preparacao
+  if (!variaveis.length && !arquivos.length) return ''
+  const rows = variaveis.map(
+    (item) =>
+      `<h3>${esc(item.nome)}</h3><p>${esc(item.descricao)}</p><p>Linux, macOS ou Git Bash:</p>${'<pre><code>' + esc(item.bash) + '</code></pre>'}<p>PowerShell:</p>${'<pre><code>' + esc(item.powershell) + '</code></pre>'}`,
+  )
+  return `<h2>Antes de começar</h2><div class="note"><p>Rode estes passos uma vez, no mesmo terminal, antes de qualquer comprovação. Eles definem os dados usados nos comandos abaixo.</p></div>${rows.join('')}${scriptBlocks(arquivos)}`
 }
 
 function howToRead(): string {
@@ -102,6 +112,7 @@ export function renderReport(input: unknown): string {
 <h2>Resumo: o que encontramos</h2>${summary(file.achados)}
 <h2>Panorama por gravidade</h2>${chart(file.achados)}
 <h2>Como ler este relatório</h2>${howToRead()}
+${preparation(file)}
 <h2>Achados</h2>${ordered.map((finding) => renderCard(finding, titles)).join('\n')}
 ${glossary(file)}
 ${appendix(file)}

@@ -35,6 +35,16 @@ export interface SecurityMission {
   evidencias?: string | undefined
 }
 
+export interface ScriptFile {
+  nome: string
+  conteudo: string
+}
+
+export interface Preparation {
+  variaveis: { nome: string; descricao: string; bash: string; powershell: string }[]
+  arquivos: ScriptFile[]
+}
+
 interface FindingComponent {
   arquivo: string
   linha: number
@@ -46,6 +56,7 @@ interface FindingPoc {
   resultado_vulneravel: string
   resultado_corrigido: string
   restauracao: string
+  arquivos: ScriptFile[]
 }
 
 export interface Finding {
@@ -66,6 +77,9 @@ export interface Finding {
   poc: FindingPoc
   /** Short reason for the severity. Optional: the report explains each level generically. */
   justificativa_gravidade?: string | undefined
+  /** CVSS 3.1 vector written by the agent; the module computes the score. */
+  cvss_vetor?: string | undefined
+  cvss_pontuacao?: string | undefined
   correcao: string
   cadeia_com: string[]
   referencias: string[]
@@ -110,6 +124,7 @@ export interface CandidatesFile {
 export interface FindingsFile {
   missao: { nome: string; versao: string; executor: string }
   gerado_em: string
+  preparacao: Preparation
   achados: Finding[]
   hipoteses_descartadas: { hipotese: string; motivo: string }[]
   cobertura: { categorias: string[]; lacunas: string[] }
@@ -152,6 +167,27 @@ export function parseMission(value: unknown): SecurityMission {
   return mission
 }
 
+const readScript = (item: Reader): ScriptFile => ({
+  nome: item.text('nome'),
+  conteudo: item.text('conteudo'),
+})
+
+function readPreparation(reader: Reader): Preparation {
+  return {
+    variaveis: reader.each(
+      'variaveis',
+      (item) => ({
+        nome: item.text('nome'),
+        descricao: item.text('descricao'),
+        bash: item.text('bash'),
+        powershell: item.text('powershell'),
+      }),
+      true,
+    ),
+    arquivos: reader.each('arquivos', readScript, true),
+  }
+}
+
 function parseFinding(reader: Reader): Finding {
   const poc = reader.child('poc')
   return {
@@ -183,8 +219,11 @@ function parseFinding(reader: Reader): Finding {
       resultado_vulneravel: poc.text('resultado_vulneravel'),
       resultado_corrigido: poc.text('resultado_corrigido'),
       restauracao: poc.text('restauracao'),
+      arquivos: poc.each('arquivos', readScript, true),
     },
     justificativa_gravidade: reader.maybeText('justificativa_gravidade'),
+    cvss_vetor: reader.maybeText('cvss_vetor'),
+    cvss_pontuacao: reader.maybeText('cvss_pontuacao'),
     correcao: reader.text('correcao'),
     cadeia_com: reader.texts('cadeia_com', { optional: true }),
     referencias: reader.texts('referencias', { optional: true }),
@@ -217,6 +256,7 @@ export function parseFindings(value: unknown): FindingsFile {
       executor: mission.text('executor'),
     },
     gerado_em: root.text('gerado_em'),
+    preparacao: readPreparation(root.child('preparacao')),
     achados: root.each('achados', parseFinding),
     hipoteses_descartadas: root.each(
       'hipoteses_descartadas',

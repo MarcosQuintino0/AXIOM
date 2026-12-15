@@ -74,7 +74,7 @@ test('validate, map and report run end to end on a synthetic mission', async (t)
     ]),
   )
   assert.match(done, /1 achados/)
-  assert.match(readFileSync(join(dir, 'relatorio.html'), 'utf8'), /<!DOCTYPE html>/)
+  assert.match(readFileSync(join(root, 'relatorio.html'), 'utf8'), /<!DOCTYPE html>/)
 })
 
 test('an expired mission is refused before anything is written', async (t) => {

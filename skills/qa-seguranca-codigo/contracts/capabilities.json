@@ -2,13 +2,8 @@
   "name": "qa-seguranca-codigo",
   "category": "Segurança",
   "purpose": "Revisar o código-fonte em busca de falhas de segurança por classe e gerar hipóteses a confirmar.",
-  "tools": [
-    "seguranca"
-  ],
-  "limits": [
-    "Fonte somente leitura.",
-    "Hipóteses sem teste ficam com confiança hipotese."
-  ],
+  "tools": ["seguranca"],
+  "limits": ["Fonte somente leitura.", "Hipóteses sem teste ficam com confiança hipotese."],
   "missingInput": "Peça a pasta do código e a missão autorizada. Sem fontes, relate a lacuna.",
   "metric": "Hipóteses confirmadas por hipótese levantada"
 }

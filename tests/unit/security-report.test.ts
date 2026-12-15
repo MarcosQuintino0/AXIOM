@@ -3,6 +3,7 @@ import test from 'node:test'
 
 import type { SecurityMission } from '../../src/contracts/security.js'
 import { parseFindings } from '../../src/contracts/security.js'
+import { cvssScore, severityProblems } from '../../src/modules/security/cvss.js'
 import {
   commandUrls,
   curlCommand,
@@ -61,6 +62,17 @@ function compact(overrides: Record<string, unknown> = {}) {
         },
       },
     ],
+    preparacao: {
+      variaveis: [
+        {
+          nome: 'TOKEN_A',
+          descricao: 'Token do usuário de teste A.',
+          bash: "TOKEN_A=$(curl -s -X POST http://127.0.0.1:8088/login -d 'u=a' | jq -r .token)",
+          powershell:
+            "$TOKEN_A = (curl.exe -s -X POST http://127.0.0.1:8088/login -d 'u=a' | ConvertFrom-Json).token",
+        },
+      ],
+    },
     hipoteses_descartadas: [{ hipotese: 'SQLi em /search', motivo: 'consulta parametrizada' }],
     ...overrides,
   }
@@ -143,4 +155,57 @@ test('command helpers build curl and PowerShell variants and find addresses', ()
     'http://a.test:1/x',
     'https://b.test/y',
   ])
+})
+
+test('variables, scripts and request targets are validated; payload URLs are allowed', () => {
+  const mission = baseMission()
+  const withStep = (command: string, extra: Record<string, unknown> = {}) => {
+    const input = compact()
+    const poc = (input.achados[0] as { poc: Record<string, unknown> }).poc
+    poc['passos'] = [{ comando: command, esperado: 'x' }]
+    Object.assign(poc, extra)
+    return pocProblems(complete(input), mission)
+  }
+  assert.deepEqual(withStep('curl -s $BASE/orders/2 -H "Authorization: Bearer $TOKEN_A"'), [])
+  assert.deepEqual(
+    withStep(
+      'curl -s -X POST $BASE/hook -d \'{"url":"http://169.254.169.254/x"}\' -H "Origin: http://evil.test"',
+    ),
+    [],
+  )
+  assert.match(withStep('curl -s $BASE/x?t=$SENHA')[0] ?? '', /SENHA/)
+  assert.match(withStep('curl -s http://evil.test/x')[0] ?? '', /fora do escopo/)
+  assert.match(withStep('bash ./corrida.sh')[0] ?? '', /corrida\.sh/)
+  assert.deepEqual(
+    withStep('bash ./corrida.sh', { arquivos: [{ nome: 'corrida.sh', conteudo: 'echo ok' }] }),
+    [],
+  )
+  assert.deepEqual(withStep('T=$(curl -s $BASE/login); curl -s $BASE/me -H "X: $T"'), [])
+})
+
+test('CVSS scores are computed and a contradicting severity needs a reason', () => {
+  assert.equal(cvssScore('CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H'), 9.8)
+  assert.equal(cvssScore('CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N'), 6.5)
+  assert.equal(cvssScore('CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N'), 6.1)
+  assert.equal(cvssScore('lixo'), undefined)
+  const input = compact()
+  const first = input.achados[0] as Record<string, unknown>
+  first['cvss'] = 'CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N'
+  delete first['severidade']
+  const file = complete(input)
+  assert.equal(file.achados[0]?.severidade, 'media')
+  assert.equal(file.achados[0]?.cvss_pontuacao, '6.5')
+  assert.deepEqual(severityProblems(file.achados), [])
+  first['severidade'] = 'critica'
+  assert.match(severityProblems(complete(input).achados)[0] ?? '', /mais de um nível/)
+  first['justificativa_gravidade'] = 'Atinge todas as lojas.'
+  assert.deepEqual(severityProblems(complete(input).achados), [])
+  assert.match(renderReport(complete(input)), /CVSS 3\.1/)
+})
+
+test('the report shows the preparation box with bash and PowerShell versions', () => {
+  const html = renderReport(complete(compact()))
+  assert.match(html, /Antes de começar/)
+  assert.match(html, /TOKEN_A/)
+  assert.match(html, /ConvertFrom-Json/)
 })

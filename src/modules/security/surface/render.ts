@@ -1,12 +1,17 @@
+import { routeScore } from './rank.js'
 import type { SinkHit, SurfaceMap } from './types.js'
 
 export interface RenderLimits {
   routes: number
-  perKind: number
   files: number
+  ranges: number
 }
 
-export const defaultLimits: RenderLimits = { routes: 70, perKind: 6, files: 15 }
+export const defaultLimits: RenderLimits = { routes: 30, files: 12, ranges: 5 }
+
+const MAX_BYTES = 8000
+const NOT_PRIORITY =
+  /(?:^|\/)(?:seeds?|fixtures?|tests?|__tests__|specs?|mocks?|migrations?|e2e|examples?|docs?|samples?)(?:\/|\.)|\.(?:test|spec)\.|seed|fixture/i
 
 const KIND_TITLES: Readonly<Record<string, string>> = {
   sql: 'Injeção SQL',
@@ -43,96 +48,141 @@ const KIND_TITLES: Readonly<Record<string, string>> = {
   race: 'Concorrência (corrida)',
 }
 
-function groupByKind(sinks: readonly SinkHit[]) {
-  const groups = new Map<string, SinkHit[]>()
-  for (const sink of sinks) groups.set(sink.kind, [...(groups.get(sink.kind) ?? []), sink])
-  return [...groups.entries()].sort(
-    ([, left], [, right]) =>
-      right.reduce((sum, hit) => sum + hit.weight, 0) -
-      left.reduce((sum, hit) => sum + hit.weight, 0),
-  )
+function priority(path: string): boolean {
+  return !NOT_PRIORITY.test(path)
 }
 
-function routeSection(map: SurfaceMap, limit: number): string[] {
-  const shown = map.routes.slice(0, limit)
-  const open = map.routes.filter((route) => route.auth.length === 0).length
-  return [
-    `## Rotas (${map.routes.length} no total, ${open} sem controle de acesso detectado; ${shown.length} de maior risco abaixo)`,
-    '`!` = nenhum controle de acesso detectado no código da rota. Confirme lendo o handler e o middleware global.',
-    ...shown.map(
-      (route) =>
-        `${route.auth.length ? '·' : '!'} ${route.method} ${route.path} — ${route.file}:${route.line} ${route.handler}` +
-        (route.auth.length ? ' [' + route.auth.join(', ') + ']' : ''),
-    ),
-  ]
+interface Range {
+  from: number
+  to: number
+  kinds: Set<string>
 }
 
-function sinkSection(map: SurfaceMap, perKind: number): string[] {
-  const lines = [
-    '## Pontos sensíveis por classe (apenas candidatos; cada um exige leitura e teste)',
-  ]
-  for (const [kind, hits] of groupByKind(map.sinks)) {
-    lines.push(`### ${KIND_TITLES[kind] ?? kind} (${hits.length})`)
-    const top = [...hits].sort((left, right) => right.weight - left.weight).slice(0, perKind)
-    lines.push(...top.map((hit) => `- ${hit.file}:${hit.line} — ${hit.label}: \`${hit.snippet}\``))
+/** Merge sinks that sit within a few lines of each other into one range to read. */
+function rangesOf(sinks: readonly SinkHit[]): Range[] {
+  const sorted = [...sinks].sort((left, right) => left.line - right.line)
+  const ranges: Range[] = []
+  for (const sink of sorted) {
+    const last = ranges.at(-1)
+    if (last && sink.line - last.to <= 12) {
+      last.to = sink.line + 6
+      last.kinds.add(sink.kind)
+    } else
+      ranges.push({
+        from: Math.max(1, sink.line - 4),
+        to: sink.line + 8,
+        kinds: new Set([sink.kind]),
+      })
+  }
+  return ranges
+}
+
+function fileSection(map: SurfaceMap, limits: RenderLimits): string[] {
+  const ranked = map.ranked.filter((item) => priority(item.file)).slice(0, limits.files)
+  const lines = ['## Arquivos para ler (use offset/limit nos trechos; não leia o arquivo inteiro)']
+  for (const item of ranked) {
+    const own = map.sinks.filter((sink) => sink.file === item.file)
+    const parts = rangesOf(own)
+      .slice(0, limits.ranges)
+      .map((range) => `L${range.from}-${range.to} ${[...range.kinds].join('+')}`)
+    lines.push(`- ${item.file} (${item.score}): ${parts.join('; ') || item.routes + ' rotas'}`)
   }
   return lines
 }
 
-function dependencySection(map: SurfaceMap): string[] {
-  if (!map.dependencies.length) return []
+function routeSection(map: SurfaceMap, limit: number): string[] {
+  const all = map.routes.filter((route) => priority(route.file))
+  const open = all.filter((route) => route.auth.length === 0).length
+  const sensitive = [...all]
+    .filter(
+      (route) =>
+        route.auth.length === 0 || /[:{<]|admin|export|pay|refund|token|upload/i.test(route.path),
+    )
+    .sort((left, right) => routeScore(right) - routeScore(left))
+    .slice(0, limit)
+  const byFile = new Map<string, string[]>()
+  for (const route of sensitive) {
+    const mark = route.auth.length ? '' : '!'
+    byFile.set(route.file, [
+      ...(byFile.get(route.file) ?? []),
+      `${route.method} ${route.path}${mark} :${route.line}`,
+    ])
+  }
   return [
-    '## Dependências',
-    ...map.dependencies.map(
-      (dep) =>
-        `- ${dep.file} (${dep.ecosystem}): ${dep.direct} diretas, ${dep.dev} de desenvolvimento, ` +
-        (dep.lockfile ? 'com lockfile' : 'SEM lockfile') +
-        (dep.risky.length ? '; atenção: ' + dep.risky.join(', ') : ''),
-    ),
+    `## Rotas sensíveis (${all.length} no total, ${open} sem controle detectado; "!" = sem controle detectado; confirme no middleware global)`,
+    ...[...byFile].map(([file, items]) => `- ${file}: ${items.join(', ')}`),
   ]
 }
 
-/** Render the map as compact Markdown for an agent: ranked, bounded and free of secrets. */
-export function renderSurface(map: SurfaceMap, limits: RenderLimits = defaultLimits): string {
+function signalLine(map: SurfaceMap): string {
+  const counts = new Map<string, number>()
+  for (const sink of map.sinks.filter((item) => priority(item.file)))
+    counts.set(sink.kind, (counts.get(sink.kind) ?? 0) + 1)
+  const text = [...counts]
+    .sort((left, right) => right[1] - left[1])
+    .map(([kind, count]) => `${KIND_TITLES[kind] ?? kind} ${count}`)
+  return text.length ? '## Sinais por classe (total)\n' + text.join(', ') : ''
+}
+
+function extras(map: SurfaceMap): string[] {
+  const lines: string[] = []
+  if (map.graphql.length)
+    lines.push(
+      '## GraphQL (sem diretiva de acesso = "!")',
+      map.graphql
+        .filter((op) => priority(op.file))
+        .slice(0, 25)
+        .map((op) => `${op.operation}.${op.name}${op.auth.length ? '' : '!'} ${op.file}:${op.line}`)
+        .join('; '),
+    )
+  const secrets = map.secrets.filter((hit) => priority(hit.file)).slice(0, 6)
+  if (secrets.length)
+    lines.push(
+      '## Segredos candidatos (mascarados)',
+      ...secrets.map((hit) => `- ${hit.file}:${hit.line} \`${hit.snippet.slice(0, 60)}\``),
+    )
+  const weak = map.dependencies.filter((dep) => !dep.lockfile || dep.risky.length)
+  if (weak.length)
+    lines.push(
+      '## Dependências',
+      ...weak.map(
+        (dep) =>
+          `- ${dep.file}: ${dep.lockfile ? '' : 'sem lockfile; '}${dep.risky.slice(0, 3).join(', ')}`,
+      ),
+    )
+  const controls = Object.keys(map.controls)
+  if (controls.length) lines.push('## Controles vistos (possíveis armadilhas)', controls.join(', '))
+  return lines
+}
+
+function build(map: SurfaceMap, limits: RenderLimits): string {
   const languages = Object.entries(map.languages)
     .map(([name, count]) => `${name}:${count}`)
     .join(' ')
-  const lines = [
-    `# Mapa da superfície de ataque — ${map.files} arquivos (${languages}) em ${map.elapsedMs} ms`,
-    ...(map.truncated
-      ? ['Aviso: a leitura foi limitada pelo teto de arquivos; indique pastas menores.']
-      : []),
-    '## Arquivos prioritários (leia primeiro)',
-    ...map.ranked
-      .slice(0, limits.files)
-      .map(
-        (item, index) =>
-          `${index + 1}. ${item.file} — ${item.score} pts, ${item.routes} rotas; ${item.kinds.join(', ') || 'sem sinais'}`,
-      ),
-    ...routeSection(map, limits.routes),
-  ]
-  if (map.graphql.length)
-    lines.push(
-      '## GraphQL',
-      ...map.graphql
-        .slice(0, 60)
-        .map(
-          (op) =>
-            `- ${op.operation}.${op.name}(${op.args}) — ${op.file}:${op.line} ${op.source}${op.auth.length ? ' ' + op.auth.join(' ') : ' [sem diretiva de acesso]'}`,
-        ),
-    )
-  lines.push(...sinkSection(map, limits.perKind))
-  if (map.secrets.length)
-    lines.push(
-      '## Segredos candidatos (valores mascarados)',
-      ...map.secrets.slice(0, 15).map((hit) => `- ${hit.file}:${hit.line} — \`${hit.snippet}\``),
-    )
-  lines.push(...dependencySection(map))
-  const controls = Object.entries(map.controls)
-  if (controls.length)
-    lines.push(
-      '## Controles de proteção vistos (possíveis armadilhas: confirme antes de reportar)',
-      controls.map(([name, count]) => `${name} (${count})`).join('; '),
-    )
-  return lines.join('\n') + '\n'
+  return (
+    [
+      `# Mapa da superfície — ${map.files} arquivos (${languages})${map.truncated ? ' [limitado pelo teto de arquivos]' : ''}`,
+      ...fileSection(map, limits),
+      ...routeSection(map, limits.routes),
+      signalLine(map),
+      ...extras(map),
+    ]
+      .filter(Boolean)
+      .join('\n') + '\n'
+  )
+}
+
+/** Render the map as Markdown of at most 8 KB: files with line ranges, sensitive routes, signals. */
+export function renderSurface(map: SurfaceMap, limits: RenderLimits = defaultLimits): string {
+  let current = limits
+  let text = build(map, current)
+  while (Buffer.byteLength(text) > MAX_BYTES && current.files > 3) {
+    current = {
+      files: current.files - 1,
+      routes: Math.max(5, current.routes - 3),
+      ranges: Math.max(2, current.ranges - (current.files % 3 === 0 ? 1 : 0)),
+    }
+    text = build(map, current)
+  }
+  return text
 }

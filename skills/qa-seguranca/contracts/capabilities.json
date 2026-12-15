@@ -2,9 +2,7 @@
   "name": "qa-seguranca",
   "category": "Segurança",
   "purpose": "Encontrar e comprovar falhas de segurança em um alvo autorizado e entregar achados e relatório.",
-  "tools": [
-    "seguranca"
-  ],
+  "tools": ["seguranca"],
   "limits": [
     "Somente alvos e intensidade da missão autorizada.",
     "Fontes somente leitura, dados sintéticos e provas seguras com restauração."

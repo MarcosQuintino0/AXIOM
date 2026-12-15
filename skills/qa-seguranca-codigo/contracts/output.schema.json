@@ -2,18 +2,11 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "status",
-    "hypotheses",
-    "reason"
-  ],
+  "required": ["status", "hypotheses", "reason"],
   "properties": {
     "status": {
       "type": "string",
-      "enum": [
-        "hypotheses",
-        "blocked"
-      ]
+      "enum": ["hypotheses", "blocked"]
     },
     "hypotheses": {
       "type": "integer",

@@ -32,6 +32,10 @@ Buscas são pontos de partida em qualquer linguagem. Ajuste os nomes ao framewor
 - Caminhos: `path.join|open|sendFile` com nome do usuário, `..`, caminhos absolutos, links simbólicos, extração de zip.
 - Upload: tipo, extensão, tamanho, nome final, pasta servida como código, SVG e HTML.
 
+## Garantias de autenticação em todas as superfícies
+
+- Cada garantia (login, segundo fator, reautenticação, permissão, limite) vale em toda superfície que chega à mesma ação: REST, GraphQL, rotas alternativas ou antigas, websockets, links de exportação e download, páginas renderizadas no servidor. Liste as superfícies do mapa e repita o teste em cada uma; uma só sem a checagem derruba a garantia.
+
 ## Cliente (navegador)
 
 - XSS armazenado, refletido e no DOM: `innerHTML|dangerouslySetInnerHTML|v-html|document.write|| safe`. Mensagens de erro, nomes de arquivo e campos de relatórios.
@@ -45,6 +49,7 @@ Buscas são pontos de partida em qualquer linguagem. Ajuste os nomes ao framewor
 - Tempo: expiração, janelas, fuso, uso depois de vencido.
 - Corrida: ler, decidir e gravar sem trava. Procure `findOne` seguido de `save|update` sem transação, `FOR UPDATE`, `$inc` ou restrição única. Teste com poucas requisições simultâneas, nunca em volume.
 - Idempotência: repetir uma requisição duplica o efeito?
+- Invariantes de dinheiro: o total devolvido ou creditado nunca passa do efetivamente pago (depois de descontos, cupons e créditos). Teste operação parcial, repetida e a soma de várias operações sobre o mesmo pedido, não só uma chamada.
 
 ## Desserialização, protótipo, segredos e criptografia
 

@@ -195,6 +195,8 @@ export function triage(raw: readonly Candidate[], options: TriageOptions = {}): 
   }
 }
 
+const MAX_LISTED = 34
+
 function describe(item: Candidate): string {
   const place = item.arquivo
     ? ` ${item.arquivo}${item.linha ? ':' + item.linha : ''}`
@@ -219,7 +221,12 @@ export function summarise(file: CandidatesFile): string {
     .map((severity) => `${counts.get(severity)} ${severity}`)
   const lines = [
     `Candidatos: ${file.candidatos.length} (${header.join(', ') || 'nenhum'}), ruído descartado: ${file.ruido.length}, omitidos por limite: ${file.omitidos}`,
-    ...file.candidatos.map(describe),
+    ...file.candidatos.slice(0, MAX_LISTED).map(describe),
+    ...(file.candidatos.length > MAX_LISTED
+      ? [
+          `+ ${file.candidatos.length - MAX_LISTED} candidatos de menor gravidade em candidatos.json`,
+        ]
+      : []),
   ]
   const reasons = tally(file.ruido, (item) => item.ruido ?? '?')
   if (reasons.size)
