@@ -5,7 +5,7 @@ import type { SecurityMission } from '../../contracts/security.js'
 import { assertInScope, ScopeError } from './scope.js'
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
-const METHODS = new Set(['GET', ...MUTATING])
+const METHODS = new Set(['GET', 'HEAD', ...MUTATING])
 const DEFAULT_COUNT = 20
 const SAFE_COUNT = 5
 const MAX_COUNT = 50
@@ -63,6 +63,24 @@ export function parseBurstSpec(value: unknown, override?: number): BurstSpec {
     campos: strings(value['campos']),
     variaveis: strings(value['variaveis']),
   }
+}
+
+/** The numbers a burst script must enforce for a mission (cap 0 means bursts are not allowed). */
+export function burstRules(mission: SecurityMission): {
+  cap: number
+  mutating: boolean
+  origins: string[]
+} {
+  const origins = [...new Set(mission.urls.map((url) => new URL(url).origin))]
+  return { ...burstNumbers(mission), origins }
+}
+
+function burstNumbers(mission: SecurityMission): { cap: number; mutating: boolean } {
+  const declared = Math.min(MAX_COUNT, mission.rajada_max ?? DEFAULT_COUNT)
+  if (mission.intensidade === 'passivo') return { cap: 0, mutating: false }
+  if (mission.intensidade === 'seguro')
+    return { cap: Math.min(declared, SAFE_COUNT), mutating: false }
+  return { cap: declared, mutating: true }
 }
 
 /** Largest burst the mission allows: none when passive, a few when safe, up to rajada_max when active. */

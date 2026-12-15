@@ -9,7 +9,11 @@ import { pocProblems } from '../../src/modules/security/poc.js'
 import { fillFindings } from '../../src/modules/security/report/defaults.js'
 import { anchor } from '../../src/modules/security/report/html.js'
 import { renderReport } from '../../src/modules/security/report/render.js'
-import { exclusionPaths, exclusionPatterns } from '../../src/modules/security/scope.js'
+import {
+  exclusionPaths,
+  exclusionPatterns,
+  missionProblems,
+} from '../../src/modules/security/scope.js'
 import { baseMission, NOW } from '../support/security-fixtures.js'
 
 function problems(
@@ -28,7 +32,12 @@ function problems(
         resumo: 'a',
         impacto: 'b',
         evidencia: 'c',
-        poc: { passos: steps, corrigido: 'y', arquivos: extra.arquivos ?? [] },
+        poc: {
+          passos: steps,
+          corrigido: 'y',
+          restauracao: 'desfazer pelo sistema',
+          arquivos: extra.arquivos ?? [],
+        },
       },
     ],
   }
@@ -188,4 +197,77 @@ test('report explains severity in plain Portuguese and renders optional pieces',
   assert.match(html, /Git Bash/)
   assert.match(html, /FONTES/)
   assert.match(html, /apague A\napague B/)
+})
+
+test('state-changing proofs need a restoration, and exclusions need a path or URL', async () => {
+  const { pocProblems: guard } = await import('../../src/modules/security/poc.js')
+  const mission = baseMission()
+  const build = (poc: Record<string, unknown>) =>
+    guard(
+      parseFindings(
+        fillFindings(
+          {
+            achados: [
+              {
+                id: 'F1',
+                titulo: 't',
+                severidade: 'baixa',
+                confianca: 'provavel',
+                resumo: 'a',
+                impacto: 'b',
+                evidencia: 'c',
+                poc: {
+                  passos: ['curl -s -X DELETE $BASE/a/1 => 204'],
+                  corrigido: 'y',
+                  ...poc,
+                },
+              },
+            ],
+          },
+          { mission, executions: [], candidateCount: 0, now: NOW },
+        ),
+      ),
+      mission,
+    ).join(' | ')
+  assert.match(build({}), /restauracao/)
+  assert.equal(build({ restauracao: 'recrie o registro pelo app' }), '')
+  assert.equal(build({ sem_alteracao_persistente: 'o registro era de teste e some no reset' }), '')
+  assert.match(missionProblemsFor({ exclusoes: ['admin'] }).join(' '), /não é um caminho/)
+})
+
+function missionProblemsFor(extra: Record<string, unknown>): string[] {
+  return missionProblems({ ...baseMission(), ...extra }, NOW)
+}
+
+test('browser steps are checked and rendered with a portable Playwright script', () => {
+  const mission = baseMission()
+  const roteiro = { inicio: '$BASE/p?q=1', passos: [], variaveis: [] }
+  const html = renderReport(
+    fillFindings(
+      {
+        achados: [
+          {
+            id: 'F1',
+            titulo: 'XSS',
+            severidade: 'media',
+            confianca: 'confirmada',
+            resumo: 'a',
+            impacto: 'b',
+            evidencia: 'c',
+            poc: {
+              passos: [
+                'qa seguranca navegador --missao m.json --roteiro r.json => alerta qa-xss-1',
+              ],
+              arquivos: [{ nome: 'r.json', conteudo: JSON.stringify(roteiro) }],
+              corrigido: 'y',
+            },
+          },
+        ],
+      },
+      { mission, executions: [], candidateCount: 0, now: NOW },
+    ),
+    { cap: 5, mutating: false, origins: ['http://127.0.0.1:8088'] },
+  )
+  assert.match(html, /navegador\.mjs/)
+  assert.match(html, /playwright/)
 })

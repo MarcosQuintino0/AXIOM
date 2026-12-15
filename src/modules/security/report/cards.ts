@@ -1,7 +1,8 @@
 import type { Confidence, Finding, ScriptFile, Severity } from '../../../contracts/security.js'
 import { explainVector } from '../cvss.js'
 import { maskSecrets } from '../mask.js'
-import { portableBurstScript } from './burst-script.js'
+import { portableBrowserScript } from './browser-script.js'
+import { type BurstRules, portableBurstScript } from './burst-script.js'
 import { anchor, esc, list, paragraphs } from './html.js'
 
 export const SEVERITY_LABEL: Readonly<Record<Severity, string>> = {
@@ -69,25 +70,42 @@ function where(finding: Finding): string {
 }
 
 /** A burst step also gets a script that needs only Node, so a reader without the QA CLI can run it. */
-function portableAlternative(command: string, files: readonly ScriptFile[]): string {
+function portableScript(command: string, files: readonly ScriptFile[], rules: BurstRules): string {
+  if (command.includes('seguranca navegador')) return portableBrowser(command, files, rules)
   const name = /--pedido[ =]+["']?([\w./\\-]+)/.exec(command)?.[1]
   const spec = files.find(
     (file) => name && file.nome.replaceAll('\\', '/').endsWith(name.replace(/^\.\//, '')),
   )
-  const script = spec ? portableBurstScript(spec.conteudo) : undefined
+  const script = spec ? portableBurstScript(spec.conteudo, rules) : undefined
   return script
-    ? `<p>Sem a CLI do QA: salve como <code>rajada.mjs</code> e rode <code>node rajada.mjs</code> (Node 18 ou mais novo; as variáveis da preparação precisam estar exportadas no mesmo terminal).</p>${code(script)}`
+    ? `<p>Salve como <code>rajada.mjs</code> e rode <code>node rajada.mjs</code> (Node 18 ou mais novo, no mesmo terminal da preparação).</p>${code(script)}`
     : ''
 }
 
-function proof(finding: Finding, shared: readonly ScriptFile[]): string {
+function portableBrowser(command: string, files: readonly ScriptFile[], rules: BurstRules): string {
+  const name = /--roteiro[ =]+["']?([\w./\\-]+)/.exec(command)?.[1]
+  const spec = files.find(
+    (file) => name && file.nome.replaceAll('\\', '/').endsWith(name.replace(/^\.\//, '')),
+  )
+  const script = spec ? portableBrowserScript(spec.conteudo, rules) : undefined
+  return script
+    ? `<p>Salve como <code>navegador.mjs</code> e rode <code>node navegador.mjs</code>. Precisa do Playwright (<code>npm i playwright</code> e <code>npx playwright install chromium</code>); tudo fora do escopo é bloqueado sem ser acessado.</p>${code(script)}`
+    : ''
+}
+
+function proof(finding: Finding, shared: readonly ScriptFile[], rules: BurstRules): string {
   const { poc } = finding
   const steps = poc.passos.map((step) => {
-    const command = step.comando
-      ? code(step.comando) +
-        powershellNote(step.comando) +
-        portableAlternative(step.comando, [...poc.arquivos, ...shared])
+    const script = step.comando
+      ? portableScript(step.comando, [...poc.arquivos, ...shared], rules)
       : ''
+    const command = !step.comando
+      ? ''
+      : script
+        ? script +
+          '<p class="meta">Alternativa para quem tem a CLI do QA e a missão:</p>' +
+          code(step.comando)
+        : code(step.comando) + powershellNote(step.comando)
     return `<p>${esc(step.descricao)}</p>${command}<p class="meta">Você deve ver: ${esc(step.resultado_esperado)}</p>`
   })
   return [
@@ -115,6 +133,7 @@ export function renderCard(
   finding: Finding,
   titles: ReadonlyMap<string, string>,
   shared: readonly ScriptFile[] = [],
+  rules: BurstRules = { cap: 5, mutating: false },
 ): string {
   const severity = finding.severidade
   return `<section class="card ${severity}" id="${anchor(finding.id)}">
@@ -124,7 +143,7 @@ export function renderCard(
 <h3>Por que importa</h3>${paragraphs(finding.por_que_importa)}
 <h3>O que um atacante poderia fazer</h3>${paragraphs(finding.impacto)}
 <h3>Onde está</h3>${where(finding)}${finding.usos.length ? '<p>Onde o código vulnerável é usado:</p>' + list(finding.usos.map(esc)) : ''}
-<h3>Como comprovar</h3>${proof(finding, shared)}
+<h3>Como comprovar</h3>${proof(finding, shared, rules)}
 <h3>Como corrigir</h3>${paragraphs(finding.correcao)}
 <h3>Evidência</h3>${code(maskSecrets(finding.evidencia))}
 <h3>Por que esta gravidade</h3><p>${severityReason(finding)} ${esc(finding.justificativa_gravidade ?? '')} ${esc(SEVERITY_MEANING[severity])} ${esc(CONFIDENCE_MEANING[finding.confianca])}</p>

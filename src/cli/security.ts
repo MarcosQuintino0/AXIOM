@@ -3,7 +3,12 @@ import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { intensities } from '../contracts/security.js'
-import { parseBurstSpec, runBurst } from '../modules/security/burst.js'
+import {
+  describeOutcome,
+  parseBrowserScript,
+  runBrowserCheck,
+} from '../modules/security/browser-check.js'
+import { burstRules, parseBurstSpec, runBurst } from '../modules/security/burst.js'
 import { severityProblems } from '../modules/security/cvss.js'
 import { completeFindings } from '../modules/security/findings.js'
 import {
@@ -21,7 +26,7 @@ import { buildSurface } from '../modules/security/surface/index.js'
 import { renderSurface } from '../modules/security/surface/render.js'
 
 const USAGE = `Uso: qa seguranca ETAPA --missao missao.json
-Etapas: validar | mapa | varrer [--ferramentas a,b] [--baixar-imagens] | triagem | rajada --pedido pedido.json [--n 20] | relatorio --achados achados.json [--saida relatorio.html]`
+Etapas: validar | mapa | varrer [--ferramentas a,b] [--baixar-imagens] | triagem | rajada --pedido pedido.json [--n 20] | navegador --roteiro roteiro.json | relatorio --achados achados.json [--saida relatorio.html]`
 
 function options(args: string[]) {
   return parseArgs({
@@ -33,6 +38,7 @@ function options(args: string[]) {
       saida: { type: 'string' },
       ferramentas: { type: 'string' },
       pedido: { type: 'string' },
+      roteiro: { type: 'string' },
       n: { type: 'string' },
       'baixar-imagens': { type: 'boolean' },
     },
@@ -109,13 +115,23 @@ async function burst(loaded: LoadedMission, values: ReturnType<typeof options>['
   return runBurst(spec, loaded.mission, { logFile: join(loaded.dir, 'rajadas.jsonl') })
 }
 
+async function browse(
+  loaded: LoadedMission,
+  values: ReturnType<typeof options>['values'],
+): Promise<string> {
+  if (!values.roteiro) throw new Error('Informe --roteiro roteiro.json')
+  const script = parseBrowserScript(readJsonFile(resolve(loaded.cwd, values.roteiro)))
+  const outcome = await runBrowserCheck(script, loaded.mission, { evidenceDir: loaded.dir })
+  return describeOutcome(outcome)
+}
+
 function report(loaded: LoadedMission, values: ReturnType<typeof options>['values']): string {
   if (!values.achados) throw new Error('Informe --achados achados.json')
   const input = readJsonFile(resolve(loaded.cwd, values.achados))
   const complete = completeFindings(loaded, input)
   const problems = [...pocProblems(complete, loaded.mission), ...severityProblems(complete.achados)]
   if (problems.length) throw new Error('Achados fora das regras:\n- ' + problems.join('\n- '))
-  const html = renderReport(complete)
+  const html = renderReport(complete, burstRules(loaded.mission))
   const output = values.saida
     ? resolve(loaded.cwd, values.saida)
     : join(dirname(resolve(loaded.cwd, values.achados)), 'relatorio.html')
@@ -134,6 +150,7 @@ export async function securityCommand(args: string[], cwd = process.cwd()): Prom
   if (stage === 'varrer') return scan(loaded, values)
   if (stage === 'triagem') return runTriage(loaded).summary
   if (stage === 'rajada') return burst(loaded, values)
+  if (stage === 'navegador') return browse(loaded, values)
   if (stage === 'relatorio') return report(loaded, values)
   throw new Error('Etapa desconhecida: ' + stage + '\n' + USAGE)
 }

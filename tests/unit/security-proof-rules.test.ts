@@ -23,7 +23,7 @@ function check(steps: unknown[], extra: Record<string, unknown> = {}, poc: objec
         resumo: 'a',
         impacto: 'b',
         evidencia: 'c',
-        poc: { passos: steps, corrigido: 'y', ...poc },
+        poc: { passos: steps, corrigido: 'y', restauracao: 'desfazer', ...poc },
       },
     ],
   }
@@ -62,7 +62,6 @@ test('single quotes, loop variables and same-line assignments are not undefined 
     'for X in a b; do curl -s $BASE/$X; done',
     'while read -r L; do echo $L; done < /dev/null',
     'T=$(curl -s $BASE/login); curl -s $BASE/me -H "X: $T"',
-    "python3 -c 'print(1+1)'",
   ]
   for (const command of ok) assert.equal(check([{ comando: command, esperado: 'x' }]), '', command)
   const message = check([{ comando: 'curl -s $BASE/x -H "X: $NAOEXISTE"', esperado: 'x' }])

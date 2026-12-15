@@ -1,7 +1,5 @@
 /** Small shell-aware helpers: enough to read proof commands without running them. */
 
-const TOKEN = /(?:[^\s"']|"(?:\\.|[^"\\])*"|'[^']*')+/g
-
 /** Join lines continued with a trailing backslash or backtick. */
 export function joinContinuations(text: string): string {
   return text.replace(/\\\r?\n/g, ' ').replace(/`\r?\n/g, ' ')
@@ -95,13 +93,59 @@ export function substitutions(text: string): string[] {
   return found
 }
 
-/** Words of a statement with quotes removed. */
+/** Index of the end of the quote, backtick or $(...) group that starts at `start`. */
+function groupEnd(text: string, start: number): number {
+  const char = text[start] ?? ''
+  if (char === '$') return matching(text, start + 1)
+  const found = text.indexOf(char, start + 1)
+  return found < 0 ? text.length : found
+}
+
+/** The text one character (or quoted group) adds to a word, and the index of its last character. */
+function wordPiece(statement: string, index: number): [string, number] {
+  const char = statement[index] ?? ''
+  if (char === "'") {
+    const end = groupEnd(statement, index)
+    return [statement.slice(index + 1, end), end]
+  }
+  if (char === '"') {
+    const end = quotedSegment(statement, index)[1] - 1
+    return [statement.slice(index + 1, end).replace(/\\(["\\$`])/g, '$1'), end]
+  }
+  if ((char === '$' && statement[index + 1] === '(') || char === '`') {
+    const end = groupEnd(statement, index)
+    return [statement.slice(index, end + 1), end]
+  }
+  return [char, index]
+}
+
+/** Words of a statement. Quotes are removed; $(...) and backtick groups stay whole inside a word. */
 export function tokenize(statement: string): string[] {
-  return (statement.match(TOKEN) ?? []).map((token) =>
-    token.replace(/"((?:\\.|[^"\\])*)"|'([^']*)'/g, (_all, double?: string, single?: string) =>
-      double === undefined ? (single ?? '') : double.replace(/\\(["\\$`])/g, '$1'),
-    ),
-  )
+  const words: string[] = []
+  let current = ''
+  let started = false
+  for (let index = 0; index < statement.length; index++) {
+    const char = statement[index] ?? ''
+    if (/\s/.test(char)) {
+      if (started) words.push(current)
+      current = ''
+      started = false
+      continue
+    }
+    started = true
+    const [piece, end] = wordPiece(statement, index)
+    current += piece
+    index = end
+  }
+  if (started) words.push(current)
+  return words
+}
+
+/** Remainder of a value that starts with $(...) or a backtick group, when anything follows it. */
+export function afterLeadingSubstitution(value: string): string | undefined {
+  const text = value.trim()
+  if (!text.startsWith('$(') && !text.startsWith('`')) return undefined
+  return text.slice(groupEnd(text, 0) + 1).trim()
 }
 
 /** Remove single-quoted segments, which the shell never expands. */

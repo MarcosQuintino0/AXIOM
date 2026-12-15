@@ -41,9 +41,12 @@ function fillStep(step: unknown, index: number, last: boolean): Raw {
   }
 }
 
-function restoreText(value: unknown): string {
+function restoreText(poc: Raw): string {
+  const value = poc['restauracao']
   const lines = typeof value === 'string' ? [value] : texts(value)
-  return lines.length ? lines.join('\n') : DEFAULT_RESTORE
+  if (lines.length) return lines.join('\n')
+  const reason = poc['sem_alteracao_persistente']
+  return typeof reason === 'string' && reason ? 'Nada a desfazer: ' + reason : DEFAULT_RESTORE
 }
 
 function fillPoc(source: Raw): Raw {
@@ -58,7 +61,7 @@ function fillPoc(source: Raw): Raw {
     passos: filled,
     resultado_vulneravel: pick(poc, 'resultado_vulneravel', 'vulneravel') ?? lastExpected,
     resultado_corrigido: pick(poc, 'resultado_corrigido', 'corrigido'),
-    restauracao: restoreText(poc['restauracao']),
+    restauracao: restoreText(poc),
     arquivos: Array.isArray(poc['arquivos']) ? poc['arquivos'] : [],
   }
 }

@@ -119,6 +119,8 @@ export function nmapPlan(input: PlanInput): ToolPlan {
       '--version-light',
       '-Pn',
       '-T3',
+      '--max-rate',
+      String(Math.max(1, Math.floor(input.rate))),
       '--open',
       '-p',
       ports.join(','),

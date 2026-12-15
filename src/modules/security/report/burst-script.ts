@@ -1,6 +1,14 @@
 import { isRecord } from '../../../contracts/record.js'
 
+export interface BurstRules {
+  cap: number
+  mutating: boolean
+  /** Allowed origins of the mission, for browser scripts. */
+  origins?: string[] | undefined
+}
+
 interface Plan {
+  variables: string[]
   count: number
   request: Record<string, unknown>
   fields: unknown[]
@@ -23,24 +31,40 @@ function planOf(specJson: string): Plan | undefined {
     headers: isRecord(spec['headers']) ? spec['headers'] : {},
     body: typeof body === 'string' ? body : body === undefined ? undefined : JSON.stringify(body),
   }
-  return { count, request, fields: Array.isArray(spec['campos']) ? spec['campos'] : [] }
+  const variables = Array.isArray(spec['variaveis'])
+    ? spec['variaveis'].filter((item) => typeof item === 'string')
+    : []
+  return { count, request, variables, fields: Array.isArray(spec['campos']) ? spec['campos'] : [] }
+}
+
+function header(plan: Plan, rules: BurstRules): string {
+  const { count, request, fields, variables } = plan
+  return `// rajada.mjs: dispara ${count} pedidos (no máximo ${rules.cap} nesta missão) ao mesmo tempo e conta os resultados.
+const request = ${JSON.stringify(request, null, 2)}
+const fields = ${JSON.stringify(fields)}
+const allowed = ${JSON.stringify(['BASE', ...variables])}
+const count = ${count}
+if (count > ${rules.cap}) throw new Error('A missão permite no máximo ${rules.cap} pedidos simultâneos')
+`
 }
 
 /**
  * A short Node script that fires the same synchronized burst without the QA CLI, so a reader
  * with only Node 18 or newer can reproduce a race. Variables come from the environment.
  */
-export function portableBurstScript(specJson: string): string | undefined {
+export function portableBurstScript(specJson: string, rules: BurstRules): string | undefined {
   const plan = planOf(specJson)
-  if (!plan) return undefined
-  const { count, request, fields } = plan
-  return `// rajada.mjs: dispara ${count} pedidos ao mesmo tempo e conta os resultados.
-const request = ${JSON.stringify(request, null, 2)}
-const fields = ${JSON.stringify(fields)}
-const fill = (text, i) =>
+  if (!plan || rules.cap < 1) return undefined
+  const method = String(plan.request['method'])
+  if (!rules.mutating && method !== 'GET' && method !== 'HEAD') return undefined
+  return header(plan, rules) + BODY
+}
+
+const BODY = `const fill = (text, i) =>
   String(text)
     .replaceAll('{i}', i)
     .replace(/\\$\\{?([A-Za-z_]\\w*)\\}?/g, (_all, name) => {
+      if (!allowed.includes(name)) throw new Error('Variável não permitida: ' + name)
       if (process.env[name] === undefined) throw new Error('Defina ' + name + ' antes (export ' + name + '=...)')
       return process.env[name]
     })
@@ -51,13 +75,19 @@ const send = async (i) => {
   try {
     const headers = Object.fromEntries(Object.entries(request.headers).map(([k, v]) => [k, fill(v, i)]))
     const body = request.body === undefined ? undefined : fill(request.body, i)
-    const response = await fetch(fill(request.url, i), { method: request.method, headers, body })
+    const response = await fetch(fill(request.url, i), {
+      method: request.method,
+      headers,
+      body,
+      redirect: 'manual',
+      signal: AbortSignal.timeout(20000),
+    })
     return { status: String(response.status), text: await response.text() }
   } catch {
     return { status: 'erro', text: '' }
   }
 }
-const tasks = Array.from({ length: ${count} }, (_unused, i) => send(i))
+const tasks = Array.from({ length: count }, (_unused, i) => send(i))
 open()
 const results = await Promise.all(tasks)
 const tally = (values) => {
@@ -71,4 +101,3 @@ for (const field of fields)
     try { return String(field.split('.').reduce((o, k) => o?.[k], JSON.parse(r.text))) } catch { return '-' }
   })))
 `
-}

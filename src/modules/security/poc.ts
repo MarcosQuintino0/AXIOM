@@ -2,6 +2,7 @@ import type { Finding, FindingsFile, SecurityMission } from '../../contracts/sec
 import { hasLiteralSecret } from './mask.js'
 import { placeholderReasons, unsafeReasons } from './poc-rules.js'
 import { scanFile, scanScript, type ScanState } from './poc-scan.js'
+import { DEFAULT_RESTORE } from './report/library.js'
 
 export interface RequestSpec {
   method: string
@@ -128,7 +129,34 @@ function findingProblems(finding: Finding, file: FindingsFile, base: ScanState):
     scanScript('curl ' + endpoint, check)
     problems.push(...check.problems.map((text) => `endpoint ${endpoint}: ${text}`))
   }
-  return [...problems, ...state.problems].map((text) => `${finding.id} ${text}`)
+  return [
+    ...restoreProblems(finding),
+    ...[...problems, ...state.problems].map((text) => `${finding.id} ${text}`),
+  ]
+}
+
+const STATE_CHANGE =
+  /-X\s*(?:POST|PUT|PATCH|DELETE)\b|--request[ =]+(?:POST|PUT|PATCH|DELETE)\b|\s-d\s|\s--data|\s--json\b|\s-F\s|\s--form\b|-Method\s+(?:Post|Put|Patch|Delete)\b/i
+const SESSION_URL = /login|signin|sign-in|token|\/auth|session/i
+
+function changesState(finding: Finding): boolean {
+  const mutatingPedido = finding.poc.arquivos.some((file) =>
+    /"method"\s*:\s*"(?:POST|PUT|PATCH|DELETE)"/i.test(file.conteudo),
+  )
+  const mutatingStep = finding.poc.passos.some(
+    (step) =>
+      step.comando !== undefined &&
+      STATE_CHANGE.test(step.comando) &&
+      !SESSION_URL.test(step.comando),
+  )
+  return mutatingStep || mutatingPedido
+}
+
+function restoreProblems(finding: Finding): string[] {
+  if (!changesState(finding) || finding.poc.restauracao !== DEFAULT_RESTORE) return []
+  return [
+    `${finding.id}: a prova muda dados (POST/PUT/PATCH/DELETE ou rajada); informe poc.restauracao (como desfazer pelo próprio sistema) ou sem_alteracao_persistente com o motivo`,
+  ]
 }
 
 /** Check every proof: targets in scope, nothing destructive, every variable and file defined. */

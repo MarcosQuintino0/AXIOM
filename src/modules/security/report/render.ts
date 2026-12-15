@@ -1,6 +1,7 @@
 import type { Finding, FindingsFile, Severity, ToolExecution } from '../../../contracts/security.js'
 import { parseFindings, severities } from '../../../contracts/security.js'
 import { maskDeep, maskSecrets } from '../mask.js'
+import type { BurstRules } from './burst-script.js'
 import { renderCard, scriptBlocks, SEVERITY_LABEL } from './cards.js'
 import { termsIn } from './glossary.js'
 import { anchor, esc, list, paragraphs } from './html.js'
@@ -50,6 +51,16 @@ function summary(findings: readonly Finding[]): string {
   return `<ul class="summary">${items.map((item) => '<li>' + item + '</li>').join('')}</ul>`
 }
 
+function jqNote(file: FindingsFile): string {
+  const commands = [
+    ...file.preparacao.variaveis.map((item) => item.bash),
+    ...file.achados.flatMap((item) => item.poc.passos.map((step) => step.comando ?? '')),
+  ]
+  return commands.some((command) => /\bjq\b/.test(command))
+    ? '<p>Alguns comandos usam <code>jq</code>, que não vem no Git Bash do Windows. Instale-o (por exemplo <code>winget install jqlang.jq</code>) ou troque <code>jq -r .campo</code> por <code>grep -o "\\"campo\\":\\"[^\\"]*" | cut -d\\" -f4</code>.</p>'
+    : ''
+}
+
 function preparation(file: FindingsFile): string {
   const { variaveis, arquivos } = file.preparacao
   if (!variaveis.length && !arquivos.length) return ''
@@ -57,7 +68,7 @@ function preparation(file: FindingsFile): string {
     (item) =>
       `<h3>${esc(item.nome)}</h3><p>${esc(item.descricao)}</p>${item.powershell ? '<p>Linux, macOS ou Git Bash:</p>' : ''}<pre><code>${esc(item.bash)}</code></pre>${item.powershell ? '<p>PowerShell:</p><pre><code>' + esc(item.powershell) + '</code></pre>' : ''}`,
   )
-  return `<h2>Antes de começar</h2><div class="note"><p>Rode estes passos uma vez, no mesmo terminal, antes de qualquer comprovação. Eles definem os dados usados nos comandos abaixo.</p>${variaveis.some((item) => !item.powershell) ? '<p>No Windows, use o Git Bash (instalado com o Git para Windows) para rodar os comandos como estão escritos.</p>' : ''}</div>${rows.join('')}${scriptBlocks(arquivos)}`
+  return `<h2>Antes de começar</h2><div class="note"><p>Rode estes passos uma vez, no mesmo terminal, antes de qualquer comprovação. Eles definem os dados usados nos comandos abaixo.</p>${jqNote(file)}${variaveis.some((item) => !item.powershell) ? '<p>No Windows, use o Git Bash (instalado com o Git para Windows) para rodar os comandos como estão escritos.</p>' : ''}</div>${rows.join('')}${scriptBlocks(arquivos)}`
 }
 
 function howToRead(): string {
@@ -107,7 +118,7 @@ const KEEP_VERBATIM: ReadonlySet<string> = new Set([
 ])
 
 /** Validate the findings against the contract and render one self-contained HTML document. */
-export function renderReport(input: unknown): string {
+export function renderReport(input: unknown, rules?: BurstRules): string {
   const file = parseFindings(maskDeep(parseFindings(input), KEEP_VERBATIM))
   const titles = new Map(file.achados.map((finding) => [finding.id, finding.titulo]))
   const ordered = [...file.achados].sort(
@@ -123,7 +134,7 @@ export function renderReport(input: unknown): string {
 <h2>Panorama por gravidade</h2>${chart(file.achados)}
 <h2>Como ler este relatório</h2>${howToRead()}
 ${preparation(file)}
-<h2>Achados</h2>${ordered.map((finding) => renderCard(finding, titles, file.preparacao.arquivos)).join('\n')}
+<h2>Achados</h2>${ordered.map((finding) => renderCard(finding, titles, file.preparacao.arquivos, rules)).join('\n')}
 ${glossary(file)}
 ${appendix(file)}
 ${paragraphs('Este relatório descreve falhas encontradas em um sistema autorizado. Não o compartilhe fora das pessoas responsáveis pela correção.')}

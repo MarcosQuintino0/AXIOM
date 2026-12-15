@@ -159,7 +159,8 @@ test('triage groups dependencies, merges headers and drops noise with reasons', 
     titles.some((title) => /lodash.*2 vulnerabilidades/.test(title)),
     'dependency group',
   )
-  assert.ok(titles.includes('Cabeçalhos de segurança ausentes ou frágeis'))
+  const csp = result.candidatos.find((item) => /Content Security Policy/.test(item.titulo))
+  assert.equal(csp?.severidade, 'media', 'a medium header finding is never demoted')
   assert.ok(titles.some((title) => /Serviços de rede expostos/.test(title)))
   const reasons = result.ruido.map((item) => item.ruido).join('|')
   assert.match(reasons, /desenvolvimento/)

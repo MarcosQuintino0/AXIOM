@@ -261,6 +261,16 @@ function productionNameProblems(mission: SecurityMission): string[] {
 }
 
 /** List every reason the mission must be refused. An empty list means the mission may start. */
+function exclusionProblems(mission: SecurityMission): string[] {
+  return mission.exclusoes
+    .filter((entry) => !entry.startsWith('/') && !/^https?:\/\/[^/]+/i.test(entry))
+    .map(
+      (entry) =>
+        `exclusao "${entry}" não é um caminho (/admin) nem uma URL (http://host:porta/admin)`,
+    )
+}
+
+/** Every reason the mission cannot run, in one list. */
 export function missionProblems(mission: SecurityMission, now: Date = new Date()): string[] {
   return [
     ...periodProblems(mission, now),
@@ -269,6 +279,7 @@ export function missionProblems(mission: SecurityMission, now: Date = new Date()
     ...containerProblems(mission),
     ...networkProblems(mission),
     ...productionNameProblems(mission),
+    ...exclusionProblems(mission),
     ...(intensities.includes(mission.intensidade) ? [] : ['intensidade desconhecida']),
   ]
 }
