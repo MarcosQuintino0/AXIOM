@@ -117,7 +117,6 @@ function builtIn(name: string, description: string, value: string): Raw {
     nome: name,
     descricao: description,
     bash: `export ${name}=${quoted(value)}`,
-    powershell: `$${name} = ${quoted(value)}; $env:${name} = $${name}`,
   }
 }
 

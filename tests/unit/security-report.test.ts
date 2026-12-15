@@ -54,7 +54,7 @@ function compact(overrides: Record<string, unknown> = {}) {
         poc: {
           passos: [
             {
-              comando: 'curl.exe -X POST http://127.0.0.1:8088/redeem',
+              comando: 'curl -X POST http://127.0.0.1:8088/redeem',
               esperado: 'duas respostas 200',
             },
           ],
@@ -69,8 +69,6 @@ function compact(overrides: Record<string, unknown> = {}) {
           nome: 'TOKEN_A',
           descricao: 'Token do usuário de teste A.',
           bash: "TOKEN_A=$(curl -s -X POST http://127.0.0.1:8088/login -d 'u=a' | jq -r .token)",
-          powershell:
-            "$TOKEN_A = (curl.exe -s -X POST http://127.0.0.1:8088/login -d 'u=a' | ConvertFrom-Json).token",
         },
       ],
     },
@@ -115,7 +113,7 @@ test('the report escapes every dynamic value, masks secrets and uses no external
   assert.ok(!/url\(|@import|<link|<img|<iframe/i.test(html))
   for (const id of ['F1', 'F2']) assert.ok(html.includes('id="f-' + id + '"'))
   assert.match(html, /Glossário/)
-  assert.match(html, /curl\.exe/)
+  assert.match(html, /Git Bash/)
   assert.match(html, /<svg role="img"/)
 })
 
@@ -184,7 +182,10 @@ test('variables, scripts and request targets are validated; payload URLs are all
     }),
     [],
   )
-  assert.deepEqual(withStep('T=$(curl -s $BASE/login); curl -s $BASE/me -H "X: $T"'), [])
+  assert.match(
+    withStep('T=$(curl -s $BASE/login); curl -s $BASE/me -H "X: $T"')[0] ?? '',
+    /preparacao\.variaveis/,
+  )
 })
 
 test('CVSS scores are computed and a contradicting severity needs a reason', () => {
@@ -207,9 +208,10 @@ test('CVSS scores are computed and a contradicting severity needs a reason', () 
   assert.match(renderReport(complete(input)), /CVSS 3\.1/)
 })
 
-test('the report shows the preparation box with bash and PowerShell versions', () => {
+test('the report shows the preparation box with the Git Bash note', () => {
   const html = renderReport(complete(compact()))
   assert.match(html, /Antes de começar/)
   assert.match(html, /TOKEN_A/)
-  assert.match(html, /ConvertFrom-Json/)
+  assert.match(html, /Git Bash/)
+  assert.doesNotMatch(html, /ConvertFrom-Json/)
 })

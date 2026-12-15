@@ -36,13 +36,6 @@ function code(text: string): string {
   return '<pre><code>' + esc(text) + '</code></pre>'
 }
 
-/** Windows users must call curl.exe: plain curl is an alias of Invoke-WebRequest in PowerShell. */
-function powershellNote(command: string): string {
-  return /^\s*curl\b/.test(command)
-    ? '<p class="meta">No PowerShell, troque <code>curl</code> por <code>curl.exe</code> e use aspas duplas nos cabeçalhos.</p>'
-    : ''
-}
-
 /** Helper scripts shown in full so the reader can save and run them. */
 export function scriptBlocks(files: readonly ScriptFile[]): string {
   return files
@@ -116,7 +109,7 @@ function proof(finding: Finding, shared: readonly ScriptFile[], rules: BurstRule
         ? script +
           '<p class="meta">Alternativa para quem tem a CLI do QA e a missão:</p>' +
           code(ensureGlobOff(step.comando))
-        : code(ensureGlobOff(step.comando)) + powershellNote(step.comando)
+        : code(ensureGlobOff(step.comando))
     return `<p>${esc(step.descricao)}</p>${command}<p class="meta">Você deve ver: ${esc(step.resultado_esperado)}</p>`
   })
   return [

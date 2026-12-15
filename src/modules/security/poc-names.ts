@@ -5,7 +5,7 @@ const FILE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,59}$/
 const CONFIG_FILE = /^[._]?(?:curlrc|netrc|wgetrc|npmrc|pythonrc)\b/i
 const VARIABLE = /^[A-Z][A-Z0-9_]{0,30}$/
 const RESERVED =
-  /^(?:PATH|HOME|IFS|ENV|BASH_ENV|SHELL|CDPATH|PS[1-4]|PROMPT_COMMAND|TMPDIR|SSLKEYLOGFILE|PWD|OLDPWD|PROXY|(?:LD|DYLD|NODE|NPM|CURL|SSL|REQUESTS|GIT)_\w*|PYTHON\w*|\w*_PROXY)$/i
+  /^(?:BASE|FONTES(?:_\d+)?|PATH|HOME|IFS|ENV|BASH\w*|SHELL\w*|CDPATH|PS[1-4]|PROMPT_COMMAND|TMPDIR|SSLKEYLOGFILE|GLOBIGNORE|HOSTALIASES|LOCALDOMAIN|RES_OPTIONS|OPENSSL_\w*|WGETRC|PWD|OLDPWD|PROXY|(?:LD|DYLD|NODE|NPM|CURL|SSL|REQUESTS|GIT)_\w*|PYTHON\w*|\w*_PROXY)$/i
 const SESSION_PATH = /(?:^|\/)(?:login|signin|sign-in|logon|token|auth|session|sessions)\/?$/i
 
 /** Why a finding id cannot be used in a report and a proof script. */
@@ -21,9 +21,17 @@ export function fileNameProblems(name: string): string[] {
     return [
       `o nome de arquivo "${name.slice(0, 30)}" deve ter só letras, números, _ . - e nenhuma pasta`,
     ]
-  return CONFIG_FILE.test(name)
-    ? [`o arquivo ${name} configura uma ferramenta; use outro nome`]
+  if (CONFIG_FILE.test(name)) return [`o arquivo ${name} configura uma ferramenta; use outro nome`]
+  if (/^(?:provas\.sh|rajada-\d+\.mjs|qa_\w*)$/i.test(name))
+    return [`o nome ${name} é reservado ao roteiro gerado`]
+  return /\.(?:sh|bash|zsh|ps1|bat|cmd)$/i.test(name)
+    ? [`${name}: scripts de shell não são aceitos; use .mjs ou .py`]
     : []
+}
+
+/** BASE and FONTES(_n) come from the mission and are written by the generated script itself. */
+export function isBuiltinVariable(name: string): boolean {
+  return /^(?:BASE|FONTES(?:_\d+)?)$/.test(name)
 }
 
 /** Why a shell variable may not be assigned. Strict names are upper case; loops only need not be reserved. */

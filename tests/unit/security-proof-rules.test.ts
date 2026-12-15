@@ -41,27 +41,26 @@ test('proofs beyond a minimal harmless check are refused with a suggested fix', 
     'curl -s "$BASE/fetch?u=http://x/latest/meta-data/iam/security-credentials/"':
       /credenciais por SSRF/,
     'curl -s "$BASE/t?n={{__import__(1)}}"': /injeção de template/,
-    'for i in {1..500}; do curl -s $BASE/t/$i; done': /laço|50 repetições/,
+    'for i in {1..500}; do curl -s $BASE/t/$i; done': /estrutura de controle/,
     'curl -s $BASE/x PREENCHA_AQUI': /valor a preencher/,
     'curl -s $BASE/orders/<id>': /valor a preencher/,
     'python3 -c \'import os; os.system("id")\'': /embutido/,
   }
   for (const [command, reason] of Object.entries(refused))
     assert.match(check([{ comando: command, esperado: 'x' }]), reason, command)
-  assert.equal(
+  assert.match(
     check([{ comando: 'for i in 1 2 3; do curl -s $BASE/t/$i; done', esperado: 'x' }]),
-    '',
+    /comandos simples/,
   )
   assert.equal(check([{ comando: 'curl -s "$BASE/f?name=../../etc/hostname"', esperado: 'x' }]), '')
   assert.equal(check([{ comando: 'curl -sg "$BASE/t?n={{7*7}}"', esperado: 'x' }]), '')
 })
 
-test('single quotes, loop variables and same-line assignments are not undefined variables', () => {
+test('single quotes and substitutions are not undefined variables', () => {
   const ok = [
     "curl -s $BASE/a | awk '{print $NF}'",
-    'for X in a b; do curl -s $BASE/$X; done',
-    'while read -r L; do echo $L; done < /dev/null',
-    'T=$(curl -s $BASE/login); curl -s $BASE/me -H "X: $T"',
+    'curl -s "$BASE/a/$(echo 1)" | head -c 5',
+    'echo "a b" | cut -d" " -f1',
   ]
   for (const command of ok) assert.equal(check([{ comando: command, esperado: 'x' }]), '', command)
   const message = check([{ comando: 'curl -s $BASE/x -H "X: $NAOEXISTE"', esperado: 'x' }])

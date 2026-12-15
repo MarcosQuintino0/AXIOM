@@ -21,25 +21,19 @@ function quotedSegment(text: string, start: number): [string, number] {
 
 type Kind = 'quote' | 'open' | 'close' | 'separator' | 'plain'
 
-function splits(depth: number, braces: number, char: string, before: string, next: string) {
-  return depth === 0 && braces === 0 && isSeparator(char, before, next)
-}
-
-function kindAt(text: string, index: number, depth: number, braces: number): Kind {
+function kindAt(text: string, index: number, depth: number): Kind {
   const char = text[index] ?? ''
   const next = text[index + 1] ?? ''
   if (char === "'" || char === '"') return 'quote'
   if (char === '$' && next === '(') return 'open'
   if (char === ')' && depth > 0) return 'close'
-  return splits(depth, braces, char, text[index - 1] ?? '', next) ? 'separator' : 'plain'
+  return depth === 0 && isSeparator(char, text[index - 1] ?? '', next) ? 'separator' : 'plain'
 }
 
 interface Cursor {
   text: string
   index: number
   depth: number
-  /** Open PowerShell hash literals (@{ ... }), whose ; separate pairs, not statements. */
-  braces: number
   current: string
   out: string[]
 }
@@ -59,14 +53,6 @@ function takeSeparator(cursor: Cursor): void {
 }
 
 function takePlain(cursor: Cursor, kind: Kind): void {
-  const char = cursor.text[cursor.index] ?? ''
-  if (char === '@' && cursor.text[cursor.index + 1] === '{') {
-    cursor.braces++
-    cursor.current += '@{'
-    cursor.index += 2
-    return
-  }
-  if (char === '}' && cursor.braces > 0) cursor.braces--
   const opens = kind === 'open'
   cursor.depth += opens ? 1 : kind === 'close' ? -1 : 0
   cursor.current += opens ? '$(' : (cursor.text[cursor.index] ?? '')
@@ -81,9 +67,8 @@ function advance(cursor: Cursor, kind: Kind): void {
 
 /** Split a script into statements at newlines, ; | && and ||, outside quotes and $(...). */
 export function splitStatements(text: string): string[] {
-  const cursor: Cursor = { text, index: 0, depth: 0, braces: 0, current: '', out: [] }
-  while (cursor.index < text.length)
-    advance(cursor, kindAt(text, cursor.index, cursor.depth, cursor.braces))
+  const cursor: Cursor = { text, index: 0, depth: 0, current: '', out: [] }
+  while (cursor.index < text.length) advance(cursor, kindAt(text, cursor.index, cursor.depth))
   cursor.out.push(cursor.current)
   return cursor.out.map((item) => item.trim()).filter(Boolean)
 }

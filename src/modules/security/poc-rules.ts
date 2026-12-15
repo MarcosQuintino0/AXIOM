@@ -62,6 +62,9 @@ function inlineCodeReasons(command: string): string[] {
 /** Reasons a command must not appear in a proof of concept. Empty means acceptable. */
 export function unsafeReasons(command: string): string[] {
   return [
+    ...(command.includes('\0') || command.includes('\r')
+      ? ['tem caractere NUL ou CR, que o shell lê de outro modo']
+      : []),
     ...UNSAFE.filter(([pattern]) => pattern.test(command)).map(([, reason]) => reason),
     ...inlineCodeReasons(command),
   ]

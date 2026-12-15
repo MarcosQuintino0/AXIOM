@@ -23,10 +23,8 @@ test('every spelling of a mutating request demands a runnable restoration', () =
     'curl -s -F"a=b" $BASE/a',
     'curl -s --json \'{"a":1}\' $BASE/a',
     'curl -s --data-raw x $BASE/a',
-    'M=POST; curl -s -X "$M" $BASE/a',
     'curl -s -X PATCH $BASE/a',
-    'iwr -Uri $BASE/a -Method Post -MaximumRedirection 0',
-    'iwr -Uri $BASE/a -Body "x" -MaximumRedirection 0',
+    'curl -s -X PUT $BASE/a',
   ]
   for (const command of mutating) {
     const files = command.includes('up.txt') ? [{ nome: 'up.txt', conteudo: 'x' }] : []
@@ -75,20 +73,22 @@ test('rajada with a mutating method and navegador clicks also need a restoration
 
 test('curl globs, last --max-redirs and file-writing flags are handled', () => {
   assert.equal(check(['curl -s "$BASE/a[1-3]"']), '')
-  assert.equal(check(['curl -s "${BASE}/a/${ID:-1}"']), '')
+  assert.equal(check(['curl -s "${BASE}/a/$(echo 1)"']), '')
+  assert.match(check(['curl -s "${BASE}/a/${ID:-1}"']), /\$\{NOME\}/)
   assert.equal(check(['curl -s --max-redirs 5 --max-redirs 0 $BASE/a']), '')
   assert.notEqual(check(['curl -sL --max-redirs 0 --max-redirs 5 $BASE/a']), '')
   assert.notEqual(check(['curl -s -w "%output{x.txt}" $BASE/a']), '')
   assert.notEqual(check(['curl -s --data-urlencode "n@/etc/passwd" $BASE/a']), '')
 })
 
-test('powershell forms with spaced hash literals and member access pass', () => {
-  const good = [
-    "iwr -Uri $BASE/a -Headers @{ 'X-A' = 'b'; 'X-B' = 'c' } -MaximumRedirection 0 -UseBasicParsing",
-    '$r = iwr -Uri $BASE/a -MaximumRedirection 0; $r.StatusCode',
-    '(iwr -Uri $BASE/a -MaximumRedirection 0).StatusCode',
-  ]
-  for (const command of good) assert.equal(check([command]), '', command)
+test('powershell and curl.exe are not authored: the reader is told to use Git Bash', () => {
+  for (const command of [
+    'iwr -Uri $BASE/a -MaximumRedirection 0',
+    'curl.exe -s $BASE/a',
+    '(iwr -Uri $BASE/a).StatusCode',
+  ])
+    assert.notEqual(check([command]), '', command)
+  assert.match(check(['curl.exe -s $BASE/a']), /Git Bash/)
 })
 
 test('text tools that write, execute or read outside the folder are refused', () => {
@@ -106,7 +106,10 @@ test('text tools that write, execute or read outside the folder are refused', ()
 })
 
 test('variables are checked only on the right-hand side of an assignment', () => {
-  assert.equal(check(['ID=$(curl -s $BASE/a | head -c 3); curl -s $BASE/b/$ID']), '')
+  assert.match(
+    check(['ID=$(curl -s $BASE/a | head -c 3); curl -s $BASE/b/$ID']),
+    /preparacao\.variaveis/,
+  )
 })
 
 test('a literal secret in a script is refused and masked in the report', () => {
@@ -152,18 +155,33 @@ test('provas.sh lists every non-hypothesis step with markers and trimmed output'
 test('the first-try examples taught by the skill pass the validator', () => {
   const mission = baseMission({ intensidade: 'ativo', permite_ativo: true, rajada_max: 5 })
   const prep = {
+    arquivos: [
+      {
+        nome: 'token.mjs',
+        conteudo:
+          "import { createHmac } from 'node:crypto'\nconsole.log(createHmac('sha256', process.env.SEGREDO ?? '').update(process.argv[2] ?? '').digest('hex'))",
+      },
+    ],
     variaveis: [
+      {
+        nome: 'SEGREDO',
+        descricao: 's',
+        bash: 'SEGREDO=$(grep -o "chave=[^;]*" "$FONTES/config.js" | cut -d= -f2)',
+      },
+      {
+        nome: 'TOKEN',
+        descricao: 'k',
+        bash: 'TOKEN=$(node token.mjs $ID)',
+      },
       {
         nome: 'TOKEN_A',
         descricao: 't',
         bash: 'TOKEN_A=$(curl -s $BASE/login | head -c 20)',
-        powershell: '$TOKEN_A = 1',
       },
       {
         nome: 'ID',
         descricao: 'i',
         bash: 'ID=$(curl -s $BASE/ids | head -c 4)',
-        powershell: '$ID = 1',
       },
     ],
   }
@@ -181,18 +199,13 @@ test('the first-try examples taught by the skill pass the validator', () => {
         variaveis: [],
       }),
     },
-    {
-      nome: 'token.mjs',
-      conteudo:
-        "import { createHmac } from 'node:crypto'\nconsole.log(createHmac('sha256', process.env.SEGREDO ?? '').update(process.argv[2] ?? '').digest('hex'))",
-    },
   ]
   const steps = [
     'curl -s -H "Authorization: Bearer $TOKEN_A" $BASE/api/pedidos/$ID',
     `curl -s -X POST $BASE/api/itens -H "Authorization: Bearer $TOKEN_A" -H 'Content-Type: application/json' -d '{"nome":"qa"}'`,
     'qa seguranca rajada --missao m.json --pedido p.json',
     'qa seguranca navegador --missao m.json --roteiro r.json',
-    'SEGREDO=$(grep -o "chave=[^;]*" "$FONTES/config.js" | cut -d= -f2); TOKEN=$(node token.mjs $ID)',
+    'curl -s -H "X-Sig: $TOKEN" $BASE/api/pedidos/$ID',
   ]
   const restauracao = 'curl -s -X DELETE $BASE/api/itens/$ID -H "Authorization: Bearer $TOKEN_A"'
   const input = {

@@ -219,13 +219,19 @@ function launchArguments(proxy: FilterProxy): string[] {
   ]
 }
 
+interface SessionInput {
+  script: BrowserScript
+  mission: SecurityMission
+  text: (value: string) => string
+  evidenceDir?: string | undefined
+}
+
 async function session(
-  script: BrowserScript,
-  mission: SecurityMission,
-  options: { text: (value: string) => string; evidenceDir?: string | undefined },
+  input: SessionInput,
   outcome: BrowserOutcome,
   proxy: FilterProxy,
 ): Promise<void> {
+  const { script, mission, ...options } = input
   const { chromium } = await import('playwright')
   const browser = await chromium.launch({
     headless: true,
@@ -268,7 +274,7 @@ export async function runBrowserCheck(
   const outcome: BrowserOutcome = { finalUrl: '', blocked: [], dialogs: [], consoleErrors: 0 }
   const proxy = await startFilterProxy(mission)
   try {
-    await session(script, mission, { text, evidenceDir: options.evidenceDir }, outcome, proxy)
+    await session({ script, mission, text, evidenceDir: options.evidenceDir }, outcome, proxy)
   } catch (error) {
     outcome.blocked.push(`erro: ${error instanceof Error ? error.message.split('\n')[0] : 'falha'}`)
   } finally {

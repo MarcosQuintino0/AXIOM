@@ -15,7 +15,7 @@ export function restoreLines(text: string): string[] {
 
 /** A restoration line the proof script may run: a curl to the system under test. */
 export function isRestoreCommand(line: string): boolean {
-  return /^curl(?:\.exe)?\s/i.test(line)
+  return /^curl\s/.test(line)
 }
 
 const GLOB = /[[{]/
@@ -27,7 +27,7 @@ export function ensureGlobOff(command: string): string {
     .map((line) => {
       const plain = line.replace(/\$\{[^}]*\}/g, '').replace(/\[[0-9a-fA-F:.]+\]/g, '')
       if (!GLOB.test(plain) || /\s(?:-[a-zA-Z]*g|--globoff)\b/.test(line)) return line
-      return line.replace(/\bcurl(?:\.exe)?(?=\s)/g, (found) => found + ' -g')
+      return line.replace(/\bcurl(?=\s)/g, (found) => found + ' -g')
     })
     .join('\n')
 }
@@ -39,7 +39,6 @@ export function declaredFile<T extends { nome: string }>(
   files: readonly T[],
 ): T | undefined {
   const name = new RegExp('--' + option + '[ =]+["\']?([\\w./\\\\-]+)').exec(command)?.[1]
-  return files.find(
-    (file) => name && file.nome.replaceAll('\\', '/').endsWith(name.replace(/^\.\//, '')),
-  )
+  const wanted = name?.replace(/^\.\//, '')
+  return files.find((file) => wanted !== undefined && file.nome === wanted)
 }

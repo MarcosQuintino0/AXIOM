@@ -39,10 +39,6 @@ const SHORT_NAMES: Readonly<Record<string, string>> = {
 }
 const WRITES = new Set(['output', 'cookie-jar', 'dump-header'])
 const READS = new Set(['data', 'data-raw', 'data-binary', 'data-urlencode', 'json', 'form'])
-const POWERSHELL_VALUE =
-  /^-(?:uri|method|headers|body|contenttype|useragent|timeoutsec|maximumredirection|outfile|infile|websession|sessionvariable)$/i
-const POWERSHELL_FLAG = /^-(?:usebasicparsing|skiphttperrorcheck|verbose|passthru)$/i
-
 /** A relative path with no ~, drive, parent hops or variables, or a null device. */
 export function isSafeWritePath(value: string): boolean {
   if (/^(?:\/dev\/null|NUL|\$null|&\d)$/i.test(value)) return true
@@ -173,77 +169,4 @@ export function curlArguments(args: readonly string[], files: ReadonlySet<string
     )
   const method = walk.method || (walk.mutating ? 'POST' : 'GET')
   return { problems: walk.problems, targets: walk.targets, mutating: walk.mutating, method }
-}
-
-function powershellValue(arg: string, value: string, files: ReadonlySet<string>): string[] {
-  if (/^-outfile$/i.test(arg) && !isSafeWritePath(value))
-    return [`-OutFile grava em ${value}; use um nome simples na pasta atual`]
-  if (/^-infile$/i.test(arg) && !declared(value, files))
-    return [`-InFile lê ${value}; coloque o arquivo em arquivos`]
-  return []
-}
-
-/** A value that may be a spaced hash literal (@{ 'a' = "b" }); returns it and the extra words used. */
-function psValue(args: readonly string[], index: number): [string, number] {
-  const first = args[index + 1] ?? ''
-  if (!/^@[{(]/.test(first)) return [first, 0]
-  let extra = 0
-  let text = first
-  while (!/[})]$/.test(text) && index + 2 + extra < args.length) {
-    text += ' ' + (args[index + 2 + extra] ?? '')
-    extra++
-  }
-  return [text, extra]
-}
-
-function methodOf(arg: string, value: string): string {
-  return /^-method$/i.test(arg) ? value.toUpperCase() : ''
-}
-
-function changesData(arg: string, value: string): boolean {
-  if (/^-(?:body|infile)$/i.test(arg)) return true
-  return /^-method$/i.test(arg) && !/^(?:get|head)$/i.test(value)
-}
-
-interface PsRead extends RequestReading {
-  stops: boolean
-}
-
-/** Read one -Name value pair (value may be a spaced hash literal); returns the words used. */
-function psParameter(
-  args: readonly string[],
-  index: number,
-  files: ReadonlySet<string>,
-  read: PsRead,
-) {
-  const arg = args[index] ?? ''
-  const [value, extra] = psValue(args, index)
-  if (/^-uri$/i.test(arg)) read.targets.push(value)
-  read.stops ||= /^-maximumredirection$/i.test(arg) && value === '0'
-  read.mutating ||= changesData(arg, value)
-  read.method = methodOf(arg, value) || read.method
-  read.problems.push(...powershellValue(arg, value, files))
-  return 1 + extra
-}
-
-/** Read Invoke-WebRequest/RestMethod parameters against the allowlist. */
-export function powershellArguments(
-  args: readonly string[],
-  files: ReadonlySet<string>,
-): RequestReading {
-  const read: PsRead = { problems: [], targets: [], mutating: false, method: '', stops: false }
-  for (let index = 0; index < args.length; index++) {
-    const arg = args[index] ?? ''
-    if (!arg.startsWith('-')) read.targets.push(arg)
-    else if (POWERSHELL_VALUE.test(arg)) index += psParameter(args, index, files, read)
-    else if (!POWERSHELL_FLAG.test(arg))
-      read.problems.push(`o parâmetro ${arg} não é permitido em Invoke-WebRequest/RestMethod`)
-  }
-  if (!read.stops) read.problems.push('use -MaximumRedirection 0 para não seguir redirecionamentos')
-  return {
-    problems: read.problems,
-    targets: read.targets,
-    mutating: read.mutating,
-    method: read.method || (read.mutating ? 'POST' : 'GET'),
-  }
 }

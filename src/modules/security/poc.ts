@@ -1,9 +1,17 @@
 import type { Finding, FindingsFile, SecurityMission } from '../../contracts/security.js'
 import { hasLiteralSecret, hasScriptSecret } from './mask.js'
-import { fileNameProblems, idProblems, variableNameProblems } from './poc-names.js'
+import {
+  fileNameProblems,
+  idProblems,
+  isBuiltinVariable,
+  variableNameProblems,
+} from './poc-names.js'
 import { placeholderReasons, unsafeReasons } from './poc-rules.js'
 import { scanFile, scanScript, type ScanState } from './poc-scan.js'
 import { isRestoreCommand, restoreLines } from './proof-text.js'
+import { DEFAULT_RESTORE } from './report/library.js'
+import { assertInScope, ScopeError } from './scope.js'
+import { canonicalCommand } from './shell-grammar.js'
 
 export interface RequestSpec {
   method: string
@@ -95,6 +103,33 @@ function newState(base: ScanState, files: ReadonlySet<string>): ScanState {
   }
 }
 
+/** BASE and FONTES come from the mission: the only accepted text is the literal the CLI wrote. */
+function builtinProblems(item: { nome: string; bash: string }, state: ScanState): string[] {
+  const value = new RegExp(`^export ${item.nome}='([^']*)'$`).exec(item.bash.trim())?.[1]
+  if (value === undefined) return [`${item.nome} vem da missão; não redefina`]
+  state.env.set(item.nome, value)
+  if (item.nome === 'BASE') return baseProblems(value, state.mission)
+  const folder = (text: string) =>
+    text
+      .replaceAll('\\', '/')
+      .replace(/^\.?\//, '')
+      .replace(/\/$/, '')
+  const known =
+    state.mission.fontes.length === 0 ||
+    state.mission.fontes.some((source) => folder(value).endsWith(folder(source)))
+  return known ? [] : [`${item.nome} deve ser uma das fontes da missão`]
+}
+
+function baseProblems(value: string, mission: SecurityMission): string[] {
+  try {
+    assertInScope(value, mission)
+    return []
+  } catch (error) {
+    if (error instanceof ScopeError) return error.reasons.map((reason) => `BASE: ${reason}`)
+    throw error
+  }
+}
+
 function preparationProblems(file: FindingsFile, mission: SecurityMission) {
   const names = new Set(file.preparacao.arquivos.map((item) => baseName(item.nome)))
   const defined = new Set(file.preparacao.variaveis.map((item) => item.nome))
@@ -111,13 +146,9 @@ function preparationProblems(file: FindingsFile, mission: SecurityMission) {
   for (const item of file.preparacao.variaveis) {
     const own = newState({ ...base, defined: new Set(defined) }, names)
     own.env = base.env
-    own.problems.push(...commandProblems(item.bash, own, names, true))
-    problems.push(
-      ...variableNameProblems(item.nome).map((text) => `preparacao ${item.nome}: ${text}`),
-    )
-    const other = newState(own, names)
-    if (item.powershell) scanScript(item.powershell, other)
-    const found = [...own.problems, ...other.problems]
+    const found = isBuiltinVariable(item.nome)
+      ? builtinProblems(item, own)
+      : [...variableNameProblems(item.nome), ...commandProblems(item.bash, own, names, 'prep')]
     problems.push(...found.map((text) => `preparacao ${item.nome}: ${text}`))
   }
   for (const script of file.preparacao.arquivos) {
@@ -151,7 +182,7 @@ function findingProblems(finding: Finding, file: FindingsFile, base: ScanState):
   }
   finding.poc.passos.forEach((step, index) => {
     if (!step.comando) return
-    const found = commandProblems(step.comando, state, files, false)
+    const found = commandProblems(step.comando, state, files, 'step')
     problems.push(...found.map((text) => `passo ${index + 1}: ${text}`))
   })
   for (const endpoint of finding.endpoints.filter((item) =>
@@ -167,18 +198,24 @@ function findingProblems(finding: Finding, file: FindingsFile, base: ScanState):
   ]
 }
 
-/** The one validation every command goes through before it can reach the report or provas.sh. */
+/**
+ * The one validation every command goes through before it can reach the report or provas.sh. The
+ * command is parsed into the small grammar and re-serialized first, so everything below checks the
+ * canonical text that is also what gets rendered and run.
+ */
 function commandProblems(
   command: string,
   state: ScanState,
   files: ReadonlySet<string>,
-  allowPersonalLogin: boolean,
+  mode: 'prep' | 'step',
 ): string[] {
+  const canonical = canonicalCommand(command, mode === 'prep')
+  if (canonical.problems.length) return [...placeholderReasons(command), ...canonical.problems]
   const before = state.problems.length
-  scanScript(command, state)
+  scanScript(canonical.text, state)
   state.problems.push(
-    ...textProblems(command, allowPersonalLogin),
-    ...missingScripts(command, files),
+    ...textProblems(canonical.text, mode === 'prep'),
+    ...missingScripts(canonical.text, files),
   )
   return state.problems.splice(before)
 }
@@ -186,15 +223,20 @@ function commandProblems(
 function restoreSteps(text: string, state: ScanState, files: ReadonlySet<string>) {
   const reset = state.mission.comando_reset?.trim()
   const problems: string[] = []
-  let runnable = false
+  let runnable = Boolean(reset) && text.trim() === reset
+  if (text === DEFAULT_RESTORE || runnable) return { problems, runnable }
   for (const line of restoreLines(text)) {
     if (reset && line === reset) runnable = true
+    else if (/^Nada a desfazer:/i.test(line)) continue
     else if (isRestoreCommand(line)) {
       const own = newState(state, files)
-      const found = commandProblems(line, own, files, false)
+      const found = commandProblems(line, own, files, 'step')
       problems.push(...found.map((item) => `restauracao: ${item}`))
       runnable ||= found.length === 0 && own.writes
-    }
+    } else
+      problems.push(
+        `restauracao: a linha "${line.slice(0, 40)}" não é um curl executável ao sistema nem o comando de reset da missão`,
+      )
   }
   return { problems, runnable }
 }
@@ -229,4 +271,47 @@ export function commandUrls(command: string): string[] {
   return [...command.matchAll(/https?:\/\/[^\s"'`<>)\\]+/g)].map((match) =>
     match[0].replace(/[.,;]+$/, ''),
   )
+}
+
+function canonicalRestore(text: string, reset: string | undefined): string {
+  if (text === DEFAULT_RESTORE || (reset && text.trim() === reset)) return text
+  return restoreLines(text)
+    .map((line) => {
+      const canonical = isRestoreCommand(line) ? canonicalCommand(line, false) : undefined
+      return canonical && !canonical.problems.length ? canonical.text : line
+    })
+    .join('\n')
+}
+
+/**
+ * The findings with every command replaced by its canonical re-serialization. Call it only after
+ * pocProblems found nothing: the report and provas.sh then contain what the validator understood.
+ * Agent-written PowerShell is dropped; the reader is told to use Git Bash.
+ */
+export function canonicalFindings(file: FindingsFile, mission: SecurityMission): FindingsFile {
+  const fix = (text: string, assign: boolean) => {
+    const canonical = canonicalCommand(text, assign)
+    return canonical.problems.length ? text : canonical.text
+  }
+  return {
+    ...file,
+    preparacao: {
+      ...file.preparacao,
+      variaveis: file.preparacao.variaveis.map((item) => ({
+        ...item,
+        bash: isBuiltinVariable(item.nome) ? item.bash : fix(item.bash, true),
+        powershell: undefined,
+      })),
+    },
+    achados: file.achados.map((finding) => ({
+      ...finding,
+      poc: {
+        ...finding.poc,
+        passos: finding.poc.passos.map((step) =>
+          step.comando === undefined ? step : { ...step, comando: fix(step.comando, false) },
+        ),
+        restauracao: canonicalRestore(finding.poc.restauracao, mission.comando_reset?.trim()),
+      },
+    })),
+  }
 }

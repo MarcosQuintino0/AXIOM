@@ -65,7 +65,7 @@ export function maskSecrets(text: string): string {
 }
 
 /** Mask secret-named literals and known token formats inside a script, keeping run-time reads. */
-export function maskScriptSecrets(text: string): string {
+function maskScriptSecrets(text: string): string {
   let result = text.replace(
     KEY_LITERAL,
     (_m, name: string, value: string) => name + maskValue(value),

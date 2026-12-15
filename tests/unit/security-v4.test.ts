@@ -48,12 +48,14 @@ function problems(
 const step = (comando: string) => [{ comando, esperado: 'x' }]
 
 test('the target guard follows variables in order of definition and splits statements', () => {
-  assert.equal(problems(step('BASE=http://127.0.0.1:8088; curl -s "$BASE/y"')), '')
-  assert.match(problems(step('BASE=http://evil.example; curl -s "$BASE/y"')), /fora do escopo/)
-  assert.match(problems(step('U=http://evil.example && curl -s "$U/y"')), /fora do escopo/)
+  assert.match(
+    problems(step('BASE=http://127.0.0.1:8088; curl -s "$BASE/y"')),
+    /preparacao\.variaveis/,
+  )
+  assert.match(problems(step('U=http://evil.example && curl -s "$U/y"')), /preparacao\.variaveis/)
   assert.equal(problems(step('curl -s $BASE/a || curl -s $BASE/b | head -c 10')), '')
   assert.match(problems(step('echo $(curl -s http://evil.example/x)')), /fora do escopo/)
-  assert.match(problems(step('echo `curl -s http://evil.example/x`')), /fora do escopo/)
+  assert.match(problems(step('echo `curl -s http://evil.example/x`')), /crase/)
 })
 
 test('the target guard covers bypass forms', () => {

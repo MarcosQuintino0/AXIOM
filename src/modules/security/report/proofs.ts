@@ -5,13 +5,18 @@ import type {
   SecurityMission,
 } from '../../../contracts/security.js'
 import { burstRules } from '../burst.js'
-import { fileNameProblems, idProblems, variableNameProblems } from '../poc-names.js'
+import {
+  fileNameProblems,
+  idProblems,
+  isBuiltinVariable,
+  variableNameProblems,
+} from '../poc-names.js'
 import { declaredFile, isRestoreCommand, restoreLines, shQuote } from '../proof-text.js'
+import { canonicalCommand } from '../shell-grammar.js'
 import { manualBrowserSteps } from './browser-steps.js'
 import { type BurstRules, portableBurstScript } from './burst-script.js'
 
 const TRIM = 400
-const POWERSHELL = /^\s*(?:iwr|irm|invoke-webrequest|invoke-restmethod)\b/i
 
 interface Context {
   mission: SecurityMission
@@ -30,16 +35,23 @@ function say(text: string): string {
 }
 
 /** Write a declared file with printf: the content is data and never a heredoc to be read as shell. */
-function writeFile(file: ScriptFile): string {
-  guard(fileNameProblems(file.nome))
+function writeFile(file: ScriptFile, generated = false): string {
+  if (!generated) guard(fileNameProblems(file.nome))
   return `printf '%s' ${shQuote(file.conteudo)} > ${shQuote(file.nome)}`
+}
+
+/** The re-serialization of a command: provas.sh never carries the author's own text. */
+function canonical(command: string, allowAssign = false): string {
+  const result = canonicalCommand(command, allowAssign)
+  guard(result.problems)
+  return result.text
 }
 
 function step(label: string, command: string): string[] {
   return [
     say('== ' + label),
     '{',
-    command,
+    canonical(command),
     `} > .provas.tmp 2>&1`,
     `head -c ${TRIM} .provas.tmp`,
     'echo',
@@ -57,15 +69,15 @@ function proofStep(label: string, command: string, context: Context): string[] {
     const script = spec ? portableBurstScript(spec.conteudo, context.rules) : undefined
     if (!script) return [say('== ' + label), say('passo manual: rode a rajada pela CLI do QA')]
     const name = `rajada-${context.counter.next++}.mjs`
-    return [writeFile({ nome: name, conteudo: script }), ...step(label, `node ${name}`)]
+    return [writeFile({ nome: name, conteudo: script }, true), ...step(label, `node ${name}`)]
   }
-  if (POWERSHELL.test(command)) return [say('== ' + label), say('passo PowerShell: ' + command)]
   return step(label, command)
 }
 
 function restoration(finding: Finding, context: Context): { lines: string[]; resets: boolean } {
   const lines: string[] = []
-  let resets = false
+  const reset = context.mission.comando_reset?.trim()
+  let resets = Boolean(reset) && finding.poc.restauracao.trim() === reset
   restoreLines(finding.poc.restauracao).forEach((line, index) => {
     if (context.mission.comando_reset && line === context.mission.comando_reset.trim())
       resets = true
@@ -75,25 +87,27 @@ function restoration(finding: Finding, context: Context): { lines: string[]; res
   return { lines, resets }
 }
 
-function resetAndPrepare(label: string, context: Context): string[] {
-  return context.mission.comando_reset
-    ? [say('== ' + label), 'qa_reset', 'qa_prepare']
-    : ['qa_prepare']
+function resetAndPrepare(label: string): string[] {
+  return [say('== ' + label), RESET_OR_STOP, 'qa_prepare']
 }
+
+const RESET_OR_STOP =
+  "qa_reset || { printf '%s\\n' 'reset do laboratório falhou; roteiro interrompido'; exit 1; }"
 
 function findingBlock(finding: Finding, context: Context): string[] {
   guard(idProblems(finding.id))
   const own = { ...context, files: [...context.files, ...finding.poc.arquivos] }
-  const lines = finding.poc.arquivos.map(writeFile)
+  const lines = finding.poc.arquivos.map((item) => writeFile(item))
   finding.poc.passos.forEach((item, index) => {
     if (item.comando)
       lines.push(...proofStep(`${finding.id} passo ${index + 1}`, item.comando, own))
   })
   const { lines: undo, resets } = restoration(finding, own)
   lines.push(...undo)
-  if (resets)
-    lines.push(...resetAndPrepare(`${finding.id} restauracao (reset do laboratório)`, own))
-  return lines
+  const block = ['(', ...lines, ')']
+  if (resets && own.mission.comando_reset)
+    block.push(...resetAndPrepare(`${finding.id} restauracao (reset do laboratório)`))
+  return block
 }
 
 function exportLine(file: FindingsFile): string {
@@ -103,10 +117,11 @@ function exportLine(file: FindingsFile): string {
 
 function preparation(file: FindingsFile): string[] {
   const body = [
-    ...file.preparacao.arquivos.map(writeFile),
+    ...file.preparacao.arquivos.map((item) => writeFile(item)),
     ...file.preparacao.variaveis.flatMap((item) => {
+      if (isBuiltinVariable(item.nome)) return [say('== preparacao ' + item.nome), item.bash]
       guard(variableNameProblems(item.nome))
-      return [say('== preparacao ' + item.nome), item.bash]
+      return [say('== preparacao ' + item.nome), canonical(item.bash, true)]
     }),
     exportLine(file),
     ':',
@@ -114,7 +129,7 @@ function preparation(file: FindingsFile): string[] {
   return ['qa_prepare() {', ...body, '}']
 }
 
-function header(mission: SecurityMission): string[] {
+function header(mission: SecurityMission, resetDir: string): string[] {
   const lines = [
     '#!/usr/bin/env bash',
     '# Rode UMA vez, em um laboratório recém-reiniciado: bash provas.sh',
@@ -125,7 +140,8 @@ function header(mission: SecurityMission): string[] {
   ]
   const source = mission.fontes[0]
   if (source) lines.push(`FONTES=\${FONTES:-${shQuote(source)}}; export FONTES`)
-  if (mission.comando_reset) lines.push('qa_reset() {', mission.comando_reset, '}')
+  if (mission.comando_reset)
+    lines.push('qa_reset() (', '  set -e', `  cd ${shQuote(resetDir)}`, mission.comando_reset, ')')
   return lines
 }
 
@@ -136,15 +152,15 @@ function header(mission: SecurityMission): string[] {
  * name, a printf-quoted text or a command that already passed the proof guard. A restoration that
  * is the mission reset command resets the lab and prepares again, so later findings start fresh.
  */
-export function proofScript(file: FindingsFile, mission: SecurityMission): string {
+export function proofScript(file: FindingsFile, mission: SecurityMission, resetDir = '.'): string {
   const context: Context = {
     mission,
     rules: burstRules(mission),
     files: file.preparacao.arquivos,
     counter: { next: 1 },
   }
-  const lines = [...header(mission), ...preparation(file)]
-  if (mission.comando_reset) lines.push(say('== reset do laboratório'), 'qa_reset')
+  const lines = [...header(mission, resetDir), ...preparation(file)]
+  if (mission.comando_reset) lines.push(say('== reset do laboratório'), RESET_OR_STOP)
   lines.push('qa_prepare')
   for (const finding of file.achados.filter((item) => item.confianca !== 'hipotese'))
     lines.push(...findingBlock(finding, context))

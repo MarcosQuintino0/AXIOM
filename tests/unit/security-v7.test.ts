@@ -14,6 +14,7 @@ import { buildProof, proofProblems } from '../support/security-proofs.js'
 
 const active = () => baseMission({ intensidade: 'ativo', permite_ativo: true, rajada_max: 5 })
 const hasBash = spawnSync('bash', ['-c', 'true']).status === 0
+if (!hasBash) throw new Error('bash é necessário para os testes de provas.sh')
 
 /** Run provas.sh in a fresh folder inside a fresh parent; returns the folder and the parent. */
 function runScript(script: string) {
@@ -67,7 +68,10 @@ test('assignments and exports cannot redirect the tools', () => {
       '',
       command,
     )
-  assert.equal(proofProblems(['TOKEN_A=1; export TOKEN_A; curl -s $BASE/a']), '')
+  assert.match(
+    proofProblems(['TOKEN_A=1; export TOKEN_A; curl -s $BASE/a']),
+    /preparacao\.variaveis/,
+  )
 })
 
 test('node and python3 only run declared files with the right extension, all scanned', () => {
@@ -151,17 +155,14 @@ test('variables concatenate, secret-looking queries with variables pass, globs n
 test('script false refusals are gone and the write and import gaps are closed', () => {
   const ok = [
     [
-      'import os\nfrom urllib.parse import quote\nprint(open("local.json").read(), quote("a"))',
+      'import json\nfrom urllib.parse import quote\nprint(open("local.json").read(), quote("a"))',
       'p.py',
     ],
     [
       "import { createHmac } from 'node:crypto'\nconst token = createHmac('sha256', process.env.S).update('a').digest('hex')",
       'p.mjs',
     ],
-    [
-      "import process from 'node:process'\n// request to the URL\nconsole.log(process.env.URL, 'spawn')",
-      'p.mjs',
-    ],
+    ["// request to the URL\nconsole.log(process.env.URL, 'spawn')", 'p.mjs'],
   ] as const
   for (const [conteudo, nome] of ok)
     assert.equal(
@@ -191,91 +192,82 @@ test('script false refusals are gone and the write and import gaps are closed', 
   assert.notEqual(proofProblems(['sort --compress-program=curl a.txt']), '')
 })
 
-test(
-  'provas.sh built from hostile data runs with no effect outside its folder',
-  { skip: !hasBash },
-  () => {
-    const hostile = [
-      "QA_EOF_1\ntouch ../PWNED_HD\n'; touch ../PWNED_Q; '",
-      '$(touch ../PWNED_SUB) `touch ../PWNED_BT`',
-    ]
-    const { file, mission } = buildProof(['echo ok'], {
-      titulo: 'T"; touch ../PWNED_T; "',
-      files: hostile.map((conteudo, index) => ({ nome: `d${index}.txt`, conteudo })),
-    })
-    const { parent, dir, output } = runScript(proofScript(file, mission))
-    for (const name of ['PWNED_HD', 'PWNED_Q', 'PWNED_SUB', 'PWNED_BT', 'PWNED_T'])
-      assert.equal(existsSync(join(parent, name)), false, name)
-    hostile.forEach((conteudo, index) =>
-      assert.equal(readFileSync(join(dir, `d${index}.txt`), 'utf8'), conteudo),
-    )
-    assert.match(output, /== F1 passo 1/)
-    const raw = JSON.parse(JSON.stringify(file)) as { achados: { id: string }[] }
-    const first = raw.achados[0]
-    if (first) first.id = 'F$(touch ../PWNED_ID)'
-    assert.throws(() => proofScript(parseFindings(raw), mission), /provas\.sh/)
-    assert.throws(
-      () =>
-        proofScript(
-          parseFindings({
-            ...raw,
-            achados: [
-              {
-                ...first,
-                id: 'F1',
-                poc: {
-                  ...(first as object as { poc: object }).poc,
-                  arquivos: [{ nome: '../x', conteudo: 'x' }],
-                },
+test('provas.sh built from hostile data runs with no effect outside its folder', () => {
+  const hostile = [
+    "QA_EOF_1\ntouch ../PWNED_HD\n'; touch ../PWNED_Q; '",
+    '$(touch ../PWNED_SUB) `touch ../PWNED_BT`',
+  ]
+  const { file, mission } = buildProof(['echo ok'], {
+    titulo: 'T"; touch ../PWNED_T; "',
+    files: hostile.map((conteudo, index) => ({ nome: `d${index}.txt`, conteudo })),
+  })
+  const { parent, dir, output } = runScript(proofScript(file, mission))
+  for (const name of ['PWNED_HD', 'PWNED_Q', 'PWNED_SUB', 'PWNED_BT', 'PWNED_T'])
+    assert.equal(existsSync(join(parent, name)), false, name)
+  hostile.forEach((conteudo, index) =>
+    assert.equal(readFileSync(join(dir, `d${index}.txt`), 'utf8'), conteudo),
+  )
+  assert.match(output, /== F1 passo 1/)
+  const raw = JSON.parse(JSON.stringify(file)) as { achados: { id: string }[] }
+  const first = raw.achados[0]
+  if (first) first.id = 'F$(touch ../PWNED_ID)'
+  assert.throws(() => proofScript(parseFindings(raw), mission), /provas\.sh/)
+  assert.throws(
+    () =>
+      proofScript(
+        parseFindings({
+          ...raw,
+          achados: [
+            {
+              ...first,
+              id: 'F1',
+              poc: {
+                ...(first as object as { poc: object }).poc,
+                arquivos: [{ nome: '../x', conteudo: 'x' }],
               },
-            ],
-          }),
-          mission,
-        ),
-      /provas\.sh/,
-    )
-  },
-)
+            },
+          ],
+        }),
+        mission,
+      ),
+    /provas\.sh/,
+  )
+})
 
-test(
-  'provas.sh is self contained and resets the lab then prepares again',
-  { skip: !hasBash },
-  () => {
-    const mission = baseMission({ comando_reset: 'echo R >> reset.log' })
-    const prep = {
-      variaveis: [
+test('provas.sh is self contained and resets the lab then prepares again', () => {
+  const mission = baseMission({ comando_reset: 'echo R >> reset.log' })
+  const prep = {
+    variaveis: [
+      {
+        nome: 'TOKEN_A',
+        descricao: 'd',
+        bash: 'echo P >> prep.log; TOKEN_A=1',
+      },
+    ],
+  }
+  const { file } = buildProof(
+    ['echo ok', 'qa seguranca navegador --missao m.json --roteiro r.json'],
+    {
+      mission,
+      preparacao: prep,
+      restauracao: 'echo R >> reset.log',
+      files: [
         {
-          nome: 'TOKEN_A',
-          descricao: 'd',
-          bash: 'echo P >> prep.log; TOKEN_A=1',
-          powershell: '$X = 1',
+          nome: 'r.json',
+          conteudo:
+            '{"inicio":"$BASE/x","passos":[{"acao":"click","seletor":"#b"}],"variaveis":[]}',
         },
       ],
-    }
-    const { file } = buildProof(
-      ['echo ok', 'qa seguranca navegador --missao m.json --roteiro r.json'],
-      {
-        mission,
-        preparacao: prep,
-        restauracao: 'echo R >> reset.log',
-        files: [
-          {
-            nome: 'r.json',
-            conteudo:
-              '{"inicio":"$BASE/x","passos":[{"acao":"click","seletor":"#b"}],"variaveis":[]}',
-          },
-        ],
-      },
-    )
-    const script = proofScript(file, mission)
-    assert.doesNotMatch(script, /\bqa seguranca/)
-    assert.match(script, /cd "\$\(dirname "\$0"\)"/)
-    const { dir, output } = runScript(script)
-    assert.equal(readFileSync(join(dir, 'reset.log'), 'utf8').trim().split('\n').length, 2)
-    assert.equal(readFileSync(join(dir, 'prep.log'), 'utf8').trim().split('\n').length, 2)
-    assert.match(output, /passo manual: Clique em #b/)
-  },
-)
+    },
+  )
+  const script = proofScript(file, mission)
+  assert.doesNotMatch(script, /\bqa seguranca/)
+  assert.match(script, /cd "\$\(dirname "\$0"\)"/)
+  const { dir, output } = runScript(script)
+  assert.equal(readFileSync(join(dir, 'reset.log'), 'utf8').trim().split('\n').length, 2)
+  assert.equal(readFileSync(join(dir, 'prep.log'), 'utf8').trim().split('\n').length, 2)
+  assert.match(output, /passo manual: Clique em #b/)
+})
 
 test('the discarded hypothesis accepts titulo as an alias of hipotese', () => {
   const { file } = buildProof(['curl -s $BASE/a'])

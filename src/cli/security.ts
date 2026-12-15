@@ -18,7 +18,7 @@ import {
   writeJsonFile,
 } from '../modules/security/mission.js'
 import { runTriage } from '../modules/security/pipeline.js'
-import { pocProblems } from '../modules/security/poc.js'
+import { canonicalFindings, pocProblems } from '../modules/security/poc.js'
 import { proofScript } from '../modules/security/report/proofs.js'
 import { renderReport } from '../modules/security/report/render.js'
 import { allTools, runTools } from '../modules/security/runner.js'
@@ -135,7 +135,10 @@ function validation(loaded: LoadedMission, input: unknown) {
       ...pocProblems(complete, loaded.mission),
       ...severityProblems(complete.achados),
     ]
-    return { complete, problems }
+    return {
+      complete: problems.length ? complete : canonicalFindings(complete, loaded.mission),
+      problems,
+    }
   } catch (error) {
     return {
       complete: undefined,
@@ -144,10 +147,19 @@ function validation(loaded: LoadedMission, input: unknown) {
   }
 }
 
+/** Write provas.sh; a script that cannot be built is reported like any validation problem. */
+function proofsOrProblem(loaded: LoadedMission, complete: FindingsFile, dir: string): string {
+  try {
+    return `Sem problemas. Rode uma vez, após reiniciar o laboratório: bash ${writeProofs(loaded, complete, dir)}. Depois renderize sem --so-validar.`
+  } catch (error) {
+    return '1 problema(s):\n- ' + (error instanceof Error ? error.message : String(error))
+  }
+}
+
 /** Write provas.sh next to the output; a script that cannot be built is a validation problem. */
 function writeProofs(loaded: LoadedMission, complete: FindingsFile, dir: string): string {
   const proofs = join(dir, 'provas.sh')
-  writeFileSync(proofs, proofScript(complete, loaded.mission))
+  writeFileSync(proofs, proofScript(complete, loaded.mission, dirname(loaded.file)))
   return proofs
 }
 
@@ -159,7 +171,7 @@ function report(loaded: LoadedMission, values: ReturnType<typeof options>['value
   if (values['so-validar']) {
     if (problems.length || !complete)
       return `${problems.length} problema(s):\n- ` + problems.join('\n- ')
-    return `Sem problemas. Rode uma vez, após reiniciar o laboratório: bash ${writeProofs(loaded, complete, dir)}. Depois renderize sem --so-validar.`
+    return proofsOrProblem(loaded, complete, dir)
   }
   if (problems.length || !complete)
     throw new Error('Achados fora das regras:\n- ' + problems.join('\n- '))

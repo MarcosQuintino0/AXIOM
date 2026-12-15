@@ -83,7 +83,6 @@ test('legitimate proofs pass the allowlist', () => {
     'curl -sL --max-redirs 0 $BASE/x',
     'curl -s "$BASE/x?id=$(echo 7)"',
     'curl -s $BASE/x -w "%{http_code}\\n" -o /dev/null',
-    'curl.exe -s "$env:BASE/x"',
     'echo hi | base64',
     'openssl dgst -sha256 a.txt',
     'sleep 1 && curl -s $BASE/x',

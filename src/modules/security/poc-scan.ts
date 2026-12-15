@@ -3,7 +3,7 @@ import type { SecurityMission } from '../../contracts/security.js'
 import { browserScriptProblems, parseBrowserScript } from './browser-check.js'
 import { burstLimit, parseBurstSpec } from './burst.js'
 import { codeProblems } from './poc-code.js'
-import { curlArguments, isSafeWritePath, powershellArguments } from './poc-curl.js'
+import { curlArguments, isSafeWritePath } from './poc-curl.js'
 import { isSessionLogin, variableNameProblems } from './poc-names.js'
 import {
   afterLeadingSubstitution,
@@ -33,10 +33,9 @@ export interface ScanState {
   writes: boolean
 }
 
-const CURL = /^(?:curl|curl\.exe)$/i
-const POWERSHELL_REQUEST = /^(?:invoke-webrequest|iwr|invoke-restmethod|irm)$/i
+const CURL = /^curl$/
 const TEXT_TOOLS = new Set(
-  'echo printf grep sed awk jq cut tr head tail sort uniq wc cat base64 sha256sum shasum date seq sleep test [ [[ export set cd true false read exit unset local readonly write-output write-host select-object convertfrom-json convertto-json start-sleep where-object foreach-object measure-object select-string out-null get-date'.split(
+  'echo printf grep sed awk jq cut tr head tail sort uniq wc cat base64 sha256sum shasum date seq sleep test [ export cd true false exit'.split(
     ' ',
   ),
 )
@@ -105,10 +104,8 @@ function targetProblems(raw: string, state: ScanState): string[] {
 
 const NO_TARGET = 'não encontrei o endereço da requisição; use a URL literal ou $BASE/caminho'
 
-function requestProblems(word: string, args: readonly string[], state: ScanState): string[] {
-  const reading = CURL.test(word)
-    ? curlArguments(args, state.files)
-    : powershellArguments(args, state.files)
+function requestProblems(args: readonly string[], state: ScanState): string[] {
+  const reading = curlArguments(args, state.files)
   const targets = reading.targets.filter((item) => item !== '')
   const missing = targets.length ? [] : [NO_TARGET]
   if (reading.mutating) state.writes = true
@@ -195,9 +192,18 @@ function rajadaProblems(rest: readonly string[], state: ScanState): string[] {
   return problems
 }
 
+function missionPathProblems(rest: readonly string[]): string[] {
+  const mission = /--missao[ =]*(\S+)/.exec(rest.join(' '))?.[1] ?? ''
+  return mission && !/^[A-Za-z0-9_][\w.-]*$/.test(mission)
+    ? ['--missao deve ser o arquivo da missão na pasta atual (m.json)']
+    : []
+}
+
 function qaProblems(rest: readonly string[], state: ScanState): string[] {
   if (rest[0] !== 'seguranca')
     return ['só "qa seguranca rajada|navegador" é permitido em passos de prova']
+  const unsafeMission = missionPathProblems(rest)
+  if (unsafeMission.length) return unsafeMission
   if (rest[1] === 'rajada') return rajadaProblems(rest.slice(2), state)
   if (rest[1] !== 'navegador')
     return ['só "qa seguranca rajada|navegador" é permitido em passos de prova']
@@ -222,15 +228,17 @@ function pathProblems(lower: string, rest: readonly string[]): string[] {
     : []
 }
 
-const AWK_EFFECT = /system\s*\(|getline|print[f]?\s*>|\|\s*["']/
-const SED_WRITE = /^(?:[0-9,$]*[we]\s)|^s(.)(?:(?!\1).)*\1(?:(?!\1).)*\1[a-zA-Z0-9]*[we]/
-const SED_FILE = /^(?:-[a-z]*i|--in-place|-f|--file)/
+const AWK_EFFECT = /[>|]|system|getline|close|ENVIRON|@|-f\b|-i\b|--/
+const SED_SCRIPT = /^(?:\d+(?:,\d+)?p|\$p|s(.)(?:(?!\1).)*\1(?:(?!\1).)*\1[gpiI0-9]*)$/
 
+/** sed: only -n/-E/-r, one s/// or p command, so no w, e, r, R or W can appear. */
 function sedProblems(rest: readonly string[]): string[] {
-  if (rest.some((item) => SED_WRITE.test(item))) return ['sed não pode gravar (w) nem executar (e)']
-  return rest.some((item) => SED_FILE.test(item))
-    ? ['sed não pode editar arquivos (-i) nem ler scripts (-f)']
-    : []
+  const options = rest.filter((item) => item.startsWith('-'))
+  const script = rest.find((item) => !item.startsWith('-')) ?? ''
+  const ok = options.every((item) => /^-[nEr]+$/.test(item)) && SED_SCRIPT.test(script)
+  return ok
+    ? []
+    : ['sed só aceita -n/-E/-r e um comando s/a/b/ ou Np; para o resto use grep, cut ou awk']
 }
 
 function textToolProblems(lower: string, rest: readonly string[]): string[] {
@@ -249,31 +257,36 @@ function textToolProblems(lower: string, rest: readonly string[]): string[] {
     return ['uniq com dois arquivos grava o segundo; remova']
   if (lower === 'sed') return sedProblems(rest)
   if (lower === 'awk' && rest.some((item) => AWK_EFFECT.test(item)))
-    return ['awk não pode executar comandos nem gravar arquivos']
+    return ['awk sem > nem | nem system/getline/-f; para gravar ou executar não use awk']
   return []
 }
 
 function toolProblems(program: string, rest: readonly string[], state: ScanState): string[] {
   const lower = program.toLowerCase()
   if (lower === 'qa') return qaProblems(rest, state)
+  if (INTERPRETERS.test(lower)) return interpreterProblems(program, rest, state)
+  const own = ownToolProblems(lower, rest)
+  if (own) return own
+  return textToolProblems(lower, rest)
+}
+
+/** Rules of single tools; undefined when the tool has none of its own. */
+function ownToolProblems(lower: string, rest: readonly string[]): string[] | undefined {
   if (lower === 'openssl')
     return /^(?:dgst|base64)$/.test(rest[0] ?? '')
       ? []
       : ['openssl só com dgst ou base64; para conexões use curl']
-  if (INTERPRETERS.test(lower)) return interpreterProblems(program, rest, state)
-  const text = textToolProblems(lower, rest)
-  if (text.length) return text
-  if (lower === 'cd')
-    return /^(?:\$\{?FONTES(?:_\d+)?\}?|\$FONTES)/.test(rest[0] ?? '') ||
-      isSafeWritePath(rest[0] ?? '')
-      ? []
-      : ['cd só para $FONTES ou uma pasta relativa']
-  return []
+  if (lower === 'printf' && rest.some((item) => item.startsWith('-v')))
+    return ['printf -v atribui variáveis; variáveis só nascem em preparacao.variaveis']
+  if (lower !== 'cd') return undefined
+  const allowed =
+    /^(?:\$\{?FONTES(?:_\d+)?\}?|\$FONTES)/.test(rest[0] ?? '') || isSafeWritePath(rest[0] ?? '')
+  return allowed ? [] : ['cd só para $FONTES ou uma pasta relativa']
 }
 
 function refusal(program: string): string {
   if (
-    /^(?:bash|sh|zsh|dash|pwsh|powershell|cmd|eval|source|\.|exec|env|sudo|xargs|timeout|nohup)/i.test(
+    /^(?:bash|sh|zsh|dash|pwsh|powershell|cmd|eval|source|\.|exec|env|sudo|xargs|timeout|nohup|unset|set|local|readonly|read|declare|typeset|alias|trap|command|builtin)/i.test(
       program,
     )
   )
@@ -284,6 +297,8 @@ function refusal(program: string): string {
     )
   )
     return `${program} não é permitido; use curl ao alvo da missão (ou node/python3 com arquivo declarado)`
+  if (/^(?:curl\.exe|iwr|irm|invoke-webrequest|invoke-restmethod)$/i.test(program))
+    return `${program} não é aceito: use curl (no Windows, o Git Bash)`
   return `o programa ${program} não está na lista permitida (curl, utilitários de texto, node/python3 com arquivo declarado); use curl ou ponha o código em arquivos`
 }
 
@@ -315,8 +330,7 @@ function programProblems(program: string, rest: readonly string[], state: ScanSt
       state,
       `o programa ${program} usa caminho ou variável; use só o nome (curl, grep...)`,
     )
-  if (CURL.test(program) || POWERSHELL_REQUEST.test(program))
-    return requestProblems(program, rest, state).forEach((item) => add(state, item))
+  if (CURL.test(program)) return requestProblems(rest, state).forEach((item) => add(state, item))
   const lower = program.toLowerCase()
   if (!TEXT_TOOLS.has(lower) && !['qa', 'openssl', 'node', 'python', 'python3'].includes(lower))
     return add(state, refusal(program))
@@ -328,7 +342,7 @@ function assignedCommand(raw: string): string[] | undefined {
   const text = raw.trim()
   if (text.startsWith('(')) return tokenize(text.slice(1))
   const head = tokenize(text)[0] ?? ''
-  if (CURL.test(head) || POWERSHELL_REQUEST.test(head)) return tokenize(text)
+  if (CURL.test(head)) return tokenize(text)
   const after = afterLeadingSubstitution(text)
   if (after !== undefined) return after ? tokenize(after) : undefined
   const tokens = tokenize(text)

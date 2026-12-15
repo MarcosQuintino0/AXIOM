@@ -124,7 +124,10 @@ test('proof guard checks request targets of any form but allows payload urls', (
     assert.notEqual(check(bad), '', bad)
   assert.notEqual(check('ENDPOINT'), '')
   assert.equal(check('curl -s --max-time 5 $BASE/a -d \'{"u":"http://evil.test"}\''), '')
-  assert.equal(check('T=abc; curl -s -H "Authorization: Bearer $T" -X POST $BASE/x'), '')
+  assert.match(
+    check('T=abc; curl -s -H "Authorization: Bearer $T" -X POST $BASE/x'),
+    /preparacao\.variaveis/,
+  )
 })
 
 test('secrets are masked in every rendered field but commands stay runnable', () => {

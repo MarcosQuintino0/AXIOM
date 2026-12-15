@@ -66,9 +66,9 @@ function preparation(file: FindingsFile): string {
   if (!variaveis.length && !arquivos.length) return ''
   const rows = variaveis.map(
     (item) =>
-      `<h3>${esc(item.nome)}</h3><p>${esc(item.descricao)}</p>${item.powershell ? '<p>Linux, macOS ou Git Bash:</p>' : ''}<pre><code>${esc(item.bash)}</code></pre>${item.powershell ? '<p>PowerShell:</p><pre><code>' + esc(item.powershell) + '</code></pre>' : ''}`,
+      `<h3>${esc(item.nome)}</h3><p>${esc(item.descricao)}</p><pre><code>${esc(item.bash)}</code></pre>`,
   )
-  return `<h2>Antes de começar</h2><div class="note"><p>Rode estes passos uma vez, no mesmo terminal, antes de qualquer comprovação. Eles definem os dados usados nos comandos abaixo.</p>${jqNote(file)}${variaveis.some((item) => !item.powershell) ? '<p>No Windows, use o Git Bash (instalado com o Git para Windows) para rodar os comandos como estão escritos.</p>' : ''}</div>${rows.join('')}${scriptBlocks(arquivos)}`
+  return `<h2>Antes de começar</h2><div class="note"><p>Rode estes passos uma vez, no mesmo terminal, antes de qualquer comprovação. Eles definem os dados usados nos comandos abaixo.</p>${jqNote(file)}<p>No Windows, use o Git Bash (instalado com o Git para Windows): os comandos estão escritos para ele.</p></div>${rows.join('')}${scriptBlocks(arquivos)}`
 }
 
 function howToRead(): string {
