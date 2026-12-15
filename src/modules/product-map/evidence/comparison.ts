@@ -8,6 +8,7 @@ import type {
 import { savedReference } from '../../../contracts/saved-reference.js'
 import { isRecord } from '../../../core/shared/assertions.js'
 import { digest } from '../../../core/shared/hash.js'
+import { canSaveObservation } from '../../../tools/browser-steps.js'
 import { assertionComparator, liveReference, savedValue } from '../../../tools/browser-values.js'
 import { checksBehavior } from '../../planning.js'
 
@@ -41,15 +42,39 @@ function comparisonDetails(result: ExperimentResult, index: number, outcome: Ass
     : undefined
 }
 
+function canCompareEmptyMember(plan: ExperimentPlan, result: ExperimentResult, index: number) {
+  const step = plan.steps[index - 1]
+  if (!step || !savedReference(step.actual)) return false
+  try {
+    const observed = savedValue(step.actual, capturesBefore(plan, result, index))
+    return Array.isArray(observed)
+  } catch {
+    return false
+  }
+}
+
+function validCaptures(plan: ExperimentPlan, index: number) {
+  return plan.steps
+    .slice(0, index)
+    .every((step) => step.saveAs === undefined || canSaveObservation(step.action, step))
+}
+
 /** Require a product comparison against a literal expectation fixed in the plan. */
-export function hasBehavioralComparison(plan: ExperimentPlan, index: number) {
+export function hasBehavioralComparison(
+  plan: ExperimentPlan,
+  result: ExperimentResult,
+  index: number,
+) {
   const step = plan.steps[index - 1]
   return (
     !!step &&
     checksBehavior(plan, index) &&
     !!assertionComparator(step.operator) &&
     !savedReference(step.expected) &&
-    !((step.operator === 'contains' || step.operator === 'notContains') && step.expected === '')
+    validCaptures(plan, index) &&
+    (step.expected !== '' ||
+      (step.operator !== 'contains' && step.operator !== 'notContains') ||
+      canCompareEmptyMember(plan, result, index))
   )
 }
 

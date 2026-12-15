@@ -3,3 +3,5 @@
 *.json text eol=lf
 *.yml text eol=lf
 *.css text eol=lf
+examples/product-map/*.html text eol=lf
+examples/product-map/*.md text eol=lf

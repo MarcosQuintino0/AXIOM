@@ -166,7 +166,7 @@ function inspectAssertion(
   check(run, 'Unknown experiment in session link')
   validateReceipt(run, ref, binding)
   const evidence = getEvidence(link.run)
-  const creditable = hasBehavioralComparison(evidence.plan, ref.step)
+  const creditable = hasBehavioralComparison(evidence.plan, evidence.result, ref.step)
   const outcome = creditable ? checkedOutcome(link, ref.step, evidence) : undefined
   return {
     creditable,
