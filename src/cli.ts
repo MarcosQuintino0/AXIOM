@@ -47,7 +47,7 @@ export async function main(root: string, args: string[]): Promise<unknown> {
   if (command === 'actions') return actionDocumentation(argument)
   if (command === 'center') return centerCommand(root, argument)
   if (command === 'seguranca')
-    return (await import('./cli/security.js')).securityCommand(args.slice(1))
+    return (await import('./cli/security.js')).securityCommand(args.slice(1), root)
   return runWorkspaceCommand(root, command, argument, detail)
 }
 

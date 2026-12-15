@@ -6,7 +6,7 @@ import type { Candidate, CandidatesFile } from '../../contracts/security.js'
 import { type LoadedMission, writeJsonFile } from './mission.js'
 import { normaliseNmap, normaliseNuclei, normaliseZap } from './normalize/dynamic.js'
 import { normaliseGitleaks, normaliseSemgrep, normaliseTrivy } from './normalize/static.js'
-import { containerTarget } from './runner.js'
+import { containerTarget } from './scope.js'
 import { collectSources } from './surface/walk.js'
 import { summarise, triage } from './triage.js'
 

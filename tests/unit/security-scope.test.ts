@@ -36,7 +36,10 @@ test('refuses hosts outside loopback without a written authorization record', ()
   assert.match(refused({ urls: ['http://192.0.2.10:8080'] }), /autorizacao_escrita/)
   assert.deepEqual(
     missionProblems(
-      baseMission({ urls: ['http://qa.teste.local:8080'], autorizacao_escrita: 'contrato 42' }),
+      baseMission({
+        urls: ['http://qa.teste.local:8080'],
+        autorizacao_escrita: 'contrato 42 de 2026-01-10',
+      }),
       NOW,
     ),
     [],
@@ -44,7 +47,10 @@ test('refuses hosts outside loopback without a written authorization record', ()
 })
 
 test('refuses active intensity outside loopback unless explicitly allowed', () => {
-  const remote = { urls: ['http://qa.teste.local'], autorizacao_escrita: 'contrato 42' }
+  const remote = {
+    urls: ['http://qa.teste.local'],
+    autorizacao_escrita: 'contrato 42 de 2026-01-10',
+  }
   assert.match(refused({ ...remote, intensidade: 'ativo' }), /permite_ativo/)
   assert.equal(refused({ ...remote, intensidade: 'ativo', permite_ativo: true }), '')
 })

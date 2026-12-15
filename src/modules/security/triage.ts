@@ -111,6 +111,8 @@ function mergeDependencies(items: readonly Candidate[]): Candidate[] {
 function mergeHeaders(items: readonly Candidate[]): Candidate[] {
   const { groups, rest } = groupBy(items, (item) =>
     item.ferramentas.some((tool) => tool === 'zap' || tool === 'nuclei') &&
+    item.severidade !== 'alta' &&
+    item.severidade !== 'critica' &&
     HEADER_ALERT.test(item.titulo)
       ? 'headers'
       : undefined,

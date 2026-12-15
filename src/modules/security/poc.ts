@@ -4,6 +4,7 @@ import type {
   Preparation,
   SecurityMission,
 } from '../../contracts/security.js'
+import { hasLiteralSecret } from './mask.js'
 import { assertInScope, ScopeError } from './scope.js'
 
 export interface RequestSpec {
@@ -22,6 +23,10 @@ const DESTRUCTIVE: readonly [RegExp, string][] = [
   [
     /xargs\s+-P|\bab\s+-n|\bwrk\b|\bhey\b|\bslowloris|\bhping|\bsiege\b|\bwhile\s+(?:true|\$true|:)|for\s*\(\s*;;|seq\s+1\s+\d{3,}|\{1\.\.\d{3,}\}|1\.\.\d{3,}/i,
     'gera carga ou laço longo',
+  ],
+  [
+    /\|\s*(?:ba|z)?sh\b|\brm\s+--recursive|\bdd\s+if=|\bpython3?\s+-c\b|\bnode\s+-e\b|Invoke-Expression|\biex\b|\bmkfs|\bshutdown\b/i,
+    'executa código arbitrário ou altera o sistema',
   ],
   [
     /\bhydra\b|\bmedusa\b|\bsqlmap\b|\bmetasploit\b|\bmsfconsole\b|--os-shell|--dump|\bncrack\b/i,
@@ -66,11 +71,13 @@ function unsafeReasons(command: string): string[] {
 
 const TOKEN = /"(?:\\.|[^"\\])*"|'[^']*'|\S+/g
 const REQUESTERS = /^(?:curl|curl\.exe|wget|invoke-webrequest|iwr|invoke-restmethod|irm)$/i
+const RAW_SOCKETS = /(?:^|[\s;|&(])(?:nc|ncat|netcat|telnet|ssh|scp|sftp|ftp|socat)\s/i
 const SEPARATORS = new Set(['|', '||', '&&', ';', '&'])
 /** Options whose next token is data (body, header, method), never the request target. */
 const VALUE_OPTIONS =
-  /^-(?:H|d|X|o|u|b|e|F|A|T|m|c|O|-header|-data|-data-raw|-data-binary|-data-urlencode|-request|-output|-user|-cookie|-form|-referer|-user-agent|Headers|Body|Method|OutFile|ContentType|UserAgent|WebSession|SessionVariable|Credential)$/i
-const TARGET_START = /^(?:https?:\/\/|\$\{?[A-Za-z_]\w*\}?(?:[/:?]|$))/
+  /^-(?:H|d|X|o|u|b|e|F|A|T|m|c|O|x|w|-max-time|-connect-timeout|-proxy|-resolve|-connect-to|-write-out|-retry|-header|-data|-data-raw|-data-binary|-data-urlencode|-request|-output|-user|-cookie|-form|-referer|-user-agent|Headers|Body|Method|OutFile|ContentType|UserAgent|WebSession|SessionVariable|Credential)$/i
+const TARGET_START =
+  /^(?:[a-z][a-z0-9+.-]*:\/\/\S+|\$\{?[A-Za-z_]\w*\}?(?:[/:?]\S*)?|(?:localhost|[\w-]+(?:\.[\w-]+)+)(?::\d+)?(?:[/?]\S*)?|\[[0-9a-f:]+\](?::\d+)?(?:\/\S*)?)$/i
 const BUILTIN_VARIABLES = new Set(
   'HOME PATH PWD USER OLDPWD IFS RANDOM HOSTNAME SHELL PSScriptRoot env null true false _ args input PSItem Error Matches LASTEXITCODE ProgressPreference ErrorActionPreference'.split(
     ' ',
@@ -135,18 +142,34 @@ function targetProblems(
   mission: SecurityMission,
   values: ReadonlyMap<string, string>,
 ): string[] {
-  return requestTargets(command).flatMap((target) => {
-    const url = resolveTarget(target, values)
-    if (url === undefined)
-      return [`o alvo ${target} usa uma variável sem endereço literal na preparação`]
-    try {
-      assertInScope(url, mission)
-      return []
-    } catch (error) {
-      if (!(error instanceof ScopeError)) throw error
-      return error.reasons
-    }
-  })
+  const raw = RAW_SOCKETS.test(command)
+    ? ['o comando abre uma conexão direta (nc, ssh, ftp...); use curl ao alvo da missão']
+    : []
+  return [
+    ...raw,
+    ...requestTargets(command).flatMap((target) => targetCheck(target, mission, values)),
+  ]
+}
+
+function targetCheck(
+  target: string,
+  mission: SecurityMission,
+  values: ReadonlyMap<string, string>,
+): string[] {
+  if (/\\/.test(target) || /^[a-z][a-z0-9+.-]*:\/\/[^/]*@/i.test(target))
+    return ['o alvo ' + target + ' contém \\ ou usuário@ no endereço, o que esconde o destino real']
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(target) && !/^https?:\/\//i.test(target))
+    return ['o alvo ' + target + ' não usa http ou https']
+  const url = resolveTarget(target, values)
+  if (url === undefined)
+    return [`o alvo ${target} usa uma variável sem endereço literal na preparação`]
+  try {
+    assertInScope(url, mission)
+    return []
+  } catch (error) {
+    if (!(error instanceof ScopeError)) throw error
+    return [...error.reasons]
+  }
 }
 
 function undefinedVariables(command: string, defined: ReadonlySet<string>): string[] {
@@ -191,12 +214,21 @@ function findingProblems(
     const known = new Set([...defined, ...definedNames(earlier)])
     const found = [
       ...unsafeReasons(command).map((reason) => `o comando ${reason}`),
+      ...(hasLiteralSecret(command)
+        ? ['o comando traz uma credencial literal; use uma variável definida em preparacao']
+        : []),
       ...targetProblems(command, mission, values),
       ...undefinedVariables(command, known),
       ...missingScripts(command, scripts),
     ]
     problems.push(...found.map((item) => `${finding.id} passo ${step}: ${item}`))
   }
+  for (const endpoint of finding.endpoints.filter((item) =>
+    /^(?:[a-z]+:\/\/|[\w-]+(?:\.[\w-]+)+)/i.test(item),
+  ))
+    problems.push(
+      ...targetCheck(endpoint, mission, values).map((item) => `${finding.id} endpoint: ${item}`),
+    )
   for (const file of finding.poc.arquivos)
     problems.push(
       ...unsafeReasons(file.conteudo).map(

@@ -48,6 +48,8 @@ export interface PlanInput {
   hostGateway: boolean
   intensity: 'passivo' | 'seguro' | 'ativo'
   specFile?: string | undefined
+  /** Case-insensitive URL regexes the crawler must never request. */
+  excludes?: string[] | undefined
   /** Distinguishes outputs when one tool runs once per target. */
   suffix?: string | undefined
 }

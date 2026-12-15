@@ -17,11 +17,11 @@ Guarde o arquivo fora dos fontes do alvo. Campos obrigatórios exceto os marcado
   "limite_req_s": 5,
   "max_minutos_por_ferramenta": 10,
   "contato_parada": "responsavel@example.test",
-  "autorizacao_escrita": "referência obrigatória fora do loopback",
+  "autorizacao_escrita": "obrigatória fora do loopback: referência e data, ex. contrato 42 de 2026-01-10",
   "evidencias": ".qa/seguranca/loja"
 }
 ```
 
 - `intensidade`: passivo (só leitura de respostas), seguro (estático, dependências, varreduras não intrusivas) ou ativo (confirmação de injeção sem extração).
-- `urls_container`, `rede_docker`, `autorizacao_escrita` e `evidencias` são opcionais. Sem `urls_container`, os scanners alcançam o loopback do anfitrião por `host.docker.internal`.
+- `urls_container`, `rede_docker`, `autorizacao_escrita` e `evidencias` são opcionais. Sem `urls_container`, os scanners alcançam o loopback do anfitrião por `host.docker.internal`. `rede_docker` deve ser uma rede de laboratório existente (nunca host, none ou bridge); `urls_container` precisa mapear para a URL em `urls` (mesmo host, host.docker.internal ou um serviço da rede) e `evidencias` fica dentro da pasta de trabalho.
 - A CLI recusa autorização vencida, host fora do loopback sem registro escrito, nome ou host de produção, curingas, faixas e CIDR.

@@ -104,11 +104,11 @@ function report(loaded: LoadedMission, values: ReturnType<typeof options>['value
 }
 
 /** Dispatch `qa seguranca ETAPA`. Every stage first loads and authorizes the mission. */
-export async function securityCommand(args: string[]): Promise<string> {
+export async function securityCommand(args: string[], cwd = process.cwd()): Promise<string> {
   const { values, positionals } = options(args)
   const [stage] = positionals
   if (!stage || !values.missao) return USAGE
-  const loaded = loadMission(values.missao)
+  const loaded = loadMission(values.missao, cwd)
   if (stage === 'validar') return validate(loaded)
   if (stage === 'mapa') return surface(loaded)
   if (stage === 'varrer') return scan(loaded, values)

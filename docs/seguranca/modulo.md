@@ -42,3 +42,12 @@ Somente o que é específico de cada falha: título, gravidade, resumo, impacto,
 ## Limites conhecidos
 
 Os scanners complementam a leitura do código. Eles não encontram falhas de regra de negócio, de estado ou de autorização por objeto. O mapa usa padrões e pode errar rotas montadas dinamicamente. A varredura de ZAP e nuclei usa modelos restritos para caber no limite de tempo e de requisições.
+
+## Salvaguardas da execução
+
+- Cada alvo que um contêiner recebe (`urls_container` ou o gateway do anfitrião) precisa mapear para a URL de `urls` na mesma posição e passa pela mesma guarda de escopo. Endereços de metadados e link-local são sempre recusados.
+- `rede_docker` precisa ser uma rede de laboratório existente; `host`, `none`, `bridge` e `container:` são recusados.
+- A pasta de evidências fica dentro da pasta de trabalho e nunca dentro de uma fonte. Fontes na raiz ou na pasta pessoal são recusadas.
+- `exclusoes` valem para o ZAP (regras globais de exclusão). O nuclei não filtra caminhos e por isso não roda quando há exclusão de caminho.
+- Os contêineres rodam sem capacidades, sem puxar imagens e com as fontes somente leitura. Cada `varrer` apaga as saídas antigas e sempre grava `execucoes.json`.
+- Provas de conceito: o alvo da requisição precisa estar no escopo (URLs em corpo, cabeçalho e parâmetro são dados). Comandos com credencial literal, conexões diretas (`nc`, `ssh`) e `| sh` são recusados. Todos os campos descritivos do relatório têm segredos mascarados; comandos e `preparacao` ficam intactos para poderem ser executados.

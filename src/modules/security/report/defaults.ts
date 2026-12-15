@@ -130,9 +130,8 @@ export function fillFindings(input: unknown, context: DefaultContext): unknown {
       candidatos: context.candidateCount,
       confirmados: confirmed,
       descartados: discarded.length,
-      minutos: 0,
-      ...metrics,
+      minutos: typeof metrics['minutos'] === 'number' ? metrics['minutos'] : 0,
     },
-    execucoes: pick(source, 'execucoes') ?? context.executions,
+    execucoes: context.executions,
   }
 }

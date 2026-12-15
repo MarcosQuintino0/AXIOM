@@ -1,6 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { chmodSync, mkdirSync } from 'node:fs'
+import { basename } from 'node:path'
 
 import type { ToolPlan } from './types.js'
 
@@ -57,6 +58,19 @@ function imageDigest(image: string): string {
   }
 }
 
+/** Driver of a docker network, or undefined when it does not exist. */
+export function networkDriver(name: string): string | undefined {
+  try {
+    return execFileSync('docker', ['network', 'inspect', '--format', '{{.Driver}}', name], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 15_000,
+    }).trim()
+  } catch {
+    return undefined
+  }
+}
+
 /** Build the docker run arguments. Pure so tests can check the isolation flags. */
 export function dockerArgs(plan: ToolPlan, name: string): string[] {
   const args = [
@@ -65,7 +79,9 @@ export function dockerArgs(plan: ToolPlan, name: string): string[] {
     '--name',
     name,
     '--cap-drop',
-    'NET_RAW',
+    'ALL',
+    '--pull',
+    'never',
     '--security-opt',
     'no-new-privileges',
     '--memory',
@@ -107,7 +123,7 @@ export function runContainer(plan: ToolPlan): Promise<ContainerResult> {
   const name = `qa-sec-${plan.tool}-${randomBytes(3).toString('hex')}`
   for (const mount of plan.mounts.filter((item) => !item.readonly)) {
     mkdirSync(mount.host, { recursive: true })
-    chmodSync(mount.host, 0o777)
+    if (basename(mount.host) === 'ferramentas') chmodSync(mount.host, 0o777)
   }
   const args = dockerArgs(plan, name)
   const started = Date.now()

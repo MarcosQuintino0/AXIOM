@@ -8,8 +8,8 @@ const WEIGHTS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
   I: { H: 0.56, L: 0.22, N: 0 },
   A: { H: 0.56, L: 0.22, N: 0 },
 }
-const PRIVILEGE_UNCHANGED = { N: 0.85, L: 0.62, H: 0.27 }
-const PRIVILEGE_CHANGED = { N: 0.85, L: 0.68, H: 0.5 }
+const PRIVILEGE_UNCHANGED: Readonly<Record<string, number>> = { N: 0.85, L: 0.62, H: 0.27 }
+const PRIVILEGE_CHANGED: Readonly<Record<string, number>> = { N: 0.85, L: 0.68, H: 0.5 }
 const METRICS = ['AV', 'AC', 'PR', 'UI', 'S', 'C', 'I', 'A']
 const ORDER: readonly Severity[] = ['info', 'baixa', 'media', 'alta', 'critica']
 
@@ -22,7 +22,9 @@ function roundUp(value: number): number {
 function parseVector(vector: string): Map<string, string> | undefined {
   const parts = vector.trim().split('/')
   if (parts[0] !== 'CVSS:3.1' && parts[0] !== 'CVSS:3.0') return undefined
-  const values = new Map(parts.slice(1).map((part) => part.split(':') as [string, string]))
+  const values = new Map(
+    parts.slice(1).map((part) => [part.split(':')[0] ?? '', part.split(':')[1] ?? ''] as const),
+  )
   const valid = METRICS.every((name) => {
     const value = values.get(name)
     if (name === 'S') return value === 'U' || value === 'C'
@@ -39,7 +41,7 @@ export function cvssScore(vector: string): number | undefined {
   const get = (name: string) => WEIGHTS[name]?.[values.get(name) ?? ''] ?? 0
   const changed = values.get('S') === 'C'
   const table = changed ? PRIVILEGE_CHANGED : PRIVILEGE_UNCHANGED
-  const privilege = table[(values.get('PR') ?? 'H') as keyof typeof table]
+  const privilege = table[values.get('PR') ?? 'H'] ?? 0
   const impactBase = 1 - (1 - get('C')) * (1 - get('I')) * (1 - get('A'))
   const impact = changed
     ? 7.52 * (impactBase - 0.029) - 3.25 * (impactBase - 0.02) ** 15

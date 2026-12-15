@@ -15,6 +15,15 @@ function dynamicBase(
   }
 }
 
+/** Global exclude rules so the spider and scanner skip excluded paths. */
+function zapExclusions(input: PlanInput): string[] {
+  const options = (input.excludes ?? []).map(
+    (regex, index) =>
+      `-config globalexcludeurl.url_list.url(${index}).regex=${regex} -config globalexcludeurl.url_list.url(${index}).enabled=true`,
+  )
+  return options.length ? ['-z', options.join(' ')] : []
+}
+
 /** ZAP baseline: spider plus passive rules only. Never attacks. */
 export function zapBaselinePlan(input: PlanInput): ToolPlan {
   const [target = ''] = input.targets
@@ -29,6 +38,7 @@ export function zapBaselinePlan(input: PlanInput): ToolPlan {
       '-I',
       '-m',
       String(Math.max(1, Math.min(5, Math.floor(input.minutes / 3)))),
+      ...zapExclusions(input),
     ],
     mounts: [{ host: input.outDir, container: '/zap/wrk', readonly: false }],
     output: outputName('zap-baseline', 'json', input),
@@ -51,6 +61,7 @@ export function zapApiPlan(input: PlanInput): ToolPlan {
       '-J',
       outputName('zap-api', 'json', input),
       '-I',
+      ...zapExclusions(input),
     ],
     mounts: [{ host: input.outDir, container: '/zap/wrk', readonly: false }],
     output: outputName('zap-api', 'json', input),
@@ -113,7 +124,8 @@ export function nmapPlan(input: PlanInput): ToolPlan {
       ports.join(','),
       '-oX',
       OUT_MOUNT + '/' + outputName('nmap', 'xml', input),
-      first?.hostname ?? '',
+      '--',
+      (first?.hostname ?? '').replace(/^\[|\]$/g, ''),
     ],
     output: outputName('nmap', 'xml', input),
   }

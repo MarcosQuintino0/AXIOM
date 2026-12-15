@@ -7,7 +7,7 @@ export interface RenderLimits {
   ranges: number
 }
 
-export const defaultLimits: RenderLimits = { routes: 30, files: 12, ranges: 5 }
+const defaultLimits: RenderLimits = { routes: 30, files: 12, ranges: 5 }
 
 const MAX_BYTES = 8000
 const NOT_PRIORITY =

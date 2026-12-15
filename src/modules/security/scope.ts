@@ -12,6 +12,12 @@ export class ScopeError extends Error {
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]', '::1'])
 const PRODUCTION = /(^|[.\-_/\s])(prod|producao|produção|production|prd|live)([.\-_/\s\d]|$)/i
 const MAX_WINDOW_DAYS = 90
+const BLOCKED_HOST =
+  /^(?:169\.254\.\d+\.\d+|\[?fe80:[^\]]*\]?|\[?fd00:ec2::254\]?|metadata\.google\.internal|metadata)$/i
+const NETWORK_NAME = /^[a-z0-9][a-z0-9_.-]{0,62}$/i
+const FORBIDDEN_NETWORKS = new Set(['host', 'none', 'bridge', 'default'])
+const DATED_REFERENCE = /(?:\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4})/
+const GATEWAY_HOST = 'host.docker.internal'
 
 /** Minimum intensity each tool needs. Static analysis is "seguro" per the rules of engagement. */
 export const toolIntensity: Readonly<Record<string, Intensity>> = {
@@ -43,6 +49,20 @@ function defaultPort(scheme: string) {
   return scheme === 'https' ? '443' : '80'
 }
 
+function decode(path: string): string {
+  try {
+    return decodeURIComponent(path)
+  } catch {
+    return path
+  }
+}
+
+function cleanPath(path: string): string {
+  return decode(path)
+    .replace(/\/{2,}/g, '/')
+    .replace(/\/+$/, '')
+}
+
 function parseEndpoint(text: string): Endpoint | undefined {
   const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : 'http://' + text
   try {
@@ -52,33 +72,97 @@ function parseEndpoint(text: string): Endpoint | undefined {
       scheme,
       host: url.hostname.toLowerCase(),
       port: url.port || defaultPort(scheme),
-      path: url.pathname.replace(/\/+$/, ''),
+      path: cleanPath(url.pathname),
     }
   } catch {
     return undefined
   }
 }
 
-function isLoopback(host: string) {
+function isLoopback(host: string): boolean {
   return LOOPBACK.has(host)
 }
 
 function urlProblems(text: string): string[] {
   const authority = text.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').split('/')[0] ?? ''
-  const isRange = /[*?{}]|\[\d|\d-\d+(:|$)|\.\.\.|,/.test(authority) || /\/\d{1,2}$/.test(text)
+  const bare = text.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
+  const isRange =
+    /[*{}]|\[\d|\d-\d+(:|$)|\.\.\.|,/.test(authority) ||
+    /^\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2}$/.test(bare)
   if (isRange) return ['alvo com curinga, faixa ou CIDR não é aceito: ' + text]
   const endpoint = parseEndpoint(text)
   if (!endpoint || !['http', 'https'].includes(endpoint.scheme))
     return ['URL inválida (use http:// ou https:// com host e porta): ' + text]
+  if (BLOCKED_HOST.test(endpoint.host))
+    return ['endereço de metadados ou link-local é proibido: ' + text]
   if (PRODUCTION.test(endpoint.host)) return ['o alvo parece produção, o que é proibido: ' + text]
   return []
 }
 
+function hostMapping(mission: SecurityMission, original: Endpoint, target: Endpoint) {
+  const sameHost = target.host === original.host
+  const gateway = target.host === GATEWAY_HOST && isLoopback(original.host)
+  const service =
+    Boolean(mission.rede_docker) &&
+    /^[a-z0-9][a-z0-9_-]*$/.test(target.host) &&
+    !LOOPBACK.has(target.host)
+  return { direct: sameHost || gateway, allowed: sameHost || gateway || service }
+}
+
+/** Why a container-side address does not map to the in-scope URL at the same position. */
+export function containerTargetProblems(
+  mission: SecurityMission,
+  index: number,
+  url: string,
+): string[] {
+  const original = parseEndpoint(mission.urls[index] ?? '')
+  const target = parseEndpoint(url)
+  if (!original || !target || !['http', 'https'].includes(target.scheme))
+    return ['alvo do contêiner inválido: ' + url]
+  if (BLOCKED_HOST.test(target.host)) return ['alvo do contêiner em faixa proibida: ' + url]
+  const mapping = hostMapping(mission, original, target)
+  const wrong = [
+    [
+      !mapping.allowed,
+      'o alvo do contêiner não corresponde a urls (mesmo host, host.docker.internal ou serviço da rede_docker)',
+    ],
+    [mapping.direct && target.port !== original.port, 'o alvo do contêiner muda a porta'],
+    [target.path !== original.path, 'o alvo do contêiner muda o caminho'],
+  ] as const
+  return wrong
+    .filter(([bad]) => bad)
+    .map(([, reason]) => reason + ': ' + url + ' vs ' + mission.urls[index])
+}
+
+/** URL the scanner container should use. Loopback services are reached through the host gateway. */
+export function containerTarget(
+  mission: SecurityMission,
+  index: number,
+): { url: string; gateway: boolean } {
+  const given = mission.urls_container?.[index]
+  if (given) return { url: given, gateway: parseEndpoint(given)?.host === GATEWAY_HOST }
+  const url = new URL(mission.urls[index] ?? '')
+  const loopback = isLoopback(url.hostname)
+  if (loopback) url.hostname = GATEWAY_HOST
+  return { url: url.toString().replace(/\/$/, ''), gateway: loopback }
+}
+
 function containerProblems(mission: SecurityMission): string[] {
   const list = mission.urls_container ?? []
-  return list.length && list.length !== mission.urls.length
-    ? ['urls_container deve ter o mesmo número de itens que urls']
-    : []
+  if (list.length && list.length !== mission.urls.length)
+    return ['urls_container deve ter o mesmo número de itens que urls']
+  return list.flatMap((url, index) => containerTargetProblems(mission, index, url))
+}
+
+function networkProblems(mission: SecurityMission): string[] {
+  const network = mission.rede_docker
+  if (network === undefined) return []
+  return NETWORK_NAME.test(network) && !FORBIDDEN_NETWORKS.has(network.toLowerCase())
+    ? []
+    : [
+        'rede_docker deve ser o nome de uma rede de laboratório (não host, none, bridge nem container:): ' +
+          network,
+      ]
 }
 
 function periodProblems(mission: SecurityMission, now: Date): string[] {
@@ -92,6 +176,13 @@ function periodProblems(mission: SecurityMission, now: Date): string[] {
   if (now.getTime() < start)
     return ['a autorização ainda não começou (' + mission.periodo.inicio + ')']
   return []
+}
+
+function authorizationProblems(mission: SecurityMission): string[] {
+  const reference = mission.autorizacao_escrita
+  return reference && !DATED_REFERENCE.test(reference)
+    ? ['autorizacao_escrita deve citar a referência e a data (AAAA-MM-DD)']
+    : []
 }
 
 function hostProblems(mission: SecurityMission): string[] {
@@ -120,7 +211,9 @@ export function missionProblems(mission: SecurityMission, now: Date = new Date()
   return [
     ...periodProblems(mission, now),
     ...hostProblems(mission),
+    ...authorizationProblems(mission),
     ...containerProblems(mission),
+    ...networkProblems(mission),
     ...productionNameProblems(mission),
     ...(intensities.includes(mission.intensidade) ? [] : ['intensidade desconhecida']),
   ]
@@ -139,8 +232,12 @@ function covers(base: Endpoint, target: Endpoint) {
 }
 
 function excluded(mission: SecurityMission, target: Endpoint) {
+  const path = target.path.toLowerCase()
   return mission.exclusoes.some((entry) => {
-    if (entry.startsWith('/')) return target.path === entry || target.path.startsWith(entry + '/')
+    if (entry.startsWith('/')) {
+      const prefix = cleanPath(entry).toLowerCase()
+      return path === prefix || path.startsWith(prefix + '/')
+    }
     const endpoint = parseEndpoint(entry)
     return endpoint !== undefined && covers(endpoint, target)
   })
@@ -166,4 +263,22 @@ export function assertToolAllowed(tool: string, mission: SecurityMission): void 
     throw new ScopeError([
       tool + ' exige intensidade ' + needed + '; a missão permite ' + mission.intensidade,
     ])
+}
+
+function escapeRegex(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/** Case-insensitive URL regexes for scanners that crawl: one per entry of exclusoes. */
+export function exclusionPatterns(mission: SecurityMission): string[] {
+  return mission.exclusoes.map((entry) =>
+    entry.startsWith('/')
+      ? '(?i)^https?://[^/]+' + escapeRegex(cleanPath(entry)) + '(?:/.*|\\?.*)?$'
+      : '(?i)^' + escapeRegex(entry.replace(/\/+$/, '')) + '(?:/.*)?$',
+  )
+}
+
+/** Add http:// when the operator wrote host:port, so every stage sees the same URL. */
+export function normalizeUrl(text: string): string {
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : 'http://' + text
 }

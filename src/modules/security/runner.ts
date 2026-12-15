@@ -1,8 +1,14 @@
-import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { basename, join, resolve } from 'node:path'
 
 import type { SecurityMission, ToolExecution } from '../../contracts/security.js'
-import { dockerAvailable, imagePresent, runContainer } from '../../tools/security/docker.js'
+import { intensities } from '../../contracts/security.js'
+import {
+  dockerAvailable,
+  imagePresent,
+  networkDriver,
+  runContainer,
+} from '../../tools/security/docker.js'
 import { nmapPlan, nucleiPlan, zapApiPlan, zapBaselinePlan } from '../../tools/security/dynamic.js'
 import { gitleaksPlan, semgrepPlan, trivyPlan } from '../../tools/security/static.js'
 import type { PlanInput, ToolPlan } from '../../tools/security/types.js'
@@ -11,11 +17,13 @@ import { writeJsonFile } from './mission.js'
 import {
   assertInScope,
   assertToolAllowed,
+  containerTarget,
+  containerTargetProblems,
+  exclusionPatterns,
   networkTools,
   ScopeError,
   toolIntensity,
 } from './scope.js'
-import { collectSources } from './surface/walk.js'
 
 export const allTools = Object.keys(toolIntensity)
 const DEFAULT_TOOLS = ['semgrep', 'gitleaks', 'trivy', 'nmap', 'zap-baseline']
@@ -38,19 +46,6 @@ const BUILDERS: Readonly<Record<string, Builder>> = {
   nmap: nmapPlan,
 }
 
-/** URL the scanner container should use. Loopback services are reached through the host gateway. */
-export function containerTarget(
-  mission: SecurityMission,
-  index: number,
-): { url: string; gateway: boolean } {
-  const given = mission.urls_container?.[index]
-  if (given) return { url: given, gateway: false }
-  const url = new URL(mission.urls[index] ?? '')
-  const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
-  if (loopback) url.hostname = 'host.docker.internal'
-  return { url: url.toString().replace(/\/$/, ''), gateway: loopback }
-}
-
 function failed(tool: string, status: ToolExecution['status'], note: string): ToolExecution {
   return {
     ferramenta: tool,
@@ -63,9 +58,28 @@ function failed(tool: string, status: ToolExecution['status'], note: string): To
   }
 }
 
-function findSpec(sources: readonly string[], cwd: string): string | undefined {
-  const spec = collectSources(sources, cwd).manifests
-  return spec.find((file) => SPEC_NAMES.test(basename(file.path)))?.path
+const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'vendor', '.venv'])
+
+function searchSpec(folder: string, depth: number): string | undefined {
+  if (depth > 6) return undefined
+  const entries = readdirSync(folder, { withFileTypes: true })
+  const found = entries.find((entry) => entry.isFile() && SPEC_NAMES.test(entry.name))
+  if (found) return join(folder, found.name)
+  for (const entry of entries.filter((item) => item.isDirectory() && !SKIP_DIRS.has(item.name))) {
+    const inner = searchSpec(join(folder, entry.name), depth + 1)
+    if (inner) return inner
+  }
+  return undefined
+}
+
+/** First OpenAPI or Swagger file under the declared sources, as an absolute path. */
+export function findSpec(sources: readonly string[], cwd: string): string | undefined {
+  for (const source of sources) {
+    const path = resolve(cwd, source)
+    const spec = SPEC_NAMES.test(basename(path)) ? path : searchSpec(path, 0)
+    if (spec) return spec
+  }
+  return undefined
 }
 
 function selectTools(
@@ -73,7 +87,8 @@ function selectTools(
   mission: SecurityMission,
   hasSource: boolean,
 ) {
-  const names = requested ?? DEFAULT_TOOLS
+  if (requested && requested.length === 0) throw new ScopeError(['--ferramentas está vazio'])
+  const names = [...new Set(requested ?? DEFAULT_TOOLS)]
   const unknown = names.filter((name) => !(name in BUILDERS))
   if (unknown.length) throw new ScopeError(['ferramenta desconhecida: ' + unknown.join(', ')])
   return names.map((name) => {
@@ -89,8 +104,7 @@ function skipReason(
   byDefault: boolean,
 ) {
   const needed = toolIntensity[name]
-  const levels = ['passivo', 'seguro', 'ativo']
-  if (byDefault && needed && levels.indexOf(needed) > levels.indexOf(mission.intensidade))
+  if (byDefault && needed && intensities.indexOf(needed) > intensities.indexOf(mission.intensidade))
     return `exige intensidade ${needed}; a missão permite ${mission.intensidade}`
   if (!networkTools.has(name) && !hasSource) return 'a missão não declara fontes'
   return undefined
@@ -140,8 +154,28 @@ function addSpecPlan(
       plans: [],
     }
   const copy = 'openapi' + spec.slice(spec.lastIndexOf('.'))
-  copyFileSync(join(loaded.cwd, spec), join(base.outDir, copy))
+  copyFileSync(spec, join(base.outDir, copy))
   return { notes: [], plans: [build({ ...base, targets: [first], specFile: copy })] }
+}
+
+function nucleiPlans(
+  loaded: LoadedMission,
+  build: Builder,
+  base: BaseInput,
+  urls: string[],
+): PlanSet {
+  if (loaded.mission.exclusoes.some((entry) => entry.startsWith('/')))
+    return {
+      notes: [
+        failed(
+          'nuclei',
+          'pulada',
+          'o nuclei não consegue excluir caminhos; as exclusões da missão impedem a execução',
+        ),
+      ],
+      plans: [],
+    }
+  return { notes: [], plans: [build({ ...base, targets: urls })] }
 }
 
 function plansForTool(
@@ -152,7 +186,7 @@ function plansForTool(
 ): PlanSet {
   const build = BUILDERS[name]!
   if (!networkTools.has(name)) return { notes: [], plans: [build({ ...base, targets: [] })] }
-  if (name === 'nuclei') return { notes: [], plans: [build({ ...base, targets: urls })] }
+  if (name === 'nuclei') return nucleiPlans(loaded, build, base, urls)
   if (name === 'zap-api') return addSpecPlan(loaded, build, base, urls[0])
   const plans = urls.map((url, index) =>
     build({ ...base, targets: [url], suffix: index ? '-' + (index + 1) : '' }),
@@ -169,6 +203,7 @@ function plansFor(loaded: LoadedMission, names: string[], toolsDir: string): Pla
     minutes: mission.max_minutos_por_ferramenta,
     network: mission.rede_docker,
     intensity: mission.intensidade,
+    excludes: exclusionPatterns(mission),
     hostGateway: targets.some((item) => item.gateway),
     sourceDir: loaded.sources.length === 1 ? loaded.sources[0] : undefined,
   }
@@ -183,18 +218,24 @@ function plansFor(loaded: LoadedMission, names: string[], toolsDir: string): Pla
   return { plans: parts.flatMap((part) => part.plans), notes: parts.flatMap((part) => part.notes) }
 }
 
-/** Run the selected scanners: static ones in parallel, network ones in sequence to respect the rate limit. */
-export async function runTools(
-  loaded: LoadedMission,
-  options: RunOptions = {},
-): Promise<ToolExecution[]> {
+function assertTargets(loaded: LoadedMission): void {
   const { mission } = loaded
-  const toolsDir = join(loaded.dir, 'ferramentas')
-  mkdirSync(toolsDir, { recursive: true })
-  const selected = selectTools(options.tools, mission, loaded.sources.length > 0)
-  for (const url of mission.urls)
-    if (selected.some((item) => networkTools.has(item.name) && !item.skip))
-      assertInScope(url, mission)
+  mission.urls.forEach((url, index) => {
+    assertInScope(url, mission)
+    const problems = containerTargetProblems(mission, index, containerTarget(mission, index).url)
+    if (problems.length) throw new ScopeError(problems)
+  })
+  const network = mission.rede_docker
+  if (network && ['host', 'null', undefined].includes(networkDriver(network)))
+    throw new ScopeError(['rede_docker inexistente ou sem isolamento: ' + network])
+}
+
+async function runSelected(
+  loaded: LoadedMission,
+  options: RunOptions,
+  toolsDir: string,
+): Promise<ToolExecution[]> {
+  const selected = selectTools(options.tools, loaded.mission, loaded.sources.length > 0)
   const skipped = selected
     .filter((item) => item.skip)
     .map((item) => failed(item.name, 'pulada', item.skip ?? ''))
@@ -205,6 +246,7 @@ export async function runTools(
       ...skipped,
       ...active.map((name) => failed(name, 'indisponivel', 'Docker não está disponível')),
     ]
+  if (active.some((name) => networkTools.has(name))) assertTargets(loaded)
   const { plans, notes } = plansFor(loaded, active, toolsDir)
   const pull = options.pull ?? false
   const staticRuns = plans
@@ -216,7 +258,18 @@ export async function runTools(
       results.push(await execute(plan, toolsDir, pull))
     return results
   })()
-  const executions = [...skipped, ...notes, ...(await Promise.all([...staticRuns, chain])).flat()]
+  return [...skipped, ...notes, ...(await Promise.all([...staticRuns, chain])).flat()]
+}
+
+/** Run the selected scanners: static ones in parallel, network ones in sequence to respect the rate limit. */
+export async function runTools(
+  loaded: LoadedMission,
+  options: RunOptions = {},
+): Promise<ToolExecution[]> {
+  const toolsDir = join(loaded.dir, 'ferramentas')
+  rmSync(toolsDir, { recursive: true, force: true })
+  mkdirSync(toolsDir, { recursive: true })
+  const executions = await runSelected(loaded, options, toolsDir)
   writeJsonFile(join(loaded.dir, 'execucoes.json'), executions)
   return executions
 }

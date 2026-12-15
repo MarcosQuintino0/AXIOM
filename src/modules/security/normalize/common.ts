@@ -63,6 +63,7 @@ export function candidate(draft: Draft): Candidate {
   const cwes = normaliseCwe(cwe)
   return {
     ...rest,
+    endpoint: rest.endpoint === undefined ? undefined : maskSecrets(rest.endpoint),
     id: '',
     cwe: cwes,
     categoria: owaspFor(cwes, owaspHint),

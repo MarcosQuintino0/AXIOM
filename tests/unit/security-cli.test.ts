@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 import { main } from '../../src/cli.js'
-import { containerTarget } from '../../src/modules/security/runner.js'
+import { containerTarget } from '../../src/modules/security/scope.js'
 import { dockerArgs } from '../../src/tools/security/docker.js'
 import { nmapPlan, nucleiPlan, zapBaselinePlan } from '../../src/tools/security/dynamic.js'
 import { gitleaksPlan, semgrepPlan } from '../../src/tools/security/static.js'

@@ -1,8 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { homedir } from 'node:os'
+import { isAbsolute, join, parse, relative, resolve } from 'node:path'
 
 import { parseMission, type SecurityMission } from '../../contracts/security.js'
-import { assertMission, ScopeError } from './scope.js'
+import { assertMission, normalizeUrl, ScopeError } from './scope.js'
 
 export interface LoadedMission {
   mission: SecurityMission
@@ -44,16 +45,39 @@ export function writeJsonFile(path: string, value: unknown): void {
   writeFileSync(path, JSON.stringify(value, null, 2) + '\n')
 }
 
+function inside(parent: string, child: string): boolean {
+  const path = relative(parent, child)
+  return path === '' || (!path.startsWith('..') && !isAbsolute(path))
+}
+
+function folderProblems(dir: string, sources: readonly string[], cwd: string): string[] {
+  const problems: string[] = []
+  if (!inside(cwd, dir)) problems.push('evidencias deve ficar dentro da pasta de trabalho: ' + dir)
+  for (const source of sources) {
+    if (source === parse(source).root || inside(source, homedir()))
+      problems.push('fonte ampla demais (raiz ou pasta pessoal): ' + source)
+    if (inside(source, dir)) problems.push('evidencias não pode ficar dentro da fonte: ' + dir)
+  }
+  return problems
+}
+
 /** Load, validate and authorize a mission. Nothing runs when this throws. */
 export function loadMission(path: string, cwd = process.cwd(), now = new Date()): LoadedMission {
   const file = resolve(cwd, path)
   if (!existsSync(file)) throw new ScopeError(['arquivo de missão não encontrado: ' + path])
-  const mission = parseMission(readJsonFile(file))
+  const parsed = parseMission(readJsonFile(file))
+  const mission = {
+    ...parsed,
+    urls: parsed.urls.map(normalizeUrl),
+    urls_container: parsed.urls_container?.map(normalizeUrl),
+  }
   assertMission(mission, now)
   const sources = mission.fontes.map((entry) => resolve(cwd, entry))
   const missing = sources.filter((entry) => !existsSync(entry))
   if (missing.length) throw new ScopeError(['fonte inexistente: ' + missing.join(', ')])
   const dir = resolve(cwd, mission.evidencias ?? join('.qa', 'seguranca', slug(mission.alvo.nome)))
+  const folders = [...folderProblems(dir, sources, cwd)]
+  if (folders.length) throw new ScopeError(folders)
   mkdirSync(dir, { recursive: true })
   return { mission, file, sources, dir, cwd }
 }

@@ -1,7 +1,7 @@
 import type { Finding, FindingsFile, Severity, ToolExecution } from '../../../contracts/security.js'
 import { parseFindings, severities } from '../../../contracts/security.js'
-import { maskSecrets } from '../mask.js'
-import { renderCard, scriptBlocks,SEVERITY_LABEL } from './cards.js'
+import { maskDeep, maskSecrets } from '../mask.js'
+import { renderCard, scriptBlocks, SEVERITY_LABEL } from './cards.js'
 import { termsIn } from './glossary.js'
 import { anchor, esc, list, paragraphs } from './html.js'
 import { STYLE } from './style.js'
@@ -96,16 +96,25 @@ function glossary(file: FindingsFile): string {
   return `<h2>Glossário</h2><dl>${terms.map((term) => `<dt>${esc(term.name)}</dt><dd>${esc(term.meaning)}</dd>`).join('')}</dl>`
 }
 
+/** Commands, scripts and their names are shown as written so every step stays runnable. */
+const KEEP_VERBATIM: ReadonlySet<string> = new Set([
+  'comando',
+  'bash',
+  'powershell',
+  'conteudo',
+  'nome',
+])
+
 /** Validate the findings against the contract and render one self-contained HTML document. */
 export function renderReport(input: unknown): string {
-  const file = parseFindings(input)
+  const file = parseFindings(maskDeep(parseFindings(input), KEEP_VERBATIM))
   const titles = new Map(file.achados.map((finding) => [finding.id, finding.titulo]))
   const ordered = [...file.achados].sort(
     (left, right) => severities.indexOf(left.severidade) - severities.indexOf(right.severidade),
   )
   const title = `Relatório de segurança — ${file.missao.nome} ${file.missao.versao}`
   return `<!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${STYLE}</style></head>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${STYLE}</style></head>
 <body><main>
 <h1>${esc(title)}</h1>
 <p class="meta">Gerado em ${esc(file.gerado_em)}. Executor: ${esc(file.missao.executor)}. Todos os testes usaram dados sintéticos em ambiente autorizado.</p>
