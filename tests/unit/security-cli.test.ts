@@ -93,6 +93,24 @@ test('validate, map and report run end to end on a synthetic mission', async (t)
   )
   assert.match(only, /problema\(s\)/)
   assert.match(only, /evil\.example/)
+  const soft = structuredClone(findings)
+  const softStep = soft.achados[0]?.poc.passos[0]
+  if (softStep) softStep.comando = 'curl -s "$BASE/a/$NAOEXISTE"'
+  writeFileSync(join(root, 'aviso.json'), JSON.stringify(soft))
+  const warned = String(
+    await main(root, [
+      'seguranca',
+      'relatorio',
+      '--missao',
+      file,
+      '--achados',
+      join(root, 'aviso.json'),
+      '--so-validar',
+    ]),
+  )
+  assert.doesNotMatch(warned, /problema\(s\)/)
+  assert.match(warned, /Avisos \(\d+\)/)
+  assert.match(warned, /NAOEXISTE/)
 })
 
 test('an expired mission is refused before anything is written', async (t) => {

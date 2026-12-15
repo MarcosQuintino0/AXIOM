@@ -2,6 +2,7 @@ import { isRecord } from '../../contracts/record.js'
 import type { SecurityMission } from '../../contracts/security.js'
 import { browserScriptProblems, parseBrowserScript } from './browser-check.js'
 import { burstLimit, parseBurstSpec } from './burst.js'
+import { codeFindings } from './code-scan.js'
 import { curlArguments } from './poc-curl.js'
 import { isSessionLogin } from './poc-names.js'
 import { CALC_NAME, CALC_OPERATIONS } from './report/calc-script.js'
@@ -24,18 +25,38 @@ export interface ScanState {
   writes: boolean
   /** Seconds of sleep already used by the scanned finding. */
   slept: number
+  /** Soft findings: reported, never blocking. Shared by every state of one run. */
+  warnings: string[]
+  /** Set by a cd into a source folder: nothing may be written until the finding ends. */
+  inSources: boolean
+  /** Depth of for/if blocks being scanned. */
+  nest: number
+  /** Restoration the tool fills in for a finding (finding id to value). Shared. */
+  fixes: Map<string, string>
+  /** Literals the preparation itself registers (test passwords...): never flagged as secrets. */
+  known: string[]
+}
+
+/** The text without the synthetic values the preparation registers. */
+export function stripKnown(text: string, state: ScanState): string {
+  return state.known.reduce((rest, value) => rest.split(value).join('x'), text)
+}
+
+/** Record a warning once. */
+export function warn(state: ScanState, message: string): void {
+  if (!state.warnings.includes(message)) state.warnings.push(message)
 }
 
 const CURL = /^curl$/
 const TEXT_TOOLS = new Set(
-  'echo printf grep sed cut tr head tail sort uniq wc cat base64 sha256sum shasum date seq sleep test [ true false'.split(
+  'echo printf grep egrep fgrep sed awk cut tr head tail sort uniq wc cat base64 sha256sum shasum md5sum sha1sum sha512sum date seq sleep test [ true false : cd ls pwd jq xxd od rev tac paste nl fold basename dirname openssl'.split(
     ' ',
   ),
 )
-const INTERPRETERS = /^node$/i
+const INTERPRETERS = /^(?:node|python3?)$/i
 const REFERENCE = /\$(?:env:)?(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))/g
 const SAFE_PATH_TOOLS = new Set(
-  'cat head tail sort uniq wc cut grep sed base64 sha256sum shasum'.split(' '),
+  'cat head tail sort uniq wc cut grep sed base64 sha256sum shasum awk'.split(' '),
 )
 
 /** Record a problem once. */
@@ -79,12 +100,22 @@ function targetProblems(raw: string, state: ScanState): string[] {
 
 const NO_TARGET = 'não encontrei o endereço da requisição; use a URL literal ou $BASE/caminho'
 
+function writesFiles(args: readonly string[]): boolean {
+  return args.some(
+    (arg, index) =>
+      /^(?:-[A-Za-z]*[ocD]|--output|--cookie-jar|--dump-header)$/.test(arg) &&
+      !['/dev/null', '-'].includes(args[index + 1] ?? ''),
+  )
+}
+
 /** Check the arguments of one curl request: options, targets in scope, mutation. */
 export function requestProblems(args: readonly string[], state: ScanState): string[] {
   const reading = curlArguments(args, state.files)
   const targets = reading.targets.filter((item) => item !== '')
   const missing = targets.length ? [] : [NO_TARGET]
   if (reading.mutating) state.writes = true
+  if (state.inSources && writesFiles(args))
+    reading.problems.push('curl grava arquivo dentro das fontes (depois de cd para elas)')
   if (reading.mutating && !isSessionLogin(targets, reading.method)) state.mutating = true
   return [
     ...reading.problems,
@@ -105,14 +136,30 @@ function keyFileProblems(rest: readonly string[], state: ScanState): string[] {
     : [`--chave-arquivo ${name || '(ausente)'} deve ser um arquivo declarado em arquivos`]
 }
 
+const SCRIPT_NAME = /\.(?:mjs|cjs|js|py)$/
+
+/** node/python run qa-calc.mjs, or a script declared in arquivos; both are checked, not trusted. */
 function interpreterProblems(program: string, rest: readonly string[], state: ScanState): string[] {
-  const calc =
-    /^node$/i.test(program) && (rest[0] ?? '') === CALC_NAME && OPERATIONS.includes(rest[1] ?? '')
-  return calc
-    ? keyFileProblems(rest, state)
-    : [
-        `${program} só roda o auxiliar fixo: node qa-calc.mjs <operação> com uma de ${CALC_OPERATIONS.join(', ')}; scripts escritos por você não são aceitos (se o cálculo não existir ali, deixe o achado como provável e explique o cálculo à mão)`,
-      ]
+  const first = (rest[0] ?? '').replace(/^\.\//, '')
+  if (/^node$/i.test(program) && first === CALC_NAME)
+    return OPERATIONS.includes(rest[1] ?? '')
+      ? keyFileProblems(rest, state)
+      : [`qa-calc.mjs: operação desconhecida; use uma de ${CALC_OPERATIONS.join(', ')}`]
+  if (['-e', '-c', '-p'].includes(first)) return inlineProblems(rest[1] ?? '', state)
+  if (SCRIPT_NAME.test(first) && state.files.has(first)) return []
+  return [
+    `${program} só roda qa-calc.mjs ou um script declarado em arquivos (.mjs, .js, .py); declare "${first || 'o script'}" em arquivos`,
+  ]
+}
+
+function inlineProblems(code: string, state: ScanState): string[] {
+  return codeFindings(code, (url) => targetProblems(url, state)).errors
+}
+
+/** How many repetitions one loop may make: the burst cap of the mission. */
+export function loopLimit(state: ScanState): number {
+  const limit = safeLimit(state)
+  return typeof limit === 'number' ? limit : 5
 }
 
 function safeLimit(state: ScanState): number | string[] {
@@ -158,35 +205,59 @@ function qaProblems(rest: readonly string[], state: ScanState): string[] {
     : [`--roteiro ${file || '(ausente)'} deve ser um arquivo .json declarado em arquivos`]
 }
 
-const PATTERN_TOOLS = new Set(['grep', 'sed'])
+const PATTERN_TOOLS = new Set(['grep', 'sed', 'awk'])
 const OUTSIDE = /^(?:\/(?!dev\/null$)|~|\$\{?HOME\}?|[A-Za-z]:[\\/])/
 
 /** Reads must stay in the current folder or $FONTES: no absolute, ~, $HOME or parent paths. */
-function pathProblems(lower: string, parsed: Parsed): string[] {
+function pathWarnings(lower: string, parsed: Parsed): string[] {
   if (!SAFE_PATH_TOOLS.has(lower)) return []
   const skip = PATTERN_TOOLS.has(lower) && !parsed.pattern ? 1 : 0
   const paths = parsed.operands.slice(skip)
   const hop = paths.some((item) => /(?:^|[\\/])\.\.(?:[\\/]|$)/.test(item))
   const outside = paths.some((item) => OUTSIDE.test(item))
   return hop || outside
-    ? [`${lower} lê fora da pasta atual; use caminhos relativos ou "$FONTES/arquivo"`]
+    ? [`${lower} lê fora da pasta atual; prefira caminhos relativos ou "$FONTES/arquivo"`]
     : []
 }
 
 /** Option allowlist of a text tool, then reads confined to the folder. */
-function textToolProblems(lower: string, rest: readonly string[]): string[] {
+function textToolProblems(lower: string, rest: readonly string[], state: ScanState): string[] {
   const parsed = toolOptions(lower, rest)
-  if (!parsed) return []
-  return parsed.problems.length ? parsed.problems : pathProblems(lower, parsed)
+  for (const text of pathWarnings(lower, parsed)) warn(state, text)
+  return parsed.problems
 }
+
+const REMOTE_PATH = /^(?:\\\\|\/\/[^/]|file:\/\/)/i
 
 function toolProblems(program: string, rest: readonly string[], state: ScanState): string[] {
   const lower = program.toLowerCase()
+  if (rest.some((item) => REMOTE_PATH.test(item)))
+    return [`${lower} lê um caminho de rede (UNC ou file://); use arquivos locais`]
   if (lower === 'qa') return qaProblems(rest, state)
   if (INTERPRETERS.test(lower)) return interpreterProblems(program, rest, state)
   const own = ownToolProblems(lower, rest, state)
   if (own) return own
-  return textToolProblems(lower, rest)
+  return textToolProblems(lower, rest, state)
+}
+
+/** cd stays in the run folder or goes into a source, where nothing may be written afterwards. */
+function cdProblems(rest: readonly string[], state: ScanState): string[] {
+  const target = expand(rest[0] ?? '', state.env)
+  const sources = state.mission.fontes.map((source) =>
+    source.replaceAll('\\', '/').replace(/\/$/, ''),
+  )
+  const plain = target.replaceAll('\\', '/')
+  const inSource =
+    /^\$\{?FONTES/.test(rest[0] ?? '') ||
+    sources.some((source) => plain === source || plain.startsWith(source + '/'))
+  if (inSource) {
+    state.inSources = true
+    return /(?:^|\/)\.\.(?:\/|$)/.test(plain) ? ['cd com .. sai da fonte'] : []
+  }
+  const relative = /^[\w.][\w./-]*$/.test(plain) && !plain.split('/').includes('..')
+  return relative && !(rest[0] ?? '').startsWith('$')
+    ? []
+    : ['cd só para $FONTES ou uma subpasta da pasta atual']
 }
 
 /** Rules of single tools; undefined when the tool has none of its own. */
@@ -201,6 +272,7 @@ function ownToolProblems(
     if (!(first >= 0) || rest.length !== 1 || first > 10) return ['sleep até 10 segundos']
     return state.slept > 30 ? ['sleep soma mais de 30 segundos no achado'] : []
   }
+  if (lower === 'cd') return cdProblems(rest, state)
   if (lower === 'seq')
     return rest.length === 0 ||
       rest.length > 3 ||
@@ -213,24 +285,20 @@ function ownToolProblems(
 
 function refusal(program: string): string {
   if (
-    /^(?:bash|sh|zsh|dash|pwsh|powershell|cmd|eval|source|\.|exec|env|sudo|xargs|timeout|nohup|unset|set|local|readonly|read|declare|typeset|alias|trap|command|builtin|cd|exit|export)/i.test(
+    /^(?:bash|sh|zsh|dash|pwsh|powershell|cmd|eval|source|\.|exec|env|sudo|xargs|timeout|nohup|unset|set|local|readonly|read|declare|typeset|alias|trap|command|builtin|exit)/i.test(
       program,
     )
   )
     return `${program} não é permitido; use curl direto ou o auxiliar node qa-calc.mjs`
   if (
-    /^(?:wget|nc|ncat|netcat|telnet|ssh|scp|ftp|socat|dig|host|whois|nslookup|ping|git|pip3?|npm|npx|perl|ruby|php|tee)$/i.test(
+    /^(?:wget|nc|ncat|netcat|telnet|ssh|scp|ftp|socat|dig|host|whois|nslookup|ping|git|pip3?|npm|npx|perl|ruby|php|tee|find|mkdir|rm|mv|cp|touch|kill|sudo)$/i.test(
       program,
     )
   )
     return `${program} não é permitido; use curl ao alvo da missão`
   if (/^(?:curl\.exe|iwr|irm|invoke-webrequest|invoke-restmethod)$/i.test(program))
     return `${program} não é aceito: use curl (no Windows, o Git Bash)`
-  if (/^awk$/i.test(program))
-    return 'awk não é aceito: use cut -d" " -f2, grep -o, sort, head ou node qa-calc.mjs json-get caminho.do.campo'
-  if (/^jq$/i.test(program))
-    return 'jq não é aceito: use node qa-calc.mjs json-get caminho.do.campo (lê a resposta pelo pipe)'
-  return `o programa ${program} não está na lista permitida (curl, utilitários de texto como echo/grep/cut/head, node qa-calc.mjs); use curl ou o auxiliar qa-calc.mjs`
+  return `o programa ${program} não é aceito; use curl, utilitários de texto (grep, awk, cut, head...), node qa-calc.mjs ou um script declarado em arquivos`
 }
 
 /** Check one program and its evaluated arguments against the allowlist. */
@@ -242,13 +310,18 @@ export function programProblems(program: string, rest: readonly string[], state:
     )
   if (CURL.test(program)) return requestProblems(rest, state).forEach((item) => add(state, item))
   const lower = program.toLowerCase()
-  if (!TEXT_TOOLS.has(lower) && !['qa', 'node'].includes(lower)) return add(state, refusal(program))
+  if (!TEXT_TOOLS.has(lower) && !['qa', 'node', 'python', 'python3'].includes(lower))
+    return add(state, refusal(program))
   for (const problem of toolProblems(program, rest, state)) add(state, problem)
 }
 
 /** Check a declared data file: JSON burst and browser specs are validated, the rest is data. */
 export function scanFile(name: string, content: string, state: ScanState): void {
   if (name.endsWith('.json')) scanBurstSpec(content, state)
+  if (!SCRIPT_NAME.test(name)) return
+  const found = codeFindings(content, (url) => targetProblems(url, state))
+  for (const text of found.errors) add(state, `${name}: ${text}`)
+  for (const text of found.warnings) warn(state, `${name}: ${text}`)
 }
 
 function burstProblems(spec: Record<string, unknown>, state: ScanState): string[] {

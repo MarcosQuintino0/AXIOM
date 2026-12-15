@@ -10,7 +10,7 @@ import { hasLiteralSecret } from '../../src/modules/security/mask.js'
 import { ensureGlobOff } from '../../src/modules/security/proof-text.js'
 import { proofScript } from '../../src/modules/security/report/proofs.js'
 import { baseMission } from '../support/security-fixtures.js'
-import { buildProof, proofProblems } from '../support/security-proofs.js'
+import { buildProof, proofErrors, proofProblems } from '../support/security-proofs.js'
 
 const active = () => baseMission({ intensidade: 'ativo', permite_ativo: true, rajada_max: 5 })
 const hasBash = spawnSync('bash', ['-c', 'true']).status === 0
@@ -68,10 +68,7 @@ test('assignments and exports cannot redirect the tools', () => {
       '',
       command,
     )
-  assert.match(
-    proofProblems(['TOKEN_A=1; export TOKEN_A; curl -s $BASE/a']),
-    /preparacao\.variaveis/,
-  )
+  assert.equal(proofErrors(['TOKEN_A=1; export TOKEN_A; curl -s $BASE/a']), '')
 })
 
 test('every restoration line is validated, whether or not the proof changes data', () => {

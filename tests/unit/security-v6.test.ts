@@ -8,10 +8,10 @@ import { fillFindings } from '../../src/modules/security/report/defaults.js'
 import { proofScript } from '../../src/modules/security/report/proofs.js'
 import { renderReport } from '../../src/modules/security/report/render.js'
 import { baseMission, NOW } from '../support/security-fixtures.js'
-import { buildProof, proofProblems } from '../support/security-proofs.js'
+import { buildProof, proofNotes } from '../support/security-proofs.js'
 
 const build = buildProof
-const check = proofProblems
+const check = proofNotes
 
 const RESET = 'curl -s -X DELETE $BASE/a/1'
 
@@ -40,7 +40,7 @@ test('free text is not a restoration; a stated reason or a mission reset command
   const active = baseMission({ intensidade: 'ativo', permite_ativo: true })
   const step = ['curl -s -X POST $BASE/a -d a=1']
   assert.match(check(step, { mission: active, restauracao: 'apague o pedido' }), /executável/)
-  assert.match(check(step, { mission: active, sem: 'some no reset' }), /não vale/)
+  assert.match(check(step, { mission: active, sem: 'some no reset' }), /executável/)
   assert.equal(check(['curl -s $BASE/a'], { mission: active, sem: 'só leitura' }), '')
   const reset = baseMission({
     intensidade: 'ativo',
@@ -106,10 +106,7 @@ test('text tools that write, execute or read outside the folder are refused', ()
 })
 
 test('variables are checked only on the right-hand side of an assignment', () => {
-  assert.match(
-    check(['ID=$(curl -s $BASE/a | head -c 3); curl -s $BASE/b/$ID']),
-    /preparacao\.variaveis/,
-  )
+  assert.equal(check(['ID=$(curl -s $BASE/a | head -c 3); curl -s $BASE/b/$ID']), '')
 })
 
 test('a literal secret in a header or query is refused', () => {

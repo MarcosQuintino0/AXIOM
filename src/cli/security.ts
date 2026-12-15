@@ -18,7 +18,7 @@ import {
   writeJsonFile,
 } from '../modules/security/mission.js'
 import { runTriage } from '../modules/security/pipeline.js'
-import { canonicalFindings, pocProblems } from '../modules/security/poc.js'
+import { canonicalFindings, pocReport } from '../modules/security/poc.js'
 import { proofScript } from '../modules/security/report/proofs.js'
 import { renderReport } from '../modules/security/report/render.js'
 import { allTools, runTools } from '../modules/security/runner.js'
@@ -98,14 +98,22 @@ async function scan(
     ?.split(',')
     .map((name) => name.trim())
     .filter(Boolean)
-  const runs = await runTools(loaded, { tools, pull: values['baixar-imagens'] === true })
-  const lines = runs.map(
-    (run) =>
-      `${run.ferramenta}: ${run.status}${run.status === 'ok' ? ` em ${run.duracao_s} s` : run.nota ? ' — ' + run.nota : ''}`,
-  )
-  const summary = [...lines, runTriage(loaded).summary].join('\n')
-  writeFileSync(join(loaded.dir, 'varrer-resumo.txt'), summary + '\n')
-  return summary + '\nResumo também em ' + join(loaded.dir, 'varrer-resumo.txt')
+  const file = join(loaded.dir, 'varrer-resumo.txt')
+  writeFileSync(file, 'varrer em andamento; este arquivo é reescrito ao terminar.\n')
+  try {
+    const runs = await runTools(loaded, { tools, pull: values['baixar-imagens'] === true })
+    const lines = runs.map(
+      (run) =>
+        `${run.ferramenta}: ${run.status}${run.status === 'ok' ? ` em ${run.duracao_s} s` : run.nota ? ' — ' + run.nota : ''}`,
+    )
+    const summary = [...lines, runTriage(loaded).summary].join('\n')
+    writeFileSync(file, summary + '\n')
+    return summary + '\nResumo também em ' + file
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error)
+    writeFileSync(file, `varrer interrompido: ${reason}\n`)
+    throw error
+  }
 }
 
 async function burst(loaded: LoadedMission, values: ReturnType<typeof options>['values']) {
@@ -127,27 +135,42 @@ async function browse(
   return describeOutcome(outcome)
 }
 
+interface Validation {
+  complete: FindingsFile | undefined
+  problems: string[]
+  warnings: string[]
+}
+
 /** Complete and validate the findings; every problem is collected, none stops the others. */
-function validation(loaded: LoadedMission, input: unknown) {
+function validation(loaded: LoadedMission, input: unknown): Validation {
   try {
     const complete = completeFindings(loaded, input)
-    const problems = [
-      ...pocProblems(complete, loaded.mission, loaded.sources),
-      ...severityProblems(complete.achados),
-    ]
+    const checked = pocReport(complete, loaded.mission, loaded.sources)
+    const problems = [...checked.errors, ...severityProblems(complete.achados)]
     return {
-      complete: problems.length ? complete : canonicalFindings(complete, loaded.mission),
+      complete: problems.length
+        ? complete
+        : canonicalFindings(complete, loaded.mission, checked.fixes),
       problems,
+      warnings: checked.warnings,
     }
   } catch (error) {
     return {
       complete: undefined,
       problems: [error instanceof Error ? error.message : String(error)],
+      warnings: [],
     }
   }
 }
 
 /** Write provas.sh; a script that cannot be built is reported like any validation problem. */
+/** Warnings never block; they follow the result, one line each. */
+function withWarnings(text: string, warnings: readonly string[]): string {
+  return warnings.length
+    ? `${text}\n\nAvisos (${warnings.length}):\n- ${warnings.join('\n- ')}`
+    : text
+}
+
 function proofsOrProblem(loaded: LoadedMission, complete: FindingsFile, dir: string): string {
   try {
     return `Sem problemas. Rode uma vez, após reiniciar o laboratório: bash ${writeProofs(loaded, complete, dir)}. Depois renderize sem --so-validar.`
@@ -174,12 +197,12 @@ function writeProofs(loaded: LoadedMission, complete: FindingsFile, dir: string)
 function report(loaded: LoadedMission, values: ReturnType<typeof options>['values']): string {
   if (!values.achados) throw new Error('Informe --achados achados.json')
   const input = readJsonFile(resolve(loaded.cwd, values.achados))
-  const { complete, problems } = validation(loaded, input)
+  const { complete, problems, warnings } = validation(loaded, input)
   const dir = dirname(resolve(loaded.cwd, values.saida ?? values.achados))
   if (values['so-validar']) {
     if (problems.length || !complete)
-      return `${problems.length} problema(s):\n- ` + problems.join('\n- ')
-    return proofsOrProblem(loaded, complete, dir)
+      return withWarnings(`${problems.length} problema(s):\n- ` + problems.join('\n- '), warnings)
+    return withWarnings(proofsOrProblem(loaded, complete, dir), warnings)
   }
   if (problems.length || !complete)
     throw new Error('Achados fora das regras:\n- ' + problems.join('\n- '))
@@ -187,7 +210,10 @@ function report(loaded: LoadedMission, values: ReturnType<typeof options>['value
   const output = values.saida ? resolve(loaded.cwd, values.saida) : join(dir, 'relatorio.html')
   writeFileSync(output, html)
   const proofs = writeProofs(loaded, complete, dirname(output))
-  return `Relatório escrito em ${output} (${complete.achados.length} achados, ${Math.round(html.length / 1024)} KB). Roteiro executável em ${proofs}.`
+  return withWarnings(
+    `Relatório escrito em ${output} (${complete.achados.length} achados, ${Math.round(html.length / 1024)} KB). Roteiro executável em ${proofs}.`,
+    warnings,
+  )
 }
 
 /** Dispatch `qa seguranca ETAPA`. Every stage first loads and authorizes the mission. */

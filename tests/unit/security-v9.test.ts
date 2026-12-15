@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 import { burstRules } from '../../src/modules/security/burst.js'
-import { pocProblems } from '../../src/modules/security/poc.js'
+import { pocReport } from '../../src/modules/security/poc.js'
 import { portableBurstScript } from '../../src/modules/security/report/burst-script.js'
 import { proofScript } from '../../src/modules/security/report/proofs.js'
 import { renderReport } from '../../src/modules/security/report/render.js'
@@ -53,8 +53,8 @@ test('keywords and assignments are never emitted bare at command position', () =
     'echo hi\n"case" x',
   ])
     assert.notEqual(proofProblems([command]), '', command)
-  assert.equal(canonicalCommand("'[' -n x", false).text, "'[' -n x")
-  assert.equal(canonicalCommand('echo "if" then', false).text, 'echo if then')
+  assert.equal(canonicalCommand("'[' -n x").text, "'[' -n x")
+  assert.equal(canonicalCommand('echo "if" then').text, 'echo if then')
 })
 
 /** A small seeded generator so the differential test is repeatable. */
@@ -104,7 +104,7 @@ test('differential: every program bash runs is a program the checker approved', 
   for (let round = 0; round < 150; round++) {
     const command = [simple(), simple(), simple()].join(pick(joiners))
     if (proofProblems([command]) !== '') continue
-    const parsed = canonicalCommand(command, false)
+    const parsed = canonicalCommand(command)
     assert.ok(parsed.line, command)
     const approved = new Set<string>()
     for (const item of parsed.line.items) {
@@ -233,7 +233,7 @@ test('code references are checked against the sources', () => {
   const finding = file.achados[0]
   assert.ok(finding)
   const check = (items: { arquivo: string; linha: number; trecho?: string }[]) =>
-    pocProblems({ ...file, achados: [{ ...finding, componentes: items }] }, mission, [root])
+    pocReport({ ...file, achados: [{ ...finding, componentes: items }] }, mission, [root]).warnings
   assert.deepEqual(check([{ arquivo: 'app/records.py', linha: 4, trecho: 'return db[id]' }]), [])
   assert.match(check([{ arquivo: 'app/records.py', linha: 99 }])[0] ?? '', /só 5 linhas/)
   assert.match(check([{ arquivo: 'app/nada.py', linha: 1 }])[0] ?? '', /não existe/)

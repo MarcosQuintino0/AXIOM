@@ -44,8 +44,8 @@ function writeFile(file: ScriptFile, generated = false): string {
 }
 
 /** The re-serialization of a command: provas.sh never carries the author's own text. */
-function canonical(command: string, allowAssign = false): string {
-  const result = canonicalCommand(command, allowAssign)
+function canonical(command: string): string {
+  const result = canonicalCommand(command)
   guard(result.problems)
   return result.text
 }
@@ -65,15 +65,32 @@ const SECRET_WORDS = [
   'segredo',
   'senha',
   'authorization',
+  'auth',
   'set-cookie',
   'cookie',
   'bearer',
+  'chave',
+  'private_key',
+  'private-key',
+  'pwd',
+  'credential',
+  'sessionid',
+  'jsessionid',
+  'phpsessid',
+  'db_pass',
+  'db_password',
 ]
 
 /** Lines that look like a secret are masked in the printed output of every step. */
 const MASK_SED = [
   `s/((${SECRET_WORDS.map(ci).join('|')})[A-Za-z_]*["']? *[:=]? *["']?)[A-Za-z0-9+/=._~-]{8,}/\\1****/g`,
   's/eyJ[A-Za-z0-9_-]{10,}[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]*/eyJ****/g',
+  's/AKIA[0-9A-Z]{16}/AKIA****/g',
+  's/(gh[pousr]_)[A-Za-z0-9]{20,}/\\1****/g',
+  's/github_pat_[A-Za-z0-9_]{20,}/github_pat_****/g',
+  's/((sk|rk|pk)_(live|test)_)[A-Za-z0-9]{8,}/\\1****/g',
+  's/(xox[abprs]-)[A-Za-z0-9-]{10,}/\\1****/g',
+  '/BEGIN [A-Z ]*PRIVATE KEY/,/END [A-Z ]*PRIVATE KEY/s/.*/(chave privada mascarada)/',
 ].join('\n')
 
 function step(label: string, command: string, marker = ''): string[] {
@@ -83,9 +100,9 @@ function step(label: string, command: string, marker = ''): string[] {
 function stepBody(label: string, command: string): string[] {
   return [
     say('== ' + label),
-    '(',
+    '{',
     canonical(command),
-    ') > "$QA_TMP/out" 2>&1',
+    '} > "$QA_TMP/out" 2>&1',
     `head -c ${TRIM} "$QA_TMP/out" | sed -E -f "$QA_TMP/mask.sed"`,
     'echo',
   ]
@@ -173,7 +190,7 @@ function preparation(file: FindingsFile): string[] {
     ...file.preparacao.variaveis.flatMap((item) => {
       if (isBuiltinVariable(item.nome)) return [say('== preparacao ' + item.nome), item.bash]
       guard(variableNameProblems(item.nome))
-      return [say('== preparacao ' + item.nome), canonical(item.bash, true)]
+      return [say('== preparacao ' + item.nome), canonical(item.bash)]
     }),
     exportLine(file),
     ':',

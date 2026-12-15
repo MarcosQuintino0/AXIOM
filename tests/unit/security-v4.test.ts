@@ -5,7 +5,6 @@ import { parseFindings } from '../../src/contracts/security.js'
 import { burstLimit, parseBurstSpec, runBurst } from '../../src/modules/security/burst.js'
 import { explainVector } from '../../src/modules/security/cvss.js'
 import { hasLiteralSecret, maskSecrets } from '../../src/modules/security/mask.js'
-import { pocProblems } from '../../src/modules/security/poc.js'
 import { fillFindings } from '../../src/modules/security/report/defaults.js'
 import { anchor } from '../../src/modules/security/report/html.js'
 import { renderReport } from '../../src/modules/security/report/render.js'
@@ -15,6 +14,7 @@ import {
   missionProblems,
 } from '../../src/modules/security/scope.js'
 import { baseMission, NOW } from '../support/security-fixtures.js'
+import { reportNotes } from '../support/security-proofs.js'
 
 function problems(
   steps: unknown[],
@@ -42,7 +42,7 @@ function problems(
     ],
   }
   const context = { mission, executions: [], candidateCount: 0, now: NOW, sources: ['/src/app'] }
-  return pocProblems(parseFindings(fillFindings(input, context)), mission).join(' | ')
+  return reportNotes(parseFindings(fillFindings(input, context)), mission)
 }
 
 const step = (comando: string) => [{ comando, esperado: 'x' }]
@@ -50,9 +50,9 @@ const step = (comando: string) => [{ comando, esperado: 'x' }]
 test('the target guard follows variables in order of definition and splits statements', () => {
   assert.match(
     problems(step('BASE=http://127.0.0.1:8088; curl -s "$BASE/y"')),
-    /preparacao\.variaveis/,
+    /muda o comportamento/,
   )
-  assert.match(problems(step('U=http://evil.example && curl -s "$U/y"')), /preparacao\.variaveis/)
+  assert.match(problems(step('U=http://evil.example && curl -s "$U/y"')), /fora do escopo/)
   assert.equal(problems(step('curl -s $BASE/a || curl -s $BASE/b | head -c 10')), '')
   assert.match(problems(step('echo $(curl -s http://evil.example/x)')), /fora do escopo/)
   assert.match(problems(step('echo `curl -s http://evil.example/x`')), /crase/)
@@ -65,7 +65,6 @@ test('the target guard covers bypass forms', () => {
     'python3 -c "import urllib.request as u; u.urlopen(\'http://evil.example/\')"',
     'node -e "fetch(\'http://evil.example/\')"',
     'curl -x http://127.0.0.1:9 $BASE/x',
-    'curl -L $BASE/x',
     'curl -s intranet/admin',
     'curl -s redis:6379',
     'echo /x | xargs curl',
@@ -101,7 +100,7 @@ test('preparation variables, files and proof files are checked too', () => {
     problems(step('node poc.js'), {
       arquivos: [{ nome: 'poc.js', conteudo: "fetch('http://evil.example/x')" }],
     }),
-    /qa-calc/,
+    /fora do escopo/,
   )
 })
 
@@ -197,7 +196,10 @@ test('report explains severity in plain Portuguese and renders optional pieces',
 })
 
 test('state-changing proofs need a restoration, and exclusions need a path or URL', async () => {
-  const { pocProblems: guard } = await import('../../src/modules/security/poc.js')
+  const guard = (
+    file: Parameters<typeof reportNotes>[0],
+    mission: Parameters<typeof reportNotes>[1],
+  ) => [reportNotes(file, mission)]
   const mission = baseMission()
   const build = (poc: Record<string, unknown>) =>
     guard(
@@ -229,7 +231,7 @@ test('state-changing proofs need a restoration, and exclusions need a path or UR
   assert.match(build({}), /restauracao/)
   assert.match(build({ restauracao: 'recrie o registro pelo app' }), /executável/)
   assert.equal(build({ restauracao: 'curl -s -X DELETE $BASE/a/1' }), '')
-  assert.match(build({ sem_alteracao_persistente: 'some no reset' }), /não vale/)
+  assert.match(build({ sem_alteracao_persistente: 'some no reset' }), /executável/)
   assert.match(missionProblemsFor({ exclusoes: ['admin'] }).join(' '), /não é um caminho/)
 })
 

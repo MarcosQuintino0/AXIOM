@@ -23,9 +23,15 @@ import { proofScript } from '../../src/modules/security/report/proofs.js'
 import { renderReport } from '../../src/modules/security/report/render.js'
 import { canonicalCommand } from '../../src/modules/security/shell-grammar.js'
 import { baseMission } from '../support/security-fixtures.js'
-import { buildProof, proofProblems } from '../support/security-proofs.js'
+import {
+  buildProof,
+  proofErrors,
+  proofProblems,
+  reportNotes,
+  runWithSources,
+} from '../support/security-proofs.js'
 
-const canonical = (command: string) => canonicalCommand(command, false)
+const canonical = (command: string) => canonicalCommand(command)
 
 test('the canonical form is a fixed point: re-parsing it changes nothing', () => {
   const corpus = [
@@ -77,120 +83,77 @@ test('the canonical form is a fixed point over seeded random words', () => {
   assert.ok(checked > 40, `only ${checked} words parsed`)
 })
 
-test('cd, exit and export are refused; paths take $FONTES instead', () => {
-  for (const command of ['cd $FONTES && grep -rn x .', 'cd src', 'exit 0', 'export A=1'])
-    assert.notEqual(proofProblems([command]), '', command)
-  assert.equal(proofProblems(['grep -n x "$FONTES/app/a.py"']), '')
+test('cd goes to the sources or a subfolder; exit and paths outside are refused', () => {
+  for (const command of ['cd /etc', 'cd ..', 'exit 0'])
+    assert.notEqual(proofErrors([command]), '', command)
+  assert.equal(proofErrors(['cd "$FONTES" && grep -rn x .']), '')
+  assert.equal(proofErrors(['cd "$FONTES"', 'grep -n x app/a.py']), '')
+  assert.notEqual(proofErrors(['cd "$FONTES" && curl -s $BASE/a -o saida.txt']), '')
+  assert.equal(proofErrors(['grep -n x "$FONTES/app/a.py"']), '')
 })
 
-test('each text tool accepts only its own options', () => {
+test('text tools refuse only the options that write or execute', () => {
+  const files = [{ nome: 'a.txt', conteudo: 'x' }]
   const good = [
-    'grep -n -i -E "a|b" a.txt',
-    'grep -c x a.txt',
-    'grep -e x -e y a.txt',
+    'grep -f a.txt b.txt',
+    'grep -a -q -s -H -x -P "a+" a.txt',
+    'grep --include=x -r y a.txt',
     'head -n 3 a.txt',
     'head -5 a.txt',
-    'tail -n 2 a.txt',
-    'sort -n -r -u a.txt',
-    'sort -t, -k2 a.txt',
-    'cut -d, -f2 a.txt',
-    'wc -l a.txt',
-    'uniq -c a.txt',
-    'sed -n 5p a.txt',
-    'sed -E "s/a/b/g" a.txt',
-    'grep -q -s -H -x -P "a+" a.txt',
     'sort -V -f a.txt',
+    'sort -t, -k2 a.txt',
     'cut -s -d, -f1 a.txt',
+    'wc -l --files0-from=a.txt',
+    'sed -n 5p a.txt',
     'sed -e "s/a/b/" -e 2p a.txt',
+    "awk '$3 > 100' a.txt",
+    "awk -F, '{print $2}' a.txt",
+    "awk '$3 > 100 || $1 == 2 {print $1}' a.txt",
     'base64 -d a.txt',
     'cat a.txt',
-    'echo hi | tr a b',
+    'jq .a a.txt',
   ]
-  const files = [{ nome: 'a.txt', conteudo: 'x' }]
-  for (const command of good) assert.equal(proofProblems([command], { files }), '', command)
+  for (const command of good) assert.equal(proofErrors([command], { files }), '', command)
   const bad = [
-    'grep -f a.txt b.txt',
-    'grep --include=x -r y a.txt',
-    'grep --file=a.txt x a.txt',
     'tail -f a.txt',
-    'tail -F a.txt',
     'sort -o out.txt a.txt',
     'sort --output=out.txt a.txt',
     'sort --compress-program=sh a.txt',
-    'head -z a.txt',
-    'wc --files0-from=a.txt',
-    'cut --output-delimiter=x -d, -f1 a.txt',
-    'uniq a.txt b.txt',
     'sed -i s/a/b/ a.txt',
     'sed -n "w out.txt" a.txt',
     'sed "1e id" a.txt',
-    'awk "{print}" a.txt',
-    'sed -e "w out.txt" a.txt',
-    'sed -e s/a/b/ -e "1e id" a.txt',
-    'grep --constructor x a.txt',
-    'base64 /etc/hostname',
-    'sha256sum ../x',
-    "printf '%*d' 5 1",
-    'awk -v x=1 "{print x}" a.txt',
+    'sed -f s.sed a.txt',
     'awk \'{print $1 > "out.txt"}\' a.txt',
     'awk \'{print $1 | "sh"}\' a.txt',
     'awk \'BEGIN{system("id")}\'',
     'awk \'{getline x < "/etc/passwd"}\' a.txt',
-    'base64 a.txt b.txt -o x',
-    'cat',
-    'cat -',
-    'date -f a.txt',
-    'seq 1 100',
+    'awk -f prog.awk a.txt',
+    'uniq a.txt b.txt',
+    'date -s 2020-01-01',
     'printf -v x 1',
     "printf '%0100000d' 1",
+    "printf '%*d' 5 1",
+    'cat \\\\host\\share\\x',
+    'cat file:///etc/hostname',
+    'tee out.txt',
   ]
-  for (const command of bad) assert.notEqual(proofProblems([command], { files }), '', command)
+  for (const command of bad) assert.notEqual(proofErrors([command], { files }), '', command)
 })
 
 test('sleep is capped per call and per finding', () => {
-  assert.equal(proofProblems(['sleep 2', 'sleep 2']), '')
-  assert.notEqual(proofProblems(['sleep 11']), '')
-  assert.notEqual(proofProblems(Array.from({ length: 5 }, () => 'sleep 8')), '')
+  assert.equal(proofErrors(['sleep 2', 'sleep 2']), '')
+  assert.notEqual(proofErrors(['sleep 11']), '')
+  assert.notEqual(proofErrors(Array.from({ length: 5 }, () => 'sleep 8')), '')
 })
 
-test('writes to the null device only: -, &1 and NUL are refused', () => {
-  for (const target of ['-', '&1', 'NUL', '$null'])
-    assert.notEqual(proofProblems([`curl -s -o ${target} $BASE/a`]), '', target)
-  assert.equal(proofProblems(['curl -s -o /dev/null $BASE/a']), '')
+test('writes go only to a plain file, /dev/null, or - for cookies and headers', () => {
+  for (const target of ['&1', 'NUL', '$null', '/etc/x', '../x'])
+    assert.notEqual(proofErrors([`curl -s -o ${target} $BASE/a`]), '', target)
+  assert.equal(proofErrors(['curl -s -o /dev/null $BASE/a']), '')
+  assert.equal(proofErrors(['curl -s -c - -b - -D - $BASE/a']), '')
 })
 
 const hasBash = spawnSync('bash', ['-c', 'true']).status === 0
-
-/** Run provas.sh from a fresh folder with a fake FONTES tree; returns what was left behind. */
-function runWithSources(steps: string[]) {
-  const parent = mkdtempSync(join(tmpdir(), 'qa-v10-'))
-  const sources = join(parent, 'fontes')
-  mkdirSync(join(sources, 'app'), { recursive: true })
-  writeFileSync(join(sources, 'app', 'a.py'), 'x = 1\ny = 2\n')
-  const mission = baseMission({ fontes: [sources.replaceAll('\\', '/')] })
-  const built = buildProof(steps, { mission }).file
-  const place = sources.replaceAll('\\', '/')
-  const file = {
-    ...built,
-    preparacao: {
-      ...built.preparacao,
-      variaveis: built.preparacao.variaveis.map((item) =>
-        item.nome === 'FONTES' ? { ...item, bash: `export FONTES='${place}'` } : item,
-      ),
-    },
-  }
-  const dir = join(parent, 'work')
-  mkdirSync(dir)
-  writeFileSync(join(dir, 'provas.sh'), proofScript(file, mission, '.'))
-  const run = spawnSync('bash', [join(dir, 'provas.sh')], {
-    cwd: parent,
-    encoding: 'utf8',
-    input: '',
-    timeout: 60_000,
-    env: { ...process.env, FONTES: sources.replaceAll('\\', '/') },
-  })
-  return { output: run.stdout + run.stderr, sources, dir, parent }
-}
 
 test('provas.sh leaves nothing in FONTES, keeps its folder and removes its temp files', () => {
   if (!hasBash) return
@@ -274,11 +237,11 @@ test('code references must lie inside a source, with no traversal or absolute es
   const finding = file.achados[0]
   assert.ok(finding)
   const check = (arquivo: string) =>
-    pocProblems(
+    reportNotes(
       { ...file, achados: [{ ...finding, componentes: [{ arquivo, linha: 1 }] }] },
       mission,
       [sources],
-    ).join(' ')
+    )
   assert.equal(check('a.py'), '')
   assert.match(check('../secret.txt'), /não existe/)
   assert.match(check(join(root, 'secret.txt').replaceAll('\\', '/')), /não existe/)
@@ -295,7 +258,7 @@ test('only absent defensive headers are capped at low; CORS and Host findings ke
     buildProof(['curl -sI $BASE/'], { titulo, cwe, severidade: 'alta' }).file.achados[0]?.severidade
   assert.equal(severity('Cabeçalhos de segurança ausentes', ['CWE-693']), 'baixa')
   assert.equal(severity('Falta X-Frame-Options', ['CWE-1021']), 'baixa')
-  assert.equal(severity('Cabeçalho CSP ausente', []), 'baixa')
+  assert.equal(severity('Cabeçalho CSP ausente', []), 'alta')
   assert.equal(
     severity('CORS com credenciais reflete a origem nos cabeçalhos', ['CWE-942']),
     'alta',

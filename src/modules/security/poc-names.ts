@@ -42,9 +42,11 @@ export function fileNameProblems(name: string): string[] {
     ]
   if (CONFIG_FILE.test(name)) return [`o arquivo ${name} configura uma ferramenta; use outro nome`]
   if (RESERVED_FILE.test(name)) return [`o nome ${name} é reservado ao roteiro gerado`]
-  return /\.(?:json|txt|csv)$/i.test(name)
+  return /\.(?:json|txt|csv|mjs|cjs|js|py)$/i.test(name)
     ? []
-    : [`${name}: arquivos são só de dados (.json, .txt, .csv); para cálculos use node qa-calc.mjs`]
+    : [
+        `${name}: use .json, .txt, .csv ou um script .mjs/.js/.py (node qa-calc.mjs cobre os cálculos comuns)`,
+      ]
 }
 
 /** BASE and FONTES(_n) come from the mission and are written by the generated script itself. */

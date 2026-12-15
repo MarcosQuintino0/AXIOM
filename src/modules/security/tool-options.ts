@@ -1,167 +1,144 @@
 /**
- * Option allowlists for the text tools, like the one curl has. A tool accepts only the options
- * listed here, long options only by their exact full name; anything else is refused.
+ * Text tools are checked by a short denylist: only the options and programs that write files or
+ * run commands are refused. Reading options the list does not know pass.
  */
-
-interface Spec {
-  /** Short options without a value. */
-  flags: string
-  /** Short options that take a value (attached or as the next argument). */
-  values: string
-  /** Long options by exact name; true when they take a value. */
-  long: Readonly<Record<string, boolean>>
-  /** head/tail accept the numeric form -5. */
-  numeric?: boolean
-  /** Fewest operands (files, patterns or scripts) the tool needs. */
-  operands?: number
-}
-
-const SPECS: Readonly<Record<string, Spec>> = {
-  grep: {
-    flags: 'noicEFlrhwvqsHxP',
-    values: 'ABCme',
-    operands: 1,
-    long: {
-      'ignore-case': false,
-      count: false,
-      'extended-regexp': false,
-      'fixed-strings': false,
-      'files-with-matches': false,
-      recursive: false,
-      'no-filename': false,
-      'word-regexp': false,
-      'invert-match': false,
-      'only-matching': false,
-      'line-number': false,
-      'max-count': true,
-      regexp: true,
-      'after-context': true,
-      'before-context': true,
-      context: true,
-    },
-  },
-  head: { flags: '', values: 'nc', numeric: true, long: { lines: true, bytes: true } },
-  tail: { flags: '', values: 'nc', numeric: true, long: { lines: true, bytes: true } },
-  sort: {
-    flags: 'nruVf',
-    values: 'kt',
-    long: { 'numeric-sort': false, reverse: false, unique: false, key: true },
-  },
-  uniq: { flags: 'cdu', values: '', long: {} },
-  wc: { flags: 'lcw', values: '', long: { lines: false, bytes: false, words: false } },
-  cut: { flags: 's', values: 'dfc', long: { delimiter: true, fields: true, characters: true } },
-  tr: { flags: 'dsc', values: '', long: {} },
-  sed: { flags: 'nEr', values: 'e', operands: 1, long: {} },
-  base64: { flags: 'd', values: 'w', long: { decode: false } },
-  cat: { flags: '', values: '', operands: 1, long: {} },
-  printf: { flags: '', values: '', operands: 1, long: {} },
-  date: { flags: 'uIR', values: 'd', long: { utc: false } },
-  sha256sum: { flags: '', values: '', long: {} },
-  shasum: { flags: '', values: 'a', long: {} },
-}
 
 export interface Parsed {
   problems: string[]
   operands: string[]
-  /** grep -e/--regexp: the first operand is a file, not the pattern. */
+  /** grep -e / sed -e: the first operand is a file, not the pattern or script. */
   pattern: boolean
-  /** sed -e scripts, each checked like the positional one. */
-  scripts: string[]
 }
 
-function longOption(tool: string, spec: Spec, args: readonly string[], index: number): string {
-  const [name = ''] = (args[index] ?? '').slice(2).split('=')
-  return Object.hasOwn(spec.long, name)
-    ? ''
-    : `${tool}: a opção --${name} não é permitida (use só ${listOf(spec)})`
-}
+type Check = (args: readonly string[], operands: readonly string[]) => string[]
 
-function listOf(spec: Spec): string {
-  const short = [...spec.flags, ...spec.values].map((char) => '-' + char)
-  return (
-    [...short, ...Object.keys(spec.long).map((name) => '--' + name)].join(' ') || 'nenhuma opção'
+/** True when any short-option cluster of the arguments contains one of the letters. */
+function hasShort(args: readonly string[], letters: string): boolean {
+  return args.some(
+    (arg) => /^-[A-Za-z]/.test(arg) && [...arg.slice(1)].some((char) => letters.includes(char)),
   )
 }
 
-function shortCluster(tool: string, spec: Spec, arg: string): string {
-  if (spec.numeric && /^-\d+$/.test(arg)) return ''
-  for (const char of arg.slice(1)) {
-    if (spec.flags.includes(char)) continue
-    if (spec.values.includes(char)) return ''
-    return `${tool}: a opção -${char} não é permitida (use só ${listOf(spec)})`
+function hasLong(args: readonly string[], names: readonly string[]): boolean {
+  return args.some((arg) => names.some((name) => arg === name || arg.startsWith(name + '=')))
+}
+
+function sortCheck(args: readonly string[]): string[] {
+  return hasShort(args, 'o') || hasLong(args, ['--output', '--compress-program'])
+    ? ['sort -o/--output/--compress-program gravam ou executam; remova']
+    : []
+}
+
+const SED_WRITES = /(?:^|[;\n{}!]\s*)(?:[\d$]+(?:,[\d$]+)?|\/[^/]*\/)?\s*[wWeErR]\b/
+const SED_FLAGS = /\bs(.)(?:(?!\1).)*\1(?:(?!\1).)*\1[a-zA-Z0-9]*[we]/
+
+function sedCheck(args: readonly string[], operands: readonly string[]): string[] {
+  if (hasShort(args, 'if') || hasLong(args, ['--in-place', '--file']))
+    return ['sed -i/-f gravam ou leem script; use -n -E e um script s///']
+  const scripts = args.flatMap((arg, index) => (arg === '-e' ? [args[index + 1] ?? ''] : []))
+  const found = scripts.length ? scripts : [operands[0] ?? '']
+  return found.some((script) => SED_WRITES.test(script) || SED_FLAGS.test(script))
+    ? ['sed com w, W, e, r ou R grava ou executa; use só s///, p ou d']
+    : []
+}
+
+const AWK_BANNED = /\b(?:system|getline|close|fflush|ENVIRON)\b|@/
+
+/** True when a print or printf that starts at `from` redirects or pipes its output. */
+function redirects(code: string, from: number): boolean {
+  let depth = 0
+  for (let at = from; at < code.length; at++) {
+    const char = code[at] ?? ''
+    if (char === '(') depth++
+    else if (char === ')') depth--
+    else if (depth > 0) continue
+    else if (';}\n'.includes(char)) return false
+    else if (char === '|' && code[at + 1] === '|') at++
+    else if ((char === '>' || char === '|') && code[at + 1] !== '=') return true
+  }
+  return false
+}
+
+function awkProgram(args: readonly string[]): string {
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index] ?? ''
+    if (arg === '-F' || arg === '-v') index++
+    else if (!arg.startsWith('-')) return arg
   }
   return ''
 }
 
-function takesNext(spec: Spec, arg: string): boolean {
-  if (arg.startsWith('--'))
-    return Object.hasOwn(spec.long, arg.slice(2)) && spec.long[arg.slice(2)] === true
-  const first = [...arg.slice(1)].findIndex((char) => spec.values.includes(char))
-  return first >= 0 && first === arg.length - 2
+function awkCheck(args: readonly string[]): string[] {
+  if (hasShort(args, 'fi') || hasLong(args, ['--file', '--include', '--source']))
+    return ['awk -f/-i leem outros programas; escreva o programa na linha']
+  const code = awkProgram(args).replace(/"(?:\\.|[^"\\])*"/g, '""')
+  if (AWK_BANNED.test(code)) return ['awk não pode usar system, getline, close, fflush nem ENVIRON']
+  const bad = [...code.matchAll(/\bprintf?\b/g)].some((found) =>
+    redirects(code, found.index + found[0].length),
+  )
+  return bad ? ['awk: print/printf com > ou | grava ou executa; compare fora do print'] : []
 }
 
-function isOperand(arg: string): boolean {
-  return arg === '-' || !arg.startsWith('-')
+const CHECKS: Readonly<Record<string, Check>> = {
+  sort: sortCheck,
+  sed: sedCheck,
+  awk: awkCheck,
+  tail: (args) =>
+    hasShort(args, 'fF') || hasLong(args, ['--follow']) ? ['tail -f nunca termina; remova'] : [],
+  date: (args) =>
+    hasShort(args, 's') || hasLong(args, ['--set']) ? ['date -s altera o relógio; remova'] : [],
+  uniq: (_args, operands) =>
+    operands.length > 1 ? ['uniq com dois arquivos grava o segundo; remova'] : [],
+  printf: (args, operands) =>
+    args.includes('-v') ||
+    /%[-+ 0#]*(?:\d{4,}|\*)|%[-+ 0#]*\d*\.(?:\d{4,}|\*)/.test(operands[0] ?? '')
+      ? ['printf -v atribui variáveis e larguras enormes travam o roteiro']
+      : [],
+  openssl: (args) =>
+    args.some((arg) => ['-out', '-keyout', '-writerand', '-rand'].includes(arg))
+      ? ['openssl -out/-keyout grava arquivos; remova']
+      : [],
 }
 
-function optionProblem(tool: string, spec: Spec, args: readonly string[], index: number): string {
-  const arg = args[index] ?? ''
-  return arg.startsWith('--') ? longOption(tool, spec, args, index) : shortCluster(tool, spec, arg)
+const VALUE_SHORT: Readonly<Record<string, string>> = {
+  grep: 'ABCme',
+  head: 'nc',
+  tail: 'nc',
+  cut: 'dfc',
+  sort: 'kt',
+  base64: 'w',
+  sed: 'e',
 }
 
-/** grep -e and sed -e name the pattern or script, so the first operand is a file. */
-function notePattern(tool: string, args: readonly string[], index: number, result: Parsed): void {
-  const arg = args[index] ?? ''
-  if (tool === 'grep' && /^(?:-[A-Za-z]*e|--regexp)/.test(arg)) result.pattern = true
-  if (tool === 'sed' && /^-[A-Za-z]*e$/.test(arg)) {
-    result.pattern = true
-    result.scripts.push(args[index + 1] ?? '')
-  }
+/** Whether an option consumes the next argument, and whether that argument is a pattern. */
+function takesValue(tool: string, arg: string, values: string): 'pattern' | 'value' | undefined {
+  if (arg === '--regexp' && tool === 'grep') return 'pattern'
+  if (arg.startsWith('--') || !values.includes(arg.at(-1) ?? '#')) return undefined
+  return /e$/.test(arg) && ['grep', 'sed'].includes(tool) ? 'pattern' : 'value'
 }
 
-function parse(tool: string, spec: Spec, args: readonly string[]): Parsed {
-  const result: Parsed = { problems: [], operands: [], pattern: false, scripts: [] }
+/** Split arguments into options and operands; operands are files, patterns and scripts. */
+function operandsOf(tool: string, args: readonly string[]): Parsed {
+  const values = VALUE_SHORT[tool] ?? ''
+  const result: Parsed = { problems: [], operands: [], pattern: false }
   for (let index = 0; index < args.length; index++) {
     const arg = args[index] ?? ''
     if (arg === '--') continue
-    if (isOperand(arg)) {
+    if (arg === '-' || !arg.startsWith('-')) {
       result.operands.push(arg)
       continue
     }
-    const problem = optionProblem(tool, spec, args, index)
-    if (problem) result.problems.push(problem)
-    notePattern(tool, args, index, result)
-    if (takesNext(spec, arg)) index++
+    const takes = takesValue(tool, arg, values)
+    if (takes === 'pattern') result.pattern = true
+    if (takes) index++
   }
   return result
 }
 
-const SED_SCRIPT = /^(?:\d+(?:,\d+)?p|\$p|s(.)(?:(?!\1).)*\1(?:(?!\1).)*\1[gpiI0-9]*)$/
-
-function scriptProblems(tool: string, parsed: Parsed): string[] {
-  const script = parsed.operands[0] ?? ''
-  const scripts = tool === 'sed' ? (parsed.scripts.length ? parsed.scripts : [script]) : []
-  if (scripts.some((item) => !SED_SCRIPT.test(item)))
-    return [
-      'sed só aceita um comando s/a/b/ ou Np (opções -n -E -r); para o resto use grep, cut, sort, head ou node qa-calc.mjs json-get',
-    ]
-  if (tool === 'printf' && /%[-+ 0#]*(?:\d{4,}|\*)/.test(script))
-    return ['printf com largura enorme trava o roteiro']
-  return []
-}
-
-/** The operands (files, patterns, scripts) and the problems of one text tool call. */
-export function toolOptions(tool: string, args: readonly string[]): Parsed | undefined {
-  const spec = Object.hasOwn(SPECS, tool) ? SPECS[tool] : undefined
-  if (!spec) return undefined
-  const parsed = parse(tool, spec, args)
-  const needed = (spec.operands ?? 0) - (parsed.pattern ? 1 : 0)
-  if (parsed.operands.length < needed)
-    parsed.problems.push(`${tool} precisa de ${tool === 'cat' ? 'um arquivo' : 'um argumento'}`)
-  if (tool === 'cat' && parsed.operands.includes('-'))
-    parsed.problems.push('cat precisa de um arquivo da pasta atual, não da entrada padrão')
-  if (tool === 'uniq' && parsed.operands.length > 1)
-    parsed.problems.push('uniq com dois arquivos grava o segundo; remova')
-  if (!parsed.problems.length) parsed.problems.push(...scriptProblems(tool, parsed))
+/** The operands and the problems of one text tool call; undefined for tools without rules. */
+export function toolOptions(tool: string, args: readonly string[]): Parsed {
+  const parsed = operandsOf(tool, args)
+  const check = Object.hasOwn(CHECKS, tool) ? CHECKS[tool] : undefined
+  if (check) parsed.problems.push(...check(args, parsed.operands))
   return parsed
 }

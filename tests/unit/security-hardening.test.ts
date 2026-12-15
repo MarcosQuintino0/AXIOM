@@ -6,7 +6,6 @@ import test from 'node:test'
 import { parseFindings } from '../../src/contracts/security.js'
 import { hasLiteralSecret, maskSecrets } from '../../src/modules/security/mask.js'
 import { loadMission } from '../../src/modules/security/mission.js'
-import { pocProblems } from '../../src/modules/security/poc.js'
 import { fillFindings } from '../../src/modules/security/report/defaults.js'
 import { renderReport } from '../../src/modules/security/report/render.js'
 import { findSpec, runTools } from '../../src/modules/security/runner.js'
@@ -19,6 +18,7 @@ import {
 import { triage } from '../../src/modules/security/triage.js'
 import { zapBaselinePlan } from '../../src/tools/security/dynamic.js'
 import { baseMission, makeTree, NOW } from '../support/security-fixtures.js'
+import { reportNotes } from '../support/security-proofs.js'
 
 const problems = (overrides: Parameters<typeof baseMission>[0]) =>
   missionProblems(baseMission(overrides), NOW).join(' | ')
@@ -107,7 +107,7 @@ test('proof guard checks request targets of any form but allows payload urls', (
     const file = parseFindings(
       fillFindings(input, { mission, executions: [], candidateCount: 0, now: NOW }),
     )
-    return pocProblems(file, mission).join(' | ')
+    return reportNotes(file, mission)
   }
   for (const bad of [
     'curl HTTP://evil.test/x',
@@ -124,9 +124,9 @@ test('proof guard checks request targets of any form but allows payload urls', (
     assert.notEqual(check(bad), '', bad)
   assert.notEqual(check('ENDPOINT'), '')
   assert.equal(check('curl -s --max-time 5 $BASE/a -d \'{"u":"http://evil.test"}\''), '')
-  assert.match(
-    check('T=abc; curl -s -H "Authorization: Bearer $T" -X POST $BASE/x'),
-    /preparacao\.variaveis/,
+  assert.doesNotMatch(
+    check('T=abc; curl -s -H "Authorization: Bearer $T" $BASE/x'),
+    /fora do escopo/,
   )
 })
 

@@ -10,7 +10,7 @@ import {
   variableNameProblems,
 } from './poc-names.js'
 import { unsafeReasons } from './poc-rules.js'
-import { requestProblems, scanFile, type ScanState } from './poc-scan.js'
+import { requestProblems, scanFile, type ScanState, stripKnown, warn } from './poc-scan.js'
 import { isRestoreCommand, restoreLines } from './proof-text.js'
 import { referenceProblems } from './references.js'
 import { DEFAULT_RESTORE, FINAL_RESET } from './report/library.js'
@@ -55,8 +55,8 @@ function baseName(path: string): string {
 }
 
 /** A secret in a data file is read at run time from the source, never written into it. */
-function secretInScript(content: string): string[] {
-  return hasScriptSecret(content)
+function secretInScript(content: string, state: ScanState): string[] {
+  return hasScriptSecret(stripKnown(content, state))
     ? [
         'o arquivo traz um segredo literal; leia-o na hora da fonte ou de uma variável de preparacao',
       ]
@@ -73,7 +73,18 @@ function newState(base: ScanState, files: ReadonlySet<string>): ScanState {
     mutating: false,
     writes: false,
     slept: 0,
+    inSources: false,
+    nest: 0,
   }
+}
+
+/** Words of the preparation commands that could be a synthetic credential the proof registers. */
+function knownLiterals(file: FindingsFile): string[] {
+  const text = file.preparacao.variaveis.map((item) => item.bash).join('\n')
+  const words = text
+    .split(/[\s'"=:,;&|<>(){}[\]]+/)
+    .filter((item) => item.length >= 6 && !item.startsWith('$'))
+  return [...new Set(words)]
 }
 
 /** BASE and FONTES come from the mission: the only accepted text is the literal the CLI wrote. */
@@ -117,6 +128,11 @@ function preparationProblems(file: FindingsFile, mission: SecurityMission) {
     mutating: false,
     writes: false,
     slept: 0,
+    warnings: [],
+    inSources: false,
+    nest: 0,
+    fixes: new Map(),
+    known: knownLiterals(file),
   }
   const problems: string[] = []
   for (const item of file.preparacao.variaveis) {
@@ -134,8 +150,8 @@ function preparationProblems(file: FindingsFile, mission: SecurityMission) {
       ...fileNameProblems(script.nome),
       ...own.problems,
       ...unsafeReasons(script.conteudo),
-      ...secretInScript(script.conteudo),
     ]
+    for (const text of secretInScript(script.conteudo, base)) warn(base, `${script.nome}: ${text}`)
     problems.push(...found.map((text) => `preparacao ${script.nome}: ${text}`))
   }
   return { problems, base }
@@ -147,7 +163,7 @@ const READERS = /^\s*(?:cat|grep|head|tail|sed|cut|base64)\b/
 
 /** A step must not print a secret: read it into a preparacao variable (masked), and never quote it. */
 /** A browser step is only a visual confirmation: an HTTP-level curl step must prove the finding. */
-function browserOnlyProblems(finding: Finding): string[] {
+function browserOnlyNotes(finding: Finding): string[] {
   const commands = finding.poc.passos.map((step) => step.comando ?? '')
   const browser = commands.some((command) => /\bqa\s+seguranca\s+navegador\b/.test(command))
   const http = commands.some((command) => /(?:^|[|;&\s])curl\s/.test(command))
@@ -158,7 +174,7 @@ function browserOnlyProblems(finding: Finding): string[] {
     : []
 }
 
-function secretPrintProblems(finding: Finding): string[] {
+function secretPrintNotes(finding: Finding): string[] {
   const reads = finding.poc.passos.flatMap((step, index) =>
     step.comando && READERS.test(step.comando) && SECRET_FILE.test(step.comando)
       ? [
@@ -185,18 +201,16 @@ function findingProblems(finding: Finding, file: FindingsFile, base: ScanState):
   )
   const files = new Set(own)
   const state = newState(base, files)
-  const problems: string[] = [
-    ...idProblems(finding.id),
-    ...secretPrintProblems(finding),
-    ...browserOnlyProblems(finding),
-  ]
+  const problems: string[] = [...idProblems(finding.id)]
+  for (const note of [...secretPrintNotes(finding), ...browserOnlyNotes(finding)])
+    warn(state, `${finding.id} ${note}`)
   for (const script of finding.poc.arquivos) {
     state.problems.push(...fileNameProblems(script.nome))
     scanFile(script.nome, script.conteudo, state)
     for (const reason of unsafeReasons(script.conteudo))
       state.problems.push(`${script.nome}: o script ${reason}`)
-    for (const reason of secretInScript(script.conteudo))
-      state.problems.push(`${script.nome}: ${reason}`)
+    for (const reason of secretInScript(script.conteudo, state))
+      warn(state, `${script.nome}: ${reason}`)
   }
   finding.poc.passos.forEach((step, index) => {
     if (!step.comando) return
@@ -216,32 +230,44 @@ function findingProblems(finding: Finding, file: FindingsFile, base: ScanState):
   ]
 }
 
-function restoreSteps(text: string, state: ScanState, files: ReadonlySet<string>) {
+interface Restore {
+  problems: string[]
+  notes: string[]
+  runnable: boolean
+}
+
+function restoreSteps(text: string, state: ScanState, files: ReadonlySet<string>): Restore {
   const reset = state.mission.comando_reset?.trim()
-  const problems: string[] = []
-  if (text.trim() === FINAL_RESET)
-    return reset
-      ? { problems, runnable: true }
-      : { problems: ['restauracao ao_final exige comando_reset na missão'], runnable: false }
-  let runnable = Boolean(reset) && text.trim() === reset
-  if (text === DEFAULT_RESTORE || runnable) return { problems, runnable }
-  for (const line of restoreLines(text)) {
-    const result = restoreLine(line, state, files)
-    problems.push(...result.problems)
-    runnable ||= result.runnable
+  const result: Restore = { problems: [], notes: [], runnable: false }
+  if (text.trim() === FINAL_RESET) {
+    if (reset) result.runnable = true
+    else
+      result.notes.push(
+        'restauracao ao_final exige comando_reset na missão; sem ele nada é desfeito',
+      )
+    return result
   }
-  return { problems, runnable }
+  result.runnable = Boolean(reset) && text.trim() === reset
+  if (text === DEFAULT_RESTORE || result.runnable) return result
+  for (const line of restoreLines(text)) {
+    const found = restoreLine(line, state, files)
+    result.problems.push(...found.problems)
+    result.notes.push(...found.notes)
+    result.runnable ||= found.runnable
+  }
+  return result
 }
 
 /** One restoration line: the reset, a note, or a curl validated like any step. */
-function restoreLine(line: string, state: ScanState, files: ReadonlySet<string>) {
+function restoreLine(line: string, state: ScanState, files: ReadonlySet<string>): Restore {
   const reset = state.mission.comando_reset?.trim()
-  if (reset && line === reset) return { problems: [], runnable: true }
-  if (/^Nada a desfazer:/i.test(line)) return { problems: [], runnable: false }
+  if (reset && line === reset) return { problems: [], notes: [], runnable: true }
+  if (/^Nada a desfazer:/i.test(line)) return { problems: [], notes: [], runnable: false }
   if (!isRestoreCommand(line))
     return {
-      problems: [
-        `restauracao: a linha "${line.slice(0, 40)}" não é um curl executável ao sistema nem o comando de reset da missão`,
+      problems: [],
+      notes: [
+        `restauracao: a linha "${line.slice(0, 40)}" não é um curl nem o comando de reset; ela só aparece no relatório, não roda no provas.sh`,
       ],
       runnable: false,
     }
@@ -249,41 +275,63 @@ function restoreLine(line: string, state: ScanState, files: ReadonlySet<string>)
   const found = commandProblems(line, own, false)
   return {
     problems: found.map((item) => `restauracao: ${item}`),
+    notes: [],
     runnable: found.length === 0 && own.writes,
   }
 }
 
 /**
- * Every restoration command is validated like any step, changing data or not. A proof that
- * changes data needs at least one that undoes it: a curl that writes, or the mission reset.
+ * Every restoration command is validated like any step. A proof that changes data without a
+ * runnable restoration gets restauracao "ao_final" when the mission has a reset, plus a warning.
  */
 function restoreProblems(finding: Finding, state: ScanState, files: ReadonlySet<string>): string[] {
-  const text = finding.poc.restauracao
   const reset = state.mission.comando_reset?.trim()
-  const { problems, runnable } = restoreSteps(text, state, files)
-  if (!state.mutating) return problems
-  if (/^Nada a desfazer:/i.test(text))
-    return [
-      `${finding.id}: a prova muda dados, então sem_alteracao_persistente não vale; informe poc.restauracao com um curl que desfaz a mudança${reset ? ' ou o comando de reset da missão' : ''}`,
-      ...problems,
-    ]
-  const hint = `${finding.id}: a prova muda dados; poc.restauracao precisa de ao menos um passo executável que desfaz a mudança (um curl com -X DELETE/PUT/POST pelo próprio sistema${reset ? ', ou o comando de reset da missão' : ''}), ou informe sem_alteracao_persistente com o motivo se nada persiste. Se a prova só faz POST de leitura (login, consulta GraphQL, teste de webhook, busca), use restauracao: "ao_final"${reset ? '' : ' (exige comando_reset na missão)'}`
-  return runnable ? problems : [hint, ...problems]
+  const { problems, notes, runnable } = restoreSteps(finding.poc.restauracao, state, files)
+  for (const note of notes) warn(state, `${finding.id} ${note}`)
+  if (!state.mutating || runnable) return problems
+  if (reset) {
+    state.fixes.set(finding.id, FINAL_RESET)
+    warn(
+      state,
+      `${finding.id}: a prova muda dados sem restauração executável; usei restauracao "ao_final" (reset da missão no fim do provas.sh)`,
+    )
+  } else
+    warn(
+      state,
+      `${finding.id}: a prova muda dados sem restauração executável e a missão não tem comando_reset; descreva como desfazer em poc.restauracao`,
+    )
+  return problems
 }
 
-/** Check every proof: targets in scope, nothing destructive, every variable and file defined. */
+export interface PocReport {
+  /** Hard-rule violations: they block the report. */
+  errors: string[]
+  /** Everything else: shown, never blocking. */
+  warnings: string[]
+  /** Restoration values the tool filled in, by finding id. */
+  fixes: ReadonlyMap<string, string>
+}
+
+/** Check every proof: errors for the hard rules, warnings for the rest, and automatic fixes. */
+export function pocReport(
+  file: FindingsFile,
+  mission: SecurityMission,
+  sources: readonly string[] = [],
+): PocReport {
+  const { problems, base } = preparationProblems(file, mission)
+  const errors = [...problems, ...file.achados.flatMap((item) => findingProblems(item, file, base))]
+  for (const item of file.achados)
+    for (const note of referenceProblems(item, sources)) warn(base, note)
+  return { errors: [...new Set(errors)], warnings: base.warnings, fixes: base.fixes }
+}
+
+/** The errors of pocReport: what blocks a report. */
 export function pocProblems(
   file: FindingsFile,
   mission: SecurityMission,
   sources: readonly string[] = [],
 ): string[] {
-  const { problems, base } = preparationProblems(file, mission)
-  const all = [
-    ...problems,
-    ...file.achados.flatMap((item) => findingProblems(item, file, base)),
-    ...file.achados.flatMap((item) => referenceProblems(item, sources)),
-  ]
-  return [...new Set(all)]
+  return pocReport(file, mission, sources).errors
 }
 
 /** Every http(s) address mentioned in a command. */
@@ -298,7 +346,7 @@ function canonicalRestore(text: string, reset: string | undefined): string {
     return text
   return restoreLines(text)
     .map((line) => {
-      const canonical = isRestoreCommand(line) ? canonicalCommand(line, false) : undefined
+      const canonical = isRestoreCommand(line) ? canonicalCommand(line) : undefined
       return canonical && !canonical.problems.length ? canonical.text : line
     })
     .join('\n')
@@ -309,9 +357,13 @@ function canonicalRestore(text: string, reset: string | undefined): string {
  * pocProblems found nothing: the report and provas.sh then contain what the validator understood.
  * Agent-written PowerShell is dropped; the reader is told to use Git Bash.
  */
-export function canonicalFindings(file: FindingsFile, mission: SecurityMission): FindingsFile {
-  const fix = (text: string, assign: boolean) => {
-    const canonical = canonicalCommand(text, assign)
+export function canonicalFindings(
+  file: FindingsFile,
+  mission: SecurityMission,
+  fixes: ReadonlyMap<string, string> = new Map(),
+): FindingsFile {
+  const fix = (text: string) => {
+    const canonical = canonicalCommand(text)
     return canonical.problems.length ? text : canonical.text
   }
   return {
@@ -320,7 +372,7 @@ export function canonicalFindings(file: FindingsFile, mission: SecurityMission):
       ...file.preparacao,
       variaveis: file.preparacao.variaveis.map((item) => ({
         ...item,
-        bash: isBuiltinVariable(item.nome) ? item.bash : fix(item.bash, true),
+        bash: isBuiltinVariable(item.nome) ? item.bash : fix(item.bash),
         powershell: undefined,
       })),
     },
@@ -329,9 +381,11 @@ export function canonicalFindings(file: FindingsFile, mission: SecurityMission):
       poc: {
         ...finding.poc,
         passos: finding.poc.passos.map((step) =>
-          step.comando === undefined ? step : { ...step, comando: fix(step.comando, false) },
+          step.comando === undefined ? step : { ...step, comando: fix(step.comando) },
         ),
-        restauracao: canonicalRestore(finding.poc.restauracao, mission.comando_reset?.trim()),
+        restauracao:
+          fixes.get(finding.id) ??
+          canonicalRestore(finding.poc.restauracao, mission.comando_reset?.trim()),
       },
     })),
   }

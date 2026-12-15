@@ -11,15 +11,21 @@ export interface RequestReading {
   method: string
 }
 
-const SHORT_VALUE = new Set('HdXbcowmFAerD')
+const SHORT_VALUE = new Set('HdXbcowmFAerDuTzCyYEt')
+const DENIED_SHORT = new Set('xKOJ')
+const DENIED_LONG = new Set(
+  'resolve connect-to proxy preproxy proxy-user proxy-header socks4 socks4a socks5 socks5-hostname unix-socket abstract-unix-socket config doh-url alt-svc hsts trace trace-ascii remote-name remote-name-all remote-header-name output-dir create-dirs netrc-file ftp-create-dirs'.split(
+    ' ',
+  ),
+)
 const SHORT_FLAG = new Set('sSiIkgGfvNq46L')
 const LONG_VALUE = new Set(
-  'header data data-raw data-binary data-urlencode json request cookie cookie-jar output write-out max-time connect-timeout max-redirs form user-agent referer range retry retry-delay dump-header'.split(
+  'header data data-raw data-binary data-urlencode json request cookie cookie-jar output write-out max-time connect-timeout max-redirs form form-string user-agent referer range retry retry-delay dump-header user upload-file url cacert cert key oauth2-bearer aws-sigv4 limit-rate max-filesize expect100-timeout interface'.split(
     ' ',
   ),
 )
 const LONG_FLAG = new Set(
-  'silent show-error include head fail get globoff compressed insecure no-keepalive http1.1 http2 path-as-is location verbose no-buffer ipv4 ipv6 fail-with-body'.split(
+  'silent show-error include head fail get globoff compressed insecure no-keepalive http1.1 http2 http3 path-as-is location verbose no-buffer ipv4 ipv6 fail-with-body basic digest ntlm negotiate anyauth tr-encoding raw location-trusted no-progress-meter progress-bar junk-session-cookies'.split(
     ' ',
   ),
 )
@@ -41,7 +47,7 @@ const SHORT_NAMES: Readonly<Record<string, string>> = {
 }
 const WRITES = new Set(['output', 'cookie-jar', 'dump-header'])
 const READS = new Set(['data', 'data-raw', 'data-binary', 'data-urlencode', 'json', 'form'])
-/** A relative path with no ~, drive, parent hops or variables, or /dev/null (not -, &1 or NUL). */
+/** A relative path with no ~, drive, parent hops or variables, or /dev/null (not &1 or NUL). */
 function isSafeWritePath(value: string): boolean {
   if (value === '/dev/null') return true
   if (/^(?:nul|con|prn|aux|com\d|lpt\d)(?:\..*)?$/i.test(value)) return false
@@ -53,6 +59,7 @@ function declared(name: string, files: ReadonlySet<string>): boolean {
 }
 
 function writeUse(option: string, value: string, files: ReadonlySet<string>): string[] {
+  if (value === '-' && ['cookie', 'cookie-jar', 'dump-header'].includes(option)) return []
   if (WRITES.has(option))
     return isSafeWritePath(value)
       ? value === '/dev/null'
@@ -87,7 +94,7 @@ function fileUse(option: string, value: string, files: ReadonlySet<string>): str
 }
 
 const NOT_ALLOWED = (option: string) =>
-  `a opção ${option} do curl não é permitida; use só -s -S -i -I -X -H -d --json -F -b -c -o -w -m --max-redirs 0 (sem proxy, --resolve, --connect-to, --config, -u, -T, --url)`
+  `a opção ${option} do curl muda o destino ou grava fora da pasta (proxy, --resolve, --connect-to, --unix-socket, --config, -O, --output-dir); remova`
 
 interface Walk {
   get: boolean
@@ -110,6 +117,8 @@ function noteValue(name: string, value: string, walk: Walk): void {
     walk.problems.push('-w com %output{...} grava arquivos; remova')
 }
 
+const LONG_LETTER: Readonly<Record<string, string>> = { location: 'L', get: 'G' }
+
 function longOption(
   args: readonly string[],
   index: number,
@@ -119,16 +128,11 @@ function longOption(
   const arg = args[index] ?? ''
   const [name = '', ...inline] = arg.slice(2).split('=')
   const hasInline = arg.includes('=')
-  if (LONG_FLAG.has(name)) {
-    if (name === 'location') walk.follows = true
-    if (name === 'get') walk.get = true
-    return 0
-  }
-  if (!LONG_VALUE.has(name)) {
-    walk.problems.push(NOT_ALLOWED('--' + name))
-    return 0
-  }
+  if (DENIED_LONG.has(name)) walk.problems.push(NOT_ALLOWED('--' + name))
+  if (LONG_FLAG.has(name)) noteFlag(LONG_LETTER[name] ?? '', walk)
+  if (!LONG_VALUE.has(name)) return 0
   const value = hasInline ? inline.join('=') : (args[index + 1] ?? '')
+  if (name === 'url') walk.targets.push(value)
   if (name === 'max-redirs') walk.stops = value === '0'
   noteValue(name, value, walk)
   walk.problems.push(...fileUse(name, value, files))
@@ -156,7 +160,7 @@ function shortOptions(
       noteValue(SHORT_NAMES[char] ?? '', value, walk)
       walk.problems.push(...fileUse(SHORT_NAMES[char] ?? '', value, files))
       return attached ? 0 : 1
-    } else {
+    } else if (DENIED_SHORT.has(char)) {
       walk.problems.push(NOT_ALLOWED('-' + char))
       return 0
     }

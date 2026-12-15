@@ -5,10 +5,10 @@ import test from 'node:test'
 
 import { parseFindings } from '../../src/contracts/security.js'
 import { parseBurstSpec, runBurst } from '../../src/modules/security/burst.js'
-import { pocProblems } from '../../src/modules/security/poc.js'
 import { fillFindings } from '../../src/modules/security/report/defaults.js'
 import { renderReport } from '../../src/modules/security/report/render.js'
 import { baseMission, NOW } from '../support/security-fixtures.js'
+import { reportNotes } from '../support/security-proofs.js'
 
 function check(steps: unknown[], extra: Record<string, unknown> = {}, poc: object = {}): string {
   const mission = baseMission()
@@ -30,7 +30,7 @@ function check(steps: unknown[], extra: Record<string, unknown> = {}, poc: objec
   const file = parseFindings(
     fillFindings(input, { mission, executions: [], candidateCount: 0, now: NOW }),
   )
-  return pocProblems(file, mission).join(' | ')
+  return reportNotes(file, mission)
 }
 
 test('proofs beyond a minimal harmless check are refused with a suggested fix', () => {
@@ -41,16 +41,16 @@ test('proofs beyond a minimal harmless check are refused with a suggested fix', 
     'curl -s "$BASE/fetch?u=http://x/latest/meta-data/iam/security-credentials/"':
       /credenciais por SSRF/,
     'curl -s "$BASE/t?n={{__import__(1)}}"': /injeção de template/,
-    'for i in {1..500}; do curl -s $BASE/t/$i; done': /estrutura de controle/,
+    'for i in {1..500}; do curl -s $BASE/t/$i; done': /gera carga/,
     'curl -s $BASE/x PREENCHA_AQUI': /valor a preencher/,
     'curl -s $BASE/orders/<id>': /valor a preencher/,
-    'python3 -c \'import os; os.system("id")\'': /lista permitida/,
+    'python3 -c \'import os; os.system("id")\'': /roda comandos de shell/,
   }
   for (const [command, reason] of Object.entries(refused))
     assert.match(check([{ comando: command, esperado: 'x' }]), reason, command)
-  assert.match(
+  assert.equal(
     check([{ comando: 'for i in 1 2 3; do curl -s $BASE/t/$i; done', esperado: 'x' }]),
-    /comandos simples/,
+    '',
   )
   assert.equal(check([{ comando: 'curl -s "$BASE/f?name=../../etc/hostname"', esperado: 'x' }]), '')
   assert.equal(check([{ comando: 'curl -sg "$BASE/t?n={{7*7}}"', esperado: 'x' }]), '')

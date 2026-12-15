@@ -86,10 +86,7 @@ const OTHER_FLAW = /cors|origin|credencia|host|inje[cç]|injection|redirect/i
 /** A finding that is only about missing security headers never goes above low severity. */
 function capHeaderOnly(value: Raw, cwe: readonly string[], title: string): Raw {
   const typed = cwe.length > 0 && cwe.every((item) => HEADER_ONLY_CWE.has(item))
-  const only =
-    HEADER_TITLE.test(title) &&
-    !OTHER_FLAW.test(title) &&
-    (typed || (cwe.length === 0 && ABSENT.test(title)))
+  const only = HEADER_TITLE.test(title) && !OTHER_FLAW.test(title) && ABSENT.test(title) && typed
   const severity = value['severidade']
   if (!only || !['media', 'alta', 'critica'].includes(String(severity))) return {}
   return {

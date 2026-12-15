@@ -4,73 +4,65 @@
  * text. So bash runs exactly what the validator understood.
  */
 
-type Part =
-  { t: 'lit'; v: string; bare: boolean } | { t: 'var'; name: string } | { t: 'sub'; line: Line }
-export type Word = Part[]
+import {
+  type Cursor,
+  fail,
+  FORBIDDEN_CHAR,
+  GrammarError,
+  NAME,
+  peek,
+  peekWord,
+  readName,
+  skipBlanks,
+  skipComment,
+  skipTrivia,
+  startsRedirect,
+  STOP,
+} from './shell-cursor.js'
+import {
+  type Assign,
+  assignedNames,
+  capRedirects,
+  type Compound,
+  emitLine,
+  KEYWORDS,
+  type Line,
+  type Part,
+  type Simple,
+  type Word,
+} from './shell-model.js'
 
-interface Assign {
-  name: string
-  value?: Word | undefined
-  exported: boolean
-}
-
-export interface Simple {
-  assigns: Assign[]
-  argv: Word[]
-  redirs: string[]
-}
-
-export interface Line {
-  items: Simple[]
-  /** Operator before each item after the first: `|`, `&&`, `||`, `;` or a newline. */
-  ops: string[]
-}
-
-class GrammarError extends Error {}
-
-interface Cursor {
-  text: string
-  i: number
-}
-
-const FORBIDDEN_CHAR = new RegExp(
-  String.raw`[\u0000-\u0008\u000b-\u001f\u007f\u0085\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]`,
-)
-const KEYWORDS = new Set(
-  'if then else elif fi for while until do done case esac in function select time coproc { } ! [[ ]]'.split(
-    ' ',
-  ),
-)
-const SAFE_BARE = /^[A-Za-z0-9_@%+=:,./-]+$/
-const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 const REDIRECT_TARGET = /^(?:\/dev\/null|[A-Za-z0-9_][A-Za-z0-9_.-]{0,59})$/
-const STOP = new Set([' ', '\t', '\n', ';', '|', '&', '<', '>', '(', ')'])
+const ARITH_CHARS = /^[A-Za-z0-9_ +\-*/%()<>=!&|^~?:,$]*$/
 
-function fail(message: string): never {
-  throw new GrammarError(message)
-}
-
-function peek(cursor: Cursor, offset = 0): string {
-  return cursor.text[cursor.i + offset] ?? ''
-}
-
-function skipBlanks(cursor: Cursor, newlines = false): void {
-  while (peek(cursor) === ' ' || peek(cursor) === '\t' || (newlines && peek(cursor) === '\n'))
-    cursor.i++
-}
-
-function readName(cursor: Cursor): string {
-  const start = cursor.i
-  while (/[A-Za-z0-9_]/.test(peek(cursor))) cursor.i++
-  const name = cursor.text.slice(start, cursor.i)
-  return NAME.test(name) ? name : fail('use $NOME ou ${NOME} com um nome válido')
+/** $(( expr )): only names, numbers and operators; no assignment, no substitutions. */
+function parseArith(cursor: Cursor): Part {
+  const start = cursor.i + 2
+  let depth = 0
+  let at = start
+  for (; at < cursor.text.length; at++) {
+    const ch = cursor.text[at]
+    if (ch === '(') depth++
+    else if (ch === ')') {
+      if (depth === 0 && cursor.text[at + 1] === ')') break
+      depth--
+    }
+  }
+  if (at >= cursor.text.length || depth < 0) fail('$(( sem fechar')
+  const expr = cursor.text.slice(start, at).trim()
+  const bad =
+    !ARITH_CHARS.test(expr) || /\$[^A-Za-z_{]/.test(expr) || /(?<![=!<>])=(?!=)/.test(expr)
+  if (bad || /\+\+|--/.test(expr))
+    fail('aritmética aceita só números, $NOME, operadores e comparações, sem atribuição')
+  cursor.i = at + 2
+  return { t: 'arith', expr: expr.replace(/\$\{(\w+)\}/g, '$$$1') }
 }
 
 function parseDollar(cursor: Cursor): Part {
   cursor.i++
   const next = peek(cursor)
   if (next === '(') {
-    if (peek(cursor, 1) === '(') fail('aritmética $(( )) não é aceita')
+    if (peek(cursor, 1) === '(') return parseArith(cursor)
     cursor.i++
     const line = parseLine(cursor, true)
     if (peek(cursor) !== ')') fail('$( sem fechar')
@@ -129,7 +121,7 @@ function parseBare(cursor: Cursor): Part {
   while (
     cursor.i < cursor.text.length &&
     !STOP.has(peek(cursor)) &&
-    !'\'"$\\`#'.includes(peek(cursor))
+    !'\'"$\\`'.includes(peek(cursor))
   )
     cursor.i++
   return { t: 'lit', v: cursor.text.slice(start, cursor.i), bare: true }
@@ -144,7 +136,6 @@ function parseWord(cursor: Cursor): Word {
     else if (ch === '$') parts.push(parseDollar(cursor))
     else if (ch === '\\') fail('\\ fora de aspas não é aceito; use aspas')
     else if (ch === '`') fail('crase não é aceita; use $( )')
-    else if (ch === '#') fail('# (comentário) não é aceito')
     else parts.push(parseBare(cursor))
   }
   return parts
@@ -174,40 +165,82 @@ function parseRedirect(cursor: Cursor): string {
   return (fd ? '2' : '') + op + ' ' + name
 }
 
-function atWordBoundary(cursor: Cursor): boolean {
-  return (
-    cursor.i === 0 || [' ', '\t', '\n', ';', '|', '&'].includes(cursor.text[cursor.i - 1] ?? '')
-  )
-}
-
 function isNumber(word: Word): boolean {
   return word.length === 1 && word[0]?.t === 'lit' && /^\d+$/.test(word[0].v)
 }
 
-function startsRedirect(cursor: Cursor): boolean {
-  const ch = peek(cursor)
-  const fd = ch === '2' && ['>', '&'].includes(peek(cursor, 1)) && atWordBoundary(cursor)
-  return ch === '<' || ch === '>' || fd
+/** Heredoc body text as a double-quoted word: only \\ and \$ escape, a quote is literal. */
+function heredocWord(body: string): Word {
+  let text = ''
+  for (let at = 0; at < body.length; at++) {
+    const ch = body[at] ?? ''
+    const next = body[at + 1] ?? ''
+    if (ch === '\\' && (next === '\\' || next === '$')) {
+      text += ch + next
+      at++
+    } else if (ch === '\\') text += '\\\\'
+    else if (ch === '"') text += '\\"'
+    else text += ch
+  }
+  return parseDouble({ text: '"' + text + '"', i: 0 })
 }
 
-function readWords(cursor: Cursor): { words: Word[]; redirs: string[] } {
-  const words: Word[] = []
-  const redirs: string[] = []
-  for (;;) {
+/** <<< word, or a heredoc whose body is moved out of the text and kept as a quoted string. */
+function readHere(cursor: Cursor): Word {
+  if (cursor.text.startsWith('<<<', cursor.i)) {
+    cursor.i += 3
     skipBlanks(cursor)
-    const ch = peek(cursor)
-    if (!ch || ';|&\n)'.includes(ch)) break
-    if (ch === '(') fail('subshell ( ) não é aceito')
-    if (startsRedirect(cursor)) {
-      redirs.push(parseRedirect(cursor))
-      continue
-    }
+    const word = parseWord(cursor)
+    return word.length ? word : fail('<<< precisa de um texto')
+  }
+  cursor.i += 2
+  if (peek(cursor) === '-') fail('<<- não é aceito; use <<')
+  skipBlanks(cursor)
+  const delimiter = parseWord(cursor)
+  const name = delimiter.map((part) => (part.t === 'lit' ? part.v : '')).join('')
+  if (!name || delimiter.some((part) => part.t !== 'lit')) fail('delimitador de heredoc inválido')
+  const quoted = delimiter.some((part) => !(part.t === 'lit' && part.bare))
+  const newline = cursor.text.indexOf('\n', cursor.i)
+  if (newline < 0) fail('heredoc sem corpo')
+  const lines = cursor.text.slice(newline + 1).split('\n')
+  const end = lines.indexOf(name)
+  if (end < 0) fail('heredoc sem a linha final ' + name)
+  const body = lines.slice(0, end).join('\n')
+  const used = lines.slice(0, end + 1).join('\n').length + (end + 1 < lines.length ? 1 : 0)
+  cursor.text = cursor.text.slice(0, newline + 1) + cursor.text.slice(newline + 1 + used)
+  return quoted ? [{ t: 'lit', v: body, bare: false }] : heredocWord(body)
+}
+
+interface Words {
+  words: Word[]
+  redirs: string[]
+  here?: Word
+}
+
+/** One word, redirect, comment or here-document into `result`; false at the end of the command. */
+function readOne(cursor: Cursor, result: Words): boolean {
+  const ch = peek(cursor)
+  if (!ch || ';|&\n)'.includes(ch)) return false
+  if (ch === '#') skipComment(cursor)
+  else if (ch === '(') fail('subshell ( ) não é aceito')
+  else if (cursor.text.startsWith('<<', cursor.i)) {
+    if (result.here) fail('só um heredoc ou <<< por comando')
+    result.here = readHere(cursor)
+  } else if (startsRedirect(cursor)) result.redirs.push(parseRedirect(cursor))
+  else {
     const word = parseWord(cursor)
     if (isNumber(word) && (peek(cursor) === '<' || peek(cursor) === '>'))
       fail('descritor de arquivo não aceito')
-    words.push(word)
+    result.words.push(word)
   }
-  return { words, redirs }
+  return true
+}
+
+function readWords(cursor: Cursor): Words {
+  const result: Words = { words: [], redirs: [] }
+  do skipBlanks(cursor)
+  while (readOne(cursor, result))
+  return result
 }
 
 function assignment(word: Word): Assign | undefined {
@@ -249,16 +282,73 @@ function headOf(word: Word | undefined): string {
   return word.map((part) => (part.t === 'lit' ? part.v : '')).join('')
 }
 
+const DONE = new Set(['done'])
+const THEN = new Set(['then'])
+const ELSE_FI = new Set(['elif', 'else', 'fi'])
+const FI = new Set(['fi'])
+
+function takeKeyword(cursor: Cursor, word: string): void {
+  skipTrivia(cursor)
+  if (peekWord(cursor) !== word) fail('esperava ' + word)
+  cursor.i += word.length
+}
+
+function parseFor(cursor: Cursor): Compound {
+  takeKeyword(cursor, 'for')
+  skipBlanks(cursor)
+  const name = readName(cursor)
+  takeKeyword(cursor, 'in')
+  const { words, redirs, here } = readWords(cursor)
+  if (redirs.length || here) fail('redirecionamento na lista do for não é aceito')
+  if (peek(cursor) === ';' || peek(cursor) === '\n') cursor.i++
+  takeKeyword(cursor, 'do')
+  const body = parseLine(cursor, true, DONE)
+  takeKeyword(cursor, 'done')
+  return { kind: 'for', name, items: words, body }
+}
+
+function parseIf(cursor: Cursor): Compound {
+  takeKeyword(cursor, 'if')
+  const branches: { cond: Line; body: Line }[] = []
+  let other: Line | undefined
+  for (;;) {
+    const cond = parseLine(cursor, true, THEN)
+    takeKeyword(cursor, 'then')
+    branches.push({ cond, body: parseLine(cursor, true, ELSE_FI) })
+    skipTrivia(cursor)
+    const next = peekWord(cursor)
+    if (next === 'elif') {
+      cursor.i += 4
+      continue
+    }
+    if (next === 'else') {
+      cursor.i += 4
+      other = parseLine(cursor, true, FI)
+    }
+    break
+  }
+  takeKeyword(cursor, 'fi')
+  return { kind: 'if', branches, other }
+}
+
 function parseSimple(cursor: Cursor): Simple {
-  const { words, redirs } = readWords(cursor)
-  if (!words.length && !redirs.length) fail('comando vazio')
+  const keyword = peekWord(cursor)
+  if (keyword === 'for' || keyword === 'if')
+    return {
+      assigns: [],
+      argv: [],
+      redirs: [],
+      compound: keyword === 'for' ? parseFor(cursor) : parseIf(cursor),
+    }
+  const { words, redirs, here } = readWords(cursor)
+  if (!words.length && !redirs.length && !here) fail('comando vazio')
   const { assigns, rest: argv } = leadingAssigns(words)
   const head = headOf(argv[0])
   if (KEYWORDS.has(head))
-    fail(`${head} (estrutura de controle) não é aceito; escreva comandos simples`)
+    fail(`${head} (estrutura de controle) não é aceito; use for, if ou comandos simples`)
   if (head === 'export' && !assigns.length)
-    return { assigns: exportWords(argv.slice(1)), argv: [], redirs }
-  return { assigns, argv, redirs }
+    return { assigns: exportWords(argv.slice(1)), argv: [], redirs, here }
+  return { assigns, argv, redirs, here }
 }
 
 function readOperator(cursor: Cursor): string {
@@ -289,8 +379,8 @@ function joinOperator(cursor: Cursor): string {
   return '&&'
 }
 
-function hasMore(cursor: Cursor): boolean {
-  return peek(cursor) !== '' && peek(cursor) !== ')'
+function hasMore(cursor: Cursor, stops?: ReadonlySet<string>): boolean {
+  return peek(cursor) !== '' && peek(cursor) !== ')' && !stops?.has(peekWord(cursor))
 }
 
 function pushOperator(line: Line, operator: string, next: boolean): void {
@@ -298,112 +388,21 @@ function pushOperator(line: Line, operator: string, next: boolean): void {
   else if (operator !== ';' && operator !== '\n') fail(`falta um comando depois de ${operator}`)
 }
 
-function parseLine(cursor: Cursor, nested: boolean): Line {
+function parseLine(cursor: Cursor, nested: boolean, stops?: ReadonlySet<string>): Line {
   const line: Line = { items: [], ops: [] }
-  skipBlanks(cursor, true)
-  while (hasMore(cursor)) {
+  skipTrivia(cursor)
+  while (hasMore(cursor, stops)) {
     line.items.push(parseSimple(cursor))
     skipBlanks(cursor)
+    if (peek(cursor) === '#') skipComment(cursor)
     const operator = readOperator(cursor)
     if (!operator) break
-    skipBlanks(cursor, true)
-    pushOperator(line, operator, hasMore(cursor))
+    skipTrivia(cursor)
+    pushOperator(line, operator, hasMore(cursor, stops))
   }
   if (!nested && peek(cursor) === ')') fail(') solto')
   if (!line.items.length) fail('comando vazio')
   return line
-}
-
-function escapeDouble(text: string): string {
-  return text.replace(/[\\"$`]/g, (found) => '\\' + found)
-}
-
-/** Single-quote text; an apostrophe becomes "'" so the output parses back to the same word. */
-function single(text: string): string {
-  if (text === '') return "''"
-  return text
-    .split("'")
-    .map((piece) => (piece === '' ? '' : "'" + piece + "'"))
-    .join('"\'"')
-}
-
-function mergeLiterals(word: Word): Word {
-  const merged: Word = []
-  for (const part of word) {
-    const last = merged.at(-1)
-    if (part.t === 'lit' && last?.t === 'lit')
-      merged[merged.length - 1] = { ...last, v: last.v + part.v }
-    else merged.push(part)
-  }
-  return merged
-}
-
-function emitMixed(parts: Word): string {
-  const concat = parts.some((part) => part.t === 'lit' && part.v.includes('!'))
-  return parts
-    .map((part) => {
-      if (part.t === 'lit') return concat ? single(part.v) : escapeDouble(part.v)
-      const inner = part.t === 'var' ? '${' + part.name + '}' : '$(' + emitLine(part.line) + ')'
-      return concat ? '"' + inner + '"' : inner
-    })
-    .join('')
-}
-
-function emitWord(word: Word): string {
-  const parts = mergeLiterals(word)
-  if (parts.every((part) => part.t === 'lit')) {
-    const text = parts.map((part) => (part.t === 'lit' ? part.v : '')).join('')
-    return SAFE_BARE.test(text) ? text : single(text)
-  }
-  const mixed = emitMixed(parts)
-  return parts.some((part) => part.t === 'lit' && part.v.includes('!')) ? mixed : '"' + mixed + '"'
-}
-
-function emitAssign(item: Assign): string {
-  const body = item.value ? item.name + '=' + emitWord(item.value) : item.name
-  return item.exported ? 'export ' + body : body
-}
-
-const PROGRAM = /^[a-z][a-z0-9_-]*$/
-
-/** Command names are bare only when plain and not a reserved word; everything else is quoted. */
-function emitProgram(word: Word): string {
-  const name = word.map((part) => (part.t === 'lit' ? part.v : '')).join('')
-  return PROGRAM.test(name) && !KEYWORDS.has(name) ? name : single(name)
-}
-
-function emitSimple(item: Simple): string {
-  const exported =
-    item.assigns.length > 0 && item.argv.length === 0 && item.assigns.every((a) => a.exported)
-  if (exported && item.assigns.length > 0)
-    return 'export ' + item.assigns.map((a) => emitAssign({ ...a, exported: false })).join(' ')
-  const [program, ...rest] = item.argv
-  const words = program ? [emitProgram(program), ...rest.map(emitWord)] : []
-  return [...item.assigns.map(emitAssign), ...words, ...item.redirs].join(' ')
-}
-
-function emitLine(line: Line): string {
-  let text = ''
-  line.items.forEach((item, index) => {
-    const op = line.ops[index - 1]
-    text +=
-      (index === 0 ? '' : op === '\n' ? '\n' : op === ';' ? '; ' : ` ${op} `) + emitSimple(item)
-  })
-  return text
-}
-
-function wordsOf(item: Simple): Word[] {
-  return [...item.argv, ...item.assigns.flatMap((a) => (a.value ? [a.value] : []))]
-}
-
-/** Every variable name a command assigns or exports, including inside $( ) substitutions. */
-function assignedNames(line: Line): string[] {
-  return line.items.flatMap((item) => [
-    ...item.assigns.map((a) => a.name),
-    ...wordsOf(item)
-      .flat()
-      .flatMap((part) => (part.t === 'sub' ? assignedNames(part.line) : [])),
-  ])
 }
 
 export interface Canonical {
@@ -424,7 +423,7 @@ function located(message: string, cursor: Cursor): string {
 }
 
 /** Parse a command; return its canonical text, or the reasons it is outside the grammar. */
-export function canonicalCommand(command: string, allowAssign: boolean): Canonical {
+export function canonicalCommand(command: string): Canonical {
   const clean = command.replace(/\\\r?\n/g, '')
   const bad = FORBIDDEN_CHAR.exec(clean)
   if (bad || clean.includes('\r'))
@@ -436,14 +435,10 @@ export function canonicalCommand(command: string, allowAssign: boolean): Canonic
   const cursor: Cursor = { text: clean, i: 0 }
   try {
     const line = parseLine(cursor, false)
-    const assigned = assignedNames(line)
-    if (assigned.length && !allowAssign)
-      return {
-        text: '',
-        problems: [`atribuição de ${assigned[0]} só é permitida em preparacao.variaveis`],
-        assigned,
-      }
-    return { text: emitLine(line), problems: [], assigned, line }
+    skipTrivia(cursor)
+    if (cursor.i < cursor.text.length) fail('texto inesperado depois do comando')
+    capRedirects(line)
+    return { text: emitLine(line), problems: [], assigned: assignedNames(line), line }
   } catch (error) {
     if (!(error instanceof GrammarError)) throw error
     return { text: '', problems: [located(error.message, cursor)], assigned: [] }

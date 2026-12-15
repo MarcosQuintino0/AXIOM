@@ -1,3 +1,5 @@
+import { maskSecrets } from '../mask.js'
+
 export interface ClassText {
   key: string
   matches: readonly number[]
@@ -122,6 +124,7 @@ export function classFor(cwes: readonly string[], title: string): ClassText {
 }
 
 const LONG_RESULT = 120
+const MARKER_MAX = 120
 const QUOTED = /«([^»]{3,60})»|`([^`]{3,60})`|"([^"]{3,60})"/
 
 /** The marker a reader looks for: the written one, or the first quoted text of a long result. */
@@ -129,10 +132,13 @@ export function resultMarker(step: {
   procure?: string | undefined
   resultado_esperado: string
 }): string {
-  if (step.procure) return step.procure
-  if (step.resultado_esperado.length < LONG_RESULT) return ''
+  const written = step.procure ?? ''
   const found = QUOTED.exec(step.resultado_esperado)
-  return found?.[1] ?? found?.[2] ?? found?.[3] ?? ''
+  const derived =
+    step.resultado_esperado.length < LONG_RESULT
+      ? ''
+      : (found?.[1] ?? found?.[2] ?? found?.[3] ?? '')
+  return maskSecrets(written || derived).slice(0, MARKER_MAX)
 }
 
 /** Restoration value for proofs whose change does not affect later ones: reset once at the end. */

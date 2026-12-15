@@ -14,6 +14,7 @@ import { fillFindings } from '../../src/modules/security/report/defaults.js'
 import { esc } from '../../src/modules/security/report/html.js'
 import { renderReport } from '../../src/modules/security/report/render.js'
 import { baseMission, NOW } from '../support/security-fixtures.js'
+import { reportNotes } from '../support/security-proofs.js'
 
 const XSS = '<script>alert(1)</script>'
 
@@ -164,7 +165,7 @@ test('variables, scripts and request targets are validated; payload URLs are all
     poc['passos'] = [{ comando: command, esperado: 'x' }]
     poc['restauracao'] = 'curl -s -X DELETE $BASE/a/1'
     Object.assign(poc, extra)
-    return pocProblems(complete(input), mission)
+    return reportNotes(complete(input), mission).split(' | ').filter(Boolean)
   }
   assert.deepEqual(withStep('curl -s $BASE/orders/2 -H "Authorization: Bearer $TOKEN_A"'), [])
   assert.deepEqual(
@@ -175,12 +176,9 @@ test('variables, scripts and request targets are validated; payload URLs are all
   )
   assert.match(withStep('curl -s $BASE/x?t=$SENHA')[0] ?? '', /SENHA/)
   assert.match(withStep('curl -s http://evil.test/x')[0] ?? '', /fora do escopo/)
-  assert.match(withStep('node ./corrida.mjs')[0] ?? '', /qa-calc\.mjs/)
+  assert.match(withStep('node ./corrida.mjs')[0] ?? '', /declare/)
   assert.deepEqual(withStep('echo a | node qa-calc.mjs sha256'), [])
-  assert.match(
-    withStep('T=$(curl -s $BASE/login); curl -s $BASE/me -H "X: $T"')[0] ?? '',
-    /preparacao\.variaveis/,
-  )
+  assert.deepEqual(withStep('T=$(curl -s $BASE/login); curl -s $BASE/me -H "X: $T"'), [])
 })
 
 test('CVSS scores are computed and a contradicting severity needs a reason', () => {
