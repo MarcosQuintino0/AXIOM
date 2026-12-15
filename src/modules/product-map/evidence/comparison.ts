@@ -1,0 +1,115 @@
+import { isDeepStrictEqual } from 'node:util'
+
+import type {
+  AssertionOutcome,
+  ExperimentPlan,
+  ExperimentResult,
+} from '../../../contracts/planning.js'
+import { savedReference } from '../../../contracts/saved-reference.js'
+import { isRecord } from '../../../core/shared/assertions.js'
+import { digest } from '../../../core/shared/hash.js'
+import { assertionComparator, liveReference, savedValue } from '../../../tools/browser-values.js'
+import { checksBehavior } from '../../planning.js'
+
+function orderedObservations(result: ExperimentResult) {
+  let previous = 0
+  for (const { step } of result.observations ?? []) {
+    if (step <= previous || (result.error && step >= result.error.step)) return false
+    previous = step
+  }
+  return true
+}
+
+function capturesBefore(plan: ExperimentPlan, result: ExperimentResult, step: number) {
+  const captures = new Map<string, unknown>()
+  for (const observation of result.observations ?? []) {
+    if (observation.step >= step) break
+    const name = plan.steps[observation.step - 1]?.saveAs
+    if (typeof name === 'string' && name === observation.saveAs)
+      captures.set(name, observation.value)
+  }
+  return captures
+}
+
+function comparisonDetails(result: ExperimentResult, index: number, outcome: AssertionOutcome) {
+  const details: unknown =
+    outcome === 'passed'
+      ? result.observations?.find(({ step }) => step === index)?.value
+      : result.error
+  return isRecord(details) && Object.hasOwn(details, 'actual') && Object.hasOwn(details, 'expected')
+    ? details
+    : undefined
+}
+
+/** Require a product comparison against a literal expectation fixed in the plan. */
+export function hasBehavioralComparison(plan: ExperimentPlan, index: number) {
+  const step = plan.steps[index - 1]
+  return (
+    !!step &&
+    checksBehavior(plan, index) &&
+    !!assertionComparator(step.operator) &&
+    !savedReference(step.expected) &&
+    !((step.operator === 'contains' || step.operator === 'notContains') && step.expected === '')
+  )
+}
+
+function comparisonMatches(
+  plan: ExperimentPlan,
+  result: ExperimentResult,
+  index: number,
+  outcome: AssertionOutcome,
+) {
+  const step = plan.steps[index - 1]
+  if (step?.action !== 'assert') return false
+  const details = comparisonDetails(result, index, outcome)
+  const compare = assertionComparator(step.operator)
+  if (!details || !compare || step.operator !== details.operator) return false
+  const { actual, expected } = step
+  try {
+    const saved = capturesBefore(plan, result, index)
+    return (
+      isDeepStrictEqual(savedValue(expected, saved), details.expected) &&
+      (liveReference(actual) || isDeepStrictEqual(savedValue(actual, saved), details.actual)) &&
+      compare(details.actual, details.expected) === (outcome === 'passed')
+    )
+  } catch {
+    return false
+  }
+}
+function validFailure(
+  plan: ExperimentPlan,
+  result: ExperimentResult,
+  failureKey: string | undefined,
+) {
+  const error = result.error
+  return (
+    error?.action === 'assert' &&
+    digest(JSON.stringify([plan.steps.slice(0, error.step), error.actual, error.expected])) ===
+      failureKey &&
+    comparisonMatches(plan, result, error.step, 'failed')
+  )
+}
+
+/** Require a recorded comparison that recomputes to the same outcome under the sealed plan. */
+export function hasComparisonProof(
+  { plan, result }: { plan: ExperimentPlan; result: ExperimentResult },
+  step: number,
+  outcome: AssertionOutcome,
+  failureKey: string | undefined,
+) {
+  if (!orderedObservations(result)) return false
+  if (result.status === 'failed') {
+    return (
+      validFailure(plan, result, failureKey) &&
+      (outcome === 'failed'
+        ? result.error?.step === step
+        : comparisonMatches(plan, result, step, 'passed'))
+    )
+  }
+  return (
+    result.status === 'passed' &&
+    !result.error &&
+    outcome === 'passed' &&
+    comparisonMatches(plan, result, step, 'passed')
+  )
+}

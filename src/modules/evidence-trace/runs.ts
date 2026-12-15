@@ -1,4 +1,3 @@
-import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 
 import { safeLabel } from '../../context/safety.js'
@@ -8,18 +7,13 @@ import type {
   RiskEvidence,
   RunRecord,
 } from '../../contracts/planning.js'
-import { checkOutput } from '../../core/persistence/artifacts.js'
 import { verified } from '../../core/persistence/evidence.js'
-import {
-  arrayOf,
-  hasErrorCode,
-  isRecord,
-  requireThat as check,
-} from '../../core/shared/assertions.js'
+import { arrayOf, hasErrorCode, requireThat as check } from '../../core/shared/assertions.js'
 import type { RunContext } from '../../core/types.js'
 import { failureAt, sameFailure } from '../lifecycle/evidence.js'
 import { collectRiskEvidence } from '../planning.js'
-import { type ArtifactPair, declarations, label, step, type TraceStep } from './contract.js'
+import { checkRunArtifact, validateRecordedPlan, validateRecordedResult } from './artifacts.js'
+import { type ArtifactPair, label, step, type TraceStep } from './contract.js'
 
 export interface RunProof {
   record: ArtifactPair
@@ -29,61 +23,17 @@ export interface RunProof {
 }
 
 function loadPlan(dir: string, run: RunRecord) {
-  checkOutput(join(dir, run.id), true)
-  checkOutput(join(dir, run.id, 'plan.json'))
+  checkRunArtifact(dir, run.id, 'plan')
   const plan = verified(dir, run, 'plan')
-  check(
-    isRecord(plan) && Array.isArray(plan.steps) && plan.steps.length === run.steps && run.steps > 0,
-    'Invalid plan',
-  )
-  check(
-    plan.steps.every((entry) => isRecord(entry) && label(entry.action)),
-    'Invalid step',
-  )
-  const risks = declarations(plan.risks ?? [])
-  check(
-    risks && isDeepStrictEqual([...new Set(risks)], run.risks ?? []),
-    'Inconsistent risk assignment',
-  )
-  check(isDeepStrictEqual(plan.riskChecks, run.riskChecks), 'Inconsistent assertion links')
-  const probeLink = ({ risk, step }: { risk: string; step: number }) => ({ risk, step })
-  check(
-    isDeepStrictEqual((plan.probes ?? []).map(probeLink), (run.probes ?? []).map(probeLink)),
-    'Inconsistent flow links',
-  )
-  return { plan, risks }
-}
-
-function technicalStage(result: ExperimentResult, size: number) {
-  if (result.status !== 'error' || !isRecord(result.error)) return false
-  const { step, action } = result.error
-  return (
-    (step === 0 && (action === 'open' || action === 'setup')) ||
-    (step === size + 1 && action === 'final-snapshot')
-  )
+  return { plan, risks: validateRecordedPlan(plan, run) }
 }
 
 function loadResult(dir: string, run: RunRecord, plan: ExperimentPlan) {
-  checkOutput(join(dir, run.id, 'result.json'))
+  checkRunArtifact(dir, run.id, 'result')
   const result = verified(dir, run, 'result')
-  check(isRecord(result) && result.status === run.status, 'Invalid status')
-  const reached = (entry: unknown) =>
-    isRecord(entry) &&
-    typeof entry.step === 'number' &&
-    Number.isSafeInteger(entry.step) &&
-    !!label(entry.action) &&
-    plan.steps[entry.step - 1]?.action === entry.action
-  check(
-    Array.isArray(result.observations ?? []) && result.observations?.every(reached) !== false,
-    'Invalid observations',
-  )
-  check(
-    !result.error || reached(result.error) || technicalStage(result, plan.steps.length),
-    'Invalid error',
-  )
+  validateRecordedResult(result, plan, run)
   return result
 }
-
 function replayMatches(run: RunRecord, proof: RunProof, prior: Map<string, RunProof>) {
   if (!run.replayOf) return true
   const original = prior.get(run.replayOf)

@@ -4,4 +4,5 @@ Para cada EXP-NNNN, registre versões, pares concluídos, metas, defeitos distin
 
 O diretório é específico das avaliações. A pasta results de uma execução local continua ignorada.
 
+- [15/12/2026 · Mapa de cobertura por produto](mapa-cobertura.md)
 - [14/12/2026 · Comparações e decisão de congelamento](../results/investigacao-20261214.md)
