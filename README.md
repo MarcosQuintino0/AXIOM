@@ -1,5 +1,7 @@
 # QA Intelligence
 
+**[Mapa de funcionalidades](#mapa-de-funcionalidades)** · Execute `npm run funcionalidades` e abra `artifacts/observatory/funcionalidades.html` para escolher uma tarefa e acompanhar o que cada skill entrega.
+
 [Painel de qualidade](docs/engenharia/observatorio.md) · Execute `npm run dashboard` e abra `artifacts/dashboard/index.html` para consultar as skills, a evolução, o mapa e as verificações locais.
 
 **V0.0.1** na main · [Ciclo de investigação](docs/plataforma.md) · [Equipe e central de qualidade](docs/equipe.md)
@@ -10,6 +12,7 @@ Por exemplo, ao cancelar uma reserva, o cliente consegue usar de novo todo o sal
 
 | Quero | Por onde começar |
 |---|---|
+| Ver cobertura por módulo, tela, operação e teste | [Mapa de cobertura](docs/mapa-cobertura.md) |
 | Preparar uma missão e restaurar os dados entre testes | [Guia do laboratório](docs/laboratorio.md) |
 | Escolher o que testar e qual efeito verificar | [Categorias de defeitos funcionais](docs/defeitos-funcionais.md) |
 | Testar a segurança em um alvo autorizado | [Módulo de segurança](docs/seguranca/modulo.md), [regras de engajamento](docs/seguranca/escopo.md) e [laboratório Aurora](docs/seguranca/laboratorio.md) |
@@ -26,6 +29,49 @@ Por exemplo, ao cancelar uma reserva, o cliente consegue usar de novo todo o sal
 | Ver evolução, perfis e testes das skills | [Painel offline](docs/engenharia/observatorio.md) e [programa de excelência](docs/planos-futuros/excelencia.md) com [balanço de resultados](docs/planos-futuros/balanco.md) |
 | Avaliar uma skill ou interpretar as verificações do projeto | [qa-avaliar-skill](skills/qa-avaliar-skill/SKILL.md), [qa-qualidade](skills/qa-qualidade/SKILL.md) e [qa-arquitetura](skills/qa-arquitetura/SKILL.md) |
 | Consultar entregas e prioridades | [Mudanças](CHANGELOG.md) e [roadmap](ROADMAP.md) |
+
+## Mapa de funcionalidades
+
+Com Node 24 e `npm ci`, execute `npm run funcionalidades`. O arquivo
+`artifacts/observatory/funcionalidades.html` abre offline em um navegador
+moderno, inclusive no celular, sem servidor nem JavaScript. Para abrir pelo
+Remote, baixe o HTML e use o navegador se a prévia não permitir navegar por
+links internos. O [mapa de cobertura](docs/mapa-cobertura.md) de um produto
+é gerado separadamente.
+
+- **Árvore** organiza as funções por tarefa. Abra uma delas para consultar
+  o exemplo fictício, a skill responsável e suas ferramentas.
+- **Jornadas** acompanha o caminho do bug à regressão, da mudança ao teste
+  ou da lacuna à evidência. Abra uma etapa ou siga o desvio indicado.
+- **Conexões** mostra uma função por vez. Abra uma ferramenta para ver as
+  outras skills que a declaram. As trocas de evidência citam o guia de origem.
+  Os caminhos sugeridos dependem da jornada ou do pedido fictício indicado.
+- **Como o agente pensa** compara dois pareceres fictícios pelos critérios
+  de revisão. Os exemplos ilustram decisões observáveis e não usam dados de sessões.
+
+Use Tab e Enter ou toque nos links. Voltar no navegador recupera a tela
+anterior. Para conferir uma cópia local sem substituí-la, execute
+`npm run funcionalidades -- --check`. Se ela estiver desatualizada, gere-a
+novamente. O código no topo identifica os dados exibidos. A verificação
+compara o arquivo inteiro, inclusive a apresentação.
+
+### Como manter o mapa
+
+Atualize os contratos em `skills/*/contracts/capabilities.json`, os casos
+públicos em `evals/skills/*/cases.json` e o [catálogo](docs/engenharia/ferramentas.md)
+quando alterar as respectivas capacidades. O gerador recalcula contagens,
+vínculos e destinos. Uma skill nova aparece em **Outras tarefas** até receber
+um título curto e uma área em [model.ts](scripts/observatory/features/model.ts).
+Ao remover ou renomear uma skill, atualize os exemplos, os rótulos, os guias
+das trocas e as [jornadas](scripts/observatory/features/journeys.ts) que a citam.
+Referências órfãs ou fontes exigidas ausentes interrompem a geração.
+
+Revise o significado das etapas e dos [pareceres](scripts/observatory/features/decisions.ts)
+ao mudar uma regra. Os testes verificam referências e exemplos, mas a revisão
+humana ainda precisa conferir se o texto representa a regra atual.
+`npm run check` exercita a geração e a navegação. O trabalho Skills da CI
+também gera o HTML com `npm run skills:dashboard` e o inclui no artefato
+`qa-observatory` do PR.
 
 ## Permissões das skills
 

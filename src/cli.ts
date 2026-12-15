@@ -39,15 +39,22 @@ export function main<Command extends keyof KnownResults>(
 ): Promise<KnownResults[Command]>
 /** Dispatch a command with the caller's expected result shape. */
 export function main<T = unknown>(root: string, args: string[]): Promise<T>
-export async function main(root: string, args: string[]): Promise<unknown> {
-  const [command = 'help', argument, detail] = args
+export async function main(
+  root: string,
+  [command = 'help', ...parameters]: string[],
+): Promise<unknown> {
+  const [argument, detail] = parameters
+  if (command === 'product-map') {
+    const { productMapCommand } = await import('./modules/product-map/index.js')
+    return productMapCommand(root, parameters)
+  }
   if (!command || command === 'help') return help()
   if (command === '--version') return version()
   if (command === 'skill') return skill()
   if (command === 'actions') return actionDocumentation(argument)
   if (command === 'center') return centerCommand(root, argument)
   if (command === 'seguranca')
-    return (await import('./cli/security.js')).securityCommand(args.slice(1), root)
+    return (await import('./cli/security.js')).securityCommand(parameters, root)
   return runWorkspaceCommand(root, command, argument, detail)
 }
 

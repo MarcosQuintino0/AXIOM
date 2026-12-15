@@ -6,7 +6,11 @@ export const usage: Readonly<Record<string, readonly [string, string]>> = {
   skill: ['', 'Exibe as instruções de qa-investigar.'],
   seguranca: [
     'ETAPA --missao missao.json',
-    'Teste de segurança defensivo: validar, mapa, varrer, triagem e relatorio.',
+    'Teste de segurança defensivo: validar, mapa, varrer, triagem, rajada e relatorio.',
+  ],
+  'product-map': [
+    'modo arquivo.json [origem=pasta ...]',
+    'Gera inventário, mapa HTML ou PDF de cobertura de frontend e backend.',
   ],
   center: ['seleção.json', 'Reúne sessões em um painel. Use a pasta pai como raiz.'],
   orient: ['', 'Mostra o roteiro inicial e a missão validada.'],
