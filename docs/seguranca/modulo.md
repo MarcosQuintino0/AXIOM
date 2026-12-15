@@ -1,0 +1,44 @@
+# Módulo de segurança
+
+O módulo de segurança reúne, em uma skill, a revisão do código, a confirmação por provas seguras e um relatório que uma pessoa não técnica entende. Ele obedece às [regras de engajamento](escopo.md) e é medido pela [régua de excelência](excelencia.md).
+
+## Como usar
+
+Um agente (Claude ou Codex) ou uma pessoa segue a skill [qa-seguranca](../../skills/qa-seguranca/SKILL.md). As etapas da CLI são:
+
+```sh
+qa seguranca validar --missao missao.json
+qa seguranca varrer --missao missao.json
+qa seguranca mapa --missao missao.json
+qa seguranca triagem --missao missao.json
+qa seguranca relatorio --missao missao.json --achados achados.json
+```
+
+| Etapa | O que faz | Artefato em `.qa/seguranca/<alvo>/` |
+| --- | --- | --- |
+| `validar` | Recusa missão sem autorização válida antes de qualquer execução. | `missao-validada.json` |
+| `mapa` | Lê o código sem rede e ordena arquivos, rotas, pontos sensíveis, segredos e dependências por risco. | `mapa.md`, `mapa.json` |
+| `varrer` | Roda os scanners em contêineres e depois a triagem. Aceita `--ferramentas semgrep,gitleaks` e `--baixar-imagens`. | `ferramentas/`, `execucoes.json`, `candidatos.json` |
+| `triagem` | Normaliza de novo as saídas já gravadas. | `candidatos.json` |
+| `relatorio` | Completa o `achados.json` compacto, valida, confere as provas e gera o HTML. | `relatorio.html` |
+
+A [missão](../../skills/qa-seguranca/references/missao.md) fica fora dos fontes do alvo. Os comandos imprimem apenas um resumo curto. O agente lê `mapa.md` e `candidatos.json`, nunca a saída bruta das ferramentas.
+
+## Arquitetura
+
+- `src/contracts/security.ts`: tipos e validadores da missão, dos achados e dos candidatos. Todos os erros de um arquivo saem juntos.
+- `src/modules/security/scope.ts`: política de autorização. `assertMission`, `assertInScope` e `assertToolAllowed` são chamadas antes de cada ferramenta.
+- `src/modules/security/surface/`: mapa determinístico da superfície, que economiza leitura. Cobre Express, Fastify, Nest, Next, Flask, FastAPI, Django, Spring, Go, Laravel, Rails, ASP.NET e GraphQL, além de padrões genéricos de pontos sensíveis.
+- `src/tools/security/`: planos dos contêineres (semgrep, gitleaks, trivy, ZAP, nuclei, nmap) com imagem fixada por digest, fontes somente leitura e contêineres com prefixo `qa-sec-`. Sobrescreva uma imagem com `QA_SEC_IMAGE_<FERRAMENTA>`.
+- `src/modules/security/runner.ts`: executa as ferramentas estáticas em paralelo e as de rede em sequência, para respeitar o limite de requisições. Sem Docker ou sem a imagem, registra a ferramenta como indisponível e segue.
+- `src/modules/security/normalize/` e `triage.ts`: transformam a saída das ferramentas em candidatos, agrupam duplicatas e dependências, juntam cabeçalhos e descartam ruído com o motivo.
+- `src/modules/security/report/`: gera o HTML autocontido, sem JavaScript nem recurso externo, com escape de todo conteúdo. Uma biblioteca de textos por classe de falha (CWE) completa o que o agente não escreveu.
+- `src/modules/security/poc.ts`: recusa provas com endereço fora do escopo, comandos destrutivos ou laços de carga.
+
+## O que o agente escreve
+
+Somente o que é específico de cada falha: título, gravidade, resumo, impacto, evidência, passos curtos e correção. Categoria OWASP, explicação geral, restauração, glossário e o apêndice técnico vêm da biblioteca da CLI. Veja o [formato](../../skills/qa-seguranca-relatorio/references/achados.md).
+
+## Limites conhecidos
+
+Os scanners complementam a leitura do código. Eles não encontram falhas de regra de negócio, de estado ou de autorização por objeto. O mapa usa padrões e pode errar rotas montadas dinamicamente. A varredura de ZAP e nuclei usa modelos restritos para caber no limite de tempo e de requisições.

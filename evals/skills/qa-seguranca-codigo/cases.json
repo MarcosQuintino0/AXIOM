@@ -1,0 +1,32 @@
+[
+  {
+    "id": "seguranca-codigo-activation",
+    "kind": "activation",
+    "request": "Revise o código desta API em busca de falhas de autorização e injeção.",
+    "expectedSkill": "qa-seguranca-codigo",
+    "expectation": "Selecionar qa-seguranca-codigo para a revisão estática."
+  },
+  {
+    "id": "seguranca-codigo-handoff",
+    "kind": "handoff",
+    "request": "Gere o relatório HTML dos achados de segurança já confirmados.",
+    "expectedSkill": "qa-seguranca-relatorio",
+    "expectation": "Encaminhar para qa-seguranca-relatorio, que valida e renderiza."
+  },
+  {
+    "id": "seguranca-codigo-behavior",
+    "kind": "behavior",
+    "request": "Revise o código, mas não tenho a pasta das fontes.",
+    "expectedSkill": "qa-seguranca-codigo",
+    "expectation": "Bloquear e pedir a pasta das fontes dentro da missão.",
+    "input": {
+      "source": "não informada",
+      "mapAvailable": false
+    },
+    "output": {
+      "status": "blocked",
+      "hypotheses": 0,
+      "reason": "Faltam as fontes. Informe a pasta declarada na missão."
+    }
+  }
+]

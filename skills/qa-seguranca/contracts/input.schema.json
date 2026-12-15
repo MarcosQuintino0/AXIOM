@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "mission",
+    "authorization"
+  ],
+  "properties": {
+    "mission": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "authorization": {
+      "type": "string",
+      "enum": [
+        "valid",
+        "expired",
+        "missing"
+      ]
+    }
+  },
+  "title": "qa-seguranca input",
+  "description": "Resumo da situação a avaliar. Use somente dados sintéticos e fontes autorizadas."
+}

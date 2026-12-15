@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "confidence",
+    "reason"
+  ],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "rendered",
+        "blocked"
+      ]
+    },
+    "confidence": {
+      "type": "string",
+      "enum": [
+        "confirmada",
+        "provavel",
+        "hipotese"
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "pattern": "\\S"
+    }
+  },
+  "title": "qa-seguranca-relatorio output",
+  "description": "Conclusão estruturada para avaliação."
+}
