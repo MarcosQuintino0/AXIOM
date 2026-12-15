@@ -1,5 +1,9 @@
 # Observatório das skills
 
+Para escolher uma tarefa, abra o [mapa de funcionalidades](../../README.md#mapa-de-funcionalidades).
+O comando `npm run skills:dashboard` gera também `artifacts/observatory/funcionalidades.html`.
+As jornadas e os pareceres são ilustrativos e independem do histórico de medições.
+
 ## Painel completo
 
 Com Node 24, `npm ci` e [Chromium instalado](padroes.md), execute
