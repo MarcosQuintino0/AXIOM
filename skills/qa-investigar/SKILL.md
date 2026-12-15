@@ -5,7 +5,7 @@ description: Investigar defeitos funcionais por demanda, alteração de código,
 
 # Investigação funcional
 
-Investigue regras de negócio e regressões com dados sintéticos no [laboratório local autorizado](../../docs/laboratorio.md). Use as [categorias de defeitos funcionais](../../docs/defeitos-funcionais.md) para levantar hipóteses pertinentes à missão. Produção, testes de invasão e pesquisa de vulnerabilidades de segurança ficam fora do escopo.
+Investigue regras de negócio e regressões com dados sintéticos no [laboratório local autorizado](../../docs/laboratorio.md). Use as [categorias de defeitos funcionais](../../docs/defeitos-funcionais.md) para levantar hipóteses pertinentes à missão. Produção, testes de invasão e pesquisa de vulnerabilidades de segurança ficam fora desta skill. Uma missão de segurança segue a seção própria da [política do projeto](../../AGENTS.md).
 
 **Limites de QA.** Frontend e backend são somente leitura. Nunca crie, edite, mova ou exclua arquivos do produto, nem temporariamente, por scripts, ferramentas ou subagentes. Descreva a correção no relatório. Grave artefatos apenas no espaço de QA autorizado, separado dos fontes. Repasse estes limites a cada subagente.
 

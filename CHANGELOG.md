@@ -4,6 +4,8 @@
 
 - O [mapa de cobertura por produto](docs/mapa-cobertura.md) separa frontend e backend, mostra lacunas por módulo e diferencia automação de resultado da execução.
 
+- Os testes de segurança defensivos passam a fazer parte do escopo, limitados pelas [regras de engajamento](docs/seguranca/escopo.md). O [laboratório Aurora](docs/seguranca/laboratorio.md) oferece uma loja com várias empresas e falhas plantadas, no nível 8 de dificuldade, para desenvolver e avaliar o módulo de segurança. O gabarito fica fora do repositório.
+
 - A [referência da investigação](evals/results/investigacao-20261214.md) fica congelada. A skill confere o plano e o saldo com `preflight`, verifica exclusões com `notContains` e identifica recusas em lotes independentes.
 
 - A retomada rejeita registros de consumo inválidos antes de calcular o orçamento. O build recria a distribuição local.
