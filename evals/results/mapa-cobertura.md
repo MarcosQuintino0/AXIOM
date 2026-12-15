@@ -6,7 +6,7 @@ Em 15/12/2026, a projeção local acertou as decisões de cobertura e de execuç
 
 O [protocolo](../experiments/EXP-0001.md) mede a fidelidade da projeção sobre critérios conhecidos. A referência `82fa03fb355bad4d78a40104092c1a88003c3de9` tem cobertura por missão, sem o mapa de produto. Não há percentual de melhoria comparável. A investigação de defeitos permaneceu congelada.
 
-A candidata final tem SHA-256 `082ef9131f4e2920c6722ecf47417a387dc402b115d6f3b36cf5b583506d9410`. Para identificar o recorte local sem commit, ordenar os caminhos relativos a `src` com barras comuns e extensões `.ts`, `.mjs` e `.css`. Para cada arquivo, alimentar SHA-256 com o caminho, um byte nulo, o texto UTF-8 sem retornos de carro e outro byte nulo. Os testes e exemplos ficam fora do identificador. O ensaio usou Windows, Node 24.11.1, Chromium e arquivos sintéticos em área separada. Os gabaritos e avaliadores foram fixados antes do uso de cada executável.
+A candidata congelada para a confirmação tem SHA-256 `082ef9131f4e2920c6722ecf47417a387dc402b115d6f3b36cf5b583506d9410`. Para identificar o recorte local sem commit, ordenar os caminhos relativos a `src` com barras comuns e extensões `.ts`, `.mjs` e `.css`. Para cada arquivo, alimentar SHA-256 com o caminho, um byte nulo, o texto UTF-8 sem retornos de carro e outro byte nulo. Os testes e exemplos ficam fora do identificador. O ensaio usou Windows, Node 24.11.1, Chromium e arquivos sintéticos em área separada. Os gabaritos e avaliadores foram fixados antes do uso de cada executável.
 
 ## Primeira reserva
 
@@ -75,3 +75,9 @@ As entradas cegas permaneceram isoladas do repositório e não fazem parte da su
 Conferimos os 206 arquivos de JavaScript e CSS compilados contra a cópia congelada. Todos eram idênticos. No exemplo incluído no projeto, `scan` e `render` do rascunho produziram o mesmo relatório, com duas pendências e nenhuma base. O catálogo de exemplo já revisado produziu 2/4 no frontend e 3/4 no backend, com uma falha por camada.
 
 O [guia de uso](../../docs/mapa-cobertura.md) descreve os comandos e as condições de crédito. Não há autorização implícita para acessar um produto, publicar dados nem promover uma versão.
+
+## Revisão de integração
+
+Os resultados acima identificam o executável congelado do ensaio, anterior aos ajustes de integração. Na revisão de `c7ea44a`, dois testes de regressão falharam antes da correção. A ponte de missões aceitava uma tentativa de guardar o resultado de uma tecla pressionada e recusava a busca por um elemento vazio em uma lista. A correção consulta as ações aceitas pelo executor e diferencia listas de texto a partir da observação gravada. Os 20 testes do adaptador passaram. As decisões dos catálogos externos, avaliadas na reserva, não mudaram. Não se atribui a avaliação cega à nova revisão da ponte.
+
+A primeira CI do Windows indicou divergência de fim de linha nos exemplos HTML e Markdown. O checkout desses exemplos passou a usar LF. Na base de investigação, acrescentamos testes para limites e reservas de tokens. A detecção de mutações em `src/core/policy.ts` passou de 71/93 na primeira CI para 92/93 no ensaio local, sem alterar o código da política nem as metas de qualidade.

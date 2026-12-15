@@ -469,6 +469,43 @@ test('old missions still run and incomplete delivery declarations never receive 
   )
 })
 
+test('actions that cannot save observations never support an automatic binding', async (t) => {
+  const { root, run } = await fixture(t)
+  const press = { action: 'press', target: '#confirm', key: 'Enter', saveAs: 'cart' }
+  const { scope, binding } = await run([press, checksTotal], [2], {
+    status: 'error',
+    observations: [],
+    error: { action: 'press', step: 1, message: 'This action produces no value to save' },
+  })
+  const result = readSessionEvidence(root, scope, [binding])
+  assert.deepEqual(result.supportedBindings, [])
+  assert.deepEqual(result.rejectedBindings, [binding.id])
+  assert.equal(result.observations[0]?.checked, false)
+})
+
+test('checking for an empty member of a saved array can discriminate product values', async (t) => {
+  const { root, run } = await fixture(t)
+  for (const operator of ['contains', 'notContains']) {
+    const actual = operator === 'contains' ? ['A', ''] : ['A', 'B']
+    const step = {
+      ...checksTotal,
+      actual: { ref: 'cart', path: ['body', 'items'] },
+      operator,
+      expected: '',
+    }
+    const { scope, binding } = await run([capture, step], [2], {
+      status: 'passed',
+      observations: [
+        captured({ body: { items: actual } }),
+        { action: 'assert', step: 2, value: { operator, actual, expected: '' } },
+      ],
+    })
+    const result = readSessionEvidence(root, scope, [binding])
+    assert.deepEqual(result.supportedBindings, [binding.id])
+    assert.equal(result.observations[0]?.checked, true)
+  }
+})
+
 test('an empty substring comparison does not support automation credit', async (t) => {
   const { root, run } = await fixture(t)
   const step = { ...checksTotal, operator: 'contains', expected: '' }
