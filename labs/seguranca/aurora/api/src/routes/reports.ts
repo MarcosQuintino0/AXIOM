@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { one, query } from '../db.js';
 import { HttpError, parse, requireUuid, wrap } from '../lib/errors.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { REVENUE_STATUSES } from '../services/orders.js';
 
 export const reportsRouter = Router();
 export const labelsRouter = Router();
@@ -25,8 +26,8 @@ reportsRouter.get('/summary', wrap(async (req, res) => {
   const tenantId = req.auth!.tenantId;
   const sales = await one<{ revenue: string; orders: string }>(
     `SELECT COALESCE(sum(total_cents), 0) AS revenue, count(*) AS orders FROM orders
-     WHERE tenant_id = $1 AND status IN ('paid','fulfilled','delivered','partially_refunded')`,
-    [tenantId],
+     WHERE tenant_id = $1 AND status = ANY($2::text[])`,
+    [tenantId, REVENUE_STATUSES],
   );
   const open = await one<{ n: string }>("SELECT count(*) AS n FROM orders WHERE tenant_id = $1 AND status = 'awaiting_payment'", [tenantId]);
   const lowStock = await query('SELECT id, name, stock FROM products WHERE tenant_id = $1 AND active AND stock <= 5 ORDER BY stock LIMIT 5', [tenantId]);
@@ -39,9 +40,9 @@ reportsRouter.get('/sales', wrap(async (req, res) => {
   const rows = await query<{ day: string; orders: string; revenue: string }>(
     `SELECT to_char(date_trunc('day', created_at), 'YYYY-MM-DD') AS day, count(*) AS orders, sum(total_cents) AS revenue
      FROM orders WHERE tenant_id = $1 AND created_at >= $2::date AND created_at < ($3::date + 1)
-       AND status IN ('paid','fulfilled','delivered','partially_refunded')
+       AND status = ANY($4::text[])
      GROUP BY 1 ORDER BY 1`,
-    [req.auth!.tenantId, from, to],
+    [req.auth!.tenantId, from, to, REVENUE_STATUSES],
   );
   const days = rows.map((r) => ({ day: r.day, orders: Number(r.orders), revenueCents: Number(r.revenue) }));
   res.json({ days, totalCents: _.sumBy(days, 'revenueCents'), orders: _.sumBy(days, 'orders') });
@@ -55,9 +56,9 @@ reportsRouter.get('/sales-by-label', wrap(async (req, res) => {
   const rows = await query<{ day: string; orders: string; revenue: string }>(
     `SELECT to_char(date_trunc('day', o.created_at), 'YYYY-MM-DD') AS day, count(*) AS orders, sum(o.total_cents) AS revenue
      FROM orders o WHERE o.tenant_id = $1 AND o.created_at >= $2::date AND o.created_at < ($3::date + 1)
-       AND o.status IN ('paid','fulfilled','delivered','partially_refunded') AND o.label = '${label.name}'
+       AND o.status = ANY($4::text[]) AND o.label = '${label.name}'
      GROUP BY 1 ORDER BY 1`,
-    [req.auth!.tenantId, from, to],
+    [req.auth!.tenantId, from, to, REVENUE_STATUSES],
   );
   const days = rows.map((r) => ({ day: r.day, orders: r.orders, revenueCents: r.revenue }));
   res.json({ label: label.name, days });

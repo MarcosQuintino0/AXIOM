@@ -196,7 +196,7 @@ authed.post('/checkout', wrap(async (req, res) => {
   let giftCardCents = 0;
   let giftCardId: string | null = null;
   let cardCents = 0;
-  let order: Awaited<ReturnType<typeof createOrder>>;
+  let order: Awaited<ReturnType<typeof createOrder>> | undefined;
   await reserveStock(tenantId, lines);
   try {
     if (input.giftCardCode) {
@@ -240,12 +240,12 @@ authed.post('/checkout', wrap(async (req, res) => {
       await query('UPDATE gift_cards SET balance_cents = balance_cents - $1 WHERE id = $2', [giftCardCents, giftCardId]);
     }
   } catch (error) {
-    await releaseStock(tenantId, lines);
+    if (!order) await releaseStock(tenantId, lines);
     throw error;
   }
   await query('DELETE FROM cart_items WHERE cart_id = $1', [cart.id]);
   await query('UPDATE carts SET coupon_code = NULL WHERE id = $1', [cart.id]);
-  res.status(201).json({ orderId: order.id, totalCents: order.total_cents, giftCardCents, cardCents });
+  res.status(201).json({ orderId: order!.id, totalCents: order!.total_cents, giftCardCents, cardCents });
 }));
 
 authed.get('/orders', wrap(async (req, res) => {

@@ -17,7 +17,7 @@ Ele funciona como um produto real: lojistas gerenciam produtos, pedidos, faturas
 
 ## Como subir
 
-Requisitos: Docker com Compose v2 e Node 24 (somente para rodar os testes).
+Requisitos: Docker com Compose v2 e Node 24 (somente para rodar os testes). O Compose precisa ser 2.17.0 ou superior, por causa de `depends_on` com `condition: service_completed_successfully` (serviço único `volumes-init`) usado junto com `up --wait`. A versão testada foi a 5.4.0.
 
 ```powershell
 cd labs/seguranca/aurora

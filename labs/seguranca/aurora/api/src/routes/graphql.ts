@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { REVENUE_STATUSES } from '../services/orders.js';
 import { buildSchema } from 'graphql';
 import { createHandler } from 'graphql-http/lib/use/express';
 import { query } from '../db.js';
@@ -47,9 +48,9 @@ const rootValue = {
     if (!['owner', 'manager'].includes(ctx.auth.role)) throw new HttpError(403, 'Permissão insuficiente');
     const [row] = await query<{ orders: string; revenue: string }>(
       `SELECT count(*) AS orders, COALESCE(sum(total_cents), 0) AS revenue FROM orders
-       WHERE tenant_id = $1 AND status NOT IN ('awaiting_payment','cancelled')
+       WHERE tenant_id = $1 AND status = ANY($4::text[])
          AND created_at >= COALESCE($2::date, '2000-01-01') AND created_at < COALESCE($3::date, '2100-01-01')`,
-      [ctx.auth.tenantId, args.from ?? null, args.to ?? null],
+      [ctx.auth.tenantId, args.from ?? null, args.to ?? null, REVENUE_STATUSES],
     );
     return { orders: Number(row!.orders), revenueCents: Number(row!.revenue) };
   },

@@ -132,6 +132,8 @@ export async function getOrder(tenantId: string, id: string): Promise<OrderRow> 
   return order;
 }
 
+export const REVENUE_STATUSES = ['paid', 'fulfilled', 'delivered', 'partially_refunded'];
+
 const TRANSITIONS: Record<string, { from: OrderStatus[]; to: OrderStatus }> = {
   pay: { from: ['awaiting_payment'], to: 'paid' },
   deliver: { from: ['fulfilled'], to: 'delivered' },
