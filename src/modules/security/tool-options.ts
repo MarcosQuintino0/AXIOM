@@ -18,7 +18,7 @@ interface Spec {
 
 const SPECS: Readonly<Record<string, Spec>> = {
   grep: {
-    flags: 'noicEFlrhwv',
+    flags: 'noicEFlrhwvqsHxP',
     values: 'ABCme',
     operands: 1,
     long: {
@@ -43,16 +43,15 @@ const SPECS: Readonly<Record<string, Spec>> = {
   head: { flags: '', values: 'nc', numeric: true, long: { lines: true, bytes: true } },
   tail: { flags: '', values: 'nc', numeric: true, long: { lines: true, bytes: true } },
   sort: {
-    flags: 'nru',
+    flags: 'nruVf',
     values: 'kt',
     long: { 'numeric-sort': false, reverse: false, unique: false, key: true },
   },
   uniq: { flags: 'cdu', values: '', long: {} },
   wc: { flags: 'lcw', values: '', long: { lines: false, bytes: false, words: false } },
-  cut: { flags: '', values: 'dfc', long: { delimiter: true, fields: true, characters: true } },
+  cut: { flags: 's', values: 'dfc', long: { delimiter: true, fields: true, characters: true } },
   tr: { flags: 'dsc', values: '', long: {} },
-  sed: { flags: 'nEr', values: '', operands: 1, long: {} },
-  awk: { flags: '', values: 'F', operands: 1, long: {} },
+  sed: { flags: 'nEr', values: 'e', operands: 1, long: {} },
   base64: { flags: 'd', values: 'w', long: { decode: false } },
   cat: { flags: '', values: '', operands: 1, long: {} },
   printf: { flags: '', values: '', operands: 1, long: {} },
@@ -66,11 +65,13 @@ export interface Parsed {
   operands: string[]
   /** grep -e/--regexp: the first operand is a file, not the pattern. */
   pattern: boolean
+  /** sed -e scripts, each checked like the positional one. */
+  scripts: string[]
 }
 
 function longOption(tool: string, spec: Spec, args: readonly string[], index: number): string {
   const [name = ''] = (args[index] ?? '').slice(2).split('=')
-  return name in spec.long
+  return Object.hasOwn(spec.long, name)
     ? ''
     : `${tool}: a opção --${name} não é permitida (use só ${listOf(spec)})`
 }
@@ -93,7 +94,8 @@ function shortCluster(tool: string, spec: Spec, arg: string): string {
 }
 
 function takesNext(spec: Spec, arg: string): boolean {
-  if (arg.startsWith('--')) return spec.long[arg.slice(2)] === true
+  if (arg.startsWith('--'))
+    return Object.hasOwn(spec.long, arg.slice(2)) && spec.long[arg.slice(2)] === true
   const first = [...arg.slice(1)].findIndex((char) => spec.values.includes(char))
   return first >= 0 && first === arg.length - 2
 }
@@ -107,8 +109,18 @@ function optionProblem(tool: string, spec: Spec, args: readonly string[], index:
   return arg.startsWith('--') ? longOption(tool, spec, args, index) : shortCluster(tool, spec, arg)
 }
 
+/** grep -e and sed -e name the pattern or script, so the first operand is a file. */
+function notePattern(tool: string, args: readonly string[], index: number, result: Parsed): void {
+  const arg = args[index] ?? ''
+  if (tool === 'grep' && /^(?:-[A-Za-z]*e|--regexp)/.test(arg)) result.pattern = true
+  if (tool === 'sed' && /^-[A-Za-z]*e$/.test(arg)) {
+    result.pattern = true
+    result.scripts.push(args[index + 1] ?? '')
+  }
+}
+
 function parse(tool: string, spec: Spec, args: readonly string[]): Parsed {
-  const result: Parsed = { problems: [], operands: [], pattern: false }
+  const result: Parsed = { problems: [], operands: [], pattern: false, scripts: [] }
   for (let index = 0; index < args.length; index++) {
     const arg = args[index] ?? ''
     if (arg === '--') continue
@@ -118,58 +130,29 @@ function parse(tool: string, spec: Spec, args: readonly string[]): Parsed {
     }
     const problem = optionProblem(tool, spec, args, index)
     if (problem) result.problems.push(problem)
-    if (tool === 'grep' && /^(?:-[A-Za-z]*e|--regexp)/.test(arg)) result.pattern = true
+    notePattern(tool, args, index, result)
     if (takesNext(spec, arg)) index++
   }
   return result
-}
-
-const AWK_BANNED = /\b(?:system|getline|close|fflush|ENVIRON)\b|@/
-
-/** True when a print or printf that starts at `from` redirects or pipes its output. */
-function redirects(code: string, from: number): boolean {
-  let depth = 0
-  for (let at = from; at < code.length; at++) {
-    const char = code[at] ?? ''
-    if (char === '(') depth++
-    else if (char === ')') depth--
-    else if (depth > 0) continue
-    else if (';}\n'.includes(char)) return false
-    else if (char === '|' && code[at + 1] === '|') at++
-    else if ((char === '>' || char === '|') && code[at + 1] !== '=') return true
-  }
-  return false
-}
-
-/** awk programs may print to stdout only: no redirection, pipe, command, file or env access. */
-function awkProgramProblems(program: string): string[] {
-  const code = program.replace(/"(?:\\.|[^"\\])*"/g, '""')
-  if (AWK_BANNED.test(code)) return ['awk não pode usar system, getline, close, fflush nem ENVIRON']
-  const bad = [...code.matchAll(/\bprintf?\b/g)].some((found) =>
-    redirects(code, found.index + found[0].length),
-  )
-  return bad
-    ? ['awk: print/printf com > ou | grava ou executa; para comparar use $3 > 100 fora do print']
-    : []
 }
 
 const SED_SCRIPT = /^(?:\d+(?:,\d+)?p|\$p|s(.)(?:(?!\1).)*\1(?:(?!\1).)*\1[gpiI0-9]*)$/
 
 function scriptProblems(tool: string, parsed: Parsed): string[] {
   const script = parsed.operands[0] ?? ''
-  if (tool === 'awk') return awkProgramProblems(script)
-  if (tool === 'sed' && !SED_SCRIPT.test(script))
+  const scripts = tool === 'sed' ? (parsed.scripts.length ? parsed.scripts : [script]) : []
+  if (scripts.some((item) => !SED_SCRIPT.test(item)))
     return [
-      'sed só aceita um comando s/a/b/ ou Np (opções -n -E -r); para o resto use grep, cut ou awk',
+      'sed só aceita um comando s/a/b/ ou Np (opções -n -E -r); para o resto use grep, cut, sort, head ou node qa-calc.mjs json-get',
     ]
-  if (tool === 'printf' && /%[-+ 0#]*\d{4,}/.test(script))
+  if (tool === 'printf' && /%[-+ 0#]*(?:\d{4,}|\*)/.test(script))
     return ['printf com largura enorme trava o roteiro']
   return []
 }
 
 /** The operands (files, patterns, scripts) and the problems of one text tool call. */
 export function toolOptions(tool: string, args: readonly string[]): Parsed | undefined {
-  const spec = SPECS[tool]
+  const spec = Object.hasOwn(SPECS, tool) ? SPECS[tool] : undefined
   if (!spec) return undefined
   const parsed = parse(tool, spec, args)
   const needed = (spec.operands ?? 0) - (parsed.pattern ? 1 : 0)

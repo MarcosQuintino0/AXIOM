@@ -143,9 +143,21 @@ function preparationProblems(file: FindingsFile, mission: SecurityMission) {
 
 const SECRET_FILE =
   /(?:segredo|secrets?|senha|passw\w*|credencia\w*)[\w-]*\.(?:txt|json|env|pem|key|ini|ya?ml|conf|cfg)\b|(?:^|[\s/"'])\.env\b|\.pem\b/i
-const READERS = /^\s*(?:cat|grep|head|tail|sed|awk|cut|base64)\b/
+const READERS = /^\s*(?:cat|grep|head|tail|sed|cut|base64)\b/
 
 /** A step must not print a secret: read it into a preparacao variable (masked), and never quote it. */
+/** A browser step is only a visual confirmation: an HTTP-level curl step must prove the finding. */
+function browserOnlyProblems(finding: Finding): string[] {
+  const commands = finding.poc.passos.map((step) => step.comando ?? '')
+  const browser = commands.some((command) => /\bqa\s+seguranca\s+navegador\b/.test(command))
+  const http = commands.some((command) => /(?:^|[|;&\s])curl\s/.test(command))
+  return browser && !http
+    ? [
+        'o achado só tem passo de navegador; acrescente um passo curl que prove no nível HTTP (o payload sem escape no corpo da resposta, ou o cabeçalho Location do redirecionamento) com resultado esperado; o navegador vira confirmação visual opcional',
+      ]
+    : []
+}
+
 function secretPrintProblems(finding: Finding): string[] {
   const reads = finding.poc.passos.flatMap((step, index) =>
     step.comando && READERS.test(step.comando) && SECRET_FILE.test(step.comando)
@@ -173,7 +185,11 @@ function findingProblems(finding: Finding, file: FindingsFile, base: ScanState):
   )
   const files = new Set(own)
   const state = newState(base, files)
-  const problems: string[] = [...idProblems(finding.id), ...secretPrintProblems(finding)]
+  const problems: string[] = [
+    ...idProblems(finding.id),
+    ...secretPrintProblems(finding),
+    ...browserOnlyProblems(finding),
+  ]
   for (const script of finding.poc.arquivos) {
     state.problems.push(...fileNameProblems(script.nome))
     scanFile(script.nome, script.conteudo, state)

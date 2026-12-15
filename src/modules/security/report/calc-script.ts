@@ -25,7 +25,8 @@ const options = {}
 const positional = []
 while (args.length) {
   const word = args.shift()
-  if (word.startsWith('--')) options[word.slice(2)] = args.shift() ?? ''
+  if (word === '--com-quebra-final') options['com-quebra-final'] = '1'
+  else if (word.startsWith('--')) options[word.slice(2)] = args.shift() ?? ''
   else positional.push(word)
 }
 
@@ -55,10 +56,15 @@ function dataFile(name) {
   }
 }
 
-function key() {
+function rawKey() {
   if (options.chave !== undefined) return options.chave
   if (options['chave-arquivo'] !== undefined) return dataFile(options['chave-arquivo'])
   return fail('informe --chave ou --chave-arquivo')
+}
+
+// $(...) removes the final newline of a PEM; --com-quebra-final puts it back, byte for byte.
+function key() {
+  return rawKey() + (options['com-quebra-final'] ? '\n' : '')
 }
 
 const b64u = (buffer) => Buffer.from(buffer).toString('base64url')
@@ -104,8 +110,13 @@ function jwkToPem() {
   } catch {
     return fail('a entrada não é uma chave JWK em JSON')
   }
-  if (jwk.kty !== 'RSA' || jwk.d !== undefined) fail('use a chave PÚBLICA RSA (kty RSA, sem d)')
-  return createPublicKey({ key: jwk, format: 'jwk' }).export({ type: 'spki', format: 'pem' }).trim()
+  if (jwk === null || typeof jwk !== 'object' || jwk.kty !== 'RSA' || jwk.d !== undefined)
+    fail('use a chave PÚBLICA RSA (kty RSA, sem d)')
+  try {
+    return createPublicKey({ key: jwk, format: 'jwk' }).export({ type: 'spki', format: 'pem' })
+  } catch {
+    return fail('JWK RSA inválida (faltam n e e, ou os valores não são base64url)')
+  }
 }
 
 const operations = {
@@ -130,7 +141,8 @@ const operations = {
 
 const run = operations[op]
 if (!run) fail('operação desconhecida: ' + op + ' (use ' + Object.keys(operations).join(', ') + ')')
-process.stdout.write(run() + '\n')
+const result = String(run())
+process.stdout.write(result.endsWith('\n') ? result : result + '\n')
 `
 
 /** The operations a step may use, for the skill and error messages. */

@@ -178,7 +178,7 @@ test('reads stay in the folder and sleep is capped', () => {
   const files = [{ nome: 'a.txt', conteudo: 'x' }]
   for (const command of [
     'sed -n 1p /etc/hostname',
-    "awk '{print}' /etc/hostname",
+    'base64 /etc/hostname',
     'grep -r x "$HOME"',
     'cat "$HOME/.bashrc"',
     "curl -s -w '@../x' $BASE/a",
@@ -210,7 +210,7 @@ test('restauracao ao_final needs the mission reset and resets once at the end', 
   assert.match(script, /reset do laboratório \(ao final\)/)
   assert.doesNotMatch(script, /C:\\|\/Users\//)
   const html = renderReport(file, burstRules(reset))
-  assert.match(html, /ao final de todas as comprovações/)
+  assert.match(html, /reinicie o laboratório:/)
 })
 
 test('an immediate reset tells the reader to redo the preparation', () => {

@@ -1,12 +1,12 @@
 import type { Confidence, Finding, ScriptFile, Severity } from '../../../contracts/security.js'
 import { explainVector } from '../cvss.js'
 import { maskSecrets } from '../mask.js'
-import { declaredFile, ensureGlobOff } from '../proof-text.js'
+import { declaredFile, ensureGlobOff, isRestoreCommand, restoreLines } from '../proof-text.js'
 import { manualBrowserSteps } from './browser-steps.js'
 import { burstFileName, type BurstRules, portableBurstScript } from './burst-script.js'
 import { termsIn } from './glossary.js'
 import { anchor, esc, list, paragraphs } from './html.js'
-import { FINAL_RESET } from './library.js'
+import { FINAL_RESET, resultMarker } from './library.js'
 
 export const SEVERITY_LABEL: Readonly<Record<Severity, string>> = {
   critica: 'Crítica',
@@ -104,21 +104,38 @@ function portableScript(
 }
 
 const REDO =
-  ' Depois do reset, rode de novo a seção «Antes de começar» (a preparação): o reset apaga contas e dados criados nela.'
+  'Depois do reset, rode de novo a seção «Antes de começar» (a preparação): o reset apaga contas e dados criados nela.'
 
-function restoreSentence(text: string, reset: string | undefined): string {
+/** The restoration as self-sufficient HTML: the exact commands, never "provas.sh does it". */
+function restoreHtml(text: string, reset: string | undefined): string {
+  const lines = restoreLines(text)
+  const resetsLab = reset !== undefined && lines.some((line) => line === reset)
   if (text.trim() === FINAL_RESET)
-    return 'rode o comando de reset do laboratório ao final de todas as comprovações (o provas.sh já faz isso).'
-  const resets = reset !== undefined && text.split('\n').some((line) => line.trim() === reset)
-  return resets || (reset !== undefined && text.trim() === reset) ? text + REDO : text
+    return reset
+      ? `<p>Quando terminar todas as comprovações, reinicie o laboratório:</p>${code(reset)}<p>${REDO}</p>`
+      : '<p>Quando terminar todas as comprovações, reinicie o laboratório com o comando de reset da missão.</p>'
+  if (resetsLab) return `<p>Reinicie o laboratório:</p>${code(text)}<p>${REDO}</p>`
+  if (lines.length && lines.every((line) => isRestoreCommand(line)))
+    return `<p>Rode, nesta ordem:</p>${code(lines.join('\n'))}`
+  return `<p>${esc(text)}</p>`
 }
 
-function proof(finding: Finding, shared: readonly ScriptFile[], rules: BurstRules): string {
+function commandHtml(command: string | undefined, script: string): string {
+  if (!command) return ''
+  const shown = code(ensureGlobOff(command))
+  return script
+    ? script + '<p class="meta">Alternativa para quem tem a CLI do QA e a missão:</p>' + shown
+    : shown
+}
+
+function stepHtml(finding: Finding, shared: readonly ScriptFile[], rules: BurstRules) {
   const { poc } = finding
   let bursts = 0
-  const steps = poc.passos.map((step) => {
-    const isBurst = step.comando?.includes('seguranca rajada') === true
-    if (isBurst) bursts++
+  const required: string[] = []
+  const visual: string[] = []
+  for (const step of poc.passos) {
+    const browser = step.comando?.includes('seguranca navegador') === true
+    if (step.comando?.includes('seguranca rajada')) bursts++
     const script = step.comando
       ? portableScript(
           step.comando,
@@ -127,24 +144,31 @@ function proof(finding: Finding, shared: readonly ScriptFile[], rules: BurstRule
           burstFileName(finding.id, bursts),
         )
       : ''
-    const command = !step.comando
-      ? ''
-      : script
-        ? script +
-          '<p class="meta">Alternativa para quem tem a CLI do QA e a missão:</p>' +
-          code(ensureGlobOff(step.comando))
-        : code(ensureGlobOff(step.comando))
-    return `<p>${esc(step.descricao)}</p>${command}<p class="meta">Você deve ver: ${esc(step.resultado_esperado)}</p>`
-  })
+    const command = commandHtml(step.comando, script)
+    const marker = resultMarker(step)
+    const seek = marker ? ` Procure por: <code>${esc(marker)}</code>.` : ''
+    const html = `<p>${esc(step.descricao)}</p>${command}<p class="meta">Você deve ver: ${esc(step.resultado_esperado)}${seek}</p>`
+    ;(browser ? visual : required).push(html)
+  }
+  return { required, visual }
+}
+
+function proof(finding: Finding, shared: readonly ScriptFile[], rules: BurstRules): string {
+  const { poc } = finding
+  const { required, visual } = stepHtml(finding, shared, rules)
   return [
     scriptBlocks(poc.arquivos),
     poc.pre_condicoes.length
       ? '<p><strong>Antes de começar:</strong></p>' + list(poc.pre_condicoes.map(esc))
       : '',
-    list(steps, true),
+    list(required, true),
+    visual.length
+      ? '<h3>Confirmação visual (opcional)</h3><p class="meta">A prova acima já basta; este passo só mostra o efeito no navegador.</p>' +
+        visual.join('')
+      : '',
     `<div class="expect bad"><strong>Se o problema existir, você verá:</strong> ${esc(poc.resultado_vulneravel)}</div>`,
     `<div class="expect good"><strong>Depois da correção, você verá:</strong> ${esc(poc.resultado_corrigido)}</div>`,
-    `<p><strong>Como desfazer o teste:</strong> ${esc(restoreSentence(poc.restauracao, rules.reset))}</p>`,
+    `<h3>Como desfazer o teste</h3>${restoreHtml(poc.restauracao, rules.reset)}`,
   ].join('')
 }
 

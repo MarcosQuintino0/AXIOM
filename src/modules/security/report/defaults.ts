@@ -35,6 +35,7 @@ function fillStep(step: unknown, index: number, last: boolean): Raw {
   return {
     descricao: pick(raw, 'descricao') ?? 'Passo ' + (index + 1),
     comando: raw['comando'],
+    procure: raw['procure'],
     resultado_esperado:
       pick(raw, 'resultado_esperado', 'esperado') ??
       (last ? 'O resultado descrito acima.' : 'Resposta normal.'),
@@ -77,12 +78,18 @@ function fillSeverity(value: Raw): Raw {
   }
 }
 
-const HEADER_ONLY_CWE = new Set(['CWE-693', 'CWE-1021', 'CWE-16', 'CWE-942', 'CWE-346'])
+const HEADER_ONLY_CWE = new Set(['CWE-693', 'CWE-1021'])
 const HEADER_TITLE = /cabe[cç]alhos?|\bheaders?\b|\bcsp\b|\bhsts\b|x-frame-options|x-content-type/i
+const ABSENT = /ausen|faltan?d?o?|sem (?:o )?cabe|missing|\bno\b.*header/i
+const OTHER_FLAW = /cors|origin|credencia|host|inje[cç]|injection|redirect/i
 
 /** A finding that is only about missing security headers never goes above low severity. */
 function capHeaderOnly(value: Raw, cwe: readonly string[], title: string): Raw {
-  const only = HEADER_TITLE.test(title) && cwe.every((item) => HEADER_ONLY_CWE.has(item))
+  const typed = cwe.length > 0 && cwe.every((item) => HEADER_ONLY_CWE.has(item))
+  const only =
+    HEADER_TITLE.test(title) &&
+    !OTHER_FLAW.test(title) &&
+    (typed || (cwe.length === 0 && ABSENT.test(title)))
   const severity = value['severidade']
   if (!only || !['media', 'alta', 'critica'].includes(String(severity))) return {}
   return {

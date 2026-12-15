@@ -121,6 +121,20 @@ export function classFor(cwes: readonly string[], title: string): ClassText {
   )
 }
 
+const LONG_RESULT = 120
+const QUOTED = /«([^»]{3,60})»|`([^`]{3,60})`|"([^"]{3,60})"/
+
+/** The marker a reader looks for: the written one, or the first quoted text of a long result. */
+export function resultMarker(step: {
+  procure?: string | undefined
+  resultado_esperado: string
+}): string {
+  if (step.procure) return step.procure
+  if (step.resultado_esperado.length < LONG_RESULT) return ''
+  const found = QUOTED.exec(step.resultado_esperado)
+  return found?.[1] ?? found?.[2] ?? found?.[3] ?? ''
+}
+
 /** Restoration value for proofs whose change does not affect later ones: reset once at the end. */
 export const FINAL_RESET = 'ao_final'
 export const DEFAULT_RESTORE =

@@ -59,14 +59,14 @@ function calcBlock(file: FindingsFile): string {
     : ''
 }
 
-function preparation(file: FindingsFile): string {
+function preparation(file: FindingsFile, reset: string | undefined): string {
   const { variaveis, arquivos } = file.preparacao
   if (!variaveis.length && !arquivos.length && !usesCalc(file)) return ''
   const rows = variaveis.map(
     (item) =>
       `<h3>${esc(item.nome)}</h3><p>${esc(item.descricao)}</p><pre><code>${esc(item.bash)}</code></pre>`,
   )
-  return `<h2>Antes de começar</h2><div class="note"><p>Rode estes passos uma vez, no mesmo terminal, antes de qualquer comprovação. Eles definem os dados usados nos comandos abaixo.</p><p>No Windows, use o Git Bash (instalado com o Git para Windows): os comandos estão escritos para ele.</p></div>${rows.join('')}${scriptBlocks(arquivos)}${calcBlock(file)}`
+  return `<h2>Antes de começar</h2><div class="note">${reset ? `<p>Comece com o laboratório recém-reiniciado: <code>${esc(reset)}</code></p>` : ''}<p>Primeiro salve os arquivos listados abaixo, na pasta atual. Depois rode os comandos no mesmo terminal, um por vez (não una nem cole todos de uma vez, e não use pipe entre eles). Eles definem os dados usados nas comprovações.</p><p>No Windows, use o Git Bash (instalado com o Git para Windows): os comandos estão escritos para ele.</p></div>${scriptBlocks(arquivos)}${calcBlock(file)}${rows.join('')}`
 }
 
 function howToRead(): string {
@@ -125,7 +125,7 @@ export function renderReport(input: unknown, rules?: BurstRules): string {
 <h2>Resumo: o que encontramos</h2>${summary(file.achados)}
 <h2>Panorama por gravidade</h2>${chart(file.achados)}
 <h2>Como ler este relatório</h2>${howToRead()}
-${preparation(file)}
+${preparation(file, rules?.reset)}
 <h2>Achados</h2>${ordered.map((finding) => renderCard(finding, titles, file.preparacao.arquivos, rules)).join('\n')}
 ${glossary(file)}
 ${appendix(file)}

@@ -16,7 +16,7 @@ import { canonicalCommand } from '../shell-grammar.js'
 import { manualBrowserSteps } from './browser-steps.js'
 import { burstFileName, type BurstRules, portableBurstScript } from './burst-script.js'
 import { CALC_NAME, CALC_SCRIPT, usesCalc } from './calc-script.js'
-import { FINAL_RESET } from './library.js'
+import { FINAL_RESET, resultMarker } from './library.js'
 
 const TRIM = 400
 
@@ -51,15 +51,36 @@ function canonical(command: string, allowAssign = false): string {
 }
 
 /** Case-insensitive sed word: [sS][eE]... */
-const ci = (word: string) => [...word].map((char) => `[${char}${char.toUpperCase()}]`).join('')
+const ci = (word: string) =>
+  [...word].map((char) => (/[a-z]/.test(char) ? `[${char}${char.toUpperCase()}]` : char)).join('')
+const SECRET_WORDS = [
+  'password',
+  'passwd',
+  'passphrase',
+  'api_key',
+  'api-key',
+  'apikey',
+  'token',
+  'secret',
+  'segredo',
+  'senha',
+  'authorization',
+  'set-cookie',
+  'cookie',
+  'bearer',
+]
 
 /** Lines that look like a secret are masked in the printed output of every step. */
 const MASK_SED = [
-  `s/((${['secret', 'segredo', 'senha', 'passw[a-z]*', 'token', 'api[_-]?key', 'chave', 'authorization', 'bearer'].map(ci).join('|')})[A-Za-z_]*["']? *[:=]? *["']?)[A-Za-z0-9+/=._~-]{8,}/\\1****/g`,
+  `s/((${SECRET_WORDS.map(ci).join('|')})[A-Za-z_]*["']? *[:=]? *["']?)[A-Za-z0-9+/=._~-]{8,}/\\1****/g`,
   's/eyJ[A-Za-z0-9_-]{10,}[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]*/eyJ****/g',
 ].join('\n')
 
-function step(label: string, command: string): string[] {
+function step(label: string, command: string, marker = ''): string[] {
+  return [...stepBody(label, command), ...(marker ? [say('procure por: ' + marker)] : [])]
+}
+
+function stepBody(label: string, command: string): string[] {
   return [
     say('== ' + label),
     '(',
@@ -70,7 +91,7 @@ function step(label: string, command: string): string[] {
   ]
 }
 
-function proofStep(label: string, command: string, context: Context): string[] {
+function proofStep(label: string, command: string, context: Context, marker: string): string[] {
   if (/\bqa\s+seguranca\s+navegador\b/.test(command)) {
     const spec = declaredFile(command, 'roteiro', context.files)
     const steps = spec ? manualBrowserSteps(spec.conteudo) : []
@@ -82,9 +103,12 @@ function proofStep(label: string, command: string, context: Context): string[] {
     if (!script) return [say('== ' + label), say('passo manual: rode a rajada pela CLI do QA')]
     context.finding.bursts++
     const name = burstFileName(context.finding.id, context.finding.bursts)
-    return [writeFile({ nome: name, conteudo: script }, true), ...step(label, `node ${name}`)]
+    return [
+      writeFile({ nome: name, conteudo: script }, true),
+      ...step(label, `node ${name}`, marker),
+    ]
   }
-  return step(label, command)
+  return step(label, command, marker)
 }
 
 function restoration(finding: Finding, context: Context): { lines: string[]; resets: boolean } {
@@ -122,7 +146,9 @@ function findingBlock(finding: Finding, context: Context): string[] {
   const lines = finding.poc.arquivos.map((item) => writeFile(item))
   finding.poc.passos.forEach((item, index) => {
     if (item.comando)
-      lines.push(...proofStep(`${finding.id} passo ${index + 1}`, item.comando, own))
+      lines.push(
+        ...proofStep(`${finding.id} passo ${index + 1}`, item.comando, own, resultMarker(item)),
+      )
   })
   const { lines: undo, resets } = restoration(finding, own)
   lines.push(...undo)

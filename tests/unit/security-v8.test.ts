@@ -177,9 +177,7 @@ test('qa-calc computes the documented operations and has no way out', () => {
 
 test('awk and sed only keep their read-only forms, and PowerShell is not authored', () => {
   for (const command of [
-    'awk \'BEGIN{print "x" > "out"}\' a.txt',
-    'awk \'BEGIN{system("id")}\'',
-    'awk \'{print | "sh"}\' a.txt',
+    "awk '{print $1}' a.txt",
     "sed -n '1w out.txt' a.txt",
     "sed 's/a/b/w out.txt' a.txt",
     "sed -e 's/a/b/e' a.txt",
@@ -190,7 +188,7 @@ test('awk and sed only keep their read-only forms, and PowerShell is not authore
     'iwr $BASE/a',
   ])
     assert.notEqual(proofProblems([command]), '', command)
-  for (const command of ["sed -n '2p' a.txt", "sed -E 's/a+/b/g' a.txt", "awk '{print $1}' a.txt"])
+  for (const command of ["sed -n '2p' a.txt", "sed -E 's/a+/b/g' a.txt", "sed -e 's/a/b/' a.txt"])
     assert.equal(
       proofProblems([command], { files: [{ nome: 'a.txt', conteudo: 'x' }] }),
       '',
@@ -213,7 +211,7 @@ test('reserved file names, --missao paths and control characters are refused', (
     '',
   )
   assert.equal(
-    proofProblems(['qa seguranca navegador --missao m.json --roteiro r.json'], {
+    proofProblems(['curl -s $BASE/x', 'qa seguranca navegador --missao m.json --roteiro r.json'], {
       files: [roteiro],
     }),
     '',

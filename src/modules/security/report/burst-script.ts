@@ -2,7 +2,7 @@ import { isRecord } from '../../../contracts/record.js'
 
 /** File name of the n-th burst script of a finding, the same in the report and in provas.sh. */
 export function burstFileName(findingId: string, ordinal: number): string {
-  return ordinal <= 1 ? `rajada-${findingId}.mjs` : `rajada-${findingId}-${ordinal}.mjs`
+  return ordinal <= 1 ? `rajada-${findingId}.mjs` : `rajada-${findingId}.${ordinal}.mjs`
 }
 
 export interface BurstRules {

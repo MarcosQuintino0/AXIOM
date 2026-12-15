@@ -58,7 +58,13 @@ interface FindingComponent {
 
 interface FindingPoc {
   pre_condicoes: string[]
-  passos: { descricao: string; comando?: string | undefined; resultado_esperado: string }[]
+  passos: {
+    descricao: string
+    comando?: string | undefined
+    resultado_esperado: string
+    /** Short distinctive text the reader looks for in a long or truncated output. */
+    procure?: string | undefined
+  }[]
   resultado_vulneravel: string
   resultado_corrigido: string
   restauracao: string
@@ -230,6 +236,7 @@ function parseFinding(reader: Reader): Finding {
         descricao: step.text('descricao'),
         comando: step.maybeText('comando'),
         resultado_esperado: step.text('resultado_esperado'),
+        procure: step.maybeText('procure'),
       })),
       resultado_vulneravel: poc.text('resultado_vulneravel'),
       resultado_corrigido: poc.text('resultado_corrigido'),

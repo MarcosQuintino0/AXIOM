@@ -58,7 +58,7 @@ test('proofs beyond a minimal harmless check are refused with a suggested fix', 
 
 test('single quotes and substitutions are not undefined variables', () => {
   const ok = [
-    "curl -s $BASE/a | awk '{print $NF}'",
+    'curl -s $BASE/a | cut -d" " -f2',
     'curl -s "$BASE/a/$(echo 1)" | head -c 5',
     'echo "a b" | cut -d" " -f1',
   ]

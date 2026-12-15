@@ -28,13 +28,15 @@ export interface ScanState {
 
 const CURL = /^curl$/
 const TEXT_TOOLS = new Set(
-  'echo printf grep sed awk cut tr head tail sort uniq wc cat base64 sha256sum shasum date seq sleep test [ true false'.split(
+  'echo printf grep sed cut tr head tail sort uniq wc cat base64 sha256sum shasum date seq sleep test [ true false'.split(
     ' ',
   ),
 )
 const INTERPRETERS = /^node$/i
 const REFERENCE = /\$(?:env:)?(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))/g
-const SAFE_PATH_TOOLS = new Set('cat head tail sort uniq wc cut grep sed awk'.split(' '))
+const SAFE_PATH_TOOLS = new Set(
+  'cat head tail sort uniq wc cut grep sed base64 sha256sum shasum'.split(' '),
+)
 
 /** Record a problem once. */
 export function add(state: ScanState, message: string): void {
@@ -156,7 +158,7 @@ function qaProblems(rest: readonly string[], state: ScanState): string[] {
     : [`--roteiro ${file || '(ausente)'} deve ser um arquivo .json declarado em arquivos`]
 }
 
-const PATTERN_TOOLS = new Set(['grep', 'sed', 'awk'])
+const PATTERN_TOOLS = new Set(['grep', 'sed'])
 const OUTSIDE = /^(?:\/(?!dev\/null$)|~|\$\{?HOME\}?|[A-Za-z]:[\\/])/
 
 /** Reads must stay in the current folder or $FONTES: no absolute, ~, $HOME or parent paths. */
@@ -224,6 +226,8 @@ function refusal(program: string): string {
     return `${program} não é permitido; use curl ao alvo da missão`
   if (/^(?:curl\.exe|iwr|irm|invoke-webrequest|invoke-restmethod)$/i.test(program))
     return `${program} não é aceito: use curl (no Windows, o Git Bash)`
+  if (/^awk$/i.test(program))
+    return 'awk não é aceito: use cut -d" " -f2, grep -o, sort, head ou node qa-calc.mjs json-get caminho.do.campo'
   if (/^jq$/i.test(program))
     return 'jq não é aceito: use node qa-calc.mjs json-get caminho.do.campo (lê a resposta pelo pipe)'
   return `o programa ${program} não está na lista permitida (curl, utilitários de texto como echo/grep/cut/head, node qa-calc.mjs); use curl ou o auxiliar qa-calc.mjs`

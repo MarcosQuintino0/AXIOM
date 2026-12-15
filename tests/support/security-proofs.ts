@@ -11,6 +11,8 @@ export interface ProofOptions {
   resumo?: string
   id?: string
   titulo?: string
+  severidade?: string
+  cwe?: string[]
   preparacao?: Record<string, unknown>
 }
 
@@ -30,7 +32,8 @@ export function buildProof(steps: string[], options: ProofOptions = {}) {
       {
         id: options.id ?? 'F1',
         titulo: options.titulo ?? 't',
-        severidade: 'baixa',
+        severidade: options.severidade ?? 'baixa',
+        cwe: options.cwe,
         confianca: 'provavel',
         resumo: options.resumo ?? 'a',
         impacto: 'b',

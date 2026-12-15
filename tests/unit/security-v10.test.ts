@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { generateKeyPairSync } from 'node:crypto'
+import { createHmac, generateKeyPairSync } from 'node:crypto'
 import {
   existsSync,
   mkdirSync,
@@ -16,6 +16,7 @@ import test from 'node:test'
 import { burstRules } from '../../src/modules/security/burst.js'
 import { maskSecrets } from '../../src/modules/security/mask.js'
 import { pocProblems } from '../../src/modules/security/poc.js'
+import { burstFileName } from '../../src/modules/security/report/burst-script.js'
 import { CALC_SCRIPT } from '../../src/modules/security/report/calc-script.js'
 import { termsIn } from '../../src/modules/security/report/glossary.js'
 import { proofScript } from '../../src/modules/security/report/proofs.js'
@@ -97,10 +98,10 @@ test('each text tool accepts only its own options', () => {
     'uniq -c a.txt',
     'sed -n 5p a.txt',
     'sed -E "s/a/b/g" a.txt',
-    'awk -F, "{print $2}" a.txt',
-    'awk "$3 > 100" a.txt',
-    'awk "$3 > 100 || $1 == 2 {print $1}" a.txt',
-    'awk "{ if ($1 >= 3) print $2 }" a.txt',
+    'grep -q -s -H -x -P "a+" a.txt',
+    'sort -V -f a.txt',
+    'cut -s -d, -f1 a.txt',
+    'sed -e "s/a/b/" -e 2p a.txt',
     'base64 -d a.txt',
     'cat a.txt',
     'echo hi | tr a b',
@@ -123,7 +124,13 @@ test('each text tool accepts only its own options', () => {
     'sed -i s/a/b/ a.txt',
     'sed -n "w out.txt" a.txt',
     'sed "1e id" a.txt',
-    'awk -f prog.awk a.txt',
+    'awk "{print}" a.txt',
+    'sed -e "w out.txt" a.txt',
+    'sed -e s/a/b/ -e "1e id" a.txt',
+    'grep --constructor x a.txt',
+    'base64 /etc/hostname',
+    'sha256sum ../x',
+    "printf '%*d' 5 1",
     'awk -v x=1 "{print x}" a.txt',
     'awk \'{print $1 > "out.txt"}\' a.txt',
     'awk \'{print $1 | "sh"}\' a.txt',
@@ -219,15 +226,26 @@ test('a step cannot change the directory or variables seen by the next one', () 
 test('qa-calc turns a public RSA JWK into a PEM and reads only declared key files', () => {
   const dir = mkdtempSync(join(tmpdir(), 'qa-calc-'))
   writeFileSync(join(dir, 'qa-calc.mjs'), CALC_SCRIPT)
-  const jwk = generateKeyPairSync('rsa', { modulusLength: 1024 }).publicKey.export({
-    format: 'jwk',
-  })
+  const pair = generateKeyPairSync('rsa', { modulusLength: 1024 })
+  const jwk = pair.publicKey.export({ format: 'jwk' })
+  const pemFile = pair.publicKey.export({ type: 'spki', format: 'pem' })
   const run = (args: string[], input = '') =>
     spawnSync('node', ['qa-calc.mjs', ...args], { cwd: dir, input, encoding: 'utf8' })
   const pem = run(['jwk-to-pem'], JSON.stringify(jwk))
   assert.equal(pem.status, 0, pem.stderr)
   assert.match(pem.stdout, /^-----BEGIN PUBLIC KEY-----/)
+  assert.equal(pem.stdout, pemFile, 'the PEM is exactly what node exports')
   assert.notEqual(run(['jwk-to-pem'], '{"kty":"RSA","d":"x"}').status, 0)
+  for (const bad of ['{"kty":"RSA"}', '{"kty":"RSA","n":1,"e":2}', 'null', '[]']) {
+    const failed = run(['jwk-to-pem'], bad)
+    assert.equal(failed.status, 2, bad)
+    assert.doesNotMatch(failed.stderr, /node:internal|at /)
+  }
+  const viaShell = pem.stdout.replace(/\n$/, '')
+  const signed = run(['hmac-sha256', '--msg', 'a.b', '--chave', viaShell, '--com-quebra-final'])
+  assert.equal(signed.stdout.trim(), createHmac('sha256', pemFile).update('a.b').digest('hex'))
+  const without = run(['hmac-sha256', '--msg', 'a.b', '--chave', viaShell])
+  assert.notEqual(without.stdout, signed.stdout)
   const missing = run(['hmac-sha256', '--msg', 'a', '--chave-arquivo', 'nao-existe.txt'])
   assert.equal(missing.status, 2)
   assert.doesNotMatch(missing.stderr, /at .*node:|Error:/)
@@ -272,12 +290,19 @@ test('code references must lie inside a source, with no traversal or absolute es
   }
 })
 
-test('a finding that is only about missing headers is capped at low severity', () => {
-  const { file } = buildProof(['curl -sI $BASE/'], {
-    titulo: 'Cabeçalhos de segurança ausentes',
-    resumo: 'Faltam cabeçalhos',
-  })
-  assert.equal(file.achados[0]?.severidade, 'baixa')
+test('only absent defensive headers are capped at low; CORS and Host findings keep severity', () => {
+  const severity = (titulo: string, cwe: string[]) =>
+    buildProof(['curl -sI $BASE/'], { titulo, cwe, severidade: 'alta' }).file.achados[0]?.severidade
+  assert.equal(severity('Cabeçalhos de segurança ausentes', ['CWE-693']), 'baixa')
+  assert.equal(severity('Falta X-Frame-Options', ['CWE-1021']), 'baixa')
+  assert.equal(severity('Cabeçalho CSP ausente', []), 'baixa')
+  assert.equal(
+    severity('CORS com credenciais reflete a origem nos cabeçalhos', ['CWE-942']),
+    'alta',
+  )
+  assert.equal(severity('Injeção por cabeçalho Host', ['CWE-16']), 'alta')
+  assert.equal(severity('Cabeçalho CORS permissivo', ['CWE-346']), 'alta')
+  assert.equal(severity('Cabeçalhos ausentes e SQL injection', ['CWE-89']), 'alta')
 })
 
 test('masking never alters $NAME or ${NAME} expansions in commands', () => {
@@ -295,11 +320,17 @@ test('printing a secret file or quoting a secret in the expected result is refus
   assert.equal(proofProblems(['grep -rn "process.env" "$FONTES/src"']), '')
 })
 
-test('the provas.sh output filter masks secret-looking values', () => {
+test('the provas.sh output filter masks every secret-looking name', () => {
   if (!hasBash) return
-  const { output } = runWithSources(['echo "senha=correcavalobateriagrampo"'])
-  assert.doesNotMatch(output, /correcavalobateriagrampo/)
-  assert.match(output, /senha=\S*\*\*\*\*/)
+  const names = ['password', 'passwd', 'api_key', 'apikey', 'token', 'secret', 'senha']
+  const more = ['authorization', 'cookie', 'set-cookie', 'Authorization', 'TOKEN', 'Api_Key']
+  const steps = [...names, ...more].flatMap((name, index) => [
+    `echo "${name}=valorsecreto${index}abcdef"`,
+    `echo "${name}: valorsecreto${index}ghijkl"`,
+  ])
+  const { output } = runWithSources(steps)
+  assert.doesNotMatch(output, /valorsecreto/)
+  assert.equal((output.match(/\*\*\*\*/g) ?? []).length, steps.length)
 })
 
 test('two burst scripts in one finding get distinct file names, equal in HTML and provas.sh', () => {
@@ -320,7 +351,7 @@ test('two burst scripts in one finding get distinct file names, equal in HTML an
   )
   const html = renderReport(file, burstRules(mission))
   const script = proofScript(file, mission, '.')
-  for (const name of ['rajada-F1.mjs', 'rajada-F1-2.mjs']) {
+  for (const name of ['rajada-F1.mjs', 'rajada-F1.2.mjs']) {
     assert.ok(html.includes(`node ${name}`), `${name} in html`)
     assert.ok(script.includes(`node ${name}`), `${name} in provas.sh`)
   }
@@ -336,4 +367,59 @@ test('the glossary explains JWT algorithms, JWKS, algorithm confusion and protot
       names.some((name) => name.includes(part)),
       part,
     )
+})
+
+test('a browser-only finding needs an HTTP proof; the visual step becomes optional', () => {
+  const roteiro = { nome: 'r.json', conteudo: '{"inicio":"$BASE/x","passos":[],"variaveis":[]}' }
+  const browser = 'qa seguranca navegador --missao m.json --roteiro r.json'
+  assert.match(proofProblems([browser], { files: [roteiro] }), /nível HTTP/)
+  const { file, mission } = buildProof(['curl -s "$BASE/busca?q=%3Cb%3E"', browser], {
+    files: [roteiro],
+  })
+  assert.deepEqual(pocProblems(file, mission), [])
+  const html = renderReport(file, burstRules(mission))
+  assert.match(html, /Confirmação visual \(opcional\)/)
+  assert.ok(html.indexOf('busca?q=') < html.indexOf('Confirmação visual'))
+})
+
+test('the reader sees the reset commands, a first line to start clean and files before commands', () => {
+  const mission = baseMission({
+    intensidade: 'ativo',
+    permite_ativo: true,
+    comando_reset: 'docker compose down -v',
+  })
+  const { file } = buildProof(['curl -s -X POST $BASE/a -d x=1', 'node qa-calc.mjs now-epoch'], {
+    mission,
+    restauracao: 'ao_final',
+    preparacao: {
+      variaveis: [{ nome: 'T', descricao: 'd', bash: 'T=$(node qa-calc.mjs now-epoch)' }],
+    },
+  })
+  const html = renderReport(file, burstRules(mission))
+  assert.match(
+    html,
+    /Comece com o laboratório recém-reiniciado: <code>docker compose down -v<\/code>/,
+  )
+  assert.match(html, /um por vez/)
+  assert.doesNotMatch(html, /provas\.sh já faz isso/)
+  assert.match(html, /reinicie o laboratório:<\/p><pre><code>docker compose down -v/)
+  const section = html.slice(html.indexOf('Antes de começar'))
+  assert.ok(section.indexOf('qa-calc.mjs') < section.indexOf('<h3>T</h3>'))
+})
+
+test('a long expected result shows a short marker to look for', () => {
+  const long = `A resposta traz o campo "${'x'.repeat(10)}" no meio de ${'texto '.repeat(30)}`
+  const { file } = buildProof(['curl -s $BASE/a'])
+  const step = file.achados[0]?.poc.passos[0]
+  assert.ok(step)
+  step.resultado_esperado = long
+  const html = renderReport(file)
+  assert.match(html, /Procure por: <code>x{10}<\/code>/)
+  step.procure = 'marcador-curto'
+  assert.match(renderReport(file), /Procure por: <code>marcador-curto<\/code>/)
+  assert.match(proofScript(file, baseMission(), '.'), /procure por: marcador-curto/)
+})
+
+test('burst file names cannot collide between a second burst and a finding id', () => {
+  assert.notEqual(burstFileName('F1', 2), burstFileName('F1-2', 1))
 })
