@@ -73,6 +73,11 @@ export class Reader {
     return min
   }
 
+  /** Read an optional finite number inside an inclusive range. */
+  maybeNumber(key: string, min: number, max: number): number | undefined {
+    return this.data[key] === undefined ? undefined : this.number(key, min, max)
+  }
+
   /** Read a nested object. */
   child(key: string): Reader {
     const value = this.data[key]
@@ -101,5 +106,5 @@ export class Reader {
 
 /** Throw one error that lists all collected problems. */
 export function failOnErrors(label: string, errors: readonly string[]): void {
-  if (errors.length) throw new Error(label + ' inválido:\n- ' + errors.slice(0, 12).join('\n- '))
+  if (errors.length) throw new Error(label + ' inválido:\n- ' + errors.slice(0, 40).join('\n- '))
 }

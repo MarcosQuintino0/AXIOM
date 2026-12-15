@@ -8,6 +8,8 @@ export interface DefaultContext {
   mission: SecurityMission
   executions: unknown[]
   candidateCount: number
+  /** Absolute source folders of the mission, exposed to proofs as $FONTES. */
+  sources?: string[] | undefined
   now: Date
 }
 
@@ -39,6 +41,11 @@ function fillStep(step: unknown, index: number, last: boolean): Raw {
   }
 }
 
+function restoreText(value: unknown): string {
+  const lines = typeof value === 'string' ? [value] : texts(value)
+  return lines.length ? lines.join('\n') : DEFAULT_RESTORE
+}
+
 function fillPoc(source: Raw): Raw {
   const poc = isRecord(source['poc']) ? source['poc'] : {}
   const steps = Array.isArray(poc['passos']) ? poc['passos'] : []
@@ -51,7 +58,7 @@ function fillPoc(source: Raw): Raw {
     passos: filled,
     resultado_vulneravel: pick(poc, 'resultado_vulneravel', 'vulneravel') ?? lastExpected,
     resultado_corrigido: pick(poc, 'resultado_corrigido', 'corrigido'),
-    restauracao: pick(poc, 'restauracao') ?? DEFAULT_RESTORE,
+    restauracao: restoreText(poc['restauracao']),
     arquivos: Array.isArray(poc['arquivos']) ? poc['arquivos'] : [],
   }
 }
@@ -79,6 +86,7 @@ function fillFinding(value: unknown): unknown {
     cwe,
     componentes: Array.isArray(value['componentes']) ? value['componentes'] : [],
     endpoints: texts(value['endpoints']),
+    usos: texts(value['usos']),
     origem: pick(value, 'origem') ?? 'codigo',
     ferramentas: texts(value['ferramentas']),
     resumo_simples: pick(value, 'resumo_simples', 'resumo'),
@@ -90,20 +98,48 @@ function fillFinding(value: unknown): unknown {
   }
 }
 
-function fillPreparation(value: unknown, mission: SecurityMission): Raw {
+/** Accept "NOME => comando" as a terse variable definition. */
+function variableFrom(item: unknown): unknown {
+  if (typeof item !== 'string') return item
+  const [name = '', command = ''] = item.split(/\s=>\s/, 2)
+  return { nome: name.trim(), descricao: 'Obtém ' + name.trim() + '.', bash: command.trim() }
+}
+
+function quoted(text: string): string {
+  return "'" + text.replaceAll("'", "'\\''") + "'"
+}
+
+function builtIn(name: string, description: string, value: string): Raw {
+  return {
+    nome: name,
+    descricao: description,
+    bash: `export ${name}=${quoted(value)}`,
+    powershell: `$${name} = ${quoted(value)}; $env:${name} = $${name}`,
+  }
+}
+
+function fillPreparation(value: unknown, context: DefaultContext): Raw {
   const raw = isRecord(value) ? value : {}
   const listed: unknown = raw['variaveis']
-  const variables: unknown[] = Array.isArray(listed) ? listed.slice() : []
-  const hasBase = variables.some((item) => isRecord(item) && item['nome'] === 'BASE')
-  const first = mission.urls[0] ?? ''
-  if (!hasBase)
-    variables.unshift({
-      nome: 'BASE',
-      descricao: 'Endereço do sistema que está sendo testado.',
-      bash: `BASE='${first.replace(/\/$/, '')}'`,
-      powershell: `$BASE = '${first.replace(/\/$/, '')}'`,
-    })
-  return { variaveis: variables, arquivos: Array.isArray(raw['arquivos']) ? raw['arquivos'] : [] }
+  const variables: unknown[] = Array.isArray(listed) ? listed.map(variableFrom) : []
+  const has = (name: string) => variables.some((item) => isRecord(item) && item['nome'] === name)
+  const first = (context.mission.urls[0] ?? '').replace(/\/$/, '')
+  const automatic: Raw[] = []
+  if (!has('BASE'))
+    automatic.push(builtIn('BASE', 'Endereço do sistema que está sendo testado.', first))
+  const source = context.sources?.[0]
+  if (source && !has('FONTES'))
+    automatic.push(
+      builtIn(
+        'FONTES',
+        'Pasta do código-fonte analisado (use $FONTES/arquivo nos comandos).',
+        source,
+      ),
+    )
+  return {
+    variaveis: [...automatic, ...variables],
+    arquivos: Array.isArray(raw['arquivos']) ? raw['arquivos'] : [],
+  }
 }
 
 /** Complete a compact achados.json: the agent writes only what is specific, the module adds the rest. */
@@ -121,7 +157,7 @@ export function fillFindings(input: unknown, context: DefaultContext): unknown {
   const metrics = isRecord(source['metricas']) ? source['metricas'] : {}
   const coverage = isRecord(source['cobertura']) ? source['cobertura'] : {}
   return {
-    preparacao: fillPreparation(source['preparacao'], context.mission),
+    preparacao: fillPreparation(source['preparacao'], context),
     missao: {
       nome: context.mission.alvo.nome,
       versao: context.mission.alvo.versao,

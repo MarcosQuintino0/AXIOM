@@ -1,26 +1,49 @@
+import { appendFileSync } from 'node:fs'
+
 import { isRecord } from '../../contracts/record.js'
 import type { SecurityMission } from '../../contracts/security.js'
-import { assertInScope } from './scope.js'
+import { assertInScope, ScopeError } from './scope.js'
 
-const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
+const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+const METHODS = new Set(['GET', ...MUTATING])
 const DEFAULT_COUNT = 20
+const SAFE_COUNT = 5
 const MAX_COUNT = 50
 const TIMEOUT_MS = 20_000
+const MAX_BODY = 262_144
 
 export interface BurstSpec {
   method: string
   url: string
   headers: Record<string, string>
   body?: string | undefined
-  /** Number of simultaneous requests. */
-  n: number
+  /** Number of simultaneous requests. Defaults to the mission limit, at most 20. */
+  n?: number | undefined
   /** Dotted JSON paths of the response body to tally. */
   campos: string[]
+  /** Environment variables the request may read, besides BASE. */
+  variaveis: string[]
 }
+
+type Env = Record<string, string | undefined>
 
 function text(value: unknown, name: string): string {
   if (typeof value !== 'string' || !value) throw new Error(`pedido: "${name}" é obrigatório`)
   return value
+}
+
+function strings(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : []
+}
+
+function requestedCount(value: unknown, override: number | undefined): number | undefined {
+  const requested = override ?? (typeof value === 'number' ? value : undefined)
+  if (requested === undefined) return undefined
+  if (!Number.isInteger(requested) || requested < 1)
+    throw new Error('pedido: n deve ser um número inteiro de 1 a ' + MAX_COUNT)
+  return requested
 }
 
 /** Validate the small JSON file that describes the request to repeat. */
@@ -30,35 +53,44 @@ export function parseBurstSpec(value: unknown, override?: number): BurstSpec {
   if (!METHODS.has(method))
     throw new Error('pedido: method deve ser GET, POST, PUT, PATCH ou DELETE')
   const headers = isRecord(value['headers']) ? value['headers'] : {}
-  const requested = override ?? (typeof value['n'] === 'number' ? value['n'] : DEFAULT_COUNT)
-  const fields = Array.isArray(value['campos']) ? value['campos'] : []
   const body = value['body']
   return {
     method,
     url: text(value['url'], 'url'),
     headers: Object.fromEntries(Object.entries(headers).map(([key, item]) => [key, String(item)])),
     body: typeof body === 'string' ? body : body === undefined ? undefined : JSON.stringify(body),
-    n: Math.max(1, Math.min(MAX_COUNT, Math.floor(requested))),
-    campos: fields.filter((item): item is string => typeof item === 'string'),
+    n: requestedCount(value['n'], override),
+    campos: strings(value['campos']),
+    variaveis: strings(value['variaveis']),
   }
 }
 
-/** Replace {i} with the request number and $NAME or ${NAME} with an environment variable. */
-function expand(template: string, index: number, env: Record<string, string | undefined>) {
+/** Largest burst the mission allows: none when passive, a few when safe, up to rajada_max when active. */
+export function burstLimit(mission: SecurityMission, spec: BurstSpec): number {
+  if (mission.intensidade === 'passivo')
+    throw new ScopeError(['a rajada exige intensidade seguro (até 5 leituras) ou ativo'])
+  if (MUTATING.has(spec.method) && mission.intensidade !== 'ativo')
+    throw new ScopeError([`a rajada ${spec.method} muda estado e exige intensidade ativo`])
+  const declared = Math.min(MAX_COUNT, mission.rajada_max ?? DEFAULT_COUNT)
+  return mission.intensidade === 'ativo' ? declared : Math.min(declared, SAFE_COUNT)
+}
+
+function expand(template: string, index: number, env: Env, allowed: ReadonlySet<string>): string {
   return template
     .replaceAll('{i}', String(index))
-    .replace(
-      /\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))/g,
-      (_match, braced?: string, bare?: string) => {
-        const name = braced ?? bare ?? ''
-        const value = env[name]
-        if (value === undefined)
-          throw new Error(
-            `pedido: a variável ${name} não está exportada; rode a preparação no mesmo terminal (export ${name}=...)`,
-          )
-        return value
-      },
-    )
+    .replace(/\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))/g, (_all, braced?: string, bare?: string) => {
+      const name = braced ?? bare ?? ''
+      if (!allowed.has(name))
+        throw new Error(
+          `pedido: a variável ${name} não está em "variaveis" do pedido; liste só as variáveis da preparação que o pedido usa`,
+        )
+      const value = env[name]
+      if (value === undefined)
+        throw new Error(
+          `pedido: a variável ${name} não está exportada; rode a preparação no mesmo terminal (export ${name}=...)`,
+        )
+      return value
+    })
 }
 
 interface Outcome {
@@ -69,15 +101,15 @@ interface Outcome {
 async function send(
   spec: BurstSpec,
   index: number,
-  env: Record<string, string | undefined>,
-  gate: Promise<void>,
+  context: { env: Env; allowed: ReadonlySet<string>; gate: Promise<void> },
 ): Promise<Outcome> {
+  const { env, allowed } = context
   const headers = Object.fromEntries(
-    Object.entries(spec.headers).map(([key, value]) => [key, expand(value, index, env)]),
+    Object.entries(spec.headers).map(([key, value]) => [key, expand(value, index, env, allowed)]),
   )
-  const body = spec.body === undefined ? undefined : expand(spec.body, index, env)
-  const url = expand(spec.url, index, env)
-  await gate
+  const body = spec.body === undefined ? undefined : expand(spec.body, index, env, allowed)
+  const url = expand(spec.url, index, env, allowed)
+  await context.gate
   try {
     const response = await fetch(url, {
       method: spec.method,
@@ -86,9 +118,10 @@ async function send(
       redirect: 'manual',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
-    return { status: String(response.status), body: await response.text() }
-  } catch {
-    return { status: 'erro', body: '' }
+    return { status: String(response.status), body: (await response.text()).slice(0, MAX_BODY) }
+  } catch (error) {
+    const reason = error instanceof Error ? error.name : 'desconhecido'
+    return { status: 'erro:' + reason, body: '' }
   }
 }
 
@@ -122,29 +155,49 @@ function histogram(values: readonly string[], limit = 8): string {
 
 /**
  * Release N copies of one request at the same moment (a shared gate opens after all are
- * prepared) and summarise status codes and selected response fields. Every URL is scope-checked.
+ * prepared) and summarise status codes and selected response fields. The mission decides the
+ * allowed size, every URL is scope-checked and each burst is appended to the evidence log.
  */
 export async function runBurst(
   spec: BurstSpec,
   mission: SecurityMission,
-  env: Record<string, string | undefined> = process.env,
+  options: { env?: Env; logFile?: string } = {},
 ): Promise<string> {
-  const urls = Array.from({ length: spec.n }, (_unused, index) => expand(spec.url, index, env))
+  const env = options.env ?? process.env
+  const limit = burstLimit(mission, spec)
+  const count = spec.n ?? Math.min(DEFAULT_COUNT, limit)
+  if (count > limit)
+    throw new ScopeError([`n=${count} excede o limite da missão para a rajada (${limit})`])
+  const allowed = new Set(['BASE', ...spec.variaveis])
+  const urls = Array.from({ length: count }, (_unused, index) =>
+    expand(spec.url, index, env, allowed),
+  )
   for (const url of new Set(urls)) assertInScope(url, mission)
   let open: () => void = () => undefined
   const gate = new Promise<void>((resolve) => {
     open = resolve
   })
   const started = Date.now()
-  const pending = urls.map((_url, index) => send(spec, index, env, gate))
+  const pending = urls.map((_url, index) => send(spec, index, { env, allowed, gate }))
   open()
   const outcomes = await Promise.all(pending)
-  const lines = [
-    `Rajada de ${spec.n} pedidos ${spec.method} ${spec.url} liberados juntos, concluída em ${Date.now() - started} ms.`,
-    `Status: ${histogram(outcomes.map((item) => item.status))}`,
+  const statuses = histogram(outcomes.map((item) => item.status))
+  if (options.logFile)
+    appendFileSync(
+      options.logFile,
+      JSON.stringify({
+        em: new Date().toISOString(),
+        n: count,
+        metodo: spec.method,
+        url: spec.url,
+        status: statuses,
+      }) + '\n',
+    )
+  return [
+    `Rajada de ${count} pedidos ${spec.method} ${spec.url} liberados juntos, concluída em ${Date.now() - started} ms.`,
+    `Status: ${statuses}`,
     ...spec.campos.map(
       (field) => `Campo ${field}: ${histogram(outcomes.map((item) => pick(item.body, field)))}`,
     ),
-  ]
-  return lines.join('\n')
+  ].join('\n')
 }

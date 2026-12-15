@@ -1,5 +1,7 @@
 import type { Confidence, Finding, ScriptFile, Severity } from '../../../contracts/security.js'
+import { explainVector } from '../cvss.js'
 import { maskSecrets } from '../mask.js'
+import { portableBurstScript } from './burst-script.js'
 import { anchor, esc, list, paragraphs } from './html.js'
 
 export const SEVERITY_LABEL: Readonly<Record<Severity, string>> = {
@@ -48,6 +50,15 @@ export function scriptBlocks(files: readonly ScriptFile[]): string {
     .join('')
 }
 
+function severityReason(finding: Finding): string {
+  if (!finding.cvss_vetor) return ''
+  const reasons = explainVector(finding.cvss_vetor)
+  const because = reasons.length
+    ? `Gravidade ${SEVERITY_LABEL[finding.severidade].toLowerCase()} porque: ${reasons.join('; ')}. `
+    : ''
+  return `${esc(because)}<span class="meta">CVSS 3.1: ${esc(finding.cvss_pontuacao ?? '?')} <code>${esc(finding.cvss_vetor)}</code></span> `
+}
+
 function where(finding: Finding): string {
   const files = finding.componentes.map(
     (item) => `<code>${esc(item.arquivo)}${item.linha ? ':' + item.linha : ''}</code>`,
@@ -57,10 +68,26 @@ function where(finding: Finding): string {
   return list([...files, ...endpoints])
 }
 
-function proof(finding: Finding): string {
+/** A burst step also gets a script that needs only Node, so a reader without the QA CLI can run it. */
+function portableAlternative(command: string, files: readonly ScriptFile[]): string {
+  const name = /--pedido[ =]+["']?([\w./\\-]+)/.exec(command)?.[1]
+  const spec = files.find(
+    (file) => name && file.nome.replaceAll('\\', '/').endsWith(name.replace(/^\.\//, '')),
+  )
+  const script = spec ? portableBurstScript(spec.conteudo) : undefined
+  return script
+    ? `<p>Sem a CLI do QA: salve como <code>rajada.mjs</code> e rode <code>node rajada.mjs</code> (Node 18 ou mais novo; as variáveis da preparação precisam estar exportadas no mesmo terminal).</p>${code(script)}`
+    : ''
+}
+
+function proof(finding: Finding, shared: readonly ScriptFile[]): string {
   const { poc } = finding
   const steps = poc.passos.map((step) => {
-    const command = step.comando ? code(step.comando) + powershellNote(step.comando) : ''
+    const command = step.comando
+      ? code(step.comando) +
+        powershellNote(step.comando) +
+        portableAlternative(step.comando, [...poc.arquivos, ...shared])
+      : ''
     return `<p>${esc(step.descricao)}</p>${command}<p class="meta">Você deve ver: ${esc(step.resultado_esperado)}</p>`
   })
   return [
@@ -84,7 +111,11 @@ function chain(finding: Finding, titles: ReadonlyMap<string, string>): string {
 }
 
 /** One card per finding, written for readers who are not security specialists. */
-export function renderCard(finding: Finding, titles: ReadonlyMap<string, string>): string {
+export function renderCard(
+  finding: Finding,
+  titles: ReadonlyMap<string, string>,
+  shared: readonly ScriptFile[] = [],
+): string {
   const severity = finding.severidade
   return `<section class="card ${severity}" id="${anchor(finding.id)}">
 <h2 style="border:0;margin-top:0">${esc(finding.id)} — ${esc(finding.titulo)}</h2>
@@ -92,11 +123,11 @@ export function renderCard(finding: Finding, titles: ReadonlyMap<string, string>
 <h3>O que é</h3>${paragraphs(finding.resumo_simples)}
 <h3>Por que importa</h3>${paragraphs(finding.por_que_importa)}
 <h3>O que um atacante poderia fazer</h3>${paragraphs(finding.impacto)}
-<h3>Onde está</h3>${where(finding)}
-<h3>Como comprovar</h3>${proof(finding)}
+<h3>Onde está</h3>${where(finding)}${finding.usos.length ? '<p>Onde o código vulnerável é usado:</p>' + list(finding.usos.map(esc)) : ''}
+<h3>Como comprovar</h3>${proof(finding, shared)}
 <h3>Como corrigir</h3>${paragraphs(finding.correcao)}
 <h3>Evidência</h3>${code(maskSecrets(finding.evidencia))}
-<h3>Por que esta gravidade</h3><p>${finding.cvss_vetor ? `CVSS 3.1: <strong>${esc(finding.cvss_pontuacao ?? '?')}</strong> <code>${esc(finding.cvss_vetor)}</code>. ` : ''}${esc(finding.justificativa_gravidade ?? '')} ${esc(SEVERITY_MEANING[severity])} ${esc(CONFIDENCE_MEANING[finding.confianca])}</p>
+<h3>Por que esta gravidade</h3><p>${severityReason(finding)} ${esc(finding.justificativa_gravidade ?? '')} ${esc(SEVERITY_MEANING[severity])} ${esc(CONFIDENCE_MEANING[finding.confianca])}</p>
 ${chain(finding, titles)}
 ${finding.referencias.length ? '<h3>Referências</h3>' + list(finding.referencias.map((reference) => '<code>' + esc(reference) + '</code>')) : ''}
 </section>`

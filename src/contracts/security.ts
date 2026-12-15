@@ -32,6 +32,8 @@ export interface SecurityMission {
   autorizacao_escrita?: string | undefined
   /** Must be true to run active techniques on a host that is not loopback. */
   permite_ativo?: boolean | undefined
+  /** Largest synchronized burst the mission allows (default 20, at most 50). */
+  rajada_max?: number | undefined
   evidencias?: string | undefined
 }
 
@@ -40,8 +42,8 @@ export interface ScriptFile {
   conteudo: string
 }
 
-export interface Preparation {
-  variaveis: { nome: string; descricao: string; bash: string; powershell: string }[]
+interface Preparation {
+  variaveis: { nome: string; descricao: string; bash: string; powershell?: string | undefined }[]
   arquivos: ScriptFile[]
 }
 
@@ -67,6 +69,8 @@ export interface Finding {
   categoria: string
   cwe: string[]
   componentes: FindingComponent[]
+  /** Where the vulnerable code path is used, as "file:line - note". */
+  usos: string[]
   endpoints: string[]
   origem: Origin
   ferramentas: string[]
@@ -156,6 +160,7 @@ const readMission = (reader: Reader): SecurityMission => ({
   contato_parada: reader.text('contato_parada'),
   autorizacao_escrita: reader.maybeText('autorizacao_escrita'),
   permite_ativo: reader.maybeBoolean('permite_ativo'),
+  rajada_max: reader.maybeNumber('rajada_max', 1, 50),
   evidencias: reader.maybeText('evidencias'),
 })
 
@@ -180,7 +185,7 @@ function readPreparation(reader: Reader): Preparation {
         nome: item.text('nome'),
         descricao: item.text('descricao'),
         bash: item.text('bash'),
-        powershell: item.text('powershell'),
+        powershell: item.maybeText('powershell'),
       }),
       true,
     ),
@@ -203,6 +208,7 @@ function parseFinding(reader: Reader): Finding {
       true,
     ),
     endpoints: reader.texts('endpoints', { optional: true }),
+    usos: reader.texts('usos', { optional: true }),
     origem: reader.oneOf('origem', origins),
     ferramentas: reader.texts('ferramentas', { optional: true }),
     resumo_simples: reader.text('resumo_simples'),

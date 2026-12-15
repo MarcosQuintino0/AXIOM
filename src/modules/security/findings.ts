@@ -25,6 +25,7 @@ export function completeFindings(
     mission: loaded.mission,
     executions: Array.isArray(executions) ? executions : [],
     candidateCount: list.length,
+    sources: loaded.sources,
     now,
   }
   return parseFindings(fillFindings(input, context))

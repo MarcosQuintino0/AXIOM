@@ -51,7 +51,7 @@ Buscas são pontos de partida em qualquer linguagem. Ajuste os nomes ao framewor
 - Cupom, crédito, cartão-presente e reembolso: limites por uso e por usuário, reaproveitamento, soma de reembolsos acima do pago, reembolso após cancelamento.
 - Estados: transições permitidas só em ordem? Dá para pular etapas (pagar sem confirmar, concluir sem pagar) ou voltar atrás?
 - Tempo: expiração, janelas, fuso, uso depois de vencido.
-- Corrida: só descarte depois de 3 rajadas sincronizadas de 20 ou mais (`qa seguranca rajada`). Ler, decidir e gravar sem trava. Procure `findOne` seguido de `save|update` sem transação, `FOR UPDATE`, `$inc` ou restrição única. Use a rajada (no máximo 50 pedidos), nunca laços longos.
+- Corrida: só descarte depois de 3 rajadas sincronizadas (`qa seguranca rajada`; seguro até 5, ativo até `rajada_max`, padrão 20). Ler, decidir e gravar sem trava. Procure `findOne` seguido de `save|update` sem transação, `FOR UPDATE`, `$inc` ou restrição única. Use a rajada (no máximo 50 pedidos), nunca laços longos.
 - Idempotência: repetir uma requisição duplica o efeito?
 - Invariantes de dinheiro: o total devolvido ou creditado nunca passa do efetivamente pago (depois de descontos, cupons e créditos). Teste operação parcial, repetida e a soma de várias operações sobre o mesmo pedido, não só uma chamada.
 

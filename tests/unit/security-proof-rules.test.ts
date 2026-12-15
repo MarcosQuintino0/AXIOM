@@ -113,20 +113,20 @@ test('a burst releases requests together, is capped at 50 and stays in scope', a
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
-  const mission = baseMission({ urls: [base] })
+  const mission = baseMission({ urls: [base], intensidade: 'ativo', permite_ativo: true })
   try {
     const spec = parseBurstSpec({ url: '$BASE/c/{i}', campos: ['saldo'], n: 999 })
-    assert.equal(spec.n, 50)
-    const output = await runBurst({ ...spec, n: 20 }, mission, { BASE: base })
+    assert.equal(spec.n, 999)
+    const output = await runBurst({ ...spec, n: 20 }, mission, { env: { BASE: base } })
     assert.match(output, /Rajada de 20 pedidos/)
     assert.match(output, /Status: 200 x 20/)
     assert.match(output, /Campo saldo: 20 x 19; 10 x 1/)
     assert.ok(peak >= 15, 'peak ' + peak)
     await assert.rejects(
-      runBurst({ ...spec, n: 2, url: 'http://203.0.113.5/x' }, mission, {}),
+      runBurst({ ...spec, n: 2, url: 'http://203.0.113.5/x' }, mission, { env: {} }),
       /fora do escopo/,
     )
-    await assert.rejects(runBurst({ ...spec, n: 2 }, mission, {}), /não está exportada/)
+    await assert.rejects(runBurst({ ...spec, n: 2 }, mission, { env: {} }), /não está exportada/)
   } finally {
     server.close()
   }

@@ -14,6 +14,8 @@ const NON_PRODUCTION_PATH =
 const STATIC_ASSET = /\.(?:js|css|png|jpe?g|gif|svg|ico|woff2?|ttf|eot|map|webp)(?:\?|$)/i
 const HEADER_ALERT =
   /header|cabeçalho|content security policy|\bcsp\b|strict-transport|hsts|x-frame|x-content-type|permissions policy|referrer-policy|cross-origin|server leaks|cookie (?:no httponly|without samesite|without secure)|clickjacking|anti-clickjacking/i
+const NOT_MISSING_HEADER =
+  /inject|bypass|reflect|smuggl|poison|spoof|overflow|traversal|xss|csrf|ssrf/i
 const NOISY_RULES =
   /detect-object-injection|detect-non-literal-fs-filename|detect-possible-timing|unsafe-formatstring|missing-user\b|missing-image-version|no-new-privileges|prefer-|useless|missing-integrity/i
 const EXAMPLE_VALUE = /\b(?:example|sample|dummy|changeme|placeholder|fake|lorem)\b|your[_-]|x{4,}/i
@@ -113,7 +115,8 @@ function mergeHeaders(items: readonly Candidate[]): Candidate[] {
     item.ferramentas.some((tool) => tool === 'zap' || tool === 'nuclei') &&
     item.severidade !== 'alta' &&
     item.severidade !== 'critica' &&
-    HEADER_ALERT.test(item.titulo)
+    HEADER_ALERT.test(item.titulo) &&
+    !NOT_MISSING_HEADER.test(item.titulo)
       ? 'headers'
       : undefined,
   )

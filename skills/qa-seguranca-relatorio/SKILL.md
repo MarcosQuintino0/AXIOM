@@ -9,6 +9,7 @@ description: Registrar achados de segurança em um achados.json compacto, com pr
 
 Escreva só o que é específico de cada falha. A CLI completa o resto com explicações padrão por classe (CWE), gravidade, restauração e glossário, valida e gera o HTML. Nunca escreva HTML.
 
+0. Regras: variáveis em `preparacao` (forma curta `"NOME => comando"`), prova mínima, passos curtos `"comando => esperado"`.
 1. Crie `achados.json` conforme [o formato](references/achados.md).
 2. Gere: `qa seguranca relatorio --missao m.json --achados achados.json`.
 3. Corrija os erros listados e repita. A CLI recusa comandos de prova fora do escopo, destrutivos ou em volume.
@@ -28,4 +29,5 @@ Prove cada falha com um marcador inofensivo e somente com contas e dados sintét
 - Sem força bruta nem laços de tentativa. Corrida: `qa seguranca rajada`.
 - Toda mudança de estado tem passo de restauração (senha trocada: troque de volta).
 - Nada literal de segredo em comando: use variáveis de `preparacao`. Sem marcadores a preencher (`<id>`, PREENCHA): todo valor sai de um comando da preparação ou de um passo anterior.
-- `python -c` só curto e de leitura; scripts maiores vão em `arquivos`.
+- `python3 -c`/`node -e` só curtos, de leitura e com a URL literal no escopo; scripts maiores vão em `arquivos`. Sem `-L`, proxy, `xargs curl`, `-d @arquivo` fora de `arquivos` nem hosts sem escopo.
+- Rajada: seguro até 5, ativo até `rajada_max` (padrão 20, máx. 50); POST/PUT/PATCH/DELETE exigem ativo.

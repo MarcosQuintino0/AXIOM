@@ -12,8 +12,58 @@ export class ScopeError extends Error {
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]', '::1'])
 const PRODUCTION = /(^|[.\-_/\s])(prod|producao|produção|production|prd|live)([.\-_/\s\d]|$)/i
 const MAX_WINDOW_DAYS = 90
-const BLOCKED_HOST =
-  /^(?:169\.254\.\d+\.\d+|\[?fe80:[^\]]*\]?|\[?fd00:ec2::254\]?|metadata\.google\.internal|metadata)$/i
+const BLOCKED_NAMES = new Set([
+  'metadata',
+  'metadata.google.internal',
+  'instance-data',
+  '100.100.100.200',
+  '168.63.129.16',
+  '0.0.0.0',
+  'fd00:ec2::254',
+  '::',
+])
+const SERVICE_PORT_DENYLIST = new Set([
+  '21',
+  '22',
+  '23',
+  '25',
+  '111',
+  '135',
+  '139',
+  '445',
+  '1433',
+  '1521',
+  '2375',
+  '2376',
+  '3306',
+  '5432',
+  '5984',
+  '6379',
+  '9200',
+  '11211',
+  '27017',
+])
+
+/** Metadata services and link-local addresses, however they are written. */
+function isBlockedHost(host: string): boolean {
+  let name = host
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '')
+    .replace(/\.$/, '')
+  const mapped = /^::ffff:(.+)$/.exec(name)?.[1]
+  if (mapped) {
+    const hex = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(mapped)
+    name = hex
+      ? [
+          parseInt(hex[1] ?? '0', 16) >> 8,
+          parseInt(hex[1] ?? '0', 16) & 255,
+          parseInt(hex[2] ?? '0', 16) >> 8,
+          parseInt(hex[2] ?? '0', 16) & 255,
+        ].join('.')
+      : mapped
+  }
+  return BLOCKED_NAMES.has(name) || /^169\.254\./.test(name) || /^fe[89ab][0-9a-f]:/.test(name)
+}
 const NETWORK_NAME = /^[a-z0-9][a-z0-9_.-]{0,62}$/i
 const FORBIDDEN_NETWORKS = new Set(['host', 'none', 'bridge', 'default'])
 const DATED_REFERENCE = /(?:\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4})/
@@ -93,7 +143,7 @@ function urlProblems(text: string): string[] {
   const endpoint = parseEndpoint(text)
   if (!endpoint || !['http', 'https'].includes(endpoint.scheme))
     return ['URL inválida (use http:// ou https:// com host e porta): ' + text]
-  if (BLOCKED_HOST.test(endpoint.host))
+  if (isBlockedHost(endpoint.host))
     return ['endereço de metadados ou link-local é proibido: ' + text]
   if (PRODUCTION.test(endpoint.host)) return ['o alvo parece produção, o que é proibido: ' + text]
   return []
@@ -119,7 +169,7 @@ export function containerTargetProblems(
   const target = parseEndpoint(url)
   if (!original || !target || !['http', 'https'].includes(target.scheme))
     return ['alvo do contêiner inválido: ' + url]
-  if (BLOCKED_HOST.test(target.host)) return ['alvo do contêiner em faixa proibida: ' + url]
+  if (isBlockedHost(target.host)) return ['alvo do contêiner em faixa proibida: ' + url]
   const mapping = hostMapping(mission, original, target)
   const wrong = [
     [
@@ -128,6 +178,10 @@ export function containerTargetProblems(
     ],
     [mapping.direct && target.port !== original.port, 'o alvo do contêiner muda a porta'],
     [target.path !== original.path, 'o alvo do contêiner muda o caminho'],
+    [
+      !mapping.direct && SERVICE_PORT_DENYLIST.has(target.port),
+      'o alvo do contêiner usa a porta de um serviço que não é web',
+    ],
   ] as const
   return wrong
     .filter(([bad]) => bad)
@@ -269,13 +323,22 @@ function escapeRegex(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-/** Case-insensitive URL regexes for scanners that crawl: one per entry of exclusoes. */
+/** Path part of every exclusion, in the same form the scope guard compares. */
+export function exclusionPaths(mission: SecurityMission): string[] {
+  return mission.exclusoes
+    .map((entry) => (entry.startsWith('/') ? cleanPath(entry) : (parseEndpoint(entry)?.path ?? '')))
+    .filter(Boolean)
+}
+
+/** Case-insensitive URL regexes for scanners that crawl, valid for any host the container uses. */
 export function exclusionPatterns(mission: SecurityMission): string[] {
-  return mission.exclusoes.map((entry) =>
-    entry.startsWith('/')
-      ? '(?i)^https?://[^/]+' + escapeRegex(cleanPath(entry)) + '(?:/.*|\\?.*)?$'
-      : '(?i)^' + escapeRegex(entry.replace(/\/+$/, '')) + '(?:/.*)?$',
-  )
+  return mission.exclusoes.map((entry) => {
+    const endpoint = entry.startsWith('/') ? undefined : parseEndpoint(entry)
+    const path = endpoint ? endpoint.path : cleanPath(entry)
+    if (endpoint && !path && !isLoopback(endpoint.host))
+      return '(?i)^https?://' + escapeRegex(endpoint.host) + '(?::' + endpoint.port + ')?(?:/.*)?$'
+    return '(?i)^https?://[^/]+' + escapeRegex(path) + '(?:[/?#].*)?$'
+  })
 }
 
 /** Add http:// when the operator wrote host:port, so every stage sees the same URL. */

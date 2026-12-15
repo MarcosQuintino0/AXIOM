@@ -20,6 +20,7 @@ import {
   assertToolAllowed,
   containerTarget,
   containerTargetProblems,
+  exclusionPaths,
   exclusionPatterns,
   networkTools,
   ScopeError,
@@ -165,13 +166,13 @@ function nucleiPlans(
   base: BaseInput,
   urls: string[],
 ): PlanSet {
-  if (loaded.mission.exclusoes.some((entry) => entry.startsWith('/')))
+  if (exclusionPaths(loaded.mission).length || loaded.mission.limite_req_s < 1)
     return {
       notes: [
         failed(
           'nuclei',
           'pulada',
-          'o nuclei não consegue excluir caminhos; as exclusões da missão impedem a execução',
+          'o nuclei não filtra caminhos nem aceita menos de 1 req/s; as exclusões ou o limite da missão impedem a execução',
         ),
       ],
       plans: [],
@@ -284,6 +285,7 @@ export async function runTools(
 ): Promise<ToolExecution[]> {
   const toolsDir = join(loaded.dir, 'ferramentas')
   rmSync(toolsDir, { recursive: true, force: true })
+  rmSync(join(loaded.dir, 'execucoes.json'), { force: true })
   mkdirSync(toolsDir, { recursive: true })
   const executions = await runSelected(loaded, options, toolsDir)
   writeJsonFile(join(loaded.dir, 'execucoes.json'), executions)

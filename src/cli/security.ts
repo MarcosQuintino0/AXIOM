@@ -16,7 +16,7 @@ import { runTriage } from '../modules/security/pipeline.js'
 import { pocProblems } from '../modules/security/poc.js'
 import { renderReport } from '../modules/security/report/render.js'
 import { allTools, runTools } from '../modules/security/runner.js'
-import { toolIntensity } from '../modules/security/scope.js'
+import { containerTarget, toolIntensity } from '../modules/security/scope.js'
 import { buildSurface } from '../modules/security/surface/index.js'
 import { renderSurface } from '../modules/security/surface/render.js'
 
@@ -50,10 +50,16 @@ function validate(loaded: LoadedMission): string {
     alvo: mission.alvo,
     intensidade: mission.intensidade,
     urls: mission.urls,
+    urls_container: mission.urls_container ?? [],
   })
   return [
     `Missão válida: ${mission.alvo.nome} ${mission.alvo.versao}, intensidade ${mission.intensidade}, autorização até ${mission.periodo.fim}.`,
     `Escopo: ${mission.urls.join(', ')}${mission.exclusoes.length ? ' (exclui ' + mission.exclusoes.join(', ') + ')' : ''}.`,
+    ...(mission.urls_container?.length
+      ? [
+          `Alvos nos contêineres: ${mission.urls.map((url, index) => `${url} -> ${containerTarget(mission, index).url}`).join('; ')}.`,
+        ]
+      : []),
     `Fontes: ${loaded.sources.length}. Limite: ${mission.limite_req_s} req/s, ${mission.max_minutos_por_ferramenta} min por ferramenta.`,
     `Ferramentas permitidas: ${permitted.join(', ')}.`,
     `Evidências em: ${loaded.dir}`,
@@ -97,8 +103,10 @@ async function scan(
 async function burst(loaded: LoadedMission, values: ReturnType<typeof options>['values']) {
   if (!values.pedido) throw new Error('Informe --pedido pedido.json')
   const count = values.n === undefined ? undefined : Number(values.n)
+  if (count !== undefined && !Number.isInteger(count))
+    throw new Error('--n deve ser um número inteiro')
   const spec = parseBurstSpec(readJsonFile(resolve(loaded.cwd, values.pedido)), count)
-  return runBurst(spec, loaded.mission)
+  return runBurst(spec, loaded.mission, { logFile: join(loaded.dir, 'rajadas.jsonl') })
 }
 
 function report(loaded: LoadedMission, values: ReturnType<typeof options>['values']): string {

@@ -45,6 +45,8 @@ export function writeJsonFile(path: string, value: unknown): void {
   writeFileSync(path, JSON.stringify(value, null, 2) + '\n')
 }
 
+const SENSITIVE_DIRECTORY = /(?:^|[\\/])\.(?:ssh|aws|gnupg|kube|docker|config)(?:[\\/]|$)/
+
 function inside(parent: string, child: string): boolean {
   const path = relative(parent, child)
   return path === '' || (!path.startsWith('..') && !isAbsolute(path))
@@ -53,7 +55,10 @@ function inside(parent: string, child: string): boolean {
 function folderProblems(dir: string, sources: readonly string[], cwd: string): string[] {
   const problems: string[] = []
   if (!inside(cwd, dir)) problems.push('evidencias deve ficar dentro da pasta de trabalho: ' + dir)
+  if (dir === cwd)
+    problems.push('evidencias deve ser uma subpasta, nunca a própria pasta de trabalho')
   for (const source of sources) {
+    if (SENSITIVE_DIRECTORY.test(source)) problems.push('fonte em pasta de credenciais: ' + source)
     if (source === parse(source).root || inside(source, homedir()))
       problems.push('fonte ampla demais (raiz ou pasta pessoal): ' + source)
     if (inside(source, dir)) problems.push('evidencias não pode ficar dentro da fonte: ' + dir)

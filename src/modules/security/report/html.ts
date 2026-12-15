@@ -28,5 +28,10 @@ export function list(items: readonly string[], ordered = false): string {
 
 /** Anchor id derived from a finding id. Restricted to safe characters. */
 export function anchor(id: string): string {
-  return 'f-' + id.replace(/[^A-Za-z0-9_-]/g, '_')
+  return (
+    'f-' +
+    id.replace(/[^A-Za-z0-9-]/g, (char) =>
+      char === '_' ? '__' : '_' + char.charCodeAt(0).toString(16) + '_',
+    )
+  )
 }

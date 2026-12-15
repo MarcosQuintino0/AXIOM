@@ -55,9 +55,9 @@ function preparation(file: FindingsFile): string {
   if (!variaveis.length && !arquivos.length) return ''
   const rows = variaveis.map(
     (item) =>
-      `<h3>${esc(item.nome)}</h3><p>${esc(item.descricao)}</p><p>Linux, macOS ou Git Bash:</p>${'<pre><code>' + esc(item.bash) + '</code></pre>'}<p>PowerShell:</p>${'<pre><code>' + esc(item.powershell) + '</code></pre>'}`,
+      `<h3>${esc(item.nome)}</h3><p>${esc(item.descricao)}</p>${item.powershell ? '<p>Linux, macOS ou Git Bash:</p>' : ''}<pre><code>${esc(item.bash)}</code></pre>${item.powershell ? '<p>PowerShell:</p><pre><code>' + esc(item.powershell) + '</code></pre>' : ''}`,
   )
-  return `<h2>Antes de começar</h2><div class="note"><p>Rode estes passos uma vez, no mesmo terminal, antes de qualquer comprovação. Eles definem os dados usados nos comandos abaixo.</p></div>${rows.join('')}${scriptBlocks(arquivos)}`
+  return `<h2>Antes de começar</h2><div class="note"><p>Rode estes passos uma vez, no mesmo terminal, antes de qualquer comprovação. Eles definem os dados usados nos comandos abaixo.</p>${variaveis.some((item) => !item.powershell) ? '<p>No Windows, use o Git Bash (instalado com o Git para Windows) para rodar os comandos como estão escritos.</p>' : ''}</div>${rows.join('')}${scriptBlocks(arquivos)}`
 }
 
 function howToRead(): string {
@@ -123,7 +123,7 @@ export function renderReport(input: unknown): string {
 <h2>Panorama por gravidade</h2>${chart(file.achados)}
 <h2>Como ler este relatório</h2>${howToRead()}
 ${preparation(file)}
-<h2>Achados</h2>${ordered.map((finding) => renderCard(finding, titles)).join('\n')}
+<h2>Achados</h2>${ordered.map((finding) => renderCard(finding, titles, file.preparacao.arquivos)).join('\n')}
 ${glossary(file)}
 ${appendix(file)}
 ${paragraphs('Este relatório descreve falhas encontradas em um sistema autorizado. Não o compartilhe fora das pessoas responsáveis pela correção.')}

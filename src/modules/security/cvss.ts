@@ -75,3 +75,33 @@ export function severityProblems(findings: readonly Finding[]): string[] {
     ]
   })
 }
+
+const MEANING: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  AV: {
+    N: 'pode ser feito pela internet ou pela rede',
+    A: 'exige estar na mesma rede do sistema',
+    L: 'exige acesso ao computador do sistema',
+    P: 'exige acesso físico',
+  },
+  AC: { L: 'é simples de repetir', H: 'exige condições difíceis de obter' },
+  PR: {
+    N: 'não exige login',
+    L: 'exige só uma conta comum',
+    H: 'exige uma conta com privilégios altos',
+  },
+  UI: { N: 'não depende de nenhuma ação da vítima', R: 'depende de a vítima clicar ou abrir algo' },
+  S: { C: 'alcança além da parte vulnerável (por exemplo, dados de outras empresas)' },
+  C: { H: 'expõe dados confidenciais', L: 'expõe alguns dados' },
+  I: { H: 'permite alterar dados livremente', L: 'permite alterar alguns dados' },
+  A: { H: 'pode tirar o sistema do ar', L: 'pode deixar o sistema mais lento' },
+}
+
+/** Plain-Portuguese reasons behind a CVSS vector, in a fixed order. Empty for a malformed vector. */
+export function explainVector(vector: string): string[] {
+  const values = parseVector(vector)
+  if (!values) return []
+  return ['AV', 'AC', 'PR', 'UI', 'S', 'C', 'I', 'A'].flatMap((name) => {
+    const text = MEANING[name]?.[values.get(name) ?? '']
+    return text ? [text] : []
+  })
+}
