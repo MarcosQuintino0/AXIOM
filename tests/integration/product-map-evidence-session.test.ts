@@ -506,6 +506,48 @@ test('checking for an empty member of a saved array can discriminate product val
   }
 })
 
+test('an empty item is meaningful for DOM texts but an empty substring is not', async (t) => {
+  const { root, run } = await fixture(t)
+  for (const property of ['texts', 'text']) {
+    const step = {
+      action: 'assert',
+      actual: { target: '.entry', property },
+      operator: 'contains',
+      expected: '',
+    }
+    const value = {
+      operator: 'contains',
+      actual: property === 'texts' ? ['A', ''] : 'A',
+      expected: '',
+    }
+    const { scope, binding } = await run([step], [1], {
+      status: 'passed',
+      observations: [{ action: 'assert', step: 1, value }],
+    })
+    const result = readSessionEvidence(root, scope, [binding])
+    assert.deepEqual(result.supportedBindings, property === 'texts' ? [binding.id] : [])
+    assert.equal(result.observations[0]?.checked, property === 'texts')
+  }
+})
+
+test('a string receipt cannot verify a DOM list assertion', async (t) => {
+  const { root, run } = await fixture(t)
+  const step = {
+    action: 'assert',
+    actual: { target: '.entry', property: 'texts' },
+    operator: 'contains',
+    expected: '',
+  }
+  const value = { operator: 'contains', actual: 'A', expected: '' }
+  const { scope, binding } = await run([step], [1], {
+    status: 'passed',
+    observations: [{ action: 'assert', step: 1, value }],
+  })
+  const result = readSessionEvidence(root, scope, [binding])
+  assert.deepEqual(result.supportedBindings, [binding.id])
+  assert.equal(result.observations[0]?.checked, false)
+})
+
 test('an empty substring comparison does not support automation credit', async (t) => {
   const { root, run } = await fixture(t)
   const step = { ...checksTotal, operator: 'contains', expected: '' }

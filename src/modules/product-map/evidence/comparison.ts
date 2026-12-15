@@ -44,7 +44,9 @@ function comparisonDetails(result: ExperimentResult, index: number, outcome: Ass
 
 function canCompareEmptyMember(plan: ExperimentPlan, result: ExperimentResult, index: number) {
   const step = plan.steps[index - 1]
-  if (!step || !savedReference(step.actual)) return false
+  if (!step) return false
+  if (liveReference(step.actual)) return step.actual.property === 'texts'
+  if (!savedReference(step.actual)) return false
   try {
     const observed = savedValue(step.actual, capturesBefore(plan, result, index))
     return Array.isArray(observed)
@@ -78,6 +80,16 @@ export function hasBehavioralComparison(
   )
 }
 
+function observedValueMatches(
+  operand: unknown,
+  observed: unknown,
+  saved: ReadonlyMap<string, unknown>,
+) {
+  if (!liveReference(operand)) return isDeepStrictEqual(savedValue(operand, saved), observed)
+  if (operand.property !== 'texts') return !Array.isArray(observed)
+  return Array.isArray(observed) && observed.every((value: unknown) => typeof value === 'string')
+}
+
 function comparisonMatches(
   plan: ExperimentPlan,
   result: ExperimentResult,
@@ -94,7 +106,7 @@ function comparisonMatches(
     const saved = capturesBefore(plan, result, index)
     return (
       isDeepStrictEqual(savedValue(expected, saved), details.expected) &&
-      (liveReference(actual) || isDeepStrictEqual(savedValue(actual, saved), details.actual)) &&
+      observedValueMatches(actual, details.actual, saved) &&
       compare(details.actual, details.expected) === (outcome === 'passed')
     )
   } catch {
