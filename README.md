@@ -10,6 +10,7 @@ Por exemplo, ao cancelar uma reserva, o cliente consegue usar de novo todo o sal
 
 | Quero | Por onde começar |
 |---|---|
+| Ver cobertura por módulo, tela, operação e teste | [Mapa de cobertura](docs/mapa-cobertura.md) |
 | Preparar uma missão e restaurar os dados entre testes | [Guia do laboratório](docs/laboratorio.md) |
 | Escolher o que testar e qual efeito verificar | [Categorias de defeitos funcionais](docs/defeitos-funcionais.md) |
 | Testar a segurança em um alvo autorizado | [Regras de engajamento](docs/seguranca/escopo.md) e [laboratório Aurora](docs/seguranca/laboratorio.md) |

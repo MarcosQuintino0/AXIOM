@@ -54,3 +54,7 @@ print(out)
 ```
 
 Para usar a referência histórica, execute `npm ci` na pasta impressa e use `node src/cli.mjs` dali em uma missão nova de laboratório local autorizado. O formato da sessão e os contratos da versão corrente evoluíram desde essa base. Mantenha as sessões separadas.
+
+## Mapa por produto
+
+A [avaliação EXP-0001](../experiments/EXP-0001.md) fixa a referência de cobertura por missão antes da projeção de produto.

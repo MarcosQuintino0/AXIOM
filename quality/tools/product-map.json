@@ -1,0 +1,12 @@
+{
+  "id": "product-map",
+  "kind": "qa",
+  "version": 1,
+  "capabilities": ["coverage", "evidence", "inventory"],
+  "determinism": "stateful",
+  "resources": ["catalog", "sources", "evidence"],
+  "effects": ["artifacts"],
+  "input": "Declared sources or reviewed product criteria, comparisons and runs",
+  "output": "Versioned coverage snapshot with separate frontend and backend views",
+  "example": "qa product-map render catalog.json"
+}
