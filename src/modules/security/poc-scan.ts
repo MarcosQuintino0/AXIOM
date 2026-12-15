@@ -2,10 +2,12 @@ import { isRecord } from '../../contracts/record.js'
 import type { SecurityMission } from '../../contracts/security.js'
 import { browserScriptProblems, parseBrowserScript } from './browser-check.js'
 import { burstLimit, parseBurstSpec } from './burst.js'
+import { codeProblems } from './poc-code.js'
 import { curlArguments, isSafeWritePath, powershellArguments } from './poc-curl.js'
 import {
   afterLeadingSubstitution,
   joinContinuations,
+  QUOTED,
   splitStatements,
   substitutions,
   tokenize,
@@ -24,6 +26,8 @@ export interface ScanState {
   env: Map<string, string>
   defined: Set<string>
   problems: string[]
+  /** Set when a scanned request, pedido or roteiro can change data on the target. */
+  mutating: boolean
 }
 
 const CURL = /^(?:curl|curl\.exe)$/i
@@ -46,8 +50,8 @@ const BUILTINS = new Set(
   ),
 )
 const REDIRECT = /^(?:\d+|&)?(>>?|<<<?|<)(.*)$/
-const DANGEROUS_CODE =
-  /child_process|subprocess|os\.system|\beval\s*\(|\bexec(?:Sync|File)?\s*\(|\bspawn|popen|\bFunction\s*\(|__import__|require\(\s*['"](?:net|dgram|tls|http2?s?|dns)['"]|(?:from|import)\s+(?:socket|urllib|http)\b/
+const SESSION_URL = /login|signin|sign-in|token|\/auth|session/i
+const SAFE_PATH_TOOLS = new Set('cat head tail sort uniq wc cut'.split(' '))
 
 function add(state: ScanState, message: string): void {
   if (!state.problems.includes(message)) state.problems.push(message)
@@ -103,6 +107,7 @@ function requestProblems(word: string, args: readonly string[], state: ScanState
     : powershellArguments(args, state.files)
   const targets = reading.targets.filter((item) => item !== '')
   const missing = targets.length ? [] : [NO_TARGET]
+  if (reading.mutating && !SESSION_URL.test(targets.join(' '))) state.mutating = true
   return [
     ...reading.problems,
     ...missing,
@@ -123,7 +128,7 @@ function splitRedirects(tokens: readonly string[]): Split {
     const token = tokens[index] ?? ''
     const found = REDIRECT.exec(token)
     if (!found) {
-      words.push(token)
+      words.push(token.replace(QUOTED, ''))
       continue
     }
     const operator = found[1] ?? ''
@@ -188,13 +193,43 @@ function qaProblems(rest: readonly string[], state: ScanState): string[] {
     : ['--roteiro deve ser um arquivo .json declarado em arquivos']
 }
 
+function pathProblems(lower: string, rest: readonly string[]): string[] {
+  const paths = rest.filter((item) => !item.startsWith('-'))
+  const hop = paths.some((item) => /(?:^|[\\/])\.\.(?:[\\/]|$)/.test(item))
+  const absolute =
+    SAFE_PATH_TOOLS.has(lower) &&
+    paths.some((item) => /^(?:\/(?!dev\/null$)|~|[A-Za-z]:[\\/])/.test(item))
+  const recursive =
+    lower === 'grep' &&
+    rest.some((item) => /^-[a-z]*[rR]|^--recursive/.test(item)) &&
+    paths.some((item) => item.startsWith('/'))
+  return hop || absolute || recursive
+    ? [`${lower} lê fora da pasta atual; use caminhos relativos ou $FONTES`]
+    : []
+}
+
+const AWK_EFFECT = /system\s*\(|getline|print[f]?\s*>|\|\s*["']/
+const SED_WRITE = /^(?:[0-9,$]*[we]\s)|^s(.)(?:(?!\1).)*\1(?:(?!\1).)*\1[a-zA-Z0-9]*[we]/
+const SED_FILE = /^(?:-[a-z]*i|--in-place|-f|--file)/
+
+function sedProblems(rest: readonly string[]): string[] {
+  if (rest.some((item) => SED_WRITE.test(item))) return ['sed não pode gravar (w) nem executar (e)']
+  return rest.some((item) => SED_FILE.test(item))
+    ? ['sed não pode editar arquivos (-i) nem ler scripts (-f)']
+    : []
+}
+
 function textToolProblems(lower: string, rest: readonly string[]): string[] {
-  if (lower === 'sed' && rest.some((item) => /^(?:-[a-z]*i|--in-place|-f|--file)/.test(item)))
-    return ['sed não pode editar arquivos (-i) nem ler scripts (-f)']
-  if (
-    lower === 'awk' &&
-    rest.some((item) => /system\s*\(|getline|print[f]?\s*>|\|\s*["']/.test(item))
-  )
+  const paths = pathProblems(lower, rest)
+  if (paths.length) return paths
+  if (lower === 'sort' && rest.some((item) => /^(?:-[a-z]*o|--output)/.test(item)))
+    return ['sort -o grava arquivo; remova']
+  if (lower === 'date' && rest.some((item) => /^(?:-s|--set)/.test(item)))
+    return ['date -s altera o relógio; remova']
+  if (lower === 'uniq' && rest.filter((item) => !item.startsWith('-')).length > 1)
+    return ['uniq com dois arquivos grava o segundo; remova']
+  if (lower === 'sed') return sedProblems(rest)
+  if (lower === 'awk' && rest.some((item) => AWK_EFFECT.test(item)))
     return ['awk não pode executar comandos nem gravar arquivos']
   return []
 }
@@ -241,7 +276,14 @@ function analyze(tokens: readonly string[], state: ScanState): void {
   const first = words[start] ?? ''
   const program = first.replace(/^[({@!]+/, '').replace(/\)[\w.]*$/, '')
   const rest = words.slice(start + 1)
+  if (first.startsWith('(') && rest.length)
+    rest[rest.length - 1] = (rest.at(-1) ?? '').replace(/\)(?:\.\w+)*$/, '')
   if (!program || KEYWORDS.has(program)) return
+  if (/^\$\w+(?:\.\w+)*$/.test(program) && rest.length === 0) return
+  programProblems(program, rest, state)
+}
+
+function programProblems(program: string, rest: readonly string[], state: ScanState): void {
   if (/^\$|[\\/]/.test(program))
     return add(
       state,
@@ -259,6 +301,8 @@ function analyze(tokens: readonly string[], state: ScanState): void {
 function assignedCommand(raw: string): string[] | undefined {
   const text = raw.trim()
   if (text.startsWith('(')) return tokenize(text.slice(1))
+  const head = tokenize(text)[0] ?? ''
+  if (CURL.test(head) || POWERSHELL_REQUEST.test(head)) return tokenize(text)
   const after = afterLeadingSubstitution(text)
   if (after !== undefined) return after ? tokenize(after) : undefined
   const tokens = tokenize(text)
@@ -282,7 +326,7 @@ function scanStatement(raw: string, state: ScanState, depth: number): void {
   if (!statement || /^(?:done|fi|esac|\}|\))$/.test(statement)) return
   for (const match of statement.matchAll(LOOP_VARIABLE))
     state.defined.add(match.slice(1).find(Boolean) ?? '')
-  checkReferences(statement, state)
+  checkReferences(ASSIGNMENT.exec(statement)?.[2] ?? statement, state)
   if (depth < MAX_DEPTH)
     for (const inner of substitutions(statement)) scanScript(inner, state, depth + 1)
   const assigned = record(statement, state)
@@ -300,24 +344,9 @@ export function scanScript(text: string, state: ScanState, depth = 0): void {
 
 const CODE_FILE = /\.(?:py|js|mjs|cjs|ts|rb|php)$/i
 
-function scanCode(name: string, content: string, state: ScanState): void {
-  for (const url of content.match(/https?:\/\/[^\s"'`)<>\\]+/g) ?? [])
-    for (const problem of targetProblems(url, state)) add(state, `${name}: ${problem}`)
-  const danger = DANGEROUS_CODE.exec(content)?.[0]
-  if (danger)
-    add(
-      state,
-      `${name}: o script usa ${danger.trim()}; scripts só fazem requisições com fetch (node) ou requests (python) a um alvo vindo de variável de ambiente`,
-    )
-  if (/\bfetch\s*\(/.test(content) && !/redirect\s*:\s*['"]manual['"]/.test(content))
-    add(state, `${name}: use fetch(url, { redirect: 'manual' }) para não sair do escopo`)
-  if (/\brequests\./.test(content) && !/allow_redirects\s*=\s*False/.test(content))
-    add(state, `${name}: use requests com allow_redirects=False`)
-}
-
 /** Check a helper file: shell scripts as scripts, code files as code, JSON burst specs. */
 export function scanFile(name: string, content: string, state: ScanState): void {
-  if (CODE_FILE.test(name)) scanCode(name, content, state)
+  if (CODE_FILE.test(name)) for (const problem of codeProblems(name, content)) add(state, problem)
   else if (name.endsWith('.json')) scanBurstSpec(content, state)
   else if (/\.(?:sh|bash|ps1)$/i.test(name)) scanScript(content, state)
 }
@@ -326,10 +355,16 @@ function burstProblems(spec: Record<string, unknown>, state: ScanState): string[
   const parsed = parseBurstSpec(spec)
   const limit = burstLimit(state.mission, parsed)
   const problems: string[] = []
+  if (/^(?:POST|PUT|PATCH|DELETE)$/.test(parsed.method)) state.mutating = true
   if (parsed.n !== undefined && parsed.n > limit)
     problems.push(`o pedido pede n=${parsed.n}; o limite da missão é ${limit}`)
   const text = [parsed.url, parsed.body ?? '', ...Object.values(parsed.headers)].join('\n')
-  const names = new Set(parsed.variaveis)
+  problems.push(...variableProblems(text, new Set(parsed.variaveis), state))
+  return [...problems, ...targetProblems(parsed.url.replaceAll('{i}', '1'), state)]
+}
+
+function variableProblems(text: string, names: ReadonlySet<string>, state: ScanState): string[] {
+  const problems: string[] = []
   for (const match of text.matchAll(REFERENCE)) {
     const name = match[1] ?? match[2] ?? ''
     if (name !== 'BASE' && !names.has(name))
@@ -338,12 +373,14 @@ function burstProblems(spec: Record<string, unknown>, state: ScanState): string[
   for (const name of names)
     if (name !== 'BASE' && !state.defined.has(name))
       problems.push(`o pedido lista a variável ${name}, que não está em preparacao.variaveis`)
-  return [...problems, ...targetProblems(parsed.url.replaceAll('{i}', '1'), state)]
+  return problems
 }
 
 function scanBrowserScript(spec: Record<string, unknown>, state: ScanState): void {
   try {
     const script = parseBrowserScript(spec)
+    if (script.passos.some((step) => step.acao === 'fill' || step.acao === 'click'))
+      state.mutating = true
     for (const problem of browserScriptProblems(script, state.mission)) add(state, problem)
     for (const name of script.variaveis)
       if (name !== 'BASE' && !state.defined.has(name))

@@ -3,13 +3,11 @@ import { isRecord } from '../../../contracts/record.js'
 export interface BurstRules {
   cap: number
   mutating: boolean
-  /** Allowed origins of the mission, for browser scripts. */
-  origins?: string[] | undefined
 }
 
 interface Plan {
   variables: string[]
-  count: number
+  count: number | undefined
   request: Record<string, unknown>
   fields: unknown[]
 }
@@ -23,7 +21,7 @@ function planOf(specJson: string): Plan | undefined {
   }
   if (!isRecord(spec) || typeof spec['url'] !== 'string') return undefined
   const count =
-    typeof spec['n'] === 'number' ? Math.max(1, Math.min(50, Math.floor(spec['n']))) : 20
+    typeof spec['n'] === 'number' ? Math.max(1, Math.min(50, Math.floor(spec['n']))) : undefined
   const body = spec['body']
   const request = {
     method: typeof spec['method'] === 'string' ? spec['method'].toUpperCase() : 'GET',
@@ -38,7 +36,8 @@ function planOf(specJson: string): Plan | undefined {
 }
 
 function header(plan: Plan, rules: BurstRules): string {
-  const { count, request, fields, variables } = plan
+  const { request, fields, variables } = plan
+  const count = plan.count ?? Math.min(20, rules.cap)
   return `// rajada.mjs: dispara ${count} pedidos (no máximo ${rules.cap} nesta missão) ao mesmo tempo e conta os resultados.
 const request = ${JSON.stringify(request, null, 2)}
 const fields = ${JSON.stringify(fields)}
@@ -68,17 +67,20 @@ const BODY = `const fill = (text, i) =>
       if (process.env[name] === undefined) throw new Error('Defina ' + name + ' antes (export ' + name + '=...)')
       return process.env[name]
     })
+const prepared = Array.from({ length: count }, (_unused, i) => ({
+  url: fill(request.url, i),
+  headers: Object.fromEntries(Object.entries(request.headers).map(([k, v]) => [k, fill(v, i)])),
+  body: request.body === undefined ? undefined : fill(request.body, i),
+}))
 let open
 const gate = new Promise((resolve) => (open = resolve))
-const send = async (i) => {
+const send = async (item) => {
   await gate
   try {
-    const headers = Object.fromEntries(Object.entries(request.headers).map(([k, v]) => [k, fill(v, i)]))
-    const body = request.body === undefined ? undefined : fill(request.body, i)
-    const response = await fetch(fill(request.url, i), {
+    const response = await fetch(item.url, {
       method: request.method,
-      headers,
-      body,
+      headers: item.headers,
+      body: item.body,
       redirect: 'manual',
       signal: AbortSignal.timeout(20000),
     })
@@ -87,7 +89,7 @@ const send = async (i) => {
     return { status: 'erro', text: '' }
   }
 }
-const tasks = Array.from({ length: count }, (_unused, i) => send(i))
+const tasks = prepared.map((item) => send(item))
 open()
 const results = await Promise.all(tasks)
 const tally = (values) => {

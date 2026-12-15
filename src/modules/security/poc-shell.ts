@@ -21,19 +21,25 @@ function quotedSegment(text: string, start: number): [string, number] {
 
 type Kind = 'quote' | 'open' | 'close' | 'separator' | 'plain'
 
-function kindAt(text: string, index: number, depth: number): Kind {
+function splits(depth: number, braces: number, char: string, before: string, next: string) {
+  return depth === 0 && braces === 0 && isSeparator(char, before, next)
+}
+
+function kindAt(text: string, index: number, depth: number, braces: number): Kind {
   const char = text[index] ?? ''
   const next = text[index + 1] ?? ''
   if (char === "'" || char === '"') return 'quote'
   if (char === '$' && next === '(') return 'open'
   if (char === ')' && depth > 0) return 'close'
-  return depth === 0 && isSeparator(char, text[index - 1] ?? '', next) ? 'separator' : 'plain'
+  return splits(depth, braces, char, text[index - 1] ?? '', next) ? 'separator' : 'plain'
 }
 
 interface Cursor {
   text: string
   index: number
   depth: number
+  /** Open PowerShell hash literals (@{ ... }), whose ; separate pairs, not statements. */
+  braces: number
   current: string
   out: string[]
 }
@@ -53,6 +59,14 @@ function takeSeparator(cursor: Cursor): void {
 }
 
 function takePlain(cursor: Cursor, kind: Kind): void {
+  const char = cursor.text[cursor.index] ?? ''
+  if (char === '@' && cursor.text[cursor.index + 1] === '{') {
+    cursor.braces++
+    cursor.current += '@{'
+    cursor.index += 2
+    return
+  }
+  if (char === '}' && cursor.braces > 0) cursor.braces--
   const opens = kind === 'open'
   cursor.depth += opens ? 1 : kind === 'close' ? -1 : 0
   cursor.current += opens ? '$(' : (cursor.text[cursor.index] ?? '')
@@ -67,8 +81,9 @@ function advance(cursor: Cursor, kind: Kind): void {
 
 /** Split a script into statements at newlines, ; | && and ||, outside quotes and $(...). */
 export function splitStatements(text: string): string[] {
-  const cursor: Cursor = { text, index: 0, depth: 0, current: '', out: [] }
-  while (cursor.index < text.length) advance(cursor, kindAt(text, cursor.index, cursor.depth))
+  const cursor: Cursor = { text, index: 0, depth: 0, braces: 0, current: '', out: [] }
+  while (cursor.index < text.length)
+    advance(cursor, kindAt(text, cursor.index, cursor.depth, cursor.braces))
   cursor.out.push(cursor.current)
   return cursor.out.map((item) => item.trim()).filter(Boolean)
 }
@@ -119,25 +134,35 @@ function wordPiece(statement: string, index: number): [string, number] {
   return [char, index]
 }
 
+/** Marks a quoted word that looks like a redirection, so it is read as text. */
+export const QUOTED = '\u0001'
+
+function finish(word: string, quoted: boolean): string {
+  return quoted && /^(?:\d+|&)?[<>]/.test(word) ? QUOTED + word : word
+}
+
 /** Words of a statement. Quotes are removed; $(...) and backtick groups stay whole inside a word. */
 export function tokenize(statement: string): string[] {
   const words: string[] = []
   let current = ''
   let started = false
+  let quoted = false
   for (let index = 0; index < statement.length; index++) {
     const char = statement[index] ?? ''
     if (/\s/.test(char)) {
-      if (started) words.push(current)
+      if (started) words.push(finish(current, quoted))
       current = ''
       started = false
+      quoted = false
       continue
     }
     started = true
+    quoted ||= char === "'" || char === '"'
     const [piece, end] = wordPiece(statement, index)
     current += piece
     index = end
   }
-  if (started) words.push(current)
+  if (started) words.push(finish(current, quoted))
   return words
 }
 

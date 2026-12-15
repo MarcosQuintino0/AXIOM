@@ -23,7 +23,7 @@ function check(steps: unknown[], extra: Record<string, unknown> = {}, poc: objec
         resumo: 'a',
         impacto: 'b',
         evidencia: 'c',
-        poc: { passos: steps, corrigido: 'y', restauracao: 'desfazer', ...poc },
+        poc: { passos: steps, corrigido: 'y', restauracao: 'curl -s -X DELETE $BASE/a/1', ...poc },
       },
     ],
   }
@@ -53,7 +53,8 @@ test('proofs beyond a minimal harmless check are refused with a suggested fix', 
     '',
   )
   assert.equal(check([{ comando: 'curl -s "$BASE/f?name=../../etc/hostname"', esperado: 'x' }]), '')
-  assert.equal(check([{ comando: 'curl -s "$BASE/t?n={{7*7}}"', esperado: 'x' }]), '')
+  assert.match(check([{ comando: 'curl -s "$BASE/t?n={{7*7}}"', esperado: 'x' }]), /use -g/)
+  assert.equal(check([{ comando: 'curl -sg "$BASE/t?n={{7*7}}"', esperado: 'x' }]), '')
 })
 
 test('single quotes, loop variables and same-line assignments are not undefined variables', () => {

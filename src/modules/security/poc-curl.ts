@@ -3,6 +3,8 @@
 export interface RequestReading {
   problems: string[]
   targets: string[]
+  /** True when the request can change data on the target. */
+  mutating: boolean
 }
 
 const SHORT_VALUE = new Set('HdXbcowmFAerD')
@@ -62,7 +64,12 @@ function writeUse(option: string, value: string): string[] {
 function fileUse(option: string, value: string, files: ReadonlySet<string>): string[] {
   if (WRITES.has(option) || option === 'cookie') return writeUse(option, value)
   if (!READS.has(option)) return []
-  const name = option === 'form' ? /=[@<]([^;]+)/.exec(value)?.[1] : /^@([^;]+)/.exec(value)?.[1]
+  const name =
+    option === 'form'
+      ? /=[@<]([^;]+)/.exec(value)?.[1]
+      : option === 'data-urlencode'
+        ? /^[^=@]*@(.+)$/.exec(value)?.[1]
+        : /^@([^;]+)/.exec(value)?.[1]
   if (!name || name === '-' || declared(name, files)) return []
   return [
     `--${option} lê o arquivo ${name}; coloque-o em arquivos ou envie texto no próprio comando`,
@@ -77,6 +84,16 @@ interface Walk {
   targets: string[]
   follows: boolean
   stops: boolean
+  globoff: boolean
+  mutating: boolean
+}
+
+/** Record what a value option implies: a body or a non-read method changes data. */
+function noteValue(name: string, value: string, walk: Walk): void {
+  if (READS.has(name)) walk.mutating = true
+  if (name === 'request' && !/^(?:GET|HEAD)$/i.test(value)) walk.mutating = true
+  if (name === 'write-out' && value.includes('%output{'))
+    walk.problems.push('-w com %output{...} grava arquivos; remova')
 }
 
 function longOption(
@@ -90,6 +107,7 @@ function longOption(
   const hasInline = arg.includes('=')
   if (LONG_FLAG.has(name)) {
     if (name === 'location') walk.follows = true
+    if (name === 'globoff') walk.globoff = true
     return 0
   }
   if (!LONG_VALUE.has(name)) {
@@ -97,9 +115,15 @@ function longOption(
     return 0
   }
   const value = hasInline ? inline.join('=') : (args[index + 1] ?? '')
-  if (name === 'max-redirs' && value === '0') walk.stops = true
+  if (name === 'max-redirs') walk.stops = value === '0'
+  noteValue(name, value, walk)
   walk.problems.push(...fileUse(name, value, files))
   return hasInline ? 0 : 1
+}
+
+function noteFlag(char: string, walk: Walk): void {
+  if (char === 'L') walk.follows = true
+  if (char === 'g') walk.globoff = true
 }
 
 function shortOptions(
@@ -111,11 +135,11 @@ function shortOptions(
   const arg = args[index] ?? ''
   for (let at = 1; at < arg.length; at++) {
     const char = arg[at] ?? ''
-    if (SHORT_FLAG.has(char)) {
-      if (char === 'L') walk.follows = true
-    } else if (SHORT_VALUE.has(char)) {
+    if (SHORT_FLAG.has(char)) noteFlag(char, walk)
+    else if (SHORT_VALUE.has(char)) {
       const attached = arg.slice(at + 1)
       const value = attached || (args[index + 1] ?? '')
+      noteValue(SHORT_NAMES[char] ?? '', value, walk)
       walk.problems.push(...fileUse(SHORT_NAMES[char] ?? '', value, files))
       return attached ? 0 : 1
     } else {
@@ -128,7 +152,14 @@ function shortOptions(
 
 /** Read curl arguments against the option allowlist; returns problems and request targets. */
 export function curlArguments(args: readonly string[], files: ReadonlySet<string>): RequestReading {
-  const walk: Walk = { problems: [], targets: [], follows: false, stops: false }
+  const walk: Walk = {
+    problems: [],
+    targets: [],
+    follows: false,
+    stops: false,
+    globoff: false,
+    mutating: false,
+  }
   for (let index = 0; index < args.length; index++) {
     const arg = args[index] ?? ''
     if (arg.startsWith('--')) index += longOption(args, index, walk, files)
@@ -139,7 +170,11 @@ export function curlArguments(args: readonly string[], files: ReadonlySet<string
     walk.problems.push(
       '-L segue redirecionamentos para fora do escopo; remova -L ou use --max-redirs 0',
     )
-  return { problems: walk.problems, targets: walk.targets }
+  if (!walk.globoff && walk.targets.some((item) => /[[{]/.test(item)))
+    walk.problems.push(
+      'o endereço tem [ ou {, que o curl expande em muitas requisições; use -g ou remova',
+    )
+  return { problems: walk.problems, targets: walk.targets, mutating: walk.mutating }
 }
 
 function powershellValue(arg: string, value: string, files: ReadonlySet<string>): string[] {
@@ -150,6 +185,24 @@ function powershellValue(arg: string, value: string, files: ReadonlySet<string>)
   return []
 }
 
+/** A value that may be a spaced hash literal (@{ 'a' = "b" }); returns it and the extra words used. */
+function psValue(args: readonly string[], index: number): [string, number] {
+  const first = args[index + 1] ?? ''
+  if (!/^@[{(]/.test(first)) return [first, 0]
+  let extra = 0
+  let text = first
+  while (!/[})]$/.test(text) && index + 2 + extra < args.length) {
+    text += ' ' + (args[index + 2 + extra] ?? '')
+    extra++
+  }
+  return [text, extra]
+}
+
+function changesData(arg: string, value: string): boolean {
+  if (/^-(?:body|infile)$/i.test(arg)) return true
+  return /^-method$/i.test(arg) && !/^(?:get|head)$/i.test(value)
+}
+
 /** Read Invoke-WebRequest/RestMethod parameters against the allowlist. */
 export function powershellArguments(
   args: readonly string[],
@@ -158,18 +211,20 @@ export function powershellArguments(
   const problems: string[] = []
   const targets: string[] = []
   let stops = false
+  let mutating = false
   for (let index = 0; index < args.length; index++) {
     const arg = args[index] ?? ''
-    const value = args[index + 1] ?? ''
     if (!arg.startsWith('-')) targets.push(arg)
     else if (POWERSHELL_VALUE.test(arg)) {
-      index++
+      const [value, extra] = psValue(args, index)
+      index += 1 + extra
       if (/^-uri$/i.test(arg)) targets.push(value)
       stops ||= /^-maximumredirection$/i.test(arg) && value === '0'
+      mutating ||= changesData(arg, value)
       problems.push(...powershellValue(arg, value, files))
     } else if (!POWERSHELL_FLAG.test(arg))
       problems.push(`o parâmetro ${arg} não é permitido em Invoke-WebRequest/RestMethod`)
   }
   if (!stops) problems.push('use -MaximumRedirection 0 para não seguir redirecionamentos')
-  return { problems, targets }
+  return { problems, targets, mutating }
 }

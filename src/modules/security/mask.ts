@@ -5,6 +5,13 @@ const KEY_VALUE = new RegExp(
   '(' + NAMES + '[\\w-]*\\\\?["\']?\\s*[:=]\\s*\\\\?["\']?)([^\\s"\'`,;)}&\\\\]{3,})',
   'gi',
 )
+/** Like KEY_VALUE but skips values read at run time ($VAR, $(...), backticks). */
+const KEY_LITERAL = new RegExp(
+  '(' +
+    NAMES +
+    '[\\w-]*\\\\?["\']?\\s*[:=]\\s*\\\\?["\']?)(?![$(`]|process\\.|os\\.|sys\\.|ENV\\[|getenv|env\\.|args)([^\\s"\'`,;)}&\\\\]{6,})',
+  'gi',
+)
 const BEARER = /\b(Bearer|Basic|Token)(\s+)([A-Za-z0-9._~+/=-]{8,})/gi
 const RAW_AUTHORIZATION =
   /(Authorization["']?\s*[:=]\s*["']?)(?!Bearer\b|Basic\b|Token\b)([^\s"'`,;]{8,})/gi
@@ -57,6 +64,22 @@ export function maskSecrets(text: string): string {
   return result
 }
 
+/** Mask secret-named literals and known token formats inside a script, keeping run-time reads. */
+export function maskScriptSecrets(text: string): string {
+  let result = text.replace(
+    KEY_LITERAL,
+    (_m, name: string, value: string) => name + maskValue(value),
+  )
+  for (const format of [...KNOWN_FORMATS, JWT])
+    result = result.replace(format, (found) => maskValue(found))
+  return result
+}
+
+/** True when a script writes a secret literally instead of reading it at run time. */
+export function hasScriptSecret(text: string): boolean {
+  return matches(KEY_LITERAL, text) || KNOWN_FORMATS.some((pattern) => matches(pattern, text))
+}
+
 function maskPairs(value: string): string {
   return value.replace(
     /([\w.-]+=)([^;\s]{3,})/g,
@@ -69,6 +92,8 @@ function matches(pattern: RegExp, text: string): boolean {
   return pattern.test(text)
 }
 
+const LITERAL_HEADER =
+  /(?:x-api-key|x-auth-token|x-access-token|api[_-]?key)\s*:\s*["']?(?![$])[A-Za-z0-9._~+/=-]{6,}/i
 const LITERAL_COOKIE = /\bCookie:\s*[\w.-]+=(?![$])[A-Za-z0-9%._~+/=-]{8,}/i
 
 /**
@@ -80,12 +105,22 @@ export function hasLiteralSecret(text: string, preparation = false): boolean {
   if (KNOWN_FORMATS.some((pattern) => matches(pattern, text))) return true
   if (preparation) return false
   const bearer = [...text.matchAll(BEARER)].some((match) => !(match[3] ?? '').startsWith('eyJ'))
-  return bearer || matches(USERINFO, text) || matches(BASIC_USER, text) || LITERAL_COOKIE.test(text)
+  return (
+    bearer ||
+    matches(USERINFO, text) ||
+    matches(BASIC_USER, text) ||
+    LITERAL_COOKIE.test(text) ||
+    matches(SECRET_QUERY, text) ||
+    LITERAL_HEADER.test(text)
+  )
 }
 
 /** Mask every string of a JSON value except the values under the listed keys. */
 export function maskDeep(value: unknown, keep: ReadonlySet<string>, key = ''): unknown {
-  if (typeof value === 'string') return keep.has(key) ? value : maskSecrets(value)
+  if (typeof value === 'string') {
+    if (key === 'conteudo') return maskScriptSecrets(value)
+    return keep.has(key) ? value : maskSecrets(value)
+  }
   if (Array.isArray(value)) return value.map((item: unknown) => maskDeep(item, keep, key))
   if (typeof value !== 'object' || value === null) return value
   return Object.fromEntries(

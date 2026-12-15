@@ -24,7 +24,7 @@ function check(
         poc: {
           passos: steps.map((item) => ({ comando: item, esperado: 'x' })),
           corrigido: 'y',
-          restauracao: 'desfazer pelo sistema',
+          restauracao: 'curl -s -X DELETE $BASE/a/1',
           arquivos: files,
         },
       },
@@ -94,15 +94,40 @@ test('legitimate proofs pass the allowlist', () => {
   assert.equal(check(['node run.mjs'], [{ nome: 'run.mjs', conteudo: 'console.log(1)' }]), '')
 })
 
-test('declared scripts may only use environment targets and manual redirects', () => {
+test('declared scripts do local computation only: no network, no processes, no writes', () => {
   const run = (conteudo: string, nome = 'run.mjs') =>
     check([`${nome.endsWith('py') ? 'python3' : 'node'} ${nome}`], [{ nome, conteudo }])
-  assert.equal(run("await fetch(process.env.BASE + '/x', { redirect: 'manual' })"), '')
-  assert.match(run("await fetch(process.env.BASE + '/x')"), /redirect/)
-  assert.match(run("fetch('http://evil.example/', { redirect: 'manual' })"), /fora do escopo/)
-  assert.match(run("require('child_process').execSync('id')"), /child_process/)
-  assert.match(run('import os\nos.system("id")', 'run.py'), /os\.system/)
-  assert.match(run('import requests\nrequests.get(1)', 'run.py'), /allow_redirects/)
+  const hmac =
+    "import { createHmac } from 'node:crypto'\nconsole.log(createHmac('sha256', process.env.S).update('a').digest('hex'))"
+  assert.equal(run(hmac), '')
+  assert.equal(run('const m = /a(b)/.exec(process.argv[2]); console.log(m?.[1])'), '')
+  assert.equal(
+    run(
+      'import hmac, hashlib, base64\nprint(hmac.new(b"k", b"a", hashlib.sha256).hexdigest())',
+      'run.py',
+    ),
+    '',
+  )
+  for (const code of [
+    "await fetch(process.env.BASE + '/x', { redirect: 'manual' })",
+    "fetch('http://evil.example/')",
+    "const ws = new WebSocket('ws://x')",
+    "const u = new URL(process.env.BASE + '/x')",
+    "const http = await import('node:http')",
+    "const n = require('node:' + 'net')",
+    "import http from 'node:https'",
+    "import axios from 'axios'",
+    "require('child_process').execSync('id')",
+    "require('fs').writeFileSync('x', 'y')",
+  ])
+    assert.notEqual(run(code), '', code)
+  for (const code of [
+    'import requests\nrequests.get(1)',
+    'import socket',
+    'import urllib.request',
+    'import os\nos.system("id")',
+  ])
+    assert.notEqual(run(code, 'run.py'), '', code)
 })
 
 test('rajada steps and pedido files follow the CLI limits', () => {

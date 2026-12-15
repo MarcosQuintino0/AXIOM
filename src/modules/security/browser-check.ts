@@ -2,6 +2,7 @@ import { join } from 'node:path'
 
 import { isRecord } from '../../contracts/record.js'
 import type { SecurityMission } from '../../contracts/security.js'
+import { type FilterProxy, startFilterProxy } from './browser-proxy.js'
 import { assertInScope } from './scope.js'
 
 const ACTIONS = ['goto', 'fill', 'click', 'wait'] as const
@@ -70,31 +71,47 @@ export function parseBrowserScript(value: unknown): BrowserScript {
   }
 }
 
-/** Problems that make a script unusable for this mission, before any browser starts. */
-export function browserScriptProblems(script: BrowserScript, mission: SecurityMission): string[] {
-  const problems: string[] = []
-  if (mission.intensidade === 'passivo') {
-    const active = script.passos.filter((step) => step.acao === 'fill' || step.acao === 'click')
-    if (active.length)
-      problems.push('intensidade passivo permite só navegação (goto, wait); sem fill nem click')
-  }
-  const urls = [script.inicio, ...script.passos.flatMap((step) => (step.url ? [step.url] : []))]
-  for (const url of urls) {
-    try {
-      assertInScope(url.replace(REFERENCE, 'x'), mission)
-    } catch (error) {
-      problems.push(error instanceof Error ? error.message : String(error))
-    }
-  }
-  return problems
+const INJECTION = /<|%3c|javascript:|alert\(|onerror\s*=/i
+
+function baseOf(mission: SecurityMission): string {
+  return (mission.urls[0] ?? '').replace(/\/$/, '')
 }
 
-function fill(text: string, env: Env, allowed: ReadonlySet<string>): string {
+/** Replace $BASE with the mission address and any other variable with a placeholder. */
+function expandForScope(url: string, base: string): string {
+  return url.replace(REFERENCE, (_all, braced?: string, bare?: string) =>
+    (braced ?? bare) === 'BASE' ? base : 'x',
+  )
+}
+
+/** Problems that make a script unusable for this mission, before any browser starts. */
+export function browserScriptProblems(script: BrowserScript, mission: SecurityMission): string[] {
+  const problems = new Set<string>()
+  if (mission.intensidade === 'passivo')
+    problems.add('o navegador exige intensidade seguro (só goto/wait) ou ativo')
+  const interactive = script.passos.some((step) => step.acao === 'fill' || step.acao === 'click')
+  if (interactive && mission.intensidade !== 'ativo')
+    problems.add('fill e click exigem intensidade ativo (podem enviar formulários)')
+  const urls = [script.inicio, ...script.passos.flatMap((step) => (step.url ? [step.url] : []))]
+  for (const url of urls) {
+    const expanded = expandForScope(url, baseOf(mission))
+    if (mission.intensidade !== 'ativo' && INJECTION.test(expanded))
+      problems.add('URL com carga de injeção (<, %3C, javascript:, alert) exige intensidade ativo')
+    try {
+      assertInScope(expanded, mission)
+    } catch (error) {
+      problems.add(error instanceof Error ? error.message : String(error))
+    }
+  }
+  return [...problems]
+}
+
+function fill(text: string, env: Env, allowed: ReadonlySet<string>, base: string): string {
   return text.replace(REFERENCE, (_all, braced?: string, bare?: string) => {
     const name = braced ?? bare ?? ''
     if (name !== 'BASE' && !allowed.has(name))
       throw new Error(`roteiro: a variável ${name} não está em "variaveis"`)
-    const value = env[name]
+    const value = name === 'BASE' ? (env[name] ?? base) : env[name]
     if (value === undefined) throw new Error(`roteiro: a variável ${name} não está exportada`)
     return value
   })
@@ -105,8 +122,6 @@ export interface BrowserOutcome {
   blocked: string[]
   dialogs: string[]
   consoleErrors: number
-  /** In-scope redirect hops followed for the requests of the page. */
-  redirects: string[]
   screenshot?: string | undefined
 }
 
@@ -128,53 +143,39 @@ async function execute(
   else await page.waitForTimeout(step.ms ?? 500)
 }
 
-/**
- * Run the script in headless Chromium. Every request is intercepted: addresses inside the mission
- * scope proceed, everything else is aborted and recorded, so a redirect to a foreign host is proven
- * without contacting it. Dialogs are dismissed and recorded.
- */
-export async function runBrowserCheck(
-  script: BrowserScript,
-  mission: SecurityMission,
-  options: { env?: Env; evidenceDir?: string } = {},
-): Promise<BrowserOutcome> {
-  const problems = browserScriptProblems(script, mission)
-  if (problems.length) throw new Error(problems.join('\n'))
-  const env = options.env ?? process.env
-  const allowed = new Set(script.variaveis)
-  const text = (value: string) => fill(value, env, allowed)
-  const { chromium } = await import('playwright')
-  const browser = await chromium.launch({ headless: true, timeout: TOTAL_TIMEOUT_MS })
-  const outcome: BrowserOutcome = {
-    finalUrl: '',
-    blocked: [],
-    dialogs: [],
-    consoleErrors: 0,
-    redirects: [],
-  }
+function blockReason(url: string, method: string, mission: SecurityMission): string | undefined {
+  if (isLocalScheme(url)) return undefined
+  if (mission.intensidade !== 'ativo' && method !== 'GET' && method !== 'HEAD')
+    return `bloqueado (${method} exige intensidade ativo)`
   try {
-    const context = await browser.newContext({ serviceWorkers: 'block' })
-    context.setDefaultTimeout(STEP_TIMEOUT_MS)
-    await context.route('**/*', async (route) => {
-      const request = route.request()
-      const url = request.url()
-      const reason = blockReason(url, request.method(), mission)
-      if (reason === undefined) return forward(route, mission, outcome)
-      outcome.blocked.push(`tentou acessar ${url}: ${reason}`)
-      return route.abort('blockedbyclient')
-    })
-    const page = await context.newPage()
-    watch(page, outcome)
-    await play(page, script, text, outcome)
-    outcome.finalUrl = page.url()
-    if (script.captura && options.evidenceDir) {
-      outcome.screenshot = join(options.evidenceDir, 'navegador.png')
-      await page.screenshot({ path: outcome.screenshot })
-    }
-  } finally {
-    await browser.close()
+    assertInScope(url, mission)
+    return undefined
+  } catch {
+    return 'bloqueado (fora do escopo da missão)'
   }
-  return outcome
+}
+
+type Context = import('playwright').BrowserContext
+
+/** Request and WebSocket guards of the browser context. Handlers never throw. */
+async function guard(context: Context, mission: SecurityMission, outcome: BrowserOutcome) {
+  await context.route('**/*', async (route) => {
+    try {
+      const request = route.request()
+      const reason = blockReason(request.url(), request.method(), mission)
+      if (reason === undefined) return await route.continue()
+      outcome.blocked.push(`tentou acessar ${request.url()}: ${reason}`)
+      return await route.abort('blockedbyclient')
+    } catch {
+      return route.abort('failed').catch(() => undefined)
+    }
+  })
+  await context.routeWebSocket(/.*/, (socket) => {
+    const reason = blockReason(socket.url().replace(/^ws/i, 'http'), 'GET', mission)
+    if (reason === undefined) return void socket.connectToServer()
+    outcome.blocked.push(`tentou abrir WebSocket ${socket.url()}: ${reason}`)
+    return void socket.close()
+  })
 }
 
 function watch(page: import('playwright').Page, outcome: BrowserOutcome): void {
@@ -204,58 +205,85 @@ async function play(
   }
 }
 
-const MAX_HOPS = 5
-
-/**
- * Fetch an in-scope request and follow redirects here, one hop at a time, because the browser
- * would follow a fulfilled redirect without asking again. A hop outside the scope is recorded
- * and the request is aborted, so the foreign host is never contacted.
- */
-async function forward(
-  route: import('playwright').Route,
-  mission: SecurityMission,
-  outcome: BrowserOutcome,
-): Promise<void> {
-  const method = route.request().method()
-  let target = route.request().url()
-  if (isLocalScheme(target)) return route.continue()
-  for (let hop = 0; hop < MAX_HOPS; hop++) {
-    const response = await route.fetch({ url: target, maxRedirects: 0, timeout: STEP_TIMEOUT_MS })
-    const location = response.headers()['location']
-    if (response.status() < 300 || response.status() > 399 || !location)
-      return route.fulfill({ response })
-    target = new URL(location, target).href
-    const reason = blockReason(target, method, mission)
-    if (reason !== undefined) {
-      outcome.blocked.push(`tentou acessar ${target}: ${reason}`)
-      return route.abort('blockedbyclient')
-    }
-    outcome.redirects.push(target)
-  }
-  return route.abort('failed')
+/** Chromium arguments that send every byte through the filter proxy and stop speculation. */
+function launchArguments(proxy: FilterProxy): string[] {
+  const exclude = ['127.0.0.1', 'localhost', ...proxy.hosts].map((host) => 'EXCLUDE ' + host)
+  return [
+    `--proxy-server=http://127.0.0.1:${proxy.port}`,
+    '--proxy-bypass-list=<-loopback>',
+    `--host-resolver-rules=MAP * ~NOTFOUND, ${exclude.join(', ')}`,
+    '--dns-prefetch-disable',
+    '--disable-features=SpeculationRulesPrefetch,Prerender2,NetworkPrediction,PrefetchProxy,NoStatePrefetch',
+    '--disable-quic',
+    '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
+  ]
 }
 
-function blockReason(url: string, method: string, mission: SecurityMission): string | undefined {
-  if (isLocalScheme(url)) return undefined
-  if (mission.intensidade === 'passivo' && method !== 'GET' && method !== 'HEAD')
-    return `bloqueado (${method} não é permitido em missão passiva)`
+async function session(
+  script: BrowserScript,
+  mission: SecurityMission,
+  options: { text: (value: string) => string; evidenceDir?: string | undefined },
+  outcome: BrowserOutcome,
+  proxy: FilterProxy,
+): Promise<void> {
+  const { chromium } = await import('playwright')
+  const browser = await chromium.launch({
+    headless: true,
+    timeout: TOTAL_TIMEOUT_MS,
+    args: launchArguments(proxy),
+  })
   try {
-    assertInScope(url, mission)
-    return undefined
-  } catch {
-    return 'bloqueado (fora do escopo da missão)'
+    const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: false })
+    context.setDefaultTimeout(STEP_TIMEOUT_MS)
+    await guard(context, mission, outcome)
+    const page = await context.newPage()
+    watch(page, outcome)
+    await play(page, script, options.text, outcome)
+    outcome.finalUrl = page.url()
+    if (script.captura && options.evidenceDir) {
+      outcome.screenshot = join(options.evidenceDir, 'navegador.png')
+      await page.screenshot({ path: outcome.screenshot })
+    }
+  } finally {
+    await browser.close()
   }
+}
+
+/**
+ * Run the script in headless Chromium behind a local filtering proxy. The proxy and the route
+ * layer refuse and record everything outside the mission scope, so a redirect, a WebSocket or a
+ * prefetch to a foreign host is proven without contacting it. A failure still returns the partial
+ * result.
+ */
+export async function runBrowserCheck(
+  script: BrowserScript,
+  mission: SecurityMission,
+  options: { env?: Env; evidenceDir?: string } = {},
+): Promise<BrowserOutcome> {
+  const problems = browserScriptProblems(script, mission)
+  if (problems.length) throw new Error(problems.join('\n'))
+  const env = options.env ?? process.env
+  const allowed = new Set(script.variaveis)
+  const text = (value: string) => fill(value, env, allowed, baseOf(mission))
+  const outcome: BrowserOutcome = { finalUrl: '', blocked: [], dialogs: [], consoleErrors: 0 }
+  const proxy = await startFilterProxy(mission)
+  try {
+    await session(script, mission, { text, evidenceDir: options.evidenceDir }, outcome, proxy)
+  } catch (error) {
+    outcome.blocked.push(`erro: ${error instanceof Error ? error.message.split('\n')[0] : 'falha'}`)
+  } finally {
+    await proxy.close()
+  }
+  outcome.blocked.push(...proxy.blocked.filter((item) => !outcome.blocked.includes(item)))
+  return outcome
 }
 
 /** Compact text report for the console. */
 export function describeOutcome(outcome: BrowserOutcome): string {
   return [
-    `URL final: ${outcome.finalUrl}`,
+    `URL final: ${outcome.finalUrl || '(não carregou)'}`,
     `Navegações bloqueadas: ${outcome.blocked.length ? '\n- ' + outcome.blocked.join('\n- ') : 'nenhuma'}`,
     `Diálogos JS: ${outcome.dialogs.length ? '\n- ' + outcome.dialogs.join('\n- ') : 'nenhum'}`,
-    ...(outcome.redirects.length
-      ? [`Redirecionamentos dentro do escopo: ${outcome.redirects.join(' -> ')}`]
-      : []),
     `Erros de console: ${outcome.consoleErrors}`,
     ...(outcome.screenshot ? [`Captura de tela: ${outcome.screenshot}`] : []),
   ].join('\n')

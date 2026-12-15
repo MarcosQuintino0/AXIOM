@@ -153,6 +153,8 @@ export function runContainer(plan: ToolPlan): Promise<ContainerResult> {
   const name = `qa-sec-${plan.tool}-${randomBytes(3).toString('hex')}`
   for (const mount of plan.mounts.filter((item) => !item.readonly)) {
     mkdirSync(mount.host, { recursive: true })
+    // Tool images run as arbitrary uids, so the shared output folder must be writable by all of
+    // them. It holds only synthetic evidence under the QA workspace, never the project under test.
     if (basename(mount.host) === 'ferramentas') chmodSync(mount.host, 0o777)
   }
   const args = dockerArgs(plan, name)

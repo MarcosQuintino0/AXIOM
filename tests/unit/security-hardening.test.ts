@@ -96,7 +96,11 @@ test('proof guard checks request targets of any form but allows payload urls', (
           impacto: 'b',
           evidencia: 'c',
           endpoints: ['http://evil.test/x'].slice(0, command === 'ENDPOINT' ? 1 : 0),
-          poc: { passos: [{ comando: command, esperado: 'x' }], corrigido: 'y', restauracao: 'r' },
+          poc: {
+            passos: [{ comando: command, esperado: 'x' }],
+            corrigido: 'y',
+            restauracao: 'curl -s -X DELETE $BASE/a/1',
+          },
         },
       ],
     }
@@ -148,7 +152,7 @@ test('secrets are masked in every rendered field but commands stay runnable', ()
         poc: {
           passos: [{ comando: 'curl -s $BASE/x?id=$TOKEN_A', esperado: 'x' }],
           corrigido: 'y',
-          restauracao: 'desfazer pelo sistema',
+          restauracao: 'curl -s -X DELETE $BASE/a/1',
         },
       },
     ],

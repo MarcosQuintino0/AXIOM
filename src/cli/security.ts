@@ -19,6 +19,7 @@ import {
 } from '../modules/security/mission.js'
 import { runTriage } from '../modules/security/pipeline.js'
 import { pocProblems } from '../modules/security/poc.js'
+import { proofScript } from '../modules/security/report/proofs.js'
 import { renderReport } from '../modules/security/report/render.js'
 import { allTools, runTools } from '../modules/security/runner.js'
 import { containerTarget, toolIntensity } from '../modules/security/scope.js'
@@ -26,7 +27,7 @@ import { buildSurface } from '../modules/security/surface/index.js'
 import { renderSurface } from '../modules/security/surface/render.js'
 
 const USAGE = `Uso: qa seguranca ETAPA --missao missao.json
-Etapas: validar | mapa | varrer [--ferramentas a,b] [--baixar-imagens] | triagem | rajada --pedido pedido.json [--n 20] | navegador --roteiro roteiro.json | relatorio --achados achados.json [--saida relatorio.html]`
+Etapas: validar | mapa | varrer [--ferramentas a,b] [--baixar-imagens] | triagem | rajada --pedido pedido.json [--n 20] | navegador --roteiro roteiro.json | relatorio --achados achados.json [--saida relatorio.html] [--so-validar]`
 
 function options(args: string[]) {
   return parseArgs({
@@ -39,6 +40,7 @@ function options(args: string[]) {
       ferramentas: { type: 'string' },
       pedido: { type: 'string' },
       roteiro: { type: 'string' },
+      'so-validar': { type: 'boolean' },
       n: { type: 'string' },
       'baixar-imagens': { type: 'boolean' },
     },
@@ -125,18 +127,41 @@ async function browse(
   return describeOutcome(outcome)
 }
 
+/** Complete and validate the findings; every problem is collected, none stops the others. */
+function validation(loaded: LoadedMission, input: unknown) {
+  try {
+    const complete = completeFindings(loaded, input)
+    const problems = [
+      ...pocProblems(complete, loaded.mission),
+      ...severityProblems(complete.achados),
+    ]
+    return { complete, problems }
+  } catch (error) {
+    return {
+      complete: undefined,
+      problems: [error instanceof Error ? error.message : String(error)],
+    }
+  }
+}
+
 function report(loaded: LoadedMission, values: ReturnType<typeof options>['values']): string {
   if (!values.achados) throw new Error('Informe --achados achados.json')
   const input = readJsonFile(resolve(loaded.cwd, values.achados))
-  const complete = completeFindings(loaded, input)
-  const problems = [...pocProblems(complete, loaded.mission), ...severityProblems(complete.achados)]
-  if (problems.length) throw new Error('Achados fora das regras:\n- ' + problems.join('\n- '))
+  const { complete, problems } = validation(loaded, input)
+  if (values['so-validar'])
+    return problems.length
+      ? `${problems.length} problema(s); corrija todos e rode de novo:\n- ` + problems.join('\n- ')
+      : 'Sem problemas. Rode "sh provas.sh" uma vez em laboratório recém-reiniciado e então renderize sem --so-validar.'
+  if (problems.length || !complete)
+    throw new Error('Achados fora das regras:\n- ' + problems.join('\n- '))
   const html = renderReport(complete, burstRules(loaded.mission))
   const output = values.saida
     ? resolve(loaded.cwd, values.saida)
     : join(dirname(resolve(loaded.cwd, values.achados)), 'relatorio.html')
   writeFileSync(output, html)
-  return `Relatório escrito em ${output} (${complete.achados.length} achados, ${Math.round(html.length / 1024)} KB).`
+  const proofs = join(dirname(output), 'provas.sh')
+  writeFileSync(proofs, proofScript(complete))
+  return `Relatório escrito em ${output} (${complete.achados.length} achados, ${Math.round(html.length / 1024)} KB). Roteiro executável em ${proofs}.`
 }
 
 /** Dispatch `qa seguranca ETAPA`. Every stage first loads and authorizes the mission. */

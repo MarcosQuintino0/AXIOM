@@ -29,11 +29,26 @@ Prove cada falha com um marcador inofensivo e somente com contas e dados sintét
 - Sem força bruta nem laços de tentativa. Corrida: `qa seguranca rajada`.
 - Toda mudança de estado tem passo de restauração (senha trocada: troque de volta).
 - Nada literal de segredo em comando: use variáveis de `preparacao`. Sem marcadores a preencher (`<id>`, PREENCHA): todo valor sai de um comando da preparação ou de um passo anterior.
-- `python3 -c`/`node -e` só curtos, de leitura e com a URL literal no escopo; scripts maiores vão em `arquivos`. Sem `-L`, proxy, `xargs curl`, `-d @arquivo` fora de `arquivos` nem hosts sem escopo.
-- Comandos permitidos (lista fechada): `curl`/`curl.exe` e Invoke-WebRequest/RestMethod, utilitários de texto (echo, grep, sed, awk, cut, tr, head, sort, base64, date, sleep...), `node arquivo`/`python3 arquivo` só para arquivos declarados em `arquivos`, e `qa seguranca rajada|navegador`. Nada de bash -c, eval, wget, git, ssh, heredoc. Redirecione só para nome simples (`> out.json`). Para código maior use um arquivo `.mjs` que lê o alvo de `process.env.BASE`, com `fetch(url, { redirect: 'manual' })`.
+- Sem `python3 -c`/`node -e`. Scripts em `arquivos` fazem só cálculo local (HMAC, hash, parse de arquivo), sem rede: nada de fetch, http, requests, socket, URL nem import dinâmico, e sem gravar arquivos. Toda ação de rede é curl, rajada ou navegador. Segredo que a prova precisa: leia na hora (`SEGREDO=$(grep -o '...' "$FONTES/arquivo")`) ou de uma variável de preparação; nunca escreva o valor no script. Sem `-L`, proxy, `xargs curl`, `-d @arquivo` fora de `arquivos` nem hosts sem escopo.
+- Comandos permitidos (lista fechada): `curl`/`curl.exe` e Invoke-WebRequest/RestMethod, utilitários de texto (echo, grep, sed, awk, cut, tr, head, sort, base64, date, sleep...), `node arquivo`/`python3 arquivo` só para arquivos declarados em `arquivos`, e `qa seguranca rajada|navegador`. Nada de bash -c, eval, wget, git, ssh, heredoc. Redirecione só para nome simples (`> out.json`).
 - Sem `jq` (não vem no Git Bash do Windows): extraia campos com grep/sed ou com um `node arquivo.mjs`. Se usar jq, o relatório avisa e mostra a alternativa.
 - Rajada: seguro até 5 leituras, ativo até `rajada_max` (padrão 20, máx. 50); POST/PUT/PATCH/DELETE exigem ativo. O relatório mostra primeiro um script Node portátil e, como alternativa, o comando da CLI.
-- Lado do cliente: `qa seguranca navegador --missao m.json --roteiro r.json` (roteiro `{"inicio":"$BASE/p?q=...","passos":[{"acao":"fill|click|goto|wait",...}],"variaveis":[]}` em `arquivos`). Navegações fora do escopo são bloqueadas e listadas; diálogos JS provam XSS.
+- Lado do cliente: `qa seguranca navegador --missao m.json --roteiro r.json` (roteiro `{"inicio":"$BASE/p?q=...","passos":[{"acao":"fill|click|goto|wait",...}],"variaveis":[]}` em `arquivos`). Navegações fora do escopo são bloqueadas e listadas; diálogos JS provam XSS. Intensidade: `seguro` só `goto`/`wait` sem payload; `fill`, `click` e payloads (`<`, `javascript:`, `alert(`) exigem `ativo`. Para redirecionamento aberto use o marcador `//127.0.0.2:9/qa-redirecionamento`. O relatório mostra passos manuais, não script.
 - Todo id vem da preparação ou de um passo anterior; nunca invente um número de registro.
 - Token previsível: calcule uma única vez a partir do cabeçalho `Date` da resposta do servidor (ou do horário no link emitido). Sem laços sobre uma janela de tempo.
-- Prova que muda dados (POST/PUT/PATCH/DELETE, rajada que cria registros) exige `poc.restauracao`: desfaça pelo próprio sistema (apagar o registro, trocar a senha de volta). Diga "rode o reset do laboratório" só se a missão declara esse comando. Sem mudança persistente, use `sem_alteracao_persistente: "motivo"`.
+- Prova que muda dados (POST/PUT/PATCH/DELETE, rajada que cria registros) exige `poc.restauracao` com um passo executável (por exemplo `curl -s -X DELETE $BASE/pedidos/$ID`, ou o `comando_reset` da missão); texto livre é recusado. Sem mudança persistente, use `sem_alteracao_persistente: "motivo"`.
+- Termos técnicos (CORS, HttpOnly, Secure, CSRF...): o relatório anexa sozinho uma linha em linguagem simples na primeira ocorrência; escreva normalmente.
+
+## Validar e provar sem retrabalho
+
+1. `qa seguranca relatorio --missao m.json --achados achados.json --so-validar`: lista todos os problemas de uma vez, uma linha cada com a correção. Repita até ficar limpo.
+2. Reinicie o laboratório e rode `sh provas.sh` UMA vez (gravado ao lado do HTML na renderização anterior, ou após o passo 3): confirme os resultados esperados. Não escreva scripts avulsos para reexecutar provas.
+3. Renderize sem `--so-validar`.
+
+## Exemplos que passam na primeira
+
+- GET com token: `{"comando":"curl -s -H \"Authorization: Bearer $TOKEN_A\" $BASE/api/pedidos/$ID_B","esperado":"200 com dados da conta B"}`
+- POST com JSON (muda dados, exige restauração executável): passo `curl -s -X POST $BASE/api/itens -H \"Authorization: Bearer $TOKEN_A\" -H 'Content-Type: application/json' -d '{\"nome\":\"qa\"}'`, `restauracao: \"curl -s -X DELETE $BASE/api/itens/$ID -H \\\"Authorization: Bearer $TOKEN_A\\\"\"`.
+- Rajada: arquivo `{"method":"GET","url":"$BASE/api/saldo","n":5,"campos":["saldo"],"variaveis":["TOKEN_A"]}` e passo `qa seguranca rajada --missao m.json --pedido p.json`.
+- Navegador (ativo): arquivo `{"inicio":"$BASE/busca?q=%3Cscript%3Ealert('qa-xss-1')%3C/script%3E","passos":[],"variaveis":[]}` e passo `qa seguranca navegador --missao m.json --roteiro r.json`.
+- Token calculado localmente: arquivo `token.mjs` com `import { createHmac } from 'node:crypto'` lendo `process.env.SEGREDO` e `process.argv[2]`; segredo vindo de `SEGREDO=$(grep -o "chave=[^;]*" "$FONTES/config.js" | cut -d= -f2)`; passo `TOKEN=$(node token.mjs $ID)`.

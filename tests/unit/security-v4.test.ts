@@ -35,7 +35,7 @@ function problems(
         poc: {
           passos: steps,
           corrigido: 'y',
-          restauracao: 'desfazer pelo sistema',
+          restauracao: 'curl -s -X DELETE $BASE/a/1',
           arquivos: extra.arquivos ?? [],
         },
       },
@@ -104,7 +104,7 @@ test('preparation variables, files and proof files are checked too', () => {
     problems(step('node poc.js'), {
       arquivos: [{ nome: 'poc.js', conteudo: "fetch('http://evil.example/x')" }],
     }),
-    /fora do escopo/,
+    /cálculo local/,
   )
 })
 
@@ -230,7 +230,8 @@ test('state-changing proofs need a restoration, and exclusions need a path or UR
       mission,
     ).join(' | ')
   assert.match(build({}), /restauracao/)
-  assert.equal(build({ restauracao: 'recrie o registro pelo app' }), '')
+  assert.match(build({ restauracao: 'recrie o registro pelo app' }), /executável/)
+  assert.equal(build({ restauracao: 'curl -s -X DELETE $BASE/a/1' }), '')
   assert.equal(build({ sem_alteracao_persistente: 'o registro era de teste e some no reset' }), '')
   assert.match(missionProblemsFor({ exclusoes: ['admin'] }).join(' '), /não é um caminho/)
 })
@@ -239,7 +240,7 @@ function missionProblemsFor(extra: Record<string, unknown>): string[] {
   return missionProblems({ ...baseMission(), ...extra }, NOW)
 }
 
-test('browser steps are checked and rendered with a portable Playwright script', () => {
+test('browser steps are checked and rendered as manual browser steps', () => {
   const mission = baseMission()
   const roteiro = { inicio: '$BASE/p?q=1', passos: [], variaveis: [] }
   const html = renderReport(
@@ -266,8 +267,8 @@ test('browser steps are checked and rendered with a portable Playwright script',
       },
       { mission, executions: [], candidateCount: 0, now: NOW },
     ),
-    { cap: 5, mutating: false, origins: ['http://127.0.0.1:8088'] },
+    { cap: 5, mutating: false },
   )
-  assert.match(html, /navegador\.mjs/)
-  assert.match(html, /playwright/)
+  assert.match(html, /No seu navegador/)
+  assert.doesNotMatch(html, /navegador\.mjs|playwright/i)
 })

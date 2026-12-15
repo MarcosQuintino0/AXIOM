@@ -59,7 +59,7 @@ function compact(overrides: Record<string, unknown> = {}) {
             },
           ],
           corrigido: 'uma resposta 409',
-          restauracao: 'apagar o pedido de teste',
+          restauracao: 'curl -s -X DELETE $BASE/a/1',
         },
       },
     ],
@@ -164,7 +164,7 @@ test('variables, scripts and request targets are validated; payload URLs are all
     const input = compact()
     const poc = (input.achados[0] as { poc: Record<string, unknown> }).poc
     poc['passos'] = [{ comando: command, esperado: 'x' }]
-    poc['restauracao'] = 'r'
+    poc['restauracao'] = 'curl -s -X DELETE $BASE/a/1'
     Object.assign(poc, extra)
     return pocProblems(complete(input), mission)
   }

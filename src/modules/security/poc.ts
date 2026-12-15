@@ -1,8 +1,7 @@
 import type { Finding, FindingsFile, SecurityMission } from '../../contracts/security.js'
-import { hasLiteralSecret } from './mask.js'
+import { hasLiteralSecret, hasScriptSecret } from './mask.js'
 import { placeholderReasons, unsafeReasons } from './poc-rules.js'
 import { scanFile, scanScript, type ScanState } from './poc-scan.js'
-import { DEFAULT_RESTORE } from './report/library.js'
 
 export interface RequestSpec {
   method: string
@@ -34,7 +33,7 @@ export function powershellCommand(spec: RequestSpec): string {
   const parts = [`Invoke-WebRequest -Method ${spec.method.toUpperCase()} -Uri '${spec.url}'`]
   if (headers.length) parts.push(`-Headers @{ ${headers.join('; ')} }`)
   if (spec.body !== undefined) parts.push(`-Body '${spec.body.replaceAll("'", "''")}'`)
-  return parts.join(' ') + ' -UseBasicParsing'
+  return parts.join(' ') + ' -UseBasicParsing -MaximumRedirection 0'
 }
 
 const REQUEST_FILE = /--pedido[ =]+["']?([\w./\\-]+)/g
@@ -73,14 +72,37 @@ function textProblems(command: string, allowPersonalLogin: boolean): string[] {
   ]
 }
 
+/** A secret the proof needs is read at run time, never written into a script. */
+function secretInScript(content: string): string[] {
+  return hasScriptSecret(content)
+    ? [
+        'o script traz um segredo literal; leia-o na hora da fonte (SEGREDO=$(grep -o ... "$FONTES/arquivo")) ou de uma variável de preparacao',
+      ]
+    : []
+}
+
 function newState(base: ScanState, files: ReadonlySet<string>): ScanState {
-  return { ...base, files, env: new Map(base.env), defined: new Set(base.defined), problems: [] }
+  return {
+    ...base,
+    files,
+    env: new Map(base.env),
+    defined: new Set(base.defined),
+    problems: [],
+    mutating: false,
+  }
 }
 
 function preparationProblems(file: FindingsFile, mission: SecurityMission) {
   const names = new Set(file.preparacao.arquivos.map((item) => baseName(item.nome)))
   const defined = new Set(file.preparacao.variaveis.map((item) => item.nome))
-  const base: ScanState = { mission, files: names, env: new Map(), defined, problems: [] }
+  const base: ScanState = {
+    mission,
+    files: names,
+    env: new Map(),
+    defined,
+    problems: [],
+    mutating: false,
+  }
   const problems: string[] = []
   for (const item of file.preparacao.variaveis) {
     const own = newState({ ...base, defined: new Set(defined) }, names)
@@ -94,7 +116,11 @@ function preparationProblems(file: FindingsFile, mission: SecurityMission) {
   for (const script of file.preparacao.arquivos) {
     const own = newState(base, names)
     scanFile(script.nome, script.conteudo, own)
-    const found = [...own.problems, ...unsafeReasons(script.conteudo)]
+    const found = [
+      ...own.problems,
+      ...unsafeReasons(script.conteudo),
+      ...secretInScript(script.conteudo),
+    ]
     problems.push(...found.map((text) => `preparacao ${script.nome}: ${text}`))
   }
   return { problems, base }
@@ -111,6 +137,8 @@ function findingProblems(finding: Finding, file: FindingsFile, base: ScanState):
     scanFile(script.nome, script.conteudo, state)
     for (const reason of unsafeReasons(script.conteudo))
       state.problems.push(`${script.nome}: o script ${reason}`)
+    for (const reason of secretInScript(script.conteudo))
+      state.problems.push(`${script.nome}: ${reason}`)
   }
   finding.poc.passos.forEach((step, index) => {
     if (!step.comando) return
@@ -130,33 +158,38 @@ function findingProblems(finding: Finding, file: FindingsFile, base: ScanState):
     problems.push(...check.problems.map((text) => `endpoint ${endpoint}: ${text}`))
   }
   return [
-    ...restoreProblems(finding),
+    ...restoreProblems(finding, state, files),
     ...[...problems, ...state.problems].map((text) => `${finding.id} ${text}`),
   ]
 }
 
-const STATE_CHANGE =
-  /-X\s*(?:POST|PUT|PATCH|DELETE)\b|--request[ =]+(?:POST|PUT|PATCH|DELETE)\b|\s-d\s|\s--data|\s--json\b|\s-F\s|\s--form\b|-Method\s+(?:Post|Put|Patch|Delete)\b/i
-const SESSION_URL = /login|signin|sign-in|token|\/auth|session/i
+const RESTORE_COMMAND = /^(?:curl|curl\.exe|iwr|irm|invoke-webrequest|invoke-restmethod|qa\s)/i
 
-function changesState(finding: Finding): boolean {
-  const mutatingPedido = finding.poc.arquivos.some((file) =>
-    /"method"\s*:\s*"(?:POST|PUT|PATCH|DELETE)"/i.test(file.conteudo),
-  )
-  const mutatingStep = finding.poc.passos.some(
-    (step) =>
-      step.comando !== undefined &&
-      STATE_CHANGE.test(step.comando) &&
-      !SESSION_URL.test(step.comando),
-  )
-  return mutatingStep || mutatingPedido
+function restoreLines(text: string): string[] {
+  return text
+    .split('\n')
+    .map((line) => line.replace(/^\s*(?:[-*]|\d+[.)])\s*/, '').trim())
+    .filter(Boolean)
 }
 
-function restoreProblems(finding: Finding): string[] {
-  if (!changesState(finding) || finding.poc.restauracao !== DEFAULT_RESTORE) return []
-  return [
-    `${finding.id}: a prova muda dados (POST/PUT/PATCH/DELETE ou rajada); informe poc.restauracao (como desfazer pelo próprio sistema) ou sem_alteracao_persistente com o motivo`,
-  ]
+/** A proof that changes data needs at least one runnable restoration step, or a stated reason. */
+function restoreProblems(finding: Finding, state: ScanState, files: ReadonlySet<string>): string[] {
+  const text = finding.poc.restauracao
+  if (!state.mutating || /^Nada a desfazer:/i.test(text)) return []
+  const reset = state.mission.comando_reset
+  const problems: string[] = []
+  let runnable = false
+  for (const line of restoreLines(text)) {
+    if (reset && line.includes(reset)) runnable = true
+    else if (RESTORE_COMMAND.test(line)) {
+      const own = newState(state, files)
+      scanScript(line, own)
+      problems.push(...own.problems.map((item) => `restauracao: ${item}`))
+      runnable ||= own.problems.length === 0
+    }
+  }
+  const hint = `${finding.id}: a prova muda dados; poc.restauracao precisa de ao menos um passo executável que desfaz a mudança (um curl pelo próprio sistema${reset ? ', ou o comando de reset da missão' : ''}), ou informe sem_alteracao_persistente com o motivo`
+  return runnable ? problems : [hint, ...problems]
 }
 
 /** Check every proof: targets in scope, nothing destructive, every variable and file defined. */

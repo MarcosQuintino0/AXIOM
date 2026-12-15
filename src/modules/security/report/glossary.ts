@@ -51,7 +51,7 @@ const TERMS: readonly Term[] = [
   },
   {
     name: 'CORS',
-    pattern: /\bCORS\b/i,
+    pattern: /\bCORS\b|access-control-/i,
     meaning: 'Regra do navegador que diz quais outros sites podem ler respostas do sistema.',
   },
   {
@@ -81,6 +81,12 @@ const TERMS: readonly Term[] = [
     name: 'CVE',
     pattern: /\bCVE-\d{4}-\d+/i,
     meaning: 'Número público de uma vulnerabilidade conhecida em um produto ou biblioteca.',
+  },
+  {
+    name: 'HttpOnly e Secure (cookies)',
+    pattern: /httponly|\bsecure\b|samesite/i,
+    meaning:
+      'Marcas do cookie: HttpOnly impede que scripts da página o leiam; Secure só o envia por conexão protegida (HTTPS); SameSite limita o envio em outros sites.',
   },
   {
     name: 'Cabeçalho de segurança',

@@ -260,7 +260,7 @@ function productionNameProblems(mission: SecurityMission): string[] {
     : []
 }
 
-/** List every reason the mission must be refused. An empty list means the mission may start. */
+/** Exclusions must be a path or a URL; a bare word would silently exclude nothing. */
 function exclusionProblems(mission: SecurityMission): string[] {
   return mission.exclusoes
     .filter((entry) => !entry.startsWith('/') && !/^https?:\/\/[^/]+/i.test(entry))
@@ -270,7 +270,7 @@ function exclusionProblems(mission: SecurityMission): string[] {
     )
 }
 
-/** Every reason the mission cannot run, in one list. */
+/** List every reason the mission must be refused. An empty list means the mission may start. */
 export function missionProblems(mission: SecurityMission, now: Date = new Date()): string[] {
   return [
     ...periodProblems(mission, now),

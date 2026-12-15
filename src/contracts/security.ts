@@ -34,6 +34,8 @@ export interface SecurityMission {
   permite_ativo?: boolean | undefined
   /** Largest synchronized burst the mission allows (default 20, at most 50). */
   rajada_max?: number | undefined
+  /** Command that resets the lab, when the mission declares one. */
+  comando_reset?: string | undefined
   evidencias?: string | undefined
 }
 
@@ -161,6 +163,7 @@ const readMission = (reader: Reader): SecurityMission => ({
   autorizacao_escrita: reader.maybeText('autorizacao_escrita'),
   permite_ativo: reader.maybeBoolean('permite_ativo'),
   rajada_max: reader.maybeNumber('rajada_max', 1, 50),
+  comando_reset: reader.maybeText('comando_reset'),
   evidencias: reader.maybeText('evidencias'),
 })
 

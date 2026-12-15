@@ -1,8 +1,9 @@
 import type { Confidence, Finding, ScriptFile, Severity } from '../../../contracts/security.js'
 import { explainVector } from '../cvss.js'
 import { maskSecrets } from '../mask.js'
-import { portableBrowserScript } from './browser-script.js'
+import { manualBrowserSteps } from './browser-steps.js'
 import { type BurstRules, portableBurstScript } from './burst-script.js'
+import { termsIn } from './glossary.js'
 import { anchor, esc, list, paragraphs } from './html.js'
 
 export const SEVERITY_LABEL: Readonly<Record<Severity, string>> = {
@@ -60,6 +61,22 @@ function severityReason(finding: Finding): string {
   return `${esc(because)}<span class="meta">CVSS 3.1: ${esc(finding.cvss_pontuacao ?? '?')} <code>${esc(finding.cvss_vetor)}</code></span> `
 }
 
+/** One plain line for each technical term the card uses, so the reader need not scroll to the glossary. */
+function plainTerms(finding: Finding): string {
+  const text = [
+    finding.resumo_simples,
+    finding.por_que_importa,
+    finding.impacto,
+    finding.titulo,
+  ].join('\n')
+  const terms = termsIn(text).filter((term) => term.name !== 'Prova de conceito')
+  return terms.length
+    ? '<p class="meta">' +
+        terms.map((term) => `<strong>${esc(term.name)}</strong>: ${esc(term.meaning)}`).join(' ') +
+        '</p>'
+    : ''
+}
+
 function where(finding: Finding): string {
   const files = finding.componentes.map(
     (item) => `<code>${esc(item.arquivo)}${item.linha ? ':' + item.linha : ''}</code>`,
@@ -69,27 +86,27 @@ function where(finding: Finding): string {
   return list([...files, ...endpoints])
 }
 
-/** A burst step also gets a script that needs only Node, so a reader without the QA CLI can run it. */
-function portableScript(command: string, files: readonly ScriptFile[], rules: BurstRules): string {
-  if (command.includes('seguranca navegador')) return portableBrowser(command, files, rules)
-  const name = /--pedido[ =]+["']?([\w./\\-]+)/.exec(command)?.[1]
-  const spec = files.find(
+function declared(command: string, option: string, files: readonly ScriptFile[]) {
+  const name = new RegExp('--' + option + '[ =]+["\']?([\\w./\\\\-]+)').exec(command)?.[1]
+  return files.find(
     (file) => name && file.nome.replaceAll('\\', '/').endsWith(name.replace(/^\.\//, '')),
   )
+}
+
+/**
+ * A burst step gets a script that needs only Node, and a browser step gets plain manual steps, so
+ * a reader without the QA CLI can repeat the proof. The CLI command stays as the operator option.
+ */
+function portableScript(command: string, files: readonly ScriptFile[], rules: BurstRules): string {
+  if (command.includes('seguranca navegador')) {
+    const spec = declared(command, 'roteiro', files)
+    const steps = spec ? manualBrowserSteps(spec.conteudo) : []
+    return steps.length ? `<p>No seu navegador:</p>${list(steps.map(esc), true)}` : ''
+  }
+  const spec = declared(command, 'pedido', files)
   const script = spec ? portableBurstScript(spec.conteudo, rules) : undefined
   return script
     ? `<p>Salve como <code>rajada.mjs</code> e rode <code>node rajada.mjs</code> (Node 18 ou mais novo, no mesmo terminal da preparação).</p>${code(script)}`
-    : ''
-}
-
-function portableBrowser(command: string, files: readonly ScriptFile[], rules: BurstRules): string {
-  const name = /--roteiro[ =]+["']?([\w./\\-]+)/.exec(command)?.[1]
-  const spec = files.find(
-    (file) => name && file.nome.replaceAll('\\', '/').endsWith(name.replace(/^\.\//, '')),
-  )
-  const script = spec ? portableBrowserScript(spec.conteudo, rules) : undefined
-  return script
-    ? `<p>Salve como <code>navegador.mjs</code> e rode <code>node navegador.mjs</code>. Precisa do Playwright (<code>npm i playwright</code> e <code>npx playwright install chromium</code>); tudo fora do escopo é bloqueado sem ser acessado.</p>${code(script)}`
     : ''
 }
 
@@ -139,7 +156,7 @@ export function renderCard(
   return `<section class="card ${severity}" id="${anchor(finding.id)}">
 <h2 style="border:0;margin-top:0">${esc(finding.id)} — ${esc(finding.titulo)}</h2>
 <p><span class="badge ${severity}">${SEVERITY_LABEL[severity]}</span><span class="badge plain">${esc(finding.confianca)}</span><span class="badge plain">${esc(finding.categoria)}</span>${finding.cwe.map((cwe) => `<span class="badge plain">${esc(cwe)}</span>`).join('')}</p>
-<h3>O que é</h3>${paragraphs(finding.resumo_simples)}
+<h3>O que é</h3>${paragraphs(finding.resumo_simples)}${plainTerms(finding)}
 <h3>Por que importa</h3>${paragraphs(finding.por_que_importa)}
 <h3>O que um atacante poderia fazer</h3>${paragraphs(finding.impacto)}
 <h3>Onde está</h3>${where(finding)}${finding.usos.length ? '<p>Onde o código vulnerável é usado:</p>' + list(finding.usos.map(esc)) : ''}

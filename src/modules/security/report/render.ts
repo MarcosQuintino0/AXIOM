@@ -109,13 +109,7 @@ function glossary(file: FindingsFile): string {
 }
 
 /** Commands, scripts and their names are shown as written so every step stays runnable. */
-const KEEP_VERBATIM: ReadonlySet<string> = new Set([
-  'comando',
-  'bash',
-  'powershell',
-  'conteudo',
-  'nome',
-])
+const KEEP_VERBATIM: ReadonlySet<string> = new Set(['comando', 'bash', 'powershell', 'nome'])
 
 /** Validate the findings against the contract and render one self-contained HTML document. */
 export function renderReport(input: unknown, rules?: BurstRules): string {
