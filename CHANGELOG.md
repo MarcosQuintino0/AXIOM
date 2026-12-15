@@ -2,6 +2,10 @@
 
 ## Ainda sem versão oficial
 
+- O [mapa de cobertura por produto](docs/mapa-cobertura.md) separa frontend e backend, mostra lacunas por módulo e diferencia automação de resultado da execução.
+
+- A [referência da investigação](evals/results/investigacao-20261214.md) fica congelada. A skill confere o plano e o saldo com `preflight`, verifica exclusões com `notContains` e identifica recusas em lotes independentes.
+
 - A retomada rejeita registros de consumo inválidos antes de calcular o orçamento. O build recria a distribuição local.
 - Os [controles de engenharia](docs/engenharia/consolidacao.md) protegem os requisitos mínimos, detectam asserções constantes e medem mudanças em scripts críticos separadamente.
 - Os ensaios de mutação incluem orçamento e decisão de aprovação. O painel exibe consumo e tempo disponíveis e identifica exercícios assistidos.

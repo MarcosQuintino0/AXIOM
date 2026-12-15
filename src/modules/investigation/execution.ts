@@ -7,6 +7,7 @@ import { checkOutput } from '../../core/persistence/artifacts.js'
 import { verified } from '../../core/persistence/evidence.js'
 import { save } from '../../core/persistence/json.js'
 import { policy } from '../../core/policy.js'
+import { checkRunLimits } from '../../core/run-limits.js'
 import { isRecord, requireThat } from '../../core/shared/assertions.js'
 import { now } from '../../core/shared/clock.js'
 import { digest } from '../../core/shared/hash.js'
@@ -14,10 +15,10 @@ import type { RunContext } from '../../core/types.js'
 import { databaseReader } from '../database.js'
 import { applyProbeResults, validateProbes } from '../flows.js'
 import {
-  allRuns,
   checksBehavior,
   checksProduct,
   collectRiskEvidence,
+  remaining,
   validatePlan,
   validateRiskChecks,
 } from '../planning.js'
@@ -42,19 +43,17 @@ function resolvePlan(context: RunContext, input: unknown) {
   return { plan: planEnvelope(expanded, 'Informe steps'), origin: undefined }
 }
 
-function recordHypothesis(
-  context: RunContext,
-  plan: ExperimentPlan,
-  origin: RunRecord | undefined,
-) {
-  const { hypotheses } = context.state
-  const { hypothesis, expected, source, alternative } = plan
-  if (!hypothesis) return
+function validateHypothesis(plan: ExperimentPlan) {
+  if (!plan.hypothesis) return
   for (const field of HYPOTHESIS_FIELDS) {
     const value = plan[field]
     requireThat(typeof value === 'string' && value.trim(), 'Campo obrigatório: ' + field)
   }
-  if (origin) return
+}
+
+function recordHypothesis({ state: { hypotheses } }: RunContext, plan: ExperimentPlan) {
+  const { hypothesis, expected, source, alternative } = plan
+  if (!hypothesis) return
 
   hypotheses.push({
     id: 'H' + (hypotheses.length + 1),
@@ -66,21 +65,45 @@ function recordHypothesis(
   })
 }
 
-function reserveRun(
-  context: RunContext,
-  plan: ExperimentPlan,
-  origin: RunRecord | undefined,
-  availableSteps: number,
-): RunRecord {
-  const { state, dir, flush } = context
+function prepareExperiment(context: RunContext, input: unknown) {
+  const { state } = context
+  const left = remaining(context)
+  requireThat(!left.awaitingUsage, 'Registre o consumo com usage antes de iniciar o ensaio')
+  requireThat(!left.stop, 'Sessão fechada ou orçamento esgotado')
+  const { plan, origin } = resolvePlan(context, input)
   requireThat(Array.isArray(plan.steps) && plan.steps.length > 0, 'Informe steps')
+  checkRunLimits(plan.steps)
+  requireThat(
+    plan.steps.length <= left.steps,
+    'Limite de ações excedido. O plano exige ' +
+      plan.steps.length +
+      ' passos e restam ' +
+      left.steps +
+      '.',
+  )
   const risks = validatePlan(context, plan)
   validateOperationLinks(context, plan)
   const probes = validateProbes(state, plan, risks, origin ? checksProduct : checksBehavior)
   const riskChecks = validateRiskChecks(plan, risks, probes)
-  requireThat(plan.steps.length <= availableSteps, 'Limite de ações excedido')
-  recordHypothesis(context, plan, origin)
+  validateHypothesis(plan)
+  return { plan, origin, risks, probes, riskChecks, left }
+}
 
+/** Estimate step and attempt costs without recording a hypothesis or opening the browser. */
+export function preflight(context: RunContext, input: unknown) {
+  const { plan, left } = prepareExperiment(context, input)
+  const steps = plan.steps.length
+  const after = { steps: left.steps - steps, runs: left.runs - 1 }
+  return { steps, after, canRepeat: after.runs > 0 && after.steps >= steps }
+}
+
+function reserveRun(
+  context: RunContext,
+  prepared: ReturnType<typeof prepareExperiment>,
+): RunRecord {
+  const { state, dir, flush } = context
+  const { plan, origin, risks, probes, riskChecks } = prepared
+  if (!origin) recordHypothesis(context, plan)
   const run: RunRecord = {
     id: 'E' + (state.runs.length + 1),
     started: now(),
@@ -121,6 +144,7 @@ async function invokeRunner(
   runner: Runner,
 ): Promise<ExperimentResult> {
   try {
+    requireThat(availableTime > 0, 'Tempo da sessão esgotado')
     return await runner({
       url: context.mission.url,
       steps: plan.steps,
@@ -179,17 +203,12 @@ function finishRun(
 
 /** Reserve the attempt before running and seal the evidence before recording the outcome. */
 export async function experiment(context: RunContext, input: unknown, runner: Runner) {
-  const { mission, state } = context
-  const { maxRuns, maxSteps, maxMinutes } = policy(mission)
-  const availableTime = Date.parse(state.opened) + maxMinutes * MILLISECONDS_PER_MINUTE - Date.now()
-  const consumed = allRuns(state)
-  requireThat(
-    !state.closed && consumed.length < maxRuns && availableTime > 0,
-    'Sessão fechada ou orçamento esgotado',
-  )
-  const { plan, origin } = resolvePlan(context, input)
-  const availableSteps = maxSteps - consumed.reduce((total, run) => total + run.steps, 0)
-  const run = reserveRun(context, plan, origin, availableSteps)
+  const prepared = prepareExperiment(context, input)
+  const { plan, left } = prepared
+  const run = reserveRun(context, prepared)
+  const { maxMinutes } = policy(context.mission)
+  const availableTime =
+    Date.parse(context.state.opened) + maxMinutes * MILLISECONDS_PER_MINUTE - Date.now()
   const result = await invokeRunner(context, { run, plan }, availableTime, runner)
   const riskEvidence = finishRun(context, plan, result, run)
   return {
@@ -198,7 +217,7 @@ export async function experiment(context: RunContext, input: unknown, runner: Ru
     ...assertionGaps(plan, result),
     ...(run.probes?.length ? { probes: run.probes } : {}),
     ...(run.risks?.length ? { riskEvidence } : {}),
-    remainingRuns: maxRuns - consumed.length - 1,
+    remainingRuns: left.runs - 1,
   }
 }
 

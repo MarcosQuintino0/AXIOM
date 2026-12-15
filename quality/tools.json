@@ -476,6 +476,18 @@
       "example": "qa plan plan.json"
     },
     {
+      "id": "preflight",
+      "kind": "qa",
+      "version": 1,
+      "capabilities": ["planning", "efficiency"],
+      "determinism": "stateful",
+      "resources": ["mission"],
+      "effects": ["session-log"],
+      "input": "Proposed experiment plan with steps or a sample table",
+      "output": "Expanded step count, projected balance and repeat capacity",
+      "example": "qa preflight experiment.json"
+    },
+    {
       "id": "predict",
       "kind": "qa",
       "version": 1,

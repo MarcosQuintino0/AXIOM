@@ -82,18 +82,23 @@ export function declareOperations({ state }: Pick<RunContext, 'state'>, input: u
   return state.operations
 }
 
+function samplePath(step: ExperimentStep | undefined) {
+  const actual = step?.actual
+  return record(actual) ? actual.path : undefined
+}
+
 /** Recompile the sealed sample to avoid attributing arbitrary step sequences to a single operation. */
-export function sampleSteps(steps: ExperimentStep[]) {
+export function sampleSteps(steps: ExperimentStep[], independent = false) {
   const count = steps.length / 2
   if (!Number.isInteger(count) || count < 2 || count > 20) return []
-  const cases = steps
-    .slice(0, count)
-    .map((action, index) => ({ body: action?.body, expected: steps[count + index]?.expected }))
+  const cases = steps.slice(0, count).map((action, index) => {
+    const checkStep = steps[count + index]
+    return { body: action?.body, expected: checkStep?.expected, path: samplePath(checkStep) }
+  })
   try {
     const url = steps[0]?.url
-    const actual = steps[count]?.actual
-    const path = record(actual) ? actual.path : undefined
-    const expanded = expandSamples({ samples: { url, path, cases, sideEffectFree: true } })
+    if (!independent && cases.some((row) => !isDeepStrictEqual(row.path, cases[0]?.path))) return []
+    const expanded = expandSamples({ samples: { url, cases, sideEffectFree: true } })
     return isDeepStrictEqual(steps, expanded.steps) ? cases.map((_, index) => index + 1) : []
   } catch {
     return []
@@ -112,8 +117,13 @@ function pendingOperation(
       : Array.isArray(item?.steps) && item.steps.includes(source),
   )
   const operation = typeof link === 'string' ? link : link?.name
-  const reference = (typeof link === 'string' ? requests : link?.steps)?.find((index) =>
-    passed.has(index),
+  const reference = (typeof link === 'string' ? requests : link?.steps)?.find(
+    (index) =>
+      passed.has(index) &&
+      isDeepStrictEqual(
+        samplePath(plan.steps[requests.length + index - 1]),
+        samplePath(plan.steps[requests.length + source - 1]),
+      ),
   )
 
   return { operation, reference }
@@ -166,7 +176,7 @@ export function pendingCases(
   if (!offline?.some((row) => row.pass === false)) return []
   const failure = failedSampleStep(result)
   if (!failure) return []
-  const requests = sampleSteps(plan.steps)
+  const requests = sampleSteps(plan.steps, plan.independentSamples)
   const count = requests.length
   if (!count) return []
   const errorStep = failure.step
@@ -200,7 +210,7 @@ export function validateOperationLinks(
     const indexes =
       typeof entry === 'string'
         ? operations.length === 1
-          ? sampleSteps(steps)
+          ? sampleSteps(steps, plan.independentSamples)
           : undefined
         : entry?.steps
     check(

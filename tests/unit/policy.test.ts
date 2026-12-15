@@ -63,3 +63,39 @@ test('rejects execution limits outside the positive safe integers', () => {
     }
   }
 })
+
+test('requires a positive safe token ceiling before allocating a reserve', () => {
+  for (const maxTokens of [0, -1, 1.25, Number.MAX_SAFE_INTEGER + 1, Infinity, NaN]) {
+    assert.throws(() => policy({ ...authorizedMission, budget: { maxTokens } }), {
+      message: 'Limite de tokens inválido',
+    })
+  }
+  for (const budget of [
+    { reserveTokens: 1 },
+    { maxTokens: 3, reserveTokens: 3 },
+    { maxTokens: 3, reserveTokens: 4 },
+    { maxTokens: 3, reserveTokens: -1 },
+    { maxTokens: 3, reserveTokens: 0.5 },
+  ]) {
+    assert.throws(() => policy({ ...authorizedMission, budget }), {
+      message: 'Reserva de tokens inválida',
+    })
+  }
+})
+
+test('permits an explicit zero reserve and keeps at least one spendable token', () => {
+  for (const budget of [
+    { reserveTokens: 0 },
+    { maxTokens: 1 },
+    { maxTokens: 1, reserveTokens: 0 },
+    { maxTokens: 2, reserveTokens: 1 },
+    { maxTokens: Number.MAX_SAFE_INTEGER, reserveTokens: Number.MAX_SAFE_INTEGER - 1 },
+  ]) {
+    assert.deepEqual(policy({ ...authorizedMission, budget }), {
+      maxRuns: 12,
+      maxSteps: 150,
+      maxMinutes: 20,
+      ...budget,
+    })
+  }
+})

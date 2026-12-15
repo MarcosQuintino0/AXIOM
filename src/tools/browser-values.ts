@@ -1,5 +1,8 @@
 import { isDeepStrictEqual } from 'node:util'
 
+import { savedReference } from '../contracts/saved-reference.js'
+export { savedReference } from '../contracts/saved-reference.js'
+
 /** Narrows a value before reading fields from declarative input or an observation. */
 export function isObjectLike(value: unknown): value is Record<PropertyKey, unknown> {
   return value !== null && typeof value === 'object'
@@ -51,20 +54,19 @@ function compareNumbers(
   return predicate(actual, expected)
 }
 
+function contains(actual: unknown, expected: unknown) {
+  if (Array.isArray(actual)) return actual.some((item) => isDeepStrictEqual(item, expected))
+  if (typeof actual === 'string' && typeof expected === 'string') return actual.includes(expected)
+  throw new Error('contains requires an array or two strings')
+}
+
 type Comparison = (actual: unknown, expected: unknown) => boolean
 const comparators = new Map<string, Comparison>([
   ['equals', isDeepStrictEqual],
   ['notEquals', (actual, expected) => !isDeepStrictEqual(actual, expected)],
   ['sameMultiset', sameMultiset],
-  [
-    'contains',
-    (actual, expected) => {
-      if (Array.isArray(actual)) return actual.some((item) => isDeepStrictEqual(item, expected))
-      if (typeof actual === 'string' && typeof expected === 'string')
-        return actual.includes(expected)
-      throw new Error('contains requires an array or two strings')
-    },
-  ],
+  ['contains', contains],
+  ['notContains', (actual, expected) => !contains(actual, expected)],
   ['greaterThan', (actual, expected) => compareNumbers(actual, expected, (a, b) => a > b)],
   ['lessThan', (actual, expected) => compareNumbers(actual, expected, (a, b) => a < b)],
 ])
@@ -82,22 +84,6 @@ export function liveReference(
     isObjectLike(operand) &&
     Object.hasOwn(operand, 'target') &&
     Object.keys(operand).every((key) => ['target', 'property'].includes(key))
-  )
-}
-
-interface SavedReference {
-  ref: unknown
-  path?: unknown
-  column?: unknown
-  aggregate?: unknown
-}
-
-/** Recognizes the exact field set that describes a saved observation. */
-export function savedReference(operand: unknown): operand is SavedReference {
-  return (
-    isObjectLike(operand) &&
-    Object.hasOwn(operand, 'ref') &&
-    Object.keys(operand).every((key) => ['ref', 'path', 'column', 'aggregate'].includes(key))
   )
 }
 

@@ -23,6 +23,8 @@ Identifique o que é exigido pela versão atual. Para uma propriedade necessári
 
 ## 2. Escolha a entrada que separa duas explicações
 
+Antes do lote, escolha uma condição válida que os exemplos comuns não exercitam. Quando possível, troque uma repetição por um contraste isolado de escala, representação ou histórico. Preserve o controle e saldo para confirmar. Confira o contrato de cada operação separadamente. Em consultas independentes do histórico, comece com outra busca de resultado distinto. Após comprovar a conclusão, confira a presença do item obrigatório e a ausência de um incompatível no mesmo recorte.
+
 Parta da decisão do usuário que depende da regra. Imagine uma implementação incorreta que passaria em todos os exemplos disponíveis. Que teste a faria dar um resultado diferente do correto? Escreva as duas previsões. Se coincidirem, troque os dados ou a observação antes de gastar uma execução.
 
 Para descobrir uma segunda suspeita, mude de mecanismo. Pergunte o que deveria continuar igual ao trocar a ordem, agrupar ações ou mudar a representação. Depois pergunte qual mudança deve obrigatoriamente mudar o efeito. Confirme as duas propriedades no contrato. Em uma interface verifique também o próximo consumidor do resultado, inclusive depois de uma edição ou conclusão tardia.
@@ -40,6 +42,8 @@ Use `plan.leads` como pistas de leitura quando disponíveis. Confira se o ramo r
 Em operações independentes sem efeitos colaterais, prefira `samples` para expectativas literais e `relations` para transformações de um controle. Em uma tabela use `operation` e `risk` por linha. Aproveite o saldo indicado em `guidance.strategy` para contrastar aceitação e recusa, configurações e entradas representativas de ramos ainda desconhecidos. Não use lotes em mutações. Separe comparações independentes se a primeira falha impedir a observação das demais.
 
 ## 3. Meça efeitos e reavalie
+
+Use `preflight` para verificar referências e saldo antes de executar um plano longo. Em consultas concluídas, confira presença com `contains` e exclusão com `notContains`. Quando várias respostas recusarem a entrada, consulte `refusedSamples` e verifique o contrato antes de classificar a divergência.
 
 Uma execução inicia navegador limpo e pode preservar o servidor. Isole a massa. Antes de comparar um resultado temporário, pergunte o que se perderia se o ensaio parasse agora. Com as precondições provadas, capture as leituras independentes da mesma ocorrência que o reinício ou a próxima ação apagaria. Use `saveAs` para conferir os valores depois. Não antecipe ações que dependam de uma validação, nem repita uma alteração para recuperar a evidência. Uma leitura salva sem a respectiva asserção continua pendente de verificação. Em `run`, informe hipótese, regra, fonte e alternativa. Para cada risco indique a asserção correspondente com `riskChecks` ou associe efeitos de um [fluxo](../../docs/fluxos.md) por `probes`. Com um único risco sem vínculos, a CLI faz a associação. Uma asserção atingida não cobre todas as regras da operação.
 

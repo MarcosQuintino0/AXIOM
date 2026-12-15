@@ -63,12 +63,7 @@ export function remaining(ctx: PlanningContext): BudgetRemaining {
     usage = state.usage ?? []
   const { total, cached } = usageTotals(usage)
   check(validSessionTime(state.opened), 'Invalid session opened')
-  const max = mission.budget?.maxTokens
-  if (max !== undefined)
-    check(
-      typeof max === 'number' && Number.isSafeInteger(max) && max > 0,
-      'Limite de tokens inválido',
-    )
+  const { maxTokens: max, reserveTokens = 0 } = limits
   const runs = allRuns(state)
   const result = {
     runs: limits.maxRuns - runs.length,
@@ -77,7 +72,8 @@ export function remaining(ctx: PlanningContext): BudgetRemaining {
       0,
       Math.ceil((Date.parse(state.opened) + 60000 * limits.maxMinutes - Date.now()) / 1000),
     ),
-    tokens: max === undefined ? null : Math.max(0, max - total),
+    tokens: max === undefined ? null : Math.max(0, max - total - reserveTokens),
+    ...(reserveTokens ? { reserveTokens, awaitingUsage: !usage.length } : {}),
     usage: usage.length ? { total, cached, uncachedAndOutput: total - cached } : null,
   }
   return {
@@ -87,7 +83,8 @@ export function remaining(ctx: PlanningContext): BudgetRemaining {
       result.runs <= 0 ||
       result.steps <= 0 ||
       !result.seconds ||
-      result.tokens === 0,
+      result.tokens === 0 ||
+      result.awaitingUsage,
     ),
   }
 }

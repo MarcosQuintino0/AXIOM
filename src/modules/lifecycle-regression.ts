@@ -21,6 +21,7 @@ const operators = new Set([
   'notEquals',
   'sameMultiset',
   'contains',
+  'notContains',
   'greaterThan',
   'lessThan',
 ])

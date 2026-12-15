@@ -13,6 +13,7 @@ type KnownResults = {
   recall: Awaited<ReturnType<typeof import('./modules/library.js').recall>>
   next: ReturnType<typeof import('./modules/planning.js').schedule>
   plan: Awaited<ReturnType<typeof import('./cli/planning.js').planCommand>>
+  preflight: ReturnType<typeof import('./modules/investigation.js').preflight>
   run: { id: string; status: string; error?: unknown }
   replay: { id: string; status: string; error?: unknown }
   close: { id: string; report: string; guides: string[]; findings: number; executions: number }
@@ -40,8 +41,13 @@ export function main<Command extends keyof KnownResults>(
 export function main<T = unknown>(root: string, args: string[]): Promise<T>
 export async function main(
   root: string,
-  [command = 'help', argument, detail]: string[],
+  [command = 'help', ...parameters]: string[],
 ): Promise<unknown> {
+  const [argument, detail] = parameters
+  if (command === 'product-map') {
+    const { productMapCommand } = await import('./modules/product-map/index.js')
+    return productMapCommand(root, parameters)
+  }
   if (!command || command === 'help') return help()
   if (command === '--version') return version()
   if (command === 'skill') return skill()

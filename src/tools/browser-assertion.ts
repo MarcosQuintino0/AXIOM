@@ -45,7 +45,9 @@ async function assertEventually(
     previous = actual
     samples++
     const stable = now - since >= 100
-    if (compare(actual, expected) && stable) return { operator, actual, expected, samples }
+    // A list may still be loading while the excluded item is absent.
+    if (compare(actual, expected) && stable && (operator !== 'notContains' || now >= end))
+      return { operator, actual, expected, samples }
     if (now >= end) {
       if (!stable) throw new Error('Unstable observation at the end of the assertion window')
       throw new AssertionFailure(operator, actual, expected)

@@ -30,6 +30,7 @@ export interface OperationLink {
 /** The plan recorded with an experiment before its steps run. */
 export interface ExperimentPlan extends Record<string, unknown> {
   steps: ExperimentStep[]
+  independentSamples?: boolean
   hypothesis?: string
   expected?: string
   source?: string
@@ -197,6 +198,8 @@ export interface BudgetRemaining {
   steps: number
   seconds: number
   tokens: number | null
+  reserveTokens?: number
+  awaitingUsage?: boolean
   stop: boolean
   usage: { total: number; cached: number; uncachedAndOutput: number } | null
 }

@@ -14,6 +14,7 @@ Use `qa` na instalação ou `node src/cli.mjs` após `npm run build` no checkout
 | `qa actions [ações]` | Filtra a referência por até oito nomes separados por vírgulas. |
 | `qa center seleção.json` | Reúne sessões em um painel. Use a pasta pai como raiz. |
 | `qa help` | Mostra o protocolo de investigação. |
+| `qa product-map modo arquivo.json [origem=pasta ...]` | Gera inventário, mapa HTML ou PDF de cobertura de frontend e backend. |
 | `qa skill` | Exibe as instruções de qa-investigar. |
 
 ## Comandos de sessão
@@ -48,6 +49,7 @@ Use uma [missão local autorizada](../laboratorio.md) com dados sintéticos e á
 | `qa orient` | Mostra o roteiro inicial e a missão validada. |
 | `qa plan plano.json` | Registra riscos e ordena os próximos casos. |
 | `qa predict [consulta.json]` | Prioriza hipóteses que exigem confirmação. |
+| `qa preflight experimento.json` | Confere o plano e estima o saldo sem reservar uma execução. |
 | `qa pulse` | Resume as atribuições e observações da equipe. |
 | `qa read arquivo [linha]` | Lê uma fonte declarada na missão. |
 | `qa recall [termos]` | Busca regras elegíveis para a versão. |

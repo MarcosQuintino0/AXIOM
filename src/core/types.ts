@@ -11,6 +11,7 @@ import type {
   TeamJob,
   UsageEntry,
 } from '../contracts/planning.js'
+import type { Delivery } from '../contracts/product-map.js'
 
 /** Limits shared by planning, execution, and reporting. */
 export interface MissionBudget {
@@ -18,6 +19,7 @@ export interface MissionBudget {
   maxSteps?: number
   maxMinutes?: number
   maxTokens?: number
+  reserveTokens?: number
   maxAgents?: number
 }
 
@@ -31,6 +33,7 @@ export interface Mission {
   comparison?: { targets: ComparisonTarget[]; versionCheck?: unknown }
   project?: string
   version?: string
+  mapDelivery?: Delivery
   setup?: string
   output?: string
   blind?: boolean
