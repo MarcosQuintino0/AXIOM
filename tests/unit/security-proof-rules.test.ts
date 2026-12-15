@@ -44,7 +44,7 @@ test('proofs beyond a minimal harmless check are refused with a suggested fix', 
     'for i in {1..500}; do curl -s $BASE/t/$i; done': /estrutura de controle/,
     'curl -s $BASE/x PREENCHA_AQUI': /valor a preencher/,
     'curl -s $BASE/orders/<id>': /valor a preencher/,
-    'python3 -c \'import os; os.system("id")\'': /embutido/,
+    'python3 -c \'import os; os.system("id")\'': /lista permitida/,
   }
   for (const [command, reason] of Object.entries(refused))
     assert.match(check([{ comando: command, esperado: 'x' }]), reason, command)

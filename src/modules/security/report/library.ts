@@ -121,6 +121,8 @@ export function classFor(cwes: readonly string[], title: string): ClassText {
   )
 }
 
+/** Restoration value for proofs whose change does not affect later ones: reset once at the end. */
+export const FINAL_RESET = 'ao_final'
 export const DEFAULT_RESTORE =
   'Apague ou desfaça apenas os dados de teste criados nos passos acima (contas, pedidos, arquivos) e confirme que o estado inicial voltou. Se o sistema permitir, reinicie o ambiente de laboratório.'
 export const DEFAULT_PRECONDITION = 'Ambiente de teste autorizado, com contas e dados sintéticos.'

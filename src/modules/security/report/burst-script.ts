@@ -3,11 +3,14 @@ import { isRecord } from '../../../contracts/record.js'
 export interface BurstRules {
   cap: number
   mutating: boolean
+  /** The mission reset command, so cards can tell the reader to redo the preparation. */
+  reset?: string | undefined
 }
 
 interface Plan {
   variables: string[]
   count: number | undefined
+  sequential: boolean
   request: Record<string, unknown>
   fields: unknown[]
 }
@@ -32,17 +35,24 @@ function planOf(specJson: string): Plan | undefined {
   const variables = Array.isArray(spec['variaveis'])
     ? spec['variaveis'].filter((item) => typeof item === 'string')
     : []
-  return { count, request, variables, fields: Array.isArray(spec['campos']) ? spec['campos'] : [] }
+  return {
+    count,
+    request,
+    variables,
+    sequential: spec['modo'] === 'sequencial',
+    fields: Array.isArray(spec['campos']) ? spec['campos'] : [],
+  }
 }
 
 function header(plan: Plan, rules: BurstRules): string {
   const { request, fields, variables } = plan
   const count = plan.count ?? Math.min(20, rules.cap)
-  return `// rajada.mjs: dispara ${count} pedidos (no máximo ${rules.cap} nesta missão) ao mesmo tempo e conta os resultados.
+  return `// rajada.mjs: dispara ${count} pedidos (no máximo ${rules.cap} nesta missão) ${plan.sequential ? 'em sequência' : 'ao mesmo tempo'} e conta os resultados.
 const request = ${JSON.stringify(request, null, 2)}
 const fields = ${JSON.stringify(fields)}
 const allowed = ${JSON.stringify(['BASE', ...variables])}
 const count = ${count}
+const sequential = ${plan.sequential}
 if (count > ${rules.cap}) throw new Error('A missão permite no máximo ${rules.cap} pedidos simultâneos')
 `
 }
@@ -62,7 +72,8 @@ export function portableBurstScript(specJson: string, rules: BurstRules): string
 const BODY = `const fill = (text, i) =>
   String(text)
     .replaceAll('{i}', i)
-    .replace(/\\$\\{?([A-Za-z_]\\w*)\\}?/g, (_all, name) => {
+    .replace(/\\$(?:\\{([A-Za-z_]\\w*)\\}|([A-Za-z_]\\w*))/g, (_all, braced, bare) => {
+      const name = braced ?? bare
       if (!allowed.includes(name)) throw new Error('Variável não permitida: ' + name)
       if (process.env[name] === undefined) throw new Error('Defina ' + name + ' antes (export ' + name + '=...)')
       return process.env[name]
@@ -89,9 +100,15 @@ const send = async (item) => {
     return { status: 'erro', text: '' }
   }
 }
-const tasks = prepared.map((item) => send(item))
-open()
-const results = await Promise.all(tasks)
+const results = []
+if (sequential) {
+  open()
+  for (const item of prepared) results.push(await send(item))
+} else {
+  const tasks = prepared.map((item) => send(item))
+  open()
+  results.push(...(await Promise.all(tasks)))
+}
 const tally = (values) => {
   const counts = {}
   for (const value of values) counts[value] = (counts[value] ?? 0) + 1

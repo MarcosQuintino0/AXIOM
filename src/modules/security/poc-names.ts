@@ -15,6 +15,24 @@ export function idProblems(id: string): string[] {
     : [`o id "${id.slice(0, 20)}" deve ter só letras, números, _ e - (até 40)`]
 }
 
+const CODE_NAME = /\.(?:sh|bash|zsh|mjs|cjs|js|jsx|ts|py|ps1|bat|cmd|rb|php|pl)$/i
+const RESERVED_FILE = /^(?:provas\.sh|rajada-\d+\.mjs|qa-calc\.mjs|\.provas\.tmp|qa_\w*)$/i
+
+/** Why a command may not write to a name: declared files, generated scripts, code or tool config. */
+export function protectedWriteProblems(name: string, files: ReadonlySet<string>): string[] {
+  const plain = name.replace(/^\.\//, '')
+  const protectedName =
+    files.has(plain) ||
+    RESERVED_FILE.test(plain) ||
+    CODE_NAME.test(plain) ||
+    CONFIG_FILE.test(plain)
+  return protectedName
+    ? [
+        `não grave em ${plain}: é arquivo declarado, script ou configuração; use um nome novo como saida.json`,
+      ]
+    : []
+}
+
 /** Why a declared file name is refused: no folders, no leading dot, no tool configuration. */
 export function fileNameProblems(name: string): string[] {
   if (!FILE_NAME.test(name) || name.includes('..'))
@@ -22,11 +40,10 @@ export function fileNameProblems(name: string): string[] {
       `o nome de arquivo "${name.slice(0, 30)}" deve ter só letras, números, _ . - e nenhuma pasta`,
     ]
   if (CONFIG_FILE.test(name)) return [`o arquivo ${name} configura uma ferramenta; use outro nome`]
-  if (/^(?:provas\.sh|rajada-\d+\.mjs|qa_\w*)$/i.test(name))
-    return [`o nome ${name} é reservado ao roteiro gerado`]
-  return /\.(?:sh|bash|zsh|ps1|bat|cmd)$/i.test(name)
-    ? [`${name}: scripts de shell não são aceitos; use .mjs ou .py`]
-    : []
+  if (RESERVED_FILE.test(name)) return [`o nome ${name} é reservado ao roteiro gerado`]
+  return /\.(?:json|txt|csv)$/i.test(name)
+    ? []
+    : [`${name}: arquivos são só de dados (.json, .txt, .csv); para cálculos use node qa-calc.mjs`]
 }
 
 /** BASE and FONTES(_n) come from the mission and are written by the generated script itself. */

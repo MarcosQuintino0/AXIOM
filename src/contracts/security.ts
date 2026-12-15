@@ -52,6 +52,8 @@ interface Preparation {
 interface FindingComponent {
   arquivo: string
   linha: number
+  /** Optional code text expected within a few lines of linha; checked against the sources. */
+  trecho?: string | undefined
 }
 
 interface FindingPoc {
@@ -207,7 +209,11 @@ function parseFinding(reader: Reader): Finding {
     cwe: reader.texts('cwe', { optional: true }),
     componentes: reader.each(
       'componentes',
-      (item) => ({ arquivo: item.text('arquivo'), linha: item.number('linha', 0, 10_000_000) }),
+      (item) => ({
+        arquivo: item.text('arquivo'),
+        linha: item.number('linha', 0, 10_000_000),
+        trecho: item.maybeText('trecho'),
+      }),
       true,
     ),
     endpoints: reader.texts('endpoints', { optional: true }),

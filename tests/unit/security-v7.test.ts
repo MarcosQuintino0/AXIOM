@@ -74,23 +74,6 @@ test('assignments and exports cannot redirect the tools', () => {
   )
 })
 
-test('node and python3 only run declared files with the right extension, all scanned', () => {
-  const bad = "await fetch(process.env.BASE + '/x')"
-  for (const [command, nome] of [
-    ['node p.mts', 'p.mts'],
-    ['node p.txt', 'p.txt'],
-    ['node p', 'p'],
-    ['python3 p.txt', 'p.txt'],
-    ['python3 p.pyw', 'p.pyw'],
-  ] as const)
-    assert.notEqual(proofProblems([command], { files: [{ nome, conteudo: bad }] }), '', command)
-  assert.notEqual(proofProblems(['node p.mjs'], { files: [{ nome: 'p.mjs', conteudo: bad }] }), '')
-  assert.equal(
-    proofProblems(['node p.mjs'], { files: [{ nome: 'p.mjs', conteudo: 'console.log(1)' }] }),
-    '',
-  )
-})
-
 test('every restoration line is validated, whether or not the proof changes data', () => {
   assert.match(
     proofProblems(['curl -s $BASE/a'], { restauracao: 'curl -s -X DELETE http://evil.example/x' }),
@@ -150,46 +133,6 @@ test('variables concatenate, secret-looking queries with variables pass, globs n
   assert.equal(hasLiteralSecret('curl -s "$BASE/x?token=abcdef123456"'), true)
   assert.match(ensureGlobOff('curl -s "$BASE/a[1-3]"'), /curl -g -s/)
   assert.equal(ensureGlobOff('curl -s "${BASE}/a"'), 'curl -s "${BASE}/a"')
-})
-
-test('script false refusals are gone and the write and import gaps are closed', () => {
-  const ok = [
-    [
-      'import json\nfrom urllib.parse import quote\nprint(open("local.json").read(), quote("a"))',
-      'p.py',
-    ],
-    [
-      "import { createHmac } from 'node:crypto'\nconst token = createHmac('sha256', process.env.S).update('a').digest('hex')",
-      'p.mjs',
-    ],
-    ["// request to the URL\nconsole.log(process.env.URL, 'spawn')", 'p.mjs'],
-  ] as const
-  for (const [conteudo, nome] of ok)
-    assert.equal(
-      proofProblems([`${nome.endsWith('py') ? 'python3' : 'node'} ${nome}`], {
-        files: [{ nome, conteudo }],
-      }),
-      '',
-      nome,
-    )
-  const bad = [
-    ['import json, shutil', 'p.py'],
-    ['import json, ctypes', 'p.py'],
-    ["require('fs').createWriteStream('x')", 'p.cjs'],
-    ["import fs from 'fs'\nfs.truncateSync('x')", 'p.mjs'],
-    ["import fs from 'node:fs'\nconsole.log(fs.readFileSync('/etc/passwd'))", 'p.mjs'],
-    ['while (true) {}', 'p.js'],
-    ["open('x', 'w')", 'p.py'],
-  ] as const
-  for (const [conteudo, nome] of bad)
-    assert.notEqual(
-      proofProblems([`${nome.endsWith('py') ? 'python3' : 'node'} ${nome}`], {
-        files: [{ nome, conteudo }],
-      }),
-      '',
-      conteudo,
-    )
-  assert.notEqual(proofProblems(['sort --compress-program=curl a.txt']), '')
 })
 
 test('provas.sh built from hostile data runs with no effect outside its folder', () => {

@@ -2,6 +2,7 @@ import type { Finding, FindingsFile, Severity, ToolExecution } from '../../../co
 import { parseFindings, severities } from '../../../contracts/security.js'
 import { maskDeep, maskSecrets } from '../mask.js'
 import type { BurstRules } from './burst-script.js'
+import { CALC_NAME, CALC_SCRIPT, usesCalc } from './calc-script.js'
 import { renderCard, scriptBlocks, SEVERITY_LABEL } from './cards.js'
 import { termsIn } from './glossary.js'
 import { anchor, esc, list, paragraphs } from './html.js'
@@ -51,24 +52,21 @@ function summary(findings: readonly Finding[]): string {
   return `<ul class="summary">${items.map((item) => '<li>' + item + '</li>').join('')}</ul>`
 }
 
-function jqNote(file: FindingsFile): string {
-  const commands = [
-    ...file.preparacao.variaveis.map((item) => item.bash),
-    ...file.achados.flatMap((item) => item.poc.passos.map((step) => step.comando ?? '')),
-  ]
-  return commands.some((command) => /\bjq\b/.test(command))
-    ? '<p>Alguns comandos usam <code>jq</code>, que não vem no Git Bash do Windows. Instale-o (por exemplo <code>winget install jqlang.jq</code>) ou troque <code>jq -r .campo</code> por <code>grep -o "\\"campo\\":\\"[^\\"]*" | cut -d\\" -f4</code>.</p>'
+/** The fixed helper the tool wrote, shown once so the reader can save and read it. */
+function calcBlock(file: FindingsFile): string {
+  return usesCalc(file)
+    ? `<h3>${CALC_NAME}</h3><p>Auxiliar fixo escrito pela ferramenta (sem rede, sem gravar arquivos): salve com este nome na pasta atual. O <code>provas.sh</code> já o cria.</p><pre><code>${esc(CALC_SCRIPT)}</code></pre>`
     : ''
 }
 
 function preparation(file: FindingsFile): string {
   const { variaveis, arquivos } = file.preparacao
-  if (!variaveis.length && !arquivos.length) return ''
+  if (!variaveis.length && !arquivos.length && !usesCalc(file)) return ''
   const rows = variaveis.map(
     (item) =>
       `<h3>${esc(item.nome)}</h3><p>${esc(item.descricao)}</p><pre><code>${esc(item.bash)}</code></pre>`,
   )
-  return `<h2>Antes de começar</h2><div class="note"><p>Rode estes passos uma vez, no mesmo terminal, antes de qualquer comprovação. Eles definem os dados usados nos comandos abaixo.</p>${jqNote(file)}<p>No Windows, use o Git Bash (instalado com o Git para Windows): os comandos estão escritos para ele.</p></div>${rows.join('')}${scriptBlocks(arquivos)}`
+  return `<h2>Antes de começar</h2><div class="note"><p>Rode estes passos uma vez, no mesmo terminal, antes de qualquer comprovação. Eles definem os dados usados nos comandos abaixo.</p><p>No Windows, use o Git Bash (instalado com o Git para Windows): os comandos estão escritos para ele.</p></div>${rows.join('')}${scriptBlocks(arquivos)}${calcBlock(file)}`
 }
 
 function howToRead(): string {

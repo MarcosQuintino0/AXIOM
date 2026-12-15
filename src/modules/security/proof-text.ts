@@ -1,5 +1,3 @@
-import { joinContinuations } from './poc-shell.js'
-
 /** Quote text for a POSIX shell inside single quotes. */
 export function shQuote(text: string): string {
   return "'" + text.replaceAll("'", "'\\''") + "'"
@@ -7,7 +5,8 @@ export function shQuote(text: string): string {
 
 /** The lines of a restoration, without list bullets, with `\` continuations joined. */
 export function restoreLines(text: string): string[] {
-  return joinContinuations(text)
+  return text
+    .replace(/\\\r?\n/g, ' ')
     .split('\n')
     .map((line) => line.replace(/^\s*(?:[-*]|\d+[.)])\s*/, '').trim())
     .filter(Boolean)

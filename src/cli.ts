@@ -63,6 +63,7 @@ export async function cli(root: string, args: string[]) {
   try {
     const result = await main<unknown>(root, args)
     console.log(typeof result === 'string' ? result : JSON.stringify(result))
+    if (typeof result === 'string' && /^\d+ problema\(s\):/.test(result)) process.exitCode = 1
   } catch (error) {
     console.error(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }))
     process.exitCode = 1

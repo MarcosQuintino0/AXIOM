@@ -6,7 +6,7 @@
 
 type Part =
   { t: 'lit'; v: string; bare: boolean } | { t: 'var'; name: string } | { t: 'sub'; line: Line }
-type Word = Part[]
+export type Word = Part[]
 
 interface Assign {
   name: string
@@ -14,13 +14,13 @@ interface Assign {
   exported: boolean
 }
 
-interface Simple {
+export interface Simple {
   assigns: Assign[]
   argv: Word[]
   redirs: string[]
 }
 
-interface Line {
+export interface Line {
   items: Simple[]
   /** Operator before each item after the first: `|`, `&&`, `||`, `;` or a newline. */
   ops: string[]
@@ -84,6 +84,7 @@ function parseDollar(cursor: Cursor): Part {
     cursor.i++
     return { t: 'var', name }
   }
+  if (!/[A-Za-z_]/.test(next)) return { t: 'lit', v: '$', bare: false }
   return { t: 'var', name: readName(cursor) }
 }
 
@@ -240,8 +241,12 @@ function leadingAssigns(words: Word[]): { assigns: Assign[]; rest: Word[] } {
   return { assigns, rest: words.slice(assigns.length) }
 }
 
+/** The program name when the word is plain literal text, quoted or not; refused otherwise. */
 function headOf(word: Word | undefined): string {
-  return word?.length === 1 && word[0]?.t === 'lit' && word[0].bare ? word[0].v : ''
+  if (!word) return ''
+  if (word.some((part) => part.t !== 'lit'))
+    fail('o programa deve ser um nome literal, sem $variável nem $( )')
+  return word.map((part) => (part.t === 'lit' ? part.v : '')).join('')
 }
 
 function parseSimple(cursor: Cursor): Simple {
@@ -267,33 +272,42 @@ function readOperator(cursor: Cursor): string {
     cursor.i++
     return '\n'
   }
+  return ch === '|' || ch === '&' ? joinOperator(cursor) : ''
+}
+
+function joinOperator(cursor: Cursor): string {
+  const ch = peek(cursor)
   if (ch === '|') {
     const both = peek(cursor, 1) === '|'
     if (peek(cursor, 1) === '&') fail('|& não é aceito')
     cursor.i += both ? 2 : 1
     return both ? '||' : '|'
   }
-  if (ch === '&') {
-    if (peek(cursor, 1) !== '&')
-      fail('& (segundo plano ou redirecionamento) não é aceito; coloque a URL entre aspas')
-    cursor.i += 2
-    return '&&'
-  }
-  return ''
+  if (peek(cursor, 1) !== '&')
+    fail('& (segundo plano ou redirecionamento) não é aceito; coloque a URL entre aspas')
+  cursor.i += 2
+  return '&&'
+}
+
+function hasMore(cursor: Cursor): boolean {
+  return peek(cursor) !== '' && peek(cursor) !== ')'
+}
+
+function pushOperator(line: Line, operator: string, next: boolean): void {
+  if (next) line.ops.push(operator)
+  else if (operator !== ';' && operator !== '\n') fail(`falta um comando depois de ${operator}`)
 }
 
 function parseLine(cursor: Cursor, nested: boolean): Line {
   const line: Line = { items: [], ops: [] }
   skipBlanks(cursor, true)
-  while (peek(cursor) && peek(cursor) !== ')') {
+  while (hasMore(cursor)) {
     line.items.push(parseSimple(cursor))
     skipBlanks(cursor)
-    const op = readOperator(cursor)
-    if (!op) break
+    const operator = readOperator(cursor)
+    if (!operator) break
     skipBlanks(cursor, true)
-    const more = peek(cursor) !== '' && peek(cursor) !== ')'
-    if (more) line.ops.push(op)
-    else if (op === '&&' || op === '||' || op === '|') fail(`falta um comando depois de ${op}`)
+    pushOperator(line, operator, hasMore(cursor))
   }
   if (!nested && peek(cursor) === ')') fail(') solto')
   if (!line.items.length) fail('comando vazio')
@@ -345,12 +359,22 @@ function emitAssign(item: Assign): string {
   return item.exported ? 'export ' + body : body
 }
 
+const PROGRAM = /^[a-z][a-z0-9_-]*$/
+
+/** Command names are bare only when plain and not a reserved word; everything else is quoted. */
+function emitProgram(word: Word): string {
+  const name = word.map((part) => (part.t === 'lit' ? part.v : '')).join('')
+  return PROGRAM.test(name) && !KEYWORDS.has(name) ? name : single(name)
+}
+
 function emitSimple(item: Simple): string {
   const exported =
     item.assigns.length > 0 && item.argv.length === 0 && item.assigns.every((a) => a.exported)
   if (exported && item.assigns.length > 0)
     return 'export ' + item.assigns.map((a) => emitAssign({ ...a, exported: false })).join(' ')
-  return [...item.assigns.map(emitAssign), ...item.argv.map(emitWord), ...item.redirs].join(' ')
+  const [program, ...rest] = item.argv
+  const words = program ? [emitProgram(program), ...rest.map(emitWord)] : []
+  return [...item.assigns.map(emitAssign), ...words, ...item.redirs].join(' ')
 }
 
 function emitLine(line: Line): string {
@@ -383,6 +407,15 @@ export interface Canonical {
   problems: string[]
   /** Variable names the command assigns or exports. */
   assigned: string[]
+  /** The parsed command; every check runs on this tree, never on text. */
+  line?: Line
+}
+
+/** Name the exact spot of a grammar error: position and the characters around it. */
+function located(message: string, cursor: Cursor): string {
+  const at = Math.min(cursor.i, cursor.text.length)
+  const near = cursor.text.slice(Math.max(0, at - 12), at + 12).replaceAll('\n', '⏎')
+  return `${message} (posição ${at}, perto de «${near}»)`
 }
 
 /** Parse a command; return its canonical text, or the reasons it is outside the grammar. */
@@ -395,8 +428,8 @@ export function canonicalCommand(command: string, allowAssign: boolean): Canonic
       problems: ['o comando tem caractere de controle ou separador invisível'],
       assigned: [],
     }
+  const cursor: Cursor = { text: clean, i: 0 }
   try {
-    const cursor: Cursor = { text: clean, i: 0 }
     const line = parseLine(cursor, false)
     const assigned = assignedNames(line)
     if (assigned.length && !allowAssign)
@@ -405,9 +438,9 @@ export function canonicalCommand(command: string, allowAssign: boolean): Canonic
         problems: [`atribuição de ${assigned[0]} só é permitida em preparacao.variaveis`],
         assigned,
       }
-    return { text: emitLine(line), problems: [], assigned }
+    return { text: emitLine(line), problems: [], assigned, line }
   } catch (error) {
     if (!(error instanceof GrammarError)) throw error
-    return { text: '', problems: [error.message], assigned: [] }
+    return { text: '', problems: [located(error.message, cursor)], assigned: [] }
   }
 }

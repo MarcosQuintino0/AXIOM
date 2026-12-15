@@ -19,6 +19,8 @@ export interface BurstSpec {
   body?: string | undefined
   /** Number of simultaneous requests. Defaults to the mission limit, at most 20. */
   n?: number | undefined
+  /** simultaneo (default): released together; sequencial: one after another, same caps. */
+  modo?: 'simultaneo' | 'sequencial' | undefined
   /** Dotted JSON paths of the response body to tally. */
   campos: string[]
   /** Environment variables the request may read, besides BASE. */
@@ -60,18 +62,24 @@ export function parseBurstSpec(value: unknown, override?: number): BurstSpec {
     headers: Object.fromEntries(Object.entries(headers).map(([key, item]) => [key, String(item)])),
     body: typeof body === 'string' ? body : body === undefined ? undefined : JSON.stringify(body),
     n: requestedCount(value['n'], override),
+    modo: value['modo'] === 'sequencial' ? 'sequencial' : undefined,
     campos: strings(value['campos']),
     variaveis: strings(value['variaveis']),
   }
 }
 
 /** The numbers a burst script must enforce for a mission (cap 0 means bursts are not allowed). */
-export function burstRules(mission: SecurityMission): { cap: number; mutating: boolean } {
+export function burstRules(mission: SecurityMission): {
+  cap: number
+  mutating: boolean
+  reset?: string | undefined
+} {
   const declared = Math.min(MAX_COUNT, mission.rajada_max ?? DEFAULT_COUNT)
-  if (mission.intensidade === 'passivo') return { cap: 0, mutating: false }
+  const reset = mission.comando_reset?.trim()
+  if (mission.intensidade === 'passivo') return { cap: 0, mutating: false, reset }
   if (mission.intensidade === 'seguro')
-    return { cap: Math.min(declared, SAFE_COUNT), mutating: false }
-  return { cap: declared, mutating: true }
+    return { cap: Math.min(declared, SAFE_COUNT), mutating: false, reset }
+  return { cap: declared, mutating: true, reset }
 }
 
 /** Largest burst the mission allows: none when passive, a few when safe, up to rajada_max when active. */
@@ -187,9 +195,16 @@ export async function runBurst(
     open = resolve
   })
   const started = Date.now()
-  const pending = urls.map((_url, index) => send(spec, index, { env, allowed, gate }))
-  open()
-  const outcomes = await Promise.all(pending)
+  const outcomes: Outcome[] = []
+  if (spec.modo === 'sequencial') {
+    open()
+    for (let index = 0; index < count; index++)
+      outcomes.push(await send(spec, index, { env, allowed, gate }))
+  } else {
+    const pending = urls.map((_url, index) => send(spec, index, { env, allowed, gate }))
+    open()
+    outcomes.push(...(await Promise.all(pending)))
+  }
   const statuses = histogram(outcomes.map((item) => item.status))
   if (options.logFile)
     appendFileSync(
@@ -203,7 +218,7 @@ export async function runBurst(
       }) + '\n',
     )
   return [
-    `Rajada de ${count} pedidos ${spec.method} ${spec.url} liberados juntos, concluída em ${Date.now() - started} ms.`,
+    `Rajada de ${count} pedidos ${spec.method} ${spec.url} ${spec.modo === 'sequencial' ? 'enviados em sequência' : 'liberados juntos'}, concluída em ${Date.now() - started} ms.`,
     `Status: ${statuses}`,
     ...spec.campos.map(
       (field) => `Campo ${field}: ${histogram(outcomes.map((item) => pick(item.body, field)))}`,

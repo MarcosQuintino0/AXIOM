@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { type FindingsFile, intensities } from '../contracts/security.js'
@@ -132,7 +132,7 @@ function validation(loaded: LoadedMission, input: unknown) {
   try {
     const complete = completeFindings(loaded, input)
     const problems = [
-      ...pocProblems(complete, loaded.mission),
+      ...pocProblems(complete, loaded.mission, loaded.sources),
       ...severityProblems(complete.achados),
     ]
     return {
@@ -157,9 +157,17 @@ function proofsOrProblem(loaded: LoadedMission, complete: FindingsFile, dir: str
 }
 
 /** Write provas.sh next to the output; a script that cannot be built is a validation problem. */
+/** The mission folder as seen from provas.sh, so the script carries no machine-specific path. */
+function relativeMissionDir(proofs: string, missionFile: string): string {
+  return relative(dirname(proofs), dirname(missionFile)).replaceAll('\\', '/') || '.'
+}
+
 function writeProofs(loaded: LoadedMission, complete: FindingsFile, dir: string): string {
   const proofs = join(dir, 'provas.sh')
-  writeFileSync(proofs, proofScript(complete, loaded.mission, dirname(loaded.file)))
+  writeFileSync(
+    proofs,
+    proofScript(complete, loaded.mission, relativeMissionDir(proofs, loaded.file)),
+  )
   return proofs
 }
 

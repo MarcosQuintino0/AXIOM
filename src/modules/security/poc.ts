@@ -1,15 +1,17 @@
 import type { Finding, FindingsFile, SecurityMission } from '../../contracts/security.js'
-import { hasLiteralSecret, hasScriptSecret } from './mask.js'
+import { commandProblems } from './command-scan.js'
+import { hasScriptSecret } from './mask.js'
 import {
   fileNameProblems,
   idProblems,
   isBuiltinVariable,
   variableNameProblems,
 } from './poc-names.js'
-import { placeholderReasons, unsafeReasons } from './poc-rules.js'
-import { scanFile, scanScript, type ScanState } from './poc-scan.js'
+import { unsafeReasons } from './poc-rules.js'
+import { requestProblems, scanFile, type ScanState } from './poc-scan.js'
 import { isRestoreCommand, restoreLines } from './proof-text.js'
-import { DEFAULT_RESTORE } from './report/library.js'
+import { referenceProblems } from './references.js'
+import { DEFAULT_RESTORE, FINAL_RESET } from './report/library.js'
 import { assertInScope, ScopeError } from './scope.js'
 import { canonicalCommand } from './shell-grammar.js'
 
@@ -46,47 +48,15 @@ export function powershellCommand(spec: RequestSpec): string {
   return parts.join(' ') + ' -UseBasicParsing -MaximumRedirection 0'
 }
 
-const REQUEST_FILE = /--pedido[ =]+["']?([\w./\\-]+)/g
-const SCRIPT_CALL =
-  /(?:^|[\s;|&(])(?:bash|sh|python3?|node|pwsh|powershell(?:\.exe)?(?:\s+-File)?|ruby|php|source|\.)\s*(?:\.[\\/]|\s)?([\w./\\-]+\.(?:sh|py|js|mjs|cjs|ps1|rb|php))\b|(?:^|[\s;|&(])\.[\\/]([\w.-]+)/g
-
-function namesIn(text: string, pattern: RegExp): string[] {
-  return [...text.matchAll(pattern)].flatMap((match) => match.slice(1).filter(Boolean))
-}
-
 function baseName(path: string): string {
   return path.replaceAll('\\', '/').replace(/^\.?\//, '')
 }
 
-function missingScripts(command: string, available: ReadonlySet<string>): string[] {
-  const names = [...namesIn(command, SCRIPT_CALL), ...namesIn(command, REQUEST_FILE)].map((name) =>
-    baseName(name.replace(/^[.\\/]+/, '')),
-  )
-  return [...new Set(names)]
-    .filter((name) => /\.\w+$/.test(name) && !available.has(name))
-    .map(
-      (name) =>
-        `o arquivo ${name} não está em arquivos; inclua-o em poc.arquivos ({nome, conteudo}) ou em preparacao.arquivos`,
-    )
-}
-
-function textProblems(command: string, allowPersonalLogin: boolean): string[] {
-  return [
-    ...unsafeReasons(command).map((reason) => `o comando ${reason}`),
-    ...placeholderReasons(command).map((reason) => `o comando ${reason}`),
-    ...(hasLiteralSecret(command, allowPersonalLogin)
-      ? [
-          'o comando traz uma credencial literal; guarde-a em uma variável de preparacao e use $NOME',
-        ]
-      : []),
-  ]
-}
-
-/** A secret the proof needs is read at run time, never written into a script. */
+/** A secret in a data file is read at run time from the source, never written into it. */
 function secretInScript(content: string): string[] {
   return hasScriptSecret(content)
     ? [
-        'o script traz um segredo literal; leia-o na hora da fonte (SEGREDO=$(grep -o ... "$FONTES/arquivo")) ou de uma variável de preparacao',
+        'o arquivo traz um segredo literal; leia-o na hora da fonte ou de uma variável de preparacao',
       ]
     : []
 }
@@ -148,7 +118,7 @@ function preparationProblems(file: FindingsFile, mission: SecurityMission) {
     own.env = base.env
     const found = isBuiltinVariable(item.nome)
       ? builtinProblems(item, own)
-      : [...variableNameProblems(item.nome), ...commandProblems(item.bash, own, names, 'prep')]
+      : [...variableNameProblems(item.nome), ...commandProblems(item.bash, own, true)]
     problems.push(...found.map((text) => `preparacao ${item.nome}: ${text}`))
   }
   for (const script of file.preparacao.arquivos) {
@@ -182,14 +152,14 @@ function findingProblems(finding: Finding, file: FindingsFile, base: ScanState):
   }
   finding.poc.passos.forEach((step, index) => {
     if (!step.comando) return
-    const found = commandProblems(step.comando, state, files, 'step')
+    const found = commandProblems(step.comando, state, false)
     problems.push(...found.map((text) => `passo ${index + 1}: ${text}`))
   })
   for (const endpoint of finding.endpoints.filter((item) =>
     /^(?:[a-z]+:\/\/|[\w-]+(?:\.[\w-]+)+)/i.test(item),
   )) {
     const check = newState(state, files)
-    scanScript('curl ' + endpoint, check)
+    problems.push(...requestProblems([endpoint], check))
     problems.push(...check.problems.map((text) => `endpoint ${endpoint}: ${text}`))
   }
   return [
@@ -198,47 +168,41 @@ function findingProblems(finding: Finding, file: FindingsFile, base: ScanState):
   ]
 }
 
-/**
- * The one validation every command goes through before it can reach the report or provas.sh. The
- * command is parsed into the small grammar and re-serialized first, so everything below checks the
- * canonical text that is also what gets rendered and run.
- */
-function commandProblems(
-  command: string,
-  state: ScanState,
-  files: ReadonlySet<string>,
-  mode: 'prep' | 'step',
-): string[] {
-  const canonical = canonicalCommand(command, mode === 'prep')
-  if (canonical.problems.length) return [...placeholderReasons(command), ...canonical.problems]
-  const before = state.problems.length
-  scanScript(canonical.text, state)
-  state.problems.push(
-    ...textProblems(canonical.text, mode === 'prep'),
-    ...missingScripts(canonical.text, files),
-  )
-  return state.problems.splice(before)
-}
-
 function restoreSteps(text: string, state: ScanState, files: ReadonlySet<string>) {
   const reset = state.mission.comando_reset?.trim()
   const problems: string[] = []
+  if (text.trim() === FINAL_RESET)
+    return reset
+      ? { problems, runnable: true }
+      : { problems: ['restauracao ao_final exige comando_reset na missão'], runnable: false }
   let runnable = Boolean(reset) && text.trim() === reset
   if (text === DEFAULT_RESTORE || runnable) return { problems, runnable }
   for (const line of restoreLines(text)) {
-    if (reset && line === reset) runnable = true
-    else if (/^Nada a desfazer:/i.test(line)) continue
-    else if (isRestoreCommand(line)) {
-      const own = newState(state, files)
-      const found = commandProblems(line, own, files, 'step')
-      problems.push(...found.map((item) => `restauracao: ${item}`))
-      runnable ||= found.length === 0 && own.writes
-    } else
-      problems.push(
-        `restauracao: a linha "${line.slice(0, 40)}" não é um curl executável ao sistema nem o comando de reset da missão`,
-      )
+    const result = restoreLine(line, state, files)
+    problems.push(...result.problems)
+    runnable ||= result.runnable
   }
   return { problems, runnable }
+}
+
+/** One restoration line: the reset, a note, or a curl validated like any step. */
+function restoreLine(line: string, state: ScanState, files: ReadonlySet<string>) {
+  const reset = state.mission.comando_reset?.trim()
+  if (reset && line === reset) return { problems: [], runnable: true }
+  if (/^Nada a desfazer:/i.test(line)) return { problems: [], runnable: false }
+  if (!isRestoreCommand(line))
+    return {
+      problems: [
+        `restauracao: a linha "${line.slice(0, 40)}" não é um curl executável ao sistema nem o comando de reset da missão`,
+      ],
+      runnable: false,
+    }
+  const own = newState(state, files)
+  const found = commandProblems(line, own, false)
+  return {
+    problems: found.map((item) => `restauracao: ${item}`),
+    runnable: found.length === 0 && own.writes,
+  }
 }
 
 /**
@@ -260,9 +224,17 @@ function restoreProblems(finding: Finding, state: ScanState, files: ReadonlySet<
 }
 
 /** Check every proof: targets in scope, nothing destructive, every variable and file defined. */
-export function pocProblems(file: FindingsFile, mission: SecurityMission): string[] {
+export function pocProblems(
+  file: FindingsFile,
+  mission: SecurityMission,
+  sources: readonly string[] = [],
+): string[] {
   const { problems, base } = preparationProblems(file, mission)
-  const all = [...problems, ...file.achados.flatMap((item) => findingProblems(item, file, base))]
+  const all = [
+    ...problems,
+    ...file.achados.flatMap((item) => findingProblems(item, file, base)),
+    ...file.achados.flatMap((item) => referenceProblems(item, sources)),
+  ]
   return [...new Set(all)]
 }
 
@@ -274,7 +246,8 @@ export function commandUrls(command: string): string[] {
 }
 
 function canonicalRestore(text: string, reset: string | undefined): string {
-  if (text === DEFAULT_RESTORE || (reset && text.trim() === reset)) return text
+  if (text === DEFAULT_RESTORE || text.trim() === FINAL_RESET || (reset && text.trim() === reset))
+    return text
   return restoreLines(text)
     .map((line) => {
       const canonical = isRestoreCommand(line) ? canonicalCommand(line, false) : undefined

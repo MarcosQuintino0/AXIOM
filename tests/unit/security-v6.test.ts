@@ -112,19 +112,7 @@ test('variables are checked only on the right-hand side of an assignment', () =>
   )
 })
 
-test('a literal secret in a script is refused and masked in the report', () => {
-  const code = {
-    nome: 'sign.mjs',
-    conteudo: "const secret = 'supersecretvalue123'\nconsole.log(secret)",
-  }
-  assert.match(check(['node sign.mjs'], { files: [code] }), /segredo literal/)
-  const read = {
-    nome: 'sign.mjs',
-    conteudo: 'const secret = process.env.SEGREDO\nconsole.log(secret)',
-  }
-  assert.equal(check(['node sign.mjs'], { files: [read] }), '')
-  const { file } = build(['node sign.mjs'], { files: [code] })
-  assert.doesNotMatch(renderReport(file), /supersecretvalue123/)
+test('a literal secret in a header or query is refused', () => {
   assert.doesNotMatch(
     check(['curl -s "$BASE/a" -H "X-Api-Key: abcdef123456"']),
     /^$/,
@@ -155,13 +143,6 @@ test('provas.sh lists every non-hypothesis step with markers and trimmed output'
 test('the first-try examples taught by the skill pass the validator', () => {
   const mission = baseMission({ intensidade: 'ativo', permite_ativo: true, rajada_max: 5 })
   const prep = {
-    arquivos: [
-      {
-        nome: 'token.mjs',
-        conteudo:
-          "import { createHmac } from 'node:crypto'\nconsole.log(createHmac('sha256', process.env.SEGREDO ?? '').update(process.argv[2] ?? '').digest('hex'))",
-      },
-    ],
     variaveis: [
       {
         nome: 'SEGREDO',
@@ -171,12 +152,12 @@ test('the first-try examples taught by the skill pass the validator', () => {
       {
         nome: 'TOKEN',
         descricao: 'k',
-        bash: 'TOKEN=$(node token.mjs $ID)',
+        bash: 'TOKEN=$(node qa-calc.mjs hmac-sha256 --chave "$SEGREDO" --msg "$ID")',
       },
       {
         nome: 'TOKEN_A',
         descricao: 't',
-        bash: 'TOKEN_A=$(curl -s $BASE/login | head -c 20)',
+        bash: 'TOKEN_A=$(curl -s -X POST $BASE/login -d u=a | node qa-calc.mjs json-get token)',
       },
       {
         nome: 'ID',

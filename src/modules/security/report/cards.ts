@@ -6,6 +6,7 @@ import { manualBrowserSteps } from './browser-steps.js'
 import { type BurstRules, portableBurstScript } from './burst-script.js'
 import { termsIn } from './glossary.js'
 import { anchor, esc, list, paragraphs } from './html.js'
+import { FINAL_RESET } from './library.js'
 
 export const SEVERITY_LABEL: Readonly<Record<Severity, string>> = {
   critica: 'Crítica',
@@ -97,6 +98,16 @@ function portableScript(command: string, files: readonly ScriptFile[], rules: Bu
     : ''
 }
 
+const REDO =
+  ' Depois do reset, rode de novo a seção «Antes de começar» (a preparação): o reset apaga contas e dados criados nela.'
+
+function restoreSentence(text: string, reset: string | undefined): string {
+  if (text.trim() === FINAL_RESET)
+    return 'rode o comando de reset do laboratório ao final de todas as comprovações (o provas.sh já faz isso).'
+  const resets = reset !== undefined && text.split('\n').some((line) => line.trim() === reset)
+  return resets || (reset !== undefined && text.trim() === reset) ? text + REDO : text
+}
+
 function proof(finding: Finding, shared: readonly ScriptFile[], rules: BurstRules): string {
   const { poc } = finding
   const steps = poc.passos.map((step) => {
@@ -120,7 +131,7 @@ function proof(finding: Finding, shared: readonly ScriptFile[], rules: BurstRule
     list(steps, true),
     `<div class="expect bad"><strong>Se o problema existir, você verá:</strong> ${esc(poc.resultado_vulneravel)}</div>`,
     `<div class="expect good"><strong>Depois da correção, você verá:</strong> ${esc(poc.resultado_corrigido)}</div>`,
-    `<p><strong>Como desfazer o teste:</strong> ${esc(poc.restauracao)}</p>`,
+    `<p><strong>Como desfazer o teste:</strong> ${esc(restoreSentence(poc.restauracao, rules.reset))}</p>`,
   ].join('')
 }
 

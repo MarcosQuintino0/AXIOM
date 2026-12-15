@@ -68,7 +68,7 @@ function compact(overrides: Record<string, unknown> = {}) {
         {
           nome: 'TOKEN_A',
           descricao: 'Token do usuário de teste A.',
-          bash: "TOKEN_A=$(curl -s -X POST http://127.0.0.1:8088/login -d 'u=a' | jq -r .token)",
+          bash: "TOKEN_A=$(curl -s -X POST http://127.0.0.1:8088/login -d 'u=a' | node qa-calc.mjs json-get token)",
         },
       ],
     },
@@ -175,13 +175,8 @@ test('variables, scripts and request targets are validated; payload URLs are all
   )
   assert.match(withStep('curl -s $BASE/x?t=$SENHA')[0] ?? '', /SENHA/)
   assert.match(withStep('curl -s http://evil.test/x')[0] ?? '', /fora do escopo/)
-  assert.match(withStep('node ./corrida.mjs')[0] ?? '', /corrida\.mjs/)
-  assert.deepEqual(
-    withStep('node ./corrida.mjs', {
-      arquivos: [{ nome: 'corrida.mjs', conteudo: 'console.log(1)' }],
-    }),
-    [],
-  )
+  assert.match(withStep('node ./corrida.mjs')[0] ?? '', /qa-calc\.mjs/)
+  assert.deepEqual(withStep('echo a | node qa-calc.mjs sha256'), [])
   assert.match(
     withStep('T=$(curl -s $BASE/login); curl -s $BASE/me -H "X: $T"')[0] ?? '',
     /preparacao\.variaveis/,

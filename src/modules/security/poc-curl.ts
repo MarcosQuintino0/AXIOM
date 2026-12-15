@@ -1,5 +1,7 @@
 /** Allowlisted reading of curl and Invoke-WebRequest arguments. Anything unknown is refused. */
 
+import { protectedWriteProblems } from './poc-names.js'
+
 export interface RequestReading {
   problems: string[]
   targets: string[]
@@ -49,25 +51,34 @@ function declared(name: string, files: ReadonlySet<string>): boolean {
   return files.has(name.replaceAll('\\', '/').replace(/^\.\//, ''))
 }
 
-function writeUse(option: string, value: string): string[] {
+function writeUse(option: string, value: string, files: ReadonlySet<string>): string[] {
   if (WRITES.has(option))
     return isSafeWritePath(value)
-      ? []
+      ? value === '/dev/null'
+        ? []
+        : protectedWriteProblems(value, files)
       : [`--${option} grava em ${value}; use /dev/null ou um nome simples na pasta atual`]
   if (option === 'cookie' && !value.includes('=') && !isSafeWritePath(value))
     return [`-b lê o arquivo ${value}; use name=valor ou um arquivo simples da pasta atual`]
   return []
 }
 
+function readName(option: string, value: string): string | undefined {
+  if (option === 'form') return /=[@<]([^;]+)/.exec(value)?.[1]
+  if (option === 'data-urlencode') return /^[^=@]*@(.+)$/.exec(value)?.[1]
+  return /^@([^;]+)/.exec(value)?.[1]
+}
+
 function fileUse(option: string, value: string, files: ReadonlySet<string>): string[] {
-  if (WRITES.has(option) || option === 'cookie') return writeUse(option, value)
+  if (WRITES.has(option) || option === 'cookie') return writeUse(option, value, files)
+  if ((option === 'write-out' || option === 'header') && value.startsWith('@')) {
+    const named = value.slice(1)
+    return declared(named, files)
+      ? []
+      : [`--${option} lê o arquivo ${named}; coloque-o em arquivos ou escreva o texto no comando`]
+  }
   if (!READS.has(option)) return []
-  const name =
-    option === 'form'
-      ? /=[@<]([^;]+)/.exec(value)?.[1]
-      : option === 'data-urlencode'
-        ? /^[^=@]*@(.+)$/.exec(value)?.[1]
-        : /^@([^;]+)/.exec(value)?.[1]
+  const name = readName(option, value)
   if (!name || name === '-' || declared(name, files)) return []
   return [
     `--${option} lê o arquivo ${name}; coloque-o em arquivos ou envie texto no próprio comando`,
@@ -78,6 +89,8 @@ const NOT_ALLOWED = (option: string) =>
   `a opção ${option} do curl não é permitida; use só -s -S -i -I -X -H -d --json -F -b -c -o -w -m --max-redirs 0 (sem proxy, --resolve, --connect-to, --config, -u, -T, --url)`
 
 interface Walk {
+  get: boolean
+  explicit: boolean
   problems: string[]
   targets: string[]
   follows: boolean
@@ -90,6 +103,7 @@ interface Walk {
 function noteValue(name: string, value: string, walk: Walk): void {
   if (READS.has(name)) walk.mutating = true
   if (name === 'request') walk.method = value.toUpperCase()
+  if (name === 'request') walk.explicit = true
   if (name === 'request' && !/^(?:GET|HEAD)$/i.test(value)) walk.mutating = true
   if (name === 'write-out' && value.includes('%output{'))
     walk.problems.push('-w com %output{...} grava arquivos; remova')
@@ -106,6 +120,7 @@ function longOption(
   const hasInline = arg.includes('=')
   if (LONG_FLAG.has(name)) {
     if (name === 'location') walk.follows = true
+    if (name === 'get') walk.get = true
     return 0
   }
   if (!LONG_VALUE.has(name)) {
@@ -121,6 +136,7 @@ function longOption(
 
 function noteFlag(char: string, walk: Walk): void {
   if (char === 'L') walk.follows = true
+  if (char === 'G') walk.get = true
 }
 
 function shortOptions(
@@ -150,6 +166,8 @@ function shortOptions(
 /** Read curl arguments against the option allowlist; returns problems and request targets. */
 export function curlArguments(args: readonly string[], files: ReadonlySet<string>): RequestReading {
   const walk: Walk = {
+    get: false,
+    explicit: false,
     problems: [],
     targets: [],
     follows: false,
@@ -167,6 +185,7 @@ export function curlArguments(args: readonly string[], files: ReadonlySet<string
     walk.problems.push(
       '-L segue redirecionamentos para fora do escopo; remova -L ou use --max-redirs 0',
     )
+  if (walk.get && !walk.explicit) walk.mutating = false
   const method = walk.method || (walk.mutating ? 'POST' : 'GET')
   return { problems: walk.problems, targets: walk.targets, mutating: walk.mutating, method }
 }

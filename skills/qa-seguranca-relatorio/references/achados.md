@@ -3,7 +3,7 @@
 Obrigatório por achado: `id`, `titulo`, `severidade` (critica|alta|media|baixa|info; pode faltar se houver `cvss`), `confianca` (confirmada|provavel|hipotese), `resumo`, `impacto`, `evidencia`, `poc.passos[{comando, esperado}]`, `poc.corrigido`.
 Recomendado: `cvss` (vetor CVSS 3.1; a CLI calcula nota e gravidade e rejeita `severidade` que difira em mais de um nível sem `justificativa_gravidade`), `cwe` (define categoria OWASP, texto de "por que importa" e correção padrão), `componentes[{arquivo, linha}]`, `endpoints`, `correcao` (específica), `justificativa_gravidade`, `cadeia_com` (ids), `ferramentas`.
 Forma curta de passo: `"comando => resultado esperado"` (texto simples). `cobertura.notas` guarda itens do laboratório que não são falhas.
-Variáveis: `BASE` e `FONTES` (primeira fonte da missão) já vêm prontas. Defina as demais em `preparacao.variaveis`, de forma curta: `"TOKEN_A => export TOKEN_A=$(curl -s ...)"`. `powershell` é opcional (o relatório orienta usar o Git Bash). Scripts e pedidos de rajada vão em `poc.arquivos[{nome, conteudo}]` e aparecem inteiros no relatório. Pedido de rajada: `{"method":"GET","url":"$BASE/x/{i}","n":5,"campos":["saldo"],"variaveis":["TOKEN_A"]}`; `variaveis` lista só o que o pedido lê do ambiente (além de `BASE`).
+Variáveis: `BASE` e `FONTES` (primeira fonte da missão) já vêm prontas. Defina as demais em `preparacao.variaveis`, de forma curta: `"TOKEN_A => export TOKEN_A=$(curl -s ...)"`. PowerShell não é aceito (o relatório orienta usar o Git Bash). Dados, pedidos de rajada e roteiros vão em `poc.arquivos[{nome, conteudo}]` (só `.json`, `.txt`, `.csv`) e aparecem inteiros no relatório; cálculos usam `node qa-calc.mjs`. Pedido de rajada: `{"method":"GET","url":"$BASE/x/{i}","n":5,"campos":["saldo"],"variaveis":["TOKEN_A"]}`; `variaveis` lista só o que o pedido lê do ambiente (além de `BASE`).
 Opcional: `pre_condicoes`, `usos` (onde o código vulnerável é usado, `"arquivo:linha - nota"`), `poc.vulneravel`, `poc.restauracao` (lista de comandos executáveis, como `curl -s -X DELETE $BASE/x/$ID`, ou o `comando_reset` da missão; obrigatório quando a prova muda dados, ou `poc.sem_alteracao_persistente` com o motivo), `por_que_importa`, `categoria`, `referencias`. Os padrões entram sozinhos quando faltam. A gravidade é explicada em português a partir do vetor CVSS.
 
 Exemplo mínimo (copie e ajuste):
@@ -12,7 +12,7 @@ Exemplo mínimo (copie e ajuste):
 {
   "preparacao": {
     "variaveis": [
-      "TOKEN_A => export TOKEN_A=$(curl -s -X POST $BASE/api/login -H 'Content-Type: application/json' -d '{\"email\":\"a@teste.local\",\"senha\":\"teste123\"}' | jq -r .token)"
+      "TOKEN_A => export TOKEN_A=$(curl -s -X POST $BASE/api/login -H 'Content-Type: application/json' -d '{\"email\":\"a@teste.local\",\"senha\":\"teste123\"}' | node qa-calc.mjs json-get token)"
     ]
   },
   "achados": [
@@ -44,7 +44,7 @@ A CLI lista todos os problemas de uma vez, cada um com a correção sugerida. Co
 
 - Use variáveis (`$TOKEN_A`, `$BASE`) e defina cada uma em `preparacao`: a CLI rejeita variável ou script não definidos, para que um leigo rode tudo de cima para baixo. Nunca escreva segredos reais.
 - O alvo da requisição (a URL do `curl`) precisa estar no escopo. URLs dentro de corpo, cabeçalho ou parâmetro são dados e podem apontar para qualquer lugar.
-- Prefira `curl`. O relatório orienta usar `curl.exe` no PowerShell.
+- Use `curl`; no Windows, o relatório orienta usar o Git Bash.
 - Mostre a falha com poucas requisições (para corrida use `qa seguranca rajada`: com intensidade seguro até 5, com ativo até `rajada_max` da missão, padrão 20, máximo 50). Sem laços longos, carga, extração de dados nem comandos que apaguem algo.
 - Informe o resultado visto com e sem a falha e como desfazer, se algo foi criado (`poc.restauracao`).
 - Um achado `confirmada` só existe se a prova foi executada e reproduzida.

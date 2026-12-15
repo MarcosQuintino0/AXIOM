@@ -15,6 +15,8 @@ import { declaredFile, isRestoreCommand, restoreLines, shQuote } from '../proof-
 import { canonicalCommand } from '../shell-grammar.js'
 import { manualBrowserSteps } from './browser-steps.js'
 import { type BurstRules, portableBurstScript } from './burst-script.js'
+import { CALC_NAME, CALC_SCRIPT, usesCalc } from './calc-script.js'
+import { FINAL_RESET } from './library.js'
 
 const TRIM = 400
 
@@ -79,6 +81,7 @@ function restoration(finding: Finding, context: Context): { lines: string[]; res
   const reset = context.mission.comando_reset?.trim()
   let resets = Boolean(reset) && finding.poc.restauracao.trim() === reset
   restoreLines(finding.poc.restauracao).forEach((line, index) => {
+    if (line === FINAL_RESET) return
     if (context.mission.comando_reset && line === context.mission.comando_reset.trim())
       resets = true
     else if (isRestoreCommand(line))
@@ -87,12 +90,16 @@ function restoration(finding: Finding, context: Context): { lines: string[]; res
   return { lines, resets }
 }
 
-function resetAndPrepare(label: string): string[] {
-  return [say('== ' + label), RESET_OR_STOP, 'qa_prepare']
-}
+/** The reset runs as a plain statement, so its own set -e is honored; a failure stops the script. */
+const RESET_OR_STOP = [
+  'qa_reset',
+  'qa_rc=$?',
+  "[ \"$qa_rc\" -eq 0 ] || { printf '%s\\n' 'reset do laboratório falhou; roteiro interrompido'; exit 1; }",
+]
 
-const RESET_OR_STOP =
-  "qa_reset || { printf '%s\\n' 'reset do laboratório falhou; roteiro interrompido'; exit 1; }"
+function resetAndPrepare(label: string): string[] {
+  return [say('== ' + label), ...RESET_OR_STOP, 'qa_prepare']
+}
 
 function findingBlock(finding: Finding, context: Context): string[] {
   guard(idProblems(finding.id))
@@ -108,6 +115,10 @@ function findingBlock(finding: Finding, context: Context): string[] {
   if (resets && own.mission.comando_reset)
     block.push(...resetAndPrepare(`${finding.id} restauracao (reset do laboratório)`))
   return block
+}
+
+function calcFile(file: FindingsFile): string[] {
+  return usesCalc(file) ? [`printf '%s' ${shQuote(CALC_SCRIPT)} > ${CALC_NAME}`] : []
 }
 
 function exportLine(file: FindingsFile): string {
@@ -141,7 +152,15 @@ function header(mission: SecurityMission, resetDir: string): string[] {
   const source = mission.fontes[0]
   if (source) lines.push(`FONTES=\${FONTES:-${shQuote(source)}}; export FONTES`)
   if (mission.comando_reset)
-    lines.push('qa_reset() (', '  set -e', `  cd ${shQuote(resetDir)}`, mission.comando_reset, ')')
+    lines.push(
+      'MISSAO_DIR="${QA_MISSAO_DIR:-}"',
+      `[ -n "$MISSAO_DIR" ] || MISSAO_DIR=${shQuote(resetDir)}`,
+      'qa_reset() (',
+      '  set -e',
+      '  cd "$MISSAO_DIR"',
+      mission.comando_reset,
+      ')',
+    )
   return lines
 }
 
@@ -159,11 +178,13 @@ export function proofScript(file: FindingsFile, mission: SecurityMission, resetD
     files: file.preparacao.arquivos,
     counter: { next: 1 },
   }
-  const lines = [...header(mission, resetDir), ...preparation(file)]
-  if (mission.comando_reset) lines.push(say('== reset do laboratório'), RESET_OR_STOP)
+  const lines = [...header(mission, resetDir), ...calcFile(file), ...preparation(file)]
+  if (mission.comando_reset) lines.push(say('== reset do laboratório'), ...RESET_OR_STOP)
   lines.push('qa_prepare')
-  for (const finding of file.achados.filter((item) => item.confianca !== 'hipotese'))
-    lines.push(...findingBlock(finding, context))
+  const findings = file.achados.filter((item) => item.confianca !== 'hipotese')
+  for (const finding of findings) lines.push(...findingBlock(finding, context))
+  if (mission.comando_reset && findings.some((item) => item.poc.restauracao.trim() === FINAL_RESET))
+    lines.push(say('== reset do laboratório (ao final)'), ...RESET_OR_STOP)
   lines.push('rm -f .provas.tmp')
   return lines.join('\n') + '\n'
 }
