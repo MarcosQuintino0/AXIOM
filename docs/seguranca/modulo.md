@@ -51,3 +51,9 @@ Os scanners complementam a leitura do código. Eles não encontram falhas de reg
 - `exclusoes` valem para o ZAP (regras globais de exclusão). O nuclei não filtra caminhos e por isso não roda quando há exclusão de caminho.
 - Os contêineres rodam sem capacidades, sem puxar imagens e com as fontes somente leitura. Cada `varrer` apaga as saídas antigas e sempre grava `execucoes.json`.
 - Provas de conceito: o alvo da requisição precisa estar no escopo (URLs em corpo, cabeçalho e parâmetro são dados). Comandos com credencial literal, conexões diretas (`nc`, `ssh`) e `| sh` são recusados. Todos os campos descritivos do relatório têm segredos mascarados; comandos e `preparacao` ficam intactos para poderem ser executados.
+
+## Rajada sincronizada
+
+`qa seguranca rajada --missao missao.json --pedido pedido.json [--n 20]` libera de 1 a 50 cópias de um mesmo pedido ao mesmo tempo (padrão 20) e imprime um histograma compacto de status e dos campos JSON pedidos. O arquivo de pedido tem `method`, `url`, `headers`, `body`, `n` e `campos`; `{i}` vira o número do pedido e `$NOME` vem de variáveis exportadas. Cada URL passa pela guarda de escopo. Use-a como prova de corrida e só descarte uma hipótese de corrida depois de 3 rajadas de 20 ou mais.
+
+`varrer` grava um resumo em `varrer-resumo.txt` na pasta de evidências, além de imprimi-lo no fim. Um serviço usado em `urls_container` precisa ser um contêiner realmente conectado à `rede_docker`.

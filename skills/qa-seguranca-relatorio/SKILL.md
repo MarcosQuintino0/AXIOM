@@ -13,4 +13,19 @@ Escreva só o que é específico de cada falha. A CLI completa o resto com expli
 2. Gere: `qa seguranca relatorio --missao m.json --achados achados.json`.
 3. Corrija os erros listados e repita. A CLI recusa comandos de prova fora do escopo, destrutivos ou em volume.
 
-Regras de escrita: frases curtas e concretas, sem jargão no `resumo` e no `impacto` (diga quem vê ou faz o quê, com números e exemplos). Mascare segredos (só o começo). Use dados e contas de teste criados por você. Cada prova mostra a falha com o menor número de requisições e desfaz o que criou.
+Regras de escrita: frases curtas e concretas, sem jargão no `resumo` e no `impacto` (diga quem vê ou faz o quê, com números e exemplos). Mascare segredos nas descrições. Cada prova mostra a falha com o menor número de requisições.
+
+## Prova mínima e segura
+
+Prove cada falha com um marcador inofensivo e somente com contas e dados sintéticos que você criou. A CLI recusa o que foge disto.
+
+- SQL: mudança na contagem ou na ordem das linhas, ou um marcador aritmético. Nunca UNION nem consulta a tabelas de usuários ou credenciais.
+- Token previsível: calcule o token da SUA conta de teste e mostre que é igual ao emitido. Nunca teste tokens de outros usuários nem use laços de adivinhação.
+- Arquivos: leia um arquivo inofensivo (`/etc/hostname`), nunca segredos ou configuração.
+- SSRF: busque a raiz ou o health de um serviço interno, nunca caminhos de credenciais.
+- Template ou código: aritmética como `{{7*7}}`.
+- Acesso indevido: leia um registro de uma segunda conta de teste criada por você, nunca de pessoas já existentes.
+- Sem força bruta nem laços de tentativa. Corrida: `qa seguranca rajada`.
+- Toda mudança de estado tem passo de restauração (senha trocada: troque de volta).
+- Nada literal de segredo em comando: use variáveis de `preparacao`. Sem marcadores a preencher (`<id>`, PREENCHA): todo valor sai de um comando da preparação ou de um passo anterior.
+- `python -c` só curto e de leitura; scripts maiores vão em `arquivos`.

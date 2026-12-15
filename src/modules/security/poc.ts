@@ -5,6 +5,7 @@ import type {
   SecurityMission,
 } from '../../contracts/security.js'
 import { hasLiteralSecret } from './mask.js'
+import { placeholderReasons, unsafeReasons } from './poc-rules.js'
 import { assertInScope, ScopeError } from './scope.js'
 
 export interface RequestSpec {
@@ -13,30 +14,6 @@ export interface RequestSpec {
   headers?: Record<string, string>
   body?: string
 }
-
-const DESTRUCTIVE: readonly [RegExp, string][] = [
-  [/\brm\s+-[a-z]*r|\bdel\s+\/|Remove-Item\s+.*-Recurse|\bformat\s+[a-z]:/i, 'apaga arquivos'],
-  [
-    /\b(?:drop|truncate)\s+(?:table|database)|\bdelete\s+from\b(?!.*\bwhere\b)/i,
-    'apaga dados do banco',
-  ],
-  [
-    /xargs\s+-P|\bab\s+-n|\bwrk\b|\bhey\b|\bslowloris|\bhping|\bsiege\b|\bwhile\s+(?:true|\$true|:)|for\s*\(\s*;;|seq\s+1\s+\d{3,}|\{1\.\.\d{3,}\}|1\.\.\d{3,}/i,
-    'gera carga ou laço longo',
-  ],
-  [
-    /\|\s*(?:ba|z)?sh\b|\brm\s+--recursive|\bdd\s+if=|\bpython3?\s+-c\b|\bnode\s+-e\b|Invoke-Expression|\biex\b|\bmkfs|\bshutdown\b/i,
-    'executa código arbitrário ou altera o sistema',
-  ],
-  [
-    /\bhydra\b|\bmedusa\b|\bsqlmap\b|\bmetasploit\b|\bmsfconsole\b|--os-shell|--dump|\bncrack\b/i,
-    'usa ferramenta de ataque ou extração',
-  ],
-  [
-    /\bnc\s+-l|\/dev\/tcp|bash\s+-i|reverse|\bcrontab\b|schtasks|New-Service|authorized_keys/i,
-    'cria persistência ou conexão reversa',
-  ],
-]
 
 /** Shell variables keep real credentials out of the report. */
 function quote(text: string): string {
@@ -64,11 +41,6 @@ export function powershellCommand(spec: RequestSpec): string {
   return parts.join(' ') + ' -UseBasicParsing'
 }
 
-/** Reasons a command must not appear in a proof of concept. Empty means acceptable. */
-function unsafeReasons(command: string): string[] {
-  return DESTRUCTIVE.filter(([pattern]) => pattern.test(command)).map(([, reason]) => reason)
-}
-
 const TOKEN = /"(?:\\.|[^"\\])*"|'[^']*'|\S+/g
 const REQUESTERS = /^(?:curl|curl\.exe|wget|invoke-webrequest|iwr|invoke-restmethod|irm)$/i
 const RAW_SOCKETS = /(?:^|[\s;|&(])(?:nc|ncat|netcat|telnet|ssh|scp|sftp|ftp|socat)\s/i
@@ -83,9 +55,11 @@ const BUILTIN_VARIABLES = new Set(
     ' ',
   ),
 )
+const REQUEST_FILE = /--pedido[ =]+["']?([\w./\\-]+)/g
 const REFERENCE = /\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))/g
 const ASSIGNMENT = /(?:^|[\s;(])(?:export\s+|set\s+)?\$?([A-Za-z_]\w*)(?::\w+)?\s*=/g
-const FOR_VARIABLE = /\bfor\s+\$?([A-Za-z_]\w*)\s+in\b|\bforeach\s*\(\s*\$([A-Za-z_]\w*)/g
+const FOR_VARIABLE =
+  /\bfor\s+\$?([A-Za-z_]\w*)\s+in\b|\bforeach\s*\(\s*\$([A-Za-z_]\w*)|\bread\s+(?:-\w+\s+)*([A-Za-z_]\w*)/g
 const SCRIPT_CALL =
   /(?:^|[\s;|&(])(?:bash|sh|python3?|node|pwsh|powershell(?:\.exe)?(?:\s+-File)?|ruby|php|source|\.)\s*(?:\.[\\/]|\s)?([\w./\\-]+\.(?:sh|py|js|mjs|cjs|ps1|rb|php))\b|(?:^|[\s;|&(])\.[\\/]([\w.-]+)/g
 
@@ -173,16 +147,17 @@ function targetCheck(
 }
 
 function undefinedVariables(command: string, defined: ReadonlySet<string>): string[] {
-  const used = namesIn(command, REFERENCE).filter(
+  const used = namesIn(command.replace(/'[^']*'/g, "''"), REFERENCE).filter(
     (name) => !BUILTIN_VARIABLES.has(name) && !defined.has(name),
   )
   return [...new Set(used)].map(
-    (name) => `a variável $${name} não foi definida na preparação nem antes`,
+    (name) =>
+      `a variável ${name} não está definida: acrescente em preparacao.variaveis o comando que a obtém (por exemplo o login que devolve o token) ou atribua antes, como ${name}=$(...)`,
   )
 }
 
 function missingScripts(command: string, available: ReadonlySet<string>): string[] {
-  const names = namesIn(command, SCRIPT_CALL).map((name) =>
+  const names = [...namesIn(command, SCRIPT_CALL), ...namesIn(command, REQUEST_FILE)].map((name) =>
     name.replace(/^[.\\/]+/, '').replaceAll('\\', '/'),
   )
   return [...new Set(names)]
@@ -214,6 +189,7 @@ function findingProblems(
     const known = new Set([...defined, ...definedNames(earlier)])
     const found = [
       ...unsafeReasons(command).map((reason) => `o comando ${reason}`),
+      ...placeholderReasons(command).map((reason) => `o comando ${reason}`),
       ...(hasLiteralSecret(command)
         ? ['o comando traz uma credencial literal; use uma variável definida em preparacao']
         : []),

@@ -23,8 +23,13 @@ function texts(value: unknown): string[] {
     : []
 }
 
+function stepFromText(text: string): Raw {
+  const [command = '', expected] = text.split(/\s=>\s/, 2)
+  return { comando: command.trim(), esperado: expected?.trim() }
+}
+
 function fillStep(step: unknown, index: number, last: boolean): Raw {
-  const raw = isRecord(step) ? step : {}
+  const raw = typeof step === 'string' ? stepFromText(step) : isRecord(step) ? step : {}
   return {
     descricao: pick(raw, 'descricao') ?? 'Passo ' + (index + 1),
     comando: raw['comando'],
@@ -125,7 +130,11 @@ export function fillFindings(input: unknown, context: DefaultContext): unknown {
     gerado_em: pick(source, 'gerado_em') ?? context.now.toISOString(),
     achados: findings,
     hipoteses_descartadas: discarded,
-    cobertura: { categorias: texts(coverage['categorias']), lacunas: texts(coverage['lacunas']) },
+    cobertura: {
+      categorias: texts(coverage['categorias']),
+      lacunas: texts(coverage['lacunas']),
+      notas: texts(coverage['notas']),
+    },
     metricas: {
       candidatos: context.candidateCount,
       confirmados: confirmed,

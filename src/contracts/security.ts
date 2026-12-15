@@ -127,7 +127,7 @@ export interface FindingsFile {
   preparacao: Preparation
   achados: Finding[]
   hipoteses_descartadas: { hipotese: string; motivo: string }[]
-  cobertura: { categorias: string[]; lacunas: string[] }
+  cobertura: { categorias: string[]; lacunas: string[]; notas: string[] }
   metricas: {
     candidatos: number
     confirmados: number
@@ -266,6 +266,7 @@ export function parseFindings(value: unknown): FindingsFile {
     cobertura: {
       categorias: coverage.texts('categorias', { optional: true }),
       lacunas: coverage.texts('lacunas', { optional: true }),
+      notas: coverage.texts('notas', { optional: true }),
     },
     metricas: {
       candidatos: metrics.number('candidatos', 0, 1e6),

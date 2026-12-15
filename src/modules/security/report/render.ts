@@ -86,6 +86,7 @@ function appendix(file: FindingsFile): string {
 <h3>Hipóteses descartadas</h3>${discarded.length ? list(discarded) : '<p>Nenhuma registrada.</p>'}
 <h3>Cobertura</h3><p>Categorias examinadas: ${esc(file.cobertura.categorias.join(', ') || 'não informado')}.</p>
 ${file.cobertura.lacunas.length ? '<p>Não coberto:</p>' + list(file.cobertura.lacunas.map(esc)) : ''}
+${file.cobertura.notas.length ? '<p>Observações (itens do laboratório, não são falhas do sistema):</p>' + list(file.cobertura.notas.map(esc)) : ''}
 <h3>Números</h3><p>${file.metricas.candidatos} candidatos analisados, ${file.metricas.confirmados} confirmados, ${file.metricas.descartados} descartados, ${file.metricas.minutos} minutos.</p>`
 }
 

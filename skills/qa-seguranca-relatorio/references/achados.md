@@ -2,7 +2,8 @@
 
 Obrigatório por achado: `id`, `titulo`, `severidade` (critica|alta|media|baixa|info; pode faltar se houver `cvss`), `confianca` (confirmada|provavel|hipotese), `resumo`, `impacto`, `evidencia`, `poc.passos[{comando, esperado}]`, `poc.corrigido`.
 Recomendado: `cvss` (vetor CVSS 3.1; a CLI calcula nota e gravidade e rejeita `severidade` que difira em mais de um nível sem `justificativa_gravidade`), `cwe` (define categoria OWASP, texto de "por que importa" e correção padrão), `componentes[{arquivo, linha}]`, `endpoints`, `correcao` (específica), `justificativa_gravidade`, `cadeia_com` (ids), `ferramentas`.
-Topo do arquivo: `preparacao` com `variaveis[{nome, descricao, bash, powershell}]` e `arquivos[{nome, conteudo}]`. `BASE` (endereço da missão) já vem pronta; defina `TOKEN_A`, senhas de teste etc. com o comando que as obtém. Scripts auxiliares de uma prova vão em `poc.arquivos[{nome, conteudo}]` e aparecem por inteiro no relatório.
+Forma curta de passo: `"comando => resultado esperado"` (texto simples). `cobertura.notas` guarda itens do laboratório que não são falhas.
+Topo do arquivo: `preparacao` com `variaveis[{nome, descricao, bash, powershell}]` e `arquivos[{nome, conteudo}]`. `BASE` (endereço da missão) já vem pronta; defina `TOKEN_A`, senhas de teste etc. com o comando que as obtém. Em `bash` use `export NOME=...` e em `powershell` `$env:NOME = ...` quando a variável for lida por `qa seguranca rajada`. Scripts e pedidos de rajada (`{"method":"POST","url":"$BASE/x/{i}","headers":{},"body":"...","n":20,"campos":["saldo"]}`) vão em `poc.arquivos[{nome, conteudo}]` e aparecem por inteiro no relatório.
 Opcional: `pre_condicoes`, `poc.vulneravel`, `poc.restauracao`, `por_que_importa`, `categoria`, `referencias`. Os padrões entram sozinhos quando faltam.
 
 ```json

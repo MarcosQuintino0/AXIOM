@@ -7,6 +7,7 @@ import {
   dockerAvailable,
   imagePresent,
   networkDriver,
+  networkMembers,
   runContainer,
 } from '../../tools/security/docker.js'
 import { nmapPlan, nucleiPlan, zapApiPlan, zapBaselinePlan } from '../../tools/security/dynamic.js'
@@ -218,6 +219,20 @@ function plansFor(loaded: LoadedMission, names: string[], toolsDir: string): Pla
   return { plans: parts.flatMap((part) => part.plans), notes: parts.flatMap((part) => part.notes) }
 }
 
+/** A service name used as a container target must be a container really attached to the network. */
+function assertServiceTargets(mission: SecurityMission, network: string): void {
+  const members = networkMembers(network)
+  const missing = mission.urls.flatMap((url, index) => {
+    const host = new URL(containerTarget(mission, index).url).hostname
+    const direct = host === new URL(url).hostname || host === 'host.docker.internal'
+    return direct || members.includes(host) ? [] : [host]
+  })
+  if (missing.length)
+    throw new ScopeError([
+      `o serviço ${missing.join(', ')} não é um contêiner conectado à rede ${network}`,
+    ])
+}
+
 function assertTargets(loaded: LoadedMission): void {
   const { mission } = loaded
   mission.urls.forEach((url, index) => {
@@ -228,6 +243,7 @@ function assertTargets(loaded: LoadedMission): void {
   const network = mission.rede_docker
   if (network && ['host', 'null', undefined].includes(networkDriver(network)))
     throw new ScopeError(['rede_docker inexistente ou sem isolamento: ' + network])
+  if (network) assertServiceTargets(mission, network)
 }
 
 async function runSelected(

@@ -36,6 +36,10 @@ Buscas são pontos de partida em qualquer linguagem. Ajuste os nomes ao framewor
 
 - Cada garantia (login, segundo fator, reautenticação, permissão, limite) vale em toda superfície que chega à mesma ação: REST, GraphQL, rotas alternativas ou antigas, websockets, links de exportação e download, páginas renderizadas no servidor. Liste as superfícies do mapa e repita o teste em cada uma; uma só sem a checagem derruba a garantia.
 
+## Injeção em formatos de saída
+
+- Cada exportação ou download (CSV, XLSX, PDF, HTML, e-mail, logs) e cada família de campo que entra nele: células iniciadas por `=`, `+`, `-`, `@` sem neutralização, escape de aspas, quebra de linha e cabeçalhos. Teste todos os formatos e todas as famílias de campo, não só um.
+
 ## Cliente (navegador)
 
 - XSS armazenado, refletido e no DOM: `innerHTML|dangerouslySetInnerHTML|v-html|document.write|| safe`. Mensagens de erro, nomes de arquivo e campos de relatórios.
@@ -47,7 +51,7 @@ Buscas são pontos de partida em qualquer linguagem. Ajuste os nomes ao framewor
 - Cupom, crédito, cartão-presente e reembolso: limites por uso e por usuário, reaproveitamento, soma de reembolsos acima do pago, reembolso após cancelamento.
 - Estados: transições permitidas só em ordem? Dá para pular etapas (pagar sem confirmar, concluir sem pagar) ou voltar atrás?
 - Tempo: expiração, janelas, fuso, uso depois de vencido.
-- Corrida: ler, decidir e gravar sem trava. Procure `findOne` seguido de `save|update` sem transação, `FOR UPDATE`, `$inc` ou restrição única. Teste com poucas requisições simultâneas, nunca em volume.
+- Corrida: só descarte depois de 3 rajadas sincronizadas de 20 ou mais (`qa seguranca rajada`). Ler, decidir e gravar sem trava. Procure `findOne` seguido de `save|update` sem transação, `FOR UPDATE`, `$inc` ou restrição única. Use a rajada (no máximo 50 pedidos), nunca laços longos.
 - Idempotência: repetir uma requisição duplica o efeito?
 - Invariantes de dinheiro: o total devolvido ou creditado nunca passa do efetivamente pago (depois de descontos, cupons e créditos). Teste operação parcial, repetida e a soma de várias operações sobre o mesmo pedido, não só uma chamada.
 

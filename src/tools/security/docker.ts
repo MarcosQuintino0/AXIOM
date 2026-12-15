@@ -71,6 +71,36 @@ export function networkDriver(name: string): string | undefined {
   }
 }
 
+/** Names and aliases of the containers attached to a docker network. */
+export function networkMembers(name: string): string[] {
+  try {
+    const run = (args: string[]) =>
+      execFileSync('docker', args, {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        timeout: 20_000,
+      })
+    const ids = run([
+      'network',
+      'inspect',
+      '--format',
+      '{{range $id, $c := .Containers}}{{$id}} {{end}}',
+      name,
+    ])
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+    if (!ids.length) return []
+    const template = `{{.Name}} {{range $k, $v := .NetworkSettings.Networks}}{{if eq $k "${name}"}}{{range $v.Aliases}}{{.}} {{end}}{{end}}{{end}}`
+    return run(['inspect', '--format', template, ...ids])
+      .split(/\s+/)
+      .map((item) => item.replace(/^\//, ''))
+      .filter(Boolean)
+  } catch {
+    return []
+  }
+}
+
 /** Build the docker run arguments. Pure so tests can check the isolation flags. */
 export function dockerArgs(plan: ToolPlan, name: string): string[] {
   const args = [

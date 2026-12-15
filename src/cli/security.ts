@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { intensities } from '../contracts/security.js'
+import { parseBurstSpec, runBurst } from '../modules/security/burst.js'
 import { severityProblems } from '../modules/security/cvss.js'
 import { completeFindings } from '../modules/security/findings.js'
 import {
@@ -20,7 +21,7 @@ import { buildSurface } from '../modules/security/surface/index.js'
 import { renderSurface } from '../modules/security/surface/render.js'
 
 const USAGE = `Uso: qa seguranca ETAPA --missao missao.json
-Etapas: validar | mapa | varrer [--ferramentas a,b] [--baixar-imagens] | triagem | relatorio --achados achados.json [--saida relatorio.html]`
+Etapas: validar | mapa | varrer [--ferramentas a,b] [--baixar-imagens] | triagem | rajada --pedido pedido.json [--n 20] | relatorio --achados achados.json [--saida relatorio.html]`
 
 function options(args: string[]) {
   return parseArgs({
@@ -31,6 +32,8 @@ function options(args: string[]) {
       achados: { type: 'string' },
       saida: { type: 'string' },
       ferramentas: { type: 'string' },
+      pedido: { type: 'string' },
+      n: { type: 'string' },
       'baixar-imagens': { type: 'boolean' },
     },
   })
@@ -86,7 +89,16 @@ async function scan(
     (run) =>
       `${run.ferramenta}: ${run.status}${run.status === 'ok' ? ` em ${run.duracao_s} s` : run.nota ? ' — ' + run.nota : ''}`,
   )
-  return [...lines, runTriage(loaded).summary].join('\n')
+  const summary = [...lines, runTriage(loaded).summary].join('\n')
+  writeFileSync(join(loaded.dir, 'varrer-resumo.txt'), summary + '\n')
+  return summary + '\nResumo também em ' + join(loaded.dir, 'varrer-resumo.txt')
+}
+
+async function burst(loaded: LoadedMission, values: ReturnType<typeof options>['values']) {
+  if (!values.pedido) throw new Error('Informe --pedido pedido.json')
+  const count = values.n === undefined ? undefined : Number(values.n)
+  const spec = parseBurstSpec(readJsonFile(resolve(loaded.cwd, values.pedido)), count)
+  return runBurst(spec, loaded.mission)
 }
 
 function report(loaded: LoadedMission, values: ReturnType<typeof options>['values']): string {
@@ -113,6 +125,7 @@ export async function securityCommand(args: string[], cwd = process.cwd()): Prom
   if (stage === 'mapa') return surface(loaded)
   if (stage === 'varrer') return scan(loaded, values)
   if (stage === 'triagem') return runTriage(loaded).summary
+  if (stage === 'rajada') return burst(loaded, values)
   if (stage === 'relatorio') return report(loaded, values)
   throw new Error('Etapa desconhecida: ' + stage + '\n' + USAGE)
 }
