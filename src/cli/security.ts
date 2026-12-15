@@ -1,0 +1,116 @@
+import { writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { parseArgs } from 'node:util'
+
+import { intensities } from '../contracts/security.js'
+import { completeFindings } from '../modules/security/findings.js'
+import {
+  type LoadedMission,
+  loadMission,
+  readJsonFile,
+  writeJsonFile,
+} from '../modules/security/mission.js'
+import { runTriage } from '../modules/security/pipeline.js'
+import { pocProblems } from '../modules/security/poc.js'
+import { renderReport } from '../modules/security/report/render.js'
+import { allTools, runTools } from '../modules/security/runner.js'
+import { toolIntensity } from '../modules/security/scope.js'
+import { buildSurface } from '../modules/security/surface/index.js'
+import { defaultLimits, renderSurface } from '../modules/security/surface/render.js'
+
+const USAGE = `Uso: qa seguranca ETAPA --missao missao.json
+Etapas: validar | mapa | varrer [--ferramentas a,b] [--baixar-imagens] | triagem | relatorio --achados achados.json [--saida relatorio.html]`
+
+function options(args: string[]) {
+  return parseArgs({
+    args,
+    allowPositionals: true,
+    options: {
+      missao: { type: 'string' },
+      achados: { type: 'string' },
+      saida: { type: 'string' },
+      ferramentas: { type: 'string' },
+      'baixar-imagens': { type: 'boolean' },
+    },
+  })
+}
+
+function validate(loaded: LoadedMission): string {
+  const { mission } = loaded
+  const level = intensities.indexOf(mission.intensidade)
+  const permitted = allTools.filter(
+    (tool) => intensities.indexOf(toolIntensity[tool] ?? 'ativo') <= level,
+  )
+  writeJsonFile(join(loaded.dir, 'missao-validada.json'), {
+    validada_em: new Date().toISOString(),
+    alvo: mission.alvo,
+    intensidade: mission.intensidade,
+    urls: mission.urls,
+  })
+  return [
+    `Missão válida: ${mission.alvo.nome} ${mission.alvo.versao}, intensidade ${mission.intensidade}, autorização até ${mission.periodo.fim}.`,
+    `Escopo: ${mission.urls.join(', ')}${mission.exclusoes.length ? ' (exclui ' + mission.exclusoes.join(', ') + ')' : ''}.`,
+    `Fontes: ${loaded.sources.length}. Limite: ${mission.limite_req_s} req/s, ${mission.max_minutos_por_ferramenta} min por ferramenta.`,
+    `Ferramentas permitidas: ${permitted.join(', ')}.`,
+    `Evidências em: ${loaded.dir}`,
+  ].join('\n')
+}
+
+function surface(loaded: LoadedMission): string {
+  const map = buildSurface(loaded.sources, loaded.cwd)
+  writeFileSync(join(loaded.dir, 'mapa.md'), renderSurface(map))
+  writeJsonFile(join(loaded.dir, 'mapa.json'), map)
+  const open = map.routes.filter((route) => route.auth.length === 0).length
+  const top = map.ranked
+    .slice(0, 5)
+    .map((item) => `${item.file} (${item.score})`)
+    .join('; ')
+  return [
+    `Mapa pronto em ${map.elapsedMs} ms: ${map.files} arquivos, ${map.routes.length} rotas (${open} sem controle detectado), ${map.sinks.length} pontos sensíveis, ${map.secrets.length} segredos candidatos, ${map.graphql.length} operações GraphQL.`,
+    `Prioridades: ${top || 'nenhuma'}.`,
+    `Leia ${join(loaded.dir, 'mapa.md')} (limites: ${defaultLimits.routes} rotas, ${defaultLimits.perKind} pontos por classe). Dados completos em mapa.json.`,
+  ].join('\n')
+}
+
+async function scan(
+  loaded: LoadedMission,
+  values: ReturnType<typeof options>['values'],
+): Promise<string> {
+  const tools = values.ferramentas
+    ?.split(',')
+    .map((name) => name.trim())
+    .filter(Boolean)
+  const runs = await runTools(loaded, { tools, pull: values['baixar-imagens'] === true })
+  const lines = runs.map(
+    (run) =>
+      `${run.ferramenta}: ${run.status}${run.status === 'ok' ? ` em ${run.duracao_s} s` : run.nota ? ' — ' + run.nota : ''}`,
+  )
+  return [...lines, runTriage(loaded).summary].join('\n')
+}
+
+function report(loaded: LoadedMission, values: ReturnType<typeof options>['values']): string {
+  if (!values.achados) throw new Error('Informe --achados achados.json')
+  const input = readJsonFile(resolve(loaded.cwd, values.achados))
+  const complete = completeFindings(loaded, input)
+  const problems = pocProblems(complete, loaded.mission)
+  if (problems.length)
+    throw new Error('Provas de conceito fora das regras:\n- ' + problems.join('\n- '))
+  const html = renderReport(complete)
+  const output = resolve(loaded.cwd, values.saida ?? join(loaded.dir, 'relatorio.html'))
+  writeFileSync(output, html)
+  return `Relatório escrito em ${output} (${complete.achados.length} achados, ${Math.round(html.length / 1024)} KB).`
+}
+
+/** Dispatch `qa seguranca ETAPA`. Every stage first loads and authorizes the mission. */
+export async function securityCommand(args: string[]): Promise<string> {
+  const { values, positionals } = options(args)
+  const [stage] = positionals
+  if (!stage || !values.missao) return USAGE
+  const loaded = loadMission(values.missao)
+  if (stage === 'validar') return validate(loaded)
+  if (stage === 'mapa') return surface(loaded)
+  if (stage === 'varrer') return scan(loaded, values)
+  if (stage === 'triagem') return runTriage(loaded).summary
+  if (stage === 'relatorio') return report(loaded, values)
+  throw new Error('Etapa desconhecida: ' + stage + '\n' + USAGE)
+}

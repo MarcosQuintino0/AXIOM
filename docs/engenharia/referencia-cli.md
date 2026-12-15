@@ -14,6 +14,7 @@ Use `qa` na instalação ou `node src/cli.mjs` após `npm run build` no checkout
 | `qa actions [ações]` | Filtra a referência por até oito nomes separados por vírgulas. |
 | `qa center seleção.json` | Reúne sessões em um painel. Use a pasta pai como raiz. |
 | `qa help` | Mostra o protocolo de investigação. |
+| `qa seguranca ETAPA --missao missao.json` | Teste de segurança defensivo: validar, mapa, varrer, triagem e relatorio. |
 | `qa skill` | Exibe as instruções de qa-investigar. |
 
 ## Comandos de sessão

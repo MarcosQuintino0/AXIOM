@@ -5,9 +5,13 @@
       "id": "--version",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["maintenance"],
+      "capabilities": [
+        "maintenance"
+      ],
       "determinism": "fixed",
-      "resources": ["node"],
+      "resources": [
+        "node"
+      ],
       "effects": [],
       "input": "Installed package",
       "output": "Package version prefixed with V",
@@ -17,9 +21,14 @@
       "id": "actions",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["documentation", "automation"],
+      "capabilities": [
+        "documentation",
+        "automation"
+      ],
       "determinism": "fixed",
-      "resources": ["node"],
+      "resources": [
+        "node"
+      ],
       "effects": [],
       "input": "Optional comma-separated actions",
       "output": "Matching action specifications",
@@ -29,10 +38,25 @@
       "id": "automate",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["automation", "regression"],
+      "capabilities": [
+        "automation",
+        "regression"
+      ],
       "determinism": "environment",
-      "resources": ["mission", "chromium", "lab", "evidence", "versions"],
-      "effects": ["session-log", "session-write", "artifacts", "lab-actions", "generated-test"],
+      "resources": [
+        "mission",
+        "chromium",
+        "lab",
+        "evidence",
+        "versions"
+      ],
+      "effects": [
+        "session-log",
+        "session-write",
+        "artifacts",
+        "lab-actions",
+        "generated-test"
+      ],
       "input": "Issue ID and regression specification or receipt lookup",
       "output": "Validation evidence and generated test when eligible",
       "example": "qa automate F1 automation.json"
@@ -41,10 +65,17 @@
       "id": "brief",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["documentation", "context"],
+      "capabilities": [
+        "documentation",
+        "context"
+      ],
       "determinism": "stateful",
-      "resources": ["mission"],
-      "effects": ["session-log"],
+      "resources": [
+        "mission"
+      ],
+      "effects": [
+        "session-log"
+      ],
       "input": "Mission and bundled references",
       "output": "Full briefing for an investigator",
       "example": "qa brief"
@@ -54,10 +85,19 @@
       "kind": "module",
       "symbol": "runExperiment",
       "version": 1,
-      "capabilities": ["automation", "investigation"],
+      "capabilities": [
+        "automation",
+        "investigation"
+      ],
       "determinism": "environment",
-      "resources": ["chromium", "lab"],
-      "effects": ["artifacts", "lab-actions"],
+      "resources": [
+        "chromium",
+        "lab"
+      ],
+      "effects": [
+        "artifacts",
+        "lab-actions"
+      ],
       "input": "Lab URL, steps and evidence directory",
       "output": "Structured experiment result",
       "example": "runExperiment(options)"
@@ -67,9 +107,14 @@
       "kind": "module",
       "symbol": "parseCsv",
       "version": 1,
-      "capabilities": ["integration", "data"],
+      "capabilities": [
+        "integration",
+        "data"
+      ],
       "determinism": "fixed",
-      "resources": ["node"],
+      "resources": [
+        "node"
+      ],
       "effects": [],
       "input": "CSV text with optional quoted fields",
       "output": "Rows of decoded values",
@@ -79,10 +124,19 @@
       "id": "bug",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["reporting", "delivery"],
+      "capabilities": [
+        "reporting",
+        "delivery"
+      ],
       "determinism": "stateful",
-      "resources": ["mission", "evidence"],
-      "effects": ["session-log", "artifacts"],
+      "resources": [
+        "mission",
+        "evidence"
+      ],
+      "effects": [
+        "session-log",
+        "artifacts"
+      ],
       "input": "Confirmed finding ID and optional settings",
       "output": "Local issue in JSON and Markdown",
       "example": "qa bug F1"
@@ -91,10 +145,19 @@
       "id": "center",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["reporting", "metrics", "coordination"],
+      "capabilities": [
+        "reporting",
+        "metrics",
+        "coordination"
+      ],
       "determinism": "environment",
-      "resources": ["sessions"],
-      "effects": ["artifacts", "local-server"],
+      "resources": [
+        "sessions"
+      ],
+      "effects": [
+        "artifacts",
+        "local-server"
+      ],
       "input": "Session selection and optional live flag",
       "output": "Session index path or loopback URL",
       "example": "qa center sessions.json"
@@ -103,10 +166,21 @@
       "id": "close",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["reporting", "evidence", "documentation"],
+      "capabilities": [
+        "reporting",
+        "evidence",
+        "documentation"
+      ],
       "determinism": "stateful",
-      "resources": ["mission", "evidence"],
-      "effects": ["session-log", "session-write", "artifacts"],
+      "resources": [
+        "mission",
+        "evidence"
+      ],
+      "effects": [
+        "session-log",
+        "session-write",
+        "artifacts"
+      ],
       "input": "Summary, limitations and supported findings",
       "output": "Sealed report, local guides and counts",
       "example": "qa close report.json"
@@ -115,10 +189,25 @@
       "id": "compare",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["comparison", "regression", "visual", "performance"],
+      "capabilities": [
+        "comparison",
+        "regression",
+        "visual",
+        "performance"
+      ],
       "determinism": "environment",
-      "resources": ["mission", "chromium", "lab", "versions"],
-      "effects": ["session-log", "session-write", "artifacts", "lab-actions"],
+      "resources": [
+        "mission",
+        "chromium",
+        "lab",
+        "versions"
+      ],
+      "effects": [
+        "session-log",
+        "session-write",
+        "artifacts",
+        "lab-actions"
+      ],
       "input": "Optional comparison plan or history request",
       "output": "Differences by check with links to evidence",
       "example": "qa compare comparison.json"
@@ -127,10 +216,23 @@
       "id": "context",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["context", "integration", "efficiency"],
+      "capabilities": [
+        "context",
+        "integration",
+        "efficiency"
+      ],
       "determinism": "environment",
-      "resources": ["mission", "sources", "optional-ticket"],
-      "effects": ["session-log", "session-write", "cache", "optional-remote-read"],
+      "resources": [
+        "mission",
+        "sources",
+        "optional-ticket"
+      ],
+      "effects": [
+        "session-log",
+        "session-write",
+        "cache",
+        "optional-remote-read"
+      ],
       "input": "Optional query and character budget",
       "output": "Scoped source excerpts and context",
       "example": "qa context total 2000"
@@ -139,10 +241,18 @@
       "id": "cost",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["metrics", "efficiency"],
+      "capabilities": [
+        "metrics",
+        "efficiency"
+      ],
       "determinism": "stateful",
-      "resources": ["mission", "evidence"],
-      "effects": ["session-log"],
+      "resources": [
+        "mission",
+        "evidence"
+      ],
+      "effects": [
+        "session-log"
+      ],
       "input": "Recorded usage, optional prices and reviews",
       "output": "Tokens, costs and missing measurements",
       "example": "qa cost"
@@ -151,10 +261,19 @@
       "id": "critic",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["coverage", "investigation"],
+      "capabilities": [
+        "coverage",
+        "investigation"
+      ],
       "determinism": "stateful",
-      "resources": ["mission", "evidence"],
-      "effects": ["session-log", "session-write"],
+      "resources": [
+        "mission",
+        "evidence"
+      ],
+      "effects": [
+        "session-log",
+        "session-write"
+      ],
       "input": "Current ledger and executions",
       "output": "Missing checks and suggested contrasts",
       "example": "qa critic"
@@ -163,10 +282,20 @@
       "id": "dashboard",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["reporting", "metrics", "visual"],
+      "capabilities": [
+        "reporting",
+        "metrics",
+        "visual"
+      ],
       "determinism": "stateful",
-      "resources": ["mission", "evidence"],
-      "effects": ["session-log", "artifacts"],
+      "resources": [
+        "mission",
+        "evidence"
+      ],
+      "effects": [
+        "session-log",
+        "artifacts"
+      ],
       "input": "Current session and recorded evidence",
       "output": "Local dashboard HTML path",
       "example": "qa dashboard"
@@ -175,10 +304,22 @@
       "id": "diagnose",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["evidence", "investigation"],
+      "capabilities": [
+        "evidence",
+        "investigation"
+      ],
       "determinism": "environment",
-      "resources": ["mission", "sources", "git"],
-      "effects": ["cache", "session-log", "artifacts", "session-write"],
+      "resources": [
+        "mission",
+        "sources",
+        "git"
+      ],
+      "effects": [
+        "cache",
+        "session-log",
+        "artifacts",
+        "session-write"
+      ],
       "input": "Optional source query and scope",
       "output": "Candidate explanations with supporting observations",
       "example": "qa diagnose diagnose.json"
@@ -187,10 +328,18 @@
       "id": "digest",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["evidence", "efficiency"],
+      "capabilities": [
+        "evidence",
+        "efficiency"
+      ],
       "determinism": "stateful",
-      "resources": ["mission", "evidence"],
-      "effects": ["session-log"],
+      "resources": [
+        "mission",
+        "evidence"
+      ],
+      "effects": [
+        "session-log"
+      ],
       "input": "Optional execution ID",
       "output": "Execution summary or session witnesses",
       "example": "qa digest E1"
@@ -199,10 +348,22 @@
       "id": "dispatch",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["coordination", "planning"],
+      "capabilities": [
+        "coordination",
+        "planning"
+      ],
       "determinism": "environment",
-      "resources": ["mission", "chromium", "lab"],
-      "effects": ["session-log", "session-write", "artifacts", "lab-actions"],
+      "resources": [
+        "mission",
+        "chromium",
+        "lab"
+      ],
+      "effects": [
+        "session-log",
+        "session-write",
+        "artifacts",
+        "lab-actions"
+      ],
       "input": "Batch of prioritized experiments",
       "output": "Executed and skipped work with remaining budget",
       "example": "qa dispatch batch.json"
@@ -211,10 +372,21 @@
       "id": "evaluate",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["learning", "quality", "comparison"],
+      "capabilities": [
+        "learning",
+        "quality",
+        "comparison"
+      ],
       "determinism": "stateful",
-      "resources": ["mission", "evidence"],
-      "effects": ["session-log", "artifacts", "session-write"],
+      "resources": [
+        "mission",
+        "evidence"
+      ],
+      "effects": [
+        "session-log",
+        "artifacts",
+        "session-write"
+      ],
       "input": "Proposal and adjudicated pairs",
       "output": "Paired evaluation record",
       "example": "qa evaluate evaluation.json"
@@ -223,10 +395,18 @@
       "id": "evidence",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["evidence", "review"],
+      "capabilities": [
+        "evidence",
+        "review"
+      ],
       "determinism": "stateful",
-      "resources": ["mission", "evidence"],
-      "effects": ["session-log"],
+      "resources": [
+        "mission",
+        "evidence"
+      ],
+      "effects": [
+        "session-log"
+      ],
       "input": "Execution ID and optional step number or plan",
       "output": "Verified plan, result or selected observation",
       "example": "qa evidence E1 1"
@@ -235,10 +415,23 @@
       "id": "explore",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["investigation", "planning", "minimization"],
+      "capabilities": [
+        "investigation",
+        "planning",
+        "minimization"
+      ],
       "determinism": "environment",
-      "resources": ["mission", "chromium", "lab"],
-      "effects": ["session-log", "session-write", "artifacts", "lab-actions"],
+      "resources": [
+        "mission",
+        "chromium",
+        "lab"
+      ],
+      "effects": [
+        "session-log",
+        "session-write",
+        "artifacts",
+        "lab-actions"
+      ],
       "input": "Seed, scenarios and campaign limits",
       "output": "Ranked decisions, coverage and divergences",
       "example": "qa explore campaign.json"
@@ -248,9 +441,15 @@
       "kind": "module",
       "symbol": "formAudit",
       "version": 1,
-      "capabilities": ["accessibility", "usability"],
+      "capabilities": [
+        "accessibility",
+        "usability"
+      ],
       "determinism": "environment",
-      "resources": ["chromium", "lab"],
+      "resources": [
+        "chromium",
+        "lab"
+      ],
       "effects": [],
       "input": "Playwright scope and optional timeout",
       "output": "Ordered signals observed in active controls",
@@ -261,9 +460,14 @@
       "kind": "module",
       "symbol": "classifyFormSignals",
       "version": 1,
-      "capabilities": ["accessibility", "usability"],
+      "capabilities": [
+        "accessibility",
+        "usability"
+      ],
       "determinism": "fixed",
-      "resources": ["node"],
+      "resources": [
+        "node"
+      ],
       "effects": [],
       "input": "Control position, facts and measurements",
       "output": "Stable list of applicable signals",
@@ -273,10 +477,18 @@
       "id": "gh",
       "kind": "external",
       "version": 1,
-      "capabilities": ["delivery", "governance"],
+      "capabilities": [
+        "delivery",
+        "governance"
+      ],
       "determinism": "environment",
-      "resources": ["github-cli"],
-      "effects": ["optional-remote-read", "optional-remote-write"],
+      "resources": [
+        "github-cli"
+      ],
+      "effects": [
+        "optional-remote-read",
+        "optional-remote-write"
+      ],
       "input": "Repository context and separate authorization for remote operations",
       "output": "GitHub CLI version or requested repository metadata",
       "example": "gh --version"
@@ -285,9 +497,15 @@
       "id": "git",
       "kind": "external",
       "version": 1,
-      "capabilities": ["maintenance", "change-analysis"],
+      "capabilities": [
+        "maintenance",
+        "change-analysis"
+      ],
       "determinism": "environment",
-      "resources": ["git", "checkout"],
+      "resources": [
+        "git",
+        "checkout"
+      ],
       "effects": [],
       "input": "Working tree and read-only status query",
       "output": "Local working tree status",
@@ -297,10 +515,22 @@
       "id": "graph",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["context", "knowledge"],
+      "capabilities": [
+        "context",
+        "knowledge"
+      ],
       "determinism": "environment",
-      "resources": ["mission", "sources", "git"],
-      "effects": ["cache", "session-log", "artifacts", "session-write"],
+      "resources": [
+        "mission",
+        "sources",
+        "git"
+      ],
+      "effects": [
+        "cache",
+        "session-log",
+        "artifacts",
+        "session-write"
+      ],
       "input": "Optional source query and scope",
       "output": "Source relationships and provenance",
       "example": "qa graph graph.json"
@@ -309,10 +539,19 @@
       "id": "handoff",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["evidence", "reporting", "review"],
+      "capabilities": [
+        "evidence",
+        "reporting",
+        "review"
+      ],
       "determinism": "stateful",
-      "resources": ["mission", "evidence"],
-      "effects": ["session-log"],
+      "resources": [
+        "mission",
+        "evidence"
+      ],
+      "effects": [
+        "session-log"
+      ],
       "input": "Finding ID in a sealed report",
       "output": "Reviewer brief without inferred cause or verdict",
       "example": "qa handoff F1"
@@ -321,9 +560,13 @@
       "id": "help",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["documentation"],
+      "capabilities": [
+        "documentation"
+      ],
       "determinism": "fixed",
-      "resources": ["node"],
+      "resources": [
+        "node"
+      ],
       "effects": [],
       "input": "Bundled protocol",
       "output": "Investigation command reference",
@@ -333,10 +576,22 @@
       "id": "impact",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["planning", "context", "change-analysis"],
+      "capabilities": [
+        "planning",
+        "context",
+        "change-analysis"
+      ],
       "determinism": "environment",
-      "resources": ["mission", "sources", "git"],
-      "effects": ["session-log", "session-write", "artifacts"],
+      "resources": [
+        "mission",
+        "sources",
+        "git"
+      ],
+      "effects": [
+        "session-log",
+        "session-write",
+        "artifacts"
+      ],
       "input": "Optional functional query",
       "output": "Risk priorities, changed areas and evidence",
       "example": "qa impact total"
@@ -346,9 +601,15 @@
       "kind": "module",
       "symbol": "inspect",
       "version": 1,
-      "capabilities": ["accessibility", "visual"],
+      "capabilities": [
+        "accessibility",
+        "visual"
+      ],
       "determinism": "environment",
-      "resources": ["chromium", "lab"],
+      "resources": [
+        "chromium",
+        "lab"
+      ],
       "effects": [],
       "input": "Locator and timeout in milliseconds",
       "output": "Element geometry, focus and measurable contrast",
@@ -358,10 +619,19 @@
       "id": "inspect:architecture",
       "kind": "script",
       "version": 1,
-      "capabilities": ["maintenance", "visual", "documentation"],
+      "capabilities": [
+        "maintenance",
+        "visual",
+        "documentation"
+      ],
       "determinism": "stateful",
-      "resources": ["node", "checkout"],
-      "effects": ["artifacts"],
+      "resources": [
+        "node",
+        "checkout"
+      ],
+      "effects": [
+        "artifacts"
+      ],
       "input": "Repository source dependencies",
       "output": "Dependency map and issues in HTML and JSON",
       "example": "npm run inspect:architecture"
@@ -370,10 +640,18 @@
       "id": "knowledge",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["knowledge", "review"],
+      "capabilities": [
+        "knowledge",
+        "review"
+      ],
       "determinism": "environment",
-      "resources": ["mission", "evidence"],
-      "effects": ["session-log"],
+      "resources": [
+        "mission",
+        "evidence"
+      ],
+      "effects": [
+        "session-log"
+      ],
       "input": "Reviewed finding, rule, applicability and expiry",
       "output": "Versioned rule with review provenance",
       "example": "qa knowledge rule.json"
@@ -382,10 +660,20 @@
       "id": "learn",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["learning", "quality"],
+      "capabilities": [
+        "learning",
+        "quality"
+      ],
       "determinism": "stateful",
-      "resources": ["mission", "evidence"],
-      "effects": ["session-log", "artifacts", "session-write"],
+      "resources": [
+        "mission",
+        "evidence"
+      ],
+      "effects": [
+        "session-log",
+        "artifacts",
+        "session-write"
+      ],
       "input": "Closed session and proposed improvement",
       "output": "Recorded improvement hypothesis",
       "example": "qa learn proposal.json"
@@ -394,10 +682,19 @@
       "id": "map",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["coverage", "evidence"],
+      "capabilities": [
+        "coverage",
+        "evidence"
+      ],
       "determinism": "stateful",
-      "resources": ["mission", "evidence"],
-      "effects": ["session-log", "session-write"],
+      "resources": [
+        "mission",
+        "evidence"
+      ],
+      "effects": [
+        "session-log",
+        "session-write"
+      ],
       "input": "Coverage operation and rule bindings",
       "output": "Coverage ledger and gaps",
       "example": "qa map map.json"
@@ -406,10 +703,17 @@
       "id": "mission",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["planning", "governance"],
+      "capabilities": [
+        "planning",
+        "governance"
+      ],
       "determinism": "stateful",
-      "resources": ["mission"],
-      "effects": ["session-log"],
+      "resources": [
+        "mission"
+      ],
+      "effects": [
+        "session-log"
+      ],
       "input": "Authorized mission",
       "output": "Validated mission and budget",
       "example": "qa mission"
@@ -419,10 +723,18 @@
       "kind": "module",
       "symbol": "createNetworkControls",
       "version": 1,
-      "capabilities": ["automation", "performance"],
+      "capabilities": [
+        "automation",
+        "performance"
+      ],
       "determinism": "environment",
-      "resources": ["chromium", "lab"],
-      "effects": ["lab-actions"],
+      "resources": [
+        "chromium",
+        "lab"
+      ],
+      "effects": [
+        "lab-actions"
+      ],
       "input": "Lab network control options",
       "output": "Network intervention controller for a browser session",
       "example": "createNetworkControls(options)"
@@ -431,10 +743,17 @@
       "id": "next",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["planning", "efficiency"],
+      "capabilities": [
+        "planning",
+        "efficiency"
+      ],
       "determinism": "stateful",
-      "resources": ["mission"],
-      "effects": ["session-log"],
+      "resources": [
+        "mission"
+      ],
+      "effects": [
+        "session-log"
+      ],
       "input": "Current risk queue and constraints",
       "output": "Next priority and remaining budget",
       "example": "qa next"
@@ -443,10 +762,18 @@
       "id": "npm",
       "kind": "external",
       "version": 1,
-      "capabilities": ["maintenance", "quality"],
+      "capabilities": [
+        "maintenance",
+        "quality"
+      ],
       "determinism": "environment",
-      "resources": ["node", "checkout"],
-      "effects": ["script-effects"],
+      "resources": [
+        "node",
+        "checkout"
+      ],
+      "effects": [
+        "script-effects"
+      ],
       "input": "Node project and selected script",
       "output": "Script output and exit code",
       "example": "npm run typecheck"
@@ -455,10 +782,17 @@
       "id": "orient",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["planning", "documentation"],
+      "capabilities": [
+        "planning",
+        "documentation"
+      ],
       "determinism": "stateful",
-      "resources": ["mission"],
-      "effects": ["session-log"],
+      "resources": [
+        "mission"
+      ],
+      "effects": [
+        "session-log"
+      ],
       "input": "Authorized mission",
       "output": "Starting instructions and effective limits",
       "example": "qa orient"
@@ -467,10 +801,19 @@
       "id": "plan",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["planning", "coordination"],
+      "capabilities": [
+        "planning",
+        "coordination"
+      ],
       "determinism": "stateful",
-      "resources": ["mission", "sources"],
-      "effects": ["session-log", "session-write"],
+      "resources": [
+        "mission",
+        "sources"
+      ],
+      "effects": [
+        "session-log",
+        "session-write"
+      ],
       "input": "Risk definitions and optional operations",
       "output": "Prioritized risks and initial run links",
       "example": "qa plan plan.json"
@@ -479,10 +822,17 @@
       "id": "preflight",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["planning", "efficiency"],
+      "capabilities": [
+        "planning",
+        "efficiency"
+      ],
       "determinism": "stateful",
-      "resources": ["mission"],
-      "effects": ["session-log"],
+      "resources": [
+        "mission"
+      ],
+      "effects": [
+        "session-log"
+      ],
       "input": "Proposed experiment plan with steps or a sample table",
       "output": "Expanded step count, projected balance and repeat capacity",
       "example": "qa preflight experiment.json"
@@ -491,10 +841,22 @@
       "id": "predict",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["planning", "investigation"],
+      "capabilities": [
+        "planning",
+        "investigation"
+      ],
       "determinism": "environment",
-      "resources": ["mission", "sources", "git"],
-      "effects": ["cache", "session-log", "artifacts", "session-write"],
+      "resources": [
+        "mission",
+        "sources",
+        "git"
+      ],
+      "effects": [
+        "cache",
+        "session-log",
+        "artifacts",
+        "session-write"
+      ],
       "input": "Optional source query and scope",
       "output": "Ranked test hypotheses, not confirmed defects",
       "example": "qa predict predict.json"
@@ -503,10 +865,17 @@
       "id": "pulse",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["coordination", "metrics"],
+      "capabilities": [
+        "coordination",
+        "metrics"
+      ],
       "determinism": "stateful",
-      "resources": ["mission"],
-      "effects": ["session-log"],
+      "resources": [
+        "mission"
+      ],
+      "effects": [
+        "session-log"
+      ],
       "input": "Session assignments",
       "output": "Agent workload and observed progress",
       "example": "qa pulse"
@@ -515,10 +884,19 @@
       "id": "read",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["context", "documentation"],
+      "capabilities": [
+        "context",
+        "documentation"
+      ],
       "determinism": "stateful",
-      "resources": ["mission", "sources"],
-      "effects": ["session-log", "session-write"],
+      "resources": [
+        "mission",
+        "sources"
+      ],
+      "effects": [
+        "session-log",
+        "session-write"
+      ],
       "input": "Declared file and optional first line",
       "output": "Bounded redacted excerpt with line numbers",
       "example": "qa read contract.md 1"
@@ -527,10 +905,19 @@
       "id": "recall",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["knowledge", "context"],
+      "capabilities": [
+        "knowledge",
+        "context"
+      ],
       "determinism": "environment",
-      "resources": ["mission", "library", "evidence"],
-      "effects": ["session-log"],
+      "resources": [
+        "mission",
+        "library",
+        "evidence"
+      ],
+      "effects": [
+        "session-log"
+      ],
       "input": "Optional keywords and mission version",
       "output": "Unexpired rules with valid review provenance",
       "example": "qa recall total"
@@ -539,10 +926,20 @@
       "id": "regression",
       "kind": "library",
       "version": 1,
-      "capabilities": ["automation", "regression"],
+      "capabilities": [
+        "automation",
+        "regression"
+      ],
       "determinism": "environment",
-      "resources": ["node", "chromium", "lab"],
-      "effects": ["artifacts", "lab-actions"],
+      "resources": [
+        "node",
+        "chromium",
+        "lab"
+      ],
+      "effects": [
+        "artifacts",
+        "lab-actions"
+      ],
       "input": "Local base URL, declarative steps and optional evidence folder",
       "output": "Execution result or input validation error",
       "example": "runRegression({ baseUrl, steps })"
@@ -551,10 +948,20 @@
       "id": "release",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["delivery", "documentation", "reporting"],
+      "capabilities": [
+        "delivery",
+        "documentation",
+        "reporting"
+      ],
       "determinism": "stateful",
-      "resources": ["mission", "evidence"],
-      "effects": ["session-log", "artifacts"],
+      "resources": [
+        "mission",
+        "evidence"
+      ],
+      "effects": [
+        "session-log",
+        "artifacts"
+      ],
       "input": "Optional release scope and evidence",
       "output": "Release notes and supporting references",
       "example": "qa release release.json"
@@ -563,10 +970,20 @@
       "id": "remember",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["knowledge", "learning"],
+      "capabilities": [
+        "knowledge",
+        "learning"
+      ],
       "determinism": "stateful",
-      "resources": ["mission", "library", "evidence"],
-      "effects": ["session-log", "library-write"],
+      "resources": [
+        "mission",
+        "library",
+        "evidence"
+      ],
+      "effects": [
+        "session-log",
+        "library-write"
+      ],
       "input": "Reviewed rule and authorized library",
       "output": "Rule stored with source references",
       "example": "qa remember rule.json"
@@ -575,10 +992,23 @@
       "id": "replay",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["evidence", "regression"],
+      "capabilities": [
+        "evidence",
+        "regression"
+      ],
       "determinism": "environment",
-      "resources": ["mission", "chromium", "lab", "evidence"],
-      "effects": ["session-log", "session-write", "artifacts", "lab-actions"],
+      "resources": [
+        "mission",
+        "chromium",
+        "lab",
+        "evidence"
+      ],
+      "effects": [
+        "session-log",
+        "session-write",
+        "artifacts",
+        "lab-actions"
+      ],
       "input": "Recorded experiment ID",
       "output": "Independent execution of the preserved plan",
       "example": "qa replay E1"
@@ -587,10 +1017,23 @@
       "id": "retest",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["regression", "investigation"],
+      "capabilities": [
+        "regression",
+        "investigation"
+      ],
       "determinism": "environment",
-      "resources": ["mission", "chromium", "lab", "evidence"],
-      "effects": ["session-log", "session-write", "artifacts", "lab-actions"],
+      "resources": [
+        "mission",
+        "chromium",
+        "lab",
+        "evidence"
+      ],
+      "effects": [
+        "session-log",
+        "session-write",
+        "artifacts",
+        "lab-actions"
+      ],
       "input": "Issue ID and retest configuration or receipt lookup",
       "output": "Retest result and recorded evidence",
       "example": "qa retest F1 retest.json"
@@ -599,10 +1042,19 @@
       "id": "review",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["review", "evidence"],
+      "capabilities": [
+        "review",
+        "evidence"
+      ],
       "determinism": "stateful",
-      "resources": ["mission", "evidence"],
-      "effects": ["session-log", "artifacts"],
+      "resources": [
+        "mission",
+        "evidence"
+      ],
+      "effects": [
+        "session-log",
+        "artifacts"
+      ],
       "input": "Independent verdict with reproduction and reason",
       "output": "Review tied to the sealed report hash",
       "example": "qa review review.json"
@@ -611,10 +1063,23 @@
       "id": "run",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["investigation", "evidence", "automation"],
+      "capabilities": [
+        "investigation",
+        "evidence",
+        "automation"
+      ],
       "determinism": "environment",
-      "resources": ["mission", "chromium", "lab"],
-      "effects": ["session-log", "session-write", "artifacts", "lab-actions"],
+      "resources": [
+        "mission",
+        "chromium",
+        "lab"
+      ],
+      "effects": [
+        "session-log",
+        "session-write",
+        "artifacts",
+        "lab-actions"
+      ],
       "input": "Local experiment plan with hypothesis, source, alternative, expected outcome and steps",
       "output": "Execution ID, status and observations",
       "example": "qa run experiment.json"
@@ -624,9 +1089,14 @@
       "kind": "module",
       "symbol": "decodeScreenshot",
       "version": 1,
-      "capabilities": ["visual", "integration"],
+      "capabilities": [
+        "visual",
+        "integration"
+      ],
       "determinism": "fixed",
-      "resources": ["node"],
+      "resources": [
+        "node"
+      ],
       "effects": [],
       "input": "PNG bytes within the image size limit",
       "output": "Decoded screenshot with pixel data",
@@ -636,9 +1106,14 @@
       "id": "skill",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["documentation", "investigation"],
+      "capabilities": [
+        "documentation",
+        "investigation"
+      ],
       "determinism": "fixed",
-      "resources": ["node"],
+      "resources": [
+        "node"
+      ],
       "effects": [],
       "input": "Installed investigation skill",
       "output": "Skill instructions in Markdown",
@@ -648,10 +1123,19 @@
       "id": "skills:dashboard",
       "kind": "script",
       "version": 1,
-      "capabilities": ["metrics", "reporting", "visual"],
+      "capabilities": [
+        "metrics",
+        "reporting",
+        "visual"
+      ],
       "determinism": "stateful",
-      "resources": ["node", "checkout"],
-      "effects": ["artifacts"],
+      "resources": [
+        "node",
+        "checkout"
+      ],
+      "effects": [
+        "artifacts"
+      ],
       "input": "Skill contracts, evaluations and ledger",
       "output": "Local skill dashboard in HTML and JSON",
       "example": "npm run skills:dashboard"
@@ -660,10 +1144,18 @@
       "id": "skills:exam",
       "kind": "script",
       "version": 1,
-      "capabilities": ["quality", "learning"],
+      "capabilities": [
+        "quality",
+        "learning"
+      ],
       "determinism": "stateful",
-      "resources": ["node", "checkout"],
-      "effects": ["artifacts"],
+      "resources": [
+        "node",
+        "checkout"
+      ],
+      "effects": [
+        "artifacts"
+      ],
       "input": "Skill cases or responses to be scored",
       "output": "Exercise template or scored measurements",
       "example": "npm run skills:exam -- prepare"
@@ -672,10 +1164,17 @@
       "id": "status",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["metrics", "coordination"],
+      "capabilities": [
+        "metrics",
+        "coordination"
+      ],
       "determinism": "stateful",
-      "resources": ["mission"],
-      "effects": ["session-log"],
+      "resources": [
+        "mission"
+      ],
+      "effects": [
+        "session-log"
+      ],
       "input": "Existing or new mission",
       "output": "Current session state and history",
       "example": "qa status"
@@ -684,10 +1183,24 @@
       "id": "suite",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["regression", "automation", "planning"],
+      "capabilities": [
+        "regression",
+        "automation",
+        "planning"
+      ],
       "determinism": "environment",
-      "resources": ["mission", "chromium", "lab", "evidence"],
-      "effects": ["session-log", "session-write", "artifacts", "lab-actions"],
+      "resources": [
+        "mission",
+        "chromium",
+        "lab",
+        "evidence"
+      ],
+      "effects": [
+        "session-log",
+        "session-write",
+        "artifacts",
+        "lab-actions"
+      ],
       "input": "Optional selection or explicit lab runs",
       "output": "Selected regressions or execution results",
       "example": "qa suite suite.json"
@@ -696,10 +1209,22 @@
       "id": "team",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["coordination", "investigation"],
+      "capabilities": [
+        "coordination",
+        "investigation"
+      ],
       "determinism": "environment",
-      "resources": ["mission", "chromium", "lab"],
-      "effects": ["session-log", "session-write", "artifacts", "lab-actions"],
+      "resources": [
+        "mission",
+        "chromium",
+        "lab"
+      ],
+      "effects": [
+        "session-log",
+        "session-write",
+        "artifacts",
+        "lab-actions"
+      ],
       "input": "Team operation and assignments",
       "output": "Job state or experiment receipts",
       "example": "qa team team.json"
@@ -708,10 +1233,19 @@
       "id": "usage",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["metrics", "efficiency", "coordination"],
+      "capabilities": [
+        "metrics",
+        "efficiency",
+        "coordination"
+      ],
       "determinism": "stateful",
-      "resources": ["mission"],
-      "effects": ["session-log", "session-write"],
+      "resources": [
+        "mission"
+      ],
+      "effects": [
+        "session-log",
+        "session-write"
+      ],
       "input": "Cumulative usage sample by agent",
       "output": "Updated usage accounting",
       "example": "qa usage usage.json"
@@ -720,9 +1254,16 @@
       "id": "validar:skills",
       "kind": "script",
       "version": 1,
-      "capabilities": ["quality", "governance", "documentation"],
+      "capabilities": [
+        "quality",
+        "governance",
+        "documentation"
+      ],
       "determinism": "stateful",
-      "resources": ["node", "checkout"],
+      "resources": [
+        "node",
+        "checkout"
+      ],
       "effects": [],
       "input": "Skill files, contracts and cases",
       "output": "Validation outcome and process exit code",
@@ -733,9 +1274,14 @@
       "kind": "module",
       "symbol": "pixelDiff",
       "version": 1,
-      "capabilities": ["visual", "comparison"],
+      "capabilities": [
+        "visual",
+        "comparison"
+      ],
       "determinism": "fixed",
-      "resources": ["node"],
+      "resources": [
+        "node"
+      ],
       "effects": [],
       "input": "Two screenshots and optional tolerance or region",
       "output": "Pixel differences and changed tiles",
@@ -745,13 +1291,47 @@
       "id": "watch",
       "kind": "qa",
       "version": 1,
-      "capabilities": ["reporting", "metrics", "visual"],
+      "capabilities": [
+        "reporting",
+        "metrics",
+        "visual"
+      ],
       "determinism": "environment",
-      "resources": ["mission", "evidence"],
-      "effects": ["session-log", "local-server"],
+      "resources": [
+        "mission",
+        "evidence"
+      ],
+      "effects": [
+        "session-log",
+        "local-server"
+      ],
       "input": "Current session and recorded evidence",
       "output": "Live dashboard loopback URL",
       "example": "qa watch"
+    },
+    {
+      "id": "seguranca",
+      "kind": "qa",
+      "version": 1,
+      "capabilities": [
+        "security",
+        "reporting",
+        "evidence"
+      ],
+      "determinism": "environment",
+      "resources": [
+        "mission",
+        "docker",
+        "lab",
+        "evidence"
+      ],
+      "effects": [
+        "artifacts",
+        "lab-actions"
+      ],
+      "input": "Security mission and stage name",
+      "output": "Surface map, scanner candidates or HTML report",
+      "example": "qa seguranca varrer --missao missao.json"
     }
   ]
 }
