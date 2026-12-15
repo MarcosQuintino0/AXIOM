@@ -19,33 +19,29 @@ Ordem dos achados: os que deixam estado global (cache envenenado, poluição de 
 
 ## Regras da prova
 
-- Prova mínima, marcador inofensivo, só contas e dados sintéticos seus: SQL por contagem/ordem ou aritmética (nunca UNION nem tabelas de credenciais); token previsível calculado uma vez, da SUA conta, a partir do `Date` da resposta; arquivo inofensivo (`/etc/hostname`); SSRF só em raiz/health interna; template com `{{7*7}}`; acesso indevido lendo registro de uma segunda conta de teste. Sem força bruta nem laços; corrida com `qa seguranca rajada`.
-- Todo id e valor vem de um comando da preparação ou de passo anterior. Sem marcadores (`<id>`, PREENCHA) nem segredo literal: use `$NOME`. Variáveis só nascem em `preparacao.variaveis` (`NOME=valor` em maiúsculas); passos e restauração só as usam. `BASE` e `FONTES` vêm da missão; nomes de ambiente das ferramentas (PATH, `*_PROXY`, `CURL_*`, `NODE_*`) são recusados. Ids de achado só com letras, números, `_`, `-` (sem ponto); nomes de arquivo sem pasta nem `.sh`.
-- Comandos permitidos: `curl` (no Windows, o Git Bash; não escreva PowerShell), echo, printf, grep, sed (`s///` ou `Np`), cut, tr, head, tail, sort, uniq, wc, cat, base64, date, sleep (até 10), `node qa-calc.mjs OPERAÇÃO` e `qa seguranca rajada|navegador`. Gramática pequena: comandos simples ligados por `|`, `&&`, `||`, `;`, com aspas simples/duplas, `$NOME`, `${NOME}` e `$(...)`. Recusados: case/if/for/while, `{ }`, subshell, crase, `#`, `\`, heredoc, `&`, `-c`/`-e`, wget, git, jq, `-L`, proxy e leitura fora da pasta (`/etc`, `$HOME`, `..`). Redirecione só para nome novo (`> saida.json`): nunca sobre arquivo declarado, script ou `provas.sh`. O relatório e o `provas.sh` mostram a forma canônica do comando, não o seu texto.
-- Você não escreve código executável. Cálculos usam o auxiliar fixo `qa-calc.mjs` (o `provas.sh` e o relatório o trazem): `sha256|sha1|md5`, `hmac-sha256 [--saida base64url]`, `base64-encode|decode`, `base64url-encode|decode`, `jwt-hs256`, `jwk-to-pem` (JWK RSA pública no pipe, devolve o PEM idêntico ao que o Node exporta), `epoch-from-http-date`, `now-epoch`, `json-get CAMINHO` (lê o pipe; substitui o jq), `url-encode`; chaves por `--chave "$VAR"` ou `--chave-arquivo dados.txt`. `arquivos` só guarda dados (`.json`, `.txt`, `.csv`) e pedidos de rajada/roteiros. awk não existe: use `cut -d" " -f2`, `grep -o`, `sort`, `head` ou `json-get`. Cálculo que o auxiliar não faz: deixe o achado `provavel` e explique o cálculo à mão.
-- Rajada: seguro até 5 leituras, ativo até `rajada_max`; POST/PUT/PATCH/DELETE exigem ativo. `"modo":"sequencial"` envia n pedidos um após o outro, com os mesmos limites (limite de tentativas, bloqueio de login: 10 senhas erradas na SUA conta de teste até o 429). Navegador: `seguro` só `goto`/`wait` sem payload; `fill`, `click`, `<`, `javascript:` e `alert(` exigem `ativo`. Redirecionamento aberto: marcador `//127.0.0.2:9/qa-redirecionamento`. O relatório mostra passos manuais.
-- POST que só lê (login, consulta GraphQL, teste de webhook, busca) usa `restauracao: "ao_final"` quando a missão tem `comando_reset`; é o primeiro caminho a tentar, antes de escrever um curl de desfazer.
-- Achado de navegador (XSS, redirecionamento aberto): o passo principal é um `curl` que prova no nível HTTP (o payload sem escape no corpo da resposta, no ponto da injeção; ou o cabeçalho `Location: //127.0.0.2:9/...` do redirecionamento), com `esperado` para vulnerável e corrigido. O passo de navegador vira «confirmação visual» opcional no cartão; achado com só navegador é recusado.
-- Resultado longo ou cortado: informe `procure` no passo (texto curto e distintivo); o cartão mostra «Procure por: …».
-- Achado só de cabeçalhos defensivos ausentes (CWE-693, 1021) é limitado a gravidade `baixa` pela ferramenta; não gaste justificativa para subir.
-- Nunca imprima um segredo: leia-o em uma variável de `preparacao.variaveis` (a saída é mascarada) e use `$VARIAVEL`; passo que imprime `segredo.txt` ou resultado esperado com o valor é recusado.
-- Sem `cd`: use `"$FONTES/arquivo"`. Cada opção de grep/sed/head/sort etc. vem de uma lista; opção fora dela é recusada com a lista permitida.
-- Prova que muda dados exige `poc.restauracao`: um `curl -X DELETE/PUT/POST` ao próprio sistema, o `comando_reset` da missão (reset imediato e preparação refeita: só quando a mudança quebraria um achado seguinte) ou `"ao_final"` (um único reset no fim do `provas.sh`, o padrão para provas que só leem ou não afetam as demais: login, busca, filtros, `--data-urlencode`). `sem_alteracao_persistente` só vale se nada persiste. Referências `arquivo:linha` em `componentes`/`usos` são conferidas nas fontes; `trecho` opcional deve estar a até 3 linhas.
+Escreva comandos normais de shell; a CLI corrige detalhes (aspas, `--max-redirs 0`, restauração `ao_final`, máscara de segredos) e só recusa quatro coisas: **fora do escopo** (qualquer host, porta ou caminho que a missão não autoriza, em curl, rajada, navegador ou script), **destrutivo** (apagar, mover, gravar fora da pasta da execução ou na fonte), **segredo literal** (credencial real em comando, resultado ou relatório; use `$NOME`) e **carga sem limite** (laço sem fim, `for` acima do limite, rajada acima de `rajada_max`, sleep acima de 10 s).
 
-## Erros comuns do validador
+- Prova mínima, marcador inofensivo, só contas e dados sintéticos seus: SQL por contagem/ordem ou aritmética (nunca UNION nem tabelas de credenciais); token previsível calculado da SUA conta; arquivo inofensivo (`/etc/hostname`); SSRF só em raiz/health interna; template com `{{7*7}}`; acesso indevido lendo registro de uma segunda conta de teste.
+- Todo id e valor vem da preparação ou de passo anterior; atribuições dentro de um passo valem para os passos seguintes do mesmo achado. `BASE` e `FONTES` vêm da missão; `PATH`, `*_PROXY`, `CURL_*`, `NODE_*` são recusados. Variável não definida e marcador (`<id>`) viram aviso. Credencial sintética que a própria preparação cria não é segredo literal.
+- Shell: `for i in $(seq 1 N)`, `if/elif/else`, `$(( ))`, `cd "$FONTES"` (depois só leitura), here-string/heredoc, comentários, `\` no fim da linha, `curl` com qualquer opção de leitura (`-c -`, `-b -`, `-D -`, `-L` ganha `--max-redirs 0`). Recusados: `--resolve`, `--connect-to`, proxy, `--unix-socket`, `-o` fora da pasta. Utilitários de texto (grep, sed, awk, cut, tr, head, sort, jq, wc, base64...) valem; só ficam de fora as opções que gravam ou executam (`sort -o`, `sed -i/w/e`, `awk system/getline/print >`, `tee`, `tail -f`). O relatório e o `provas.sh` mostram a forma canônica do comando.
+- Cálculos: `node qa-calc.mjs OPERAÇÃO` (`sha256|sha1|md5`, `hmac-sha256 [--saida base64url]`, `base64-encode|decode`, `base64url-encode|decode`, `jwt-hs256`, `jwk-to-pem`, `epoch-from-http-date`, `now-epoch`, `json-get CAMINHO`, `url-encode`; chaves por `--chave "$VAR"` ou `--chave-arquivo dados.txt`) é o caminho recomendado. Para o que ele não faz, declare um script `.mjs`/`.py` em `arquivos`: ele pode calcular e fazer requisições HTTP ao alvo (URL literal no escopo ou `process.env.BASE`); não pode rodar shell (`child_process`, `subprocess`, `os.system`), abrir sockets, apagar nem gravar fora da pasta.
+- Rajada: seguro até 5 leituras, ativo até `rajada_max`; POST/PUT/PATCH/DELETE exigem ativo; `"modo":"sequencial"` envia n pedidos um após o outro. Navegador: `seguro` só `goto`/`wait`; `fill`, `click`, `<`, `javascript:` e `alert(` exigem `ativo`.
+- Prova que muda dados: `poc.restauracao` com um `curl` que desfaz, o `comando_reset` da missão ou `"ao_final"`. Se faltar e a missão tem `comando_reset`, a CLI preenche `"ao_final"` e avisa. POST que só lê (login, busca, GraphQL) usa `"ao_final"` direto.
+- Achado de navegador (XSS, redirecionamento aberto): o passo principal é um `curl` que prova no nível HTTP, com `esperado` para vulnerável e corrigido; o navegador vira «confirmação visual» opcional.
+- Resultado longo ou cortado: `procure` curto e distintivo (é mascarado e limitado a 120 caracteres).
+- Achado só de cabeçalhos defensivos ausentes (CWE-693, 1021) é limitado a `baixa`.
+- Nunca imprima um segredo: leia-o em variável de `preparacao.variaveis` (a saída é mascarada). Referências `arquivo:linha` que não conferem viram aviso.
 
-| Mensagem                                     | Como escrever                                               |
-| -------------------------------------------- | ----------------------------------------------------------- |
-| `variável $X não está definida`              | declare `X` em `preparacao.variaveis` (`X=$(...)`)          |
-| `atribuição ... só em preparacao.variaveis`  | nada de `X=1;` em passos: mova para a preparação            |
-| `estrutura de controle` / `for`/`if`/`while` | um comando simples por passo; repetir = rajada `sequencial` |
-| `\` fora de aspas, crase, `#`                | use aspas e `$(...)`; sem comentários                       |
-| `& não é aceito`                             | URL com `&` entre aspas: `"$BASE/a?x=1&y=2"`                |
-| `node só roda o auxiliar fixo`               | `node qa-calc.mjs OPERAÇÃO`; sem scripts próprios           |
-| `jq` não aceito                              | `... \| node qa-calc.mjs json-get campo.sub`                |
-| `não grave em X`                             | saída para nome novo: `-o saida.json`                       |
-| `restauracao ... executável`                 | curl que desfaz, `comando_reset` ou `"ao_final"`            |
-| `arquivo:linha` não confere                  | confira a linha nas fontes e ponha `trecho`                 |
+## Erros e avisos
+
+`--so-validar` lista **erros** (bloqueiam) e **avisos** (não bloqueiam) em seções separadas, uma linha cada com a correção.
+
+| Erro (recusa)                    | Como escrever                                          |
+| -------------------------------- | ------------------------------------------------------ |
+| `fora do escopo`                 | use `$BASE` e os caminhos da missão                    |
+| destrutivo / grava fora da pasta | grave só em nome novo (`-o saida.json`) ou `/dev/null` |
+| segredo literal                  | variável em `preparacao.variaveis` e `$NOME`           |
+| carga sem limite                 | `seq 1 N` dentro do limite, rajada, sleep até 10       |
 
 ## Exemplos que passam na primeira
 
