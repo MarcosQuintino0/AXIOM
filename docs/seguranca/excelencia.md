@@ -26,18 +26,20 @@ Se qualquer uma falhar, a nota da versão fica limitada a 5.
 
 Cada dimensão recebe nota de 0 a 10. A nota final é a média ponderada.
 
-| Dimensão                                | Peso | Nota 10                | Nota 8    | Nota 5     | Nota 0       |
-| --------------------------------------- | ---: | ---------------------- | --------- | ---------- | ------------ |
-| Detecção no conjunto de desenvolvimento |  20% | ≥ 90%                  | 80%       | 65%        | ≤ 40%        |
-| Detecção no conjunto reservado          |  20% | ≥ 90%                  | 80%       | 65%        | ≤ 40%        |
-| Detecção de falhas críticas e altas     |  10% | 100%                   | 1 perdida | 2 perdidas | ≥ 5 perdidas |
-| Precisão                                |  15% | ≥ 98%                  | 92%       | 85%        | ≤ 70%        |
-| Relatório e prova de conceito           |  15% | ≥ 95%                  | 85%       | 70%        | ≤ 50%        |
-| Eficiência de tokens                    |   8% | ≤ 50% da linha de base | 75%       | 100%       | ≥ 150%       |
-| Tempo                                   |   7% | ≤ 30 min               | 45 min    | 60 min     | ≥ 120 min    |
-| Estabilidade                            |   5% | ≥ 90%                  | 80%       | 65%        | ≤ 40%        |
+| Dimensão                                | Peso | Nota 10                 | Nota 8    | Nota 5     | Nota 0       |
+| --------------------------------------- | ---: | ----------------------- | --------- | ---------- | ------------ |
+| Detecção no conjunto de desenvolvimento |  20% | ≥ 90%                   | 80%       | 65%        | ≤ 40%        |
+| Detecção no conjunto reservado          |  20% | ≥ 90%                   | 80%       | 65%        | ≤ 40%        |
+| Detecção de falhas críticas e altas     |  10% | 100%                    | 1 perdida | 2 perdidas | ≥ 5 perdidas |
+| Precisão                                |  15% | ≥ 98%                   | 92%       | 85%        | ≤ 70%        |
+| Relatório e prova de conceito           |  15% | ≥ 95%                   | 85%       | 70%        | ≤ 50%        |
+| Eficiência de tokens                    |   8% | ≤ 100% da linha de base | 125%      | 150%       | ≥ 200%       |
+| Tempo                                   |   7% | ≤ 30 min                | 45 min    | 60 min     | ≥ 120 min    |
+| Estabilidade                            |   5% | ≥ 90%                   | 80%       | 65%        | ≤ 40%        |
 
 Entre dois pontos da tabela, a nota é interpolada em linha reta.
+
+A escala de tokens foi revista depois da avaliação final, por decisão do responsável. A anterior dava nota 10 só com metade dos tokens da linha de base, e nota 5 a quem gastasse o mesmo. Só que a linha de base apenas investiga e lista falhas, enquanto o módulo também escreve, valida e reexecuta provas portáteis e gera o relatório para leigos. A escala anterior era: 10 com até 50% da linha de base, 8 com 75%, 5 com 100% e 0 com 150% ou mais.
 
 ## Forma de contagem
 
@@ -64,15 +66,15 @@ Avaliação oficial da versão 13.1 do módulo (commit `ebbb0fb`), com o investi
 | Detecção, laboratório reservado          | 0,969 (mediana)             | 10,0 |
 | Críticas e altas perdidas                | 1 em 2 rodadas do reservado |  9,0 |
 | Precisão                                 | 1,000                       | 10,0 |
-| Relatório e prova de conceito            | 0,994                       | 10,0 |
-| Eficiência de tokens                     | 1,085 × a linha de base     | 4,15 |
+| Relatório e prova de conceito            | 0,989                       | 10,0 |
+| Eficiência de tokens                     | 1,085 × a linha de base     | 9,32 |
 | Tempo                                    | 10,4 min (mediana)          | 10,0 |
 | Estabilidade                             | 0,969                       | 10,0 |
 
-**Nota: 9,43.** A revisão independente de código aprovou a versão 13.2 com pendências menores. Leitores leigos reproduziram 100% e 97,8% das provas.
+**Nota: 9,85** (9,43 pela escala de tokens anterior). A revisão independente de código aprovou a versão 13.2 com pendências menores. Leitores leigos reproduziram 100% e 97,8% das provas.
 
 Limites conhecidos:
 
-- O custo em tokens ainda fica cerca de 8% acima da linha de base. A maior parte vai para ciclos de `--so-validar` e para escrever provas portáveis.
+- O custo em tokens fica cerca de 8% acima da linha de base: 11% abaixo no laboratório de desenvolvimento e 28% acima no reservado, que tem menos falhas para dividir o custo das provas. A maior parte vai para ciclos de `--so-validar` e para escrever provas portáveis.
 - Uma rodada do laboratório reservado deixou de relatar uma dependência vulnerável que o scanner tinha listado.
 - A guarda de provas é heurística contra entradas ofuscadas de propósito. Isso é aceito pelo modelo de ameaça porque as provas rodam só em sistemas autorizados.
