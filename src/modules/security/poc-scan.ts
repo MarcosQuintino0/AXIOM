@@ -348,7 +348,9 @@ export function programProblems(program: string, rest: readonly string[], state:
 export function scanFile(name: string, content: string, state: ScanState): void {
   if (name.endsWith('.json')) scanBurstSpec(content, state)
   if (!SCRIPT_NAME.test(name)) return
-  const found = codeFindings(content, (url) => targetProblems(url, state))
+  const found = codeFindings(content, (url) =>
+    targetProblems(url.replace(/^ws(s?):/i, 'http$1:'), state),
+  )
   for (const text of found.errors) add(state, `${name}: ${text}`)
   for (const text of found.warnings) warn(state, `${name}: ${text}`)
 }
@@ -374,7 +376,10 @@ function variableProblems(text: string, names: ReadonlySet<string>, state: ScanS
   }
   for (const name of names)
     if (name !== 'BASE' && !state.defined.has(name))
-      problems.push(`o pedido lista a variável ${name}, que não está em preparacao.variaveis`)
+      warn(
+        state,
+        `o pedido lista a variável ${name}, que não está em preparacao.variaveis; vale se um passo anterior a define e exporta`,
+      )
   return problems
 }
 

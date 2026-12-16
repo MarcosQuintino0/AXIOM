@@ -82,13 +82,15 @@ const HEADER_ONLY_CWE = new Set(['CWE-693', 'CWE-1021'])
 const HEADER_TITLE =
   /cabe[cç]alhos?|\bheaders?\b|\bcsp\b|\bhsts\b|x-frame-options|x-content-type|content-security-policy|clickjacking|nosniff|referrer-policy|permissions-policy/i
 const ABSENT = /ausen|falta|faltan|sem (?:o |a |prote[cç][aã]o)|missing|\bno\b.*header/i
-const OTHER_FLAW = /cors|origin|credencia|host|inje[cç]|injection|redirect/i
+const OTHER_FLAW =
+  /bypass|contorn|csrf|cors|origem|origin|credencia|host|inje[cç]|injection|redirect|limite|tentativa|brute|sess[aã]o|session|token|autentic|autoriz|xss|sql/i
 
 /** A finding that is only about missing security headers never goes above low severity. */
 function capHeaderOnly(value: Raw, cwe: readonly string[], title: string): Raw {
   const typed = cwe.length > 0 && cwe.every((item) => HEADER_ONLY_CWE.has(item))
-  const byTitle = HEADER_TITLE.test(title) && !OTHER_FLAW.test(title) && ABSENT.test(title)
-  const only = typed || (cwe.length === 0 && byTitle)
+  const text = `${title} ${String(value['resumo'] ?? '')}`
+  const byTitle = HEADER_TITLE.test(title) && ABSENT.test(title)
+  const only = (typed || (cwe.length === 0 && byTitle)) && !OTHER_FLAW.test(text)
   const severity = value['severidade']
   if (!only || !['media', 'alta', 'critica'].includes(String(severity))) return {}
   return {

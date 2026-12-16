@@ -28,7 +28,8 @@ Buscas são pontos de partida em qualquer linguagem. Ajuste os nomes ao framewor
 ## SSRF, redirecionamentos e arquivos
 
 - URL do usuário em `fetch|axios|requests|HttpClient|curl|file_get_contents`, webhooks, importações, imagens remotas, pré-visualização. A validação cobre redirecionamentos, DNS, IPv6, `0`, decimal e hexadecimal, `@` e `#`?
-- Redirecionamento aberto: destino do cliente em `redirect|Location|next|return_to`.
+- Redirecionamento aberto: destino do cliente em `redirect|Location|next|return_to|returnTo|url` (login, logout, callback). Teste dinamicamente cada parâmetro com `curl -s -o /dev/null -w '%{redirect_url}\n' "$BASE/login?next=//127.0.0.2:9/qa-redirecionamento"` e variações (`https://`, `\\`, `/\\`); não deixe como hipótese só de código.
+- Valores em fluxos de dinheiro: hipotetize reembolso, crédito ou desconto maior que o valor pago (reembolso > pago, reembolsos parciais somando mais que o total, reembolso depois de desconto, quantidade ou valor negativo).
 - Caminhos: `path.join|open|sendFile` com nome do usuário, `..`, caminhos absolutos, links simbólicos, extração de zip.
 - Upload: tipo, extensão, tamanho, nome final, pasta servida como código, SVG e HTML.
 

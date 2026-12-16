@@ -99,7 +99,7 @@ function portableScript(
   const spec = declaredFile(command, 'pedido', files)
   const script = spec ? portableBurstScript(spec.conteudo, rules) : undefined
   return script
-    ? `<p>Salve como <code>${esc(name)}</code> e rode <code>node ${esc(name)}</code> (Node 18 ou mais novo, no mesmo terminal da preparação).</p>${code(script)}`
+    ? `<p>Salve como <code>${esc(name)}</code> e rode <code>node ${esc(name)}</code> (Node 18 ou mais novo, no mesmo terminal da preparação; variável definida por um passo anterior precisa de <code>export NOME</code> antes).</p>${code(script)}`
     : ''
 }
 

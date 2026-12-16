@@ -124,12 +124,45 @@ const TERMS: readonly Term[] = [
     meaning: 'Link do sistema legítimo que leva a quem clica para um site escolhido pelo atacante.',
   },
   {
+    name: 'Redis',
+    pattern: /\bredis\b/i,
+    meaning:
+      'Banco de dados em memória, muito rápido, usado para guardar sessões, filas e dados temporários. Quem o alcança sem senha lê e altera tudo o que está nele.',
+  },
+  {
+    name: 'Cache',
+    pattern: /\bcache\b/i,
+    meaning:
+      'Cópia guardada de uma resposta para servir mais rápido. Se a cópia for envenenada, outras pessoas recebem a resposta errada.',
+  },
+  {
+    name: 'X-Forwarded-For (IP de origem)',
+    pattern: /x-forwarded-for|ip de origem|ip real|x-real-ip/i,
+    meaning:
+      'Cabeçalho que diz de qual endereço (IP) veio a visita. Se o sistema confia nele sem checar, o atacante escreve o IP que quiser e escapa de limites e bloqueios.',
+  },
+  {
+    name: 'Alias do nginx / proxy reverso',
+    pattern: /\bnginx\b|proxy reverso|reverse proxy|\balias\b/i,
+    meaning:
+      'O nginx é o servidor que fica na frente da aplicação e encaminha as visitas. Uma regra de alias mal escrita deixa ler arquivos fora da pasta prevista.',
+  },
+  {
     name: 'Segredo',
     pattern: /segredo|senha|chave de api|credencial/i,
     meaning:
       'Senha, chave ou token que não deveria estar escrito no código. No relatório aparece só o começo.',
   },
 ]
+
+/** Technical words that are not in the glossary: a report using them should explain them. */
+const UNLISTED =
+  /\b(?:kafka|rabbitmq|kubernetes|k8s|memcached|cdn|waf|orm|grpc|websocket|saml|ldap|oauth|oidc|webhook)\b/gi
+
+/** Terms of a text that have no glossary entry yet (for a warning, not for a refusal). */
+export function unexplainedTerms(text: string): string[] {
+  return [...new Set((text.match(UNLISTED) ?? []).map((item) => item.toLowerCase()))]
+}
 
 /** Terms that actually occur in the text of the report. */
 export function termsIn(text: string): Term[] {

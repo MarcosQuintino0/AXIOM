@@ -74,7 +74,7 @@ test('rajada with a mutating method and navegador clicks also need a restoration
 test('curl globs, last --max-redirs and file-writing flags are handled', () => {
   assert.equal(check(['curl -s "$BASE/a[1-3]"']), '')
   assert.equal(check(['curl -s "${BASE}/a/$(echo 1)"']), '')
-  assert.match(check(['curl -s "${BASE}/a/${ID:-1}"']), /\$\{NOME\}/)
+  assert.equal(check(['curl -s "${BASE}/a/${ID:-1}"']), '')
   assert.equal(check(['curl -s --max-redirs 5 --max-redirs 0 $BASE/a']), '')
   assert.notEqual(check(['curl -sL --max-redirs 0 --max-redirs 5 $BASE/a']), '')
   assert.notEqual(check(['curl -s -w "%output{x.txt}" $BASE/a']), '')

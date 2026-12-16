@@ -11,7 +11,7 @@ export interface CodeFindings {
 const EXEC =
   /child_process|\bexecSync\b|\bspawn(?:Sync)?\b|\bexecFile\b|\bsubprocess\b|os\.system|os\.popen|os\.exec|\beval\s*\(|new Function\s*\(|\bvm\.run|worker_threads|pty\./
 const RAW_NETWORK =
-  /require\(\s*['"](?:node:)?(?:net|dgram|tls|dns)['"]\s*\)|from\s+['"](?:node:)?(?:net|dgram|tls|dns)['"]|^\s*import\s+(?:socket|smtplib|ftplib|telnetlib|paramiko|asyncssh)\b|from\s+(?:socket|smtplib|ftplib|paramiko)\s+import/m
+  /require\(\s*['"](?:node:)?(?:net|dgram|tls|dns)['"]\s*\)|from\s+['"](?:node:)?(?:net|dgram|tls|dns)['"]|import\(\s*['"](?:node:)?(?:net|dgram|tls|dns)['"]|^\s*import\s+(?:socket|smtplib|ftplib|telnetlib|paramiko|asyncssh)\b|from\s+(?:socket|smtplib|ftplib|paramiko)\s+import/m
 const DESTRUCTIVE =
   /\bunlink(?:Sync)?\b|\brmSync\b|\brmdir(?:Sync)?\b|fs\.rm\b|os\.remove|os\.unlink|os\.rmdir|shutil\.rmtree|shutil\.move|\brenameSync\b/
 const WRITES =

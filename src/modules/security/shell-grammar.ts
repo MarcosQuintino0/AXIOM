@@ -75,6 +75,20 @@ function parseArith(cursor: Cursor): Part {
   return { t: 'arith', expr: expr.trim().replace(/\$\{(\w+)\}/g, '$$$1'), subs }
 }
 
+const EXPANSION_MOD = /^:(?:-[A-Za-z0-9_./-]*|\d+(?::\d+)?)/
+
+/** ${NAME}, ${#NAME}, ${NAME:N[:M]} and ${NAME:-word}: read-only expansions only. */
+function braced(cursor: Cursor): Part {
+  const length = peek(cursor) === '#'
+  if (length) cursor.i++
+  const name = readName(cursor)
+  const found = length ? null : EXPANSION_MOD.exec(cursor.text.slice(cursor.i))
+  if (found) cursor.i += found[0].length
+  if (peek(cursor) !== '}') fail('em ${NOME} só valem ${#NOME}, ${NOME:N:M} e ${NOME:-texto}')
+  cursor.i++
+  return { t: 'var', name, mod: length ? '#' : found?.[0] }
+}
+
 function parseDollar(cursor: Cursor): Part {
   cursor.i++
   const next = peek(cursor)
@@ -88,10 +102,7 @@ function parseDollar(cursor: Cursor): Part {
   }
   if (next === '{') {
     cursor.i++
-    const name = readName(cursor)
-    if (peek(cursor) !== '}') fail('só ${NOME} é aceito, sem :- nem outras formas')
-    cursor.i++
-    return { t: 'var', name }
+    return braced(cursor)
   }
   if (!/[A-Za-z_]/.test(next)) return { t: 'lit', v: '$', bare: false }
   return { t: 'var', name: readName(cursor) }

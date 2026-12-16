@@ -13,6 +13,7 @@ import { unsafeReasons } from './poc-rules.js'
 import { requestProblems, scanFile, type ScanState, stripKnown, warn } from './poc-scan.js'
 import { isRestoreCommand, restoreLines } from './proof-text.js'
 import { referenceProblems } from './references.js'
+import { unexplainedTerms } from './report/glossary.js'
 import { DEFAULT_RESTORE, FINAL_RESET } from './report/library.js'
 import { assertInScope, ScopeError } from './scope.js'
 import { canonicalCommand } from './shell-grammar.js'
@@ -208,6 +209,11 @@ function findingProblems(finding: Finding, file: FindingsFile, base: ScanState):
   const problems: string[] = [...idProblems(finding.id)]
   for (const note of [...secretPrintNotes(finding), ...browserOnlyNotes(finding)])
     warn(state, `${finding.id} ${note}`)
+  for (const term of unexplainedTerms(`${finding.titulo} ${finding.impacto}`))
+    warn(
+      state,
+      `${finding.id}: o termo técnico "${term}" aparece sem explicação no glossário; explique-o em palavras simples no resumo`,
+    )
   for (const script of finding.poc.arquivos) {
     state.problems.push(...fileNameProblems(script.nome))
     scanFile(script.nome, script.conteudo, state)

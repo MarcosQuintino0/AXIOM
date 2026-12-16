@@ -273,6 +273,12 @@ test('only absent defensive headers are capped at low; CORS and Host findings ke
   assert.equal(severity('Injeção por cabeçalho Host', ['CWE-16']), 'alta')
   assert.equal(severity('Cabeçalho CORS permissivo', ['CWE-346']), 'alta')
   assert.equal(severity('Cabeçalhos ausentes e SQL injection', ['CWE-89']), 'alta')
+  for (const title of [
+    'Bypass do limite de tentativas de login',
+    'Proteção CSRF desativada',
+    'CORS aberto com credenciais',
+  ])
+    assert.equal(severity(title, ['CWE-693']), 'alta', title)
 })
 
 test('masking never alters $NAME or ${NAME} expansions in commands', () => {

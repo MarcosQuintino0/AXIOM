@@ -19,7 +19,8 @@ function listen(server: Server): Promise<number> {
   )
 }
 
-const SCRIPT = `const out = []
+const SCRIPT = `import http from 'node:http'
+const out = []
 const BASE = process.env.BASE
 const note = async (label, run) => {
   try {
@@ -31,7 +32,11 @@ const note = async (label, run) => {
 await note('dentro', async () => (await fetch(BASE + '/ok')).status)
 await note('redireciona', async () => (await fetch(BASE + '/go')).status)
 await note('fora', async () => (await fetch('http://127.0.0.1:' + process.env.PB + '/x')).status)
-for (let i = 0; i < 8; i++) await note('r' + i, async () => (await fetch(BASE + '/ok')).status)
+await note('opcoes', async () => {
+  http.get(BASE + '/ok', { port: Number(process.env.PB) })
+  return 'enviou'
+})
+for (let i = 0; i < 12; i++) await note('r' + i, async () => (await fetch(BASE + '/ok')).status)
 console.log(out.join('\\n'))
 `
 
@@ -72,7 +77,8 @@ test('node scripts run behind qa-guard: scope, no redirects and a request cap at
   assert.match(output, /dentro:200/)
   assert.match(output, /redireciona:302/)
   assert.match(output, /fora:ERRO qa-guard: URL fora do escopo/)
-  assert.match(output, /ERRO qa-guard: mais de 5 requisições/)
+  assert.match(output, /ERRO qa-guard: mais de 10 requisições/)
+  assert.match(output, /opcoes:ERRO qa-guard: URL fora do escopo/)
   assert.equal(outside, 0)
 })
 
@@ -83,6 +89,7 @@ test('network-capable tools and script shapes outside the scope are refused', ()
     [['sftp host'], []],
     [['node s.mjs http://evil.example/x'], [script('1')]],
     [['node s.mjs'], [script("new WebSocket('ws://evil.example/')")]],
+    [['node s.mjs'], [script("const net = await import('node:net')")]],
     [['python3 p.py'], [script('import requests', 'p.py')]],
     [['python3 p.py'], [script('from urllib.request import urlopen', 'p.py')]],
   ]
@@ -127,4 +134,13 @@ test('provas.sh masks more secret names, URL passwords and leaves ordinary words
   )
   assert.doesNotMatch(output, /valorsecreto/)
   assert.match(output, /bypass=abcdefghij1/)
+})
+
+test('ws literals in scope are allowed in scripts; QA_ names are reserved', () => {
+  const inScope = { nome: 's.mjs', conteudo: "new WebSocket('ws://127.0.0.1:8088/chat')" }
+  assert.equal(proofErrors(['node s.mjs'], { files: [inScope] }), '')
+  const out = { nome: 's.mjs', conteudo: "new WebSocket('ws://evil.example/chat')" }
+  assert.notEqual(proofErrors(['node s.mjs'], { files: [out] }), '')
+  const prep = { variaveis: [{ nome: 'QA_RUN', descricao: 'x', bash: 'QA_RUN=/tmp' }] }
+  assert.notEqual(proofErrors(['echo 1'], { preparacao: prep }), '')
 })

@@ -43,8 +43,8 @@ function wordText(word: Word, state: ScanState, depth: number, texts: string[]):
         for (const line of part.subs) scanLine(line, state, depth + 1, texts)
         return '$((x))'
       }
-      checkName(part.name, state)
-      return '$' + part.name
+      if (!part.mod?.startsWith(':-')) checkName(part.name, state)
+      return part.mod ? '${' + part.name + part.mod + '}' : '$' + part.name
     })
     .join('')
 }

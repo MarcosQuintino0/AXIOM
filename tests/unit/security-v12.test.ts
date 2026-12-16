@@ -14,6 +14,7 @@ import {
   runBurst,
 } from '../../src/modules/security/burst.js'
 import { pocReport } from '../../src/modules/security/poc.js'
+import { termsIn } from '../../src/modules/security/report/glossary.js'
 import { resultMarker } from '../../src/modules/security/report/library.js'
 import { proofScript } from '../../src/modules/security/report/proofs.js'
 import { renderReport } from '../../src/modules/security/report/render.js'
@@ -422,4 +423,47 @@ test('a pedido that is really invalid JSON is an error, not a silent manual step
     files: [broken],
   })
   assert.match(text, /não é JSON válido/)
+})
+
+test('read-only expansions, data files of any extension and step-defined pedido variables pass', () => {
+  for (const command of [
+    'echo "${HOME_X:-padrao}" "${#BASE}" "${BASE:0:4}"',
+    'curl -s "$BASE/a/${ID:-1}"',
+  ])
+    assert.equal(proofErrors([command]), '', command)
+  const first = canonicalCommand('echo "${BASE:0:4}" ${#BASE}')
+  assert.equal(canonicalCommand(first.text).text, first.text)
+  assert.notEqual(proofErrors(['curl -s ${BASE:0:20}/x']), '')
+  for (const nome of ['a.svg', 'a.xml', 'a.html', 'a.yaml'])
+    assert.equal(
+      proofErrors(['curl -s $BASE/a'], { files: [{ nome, conteudo: '<x/>' }] }),
+      '',
+      nome,
+    )
+  for (const nome of ['a.sh', 'a.exe', 'a.bat'])
+    assert.notEqual(
+      proofErrors(['curl -s $BASE/a'], { files: [{ nome, conteudo: 'x' }] }),
+      '',
+      nome,
+    )
+  const mission = baseMission({ intensidade: 'ativo', permite_ativo: true, rajada_max: 5 })
+  const pedido = {
+    nome: 'p.json',
+    conteudo: '{"method":"GET","url":"$BASE/a/$NOVO","n":2,"variaveis":["NOVO"]}',
+  }
+  const steps = ['NOVO=$(echo 7)', 'qa seguranca rajada --missao m.json --pedido p.json']
+  assert.equal(proofErrors(steps, { mission, files: [pedido] }), '')
+  const { file } = buildProof(steps, { mission, files: [pedido] })
+  assert.match(proofScript(file, mission, '.'), /\nexport NOVO\n/)
+})
+
+test('the glossary explains Redis, cache, X-Forwarded-For and nginx alias; unlisted terms warn', () => {
+  const text = 'Redis sem senha; cache envenenado; confia em X-Forwarded-For; alias do nginx'
+  const names = termsIn(text).map((term) => term.name)
+  for (const part of ['Redis', 'Cache', 'X-Forwarded-For', 'nginx'])
+    assert.ok(
+      names.some((name) => name.includes(part)),
+      part,
+    )
+  assert.match(proofNotes(['curl -s $BASE/a'], { titulo: 'Fila no Kafka exposta' }), /kafka/)
 })

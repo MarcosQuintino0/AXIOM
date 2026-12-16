@@ -1,10 +1,11 @@
+import { isRecord } from '../../../contracts/record.js'
 import type {
   Finding,
   FindingsFile,
   ScriptFile,
   SecurityMission,
 } from '../../../contracts/security.js'
-import { burstRules } from '../burst.js'
+import { burstRules, parseBurstText } from '../burst.js'
 import {
   fileNameProblems,
   idProblems,
@@ -111,6 +112,20 @@ function stepBody(label: string, command: string): string[] {
   ]
 }
 
+/** The variables a pedido reads are exported first: a step may have defined them. */
+function pedidoExports(pedido: string): string[] {
+  try {
+    const spec = parseBurstText(pedido)
+    const names = isRecord(spec) && Array.isArray(spec['variaveis']) ? spec['variaveis'] : []
+    const valid = names.filter(
+      (name): name is string => typeof name === 'string' && /^[A-Za-z_]\w*$/.test(name),
+    )
+    return valid.length ? ['export ' + valid.join(' ')] : []
+  } catch {
+    return []
+  }
+}
+
 function proofStep(label: string, command: string, context: Context, marker: string): string[] {
   if (/\bqa\s+seguranca\s+navegador\b/.test(command)) {
     const spec = declaredFile(command, 'roteiro', context.files)
@@ -130,6 +145,7 @@ function proofStep(label: string, command: string, context: Context, marker: str
     context.finding.bursts++
     const name = burstFileName(context.finding.id, context.finding.bursts)
     return [
+      ...pedidoExports(spec?.conteudo ?? ''),
       writeFile({ nome: name, conteudo: script }, true),
       ...step(label, `node ${name}`, marker),
     ]

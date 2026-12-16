@@ -2,7 +2,7 @@
 
 export type Part =
   | { t: 'lit'; v: string; bare: boolean }
-  | { t: 'var'; name: string }
+  | { t: 'var'; name: string; mod?: string | undefined }
   | { t: 'sub'; line: Line }
   | { t: 'arith'; expr: string; subs: Line[] }
 export type Word = Part[]
@@ -64,7 +64,8 @@ function mergeLiterals(word: Word): Word {
 }
 
 function emitPart(part: Exclude<Part, { t: 'lit' }>): string {
-  if (part.t === 'var') return '${' + part.name + '}'
+  if (part.t === 'var')
+    return part.mod === '#' ? '${#' + part.name + '}' : '${' + part.name + (part.mod ?? '') + '}'
   if (part.t === 'arith')
     return (
       '$((' +
