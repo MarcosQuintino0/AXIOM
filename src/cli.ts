@@ -53,6 +53,8 @@ export async function main(
   if (command === 'skill') return skill()
   if (command === 'actions') return actionDocumentation(argument)
   if (command === 'center') return centerCommand(root, argument)
+  if (command === 'seguranca')
+    return (await import('./cli/security.js')).securityCommand(parameters, root)
   return runWorkspaceCommand(root, command, argument, detail)
 }
 
@@ -61,6 +63,7 @@ export async function cli(root: string, args: string[]) {
   try {
     const result = await main<unknown>(root, args)
     console.log(typeof result === 'string' ? result : JSON.stringify(result))
+    if (typeof result === 'string' && /^\d+ problema\(s\):/.test(result)) process.exitCode = 1
   } catch (error) {
     console.error(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }))
     process.exitCode = 1

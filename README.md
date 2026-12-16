@@ -15,7 +15,7 @@ Por exemplo, ao cancelar uma reserva, o cliente consegue usar de novo todo o sal
 | Ver cobertura por módulo, tela, operação e teste | [Mapa de cobertura](docs/mapa-cobertura.md) |
 | Preparar uma missão e restaurar os dados entre testes | [Guia do laboratório](docs/laboratorio.md) |
 | Escolher o que testar e qual efeito verificar | [Categorias de defeitos funcionais](docs/defeitos-funcionais.md) |
-| Testar a segurança em um alvo autorizado | [Regras de engajamento](docs/seguranca/escopo.md) e [laboratório Aurora](docs/seguranca/laboratorio.md) |
+| Testar a segurança em um alvo autorizado | [Módulo de segurança](docs/seguranca/modulo.md), [regras de engajamento](docs/seguranca/escopo.md) e [laboratório Aurora](docs/seguranca/laboratorio.md) |
 | Comparar versões da skill e interpretar os resultados | [Critérios de excelência](docs/criterios-excelencia.md) |
 | Desenvolver o QA Intelligence ou criar uma skill | [qa-desenvolver](skills/qa-desenvolver/SKILL.md) e [fluxo de contribuição](CONTRIBUTING.md) |
 | Avaliar decisões das skills | [Laboratório](docs/engenharia/laboratorio-skills.md), [orçamento](docs/engenharia/medicoes.md) e [três rodadas de mesa](evals/results/mesa-skills.md) |

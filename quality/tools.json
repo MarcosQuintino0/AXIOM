@@ -752,6 +752,18 @@
       "input": "Current session and recorded evidence",
       "output": "Live dashboard loopback URL",
       "example": "qa watch"
+    },
+    {
+      "id": "seguranca",
+      "kind": "qa",
+      "version": 1,
+      "capabilities": ["security", "reporting", "evidence"],
+      "determinism": "environment",
+      "resources": ["mission", "docker", "lab", "evidence"],
+      "effects": ["artifacts", "lab-actions"],
+      "input": "Security mission and stage name",
+      "output": "Surface map, scanner candidates, burst histogram or HTML report",
+      "example": "qa seguranca varrer --missao missao.json"
     }
   ]
 }

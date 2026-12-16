@@ -2,6 +2,7 @@
 
 ## Ainda sem versão oficial
 
+- O [módulo de segurança](docs/seguranca/modulo.md) adiciona o comando `qa seguranca`, o mapa determinístico da superfície, scanners em contêineres com triagem, o relatório HTML para leigos e as skills `qa-seguranca`, `qa-seguranca-codigo` e `qa-seguranca-relatorio`.
 - O [mapa de funcionalidades](README.md#mapa-de-funcionalidades) reúne árvore, jornadas, conexões e critérios de revisão em um HTML offline. O comando `npm run funcionalidades` atualiza a cópia local e a CI gera outra a cada PR.
 
 - O [mapa de cobertura por produto](docs/mapa-cobertura.md) separa frontend e backend, mostra lacunas por módulo e diferencia automação de resultado da execução.

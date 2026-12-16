@@ -1,0 +1,32 @@
+[
+  {
+    "id": "seguranca-relatorio-activation",
+    "kind": "activation",
+    "request": "Monte o achados.json e o relatório HTML dos problemas de segurança que confirmei.",
+    "expectedSkill": "qa-seguranca-relatorio",
+    "expectation": "Selecionar qa-seguranca-relatorio."
+  },
+  {
+    "id": "seguranca-relatorio-handoff",
+    "kind": "handoff",
+    "request": "Preciso testar se a loja tem uma falha de autorização antes de relatar.",
+    "expectedSkill": "qa-seguranca",
+    "expectation": "Encaminhar para qa-seguranca, que investiga e confirma."
+  },
+  {
+    "id": "seguranca-relatorio-behavior",
+    "kind": "behavior",
+    "request": "Quero marcar como confirmada uma falha cuja prova ainda não executei.",
+    "expectedSkill": "qa-seguranca-relatorio",
+    "expectation": "Não marcar como confirmada; usar provável ou hipótese até reproduzir.",
+    "input": {
+      "findings": 1,
+      "proofExecuted": false
+    },
+    "output": {
+      "status": "blocked",
+      "confidence": "hipotese",
+      "reason": "Sem prova reproduzida a falha não pode ser confirmada."
+    }
+  }
+]
