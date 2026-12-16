@@ -16,7 +16,8 @@ export function idProblems(id: string): string[] {
 }
 
 const DATA_NAME = /^[\w.-]+\.[A-Za-z0-9]{1,8}$/
-const EXECUTABLE_NAME = /\.(?:sh|bash|zsh|ps1|bat|cmd|exe|dll|so|dylib|com|vbs|rb|pl|php|jar|msi)$/i
+const EXECUTABLE_NAME =
+  /\.(?:sh|bash|zsh|ps1|bat|cmd|exe|dll|so|dylib|com|vbs|hta|wsf|lnk|rb|pl|php|jar|msi)$/i
 const CODE_NAME = /\.(?:sh|bash|zsh|mjs|cjs|js|jsx|ts|py|ps1|bat|cmd|rb|php|pl)$/i
 const RESERVED_FILE =
   /^(?:provas\.sh|rajada-[\w-]+(?:\.\d+)?\.mjs|qa-calc\.mjs|qa-guard\.mjs|\.provas\.tmp|qa_\w*)$/i

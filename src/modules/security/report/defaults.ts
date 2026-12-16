@@ -89,8 +89,10 @@ const OTHER_FLAW =
 function capHeaderOnly(value: Raw, cwe: readonly string[], title: string): Raw {
   const typed = cwe.length > 0 && cwe.every((item) => HEADER_ONLY_CWE.has(item))
   const text = `${title} ${String(value['resumo'] ?? '')}`
-  const byTitle = HEADER_TITLE.test(title) && ABSENT.test(title)
-  const only = (typed || (cwe.length === 0 && byTitle)) && !OTHER_FLAW.test(text)
+  const only =
+    HEADER_TITLE.test(title) &&
+    !OTHER_FLAW.test(text) &&
+    (typed || (cwe.length === 0 && ABSENT.test(title)))
   const severity = value['severidade']
   if (!only || !['media', 'alta', 'critica'].includes(String(severity))) return {}
   return {

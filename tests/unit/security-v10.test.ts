@@ -277,8 +277,16 @@ test('only absent defensive headers are capped at low; CORS and Host findings ke
     'Bypass do limite de tentativas de login',
     'Proteção CSRF desativada',
     'CORS aberto com credenciais',
+    'Ausência de proteção contra força bruta',
+    'WAF desativado',
+    'Assinatura do webhook ausente',
+    'Limitação de taxa no OTP',
   ])
     assert.equal(severity(title, ['CWE-693']), 'alta', title)
+  assert.equal(
+    severity('Respostas sem cabeçalhos de segurança (CSP, X-Frame-Options, nosniff)', ['CWE-693']),
+    'baixa',
+  )
 })
 
 test('masking never alters $NAME or ${NAME} expansions in commands', () => {

@@ -172,7 +172,7 @@ const RESET_OR_STOP = [
   'qa_reset > "$QA_TMP/reset.log" 2>&1',
   'qa_rc=$?',
   "if [ \"$qa_rc\" -eq 0 ]; then printf '%s\\n' 'laboratório reiniciado (ok)'",
-  "else cp \"$QA_TMP/reset.log\" reset-falhou.log; printf '%s\\n' 'laboratório reiniciado (falhou, veja reset-falhou.log); roteiro interrompido'; exit 1; fi",
+  'else sed -E -f "$QA_TMP/mask.sed" "$QA_TMP/reset.log" > reset-falhou.log; printf \'%s\\n\' \'laboratório reiniciado (falhou, veja reset-falhou.log); roteiro interrompido\'; exit 1; fi',
 ]
 
 function resetAndPrepare(label: string): string[] {

@@ -144,3 +144,13 @@ test('ws literals in scope are allowed in scripts; QA_ names are reserved', () =
   const prep = { variaveis: [{ nome: 'QA_RUN', descricao: 'x', bash: 'QA_RUN=/tmp' }] }
   assert.notEqual(proofErrors(['echo 1'], { preparacao: prep }), '')
 })
+
+test('a default expansion cannot name the request target; code-like data files are refused', () => {
+  assert.notEqual(proofErrors(['curl -s "${U:-//evil.example}/x"']), '')
+  for (const nome of ['a.hta', 'a.wsf', 'a.lnk', 'a.vbs', 'a.ps1', 'a.cmd'])
+    assert.notEqual(
+      proofErrors(['curl -s $BASE/a'], { files: [{ nome, conteudo: 'x' }] }),
+      '',
+      nome,
+    )
+})
