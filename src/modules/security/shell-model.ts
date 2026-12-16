@@ -209,6 +209,14 @@ function guardNode(item: Simple, names: string[]): void {
   )
 }
 
+/** A plain assignment of a listed name becomes `export NAME=...`, so later scripts read it. */
+export function exportAssigns(line: Line, names: ReadonlySet<string>): void {
+  eachSimple(line, (item) => {
+    if (item.argv.length || item.compound) return
+    for (const assign of item.assigns) if (names.has(assign.name)) assign.exported = true
+  })
+}
+
 /** curl -L gets --max-redirs 0 (redirects could leave the scope); node runs behind the guard. */
 export function capRedirects(line: Line): void {
   eachSimple(line, (item) => {

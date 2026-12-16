@@ -362,6 +362,14 @@ function canonicalRestore(text: string, reset: string | undefined): string {
     .join('\n')
 }
 
+/** Variables that data files (rajada pedidos) of a finding read from the environment. */
+function pedidoVariables(finding: Finding): ReadonlySet<string> {
+  const names = new Set<string>()
+  for (const file of finding.poc.arquivos)
+    for (const match of file.conteudo.matchAll(/\$\{?([A-Za-z_]\w*)/g)) names.add(match[1] ?? '')
+  return names
+}
+
 /**
  * The findings with every command replaced by its canonical re-serialization. Call it only after
  * pocProblems found nothing: the report and provas.sh then contain what the validator understood.
@@ -372,8 +380,8 @@ export function canonicalFindings(
   mission: SecurityMission,
   fixes: ReadonlyMap<string, string> = new Map(),
 ): FindingsFile {
-  const fix = (text: string) => {
-    const canonical = canonicalCommand(text)
+  const fix = (text: string, names: ReadonlySet<string> = new Set()) => {
+    const canonical = canonicalCommand(text, names)
     return canonical.problems.length ? text : canonical.text
   }
   return {
@@ -391,7 +399,9 @@ export function canonicalFindings(
       poc: {
         ...finding.poc,
         passos: finding.poc.passos.map((step) =>
-          step.comando === undefined ? step : { ...step, comando: fix(step.comando) },
+          step.comando === undefined
+            ? step
+            : { ...step, comando: fix(step.comando, pedidoVariables(finding)) },
         ),
         restauracao:
           fixes.get(finding.id) ??

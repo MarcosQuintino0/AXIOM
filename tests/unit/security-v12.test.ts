@@ -13,7 +13,7 @@ import {
   parseBurstText,
   runBurst,
 } from '../../src/modules/security/burst.js'
-import { pocReport } from '../../src/modules/security/poc.js'
+import { canonicalFindings, pocReport } from '../../src/modules/security/poc.js'
 import { termsIn } from '../../src/modules/security/report/glossary.js'
 import { resultMarker } from '../../src/modules/security/report/library.js'
 import { proofScript } from '../../src/modules/security/report/proofs.js'
@@ -466,4 +466,23 @@ test('the glossary explains Redis, cache, X-Forwarded-For and nginx alias; unlis
       part,
     )
   assert.match(proofNotes(['curl -s $BASE/a'], { titulo: 'Fila no Kafka exposta' }), /kafka/)
+})
+
+test('a variable assigned by a step and read by a pedido is exported in the card and the script', () => {
+  const mission = baseMission({
+    intensidade: 'ativo',
+    permite_ativo: true,
+    rajada_max: 5,
+    urls: ['http://127.0.0.1:9'],
+  })
+  const pedido =
+    '{"method":"GET","url":"$BASE/a","headers":{"Cookie":"s=$SID"},"n":2,"variaveis":["SID"]}'
+  const built = buildProof(
+    ['SID=$(curl -s $BASE/login)', 'qa seguranca rajada --missao missao.json --pedido p.json'],
+    { mission, restauracao: 'ao_final', files: [{ nome: 'p.json', conteudo: pedido }] },
+  )
+  const file = canonicalFindings(built.file, mission)
+  const html = renderReport(file, burstRules(mission))
+  assert.match(html, /export SID=/)
+  assert.match(proofScript(file, mission, '.'), /export SID=/)
 })

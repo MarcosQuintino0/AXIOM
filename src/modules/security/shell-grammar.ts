@@ -25,6 +25,7 @@ import {
   capRedirects,
   type Compound,
   emitLine,
+  exportAssigns,
   KEYWORDS,
   type Line,
   type Part,
@@ -451,7 +452,10 @@ function located(message: string, cursor: Cursor): string {
 }
 
 /** Parse a command; return its canonical text, or the reasons it is outside the grammar. */
-export function canonicalCommand(command: string): Canonical {
+export function canonicalCommand(
+  command: string,
+  exportNames: ReadonlySet<string> = new Set(),
+): Canonical {
   const clean = command.replace(/\\\r?\n/g, '')
   const bad = FORBIDDEN_CHAR.exec(clean)
   if (bad || clean.includes('\r'))
@@ -466,6 +470,7 @@ export function canonicalCommand(command: string): Canonical {
     skipTrivia(cursor)
     if (cursor.i < cursor.text.length) fail('texto inesperado depois do comando')
     capRedirects(line)
+    exportAssigns(line, exportNames)
     return { text: emitLine(line), problems: [], assigned: assignedNames(line), line }
   } catch (error) {
     if (!(error instanceof GrammarError)) throw error
