@@ -18,7 +18,7 @@ import { manualBrowserSteps } from './browser-steps.js'
 import { burstFileName, type BurstRules, portableBurstScript } from './burst-script.js'
 import { CALC_NAME, CALC_SCRIPT, usesCalc } from './calc-script.js'
 import { GUARD_NAME, guardScript, usesGuard } from './guard-script.js'
-import { FINAL_RESET, resultMarker } from './library.js'
+import { FINAL_RESET, resetLast, resultMarker } from './library.js'
 
 const TRIM = 400
 
@@ -278,7 +278,10 @@ export function proofScript(file: FindingsFile, mission: SecurityMission, resetD
   ]
   if (mission.comando_reset) lines.push(say('== reset do laboratório'), ...RESET_OR_STOP)
   lines.push('qa_prepare')
-  const findings = file.achados.filter((item) => item.confianca !== 'hipotese')
+  const findings = resetLast(
+    file.achados.filter((item) => item.confianca !== 'hipotese'),
+    mission.comando_reset?.trim(),
+  )
   for (const finding of findings) lines.push(...findingBlock(finding, context))
   if (mission.comando_reset && findings.some((item) => item.poc.restauracao.trim() === FINAL_RESET))
     lines.push(say('== reset do laboratório (ao final)'), ...RESET_OR_STOP)

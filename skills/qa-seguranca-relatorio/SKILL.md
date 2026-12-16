@@ -30,6 +30,7 @@ Escreva comandos normais de shell; a CLI corrige detalhes (aspas, `--max-redirs 
 - Rajada: o pedido aceita variável sem aspas em posição numérica (`"slot_id":$SLOT`); JSON realmente inválido é erro. Seguro até 5 leituras, ativo até `rajada_max`; POST/PUT/PATCH/DELETE exigem ativo; `"modo":"sequencial"` envia n pedidos um após o outro. Navegador: `seguro` só `goto`/`wait`; `fill`, `click`, `<`, `javascript:` e `alert(` exigem `ativo`.
 - Prova que muda dados: `poc.restauracao` com um `curl` que desfaz, o `comando_reset` da missão ou `"ao_final"`. Se faltar e a missão tem `comando_reset`, a CLI preenche `"ao_final"` e avisa. POST que só lê (login, busca, GraphQL) usa `"ao_final"` direto.
 - Achado de navegador (XSS, redirecionamento aberto): o passo principal é um `curl` que prova no nível HTTP, com `esperado` para vulnerável e corrigido; o navegador vira «confirmação visual» opcional.
+- Quando o «Você deve ver» cita um status HTTP, o comando precisa imprimi-lo (`-w ' [%{http_code}]'`) e nada pode cortar a saída antes dele (`head`, `cut`).
 - Não corte a saída de um passo com `cut -c` ou `head -c` antes do marcador de status (`[200]`): o leitor perde o que confirma a prova. Resultado longo ou cortado: `procure` curto e distintivo (é mascarado e limitado a 120 caracteres).
 - Achado só de cabeçalhos defensivos ausentes (CWE-693, 1021) é limitado a `baixa`.
 - `for` aceita `$(seq 1 N)` e palavras literais; `{1..N}` e `$VAR` sem aspas não expandem e são recusados; `for` aninhados multiplicam o limite. `cd` só dentro de passos.

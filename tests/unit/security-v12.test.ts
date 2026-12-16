@@ -486,3 +486,19 @@ test('a variable assigned by a step and read by a pedido is exported in the card
   assert.match(html, /export SID=/)
   assert.match(proofScript(file, mission, '.'), /export SID=/)
 })
+
+test('a proof whose restoration is the lab reset runs and is shown after the others', () => {
+  const mission = baseMission({ comando_reset: 'docker compose down -v' })
+  const first = buildProof(['curl -s $BASE/a'], {
+    mission,
+    id: 'F1',
+    severidade: 'alta',
+    restauracao: 'docker compose down -v',
+  })
+  const second = buildProof(['curl -s $BASE/b'], { mission, id: 'F2', restauracao: 'ao_final' })
+  const file = { ...first.file, achados: [...first.file.achados, ...second.file.achados] }
+  const script = proofScript(file, mission, '.')
+  assert.ok(script.indexOf('F2 passo 1') < script.indexOf('F1 passo 1'))
+  const html = renderReport(file, burstRules(mission))
+  assert.ok(html.indexOf('id="f-F2"') < html.indexOf('id="f-F1"'))
+})

@@ -1,4 +1,5 @@
 import { maskSecrets } from '../mask.js'
+import { restoreLines } from '../proof-text.js'
 
 export interface ClassText {
   key: string
@@ -146,3 +147,13 @@ export const FINAL_RESET = 'ao_final'
 export const DEFAULT_RESTORE =
   'Apague ou desfaça apenas os dados de teste criados nos passos acima (contas, pedidos, arquivos) e confirme que o estado inicial voltou. Se o sistema permitir, reinicie o ambiente de laboratório.'
 export const DEFAULT_PRECONDITION = 'Ambiente de teste autorizado, com contas e dados sintéticos.'
+
+/** Proofs whose restoration is the lab reset change global state: they go last, in every view. */
+export function resetLast<T extends { poc: { restauracao: string } }>(
+  findings: readonly T[],
+  reset: string | undefined,
+): T[] {
+  const global = (item: T) =>
+    reset !== undefined && restoreLines(item.poc.restauracao).some((line) => line === reset)
+  return [...findings.filter((item) => !global(item)), ...findings.filter(global)]
+}

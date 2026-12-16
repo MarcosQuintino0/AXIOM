@@ -7,6 +7,7 @@ import { quietReset, renderCard, scriptBlocks, SEVERITY_LABEL } from './cards.js
 import { termsIn } from './glossary.js'
 import { GUARD_NAME, guardScript, usesGuard } from './guard-script.js'
 import { anchor, esc, list, paragraphs } from './html.js'
+import { resetLast } from './library.js'
 import { STYLE } from './style.js'
 
 const BAR_COLORS: Readonly<Record<Severity, string>> = {
@@ -134,8 +135,11 @@ export function renderReport(input: unknown, rules?: BurstRules): string {
   const parsed = parseFindings(input)
   const file = parseFindings(maskDeepExcept(parsed, KEEP_VERBATIM, syntheticValues(parsed)))
   const titles = new Map(file.achados.map((finding) => [finding.id, finding.titulo]))
-  const ordered = [...file.achados].sort(
-    (left, right) => severities.indexOf(left.severidade) - severities.indexOf(right.severidade),
+  const ordered = resetLast(
+    [...file.achados].sort(
+      (left, right) => severities.indexOf(left.severidade) - severities.indexOf(right.severidade),
+    ),
+    rules?.reset,
   )
   const title = `Relatório de segurança — ${file.missao.nome} ${file.missao.versao}`
   return `<!DOCTYPE html>
