@@ -35,7 +35,10 @@ const SED_FLAGS = /\bs(.)(?:(?!\1).)*\1(?:(?!\1).)*\1[a-zA-Z0-9]*[we]/
 function sedCheck(args: readonly string[], operands: readonly string[]): string[] {
   if (hasShort(args, 'if') || hasLong(args, ['--in-place', '--file']))
     return ['sed -i/-f gravam ou leem script; use -n -E e um script s///']
-  const scripts = args.flatMap((arg, index) => (arg === '-e' ? [args[index + 1] ?? ''] : []))
+  const scripts = args.flatMap((arg, index) => {
+    if (arg === '-e') return [args[index + 1] ?? '']
+    return arg.startsWith('--expression=') ? [arg.slice(13)] : []
+  })
   const found = scripts.length ? scripts : [operands[0] ?? '']
   return found.some((script) => SED_WRITES.test(script) || SED_FLAGS.test(script))
     ? ['sed com w, W, e, r ou R grava ou executa; use só s///, p ou d']
@@ -69,7 +72,7 @@ function awkProgram(args: readonly string[]): string {
 }
 
 function awkCheck(args: readonly string[]): string[] {
-  if (hasShort(args, 'fi') || hasLong(args, ['--file', '--include', '--source']))
+  if (hasShort(args, 'fi') || hasLong(args, ['--file', '--include', '--source', '--exec']))
     return ['awk -f/-i leem outros programas; escreva o programa na linha']
   const code = awkProgram(args).replace(/"(?:\\.|[^"\\])*"/g, '""')
   if (AWK_BANNED.test(code)) return ['awk não pode usar system, getline, close, fflush nem ENVIRON']
@@ -87,6 +90,10 @@ const CHECKS: Readonly<Record<string, Check>> = {
     hasShort(args, 'fF') || hasLong(args, ['--follow']) ? ['tail -f nunca termina; remova'] : [],
   date: (args) =>
     hasShort(args, 's') || hasLong(args, ['--set']) ? ['date -s altera o relógio; remova'] : [],
+  xxd: (args, operands) =>
+    hasShort(args, 'r') && operands.length > 1
+      ? ['xxd -r com arquivo de saída grava arquivos; remova o segundo arquivo']
+      : [],
   uniq: (_args, operands) =>
     operands.length > 1 ? ['uniq com dois arquivos grava o segundo; remova'] : [],
   printf: (args, operands) =>
@@ -94,10 +101,14 @@ const CHECKS: Readonly<Record<string, Check>> = {
     /%[-+ 0#]*(?:\d{4,}|\*)|%[-+ 0#]*\d*\.(?:\d{4,}|\*)/.test(operands[0] ?? '')
       ? ['printf -v atribui variáveis e larguras enormes travam o roteiro']
       : [],
-  openssl: (args) =>
-    args.some((arg) => ['-out', '-keyout', '-writerand', '-rand'].includes(arg))
+  openssl: (args) => [
+    ...(['s_client', 's_server', 's_time', 'ocsp', 'ts'].includes(args[0] ?? '')
+      ? ['openssl abre conexões de rede fora da guarda de escopo; use curl ao alvo da missão']
+      : []),
+    ...(args.some((arg) => ['-out', '-keyout', '-writerand', '-rand'].includes(arg))
       ? ['openssl -out/-keyout grava arquivos; remova']
-      : [],
+      : []),
+  ],
 }
 
 const VALUE_SHORT: Readonly<Record<string, string>> = {

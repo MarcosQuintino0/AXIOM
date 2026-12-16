@@ -10,6 +10,8 @@ export interface BurstRules {
   mutating: boolean
   /** The mission reset command, so cards can tell the reader to redo the preparation. */
   reset?: string | undefined
+  /** The mission URLs and exclusions, so node scripts can be held to them at run time. */
+  scope?: { urls: string[]; exclusoes: string[] } | undefined
 }
 
 interface Plan {

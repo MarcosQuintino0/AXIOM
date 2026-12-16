@@ -4,7 +4,7 @@ export type Part =
   | { t: 'lit'; v: string; bare: boolean }
   | { t: 'var'; name: string }
   | { t: 'sub'; line: Line }
-  | { t: 'arith'; expr: string }
+  | { t: 'arith'; expr: string; subs: Line[] }
 export type Word = Part[]
 
 export interface Assign {
@@ -65,7 +65,15 @@ function mergeLiterals(word: Word): Word {
 
 function emitPart(part: Exclude<Part, { t: 'lit' }>): string {
   if (part.t === 'var') return '${' + part.name + '}'
-  if (part.t === 'arith') return '$((' + part.expr + '))'
+  if (part.t === 'arith')
+    return (
+      '$((' +
+      part.expr.replace(/@(\d+)@/g, (_all, index: string) => {
+        const line = part.subs[Number(index)]
+        return line ? '$(' + emitLine(line) + ')' : ''
+      }) +
+      '))'
+    )
   return '$(' + emitLine(part.line) + ')'
 }
 
@@ -162,11 +170,19 @@ export function compoundLines(compound: Compound): Line[] {
 }
 
 /** Visit every simple command of a line, including those inside $( ), for and if. */
+function nestedLines(item: Simple): Line[] {
+  const lines: Line[] = []
+  for (const part of wordsOf(item).flat()) {
+    if (part.t === 'sub') lines.push(part.line)
+    if (part.t === 'arith') lines.push(...part.subs)
+  }
+  return [...lines, ...(item.compound ? compoundLines(item.compound) : [])]
+}
+
 function eachSimple(line: Line, visit: (item: Simple) => void): void {
   for (const item of line.items) {
     visit(item)
-    for (const part of wordsOf(item).flat()) if (part.t === 'sub') eachSimple(part.line, visit)
-    for (const inner of item.compound ? compoundLines(item.compound) : []) eachSimple(inner, visit)
+    for (const inner of nestedLines(item)) eachSimple(inner, visit)
   }
 }
 
@@ -179,12 +195,26 @@ export function assignedNames(line: Line): string[] {
 
 const SHORT_REDIRECTS = /^-[A-Za-z]*L[A-Za-z]*$/
 
-/** curl -L without --max-redirs 0 would follow redirects out of scope: add the cap. */
+/** node scripts and inline code always run behind qa-guard.mjs (scope, no redirects, request cap). */
+function guardNode(item: Simple, names: string[]): void {
+  const script = names.find((name, index) => index > 0 && !name.startsWith('-'))
+  const own = /^(?:\.\/)?(?:qa-calc\.mjs|rajada-[\w-]+(?:\.\d+)?\.mjs)$/.test(script ?? '')
+  if (names.includes('--import') || own) return
+  item.argv.splice(
+    1,
+    0,
+    [{ t: 'lit', v: '--import', bare: true }],
+    [{ t: 'lit', v: './qa-guard.mjs', bare: true }],
+  )
+}
+
+/** curl -L gets --max-redirs 0 (redirects could leave the scope); node runs behind the guard. */
 export function capRedirects(line: Line): void {
   eachSimple(line, (item) => {
     const names = item.argv.map((word) =>
       word.map((part) => (part.t === 'lit' ? part.v : '')).join(''),
     )
+    if (names[0] === 'node') return guardNode(item, names)
     if (names[0] !== 'curl') return
     const follows = names.some((name) => name === '--location' || SHORT_REDIRECTS.test(name))
     if (follows && !names.some((name) => name.startsWith('--max-redirs')))

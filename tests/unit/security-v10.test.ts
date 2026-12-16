@@ -258,7 +258,14 @@ test('only absent defensive headers are capped at low; CORS and Host findings ke
     buildProof(['curl -sI $BASE/'], { titulo, cwe, severidade: 'alta' }).file.achados[0]?.severidade
   assert.equal(severity('Cabeçalhos de segurança ausentes', ['CWE-693']), 'baixa')
   assert.equal(severity('Falta X-Frame-Options', ['CWE-1021']), 'baixa')
-  assert.equal(severity('Cabeçalho CSP ausente', []), 'alta')
+  assert.equal(severity('Cabeçalho CSP ausente', []), 'baixa')
+  assert.equal(
+    severity('Sem proteção contra clickjacking e sem Content-Security-Policy', [
+      'CWE-1021',
+      'CWE-693',
+    ]),
+    'baixa',
+  )
   assert.equal(
     severity('CORS com credenciais reflete a origem nos cabeçalhos', ['CWE-942']),
     'alta',
@@ -361,11 +368,11 @@ test('the reader sees the reset commands, a first line to start clean and files 
   const html = renderReport(file, burstRules(mission))
   assert.match(
     html,
-    /Comece com o laboratório recém-reiniciado: <code>docker compose down -v<\/code>/,
+    /Comece com o laboratório recém-reiniciado: <code>\( docker compose down -v \) &gt; reset\.log/,
   )
   assert.match(html, /um por vez/)
   assert.doesNotMatch(html, /provas\.sh já faz isso/)
-  assert.match(html, /reinicie o laboratório:<\/p><pre><code>docker compose down -v/)
+  assert.match(html, /reinicie o laboratório:<\/p><pre><code>\( docker compose down -v \)/)
   const section = html.slice(html.indexOf('Antes de começar'))
   assert.ok(section.indexOf('qa-calc.mjs') < section.indexOf('<h3>T</h3>'))
 })

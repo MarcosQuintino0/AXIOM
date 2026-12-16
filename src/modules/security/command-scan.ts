@@ -40,6 +40,7 @@ function wordText(word: Word, state: ScanState, depth: number, texts: string[]):
       }
       if (part.t === 'arith') {
         for (const name of part.expr.matchAll(NAMES_IN_ARITH)) checkName(name[1] ?? '', state)
+        for (const line of part.subs) scanLine(line, state, depth + 1, texts)
         return '$((x))'
       }
       checkName(part.name, state)
@@ -90,12 +91,25 @@ function loopCount(items: readonly Word[], state: ScanState, texts: string[]): n
   return items.every((word) => word.every((part) => part.t !== 'sub')) ? items.length : undefined
 }
 
+const BRACES = /\{[^{}]*(?:\.\.|,)[^{}]*\}/
+
+/** A list word the shell would expand differently from what the canonical text keeps. */
+function listProblem(word: Word): string | undefined {
+  const bare = word.length === 1 && word[0]?.t === 'var'
+  const braces = word.some((part) => part.t === 'lit' && BRACES.test(part.v))
+  return bare || braces
+    ? 'a lista do for não expande {a..b} nem $VAR; use $(seq 1 N) ou palavras literais'
+    : undefined
+}
+
 function scanFor(
   compound: Extract<Compound, { kind: 'for' }>,
   state: ScanState,
   depth: number,
   texts: string[],
-): void {
+): number {
+  const hint = compound.items.map(listProblem).find(Boolean)
+  if (hint) add(state, hint)
   for (const problem of variableNameProblems(compound.name, false)) add(state, problem)
   const count = loopCount(compound.items, state, texts)
   const limit = loopLimit(state)
@@ -106,13 +120,21 @@ function scanFor(
   texts.push(compound.items.map((word) => wordText(word, state, depth, texts)).join(' '))
   state.defined.add(compound.name)
   state.env.set(compound.name, UNKNOWN)
+  return count ?? 1
 }
 
 function scanCompound(compound: Compound, state: ScanState, depth: number, texts: string[]): void {
   if (state.nest >= MAX_NEST) add(state, 'for e if aninhados demais; simplifique')
   state.nest++
-  if (compound.kind === 'for') scanFor(compound, state, depth, texts)
+  const factor = state.factor
+  if (compound.kind === 'for') state.factor *= scanFor(compound, state, depth, texts)
+  if (state.factor > loopLimit(state))
+    add(
+      state,
+      `os for aninhados repetem ${state.factor} vezes; o limite da missão é ${loopLimit(state)}`,
+    )
   for (const line of compoundLines(compound)) scanLine(line, state, depth, texts)
+  state.factor = factor
   state.nest--
 }
 
@@ -161,6 +183,7 @@ export function commandProblems(command: string, state: ScanState, preparation: 
     return parsed.problems
   }
   const before = state.problems.length
+  state.preparing = preparation
   const texts = scanLine(parsed.line, state)
   state.problems.push(...textProblems(texts.join('\n'), preparation, state))
   return state.problems.splice(before)

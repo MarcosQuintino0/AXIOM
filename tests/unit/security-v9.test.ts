@@ -206,7 +206,7 @@ test('restauracao ao_final needs the mission reset and resets once at the end', 
   )
   const { file } = buildProof([post], { mission: reset, restauracao: 'ao_final' })
   const script = proofScript(file, reset, '.')
-  assert.equal(script.split('\nqa_reset\n').length - 1, 2)
+  assert.equal(script.split('\nqa_reset > ').length - 1, 2)
   assert.match(script, /reset do laboratório \(ao final\)/)
   assert.doesNotMatch(script, /C:\\|\/Users\//)
   const html = renderReport(file, burstRules(reset))

@@ -36,26 +36,43 @@ const REDIRECT_TARGET = /^(?:\/dev\/null|[A-Za-z0-9_][A-Za-z0-9_.-]{0,59})$/
 const ARITH_CHARS = /^[A-Za-z0-9_ +\-*/%()<>=!&|^~?:,$]*$/
 
 /** $(( expr )): only names, numbers and operators; no assignment, no substitutions. */
-function parseArith(cursor: Cursor): Part {
-  const start = cursor.i + 2
-  let depth = 0
-  let at = start
-  for (; at < cursor.text.length; at++) {
-    const ch = cursor.text[at]
-    if (ch === '(') depth++
-    else if (ch === ')') {
-      if (depth === 0 && cursor.text[at + 1] === ')') break
-      depth--
-    }
-  }
-  if (at >= cursor.text.length || depth < 0) fail('$(( sem fechar')
-  const expr = cursor.text.slice(start, at).trim()
+/** Reject anything in an arithmetic expression but names, numbers, operators and comparisons. */
+function checkArith(expr: string): void {
+  const plain = expr.replace(/@\d+@/g, '0')
   const bad =
-    !ARITH_CHARS.test(expr) || /\$[^A-Za-z_{]/.test(expr) || /(?<![=!<>])=(?!=)/.test(expr)
-  if (bad || /\+\+|--/.test(expr))
-    fail('aritmética aceita só números, $NOME, operadores e comparações, sem atribuição')
-  cursor.i = at + 2
-  return { t: 'arith', expr: expr.replace(/\$\{(\w+)\}/g, '$$$1') }
+    !ARITH_CHARS.test(plain) || /\$[^A-Za-z_{]/.test(plain) || /(?<![=!<>])=(?!=)/.test(plain)
+  if (bad || /\+\+|--/.test(plain))
+    fail('aritmética aceita só números, $NOME, $(...), operadores e comparações, sem atribuição')
+}
+
+/** One step of the arithmetic body: a $( ) substitution becomes a numbered placeholder. */
+function arithPiece(cursor: Cursor, subs: Line[]): string {
+  if (peek(cursor) === '$' && peek(cursor, 1) === '(' && peek(cursor, 2) !== '(') {
+    const sub = parseDollar(cursor)
+    if (sub.t !== 'sub') return ''
+    subs.push(sub.line)
+    return '@' + (subs.length - 1) + '@'
+  }
+  const ch = peek(cursor)
+  cursor.i++
+  return ch
+}
+
+function parseArith(cursor: Cursor): Part {
+  cursor.i += 2
+  let expr = ''
+  const subs: Line[] = []
+  let depth = 0
+  while (peek(cursor) && !(depth === 0 && peek(cursor) === ')' && peek(cursor, 1) === ')')) {
+    if (peek(cursor) === '(') depth++
+    if (peek(cursor) === ')') depth--
+    if (depth < 0) fail('$(( sem fechar')
+    expr += arithPiece(cursor, subs)
+  }
+  if (!peek(cursor)) fail('$(( sem fechar')
+  cursor.i += 2
+  checkArith(expr.trim())
+  return { t: 'arith', expr: expr.trim().replace(/\$\{(\w+)\}/g, '$$$1'), subs }
 }
 
 function parseDollar(cursor: Cursor): Part {

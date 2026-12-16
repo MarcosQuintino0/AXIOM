@@ -17,7 +17,7 @@ const DESTRUCTIVE =
 const WRITES =
   /writeFile(?:Sync)?|appendFile(?:Sync)?|createWriteStream|\bopen\([^)]*,\s*['"][wax]|\.write_text|\.write_bytes/
 const OUTSIDE_PATH = /['"](?:\/(?!\/)[^'"\s]*|~[^'"\s]*|[A-Za-z]:[\\/][^'"]*|(?:\.\.\/)+[^'"]*)['"]/
-const URL_LITERAL = /https?:\/\/[^\s'"`)<>\\]+/g
+const URL_LITERAL = /(?:https?|wss?|ftp):\/\/[^\s'"`)<>\\]+/g
 const LOOP = /\bwhile\s*\(\s*(?:true|1)\s*\)|\bwhile\s+(?:True|1)\s*:|\bfor\s*\(\s*;\s*;\s*\)/
 
 interface Rule {
@@ -25,7 +25,15 @@ interface Rule {
   applies: (content: string) => boolean
 }
 
+const PY_NETWORK =
+  /^\s*(?:import|from)\s+(?:requests|urllib(?:\.request|3)?|http\.client|httpx|aiohttp)\b|\burlopen\s*\(/m
+
 const RULES: readonly Rule[] = [
+  {
+    message:
+      'scripts Python só calculam; para requisições use curl, qa seguranca rajada ou um script node',
+    applies: (content) => PY_NETWORK.test(content),
+  },
   {
     message:
       'o script roda comandos de shell ou código dinâmico; use só requisições HTTP e cálculo',

@@ -16,6 +16,7 @@ import { canonicalCommand } from '../shell-grammar.js'
 import { manualBrowserSteps } from './browser-steps.js'
 import { burstFileName, type BurstRules, portableBurstScript } from './burst-script.js'
 import { CALC_NAME, CALC_SCRIPT, usesCalc } from './calc-script.js'
+import { GUARD_NAME, guardScript, usesGuard } from './guard-script.js'
 import { FINAL_RESET, resultMarker } from './library.js'
 
 const TRIM = 400
@@ -40,7 +41,7 @@ function say(text: string): string {
 /** Write a declared file with printf: the content is data and never a heredoc to be read as shell. */
 function writeFile(file: ScriptFile, generated = false): string {
   if (!generated) guard(fileNameProblems(file.nome))
-  return `printf '%s' ${shQuote(file.conteudo)} > ${shQuote(file.nome)}`
+  return `printf '%s' ${shQuote(file.conteudo)} > "$QA_RUN"/${shQuote(file.nome)}`
 }
 
 /** The re-serialization of a command: provas.sh never carries the author's own text. */
@@ -84,6 +85,8 @@ const SECRET_WORDS = [
 /** Lines that look like a secret are masked in the printed output of every step. */
 const MASK_SED = [
   `s/((${SECRET_WORDS.map(ci).join('|')})[A-Za-z_]*["']? *[:=]? *["']?)[A-Za-z0-9+/=._~-]{8,}/\\1****/g`,
+  `s/(^|[^A-Za-z])((${['pass', 'sid', 'session_id', 'session-id', 'sessid', 'access_key', 'accesskey', 'access-key', 'private key'].map(ci).join('|')})["']? *[:=] *["']?)[A-Za-z0-9+/=._~-]{6,}/\\1\\2****/g`,
+  's#(://[^/@:[:space:]]+:)[^@[:space:]/]{4,}@#\\1****@#g',
   's/eyJ[A-Za-z0-9_-]{10,}[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]*/eyJ****/g',
   's/AKIA[0-9A-Z]{16}/AKIA****/g',
   's/(gh[pousr]_)[A-Za-z0-9]{20,}/\\1****/g',
@@ -117,7 +120,13 @@ function proofStep(label: string, command: string, context: Context, marker: str
   if (/\bqa\s+seguranca\s+rajada\b/.test(command)) {
     const spec = declaredFile(command, 'pedido', context.files)
     const script = spec ? portableBurstScript(spec.conteudo, context.rules) : undefined
-    if (!script) return [say('== ' + label), say('passo manual: rode a rajada pela CLI do QA')]
+    if (!script)
+      return [
+        say('== ' + label),
+        say(
+          'passo manual: rode a rajada pela CLI do QA (sem script portátil: pedido fora de arquivos, JSON sem url, ou método que muda dados sem intensidade ativa)',
+        ),
+      ]
     context.finding.bursts++
     const name = burstFileName(context.finding.id, context.finding.bursts)
     return [
@@ -144,9 +153,10 @@ function restoration(finding: Finding, context: Context): { lines: string[]; res
 
 /** The reset runs as a plain statement, so its own set -e is honored; a failure stops the script. */
 const RESET_OR_STOP = [
-  'qa_reset',
+  'qa_reset > "$QA_TMP/reset.log" 2>&1',
   'qa_rc=$?',
-  "[ \"$qa_rc\" -eq 0 ] || { printf '%s\\n' 'reset do laboratório falhou; roteiro interrompido'; exit 1; }",
+  "if [ \"$qa_rc\" -eq 0 ]; then printf '%s\\n' 'laboratório reiniciado (ok)'",
+  "else cp \"$QA_TMP/reset.log\" reset-falhou.log; printf '%s\\n' 'laboratório reiniciado (falhou, veja reset-falhou.log); roteiro interrompido'; exit 1; fi",
 ]
 
 function resetAndPrepare(label: string): string[] {
@@ -169,14 +179,19 @@ function findingBlock(finding: Finding, context: Context): string[] {
   })
   const { lines: undo, resets } = restoration(finding, own)
   lines.push(...undo)
-  const block = ['(', ...lines, ')']
+  const block = ['(', 'cd "$QA_RUN" || exit 1', ...lines, ')']
   if (resets && own.mission.comando_reset)
     block.push(...resetAndPrepare(`${finding.id} restauracao (reset do laboratório)`))
   return block
 }
 
-function calcFile(file: FindingsFile): string[] {
-  return usesCalc(file) ? [`printf '%s' ${shQuote(CALC_SCRIPT)} > ${CALC_NAME}`] : []
+function calcFile(file: FindingsFile, rules: BurstRules): string[] {
+  return [
+    ...(usesCalc(file) ? [`printf '%s' ${shQuote(CALC_SCRIPT)} > "$QA_RUN"/${CALC_NAME}`] : []),
+    ...(usesGuard(file)
+      ? [`printf '%s' ${shQuote(guardScript(rules))} > "$QA_RUN"/${GUARD_NAME}`]
+      : []),
+  ]
 }
 
 function exportLine(file: FindingsFile): string {
@@ -203,6 +218,7 @@ function header(mission: SecurityMission, resetDir: string): string[] {
     '#!/usr/bin/env bash',
     '# Rode UMA vez, em um laboratório recém-reiniciado: bash provas.sh',
     'cd "$(dirname "$0")" || exit 1',
+    'QA_RUN=$(pwd)',
     'unset http_proxy https_proxy all_proxy no_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY CURL_HOME',
     'curl() { command curl -q -g "$@"; }',
     'QA_TMP=$(mktemp -d) || exit 1',
@@ -239,7 +255,11 @@ export function proofScript(file: FindingsFile, mission: SecurityMission, resetD
     files: file.preparacao.arquivos,
     finding: { id: '', bursts: 0 },
   }
-  const lines = [...header(mission, resetDir), ...calcFile(file), ...preparation(file)]
+  const lines = [
+    ...header(mission, resetDir),
+    ...calcFile(file, context.rules),
+    ...preparation(file),
+  ]
   if (mission.comando_reset) lines.push(say('== reset do laboratório'), ...RESET_OR_STOP)
   lines.push('qa_prepare')
   const findings = file.achados.filter((item) => item.confianca !== 'hipotese')

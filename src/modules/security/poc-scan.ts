@@ -29,6 +29,10 @@ export interface ScanState {
   warnings: string[]
   /** Set by a cd into a source folder: nothing may be written until the finding ends. */
   inSources: boolean
+  /** Product of the counts of the loops being scanned. */
+  factor: number
+  /** True while a preparation command is scanned: cd is refused there. */
+  preparing: boolean
   /** Depth of for/if blocks being scanned. */
   nest: number
   /** Restoration the tool fills in for a finding (finding id to value). Shared. */
@@ -101,11 +105,16 @@ function targetProblems(raw: string, state: ScanState): string[] {
 const NO_TARGET = 'não encontrei o endereço da requisição; use a URL literal ou $BASE/caminho'
 
 function writesFiles(args: readonly string[]): boolean {
-  return args.some(
-    (arg, index) =>
-      /^(?:-[A-Za-z]*[ocD]|--output|--cookie-jar|--dump-header)$/.test(arg) &&
-      !['/dev/null', '-'].includes(args[index + 1] ?? ''),
-  )
+  return args.some((arg, index) => {
+    const long = /^--(?:output|cookie-jar|dump-header)(?:=(.*))?$/.exec(arg)
+    const short = /^-[A-Za-z]*?[ocD](.*)$/.exec(arg)
+    const value = long
+      ? (long[1] ?? args[index + 1])
+      : short
+        ? short[1] || args[index + 1]
+        : undefined
+    return value !== undefined && !['/dev/null', '-'].includes(value)
+  })
 }
 
 /** Check the arguments of one curl request: options, targets in scope, mutation. */
@@ -139,12 +148,31 @@ function keyFileProblems(rest: readonly string[], state: ScanState): string[] {
 const SCRIPT_NAME = /\.(?:mjs|cjs|js|py)$/
 
 /** node/python run qa-calc.mjs, or a script declared in arquivos; both are checked, not trusted. */
-function interpreterProblems(program: string, rest: readonly string[], state: ScanState): string[] {
+/** Arguments of node/python that are URLs go through the same scope check as curl targets. */
+function urlArgumentProblems(rest: readonly string[], state: ScanState): string[] {
+  return rest
+    .filter((arg) => /^[a-z][a-z0-9+.-]*:\/\//i.test(arg))
+    .flatMap((arg) => targetProblems(arg, state))
+}
+
+function calcProblems(rest: readonly string[], state: ScanState): string[] {
+  return OPERATIONS.includes(rest[1] ?? '')
+    ? keyFileProblems(rest, state)
+    : [`qa-calc.mjs: operação desconhecida; use uma de ${CALC_OPERATIONS.join(', ')}`]
+}
+
+/** The arguments after the guard preload the tool adds to node scripts. */
+function withoutGuard(all: readonly string[]): readonly string[] {
+  const guarded = all[0] === '--import' && /^(?:\.\/)?qa-guard\.mjs$/.test(all[1] ?? '')
+  return guarded ? all.slice(2) : all
+}
+
+function interpreterProblems(program: string, all: readonly string[], state: ScanState): string[] {
+  const rest = withoutGuard(all)
   const first = (rest[0] ?? '').replace(/^\.\//, '')
-  if (/^node$/i.test(program) && first === CALC_NAME)
-    return OPERATIONS.includes(rest[1] ?? '')
-      ? keyFileProblems(rest, state)
-      : [`qa-calc.mjs: operação desconhecida; use uma de ${CALC_OPERATIONS.join(', ')}`]
+  const urls = urlArgumentProblems(rest, state)
+  if (urls.length) return urls
+  if (/^node$/i.test(program) && first === CALC_NAME) return calcProblems(rest, state)
   if (['-e', '-c', '-p'].includes(first)) return inlineProblems(rest[1] ?? '', state)
   if (SCRIPT_NAME.test(first) && state.files.has(first)) return []
   return [
@@ -242,6 +270,7 @@ function toolProblems(program: string, rest: readonly string[], state: ScanState
 
 /** cd stays in the run folder or goes into a source, where nothing may be written afterwards. */
 function cdProblems(rest: readonly string[], state: ScanState): string[] {
+  if (state.preparing) return ['cd só vale dentro de um passo de achado, não na preparação']
   const target = expand(rest[0] ?? '', state.env)
   const sources = state.mission.fontes.map((source) =>
     source.replaceAll('\\', '/').replace(/\/$/, ''),
@@ -291,7 +320,7 @@ function refusal(program: string): string {
   )
     return `${program} não é permitido; use curl direto ou o auxiliar node qa-calc.mjs`
   if (
-    /^(?:wget|nc|ncat|netcat|telnet|ssh|scp|ftp|socat|dig|host|whois|nslookup|ping|git|pip3?|npm|npx|perl|ruby|php|tee|find|mkdir|rm|mv|cp|touch|kill|sudo)$/i.test(
+    /^(?:wget|nc|ncat|netcat|telnet|ssh|scp|sftp|ftp|socat|dig|host|whois|nslookup|ping|git|pip3?|npm|npx|perl|ruby|php|tee|find|mkdir|rm|mv|cp|touch|kill|sudo)$/i.test(
       program,
     )
   )
@@ -381,5 +410,9 @@ function scanBurstSpec(content: string, state: ScanState): void {
   }
   if (!isRecord(spec)) return
   if (typeof spec['inicio'] === 'string') scanBrowserScript(spec, state)
-  else if (typeof spec['url'] === 'string') scanBurstRequest(spec, state)
+  else if (typeof spec['url'] === 'string' && BURST_KEYS.some((key) => key in spec))
+    scanBurstRequest(spec, state)
 }
+
+/** A data file with only a url is a payload, not a request: its values are data, not targets. */
+const BURST_KEYS = ['method', 'n', 'campos', 'variaveis', 'modo', 'headers']

@@ -1,5 +1,5 @@
 const NAMES =
-  '(?:secret|passw(?:or)?d|passphrase|pwd|senha|api[_-]?key|apikey|access[_-]?token|bearer|token|private[_-]?key|credential|signature)'
+  '(?:secret|passw(?:or)?d|(?<![A-Za-z])pass(?![A-Za-z])|passphrase|pwd|senha|api[_-]?key|apikey|access[_-]?(?:token|key)|session[_-]?id|bearer|token|private[ _-]?key|credential|signature)'
 /** `name = value`, `name: value` and the same inside escaped JSON strings. */
 const KEY_VALUE = new RegExp(
   '(' +
@@ -38,8 +38,25 @@ const KNOWN_FORMATS: readonly RegExp[] = [
   /\bnpm_[A-Za-z0-9]{30,}\b/g,
 ]
 
+let protectedValues: ReadonlySet<string> = new Set()
+
+/** Mask like maskDeep, but leave the listed values (synthetic credentials the proof creates) alone. */
+export function maskDeepExcept(
+  value: unknown,
+  keep: ReadonlySet<string>,
+  synthetic: ReadonlySet<string>,
+): unknown {
+  protectedValues = synthetic
+  try {
+    return maskDeep(value, keep)
+  } finally {
+    protectedValues = new Set()
+  }
+}
+
 /** Show at most two characters of a secret: enough to recognise it, not to use it. */
 function maskValue(value: string): string {
+  if (value.startsWith('$') || protectedValues.has(value)) return value
   if (value.includes('-----BEGIN')) return '-----BEGIN … (chave privada mascarada)'
   return value.slice(0, Math.min(2, Math.floor(value.length / 4))) + '…****'
 }
@@ -125,7 +142,7 @@ export function hasLiteralSecret(text: string, preparation = false): boolean {
 }
 
 /** Mask every string of a JSON value except the values under the listed keys. */
-export function maskDeep(value: unknown, keep: ReadonlySet<string>, key = ''): unknown {
+function maskDeep(value: unknown, keep: ReadonlySet<string>, key = ''): unknown {
   if (typeof value === 'string') {
     if (key === 'conteudo') return maskScriptSecrets(value)
     return keep.has(key) ? value : maskSecrets(value)

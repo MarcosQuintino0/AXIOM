@@ -1,10 +1,11 @@
 import type { Finding, FindingsFile, Severity, ToolExecution } from '../../../contracts/security.js'
 import { parseFindings, severities } from '../../../contracts/security.js'
-import { maskDeep, maskSecrets } from '../mask.js'
+import { maskDeepExcept, maskSecrets } from '../mask.js'
 import type { BurstRules } from './burst-script.js'
 import { CALC_NAME, CALC_SCRIPT, usesCalc } from './calc-script.js'
-import { renderCard, scriptBlocks, SEVERITY_LABEL } from './cards.js'
+import { quietReset, renderCard, scriptBlocks, SEVERITY_LABEL } from './cards.js'
 import { termsIn } from './glossary.js'
+import { GUARD_NAME, guardScript, usesGuard } from './guard-script.js'
 import { anchor, esc, list, paragraphs } from './html.js'
 import { STYLE } from './style.js'
 
@@ -59,14 +60,22 @@ function calcBlock(file: FindingsFile): string {
     : ''
 }
 
-function preparation(file: FindingsFile, reset: string | undefined): string {
+/** The fixed guard the tool wrote, loaded before every node script of a proof. */
+function guardBlock(file: FindingsFile, rules: BurstRules | undefined): string {
+  return usesGuard(file) && rules
+    ? `<h3>${GUARD_NAME}</h3><p>Guarda fixa escrita pela ferramenta: os scripts node rodam com <code>node --import ./qa-guard.mjs</code>, que só deixa passar URLs da missão, não segue redirecionamentos e limita o número de requisições. Salve com este nome na pasta atual; o <code>provas.sh</code> já o cria.</p><pre><code>${esc(guardScript(rules))}</code></pre>`
+    : ''
+}
+
+function preparation(file: FindingsFile, rules: BurstRules | undefined): string {
   const { variaveis, arquivos } = file.preparacao
-  if (!variaveis.length && !arquivos.length && !usesCalc(file)) return ''
+  const reset = rules?.reset
+  if (!variaveis.length && !arquivos.length && !usesCalc(file) && !usesGuard(file)) return ''
   const rows = variaveis.map(
     (item) =>
       `<h3>${esc(item.nome)}</h3><p>${esc(item.descricao)}</p><pre><code>${esc(item.bash)}</code></pre>`,
   )
-  return `<h2>Antes de começar</h2><div class="note">${reset ? `<p>Comece com o laboratório recém-reiniciado: <code>${esc(reset)}</code></p>` : ''}<p>Primeiro salve os arquivos listados abaixo, na pasta atual. Depois rode os comandos no mesmo terminal, um por vez (não una nem cole todos de uma vez, e não use pipe entre eles). Eles definem os dados usados nas comprovações.</p><p>No Windows, use o Git Bash (instalado com o Git para Windows): os comandos estão escritos para ele.</p></div>${scriptBlocks(arquivos)}${calcBlock(file)}${rows.join('')}`
+  return `<h2>Antes de começar</h2><div class="note">${reset ? `<p>Comece com o laboratório recém-reiniciado: <code>${esc(quietReset(reset))}</code></p>` : ''}<p>Primeiro salve os arquivos listados abaixo, na pasta atual. Depois rode os comandos no mesmo terminal, um por vez (não una nem cole todos de uma vez, e não use pipe entre eles). Eles definem os dados usados nas comprovações.</p><p>No Windows, use o Git Bash (instalado com o Git para Windows): os comandos estão escritos para ele.</p></div>${scriptBlocks(arquivos)}${calcBlock(file)}${guardBlock(file, rules)}${rows.join('')}`
 }
 
 function howToRead(): string {
@@ -109,9 +118,21 @@ function glossary(file: FindingsFile): string {
 /** Commands, scripts and their names are shown as written so every step stays runnable. */
 const KEEP_VERBATIM: ReadonlySet<string> = new Set(['comando', 'bash', 'powershell', 'nome'])
 
+/** Literal values the proof itself creates or uses (preparation and steps): test accounts, not secrets. */
+function syntheticValues(file: FindingsFile): ReadonlySet<string> {
+  const text = [
+    ...file.preparacao.variaveis.map((item) => item.bash),
+    ...file.preparacao.arquivos.map((item) => item.conteudo),
+    ...file.achados.flatMap((item) => item.poc.passos.map((step) => step.comando ?? '')),
+  ].join('\n')
+  const words = text.split(/[\s'"=:,;&|<>(){}[\]]+/)
+  return new Set(words.filter((word) => word.length >= 6 && !word.startsWith('$')))
+}
+
 /** Validate the findings against the contract and render one self-contained HTML document. */
 export function renderReport(input: unknown, rules?: BurstRules): string {
-  const file = parseFindings(maskDeep(parseFindings(input), KEEP_VERBATIM))
+  const parsed = parseFindings(input)
+  const file = parseFindings(maskDeepExcept(parsed, KEEP_VERBATIM, syntheticValues(parsed)))
   const titles = new Map(file.achados.map((finding) => [finding.id, finding.titulo]))
   const ordered = [...file.achados].sort(
     (left, right) => severities.indexOf(left.severidade) - severities.indexOf(right.severidade),
@@ -125,7 +146,7 @@ export function renderReport(input: unknown, rules?: BurstRules): string {
 <h2>Resumo: o que encontramos</h2>${summary(file.achados)}
 <h2>Panorama por gravidade</h2>${chart(file.achados)}
 <h2>Como ler este relatório</h2>${howToRead()}
-${preparation(file, rules?.reset)}
+${preparation(file, rules)}
 <h2>Achados</h2>${ordered.map((finding) => renderCard(finding, titles, file.preparacao.arquivos, rules)).join('\n')}
 ${glossary(file)}
 ${appendix(file)}

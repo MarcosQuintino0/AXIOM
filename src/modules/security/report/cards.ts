@@ -103,6 +103,12 @@ function portableScript(
     : ''
 }
 
+/** The reset as one quiet line: the output goes to a log and one status line is printed. */
+export function quietReset(reset: string): string {
+  if (reset.includes('\n')) return reset
+  return `( ${reset} ) > reset.log 2>&1 && echo "laboratório reiniciado (ok)" || echo "laboratório reiniciado (falhou, veja reset.log)"`
+}
+
 const REDO =
   'Depois do reset, rode de novo a seção «Antes de começar» (a preparação): o reset apaga contas e dados criados nela.'
 
@@ -112,9 +118,10 @@ function restoreHtml(text: string, reset: string | undefined): string {
   const resetsLab = reset !== undefined && lines.some((line) => line === reset)
   if (text.trim() === FINAL_RESET)
     return reset
-      ? `<p>Quando terminar todas as comprovações, reinicie o laboratório:</p>${code(reset)}<p>${REDO}</p>`
+      ? `<p>Quando terminar todas as comprovações, reinicie o laboratório:</p>${code(quietReset(reset))}<p>${REDO}</p>`
       : '<p>Quando terminar todas as comprovações, reinicie o laboratório com o comando de reset da missão.</p>'
-  if (resetsLab) return `<p>Reinicie o laboratório:</p>${code(text)}<p>${REDO}</p>`
+  if (resetsLab)
+    return `<p>Reinicie o laboratório:</p>${code(reset ? quietReset(reset) : text)}<p>${REDO}</p>`
   if (lines.length && lines.every((line) => isRestoreCommand(line)))
     return `<p>Rode, nesta ordem:</p>${code(lines.join('\n'))}`
   return `<p>${esc(text)}</p>`

@@ -74,6 +74,8 @@ function newState(base: ScanState, files: ReadonlySet<string>): ScanState {
     writes: false,
     slept: 0,
     inSources: false,
+    factor: 1,
+    preparing: false,
     nest: 0,
   }
 }
@@ -130,6 +132,8 @@ function preparationProblems(file: FindingsFile, mission: SecurityMission) {
     slept: 0,
     warnings: [],
     inSources: false,
+    factor: 1,
+    preparing: false,
     nest: 0,
     fixes: new Map(),
     known: knownLiterals(file),

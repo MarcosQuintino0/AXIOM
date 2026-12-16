@@ -2,6 +2,7 @@ import { appendFileSync } from 'node:fs'
 
 import { isRecord } from '../../contracts/record.js'
 import type { SecurityMission } from '../../contracts/security.js'
+import type { BurstRules } from './report/burst-script.js'
 import { assertInScope, ScopeError } from './scope.js'
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
@@ -69,17 +70,14 @@ export function parseBurstSpec(value: unknown, override?: number): BurstSpec {
 }
 
 /** The numbers a burst script must enforce for a mission (cap 0 means bursts are not allowed). */
-export function burstRules(mission: SecurityMission): {
-  cap: number
-  mutating: boolean
-  reset?: string | undefined
-} {
+export function burstRules(mission: SecurityMission): BurstRules {
   const declared = Math.min(MAX_COUNT, mission.rajada_max ?? DEFAULT_COUNT)
   const reset = mission.comando_reset?.trim()
-  if (mission.intensidade === 'passivo') return { cap: 0, mutating: false, reset }
+  const scope = { urls: mission.urls, exclusoes: mission.exclusoes }
+  if (mission.intensidade === 'passivo') return { cap: 0, mutating: false, reset, scope }
   if (mission.intensidade === 'seguro')
-    return { cap: Math.min(declared, SAFE_COUNT), mutating: false, reset }
-  return { cap: declared, mutating: true, reset }
+    return { cap: Math.min(declared, SAFE_COUNT), mutating: false, reset, scope }
+  return { cap: declared, mutating: true, reset, scope }
 }
 
 /** Largest burst the mission allows: none when passive, a few when safe, up to rajada_max when active. */
