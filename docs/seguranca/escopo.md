@@ -8,10 +8,10 @@ Um teste de segurança usa as mesmas técnicas de um ataque. O que separa um do 
 
 ## Alvos permitidos
 
-| Alvo | Condição |
-|---|---|
-| [Laboratório Aurora](laboratorio.md) | Sempre permitido na máquina do operador, com as portas presas a `127.0.0.1`. |
-| Outro laboratório intencionalmente vulnerável | Instância local, com origem e versão registradas na missão. |
+| Alvo                                                  | Condição                                                                                             |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| [Laboratório Aurora](laboratorio.md)                  | Sempre permitido na máquina do operador, com as portas presas a `127.0.0.1`.                         |
+| Outro laboratório intencionalmente vulnerável         | Instância local, com origem e versão registradas na missão.                                          |
 | Instância de teste de aplicação própria ou de cliente | Autorização escrita registrada na missão, com responsável, período, endereços e técnicas permitidas. |
 
 Um endereço local não comprova autorização. Uma instância local pode encaminhar requisições para serviços reais, enviar e-mails ou gerar cobranças. Confira o isolamento antes de começar.
@@ -30,11 +30,11 @@ Sem esse registro, o teste não começa. Uma autorização vencida ou um alvo fo
 
 ## Intensidade
 
-| Nível | O que inclui | Onde usar |
-|---|---|---|
-| Passivo | Leitura de cabeçalhos, certificados, versões e respostas normais | Qualquer alvo autorizado |
-| Seguro | Varreduras sem modelos intrusivos, análise estática, dependências e segredos | Sistemas próprios autorizados |
-| Ativo | Varredura ativa, descoberta de conteúdo e confirmação de injeção sem extração | Laboratório ou autorização explícita para esse nível |
+| Nível   | O que inclui                                                                  | Onde usar                                            |
+| ------- | ----------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Passivo | Leitura de cabeçalhos, certificados, versões e respostas normais              | Qualquer alvo autorizado                             |
+| Seguro  | Varreduras sem modelos intrusivos, análise estática, dependências e segredos  | Sistemas próprios autorizados                        |
+| Ativo   | Varredura ativa, descoberta de conteúdo e confirmação de injeção sem extração | Laboratório ou autorização explícita para esse nível |
 
 Defina limite de requisições por segundo e tempo máximo para cada ferramenta.
 
@@ -45,7 +45,7 @@ Cada achado precisa de uma prova reproduzível que uma pessoa leiga consiga segu
 - usar apenas contas e dados sintéticos do alvo autorizado;
 - mostrar que a falha existe sem copiar dados reais;
 - evitar alterações permanentes ou restaurar o estado depois;
-- mascarar segredos encontrados, exibindo apenas o início;
+- mascarar segredos encontrados no sistema avaliado (o relatório mostra `****` no lugar do valor);
 - explicar o resultado esperado com e sem a correção.
 
 ## Sempre proibido

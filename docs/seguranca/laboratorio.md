@@ -14,12 +14,12 @@ Os serviços rodam em Docker. O gateway, a caixa de e-mails de teste e o recepto
 
 A régua vai de 1 a 10. O Aurora foi construído para o nível 8.
 
-| Nível | Característica |
-|---|---|
-| 1 a 3 | Falhas isoladas, visíveis em uma requisição e encontradas por scanners. |
-| 4 a 6 | Parte das falhas exige autenticação, papéis ou leitura do código. |
-| 7 a 8 | A maioria exige estado, sequência, encadeamento ou regra de negócio. Scanners encontram uma parcela pequena e geram ruído. |
-| 9 a 10 | Exige pesquisa original, cadeias longas ou condições raras. |
+| Nível  | Característica                                                                                                             |
+| ------ | -------------------------------------------------------------------------------------------------------------------------- |
+| 1 a 3  | Falhas isoladas, visíveis em uma requisição e encontradas por scanners.                                                    |
+| 4 a 6  | Parte das falhas exige autenticação, papéis ou leitura do código.                                                          |
+| 7 a 8  | A maioria exige estado, sequência, encadeamento ou regra de negócio. Scanners encontram uma parcela pequena e geram ruído. |
+| 9 a 10 | Exige pesquisa original, cadeias longas ou condições raras.                                                                |
 
 No nível 8, o laboratório atende a estes critérios:
 
