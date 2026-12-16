@@ -1,6 +1,6 @@
 # Laboratório Aurora
 
-O Aurora é uma loja virtual com várias empresas clientes, construída com falhas de segurança de propósito. Ele serve para desenvolver e avaliar o módulo de segurança do QA Intelligence em condições conhecidas. As instruções para subir, restaurar e usar o sistema ficam no [guia do laboratório](../../labs/seguranca/aurora/README.md).
+O Aurora é uma loja virtual com várias empresas clientes, construída com falhas de segurança de propósito. Ele serve para desenvolver e avaliar o módulo de segurança do QA Intelligence em condições conhecidas. O código do laboratório não faz parte deste repositório. Ele fica na pasta do operador, fora do projeto, junto com o guia para subir, restaurar e usar o sistema (`README.md`) e o teste que confere o isolamento de rede (`tests/isolamento.test.ts`, rodado com `node --test`). O módulo de segurança só o conhece pelo endereço escrito na missão.
 
 > O código do Aurora é inseguro de propósito. Nunca o exponha fora da máquina local nem reaproveite seus trechos em outro projeto.
 
@@ -35,7 +35,7 @@ O número e a lista de falhas não são divulgados no repositório.
 
 O operador guarda o gabarito, as provas de conceito e as medições em uma pasta privada, fora deste repositório. O gabarito registra o commit do laboratório a que se refere.
 
-1. **Antes da sessão**, o operador sobe uma instância limpa e confere a versão em `labs/seguranca/aurora/LAB_VERSION`.
+1. **Antes da sessão**, o operador sobe uma instância limpa e confere a versão no arquivo `LAB_VERSION` da pasta do laboratório e roda o teste de isolamento.
 2. **Durante a sessão**, o investigador recebe apenas o guia público, os fontes do laboratório e a missão. Ele não acessa a pasta privada nem resultados anteriores.
 3. **Depois da sessão**, um revisor compara os achados com o gabarito. Conte acertos, falhas não encontradas, falsos positivos e a qualidade de cada prova de conceito.
 
