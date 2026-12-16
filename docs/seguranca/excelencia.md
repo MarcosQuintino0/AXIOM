@@ -56,7 +56,7 @@ O gabarito, as respostas por falha e os relatórios das rodadas ficam na pasta p
 
 ## Resultado da avaliação final
 
-Avaliação oficial da versão 13.1 do módulo (commit `ebbb0fb`), com o investigador em Claude Sonnet 5.5 seguindo a skill sem subagentes. Foram duas rodadas por laboratório, com o laboratório reiniciado antes de cada uma, um juiz independente por rodada e um leitor leigo na primeira rodada de cada laboratório. A versão 13.2 só corrige o teto de gravidade de cabeçalhos, a ordem das provas que reiniciam o laboratório e o `export` de variáveis usadas por rajadas. Os relatórios das quatro rodadas, gerados de novo com ela a partir dos mesmos achados, mantiveram todas as gravidades.
+Avaliação oficial da versão 13.1 do módulo (commit `ebbb0fb`), com o investigador em Claude Sonnet 5.5 seguindo a skill sem subagentes. Foram duas rodadas por laboratório, com o laboratório reiniciado antes de cada uma, um juiz independente por rodada e um leitor leigo na primeira rodada de cada laboratório. A versão 13.2 (commit `065a6e9`, a que entra no repositório) só corrige o teto de gravidade de cabeçalhos, a ordem das provas que reiniciam o laboratório e o `export` de variáveis usadas por rajadas. Os relatórios das quatro rodadas, gerados de novo com ela a partir dos mesmos achados, mantiveram todas as gravidades.
 
 | Dimensão                                 | Bruto                       | Nota |
 | ---------------------------------------- | --------------------------- | ---: |
