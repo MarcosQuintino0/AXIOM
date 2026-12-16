@@ -16,7 +16,7 @@ Buscas são pontos de partida em qualquer linguagem. Ajuste os nomes ao framewor
 - Token: algoritmo fixo, assinatura, `exp`, `aud`, `iss`, `kid` e `jku` confiáveis? Procure `verify|decode|algorithms|none|jwks|kid`.
 - Reset, convite, verificação e segundo fator: valor aleatório forte, uso único, validade, vínculo ao usuário e à etapa anterior, limite de tentativas. Dá para pular etapas ou reutilizar códigos?
 - Limite de tentativas e IP vindos de `X-Forwarded-For` ou outros cabeçalhos do cliente.
-- Troca de senha e logout invalidam sessões e tokens antigos? Cookies com `HttpOnly`, `Secure`, `SameSite`.
+- Troca de senha e logout invalidam sessões e tokens antigos? Cookies de sessão e de refresh: `HttpOnly`, `Secure` e `SameSite` verificados como achado próprio (um achado por cookie ou por grupo com a mesma falha), não só citados de passagem em outro achado.
 - Mensagens e tempos diferentes revelam se a conta existe?
 
 ## Injeção
