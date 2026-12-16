@@ -1,7 +1,7 @@
 import { isRecord } from '../../contracts/record.js'
 import type { SecurityMission } from '../../contracts/security.js'
 import { browserScriptProblems, parseBrowserScript } from './browser-check.js'
-import { burstLimit, parseBurstSpec } from './burst.js'
+import { burstLimit, parseBurstSpec, parseBurstText } from './burst.js'
 import { codeFindings } from './code-scan.js'
 import { curlArguments } from './poc-curl.js'
 import { isSessionLogin } from './poc-names.js'
@@ -404,8 +404,10 @@ function scanBurstRequest(spec: Record<string, unknown>, state: ScanState): void
 function scanBurstSpec(content: string, state: ScanState): void {
   let spec: unknown
   try {
-    spec = JSON.parse(content)
-  } catch {
+    spec = parseBurstText(content)
+  } catch (error) {
+    if (/"(?:url|method)"/.test(content))
+      add(state, error instanceof Error ? error.message : String(error))
     return
   }
   if (!isRecord(spec)) return

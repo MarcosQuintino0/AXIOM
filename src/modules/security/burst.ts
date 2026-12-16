@@ -1,4 +1,4 @@
-import { appendFileSync } from 'node:fs'
+import { appendFileSync, readFileSync } from 'node:fs'
 
 import { isRecord } from '../../contracts/record.js'
 import type { SecurityMission } from '../../contracts/security.js'
@@ -13,11 +13,66 @@ const MAX_COUNT = 50
 const TIMEOUT_MS = 20_000
 const MAX_BODY = 262_144
 
+/** A bare $VAR outside a string (`"slot_id": $SLOT`) is read as a placeholder, not as bad JSON. */
+function withPlaceholders(text: string): string {
+  let out = ''
+  let inString = false
+  for (let at = 0; at < text.length; at++) {
+    const ch = text[at] ?? ''
+    const found =
+      inString || ch !== '$'
+        ? null
+        : /^\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))/.exec(text.slice(at))
+    if (found) {
+      out += '"\\u0001$' + (found[1] ?? found[2] ?? '') + '"'
+      at += found[0].length - 1
+      continue
+    }
+    if (inString && ch === '\\') out += ch + (text[++at] ?? '')
+    else {
+      if (ch === '"') inString = !inString
+      out += ch
+    }
+  }
+  return out
+}
+
+/** Parse the text of a pedido; a variable in a number or bare position is accepted. */
+export function parseBurstText(text: string): unknown {
+  const clean = text.replace(/^\uFEFF/, '')
+  try {
+    return JSON.parse(clean)
+  } catch {
+    try {
+      return JSON.parse(withPlaceholders(clean))
+    } catch (error) {
+      throw new Error(
+        'o pedido não é JSON válido: ' + (error instanceof Error ? error.message : String(error)),
+        { cause: error },
+      )
+    }
+  }
+}
+
+/** Read a pedido file from disk. */
+export function readBurstFile(path: string): unknown {
+  return parseBurstText(readFileSync(path, 'utf8'))
+}
+
+/** The body as text: an object becomes JSON with its placeholders back as $NAME. */
+export function bodyOf(body: unknown): { text: string | undefined; json: boolean } {
+  if (typeof body === 'string' || body === undefined) return { text: body, json: false }
+  const text = JSON.stringify(body).replace(/"\\u0001(\$[A-Za-z_]\w*)"/g, '$1')
+  return { text, json: true }
+}
+
 export interface BurstSpec {
   method: string
   url: string
   headers: Record<string, string>
   body?: string | undefined
+  /** True when the body came from a JSON object: values go into it JSON-escaped. */
+  bodyJson?: boolean
   /** Number of simultaneous requests. Defaults to the mission limit, at most 20. */
   n?: number | undefined
   /** simultaneo (default): released together; sequencial: one after another, same caps. */
@@ -56,12 +111,15 @@ export function parseBurstSpec(value: unknown, override?: number): BurstSpec {
   if (!METHODS.has(method))
     throw new Error('pedido: method deve ser GET, POST, PUT, PATCH ou DELETE')
   const headers = isRecord(value['headers']) ? value['headers'] : {}
-  const body = value['body']
+  const { text: bodyText, json: bodyJson } = bodyOf(value['body'])
   return {
     method,
     url: text(value['url'], 'url'),
-    headers: Object.fromEntries(Object.entries(headers).map(([key, item]) => [key, String(item)])),
-    body: typeof body === 'string' ? body : body === undefined ? undefined : JSON.stringify(body),
+    headers: Object.fromEntries(
+      Object.entries(headers).map(([key, item]) => [key, String(item).replaceAll('\u0001', '')]),
+    ),
+    body: bodyText,
+    bodyJson,
     n: requestedCount(value['n'], override),
     modo: value['modo'] === 'sequencial' ? 'sequencial' : undefined,
     campos: strings(value['campos']),
@@ -90,21 +148,44 @@ export function burstLimit(mission: SecurityMission, spec: BurstSpec): number {
   return mission.intensidade === 'ativo' ? declared : Math.min(declared, SAFE_COUNT)
 }
 
-function expand(template: string, index: number, env: Env, allowed: ReadonlySet<string>): string {
+/** True when position `upTo` of a JSON text lies inside a string. */
+function insideString(text: string, upTo: number): boolean {
+  let inside = false
+  for (let at = 0; at < upTo; at++) {
+    if (text[at] === '\\' && inside) at++
+    else if (text[at] === '"') inside = !inside
+  }
+  return inside
+}
+
+interface Scope {
+  env: Env
+  allowed: ReadonlySet<string>
+}
+
+/** The value of one $NAME of a pedido: it must be listed and exported. */
+function valueOf(name: string, scope: Scope): string {
+  if (!scope.allowed.has(name))
+    throw new Error(
+      `pedido: a variável ${name} não está em "variaveis" do pedido; liste só as variáveis da preparação que o pedido usa`,
+    )
+  const value = scope.env[name]
+  if (value === undefined)
+    throw new Error(
+      `pedido: a variável ${name} não está exportada; rode a preparação no mesmo terminal (export ${name}=...)`,
+    )
+  return value
+}
+
+function expand(template: string, index: number, scope: Scope, json = false): string {
   return template
     .replaceAll('{i}', String(index))
-    .replace(/\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))/g, (_all, braced?: string, bare?: string) => {
-      const name = braced ?? bare ?? ''
-      if (!allowed.has(name))
-        throw new Error(
-          `pedido: a variável ${name} não está em "variaveis" do pedido; liste só as variáveis da preparação que o pedido usa`,
-        )
-      const value = env[name]
-      if (value === undefined)
-        throw new Error(
-          `pedido: a variável ${name} não está exportada; rode a preparação no mesmo terminal (export ${name}=...)`,
-        )
-      return value
+    .replace(/\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))/g, (...match: unknown[]) => {
+      const [, braced, bare, offset, whole] = match
+      const name = String(braced ?? bare ?? '')
+      const value = valueOf(name, scope)
+      const quoted = json && insideString(String(whole), Number(offset))
+      return quoted ? JSON.stringify(value).slice(1, -1) : value
     })
 }
 
@@ -118,12 +199,12 @@ async function send(
   index: number,
   context: { env: Env; allowed: ReadonlySet<string>; gate: Promise<void> },
 ): Promise<Outcome> {
-  const { env, allowed } = context
   const headers = Object.fromEntries(
-    Object.entries(spec.headers).map(([key, value]) => [key, expand(value, index, env, allowed)]),
+    Object.entries(spec.headers).map(([key, value]) => [key, expand(value, index, context)]),
   )
-  const body = spec.body === undefined ? undefined : expand(spec.body, index, env, allowed)
-  const url = expand(spec.url, index, env, allowed)
+  const body =
+    spec.body === undefined ? undefined : expand(spec.body, index, context, spec.bodyJson)
+  const url = expand(spec.url, index, context)
   await context.gate
   try {
     const response = await fetch(url, {
@@ -185,7 +266,7 @@ export async function runBurst(
     throw new ScopeError([`n=${count} excede o limite da missão para a rajada (${limit})`])
   const allowed = new Set(['BASE', ...spec.variaveis])
   const urls = Array.from({ length: count }, (_unused, index) =>
-    expand(spec.url, index, env, allowed),
+    expand(spec.url, index, { env, allowed }),
   )
   for (const url of new Set(urls)) assertInScope(url, mission)
   let open: () => void = () => undefined

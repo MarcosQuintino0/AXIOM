@@ -7,7 +7,12 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 import { main } from '../../src/cli.js'
-import { burstRules } from '../../src/modules/security/burst.js'
+import {
+  burstRules,
+  parseBurstSpec,
+  parseBurstText,
+  runBurst,
+} from '../../src/modules/security/burst.js'
 import { pocReport } from '../../src/modules/security/poc.js'
 import { resultMarker } from '../../src/modules/security/report/library.js'
 import { proofScript } from '../../src/modules/security/report/proofs.js'
@@ -355,4 +360,66 @@ test('a synthetic password the proof registers stays verbatim in a declared data
   assert.ok(html.includes('Qa-Teste-123!') || html.includes('Qa-Teste-123!'.replace('!', '&#33;')))
   assert.ok(script.includes('Qa-Teste-123!'))
   assert.doesNotMatch(html, /Qa…\*\*\*\*/)
+})
+
+const NUMERIC_PEDIDO = `{"method":"POST","url":"$BASE/api/appointments","headers":{"Content-Type":"application/json","Cookie":"bsession=$CK_JOAO"},"body":{"slot_id":$SLOT,"note":"a \\"b\\" $CK_JOAO"},"n":4,"campos":["id"],"variaveis":["CK_JOAO","SLOT"]}`
+
+test('a pedido with an unquoted variable in a number position works in the script and the CLI', async (t) => {
+  const seen: { cookie: string; body: unknown }[] = []
+  const server = createServer((request, response) => {
+    let data = ''
+    request.on('data', (chunk) => (data += chunk))
+    request.on('end', () => {
+      seen.push({ cookie: String(request.headers.cookie), body: JSON.parse(data) as unknown })
+      response.end('{"id":1}')
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const address = server.address()
+  const port = typeof address === 'object' && address ? address.port : 0
+  const mission = baseMission({
+    intensidade: 'ativo',
+    permite_ativo: true,
+    rajada_max: 5,
+    urls: [`http://127.0.0.1:${port}`],
+  })
+  const preparacao = {
+    variaveis: [
+      { nome: 'CK_JOAO', descricao: 'cookie sintético', bash: 'CK_JOAO=sessao-teste-1' },
+      { nome: 'SLOT', descricao: 'id numérico', bash: 'SLOT=42' },
+    ],
+  }
+  const { file } = buildProof(['qa seguranca rajada --missao missao.json --pedido p.json'], {
+    mission,
+    restauracao: 'ao_final',
+    files: [{ nome: 'p.json', conteudo: NUMERIC_PEDIDO }],
+    preparacao,
+  })
+  assert.ok(renderReport(file, burstRules(mission)).includes('node rajada-F1.mjs'))
+  const script = proofScript(file, mission, '.')
+  assert.ok(script.includes('node rajada-F1.mjs'))
+  const dir = mkdtempSync(join(tmpdir(), 'qa-v12n-'))
+  writeFileSync(join(dir, 'provas.sh'), script)
+  const child = spawn('bash', ['provas.sh'], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] })
+  await new Promise((resolve) => child.on('close', resolve))
+  assert.equal(seen.length, 4)
+  assert.deepEqual(seen[0]?.body, { slot_id: 42, note: 'a "b" sessao-teste-1' })
+  assert.equal(seen[0]?.cookie, 'bsession=sessao-teste-1')
+  const spec = parseBurstSpec(parseBurstText(NUMERIC_PEDIDO))
+  assert.match(spec.body ?? '', /"slot_id":\$SLOT/)
+  seen.length = 0
+  await runBurst(spec, mission, {
+    env: { BASE: mission.urls[0], CK_JOAO: 'sessao-teste-1', SLOT: '42' },
+  })
+  assert.equal(seen.length, 4)
+  assert.deepEqual(seen[0]?.body, { slot_id: 42, note: 'a "b" sessao-teste-1' })
+})
+
+test('a pedido that is really invalid JSON is an error, not a silent manual step', () => {
+  const broken = { nome: 'p.json', conteudo: '{"method":"GET","url":"$BASE/a","n":2,}' }
+  const text = proofErrors(['qa seguranca rajada --missao m.json --pedido p.json'], {
+    files: [broken],
+  })
+  assert.match(text, /não é JSON válido/)
 })

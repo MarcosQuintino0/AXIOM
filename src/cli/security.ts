@@ -8,7 +8,7 @@ import {
   parseBrowserScript,
   runBrowserCheck,
 } from '../modules/security/browser-check.js'
-import { burstRules, parseBurstSpec, runBurst } from '../modules/security/burst.js'
+import { burstRules, parseBurstSpec, readBurstFile, runBurst } from '../modules/security/burst.js'
 import { severityProblems } from '../modules/security/cvss.js'
 import { completeFindings } from '../modules/security/findings.js'
 import {
@@ -121,7 +121,7 @@ async function burst(loaded: LoadedMission, values: ReturnType<typeof options>['
   const count = values.n === undefined ? undefined : Number(values.n)
   if (count !== undefined && !Number.isInteger(count))
     throw new Error('--n deve ser um número inteiro')
-  const spec = parseBurstSpec(readJsonFile(resolve(loaded.cwd, values.pedido)), count)
+  const spec = parseBurstSpec(readBurstFile(resolve(loaded.cwd, values.pedido)), count)
   return runBurst(spec, loaded.mission, { logFile: join(loaded.dir, 'rajadas.jsonl') })
 }
 

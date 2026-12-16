@@ -1,4 +1,5 @@
 import { isRecord } from '../../../contracts/record.js'
+import { bodyOf, parseBurstText } from '../burst.js'
 
 /** File name of the n-th burst script of a finding, the same in the report and in provas.sh. */
 export function burstFileName(findingId: string, ordinal: number): string {
@@ -19,31 +20,33 @@ interface Plan {
   count: number | undefined
   sequential: boolean
   request: Record<string, unknown>
+  jsonBody: boolean
   fields: unknown[]
 }
 
 function planOf(specJson: string): Plan | undefined {
   let spec: unknown
   try {
-    spec = JSON.parse(specJson)
+    spec = parseBurstText(specJson)
   } catch {
     return undefined
   }
   if (!isRecord(spec) || typeof spec['url'] !== 'string') return undefined
   const count =
     typeof spec['n'] === 'number' ? Math.max(1, Math.min(50, Math.floor(spec['n']))) : undefined
-  const body = spec['body']
+  const { text: bodyText, json: jsonBody } = bodyOf(spec['body'])
   const request = {
     method: typeof spec['method'] === 'string' ? spec['method'].toUpperCase() : 'GET',
     url: spec['url'],
     headers: isRecord(spec['headers']) ? spec['headers'] : {},
-    body: typeof body === 'string' ? body : body === undefined ? undefined : JSON.stringify(body),
+    body: bodyText,
   }
   const variables = Array.isArray(spec['variaveis'])
     ? spec['variaveis'].filter((item) => typeof item === 'string')
     : []
   return {
     count,
+    jsonBody,
     request,
     variables,
     sequential: spec['modo'] === 'sequencial',
@@ -60,6 +63,7 @@ const fields = ${JSON.stringify(fields)}
 const allowed = ${JSON.stringify(['BASE', ...variables])}
 const count = ${count}
 const sequential = ${plan.sequential}
+const jsonBody = ${plan.jsonBody}
 if (count > ${rules.cap}) throw new Error('A missão permite no máximo ${rules.cap} pedidos por rajada')
 `
 }
@@ -76,19 +80,27 @@ export function portableBurstScript(specJson: string, rules: BurstRules): string
   return header(plan, rules) + BODY
 }
 
-const BODY = `const fill = (text, i) =>
+const BODY = `const inside = (text, upTo) => {
+  let open = false
+  for (let at = 0; at < upTo; at++) {
+    if (text[at] === '\\\\' && open) at++
+    else if (text[at] === '"') open = !open
+  }
+  return open
+}
+const fill = (text, i, json = false) =>
   String(text)
     .replaceAll('{i}', i)
-    .replace(/\\$(?:\\{([A-Za-z_]\\w*)\\}|([A-Za-z_]\\w*))/g, (_all, braced, bare) => {
+    .replace(/\\$(?:\\{([A-Za-z_]\\w*)\\}|([A-Za-z_]\\w*))/g, (_all, braced, bare, offset, whole) => {
       const name = braced ?? bare
       if (!allowed.includes(name)) throw new Error('Variável não permitida: ' + name)
       if (process.env[name] === undefined) throw new Error('Defina ' + name + ' antes (export ' + name + '=...)')
-      return process.env[name]
+      return json && inside(whole, offset) ? JSON.stringify(process.env[name]).slice(1, -1) : process.env[name]
     })
 const prepared = Array.from({ length: count }, (_unused, i) => ({
   url: fill(request.url, i),
   headers: Object.fromEntries(Object.entries(request.headers).map(([k, v]) => [k, fill(v, i)])),
-  body: request.body === undefined ? undefined : fill(request.body, i),
+  body: request.body === undefined ? undefined : fill(request.body, i, jsonBody),
 }))
 let open
 const gate = new Promise((resolve) => (open = resolve))
