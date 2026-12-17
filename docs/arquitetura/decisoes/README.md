@@ -15,6 +15,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0009 · Risco planejado](0009-risco-planejado.md) | Como ligar duas missões ao mesmo critério sem copiar o plano? |
 | [0010 · Índice de critérios](0010-indice-criterios.md) | Como localizar um critério sem guardar a aprovação ou a prova? |
 | [0011 · Reteste verificável](0011-reteste-verificavel.md) | Como conferir a prova de uma correção antes de reutilizá-la? |
+| [0012 · Ensaio de recuperação](0012-ensaio-recuperacao.md) | Como conferir uma cópia sem recuperar permissões antigas? |
 
 ## Quando escrever
 

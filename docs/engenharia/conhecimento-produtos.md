@@ -177,3 +177,88 @@ usam exclusivamente dados sintéticos e pastas temporárias.
 ```sh
 node --import tsx --test tests/unit/knowledge-snapshots.test.ts
 ```
+
+## Ensaiar a recuperação de uma cópia
+
+O ensaio opcional compara uma cópia privada da base com o estado atual, sem
+substituir dados. O comando abre os dois bancos para leitura. Ele não recupera
+diários nem usa índices ou planos para conceder crédito. A comparação não
+comprova aprovação ou cobertura. A [decisão 0012](../arquitetura/decisoes/0012-ensaio-recuperacao.md)
+registra os limites.
+
+1. Fora de avaliações cegas, obtenha autorização explícita para acessar as duas
+   pastas privadas, a de QA atual e a da cópia. O operador confere as permissões e
+   a origem do manifesto. A ferramenta verifica as declarações recebidas.
+2. Faça a cópia com a base parada, sem sincronização, índice ou outro processo
+   aberto. Copie somente o banco autorizado para o mesmo caminho relativo
+   `.qa/knowledge/<hash>.sqlite` em uma raiz privada separada. Mantenha as duas
+   raízes fora dos repositórios de produto e uma fora da outra. Não copie
+   concessões, catálogos ou sessões. Registre na mesma hora o SHA-256 do banco
+   em um manifesto guardado separadamente. Mantenha os arquivos em repouso
+   até encerrar a conferência. Use o caminho absoluto nativo da raiz da cópia.
+3. Use bancos no modo de diário de reversão, sem arquivos `-journal`, `-wal`
+   ou `-shm` adjacentes. O modo WAL é recusado mesmo sem arquivos auxiliares. Mantenha na pasta atual o `scope.json` com a concessão de
+   hoje. Ele vale para os dois lados, e a cópia nunca fornece permissões.
+4. Crie o pedido na pasta de QA atual, fora de `.qa`, com exatamente os campos
+   abaixo. Use o caminho absoluto da pasta copiada e o resumo do manifesto em
+   minúsculas. Nunca calcule o resumo a partir da própria cópia no momento do
+   ensaio.
+
+```json
+{
+  "authorized": true,
+  "blind": false,
+  "copyRoot": "D:\\qa-copias\\sales-2026-12-01",
+  "sha256": "SUBSTITUA_PELO_RESUMO_DO_MANIFESTO"
+}
+```
+
+```sh
+npm run --silent knowledge -- rehearse ../qa-sales scope.json rehearsal.json
+```
+
+```json
+{
+  "rehearsal": true,
+  "copyRevision": 3,
+  "currentRevision": 4,
+  "matched": [{ "id": "commission-rate", "digest": "..." }],
+  "currentOnly": 1,
+  "copyOnly": 0
+}
+```
+
+As revisões são as últimas efetivas em `scope.asOf` em cada lado, e os dois
+precisam ter uma. `matched` lista os itens autorizados e atuais com o mesmo ID
+e o mesmo resumo nos dois bancos. As contagens indicam os demais itens
+autorizados e atuais de cada lado. Um item alterado conta nos dois. Revogações
+dos dois bancos, a concessão e a vigência de hoje e as dependências de origem
+valem para ambos, de modo que itens revogados ou fora da concessão não aparecem
+em nenhum campo. Guarde a saída apenas na área de QA.
+
+A ferramenta lê a cópia inteira duas vezes para conferir o resumo e verifica
+a estrutura SQLite da cópia. No banco atual, verifica a identidade, o cabeçalho
+e os registros consultados. Programe uma janela sem escritas nos dois bancos.
+
+Qualquer recusa devolve uma mensagem genérica, sem caminho nem motivo
+detalhado. O ensaio recusa o mesmo banco ou um nome alternativo para ele, a
+falta de algum dos bancos, diário pendente, identidade ou versão divergente,
+banco corrompido ou incompleto, resumo diferente do informado e campos
+inválidos ou extras. Versões anteriores do QA Intelligence não conhecem o
+comando. Não abra a cópia com leitores antigos ou ferramentas SQLite genéricas,
+porque eles não aplicam as revogações atuais e podem gravar no diário.
+
+Para recuperar o estado atual, prefira reconstruí-lo com sincronizações
+completas a partir de fontes autorizadas e depois repita o ensaio. Uma cópia
+com diário pendente pode estar incompleta. Descarte-a e faça outra, sem
+recuperá-la no local. Se a recuperação do banco atual for interrompida, ele
+pode ficar com diário pendente e o ensaio falha. Siga a recuperação com
+concessão própria descrita na [decisão 0010](../arquitetura/decisoes/0010-indice-criterios.md)
+antes de tentar de novo.
+
+Uma cópia anterior a uma revogação continua sujeita ao descarte, mesmo que o
+ensaio oculte as referências afetadas e mesmo que a revogação só seja
+percebida depois. O ensaio não dá permissão para reutilizá-la. O resumo
+confirma a correspondência com o manifesto, mas não protege contra quem
+controla os dois. O ensaio compara uma única versão e data por execução e
+não reconstrói o histórico.

@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- O [ensaio de recuperação](docs/engenharia/conhecimento-produtos.md#ensaiar-a-recuperação-de-uma-cópia) compara uma cópia privada com a base atual sob as permissões vigentes, sem substituir dados.
+
 - Automação, regressão e notas de entrega conferem os [passos e os resultados do reteste](docs/ciclo.md#compartilhar-a-decisão-entre-missões) antes de reutilizar uma correção. Uma tentativa sem prova suficiente continua no histórico.
 
 - O [índice privado experimental de critérios](docs/indice-criterios.md) localiza a origem entre catálogos da mesma entrega e verifica a prova quando o operador consulta.

@@ -15,6 +15,7 @@ import {
   readCollection,
 } from '../src/context/knowledge/onboarding.js'
 import { readLocal } from '../src/context/knowledge/paths.js'
+import { rehearseKnowledge } from '../src/context/knowledge/rehearsal.js'
 import { requireThat } from '../src/core/shared/assertions.js'
 import { searchKnowledge } from '../src/modules/knowledge/index.js'
 import { taskContext } from '../src/modules/knowledge/task.js'
@@ -22,7 +23,17 @@ import { scenarioPlan } from '../src/modules/scenarios/index.js'
 import { renderKnowledgeMap } from './knowledge-map/index.js'
 
 const usage =
-  'Expected sync|view|history|map|query|inventory|preview|apply|context|scenarios QA_ROOT SCOPE.json [arguments]'
+  'Expected sync|view|history|map|query|inventory|preview|apply|context|scenarios|rehearse QA_ROOT SCOPE.json [arguments]'
+
+function rehearse([directory, file, request, ...extra]: string[]) {
+  try {
+    requireThat(directory && file && request && !extra.length, usage)
+    const root = resolve(directory)
+    return rehearseKnowledge(root, readKnowledgeScope(root, file), readLocal(root, request))
+  } catch {
+    throw new Error('Knowledge rehearsal failed')
+  }
+}
 
 function queryOptions(args: string[]) {
   const { values } = parseArgs({
@@ -103,7 +114,8 @@ function run([action, directory, file, argument, ...options]: string[]) {
 }
 
 try {
-  const result = run(process.argv.slice(2))
+  const args = process.argv.slice(2)
+  const result = args[0] === 'rehearse' ? rehearse(args.slice(1)) : run(args)
   process.stdout.write(
     (typeof result === 'string' ? result : JSON.stringify(result, null, 2)) + '\n',
   )
