@@ -29,14 +29,6 @@ const reordered: Delivery = {
   organization: delivery.organization,
 }
 
-/** True when a refusal names a missing field instead of an unopened catalog or grant. */
-function refusedField(error: unknown) {
-  assert.ok(error instanceof Error)
-  assert.match(error.message, /specify the delivery organization/i)
-  assert.doesNotMatch(error.message, /catalog|scope|ENOENT/i)
-  return true
-}
-
 /** One granted lab catalog with a sealed pass, indexed and resolved. */
 async function indexedLab(t: TestContext) {
   const routing = await routingWorkspace(t)
@@ -67,6 +59,7 @@ test('a reordered spelling of the same delivery reuses the single index entry in
 
 test('a delivery without organization is refused before any catalog, grant or store is opened', async (t) => {
   const routing = await routingWorkspace(t)
+  const refusedField = { message: 'Specify the delivery organization before accessing product data' }
   const anonymous = { ...delivery, organization: undefined }
   const unopened = { scopeFile: 'absent-grant.json' }
   routing.manifest('anonymous-rebuild.json', 'rebuild', absent, {
@@ -75,11 +68,16 @@ test('a delivery without organization is refused before any catalog, grant or st
   })
   routing.manifest('anonymous-read.json', 'read', absent, { ...unopened, delivery: anonymous })
   routing.manifest('read.json', 'read', absent, unopened)
+  routing.manifest('blank.json', 'rebuild', absent, {
+    ...unopened,
+    delivery: { ...delivery, organization: '  ' },
+  })
   const request = { ...routing.workspace.request, ...unopened }
   save(join(routing.root, 'lookup.json'), request)
   const before = contents(routing.root)
 
   await assert.rejects(routing.rebuild('anonymous-rebuild.json'), refusedField)
+  await assert.rejects(routing.rebuild('blank.json'), refusedField)
   await assert.rejects(routing.invokeLookup('anonymous-read.json'), refusedField)
   assert.deepEqual(contents(routing.root), before)
 
