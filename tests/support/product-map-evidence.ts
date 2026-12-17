@@ -89,6 +89,7 @@ export async function sessionFixture(
   t: TestContext,
   mission: Partial<Mission> = { mapDelivery: delivery },
   root = temporary(t, 'product-map-session-'),
+  statement = expectedTotal,
 ) {
   mkdirSync(root, { recursive: true })
   const file = join(root, '.qa', 'state.json')
@@ -104,7 +105,7 @@ export async function sessionFixture(
   })
   await withRun(root, 'map', (ctx) =>
     coverageMap(ctx, {
-      rules: [{ statement: expectedTotal, source: 'policy.md' }],
+      rules: [{ statement, source: 'policy.md' }],
       hypotheses: [
         {
           statement: 'The change persists',

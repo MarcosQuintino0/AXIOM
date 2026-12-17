@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 
@@ -14,7 +16,7 @@ import type {
 } from '../../src/contracts/product-map.js'
 import { read, save } from '../../src/core/persistence/json.js'
 import type { SessionAssertionReference } from '../../src/modules/product-map/evidence/session.js'
-import { present } from '../support/fixtures.js'
+import { port, present } from '../support/fixtures.js'
 import {
   delivery,
   expectedTotal,
@@ -310,4 +312,80 @@ test('separate comparisons in a mixed run prove both layers independently', asyn
   assert.deepEqual(testsOf(row(report, 'total-ui')), [
     { id: ui.id, credited: true, execution: 'passed', runs: [proof.replace(/#2$/, '#3')] },
   ])
+})
+
+test('a real HTTP refusal can prove an API contract but the network controller state cannot', async (t) => {
+  const server = createServer((request, response) => {
+    if (request.url === '/unavailable') {
+      response.writeHead(404, { 'Content-Type': 'text/plain' })
+      response.end('Missing')
+    } else {
+      response.writeHead(200, { 'Content-Type': 'text/html' })
+      response.end(`<button onclick="fetch('/unavailable')">Load</button>`)
+    }
+  }).listen(0, '127.0.0.1')
+  t.after(() => server.close())
+  await once(server, 'listening')
+  const root = temporary(t, 'map-network-')
+  const expected = 'Missing item returns 404'
+  const { run } = await sessionFixture(
+    t,
+    { url: 'http://127.0.0.1:' + port(server), mapDelivery: delivery },
+    join(root, 'receipt'),
+    expected,
+  )
+  const { binding, ref, scope } = await run(
+    [
+      { action: 'network', rule: 'missing', url: '/unavailable', effect: 'delay', ms: 50 },
+      { action: 'click', target: 'button' },
+      { action: 'networkWait', rule: 'missing', saveAs: 'request' },
+      {
+        action: 'assert',
+        operator: 'equals',
+        actual: { ref: 'request', path: ['status'] },
+        expected: 404,
+      },
+      {
+        action: 'assert',
+        operator: 'equals',
+        actual: { ref: 'request', path: ['state'] },
+        expected: 'completed',
+      },
+    ],
+    [4, 5],
+  )
+  const api = {
+    ...binding,
+    id: 'response',
+    criterion: 'missing',
+    test: 'Fetch missing item',
+    assertion: expected,
+  }
+  const control = { ...api, id: 'controller', sessionStep: 5 }
+  const links = [
+    { ...ref, binding: api.id },
+    { ...ref, binding: control.id, step: 5 },
+  ]
+  const report = await render(root, {
+    schema: 1,
+    delivery,
+    criteria: [{ ...criterion('missing', 'backend'), expected, area: '/unavailable' }],
+    bindings: [api, control],
+    observations: [],
+    sessions: [{ path: 'receipt', session: scope.session, missionHash: scope.missionHash, links }],
+  })
+  const results = testsOf(row(report, 'missing'))
+  assert.deepEqual(
+    results.find((r) => r.id === api.id),
+    {
+      id: api.id,
+      credited: true,
+      execution: 'passed',
+      runs: [scope.session + '/' + ref.run + '#4'],
+    },
+  )
+  assert.deepEqual(
+    results.find((r) => r.id === control.id),
+    { id: control.id, credited: false, execution: 'not-run', runs: [] },
+  )
 })

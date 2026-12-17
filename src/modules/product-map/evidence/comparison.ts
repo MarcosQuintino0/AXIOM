@@ -12,32 +12,30 @@ import { canSaveObservation } from '../../../tools/browser-steps.js'
 import { assertionComparator, liveReference, savedValue } from '../../../tools/browser-values.js'
 import { checksBehavior, referenceSource } from '../../planning.js'
 
+const interfaceActions = new Set([
+  'snapshot',
+  'formAudit',
+  'inspect',
+  'geometry',
+  'select',
+  'text',
+  'controls',
+  'cells',
+  'wait',
+])
+
 /** Only the observed operand can establish which layer the assertion exercised. */
 export function observedLayer(plan: ExperimentPlan, index: number) {
   const actual = plan.steps[index - 1]?.actual
   if (liveReference(actual)) return 'frontend'
   const source = referenceSource(plan, index, actual)
-  if (!source) return undefined
+  if (!source || !canSaveObservation(source.action, source)) return undefined
   if (source.action === 'networkWait') {
     const path = savedReference(actual) && actual.path
     return Array.isArray(path) && path.length === 1 && path[0] === 'status' ? 'backend' : undefined
   }
   if (['api', 'database'].includes(source.action)) return 'backend'
-  if (
-    [
-      'snapshot',
-      'formAudit',
-      'inspect',
-      'geometry',
-      'select',
-      'text',
-      'controls',
-      'cells',
-      'wait',
-    ].includes(source.action)
-  )
-    return 'frontend'
-  return undefined
+  return interfaceActions.has(source.action) ? 'frontend' : undefined
 }
 
 function orderedObservations(result: ExperimentResult) {

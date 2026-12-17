@@ -40,3 +40,25 @@ test('each assertion uses the last earlier source for its own operand', () => {
     [undefined, 'backend', 'frontend', 'backend'],
   )
 })
+
+test('supported UI captures belong to the frontend and an ordinary wait has no value', () => {
+  for (const action of [
+    'snapshot',
+    'formAudit',
+    'inspect',
+    'geometry',
+    'select',
+    'text',
+    'controls',
+    'cells',
+  ]) {
+    assert.equal(layer(action, []), 'frontend', action)
+  }
+  assert.equal(layer('wait', []), undefined)
+  const steps = [
+    { action: 'text', target: 'output', saveAs: 'before' },
+    { action: 'wait', target: 'output', changedFrom: { ref: 'before' }, saveAs: 'after' },
+    { action: 'assert', actual: { ref: 'after' } },
+  ]
+  assert.equal(observedLayer({ steps }, 3), 'frontend')
+})
