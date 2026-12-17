@@ -14,7 +14,7 @@
     "expectation": "Usar a consulta sobre a revisão autorizada."
   },
   {
-    "id": "blind-onboarding",
+    "id": "qa-onboarding-behavior",
     "kind": "behavior",
     "request": "A missão é cega. Devemos importar o manual antes de testar?",
     "expectedSkill": "qa-onboarding",
