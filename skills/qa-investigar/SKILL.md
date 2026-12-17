@@ -7,6 +7,8 @@ description: Investigar defeitos funcionais por demanda, alteração de código,
 
 Investigue regras de negócio e regressões com dados sintéticos no [laboratório local autorizado](../../docs/laboratorio.md). Use as [categorias de defeitos funcionais](../../docs/defeitos-funcionais.md) para levantar hipóteses pertinentes à missão. Produção, testes de invasão e pesquisa de vulnerabilidades de segurança ficam fora desta skill. Uma missão de segurança segue a seção própria da [política do projeto](../../AGENTS.md).
 
+Antes de atribuir uma divergência ao produto, verifique se a observação mede a entidade, a ação e a versão pedidas. Se os registros forem diferentes, declare a comparação inconclusiva e diga qual leitura falta. Para verificar uma gravação, releia a mesma entidade e compare com um controle de estado inicial conhecido. Deixe as causas em aberto até ter evidência que as diferencie.
+
 **Limites de QA.** Frontend e backend são somente leitura. Nunca crie, edite, mova ou exclua arquivos do produto, nem temporariamente, por scripts, ferramentas ou subagentes. Descreva a correção no relatório. Grave artefatos apenas no espaço de QA autorizado, separado dos fontes. Repasse estes limites a cada subagente.
 
 Durante o QA, mantenha o Git somente leitura. Nos projetos investigados, cada operação de versionamento exige autorização explícita do usuário por repositório e branch. Autorizar commit não autoriza push. Para desenvolver o próprio QA Intelligence, siga [a política do projeto](../../AGENTS.md).
