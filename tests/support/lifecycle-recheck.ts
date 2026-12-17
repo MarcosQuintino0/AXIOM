@@ -179,11 +179,15 @@ function bugFile(ctx: RunContext): string {
   return join(ctx.dir, 'bugs', 'F1', 'bug.json')
 }
 
-function retestEntry(bug: Json): Json {
+function retestEntry(bug: Json, status = 'fixed'): Json {
   const history = bug.history
   assert.ok(Array.isArray(history), 'Expected a bug history')
   const items: unknown[] = history
-  return record(items.findLast((item) => field(item, 'action') === 'retest'))
+  return record(
+    items.findLast(
+      (item) => field(item, 'action') === 'retest' && field(item, 'status') === status,
+    ),
+  )
 }
 
 /** Resolve a file inside the directory of the latest retest attempt. */
@@ -205,6 +209,20 @@ export function resealReceipt(ctx: RunContext, edit: (receipt: Json) => Json): v
   const receipt = join(dirname(file), stringValue(entry.receipt))
   save(receipt, edit(record(read(receipt))))
   entry.receiptHash = digest(readFileSync(receipt))
+  save(file, bug)
+}
+
+/** Alter both receipts consistently so the original sealed evidence must decide. */
+export function resealPair(ctx: RunContext, edit: (receipt: Json) => Json): void {
+  resealReceipt(ctx, edit)
+  const file = bugFile(ctx)
+  const bug = record(read(file))
+  const entry = retestEntry(bug, 'started')
+  const start = join(dirname(file), stringValue(entry.receipt))
+  const updated = retestReceipt(ctx)
+  const { comparison, baseline, fixed, prerequisites } = updated
+  save(start, { ...record(read(start)), comparison, baseline, fixed, prerequisites })
+  entry.receiptHash = digest(readFileSync(start))
   save(file, bug)
 }
 
@@ -240,9 +258,6 @@ export function replaceStep(steps: unknown, position: number, step: Json): Json[
   return items.map((item, index) => (index === position - 1 ? step : record(item)))
 }
 
-const proofError =
-  /Passos do reteste alterados|O reteste não comprova|O recibo não corresponde ao início do reteste|revisão confirmada/i
-
 /** Read the latest retest status through the public query; reading never grants credit. */
 export async function queriedStatus(ctx: RunContext): Promise<unknown> {
   return field(await lifecycle(ctx, 'retest', 'F1'), 'status')
@@ -253,6 +268,7 @@ export async function assertNoCredit(
   ctx: RunContext,
   version = 'v2',
   stale = false,
+  proofError = /O reteste não comprova/,
 ): Promise<void> {
   const before = readFileSync(bugFile(ctx))
   assert.throws(() => release(ctx, releaseInput(version)), proofError)

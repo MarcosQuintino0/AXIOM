@@ -349,7 +349,7 @@ function checkStarted(dir: string, history: HistoryEntry[], record: CycleReceipt
  *
  * Use `recheckedRetest` before granting permanent credit.
  */
-export function verifiedRetest(dir: string, bug: unknown) {
+export function readApprovedRetestReceipts(dir: string, bug: unknown) {
   check(
     isRecord(bug) && bug.status === 'fixed' && bugHistory(bug.history),
     'Automatização permanente exige reteste vigente aprovado',

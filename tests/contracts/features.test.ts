@@ -42,7 +42,13 @@ test('the offline export is deterministic, detects stale content and invalidates
   assert.match(bytes(), /Investigue &lt;teste&gt; &amp; &quot;exemplo&quot;/)
   assert.notEqual(bytes(), original)
   const source = join(root, 'skills/qa-revisar/SKILL.md')
-  writeFileSync(source, readFileSync(source, 'utf8').replace('saída de handoff', 'outro fluxo'))
+  writeFileSync(
+    source,
+    readFileSync(source, 'utf8').replace(
+      'até a sua primeira observação',
+      'somente até receber a tarefa',
+    ),
+  )
   assert.throws(() => exportFeatures(root), /Review feature evidence.*qa-revisar/)
   assert.match(bytes(), /Geração incompleta/)
   assert.doesNotMatch(bytes(), /id="arvore"/)

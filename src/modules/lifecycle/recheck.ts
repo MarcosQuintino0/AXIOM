@@ -16,7 +16,7 @@ import {
   successAt,
 } from './evidence.js'
 import type { VersionTarget } from './records.js'
-import { textRequired, verifiedRetest } from './records.js'
+import { textRequired, readApprovedRetestReceipts } from './records.js'
 
 type Confirmed = ReturnType<typeof confirmed>
 type SealedRun = Confirmed['main']
@@ -84,7 +84,8 @@ function recheckedTargets(
   const original = textRequired(data.item.version, 'versão original', 180)
   const version = record.fixed.version
   check(
-    record.baseline.url === baseline.href &&
+    original !== 'não verificada' &&
+      record.baseline.url === baseline.href &&
       record.baseline.version === cleanText(original) &&
       record.fixed.url === fixed.href &&
       textRequired(version, 'versão corrigida', 180) === version &&
@@ -151,8 +152,8 @@ export function recheckedRetest(
   data: Confirmed,
   dir: string,
   bug: unknown,
-): ReturnType<typeof verifiedRetest> {
-  const record = verifiedRetest(dir, bug)
+): ReturnType<typeof readApprovedRetestReceipts> {
+  const record = readApprovedRetestReceipts(dir, bug)
   const failure = failureAt(data.main.plan, data.main.result)
   check(
     failure && hasComparisonProof(data.main, failure.step, 'failed', data.main.run.failureKey),

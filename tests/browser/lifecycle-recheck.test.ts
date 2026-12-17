@@ -18,6 +18,7 @@ import {
   queriedStatus,
   releaseInput,
   replaceStep,
+  resealPair,
   resealReceipt,
   retestReceipt,
   rewriteArtifact,
@@ -34,6 +35,7 @@ interface Scenario {
   name: string
   version?: string
   queryable?: boolean
+  error?: RegExp
   alter: (ctx: RunContext, runs: Runs) => void
 }
 
@@ -94,11 +96,13 @@ function firstPreparation(receipt: Json): Json {
 const savedFiles: Scenario[] = [
   {
     name: 'rejects a changed verification steps file under an untouched receipt',
+    error: /Passos do reteste alterados/i,
     alter: (ctx) =>
       rewriteArtifact(ctx, 'verification/steps.json', retarget(ctx, { expected: 'Pendente' })),
   },
   {
     name: 'rejects a changed preparation steps file under an untouched receipt',
+    error: /Passos do reteste alterados/i,
     alter: (ctx, { setup }) =>
       rewriteArtifact(ctx, `preparation-${setup}/steps.json`, (steps) =>
         replaceStep(steps, 3, { action: 'wait', target: '#ready' }),
@@ -135,9 +139,9 @@ const results: Scenario[] = [
   },
   {
     name: 'rejects a change of setup between the start and completion receipts',
+    error: /O recibo não corresponde ao início do reteste/i,
     alter: (ctx) => resealReceipt(ctx, editTarget('fixed', { setup: 'Outra preparação' })),
   },
-
   {
     name: 'rejects a resealed verification result with another expected value',
     alter: (ctx) =>
@@ -183,9 +187,21 @@ const results: Scenario[] = [
 
 const mappings: Scenario[] = [
   {
+    name: 'rejects a different comparison operator agreed by both receipts',
+    alter: (ctx) =>
+      resealPair(ctx, (receipt) => ({
+        ...receipt,
+        comparison: { ...record(receipt.comparison), operator: 'contains' },
+      })),
+  },
+  {
+    name: 'rejects a different baseline URL agreed by both receipts',
+    alter: (ctx) => resealPair(ctx, editTarget('baseline', { url: 'http://127.0.0.1:9/replaced' })),
+  },
+  {
     name: 'rejects a comparison moved to another assertion',
     alter: (ctx) =>
-      resealReceipt(ctx, (receipt) => ({
+      resealPair(ctx, (receipt) => ({
         ...receipt,
         comparison: { ...record(receipt.comparison), step: 1 },
       })),
@@ -193,7 +209,7 @@ const mappings: Scenario[] = [
   {
     name: 'rejects a comparison bound to another source run',
     alter: (ctx, { setup }) =>
-      resealReceipt(ctx, (receipt) => {
+      resealPair(ctx, (receipt) => {
         const comparison = record(receipt.comparison)
         const source = { ...record(comparison.source), id: setup }
         return { ...receipt, comparison: { ...comparison, source } }
@@ -210,8 +226,9 @@ const mappings: Scenario[] = [
   },
   {
     name: 'rejects a corrected target on another route',
+    error: /deve preservar rota/i,
     alter: (ctx) =>
-      resealReceipt(ctx, (receipt) => {
+      resealPair(ctx, (receipt) => {
         const url = new URL('/outra-rota', String(field(record(receipt.fixed), 'url')))
         return editTarget('fixed', { url: url.href })(receipt)
       }),
@@ -221,8 +238,8 @@ const mappings: Scenario[] = [
 const prerequisitesAndVersions: Scenario[] = [
   {
     name: 'rejects a receipt without the required preparation',
-    alter: (ctx) =>
-      resealReceipt(ctx, (receipt) => ({ ...receipt, prepared: [], prerequisites: [] })),
+    error: /execuções auxiliares/i,
+    alter: (ctx) => resealPair(ctx, (receipt) => ({ ...receipt, prepared: [], prerequisites: [] })),
   },
   {
     name: 'rejects a preparation bound to the failing run',
@@ -232,11 +249,11 @@ const prerequisitesAndVersions: Scenario[] = [
   {
     name: 'rejects a corrected version equal to the defective version',
     version: 'v1',
-    alter: (ctx) => resealReceipt(ctx, editTarget('fixed', { version: 'v1' })),
+    alter: (ctx) => resealPair(ctx, editTarget('fixed', { version: 'v1' })),
   },
   {
     name: 'rejects a baseline version unrelated to the investigated version',
-    alter: (ctx) => resealReceipt(ctx, editTarget('baseline', { version: 'v0' })),
+    alter: (ctx) => resealPair(ctx, editTarget('baseline', { version: 'v0' })),
   },
   {
     name: 'keeps a legacy receipt without plan hashes readable without credit',
@@ -251,6 +268,7 @@ const prerequisitesAndVersions: Scenario[] = [
   },
   {
     name: 'rejects credit after the confirmation became stale',
+    error: /revisão confirmada/i,
     queryable: false,
     alter: (ctx) => {
       review(ctx, { ...confirmation, verdict: 'refuted' })
@@ -266,7 +284,7 @@ test('rechecks approved retest proof before release, automation and suite credit
   })
   await t.test('credits a receipt resealed without changes', async (st) => {
     const ctx = await cloneProject(st, base)
-    resealReceipt(ctx, (receipt) => receipt)
+    resealPair(ctx, (receipt) => receipt)
     await assertCredit(ctx)
   })
   const scenarios = [...savedFiles, ...results, ...mappings, ...prerequisitesAndVersions]
@@ -275,17 +293,11 @@ test('rechecks approved retest proof before release, automation and suite credit
       const ctx = await cloneProject(st, base)
       scenario.alter(ctx, runs)
       if (scenario.queryable !== false) assert.equal(await queriedStatus(ctx), 'fixed')
-      await assertNoCredit(ctx, scenario.version, scenario.queryable === false)
+      await assertNoCredit(ctx, scenario.version, scenario.queryable === false, scenario.error)
     })
   await t.test('rejects release notes for a version without a retest', async (st) => {
     const ctx = await cloneProject(st, base)
     assert.throws(() => release(ctx, releaseInput('v9')), /Reteste ausente para esta versão/)
     assert.equal(existsSync(join(ctx.dir, 'release.json')), false)
   })
-  await t.test(
-    'keeps the sealed project creditable after local copies were altered',
-    async (st) => {
-      await assertCredit(await cloneProject(st, base))
-    },
-  )
 })
