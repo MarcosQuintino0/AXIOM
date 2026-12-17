@@ -1,5 +1,9 @@
 # Referências
 
+## Engenharia em 17/12/2026
+
+[EXP-0005](../experiments/EXP-0005.md) parte da develop `70c8424b3a13966342f0c5d863ee190e1149e165`, versão 0.1.0-dev.1. Windows, Node 24.11.1, SHA-256 local de package-lock.json `b0366f6b4ac6a919413915e254d6d06de5e870c553a74696292751e4ddb6b374`. Eram 182 arquivos, executor serial. O PR 29 de mesma árvore teve 1.296 testes em cada SO. A cada comparação rodar novamente a referência serial no mesmo SHA da candidata, incluindo os testes novos.
+
 Registre o commit completo, versão da skill, configuração, modelo, esforço e limites comuns de comparação. Separe o estado da ferramenta da versão das aplicações de laboratório.
 
 O commit `5d8c719964c75b03b42897eb603ef52dba1eba80` preserva a investigação 43.1. É uma referência histórica. Para uma nova avaliação, confirme a base vigente e os parâmetros reais.
