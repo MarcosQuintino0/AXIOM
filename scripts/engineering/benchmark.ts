@@ -59,6 +59,21 @@ function environment() {
   }
 }
 
+function pairedMetrics(pairs: ReturnType<typeof compare>[]) {
+  const rows = pairs.slice(1)
+  return {
+    serial: statistics(rows.map((row) => row.serialMs)),
+    candidate: statistics(rows.map((row) => row.candidateMs)),
+    gain: statistics(rows.map((row) => row.gainPercent ?? 0)),
+  }
+}
+
+function orderFor(index: number, workers: number) {
+  return index % 2 === 0
+    ? { first: workers, second: 1, order: 'BA' }
+    : { first: 1, second: workers, order: 'AB' }
+}
+
 /** Record alternating pairs under one revision. Dirty runs are only for diagnostics. */
 export async function benchmark(
   sample: boolean,
@@ -71,27 +86,22 @@ export async function benchmark(
   const before = snapshot()
   const files = inventory(sample)
   const pairs = []
-  const signal = AbortSignal.timeout(sample ? 900000 : 1800000 * count)
+  const deadline = sample ? AbortSignal.timeout(900000) : undefined
   for (let index = 0; index <= count; index++) {
-    const reversed = index % 2 === 0
-    const first = await execute(files, reversed ? workers : 1, signal)
-    const second = await execute(files, reversed ? 1 : workers, signal)
-    const pair = reversed ? compare(second, first) : compare(first, second)
-    pairs.push({ ...pair, order: reversed ? 'BA' : 'AB', warmup: index === 0 })
+    const signal = deadline ?? AbortSignal.timeout(1800000)
+    const plan = orderFor(index, workers)
+    const first = await execute(files, plan.first, signal)
+    const second = await execute(files, plan.second, signal)
+    signal.throwIfAborted()
+    const pair = plan.first === 1 ? compare(first, second) : compare(second, first)
+    pairs.push({ ...pair, order: plan.order, warmup: index === 0 })
     runs.push(first.cases, second.cases)
     if (!analyzeRuns(runs).passed) break
   }
   const clean = !before.status && JSON.stringify(before) === JSON.stringify(snapshot())
   const stability = analyzeRuns(runs)
   const passed = pairs.length === count + 1 && stability.passed
-  const rows = pairs.slice(1)
-  const metrics = passed
-    ? {
-        serial: statistics(rows.map((p) => p.serialMs)),
-        candidate: statistics(rows.map((p) => p.candidateMs)),
-        gain: statistics(rows.map((p) => p.gainPercent ?? 0)),
-      }
-    : null
+  const metrics = passed ? pairedMetrics(pairs) : null
   return {
     head: before.head,
     lock: before.lock,

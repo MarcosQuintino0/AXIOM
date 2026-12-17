@@ -58,13 +58,21 @@ function reaches(
   return edges.some((edge) => reaches(edge, changes, graph, seen))
 }
 
+function mapped(file: string, selected: string[], graph: Map<string, string[]>) {
+  if (selected.includes(file)) return true
+  return selected.some((test) => {
+    if (test.startsWith('tests/') && !reviewed.has(test)) return false
+    return reaches(test, new Set([file]), graph, new Set())
+  })
+}
+
 /** Fail closed on ambiguous changes. This plan never authorizes skipping CI. */
 export function impact(files: string[], changes: string[], graph: Map<string, string[]>) {
   const full = (reason: string) => ({
     full: true,
     reason,
     selected: files,
-    omitted: [] as string[],
+    omitted: [],
   })
   const touched = new Set(changes)
   if (
@@ -78,12 +86,7 @@ export function impact(files: string[], changes: string[], graph: Map<string, st
         (file.startsWith('tests/') && !reviewed.has(file)) ||
         reaches(file, touched, graph, new Set()),
     )
-    if (
-      !selected.length ||
-      changes.some(
-        (file) => !selected.some((test) => reaches(test, new Set([file]), graph, new Set())),
-      )
-    )
+    if (!selected.length || changes.some((file) => !mapped(file, selected, graph)))
       return full('unmapped change')
     return {
       full: selected.length === files.length,

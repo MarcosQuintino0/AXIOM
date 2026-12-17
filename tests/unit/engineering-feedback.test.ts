@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -12,27 +12,35 @@ import { graphFor, impact, inventory, lanes } from '../../scripts/engineering/te
 import type { Verdict } from '../../scripts/stability/analysis.js'
 
 test('lessons are scoped, traceable and cannot leak private or suspended entries', (t) => {
-  const list = catalog('.')
-  assert.ok(list.length >= 5)
-  assert.equal(suggest(list, 'qa-planejar', '').length, 3)
-  assert.equal(suggest(list, 'qa-planejar', 'persistência')[0]?.id, 'APR-0003')
-  assert.deepEqual(suggest(list, 'qa-planejar', 'inexistente'), [])
-  assert.deepEqual(
-    suggest(list, 'qa-investigar', 'revisor').filter((row) => row.id === 'APR-0004'),
-    [],
-  )
+  assert.ok(catalog('.').every((item) => item.state === 'observação'))
   const root = mkdtempSync(join(tmpdir(), 'qa-lesson-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   for (const path of ['evals/aprendizados', 'evals/results', 'skills/qa-planejar'])
     mkdirSync(join(root, path), { recursive: true })
   const file = join(root, 'evals/aprendizados/APR-0001.md')
-  const original = readFileSync('evals/aprendizados/APR-0001.md', 'utf8').replace(
-    'qa-planejar qa-projeto qa-automatizar',
-    'qa-planejar',
-  )
-  const result = 'evals/results/automacao-20261216-24.md'
-  writeFileSync(join(root, result), readFileSync(result))
+  const original = `# APR-0001 · Escolha
+- Visibilidade · interna
+- Estado · observação
+- Escopo · qa-planejar
+- Intervenção · A
+- Comparação · B
+- Resultado · 56/64
+- Custo · 5 s
+- Limites · Piloto
+- Revisão · Reavaliar
+- Evidência · [Relatório](../results/example.md)
+- Trecho · Total de casos 56/64`
+  writeFileSync(join(root, 'evals/results/example.md'), 'Total de casos 56/64')
   writeFileSync(join(root, 'skills/qa-planejar/SKILL.md'), '')
+  writeFileSync(file, original)
+  const list = catalog(root)
+  const first = list[0]
+  assert.ok(first)
+  list.push(first, first, { ...first, id: 'APR-0004', title: 'Persistência' })
+  assert.equal(suggest(list, 'qa-planejar', '').length, 3)
+  assert.equal(suggest(list, 'qa-planejar', 'persistência')[0]?.id, 'APR-0004')
+  assert.deepEqual(suggest(list, 'qa-planejar', 'inexistente'), [])
+  assert.deepEqual(suggest(list, 'qa-investigar', ''), [])
   writeFileSync(file, original.replace('observação', 'suspensa'))
   assert.deepEqual(catalog(root), [])
   for (const [source, target] of [
@@ -80,6 +88,17 @@ test('shadow plans cover indirect imports and fall back on incomplete evidence',
     assert.equal(impact(tests, changes, graph).full, true)
   assert.equal(impact(tests, [source], new Map()).full, true)
   const file = 'tests/unit/api-discovery.test.ts'
+  const serial = 'tests/contracts/architecture.test.ts'
+  const unrelated = 'tests/unit/api-workflow.test.ts'
+  const inputs = [serial, file, unrelated]
+  const edges = new Map([
+    [file, [source]],
+    [source, []],
+    [unrelated, []],
+  ])
+  assert.deepEqual(impact(inputs, [file], edges).selected, [serial, file])
+  assert.deepEqual(impact(inputs, [source], edges).selected, [serial, file])
+  assert.equal(impact(inputs, [source], new Map()).full, true)
   assert.ok(graphFor([file]).get(file)?.includes('src/modules/automation/api/contract.ts'))
 })
 
@@ -128,6 +147,13 @@ test('an omission, duplicate occurrence, disabled test or crash defeats a speedu
   assert.equal(report.pairs[0]?.warmup, true)
   assert.equal(report.metrics?.serial.median, 100)
   assert.equal(report.passed, true)
+  const deadlines = new Set<AbortSignal>()
+  await benchmark(false, 2, 1, async (_, workers, signal) => {
+    assert.ok(signal)
+    deadlines.add(signal)
+    return round(workers)
+  })
+  assert.equal(deadlines.size, 2)
   let calls = 0
   const missing = await benchmark(false, 4, 3, async (_, workers) =>
     round(workers, ++calls <= 2 ? ['a', 'b'] : ['b']),
