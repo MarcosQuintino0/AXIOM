@@ -16,7 +16,7 @@ import {
   successAt,
 } from './evidence.js'
 import type { VersionTarget } from './records.js'
-import { textRequired, readApprovedRetestReceipts } from './records.js'
+import { readApprovedRetestReceipts, textRequired } from './records.js'
 
 type Confirmed = ReturnType<typeof confirmed>
 type SealedRun = Confirmed['main']

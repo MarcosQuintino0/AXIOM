@@ -84,7 +84,7 @@ O comando suite lista as regressões elegíveis da missão por afinidade textual
 {"execute":true,"synthetic":true,"version":"v3","url":"http://127.0.0.1:3003/","findings":["F1"]}
 ```
 
-O executor verifica evidências e o arquivo gerado, reproduz o plano declarativo e registra cada resultado em .qa/suites. Um reteste interrompido ou uma revisão revogada retira o teste da seleção. Use massa isolada por teste quando houver mutações.
+O executor verifica evidências e o arquivo gerado, reproduz o plano declarativo e registra cada resultado em .qa/suites. Um reteste interrompido ou uma revisão revogada retira o teste da seleção. Quando um reteste antigo não tem nenhum resumo dos arquivos de passos, a seleção automática omite essa regressão e preserva as demais. Uma seleção explícita que inclua a regressão indisponível falha antes de executar. Se apenas parte dos resumos faltar ou uma prova divergir, investigue a inconsistência antes de usar a seleção. Use massa isolada por teste quando houver mutações.
 
 ## Compartilhar a decisão entre missões
 

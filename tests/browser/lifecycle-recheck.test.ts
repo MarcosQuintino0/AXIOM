@@ -7,6 +7,7 @@ import { read } from '../../src/core/store.js'
 import type { RunContext } from '../../src/core/types.js'
 import { release } from '../../src/modules/release.js'
 import { review } from '../../src/modules/review.js'
+import { suite } from '../../src/modules/suite.js'
 import { field, record } from '../support/fixtures.js'
 import {
   assertCredit,
@@ -94,6 +95,15 @@ function firstPreparation(receipt: Json): Json {
 }
 
 const savedFiles: Scenario[] = [
+  {
+    name: 'rejects a partially removed step digest while the preparation retains its digest',
+    alter: (ctx) =>
+      resealReceipt(ctx, (receipt) => {
+        const verification = { ...record(receipt.verification) }
+        delete verification.runPlanHash
+        return { ...receipt, verification }
+      }),
+  },
   {
     name: 'rejects a changed verification steps file under an untouched receipt',
     error: /Passos do reteste alterados/i,
@@ -256,15 +266,13 @@ const prerequisitesAndVersions: Scenario[] = [
     alter: (ctx) => resealPair(ctx, editTarget('baseline', { version: 'v0' })),
   },
   {
-    name: 'keeps a legacy receipt without plan hashes readable without credit',
+    name: 'rejects a verification result changed under its original digest',
+    error: /Evidência do reteste alterada/,
     alter: (ctx) =>
-      resealReceipt(ctx, (receipt) => {
-        const verification = { ...record(receipt.verification) }
-        const preparation = { ...firstPreparation(receipt) }
-        delete verification.runPlanHash
-        delete preparation.runPlanHash
-        return { ...receipt, verification, prepared: [preparation] }
-      }),
+      rewriteArtifact(ctx, 'verification/result.json', (result) => ({
+        ...record(result),
+        status: 'failed',
+      })),
   },
   {
     name: 'rejects credit after the confirmation became stale',
@@ -293,11 +301,36 @@ test('rechecks approved retest proof before release, automation and suite credit
       const ctx = await cloneProject(st, base)
       scenario.alter(ctx, runs)
       if (scenario.queryable !== false) assert.equal(await queriedStatus(ctx), 'fixed')
-      await assertNoCredit(ctx, scenario.version, scenario.queryable === false, scenario.error)
+      await assertNoCredit(
+        ctx,
+        scenario.version,
+        scenario.queryable === false ? 'skip' : 'reject',
+        scenario.error,
+      )
     })
   await t.test('rejects release notes for a version without a retest', async (st) => {
     const ctx = await cloneProject(st, base)
     assert.throws(() => release(ctx, releaseInput('v9')), /Reteste ausente para esta versão/)
     assert.equal(existsSync(join(ctx.dir, 'release.json')), false)
   })
+})
+
+test('a historical receipt without step digests does not hide other valid regressions', async (t) => {
+  const { ctx } = await fixedProject(t, true)
+  const selected = async () => (await suite(ctx)).selection.map(({ id }) => id).sort()
+  assert.deepEqual(await selected(), ['F1', 'F2'])
+  resealReceipt(ctx, (receipt) => {
+    const verification = { ...record(receipt.verification) }
+    const preparation = { ...firstPreparation(receipt) }
+    delete verification.runPlanHash
+    delete preparation.runPlanHash
+    return { ...receipt, verification, prepared: [preparation] }
+  })
+  assert.equal(await queriedStatus(ctx), 'fixed')
+  await assertNoCredit(ctx, 'v2', 'skip')
+  assert.deepEqual(await selected(), ['F2'])
+  await assert.rejects(
+    suite(ctx, { findings: ['F1', 'F2'] }),
+    /Seleção inclui regressão indisponível/,
+  )
 })

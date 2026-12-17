@@ -96,7 +96,7 @@ async function syntheticApp(t: TestContext, status: string): Promise<string> {
   return `http://127.0.0.1:${port(server)}/`
 }
 
-async function investigate(ctx: RunContext) {
+async function investigate(ctx: RunContext, pair: boolean) {
   const setup = await experiment(ctx, { steps: preparation }, runExperiment)
   assert.equal(setup.status, 'passed', JSON.stringify(field(setup, 'error')))
   const plan = {
@@ -121,13 +121,28 @@ async function investigate(ctx: RunContext) {
     run: original.id,
     replay: replay.id,
   }
-  close(ctx, { summary: 'Defeito confirmado', findings: [finding], limitations: [], discarded: [] })
+  const findings = [finding]
+  if (pair) {
+    const second = await experiment(
+      ctx,
+      { ...plan, hypothesis: 'Conferir outro registro' },
+      runExperiment,
+    )
+    const repeat = await experiment(ctx, { replay: second.id }, runExperiment)
+    findings.push({
+      ...finding,
+      title: 'Outro registro pendente',
+      run: second.id,
+      replay: repeat.id,
+    })
+  }
+  close(ctx, { summary: 'Defeito confirmado', findings, limitations: [], discarded: [] })
   review(ctx, confirmation)
   return { setup: setup.id, original: original.id }
 }
 
 /** Seal a synthetic finding with an approved retest and a validated automation. */
-export async function fixedProject(t: TestContext) {
+export async function fixedProject(t: TestContext, pair = false) {
   const broken = await syntheticApp(t, 'Pendente')
   const fixed = await syntheticApp(t, 'Salvo')
   const root = await mkdtemp(join(tmpdir(), 'qa-recheck-'))
@@ -145,18 +160,21 @@ export async function fixedProject(t: TestContext) {
       version: 'v1',
     },
   })
-  const runs = await investigate(ctx)
-  await lifecycle(ctx, 'bug', 'F1')
+  const runs = await investigate(ctx, pair)
   const input = {
     url: fixed,
     version: 'v2',
     setup: 'Restaurar a massa',
     prerequisites: [runs.setup],
   }
-  const retest = await lifecycle(ctx, 'retest', 'F1', input)
-  assert.equal(field(retest, 'status'), 'fixed', JSON.stringify(retest))
-  const automation = await lifecycle(ctx, 'automate', 'F1', automationInput)
-  assert.equal(field(automation, 'status'), 'validated', JSON.stringify(automation))
+  for (const id of pair ? ['F1', 'F2'] : ['F1']) {
+    if (id === 'F2') review(ctx, { ...confirmation, finding: id })
+    await lifecycle(ctx, 'bug', id)
+    const retest = await lifecycle(ctx, 'retest', id, input)
+    assert.equal(field(retest, 'status'), 'fixed', JSON.stringify(retest))
+    const automation = await lifecycle(ctx, 'automate', id, automationInput)
+    assert.equal(field(automation, 'status'), 'validated', JSON.stringify(automation))
+  }
   ctx.state.analysis = analysis
   return { ctx, ...runs }
 }
@@ -267,14 +285,14 @@ export async function queriedStatus(ctx: RunContext): Promise<unknown> {
 export async function assertNoCredit(
   ctx: RunContext,
   version = 'v2',
-  stale = false,
+  suiteMode: 'reject' | 'skip' = 'reject',
   proofError = /O reteste não comprova/,
 ): Promise<void> {
   const before = readFileSync(bugFile(ctx))
   assert.throws(() => release(ctx, releaseInput(version)), proofError)
   assert.equal(existsSync(join(ctx.dir, 'release.json')), false)
   await assert.rejects(lifecycle(ctx, 'automate', 'F1', automationInput), proofError)
-  if (stale) assert.equal((await suite(ctx)).selection.length, 0)
+  if (suiteMode === 'skip') assert.ok(!(await suite(ctx)).selection.some(({ id }) => id === 'F1'))
   else await assert.rejects(suite(ctx), proofError)
   assert.deepEqual(readFileSync(bugFile(ctx)), before)
 }
