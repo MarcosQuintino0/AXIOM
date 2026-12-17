@@ -4,7 +4,7 @@ import test from 'node:test'
 
 import { targets } from '../../scripts/coverage/report.js'
 import { plan } from '../../scripts/gates/policy.js'
-import { floorChanges, policyErrors } from '../../scripts/gates/protection.js'
+import { executionPaths, floorChanges, policyErrors } from '../../scripts/gates/protection.js'
 
 function fixture() {
   const floor = JSON.parse(readFileSync('quality/minimum.json', 'utf8'))
@@ -47,6 +47,21 @@ test('weakening coverage, lint, compilation and command wiring is visible', () =
   assert.ok(policyErrors(floor, config).includes('Missing or relaxed lint rule: max-depth'))
   config.lint = []
   assert.ok(policyErrors(floor, config).includes('Missing or relaxed lint rule: max-depth'))
+})
+
+test('the suite launcher, complete glob and reviewed scheduling stay under policy', () => {
+  for (const name of ['scripts/engineering', 'scripts/stability'])
+    assert.ok(executionPaths.includes(name))
+  for (const [command, token] of [
+    ['test:all', 'scripts/engineering/launch.ts'],
+    ['test:all', 'tests/**/*.test.ts'],
+    ['engineering', 'tsx scripts/engineering/feedback.ts'],
+    ['test:parallel', 'npm run engineering -- arm 2'],
+  ] as const) {
+    const { floor, config } = fixture()
+    config.commands[command] = config.commands[command].replace(token, '')
+    assert.deepEqual(policyErrors(floor, config), ['Command changed: ' + command])
+  }
 })
 
 test('the candidate must run the validated example and the requested profiles', () => {

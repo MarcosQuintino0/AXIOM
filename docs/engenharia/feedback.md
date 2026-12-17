@@ -31,6 +31,8 @@ npm run check
 - Cada arquivo roda em um processo isolado. A [lista de arquivos revisados](../../quality/parallel-files.json) autoriza a concorrência, sem definir quais testes executar. Todos os arquivos encontrados entram na rodada. Novos arquivos, instalação do consumidor e disputa por arquivos rodam primeiro, um por vez. Os demais podem usar duas vagas. Para incluir um arquivo verifique diretório temporário exclusivo, porta dinâmica, encerramento de servidores, limpeza de massa e leitura sem recompilação do build compartilhado.
 - Se a execução falhar, preserve o JSON e o primeiro erro. Investigue com o mesmo SHA e a mesma massa. Uma repetição verde não apaga o resultado original. No Windows confirme que `bash --version` funciona. Se o atalho do WSL falhar por falta de Bash, priorize o diretório bin do Git apenas no processo de validação.
 
+A distribuição usa um diretório temporário novo por execução e restaura o ambiente antes de sair, inclusive em falhas. Uma interrupção forçada do lançador pode impedir essa limpeza. Conserve o diagnóstico da tentativa e verifique a propriedade dos arquivos antes de qualquer remoção. A CI continua exigindo resultados separados de testes, análise estática e contrato das skills. Use o [ADR 0007](../arquitetura/decisoes/0007-paralelismo.md) para revisar mudanças.
+
 ## 3. Como auditar?
 
 Os JSONs ficam em `artifacts/engineering/`. Preserve os resultados por tentativa fora do Git. Um processo abortado pode não gravar o relatório. Nesse caso registre a tentativa interrompida como inválida e confira a limpeza. Não faça nova tentativa para esconder falhas. Para consultar uma execução concluída use GitHub CLI autenticada com acesso de leitura.

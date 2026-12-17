@@ -32,6 +32,19 @@ test('local commands separate observation from execution and reject incomplete r
     saved.map((name) => name.split('-')[0]),
     ['lessons', 'lessons', 'impact', 'quick', 'arm', 'pilot', 'all'],
   )
+  const before = process.exitCode
+  try {
+    const failure = async (_: string[], workers: number) => ({
+      workers,
+      ms: 3,
+      cases: new Map([['synthetic', 'disabled' as const]]),
+    })
+    const report = await feedback(['arm', '2'], save, failure)
+    assert.equal(process.exitCode, 1)
+    assert.ok('passed' in report && !report.passed)
+  } finally {
+    process.exitCode = before
+  }
   await assert.rejects(feedback(['ci', 'x', '1']))
   await assert.rejects(feedback(['shadow', 'unexpected']))
   await assert.rejects(feedback(['unknown', '2', '1']))
@@ -69,6 +82,10 @@ throw new Error("setup failed")`,
  for(const name of ['TMPDIR','TMP','TEMP'])process.env[name]=root
  const slow=files.pop()
  const result=await measure(files,2)
+ const subset=await measure(['tests/unit/api-discovery.test.ts'],2)
+ if(subset.cases.get('Unexpected pilot inventory')!=='failed')throw Error('Accepted a partial pilot')
+ const serial=await measure([files[4]],1)
+ if(serial.cases.size!==3||[...serial.cases.values()].some(value=>value!=='passed'))throw Error('Incomplete serial reference')
  let interrupted=false
  const signal=AbortSignal.timeout(300)
  try{await measure([slow],2,signal)}catch{interrupted=signal.aborted}
