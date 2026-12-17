@@ -23,6 +23,7 @@ export {
   checksBehavior,
   checksProduct,
   collectRiskEvidence,
+  referenceSource,
   validateRiskChecks,
 } from './planning/risk-evidence.js'
 

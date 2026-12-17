@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- O [mapa de cobertura](docs/mapa-cobertura.md) verifica a camada em que a sessão observou cada valor. Um teste de API já não comprova a tela por engano.
+
 - O [ensaio de recuperação](docs/engenharia/conhecimento-produtos.md#ensaiar-a-recuperação-de-uma-cópia) compara uma cópia privada com a base atual sob as permissões vigentes, sem substituir dados.
 
 - Automação, regressão e notas de entrega conferem os [passos e os resultados do reteste](docs/ciclo.md#compartilhar-a-decisão-entre-missões) antes de reutilizar uma correção. Uma tentativa sem prova suficiente continua no histórico.

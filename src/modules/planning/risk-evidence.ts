@@ -17,7 +17,8 @@ import type { PlanningContext } from './types.js'
 
 const hasText = (value: unknown): value is string => typeof value === 'string' && !!value.trim()
 
-function referenceSource(plan: ExperimentPlan, index: number, value: unknown) {
+/** Resolve the last observation named by an operand before its assertion. */
+export function referenceSource(plan: ExperimentPlan, index: number, value: unknown) {
   if (
     !isRecord(value) ||
     !hasText(value.ref) ||
