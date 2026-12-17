@@ -160,3 +160,19 @@ incluindo quedas antes de receber o ID e após excluir sem emitir o recibo.
 ## Quando um efeito reaparece
 
 Se o observador encontrar resíduo, a tentativa volta para recuperação e conserva a falha no histórico. `recoverData` exige nova confirmação de quiescência e relê até recursos anteriormente desfeitos. Um recurso removido só pode ser descartado de novo após conferir a posse, a referência, a área, o tipo e o ID conhecido. Um ID substituído mantém a área bloqueada. Após a nova limpeza, exija outra observação externa. Alterações nos controles vizinhos isolam a área para revisão humana.
+
+## Compartilhar o resultado da limpeza
+
+O supervisor que já tem acesso ao diário pode consultar o resultado para um relatório autorizado. Defina o prazo em milissegundos pela política de divulgação do produto. Use um inteiro positivo seguro. Guarde o diário, o identificador e o prazo no supervisor.
+
+```js
+import { summarizeCleanup } from 'qa-intelligence/cleanup-summary'
+
+const resumo = summarizeCleanup(journal, reservation, maxAgeMs)
+```
+
+Para uma limpeza confirmada dentro do prazo, o resultado traz `schema: 1`, `status: 'available'`, o estado `clean` ou `recovered` e a quantidade de recursos desfeitos em `resources`. Recursos apenas planejados ficam fora da contagem. O prazo começa no registro da observação final. A leitura não reinicia a contagem.
+
+No instante do vencimento, ou se faltar prova válida, exiba **Prova de limpeza indisponível**. A resposta contém apenas `schema: 1` e `status: 'unavailable'`. Consulte novamente ao exibir. Uma cópia estática pode ficar desatualizada. Falha de leitura, ausência de escrita e pendência de observação também devolvem esse estado. Para decidir se há trabalho pendente, confira o diário privado.
+
+Use o resumo apenas para comunicar o resultado. Preserve os recibos privados para recuperação e conciliação. Registre as asserções de negócio separadamente. Consulte a [decisão sobre a validade da prova](arquitetura/decisoes/0014-resumo-limpeza.md).

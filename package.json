@@ -14,6 +14,10 @@
     "ROADMAP.md"
   ],
   "exports": {
+    "./cleanup-summary": {
+      "types": "./dist/modules/automation/api/cleanup-summary.d.ts",
+      "default": "./dist/modules/automation/api/cleanup-summary.js"
+    },
     "./regression": {
       "types": "./dist/modules/lifecycle-regression.d.ts",
       "default": "./dist/modules/lifecycle-regression.js"

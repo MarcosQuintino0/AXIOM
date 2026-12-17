@@ -12,6 +12,8 @@
 
 - O mapa solicita a organização da entrega quando esse identificador falta. A [consulta ao índice](docs/indice-criterios.md) recusa a operação antes de ler catálogos e concessões.
 
+- O supervisor pode compartilhar o [resumo de limpeza](docs/automacao-api-dados.md#compartilhar-o-resultado-da-limpeza) durante o prazo autorizado sem divulgar identificadores ou referências privadas.
+
 - O [índice privado experimental de critérios](docs/indice-criterios.md) localiza a origem entre catálogos da mesma entrega e verifica a prova quando o operador consulta.
 
 - O [vínculo de risco planejado](docs/risco-planejado.md) permite compartilhar uma referência entre missões assistidas de uma entrega, com prévia e recibo.

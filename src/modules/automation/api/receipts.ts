@@ -67,7 +67,8 @@ function checkResources(input: unknown) {
   )
 }
 
-function verifyReceipt(value: unknown) {
+/** Verify a final cleanup receipt before reconciliation or private summarization. */
+export function verifyReceipt(value: unknown) {
   const raw = fields(
     value,
     'schema reservation target area identity state reason recovered resources settlement observation abandonment',

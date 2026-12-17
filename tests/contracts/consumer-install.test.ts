@@ -225,6 +225,30 @@ async function checkReport(dir: string, installed: string, url: string) {
   assert.match(page, /href="F1\.html"/)
 }
 
+async function checkAvailableSummary(dir: string) {
+  const source = [
+    "import { summarizeCleanup } from 'qa-intelligence/cleanup-summary'",
+    "const reservation = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e'",
+    "const identity = {mission:'example', suite:'read', worker:'local', case:'saved', attempt:'one'}",
+    "const resources = [{key:'first', id:'fixture', stage:'undone', reference:'private'}]",
+    "const receipt = {schema:1,reservation,target:'example',area:'local',identity,resources,",
+    "  state:'clean',reason:null,recovered:false,observation:'checked',settlement:'ready',abandonment:null}",
+    "const history = () => [{event:'clean', at:Date.now(), receipt}]",
+    'const result = summarizeCleanup({history, receipt:()=>receipt}, reservation, 60000)',
+    'console.log(JSON.stringify(result))',
+  ].join('\n')
+  const { stdout } = await execute(process.execPath, ['--input-type=module', '--eval', source], {
+    ...options,
+    cwd: dir,
+  })
+  assert.deepEqual(JSON.parse(stdout), {
+    schema: 1,
+    status: 'available',
+    state: 'clean',
+    resources: 1,
+  })
+}
+
 test('a clean offline consumer runs the packaged CLI, regression, dashboard and guide', async (t) => {
   // Expand Windows short paths before checking paths returned by child processes.
   const dir = await mkdtemp(join(await realpath(tmpdir()), 'qa consumer '))
@@ -233,6 +257,22 @@ test('a clean offline consumer runs the packaged CLI, regression, dashboard and 
   await t.test('the generated binary and both launchers expose the bundled commands', () =>
     checkCommands(dir, installed, version),
   )
+  await t.test('the installed summary shares only the state and restored count', () =>
+    checkAvailableSummary(dir),
+  )
+  await t.test('the public cleanup summary withholds missing proof', async () => {
+    const source = [
+      "import { summarizeCleanup } from 'qa-intelligence/cleanup-summary'",
+      'const journal = { history: () => [], receipt: () => undefined }',
+      "const result = summarizeCleanup(journal, '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e', 1000)",
+      'console.log(JSON.stringify(result))',
+    ].join('\n')
+    const { stdout } = await execute(process.execPath, ['--input-type=module', '--eval', source], {
+      ...options,
+      cwd: dir,
+    })
+    assert.deepEqual(JSON.parse(stdout), { schema: 1, status: 'unavailable' })
+  })
   const server = createServer((_request, response) => {
     response
       .writeHead(200, { 'Content-Type': 'text/html' })
