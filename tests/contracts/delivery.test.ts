@@ -50,6 +50,13 @@ test('local delivery checks ancestry separately from the worktree and never publ
     ['--confirmar', first, 'extra'],
   ])
     assert.throws(() => delivery(root, args), /Expected --confirmar/)
+  run('switch', '-q', '--detach')
+  commit('detached only')
+  const detached = delivery(root, [])
+  assert.equal(detached.worktrees[0]?.head, run('rev-parse', 'HEAD'))
+  assert.equal(detached.worktrees[0]?.state, 'clean')
+  assert.equal(detached.worktrees[0]?.branch, null)
+  assert.equal(detached.cleanDetached, 1)
   run('switch', '-q', 'develop')
   commit('squashed')
   const merged = run('rev-parse', 'HEAD')

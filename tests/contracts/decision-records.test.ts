@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 
 const read = (path: string) => readFileSync(path, 'utf8').replaceAll('\r', '')
@@ -35,7 +35,8 @@ test('decision records have unique IDs, a lifecycle, a rationale and a discovera
     assert.ok(body.startsWith('# ' + id + ' · '), file)
     assert.match(body, /^Estado · (Proposta|Aceita|Rejeitada|Substituída) · \d{4}-\d{2}-\d{2}$/m)
     for (const section of ['Contexto', 'Decisão', 'Consequências']) {
-      assert.ok(body.includes('\n## ' + section + '\n\n'), file + ' / ' + section)
+      const content = body.split('\n## ' + section + '\n\n')[1]?.split('\n## ')[0]
+      assert.ok(content?.trim(), file + ' / ' + section)
     }
   }
 })

@@ -73,7 +73,7 @@ export function delivery(root: string, args: string[]) {
     .split('\n')
     .filter((ref) => !/^refs\/(?:heads|remotes\/origin)\/(?:main|develop|HEAD) /.test(ref))
   const stash = git(root, 'stash', 'list', '--format=%H').split('\n').filter(Boolean)
-  const attention = trees.filter((tree) => tree.branch || tree.state !== 'clean')
+  const cleanDetached = trees.filter((tree) => !tree.branch && tree.state === 'clean').length
   return {
     build: version() + '+g' + head.slice(0, 12),
     head,
@@ -81,8 +81,8 @@ export function delivery(root: string, args: string[]) {
     confirmed,
     branches,
     stash,
-    worktrees: attention,
-    cleanDetached: trees.length - attention.length,
+    worktrees: trees,
+    cleanDetached,
   }
 }
 
