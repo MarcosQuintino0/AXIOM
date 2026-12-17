@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
+import test from 'node:test'
+
+const read = (path: string) => readFileSync(path, 'utf8').replaceAll('\r', '')
+
+test('package, root lock entry, changelog and displayed cycle identify the same version', () => {
+  const { version } = JSON.parse(read('package.json'))
+  const lock = JSON.parse(read('package-lock.json'))
+  assert.match(version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(dev|rc)\.[1-9]\d*)?$/)
+  assert.equal(lock.version, version)
+  assert.equal(lock.packages[''].version, version)
+  assert.ok(
+    read('CHANGELOG.md')
+      .split('\n')
+      .find((line) => line.startsWith('## '))
+      ?.startsWith('## ' + version + ' · '),
+  )
+  assert.ok(read('README.md').includes('**' + version + '**'))
+})
+
+test('decision records have unique IDs, a lifecycle, a rationale and a discoverable link', () => {
+  const dir = 'docs/arquitetura/decisoes/'
+  const index = read(dir + 'README.md')
+  const files = readdirSync(dir).filter((name) => name.endsWith('.md') && name !== 'README.md')
+  assert.ok(files.includes('0001-integracao.md'))
+  const seen = new Set<string>()
+  for (const file of files) {
+    assert.match(file, /^\d{4}-[a-z0-9-]+\.md$/)
+    const id = file.slice(0, 4)
+    assert.ok(!seen.has(id), 'Duplicate ADR ' + id)
+    seen.add(id)
+    const body = read(dir + file)
+    assert.ok(index.includes('](' + file + ')'), file)
+    assert.ok(body.startsWith('# ' + id + ' · '), file)
+    assert.match(body, /^Estado · (Proposta|Aceita|Rejeitada|Substituída) · \d{4}-\d{2}-\d{2}$/m)
+    for (const section of ['Contexto', 'Decisão', 'Consequências']) {
+      assert.ok(body.includes('\n## ' + section + '\n\n'), file + ' / ' + section)
+    }
+  }
+})

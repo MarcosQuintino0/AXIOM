@@ -8,7 +8,7 @@ Para cadastrar um produto e consultar referências por tarefa, comece pelo [pilo
 
 [Painel de qualidade](docs/engenharia/observatorio.md) · Execute `npm run dashboard` e abra `artifacts/dashboard/index.html` para consultar as skills, a evolução, o mapa e as verificações locais.
 
-**V0.0.1** na main · [Ciclo de investigação](docs/plataforma.md) · [Equipe e central de qualidade](docs/equipe.md)
+**0.1.0-dev.1** em desenvolvimento · [Versões](docs/governanca/versionamento.md) · [Decisões de arquitetura](docs/arquitetura/decisoes/README.md) · [Ciclo de investigação](docs/plataforma.md) · [Equipe e central de qualidade](docs/equipe.md)
 
 O QA Intelligence investiga defeitos funcionais e regressões em aplicações locais autorizadas. A partir de um chamado, de uma alteração ou de exploração aberta, a IA do cliente propõe hipóteses e escolhe os testes. Node e Playwright executam os passos e guardam as evidências para revisão.
 

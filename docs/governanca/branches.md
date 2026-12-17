@@ -20,14 +20,42 @@ Use o push após selecionar e confirmar os arquivos da tarefa. Se a base avança
 
 Para trazer uma alteração já publicada em main, use uma branch de sincronização iniciada na develop, incorpore a main e abra PR para develop. Se ambas as árvores já forem idênticas, não há conteúdo a integrar. Confira o estado real de cada sessão antes de limpar uma branch integrada. Preserve trabalho não publicado e qualquer branch alheia.
 
+## Autonomia sem perder trabalho
+
+| Destino do envio | Quem autoriza |
+| --- | --- |
+| Branch temporária própria em `MarcosQuintino0/QA-inteligence` | O agente faz commit e push do trabalho solicitado sem pedir permissão. Confira `git remote get-url --push --all origin` antes do envio. |
+| Integração em develop | O agente conclui o PR revisado e aprovado pelos controles. |
+| Main, tag, release, histórico reescrito ou administração | Aplique os limites de [AGENTS.md](../../AGENTS.md). |
+| Outro projeto, inclusive fork, laboratório ou suíte de cliente | Autorização explícita para a operação, o repositório e a branch. Permitir commit não autoriza push. Durante uma investigação, os fontes do produto continuam somente leitura. |
+
+Faça commits pequenos por resultado verificável. Prefira um título como `fix: impedir a reutilização de uma tentativa`. Envie o primeiro conjunto coerente e abra o PR em rascunho. Antes de uma pausa ou troca de responsável, envie o progresso seguro e registre o teste pendente e o próximo passo no mesmo PR. Se não puder enviar, indique o motivo e a pasta local ao proprietário. Não envie acervos, dados privados ou evidências brutas. Use o PR como registro único da entrega.
+
 ## Fechamento dos worktrees
 
 O trabalho concluído deve poder ser usado a partir de um checkout novo de `origin/develop`. Um diretório local, um push ou um PR aberto não comprovam a entrega.
 
-1. Antes de iniciar, confira `git worktree list --porcelain`, o estado de cada checkout envolvido, as branches remotas e os PRs em andamento. Use uma branch curta a partir da base atual. Evite começar uma segunda implementação quando o trabalho já existe em outra pasta.
+1. Após atualizar as referências, rode `npm run entrega`. Antes de iniciar, confira `git worktree list --porcelain`, o estado de cada checkout envolvido, as branches remotas e os PRs em andamento. Use uma branch curta a partir da base atual. Evite começar uma segunda implementação quando o trabalho já existe em outra pasta.
 2. Se uma capacidade depender de outra branch, registre a dependência no PR. Integre a base primeiro e confira o conjunto na develop atualizada. Para a base de conhecimento, exercite o cadastro de uma fonte sintética, a consulta e a invalidação de uma revisão antiga.
 3. Ao concluir, informe o PR, o SHA integrado e as verificações. Em caso de bloqueio, identifique a branch, o caminho, o que ficou fora da develop e o próximo passo. Não deixe uma entrega pendente apenas na memória da sessão.
 4. Depois do merge, verifique a revisão exata do PR e o commit alcançável pelo destino. Com squash os identificadores diferem. Antes de limpar uma branch autorizada, confira também se ela avançou e se há arquivos locais, trabalho de outro agente ou material de QA a preservar. Mantenha `main` e `develop`. A limpeza de branches integradas não autoriza descartar trabalho sem integração.
+
+### Conferência de entrega
+
+Execute na raiz do checkout. O primeiro comando de consulta funciona sem rede depois do fetch. Para confirmar, substitua o parâmetro pelo SHA completo de `mergeCommit.oid` retornado pelo GitHub para o PR integrado.
+
+```sh
+git fetch origin main develop
+npm run --silent entrega
+gh pr view NUMERO --json state,headRefOid,baseRefName,mergeCommit
+npm run --silent entrega -- --confirmar SHA_DO_MERGE
+```
+
+Confira no GitHub `MERGED`, o destino `develop` e a igualdade entre `headRefOid` e o SHA revisado. O comando local confere apenas se o commit indicado pertence ao histórico de `origin/develop`. Uma referência antiga pode enganar. Se o fetch falhar, mantenha a entrega pendente. Em squash, use o commit de integração. Uma reversão posterior requer verificar também o conteúdo atual.
+
+O inventário usa as referências deste clone. Mostra as branches locais e remotas de trabalho, os SHAs de stash e as pastas com branch, mudanças ou acesso indisponível. Agrupa pastas limpas com HEAD destacado em `cleanDetached`. Para conferir commits soltos, use `git worktree list --porcelain`. A lista não lê arquivos ignorados nem outros clones. Mantenha os caminhos locais fora do PR.
+
+Uma branch listada pode já ter sido integrada. Confirme o PR e o estado da pasta novamente antes de limpar. Preserve alterações posteriores, verifique o SHA atual no remoto e encerre apenas as referências próprias da tarefa. Em dúvida, identifique a pendência. Uma tarefa paralela de outra pessoa não bloqueia a entrega atual.
 
 ## Conhecimento compartilhado
 

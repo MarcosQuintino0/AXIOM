@@ -1,0 +1,40 @@
+# Decisões de arquitetura (ADRs)
+
+Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes de propor outra solução, procure a decisão vigente.
+
+| Registro | Pergunta |
+| --- | --- |
+| [0001 · Integração pelo agente](0001-integracao.md) | Quem pode integrar e publicar? |
+| [0002 · Entrega verificável](0002-entrega.md) | Como saber se o trabalho saiu do worktree? |
+| [0003 · Identidade de uma entrega](0003-versoes.md) | Como separar código em desenvolvimento e versão publicada? |
+| [0004 · Memória por produto](0004-conhecimento.md) | Onde guardar uma regra e como reutilizá-la? |
+
+## Quando escrever
+
+Registre uma decisão que muda limites entre módulos, contrato público, persistência, autorização, publicação ou um padrão compartilhado difícil de reverter. Por exemplo, trocar a origem das regras de negócio merece ADR. Corrigir uma mensagem, adicionar um caso de teste ou seguir um padrão existente cabe no PR. Uma hipótese em avaliação continua em [experimentos](../../governanca/experimentos.md).
+
+## Como escrever sem abrir outra fila de revisão
+
+1. Use o próximo número livre no diretório, com quatro dígitos, e um nome curto em minúsculas. Antes do merge, confira colisões e renumere somente o registro ainda em revisão.
+2. Copie o modelo abaixo para o novo arquivo, inclua o link na tabela e cite-o no PR da mudança. O mesmo revisor confere o código e a decisão. O merge torna efetivo o estado proposto no diff.
+3. Para trocar uma decisão aceita, escreva outra. Marque a anterior como `Substituída` e ligue as duas nas duas direções. Preserve o motivo original. Estados válidos são `Proposta`, `Aceita`, `Rejeitada` e `Substituída`. A data identifica a decisão. Acompanhe as revisões pelo Git.
+
+## Modelo para copiar
+
+```md
+# 0005 · Título da escolha
+
+Estado · Proposta · AAAA-MM-DD
+
+## Contexto
+
+Qual problema apareceu? Que alternativa foi considerada?
+
+## Decisão
+
+O que muda, em quais componentes e por quê?
+
+## Consequências
+
+Qual o benefício, o custo, a evidência de funcionamento e quando rever?
+```
