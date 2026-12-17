@@ -11,6 +11,18 @@ function counts(row: Row, keys: string[]) {
   return keys.every((key) => Number.isSafeInteger(row[key]) && Number(row[key]) >= 0)
 }
 
+function validOmissions(value: unknown) {
+  const fields = ['criteria', 'impact']
+  if (!isRecord(value) || !counts(value, fields)) return false
+  const subset = value.oversized
+  if (subset === undefined) return true
+  return (
+    isRecord(subset) &&
+    counts(subset, fields) &&
+    fields.every((k) => Number(subset[k]) <= Number(value[k]))
+  )
+}
+
 function text(row: Row, keys: string[]) {
   return keys.every((key) => typeof row[key] === 'string')
 }
@@ -67,7 +79,7 @@ const sections: Record<string, (value: unknown) => boolean> = {
       value,
       (row) => text(row, ['id', 'signature']) && list(row.executed) && Array.isArray(row.skipped),
     ),
-  omitted: (value) => isRecord(value) && counts(value, ['criteria', 'impact']),
+  omitted: validOmissions,
   exploration: (value) =>
     isRecord(value) &&
     text(value, ['id', 'stop']) &&

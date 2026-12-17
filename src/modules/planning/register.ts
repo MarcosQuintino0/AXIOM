@@ -131,5 +131,8 @@ export function seedRisks({ mission, state }: PlanningContext, existing: Risk[])
   return {
     criteria: Math.max(0, criteria.length - 12) + skippedCriteria,
     impact: Math.max(0, impactRisks.length - 16) + skippedImpact,
+    ...(skippedCriteria || skippedImpact
+      ? { oversized: { criteria: skippedCriteria, impact: skippedImpact } }
+      : {}),
   }
 }

@@ -169,6 +169,8 @@ export interface Risk {
 export interface OmittedRisks {
   criteria: number
   impact: number
+  /** Subset of each total omitted because a normalized field exceeded its limit. */
+  oversized?: { criteria: number; impact: number }
 }
 
 /** A product capability in the session's operation catalog. */

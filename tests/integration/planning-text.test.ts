@@ -210,7 +210,11 @@ test('oversized generated risks are skipped and counted as omitted', () => {
     },
   })
   const result = plan(ctx, {})
-  assert.deepEqual(result.omitted, { criteria: 1, impact: 2 })
+  assert.deepEqual(result.omitted, {
+    criteria: 1,
+    impact: 2,
+    oversized: { criteria: 1, impact: 2 },
+  })
   assert.deepEqual(
     present(ctx.state.candidates).map((item) => [item.origin, item.title, item.reason.length]),
     [
@@ -249,4 +253,39 @@ test('a handoff tracks the full reason and turns stale on a change past the old 
   restore()
   assert.deepEqual(await workspace.planList(), current)
   assert.deepEqual(await workspace.planHandoff({ risk: 'R3' }), receipt)
+})
+
+test('a 914-unit reason preserves the final condition on reread', async (t) => {
+  const qa = session(t)
+  const tail = ' Only applies before confirmation.'
+  const reason = sized(914 - tail.length) + tail
+  await qa.plan([risk({ reason })])
+  assert.equal(qa.candidates()?.[0]?.reason, reason)
+})
+
+test('a full input window distinguishes excess length from omitted tail entries', () => {
+  const criteria = Array.from({ length: 13 }, (_, i) => (i === 1 ? sized(401) : 'Criterion ' + i))
+  const ctx = runFixture({
+    mission: { authorized: true, environment: 'lab', ticket: { acceptanceCriteria: criteria } },
+  })
+  const result = plan(ctx, {})
+  assert.deepEqual(result.omitted, {
+    criteria: 2,
+    impact: 0,
+    oversized: { criteria: 1, impact: 0 },
+  })
+  assert.equal(ctx.state.candidates?.length, 11)
+  assert.equal(ctx.state.candidates?.at(-1)?.title, 'Criterion 11')
+})
+
+test('only oversized automatic suggestions explain why manual registration is needed', () => {
+  const ctx = runFixture({
+    mission: {
+      authorized: true,
+      environment: 'lab',
+      ticket: { acceptanceCriteria: [marked(400)] },
+    },
+  })
+  assert.throws(() => plan(ctx, {}), /limite de texto/)
+  assert.equal(ctx.state.candidates, undefined)
 })

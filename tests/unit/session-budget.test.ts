@@ -44,7 +44,16 @@ test('invalid session fields fail at load without changing the original evidence
     offeredLeads: [[true]],
     analysis: [{}],
     intelligence: [[]],
-    omitted: [{}],
+    omitted: [
+      {},
+      ...[
+        null,
+        {},
+        { criteria: -1, impact: 0 },
+        { criteria: 2, impact: 0 },
+        { criteria: 0, impact: 2 },
+      ].map((oversized) => ({ criteria: 1, impact: 1, oversized })),
+    ],
     exploration: [{}],
     improvement: [{}],
     closed: [true],
@@ -90,4 +99,15 @@ test('unsafe totals cannot be persisted or returned as an invalid budget', () =>
     /usage/i,
   )
   assert.throws(() => remaining({ mission, state: { ...state, opened: 'invalid' } }), /opened/i)
+})
+test('omission totals with and without a size breakdown remain readable', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'session-omitted-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const file = join(root, 'state.json')
+  const base = stateFixture()
+  const totals = { criteria: 3, impact: 2 }
+  for (const omitted of [totals, { ...totals, oversized: { criteria: 1, impact: 2 } }]) {
+    writeFileSync(file, JSON.stringify({ ...base, omitted }))
+    assert.deepEqual(loadRunState(file, base.missionHash).omitted, omitted)
+  }
 })
