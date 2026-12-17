@@ -1,6 +1,6 @@
 ---
 name: qa-coordenar
-description: Organizar especialistas por risco, restringir contexto e orçamento, consolidar evidências e solicitar revisão independente.
+description: Distribuir riscos e tarefas de QA entre responsáveis, administrar reservas e orçamento, consolidar evidências e solicitar revisão independente.
 ---
 
 Na [autoria de API](../qa-automatizar-api/SKILL.md), use o [diário específico](../../docs/automacao-api-fluxo.md) para conciliar análises, controlar devoluções e registrar tentativas. Não encaminhe uma spec permanente ao executor investigativo. Guarde o gabarito fora dos contextos de todos os autores.

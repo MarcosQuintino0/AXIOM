@@ -16,6 +16,8 @@ Atue no QA Intelligence. Consulte [as permissões do projeto](../../AGENTS.md). 
 3. Relacione o diagnóstico ao arquivo, à regra e à [referência de engenharia](../../docs/engenharia/qualidade.md). Verifique se a alteração elevou a dívida ou enfraqueceu o teste. Uma redução em outra função não compensa esse aumento.
 4. Liste bloqueios com a primeira evidência útil e a ação mínima para verificar a correção. Identifique alertas que precisam de justificativa e informações sem efeito na decisão. Ao encontrar resultados divergentes, indique o ambiente e a revisão de cada um.
 
+Consulte `artifacts/engineering/policy.json` e o `impact.json` do mesmo job quando existirem. Esses relatórios locais ficam fora do Git. Para uma execução concluída na CI, use `npm run engineering -- ci` com o identificador da execução e a tentativa, se houver acesso de leitura ao GitHub. Sem registro ou acesso, mantenha a verificação pendente em vez de inferir o resultado. Este diagnóstico cobre os controles do QA Intelligence. Suítes de um produto, mapas de cobertura e pareceres da base de conhecimento são evidências da investigação e não aprovam nem bloqueiam a integração da ferramenta.
+
 ## Entrega
 
 Informe os controles obrigatórios atendidos e os pendentes. Uma falha obrigatória bloqueia a integração. Se faltarem evidências obrigatórias, mantenha a decisão pendente. Uma aprovação técnica ainda exige a revisão e as autorizações aplicáveis. Não efetue o merge nem reduza limites para aprovar uma entrega.

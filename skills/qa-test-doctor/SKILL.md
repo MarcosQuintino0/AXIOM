@@ -26,4 +26,12 @@ Para uma suíte gerada, use `qa automation contrast plano.json` e confronte os d
 
 Se a comparação não foi alcançada, consulte a [etapa da interrupção](../../docs/automacao-diagnostico.md#localizar-uma-interrupção-no-playwright). Não classifique uma falha de preparo, visibilidade ou leitura como detecção de defeito. Preserve o contraste como inconclusivo quando faltar a prova.
 
+## Leituras, escrita e alcance do parecer
+
+Leia a spec, a lista de tentativas, os relatórios do executor das duas versões e os recibos de dados. O catálogo e a base do produto exigem adesão explícita do operador, com fonte e recorte autorizados na mesma entrega, e nunca entram em avaliação cega. Sem essa concessão, avalie só a regra fornecida e deixe o vínculo pendente. Grave apenas o diagnóstico na área de QA. O parecer mede eficácia. Ele não aprova a regra, não registra cobertura e não edita o catálogo. Recomende ao responsável pelo mapa manter, rejeitar ou rever o vínculo.
+
+Ligue a conclusão à camada observada. Na API, diferencie a resposta da releitura da mesma entidade e campo. Na tela, confira o estado do elemento relevante no ponto da interação previsto pela regra. Um contraste em uma camada não comprova a outra.
+
+Cada lado do contraste parte do mesmo estado inicial verificado. Resíduo, recibo `pending` ou `failed` e massa compartilhada entre versões deixam a tentativa inconclusiva. Recupere a área pelo [ciclo de dados](../../docs/automacao-api-dados.md#recuperar-e-conferir-o-recibo) ou pela [restauração do laboratório](../../docs/laboratorio.md#2-prepare-e-restaure-os-dados) antes de repetir com nova tentativa.
+
 Para situar a primeira divergência de uma falha já observada, use [qa-forensics](../qa-forensics/SKILL.md). Para investigar um defeito funcional desconhecido, use [qa-investigar](../qa-investigar/SKILL.md).

@@ -4,6 +4,7 @@ Para cada EXP-NNNN, registre versões, pares concluídos, metas, defeitos distin
 
 O diretório é específico das avaliações. A pasta results de uma execução local continua ignorada.
 
+- [17/12/2026 · Planejamento e coordenação na escolha de uma skill](coordenacao-20261217.md)
 - [17/12/2026 · Suíte completa em Linux e Windows](engenharia-suite-20261217.md)
 - [17/12/2026 · Série e dois processos na amostra de engenharia](engenharia-20261217.md)
 - [16/12/2026 · Perguntas, persistência e conferência independente do plano](automacao-20261216-24.md)

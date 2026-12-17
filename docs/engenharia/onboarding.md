@@ -7,6 +7,9 @@ a `npm run knowledge`. O comando de sessão `qa knowledge` tem outro contrato.
 O fluxo continua disponível para lotes JSON preparados à mão. O piloto
 também aceita arquivos de texto revisados, sem exigir um JSON por trecho.
 
+Antes de cadastrar fontes, confira os [limites de informação](limites-informacao.md).
+Mantenha documentos restritos fora da coleção e do índice funcional.
+
 ## Primeiro exercício
 
 Crie uma pasta privada de QA separada dos repositórios dos produtos.
