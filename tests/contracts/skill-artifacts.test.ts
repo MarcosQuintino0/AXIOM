@@ -114,3 +114,12 @@ test('a passed quality decision requires actual evidence even without outstandin
   assert.equal(validate({ ...decision, evidence: [] }), false)
   assert.equal(validate({ ...decision, evidence: ['CI run 42 passed'] }), true)
 })
+
+test('review output uses a bare finding identifier and textual reproduction', () => {
+  const validate = validator('qa-revisar', 'output')
+  const { output } = behavior('qa-revisar')
+  for (const finding of ['F1', 'F12', 'F1024']) assert.ok(validate({ ...output, finding }))
+  for (const finding of ['F1: description', 'F1 ', ' F1', 'F0', 'F01', 'F1\n', 'F1/F2'])
+    assert.equal(validate({ ...output, finding }), false, finding)
+  assert.equal(validate({ ...output, reproduction: { session: 'other' } }), false)
+})
