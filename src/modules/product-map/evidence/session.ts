@@ -12,7 +12,7 @@ import {
 import { readOnlySession } from '../../evidence-trace/session.js'
 import { sameDelivery } from '../engine/delivery.js'
 import { parseDelivery } from '../validation.js'
-import { hasBehavioralComparison, hasComparisonProof } from './comparison.js'
+import { hasBehavioralComparison, hasComparisonProof, observedLayer } from './comparison.js'
 
 /** A reviewed binding points to an exact numbered assertion in the session ledger. */
 export interface SessionAssertionReference {
@@ -149,10 +149,7 @@ interface Inspection {
   criteria: readonly Criterion[] | undefined
 }
 
-function inspectAssertion(
-  { ctx, delivery, bindings, getEvidence, criteria }: Inspection,
-  ref: SessionAssertionReference,
-): InspectedAssertion | undefined {
+function matchBinding({ ctx, bindings, criteria }: Inspection, ref: SessionAssertionReference) {
   const binding = byId(bindings, ref.binding)
   check(binding?.kind === 'automated', 'Expected a registered automated session binding')
   if (binding.sessionStep !== ref.step) return undefined
@@ -160,12 +157,24 @@ function inspectAssertion(
   const selected = ledger && selectedLink(ledger, ref)
   if (!selected) return undefined
   const { link, rule } = selected
-  if (criteria && byId(criteria, binding.criterion)?.expected.trim() !== rule.statement.trim())
-    return undefined
+  const criterion = criteria && byId(criteria, binding.criterion)
+  if (criteria && criterion?.expected.trim() !== rule.statement.trim()) return undefined
+  return { link, criterion, binding }
+}
+
+function inspectAssertion(
+  inspection: Inspection,
+  ref: SessionAssertionReference,
+): InspectedAssertion | undefined {
+  const match = matchBinding(inspection, ref)
+  if (!match) return undefined
+  const { link, criterion, binding } = match
+  const { ctx, delivery, getEvidence } = inspection
   const run = byId(ctx.state.runs, link.run)
   check(run, 'Unknown experiment in session link')
   validateReceipt(run, ref, binding)
   const evidence = getEvidence(link.run)
+  if (criterion && observedLayer(evidence.plan, ref.step) !== criterion.layer) return undefined
   const creditable = hasBehavioralComparison(evidence.plan, evidence.result, ref.step)
   const outcome = creditable ? checkedOutcome(link, ref.step, evidence) : undefined
   return {
