@@ -1,6 +1,6 @@
-# EXP-0002 · Limite e categoria no mesmo plano
+# EXP-0004 · Limite e categoria no mesmo plano
 
-[Hipótese congelada](../experiments/EXP-0002.md) · [Resultado anterior](cenarios-1.md) · [Instruções da ferramenta](../../docs/engenharia/cenarios.md)
+[Hipótese congelada](../experiments/EXP-0004.md) · [Resultado anterior](cenarios-1.md) · [Instruções da ferramenta](../../docs/engenharia/cenarios.md)
 
 Em 14/12/2026 reservamos ensino, cooperativa e hospedagem. Cada grupo recebeu 72 textos curtos por produto, inclusive versões antigas e materiais não normativos. Usamos 12 sessões novas de GPT-6.2 Sol High e duas repetições em ordem alternada. Cada agente escolheu três entre dez entradas de cada operação. O operador reexecutou os planos fechados. Um revisor GPT-6.2 Sol XHigh conferiu as previsões sem rótulos dos métodos.
 
