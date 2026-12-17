@@ -64,7 +64,15 @@
       "npm run build",
       "npm run test:all"
     ],
+    "test:parallel": [
+      "npm run build",
+      "npm run engineering -- arm 2"
+    ],
+    "engineering": [
+      "tsx scripts/engineering/feedback.ts"
+    ],
     "test:all": [
+      "scripts/engineering/launch.ts",
       "--test",
       "tests/**/*.test.ts"
     ],

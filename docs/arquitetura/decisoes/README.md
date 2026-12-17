@@ -10,6 +10,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0004 · Memória por produto](0004-conhecimento.md) | Onde guardar uma regra e como reutilizá-la? |
 | [0005 · Worktrees temporários](0005-worktrees.md) | Quando remover a pasta de trabalho? |
 | [0006 · Aprendizados e testes](0006-aprendizados.md) | Como reaproveitar evidências e conferir ganhos de tempo? |
+| [0007 · Execução em paralelo](0007-paralelismo.md) | Como distribuir o trabalho preservando a suíte integral? |
 
 ## Quando escrever
 
@@ -24,7 +25,7 @@ Registre uma decisão que muda limites entre módulos, contrato público, persis
 ## Modelo para copiar
 
 ```md
-# 0007 · Título da escolha
+# 0008 · Título da escolha
 
 Estado · Proposta · AAAA-MM-DD
 

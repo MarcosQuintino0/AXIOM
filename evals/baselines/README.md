@@ -1,5 +1,9 @@
 # Referências
 
+## Suíte completa em 17/12/2026
+
+O segundo estágio do [EXP-0005](../experiments/EXP-0005.md) parte de `9d77c2ddd9432f6a14f0fbc97f2c36f41ded62c6`, 184 arquivos e 1.304 testes por SO. No [PR 30](https://github.com/MarcosQuintino0/QA-inteligence/pull/30) foram 858 s no Linux, 598 s no Windows, 31 s nas skills. O tempo das etapas de suíte foi 712 s com cobertura no Linux e 444 s no Windows. É um histórico para contexto. A comparação direta executa os dois braços na mesma revisão limpa.
+
 ## Engenharia em 17/12/2026
 
 [EXP-0005](../experiments/EXP-0005.md) parte da develop `70c8424b3a13966342f0c5d863ee190e1149e165`, versão 0.1.0-dev.1. Windows, Node 24.11.1, SHA-256 local de package-lock.json `b0366f6b4ac6a919413915e254d6d06de5e870c553a74696292751e4ddb6b374`. Eram 182 arquivos, executor serial. O PR 29 de mesma árvore teve 1.296 testes em cada SO. A cada comparação rodar novamente a referência serial no mesmo SHA da candidata, incluindo os testes novos.

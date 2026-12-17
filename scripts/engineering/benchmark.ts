@@ -6,7 +6,7 @@ import { requireThat as check } from '../../src/core/shared/assertions.js'
 import { analyzeRuns } from '../stability/analysis.js'
 import { git } from './base.js'
 import { measure } from './cases.js'
-import { inventory, lanes } from './test-plan.js'
+import { inventory, suiteLanes } from './test-plan.js'
 
 type Round = Awaited<ReturnType<typeof measure>>
 
@@ -109,7 +109,7 @@ export async function benchmark(
     ...environment(),
     sample,
     workers,
-    groups: lanes(files),
+    groups: suiteLanes(files),
     passed,
     stability,
     metrics,

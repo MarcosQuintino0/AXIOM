@@ -32,6 +32,19 @@ test('local commands separate observation from execution and reject incomplete r
     saved.map((name) => name.split('-')[0]),
     ['lessons', 'lessons', 'impact', 'quick', 'arm', 'pilot', 'all'],
   )
+  const before = process.exitCode
+  try {
+    const failure = async (_: string[], workers: number) => ({
+      workers,
+      ms: 3,
+      cases: new Map([['synthetic', 'disabled' as const]]),
+    })
+    const report = await feedback(['arm', '2'], save, failure)
+    assert.equal(process.exitCode, 1)
+    assert.ok('passed' in report && !report.passed)
+  } finally {
+    process.exitCode = before
+  }
   await assert.rejects(feedback(['ci', 'x', '1']))
   await assert.rejects(feedback(['shadow', 'unexpected']))
   await assert.rejects(feedback(['unknown', '2', '1']))
@@ -42,7 +55,11 @@ test('isolated workers reject empty files, preparation errors, skips, crashes an
   t.after(() => rmSync(folder, { recursive: true, force: true }))
   const files = [
     '',
-    'throw new Error("setup failed")',
+    `import {writeFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
+writeFileSync(join(tmpdir(),'setup-leftover'),'fixture')
+throw new Error("setup failed")`,
     'process.exit(2)',
     'import test from "node:test"; test.skip("skipped",()=>{})',
     'import test from "node:test"; test("parent", async t=>{await t.test("nested",()=>{});await t.test("nested",()=>{})})',
@@ -60,8 +77,15 @@ test('isolated workers reject empty files, preparation errors, skips, crashes an
   const code = `
  import('${new URL('../../scripts/engineering/cases.ts', import.meta.url).href}').then(async ({measure})=>{
  const files=JSON.parse(process.argv[2])
+ const {dirname}=await import('node:path')
+ const root=dirname(files[0])
+ for(const name of ['TMPDIR','TMP','TEMP'])process.env[name]=root
  const slow=files.pop()
  const result=await measure(files,2)
+ const subset=await measure(['tests/unit/api-discovery.test.ts'],2)
+ if(subset.cases.get('Unexpected pilot inventory')!=='failed')throw Error('Accepted a partial pilot')
+ const serial=await measure([files[4]],1)
+ if(serial.cases.size!==3||[...serial.cases.values()].some(value=>value!=='passed'))throw Error('Incomplete serial reference')
  let interrupted=false
  const signal=AbortSignal.timeout(300)
  try{await measure([slow],2,signal)}catch{interrupted=signal.aborted}
@@ -73,6 +97,7 @@ test('isolated workers reject empty files, preparation errors, skips, crashes an
   const raw = execFileSync(process.execPath, ['--import', 'tsx', helper, JSON.stringify(files)], {
     encoding: 'utf8',
     env,
+    stdio: 'pipe',
     timeout: 30000,
   })
   const result = JSON.parse(raw) as { rows: [string, string][]; interrupted: boolean }

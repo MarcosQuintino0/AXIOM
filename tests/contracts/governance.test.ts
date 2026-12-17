@@ -14,6 +14,9 @@ const ok = (workflowName: string, name: string) => ({
 const tests = ok('Qualidade', 'Testes')
 const windows = ok('Qualidade', 'Windows')
 const skills = ok('Contrato das skills', 'Skills')
+const linuxStatic = ok('Qualidade', 'Estática Linux')
+const windowsStatic = ok('Qualidade', 'Estática Windows')
+const required = [tests, windows, skills, linuxStatic, windowsStatic]
 const pr = {
   number: 12,
   url: 'https://github.com/MarcosQuintino0/QA-inteligence/pull/12',
@@ -25,7 +28,7 @@ const pr = {
   mergeable: 'MERGEABLE',
   isDraft: false,
   state: 'OPEN',
-  statusCheckRollup: [tests, windows, skills],
+  statusCheckRollup: required,
 }
 
 function mock(changes: object = {}, comparison = 'ahead', second: object = {}) {
@@ -68,12 +71,33 @@ test('defaults to a dry run and pins the reviewed commit when integrating into d
   ])
 })
 
+test('each platform must provide one complete suite and one independent static check', () => {
+  for (const job of required) {
+    const others = required.filter((item) => item !== job)
+    for (const checks of [
+      others,
+      [...required, job],
+      ...[
+        { status: 'IN_PROGRESS' },
+        { conclusion: 'SKIPPED' },
+        { conclusion: 'CANCELLED' },
+        { conclusion: 'FAILURE' },
+        { workflowName: 'Other' },
+      ].map((change) => [...others, { ...job, ...change }]),
+    ]) {
+      const { run, merges } = mock({ statusCheckRollup: checks })
+      assert.throws(() => integrate(['12', sha, '--integrar'], run))
+      assert.equal(merges.length, 0)
+    }
+  }
+})
+
 test('rejects another source, main, a draft, pending checks or ambiguous validation', () => {
   for (const change of [
     { baseRefName: 'main' },
     { baseRefOid: 'not-a-sha' },
     { isDraft: 'false' },
-    { statusCheckRollup: [tests, windows, skills, { ...skills, name: {} }] },
+    { statusCheckRollup: [...required, { ...skills, name: {} }] },
     { isDraft: true },
     { state: 'CLOSED' },
     { isCrossRepository: true },
@@ -90,7 +114,7 @@ test('rejects another source, main, a draft, pending checks or ambiguous validat
     { statusCheckRollup: [tests] },
     { statusCheckRollup: [tests, windows, { ...skills, status: 'IN_PROGRESS' }] },
     { statusCheckRollup: [{ ...tests, conclusion: 'FAILURE' }, windows, skills] },
-    { statusCheckRollup: [tests, windows, skills, { state: 'PENDING' }] },
+    { statusCheckRollup: [...required, { state: 'PENDING' }] },
   ]) {
     const { run, merges } = mock(change)
     assert.throws(() => integrate(['12', sha, '--integrar'], run))

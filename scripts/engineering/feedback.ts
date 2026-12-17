@@ -9,7 +9,7 @@ import { benchmark } from './benchmark.js'
 import { measure } from './cases.js'
 import { catalog, suggest } from './lessons.js'
 import { telemetry } from './telemetry.js'
-import { graphFor, impact, inventory, lanes } from './test-plan.js'
+import { graphFor, impact, inventory, lanes, suiteLanes } from './test-plan.js'
 
 function save(name: string, report: unknown) {
   const folder = 'artifacts/engineering'
@@ -47,6 +47,7 @@ function shadow(saveReport: typeof save) {
     attempt: process.env.GITHUB_RUN_ATTEMPT ?? null,
     changes,
     groups,
+    scheduling: suiteLanes(files),
     ...plan,
   }
   saveReport('impact', report)
@@ -78,10 +79,14 @@ async function single(
     workers,
     ms: row.ms,
     files,
+    scheduling: suiteLanes(files),
     passed,
     cases: Object.fromEntries(row.cases),
   })
-  if (!passed) process.exitCode = 1
+  if (!passed) {
+    process.exitCode = 1
+    for (const [id, status] of row.cases) if (status !== 'passed') console.error(status, id)
+  }
   return { name, passed, tests: row.cases.size, ms: row.ms }
 }
 

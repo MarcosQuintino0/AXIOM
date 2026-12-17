@@ -6,7 +6,7 @@ import { ESLint } from 'eslint'
 import { isRecord, requireThat } from '../src/core/shared/assertions.js'
 import { targets } from './coverage/report.js'
 import { plan } from './gates/policy.js'
-import { floorChanges, policyErrors } from './gates/protection.js'
+import { executionPaths, floorChanges, policyErrors } from './gates/protection.js'
 
 const floorPath = 'quality/minimum.json'
 const read = (file: string): unknown => JSON.parse(readFileSync(file, 'utf8'))
@@ -96,6 +96,7 @@ const review = git(
   'quality',
   'scripts/gates',
   'scripts/coverage',
+  ...executionPaths,
   'scripts/check-*.ts',
   'scripts/integrar.ts',
   'scripts/quality-gates.ts',

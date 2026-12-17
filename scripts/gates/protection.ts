@@ -9,6 +9,9 @@ interface Configuration {
   lint: Record<string, number>[]
 }
 
+/** Git pathspecs for suite dispatch, worker isolation and experiment inputs. */
+export const executionPaths = ['scripts/engineering', 'scripts/stability']
+
 function names(input: unknown): string[] {
   requireThat(
     Array.isArray(input) && input.every((value: unknown) => typeof value === 'string'),

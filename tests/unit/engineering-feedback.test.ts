@@ -1,14 +1,23 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
 import { benchmark, compare, statistics } from '../../scripts/engineering/benchmark.js'
 import { manifest, measure, pilotMatches } from '../../scripts/engineering/cases.js'
+import { runSuite } from '../../scripts/engineering/launch.js'
 import { catalog, suggest } from '../../scripts/engineering/lessons.js'
+import { withSuiteTemp } from '../../scripts/engineering/suite-temp.js'
 import { telemetry } from '../../scripts/engineering/telemetry.js'
-import { graphFor, impact, inventory, lanes } from '../../scripts/engineering/test-plan.js'
+import {
+  graphFor,
+  impact,
+  inventory,
+  lanes,
+  reviewedFiles,
+  suiteLanes,
+} from '../../scripts/engineering/test-plan.js'
 import type { Verdict } from '../../scripts/stability/analysis.js'
 
 test('lessons are scoped, traceable and cannot leak private or suspended entries', (t) => {
@@ -59,6 +68,40 @@ test('lessons are scoped, traceable and cannot leak private or suspended entries
   }
 })
 
+test('the CI switch preserves the complete serial invocation and rejects subsets', async () => {
+  const args = ['--test', 'tests/**/*.test.ts']
+  const calls: string[][] = []
+  const record = (flags: string[]) => {
+    calls.push(flags)
+  }
+  const parallel = async (parameters: string[]) => {
+    calls.push(parameters)
+    return { passed: true, tests: 2 }
+  }
+  await runSuite(args, undefined, record, parallel)
+  await runSuite(args, '1', record, parallel)
+  await runSuite(args, '2', record, parallel)
+  for (const invalid of [undefined, { passed: false, tests: 2 }, { passed: true, tests: 0 }])
+    await assert.rejects(
+      runSuite(args, '2', record, async () => invalid),
+      /Incomplete/,
+    )
+  await assert.rejects(runSuite(args, '4', record, parallel))
+  await assert.rejects(runSuite(['--test', 'tests/unit/*.test.ts'], '2', record, parallel))
+  await assert.rejects(runSuite([...args, '--test-only'], '1', record, parallel))
+  assert.deepEqual(calls, [
+    ['--test', '--test-concurrency=1', args[1]],
+    ['--test', '--test-concurrency=1', args[1]],
+    ['arm', '2'],
+  ])
+  await assert.rejects(
+    runSuite(args, '2', record, async () => {
+      throw new Error('crashed')
+    }),
+    /crashed/,
+  )
+})
+
 test('the pilot is opt-in and every unknown resource is serial', () => {
   const all = inventory(false)
   const pilot = inventory(true)
@@ -69,6 +112,50 @@ test('the pilot is opt-in and every unknown resource is serial', () => {
   assert.equal(serial.length + parallel.length, all.length + 1)
   assert.throws(() => lanes([]))
   assert.throws(() => lanes(['a', 'a']))
+})
+
+test('the suite owner cleans only its temporary directory and restores the environment', async () => {
+  const prior = tmpdir()
+  let owned = ''
+  await withSuiteTemp(async () => {
+    owned = tmpdir()
+    assert.notEqual(owned, prior)
+    assert.equal(process.env.TMP, owned)
+    writeFileSync(join(owned, 'fixture'), 'sample')
+    await assert.rejects(
+      withSuiteTemp(async () => 0),
+      /Another suite/,
+    )
+  })
+  assert.equal(tmpdir(), prior)
+  assert.equal(existsSync(owned), false)
+  await assert.rejects(
+    withSuiteTemp(async () => {
+      owned = tmpdir()
+      throw new Error('setup')
+    }),
+    /setup/,
+  )
+  assert.equal(existsSync(owned), false)
+  assert.equal(tmpdir(), prior)
+})
+
+test('the scheduler partitions the full inventory once and keeps unknown resources exclusive', () => {
+  const files = inventory(false)
+  const extra = 'tests/unit/never-reviewed.test.ts'
+  const exclusive = [
+    'tests/contracts/consumer-install.test.ts',
+    'tests/integration/parallel-read.test.ts',
+    extra,
+  ]
+  const { parallel, serial } = suiteLanes([...files, extra])
+  for (const path of exclusive) assert.ok(serial.includes(path))
+  for (const prefix of ['browser', 'unit', 'integration', 'contracts'])
+    assert.ok(parallel.some((file) => file.startsWith('tests/' + prefix + '/')))
+  assert.deepEqual([...parallel, ...serial].sort(), [...files, extra].sort())
+  assert.throws(() => suiteLanes([extra, extra]))
+  for (const bad of [null, [], [extra, extra], ['../test.ts'], [1]])
+    assert.throws(() => reviewedFiles(bad))
 })
 
 test('shadow plans cover indirect imports and fall back on incomplete evidence', () => {
