@@ -16,6 +16,8 @@
 
 - O [índice privado experimental de critérios](docs/indice-criterios.md) localiza a origem entre catálogos da mesma entrega e verifica a prova quando o operador consulta.
 
+- A skill de revisão agora descreve os [campos de texto do parecer](evals/results/parecer-20261217.md) exigidos pela ferramenta.
+
 - O [vínculo de risco planejado](docs/risco-planejado.md) permite compartilhar uma referência entre missões assistidas de uma entrega, com prévia e recibo.
 
 - A [consulta por critério](docs/mapa-cobertura.md) reúne a decisão do acervo e a prova de sessão de uma entrega, sem gerar um novo relatório.
