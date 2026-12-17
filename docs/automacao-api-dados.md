@@ -27,7 +27,13 @@ trabalhadores alterarem as mesmas áreas.
 A política escolhe o adaptador, o observador e as versões das rotinas. O plano
 identifica a missão, suíte, trabalhador, caso e tentativa, a área, a evidência
 do estado inicial, a validade da reserva, a janela de estabilização e a ordem de
-dependência dos recursos. A identidade de uma tentativa é única. Para repetir um
+dependência dos recursos. A identidade de uma tentativa é única.
+Na versão 1.4.1, o diário recusa uma segunda reserva da mesma chave gerada por
+`dataAttemptKey`, mesmo em outra área ou após a limpeza. Todos os trabalhadores
+precisam compartilhar o mesmo diário do supervisor. Os identificadores locais
+antigos continuam vinculados à identidade completa do trabalhador. A atualização
+não apaga nem concilia reservas antigas. Antes de reutilizar uma área, confira
+a restauração de todas as reservas pendentes. Para repetir um
 teste, use um identificador novo para a tentativa. Quando a política ou a revisão
 de uma rotina mudar, mantenha a revisão original disponível para recuperar
 reservas existentes.

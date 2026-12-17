@@ -9,7 +9,7 @@ SHA-256 das fontes oficiais embutidas. Cada arquivo também tem seu próprio
 SHA-256. Mantenha os finais de linha LF de `tools/core/` e `tools/manifest.json`
 no checkout.
 
-A versão 1.3.0 do perfil API inclui [gerenciamento de massa](automacao-api-dados.md) e captura. A versão 1.4.0, exclusiva do perfil API, mantém esse ciclo e acrescenta a [fase `runner` da captura](automacao-api-captura.md#como-escrever-uma-spec). `--with-data` instala 1.4.0 ao criar um projeto API. Um manifesto oficial 1.3.0 é reconhecido pelo atualizador com a revisão e os hashes originais.
+A versão 1.3.0 do perfil API inclui [gerenciamento de massa](automacao-api-dados.md) e captura. A versão 1.4.0, exclusiva do perfil API, mantém esse ciclo e acrescenta a [fase `runner` da captura](automacao-api-captura.md#como-escrever-uma-spec). A versão 1.4.1 impede reuso da tentativa canônica entre trabalhadores no mesmo diário. `--with-data` instala 1.4.1 ao criar um projeto API. O atualizador reconhece os manifestos oficiais 1.3.0 e 1.4.0 com as revisões e os hashes originais.
 
 - `tools/core/` contém os arquivos oficiais. Alterações da equipe no núcleo
   exigem conciliação antes da próxima promoção.
@@ -33,10 +33,10 @@ qa automation tools rehearse --project ./qa-web --plan ./artifacts/web-1.1.json 
 qa automation tools apply --project ./qa-web --plan ./artifacts/web-1.1.json --copy ./artifacts/web-1.1
 ```
 
-Para atualizar uma suíte API com 1.3.0 instalada, use a versão 1.4.0 como destino.
+Para atualizar uma suíte API com 1.3.0 ou 1.4.0 instalada, use a versão 1.4.1 como destino.
 
 ```sh
-qa automation tools preview --project ./qa-api --version 1.4.0 --plan ./artifacts/api-1.4.json
+qa automation tools preview --project ./qa-api --version 1.4.1 --plan ./artifacts/api-1.4.json
 qa automation tools rehearse --project ./qa-api --plan ./artifacts/api-1.4.json --copy ./artifacts/api-1.4
 qa automation tools apply --project ./qa-api --plan ./artifacts/api-1.4.json --copy ./artifacts/api-1.4
 ```

@@ -525,6 +525,19 @@ test('the API data lifecycle ships through rehearsal and rolls back without rewr
   checkFiles(root, local)
 })
 
+test('API 1.4.1 adds canonical attempt isolation without changing 1.4.0', () => {
+  const previous = officialRelease('api', '1.4.0')
+  assert.equal(
+    previous.manifest.revision,
+    'e583411be934720249f1d8ed3d112a8647fc45760f7a033bc81b859108b37ef0',
+  )
+  const current = officialRelease('api', '1.4.1')
+  const journal = 'tools/core/api-data-journal.ts'
+  assert.doesNotMatch(previous.files[journal] ?? '', /reserve_attempt_once/)
+  assert.match(current.files[journal] ?? '', /reserve_attempt_once/)
+  assert.throws(() => officialRelease('playwright', '1.4.1'), /API profile/)
+})
+
 test('API 1.3.0 retains the original manifest and capture model bytes', () => {
   const release = officialRelease('api', '1.3.0')
   // Digests of the original release before the capture model acquired the runner phase.

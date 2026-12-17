@@ -17,7 +17,15 @@ export type OfficialRelease = ReturnType<typeof officialRelease>
 const INITIAL = '1.0.0'
 const FIRST_API_DATA = '1.3.0'
 export const API_RUNNER_CAPTURE_VERSION = '1.4.0'
-const VERSIONS = [INITIAL, '1.1.0', '1.2.0', FIRST_API_DATA, API_RUNNER_CAPTURE_VERSION] as const
+export const API_UNIQUE_ATTEMPT_VERSION = '1.4.1'
+const VERSIONS = [
+  INITIAL,
+  '1.1.0',
+  '1.2.0',
+  FIRST_API_DATA,
+  API_RUNNER_CAPTURE_VERSION,
+  API_UNIQUE_ATTEMPT_VERSION,
+] as const
 export type Version = (typeof VERSIONS)[number]
 
 /** Identify profiles with an embedded and independently installable release. */
@@ -29,13 +37,17 @@ export function isProfile(value: unknown): value is Profile {
 export function parseVersion(value: unknown): Version {
   const version = VERSIONS.find((candidate) => candidate === value)
   if (!version)
-    throw new Error('Unknown toolkit version. Choose 1.0.0, 1.1.0, 1.2.0, 1.3.0 or 1.4.0')
+    throw new Error('Unknown toolkit version. Choose 1.0.0, 1.1.0, 1.2.0, 1.3.0, 1.4.0 or 1.4.1')
   return version
 }
 
 /** Identify releases that ship the API data lifecycle and capture. */
 export function hasApiData(version: Version) {
-  return version === FIRST_API_DATA || version === API_RUNNER_CAPTURE_VERSION
+  return (
+    version === FIRST_API_DATA ||
+    version === API_RUNNER_CAPTURE_VERSION ||
+    version === API_UNIQUE_ATTEMPT_VERSION
+  )
 }
 
 /** Identify releases that ship the report JSON schema. */
@@ -128,7 +140,7 @@ function apiSources(version: Version) {
     // Restore the sole changed line of the 1.3.0 asset. The release contract pins its original bytes.
     capture[CAPTURE_MODEL] = source.replace(current, original)
   }
-  return { ...dataSources(), ...capture }
+  return { ...dataSources(version !== API_UNIQUE_ATTEMPT_VERSION), ...capture }
 }
 
 /** Reconstruct the original bytes and manifest without trusting an installed copy. */
@@ -167,7 +179,7 @@ export function claimedRelease(value: unknown, profile: Profile) {
 export function initialTools(profile: Profile, withData = false): Record<string, string> {
   const { manifest, files } = officialRelease(
     profile,
-    withData ? API_RUNNER_CAPTURE_VERSION : INITIAL,
+    withData ? API_UNIQUE_ATTEMPT_VERSION : INITIAL,
   )
   return { ...files, [MANIFEST]: serialize(manifest) }
 }

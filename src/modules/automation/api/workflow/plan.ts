@@ -1,4 +1,5 @@
 import { requireThat as check } from '../../../../core/shared/assertions.js'
+import { sameReference } from '../../decision/references.js'
 import type { CaseState, Event, Mission, Proposal, Scenario, Workflow } from './model.js'
 import { requireActor, sameKeys } from './state.js'
 
@@ -56,7 +57,8 @@ function checkBasis(state: Workflow, scenario: Scenario, prior?: CaseState) {
   check(normative?.kind === 'approved_rule', 'Automation requires an approved rule basis')
   check(
     !state.mission.sources.some(
-      ({ kind, reference }) => kind !== 'approved_rule' && reference === normative.reference,
+      ({ kind, reference }) =>
+        kind !== 'approved_rule' && sameReference(reference, normative.reference),
     ),
     'An observed or inferred reference cannot serve as the independent rule basis',
   )

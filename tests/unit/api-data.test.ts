@@ -17,6 +17,7 @@ import type {
   ResourceContext,
 } from '../../src/modules/automation/api/data/index.js'
 import {
+  dataAttemptKey,
   observeCleanup,
   openDataJournal,
   prepareData,
@@ -288,6 +289,28 @@ test('refuses removal when the response and observed resource IDs disagree', asy
   assert.equal(attempt.cleanup.reason, 'ambiguous-ownership')
   assert.equal(data.size, 3)
   assert.deepEqual(undone, [])
+})
+
+test('binds a canonical data attempt to one reservation across workers and areas', async (t) => {
+  const { journal, adapter } = await fixture(t)
+  const source = { delivery: 'qa', testRevision: 'v1', caseId: 'stock', run: '["run",0,0]' }
+  const identity = { ...plan.identity, attempt: dataAttemptKey(source) }
+  const first = prepareData(journal, policy, orderOnly({ identity }), adapter)
+  const other = openDataJournal(journal.directory)
+  const competing = orderOnly({ area: 'lane-2', identity: { ...identity, worker: 'worker-2' } })
+  const reserve = () => prepareData(other, policy, competing, adapter)
+  assert.throws(reserve, /attempt was reused/)
+  assert.equal(journal.pending().length, 1)
+  await first.run(async () => 'no write')
+  assert.throws(reserve, /attempt was reused/)
+  const retry = dataAttemptKey({ ...source, run: '["run",0,1]' })
+  const next = prepareData(
+    other,
+    policy,
+    orderOnly({ identity: { ...identity, attempt: retry } }),
+    adapter,
+  )
+  assert.equal((await next.run(async () => 'no write')).cleanup.state, 'no-write')
 })
 
 test('keeps parallel fixture areas independent and records no-write separately', async (t) => {

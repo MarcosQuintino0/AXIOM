@@ -174,7 +174,7 @@ continua a cargo do ciclo de dados.
 
 ## Execução pela linha de comando
 
-Um novo projeto API criado com `--with-data` instala o toolkit 1.4.0 e já inclui o reporter. Ao atualizar uma suíte existente, revise a configuração manualmente e mantenha os demais reporters. Use `['./tools/core/api-capture-reporter.ts', { project: projectIdentity.project, product: projectIdentity.product }]` com `projectIdentity` de `src/support/project-identity.ts`. Preserve o projeto nativo do Playwright separadamente.
+Um novo projeto API criado com `--with-data` instala o toolkit 1.4.1 e já inclui o reporter. Ao atualizar uma suíte existente, revise a configuração manualmente e mantenha os demais reporters. Use `['./tools/core/api-capture-reporter.ts', { project: projectIdentity.project, product: projectIdentity.product }]` com `projectIdentity` de `src/support/project-identity.ts`. Preserve o projeto nativo do Playwright separadamente.
 
 Antes da execução defina `QA_ORGANIZATION`, `QA_ENVIRONMENT`, `QA_TEST_REVISION`, `QA_DELIVERY` (token da entrega) e `QA_RUN` (nome exclusivo da execução). Além de `QA_BASE_URL`, indique em `QA_API_CAPTURE_REPORT` um arquivo novo relativo à suíte, em pasta existente. Sem esse caminho o reporter fica inativo. Não substitua os reporters configurados com `--reporter`.
 

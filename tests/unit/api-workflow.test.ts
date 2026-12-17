@@ -220,6 +220,22 @@ test('rejects missing candidates, duplicate allocations, off-scope operations an
   )
 })
 
+test('distinguishes independent rule anchors from aliases of measured evidence', () => {
+  const input = journal(planner, critic, plan())
+  const alias = './regras/pedidos.md#cancelamento'
+  input.mission.sources = [
+    { id: 'regra', kind: 'approved_rule', reference: 'regras/pedidos.md#cancelamento' },
+    { id: 'observacao', kind: 'measurement', reference: alias },
+  ]
+  assert.throws(() => assessWorkflow(input), /independent rule basis/)
+  input.mission.sources[1] = {
+    id: 'observacao',
+    kind: 'measurement',
+    reference: './regras/pedidos.md#observacao',
+  }
+  assert.doesNotThrow(() => assessWorkflow(input))
+})
+
 test('routes an independent conflict to the owner and applies the ruling at a new revision', () => {
   const otherPlan = { ...planner, candidates: [candidate('a1', 'Estoque final 11')] }
   assert.throws(

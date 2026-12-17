@@ -132,7 +132,7 @@ test('API workflow starts with independent analysis and an empty campaign cannot
   assert.equal(sample.pending.length, 51)
 })
 
-test('--with-data installs the API 1.4.0 lifecycle and runner phase without a CLI dependency', (t) => {
+test('--with-data installs the API 1.4.1 lifecycle and runner phase without a CLI dependency', (t) => {
   const { command, base } = lab(t)
   const workspace = join(base, 'suites')
   command('project', 'init', workspace)
@@ -140,7 +140,7 @@ test('--with-data installs the API 1.4.0 lifecycle and runner phase without a CL
   const cwd = join(workspace, 'notices-api')
   const manifest = JSON.parse(readFileSync(join(cwd, 'tools/manifest.json'), 'utf8'))
   assert.equal(manifest.profile, 'api')
-  assert.equal(manifest.version, '1.4.0')
+  assert.equal(manifest.version, '1.4.1')
   const moduleText = [
     "import assert from 'node:assert/strict'",
     "import * as api from './tools/core/api-data-index.ts'",

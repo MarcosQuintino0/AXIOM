@@ -112,7 +112,7 @@ Sem OpenAPI, use documentação, rotas autorizadas, exemplos e histórico. Para 
 
 ## Autoria e dados
 
-Use o [gerador](automacao-projeto.md) para o que ele representa integralmente. Para sequências, IDs dinâmicos e filas, C escreve TypeScript com Playwright HTTP e [padrões](automacao-padroes.md). `--with-data` instala o núcleo API 1.4.0, com funções de preparação, observação e recuperação em `tools/core/api-data-index.ts` e captura da fase `runner`. Sem `--with-data`, a criação instala a versão inicial. Para atualizar uma suíte API existente, use [prévia, ensaio e promoção](automacao-atualizar.md#prévia-ensaio-e-promoção) com `--version 1.4.0`.
+Use o [gerador](automacao-projeto.md) para o que ele representa integralmente. Para sequências, IDs dinâmicos e filas, C escreve TypeScript com Playwright HTTP e [padrões](automacao-padroes.md). `--with-data` instala o núcleo API 1.4.1, com funções de preparação, observação e recuperação em `tools/core/api-data-index.ts` e captura da fase `runner`. Sem `--with-data`, a criação instala a versão inicial. Para atualizar uma suíte API existente, use [prévia, ensaio e promoção](automacao-atualizar.md#prévia-ensaio-e-promoção) com `--version 1.4.1`.
 
 O adaptador do projeto em `tools/custom/` conhece os recursos reais. Registre perfil em `tools/config/` e diário fora da suíte descartável, com reserva compartilhada por ambiente. Não inclua credenciais nos relatórios. A conexão não concede permissão para alterar a base. Sem rotina revista e propriedade inequívoca, não faça a escrita. Continue os casos permitidos.
 

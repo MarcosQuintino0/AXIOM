@@ -31,6 +31,19 @@ const schema = `
     kind TEXT NOT NULL, timestamp INTEGER NOT NULL, body TEXT NOT NULL
   ) STRICT;
   CREATE INDEX IF NOT EXISTS data_event_reservation ON events(reservation);
+  -- Canonical attempts identify the same execution even when a worker is replaced.
+  CREATE INDEX IF NOT EXISTS canonical_attempt ON reservations(json_extract(identity, '$[1].attempt'));
+  CREATE TRIGGER IF NOT EXISTS reserve_attempt_once BEFORE INSERT ON reservations
+  WHEN length(json_extract(NEW.identity, '$[1].attempt')) = 72
+    AND json_extract(NEW.identity, '$[1].attempt') GLOB 'attempt-*'
+    AND substr(json_extract(NEW.identity, '$[1].attempt'), 9) NOT GLOB '*[^0-9a-f]*'
+    AND EXISTS (
+      SELECT 1 FROM reservations
+      WHERE json_extract(identity, '$[1].attempt') = json_extract(NEW.identity, '$[1].attempt')
+    )
+  BEGIN
+    SELECT RAISE(ABORT, 'Data attempt already reserved');
+  END;
 `
 
 function databaseAt(directory: string, filename: string) {

@@ -6,7 +6,7 @@
 
 - O diário de [automação de API](docs/automacao-api.md#quando-a-revisão-troca-os-dados-do-caso) aponta mudanças de condição entre propostas e revisões do plano para conferência antes da autoria.
 
-- O toolkit API 1.4.0 acrescenta a fase `runner` à captura de autoria direta. `--with-data` instala 1.4.0 em novos projetos API. A [atualização por ensaio](docs/automacao-atualizar.md) reconhece os manifestos oficiais 1.3.0 e permite restaurá-los pela reversão da promoção.
+- O toolkit API 1.4.0 acrescenta a fase `runner` à captura de autoria direta. `--with-data` instala 1.4.1 em novos projetos API. O diário impede duas reservas da mesma tentativa canônica por trabalhadores diferentes. O planejamento rejeita a mesma fonte relativa usada como regra e medição mesmo com caminhos equivalentes. A [atualização por ensaio](docs/automacao-atualizar.md) reconhece os manifestos oficiais 1.3.0 e permite restaurá-los pela reversão da promoção.
 
 - O adaptador SQLite do exemplo de QA verifica a propriedade do pedido antes de iniciar o descarte do item. Duplicidade de referência mantém a limpeza pendente e indica ambiguidade. A confirmação transacional continua obrigatória.
 

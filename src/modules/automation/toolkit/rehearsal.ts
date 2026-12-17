@@ -16,6 +16,7 @@ import { previewProject, revalidate } from './plan.js'
 import type { Profile, Version } from './release.js'
 import {
   API_RUNNER_CAPTURE_VERSION,
+  API_UNIQUE_ATTEMPT_VERSION,
   hasApiData,
   hasReportSchema,
   LINT,
@@ -73,7 +74,8 @@ const SMOKE = [
 function verifyTools(copy: string, profile: Profile, version: Version) {
   const checks = ['lint-config', 'report-attempts', 'report-label-extension']
   if (hasReportSchema(version)) checks.push('report-schema')
-  if (version === API_RUNNER_CAPTURE_VERSION) checks.push('api-capture-runner-phase')
+  if (version === API_RUNNER_CAPTURE_VERSION || version === API_UNIQUE_ATTEMPT_VERSION)
+    checks.push('api-capture-runner-phase')
   const smokeChecks = hasApiData(version) ? [...checks, 'api-data-lifecycle'] : checks
   const check = spawnSync(
     process.execPath,
