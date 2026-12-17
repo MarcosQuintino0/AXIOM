@@ -31,11 +31,10 @@ const reordered: Delivery = {
 
 /** True when a refusal names a missing field instead of an unopened catalog or grant. */
 function refusedField(error: unknown) {
-  return (
-    error instanceof Error &&
-    /specify the delivery organization/i.test(error.message) &&
-    !/catalog|scope|ENOENT/i.test(error.message)
-  )
+  assert.ok(error instanceof Error)
+  assert.match(error.message, /specify the delivery organization/i)
+  assert.doesNotMatch(error.message, /catalog|scope|ENOENT/i)
+  return true
 }
 
 /** One granted lab catalog with a sealed pass, indexed and resolved. */
