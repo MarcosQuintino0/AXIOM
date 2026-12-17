@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- O planejamento preserva justificativas mais longas e sinaliza campos acima do [limite do registro](docs/risco-planejado.md#conferir-o-texto-registrado).
+
 - O planejamento explicita quais resultados a regra permite prever e quando conferir novamente sua aplicação. As orientações distinguem [redação de notas, preparação da versão e publicação](evals/results/limites-20261217.md).
 
 - O [mapa de cobertura](docs/mapa-cobertura.md) verifica a camada em que a sessão observou cada valor. Um teste de API já não comprova a tela por engano.
