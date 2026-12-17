@@ -7,6 +7,8 @@ const repo = 'MarcosQuintino0/QA-inteligence'
 const required = [
   ['Qualidade', 'Testes'],
   ['Qualidade', 'Windows'],
+  ['Qualidade', 'Estática Linux'],
+  ['Qualidade', 'Estática Windows'],
   ['Contrato das skills', 'Skills'],
 ]
 const branch = /^codex\/(feature|improvement|fix|experiment|refactor|docs|release)\/[\w./-]+$/

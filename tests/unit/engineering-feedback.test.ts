@@ -6,6 +6,7 @@ import { test } from 'node:test'
 
 import { benchmark, compare, statistics } from '../../scripts/engineering/benchmark.js'
 import { manifest, measure, pilotMatches } from '../../scripts/engineering/cases.js'
+import { runSuite } from '../../scripts/engineering/launch.js'
 import { catalog, suggest } from '../../scripts/engineering/lessons.js'
 import { withSuiteTemp } from '../../scripts/engineering/suite-temp.js'
 import { telemetry } from '../../scripts/engineering/telemetry.js'
@@ -65,6 +66,40 @@ test('lessons are scoped, traceable and cannot leak private or suspended entries
     )
     assert.throws(() => catalog(root))
   }
+})
+
+test('the CI switch preserves the complete serial invocation and rejects subsets', async () => {
+  const args = ['--test', 'tests/**/*.test.ts']
+  const calls: string[][] = []
+  const record = (flags: string[]) => {
+    calls.push(flags)
+  }
+  const parallel = async (parameters: string[]) => {
+    calls.push(parameters)
+    return { passed: true, tests: 2 }
+  }
+  await runSuite(args, undefined, record, parallel)
+  await runSuite(args, '1', record, parallel)
+  await runSuite(args, '2', record, parallel)
+  for (const invalid of [undefined, { passed: false, tests: 2 }, { passed: true, tests: 0 }])
+    await assert.rejects(
+      runSuite(args, '2', record, async () => invalid),
+      /Incomplete/,
+    )
+  await assert.rejects(runSuite(args, '4', record, parallel))
+  await assert.rejects(runSuite(['--test', 'tests/unit/*.test.ts'], '2', record, parallel))
+  await assert.rejects(runSuite([...args, '--test-only'], '1', record, parallel))
+  assert.deepEqual(calls, [
+    ['--test', '--test-concurrency=1', args[1]],
+    ['--test', '--test-concurrency=1', args[1]],
+    ['arm', '2'],
+  ])
+  await assert.rejects(
+    runSuite(args, '2', record, async () => {
+      throw new Error('crashed')
+    }),
+    /crashed/,
+  )
 })
 
 test('the pilot is opt-in and every unknown resource is serial', () => {

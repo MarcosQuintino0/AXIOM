@@ -18,6 +18,7 @@ A APR-0002 lembra que nove aprovações podiam esconder um décimo critério. O 
 npm run engineering -- quick 2
 npm run engineering -- pilot 2 10
 npm run engineering -- shadow
+npm run test:parallel
 npm run check
 ```
 
@@ -25,7 +26,10 @@ npm run check
 - `pilot 2 10` compara série com dois processos. Descarta o primeiro par dos tempos e o inclui nas verificações de estabilidade. Os dez pares seguintes alternam a ordem. `clean: false` invalida o uso para qualificação. `passed` indica equivalência e aprovação das execuções, inclusive as desativadas como erro. Avalie o ganho e as demais metas à parte.
 - O inventário de referência tem 208 IDs. A assinatura em [cases.ts](../../scripts/engineering/cases.ts) usa SHA-256 do JSON do vetor ordenado das chaves, com caminho relativo, sequência de títulos e ocorrência. Na mudança intencional revise os IDs anteriores e posteriores com o plano, atualize o piloto e a assinatura no mesmo PR. Nunca ajuste o valor só para ficar verde.
 - `shadow` compara o commit em QA_BASE_SHA ao HEAD. A CI registra a sugestão antes da completa nos dois sistemas. Os arquivos em série permanecem incluídos. Para mudanças elegíveis rastreia imports estáticos diretos e transitivos. Alteração compartilhada, exclusão, renomeação, base desconhecida ou grafo incompleto exigem a completa. A análise não identifica toda leitura dinâmica. Um erro no passo opcional invalida a amostra. Nenhuma seleção autoriza pular a CI.
-- `all 2 10` usa o mesmo protocolo com a suíte inteira. Rode apenas em laboratório de engenharia com orçamento. A série respeita a ordem dos arquivos. Na candidata, arquivos desconhecidos, banco, navegador, portas, CLI e integração ficam na fila serial, separada dos processos do piloto. Um processo por arquivo. Não paralelize duas execuções no mesmo checkout.
+- `npm run test:parallel` recompila uma vez e executa a suíte inteira com até dois processos de teste. `npm test` continua disponível em série por padrão. Nunca rode dois comandos contra a mesma distribuição simultaneamente.
+- `all 2 10` compara os dois modos na suíte inteira e exige orçamento de laboratório. O piloto de 16 arquivos e a seleção de impacto permanecem separados. O campo `scheduling` descreve a distribuição dos arquivos, independentemente do campo `groups` da seleção.
+- Cada arquivo roda em um processo isolado. A [lista de arquivos revisados](../../quality/parallel-files.json) autoriza a concorrência, sem definir quais testes executar. Todos os arquivos encontrados entram na rodada. Novos arquivos, instalação do consumidor e disputa por arquivos rodam primeiro, um por vez. Os demais podem usar duas vagas. Para incluir um arquivo verifique diretório temporário exclusivo, porta dinâmica, encerramento de servidores, limpeza de massa e leitura sem recompilação do build compartilhado.
+- Se a execução falhar, preserve o JSON e o primeiro erro. Investigue com o mesmo SHA e a mesma massa. Uma repetição verde não apaga o resultado original. No Windows confirme que `bash --version` funciona. Se o atalho do WSL falhar por falta de Bash, priorize o diretório bin do Git apenas no processo de validação.
 
 ## 3. Como auditar?
 

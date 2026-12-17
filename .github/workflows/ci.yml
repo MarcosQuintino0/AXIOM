@@ -9,6 +9,43 @@ concurrency:
   group: testes-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
+  static:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            job: Estática Linux
+          - os: windows-latest
+            job: Estática Windows
+    name: ${{ matrix.job }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Verify required profiles independently of npm script wiring
+        run: node --import tsx scripts/check-protection.ts
+        env:
+          QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      - run: npm run quality
+        env:
+          QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      - name: Preserve static reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: static-${{ runner.os }}
+          path: artifacts/engineering/
+          if-no-files-found: error
+          retention-days: 30
   test:
     strategy:
       fail-fast: false
@@ -38,9 +75,6 @@ jobs:
       - name: Record test impact before the full run
         continue-on-error: true
         run: npm run engineering -- shadow
-        env:
-          QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      - run: npm run quality
         env:
           QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
       - name: Install Chromium with Linux libraries
