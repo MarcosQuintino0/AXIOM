@@ -26,7 +26,8 @@ function completeReview(binding: Binding): boolean {
   return binding.status === 'reviewed' && hasText(binding.reviewer) && hasText(binding.assertion)
 }
 
-function executionOf(states: readonly Execution[]): Execution {
+/** Keep conflicting conclusive results unstable, and prefer a checked result to a missing one. */
+export function executionOf(states: readonly Execution[]): Execution {
   if (states.includes('unstable')) return 'unstable'
   if (states.includes('failed')) return states.includes('passed') ? 'unstable' : 'failed'
   if (states.includes('passed')) return 'passed'

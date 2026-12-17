@@ -181,6 +181,10 @@ export function validateLinks(input: ProductInput): ProductInput {
   return { ...input, observations: [...results.values()] }
 }
 
+/** Closed top-level vocabulary of a reviewed map, including import instructions. */
+export const catalogFields =
+  'schema delivery criteria bindings observations knowledge sessions inventory'
+
 /** Parse a reviewed catalog, with optional import instructions handled by the caller. */
 export function parseCatalog(raw: RecordData): ProductInput {
   check(raw.schema === 1, 'Expected product map schema 1')

@@ -72,3 +72,44 @@ Para importar uma [missão de QA](cobertura.md) na mesma raiz, inclua `sessions`
 Copie os hashes dos artefatos registrados e fixe no vínculo o hash do plano como `testRevision` e o passo exato como `sessionStep`. Use como expectativa o enunciado revisado da regra no mapa de missão. Uma referência a outra regra ou outro passo não sustenta o vínculo. Para histórico, a sessão pode indicar a própria `delivery` anterior do mesmo produto. Sem ela, o importador exige igualdade com a entrega atual. Os resultados atuais e históricos de cada tentativa são distintos. Reserve os vínculos com `sessionStep` para observações da missão. Para a mesma regra com resultados externos, use outro vínculo.
 
 A ponte relê o plano e o resultado em modo de leitura. Referência ausente, tentativa de salvar uma ação sem resultado ou valor esperado capturado da aplicação impedem o crédito. Procurar texto vazio em uma string também não comprova comportamento. A busca por um elemento vazio é válida para uma captura de lista ou uma leitura de tela com `texts`. Para confirmar uma execução de `texts`, o resultado registrado deve ser uma lista de textos. Esta ponte é conservadora e exige esperado literal. Um erro técnico de execução deixa a prova inconclusiva, inclusive quando a falha ocorre depois do passo, conforme o mapa de missão. Interrupção de uma comparação válida permanece inconclusiva. Hash adulterado interrompe a geração. Missões cegas não alimentam o mapa. Os [testes de missão](../tests/integration/product-map-evidence-session.test.ts) e os [testes de pareceres](../tests/integration/product-map-evidence-knowledge.test.ts) mostram os dois fluxos.
+
+## Consultar um critério
+
+Opcional. Use quando um plano, uma investigação ou uma revisão precisar saber se um critério já tem automação revisada e prova atual na entrega. A consulta só lê. Ela não gera relatório, não grava arquivos e não substitui a investigação. Três fontes respondem perguntas diferentes:
+
+| Fonte | Responde | Não responde |
+| --- | --- | --- |
+| Contexto da base (`knowledge context`) | Qual regra, exceção ou conflito se aplica e com que parecer | Se algum teste a verificou |
+| Mapa de cobertura (`product-map criterion`) | Se o critério tem comparação automatizada revisada e o resultado atual dessa comparação | Se a regra está correta ou se há defeito |
+| [Mapa de missão](cobertura.md) | O que esta investigação observou, com controles e alternativas | Cobertura da suíte ou de outras entregas |
+
+```sh
+node src/cli.mjs --root C:/qa product-map criterion catalogo.json pedido.json web=C:/apps/web
+```
+
+O catálogo inteiro deve ser válido, inclusive identificadores e referências de outras sessões. O pedido é fechado. Campos extras invalidam a consulta.
+
+```json
+{
+  "schema": 1,
+  "blind": false,
+  "delivery": { "organization": "acme", "product": "loja", "version": "2.4.0", "environment": "lab", "profile": "padrao", "components": { "web": "a1b2c3d", "api": "e4f5a6b" } },
+  "criterion": "PED-TOTAL-01",
+  "revision": "r2",
+  "scopeFile": "conhecimento/scope.json"
+}
+```
+
+**Permissões.** O operador concede explicitamente o catálogo revisado, as pastas de sessão que ele referencia e cada apelido de raiz externa na própria chamada. `scopeFile` precisa ser idêntico a `knowledge.scopeFile` do catálogo, e o escopo precisa declarar `blind: false`, `asOf` e as fontes. O pedido não concede pastas nem amplia o recorte. A declaração de missão assistida é do operador. Quem administra avaliações cegas deve impedir o acesso físico à base e não fornecer o pedido.
+
+**Recusas.** A CLI responde com o erro usual quando o pedido é inválido, `blind` não é `false`, a entrega difere em qualquer campo (inclusive componentes, perfil e ambiente), a revisão difere da registrada para um critério visível, o catálogo não tem `knowledge` ou `scopeFile` não coincide.
+
+**Indisponível.** Critério ausente, sem referência em `knowledge` ou com regra fora da visão autorizada produz exatamente `{"schema":1,"status":"unavailable"}`. A resposta não repete o critério. Trate como desconhecido, nunca como aprovação.
+
+**Encontrado.** A resposta traz `delivery`, `criterion`, `revision`, `layer`, `authority`, `knowledge` com `item`, `decision`, `digest`, `asOf` e a revisão numérica da visão em `revision`, além de `covered`, `execution` e `proofs`. Não há texto bruto, caminhos nem revisores.
+
+- `covered` e `execution` consideram apenas vínculos automatizados `reviewed` com `sessionStep`, na revisão vigente do critério, de sessões seladas, com comparação comportamental comprovada, autoridade `approved` e a entrega atual completa. Provas não seladas, históricas ou de outro critério ficam de fora.
+- Cada item de `proofs` informa `binding`, `run` no formato `sessão/execução#passo` e `outcome`. Só entram resultados `passed` ou `failed` conferidos, com observação selada. O campo `inconclusiveAttempts` conta as tentativas inconclusivas dos vínculos elegíveis mesmo quando outra tentativa passou. Uma interrupção técnica pode produzir `execution: "inconclusive"`. Ela não entra em `proofs` e por si só não concede cobertura nesta consulta. O mapa completo mede a existência de uma comparação revisada separadamente da execução.
+- Sem evidência, a resposta traz `covered: false`, `execution: "not-run"` e `proofs: []`.
+
+Indisponível, autoridade pendente, `inconclusive` e `not-run` nunca equivalem a aprovação. Em avaliação cega, sem catálogo revisado ou sem base configurada, não consulte. Prossiga com as evidências da missão e registre a cobertura como desconhecida. Uma resposta `found` com `failed` é sinal para reprodução, não um defeito confirmado. A conclusão continua sujeita à revisão independente em `qa-revisar`.
