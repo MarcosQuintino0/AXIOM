@@ -16,7 +16,9 @@ export function inventory(root: string, grant: KnowledgeScope, catalog: string) 
   return selectProduct(scope, readLocal(root, catalog))
 }
 
-function location(source: CatalogSource) {
+type FileSource = Exclude<CatalogSource, { kind: 'stored' }>
+
+function location(source: FileSource) {
   return source.path + ' · ' + source.component + '@' + source.revision
 }
 
@@ -58,9 +60,8 @@ interface Limits {
   bytes: number
   items: number
 }
-function collect(root: string, source: CatalogSource, version: string, limits: Limits) {
+function collect(root: string, source: FileSource, version: string, limits: Limits) {
   const { id, kind, path, validFrom, validTo } = source
-  check(path && kind !== 'stored', 'Expected staged source')
   const content = readInput(root, path, Math.min(256 * 1024, limits.bytes))
   limits.bytes -= Buffer.byteLength(content)
   check(!content.includes('\0'), 'Binary input')

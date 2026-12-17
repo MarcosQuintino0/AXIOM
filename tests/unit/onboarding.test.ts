@@ -75,11 +75,7 @@ test('a narrower mission never opens excluded inputs and blind mode stops before
   const { root, register } = fixture(t)
   register({
     ...product,
-    sources: [
-      manual,
-      { ...lab, path: 'inputs/not-there.txt' },
-      { id: 'past', component: 'db', revision: 'v1', kind: 'stored' },
-    ],
+    sources: [manual, { ...lab, path: 'inputs/not-there.txt' }, { id: 'past', kind: 'stored' }],
   })
   const plan = preview(root, { ...grant, sources: ['manual', 'past', 'unknown'] }, file)
   assert.deepEqual(plan.scope.sources, ['manual', 'past'])
@@ -235,11 +231,12 @@ test('a changed source declaration requires a new synchronization before task us
     { kind: 'ticket' },
     { validFrom: '2026-12-01' },
     { validTo: '2026-12-20' },
-    { kind: 'stored', path: undefined },
   ]) {
     register({ ...product, sources: [{ ...manual, ...edits }, lab] })
     assert.throws(() => readCollection(root, grant, file), /Catalog differs/)
   }
+  register({ ...product, sources: [{ id: manual.id, kind: 'stored' }, lab] })
+  assert.throws(() => readCollection(root, grant, file), /Catalog differs/)
   register({
     ...product,
     sources: [
@@ -266,7 +263,7 @@ test('manually curated records stay intact even outside the requested validity w
   ingestKnowledge(root, grant, { items: [row] })
   assert.equal(propose().token, null)
   assert.deepEqual(propose().issues, [{ source: 'manual', reason: 'manual-source' }])
-  register({ ...product, sources: [{ ...manual, kind: 'stored', path: undefined }, lab] })
+  register({ ...product, sources: [{ id: manual.id, kind: 'stored' }, lab] })
   assert.equal(readCollection(root, grant, file).items[0]?.id, 'prior')
   ingestKnowledge(root, grant, { items: [{ ...row, validTo: '2025-12-31' }] })
   register(product)

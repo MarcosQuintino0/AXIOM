@@ -104,8 +104,11 @@ em um arquivo de escopo de QA e passe esse arquivo.
 - Use `rule` para regra aprovada, `document` para documentação,
   `release` para notas, `commit` para histórico Git exportado, `ticket` para
   chamados, `code` para implementação ou contrato, `test` para testes e
-  `evidence` para observações. Use `stored` sem caminho para referenciar
-  uma fonte já mantida pelo fluxo clássico. Pareceres seguem a
+  `evidence` para observações. Para uma fonte manual já mantida pelo fluxo
+  clássico, use apenas `{"id":"manual","kind":"stored"}`. O catálogo rejeita
+  arquivo, componente, revisão e datas nessa referência. Mantenha a origem e a
+  vigência do registro por `sync`. Qualquer mudança exige conferir a revisão
+  do acervo e o digest antes de reutilizar cenários. Pareceres seguem a
   [revisão independente](parecer-conhecimento.md).
 - Cada linha não vazia gera uma citação com arquivo, componente, revisão e
   número de linha. Apenas documentos e regras reconhecem a declaração explícita
@@ -124,7 +127,7 @@ em um arquivo de escopo de QA e passe esse arquivo.
   pelo [fluxo de atualização](conhecimento-produtos.md) antes de reutilizar
   essa base. Nunca deduza remoção ou revogação de uma falha.
 
-A consulta por tarefa interrompe a leitura se uma fonte visível mudou de
+A consulta por tarefa interrompe a leitura se uma fonte de arquivo visível mudou de
 componente, revisão, arquivo, categoria ou vigência no catálogo sem nova
 sincronização. Atualize a revisão declarada ao alterar material. A consulta
 não reabre os arquivos de origem. Uma fonte manual homônima bloqueia a

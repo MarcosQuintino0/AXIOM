@@ -18,16 +18,16 @@ const formats = [
 function source(input: unknown) {
   const row = object(input, ['id', 'component', 'revision', 'kind', 'path', 'validFrom', 'validTo'])
   const { id, component, revision } = row
-  check(
-    identifier(id) && identifier(component) && identifier(revision),
-    'Invalid source or component',
-  )
+  check(identifier(id), 'Invalid source')
   const kind = formats.find((value) => value === row.kind)
   check(kind, 'Invalid source kind')
+  if (kind === 'stored') {
+    check(Object.keys(row).length === 2, 'Stored sources accept only id and kind')
+    return { id, kind } as const
+  }
+  check(identifier(component) && identifier(revision), 'Invalid component or revision')
   const path = safeRelative(row.path)
-  if (kind === 'stored') check(row.path === undefined, 'Stored sources cannot declare files')
-  else
-    check(path && path.startsWith('inputs/') && path === row.path, 'Expected a file under inputs/')
+  check(path && path.startsWith('inputs/') && path === row.path, 'Expected a file under inputs/')
   const validFrom = row.validFrom === undefined ? undefined : day(row.validFrom)
   const validTo = row.validTo === undefined ? undefined : day(row.validTo)
   check(!validFrom || !validTo || validFrom <= validTo, 'Inverted source interval')
@@ -58,6 +58,7 @@ function product(input: unknown) {
   for (const entry of entries) {
     check(!ids.has(entry.id), 'Duplicate catalog source')
     ids.add(entry.id)
+    if (entry.kind === 'stored') continue
     const prior = components.get(entry.component)
     check(!prior || prior === entry.revision, 'Ambiguous component revision')
     components.set(entry.component, entry.revision)
@@ -83,7 +84,7 @@ export function selectProduct(scope: KnowledgeScope, input: unknown) {
     check(!keys.has(key), 'Ambiguous catalog identity')
     keys.add(key)
     for (const entry of row.entries) {
-      if (!entry.path) continue
+      if (entry.kind === 'stored') continue
       const path = entry.path.normalize('NFC').toLowerCase()
       check(!paths.has(path), 'Ambiguous source path')
       paths.add(path)

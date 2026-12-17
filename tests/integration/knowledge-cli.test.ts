@@ -115,15 +115,16 @@ test('the scenario command respects scope and checks the stored digest before pl
   assert.match(success('scenarios', 'model.json'), /five percent/)
   assert.equal(existsSync(join(root, '.qa')), false)
   success('sync', 'input.json')
-  save('catalog.json', {
-    products: [
-      {
-        ...owner,
-        name: 'Shop',
-        sources: [{ id: 'manual', kind: 'stored', component: 'orders', revision: 'r1' }],
-      },
-    ],
-  })
+  const registerStored = (extra: Record<string, string>) =>
+    save('catalog.json', {
+      products: [
+        {
+          ...owner,
+          name: 'Shop',
+          sources: [{ id: 'manual', kind: 'stored', ...extra }],
+        },
+      ],
+    })
   const row = record(JSON.parse(success('view')).items[0])
   const linked = {
     ...model,
@@ -132,6 +133,16 @@ test('the scenario command respects scope and checks the stored digest before pl
     rules: [{ ...model.rules[0], source: item.id, digest: row.digest }],
   }
   save('model.json', linked)
+  for (const extra of [
+    { component: 'orders', revision: 'r4' },
+    { validFrom: '2026-01-01' },
+    { validTo: '2026-01-31' },
+  ] as const) {
+    registerStored(extra)
+    assert.match(invoke('scenarios', 'model.json', 'catalog.json').stderr, /Stored sources/)
+    assert.match(invoke('context', 'catalog.json', 'plan', 'Sales').stderr, /Stored sources/)
+  }
+  registerStored({})
   assert.match(success('scenarios', 'model.json', 'catalog.json'), /Sales commission applies/)
   assert.notEqual(invoke('scenarios', 'model.json').status, 0)
   save('model.json', { ...linked, rules: [{ ...linked.rules[0], digest: 'expired' }] })
