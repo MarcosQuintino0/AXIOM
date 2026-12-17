@@ -2,7 +2,7 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
-- O [índice privado de critérios](docs/indice-criterios.md) localiza a origem entre catálogos da mesma entrega e verifica a prova quando o operador consulta.
+- O [índice privado experimental de critérios](docs/indice-criterios.md) localiza a origem entre catálogos da mesma entrega e verifica a prova quando o operador consulta.
 
 - O [vínculo de risco planejado](docs/risco-planejado.md) permite compartilhar uma referência entre missões assistidas de uma entrega, com prévia e recibo.
 

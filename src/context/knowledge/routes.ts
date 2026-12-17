@@ -47,7 +47,8 @@ interface SealedRoutes {
 
 const maxCatalogs = 64
 const maxCatalogReferences = 50_000
-const maxReferences = 200_000
+/** Bound a complete generation, including all authorized catalogs. */
+export const maxReferences = 200_000
 const table = 'routes'
 const payloadFields = [
   'schema',
@@ -333,8 +334,7 @@ export function recoverRouteStore(root: string, scope: KnowledgeScope) {
     'Route recovery requires an existing product store',
   )
   const verified = withStore(root, grant, true, (store) => {
-    const head = latest(store, grant.version)
-    check(head && head.asOf <= grant.asOf, 'Expected a current knowledge revision')
+    check(latest(store, grant.version), 'Version not found after opening the product store')
     return store.db.prepare('PRAGMA quick_check(1)').get()?.quick_check === 'ok'
   })
   check(verified, 'Knowledge store consistency check failed')

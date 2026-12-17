@@ -50,6 +50,15 @@ function parseManifest(value: unknown, expected: RoutingAccess): RoutingManifest
   check(raw.blind === false, 'Blind or unspecified manifests cannot use the routing index')
   const access = choice(raw.access, ['rebuild', 'read', 'recover'])
   check(access === expected, 'Routing manifest access does not grant this command')
+  if (access === 'recover') {
+    check(raw.catalogs === undefined, 'Recovery is scoped to the product store, omit catalogs')
+    return {
+      access,
+      scopeFile: label(raw.scopeFile),
+      delivery: parseDelivery(raw.delivery),
+      catalogs: [],
+    }
+  }
   check(
     Array.isArray(raw.catalogs) && raw.catalogs.length >= 1,
     'Expected 1 to 64 routing catalogs',

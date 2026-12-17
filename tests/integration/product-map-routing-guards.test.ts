@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { rmSync, writeFileSync } from 'node:fs'
+import { existsSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 
@@ -42,11 +42,6 @@ async function indexedWorkspace(t: TestContext) {
   const resolved = await routing.lookup({ catalog: 'alpha' })
   assert.equal(resolved.status, 'resolved')
   return { routing, indexed, resolved }
-}
-
-/** An error raised before any declared catalog file was opened. */
-function beforeReading(error: unknown) {
-  return !(error instanceof Error && 'code' in error && error.code === 'ENOENT')
 }
 
 test('a changed catalog or a narrowed declaration requires a refresh until the original inputs return', async (t) => {
@@ -154,15 +149,20 @@ test('blind or wrongly scoped operators are refused before catalogs are read and
 
   routing.manifest('blind-rebuild.json', 'rebuild', absent, { blind: true })
   routing.manifest('blind-read.json', 'read', absent, { blind: true })
-  await assert.rejects(routing.rebuild('blind-rebuild.json'), beforeReading)
-  await assert.rejects(routing.lookup({ catalog: 'absent' }, 'blind-read.json'), beforeReading)
-  await assert.rejects(routing.rebuild('read.json'))
-  await assert.rejects(routing.lookup({ catalog: 'alpha', blind: true }))
-  await assert.rejects(routing.lookup({ catalog: 'alpha', blind: undefined }))
+  await assert.rejects(routing.rebuild('blind-rebuild.json'), /Blind or unspecified manifests/)
+  await assert.rejects(
+    routing.lookup({ catalog: 'absent' }, 'blind-read.json'),
+    /Blind or unspecified manifests/,
+  )
+  routing.manifest('permitted.json', 'rebuild', absent)
+  await assert.rejects(routing.rebuild('permitted.json'), /Routing catalog absent is unavailable/)
+  await assert.rejects(routing.rebuild('read.json'), /access/)
+  await assert.rejects(routing.lookup({ catalog: 'alpha', blind: true }), /Blind/)
+  await assert.rejects(routing.lookup({ catalog: 'alpha', blind: undefined }), /Blind/)
 
   save(join(routing.root, 'grant.json'), { ...knowledgeScope, blind: true })
-  await assert.rejects(routing.rebuild())
-  await assert.rejects(routing.lookup({ catalog: 'alpha' }))
+  await assert.rejects(routing.rebuild(), /Blind/)
+  await assert.rejects(routing.lookup({ catalog: 'alpha' }), /Blind/)
   save(join(routing.root, 'grant.json'), knowledgeScope)
 
   assert.deepEqual(storeFiles(routing.root), store)
@@ -233,9 +233,9 @@ test('journal recovery requires a separate grant and preserves the active genera
   const { routing, resolved } = await indexedWorkspace(t)
   const recover = (file: string) => main(routing.root, ['product-map', 'index-recover', file])
   for (const file of ['read.json', 'rebuild.json']) await assert.rejects(recover(file), /access/)
-  routing.manifest('recover.json', 'recover', [alpha, beta], { blind: true })
+  routing.manifest('recover.json', 'recover', [], { blind: true, catalogs: undefined })
   await assert.rejects(recover('recover.json'), /Blind/)
-  routing.manifest('recover.json', 'recover', [alpha, beta])
+  routing.manifest('recover.json', 'recover', [], { catalogs: undefined })
   assert.deepEqual(await recover('recover.json'), { schema: 1, status: 'verified' })
   assert.deepEqual(await recover('recover.json'), { schema: 1, status: 'verified' })
   assert.deepEqual(await routing.lookup({ catalog: 'alpha' }), resolved)
@@ -255,10 +255,14 @@ test('an interrupted replacement recovers the previous generation through a writ
     timeout: 30000,
   })
   assert.equal(aborted.status, 75, aborted.stderr)
-  routing.manifest('recover.json', 'recover', [alpha, beta])
+  assert.ok(existsSync(db + '-journal'))
+  await assert.rejects(routing.lookup({ catalog: 'alpha' }), /readonly database/i)
+  assert.ok(existsSync(db + '-journal'))
+  routing.manifest('recover.json', 'recover', [], { catalogs: undefined })
   assert.deepEqual(await main(routing.root, ['product-map', 'index-recover', 'recover.json']), {
     schema: 1,
     status: 'verified',
   })
+  assert.ok(!existsSync(db + '-journal'))
   assert.deepEqual(await routing.lookup({ catalog: 'alpha' }), resolved)
 })

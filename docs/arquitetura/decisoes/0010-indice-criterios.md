@@ -19,3 +19,11 @@ O custo de leitura ainda cresce com o volume de arquivos. Os resumos detectam di
 Comparar consulta direta, busca com filtragem e índice persistido antes de recomendar adoção. Incluir tempo de validação, memória, espaço, reconstrução e falhas após interrupção. Se o índice não oferecer vantagem suficiente, conservar o caminho direto.
 
 Ao interromper uma substituição de cem mil referências antes da confirmação, o SQLite exigiu uma abertura com escrita para recuperar o diário. Até lá a leitura falhou. Exigir concessão própria de recuperação para essa abertura e executar uma verificação rápida no banco. Manter as leituras sem escrita, inclusive quando houver uma recuperação pendente.
+
+## Medição de desenvolvimento
+
+Na revisão `15d19ea`, em Windows com Node 24.11.1, o caminho persistido levou 1,104 s no p95 de 30 consultas em processos novos e 369 ms no p95 de 300 consultas no mesmo processo. A média quente de 346 ms não demonstrou vantagem sobre a filtragem preliminar. A primeira construção levou 2,31 s e a segunda 1,69 s, com o mesmo resumo. O banco ocupou 6.729.728 bytes. O pico do processo de medição, incluindo a preparação, foi de 511.232 KiB.
+
+Para repetir o ensaio, distribua cem mil critérios em dez mapas com dez mil por arquivo. Use uma regra vigente comum, sem sessões nem provas. Numere os critérios de 0 a 99.999. A partir de 91.093, some 13.337 a cada pedido, voltando ao início ao atingir 100.000. Reinicie a sequência na fase quente. Meça `product-map lookup` até a resposta, inclusive leitura dos arquivos e verificação do catálogo, excluindo a criação da massa. Não limpe o cache de disco. Ordene as durações e use a posição de 95% arredondada para cima. Confira a identidade, o catálogo, a autoridade e a ausência de cobertura em cada resposta.
+
+A medição descreve um piloto sintético. Não representa a distribuição de regras, vínculos e sessões em um produto real. A opção permanece experimental. Mantenha a consulta direta como padrão quando a origem for conhecida.

@@ -1,10 +1,12 @@
 # Encontrar um critério entre vários catálogos
 
-Use este fluxo opcional quando souber o identificador e a revisão do critério, mas precisar localizar seu catálogo. Se já tiver o catálogo e a revisão conferidos, use a [consulta direta](mapa-cobertura.md#consultar-um-critério). As duas formas verificam a regra na base e as provas nas origens. Nenhuma delas executa o teste.
+Este fluxo experimental exige adesão explícita. A avaliação de eficácia está pendente. Use o piloto quando souber o identificador e a revisão do critério, mas precisar localizar seu catálogo. Se já tiver o catálogo e a revisão conferidos, use a [consulta direta](mapa-cobertura.md#consultar-um-critério). As duas formas verificam a regra na base e as provas nas origens. Nenhuma delas executa o teste.
 
 ## Preparar na área privada
 
 O operador deve conceder acesso ao produto, à versão, à entrega e a todos os catálogos e fontes envolvidos. Separe fisicamente a área por autorização. A declaração do operador em arquivo não autentica o solicitante. Desative o acesso ao acervo em missões cegas. Mantenha materiais restritos, gabaritos e registros de engenharia fora dos catálogos funcionais.
+
+Declare de 1 a 64 catálogos, no máximo 50 mil critérios em cada um e 200 mil referências no conjunto. Um vínculo declarado sem regra disponível impede a reconstrução inteira. Se um catálogo falhar, confira os demais individualmente pelo caminho direto, desde que autorizados. Resumos permitem reconhecer identificadores previsíveis e não protegem contra substituição intencional por quem controla o banco. Se houver dúvida sobre a integridade da área, suspenda o uso e confira as origens com o operador.
 
 Use mapas revisados, com a mesma entrega completa e a mesma referência para o arquivo de escopo. Um catálogo local aponta para suas sessões e seus vínculos. A origem permanece responsável pelo dado. Não copie relatórios nem transcrições de sessões para dentro do índice.
 
@@ -58,7 +60,7 @@ Ao restaurar uma cópia, confirme com o responsável quais fontes foram revogada
 
 Se o processo parar durante a troca, uma consulta somente leitura pode não conseguir abrir a base. O SQLite precisa concluir a recuperação do diário com permissão de escrita. Não apague o diário nem substitua o banco por uma cópia antiga. Interrompa gravações concorrentes e confirme com o operador a identidade da área privada, a versão e o escopo atual.
 
-Com autorização específica para recuperar o banco do produto, prepare `recuperacao.json` com a mesma estrutura do manifesto e `access` igual a `recover`. A recuperação vale para o arquivo do produto inteiro, inclusive suas demais entregas. Use o comando abaixo.
+Com autorização específica para recuperar o banco do produto, prepare `recuperacao.json` com os campos do manifesto, sem `catalogs` e com `access` igual a `recover`. A recuperação vale para o arquivo do produto inteiro, inclusive suas demais entregas. Use o comando abaixo.
 
 ```sh
 node src/cli.mjs --root PASTA product-map index-recover recuperacao.json

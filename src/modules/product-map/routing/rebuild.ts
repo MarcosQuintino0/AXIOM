@@ -3,14 +3,13 @@ import {
   type KnowledgeView,
   readKnowledge,
 } from '../../../context/knowledge/index.js'
-import { rebuildRoutes, type RouteBatch } from '../../../context/knowledge/routes.js'
+import { maxReferences, rebuildRoutes, type RouteBatch } from '../../../context/knowledge/routes.js'
 import { requireThat as check } from '../../../core/shared/assertions.js'
 import { authorizedCriterion, parseSessions, readKnowledgeReferences } from '../connections.js'
 import { deliveryDigest, readManifest, readRoutingScope, routeKey } from './manifest.js'
 import { loadCatalog, type LoadedCatalog } from './sources.js'
 
 const maxPerCatalog = 50000
-const maxReferences = 200000
 
 /** Public result of a successful rebuild. The fingerprint summarizes; it grants nothing. */
 export interface RebuildResult {
