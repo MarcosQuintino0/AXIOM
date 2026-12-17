@@ -5,6 +5,7 @@ import { run } from 'node:test'
 
 import { requireThat as check } from '../../src/core/shared/assertions.js'
 import type { Verdict } from '../stability/analysis.js'
+import { withSuiteTemp } from './suite-temp.js'
 import { lanes, suiteLanes } from './test-plan.js'
 
 interface Entry {
@@ -90,8 +91,13 @@ export function pilotMatches(cases: Map<string, Verdict>) {
 export async function measure(files: string[], workers: number, signal?: AbortSignal) {
   check([1, 2, 4].includes(workers), 'Invalid concurrency')
   signal?.throwIfAborted()
-  const { parallel, serial } = suiteLanes(files)
   const start = performance.now()
+  const cases = await withSuiteTemp(() => executeGroups(files, workers, signal))
+  return { workers, ms: performance.now() - start, cases }
+}
+
+async function executeGroups(files: string[], workers: number, signal?: AbortSignal) {
+  const { parallel, serial } = suiteLanes(files)
   const cases = new Map<string, Verdict>()
   for (const group of workers === 1 ? [files] : [serial, parallel]) {
     if (!group.length) continue
@@ -103,5 +109,5 @@ export async function measure(files: string[], workers: number, signal?: AbortSi
   }
   if (!lanes(files).serial.length && !pilotMatches(cases))
     cases.set('Unexpected pilot inventory', 'failed')
-  return { workers, ms: performance.now() - start, cases }
+  return cases
 }

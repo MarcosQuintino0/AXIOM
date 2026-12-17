@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import { benchmark, compare, statistics } from '../../scripts/engineering/benchmark.js'
 import { manifest, measure, pilotMatches } from '../../scripts/engineering/cases.js'
 import { catalog, suggest } from '../../scripts/engineering/lessons.js'
+import { withSuiteTemp } from '../../scripts/engineering/suite-temp.js'
 import { telemetry } from '../../scripts/engineering/telemetry.js'
 import {
   graphFor,
@@ -76,6 +77,32 @@ test('the pilot is opt-in and every unknown resource is serial', () => {
   assert.equal(serial.length + parallel.length, all.length + 1)
   assert.throws(() => lanes([]))
   assert.throws(() => lanes(['a', 'a']))
+})
+
+test('the suite owner cleans only its temporary directory and restores the environment', async () => {
+  const prior = tmpdir()
+  let owned = ''
+  await withSuiteTemp(async () => {
+    owned = tmpdir()
+    assert.notEqual(owned, prior)
+    assert.equal(process.env.TMP, owned)
+    writeFileSync(join(owned, 'fixture'), 'sample')
+    await assert.rejects(
+      withSuiteTemp(async () => 0),
+      /Another suite/,
+    )
+  })
+  assert.equal(tmpdir(), prior)
+  assert.equal(existsSync(owned), false)
+  await assert.rejects(
+    withSuiteTemp(async () => {
+      owned = tmpdir()
+      throw new Error('setup')
+    }),
+    /setup/,
+  )
+  assert.equal(existsSync(owned), false)
+  assert.equal(tmpdir(), prior)
 })
 
 test('the scheduler partitions the full inventory once and keeps unknown resources exclusive', () => {

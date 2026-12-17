@@ -42,7 +42,11 @@ test('isolated workers reject empty files, preparation errors, skips, crashes an
   t.after(() => rmSync(folder, { recursive: true, force: true }))
   const files = [
     '',
-    'throw new Error("setup failed")',
+    `import {writeFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
+writeFileSync(join(tmpdir(),'setup-leftover'),'fixture')
+throw new Error("setup failed")`,
     'process.exit(2)',
     'import test from "node:test"; test.skip("skipped",()=>{})',
     'import test from "node:test"; test("parent", async t=>{await t.test("nested",()=>{});await t.test("nested",()=>{})})',
@@ -60,6 +64,9 @@ test('isolated workers reject empty files, preparation errors, skips, crashes an
   const code = `
  import('${new URL('../../scripts/engineering/cases.ts', import.meta.url).href}').then(async ({measure})=>{
  const files=JSON.parse(process.argv[2])
+ const {dirname}=await import('node:path')
+ const root=dirname(files[0])
+ for(const name of ['TMPDIR','TMP','TEMP'])process.env[name]=root
  const slow=files.pop()
  const result=await measure(files,2)
  let interrupted=false
@@ -73,6 +80,7 @@ test('isolated workers reject empty files, preparation errors, skips, crashes an
   const raw = execFileSync(process.execPath, ['--import', 'tsx', helper, JSON.stringify(files)], {
     encoding: 'utf8',
     env,
+    stdio: 'pipe',
     timeout: 30000,
   })
   const result = JSON.parse(raw) as { rows: [string, string][]; interrupted: boolean }
