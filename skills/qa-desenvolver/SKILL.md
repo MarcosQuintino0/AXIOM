@@ -25,6 +25,23 @@ afetadas. Ao alterar as regras de engenharia, examine `policy.json` em
 workflows, comandos e casos negativos. Para medições locais, registre a
 revisão e diferencie dado ausente de zero.
 
+## Registros de engenharia e conhecimento de produto
+
+Código, testes e exemplos sintéticos ficam no checkout da tarefa. Notas em
+`evals/aprendizados/` e relatórios sanitizados em `evals/results/` registram a
+engenharia da ferramenta. Base de conhecimento, catálogos, missões e riscos
+planejados de um produto ficam na pasta de QA privada, fora deste repositório.
+Não copie regras, critérios ou evidências de produto para notas, testes, massas
+ou PRs. Escreva casos genéricos, sem reproduzir um laboratório ou cliente.
+
+Material privado só entra com adesão explícita do operador, fonte e escopo
+autorizados e a mesma entrega, nunca em avaliação cega. Use as concessões já
+feitas na chamada e mantenha o produto em somente leitura. Sem essa
+autorização, use `examples/product-map/` ou massa sintética em pasta temporária
+e declare o comportamento com dados reais como sem medição. Consulte o
+[mapa de cobertura](../../docs/mapa-cobertura.md) e o
+[risco planejado](../../docs/risco-planejado.md) ao alterar esses fluxos.
+
 ## Código e verificação
 
 - Use TypeScript estrito e siga os

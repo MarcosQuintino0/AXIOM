@@ -1,6 +1,6 @@
 ---
 name: qa-planejar
-description: Planejar verificações funcionais por risco e distribuir investigações de maneira rastreável.
+description: Definir o que verificar com base nos riscos, mapear dependências e preparar cenários funcionais com condições, controles e resultados esperados.
 ---
 
 Para [criar testes de API](../qa-automatizar-api/SKILL.md), registre condição, efeito, fonte, hipótese de erro e observação por cenário. Entregue o plano inicial sem consultar a análise de risco do crítico. Preserve decisões descartadas e bloqueadas no [diário](../../docs/automacao-api-fluxo.md).
@@ -19,4 +19,4 @@ Para compartilhar um risco já registrado por `plan`, siga o [vínculo entre mis
 
 Leia mission e consulte impact para as mudanças locais. Confira a documentação e os critérios de aceite antes de propor testes. Identifique as operações relevantes e os efeitos indiretos. Liste possibilidades concretas que podem ser refutadas, precondições, controles positivos, negativos e de fronteira. Separe risco de negócio, lacuna de evidência e possível defeito. Preserve uma alternativa plausível para cada hipótese.
 
-Registre os riscos com plan e as dependências com after conforme [protocolo](../qa-investigar/references/protocolo.md). Para planejar sem executar, entregue a matriz de casos com dados sintéticos, ações e resultados esperados verificáveis. Para uma investigação autorizada, siga [qa-investigar](../qa-investigar/SKILL.md). Use next para priorizar a próxima tarefa. Confira left, as frentes sugeridas e a cobertura. Se houver autorização para delegar, siga [cobertura](../qa-investigar/references/cobertura.md). O orçamento é compartilhado. Não reparta uma alteração irreversível entre dois investigadores.
+Registre os riscos com plan e as dependências com after conforme [protocolo](../qa-investigar/references/protocolo.md). Para planejar sem executar, entregue a matriz de casos com dados sintéticos, ações e resultados esperados verificáveis. Para uma investigação autorizada, siga [qa-investigar](../qa-investigar/SKILL.md). Use next para priorizar a próxima tarefa. Confira left, as frentes sugeridas e a cobertura. Para distribuir as tarefas entre responsáveis, use [qa-coordenar](../qa-coordenar/SKILL.md). Se houver autorização para delegar, siga [cobertura](../qa-investigar/references/cobertura.md). O orçamento é compartilhado. Não reparta uma alteração irreversível entre dois investigadores.

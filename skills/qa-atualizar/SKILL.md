@@ -42,4 +42,6 @@ Para desenvolver o núcleo oficial, use
    conclusão limitada à compatibilidade local e à preservação dos arquivos.
    Commit e push exigem autorização própria para o repositório e a branch.
 
+**Fronteiras da atualização.** Leia o marcador `.qa-automation-project.json`, o manifesto da versão instalada e os arquivos da suíte. Grave o plano, a cópia, a evidência e o comprovante na área de QA da atualização. Confira no plano as alterações de `tools/`. O atualizador mantém também o diário e a trava locais. Specs, configuração local, rastros e o perfil da suíte ficam com a equipe. Trocar o executor exige um novo projeto pela [qa-projeto](../qa-projeto/SKILL.md). A atualização não precisa de acesso ao acervo, aos catálogos ou ao índice privado e não os altera. Tentativas anteriores continuam ligadas à revisão de teste em que rodaram. Sem a referência da versão instalada, preserve os arquivos e entregue o conflito para decisão.
+
 Consulte os exemplos e limites no [guia de atualização](../../docs/automacao-atualizar.md).

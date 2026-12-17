@@ -13,4 +13,6 @@ Mantenha a versão candidata separada e congele os hashes antes da avaliação. 
 
 No desenvolvimento do QA Intelligence, mantenha as [notas de engenharia](../../docs/engenharia/feedback.md) fora dos braços cegos. Após fechar a avaliação, documente comparações reutilizáveis, perdas e limites com relatório sanitizado. Entregue mudanças no projeto à qa-desenvolver.
 
+Ao classificar uma falha, distinga estratégia da ferramenta, conhecimento ausente do produto e acesso negado. Uma regra que só vale para um produto pertence à base privada daquele produto, não à skill nem a uma nota de engenharia. Os braços cegos não recebem base de conhecimento, catálogos, índice de critérios nem riscos planejados. Um braço assistido com material privado exige adesão explícita, fonte, escopo e entrega autorizados e só se compara com outro nas mesmas condições. Sem esse material, registre a lacuna como contexto ausente.
+
 Monte os pares conforme docs/equipe.md. Não conte uma repetição como nova descoberta. Verifique os registros de cada braço antes de enviar evaluate. Um parecer favorável permite revisão humana. Não promova automaticamente a skill. Um resultado de laboratório não mede sozinho o desempenho na empresa.

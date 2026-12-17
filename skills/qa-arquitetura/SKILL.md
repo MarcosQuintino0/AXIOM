@@ -15,6 +15,7 @@ Atue no QA Intelligence. Consulte [as permissões do projeto](../../AGENTS.md). 
 - Trace a cadeia de imports e reexportações, distinguindo tipos, dependências em execução e imports calculados cuja resolução ficou incerta. Em validações autorizadas, use `npm run lint:architecture`. O núcleo só pode depender de si e de contratos entre as camadas locais. Uma pasta intermediária não libera uma dependência proibida.
 - Procure um módulo com a responsabilidade desejada antes de propor outra camada. Compare alternativas pelo número de consumidores afetados, custo de manutenção, compatibilidade e possibilidade de teste. Mantenha operações de negócio fora da CLI e regras de produtos fora do núcleo.
 - Para introduzir um módulo ou mover uma regra, especifique a entrada, a saída, o tratamento de erros e quem valida dados externos. Preserve interface pública e dados persistidos. Se uma quebra for inevitável, detalhe migração, teste de leitura antiga e reversão.
+- Leia também o [mapa de dependências](../../docs/engenharia/mapa-dependencias.md) e os importadores do trecho. Uma análise não grava arquivos. Sem o verificador, trace os imports manualmente e marque a relação como não verificada. Mantenha regras, catálogos e a base de conhecimento de um produto fora de `src/`, `scripts/` e dos exemplos versionados. Módulos de conhecimento e de mapa recebem do chamador a raiz, o escopo e as concessões. Um arquivo de dados não pode ampliar esse acesso.
 
 ## Entrega
 

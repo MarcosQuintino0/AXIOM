@@ -17,6 +17,8 @@ Defina a competência observável e registre a revisão da skill, o conjunto de 
 
 Use exemplos públicos em `evals/skills/<nome>/cases.json` apenas para desenvolvimento. O operador retém os critérios e as respostas esperadas. O agente de ativação recebe o pedido e o catálogo disponível sem indicação da skill correta. O agente de comportamento recebe o pedido, os dados mínimos e os recursos permitidos. Preserve a reserva cega fora do contexto dos agentes até o fechamento. Registre sessões sem resultado, falhas de preparo e ausência de telemetria.
 
+Os braços cegos não recebem base de conhecimento, catálogos, índice de critérios, riscos planejados nem [notas de engenharia](../../evals/aprendizados/README.md). Para medir uma skill que consulta material privado, use uma campanha assistida com adesão explícita, fonte, escopo e entrega autorizados e reporte-a separada da medição cega. Separe a recuperação de uma fonte da decisão de recusar uma consulta. Uma resposta `unavailable` pode ser a recusa correta, mas não comprova recuperação. Sem esse acesso, avalie com exemplos sintéticos e informe a capacidade dependente como “sem medição”.
+
 ## Verificação
 
 1. Confira a seleção e o encaminhamento observados. Para comportamento, compare o efeito com a regra e a evidência independente. Distingua conformidade ao esquema, decisão tomada e reprodução. Validar o exemplo esperado isoladamente só verifica o contrato.

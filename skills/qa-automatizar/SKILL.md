@@ -56,6 +56,16 @@ Confira cada condição pedida. Quando a resposta aprovada resolver categorias i
 
 Se chegar uma medição exata depois da pergunta, guarde-a em [`followUp.measurement`](../../docs/automacao.md#medição-recebida-depois-da-pergunta). Preserve o `observed` original. Solicite o parecer com a regra, os dados e a resposta, ocultando ambas as medições. Confira o novo `replyToken`. Uma divergência confirmada em qualquer medição exige investigação.
 
+## Fontes, escrita e crédito por camada
+
+Leia o pedido, os fatos, a suíte de QA e as fontes concedidas na missão. A base do produto, a [consulta por critério](../../docs/mapa-cobertura.md#consultar-um-critério) e o [risco planejado](../../docs/risco-planejado.md) exigem adesão explícita do operador, com fonte e recorte autorizados na mesma entrega. Em avaliação cega, não acesse material privado. Sem essa concessão ou com resposta `unavailable`, prossiga com as fontes da missão e registre a cobertura como desconhecida.
+
+Grave apenas fatos, specs, capturas e recibos na área de QA. Respeite produtos somente leitura e as concessões existentes. Não edite catálogo, acervo ou sessões de outra missão. A regra pertence ao conhecimento revisado do produto. Esta skill decide e propõe vínculos. O executor, o diário de dados e o mapa registram o que ocorreu. Um risco planejado indica o que examinar e não comprova o efeito.
+
+Ligue cada critério ao efeito exercitado e à comparação que o observa na mesma camada, entrega e revisão. Na API, compare o campo da resposta para regras de resposta, releia a entidade para persistência e confira o destino para efeitos externos. Na tela, compare o estado observável do alvo após a ação pertinente. Para comprovar gravação, inclua a releitura autorizada. Um passo de tela não dá crédito ao critério de API, nem o inverso. Título, rota chamada, HTTP de sucesso, resumo verde, vínculo `declared` ou execução de outra revisão não contam como cobertura. `not-run` e `inconclusive` nunca equivalem a aprovação.
+
+Se a suíte já usa o [ciclo de dados](../../docs/automacao-api-dados.md), compartilhe o diário entre trabalhadores de API e de tela que alterem as mesmas áreas. Com recibo `pending` ou `failed`, mantenha a área reservada e [recupere pelo supervisor](../../docs/automacao-api-dados.md#recuperar-e-conferir-o-recibo) antes de repetir com nova tentativa. Sem esse ciclo, siga a [restauração do laboratório](../../docs/laboratorio.md#2-prepare-e-restaure-os-dados). Registre o resultado funcional e a limpeza separadamente.
+
 ## Teste preventivo
 
 Confira os fatos com `qa automation decide`. O comando não autentica fontes. Resolva qualquer desacordo antes de gerar. Use a suíte de QA criada pela qa-projeto e o [procedimento de geração](../../docs/automacao-projeto.md). Use uma suíte `reviewed` para as specs geradas pela IA, mesmo com um exemplo literal. Retomadas e valores derivados exigem esse modo também no comando. Preserve o exemplo independente em `docs/acceptance/<scenarioToken>.json`, a proposta e a referência fixada antes de medir. Nunca derive o exemplo do teste ou da captura.
