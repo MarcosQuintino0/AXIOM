@@ -13,8 +13,8 @@ export const usage: Readonly<Record<string, readonly [string, string]>> = {
     'Decide sobre automação, gera testes, diagnostica resultados e avalia uma entrega de QA.',
   ],
   'product-map': [
-    'modo arquivo.json [origem=pasta ...]',
-    'Gera inventário, mapa HTML ou PDF de cobertura de frontend e backend.',
+    'modo arquivo.json [pedido.json] [origem=pasta ...]',
+    'Consulta um critério com criterion e pedido.json ou gera inventário, mapa HTML ou PDF de cobertura.',
   ],
   center: ['seleção.json', 'Reúne sessões em um painel. Use a pasta pai como raiz.'],
   orient: ['', 'Mostra o roteiro inicial e a missão validada.'],

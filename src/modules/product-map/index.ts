@@ -5,8 +5,9 @@ import { refreshCatalog, scanProduct } from './catalog.js'
 import { appendSessions, applyKnowledge } from './connections.js'
 import { buildProductReport } from './engine/index.js'
 import { manifestBytes, publishMap, readMapJson, relativeSource, sourceRoots } from './files.js'
+import { queryCriterion } from './query.js'
 import { printProductMap, renderProductMap } from './ui/index.js'
-import { fields, parseCatalog } from './validation.js'
+import { catalogFields, fields, parseCatalog } from './validation.js'
 
 function serialize(value: unknown) {
   return JSON.stringify(value, null, 2) + '\n'
@@ -75,10 +76,7 @@ export async function resolveProductCatalog(
   value: unknown,
   roots: Map<string, string>,
 ) {
-  const raw = fields(
-    value,
-    'schema delivery criteria bindings observations knowledge sessions inventory',
-  )
+  const raw = fields(value, catalogFields)
   const catalog = parseCatalog(raw)
   const authorized = applyKnowledge(root, catalog, raw.knowledge)
   const scoped = await appendSessions(root, authorized, raw.sessions, catalog)
@@ -90,9 +88,17 @@ export async function resolveProductCatalog(
   return { input, changes, scope, withheld, duplicateCount }
 }
 
-/** Standalone workspace command. All output goes to new, isolated QA snapshots. */
-export async function productMapCommand(root: string, args: string[]) {
-  const [mode, path, ...grants] = args
+/** Read-only query of one reviewed criterion; it never exports a report or writes state. */
+async function criterionCommand(root: string, [map, request, ...grants]: string[]) {
+  check(
+    map && request,
+    'Expected product-map criterion MAP.json REQUEST.json [alias=directory ...]',
+  )
+  return queryCriterion(root, relativeSource(map), relativeSource(request), sourceRoots(grants))
+}
+
+/** Export modes write only new, isolated QA snapshots. */
+async function exportCommand(root: string, [mode, path, ...grants]: string[]) {
   check(
     path && (mode === 'scan' || mode === 'render' || mode === 'pdf'),
     'Expected product-map scan|render|pdf FILE.json [alias=directory ...]',
@@ -112,4 +118,30 @@ export async function productMapCommand(root: string, args: string[]) {
     { pdf: mode === 'pdf' },
   )
   return { ...result, changes, withheld }
+}
+
+type CriterionResult = Awaited<ReturnType<typeof queryCriterion>>
+type ExportResult = Awaited<ReturnType<typeof exportCommand>>
+
+/** Read-only query of one reviewed criterion. */
+export function productMapCommand(
+  root: string,
+  args: ['criterion', ...string[]],
+): Promise<CriterionResult>
+/** Scan, render and PDF modes write only new, isolated QA snapshots. */
+export function productMapCommand(
+  root: string,
+  args: ['scan' | 'render' | 'pdf', ...string[]],
+): Promise<ExportResult>
+/** Standalone workspace command dispatched from untyped CLI arguments. */
+export function productMapCommand(
+  root: string,
+  args: string[],
+): Promise<ExportResult | CriterionResult>
+export function productMapCommand(
+  root: string,
+  args: string[],
+): Promise<ExportResult | CriterionResult> {
+  if (args[0] === 'criterion') return criterionCommand(root, args.slice(1))
+  return exportCommand(root, args)
 }

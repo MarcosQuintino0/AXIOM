@@ -1,133 +1,30 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { mkdtempSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
+import { mkdtempSync, renameSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
 
 import { main } from '../../src/cli.js'
-import type { ExperimentResult, ExperimentStep } from '../../src/contracts/planning.js'
-import type {
-  Binding,
-  Criterion,
-  Delivery,
-  Observation,
-  ProductReport,
-} from '../../src/contracts/product-map.js'
+import type { Criterion, Observation, ProductReport } from '../../src/contracts/product-map.js'
 import { read, save } from '../../src/core/persistence/json.js'
-import { withRun } from '../../src/core/session/transaction.js'
-import { digest } from '../../src/core/shared/hash.js'
-import type { Mission, RunState } from '../../src/core/types.js'
-import { coverageMap } from '../../src/modules/coverage.js'
-import { experiment } from '../../src/modules/investigation.js'
+import type { Mission } from '../../src/core/types.js'
 import {
   readSessionEvidence,
   readSessionObservations,
-  type SessionAssertionReference,
 } from '../../src/modules/product-map/evidence/session.js'
-import { runExperiment } from '../../src/tools/browser.js'
 import { port, present } from '../support/fixtures.js'
-
-const delivery: Delivery = {
-  organization: 'north',
-  product: 'cart',
-  version: '2.7',
-  environment: 'lab',
-  profile: 'synthetic',
-  components: { api: 'api-39' },
-}
-
-const capture = { action: 'api', url: '/cart', saveAs: 'cart' }
-const checksTotal = {
-  action: 'assert',
-  operator: 'equals',
-  actual: { ref: 'cart', path: ['body', 'total'] },
-  expected: 18,
-}
-const testPlan = [capture, checksTotal]
-
-async function fixture(t: TestContext, mission: Partial<Mission> = { mapDelivery: delivery }) {
-  const root = mkdtempSync(join(tmpdir(), 'product-map-session-'))
-  t.after(() => rmSync(root, { force: true, recursive: true, maxRetries: 3 }))
-  const file = join(root, '.qa', 'state.json')
-  save(join(root, 'mission.json'), {
-    mode: 'explore',
-    authorized: true,
-    environment: 'lab',
-    url: 'http://127.0.0.1:3211',
-    prompt: 'Compare the saved order total',
-    project: delivery.product,
-    version: delivery.version,
-    ...mission,
-  })
-  await withRun(root, 'map', (ctx) =>
-    coverageMap(ctx, {
-      rules: [{ statement: 'Saved total is 18', source: 'policy.md' }],
-      hypotheses: [
-        {
-          statement: 'The change persists',
-          alternative: 'The displayed total uses cached state',
-          discriminator: 'Compare a fresh read of the order',
-          rules: ['C1'],
-        },
-      ],
-    }),
-  )
-  const run = async (steps: ExperimentStep[], indexes: number[], response?: ExperimentResult) => {
-    const runner = response ? async () => response : runExperiment
-    const { id } = await withRun(root, 'run', (ctx) => experiment(ctx, { steps }, runner))
-    await withRun(root, 'map', (ctx) =>
-      coverageMap(ctx, {
-        links: [
-          {
-            hypothesis: 'Q1',
-            rule: 'C1',
-            run: id,
-            role: 'confirmation',
-            assertions: indexes,
-            condition: 'Fresh order',
-          },
-        ],
-      }),
-    )
-    const state = read<RunState>(file)
-    const recorded = present(state.runs.find((entry) => entry.id === id))
-    const link = present(state.coverage?.links.find((entry) => entry.run === id))
-    const planHash = present(recorded.planHash)
-    const resultHash = present(recorded.resultHash)
-    const binding: Binding = {
-      id: 'total-v1',
-      criterion: 'saved-total',
-      revision: 'r1',
-      kind: 'automated',
-      test: 'Save cart total',
-      status: 'reviewed',
-      reviewer: 'anita',
-      assertion: 'Saved cart total equals 18',
-      testRevision: planHash,
-      sessionStep: present(indexes[0]),
-    }
-    const ref: SessionAssertionReference = {
-      binding: binding.id,
-      link: link.id,
-      rule: 'C1',
-      run: id,
-      step: present(indexes[0]),
-      planHash,
-      resultHash,
-    }
-    const scope = { delivery, session: state.id, missionHash: state.missionHash, links: [ref] }
-    return { state, binding, ref, scope }
-  }
-  return { root, file, run }
-}
-
-function contents(root: string) {
-  return readdirSync(root, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => [entry.name, digest(readFileSync(join(entry.parentPath, entry.name)))])
-}
+import {
+  capture,
+  captured,
+  checksTotal,
+  contents,
+  delivery,
+  passed,
+  sessionFixture as fixture,
+  testPlan,
+} from '../support/product-map-evidence.js'
 
 test('imports real passed and failed assertions from a synthetic loopback mission without changing any file', async (t) => {
   let total = 18
@@ -172,14 +69,6 @@ test('imports real passed and failed assertions from a synthetic loopback missio
   assert.doesNotMatch(JSON.stringify(observations), /Synthetic response detail/)
   assert.deepEqual(contents(root), before)
 })
-
-function captured(value: object) {
-  return { action: 'api', step: 1, saveAs: 'cart', value }
-}
-
-function passed(actual: unknown, expected: unknown) {
-  return { action: 'assert', step: 2, value: { operator: 'equals', actual, expected } }
-}
 
 test('a known link is inconclusive for HTTP success, self-sourced expectations or a missing comparison', async (t) => {
   const { root, run } = await fixture(t)

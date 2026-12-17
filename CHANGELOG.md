@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- A [consulta por critério](docs/mapa-cobertura.md) reúne a decisão do acervo e a prova de sessão de uma entrega, sem gerar um novo relatório.
+
 - A [execução da suíte integral](docs/engenharia/feedback.md) inclui o comando `npm run test:parallel`. A CI usa dois processos para os arquivos revisados no Linux, preserva os testes em série no Windows, distribui análise estática e testes em máquinas independentes e exige os cinco resultados para integrar.
 
 - O [ciclo de engenharia](docs/engenharia/feedback.md) permite consultar aprendizados com fonte, medir execuções pareadas, rodar uma amostra paralela e observar impacto antes da suíte integral.

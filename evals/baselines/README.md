@@ -1,5 +1,9 @@
 # Referências
 
+## Acervo por entrega em 17/12/2026
+
+O [EXP-0006](../experiments/EXP-0006.md) parte de `fdce50d8cabb904dcffb8c03b81b9de30ecf40f7`, pacote 0.1.0-dev.1, Node 24.11.1 e SHA-256 do lockfile `b0366f6b4ac6a919413915e254d6d06de5e870c553a74696292751e4ddb6b374`. Recuperar as skills e ferramentas da mesma revisão. Fixar modelo e esforço no manifesto de cada comparação antes de executar. Não atribuir medições de uma árvore em alteração à referência.
+
 ## Suíte completa em 17/12/2026
 
 O segundo estágio do [EXP-0005](../experiments/EXP-0005.md) parte de `9d77c2ddd9432f6a14f0fbc97f2c36f41ded62c6`, 184 arquivos e 1.304 testes por SO. No [PR 30](https://github.com/MarcosQuintino0/QA-inteligence/pull/30) foram 858 s no Linux, 598 s no Windows, 31 s nas skills. O tempo das etapas de suíte foi 712 s com cobertura no Linux e 444 s no Windows. É um histórico para contexto. A comparação direta executa os dois braços na mesma revisão limpa.

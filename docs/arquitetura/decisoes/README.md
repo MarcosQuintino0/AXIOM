@@ -11,6 +11,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0005 · Worktrees temporários](0005-worktrees.md) | Quando remover a pasta de trabalho? |
 | [0006 · Aprendizados e testes](0006-aprendizados.md) | Como reaproveitar evidências e conferir ganhos de tempo? |
 | [0007 · Execução em paralelo](0007-paralelismo.md) | Como distribuir o trabalho preservando a suíte integral? |
+| [0008 · Consulta de critério](0008-consulta-criterio.md) | Como conferir a regra e a prova de uma entrega sem publicar o mapa? |
 
 ## Quando escrever
 
