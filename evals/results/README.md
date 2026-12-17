@@ -4,6 +4,7 @@ Para cada EXP-NNNN, registre versões, pares concluídos, metas, defeitos distin
 
 O diretório é específico das avaliações. A pasta results de uma execução local continua ignorada.
 
+- [16/12/2026 · Perguntas, persistência e conferência independente do plano](automacao-20261216-24.md)
 - [16/12/2026 · O que aconteceu com a instrução nova e o segundo revisor](automacao-20261216-23.md)
 - [16/12/2026 · 297 de 300 detecções e uma dúvida de locação](automacao-20261216-21.md)
 - [16/12/2026 · Encaminhamento sem ajuda e revisão de 36 pedidos](automacao-20261216-20.md)

@@ -11,6 +11,10 @@ description: Desenvolver o próprio QA Intelligence, criar ou alterar skills, im
 4. Peça a outro agente que revise o diff final contra a base, sem alterar arquivos, fazer push ou integrar. Registre achados e soluções. Corrija as falhas, repita as verificações afetadas e atualize o PR. Interrompa repetições sem nova hipótese. Em bloqueio real, mantenha o PR aberto e explique a pendência.
 5. Siga [a integração](../../docs/governanca/desenvolvimento.md) para verificar a revisão exata, sair de rascunho, integrar e confirmar o resultado remoto. Informe PR, commit, testes, riscos e estado da main. Para preparar uma entrega, siga [versionamento](../../docs/governanca/versionamento.md). Aprovar a develop não autoriza publicar.
 
+## Aprendizados de engenharia
+
+Ao alterar uma skill ou ferramenta neste checkout, consulte se pertinente `npm run engineering -- lessons qa-planejar plano`, substituindo skill e termos. Verifique o relatório, formule a hipótese e cite o ID utilizado no PR. Nunca envie notas para avaliações cegas. Ao concluir, registre também tentativas sem ganho que possam evitar retrabalho. Siga o [ciclo de medição](../../docs/engenharia/feedback.md) para pesquisar, registrar e validar. Use testes focais ao iterar e mantenha a suíte completa na entrega.
+
 ## Escolha de contexto e evidências
 
 Use o [mapa por tipo de mudança](../../docs/engenharia/consolidacao.md).
