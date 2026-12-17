@@ -11,7 +11,6 @@ import { read, save } from '../../src/core/persistence/json.js'
 import type { RunState } from '../../src/core/types.js'
 import { present } from '../support/fixtures.js'
 import {
-  assertNoPass,
   assertPrivate,
   criterionWorkspace,
   evidenceOf,
@@ -47,6 +46,7 @@ test('the CLI answers a criterion from approved knowledge and its sealed passed 
     },
     covered: true,
     execution: 'passed',
+    inconclusiveAttempts: 0,
     proofs: [proof(scope, ref, 'passed')],
   })
   assertPrivate(answer, workspace.root)
@@ -100,6 +100,8 @@ test('a technical stop remains inconclusive and is never shown as a pass', async
 test('an unsealed run or a link without an explicit result receipt never yields a checked proof', async (t) => {
   const workspace = await criterionWorkspace(t)
   const { scope, ref } = await workspace.record(totalResult(18))
+  workspace.grant(scope, [{ ...ref, resultHash: '0'.repeat(64) }])
+  await assert.rejects(workspace.query(), /Result receipt mismatch/)
   const { resultHash: _resultHash, ...implicit } = ref
   workspace.grant(scope, [implicit])
   assert.deepEqual(evidenceOf(await workspace.query()), noEvidence)
@@ -112,7 +114,8 @@ test('an unsealed run or a link without an explicit result receipt never yields 
   run.status = 'interrupted'
   save(file, state)
   rmSync(join(folder, '.qa', ref.run, 'result.json'))
-  assertNoPass(await workspace.query())
+  workspace.grant(scope, [ref])
+  await assert.rejects(workspace.query(), /Result receipt mismatch/)
 })
 
 test('external, historical and unrelated observations never become proofs or coverage', async (t) => {
@@ -182,4 +185,15 @@ test('stale or conflicting authority withholds coverage and execution even with 
   const conflict = await workspace.query()
   assert.equal(conflict.authority, 'conflict')
   assert.deepEqual(evidenceOf(conflict), noEvidence)
+})
+
+test('a conclusive pass cannot erase the count of interrupted comparisons', async (t) => {
+  const workspace = await criterionWorkspace(t)
+  const first = await workspace.record(totalResult(18))
+  const second = await workspace.record(totalResult(18, { technical: true }))
+  workspace.grant(first.scope, [first.ref, second.ref])
+  const answer = await workspace.query()
+  assert.equal(answer.inconclusiveAttempts, 1)
+  assert.equal(answer.execution, 'passed')
+  assert.deepEqual(answer.proofs, [proof(first.scope, first.ref, 'passed')])
 })

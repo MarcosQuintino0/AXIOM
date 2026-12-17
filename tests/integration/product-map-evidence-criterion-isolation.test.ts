@@ -17,6 +17,7 @@ import {
   proof,
 } from '../support/product-map-criterion.js'
 import {
+  contents,
   delivery,
   sessionFixture,
   temporary,
@@ -249,7 +250,9 @@ test('live inventory drift through an alias grant withholds coverage and executi
       ...grants,
     ])
 
+  const initial = contents(workspace.root)
   const unchanged = await query(grant)
+  assert.deepEqual(contents(workspace.root), initial)
   assert.equal(unchanged.authority, 'approved')
   assert.equal(unchanged.execution, 'passed')
   assert.deepEqual(unchanged.proofs, [proof(scope, ref, 'passed')])
@@ -258,7 +261,10 @@ test('live inventory drift through an alias grant withholds coverage and executi
   await assert.rejects(query(), /grant/)
 
   writeFileSync(join(docs, 'policy.md'), '# Saved totals are recalculated')
+  const changed = contents(docs)
   const drifted = await query(grant)
+  assert.deepEqual(contents(workspace.root), initial)
+  assert.deepEqual(contents(docs), changed)
   assert.equal(drifted.status, 'found')
   assert.equal(drifted.authority, 'stale')
   assert.deepEqual(evidenceOf(drifted), noEvidence)

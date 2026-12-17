@@ -100,7 +100,7 @@ O catálogo inteiro deve ser válido, inclusive identificadores e referências d
 }
 ```
 
-**Permissões.** O operador concede explicitamente o catálogo revisado, as pastas de sessão que ele referencia e cada apelido de raiz externa na própria chamada. `scopeFile` precisa ser idêntico a `knowledge.scopeFile` do catálogo, e o escopo precisa declarar `blind: false`, `asOf` e as fontes. O pedido não concede pastas nem amplia o recorte.
+**Permissões.** O operador concede explicitamente o catálogo revisado, as pastas de sessão que ele referencia e cada apelido de raiz externa na própria chamada. `scopeFile` precisa ser idêntico a `knowledge.scopeFile` do catálogo, e o escopo precisa declarar `blind: false`, `asOf` e as fontes. O pedido não concede pastas nem amplia o recorte. A declaração de missão assistida é do operador. Quem administra avaliações cegas deve impedir o acesso físico à base e não fornecer o pedido.
 
 **Recusas.** A CLI responde com o erro usual quando o pedido é inválido, `blind` não é `false`, a entrega difere em qualquer campo (inclusive componentes, perfil e ambiente), a revisão difere da registrada para um critério visível, o catálogo não tem `knowledge` ou `scopeFile` não coincide.
 
@@ -109,7 +109,7 @@ O catálogo inteiro deve ser válido, inclusive identificadores e referências d
 **Encontrado.** A resposta traz `delivery`, `criterion`, `revision`, `layer`, `authority`, `knowledge` com `item`, `decision`, `digest`, `asOf` e a revisão numérica da visão em `revision`, além de `covered`, `execution` e `proofs`. Não há texto bruto, caminhos nem revisores.
 
 - `covered` e `execution` consideram apenas vínculos automatizados `reviewed` com `sessionStep`, na revisão vigente do critério, de sessões seladas, com comparação comportamental comprovada, autoridade `approved` e a entrega atual completa. Provas não seladas, históricas ou de outro critério ficam de fora.
-- Cada item de `proofs` informa `binding`, `run` no formato `sessão/execução#passo` e `outcome`. Só entram resultados `passed` ou `failed` conferidos, com observação selada. Uma interrupção técnica pode produzir `execution: "inconclusive"`. Ela não entra em `proofs` e por si só não concede cobertura nesta consulta. O mapa completo mede a existência de uma comparação revisada separadamente da execução.
+- Cada item de `proofs` informa `binding`, `run` no formato `sessão/execução#passo` e `outcome`. Só entram resultados `passed` ou `failed` conferidos, com observação selada. O campo `inconclusiveAttempts` conta as tentativas inconclusivas dos vínculos elegíveis mesmo quando outra tentativa passou. Uma interrupção técnica pode produzir `execution: "inconclusive"`. Ela não entra em `proofs` e por si só não concede cobertura nesta consulta. O mapa completo mede a existência de uma comparação revisada separadamente da execução.
 - Sem evidência, a resposta traz `covered: false`, `execution: "not-run"` e `proofs: []`.
 
 Indisponível, autoridade pendente, `inconclusive` e `not-run` nunca equivalem a aprovação. Em avaliação cega, sem catálogo revisado ou sem base configurada, não consulte. Prossiga com as evidências da missão e registre a cobertura como desconhecida. Uma resposta `found` com `failed` é sinal para reprodução, não um defeito confirmado. A conclusão continua sujeita à revisão independente em `qa-revisar`.

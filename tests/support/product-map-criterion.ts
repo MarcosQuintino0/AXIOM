@@ -29,11 +29,12 @@ export interface CriterionAnswer {
   knowledge?: { item: string; decision: string; digest: string; asOf: string; revision: number }
   covered?: boolean
   execution?: string
+  inconclusiveAttempts?: number
   proofs?: { binding: string; run: string; outcome: string }[]
 }
 
 /** Closed request accepted by `product-map criterion`. */
-export interface CriterionRequest {
+interface CriterionRequest {
   schema: number
   blind: boolean
   delivery: Delivery
@@ -43,7 +44,7 @@ export interface CriterionRequest {
 }
 
 /** Strings that must never appear in a criterion answer. */
-export const privateDetails = [
+const privateDetails = [
   expectedTotal,
   'helena',
   'marina',
@@ -135,11 +136,3 @@ export function evidenceOf(answer: CriterionAnswer) {
 
 /** The state reported when no qualifying sealed evidence exists. */
 export const noEvidence = [false, 'not-run', []]
-
-/** Neither a pass nor a coverage claim may come from the answer. */
-export function assertNoPass(answer: CriterionAnswer) {
-  assert.equal(answer.status, 'found')
-  assert.equal(answer.covered, false)
-  assert.notEqual(answer.execution, 'passed')
-  assert.ok(answer.proofs?.every(({ outcome }) => outcome === 'inconclusive'))
-}

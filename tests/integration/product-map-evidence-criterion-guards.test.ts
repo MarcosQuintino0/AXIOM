@@ -36,26 +36,29 @@ test('malformed, blind or differently scoped requests are rejected without writi
   await workspace.query()
   const before = outputs(workspace.root)
 
-  const variations: Record<string, unknown>[] = [
-    { note: 'extra field' },
-    { schema: 2 },
-    { blind: true },
-    { blind: undefined },
-    { delivery: undefined },
-    { criterion: '' },
-    { revision: 'r2' },
-    { scopeFile: 'other.json' },
-    { scopeFile: '../grant.json' },
-    { delivery: { ...delivery, components: { api: 'api-40' } } },
-    { delivery: { ...delivery, components: { ...delivery.components, web: 'web-12' } } },
-    { delivery: { ...delivery, profile: 'expanded' } },
-    { delivery: { ...delivery, environment: 'staging' } },
-    { delivery: { ...delivery, organization: 'south' } },
-    { delivery: { ...delivery, product: 'other' } },
-    { delivery: { ...delivery, version: '4.0' } },
+  const variations: [Record<string, unknown>, RegExp][] = [
+    [{ note: 'extra field' }, /Unexpected field/],
+    [{ schema: 2 }, /request schema/],
+    [{ blind: true }, /Blind or unspecified/],
+    [{ blind: undefined }, /Blind or unspecified/],
+    [{ delivery: undefined }, /Expected a JSON object/],
+    [{ criterion: '' }, /bounded nonempty/],
+    [{ revision: 'r2' }, /Criterion revision mismatch/],
+    [{ scopeFile: 'other.json' }, /Knowledge scope file mismatch/],
+    [{ scopeFile: '../grant.json' }, /Knowledge scope file mismatch/],
+    [{ delivery: { ...delivery, components: { api: 'api-40' } } }, /Request delivery mismatch/],
+    [
+      { delivery: { ...delivery, components: { ...delivery.components, web: 'web-12' } } },
+      /Request delivery mismatch/,
+    ],
+    [{ delivery: { ...delivery, profile: 'expanded' } }, /Request delivery mismatch/],
+    [{ delivery: { ...delivery, environment: 'staging' } }, /Request delivery mismatch/],
+    [{ delivery: { ...delivery, organization: 'south' } }, /Request delivery mismatch/],
+    [{ delivery: { ...delivery, product: 'other' } }, /Request delivery mismatch/],
+    [{ delivery: { ...delivery, version: '4.0' } }, /Request delivery mismatch/],
   ]
-  for (const change of variations)
-    await assert.rejects(workspace.query(change), JSON.stringify(change))
+  for (const [change, reason] of variations)
+    await assert.rejects(workspace.query(change), reason, JSON.stringify(change))
 
   await assert.rejects(
     main(workspace.root, ['product-map', 'criterion', 'map.json']),
@@ -75,7 +78,7 @@ test('a map without a knowledge grant or with a blind grant cannot answer', asyn
   save(join(workspace.root, 'grant.json'), knowledgeScope)
 
   workspace.map.knowledge = { scopeFile: 'other.json', references: [] }
-  await assert.rejects(workspace.query({ scopeFile: 'other.json' }), 'missing scope')
+  await assert.rejects(workspace.query({ scopeFile: 'other.json' }), { code: 'ENOENT' })
 
   workspace.map.knowledge = undefined
   await assert.rejects(workspace.query(), /Knowledge configuration/)

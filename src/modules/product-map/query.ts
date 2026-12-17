@@ -88,7 +88,12 @@ function sealedEvidence(input: ProductInput, criterion: Criterion) {
     }
   }
   const states = current.flatMap((test) => test.attempts.map((attempt) => attempt.execution))
-  return { covered: proofs.length > 0, execution: executionOf(states), proofs }
+  return {
+    covered: proofs.length > 0,
+    execution: executionOf(states),
+    inconclusiveAttempts: states.filter((state) => state === 'inconclusive').length,
+    proofs,
+  }
 }
 
 function foundCriterion(
