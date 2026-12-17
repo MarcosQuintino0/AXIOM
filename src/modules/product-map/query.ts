@@ -19,6 +19,7 @@ import { catalogFields, fields, label, parseCatalog, parseDelivery } from './val
 
 type ProofOutcome = 'passed' | 'failed'
 
+/** A closed, non-blind query for one criterion revision of an exact delivery. */
 interface CriterionRequest {
   delivery: Delivery
   criterion: string
@@ -39,6 +40,7 @@ interface Authorization {
 
 const unavailable = { schema: 1, status: 'unavailable' } as const
 
+/** Parse the closed criterion request; blind or unspecified requests are rejected. */
 function parseRequest(value: unknown): CriterionRequest {
   const raw = fields(value, 'schema blind delivery criterion revision scopeFile')
   check(raw.schema === 1, 'Expected criterion request schema 1')
@@ -145,8 +147,8 @@ async function currentCriterion(
   return { input, criterion }
 }
 
-/** Answer one reviewed criterion for the exact delivery without exporting or writing anything. */
-export async function queryCriterion(
+/** Parse a single delivery snapshot without consulting private knowledge. */
+export async function loadCriterion(
   root: string,
   mapFile: string,
   requestFile: string,
@@ -157,20 +159,42 @@ export async function queryCriterion(
   const catalog = parseCatalog(raw)
   const sessions = parseSessions(raw.sessions, catalog)
   check(sameDelivery(catalog.delivery, request.delivery), 'Request delivery mismatch')
-  const { view, references } = requestedKnowledge(root, catalog, raw.knowledge, request.scopeFile)
+  return { root, roots, raw, catalog, sessions, request }
+}
+
+/** Resolve authority and proofs against the same request and knowledge scope. */
+export async function resolveCriterion(resolution: Awaited<ReturnType<typeof loadCriterion>>) {
+  const { root, catalog, raw, request } = resolution
+  const { view, references, scope } = requestedKnowledge(
+    root,
+    catalog,
+    raw.knowledge,
+    request.scopeFile,
+  )
   const declared = catalog.criteria.find((row) => row.id === request.criterion)
-  if (!declared) return unavailable
+  if (!declared) return undefined
 
   const ref = references.get(declared.id)
   const authorized = ref && authorizedCriterion(view, catalog.delivery, ref, declared)
-  if (!ref || !authorized) return unavailable
+  if (!ref || !authorized) return undefined
   check(declared.revision === request.revision, 'Criterion revision mismatch')
-  const resolution = { root, roots, raw, catalog, sessions }
   const { input, criterion } = await currentCriterion(resolution, authorized)
-  return foundCriterion(
+  const answer = foundCriterion(
     catalog.delivery,
     criterion,
     { view, ref },
     sealedEvidence(input, criterion),
   )
+  return { answer, view, scope }
+}
+
+/** Answer one reviewed criterion without exporting private knowledge. */
+export async function queryCriterion(
+  root: string,
+  mapFile: string,
+  requestFile: string,
+  roots: Map<string, string>,
+) {
+  const result = await resolveCriterion(await loadCriterion(root, mapFile, requestFile, roots))
+  return result?.answer ?? unavailable
 }

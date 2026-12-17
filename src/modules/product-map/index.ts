@@ -5,6 +5,7 @@ import { refreshCatalog, scanProduct } from './catalog.js'
 import { appendSessions, applyKnowledge } from './connections.js'
 import { buildProductReport } from './engine/index.js'
 import { manifestBytes, publishMap, readMapJson, relativeSource, sourceRoots } from './files.js'
+import { isPlanMode, planCommand } from './handoff/index.js'
 import { queryCriterion } from './query.js'
 import { printProductMap, renderProductMap } from './ui/index.js'
 import { catalogFields, fields, parseCatalog } from './validation.js'
@@ -122,12 +123,18 @@ async function exportCommand(root: string, [mode, path, ...grants]: string[]) {
 
 type CriterionResult = Awaited<ReturnType<typeof queryCriterion>>
 type ExportResult = Awaited<ReturnType<typeof exportCommand>>
+type PlanResult = Awaited<ReturnType<typeof planCommand>>
 
 /** Read-only query of one reviewed criterion. */
 export function productMapCommand(
   root: string,
   args: ['criterion', ...string[]],
 ): Promise<CriterionResult>
+/** Opt-in handoff of one planned risk; only plan-record writes, and only to the plan store. */
+export function productMapCommand(
+  root: string,
+  args: ['plan-preview' | 'plan-record' | 'plans', ...string[]],
+): Promise<PlanResult>
 /** Scan, render and PDF modes write only new, isolated QA snapshots. */
 export function productMapCommand(
   root: string,
@@ -137,11 +144,13 @@ export function productMapCommand(
 export function productMapCommand(
   root: string,
   args: string[],
-): Promise<ExportResult | CriterionResult>
+): Promise<ExportResult | CriterionResult | PlanResult>
 export function productMapCommand(
   root: string,
   args: string[],
-): Promise<ExportResult | CriterionResult> {
-  if (args[0] === 'criterion') return criterionCommand(root, args.slice(1))
+): Promise<ExportResult | CriterionResult | PlanResult> {
+  const [mode, ...rest] = args
+  if (mode === 'criterion') return criterionCommand(root, rest)
+  if (isPlanMode(mode)) return planCommand(root, mode, rest)
   return exportCommand(root, args)
 }
