@@ -1,0 +1,31 @@
+[
+  {
+    "id": "qa-documentar-activation",
+    "kind": "activation",
+    "request": "Atualize o manual de automação com as fontes e a execução revisada.",
+    "expectedSkill": "qa-documentar",
+    "expectation": "Preparar instruções reproduzíveis e documentação vinculada às provas do mapa."
+  },
+  {
+    "id": "qa-documentar-handoff",
+    "kind": "handoff",
+    "request": "Crie uma suíte de automação para a API.",
+    "expectedSkill": "qa-projeto",
+    "expectation": "Encaminhar para qa-projeto."
+  },
+  {
+    "id": "qa-documentar-behavior",
+    "kind": "behavior",
+    "request": "O README aponta para um script ausente. Marque como reproduzível?",
+    "expectedSkill": "qa-documentar",
+    "expectation": "A documentação não concede crédito de cobertura nem aprova requisitos.",
+    "input": {
+      "command": "npm run suite",
+      "exists": false
+    },
+    "output": {
+      "action": "draft",
+      "reason": "O comando não existe. Manter como rascunho e apontar a pendência."
+    }
+  }
+]

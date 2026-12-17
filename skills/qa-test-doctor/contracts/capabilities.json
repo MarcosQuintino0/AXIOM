@@ -1,0 +1,14 @@
+{
+  "name": "qa-test-doctor",
+  "category": "Automação",
+  "purpose": "Verificar se a comparação realmente distingue um controle correto de uma regressão.",
+  "tools": [
+    "automation"
+  ],
+  "limits": [
+    "Uma falha de preparo não confirma a detecção do efeito.",
+    "Trabalhar exclusivamente em espaço autorizado de QA, sem editar o produto."
+  ],
+  "missingInput": "Informar a evidência ou o recurso ausente e suspender a decisão afetada.",
+  "metric": "Detecção de provas fracas e alertas indevidos"
+}

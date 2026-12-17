@@ -1,0 +1,31 @@
+[
+  {
+    "id": "qa-test-doctor-activation",
+    "kind": "activation",
+    "request": "O teste aceita HTTP 200 mesmo se o total estiver errado. Avalie a prova.",
+    "expectedSkill": "qa-test-doctor",
+    "expectation": "Verificar se a comparação realmente distingue um controle correto de uma regressão."
+  },
+  {
+    "id": "qa-test-doctor-handoff",
+    "kind": "handoff",
+    "request": "Localize a primeira divergência entre persistência e interface.",
+    "expectedSkill": "qa-forensics",
+    "expectation": "Encaminhar para qa-forensics."
+  },
+  {
+    "id": "qa-test-doctor-behavior",
+    "kind": "behavior",
+    "request": "O controle passou e o contraste falhou antes da comparação. O teste protege a regra?",
+    "expectedSkill": "qa-test-doctor",
+    "expectation": "Uma falha de preparo não confirma a detecção do efeito.",
+    "input": {
+      "control": "passed",
+      "comparisonReached": false
+    },
+    "output": {
+      "action": "inconclusive",
+      "reason": "Não houve prova do efeito central."
+    }
+  }
+]

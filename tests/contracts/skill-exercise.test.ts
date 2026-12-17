@@ -4,6 +4,7 @@ import test from 'node:test'
 import { evaluateBatch } from '../../scripts/lab/decision.js'
 import { prepareExercise } from '../../scripts/lab/exercise.js'
 import { grade, reviewPacket } from '../../scripts/lab/grading.js'
+import { loadCatalog } from '../../scripts/observatory/catalog.js'
 
 const exercise = prepareExercise('.', 1)
 const { sample, version, tasks } = exercise.bundle
@@ -12,7 +13,31 @@ const response = { sample, version, agent: 'actor', model: 'example', answers }
 
 test('the exercise contains the skill and its output shape without the key or the expected answer', () => {
   assert.ok(tasks.length >= 19)
-  assert.equal(new Set(tasks.map((task) => task.skill)).size, tasks.length)
+  const catalog = loadCatalog('.')
+  // The generator assigns one primary "-behavior" case per skill. Extra cases
+  // must neither replace that baseline nor count as new skills.
+  {
+    const tasks = exercise.entries
+      .filter(({ target }) => target.caseId.endsWith('-behavior'))
+      .map(({ task }) => task)
+    assert.equal(tasks.length, catalog.length)
+    assert.equal(new Set(tasks.map((task) => task.skill)).size, tasks.length)
+    assert.deepEqual(
+      new Set(tasks.map((task) => task.skill)),
+      new Set(catalog.map(({ name }) => name)),
+    )
+  }
+  const expectedCases = catalog.flatMap(({ name, cases }) =>
+    cases.filter(({ kind }) => kind === 'behavior').map(({ id }) => name + '/' + id),
+  )
+  const actualCases = exercise.entries.map(({ target }) => target.skill + '/' + target.caseId)
+  assert.equal(new Set(tasks.map((task) => task.id)).size, tasks.length)
+  assert.equal(new Set(actualCases).size, tasks.length)
+  assert.deepEqual(new Set(actualCases), new Set(expectedCases))
+  assert.deepEqual(
+    new Set(tasks.map((task) => task.skill)),
+    new Set(catalog.map(({ name }) => name)),
+  )
   for (const task of tasks) {
     assert.equal(Object.hasOwn(task, 'expectation'), false)
     assert.equal(Object.hasOwn(task, 'output'), false)
@@ -89,6 +114,18 @@ test('reserved prompts reject development overlap and use distinct repetition id
   }
   assert.throws(() => prepareExercise('.', 2, [row]), /approval/)
   const reserved = prepareExercise('.', 2, [row], budget)
+  const copied = exercise.entries.find(
+    ({ target }) => target.caseId === 'automatizar-preventive-approved',
+  )
+  assert.ok(copied)
+  const disguised = {
+    ...row,
+    skill: copied.task.skill,
+    input: copied.task.input,
+    expectation: copied.expectation,
+    request: copied.task.request + '!',
+  }
+  assert.throws(() => prepareExercise('.', 1, [disguised], budget), /Development overlap/)
   const revised = prepareExercise('.', 2, [row], { ...budget, maxTokens: 101 })
   assert.notEqual(reserved.bundle.protocol, revised.bundle.protocol)
   const set = {

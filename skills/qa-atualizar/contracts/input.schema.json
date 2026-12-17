@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "qa-atualizar input",
+  "description": "Resumo para avaliação da decisão da skill. Os comandos usam os contratos completos da documentação.",
+  "type": "object",
+  "required": [
+    "edited",
+    "contractPassed"
+  ],
+  "properties": {
+    "edited": {
+      "type": "boolean"
+    },
+    "contractPassed": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

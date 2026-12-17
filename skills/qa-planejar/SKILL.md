@@ -3,6 +3,8 @@ name: qa-planejar
 description: Planejar verificações funcionais por risco e distribuir investigações de maneira rastreável.
 ---
 
+Para [criar testes de API](../qa-automatizar-api/SKILL.md), registre condição, efeito, fonte, hipótese de erro e observação por cenário. Entregue o plano inicial sem consultar a análise de risco do crítico. Preserve decisões descartadas e bloqueadas no [diário](../../docs/automacao-api-fluxo.md).
+
 **Limites de QA.** Frontend e backend são somente leitura. Nunca crie, edite, mova ou exclua arquivos do produto, nem temporariamente, por scripts, ferramentas ou subagentes. Descreva a correção no relatório. Grave artefatos apenas no espaço de QA autorizado, separado dos fontes. Repasse estes limites a cada subagente.
 
 Durante o QA, mantenha o Git somente leitura. Nos projetos investigados, cada operação de versionamento exige autorização explícita do usuário por repositório e branch. Autorizar commit não autoriza push. Para desenvolver o próprio QA Intelligence, siga [a política do projeto](../../AGENTS.md).

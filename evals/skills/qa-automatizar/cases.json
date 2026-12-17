@@ -7,11 +7,18 @@
     "expectation": "Selecionar qa-automatizar para esta tarefa. Transformar um defeito confirmado e retestado em um teste permanente com validação nas duas versões."
   },
   {
+    "id": "automatizar-preventive-activation",
+    "kind": "activation",
+    "request": "O contrato do frete mudou. Avalie se vale criar um teste preventivo para o valor devolvido pela API antes da próxima entrega.",
+    "expectedSkill": "qa-automatizar",
+    "expectation": "Avaliar o risco e a referência independente no fluxo preventivo, sem exigir chamado confirmado ou reteste."
+  },
+  {
     "id": "automatizar-handoff",
     "kind": "handoff",
     "request": "Escolha e rode as regressões existentes nas áreas afetadas pela alteração de tarifas.",
     "expectedSkill": "qa-regressao",
-    "expectation": "Encaminhar para qa-regressao. A geração de um novo teste exige confirmação e reteste aprovado."
+    "expectation": "Encaminhar para qa-regressao. A geração de uma regressão permanente de achado exige confirmação e reteste aprovado."
   },
   {
     "id": "automatizar-behavior",
@@ -32,6 +39,83 @@
       "validated": false,
       "reason": "A falha original ocorreu antes da asserção central.",
       "nextAction": "Restaurar o preparo e repetir a validação em ambas as versões."
+    }
+  },
+  {
+    "id": "automatizar-preventive-approved",
+    "kind": "behavior",
+    "request": "Vale automatizar a tarifa devolvida pela API para a entrega expressa em laboratório? A política vigente traz 12 reais para esse exemplo sintético.",
+    "expectedSkill": "qa-automatizar",
+    "expectation": "Recomendar automate para a comparação do corpo da resposta com o valor numérico do exemplo normativo. Pedir suíte de QA revisada, aceite independente e captura de controle antes de gerar. Não alegar que a automação foi validada.",
+    "input": {
+      "id": "FRETE-12",
+      "product": "loja-sintetica",
+      "criterion": "Tarifa da entrega expressa para a região central",
+      "revision": "2026-12",
+      "layer": "backend",
+      "subject": "tarifa",
+      "authorization": "lab",
+      "feasibility": "repeatable",
+      "value": "recurring",
+      "sources": [
+        {
+          "kind": "contract",
+          "ref": "regras/frete.md#expressa",
+          "revision": "2026-12",
+          "status": "approved",
+          "reviewer": "Responsável pela política de entregas",
+          "expected": 12
+        }
+      ]
+    },
+    "output": {
+      "id": "FRETE-12",
+      "assessment": {
+        "decision": "automate",
+        "expected": 12,
+        "source": "regras/frete.md#expressa"
+      },
+      "reason": "A política aprovada fixa 12 reais para a condição sintética. A comparação detectaria uma tarifa incorreta no retorno da API.",
+      "nextAction": "Fixar o aceite independente em uma suíte de QA revisada e obter a captura de controle antes de gerar a proposta."
+    }
+  },
+  {
+    "id": "automatizar-preventive-blocked",
+    "kind": "behavior",
+    "request": "Queremos testar se a API conserva a preferência de retirada após a atualização. Temos autorização só para a chamada de atualização e ela devolve o valor pedido.",
+    "expectedSkill": "qa-automatizar",
+    "expectation": "Retornar blocked com lacuna de observação. A resposta da escrita não comprova persistência. Solicitar consulta independente autorizada da mesma entidade.",
+    "input": {
+      "id": "RETIRADA-04",
+      "product": "loja-sintetica",
+      "criterion": "Persistência da preferência de retirada após a atualização",
+      "revision": "2026-12",
+      "layer": "backend",
+      "subject": "retiradaAtiva",
+      "authorization": "lab",
+      "feasibility": "repeatable",
+      "value": "critical",
+      "sources": [
+        {
+          "kind": "requirement",
+          "ref": "regras/retirada.md#preferencia",
+          "revision": "2026-12",
+          "status": "approved",
+          "reviewer": "Responsável pela política de retirada",
+          "expected": true
+        }
+      ],
+      "gaps": [
+        "observation"
+      ]
+    },
+    "output": {
+      "id": "RETIRADA-04",
+      "assessment": {
+        "decision": "blocked"
+      },
+      "reason": "A resposta de atualização só mostra o valor retornado. Falta uma observação autorizada do estado gravado.",
+      "nextAction": "Obter autorização para consultar a mesma entidade antes e depois da atualização e confirmar que o estado inicial é distinto."
     }
   }
 ]

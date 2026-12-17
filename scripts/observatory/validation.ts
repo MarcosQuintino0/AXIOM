@@ -36,20 +36,67 @@ export function checked<T>(value: unknown, schema: SchemaObject, label: string):
   return value
 }
 
-/** Contracts describe a concrete task and must reject empty or misspelled payloads. */
+function closedContract(schema: unknown): schema is Record<string, unknown> & {
+  properties: Record<string, unknown>
+  required: unknown[]
+} {
+  return (
+    isRecord(schema) &&
+    !('$async' in schema) &&
+    schema.type === 'object' &&
+    isRecord(schema.properties) &&
+    Object.keys(schema.properties).length > 0 &&
+    schema.additionalProperties === false &&
+    Array.isArray(schema.required) &&
+    schema.required.length > 0
+  )
+}
+
+const unionKeys = new Set(['$schema', 'title', 'description', 'oneOf'])
+const alternativeKeys = new Set([
+  'title',
+  'description',
+  'type',
+  'properties',
+  'required',
+  'additionalProperties',
+  'if',
+  'then',
+  'else',
+])
+
+function closedAlternative(schema: unknown) {
+  if (!closedContract(schema) || !Object.keys(schema).every((key) => alternativeKeys.has(key)))
+    return false
+  // Conditional constraints can narrow the shape, never replace its closed outer record.
+  const conditions = ['if', 'then', 'else'].filter((key) => Object.hasOwn(schema, key))
+  if (
+    conditions.length &&
+    (conditions.length !== 3 || !conditions.every((key) => isRecord(schema[key])))
+  )
+    return false
+  const { properties, required } = schema
+  return (
+    new Set(required).size === required.length &&
+    required.every((key) => typeof key === 'string' && Object.hasOwn(properties, key))
+  )
+}
+
+function closedUnion(schema: Record<string, unknown>) {
+  return (
+    Object.keys(schema).every((key) => unionKeys.has(key)) &&
+    Array.isArray(schema.oneOf) &&
+    schema.oneOf.length >= 2 &&
+    schema.oneOf.every(closedAlternative)
+  )
+}
+
+/** A skill contract accepts a closed object or a union of explicit closed object shapes. */
 export function contractFile(path: string): SchemaObject {
   const schema = loadData(path)
-  if (
-    !isRecord(schema) ||
-    '$async' in schema ||
-    schema.type !== 'object' ||
-    !isRecord(schema.properties) ||
-    !Object.keys(schema.properties).length ||
-    schema.additionalProperties !== false ||
-    !Array.isArray(schema.required) ||
-    !schema.required.length
-  ) {
-    throw new Error('Expected a closed object with required fields in ' + path)
-  }
+  if (!isRecord(schema) || !('oneOf' in schema ? closedUnion(schema) : closedContract(schema)))
+    throw new Error(
+      'Expected a closed object or closed alternatives with required fields in ' + path,
+    )
   return schema
 }

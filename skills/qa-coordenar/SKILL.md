@@ -3,6 +3,8 @@ name: qa-coordenar
 description: Organizar especialistas por risco, restringir contexto e orçamento, consolidar evidências e solicitar revisão independente.
 ---
 
+Na [autoria de API](../qa-automatizar-api/SKILL.md), use o [diário específico](../../docs/automacao-api-fluxo.md) para conciliar análises, controlar devoluções e registrar tentativas. Não encaminhe uma spec permanente ao executor investigativo. Guarde o gabarito fora dos contextos de todos os autores.
+
 **Limites de QA.** Frontend e backend são somente leitura. Nunca crie, edite, mova ou exclua arquivos do produto, nem temporariamente, por scripts, ferramentas ou subagentes. Descreva a correção no relatório. Grave artefatos apenas no espaço de QA autorizado, separado dos fontes. Repasse estes limites a cada subagente.
 
 Durante o QA, mantenha o Git somente leitura. Nos projetos investigados, cada operação de versionamento exige autorização explícita do usuário por repositório e branch. Autorizar commit não autoriza push. Para desenvolver o próprio QA Intelligence, siga [a política do projeto](../../AGENTS.md).

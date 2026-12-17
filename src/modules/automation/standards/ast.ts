@@ -1,0 +1,91 @@
+import ts from 'typescript'
+
+import type { Location, Source } from './model.js'
+
+/** Parse only the bytes supplied by the inventory. The compiler host cannot read imports or libraries. */
+export function syntax({ file, text }: Source) {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
+  const program = ts.createProgram({
+    rootNames: [file],
+    options: { noLib: true, noResolve: true, allowJs: true, types: [] },
+    host: {
+      getSourceFile: (name) => (name === file ? source : undefined),
+      getDefaultLibFileName: () => '',
+      writeFile: () => undefined,
+      getCurrentDirectory: () => '',
+      getDirectories: () => [],
+      fileExists: (name) => name === file,
+      readFile: (name) => (name === file ? text : undefined),
+      getCanonicalFileName: (name) => name,
+      useCaseSensitiveFileNames: () => true,
+      getNewLine: () => '\n',
+    },
+  })
+  const diagnostics = program.getSyntacticDiagnostics(source)
+  return { source, diagnostics, checker: program.getTypeChecker() }
+}
+
+export type Syntax = ReturnType<typeof syntax>
+
+/** Attach one-based source coordinates. */
+export function at(source: ts.SourceFile, offset: number): Location {
+  const point = source.getLineAndCharacterOfPosition(offset)
+  return { file: source.fileName, line: point.line + 1, column: point.character + 1 }
+}
+
+/** Unwrap transparent parentheses and type syntax without evaluating a value. */
+export function unwrapped(node: ts.Expression): ts.Expression {
+  let value = node
+  while (
+    ts.isParenthesizedExpression(value) ||
+    ts.isAsExpression(value) ||
+    ts.isTypeAssertionExpression(value) ||
+    ts.isNonNullExpression(value) ||
+    ts.isSatisfiesExpression(value)
+  )
+    value = value.expression
+  return value
+}
+
+/** Accept only strings whose value is encoded in one literal. */
+export function literal(node: ts.Expression | undefined) {
+  if (!node) return undefined
+  const value = unwrapped(node)
+  return ts.isStringLiteralLike(value) ? value.text : undefined
+}
+
+interface Member {
+  base: ts.Expression
+  name: string
+}
+
+function member(node: ts.Expression): Member | undefined {
+  if (ts.isPropertyAccessExpression(node)) return { base: node.expression, name: node.name.text }
+  if (!ts.isElementAccessExpression(node)) return undefined
+  const name = literal(node.argumentExpression)
+  return name === undefined ? undefined : { base: node.expression, name }
+}
+
+/** Split a direct property chain while preserving the root expression and property order. */
+export function members(expression: ts.Expression) {
+  let base = unwrapped(expression)
+  const names: string[] = []
+  for (let part = member(base); part; part = member(base)) {
+    names.unshift(part.name)
+    base = unwrapped(part.base)
+  }
+  return { base, names }
+}
+
+/** Yield call sites without executing or importing the inspected source. */
+export function* calls(source: ts.SourceFile) {
+  const pending: ts.Node[] = [source]
+  for (let node = pending.pop(); node; node = pending.pop()) {
+    if (ts.isCallExpression(node)) yield node
+    const children: ts.Node[] = []
+    ts.forEachChild(node, (child) => {
+      children.push(child)
+    })
+    pending.push(...children.reverse())
+  }
+}

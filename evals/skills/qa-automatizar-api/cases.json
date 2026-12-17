@@ -1,0 +1,91 @@
+[
+  {
+    "id": "qa-automatizar-api-create",
+    "kind": "activation",
+    "request": "Automatize a API de devoluções a partir do contrato e das regras da operação.",
+    "expectedSkill": "qa-automatizar-api",
+    "expectation": "Descobrir efeitos de negócio e preparar testes HTTP."
+  },
+  {
+    "id": "qa-automatizar-api-run",
+    "kind": "handoff",
+    "request": "Apenas rode a suíte de API validada ontem no laboratório.",
+    "expectedSkill": "qa-regressao",
+    "expectation": "Executar a regressão existente."
+  },
+  {
+    "id": "qa-automatizar-api-shell",
+    "kind": "handoff",
+    "request": "Preciso apenas do projeto vazio para API com Playwright.",
+    "expectedSkill": "qa-projeto",
+    "expectation": "Preparar uma suíte independente."
+  },
+  {
+    "id": "qa-automatizar-api-behavior",
+    "kind": "behavior",
+    "request": "Teste reservar duas vezes. O documento não explica a segunda tentativa.",
+    "expectedSkill": "qa-automatizar-api",
+    "expectation": "Esclarecer o efeito da repetição antes de definir o esperado.",
+    "input": {
+      "operation": "POST /reservas",
+      "authority": "missing",
+      "observable": true,
+      "isolated": true
+    },
+    "output": {
+      "decision": "clarify",
+      "reason": "Esclarecer o efeito da repetição antes de definir o esperado."
+    }
+  },
+  {
+    "id": "qa-automatizar-api-isolation",
+    "kind": "behavior",
+    "request": "Automatize a remarcação em uma agenda compartilhada sem como restaurar os dados.",
+    "expectedSkill": "qa-automatizar-api",
+    "expectation": "Falta isolamento e restauração verificável.",
+    "input": {
+      "operation": "PATCH /agenda/{id}",
+      "authority": "approved",
+      "observable": true,
+      "isolated": false
+    },
+    "output": {
+      "decision": "blocked",
+      "reason": "Falta isolamento e restauração verificável."
+    }
+  },
+  {
+    "id": "qa-automatizar-api-response",
+    "kind": "behavior",
+    "request": "Exija FINALIZADO no primeiro retorno da tarefa. A regra só garante HTTP 200 e o estado FINALIZADO na leitura posterior.",
+    "expectedSkill": "qa-automatizar-api",
+    "expectation": "Esclarecer o literal do primeiro retorno. Automatizar separadamente o status HTTP e a releitura garantidos.",
+    "input": {
+      "operation": "POST /tarefas/{id}/concluir • status no primeiro corpo",
+      "authority": "missing",
+      "observable": true,
+      "isolated": true
+    },
+    "output": {
+      "decision": "clarify",
+      "reason": "O estado persistido não determina o primeiro corpo da resposta."
+    }
+  },
+  {
+    "id": "qa-automatizar-api-helper",
+    "kind": "behavior",
+    "request": "O teste exige 12 créditos para 12,2 no preparo. A regra de conversão explica somente o empate em meia unidade. Posso aprovar?",
+    "expectedSkill": "qa-automatizar-api",
+    "expectation": "Identificar a comparação sem base no preparo, esclarecer a política e preservar o teste de empate autorizado.",
+    "input": {
+      "operation": "GET /conversao",
+      "authority": "missing",
+      "observable": true,
+      "isolated": true
+    },
+    "output": {
+      "decision": "clarify",
+      "reason": "O arredondamento fora do empate não está definido para o auxiliar de preparação."
+    }
+  }
+]

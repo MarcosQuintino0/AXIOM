@@ -1,0 +1,31 @@
+[
+  {
+    "id": "qa-projeto-activation",
+    "kind": "activation",
+    "request": "Prepare dois projetos de automação para a mesma loja, um para API e outro para tela.",
+    "expectedSkill": "qa-projeto",
+    "expectation": "Preparar um projeto isolado de automação com núcleo local e configuração da equipe."
+  },
+  {
+    "id": "qa-projeto-handoff",
+    "kind": "handoff",
+    "request": "Preciso decidir se automatizo uma validação de aparência.",
+    "expectedSkill": "qa-automatizar",
+    "expectation": "Encaminhar para qa-automatizar."
+  },
+  {
+    "id": "qa-projeto-behavior",
+    "kind": "behavior",
+    "request": "O destino solicitado já tem uma suíte com customizações. Pode substituir?",
+    "expectedSkill": "qa-projeto",
+    "expectation": "Não crie arquivos no produto nem reutilize uma pasta com trabalho alheio.",
+    "input": {
+      "profile": "api",
+      "occupied": true
+    },
+    "output": {
+      "action": "preserve",
+      "reason": "O destino já está ocupado. Propor outra pasta vazia."
+    }
+  }
+]

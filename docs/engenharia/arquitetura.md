@@ -24,6 +24,7 @@ flowchart LR
 
 | Mudança | Onde começar | Como verificar |
 | --- | --- | --- |
+| Automação preventiva | [Comandos de automação](../../src/modules/automation/index.ts) e [orientação](../automacao.md). | Verifique a decisão, as duas camadas, conflitos de atualização e a entrega com evidência incompleta. |
 | Entrada, escopo e estado | [CLI](../../src/cli.ts), [tipos da missão e sessão](../../src/core/types.ts), [política](../../src/core/policy.ts) e [transação](../../src/core/session/transaction.ts). | Teste o comando com uma missão válida e com entrada rejeitada. Para persistência, exercite retomada e leitura de estado existente. |
 | Contexto, diff e inteligência | [Coletor](../../src/context/index.ts), [impacto](../../src/context/impact.ts) e [comandos de inteligência](../../src/modules/intelligence.ts). O [grafo](../../src/context/intelligence-graph.ts) reúne sinais, regras e achados com proveniência. | Verifique caminhos declarados, limites, lacunas, invalidação e associação de hipóteses a evidências. |
 | Planejamento e execução | [Planejamento](../../src/modules/planning.ts) valida planos, limites e vínculos. [Investigação](../../src/modules/investigation.ts) usa os mesmos [limites de execução](../../src/core/run-limits.ts) em `preflight` e `run`. Apenas a execução reserva uma tentativa. [Navegador](../../src/tools/browser.ts) executa passos declarativos. | Exercite `run` com um controle e um caso divergente. Ao mudar um passo, siga o protocolo em [experimentos](../experiments.md) e verifique a ação real no laboratório. |

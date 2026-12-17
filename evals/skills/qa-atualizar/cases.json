@@ -1,0 +1,31 @@
+[
+  {
+    "id": "qa-atualizar-activation",
+    "kind": "activation",
+    "request": "Quero atualizar tools/ sem perder extensões locais.",
+    "expectedSkill": "qa-atualizar",
+    "expectation": "Comparar versões das ferramentas de QA, preservar configurações e ensaiar a mudança."
+  },
+  {
+    "id": "qa-atualizar-handoff",
+    "kind": "handoff",
+    "request": "O produto ainda não tem repositório de testes. Prepare um.",
+    "expectedSkill": "qa-projeto",
+    "expectation": "Encaminhar para qa-projeto."
+  },
+  {
+    "id": "qa-atualizar-behavior",
+    "kind": "behavior",
+    "request": "Uma extensão continua no disco, mas a candidata não a chama. Atualizo?",
+    "expectedSkill": "qa-atualizar",
+    "expectation": "Nunca resolver conflitos sobrescrevendo ou omitir o ensaio das extensões.",
+    "input": {
+      "edited": false,
+      "contractPassed": false
+    },
+    "output": {
+      "action": "suspend",
+      "reason": "O efeito do contrato mudou. Manter a versão atual."
+    }
+  }
+]
