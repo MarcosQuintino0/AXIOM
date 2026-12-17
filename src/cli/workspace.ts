@@ -16,7 +16,7 @@ import { evidenceSummary, pulse, team } from '../modules/team.js'
 import { witnesses } from '../modules/witnesses.js'
 import { analyzeImpact, collectContext, readSource } from './context.js'
 import { briefing, missionDetails, orientation } from './documentation.js'
-import { replayCommand, runCommand } from './execution.js'
+import { preflightCommand, replayCommand, runCommand } from './execution.js'
 import { readBody } from './input.js'
 import { planCommand } from './planning.js'
 
@@ -88,6 +88,7 @@ const workspaceCommands: Readonly<Record<string, WorkspaceCommand>> = {
   handoff: (context, id) => handoff(context, id ?? ''),
   review: (context, file) => review(context, readBody(file)),
   knowledge: (context, file) => exportKnowledge(context, readBody(file)),
+  preflight: preflightCommand,
   run: runCommand,
   replay: replayCommand,
   evidence: readEvidence,

@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["source", "mapAvailable"],
+  "properties": {
+    "source": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "mapAvailable": {
+      "type": "boolean"
+    }
+  },
+  "title": "qa-seguranca-codigo input",
+  "description": "Resumo da situação a avaliar. Use somente dados sintéticos e fontes autorizadas."
+}

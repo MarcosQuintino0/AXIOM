@@ -29,6 +29,18 @@ function validateMission(mission: Mission): void {
   )
 }
 
+function checkTokens(additionalLimits: MissionBudget) {
+  const { maxTokens, reserveTokens = 0 } = additionalLimits
+  if (maxTokens !== undefined)
+    requireThat(Number.isSafeInteger(maxTokens) && maxTokens > 0, 'Limite de tokens inválido')
+  requireThat(
+    Number.isSafeInteger(reserveTokens) &&
+      reserveTokens >= 0 &&
+      (reserveTokens === 0 || (maxTokens !== undefined && reserveTokens < maxTokens)),
+    'Reserva de tokens inválida',
+  )
+}
+
 function resolveExecutionBudget(budget: MissionBudget | undefined): ExecutionBudget {
   const {
     maxRuns = DEFAULT_EXECUTION_LIMITS.maxRuns,
@@ -40,6 +52,7 @@ function resolveExecutionBudget(budget: MissionBudget | undefined): ExecutionBud
   for (const limit of [maxRuns, maxSteps, maxMinutes]) {
     requireThat(Number.isSafeInteger(limit) && limit > 0, 'Orçamento inválido')
   }
+  checkTokens(additionalLimits)
   return { maxRuns, maxSteps, maxMinutes, ...additionalLimits }
 }
 

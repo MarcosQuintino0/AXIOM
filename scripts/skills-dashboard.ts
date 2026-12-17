@@ -1,9 +1,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { exportFeatures } from './observatory/features/output.js'
 import { buildObservatory } from './observatory/report.js'
 import { renderObservatory } from './observatory/view/index.js'
 
+console.log(exportFeatures(process.cwd()))
 const report = buildObservatory(process.cwd())
 const output = join(process.cwd(), 'artifacts', 'observatory')
 mkdirSync(output, { recursive: true })

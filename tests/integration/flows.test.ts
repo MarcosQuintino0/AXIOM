@@ -140,7 +140,6 @@ test('rejects invalid probes without spending actions or creating an execution',
     { probes: [probe, probe] },
     { probes: [probe, probe, probe] },
     { steps: [action, { ...assertion, actual: 3 }] },
-    { steps: [action, { ...assertion, actual: { ref: 'pedido', path: 'saldo' } }] },
     {
       steps: [action, assertion, assertion],
       probes: [probe, { ...probe, role: 'challenge', step: 3 }],
@@ -148,6 +147,12 @@ test('rejects invalid probes without spending actions or creating an execution',
   ]) {
     await assert.rejects(qa.run(overrides), /probe|controle e desafio/)
   }
+  await assert.rejects(
+    qa.run({
+      steps: [action, { ...assertion, actual: { ref: 'pedido', path: 'saldo' } }],
+    }),
+    /path deve ser uma lista no passo 2/,
+  )
   const result = await qa.schedule()
   assert.equal(result.left.runs, 12)
   assert.equal(result.left.steps, 150)

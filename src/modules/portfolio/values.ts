@@ -12,7 +12,8 @@ function pathSegment(value: unknown): value is string | number {
   return typeof value === 'string' || (typeof value === 'number' && Number.isInteger(value))
 }
 
-function resolvePath(source: Observation, segments: unknown[]): SourceValue | undefined {
+/** Distinguish an absent property from an observed null, including array indices. */
+export function resolvePath(source: Observation, segments: unknown[]): SourceValue | undefined {
   let value = source.value
   const parts: PropertyPath = []
   for (const part of segments) {

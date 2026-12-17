@@ -1,0 +1,38 @@
+{
+  "base": "5d8c719964c75b03b42897eb603ef52dba1eba80",
+  "patchSha256": "74112162de91c1bcb67d7251d063c8e90bbc15cd5bf4b49299971d4511a1b04b",
+  "sha256": {
+    "src": "b7337d6d68d2a743c17465e4233e13f0b3b8101ccf3a3c2dd3d9ceaceb9b3bc3",
+    "skills": "a711a18f11822b645a759d98b1c520e6ac1adbf2b0605f6d7557de87e2f5bc75",
+    "docs": "24209895305476d438b6b36655d9262c421135d365e41930373f35b1b5b103e0",
+    "package.json": "f88d27f05dda7e0ee4d0496a1d58ef348577f382b56e74855ed851a235e36bb3",
+    "package-lock.json": "0c93d6ef7cf8d2699871af4576f5a51aaf90d954d0a41e8ea32a8712de94bcec"
+  },
+  "lfExceptions": {
+    "package-lock.json": "LF",
+    "docs/context.md": "LF",
+    "docs/modelo-de-negocio.md": "LF",
+    "docs/pedidos.md": "LF",
+    "docs/pilot.md": "LF",
+    "src/context/index.mjs": "LF",
+    "src/context/safety.mjs": "LF",
+    "src/context/zoho.mjs": "LF",
+    "src/modules/business-model.mjs": "LF",
+    "src/modules/design.mjs": "LF",
+    "src/modules/hypotheses.mjs": "LF",
+    "src/modules/portfolio.mjs": [
+      51,
+      52,
+      125
+    ],
+    "src/modules/samples.mjs": [
+      11
+    ],
+    "src/modules/selection.mjs": "LF",
+    "skills/qa-investigar/references/cobertura.md": "LF",
+    "skills/qa-investigar/references/protocolo.md": [
+      109,
+      110
+    ]
+  }
+}

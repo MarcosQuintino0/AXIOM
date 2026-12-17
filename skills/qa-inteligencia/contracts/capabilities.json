@@ -6,6 +6,7 @@
     "graph",
     "predict",
     "diagnose",
+    "product-map",
     "knowledge:local"
   ],
   "limits": [

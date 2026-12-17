@@ -1,0 +1,29 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Pedidos",
+    "version": "4.8"
+  },
+  "paths": {
+    "/pedidos/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "atualizarValores",
+        "responses": {
+          "200": {
+            "description": "Pedido atualizado"
+          }
+        }
+      }
+    }
+  }
+}

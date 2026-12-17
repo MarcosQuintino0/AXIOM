@@ -49,13 +49,18 @@ function isText(value: unknown): value is string {
   return typeof value === 'string'
 }
 
-function validateFinding(value: unknown): asserts value is FindingInput {
+function validateFinding(value: unknown, index: number): asserts value is FindingInput {
   requireThat(isRecord(value), 'Campo obrigatório: title')
   for (const field of FINDING_TEXT) {
     const text = value[field]
     requireThat(isText(text) && text.trim(), 'Campo obrigatório: ' + field)
   }
-  requireThat(isText(value.run), 'Indique execução com hipótese e observação válida')
+  requireThat(
+    isText(value.run) && /^E[1-9]\d*$/.test(value.run),
+    'findings[' +
+      index +
+      '].run exige um único ID, como E2. Cite controles em steps ou observed. Separe efeitos independentes.',
+  )
   requireThat(value.replay === undefined || isText(value.replay), 'Replay incompatível')
 }
 
@@ -165,7 +170,7 @@ function reportedFinding(
   index: number,
   limitations: Set<string>,
 ) {
-  validateFinding(input)
+  validateFinding(input, index)
   const evidence = findingEvidence(context, input)
   const repeat = validateReplay(context, input, evidence)
   recordReplayLimitations(context, evidence, repeat, limitations)

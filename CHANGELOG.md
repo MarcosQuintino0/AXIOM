@@ -6,6 +6,15 @@
 
 - O [piloto de cadastro](docs/engenharia/onboarding.md) inclui a skill qa-onboarding, prévia sem gravação, aplicação vinculada à revisão e seleção de contexto para planejar e investigar.
 
+- O [módulo de segurança](docs/seguranca/modulo.md) adiciona o comando `qa seguranca`, o mapa determinístico da superfície, scanners em contêineres com triagem, o relatório HTML para leigos e as skills `qa-seguranca`, `qa-seguranca-codigo` e `qa-seguranca-relatorio`.
+- O [mapa de funcionalidades](README.md#mapa-de-funcionalidades) reúne árvore, jornadas, conexões e critérios de revisão em um HTML offline. O comando `npm run funcionalidades` atualiza a cópia local e a CI gera outra a cada PR.
+
+- O [mapa de cobertura por produto](docs/mapa-cobertura.md) separa frontend e backend, mostra lacunas por módulo e diferencia automação de resultado da execução.
+
+- Os testes de segurança defensivos passam a fazer parte do escopo, limitados pelas [regras de engajamento](docs/seguranca/escopo.md). O [laboratório Aurora](docs/seguranca/laboratorio.md) oferece uma loja com várias empresas e falhas plantadas, no nível 8 de dificuldade, para desenvolver e avaliar o módulo de segurança. O gabarito fica fora do repositório.
+
+- A [referência da investigação](evals/results/investigacao-20261214.md) fica congelada. A skill confere o plano e o saldo com `preflight`, verifica exclusões com `notContains` e identifica recusas em lotes independentes.
+
 - A retomada rejeita registros de consumo inválidos antes de calcular o orçamento. O build recria a distribuição local.
 - Os [controles de engenharia](docs/engenharia/consolidacao.md) protegem os requisitos mínimos, detectam asserções constantes e medem mudanças em scripts críticos separadamente.
 - Os ensaios de mutação incluem orçamento e decisão de aprovação. O painel exibe consumo e tempo disponíveis e identifica exercícios assistidos.

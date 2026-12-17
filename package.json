@@ -46,6 +46,7 @@
     "inspect:architecture": "tsx scripts/inspect-architecture.ts",
     "dashboard": "tsx scripts/quality-gates.ts release --dashboard",
     "skills:dashboard": "tsx scripts/skills-dashboard.ts",
+    "funcionalidades": "tsx scripts/features-dashboard.ts",
     "skills:exam": "tsx scripts/skills-exam.ts",
     "integrar": "tsx scripts/integrar.ts",
     "test:integration": "npm run build && node --import tsx --test --test-concurrency=1 \"tests/integration/*.test.ts\"",
