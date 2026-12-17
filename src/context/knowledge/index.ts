@@ -1,5 +1,5 @@
 import { requireThat as check } from '../../core/shared/assertions.js'
-import { refresh } from './merge.js'
+import { manualSources, refresh } from './merge.js'
 import { verifyDecisions } from './review.js'
 import { commitSnapshot, latest, revoke, snapshots } from './snapshots.js'
 import { type ProductStore, withStore } from './store.js'
@@ -55,10 +55,23 @@ export function ingestKnowledge(
   root: string,
   scope: KnowledgeScope,
   batch: KnowledgeBatch,
+  expectedRevision?: number,
 ): KnowledgeView {
   const grant = parseScope(scope)
   const changes = parseBatch(grant, batch)
   const view = withStore(root, grant, true, (store) => {
+    if (expectedRevision !== undefined) {
+      const prior = latest(store, grant.version)
+      const manual = manualSources(prior?.items ?? [])
+      check(
+        changes.items.every((item) => !manual.has(item.source)),
+        'Cannot replace a manual source',
+      )
+      check(
+        (prior?.revision ?? 0) === expectedRevision,
+        'Knowledge revision changed. Preview again.',
+      )
+    }
     revoke(store, changes.revoked)
     const edited = [
       ...changes.items.map((item) => item.source),

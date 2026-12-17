@@ -6,7 +6,8 @@
     "graph",
     "predict",
     "diagnose",
-    "product-map"
+    "product-map",
+    "knowledge:local"
   ],
   "limits": [
     "A consulta de evidência não confirma defeitos nem substitui a execução funcional.",

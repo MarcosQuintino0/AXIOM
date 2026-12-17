@@ -58,3 +58,52 @@ Para usar a referência histórica, execute `npm ci` na pasta impressa e use `no
 ## Mapa por produto
 
 A [avaliação EXP-0001](../experiments/EXP-0001.md) fixa a referência de cobertura por missão antes da projeção de produto.
+
+[Referência dos ensaios de cenários](cenarios.md)
+
+## Automação em 15/12/2026
+
+A [experiência EXP-0002](../experiments/EXP-0002.md) usa o conteúdo de
+`skills/qa-automatizar/SKILL.md` na base `82c1fe6a3e9d52d653a9c9521ff933dccf12cc09`.
+Os braços de desenvolvimento foram preservados no laboratório externo.
+SHA-256 em bytes dos textos fornecidos a GPT-6.2 Sol high:
+
+| Braço | SHA-256 |
+| --- | --- |
+| Referência | `e6f761a0b05e40bcf2dd4526303f3b547adc9259ff69cf33965d2f384c0776b6` |
+| Candidata 01 | `7208bda7321a386e5490219890d627502e43e7079c90a2fe7e836386a6516913` |
+| Candidata 02 | `3832c6538859c861c0f9c53555cdc46649c2328c6686b0625b2423dcdce5941a` |
+| Candidata 03 | `7f6ddfa8f2fcdadcd6dac9fd4f9f559aaa5960cd2e460dcd257b55ad3c8fe860` |
+| Revisão após a campanha 03 | `b1d44c75676a863224f38d8ca0c73efb7c6473aa4e04d6dc95754bff5f5b701f` |
+| Conferência prévia · 03 | `c6804c92952ed744d068f9e795fe54b0e63bf923df4887a170b5b392bcc1440b` |
+| Candidata 04 · aceite e controle | `da10bcf670c0c1f85d4db625cc22a7176cc7005d12dbd019a240423def45a5f0` |
+| Candidata 05 · retomada com parecer | `1a1e0abb80af49e95b1b0f55fbcf3494331673a8c016dd7b4d5e08914dce3239` |
+| Candidata 06 · efeito exigido | `8deec833c43e0955e214638db6cb39cf30feecb901c8a854244ffae2966679ef` |
+| Revisão 06 · encaminhamento | `0571f98ac35d0ca4644da4b4bf525260da5634c7b03488f61c263c58d457d21f` |
+| Revisão 06 · condição de aplicação | `99909e83e9052e4f6a0a9753ab341e48a89026e36078e5e5fe6f120490dcbef8` |
+
+Essas assinaturas identificam instruções de triagem. O commit de base não
+inclui o código local das ferramentas sob avaliação.
+
+## Automação preventiva · Pilotos de decisão 18 e 19
+
+São versões locais de `qa-automatizar` na worktree de automação, sem
+publicação entre os pilotos. O [protocolo de avaliação](../experiments/EXP-0002.md#pilotos-18-e-19--perguntas-e-contas)
+identifica arquivos compilados, limites e perdas da coleta.
+
+| Versão nos pilotos | SHA-256 do texto integral |
+| --- | --- |
+| Referência 17 usada no piloto 18 | `c9ff69899f78ecc7d404ed703efd080ec7ee947b6398b22ae82042f11337509b` |
+| Orientação de perguntas 18 e referência de 19 | `a41399c9317cf2b8095f373f066b75e382cf2189ab993ddec9f5dce942807442` |
+| Cálculo de todas as contas derivadas 18 | `f7ecccb0da43f6da4d243ac5619c4ac04f18c85ba8bf98a01bc2eeb2c327be50` |
+| Cálculo seletivo 19 | `029a300572e4f923c82695c7a9f2bd82b2d691860240c63e773c44c2198947f6` |
+| Orientação sobre rascunhos após o piloto 19 | `734ec761287c0c26f873fda25ccd52112f7a13c6d6be260e123826a803ef9cca` |
+| Encaminhamento por categoria do piloto 20 | `b0b73030930eb80096ae517bd70e55007c3c88991a7305fd37a112ea371a5b85` |
+
+A [rodada 21](../results/automacao-20261216-21.md) e o piloto 23
+usaram o mesmo texto integral escolhido no piloto 20. Na rodada 21,
+o laboratório preservou a categoria original durante a retomada.
+A variante do [piloto 22](../results/automacao-20261216-23.md),
+`d134894e887505c262efdadc89b2dc56171f6108dc2d533928ee45a8675977e1`,
+ficou restrita ao laboratório por recomendar automação sem confirmar
+a escolha do solicitante.

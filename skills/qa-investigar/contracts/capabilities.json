@@ -11,7 +11,8 @@
     "run",
     "evidence",
     "replay",
-    "close"
+    "close",
+    "knowledge:local"
   ],
   "limits": [
     "A confirmação formal cabe à revisão independente.",

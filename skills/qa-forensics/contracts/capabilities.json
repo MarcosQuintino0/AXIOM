@@ -1,0 +1,14 @@
+{
+  "name": "qa-forensics",
+  "category": "Automação",
+  "purpose": "Localizar a primeira divergência comprovada entre eventos da mesma tentativa.",
+  "tools": [
+    "automation"
+  ],
+  "limits": [
+    "Um evento ausente não comprova a causa da falha.",
+    "Trabalhar exclusivamente em espaço autorizado de QA, sem editar o produto."
+  ],
+  "missingInput": "Informar a evidência ou o recurso ausente e suspender a decisão afetada.",
+  "metric": "Primeira divergência localizada sem inferir causa"
+}

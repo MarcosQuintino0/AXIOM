@@ -1,6 +1,6 @@
 {
   "name": "qa-intelligence",
-  "version": "0.0.1",
+  "version": "0.1.0-dev.1",
   "private": true,
   "type": "module",
   "files": [
@@ -28,6 +28,7 @@
   "scripts": {
     "guide:reading": "tsx scripts/guide-reading.ts",
     "knowledge": "tsx scripts/knowledge.ts",
+    "knowledge:local": "tsx scripts/knowledge.ts",
     "prepare": "npm run build",
     "build": "node scripts/clean-build.ts && tsc -p tsconfig.build.json && tsx scripts/copy-assets.ts",
     "typecheck": "tsc --noEmit",
@@ -45,8 +46,10 @@
     "inspect:architecture": "tsx scripts/inspect-architecture.ts",
     "dashboard": "tsx scripts/quality-gates.ts release --dashboard",
     "skills:dashboard": "tsx scripts/skills-dashboard.ts",
+    "funcionalidades": "tsx scripts/features-dashboard.ts",
     "skills:exam": "tsx scripts/skills-exam.ts",
     "integrar": "tsx scripts/integrar.ts",
+    "entrega": "tsx scripts/engineering/delivery.ts",
     "test:integration": "npm run build && node --import tsx --test --test-concurrency=1 \"tests/integration/*.test.ts\"",
     "test:unit": "npm run build && node --import tsx --test --test-concurrency=1 \"tests/unit/*.test.ts\"",
     "test:contracts": "npm run build && node --import tsx --test --test-concurrency=1 \"tests/contracts/*.test.ts\"",

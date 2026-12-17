@@ -1,8 +1,63 @@
 # Histórico do QA Intelligence
 
-## Ainda sem versão oficial
+## 0.1.0-dev.1 · Em desenvolvimento
+
+- O [fechamento de tarefas](docs/governanca/branches.md#limpeza-no-fechamento) inclui remover a cópia temporária após confirmar a entrega, preservar dados locais e conferir o inventário final.
+
+- A [governança de entregas](docs/governanca/branches.md) explicita a autonomia de Git no QA Intelligence. `npm run entrega` identifica a revisão, lista trabalho local e confere a presença do commit integrado na develop. Os [ADRs](docs/arquitetura/decisoes/README.md) registram escolhas duradouras com o próprio PR.
+- A [versão](docs/governanca/versionamento.md) abre o ciclo 0.1.0 pelas novas capacidades. A tag histórica permanece intacta. O conjunto ainda não foi publicado como 0.1.0.
+
+- O [fechamento dos worktrees](docs/governanca/branches.md#fechamento-dos-worktrees) exige conferir o que chegou à develop e registrar entregas pendentes antes de limpar branches.
+
+- O [experimento de cenários](docs/engenharia/cenarios.md) recomenda comparações com uma variável alterada, separa regras em conflito e inclui um laboratório local de devoluções.
+
+- O [piloto de cadastro](docs/engenharia/onboarding.md) inclui a skill qa-onboarding, prévia sem gravação, aplicação vinculada à revisão e seleção de contexto para planejar e investigar.
+
+- O [guia de testes de API](docs/automacao-api.md#o-que-dispara-cada-efeito-e-quando-ele-fica-visível) orienta a separar a permissão para testar, o efeito de um reenvio e o prazo de cada verificação.
+
+- O diário de [automação de API](docs/automacao-api.md#quando-a-revisão-troca-os-dados-do-caso) aponta mudanças de condição entre propostas e revisões do plano para conferência antes da autoria.
+
+- O toolkit API 1.4.0 acrescenta a fase `runner` à captura de autoria direta. `--with-data` instala 1.4.1 em novos projetos API. O diário impede duas reservas da mesma tentativa canônica por trabalhadores diferentes. O planejamento rejeita a mesma fonte relativa usada como regra e medição mesmo com caminhos equivalentes. A [atualização por ensaio](docs/automacao-atualizar.md) reconhece os manifestos oficiais 1.3.0 e permite restaurá-los pela reversão da promoção.
+
+- O adaptador SQLite do exemplo de QA verifica a propriedade do pedido antes de iniciar o descarte do item. Duplicidade de referência mantém a limpeza pendente e indica ambiguidade. A confirmação transacional continua obrigatória.
+
+- A geração e o vínculo revisado de API preservam o valor literal `null` aprovado para um campo presente, inclusive na releitura. Campo ausente continua diferente de nulo. [Geração de specs](docs/automacao-projeto.md#gerar-uma-spec)
+- A [automação de API](docs/automacao-api.md) cruza inventário e mapa, confere ciclos de autoria e revisão e calcula 51 indicadores por amostra. Projetos de API podem incluir o ciclo de massa 1.3.0 e exigir recibos de limpeza no gate.
+- O [módulo de segurança](docs/seguranca/modulo.md) adiciona o comando `qa seguranca`, o mapa determinístico da superfície, scanners em contêineres com triagem, o relatório HTML para leigos e as skills `qa-seguranca`, `qa-seguranca-codigo` e `qa-seguranca-relatorio`.
+- O [gate de automação](docs/automacao.md#conferir-o-plano-anterior-à-geração) aceita `--plan` para comparar o escopo com os critérios e tentativas definidos antes da geração. Testes ausentes também impedem a aprovação.
+- A [prova de gravação](docs/automacao-projeto.md#confirmar-o-estado-inicial-sem-perder-a-releitura) pode reservar a releitura antes de conhecer o valor inicial. A confirmação mantém o tipo do dado e exige parecer independente.
+
+- A [qa-automatizar](skills/qa-automatizar/SKILL.md) orienta a distinguir uma política geral de um dado da operação e de um estado a preparar. Antes de pedir uma confirmação conjunta, confere se uma resposta negativa deixaria claro qual condição falta.
+
+- A [qa-automatizar](skills/qa-automatizar/SKILL.md) verifica se uma resposta literal basta para resolver o pedido. Quando duas condições independentes mudam o efeito, orienta a perguntar pelas duas na mesma consulta.
+
+- A [retomada de perguntas](docs/automacao.md#conferir-o-que-falta-responder) distingue perguntas ausentes ou vazias, categorias fora do pedido e respostas em rascunho. A CLI confere categorias e vínculos. O QA verifica se a resposta resolve cada condição.
+
+- A [correção de um cálculo no aceite](docs/automacao-projeto.md#corrigir-um-erro-de-cálculo-no-aceite) preserva o parecer original e exige uma segunda leitura independente e a correção justificada pelo primeiro revisor antes de conferir a medição.
+
+- O catálogo da qa-automatizar avalia separadamente pedidos preventivos e regressões de achados. O laboratório seleciona o formato da resposta conforme o tipo de pedido e rejeita trocas entre esses fluxos.
+
+- A [retomada de um pedido](docs/automacao.md#medição-recebida-depois-da-pergunta) preserva uma medição recebida depois da pergunta. O parecer fica vinculado à nova evidência e uma divergência em qualquer leitura exige investigação.
+
+- O [diagnóstico de API](docs/automacao-diagnostico.md#quando-o-tipo-do-campo-muda) registra quando a comparação final falha porque o servidor devolveu um objeto ou uma lista no lugar do valor escalar. O novo coletor mantém apenas o tipo no rastro.
+
+- Testes novos de tela distinguem o resultado visível de cópias ocultas em layouts responsivos. A retomada de uma pergunta sobre dados ou pré-condições exige uma regra original aprovada e preserva a caixa das âncoras de arquivo. A [auditoria](docs/automacao-auditoria.md) bloqueia campos repetidos no plano e no comprovante.
+
+- A geração de testes com [valor derivado](docs/automacao-projeto.md#conferir-também-o-exemplo-aprovado) exige uma suíte com aceite e controle. Uma regra incompleta pode ser retomada com resposta e parecer vinculados. O mapa permite registrar pares inconclusivos sem promover sua cobertura. O contraste em API verifica a identidade observada nas leituras do registro.
+
+- As novas specs de Cypress e Playwright leem o texto renderizado e exigem mudança após o clique final. Na API, a opção [entity](docs/automacao.md#conferir-de-quem-é-o-resultado) permite confirmar o registro antes de comparar o valor. A criação com [manifesto de entrega](docs/automacao-projeto.md#preparar-a-medição) fixa também a organização e o ambiente. A geração rejeita campos JSON duplicados e pede esclarecimento para referências locais circulares reconhecidas.
+
+- As novas specs de tela em Playwright registram [onde a comparação parou](docs/automacao-diagnostico.md#localizar-uma-interrupção-no-playwright) quando a captura e o erro nativo confirmam a etapa. O QA Forensics pode distinguir preparo, visibilidade e leitura sem atribuir uma causa que o teste não observou. O coletor deixa de aproveitar o texto anterior quando a leitura seguinte termina pendente.
+
+- A [releitura em API](docs/automacao-projeto.md#comprovar-gravação-por-releitura) compara o estado anterior e o estado retornado por uma nova consulta ao mesmo registro. A geração exige revisão e controle com as duas observações em ordem.
+
+- A [automação preventiva](docs/automacao.md) avalia o pedido antes de gerar testes. Agora é possível retomar uma pergunta sobre a regra, conferir o parecer independente e exigir nova medição antes de escrever uma spec. O fluxo de regressão confirmada continua disponível. O novo comando `automation` também reúne projetos, ferramentas locais, diagnósticos e revisão da entrega.
+
+- O [mapa de funcionalidades](README.md#mapa-de-funcionalidades) reúne árvore, jornadas, conexões e critérios de revisão em um HTML offline. O comando `npm run funcionalidades` atualiza a cópia local e a CI gera outra a cada PR.
 
 - O [mapa de cobertura por produto](docs/mapa-cobertura.md) separa frontend e backend, mostra lacunas por módulo e diferencia automação de resultado da execução.
+
+- Os testes de segurança defensivos passam a fazer parte do escopo, limitados pelas [regras de engajamento](docs/seguranca/escopo.md). O [laboratório Aurora](docs/seguranca/laboratorio.md) oferece uma loja com várias empresas e falhas plantadas, no nível 8 de dificuldade, para desenvolver e avaliar o módulo de segurança. O gabarito fica fora do repositório.
 
 - A [referência da investigação](evals/results/investigacao-20261214.md) fica congelada. A skill confere o plano e o saldo com `preflight`, verifica exclusões com `notContains` e identifica recusas em lotes independentes.
 

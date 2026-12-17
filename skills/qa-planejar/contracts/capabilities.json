@@ -6,7 +6,8 @@
     "mission",
     "impact",
     "plan",
-    "next"
+    "next",
+    "knowledge:local"
   ],
   "limits": [
     "O pedido de plano não autoriza a execução da investigação.",

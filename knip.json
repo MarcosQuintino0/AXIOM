@@ -1,6 +1,8 @@
 {
   "entry": [
     "eslint.maintenance.mjs",
+    "examples/api-data-sqlite/run.ts",
+    "examples/api-data-sqlite/observe-process.ts",
     "scripts/engineering/navigation.ts",
     "scripts/knowledge-map/client.ts",
     "src/cli.ts",

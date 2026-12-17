@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-
-import { Ajv } from 'ajv'
+import { isDeepStrictEqual } from 'node:util'
 
 import { digest } from '../../src/core/shared/hash.js'
 import { validateBudget } from '../measurements/campaign.js'
 import { loadCatalog } from '../observatory/catalog.js'
+import { taskContract } from '../observatory/task-contract.js'
 import { checked, closed, contractFile, textValue } from '../observatory/validation.js'
 import type { LabTarget } from './decision.js'
 
@@ -57,6 +57,14 @@ function normalize(request: string) {
   return request.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim()
 }
 
+function repeatsExample(row: Trial, example: Trial) {
+  return (
+    row.skill === example.skill &&
+    normalize(row.expectation) === normalize(example.expectation) &&
+    isDeepStrictEqual(row.input, example.input)
+  )
+}
+
 function trials(root: string, reserve: unknown) {
   const examples = development(root)
   if (reserve === undefined) return examples
@@ -70,6 +78,7 @@ function trials(root: string, reserve: unknown) {
   for (const row of rows) {
     if (!known.has(row.skill)) throw new Error('Unknown skill')
     if (
+      examples.some((entry) => repeatsExample(row, entry)) ||
       catalog.some(
         (item) => item.id === row.id || normalize(item.request) === normalize(row.request),
       )
@@ -82,9 +91,8 @@ function trials(root: string, reserve: unknown) {
 function prepareTask(root: string, item: Trial, repetition: number) {
   const { skill, id: caseId, capability, critical, request, input, expectation } = item
   const target: LabTarget = { skill, caseId, capability, critical, repetition, kind: 'behavior' }
-  const { instructions, input: inputSchema, output: contract } = materials(root, skill)
-  const validator = new Ajv({ strict: true, ownProperties: true })
-  if (!validator.validate(inputSchema, input)) throw new Error('Invalid case input: ' + caseId)
+  const { instructions, input: inputSchema, output } = materials(root, skill)
+  const contract = taskContract(inputSchema, output)(input, caseId)
   const id = digest(JSON.stringify([skill, caseId, repetition])).slice(0, 16)
   return { target, expectation, task: { id, skill, request, input, contract, instructions } }
 }

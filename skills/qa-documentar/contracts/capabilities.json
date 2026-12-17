@@ -1,0 +1,15 @@
+{
+  "name": "qa-documentar",
+  "category": "Automação",
+  "purpose": "Preparar instruções reproduzíveis e documentação vinculada às provas do mapa.",
+  "tools": [
+    "automation",
+    "product-map"
+  ],
+  "limits": [
+    "A documentação não concede crédito de cobertura nem aprova requisitos.",
+    "Trabalhar exclusivamente em espaço autorizado de QA, sem editar o produto."
+  ],
+  "missingInput": "Informar a evidência ou o recurso ausente e suspender a decisão afetada.",
+  "metric": "Tarefas reproduzidas sem ajuda"
+}

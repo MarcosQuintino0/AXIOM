@@ -1,0 +1,9 @@
+{
+  "name": "qa-seguranca-relatorio",
+  "category": "Segurança",
+  "purpose": "Registrar achados em formato compacto e gerar o relatório HTML para leigos.",
+  "tools": ["seguranca"],
+  "limits": ["O HTML é gerado só pela CLI.", "Provas fora do escopo ou destrutivas são recusadas."],
+  "missingInput": "Peça o achados.json e a missão. Sem prova executada, use confiança provável ou hipótese.",
+  "metric": "Provas reproduzidas por leitores sem conhecimento de segurança"
+}

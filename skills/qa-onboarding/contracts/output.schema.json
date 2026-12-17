@@ -1,0 +1,59 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "qa-onboarding output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "sources",
+    "written",
+    "reason"
+  ],
+  "properties": {
+    "status": {
+      "enum": [
+        "blocked",
+        "preview",
+        "applied"
+      ]
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "uniqueItems": true
+    },
+    "written": {
+      "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    }
+  },
+  "if": {
+    "properties": {
+      "status": {
+        "const": "applied"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "written": {
+        "const": true
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "written": {
+        "const": false
+      }
+    }
+  }
+}

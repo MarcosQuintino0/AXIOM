@@ -14,7 +14,7 @@ npm run integrar -- NUMERO SHA_COMPLETO --integrar
 
 O comando aceita apenas o repositório do QA Intelligence e uma origem interna de trabalho para develop. Confere se a base faz parte do histórico, se o PR está aberto e pronto e se Testes (Ubuntu), Windows e Skills terminaram com sucesso. Outras verificações pendentes ou falhas também impedem a integração. Reconsulta o PR e vincula o merge ao SHA revisado. O comando não avalia o conteúdo do parecer. Essa responsabilidade cabe ao agente.
 
-5. Atualize as referências com `git fetch origin main develop`. Confira o commit integrado em `origin/develop`, o estado da main e a ausência de alterações pendentes. Informe o resultado ao usuário. Em falha de rede, confira o estado do PR antes de repetir a operação.
+5. Atualize as referências com `git fetch origin main develop`. Siga a [conferência de entrega](branches.md#conferência-de-entrega) e rode `npm run entrega -- --confirmar SHA_DO_MERGE`. Confira o commit integrado em `origin/develop`, o estado da main e a ausência de alterações pendentes. Informe o resultado ao usuário. Em falha de rede, confira o estado do PR antes de repetir a operação.
 
 ## Quando parar
 

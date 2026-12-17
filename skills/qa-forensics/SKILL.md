@@ -1,0 +1,19 @@
+---
+name: qa-forensics
+description: Localizar a primeira divergência comprovável de uma falha funcional já observada, correlacionando requisição, API, persistência e interface com a tentativa de automação.
+---
+
+# QA Forensics
+
+Para [testes HTTP](../qa-automatizar-api/SKILL.md), relacione tentativa, ID criado, solicitação, resposta, evento assíncrono e releitura. Uma confirmação de transporte não comprova o estado final. Preserve os erros do ciclo de massa separadamente da primeira divergência de negócio.
+
+**Limites de QA.** Frontend e backend são somente leitura, inclusive por ferramentas e subagentes. Use só o espaço autorizado de QA. Cada operação de Git que publique ou registre alterações exige autorização explícita do usuário para o repositório e a branch. Autorizar commit não autoriza push.
+
+1. Confirme o incidente, a versão, a identidade da tentativa e a fonte independente para cada resultado esperado. Liste os pontos de controle em ordem causal para a mesma ação, mesmo registro e mesmos dados sintéticos.
+2. Use as evidências do laboratório local autorizado. Correlacione as observações com a ação e os dados da mesma tentativa. Preserve o frontend e o backend em somente leitura.
+3. Registre as observações, as tentativas esperadas e o resultado terminal conforme [o contrato de diagnóstico](../../docs/automacao-diagnostico.md). Diferencie campos ausentes de valores nulos e identifique chamadas concorrentes com alvos distintos.
+4. Execute `qa automation forensics FILE.json`. Cite o primeiro ponto divergente, seus valores e os checkpoints anteriores conferidos. Se o checkpoint anterior estiver sem evidência ou ambíguo, registre o caso como inconclusivo. Trate instabilidade e tentativas excluídas mesmo quando outra tentativa passou.
+5. Se houver interrupção, procure a [etapa registrada pelo Playwright](../../docs/automacao-diagnostico.md#localizar-uma-interrupção-no-playwright). Correlacione a ação, a resposta e a visibilidade do alvo na mesma tentativa. Se faltarem tempos, declare a ordem desconhecida. Preserve a falha original.
+6. Registre hipóteses com o nome de hipótese e a evidência que falta. Um primeiro sintoma comprova onde a expectativa divergiu. Uma afirmação sobre a causa exige prova própria.
+
+Para desafiar a eficácia da própria spec em versões de contraste, use [qa-test-doctor](../qa-test-doctor/SKILL.md).

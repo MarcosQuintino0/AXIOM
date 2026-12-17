@@ -367,6 +367,18 @@
       "example": "npm run inspect:architecture"
     },
     {
+      "id": "knowledge:local",
+      "kind": "script",
+      "version": 1,
+      "capabilities": ["context", "knowledge", "planning"],
+      "determinism": "stateful",
+      "resources": ["node", "sources"],
+      "effects": ["artifacts", "library-write"],
+      "input": "Private QA folder, explicit scope and local catalog or export",
+      "output": "Inventory, preview, product revision or cited context",
+      "example": "npm run knowledge:local -- inventory ./qa scope.json catalog.json"
+    },
+    {
       "id": "knowledge",
       "kind": "qa",
       "version": 1,
@@ -752,6 +764,18 @@
       "input": "Current session and recorded evidence",
       "output": "Live dashboard loopback URL",
       "example": "qa watch"
+    },
+    {
+      "id": "seguranca",
+      "kind": "qa",
+      "version": 1,
+      "capabilities": ["security", "reporting", "evidence"],
+      "determinism": "environment",
+      "resources": ["mission", "docker", "lab", "evidence"],
+      "effects": ["artifacts", "lab-actions"],
+      "input": "Security mission and stage name",
+      "output": "Surface map, scanner candidates, burst histogram or HTML report",
+      "example": "qa seguranca varrer --missao missao.json"
     }
   ]
 }

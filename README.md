@@ -1,18 +1,28 @@
 # QA Intelligence
 
+**[Mapa de funcionalidades](#mapa-de-funcionalidades)** · Execute `npm run funcionalidades` e abra `artifacts/observatory/funcionalidades.html` para escolher uma tarefa e acompanhar o que cada skill entrega.
+
+Para planejar testes com uma tabela de decisão, consulte o [experimento de cenários](docs/engenharia/cenarios.md).
+
+Para cadastrar um produto e consultar referências por tarefa, comece pelo [piloto de conhecimento local](docs/engenharia/onboarding.md).
+
 [Painel de qualidade](docs/engenharia/observatorio.md) · Execute `npm run dashboard` e abra `artifacts/dashboard/index.html` para consultar as skills, a evolução, o mapa e as verificações locais.
 
-**V0.0.1** na main · [Ciclo de investigação](docs/plataforma.md) · [Equipe e central de qualidade](docs/equipe.md)
+**0.1.0-dev.1** em desenvolvimento · [Versões](docs/governanca/versionamento.md) · [Decisões de arquitetura](docs/arquitetura/decisoes/README.md) · [Ciclo de investigação](docs/plataforma.md) · [Equipe e central de qualidade](docs/equipe.md)
 
 O QA Intelligence investiga defeitos funcionais e regressões em aplicações locais autorizadas. A partir de um chamado, de uma alteração ou de exploração aberta, a IA do cliente propõe hipóteses e escolhe os testes. Node e Playwright executam os passos e guardam as evidências para revisão.
 
-Por exemplo, ao cancelar uma reserva, o cliente consegue usar de novo todo o saldo liberado? O teste pode comparar o saldo exibido com a quantidade aceita no próximo pedido. Esse é o escopo da investigação funcional. Produção, testes de invasão e pesquisa de vulnerabilidades de segurança ficam fora dele.
+Por exemplo, ao cancelar uma reserva, o cliente consegue usar de novo todo o saldo liberado? O teste pode comparar o saldo exibido com a quantidade aceita no próximo pedido. Esse é o escopo da investigação funcional. Produção fica sempre fora dele. Testes de segurança são uma frente separada, limitada pelas [regras de engajamento](docs/seguranca/escopo.md).
+
+[Automação preventiva](docs/automacao.md) · Antes de gerar testes, confira se a regra é independente, o efeito é repetível e a suíte ainda precisa dessa comparação.
 
 | Quero | Por onde começar |
 |---|---|
+| Descobrir cenários e escrever testes HTTP com massa isolada | [Automação de API](docs/automacao-api.md) · [Skill](skills/qa-automatizar-api/SKILL.md) |
 | Ver cobertura por módulo, tela, operação e teste | [Mapa de cobertura](docs/mapa-cobertura.md) |
 | Preparar uma missão e restaurar os dados entre testes | [Guia do laboratório](docs/laboratorio.md) |
 | Escolher o que testar e qual efeito verificar | [Categorias de defeitos funcionais](docs/defeitos-funcionais.md) |
+| Testar a segurança em um alvo autorizado | [Módulo de segurança](docs/seguranca/modulo.md), [regras de engajamento](docs/seguranca/escopo.md) e [laboratório Aurora](docs/seguranca/laboratorio.md) |
 | Comparar versões da skill e interpretar os resultados | [Critérios de excelência](docs/criterios-excelencia.md) |
 | Desenvolver o QA Intelligence ou criar uma skill | [qa-desenvolver](skills/qa-desenvolver/SKILL.md) e [fluxo de contribuição](CONTRIBUTING.md) |
 | Avaliar decisões das skills | [Laboratório](docs/engenharia/laboratorio-skills.md), [orçamento](docs/engenharia/medicoes.md) e [três rodadas de mesa](evals/results/mesa-skills.md) |
@@ -26,6 +36,49 @@ Por exemplo, ao cancelar uma reserva, o cliente consegue usar de novo todo o sal
 | Ver evolução, perfis e testes das skills | [Painel offline](docs/engenharia/observatorio.md) e [programa de excelência](docs/planos-futuros/excelencia.md) com [balanço de resultados](docs/planos-futuros/balanco.md) |
 | Avaliar uma skill ou interpretar as verificações do projeto | [qa-avaliar-skill](skills/qa-avaliar-skill/SKILL.md), [qa-qualidade](skills/qa-qualidade/SKILL.md) e [qa-arquitetura](skills/qa-arquitetura/SKILL.md) |
 | Consultar entregas e prioridades | [Mudanças](CHANGELOG.md) e [roadmap](ROADMAP.md) |
+
+## Mapa de funcionalidades
+
+Com Node 24 e `npm ci`, execute `npm run funcionalidades`. O arquivo
+`artifacts/observatory/funcionalidades.html` abre offline em um navegador
+moderno, inclusive no celular, sem servidor nem JavaScript. Para abrir pelo
+Remote, baixe o HTML e use o navegador se a prévia não permitir navegar por
+links internos. O [mapa de cobertura](docs/mapa-cobertura.md) de um produto
+é gerado separadamente.
+
+- **Árvore** organiza as funções por tarefa. Abra uma delas para consultar
+  o exemplo fictício, a skill responsável e suas ferramentas.
+- **Jornadas** acompanha o caminho do bug à regressão, da mudança ao teste
+  ou da lacuna à evidência. Abra uma etapa ou siga o desvio indicado.
+- **Conexões** mostra uma função por vez. Abra uma ferramenta para ver as
+  outras skills que a declaram. As trocas de evidência citam o guia de origem.
+  Os caminhos sugeridos dependem da jornada ou do pedido fictício indicado.
+- **Como o agente pensa** compara dois pareceres fictícios pelos critérios
+  de revisão. Os exemplos ilustram decisões observáveis e não usam dados de sessões.
+
+Use Tab e Enter ou toque nos links. Voltar no navegador recupera a tela
+anterior. Para conferir uma cópia local sem substituí-la, execute
+`npm run funcionalidades -- --check`. Se ela estiver desatualizada, gere-a
+novamente. O código no topo identifica os dados exibidos. A verificação
+compara o arquivo inteiro, inclusive a apresentação.
+
+### Como manter o mapa
+
+Atualize os contratos em `skills/*/contracts/capabilities.json`, os casos
+públicos em `evals/skills/*/cases.json` e o [catálogo](docs/engenharia/ferramentas.md)
+quando alterar as respectivas capacidades. O gerador recalcula contagens,
+vínculos e destinos. Uma skill nova aparece em **Outras tarefas** até receber
+um título curto e uma área em [model.ts](scripts/observatory/features/model.ts).
+Ao remover ou renomear uma skill, atualize os exemplos, os rótulos, os guias
+das trocas e as [jornadas](scripts/observatory/features/journeys.ts) que a citam.
+Referências órfãs ou fontes exigidas ausentes interrompem a geração.
+
+Revise o significado das etapas e dos [pareceres](scripts/observatory/features/decisions.ts)
+ao mudar uma regra. Os testes verificam referências e exemplos, mas a revisão
+humana ainda precisa conferir se o texto representa a regra atual.
+`npm run check` exercita a geração e a navegação. O trabalho Skills da CI
+também gera o HTML com `npm run skills:dashboard` e o inclui no artefato
+`qa-observatory` do PR.
 
 ## Permissões das skills
 
@@ -108,4 +161,4 @@ O comando `npm run example` (também disponível como `node examples/validated-c
 - [Linguagem dos experimentos](docs/experiments.md)
 - [Git local, indexação e adaptador Zoho Sprints](docs/context.md)
 
-O laboratório, gabaritos, dados de produto e campanhas ficam em diretórios independentes. Os testes deste repositório usam somente exemplos genéricos. Chamados e notas de versão ficam locais. A integração completa com o Zoho foi adiada.
+Os laboratórios de QA funcional, os gabaritos, os dados de produto e as campanhas ficam em diretórios independentes. O [laboratório de segurança](docs/seguranca/laboratorio.md) e o gabarito dele também ficam fora do repositório, na pasta do operador. Os testes deste repositório usam somente exemplos genéricos. Chamados e notas de versão ficam locais. A integração completa com o Zoho foi adiada.

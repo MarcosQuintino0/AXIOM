@@ -1,0 +1,12 @@
+{
+  "id": "funcionalidades",
+  "kind": "script",
+  "version": 1,
+  "capabilities": ["reporting", "visual"],
+  "determinism": "fixed",
+  "resources": ["node", "checkout"],
+  "effects": ["artifacts"],
+  "input": "Skill instructions, capability contracts, public examples and tool catalog",
+  "output": "Offline HTML feature map with journeys, connections and review criteria",
+  "example": "npm run funcionalidades"
+}

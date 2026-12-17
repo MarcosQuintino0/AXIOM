@@ -167,6 +167,18 @@ function rowValues({ keys, labels }: Matrix, row: MatrixRow) {
   )
 }
 
+/** Reuse the bounded feasible grid and its pair identifiers for decision tables. */
+export function decisionGrid(factors: unknown, exclude: unknown) {
+  check(isRecord(factors), 'Expected named factors')
+  const matrix = enumerate(factors, Object.keys(factors))
+  const rows = feasibleCandidates(matrix, exclude, undefined).map(({ row, pairs }) => ({
+    indices: row,
+    pairs,
+    values: rowValues(matrix, row),
+  }))
+  return { keys: matrix.keys, labels: matrix.labels, rows }
+}
+
 function suggest(
   matrix: Matrix,
   candidates: Candidate[],

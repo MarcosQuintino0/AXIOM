@@ -1,0 +1,30 @@
+[
+  {
+    "id": "3a67e3c0f512a0139abb6f773194aac586139cc2e4eadd10069092c44a9b2efd",
+    "reason": "O teste de isolamento de rede foi movido com o laboratório para a pasta do operador (tests/isolamento.test.ts, 3 de 3 passando). No repositório, o substituto impede que a pasta labs/ ou um compose de laboratório vulnerável volte a ser versionado.",
+    "reference": "#24",
+    "replacement": "tests/unit/security-lab-outside-repo.test.ts",
+    "replacementHash": "41b798d247c0626632460012666f400fd52b181d2a13d9be0d126bc72199043d"
+  },
+  {
+    "id": "7bcfd1a117082bbe5ea169ee197562da7dbd9071066e85494fd0f4a0b37020f5",
+    "reason": "O teste de isolamento de rede foi movido com o laboratório para a pasta do operador (tests/isolamento.test.ts, 3 de 3 passando). No repositório, o substituto impede que a pasta labs/ ou um compose de laboratório vulnerável volte a ser versionado.",
+    "reference": "#24",
+    "replacement": "tests/unit/security-lab-outside-repo.test.ts",
+    "replacementHash": "41b798d247c0626632460012666f400fd52b181d2a13d9be0d126bc72199043d"
+  },
+  {
+    "id": "e7fee1ec55affaa29ea45b7c92b5cbfe2c093d33765f17b27208806934a5b42f",
+    "reason": "O teste de isolamento de rede foi movido com o laboratório para a pasta do operador (tests/isolamento.test.ts, 3 de 3 passando). No repositório, o substituto impede que a pasta labs/ ou um compose de laboratório vulnerável volte a ser versionado.",
+    "reference": "#24",
+    "replacement": "tests/unit/security-lab-outside-repo.test.ts",
+    "replacementHash": "41b798d247c0626632460012666f400fd52b181d2a13d9be0d126bc72199043d"
+  },
+  {
+    "id": "345c6d85bc3fe2801b7bf38ec729b5ed46327d856ae083c9148f78adf440f82a",
+    "reason": "O teste de isolamento de rede foi movido com o laboratório para a pasta do operador (tests/isolamento.test.ts, 3 de 3 passando). No repositório, o substituto impede que a pasta labs/ ou um compose de laboratório vulnerável volte a ser versionado.",
+    "reference": "#24",
+    "replacement": "tests/unit/security-lab-outside-repo.test.ts",
+    "replacementHash": "41b798d247c0626632460012666f400fd52b181d2a13d9be0d126bc72199043d"
+  }
+]

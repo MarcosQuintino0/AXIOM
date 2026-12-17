@@ -21,4 +21,4 @@ flowchart LR
 4. Siga o [procedimento de PR e integração](docs/governanca/desenvolvimento.md). A automação de verificação é somente leitura. O agente conduz o merge após a revisão.
 5. Consulte [versionamento e entregas](docs/governanca/versionamento.md) antes de propor uma publicação.
 
-Decisões duradouras ficam em [arquitetura](docs/arquitetura/decisoes/0001-integracao.md). O [roadmap](ROADMAP.md) separa entregas de hipóteses futuras.
+Para o próprio QA Intelligence, faça commit e push na branch da tarefa sem nova autorização. Nos demais projetos, exija autorização explícita para cada operação. Use `npm run entrega` após atualizar as referências, no início e no fechamento. Registre [decisões duradouras](docs/arquitetura/decisoes/README.md) no mesmo PR. Mudanças rotineiras seguem o ADR vigente. O [roadmap](ROADMAP.md) separa entregas de hipóteses futuras.
