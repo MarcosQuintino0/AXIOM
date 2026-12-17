@@ -1,0 +1,12 @@
+{
+  "id": "automation",
+  "kind": "qa",
+  "version": 1,
+  "capabilities": ["automation", "evidence", "coverage"],
+  "determinism": "stateful",
+  "resources": ["catalog", "sources", "evidence"],
+  "effects": ["artifacts", "generated-test"],
+  "input": "Scoped automation decisions, controlled QA projects or reviewed execution records",
+  "output": "Decision, generated QA files, update preview, evidence review or delivery gate",
+  "example": "qa automation decide facts.json"
+}

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { Ajv } from 'ajv'
 
+import { taskContract } from './task-contract.js'
 import type { SkillCase, SkillDetail, SkillProfile } from './types.js'
 import { checked, closed, contractFile, loadData, textValue } from './validation.js'
 
@@ -53,16 +54,23 @@ function loadCases(root: string, name: string, names: string[]) {
   return cases
 }
 
-function verifyExamples(folder: string, cases: SkillCase[], side: 'input' | 'output') {
-  const path = join(folder, side + '.schema.json')
+function verifyExamples(folder: string, cases: SkillCase[]) {
+  const inputPath = join(folder, 'input.schema.json')
+  const outputPath = join(folder, 'output.schema.json')
+  const input = contractFile(inputPath)
+  const output = contractFile(outputPath)
+  const select = taskContract(input, output)
   const ajv = new Ajv({ strict: true, ownProperties: true })
-  const validate = ajv.compile(contractFile(path))
+  for (const schema of [input, output]) {
+    const validate = ajv.compile(schema)
+    if (validate({}) || validate(null)) throw new Error('Empty examples accepted in ' + folder)
+  }
   const examples = cases.filter((entry) => entry.kind === 'behavior')
   for (const entry of examples) {
-    if (!validate(entry[side]))
-      throw new Error(path + ' ' + entry.id + ' ' + ajv.errorsText(validate.errors))
+    const contract = select(entry.input, inputPath + ' ' + entry.id)
+    if (!ajv.validate(output, entry.output) || !ajv.validate(contract, entry.output))
+      throw new Error(outputPath + ' ' + entry.id + ' ' + ajv.errorsText(ajv.errors))
   }
-  if (validate({}) || validate(null)) throw new Error('Empty examples accepted in ' + path)
   return examples.length
 }
 
@@ -72,8 +80,7 @@ function skill(root: string, name: string, names: string[]): SkillDetail {
   const profile = checked<SkillProfile>(loadData(path), profileSchema, path)
   if (profile.name !== name) throw new Error('Capability name mismatch in ' + path)
   const cases = loadCases(root, name, names)
-  const input = verifyExamples(folder, cases, 'input')
-  const output = verifyExamples(folder, cases, 'output')
+  const count = verifyExamples(folder, cases)
   return {
     ...profile,
     cases,
@@ -92,12 +99,12 @@ function skill(root: string, name: string, names: string[]): SkillDetail {
       {
         name: 'Entrada',
         passed: true,
-        detail: input + ' exemplo(s) válido(s), vazio e nulo rejeitados',
+        detail: count + ' exemplo(s) válido(s), vazio e nulo rejeitados',
       },
       {
         name: 'Saída',
         passed: true,
-        detail: output + ' exemplo(s) válido(s), vazio e nulo rejeitados',
+        detail: count + ' exemplo(s) válido(s), vazio e nulo rejeitados',
       },
     ],
   }

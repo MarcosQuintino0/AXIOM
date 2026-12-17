@@ -69,6 +69,27 @@ async function draftCatalog(root: string, file: string, roots: Map<string, strin
   }
 }
 
+/** Resolve the same authority, recorded sessions and inventory for the map and its consumers. */
+export async function resolveProductCatalog(
+  root: string,
+  value: unknown,
+  roots: Map<string, string>,
+) {
+  const raw = fields(
+    value,
+    'schema delivery criteria bindings observations knowledge sessions inventory',
+  )
+  const catalog = parseCatalog(raw)
+  const authorized = applyKnowledge(root, catalog, raw.knowledge)
+  const scoped = await appendSessions(root, authorized, raw.sessions, catalog)
+  const { input, changes, scope } = await refreshCatalog(root, roots, scoped, raw.inventory)
+  const withheld = catalog.criteria.length - scoped.criteria.length
+  const duplicateCount = Array.isArray(raw.observations)
+    ? raw.observations.length - catalog.observations.length
+    : 0
+  return { input, changes, scope, withheld, duplicateCount }
+}
+
 /** Standalone workspace command. All output goes to new, isolated QA snapshots. */
 export async function productMapCommand(root: string, args: string[]) {
   const [mode, path, ...grants] = args
@@ -79,15 +100,11 @@ export async function productMapCommand(root: string, args: string[]) {
   const file = relativeSource(path)
   const roots = sourceRoots(grants)
   if (mode === 'scan') return draftCatalog(root, file, roots)
-  const raw = fields(
+  const { input, changes, scope, withheld } = await resolveProductCatalog(
+    root,
     await readMapJson(root, file),
-    'schema delivery criteria bindings observations knowledge sessions inventory',
+    roots,
   )
-  const catalog = parseCatalog(raw)
-  const authorized = applyKnowledge(root, catalog, raw.knowledge)
-  const scoped = await appendSessions(root, authorized, raw.sessions, catalog)
-  const { input, changes, scope } = await refreshCatalog(root, roots, scoped, raw.inventory)
-  const withheld = catalog.criteria.length - scoped.criteria.length
   const result = await exportReport(
     root,
     input,

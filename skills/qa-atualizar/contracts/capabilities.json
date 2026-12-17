@@ -1,0 +1,14 @@
+{
+  "name": "qa-atualizar",
+  "category": "Automação",
+  "purpose": "Comparar versões das ferramentas de QA, preservar configurações e ensaiar a mudança.",
+  "tools": [
+    "automation"
+  ],
+  "limits": [
+    "Nunca resolver conflitos sobrescrevendo ou omitir o ensaio das extensões.",
+    "Trabalhar exclusivamente em espaço autorizado de QA, sem editar o produto."
+  ],
+  "missingInput": "Informar a evidência ou o recurso ausente e suspender a decisão afetada.",
+  "metric": "Preservação de arquivos e comportamento"
+}

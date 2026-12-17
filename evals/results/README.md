@@ -4,8 +4,21 @@ Para cada EXP-NNNN, registre versões, pares concluídos, metas, defeitos distin
 
 O diretório é específico das avaliações. A pasta results de uma execução local continua ignorada.
 
+- [16/12/2026 · O que aconteceu com a instrução nova e o segundo revisor](automacao-20261216-23.md)
+- [16/12/2026 · 297 de 300 detecções e uma dúvida de locação](automacao-20261216-21.md)
+- [16/12/2026 · Encaminhamento sem ajuda e revisão de 36 pedidos](automacao-20261216-20.md)
+- [16/12/2026 · Perguntas incompletas e cálculo em lotes menores](automacao-20261216-19.md)
+- [16/12/2026 · 296 de 300 detecções e quatro perdas na tecelagem](automacao-20261216-17.md)
+- [16/12/2026 · Recuperação de testes bloqueados por erro de cálculo](automacao-20261216-16.md)
+- [16/12/2026 · Primeira pergunta, 300 regressões e um erro de revisão](automacao-20261216-15.md)
+- [16/12/2026 · Diálogo sobre regras e medições posteriores à pergunta](automacao-20261216-14.md)
+- [16/12/2026 · Cinco sistemas, regras ambíguas e diagnóstico de tipos](automacao-20261216-12.md)
+- [16/12/2026 · Triagem em texto livre, retomadas e telas responsivas](automacao-20261216-11.md)
+- [16/12/2026 · Quando uma regra aprovada ainda produz o teste errado](automacao-20261216-10.md)
+- [16/12/2026 · Automação preventiva, triagem e contraprovas em tela e API](automacao-20261216.md)
 - [15/12/2026 · Mapa de cobertura por produto](mapa-cobertura.md)
 - [14/12/2026 · Comparações e decisão de congelamento](../results/investigacao-20261214.md)
+- [15/12/2026 · Automação preventiva, pilotos e limitações](automacao-20261215.md)
 - [Conhecimento por tarefa](conhecimento-por-tarefa.md)
 - [Comparação por modalidade](cenarios-1.md)
 - [Comparação com referência compartilhada](cenarios-2.md)

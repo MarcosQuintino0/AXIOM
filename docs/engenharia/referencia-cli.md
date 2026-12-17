@@ -12,6 +12,7 @@ Use `qa` na instalação ou `node src/cli.mjs` após `npm run build` no checkout
 | --- | --- |
 | `qa --version` | Exibe a versão do pacote. |
 | `qa actions [ações]` | Filtra a referência por até oito nomes separados por vírgulas. |
+| `qa automation modo entrada [opções ...]` | Decide sobre automação, gera testes, diagnostica resultados e avalia uma entrega de QA. |
 | `qa center seleção.json` | Reúne sessões em um painel. Use a pasta pai como raiz. |
 | `qa help` | Mostra o protocolo de investigação. |
 | `qa product-map modo arquivo.json [origem=pasta ...]` | Gera inventário, mapa HTML ou PDF de cobertura de frontend e backend. |

@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "qa-projeto input",
+  "description": "Resumo para avaliação da decisão da skill. Os comandos usam os contratos completos da documentação.",
+  "type": "object",
+  "required": [
+    "profile",
+    "occupied"
+  ],
+  "properties": {
+    "profile": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "occupied": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

@@ -8,6 +8,10 @@ export const usage: Readonly<Record<string, readonly [string, string]>> = {
     'ETAPA --missao missao.json',
     'Teste de segurança defensivo: validar, mapa, varrer, triagem, rajada, navegador e relatorio.',
   ],
+  automation: [
+    'modo entrada [opções ...]',
+    'Decide sobre automação, gera testes, diagnostica resultados e avalia uma entrega de QA.',
+  ],
   'product-map': [
     'modo arquivo.json [origem=pasta ...]',
     'Gera inventário, mapa HTML ou PDF de cobertura de frontend e backend.',

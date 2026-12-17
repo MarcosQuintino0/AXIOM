@@ -93,8 +93,16 @@ function candidates(items: InventoryItem[], declarations: Declaration[]): Criter
 }
 
 /** Read declared sources without executing product code or treating a route as a verified rule. */
-export async function scanProduct(root: string, file: string, roots: Map<string, string>) {
-  const raw = fields(await readMapJson(root, file), 'schema delivery sources')
+export async function scanProduct(
+  root: string,
+  file: string,
+  roots: Map<string, string>,
+  options?: {
+    parse: (text: string) => unknown
+    inspect: (sources: readonly InventorySource[]) => void
+  },
+) {
+  const raw = fields(await readMapJson(root, file, options?.parse), 'schema delivery sources')
   check(raw.schema === 1, 'Expected inventory schema 1')
   const delivery = parseDelivery(raw.delivery)
   const declarations = entries(raw.sources, declaration, 2000).sort((left, right) =>
@@ -102,6 +110,7 @@ export async function scanProduct(root: string, file: string, roots: Map<string,
   )
   unique(declarations, 'source')
   const { available, unavailable } = await readSources(root, roots, declarations)
+  options?.inspect(available)
   const inventory = discoverInventory(available)
   check(inventory.items.length <= 50000, 'Split the inventory by module before reviewing')
   const fingerprints = new Map(inventory.sources.map((source) => [source.id, source.contentSha256]))

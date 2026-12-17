@@ -35,29 +35,25 @@
       "pattern": "\\S"
     }
   },
-  "oneOf": [
-    {
-      "properties": {
-        "status": {
-          "const": "applied"
-        },
-        "written": {
-          "const": true
-        }
-      }
-    },
-    {
-      "properties": {
-        "status": {
-          "enum": [
-            "blocked",
-            "preview"
-          ]
-        },
-        "written": {
-          "const": false
-        }
+  "if": {
+    "properties": {
+      "status": {
+        "const": "applied"
       }
     }
-  ]
+  },
+  "then": {
+    "properties": {
+      "written": {
+        "const": true
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "written": {
+        "const": false
+      }
+    }
+  }
 }
