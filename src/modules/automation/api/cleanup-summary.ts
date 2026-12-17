@@ -27,13 +27,14 @@ function isFresh(at: unknown, now: number, maxAgeMs: number) {
 
 function latestEvent(events: readonly JournalEvent[]): JournalEvent | undefined {
   const last = events.at(-1)
-  if (!Array.isArray(events)) return undefined
   return isRecord(last) && isRecord(last.receipt) ? last : undefined
 }
 
 function summarize(journal: SummaryJournal, reservation: string, maxAgeMs: number): CleanupSummary {
   const current = journal.receipt(reservation)
-  const latest = latestEvent(journal.history(reservation))
+  const events = journal.history(reservation)
+  if (!Array.isArray(events)) return unavailable()
+  const latest = latestEvent(events)
   const now = Date.now()
   if (!isRecord(current) || !latest) return unavailable()
   if (
