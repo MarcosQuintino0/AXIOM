@@ -89,6 +89,7 @@ jobs:
           npm run coverage
           npm run coverage:diff -- --strict
         env:
+          QA_SUITE_WORKERS: '2'
           QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
       - name: Link architecture measurements to fresh coverage
         if: runner.os == 'Linux'

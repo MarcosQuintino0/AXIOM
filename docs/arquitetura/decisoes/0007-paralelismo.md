@@ -12,6 +12,8 @@ Separar os controles estáticos dos testes em dois jobs por plataforma com o mes
 
 A [lista revisada](../../../quality/parallel-files.json) permite executar arquivos simultaneamente em processos isolados. Enumerar todos os arquivos do disco a cada rodada. Executar os demais um a um, antes dos elegíveis. No executor auditado, reprovar falha de processo, ausência de casos, casos desativados e falhas funcionais. O comando serial nativo preserva o comportamento do Node. O controle de integridade continua obrigatório nos dois modos. Proibir repetição para escolher apenas resultados verdes. Manter separada a seleção experimental de impacto do [ADR 0006](0006-aprendizados.md).
 
+A [avaliação da suíte](../../../evals/results/engenharia-suite-20261217.md) separa a adoção por sistema. Limitar a configuração de duas vagas ao passo Linux com cobertura. No Windows e em `npm test` local, manter uma vaga por padrão.
+
 ## Consequências
 
 Cada execução cria um diretório temporário próprio. Conferir a identidade antes da remoção, inclusive após erro ou interrupção cooperativa. Encerrar o lançador à força pode impedir a limpeza. Não remova diretórios antigos sem comprovar a origem.
