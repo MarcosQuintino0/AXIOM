@@ -41,7 +41,7 @@ interface Authorization {
 const unavailable = { schema: 1, status: 'unavailable' } as const
 
 /** Parse the closed criterion request; blind or unspecified requests are rejected. */
-function parseRequest(value: unknown): CriterionRequest {
+export function parseRequest(value: unknown): CriterionRequest {
   const raw = fields(value, 'schema blind delivery criterion revision scopeFile')
   check(raw.schema === 1, 'Expected criterion request schema 1')
   check(raw.blind === false, 'Blind or unspecified requests cannot query the product map')

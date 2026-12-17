@@ -14,7 +14,7 @@ export const usage: Readonly<Record<string, readonly [string, string]>> = {
   ],
   'product-map': [
     'modo arquivo.json [pedido.json] [acesso.json] [token] [origem=pasta ...]',
-    'Consulta critérios, vincula riscos planejados e gera inventário, mapa HTML ou PDF de cobertura.',
+    'Consulta critérios, mantém o índice privado, vincula riscos e gera inventário ou mapas HTML e PDF.',
   ],
   center: ['seleção.json', 'Reúne sessões em um painel. Use a pasta pai como raiz.'],
   orient: ['', 'Mostra o roteiro inicial e a missão validada.'],
