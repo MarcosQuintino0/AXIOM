@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- O [fechamento de tarefas](docs/governanca/branches.md#limpeza-no-fechamento) inclui remover a cópia temporária após confirmar a entrega, preservar dados locais e conferir o inventário final.
+
 - A [governança de entregas](docs/governanca/branches.md) explicita a autonomia de Git no QA Intelligence. `npm run entrega` identifica a revisão, lista trabalho local e confere a presença do commit integrado na develop. Os [ADRs](docs/arquitetura/decisoes/README.md) registram escolhas duradouras com o próprio PR.
 - A [versão](docs/governanca/versionamento.md) abre o ciclo 0.1.0 pelas novas capacidades. A tag histórica permanece intacta. O conjunto ainda não foi publicado como 0.1.0.
 

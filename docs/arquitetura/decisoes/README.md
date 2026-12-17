@@ -8,6 +8,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0002 · Entrega verificável](0002-entrega.md) | Como saber se o trabalho saiu do worktree? |
 | [0003 · Identidade de uma entrega](0003-versoes.md) | Como separar código em desenvolvimento e versão publicada? |
 | [0004 · Memória por produto](0004-conhecimento.md) | Onde guardar uma regra e como reutilizá-la? |
+| [0005 · Worktrees temporários](0005-worktrees.md) | Quando remover a pasta de trabalho? |
 
 ## Quando escrever
 
@@ -22,7 +23,7 @@ Registre uma decisão que muda limites entre módulos, contrato público, persis
 ## Modelo para copiar
 
 ```md
-# 0005 · Título da escolha
+# 0006 · Título da escolha
 
 Estado · Proposta · AAAA-MM-DD
 
