@@ -1,5 +1,7 @@
 # QA Intelligence
 
+Para planejar testes com uma tabela de decisão, consulte o [experimento de cenários](docs/engenharia/cenarios.md).
+
 Para cadastrar um produto e consultar referências por tarefa, comece pelo [piloto de conhecimento local](docs/engenharia/onboarding.md).
 
 [Painel de qualidade](docs/engenharia/observatorio.md) · Execute `npm run dashboard` e abra `artifacts/dashboard/index.html` para consultar as skills, a evolução, o mapa e as verificações locais.

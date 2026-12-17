@@ -7,6 +7,8 @@ description: Planejar verificações funcionais por risco e distribuir investiga
 
 Durante o QA, mantenha o Git somente leitura. Nos projetos investigados, cada operação de versionamento exige autorização explícita do usuário por repositório e branch. Autorizar commit não autoriza push. Para desenvolver o próprio QA Intelligence, siga [a política do projeto](../../AGENTS.md).
 
+Em ensaio assistido que peça comparações por regra, consulte o [gerador de cenários](../../docs/engenharia/cenarios.md). Use uma tabela revisada. Compare os dois resultados e registre lacunas. Uma proposta ainda não é evidência de execução.
+
 Se a missão autorizar a [base local cadastrada](../../docs/engenharia/onboarding.md), consulte antes de escolher os testes com `knowledge context PASTA scope.json catalog.json plan "pergunta"`. Priorize condições, exceções, limites e testes que ainda faltam. Confira origem, versão e vigência. Inclua omissões e conflitos mesmo se o texto vier vazio. Uma fonte divergente exige esclarecimento. Sem base, prossiga com as evidências permitidas. Em avaliação cega, não consulte nem alimente a base.
 
 Leia mission e consulte impact para as mudanças locais. Confira a documentação e os critérios de aceite antes de propor testes. Identifique as operações relevantes e os efeitos indiretos. Liste possibilidades concretas que podem ser refutadas, precondições, controles positivos, negativos e de fronteira. Separe risco de negócio, lacuna de evidência e possível defeito. Preserve uma alternativa plausível para cada hipótese.

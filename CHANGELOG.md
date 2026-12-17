@@ -2,6 +2,8 @@
 
 ## Ainda sem versão oficial
 
+- O [experimento de cenários](docs/engenharia/cenarios.md) recomenda comparações com uma variável alterada, separa regras em conflito e inclui um laboratório local de devoluções.
+
 - O [piloto de cadastro](docs/engenharia/onboarding.md) inclui a skill qa-onboarding, prévia sem gravação, aplicação vinculada à revisão e seleção de contexto para planejar e investigar.
 
 - A retomada rejeita registros de consumo inválidos antes de calcular o orçamento. O build recria a distribuição local.

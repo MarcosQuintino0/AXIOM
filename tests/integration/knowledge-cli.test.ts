@@ -104,3 +104,41 @@ test('a catalog preview drives the public CLI without changing the manual import
   save('scope.json', { ...grant, blind: true })
   assert.notEqual(invoke('context', file, 'plan', 'Refunds').status, 0)
 })
+
+test('the scenario command respects scope and checks the stored digest before planning', (t) => {
+  const { root, save, invoke, success } = workspace(t)
+  const model = {
+    factors: { role: ['staff', 'guest'], mode: ['shop', 'app'] },
+    rules: [{ id: 'fee', when: { role: 'staff' }, source: 'manual', expect: 'five percent' }],
+  }
+  save('model.json', model)
+  assert.match(success('scenarios', 'model.json'), /five percent/)
+  assert.equal(existsSync(join(root, '.qa')), false)
+  success('sync', 'input.json')
+  save('catalog.json', {
+    products: [
+      {
+        ...owner,
+        name: 'Shop',
+        sources: [{ id: 'manual', kind: 'stored', component: 'orders', revision: 'r1' }],
+      },
+    ],
+  })
+  const row = record(JSON.parse(success('view')).items[0])
+  const linked = {
+    ...model,
+    revision: 1,
+    binding: { ...owner, asOf: grant.asOf },
+    rules: [{ ...model.rules[0], source: item.id, digest: row.digest }],
+  }
+  save('model.json', linked)
+  assert.match(success('scenarios', 'model.json', 'catalog.json'), /Sales commission applies/)
+  assert.notEqual(invoke('scenarios', 'model.json').status, 0)
+  save('model.json', { ...linked, rules: [{ ...linked.rules[0], digest: 'expired' }] })
+  assert.match(invoke('scenarios', 'model.json', 'catalog.json').stderr, /stale/)
+  save('model.json', model)
+  save('scope.json', { ...grant, blind: true })
+  assert.match(invoke('scenarios', 'model.json').stderr, /Blind/)
+  save('model.json', linked)
+  assert.match(invoke('scenarios', 'model.json', 'catalog.json').stderr, /Blind/)
+})

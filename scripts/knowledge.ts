@@ -14,13 +14,15 @@ import {
   preview,
   readCollection,
 } from '../src/context/knowledge/onboarding.js'
+import { readLocal } from '../src/context/knowledge/paths.js'
 import { requireThat } from '../src/core/shared/assertions.js'
 import { searchKnowledge } from '../src/modules/knowledge/index.js'
 import { taskContext } from '../src/modules/knowledge/task.js'
+import { scenarioPlan } from '../src/modules/scenarios/index.js'
 import { renderKnowledgeMap } from './knowledge-map/index.js'
 
 const usage =
-  'Expected sync|view|history|map|query|inventory|preview|apply|context QA_ROOT SCOPE.json [arguments]'
+  'Expected sync|view|history|map|query|inventory|preview|apply|context|scenarios QA_ROOT SCOPE.json [arguments]'
 
 function queryOptions(args: string[]) {
   const { values } = parseArgs({
@@ -58,6 +60,19 @@ function run([action, directory, file, argument, ...options]: string[]) {
   requireThat(directory && file && action, usage)
   const root = resolve(directory)
   const scope = readKnowledgeScope(root, file)
+  if (action === 'scenarios') {
+    requireThat(argument && options.length <= 1, usage)
+    const model = readLocal(root, argument)
+    const view = options[0] ? readCollection(root, scope, options[0]) : undefined
+    return {
+      organization: scope.organization,
+      product: scope.product,
+      version: scope.version,
+      asOf: scope.asOf,
+      revision: view?.revision,
+      ...scenarioPlan(model, view),
+    }
+  }
   if (['inventory', 'preview', 'apply', 'context'].includes(action)) {
     requireThat(argument, usage)
     return catalogAction(root, scope, [action, argument, ...options])
