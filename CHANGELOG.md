@@ -2,6 +2,8 @@
 
 ## Ainda sem versão oficial
 
+- O [piloto de cadastro](docs/engenharia/onboarding.md) inclui a skill qa-onboarding, prévia sem gravação, aplicação vinculada à revisão e seleção de contexto para planejar e investigar.
+
 - A retomada rejeita registros de consumo inválidos antes de calcular o orçamento. O build recria a distribuição local.
 - Os [controles de engenharia](docs/engenharia/consolidacao.md) protegem os requisitos mínimos, detectam asserções constantes e medem mudanças em scripts críticos separadamente.
 - Os ensaios de mutação incluem orçamento e decisão de aprovação. O painel exibe consumo e tempo disponíveis e identifica exercícios assistidos.

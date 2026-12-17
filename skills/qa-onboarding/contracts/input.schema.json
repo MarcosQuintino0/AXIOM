@@ -1,0 +1,46 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "qa-onboarding input",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "organization",
+    "product",
+    "version",
+    "sources",
+    "blind",
+    "syncAuthorized"
+  ],
+  "properties": {
+    "organization": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "product": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "uniqueItems": true
+    },
+    "blind": {
+      "type": "boolean"
+    },
+    "syncAuthorized": {
+      "type": "boolean"
+    }
+  }
+}

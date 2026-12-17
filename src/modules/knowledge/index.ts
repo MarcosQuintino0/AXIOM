@@ -1,5 +1,6 @@
 import type { KnowledgeRecord, KnowledgeView } from '../../context/knowledge/index.js'
 import { isRecord, requireThat } from '../../core/shared/assertions.js'
+import { forTask, type KnowledgeTask } from './priority.js'
 import { type Mode, rank, type Ranked } from './rank.js'
 
 export interface KnowledgeQuery {
@@ -52,7 +53,7 @@ function evidence(row: Ranked, conflicts: ReturnType<typeof rank>['conflicts']) 
 }
 
 /** Search only a caller-authorized view. Context is the bounded payload, diagnostics stay outside it. */
-export function searchKnowledge(view: KnowledgeView, query: KnowledgeQuery) {
+export function searchKnowledge(view: KnowledgeView, query: KnowledgeQuery, task?: KnowledgeTask) {
   const { mode, text, limit, maxChars } = settings(query)
   const { organization, product, version, revision, asOf } = view
   const scope = { organization, product, version, revision, asOf }
@@ -60,7 +61,8 @@ export function searchKnowledge(view: KnowledgeView, query: KnowledgeQuery) {
   const hits: ReturnType<typeof evidence>[] = []
   const omitted = { inactive, budget: 0, limit: 0 }
   let used = JSON.stringify({ ...scope, hits: [] }).length
-  for (const row of candidates) {
+  const selected = task ? forTask(candidates, task) : candidates
+  for (const row of selected) {
     if (hits.length === limit) {
       omitted.limit++
       continue

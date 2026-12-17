@@ -106,3 +106,15 @@ export function refresh(
     ...state,
   }
 }
+
+/** Separate file-derived line identities from arbitrary manually curated item IDs. */
+export function lineId(source: string, line: number) {
+  return 'kb:' + digest(JSON.stringify([source, line]))
+}
+
+/** A file refresh must never replace a manual batch, even one outside the current day. */
+export function manualSources(items: KnowledgeItem[]) {
+  return new Set(
+    items.filter((item) => item.id !== lineId(item.source, item.line)).map((item) => item.source),
+  )
+}

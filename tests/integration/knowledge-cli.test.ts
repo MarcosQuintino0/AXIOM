@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
+
+import { record } from '../support/fixtures.js'
 
 const owner = { organization: 'north', product: 'sales', version: 'A' }
 const grant = { ...owner, asOf: '2026-04-02', blind: false, sources: ['manual'] }
@@ -70,4 +72,35 @@ test('invalid or mismatched commands cannot write to the product store', (t) => 
   save('scope.json', { ...grant, blind: true })
   assert.match(invoke('sync', 'absent.json').stderr, /Blind/)
   assert.equal(existsSync(join(root, '.qa')), false)
+})
+
+test('a catalog preview drives the public CLI without changing the manual import contract', (t) => {
+  const { root, save, success, invoke } = workspace(t)
+  mkdirSync(join(root, 'inputs'))
+  const path = 'inputs/rules.md'
+  writeFileSync(join(root, path), 'Refunds after closing require compensation.')
+  const source = { id: 'manual', component: 'billing', revision: 'r3', kind: 'rule', path }
+  const file = 'catalog.json'
+  save(file, { products: [{ ...owner, name: 'Sales', sources: [source] }] })
+  assert.match(success('inventory', file), /billing/)
+  const { token } = record(JSON.parse(success('preview', file)))
+  assert.ok(typeof token === 'string')
+  assert.equal(existsSync(join(root, '.qa')), false)
+  assert.notEqual(invoke('apply', file, token, 'extra').status, 0)
+  assert.equal(record(JSON.parse(success('apply', file, token))).revision, 1)
+  for (const [task, next] of [
+    ['plan', 'design-scenarios'],
+    ['investigate', 'check-observable-effects'],
+  ] as const) {
+    const response = record(JSON.parse(success('context', file, task, 'Refunds')))
+    assert.equal(response.nextAction, next)
+    assert.match(String(response.context), /compensation/)
+  }
+  assert.match(success('map'), /compensation/)
+  assert.equal(
+    record(JSON.parse(success('context', file, 'plan', 'unknown'))).nextAction,
+    'no-context',
+  )
+  save('scope.json', { ...grant, blind: true })
+  assert.notEqual(invoke('context', file, 'plan', 'Refunds').status, 0)
 })
