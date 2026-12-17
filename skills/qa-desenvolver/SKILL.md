@@ -1,6 +1,6 @@
 ---
 name: qa-desenvolver
-description: Desenvolver o próprio QA Intelligence, criar ou alterar skills, implementar melhorias, conduzir experimentos, validar e integrar PRs na develop ou preparar uma versão. Para investigar uma aplicação use qa-investigar.
+description: Desenvolver o próprio QA Intelligence, criar ou alterar skills, implementar melhorias, conduzir experimentos, validar e integrar PRs na develop ou preparar uma candidata do kit. Publicar exige autorização específica. Recuse operações expressamente proibidas. Para investigar uma aplicação use qa-investigar.
 ---
 
 # Desenvolver o QA Intelligence
