@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 4e927b6cf173589d33c6efebfce42338fcf93460
+          ref: 97172099faab436619a6425130f2697f42159e7f
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -49,7 +49,7 @@ jobs:
           const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim()
           const hash=text=>createHash('sha256').update(text).digest('hex')
           const head=git('rev-parse','HEAD')
-          if(head!=='4e927b6cf173589d33c6efebfce42338fcf93460'||git('status','--porcelain'))throw Error('Unexpected checkout')
+          if(head!=='97172099faab436619a6425130f2697f42159e7f'||git('status','--porcelain'))throw Error('Unexpected checkout')
           const index=Number(process.env.INDEX)
           const report={head,index,platform:process.platform,image:process.env.ImageVersion,node:process.version,cpu:cpus()[0].model,cores:cpus().length,mem:totalmem(),lock:hash(readFileSync('package-lock.json')),arms:[]}
           const original=JSON.parse(readFileSync('package.json')).scripts.coverage.split('&&')[1].trim()
@@ -76,13 +76,20 @@ jobs:
             const row={workers,ms:arm.ms,wall,count:ids.length,hash:hash(JSON.stringify(ids)),files:arm.files.length,errors,clean:!git('status','--porcelain'),left:left.map(name=>name.replace(/[A-Za-z0-9]{6,}$/,'*')).slice(0,25),residueCount:left.length}
             if(index===0){
               execFileSync(process.execPath,['--import','tsx','scripts/check-coverage.ts'],{env,stdio:'inherit'})
+              const evidence=JSON.parse(readFileSync('coverage/coverage-final.json'))
+              const counters={}
+              for(const [path,record] of Object.entries(evidence)){
+                const key=path.slice(process.cwd().length+1).split('\\').join('/')
+                counters[key]=[...Object.values(record.s),...Object.values(record.b).flat()].map(x=>x>0?'1':'0').join('')
+              }
+              writeFileSync(folder+'/counters-'+workers+'.json',JSON.stringify(counters))
               copyFileSync('coverage/coverage-summary.json',folder+'/coverage-'+workers+'.json')
               copyFileSync('artifacts/engineering/coverage.json',folder+'/diff-'+workers+'.json')
             }
             console.log(row)
             report.arms.push(row)
             writeFileSync(folder+'/pair.json',JSON.stringify(report,null,2))
-            if(!arm.passed || !row.clean || row.count!==1305 || row.files!==184 || errors.length || arm.head!==head || workers!==arm.workers)throw Error('Invalid arm')
+            if(!arm.passed || !row.clean || row.count!==1306 || row.files!==184 || errors.length || arm.head!==head || workers!==arm.workers)throw Error('Invalid arm')
           }
           if(report.arms[0].hash!==report.arms[1].hash)throw Error('Test identity changed')
           NODE
