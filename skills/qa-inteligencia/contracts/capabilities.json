@@ -5,7 +5,8 @@
   "tools": [
     "graph",
     "predict",
-    "diagnose"
+    "diagnose",
+    "knowledge:local"
   ],
   "limits": [
     "A consulta de evidência não confirma defeitos nem substitui a execução funcional.",

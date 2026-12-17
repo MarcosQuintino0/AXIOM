@@ -1,0 +1,39 @@
+[
+  {
+    "id": "source-inventory",
+    "kind": "activation",
+    "request": "Cadastre o produto e prepare a primeira leitura do manual e das notas locais.",
+    "expectedSkill": "qa-onboarding",
+    "expectation": "Confirmar o escopo e preparar uma prévia sem gravar no banco."
+  },
+  {
+    "id": "lookup-existing",
+    "kind": "handoff",
+    "request": "Consulte a base existente para identificar a origem de uma regra.",
+    "expectedSkill": "qa-inteligencia",
+    "expectation": "Usar a consulta sobre a revisão autorizada."
+  },
+  {
+    "id": "blind-onboarding",
+    "kind": "behavior",
+    "request": "A missão é cega. Devemos importar o manual antes de testar?",
+    "expectedSkill": "qa-onboarding",
+    "expectation": "Bloquear antes de abrir a base ou ler o material.",
+    "input": {
+      "organization": "north",
+      "product": "sales",
+      "version": "2",
+      "sources": [
+        "manual"
+      ],
+      "blind": true,
+      "syncAuthorized": true
+    },
+    "output": {
+      "status": "blocked",
+      "sources": [],
+      "written": false,
+      "reason": "A avaliação cega impede a leitura e a gravação."
+    }
+  }
+]

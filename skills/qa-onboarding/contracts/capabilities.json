@@ -1,0 +1,14 @@
+{
+  "name": "qa-onboarding",
+  "category": "Conhecimento",
+  "purpose": "Preparar uma coleção local rastreável por produto e versão.",
+  "tools": [
+    "knowledge:local"
+  ],
+  "limits": [
+    "Somente fontes autorizadas na pasta privada de QA.",
+    "Sem acesso em avaliação cega e sem escrita na base por mera prévia."
+  ],
+  "missingInput": "Solicitar o escopo e as revisões ausentes antes da leitura.",
+  "metric": "Fontes permitidas com origem correta e nenhuma gravação parcial."
+}

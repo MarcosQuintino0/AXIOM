@@ -8,11 +8,21 @@ import {
   readKnowledgeExport,
   readKnowledgeScope,
 } from '../src/context/knowledge/index.js'
+import {
+  applyPreview,
+  inventory,
+  preview,
+  readCollection,
+} from '../src/context/knowledge/onboarding.js'
+import { readLocal } from '../src/context/knowledge/paths.js'
 import { requireThat } from '../src/core/shared/assertions.js'
 import { searchKnowledge } from '../src/modules/knowledge/index.js'
+import { taskContext } from '../src/modules/knowledge/task.js'
+import { scenarioPlan } from '../src/modules/scenarios/index.js'
 import { renderKnowledgeMap } from './knowledge-map/index.js'
 
-const usage = 'Expected sync|view|history|map|query QA_ROOT SCOPE.json [EXPORT.json|TEXT]'
+const usage =
+  'Expected sync|view|history|map|query|inventory|preview|apply|context|scenarios QA_ROOT SCOPE.json [arguments]'
 
 function queryOptions(args: string[]) {
   const { values } = parseArgs({
@@ -28,10 +38,45 @@ function queryOptions(args: string[]) {
   return { mode, limit: Number(values.limit), maxChars: Number(values['max-chars']) } as const
 }
 
+function catalogAction(root: string, scope: ReturnType<typeof readKnowledgeScope>, args: string[]) {
+  const [action, argument, ...options] = args
+  requireThat(argument, usage)
+  if (action === 'context') {
+    const [task, text, ...flags] = options
+    requireThat(task && text, usage)
+    const view = readCollection(root, scope, argument)
+    return taskContext(view, task, { text, ...queryOptions(flags) })
+  }
+  if (action === 'apply') {
+    const [token] = options
+    requireThat(token && options.length === 1, usage)
+    return applyPreview(root, scope, argument, token)
+  }
+  requireThat(!options.length, usage)
+  return action === 'inventory' ? inventory(root, scope, argument) : preview(root, scope, argument)
+}
+
 function run([action, directory, file, argument, ...options]: string[]) {
   requireThat(directory && file && action, usage)
   const root = resolve(directory)
   const scope = readKnowledgeScope(root, file)
+  if (action === 'scenarios') {
+    requireThat(argument && options.length <= 1, usage)
+    const model = readLocal(root, argument)
+    const view = options[0] ? readCollection(root, scope, options[0]) : undefined
+    return {
+      organization: scope.organization,
+      product: scope.product,
+      version: scope.version,
+      asOf: scope.asOf,
+      revision: view?.revision,
+      ...scenarioPlan(model, view),
+    }
+  }
+  if (['inventory', 'preview', 'apply', 'context'].includes(action)) {
+    requireThat(argument, usage)
+    return catalogAction(root, scope, [action, argument, ...options])
+  }
   if (action === 'query') {
     requireThat(argument && !argument.startsWith('--'), usage)
     const query = { text: argument, ...queryOptions(options) }

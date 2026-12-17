@@ -28,6 +28,7 @@
   "scripts": {
     "guide:reading": "tsx scripts/guide-reading.ts",
     "knowledge": "tsx scripts/knowledge.ts",
+    "knowledge:local": "tsx scripts/knowledge.ts",
     "prepare": "npm run build",
     "build": "node scripts/clean-build.ts && tsc -p tsconfig.build.json && tsx scripts/copy-assets.ts",
     "typecheck": "tsc --noEmit",

@@ -9,7 +9,8 @@ import {
   type KnowledgeScope,
 } from './types.js'
 
-function object(value: unknown, keys: string[]) {
+/** Validate a closed set of plain object fields. */
+export function object(value: unknown, keys: string[]) {
   check(
     isRecord(value) &&
       Object.getPrototypeOf(value) === Object.prototype &&
@@ -19,7 +20,8 @@ function object(value: unknown, keys: string[]) {
   return value
 }
 
-function text(value: unknown, limit: number) {
+/** Reject empty, oversized or unsanitized source material. */
+export function text(value: unknown, limit: number) {
   check(
     typeof value === 'string' &&
       value.trim().length &&
@@ -30,7 +32,8 @@ function text(value: unknown, limit: number) {
   return value
 }
 
-function identifier(value: unknown): value is string {
+/** Recognize a bounded catalog or evidence identifier. */
+export function identifier(value: unknown): value is string {
   return (
     typeof value === 'string' &&
     /^[\p{L}\p{N}][\p{L}\p{N}._:-]{0,99}$/u.test(value) &&
@@ -57,7 +60,8 @@ export function day(value: unknown) {
   return value
 }
 
-function versionLabel(value: unknown) {
+/** Preserve exact version labels across scopes and catalogs. */
+export function versionLabel(value: unknown) {
   const label = text(value, 100)
   check(label === label.trim() && !/[\r\n]/.test(label), 'Invalid knowledge version')
   return label
