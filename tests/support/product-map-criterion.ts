@@ -6,6 +6,7 @@ import { main } from '../../src/cli.js'
 import type { ExperimentResult } from '../../src/contracts/planning.js'
 import type { Binding, Delivery, Observation } from '../../src/contracts/product-map.js'
 import { save } from '../../src/core/persistence/json.js'
+import type { Mission } from '../../src/core/types.js'
 import type { SessionAssertionReference } from '../../src/modules/product-map/evidence/session.js'
 import {
   approveKnowledge,
@@ -59,12 +60,15 @@ const privateDetails = [
 
 /**
  * Workspace holding an approved knowledge store, a sealed session folder and a reviewed map
- * whose single criterion cites both.
+ * whose single criterion cites both. `mission` overrides the sealed session's mission.
  */
-export async function criterionWorkspace(t: TestContext) {
+export async function criterionWorkspace(
+  t: TestContext,
+  mission: Partial<Mission> = { mapDelivery: delivery },
+) {
   const root = temporary(t, 'product-map-criterion-')
   const knowledge = approveKnowledge(root)
-  const session = await sessionFixture(t, { mapDelivery: delivery }, join(root, 'receipt'))
+  const session = await sessionFixture(t, mission, join(root, 'receipt'))
   save(join(root, 'grant.json'), knowledgeScope)
   const criterion = {
     id: 'saved-total',

@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- O [vínculo de risco planejado](docs/risco-planejado.md) permite compartilhar uma referência entre missões assistidas de uma entrega, com prévia e recibo.
+
 - A [consulta por critério](docs/mapa-cobertura.md) reúne a decisão do acervo e a prova de sessão de uma entrega, sem gerar um novo relatório.
 
 - A [execução da suíte integral](docs/engenharia/feedback.md) inclui o comando `npm run test:parallel`. A CI usa dois processos para os arquivos revisados no Linux, preserva os testes em série no Windows, distribui análise estática e testes em máquinas independentes e exige os cinco resultados para integrar.

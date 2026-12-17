@@ -59,7 +59,7 @@ export function readKnowledgeReferences(root: string, input: ProductInput, value
     'Unknown knowledge criterion',
   )
   const references = new Map(refs.map((ref) => [ref.id, ref]))
-  return { view: readKnowledge(root, scope), references }
+  return { view: readKnowledge(root, scope), references, scope }
 }
 
 /** Replace the declared authority with the reviewed decision, or withhold an unavailable rule. */

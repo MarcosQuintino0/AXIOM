@@ -1,6 +1,7 @@
 import { arrayOf, isRecord, requireThat as check } from '../../core/shared/assertions.js'
 import { digest } from '../../core/shared/hash.js'
 import { dependencyOrder, fingerprint, retain } from './merge.js'
+import { purgePlans } from './plan-store.js'
 import { type ProductStore, savePolicy } from './store.js'
 import type { Snapshot } from './types.js'
 import { day, identifiers, parseItem } from './validation.js'
@@ -150,6 +151,8 @@ export function revoke(store: ProductStore, sources: string[]) {
   }
   // Invalidate consumers that key a derived index by product version and head revision.
   for (const head of changedHeads.values()) persist(store, { ...head, revision: head.revision + 1 })
+  // Handoffs never outlive the rule or decision content they were recorded against.
+  purgePlans(store.db, kept)
   const remove = store.db.prepare('DELETE FROM items WHERE hash=?')
   for (const { hash } of store.db.prepare('SELECT hash FROM items').all()) {
     check(isDigest(hash), 'Invalid stored digest')
