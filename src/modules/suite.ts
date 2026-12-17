@@ -61,7 +61,8 @@ function hasCurrentApproval(ctx: RunContext, finding: string): boolean {
 function lacksStepDigests(receipt: Record<string, unknown>): boolean {
   const { verification, prepared } = receipt
   if (!isRecord(verification) || !Array.isArray(prepared)) return false
-  const references: unknown[] = [verification, ...prepared]
+  const preparations: unknown[] = prepared
+  const references = [verification, ...preparations]
   return references.every((item) => isRecord(item) && !('runPlanHash' in item))
 }
 
