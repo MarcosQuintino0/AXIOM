@@ -113,19 +113,21 @@ test('a competing write or a revocation between preview and apply rejects the st
     kind: 'ticket',
   }
   assert.equal(ingestKnowledge(root, grant, { items: [ticket] }).revision, 2)
-  const rejectsWithoutWriting = (stale: string, pattern: RegExp) => {
+  const rejectsWithoutWriting = (stale: string) => {
     const bytes = store()
     const view = readKnowledge(root, grant)
     const history = knowledgeHistory(root, grant)
-    assert.throws(() => applyPreview(root, grant, 'catalog.json', stale), pattern)
+    assert.throws(() => applyPreview(root, grant, 'catalog.json', stale), {
+      message: 'Incomplete or changed preview. Preview again.',
+    })
     assert.deepEqual(store(), bytes)
     assert.deepEqual(readKnowledge(root, grant), view)
     assert.deepEqual(knowledgeHistory(root, grant), history)
   }
-  rejectsWithoutWriting(raced, /changed/)
+  rejectsWithoutWriting(raced)
   const pending = token()
   ingestKnowledge(root, grant, { items: [], revoked: ['notes'] })
-  rejectsWithoutWriting(pending, /Incomplete or changed/)
+  rejectsWithoutWriting(pending)
   const view = readKnowledge(root, grant)
   assert.ok(view.gaps.some((gap) => gap.source === 'notes' && gap.reason === 'revoked'))
   assert.ok(view.items.every((item) => item.source !== 'notes'))

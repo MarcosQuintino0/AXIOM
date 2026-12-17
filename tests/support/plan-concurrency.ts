@@ -64,7 +64,7 @@ const reach = (slot, count) => {
   }
 }
 const run = async () => {
-  require('tsx/cjs')
+  require('node:module').createRequire(module)('tsx/cjs')
   const { recordPlan } = require(module)
   const options = { token, now: new Date(now) }
   if (role === 'holder') {

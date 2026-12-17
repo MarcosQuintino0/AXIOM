@@ -3,11 +3,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
-import { fileURLToPath } from 'node:url'
 
 import { main } from '../../src/cli.js'
 import type {
   Binding,
+  Criterion,
   MapCounts,
   MapRow,
   Observation,
@@ -15,13 +15,12 @@ import type {
   ProductReport,
 } from '../../src/contracts/product-map.js'
 import { read } from '../../src/core/persistence/json.js'
+import { delivery } from '../support/product-map-evidence.js'
 
 // Related proofs kept elsewhere: an identical repeated observation is idempotent
 // (product-map-cli.test.ts, "input inconsistencies fail..."), disagreeing runs are unstable
 // for the criterion query (product-map-evidence-criterion-isolation.test.ts) and the engine
 // reports a null percentage without eligible criteria (unit/product-map-engine.test.ts).
-
-const demo = fileURLToPath(new URL('../../examples/product-map/', import.meta.url))
 
 type Layer = ProductReport['frontend']
 
@@ -31,7 +30,53 @@ interface Rendered {
 }
 
 function catalog(): ProductInput {
-  return read<ProductInput>(join(demo, 'catalog.json'))
+  const criteria: Criterion[] = []
+  const bindings: Binding[] = []
+  const observations: Observation[] = []
+  function add(id: string, layer: Criterion['layer'], expected: string, binding?: string) {
+    const rule = {
+      id,
+      layer,
+      expected,
+      revision: '1',
+      source: 'requirements',
+      module: 'Orders',
+      area: 'Drafts',
+    }
+    criteria.push({
+      ...rule,
+      mode: 'automated',
+      risk: 'medium',
+      authority: 'approved',
+      reviewer: 'owner',
+    })
+    if (!binding) return
+    bindings.push({
+      id: binding,
+      criterion: id,
+      revision: '1',
+      test: expected,
+      assertion: expected,
+      kind: 'automated',
+      status: 'reviewed',
+      reviewer: 'analyst',
+      testRevision: 'r1',
+    })
+    observations.push({
+      binding,
+      run: 'initial/' + binding,
+      testRevision: 'r1',
+      delivery,
+      checked: true,
+      outcome: 'passed',
+    })
+  }
+  add('F121', 'frontend', 'Show saved total', 'UI-05')
+  add('F122', 'frontend', 'Show saved items', 'UI-06')
+  add('F123', 'frontend', 'Reopen the draft')
+  add('F124', 'frontend', 'Show saved notes')
+  add('B1', 'backend', 'Return saved total', 'API-1')
+  return { schema: 1, delivery, criteria, bindings, observations }
 }
 
 async function render(t: TestContext, input: ProductInput): Promise<Rendered> {
@@ -81,7 +126,7 @@ test('five distinct passing reports on one reviewed test count its criterion onc
   const baseline = await render(t, catalog())
   const input = catalog()
   for (const index of [2, 3, 4, 5]) {
-    input.observations.push(report(input, 'UI-05', `lab-0${index}/UI-05`, 'passed'))
+    input.observations.push(report(input, 'UI-05', `run-0${index}/UI-05`, 'passed'))
   }
   const { report: result } = await render(t, input)
   assert.deepEqual(countsOf(result.frontend), countsOf(baseline.report.frontend))
@@ -105,8 +150,8 @@ test('a second reviewed test and a diverging report still count one criterion on
   const input = catalog()
   input.bindings.push({ ...bindingOf(input, 'UI-05'), id: 'UI-05-copy' })
   input.observations.push(
-    report(input, 'UI-05', 'lab-02/UI-05', 'failed'),
-    report(input, 'UI-05-copy', 'lab-01/UI-05-copy', 'passed'),
+    report(input, 'UI-05', 'run-02/UI-05', 'failed'),
+    report(input, 'UI-05-copy', 'run-01/UI-05-copy', 'passed'),
   )
   const { report: result } = await render(t, input)
   assert.equal(result.frontend.eligible, 4)
@@ -114,14 +159,18 @@ test('a second reviewed test and a diverging report still count one criterion on
   assert.equal(result.frontend.percent, 50)
   assert.equal(result.frontend.verified, 2)
   assert.equal(result.frontend.unstable, 1)
-  assert.equal(result.frontend.failures, 1)
+  assert.equal(
+    result.frontend.failures,
+    0,
+    'An unstable criterion is counted separately from a failure',
+  )
   const row = rowOf(result.frontend, 'F121')
   assert.deepEqual(
     row.tests.map(({ id }) => id),
     ['UI-05', 'UI-05-copy'],
   )
   assert.equal(row.execution, 'unstable')
-  assert.equal(result.backend.covered, 3)
+  assert.equal(result.backend.covered, 1)
 })
 
 test('a test named exactly like a criterion earns no credit without a complete review', async (t) => {
@@ -144,12 +193,12 @@ test('a test named exactly like a criterion earns no credit without a complete r
     criterion: 'F124',
     test: notes.expected,
     status: 'reviewed',
-    reviewer: 'QA · demonstração',
+    reviewer: 'analyst',
   }
   const elsewhere: Binding = { ...reviewed, id: 'UI-09', criterion: 'F121', test: notes.expected }
   input.bindings.push(declared, unasserted, elsewhere)
   for (const id of ['UI-07', 'UI-08']) {
-    input.observations.push(report(input, id, `lab-01/${id}`, 'passed'))
+    input.observations.push(report(input, id, `run-01/${id}`, 'passed'))
   }
   const { report: result } = await render(t, input)
   assert.equal(result.frontend.covered, 2)
@@ -159,6 +208,7 @@ test('a test named exactly like a criterion earns no credit without a complete r
     const row = rowOf(result.frontend, id)
     assert.equal(row.covered, false)
     assert.equal(row.execution, 'inconclusive')
+    assert.equal(row.tests.length, 1)
     assert.ok(row.tests.every(({ credited }) => !credited))
     assert.ok(row.reasons.includes('Vínculo sem revisão completa da comparação.'))
   }
@@ -179,8 +229,8 @@ test('a layer without eligible criteria shows no basis while an uncovered layer 
   const { directory, report: result } = await render(t, input)
   assert.equal(result.frontend.eligible, 0)
   assert.equal(result.frontend.percent, null)
-  assert.equal(result.frontend.pending, 5)
-  assert.equal(result.backend.eligible, 4)
+  assert.equal(result.frontend.pending, 4)
+  assert.equal(result.backend.eligible, 1)
   assert.equal(result.backend.covered, 0)
   assert.equal(result.backend.percent, 0)
   // Both offline files embed both layers. Only the initially selected panel differs.
