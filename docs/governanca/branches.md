@@ -57,6 +57,20 @@ O inventário usa as referências deste clone. Mostra as branches locais e remot
 
 Uma branch listada pode já ter sido integrada. Confirme o PR e o estado da pasta novamente antes de limpar. Preserve alterações posteriores, verifique o SHA atual no remoto e encerre apenas as referências próprias da tarefa. Em dúvida, identifique a pendência. Uma tarefa paralela de outra pessoa não bloqueia a entrega atual.
 
+### Limpeza no fechamento
+
+Prefira o checkout principal livre e uma branch temporária. Crie um worktree quando houver atividade paralela ou necessidade de isolamento. Ao criar, registre no contexto local da tarefa o caminho, a branch e a finalidade. Mantenha dados duráveis no espaço de QA autorizado fora da pasta temporária.
+
+Depois da conferência de entrega, o agente responsável conclui o seguinte fluxo sem pedir nova autorização para a própria cópia temporária.
+
+1. Saia da pasta temporária. A partir do checkout principal, compare o caminho absoluto com `git worktree list --porcelain` e o inventário da tarefa. Preserve a primeira entrada, pastas bloqueadas, em uso, de outras sessões ou de finalidade incerta. Verifique com o responsável antes de encerrar uma retenção existente.
+2. Confira se o HEAD ainda é o revisado e entregue, inclusive após squash. Para uma revisão sem branch, prove sua origem e destino. Preserve qualquer commit exclusivo antes de prosseguir. Uma branch apagada ou uma pasta limpa, isoladamente, não provam entrega.
+3. Execute `git -C "CAMINHO" status --porcelain -uall` e `git -C "CAMINHO" ls-files --others --ignored --exclude-standard --directory`. Pare diante de alterações, arquivos novos, operação Git em andamento ou conteúdo desconhecido. Verifique os diretórios ignorados. Guarde evidências, dados privados e personalizações em local autorizado e confira a recuperação. Dependências e builds reproduzíveis podem ser descartados.
+4. Reconfira o caminho, o SHA e o estado imediatamente antes de `git worktree remove "CAMINHO"`. Não use força, remoção recursiva avulsa ou limpeza global. Se a remoção falhar, preserve a pasta e registre o impedimento. Só depois limpe a branch da tarefa, conferindo se ela avançou.
+5. Confira `git worktree list --porcelain` e `npm run entrega`. O caminho temporário deve ter saído do inventário. Informe as exceções com motivo, responsável e condição de retomada. Uma exceção de outra tarefa não bloqueia a atual.
+
+Se o diretório já tiver desaparecido, investigue o registro local separadamente. `git worktree prune --dry-run --verbose` mostra candidatos obsoletos e não remove pastas existentes. Consulte o [ADR 0005](../arquitetura/decisoes/0005-worktrees.md).
+
 ## Conhecimento compartilhado
 
 O repositório distribui a habilidade, os contratos, exemplos sintéticos e testes. Cada produto mantém seu acervo na área privada de QA autorizada. Siga o [cadastro por produto](../engenharia/onboarding.md) para preservar organização, versão, origem e revisão. O [parecer independente](../engenharia/parecer-conhecimento.md) distingue uma regra aprovada de uma observação. Não envie dados de cliente para a branch de código.
