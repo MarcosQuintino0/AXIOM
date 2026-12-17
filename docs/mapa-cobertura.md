@@ -114,4 +114,6 @@ O catálogo inteiro deve ser válido, inclusive identificadores e referências d
 
 Quando houver tanto aprovação quanto falha nas comparações, `unstable` sinaliza resultados divergentes. Investigue as condições de cada execução. Indisponível, autoridade pendente, `inconclusive` e `not-run` nunca equivalem a aprovação. Em avaliação cega, sem catálogo revisado ou sem base configurada, não consulte. Prossiga com as evidências da missão e registre a cobertura como desconhecida. Uma resposta `found` com `failed` é sinal para reprodução, não um defeito confirmado. A conclusão continua sujeita à revisão independente em `qa-revisar`.
 
+Quando houver vários catálogos da mesma entrega, use o [índice privado de critérios](indice-criterios.md) somente em piloto experimental assistido e autorizado.
+
 Para indicar o trabalho planejado a outra missão, consulte [Levar um risco do planejamento para a investigação](risco-planejado.md).

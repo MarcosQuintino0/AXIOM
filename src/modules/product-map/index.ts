@@ -7,6 +7,12 @@ import { buildProductReport } from './engine/index.js'
 import { manifestBytes, publishMap, readMapJson, relativeSource, sourceRoots } from './files.js'
 import { isPlanMode, planCommand } from './handoff/index.js'
 import { queryCriterion } from './query.js'
+import {
+  type LookupResult,
+  type RebuildResult,
+  type RecoveryResult,
+  routingCommand,
+} from './routing/index.js'
 import { printProductMap, renderProductMap } from './ui/index.js'
 import { catalogFields, fields, parseCatalog } from './validation.js'
 
@@ -135,6 +141,21 @@ export function productMapCommand(
   root: string,
   args: ['plan-preview' | 'plan-record' | 'plans', ...string[]],
 ): Promise<PlanResult>
+/** Authorize journal recovery separately from lookup or rebuild. */
+export function productMapCommand(
+  root: string,
+  args: ['index-recover', ...string[]],
+): Promise<RecoveryResult>
+/** Resolve one criterion from the permitted reviewed catalogs. */
+export function productMapCommand(
+  root: string,
+  args: ['lookup', ...string[]],
+): Promise<LookupResult>
+/** Replace the private catalog index for this delivery in one transaction. */
+export function productMapCommand(
+  root: string,
+  args: ['index-rebuild', ...string[]],
+): Promise<RebuildResult>
 /** Scan, render and PDF modes write only new, isolated QA snapshots. */
 export function productMapCommand(
   root: string,
@@ -144,13 +165,19 @@ export function productMapCommand(
 export function productMapCommand(
   root: string,
   args: string[],
-): Promise<ExportResult | CriterionResult | PlanResult>
+): Promise<
+  ExportResult | CriterionResult | PlanResult | LookupResult | RebuildResult | RecoveryResult
+>
 export function productMapCommand(
   root: string,
   args: string[],
-): Promise<ExportResult | CriterionResult | PlanResult> {
+): Promise<
+  ExportResult | CriterionResult | PlanResult | LookupResult | RebuildResult | RecoveryResult
+> {
   const [mode, ...rest] = args
   if (mode === 'criterion') return criterionCommand(root, rest)
+  if (mode === 'index-rebuild' || mode === 'index-recover' || mode === 'lookup')
+    return routingCommand(root, mode, rest)
   if (isPlanMode(mode)) return planCommand(root, mode, rest)
   return exportCommand(root, args)
 }

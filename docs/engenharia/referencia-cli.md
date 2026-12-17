@@ -15,7 +15,7 @@ Use `qa` na instalação ou `node src/cli.mjs` após `npm run build` no checkout
 | `qa automation modo entrada [opções ...]` | Decide sobre automação, gera testes, diagnostica resultados e avalia uma entrega de QA. |
 | `qa center seleção.json` | Reúne sessões em um painel. Use a pasta pai como raiz. |
 | `qa help` | Mostra o protocolo de investigação. |
-| `qa product-map modo arquivo.json [pedido.json] [acesso.json] [token] [origem=pasta ...]` | Consulta critérios, vincula riscos planejados e gera inventário, mapa HTML ou PDF de cobertura. |
+| `qa product-map modo arquivo.json [pedido.json] [acesso.json] [token] [origem=pasta ...]` | Consulta critérios, mantém o índice privado, vincula riscos e gera inventário ou mapas HTML e PDF. |
 | `qa seguranca ETAPA --missao missao.json` | Teste de segurança defensivo: validar, mapa, varrer, triagem, rajada, navegador e relatorio. |
 | `qa skill` | Exibe as instruções de qa-investigar. |
 

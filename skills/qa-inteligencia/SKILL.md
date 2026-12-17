@@ -29,3 +29,5 @@ Use `diagnose` quando houver uma divergência. Forneça sintoma, execuções ver
 Em missões cegas, use somente o material da missão em andamento.
 
 Para cadastrar ou atualizar uma coleção, use [qa-onboarding](../qa-onboarding/SKILL.md). Para escolher referências por tarefa, consulte o [guia da base local](../../docs/engenharia/onboarding.md).
+
+Quando a missão assistida identificar o critério e sua revisão, mas houver mais de um catálogo autorizado, use somente em piloto explícito o [índice privado experimental](../../docs/indice-criterios.md) com `product-map lookup`. Exija uma origem inequívoca. Informe provas omitidas e pendências. Só use `index-rebuild` se o operador conceder explicitamente a reconstrução daquela entrega. Sem índice, continue com o catálogo confirmado. Uma busca de leitura não autoriza gravação.
