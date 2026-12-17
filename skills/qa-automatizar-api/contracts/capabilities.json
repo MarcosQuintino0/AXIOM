@@ -1,0 +1,15 @@
+{
+  "name": "qa-automatizar-api",
+  "category": "Automação",
+  "purpose": "Descobrir efeitos e criar testes funcionais de API em suíte isolada.",
+  "tools": [
+    "automation",
+    "product-map"
+  ],
+  "limits": [
+    "Apenas laboratório local autorizado com massa sintética e restauração comprovada.",
+    "Não alterar fontes, aprovar a própria prova ou usar respostas medidas como regra."
+  ],
+  "missingInput": "Pedir a condição de negócio ausente ou bloquear somente a operação sem autorização.",
+  "metric": "Efeitos descobertos e regressões detectadas em amostras independentes."
+}

@@ -1,0 +1,31 @@
+[
+  {
+    "id": "qa-forensics-activation",
+    "kind": "activation",
+    "request": "Localize a primeira diferença entre pedido, resposta e tela nos rastros.",
+    "expectedSkill": "qa-forensics",
+    "expectation": "Localizar a primeira divergência comprovada entre eventos da mesma tentativa."
+  },
+  {
+    "id": "qa-forensics-handoff",
+    "kind": "handoff",
+    "request": "O teste da versão correta também passa na errada. Avalie a asserção.",
+    "expectedSkill": "qa-test-doctor",
+    "expectation": "Encaminhar para qa-test-doctor."
+  },
+  {
+    "id": "qa-forensics-behavior",
+    "kind": "behavior",
+    "request": "A evidência acaba antes da primeira comparação. Podemos responsabilizar a tela?",
+    "expectedSkill": "qa-forensics",
+    "expectation": "Um evento ausente não comprova a causa da falha.",
+    "input": {
+      "stage": "request",
+      "complete": false
+    },
+    "output": {
+      "action": "inconclusive",
+      "reason": "Faltam rastros correlacionados até a tela."
+    }
+  }
+]

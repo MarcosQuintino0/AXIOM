@@ -137,13 +137,18 @@ function parseBinding(value: unknown): Binding {
   }
 }
 
+/** Bound the serialized attempt tuple consistently in the map, import and release plan. */
+export function runLabel(value: unknown) {
+  return label(value, 3072)
+}
+
 /** Accept only explicit assertion outcomes from normalized external reports. */
 function parseObservation(value: unknown): Observation {
   const raw = fields(value, 'binding run testRevision delivery checked outcome')
   check(typeof raw.checked === 'boolean', 'Expected explicit checked flag')
   return {
     binding: label(raw.binding),
-    run: label(raw.run, 500),
+    run: runLabel(raw.run),
     testRevision: label(raw.testRevision),
     delivery: parseDelivery(raw.delivery),
     checked: raw.checked,
@@ -160,10 +165,10 @@ export function validateLinks(input: ProductInput): ProductInput {
   for (const result of input.observations) {
     check(bindings.has(result.binding), 'Unknown binding')
     const context = result.delivery
+    check(context.product === input.delivery.product, 'Observation belongs to a different product')
     check(
-      context.product === input.delivery.product &&
-        context.organization === input.delivery.organization,
-      'Observation belongs to a different product',
+      context.organization === input.delivery.organization,
+      'Observation belongs to a different organization',
     )
     const key = JSON.stringify([result.binding, result.run, result.testRevision, result.delivery])
     const prior = results.get(key)

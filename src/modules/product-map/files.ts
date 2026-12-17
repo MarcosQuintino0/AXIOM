@@ -33,11 +33,15 @@ export function relativeSource(value: unknown) {
 }
 
 /** Read an explicit bounded JSON export under the QA root. */
-export async function readMapJson(root: string, value: unknown): Promise<unknown> {
+export async function readMapJson(
+  root: string,
+  value: unknown,
+  parse: (text: string) => unknown = JSON.parse,
+): Promise<unknown> {
   const path = relativeSource(value)
   check(path.endsWith('.json'), 'Expected a JSON manifest')
   const file = await scopedPath(root, path)
-  return JSON.parse(await boundedText(file, manifestBytes))
+  return parse(await boundedText(file, manifestBytes))
 }
 
 /** Stage a full export so that an interrupted PDF cannot replace the last complete snapshot. */

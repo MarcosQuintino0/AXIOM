@@ -1,0 +1,31 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "qa-automatizar-api input",
+  "type": "object",
+  "properties": {
+    "operation": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "authority": {
+      "enum": [
+        "approved",
+        "missing",
+        "conflict"
+      ]
+    },
+    "observable": {
+      "type": "boolean"
+    },
+    "isolated": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "operation",
+    "authority",
+    "observable",
+    "isolated"
+  ],
+  "additionalProperties": false
+}

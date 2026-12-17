@@ -4,3 +4,4 @@ Crie EXP-NNNN.md antes da avaliação. Registre objetivo, commits da referência
 
 - [14/12/2026 · Registro retrospectivo das duas comparações de desenvolvimento](../results/investigacao-20261214.md)
 - [Mapa de cobertura do produto](EXP-0001.md)
+- [Automação preventiva e controles de qualidade](EXP-0002.md)

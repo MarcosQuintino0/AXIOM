@@ -1,33 +1,125 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "qa-automatizar output",
-  "description": "Conclusão estruturada para avaliação. Preserve os formatos nativos dos artefatos e comandos.",
-  "type": "object",
-  "required": [
-    "finding",
-    "validated",
-    "reason",
-    "nextAction"
-  ],
-  "properties": {
-    "finding": {
-      "type": "string",
-      "minLength": 1,
-      "pattern": "\\S"
+  "description": "Conclusão estruturada de regressão ou decisão preventiva. Preserve os formatos nativos dos artefatos e comandos.",
+  "oneOf": [
+    {
+      "title": "regression",
+      "type": "object",
+      "required": [
+        "finding",
+        "validated",
+        "reason",
+        "nextAction"
+      ],
+      "properties": {
+        "finding": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "validated": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "nextAction": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        }
+      },
+      "additionalProperties": false
     },
-    "validated": {
-      "type": "boolean"
-    },
-    "reason": {
-      "type": "string",
-      "minLength": 1,
-      "pattern": "\\S"
-    },
-    "nextAction": {
-      "type": "string",
-      "minLength": 1,
-      "pattern": "\\S"
+    {
+      "title": "preventive",
+      "type": "object",
+      "required": [
+        "id",
+        "assessment",
+        "reason",
+        "nextAction"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "assessment": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "decision",
+                "expected",
+                "source"
+              ],
+              "properties": {
+                "decision": {
+                  "type": "string",
+                  "const": "automate"
+                },
+                "expected": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "source": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "required": [
+                "decision"
+              ],
+              "properties": {
+                "decision": {
+                  "type": "string",
+                  "enum": [
+                    "blocked",
+                    "clarify",
+                    "investigate",
+                    "manual",
+                    "skip"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "nextAction": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        }
+      },
+      "additionalProperties": false
     }
-  },
-  "additionalProperties": false
+  ]
 }
