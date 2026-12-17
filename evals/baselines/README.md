@@ -58,3 +58,5 @@ Para usar a referência histórica, execute `npm ci` na pasta impressa e use `no
 ## Mapa por produto
 
 A [avaliação EXP-0001](../experiments/EXP-0001.md) fixa a referência de cobertura por missão antes da projeção de produto.
+
+[Referência dos ensaios de cenários](cenarios.md)

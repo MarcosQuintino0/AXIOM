@@ -144,3 +144,10 @@ Examine `nextAction`, `excluded`, `gaps`, `omitted` e `conflicts` além de
 `context`. Resolva conflitos, refutações e omissões antes de assumir uma
 expectativa. Ausência de regra pede confirmação. Ausência de contexto não
 impede outros testes autorizados. Nenhuma ação confirma um defeito sozinha.
+
+## Após descobrir uma regra durante o QA
+
+1. No espaço de QA autorizado, anote o produto, a versão e o componente. Identifique a fonte, sua revisão e o trecho que justifica a condição, a exceção e o efeito esperado. Registre separadamente o comportamento medido e a hipótese do agente.
+2. Se a regra disser que a alteração persiste, uma resposta HTTP bem-sucedida é uma observação parcial. Registre também a releitura independente. Diante de uma divergência, preserve ambos os resultados e encaminhe a dúvida para [parecer](parecer-conhecimento.md).
+3. Havendo permissão para atualizar o acervo, prepare a prévia com a fonte revisada, confira o escopo e aplique a revisão autorizada. Sem essa permissão, entregue a proposta de atualização para revisão. Não promova automaticamente uma saída do produto a regra de negócio.
+4. Na próxima missão autorizada, consulte a base no recorte atual e entregue à equipe de planejamento a regra, a origem, a evidência e eventuais conflitos. Uma revisão nova exige nova conferência. Missões cegas permanecem sem acesso à memória do produto.

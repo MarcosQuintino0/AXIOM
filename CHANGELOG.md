@@ -2,6 +2,8 @@
 
 ## Ainda sem versão oficial
 
+- O [fechamento dos worktrees](docs/governanca/branches.md#fechamento-dos-worktrees) exige conferir o que chegou à develop e registrar entregas pendentes antes de limpar branches.
+
 - O [experimento de cenários](docs/engenharia/cenarios.md) recomenda comparações com uma variável alterada, separa regras em conflito e inclui um laboratório local de devoluções.
 
 - O [piloto de cadastro](docs/engenharia/onboarding.md) inclui a skill qa-onboarding, prévia sem gravação, aplicação vinculada à revisão e seleção de contexto para planejar e investigar.

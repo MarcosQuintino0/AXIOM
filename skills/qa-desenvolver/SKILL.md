@@ -44,3 +44,7 @@ revisão e diferencie dado ausente de zero.
 ## Limites
 
 Frontend e backend são somente leitura durante o QA. Fora do fluxo autorizado do QA Intelligence, cada commit ou push exige autorização explícita do usuário por repositório e branch. Autorizar commit não autoriza push. Mantenha a CLI investigativa em somente leitura para Git.
+
+## Encerrar a tarefa
+
+Siga o [fechamento dos worktrees](../../docs/governanca/branches.md#fechamento-dos-worktrees). Confirme a entrega em `origin/develop` com o SHA integrado ou informe o trabalho pendente e seu caminho. Se uma branch já integrada tiver alterações posteriores, preserve-as para revisão. Ao integrar uma skill de conhecimento, confira que o cadastro e a consulta funcionam sem arquivos exclusivos do worktree original.
