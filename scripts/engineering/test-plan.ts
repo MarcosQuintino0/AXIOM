@@ -26,11 +26,40 @@ const reviewed = new Set(
   ].map((name) => 'tests/unit/' + name + '.test.ts'),
 )
 
-/** Give each file one lane. Unknown resources, integration, browser and CLI stay serial. */
+/** Validate reviewed paths without letting the list define the test universe. */
+export function reviewedFiles(value: unknown) {
+  check(Array.isArray(value) && value.length > 0, 'Missing suite review')
+  const paths = new Set<string>()
+  for (const item of value) {
+    check(
+      typeof item === 'string' &&
+        /^tests\/(unit|contracts|integration|browser)\/[a-z0-9-]+\.test\.ts$/.test(item) &&
+        !paths.has(item),
+      'Invalid or duplicate suite path',
+    )
+    paths.add(item)
+  }
+  return paths
+}
+
+const eligible = reviewedFiles(
+  JSON.parse(readFileSync(new URL('../../quality/parallel-files.json', import.meta.url), 'utf8')),
+)
+
+/** Keep the original pilot and impact analysis separate from scheduling. */
+export function suiteLanes(files: string[]) {
+  return partition(files, eligible)
+}
+
+/** The fixed pilot remains the only group considered for impact selection. */
 export function lanes(files: string[]) {
+  return partition(files, reviewed)
+}
+
+function partition(files: string[], allowed: Set<string>) {
   check(files.length && new Set(files).size === files.length, 'Missing or repeated file')
-  const parallel = files.filter((file) => reviewed.has(file))
-  const serial = files.filter((file) => !reviewed.has(file))
+  const parallel = files.filter((file) => allowed.has(file))
+  const serial = files.filter((file) => !allowed.has(file))
   return { parallel, serial }
 }
 

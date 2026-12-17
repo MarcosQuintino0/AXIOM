@@ -5,7 +5,7 @@ import { run } from 'node:test'
 
 import { requireThat as check } from '../../src/core/shared/assertions.js'
 import type { Verdict } from '../stability/analysis.js'
-import { lanes } from './test-plan.js'
+import { lanes, suiteLanes } from './test-plan.js'
 
 interface Entry {
   name: string
@@ -67,7 +67,10 @@ async function observe(files: string[], concurrency: number, signal?: AbortSigna
   })
   stream.on('test:start', rows.start)
   stream.on('test:pass', (entry) => rows.record(entry, false))
-  stream.on('test:fail', (entry) => rows.record(entry, true))
+  stream.on('test:fail', (entry) => {
+    rows.record(entry, true)
+    console.error(entry.name, entry.details.error)
+  })
   stream.resume()
   await finished(stream)
   signal?.throwIfAborted()
@@ -87,7 +90,7 @@ export function pilotMatches(cases: Map<string, Verdict>) {
 export async function measure(files: string[], workers: number, signal?: AbortSignal) {
   check([1, 2, 4].includes(workers), 'Invalid concurrency')
   signal?.throwIfAborted()
-  const { parallel, serial } = lanes(files)
+  const { parallel, serial } = suiteLanes(files)
   const start = performance.now()
   const cases = new Map<string, Verdict>()
   for (const group of workers === 1 ? [files] : [serial, parallel]) {
@@ -98,6 +101,7 @@ export async function measure(files: string[], workers: number, signal?: AbortSi
       cases.set(id, value)
     }
   }
-  if (!serial.length && !pilotMatches(cases)) cases.set('Unexpected pilot inventory', 'failed')
+  if (!lanes(files).serial.length && !pilotMatches(cases))
+    cases.set('Unexpected pilot inventory', 'failed')
   return { workers, ms: performance.now() - start, cases }
 }
