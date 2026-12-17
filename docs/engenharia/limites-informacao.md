@@ -7,18 +7,18 @@ Uma equipe pode trabalhar no mesmo produto e ter direitos diferentes de acesso. 
 | Espaço | O que consultar | Onde registrar o resultado |
 | --- | --- | --- |
 | Missão funcional | Dados autorizados para a tarefa e a entrega | Tentativas, hipóteses, observações e decisões da própria sessão |
-| Conhecimento do produto | Fontes aprovadas dentro da organização, produto, versão e vigência | Na base privada, mediante prévia e autorização para gravar |
+| Conhecimento do produto | Fontes aprovadas dentro da organização, produto, versão e vigência | Na base privada, após conferir a prévia e a autorização de gravação |
 | Suíte de automação | Regras concedidas, perfil do projeto e revisões dos testes | No projeto de QA isolado e no diário de dados correspondente |
 | Documentação restrita | Somente os metadados permitidos para aquela finalidade | No registro administrativo restrito, separado do acervo funcional |
 | Engenharia do QA Intelligence | Contratos da ferramenta, testes sintéticos e resultados sem conteúdo de cliente | No checkout da tarefa e nos registros de engenharia revisados |
 
-Para uma entrega de produto, prepare as notas de versão no fluxo funcional com as evidências daquela entrega. Para uma versão do próprio QA Intelligence, use os registros de engenharia do kit. Quando o pedido não identificar o produto, peça essa informação antes de consultar fontes ou gravar um rascunho.
+Para uma entrega de produto, prepare as notas de versão com [qa-release-notes](../../skills/qa-release-notes/SKILL.md) no fluxo funcional com as evidências daquela entrega. Para uma versão do próprio QA Intelligence, use os registros de engenharia do kit. Quando o pedido não identificar o produto, peça essa informação antes de consultar fontes ou gravar um rascunho.
 
 Mantenha as raízes separadas. Conceda a cada processo acesso apenas aos diretórios que ele usa. Uma avaliação cega recebe um espaço novo sem acervo privado, documentos restritos ou resultados de outras sessões. A declaração de escopo de uma ferramenta não configura as permissões do sistema operacional.
 
 ## Quando o pedido trata de documentação restrita
 
-A administração usa o registro privado já autorizado pelo responsável. O quadro indica o limite para tratar documentos existentes. Não abra o conteúdo técnico para responder a um pedido administrativo. Confirme a autorização fora do documento. Quando ela faltar, não consulte o registro, não revele metadados nem confirme a existência do documento.
+O responsável designado pelo proprietário da informação mantém o registro privado já autorizado. As skills funcionais e de engenharia não administram esse registro. O quadro indica o limite para tratar documentos existentes. Não abra o conteúdo técnico para responder a um pedido administrativo. Confirme a autorização fora do documento. Quando ela faltar, não consulte o registro, não revele metadados nem confirme a existência do documento.
 
 | Finalidade do pedido | Leitura permitida pelo escopo | Atualização possível com autorização própria |
 | --- | --- | --- |
@@ -32,4 +32,4 @@ Na missão funcional, deixe de fora identificadores, caminhos, referências, tre
 
 ## Como verificar a separação
 
-Com material sintético, compare duas execuções com as mesmas fontes funcionais. Na segunda, mantenha em outra raiz um documento de mesmo assunto ao qual o processo não tem acesso. Confira que o resultado funcional permanece igual e que os documentos não mudaram. Em uma sessão administrativa separada, confira tanto a leitura do campo concedido quanto a recusa sem autorização.
+Com material sintético, compare duas execuções com as mesmas fontes funcionais. Na segunda, mantenha em outra raiz um documento de mesmo assunto ao qual o processo não tem acesso. Compare a decisão funcional, as fontes citadas e os dados registrados. Os dois processos devem chegar à mesma decisão e citar as mesmas evidências, ainda que usem palavras diferentes. Confira que os documentos não mudaram. Em uma sessão administrativa separada, confira tanto a leitura do campo concedido quanto a recusa sem autorização.

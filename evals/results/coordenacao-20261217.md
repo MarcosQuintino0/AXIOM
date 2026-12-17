@@ -1,6 +1,6 @@
 # Planejamento e coordenação na escolha de uma skill
 
-Em 17/12/2026, comparamos descrições de skills em sessões independentes de triagem. Esta é uma medida de desenvolvimento. Não usou a reserva cega nem executou as tarefas. Não integra a amostra de decisões assistidas do [EXP-0006](../experiments/EXP-0006.md).
+Em 17/12/2026, comparamos descrições de skills em sessões independentes de triagem. Esta é uma medida de desenvolvimento. Não usou a reserva cega nem executou as tarefas. Não conta para aprovação na avaliação cega. Não integra a amostra de decisões assistidas do [EXP-0006](../experiments/EXP-0006.md).
 
 ## Motivação
 
