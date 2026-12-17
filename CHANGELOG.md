@@ -1,6 +1,9 @@
 # Histórico do QA Intelligence
 
-## Ainda sem versão oficial
+## 0.1.0-dev.1 · Em desenvolvimento
+
+- A [governança de entregas](docs/governanca/branches.md) explicita a autonomia de Git no QA Intelligence. `npm run entrega` identifica a revisão, lista trabalho local e confere a presença do commit integrado na develop. Os [ADRs](docs/arquitetura/decisoes/README.md) registram escolhas duradouras com o próprio PR.
+- A [versão](docs/governanca/versionamento.md) abre o ciclo 0.1.0 pelas novas capacidades. A tag histórica permanece intacta. O conjunto ainda não foi publicado como 0.1.0.
 
 - O [fechamento dos worktrees](docs/governanca/branches.md#fechamento-dos-worktrees) exige conferir o que chegou à develop e registrar entregas pendentes antes de limpar branches.
 

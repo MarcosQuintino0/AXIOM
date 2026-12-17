@@ -9,6 +9,7 @@
   ],
   "limits": [
     "Alterações de engenharia pertencem ao QA Intelligence. A investigação de um produto preserva seus fontes.",
+    "Commit e push da tarefa em MarcosQuintino0/QA-inteligence dispensam nova autorização. Em outros projetos, exija autorização para cada operação, repositório e branch.",
     "Preserve trabalho alheio. Publicação na main exige autorização explícita para a revisão em questão."
   ],
   "missingInput": "Determine o repositório e a intenção de análise ou implementação. Sem permissão da etapa, registre o impedimento e preserve o trabalho.",

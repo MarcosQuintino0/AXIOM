@@ -4,7 +4,7 @@ Descreva a tarefa do usuário, o comportamento anterior e o resultado esperado.
 
 ## Mudanças e impacto
 
-Liste decisões, componentes, skills afetadas e compatibilidade.
+Liste componentes, skills e compatibilidade. Em uma linha, indique o impacto na versão (interno, correção, capacidade ou quebra), o ADR aplicável quando houver e dependências pendentes. Para uma decisão duradoura, vincule o novo registro no mesmo PR.
 
 ## Validação e comparação
 
