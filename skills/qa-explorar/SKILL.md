@@ -11,6 +11,8 @@ Durante o QA, mantenha o Git somente leitura. Nos projetos investigados, cada op
 
 Leia `qa mission`, `qa actions` e o [contrato de exploração](../../docs/exploracao.md). Identifique o fluxo em escopo e a fonte da regra. Quando houver análise de impacto ou critérios de aceite, associe as hipóteses aos riscos registrados em `qa plan`.
 
+Em missão assistida, com permissão para a mesma entrega, consulte o [critério](../../docs/mapa-cobertura.md#consultar-um-critério) com `product-map criterion` e os [riscos concedidos](../../docs/risco-planejado.md) com `product-map plans`. Confira o risco na origem, escolha domínios e controles e registre a hipótese no `qa plan` local. Uma tentativa anterior não substitui o controle da campanha. Em avaliação cega, sem concessão ou com material restrito, siga o fluxo local sem consultar o acervo.
+
 Se o controle falhar, registre a diferença e interrompa a comparação. Descreva como restaurar o estado inicial com os mecanismos autorizados do laboratório, por exemplo recarregando a massa sintética original e conferindo identificadores, quantidades e ordem. Se não houver restauração autorizada, solicite uma nova massa. Repita primeiro o controle e só então aplique a variação. Uma variante não executada continua sem cobertura.
 
 1. Escolha operações que exponham estados observáveis. Para cada cenário, escreva a propriedade ou a relação esperada, a fonte da regra e uma explicação alternativa. Inclua um controle que deva passar e indique os domínios válidos para a relação.

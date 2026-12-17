@@ -5,7 +5,7 @@ import { safeRelative, scopedPath } from '../../context/safety.js'
 import type { DatabaseReader } from '../../contracts/experiment-input.js'
 import type { ExperimentResult } from '../../contracts/planning.js'
 import { save } from '../../core/persistence/json.js'
-import { isRecord, requireThat as check } from '../../core/shared/assertions.js'
+import { requireThat as check } from '../../core/shared/assertions.js'
 import type { RunContext } from '../../core/types.js'
 import { runExperiment } from '../../tools/browser.js'
 import { databaseReader } from '../database.js'
@@ -21,6 +21,7 @@ import {
   sameFailure,
   successAt,
 } from './evidence.js'
+import { samePreparation } from './recheck.js'
 import type { ActiveBug } from './records.js'
 import { beginAttempt, textRequired } from './records.js'
 
@@ -103,19 +104,6 @@ async function executeRetest(
       evidence: `${relative}/result.json`,
     },
   }
-}
-
-function samePreparation(previous: ExperimentResult, result: ExperimentResult): boolean {
-  const assertions = previous.observations?.filter((entry) => entry.action === 'assert') ?? []
-  return (
-    assertions.length > 0 &&
-    assertions.every(
-      ({ step, value }) =>
-        isRecord(value) &&
-        typeof value.operator === 'string' &&
-        successAt(result, { step, operator: value.operator, expected: value.expected }),
-    )
-  )
 }
 
 function verificationStatus(execution: Execution, result: ExperimentResult, failure: Failure) {

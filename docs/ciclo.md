@@ -85,3 +85,19 @@ O comando suite lista as regressões elegíveis da missão por afinidade textual
 ```
 
 O executor verifica evidências e o arquivo gerado, reproduz o plano declarativo e registra cada resultado em .qa/suites. Um reteste interrompido ou uma revisão revogada retira o teste da seleção. Use massa isolada por teste quando houver mutações.
+
+## Compartilhar a decisão entre missões
+
+Em uma missão assistida, confirme organização, produto, versão, ambiente, perfil, componentes, critério e revisão. Com autorização para as fontes da entrega, consulte a [regra e a prova](mapa-cobertura.md#consultar-um-critério). No planejamento, uma [referência de risco](risco-planejado.md) indica o que examinar. Preserve no registro local o identificador do critério e a origem da expectativa separadamente do resultado. Sem permissão ou em avaliação cega, mantenha o fluxo isolado. Não abra o acervo.
+
+| Etapa | O que conferir | Onde fica a evidência |
+| --- | --- | --- |
+| Investigar | A ação concluída, o registro certo, o efeito esperado e a observação dentro do prazo | Plano, resultado e relatório fechado na sessão de origem |
+| Revisar | Fonte independente e novo controle em estado restaurado, sem a hipótese de causa do autor | Execuções do revisor em sessão separada. O operador registra o parecer com `review` na origem |
+| Relatar | Último parecer para o mesmo relatório, impacto comprovado e duplicatas por efeito | Chamado local gerado por `bug` |
+| Retestar | Versão instalada, massa comparável, preparações e mesma asserção | Tentativa nova em `retests`, preservando a falha anterior |
+| Reutilizar | Comparação original, passos do reteste, recibos e resultados íntegros | Teste autorizado, seleção de regressão ou rascunho local de entrega |
+
+Antes da revisão, o operador prepara apenas a tarefa observável, a condição de entrada e a referência normativa autorizada. A saída completa de `handoff` pode conter o desfecho e detalhes do autor. Não a entregue ao revisor antes de ele registrar a própria observação. Depois, confronte os resultados e peça que o revisor cite a sessão e o controle em `reproduction`. O comando aceita uma declaração. Para afirmar independência, confira também a separação de contexto, as execuções e a origem do controle.
+
+Para usar uma correção, confira a versão instalada e os dados da tentativa. A [verificação do reteste](arquitetura/decisoes/0011-reteste-verificavel.md) protege o vínculo entre a falha e os registros que sustentam a decisão. Se faltarem arquivos ou a preparação tiver mudado, mantenha a pendência. Não edite o recibo nem altere a versão rotulada para fazer a validação passar. Uma comparação aprovada em uma camada não resolve outra. Uma mudança da expectativa exige revisar o critério antes de atribuir uma correção.

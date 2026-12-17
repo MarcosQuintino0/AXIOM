@@ -25,18 +25,12 @@ import {
   sameFailure,
   successAt,
 } from './evidence.js'
+import { recheckedRetest } from './recheck.js'
 import type { ActiveBug, BugRecord, CycleReceipt, VersionTarget } from './records.js'
-import {
-  beginAttempt,
-  optionalStat,
-  readReceipt,
-  textRequired,
-  verifiedRetest,
-  versionTarget,
-} from './records.js'
+import { beginAttempt, optionalStat, readReceipt, textRequired, versionTarget } from './records.js'
 
 type Confirmed = ReturnType<typeof confirmed>
-type VerifiedRetest = ReturnType<typeof verifiedRetest>
+type VerifiedRetest = ReturnType<typeof recheckedRetest>
 
 /** Emit a standalone ESM test that invokes the public regression runner. */
 function testSource(title: string, steps: readonly ExperimentStepInput[]) {
@@ -202,7 +196,7 @@ export async function automate(
   data: Confirmed,
   input: Record<string, unknown>,
 ) {
-  const retest = verifiedRetest(dir, bug)
+  const retest = recheckedRetest(ctx, data, dir, bug)
   const published = publishedAutomation(ctx, dir, bug)
   if (published) return published
   const { title, reviewer, rationale, fixture, steps } = automationDetails(input)

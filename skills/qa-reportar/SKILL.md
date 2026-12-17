@@ -16,3 +16,5 @@ Ao citar um parecer, separe o resultado registrado da autoria, da independência
 Use `bug F1` com o último parecer `confirmed`. Revise o Markdown e o JSON em `.qa/bugs/F1/`, inclusive os links para planos e resultados. Use o mesmo comando para consultar o histórico. Mantenha o chamado e suas evidências no ambiente local.
 
 Quando existir, consulte o guia escuro local `.qa/F1.html` pelo relatório geral. Confira a sequência, o controle e a fonte com as evidências. Uma ficha de validação baixada pelo leitor é um registro local e não concede o parecer `confirmed`. O chamado continua condicionado à revisão formal.
+
+No [ciclo assistido](../../docs/ciclo.md#compartilhar-a-decisão-entre-missões), confira a fonte e o critério exatos quando autorizados. Confronte o último parecer com a revisão do relatório. Um parecer refutado, superado ou inconclusivo impede usar uma confirmação anterior. Preserve as referências no rascunho privado e deixe a regra do produto intacta.

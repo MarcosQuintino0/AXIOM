@@ -14,6 +14,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0008 · Consulta de critério](0008-consulta-criterio.md) | Como conferir a regra e a prova de uma entrega sem publicar o mapa? |
 | [0009 · Risco planejado](0009-risco-planejado.md) | Como ligar duas missões ao mesmo critério sem copiar o plano? |
 | [0010 · Índice de critérios](0010-indice-criterios.md) | Como localizar um critério sem guardar a aprovação ou a prova? |
+| [0011 · Reteste verificável](0011-reteste-verificavel.md) | Como conferir a prova de uma correção antes de reutilizá-la? |
 
 ## Quando escrever
 

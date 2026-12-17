@@ -16,4 +16,6 @@ Para [testes HTTP](../qa-automatizar-api/SKILL.md), relacione tentativa, ID cria
 5. Se houver interrupção, procure a [etapa registrada pelo Playwright](../../docs/automacao-diagnostico.md#localizar-uma-interrupção-no-playwright). Correlacione a ação, a resposta e a visibilidade do alvo na mesma tentativa. Se faltarem tempos, declare a ordem desconhecida. Preserve a falha original.
 6. Registre hipóteses com o nome de hipótese e a evidência que falta. Um primeiro sintoma comprova onde a expectativa divergiu. Uma afirmação sobre a causa exige prova própria.
 
+Em missão assistida, com permissão para a mesma entrega, consulte o [critério](../../docs/mapa-cobertura.md#consultar-um-critério) com `product-map criterion` e os [riscos concedidos](../../docs/risco-planejado.md) com `product-map plans`. Use a hipótese para escolher pontos de controle. Confronte a mesma identidade, massa e tentativa. Se faltar a ordem temporal, mantenha a causa pendente. Registre o diagnóstico na sessão. Em avaliação cega, sem concessão ou com material restrito, siga o fluxo local sem consultar o acervo.
+
 Para desafiar a eficácia da própria spec em versões de contraste, use [qa-test-doctor](../qa-test-doctor/SKILL.md).

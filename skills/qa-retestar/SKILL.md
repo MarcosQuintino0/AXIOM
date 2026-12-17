@@ -12,3 +12,5 @@ Durante o QA, mantenha o Git somente leitura. Nos projetos investigados, cada op
 Identifique a versão que apresentou o defeito, a versão instalada para reteste, a preparação e o estado que distingue a falha. Restaure a massa sintética. Confirme que os passos preparatórios preservam suas pré-condições antes de repetir operações persistentes.
 
 Use `retest F1 reteste.json` com `url`, `version`, `setup` e `prerequisites`, conforme `docs/ciclo.md`. Registre no resumo a asserção comparada, o resultado e a versão. Trate uma falha de infraestrutura, uma mudança de oráculo ou preparação incompleta como inconclusiva. Use `retest F1` para ler o último registro.
+
+No [ciclo assistido](../../docs/ciclo.md#compartilhar-a-decisão-entre-missões), confira a regra vigente na versão de destino quando houver permissão. Compare o registro e as precondições com a falha original. Se a massa mudou de significado, faltou uma preparação ou a regra mudou, trate a decisão como pendente mesmo diante de um resultado positivo. Preserve os identificadores das duas tentativas e seus arquivos.

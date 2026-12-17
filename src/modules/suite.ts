@@ -11,8 +11,9 @@ import { isRecord, requireThat as check } from '../core/shared/assertions.js'
 import { now } from '../core/shared/clock.js'
 import type { RunContext } from '../core/types.js'
 import { validatedAutomation } from './lifecycle/automation.js'
-import { fileHash, findingId } from './lifecycle/evidence.js'
-import { latestReceipt, readBug, readReceipt, verifiedRetest } from './lifecycle/records.js'
+import { confirmed, fileHash, findingId } from './lifecycle/evidence.js'
+import { recheckedRetest } from './lifecycle/recheck.js'
+import { latestReceipt, readBug, readReceipt } from './lifecycle/records.js'
 import { loopbackUrl, runRegression } from './lifecycle-regression.js'
 import { readReviewHistory, sealed } from './review.js'
 
@@ -69,7 +70,7 @@ async function approvedCandidate(ctx: RunContext, finding: Finding, changed: Set
     'Chamado fora da revisão atual',
   )
   if (latestReceipt(folder, bug, 'retest')?.status !== 'fixed') return undefined
-  verifiedRetest(folder, bug)
+  recheckedRetest(ctx, confirmed(ctx, finding.id), folder, bug)
   const entry = bug.history.findLast((item) => item.action === 'automate')
   if (!entry) return undefined
   const { file, record } = readReceipt(folder, entry)
