@@ -59,7 +59,9 @@ test('a reordered spelling of the same delivery reuses the single index entry in
 
 test('a delivery without organization is refused before any catalog, grant or store is opened', async (t) => {
   const routing = await routingWorkspace(t)
-  const refusedField = { message: 'Specify the delivery organization before accessing product data' }
+  const refusedField = {
+    message: 'Specify the delivery organization before accessing product data',
+  }
   const anonymous = { ...delivery, organization: undefined }
   const unopened = { scopeFile: 'absent-grant.json' }
   routing.manifest('anonymous-rebuild.json', 'rebuild', absent, {
