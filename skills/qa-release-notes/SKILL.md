@@ -12,3 +12,5 @@ Use impact na missão autorizada e identifique o intervalo de commits de cada pr
 Prepare JSON com version e entries. Cada entrada tem type (new, changed ou fixed), text em linguagem do usuário e changes com IDs presentes em impact. Em fixed informe finding (por exemplo F1). A correção exige revisão confirmada e reteste íntegro aprovado para a versão indicada. Não exponha nomes internos de clientes, dados pessoais, credenciais nem hipóteses de causa nos textos públicos.
 
 Execute release ARQUIVO. Confira .qa/release.md e .qa/release.json. Separe o texto para usuários do apêndice técnico. Mantenha o status de rascunho local e destaque lacunas. Não publique externamente.
+
+Para cada correção, aplique o [ciclo de decisão](../../docs/ciclo.md#compartilhar-a-decisão-entre-missões). Vincule o achado ao reteste da versão informada e confira os passos e o resultado da comparação. Quando autorizada, confronte a regra da entrega com o que foi efetivamente verificado. Uma falha atual, um resultado instável ou uma versão divergente exige nova avaliação. Delimite a camada verificada e mantenha as demais pendentes.

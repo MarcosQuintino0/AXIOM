@@ -8,8 +8,6 @@ import { confirmed } from './lifecycle/evidence.js'
 import { checkDirectory, latestReceipt, openBug, readBug, writeBug } from './lifecycle/records.js'
 import { retest } from './lifecycle/retest.js'
 
-export { verifiedRetest } from './lifecycle/records.js'
-
 /** Validate the current review and dispatch the local bug, retest or automation command. */
 export async function lifecycle(
   ctx: RunContext,

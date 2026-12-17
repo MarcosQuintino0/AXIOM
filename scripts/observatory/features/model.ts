@@ -75,8 +75,8 @@ function documentedExchanges(root: string): Exchange[] {
     exchange(
       'qa-investigar',
       'qa-revisar',
-      'saída de handoff',
-      'Relato do achado para reprodução independente em ambiente restaurado.',
+      'até a sua primeira observação',
+      'Tarefa em ambiente restaurado. O revisor recebe o relato completo após a primeira observação independente.',
     ),
     exchange(
       'qa-revisar',

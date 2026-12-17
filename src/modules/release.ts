@@ -7,7 +7,8 @@ import { writeArtifact } from '../core/persistence/artifacts.js'
 import { read, save } from '../core/persistence/json.js'
 import { requireThat as check } from '../core/shared/assertions.js'
 import type { RunContext } from '../core/types.js'
-import { verifiedRetest } from './lifecycle.js'
+import { confirmed } from './lifecycle/evidence.js'
+import { recheckedRetest } from './lifecycle/recheck.js'
 import { sealed } from './review.js'
 
 interface ReleaseAnalysis {
@@ -62,7 +63,8 @@ function confirmedFix(id: unknown, { ctx, version, findings, reviews }: ReleaseE
     join(folder, 'bug.json'),
   )
   check(bug.finding === id && bug.reportHash === ctx.state.reportHash, 'Chamado inválido')
-  check(verifiedRetest(folder, bug).fixed.version === version, 'Reteste ausente para esta versão')
+  const retest = recheckedRetest(ctx, confirmed(ctx, id), folder, bug)
+  check(retest.fixed.version === version, 'Reteste ausente para esta versão')
   return id
 }
 

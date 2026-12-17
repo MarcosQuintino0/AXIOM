@@ -1,5 +1,6 @@
 import { existsSync, lstatSync, mkdirSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 
 import { writeArtifact } from '../../core/persistence/artifacts.js'
 import { read, save } from '../../core/persistence/json.js'
@@ -320,8 +321,35 @@ function evidenceReference(value: unknown): value is EvidenceReference {
   )
 }
 
-/** Require a current approved retest and verify all its saved result hashes. */
-export function verifiedRetest(dir: string, bug: unknown) {
+function checkStarted(dir: string, history: HistoryEntry[], record: CycleReceipt) {
+  const attempts = history.filter((item) => item.action === 'retest')
+  const end = attempts.at(-1)
+  const begin = attempts.at(-2)
+  const message = 'O recibo não corresponde ao início do reteste'
+  check(
+    end?.status === 'fixed' &&
+      end.receipt &&
+      /^retests\/[1-9]\d*\/receipt\.json$/.test(end.receipt),
+    message,
+  )
+  check(
+    begin?.status === 'started' &&
+      begin.receipt === end.receipt.replace('receipt.json', 'started.json'),
+    message,
+  )
+  const start = readReceipt(dir, begin).record
+  check(start.status === 'started' && start.at === begin.at && end.at === record.finished, message)
+  for (const key of ['at', 'baseline', 'fixed', 'prerequisites', 'comparison']) {
+    check(isDeepStrictEqual(start[key], record[key]), message)
+  }
+}
+
+/**
+ * Require matching start and completion receipts for the current approved retest.
+ *
+ * Use `recheckedRetest` before granting permanent credit.
+ */
+export function readApprovedRetestReceipts(dir: string, bug: unknown) {
   check(
     isRecord(bug) && bug.status === 'fixed' && bugHistory(bug.history),
     'Automatização permanente exige reteste vigente aprovado',
@@ -333,7 +361,8 @@ export function verifiedRetest(dir: string, bug: unknown) {
     'Automatização permanente exige reteste vigente aprovado',
   )
   const { record, file } = receipt
-  const { baseline, fixed, verification, prepared } = record
+  checkStarted(dir, bug.history, record)
+  const { baseline, fixed, verification, prepared, comparison, prerequisites } = record
   check(
     versionTarget(baseline) &&
       versionTarget(fixed) &&
@@ -343,15 +372,14 @@ export function verifiedRetest(dir: string, bug: unknown) {
     'Registro do reteste inválido',
   )
   const retestDir = dirname(file)
-  for (const item of [verification, ...prepared]) {
-    check(
-      /^(?:verification|preparation-E[1-9]\d*)\/result\.json$/.test(item.evidence),
-      'Referência de evidência inválida',
-    )
-    check(
-      fileHash(join(retestDir, item.evidence)) === item.resultHash,
-      'Evidência do reteste alterada',
-    )
+  return {
+    ...record,
+    baseline,
+    fixed,
+    verification,
+    prepared,
+    comparison,
+    prerequisites,
+    attemptDir: retestDir,
   }
-  return { ...record, baseline, fixed, verification, prepared }
 }
