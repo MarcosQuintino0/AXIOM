@@ -24,6 +24,13 @@ Já existem [fontes declaradas e consulta de chamado específico](../context.md)
 - [x] KB-02. A [consulta híbrida](../engenharia/consulta-hibrida.md) combina termos, equivalências declaradas, relações e vigência. A [avaliação](../../evals/results/consulta-hibrida.md) inclui um caso de piora de precisão. Vetores ficam como alternativa futura.
 - [x] KB-06 e KB-07 em parte. O [mapa](../engenharia/mapa-produto.md) navega nas fontes de uma versão, mostra divergências, dependências, pareceres e lacunas. Inferir versões possivelmente afetadas e redigir documentação consolidada continuam em aberto.
 
+## Piloto local em avaliação
+
+- [x] O [cadastro e a prévia](../engenharia/onboarding.md) permitem selecionar uma entrega, conferir as citações e sincronizar arquivos locais. A preparação das exportações continua assistida.
+- [x] Planejamento e investigação já podem recuperar contexto por tarefa. A busca clássica permanece disponível. Consulte os [resultados do piloto](../../evals/results/conhecimento-por-tarefa.md).
+- [ ] Medir decisões reais de agentes com e sem contexto, repetir em casos reservados e reavaliar antes de ampliar a coleta. A consulta sintética não comprova ganho de descoberta.
+- [ ] Validar coleta histórica e documentação viva após a decisão sobre o piloto.
+
 ## Capacidades desejadas
 
 - [ ] **KB-01 · Conhecer o produto.** A ideia de `qa-onboarding` reúne inventário de fontes, módulos, jornadas, termos equivalentes, regras e histórico. O resultado mostraria o que foi lido, o que ficou de fora e o que exige decisão de negócio.

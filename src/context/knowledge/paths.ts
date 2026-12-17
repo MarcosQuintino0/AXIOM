@@ -30,10 +30,10 @@ export function storeLocation(root: string, scope: KnowledgeScope, write: boolea
   return { file, owner, exists: existsSync(file) }
 }
 
-function readExport(file: string) {
+function readText(file: string, limit: number) {
   const entry = lstatSync(file)
   check(
-    entry.isFile() && entry.nlink === 1 && entry.size <= maxExportBytes,
+    entry.isFile() && entry.nlink === 1 && entry.size <= limit,
     'Expected a bounded regular export file',
   )
   const handle = openSync(file, 'r')
@@ -51,16 +51,20 @@ function readExport(file: string) {
       size += bytes
     }
     check(size === entry.size, 'Export changed while reading')
-    const text = new TextDecoder('utf8', { fatal: true }).decode(data.subarray(0, size))
-    try {
-      const decoded: unknown = JSON.parse(text)
-      return decoded
-    } catch {
-      // JSON.parse may quote unreviewed source text in its diagnostic.
-      throw new Error('Invalid knowledge export JSON')
-    }
+    return new TextDecoder('utf8', { fatal: true }).decode(data.subarray(0, size))
   } finally {
     closeSync(handle)
+  }
+}
+
+function readExport(file: string) {
+  const text = readText(file, maxExportBytes)
+  try {
+    const decoded: unknown = JSON.parse(text)
+    return decoded
+  } catch {
+    // JSON.parse may quote unreviewed source text in its diagnostic.
+    throw new Error('Invalid knowledge export JSON')
   }
 }
 
@@ -79,17 +83,28 @@ export function readKnowledgeScope(root: string, relativePath: string) {
   return parseScope(readLocal(root, relativePath))
 }
 
-function readLocal(root: string, relativePath: string) {
+/** Load a declared QA configuration or export through the same bounded reader. */
+export function readLocal(root: string, relativePath: string) {
   const path = safeRelative(relativePath)
   check(
     path && path.endsWith('.json') && !path.toLowerCase().startsWith('.qa/'),
     'Expected a local knowledge export path',
   )
+  return readExport(localPath(root, path))
+}
+
+function localPath(root: string, path: string) {
   rootDirectory(root)
   let file = root
   for (const component of path.split('/')) {
     file = join(file, component)
     check(!lstatSync(file).isSymbolicLink(), 'Linked knowledge exports are not permitted')
   }
-  return readExport(file)
+  return file
+}
+
+/** Read only the explicit, staged file allowed by the selected catalog entry. */
+export function readInput(root: string, path: string, limit: number) {
+  check(safeRelative(path) === path && path.startsWith('inputs/'), 'Invalid knowledge input')
+  return readText(localPath(root, path), limit)
 }

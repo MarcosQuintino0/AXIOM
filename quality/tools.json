@@ -367,6 +367,18 @@
       "example": "npm run inspect:architecture"
     },
     {
+      "id": "knowledge:local",
+      "kind": "script",
+      "version": 1,
+      "capabilities": ["context", "knowledge", "planning"],
+      "determinism": "stateful",
+      "resources": ["node", "sources"],
+      "effects": ["artifacts", "library-write"],
+      "input": "Private QA folder, explicit scope and local catalog or export",
+      "output": "Inventory, preview, product revision or cited context",
+      "example": "npm run knowledge:local -- inventory ./qa scope.json catalog.json"
+    },
+    {
       "id": "knowledge",
       "kind": "qa",
       "version": 1,

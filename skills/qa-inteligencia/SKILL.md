@@ -25,3 +25,5 @@ Use `predict` para escolher as áreas que precisam de testes primeiro. Examine o
 Use `diagnose` quando houver uma divergência. Forneça sintoma, execuções verificadas e arquivos relevantes. Limite o intervalo aos commits localmente autorizados e, se disponíveis, aos estados bom e ruim já observados. Use a evidência dos candidatos para orientar a comparação. Repita a mesma asserção com a mesma massa na versão anterior e na versão candidata. Registre as hipóteses descartadas e as checagens pendentes.
 
 Em missões cegas, use somente o material da missão em andamento.
+
+Para cadastrar ou atualizar uma coleção, use [qa-onboarding](../qa-onboarding/SKILL.md). Para escolher referências por tarefa, consulte o [guia da base local](../../docs/engenharia/onboarding.md).

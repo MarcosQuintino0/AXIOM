@@ -19,3 +19,6 @@ O diretório é específico das avaliações. A pasta results de uma execução 
 - [15/12/2026 · Mapa de cobertura por produto](mapa-cobertura.md)
 - [14/12/2026 · Comparações e decisão de congelamento](../results/investigacao-20261214.md)
 - [15/12/2026 · Automação preventiva, pilotos e limitações](automacao-20261215.md)
+- [Conhecimento por tarefa](conhecimento-por-tarefa.md)
+- [Comparação por modalidade](cenarios-1.md)
+- [Comparação com referência compartilhada](cenarios-2.md)

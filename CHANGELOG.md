@@ -2,6 +2,12 @@
 
 ## Ainda sem versão oficial
 
+- O [fechamento dos worktrees](docs/governanca/branches.md#fechamento-dos-worktrees) exige conferir o que chegou à develop e registrar entregas pendentes antes de limpar branches.
+
+- O [experimento de cenários](docs/engenharia/cenarios.md) recomenda comparações com uma variável alterada, separa regras em conflito e inclui um laboratório local de devoluções.
+
+- O [piloto de cadastro](docs/engenharia/onboarding.md) inclui a skill qa-onboarding, prévia sem gravação, aplicação vinculada à revisão e seleção de contexto para planejar e investigar.
+
 - O [guia de testes de API](docs/automacao-api.md#o-que-dispara-cada-efeito-e-quando-ele-fica-visível) orienta a separar a permissão para testar, o efeito de um reenvio e o prazo de cada verificação.
 
 - O diário de [automação de API](docs/automacao-api.md#quando-a-revisão-troca-os-dados-do-caso) aponta mudanças de condição entre propostas e revisões do plano para conferência antes da autoria.
