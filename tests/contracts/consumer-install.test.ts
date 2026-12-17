@@ -233,6 +233,19 @@ test('a clean offline consumer runs the packaged CLI, regression, dashboard and 
   await t.test('the generated binary and both launchers expose the bundled commands', () =>
     checkCommands(dir, installed, version),
   )
+  await t.test('the public cleanup summary withholds missing proof', async () => {
+    const source = [
+      "import { summarizeCleanup } from 'qa-intelligence/cleanup-summary'",
+      'const journal = { history: () => [], receipt: () => undefined }',
+      "const result = summarizeCleanup(journal, '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e', 1000)",
+      'console.log(JSON.stringify(result))',
+    ].join('\n')
+    const { stdout } = await execute(process.execPath, ['--input-type=module', '--eval', source], {
+      ...options,
+      cwd: dir,
+    })
+    assert.deepEqual(JSON.parse(stdout), { schema: 1, status: 'unavailable' })
+  })
   const server = createServer((_request, response) => {
     response
       .writeHead(200, { 'Content-Type': 'text/html' })
