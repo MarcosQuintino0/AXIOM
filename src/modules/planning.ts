@@ -99,7 +99,12 @@ export function plan(ctx: PlanningContext, input: PlanningInput) {
   if (input.auto !== false && !existing.length) omitted = seedRisks(ctx, existing)
   check(Array.isArray(input.risks ?? []), 'risks deve ser uma lista')
   for (const risk of input.risks ?? []) addRisk(existing, { ...risk, origin: 'investigator' })
-  check(existing.length, 'Registre ao menos um risco justificado')
+  check(
+    existing.length,
+    omitted?.oversized
+      ? 'Sugestões excederam o limite de texto. Revise as fontes e registre um risco resumido.'
+      : 'Registre ao menos um risco justificado',
+  )
   declareOperations(ctx, input.operations)
   if (omitted) state.omitted = omitted
   state.candidates = existing
