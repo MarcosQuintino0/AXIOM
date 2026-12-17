@@ -157,4 +157,4 @@ O comando `npm run example` (também disponível como `node examples/validated-c
 - [Linguagem dos experimentos](docs/experiments.md)
 - [Git local, indexação e adaptador Zoho Sprints](docs/context.md)
 
-Os laboratórios de QA funcional, os gabaritos, os dados de produto e as campanhas ficam em diretórios independentes. O [laboratório de segurança](docs/seguranca/laboratorio.md) fica no repositório, e o gabarito dele fica fora. Os testes deste repositório usam somente exemplos genéricos. Chamados e notas de versão ficam locais. A integração completa com o Zoho foi adiada.
+Os laboratórios de QA funcional, os gabaritos, os dados de produto e as campanhas ficam em diretórios independentes. O [laboratório de segurança](docs/seguranca/laboratorio.md) e o gabarito dele também ficam fora do repositório, na pasta do operador. Os testes deste repositório usam somente exemplos genéricos. Chamados e notas de versão ficam locais. A integração completa com o Zoho foi adiada.
