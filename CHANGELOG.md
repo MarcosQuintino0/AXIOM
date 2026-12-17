@@ -16,7 +16,7 @@
 
 - O [índice privado experimental de critérios](docs/indice-criterios.md) localiza a origem entre catálogos da mesma entrega e verifica a prova quando o operador consulta.
 
-- A revisão independente explicita o [formato do parecer](evals/results/parecer-20261217.md) e o que cada controle permite concluir.
+- A skill de revisão agora descreve os [campos de texto do parecer](evals/results/parecer-20261217.md) exigidos pela ferramenta.
 
 - O [vínculo de risco planejado](docs/risco-planejado.md) permite compartilhar uma referência entre missões assistidas de uma entrega, com prévia e recibo.
 
