@@ -10,6 +10,8 @@
 
 - Automação, regressão e notas de entrega conferem os [passos e os resultados do reteste](docs/ciclo.md#compartilhar-a-decisão-entre-missões) antes de reutilizar uma correção. Uma tentativa sem prova suficiente continua no histórico.
 
+- O mapa solicita a organização da entrega quando esse identificador falta. A [consulta ao índice](docs/indice-criterios.md) recusa a operação antes de ler catálogos e concessões.
+
 - O [índice privado experimental de critérios](docs/indice-criterios.md) localiza a origem entre catálogos da mesma entrega e verifica a prova quando o operador consulta.
 
 - O [vínculo de risco planejado](docs/risco-planejado.md) permite compartilhar uma referência entre missões assistidas de uma entrega, com prévia e recibo.

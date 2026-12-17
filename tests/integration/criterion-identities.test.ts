@@ -33,7 +33,7 @@ const reordered: Delivery = {
 function refusedField(error: unknown) {
   return (
     error instanceof Error &&
-    /product map field/.test(error.message) &&
+    /specify the delivery organization/i.test(error.message) &&
     !/catalog|scope|ENOENT/i.test(error.message)
   )
 }
@@ -84,10 +84,12 @@ test('a delivery without organization is refused before any catalog, grant or st
   await assert.rejects(routing.invokeLookup('anonymous-read.json'), refusedField)
   assert.deepEqual(contents(routing.root), before)
 
-  save(join(routing.root, 'lookup.json'), { ...request, delivery: anonymous })
-  const withRequest = contents(routing.root)
-  await assert.rejects(routing.invokeLookup('read.json'), refusedField)
-  assert.deepEqual(contents(routing.root), withRequest)
+  for (const organization of [undefined, null, '', '  ']) {
+    save(join(routing.root, 'lookup.json'), { ...request, delivery: { ...delivery, organization } })
+    const withRequest = contents(routing.root)
+    await assert.rejects(routing.invokeLookup('read.json'), refusedField)
+    assert.deepEqual(contents(routing.root), withRequest)
+  }
 })
 
 test('a catalog rewritten in a future format is refused and left byte for byte unchanged', async (t) => {

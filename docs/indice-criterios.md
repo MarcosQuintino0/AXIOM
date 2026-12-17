@@ -4,6 +4,8 @@ Este fluxo experimental exige adesão explícita. A avaliação de eficácia est
 
 ## Preparar na área privada
 
+Confirme a organização da entrega antes de consultar ou reconstruir o índice. Se o campo `organization` estiver ausente ou em branco, peça o identificador ao responsável pela missão. Não deduza a organização pelo nome do produto. O comando informa o campo necessário antes de abrir os catálogos e as concessões de leitura.
+
 O operador deve conceder acesso ao produto, à versão, à entrega e a todos os catálogos e fontes envolvidos. Separe fisicamente a área por autorização. A declaração do operador em arquivo não autentica o solicitante. Desative o acesso ao acervo em missões cegas. Mantenha materiais restritos, gabaritos e registros de engenharia fora dos catálogos funcionais.
 
 Declare de 1 a 64 catálogos, no máximo 50 mil critérios em cada um e 200 mil referências no conjunto. Um vínculo declarado sem regra disponível impede a reconstrução inteira. Se um catálogo falhar, confira os demais individualmente pelo caminho direto, desde que autorizados. Resumos permitem reconhecer identificadores previsíveis e não protegem contra substituição intencional por quem controla o banco. Se houver dúvida sobre a integridade da área, suspenda o uso e confira as origens com o operador.

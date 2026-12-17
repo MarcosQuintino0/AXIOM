@@ -68,6 +68,10 @@ function components(value: unknown) {
 /** Rebuild the immutable delivery identity in canonical field order. */
 export function parseDelivery(value: unknown): Delivery {
   const raw = fields(value, 'organization product version environment profile components')
+  check(
+    typeof raw.organization === 'string' && raw.organization.trim().length > 0,
+    'Specify the delivery organization before accessing product data',
+  )
   return {
     organization: label(raw.organization),
     product: label(raw.product),
