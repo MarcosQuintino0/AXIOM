@@ -122,6 +122,8 @@ export function plansFor(db: DatabaseSync, owner: string, target: string) {
 
 /** Seal and insert a new handoff. Existing keys are never replaced. */
 export function insertPlan(db: DatabaseSync, owner: string, plan: PlanRow) {
+  const count = db.prepare('SELECT COUNT(*) AS total FROM plans WHERE target=?').get(plan.target)
+  check(typeof count?.total === 'number' && count.total < maxRows, 'Plan record limit exceeded')
   const data = JSON.stringify({ schema: 1, owner, ...plan })
   db.prepare('INSERT INTO plans VALUES (?,?,?,?,?,?)').run(
     plan.key,

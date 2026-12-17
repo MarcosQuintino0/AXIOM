@@ -294,7 +294,11 @@ export function recordPlan(
   root: string,
   scope: KnowledgeScope,
   event: PlanEvent,
-  { token, now = new Date() }: { token: string; now?: Date },
+  {
+    token,
+    now = new Date(),
+    verifySource,
+  }: { token: string; now?: Date; verifySource?: () => void },
 ): PlanReceipt {
   const grant = parseScope(scope)
   const parsed = parseEvent(event)
@@ -303,7 +307,9 @@ export function recordPlan(
   const receipt = withStore(root, grant, true, (store) => {
     const { plan, revision } = approvedPlan(store, grant, parsed)
     check(previewToken(plan, revision, now) === token, 'Plan preview changed. Preview again.')
-    return commit(store, plan, now)
+    const saved = commit(store, plan, now)
+    verifySource?.()
+    return saved
   })
   check(receipt, 'Knowledge store is not initialized')
   return receipt

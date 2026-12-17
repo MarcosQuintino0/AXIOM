@@ -34,9 +34,9 @@ interface ListedPlan {
 async function preflight(root: string, files: Files, producer: SessionRef, consumer?: SessionRef) {
   const snapshot = await loadCriterion(root, files.map, files.request, files.roots)
   const { request } = snapshot
-  const risks = await inspectSession(root, producer, request.delivery)
-  if (consumer) await inspectSession(root, consumer, request.delivery)
-  return { snapshot, risks }
+  const source = await inspectSession(root, producer, request.delivery)
+  const reader = consumer && (await inspectSession(root, consumer, request.delivery))
+  return { snapshot, source, reader }
 }
 
 async function planTarget(
@@ -87,11 +87,16 @@ async function plannedEvent(root: string, args: string[]) {
 
 async function resolveEvent(root: string, grant: RecordGrant, files: Files) {
   const checked = await preflight(root, files, grant.producer)
-  const riskDigest = checked.risks.get(grant.risk)
+  const riskDigest = checked.source.risks.get(grant.risk)
   check(typeof riskDigest === 'string', 'Unknown or ambiguous planned risk')
   const { target, scope } = await planTarget(checked, grant.producer)
   const event: PlanEvent = { ...target, actor: grant.actor, risk: grant.risk, riskDigest }
-  return { scope, event }
+  const verifySource = () =>
+    check(
+      checked.source.current().get(grant.risk) === riskDigest,
+      'Planned risk changed during handoff',
+    )
+  return { scope, event, verifySource }
 }
 
 /** Preview one planned risk handoff; it never writes and returns a token pinning the view. */
@@ -107,8 +112,8 @@ async function recordCommand(root: string, args: string[]) {
   const { grant, rest, files } = await plannedEvent(root, args)
   const [tokenArg, ...grants] = rest
   const token = checkedToken(tokenArg)
-  const { scope, event } = await resolveEvent(root, grant, files(grants))
-  const { key, receipt, recordedAt } = recordPlan(root, scope, event, { token })
+  const { scope, event, verifySource } = await resolveEvent(root, grant, files(grants))
+  const { key, receipt, recordedAt } = recordPlan(root, scope, event, { token, verifySource })
   return { schema: 1 as const, status: 'recorded' as const, key, receipt, recordedAt }
 }
 
@@ -121,8 +126,11 @@ async function listCommand(root: string, [map, request, grantFile, ...grants]: s
   const { target, scope } = await planTarget(checked, grant.producer)
   const plans: ListedPlan[] = []
   let stale = 0
-  for (const row of readPlans(root, scope, target)) {
-    if (checked.risks.get(row.risk) !== row.riskDigest) {
+  const rows = readPlans(root, scope, target)
+  checked.reader?.current()
+  const current = checked.source.current()
+  for (const row of rows) {
+    if (current.get(row.risk) !== row.riskDigest) {
       stale += 1
       continue
     }

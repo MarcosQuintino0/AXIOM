@@ -11,7 +11,9 @@ import {
   readKnowledge,
 } from '../../src/context/knowledge/index.js'
 import { storeLocation } from '../../src/context/knowledge/paths.js'
-import { save } from '../../src/core/persistence/json.js'
+import { read, save } from '../../src/core/persistence/json.js'
+import type { RunState } from '../../src/core/types.js'
+import { present } from '../support/fixtures.js'
 import { contents, delivery, knowledgeScope, totalResult } from '../support/product-map-evidence.js'
 import {
   assertPlanPrivate,
@@ -209,4 +211,24 @@ test('concurrent record commands on a legacy store return exactly one receipt', 
   const expected = await workspace.planRecord(token)
   for (const run of runs) assert.deepEqual(JSON.parse(run.stdout), expected)
   assert.deepEqual(await workspace.planList(), { ...emptyListing, plans: [listed('R1', expected)] })
+})
+
+test('field order preserves the handoff but duplicate risk IDs withhold it', async (t) => {
+  const workspace = await planWorkspace(t)
+  const receipt = await workspace.planHandoff()
+  const file = workspace.session.file
+  const state = read<RunState>(file)
+  const risks = present(state.candidates)
+  const risk = present(risks.find((row) => row.id === 'R1'))
+  save(file, {
+    ...state,
+    candidates: risks.map((row) => Object.fromEntries(Object.entries(row).reverse())),
+  })
+  const current = await workspace.planList()
+  assert.deepEqual(current, { ...emptyListing, plans: [listed('R1', receipt)] })
+  assert.doesNotMatch(JSON.stringify(current), /riskDigest/)
+  assert.deepEqual(await workspace.planHandoff(), receipt)
+  save(file, { ...state, candidates: [...risks, risk] })
+  assert.deepEqual(await workspace.planList(), { ...emptyListing, stale: 1 })
+  await assert.rejects(workspace.planPreview(), /ambiguous/)
 })

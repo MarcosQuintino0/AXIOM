@@ -2,9 +2,9 @@ import { identifier } from '../../../context/knowledge/validation.js'
 import { scopedPath } from '../../../context/safety.js'
 import type { Delivery } from '../../../contracts/product-map.js'
 import { isRecord, requireThat as check } from '../../../core/shared/assertions.js'
-import { digest } from '../../../core/shared/hash.js'
 import type { RunContext } from '../../../core/types.js'
 import { readOnlySession } from '../../evidence-trace/session.js'
+import { canonicalDigest } from '../../scenario.js'
 import { sameDelivery } from '../engine/delivery.js'
 import { relativeSource } from '../files.js'
 import { fields, label, parseDelivery } from '../validation.js'
@@ -94,7 +94,7 @@ function riskDigests({ state }: RunContext): RiskDigests {
   const digests = new Map<string, string | null>()
   for (const risk of candidates) {
     check(isRecord(risk) && typeof risk.id === 'string', 'Invalid session risk')
-    digests.set(risk.id, digests.has(risk.id) ? null : digest(JSON.stringify(risk)))
+    digests.set(risk.id, digests.has(risk.id) ? null : canonicalDigest(risk))
   }
   return digests
 }
@@ -103,14 +103,12 @@ function riskDigests({ state }: RunContext): RiskDigests {
  * Validate a granted session without locking it and return the digests of its current risks.
  * The mission is checked before any risk is read, so blind sessions never reach knowledge.
  */
-export async function inspectSession(
-  root: string,
-  ref: SessionRef,
-  delivery: Delivery,
-): Promise<RiskDigests> {
+export async function inspectSession(root: string, ref: SessionRef, delivery: Delivery) {
   const folder = await scopedPath(root, ref.path)
-  return readOnlySession(folder, (ctx) => {
-    validateMission(ctx, ref, delivery)
-    return riskDigests(ctx)
-  })
+  const current = () =>
+    readOnlySession(folder, (ctx) => {
+      validateMission(ctx, ref, delivery)
+      return riskDigests(ctx)
+    })
+  return { risks: current(), current }
 }

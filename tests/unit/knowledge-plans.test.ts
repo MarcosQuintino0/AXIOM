@@ -315,3 +315,48 @@ test('a failed revocation rolls back the deletion of plans and preserves the app
     db.close()
   }
 })
+
+test('a source change detected before commit rolls back the handoff and lazy migration', (t) => {
+  const { root, event, target } = sample(t)
+  const token = previewPlan(root, scope, event, today)
+  const verifySource = () => {
+    throw new Error('source changed')
+  }
+  assert.throws(
+    () => recordPlan(root, scope, event, { token, now: today, verifySource }),
+    /source changed/,
+  )
+  assert.equal(planTable(root), false)
+  assert.deepEqual(readPlans(root, scope, target), [])
+})
+
+test('revoking only the decision source removes its handoff even though the rule survives', (t) => {
+  const { root, event, target } = sample(t)
+  recordPlan(root, scope, event, { token: previewPlan(root, scope, event, today), now: today })
+  const current = ingestKnowledge(root, scope, { items: [], revoked: ['decisions'] })
+  assert.ok(current.items.some((row) => row.digest === target.ruleDigest))
+  const db = new DatabaseSync(storeLocation(root, scope, false).file, { readOnly: true })
+  try {
+    assert.equal(db.prepare('SELECT 1 FROM plans').get(), undefined)
+  } finally {
+    db.close()
+  }
+})
+
+test('a full target refuses a new record rather than making all its handoffs unreadable', (t) => {
+  const { root, event } = sample(t)
+  recordPlan(root, scope, event, { token: previewPlan(root, scope, event, today), now: today })
+  const db = new DatabaseSync(storeLocation(root, scope, false).file)
+  try {
+    // Only the index count is read by the admission check. Synthetic filler rows never supply evidence.
+    db.exec(
+      "WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<9999) INSERT INTO plans SELECT 'filler-'||i,target,rule,decision,'','' FROM (SELECT target,rule,decision FROM plans LIMIT 1),n",
+    )
+    const next = { ...event, risk: 'R2' }
+    const token = previewPlan(root, scope, next, today)
+    assert.throws(() => recordPlan(root, scope, next, { token, now: today }), /record limit/)
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM plans').get()?.n, 10000)
+  } finally {
+    db.close()
+  }
+})
