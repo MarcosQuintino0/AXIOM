@@ -3,7 +3,13 @@ import test from 'node:test'
 
 import { routeRequest } from '../../src/cli/product/route.js'
 
-const none = { skills: [], context: [], impact: false, execute: false, clarify: true }
+const none = {
+  skills: [],
+  context: [],
+  impact: false,
+  execute: false,
+  clarify: true,
+}
 
 test('avaliar merge e impactos roteia só para impacto sem execução', () => {
   assert.deepEqual(routeRequest('avalie esse merge e veja os impactos dele no sistema'), {
@@ -123,6 +129,19 @@ test('ordem do encadeamento independe da ordem do texto', () => {
 test('separa a investigação da execução de testes', () => {
   assert.equal(routeRequest('procure bugs').execute, false)
   assert.equal(routeRequest('procure bugs e execute os testes').execute, true)
+})
+
+test('resuming continues an investigation without running tests or acting on quoted text', () => {
+  const route = routeRequest('retome a missão interrompida')
+  assert.deepEqual(route.skills, ['qa-investigar'])
+  assert.equal(route.resume, true)
+  assert.deepEqual(routeRequest('retome a missão e compare as versões').skills, ['qa-comparar'])
+  assert.equal(route.execute, false)
+  assert.equal(route.clarify, false)
+  assert.equal(routeRequest('não retome a missão').resume, undefined)
+  assert.equal(routeRequest('reabra o chamado').resume, undefined)
+  assert.equal(routeRequest('o cliente escreveu "retome a missão"').resume, undefined)
+  assert.equal(routeRequest('olhe esse chamado').resume, undefined)
 })
 
 test('long field names cannot turn pasted ticket content into an execution request', () => {

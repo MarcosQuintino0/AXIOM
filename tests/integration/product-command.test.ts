@@ -1,12 +1,23 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 
 import { main } from '../../src/cli.js'
+import { AmbiguousProduct, resolveProduct } from '../../src/cli/product/profile.js'
 import { ingestKnowledge } from '../../src/context/knowledge/index.js'
+import { loadMission } from '../../src/core/session/mission.js'
 
 function setup(t: TestContext, access = 'record') {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'product-cli-')))
@@ -263,6 +274,180 @@ test('impact uses only the two local revisions in the mission and leaves the rep
   assert.equal(git('status', '--porcelain'), '')
 })
 
+test('three pilot requests prepare distinct plans without starting tests or writing a session', async (t) => {
+  const { session, workspace } = setup(t)
+  const root = session('pilot')
+  type Plan = { plan: { mode: string; grantsAccess: boolean; steps: { skill: string }[] } }
+  const analysis = await main<Brief & Plan>(root, ['product', 'analise o chamado'])
+  assert.equal(analysis.status, 'prepared')
+  assert.equal(analysis.plan.mode, 'analysis')
+  assert.deepEqual(
+    analysis.plan.steps.map((x) => x.skill),
+    ['qa-planejar'],
+  )
+  const run = await main<Brief & Plan>(root, ['product', 'procure bugs e execute os testes'])
+  assert.equal(run.plan.mode, 'execution')
+  assert.equal(run.executionRequested, true)
+  for (const brief of [analysis, run]) {
+    assert.equal(brief.executionStarted, false)
+    assert.equal(brief.plan.grantsAccess, false)
+  }
+  assert.equal(existsSync(join(root, '.qa')), false)
+  assert.deepEqual(await main(join(workspace, '..'), ['product', 'analise o chamado']), {
+    status: 'clarify',
+    reason: 'workspace',
+  })
+})
+
+type Resume = {
+  status: string
+  session: {
+    phase: string
+    session: string | null
+    budget: { reservation: string }
+    pending: { kind: string; next: string }[]
+    report: { path: string; sealed: boolean } | null
+  }
+  executionStarted: boolean
+  knowledge: { status: string }
+}
+
+function interrupt(root: string, id = 'interrupted-1') {
+  const { hash } = loadMission(join(root, 'mission.json'))
+  mkdirSync(join(root, '.qa'), { recursive: true })
+  const state = {
+    schema: 1,
+    id,
+    missionHash: hash,
+    opened: new Date().toISOString(),
+    runs: [{ id: 'run-1', status: 'passed', steps: 2 }],
+    events: [{ command: 'run', status: 'ok' }],
+    hypotheses: [],
+    contextCalls: 0,
+  }
+  const file = join(root, '.qa', 'state.json')
+  writeFileSync(file, JSON.stringify(state))
+  return file
+}
+
+test('an interrupted mission resumes twice read-only, reusing the session and budget', async (t) => {
+  const { session } = setup(t)
+  const root = session('paused')
+  assert.deepEqual(await main(root, ['product', 'retome a missão']), {
+    status: 'clarify',
+    reason: 'no-session',
+  })
+  assert.equal(existsSync(join(root, '.qa')), false)
+  const file = interrupt(root)
+  const before = readFileSync(file)
+  const first = await main<Resume>(root, ['product', 'retome a missão'])
+  const second = await main<Resume>(root, ['product', 'retome a missão'])
+  assert.equal(first.status, 'resume')
+  for (const view of [first, second]) {
+    assert.equal(view.session.phase, 'interrupted')
+    assert.equal(view.session.session, 'interrupted-1')
+    assert.equal(view.session.budget.reservation, 'reused')
+    assert.deepEqual(view.session.pending, [{ kind: 'continue-session', next: 'continue' }])
+    assert.equal(view.executionStarted, false)
+  }
+  assert.deepEqual(readFileSync(file), before)
+  assert.deepEqual(readdirSync(join(root, '.qa')), ['state.json'])
+})
+
+test('an unavailable collection is an explicit pending item, never a lost report', async (t) => {
+  const { session, home } = setup(t)
+  const root = session('closed')
+  const closed = await main<{ id: string }>(root, ['close', join(root, 'report-input.json')])
+  const journal = readdirSync(join(home, '.qa', 'journal'))
+  const recorded = await main<Resume>(root, ['product', 'retome a missão'])
+  assert.equal(recorded.session.phase, 'recorded')
+  assert.equal(recorded.session.session, closed.id)
+  assert.equal(recorded.session.report?.sealed, true)
+  assert.deepEqual(recorded.session.pending, [])
+  writeFileSync(join(home, 'catalog.json'), '{')
+  assert.deepEqual(await main(session('empty'), ['product', 'retome a missão']), {
+    status: 'clarify',
+    reason: 'no-session',
+  })
+  const again = await main<Resume>(root, ['product', 'retome a missão'])
+  assert.equal(again.knowledge.status, 'unavailable')
+  assert.ok(existsSync(again.session.report?.path ?? ''))
+  assert.deepEqual(again.session.pending, [{ kind: 'knowledge-unavailable', next: 'none' }])
+  assert.deepEqual(readdirSync(join(home, '.qa', 'journal')), journal)
+})
+
+test('ambiguous profiles ask for clarification only at the product entry', async (t) => {
+  const { session } = setup(t)
+  const root = session('twin')
+  const registry = process.env.QA_PRODUCT_REGISTRY ?? ''
+  const data = JSON.parse(readFileSync(registry, 'utf8')) as { products: { id: string }[] }
+  data.products.push({ ...data.products[0], id: 'retail-twin' } as { id: string })
+  writeFileSync(registry, JSON.stringify(data))
+  assert.deepEqual(await main(root, ['product', 'retome a missão']), {
+    status: 'clarify',
+    reason: 'product',
+  })
+  assert.throws(() => resolveProduct(root), AmbiguousProduct)
+})
+
+test('a session of one product is never resumed from another product', async (t) => {
+  const { session, workspace } = setup(t)
+  const first = session('shared')
+  interrupt(first, 'retail-session')
+  const base = join(workspace, '..')
+  const other = join(base, 'ledger-team')
+  const home = join(base, 'products', 'ledger')
+  const delivery = {
+    organization: 'south',
+    product: 'ledger',
+    version: '1',
+    environment: 'lab',
+    profile: 'web',
+    components: { api: 'r1' },
+  }
+  const root = join(other, 'missions', 'shared')
+  mkdirSync(root, { recursive: true })
+  mkdirSync(home, { recursive: true })
+  writeFileSync(join(root, 'manual.md'), 'Prazo das devoluções em dias')
+  const mission = JSON.parse(readFileSync(join(first, 'mission.json'), 'utf8')) as object
+  writeFileSync(
+    join(root, 'mission.json'),
+    JSON.stringify({ ...mission, project: 'ledger', version: '1', mapDelivery: delivery }),
+  )
+  writeFileSync(
+    join(home, 'scope.json'),
+    JSON.stringify({
+      organization: 'south',
+      product: 'ledger',
+      version: '1',
+      asOf: '2026-07-01',
+      sources: ['manual'],
+      blind: false,
+    }),
+  )
+  const registry = process.env.QA_PRODUCT_REGISTRY ?? ''
+  const data = JSON.parse(readFileSync(registry, 'utf8')) as { products: object[] }
+  data.products.push({
+    id: 'ledger',
+    workspace: other,
+    access: 'record',
+    delivery,
+    integrations: [],
+  })
+  writeFileSync(registry, JSON.stringify(data))
+  assert.deepEqual(await main(root, ['product', 'retome a missão']), {
+    status: 'clarify',
+    reason: 'no-session',
+  })
+  interrupt(root, 'ledger-session')
+  const second = await main<Resume & { product: string }>(root, ['product', 'retome a missão'])
+  assert.equal(second.product, 'ledger')
+  assert.equal(second.session.session, 'ledger-session')
+  const own = await main<Resume & { product: string }>(first, ['product', 'retome a missão'])
+  assert.equal(own.product, 'retail')
+  assert.equal(own.session.session, 'retail-session')
+})
+
 test('an isolated reviewer without the registry cannot get context even with an investigation cue', async (t) => {
   const { session } = setup(t)
   const root = session('isolated')
@@ -271,4 +456,29 @@ test('an isolated reviewer without the registry cannot get context even with an 
     status: 'clarify',
     reason: 'workspace',
   })
+})
+
+test('read-only profiles do not mistake disabled receipts for unavailable knowledge', async (t) => {
+  const { session } = setup(t, 'read')
+  const root = session('read-only')
+  await main(root, ['close', join(root, 'report-input.json')])
+  const result = await main<Resume>(root, ['product', 'retome a missão'])
+  assert.equal(result.session.phase, 'closed')
+  assert.deepEqual(result.session.pending, [])
+})
+
+test('resume finds the matching receipt outside the twenty newest observations', async (t) => {
+  const { session } = setup(t)
+  const first = session('oldest')
+  await main(first, ['close', join(first, 'report-input.json')])
+  for (let i = 0; i < 20; i++) {
+    const later = session('later-' + i)
+    await main(later, ['close', join(later, 'report-input.json')])
+  }
+  const current = await main<Brief>(session('latest'), ['product', 'procure bugs'])
+  assert.equal(current.observations.length, 20)
+  const resumed = await main<Resume>(first, ['product', 'retome a missão'])
+  assert.ok(!current.observations.some((entry) => entry.session === resumed.session.session))
+  assert.equal(resumed.session.phase, 'recorded')
+  assert.deepEqual(resumed.session.pending, [])
 })

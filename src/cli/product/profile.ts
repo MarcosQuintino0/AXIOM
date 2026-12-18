@@ -72,12 +72,20 @@ function realWorkspace(path: string, here: string) {
   return real
 }
 
+/** Raised when several profiles contain the folder. Still a failure for every caller. */
+export class AmbiguousProduct extends Error {
+  constructor() {
+    super('Ambiguous product profile for this folder')
+    this.name = 'AmbiguousProduct'
+  }
+}
+
 function select(cwd: string, profiles: ProductProfile[]) {
   const here = realpathSync(cwd)
   const matches = profiles.filter((profile) => {
     return realWorkspace(profile.workspace, here) !== undefined
   })
-  check(matches.length <= 1, 'Ambiguous product profile for this folder')
+  if (matches.length > 1) throw new AmbiguousProduct()
   return matches[0]
 }
 
