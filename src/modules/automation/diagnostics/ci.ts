@@ -132,10 +132,6 @@ export function normalizeCi(input: unknown): ForensicsInput {
   const { scope, delivery } = input
   const jobs = readJobs(input.jobs, origin)
   const gaps = new Set(jobs.filter((job) => !job.events).map((job) => attemptKey(job.attempt)))
-  requireThat(
-    !jobs.some((job) => job.events && gaps.has(attemptKey(job.attempt))),
-    'Conflicting CI observation gap',
-  )
   const expected = new Map(jobs.map(({ attempt }) => [attemptKey(attempt), attempt]))
   const traces = jobs.flatMap(({ attempt, events, terminal }) =>
     events && terminal ? [{ scope, delivery, attempt, events, terminal }] : [],
@@ -147,5 +143,8 @@ export function normalizeCi(input: unknown): ForensicsInput {
     batch: { scope, delivery, expected: Array.from(expected.values()), traces },
   }
   requireForensicsInput(manifest)
+  manifest.batch.traces = manifest.batch.traces.filter(
+    (trace) => !gaps.has(attemptKey(trace.attempt)),
+  )
   return manifest
 }

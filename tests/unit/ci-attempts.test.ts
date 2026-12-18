@@ -257,8 +257,11 @@ test('Unsanitized, foreign or malformed CI exports are rejected before diagnosis
 })
 
 test('a missing trace cannot silently merge with observed steps', () => {
-  assert.throws(
-    () => normalizeCi(ciExport([failed, job(0, 'failure', null)])),
-    /Conflicting CI observation gap/,
+  const report = diagnoseForensics(
+    normalizeCi(ciExport([failed, job(0, 'failure', null), healthy, silent])),
   )
+  assert.equal(report.attempts.length, 1)
+  assert.equal(report.attempts[0]?.attempt.retry, 1)
+  assert.equal(report.unresolved.length, 2)
+  assert.equal(report.unresolved[0]?.reason, 'missing-valid-trace')
 })
