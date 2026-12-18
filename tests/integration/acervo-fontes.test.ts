@@ -120,12 +120,15 @@ test('an approved source guides plan and investigate in a new session and loses 
   assert.ok(revoked.view.gaps.some((gap) => gap.source === 'rules' && gap.reason === 'revoked'))
   for (const context of [revoked.plan, revoked.investigate]) {
     assert.ok(context.hits.every((hit) => hit.source !== 'rules'))
-    assert.notEqual(context.nextAction, 'design-scenarios')
-    assert.notEqual(context.nextAction, 'check-observable-effects')
+    assert.equal(context.nextAction, 'review-omissions')
   }
   assert.ok(session(root).view.items.every((item) => item.source !== 'rules'))
-  for (const view of knowledgeHistory(root, changedGrant))
-    assert.ok(view.items.every((item) => item.source !== 'rules'))
+  const history = knowledgeHistory(root, changedGrant)
+  assert.deepEqual(
+    history.map((v) => v.revision),
+    [1, 2, 3],
+  )
+  for (const view of history) assert.ok(view.items.every((item) => item.source !== 'rules'))
 
   // Neither synchronization nor a fresh preview restores the revoked source.
   const restored: KnowledgeItem = {
@@ -139,13 +142,6 @@ test('an approved source guides plan and investigate in a new session and loses 
   }
   const before = readKnowledge(root, changedGrant)
   assert.throws(() => ingestKnowledge(root, changedGrant, { items: [restored] }), /Revoked source/)
-  assert.throws(() =>
-    applyPreview(
-      root,
-      changedGrant,
-      'catalog.json',
-      present(preview(root, changedGrant, 'catalog.json').token),
-    ),
-  )
+  assert.equal(preview(root, changedGrant, 'catalog.json').token, null)
   assert.deepEqual(readKnowledge(root, changedGrant), before)
 })

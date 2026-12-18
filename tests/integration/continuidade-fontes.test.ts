@@ -59,7 +59,7 @@ test('a preview from the previous document revision never feeds planning and a n
   // The document revision changes between the preview and the application.
   const stale = present(preview(root, later, file).token)
   register('r4')
-  assert.throws(() => applyPreview(root, later, file, stale), /Preview again|differs/)
+  assert.throws(() => applyPreview(root, later, file, stale), /Incomplete or changed preview/)
   assert.throws(() => readCollection(root, later, file), /Catalog differs/)
   assert.deepEqual(readKnowledge(root, later).items, approved.items)
   assert.equal(readKnowledge(root, later).revision, 1)
@@ -74,7 +74,10 @@ test('a preview from the previous document revision never feeds planning and a n
   const plan = taskContext(current, 'plan', query)
   assert.ok(plan.hits.some((hit) => hit.source === 'rules'))
   assert.equal(plan.nextAction, 'design-scenarios')
-  assert.ok(!JSON.stringify(plan).includes('api@r3'))
+  assert.deepEqual(
+    plan.hits.filter((hit) => hit.source === 'rules').map((hit) => hit.origin),
+    ['inputs/rules.md · api@r4'],
+  )
   assert.deepEqual(readKnowledge(root, grant).items, approved.items)
   const history = knowledgeHistory(root, later).map(revisions)
   assert.ok(history.some((row) => row.includes('r3')))

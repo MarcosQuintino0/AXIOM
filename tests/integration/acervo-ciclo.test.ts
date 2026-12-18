@@ -48,16 +48,16 @@ test('a risk handed off to an independent session follows the current origin and
   // Revoking the consumer after the handoff withholds the listing without writing anything.
   const before = contents(workspace.root)
   const restoreConsumer = revoke(workspace.consumer.root)
-  await assert.rejects(workspace.planList())
+  await assert.rejects(workspace.planList(), /authorized=true/)
   restoreConsumer()
   assert.deepEqual(contents(workspace.root), before, 'a revoked read wrote')
 
-  // Revoking the producer withholds listing and any new preview, also without writes.
+  // Revoking the producer blocks both preview and a previously prepared write, also without writes.
   const { token } = await workspace.planPreview({ risk: 'R2' })
   const prepared = contents(workspace.root)
   const restoreProducer = revoke(workspace.session.root)
-  await assert.rejects(workspace.invoke('plan-preview'))
-  await assert.rejects(workspace.invoke('plan-record', [token]))
+  await assert.rejects(workspace.invoke('plan-preview'), /authorized=true/)
+  await assert.rejects(workspace.invoke('plan-record', [token]), /authorized=true/)
   restoreProducer()
   assert.deepEqual(contents(workspace.root), prepared, 'a revoked producer wrote')
 

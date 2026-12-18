@@ -92,9 +92,12 @@ test('a confirmed finding without a fix retest stays out of the delivery across 
     review(ctx, decision)
     ctx.state.analysis = analysis
 
-    // A fix note without any retest for the requested version is refused and no draft is written.
+    // A fix note with no registered bug or retest is refused and no draft is written.
     for (const version of ['4.9', '4.8']) {
-      assert.throws(() => release(ctx, fixedEntry(version)))
+      assert.throws(() => release(ctx, fixedEntry(version)), {
+        code: 'ENOENT',
+        path: join(ctx.dir, 'bugs', 'F1', 'bug.json'),
+      })
       assert.equal(existsSync(join(ctx.dir, 'release.json')), false)
       assert.equal(existsSync(join(ctx.dir, 'release.md')), false)
     }
