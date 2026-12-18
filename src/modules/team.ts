@@ -266,18 +266,31 @@ export async function team(
     'refreshPrerequisite deve ser booleano',
   )
   const refresh = input.refreshPrerequisite === true
-  if (refresh)
-    check(
-      ctx.mission.requirements?.some(
-        (edge) =>
-          edge.parent === task.risk &&
-          blocks.get(edge.child)?.id === task.risk &&
-          edge.source === plan.source &&
-          signature(edge.steps) === signature(plan.steps),
-      ),
-      'Repetição exige o plano de um pré-requisito pendente',
-    )
+  if (refresh) validateRefresh(ctx, task, plan, blocks)
   return executeAssignment(ctx, task, { plan, reason, refresh }, runner)
+}
+
+function validateRefresh(
+  ctx: RunContext,
+  task: TeamJob,
+  plan: ExperimentPlan,
+  blocks: ReturnType<typeof prerequisiteBlocks>,
+) {
+  const links = [...(plan.riskChecks ?? []), ...(plan.probes ?? [])]
+  const supports = (position: number) =>
+    (!links.length && !plan.riskChecks) ||
+    links.some((link) => link.risk === task.risk && link.step === position)
+  check(
+    ctx.mission.requirements?.some(
+      (edge) =>
+        edge.parent === task.risk &&
+        blocks.get(edge.child)?.id === task.risk &&
+        edge.source === plan.source &&
+        signature(edge.steps) === signature(plan.steps) &&
+        supports(edge.position),
+    ),
+    'Repetição exige o plano de um pré-requisito pendente',
+  )
 }
 
 type ProposalResult = PromiseSettledResult<Proposal>

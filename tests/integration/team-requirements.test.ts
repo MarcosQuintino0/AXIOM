@@ -430,6 +430,7 @@ test('refresh rejects a changed source, unrelated steps and a currently proven p
     }
     const reject = (plan: ExperimentPlan) =>
       assert.rejects(team(ctx, { ...input, plan }, passed), /pré-requisito pendente/)
+    await reject(prerequisite(valid, { riskChecks: [{ risk: 'R1', step: 1 }] }))
     await reject(prerequisite(valid, { source: 'Unrelated' }))
     await reject(prerequisite(valid, { steps: gate('Other') }))
     assert.equal(ctx.state.runs.length, 0)

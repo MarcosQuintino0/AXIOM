@@ -73,7 +73,7 @@ function keepsGuards(data: ReturnType<typeof confirmed>, steps: readonly Experim
   return failure && guardCoverage({ plan, result, central: failure.step }, steps).preserved
 }
 
-async function approvedCandidate(ctx: RunContext, finding: Finding, changed: Set<string>) {
+function currentBug(ctx: RunContext, finding: Finding) {
   if (!findingId.test(finding.id)) return undefined
   const folder = join(ctx.dir, 'bugs', finding.id)
   const bug = readBug(folder)
@@ -86,6 +86,13 @@ async function approvedCandidate(ctx: RunContext, finding: Finding, changed: Set
   )
   const retest = latestReceipt(folder, bug, 'retest')
   if (retest?.status !== 'fixed' || lacksStepDigests(retest)) return undefined
+  return { folder, bug }
+}
+
+async function approvedCandidate(ctx: RunContext, finding: Finding, changed: Set<string>) {
+  const current = currentBug(ctx, finding)
+  if (!current) return undefined
+  const { folder, bug } = current
   const entry = bug.history.findLast((item) => item.action === 'automate')
   if (!entry) return undefined
   const { file, record } = readReceipt(folder, entry)

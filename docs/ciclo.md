@@ -1,5 +1,7 @@
 # Chamados, reteste e regressão
 
+Execute os comandos na raiz da missão ou use `--root PASTA`. A missão precisa autorizar uma aplicação local (`environment: "lab"`, `authorized: true`). As operações preservam o relatório fechado da investigação e registram o ciclo em `.qa/bugs/<achado>/`.
+
 ## Quando a preparação precisa ser conferida de novo
 
 Uma regressão deve preservar as verificações funcionais que passaram antes da falha original. Mantenha a ordem, os valores esperados e a origem das observações. Esperar um elemento aparecer não comprova seu conteúdo.
@@ -7,8 +9,6 @@ Uma regressão deve preservar as verificações funcionais que passaram antes da
 Após recarregar, confirme de novo o estado na página atual. Quando o plano contém a comparação direta de tela apenas antes da recarga, a geração pode repetir essa leitura já revisada antes da asserção central. Isso altera a numeração dos passos. O arquivo de passos registra o plano efetivo e o recibo associa as posições em `guards`. A geração não repete ações de preparação para preencher essa lacuna.
 
 Se a regressão perder uma verificação, revise o plano. Testes antigos sem essas provas deixam de valer para a seleção e a restauração. Preserve o arquivo anterior e escolha outra saída para a nova validação. Uma leitura de tela ainda exige evidência complementar quando a regra depende de persistência ou autoria de uma operação.
-
-Execute os comandos na raiz da missão ou use `--root PASTA`. A missão precisa autorizar uma aplicação local (`environment: "lab"`, `authorized: true`). As operações preservam o relatório fechado da investigação e registram o ciclo em `.qa/bugs/<achado>/`.
 
 ## Chamado local
 
