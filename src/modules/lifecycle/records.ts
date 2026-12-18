@@ -339,7 +339,7 @@ function checkStarted(dir: string, history: HistoryEntry[], record: CycleReceipt
   )
   const start = readReceipt(dir, begin).record
   check(start.status === 'started' && start.at === begin.at && end.at === record.finished, message)
-  for (const key of ['at', 'baseline', 'fixed', 'prerequisites', 'comparison']) {
+  for (const key of ['at', 'baseline', 'fixed', 'prerequisites', 'comparison', 'effectRule']) {
     check(isDeepStrictEqual(start[key], record[key]), message)
   }
 }
@@ -374,6 +374,8 @@ export function readApprovedRetestReceipts(dir: string, bug: unknown) {
   const retestDir = dirname(file)
   return {
     ...record,
+    effectRule: record.effectRule,
+    effect: record.effect,
     baseline,
     fixed,
     verification,

@@ -4,6 +4,7 @@ import { policy } from '../core/policy.js'
 import { isRecord, requireThat as check } from '../core/shared/assertions.js'
 import type { RunContext } from '../core/types.js'
 import { automate } from './lifecycle/automation.js'
+import type { EffectObserver } from './lifecycle/effect-proof.js'
 import { confirmed } from './lifecycle/evidence.js'
 import { checkDirectory, latestReceipt, openBug, readBug, writeBug } from './lifecycle/records.js'
 import { retest } from './lifecycle/retest.js'
@@ -14,6 +15,7 @@ export async function lifecycle(
   command: string,
   finding: string,
   input: unknown = {},
+  observer?: EffectObserver,
 ) {
   policy(ctx.mission)
   check(isRecord(input), 'A entrada deve ser um objeto JSON')
@@ -36,6 +38,6 @@ export async function lifecycle(
   if (!Object.keys(input).length) return latestReceipt(dir, bug, command)
   const active = { dir, bug }
   return command === 'retest'
-    ? retest(ctx, active, data, input)
+    ? retest(ctx, active, data, input, observer)
     : automate(ctx, active, data, input)
 }
