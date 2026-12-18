@@ -6,7 +6,7 @@ import { collectRiskEvidence, verified } from '../planning.js'
 import { type GraphFailure, type RequirementGraph, requirementGraph } from './requirement-graph.js'
 
 /** Safe reason codes. They never echo mission, plan, or product content. */
-export type PrerequisiteReason =
+type PrerequisiteReason =
   | GraphFailure
   | 'parent-active'
   | 'parent-unproven'

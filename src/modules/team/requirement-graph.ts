@@ -66,6 +66,12 @@ function parseAll(value: unknown, known: ReadonlySet<string>): TaskRequirement[]
   return parsed
 }
 
+function append<T>(map: Map<string, T[]>, key: string, value: T) {
+  const items = map.get(key) ?? []
+  items.push(value)
+  map.set(key, items)
+}
+
 // Kahn's algorithm: iterative, linear in edges, and reports any cycle, including self-loops.
 function topologicalOrder(requirements: TaskRequirement[]): RequirementGraph | undefined {
   const incoming = new Map<string, TaskRequirement[]>()
@@ -75,8 +81,8 @@ function topologicalOrder(requirements: TaskRequirement[]): RequirementGraph | u
     const { parent, child } = requirement
     if (!pending.has(parent)) pending.set(parent, 0)
     pending.set(child, (pending.get(child) ?? 0) + 1)
-    incoming.set(child, [...(incoming.get(child) ?? []), requirement])
-    outgoing.set(parent, [...(outgoing.get(parent) ?? []), child])
+    append(incoming, child, requirement)
+    append(outgoing, parent, child)
   }
   const order = [...pending].filter(([, count]) => count === 0).map(([node]) => node)
   for (let index = 0; index < order.length; index++) {

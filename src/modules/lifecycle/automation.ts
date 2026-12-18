@@ -230,6 +230,13 @@ function sealedVerification(data: Confirmed, original: OriginalFailure): SealedV
   return { plan: data.main.plan, result: data.main.result, central: original.step }
 }
 
+function reviewedSteps(data: Confirmed, original: OriginalFailure, input: Record<string, unknown>) {
+  const details = automationDetails(input)
+  const steps = refreshGuards(sealedVerification(data, original), details.steps)
+  validateSteps(steps)
+  return { ...details, steps }
+}
+
 /** Validate a regression against both sealed versions, then write or restore the standalone test. */
 export async function automate(
   ctx: RunContext,
@@ -248,9 +255,7 @@ export async function automate(
       input.steps !== undefined && !prepareOutput(ctx.root, input.output, bug.finding).exists,
       staleAutomation,
     )
-  const { title, reviewer, rationale, fixture, steps: requested } = automationDetails(input)
-  const steps = refreshGuards(sealedVerification(data, originalFailure), requested)
-  validateSteps(steps)
+  const { title, reviewer, rationale, fixture, steps } = reviewedSteps(data, originalFailure, input)
   const output = availableOutput(ctx.root, input.output, bug.finding)
   const { baseline, fixed } = automationVersions(input, retest)
   const session = beginAttempt(dir, bug, 'automate', {

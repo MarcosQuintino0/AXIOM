@@ -67,6 +67,12 @@ function lacksStepDigests(receipt: Record<string, unknown>): boolean {
   return references.every((item) => isRecord(item) && !('runPlanHash' in item))
 }
 
+function keepsGuards(data: ReturnType<typeof confirmed>, steps: readonly ExperimentStepInput[]) {
+  const { plan, result } = data.main
+  const failure = failureAt(plan, result)
+  return failure && guardCoverage({ plan, result, central: failure.step }, steps).preserved
+}
+
 async function approvedCandidate(ctx: RunContext, finding: Finding, changed: Set<string>) {
   if (!findingId.test(finding.id)) return undefined
   const folder = join(ctx.dir, 'bugs', finding.id)
@@ -87,10 +93,7 @@ async function approvedCandidate(ctx: RunContext, finding: Finding, changed: Set
   const data = confirmed(ctx, finding.id)
   recheckedRetest(ctx, data, folder, bug)
   const approved = validatedAutomation(file, record, 'suite')
-  const { plan, result } = data.main
-  const failure = failureAt(plan, result)
-  if (!failure || !guardCoverage({ plan, result, central: failure.step }, approved.steps).preserved)
-    return undefined
+  if (!keepsGuards(data, approved.steps)) return undefined
   const test = safeRelative(approved.test)
   check(
     test && fileHash(await scopedPath(ctx.root, test)) === approved.testHash,

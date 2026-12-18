@@ -80,6 +80,14 @@ function reservationConflicts(ctx: RunContext, taken: TeamJob[]) {
   return { excluded, reserve }
 }
 
+function needsSpecialist(candidate: Candidate, role: string) {
+  return (
+    candidate.triggered.length > 0 ||
+    candidate.status === 'divergence' ||
+    (candidate.priority === 'high' && role === 'concorrência')
+  )
+}
+
 function chooseSpecialists(ctx: RunContext, waiting: Candidate[], taken: TeamJob[], slots: number) {
   const choices: Choice[] = []
   if (!waiting.length) return choices
@@ -90,10 +98,7 @@ function chooseSpecialists(ctx: RunContext, waiting: Candidate[], taken: TeamJob
     const role = roleOf(candidate)
     if ([...taken, ...choices].some((job) => job.role === role)) continue
     reserve(candidate.id)
-    const complex =
-      candidate.triggered.length > 0 ||
-      candidate.status === 'divergence' ||
-      (candidate.priority === 'high' && role === 'concorrência')
+    const complex = needsSpecialist(candidate, role)
     const profile = complex ? 'deep' : 'standard'
     choices.push({
       risk: candidate.id,
