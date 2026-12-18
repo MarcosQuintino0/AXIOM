@@ -19,8 +19,8 @@ import { fileURLToPath } from 'node:url'
 
 import { stagePackage } from './stage-package.js'
 
-export type ProfileName = 'uso' | 'engenharia'
-export type Group = ProfileName | 'seguranca'
+type ProfileName = 'uso' | 'engenharia'
+type Group = ProfileName | 'seguranca'
 
 export const ENGINEERING_SKILLS = [
   'qa-arquitetura',
@@ -73,17 +73,19 @@ const EXCLUDED_DOCS = ['docs/governanca/', 'docs/seguranca/', 'docs/arquitetura/
 const ENGINEERING_DOCS = ['docs/engenharia/', 'docs/arquitetura/']
 
 /** Text that grants or points to the author's permissions. A package containing it is rejected. */
-export const FORBIDDEN_GRANTS: readonly RegExp[] = [
+const FORBIDDEN_GRANTS: readonly RegExp[] = [
   /sem pedir (?:autoriza|permiss)/iu,
   /fluxo (?:permitido|autorizado)/iu,
-  /\bintegrar (?:os )?PRs?\b/iu,
+  /\bintegr(?:ar|e) (?:(?:o|os) )?PRs?\b/iu,
+  /dispensam? (?:nova )?autorização/iu,
   /autoriza\S* permanente/iu,
   /npm run (?:entrega|integrar)\b/u,
 ]
 
 const UNLINKED_SUFFIX = ' (não incluído neste pacote)'
 const LINK = /(!?)\[([^\[\]]*)\]\(([^)\s]+)((?:\s+"[^"]*")?)\)/gu
-const UNSUPPORTED_LINK = /^ {0,3}\[[^\]\n]+\]:\s*\S|<a\s[^>]*href\s*=/imu
+const UNSUPPORTED_LINK =
+  /^ {0,3}\[[^\]\n]+\]:\s*\S|<a\s[^>]*href\s*=|\[[^\]\n]*\[[^\]\n]*\][^\]\n]*\]\(|<\.\.?\/[^>]+>/imu
 const EXTERNAL = /^(?:[a-z][a-z0-9+.-]*:|#)/iu
 const AGENTS = String.raw`\]\((?:\.\.\/)+AGENTS\.md\)`
 
@@ -194,7 +196,7 @@ function developerRewrites(): Rewrite[] {
   ]
 }
 
-export interface PackagedFile {
+interface PackagedFile {
   path: string
   sha256: string
   bytes: number
@@ -379,7 +381,16 @@ function copySources(root: string, manifest: Manifest, output: string): string[]
     const destination = join(output, path)
     mkdirSync(dirname(destination), { recursive: true })
     if (path.endsWith('.md')) writeFileSync(destination, rewrite(path, content.toString('utf8')))
-    else copyFileSync(join(root, path), destination)
+    else if (path === 'skills/qa-desenvolver/contracts/capabilities.json') {
+      const text = content
+        .toString('utf8')
+        .replace(
+          'Commit e push da tarefa em MarcosQuintino0/QA-inteligence dispensam nova autorização. Em outros projetos, exija autorização para cada operação, repositório e branch.',
+          'Exija autorização explícita para cada operação de Git, repositório e branch.',
+        )
+      JSON.parse(text)
+      writeFileSync(destination, text)
+    } else copyFileSync(join(root, path), destination)
   }
   return sources.sort()
 }
