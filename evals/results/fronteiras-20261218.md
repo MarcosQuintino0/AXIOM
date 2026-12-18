@@ -4,7 +4,7 @@ Mantivemos a orientação de planejamento de 7d64414. A última candidata recupe
 
 ## Comparações abertas
 
-Os [três ensaios](../experiments/EXP-0005.md) usaram pedidos sintéticos diferentes entre rodadas. Cada célula mostra referência e candidata, nessa ordem. O consumo é a soma dos tokens de saída dos planejadores. O tempo soma as durações das sessões em segundos e inclui espera local. Nenhuma variante perdeu um caso acertado pela referência segundo a conferência final.
+Os [três ensaios](../experiments/EXP-0007.md) usaram pedidos sintéticos diferentes entre rodadas. Cada célula mostra referência e candidata, nessa ordem. O consumo é a soma dos tokens de saída dos planejadores. O tempo soma as durações das sessões em segundos e inclui espera local. Nenhuma variante perdeu um caso acertado pela referência segundo a conferência final.
 
 | Instrução avaliada | Acertos | Tokens de saída | Segundos |
 | --- | --- | --- | --- |
