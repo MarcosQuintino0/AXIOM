@@ -303,14 +303,14 @@ function verdictOf(checks: readonly ProofCheck[]): CoverageVerdict {
   if (matching.length > 0) {
     const disputed = new Set(
       checks
-        .filter(
-          (entry) =>
-            entry.problem === 'unexpected-outcome' ||
-            (entry.accepted && entry.pointer.role === 'defective'),
-        )
+        .filter((entry) => entry.problem === 'unexpected-outcome')
         .map((entry) => entry.delivery),
     )
-    if (matching.every(([, right]) => disputed.has(right.delivery)))
+    const failed = new Set(defective.map((entry) => entry.delivery))
+    for (const pass of corrected) if (failed.has(pass.delivery)) disputed.add(pass.delivery)
+    if (
+      matching.every(([left, right]) => disputed.has(left.delivery) || disputed.has(right.delivery))
+    )
       return { verdict: 'not-demonstrated', reason: 'contradictory-delivery' }
     return { verdict: 'covered', reason: 'detected-before-and-passed-after' }
   }

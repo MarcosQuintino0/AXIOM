@@ -267,25 +267,33 @@ test('a different product or criterion cannot reuse a recorded effect', () => {
   assert.equal(result.verdict, 'unknown')
 })
 
-test('a contradictory run on the corrected delivery prevents a positive verdict until withdrawn', () => {
-  for (const role of ['defective', 'corrected'] as const) {
-    const { ledger, store, corrected } = prove('persistence')
-    const delivery = decode(corrected).batch.delivery
-    const later = decode(manifest('persistence', 'defective', 'run-later'))
-    later.batch.delivery = delivery
-    for (const trace of later.batch.traces) trace.delivery = delivery
-    const raw = JSON.stringify(later)
-    const extra = pointer(role, raw, 'M-later', 'later')
-    store.set(extra.sha256, raw)
-    const mixed = { ...ledger, proofs: [extra, ...ledger.proofs] }
-    const report = resolveCoverage(mixed, store)
-    assert.equal(report.proofs[0]?.accepted, role === 'defective')
-    assert.equal(report.verdict, 'not-demonstrated')
-    assert.equal(report.reason, 'contradictory-delivery')
-    const restored = resolveCoverage(
-      { ...mixed, revocations: [{ sha256: extra.sha256, reason: 'withdrawn' }] },
-      store,
-    )
-    assert.equal(restored.verdict, 'covered')
-  }
-})
+for (const side of ['corrected', 'defective'] as const) {
+  test('a contradictory run on the ' + side + ' delivery prevents credit for that pair', () => {
+    for (const role of ['defective', 'corrected'] as const) {
+      const { ledger, store } = prove('persistence')
+      const opposite = side === 'corrected' ? 'defective' : 'corrected'
+      const raw = manifest('persistence', opposite, 'run-later', 'records-' + side)
+      const extra = pointer(role, raw, 'M-later', 'later')
+      store.set(extra.sha256, raw)
+      const mixed = { ...ledger, proofs: [extra, ...ledger.proofs] }
+      const report = resolveCoverage(mixed, store)
+      assert.equal(report.proofs[0]?.accepted, role === opposite)
+      assert.equal(report.proofs[0]?.problem, role === side ? 'unexpected-outcome' : undefined)
+      assert.equal(report.verdict, 'not-demonstrated')
+      assert.equal(report.reason, 'contradictory-delivery')
+      const restored = resolveCoverage(
+        { ...mixed, revocations: [{ sha256: extra.sha256, reason: 'withdrawn' }] },
+        store,
+      )
+      assert.equal(restored.verdict, 'covered')
+      const clean = manifest('persistence', side, 'run-clean', 'records-independent')
+      const alternative = pointer(side, clean, 'M-independent', 'independent')
+      store.set(alternative.sha256, clean)
+      const independent = resolveCoverage(
+        { ...mixed, proofs: [...mixed.proofs, alternative] },
+        store,
+      )
+      assert.equal(independent.verdict, 'covered')
+    }
+  })
+}
