@@ -4,7 +4,8 @@
   "purpose": "Descobrir efeitos e criar testes funcionais de API em suíte isolada.",
   "tools": [
     "automation",
-    "product-map"
+    "product-map",
+    "knowledge:local"
   ],
   "limits": [
     "Apenas laboratório local autorizado com massa sintética e restauração comprovada.",

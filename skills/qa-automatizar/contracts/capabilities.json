@@ -6,7 +6,8 @@
     "bug",
     "retest",
     "automate",
-    "automation"
+    "automation",
+    "knowledge:local"
   ],
   "limits": [
     "A regressão de um achado exige confirmação e reteste aprovado.",
