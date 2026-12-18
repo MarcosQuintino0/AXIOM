@@ -8,6 +8,8 @@ export interface RequestRoute {
   impact: boolean
   execute: boolean
   clarify: boolean
+  /** Pedido explícito de retomar a missão desta pasta. Só leitura; nunca reinicia testes. */
+  resume: boolean
 }
 
 type Run = 'explicit' | 'never'
@@ -43,6 +45,7 @@ const INTENTS: readonly Intent[] = [
       /\bplanej\w*/,
       /\bplanos?\b/,
       /\b(cenarios?|casos?|roteiros?|estrategias?) de testes?\b/,
+      /\b(analis|estud|examin)\w* (\w+ ){0,2}(chamados?|tickets?|historias?|requisitos?)\b/,
     ],
   },
   {
@@ -90,6 +93,10 @@ const INTENTS: readonly Intent[] = [
 ]
 
 const RUN: readonly RegExp[] = [/\b(execut\w*|rod(e|ar|em|ando)|dispar\w*)\b/]
+const RESUME: readonly RegExp[] = [
+  /\b(retom|prossig|reabr)\w* (\w+ ){0,2}(missao|investigacao|sessao|execucao|testes?)\b/,
+  /\bcontinu(e|ar|em|ando) (\w+ ){0,2}(missao|investigacao|sessao|execucao|testes?)\b/,
+]
 const NEGATION = /\b(nao|nem|sem|nunca|jamais|evite|evitar)\b/
 const REPORTED =
   /\b(fala|falam|menciona\w*|cita|citam|diz|dizem|descreve\w*|relata\w*|reclama\w*)\b/
@@ -103,6 +110,7 @@ interface Scan {
   runAsked: boolean
   runDenied: boolean
   analysisOnly: boolean
+  resume: boolean
 }
 
 function plain(text: string): string {
@@ -155,9 +163,12 @@ function scanClause(raw: string, scan: Scan): void {
   if (run === 'yes') scan.runAsked = true
   if (run === 'no') scan.runDenied = true
   if (ANALYSIS_ONLY.test(clause)) scan.analysisOnly = true
+  if (polarity(clause, RESUME) === 'yes') scan.resume = true
 }
 
 function decide(scan: Scan): RequestRoute {
+  // Retomar sem outra intenção continua a investigação já aberta na pasta.
+  if (scan.resume && !scan.skills.has('qa-revisar')) scan.skills.add('qa-investigar')
   const chain = INTENTS.filter((intent) => scan.skills.has(intent.skill))
   const blocked = scan.analysisOnly || scan.runDenied
   const execute = !blocked && scan.runAsked && chain.some((intent) => intent.run === 'explicit')
@@ -168,6 +179,7 @@ function decide(scan: Scan): RequestRoute {
     impact: scan.skills.has('qa-impacto'),
     execute,
     clarify: chain.length === 0 || (scan.runAsked && (scan.runDenied || !execute)),
+    resume: scan.resume,
   }
 }
 
@@ -177,7 +189,13 @@ function decide(scan: Scan): RequestRoute {
  * `execute` só indica intenção declarada e não concede autorização.
  */
 export function routeRequest(request: string): RequestRoute {
-  const scan: Scan = { skills: new Set(), runAsked: false, runDenied: false, analysisOnly: false }
+  const scan: Scan = {
+    skills: new Set(),
+    runAsked: false,
+    runDenied: false,
+    analysisOnly: false,
+    resume: false,
+  }
   for (const clause of instructionText(request).split(CLAUSE)) scanClause(clause, scan)
   return decide(scan)
 }
