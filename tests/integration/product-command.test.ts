@@ -462,3 +462,16 @@ test('read-only profiles do not mistake disabled receipts for unavailable knowle
   assert.equal(result.session.phase, 'closed')
   assert.deepEqual(result.session.pending, [])
 })
+
+test('resume finds the matching receipt outside the twenty newest observations', async (t) => {
+  const { session } = setup(t)
+  const first = session('oldest')
+  await main(first, ['close', join(first, 'report-input.json')])
+  for (let i = 0; i < 20; i++) {
+    const later = session('later-' + i)
+    await main(later, ['close', join(later, 'report-input.json')])
+  }
+  const resumed = await main<Resume>(first, ['product', 'retome a missão'])
+  assert.equal(resumed.session.phase, 'recorded')
+  assert.deepEqual(resumed.session.pending, [])
+})

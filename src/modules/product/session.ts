@@ -6,14 +6,14 @@ import { loadRunState } from '../../core/session/state.js'
 import { digest } from '../../core/shared/hash.js'
 import type { Mission, RunState } from '../../core/types.js'
 import { allRuns, remaining } from '../planning.js'
-import { recentMissions } from './journal.js'
+import { hasReceipt } from './journal.js'
 import type { ResolvedProduct } from './types.js'
 
 /** Lifecycle of one mission folder, derived only from what is already on disk. */
-export type MissionPhase = 'prepared' | 'running' | 'interrupted' | 'closed' | 'recorded'
+type MissionPhase = 'prepared' | 'running' | 'interrupted' | 'closed' | 'recorded'
 
 /** One explicit, recoverable item the operator must handle. Never an instruction to re-run. */
-export interface Pending {
+interface Pending {
   kind:
     | 'continue-session'
     | 'session-active'
@@ -159,9 +159,7 @@ function receiptOf(product: ResolvedProduct, state: RunState): boolean | 'disabl
     return null
   }
   if (product.profile.access !== 'record') return 'disabled'
-  return recentMissions(product).some(
-    (entry) => entry.session === state.id && entry.reportHash === state.reportHash,
-  )
+  return hasReceipt(product, state)
 }
 
 /** Read the mission folder's session, if any, without creating `.qa` or taking the lock. */
