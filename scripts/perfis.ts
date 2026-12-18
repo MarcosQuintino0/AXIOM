@@ -17,6 +17,7 @@ import {
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { readRevision } from './profile-revision.js'
 import { stagePackage } from './stage-package.js'
 
 type ProfileName = 'uso' | 'engenharia'
@@ -83,7 +84,7 @@ const FORBIDDEN_GRANTS: readonly RegExp[] = [
 ]
 
 const UNLINKED_SUFFIX = ' (não incluído neste pacote)'
-const LINK = /(!?)\[([^\[\]]*)\]\(([^)\s]+)((?:\s+"[^"]*")?)\)/gu
+const LINK = /(!?)\[([^[\]]*)\]\(([^)\s]+)((?:\s+"[^"]*")?)\)/gu
 const UNSUPPORTED_LINK =
   /^ {0,3}\[[^\]\n]+\]:\s*\S|<a\s[^>]*href\s*=|\[[^\]\n]*\[[^\]\n]*\][^\]\n]*\]\(|<\.\.?\/[^>]+>/imu
 const EXTERNAL = /^(?:[a-z][a-z0-9+.-]*:|#)/iu
@@ -181,7 +182,17 @@ function developerRewrites(): Rewrite[] {
     rule(
       'developer-commit',
       /Faça commit e push de cada etapa coerente na branch da tarefa sem pedir autorização no QA Intelligence\./gu,
-      'Cada commit ou push exige autorização explícita do usuário para a operação, o repositório e a branch.',
+      'Abrir ou atualizar um PR exige autorização explícita. Cada commit ou push exige autorização explícita do usuário para a operação, o repositório e a branch.',
+    ),
+    rule(
+      'developer-draft',
+      /Abra um PR em rascunho/gu,
+      'Com autorização explícita, abra um PR em rascunho',
+    ),
+    rule(
+      'developer-update',
+      /e atualize o PR\./gu,
+      'e atualize o PR somente com autorização explícita.',
     ),
     rule(
       'developer-merge',
@@ -282,34 +293,6 @@ function validateOutput(root: string, output: string): void {
     throw new Error('Output must be an empty folder.')
 }
 
-/** Reads the checked-out commit from `.git` files, without running Git. */
-export function readRevision(root: string): string | null {
-  try {
-    let gitDir = join(root, '.git')
-    if (statSync(gitDir).isFile())
-      gitDir = resolve(
-        root,
-        readFileSync(gitDir, 'utf8')
-          .replace(/^gitdir:\s*/u, '')
-          .trim(),
-      )
-    const commonFile = join(gitDir, 'commondir')
-    const common = existsSync(commonFile)
-      ? resolve(gitDir, readFileSync(commonFile, 'utf8').trim())
-      : gitDir
-    const head = readFileSync(join(gitDir, 'HEAD'), 'utf8').trim()
-    const ref = /^ref:\s*(\S+)$/u.exec(head)?.[1]
-    if (!ref) return /^[0-9a-f]{40,64}$/u.test(head) ? head : null
-    for (const dir of [gitDir, common]) {
-      if (existsSync(join(dir, ref))) return readFileSync(join(dir, ref), 'utf8').trim()
-    }
-    const packed = readFileSync(join(common, 'packed-refs'), 'utf8').split(/\r?\n/u)
-    return packed.find((line) => line.endsWith(` ${ref}`))?.split(' ')[0] ?? null
-  } catch {
-    return null
-  }
-}
-
 function applyRewrites(origin: string, text: string, manifest: Manifest): string {
   let result = text
   for (const rule of REWRITES) {
@@ -375,7 +358,8 @@ function copySources(root: string, manifest: Manifest, output: string): string[]
   const rewrite = createLinkRewriter(root, manifest, queue)
   const sources: string[] = []
   for (let index = 0; index < queue.length; index += 1) {
-    const path = queue[index] as string
+    const path = queue[index]
+    if (!path) throw new Error('Missing source path')
     const content = readFileSync(join(root, path))
     sources.push(`${path}\0${sha256(content)}`)
     const destination = join(output, path)
@@ -388,6 +372,9 @@ function copySources(root: string, manifest: Manifest, output: string): string[]
           'Commit e push da tarefa em MarcosQuintino0/QA-inteligence dispensam nova autorização. Em outros projetos, exija autorização para cada operação, repositório e branch.',
           'Exija autorização explícita para cada operação de Git, repositório e branch.',
         )
+      if (text === content.toString('utf8'))
+        throw new Error('Missing required rewrite of developer contract')
+      manifest.rewrites['developer-contract'] = 1
       JSON.parse(text)
       writeFileSync(destination, text)
     } else copyFileSync(join(root, path), destination)
@@ -457,15 +444,20 @@ function readme(profile: ProfileName, skills: readonly string[]): string {
 }
 
 /** Lists local links that do not resolve inside the package. */
+function validLink(folder: string, file: string, destination: string) {
+  const decoded = decodeTarget(destination.split('#')[0] ?? '')
+  if (decoded === null) return false
+  const target = resolve(dirname(file), decoded)
+  const rel = relative(folder, target)
+  return !rel.startsWith('..') && !isAbsolute(rel) && existsSync(target)
+}
+
 export function verifyLinks(folder: string): string[] {
   const broken: string[] = []
   for (const file of listFiles(folder).filter((path) => path.endsWith('.md'))) {
     for (const [, , , destination] of readFileSync(file, 'utf8').matchAll(LINK)) {
       if (!destination || EXTERNAL.test(destination)) continue
-      const decoded = decodeTarget(destination.split('#')[0] ?? '')
-      const target = decoded === null ? null : resolve(dirname(file), decoded)
-      const rel = target === null ? '..' : relative(folder, target)
-      if (target === null || rel.startsWith('..') || isAbsolute(rel) || !existsSync(target)) {
+      if (!validLink(folder, file, destination)) {
         broken.push(`${posix(relative(folder, file))} -> ${destination}`)
       }
     }
@@ -485,7 +477,7 @@ function main(args: string[]): void {
   }
   const root = fileURLToPath(new URL('..', import.meta.url))
   const profiles: ProfileName[] =
-    choice === 'todos' ? ['uso', 'engenharia'] : [choice as ProfileName]
+    choice === 'todos' ? ['uso', 'engenharia'] : [choice === 'uso' ? 'uso' : 'engenharia']
   validateOutput(root, output)
   stagePackage(output, (stage) => {
     for (const profile of profiles) {

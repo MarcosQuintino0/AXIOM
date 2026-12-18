@@ -19,12 +19,12 @@ import {
   findGrants,
   generateProfile,
   type Manifest,
-  readRevision,
   RESTRICTED_SKILLS,
   USAGE_SKILLS,
   verifyLinks,
 } from '../../scripts/perfis.js'
 
+import { readRevision } from '../../scripts/profile-revision.js'
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const temporary: string[] = []
 const emptyDir = (): string => {
@@ -136,6 +136,9 @@ describe('portable profiles: real catalog', () => {
   it('builds the engineering package with neutral versioning rules', () => {
     const output = emptyDir()
     const manifest = generateProfile(root, 'engenharia', output)
+    assert.equal(manifest.rewrites['developer-contract'], 1)
+    assert.equal(manifest.rewrites['developer-draft'], 1)
+    assert.equal(manifest.rewrites['developer-update'], 1)
     assert.deepEqual(readdirSync(join(output, 'skills')).sort(), [...ENGINEERING_SKILLS].sort())
     for (const path of [
       'AGENTS.md',
