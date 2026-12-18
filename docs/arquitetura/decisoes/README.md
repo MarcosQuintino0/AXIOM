@@ -22,6 +22,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0016 · Pré-requisitos da equipe](0016-pre-requisitos.md) | Quando reservar uma tarefa que depende de outra verificação? |
 | [0017 · Efeito no reteste](0017-efeito-reteste.md) | Como distinguir uma alteração comprovada de um valor que já existia? |
 | [0018 · Comparações de acertos](0018-medicao.md) | Quando uma conclusão contradiz os registros medidos? |
+| [0019 · Contabilização das regressões](0019-saldo-regressoes.md) | Quais achados entraram na execução e onde ela parou? |
 
 ## Quando escrever
 
