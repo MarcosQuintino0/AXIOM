@@ -12,7 +12,8 @@
     "evidence",
     "replay",
     "close",
-    "knowledge:local"
+    "knowledge:local",
+    "product-map"
   ],
   "limits": [
     "A confirmação formal cabe à revisão independente.",

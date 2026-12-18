@@ -3,7 +3,8 @@
   "category": "Automação",
   "purpose": "Localizar a primeira divergência comprovada entre eventos da mesma tentativa.",
   "tools": [
-    "automation"
+    "automation",
+    "product-map"
   ],
   "limits": [
     "Um evento ausente não comprova a causa da falha.",

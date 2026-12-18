@@ -5,7 +5,8 @@
   "tools": [
     "mission",
     "compare",
-    "evidence"
+    "evidence",
+    "product-map"
   ],
   "limits": [
     "Uma comparação de versões não substitui o reteste formal de um chamado confirmado.",
