@@ -397,3 +397,23 @@ test('cost credits a distinct finding only while its cited evidence remains inta
     assert.equal((await metrics()).distinct, 1, path)
   }
 })
+
+test('a restored earlier history cannot restore credit to the library or cost', async (t) => {
+  const s = await session(t)
+  const file = join(s.dir, 'reviews.json')
+  await s.call((ctx) => review(ctx, decision))
+  const { id } = await s.call((ctx) => remember(ctx, rule))
+  const old = await readFile(file)
+  const distinct = async () => (await s.call((ctx) => cost(ctx))).distinct
+  assert.equal(await distinct(), 1)
+  await s.call((ctx) => review(ctx, { ...decision, verdict: 'refuted' }))
+  const current = await readFile(file)
+  assert.equal(await distinct(), 0)
+  await writeFile(file, old)
+  assert.deepEqual(await s.audit(), [{ id, status: 'superseded' }])
+  assert.deepEqual(await main(s.root, ['recall']), [])
+  assert.equal(await distinct(), 0)
+  await writeFile(file, current)
+  assert.deepEqual(await s.audit(), [{ id, status: 'revoked' }])
+  assert.equal(await distinct(), 0)
+})

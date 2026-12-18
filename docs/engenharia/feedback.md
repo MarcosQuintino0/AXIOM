@@ -12,6 +12,14 @@ npm run engineering -- lessons qa-planejar plano
 
 A APR-0002 lembra que nove aprovações podiam esconder um décimo critério. O agente deve confrontar a hipótese com o novo problema. Na entrega, registre uma descoberta reutilizável com sua comparação, inclusive um resultado negativo. Se não surgir uma descoberta, basta indicar isso no PR. Nunca alimente uma missão cega com esse índice. A utilidade para outras skills continua sem medição.
 
+### Separar consulta local e resumo
+
+Use `npm run engineering -- lessons-summary` para obter apenas `schema`, `status` e `observations`. Somente notas internas em estado de observação entram na contagem. Uma nota suspensa válida fica de fora. Uma nota privada ou inválida impede a leitura do catálogo inteiro. Se faltar uma skill na consulta local, a lista de sugestões fica vazia. O comando não inclui nomes, textos, caminhos, termos pesquisados ou identificadores. A quantidade ainda pode permitir inferências sobre o volume de trabalho.
+
+O arquivo `artifacts/engineering/lessons.json` recebe esse mesmo formato, inclusive ao consultar sugestões com `lessons`. A saída local de `lessons` continua mostrando identificadores ou sugestões completas. Mantenha-a fora de logs compartilhados. O arquivo deixou de conter uma lista. Adapte leitores antigos para interpretar o objeto de resumo ou consulte as sugestões localmente.
+
+Use somente o resumo de uma execução bem-sucedida e com `status` igual a `checked`. Se a validação falhar, a ferramenta tenta gravar `unavailable` com contagem nula. Uma falha de escrita pode deixar o arquivo anterior. Para diagnosticar a recusa, confira localmente a visibilidade, os campos, os trechos das fontes e a permissão de gravação. Preserve diretórios antigos em área privada e não reutilize seus índices para exportação.
+
 ## 2. Como receber retorno local?
 
 ```sh

@@ -96,7 +96,7 @@ async function paired(args: string[], saveReport: typeof save, execute: typeof m
   if (mode === 'ci') return attempt(a, b, saveReport)
   check(
     mode === 'pilot' || mode === 'all',
-    'Expected lessons, shadow, quick, arm, ci, pilot or all',
+    'Expected lessons, lessons-summary, shadow, quick, arm, ci, pilot or all',
   )
   const report = await benchmark(mode === 'pilot', Number(a), Number(b), execute)
   const name = mode + '-' + Date.now()
@@ -111,14 +111,37 @@ async function paired(args: string[], saveReport: typeof save, execute: typeof m
   }
 }
 
+function localCatalog(args: string[]) {
+  if (args[0] === 'lessons-summary' && args.length !== 1) return null
+  try {
+    return catalog('.')
+  } catch {
+    return null
+  }
+}
+
+/** Keep local suggestions separate from the closed projection saved for engineering. */
+function lessonFeedback(args: string[], saveReport: typeof save) {
+  const items = localCatalog(args)
+  const summary = items
+    ? { schema: 1, status: 'checked', observations: items.length }
+    : { schema: 1, status: 'unavailable', observations: null }
+  try {
+    saveReport('lessons', summary)
+  } catch {
+    // Paths, source excerpts and callback diagnostics do not belong in the summary channel.
+    throw new Error('Lesson summary unavailable')
+  }
+  check(items, 'Lesson summary unavailable')
+  if (args[0] === 'lessons-summary') return summary
+  const [, skill, ...query] = args
+  return skill ? suggest(items, skill, query.join(' ')) : items.map((item) => item.id)
+}
+
 /** Run engineering diagnostics without granting any merge or release decision. */
 export async function feedback(args: string[], saveReport = save, execute = measure) {
-  const [mode, a, b, ...rest] = args
-  if (mode === 'lessons') {
-    const items = catalog('.')
-    saveReport('lessons', items)
-    return a ? suggest(items, a, [b, ...rest].join(' ')) : items.map((item) => item.id)
-  }
+  const [mode, a] = args
+  if (mode === 'lessons' || mode === 'lessons-summary') return lessonFeedback(args, saveReport)
   if (mode === 'shadow' && args.length === 1) return shadow(saveReport)
   if ((mode === 'quick' || mode === 'arm') && args.length === 2)
     return single(mode === 'quick', Number(a), saveReport, execute)

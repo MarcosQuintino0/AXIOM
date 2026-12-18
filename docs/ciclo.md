@@ -125,3 +125,9 @@ Uma confirmação declarada em `review` contém o relato do revisor. Para confer
 O integrador precisa conferir a identidade de quem revisa, preservar o isolamento e verificar se o controle distingue as hipóteses. Os resumos permitem detectar reutilização literal de planos e resultados. Uma execução diferente pode investigar a pergunta errada.
 
 A CLI comum não fornece essa fonte e recusa solicitações de verificação. Omitir o campo produz um registro declarativo. Não retire o pedido para contornar uma falha de verificação. Consulte a fonte original e preserve a limitação no parecer. A avaliação cega continua exigindo confirmação independente e revisão humana conforme seu protocolo.
+
+## Recuperar uma sessão revisada
+
+Preserve juntos `reviews.json` e `reviews.checkpoint.json` no diretório da sessão. Se restaurar apenas o histórico antigo, os achados sem a decisão vigente deixam de contar no custo e de autorizar o uso da evidência. Os demais continuam disponíveis quando ainda correspondem ao último registro. Recupere o par consistente antes de acrescentar outra revisão. Apagar o controle perde a referência de continuidade.
+
+Se uma interrupção ocorrer após escrever a nova decisão e antes de confirmá-la, o achado fica pendente até o próximo registro de revisão concluir a escrita anterior. O mecanismo preserva a leitura de sessões antigas e não detecta uma restauração conjunta de todo o diretório. Veja a [decisão de continuidade](arquitetura/decisoes/0023-continuidade-revisoes.md).
