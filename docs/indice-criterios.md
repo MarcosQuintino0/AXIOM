@@ -54,6 +54,14 @@ Use em `pedido.json` o mesmo [pedido da consulta direta](mapa-cobertura.md#consu
 | `not-indexed` ou `refresh-required` | Registre a pendência. Se tiver o catálogo exato, consulte diretamente. A leitura não reconstrói nada. |
 | Erro de arquivo, vínculo ou sessão | Preserve o diagnóstico na área privada e peça a origem correta. Não interprete erro como ausência de defeito. |
 
+### Consultar diretamente quando faltar o índice
+
+Se o operador já confirmou qual catálogo usar, é possível incluir no pedido `catalog` com o identificador concedido e `directIfMissing` com o valor booleano `true`. Os outros campos do pedido continuam obrigatórios. Sem essa opção, a consulta preserva a resposta habitual.
+
+Quando faltar o índice e existir uma visão atual da entrega, a ferramenta consulta somente o catálogo indicado. Os campos `index` com valor `missing` e `read` com valor `direct` identificam essa leitura. Registre a ausência do índice mesmo se a referência for encontrada. O limite de provas exibidas e a contagem de omissões continuam valendo.
+
+Uma revogação pode ter provocado a ausência do índice. A consulta confere de novo a autoridade das fontes. Ela pode devolver `unavailable` mesmo que já tenha mostrado uma resposta antes. Se não houver uma visão de conhecimento inicial, o resultado continua `not-indexed`. Uma revisão divergente continua exigindo atualização.
+
 Quando um catálogo ou a permissão mudar, confira as fontes e solicite uma nova construção autorizada. Se um artefato tiver sido salvo antes de uma interrupção, mantenha o original e registre o trabalho pendente. Repita a construção a partir das fontes atuais, compare totais e confira uma consulta conhecida. A reconstrução não republica o artefato nem cria uma tentativa.
 
 Ao restaurar uma cópia, confirme com o responsável quais fontes foram revogadas desde sua criação. Reaplique essas restrições antes de permitir acesso, inclusive em outra pasta. Não use uma cópia desatualizada como prova da permissão vigente. Para desligar a integração, deixe de fornecer o manifesto e use os comandos diretos já autorizados.
