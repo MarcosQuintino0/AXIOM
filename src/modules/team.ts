@@ -261,6 +261,10 @@ export async function team(
 
   const plan = input.plan
   validateExperiment(plan, task)
+  check(
+    input.refreshPrerequisite === undefined || typeof input.refreshPrerequisite === 'boolean',
+    'refreshPrerequisite deve ser booleano',
+  )
   const refresh = input.refreshPrerequisite === true
   if (refresh)
     check(

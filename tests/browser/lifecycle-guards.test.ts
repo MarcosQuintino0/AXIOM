@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import { digest, read, save } from '../../src/core/store.js'
 import type { RunContext } from '../../src/core/types.js'
 import { lifecycle } from '../../src/modules/lifecycle.js'
+import { suite } from '../../src/modules/suite.js'
 import { field, record, stringValue } from '../support/fixtures.js'
 import { fixedProject } from '../support/lifecycle-recheck.js'
 
@@ -106,6 +107,8 @@ test('rejects an automation that drops a sealed guard although both versions agr
 test('neither returns nor restores a validated automation that dropped the sealed guards', async (t) => {
   const { ctx } = await fixedProject(t)
   const file = legacyAutomation(ctx, unguarded)
+  assert.deepEqual((await suite(ctx)).selection, [])
+  await assert.rejects(suite(ctx, { findings: ['F1'] }), /regressão indisponível/)
   const legacy = readFileSync(file)
   const input = { ...details, steps: guarded }
 
@@ -120,6 +123,10 @@ test('neither returns nor restores a validated automation that dropped the seale
 
   const replaced = await lifecycle(ctx, 'automate', 'F1', input)
   assert.equal(field(replaced, 'status'), 'validated', JSON.stringify(replaced))
+  assert.deepEqual(
+    (await suite(ctx)).selection.map((item) => item.id),
+    ['F1'],
+  )
   assert.equal(field(replaced, 'testHash'), digest(readFileSync(file)))
   unlinkSync(file)
   const again = await lifecycle(ctx, 'automate', 'F1', input)

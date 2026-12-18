@@ -417,3 +417,37 @@ test('only an explicit refresh can repeat a failed prerequisite through team', a
     await executeDependent(ctx, child.id, child.agent, 'R2')
   })
 })
+
+test('refresh rejects a changed source, unrelated steps and a currently proven parent', async (t) => {
+  await session(setup(t, [valid]), async (ctx) => {
+    const job = await claim(ctx, 'qa-parent', 'R1')
+    const input = {
+      action: 'execute' as const,
+      id: job.id,
+      agent: job.agent,
+      note: 'Inspect new proof',
+      refreshPrerequisite: true,
+    }
+    const reject = (plan: ExperimentPlan) =>
+      assert.rejects(team(ctx, { ...input, plan }, passed), /pré-requisito pendente/)
+    await reject(prerequisite(valid, { source: 'Unrelated' }))
+    await reject(prerequisite(valid, { steps: gate('Other') }))
+    assert.equal(ctx.state.runs.length, 0)
+    await experiment(ctx, prerequisite(valid), passed)
+    await reject(prerequisite(valid))
+    assert.equal(ctx.state.runs.length, 1)
+    assert.equal(pulse(ctx).deferred?.[0]?.reason, 'parent-active')
+  })
+})
+
+test('exhausted prerequisites report the attempt limit without extending the budget', async (t) => {
+  await session(setup(t, [valid]), async (ctx) => {
+    for (const risk of ['R3', 'R4'])
+      await experiment(ctx, { ...dependent(risk), risks: [risk] }, reached(1))
+    for (let i = 0; i < 3; i++) await experiment(ctx, prerequisite(valid), failedAtSecond)
+    const board = pulse(ctx)
+    assert.deepEqual(board.available, [])
+    assert.deepEqual(board.deferred, [{ risk: 'R2', prerequisite: 'R1', reason: 'attempt-limit' }])
+    assert.match(board.stopReason ?? '', /limite de tentativas/)
+  })
+})

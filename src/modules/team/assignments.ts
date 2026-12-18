@@ -154,11 +154,16 @@ export function assignments(ctx: RunContext, attempted?: ReadonlySet<string>) {
   const ready = waiting.filter(({ id }) => !blocks.has(id) && !attempted?.has(id))
   const deferred = waiting.flatMap(({ id: risk }) => {
     const block = blocks.get(risk)
-    return block ? [{ risk, prerequisite: block.id, reason: block.reason }] : []
+    if (!block) return []
+    const exhausted = cases.some((item) => item.id === block.id && item.linkedRuns.length >= 3)
+    return [{ risk, prerequisite: block.id, reason: exhausted ? 'attempt-limit' : block.reason }]
   })
   const slots = availableSlots(ctx, left, taken.length)
   const choices = left.stop ? [] : chooseSpecialists(ctx, ready, taken, slots)
   const available = allocateBudget(left, taken, choices)
+  const waitingReason = deferred.some((item) => item.reason === 'attempt-limit')
+    ? 'limite de tentativas do pré-requisito atingido, revisar a lacuna'
+    : 'aguardar comprovação dos pré-requisitos'
   return {
     left,
     active: taken.map(({ id, risk, agent, role, until }) => ({ id, risk, agent, role, until })),
@@ -167,7 +172,7 @@ export function assignments(ctx: RunContext, attempted?: ReadonlySet<string>) {
     ...(deferred.length ? { deferred } : {}),
     stopReason:
       !left.stop && deferred.length && !ready.length
-        ? 'aguardar comprovação dos pré-requisitos'
+        ? waitingReason
         : stopReason(left.stop, taken.length, available.length, waiting.length),
   }
 }

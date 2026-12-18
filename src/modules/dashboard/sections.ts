@@ -278,7 +278,11 @@ function bugProgress(bug: BugSnapshot | undefined): string {
   const state = bugStatusLabels[retest?.status === 'started' ? 'retesting' : bug.status]
   const automation = bug.history.findLast((entry) => entry.action === 'automate')
   if (!state) return ''
-  return `<p>${state}${automation?.status === 'validated' ? ' · Regressão validada' : ''}</p>`
+  const history =
+    automation?.status === 'validated'
+      ? ' · Aprovação anterior registrada. Confira a elegibilidade atual na suíte.'
+      : ''
+  return `<p>${state}${history}</p>`
 }
 
 function findingItem(

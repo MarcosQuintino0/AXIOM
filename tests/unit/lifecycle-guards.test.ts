@@ -95,6 +95,10 @@ test('matches observation sources while ignoring the saved observation name', ()
   })
   const otherSource = [{ ...read, target: '#subtotal' }, guard, central]
   assert.deepEqual(guardCoverage(original, otherSource), { preserved: false, missing: [2] })
+  assert.deepEqual(guardCoverage(original, [read, ...otherSource]), {
+    preserved: false,
+    missing: [2],
+  })
   const unresolved = [{ ...guard, actual: { ref: 'missing' } }, central]
   assert.deepEqual(guardCoverage(original, unresolved), { preserved: false, missing: [2] })
 })
