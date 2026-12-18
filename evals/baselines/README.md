@@ -119,3 +119,5 @@ A variante do [piloto 22](../results/automacao-20261216-23.md),
 `d134894e887505c262efdadc89b2dc56171f6108dc2d533928ee45a8675977e1`,
 ficou restrita ao laboratório por recomendar automação sem confirmar
 a escolha do solicitante.
+
+Referência de planejamento de fronteiras · [7d64414](../results/fronteiras-20261218.md), com a skill qa-planejar inalterada nos três ensaios.
