@@ -396,4 +396,5 @@ test('a control compared to itself does not prove its expected value', () => {
   assert.notEqual(altered, corrected)
   const check = checkProof(ledger.link, pointer('corrected', altered, 'M', 's'), altered, new Set())
   assert.equal(check.accepted, false)
+  assert.equal(check.problem, 'unexpected-outcome')
 })
