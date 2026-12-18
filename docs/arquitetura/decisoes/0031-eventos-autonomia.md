@@ -1,0 +1,15 @@
+# 0031 · Recomendações por evento e ensaio de autonomia
+
+Estado · Proposta · 2026-12-18
+
+## Contexto
+
+Chamados, merges e falhas podem indicar o que investigar. Disparar testes a partir deles abriria uma via de execução sem autorização por missão e permitiria que eventos repetidos, fora de ordem ou de outro produto gerassem ações. Executar diretamente foi descartado. Recomendar primeiro e ensaiar os limites em simulação mantém a autorização com o operador.
+
+## Decisão
+
+O módulo `src/modules/product/events.ts` é puro e sem I/O. Na fase B, `recommendEvents` gera no máximo uma recomendação por mudança válida, com origem, motivo e custo, e nunca executa nada. Na fase C, `runQueue` só simula. A única permissão aceita é a leitura do laboratório para uma missão, um produto e uma versão, dentro de uma janela de tempo e de um orçamento acumulado. O relógio é injetado. O desligamento bloqueia novos disparos, e o retorno às recomendações preserva o histórico. Os detalhes estão em [eventos](../../eventos.md).
+
+## Consequências
+
+A adição é compatível (MINOR) e não altera contratos existentes. Os testes `tests/unit/product-events.test.ts` cobrem duplicação, ordem, escopo, política ausente ou inválida, expiração, orçamento, relógio, desligamento durante a fila e retorno. A ativação real e a persistência do histórico ficam fora desta decisão e exigem outro ADR e autorização explícita. Reavaliar a deduplicação textual se eventos reais descreverem a mesma mudança de formas diferentes.
