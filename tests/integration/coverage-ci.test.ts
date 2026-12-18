@@ -108,23 +108,40 @@ function contrast(weak: boolean) {
       sha256,
     }
   })
-  return { doctor, store, ledger: { schema: 1, link, proofs, revocations: [] } }
+  return { doctor, current, store, ledger: { schema: 1, link, proofs, revocations: [] } }
 }
 
 // A local projection of the reviewed criterion for the corrected delivery only.
-function project(result: ReturnType<typeof resolveCoverage>) {
+function project(result: ReturnType<typeof resolveCoverage>, sample: ReturnType<typeof contrast>) {
+  const { doctor, current } = sample
+  const [trace] = current.batch.traces
+  assert.ok(trace)
+  const proof = result.proofs.find(
+    (p) =>
+      p.accepted &&
+      p.pointer.role === 'corrected' &&
+      p.pointer.sha256 === digest(JSON.stringify(current)),
+  )
+  const prior = result.proofs.find((p) => p.accepted && p.pointer.role === 'defective')
+  const verified =
+    doctor.verdict === 'demonstrated' &&
+    proof?.delivery === trace.delivery &&
+    prior &&
+    prior.baseline === proof.baseline &&
+    prior.delivery !== proof.delivery
+
   const { organization, product, profile, environment, testRevision } = scope
   const delivery = {
     organization,
     product,
     profile,
     environment,
-    version: 'new',
+    version: trace.delivery,
     components: { api: 'new' },
   }
   const { source, revision } = result.criterion
   const test = result.test.caseId
-  const verified = result.verdict === 'covered'
+
   return buildProductReport({
     schema: 1,
     delivery,
@@ -160,7 +177,7 @@ function project(result: ReturnType<typeof resolveCoverage>) {
       ? [
           {
             binding: 'binding',
-            run: 'new',
+            run: trace.attempt.run,
             testRevision,
             delivery,
             checked: true,
@@ -175,11 +192,12 @@ test('CI, Test Doctor and coverage distinguish a status check from a persistence
   const weak = contrast(true)
   assert.equal(weak.doctor.verdict, 'weakened')
   assert.notEqual(resolveCoverage(weak.ledger, weak.store).verdict, 'covered')
+  assert.equal(project(resolveCoverage(weak.ledger, weak.store), weak).verified, 0)
   const strong = contrast(false)
   assert.equal(strong.doctor.verdict, 'demonstrated')
   const result = resolveCoverage(strong.ledger, strong.store)
   assert.equal(result.verdict, 'covered')
-  assert.equal(project(result).verified, 1)
+  assert.equal(project(result, strong).verified, 1)
   const [first] = strong.ledger.proofs
   assert.ok(first)
   const withdrawn = resolveCoverage(
@@ -187,5 +205,42 @@ test('CI, Test Doctor and coverage distinguish a status check from a persistence
     strong.store,
   )
   assert.equal(withdrawn.verdict, 'not-demonstrated')
-  assert.equal(project(withdrawn).verified, 0)
+  assert.equal(project(withdrawn, strong).verified, 0)
+})
+
+// The caller supplies the authorized catalog and only the raw proofs it can still read.
+test('another mission recovers the granted reference and reports a withdrawn file', () => {
+  const { ledger, store } = contrast(false)
+  const persisted = JSON.stringify(ledger)
+  const catalog = new Map([['records/retest', persisted]])
+  function readReport(mission: string) {
+    const raw = catalog.get(mission)
+    if (!raw) return undefined
+    const entry: unknown = JSON.parse(raw)
+    const report = resolveCoverage(entry, new Map(store))
+    return {
+      finding: report.finding,
+      criterion: report.criterion,
+      verdict: report.verdict,
+      missing: report.proofs
+        .filter((p) => p.problem === 'unavailable')
+        .map((p) => p.pointer.mission),
+    }
+  }
+  assert.equal(readReport('other/retest'), undefined)
+  assert.deepEqual(readReport('records/retest'), {
+    finding: link.finding,
+    criterion: reference,
+    verdict: 'covered',
+    missing: [],
+  })
+  const [first] = ledger.proofs
+  assert.ok(first)
+  store.delete(first.sha256)
+  assert.deepEqual(readReport('records/retest'), {
+    finding: link.finding,
+    criterion: reference,
+    verdict: 'not-demonstrated',
+    missing: ['mission-old'],
+  })
 })

@@ -51,7 +51,6 @@ type ProofProblem =
   | 'digest-mismatch'
   | 'invalid-manifest'
   | 'foreign-test'
-  | 'different-checkpoints'
   | 'incomplete-execution'
   | 'not-executed'
   | 'interrupted'
@@ -218,7 +217,7 @@ function independentChecks(link: CoverageLink, role: ProofRole, evidence: Eviden
     !first ||
     !effect ||
     first.outcome !== 'match' ||
-    first.actual.sequence >= effect.actual.sequence
+    first.comparison.sequence >= effect.actual.sequence
   )
     return undefined
   const baseline = baselineOf(link, evidence, effect)

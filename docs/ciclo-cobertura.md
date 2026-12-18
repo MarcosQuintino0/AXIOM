@@ -81,14 +81,14 @@ O laboratório sintético em memória fica em `tests/support/coverage-fixtures.t
 
 ## Limites
 
-- A revogação depende do ledger fornecido. O módulo não autentica quem revogou.
+- A revogação depende do ledger fornecido. O módulo não autentica quem revogou. A revogação identifica os bytes originais. Se a mesma execução for reserializada com outro hash, cabe ao acervo manter a retirada de todas as representações.
 - O vínculo com a spec é feito pela revisão (`scope.testRevision`). O `ForensicsInput` não traz a origem da spec, então `link.test.spec.source` não é conferido. Duas specs com a mesma revisão no mesmo escopo não se distinguem.
 - `link.finding`, `pointer.mission` e `pointer.session` só têm o formato validado. Eles são repassados ao resultado sem conferência com o acervo de missões. O módulo não recupera a missão autorizada nem gera o relatório para o QA pedido no critério 05.3.
 - `covered` exige entregas com textos diferentes. O módulo não garante que a versão defeituosa seja anterior à corrigida.
 - A massa equivalente é comprovada apenas para o alvo do efeito (linha de base literal igual nas duas versões) e para o controle (literal igual a `control.expected`). Outros registros da massa não são conferidos.
 - A ordem é conferida em relação à leitura do efeito. O trace não identifica a ação, então uma linha de base asserida depois da ação e antes do efeito é aceita.
 - A linha de base vem do próprio trace. O módulo não confere se o laboratório foi realmente semeado com aquele valor.
-- O [teste de integração](../tests/integration/coverage-ci.test.ts) usa o importador de CI, o Test Doctor e o mapa. A retirada da prova elimina a execução verificada da projeção de laboratório. A comparação revisada continua no catálogo. A biblioteca não altera o mapa automaticamente.
+- O [teste de integração](../tests/integration/coverage-ci.test.ts) usa o importador de CI, o Test Doctor e o mapa. O cenário lê as duas provas aceitas e o parecer do Test Doctor. Outra missão recupera a referência de um catálogo sintético permitido pelo chamador e monta um resumo para o QA. A retirada da prova elimina a execução verificada da projeção de laboratório. A comparação revisada continua no catálogo. A biblioteca não altera o mapa automaticamente.
 - O módulo aceita um efeito e um controle por critério.
 - Ainda não há comando na CLI. O uso é por biblioteca.
 
