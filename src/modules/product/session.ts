@@ -34,7 +34,7 @@ export interface SessionFacts {
   missionHash: string
   locked: boolean
   report: 'sealed' | 'mismatch' | 'missing' | 'none'
-  receipt: boolean | null
+  receipt: boolean | 'disabled' | null
   knowledge: 'available' | 'unavailable'
 }
 
@@ -48,6 +48,7 @@ export interface SessionView {
     reservation: 'reused' | 'none'
     remaining: { runs: number; steps: number; seconds: number; tokens: number | null } | null
     exhausted: boolean
+    unavailable?: true
   }
   report: { path: string; sealed: boolean } | null
   pending: Pending[]
@@ -68,7 +69,7 @@ function budgetOf(facts: SessionFacts): SessionView['budget'] {
       exhausted: left.stop,
     }
   } catch {
-    return { reservation: 'reused', remaining: null, exhausted: true }
+    return { reservation: 'reused', remaining: null, exhausted: true, unavailable: true }
   }
 }
 
@@ -91,6 +92,12 @@ function pendingOf(facts: SessionFacts, phase: MissionPhase, exhausted: boolean)
     if (exhausted) add('budget-exhausted', 'close')
     else add('continue-session', 'continue')
   }
+  return pending.concat(closurePending(facts, phase))
+}
+
+function closurePending(facts: SessionFacts, phase: MissionPhase): Pending[] {
+  const pending: Pending[] = []
+  const add = (kind: Pending['kind'], next: Pending['next']) => pending.push({ kind, next })
   if (phase === 'closed' || phase === 'recorded') {
     if (facts.report !== 'sealed') add('report-missing', 'none')
     if (facts.receipt === false) add('receipt-missing', 'none')
@@ -124,7 +131,9 @@ export function describeSession(facts: SessionFacts, root: string): SessionView 
       facts.report === 'none'
         ? null
         : { path: join(root, '.qa', 'report.json'), sealed: facts.report === 'sealed' },
-    pending: pendingOf(facts, phase, budget.exhausted),
+    pending: budget.unavailable
+      ? [{ kind: 'session-unreadable', next: 'new-folder' }]
+      : pendingOf(facts, phase, budget.exhausted),
     chargesAgain: false,
     executionStarted: false,
   }
@@ -142,14 +151,14 @@ function reportStatus(dir: string, state: RunState): SessionFacts['report'] {
   }
 }
 
-function receiptOf(product: ResolvedProduct, state: RunState): boolean | null {
+function receiptOf(product: ResolvedProduct, state: RunState): boolean | 'disabled' | null {
   if (!state.closed) return null
   try {
     if (!lstatSync(product.home).isDirectory()) return null
   } catch {
     return null
   }
-  if (product.profile.access !== 'record') return null
+  if (product.profile.access !== 'record') return 'disabled'
   return recentMissions(product).some(
     (entry) => entry.session === state.id && entry.reportHash === state.reportHash,
   )

@@ -8,8 +8,8 @@ export interface RequestRoute {
   impact: boolean
   execute: boolean
   clarify: boolean
-  /** Pedido explícito de retomar a missão desta pasta. Só leitura; nunca reinicia testes. */
-  resume: boolean
+  /** Explicit read-only resume request. Never restarts tests. */
+  resume?: true
 }
 
 type Run = 'explicit' | 'never'
@@ -167,8 +167,8 @@ function scanClause(raw: string, scan: Scan): void {
 }
 
 function decide(scan: Scan): RequestRoute {
-  // Retomar sem outra intenção continua a investigação já aberta na pasta.
-  if (scan.resume && !scan.skills.has('qa-revisar')) scan.skills.add('qa-investigar')
+  // Default to investigation only without another intent.
+  if (scan.resume && scan.skills.size === 0) scan.skills.add('qa-investigar')
   const chain = INTENTS.filter((intent) => scan.skills.has(intent.skill))
   const blocked = scan.analysisOnly || scan.runDenied
   const execute = !blocked && scan.runAsked && chain.some((intent) => intent.run === 'explicit')
@@ -179,7 +179,7 @@ function decide(scan: Scan): RequestRoute {
     impact: scan.skills.has('qa-impacto'),
     execute,
     clarify: chain.length === 0 || (scan.runAsked && (scan.runDenied || !execute)),
-    resume: scan.resume,
+    ...(scan.resume ? { resume: true as const } : {}),
   }
 }
 

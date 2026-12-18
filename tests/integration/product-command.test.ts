@@ -435,6 +435,10 @@ test('a session of one product is never resumed from another product', async (t)
     status: 'clarify',
     reason: 'no-session',
   })
+  interrupt(root, 'ledger-session')
+  const second = await main<Resume & { product: string }>(root, ['product', 'retome a missão'])
+  assert.equal(second.product, 'ledger')
+  assert.equal(second.session.session, 'ledger-session')
   const own = await main<Resume & { product: string }>(first, ['product', 'retome a missão'])
   assert.equal(own.product, 'retail')
   assert.equal(own.session.session, 'retail-session')
@@ -448,4 +452,13 @@ test('an isolated reviewer without the registry cannot get context even with an 
     status: 'clarify',
     reason: 'workspace',
   })
+})
+
+test('read-only profiles do not mistake disabled receipts for unavailable knowledge', async (t) => {
+  const { session } = setup(t, 'read')
+  const root = session('read-only')
+  await main(root, ['close', join(root, 'report-input.json')])
+  const result = await main<Resume>(root, ['product', 'retome a missão'])
+  assert.equal(result.session.phase, 'closed')
+  assert.deepEqual(result.session.pending, [])
 })

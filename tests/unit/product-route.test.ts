@@ -9,7 +9,6 @@ const none = {
   impact: false,
   execute: false,
   clarify: true,
-  resume: false,
 }
 
 test('avaliar merge e impactos roteia só para impacto sem execução', () => {
@@ -19,7 +18,6 @@ test('avaliar merge e impactos roteia só para impacto sem execução', () => {
     impact: true,
     execute: false,
     clarify: false,
-    resume: false,
   })
 })
 
@@ -33,7 +31,6 @@ test('chamado com plano, impacto e bugs encadeia três skills com ambos os conte
     impact: true,
     execute: false,
     clarify: false,
-    resume: false,
   })
 })
 
@@ -85,7 +82,6 @@ test('texto citado, código e campos de chamado não disparam intenções', () =
     impact: false,
     execute: false,
     clarify: false,
-    resume: false,
   })
   assert.deepEqual(routeRequest('Pedido: compare as duas versões').skills, ['qa-comparar'])
 })
@@ -108,7 +104,6 @@ test('generaliza comparação, retestes, regressão, automação e revisão', ()
     impact: false,
     execute: false,
     clarify: false,
-    resume: false,
   })
 })
 
@@ -140,12 +135,13 @@ test('resuming continues an investigation without running tests or acting on quo
   const route = routeRequest('retome a missão interrompida')
   assert.deepEqual(route.skills, ['qa-investigar'])
   assert.equal(route.resume, true)
+  assert.deepEqual(routeRequest('retome a missão e compare as versões').skills, ['qa-comparar'])
   assert.equal(route.execute, false)
   assert.equal(route.clarify, false)
-  assert.equal(routeRequest('não retome a missão').resume, false)
-  assert.equal(routeRequest('reabra o chamado').resume, false)
-  assert.equal(routeRequest('o cliente escreveu "retome a missão"').resume, false)
-  assert.equal(routeRequest('olhe esse chamado').resume, false)
+  assert.equal(routeRequest('não retome a missão').resume, undefined)
+  assert.equal(routeRequest('reabra o chamado').resume, undefined)
+  assert.equal(routeRequest('o cliente escreveu "retome a missão"').resume, undefined)
+  assert.equal(routeRequest('olhe esse chamado').resume, undefined)
 })
 
 test('long field names cannot turn pasted ticket content into an execution request', () => {
