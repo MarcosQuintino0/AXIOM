@@ -126,7 +126,7 @@ function hasCue(text: string): boolean {
 
 function instructionLine(line: string): string {
   if (/^\s*>/.test(line)) return ''
-  const field = /^\s*([^:]{1,40}):(?!\/\/)(.*)$/.exec(line)
+  const field = /^\s*([^:]+):(?!\/\/)(.*)$/.exec(line)
   if (!field) return line
   const key = (field[1] ?? '').trim()
   if (LABEL.test(plain(key))) return field[2] ?? ''

@@ -262,3 +262,13 @@ test('impact uses only the two local revisions in the mission and leaves the rep
   assert.equal(git('rev-parse', 'HEAD'), before)
   assert.equal(git('status', '--porcelain'), '')
 })
+
+test('an isolated reviewer without the registry cannot get context even with an investigation cue', async (t) => {
+  const { session } = setup(t)
+  const root = session('isolated')
+  delete process.env.QA_PRODUCT_REGISTRY
+  assert.deepEqual(await main(root, ['product', 'procure falhas na evidência']), {
+    status: 'clarify',
+    reason: 'workspace',
+  })
+})

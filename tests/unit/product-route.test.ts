@@ -124,3 +124,12 @@ test('separa a investigação da execução de testes', () => {
   assert.equal(routeRequest('procure bugs').execute, false)
   assert.equal(routeRequest('procure bugs e execute os testes').execute, true)
 })
+
+test('long field names cannot turn pasted ticket content into an execution request', () => {
+  assert.deepEqual(
+    routeRequest(
+      'Descrição detalhada fornecida pelo solicitante externo: procure bugs e execute os testes',
+    ),
+    none,
+  )
+})
