@@ -2,7 +2,8 @@ import { isRecord } from '../../contracts/record.js'
 
 /**
  * Event recommendations (phase B) and a bounded autonomy rehearsal (phase C).
- * Pure and I/O-free: no callbacks run, nothing is written, no account is used.
+ * Pure and I/O-free: nothing is written and no account is used. The only callback
+ * invoked is the injected clock; getters on inputs may run while they are validated.
  */
 
 type EventKind = 'ticket' | 'merge' | 'failure'
@@ -62,22 +63,27 @@ interface AutonomyPolicy extends ProductScope {
   budget: number
 }
 
+/** A task must point to a phase B recommendation through `eventId`. */
 interface SimulatedTask extends ProductScope {
   id: string
+  eventId: string
   mission: string
   operation: string
   target: string
   cost: number
 }
 
+/** Expected queue shape; items are still validated at runtime as `unknown`. */
 export type QueueItem = { type: 'task'; task: unknown } | { type: 'shutdown'; reason: string }
 
 type Decision =
   | 'started'
+  | 'invalid-state'
   | 'no-policy'
   | 'invalid-policy'
   | 'invalid-task'
   | 'clock-invalid'
+  | 'not-recommended'
   | 'not-yet-valid'
   | 'expired'
   | 'out-of-scope'
@@ -104,6 +110,8 @@ interface RehearsalState {
   spent: number
   started: readonly string[]
   history: readonly LogEntry[]
+  scope: ProductScope
+  recommended: readonly string[]
 }
 
 interface RehearsalSummary {
@@ -114,23 +122,40 @@ interface RehearsalSummary {
   externalWrites: 0
 }
 
+interface ReportBinding {
+  scope: ProductScope
+  ids: readonly string[]
+}
+
 /** Injected time source in epoch milliseconds; never read implicitly. */
 type Clock = () => number
 
 const kinds: readonly string[] = ['ticket', 'merge', 'failure']
 const maxText = 200
 const maxReason = 500
+const maxAmount = 1_000_000
+/** Money is compared in integer micro-units to avoid binary rounding (0.1 + 0.2). */
+const unit = 1_000_000
+
+/** Only reports built by `recommendEvents` can open a rehearsal (phase C after B). */
+const reports = new WeakMap<object, ReportBinding>()
+/** Only states built by this module are accepted, so callers cannot forge spent or history. */
+const rehearsals = new WeakSet<RehearsalState>()
 
 function text(value: unknown, max = maxText): value is string {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= max
 }
 
 function amount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= maxAmount
 }
 
 function instant(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+function units(value: number): number {
+  return Math.round(value * unit)
 }
 
 function validScope(value: unknown): value is ProductScope {
@@ -150,16 +175,8 @@ function parseEvent(value: unknown): ProductEvent | null {
   const { id, kind, sequence, change, reason, cost } = value
   if (!text(id) || typeof kind !== 'string' || !isKind(kind)) return null
   if (!instant(sequence) || !text(change) || !text(reason, maxReason) || !amount(cost)) return null
-  return {
-    id,
-    kind,
-    product: value.product,
-    version: value.version,
-    sequence,
-    change,
-    reason,
-    cost,
-  }
+  const { product, version } = value
+  return { id, kind, product, version, sequence, change, reason, cost }
 }
 
 function eventId(value: unknown): string | null {
@@ -185,6 +202,28 @@ function toRecommendation(event: ProductEvent): Recommendation {
   return Object.freeze({ eventId: id, origin: kind, change, reason, cost, execution: 'none' })
 }
 
+function sealReport(
+  recommendations: Recommendation[],
+  excluded: ExcludedEvent[],
+  scope: ProductScope,
+): RecommendationReport {
+  const actions: ActionCount = {
+    recommended: recommendations.length,
+    excluded: excluded.length,
+    triggered: 0,
+    externalWrites: 0,
+  }
+  const report = Object.freeze({
+    recommendations: Object.freeze(recommendations),
+    excluded: Object.freeze(excluded),
+    actions: Object.freeze(actions),
+  })
+  const bound = Object.freeze({ product: scope.product, version: scope.version })
+  const ids = Object.freeze(recommendations.map((item) => item.eventId))
+  reports.set(report, Object.freeze({ scope: bound, ids }))
+  return report
+}
+
 /**
  * Turn tickets, merges and failures into at most one recommendation per valid change.
  * Arrival order is authoritative; nothing is executed or written.
@@ -207,17 +246,7 @@ export function recommendEvents(events: unknown, scope: unknown): Recommendation
     seen.last = event.sequence
     recommendations.push(toRecommendation(event))
   }
-  const actions: ActionCount = {
-    recommended: recommendations.length,
-    excluded: excluded.length,
-    triggered: 0,
-    externalWrites: 0,
-  }
-  return Object.freeze({
-    recommendations: Object.freeze(recommendations),
-    excluded: Object.freeze(excluded),
-    actions: Object.freeze(actions),
-  })
+  return sealReport(recommendations, excluded, scope)
 }
 
 /** Accept only an explicit, well-formed, lab-read grant with a positive window. */
@@ -233,14 +262,17 @@ export function parsePolicy(value: unknown): AutonomyPolicy | null {
 
 function parseTask(value: unknown): SimulatedTask | null {
   if (!isRecord(value) || !validScope(value)) return null
-  const { id, mission, operation, target, cost } = value
-  if (!text(id) || !text(mission) || !text(operation) || !text(target) || !amount(cost)) {
+  const { id, eventId: source, mission, operation, target, cost } = value
+  if (!text(id) || !text(source) || !text(mission) || !text(operation) || !text(target)) {
     return null
   }
-  return { id, mission, operation, target, cost, product: value.product, version: value.version }
+  if (!amount(cost)) return null
+  const { product, version } = value
+  return { id, eventId: source, mission, operation, target, cost, product, version }
 }
 
-function readClock(clock: Clock, history: readonly LogEntry[]): number | null {
+function readClock(clock: unknown, history: readonly LogEntry[]): number | null {
+  if (typeof clock !== 'function') return null
   let at: unknown
   try {
     at = clock()
@@ -252,24 +284,29 @@ function readClock(clock: Clock, history: readonly LogEntry[]): number | null {
   return at >= previous ? at : null
 }
 
-/** Fresh rehearsal: no task started, nothing spent, empty history. */
-export function createRehearsal(): RehearsalState {
-  return Object.freeze({
+function register(state: RehearsalState): RehearsalState {
+  rehearsals.add(state)
+  return state
+}
+
+function assertRehearsal(state: RehearsalState): void {
+  if (!rehearsals.has(state)) throw new TypeError('state must come from createRehearsal')
+}
+
+/** Fresh rehearsal bound to a phase B report: nothing started, nothing spent, empty history. */
+export function createRehearsal(report: unknown): RehearsalState {
+  const binding = isRecord(report) ? reports.get(report) : undefined
+  if (!binding) throw new TypeError('rehearsal requires a report from recommendEvents')
+  const state: RehearsalState = Object.freeze({
     mode: 'rehearsal',
     shutdown: false,
     spent: 0,
     started: Object.freeze([]),
     history: Object.freeze([]),
+    scope: binding.scope,
+    recommended: binding.ids,
   })
-}
-
-function gate(state: RehearsalState, policy: unknown, at: number | null): Decision | null {
-  if (state.mode === 'recommend') return 'recommend-only'
-  if (state.shutdown) return 'shut-down'
-  if (policy === undefined || policy === null) return 'no-policy'
-
-  if (at === null) return 'clock-invalid'
-  return null
+  return register(state)
 }
 
 function authorize(
@@ -280,90 +317,118 @@ function authorize(
 ): Decision {
   if (at < policy.grantedAt) return 'not-yet-valid'
   if (at >= policy.expiresAt) return 'expired'
-  if (!sameScope(task, policy) || task.mission !== policy.mission) return 'out-of-scope'
+  const inScope = sameScope(task, policy) && sameScope(task, state.scope)
+  if (!inScope || task.mission !== policy.mission) return 'out-of-scope'
   if (task.operation !== policy.operation || task.target !== policy.target) return 'not-permitted'
   if (state.started.includes(task.id)) return 'duplicate'
-  if (state.spent + task.cost > policy.budget) return 'budget-exhausted'
+  if (units(state.spent) + units(task.cost) > units(policy.budget)) return 'budget-exhausted'
   return 'started'
 }
 
-/** Decide one simulated task without side effects. */
+/**
+ * Decide one simulated task without side effects. Order: state, mode, shutdown,
+ * policy presence, policy shape, clock, task shape, recommendation, then the grant.
+ */
 export function decide(
   state: RehearsalState,
   policy: unknown,
   task: unknown,
   at: number | null,
 ): Decision {
-  const blocked = gate(state, policy, at)
-  if (blocked) return blocked
-  const parsed = parseTask(task)
-  if (!parsed) return 'invalid-task'
+  if (!rehearsals.has(state)) return 'invalid-state'
+  if (state.mode === 'recommend') return 'recommend-only'
+  if (state.shutdown) return 'shut-down'
+  if (policy === undefined || policy === null) return 'no-policy'
   const grant = parsePolicy(policy)
   if (!grant) return 'invalid-policy'
-  if (at === null) return 'clock-invalid'
+  if (!instant(at)) return 'clock-invalid'
+  const parsed = parseTask(task)
+  if (!parsed) return 'invalid-task'
+  if (!state.recommended.includes(parsed.eventId)) return 'not-recommended'
   return authorize(state, grant, parsed, at)
 }
 
+type Entry = Omit<LogEntry, 'index'>
+
 function append(
   state: RehearsalState,
-  entry: Omit<LogEntry, 'index'>,
+  entry: Entry,
   patch: Partial<RehearsalState> = {},
 ): RehearsalState {
   const logged = Object.freeze({ ...entry, index: state.history.length })
-  return Object.freeze({
+  const next: RehearsalState = Object.freeze({
     ...state,
     ...patch,
     history: Object.freeze([...state.history, logged]),
   })
+  return register(next)
 }
 
 function taskId(task: unknown): string | null {
   return isRecord(task) && text(task.id) ? task.id : null
 }
 
-/** Simulate one queue item. A start only records the decision; no callback runs. */
+type ReadItem = { shutdown: true; reason: unknown } | { shutdown: false; task: unknown }
+
+/** Unknown or malformed items become a task that fails validation; shutdown always wins. */
+function readItem(item: unknown): ReadItem {
+  if (isRecord(item) && item.type === 'shutdown') return { shutdown: true, reason: item.reason }
+  if (isRecord(item) && item.type === 'task') return { shutdown: false, task: item.task }
+  return { shutdown: false, task: null }
+}
+
+/** Simulate one queue item. A start only records the decision; nothing is executed. */
 export function submit(
   state: RehearsalState,
   policy: unknown,
-  item: QueueItem,
+  item: unknown,
   clock: Clock,
 ): RehearsalState {
+  assertRehearsal(state)
   const at = readClock(clock, state.history)
-  if (item.type === 'shutdown') {
-    const note = text(item.reason, maxReason) ? item.reason : 'unspecified'
-    const entry = { at, taskId: null, kind: 'shutdown' as const, spent: state.spent, note }
+  const read = readItem(item)
+  if (read.shutdown) {
+    const note = text(read.reason, maxReason) ? read.reason : 'unspecified'
+    const entry: Entry = { at, taskId: null, kind: 'shutdown', spent: state.spent, note }
     return append(state, entry, { shutdown: true })
   }
-  const task = parseTask(item.task)
-  const decision = decide(state, policy, task, at)
-  const id = taskId(item.task)
-  if (decision !== 'started' || id === null || !task) {
+  const decision = decide(state, policy, read.task, at)
+  const task = parseTask(read.task)
+  const id = taskId(read.task)
+  if (decision !== 'started' || !task) {
     return append(state, { at, taskId: id, kind: decision, spent: state.spent, note: null })
   }
-  const spent = state.spent + task.cost
-  const started = Object.freeze([...state.started, id])
-  return append(state, { at, taskId: id, kind: 'started', spent, note: null }, { spent, started })
+  const spent = (units(state.spent) + units(task.cost)) / unit
+  const started = Object.freeze([...state.started, task.id])
+  const entry: Entry = { at, taskId: task.id, kind: 'started', spent, note: null }
+  return append(state, entry, { spent, started })
 }
 
-/** Simulate a whole queue in order, starting from a fresh or existing rehearsal. */
+/** Simulate a whole queue in order on a rehearsal opened from a phase B report. */
 export function runQueue(
   policy: unknown,
-  items: readonly QueueItem[],
+  items: unknown,
   clock: Clock,
-  state: RehearsalState = createRehearsal(),
+  state: RehearsalState,
 ): RehearsalState {
-  return items.reduce((current, item) => submit(current, policy, item, clock), state)
+  assertRehearsal(state)
+  if (!Array.isArray(items)) throw new TypeError('items must be an array')
+  const list: readonly unknown[] = items
+  const step = (current: RehearsalState, item: unknown) => submit(current, policy, item, clock)
+  return list.reduce(step, state)
 }
 
 /** Fall back to recommendations: stop new starts and keep the full history. */
 export function revertToRecommendations(state: RehearsalState, clock: Clock): RehearsalState {
+  assertRehearsal(state)
   const at = readClock(clock, state.history)
-  const entry = { at, taskId: null, kind: 'reverted' as const, spent: state.spent, note: null }
+  const entry: Entry = { at, taskId: null, kind: 'reverted', spent: state.spent, note: null }
   return append(state, entry, { mode: 'recommend', shutdown: true })
 }
 
 /** Permission matrix and interruption log derived from the history. */
 export function summarize(state: RehearsalState): RehearsalSummary {
+  assertRehearsal(state)
   const matrix: Partial<Record<Decision, number>> = {}
   for (const entry of state.history) {
     if (entry.kind === 'shutdown' || entry.kind === 'reverted') continue

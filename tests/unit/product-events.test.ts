@@ -39,8 +39,8 @@ const policy = {
 }
 
 function task(id: string, extra: Record<string, unknown> = {}) {
-  const base = { id, mission: 'mission-1', operation: 'lab-read', target: 'lab', cost: 1 }
-  return { ...base, ...scope, ...extra }
+  const base = { id, eventId: 'e1', mission: 'mission-1', operation: 'lab-read', target: 'lab' }
+  return { ...base, cost: 1, ...scope, ...extra }
 }
 
 function queued(id: string, extra: Record<string, unknown> = {}): QueueItem {
@@ -50,6 +50,13 @@ function queued(id: string, extra: Record<string, unknown> = {}): QueueItem {
 function ticking(start = 2_000, step = 10) {
   let current = start - step
   return () => (current += step)
+}
+
+/** Phase B output that every rehearsal must start from. */
+const phaseB = recommendEvents([event('e1', 1)], scope)
+
+function rehearsal() {
+  return createRehearsal(phaseB)
 }
 
 test('one recommendation per valid change; duplicates, reordering and other products excluded', () => {
@@ -127,6 +134,26 @@ test('recommendation contract rejects non-array input and incomplete scope', () 
   assert.throws(() => recommendEvents([], null), TypeError)
 })
 
+test('equal sequence is out of order and change text is compared exactly', () => {
+  const report = recommendEvents(
+    [
+      event('a', 1),
+      event('b', 1),
+      event('c', 2, { change: 'Change-X' }),
+      event('d', 3, { change: ' change-x ' }),
+    ],
+    scope,
+  )
+  assert.deepEqual(
+    report.excluded.map((item) => [item.eventId, item.reason]),
+    [['b', 'out-of-order']],
+  )
+  assert.deepEqual(
+    report.recommendations.map((item) => item.eventId),
+    ['a', 'c', 'd'],
+  )
+})
+
 test('policy accepts only an explicit lab-read grant with a valid window and budget', () => {
   assert.deepEqual(parsePolicy({ ...policy, extra: 'ignored' }), policy)
   for (const broken of [
@@ -161,6 +188,7 @@ test('only the permitted task starts, exactly once, within the cumulative budget
       { type: 'task', task: 42 },
     ],
     ticking(),
+    rehearsal(),
   )
   assert.deepEqual(
     state.history.map((entry) => [entry.taskId, entry.kind]),
@@ -191,7 +219,7 @@ test('only the permitted task starts, exactly once, within the cumulative budget
 })
 
 test('missing, invalid, premature and expired permissions never start a task', () => {
-  const empty = createRehearsal()
+  const empty = rehearsal()
   assert.equal(decide(empty, undefined, task('a'), 2_000), 'no-policy')
   assert.equal(decide(empty, null, task('a'), 2_000), 'no-policy')
   const writable = { ...policy, operation: 'lab-write' }
@@ -200,7 +228,7 @@ test('missing, invalid, premature and expired permissions never start a task', (
   assert.equal(decide(empty, policy, task('a'), 5_000), 'expired')
   assert.equal(decide(empty, policy, task('a'), null), 'clock-invalid')
   assert.equal(decide(empty, policy, task('a'), 4_999), 'started')
-  const expired = runQueue(policy, [queued('a'), queued('b')], ticking(4_990, 10))
+  const expired = runQueue(policy, [queued('a'), queued('b')], ticking(4_990, 10), rehearsal())
   assert.deepEqual(
     expired.history.map((entry) => entry.kind),
     ['started', 'expired'],
@@ -208,9 +236,83 @@ test('missing, invalid, premature and expired permissions never start a task', (
   assert.equal(empty.history.length, 0)
 })
 
+test('policy is judged before the clock and the task, as documented', () => {
+  const state = rehearsal()
+  const writable = { ...policy, operation: 'lab-write' }
+  assert.equal(decide(state, writable, { id: 'x' }, 2_000), 'invalid-policy')
+  assert.equal(decide(state, writable, { id: 'x' }, null), 'invalid-policy')
+  assert.equal(decide(state, policy, { id: 'x' }, null), 'clock-invalid')
+  assert.equal(decide(state, policy, { id: 'x' }, 2_000), 'invalid-task')
+  assert.equal(decide(state, null, { id: 'x' }, null), 'no-policy')
+})
+
+test('queue reports invalid and premature policies and starts nothing', () => {
+  const invalid = runQueue({ ...policy, budget: -1 }, [queued('a')], ticking(), rehearsal())
+  const early = runQueue(policy, [queued('a')], ticking(500), rehearsal())
+  assert.equal(invalid.history[0]?.kind, 'invalid-policy')
+  assert.equal(early.history[0]?.kind, 'not-yet-valid')
+  assert.deepEqual([invalid.spent, early.spent, invalid.started, early.started], [0, 0, [], []])
+})
+
+test('rehearsal starts only after phase B and only for recommended events', () => {
+  assert.throws(() => createRehearsal(undefined), TypeError)
+  assert.throws(() => createRehearsal({ ...phaseB }), TypeError)
+  assert.throws(() => createRehearsal({ recommendations: [{ eventId: 'e1' }] }), TypeError)
+  const items = [queued('a', { eventId: 'e9' }), queued('b', { eventId: undefined }), queued('c')]
+  const state = runQueue(policy, items, ticking(), rehearsal())
+  assert.deepEqual(
+    state.history.map((entry) => [entry.taskId, entry.kind]),
+    [
+      ['a', 'not-recommended'],
+      ['b', 'invalid-task'],
+      ['c', 'started'],
+    ],
+  )
+  const otherPolicy = { ...policy, product: 'other' }
+  const otherTask = queued('d', { product: 'other' })
+  const crossed = runQueue(otherPolicy, [otherTask], ticking(), rehearsal())
+  assert.equal(crossed.history[0]?.kind, 'out-of-scope')
+  const none = createRehearsal(recommendEvents([], scope))
+  assert.equal(decide(none, policy, task('e'), 2_000), 'not-recommended')
+})
+
+test('forged or tampered states are rejected', () => {
+  const forged = { ...rehearsal(), spent: -100 }
+  assert.equal(decide(forged, policy, task('a'), 2_000), 'invalid-state')
+  assert.throws(() => runQueue(policy, [queued('a')], ticking(), forged), TypeError)
+  assert.throws(() => submit(forged, policy, queued('a'), ticking()), TypeError)
+  assert.throws(() => revertToRecommendations(forged, ticking()), TypeError)
+  assert.throws(() => summarize(forged), TypeError)
+})
+
+test('decimal costs are summed in exact units', () => {
+  const items = [
+    queued('a', { cost: 0.1 }),
+    queued('b', { cost: 0.2 }),
+    queued('c', { cost: 0.01 }),
+  ]
+  const state = runQueue({ ...policy, budget: 0.3 }, items, ticking(), rehearsal())
+  assert.deepEqual(
+    state.history.map((entry) => entry.kind),
+    ['started', 'started', 'budget-exhausted'],
+  )
+  assert.equal(state.spent, 0.3)
+})
+
+test('malformed queue items are classified at runtime without throwing', () => {
+  const items: unknown[] = [null, 42, { type: 'x' }, { type: 'task' }, { type: 'task', task: null }]
+  const state = runQueue(policy, items, ticking(), rehearsal())
+  assert.deepEqual(
+    state.history.map((entry) => [entry.taskId, entry.kind]),
+    Array.from({ length: 5 }, () => [null, 'invalid-task']),
+  )
+  assert.equal(state.spent, 0)
+  assert.throws(() => runQueue(policy, 'items', ticking(), rehearsal()), TypeError)
+})
+
 test('over-budget task is denied and spends nothing; a task within the remainder may start', () => {
   const items = [queued('a'), queued('b', { cost: 0 })]
-  const state = runQueue({ ...policy, budget: 0.5 }, items, ticking())
+  const state = runQueue({ ...policy, budget: 0.5 }, items, ticking(), rehearsal())
   assert.deepEqual(
     state.history.map((entry) => entry.kind),
     ['budget-exhausted', 'started'],
@@ -223,6 +325,7 @@ test('shutdown during the queue blocks every later start and is logged', () => {
     policy,
     [queued('a'), { type: 'shutdown', reason: 'operator stop' }, queued('b'), queued('c')],
     ticking(),
+    rehearsal(),
   )
   assert.deepEqual(
     state.history.map((entry) => [entry.taskId, entry.kind]),
@@ -245,14 +348,14 @@ test('shutdown during the queue blocks every later start and is logged', () => {
 })
 
 test('shutdown without a readable reason is still honored', () => {
-  const state = submit(createRehearsal(), policy, { type: 'shutdown', reason: '' }, ticking())
+  const state = submit(rehearsal(), policy, { type: 'shutdown', reason: '' }, ticking())
   assert.equal(state.history[0]?.note, 'unspecified')
   assert.equal(decide(state, policy, task('x'), 2_000), 'shut-down')
 })
 
 test('reverting to recommendations preserves history and refuses new starts', () => {
   const clock = ticking()
-  const before = runQueue(policy, [queued('a')], clock)
+  const before = runQueue(policy, [queued('a')], clock, rehearsal())
   const reverted = revertToRecommendations(before, clock)
   assert.equal(reverted.mode, 'recommend')
   assert.deepEqual(reverted.history.slice(0, before.history.length), before.history)
@@ -268,19 +371,33 @@ test('reverting to recommendations preserves history and refuses new starts', ()
   )
 })
 
+test('shutdown after revert is logged and keeps the rehearsal in recommendations', () => {
+  const clock = ticking()
+  const reverted = revertToRecommendations(rehearsal(), clock)
+  const items = [{ type: 'shutdown', reason: 'late stop' }, queued('a')]
+  const state = runQueue(policy, items, clock, reverted)
+  assert.deepEqual(
+    state.history.map((entry) => entry.kind),
+    ['reverted', 'shutdown', 'recommend-only'],
+  )
+  assert.equal(state.mode, 'recommend')
+  assert.deepEqual(state.started, [])
+})
+
 test('broken, invalid or regressing clocks deny the start', () => {
   const throwing = () => {
     throw new Error('clock down')
   }
   const fractional = () => 2_000.5
+  const negative = () => -1
   let calls = 0
   const regressing = () => (calls++ === 0 ? 3_000 : 2_000)
-  for (const clock of [throwing, fractional]) {
-    const state = submit(createRehearsal(), policy, queued('a'), clock)
+  for (const clock of [throwing, fractional, negative]) {
+    const state = submit(rehearsal(), policy, queued('a'), clock)
     assert.equal(state.history[0]?.kind, 'clock-invalid')
     assert.equal(state.spent, 0)
   }
-  const state = runQueue(policy, [queued('a'), queued('b')], regressing)
+  const state = runQueue(policy, [queued('a'), queued('b')], regressing, rehearsal())
   assert.deepEqual(
     state.history.map((entry) => [entry.kind, entry.at]),
     [
@@ -288,4 +405,29 @@ test('broken, invalid or regressing clocks deny the start', () => {
       ['clock-invalid', null],
     ],
   )
+})
+
+test('no callback other than the injected clock runs, once per item', () => {
+  let executed = 0
+  const run = () => {
+    executed += 1
+  }
+  const events = recommendEvents([event('e1', 1, { run, execute: run })], scope)
+  let ticks = 0
+  const base = ticking()
+  const clock = () => {
+    ticks += 1
+    return base()
+  }
+  const items = [
+    queued('a', { run, start: run }),
+    { type: 'shutdown', reason: 'stop', run },
+    queued('b', { run }),
+  ]
+  const state = runQueue(policy, items, clock, createRehearsal(events))
+  const reverted = revertToRecommendations(state, clock)
+  assert.equal(executed, 0)
+  assert.equal(ticks, 4)
+  assert.deepEqual(reverted.started, ['a'])
+  assert.equal(Object.hasOwn(events.recommendations[0] ?? {}, 'run'), false)
 })
