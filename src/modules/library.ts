@@ -60,7 +60,7 @@ export function remember(ctx: RunContext, input: unknown) {
     )
   const origin = resolve(ctx.dir)
   const { finding, reportHash, reviewedAt } = rule.provenance
-  const proof = attestEvidence(origin, { finding, reportHash, reviewedAt })
+  const proof = attestEvidence(origin, { finding, reportHash, reviewedAt }, ctx.reviewEvidence)
   check(proof.status !== 'altered', 'Evidência do achado alterada desde a revisão')
   check(proof.status === 'current', 'Exige revisão confirmada vigente com evidência íntegra')
   const id = ruleId(reportHash, finding, rule.rule)
@@ -155,10 +155,10 @@ function creditedDifferently(dir: string, origin: string, claim: Required<Eviden
   return false
 }
 
-function auditRule({ rule, origin, provenance }: StoredRule, version: string | undefined) {
-  if (rule.version !== version) return 'other-version'
+function auditRule({ rule, origin, provenance }: StoredRule, ctx: RunContext) {
+  if (rule.version !== ctx.mission.version) return 'other-version'
   if (!(Date.parse(rule.expires) > Date.now())) return 'expired'
-  return verifyEvidence(origin, provenance)
+  return verifyEvidence(origin, provenance, ctx.reviewEvidence)
 }
 
 function matches(rule: LibraryRule, query: string) {
@@ -170,7 +170,7 @@ export function recall(ctx: RunContext, query = ''): LibraryRule[] {
   const rules: LibraryRule[] = []
   for (const { stored } of storedRules(directory(ctx), Infinity)) {
     if (!stored || !matches(stored.rule, query)) continue
-    if (auditRule(stored, ctx.mission.version) === 'current') rules.push(stored.rule)
+    if (auditRule(stored, ctx) === 'current') rules.push(stored.rule)
     if (rules.length >= 20) break
   }
   return rules
@@ -180,6 +180,6 @@ export function recall(ctx: RunContext, query = ''): LibraryRule[] {
 export function auditLibrary(ctx: RunContext, limit = 200): LibraryAudit[] {
   return Array.from(storedRules(directory(ctx), limit)).map(({ name, stored }) => ({
     id: name.slice(0, -5),
-    status: stored ? auditRule(stored, ctx.mission.version) : 'invalid',
+    status: stored ? auditRule(stored, ctx) : 'invalid',
   }))
 }

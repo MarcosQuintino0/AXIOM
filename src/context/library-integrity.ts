@@ -1,8 +1,10 @@
 import { lstatSync, readFileSync, realpathSync } from 'node:fs'
 import { basename, isAbsolute, join, relative, sep } from 'node:path'
 
+import type { ReviewEvidenceHost } from '../contracts/review-evidence.js'
 import { isRecord } from '../core/shared/assertions.js'
 import { digest } from '../core/shared/hash.js'
+import { currentReview } from './review-verification.js'
 
 /**
  * How far a stored rule's credited evidence is proven by its sealed originals.
@@ -77,7 +79,7 @@ function sealedFinding(root: string, reportHash: string, finding: string) {
     (item: unknown) => isRecord(item) && item.id === finding,
   )
   if (!isRecord(entry)) fail('unavailable')
-  return { entry, runs: report.runs }
+  return { entry, runs: report.runs, session: report.id }
 }
 
 /** Compare a cited run's plan and result bytes with the digests sealed in the report. */
@@ -145,9 +147,14 @@ function verifyReferences(root: string, entry: Record<string, unknown>, rows: un
 }
 
 /** Verify the sealed finding, its run and replay, and return the latest confirming review. */
-function confirmedReview(origin: string, finding: string, reportHash: string) {
+function confirmedReview(
+  origin: string,
+  finding: string,
+  reportHash: string,
+  host?: ReviewEvidenceHost,
+) {
   const root = originRoot(origin)
-  const { entry, runs } = sealedFinding(root, reportHash, finding)
+  const { entry, runs, session } = sealedFinding(root, reportHash, finding)
   verifyReferences(root, entry, runs)
   const latest = latestReview(root, finding)
   if (
@@ -156,6 +163,7 @@ function confirmedReview(origin: string, finding: string, reportHash: string) {
     typeof latest.at !== 'string'
   )
     fail('revoked')
+  if (!currentReview(host, session, latest)) fail('unavailable')
   return { at: latest.at, fingerprint: reviewFingerprint(latest) }
 }
 
@@ -164,9 +172,13 @@ function classify(error: unknown): Fault {
 }
 
 /** Classify a stored claim against its sealed originals and the full current review. */
-export function verifyEvidence(origin: string, claim: EvidenceClaim): EvidenceStatus {
+export function verifyEvidence(
+  origin: string,
+  claim: EvidenceClaim,
+  host?: ReviewEvidenceHost,
+): EvidenceStatus {
   try {
-    const review = confirmedReview(origin, claim.finding, claim.reportHash)
+    const review = confirmedReview(origin, claim.finding, claim.reportHash, host)
     if (review.at !== claim.reviewedAt) return 'superseded'
     if (claim.reviewFingerprint === undefined) return 'unproven'
     return review.fingerprint === claim.reviewFingerprint ? 'current' : 'altered'
@@ -179,9 +191,10 @@ export function verifyEvidence(origin: string, claim: EvidenceClaim): EvidenceSt
 export function attestEvidence(
   origin: string,
   claim: Omit<EvidenceClaim, 'reviewFingerprint'>,
+  host?: ReviewEvidenceHost,
 ): { status: 'current'; fingerprint: string } | { status: Fault } {
   try {
-    const review = confirmedReview(origin, claim.finding, claim.reportHash)
+    const review = confirmedReview(origin, claim.finding, claim.reportHash, host)
     if (review.at !== claim.reviewedAt) return { status: 'superseded' }
     return { status: 'current', fingerprint: review.fingerprint }
   } catch (error) {

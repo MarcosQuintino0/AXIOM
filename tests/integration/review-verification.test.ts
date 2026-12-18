@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
@@ -10,6 +10,7 @@ import { save } from '../../src/core/persistence/json.js'
 import { digest } from '../../src/core/shared/hash.js'
 import type { RunContext } from '../../src/core/types.js'
 import { readReportPreview } from '../../src/modules/dashboard/sections.js'
+import { auditLibrary, remember, recall } from '../../src/modules/library.js'
 import { cost } from '../../src/modules/metrics.js'
 import {
   exportKnowledge,
@@ -231,4 +232,39 @@ test('losing an attestation cannot resurrect a previous confirmation in metrics 
   assert.equal(cost(ctx).confirmed, 0)
   assert.equal(cost(ctx).pending, 1)
   assert.equal(readReportPreview(ctx).reviews.at(-1)?.verdict, 'inconclusive')
+})
+
+test('a library rule stops being current if the host withdraws its attestation', (t) => {
+  const { ctx, dir, attestation, sessions } = setup(t)
+  const previous = process.env.QA_MEMORY_DIR
+  process.env.QA_MEMORY_DIR = join(dir, 'memory')
+  t.after(() => {
+    if (previous === undefined) delete process.env.QA_MEMORY_DIR
+    else process.env.QA_MEMORY_DIR = previous
+  })
+  const folder = join(dir, '.qa')
+  mkdirSync(folder)
+  const file = join(folder, 'report.json')
+  save(file, { id: ctx.state.id, findings: [{ id: 'F1', title: 'Reviewed amount' }] })
+  const reportHash = digest(readFileSync(file))
+  const linked = {
+    ...ctx,
+    dir: folder,
+    state: { ...ctx.state, reportHash },
+    mission: { ...ctx.mission, project: 'synthetic-review', version: 'v1' },
+  }
+  sessions.set(attestation.session, {
+    ...attestation,
+    target: { ...attestation.target, reportHash },
+  })
+  review(linked, { ...decision, verification: request })
+  const { id } = remember(linked, rule)
+  assert.deepEqual(
+    recall(linked).map((entry) => entry.id),
+    [id],
+  )
+  sessions.clear()
+  assert.deepEqual(recall(linked), [])
+  assert.deepEqual(auditLibrary(linked), [{ id, status: 'unavailable' }])
+  assert.throws(() => remember(linked, rule), /attestation/)
 })

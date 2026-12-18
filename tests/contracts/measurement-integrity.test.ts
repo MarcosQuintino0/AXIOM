@@ -421,3 +421,9 @@ test('explicit critical counts are separate from unknown severity', () => {
   )
   rejects(paired, withEvidence('gain', 25, { criticalRegressions: [] }), /not supported/)
 })
+
+test('a supported critical loss cannot be concealed by declaring the pair incomparable', () => {
+  const input = { ...paired, attempts: attempts(before, after, [false, false, false, true]) }
+  rejects(input, inconclusive, /critical regression/)
+  accepts({ ...input, candidateCases: 'different-sample' }, inconclusive)
+})

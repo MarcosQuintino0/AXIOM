@@ -216,7 +216,9 @@ async function reviewedEvidence(
   }
   const { reviewFingerprint } = provenance
   if (typeof reviewFingerprint !== 'string') return null
-  return verifyEvidence(origin, { ...evidence, reviewFingerprint }) === 'current' ? evidence : null
+  return verifyEvidence(origin, { ...evidence, reviewFingerprint }, host) === 'current'
+    ? evidence
+    : null
 }
 
 function addCurrentRule(
