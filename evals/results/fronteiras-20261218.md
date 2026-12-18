@@ -1,6 +1,6 @@
 # O que mudou ao conferir as fronteiras?
 
-Mantivemos a orientação de planejamento de 7d64414. A última candidata recuperou um caso em doze, abaixo dos dois exigidos no ensaio. A cobertura das entradas e a validade das conclusões precisam de verificações distintas.
+Mantivemos a orientação de planejamento de 7d64414. A última candidata recuperou um caso em doze, abaixo dos dois exigidos no ensaio. Uma questão para o próximo estudo é separar a cobertura das entradas da validade das conclusões.
 
 ## Comparações abertas
 
