@@ -126,14 +126,13 @@ function lessonFeedback(args: string[], saveReport: typeof save) {
   const summary = items
     ? { schema: 1, status: 'checked', observations: items.length }
     : { schema: 1, status: 'unavailable', observations: null }
-  let saved = false
   try {
     saveReport('lessons', summary)
-    saved = true
   } catch {
     // Paths, source excerpts and callback diagnostics do not belong in the summary channel.
+    throw new Error('Lesson summary unavailable')
   }
-  check(items && saved, 'Lesson summary unavailable')
+  check(items, 'Lesson summary unavailable')
   if (args[0] === 'lessons-summary') return summary
   const [, skill, ...query] = args
   return skill ? suggest(items, skill, query.join(' ')) : items.map((item) => item.id)

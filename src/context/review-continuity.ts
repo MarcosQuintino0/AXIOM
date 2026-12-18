@@ -25,13 +25,13 @@ export interface ReviewEntry {
 }
 
 /** Digest and zero-based history position of a finding's latest record. */
-export interface AnchoredFinding {
+interface AnchoredFinding {
   digest: string
   index: number
 }
 
 /** Digest summary of a history prefix, keyed by `reviewFindingKey`. */
-export interface ReviewAnchor {
+interface ReviewAnchor {
   count: number
   head: string
   findings: Record<string, AnchoredFinding>
@@ -56,7 +56,7 @@ export interface ReviewCheckpoint {
  *   for example after restoring an older `reviews.json`. Only unchanged findings count.
  * - `invalid`: the checkpoint is unreadable or malformed. Nothing counts.
  */
-export type ReviewContinuityStatus = 'verified' | 'pending' | 'unanchored' | 'diverged' | 'invalid'
+type ReviewContinuityStatus = 'verified' | 'pending' | 'unanchored' | 'diverged' | 'invalid'
 
 /**
  * Per-finding outcome. Only `current` is proven; `unanchored` is legacy and unverifiable.
@@ -109,12 +109,12 @@ function canonicalJson(value: unknown): string {
 }
 
 /** Digest a decoded review record independently of its JSON formatting. */
-export function reviewRecordDigest(record: unknown): string {
+function reviewRecordDigest(record: unknown): string {
   return digest('qa-review-record:v1\n' + canonicalJson(record))
 }
 
 /** Key a finding in the checkpoint without storing its identifier. */
-export function reviewFindingKey(finding: string): string {
+function reviewFindingKey(finding: string): string {
   return digest('qa-review-finding:v1\n' + finding)
 }
 
@@ -178,7 +178,7 @@ function isAnchor(value: unknown): value is ReviewAnchor {
 }
 
 /** Validate a decoded checkpoint. A pending anchor must be exactly one record ahead. */
-export function isReviewCheckpoint(value: unknown): value is ReviewCheckpoint {
+function isReviewCheckpoint(value: unknown): value is ReviewCheckpoint {
   return (
     isRecord(value) &&
     value.schema === 1 &&
@@ -227,7 +227,8 @@ function diverged<T extends ReviewEntry>(
   accepted: ReviewAnchor,
 ): ReviewContinuity<T> {
   const findings = new Map<string, FindingContinuity>()
-  for (const [finding, found] of latestByFinding(entries)) {
+  const latest = latestByFinding(entries)
+  for (const [finding, found] of latest) {
     const key = reviewFindingKey(finding)
     const expected = Object.hasOwn(accepted.findings, key) ? accepted.findings[key] : undefined
     findings.set(finding, classify(found, expected))
@@ -237,7 +238,10 @@ function diverged<T extends ReviewEntry>(
   const missing = [...anchored].filter((key) => !present.has(key)).length
   const records = entries
     .map((entry) => entry.record)
-    .filter(({ finding }) => findings.get(finding) === 'current')
+    .filter(
+      ({ finding }, index) =>
+        findings.get(finding) === 'current' && latest.get(finding)?.index === index,
+    )
   return view('diverged', records, findings, { missing, anchored })
 }
 

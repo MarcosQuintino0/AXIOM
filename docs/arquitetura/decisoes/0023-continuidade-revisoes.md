@@ -8,7 +8,7 @@ O relatório selado pode permanecer idêntico depois de uma nova revisão. Resta
 
 ## Decisão
 
-Registrar junto do histórico a quantidade e a impressão digital encadeada dos registros e, por achado, a posição e a impressão digital do último veredito. Anunciar a intenção antes de substituir o histórico e confirmar a escrita depois. Ao encontrar uma decisão nova ainda pendente, suspender o uso do achado até a próxima revisão concluir a sequência. Quando houver divergência, preservar somente os achados cuja última decisão ainda coincide na posição registrada. Impedir novos registros até restaurar a cópia correspondente.
+Registrar junto do histórico a quantidade e a impressão digital encadeada dos registros e, por achado, a posição e a impressão digital do último veredito. Anunciar a intenção antes de substituir o histórico e confirmar a escrita depois. Ao encontrar uma decisão nova ainda pendente, suspender o uso do achado até a próxima revisão concluir a sequência. Quando houver divergência, preservar somente os achados cuja última decisão ainda coincide na posição registrada. Nesse caso o rastro mostra apenas o último registro verificável de cada achado, na posição original. Os demais leitores podem apresentar um achado sem revisão vigente sem identificar a causa. Impedir novos registros até restaurar a cópia correspondente.
 
 ## Consequências
 
