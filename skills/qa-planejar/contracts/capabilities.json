@@ -7,7 +7,8 @@
     "impact",
     "plan",
     "next",
-    "knowledge:local"
+    "knowledge:local",
+    "product-map"
   ],
   "limits": [
     "O pedido de plano não autoriza a execução da investigação.",

@@ -6,7 +6,8 @@
     "mission",
     "impact",
     "context",
-    "read"
+    "read",
+    "product-map"
   ],
   "limits": [
     "A análise estática indica hipóteses e não comprova cobertura nem causa de defeito.",
