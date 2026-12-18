@@ -12,15 +12,18 @@ import type {
   ProofRole,
 } from '../../src/modules/automation/diagnostics/coverage.js'
 import { checkProof, resolveCoverage } from '../../src/modules/automation/diagnostics/coverage.js'
+import { requireCoverageLedger } from '../../src/modules/automation/diagnostics/coverage-validation.js'
 import type {
   Checkpoint,
   ForensicsInput,
+  Operand,
   Scalar,
   Subject,
   Terminal,
   Trace,
   TraceEvent,
 } from '../../src/modules/automation/diagnostics/types.js'
+import { requireForensicsInput } from '../../src/modules/automation/diagnostics/validation.js'
 
 /** Disposable synthetic lab: a record store whose defective build answers 200 without deleting. */
 class DeletionLab {
@@ -55,7 +58,7 @@ class Recorder {
     this.events.push({ kind: 'observation', sequence: observed, subject, value })
     if (expected === undefined) return
     const sequence = this.next++
-    const literal = { kind: 'literal' as const, value: expected }
+    const literal: Operand = { kind: 'literal', value: expected }
     this.events.push({ kind: 'comparison', sequence, actual: observed, expected: literal })
     if (value !== expected) this.failure = sequence
   }
@@ -77,11 +80,15 @@ function runSpec(spec: Spec, lab: DeletionLab) {
   return recorder
 }
 
-function manifest(spec: Spec, build: 'defective' | 'corrected', run: string): string {
+function manifest(
+  spec: Spec,
+  build: 'defective' | 'corrected',
+  run: string,
+  delivery = `records-${build}`,
+): string {
   const recorder = runSpec(spec, new DeletionLab(build))
   const scope = scopeOf(spec)
   const attempt = { run, caseId: 'DEL-01', repeat: 0, retry: 0 }
-  const delivery = `records-${build}`
   const { events } = recorder
   const trace: Trace = { scope, delivery, attempt, events, terminal: recorder.terminal() }
   const input: ForensicsInput = {
@@ -91,6 +98,12 @@ function manifest(spec: Spec, build: 'defective' | 'corrected', run: string): st
     batch: { scope, delivery, expected: [attempt], traces: [trace] },
   }
   return JSON.stringify(input)
+}
+
+function decode(raw: string): ForensicsInput {
+  const value: unknown = JSON.parse(raw)
+  requireForensicsInput(value)
+  return value
 }
 
 function scopeOf(spec: Spec) {
@@ -185,7 +198,8 @@ test('a new session revalidates by SHA from disk and a withdrawn proof stops sus
     const reopen = () => {
       const files = readdirSync(folder).filter((name) => name.endsWith('.json'))
       const store = new Map(files.map((name): [string, string] => [name.slice(0, -5), read(name)]))
-      const saved = JSON.parse(read('ledger.txt')) as CoverageLedger
+      const saved: unknown = JSON.parse(read('ledger.txt'))
+      requireCoverageLedger(saved)
       return { saved, store }
     }
     const first = reopen()
@@ -215,11 +229,7 @@ test('tampered, invalid, foreign, interrupted or same-delivery proofs never coun
   assert.equal(check('{}').problem, 'invalid-manifest')
   assert.equal(check(manifest('status-only', 'corrected', 'run-x')).problem, 'foreign-test')
   assert.equal(check(defective).problem, 'unexpected-outcome')
-  const parsed = JSON.parse(corrected) as ForensicsInput
-  const trace = parsed.batch.traces[0]
-  assert.ok(trace)
-  trace.terminal = { kind: 'interrupted', code: 'offline' }
-  assert.equal(check(JSON.stringify(parsed)).accepted, false)
+  const parsed = decode(corrected)
   parsed.batch.expected = []
   assert.equal(check(JSON.stringify(parsed)).problem, 'foreign-test')
   const proofs = [
@@ -231,9 +241,122 @@ test('tampered, invalid, foreign, interrupted or same-delivery proofs never coun
   assert.equal(resolveCoverage(twice, store).verdict, 'not-demonstrated')
 })
 
+function haltedProof(terminal: Terminal) {
+  const { ledger, corrected } = prove('persistence')
+  const parsed = decode(corrected)
+  const trace = parsed.batch.traces[0]
+  assert.ok(trace)
+  trace.terminal = terminal
+  if (terminal.kind === 'skipped') trace.events = []
+  const raw = JSON.stringify(parsed)
+  const only = { ...ledger, proofs: [pointer('corrected', raw, 'M', 's')] }
+  return resolveCoverage(only, new Map([[digest(raw), raw]]))
+}
+
+test('skipped or interrupted runs are not executions and keep coverage unknown', () => {
+  const skipped = haltedProof({ kind: 'skipped', code: 'x' })
+  assert.equal(skipped.proofs[0]?.problem, 'not-executed')
+  assert.equal(skipped.proofs[0]?.accepted, false)
+  assert.equal(skipped.verdict, 'unknown')
+  assert.equal(skipped.reason, 'no-valid-execution')
+  const interrupted = haltedProof({ kind: 'interrupted', code: 'offline' })
+  assert.equal(interrupted.proofs[0]?.problem, 'interrupted')
+  assert.equal(interrupted.proofs[0]?.accepted, false)
+  assert.equal(interrupted.verdict, 'unknown')
+})
+
+test('two accepted proofs from the same delivery never demonstrate the contrast', () => {
+  const { ledger, defective } = prove('persistence')
+  const corrected = manifest('persistence', 'corrected', 'run-corrected', 'records-defective')
+  const proofs = [
+    pointer('defective', defective, 'M-AUT-02', 'session-a'),
+    pointer('corrected', corrected, 'M-RET-03', 'session-b'),
+  ]
+  const store = new Map([defective, corrected].map((raw): [string, string] => [digest(raw), raw]))
+  const result = resolveCoverage({ ...ledger, proofs }, store)
+  assert.deepEqual(
+    result.proofs.map((entry) => [entry.accepted, entry.delivery]),
+    [
+      [true, 'records-defective'],
+      [true, 'records-defective'],
+    ],
+  )
+  assert.equal(result.verdict, 'not-demonstrated')
+  assert.equal(result.reason, 'missing-contrast')
+})
+
+function invalidLinks(ledger: CoverageLedger): unknown[] {
+  const { link } = ledger
+  const subject = link.effect.subject
+  const withLink = (patch: Record<string, unknown>) => ({ ...ledger, link: { ...link, ...patch } })
+  const withEffect = (patch: Record<string, unknown>) =>
+    withLink({ effect: { ...link.effect, ...patch } })
+  return [
+    withLink({ extra: true }),
+    withLink({ scope: { ...link.scope, product: '' } }),
+    withLink({ scope: { ...link.scope, extra: 'x' } }),
+    withLink({ finding: { source: 'missions/M/findings/F' } }),
+    withLink({ criterion: { source: 'c', revision: 'x'.repeat(501) } }),
+    withLink({ test: { ...link.test, caseId: '' } }),
+    withLink({ test: { ...link.test, spec: null } }),
+    withLink({ control: link.effect }),
+    withEffect({ subject: { ...subject, stage: 'database' } }),
+    withEffect({ subject: { ...subject, target: '' } }),
+    withEffect({ subject: { ...subject, field: 7 } }),
+    withEffect({ subject: { ...subject, extra: 'x' } }),
+    withEffect({ expected: { kind: 'object' } }),
+    withEffect({ expected: Number.NaN }),
+    withEffect({ expected: 'x'.repeat(2001) }),
+  ]
+}
+
+function invalidLedgers(ledger: CoverageLedger): unknown[] {
+  const [first] = ledger.proofs
+  const withProof = (patch: Record<string, unknown>) => ({
+    ...ledger,
+    proofs: [{ ...first, ...patch }],
+  })
+  return [
+    null,
+    [],
+    { ...ledger, schema: 2 },
+    { ...ledger, extra: true },
+    { ...ledger, plan: undefined },
+    { ...ledger, plan: { source: 'missions/M/plan.md' } },
+    { ...ledger, proofs: 'none' },
+    { ...ledger, revocations: undefined },
+    { ...ledger, revocations: [{ sha256: 'abc', reason: 'withdrawn' }] },
+    { ...ledger, revocations: [{ sha256: first?.sha256, reason: '' }] },
+    withProof({ role: 'plan' }),
+    withProof({ mission: ' M' }),
+    withProof({ session: '' }),
+    withProof({ sha256: first?.sha256.toUpperCase() }),
+    withProof({ sha256: 'a'.repeat(63) }),
+    withProof({ extra: true }),
+    ...invalidLinks(ledger),
+  ]
+}
+
+test('an unknown ledger is refused before any proof is read', () => {
+  const { ledger } = prove('persistence')
+  for (const value of invalidLedgers(ledger))
+    assert.throws(() => resolveCoverage(value, new Map()), /Invalid coverage ledger/)
+})
+
+test('a valid ledger accepts every scalar expectation and an absent plan', () => {
+  const { ledger } = prove('persistence')
+  const { schema, proofs, revocations } = ledger
+  for (const expected of [null, 0, 'absent', true]) {
+    const link = { ...ledger.link, effect: { ...ledger.link.effect, expected } }
+    const result = resolveCoverage({ schema, link, proofs, revocations }, new Map())
+    assert.equal(result.plan, undefined)
+    assert.equal(result.verdict, 'unknown')
+  }
+})
+
 test('missing or incomplete executions keep coverage unknown', () => {
   const { ledger, corrected } = prove('persistence')
-  const parsed = JSON.parse(corrected) as ForensicsInput
+  const parsed = decode(corrected)
   parsed.batch.expected.push({ run: 'run-corrected', caseId: 'DEL-01', repeat: 1, retry: 0 })
   const partial = JSON.stringify(parsed)
   const check = checkProof(ledger.link, pointer('corrected', partial, 'M', 's'), partial, new Set())
@@ -254,4 +377,12 @@ test('a different product or criterion cannot reuse a recorded effect', () => {
   ledger.link.scope.product = 'synthetic-records'
   ledger.link.criterion.revision = 'c2'
   assert.equal(resolveCoverage(ledger, store).verdict, 'unknown')
+  ledger.link.criterion.revision = 'c1'
+  ledger.link.test.spec.revision = 'persistence-v2'
+  const result = resolveCoverage(ledger, store)
+  assert.deepEqual(
+    result.proofs.map((entry) => entry.problem),
+    ['foreign-test', 'foreign-test'],
+  )
+  assert.equal(result.verdict, 'unknown')
 })

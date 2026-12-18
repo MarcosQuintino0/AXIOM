@@ -1,5 +1,6 @@
 import { digest } from '../../../core/shared/hash.js'
 import { strictJson } from '../json.js'
+import { requireCoverageLedger } from './coverage-validation.js'
 import type { EvaluatedComparison, Evidence } from './evidence.js'
 import { evaluateTrace } from './evidence.js'
 import { diagnoseForensics } from './forensics.js'
@@ -49,9 +50,10 @@ type ProofProblem =
   | 'different-checkpoints'
   | 'incomplete-execution'
   | 'not-executed'
+  | 'interrupted'
   | 'unexpected-outcome'
 
-interface ProofCheck {
+export interface ProofCheck {
   pointer: ProofPointer
   accepted: boolean
   problem?: ProofProblem
@@ -159,15 +161,29 @@ function controlOrdered(link: CoverageLink, evidence: Evidence) {
   return before < effect && effect < after
 }
 
-function judgeExecution(link: CoverageLink, role: ProofRole, manifest: ForensicsInput) {
+interface Judged {
+  problem?: ProofProblem
+  matrix: Record<string, Cell>
+}
+
+/** Only failed or passed runs count as execution; skipped or interrupted runs never do. */
+function terminalProblem(manifest: ForensicsInput, executed: readonly Attempted[]) {
+  const kinds = executed.map(({ traceIndex }) => manifest.batch.traces[traceIndex]?.terminal.kind)
+  if (kinds.includes('interrupted')) return 'interrupted'
+  if (kinds.includes('skipped')) return 'not-executed'
+  return undefined
+}
+
+function judgeExecution(link: CoverageLink, role: ProofRole, manifest: ForensicsInput): Judged {
   const forensic = diagnoseForensics(manifest)
   const executed = forensic.attempts.filter(({ attempt }) => attempt.caseId === link.test.caseId)
   const firstTrace = manifest.batch.traces[executed[0]?.traceIndex ?? -1]
-  const firstEvidence = firstTrace ? evaluateTrace(firstTrace) : undefined
-  const matrix = matrixOf(link, firstEvidence)
-  if (executed.length === 0) return { problem: 'not-executed' as const, matrix }
+  const matrix = matrixOf(link, firstTrace ? evaluateTrace(firstTrace) : undefined)
+  if (executed.length === 0) return { problem: 'not-executed', matrix }
+  const halted = terminalProblem(manifest, executed)
+  if (halted) return { problem: halted, matrix }
   if (forensic.reconciliation.verdict !== 'complete' || forensic.unresolved.length > 0)
-    return { problem: 'incomplete-execution' as const, matrix }
+    return { problem: 'incomplete-execution', matrix }
   const judge = role === 'defective' ? failsForExpectedReason : passesWithControl
   const terminal = role === 'defective' ? 'failed' : 'passed'
   const ok = executed.every((attempt) => {
@@ -175,7 +191,7 @@ function judgeExecution(link: CoverageLink, role: ProofRole, manifest: Forensics
     const evidence = trace ? evaluateTrace(trace) : undefined
     return trace?.terminal.kind === terminal && !!evidence && judge(link, attempt, evidence)
   })
-  return ok ? { matrix } : { problem: 'unexpected-outcome' as const, matrix }
+  return ok ? { matrix } : { problem: 'unexpected-outcome', matrix }
 }
 
 /** Revalidate one proof from its raw bytes; revoked or unexecuted evidence is never accepted. */
@@ -200,34 +216,51 @@ export function checkProof(
   return { pointer, accepted: true, delivery, matrix: judged.matrix }
 }
 
-function verdictOf(checks: readonly ProofCheck[]) {
+type CoverageVerdict =
+  | { verdict: 'covered'; reason: 'detected-before-and-passed-after' }
+  | { verdict: 'not-demonstrated'; reason: 'missing-contrast' }
+  | { verdict: 'unknown'; reason: 'no-valid-execution' }
+
+function verdictOf(checks: readonly ProofCheck[]): CoverageVerdict {
   const accepted = (role: ProofRole) =>
     checks.filter((entry) => entry.accepted && entry.pointer.role === role)
   const defective = accepted('defective')
   const corrected = accepted('corrected')
   const pair = defective.find((left) => corrected.some((right) => right.delivery !== left.delivery))
-  if (pair) return { verdict: 'covered' as const, reason: 'detected-before-and-passed-after' }
+  if (pair) return { verdict: 'covered', reason: 'detected-before-and-passed-after' }
   const executed = checks.some((entry) => entry.problem === 'unexpected-outcome' || entry.accepted)
-  if (executed) return { verdict: 'not-demonstrated' as const, reason: 'missing-contrast' }
-  return { verdict: 'unknown' as const, reason: 'no-valid-execution' }
+  if (executed) return { verdict: 'not-demonstrated', reason: 'missing-contrast' }
+  return { verdict: 'unknown', reason: 'no-valid-execution' }
+}
+
+export type CoverageResult = CoverageVerdict & {
+  finding: Reference
+  criterion: Reference
+  test: CoverageLink['test']
+  plan: { reference: Reference; countsAsExecution: false } | undefined
+  proofs: ProofCheck[]
 }
 
 /**
  * Close the loop finding → criterion → test → attempt → proof. Each session supplies the raw
- * manifests it can read; pointers are revalidated by SHA-256 and the result is recomputed.
+ * manifests it can read; the ledger is validated, pointers are revalidated by SHA-256 and the
+ * result is recomputed. An invalid ledger throws before any proof is read.
  */
-export function resolveCoverage(ledger: CoverageLedger, store: ReadonlyMap<string, string>) {
+export function resolveCoverage(
+  ledger: unknown,
+  store: ReadonlyMap<string, string>,
+): CoverageResult {
+  requireCoverageLedger(ledger)
   const revoked = new Set(ledger.revocations.map((entry) => entry.sha256))
   const checks = ledger.proofs.map((pointer) =>
     checkProof(ledger.link, pointer, store.get(pointer.sha256), revoked),
   )
-  const result = verdictOf(checks)
   return {
     finding: ledger.link.finding,
     criterion: ledger.link.criterion,
     test: ledger.link.test,
-    plan: ledger.plan ? { reference: ledger.plan, countsAsExecution: false as const } : undefined,
-    ...result,
+    plan: ledger.plan ? { reference: ledger.plan, countsAsExecution: false } : undefined,
+    ...verdictOf(checks),
     proofs: checks,
   }
 }
