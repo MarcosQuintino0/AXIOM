@@ -393,3 +393,31 @@ test('missing severity elsewhere cannot hide a known critical loss', () => {
   accepts(mixed, conclusion('regression', 25))
   rejects({ ...mixed, criticalRegressions: [] }, conclusion('gain', 25), /disagree/)
 })
+
+test('a change in severity prevents comparison, even if the totals still match', () => {
+  const rows = attempts(before, after, [false, false, false, true])
+  const changed = rows.map((row, index) => (index === 7 ? { ...row, critical: false } : row))
+  const input = { ...paired, attempts: changed }
+  rejects(input, conclusion('gain', 25), /changed its severity/)
+  accepts(input, inconclusive)
+})
+
+test('rejects excessive attempts and preserves a measured change below rounding precision', () => {
+  const rows = Array.from({ length: 20001 }, (_, i) => ({
+    arm: 'baseline',
+    id: String(i),
+    passed: true,
+  }))
+  assert.match(semanticInputIssues(skill, { ...base, attempts: rows }).join(), /bounded list/)
+  const tiny = { ...base, baselineHits: 0, candidateHits: 1, opportunitiesPerArm: 25000 }
+  accepts(tiny, conclusion('gain', 0.004))
+  rejects(tiny, conclusion('unchanged', 0), /contradicts/)
+})
+
+test('explicit critical counts are separate from unknown severity', () => {
+  accepts(
+    { ...paired, criticalRegressions: [] },
+    withEvidence('gain', 25, { criticalRegressions: [] }),
+  )
+  rejects(paired, withEvidence('gain', 25, { criticalRegressions: [] }), /not supported/)
+})
