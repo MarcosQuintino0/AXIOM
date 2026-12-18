@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -224,4 +225,40 @@ test('independent review gets only a manual, no prior observations or knowledge'
     status: 'clarify',
     reason: 'separate-review',
   })
+})
+
+test('impact uses only the two local revisions in the mission and leaves the repository intact', async (t) => {
+  const { session } = setup(t)
+  const root = session('local', {
+    repositories: [{ name: 'app', path: 'app', base: 'baseline', head: 'HEAD' }],
+  })
+  const repo = join(root, 'app')
+  mkdirSync(repo)
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', windowsHide: true }).trim()
+  git('init', '-q')
+  for (const days of [30, 45]) {
+    writeFileSync(join(repo, 'prazo.ts'), 'export const prazo = ' + days + '\n')
+    git('add', 'prazo.ts')
+    git(
+      '-c',
+      'user.name=QA',
+      '-c',
+      'user.email=qa@example.invalid',
+      'commit',
+      '-qm',
+      'prazo ' + days,
+    )
+  }
+  git('branch', 'baseline', 'HEAD~1')
+  const before = git('rev-parse', 'HEAD')
+  const brief = await main<{ impact: { changes: unknown[]; repositories: unknown[] } }>(root, [
+    'product',
+    'avalie esse merge',
+  ])
+  assert.equal(brief.impact.repositories.length, 1)
+  assert.equal(brief.impact.changes.length, 1)
+  assert.match(JSON.stringify(brief.impact.changes), /prazo[.]ts/)
+  assert.equal(git('rev-parse', 'HEAD'), before)
+  assert.equal(git('status', '--porcelain'), '')
 })

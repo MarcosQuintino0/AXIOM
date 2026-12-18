@@ -14,7 +14,7 @@ export interface JournalResult {
 }
 
 /** Useful counts of a sealed mission; never findings, verdicts or client text. */
-export interface MissionCounts {
+interface MissionCounts {
   findings: number
   coverage: number
   runs: number
@@ -81,13 +81,7 @@ function scopeKey({ profile, scope }: ResolvedProduct): string {
   )
 }
 
-function entryId(
-  scope: string,
-  session: string,
-  reportHash: string,
-  closed: string,
-  counts: MissionCounts,
-): string {
+function entryId(scope: string, session: string, { reportHash, closed, counts }: Sealed): string {
   return digest(canonical([scope, session, reportHash, closed, counts]))
 }
 
@@ -226,7 +220,12 @@ function validEntry(value: unknown, scope: string, id: string): value is Journal
     instant(value.closed) &&
     instant(value.recordedAt) &&
     validCounts(value.counts) &&
-    id === entryId(scope, value.session, value.reportHash, value.closed, value.counts)
+    id ===
+      entryId(scope, value.session, {
+        reportHash: value.reportHash,
+        closed: value.closed,
+        counts: value.counts,
+      })
   )
 }
 
@@ -271,7 +270,7 @@ export function recordMission(product: ResolvedProduct, ctx: RunContext): Journa
   const dir = journalDir(product.home, true)
   if (!dir) return disabled
   const scope = scopeKey(product)
-  const id = entryId(scope, ctx.state.id, seal.reportHash, seal.closed, seal.counts)
+  const id = entryId(scope, ctx.state.id, seal)
   const name = filename(scope, seal.closed, id)
   if (readEntry(dir, name, scope)) return { status: 'existing' }
   const entry: JournalEntry = {

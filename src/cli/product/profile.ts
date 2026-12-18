@@ -7,9 +7,9 @@ import { safeRelative } from '../../context/safety.js'
 import { checkOutput } from '../../core/persistence/artifacts.js'
 import { loadMission } from '../../core/session/mission.js'
 import { requireThat as check } from '../../core/shared/assertions.js'
+import type { ProductProfile, ResolvedProduct } from '../../modules/product/types.js'
 import { sameDelivery } from '../../modules/product-map/engine/delivery.js'
 import { parseDelivery } from '../../modules/product-map/validation.js'
-import type { ProductProfile, ResolvedProduct } from './types.js'
 
 const profileKeys = ['id', 'workspace', 'delivery', 'access', 'integrations']
 const maxProfiles = 1000

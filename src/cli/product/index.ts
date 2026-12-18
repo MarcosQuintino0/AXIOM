@@ -7,10 +7,10 @@ import { buildContext } from '../../context/index.js'
 import { readCollection } from '../../context/knowledge/onboarding.js'
 import type { RunContext } from '../../core/types.js'
 import { taskContext } from '../../modules/knowledge/task.js'
-import { recentMissions, recordMission } from './journal.js'
+import { recentMissions, recordMission } from '../../modules/product/journal.js'
+import type { ResolvedProduct } from '../../modules/product/types.js'
 import { resolveProduct } from './profile.js'
 import { routeRequest } from './route.js'
-import type { ResolvedProduct } from './types.js'
 
 type Route = ReturnType<typeof routeRequest>
 

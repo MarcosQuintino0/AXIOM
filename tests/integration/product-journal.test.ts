@@ -12,10 +12,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 
-import { recentMissions, recordMission } from '../../src/cli/product/journal.js'
-import type { ResolvedProduct } from '../../src/cli/product/types.js'
 import { digest } from '../../src/core/shared/hash.js'
 import type { Mission, RunContext } from '../../src/core/types.js'
+import { recentMissions, recordMission } from '../../src/modules/product/journal.js'
+import type { ResolvedProduct } from '../../src/modules/product/types.js'
 
 const delivery = {
   organization: 'org-a',
@@ -129,12 +129,7 @@ test('refuses a linked journal area', (t) => {
   const { ctx, product, home } = setup(t)
   const outside = mkdtempSync(join(tmpdir(), 'qa-journal-out-'))
   t.after(() => rmSync(outside, { recursive: true, force: true }))
-  try {
-    symlinkSync(outside, join(home, '.qa'), 'junction')
-  } catch {
-    t.skip('links unavailable')
-    return
-  }
+  symlinkSync(outside, join(home, '.qa'), 'junction')
   assert.equal(recordMission(product, ctx).status, 'disabled')
   assert.deepEqual(readdirSync(outside), [])
 })

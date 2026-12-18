@@ -1,5 +1,5 @@
 /** Leitura de contexto que a rota pede antes de agir. */
-export type RouteContext = 'plan' | 'investigate'
+type RouteContext = 'plan' | 'investigate'
 
 /** Encadeamento de skills inferido de um pedido em linguagem natural. */
 export interface RequestRoute {

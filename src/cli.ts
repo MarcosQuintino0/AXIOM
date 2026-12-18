@@ -23,7 +23,7 @@ type KnownResults = {
     findings: number
     executions: number
     productReceipt?:
-      | import('./cli/product/journal.js').JournalResult
+      | import('./modules/product/journal.js').JournalResult
       | { status: 'unavailable'; reportClosed: true }
   }
 }
