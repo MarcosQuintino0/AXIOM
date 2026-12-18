@@ -7,6 +7,7 @@ import type { EvidenceGap } from './evidence-types.js'
 import type { RuleEvidence } from './intelligence-evidence.js'
 import { text } from './intelligence-evidence.js'
 import { verifyEvidence } from './library-integrity.js'
+import { assessReviewContinuity, readReviewCheckpoint } from './review-continuity.js'
 import { currentReview } from './review-verification.js'
 import { boundedText, isRecord, scopedPath } from './safety.js'
 
@@ -69,13 +70,16 @@ async function readReviewedReport(
       report.id !== state.id ||
       report.version !== version ||
       !Array.isArray(report.findings) ||
-      !Array.isArray(reviews)
+      !Array.isArray(reviews) ||
+      !reviews.every(
+        (row): row is { finding: string } => isRecord(row) && typeof row.finding === 'string',
+      )
     )
       return null
     return {
       origin: report,
       findings: report.findings,
-      reviews,
+      reviews: assessReviewContinuity(reviews, readReviewCheckpoint(origin)).accepted,
       version,
       reportHash: state.reportHash,
     }

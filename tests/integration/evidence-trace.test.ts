@@ -362,3 +362,27 @@ test('browser lifecycle errors preserve sealed technical evidence only at the ma
     assert.deepEqual(row.facts.checks, [])
   }
 })
+
+test('a divergence exposes only the verifiable latest decision at its original position', async (t) => {
+  const { root, dir } = await closed(t)
+  await withRun(root, 'review', (ctx) =>
+    review(ctx, {
+      ...decision,
+      verdict: 'refuted',
+      reason: 'Control confirms the expected result',
+    }),
+  )
+  const file = join(dir, 'reviews.json')
+  const history = read(file)
+  assert.ok(Array.isArray(history))
+  record(history[0]).reason = 'Unverified earlier text'
+  save(file, history)
+  const trace = readEvidenceTrace(root)
+  assert.doesNotMatch(JSON.stringify(trace), /Unverified earlier text/)
+  const steps = trace.decisions.filter((item) => item.stage === 'review')
+  assert.deepEqual(
+    steps.map((item) => item.facts.verdict),
+    ['refuted'],
+  )
+  assert.equal(steps[0]?.ref, '.qa/reviews.json#/1')
+})

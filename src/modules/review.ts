@@ -2,6 +2,15 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
+  assessReviewContinuity,
+  findingContinuity,
+  latestAcceptedReview,
+  planReviewAppend,
+  readReviewCheckpoint,
+  reviewCheckpointName,
+  type ReviewContinuity,
+} from '../context/review-continuity.js'
+import {
   isReviewVerification,
   requestedVerification,
   revalidateVerification,
@@ -173,6 +182,30 @@ export function readReviewHistory(file: string): ReviewRecord[] {
   return history
 }
 
+/**
+ * Read `reviews.json` (absent means empty) and check it against the last accepted
+ * checkpoint. Read-only. Throws only when the history itself is malformed.
+ */
+export function readReviewContinuity(dir: string): ReviewContinuity<ReviewRecord> {
+  const file = join(dir, 'reviews.json')
+  const history = existsSync(file) ? readReviewHistory(file) : []
+  return assessReviewContinuity(history, readReviewCheckpoint(dir))
+}
+
+/**
+ * Persist an append in crash-safe order: announce it in the checkpoint, replace the
+ * history, then accept it. Each step is an atomic file replacement.
+ */
+function appendReview(dir: string, record: ReviewRecord): void {
+  const file = join(dir, 'reviews.json')
+  const previous = existsSync(file) ? readReviewHistory(file) : []
+  const plan = planReviewAppend(previous, readReviewCheckpoint(dir), record)
+  const checkpoint = join(dir, reviewCheckpointName)
+  save(checkpoint, plan.intent)
+  save(file, [...previous, record])
+  save(checkpoint, plan.accepted)
+}
+
 function isNonBlank(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0
 }
@@ -212,10 +245,8 @@ export function review(ctx: RunContext, input: unknown): ReviewRecord {
     check(report.id === ctx.state.id, 'Review origin differs')
   const link = verificationLink(report, decision, reportHash)
   const verification = requestedVerification(ctx, input, link)
-  const file = join(ctx.dir, 'reviews.json')
-  const previous = existsSync(file) ? readReviewHistory(file) : []
   const record = { ...decision, at: now(), reportHash, ...(verification ? { verification } : {}) }
-  save(file, [...previous, record])
+  appendReview(ctx.dir, record)
   return record
 }
 
@@ -248,19 +279,41 @@ function knowledgeRule(input: Record<string, unknown>) {
   return { rule, applies, source, version, expires }
 }
 
-/** Draft a dated rule from a finding whose latest verdict confirms the sealed revision. */
+/**
+ * Require the checkpoint to accept this exact latest record. Legacy sessions without a
+ * checkpoint stay accepted. An in-place edit keeps the existing localized message.
+ */
+function requireAcceptedLatest(continuity: ReviewContinuity<ReviewRecord>, record: ReviewRecord) {
+  const state = findingContinuity(continuity, record.finding)
+  check(
+    state !== 'altered',
+    'Revisão alterada sem novo veredito; registre uma nova revisão antes de salvar',
+  )
+  check(
+    (state === 'current' || state === 'unanchored') &&
+      latestAcceptedReview(continuity, record.finding) === record,
+    'Latest review is not accepted by its checkpoint',
+  )
+}
+
+/**
+ * Draft a dated rule from a finding whose latest verdict confirms the sealed revision.
+ * The verdict must also be the one accepted by the review checkpoint, so restoring an
+ * older `reviews.json` cannot bring back a superseded confirmation.
+ */
 export function exportKnowledge(ctx: RunContext, input: unknown) {
   const { report, reportHash } = readSealedReport(ctx)
   check(isRecord(input), 'Preencha regra, aplicabilidade, origem, versão e validade')
   const { id: finding, title } = reportFinding(report, input.finding)
-  const previous = readReviewHistory(join(ctx.dir, 'reviews.json')).findLast(
-    (decision) => decision.finding === finding,
-  )
+  const history = readReviewHistory(join(ctx.dir, 'reviews.json'))
+  const continuity = assessReviewContinuity(history, readReviewCheckpoint(ctx.dir))
+  const previous = history.findLast((decision) => decision.finding === finding)
   check(
     previous?.verdict === 'confirmed' && previous.reportHash === reportHash,
     'Exige revisão confirmada vigente',
   )
   reviewAssurance(ctx, previous)
+  requireAcceptedLatest(continuity, previous)
   return {
     schema: 1,
     ...knowledgeRule(input),

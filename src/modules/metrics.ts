@@ -7,13 +7,13 @@ import type { BudgetRemaining } from '../contracts/planning.js'
 import { requireThat as check } from '../core/shared/assertions.js'
 import type { Mission, RunContext, RunState } from '../core/types.js'
 import { allRuns, schedule } from './planning.js'
-import { readReviewHistory, sealed } from './review.js'
+import { readReviewContinuity, sealed } from './review.js'
 
 function currentDecisions(ctx: RunContext) {
   const { dir, state } = ctx
   const report = state.closed ? sealed(ctx) : null
   const file = join(dir, 'reviews.json')
-  const reviews = report && existsSync(file) ? readReviewHistory(file) : []
+  const reviews = report && existsSync(file) ? readReviewContinuity(dir).accepted : []
   const latest = new Map(
     reviews
       .filter((review) => review.reportHash === state.reportHash)
