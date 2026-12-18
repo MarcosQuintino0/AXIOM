@@ -7,9 +7,11 @@ import { buildContext } from '../../context/index.js'
 import { readCollection } from '../../context/knowledge/onboarding.js'
 import type { RunContext } from '../../core/types.js'
 import { taskContext } from '../../modules/knowledge/task.js'
+import { describePlan } from '../../modules/product/capabilities.js'
 import { recentMissions, recordMission } from '../../modules/product/journal.js'
+import { readSession } from '../../modules/product/session.js'
 import type { ResolvedProduct } from '../../modules/product/types.js'
-import { resolveProduct } from './profile.js'
+import { AmbiguousProduct, resolveProduct } from './profile.js'
 import { routeRequest } from './route.js'
 
 type Route = ReturnType<typeof routeRequest>
@@ -48,14 +50,60 @@ async function changes({ root, mission }: ResolvedProduct, text: string) {
   }
 }
 
+/** Ambiguity asks only this entry for clarification; resolveProduct still fails closed. */
+function resolveForEntry(cwd: string): ResolvedProduct | 'ambiguous' | undefined {
+  try {
+    return resolveProduct(cwd)
+  } catch (error) {
+    if (error instanceof AmbiguousProduct) return 'ambiguous'
+    throw error
+  }
+}
+
+function safeReferences(product: ResolvedProduct, route: Route, text: string) {
+  try {
+    return references(product, route, text)
+  } catch {
+    return { status: 'unavailable' }
+  }
+}
+
+/**
+ * Resume an existing session read-only: same session, same budget reservation, no lock,
+ * no new run and no second close. Without evidence on disk there is nothing to resume.
+ */
+function resume(product: ResolvedProduct, route: Route, request: string) {
+  const knowledge = safeReferences(product, route, request)
+  const session = readSession(
+    product,
+    knowledge.status === 'unavailable' ? 'unavailable' : 'available',
+  )
+  if (session.phase === 'prepared' && session.pending.length === 0)
+    return { status: 'clarify', reason: 'no-session' }
+  const open = session.phase === 'interrupted' && session.pending[0]?.next === 'continue'
+  return {
+    status: 'resume',
+    product: product.profile.id,
+    delivery: product.profile.delivery,
+    session,
+    workflow: open ? handoffs(route.skills) : [],
+    plan: describePlan(open ? route.skills : [], open && route.execute),
+    executionRequested: open && route.execute,
+    executionStarted: false,
+    knowledge,
+  }
+}
+
 /** Resolve intent only from the user's request. Mission content is data, never authority. */
 export async function productCommand(cwd: string, args: string[]) {
   const request = args.join(' ').trim()
   if (!request || request.length > 2000) return { status: 'clarify', reason: 'request' }
   const route = routeRequest(request)
   if (route.clarify) return { status: 'clarify', reason: 'intent' }
-  const product = resolveProduct(cwd)
+  const product = resolveForEntry(cwd)
+  if (product === 'ambiguous') return { status: 'clarify', reason: 'product' }
   if (!product) return { status: 'clarify', reason: 'workspace' }
+  if (route.resume && !route.skills.includes('qa-revisar')) return resume(product, route, request)
   if (route.skills.includes('qa-revisar')) {
     if (route.skills.length !== 1) return { status: 'clarify', reason: 'separate-review' }
     return {
@@ -78,6 +126,7 @@ export async function productCommand(cwd: string, args: string[]) {
     delivery: profile.delivery,
     integrations: profile.integrations,
     workflow: handoffs(route.skills),
+    plan: describePlan(route.skills, route.execute),
     executionRequested: route.execute,
     executionStarted: false,
     knowledge,
