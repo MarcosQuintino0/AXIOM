@@ -52,3 +52,7 @@ Em missões cegas, o grafo usa apenas fontes e escopo Git atuais autorizados. A 
 `diagnose` combina o sintoma, arquivos autorizados, resultados de asserções verificadas na sessão e commits locais que tocam os arquivos. Em missões com um único repositório, informe `knownGood` e `knownBad` para restringir a busca a um intervalo ancestral dentro das referências declaradas. O comando imprime as pistas, a confiança e a próxima checagem. Confirme a causa comparando a mesma asserção e a mesma massa entre versões.
 
 A análise estática trabalha com até 80 fontes explícitas, quatro repositórios e 20 mudanças por repositório. A busca de commits usa até 40 por caminho selecionado. A identificação de rotas, tabelas e importações cobre padrões estáticos. `gaps` registra fontes omitidas, limites de busca e evidência ausente.
+
+## Conferir a origem de uma regra
+
+A consulta à biblioteca e o mapa verificam se o relatório, os arquivos das execuções citadas e o último parecer ainda correspondem ao que foi guardado. Se uma regra sumir, confira a versão, a validade e os originais. A função `auditLibrary` distingue prova ausente, alterada, revogada ou substituída. Registros antigos sem resumo do parecer ficam como `unproven`. Confira a evidência antes de guardar a regra novamente. Esse controle não verifica a identidade de quem revisou.

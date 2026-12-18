@@ -1,6 +1,12 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
+import {
+  attestEvidence,
+  type EvidenceClaim,
+  type EvidenceStatus,
+  verifyEvidence,
+} from '../context/library-integrity.js'
 import { redact } from '../context/safety.js'
 import { checkOutput } from '../core/persistence/artifacts.js'
 import { read, save } from '../core/persistence/json.js'
@@ -8,12 +14,6 @@ import { isRecord, requireThat as check } from '../core/shared/assertions.js'
 import { digest } from '../core/shared/hash.js'
 import type { RunContext } from '../core/types.js'
 import { exportKnowledge } from './review.js'
-
-interface RuleProvenance {
-  finding: string
-  reportHash: string
-  reviewedAt: string
-}
 
 /** A current rule whose originating report and review can still be verified. */
 export interface LibraryRule {
@@ -25,6 +25,14 @@ export interface LibraryRule {
   expires: string
 }
 
+/** The reuse state of one stored rule for the mission's project and version. */
+export interface LibraryAudit {
+  id: string
+  status: EvidenceStatus | 'expired' | 'other-version' | 'invalid'
+}
+
+const entryPattern = /^[a-f0-9]{64}\.json$/
+
 function directory(ctx: RunContext) {
   const { project, version, blind } = ctx.mission
   check(!blind, 'Memória desativada em investigação cega')
@@ -35,7 +43,12 @@ function directory(ctx: RunContext) {
   check(process.env.QA_MEMORY_DIR, 'Configure QA_MEMORY_DIR para a biblioteca local')
   return join(resolve(process.env.QA_MEMORY_DIR), digest(project))
 }
-/** Store a rule whose source finding has a current confirmed review. */
+
+function ruleId(reportHash: string, finding: string, rule: string) {
+  return digest(JSON.stringify([reportHash, finding, rule]))
+}
+
+/** Store a rule whose source finding, run evidence and full latest review are proven current. */
 export function remember(ctx: RunContext, input: unknown) {
   const dir = directory(ctx)
   const rule = exportKnowledge(ctx, input)
@@ -45,32 +58,52 @@ export function remember(ctx: RunContext, input: unknown) {
       item.length <= 1200 && redact(item) === item,
       'Revise tamanho e dados sensíveis antes de salvar',
     )
-  const { finding, reportHash } = rule.provenance
-  const id = digest(JSON.stringify([reportHash, finding, rule.rule]))
+  const origin = resolve(ctx.dir)
+  const { finding, reportHash, reviewedAt } = rule.provenance
+  const proof = attestEvidence(origin, { finding, reportHash, reviewedAt })
+  check(proof.status !== 'altered', 'Evidência do achado alterada desde a revisão')
+  check(proof.status === 'current', 'Exige revisão confirmada vigente com evidência íntegra')
+  const id = ruleId(reportHash, finding, rule.rule)
+  // The finding title is unchecked report content and no reader needs it: keep it in the origin.
+  const provenance = { reportHash, finding, reviewedAt, reviewFingerprint: proof.fingerprint }
+  check(
+    !creditedDifferently(dir, origin, provenance),
+    'Revisão alterada sem novo veredito; registre uma nova revisão antes de salvar',
+  )
   checkOutput(dir, true)
   mkdirSync(dir, { recursive: true })
-  save(join(dir, id + '.json'), { id, rule, origin: resolve(ctx.dir) })
+  save(join(dir, id + '.json'), { id, rule: { ...rule, provenance }, origin })
   return { id, expires: rule.expires }
 }
 
-function readProvenance(value: unknown): RuleProvenance | undefined {
+function readProvenance(value: unknown): EvidenceClaim | undefined {
   if (!isRecord(value)) return undefined
-  const { finding, reportHash, reviewedAt } = value
+  const { finding, reportHash, reviewedAt, reviewFingerprint } = value
   if (
     typeof finding !== 'string' ||
     typeof reportHash !== 'string' ||
-    typeof reviewedAt !== 'string'
+    typeof reviewedAt !== 'string' ||
+    (reviewFingerprint !== undefined && typeof reviewFingerprint !== 'string')
   )
     return undefined
-  return { finding, reportHash, reviewedAt }
+  return {
+    finding,
+    reportHash,
+    reviewedAt,
+    ...(reviewFingerprint === undefined ? {} : { reviewFingerprint }),
+  }
 }
 
-function readStoredRule(file: string) {
+function readStoredRule(file: string, name: string) {
   const stored = read(file)
   if (!isRecord(stored) || typeof stored.id !== 'string' || typeof stored.origin !== 'string')
     return undefined
   const { id, origin, rule } = stored
-  if (!isRecord(rule)) return undefined
+  if (!isRecord(rule) || name !== id + '.json') return undefined
+  return parseStoredRule(id, origin, rule)
+}
+
+function parseStoredRule(id: string, origin: string, rule: Record<string, unknown>) {
   const { rule: description, applies, source, version, expires } = rule
   if (
     typeof description !== 'string' ||
@@ -81,7 +114,8 @@ function readStoredRule(file: string) {
   )
     return undefined
   const provenance = readProvenance(rule.provenance)
-  if (!provenance) return undefined
+  if (!provenance || id !== ruleId(provenance.reportHash, provenance.finding, description))
+    return undefined
   return {
     origin,
     rule: { id, rule: description, applies, source, version, expires },
@@ -89,48 +123,60 @@ function readStoredRule(file: string) {
   }
 }
 
-function hasCurrentEvidence(origin: string, { finding, reportHash, reviewedAt }: RuleProvenance) {
-  const decoded = read(join(origin, 'reviews.json'))
-  if (!Array.isArray(decoded)) return false
-  const reviews: readonly unknown[] = decoded
-  const latest = reviews.findLast((record) => {
-    check(record !== null, 'Revisão inválida')
-    return isRecord(record) && record.finding === finding
+type StoredRule = NonNullable<ReturnType<typeof readStoredRule>>
+
+function storedRules(dir: string, limit: number) {
+  if (!existsSync(dir)) return []
+  const names = readdirSync(dir)
+    .filter((name) => entryPattern.test(name))
+    .sort()
+  return names.slice(0, limit).map((name) => {
+    try {
+      return { name, stored: readStoredRule(join(dir, name), name) }
+    } catch {
+      return { name, stored: undefined }
+    }
   })
-  return (
-    isRecord(latest) &&
-    latest.verdict === 'confirmed' &&
-    latest.at === reviewedAt &&
-    latest.reportHash === reportHash &&
-    digest(readFileSync(join(origin, 'report.json'))) === reportHash
+}
+
+/** Detect a review edited in place: the same verdict instant was already credited with other content. */
+function creditedDifferently(dir: string, origin: string, claim: Required<EvidenceClaim>) {
+  return storedRules(dir, Infinity).some(
+    ({ stored }) =>
+      stored?.origin === origin &&
+      stored.provenance.reportHash === claim.reportHash &&
+      stored.provenance.finding === claim.finding &&
+      stored.provenance.reviewedAt === claim.reviewedAt &&
+      stored.provenance.reviewFingerprint !== undefined &&
+      stored.provenance.reviewFingerprint !== claim.reviewFingerprint,
   )
 }
 
-function eligibleRule(file: string, version: string | undefined, query: string) {
-  try {
-    const stored = readStoredRule(file)
-    if (!stored) return undefined
-    const { rule, origin, provenance } = stored
-    if (rule.version !== version || !(Date.parse(rule.expires) > Date.now())) return undefined
-    if (!hasCurrentEvidence(origin, provenance)) return undefined
-    if (![rule.rule, rule.applies].join(' ').toLowerCase().includes(query.toLowerCase()))
-      return undefined
-    return rule
-  } catch {
-    // Missing or revoked evidence is ineligible.
-    return undefined
-  }
+function auditRule({ rule, origin, provenance }: StoredRule, version: string | undefined) {
+  if (rule.version !== version) return 'other-version'
+  if (!(Date.parse(rule.expires) > Date.now())) return 'expired'
+  return verifyEvidence(origin, provenance)
 }
 
-/** Retrieve current rules backed by intact reviewed evidence. */
+function matches(rule: LibraryRule, query: string) {
+  return [rule.rule, rule.applies].join(' ').toLowerCase().includes(query.toLowerCase())
+}
+
+/** Retrieve current rules backed by intact sealed evidence and an unchanged latest review. */
 export function recall(ctx: RunContext, query = ''): LibraryRule[] {
-  const dir = directory(ctx)
   const rules: LibraryRule[] = []
-  if (!existsSync(dir)) return rules
-  for (const file of readdirSync(dir).filter((f) => /^[a-f0-9]{64}\.json$/.test(f))) {
-    const rule = eligibleRule(join(dir, file), ctx.mission.version, query)
-    if (rule) rules.push(rule)
+  for (const { stored } of storedRules(directory(ctx), Infinity)) {
+    if (!stored || !matches(stored.rule, query)) continue
+    if (auditRule(stored, ctx.mission.version) === 'current') rules.push(stored.rule)
     if (rules.length >= 20) break
   }
   return rules
+}
+
+/** Report why each stored rule is, or is not, reusable without crediting unproven evidence. */
+export function auditLibrary(ctx: RunContext, limit = 200): LibraryAudit[] {
+  return storedRules(directory(ctx), limit).map(({ name, stored }) => ({
+    id: name.slice(0, -5),
+    status: stored ? auditRule(stored, ctx.mission.version) : 'invalid',
+  }))
 }
