@@ -20,9 +20,11 @@ function contextCalls(text: string) {
 }
 
 test('automation skills consult the declared local knowledge script with the planning profile', () => {
-  const scripts = (JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8')) as {
-    scripts: Record<string, string>
-  }).scripts
+  const scripts = (
+    JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8')) as {
+      scripts: Record<string, string>
+    }
+  ).scripts
   assert.ok(scripts['knowledge:local'])
   for (const skill of skills) {
     const calls = contextCalls(read(skill, 'SKILL.md'))

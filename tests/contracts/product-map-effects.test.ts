@@ -13,7 +13,7 @@ function skillTools(name: string): string[] {
   return (JSON.parse(readFileSync(file, 'utf8')) as { tools: string[] }).tools
 }
 
-test('product-map declares the plan store and index writes of plan-record and index-rebuild', () => {
+test('product-map declares the plan store and index writes of plan-record, index-rebuild and index-recover', () => {
   const tool = descriptors(repo).find((entry) => entry.id === 'product-map')
   assert.ok(tool, 'product-map descriptor is missing')
   assert.equal(tool.version, 2)
@@ -25,7 +25,7 @@ test('product-map declares the plan store and index writes of plan-record and in
 
 test('skills that call product-map directly list it in their contract', () => {
   const calls = {
-    'qa-planejar': 'product-map',
+    'qa-planejar': 'product-map plan-record',
     'qa-impacto': 'product-map criterion',
     'qa-inteligencia': 'product-map',
   }

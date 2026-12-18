@@ -5,7 +5,8 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const read = (skill: string, file: string) => readFileSync(join(repo, 'skills', skill, file), 'utf8')
+const read = (skill: string, file: string) =>
+  readFileSync(join(repo, 'skills', skill, file), 'utf8')
 const tools = (skill: string): unknown[] => {
   const profile = JSON.parse(read(skill, 'contracts/capabilities.json')) as { tools?: unknown }
   assert.ok(Array.isArray(profile.tools), skill)
@@ -20,7 +21,11 @@ test('skills that consult the product map declare it and treat plans as referenc
     const text = read(skill, 'SKILL.md')
     assert.match(text, /`product-map plans`/, skill)
     assert.ok(tools(skill).includes('product-map'), `${skill} must declare product-map`)
-    assert.match(text, /origem|produtora/, `${skill} must reopen the risk at its source`)
+    assert.match(
+      text.split(/\r?\n/).find((line) => line.includes('product-map plans')) ?? '',
+      /origem|produtora/,
+      `${skill} must reopen the risk at its source`,
+    )
     assert.match(text, /avaliação cega/, `${skill} must keep blind evaluation outside the map`)
   }
 })
@@ -30,8 +35,15 @@ test('only the coordinator records a shared risk and the link neither reserves n
   assert.match(text, /plan-preview/)
   assert.match(text, /plan-record` com autorização explícita de escrita/)
   assert.match(text, /Não reserva a tarefa nem cria pré-requisito/)
-  for (const skill of consumers.filter((name) => name !== 'qa-coordenar')) {
-    assert.doesNotMatch(read(skill, 'SKILL.md'), /plan-record/, skill)
+  for (const skill of [...consumers.filter((name) => name !== 'qa-coordenar'), 'qa-impacto']) {
+    const modes = [...read(skill, 'SKILL.md').matchAll(/product-map\s+([a-z-]+)/g)].map(
+      (match) => match[1],
+    )
+    assert.deepEqual(
+      [...new Set(modes)].sort(),
+      skill === 'qa-impacto' ? ['criterion'] : ['criterion', 'plans'],
+      skill,
+    )
   }
 })
 
