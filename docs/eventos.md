@@ -57,3 +57,5 @@ Um item `{ type: 'shutdown', reason }` registra a interrupção e bloqueia os di
 - A vinculação à fase B vale dentro do mesmo processo. Um relatório serializado e lido de volta não abre um ensaio.
 - A deduplicação usa o `id` e o texto exato de `change`, sem normalizar espaços nem maiúsculas. Ela não reconhece a mesma mudança descrita de outra forma.
 - `triggered` e `externalWrites` são zero por construção. Os testes confirmam com espiões que nenhuma função das entradas é chamada e que o relógio roda uma vez por item.
+
+Cada transição consome o estado anterior. O mesmo relatório pode iniciar outro ensaio independente. Os limites valem por ensaio local, sem autorização para ações reais.

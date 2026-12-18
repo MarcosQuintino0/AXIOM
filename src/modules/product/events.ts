@@ -361,6 +361,8 @@ function append(
     ...patch,
     history: Object.freeze([...state.history, logged]),
   })
+  assertRehearsal(state)
+  rehearsals.delete(state)
   return register(next)
 }
 
@@ -392,9 +394,10 @@ export function submit(
     const entry: Entry = { at, taskId: null, kind: 'shutdown', spent: state.spent, note }
     return append(state, entry, { shutdown: true })
   }
-  const decision = decide(state, policy, read.task, at)
-  const task = parseTask(read.task)
-  const id = taskId(read.task)
+  const snapshot = isRecord(read.task) ? { ...read.task } : null
+  const decision = decide(state, policy, snapshot, at)
+  const task = parseTask(snapshot)
+  const id = taskId(snapshot)
   if (decision !== 'started' || !task) {
     return append(state, { at, taskId: id, kind: decision, spent: state.spent, note: null })
   }

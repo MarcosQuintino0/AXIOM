@@ -431,3 +431,26 @@ test('no callback other than the injected clock runs, once per item', () => {
   assert.deepEqual(reverted.started, ['a'])
   assert.equal(Object.hasOwn(events.recommendations[0] ?? {}, 'run'), false)
 })
+
+test('an old state cannot fork a queue or resume it after shutdown or reversion', () => {
+  const start = rehearsal()
+  const next = submit(start, policy, queued('a'), ticking())
+  assert.throws(() => submit(start, policy, queued('b'), ticking()), TypeError)
+  const stopped = submit(next, policy, { type: 'shutdown', reason: 'pause' }, ticking())
+  assert.throws(() => submit(next, policy, queued('b'), ticking()), TypeError)
+  revertToRecommendations(stopped, ticking())
+  assert.throws(() => submit(stopped, policy, queued('b'), ticking()), TypeError)
+})
+test('the task cost is read once before authorization and accounting', () => {
+  let reads = 0
+  const changing = {
+    ...task('a'),
+    get cost() {
+      reads++
+      return reads === 1 ? 1 : 999
+    },
+  }
+  const result = submit(rehearsal(), policy, { type: 'task', task: changing }, ticking())
+  assert.equal(result.spent, 1)
+  assert.equal(reads, 1)
+})
