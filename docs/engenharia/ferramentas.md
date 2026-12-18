@@ -43,7 +43,7 @@ A base fica em [quality/tools.json](../../quality/tools.json). Cada definição 
 
 O catálogo descreve pontos de entrada reutilizáveis. Funções auxiliares privadas e cada script administrativo do projeto não precisam de um cadastro próprio. A validação estrutural complementa os testes de comportamento. Ela não comprova a correção de uma regra de negócio.
 
-O campo `determinism` distingue resultados reproduzíveis para entradas fixas (`fixed`), dependentes de um estado local preservado (`stateful`) ou sujeitos ao navegador, relógio ou serviços do ambiente (`environment`). Leia `effects` antes de usar uma ferramenta. Por exemplo, consultar evidência registra a chamada em `session-log`. Executar um experimento pode também atualizar a sessão, gerar arquivos e realizar ações autorizadas no laboratório. Uma lista vazia declara ausência de efeitos persistentes para a operação descrita.
+O campo `determinism` distingue resultados reproduzíveis para entradas fixas (`fixed`), dependentes de um estado local preservado (`stateful`) ou sujeitos ao navegador, relógio ou serviços do ambiente (`environment`). Leia `effects` antes de usar uma ferramenta. Por exemplo, consultar evidência registra a chamada em `session-log`. Executar um experimento pode também atualizar a sessão, gerar arquivos e realizar ações autorizadas no laboratório. Em `product-map`, os efeitos reúnem as operações possíveis e não concedem acesso. Consultar `criterion` ou `plans` não autoriza escrita. O efeito `library-write` cobre o registro explícito de plano (`plan-record`) e a manutenção do índice privado (`index-rebuild` e `index-recover`). Uma lista vazia declara ausência de efeitos persistentes para a operação descrita.
 
 ## Como cadastrar uma nova operação
 

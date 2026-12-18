@@ -1,12 +1,12 @@
 {
   "id": "product-map",
   "kind": "qa",
-  "version": 1,
+  "version": 2,
   "capabilities": ["coverage", "evidence", "inventory"],
   "determinism": "stateful",
-  "resources": ["catalog", "sources", "evidence"],
-  "effects": ["artifacts"],
+  "resources": ["catalog", "sources", "evidence", "library"],
+  "effects": ["artifacts", "library-write"],
   "input": "Declared sources or reviewed product criteria, comparisons and runs",
-  "output": "Versioned coverage snapshot with separate frontend and backend views",
+  "output": "Separate frontend and backend coverage, criterion or plan references. Only plan-record, index-rebuild and index-recover persist local library changes.",
   "example": "qa product-map render catalog.json"
 }

@@ -11,7 +11,8 @@
     "usage",
     "replay",
     "close",
-    "handoff"
+    "handoff",
+    "product-map"
   ],
   "limits": [
     "Coordenação distribui responsabilidades e não gera testes permanentes.",
