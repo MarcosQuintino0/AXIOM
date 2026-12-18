@@ -15,11 +15,18 @@ npx tsx scripts/perfis.ts --saida PASTA_VAZIA_FORA_DO_CHECKOUT
 npx tsx scripts/perfis.ts --saida PASTA --perfil uso
 ```
 
-Sem `--perfil`, o comando cria `PASTA/uso` e `PASTA/engenharia`. Cada pacote recebe um `README.md` e um `perfil.json` com os arquivos, os SHA-256, os encaminhamentos removidos e os links desvinculados.
+Sem `--perfil`, o comando cria `PASTA/uso` e `PASTA/engenharia`. Cada pacote recebe um `README.md` e um `perfil.json` com:
+
+- `source`: o commit lido de `.git` sem executar o Git (`null` quando indisponível), o SHA-256 do conjunto de arquivos de origem e a quantidade deles. O resumo da origem também reflete alterações ainda não registradas;
+- `files`: caminho, SHA-256 e tamanho de cada arquivo gerado;
+- `rewrites`: quantas vezes cada reescrita foi aplicada;
+- `unlinked`: os links locais que viraram texto.
 
 ## Regras
 
 - Os arquivos em `skills/` e `docs/` são a única fonte. O gerador só lê os originais.
-- Os pacotes não incluem `AGENTS.md`, `CONTRIBUTING.md` nem as políticas de governança. Nenhuma permissão do autor acompanha os pacotes.
-- O perfil de uso remove o encaminhamento para a manutenção do kit e mantém as regras de Git somente leitura e de autorização explícita.
-- O gerador recusa links locais quebrados, skills sem perfil e saídas dentro do checkout ou com conteúdo.
+- Os pacotes não incluem `AGENTS.md`, `CONTRIBUTING.md`, `docs/governanca`, `docs/seguranca` nem `docs/arquitetura/decisoes`. O perfil de uso também omite `docs/engenharia` e `docs/arquitetura`.
+- Um link para conteúdo excluído vira o rótulo seguido de “(não incluído neste pacote)”.
+- Frases que dependem da política do autor recebem uma versão neutra. No perfil de engenharia, `qa-desenvolver` passa a exigir autorização explícita do usuário para commit, push, integração e limpeza de branches. A referência à manutenção em `qa-evoluir` aponta para `qa-desenvolver`. No perfil de uso, o encaminhamento para a manutenção do kit é removido. Nos dois, a menção à política de segurança diz que essas missões ficam fora do pacote.
+- O gerador recusa o pacote e apaga a saída parcial quando encontra link local quebrado, frase que concede permissão do autor (lista `FORBIDDEN_GRANTS` do script), reescrita obrigatória de `qa-desenvolver` que não se aplicou mais, link em estilo de referência ou HTML, skill sem perfil, saída dentro do checkout (inclusive por junção ou link simbólico) ou saída com conteúdo.
+- As frases de Git somente leitura e de autorização explícita continuam visíveis nos dois pacotes.

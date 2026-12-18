@@ -1,7 +1,7 @@
 /**
- * Gera pacotes portáteis de skills (uso e engenharia) a partir da fonte única em `skills/` e `docs/`.
- * Não altera os originais nem transporta permissões do autor (AGENTS.md e políticas de governança).
- * Uso: npx tsx scripts/perfis.ts --saida PASTA_VAZIA_FORA_DO_CHECKOUT [--perfil uso|engenharia|todos]
+ * Builds portable skill packages (usage and engineering) from the single source in `skills/` and `docs/`.
+ * Never changes the originals and never carries the author's permissions (AGENTS.md, governance, ADRs).
+ * Usage: npx tsx scripts/perfis.ts --saida EMPTY_FOLDER_OUTSIDE_CHECKOUT [--perfil uso|engenharia|todos]
  */
 import { createHash } from 'node:crypto'
 import {
@@ -10,15 +10,19 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export type NomePerfil = 'uso' | 'engenharia'
+import { stagePackage } from './stage-package.js'
 
-export const ENGENHARIA = [
+export type ProfileName = 'uso' | 'engenharia'
+export type Group = ProfileName | 'seguranca'
+
+export const ENGINEERING_SKILLS = [
   'qa-arquitetura',
   'qa-avaliar-skill',
   'qa-desenvolver',
@@ -26,10 +30,14 @@ export const ENGENHARIA = [
   'qa-qualidade',
 ] as const
 
-/** Perfis restritos: nunca entram nos pacotes gerados. */
-export const SEGURANCA = ['qa-seguranca', 'qa-seguranca-codigo', 'qa-seguranca-relatorio'] as const
+/** Restricted skills: never shipped in a generated package. */
+export const RESTRICTED_SKILLS = [
+  'qa-seguranca',
+  'qa-seguranca-codigo',
+  'qa-seguranca-relatorio',
+] as const
 
-export const USO = [
+export const USAGE_SKILLS = [
   'qa-atualizar',
   'qa-automatizar',
   'qa-automatizar-api',
@@ -53,233 +61,437 @@ export const USO = [
   'qa-test-doctor',
 ] as const
 
-/** Documentos que carregam regras do autor ou do processo de manutenção. */
-const DOCS_SO_ENGENHARIA = ['docs/engenharia/', 'docs/governanca/', 'docs/arquitetura/']
-const DOCS_RESTRITOS = ['docs/seguranca/']
+const PROFILE_GROUPS: readonly [Group, readonly string[]][] = [
+  ['uso', USAGE_SKILLS],
+  ['engenharia', ENGINEERING_SKILLS],
+  ['seguranca', RESTRICTED_SKILLS],
+]
 
-/** Encaminhamento repetido para a manutenção do kit; removido apenas no perfil de uso. */
-const ENCAMINHAMENTO_MANUTENCAO =
-  / ?Para desenvolver o próprio QA Intelligence, siga \[a política do projeto\]\((?:\.\.\/)+AGENTS\.md\)\./gu
+/** Documents excluded from every package: author governance, security scope and decision records. */
+const EXCLUDED_DOCS = ['docs/governanca/', 'docs/seguranca/', 'docs/arquitetura/decisoes/']
+/** Documents about maintaining the kit, excluded from the usage package. */
+const ENGINEERING_DOCS = ['docs/engenharia/', 'docs/arquitetura/']
 
+/** Text that grants or points to the author's permissions. A package containing it is rejected. */
+export const FORBIDDEN_GRANTS: readonly RegExp[] = [
+  /sem pedir (?:autoriza|permiss)/iu,
+  /fluxo (?:permitido|autorizado)/iu,
+  /\bintegrar (?:os )?PRs?\b/iu,
+  /autoriza\S* permanente/iu,
+  /npm run (?:entrega|integrar)\b/u,
+]
+
+const UNLINKED_SUFFIX = ' (não incluído neste pacote)'
 const LINK = /(!?)\[([^\]\n]*)\]\(([^)\s]+)((?:\s+"[^"]*")?)\)/gu
+const UNSUPPORTED_LINK = /^ {0,3}\[[^\]\n]+\]:\s*\S|<a\s[^>]*href\s*=/imu
+const EXTERNAL = /^(?:[a-z][a-z0-9+.-]*:|#)/iu
+const AGENTS = String.raw`\]\((?:\.\.\/)+AGENTS\.md\)`
 
-export interface Arquivo {
-  caminho: string
+interface Rewrite {
+  id: string
+  profiles: readonly ProfileName[]
+  pattern: RegExp
+  replacement: (origin: string) => string
+  /** Fails the build when the source drifts and the rewrite no longer applies. */
+  required?: boolean
+}
+
+const BOTH: readonly ProfileName[] = ['uso', 'engenharia']
+const rx = (source: string): RegExp => new RegExp(source, 'gu')
+
+const linkTo = (origin: string, target: string): string => posix(relative(dirname(origin), target))
+
+/** Neutral replacements for sentences that depend on the author's policy. */
+const REWRITES: readonly Rewrite[] = [
+  {
+    id: 'maintenance-pointer-usage',
+    profiles: ['uso'],
+    pattern: rx(
+      String.raw` ?Para desenvolver o próprio QA Intelligence, siga \[a política do projeto${AGENTS}\.`,
+    ),
+    replacement: () => '',
+  },
+  {
+    id: 'maintenance-pointer-engineering',
+    profiles: ['engenharia'],
+    pattern: rx(
+      String.raw`Para desenvolver o próprio QA Intelligence, siga \[a política do projeto${AGENTS}\.`,
+    ),
+    replacement: (origin) =>
+      `Para desenvolver o próprio QA Intelligence, use [qa-desenvolver](${linkTo(origin, 'skills/qa-desenvolver/SKILL.md')}).`,
+  },
+  {
+    id: 'core-pointer-usage',
+    profiles: ['uso'],
+    pattern:
+      /Para desenvolver o núcleo oficial, use\s+\[qa-desenvolver\]\(\.\.\/qa-desenvolver\/SKILL\.md\)\./gu,
+    replacement: () => 'O pacote de uso não altera o núcleo oficial.',
+  },
+  {
+    id: 'security-mission',
+    profiles: BOTH,
+    pattern: rx(
+      String.raw`Uma missão de segurança segue a seção própria da \[política do projeto${AGENTS}\.`,
+    ),
+    replacement: () => 'Missões de segurança ficam fora deste pacote.',
+  },
+  {
+    id: 'subagent-permissions',
+    profiles: BOTH,
+    pattern: rx(String.raw`As \[permissões do projeto${AGENTS} também valem para subagentes\.`),
+    replacement: () => 'As autorizações concedidas pelo usuário também valem para subagentes.',
+  },
+  {
+    id: 'project-permissions-pointer',
+    profiles: BOTH,
+    pattern: rx(String.raw`Consulte \[as permissões do projeto${AGENTS}\. `),
+    replacement: () => '',
+  },
+  {
+    id: 'allowed-flow-exception',
+    profiles: BOTH,
+    pattern: /Fora do fluxo (?:permitido|autorizado)(?: do QA Intelligence)?, cada /gu,
+    replacement: () => 'Cada ',
+  },
+  ...developerRewrites(),
+]
+
+/** Rewrites of `qa-desenvolver`, which in the source carries the author's standing authorization. */
+function developerRewrites(): Rewrite[] {
+  const rule = (id: string, pattern: RegExp, text: string): Rewrite => ({
+    id,
+    profiles: ['engenharia'],
+    pattern,
+    replacement: () => text,
+    required: true,
+  })
+  return [
+    rule(
+      'developer-description',
+      /validar e integrar PRs na develop ou preparar uma candidata do kit\. Publicar exige autorização específica\./gu,
+      'validar mudanças e preparar PRs ou uma candidata do kit. Commit, push, integração e publicação exigem autorização explícita do usuário.',
+    ),
+    rule(
+      'developer-setup',
+      /Para implementação, leia \[AGENTS\.md\]\([^)]*\) e \[branches\]\([^)]*\)\. Confira o remoto de envio, atualize as referências e use `npm run entrega` para localizar branches, alterações e reservas anteriores\./gu,
+      'Para implementação, confirme com o usuário o repositório, a branch e as regras de versionamento do destino. Confira o remoto de envio e localize branches e alterações anteriores.',
+    ),
+    rule(
+      'developer-commit',
+      /Faça commit e push de cada etapa coerente na branch da tarefa sem pedir autorização no QA Intelligence\./gu,
+      'Cada commit ou push exige autorização explícita do usuário para a operação, o repositório e a branch.',
+    ),
+    rule(
+      'developer-merge',
+      /Siga \[a integração\]\([^)]*\) para verificar a revisão exata, sair de rascunho, integrar e confirmar o resultado remoto\./gu,
+      'Integrar um PR exige autorização explícita do usuário. Com ela, verifique a revisão exata e confirme o resultado remoto.',
+    ),
+    rule(
+      'developer-closing',
+      /(?<=## Encerrar a tarefa\r?\n\r?\n)[^\r\n]+/gu,
+      'Informe PR, commit, testes e pendências. Remover worktrees ou branches exige autorização explícita do usuário. Preserve o trabalho de outras sessões.',
+    ),
+  ]
+}
+
+export interface PackagedFile {
+  path: string
   sha256: string
   bytes: number
 }
 
-export interface Manifesto {
-  perfil: NomePerfil
+export interface Manifest {
+  profile: ProfileName
   skills: string[]
-  arquivos: Arquivo[]
-  encaminhamentosRemovidos: number
-  linksDesvinculados: { origem: string; alvo: string }[]
+  source: { revision: string | null; digest: string; files: number }
+  files: PackagedFile[]
+  rewrites: Record<string, number>
+  unlinked: { origin: string; target: string }[]
 }
 
-const posix = (caminho: string): string => caminho.split(sep).join('/')
+const posix = (path: string): string => path.split(sep).join('/')
+const sha256 = (content: string | Buffer): string =>
+  createHash('sha256').update(content).digest('hex')
 
-/** Confere se todas as skills do catálogo têm exatamente um perfil. */
-export function classificar(raiz: string): Record<string, NomePerfil | 'seguranca'> {
-  const catalogo = readdirSync(join(raiz, 'skills'), { withFileTypes: true })
+function decodeTarget(raw: string): string | null {
+  try {
+    return decodeURI(raw)
+  } catch {
+    return null
+  }
+}
+
+/** Checks that every skill in the catalog belongs to exactly one profile group. */
+export function classifySkills(
+  root: string,
+  groups: readonly [Group, readonly string[]][] = PROFILE_GROUPS,
+): Record<string, Group> {
+  const catalog = readdirSync(join(root, 'skills'), { withFileTypes: true })
     .filter(
-      (entrada) =>
-        entrada.isDirectory() && existsSync(join(raiz, 'skills', entrada.name, 'SKILL.md')),
+      (entry) => entry.isDirectory() && existsSync(join(root, 'skills', entry.name, 'SKILL.md')),
     )
-    .map((entrada) => entrada.name)
+    .map((entry) => entry.name)
     .sort()
-  const mapa: Record<string, NomePerfil | 'seguranca'> = {}
-  const grupos: [NomePerfil | 'seguranca', readonly string[]][] = [
-    ['uso', USO],
-    ['engenharia', ENGENHARIA],
-    ['seguranca', SEGURANCA],
-  ]
-  for (const [perfil, nomes] of grupos) {
-    for (const nome of nomes) {
-      if (mapa[nome]) throw new Error(`Skill classificada duas vezes: ${nome}`)
-      mapa[nome] = perfil
+  const map: Record<string, Group> = {}
+  for (const [group, names] of groups) {
+    for (const name of names) {
+      if (map[name]) throw new Error(`Skill classified twice: ${name}`)
+      map[name] = group
     }
   }
-  const orfas = catalogo.filter((nome) => !mapa[nome])
-  const ausentes = Object.keys(mapa).filter((nome) => !catalogo.includes(nome))
-  if (orfas.length || ausentes.length) {
+  const orphans = catalog.filter((name) => !map[name])
+  const missing = Object.keys(map).filter((name) => !catalog.includes(name))
+  if (orphans.length || missing.length) {
     throw new Error(
-      `Catálogo divergente. Sem perfil: ${orfas.join(', ') || '-'}. Ausentes: ${ausentes.join(', ') || '-'}.`,
+      `Catalog mismatch. Without profile: ${orphans.join(', ') || '-'}. Missing: ${missing.join(', ') || '-'}.`,
     )
   }
-  return mapa
+  return map
 }
 
-function permitido(alvo: string, perfil: NomePerfil, skills: readonly string[]): boolean {
-  if (alvo.startsWith('skills/')) return skills.includes(alvo.split('/')[1] ?? '')
-  if (!alvo.startsWith('docs/')) return false
-  if (alvo.startsWith('docs/governanca/')) return false
-  if (DOCS_RESTRITOS.some((prefixo) => alvo.startsWith(prefixo))) return false
-  if (perfil === 'uso' && DOCS_SO_ENGENHARIA.some((prefixo) => alvo.startsWith(prefixo)))
-    return false
-  return true
+function allowed(target: string, profile: ProfileName, skills: readonly string[]): boolean {
+  if (target.startsWith('skills/')) return skills.includes(target.split('/')[1] ?? '')
+  if (!target.startsWith('docs/')) return false
+  if (EXCLUDED_DOCS.some((prefix) => target.startsWith(prefix))) return false
+  return !(profile === 'uso' && ENGINEERING_DOCS.some((prefix) => target.startsWith(prefix)))
 }
 
-function listar(pasta: string): string[] {
-  return readdirSync(pasta, { withFileTypes: true }).flatMap((entrada) => {
-    const caminho = join(pasta, entrada.name)
-    return entrada.isDirectory() ? listar(caminho) : entrada.isFile() ? [caminho] : []
+function listFiles(folder: string): string[] {
+  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(folder, entry.name)
+    return entry.isDirectory() ? listFiles(path) : entry.isFile() ? [path] : []
   })
 }
 
-function validarSaida(raiz: string, saida: string): void {
-  const relativo = relative(resolve(raiz), resolve(saida))
-  if (
-    !relativo ||
-    (relativo !== '..' && !relativo.startsWith('..' + sep) && !isAbsolute(relativo))
-  ) {
-    throw new Error('A saída deve ficar fora do checkout.')
-  }
-  if (existsSync(saida) && readdirSync(saida).length)
-    throw new Error('A saída deve ser uma pasta vazia.')
+/** Resolves junctions and symbolic links of the nearest existing ancestor. */
+function realPath(path: string): string {
+  const absolute = resolve(path)
+  if (existsSync(absolute)) return realpathSync.native(absolute)
+  const parent = dirname(absolute)
+  return parent === absolute ? absolute : join(realPath(parent), basename(absolute))
 }
 
-function prepararLinks(raiz: string, manifesto: Manifesto, fila: string[]) {
-  const { perfil, skills } = manifesto
-  const vistos = new Set(fila)
+function validateOutput(root: string, output: string): void {
+  const rel = relative(realPath(root), realPath(output))
+  if (!rel || (rel !== '..' && !rel.startsWith('..' + sep) && !isAbsolute(rel))) {
+    throw new Error('Output must be outside the checkout.')
+  }
+  if (existsSync(output) && readdirSync(output).length)
+    throw new Error('Output must be an empty folder.')
+}
 
-  return (origem: string, texto: string): string => {
-    let resultado = texto
-    if (perfil === 'uso') {
-      resultado = resultado.replace(
-        /Para desenvolver o núcleo oficial, use\s+\[qa-desenvolver\]\(\.\.\/qa-desenvolver\/SKILL\.md\)\./gu,
-        () => {
-          manifesto.encaminhamentosRemovidos += 1
-          return 'O pacote de uso não altera o núcleo oficial.'
-        },
+/** Reads the checked-out commit from `.git` files, without running Git. */
+export function readRevision(root: string): string | null {
+  try {
+    let gitDir = join(root, '.git')
+    if (statSync(gitDir).isFile())
+      gitDir = resolve(
+        root,
+        readFileSync(gitDir, 'utf8')
+          .replace(/^gitdir:\s*/u, '')
+          .trim(),
       )
-      resultado = resultado.replace(ENCAMINHAMENTO_MANUTENCAO, () => {
-        manifesto.encaminhamentosRemovidos += 1
-        return ''
+    const commonFile = join(gitDir, 'commondir')
+    const common = existsSync(commonFile)
+      ? resolve(gitDir, readFileSync(commonFile, 'utf8').trim())
+      : gitDir
+    const head = readFileSync(join(gitDir, 'HEAD'), 'utf8').trim()
+    const ref = /^ref:\s*(\S+)$/u.exec(head)?.[1]
+    if (!ref) return /^[0-9a-f]{40,64}$/u.test(head) ? head : null
+    for (const dir of [gitDir, common]) {
+      if (existsSync(join(dir, ref))) return readFileSync(join(dir, ref), 'utf8').trim()
+    }
+    const packed = readFileSync(join(common, 'packed-refs'), 'utf8').split(/\r?\n/u)
+    return packed.find((line) => line.endsWith(` ${ref}`))?.split(' ')[0] ?? null
+  } catch {
+    return null
+  }
+}
+
+function applyRewrites(origin: string, text: string, manifest: Manifest): string {
+  let result = text
+  for (const rule of REWRITES) {
+    if (!rule.profiles.includes(manifest.profile)) continue
+    result = result.replace(rule.pattern, () => {
+      manifest.rewrites[rule.id] = (manifest.rewrites[rule.id] ?? 0) + 1
+      return rule.replacement(origin)
+    })
+  }
+  return result
+}
+
+function createLinkRewriter(root: string, manifest: Manifest, queue: string[]) {
+  const seen = new Set(queue)
+  return (origin: string, text: string): string => {
+    if (UNSUPPORTED_LINK.test(text))
+      throw new Error(`Unsupported link syntax (reference or HTML) in ${origin}`)
+    return applyRewrites(origin, text, manifest).replace(
+      LINK,
+      (whole: string, ...groups: string[]) => {
+        const [, label = '', destination = ''] = groups
+        if (EXTERNAL.test(destination)) return whole
+        const decoded = decodeTarget(destination.split('#')[0] ?? '')
+        const target =
+          decoded === null
+            ? destination
+            : posix(relative(root, resolve(root, dirname(origin), decoded)))
+        const absolute = join(root, target)
+        const valid =
+          decoded !== null &&
+          !target.startsWith('..') &&
+          existsSync(absolute) &&
+          statSync(absolute).isFile() &&
+          allowed(target, manifest.profile, manifest.skills)
+        if (!valid) {
+          manifest.unlinked.push({ origin, target })
+          return label + UNLINKED_SUFFIX
+        }
+        if (!seen.has(target)) {
+          seen.add(target)
+          queue.push(target)
+        }
+        return whole
+      },
+    )
+  }
+}
+
+/** Rejects a package whose text still grants or points to the author's permissions. */
+export function findGrants(folder: string): string[] {
+  return listFiles(folder).flatMap((file) => {
+    const text = readFileSync(file, 'utf8')
+    return FORBIDDEN_GRANTS.filter((pattern) => pattern.test(text)).map(
+      (pattern) => `${posix(relative(folder, file))}: ${pattern.source}`,
+    )
+  })
+}
+
+function copySources(root: string, manifest: Manifest, output: string): string[] {
+  const queue = manifest.skills.flatMap((name) =>
+    listFiles(join(root, 'skills', name)).map((file) => posix(relative(root, file))),
+  )
+  const rewrite = createLinkRewriter(root, manifest, queue)
+  const sources: string[] = []
+  for (let index = 0; index < queue.length; index += 1) {
+    const path = queue[index] as string
+    const content = readFileSync(join(root, path))
+    sources.push(`${path}\0${sha256(content)}`)
+    const destination = join(output, path)
+    mkdirSync(dirname(destination), { recursive: true })
+    if (path.endsWith('.md')) writeFileSync(destination, rewrite(path, content.toString('utf8')))
+    else copyFileSync(join(root, path), destination)
+  }
+  return sources.sort()
+}
+
+function checkPackage(output: string, manifest: Manifest): void {
+  const problems = [
+    ...verifyLinks(output).map((item) => `broken link ${item}`),
+    ...findGrants(output).map((item) => `author permission ${item}`),
+    ...REWRITES.filter(
+      (rule) =>
+        rule.required && rule.profiles.includes(manifest.profile) && !manifest.rewrites[rule.id],
+    ).map((rule) => `required rewrite not applied: ${rule.id}`),
+  ]
+  if (problems.length)
+    throw new Error(`Profile ${manifest.profile} rejected: ${problems.join('; ')}`)
+}
+
+/** Generates one profile in `output`, following local links from the profile skills. */
+export function generateProfile(root: string, profile: ProfileName, output: string): Manifest {
+  classifySkills(root)
+  validateOutput(root, output)
+  return stagePackage(output, (stage) => {
+    const manifest: Manifest = {
+      profile,
+      skills: [...(profile === 'uso' ? USAGE_SKILLS : ENGINEERING_SKILLS)],
+      source: { revision: readRevision(root), digest: '', files: 0 },
+      files: [],
+      rewrites: {},
+      unlinked: [],
+    }
+    const sources = copySources(root, manifest, stage)
+    manifest.source.digest = sha256(sources.join('\n'))
+    manifest.source.files = sources.length
+    writeFileSync(join(stage, 'README.md'), readme(profile, manifest.skills))
+    checkPackage(stage, manifest)
+    for (const file of listFiles(stage).sort()) {
+      const content = readFileSync(file)
+      manifest.files.push({
+        path: posix(relative(stage, file)),
+        sha256: sha256(content),
+        bytes: content.length,
       })
     }
-    return resultado.replace(LINK, (completo: string, ...grupos: string[]) => {
-      const [, rotulo = '', destino = ''] = grupos
-      if (/^(?:[a-z][a-z0-9+.-]*:|#)/iu.test(destino)) return completo
-      const [caminho = ''] = destino.split('#')
-      const alvo = posix(relative(raiz, resolve(raiz, dirname(origem), decodeURI(caminho))))
-      const absoluto = join(raiz, alvo)
-      const valido =
-        !alvo.startsWith('..') &&
-        existsSync(absoluto) &&
-        statSync(absoluto).isFile() &&
-        permitido(alvo, perfil, skills)
-      if (valido) {
-        if (!vistos.has(alvo)) {
-          vistos.add(alvo)
-          fila.push(alvo)
-        }
-        return completo
-      }
-      manifesto.linksDesvinculados.push({ origem, alvo })
-      return rotulo
-    })
-  }
+    writeFileSync(join(stage, 'perfil.json'), JSON.stringify(manifest, null, 2) + '\n')
+    return manifest
+  })
 }
 
-/** Gera um perfil em `saida`, seguindo os links locais a partir das skills do perfil. */
-export function gerarPerfil(raiz: string, perfil: NomePerfil, saida: string): Manifesto {
-  classificar(raiz)
-  validarSaida(raiz, saida)
-  const skills = perfil === 'uso' ? USO : ENGENHARIA
-  const manifesto: Manifesto = {
-    perfil,
-    skills: [...skills],
-    arquivos: [],
-    encaminhamentosRemovidos: 0,
-    linksDesvinculados: [],
-  }
-  const fila = skills.flatMap((nome) =>
-    listar(join(raiz, 'skills', nome)).map((arquivo) => posix(relative(raiz, arquivo))),
-  )
-  const reescrever = prepararLinks(raiz, manifesto, fila)
-  for (let indice = 0; indice < fila.length; indice += 1) {
-    const caminho = fila[indice] as string
-    const destino = join(saida, caminho)
-    mkdirSync(dirname(destino), { recursive: true })
-    if (caminho.endsWith('.md'))
-      writeFileSync(destino, reescrever(caminho, readFileSync(join(raiz, caminho), 'utf8')))
-    else copyFileSync(join(raiz, caminho), destino)
-  }
-
-  writeFileSync(join(saida, 'README.md'), leiame(perfil, skills))
-  for (const arquivo of listar(saida).sort()) {
-    const conteudo = readFileSync(arquivo)
-    manifesto.arquivos.push({
-      caminho: posix(relative(saida, arquivo)),
-      sha256: createHash('sha256').update(conteudo).digest('hex'),
-      bytes: conteudo.length,
-    })
-  }
-  const quebrados = verificarLinks(saida)
-  if (quebrados.length)
-    throw new Error(`Links quebrados no perfil ${perfil}: ${quebrados.join(', ')}`)
-  writeFileSync(join(saida, 'perfil.json'), JSON.stringify(manifesto, null, 2) + '\n')
-  return manifesto
-}
-
-function leiame(perfil: NomePerfil, skills: readonly string[]): string {
-  const finalidade =
-    perfil === 'uso'
-      ? 'Skills operacionais de QA funcional.'
+function readme(profile: ProfileName, skills: readonly string[]): string {
+  const purpose =
+    profile === 'uso'
+      ? 'Skills operacionais de QA funcional. Este pacote não altera o QA Intelligence.'
       : 'Skills para desenvolver e avaliar o próprio kit. As regras de integração do repositório de origem não acompanham o pacote.'
   return [
-    `# Perfil ${perfil}`,
+    `# Perfil ${profile}`,
     '',
-    finalidade,
+    purpose,
     '',
-    'Os produtos investigados e o Git permanecem somente leitura. Cada commit, push ou alteração fora da área de QA exige autorização explícita do usuário para a operação, o repositório e a branch. Este pacote não concede permissões.',
+    'Os produtos investigados e o Git permanecem somente leitura. Cada commit, push, integração ou alteração fora da área de QA exige autorização explícita do usuário para a operação, o repositório e a branch. Este pacote não concede permissões. Missões de segurança ficam fora dele.',
     '',
-    ...skills.map((nome) => `- [${nome}](skills/${nome}/SKILL.md)`),
+    ...skills.map((name) => `- [${name}](skills/${name}/SKILL.md)`),
     '',
   ].join('\n')
 }
 
-/** Lista os links locais que não resolvem dentro do pacote. */
-export function verificarLinks(pasta: string): string[] {
-  const quebrados: string[] = []
-  for (const arquivo of listar(pasta).filter((caminho) => caminho.endsWith('.md'))) {
-    for (const [, , , destino] of readFileSync(arquivo, 'utf8').matchAll(LINK)) {
-      if (!destino || /^(?:[a-z][a-z0-9+.-]*:|#)/iu.test(destino)) continue
-      const alvo = resolve(dirname(arquivo), decodeURI(destino.split('#')[0] ?? ''))
-      const relativo = relative(pasta, alvo)
-      if (relativo.startsWith('..') || isAbsolute(relativo) || !existsSync(alvo)) {
-        quebrados.push(`${posix(relative(pasta, arquivo))} -> ${destino}`)
+/** Lists local links that do not resolve inside the package. */
+export function verifyLinks(folder: string): string[] {
+  const broken: string[] = []
+  for (const file of listFiles(folder).filter((path) => path.endsWith('.md'))) {
+    for (const [, , , destination] of readFileSync(file, 'utf8').matchAll(LINK)) {
+      if (!destination || EXTERNAL.test(destination)) continue
+      const decoded = decodeTarget(destination.split('#')[0] ?? '')
+      const target = decoded === null ? null : resolve(dirname(file), decoded)
+      const rel = target === null ? '..' : relative(folder, target)
+      if (target === null || rel.startsWith('..') || isAbsolute(rel) || !existsSync(target)) {
+        broken.push(`${posix(relative(folder, file))} -> ${destination}`)
       }
     }
   }
-  return quebrados
+  return broken
 }
 
-function principal(argumentos: string[]): void {
-  const valor = (nome: string): string | undefined => {
-    const posicao = argumentos.indexOf(nome)
-    return posicao >= 0 ? argumentos[posicao + 1] : undefined
+function main(args: string[]): void {
+  const value = (name: string): string | undefined => {
+    const position = args.indexOf(name)
+    return position >= 0 ? args[position + 1] : undefined
   }
-  const saida = valor('--saida')
-  const escolha = valor('--perfil') ?? 'todos'
-  if (!saida || !['uso', 'engenharia', 'todos'].includes(escolha)) {
-    throw new Error('Uso: tsx scripts/perfis.ts --saida PASTA [--perfil uso|engenharia|todos]')
+  const output = value('--saida')
+  const choice = value('--perfil') ?? 'todos'
+  if (!output || !['uso', 'engenharia', 'todos'].includes(choice)) {
+    throw new Error('Usage: tsx scripts/perfis.ts --saida FOLDER [--perfil uso|engenharia|todos]')
   }
-  const raiz = fileURLToPath(new URL('..', import.meta.url))
-  const perfis: NomePerfil[] = escolha === 'todos' ? ['uso', 'engenharia'] : [escolha as NomePerfil]
-  validarSaida(raiz, saida)
-  for (const perfil of perfis) {
-    const destino = perfis.length > 1 ? join(saida, perfil) : saida
-    const manifesto = gerarPerfil(raiz, perfil, destino)
-    console.log(
-      `${perfil}: ${manifesto.skills.length} skills, ${manifesto.arquivos.length} arquivos, ` +
-        `${manifesto.encaminhamentosRemovidos} encaminhamentos removidos, ` +
-        `${manifesto.linksDesvinculados.length} links desvinculados -> ${destino}`,
-    )
-  }
+  const root = fileURLToPath(new URL('..', import.meta.url))
+  const profiles: ProfileName[] =
+    choice === 'todos' ? ['uso', 'engenharia'] : [choice as ProfileName]
+  validateOutput(root, output)
+  stagePackage(output, (stage) => {
+    for (const profile of profiles) {
+      const destination = profiles.length > 1 ? join(output, profile) : output
+      const manifest = generateProfile(
+        root,
+        profile,
+        profiles.length > 1 ? join(stage, profile) : stage,
+      )
+      console.log(
+        `${profile}: ${manifest.skills.length} skills, ${manifest.files.length} files, ` +
+          `source ${manifest.source.revision ?? 'unknown'}, ${manifest.unlinked.length} unlinked -> ${destination}`,
+      )
+    }
+  })
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  principal(process.argv.slice(2))
+  main(process.argv.slice(2))
 }
