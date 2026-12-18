@@ -50,6 +50,42 @@ export function knowledgeHistory(root: string, scope: KnowledgeScope): Knowledge
   )
 }
 
+type ParsedBatch = ReturnType<typeof parseBatch>
+
+function apply(store: ProductStore, grant: KnowledgeScope, changes: ParsedBatch) {
+  revoke(store, changes.revoked)
+  const edited = [
+    ...changes.items.map((item) => item.source),
+    ...changes.removed,
+    ...changes.unavailable,
+  ]
+  if (!edited.length) return current(store, grant)
+  check(
+    edited.every((source) => !store.revoked.has(source)),
+    'Revoked source cannot be restored by synchronization',
+  )
+  const prior = latest(store, grant.version)
+  const next = refresh(grant, prior, changes)
+  verifyDecisions(changes.items, { grant, prior, next, revoked: store.revoked })
+  const saved = commitSnapshot(store, next, prior)
+  return authorizedView(grant, saved, store.revoked)
+}
+
+function expectRevision(
+  store: ProductStore,
+  grant: KnowledgeScope,
+  changes: ParsedBatch,
+  expected: number,
+) {
+  const prior = latest(store, grant.version)
+  const manual = manualSources(prior?.items ?? [])
+  check(
+    changes.items.every((item) => !manual.has(item.source)),
+    'Cannot replace a manual source',
+  )
+  check((prior?.revision ?? 0) === expected, 'Knowledge revision changed. Preview again.')
+}
+
 /** Refresh complete sources or record explicit status transitions under a single product lock. */
 export function ingestKnowledge(
   root: string,
@@ -60,35 +96,28 @@ export function ingestKnowledge(
   const grant = parseScope(scope)
   const changes = parseBatch(grant, batch)
   const view = withStore(root, grant, true, (store) => {
-    if (expectedRevision !== undefined) {
-      const prior = latest(store, grant.version)
-      const manual = manualSources(prior?.items ?? [])
-      check(
-        changes.items.every((item) => !manual.has(item.source)),
-        'Cannot replace a manual source',
-      )
-      check(
-        (prior?.revision ?? 0) === expectedRevision,
-        'Knowledge revision changed. Preview again.',
-      )
-    }
-    revoke(store, changes.revoked)
-    const edited = [
-      ...changes.items.map((item) => item.source),
-      ...changes.removed,
-      ...changes.unavailable,
-    ]
-    if (!edited.length) return current(store, grant)
-    check(
-      edited.every((source) => !store.revoked.has(source)),
-      'Revoked source cannot be restored by synchronization',
-    )
-    const prior = latest(store, grant.version)
-    const next = refresh(grant, prior, changes)
-    verifyDecisions(changes.items, { grant, prior, next, revoked: store.revoked })
-    const saved = commitSnapshot(store, next, prior)
-    return authorizedView(grant, saved, store.revoked)
+    if (expectedRevision !== undefined) expectRevision(store, grant, changes, expectedRevision)
+    return apply(store, grant, changes)
   })
   check(view, 'Unable to open the product store')
   return view
+}
+
+/**
+ * Read the current view and write the batch planned from it in one write transaction,
+ * so a concurrent writer cannot land between the read and the write.
+ */
+export function amendKnowledge(
+  root: string,
+  scope: KnowledgeScope,
+  plan: (before: KnowledgeView) => KnowledgeBatch,
+): { before: KnowledgeView; view: KnowledgeView } {
+  const grant = parseScope(scope)
+  const result = withStore(root, grant, true, (store) => {
+    const before = current(store, grant)
+    const view = apply(store, grant, parseBatch(grant, plan(before)))
+    return { before, view }
+  })
+  check(result, 'Unable to open the product store')
+  return result
 }

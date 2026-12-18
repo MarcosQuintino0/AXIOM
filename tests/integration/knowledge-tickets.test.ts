@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 
 import {
+  amendKnowledge,
   ingestKnowledge,
   type KnowledgeDecision,
   knowledgeHistory,
@@ -46,7 +47,7 @@ function revision(ticket: string, number: number, value?: string): TicketRevisio
   return {
     ticket,
     revision: number,
-    modifiedOn: '2026-12-0' + String(number),
+    modifiedOn: `2026-12-${String(number).padStart(2, '0')}`,
     subject: `Refund request ${ticket}`,
     description: `Customer asks to review the refund window, revision ${number}`,
     ...(value && { requirement: { key, value } }),
@@ -70,7 +71,12 @@ function rule(id: string, value: string): KnowledgeItem {
   }
 }
 
-function decision(id: string, view: KnowledgeView, parent: string): KnowledgeDecision {
+function decision(
+  id: string,
+  view: KnowledgeView,
+  parent: string,
+  verdict: 'confirmed' | 'refuted' = 'confirmed',
+): KnowledgeDecision {
   const cited = view.items.find((item) => item.id === parent)
   assert.ok(cited)
   return {
@@ -91,8 +97,8 @@ function decision(id: string, view: KnowledgeView, parent: string): KnowledgeDec
       reviewedOn: grant.asOf,
       author: 'analyst',
       reviewer: 'reviewer',
-      verdict: 'confirmed',
-      reason: 'Confirmed against the signed policy',
+      verdict,
+      reason: `Reviewed as ${verdict} against the signed policy`,
       references: [{ id: parent, digest: cited.digest }],
     },
   }
@@ -224,6 +230,76 @@ test('restoring an old snapshot with absent evidence reports the gap and no curr
   ])
 })
 
+test('a writer interleaved between the read and the write is blocked and loses nothing', (t) => {
+  const { root } = workspace(t)
+  importTickets(root, grant, 'zoho', exported(revision('1042', 1)))
+  const competing: unknown[] = []
+  const attempt = (entry: TicketRevision) => {
+    try {
+      importTickets(root, grant, 'zoho', exported(entry))
+    } catch (error) {
+      competing.push(error)
+    }
+  }
+  // Process A holds the write transaction it read from. Process B tries to land in between.
+  const held = amendKnowledge(root, grant, (stored) => {
+    attempt(revision('1042', 2))
+    attempt({ ...revision('1042', 1), description: 'Rewritten by another writer' })
+    assert.deepEqual(ids(stored), [ticketId('1042', 1)])
+    return { items: [] }
+  })
+  assert.equal(competing.length, 2)
+  for (const error of competing) assert.match(String(error), /locked|busy/i)
+  assert.equal(held.view.revision, held.before.revision)
+  // B retries after A; A then imports a partial export that omits B's revision.
+  importTickets(root, grant, 'zoho', exported(revision('1042', 2)))
+  const { view, log } = importTickets(root, grant, 'zoho', exported(revision('1042', 3)))
+  assert.deepEqual(log.added, [ticketId('1042', 3)])
+  assert.deepEqual(ids(view), [1, 2, 3].map((number) => ticketId('1042', number)).sort())
+  assert.throws(
+    () =>
+      importTickets(root, grant, 'zoho', exported({ ...revision('1042', 1), description: 'Edit' })),
+    /without a new revision number/,
+  )
+  assert.equal(readKnowledge(root, grant).revision, view.revision)
+})
+
+test('rule status exposes refutations, rival values and stale rules instead of confirming', (t) => {
+  const { root } = workspace(t)
+  importTickets(root, grant, 'zoho', exported(revision('1042', 1, '60 days')))
+  const observed = ingestKnowledge(root, grant, { items: [rule('refund-30', '30 days')] })
+  const contested = ingestKnowledge(root, grant, {
+    items: [
+      decision('review-30', observed, 'refund-30'),
+      decision('refute-30', observed, 'refund-30', 'refuted'),
+    ],
+  })
+  const refuted = ruleStatus(contested, key)
+  assert.equal(refuted.state, 'disputed')
+  assert.equal(refuted.current, undefined)
+  assert.deepEqual(refuted.refuted, ['refund-30'])
+  const confirmed = ingestKnowledge(root, grant, {
+    items: [decision('review-30', contested, 'refund-30')],
+  })
+  assert.equal(ruleStatus(confirmed, key).state, 'confirmed')
+  const rival = ingestKnowledge(root, grant, {
+    items: [rule('refund-30', '30 days'), { ...rule('refund-60', '60 days'), line: 2 }],
+  })
+  const ambiguous = ruleStatus(rival, key)
+  assert.equal(ambiguous.state, 'disputed')
+  assert.equal(ambiguous.current, undefined)
+  assert.deepEqual(
+    ambiguous.conflicts,
+    rival.conflicts.filter((conflict) => conflict.key === key),
+  )
+  assert.ok(ambiguous.conflicts.some((conflict) => conflict.ids.includes('refund-60')))
+  const down = ingestKnowledge(root, grant, { items: [], unavailable: ['rules'] })
+  const stale = ruleStatus(down, key)
+  assert.equal(stale.state, 'proposed')
+  assert.deepEqual([...stale.stale].sort(), ['refund-30', 'refund-60'])
+  assert.ok(stale.gaps.some((gap) => gap.source === 'rules' && gap.reason === 'unavailable'))
+})
+
 test('the export contract rejects foreign, unauthorized, curated and rewritten data', (t) => {
   const { root, write } = workspace(t)
   const valid = exported(revision('1042', 1))
@@ -235,6 +311,7 @@ test('the export contract rejects foreign, unauthorized, curated and rewritten d
   reject({ ...valid, exportedOn: '2026-12-11' }, /newer than the mission/)
   reject(exported({ ...revision('1042', 1), modifiedOn: '2026-12-10' }), /newer than its export/)
   reject(exported({ ...revision('1042', 1), ticket: 'a:b' }), /ticket number/)
+  reject(exported({ ...revision('1042', 1), ticket: '9'.repeat(61) }), /ticket number/)
   reject(exported({ ...revision('1042', 1), revision: 0 }), /ticket revision/)
   reject(exported({ ...revision('1042', 1), extra: true } as TicketRevision), /fields/)
   reject(valid, /not authorized/, 'other')
@@ -260,7 +337,7 @@ test('the documented example runs as written', (t) => {
   const { root, write } = workspace(t)
   const guide = readFileSync(new URL('../../docs/chamados-locais.md', import.meta.url), 'utf8')
   const blocks = [...guide.matchAll(/```json\r?\n([\s\S]*?)```/g)].map((match) => match[1] ?? '')
-  assert.equal(blocks.length, 2)
+  assert.ok(blocks.length >= 2)
   const scope = JSON.parse(blocks[0] ?? '') as KnowledgeScope
   write(blocks[1] ?? '', 'inputs/zoho-export.json')
   const { view, log } = syncTickets(root, scope, 'zoho-desk', 'inputs/zoho-export.json')

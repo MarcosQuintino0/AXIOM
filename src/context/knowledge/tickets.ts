@@ -1,5 +1,5 @@
 import { requireThat as check } from '../../core/shared/assertions.js'
-import { ingestKnowledge, readKnowledge } from './index.js'
+import { amendKnowledge } from './index.js'
 import { fingerprint } from './merge.js'
 import { readLocal } from './paths.js'
 import type {
@@ -7,6 +7,7 @@ import type {
   KnowledgeGap,
   KnowledgeItem,
   KnowledgeRecord,
+  KnowledgeReview,
   KnowledgeScope,
   KnowledgeView,
 } from './types.js'
@@ -45,13 +46,18 @@ interface TicketSyncLog {
 
 interface RuleStatus {
   key: string
-  state: 'confirmed' | 'observed' | 'proposed' | 'absent'
+  state: 'confirmed' | 'disputed' | 'observed' | 'proposed' | 'absent'
   current?: { id: string; source: string }
   rules: string[]
+  refuted: string[]
+  stale: string[]
   proposals: string[]
+  conflicts: KnowledgeConflict[]
   gaps: KnowledgeGap[]
 }
 
+/** Keeps `zoho:<ticket>:r<revision>` within the 100-character knowledge identity. */
+const maxTicketLength = 60
 const unavailableCodes = new Set(['ENOENT', 'EACCES', 'EBUSY', 'EPERM', 'ETIMEDOUT'])
 
 /** Stable ID per ticket revision, so a repeated export never adds a second entry. */
@@ -75,7 +81,10 @@ function parseRevision(value: unknown, exportedOn: string): TicketRevision {
     'requirement',
   ])
   const { ticket, revision } = raw
-  check(identifier(ticket) && !ticket.includes(':'), 'Invalid ticket number')
+  check(
+    identifier(ticket) && !ticket.includes(':') && ticket.length <= maxTicketLength,
+    'Invalid ticket number',
+  )
   check(
     typeof revision === 'number' && Number.isSafeInteger(revision) && revision >= 1,
     'Invalid ticket revision',
@@ -185,18 +194,22 @@ function requireSource(grant: KnowledgeScope, source: string) {
   check(identifier(source) && grant.sources.includes(source), 'Ticket source is not authorized')
 }
 
-/** Add every revision once and preserve earlier revisions omitted by a partial export. */
+/**
+ * Add every revision once and preserve earlier revisions omitted by a partial export.
+ * The prior revisions are read inside the same write transaction that stores the result.
+ */
 export function importTickets(root: string, scope: KnowledgeScope, source: string, value: unknown) {
   const grant = parseScope(scope)
   requireSource(grant, source)
   const exported = parseTicketExport(grant, value)
-  const before = readKnowledge(root, grant)
-  const prior = priorTickets(before, source)
   const incoming = exported.tickets.map((entry) => toItem(source, grant.version, entry))
-  const merged = accumulate(prior, incoming)
-  const known = new Set(prior.map((item) => item.id))
-  const added = [...new Set(incoming.map((item) => item.id))].filter((id) => !known.has(id))
-  const view = ingestKnowledge(root, grant, { items: [...merged.values()] })
+  let added: string[] = []
+  const { before, view } = amendKnowledge(root, grant, (stored) => {
+    const prior = priorTickets(stored, source)
+    const known = new Set(prior.map((item) => item.id))
+    added = [...new Set(incoming.map((item) => item.id))].filter((id) => !known.has(id))
+    return { items: [...accumulate(prior, incoming).values()] }
+  })
   const log = logEntry(source, before, view, { received: incoming.length, added })
   return { view, log }
 }
@@ -205,9 +218,10 @@ export function importTickets(root: string, scope: KnowledgeScope, source: strin
 export function markTicketsUnavailable(root: string, scope: KnowledgeScope, source: string) {
   const grant = parseScope(scope)
   requireSource(grant, source)
-  const before = readKnowledge(root, grant)
-  priorTickets(before, source)
-  const view = ingestKnowledge(root, grant, { items: [], unavailable: [source] })
+  const { before, view } = amendKnowledge(root, grant, (stored) => {
+    priorTickets(stored, source)
+    return { items: [], unavailable: [source] }
+  })
   const log: TicketSyncLog = {
     ...logEntry(source, before, view, { received: 0, added: [] }),
     status: 'unavailable',
@@ -232,32 +246,53 @@ export function syncTickets(root: string, scope: KnowledgeScope, source: string,
   return importTickets(root, scope, source, value)
 }
 
-function confirmedBy(view: KnowledgeView, id: string) {
+function reviewedAs(view: KnowledgeView, id: string, verdict: KnowledgeReview['verdict']) {
   return view.items.some(
     (item) =>
       item.kind === 'decision' &&
       !item.stale &&
-      item.review?.verdict === 'confirmed' &&
+      item.review?.verdict === verdict &&
       item.derivedFrom?.includes(id),
   )
 }
 
-/** Separate confirmed rules, unreviewed rules and ticket proposals for one claim key. */
+/** Any refutation, or rival rule values next to a confirmation, leaves no current rule. */
+function stateOf(
+  rules: KnowledgeRecord[],
+  refuted: string[],
+  confirmed: KnowledgeRecord[],
+): RuleStatus['state'] {
+  const values = new Set(rules.map((item) => item.claim?.value))
+  if (refuted.length || (confirmed.length && values.size > 1)) return 'disputed'
+  if (confirmed.length) return 'confirmed'
+  return rules.length ? 'observed' : 'absent'
+}
+
+/**
+ * Separate confirmed, disputed and unreviewed rules from ticket proposals for one claim key.
+ * Stale rules and the key's conflicts are returned explicitly, never folded into the state.
+ */
 export function ruleStatus(view: KnowledgeView, key: string): RuleStatus {
-  const claims = view.items.filter((item) => item.claim?.key === key && !item.stale)
-  const rules = claims.filter((item) => item.kind === 'rule')
-  const proposals = claims.filter((item) => item.kind === 'ticket').map((item) => item.id)
-  const confirmed = rules.find((item) => confirmedBy(view, item.id))
-  let state: RuleStatus['state'] = 'absent'
-  if (confirmed) state = 'confirmed'
-  else if (rules.length) state = 'observed'
-  else if (proposals.length) state = 'proposed'
+  const claims = view.items.filter((item) => item.claim?.key === key)
+  const fresh = claims.filter((item) => !item.stale)
+  const rules = fresh.filter((item) => item.kind === 'rule')
+  const proposals = fresh.filter((item) => item.kind === 'ticket').map((item) => item.id)
+  const refuted = rules
+    .filter((item) => reviewedAs(view, item.id, 'refuted'))
+    .map((item) => item.id)
+  const confirmed = rules.filter((item) => reviewedAs(view, item.id, 'confirmed'))
+  const ruled = stateOf(rules, refuted, confirmed)
+  const state = ruled === 'absent' && proposals.length ? 'proposed' : ruled
+  const current = state === 'confirmed' ? confirmed[0] : undefined
   return {
     key,
     state,
-    ...(confirmed && { current: { id: confirmed.id, source: confirmed.source } }),
+    ...(current && { current: { id: current.id, source: current.source } }),
     rules: rules.map((item) => item.id),
+    refuted,
+    stale: claims.filter((item) => item.stale && item.kind === 'rule').map((item) => item.id),
     proposals,
+    conflicts: view.conflicts.filter((conflict) => conflict.key === key),
     gaps: view.gaps,
   }
 }
