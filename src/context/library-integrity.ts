@@ -81,10 +81,10 @@ function sealedFinding(root: string, reportHash: string, finding: string) {
 }
 
 /** Compare a cited run's plan and result bytes with the digests sealed in the report. */
-function verifyRun(root: string, runs: unknown, id: unknown) {
-  if (typeof id !== 'string' || !runPattern.test(id) || !Array.isArray(runs)) fail('unavailable')
-  const run: unknown = runs.find((item: unknown) => isRecord(item) && item.id === id)
-  if (!isRecord(run)) fail('unavailable')
+function verifyRun(root: string, runs: Map<string, Record<string, unknown>>, id: unknown) {
+  if (typeof id !== 'string' || !runPattern.test(id)) fail('unavailable')
+  const run = runs.get(id)
+  if (!run) fail('unavailable')
   const { planHash, resultHash } = run
   if (
     typeof planHash !== 'string' ||
@@ -125,13 +125,25 @@ function reviewFingerprint(record: Record<string, unknown>): string {
   return digest('qa-library-review-v1\n' + canonical(record))
 }
 
+function verifyReferences(root: string, entry: Record<string, unknown>, rows: unknown) {
+  const runs = new Map<string, Record<string, unknown>>()
+  if (Array.isArray(rows))
+    for (const row of rows) {
+      if (!isRecord(row) || typeof row.id !== 'string' || runs.has(row.id)) fail('unavailable')
+      runs.set(row.id, row)
+    }
+  const replay = typeof entry.replay === 'string' ? runs.get(entry.replay) : undefined
+  if (replay?.replayOf !== undefined && replay.replayOf !== entry.run) fail('altered')
+  const cited = [entry.steps, entry.observed, entry.source].join(' ').match(/\bE\d+\b/g) ?? []
+  const references = new Set([entry.run, entry.replay, ...cited.filter((id) => runs.has(id))])
+  for (const id of references) if (id !== undefined) verifyRun(root, runs, id)
+}
+
 /** Verify the sealed finding, its run and replay, and return the latest confirming review. */
 function confirmedReview(origin: string, finding: string, reportHash: string) {
   const root = originRoot(origin)
   const { entry, runs } = sealedFinding(root, reportHash, finding)
-  const cited = [entry.steps, entry.observed, entry.source].join(' ').match(/\bE\d+\b/g) ?? []
-  const references = new Set([entry.run, entry.replay, ...cited])
-  for (const id of references) if (id !== undefined) verifyRun(root, runs, id)
+  verifyReferences(root, entry, runs)
   const latest = latestReview(root, finding)
   if (
     latest?.verdict !== 'confirmed' ||

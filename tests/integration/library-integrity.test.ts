@@ -79,7 +79,7 @@ function sealRun(ctx: RunContext, id: string, marker: string) {
 }
 
 /** A closed synthetic session whose finding cites a run and its replay. */
-async function session(t: TestContext) {
+async function session(t: TestContext, replayOf = 'E1') {
   const parent = await mkdtemp(join(await realpath(tmpdir()), 'qa-library-integrity-'))
   const configured = process.env.QA_MEMORY_DIR
   process.env.QA_MEMORY_DIR = join(parent, 'library')
@@ -95,7 +95,7 @@ async function session(t: TestContext) {
     const runs = [
       sealRun(ctx, 'E3', 'synthetic-preparation'),
       sealRun(ctx, 'E1', 'synthetic-plan-marker'),
-      { ...sealRun(ctx, 'E2', 'synthetic-replay-marker'), replayOf: 'E1' },
+      { ...sealRun(ctx, 'E2', 'synthetic-replay-marker'), replayOf },
     ]
     const file = join(ctx.dir, 'report.json')
     save(file, {
@@ -108,6 +108,7 @@ async function session(t: TestContext) {
           id: 'F1',
           title: 'Synthetic finding title',
           steps: 'Prepare with E3 and open the synthetic total',
+          observed: 'Product message E404',
           impact: 'Synthetic impact',
           run: 'E1',
           replay: 'E2',
@@ -357,4 +358,24 @@ test('graph stops crediting a rule whose replay result changed', async (t) => {
   await append(join(s.dir, 'E2', 'result.json'))
   const altered = present(await graph())
   assert.ok(altered.nodes.every(({ kind }) => kind !== 'rule'))
+})
+
+test('rejects a replay explicitly linked to a different original', async (t) => {
+  const s = await session(t, 'E3')
+  await s.call((ctx) => review(ctx, decision))
+  await assert.rejects(
+    s.call((ctx) => remember(ctx, rule)),
+    /Evidência do achado alterada/,
+  )
+})
+
+test('missing or malformed review history prevents reuse even when the report is intact', async (t) => {
+  const s = await session(t)
+  await s.call((ctx) => review(ctx, decision))
+  const { id } = await s.call((ctx) => remember(ctx, rule))
+  const path = join(s.dir, 'reviews.json')
+  await rm(path)
+  assert.deepEqual(await s.audit(), [{ id, status: 'unavailable' }])
+  await writeFile(path, '[null]')
+  assert.deepEqual(await s.audit(), [{ id, status: 'unavailable' }])
 })
