@@ -454,3 +454,20 @@ test('the task cost is read once before authorization and accounting', () => {
   assert.equal(result.spent, 1)
   assert.equal(reads, 1)
 })
+
+test('the first start binds the budget and mission for the rest of the rehearsal', () => {
+  const state = submit(rehearsal(), policy, queued('first'), ticking())
+  const next = submit(state, { ...policy, budget: 100 }, queued('second'), ticking())
+  assert.equal(next.history.at(-1)?.kind, 'invalid-policy')
+  assert.equal(next.spent, 1)
+})
+test('an unreadable task cannot discard previous queue entries', () => {
+  const bad = {
+    get type() {
+      throw new Error('malformed')
+    },
+  }
+  const state = runQueue(policy, [queued('first'), bad, queued('last')], ticking(), rehearsal())
+  assert.deepEqual(state.started, ['first', 'last'])
+  assert.equal(state.history[1]?.kind, 'invalid-task')
+})

@@ -105,6 +105,7 @@ interface LogEntry {
 }
 
 interface RehearsalState {
+  grantKey?: string
   mode: 'rehearsal' | 'recommend'
   shutdown: boolean
   spent: number
@@ -340,7 +341,8 @@ export function decide(
   if (state.shutdown) return 'shut-down'
   if (policy === undefined || policy === null) return 'no-policy'
   const grant = parsePolicy(policy)
-  if (!grant) return 'invalid-policy'
+  if (!grant || (state.grantKey && state.grantKey !== JSON.stringify(grant)))
+    return 'invalid-policy'
   if (!instant(at)) return 'clock-invalid'
   const parsed = parseTask(task)
   if (!parsed) return 'invalid-task'
@@ -388,6 +390,24 @@ export function submit(
 ): RehearsalState {
   assertRehearsal(state)
   const at = readClock(clock, state.history)
+  try {
+    return applyItem(state, isRecord(policy) ? { ...policy } : policy, item, at)
+  } catch {
+    return append(state, {
+      at,
+      taskId: null,
+      kind: 'invalid-task',
+      spent: state.spent,
+      note: 'unreadable',
+    })
+  }
+}
+function applyItem(
+  state: RehearsalState,
+  policy: unknown,
+  item: unknown,
+  at: number | null,
+): RehearsalState {
   const read = readItem(item)
   if (read.shutdown) {
     const note = text(read.reason, maxReason) ? read.reason : 'unspecified'
@@ -404,7 +424,7 @@ export function submit(
   const spent = (units(state.spent) + units(task.cost)) / unit
   const started = Object.freeze([...state.started, task.id])
   const entry: Entry = { at, taskId: task.id, kind: 'started', spent, note: null }
-  return append(state, entry, { spent, started })
+  return append(state, entry, { spent, started, grantKey: JSON.stringify(parsePolicy(policy)) })
 }
 
 /** Simulate a whole queue in order on a rehearsal opened from a phase B report. */

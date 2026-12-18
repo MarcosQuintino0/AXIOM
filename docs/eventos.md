@@ -59,3 +59,5 @@ Um item `{ type: 'shutdown', reason }` registra a interrupção e bloqueia os di
 - `triggered` e `externalWrites` são zero por construção. Os testes confirmam com espiões que nenhuma função das entradas é chamada e que o relógio roda uma vez por item.
 
 Cada transição consome o estado anterior. O mesmo relatório pode iniciar outro ensaio independente. Os limites valem por ensaio local, sem autorização para ações reais.
+
+O primeiro início fixa a política durante o ensaio. Cada tarefa tem um ID distinto e uma recomendação pode justificar mais de uma tarefa. Custos são arredondados ao milionésimo. Use entradas JSON simples.
