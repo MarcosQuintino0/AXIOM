@@ -102,7 +102,10 @@ function closurePending(facts: SessionFacts, phase: MissionPhase): Pending[] {
     if (facts.report !== 'sealed') add('report-missing', 'none')
     if (facts.receipt === false) add('receipt-missing', 'none')
   }
-  if (facts.knowledge === 'unavailable' || (facts.state?.closed && facts.receipt === null))
+  if (
+    facts.state &&
+    (facts.knowledge === 'unavailable' || (facts.state.closed && facts.receipt === null))
+  )
     add('knowledge-unavailable', 'none')
   return pending
 }
@@ -144,7 +147,7 @@ function reportStatus(dir: string, state: RunState): SessionFacts['report'] {
   try {
     const file = join(dir, 'report.json')
     const stat = lstatSync(file, { throwIfNoEntry: false })
-    if (!stat?.isFile()) return 'missing'
+    if (!stat?.isFile() || stat.size > 8 * 1024 * 1024 || stat.nlink !== 1) return 'missing'
     return digest(readFileSync(file)) === state.reportHash ? 'sealed' : 'mismatch'
   } catch {
     return 'missing'

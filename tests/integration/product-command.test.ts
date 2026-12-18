@@ -365,6 +365,10 @@ test('an unavailable collection is an explicit pending item, never a lost report
   assert.equal(recorded.session.report?.sealed, true)
   assert.deepEqual(recorded.session.pending, [])
   writeFileSync(join(home, 'catalog.json'), '{')
+  assert.deepEqual(await main(session('empty'), ['product', 'retome a missão']), {
+    status: 'clarify',
+    reason: 'no-session',
+  })
   const again = await main<Resume>(root, ['product', 'retome a missão'])
   assert.equal(again.knowledge.status, 'unavailable')
   assert.ok(existsSync(again.session.report?.path ?? ''))
@@ -471,7 +475,10 @@ test('resume finds the matching receipt outside the twenty newest observations',
     const later = session('later-' + i)
     await main(later, ['close', join(later, 'report-input.json')])
   }
+  const current = await main<Brief>(session('latest'), ['product', 'procure bugs'])
+  assert.equal(current.observations.length, 20)
   const resumed = await main<Resume>(first, ['product', 'retome a missão'])
+  assert.ok(!current.observations.some((entry) => entry.session === resumed.session.session))
   assert.equal(resumed.session.phase, 'recorded')
   assert.deepEqual(resumed.session.pending, [])
 })

@@ -58,3 +58,7 @@ test('a vague request needs clarification', () => {
   assert.equal(routeRequest('olhe esse chamado').clarify, true)
   assert.equal(routeRequest('o chamado fala em analisar o requisito').clarify, true)
 })
+
+test('analysis-only capabilities cannot prepare execution', () => {
+  assert.equal(describePlan(['qa-planejar'], true).mode, 'analysis')
+})

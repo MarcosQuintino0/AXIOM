@@ -106,3 +106,5 @@ Ao terminar uma investigação, feche a sessão conforme o manual da skill. Não
 Informe o resultado de `productReceipt`. Os valores `recorded` e `existing` confirmam o registro. `disabled` indica que a escrita não foi habilitada ou que a validação impediu o registro. Em `unavailable`, preserve o relatório e confira a configuração. Não repita o fechamento. Sem perfil aplicável não há recibo. Para desativar a entrada, remova a variável do processo do agente.
 
 O recibo desativado no perfil de leitura não indica indisponibilidade. Um estado ilegível ou orçamento impossível de calcular gera `session-unreadable`. Uma trava existente indica espera. A recuperação da trava cabe ao próximo comando de sessão. O recibo confirma registro, sem substituir revisão independente.
+
+A retomada só descreve o estado e encaminha as intenções. Para calcular impacto, faça um novo pedido de impacto separado.

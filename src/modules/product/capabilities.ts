@@ -110,13 +110,15 @@ export function capabilityOf(skill: string): Capability | undefined {
  * Runnable steps keep `run-lab-tests` out of `operations` in analysis mode.
  */
 export function describePlan(skills: readonly string[], execute: boolean) {
-  const mode: 'analysis' | 'execution' = execute ? 'execution' : 'analysis'
+  const runnable =
+    execute && skills.some((skill) => capabilityOf(skill)?.operations.includes('run-lab-tests'))
+  const mode: 'analysis' | 'execution' = runnable ? 'execution' : 'analysis'
   return {
     mode,
     steps: skills.map((skill) => {
       const capability = capabilityOf(skill)
       if (!capability) return { skill, declared: false }
-      const operations = execute
+      const operations = runnable
         ? capability.operations
         : capability.operations.filter((operation) => operation !== 'run-lab-tests')
       return { ...capability, operations, declared: true }
