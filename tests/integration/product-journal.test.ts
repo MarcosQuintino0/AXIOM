@@ -138,3 +138,17 @@ test('refuses a linked journal area', (t) => {
   assert.equal(recordMission(product, ctx).status, 'disabled')
   assert.deepEqual(readdirSync(outside), [])
 })
+
+test('scan limit keeps the newest receipt even with many older files', (t) => {
+  const { ctx, product, home } = setup(t)
+  recordMission(product, ctx)
+  const dir = join(home, '.qa', 'journal')
+  const scope = readdirSync(dir)[0]?.slice(0, 64) ?? ''
+  for (let i = 0; i < 1001; i++) {
+    writeFileSync(
+      join(dir, scope + '-20250101000000000-' + String(i).padStart(64, '0') + '.json'),
+      '{}',
+    )
+  }
+  assert.equal(recentMissions(product)[0]?.session, ctx.state.id)
+})

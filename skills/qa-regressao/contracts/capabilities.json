@@ -3,6 +3,7 @@
   "category": "Validação",
   "purpose": "Selecionar e executar regressões validadas com controles adjacentes, registrando omissões e falhas de preparo.",
   "tools": [
+    "product",
     "suite",
     "impact"
   ],

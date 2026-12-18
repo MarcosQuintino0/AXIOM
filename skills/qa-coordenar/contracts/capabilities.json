@@ -3,6 +3,7 @@
   "category": "Gestão",
   "purpose": "Dividir riscos entre especialistas, respeitar dependências e consolidar evidências dentro do orçamento.",
   "tools": [
+    "product",
     "orient",
     "plan",
     "pulse",

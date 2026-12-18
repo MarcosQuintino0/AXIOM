@@ -16,10 +16,10 @@ const maxProfiles = 1000
 
 function absolute(value: unknown) {
   check(
-    typeof value === 'string' && isAbsolute(value) && resolve(value) === value,
+    typeof value === 'string' && isAbsolute(value) && resolve(value) === value.replaceAll('/', sep),
     'Expected a normalized absolute path',
   )
-  return value
+  return resolve(value)
 }
 
 function parseProfile(value: unknown): ProductProfile {
@@ -114,7 +114,7 @@ function readMission({ workspace, delivery }: ProductProfile) {
   )
   check(
     (mission.project ?? delivery.product) === delivery.product &&
-      (mission.version ?? delivery.version) === delivery.version,
+      mission.version === delivery.version,
     'Mission project or version mismatch',
   )
   return mission

@@ -1,0 +1,94 @@
+# Entrada por produto
+
+Uma pasta de QA identifica o produto. A missão define o que pode ser consultado e testado. O agente lê as instruções deste projeto e chama `product` uma vez com a intenção do operador. Em outro cliente, carregue a seção de [QA](../AGENTS.md#finalidade-e-escopo) nas instruções do agente. Uma conversa sem acesso à pasta ou a essas instruções não ativa o fluxo.
+
+## Configuração inicial
+
+Depois de `npm ci` e `npm run build` no kit, mantenha um arquivo privado fora dos repositórios e das missões. Exemplo de `C:\QA-privado\registry.json` no Windows, com dados fictícios.
+
+```json
+{
+  "schema": 1,
+  "products": [
+    {
+      "id": "retail",
+      "workspace": "C:\\QA-missoes\\retail",
+      "access": "record",
+      "integrations": [],
+      "delivery": {
+        "organization": "south",
+        "product": "billing",
+        "version": "2",
+        "environment": "lab",
+        "profile": "web",
+        "components": { "api": "r2" }
+      }
+    }
+  ]
+}
+```
+
+Defina `$env:QA_PRODUCT_REGISTRY = 'C:\QA-privado\registry.json'` no processo que inicia o agente. Use caminhos absolutos normalizados, pastas sem sobreposição e um identificador único por perfil. Restrinja a escrita do registro ao operador. Os identificadores em `integrations` são informativos. Não inclua credenciais.
+
+Em `C:\QA-privado\products\retail\scope.json` declare o recorte de consulta.
+
+```json
+{
+  "organization": "south",
+  "product": "billing",
+  "version": "2",
+  "asOf": "2026-07-01",
+  "sources": ["manual"],
+  "blind": false
+}
+```
+
+Para disponibilizar conhecimento à próxima missão, prepare o [catálogo e a coleção](engenharia/onboarding.md) nessa mesma pasta com as fontes aprovadas. Sem `catalog.json` a resposta indica `not-configured`. Guarde uma cópia modelo da missão com os caminhos usuais de `repositories`, `sources` e `documents` na área privada. Reutilize os caminhos permitidos ao preparar cada missão. O perfil não concede acesso implícito a outros arquivos.
+
+## Cada pedido
+
+Use uma pasta de missão no workspace ou em `missions/ID`. Exemplo mínimo de `missions/primeira/mission.json` para uma aplicação de teste local já autorizada. Só informe a autorização quando ela existir. Atualize entrega, versão e fontes quando mudarem.
+
+```json
+{
+  "url": "http://127.0.0.1:3311",
+  "mode": "ticket",
+  "prompt": "Verificar o prazo das devoluções",
+  "authorized": true,
+  "blind": false,
+  "environment": "lab",
+  "project": "billing",
+  "version": "2",
+  "mapDelivery": {
+    "organization": "south",
+    "product": "billing",
+    "version": "2",
+    "environment": "lab",
+    "profile": "web",
+    "components": { "api": "r2" }
+  },
+  "documents": ["manual.md"],
+  "ticket": { "title": "Prazo das devoluções" }
+}
+```
+
+Coloque `manual.md` na pasta da missão. Para avaliar um merge, declare em `repositories` o caminho permitido e as referências locais `base` e `head`. Nenhum monitoramento, fetch ou pull é iniciado. Revisões indisponíveis deixam lacunas.
+
+```powershell
+node src/cli.mjs --root 'C:\QA-missoes\retail\missions\primeira' product 'avalie esse merge e veja os impactos dele no sistema'
+```
+
+| Pedido do operador | Etapas preparadas |
+| --- | --- |
+| Avalie esse merge e veja os impactos dele no sistema | qa-impacto |
+| Olhe esse chamado e monte um plano de testes e veja quais impactos tem no sistema e procure bugs | qa-impacto → qa-planejar → qa-investigar |
+
+Envie apenas a intenção como argumento literal, sem interpolar conteúdo do chamado em comandos. A seleção reconhece expressões em português e também contempla comparação, reteste, regressão, automação e revisão. Se retornar `clarify`, resolva a dúvida de pedido, intenção ou pasta. Se o perfil for ambíguo, a missão for cega ou a autorização ou a entrega divergirem, interrompa o fluxo por produto.
+
+Em `prepared`, o agente confere a sequência com o pedido, abre cada `manual` de `workflow` uma vez e repassa referências, versão, riscos e lacunas. Consulte `knowledge`, `local`, `observations` e, quando houver, `impact`. Confira os itens omitidos na análise completa. Uma hipótese exige verificação. A CLI prepara o trabalho e retorna `executionStarted: false`. Prossiga com testes somente se o operador pediu e a missão permite. `executionRequested` é uma indicação de intenção. Mantenha o produto em leitura e use apenas o ambiente de teste autorizado.
+
+## Fechamento e continuidade
+
+Ao terminar uma investigação, feche a sessão conforme o manual da skill. Não abra nem feche sessões só para registrar planos. O comando `close` verifica o relatório selado. Com `record`, salva em `.qa/journal` da pasta privada um recibo com identificadores, datas, resumos criptográficos e contagens. Com `read`, apenas consulta o histórico. A próxima preparação mostra até 20 recibos recentes da mesma entrega e fontes, examinando até mil candidatos. Eles ajudam a localizar sessões anteriores. Novas regras e textos de achados exigem revisão antes de entrar na coleção.
+
+Informe o resultado de `productReceipt`. Os valores `recorded` e `existing` confirmam o registro. `disabled` indica que a escrita não foi habilitada ou que a validação impediu o registro. Em `unavailable`, preserve o relatório e confira a configuração. Não repita o fechamento. Sem perfil aplicável não há recibo. Para desativar a entrada, remova a variável do processo do agente.

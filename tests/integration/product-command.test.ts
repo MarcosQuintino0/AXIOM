@@ -185,3 +185,26 @@ test('read-only close never creates a product journal', async (t) => {
   assert.equal(result.productReceipt.status, 'disabled')
   assert.equal(existsSync(join(home, '.qa', 'journal')), false)
 })
+
+test('a registry failure after close preserves the sealed report', async (t) => {
+  const { session } = setup(t)
+  const root = session('invalid')
+  writeFileSync(process.env.QA_PRODUCT_REGISTRY ?? '', '{}')
+  const result = await main<{ productReceipt: unknown }>(root, [
+    'close',
+    join(root, 'report-input.json'),
+  ])
+  assert.deepEqual(result.productReceipt, { status: 'unavailable', reportClosed: true })
+  assert.ok(existsSync(join(root, '.qa', 'report.json')))
+})
+
+test('ordinary sessions close without a product registry', async (t) => {
+  const { session } = setup(t)
+  const root = session('ordinary')
+  delete process.env.QA_PRODUCT_REGISTRY
+  const result = await main<{ productReceipt?: unknown }>(root, [
+    'close',
+    join(root, 'report-input.json'),
+  ])
+  assert.equal(result.productReceipt, undefined)
+})

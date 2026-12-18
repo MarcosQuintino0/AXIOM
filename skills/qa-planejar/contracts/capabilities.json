@@ -3,6 +3,7 @@
   "category": "Investigação",
   "purpose": "Organizar uma matriz de casos por risco com controles, fronteiras e resultados verificáveis.",
   "tools": [
+    "product",
     "mission",
     "impact",
     "plan",

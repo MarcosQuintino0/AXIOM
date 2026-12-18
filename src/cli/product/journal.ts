@@ -45,7 +45,7 @@ interface Sealed {
 
 const hashPattern = /^[a-f0-9]{64}$/
 const sessionPattern = /^[\w-]{1,80}$/
-const entryPattern = /^[a-f0-9]{64}\.json$/
+const entryPattern = /^[a-f0-9]{64}-[0-9]{14,20}-[a-f0-9]{64}\.json$/
 const instantPattern = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/
 const maxReport = 8 * 1024 * 1024
 const maxEntry = 16 * 1024
@@ -81,8 +81,14 @@ function scopeKey({ profile, scope }: ResolvedProduct): string {
   )
 }
 
-function entryId(scope: string, session: string, reportHash: string): string {
-  return digest(canonical([scope, session, reportHash]))
+function entryId(
+  scope: string,
+  session: string,
+  reportHash: string,
+  closed: string,
+  counts: MissionCounts,
+): string {
+  return digest(canonical([scope, session, reportHash, closed, counts]))
 }
 
 function inside(base: string, target: string): boolean {
@@ -217,19 +223,23 @@ function validEntry(value: unknown, scope: string, id: string): value is Journal
     typeof value.reportHash === 'string' &&
     sessionPattern.test(value.session) &&
     hashPattern.test(value.reportHash) &&
-    id === entryId(scope, value.session, value.reportHash) &&
     instant(value.closed) &&
     instant(value.recordedAt) &&
-    validCounts(value.counts)
+    validCounts(value.counts) &&
+    id === entryId(scope, value.session, value.reportHash, value.closed, value.counts)
   )
 }
 
-function readEntry(dir: string, id: string, scope: string): MissionSummary | null {
-  const bytes = regularFile(join(dir, id + '.json'), maxEntry)
+function filename(scope: string, closed: string, id: string) {
+  return scope + '-' + closed.replace(/[^0-9]/g, '') + '-' + id + '.json'
+}
+function readEntry(dir: string, name: string, scope: string): MissionSummary | null {
+  const id = name.slice(-69, -5)
+  const bytes = regularFile(join(dir, name), maxEntry)
   if (!bytes) return null
   try {
     const value: unknown = JSON.parse(bytes.toString('utf8'))
-    if (!validEntry(value, scope, id)) return null
+    if (!validEntry(value, scope, id) || filename(scope, value.closed, id) !== name) return null
     const { session, reportHash, closed, recordedAt, counts } = value
     return {
       id,
@@ -261,8 +271,9 @@ export function recordMission(product: ResolvedProduct, ctx: RunContext): Journa
   const dir = journalDir(product.home, true)
   if (!dir) return disabled
   const scope = scopeKey(product)
-  const id = entryId(scope, ctx.state.id, seal.reportHash)
-  if (readEntry(dir, id, scope)) return { status: 'existing' }
+  const id = entryId(scope, ctx.state.id, seal.reportHash, seal.closed, seal.counts)
+  const name = filename(scope, seal.closed, id)
+  if (readEntry(dir, name, scope)) return { status: 'existing' }
   const entry: JournalEntry = {
     schema: 1,
     id,
@@ -274,7 +285,7 @@ export function recordMission(product: ResolvedProduct, ctx: RunContext): Journa
     recordedAt: now(),
     counts: seal.counts,
   }
-  writeArtifact(join(dir, id + '.json'), JSON.stringify(entry, null, 2) + '\n')
+  writeArtifact(join(dir, name), JSON.stringify(entry, null, 2) + '\n')
   return { status: 'recorded' }
 }
 
@@ -284,9 +295,17 @@ export function recentMissions(product: ResolvedProduct): MissionSummary[] {
   if (!dir) return []
   const scope = scopeKey(product)
   const summaries: MissionSummary[] = []
-  const names = readdirSync(dir).filter((name) => entryPattern.test(name))
+  let names: string[]
+  try {
+    names = readdirSync(dir)
+      .filter((name) => name.startsWith(scope + '-') && entryPattern.test(name))
+      .sort()
+      .reverse()
+  } catch {
+    return []
+  }
   for (const name of names.slice(0, maxScan)) {
-    const summary = readEntry(dir, name.slice(0, 64), scope)
+    const summary = readEntry(dir, name, scope)
     if (summary) summaries.push(summary)
   }
   return summaries

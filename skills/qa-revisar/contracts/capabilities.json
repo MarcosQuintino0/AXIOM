@@ -3,6 +3,7 @@
   "category": "Validação",
   "purpose": "Avaliar um achado em contexto independente com regra, reprodução e controle alternativo.",
   "tools": [
+    "product",
     "handoff",
     "review"
   ],

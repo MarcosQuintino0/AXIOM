@@ -3,6 +3,7 @@
   "category": "Validação",
   "purpose": "Repetir a asserção de um chamado confirmado em versão candidata com preparação equivalente.",
   "tools": [
+    "product",
     "bug",
     "retest"
   ],

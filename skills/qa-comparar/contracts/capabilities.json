@@ -3,6 +3,7 @@
   "category": "Validação",
   "purpose": "Comparar versões locais sob as mesmas condições e classificar as diferenças por requisito.",
   "tools": [
+    "product",
     "mission",
     "compare",
     "evidence",

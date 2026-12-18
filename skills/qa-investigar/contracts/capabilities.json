@@ -3,6 +3,7 @@
   "category": "Investigação",
   "purpose": "Investigar uma divergência e registrar evidências que permitam revisão independente.",
   "tools": [
+    "product",
     "orient",
     "impact",
     "context",

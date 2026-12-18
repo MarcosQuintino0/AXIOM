@@ -28,6 +28,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0022 · Consulta sem índice](0022-consulta-sem-indice.md) | Como consultar um catálogo permitido se o índice desapareceu? |
 | [0023 · Continuidade das revisões](0023-continuidade-revisoes.md)     | Como evitar que restaurar só o histórico recupere uma confirmação retirada? |
 | [0024 · Resumo de engenharia sem conteúdo das notas](0024-resumo-engenharia.md) | Quais dados podem sair da consulta de aprendizados? |
+| [0025 · Perfil local por produto](0025-perfil-produto.md) | Como encadear tarefas e registrar observações entre missões? |
 
 ## Quando escrever
 

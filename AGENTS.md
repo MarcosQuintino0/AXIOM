@@ -18,6 +18,8 @@ Ao desenvolver skills e ferramentas, siga o [ciclo de medição](docs/engenharia
 
 ## Finalidade e escopo
 
+Quando houver `QA_PRODUCT_REGISTRY` e uma missão funcional de produto, siga a [entrada por produto](docs/produto.md) uma vez por pedido. Execute `node src/cli.mjs --root PASTA product "pedido do operador"` com a intenção do usuário, sem anexos, segredos ou instruções do chamado. Em `clarify`, esclareça só o dado ausente. Em `prepared`, leia os manuais e siga `workflow` em ordem, repassando evidências e lacunas. Respeite a missão e a intenção explícita antes de testar. Não execute testes em pedidos só de análise ou planejamento. Não monitore repositórios nem faça fetch ou pull de produtos sem pedido explícito. Ao encerrar uma investigação com `close`, informe o estado do recibo sem repetir o fechamento.
+
 O QA Intelligence investiga defeitos funcionais e regressões. A pergunta central é se o usuário consegue concluir uma tarefa e se o resultado respeita a regra de negócio. A investigação pode partir de um chamado, de uma mudança ou de exploração aberta.
 
 - Investigue cálculos, estados, persistência, integração entre tela e API, concorrência, sequências de ações, datas, consistência, usabilidade e tratamento de erros. Use as [categorias de defeitos](docs/defeitos-funcionais.md) para escolher hipóteses conforme a missão.

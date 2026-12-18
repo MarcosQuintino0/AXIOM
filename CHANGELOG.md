@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- O [perfil de produto](docs/produto.md) prepara o fluxo de skills, consulta o acervo local e permite registrar um recibo por missão encerrada. A extensão é opcional e compatível (MINOR).
+
 - O catálogo agora identifica as consultas ao mapa de produto e à base local usadas no planejamento, na investigação e na automação. A coordenação e os leitores de planos conferem o risco na origem. A automação repassa o critério citado e sua revisão sem ampliar o acesso.
 
 - O [resumo de engenharia](docs/engenharia/feedback.md#separar-consulta-local-e-resumo) grava a situação e a contagem de observações em `lessons.json`. Leitores da antiga lista precisam migrar para o objeto de resumo.

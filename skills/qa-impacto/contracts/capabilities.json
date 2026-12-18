@@ -3,6 +3,7 @@
   "category": "Investigação",
   "purpose": "Rastrear mudanças Git até fluxos e consumidores afetados com referência verificável.",
   "tools": [
+    "product",
     "mission",
     "impact",
     "context",
