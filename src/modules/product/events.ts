@@ -23,7 +23,7 @@ interface ProductEvent extends ProductScope {
 }
 
 /** Advice only; `execution` is always `none`. */
-export interface Recommendation {
+interface Recommendation {
   eventId: string
   origin: EventKind
   change: string
@@ -141,14 +141,18 @@ function sameScope(left: ProductScope, right: ProductScope): boolean {
   return left.product === right.product && left.version === right.version
 }
 
+function isKind(kind: string): kind is EventKind {
+  return kinds.includes(kind)
+}
+
 function parseEvent(value: unknown): ProductEvent | null {
   if (!isRecord(value) || !validScope(value)) return null
   const { id, kind, sequence, change, reason, cost } = value
-  if (!text(id) || typeof kind !== 'string' || !kinds.includes(kind)) return null
+  if (!text(id) || typeof kind !== 'string' || !isKind(kind)) return null
   if (!instant(sequence) || !text(change) || !text(reason, maxReason) || !amount(cost)) return null
   return {
     id,
-    kind: kind as EventKind,
+    kind,
     product: value.product,
     version: value.version,
     sequence,
@@ -191,7 +195,7 @@ export function recommendEvents(events: unknown, scope: unknown): Recommendation
   const seen: Seen = { ids: new Set(), changes: new Set(), last: -1 }
   const recommendations: Recommendation[] = []
   const excluded: ExcludedEvent[] = []
-  for (const raw of events as unknown[]) {
+  for (const raw of events) {
     const event = parseEvent(raw)
     const reason = classify(event, scope, seen)
     if (reason || !event) {
@@ -263,7 +267,7 @@ function gate(state: RehearsalState, policy: unknown, at: number | null): Decisi
   if (state.mode === 'recommend') return 'recommend-only'
   if (state.shutdown) return 'shut-down'
   if (policy === undefined || policy === null) return 'no-policy'
-  if (!parsePolicy(policy)) return 'invalid-policy'
+
   if (at === null) return 'clock-invalid'
   return null
 }
@@ -294,16 +298,23 @@ export function decide(
   if (blocked) return blocked
   const parsed = parseTask(task)
   if (!parsed) return 'invalid-task'
-  return authorize(state, parsePolicy(policy) as AutonomyPolicy, parsed, at as number)
+  const grant = parsePolicy(policy)
+  if (!grant) return 'invalid-policy'
+  if (at === null) return 'clock-invalid'
+  return authorize(state, grant, parsed, at)
 }
 
-function append(state: RehearsalState, entry: Omit<LogEntry, 'index'>, patch = {}) {
+function append(
+  state: RehearsalState,
+  entry: Omit<LogEntry, 'index'>,
+  patch: Partial<RehearsalState> = {},
+): RehearsalState {
   const logged = Object.freeze({ ...entry, index: state.history.length })
   return Object.freeze({
     ...state,
     ...patch,
     history: Object.freeze([...state.history, logged]),
-  }) as RehearsalState
+  })
 }
 
 function taskId(task: unknown): string | null {
@@ -323,12 +334,13 @@ export function submit(
     const entry = { at, taskId: null, kind: 'shutdown' as const, spent: state.spent, note }
     return append(state, entry, { shutdown: true })
   }
-  const decision = decide(state, policy, item.task, at)
+  const task = parseTask(item.task)
+  const decision = decide(state, policy, task, at)
   const id = taskId(item.task)
-  if (decision !== 'started' || id === null) {
+  if (decision !== 'started' || id === null || !task) {
     return append(state, { at, taskId: id, kind: decision, spent: state.spent, note: null })
   }
-  const spent = state.spent + (parseTask(item.task) as SimulatedTask).cost
+  const spent = state.spent + task.cost
   const started = Object.freeze([...state.started, id])
   return append(state, { at, taskId: id, kind: 'started', spent, note: null }, { spent, started })
 }
