@@ -19,6 +19,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0013 · Origem da prova](0013-origem-da-prova.md) | Como distinguir a prova da interface da prova do servidor na mesma missão? |
 | [0014 · Resumo de limpeza](0014-resumo-limpeza.md) | Até quando compartilhar o resultado sem expor o diário privado? |
 | [0015 · Texto do risco](0015-texto-risco.md) | Como impedir que um risco perca parte da justificativa no registro? |
+| [0016 · Pré-requisitos da equipe](0016-pre-requisitos.md) | Quando reservar uma tarefa que depende de outra verificação? |
 
 ## Quando escrever
 

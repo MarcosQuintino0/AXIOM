@@ -2,6 +2,26 @@
 
 Use `node src/cli.mjs --root PASTA COMANDO` após instalar as dependências do README. O modelo roda no cliente. A plataforma não armazena chaves nem compra créditos. Uma missão tem um escritor por vez. Para múltiplas análises, cada trabalhador propõe um plano, e o coordenador executa os planos em série no mesmo estado.
 
+## Quando uma tarefa precisa esperar
+
+Se a segunda verificação exige o sucesso da primeira, declare `requirements` na missão. O trecho abaixo exige que R1 comprove o estado indicado pelo manual antes de reservar R2. Substitua os identificadores pelos riscos do plano e use os passos completos de R1. A contagem de `position` começa em 1.
+
+```json
+{
+  "requirements": [{
+    "parent": "R1",
+    "child": "R2",
+    "source": "Manual, seção Estado",
+    "position": 1,
+    "steps": [{"action":"assert","actual":{"target":"#estado"},"operator":"equals","expected":"Ativo"}]
+  }]
+}
+```
+
+Depois de `plan`, consulte `pulse`. A lista `deferred` mostra qual risco aguarda prova, qual pré-requisito o impede e o motivo. Distribua apenas `available`. A última execução de cada antecessor precisa ter passado com a mesma fonte, os mesmos passos e prova da asserção para o risco indicado. Uma nova reserva do antecessor suspende a liberação. Em uma cadeia, repita verificações intermediárias que ficaram anteriores à nova prova.
+
+O campo `after` continua orientando a prioridade. Sem `requirements`, a distribuição segue o comportamento anterior. O controle vale para `pulse`, `team` e `orchestrate`. Em execução avulsa, confira as dependências antes de agir. Inclua a identidade do objeto nas verificações quando ela importar.
+
 ## Primeira leitura e decisões
 
 `orient` carrega a missão e o guia curto. A alternativa completa é `brief`. Leia uma ação com `actions api,assert` e um resumo com `digest E1`. O resumo traz os IDs das observações, a falha, o tempo e os riscos. O arquivo original permanece disponível por `evidence E1`, ou `evidence E1 3` para um passo específico. Uma resposta mais curta pode gerar novas consultas. Compare os tokens reais antes de escolher o modo padrão.

@@ -2,6 +2,7 @@ import { safeLabel } from '../../context/safety.js'
 import type { TeamJob } from '../../contracts/planning.js'
 import type { RunContext } from '../../core/types.js'
 import { schedule } from '../planning.js'
+import { prerequisiteBlocks } from './requirements.js'
 
 type Schedule = ReturnType<typeof schedule>
 type Candidate = Schedule['cases'][number]
@@ -47,12 +48,39 @@ function availableSlots(ctx: RunContext, left: Schedule['left'], reserved: numbe
   )
 }
 
+// An earlier divergence can keep a now proven ancestor in the queue. Reserving it
+// again would invalidate the dependent task between two claims in the same round.
+function reservationConflicts(ctx: RunContext, taken: TeamJob[]) {
+  const parents = new Map<string, string[]>()
+  const children = new Map<string, string[]>()
+  for (const { parent, child } of ctx.mission.requirements ?? []) {
+    parents.set(child, [...(parents.get(child) ?? []), parent])
+    children.set(parent, [...(children.get(parent) ?? []), child])
+  }
+  const excluded = new Set<string>()
+  function reserve(risk: string) {
+    for (const graph of [parents, children]) {
+      const queue = new Set([risk])
+      for (const current of queue) {
+        excluded.add(current)
+        for (const next of graph.get(current) ?? []) queue.add(next)
+      }
+    }
+  }
+  for (const job of taken) reserve(job.risk)
+  return { excluded, reserve }
+}
+
 function chooseSpecialists(ctx: RunContext, waiting: Candidate[], taken: TeamJob[], slots: number) {
   const choices: Choice[] = []
+  if (!waiting.length) return choices
+  const { excluded, reserve } = reservationConflicts(ctx, taken)
   for (const candidate of waiting) {
     if (choices.length >= slots) break
+    if (excluded.has(candidate.id)) continue
     const role = roleOf(candidate)
     if ([...taken, ...choices].some((job) => job.role === role)) continue
+    reserve(candidate.id)
     const complex =
       candidate.triggered.length > 0 ||
       candidate.status === 'divergence' ||
@@ -104,18 +132,28 @@ function stopReason(
 }
 
 /** Allocate a single specialist per role while respecting all session budgets. */
-export function assignments(ctx: RunContext) {
+export function assignments(ctx: RunContext, attempted?: ReadonlySet<string>) {
   const { left, cases } = schedule(ctx)
   const taken = (ctx.state.jobs ?? []).filter(active)
   const waiting = waitingCases(cases, taken)
+  const blocks = prerequisiteBlocks(ctx, taken)
+  const ready = waiting.filter(({ id }) => !blocks.has(id) && !attempted?.has(id))
+  const deferred = waiting.flatMap(({ id: risk }) => {
+    const block = blocks.get(risk)
+    return block ? [{ risk, prerequisite: block.id, reason: block.reason }] : []
+  })
   const slots = availableSlots(ctx, left, taken.length)
-  const choices = left.stop ? [] : chooseSpecialists(ctx, waiting, taken, slots)
+  const choices = left.stop ? [] : chooseSpecialists(ctx, ready, taken, slots)
   const available = allocateBudget(left, taken, choices)
   return {
     left,
     active: taken.map(({ id, risk, agent, role, until }) => ({ id, risk, agent, role, until })),
     available,
     pending: waiting.length,
-    stopReason: stopReason(left.stop, taken.length, available.length, waiting.length),
+    ...(deferred.length ? { deferred } : {}),
+    stopReason:
+      !left.stop && deferred.length && !ready.length
+        ? 'aguardar comprovação dos pré-requisitos'
+        : stopReason(left.stop, taken.length, available.length, waiting.length),
   }
 }

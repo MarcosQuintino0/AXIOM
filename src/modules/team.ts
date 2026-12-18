@@ -16,6 +16,7 @@ import { account, remaining } from './planning.js'
 import { pendingCases } from './portfolio.js'
 import { refusedSamples } from './portfolio/refusals.js'
 import { active, assignments } from './team/assignments.js'
+import { prerequisiteBlocks } from './team/requirements.js'
 import { linkReservation } from './team/reservation.js'
 
 type Runner = Parameters<typeof experiment>[2]
@@ -113,8 +114,12 @@ export function evidenceSummary(ctx: RunContext, id: string) {
 
 /** Show active assignments, available work, and recent evidence. */
 export function pulse(ctx: RunContext) {
+  return teamBoard(ctx)
+}
+
+function teamBoard(ctx: RunContext, attempted?: ReadonlySet<string>) {
   const { state } = ctx
-  const board = assignments(ctx)
+  const board = assignments(ctx, attempted)
   return {
     ...board,
     shared: (state.jobs ?? [])
@@ -130,12 +135,17 @@ export function pulse(ctx: RunContext) {
   }
 }
 
-function claim(ctx: RunContext, input: TeamInput, jobs: TeamJob[]): ClaimedJob {
+function claim(
+  ctx: RunContext,
+  input: TeamInput,
+  jobs: TeamJob[],
+  attempted?: ReadonlySet<string>,
+): ClaimedJob {
   const { agent } = input
   for (const job of jobs) if (job.status === 'assigned' && !active(job)) job.status = 'expired'
   check(!jobs.some((job) => active(job) && job.agent === agent), 'Agente já tem uma atribuição')
   check(jobs.length < 500, 'Limite de atribuições')
-  const board = pulse(ctx)
+  const board = teamBoard(ctx, attempted)
   const choice = board.available.find((job) => !input.risk || input.risk === job.risk)
   check(choice, 'Sem atribuição disponível para o risco')
   const task: TeamJob = {
@@ -248,6 +258,10 @@ export async function team(
     return pulse(ctx)
   }
   check(action === 'execute', 'Ação desconhecida')
+  check(
+    !prerequisiteBlocks(ctx, jobs.filter(active)).has(task.risk),
+    'Pré-requisito sem comprovação atual',
+  )
 
   const plan = input.plan
   validateExperiment(plan, task)
@@ -256,12 +270,18 @@ export async function team(
 
 type ProposalResult = PromiseSettledResult<Proposal>
 
-async function claimRound(ctx: RunContext, board: ReturnType<typeof pulse>) {
+function claimRound(ctx: RunContext, attempted: Set<string>) {
+  const board = teamBoard(ctx, attempted)
   const tasks: ClaimedJob[] = []
+  if (!board.available.length) return tasks
+  const jobs = (ctx.state.jobs ??= [])
   for (const item of board.available) {
-    const agent = 'worker-' + ((ctx.state.jobs?.length ?? 0) + 1)
-    tasks.push(await team(ctx, { action: 'claim', agent, risk: item.risk }))
+    const agent = 'worker-' + (jobs.length + 1)
+    tasks.push(claim(ctx, { action: 'claim', agent, risk: item.risk }, jobs, attempted))
   }
+  // A strict prerequisite gets one proposal per invocation. A retry needs a fresh decision.
+  for (const { risk } of tasks)
+    if (ctx.mission.requirements?.some(({ parent }) => parent === risk)) attempted.add(risk)
   ctx.flush()
   return tasks
 }
@@ -342,10 +362,10 @@ export async function orchestrate(
     'Configuração de equipe inválida',
   )
   const events: TeamEvent[] = []
+  const attempted = new Set<string>()
   for (let round = 0; round < rounds; round++) {
-    const board = pulse(ctx)
-    if (!board.available.length) break
-    const tasks = await claimRound(ctx, board)
+    const tasks = claimRound(ctx, attempted)
+    if (!tasks.length) break
     const answers = await Promise.allSettled(
       tasks.map((task) => Promise.resolve().then(() => propose(structuredClone(task)))),
     )
