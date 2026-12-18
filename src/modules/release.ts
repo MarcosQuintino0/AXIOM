@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { assessReviewContinuity, readReviewCheckpoint } from '../context/review-continuity.js'
 import { currentReview } from '../context/review-verification.js'
 import { isRecord, safeLabel } from '../context/safety.js'
 import type { EvidenceGap, RepositoryEvidence } from '../contracts/evidence.js'
@@ -132,9 +133,10 @@ function buildDraft(ctx: RunContext, input: unknown) {
   const analysis: ReleaseAnalysis | undefined = state.analysis
   check(analysis, 'Execute impact antes de gerar notas')
   const changes = analysis.changes ?? []
-  const reviews = existsSync(join(dir, 'reviews.json'))
-    ? read<ReleaseReview[]>(join(dir, 'reviews.json'))
-    : []
+  const reviews = assessReviewContinuity(
+    existsSync(join(dir, 'reviews.json')) ? read<ReleaseReview[]>(join(dir, 'reviews.json')) : [],
+    readReviewCheckpoint(dir),
+  ).accepted
   check(isRecord(input), 'Entrada de release inválida')
   const version = label(input.version ?? mission.version ?? 'sem versão')
   const report = state.closed ? sealed(ctx) : null

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { assessReviewContinuity, readReviewCheckpoint } from '../../context/review-continuity.js'
 import { currentReview } from '../../context/review-verification.js'
 import { redact } from '../../context/safety.js'
 import type { IntelligenceSummary } from '../../contracts/evidence.js'
@@ -68,7 +69,10 @@ export function readReportPreview({ dir, state, reviewEvidence }: RunContext): {
   reviews: ReviewEntry[]
 } {
   const reviewPath = join(dir, 'reviews.json')
-  const history = existsSync(reviewPath) ? read<ReviewEntry[]>(reviewPath) : []
+  const history = assessReviewContinuity(
+    existsSync(reviewPath) ? read<ReviewEntry[]>(reviewPath) : [],
+    readReviewCheckpoint(dir),
+  ).accepted
   const reviews = history.map((entry): ReviewEntry =>
     currentReview(reviewEvidence, state, { ...entry })
       ? entry

@@ -26,6 +26,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0020 · Integridade da origem das regras](0020-integridade-acervo.md) | Como conferir se a prova da regra permanece intacta? |
 | [0021 · Alcance da revisão atestada](0021-revisao-atestada.md) | Como distinguir uma declaração de uma sessão de revisão comprovada? |
 | [0022 · Consulta sem índice](0022-consulta-sem-indice.md) | Como consultar um catálogo permitido se o índice desapareceu? |
+| [0023 · Continuidade das revisões](0023-continuidade-revisoes.md)     | Como evitar que restaurar só o histórico recupere uma confirmação retirada? |
 
 ## Quando escrever
 

@@ -4,6 +4,12 @@ import { basename, isAbsolute, join, relative, sep } from 'node:path'
 import type { ReviewEvidenceHost } from '../contracts/review-evidence.js'
 import { isRecord } from '../core/shared/assertions.js'
 import { digest } from '../core/shared/hash.js'
+import {
+  assessReviewContinuity,
+  findingContinuity,
+  latestAcceptedReview,
+  readReviewCheckpoint,
+} from './review-continuity.js'
 import { currentReview } from './review-verification.js'
 
 /**
@@ -104,8 +110,19 @@ function verifyRun(root: string, runs: Map<string, Record<string, unknown>>, id:
 
 function latestReview(root: string, finding: string) {
   const history = decode(sealedBytes(root, 'reviews.json'))
-  if (!Array.isArray(history) || !history.every(isRecord)) fail('unavailable')
-  return history.findLast((record) => record.finding === finding)
+  if (
+    !Array.isArray(history) ||
+    !history.every(
+      (row): row is Record<string, unknown> & { finding: string } =>
+        isRecord(row) && typeof row.finding === 'string',
+    )
+  )
+    fail('unavailable')
+  const view = assessReviewContinuity(history, readReviewCheckpoint(root))
+  const status = findingContinuity(view, finding)
+  if (status === 'altered' || status === 'superseded') fail(status)
+  if (status === 'pending' || status === 'unverifiable') fail('unavailable')
+  return latestAcceptedReview(view, finding)
 }
 
 function canonical(value: unknown): string {

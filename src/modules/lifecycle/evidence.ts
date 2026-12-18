@@ -11,7 +11,7 @@ import { digest } from '../../core/shared/hash.js'
 import type { RunContext } from '../../core/types.js'
 import { loopbackUrl } from '../lifecycle-regression.js'
 import type { RecordedFinding } from '../report-types.js'
-import { handoff, readReviewHistory, reviewAssurance } from '../review.js'
+import { handoff, readReviewContinuity, reviewAssurance } from '../review.js'
 
 export const findingId = /^F[1-9]\d*$/
 const experimentId = /^E[1-9]\d*$/
@@ -171,7 +171,7 @@ export function confirmed(ctx: RunContext, finding: string) {
   const reviewFile = join(ctx.dir, 'reviews.json')
   const decision =
     existsSync(reviewFile) &&
-    readReviewHistory(reviewFile).findLast((entry) => entry.finding === finding)
+    readReviewContinuity(ctx.dir).accepted.findLast((entry) => entry.finding === finding)
   check(
     decision && decision.verdict === 'confirmed' && decision.reportHash === ctx.state.reportHash,
     'O achado exige uma revisão confirmada vigente',

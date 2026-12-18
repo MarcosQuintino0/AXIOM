@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 
+import { assessReviewContinuity, readReviewCheckpoint } from '../../context/review-continuity.js'
 import { currentReview } from '../../context/review-verification.js'
 import { checkOutput } from '../../core/persistence/artifacts.js'
 import { isRecord, requireThat as check } from '../../core/shared/assertions.js'
@@ -55,7 +56,12 @@ function readReviews(ctx: RunContext, steps: TraceStep[]) {
   const file = join(ctx.dir, 'reviews.json')
   try {
     checkOutput(file)
-    return existsSync(file) ? readReviewHistory(file) : []
+    const history = existsSync(file) ? readReviewHistory(file) : []
+    const view = assessReviewContinuity(history, readReviewCheckpoint(ctx.dir))
+    if (view.status === 'invalid')
+      steps.push(step('review', reviewsFile, null, { issues: ['invalid-reviews'] }))
+    const allowed = new Set(view.accepted)
+    return history.map((entry) => (allowed.has(entry) ? entry : undefined))
   } catch {
     steps.push(step('review', reviewsFile, null, { issues: ['invalid-reviews'] }))
     return []
@@ -69,10 +75,11 @@ function reviewIssues(entry: ReviewRecord, current: boolean) {
   return issues
 }
 
-function reviewSteps(ctx: RunContext, history: ReviewRecord[], id: string) {
-  const latest = history.findLast((entry) => entry.finding === id)
+function reviewSteps(ctx: RunContext, history: (ReviewRecord | undefined)[], id: string) {
+  const latest = history.findLast((entry) => entry?.finding === id)
   const records = history.flatMap((entry, index) => {
     if (
+      !entry ||
       entry.finding !== id ||
       entry.reportHash !== ctx.state.reportHash ||
       latest?.reportHash !== ctx.state.reportHash

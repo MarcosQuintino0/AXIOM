@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- A [revisão de achados](docs/ciclo.md#recuperar-uma-sessão-revisada) detecta a restauração isolada de um histórico anterior e suspende o crédito das decisões que perderam validade.
+
 - A [contagem usada no custo](docs/inteligencia.md) retira o crédito dos achados cujas provas citadas estão ausentes ou alteradas.
 
 - O [ciclo de revisão](docs/ciclo.md) permite conferir a sessão, a decisão e as provas fornecidas pelo integrador. O planejamento e o diagnóstico explicitam previsões sustentadas e limites temporais.

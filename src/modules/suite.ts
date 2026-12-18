@@ -17,7 +17,7 @@ import { guardCoverage } from './lifecycle/guards.js'
 import { recheckedRetest } from './lifecycle/recheck.js'
 import { latestReceipt, readBug, readReceipt } from './lifecycle/records.js'
 import { loopbackUrl, runRegression } from './lifecycle-regression.js'
-import { readReviewHistory, sealed } from './review.js'
+import { readReviewContinuity, sealed } from './review.js'
 import {
   accountSuite,
   runAccounted,
@@ -63,7 +63,7 @@ function selectedFindings(value: unknown): string[] | undefined {
 }
 
 function hasCurrentApproval(ctx: RunContext, finding: string): boolean {
-  const review = readReviewHistory(join(ctx.dir, 'reviews.json')).findLast(
+  const review = readReviewContinuity(ctx.dir).accepted.findLast(
     (entry) => entry.finding === finding,
   )
   return (
