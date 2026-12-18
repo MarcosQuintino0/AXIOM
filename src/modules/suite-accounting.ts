@@ -307,7 +307,9 @@ export async function runAccounted<T extends SuiteCase>(
       try {
         record('interrupted', { finding: item.id, reason: 'exception' })
       } catch (storage) {
-        throw new AggregateError([cause, storage], 'Could not record the interrupted regression')
+        throw new AggregateError([cause, storage], 'Could not record the interrupted regression', {
+          cause: storage,
+        })
       }
       throw cause
     }

@@ -186,8 +186,7 @@ function criticalEvidence(
   input: Record<string, unknown>,
   counts: Counts,
   paired: Paired | undefined,
-  issues: string[],
-  gaps: string[],
+  { issues, gaps }: { issues: string[]; gaps: string[] },
 ) {
   const declared = identifiers(input.criticalRegressions, 'criticalRegressions', issues)
   const possible = Math.min(counts.baseline, counts.opportunities - counts.candidate)
@@ -230,7 +229,7 @@ function measurementFacts(input: unknown): Derivation {
   if (!counts) return { issues, facts: undefined }
   const gaps = comparabilityGaps(input, versions, protocols)
   const paired = attempts && pairAttempts(attempts, counts, gaps)
-  const critical = criticalEvidence(input, counts, paired, issues, gaps)
+  const critical = criticalEvidence(input, counts, paired, { issues, gaps })
   const sample = gaps.includes(differentCases) ? undefined : text(input.baselineCases)
   const changePp = (100 * (counts.candidate - counts.baseline)) / counts.opportunities
   const facts = { counts, changePp, versions, protocols, sample, paired, critical, gaps }

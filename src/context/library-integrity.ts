@@ -125,13 +125,18 @@ function reviewFingerprint(record: Record<string, unknown>): string {
   return digest('qa-library-review-v1\n' + canonical(record))
 }
 
-function verifyReferences(root: string, entry: Record<string, unknown>, rows: unknown) {
+function indexRuns(rows: unknown) {
   const runs = new Map<string, Record<string, unknown>>()
   if (Array.isArray(rows))
     for (const row of rows) {
       if (!isRecord(row) || typeof row.id !== 'string' || runs.has(row.id)) fail('unavailable')
       runs.set(row.id, row)
     }
+  return runs
+}
+
+function verifyReferences(root: string, entry: Record<string, unknown>, rows: unknown) {
+  const runs = indexRuns(rows)
   const replay = typeof entry.replay === 'string' ? runs.get(entry.replay) : undefined
   if (replay?.replayOf !== undefined && replay.replayOf !== entry.run) fail('altered')
   const cited = [entry.steps, entry.observed, entry.source].join(' ').match(/\bE\d+\b/g) ?? []

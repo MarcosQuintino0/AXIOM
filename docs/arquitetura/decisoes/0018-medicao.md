@@ -12,4 +12,4 @@ Conferir as relações entre campos no catálogo, no preparo e na correção das
 
 ## Consequências
 
-Resumos antigos permitem conferir a aritmética. A discriminação de ganhos e perdas exige tentativas pareadas. O identificador por si só não confirma que a versão foi congelada. Rever se o protocolo passar a fornecer recibos verificáveis.
+Resumos antigos permitem conferir a aritmética. A discriminação de ganhos e perdas exige tentativas pareadas. O identificador por si só não confirma que a versão foi congelada. Rever se o protocolo passar a fornecer recibos verificáveis. O limite de 20 mil tentativas comporta dez mil pares. Quando faltar gravidade, uma lista vazia é uma declaração de quem enviou os dados. A verificação não comprova a ausência de perdas críticas nesse caso.

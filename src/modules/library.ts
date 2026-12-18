@@ -125,31 +125,34 @@ function parseStoredRule(id: string, origin: string, rule: Record<string, unknow
 
 type StoredRule = NonNullable<ReturnType<typeof readStoredRule>>
 
-function storedRules(dir: string, limit: number) {
-  if (!existsSync(dir)) return []
+function* storedRules(dir: string, limit: number) {
+  if (!existsSync(dir)) return
   const names = readdirSync(dir)
     .filter((name) => entryPattern.test(name))
     .sort()
-  return names.slice(0, limit).map((name) => {
+  for (const name of names.slice(0, limit)) {
     try {
-      return { name, stored: readStoredRule(join(dir, name), name) }
+      yield { name, stored: readStoredRule(join(dir, name), name) }
     } catch {
-      return { name, stored: undefined }
+      yield { name, stored: undefined }
     }
-  })
+  }
 }
 
 /** Detect a review edited in place: the same verdict instant was already credited with other content. */
 function creditedDifferently(dir: string, origin: string, claim: Required<EvidenceClaim>) {
-  return storedRules(dir, Infinity).some(
-    ({ stored }) =>
+  for (const { stored } of storedRules(dir, Infinity)) {
+    if (
       stored?.origin === origin &&
       stored.provenance.reportHash === claim.reportHash &&
       stored.provenance.finding === claim.finding &&
       stored.provenance.reviewedAt === claim.reviewedAt &&
       stored.provenance.reviewFingerprint !== undefined &&
-      stored.provenance.reviewFingerprint !== claim.reviewFingerprint,
-  )
+      stored.provenance.reviewFingerprint !== claim.reviewFingerprint
+    )
+      return true
+  }
+  return false
 }
 
 function auditRule({ rule, origin, provenance }: StoredRule, version: string | undefined) {
@@ -175,7 +178,7 @@ export function recall(ctx: RunContext, query = ''): LibraryRule[] {
 
 /** Report why each stored rule is, or is not, reusable without crediting unproven evidence. */
 export function auditLibrary(ctx: RunContext, limit = 200): LibraryAudit[] {
-  return storedRules(directory(ctx), limit).map(({ name, stored }) => ({
+  return Array.from(storedRules(directory(ctx), limit)).map(({ name, stored }) => ({
     id: name.slice(0, -5),
     status: stored ? auditRule(stored, ctx.mission.version) : 'invalid',
   }))
