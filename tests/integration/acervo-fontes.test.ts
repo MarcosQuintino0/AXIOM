@@ -108,8 +108,18 @@ test('an approved source guides plan and investigate in a new session and loses 
   const changedDigests = ruleDigests(changed.view)
   assert.equal(changedDigests.length, 1)
   assert.ok(changedDigests.every((value) => !firstDigests.includes(value)))
-  const cited = JSON.stringify([changed.plan, changed.investigate])
-  assert.ok(firstDigests.every((value) => !cited.includes(String(value))))
+  for (const context of [changed.plan, changed.investigate]) {
+    const rules = context.hits.filter((hit) => hit.source === 'rules')
+    assert.deepEqual(
+      rules.map((hit) => hit.digest),
+      changedDigests,
+    )
+    assert.deepEqual(
+      rules.map((hit) => hit.text),
+      ['Refunds close after 45 days'],
+    )
+    assert.ok(!context.context.includes('Refunds close after 30 days'))
+  }
   assert.equal(changed.plan.nextAction, 'design-scenarios')
   assert.deepEqual(session(root).view.items, first.view.items)
 

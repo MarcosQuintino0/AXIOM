@@ -52,7 +52,7 @@ function confirmAndDraft(ctx: ReturnType<typeof runFixture>) {
   assert.equal(exportKnowledge(ctx, rule).provenance.finding, 'F1')
 }
 
-test('a refuted finding keeps its local draft history but never reuses the earlier confirmation', (t) => {
+test('restoring an earlier confirmation after refutation does not reauthorize knowledge export', (t) => {
   const { dir, reviews, reopen } = sealedSession(t)
   confirmAndDraft(reopen())
   const confirmedOnly = readFileSync(reviews)
