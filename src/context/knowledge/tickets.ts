@@ -252,13 +252,18 @@ function reviewedAs(
   rule: KnowledgeRecord,
   verdict: KnowledgeReview['verdict'],
 ) {
+  const records = new Map(view.items.map((item) => [item.id, item]))
   return view.items.some(
     (item) =>
       item.kind === 'decision' &&
       !item.stale &&
       item.review?.verdict === verdict &&
       item.derivedFrom?.includes(rule.id) &&
-      item.review.references.some((ref) => ref.id === rule.id && ref.digest === rule.digest),
+      item.review.references.some((ref) => ref.id === rule.id) &&
+      item.review.references.every((ref) => {
+        const cited = records.get(ref.id)
+        return cited !== undefined && !cited.stale && cited.digest === ref.digest
+      }),
   )
 }
 

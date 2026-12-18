@@ -365,3 +365,18 @@ test('an invisible curated item is never replaced by a ticket refresh', (t) => {
   )
   assert.deepEqual(ids(readKnowledge(root, { ...grant, asOf: '2026-12-21' })), ['scheduled'])
 })
+
+test('a changed ancestor invalidates the review even when the rule text is identical', (t) => {
+  const { root } = workspace(t)
+  const parent = { ...rule('parent', '30 days'), source: 'zoho' }
+  const child = { ...rule('derived', '30 days'), derivedFrom: ['parent'] }
+  const initial = ingestKnowledge(root, grant, { items: [parent, child] })
+  const review = decision('audit', initial, 'derived')
+  const cited = initial.items.find((item) => item.id === 'parent')
+  assert.ok(cited && review.review)
+  review.review.references.push({ id: 'parent', digest: cited.digest })
+  const approved = ingestKnowledge(root, grant, { items: [review] })
+  assert.equal(ruleStatus(approved, key).current?.id, 'derived')
+  const changed = ingestKnowledge(root, grant, { items: [{ ...parent, text: 'changed source' }] })
+  assert.equal(ruleStatus(changed, key).current, undefined)
+})
