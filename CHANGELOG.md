@@ -2,7 +2,7 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
-- O [resumo de engenharia](docs/engenharia/feedback.md#separar-consulta-local-e-resumo) grava a situação e a contagem de observações sem copiar o catálogo local.
+- O [resumo de engenharia](docs/engenharia/feedback.md#separar-consulta-local-e-resumo) grava a situação e a contagem de observações em `lessons.json`. Leitores da antiga lista precisam migrar para o objeto de resumo.
 
 - A [contagem usada no custo](docs/inteligencia.md) retira o crédito dos achados cujas provas citadas estão ausentes ou alteradas.
 

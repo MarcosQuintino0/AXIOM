@@ -90,7 +90,7 @@ test('refused or broken input replaces stale summaries without exposing the fail
   assert.deepEqual(saved(), blocked)
 })
 
-test('a failed writer does not echo its path or surface a prior count', async (t) => {
+test('a failed writer does not echo its path in the error message', async (t) => {
   workspace(t)
   note('synthetic')
   const fail = () => {
@@ -99,4 +99,19 @@ test('a failed writer does not echo its path or surface a prior count', async (t
   await assert.rejects(feedback(['lessons-summary'], fail), {
     message: 'Lesson summary unavailable',
   })
+})
+
+test('empty, suspended and unrelated lessons remain distinct from invalid catalogs', async (t) => {
+  const saved = workspace(t)
+  const empty = { ...ok, observations: 0 }
+  assert.deepEqual(await feedback(['lessons-summary']), empty)
+  assert.deepEqual(saved(), empty)
+  note('one two')
+  assert.deepEqual(await feedback(['lessons', 'qa-missing', 'one', 'two']), [])
+  assert.deepEqual(saved(), ok)
+  assert.equal(((await feedback(['lessons', 'qa-sample', 'absent', 'two'])) as unknown[]).length, 1)
+  const file = 'evals/aprendizados/APR-0001.md'
+  writeFileSync(file, readFileSync(file, 'utf8').replace('observação', 'suspensa'))
+  assert.deepEqual(await feedback(['lessons-summary']), empty)
+  assert.deepEqual(saved(), empty)
 })
