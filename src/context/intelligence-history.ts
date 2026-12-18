@@ -83,12 +83,16 @@ async function readReviewedReport(
   }
 }
 
+function validFindingId(id: unknown): id is string {
+  return typeof id === 'string' && findingPattern.test(id)
+}
+
 function findingAt(
   host: RunContext['reviewEvidence'],
   context: ReviewedReport | null | undefined,
   id: unknown,
 ): ConfirmedFinding | null {
-  if (!context || typeof id !== 'string' || !findingPattern.test(id)) return null
+  if (!context || !validFindingId(id)) return null
   const { findings, reviews, reportHash, version } = context
   const decision = reviews.findLast(
     (item): item is Record<string, unknown> => isRecord(item) && item.finding === id,
