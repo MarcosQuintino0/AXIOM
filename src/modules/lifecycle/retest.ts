@@ -129,11 +129,10 @@ async function runPreparations(dir: string, executions: Execution[], destination
 }
 
 async function startRetest(
-  ctx: RunContext,
+  ctx: RunContext & { effectObserver?: EffectObserver },
   { dir, bug }: ActiveBug,
   data: Confirmed,
   input: Record<string, unknown>,
-  observer?: EffectObserver,
 ) {
   const failure = failureAt(data.main.plan, data.main.result)
   check(failure, 'O reteste executável exige uma asserção original que falhou')
@@ -145,8 +144,9 @@ async function startRetest(
     ...executions,
     main,
   ])
-  const effect = beginEffect(ctx.mission, bug.finding, version, observer)
+  const effect = beginEffect(ctx.mission, bug.finding, version, ctx.effectObserver)
   const session = beginAttempt(dir, bug, 'retest', {
+    scope: effect ? 'observed-transition' : 'original-comparison',
     ...effect?.binding,
     baseline: { version: cleanText(initialVersion), url: baseline.href },
     fixed: { version, url: target.href, setup, databasePath },
@@ -159,20 +159,14 @@ async function startRetest(
 
 /** Replay the original failure and require all declared effect evidence before granting credit. */
 export async function retest(
-  ctx: RunContext,
+  ctx: RunContext & { effectObserver?: EffectObserver },
   active: ActiveBug,
   data: Confirmed,
   input: Record<string, unknown>,
-  observer?: EffectObserver,
 ) {
   const { bug } = active
-  const { session, destination, executions, main, failure, effect } = await startRetest(
-    ctx,
-    active,
-    data,
-    input,
-    observer,
-  )
+  const attempt = await startRetest(ctx, active, data, input)
+  const { session, destination, executions, main, failure, effect } = attempt
   if (effect && !(await effect.capture())) {
     bug.status = 'retest-inconclusive'
     return session.finish(bug.status, {
@@ -203,7 +197,9 @@ export async function retest(
     prepared,
     verification: receipt,
     reason: unsupported
-      ? 'A leitura independente não comprovou o efeito da operação'
+      ? proof.status === 'violated'
+        ? 'A leitura independente contradiz o efeito esperado. Revise a divergência.'
+        : 'A leitura independente não comprovou o efeito da operação'
       : bug.status === 'retest-inconclusive'
         ? 'A execução não permite comparar a mesma asserção e seu esperado'
         : undefined,

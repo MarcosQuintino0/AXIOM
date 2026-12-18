@@ -1,9 +1,9 @@
 import { isRecord } from '../../contracts/record.js'
 
 /** Longest accepted identifier or state value; longer text is treated as malformed. */
-export const MAX_EFFECT_TEXT = 512
+const MAX_EFFECT_TEXT = 512
 /** Largest accepted list of states, events or protected keys. */
-export const MAX_EFFECT_ITEMS = 10_000
+const MAX_EFFECT_ITEMS = 10_000
 
 /** Observed value of one declared subject. */
 export interface EffectState {

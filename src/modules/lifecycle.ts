@@ -11,11 +11,10 @@ import { retest } from './lifecycle/retest.js'
 
 /** Validate the current review and dispatch the local bug, retest or automation command. */
 export async function lifecycle(
-  ctx: RunContext,
+  ctx: RunContext & { effectObserver?: EffectObserver },
   command: string,
   finding: string,
   input: unknown = {},
-  observer?: EffectObserver,
 ) {
   policy(ctx.mission)
   check(isRecord(input), 'A entrada deve ser um objeto JSON')
@@ -38,6 +37,6 @@ export async function lifecycle(
   if (!Object.keys(input).length) return latestReceipt(dir, bug, command)
   const active = { dir, bug }
   return command === 'retest'
-    ? retest(ctx, active, data, input, observer)
+    ? retest(ctx, active, data, input)
     : automate(ctx, active, data, input)
 }

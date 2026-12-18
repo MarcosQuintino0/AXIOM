@@ -41,6 +41,7 @@ function observe(writer: string, phases: string[]): EffectObserver {
 
 test('a successful screen alone cannot restore credit when a separate effect is required', async (t) => {
   const { ctx, setup } = await fixedProject(t)
+  assert.equal(release(ctx, releaseInput()).entries[0]?.retest?.scope, 'original-comparison')
   const input = await lifecycle(ctx, 'retest', 'F1')
   const request = {
     url: field(field(input, 'fixed'), 'url'),
@@ -53,17 +54,36 @@ test('a successful screen alone cannot restore credit when a separate effect is 
   assert.throws(draft, /comprovação independente/)
   const missing = await lifecycle(ctx, 'retest', 'F1', request)
   assert.equal(field(missing, 'status'), 'retest-inconclusive')
-  assert.throws(draft)
-  const other = await lifecycle(ctx, 'retest', 'F1', request, observe('another-writer', []))
+  assert.throws(draft, /reteste vigente/)
+  const other = await lifecycle(
+    { ...ctx, effectObserver: observe('another-writer', []) },
+    'retest',
+    'F1',
+    request,
+  )
   assert.equal(field(other, 'status'), 'retest-inconclusive')
   assert.equal(field(field(other, 'effect'), 'status'), 'unknown')
-  assert.throws(draft)
+  assert.throws(draft, /reteste vigente/)
   const phases: string[] = []
-  const proof = await lifecycle(ctx, 'retest', 'F1', request, observe(operation, phases))
+  const proof = await lifecycle(
+    { ...ctx, effectObserver: observe(operation, phases) },
+    'retest',
+    'F1',
+    request,
+  )
   assert.deepEqual(phases, ['before/F1/v2', 'after/F1/v2'])
   assert.equal(field(proof, 'status'), 'fixed')
   assert.equal(field(field(proof, 'effect'), 'status'), 'supported')
   assert.equal(draft().entries.length, 1)
+  assert.deepEqual(draft().entries[0]?.retest, {
+    version: 'v2',
+    resultHash: field(field(proof, 'verification'), 'resultHash'),
+    scope: 'observed-transition',
+  })
+  assert.match(
+    readFileSync(join(ctx.dir, 'release.md'), 'utf8'),
+    /Reteste v2 · comparação e efeito observado/,
+  )
   const receipt = stringValue(field(proof, 'receipt'))
   const path = join(ctx.dir, 'bugs', 'F1', dirname(receipt), 'effect.json')
   assert.doesNotMatch(

@@ -8,7 +8,7 @@ import {
   parseSnapshot,
 } from './effect-input.js'
 
-export type { EffectEvent, EffectSnapshot, EffectState } from './effect-input.js'
+export type { EffectEvent, EffectSnapshot } from './effect-input.js'
 
 /**
  * Expected observable transition: `target` moves from `from` to `to` while every `protected`

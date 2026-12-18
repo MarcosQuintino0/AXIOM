@@ -7,7 +7,7 @@ import { digest } from '../../core/shared/hash.js'
 import type { Mission } from '../../core/types.js'
 import { assessEffect, type EffectRule, parseEffectRule } from './effect.js'
 import { type EffectSnapshot, isIdentifier, parseSnapshot } from './effect-input.js'
-import { fileHash, readVerifiedJson } from './evidence.js'
+import { fileHash, findingId, readVerifiedJson } from './evidence.js'
 
 /** A trusted QA host supplies an independent, authorized projection. Never loaded from JSON. */
 export interface EffectObserver {
@@ -16,6 +16,7 @@ export interface EffectObserver {
     finding: string
     version: string
     phase: 'before' | 'after'
+    signal: AbortSignal
   }): Promise<unknown>
 }
 
@@ -24,14 +25,24 @@ const missing = 'O reteste exige comprovação independente do efeito declarado'
 function configuredRule(mission: Mission, finding: string) {
   const rules: unknown = mission.retestEffects
   if (rules === undefined) return undefined
-  check(isRecord(rules) && Object.keys(rules).every((key) => /^F[1-9]\d*$/.test(key)), missing)
-  if (!Object.hasOwn(rules, finding)) return undefined
+  check(
+    isRecord(rules) && Object.keys(rules).every((key) => findingId.test(key)),
+    'Identificador inválido em retestEffects',
+  )
+  check(Object.hasOwn(rules, finding), missing)
   return parseEffectRule(rules[finding])
 }
 
 function fingerprint(rule: EffectRule, finding: string) {
   return digest(
-    JSON.stringify([finding, rule.source, rule.target, rule.from, rule.to, rule.protected]),
+    JSON.stringify([
+      finding,
+      rule.source,
+      rule.target,
+      rule.from,
+      rule.to,
+      rule.protected.toSorted(),
+    ]),
   )
 }
 
@@ -62,6 +73,28 @@ function projection(salt: string) {
   return { tag, snapshot, rule }
 }
 
+function createReader(observer: EffectObserver | undefined, finding: string, version: string) {
+  const operation = observer?.operation
+  return async function read(phase: 'before' | 'after') {
+    if (!observer || !isIdentifier(operation)) return undefined
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 30_000)
+    try {
+      const { signal } = controller
+      const expired = new Promise<undefined>((resolve) =>
+        signal.addEventListener('abort', () => resolve(undefined), { once: true }),
+      )
+      return parseSnapshot(
+        await Promise.race([observer.observe({ phase, finding, version, signal }), expired]),
+      )
+    } catch {
+      return undefined
+    } finally {
+      clearTimeout(timeout)
+    }
+  }
+}
+
 /** Bind the declared rule before preparation and take two detached observations around the run. */
 export function beginEffect(
   mission: Mission,
@@ -71,23 +104,18 @@ export function beginEffect(
 ) {
   const rule = configuredRule(mission, finding)
   if (!rule) {
-    check(observer === undefined, missing)
+    check(observer === undefined, 'Declare a regra em retestEffects antes de fornecer o observador')
     return undefined
   }
   const operation = observer?.operation
   const salt = randomUUID()
   const encode = projection(salt)
-  async function read(phase: 'before' | 'after') {
-    try {
-      return parseSnapshot(await observer?.observe({ phase, finding, version }))
-    } catch {
-      return undefined
-    }
-  }
+  const read = createReader(observer, finding, version)
   let before: EffectSnapshot | undefined
   return {
     binding: {
       effectRule: {
+        attribution: 'host-declared',
         digest: fingerprint(rule, finding),
         salt,
         operation: isIdentifier(operation) ? encode.tag(operation) : null,
@@ -120,7 +148,12 @@ export function recheckEffect(mission: Mission, finding: string, record: EffectR
   const { effectRule: binding, effect } = record
   if (!rule && binding === undefined && effect === undefined) return
   check(rule && isRecord(binding) && binding.digest === fingerprint(rule, finding), missing)
-  check(isIdentifier(binding.salt) && isIdentifier(binding.operation), missing)
+  check(
+    binding.attribution === 'host-declared' &&
+      isIdentifier(binding.salt) &&
+      isIdentifier(binding.operation),
+    missing,
+  )
   check(
     isRecord(effect) && effect.status === 'supported' && typeof effect.hash === 'string',
     missing,
