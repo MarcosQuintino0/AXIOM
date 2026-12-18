@@ -1,6 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import {
+  isReviewVerification,
+  requestedVerification,
+  revalidateVerification,
+  type ReviewAssurance,
+  type ReviewVerification,
+} from '../context/review-verification.js'
 import type { RunRecord } from '../contracts/planning.js'
 import { read, save } from '../core/persistence/json.js'
 import { normalizeVersionLabel } from '../core/persistence/version.js'
@@ -29,9 +36,14 @@ interface ReviewDecision {
   issue?: string
 }
 
+/**
+ * A recorded verdict. Without `verification` it is declarative: its reviewer and
+ * reproduction are self-reported. A receipt is trusted only after revalidation.
+ */
 export interface ReviewRecord extends ReviewDecision {
   at: string
   reportHash: string
+  verification?: ReviewVerification
 }
 
 function hasOptionalStrings(value: Record<string, unknown>, keys: string[]): boolean {
@@ -143,7 +155,14 @@ function isReviewRecord(value: unknown): value is ReviewRecord {
     typeof value.reason === 'string' &&
     typeof value.reviewer === 'string' &&
     typeof value.reproduction === 'string' &&
-    (value.issue === undefined || typeof value.issue === 'string')
+    hasOptionalReviewFields(value)
+  )
+}
+
+function hasOptionalReviewFields(value: Record<string, unknown>): boolean {
+  return (
+    hasOptionalStrings(value, ['issue']) &&
+    (value.verification === undefined || isReviewVerification(value.verification))
   )
 }
 
@@ -174,15 +193,45 @@ function reviewDecision(input: unknown, report: SealedReport): ReviewDecision {
   return { ...(issue ? { issue } : {}), finding, verdict, reason, reviewer, reproduction }
 }
 
-/** Append a verdict for the verified report revision while retaining all earlier decisions. */
+function verificationLink(
+  report: SealedReport,
+  { finding, verdict }: ReviewDecision,
+  reportHash: string,
+) {
+  return { finding, verdict, reportHash, originRuns: report.runs ?? [] }
+}
+
+/**
+ * Append a verdict for the verified report revision while retaining all earlier decisions.
+ * An optional `verification` request is checked against the host before anything is saved.
+ */
 export function review(ctx: RunContext, input: unknown): ReviewRecord {
   const { report, reportHash } = readSealedReport(ctx)
   const decision = reviewDecision(input, report)
+  if (isRecord(input) && Object.hasOwn(input, 'verification'))
+    check(report.id === ctx.state.id, 'Review origin differs')
+  const link = verificationLink(report, decision, reportHash)
+  const verification = requestedVerification(ctx, input, link)
   const file = join(ctx.dir, 'reviews.json')
   const previous = existsSync(file) ? readReviewHistory(file) : []
-  const record = { ...decision, at: now(), reportHash }
+  const record = { ...decision, at: now(), reportHash, ...(verification ? { verification } : {}) }
   save(file, [...previous, record])
   return record
+}
+
+/**
+ * Classify a recorded verdict for reuse. Legacy records stay declarative. A receipt
+ * is revalidated against the sealed report and the host, failing closed when stale.
+ */
+export function reviewAssurance(ctx: RunContext, record: ReviewRecord): ReviewAssurance {
+  if (!record.verification) return { level: 'declarative' }
+  const { report, reportHash } = readSealedReport(ctx)
+  check(
+    report.id === ctx.state.id && record.reportHash === reportHash,
+    'Review verification is stale',
+  )
+  const link = verificationLink(report, record, reportHash)
+  return revalidateVerification(ctx, record.verification, link)
 }
 
 function knowledgeRule(input: Record<string, unknown>) {
@@ -211,6 +260,7 @@ export function exportKnowledge(ctx: RunContext, input: unknown) {
     previous?.verdict === 'confirmed' && previous.reportHash === reportHash,
     'Exige revisão confirmada vigente',
   )
+  reviewAssurance(ctx, previous)
   return {
     schema: 1,
     ...knowledgeRule(input),

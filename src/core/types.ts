@@ -13,6 +13,7 @@ import type {
   UsageEntry,
 } from '../contracts/planning.js'
 import type { Delivery } from '../contracts/product-map.js'
+import type { ReviewEvidenceHost } from '../contracts/review-evidence.js'
 
 /** Limits shared by planning, execution, and reporting. */
 export interface MissionBudget {
@@ -128,4 +129,9 @@ export interface RunContext {
   mission: Mission
   root: string
   flush: () => void
+  /**
+   * Host-trusted review session facts. When absent, reviews stay declarative and
+   * any requested verification fails closed.
+   */
+  reviewEvidence?: ReviewEvidenceHost
 }
