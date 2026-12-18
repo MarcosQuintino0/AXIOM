@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- O [reteste com observador](docs/efeito-reteste.md) pode exigir uma leitura independente do efeito antes de conceder crédito a uma correção.
+
 - A [automação de regressões](docs/ciclo.md#quando-a-preparação-precisa-ser-conferida-de-novo) confere as condições anteriores à falha, inclusive depois de recarregar a página.
 
 - A [equipe](docs/equipe.md#quando-uma-tarefa-precisa-esperar) pode exigir uma prova anterior para reservar uma tarefa e conferir essa prova novamente antes de executar o plano.

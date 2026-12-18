@@ -48,6 +48,10 @@ export interface Mission {
   project?: string
   version?: string
   mapDelivery?: Delivery
+  retestEffects?: Record<
+    string,
+    { source: string; target: string; from: string; to: string; protected: string[] }
+  >
   setup?: string
   output?: string
   blind?: boolean

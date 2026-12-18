@@ -6,6 +6,7 @@ import { isRecord, requireThat as check } from '../../core/shared/assertions.js'
 import type { RunContext } from '../../core/types.js'
 import { cleanText, loopbackUrl } from '../lifecycle-regression.js'
 import { hasComparisonProof } from '../product-map/evidence/comparison.js'
+import { recheckEffect } from './effect-proof.js'
 import type { confirmed } from './evidence.js'
 import {
   compatibleTarget,
@@ -154,6 +155,7 @@ export function recheckedRetest(
   bug: unknown,
 ): ReturnType<typeof readApprovedRetestReceipts> {
   const record = readApprovedRetestReceipts(dir, bug)
+  recheckEffect(ctx.mission, data.decision.finding, record)
   const failure = failureAt(data.main.plan, data.main.result)
   check(
     failure && hasComparisonProof(data.main, failure.step, 'failed', data.main.run.failureKey),
