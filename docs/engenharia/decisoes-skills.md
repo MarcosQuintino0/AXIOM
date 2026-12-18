@@ -135,3 +135,9 @@ A decisão é regressão.
 Para repetir a verificação do cálculo, execute
 `node --import tsx --test tests/contracts/lab-decision.test.ts` no checkout com
 as dependências instaladas.
+
+## Conferir um resumo de acertos
+
+A [validação semântica](../../scripts/observatory/measurement-integrity.ts) complementa o esquema de `qa-avaliar-skill`. Se a referência acertou quatro de dez e a candidata sete de dez, o saldo foi de 30 pontos percentuais. Pode haver três ganhos sem perdas ou quatro ganhos e uma perda. Só informe essa divisão quando houver uma tentativa por caso em cada braço.
+
+Ao declarar versões ou protocolos, identifique os dois lados. Use as mesmas condições e os mesmos casos. Tentativas em falta, repetidas ou com gravidade alterada impedem a comparação. Registre perdas críticas conhecidas mesmo quando faltar a gravidade de outro caso. Guarde a prova do congelamento e da revisão separadamente. O resumo sozinho não comprova independência nem autoriza promoção.

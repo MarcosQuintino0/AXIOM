@@ -29,3 +29,5 @@ Os braços cegos não recebem base de conhecimento, catálogos, índice de crit�
 Entregue decisão, evidência, limitações e a menor próxima verificação útil. Guarde somente resumos revisados e sem dados privados.
 
 Em uma avaliação estruturada, use o [resumo de entrada](contracts/input.schema.json) e a [conclusão](contracts/output.schema.json). Consulte [capacidades e limites](contracts/capabilities.json) para interpretar a métrica. Preserve a conversa em linguagem natural nos demais pedidos.
+
+Derive a decisão só dos campos estruturados, nunca do texto. Acertos não podem superar as oportunidades. Tentativas ausentes, duplicadas ou sem par, conjuntos ou protocolos diferentes e versões idênticas tornam o resultado não comparável. Ganho exige mudança positiva. Uma regressão crítica impõe `regression` mesmo com saldo positivo. Em `evidence`, repita apenas identificadores de versão, protocolo, amostra, denominador e regressões críticas presentes na entrada. Informe ganhos e perdas por par somente quando houver tentativas correspondentes. Uma gravidade desconhecida não apaga perdas críticas conhecidas.

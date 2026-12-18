@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- A [avaliação das skills](docs/engenharia/decisoes-skills.md) confere se os acertos, a variação e as perdas críticas sustentam a conclusão.
+
 - A [automação de regressões](docs/ciclo.md#quando-a-preparação-precisa-ser-conferida-de-novo) confere as condições anteriores à falha, inclusive depois de recarregar a página.
 
 - A [equipe](docs/equipe.md#quando-uma-tarefa-precisa-esperar) pode exigir uma prova anterior para reservar uma tarefa e conferir essa prova novamente antes de executar o plano.

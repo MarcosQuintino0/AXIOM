@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { Ajv } from 'ajv'
 
+import { semanticOutputIssues } from './semantics.js'
 import { taskContract } from './task-contract.js'
 import type { SkillCase, SkillDetail, SkillProfile } from './types.js'
 import { checked, closed, contractFile, loadData, textValue } from './validation.js'
@@ -54,7 +55,7 @@ function loadCases(root: string, name: string, names: string[]) {
   return cases
 }
 
-function verifyExamples(folder: string, cases: SkillCase[]) {
+function verifyExamples(name: string, folder: string, cases: SkillCase[]) {
   const inputPath = join(folder, 'input.schema.json')
   const outputPath = join(folder, 'output.schema.json')
   const input = contractFile(inputPath)
@@ -70,6 +71,8 @@ function verifyExamples(folder: string, cases: SkillCase[]) {
     const contract = select(entry.input, inputPath + ' ' + entry.id)
     if (!ajv.validate(output, entry.output) || !ajv.validate(contract, entry.output))
       throw new Error(outputPath + ' ' + entry.id + ' ' + ajv.errorsText(ajv.errors))
+    const issues = semanticOutputIssues(name, entry.input, entry.output)
+    if (issues.length) throw new Error(outputPath + ' ' + entry.id + ' ' + issues.join('; '))
   }
   return examples.length
 }
@@ -80,7 +83,7 @@ function skill(root: string, name: string, names: string[]): SkillDetail {
   const profile = checked<SkillProfile>(loadData(path), profileSchema, path)
   if (profile.name !== name) throw new Error('Capability name mismatch in ' + path)
   const cases = loadCases(root, name, names)
-  const count = verifyExamples(folder, cases)
+  const count = verifyExamples(name, folder, cases)
   return {
     ...profile,
     cases,
