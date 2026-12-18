@@ -10,6 +10,15 @@ export interface RoutingRequest {
   criterion: ReturnType<typeof parseRequest>
   catalog?: string
   limit: number
+  /** Opt-in direct read of the selected catalog when the index is absent; never set without one. */
+  directIfMissing?: true
+}
+
+function directOptIn(value: unknown, catalog: string | undefined) {
+  if (value === undefined) return false
+  check(typeof value === 'boolean', 'Expected directIfMissing to be a boolean')
+  check(!value || catalog !== undefined, 'Direct lookup requires an exact granted catalog')
+  return value
 }
 
 function proofLimit(value: unknown) {
@@ -23,8 +32,11 @@ function proofLimit(value: unknown) {
 
 /** Parse a closed lookup request and require it to stay inside the manifest grant. */
 function parseRoutingRequest(value: unknown, manifest: RoutingManifest): RoutingRequest {
-  const raw = fields(value, 'schema blind delivery criterion revision scopeFile catalog limit')
-  const { catalog, limit, ...rest } = raw
+  const raw = fields(
+    value,
+    'schema blind delivery criterion revision scopeFile catalog limit directIfMissing',
+  )
+  const { catalog, limit, directIfMissing, ...rest } = raw
   const criterion = parseRequest(rest)
   check(criterion.scopeFile === manifest.scopeFile, 'Knowledge scope file mismatch')
   check(sameDelivery(criterion.delivery, manifest.delivery), 'Request delivery mismatch')
@@ -33,10 +45,12 @@ function parseRoutingRequest(value: unknown, manifest: RoutingManifest): Routing
     selected === undefined || manifest.catalogs.some((grant) => grant.id === selected),
     'Requested catalog is not granted by the manifest',
   )
+  const direct = directOptIn(directIfMissing, selected)
   return {
     criterion,
     limit: proofLimit(limit),
     ...(selected !== undefined && { catalog: selected }),
+    ...(direct && { directIfMissing: true as const }),
   }
 }
 

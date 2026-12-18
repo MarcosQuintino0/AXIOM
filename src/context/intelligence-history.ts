@@ -7,6 +7,7 @@ import type { EvidenceGap } from './evidence-types.js'
 import type { RuleEvidence } from './intelligence-evidence.js'
 import { text } from './intelligence-evidence.js'
 import { verifyEvidence } from './library-integrity.js'
+import { currentReview } from './review-verification.js'
 import { boundedText, isRecord, scopedPath } from './safety.js'
 
 export interface ConfirmedFinding {
@@ -20,6 +21,7 @@ export interface ConfirmedFinding {
 }
 
 interface ReviewedReport {
+  origin: unknown
   findings: unknown[]
   reviews: unknown[]
   version: string | null
@@ -70,17 +72,28 @@ async function readReviewedReport(
       !Array.isArray(reviews)
     )
       return null
-    return { findings: report.findings, reviews, version, reportHash: state.reportHash }
+    return {
+      origin: report,
+      findings: report.findings,
+      reviews,
+      version,
+      reportHash: state.reportHash,
+    }
   } catch {
     return null
   }
 }
 
+function validFindingId(id: unknown): id is string {
+  return typeof id === 'string' && findingPattern.test(id)
+}
+
 function findingAt(
+  host: RunContext['reviewEvidence'],
   context: ReviewedReport | null | undefined,
   id: unknown,
 ): ConfirmedFinding | null {
-  if (!context || typeof id !== 'string' || !findingPattern.test(id)) return null
+  if (!context || !validFindingId(id)) return null
   const { findings, reviews, reportHash, version } = context
   const decision = reviews.findLast(
     (item): item is Record<string, unknown> => isRecord(item) && item.finding === id,
@@ -98,6 +111,7 @@ function findingAt(
     !text(decision.reviewer, 120)
   )
     return null
+  if (!currentReview(host, context.origin, decision)) return null
   return {
     finding: id,
     reportHash,
@@ -185,13 +199,14 @@ function readRuleEntry(entry: Record<string, unknown>) {
 type RuleEntry = NonNullable<ReturnType<typeof readRuleEntry>>
 
 async function reviewedEvidence(
+  host: RunContext['reviewEvidence'],
   { origin, version, provenance }: RuleEntry,
   project: string | null,
   reports: Map<string, ReviewedReport | null>,
 ) {
   const key = JSON.stringify([origin, version])
   if (!reports.has(key)) reports.set(key, await libraryOrigin(origin, project, version))
-  const evidence = findingAt(reports.get(key), provenance.finding)
+  const evidence = findingAt(host, reports.get(key), provenance.finding)
   if (
     !evidence ||
     evidence.reportHash !== provenance.reportHash ||
@@ -201,7 +216,9 @@ async function reviewedEvidence(
   }
   const { reviewFingerprint } = provenance
   if (typeof reviewFingerprint !== 'string') return null
-  return verifyEvidence(origin, { ...evidence, reviewFingerprint }) === 'current' ? evidence : null
+  return verifyEvidence(origin, { ...evidence, reviewFingerprint }, host) === 'current'
+    ? evidence
+    : null
 }
 
 function addCurrentRule(
@@ -240,7 +257,11 @@ async function collectLocalFindings(
   const local = await readReviewedReport(ctx.root, ctx.dir, ctx.state, version)
   if (!local) return
   for (const finding of local.findings.slice(0, 80)) {
-    const evidence = findingAt(local, isRecord(finding) ? finding.id : undefined)
+    const evidence = findingAt(
+      ctx.reviewEvidence,
+      local,
+      isRecord(finding) ? finding.id : undefined,
+    )
     if (evidence) history.set(evidence.reportHash + evidence.finding, evidence)
   }
 }
@@ -263,7 +284,7 @@ export async function confirmedHistory(
       gaps.push({ code: 'history-entry-unavailable' })
       continue
     }
-    const evidence = await reviewedEvidence(current, project, reports)
+    const evidence = await reviewedEvidence(ctx.reviewEvidence, current, project, reports)
     if (!evidence) {
       gaps.push({ code: 'history-confirmation-unavailable' })
       continue

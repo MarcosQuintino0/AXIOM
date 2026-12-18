@@ -22,6 +22,7 @@ import { digest, save, withRun } from '../../src/core/store.js'
 import type { RunContext } from '../../src/core/types.js'
 import { intelligence } from '../../src/modules/intelligence.js'
 import { auditLibrary, recall, remember } from '../../src/modules/library.js'
+import { cost } from '../../src/modules/metrics.js'
 import { review } from '../../src/modules/review.js'
 import { present, record } from '../support/fixtures.js'
 
@@ -378,4 +379,21 @@ test('missing or malformed review history prevents reuse even when the report is
   assert.deepEqual(await s.audit(), [{ id, status: 'unavailable' }])
   await writeFile(path, '[null]')
   assert.deepEqual(await s.audit(), [{ id, status: 'unavailable' }])
+})
+
+test('cost credits a distinct finding only while its cited evidence remains intact', async (t) => {
+  const s = await session(t)
+  await s.call((ctx) => review(ctx, decision))
+  const metrics = () => s.call((ctx) => cost(ctx))
+  assert.equal((await metrics()).distinct, 1)
+  for (const path of sealedFiles) {
+    const restore = await append(join(s.dir, path))
+    const current = await metrics()
+    assert.equal(current.distinct, 0, path)
+    assert.equal(current.confirmed, 0, path)
+    assert.equal(current.pending, 1, path)
+    assert.equal(current.costPerIssue, null, path)
+    await restore()
+    assert.equal((await metrics()).distinct, 1, path)
+  }
 })

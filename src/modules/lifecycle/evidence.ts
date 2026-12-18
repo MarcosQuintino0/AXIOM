@@ -11,7 +11,7 @@ import { digest } from '../../core/shared/hash.js'
 import type { RunContext } from '../../core/types.js'
 import { loopbackUrl } from '../lifecycle-regression.js'
 import type { RecordedFinding } from '../report-types.js'
-import { handoff, readReviewHistory } from '../review.js'
+import { handoff, readReviewHistory, reviewAssurance } from '../review.js'
 
 export const findingId = /^F[1-9]\d*$/
 const experimentId = /^E[1-9]\d*$/
@@ -176,6 +176,7 @@ export function confirmed(ctx: RunContext, finding: string) {
     decision && decision.verdict === 'confirmed' && decision.reportHash === ctx.state.reportHash,
     'O achado exige uma revisão confirmada vigente',
   )
+  reviewAssurance(ctx, decision)
   const { original, runs } = findingEvidence(ctx.dir, decision.reportHash, finding)
   const openRun = (id: string) => loadRun(ctx.dir, runs, id)
   for (const { id } of item.evidence) openRun(id)

@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { currentReview } from '../context/review-verification.js'
 import { isRecord, safeLabel } from '../context/safety.js'
 import type { EvidenceGap, RepositoryEvidence } from '../contracts/evidence.js'
 import { writeArtifact } from '../core/persistence/artifacts.js'
@@ -17,7 +18,7 @@ interface ReleaseAnalysis {
   gaps?: EvidenceGap[]
 }
 
-interface ReleaseReview {
+interface ReleaseReview extends Record<string, unknown> {
   finding: string
   verdict: string
   reportHash: string
@@ -106,9 +107,11 @@ function outstandingFindings({ ctx, findings, reviews }: ReleaseEvidence, notes:
   const outstanding = []
   for (const finding of findings) {
     if (notes.some((entry) => entry.finding === finding.id)) continue
-    const review = reviews.findLast(
+    const latest = reviews.findLast(
       (item) => item.finding === finding.id && item.reportHash === ctx.state.reportHash,
     )
+    const review =
+      latest && currentReview(ctx.reviewEvidence, ctx.state, latest) ? latest : undefined
     if (review?.verdict !== 'refuted')
       outstanding.push({
         id: finding.id,

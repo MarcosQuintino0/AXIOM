@@ -3,13 +3,7 @@
   "title": "qa-revisar output",
   "description": "Conclusão estruturada para avaliação. Preserve os formatos nativos dos artefatos e comandos.",
   "type": "object",
-  "required": [
-    "finding",
-    "reviewer",
-    "verdict",
-    "reason",
-    "reproduction"
-  ],
+  "required": ["finding", "reviewer", "verdict", "reason", "reproduction"],
   "properties": {
     "finding": {
       "type": "string",
@@ -26,11 +20,7 @@
       "type": "string",
       "minLength": 1,
       "pattern": "\\S",
-      "enum": [
-        "confirmed",
-        "refuted",
-        "inconclusive"
-      ]
+      "enum": ["confirmed", "refuted", "inconclusive"]
     },
     "reason": {
       "type": "string",
@@ -41,6 +31,26 @@
       "type": "string",
       "minLength": 1,
       "pattern": "\\S"
+    },
+    "verification": {
+      "type": "object",
+      "description": "Opcional. Somente identificadores. O host confirma a sessão separada, o achado e as execuções.",
+      "required": ["session", "control", "source"],
+      "properties": {
+        "session": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,119}$"
+        },
+        "control": {
+          "type": "string",
+          "pattern": "^E[1-9][0-9]*$"
+        },
+        "source": {
+          "type": "string",
+          "pattern": "^E[1-9][0-9]*$"
+        }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false

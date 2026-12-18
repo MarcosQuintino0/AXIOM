@@ -44,8 +44,14 @@ interface RoutingAnswer {
   omitted: number
 }
 
+/**
+ * Opt-in outcome read from the one requested granted catalog because the private index was
+ * missing. The markers keep a single-source answer distinguishable from a routed one.
+ */
+type DirectOutcome = (RoutingAnswer | RoutingState) & { index: 'missing'; read: 'direct' }
+
 /** Every public lookup outcome. */
-export type LookupResult = RoutingState | RoutingAmbiguity | RoutingAnswer
+export type LookupResult = RoutingState | RoutingAmbiguity | RoutingAnswer | DirectOutcome
 
 interface Pinned {
   root: string
@@ -125,7 +131,7 @@ async function resolveLive(
   pin: Pinned,
   loaded: LoadedCatalog,
   roots: Map<string, string>,
-): Promise<LookupResult> {
+): Promise<RoutingAnswer | RoutingState> {
   const { raw, catalog } = loaded
   const sessions = parseSessions(raw.sessions, catalog)
   const request = pin.request.criterion
@@ -150,6 +156,25 @@ async function locate(pin: Pinned) {
   return { found, hashed }
 }
 
+/**
+ * Answer from the requested granted catalog only, after the index reported it missing.
+ * The same live grant, delivery, authority and proof checks apply; a revoked rule stays unavailable.
+ */
+async function resolveDirect(
+  pin: Pinned,
+  hashed: ReadonlyMap<string, string>,
+  roots: Map<string, string>,
+): Promise<LookupResult> {
+  const grant = pin.manifest.catalogs.find((row) => row.id === pin.request.catalog)
+  const content = grant && hashed.get(grant.alias)
+  if (!grant || content === undefined) return state(refresh)
+  const live = await liveCandidate(pin, grant, content)
+  if (live === refresh) return state(refresh)
+  const result = live ? await resolveLive(pin, live, roots) : state('unavailable')
+  if (result.status === refresh) return result
+  return { ...result, index: 'missing', read: 'direct' }
+}
+
 /** Route one criterion request through the private index and answer it from live evidence. */
 export async function lookupIndex(
   root: string,
@@ -165,6 +190,9 @@ export async function lookupIndex(
   if (view.revision < 1) return state('not-indexed')
   const pin = { root, manifest, request, scope, view }
   const { found, hashed } = await locate(pin)
+  // Only an absent index admits the opt-in; a stale index never falls back.
+  if (found.status === 'not-indexed' && request.directIfMissing)
+    return resolveDirect(pin, hashed, roots)
   if (found.status !== 'located') return state(found.status)
   const visible = await liveCandidates(pin, found.catalogs, hashed)
   if (visible === refresh) return state(refresh)
