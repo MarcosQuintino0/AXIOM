@@ -91,7 +91,7 @@ export function successAt(result: ExperimentResult, assertion: AssertionEvidence
 export function comparisonSource(steps: readonly ExperimentStepInput[], index: number) {
   function source(operand: unknown): unknown {
     if (!isRecord(operand) || typeof operand.ref !== 'string') return operand
-    const producer = steps.slice(0, index - 1).find((step) => step.saveAs === operand.ref)
+    const producer = steps.slice(0, index - 1).findLast((step) => step.saveAs === operand.ref)
     check(producer, 'Observação sem origem')
     const { saveAs, ...action } = producer
     const { ref, ...projection } = operand

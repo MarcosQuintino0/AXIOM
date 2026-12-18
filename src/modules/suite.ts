@@ -11,7 +11,8 @@ import { isRecord, requireThat as check } from '../core/shared/assertions.js'
 import { now } from '../core/shared/clock.js'
 import type { RunContext } from '../core/types.js'
 import { validatedAutomation } from './lifecycle/automation.js'
-import { confirmed, fileHash, findingId } from './lifecycle/evidence.js'
+import { confirmed, failureAt, fileHash, findingId } from './lifecycle/evidence.js'
+import { guardCoverage } from './lifecycle/guards.js'
 import { recheckedRetest } from './lifecycle/recheck.js'
 import { latestReceipt, readBug, readReceipt } from './lifecycle/records.js'
 import { loopbackUrl, runRegression } from './lifecycle-regression.js'
@@ -66,7 +67,13 @@ function lacksStepDigests(receipt: Record<string, unknown>): boolean {
   return references.every((item) => isRecord(item) && !('runPlanHash' in item))
 }
 
-async function approvedCandidate(ctx: RunContext, finding: Finding, changed: Set<string>) {
+function keepsGuards(data: ReturnType<typeof confirmed>, steps: readonly ExperimentStepInput[]) {
+  const { plan, result } = data.main
+  const failure = failureAt(plan, result)
+  return failure && guardCoverage({ plan, result, central: failure.step }, steps).preserved
+}
+
+function currentBug(ctx: RunContext, finding: Finding) {
   if (!findingId.test(finding.id)) return undefined
   const folder = join(ctx.dir, 'bugs', finding.id)
   const bug = readBug(folder)
@@ -79,12 +86,21 @@ async function approvedCandidate(ctx: RunContext, finding: Finding, changed: Set
   )
   const retest = latestReceipt(folder, bug, 'retest')
   if (retest?.status !== 'fixed' || lacksStepDigests(retest)) return undefined
+  return { folder, bug }
+}
+
+async function approvedCandidate(ctx: RunContext, finding: Finding, changed: Set<string>) {
+  const current = currentBug(ctx, finding)
+  if (!current) return undefined
+  const { folder, bug } = current
   const entry = bug.history.findLast((item) => item.action === 'automate')
   if (!entry) return undefined
   const { file, record } = readReceipt(folder, entry)
   if (record.status !== 'validated') return undefined
-  recheckedRetest(ctx, confirmed(ctx, finding.id), folder, bug)
+  const data = confirmed(ctx, finding.id)
+  recheckedRetest(ctx, data, folder, bug)
   const approved = validatedAutomation(file, record, 'suite')
+  if (!keepsGuards(data, approved.steps)) return undefined
   const test = safeRelative(approved.test)
   check(
     test && fileHash(await scopedPath(ctx.root, test)) === approved.testHash,

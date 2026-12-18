@@ -16,6 +16,7 @@ import { account, remaining } from './planning.js'
 import { pendingCases } from './portfolio.js'
 import { refusedSamples } from './portfolio/refusals.js'
 import { active, assignments } from './team/assignments.js'
+import { prerequisiteBlocks } from './team/requirements.js'
 import { linkReservation } from './team/reservation.js'
 
 type Runner = Parameters<typeof experiment>[2]
@@ -23,6 +24,7 @@ interface TeamInput {
   action: string
   agent: string
   risk?: string
+  refreshPrerequisite?: boolean
   id?: string
   note?: unknown
   plan?: ExperimentPlan
@@ -113,8 +115,12 @@ export function evidenceSummary(ctx: RunContext, id: string) {
 
 /** Show active assignments, available work, and recent evidence. */
 export function pulse(ctx: RunContext) {
+  return teamBoard(ctx)
+}
+
+function teamBoard(ctx: RunContext, attempted?: ReadonlySet<string>) {
   const { state } = ctx
-  const board = assignments(ctx)
+  const board = assignments(ctx, attempted)
   return {
     ...board,
     shared: (state.jobs ?? [])
@@ -130,12 +136,11 @@ export function pulse(ctx: RunContext) {
   }
 }
 
-function claim(ctx: RunContext, input: TeamInput, jobs: TeamJob[]): ClaimedJob {
+function claim(ctx: RunContext, input: TeamInput, jobs: TeamJob[], board = pulse(ctx)): ClaimedJob {
   const { agent } = input
   for (const job of jobs) if (job.status === 'assigned' && !active(job)) job.status = 'expired'
   check(!jobs.some((job) => active(job) && job.agent === agent), 'Agente já tem uma atribuição')
   check(jobs.length < 500, 'Limite de atribuições')
-  const board = pulse(ctx)
   const choice = board.available.find((job) => !input.risk || input.risk === job.risk)
   check(choice, 'Sem atribuição disponível para o risco')
   const task: TeamJob = {
@@ -176,7 +181,7 @@ function validateExperiment(
 async function executeAssignment(
   ctx: RunContext,
   task: TeamJob,
-  { plan, reason }: { plan: ExperimentPlan; reason: string },
+  { plan, reason, refresh }: { plan: ExperimentPlan; reason: string; refresh: boolean },
   runner?: Runner,
 ): Promise<TeamEvent> {
   const { runs } = ctx.state
@@ -184,7 +189,7 @@ async function executeAssignment(
   const existing = runs.find(
     (run: RunRecord) => run.planHash && signature(verified(ctx.dir, run, 'plan').steps) === key,
   )
-  if (existing) {
+  if (existing && !refresh) {
     Object.assign(task, { status: 'duplicate', note: reason, run: existing.id, finished: now() })
     return {
       status: 'duplicate',
@@ -248,20 +253,61 @@ export async function team(
     return pulse(ctx)
   }
   check(action === 'execute', 'Ação desconhecida')
+  const blocks = prerequisiteBlocks(
+    ctx,
+    jobs.filter((job) => job !== task && active(job)),
+  )
+  check(!blocks.has(task.risk), 'Pré-requisito sem comprovação atual')
 
   const plan = input.plan
   validateExperiment(plan, task)
-  return executeAssignment(ctx, task, { plan, reason }, runner)
+  check(
+    input.refreshPrerequisite === undefined || typeof input.refreshPrerequisite === 'boolean',
+    'refreshPrerequisite deve ser booleano',
+  )
+  const refresh = input.refreshPrerequisite === true
+  if (refresh) validateRefresh(ctx, task, plan, blocks)
+  return executeAssignment(ctx, task, { plan, reason, refresh }, runner)
+}
+
+function validateRefresh(
+  ctx: RunContext,
+  task: TeamJob,
+  plan: ExperimentPlan,
+  blocks: ReturnType<typeof prerequisiteBlocks>,
+) {
+  const links = [...(plan.riskChecks ?? []), ...(plan.probes ?? [])]
+  const supports = (position: number) =>
+    (!links.length && !plan.riskChecks) ||
+    links.some((link) => link.risk === task.risk && link.step === position)
+  check(
+    ctx.mission.requirements?.some(
+      (edge) =>
+        edge.parent === task.risk &&
+        blocks.get(edge.child)?.id === task.risk &&
+        edge.source === plan.source &&
+        signature(edge.steps) === signature(plan.steps) &&
+        supports(edge.position),
+    ),
+    'Repetição exige o plano de um pré-requisito pendente',
+  )
 }
 
 type ProposalResult = PromiseSettledResult<Proposal>
 
-async function claimRound(ctx: RunContext, board: ReturnType<typeof pulse>) {
+function claimRound(ctx: RunContext, attempted: Set<string>) {
+  const board = teamBoard(ctx, attempted)
   const tasks: ClaimedJob[] = []
+  if (!board.available.length) return tasks
+  const jobs = (ctx.state.jobs ??= [])
+  check(jobs.length + board.available.length <= 500, 'Limite de atribuições')
   for (const item of board.available) {
-    const agent = 'worker-' + ((ctx.state.jobs?.length ?? 0) + 1)
-    tasks.push(await team(ctx, { action: 'claim', agent, risk: item.risk }))
+    const agent = 'worker-' + (jobs.length + 1)
+    tasks.push(claim(ctx, { action: 'claim', agent, risk: item.risk }, jobs, board))
   }
+  // A strict prerequisite gets one proposal per invocation. A retry needs a fresh decision.
+  for (const { risk } of tasks)
+    if (ctx.mission.requirements?.some(({ parent }) => parent === risk)) attempted.add(risk)
   ctx.flush()
   return tasks
 }
@@ -342,10 +388,10 @@ export async function orchestrate(
     'Configuração de equipe inválida',
   )
   const events: TeamEvent[] = []
+  const attempted = new Set<string>()
   for (let round = 0; round < rounds; round++) {
-    const board = pulse(ctx)
-    if (!board.available.length) break
-    const tasks = await claimRound(ctx, board)
+    const tasks = claimRound(ctx, attempted)
+    if (!tasks.length) break
     const answers = await Promise.allSettled(
       tasks.map((task) => Promise.resolve().then(() => propose(structuredClone(task)))),
     )
