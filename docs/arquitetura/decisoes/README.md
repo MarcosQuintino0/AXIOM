@@ -31,6 +31,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0025 · Perfil local por produto](0025-perfil-produto.md) | Como encadear tarefas e registrar observações entre missões? |
 | [0026 · Perfis portáteis de skills](0026-perfis-portateis.md) | Como distribuir as skills por perfil sem conceder privilégios? |
 | [0027 · Capacidades declaradas na entrada por produto](0027-capacidades-produto.md) | Como preparar as etapas e retomar uma missão? |
+| [0028 · Chamados locais no acervo](0028-chamados-locais.md) | Como receber revisões de chamados sem confirmar propostas? |
 
 ## Quando escrever
 

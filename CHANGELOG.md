@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- O [adaptador de chamados locais](docs/chamados-locais.md) preserva revisões e divergências sem substituir regras confirmadas. Mudança compatível (MINOR).
+
 - A [entrada por produto](docs/produto.md) descreve capacidades e recupera o estado da missão sem iniciar testes. Mudança compatível (MINOR).
 
 - Os [perfis portáteis](docs/perfis.md) separam uso funcional e engenharia sem copiar permissões de publicação. Mudança compatível (MINOR).
