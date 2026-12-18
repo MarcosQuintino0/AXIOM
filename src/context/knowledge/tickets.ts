@@ -236,6 +236,7 @@ function unavailable(error: unknown) {
 
 /** Synchronize one explicit export path under the QA root. Invalid content still fails closed. */
 export function syncTickets(root: string, scope: KnowledgeScope, source: string, path: string) {
+  requireSource(parseScope(scope), source)
   let value: unknown
   try {
     value = readLocal(root, path)
@@ -246,13 +247,18 @@ export function syncTickets(root: string, scope: KnowledgeScope, source: string,
   return importTickets(root, scope, source, value)
 }
 
-function reviewedAs(view: KnowledgeView, id: string, verdict: KnowledgeReview['verdict']) {
+function reviewedAs(
+  view: KnowledgeView,
+  rule: KnowledgeRecord,
+  verdict: KnowledgeReview['verdict'],
+) {
   return view.items.some(
     (item) =>
       item.kind === 'decision' &&
       !item.stale &&
       item.review?.verdict === verdict &&
-      item.derivedFrom?.includes(id),
+      item.derivedFrom?.includes(rule.id) &&
+      item.review.references.some((ref) => ref.id === rule.id && ref.digest === rule.digest),
   )
 }
 
@@ -277,10 +283,8 @@ export function ruleStatus(view: KnowledgeView, key: string): RuleStatus {
   const fresh = claims.filter((item) => !item.stale)
   const rules = fresh.filter((item) => item.kind === 'rule')
   const proposals = fresh.filter((item) => item.kind === 'ticket').map((item) => item.id)
-  const refuted = rules
-    .filter((item) => reviewedAs(view, item.id, 'refuted'))
-    .map((item) => item.id)
-  const confirmed = rules.filter((item) => reviewedAs(view, item.id, 'confirmed'))
+  const refuted = rules.filter((item) => reviewedAs(view, item, 'refuted')).map((item) => item.id)
+  const confirmed = rules.filter((item) => reviewedAs(view, item, 'confirmed'))
   const ruled = stateOf(rules, refuted, confirmed)
   const state = ruled === 'absent' && proposals.length ? 'proposed' : ruled
   const current = state === 'confirmed' ? confirmed[0] : undefined

@@ -346,3 +346,22 @@ test('the documented example runs as written', (t) => {
   assert.equal(log.duplicates, 1)
   assert.equal(ruleStatus(view, 'refund.window').state, 'proposed')
 })
+
+test('changing content under a stable rule ID invalidates its previous review', (t) => {
+  const { root } = workspace(t)
+  const original = ingestKnowledge(root, grant, { items: [rule('window', '30 days')] })
+  ingestKnowledge(root, grant, { items: [decision('review-30', original, 'window')] })
+  const changed = ingestKnowledge(root, grant, { items: [rule('window', '45 days')] })
+  assert.equal(ruleStatus(changed, key).current, undefined)
+})
+test('an invisible curated item is never replaced by a ticket refresh', (t) => {
+  const { root } = workspace(t)
+  ingestKnowledge(root, grant, {
+    items: [{ ...rule('scheduled', '45 days'), source: 'zoho', validFrom: '2026-12-20' }],
+  })
+  assert.throws(
+    () => importTickets(root, grant, 'zoho', exported(revision('1042', 1))),
+    /hidden records/,
+  )
+  assert.deepEqual(ids(readKnowledge(root, { ...grant, asOf: '2026-12-21' })), ['scheduled'])
+})

@@ -115,7 +115,15 @@ export function amendKnowledge(
   const grant = parseScope(scope)
   const result = withStore(root, grant, true, (store) => {
     const before = current(store, grant)
-    const view = apply(store, grant, parseBatch(grant, plan(before)))
+    const changes = parseBatch(grant, plan(before))
+    const touched = new Set([...changes.items.map((item) => item.source), ...changes.unavailable])
+    const visible = new Set(before.items.map((item) => item.id))
+    const prior = latest(store, grant.version)
+    check(
+      !prior?.items.some((item) => touched.has(item.source) && !visible.has(item.id)),
+      'Cannot amend a source with hidden records',
+    )
+    const view = apply(store, grant, changes)
     return { before, view }
   })
   check(result, 'Unable to open the product store')
