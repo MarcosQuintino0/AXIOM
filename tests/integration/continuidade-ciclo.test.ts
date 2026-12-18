@@ -60,6 +60,11 @@ test('restoring an earlier confirmation after refutation does not reauthorize kn
   review(reopen(), { ...confirmed, verdict: 'refuted', reason: 'Synthetic replay matched' })
   assert.throws(() => exportKnowledge(reopen(), rule), /Exige revisão confirmada vigente/)
 
+  assert.deepEqual(
+    readReviewHistory(reviews).map((row) => row.verdict),
+    ['confirmed', 'refuted'],
+  )
+
   writeFileSync(reviews, confirmedOnly)
   const fresh = reopen()
   assert.throws(() => exportKnowledge(fresh, rule), /not accepted by its checkpoint/)
