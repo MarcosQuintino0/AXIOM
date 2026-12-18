@@ -48,6 +48,20 @@ function testRef(value: unknown): value is CoverageLink['test'] {
   return record(value, 2) && reference(value.spec) && text(value.caseId)
 }
 
+/**
+ * Effect and control are read after the action and re-read at stage `api` before it (baseline and
+ * control-before). The four rows must be distinct subjects, so neither may already be `api`.
+ */
+function distinctRows(effect: Checkpoint, control: Checkpoint) {
+  const before = (subject: Subject): Subject => ({ ...subject, stage: 'api' })
+  const keys = [effect.subject, control.subject, before(effect.subject), before(control.subject)]
+  return (
+    effect.subject.stage !== 'api' &&
+    control.subject.stage !== 'api' &&
+    new Set(keys.map(subjectKey)).size === keys.length
+  )
+}
+
 function link(value: unknown): value is CoverageLink {
   if (!record(value, 6)) return false
   const { effect, control } = value
@@ -58,7 +72,7 @@ function link(value: unknown): value is CoverageLink {
     testRef(value.test) &&
     checkpoint(effect) &&
     checkpoint(control) &&
-    subjectKey(effect.subject) !== subjectKey(control.subject)
+    distinctRows(effect, control)
   )
 }
 

@@ -5,7 +5,7 @@ import type { EvaluatedComparison, Evidence } from './evidence.js'
 import { evaluateTrace } from './evidence.js'
 import { diagnoseForensics } from './forensics.js'
 import { scopeKey, subjectKey } from './identity.js'
-import type { Checkpoint, ForensicsInput, Reference, Scope, Subject } from './types.js'
+import type { Checkpoint, ForensicsInput, Reference, Scalar, Scope, Subject } from './types.js'
 import { requireForensicsInput } from './validation.js'
 
 /** Reviewed finding, acceptance criterion and regression test referenced by their originals. */
@@ -14,7 +14,11 @@ export interface CoverageLink {
   finding: Reference
   criterion: Reference
   test: { spec: Reference; caseId: string }
-  /** Business effect that must hold after the action, such as the removed record being absent. */
+  /**
+   * Business effect that must hold after the action, such as the removed record being absent.
+   * Its target and field must also be asserted at stage `api` before the action with a literal
+   * different from `expected` (baseline), and that literal must be equal across the pair.
+   */
   effect: Checkpoint
   /** Unrelated record that must be asserted unchanged before (api) and after (persistence). */
   control: Checkpoint
@@ -58,6 +62,8 @@ export interface ProofCheck {
   accepted: boolean
   problem?: ProofProblem
   delivery?: string
+  /** Literal initial value of the effect target, present only on accepted proofs. */
+  baseline?: Scalar
   matrix: Record<string, Cell>
 }
 
@@ -66,11 +72,13 @@ interface Row {
   subject: Subject
 }
 
+const before = (subject: Subject): Subject => ({ ...subject, stage: 'api' })
+
 function rows(link: CoverageLink): Row[] {
-  const before: Subject = { ...link.control.subject, stage: 'api' }
   return [
+    { key: 'effect-before', subject: before(link.effect.subject) },
     { key: 'effect', subject: link.effect.subject },
-    { key: 'control-before', subject: before },
+    { key: 'control-before', subject: before(link.control.subject) },
     { key: 'control-after', subject: link.control.subject },
   ]
 }
@@ -135,7 +143,7 @@ function failsForExpectedReason(link: CoverageLink, attempt: Attempted, evidence
     subjectKey(attempt.checkpoint.subject) === subjectKey(link.effect.subject) &&
     failure !== undefined &&
     subjectKey(failure.actual.subject) === subjectKey(link.effect.subject) &&
-    cell(evidence, { ...link.control.subject, stage: 'api' }) === 'asserted-match'
+    cell(evidence, before(link.control.subject)) === 'asserted-match'
   )
 }
 
@@ -154,17 +162,16 @@ function controlOrdered(link: CoverageLink, evidence: Evidence) {
   const sequenceOf = (subject: Subject) =>
     evidence.comparisons.find((entry) => subjectKey(entry.actual.subject) === subjectKey(subject))
       ?.actual.sequence
-  const before = sequenceOf({ ...link.control.subject, stage: 'api' })
+  const first = sequenceOf(before(link.control.subject))
   const after = sequenceOf(link.control.subject)
   const effect = sequenceOf(link.effect.subject)
-  if (before === undefined || after === undefined || effect === undefined) return false
-  return before < effect && effect < after
+  if (first === undefined || after === undefined || effect === undefined) return false
+  return first < effect && effect < after
 }
 
-interface Judged {
-  problem?: ProofProblem
-  matrix: Record<string, Cell>
-}
+type Judged =
+  | { problem: ProofProblem; matrix: Record<string, Cell> }
+  | { problem?: undefined; baseline: Scalar; matrix: Record<string, Cell> }
 
 /** Only failed or passed runs count as execution; skipped or interrupted runs never do. */
 function terminalProblem(manifest: ForensicsInput, executed: readonly Attempted[]) {
@@ -172,6 +179,29 @@ function terminalProblem(manifest: ForensicsInput, executed: readonly Attempted[
   if (kinds.includes('interrupted')) return 'interrupted'
   if (kinds.includes('skipped')) return 'not-executed'
   return undefined
+}
+
+/**
+ * Equivalent mass: the effect target is observed once and asserted once at stage `api` with an
+ * independent literal, before the effect is read, and that literal differs from the expected
+ * effect. Returns the literal so the pair can require the same initial value on both builds.
+ */
+function baselineOf(link: CoverageLink, evidence: Evidence, effect: EvaluatedComparison) {
+  const key = subjectKey(before(link.effect.subject))
+  const asserted = evidence.comparisons.filter((entry) => subjectKey(entry.actual.subject) === key)
+  const [only, extra] = asserted
+  const operand = only?.comparison.expected
+  if (
+    !only ||
+    extra ||
+    evidence.observations.get(key)?.length !== 1 ||
+    operand?.kind !== 'literal' ||
+    only.outcome !== 'match' ||
+    only.comparison.sequence >= effect.actual.sequence ||
+    operand.value === link.effect.expected
+  )
+    return undefined
+  return { value: operand.value }
 }
 
 function independentChecks(link: CoverageLink, role: ProofRole, evidence: Evidence) {
@@ -182,22 +212,24 @@ function independentChecks(link: CoverageLink, role: ProofRole, evidence: Eviden
         entry.comparison.expected.kind === 'literal' &&
         entry.expected === expected,
     )
-  const before = find({ ...link.control.subject, stage: 'api' }, link.control.expected)
+  const first = find(before(link.control.subject), link.control.expected)
   const effect = find(link.effect.subject, link.effect.expected)
   if (
-    !before ||
+    !first ||
     !effect ||
-    before.outcome !== 'match' ||
-    before.actual.sequence >= effect.actual.sequence
+    first.outcome !== 'match' ||
+    first.actual.sequence >= effect.actual.sequence
   )
-    return false
-  if (role === 'defective') return effect.outcome === 'mismatch'
+    return undefined
+  const baseline = baselineOf(link, evidence, effect)
+  if (!baseline) return undefined
+  if (role === 'defective') return effect.outcome === 'mismatch' ? baseline : undefined
   const after = find(link.control.subject, link.control.expected)
-  return (
+  const ok =
     after !== undefined &&
     after.actual.sequence > effect.actual.sequence &&
     after.outcome === 'match'
-  )
+  return ok ? baseline : undefined
 }
 
 function judgeExecution(link: CoverageLink, role: ProofRole, manifest: ForensicsInput): Judged {
@@ -212,17 +244,17 @@ function judgeExecution(link: CoverageLink, role: ProofRole, manifest: Forensics
     return { problem: 'incomplete-execution', matrix }
   const judge = role === 'defective' ? failsForExpectedReason : passesWithControl
   const terminal = role === 'defective' ? 'failed' : 'passed'
-  const ok = executed.every((attempt) => {
+  const baselines = executed.map((attempt) => {
     const trace = manifest.batch.traces[attempt.traceIndex]
     const evidence = trace ? evaluateTrace(trace) : undefined
-    return (
-      trace?.terminal.kind === terminal &&
-      !!evidence &&
-      independentChecks(link, role, evidence) &&
-      judge(link, attempt, evidence)
-    )
+    if (trace?.terminal.kind !== terminal || !evidence) return undefined
+    const baseline = independentChecks(link, role, evidence)
+    return baseline && judge(link, attempt, evidence) ? baseline : undefined
   })
-  return ok ? { matrix } : { problem: 'unexpected-outcome', matrix }
+  const [first] = baselines
+  if (!first || baselines.some((entry) => entry === undefined || entry.value !== first.value))
+    return { problem: 'unexpected-outcome', matrix }
+  return { matrix, baseline: first.value }
 }
 
 /** Revalidate one proof from its raw bytes; revoked or unexecuted evidence is never accepted. */
@@ -242,23 +274,31 @@ export function checkProof(
   if (!sameTest(link, read.manifest))
     return { pointer, accepted: false, problem: 'foreign-test', delivery, matrix: empty }
   const judged = judgeExecution(link, pointer.role, read.manifest)
-  if (judged.problem)
+  if (judged.problem !== undefined)
     return { pointer, accepted: false, problem: judged.problem, delivery, matrix: judged.matrix }
-  return { pointer, accepted: true, delivery, matrix: judged.matrix }
+  const { baseline, matrix } = judged
+  return { pointer, accepted: true, delivery, baseline, matrix }
 }
 
 type CoverageVerdict =
   | { verdict: 'covered'; reason: 'detected-before-and-passed-after' }
-  | { verdict: 'not-demonstrated'; reason: 'missing-contrast' }
+  | { verdict: 'not-demonstrated'; reason: 'missing-contrast' | 'divergent-baseline' }
   | { verdict: 'unknown'; reason: 'no-valid-execution' }
 
+/** A pair needs different deliveries and the same asserted initial value of the effect target. */
 function verdictOf(checks: readonly ProofCheck[]): CoverageVerdict {
   const accepted = (role: ProofRole) =>
     checks.filter((entry) => entry.accepted && entry.pointer.role === role)
   const defective = accepted('defective')
   const corrected = accepted('corrected')
-  const pair = defective.find((left) => corrected.some((right) => right.delivery !== left.delivery))
-  if (pair) return { verdict: 'covered', reason: 'detected-before-and-passed-after' }
+  const contrasts = defective.flatMap((left) =>
+    corrected
+      .filter((right) => right.delivery !== left.delivery)
+      .map((right): [ProofCheck, ProofCheck] => [left, right]),
+  )
+  if (contrasts.some(([left, right]) => left.baseline === right.baseline))
+    return { verdict: 'covered', reason: 'detected-before-and-passed-after' }
+  if (contrasts.length > 0) return { verdict: 'not-demonstrated', reason: 'divergent-baseline' }
   const executed = checks.some((entry) => entry.problem === 'unexpected-outcome' || entry.accepted)
   if (executed) return { verdict: 'not-demonstrated', reason: 'missing-contrast' }
   return { verdict: 'unknown', reason: 'no-valid-execution' }
