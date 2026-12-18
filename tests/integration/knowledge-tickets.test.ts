@@ -380,3 +380,25 @@ test('a changed ancestor invalidates the review even when the rule text is ident
   const changed = ingestKnowledge(root, grant, { items: [{ ...parent, text: 'changed source' }] })
   assert.equal(ruleStatus(changed, key).current, undefined)
 })
+
+test('a mixed view cannot ignore a visible refutation of the exact rule', (t) => {
+  const { root } = workspace(t)
+  const item = rule('window', '30 days')
+  const other = { ...rule('source', '30 days'), source: 'zoho' }
+  const initial = ingestKnowledge(root, grant, { items: [item, other] })
+  const positive = decision('yes', initial, 'window')
+  const negative = decision('no', initial, 'window', 'refuted')
+  const cited = initial.items.find((record) => record.id === 'source')
+  assert.ok(cited && negative.review && negative.derivedFrom)
+  negative.derivedFrom.push('source')
+  negative.review.references.push({ id: 'source', digest: cited.digest })
+  const disputed = ingestKnowledge(root, grant, { items: [positive, negative] })
+  const modified = ingestKnowledge(root, grant, { items: [{ ...other, text: 'changed' }] })
+  // Refresh drops the dependent review. A previously assembled view may still contain it.
+  assert.ok(!modified.items.some((item) => item.id === 'no'))
+  const prior = disputed.items.find((item) => item.id === 'no')
+  assert.ok(prior)
+  const mixed = { ...modified, items: [...modified.items, prior] }
+  assert.equal(ruleStatus(mixed, key).current, undefined)
+  assert.equal(ruleStatus(mixed, key).state, 'disputed')
+})

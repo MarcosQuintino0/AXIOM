@@ -252,6 +252,14 @@ function reviewedAs(
   rule: KnowledgeRecord,
   verdict: KnowledgeReview['verdict'],
 ) {
+  if (verdict === 'refuted')
+    return view.items.some(
+      (item) =>
+        item.kind === 'decision' &&
+        !item.stale &&
+        item.review?.verdict === 'refuted' &&
+        item.review.references.some((ref) => ref.id === rule.id && ref.digest === rule.digest),
+    )
   const records = new Map(view.items.map((item) => [item.id, item]))
   return view.items.some(
     (item) =>
