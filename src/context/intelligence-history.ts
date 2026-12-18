@@ -6,6 +6,7 @@ import type { RunContext } from '../core/types.js'
 import type { EvidenceGap } from './evidence-types.js'
 import type { RuleEvidence } from './intelligence-evidence.js'
 import { text } from './intelligence-evidence.js'
+import { verifyEvidence } from './library-integrity.js'
 import { currentReview } from './review-verification.js'
 import { boundedText, isRecord, scopedPath } from './safety.js'
 
@@ -213,7 +214,9 @@ async function reviewedEvidence(
   ) {
     return null
   }
-  return evidence
+  const { reviewFingerprint } = provenance
+  if (typeof reviewFingerprint !== 'string') return null
+  return verifyEvidence(origin, { ...evidence, reviewFingerprint }) === 'current' ? evidence : null
 }
 
 function addCurrentRule(

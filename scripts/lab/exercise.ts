@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { digest } from '../../src/core/shared/hash.js'
 import { validateBudget } from '../measurements/campaign.js'
 import { loadCatalog } from '../observatory/catalog.js'
+import { semanticInputIssues } from '../observatory/semantics.js'
 import { taskContract } from '../observatory/task-contract.js'
 import { checked, closed, contractFile, textValue } from '../observatory/validation.js'
 import type { LabTarget } from './decision.js'
@@ -93,6 +94,8 @@ function prepareTask(root: string, item: Trial, repetition: number) {
   const target: LabTarget = { skill, caseId, capability, critical, repetition, kind: 'behavior' }
   const { instructions, input: inputSchema, output } = materials(root, skill)
   const contract = taskContract(inputSchema, output)(input, caseId)
+  const issues = semanticInputIssues(skill, input)
+  if (issues.length) throw new Error('Invalid case input: ' + caseId + ' ' + issues.join('; '))
   const id = digest(JSON.stringify([skill, caseId, repetition])).slice(0, 16)
   return { target, expectation, task: { id, skill, request, input, contract, instructions } }
 }
