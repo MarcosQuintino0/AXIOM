@@ -69,7 +69,7 @@ function hasCurrentApproval(ctx: RunContext, finding: string): boolean {
   return (
     review?.verdict === 'confirmed' &&
     review.reportHash === ctx.state.reportHash &&
-    currentReview(ctx.reviewEvidence, ctx.state.id, { ...review })
+    currentReview(ctx.reviewEvidence, ctx.state, { ...review })
   )
 }
 

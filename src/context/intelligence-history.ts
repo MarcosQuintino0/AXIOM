@@ -73,7 +73,7 @@ async function readReviewedReport(
     )
       return null
     return {
-      origin: report.id,
+      origin: report,
       findings: report.findings,
       reviews,
       version,

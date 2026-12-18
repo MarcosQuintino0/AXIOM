@@ -70,7 +70,7 @@ export function readReportPreview({ dir, state, reviewEvidence }: RunContext): {
   const reviewPath = join(dir, 'reviews.json')
   const history = existsSync(reviewPath) ? read<ReviewEntry[]>(reviewPath) : []
   const reviews = history.map((entry): ReviewEntry =>
-    currentReview(reviewEvidence, state.id, { ...entry })
+    currentReview(reviewEvidence, state, { ...entry })
       ? entry
       : { ...entry, verdict: 'inconclusive', reason: 'Revisão sem confirmação vigente' },
   )

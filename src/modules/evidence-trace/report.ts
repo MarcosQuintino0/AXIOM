@@ -79,7 +79,7 @@ function reviewSteps(ctx: RunContext, history: ReviewRecord[], id: string) {
     )
       return []
     const { reason, reviewer, reproduction, verdict, at } = entry
-    const current = currentReview(ctx.reviewEvidence, ctx.state.id, { ...entry })
+    const current = currentReview(ctx.reviewEvidence, ctx.state, { ...entry })
     const issues = reviewIssues(entry, current)
     return [
       step('review', reviewsFile + '#/' + index, at, {

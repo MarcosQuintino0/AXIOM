@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
@@ -10,7 +10,7 @@ import { save } from '../../src/core/persistence/json.js'
 import { digest } from '../../src/core/shared/hash.js'
 import type { RunContext } from '../../src/core/types.js'
 import { readReportPreview } from '../../src/modules/dashboard/sections.js'
-import { auditLibrary, recall,remember } from '../../src/modules/library.js'
+import { auditLibrary, recall, remember } from '../../src/modules/library.js'
 import { cost } from '../../src/modules/metrics.js'
 import {
   exportKnowledge,
@@ -47,12 +47,16 @@ interface Fixture {
 }
 
 function setup(t: TestContext, withHost = true): Fixture {
-  const dir = mkdtempSync(join(tmpdir(), 'qa-review-verification'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const root = mkdtempSync(join(tmpdir(), 'qa-review-verification'))
+  const dir = join(root, '.qa')
+  mkdirSync(join(dir, 'E1'), { recursive: true })
+  writeFileSync(join(dir, 'E1', 'plan.json'), 'origin-plan')
+  writeFileSync(join(dir, 'E1', 'result.json'), 'origin-result')
+  t.after(() => rmSync(root, { recursive: true, force: true }))
   const file = join(dir, 'report.json')
   save(file, {
     id: 'S-origin',
-    runs: [{ id: 'E1', resultHash: hash('origin-result') }],
+    runs: [{ id: 'E1', planHash: hash('origin-plan'), resultHash: hash('origin-result') }],
     findings: [{ id: 'F1', title: 'Discount ignored', run: 'E1', steps: 'Apply a coupon' }],
   })
   const reportHash = digest(readFileSync(file))
@@ -211,15 +215,27 @@ test('external readers cannot credit a changed host or swapped run roles', (t) =
     /roles/,
   )
   const entry = { ...review(ctx, { ...decision, verification: request }) }
-  assert.equal(currentReview(ctx.reviewEvidence, ctx.state.id, entry), true)
-  assert.equal(currentReview(undefined, ctx.state.id, entry), false)
-  assert.equal(currentReview(ctx.reviewEvidence, 'other', entry), false)
+  assert.equal(currentReview(ctx.reviewEvidence, ctx.state, entry), true)
+  assert.equal(currentReview(undefined, ctx.state, entry), false)
   assert.equal(
-    currentReview(ctx.reviewEvidence, ctx.state.id, { ...entry, verdict: 'refuted' }),
+    currentReview(ctx.reviewEvidence, { ...ctx.state, closed: '2999-01-01T00:00:00Z' }, entry),
+    false,
+  )
+  assert.equal(
+    currentReview(
+      ctx.reviewEvidence,
+      { ...ctx.state, runs: [{ planHash: hash('control-plan') }] },
+      entry,
+    ),
+    false,
+  )
+  assert.equal(currentReview(ctx.reviewEvidence, { ...ctx.state, id: 'other' }, entry), false)
+  assert.equal(
+    currentReview(ctx.reviewEvidence, ctx.state, { ...entry, verdict: 'refuted' }),
     false,
   )
   fixture.sessions.clear()
-  assert.equal(currentReview(ctx.reviewEvidence, ctx.state.id, entry), false)
+  assert.equal(currentReview(ctx.reviewEvidence, ctx.state, entry), false)
 })
 
 test('losing an attestation cannot resurrect a previous confirmation in metrics or previews', (t) => {
@@ -245,7 +261,12 @@ test('a library rule stops being current if the host withdraws its attestation',
   const folder = join(dir, '.qa')
   mkdirSync(folder)
   const file = join(folder, 'report.json')
-  save(file, { id: ctx.state.id, findings: [{ id: 'F1', title: 'Reviewed amount' }] })
+  save(file, {
+    id: ctx.state.id,
+    closed: ctx.state.closed,
+    runs: [],
+    findings: [{ id: 'F1', title: 'Reviewed amount' }],
+  })
   const reportHash = digest(readFileSync(file))
   const linked = {
     ...ctx,

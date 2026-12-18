@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { intactReferences } from '../context/library-integrity.js'
 import { currentReview } from '../context/review-verification.js'
 import type { BudgetRemaining } from '../contracts/planning.js'
 import { requireThat as check } from '../core/shared/assertions.js'
@@ -8,7 +9,7 @@ import type { Mission, RunContext, RunState } from '../core/types.js'
 import { allRuns, schedule } from './planning.js'
 import { readReviewHistory, sealed } from './review.js'
 
-function findingMetrics(ctx: RunContext) {
+function currentDecisions(ctx: RunContext) {
   const { dir, state } = ctx
   const report = state.closed ? sealed(ctx) : null
   const file = join(dir, 'reviews.json')
@@ -18,16 +19,28 @@ function findingMetrics(ctx: RunContext) {
       .filter((review) => review.reportHash === state.reportHash)
       .map((review) => [review.finding, review]),
   )
+  const findings = new Map(report?.findings.map((finding) => [finding.id, finding]))
   for (const [id, entry] of latest) {
-    if (!currentReview(ctx.reviewEvidence, state.id, { ...entry })) latest.delete(id)
+    const finding = findings.get(id)
+    if (
+      !finding ||
+      (entry.verdict === 'confirmed' && !intactReferences(dir, finding, report?.runs))
+    )
+      latest.delete(id)
+    else if (!currentReview(ctx.reviewEvidence, state, { ...entry })) latest.delete(id)
   }
+  return { report, latest }
+}
+
+function findingMetrics(ctx: RunContext) {
+  const { report, latest } = currentDecisions(ctx)
   const verdicts = (report?.findings ?? []).map(({ id }) => latest.get(id)?.verdict)
   const confirmed = verdicts.filter((verdict) => verdict === 'confirmed').length
   const refuted = verdicts.filter((verdict) => verdict === 'refuted').length
   const distinct = new Set(
     [...latest.values()]
       .filter((review) => review.verdict === 'confirmed')
-      .map((review) => review.issue ?? review.finding),
+      .map((review) => (review.issue ? 'issue/' + review.issue : 'finding/' + review.finding)),
   ).size
   const reviewed = confirmed + refuted
   return {

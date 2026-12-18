@@ -111,7 +111,7 @@ function outstandingFindings({ ctx, findings, reviews }: ReleaseEvidence, notes:
       (item) => item.finding === finding.id && item.reportHash === ctx.state.reportHash,
     )
     const review =
-      latest && currentReview(ctx.reviewEvidence, ctx.state.id, latest) ? latest : undefined
+      latest && currentReview(ctx.reviewEvidence, ctx.state, latest) ? latest : undefined
     if (review?.verdict !== 'refuted')
       outstanding.push({
         id: finding.id,

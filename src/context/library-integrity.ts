@@ -79,7 +79,7 @@ function sealedFinding(root: string, reportHash: string, finding: string) {
     (item: unknown) => isRecord(item) && item.id === finding,
   )
   if (!isRecord(entry)) fail('unavailable')
-  return { entry, runs: report.runs, session: report.id }
+  return { entry, runs: report.runs, report }
 }
 
 /** Compare a cited run's plan and result bytes with the digests sealed in the report. */
@@ -146,6 +146,21 @@ function verifyReferences(root: string, entry: Record<string, unknown>, rows: un
   for (const id of references) if (id !== undefined) verifyRun(root, runs, id)
 }
 
+/**
+ * Recheck references of a finding from an already authenticated report.
+ * Legacy declarations without cited executions retain their original scope.
+ */
+export function intactReferences(origin: string, entry: unknown, runs: unknown) {
+  if (!isRecord(entry)) return false
+  if (entry.run === undefined && entry.replay === undefined && !Array.isArray(runs)) return true
+  try {
+    verifyReferences(originRoot(origin), entry, runs)
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Verify the sealed finding, its run and replay, and return the latest confirming review. */
 function confirmedReview(
   origin: string,
@@ -154,7 +169,7 @@ function confirmedReview(
   host?: ReviewEvidenceHost,
 ) {
   const root = originRoot(origin)
-  const { entry, runs, session } = sealedFinding(root, reportHash, finding)
+  const { entry, runs, report } = sealedFinding(root, reportHash, finding)
   verifyReferences(root, entry, runs)
   const latest = latestReview(root, finding)
   if (
@@ -163,7 +178,7 @@ function confirmedReview(
     typeof latest.at !== 'string'
   )
     fail('revoked')
-  if (!currentReview(host, session, latest)) fail('unavailable')
+  if (!currentReview(host, report, latest)) fail('unavailable')
   return { at: latest.at, fingerprint: reviewFingerprint(latest) }
 }
 
