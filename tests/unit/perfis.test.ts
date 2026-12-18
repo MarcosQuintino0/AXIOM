@@ -189,6 +189,18 @@ describe('portable profiles: synthetic failures', () => {
     assert.deepEqual(verifyLinks(output), [])
   })
 
+  it('unlinks a wrapped label when the target is outside the package', () => {
+    const output = emptyDir()
+    const root = syntheticRoot({
+      'skills/qa-explorar/SKILL.md': '[fonte\nsintética](../../evals/demo.md)',
+    })
+    generateProfile(root, 'uso', output)
+    assert.doesNotMatch(
+      readFileSync(join(output, 'skills/qa-explorar/SKILL.md'), 'utf8'),
+      /evals\/demo/u,
+    )
+  })
+
   it('removes partial output when a required rewrite no longer applies', () => {
     const output = join(emptyDir(), 'engenharia')
     assert.throws(() => generateProfile(syntheticRoot(), 'engenharia', output), /required rewrite/u)

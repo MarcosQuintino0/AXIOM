@@ -82,7 +82,7 @@ export const FORBIDDEN_GRANTS: readonly RegExp[] = [
 ]
 
 const UNLINKED_SUFFIX = ' (não incluído neste pacote)'
-const LINK = /(!?)\[([^\]\n]*)\]\(([^)\s]+)((?:\s+"[^"]*")?)\)/gu
+const LINK = /(!?)\[([^\[\]]*)\]\(([^)\s]+)((?:\s+"[^"]*")?)\)/gu
 const UNSUPPORTED_LINK = /^ {0,3}\[[^\]\n]+\]:\s*\S|<a\s[^>]*href\s*=/imu
 const EXTERNAL = /^(?:[a-z][a-z0-9+.-]*:|#)/iu
 const AGENTS = String.raw`\]\((?:\.\.\/)+AGENTS\.md\)`
