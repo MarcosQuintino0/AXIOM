@@ -4,13 +4,14 @@ import { policy } from '../core/policy.js'
 import { isRecord, requireThat as check } from '../core/shared/assertions.js'
 import type { RunContext } from '../core/types.js'
 import { automate } from './lifecycle/automation.js'
+import type { EffectObserver } from './lifecycle/effect-proof.js'
 import { confirmed } from './lifecycle/evidence.js'
 import { checkDirectory, latestReceipt, openBug, readBug, writeBug } from './lifecycle/records.js'
 import { retest } from './lifecycle/retest.js'
 
 /** Validate the current review and dispatch the local bug, retest or automation command. */
 export async function lifecycle(
-  ctx: RunContext,
+  ctx: RunContext & { effectObserver?: EffectObserver },
   command: string,
   finding: string,
   input: unknown = {},

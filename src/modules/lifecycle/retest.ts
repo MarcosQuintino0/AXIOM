@@ -10,6 +10,7 @@ import type { RunContext } from '../../core/types.js'
 import { runExperiment } from '../../tools/browser.js'
 import { databaseReader } from '../database.js'
 import { cleanText, loopbackUrl, validateFixture } from '../lifecycle-regression.js'
+import { beginEffect, type EffectObserver } from './effect-proof.js'
 import type { confirmed } from './evidence.js'
 import {
   collectResult,
@@ -127,9 +128,8 @@ async function runPreparations(dir: string, executions: Execution[], destination
   return { prepared, passed: true }
 }
 
-/** Replay sealed preparations and the original failing assertion against the corrected version. */
-export async function retest(
-  ctx: RunContext,
+async function startRetest(
+  ctx: RunContext & { effectObserver?: EffectObserver },
   { dir, bug }: ActiveBug,
   data: Confirmed,
   input: Record<string, unknown>,
@@ -144,13 +144,36 @@ export async function retest(
     ...executions,
     main,
   ])
+  const effect = beginEffect(ctx.mission, bug.finding, version, ctx.effectObserver)
   const session = beginAttempt(dir, bug, 'retest', {
+    scope: effect ? 'observed-transition' : 'original-comparison',
+    ...effect?.binding,
     baseline: { version: cleanText(initialVersion), url: baseline.href },
     fixed: { version, url: target.href, setup, databasePath },
     prerequisites: preparations.map(({ run }) => run.id),
     comparison: { source: main.source, step: failure.step, operator: failure.operator },
   })
   const destination = { target, reader }
+  return { session, destination, executions, main, failure, effect }
+}
+
+/** Replay the original failure and require all declared effect evidence before granting credit. */
+export async function retest(
+  ctx: RunContext & { effectObserver?: EffectObserver },
+  active: ActiveBug,
+  data: Confirmed,
+  input: Record<string, unknown>,
+) {
+  const { bug } = active
+  const attempt = await startRetest(ctx, active, data, input)
+  const { session, destination, executions, main, failure, effect } = attempt
+  if (effect && !(await effect.capture())) {
+    bug.status = 'retest-inconclusive'
+    return session.finish(bug.status, {
+      prepared: [],
+      reason: 'Falta a leitura autorizada anterior à operação',
+    })
+  }
   const { prepared, passed } = await runPreparations(session.attemptDir, executions, destination)
   if (!passed) {
     bug.status = 'retest-inconclusive'
@@ -166,11 +189,18 @@ export async function retest(
     destination,
   )
   bug.status = verificationStatus(main, result, failure)
+  const proof = await effect?.finish(session.attemptDir)
+  const unsupported = proof && proof.status !== 'supported' && bug.status === 'fixed'
+  if (unsupported) bug.status = 'retest-inconclusive'
   return session.finish(bug.status, {
+    ...(proof ? { effect: proof } : {}),
     prepared,
     verification: receipt,
-    reason:
-      bug.status === 'retest-inconclusive'
+    reason: unsupported
+      ? proof.status === 'violated'
+        ? 'A leitura independente contradiz o efeito esperado. Revise a divergência.'
+        : 'A leitura independente não comprovou o efeito da operação'
+      : bug.status === 'retest-inconclusive'
         ? 'A execução não permite comparar a mesma asserção e seu esperado'
         : undefined,
   })

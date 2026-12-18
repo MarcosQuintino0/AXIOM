@@ -30,6 +30,11 @@ interface ReleaseNote {
   text: string
   finding?: string
   changes: string[]
+  retest?: {
+    version: string
+    resultHash: string
+    scope: 'original-comparison' | 'observed-transition'
+  }
 }
 
 const label = (value: unknown) =>
@@ -46,7 +51,7 @@ interface ReleaseEvidence {
   changes: NonNullable<ReleaseAnalysis['changes']>
 }
 
-function confirmedFix(id: unknown, { ctx, version, findings, reviews }: ReleaseEvidence): string {
+function confirmedFix(id: unknown, { ctx, version, findings, reviews }: ReleaseEvidence) {
   check(
     typeof id === 'string' &&
       /^F[1-9]\d*$/.test(id) &&
@@ -65,7 +70,12 @@ function confirmedFix(id: unknown, { ctx, version, findings, reviews }: ReleaseE
   check(bug.finding === id && bug.reportHash === ctx.state.reportHash, 'Chamado inválido')
   const retest = recheckedRetest(ctx, confirmed(ctx, id), folder, bug)
   check(retest.fixed.version === version, 'Reteste ausente para esta versão')
-  return id
+  const proof: ReleaseNote['retest'] = {
+    version,
+    resultHash: retest.verification.resultHash,
+    scope: retest.effectRule ? 'observed-transition' : 'original-comparison',
+  }
+  return { finding: id, retest: proof }
 }
 
 function readEntry(entry: unknown, evidence: ReleaseEvidence): ReleaseNote {
@@ -86,8 +96,8 @@ function readEntry(entry: unknown, evidence: ReleaseEvidence): ReleaseNote {
     'Associe alterações conhecidas',
   )
   if (type === 'fixed') {
-    const id = confirmedFix(entry.finding, evidence)
-    return { type, text: label(text), finding: id, changes: [...new Set(linkedChanges)] }
+    const fix = confirmedFix(entry.finding, evidence)
+    return { type, text: label(text), ...fix, changes: [...new Set(linkedChanges)] }
   }
   return { type, text: label(text), changes: [...new Set(linkedChanges)] }
 }
@@ -155,7 +165,21 @@ type ReleaseDraft = ReturnType<typeof buildDraft>
 
 function renderEntry(entry: ReleaseNote) {
   const references = [entry.finding, ...entry.changes].filter(Boolean).map(markdownText).join(', ')
-  return '- ' + markdownText(entry.text) + ' (' + references + ')'
+  const line = '- ' + markdownText(entry.text) + ' (' + references + ')'
+  if (!entry.retest) return line
+  const scope =
+    entry.retest.scope === 'observed-transition'
+      ? 'comparação e efeito observado com atribuição informada pelo integrador'
+      : 'apenas a comparação original'
+  return (
+    line +
+    ' · Reteste ' +
+    markdownText(entry.retest.version) +
+    ' · ' +
+    scope +
+    ' · SHA-256 ' +
+    markdownText(entry.retest.resultHash)
+  )
 }
 
 function renderEntries(notes: ReleaseNote[]) {
