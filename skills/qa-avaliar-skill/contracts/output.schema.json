@@ -1,14 +1,9 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "qa-avaliar-skill output",
-  "description": "Conclusão estruturada para avaliação. Preserve os formatos nativos dos artefatos e comandos.",
+  "description": "Conclusão estruturada para avaliação. Preserve os formatos nativos dos artefatos e comandos. A decisão segue os campos estruturados da entrada, nunca o texto de reason. A validação semântica do laboratório confere a aritmética, a comparabilidade e as regressões críticas.",
   "type": "object",
-  "required": [
-    "comparable",
-    "decision",
-    "changePp",
-    "reason"
-  ],
+  "required": ["comparable", "decision", "changePp", "reason"],
   "properties": {
     "comparable": {
       "type": "boolean"
@@ -17,18 +12,10 @@
       "type": "string",
       "minLength": 1,
       "pattern": "\\S",
-      "enum": [
-        "gain",
-        "regression",
-        "unchanged",
-        "inconclusive"
-      ]
+      "enum": ["gain", "regression", "unchanged", "inconclusive"]
     },
     "changePp": {
-      "type": [
-        "number",
-        "null"
-      ],
+      "type": ["number", "null"],
       "minimum": -100,
       "maximum": 100
     },
@@ -36,6 +23,69 @@
       "type": "string",
       "minLength": 1,
       "pattern": "\\S"
+    },
+    "evidence": {
+      "description": "Identificadores estruturados que sustentam a decisão. Informe apenas os presentes na entrada.",
+      "type": "object",
+      "minProperties": 1,
+      "properties": {
+        "baselineVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^\\S(?:.*\\S)?$"
+        },
+        "candidateVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^\\S(?:.*\\S)?$"
+        },
+        "protocol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^\\S(?:.*\\S)?$"
+        },
+        "sample": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "denominator": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "gains": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "losses": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "criticalRegressions": {
+          "type": "array",
+          "maxItems": 20000,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^\\S(?:.*\\S)?$"
+          }
+        }
+      },
+      "dependencies": {
+        "baselineVersion": ["candidateVersion"],
+        "candidateVersion": ["baselineVersion"],
+        "gains": ["losses"],
+        "losses": ["gains"]
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false,
@@ -55,5 +105,42 @@
         "const": "inconclusive"
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "const": "gain"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "changePp": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "const": "unchanged"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "changePp": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0
+          }
+        }
+      }
+    }
+  ]
 }

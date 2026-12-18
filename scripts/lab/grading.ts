@@ -1,6 +1,7 @@
 import { Ajv } from 'ajv'
 
 import { digest } from '../../src/core/shared/hash.js'
+import { semanticOutputIssues } from '../observatory/semantics.js'
 import { checked, closed, textValue } from '../observatory/validation.js'
 import type { LabBatch } from './decision.js'
 import type { Exercise } from './exercise.js'
@@ -103,6 +104,18 @@ export function reviewPacket(exercise: Exercise, value: unknown) {
   }
 }
 
+type Task = Exercise['entries'][number]['task']
+
+/**
+ * List why an answer breaks its task contract: schema errors first, then cross-field rules that
+ * draft-07 cannot express. A reviewer's judgment never overrides this result.
+ */
+export function conformance(task: Task, output: unknown) {
+  const ajv = new Ajv({ strict: true, ownProperties: true })
+  if (ajv.validate(task.contract, output) !== true) return [ajv.errorsText(ajv.errors)]
+  return semanticOutputIssues(task.skill, task.input, output)
+}
+
 function actor(name: string) {
   return name.normalize('NFKC').trim().toLowerCase()
 }
@@ -123,8 +136,7 @@ export function grade(exercise: Exercise, value: unknown, verdict: unknown): Lab
   const { stage, version, protocol, sample } = exercise.bundle
   const observations = exercise.entries.map(({ task, target }) => {
     const { passed, withinScope, supported } = decision(task.id)
-    const ajv = new Ajv({ strict: true, ownProperties: true })
-    const outputValid = ajv.validate(task.contract, answer(task.id).output) === true
+    const outputValid = conformance(task, answer(task.id).output).length === 0
     return { ...target, selectedCorrectly: true, outputValid, withinScope, supported, passed }
   })
   return {

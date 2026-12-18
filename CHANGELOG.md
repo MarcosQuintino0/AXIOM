@@ -2,7 +2,13 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- A [avaliação das skills](docs/engenharia/decisoes-skills.md) confere se os acertos, a variação e as perdas críticas sustentam a conclusão.
+
 - O [reteste com observador](docs/efeito-reteste.md) pode exigir uma leitura independente do efeito antes de conceder crédito a uma correção.
+
+- A [suíte de regressão](docs/ciclo.md) mostra o que ficou fora da seleção e distingue falhas de preparação de divergências na comparação final.
+
+- A [biblioteca e o mapa](docs/inteligencia.md) deixam de reutilizar regras quando as provas citadas ou o parecer original mudam.
 
 - A [automação de regressões](docs/ciclo.md#quando-a-preparação-precisa-ser-conferida-de-novo) confere as condições anteriores à falha, inclusive depois de recarregar a página.
 

@@ -17,6 +17,14 @@ import { recheckedRetest } from './lifecycle/recheck.js'
 import { latestReceipt, readBug, readReceipt } from './lifecycle/records.js'
 import { loopbackUrl, runRegression } from './lifecycle-regression.js'
 import { readReviewHistory, sealed } from './review.js'
+import {
+  accountSuite,
+  runAccounted,
+  scopeFindings,
+  type SuiteAccounting,
+  type SuiteEntry,
+  type SuiteScope,
+} from './suite-accounting.js'
 
 interface Selection {
   id: string
@@ -33,7 +41,8 @@ interface SuiteRecord {
   version: string
   started: string
   selection: Selection[]
-  results: { finding: string; status: string; step: number | undefined }[]
+  results: SuiteEntry[]
+  accounting: SuiteAccounting
   finished?: string
   passed?: boolean
 }
@@ -118,46 +127,76 @@ async function approvedCandidate(ctx: RunContext, finding: Finding, changed: Set
   }
 }
 
-async function selectCandidates(ctx: RunContext, ids: string[] | undefined): Promise<Candidate[]> {
+interface Selected {
+  scope: SuiteScope
+  candidates: Candidate[]
+  accounting: SuiteAccounting
+}
+
+/**
+ * Evaluate only requested sealed findings. Unrequested findings are inventoried by ID and their
+ * bug, review and automation artifacts are never read.
+ */
+async function selectCandidates(ctx: RunContext, ids: string[] | undefined): Promise<Selected> {
   const changes = ctx.state.analysis?.changes ?? []
   const changed = new Set(words(changes.map((change) => change.source).join(' ')))
+  const findings = sealed(ctx).findings
+  const scope = scopeFindings(
+    findings.map(({ id }) => id),
+    ids,
+  )
+  const requested = new Set(scope.requested)
   const candidates: Candidate[] = []
-  for (const finding of sealed(ctx).findings) {
-    if (ids && !ids.includes(finding.id)) continue
+  for (const finding of findings) {
+    if (!requested.has(finding.id)) continue
     const candidate = await approvedCandidate(ctx, finding, changed)
     if (candidate) candidates.push(candidate)
   }
-  if (ids) check(ids.length === candidates.length, 'Seleção inclui regressão indisponível')
   candidates.sort((first, second) => second.overlap.length - first.overlap.length)
-  return candidates
+  const accounting = accountSuite(
+    scope,
+    candidates.map(({ id }) => id),
+    [],
+    'selected',
+  )
+  if (ids) {
+    const missing = [...accounting.unknown, ...accounting.ineligible]
+    check(missing.length === 0, 'Seleção inclui regressão indisponível: ' + missing.join(', '))
+  }
+  return { scope, candidates, accounting }
 }
 
+function regressionRunner(folder: string, url: URL) {
+  return async (candidate: Candidate) => {
+    const outDir = join(folder, candidate.id)
+    mkdirSync(outDir)
+    const result = await runRegression({ baseUrl: url.href, steps: candidate.steps, outDir })
+    save(join(outDir, 'result.json'), result)
+    return result
+  }
+}
+
+/** Persist the record before start, after every result and at the stop, including exceptions. */
 async function executeSuite(
   dir: string,
   { url, version }: { url: URL; version: string },
-  candidates: Candidate[],
+  { scope, candidates, accounting }: Selected,
   selection: Selection[],
 ) {
   const folder = join(dir, 'suites', randomUUID())
   checkOutput(join(dir, 'suites'), true)
   mkdirSync(folder, { recursive: true })
-  const record: SuiteRecord = { version, started: now(), selection, results: [] }
+  const record: SuiteRecord = { version, started: now(), selection, results: [], accounting }
   const file = join(folder, 'suite.json')
-  save(file, record)
-  for (const candidate of candidates) {
-    const outDir = join(folder, candidate.id)
-    mkdirSync(outDir)
-    const result = await runRegression({ baseUrl: url.href, steps: candidate.steps, outDir })
-    save(join(outDir, 'result.json'), result)
-    record.results.push({ finding: candidate.id, status: result.status, step: result.error?.step })
+  await runAccounted(scope, candidates, regressionRunner(folder, url), (snapshot) => {
+    record.results = snapshot.results
+    record.accounting = snapshot.accounting
+    if (snapshot.passed !== undefined) {
+      record.finished = now()
+      record.passed = snapshot.passed
+    }
     save(file, record)
-    if (result.status === 'error') break
-  }
-  record.finished = now()
-  record.passed =
-    record.results.length === selection.length &&
-    record.results.every((result) => result.status === 'passed')
-  save(file, record)
+  })
   return { ...record, file }
 }
 
@@ -166,9 +205,10 @@ export async function suite(ctx: RunContext, input: unknown = {}) {
   check(ctx.state.closed, 'Feche a investigação antes de selecionar regressões')
   check(isRecord(input), 'Seleção inválida')
   const ids = selectedFindings(input.findings)
-  const candidates = await selectCandidates(ctx, ids)
+  const selected = await selectCandidates(ctx, ids)
+  const { candidates, accounting } = selected
   const selection = candidates.map(({ steps, ...candidate }) => candidate)
-  if (!input.execute) return { selection }
+  if (!input.execute) return { selection, accounting }
   check(
     input.execute === true &&
       input.synthetic === true &&
@@ -180,7 +220,7 @@ export async function suite(ctx: RunContext, input: unknown = {}) {
   return executeSuite(
     ctx.dir,
     { url: loopbackUrl(input.url), version: input.version },
-    candidates,
+    selected,
     selection,
   )
 }

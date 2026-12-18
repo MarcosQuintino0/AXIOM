@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "qa-avaliar-skill input",
-  "description": "Resumo da situação a avaliar. Use somente dados sintéticos e fontes autorizadas.",
+  "description": "Resumo da situação a avaliar. Use somente dados sintéticos e fontes autorizadas. O esquema valida cada campo. As regras entre campos, como acertos acima das oportunidades, tentativas ausentes ou duplicadas e versões incomparáveis, são verificadas pela validação semântica do laboratório.",
   "type": "object",
   "required": [
     "skill",
@@ -35,16 +35,92 @@
     },
     "baselineHits": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "maximum": 9007199254740991
     },
     "candidateHits": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "maximum": 9007199254740991
     },
     "opportunitiesPerArm": {
       "type": "integer",
-      "minimum": 1
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "baselineVersion": {
+      "description": "Identificador congelado da versão de referência.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^\\S(?:.*\\S)?$"
+    },
+    "candidateVersion": {
+      "description": "Identificador congelado da versão candidata.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^\\S(?:.*\\S)?$"
+    },
+    "baselineProtocol": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^\\S(?:.*\\S)?$"
+    },
+    "candidateProtocol": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^\\S(?:.*\\S)?$"
+    },
+    "attempts": {
+      "description": "Uma tentativa por caso e braço. A ausência de critical significa severidade não medida.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20000,
+      "items": {
+        "type": "object",
+        "required": ["arm", "id", "passed"],
+        "properties": {
+          "arm": {
+            "type": "string",
+            "enum": ["baseline", "candidate"]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^\\S(?:.*\\S)?$"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "critical": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "criticalRegressions": {
+      "description": "Casos críticos que passavam na referência e falharam na candidata. Lista vazia declara zero.",
+      "type": "array",
+      "maxItems": 20000,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "pattern": "^\\S(?:.*\\S)?$"
+      }
     }
+  },
+  "dependencies": {
+    "baselineVersion": ["candidateVersion"],
+    "candidateVersion": ["baselineVersion"],
+    "baselineProtocol": ["candidateProtocol"],
+    "candidateProtocol": ["baselineProtocol"]
   },
   "additionalProperties": false
 }
