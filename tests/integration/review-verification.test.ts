@@ -9,6 +9,8 @@ import type { ReviewSessionAttestation } from '../../src/contracts/review-eviden
 import { save } from '../../src/core/persistence/json.js'
 import { digest } from '../../src/core/shared/hash.js'
 import type { RunContext } from '../../src/core/types.js'
+import { readReportPreview } from '../../src/modules/dashboard/sections.js'
+import { cost } from '../../src/modules/metrics.js'
 import {
   exportKnowledge,
   readReviewHistory,
@@ -55,6 +57,13 @@ function setup(t: TestContext, withHost = true): Fixture {
   const reportHash = digest(readFileSync(file))
   const origin = { id: 'E1', status: 'failed', steps: 2, planHash: hash('origin-plan') }
   const base = runFixture({
+    mission: {
+      environment: 'lab',
+      authorized: true,
+      url: 'http://127.0.0.1:3000',
+      prompt: 'Review a synthetic calculation',
+      mode: 'explore',
+    },
     dir,
     state: { id: 'S-origin', closed, reportHash, runs: [origin] },
   })
@@ -210,4 +219,16 @@ test('external readers cannot credit a changed host or swapped run roles', (t) =
   )
   fixture.sessions.clear()
   assert.equal(currentReview(ctx.reviewEvidence, ctx.state.id, entry), false)
+})
+
+test('losing an attestation cannot resurrect a previous confirmation in metrics or previews', (t) => {
+  const { ctx, sessions } = setup(t)
+  review(ctx, decision)
+  review(ctx, { ...decision, verification: request })
+  assert.equal(cost(ctx).confirmed, 1)
+  assert.equal(readReportPreview(ctx).reviews.at(-1)?.verdict, 'confirmed')
+  sessions.clear()
+  assert.equal(cost(ctx).confirmed, 0)
+  assert.equal(cost(ctx).pending, 1)
+  assert.equal(readReportPreview(ctx).reviews.at(-1)?.verdict, 'inconclusive')
 })

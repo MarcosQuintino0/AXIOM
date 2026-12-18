@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { currentReview } from '../../context/review-verification.js'
 import { redact } from '../../context/safety.js'
 import type { IntelligenceSummary } from '../../contracts/evidence.js'
 import type {
@@ -62,12 +63,17 @@ const tag = (status: string) =>
   `<span class="tag ${html(status)}">${html(statusLabels[status] ?? status)}</span>`
 
 /** Read independent reviews and verify the closed report before showing any findings. */
-export function readReportPreview({ dir, state }: RunContext): {
+export function readReportPreview({ dir, state, reviewEvidence }: RunContext): {
   findings: DashboardFinding[]
   reviews: ReviewEntry[]
 } {
   const reviewPath = join(dir, 'reviews.json')
-  const reviews = existsSync(reviewPath) ? read<ReviewEntry[]>(reviewPath) : []
+  const history = existsSync(reviewPath) ? read<ReviewEntry[]>(reviewPath) : []
+  const reviews = history.map((entry): ReviewEntry =>
+    currentReview(reviewEvidence, state.id, { ...entry })
+      ? entry
+      : { ...entry, verdict: 'inconclusive', reason: 'Revisão sem confirmação vigente' },
+  )
   if (!state.closed) return { reviews, findings: [] }
   const path = join(dir, 'report.json')
   check(digest(readFileSync(path)) === state.reportHash, 'Relatório alterado')

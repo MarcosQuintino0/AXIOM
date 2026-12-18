@@ -109,3 +109,17 @@ Em uma missão assistida, confirme organização, produto, versão, ambiente, pe
 Antes da revisão, o operador prepara apenas a tarefa observável, a condição de entrada e a referência normativa autorizada. A saída completa de `handoff` pode conter o desfecho e detalhes do autor. Não a entregue ao revisor antes de ele registrar a própria observação. Depois, confronte os resultados e peça que o revisor cite a sessão e o controle em `reproduction`. O comando aceita uma declaração. Para afirmar independência, confira também a separação de contexto, as execuções e a origem do controle.
 
 Para usar uma correção, confira a versão instalada e os dados da tentativa. A [verificação do reteste](arquitetura/decisoes/0011-reteste-verificavel.md) protege o vínculo entre a falha e os registros que sustentam a decisão. Se faltarem arquivos ou a preparação tiver mudado, mantenha a pendência. Não edite o recibo nem altere a versão rotulada para fazer a validação passar. Uma comparação aprovada em uma camada não resolve outra. Uma mudança da expectativa exige revisar o critério antes de atribuir uma correção.
+
+## Conferir uma sessão de revisão
+
+Uma confirmação declarada em `review` contém o relato do revisor. Para conferir a origem, uma integração programática pode fornecer `reviewEvidence` no contexto da missão. A [interface de evidência](../src/contracts/review-evidence.ts) exige que o integrador consulte registros próprios. O revisor envia apenas os identificadores em `verification`.
+
+| Identificador | O que conferir |
+| --- | --- |
+| session | Outra sessão, encerrada após o relatório de origem, vinculada ao achado e à versão exata do relatório. |
+| control | Execução de controle designada pela fonte de confiança. |
+| source | Execução distinta que observou o efeito. |
+
+O integrador precisa conferir a identidade de quem revisa, preservar o isolamento e verificar se o controle distingue as hipóteses. Os resumos permitem detectar reutilização literal de planos e resultados. Uma execução diferente pode investigar a pergunta errada.
+
+A CLI comum não fornece essa fonte e recusa solicitações de verificação. Omitir o campo produz um registro declarativo. Não retire o pedido para contornar uma falha de verificação. Consulte a fonte original e preserve a limitação no parecer. A avaliação cega continua exigindo confirmação independente e revisão humana conforme seu protocolo.

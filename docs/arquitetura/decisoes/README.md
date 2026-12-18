@@ -21,6 +21,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0015 · Texto do risco](0015-texto-risco.md) | Como impedir que um risco perca parte da justificativa no registro? |
 | [0016 · Pré-requisitos da equipe](0016-pre-requisitos.md) | Quando reservar uma tarefa que depende de outra verificação? |
 | [0017 · Efeito no reteste](0017-efeito-reteste.md) | Como distinguir uma alteração comprovada de um valor que já existia? |
+| [0021 · Alcance da revisão atestada](0021-revisao-atestada.md) | Como distinguir uma declaração de uma sessão de revisão comprovada? |
 
 ## Quando escrever
 

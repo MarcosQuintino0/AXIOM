@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- O [ciclo de revisão](docs/ciclo.md) permite conferir a sessão, a decisão e as provas fornecidas pelo integrador. O planejamento e o diagnóstico explicitam previsões sustentadas e limites temporais.
+
 - O [reteste com observador](docs/efeito-reteste.md) pode exigir uma leitura independente do efeito antes de conceder crédito a uma correção.
 
 - A [automação de regressões](docs/ciclo.md#quando-a-preparação-precisa-ser-conferida-de-novo) confere as condições anteriores à falha, inclusive depois de recarregar a página.

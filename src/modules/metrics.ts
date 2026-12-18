@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { currentReview } from '../context/review-verification.js'
 import type { BudgetRemaining } from '../contracts/planning.js'
 import { requireThat as check } from '../core/shared/assertions.js'
 import type { Mission, RunContext, RunState } from '../core/types.js'
@@ -17,6 +18,9 @@ function findingMetrics(ctx: RunContext) {
       .filter((review) => review.reportHash === state.reportHash)
       .map((review) => [review.finding, review]),
   )
+  for (const [id, entry] of latest) {
+    if (!currentReview(ctx.reviewEvidence, state.id, { ...entry })) latest.delete(id)
+  }
   const verdicts = (report?.findings ?? []).map(({ id }) => latest.get(id)?.verdict)
   const confirmed = verdicts.filter((verdict) => verdict === 'confirmed').length
   const refuted = verdicts.filter((verdict) => verdict === 'refuted').length
