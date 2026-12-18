@@ -7,6 +7,8 @@ description: Revisar de forma independente um achado de investigação e disting
 
 Durante o QA, mantenha o Git somente leitura. Nos projetos investigados, cada operação de versionamento exige autorização explícita do usuário por repositório e branch. Autorizar commit não autoriza push. Para desenvolver o próprio QA Intelligence, siga [a política do projeto](../../AGENTS.md).
 
+Trabalhe em sessão separada sem `QA_PRODUCT_REGISTRY`. Nunca chame `product` ou consulte o histórico de missões. Se recebeu o contexto anterior, solicite outra sessão isolada.
+
 Receba apenas a tarefa observável, a condição de entrada, a fonte concedida e uma instância restaurada. A saída completa de `handoff` pode antecipar o resultado. Peça ao operador que a retenha até a sua primeira observação. Refaça a investigação sem consultar o gabarito, a causa proposta ou outras campanhas. Identifique a regra, construa um controle diferente e registre a primeira observação em uma sessão separada. Só então confronte o relato e os dados divulgados. Confira se houve operação concluída, identificação inequívoca, persistência e validade da comparação. Se as regras forem ambíguas, explicite a pergunta pendente. O mesmo replay não substitui verificação independente.
 
 Registre o que o controle permite distinguir e quais explicações continuam possíveis. Se o mesmo resultado pudesse aparecer sem a operação ou condição investigada, procure uma observação que diferencie essas hipóteses. Restrinja o parecer ao efeito que conseguiu conferir. Uma referência válida para o efeito não comprova a causa.

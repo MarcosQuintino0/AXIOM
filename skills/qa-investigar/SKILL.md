@@ -3,6 +3,8 @@ name: qa-investigar
 description: Investigar defeitos funcionais por demanda, alteração de código, sintoma ou tela em ambiente local de QA autorizado, executar experimentos Playwright e produzir evidências para revisão. Não publica chamados nem edita o produto ou a suíte de regressão.
 ---
 
+Com `QA_PRODUCT_REGISTRY` em missão funcional, use a [entrada por produto](../../docs/produto.md) se o pedido ainda não foi preparado. Se já recebeu o fluxo, aproveite as referências e passe evidências e lacunas à próxima etapa.
+
 # Investigação funcional
 
 Investigue regras de negócio e regressões com dados sintéticos no [laboratório local autorizado](../../docs/laboratorio.md). Use as [categorias de defeitos funcionais](../../docs/defeitos-funcionais.md) para levantar hipóteses pertinentes à missão. Produção, testes de invasão e pesquisa de vulnerabilidades de segurança ficam fora desta skill. Uma missão de segurança segue a seção própria da [política do projeto](../../AGENTS.md).

@@ -16,7 +16,16 @@ type KnownResults = {
   preflight: ReturnType<typeof import('./modules/investigation.js').preflight>
   run: { id: string; status: string; error?: unknown }
   replay: { id: string; status: string; error?: unknown }
-  close: { id: string; report: string; guides: string[]; findings: number; executions: number }
+  close: {
+    id: string
+    report: string
+    guides: string[]
+    findings: number
+    executions: number
+    productReceipt?:
+      | import('./modules/product/journal.js').JournalResult
+      | { status: 'unavailable'; reportClosed: true }
+  }
 }
 
 type TextCommand = 'help' | 'actions' | 'skill' | 'orient' | 'read' | 'brief' | '--version'
@@ -44,6 +53,10 @@ export async function main(
   [command = 'help', ...parameters]: string[],
 ): Promise<unknown> {
   const [argument, detail] = parameters
+  if (command === 'product') {
+    const { productCommand } = await import('./cli/product/index.js')
+    return productCommand(root, parameters)
+  }
   if (command === 'automation') {
     const { automationCommand } = await import('./modules/automation/index.js')
     return automationCommand(root, parameters)

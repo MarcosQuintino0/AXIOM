@@ -141,13 +141,16 @@ function closeCommand(context: RunContext, file?: string) {
 }
 
 /** Validate the mission and dispatch inside the session lock, including rejected commands. */
-export function runWorkspaceCommand(
+export async function runWorkspaceCommand(
   root: string,
   command: string,
   argument?: string,
   detail?: string,
 ): Promise<unknown> {
-  return withRun(root, command, (context) => {
+  let closed: RunContext | undefined
+  const result = await withRun(root, command, (context) => {
+    if (command === 'close' && process.env.QA_PRODUCT_REGISTRY && context.mission.blind === false)
+      closed = context
     const budget = policy(context.mission)
     const handler = Object.hasOwn(workspaceCommands, command)
       ? workspaceCommands[command]
@@ -155,4 +158,7 @@ export function runWorkspaceCommand(
     requireThat(handler, 'Comando desconhecido. Use help.')
     return handler(context, argument, detail, budget)
   })
+  if (!closed || typeof result !== 'object' || !result) return result
+  const { afterClose } = await import('./product/index.js')
+  return { ...result, ...afterClose(closed) }
 }

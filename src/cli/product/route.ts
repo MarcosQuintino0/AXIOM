@@ -1,0 +1,183 @@
+/** Leitura de contexto que a rota pede antes de agir. */
+type RouteContext = 'plan' | 'investigate'
+
+/** Encadeamento de skills inferido de um pedido em linguagem natural. */
+export interface RequestRoute {
+  skills: string[]
+  context: RouteContext[]
+  impact: boolean
+  execute: boolean
+  clarify: boolean
+}
+
+type Run = 'explicit' | 'never'
+
+interface Intent {
+  skill: string
+  context: RouteContext
+  run: Run
+  cues: readonly RegExp[]
+}
+
+const DEFECT = '(bugs?|defeitos?|falhas?|erros?|problemas?)'
+const CHANGE = '(merge|pr|pull request|diff|commits?|branch|alteracao|alteracoes|mudancas?)'
+
+const INTENTS: readonly Intent[] = [
+  {
+    skill: 'qa-impacto',
+    context: 'plan',
+    run: 'never',
+    cues: [
+      /\bimpact\w*/,
+      /\b(o que|onde|quem|quais) (\w+ ){0,2}afeta\w*/,
+      /\befeitos? colatera\w*/,
+      /\briscos? de regress\w*/,
+      new RegExp(`\\b(avali|analis|revis|estud|olh)\\w* (\\w+ ){0,2}${CHANGE}\\b`),
+    ],
+  },
+  {
+    skill: 'qa-planejar',
+    context: 'plan',
+    run: 'never',
+    cues: [
+      /\bplanej\w*/,
+      /\bplanos?\b/,
+      /\b(cenarios?|casos?|roteiros?|estrategias?) de testes?\b/,
+    ],
+  },
+  {
+    skill: 'qa-investigar',
+    context: 'investigate',
+    run: 'explicit',
+    cues: [
+      /\binvestig\w*/,
+      /\breproduz\w*/,
+      new RegExp(
+        `\\b(procur(e|ar|em)|busc(a|ar)|busqu(e|em)|encontr(e|ar|em)|ache|achar|cac(a|e|ar)|analis(e|ar)|examin(e|ar)) (\\w+ ){0,2}${DEFECT}\\b`,
+      ),
+    ],
+  },
+  {
+    skill: 'qa-comparar',
+    context: 'investigate',
+    run: 'explicit',
+    cues: [/\bcompar\w*/, /\bdiferencas? entre\b/],
+  },
+  {
+    skill: 'qa-retestar',
+    context: 'investigate',
+    run: 'explicit',
+    cues: [/\bretest\w*/, /\b(valid|confir|verifi|verifiqu)\w* (\w+ ){0,2}correc\w*/],
+  },
+  {
+    skill: 'qa-regressao',
+    context: 'investigate',
+    run: 'explicit',
+    cues: [/\b(rod|execut|dispar)\w* (\w+ ){0,3}(regress\w*|suites?|testes automatizados)\b/],
+  },
+  { skill: 'qa-automatizar', context: 'plan', run: 'explicit', cues: [/\bautomatiz\w*/] },
+  {
+    skill: 'qa-revisar',
+    context: 'investigate',
+    run: 'never',
+    cues: [
+      new RegExp(
+        `\\b(revis|revej|reavali)\\w* (\\w+ ){0,2}(achados?|evidencias?|resultados?|${DEFECT})\\b`,
+      ),
+      /\bsegunda opiniao\b/,
+    ],
+  },
+]
+
+const RUN: readonly RegExp[] = [/\b(execut\w*|rod(e|ar|em|ando)|dispar\w*)\b/]
+const NEGATION = /\b(nao|nem|sem|nunca|jamais|evite|evitar)\b/
+const REPORTED =
+  /\b(fala|falam|menciona\w*|cita|citam|diz|dizem|descreve\w*|relata\w*|reclama\w*)\b/
+const ANALYSIS_ONLY =
+  /\b(so|apenas|somente) (para )?(analis|avali|olh|vej|estud|le[ri]|leia|revis|planej|leitura)\w*/
+const LABEL = /^(pedido|tarefa|solicitacao|instrucao|instrucoes|objetivo|missao)$/
+const CLAUSE = /[,;.!?\n]+|\s(?:e|mas|depois|ent[aã]o|por[eé]m|tamb[eé]m)\s|(?=\bsem\b)/
+
+interface Scan {
+  skills: Set<string>
+  runAsked: boolean
+  runDenied: boolean
+  analysisOnly: boolean
+}
+
+function plain(text: string): string {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+}
+
+function polarity(clause: string, cues: readonly RegExp[]): 'none' | 'yes' | 'no' {
+  const at = cues.map((cue) => cue.exec(clause)?.index ?? -1).filter((index) => index >= 0)
+  if (at.length === 0) return 'none'
+  const before = clause.slice(0, Math.min(...at))
+  if (REPORTED.test(before)) return 'none'
+  return NEGATION.test(before) ? 'no' : 'yes'
+}
+
+function hasCue(text: string): boolean {
+  const clause = plain(text)
+  return [...INTENTS.map((intent) => intent.cues), RUN].some(
+    (cues) => polarity(clause, cues) === 'yes',
+  )
+}
+
+function instructionLine(line: string): string {
+  if (/^\s*>/.test(line)) return ''
+  const field = /^\s*([^:]+):(?!\/\/)(.*)$/.exec(line)
+  if (!field) return line
+  const key = (field[1] ?? '').trim()
+  if (LABEL.test(plain(key))) return field[2] ?? ''
+  return hasCue(key) ? key : ''
+}
+
+function instructionText(request: string): string {
+  return request
+    .toLowerCase()
+    .replace(/```[\s\S]*?(```|$)/g, ' ')
+    .replace(/`[^`\n]*`/g, ' ')
+    .replace(/"[^"]*"|“[^”]*”|«[^»]*»/g, ' ')
+    .replace(/(^|\s)'[^'\n]*'/g, ' ')
+    .replace(/\bn[aã]o (esque[cç]a|esquecer|deixe|deixar) de\b/g, ' ')
+    .split(/\r?\n/)
+    .map(instructionLine)
+    .join('\n')
+}
+
+function scanClause(raw: string, scan: Scan): void {
+  const clause = plain(raw)
+  for (const intent of INTENTS) {
+    if (polarity(clause, intent.cues) === 'yes') scan.skills.add(intent.skill)
+  }
+  const run = polarity(clause, RUN)
+  if (run === 'yes') scan.runAsked = true
+  if (run === 'no') scan.runDenied = true
+  if (ANALYSIS_ONLY.test(clause)) scan.analysisOnly = true
+}
+
+function decide(scan: Scan): RequestRoute {
+  const chain = INTENTS.filter((intent) => scan.skills.has(intent.skill))
+  const blocked = scan.analysisOnly || scan.runDenied
+  const execute = !blocked && scan.runAsked && chain.some((intent) => intent.run === 'explicit')
+  const contexts: RouteContext[] = ['plan', 'investigate']
+  return {
+    skills: chain.map((intent) => intent.skill),
+    context: contexts.filter((context) => chain.some((intent) => intent.context === context)),
+    impact: scan.skills.has('qa-impacto'),
+    execute,
+    clarify: chain.length === 0 || (scan.runAsked && (scan.runDenied || !execute)),
+  }
+}
+
+/**
+ * Infere, sem efeitos, o encadeamento de skills de um pedido em português.
+ * Texto citado, blocos de código e campos de chamado não disparam intenções;
+ * `execute` só indica intenção declarada e não concede autorização.
+ */
+export function routeRequest(request: string): RequestRoute {
+  const scan: Scan = { skills: new Set(), runAsked: false, runDenied: false, analysisOnly: false }
+  for (const clause of instructionText(request).split(CLAUSE)) scanClause(clause, scan)
+  return decide(scan)
+}

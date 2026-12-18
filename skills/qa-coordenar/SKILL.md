@@ -3,6 +3,8 @@ name: qa-coordenar
 description: Distribuir riscos e tarefas de QA entre responsáveis, administrar reservas e orçamento, consolidar evidências e solicitar revisão independente.
 ---
 
+Com `QA_PRODUCT_REGISTRY` em missão funcional, use a [entrada por produto](../../docs/produto.md) se o pedido ainda não foi preparado. Se já recebeu o fluxo, aproveite as referências e passe evidências e lacunas à próxima etapa.
+
 Na [autoria de API](../qa-automatizar-api/SKILL.md), use o [diário específico](../../docs/automacao-api-fluxo.md) para conciliar análises, controlar devoluções e registrar tentativas. Não encaminhe uma spec permanente ao executor investigativo. Guarde o gabarito fora dos contextos de todos os autores.
 
 **Limites de QA.** Frontend e backend são somente leitura. Nunca crie, edite, mova ou exclua arquivos do produto, nem temporariamente, por scripts, ferramentas ou subagentes. Descreva a correção no relatório. Grave artefatos apenas no espaço de QA autorizado, separado dos fontes. Repasse estes limites a cada subagente.

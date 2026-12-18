@@ -3,6 +3,7 @@
   "category": "Validação",
   "purpose": "Decidir quando automatizar um efeito preventivo ou consolidar a regressão de um defeito retestado.",
   "tools": [
+    "product",
     "bug",
     "retest",
     "automate",

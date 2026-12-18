@@ -102,13 +102,13 @@
     {
       "id": "close",
       "kind": "qa",
-      "version": 1,
+      "version": 2,
       "capabilities": ["reporting", "evidence", "documentation"],
       "determinism": "stateful",
-      "resources": ["mission", "evidence"],
-      "effects": ["session-log", "session-write", "artifacts"],
+      "resources": ["mission", "evidence", "library"],
+      "effects": ["session-log", "session-write", "artifacts", "library-write"],
       "input": "Summary, limitations and supported findings",
-      "output": "Sealed report, local guides and counts",
+      "output": "Sealed report, local guides, counts and optional product observation receipt",
       "example": "qa close report.json"
     },
     {
