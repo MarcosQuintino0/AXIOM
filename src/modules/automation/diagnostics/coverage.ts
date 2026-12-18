@@ -1,0 +1,233 @@
+import { digest } from '../../../core/shared/hash.js'
+import { strictJson } from '../json.js'
+import type { EvaluatedComparison, Evidence } from './evidence.js'
+import { evaluateTrace } from './evidence.js'
+import { diagnoseForensics } from './forensics.js'
+import { scopeKey, subjectKey } from './identity.js'
+import type { Checkpoint, ForensicsInput, Reference, Scope, Subject } from './types.js'
+import { requireForensicsInput } from './validation.js'
+
+/** Reviewed finding, acceptance criterion and regression test referenced by their originals. */
+export interface CoverageLink {
+  scope: Scope
+  finding: Reference
+  criterion: Reference
+  test: { spec: Reference; caseId: string }
+  /** Business effect that must hold after the action, such as the removed record being absent. */
+  effect: Checkpoint
+  /** Unrelated record that must be asserted unchanged before (api) and after (persistence). */
+  control: Checkpoint
+}
+
+export type ProofRole = 'defective' | 'corrected'
+
+/** Pointer from a mission and session to one immutable Forensics manifest. */
+export interface ProofPointer {
+  role: ProofRole
+  mission: string
+  session: string
+  sha256: string
+}
+
+export interface CoverageLedger {
+  schema: 1
+  link: CoverageLink
+  /** A plan documents intent only and never counts as execution. */
+  plan?: Reference
+  proofs: ProofPointer[]
+  revocations: { sha256: string; reason: string }[]
+}
+
+type Cell = 'asserted-match' | 'asserted-mismatch' | 'observed-only' | 'absent'
+
+type ProofProblem =
+  | 'revoked'
+  | 'unavailable'
+  | 'digest-mismatch'
+  | 'invalid-manifest'
+  | 'foreign-test'
+  | 'different-checkpoints'
+  | 'incomplete-execution'
+  | 'not-executed'
+  | 'unexpected-outcome'
+
+interface ProofCheck {
+  pointer: ProofPointer
+  accepted: boolean
+  problem?: ProofProblem
+  delivery?: string
+  matrix: Record<string, Cell>
+}
+
+interface Row {
+  key: string
+  subject: Subject
+}
+
+function rows(link: CoverageLink): Row[] {
+  const before: Subject = { ...link.control.subject, stage: 'api' }
+  return [
+    { key: 'effect', subject: link.effect.subject },
+    { key: 'control-before', subject: before },
+    { key: 'control-after', subject: link.control.subject },
+  ]
+}
+
+function cell(evidence: Evidence, subject: Subject): Cell {
+  const key = subjectKey(subject)
+  const asserted = evidence.comparisons.filter((entry) => subjectKey(entry.actual.subject) === key)
+  if (asserted.some((entry) => entry.outcome === 'mismatch')) return 'asserted-mismatch'
+  if (asserted.length > 0) return 'asserted-match'
+  return evidence.observations.has(key) ? 'observed-only' : 'absent'
+}
+
+function matrixOf(link: CoverageLink, evidence: Evidence | undefined) {
+  const matrix: Record<string, Cell> = {}
+  for (const row of rows(link)) matrix[row.key] = evidence ? cell(evidence, row.subject) : 'absent'
+  return matrix
+}
+
+type ProofRead =
+  { problem: ProofProblem; manifest?: never } | { manifest: ForensicsInput; problem?: never }
+
+function readProof(raw: string | undefined, sha256: string): ProofRead {
+  if (raw === undefined) return { problem: 'unavailable' }
+  if (digest(raw) !== sha256) return { problem: 'digest-mismatch' }
+  try {
+    const manifest = strictJson(raw)
+    requireForensicsInput(manifest)
+    return { manifest }
+  } catch {
+    return { problem: 'invalid-manifest' }
+  }
+}
+
+function checkpointsKey(checkpoints: readonly Checkpoint[]) {
+  return JSON.stringify(checkpoints.map((entry) => [subjectKey(entry.subject), entry.expected]))
+}
+
+function sameTest(link: CoverageLink, manifest: ForensicsInput) {
+  const { batch } = manifest
+  return (
+    scopeKey(batch.scope) === scopeKey(link.scope) &&
+    manifest.reference.source === link.criterion.source &&
+    manifest.reference.revision === link.criterion.revision &&
+    batch.scope.testRevision === link.test.spec.revision &&
+    batch.expected.length > 0 &&
+    batch.expected.every((attempt) => attempt.caseId === link.test.caseId) &&
+    checkpointsKey(manifest.checkpoints) === checkpointsKey([link.effect, link.control])
+  )
+}
+
+function failingComparison(evidence: Evidence): EvaluatedComparison | undefined {
+  return evidence.comparisons.find((entry) => entry.outcome === 'mismatch')
+}
+
+type Attempted = ReturnType<typeof diagnoseForensics>['attempts'][number]
+
+/** Defective build: the effect diverges first and the test fails on that same assertion. */
+function failsForExpectedReason(link: CoverageLink, attempt: Attempted, evidence: Evidence) {
+  const failure = failingComparison(evidence)
+  return (
+    attempt.verdict === 'divergence' &&
+    subjectKey(attempt.checkpoint.subject) === subjectKey(link.effect.subject) &&
+    failure !== undefined &&
+    subjectKey(failure.actual.subject) === subjectKey(link.effect.subject) &&
+    cell(evidence, { ...link.control.subject, stage: 'api' }) === 'asserted-match'
+  )
+}
+
+/** Corrected build: no divergence, and effect plus control were asserted, not only logged. */
+function passesWithControl(link: CoverageLink, attempt: Attempted, evidence: Evidence) {
+  const matrix = matrixOf(link, evidence)
+  return (
+    attempt.verdict === 'no-observed-divergence' &&
+    failingComparison(evidence) === undefined &&
+    Object.values(matrix).every((entry) => entry === 'asserted-match') &&
+    controlOrdered(link, evidence)
+  )
+}
+
+function controlOrdered(link: CoverageLink, evidence: Evidence) {
+  const sequenceOf = (subject: Subject) =>
+    evidence.comparisons.find((entry) => subjectKey(entry.actual.subject) === subjectKey(subject))
+      ?.actual.sequence
+  const before = sequenceOf({ ...link.control.subject, stage: 'api' })
+  const after = sequenceOf(link.control.subject)
+  const effect = sequenceOf(link.effect.subject)
+  if (before === undefined || after === undefined || effect === undefined) return false
+  return before < effect && effect < after
+}
+
+function judgeExecution(link: CoverageLink, role: ProofRole, manifest: ForensicsInput) {
+  const forensic = diagnoseForensics(manifest)
+  const executed = forensic.attempts.filter(({ attempt }) => attempt.caseId === link.test.caseId)
+  const firstTrace = manifest.batch.traces[executed[0]?.traceIndex ?? -1]
+  const firstEvidence = firstTrace ? evaluateTrace(firstTrace) : undefined
+  const matrix = matrixOf(link, firstEvidence)
+  if (executed.length === 0) return { problem: 'not-executed' as const, matrix }
+  if (forensic.reconciliation.verdict !== 'complete' || forensic.unresolved.length > 0)
+    return { problem: 'incomplete-execution' as const, matrix }
+  const judge = role === 'defective' ? failsForExpectedReason : passesWithControl
+  const terminal = role === 'defective' ? 'failed' : 'passed'
+  const ok = executed.every((attempt) => {
+    const trace = manifest.batch.traces[attempt.traceIndex]
+    const evidence = trace ? evaluateTrace(trace) : undefined
+    return trace?.terminal.kind === terminal && !!evidence && judge(link, attempt, evidence)
+  })
+  return ok ? { matrix } : { problem: 'unexpected-outcome' as const, matrix }
+}
+
+/** Revalidate one proof from its raw bytes; revoked or unexecuted evidence is never accepted. */
+export function checkProof(
+  link: CoverageLink,
+  pointer: ProofPointer,
+  raw: string | undefined,
+  revoked: ReadonlySet<string>,
+): ProofCheck {
+  const empty = matrixOf(link, undefined)
+  if (revoked.has(pointer.sha256))
+    return { pointer, accepted: false, problem: 'revoked', matrix: empty }
+  const read = readProof(raw, pointer.sha256)
+  if (read.problem !== undefined)
+    return { pointer, accepted: false, problem: read.problem, matrix: empty }
+  const delivery = read.manifest.batch.delivery
+  if (!sameTest(link, read.manifest))
+    return { pointer, accepted: false, problem: 'foreign-test', delivery, matrix: empty }
+  const judged = judgeExecution(link, pointer.role, read.manifest)
+  if (judged.problem)
+    return { pointer, accepted: false, problem: judged.problem, delivery, matrix: judged.matrix }
+  return { pointer, accepted: true, delivery, matrix: judged.matrix }
+}
+
+function verdictOf(checks: readonly ProofCheck[]) {
+  const accepted = (role: ProofRole) =>
+    checks.filter((entry) => entry.accepted && entry.pointer.role === role)
+  const defective = accepted('defective')
+  const corrected = accepted('corrected')
+  const pair = defective.find((left) => corrected.some((right) => right.delivery !== left.delivery))
+  if (pair) return { verdict: 'covered' as const, reason: 'detected-before-and-passed-after' }
+  const executed = checks.some((entry) => entry.problem === 'unexpected-outcome' || entry.accepted)
+  if (executed) return { verdict: 'not-demonstrated' as const, reason: 'missing-contrast' }
+  return { verdict: 'unknown' as const, reason: 'no-valid-execution' }
+}
+
+/**
+ * Close the loop finding → criterion → test → attempt → proof. Each session supplies the raw
+ * manifests it can read; pointers are revalidated by SHA-256 and the result is recomputed.
+ */
+export function resolveCoverage(ledger: CoverageLedger, store: ReadonlyMap<string, string>) {
+  const revoked = new Set(ledger.revocations.map((entry) => entry.sha256))
+  const checks = ledger.proofs.map((pointer) =>
+    checkProof(ledger.link, pointer, store.get(pointer.sha256), revoked),
+  )
+  const result = verdictOf(checks)
+  return {
+    finding: ledger.link.finding,
+    criterion: ledger.link.criterion,
+    test: ledger.link.test,
+    plan: ledger.plan ? { reference: ledger.plan, countsAsExecution: false as const } : undefined,
+    ...result,
+    proofs: checks,
+  }
+}
