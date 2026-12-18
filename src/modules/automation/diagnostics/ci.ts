@@ -143,8 +143,18 @@ export function normalizeCi(input: unknown): ForensicsInput {
     batch: { scope, delivery, expected: Array.from(expected.values()), traces },
   }
   requireForensicsInput(manifest)
-  manifest.batch.traces = manifest.batch.traces.filter(
-    (trace) => !gaps.has(attemptKey(trace.attempt)),
-  )
+  const observed = new Set(manifest.batch.traces.map((trace) => attemptKey(trace.attempt)))
+  for (const attempt of manifest.batch.expected) {
+    const key = attemptKey(attempt)
+    if (gaps.has(key) && observed.has(key))
+      manifest.batch.traces.push({
+        scope: manifest.batch.scope,
+        delivery: manifest.batch.delivery,
+        attempt,
+        events: [],
+        terminal: { kind: 'interrupted', code: 'ci-missing-observations' },
+      })
+  }
+  requireForensicsInput(manifest)
   return manifest
 }

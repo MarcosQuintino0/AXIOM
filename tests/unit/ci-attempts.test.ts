@@ -256,12 +256,24 @@ test('Unsanitized, foreign or malformed CI exports are rejected before diagnosis
   for (const [input, message] of rejected) assert.throws(() => normalizeCi(input), message)
 })
 
-test('a missing trace cannot silently merge with observed steps', () => {
-  const report = diagnoseForensics(
-    normalizeCi(ciExport([failed, job(0, 'failure', null), healthy, silent])),
-  )
+test('a conflicting missing copy keeps the observed failure and other attempts', () => {
+  const manifest = normalizeCi(ciExport([failed, job(0, 'failure', null), healthy, silent]))
+  assert.deepEqual(manifest.batch.traces[0], originalTrace(0, 'active'))
+  const report = diagnoseForensics(manifest)
   assert.equal(report.attempts.length, 1)
   assert.equal(report.attempts[0]?.attempt.retry, 1)
   assert.equal(report.unresolved.length, 2)
-  assert.equal(report.unresolved[0]?.reason, 'missing-valid-trace')
+  assert.ok(
+    report.unresolved.some(
+      (x) =>
+        x.attempt.caseId === 'ORD-DEL-1' &&
+        x.attempt.retry === 0 &&
+        x.reason === 'conflicting-traces',
+    ),
+  )
+  assert.ok(
+    report.unresolved.some(
+      (x) => x.attempt.caseId === 'ORD-DEL-2' && x.reason === 'missing-valid-trace',
+    ),
+  )
 })

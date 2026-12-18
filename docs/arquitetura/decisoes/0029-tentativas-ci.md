@@ -14,4 +14,4 @@ O adaptador puro `normalizeCi` converte uma exportação sintética local, decla
 
 Mudança compatível (MINOR). O Forensics não foi alterado. A primeira falha continua visível, as repetições não aumentam as contagens e os dados ausentes resultam em diagnóstico inconclusivo. O formato é próprio. Exportações reais exigem um mapeamento prévio para ele. Os limites de 1000 jobs e 1000 passos por job devem ser reavaliados se houver pipelines maiores. A documentação está em [tentativas de CI](../../tentativas-ci.md).
 
-Se uma cópia não tiver observações, a tentativa continua esperada e sem prova válida. As demais tentativas são avaliadas normalmente.
+Se uma cópia não tiver observações mas outra tiver prova, a prova fica no manifesto ao lado de um marcador de lacuna (interrupted, ci-missing-observations). O Forensics reconhece o conflito. O marcador representa importação incompleta, sem afirmar que a execução foi interrompida. As demais tentativas são avaliadas normalmente.
