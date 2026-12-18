@@ -471,3 +471,25 @@ test('an unreadable task cannot discard previous queue entries', () => {
   assert.deepEqual(state.started, ['first', 'last'])
   assert.equal(state.history[1]?.kind, 'invalid-task')
 })
+
+test('shutdown still wins when the reason and grant cannot be read', () => {
+  const unreadable = {
+    get mission() {
+      throw new Error('policy')
+    },
+  }
+  const stop = {
+    type: 'shutdown',
+    get reason() {
+      throw new Error('reason')
+    },
+  }
+  const stopped = submit(rehearsal(), unreadable, stop, ticking())
+  assert.ok(stopped.shutdown)
+  const result = submit(stopped, policy, queued('later'), ticking())
+  assert.equal(result.history.at(-1)?.kind, 'shut-down')
+  assert.equal(
+    submit(rehearsal(), unreadable, queued('a'), ticking()).history[0]?.kind,
+    'invalid-policy',
+  )
+})

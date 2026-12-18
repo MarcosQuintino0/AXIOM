@@ -376,9 +376,17 @@ type ReadItem = { shutdown: true; reason: unknown } | { shutdown: false; task: u
 
 /** Unknown or malformed items become a task that fails validation; shutdown always wins. */
 function readItem(item: unknown): ReadItem {
-  if (isRecord(item) && item.type === 'shutdown') return { shutdown: true, reason: item.reason }
-  if (isRecord(item) && item.type === 'task') return { shutdown: false, task: item.task }
-  return { shutdown: false, task: null }
+  if (!isRecord(item)) return { shutdown: false, task: null }
+  const type = item.type
+  if (type === 'shutdown') {
+    try {
+      return { shutdown: true, reason: item.reason }
+    } catch {
+      return { shutdown: true, reason: 'unreadable' }
+    }
+  }
+  const task = type === 'task' ? item.task : null
+  return { shutdown: false, task: isRecord(task) ? { ...task } : null }
 }
 
 /** Simulate one queue item. A start only records the decision; nothing is executed. */
@@ -390,31 +398,32 @@ export function submit(
 ): RehearsalState {
   assertRehearsal(state)
   const at = readClock(clock, state.history)
+  let read: ReadItem
   try {
-    return applyItem(state, isRecord(policy) ? { ...policy } : policy, item, at)
+    read = readItem(item)
   } catch {
-    return append(state, {
-      at,
-      taskId: null,
-      kind: 'invalid-task',
-      spent: state.spent,
-      note: 'unreadable',
-    })
+    read = { shutdown: false, task: null }
   }
-}
-function applyItem(
-  state: RehearsalState,
-  policy: unknown,
-  item: unknown,
-  at: number | null,
-): RehearsalState {
-  const read = readItem(item)
   if (read.shutdown) {
     const note = text(read.reason, maxReason) ? read.reason : 'unspecified'
     const entry: Entry = { at, taskId: null, kind: 'shutdown', spent: state.spent, note }
     return append(state, entry, { shutdown: true })
   }
-  const snapshot = isRecord(read.task) ? { ...read.task } : null
+  let grant: unknown
+  try {
+    grant = isRecord(policy) ? { ...policy } : policy
+  } catch {
+    grant = {}
+  }
+  return applyItem(state, grant, read.task, at)
+}
+
+function applyItem(
+  state: RehearsalState,
+  policy: unknown,
+  snapshot: unknown,
+  at: number | null,
+): RehearsalState {
   const decision = decide(state, policy, snapshot, at)
   const task = parseTask(snapshot)
   const id = taskId(snapshot)
