@@ -29,6 +29,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0023 · Continuidade das revisões](0023-continuidade-revisoes.md)     | Como evitar que restaurar só o histórico recupere uma confirmação retirada? |
 | [0024 · Resumo de engenharia sem conteúdo das notas](0024-resumo-engenharia.md) | Quais dados podem sair da consulta de aprendizados? |
 | [0025 · Perfil local por produto](0025-perfil-produto.md) | Como encadear tarefas e registrar observações entre missões? |
+| [0027 · Capacidades declaradas na entrada por produto](0027-capacidades-produto.md) | Como preparar as etapas e retomar uma missão? |
 | [0028 · Chamados locais no acervo](0028-chamados-locais.md) | Como receber revisões de chamados sem confirmar propostas? |
 
 ## Quando escrever
