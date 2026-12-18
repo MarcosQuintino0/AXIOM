@@ -274,11 +274,15 @@ function conclusion(output: Record<string, unknown>) {
   return { comparable, decision, changePp }
 }
 
+function hasCriticalLoss(facts: MeasurementFacts) {
+  return facts.gaps.length === 0 && Boolean(facts.critical?.length)
+}
+
 function decisionIssues(facts: MeasurementFacts, output: Record<string, unknown>) {
   const result = conclusion(output)
   if (!result) return ['Output requires comparable, decision and changePp']
   const { comparable, decision, changePp } = result
-  if (!comparable && facts.gaps.length === 0 && facts.critical?.length)
+  if (!comparable && hasCriticalLoss(facts))
     return ['A critical regression in comparable evidence cannot be hidden as incomparable']
   if (!comparable)
     return decision === 'inconclusive' && changePp === null

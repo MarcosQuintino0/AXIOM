@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 
+import { currentReview } from '../../context/review-verification.js'
 import { checkOutput } from '../../core/persistence/artifacts.js'
 import { isRecord, requireThat as check } from '../../core/shared/assertions.js'
 import type { RunContext } from '../../core/types.js'
@@ -61,6 +62,13 @@ function readReviews(ctx: RunContext, steps: TraceStep[]) {
   }
 }
 
+function reviewIssues(entry: ReviewRecord, current: boolean) {
+  const valid = [entry.reason, entry.reviewer, entry.reproduction].every((value) => label(value))
+  const issues = valid ? [] : ['incomplete-review']
+  if (!current) issues.push('review-verification-unavailable')
+  return issues
+}
+
 function reviewSteps(ctx: RunContext, history: ReviewRecord[], id: string) {
   const latest = history.findLast((entry) => entry.finding === id)
   const records = history.flatMap((entry, index) => {
@@ -71,17 +79,23 @@ function reviewSteps(ctx: RunContext, history: ReviewRecord[], id: string) {
     )
       return []
     const { reason, reviewer, reproduction, verdict, at } = entry
-    const valid = [reason, reviewer, reproduction].every((value) => label(value))
+    const current = currentReview(ctx.reviewEvidence, ctx.state.id, { ...entry })
+    const issues = reviewIssues(entry, current)
     return [
       step('review', reviewsFile + '#/' + index, at, {
         facts: {
           finding: id,
           reviewer: label(reviewer),
           reproduction: label(reproduction),
-          verdict,
+          verdict: current ? verdict : 'inconclusive',
+          assurance: entry.verification
+            ? current
+              ? 'host-attested-session'
+              : 'unavailable'
+            : 'declarative',
           reason: label(reason),
         },
-        issues: valid ? [] : ['incomplete-review'],
+        issues,
       }),
     ]
   })

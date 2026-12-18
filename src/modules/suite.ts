@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { currentReview } from '../context/review-verification.js'
 import { safeRelative, scopedPath } from '../context/safety.js'
 import { words } from '../context/sources.js'
 import type { ExperimentStepInput } from '../contracts/experiment-input.js'
@@ -65,7 +66,11 @@ function hasCurrentApproval(ctx: RunContext, finding: string): boolean {
   const review = readReviewHistory(join(ctx.dir, 'reviews.json')).findLast(
     (entry) => entry.finding === finding,
   )
-  return review?.verdict === 'confirmed' && review.reportHash === ctx.state.reportHash
+  return (
+    review?.verdict === 'confirmed' &&
+    review.reportHash === ctx.state.reportHash &&
+    currentReview(ctx.reviewEvidence, ctx.state.id, { ...review })
+  )
 }
 
 function lacksStepDigests(receipt: Record<string, unknown>): boolean {

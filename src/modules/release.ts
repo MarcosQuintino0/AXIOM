@@ -107,14 +107,11 @@ function outstandingFindings({ ctx, findings, reviews }: ReleaseEvidence, notes:
   const outstanding = []
   for (const finding of findings) {
     if (notes.some((entry) => entry.finding === finding.id)) continue
-    const review = reviews.findLast(
+    const latest = reviews.findLast(
       (item) => item.finding === finding.id && item.reportHash === ctx.state.reportHash,
     )
-    if (review)
-      check(
-        currentReview(ctx.reviewEvidence, ctx.state.id, review),
-        'Review verification unavailable',
-      )
+    const review =
+      latest && currentReview(ctx.reviewEvidence, ctx.state.id, latest) ? latest : undefined
     if (review?.verdict !== 'refuted')
       outstanding.push({
         id: finding.id,

@@ -10,7 +10,7 @@ import { save } from '../../src/core/persistence/json.js'
 import { digest } from '../../src/core/shared/hash.js'
 import type { RunContext } from '../../src/core/types.js'
 import { readReportPreview } from '../../src/modules/dashboard/sections.js'
-import { auditLibrary, remember, recall } from '../../src/modules/library.js'
+import { auditLibrary, recall,remember } from '../../src/modules/library.js'
 import { cost } from '../../src/modules/metrics.js'
 import {
   exportKnowledge,
