@@ -23,6 +23,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0017 · Efeito no reteste](0017-efeito-reteste.md) | Como distinguir uma alteração comprovada de um valor que já existia? |
 | [0018 · Comparações de acertos](0018-medicao.md) | Quando uma conclusão contradiz os registros medidos? |
 | [0019 · Contabilização das regressões](0019-saldo-regressoes.md) | Quais achados entraram na execução e onde ela parou? |
+| [0020 · Integridade da origem das regras](0020-integridade-acervo.md) | Como conferir se a prova da regra permanece intacta? |
 
 ## Quando escrever
 
