@@ -23,8 +23,8 @@ import {
   USAGE_SKILLS,
   verifyLinks,
 } from '../../scripts/perfis.js'
-
 import { readRevision } from '../../scripts/profile-revision.js'
+
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const temporary: string[] = []
 const emptyDir = (): string => {

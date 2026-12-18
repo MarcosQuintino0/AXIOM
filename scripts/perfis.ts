@@ -452,6 +452,7 @@ function validLink(folder: string, file: string, destination: string) {
   return !rel.startsWith('..') && !isAbsolute(rel) && existsSync(target)
 }
 
+/** Report unresolved local links in all generated Markdown files. */
 export function verifyLinks(folder: string): string[] {
   const broken: string[] = []
   for (const file of listFiles(folder).filter((path) => path.endsWith('.md'))) {
