@@ -16,6 +16,7 @@ function skillTools(name: string): string[] {
 test('product-map declares the plan store and index writes of plan-record and index-rebuild', () => {
   const tool = descriptors(repo).find((entry) => entry.id === 'product-map')
   assert.ok(tool, 'product-map descriptor is missing')
+  assert.equal(tool.version, 2)
   assert.ok(tool.effects.includes('library-write'))
   assert.ok(tool.resources.includes('library'))
   // Writes stay local: no remote or session effect is declared for the map.
@@ -23,10 +24,9 @@ test('product-map declares the plan store and index writes of plan-record and in
 })
 
 test('skills that call product-map directly list it in their contract', () => {
-  // qa-impacto reaches the criterion query through its documented direct lookup link.
   const calls = {
     'qa-planejar': 'product-map',
-    'qa-impacto': 'mapa-cobertura.md#consultar-um-crit',
+    'qa-impacto': 'product-map criterion',
     'qa-inteligencia': 'product-map',
   }
   for (const [skill, marker] of Object.entries(calls)) {

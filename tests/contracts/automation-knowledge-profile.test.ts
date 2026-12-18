@@ -44,7 +44,7 @@ test('automation skills never instruct writes to the knowledge base or coverage 
   }
   const api = read('qa-automatizar-api', 'SKILL.md')
   assert.match(api, /delegação de \[qa-automatizar\]/)
-  assert.match(api, /`unavailable` significa cobertura desconhecida/)
+  assert.match(api, /`clarify`/)
   const decision = read('qa-automatizar', 'SKILL.md')
   assert.match(decision, /Critério sem revisão aprovada não gera teste permanente/)
   assert.match(decision, /não grava no acervo nem no mapa/)
