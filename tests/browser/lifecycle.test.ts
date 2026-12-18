@@ -186,6 +186,8 @@ test('records a ticket, compares versions with setup and generates an executable
   assert.equal(existsSync(file), false)
   const generated = await lifecycle(ctx, 'automate', 'F1', automation)
   assert.equal(field(generated, 'status'), 'validated', JSON.stringify(generated))
+  assert.deepEqual(field(generated, 'guards'), [{ original: 1, regression: 5 }])
+  assert.equal(field(field(field(generated, 'validation'), 'baseline'), 'failedStep'), 6)
   assert.equal(field(present(generated), 'testHash'), digest(readFileSync(file)))
   unlinkSync(file)
   assert.equal(
@@ -215,7 +217,7 @@ test('records a ticket, compares versions with setup and generates an executable
       error.code === 1 &&
       'stdout' in error &&
       typeof error.stdout === 'string' &&
-      /Regressão: failed na etapa 5/.test(error.stdout),
+      /Regressão: failed na etapa 6 \(assert\)/.test(error.stdout),
   )
   await runGenerated(fixed)
 

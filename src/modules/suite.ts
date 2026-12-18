@@ -11,7 +11,8 @@ import { isRecord, requireThat as check } from '../core/shared/assertions.js'
 import { now } from '../core/shared/clock.js'
 import type { RunContext } from '../core/types.js'
 import { validatedAutomation } from './lifecycle/automation.js'
-import { confirmed, fileHash, findingId } from './lifecycle/evidence.js'
+import { confirmed, failureAt, fileHash, findingId } from './lifecycle/evidence.js'
+import { guardCoverage } from './lifecycle/guards.js'
 import { recheckedRetest } from './lifecycle/recheck.js'
 import { latestReceipt, readBug, readReceipt } from './lifecycle/records.js'
 import { loopbackUrl, runRegression } from './lifecycle-regression.js'
@@ -83,8 +84,13 @@ async function approvedCandidate(ctx: RunContext, finding: Finding, changed: Set
   if (!entry) return undefined
   const { file, record } = readReceipt(folder, entry)
   if (record.status !== 'validated') return undefined
-  recheckedRetest(ctx, confirmed(ctx, finding.id), folder, bug)
+  const data = confirmed(ctx, finding.id)
+  recheckedRetest(ctx, data, folder, bug)
   const approved = validatedAutomation(file, record, 'suite')
+  const { plan, result } = data.main
+  const failure = failureAt(plan, result)
+  if (!failure || !guardCoverage({ plan, result, central: failure.step }, approved.steps).preserved)
+    return undefined
   const test = safeRelative(approved.test)
   check(
     test && fileHash(await scopedPath(ctx.root, test)) === approved.testHash,

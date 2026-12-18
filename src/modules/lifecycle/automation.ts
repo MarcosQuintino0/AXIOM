@@ -25,8 +25,10 @@ import {
   sameFailure,
   successAt,
 } from './evidence.js'
+import type { GuardMatch, SealedVerification } from './guards.js'
+import { guardCoverage, refreshGuards } from './guards.js'
 import { recheckedRetest } from './recheck.js'
-import type { ActiveBug, BugRecord, CycleReceipt, VersionTarget } from './records.js'
+import type { ActiveBug, CycleReceipt, VersionTarget } from './records.js'
 import { beginAttempt, optionalStat, readReceipt, textRequired, versionTarget } from './records.js'
 
 type Confirmed = ReturnType<typeof confirmed>
@@ -103,21 +105,29 @@ export function validatedAutomation(
   return { title, test, testHash, steps, source }
 }
 
-function publishedAutomation(ctx: RunContext, dir: string, bug: BugRecord) {
+const guardsDropped =
+  'The regression must repeat the behavioral guard assertions of the original verification, with the same observation sources and order, before the central assertion'
+const staleAutomation =
+  'The validated automation omits behavioral guard assertions of the original verification and was not restored; validate new steps that keep them, using an unused output if the old test file remains'
+
+/**
+ * Return the latest validated automation, restoring its generated test when missing.
+ *
+ * An automation validated before guards were enforced is reported as `current: false` and its
+ * test is neither returned nor restored, so a new automation must replace it.
+ */
+function publishedAutomation(ctx: RunContext, { dir, bug }: ActiveBug, sealed: SealedVerification) {
   const entry = bug.history.findLast(
     ({ action, status }) => action === 'automate' && status === 'validated',
   )
   if (!entry) return undefined
   const { record, file } = readReceipt(dir, entry)
-  check(typeof record.test === 'string', 'Registro da automação inválido')
-  const output = prepareOutput(ctx.root, record.test, bug.finding)
-  if (output.exists) {
-    check(fileHash(output.file) === record.testHash, 'Teste gerado alterado')
-  } else {
-    const { source } = validatedAutomation(file, record, 'restore')
-    writeGeneratedTest(output, source)
-  }
-  return record
+  const automation = validatedAutomation(file, record, 'restore')
+  if (!guardCoverage(sealed, automation.steps).preserved) return { record, current: false }
+  const output = prepareOutput(ctx.root, automation.test, bug.finding)
+  if (output.exists) check(fileHash(output.file) === automation.testHash, 'Teste gerado alterado')
+  else writeGeneratedTest(output, automation.source)
+  return { record, current: true }
 }
 
 function automationDetails(input: Record<string, unknown>) {
@@ -171,9 +181,11 @@ async function validateRegression(
 
 type Validation = Awaited<ReturnType<typeof validateRegression>>
 
-function provesRegression(
+type OriginalFailure = NonNullable<ReturnType<typeof failureAt>>
+
+function provesCentralFailure(
   data: Confirmed,
-  original: NonNullable<ReturnType<typeof failureAt>>,
+  original: OriginalFailure,
   steps: readonly ExperimentStepInput[],
   { broken, healthy }: { broken: Validation; healthy: Validation },
 ): boolean {
@@ -189,21 +201,58 @@ function provesRegression(
   )
 }
 
+type RegressionProof =
+  | { proven: true; guards: GuardMatch[] }
+  | { proven: false; rejection: { reason: string; missingGuards?: number[] } }
+
+/** Require the original central failure, the fixed pass and every sealed behavioral guard. */
+function provesRegression(
+  data: Confirmed,
+  original: OriginalFailure,
+  steps: readonly ExperimentStepInput[],
+  runs: { broken: Validation; healthy: Validation },
+): RegressionProof {
+  if (!provesCentralFailure(data, original, steps, runs))
+    return {
+      proven: false,
+      rejection: {
+        reason:
+          'A regressão deve reproduzir a falha original na asserção central e passar na versão corrigida',
+      },
+    }
+  const coverage = guardCoverage(sealedVerification(data, original), steps)
+  if (!coverage.preserved)
+    return { proven: false, rejection: { reason: guardsDropped, missingGuards: coverage.missing } }
+  return { proven: true, guards: coverage.guards }
+}
+
+function sealedVerification(data: Confirmed, original: OriginalFailure): SealedVerification {
+  return { plan: data.main.plan, result: data.main.result, central: original.step }
+}
+
 /** Validate a regression against both sealed versions, then write or restore the standalone test. */
 export async function automate(
   ctx: RunContext,
-  { dir, bug }: ActiveBug,
+  active: ActiveBug,
   data: Confirmed,
   input: Record<string, unknown>,
 ) {
+  const { dir, bug } = active
   const retest = recheckedRetest(ctx, data, dir, bug)
-  const published = publishedAutomation(ctx, dir, bug)
-  if (published) return published
-  const { title, reviewer, rationale, fixture, steps } = automationDetails(input)
-  const output = availableOutput(ctx.root, input.output, bug.finding)
-  const { baseline, fixed } = automationVersions(input, retest)
   const originalFailure = failureAt(data.main.plan, data.main.result)
   check(originalFailure, 'Evidência de falha original incompatível com o reteste')
+  const published = publishedAutomation(ctx, active, sealedVerification(data, originalFailure))
+  if (published?.current) return published.record
+  if (published)
+    check(
+      input.steps !== undefined && !prepareOutput(ctx.root, input.output, bug.finding).exists,
+      staleAutomation,
+    )
+  const { title, reviewer, rationale, fixture, steps: requested } = automationDetails(input)
+  const steps = refreshGuards(sealedVerification(data, originalFailure), requested)
+  validateSteps(steps)
+  const output = availableOutput(ctx.root, input.output, bug.finding)
+  const { baseline, fixed } = automationVersions(input, retest)
   const session = beginAttempt(dir, bug, 'automate', {
     baseline: { version: baseline.version, url: baseline.url.href },
     fixed: { version: fixed.version, url: fixed.url.href },
@@ -219,17 +268,14 @@ export async function automate(
   const broken = await validateRegression(session.attemptDir, baseline.url, 'baseline', steps)
   const healthy = await validateRegression(session.attemptDir, fixed.url, 'fixed', steps)
   const validation = { baseline: broken.evidence, fixed: healthy.evidence }
-  if (!provesRegression(data, originalFailure, steps, { broken, healthy }))
-    return session.finish('validation-failed', {
-      validation,
-      reason:
-        'A regressão deve reproduzir a falha original na asserção central e passar na versão corrigida',
-    })
+  const proof = provesRegression(data, originalFailure, steps, { broken, healthy })
+  if (!proof.proven) return session.finish('validation-failed', { validation, ...proof.rejection })
 
   availableOutput(ctx.root, output.relative, bug.finding)
   const source = testSource(title, steps)
   const completed = session.finish('validated', {
     validation,
+    guards: proof.guards,
     test: output.relative,
     testHash: digest(source),
     stepsHash: fileHash(stepsPath),
