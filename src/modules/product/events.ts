@@ -272,7 +272,7 @@ function parseTask(value: unknown): SimulatedTask | null {
   return { id, eventId: source, mission, operation, target, cost, product, version }
 }
 
-function readClock(clock: unknown, history: readonly LogEntry[]): number | null {
+function readClock(clock: Clock, history: readonly LogEntry[]): number | null {
   if (typeof clock !== 'function') return null
   let at: unknown
   try {
