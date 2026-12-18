@@ -143,7 +143,7 @@ test('an authorized close becomes a receipt in a new mission and never changes t
     brief.workflow.map((x) => x.skill),
     ['qa-impacto', 'qa-planejar', 'qa-investigar'],
   )
-  assert.equal(brief.executionRequested, true)
+  assert.equal(brief.executionRequested, false)
   assert.equal(brief.executionStarted, false)
   assert.deepEqual(
     brief.observations.map((x) => x.session),
@@ -207,4 +207,21 @@ test('ordinary sessions close without a product registry', async (t) => {
     join(root, 'report-input.json'),
   ])
   assert.equal(result.productReceipt, undefined)
+})
+
+test('independent review gets only a manual, no prior observations or knowledge', async (t) => {
+  const { session } = setup(t)
+  const root = session('review')
+  const brief = await main<Brief>(root, ['product', 'revise o achado de ontem'])
+  assert.equal(brief.status, 'independent-review')
+  assert.deepEqual(Object.keys(brief).sort(), [
+    'executionRequested',
+    'executionStarted',
+    'status',
+    'workflow',
+  ])
+  assert.deepEqual(await main(root, ['product', 'revise o achado e veja o impacto']), {
+    status: 'clarify',
+    reason: 'separate-review',
+  })
 })

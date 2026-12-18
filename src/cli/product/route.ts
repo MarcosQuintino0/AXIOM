@@ -10,7 +10,7 @@ export interface RequestRoute {
   clarify: boolean
 }
 
-type Run = 'always' | 'explicit' | 'never'
+type Run = 'explicit' | 'never'
 
 interface Intent {
   skill: string
@@ -48,7 +48,7 @@ const INTENTS: readonly Intent[] = [
   {
     skill: 'qa-investigar',
     context: 'investigate',
-    run: 'always',
+    run: 'explicit',
     cues: [
       /\binvestig\w*/,
       /\breproduz\w*/,
@@ -60,19 +60,19 @@ const INTENTS: readonly Intent[] = [
   {
     skill: 'qa-comparar',
     context: 'investigate',
-    run: 'always',
+    run: 'explicit',
     cues: [/\bcompar\w*/, /\bdiferencas? entre\b/],
   },
   {
     skill: 'qa-retestar',
     context: 'investigate',
-    run: 'always',
+    run: 'explicit',
     cues: [/\bretest\w*/, /\b(valid|confir|verifi|verifiqu)\w* (\w+ ){0,2}correc\w*/],
   },
   {
     skill: 'qa-regressao',
     context: 'investigate',
-    run: 'always',
+    run: 'explicit',
     cues: [/\b(rod|execut|dispar)\w* (\w+ ){0,3}(regress\w*|suites?|testes automatizados)\b/],
   },
   { skill: 'qa-automatizar', context: 'plan', run: 'explicit', cues: [/\bautomatiz\w*/] },
@@ -160,8 +160,7 @@ function scanClause(raw: string, scan: Scan): void {
 function decide(scan: Scan): RequestRoute {
   const chain = INTENTS.filter((intent) => scan.skills.has(intent.skill))
   const blocked = scan.analysisOnly || scan.runDenied
-  const wantsRun = (run: Run): boolean => run === 'always' || (run === 'explicit' && scan.runAsked)
-  const execute = !blocked && chain.some((intent) => wantsRun(intent.run))
+  const execute = !blocked && scan.runAsked && chain.some((intent) => intent.run === 'explicit')
   const contexts: RouteContext[] = ['plan', 'investigate']
   return {
     skills: chain.map((intent) => intent.skill),

@@ -56,6 +56,15 @@ export async function productCommand(cwd: string, args: string[]) {
   if (route.clarify) return { status: 'clarify', reason: 'intent' }
   const product = resolveProduct(cwd)
   if (!product) return { status: 'clarify', reason: 'workspace' }
+  if (route.skills.includes('qa-revisar')) {
+    if (route.skills.length !== 1) return { status: 'clarify', reason: 'separate-review' }
+    return {
+      status: 'independent-review',
+      workflow: handoffs(route.skills),
+      executionRequested: false,
+      executionStarted: false,
+    }
+  }
   const { root, mission, profile } = product
   const text = [request, mission.ticket?.title, mission.prompt]
     .filter(Boolean)

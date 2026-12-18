@@ -23,7 +23,7 @@ test('chamado com plano, impacto e bugs encadeia três skills com ambos os conte
     skills: ['qa-impacto', 'qa-planejar', 'qa-investigar'],
     context: ['plan', 'investigate'],
     impact: true,
-    execute: true,
+    execute: false,
     clarify: false,
   })
 })
@@ -118,4 +118,9 @@ test('ordem do encadeamento independe da ordem do texto', () => {
     'qa-planejar',
     'qa-investigar',
   ])
+})
+
+test('separa a investigação da execução de testes', () => {
+  assert.equal(routeRequest('procure bugs').execute, false)
+  assert.equal(routeRequest('procure bugs e execute os testes').execute, true)
 })

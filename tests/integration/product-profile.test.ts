@@ -140,3 +140,11 @@ test('requires a matching private scope outside the workspace', (t) => {
   products([{ ...profile, workspace: linked }])
   assert.throws(() => resolveProduct(workspace, registry), /links/)
 })
+
+test('an unrelated workspace replaced by a file does not prevent selecting a valid profile', (t) => {
+  const { base, workspace, registry, profile, products } = fixture(t)
+  const other = join(base, 'other')
+  writeFileSync(other, 'unrelated')
+  products([profile, { ...profile, id: 'other', workspace: other }])
+  assert.equal(resolveProduct(workspace, registry)?.profile.id, profile.id)
+})

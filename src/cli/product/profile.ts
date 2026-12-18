@@ -63,18 +63,19 @@ function contains(parent: string, child: string) {
   return path === '' || (!isAbsolute(path) && path.split(sep)[0] !== '..')
 }
 
-function realWorkspace(path: string) {
+function realWorkspace(path: string, here: string) {
   const entry = lstatSync(path, { throwIfNoEntry: false })
   if (!entry) return undefined
+  const real = realpathSync(path)
+  if (!contains(real, here)) return undefined
   check(entry.isDirectory(), 'Product workspaces must be real directories, not links')
-  return realpathSync(path)
+  return real
 }
 
 function select(cwd: string, profiles: ProductProfile[]) {
   const here = realpathSync(cwd)
   const matches = profiles.filter((profile) => {
-    const workspace = realWorkspace(profile.workspace)
-    return workspace !== undefined && contains(workspace, here)
+    return realWorkspace(profile.workspace, here) !== undefined
   })
   check(matches.length <= 1, 'Ambiguous product profile for this folder')
   return matches[0]
