@@ -311,3 +311,22 @@ export function recentMissions(product: ResolvedProduct): MissionSummary[] {
     .sort((a, b) => b.closed.localeCompare(a.closed) || a.id.localeCompare(b.id))
     .slice(0, recentLimit)
 }
+
+/** Look up a sealed session in its own delivery even after it leaves the recent list. */
+export function hasReceipt(product: ResolvedProduct, state: RunContext['state']): boolean | null {
+  const { closed, reportHash } = state
+  if (!closed || !reportHash) return false
+  const dir = journalDir(product.home, false)
+  if (!dir) return false
+  const scope = scopeKey(product)
+  const prefix = scope + '-' + closed.replace(/[^0-9]/g, '') + '-'
+  try {
+    return readdirSync(dir).some((name) => {
+      if (!name.startsWith(prefix) || !entryPattern.test(name)) return false
+      const entry = readEntry(dir, name, scope)
+      return entry?.session === state.id && entry.reportHash === reportHash
+    })
+  } catch {
+    return null
+  }
+}

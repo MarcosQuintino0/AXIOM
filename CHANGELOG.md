@@ -4,6 +4,8 @@
 
 - O [ciclo de cobertura](docs/ciclo-cobertura.md) compara provas de persistência entre versões e reavalia provas retiradas. Mudança compatível (MINOR).
 
+- A [entrada por produto](docs/produto.md) descreve capacidades e recupera o estado da missão sem iniciar testes. Mudança compatível (MINOR).
+
 - O [perfil de produto](docs/produto.md) prepara o fluxo de skills, consulta o acervo local e permite registrar um recibo por missão encerrada. A extensão é opcional e compatível (MINOR).
 
 - O catálogo agora identifica as consultas ao mapa de produto e à base local usadas no planejamento, na investigação e na automação. A coordenação e os leitores de planos conferem o risco na origem. A automação repassa o critério citado e sua revisão sem ampliar o acesso.
