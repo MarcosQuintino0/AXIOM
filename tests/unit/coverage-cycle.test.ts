@@ -266,3 +266,26 @@ test('a different product or criterion cannot reuse a recorded effect', () => {
   )
   assert.equal(result.verdict, 'unknown')
 })
+
+test('a contradictory run on the corrected delivery prevents a positive verdict until withdrawn', () => {
+  for (const role of ['defective', 'corrected'] as const) {
+    const { ledger, store, corrected } = prove('persistence')
+    const delivery = decode(corrected).batch.delivery
+    const later = decode(manifest('persistence', 'defective', 'run-later'))
+    later.batch.delivery = delivery
+    for (const trace of later.batch.traces) trace.delivery = delivery
+    const raw = JSON.stringify(later)
+    const extra = pointer(role, raw, 'M-later', 'later')
+    store.set(extra.sha256, raw)
+    const mixed = { ...ledger, proofs: [extra, ...ledger.proofs] }
+    const report = resolveCoverage(mixed, store)
+    assert.equal(report.proofs[0]?.accepted, role === 'defective')
+    assert.equal(report.verdict, 'not-demonstrated')
+    assert.equal(report.reason, 'contradictory-delivery')
+    const restored = resolveCoverage(
+      { ...mixed, revocations: [{ sha256: extra.sha256, reason: 'withdrawn' }] },
+      store,
+    )
+    assert.equal(restored.verdict, 'covered')
+  }
+})

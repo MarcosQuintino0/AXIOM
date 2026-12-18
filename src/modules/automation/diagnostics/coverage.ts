@@ -282,7 +282,10 @@ export function checkProof(
 
 type CoverageVerdict =
   | { verdict: 'covered'; reason: 'detected-before-and-passed-after' }
-  | { verdict: 'not-demonstrated'; reason: 'missing-contrast' | 'divergent-baseline' }
+  | {
+      verdict: 'not-demonstrated'
+      reason: 'missing-contrast' | 'divergent-baseline' | 'contradictory-delivery'
+    }
   | { verdict: 'unknown'; reason: 'no-valid-execution' }
 
 /** A pair needs different deliveries and the same asserted initial value of the effect target. */
@@ -296,8 +299,21 @@ function verdictOf(checks: readonly ProofCheck[]): CoverageVerdict {
       .filter((right) => right.delivery !== left.delivery)
       .map((right): [ProofCheck, ProofCheck] => [left, right]),
   )
-  if (contrasts.some(([left, right]) => left.baseline === right.baseline))
+  const matching = contrasts.filter(([left, right]) => left.baseline === right.baseline)
+  if (matching.length > 0) {
+    const disputed = new Set(
+      checks
+        .filter(
+          (entry) =>
+            entry.problem === 'unexpected-outcome' ||
+            (entry.accepted && entry.pointer.role === 'defective'),
+        )
+        .map((entry) => entry.delivery),
+    )
+    if (matching.every(([, right]) => disputed.has(right.delivery)))
+      return { verdict: 'not-demonstrated', reason: 'contradictory-delivery' }
     return { verdict: 'covered', reason: 'detected-before-and-passed-after' }
+  }
   if (contrasts.length > 0) return { verdict: 'not-demonstrated', reason: 'divergent-baseline' }
   const executed = checks.some((entry) => entry.problem === 'unexpected-outcome' || entry.accepted)
   if (executed) return { verdict: 'not-demonstrated', reason: 'missing-contrast' }

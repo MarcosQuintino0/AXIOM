@@ -124,6 +124,7 @@ function project(result: ReturnType<typeof resolveCoverage>, sample: ReturnType<
   )
   const prior = result.proofs.find((p) => p.accepted && p.pointer.role === 'defective')
   const verified =
+    result.verdict === 'covered' &&
     doctor.verdict === 'demonstrated' &&
     proof?.delivery === trace.delivery &&
     prior &&
@@ -191,7 +192,9 @@ function project(result: ReturnType<typeof resolveCoverage>, sample: ReturnType<
 test('CI, Test Doctor and coverage distinguish a status check from a persistence regression', () => {
   const weak = contrast(true)
   assert.equal(weak.doctor.verdict, 'weakened')
-  assert.notEqual(resolveCoverage(weak.ledger, weak.store).verdict, 'covered')
+  const rejected = resolveCoverage(weak.ledger, weak.store)
+  assert.equal(rejected.verdict, 'not-demonstrated')
+  assert.equal(rejected.reason, 'missing-contrast')
   assert.equal(project(resolveCoverage(weak.ledger, weak.store), weak).verified, 0)
   const strong = contrast(false)
   assert.equal(strong.doctor.verdict, 'demonstrated')

@@ -93,3 +93,5 @@ O laboratório sintético em memória fica em `tests/support/coverage-fixtures.t
 - Ainda não há comando na CLI. O uso é por biblioteca.
 
 Quando uma prova do par é revogada e a outra permanece válida, o resultado é `not-demonstrated`. A matriz mostra a primeira tentativa. A decisão confere todas e exige expectativas literais independentes para a linha de base, o efeito e o controle.
+
+Uma entrega corrigida perde o crédito quando há uma execução com resultado inesperado ou uma prova de defeito aceita na mesma entrega. Se todos os pares com massa equivalente dependem de entregas assim, o resultado é `not-demonstrated` com motivo `contradictory-delivery`. Outro par completo com entrega corrigida sem contradição continua válido. Uma prova revogada deixa de participar da decisão.
