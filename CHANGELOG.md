@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- O catálogo agora identifica as consultas ao mapa de produto e à base local usadas no planejamento, na investigação e na automação. A coordenação e os leitores de planos conferem o risco na origem. A automação repassa o critério citado e sua revisão sem ampliar o acesso.
+
 - O [resumo de engenharia](docs/engenharia/feedback.md#separar-consulta-local-e-resumo) grava a situação e a contagem de observações em `lessons.json`. Leitores da antiga lista precisam migrar para o objeto de resumo.
 
 - A [revisão de achados](docs/ciclo.md#recuperar-uma-sessão-revisada) detecta a restauração isolada de um histórico anterior e suspende o crédito das decisões que perderam validade.

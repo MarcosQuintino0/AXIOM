@@ -38,6 +38,6 @@ test('only the coordinator records a shared risk and the link neither reserves n
 test('security skills stay outside the functional map', () => {
   for (const skill of restricted) {
     assert.doesNotMatch(read(skill, 'SKILL.md'), /product-map|knowledge/, skill)
-    assert.ok(!tools(skill).includes('product-map'), skill)
+    assert.ok(!tools(skill).some((id) => id === 'product-map' || id === 'knowledge:local'), skill)
   }
 })
