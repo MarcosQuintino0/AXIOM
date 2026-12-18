@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -27,9 +35,20 @@ function setup(t: TestContext) {
   const dir = join(root, '.qa')
   mkdirSync(home)
   mkdirSync(dir, { recursive: true })
-  const mission: Mission = { mode: 'explore', prompt: secret, version: '1.2.0', mapDelivery: delivery }
+  const mission: Mission = {
+    mode: 'explore',
+    prompt: secret,
+    version: '1.2.0',
+    mapDelivery: delivery,
+  }
   const closed = '2026-12-18T10:00:00.000Z'
-  const report = { id: 'session-1', version: '1.2.0', closed, findings: [{ title: secret }], coverage: [1, 2] }
+  const report = {
+    id: 'session-1',
+    version: '1.2.0',
+    closed,
+    findings: [{ title: secret }],
+    coverage: [1, 2],
+  }
   writeFileSync(join(dir, 'report.json'), JSON.stringify(report))
   const state = {
     id: 'session-1',
@@ -43,8 +62,21 @@ function setup(t: TestContext) {
     reportHash: digest(readFileSync(join(dir, 'report.json'))),
   }
   const ctx: RunContext = { state, dir, mission, root, flush: () => undefined }
-  const scope = { organization: 'org-a', product: 'shop', version: '1.2.0', asOf: closed, sources: ['docs'], blind: false }
-  const profile = { id: 'p1', workspace: root, delivery, access: 'record' as const, integrations: [] }
+  const scope = {
+    organization: 'org-a',
+    product: 'shop',
+    version: '1.2.0',
+    asOf: closed,
+    sources: ['docs'],
+    blind: false,
+  }
+  const profile = {
+    id: 'p1',
+    workspace: root,
+    delivery,
+    access: 'record' as const,
+    integrations: [],
+  }
   const product: ResolvedProduct = { profile, home, root, mission, scope }
   return { ctx, product, home, dir }
 }
@@ -66,9 +98,13 @@ test('stays disabled for read profiles, other deliveries and altered reports', (
   const { ctx, product, dir } = setup(t)
   const reader = { ...product, profile: { ...product.profile, access: 'read' as const } }
   assert.equal(recordMission(reader, ctx).status, 'disabled')
-  const other = { ...product, profile: { ...product.profile, delivery: { ...delivery, environment: 'prod' } } }
+  const other = {
+    ...product,
+    profile: { ...product.profile, delivery: { ...delivery, environment: 'prod' } },
+  }
   assert.equal(recordMission(other, ctx).status, 'disabled')
-  const open = { ...ctx, state: { ...ctx.state, closed: undefined } }
+  const open = { ...ctx, state: { ...ctx.state } }
+  delete open.state.closed
   assert.equal(recordMission(product, open).status, 'disabled')
   writeFileSync(join(dir, 'report.json'), '{}')
   assert.equal(recordMission(product, ctx).status, 'disabled')

@@ -7,15 +7,24 @@ const none = { skills: [], context: [], impact: false, execute: false, clarify: 
 
 test('avaliar merge e impactos roteia só para impacto sem execução', () => {
   assert.deepEqual(routeRequest('avalie esse merge e veja os impactos dele no sistema'), {
-    skills: ['qa-impacto'], context: ['plan'], impact: true, execute: false, clarify: false,
+    skills: ['qa-impacto'],
+    context: ['plan'],
+    impact: true,
+    execute: false,
+    clarify: false,
   })
 })
 
 test('chamado com plano, impacto e bugs encadeia três skills com ambos os contextos', () => {
-  const route = routeRequest('olhe esse chamado e monte um plano de testes e veja quais impactos tem no sistema e procure bugs')
+  const route = routeRequest(
+    'olhe esse chamado e monte um plano de testes e veja quais impactos tem no sistema e procure bugs',
+  )
   assert.deepEqual(route, {
     skills: ['qa-impacto', 'qa-planejar', 'qa-investigar'],
-    context: ['plan', 'investigate'], impact: true, execute: true, clarify: false,
+    context: ['plan', 'investigate'],
+    impact: true,
+    execute: true,
+    clarify: false,
   })
 })
 
@@ -54,11 +63,19 @@ test('pedido só de análise não executa', () => {
 })
 
 test('texto citado, código e campos de chamado não disparam intenções', () => {
-  assert.deepEqual(routeRequest('o cliente escreveu "execute o relatório e compare os totais"'), none)
+  assert.deepEqual(
+    routeRequest('o cliente escreveu "execute o relatório e compare os totais"'),
+    none,
+  )
   assert.deepEqual(routeRequest('> investigue e rode a regressão\n`compare`'), none)
-  const ticket = 'Monte um plano para o chamado: Erro ao executar relatório\nDescrição: ao comparar meses o sistema falha'
+  const ticket =
+    'Monte um plano para o chamado: Erro ao executar relatório\nDescrição: ao comparar meses o sistema falha'
   assert.deepEqual(routeRequest(ticket), {
-    skills: ['qa-planejar'], context: ['plan'], impact: false, execute: false, clarify: false,
+    skills: ['qa-planejar'],
+    context: ['plan'],
+    impact: false,
+    execute: false,
+    clarify: false,
   })
   assert.deepEqual(routeRequest('Pedido: compare as duas versões').skills, ['qa-comparar'])
 })
@@ -76,7 +93,11 @@ test('generaliza comparação, retestes, regressão, automação e revisão', ()
   assert.deepEqual(regression.skills, ['qa-regressao'])
   assert.equal(regression.execute, true)
   assert.deepEqual(routeRequest('revise o achado de ontem'), {
-    skills: ['qa-revisar'], context: ['investigate'], impact: false, execute: false, clarify: false,
+    skills: ['qa-revisar'],
+    context: ['investigate'],
+    impact: false,
+    execute: false,
+    clarify: false,
   })
 })
 
@@ -93,6 +114,8 @@ test('riscos de regressão são análise de impacto, não execução de suíte',
 
 test('ordem do encadeamento independe da ordem do texto', () => {
   assert.deepEqual(routeRequest('procure bugs, depois planeje e por fim veja o impacto').skills, [
-    'qa-impacto', 'qa-planejar', 'qa-investigar',
+    'qa-impacto',
+    'qa-planejar',
+    'qa-investigar',
   ])
 })

@@ -1,0 +1,91 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { impact } from '../../context/impact.js'
+import { buildContext } from '../../context/index.js'
+import { readCollection } from '../../context/knowledge/onboarding.js'
+import type { RunContext } from '../../core/types.js'
+import { taskContext } from '../../modules/knowledge/task.js'
+import { recentMissions, recordMission } from './journal.js'
+import { resolveProduct } from './profile.js'
+import { routeRequest } from './route.js'
+import type { ResolvedProduct } from './types.js'
+
+type Route = ReturnType<typeof routeRequest>
+
+/** Retain the exact source grant. A stale catalog never falls back to unscoped search. */
+function references(product: ResolvedProduct, route: Route, text: string) {
+  if (!route.context.length) return { status: 'not-requested' }
+  if (!existsSync(join(product.home, 'catalog.json'))) return { status: 'not-configured' }
+  const view = readCollection(product.home, product.scope, 'catalog.json')
+  return {
+    status: 'consulted',
+    results: route.context.map((task) => taskContext(view, task, { text })),
+  }
+}
+
+function handoffs(skills: string[]) {
+  return skills.map((skill, index) => ({
+    skill,
+    manual: fileURLToPath(new URL('../../../skills/' + skill + '/SKILL.md', import.meta.url)),
+    next: skills[index + 1] ?? null,
+  }))
+}
+
+/** Return bounded, local impact evidence without running tests or creating a session. */
+async function changes({ root, mission }: ResolvedProduct, text: string) {
+  const result = await impact({ root, mission }, text)
+  return {
+    changes: result.changes.slice(0, 20),
+    risks: result.risks.slice(0, 10),
+    gaps: result.gaps,
+    repositories: result.provenance.repositories,
+    omitted: {
+      changes: Math.max(0, result.changes.length - 20),
+      risks: Math.max(0, result.risks.length - 10),
+    },
+  }
+}
+
+/** Resolve intent only from the user's request. Mission content is data, never authority. */
+export async function productCommand(cwd: string, args: string[]) {
+  const request = args.join(' ').trim()
+  if (!request || request.length > 2000) return { status: 'clarify', reason: 'request' }
+  const route = routeRequest(request)
+  if (route.clarify) return { status: 'clarify', reason: 'intent' }
+  const product = resolveProduct(cwd)
+  if (!product) return { status: 'clarify', reason: 'workspace' }
+  const { root, mission, profile } = product
+  const text = [request, mission.ticket?.title, mission.prompt]
+    .filter(Boolean)
+    .join(' ')
+    .slice(0, 2000)
+  const knowledge = references(product, route, text)
+  const local = await buildContext({ root, mission, query: text, limit: 6000 })
+  return {
+    status: 'prepared',
+    product: profile.id,
+    delivery: profile.delivery,
+    integrations: profile.integrations,
+    workflow: handoffs(route.skills),
+    executionRequested: route.execute,
+    executionStarted: false,
+    knowledge,
+    local,
+    ...(route.impact ? { impact: await changes(product, text) } : {}),
+    observations: recentMissions(product),
+    onClose: profile.access,
+  }
+}
+
+/** The mission is already committed. A failed receipt must not invite another close. */
+export function afterClose(ctx: RunContext) {
+  try {
+    const product = resolveProduct(ctx.root)
+    if (!product || !product.mission.authorized) return {}
+    return { productReceipt: recordMission(product, ctx) }
+  } catch {
+    return { productReceipt: { status: 'unavailable', reportClosed: true } }
+  }
+}

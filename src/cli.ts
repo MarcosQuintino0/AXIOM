@@ -44,6 +44,10 @@ export async function main(
   [command = 'help', ...parameters]: string[],
 ): Promise<unknown> {
   const [argument, detail] = parameters
+  if (command === 'product') {
+    const { productCommand } = await import('./cli/product/index.js')
+    return productCommand(root, parameters)
+  }
   if (command === 'automation') {
     const { automationCommand } = await import('./modules/automation/index.js')
     return automationCommand(root, parameters)

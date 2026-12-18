@@ -12,6 +12,10 @@ export const usage: Readonly<Record<string, readonly [string, string]>> = {
     'modo entrada [opções ...]',
     'Decide sobre automação, gera testes, diagnostica resultados e avalia uma entrega de QA.',
   ],
+  product: [
+    'pedido',
+    'Prepara a sequência de skills, o contexto local e os recibos do produto autorizado.',
+  ],
   'product-map': [
     'modo arquivo.json [pedido.json] [acesso.json] [token] [origem=pasta ...]',
     'Consulta critérios, mantém o índice privado, vincula riscos e gera inventário ou mapas HTML e PDF.',

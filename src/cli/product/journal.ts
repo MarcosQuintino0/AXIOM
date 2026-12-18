@@ -57,7 +57,9 @@ function canonical(value: unknown): string {
   if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']'
   if (value && typeof value === 'object') {
     const pairs = Object.entries(value).sort(([a], [b]) => Number(a > b) - Number(a < b))
-    return '{' + pairs.map(([key, item]) => JSON.stringify(key) + ':' + canonical(item)).join(',') + '}'
+    return (
+      '{' + pairs.map(([key, item]) => JSON.stringify(key) + ':' + canonical(item)).join(',') + '}'
+    )
   }
   return JSON.stringify(value) ?? 'null'
 }
@@ -129,7 +131,11 @@ function corresponds(product: ResolvedProduct, ctx: RunContext): boolean {
   )
 }
 
-function validReport(report: unknown, ctx: RunContext, version: string): report is {
+function validReport(
+  report: unknown,
+  ctx: RunContext,
+  version: string,
+): report is {
   findings: unknown[]
   coverage?: unknown
 } {
@@ -156,7 +162,12 @@ function sealed(ctx: RunContext, version: string): Sealed | null {
   }
   if (!validReport(report, ctx, version)) return null
   const coverage = Array.isArray(report.coverage) ? report.coverage.length : 0
-  const counts = { findings: report.findings.length, coverage, runs: runs.length, hypotheses: hypotheses.length }
+  const counts = {
+    findings: report.findings.length,
+    coverage,
+    runs: runs.length,
+    hypotheses: hypotheses.length,
+  }
   return { reportHash, closed, counts }
 }
 
@@ -204,6 +215,8 @@ function validEntry(value: unknown, scope: string, id: string): value is Journal
     value.id === id &&
     typeof value.session === 'string' &&
     typeof value.reportHash === 'string' &&
+    sessionPattern.test(value.session) &&
+    hashPattern.test(value.reportHash) &&
     id === entryId(scope, value.session, value.reportHash) &&
     instant(value.closed) &&
     instant(value.recordedAt) &&
@@ -218,7 +231,19 @@ function readEntry(dir: string, id: string, scope: string): MissionSummary | nul
     const value: unknown = JSON.parse(bytes.toString('utf8'))
     if (!validEntry(value, scope, id)) return null
     const { session, reportHash, closed, recordedAt, counts } = value
-    return { id, session, reportHash, closed, recordedAt, counts: { ...counts } }
+    return {
+      id,
+      session,
+      reportHash,
+      closed,
+      recordedAt,
+      counts: {
+        findings: counts.findings,
+        coverage: counts.coverage,
+        runs: counts.runs,
+        hypotheses: counts.hypotheses,
+      },
+    }
   } catch {
     return null
   }

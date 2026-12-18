@@ -1,0 +1,12 @@
+{
+  "id": "product",
+  "kind": "qa",
+  "version": 1,
+  "capabilities": ["context", "change-analysis", "planning"],
+  "determinism": "stateful",
+  "resources": ["mission", "sources", "git", "library"],
+  "effects": [],
+  "input": "Operator request in a registered QA workspace",
+  "output": "Ordered skill handoffs, local context, impact and observation references",
+  "example": "qa product impacto"
+}

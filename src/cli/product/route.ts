@@ -23,35 +23,78 @@ const DEFECT = '(bugs?|defeitos?|falhas?|erros?|problemas?)'
 const CHANGE = '(merge|pr|pull request|diff|commits?|branch|alteracao|alteracoes|mudancas?)'
 
 const INTENTS: readonly Intent[] = [
-  { skill: 'qa-impacto', context: 'plan', run: 'never', cues: [
-    /\bimpact\w*/, /\b(o que|onde|quem|quais) (\w+ ){0,2}afeta\w*/, /\befeitos? colatera\w*/, /\briscos? de regress\w*/,
-    new RegExp(`\\b(avali|analis|revis|estud|olh)\\w* (\\w+ ){0,2}${CHANGE}\\b`),
-  ] },
-  { skill: 'qa-planejar', context: 'plan', run: 'never', cues: [
-    /\bplanej\w*/, /\bplanos?\b/, /\b(cenarios?|casos?|roteiros?|estrategias?) de testes?\b/,
-  ] },
-  { skill: 'qa-investigar', context: 'investigate', run: 'always', cues: [
-    /\binvestig\w*/, /\breproduz\w*/,
-    new RegExp(`\\b(procur(e|ar|em)|busc(a|ar)|busqu(e|em)|encontr(e|ar|em)|ache|achar|cac(a|e|ar)|analis(e|ar)|examin(e|ar)) (\\w+ ){0,2}${DEFECT}\\b`),
-  ] },
-  { skill: 'qa-comparar', context: 'investigate', run: 'always', cues: [/\bcompar\w*/, /\bdiferencas? entre\b/] },
-  { skill: 'qa-retestar', context: 'investigate', run: 'always', cues: [
-    /\bretest\w*/, /\b(valid|confir|verifi|verifiqu)\w* (\w+ ){0,2}correc\w*/,
-  ] },
-  { skill: 'qa-regressao', context: 'investigate', run: 'always', cues: [
-    /\b(rod|execut|dispar)\w* (\w+ ){0,3}(regress\w*|suites?|testes automatizados)\b/,
-  ] },
+  {
+    skill: 'qa-impacto',
+    context: 'plan',
+    run: 'never',
+    cues: [
+      /\bimpact\w*/,
+      /\b(o que|onde|quem|quais) (\w+ ){0,2}afeta\w*/,
+      /\befeitos? colatera\w*/,
+      /\briscos? de regress\w*/,
+      new RegExp(`\\b(avali|analis|revis|estud|olh)\\w* (\\w+ ){0,2}${CHANGE}\\b`),
+    ],
+  },
+  {
+    skill: 'qa-planejar',
+    context: 'plan',
+    run: 'never',
+    cues: [
+      /\bplanej\w*/,
+      /\bplanos?\b/,
+      /\b(cenarios?|casos?|roteiros?|estrategias?) de testes?\b/,
+    ],
+  },
+  {
+    skill: 'qa-investigar',
+    context: 'investigate',
+    run: 'always',
+    cues: [
+      /\binvestig\w*/,
+      /\breproduz\w*/,
+      new RegExp(
+        `\\b(procur(e|ar|em)|busc(a|ar)|busqu(e|em)|encontr(e|ar|em)|ache|achar|cac(a|e|ar)|analis(e|ar)|examin(e|ar)) (\\w+ ){0,2}${DEFECT}\\b`,
+      ),
+    ],
+  },
+  {
+    skill: 'qa-comparar',
+    context: 'investigate',
+    run: 'always',
+    cues: [/\bcompar\w*/, /\bdiferencas? entre\b/],
+  },
+  {
+    skill: 'qa-retestar',
+    context: 'investigate',
+    run: 'always',
+    cues: [/\bretest\w*/, /\b(valid|confir|verifi|verifiqu)\w* (\w+ ){0,2}correc\w*/],
+  },
+  {
+    skill: 'qa-regressao',
+    context: 'investigate',
+    run: 'always',
+    cues: [/\b(rod|execut|dispar)\w* (\w+ ){0,3}(regress\w*|suites?|testes automatizados)\b/],
+  },
   { skill: 'qa-automatizar', context: 'plan', run: 'explicit', cues: [/\bautomatiz\w*/] },
-  { skill: 'qa-revisar', context: 'investigate', run: 'never', cues: [
-    new RegExp(`\\b(revis|revej|reavali)\\w* (\\w+ ){0,2}(achados?|evidencias?|resultados?|${DEFECT})\\b`),
-    /\bsegunda opiniao\b/,
-  ] },
+  {
+    skill: 'qa-revisar',
+    context: 'investigate',
+    run: 'never',
+    cues: [
+      new RegExp(
+        `\\b(revis|revej|reavali)\\w* (\\w+ ){0,2}(achados?|evidencias?|resultados?|${DEFECT})\\b`,
+      ),
+      /\bsegunda opiniao\b/,
+    ],
+  },
 ]
 
 const RUN: readonly RegExp[] = [/\b(execut\w*|rod(e|ar|em|ando)|dispar\w*)\b/]
 const NEGATION = /\b(nao|nem|sem|nunca|jamais|evite|evitar)\b/
-const REPORTED = /\b(fala|falam|menciona\w*|cita|citam|diz|dizem|descreve\w*|relata\w*|reclama\w*)\b/
-const ANALYSIS_ONLY = /\b(so|apenas|somente) (para )?(analis|avali|olh|vej|estud|le[ri]|leia|revis|planej|leitura)\w*/
+const REPORTED =
+  /\b(fala|falam|menciona\w*|cita|citam|diz|dizem|descreve\w*|relata\w*|reclama\w*)\b/
+const ANALYSIS_ONLY =
+  /\b(so|apenas|somente) (para )?(analis|avali|olh|vej|estud|le[ri]|leia|revis|planej|leitura)\w*/
 const LABEL = /^(pedido|tarefa|solicitacao|instrucao|instrucoes|objetivo|missao)$/
 const CLAUSE = /[,;.!?\n]+|\s(?:e|mas|depois|ent[aã]o|por[eé]m|tamb[eé]m)\s|(?=\bsem\b)/
 
@@ -76,7 +119,9 @@ function polarity(clause: string, cues: readonly RegExp[]): 'none' | 'yes' | 'no
 
 function hasCue(text: string): boolean {
   const clause = plain(text)
-  return [...INTENTS.map((intent) => intent.cues), RUN].some((cues) => polarity(clause, cues) === 'yes')
+  return [...INTENTS.map((intent) => intent.cues), RUN].some(
+    (cues) => polarity(clause, cues) === 'yes',
+  )
 }
 
 function instructionLine(line: string): string {
