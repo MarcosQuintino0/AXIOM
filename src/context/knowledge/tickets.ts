@@ -133,10 +133,10 @@ function toItem(source: string, version: string, entry: TicketRevision): Knowled
 }
 
 function plain(record: KnowledgeRecord): KnowledgeItem {
-  const item: Partial<KnowledgeRecord> = { ...record }
+  const item: KnowledgeItem & Partial<Pick<KnowledgeRecord, 'stale' | 'digest'>> = { ...record }
   delete item.stale
   delete item.digest
-  return item as KnowledgeItem
+  return item
 }
 
 /** The ticket source holds only adapter output, never a curated rule or decision. */
@@ -216,7 +216,7 @@ export function markTicketsUnavailable(root: string, scope: KnowledgeScope, sour
 }
 
 function unavailable(error: unknown) {
-  const code = (error as { code?: unknown } | null)?.code
+  const code = error instanceof Error && 'code' in error ? error.code : undefined
   return typeof code === 'string' && unavailableCodes.has(code)
 }
 
