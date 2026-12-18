@@ -255,3 +255,10 @@ test('Unsanitized, foreign or malformed CI exports are rejected before diagnosis
   ]
   for (const [input, message] of rejected) assert.throws(() => normalizeCi(input), message)
 })
+
+test('a missing trace cannot silently merge with observed steps', () => {
+  assert.throws(
+    () => normalizeCi(ciExport([failed, job(0, 'failure', null)])),
+    /Conflicting CI observation gap/,
+  )
+})

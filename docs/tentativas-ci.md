@@ -4,7 +4,7 @@
 
 ## Contrato
 
-- `format: "qa-ci-export"` e `version: 1`. Campos desconhecidos são rejeitados em todos os níveis, o que impede a passagem de logs, variáveis de ambiente ou URLs.
+- `format: "qa-ci-export"` e `version: 1`. Campos desconhecidos são rejeitados em todos os níveis, mas não filtramos texto livre. Quem exporta deve remover dados privados e URLs antes de importar. Misturar uma cópia sem observações com outra observada para a mesma tentativa interrompe a importação.
 - `provenance` declara `system`, `pipeline`, `file` (caminho relativo `.json`, sem `..`) e `sanitized: true`. Uma exportação não declarada como sanitizada é recusada.
 - Cada job vira uma tentativa com `run = "<system>/<pipeline>/<run>"`, `caseId`, `repeat` e `retry`. A origem fica visível em cada tentativa do relatório.
 - Passos: `{step, observe, target, field, value}` vira observação. `{step, assert, equals}` e `{step, assert, equalsStep}` viram comparações com valor literal ou observado.
