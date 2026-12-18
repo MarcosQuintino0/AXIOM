@@ -220,3 +220,25 @@ test('inconsistent ledgers are rejected instead of repaired', () => {
   assert.throws(() => accountSuite(scope, ['F1'], [], 'interrupted'), /Interruption/)
   assert.throws(() => scopeFindings(['F1'], ['F1', 'F1']), /Duplicate/)
 })
+
+test('a persistence error never masks the primary execution failure', async () => {
+  const execution = new Error('execution')
+  const storage = new Error('storage')
+  await assert.rejects(
+    runAccounted(
+      scopeFindings(['F1', 'F2', 'F3']),
+      cases,
+      async () => {
+        throw execution
+      },
+      (snapshot) => {
+        if (snapshot.accounting.state === 'interrupted') throw storage
+      },
+    ),
+    (error) => {
+      assert.ok(error instanceof AggregateError)
+      assert.deepEqual(error.errors, [execution, storage])
+      return true
+    },
+  )
+})

@@ -94,7 +94,7 @@ O comando suite lista as regressões elegíveis da missão por afinidade textual
 
 O executor verifica evidências e o arquivo gerado, reproduz o plano declarativo e registra cada resultado em .qa/suites. Um reteste interrompido ou uma revisão revogada retira o teste da seleção. Quando um reteste antigo não tem nenhum resumo dos arquivos de passos, a seleção automática omite essa regressão e preserva as demais. Uma seleção explícita que inclua a regressão indisponível falha antes de executar. Se apenas parte dos resumos faltar ou uma prova divergir, investigue a inconsistência antes de usar a seleção. Use massa isolada por teste quando houver mutações.
 
-O campo `accounting` distingue o inventário do relatório, os achados fora do pedido, os indisponíveis, os selecionados, os executados e os restantes. Na listagem, a execução fica como `not-run`. Em `suite.json`, confira também a interrupção e o último resultado gravado. O campo `passed` cobre apenas a seleção executada. Uma divergência na comparação central pede confirmação. Falhas antes dessa comparação deixam a regra de negócio sem conclusão.
+O campo `accounting` distingue o inventário do relatório, os achados fora do pedido, os indisponíveis, os selecionados, os executados e os restantes. A execução exige uma lista explícita de itens elegíveis e recusa pedidos indisponíveis antes de criar o arquivo. Na listagem, a conclusão fica como `not-run`. Em `suite.json`, confira também a interrupção e o último resultado gravado. O campo `passed` cobre apenas a seleção executada. Uma divergência na comparação central pede confirmação. Falhas antes dessa comparação deixam a regra de negócio sem conclusão.
 
 ## Compartilhar a decisão entre missões
 

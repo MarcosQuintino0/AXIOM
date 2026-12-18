@@ -299,21 +299,23 @@ export async function runAccounted<T extends SuiteCase>(
     return snapshot
   }
   record('running')
-  let active: string | undefined
-  try {
-    for (const item of cases) {
-      active = item.id
-      const result = await run(item)
-      const outcome = classifyOutcome(result, item.steps.length)
-      results.push({ finding: item.id, status: result.status, step: stepOf(result), outcome })
-      active = undefined
-      const reason = stopReason(outcome)
-      if (reason) return record('interrupted', { finding: item.id, reason })
-      record('running')
+  for (const item of cases) {
+    let result: RegressionRun
+    try {
+      result = await run(item)
+    } catch (cause) {
+      try {
+        record('interrupted', { finding: item.id, reason: 'exception' })
+      } catch (storage) {
+        throw new AggregateError([cause, storage], 'Could not record the interrupted regression')
+      }
+      throw cause
     }
-  } catch (cause) {
-    record('interrupted', { ...(active ? { finding: active } : {}), reason: 'exception' })
-    throw cause
+    const outcome = classifyOutcome(result, item.steps.length)
+    results.push({ finding: item.id, status: result.status, step: stepOf(result), outcome })
+    const reason = stopReason(outcome)
+    if (reason) return record('interrupted', { finding: item.id, reason })
+    record('running')
   }
   return record('completed')
 }
