@@ -24,6 +24,7 @@ interface TeamInput {
   action: string
   agent: string
   risk?: string
+  refreshPrerequisite?: boolean
   id?: string
   note?: unknown
   plan?: ExperimentPlan
@@ -135,17 +136,11 @@ function teamBoard(ctx: RunContext, attempted?: ReadonlySet<string>) {
   }
 }
 
-function claim(
-  ctx: RunContext,
-  input: TeamInput,
-  jobs: TeamJob[],
-  attempted?: ReadonlySet<string>,
-): ClaimedJob {
+function claim(ctx: RunContext, input: TeamInput, jobs: TeamJob[], board = pulse(ctx)): ClaimedJob {
   const { agent } = input
   for (const job of jobs) if (job.status === 'assigned' && !active(job)) job.status = 'expired'
   check(!jobs.some((job) => active(job) && job.agent === agent), 'Agente já tem uma atribuição')
   check(jobs.length < 500, 'Limite de atribuições')
-  const board = teamBoard(ctx, attempted)
   const choice = board.available.find((job) => !input.risk || input.risk === job.risk)
   check(choice, 'Sem atribuição disponível para o risco')
   const task: TeamJob = {
@@ -186,7 +181,7 @@ function validateExperiment(
 async function executeAssignment(
   ctx: RunContext,
   task: TeamJob,
-  { plan, reason }: { plan: ExperimentPlan; reason: string },
+  { plan, reason, refresh }: { plan: ExperimentPlan; reason: string; refresh: boolean },
   runner?: Runner,
 ): Promise<TeamEvent> {
   const { runs } = ctx.state
@@ -194,7 +189,7 @@ async function executeAssignment(
   const existing = runs.find(
     (run: RunRecord) => run.planHash && signature(verified(ctx.dir, run, 'plan').steps) === key,
   )
-  if (existing) {
+  if (existing && !refresh) {
     Object.assign(task, { status: 'duplicate', note: reason, run: existing.id, finished: now() })
     return {
       status: 'duplicate',
@@ -258,14 +253,27 @@ export async function team(
     return pulse(ctx)
   }
   check(action === 'execute', 'Ação desconhecida')
-  check(
-    !prerequisiteBlocks(ctx, jobs.filter(active)).has(task.risk),
-    'Pré-requisito sem comprovação atual',
+  const blocks = prerequisiteBlocks(
+    ctx,
+    jobs.filter((job) => job !== task && active(job)),
   )
+  check(!blocks.has(task.risk), 'Pré-requisito sem comprovação atual')
 
   const plan = input.plan
   validateExperiment(plan, task)
-  return executeAssignment(ctx, task, { plan, reason }, runner)
+  const refresh = input.refreshPrerequisite === true
+  if (refresh)
+    check(
+      ctx.mission.requirements?.some(
+        (edge) =>
+          edge.parent === task.risk &&
+          blocks.get(edge.child)?.id === task.risk &&
+          edge.source === plan.source &&
+          signature(edge.steps) === signature(plan.steps),
+      ),
+      'Repetição exige o plano de um pré-requisito pendente',
+    )
+  return executeAssignment(ctx, task, { plan, reason, refresh }, runner)
 }
 
 type ProposalResult = PromiseSettledResult<Proposal>
@@ -275,9 +283,10 @@ function claimRound(ctx: RunContext, attempted: Set<string>) {
   const tasks: ClaimedJob[] = []
   if (!board.available.length) return tasks
   const jobs = (ctx.state.jobs ??= [])
+  check(jobs.length + board.available.length <= 500, 'Limite de atribuições')
   for (const item of board.available) {
     const agent = 'worker-' + (jobs.length + 1)
-    tasks.push(claim(ctx, { action: 'claim', agent, risk: item.risk }, jobs, attempted))
+    tasks.push(claim(ctx, { action: 'claim', agent, risk: item.risk }, jobs, board))
   }
   // A strict prerequisite gets one proposal per invocation. A retry needs a fresh decision.
   for (const { risk } of tasks)

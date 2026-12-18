@@ -393,3 +393,27 @@ test('a failed prerequisite does not consume a second proposal while peers advan
     assert.ok(available(ctx).includes('R1'))
   })
 })
+
+test('only an explicit refresh can repeat a failed prerequisite through team', async (t) => {
+  await session(setup(t, [valid]), async (ctx) => {
+    const execute = async (refreshPrerequisite: boolean, runner: typeof passed) => {
+      const job = await claim(ctx, 'qa-parent', 'R1')
+      const input = {
+        id: job.id,
+        agent: job.agent,
+        note: 'Retry after setup review',
+        plan: prerequisite(valid),
+      }
+      return team(ctx, { ...input, action: 'execute', refreshPrerequisite }, runner)
+    }
+    assert.equal(field(await execute(false, failedAtSecond), 'status'), 'failed')
+    await assertBlocked(ctx, 'R2')
+    assert.equal(field(await execute(false, passed), 'status'), 'duplicate')
+    assert.equal(ctx.state.runs.length, 1)
+    assert.equal(field(await execute(true, passed), 'status'), 'passed')
+    assert.equal(ctx.state.runs.length, 2)
+    assert.ok(!available(ctx).includes('R1'))
+    const child = await claim(ctx, 'qa-child', 'R2')
+    await executeDependent(ctx, child.id, child.agent, 'R2')
+  })
+})

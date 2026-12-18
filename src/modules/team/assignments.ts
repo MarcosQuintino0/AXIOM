@@ -25,11 +25,20 @@ export function active(job: TeamJob) {
   return job.status === 'assigned' && Date.parse(job.until) > Date.now()
 }
 
-function waitingCases(cases: Candidate[], taken: TeamJob[]) {
+function waitingCases(
+  cases: Candidate[],
+  taken: TeamJob[],
+  blocks: ReturnType<typeof prerequisiteBlocks>,
+) {
+  const needed = new Set<string>()
+  for (const candidate of cases) {
+    const block = blocks.get(candidate.id)
+    if (block && !['checked', 'repeated'].includes(candidate.status)) needed.add(block.id)
+  }
   return cases
     .filter(
       (candidate) =>
-        !['checked', 'repeated'].includes(candidate.status) &&
+        (needed.has(candidate.id) || !['checked', 'repeated'].includes(candidate.status)) &&
         candidate.linkedRuns.length < 3 &&
         !taken.some((job) => job.risk === candidate.id),
     )
@@ -135,8 +144,8 @@ function stopReason(
 export function assignments(ctx: RunContext, attempted?: ReadonlySet<string>) {
   const { left, cases } = schedule(ctx)
   const taken = (ctx.state.jobs ?? []).filter(active)
-  const waiting = waitingCases(cases, taken)
   const blocks = prerequisiteBlocks(ctx, taken)
+  const waiting = waitingCases(cases, taken, blocks)
   const ready = waiting.filter(({ id }) => !blocks.has(id) && !attempted?.has(id))
   const deferred = waiting.flatMap(({ id: risk }) => {
     const block = blocks.get(risk)

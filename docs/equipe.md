@@ -22,6 +22,10 @@ Depois de `plan`, consulte `pulse`. A lista `deferred` mostra qual risco aguarda
 
 O campo `after` continua orientando a prioridade. Sem `requirements`, a distribuição segue o comportamento anterior. O controle vale para `pulse`, `team` e `orchestrate`. Em execução avulsa, confira as dependências antes de agir. Inclua a identidade do objeto nas verificações quando ela importar.
 
+Uma nova tentativa que inclua o risco invalida a prova anterior, mesmo quando só verifica outro risco. Uma dependência inválida bloqueia a distribuição até corrigir a missão. A equipe pressupõe um único escritor e verifica a prova no início da execução.
+
+Cada chamada a `orchestrate` pede no máximo uma proposta por pré-requisito. Se for necessário repetir os mesmos passos, examine a tentativa anterior, restabeleça as condições autorizadas e reserve o risco novamente. Em `team`, inclua `"refreshPrerequisite":true` no pedido de execução, a justificativa em `note` e o plano exigido. Só vale para uma prova pendente. Os limites de tentativas e orçamento continuam valendo.
+
 ## Primeira leitura e decisões
 
 `orient` carrega a missão e o guia curto. A alternativa completa é `brief`. Leia uma ação com `actions api,assert` e um resumo com `digest E1`. O resumo traz os IDs das observações, a falha, o tempo e os riscos. O arquivo original permanece disponível por `evidence E1`, ou `evidence E1 3` para um passo específico. Uma resposta mais curta pode gerar novas consultas. Compare os tokens reais antes de escolher o modo padrão.
