@@ -3,6 +3,7 @@ import type { AnalysisSnapshot, IntelligenceSummary, OperationLead } from '../co
 import type {
   CoverageLedger,
   DispatchBatch,
+  ExperimentStep,
   ExplorationSummary,
   OmittedRisks,
   Operation,
@@ -21,6 +22,19 @@ export interface MissionBudget {
   maxTokens?: number
   reserveTokens?: number
   maxAgents?: number
+}
+
+/**
+ * A strict prerequisite: the child risk waits until the parent risk is proven by
+ * a sealed, passed run with these exact steps and source, crediting the parent at
+ * the 1-based assertion `position`. Unlike the advisory `Risk.after`, it blocks work.
+ */
+export interface TaskRequirement {
+  parent: string
+  child: string
+  source: string
+  position: number
+  steps: ExperimentStep[]
 }
 
 /** Mission configuration read from the operator-owned JSON file. */
@@ -52,6 +66,8 @@ export interface Mission {
     zohoItemId?: string
   }
   budget?: MissionBudget
+  /** Strict task prerequisites. Read at runtime as untrusted input and validated fail-closed. */
+  requirements?: TaskRequirement[]
   documents?: string[]
   authorized?: boolean
   environment?: string

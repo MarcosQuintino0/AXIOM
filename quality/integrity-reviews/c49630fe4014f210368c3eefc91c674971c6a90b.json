@@ -1,0 +1,9 @@
+[
+  {
+    "reason": "A falha central continua exigindo código 1 na versão anterior e sucesso na corrigida. A nova leitura após recarregar ocupa o passo 5. Exigimos a ação assert no passo 6 e conferimos o recibo. Uma falha na preparação é rejeitada.",
+    "replacementHash": "bc6d48e38ffa6975e4cc84eef1a9dcbbbcb8a938d387ba592ccbe0dc17ebf405",
+    "replacement": "tests/browser/lifecycle.test.ts",
+    "reference": "#46",
+    "id": "cba851959292e30fa0d0178a2fc9acf02c741844e2e411c64e98f6e9cf8aa028"
+  }
+]

@@ -2,6 +2,7 @@ import { safeLabel } from '../../context/safety.js'
 import type { TeamJob } from '../../contracts/planning.js'
 import type { RunContext } from '../../core/types.js'
 import { schedule } from '../planning.js'
+import { prerequisiteBlocks } from './requirements.js'
 
 type Schedule = ReturnType<typeof schedule>
 type Candidate = Schedule['cases'][number]
@@ -24,11 +25,20 @@ export function active(job: TeamJob) {
   return job.status === 'assigned' && Date.parse(job.until) > Date.now()
 }
 
-function waitingCases(cases: Candidate[], taken: TeamJob[]) {
+function waitingCases(
+  cases: Candidate[],
+  taken: TeamJob[],
+  blocks: ReturnType<typeof prerequisiteBlocks>,
+) {
+  const needed = new Set<string>()
+  for (const candidate of cases) {
+    const block = blocks.get(candidate.id)
+    if (block && !['checked', 'repeated'].includes(candidate.status)) needed.add(block.id)
+  }
   return cases
     .filter(
       (candidate) =>
-        !['checked', 'repeated'].includes(candidate.status) &&
+        (needed.has(candidate.id) || !['checked', 'repeated'].includes(candidate.status)) &&
         candidate.linkedRuns.length < 3 &&
         !taken.some((job) => job.risk === candidate.id),
     )
@@ -47,16 +57,48 @@ function availableSlots(ctx: RunContext, left: Schedule['left'], reserved: numbe
   )
 }
 
+// An earlier divergence can keep a now proven ancestor in the queue. Reserving it
+// again would invalidate the dependent task between two claims in the same round.
+function reservationConflicts(ctx: RunContext, taken: TeamJob[]) {
+  const parents = new Map<string, string[]>()
+  const children = new Map<string, string[]>()
+  for (const { parent, child } of ctx.mission.requirements ?? []) {
+    parents.set(child, [...(parents.get(child) ?? []), parent])
+    children.set(parent, [...(children.get(parent) ?? []), child])
+  }
+  const excluded = new Set<string>()
+  function reserve(risk: string) {
+    for (const graph of [parents, children]) {
+      const queue = new Set([risk])
+      for (const current of queue) {
+        excluded.add(current)
+        for (const next of graph.get(current) ?? []) queue.add(next)
+      }
+    }
+  }
+  for (const job of taken) reserve(job.risk)
+  return { excluded, reserve }
+}
+
+function needsSpecialist(candidate: Candidate, role: string) {
+  return (
+    candidate.triggered.length > 0 ||
+    candidate.status === 'divergence' ||
+    (candidate.priority === 'high' && role === 'concorrência')
+  )
+}
+
 function chooseSpecialists(ctx: RunContext, waiting: Candidate[], taken: TeamJob[], slots: number) {
   const choices: Choice[] = []
+  if (!waiting.length) return choices
+  const { excluded, reserve } = reservationConflicts(ctx, taken)
   for (const candidate of waiting) {
     if (choices.length >= slots) break
+    if (excluded.has(candidate.id)) continue
     const role = roleOf(candidate)
     if ([...taken, ...choices].some((job) => job.role === role)) continue
-    const complex =
-      candidate.triggered.length > 0 ||
-      candidate.status === 'divergence' ||
-      (candidate.priority === 'high' && role === 'concorrência')
+    reserve(candidate.id)
+    const complex = needsSpecialist(candidate, role)
     const profile = complex ? 'deep' : 'standard'
     choices.push({
       risk: candidate.id,
@@ -104,18 +146,33 @@ function stopReason(
 }
 
 /** Allocate a single specialist per role while respecting all session budgets. */
-export function assignments(ctx: RunContext) {
+export function assignments(ctx: RunContext, attempted?: ReadonlySet<string>) {
   const { left, cases } = schedule(ctx)
   const taken = (ctx.state.jobs ?? []).filter(active)
-  const waiting = waitingCases(cases, taken)
+  const blocks = prerequisiteBlocks(ctx, taken)
+  const waiting = waitingCases(cases, taken, blocks)
+  const ready = waiting.filter(({ id }) => !blocks.has(id) && !attempted?.has(id))
+  const deferred = waiting.flatMap(({ id: risk }) => {
+    const block = blocks.get(risk)
+    if (!block) return []
+    const exhausted = cases.some((item) => item.id === block.id && item.linkedRuns.length >= 3)
+    return [{ risk, prerequisite: block.id, reason: exhausted ? 'attempt-limit' : block.reason }]
+  })
   const slots = availableSlots(ctx, left, taken.length)
-  const choices = left.stop ? [] : chooseSpecialists(ctx, waiting, taken, slots)
+  const choices = left.stop ? [] : chooseSpecialists(ctx, ready, taken, slots)
   const available = allocateBudget(left, taken, choices)
+  const waitingReason = deferred.some((item) => item.reason === 'attempt-limit')
+    ? 'limite de tentativas do pré-requisito atingido, revisar a lacuna'
+    : 'aguardar comprovação dos pré-requisitos'
   return {
     left,
     active: taken.map(({ id, risk, agent, role, until }) => ({ id, risk, agent, role, until })),
     available,
     pending: waiting.length,
-    stopReason: stopReason(left.stop, taken.length, available.length, waiting.length),
+    ...(deferred.length ? { deferred } : {}),
+    stopReason:
+      !left.stop && deferred.length && !ready.length
+        ? waitingReason
+        : stopReason(left.stop, taken.length, available.length, waiting.length),
   }
 }
