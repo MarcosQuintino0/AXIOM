@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- A [consulta de critérios](docs/indice-criterios.md) oferece leitura direta opcional em um catálogo explicitamente autorizado quando o índice está ausente.
+
 - A [avaliação das skills](docs/engenharia/decisoes-skills.md) confere se os acertos, a variação e as perdas críticas sustentam a conclusão.
 
 - O [reteste com observador](docs/efeito-reteste.md) pode exigir uma leitura independente do efeito antes de conceder crédito a uma correção.
