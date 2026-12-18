@@ -11,3 +11,4 @@ Crie EXP-NNNN.md antes da avaliação. Registre objetivo, commits da referência
 - [Automação preventiva e controles de qualidade](EXP-0002.md)
 - [Cenários por regra e fonte](EXP-0003.md)
 - [Compartilhar um caso de referência](EXP-0004.md)
+- [Fronteiras e sentido da regra](EXP-0005.md)
