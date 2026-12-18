@@ -27,7 +27,7 @@ export type Seed = Readonly<Record<string, string>>
 export const defaultSeed: Seed = { 'REC-1': 'active', 'REC-2': 'active' }
 
 /** Disposable lab: a record store whose defective build answers HTTP 200 without deleting. */
-export class DeletionLab {
+class DeletionLab {
   readonly records: Map<string, string>
   constructor(
     readonly build: Build,
@@ -121,7 +121,7 @@ class Recorder {
   }
 }
 
-export function scopeOf(spec: Spec) {
+function scopeOf(spec: Spec) {
   return {
     organization: 'example',
     product: 'synthetic-records',

@@ -264,6 +264,7 @@ export function checkProof(
   raw: string | undefined,
   revoked: ReadonlySet<string>,
 ): ProofCheck {
+  requireCoverageLedger({ schema: 1, link, proofs: [pointer], revocations: [] })
   const empty = matrixOf(link, undefined)
   if (revoked.has(pointer.sha256))
     return { pointer, accepted: false, problem: 'revoked', matrix: empty }

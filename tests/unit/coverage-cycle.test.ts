@@ -90,6 +90,16 @@ test('tampered, invalid, foreign, interrupted or same-delivery proofs never coun
   const none = new Set<string>()
   const check = (raw: string, served = raw) =>
     checkProof(link, pointer('corrected', raw, 'M', 's'), served, none)
+  assert.throws(
+    () =>
+      checkProof(
+        { ...link, control: link.effect },
+        pointer('corrected', corrected, 'M', 's'),
+        corrected,
+        none,
+      ),
+    /Invalid coverage ledger/,
+  )
   assert.equal(check(corrected, `${corrected} `).problem, 'digest-mismatch')
   assert.equal(check('{}').problem, 'invalid-manifest')
   assert.equal(check(manifest('status-only', 'corrected', 'run-x')).problem, 'foreign-test')

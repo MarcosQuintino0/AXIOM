@@ -88,9 +88,8 @@ O laboratório sintético em memória fica em `tests/support/coverage-fixtures.t
 - A massa equivalente é comprovada apenas para o alvo do efeito (linha de base literal igual nas duas versões) e para o controle (literal igual a `control.expected`). Outros registros da massa não são conferidos.
 - A ordem é conferida em relação à leitura do efeito. O trace não identifica a ação, então uma linha de base asserida depois da ação e antes do efeito é aceita.
 - A linha de base vem do próprio trace. O módulo não confere se o laboratório foi realmente semeado com aquele valor.
-- O Test Doctor e o mapa de cobertura não são chamados diretamente. O reaproveitamento é parcial, por meio do Forensics e das mesmas comparações (critério 05.1).
+- O [teste de integração](../tests/integration/coverage-ci.test.ts) usa o importador de CI, o Test Doctor e o mapa. A retirada da prova elimina a execução verificada da projeção de laboratório. A comparação revisada continua no catálogo. A biblioteca não altera o mapa automaticamente.
 - O módulo aceita um efeito e um controle por critério.
-- A entrada de CI (`normalizeCi`, de `./ci.js`) não é chamada pelo módulo nem pelos testes unitários. A integração foi exercitada só por um roteiro externo local, sem invocação interna. Um teste de integração no repositório continua pendente.
 - Ainda não há comando na CLI. O uso é por biblioteca.
 
 Quando uma prova do par é revogada e a outra permanece válida, o resultado é `not-demonstrated`. A matriz mostra a primeira tentativa. A decisão confere todas e exige expectativas literais independentes para a linha de base, o efeito e o controle.
