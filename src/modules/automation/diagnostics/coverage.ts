@@ -174,6 +174,32 @@ function terminalProblem(manifest: ForensicsInput, executed: readonly Attempted[
   return undefined
 }
 
+function independentChecks(link: CoverageLink, role: ProofRole, evidence: Evidence) {
+  const find = (subject: Subject, expected: Checkpoint['expected']) =>
+    evidence.comparisons.find(
+      (entry) =>
+        subjectKey(entry.actual.subject) === subjectKey(subject) &&
+        entry.comparison.expected.kind === 'literal' &&
+        entry.expected === expected,
+    )
+  const before = find({ ...link.control.subject, stage: 'api' }, link.control.expected)
+  const effect = find(link.effect.subject, link.effect.expected)
+  if (
+    !before ||
+    !effect ||
+    before.outcome !== 'match' ||
+    before.actual.sequence >= effect.actual.sequence
+  )
+    return false
+  if (role === 'defective') return effect.outcome === 'mismatch'
+  const after = find(link.control.subject, link.control.expected)
+  return (
+    after !== undefined &&
+    after.actual.sequence > effect.actual.sequence &&
+    after.outcome === 'match'
+  )
+}
+
 function judgeExecution(link: CoverageLink, role: ProofRole, manifest: ForensicsInput): Judged {
   const forensic = diagnoseForensics(manifest)
   const executed = forensic.attempts.filter(({ attempt }) => attempt.caseId === link.test.caseId)
@@ -189,7 +215,12 @@ function judgeExecution(link: CoverageLink, role: ProofRole, manifest: Forensics
   const ok = executed.every((attempt) => {
     const trace = manifest.batch.traces[attempt.traceIndex]
     const evidence = trace ? evaluateTrace(trace) : undefined
-    return trace?.terminal.kind === terminal && !!evidence && judge(link, attempt, evidence)
+    return (
+      trace?.terminal.kind === terminal &&
+      !!evidence &&
+      independentChecks(link, role, evidence) &&
+      judge(link, attempt, evidence)
+    )
   })
   return ok ? { matrix } : { problem: 'unexpected-outcome', matrix }
 }

@@ -207,12 +207,12 @@ test('a new session revalidates by SHA from disk and a withdrawn proof stops sus
     const withdrawn = digest(corrected)
     const revoked = { ...first.saved, revocations: [{ sha256: withdrawn, reason: 'withdrawn' }] }
     const second = resolveCoverage(revoked, reopen().store)
-    assert.notEqual(second.verdict, 'covered')
+    assert.equal(second.verdict, 'not-demonstrated')
     assert.equal(second.proofs[1]?.problem, 'revoked')
     rmSync(join(folder, `${withdrawn}.json`))
     const third = reopen()
     const missing = resolveCoverage(third.saved, third.store)
-    assert.notEqual(missing.verdict, 'covered')
+    assert.equal(missing.verdict, 'not-demonstrated')
     assert.equal(missing.proofs[1]?.problem, 'unavailable')
   } finally {
     rmSync(folder, { recursive: true, force: true })
@@ -385,4 +385,15 @@ test('a different product or criterion cannot reuse a recorded effect', () => {
     ['foreign-test', 'foreign-test'],
   )
   assert.equal(result.verdict, 'unknown')
+})
+
+test('a control compared to itself does not prove its expected value', () => {
+  const { ledger, corrected } = prove('persistence')
+  const altered = corrected.replace(
+    '"expected":{"kind":"literal","value":true}',
+    '"expected":{"kind":"observed","sequence":1}',
+  )
+  assert.notEqual(altered, corrected)
+  const check = checkProof(ledger.link, pointer('corrected', altered, 'M', 's'), altered, new Set())
+  assert.equal(check.accepted, false)
 })

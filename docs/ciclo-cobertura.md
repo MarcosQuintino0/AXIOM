@@ -52,3 +52,5 @@ O arquivo `tests/unit/coverage-cycle.test.ts` monta um laboratório sintético e
 - O módulo aceita um efeito e um controle por critério.
 - A entrada de CI (`normalizeCi`, de `./ci.js`) ainda não está ligada. Isso fica para um teste de integração posterior.
 - Ainda não há comando na CLI. O uso é por biblioteca.
+
+Quando uma prova do par é revogada e a outra permanece válida, o resultado é `not-demonstrated`. A matriz mostra a primeira tentativa. A decisão confere todas e exige expectativas literais independentes para o efeito e o controle.
