@@ -1,0 +1,23 @@
+[
+  {
+    "id": "71019135d31fbd2a48edeee86ed121694551100b06b500544af581a7740e7a2a",
+    "reason": "O catálogo deve reproduzir os diretórios reais. Uma skill interna omitida falha na comparação com a soma das duas pastas e na leitura do contrato original.",
+    "replacement": "tests/unit/features-catalog.test.ts",
+    "replacementHash": "80d8274ac709c94919f2baaf8cfdb8cc47c9c99fb1d00812d7156b7b09c7048d",
+    "reference": "#69"
+  },
+  {
+    "id": "a34e38bdd344f51ec56ed009e9f901cb7dbf6f479a9b5e3d0cf56cadb53c630d",
+    "reason": "Os contadores de substituições deixaram de existir. A igualdade byte a byte do contrato com a origem e a confirmação das regras explícitas de Git recusam alteração ou permissão do autor.",
+    "replacement": "tests/unit/perfis.test.ts",
+    "replacementHash": "eb39b4dce2233ee55e6a75c7b936e187dff00338e9f56bdc20a9c9345a6d83de",
+    "reference": "#69"
+  },
+  {
+    "id": "336d81f7174990b8437bc0d5e10c269890f2a1f7e66ee5fd6592d690979cab5d",
+    "reason": "Sem substituições obrigatórias, o erro correspondente é levar instrução de manutenção ou concessão indevida na fonte. Os testes injetam as duas variantes e exigem falha, sem deixar saída parcial.",
+    "replacement": "tests/unit/perfis.test.ts",
+    "replacementHash": "eb39b4dce2233ee55e6a75c7b936e187dff00338e9f56bdc20a9c9345a6d83de",
+    "reference": "#69"
+  }
+]
