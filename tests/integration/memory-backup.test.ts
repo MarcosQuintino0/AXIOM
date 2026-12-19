@@ -14,6 +14,7 @@ import {
   reconcileFact,
   recordFact,
   restoreToSandbox,
+  renameFact,
   retireFact,
   saveLedger,
   setComponent,
@@ -172,4 +173,11 @@ test('a backup without live memory restores into a sandbox and stays pending', (
   )
   const view = memoryView(restored, '2026-12-15')
   assert.ok(view.entries.every((entry) => !entry.trusted && entry.pending.includes('restored')))
+})
+
+test('renaming a restored rule does not release it from quarantine', (t) => {
+  const restored = restoreToSandbox(workspace(t))
+  const renamed = renameFact(restored, 'fee-rate', 'order-fee')
+  const answer = consultMemory(memoryView(renamed, '2026-12-15'), 'fee')
+  assert.equal(answer.status, 'pending')
 })

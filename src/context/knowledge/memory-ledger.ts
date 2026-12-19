@@ -66,7 +66,7 @@ function checkAdmission(ledger: MemoryLedger, fact: MemoryFact) {
     'Memory fact belongs to another product',
   )
   check(
-    !ledger.retired.some((entry) => entry.id === canonicalId(ledger, fact.id)),
+    !ledger.retired.some((entry) => canonicalId(ledger, entry.id) === canonicalId(ledger, fact.id)),
     'Retired memory cannot be recorded again',
   )
   if (fact.class === 'rule') {
@@ -112,9 +112,12 @@ export function renameFact(ledger: MemoryLedger, from: string, to: string): Memo
 /** Retire a fact. The tombstone survives retention and any later restore. */
 export function retireFact(ledger: MemoryLedger, id: string, on: string, reason: string) {
   const target = canonicalId(ledger, id)
-  check(!ledger.retired.some((entry) => entry.id === target), 'Memory already retired')
+  check(
+    !ledger.retired.some((entry) => canonicalId(ledger, entry.id) === target),
+    'Memory already retired',
+  )
   const retired = [...ledger.retired, { id: target, on: day(on), reason: statement(reason) }]
-  const quarantine = ledger.quarantine.filter((entry) => entry.id !== target)
+  const quarantine = ledger.quarantine.filter((entry) => canonicalId(ledger, entry.id) !== target)
   return { ...ledger, retired, quarantine }
 }
 
@@ -150,6 +153,10 @@ export function reconcileFact(
     undefined,
   )
   check(latest, 'Unknown memory fact')
+  check(
+    revisions.every((fact) => fact.revision !== latest.revision || sameRevision(fact, latest)),
+    'Contested memory revision',
+  )
   const parsed = parseCheck(confirmation)
   requireBinding(latest, parsed, 'Reconciliation requires an independent source bound to the fact')
   const known = new Set(ledger.facts.flatMap(citedEvidence))
@@ -159,7 +166,7 @@ export function reconcileFact(
       parsed.checkedOn > (latest.confirmation?.checkedOn ?? ''),
     'Reconciliation requires a check newer than the remembered revision',
   )
-  const hold = ledger.quarantine.find((entry) => entry.id === target)
+  const hold = ledger.quarantine.find((entry) => canonicalId(ledger, entry.id) === target)
   check(!hold || parsed.checkedOn > hold.takenOn, 'Reconciliation must postdate the backup')
   const next = recordFact(ledger, {
     ...latest,
@@ -168,7 +175,10 @@ export function reconcileFact(
     recordedOn: parsed.checkedOn,
     confirmation: parsed,
   })
-  return { ...next, quarantine: next.quarantine.filter((entry) => entry.id !== target) }
+  return {
+    ...next,
+    quarantine: next.quarantine.filter((entry) => canonicalId(ledger, entry.id) !== target),
+  }
 }
 
 function citedEvidence(fact: MemoryFact) {
@@ -193,7 +203,7 @@ export interface RetentionReport {
 /** Discard revisions past their class retention and every revision of retired facts. */
 export function applyRetention(ledger: MemoryLedger, today: string): RetentionReport {
   const date = day(today)
-  const retired = new Set(ledger.retired.map((entry) => entry.id))
+  const retired = new Set(ledger.retired.map((entry) => canonicalId(ledger, entry.id)))
   const discard = (fact: MemoryFact) =>
     retired.has(canonicalId(ledger, fact.id)) || fact.class === 'retired' || expired(fact, date)
   const discarded = ledger.facts

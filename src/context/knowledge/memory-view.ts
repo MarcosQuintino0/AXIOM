@@ -62,7 +62,11 @@ function pendingReasons(ledger: MemoryLedger, fact: MemoryFact, asOf: string) {
   if (asOf < fact.validFrom || asOf > fact.validTo) reasons.push('expired')
   const pins = [fact.component, ...(fact.dependsOn ?? [])]
   if (!pins.every((pin) => pinned(ledger, pin))) reasons.push('component-changed')
-  if (ledger.quarantine.some((entry) => entry.id === canonicalId(ledger, fact.id)))
+  if (
+    ledger.quarantine.some(
+      (entry) => canonicalId(ledger, entry.id) === canonicalId(ledger, fact.id),
+    )
+  )
     reasons.push('restored')
   return reasons
 }
@@ -85,7 +89,7 @@ function divergentClaims(entries: MemoryEntry[]) {
  */
 export function memoryView(ledger: MemoryLedger, asOf: string): MemoryView {
   const date = day(asOf)
-  const retired = new Set(ledger.retired.map((entry) => entry.id))
+  const retired = new Set(ledger.retired.map((entry) => canonicalId(ledger, entry.id)))
   const entries: MemoryEntry[] = latestRevisions(ledger)
     .filter(
       ({ id, fact }) => !retired.has(id) && fact.class !== 'retired' && fact.recordedOn <= date,

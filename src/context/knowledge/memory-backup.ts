@@ -83,7 +83,7 @@ function restoredLedger(backup: MemoryLedger, current: MemoryLedger | undefined,
     retired: current ? mergeRetirements(backup, current) : backup.retired,
     components: current?.components ?? backup.components,
   }
-  const retired = new Set(combined.retired.map((entry) => entry.id))
+  const retired = new Set(combined.retired.map((entry) => canonicalId(combined, entry.id)))
   const facts = combined.facts.filter((fact) => !retired.has(canonicalId(combined, fact.id)))
   const ids = [...new Set(facts.map((fact) => canonicalId(combined, fact.id)))].sort()
   return parseLedger({ ...combined, facts, quarantine: ids.map((id) => ({ id, takenOn })) })

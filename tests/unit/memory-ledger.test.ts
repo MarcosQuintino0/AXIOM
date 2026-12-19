@@ -332,3 +332,13 @@ test('an old or repeated check never becomes fresh proof', () => {
   assert.equal(entry?.trusted, false)
   assert.deepEqual(entry?.pending, ['unconfirmed'])
 })
+
+test('aliases never reactivate a retired rule or settle a contested revision', () => {
+  const initial = recordFact(base(), rule)
+  const retired = retireFact(initial, 'fee-rate', '2026-12-16', 'withdrawn')
+  const renamed = renameFact(retired, 'fee-rate', 'other')
+  assert.equal(memoryView(renamed, '2026-12-17').entries.length, 0)
+  assert.throws(() => recordFact(renamed, { ...rule, id: 'other', revision: 9 }), /Retired/)
+  const clash = recordFact(initial, { ...rule, statement: 'contradictory revision' })
+  assert.throws(() => reconcileFact(clash, 'fee-rate', check), /Contested/)
+})
