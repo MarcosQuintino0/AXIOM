@@ -106,3 +106,7 @@ um experimento pelo [ciclo de medição](feedback.md) e um aprendizado com
 evidência e limites. Nunca guarde chamados privados no repositório nem converta
 exemplos conhecidos em reserva cega. A engenharia não altera regras do produto
 automaticamente.
+
+## Medir a contribuição
+
+Compare pares com e sem a capacidade sob o mesmo orçamento, alternando a ordem. Ensaie leitura permitida, operação sem autorização e troca de produto. Confira efeitos no estado, custo das tentativas e prova por objetivo. Um erro de transporte interrompe o par. Uma dúvida real sobre a entrega vai ao QA. Registre a hipótese, a perda e as condições para repetir no [índice de aprendizados](../../evals/aprendizados/README.md). Veja a [decisão experimental](fase-2-2.md) antes de alterar o padrão.

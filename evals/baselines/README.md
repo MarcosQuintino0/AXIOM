@@ -1,4 +1,5 @@
 # Referências
+- [Referência instalada para coordenação](coordenacao-20261219.md)
 
 - [Entrada e prova na Fase 2.1](operacao-20261219.md)
 

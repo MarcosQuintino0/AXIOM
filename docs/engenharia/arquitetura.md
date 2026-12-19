@@ -78,3 +78,7 @@ comum, conferido por `npm run lint:architecture`. A decisão está no
 ## Ver também
 
 - [Decisões da Fase 2.1 por requisito](fase-2-1.md)
+
+## Responsabilidade na coordenação
+
+O cliente interpreta o pedido. A skill orienta a divisão das entregas. O comando prepara a missão, cada módulo responde pelo contrato que declara e o coordenador concilia evidências. A permissão é verificada por operação. No [ensaio de coordenação](fase-2-2.md), uma ponte externa restringiu as ações e apresentou as fontes. A lista leve e a releitura foram intervenções no cliente, sem alterar o algoritmo de distribuição.
