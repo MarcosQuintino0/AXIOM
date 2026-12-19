@@ -182,7 +182,11 @@ test('an unproven read is never retried until new recovery evidence arrives', as
   assert.equal((await checkReadiness(single))[0]?.status, 'blocked')
   assert.equal((await checkReadiness(single))[0]?.status, 'cancelled')
   assert.equal(readGuard(plan.guardRoot, contextA).failure?.category, 'unproven-read')
-  const fixed = { ...harness(t).plan, guardRoot: plan.guardRoot, recovery: 'cliente-corrigido' }
+  const fixed = {
+    ...harness(t).plan,
+    guardRoot: plan.guardRoot,
+    recovery: () => 'cliente-corrigido',
+  }
   const recovered = await checkReadiness({ ...fixed, combinations: fixed.combinations.slice(0, 1) })
   assert.equal(recovered[0]?.status, 'ready-native')
   assert.equal(calls.length, 1)
@@ -282,6 +286,7 @@ test('a crash during a probe is recovered as a persisted failure', async (t) => 
   assert.equal((await admit({ root }, contextA)).status, 'cancelled')
   const healed = readGuard(root, contextA)
   assert.equal(healed.failure?.stage, 'probe:x')
+  assert.equal(healed.failure?.category, 'interrupted')
   assert.equal(healed.inFlight, null)
   assert.equal(healed.attempts, 1)
 })
@@ -454,4 +459,33 @@ test('a replaced lock is not removed by its previous owner', async (t) => {
     /owner/u,
   )
   assert.equal(readFileSync(join(dir, 'owner.json'), 'utf8'), 'different')
+})
+
+test('recovery of one environment cannot reopen a different client', async (t) => {
+  const { plan } = harness(t, 'ignore')
+  await checkReadiness(plan)
+  const { plan: fixed, calls } = harness(t)
+  const reports = await checkReadiness({
+    ...fixed,
+    guardRoot: plan.guardRoot,
+    recovery: (context) => (context.client === contextA.client ? 'evidence-a' : null),
+  })
+  assert.deepEqual(
+    reports.map((r) => r.status),
+    ['ready-native', 'cancelled'],
+  )
+  assert.deepEqual(calls, ['cli-a'])
+})
+
+test('an unreadable checkpoint does not block an unrelated healthy environment', async (t) => {
+  const { plan, calls } = harness(t)
+  const root = plan.guardRoot
+  readGuard(root, contextA)
+  writeFileSync(join(root, readdirSync(root)[0] ?? '', 'state.json'), '{}')
+  const result = await checkReadiness({ ...plan, balance: async () => 1 })
+  assert.deepEqual(
+    result.map((r) => r.status),
+    ['blocked', 'ready-native'],
+  )
+  assert.deepEqual(calls, ['cli-b'])
 })

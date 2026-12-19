@@ -57,7 +57,7 @@ export interface ReadinessPlan {
   /** Checkpoint folder of the failure guard. */
   guardRoot: string
   /** Operator evidence that a recorded failure was corrected; each value releases one attempt. */
-  recovery?: string
+  recovery?: (context: ReadinessContext) => string | null
   /** Remaining budget, from the operator's ledger. */
   balance: () => Promise<number>
   /** Atomically debit the shared ledger before starting any client, under its context lock. */
@@ -236,7 +236,7 @@ function result(
 function evidenceFor(plan: ReadinessPlan, combination: Combination): string | null {
   const failure = readGuard(plan.guardRoot, combination.context).failure
   if (failure?.stage.startsWith('check:')) return `checks-pass:${failure.at}`
-  return plan.recovery ?? null
+  return plan.recovery?.(combination.context) ?? null
 }
 
 function guardOptions(plan: ReadinessPlan): GuardOptions {
@@ -313,22 +313,42 @@ export async function checkReadiness(plan: ReadinessPlan): Promise<CombinationRe
     .catch(() => Number.NaN)
   const results: CombinationResult[] = []
   for (const combination of plan.combinations) {
-    const own = combinationChecks(combination)
-    const budget = funded(remaining, combination.probeCost)
-      ? pass('budget')
-      : failed('budget', 'budget insufficient for the probe')
-    const checks = [...shared, ...own, budget]
-    const ownFailure = own.find((check) => !check.ok)
-    if (ownFailure) await recordCheck(plan, combination, ownFailure)
-    const blocker = ownFailure ?? checks.find((check) => !check.ok)
-    if (blocker) {
-      results.push(result(combination, 'blocked', checks, blocker.detail))
-      continue
+    const scoped = {
+      ...plan,
+      reserve: async (item: Combination) => {
+        const reserved = await plan.reserve(item)
+        if (reserved === true) remaining -= item.probeCost
+        return reserved
+      },
     }
-    const verdict = await nativeProbe(plan, combination, checks, remaining)
-    if (verdict.status === 'ready-native' || verdict.status === 'blocked')
-      remaining -= combination.probeCost
-    results.push(verdict)
+    try {
+      results.push(await evaluate(scoped, combination, shared, remaining))
+    } catch (error) {
+      const fault = failed(
+        'readiness',
+        error instanceof Error ? error.message : 'Local readiness failure',
+      )
+      results.push(result(combination, 'blocked', [...shared, fault], fault.detail))
+    }
   }
   return results
+}
+
+async function evaluate(
+  plan: ReadinessPlan,
+  combination: Combination,
+  shared: Check[],
+  remaining: number,
+): Promise<CombinationResult> {
+  const own = combinationChecks(combination)
+  const budget = funded(remaining, combination.probeCost)
+    ? pass('budget')
+    : failed('budget', 'budget insufficient for the probe')
+  const checks = [...shared, ...own, budget]
+  const ownFailure = own.find((check) => !check.ok)
+  if (ownFailure) await recordCheck(plan, combination, ownFailure)
+  const blocker = ownFailure ?? checks.find((check) => !check.ok)
+  return blocker
+    ? result(combination, 'blocked', checks, blocker.detail)
+    : nativeProbe(plan, combination, checks, remaining)
 }

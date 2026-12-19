@@ -21,6 +21,7 @@ type Kind = 'deterministic' | 'transient'
 
 /** Normalized failure category; anything unrecognized is treated as deterministic. */
 type Category =
+  | 'interrupted'
   | 'executor-unavailable'
   | 'auth'
   | 'budget'
@@ -56,6 +57,7 @@ interface GuardState {
 }
 
 const RULES: [RegExp, Category, Kind][] = [
+  [/^executor interrupted/iu, 'interrupted', 'deterministic'],
   [/executor|executable|command not found|spawn/iu, 'executor-unavailable', 'deterministic'],
   [/\b40[13]\b|unauthori[sz]ed|forbidden|\bauth\b/iu, 'auth', 'deterministic'],
   [/budget|balance|quota|saldo|orçamento/iu, 'budget', 'deterministic'],
