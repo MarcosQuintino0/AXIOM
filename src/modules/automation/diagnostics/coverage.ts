@@ -43,7 +43,7 @@ export interface CoverageLedger {
   revocations: { sha256: string; reason: string }[]
 }
 
-type Cell = 'asserted-match' | 'asserted-mismatch' | 'observed-only' | 'absent'
+export type Cell = 'asserted-match' | 'asserted-mismatch' | 'observed-only' | 'absent'
 
 type ProofProblem =
   | 'revoked'
@@ -90,16 +90,18 @@ function cell(evidence: Evidence, subject: Subject): Cell {
   return evidence.observations.has(key) ? 'observed-only' : 'absent'
 }
 
-function matrixOf(link: CoverageLink, evidence: Evidence | undefined) {
+/** Criterion × assertion matrix of one evaluated attempt; every row is `absent` without evidence. */
+export function matrixOf(link: CoverageLink, evidence: Evidence | undefined) {
   const matrix: Record<string, Cell> = {}
   for (const row of rows(link)) matrix[row.key] = evidence ? cell(evidence, row.subject) : 'absent'
   return matrix
 }
 
-type ProofRead =
+export type ProofRead =
   { problem: ProofProblem; manifest?: never } | { manifest: ForensicsInput; problem?: never }
 
-function readProof(raw: string | undefined, sha256: string): ProofRead {
+/** Read one proof from its raw bytes, checking the SHA-256 before validating the manifest. */
+export function readProof(raw: string | undefined, sha256: string): ProofRead {
   if (raw === undefined) return { problem: 'unavailable' }
   if (digest(raw) !== sha256) return { problem: 'digest-mismatch' }
   try {
@@ -157,7 +159,8 @@ function passesWithControl(link: CoverageLink, attempt: Attempted, evidence: Evi
   )
 }
 
-function controlOrdered(link: CoverageLink, evidence: Evidence) {
+/** The control is asserted before the action, then the effect, then the control after it. */
+export function controlOrdered(link: CoverageLink, evidence: Evidence) {
   const sequenceOf = (subject: Subject) =>
     evidence.comparisons.find((entry) => subjectKey(entry.actual.subject) === subjectKey(subject))
       ?.actual.sequence

@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- A [detecção demonstrada](docs/deteccao-demonstrada.md) vincula tentativas e artefatos em uso experimental (MINOR).
+
 - A [prova de efeito](docs/prova-efeito.md) registra observações e lacunas em uso experimental (MINOR).
 
 - A [memória opcional](docs/memoria-local.md) mantém regras restauradas pendentes até reconciliação independente (MINOR).
