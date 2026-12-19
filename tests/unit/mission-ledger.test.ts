@@ -487,6 +487,8 @@ test('orders tied arms explicitly, irrespective of import order', () => {
 test('missing operator data prevent an economy claim', () => {
   for (const records of [
     [judge()],
+    [record({ attempt: 3 })],
+    [judge({ attempt: 1 }), record({ attempt: 2 }), judge({ attempt: 2 })],
     [record(), judge({ attempt: 2 })],
     [record(), judge({ mission: 'other' })],
   ]) {
@@ -495,5 +497,15 @@ test('missing operator data prevent an economy claim', () => {
     assert.equal(cost.tokensPerProven, null)
     assert.equal(cost.operator.total, null)
     assert.equal(cost.medianMs, null)
+  }
+})
+
+test('missing decision cannot imply regression or improvement', () => {
+  for (const verdict of ['not-measured', 'technical-failure', 'not-applicable'] as const) {
+    const gap = judge({ arm: 'candidate', verdict, proven: false })
+    const records = [record(), record({ arm: 'candidate' }), gap]
+    const version = buildReport({ records, legacy: [], incompatible: [] }).series[0]?.versions[1]
+    assert.deepEqual(version?.regressions, [])
+    assert.equal(version?.action, 'complete-measurements')
   }
 })

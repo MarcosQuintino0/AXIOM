@@ -64,7 +64,7 @@ function versionReport(records: MissionRecord[]): Omit<VersionReport, 'action'> 
   }
 }
 
-function successes(records: MissionRecord[]): Map<string, boolean> {
+function successes(records: MissionRecord[]): Map<string, boolean | null> {
   return new Map([...latestAttempts(records)].map(([key, value]) => [key, provenSuccess(value)]))
 }
 
@@ -73,7 +73,7 @@ function changes(previous: MissionRecord[], current: MissionRecord[]) {
   const regressions: string[] = []
   const gains: string[] = []
   for (const [mission, passed] of successes(current)) {
-    if (before.get(mission) === true && !passed) regressions.push(mission)
+    if (before.get(mission) === true && passed === false) regressions.push(mission)
     if (before.get(mission) === false && passed) gains.push(mission)
   }
   return { regressions, gains }

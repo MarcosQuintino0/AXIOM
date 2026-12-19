@@ -57,10 +57,15 @@ export function latestAttempts(records: MissionRecord[]): Map<string, MissionRec
 }
 
 /** The judge decides when present. Every decisive record must be correct and proven. */
-export function provenSuccess(attempt: MissionRecord[]): boolean {
+export function provenSuccess(attempt: MissionRecord[]): boolean | null {
   const judges = attempt.filter((entry) => entry.role === 'judge')
   const decisive = judges.length ? judges : attempt.filter((entry) => entry.role === 'operator')
-  return decisive.length > 0 && decisive.every((e) => e.verdict === 'correct' && e.proven)
+  if (
+    !decisive.length ||
+    decisive.some((e) => !['correct', 'incorrect', 'abandoned'].includes(e.verdict))
+  )
+    return null
+  return decisive.every((e) => e.verdict === 'correct' && e.proven)
 }
 
 function missionDuration(records: MissionRecord[]): number | null {
@@ -90,9 +95,13 @@ export function armCost(records: MissionRecord[]): ArmCost {
   const abandoned = [...latest.values()].filter((entries) =>
     entries.some((entry) => entry.verdict === 'abandoned'),
   ).length
-  const absent = [...latest.values()].some(
-    (attempt) => !attempt.some((item) => item.role === 'operator'),
-  )
+  const absent = [...Map.groupBy(records, (entry) => entry.mission).values()].some((group) => {
+    const attempts = new Set(
+      group.filter((entry) => entry.role === 'operator').map((entry) => entry.attempt),
+    )
+    return group.some((entry) => entry.attempt > attempts.size)
+  })
+  const unknown = [...latest.values()].some((entries) => provenSuccess(entries) === null)
   const operator = absent
     ? { input: null, output: null, cacheRead: null, cacheWrite: null, total: null }
     : tokens(records, 'operator')
@@ -100,7 +109,8 @@ export function armCost(records: MissionRecord[]): ArmCost {
     missionDuration,
   )
   const complete = !absent && durations.every((value) => value !== null)
-  const reason = operator.total === null ? 'incomplete' : proven === 0 ? 'no-successes' : 'ok'
+  const reason =
+    operator.total === null || unknown ? 'incomplete' : proven === 0 ? 'no-successes' : 'ok'
   return {
     missions: latest.size,
     proven,
