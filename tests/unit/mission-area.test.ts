@@ -382,3 +382,22 @@ test('the measure command accepts an optional reference arm for report and dashb
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('a failed preparation retains its evidence without assigning an operator failure', () => {
+  const records = [
+    record({
+      role: 'preparation',
+      agent: 'prep',
+      verdict: 'technical-failure',
+      proven: false,
+      stages: [step('execution', 'technical-failure', { action: 'client offline' })],
+    }),
+  ]
+  const [detail] = missionDetails(records, null)
+  assert.equal(detail?.proof, 'proof/execution')
+  assert.equal(detail?.divergence, null)
+  assert.equal(detail?.decision, 'unknown')
+  const html = renderMissions(buildReport(store(records)))
+  assert.match(html, /Bloqueio técnico no preparo/u)
+  assert.match(html, /client offline/u)
+})

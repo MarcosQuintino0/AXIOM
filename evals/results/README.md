@@ -1,5 +1,7 @@
 # Resultados
 
+- [Prontidão da operação nativa](prontidao-20261219.md)
+
 - [Auditoria de evidências e missões por área](confiabilidade-20261219.md)
 
 - [Releitura em dois laboratórios](coordenacao-20261219.md)
