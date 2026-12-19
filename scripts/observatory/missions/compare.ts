@@ -97,13 +97,19 @@ function versionKey(entry: MissionRecord) {
   return JSON.stringify([...cohort(entry), entry.package, entry.sha, entry.arm])
 }
 
+function armRank(arm: string) {
+  return arm === 'reference' || arm === 'A' ? 0 : 1
+}
+
 function buildSeries(groups: MissionRecord[][]): SeriesReport {
   const ordered = groups
     .map((records) => ({ records, report: versionReport(records) }))
     .sort(
       (a, b) =>
         a.report.date.localeCompare(b.report.date) ||
-        a.report.version.localeCompare(b.report.version),
+        armRank(a.report.arm) - armRank(b.report.arm) ||
+        a.report.arm.localeCompare(b.report.arm, 'en') ||
+        a.report.version.localeCompare(b.report.version, 'en'),
     )
   const versions = ordered.map(({ records, report }, index) => {
     const prior = ordered[index - 1]

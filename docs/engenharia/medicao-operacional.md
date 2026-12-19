@@ -48,3 +48,5 @@ O comando `legacy` lê somente a tabela de um resultado publicado. Ele não cria
 ## Limites
 
 O registro não verifica sozinho as provas referenciadas nem o veredito do juiz. O esquema legado é aceito pelo identificador e pela lista de indicadores, sem revalidar cada critério. A ação recomendada é uma regra simples sobre medições ausentes, regressões e primeiras falhas. Ela não substitui a análise da missão.
+
+O histórico compara por data. Na mesma data, a referência (reference ou A) vem antes das outras variantes. A seguir, o nome do braço e a versão desempatam em ordem lexical. Informe a data real e use identificadores estáveis. O legado não demonstra sozinho todos os critérios para adoção. Sem registro do operador na última tentativa de uma missão, consumo total e razão são desconhecidos.

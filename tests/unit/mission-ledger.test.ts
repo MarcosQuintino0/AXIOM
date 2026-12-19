@@ -471,3 +471,29 @@ test('regression requires investigation even with no attributed stage', () => {
   const r = buildReport({ records: [record(), later], legacy: [], incompatible: [] })
   assert.equal(r.series[0]?.versions[1]?.action, 'investigate-regression')
 })
+
+test('orders tied arms explicitly, irrespective of import order', () => {
+  const a = record()
+  const b = record({ arm: 'candidate', verdict: 'incorrect', proven: false })
+  for (const records of [
+    [a, b],
+    [b, a],
+  ]) {
+    const versions = buildReport({ records, legacy: [], incompatible: [] }).series[0]?.versions
+    assert.equal(versions?.[0]?.arm, 'reference')
+    assert.deepEqual(versions?.[1]?.regressions, ['mission-1'])
+  }
+})
+test('missing operator data prevent an economy claim', () => {
+  for (const records of [
+    [judge()],
+    [record(), judge({ attempt: 2 })],
+    [record(), judge({ mission: 'other' })],
+  ]) {
+    const cost = armCost(records)
+    assert.equal(cost.reason, 'incomplete')
+    assert.equal(cost.tokensPerProven, null)
+    assert.equal(cost.operator.total, null)
+    assert.equal(cost.medianMs, null)
+  }
+})

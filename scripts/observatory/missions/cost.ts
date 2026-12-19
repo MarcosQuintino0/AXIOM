@@ -90,11 +90,16 @@ export function armCost(records: MissionRecord[]): ArmCost {
   const abandoned = [...latest.values()].filter((entries) =>
     entries.some((entry) => entry.verdict === 'abandoned'),
   ).length
-  const operator = tokens(records, 'operator')
+  const absent = [...latest.values()].some(
+    (attempt) => !attempt.some((item) => item.role === 'operator'),
+  )
+  const operator = absent
+    ? { input: null, output: null, cacheRead: null, cacheWrite: null, total: null }
+    : tokens(records, 'operator')
   const durations = [...Map.groupBy(records, (entry) => entry.mission).values()].map(
     missionDuration,
   )
-  const complete = durations.every((value) => value !== null)
+  const complete = !absent && durations.every((value) => value !== null)
   const reason = operator.total === null ? 'incomplete' : proven === 0 ? 'no-successes' : 'ok'
   return {
     missions: latest.size,
