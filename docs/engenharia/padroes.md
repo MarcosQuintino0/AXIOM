@@ -1,6 +1,6 @@
 # Padrões de engenharia
 
-Use o [mapa da arquitetura](arquitetura.md) para localizar o módulo responsável. Estes padrões também valem para alterações geradas por agentes.
+Use o [mapa da arquitetura](arquitetura.md) para localizar o módulo responsável. Para uma capacidade nova, siga o [guia modular](modulos/README.md) e o [roteiro de extensão](extensao.md). Estes padrões também valem para alterações geradas por agentes.
 
 ## Antes de alterar
 

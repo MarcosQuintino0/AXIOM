@@ -1,0 +1,93 @@
+# Roteiro de extensão
+
+Use este roteiro com a skill [qa-desenvolver](../../skills/qa-desenvolver/SKILL.md)
+para acrescentar uma capacidade sem alterar o coordenador. O
+[guia modular](modulos/README.md) traz o mapa global e os limites.
+
+## 1. Localize a fronteira
+
+Antes de editar, consulte os aprendizados com
+`npm run engineering -- lessons SKILL TERMOS` e os
+[ADRs](../arquitetura/decisoes/README.md). Escolha um único lugar para a regra.
+
+| Mudança | Onde |
+| --- | --- |
+| Orientação ao modelo | A skill em `skills/`. |
+| Regra de negócio do QA | A área em `src/modules/`. |
+| Leitura de formato externo | Um adaptador na área ou em `src/context/`. |
+| Política comum de sessão | O núcleo em `src/core/`. |
+| Medição | `scripts/` e `evals/`. |
+
+Não copie a mesma regra para vários prompts. A skill aponta para o comando que
+aplica a regra.
+
+## 2. Respeite as camadas
+
+`src/cli` cuida da entrada e da saída, `src/core` dos limites e do estado,
+`src/contracts` dos contratos compartilhados, `src/modules` dos métodos de área,
+`src/context` da coleta e `src/tools` das operações. As dependências aceitas
+estão em `quality/architecture-policy.json`. O runtime nunca importa código de
+avaliação. Uma área consome o resultado público de outra. Ao mudar um contrato
+ou limite compartilhado, registre um ADR com alternativa, custo e reversão.
+
+## 3. Exemplo: leitura de recibo sintético
+
+O exemplo vive apenas em
+[`tests/contracts/fixtures/receipt-reader`](../../tests/contracts/fixtures/receipt-reader/adapter.ts)
+e é copiado para uma raiz temporária pelo
+[teste de capacidades](../../tests/contracts/capabilities.test.ts). Ele não é
+publicado.
+
+1. Declare `capability.json` com `id`, `version`, entradas autorizadas
+   (produto, entrega, tentativa e recibos sintéticos), saídas (estado,
+   referência da prova e lacunas), `uses`, `dependsOn`, `permissions` e `cost`.
+2. Valide no adaptador. Um recibo de outra entrega é rejeitado. A ausência de
+   recibo gera uma lacuna. Um recibo repetido não duplica o registro e um
+   recibo conflitante é rejeitado. O adaptador não decide cobertura.
+3. Coloque a pasta em `src/modules/` e rode `npm run architecture:index`. O
+   índice passa a listar a capacidade sem edição no algoritmo central.
+4. Remova a pasta e gere de novo. O índice volta ao conteúdo anterior e as
+   outras capacidades mantêm o resultado.
+
+## 4. Comandos e saídas esperadas
+
+| Comando | Saída esperada | Se falhar |
+| --- | --- | --- |
+| `npm run test:contracts` | Todos os testes aprovados, incluindo `capabilities.test.ts`. | Leia o caso citado e corrija a declaração ou o código. |
+| `npm run lint:architecture` | `Source architecture verified. Capabilities: N declared.` | Cada linha traz arquivo e código. Use a tabela de códigos do [guia modular](modulos/README.md). |
+| `npm run architecture:index` | A mesma mensagem e `quality/capabilities.json` atualizado. | O índice só é gravado sem pendências. Corrija primeiro as declarações. |
+| `npm run inspect:architecture` | `Architecture: F files, N capabilities, 0 blockers, ...` e `artifacts/engineering/capabilities.json`. | Bloqueios seguem os mesmos códigos. |
+| `npm run engineering -- quick 2` | Medição rápida dos arquivos do plano local. | Itere localmente. Não substitui a validação integral. |
+| `npm run check` e `npm test` | Validação integral antes da integração. | Siga os [controles de qualidade](qualidade.md). |
+
+Para rodar só o teste focal, execute `npm run build` e depois
+`node --import tsx --test tests/contracts/capabilities.test.ts`.
+
+### Migração, desativação e reversão
+
+- Migração compatível: aumente `version` e mantenha a leitura do formato
+  anterior até que nenhum registro gravado dependa dele.
+- Desativação: remova a declaração e regenere o índice. O código pode ficar
+  enquanto houver consumidores. Sem declaração, a capacidade não aparece no
+  índice.
+- Reversão: abra um novo PR que remove a pasta e o trecho do índice. Não
+  reescreva histórico.
+- Reconciliação: registros já gravados pela capacidade continuam na área de
+  QA. Releia-os pela versão anterior ou marque-os como lacuna. Nunca os
+  promova a cobertura.
+
+### Guia e código juntos
+
+Atualize esta página no mesmo PR que muda declarações, códigos de falha ou
+comandos. `npm run docs:check` verifica links relativos e
+`npm run lint:architecture` verifica que o índice corresponde às declarações.
+O exemplo é executado por `capabilities.test.ts`, de modo que um roteiro
+desatualizado falha no CI.
+
+## 5. Feedback de uso
+
+Um relato de uso vira um registro mínimo revisável, um cenário sintético aberto,
+um experimento pelo [ciclo de medição](feedback.md) e um aprendizado com
+evidência e limites. Nunca guarde chamados privados no repositório nem converta
+exemplos conhecidos em reserva cega. A engenharia não altera regras do produto
+automaticamente.

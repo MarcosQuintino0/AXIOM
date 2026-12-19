@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- O [guia de extensão](docs/engenharia/extensao.md) e o índice gerado conferem declarações dos módulos na engenharia. Mudança interna compatível (PATCH).
+
 - As [consultas locais explícitas](docs/consulta-local.md) expõem evidências e importação de Sprints sem alterar a interpretação do pedido. Mudança compatível (MINOR).
 
 - [A importação local de Sprints e Playwright conserva revisões e tentativas](docs/adaptadores-locais.md). Mudança compatível (MINOR).

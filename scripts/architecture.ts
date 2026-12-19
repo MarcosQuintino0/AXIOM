@@ -12,8 +12,16 @@ const LAYERS = new Map(declared.map((rule) => [rule.name, rule.allows]))
 const LEGACY_STORE = 'core/store.ts'
 const CORE_TYPES = 'core/types.ts'
 
+// Repository folders that hold measurement, tests or gates; the shipped runtime never imports them.
+const EVALUATION = /^\.\.\/(?:scripts|tests|evals|evaluation)(?:\/|$)/
+
 type ReferenceKind = 'runtime' | 'type' | 'augmentation'
+/** Findings reported for module-owned capability declarations and their generated index. */
+export type CapabilityCode =
+  'invalid' | 'duplicate' | 'reference' | 'cycle' | 'boundary' | 'undeclared' | 'index'
 type IssueCode =
+  | `capability-${CapabilityCode}`
+  | 'evaluation'
   | 'unclassified'
   | 'internal'
   | 'boundary'
@@ -92,7 +100,8 @@ function localTarget(file: string, specifier: string): string | undefined {
   if (!path) return undefined
 
   const target = posix.normalize(posix.join(posix.dirname(file), path))
-  if (target === '..' || target.startsWith('../')) return undefined
+  const outside = target === '..' || target.startsWith('../')
+  if (outside && !EVALUATION.test(target)) return undefined
   return target.replace(/\.js$/, '.ts')
 }
 
@@ -146,6 +155,9 @@ function dependencyIssue(
   { target, kind, line }: Dependency,
   sources: ReadonlyMap<string, Dependency[]>,
 ): ArchitectureIssue | undefined {
+  if (EVALUATION.test(target)) {
+    return { code: 'evaluation', file, line, message: 'Runtime cannot import ' + target }
+  }
   if (kind === 'augmentation' && target === CORE_TYPES) {
     return { code: 'core-augmentation', file, line, message: 'Declare core types in ' + CORE_TYPES }
   }
