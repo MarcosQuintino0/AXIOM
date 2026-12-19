@@ -33,7 +33,8 @@ export interface TicketRevision {
   requirement?: { key: string; value: string }
 }
 
-interface TicketSyncLog {
+/** Synchronization outcome shared by the local ticket and sprint adapters. */
+export interface TicketSyncLog {
   source: string
   status: 'imported' | 'unchanged' | 'unavailable'
   revisionBefore: number
@@ -141,7 +142,8 @@ function toItem(source: string, version: string, entry: TicketRevision): Knowled
   }
 }
 
-function plain(record: KnowledgeRecord): KnowledgeItem {
+/** Strip view-only fields so a stored record can be resubmitted unchanged. */
+export function plain(record: KnowledgeRecord): KnowledgeItem {
   const item: KnowledgeItem & Partial<Pick<KnowledgeRecord, 'stale' | 'digest'>> = { ...record }
   delete item.stale
   delete item.digest
@@ -171,7 +173,8 @@ function accumulate(prior: KnowledgeItem[], incoming: KnowledgeItem[]) {
   return merged
 }
 
-function logEntry(
+/** Derive the log from the store revisions, so a replay is reported as unchanged. */
+export function logEntry(
   source: string,
   before: KnowledgeView,
   after: KnowledgeView,

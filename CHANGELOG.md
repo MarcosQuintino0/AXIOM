@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- [A importação local de Sprints e Playwright conserva revisões e tentativas](docs/adaptadores-locais.md). Mudança compatível (MINOR).
+
 - As [recomendações por evento e o simulador local](docs/eventos.md) não iniciam ações reais. Mudança compatível (MINOR).
 
 - O [ciclo de cobertura](docs/ciclo-cobertura.md) compara provas de persistência entre versões e reavalia provas retiradas. Mudança compatível (MINOR).
