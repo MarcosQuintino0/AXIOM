@@ -13,3 +13,5 @@ O módulo `src/modules/product/events.ts` é puro e sem I/O. Na fase B, `recomme
 ## Consequências
 
 A adição é compatível (MINOR) e não altera contratos existentes. Os testes `tests/unit/product-events.test.ts` cobrem duplicação, ordem, escopo, política ausente ou inválida, ordem de avaliação, vínculo com a fase B, estado forjado, itens malformados, decimais, expiração, orçamento, relógio, desligamento durante a fila e depois do retorno, e espiões que confirmam que nada é executado. A vinculação à fase B vale só dentro do processo. A ativação real e a persistência do histórico ficam fora desta decisão e exigem outro ADR e autorização explícita. Reavaliar a deduplicação textual se eventos reais descreverem a mesma mudança de formas diferentes.
+
+Para autorizar cada início e contabilizar o gasto, o simulador usa o maior custo entre a tarefa e a recomendação associada. A estimativa da recomendação é o piso por tarefa, inclusive quando outra tarefa tem um ID diferente. Uma tarefa só é gratuita se os dois valores forem zero na precisão de milionésimos do ensaio.

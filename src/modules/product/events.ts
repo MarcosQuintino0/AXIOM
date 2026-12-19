@@ -113,6 +113,7 @@ interface RehearsalState {
   history: readonly LogEntry[]
   scope: ProductScope
   recommended: readonly string[]
+  costs: Readonly<Record<string, number>>
 }
 
 interface RehearsalSummary {
@@ -126,6 +127,7 @@ interface RehearsalSummary {
 interface ReportBinding {
   scope: ProductScope
   ids: readonly string[]
+  costs: Readonly<Record<string, number>>
 }
 
 /** Injected time source in epoch milliseconds; never read implicitly. */
@@ -221,7 +223,10 @@ function sealReport(
   })
   const bound = Object.freeze({ product: scope.product, version: scope.version })
   const ids = Object.freeze(recommendations.map((item) => item.eventId))
-  reports.set(report, Object.freeze({ scope: bound, ids }))
+  const costs = Object.freeze(
+    Object.fromEntries(recommendations.map((item) => [item.eventId, item.cost])),
+  )
+  reports.set(report, Object.freeze({ scope: bound, ids, costs }))
   return report
 }
 
@@ -306,8 +311,13 @@ export function createRehearsal(report: unknown): RehearsalState {
     history: Object.freeze([]),
     scope: binding.scope,
     recommended: binding.ids,
+    costs: binding.costs,
   })
   return register(state)
+}
+
+function charge(state: RehearsalState, task: SimulatedTask) {
+  return units(Math.max(task.cost, state.costs[task.eventId] ?? task.cost))
 }
 
 function authorize(
@@ -322,7 +332,7 @@ function authorize(
   if (!inScope || task.mission !== policy.mission) return 'out-of-scope'
   if (task.operation !== policy.operation || task.target !== policy.target) return 'not-permitted'
   if (state.started.includes(task.id)) return 'duplicate'
-  if (units(state.spent) + units(task.cost) > units(policy.budget)) return 'budget-exhausted'
+  if (units(state.spent) + charge(state, task) > units(policy.budget)) return 'budget-exhausted'
   return 'started'
 }
 
@@ -430,7 +440,7 @@ function applyItem(
   if (decision !== 'started' || !task) {
     return append(state, { at, taskId: id, kind: decision, spent: state.spent, note: null })
   }
-  const spent = (units(state.spent) + units(task.cost)) / unit
+  const spent = (units(state.spent) + charge(state, task)) / unit
   const started = Object.freeze([...state.started, task.id])
   const entry: Entry = { at, taskId: task.id, kind: 'started', spent, note: null }
   return append(state, entry, { spent, started, grantKey: JSON.stringify(parsePolicy(policy)) })

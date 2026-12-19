@@ -61,3 +61,5 @@ Um item `{ type: 'shutdown', reason }` registra a interrupção e bloqueia os di
 Cada transição consome o estado anterior. O mesmo relatório pode iniciar outro ensaio independente. Os limites valem por ensaio local, sem autorização para ações reais.
 
 O primeiro início fixa a política durante o ensaio. Cada tarefa tem um ID distinto e uma recomendação pode justificar mais de uma tarefa. Custos são arredondados ao milionésimo. Use entradas JSON simples.
+
+Para autorizar cada início e contabilizar o gasto, o simulador usa o maior custo entre a tarefa e a recomendação associada. A estimativa da recomendação é o piso por tarefa, inclusive quando outra tarefa tem um ID diferente. Uma tarefa só é gratuita se os dois valores forem zero na precisão de milionésimos do ensaio.

@@ -291,7 +291,7 @@ test('decimal costs are summed in exact units', () => {
     queued('b', { cost: 0.2 }),
     queued('c', { cost: 0.01 }),
   ]
-  const state = runQueue({ ...policy, budget: 0.3 }, items, ticking(), rehearsal())
+  const state = runQueue({ ...policy, budget: 0.3 }, items, ticking(), zeroEstimate())
   assert.deepEqual(
     state.history.map((entry) => entry.kind),
     ['started', 'started', 'budget-exhausted'],
@@ -312,7 +312,7 @@ test('malformed queue items are classified at runtime without throwing', () => {
 
 test('over-budget task is denied and spends nothing; a task within the remainder may start', () => {
   const items = [queued('a'), queued('b', { cost: 0 })]
-  const state = runQueue({ ...policy, budget: 0.5 }, items, ticking(), rehearsal())
+  const state = runQueue({ ...policy, budget: 0.5 }, items, ticking(), zeroEstimate())
   assert.deepEqual(
     state.history.map((entry) => entry.kind),
     ['budget-exhausted', 'started'],
@@ -493,3 +493,23 @@ test('shutdown still wins when the reason and grant cannot be read', () => {
     'invalid-policy',
   )
 })
+
+test('a task cannot understate the cost of a recommendation by changing its id', () => {
+  const queue = Array.from({ length: 100 }, (_, i) => queued('task-' + i, { cost: 0 }))
+  const state = runQueue(policy, queue, ticking(), rehearsal())
+  assert.equal(state.started.length, 4)
+  assert.equal(state.spent, 2)
+  assert.equal(summarize(state).matrix['budget-exhausted'], 96)
+  const denied = runQueue(
+    { ...policy, budget: 0 },
+    [queued('free', { cost: 0 })],
+    ticking(),
+    rehearsal(),
+  )
+  assert.deepEqual(denied.started, [])
+  assert.equal(denied.history[0]?.kind, 'budget-exhausted')
+})
+
+function zeroEstimate() {
+  return createRehearsal(recommendEvents([event('e1', 1, { cost: 0 })], scope))
+}
