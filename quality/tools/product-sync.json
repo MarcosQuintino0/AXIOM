@@ -1,0 +1,12 @@
+{
+  "id": "product-sync",
+  "kind": "qa",
+  "version": 1,
+  "capabilities": ["context"],
+  "determinism": "stateful",
+  "resources": ["mission", "sources", "library"],
+  "effects": ["library-write"],
+  "input": "Local operator-staged Sprints export in a registered QA workspace",
+  "output": "Revision log and conflicts without automatic promotion",
+  "example": "qa product-sync"
+}

@@ -16,7 +16,9 @@ Use `qa` na instalação ou `node src/cli.mjs` após `npm run build` no checkout
 | `qa center seleção.json` | Reúne sessões em um painel. Use a pasta pai como raiz. |
 | `qa help` | Mostra o protocolo de investigação. |
 | `qa product pedido` | Prepara a sequência de skills, o contexto local e os recibos do produto autorizado. |
+| `qa product-data ticket|history|playwright|coverage|events` | Consulta uma fonte local habilitada pelo operador, sem escrever nem executar testes. |
 | `qa product-map modo arquivo.json [pedido.json] [acesso.json] [token] [origem=pasta ...]` | Consulta critérios, mantém o índice privado, vincula riscos e gera inventário ou mapas HTML e PDF. |
+| `qa product-sync` | Importa o arquivo local de Sprints no acervo autorizado com o modo operacional ativo. |
 | `qa seguranca ETAPA --missao missao.json` | Teste de segurança defensivo: validar, mapa, varrer, triagem, rajada, navegador e relatorio. |
 | `qa skill` | Exibe as instruções de qa-investigar. |
 

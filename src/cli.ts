@@ -48,11 +48,14 @@ export function main<Command extends keyof KnownResults>(
 ): Promise<KnownResults[Command]>
 /** Dispatch a command with the caller's expected result shape. */
 export function main<T = unknown>(root: string, args: string[]): Promise<T>
-export async function main(
-  root: string,
-  [command = 'help', ...parameters]: string[],
-): Promise<unknown> {
+export async function main(root: string, [requested, ...parameters]: string[]): Promise<unknown> {
+  const command = commandName(requested)
   const [argument, detail] = parameters
+  if (command === 'product-data') {
+    const { productData } = await import('./cli/product/data.js')
+    return productData(root, parameters)
+  }
+  if (command === 'product-sync') return syncLocal(root, parameters)
   if (command === 'product') {
     const { productCommand } = await import('./cli/product/index.js')
     return productCommand(root, parameters)
@@ -65,7 +68,7 @@ export async function main(
     const { productMapCommand } = await import('./modules/product-map/index.js')
     return productMapCommand(root, parameters)
   }
-  if (!command || command === 'help') return help()
+  if (command === 'help') return help()
   if (command === '--version') return version()
   if (command === 'skill') return skill()
   if (command === 'actions') return actionDocumentation(argument)
@@ -96,3 +99,14 @@ export async function runCli() {
 
 if (import.meta.main ?? resolve(process.argv[1] || '') === fileURLToPath(import.meta.url))
   await runCli()
+
+async function syncLocal(root: string, parameters: string[]) {
+  if (process.env.QA_OPERATIONAL !== '1' || parameters.length)
+    throw new Error('Explicit operational setup required')
+  const { syncSprints } = await import('./cli/product/evidence.js')
+  return syncSprints(root)
+}
+
+function commandName(requested?: string) {
+  return requested || 'help'
+}

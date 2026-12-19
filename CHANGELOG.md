@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- As [consultas locais explícitas](docs/consulta-local.md) expõem evidências e importação de Sprints sem alterar a interpretação do pedido. Mudança compatível (MINOR).
+
 - [A importação local de Sprints e Playwright conserva revisões e tentativas](docs/adaptadores-locais.md). Mudança compatível (MINOR).
 
 - As [recomendações por evento e o simulador local](docs/eventos.md) não iniciam ações reais. Mudança compatível (MINOR).
