@@ -7,6 +7,10 @@ a `npm run knowledge`. O comando de sessão `qa knowledge` tem outro contrato.
 O fluxo continua disponível para lotes JSON preparados à mão. O piloto
 também aceita arquivos de texto revisados, sem exigir um JSON por trecho.
 
+Para estender o próprio QA Intelligence com uma nova capacidade, comece pelo
+[guia modular](modulos/README.md) e pelo [roteiro de extensão](extensao.md),
+ligados à skill [qa-desenvolver](../../skills/qa-desenvolver/SKILL.md).
+
 Antes de cadastrar fontes, confira os [limites de informação](limites-informacao.md).
 Mantenha documentos restritos fora da coleção e do índice funcional.
 

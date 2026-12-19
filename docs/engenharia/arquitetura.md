@@ -51,6 +51,16 @@ que não podem depender dos módulos nem da CLI. O núcleo só depende de contra
 e de suas próprias unidades entre as camadas da aplicação. Os contratos ficam
 independentes das outras camadas. Veja os [controles de qualidade](qualidade.md).
 
+## Extensão por módulo
+
+O [guia modular](modulos/README.md) traz o mapa dos dois ambientes, a
+correspondência entre nomes conceituais e diretórios, os limites de dependência
+e uma página por camada. Para acrescentar uma capacidade sem alterar o
+coordenador, siga o [roteiro de extensão](extensao.md). Cada área declara sua
+capacidade em `capability.json` e `npm run architecture:index` gera o índice
+comum, conferido por `npm run lint:architecture`. A decisão está no
+[ADR 0035](../arquitetura/decisoes/0035-capacidades.md).
+
 ## Evolução do código
 
 1. Localize o comando, o tipo de entrada e o artefato afetado. Valide dados de

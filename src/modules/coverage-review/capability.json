@@ -1,0 +1,11 @@
+{
+  "id": "coverage-review",
+  "version": "1.0.0",
+  "purpose": "Report coverage gaps from a ledger and verified run evidence without crediting unverified observations.",
+  "inputs": ["coverage ledger", "recorded runs of the session"],
+  "outputs": ["coverage snapshot", "ranked coverage gaps"],
+  "uses": ["modules", "context", "tools", "core", "contracts"],
+  "dependsOn": [],
+  "permissions": ["read-qa-area"],
+  "cost": "low"
+}

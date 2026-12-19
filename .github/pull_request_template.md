@@ -2,6 +2,12 @@
 
 Descreva a tarefa do usuário, o comportamento anterior e o resultado esperado.
 
+- ID do requisito:
+- Hipótese:
+- Decisão (ADR, quando houver):
+- Prova (teste ou evidência que falha antes e passa depois):
+- Impacto (versão e capacidades em `quality/capabilities.json`):
+
 ## Mudanças e impacto
 
 Liste componentes, skills e compatibilidade. Em uma linha, indique o impacto na versão (interno, correção, capacidade ou quebra), o ADR aplicável quando houver e dependências pendentes. Para uma decisão duradoura, vincule o novo registro no mesmo PR.
