@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- O [exercício de extensão](docs/engenharia/extensao.md) confere a entrada temporária e a reversão do índice sem alterar o coordenador (PATCH).
+
 - O [histórico de missões](docs/engenharia/medicao-operacional.md) compara tentativas compatíveis e custo por conclusão comprovada (MINOR).
 
 - Os [perfis](docs/perfis.md) de uso e engenharia têm fontes separadas e conservam os caminhos públicos (MINOR).

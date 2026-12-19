@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test, { type TestContext } from 'node:test'
@@ -60,8 +68,14 @@ function codes(root: string) {
 test('the checkout index matches every module-owned declaration', () => {
   const review = capabilityGate(project)
   assert.deepEqual(review.issues, [])
+  const owners = review.entries.map((entry) => entry.owner)
+  const directory = join(project, 'src/modules')
+  const declarations = readdirSync(directory, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.split(/[\\/]/).at(-1) === 'capability.json')
+    .map((file) => 'modules/' + dirname(file).replaceAll('\\', '/'))
+  assert.deepEqual(owners.toSorted(), declarations.toSorted())
   assert.deepEqual(
-    review.entries.map((entry) => entry.owner),
+    owners.filter((owner) => ['modules/coverage-review', 'modules/evidence-trace'].includes(owner)),
     ['modules/coverage-review', 'modules/evidence-trace'],
   )
 })

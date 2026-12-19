@@ -1,0 +1,9 @@
+[
+  {
+    "id": "f5e051dc93c3da1b0c3805e813490c498c16103159a65838cabe88dec449cbf2",
+    "reason": "A lista fixa rejeitava qualquer extensão legítima. O teste preserva os dois donos obrigatórios, confere todas as declarações do disco e compara o índice completo com elas. A sessão independente validou a inclusão, o adaptador e o retorno ao hash original.",
+    "replacement": "tests/contracts/capabilities.test.ts",
+    "replacementHash": "423cd8bdcd87fadf318bd70c61265b38aa748cdeaa5e657707839f9cb392b01e",
+    "reference": "#70"
+  }
+]
