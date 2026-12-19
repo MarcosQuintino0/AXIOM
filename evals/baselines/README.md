@@ -1,5 +1,7 @@
 # Referências
 
+- [Seleção de caminhos em investigação funcional](investigacao-f3.md)
+
 - [Prontidão da operação nativa](prontidao-20261219.md)
 
 - [Auditoria de evidências e missões por área](confiabilidade-20261219.md)

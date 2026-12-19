@@ -1,5 +1,7 @@
 # Hipóteses
 
+- [Seleção de caminhos em investigação funcional](EXP-0013.md)
+
 - [Prontidão da operação nativa](EXP-0012.md)
 
 - [Auditoria de evidências e missões por área](EXP-0011.md)
