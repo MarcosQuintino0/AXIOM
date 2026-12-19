@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- A [avaliação aberta de investigação](docs/engenharia/fase-3.md) separa escolha, interpretação e custo de retomada. Documentação de engenharia. Perfil de uso e versão mantidos.
+
 - A engenharia pode [conferir eventos por turno](docs/engenharia/eventos.md) sem alterar o histórico ou o pacote operacional. Versão mantida.
 
 - A engenharia pode [verificar o ambiente](docs/engenharia/prontidao.md) e suspender sondagens equivalentes antes de uma campanha. Sem alteração no pacote operacional ou na versão.

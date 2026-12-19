@@ -1,5 +1,7 @@
 # Mapa dos módulos
 
+A [avaliação de investigação](fase-3.md) mapeia o papel do operador, do kit e do juiz em cada etapa.
+
 A [conferência de eventos](eventos.md) é opcional e pertence ao observatório de engenharia.
 
 A [prontidão do cliente](prontidao.md) pertence à engenharia do observatório. Não participa da execução do produto.
