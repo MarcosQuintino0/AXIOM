@@ -2,6 +2,12 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- A [detecção demonstrada](docs/deteccao-demonstrada.md) vincula tentativas e artefatos em uso experimental (experimento interno, versão mantida).
+
+- A [prova de efeito](docs/prova-efeito.md) registra observações e lacunas em uso experimental (experimento interno, versão mantida).
+
+- A [memória opcional](docs/memoria-local.md) mantém regras restauradas pendentes até reconciliação independente (experimento interno, versão mantida).
+
 - O [exercício de extensão](docs/engenharia/extensao.md) confere a entrada temporária e a reversão do índice sem alterar o coordenador (PATCH).
 
 - O [histórico de missões](docs/engenharia/medicao-operacional.md) compara tentativas compatíveis e custo por conclusão comprovada (MINOR).
