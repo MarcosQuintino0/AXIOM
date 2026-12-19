@@ -12,6 +12,14 @@ export const usage: Readonly<Record<string, readonly [string, string]>> = {
     'modo entrada [opções ...]',
     'Decide sobre automação, gera testes, diagnostica resultados e avalia uma entrega de QA.',
   ],
+  'product-data': [
+    'SELETOR',
+    'Consulta uma fonte local habilitada pelo operador, sem escrever nem executar testes.',
+  ],
+  'product-sync': [
+    '',
+    'Importa o arquivo local de Sprints no acervo autorizado com o modo operacional ativo.',
+  ],
   product: [
     'pedido',
     'Prepara a sequência de skills, o contexto local e os recibos do produto autorizado.',

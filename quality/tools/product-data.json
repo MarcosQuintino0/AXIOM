@@ -1,0 +1,12 @@
+{
+  "id": "product-data",
+  "kind": "qa",
+  "version": 1,
+  "capabilities": ["context", "coverage", "evidence"],
+  "determinism": "stateful",
+  "resources": ["mission", "sources", "library"],
+  "effects": [],
+  "input": "Explicit local evidence selector and authorized mission",
+  "output": "One local ticket, reviewed history, attempt diagnostics, coverage or event recommendations",
+  "example": "qa product-data ticket"
+}
