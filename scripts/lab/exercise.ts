@@ -8,6 +8,7 @@ import { loadCatalog } from '../observatory/catalog.js'
 import { semanticInputIssues } from '../observatory/semantics.js'
 import { taskContract } from '../observatory/task-contract.js'
 import { checked, closed, contractFile, textValue } from '../observatory/validation.js'
+import { skillFolder } from '../skill-sources.js'
 import type { LabTarget } from './decision.js'
 
 interface Trial {
@@ -30,7 +31,7 @@ const trial = closed({
 })
 
 function materials(root: string, skill: string) {
-  const folder = join(root, 'skills', skill)
+  const folder = skillFolder(root, skill)
   return {
     instructions: readFileSync(join(folder, 'SKILL.md'), 'utf8').replaceAll('\r\n', '\n'),
     input: contractFile(join(folder, 'contracts/input.schema.json')),

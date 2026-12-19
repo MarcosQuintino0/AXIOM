@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { skillFolder } from '../../skill-sources.js'
 import { toolCatalog } from '../../tool-catalog/catalog.js'
 import { loadCatalog } from '../catalog.js'
 import type { SkillDetail } from '../types.js'
@@ -19,7 +20,7 @@ function verifyCaseDirectories(root: string, skills: SkillDetail[]) {
 
 function feature(root: string, skill: SkillDetail, example: string): FeatureSkill {
   const { name, purpose, tools, limits, missingInput, category } = skill
-  const path = join(root, 'skills', name, 'SKILL.md')
+  const path = join(skillFolder(root, name), 'SKILL.md')
   if (!readFileSync(path, 'utf8').trim()) throw new Error('Empty skill instructions: ' + path)
   return { name, purpose, example, tools, limits, missingInput, category }
 }

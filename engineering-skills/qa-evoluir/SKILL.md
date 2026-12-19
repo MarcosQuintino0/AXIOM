@@ -5,7 +5,7 @@ description: Classificar falhas de investigação e avaliar uma revisão da estr
 
 **Limites de QA.** Frontend e backend são somente leitura. Nunca crie, edite, mova ou exclua arquivos do produto, nem temporariamente, por scripts, ferramentas ou subagentes. Descreva a correção no relatório. Grave artefatos apenas no espaço de QA autorizado, separado dos fontes. Repasse estes limites a cada subagente.
 
-Durante o QA, mantenha o Git somente leitura. Nos projetos investigados, cada operação de versionamento exige autorização explícita do usuário por repositório e branch. Autorizar commit não autoriza push. Para desenvolver o próprio QA Intelligence, siga [a política do projeto](../../AGENTS.md).
+Durante o QA, mantenha o Git somente leitura. Nos projetos investigados, cada operação de versionamento exige autorização explícita do usuário por repositório e branch. Autorizar commit não autoriza push. Para desenvolver o próprio QA Intelligence, use [qa-desenvolver](../qa-desenvolver/SKILL.md).
 
 Trabalhe como avaliador após o encerramento da investigação. Preserve os registros originais. Identifique o ponto em que faltou contexto, cenário, prioridade, asserção, execução, revisão ou orçamento. Em learn indique o experimento, achado ou incidente externo, categoria, observação e evidência. Confira a sugestão genérica e descarte mudanças específicas do alvo.
 

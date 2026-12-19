@@ -1,6 +1,6 @@
 # Como alterar o QA Intelligence
 
-A [política de autorização](AGENTS.md) distingue o desenvolvimento do projeto de uma missão sobre outro sistema. Use a skill interna [qa-desenvolver](skills/qa-desenvolver/SKILL.md) para conduzir o trabalho. Em uma análise solicitada sem implementação, entregue apenas o diagnóstico.
+A [política de autorização](AGENTS.md) distingue o desenvolvimento do projeto de uma missão sobre outro sistema. Use a skill interna [qa-desenvolver](engineering-skills/qa-desenvolver/SKILL.md) para conduzir o trabalho. Em uma análise solicitada sem implementação, entregue apenas o diagnóstico.
 
 ```mermaid
 flowchart LR

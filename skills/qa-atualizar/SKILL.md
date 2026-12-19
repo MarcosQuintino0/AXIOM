@@ -9,8 +9,7 @@ description: Planejar, ensaiar, aplicar e reverter versões do tools/ oficial em
 
 Use esta skill quando a equipe solicitar adoção ou atualização de uma versão
 oficial de `tools/`, recuperação de uma promoção interrompida ou reversão.
-Para desenvolver o núcleo oficial, use
-[qa-desenvolver](../qa-desenvolver/SKILL.md).
+O pacote de uso não altera o núcleo oficial.
 
 1. Identifique a pasta exclusiva de automação autorizada, seu marcador, perfil
    e a versão exata solicitada. Separe os artefatos da atualização em uma área

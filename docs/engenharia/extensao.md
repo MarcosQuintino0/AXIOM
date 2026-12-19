@@ -1,6 +1,6 @@
 # Roteiro de extensão
 
-Use este roteiro com a skill [qa-desenvolver](../../skills/qa-desenvolver/SKILL.md)
+Use este roteiro com a skill [qa-desenvolver](../../engineering-skills/qa-desenvolver/SKILL.md)
 para acrescentar uma capacidade sem alterar o coordenador. O
 [guia modular](modulos/README.md) traz o mapa global e os limites.
 

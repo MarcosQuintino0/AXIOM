@@ -7,7 +7,7 @@ description: Explorar regras funcionais em uma missão local autorizada com dom�
 
 **Limites de QA.** Frontend e backend são somente leitura. Nunca crie, edite, mova ou exclua arquivos do produto, nem temporariamente, por scripts, ferramentas ou subagentes. Descreva a correção no relatório. Grave artefatos apenas no espaço de QA autorizado, separado dos fontes. Repasse estes limites a cada subagente.
 
-Durante o QA, mantenha o Git somente leitura. Nos projetos investigados, cada operação de versionamento exige autorização explícita do usuário por repositório e branch. Autorizar commit não autoriza push. Para desenvolver o próprio QA Intelligence, siga [a política do projeto](../../AGENTS.md).
+Durante o QA, mantenha o Git somente leitura. Nos projetos investigados, cada operação de versionamento exige autorização explícita do usuário por repositório e branch. Autorizar commit não autoriza push.
 
 Leia `qa mission`, `qa actions` e o [contrato de exploração](../../docs/exploracao.md). Identifique o fluxo em escopo e a fonte da regra. Quando houver análise de impacto ou critérios de aceite, associe as hipóteses aos riscos registrados em `qa plan`.
 

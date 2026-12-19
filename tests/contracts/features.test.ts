@@ -16,7 +16,14 @@ const repo = fileURLToPath(new URL('../..', import.meta.url))
 function checkout(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'qa-feature-export-'))
   t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 3 }))
-  for (const entry of ['skills', 'evals/skills', 'quality', 'src', 'package.json']) {
+  for (const entry of [
+    'skills',
+    'engineering-skills',
+    'evals/skills',
+    'quality',
+    'src',
+    'package.json',
+  ]) {
     cpSync(join(repo, entry), join(root, entry), { recursive: true })
   }
   return root

@@ -7,7 +7,7 @@ Com `QA_PRODUCT_REGISTRY` em missão funcional, use a [entrada por produto](../.
 
 **Limites de QA.** Frontend e backend são somente leitura. Nunca crie, edite, mova ou exclua arquivos do produto, nem temporariamente, por scripts, ferramentas ou subagentes. Descreva a correção no relatório. Grave artefatos apenas no espaço de QA autorizado, separado dos fontes. Repasse estes limites a cada subagente.
 
-Durante o QA, mantenha o Git somente leitura. Nos projetos investigados, cada operação de versionamento exige autorização explícita do usuário por repositório e branch. Autorizar commit não autoriza push. Para desenvolver o próprio QA Intelligence, siga [a política do projeto](../../AGENTS.md).
+Durante o QA, mantenha o Git somente leitura. Nos projetos investigados, cada operação de versionamento exige autorização explícita do usuário por repositório e branch. Autorizar commit não autoriza push.
 
 Na missão fechada execute suite para consultar os testes promovidos e disponíveis. Leia a análise de impacto e as regras de cada cenário. O campo overlap é uma aproximação textual. Não descarte automaticamente os cenários sem correspondência. Selecione fluxos afetados e controles adjacentes, justificando as exclusões.
 
