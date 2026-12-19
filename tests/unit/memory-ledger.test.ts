@@ -175,9 +175,54 @@ test('retention discards by class and keeps tombstones', () => {
     'old:observation',
   ])
   assert.equal(report.ledger.facts.length, 0)
-  assert.equal(report.ledger.retired.length, 1)
+  assert.deepEqual(report.tombstones, ['ended'])
+  assert.deepEqual(report.ledger.retired.map((entry) => entry.id).sort(), ['ended', 'fee-rate'])
   const kept = applyRetention(recordFact(base(), observation), '2027-01-01')
   assert.equal(kept.discarded.length, 0)
+})
+
+test('a retired latest revision becomes a tombstone and never revives the old rule', () => {
+  let ledger = renameFact(recordFact(base(), rule), 'fee-rate', 'order-fee')
+  const end = { ...rule, id: 'order-fee', revision: 3, class: 'retired', confirmation: undefined }
+  ledger = recordFact(ledger, end)
+  const report = applyRetention(ledger, '2026-12-15')
+  assert.deepEqual(report.tombstones, ['order-fee'])
+  assert.equal(report.ledger.facts.length, 0)
+  assert.deepEqual(consultMemory(memoryView(report.ledger, '2026-12-15'), 'fee'), {
+    status: 'unknown',
+  })
+  assert.throws(() => recordFact(report.ledger, { ...rule, revision: 9 }), /Retired/)
+  assert.deepEqual(applyRetention(report.ledger, '2026-12-16').tombstones, [])
+})
+
+test('retention never promotes an older revision over an expired newer one', () => {
+  const demoted = { ...rule, revision: 3, class: 'hypothesis', confirmation: undefined }
+  const later = { ...demoted, recordedOn: '2026-12-12' }
+  const flagged = { ...later, class: 'conflict' }
+  for (const [head, on] of [
+    [later, '2027-04-01'],
+    [flagged, '2028-01-01'],
+  ] as const) {
+    const report = applyRetention(recordFact(recordFact(base(), rule), head), on)
+    assert.equal(report.ledger.facts.length, 0)
+    assert.equal(consultMemory(memoryView(report.ledger, on), 'fee').status, 'unknown')
+  }
+})
+
+test('retention keeps the latest revisions, and their tie, while dropping expired history', () => {
+  const old = { ...observation, recordedOn: '2026-01-01', validFrom: '2026-01-01' }
+  const ledger = recordFact(recordFact(base(), old), rule)
+  const report = applyRetention(ledger, '2026-12-19')
+  assert.deepEqual(report.discarded, [{ id: 'fee-rate', revision: 1, class: 'observation' }])
+  assert.equal(consultMemory(memoryView(report.ledger, '2026-12-19'), 'fee').status, 'trusted')
+  const ending = { ...rule, class: 'retired', confirmation: undefined, statement: 'contested end' }
+  const tie = recordFact(ledger, ending)
+  const contested = applyRetention(tie, '2026-12-19')
+  assert.deepEqual(contested.tombstones, [])
+  assert.equal(contested.ledger.facts.filter((fact) => fact.revision === 2).length, 2)
+  const clash = recordFact(ledger, { ...rule, statement: 'contradictory revision' })
+  const [entry] = memoryView(applyRetention(clash, '2026-12-19').ledger, '2026-12-19').entries
+  assert.deepEqual(entry?.pending, ['conflicting-revision'])
 })
 
 test('memory rejects raw logs and keeps only the synthetic data recipe', () => {

@@ -194,20 +194,68 @@ function expired(fact: MemoryFact, today: string) {
   return daysBetween(anchor, today) > retentionDays[fact.class]
 }
 
-/** Outcome of a retention pass: what was discarded, by class, and the remaining ledger. */
+/** Outcome of a retention pass: discarded revisions, new tombstones and the remaining ledger. */
 export interface RetentionReport {
   ledger: MemoryLedger
   discarded: { id: string; revision: number; class: MemoryClass }[]
+  /** Canonical IDs whose latest revision was `retired` and now have a tombstone. */
+  tombstones: string[]
 }
 
-/** Discard revisions past their class retention and every revision of retired facts. */
+function groupByCanonical(ledger: MemoryLedger) {
+  const groups = new Map<string, MemoryFact[]>()
+  for (const fact of ledger.facts) {
+    const id = canonicalId(ledger, fact.id)
+    groups.set(id, [...(groups.get(id) ?? []), fact])
+  }
+  return groups
+}
+
+/** Smallest body first, so the chosen tombstone never depends on arrival order. */
+function byBody(left: MemoryFact, right: MemoryFact) {
+  const leftBody = JSON.stringify(left)
+  const rightBody = JSON.stringify(right)
+  return leftBody < rightBody ? -1 : leftBody > rightBody ? 1 : 0
+}
+
+/**
+ * Apply retention per canonical fact, never per revision, so a pass can never promote an older
+ * revision over a newer one:
+ * - a tombstoned fact loses every revision;
+ * - when every latest revision is `retired`, a tombstone is written first and the fact is dropped;
+ * - when the latest revisions all expired, the whole fact is dropped;
+ * - otherwise the latest revisions stay, together (a tie keeps its conflict), and only older
+ *   revisions that expired or are `retired` are discarded.
+ */
 export function applyRetention(ledger: MemoryLedger, today: string): RetentionReport {
   const date = day(today)
   const retired = new Set(ledger.retired.map((entry) => canonicalId(ledger, entry.id)))
-  const discard = (fact: MemoryFact) =>
-    retired.has(canonicalId(ledger, fact.id)) || fact.class === 'retired' || expired(fact, date)
+  const drop = new Set<MemoryFact>()
+  const tombstones: MemoryLedger['retired'] = []
+  for (const [id, revisions] of groupByCanonical(ledger)) {
+    const top = Math.max(...revisions.map((fact) => fact.revision))
+    const heads = revisions.filter((fact) => fact.revision === top)
+    const ended = heads.every((fact) => fact.class === 'retired')
+    if (ended && !retired.has(id)) {
+      const [head] = [...heads].sort(byBody)
+      check(head, 'Unknown memory fact')
+      tombstones.push({ id, on: head.recordedOn, reason: head.statement })
+    }
+    const gone = retired.has(id) || ended || heads.every((fact) => expired(fact, date))
+    for (const fact of revisions) {
+      const older = fact.revision < top
+      if (gone || (older && (fact.class === 'retired' || expired(fact, date)))) drop.add(fact)
+    }
+  }
+  const closed = new Set(tombstones.map((entry) => entry.id))
   const discarded = ledger.facts
-    .filter(discard)
+    .filter((fact) => drop.has(fact))
     .map((fact) => ({ id: fact.id, revision: fact.revision, class: fact.class }))
-  return { ledger: { ...ledger, facts: ledger.facts.filter((fact) => !discard(fact)) }, discarded }
+  const next: MemoryLedger = {
+    ...ledger,
+    facts: ledger.facts.filter((fact) => !drop.has(fact)),
+    retired: [...ledger.retired, ...tombstones],
+    quarantine: ledger.quarantine.filter((entry) => !closed.has(canonicalId(ledger, entry.id))),
+  }
+  return { ledger: next, discarded, tombstones: [...closed] }
 }

@@ -57,7 +57,14 @@ Coincidir só a data ou a fonte nunca basta. Uma `rule` com confirmação incomp
 | `conflict` | 365 dias após o registro |
 | `retired` e fatos retirados | Descarte imediato. A lápide permanece |
 
-`applyRetention` devolve o novo registro e a lista descartada por classe. O texto aceito tem até 500 caracteres e uma única linha. Logs brutos, pilhas e linhas com horário são recusados. Guarde o arquivo bruto como evidência e cite o resumo. Fatos de execução exigem a receita da massa sintética: gerador, semente, campos e proveniência. Os dados gerados não entram na memória.
+A retenção age sobre o fato canônico, com os apelidos resolvidos, e nunca sobre uma revisão isolada. Assim, um descarte nunca faz uma revisão antiga voltar a valer:
+
+- um fato com lápide perde todas as revisões;
+- se todas as revisões mais recentes são `retired`, `applyRetention` grava a lápide com a data e o texto dessa revisão, tira o fato da quarentena e descarta o fato inteiro;
+- se todas as revisões mais recentes venceram, o fato inteiro é descartado, mesmo que uma revisão anterior ainda estivesse no prazo;
+- nos outros casos, as revisões mais recentes ficam juntas, e só as anteriores vencidas ou `retired` saem. Um empate entre corpos diferentes continua em conflito, mesmo que um deles seja `retired`, e nenhuma lápide é gravada.
+
+`applyRetention` devolve o novo registro, a lista descartada por classe e as lápides novas em `tombstones`. O texto aceito tem até 500 caracteres e uma única linha. Logs brutos, pilhas e linhas com horário são recusados. Guarde o arquivo bruto como evidência e cite o resumo. Fatos de execução exigem a receita da massa sintética: gerador, semente, campos e proveniência. Os dados gerados não entram na memória.
 
 ## Renomear e retirar
 
