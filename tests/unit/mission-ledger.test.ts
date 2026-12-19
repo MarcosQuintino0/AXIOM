@@ -556,3 +556,13 @@ test('preparation cannot supply a missing operator stage', () => {
   ])
   assert.ok(output.uncertain.includes('earlier-stage-unobserved'))
 })
+
+test('stage owners cannot exchange operator and judge measurements', () => {
+  for (const entry of [
+    record({ stages: [step('judge-decision')] }),
+    judge({ stages: [step('execution')] }),
+    record({ role: 'preparation', stages: [step('judge-material')] }),
+  ]) {
+    assert.throws(() => parseRecord(entry), /Stage outside role/)
+  }
+})

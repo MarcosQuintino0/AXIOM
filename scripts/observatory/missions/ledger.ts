@@ -76,6 +76,8 @@ export function parseRecord(value: unknown): MissionRecord {
   const order = entry.stages.map((item) => stages.indexOf(item.stage))
   if (order.some((position, index) => index > 0 && position <= (order[index - 1] ?? -1)))
     throw new Error('Stages must be unique and in canonical order for ' + entry.mission)
+  if (order.some((index) => (entry.role === 'judge') !== index >= stages.indexOf('judge-material')))
+    throw new Error('Stage outside role: ' + entry.role)
   return entry
 }
 
