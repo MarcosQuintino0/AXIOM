@@ -142,6 +142,56 @@ export interface ComponentPoint {
   denominator: number
 }
 
+/** Change of one mission against the compared version. Absent data is never a gain or a loss. */
+export type MissionChange = 'gain' | 'loss' | 'unchanged' | 'not-compared'
+
+/** Operator measurements of one attempt. Null means at least one counter was not measured. */
+export interface AttemptCost {
+  attempt: number
+  verdicts: string[]
+  tokens: number | null
+  durationMs: number | null
+}
+
+/**
+ * Observable outcome of one mission inside one version, for the area view. Expected and
+ * observed come from the first divergent stage: its objective, action, failures and proof.
+ * A failure is critical when its text starts with `critical`.
+ */
+export interface MissionDetail {
+  mission: string
+  family: string
+  configuration: string
+  product: string
+  delivery: string
+  client: string
+  skill: string
+  sha: string
+  arm: string
+  effort: { requested: string; observed: string }
+  decision: 'proven' | 'not-proven' | 'abandoned' | 'unknown'
+  divergence: Stage | null
+  expected: string | null
+  action: string | null
+  observed: string[]
+  proof: string | null
+  failures: string[]
+  critical: string[]
+  attempts: AttemptCost[]
+  change: MissionChange
+}
+
+/**
+ * How a version was compared. `adjacent` keeps the default chronological order. A requested
+ * reference arm that is absent or ambiguous in the series blocks the comparison.
+ */
+export interface Comparison {
+  mode: 'adjacent' | 'reference'
+  reference: string | null
+  baseline: string | null
+  status: 'compared' | 'baseline' | 'first' | 'absent' | 'ambiguous'
+}
+
 export interface VersionReport {
   version: string
   arm: string
@@ -153,6 +203,8 @@ export interface VersionReport {
   regressions: string[]
   gains: string[]
   action: string
+  comparison?: Comparison
+  details?: MissionDetail[]
 }
 
 export interface SeriesReport {
@@ -168,4 +220,5 @@ export interface MissionReport {
   series: SeriesReport[]
   legacy: LegacySummary[]
   incompatible: { file: string; schema: string }[]
+  reference?: string
 }

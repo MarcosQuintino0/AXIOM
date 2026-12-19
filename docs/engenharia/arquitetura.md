@@ -83,3 +83,5 @@ O cliente interpreta o pedido. A skill orienta a divisão das entregas. O comand
 
 - [Decisões da Fase 2.1 por requisito](fase-2-1.md)
 - [Decisões da Fase 2.2 por requisito](fase-2-2.md)
+- [Avaliadores independentes por área](avaliadores.md)
+- [Matriz de alcance da Fase 2.3](fase-2-3.md)

@@ -54,3 +54,9 @@ O histórico compara por data. Na mesma data, a referência (reference ou A) vem
 A decisão do importador histórico usa os critérios do EXP-0008. Aplique-a somente a esse protocolo. Um contador de tokens ou duração do operador sem valor numérico suspende a comparação econômica, inclusive se for marcado como não aplicável. Informe zero apenas quando medido.
 
 Somente o juiz registra material e decisão do juiz. O operador e a preparação usam as cinco etapas anteriores. A preparação não substitui o registro do operador. Compare custos somente depois de conferir se as listas de missões coincidem. Uma missão ausente cria outra série.
+
+## Comparar com uma referência fixa
+
+Para uma campanha com B como base, use `npm run measure -- missions report B` e `npm run measure -- missions dashboard B`. Uma referência ausente ou ambígua suspende essa comparação e o painel informa a limitação. Sem argumento vale a comparação adjacente. Uma regeneração sem argumento volta ao modo adjacente. O esforço observado também separa séries. Confira o braço indicado antes de interpretar as mudanças.
+
+A visão por família expõe objetivo, ação, identificador da prova, primeira divergência, custos e decisões por tentativa. Em caso de sucesso mostra a última etapa do operador com prova referenciada. Os dados fornecidos continuam sob responsabilidade do experimento. Siga o [guia de avaliadores](avaliadores.md) para conhecer o lote e as verificações externas.

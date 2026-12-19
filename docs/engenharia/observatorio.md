@@ -167,3 +167,5 @@ atualizar o painel. Não copie respostas nem materiais reservados para o histór
   acrescenta uma quarta rodada sintética em outra data e verifica se todas
   as curvas preservam os pontos intermediários. O painel publicado contém
   apenas as medições documentadas.
+
+Para auditar o resultado anterior à medição e comparar por área, siga o [guia de avaliadores](avaliadores.md).

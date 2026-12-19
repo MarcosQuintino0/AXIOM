@@ -1,5 +1,7 @@
 # Resultados
 
+- [Auditoria de evidências e missões por área](confiabilidade-20261219.md)
+
 - [Releitura em dois laboratórios](coordenacao-20261219.md)
 
 - [Interpretação e prova em dois sistemas locais](operacao-20261219.md)

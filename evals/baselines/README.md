@@ -1,5 +1,7 @@
 # Referências
 
+- [Auditoria de evidências e missões por área](confiabilidade-20261219.md)
+
 - [Referência instalada para coordenação](coordenacao-20261219.md)
 
 - [Entrada e prova na Fase 2.1](operacao-20261219.md)
