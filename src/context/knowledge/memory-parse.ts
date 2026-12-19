@@ -16,12 +16,23 @@ import {
 } from './memory-types.js'
 import { day, identifier, object, text, versionLabel } from './validation.js'
 
-const rawLog = /^\s*at\s|\b(TRACE|DEBUG|INFO|WARN|ERROR|FATAL)\b[\]:]|\d{2}:\d{2}:\d{2}[.,]\d{3}/
+/** Stack frames, log levels, clock times (HH:MM:SS) and ISO date-times mark raw log lines. */
+const rawLog =
+  /^\s*at\s|\b(TRACE|DEBUG|INFO|WARN|ERROR|FATAL)\b[\]:]|\b\d{1,2}:\d{2}:\d{2}\b|\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/
 const digestPattern = /^[a-f0-9]{64}$/
 
 function id(value: unknown, label: string): string {
   check(identifier(value), `Invalid memory ${label}`)
   return value
+}
+
+/**
+ * A delivery uses the Knowledge version label format (for example `2026.12 RC`), so a check
+ * derived from a Knowledge view binds to the same delivery the fact names.
+ */
+function delivery(value: unknown): string {
+  check(typeof value === 'string' && value.length > 0, 'Invalid memory delivery')
+  return versionLabel(value)
 }
 
 function oneOf<T extends string>(value: unknown, options: readonly T[], label: string): T {
@@ -103,7 +114,7 @@ function parseSubject(value: unknown): CheckSubject {
   check(components.length > 0, 'A memory check must name the verified components')
   return {
     product: parseProduct(raw.product),
-    delivery: id(raw.delivery, 'delivery'),
+    delivery: delivery(raw.delivery),
     components,
     claim: parseClaim(raw.claim),
   }
@@ -139,7 +150,7 @@ export function parseFact(value: unknown): MemoryFact {
     class: oneOf(raw.class, memoryClasses, 'class'),
     product: parseProduct(raw.product),
     component: parseComponent(raw.component),
-    delivery: id(raw.delivery, 'delivery'),
+    delivery: delivery(raw.delivery),
     source: parseSource(raw.source),
     revision: raw.revision,
     statement: statement(raw.statement),

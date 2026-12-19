@@ -56,8 +56,52 @@ function requireBinding(fact: MemoryFact, confirmation: MemoryCheck, message: st
   check(gaps.length === 0, `${message} (${gaps.join(', ')})`)
 }
 
-function sameRevision(left: MemoryFact, right: MemoryFact) {
-  return JSON.stringify(left) === JSON.stringify(right)
+/** Canonical body of a revision: the same revision reached through an alias compares equal. */
+export function revisionBody(ledger: MemoryLedger, fact: MemoryFact): string {
+  return JSON.stringify({ ...fact, id: canonicalId(ledger, fact.id) })
+}
+
+function sameRevision(ledger: MemoryLedger, left: MemoryFact, right: MemoryFact) {
+  return revisionBody(ledger, left) === revisionBody(ledger, right)
+}
+
+function groupByCanonical(ledger: MemoryLedger) {
+  const groups = new Map<string, MemoryFact[]>()
+  for (const fact of ledger.facts) {
+    const id = canonicalId(ledger, fact.id)
+    groups.set(id, [...(groups.get(id) ?? []), fact])
+  }
+  return groups
+}
+
+function latestOf(revisions: MemoryFact[]) {
+  const top = Math.max(...revisions.map((fact) => fact.revision))
+  return { top, heads: revisions.filter((fact) => fact.revision === top) }
+}
+
+/** Smallest body first, so the chosen tombstone never depends on arrival order. */
+function byBody(left: MemoryFact, right: MemoryFact) {
+  const leftBody = JSON.stringify(left)
+  const rightBody = JSON.stringify(right)
+  return leftBody < rightBody ? -1 : leftBody > rightBody ? 1 : 0
+}
+
+/**
+ * Tombstones implied by the facts themselves: every canonical fact whose latest revisions are all
+ * `retired` and that has no tombstone yet. Retention and restore both use it, so a retirement
+ * recorded as a revision is final even before any retention pass.
+ */
+export function impliedTombstones(ledger: MemoryLedger): MemoryLedger['retired'] {
+  const retired = new Set(ledger.retired.map((entry) => canonicalId(ledger, entry.id)))
+  const tombstones: MemoryLedger['retired'] = []
+  for (const [id, revisions] of groupByCanonical(ledger)) {
+    const { heads } = latestOf(revisions)
+    if (retired.has(id) || !heads.every((fact) => fact.class === 'retired')) continue
+    const [head] = [...heads].sort(byBody)
+    check(head, 'Unknown memory fact')
+    tombstones.push({ id, on: head.recordedOn, reason: head.statement })
+  }
+  return tombstones
 }
 
 function checkAdmission(ledger: MemoryLedger, fact: MemoryFact) {
@@ -65,10 +109,20 @@ function checkAdmission(ledger: MemoryLedger, fact: MemoryFact) {
     productKey(fact.product) === productKey(ledger.product),
     'Memory fact belongs to another product',
   )
+  const target = canonicalId(ledger, fact.id)
   check(
-    !ledger.retired.some((entry) => canonicalId(ledger, entry.id) === canonicalId(ledger, fact.id)),
+    !ledger.retired.some((entry) => canonicalId(ledger, entry.id) === target),
     'Retired memory cannot be recorded again',
   )
+  const revisions = ledger.facts.filter((known) => canonicalId(ledger, known.id) === target)
+  if (revisions.length) {
+    // A newer revision after a retired head would revive the fact without a tombstone.
+    const { top, heads } = latestOf(revisions)
+    check(
+      fact.revision <= top || !heads.every((known) => known.class === 'retired'),
+      'Retired memory cannot be recorded again',
+    )
+  }
   if (fact.class === 'rule') {
     check(fact.confirmation, 'A rule requires an independent confirmation')
     requireBinding(
@@ -95,8 +149,7 @@ export function recordFact(ledger: MemoryLedger, input: unknown): MemoryLedger {
   const fact = parseFact(input)
   checkAdmission(ledger, fact)
   const duplicate = ledger.facts.some(
-    (known) =>
-      known.id === fact.id && known.revision === fact.revision && sameRevision(known, fact),
+    (known) => known.revision === fact.revision && sameRevision(ledger, known, fact),
   )
   return duplicate ? ledger : { ...ledger, facts: [...ledger.facts, fact] }
 }
@@ -153,8 +206,11 @@ export function reconcileFact(
     undefined,
   )
   check(latest, 'Unknown memory fact')
+  check(latest.class !== 'retired', 'Retired memory cannot be recorded again')
   check(
-    revisions.every((fact) => fact.revision !== latest.revision || sameRevision(fact, latest)),
+    revisions.every(
+      (fact) => fact.revision !== latest.revision || sameRevision(ledger, fact, latest),
+    ),
     'Contested memory revision',
   )
   const parsed = parseCheck(confirmation)
@@ -202,22 +258,6 @@ export interface RetentionReport {
   tombstones: string[]
 }
 
-function groupByCanonical(ledger: MemoryLedger) {
-  const groups = new Map<string, MemoryFact[]>()
-  for (const fact of ledger.facts) {
-    const id = canonicalId(ledger, fact.id)
-    groups.set(id, [...(groups.get(id) ?? []), fact])
-  }
-  return groups
-}
-
-/** Smallest body first, so the chosen tombstone never depends on arrival order. */
-function byBody(left: MemoryFact, right: MemoryFact) {
-  const leftBody = JSON.stringify(left)
-  const rightBody = JSON.stringify(right)
-  return leftBody < rightBody ? -1 : leftBody > rightBody ? 1 : 0
-}
-
 /**
  * Apply retention per canonical fact, never per revision, so a pass can never promote an older
  * revision over a newer one:
@@ -226,36 +266,33 @@ function byBody(left: MemoryFact, right: MemoryFact) {
  * - when the latest revisions all expired, the whole fact is dropped;
  * - otherwise the latest revisions stay, together (a tie keeps its conflict), and only older
  *   revisions that expired or are `retired` are discarded.
+ * A quarantine entry whose fact no longer has any revision is removed with it.
  */
 export function applyRetention(ledger: MemoryLedger, today: string): RetentionReport {
   const date = day(today)
-  const retired = new Set(ledger.retired.map((entry) => canonicalId(ledger, entry.id)))
+  const tombstones = impliedTombstones(ledger)
+  const retired = new Set(
+    [...ledger.retired, ...tombstones].map((entry) => canonicalId(ledger, entry.id)),
+  )
   const drop = new Set<MemoryFact>()
-  const tombstones: MemoryLedger['retired'] = []
   for (const [id, revisions] of groupByCanonical(ledger)) {
-    const top = Math.max(...revisions.map((fact) => fact.revision))
-    const heads = revisions.filter((fact) => fact.revision === top)
-    const ended = heads.every((fact) => fact.class === 'retired')
-    if (ended && !retired.has(id)) {
-      const [head] = [...heads].sort(byBody)
-      check(head, 'Unknown memory fact')
-      tombstones.push({ id, on: head.recordedOn, reason: head.statement })
-    }
-    const gone = retired.has(id) || ended || heads.every((fact) => expired(fact, date))
+    const { top, heads } = latestOf(revisions)
+    const gone = retired.has(id) || heads.every((fact) => expired(fact, date))
     for (const fact of revisions) {
       const older = fact.revision < top
       if (gone || (older && (fact.class === 'retired' || expired(fact, date)))) drop.add(fact)
     }
   }
-  const closed = new Set(tombstones.map((entry) => entry.id))
   const discarded = ledger.facts
     .filter((fact) => drop.has(fact))
     .map((fact) => ({ id: fact.id, revision: fact.revision, class: fact.class }))
+  const facts = ledger.facts.filter((fact) => !drop.has(fact))
+  const alive = new Set(facts.map((fact) => canonicalId(ledger, fact.id)))
   const next: MemoryLedger = {
     ...ledger,
-    facts: ledger.facts.filter((fact) => !drop.has(fact)),
+    facts,
     retired: [...ledger.retired, ...tombstones],
-    quarantine: ledger.quarantine.filter((entry) => !closed.has(canonicalId(ledger, entry.id))),
+    quarantine: ledger.quarantine.filter((entry) => alive.has(canonicalId(ledger, entry.id))),
   }
-  return { ledger: next, discarded, tombstones: [...closed] }
+  return { ledger: next, discarded, tombstones: tombstones.map((entry) => entry.id) }
 }

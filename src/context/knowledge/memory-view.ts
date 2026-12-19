@@ -1,6 +1,6 @@
 import { requireThat as check } from '../../core/shared/assertions.js'
 import { isIndependent } from './memory-binding.js'
-import { canonicalId } from './memory-ledger.js'
+import { canonicalId, revisionBody } from './memory-ledger.js'
 import { parseCheck } from './memory-parse.js'
 import type {
   ComponentVersion,
@@ -18,22 +18,24 @@ import { day } from './validation.js'
 /** A confirmation older than this many days no longer supports a rule. */
 const confirmationMaxAgeDays = 180
 
-function latestRevisions(ledger: MemoryLedger) {
+/** Latest revisions known on `date`: later revisions are ignored, not allowed to hide older ones. */
+function latestRevisions(ledger: MemoryLedger, date: string) {
   const groups = new Map<string, MemoryFact[]>()
   for (const fact of ledger.facts) {
+    if (fact.recordedOn > date) continue
     const id = canonicalId(ledger, fact.id)
     groups.set(id, [...(groups.get(id) ?? []), fact])
   }
   return [...groups].map(([id, revisions]) => {
-    // Ties pick the smallest body so the result never depends on arrival order.
+    // Ties pick the smallest canonical body so the result never depends on arrival order.
+    const body = (fact: MemoryFact) => revisionBody(ledger, fact)
     const fact = revisions.reduce((best, next) =>
-      next.revision > best.revision ||
-      (next.revision === best.revision && JSON.stringify(next) < JSON.stringify(best))
+      next.revision > best.revision || (next.revision === best.revision && body(next) < body(best))
         ? next
         : best,
     )
     const heads = revisions.filter((next) => next.revision === fact.revision)
-    return { id, fact, repeated: new Set(heads.map((head) => JSON.stringify(head))).size }
+    return { id, fact, repeated: new Set(heads.map(body)).size }
   })
 }
 
@@ -90,10 +92,8 @@ function divergentClaims(entries: MemoryEntry[]) {
 export function memoryView(ledger: MemoryLedger, asOf: string): MemoryView {
   const date = day(asOf)
   const retired = new Set(ledger.retired.map((entry) => canonicalId(ledger, entry.id)))
-  const entries: MemoryEntry[] = latestRevisions(ledger)
-    .filter(
-      ({ id, fact }) => !retired.has(id) && fact.class !== 'retired' && fact.recordedOn <= date,
-    )
+  const entries: MemoryEntry[] = latestRevisions(ledger, date)
+    .filter(({ id, fact }) => !retired.has(id) && fact.class !== 'retired')
     .map(({ id, fact, repeated }) => {
       const pending = pendingReasons(ledger, fact, date)
       if (repeated > 1) pending.push('conflicting-revision')

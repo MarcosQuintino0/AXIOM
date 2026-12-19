@@ -22,7 +22,9 @@ Cada revisão de fato liga o produto (`organization`, `scope`, `product`), o com
 - Uma regra só é confiável dentro da validade e com confirmação de até 180 dias.
 - Os componentes devem estar nas versões atuais. Ao mudar só a API, apenas as provas que dependem dela ficam pendentes.
 - Ela não pode estar em quarentena nem em conflito.
-- Revisões fora de ordem dão o mesmo resultado. Reenviar a mesma revisão não altera nada. Um corpo diferente sob o mesmo número fica registrado como `conflicting-revision`.
+- Revisões fora de ordem dão o mesmo resultado. Reenviar a mesma revisão não altera nada, mesmo pelo nome antigo ou pelo novo de um fato renomeado. Um corpo diferente sob o mesmo número fica registrado como `conflicting-revision`.
+- A visão de uma data passada usa a revisão mais recente registrada até aquela data. Uma revisão posterior não esconde a anterior.
+- A entrega (`delivery`) segue o formato de versão do Knowledge e aceita espaços, como `2026.12 RC`.
 - Valores diferentes para a mesma chave geram `conflicts`. A memória então não orienta o caso.
 - `consultMemory` devolve `trusted`, `pending` com os motivos ou `unknown`. Sem memória, o caso aberto é investigado do zero. Uma regra obsoleta aparece como `pending` e nunca como valor esperado.
 
@@ -60,11 +62,11 @@ Coincidir só a data ou a fonte nunca basta. Uma `rule` com confirmação incomp
 A retenção age sobre o fato canônico, com os apelidos resolvidos, e nunca sobre uma revisão isolada. Assim, um descarte nunca faz uma revisão antiga voltar a valer:
 
 - um fato com lápide perde todas as revisões;
-- se todas as revisões mais recentes são `retired`, `applyRetention` grava a lápide com a data e o texto dessa revisão, tira o fato da quarentena e descarta o fato inteiro;
+- se todas as revisões mais recentes são `retired`, o fato já está encerrado antes da retenção: não aceita revisão mais nova nem `reconcileFact`. `applyRetention` grava a lápide com a data e o texto dessa revisão, tira o fato da quarentena e descarta o fato inteiro;
 - se todas as revisões mais recentes venceram, o fato inteiro é descartado, mesmo que uma revisão anterior ainda estivesse no prazo;
 - nos outros casos, as revisões mais recentes ficam juntas, e só as anteriores vencidas ou `retired` saem. Um empate entre corpos diferentes continua em conflito, mesmo que um deles seja `retired`, e nenhuma lápide é gravada.
 
-`applyRetention` devolve o novo registro, a lista descartada por classe e as lápides novas em `tombstones`. O texto aceito tem até 500 caracteres e uma única linha. Logs brutos, pilhas e linhas com horário são recusados. Guarde o arquivo bruto como evidência e cite o resumo. Fatos de execução exigem a receita da massa sintética: gerador, semente, campos e proveniência. Os dados gerados não entram na memória.
+Quando um fato inteiro é descartado, a entrada dele na quarentena sai junto. `applyRetention` devolve o novo registro, a lista descartada por classe e as lápides novas em `tombstones`. O texto aceito tem até 500 caracteres e uma única linha. São recusados níveis de log (`ERROR:`), pilhas (`at ...`), horários completos (`HH:MM:SS`) e data com hora no formato ISO (`2026-12-10T14:03`). Um horário sem segundos, como `14:03`, não é detectado. Guarde o arquivo bruto como evidência e cite o resumo. Fatos de execução exigem a receita da massa sintética: gerador, semente, campos e proveniência. Os dados gerados não entram na memória.
 
 ## Renomear e retirar
 
@@ -72,9 +74,11 @@ A retenção age sobre o fato canônico, com os apelidos resolvidos, e nunca sob
 
 ## Backup e restauração
 
-`writeBackup` grava um backup completo e selado. `restoreToSandbox` restaura em uma pasta separada e vazia, sem alterar a memória viva. Na restauração:
+`writeBackup` grava um backup completo no formato `qa-memory-backup/2`. O selo cobre o formato, a data do backup (`takenOn`) e o conteúdo. Alterar a data também torna o backup danificado. Backups no formato 1 são recusados. O selo é um resumo sem chave: detecta corrupção, não adulteração deliberada.
 
-1. retiradas e apelidos posteriores ao backup prevalecem, e os fatos retirados não voltam;
+`restoreToSandbox` restaura sem alterar a memória viva. A pasta de destino precisa ser nova ou vazia e não pode estar dentro da pasta viva nem contê-la. No Windows, a comparação ignora maiúsculas. Na restauração:
+
+1. retiradas e apelidos posteriores ao backup prevalecem, e os fatos retirados não voltam. Conta como retirada a lápide gravada por `retireFact` ou pela retenção e também todo fato cujas revisões mais recentes sejam `retired`, no backup ou na memória viva, mesmo sem retenção. Para o mesmo ID, o apelido da memória viva vence o do backup. Apelidos que formem ciclo fazem a restauração falhar;
 2. as versões atuais dos componentes vêm da memória viva;
 3. todo fato restaurado entra em quarentena (`restored`) e não orienta casos.
 
@@ -103,12 +107,13 @@ const trusted = reconcileFact(restored, 'fee-rate', {
 })
 ```
 
-Os testes `tests/unit/memory-ledger.test.ts` e `tests/integration/memory-backup.test.ts` cobrem o comportamento com e sem memória, os produtos homônimos, as revisões repetidas, as fontes divergentes e o backup real.
+Os testes `tests/unit/memory-ledger.test.ts` e `tests/integration/memory-backup.test.ts` cobrem o comportamento com e sem memória, os produtos homônimos, as revisões repetidas, as fontes divergentes e o backup real. Os testes de integração cobrem também a data selada, a retirada sem retenção, a entrega com espaço, a visão em data passada, os apelidos e o destino da restauração.
 
 ## Limites
 
 - O escopo e as versões dos componentes de uma confirmação vinda do Knowledge são declarados, não comprovados pela visão. Eles precisam coincidir com o fato, mas a ferramenta não confere se a fonte testou de fato aquela versão.
-- A chave da afirmação na memória aceita só identificadores. Um item do Knowledge com chave fora desse formato é recusado.
+- A chave da afirmação na memória aceita só identificadores. Um item do Knowledge com chave fora desse formato é recusado. A entrega aceita o mesmo formato da versão do Knowledge.
+- O selo do backup não usa chave. Quem pode escrever o arquivo pode recalcular o selo.
 - A data da verificação é informada por quem chama. Não há relógio confiável nem assinatura da fonte.
 
 ## Reversão
