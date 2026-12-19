@@ -1,5 +1,7 @@
 # Hipóteses
 
+- [Coordenação leve e releitura](EXP-0010.md)
+
 - [Interpretação, validação e prova](EXP-0009.md)
 
 - [Pedidos compostos e decisões com prova](EXP-0008.md)

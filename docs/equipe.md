@@ -71,3 +71,9 @@ A central é um comando do operador. O parâmetro root aponta para a pasta pai d
 Use o [guia do laboratório](laboratorio.md) para preparar sessões independentes. A triagem descrita aqui avalia uma proposta de mudança. Para interpretar a descoberta de defeitos em vários sistemas, consulte os [critérios de excelência](criterios-excelencia.md).
 
 Ao encerrar, entregue o resumo da investigação, as limitações e as provas permitidas. Mantenha exemplos privados no ambiente autorizado.
+
+## Como conferir o resultado de qa-coordenar
+
+Ao usar [qa-coordenar](../skills/qa-coordenar/SKILL.md), anote cada entrega, a fonte autorizada e a pendência. Se pedirem análise, regressão e cobertura, responda aos três pontos. A recomendação de teste não libera uma suíte. Na [consulta local](consulta-local.md), confira produto e entrega antes de usar histórico. Falha da ferramenta deixa a prova pendente. Só pergunte ao QA quando faltar uma decisão dele.
+
+Na retomada, confira a identidade da tentativa e o recibo antes de qualquer efeito. Se a ação puder ter ocorrido sem recibo, suspenda a repetição até reconciliar. Se a prova sumir, preserve o achado e retire o crédito de detecção. Confira a [classificação atual](deteccao-demonstrada.md) mesmo quando o resumo do cliente disser algo diferente. O ensaio com releitura adicional ficou fora do fluxo instalado.
