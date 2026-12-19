@@ -6,31 +6,31 @@ Consulte a [referência](../../evals/baselines/investigacao-f3.md), o [protocolo
 
 O perfil de uso mantém qa-investigar e os comandos de planejamento e execução. O QA autoriza a missão. O operador escolhe. O kit limita ações, identifica a entrega e confirma efeitos. A engenharia verifica a [prontidão](prontidao.md), preserva recibos e concilia [eventos](eventos.md). O avaliador separado confronta a leitura com a regra e revisa o texto. Nunca atribua consumo do turno a cada chamada interna.
 
-O laboratório aberto, as simulações, o controle de fila e a análise por pares ficam fora do pacote de uso. Sem novos serviços ou dependências. Para repetir a conferência do contrato, execute npm ci e node --import tsx --test tests/unit/mission-events.test.ts em uma cópia de engenharia. Para reconstruir um caso sintético, prepare dois registros, faça uma transição permitida no primeiro e releia ambos no prazo. Só o alvo deve mudar. Repita com o efeito ausente, depois restaure o controle. Compare alertas com o estado lido, sem inferir causa.
+O laboratório aberto, as simulações, o controle de fila e a análise por pares ficam fora do pacote de uso. Sem novos serviços ou dependências. Para repetir a conferência do contrato, execute npm ci e node --import tsx --test tests/unit/mission-events.test.ts em uma cópia de engenharia. Para reconstruir um caso sintético, prepare dois pedidos reservados, autorize somente o despacho do primeiro, execute esse despacho e releia ambos no prazo. Só o alvo deve mudar. Repita com o efeito ausente, depois restaure o controle. Compare alertas com o estado lido, sem inferir causa.
 
 ## Adoção e reversão
 
 Mantenha o perfil de uso atual. Reconfira o manifesto antes de instalar em cópia separada e restaure a cópia anterior se o conteúdo mudar. Desligue a coleta omitindo o envelope opcional. Preserve o histórico original. As políticas ficaram no laboratório. Não misture produtos, não confirme uma regra a partir da resposta do operador e não consulte memória incompatível com a missão. Uma reserva nova exige autorização, avaliador independente, saldo e finalista. Não ampliar a campanha automaticamente.
 
-| ID | Entrega | Decisão |
-| --- | --- | --- |
-| 01 | Congelar a referência B | B mantida |
-| 02 | Estabilizar o ambiente | B mantida |
-| 03 | Instrumentar a missão | Engenharia integrada |
-| 04 | Qualificar o uso nativo | Padrão B |
-| 05 | Laboratório de decisões | Padrão B |
-| 06 | Separar escolha e interpretação | Rejeitada para adoção |
-| 07 | Investigação adaptativa | P2 rejeitada para adoção |
-| 08 | Ampliar os caminhos de teste | B mantida |
-| 09 | Comparar B e P em missões completas | P2 rejeitada para adoção |
-| 10 | Diagnosticar contexto e chamadas | Padrão B |
-| 11 | Testar resposta incremental | Incremental desligada |
-| 12 | Conhecimento vivo | Consulta sob demanda, sem promoção |
-| 13 | Especialistas sob demanda | Especialista desligado |
-| 14 | Fechar a jornada entre áreas | B mantida |
-| 15 | Congelar uma única finalista | B mantida |
-| 16 | Avaliar transferência | Pendente |
-| 17 | Documentar, integrar e entregar | Engenharia, versão mantida |
+| ID | Entrega | Decisão | Validação |
+| --- | --- | --- | --- |
+| 01 | Congelar a referência B | B mantida | [129 arquivos](../../evals/results/investigacao-f3.md) |
+| 02 | Estabilizar o ambiente | B mantida | [Guarda e sonda](../../evals/results/investigacao-f3.md) |
+| 03 | Instrumentar a missão | Engenharia integrada | [Testes de eventos](../../evals/results/investigacao-f3.md) |
+| 04 | Qualificar o uso nativo | Padrão B | [4 sessões](../../evals/results/investigacao-f3.md) |
+| 05 | Laboratório de decisões | Padrão B | [Restauração](../../evals/results/investigacao-f3.md) |
+| 06 | Separar escolha e interpretação | Rejeitada para adoção | [48 sessões](../../evals/results/investigacao-f3.md) |
+| 07 | Investigação adaptativa | P2 rejeitada para adoção | [Troca de família](../../evals/results/investigacao-f3.md) |
+| 08 | Ampliar os caminhos de teste | B mantida | [Reprodução](../../evals/results/investigacao-f3.md) |
+| 09 | Comparar B e P em missões completas | P2 rejeitada para adoção | [24 pares](../../evals/results/investigacao-f3.md) |
+| 10 | Diagnosticar contexto e chamadas | Padrão B | [16 consultas](../../evals/results/investigacao-f3.md) |
+| 11 | Testar resposta incremental | Incremental desligada | [12 pares](../../evals/results/investigacao-f3.md) |
+| 12 | Conhecimento vivo | Consulta sob demanda, sem promoção | [36 sessões](../../evals/results/investigacao-f3.md) |
+| 13 | Especialistas sob demanda | Especialista desligado | [24 sessões](../../evals/results/investigacao-f3.md) |
+| 14 | Fechar a jornada entre áreas | B mantida | [Contraste de asserção](../../evals/results/investigacao-f3.md) |
+| 15 | Congelar uma única finalista | B mantida | [Sem elegível](../../evals/results/investigacao-f3.md) |
+| 16 | Avaliar transferência | Pendente | [Sem autorização](../../evals/results/investigacao-f3.md) |
+| 17 | Documentar, integrar e entregar | Engenharia, versão mantida | [Revisão por PR](../../evals/results/investigacao-f3.md) |
 
 ## Rastreabilidade
 
