@@ -1,5 +1,7 @@
 # Resultados
 
+- [Recuperação antes da investigação](busca-retomada.md)
+
 - [Localizar regras a partir de pedidos](busca-f31.md)
 
 - [Seleção de caminhos em investigação funcional](investigacao-f3.md)
