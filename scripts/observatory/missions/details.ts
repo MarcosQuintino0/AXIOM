@@ -79,6 +79,12 @@ function lastProof(latest: MissionRecord[], decision: MissionDetail['decision'])
     .findLast((item) => item.proof !== null)
 }
 
+// Preserve preparation evidence without attributing it to the operator.
+function preparationOnly(latest: MissionRecord[]) {
+  if (!latest.every((entry) => entry.role === 'preparation')) return undefined
+  return latest.flatMap((entry) => entry.stages).find((step) => step.result === 'technical-failure')
+}
+
 function detail(
   sample: MissionRecord,
   all: MissionRecord[],
@@ -88,7 +94,8 @@ function detail(
   const latest = all.filter((entry) => entry.attempt === last)
   const { first } = attribute(latest)
   const decision = missionDecision(latest)
-  const step = divergentStep(latest, first) ?? lastProof(latest, decision)
+  const step =
+    divergentStep(latest, first) ?? lastProof(latest, decision) ?? preparationOnly(latest)
   const failures = decisive(latest).flatMap((entry) => entry.stages.flatMap((s) => s.failures))
   return {
     mission: sample.mission,

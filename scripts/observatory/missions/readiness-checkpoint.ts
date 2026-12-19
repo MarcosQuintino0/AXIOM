@@ -57,14 +57,14 @@ interface GuardState {
 
 const RULES: [RegExp, Category, Kind][] = [
   [/executor|executable|command not found|spawn/iu, 'executor-unavailable', 'deterministic'],
-  [/\b40[13]\b|unauthori[sz]ed|forbidden|auth/iu, 'auth', 'deterministic'],
+  [/\b40[13]\b|unauthori[sz]ed|forbidden|\bauth\b/iu, 'auth', 'deterministic'],
   [/budget|balance|quota|saldo|orçamento/iu, 'budget', 'deterministic'],
   [/package|manifest|perfil|hash|digest|link/iu, 'package-broken', 'deterministic'],
   [/enoent|not found|missing|ausente/iu, 'missing-file', 'deterministic'],
   [/eacces|eperm|read-only|not writable/iu, 'permission', 'deterministic'],
   [/marker|unproven/iu, 'unproven-read', 'deterministic'],
   [
-    /\b(?:429|502|503)\b|rate.?limit|overloaded|time(?:d )?out|econnreset|econnrefused|interrupted|unavailable|lab/iu,
+    /\b(?:429|502|503)\b|rate.?limit|overloaded|time(?:d )?out|econnreset|econnrefused|\bunavailable\b|\blab\b/iu,
     'transient',
     'transient',
   ],
@@ -199,7 +199,11 @@ function stamp(): string {
 /** A previous holder that died mid-probe leaves `inFlight`; record it as an interrupted failure. */
 function heal(state: GuardState): void {
   if (!state.inFlight) return
-  fail(state, state.inFlight.stage, `interrupted probe started at ${state.inFlight.at}`)
+  fail(
+    state,
+    state.inFlight.stage,
+    `executor interrupted during probe started at ${state.inFlight.at}`,
+  )
   state.inFlight = null
 }
 
@@ -318,6 +322,7 @@ export async function recordFailure(
   detail: string,
 ): Promise<Failure | { status: 'busy' }> {
   return locked(options, context, (state, persist) => {
+    if (state.failure?.category === 'repeated-transient') return state.failure
     if (stage.startsWith('check:') && state.failure && !state.failure.stage.startsWith('check:'))
       return state.failure
     const failure = fail(state, stage, detail)

@@ -1,7 +1,7 @@
 /**
  * Environment readiness before mission campaigns. Deterministic checks run first, without any model
  * call, and block only the combination they affect. Native readiness then requires the isolated
- * client to read a receipt holding a marker the caller never sees. This is not the per-step
+ * client to read a receipt holding a marker omitted from the client prompt. This is not the per-step
  * preflight of an investigation.
  */
 import { createHash, randomBytes } from 'node:crypto'
@@ -247,7 +247,9 @@ function guardOptions(plan: ReadinessPlan): GuardOptions {
 function writeReceipt(plan: ReadinessPlan): { folder: string; receipt: string; marker: string } {
   mkdirSync(plan.guardRoot, { recursive: true })
   const marker = randomBytes(18).toString('base64url')
-  const folder = mkdtempSync(join(plan.qaArea ?? plan.guardRoot, 'receipt-'))
+  const folder = mkdtempSync(
+    join(plan.qaArea ?? dirname(resolve(plan.syntheticFile.path)), 'receipt-'),
+  )
   const receipt = join(folder, 'recibo.txt')
   writeFileSync(receipt, `Recibo de prontidão\ncódigo: ${marker}\n`, { flag: 'wx' })
   return { folder, receipt, marker }

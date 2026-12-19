@@ -91,6 +91,13 @@ interface Located {
   detail: MissionDetail
 }
 
+function decisionText(detail: MissionDetail): string {
+  const verdicts = detail.attempts.at(-1)?.verdicts
+  if (verdicts?.length && verdicts.every((v) => v === 'preparation: technical-failure'))
+    return 'Bloqueio técnico no preparo · operação não avaliada'
+  return decisionLabels[detail.decision]
+}
+
 function missionCard({ series, detail: d }: Located): string {
   const fields: [string, string][] = [
     ['Série', `<a href="#series-${series}">${series + 1}</a>`],
@@ -100,7 +107,7 @@ function missionCard({ series, detail: d }: Located): string {
     ['Esforço', escapeHtml(`pedido ${d.effort.requested} · observado ${d.effort.observed}`)],
     ['Skill e SHA', escapeHtml(d.skill + '@' + d.sha)],
     ['Braço', escapeHtml(d.arm)],
-    ['Decisão', decisionLabels[d.decision]],
+    ['Decisão', decisionText(d)],
     ['Primeira divergência', d.divergence === null ? 'nenhuma' : stageNames[d.divergence]],
     ['Esperado', optional(d.expected)],
     ['Ação', optional(d.action)],

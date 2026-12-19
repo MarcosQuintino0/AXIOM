@@ -1,4 +1,4 @@
-# 0045 · Prontidão antes da campanha
+# 0045 · Prontidão do cliente
 
 Estado · Aceita · 2026-12-19
 
@@ -8,7 +8,7 @@ Na [auditoria da fase 2.3](../../../evals/results/confiabilidade-20261219.md), o
 
 ## Decisão
 
-Antes de iniciar uma campanha, o executor de engenharia pode chamar [checkReadiness](../../../scripts/observatory/missions/readiness.ts) para cada configuração. A checagem local precede a sonda. O operador fornece a verificação da consulta e o registro do cliente. A mera presença do arquivo não basta. Um [checkpoint local](../../../scripts/observatory/missions/readiness-checkpoint.ts) mantém bloqueios por cliente, versão, modo e ambiente. A etapa e a categoria identificam a falha. A trava exclusiva protege o início da tentativa. Um bloqueio é persistido antes de voltar à fila.
+Antes de iniciar uma campanha, o executor de engenharia pode chamar [checkReadiness](../../../scripts/observatory/missions/readiness.ts) para cada configuração. A checagem local precede a sonda. O operador fornece a verificação da consulta e o registro do cliente. A mera presença do arquivo não basta. Um [checkpoint local](../../../scripts/observatory/missions/readiness-checkpoint.ts) mantém bloqueios por cliente, versão, modo e ambiente. A etapa e a categoria identificam a falha. A trava exclusiva protege a sonda inteira. Um bloqueio é persistido antes de voltar à fila.
 
 ## Consequências
 

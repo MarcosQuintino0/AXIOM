@@ -18,6 +18,7 @@ import {
   readGuard,
   type ReadinessContext,
   reconcileAction,
+  recordFailure,
 } from '../../scripts/observatory/missions/readiness-checkpoint.js'
 
 const sha = (data: string | Buffer) => createHash('sha256').update(data).digest('hex')
@@ -310,6 +311,7 @@ test('failure messages map to stable categories and kinds', () => {
     ['HTTP 429 rate limit', 'transient', 'transient'],
     ['ENOENT: no such file sintetico.txt', 'missing-file', 'deterministic'],
     ['package hash mismatch', 'package-broken', 'deterministic'],
+    ['label author', 'unknown', 'deterministic'],
     ['algo estranho', 'unknown', 'deterministic'],
   ]
   for (const [raw, category, kind] of cases)
@@ -328,6 +330,7 @@ test('a second transient failure exhausts automatic retries even with fresh evid
     })
   assert.equal((await send(null)).status, 'failed')
   assert.equal((await send('heartbeat 1')).status, 'failed')
+  await recordFailure(options, contextA, 'task:late', 'missing file')
   assert.equal((await send('heartbeat 2')).status, 'cancelled')
   assert.equal((await beginAction(options, contextA, 'order')).status, 'refused')
 })
