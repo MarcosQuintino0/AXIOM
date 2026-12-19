@@ -10,6 +10,7 @@ import {
   type ProofPointer,
   readProof,
   resolveCoverage,
+  verdictOf,
 } from './coverage.js'
 import { requireCoverageLedger } from './coverage-validation.js'
 import { type EvaluatedComparison, evaluateTrace, type Evidence } from './evidence.js'
@@ -135,20 +136,13 @@ function attemptsOf(link: CoverageLink, store: DetectionQuery['store'], checks: 
   })
 }
 
-/** Keep the defective proofs and only the corrected proofs of the delivery under evaluation. */
-function creditFor(ledger: CoverageLedger, query: DetectionQuery, checks: ProofCheck[]) {
-  const proofs = ledger.proofs.filter(
-    (pointer, index) => pointer.role === 'defective' || checks[index]?.delivery === query.delivery,
-  )
-  return resolveCoverage({ ...ledger, proofs }, query.store)
-}
-
 /**
  * `delivery-changed` only when no accepted corrected proof is of the delivery under evaluation.
- * Otherwise the delivery was proven and the cycle, restricted to it, gives the reason.
+ * Otherwise the delivery was proven and the coverage verdict, with pairs restricted to it, gives
+ * the reason. Disputes still come from every revalidated proof, so a contradictory delivery on
+ * the other side of the pair is never hidden by the restriction.
  */
 function coveredState(
-  ledger: CoverageLedger,
   query: DetectionQuery,
   checks: ProofCheck[],
 ): { state: DetectionState; reason: StateReason } {
@@ -157,7 +151,7 @@ function coveredState(
       entry.accepted && entry.pointer.role === 'corrected' && entry.delivery === query.delivery,
   )
   if (!proven) return { state: 'revoked', reason: 'delivery-changed' }
-  const credit = creditFor(ledger, query, checks)
+  const credit = verdictOf(checks, { correctedDelivery: query.delivery })
   return credit.verdict === 'covered'
     ? { state: 'demonstrated', reason: credit.reason }
     : { state: 'preventive', reason: credit.reason }
@@ -168,7 +162,7 @@ function stateOf(
   query: DetectionQuery,
   coverage: CoverageResult,
 ): { state: DetectionState; reason: StateReason } {
-  if (coverage.verdict === 'covered') return coveredState(ledger, query, coverage.proofs)
+  if (coverage.verdict === 'covered') return coveredState(query, coverage.proofs)
   const unrevoked = { ...ledger, revocations: [] }
   if (
     ledger.revocations.length > 0 &&

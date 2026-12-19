@@ -313,6 +313,84 @@ test('a proven delivery contradicted later is preventive, not a delivery change'
   assert.deepEqual([changed.state, changed.reason], ['revoked', 'delivery-changed'])
 })
 
+// Baseline B: the effect target starts `pending` instead of `active`.
+const preparedB: Read[] = [
+  ['api', 'REC-2', 'active', 'active'],
+  ['api', 'REC-1', 'pending', 'pending'],
+]
+const failingB: Read[] = [...preparedB, ['ui', 'REC-1', 'pending', 'absent']]
+const passingB: Read[] = [
+  ...preparedB,
+  ['ui', 'REC-1', 'absent', 'absent'],
+  ['ui', 'REC-2', 'active', 'active'],
+]
+
+type ProofSpec = [role: 'defective' | 'corrected', [string, string, string, Read[]]]
+
+function ledgerFrom(link: CoverageLink, specs: ProofSpec[]) {
+  const entries = specs.map(([role, spec]) => playwrightProof(link, role, spec))
+  const ledger: CoverageLedger = {
+    schema: 1,
+    link,
+    proofs: entries.map(({ proof }) => proof),
+    revocations: [],
+  }
+  const store = new Map(entries.map(({ raw }): [string, string] => [digest(raw), raw]))
+  return { ledger, store }
+}
+
+test('restricting credit to the evaluated delivery keeps contradictions of other deliveries', () => {
+  const link = playwrightLink()
+  const shared: ProofSpec[] = [
+    ['defective', ['v0', 'pw-0', 'failed', failingB]],
+    ['corrected', ['v3', 'pw-3', 'passed', passingB]],
+    ['defective', ['v1', 'pw-1', 'failed', failing]],
+    ['corrected', ['v2', 'pw-2', 'passed', passing]],
+  ]
+  // v1 failed and passed: its only contrast with v2 comes from a contradictory delivery.
+  const passed = ledgerFrom(link, [...shared, ['corrected', ['v1', 'pw-1b', 'passed', passing]]])
+  const contradicted = assessDetection({ ...passed, delivery: 'v2' })
+  assert.equal(contradicted.coverage.verdict, 'covered')
+  assert.deepEqual(
+    [contradicted.state, contradicted.reason],
+    ['preventive', 'contradictory-delivery'],
+  )
+  // A corrected proof of v1 refused as unexpected-outcome disputes v1 the same way.
+  const refused = ledgerFrom(link, [...shared, ['corrected', ['v1', 'pw-1b', 'failed', failing]]])
+  const disputed = assessDetection({ ...refused, delivery: 'v2' })
+  assert.equal(disputed.coverage.verdict, 'covered')
+  assert.deepEqual([disputed.state, disputed.reason], ['preventive', 'contradictory-delivery'])
+  // The pair v0/v3 is untouched by the dispute on v1.
+  const other = assessDetection({ ...passed, delivery: 'v3' })
+  assert.deepEqual(
+    [other.state, other.reason],
+    ['demonstrated', 'detected-before-and-passed-after'],
+  )
+})
+
+test('without the contradiction the evaluated delivery keeps its credit', () => {
+  const link = playwrightLink()
+  const ledger = ledgerFrom(link, [
+    ['defective', ['v0', 'pw-0', 'failed', failingB]],
+    ['corrected', ['v3', 'pw-3', 'passed', passingB]],
+    ['defective', ['v1', 'pw-1', 'failed', failing]],
+    ['corrected', ['v2', 'pw-2', 'passed', passing]],
+  ])
+  const result = assessDetection({ ...ledger, delivery: 'v2' })
+  assert.deepEqual(
+    [result.state, result.reason],
+    ['demonstrated', 'detected-before-and-passed-after'],
+  )
+  // Only the baseline-B corrected proof exists for v3, so v2 cannot borrow it.
+  const divergent = ledgerFrom(link, [
+    ['defective', ['v1', 'pw-1', 'failed', failing]],
+    ['corrected', ['v3', 'pw-3', 'passed', passing]],
+    ['corrected', ['v2', 'pw-2', 'passed', passingB]],
+  ])
+  const split = assessDetection({ ...divergent, delivery: 'v2' })
+  assert.deepEqual([split.state, split.reason], ['preventive', 'divergent-baseline'])
+})
+
 test('a green attempt reading the control out of order is not passed with control', () => {
   const link = playwrightLink()
   const swapped: Read[] = [

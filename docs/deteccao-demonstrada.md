@@ -9,7 +9,7 @@ A detecção demonstrada responde se um teste detecta a regressão de um achado.
 | Estado         | Motivo                             | Condição |
 | -------------- | ---------------------------------- | -------- |
 | `suggestion`   | `planned-only`, `no-valid-execution` | Só plano ou nenhuma execução válida. Um teste proposto nunca conta |
-| `preventive`   | motivo do ciclo (`missing-contrast`, `divergent-baseline`, `contradictory-delivery`) | Houve execução, mas falta a falha pelo motivo esperado antes e a aprovação com controle depois. Também vale quando o ciclo dá `covered` por outra entrega e a entrega em avaliação foi provada, mas o ciclo restrito a ela não dá `covered`, por exemplo porque outra execução dela a contradiz |
+| `preventive`   | motivo do ciclo (`missing-contrast`, `divergent-baseline`, `contradictory-delivery`) | Houve execução, mas falta a falha pelo motivo esperado antes e a aprovação com controle depois. Também vale quando o ciclo dá `covered` por outra entrega e a entrega em avaliação foi provada, mas os pares restritos a ela não dão `covered`, por exemplo porque outra execução dela a contradiz ou porque o único par dela usa uma entrega com defeito contraditória |
 | `demonstrated` | `detected-before-and-passed-after` | O ciclo dá `covered` e o par vale para a entrega em avaliação |
 | `revoked`      | `proof-withdrawn`                  | O ciclo não dá `covered`, mas daria sem as revogações, e os bytes revogados continuam no acervo |
 | `revoked`      | `delivery-changed`                 | O ciclo dá `covered`, mas nenhuma prova `corrected` aceita é da entrega em avaliação |
@@ -28,6 +28,8 @@ O resultado liga achado (`finding`), regra (`rule`), teste (`test`), asserção 
 `accepted` é da prova, não da tentativa. Uma tentativa verde dentro de uma prova recusada aparece com `accepted: false`.
 
 Toda tentativa do caso permanece na lista, inclusive as de prova revogada. Uma nova tentativa verde não apaga a falha anterior. Uma prova `defective` com falha e depois aprovação na mesma versão é contraditória e não conta. Uma nova prova `corrected` verde não remove a prova `defective` que já demonstrou a falha.
+
+A restrição à entrega em avaliação limita só os pares: `verdictOf(checks, { correctedDelivery })`, de `coverage.ts`, forma pares apenas com as provas `corrected` dessa entrega, mas calcula as entregas contraditórias com todas as provas revalidadas. Assim, uma prova `corrected` de outra entrega que passou onde a `defective` falhou, ou que foi recusada com `unexpected-outcome`, continua marcando aquela entrega como contraditória. Sem escopo, `verdictOf` é o mesmo veredito de `resolveCoverage`.
 
 ## Relatórios externos
 
@@ -55,6 +57,7 @@ No Playwright, cada leitura é um anexo `qa-observation` gravado antes da asser�
 - detecção demonstrada com o vínculo completo de cada tentativa;
 - crédito retirado por mudança de entrega e por revogação, com as tentativas preservadas;
 - entrega provada e depois contradita como teste preventivo, não como mudança de entrega;
+- par restrito à entrega avaliada cujo lado com defeito é contraditório, por aprovação ou por `unexpected-outcome` em outra prova `corrected`, como teste preventivo, com a contraprova sem a contradição e a de linha de base divergente;
 - tentativa verde com o controle fora de ordem como `passed-without-control`;
 - plano sem execução como sugestão e spec só de status como teste preventivo;
 - falha de preparo, motivo errado, tentativa interrompida e prova ausente;

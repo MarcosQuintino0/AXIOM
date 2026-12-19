@@ -283,7 +283,7 @@ export function checkProof(
   return { pointer, accepted: true, delivery, baseline, matrix }
 }
 
-type CoverageVerdict =
+export type CoverageVerdict =
   | { verdict: 'covered'; reason: 'detected-before-and-passed-after' }
   | {
       verdict: 'not-demonstrated'
@@ -291,14 +291,33 @@ type CoverageVerdict =
     }
   | { verdict: 'unknown'; reason: 'no-valid-execution' }
 
-/** A pair needs different deliveries and the same asserted initial value of the effect target. */
-function verdictOf(checks: readonly ProofCheck[]): CoverageVerdict {
+export interface VerdictScope {
+  /**
+   * Restrict the pairs to corrected proofs of this delivery. Disputes are still computed from
+   * every check, so a contradiction elsewhere is never hidden by the restriction.
+   */
+  correctedDelivery?: string
+}
+
+/**
+ * A pair needs different deliveries and the same asserted initial value of the effect target.
+ * Without a scope this is the general coverage verdict of `resolveCoverage`.
+ */
+export function verdictOf(
+  checks: readonly ProofCheck[],
+  scope: VerdictScope = {},
+): CoverageVerdict {
   const accepted = (role: ProofRole) =>
     checks.filter((entry) => entry.accepted && entry.pointer.role === role)
   const defective = accepted('defective')
   const corrected = accepted('corrected')
+  const { correctedDelivery } = scope
+  const paired =
+    correctedDelivery === undefined
+      ? corrected
+      : corrected.filter((entry) => entry.delivery === correctedDelivery)
   const contrasts = defective.flatMap((left) =>
-    corrected
+    paired
       .filter((right) => right.delivery !== left.delivery)
       .map((right): [ProofCheck, ProofCheck] => [left, right]),
   )
