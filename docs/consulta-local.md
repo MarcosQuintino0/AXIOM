@@ -36,7 +36,7 @@ Para as demais consultas, prepare `inputs/operation.json` na missão. A entrega 
 }
 ```
 
-Para consultar uma regra revisada e sua decisão, inclua também as fontes `rules` e `decisions` na seleção, somente se concedidas no escopo. O exemplo acima não oferece essas duas fontes. Guarde o resultado com a revisão consultada, pois a leitura não grava recibo.
+Para consultar uma regra revisada e sua decisão, selecione as fontes correspondentes no catálogo do produto. Nos testes, elas se chamam `rules` e `decisions`. O exemplo acima não oferece essas duas fontes. Incluir uma fonte fora do escopo bloqueia todo o manifesto. Guarde o resultado com a revisão consultada, pois a leitura não grava recibo.
 
 ## O que orientar no cliente
 
@@ -54,6 +54,6 @@ A CLI lê no máximo 4 MiB por entrada e até 50 referências de prova. Verifiqu
 
 ## Importação do operador
 
-Confira primeiro o manifesto `inputs/operation.json` da missão, a entrega e a inclusão de `sprints` em `sources`. Com permissão `record`, fonte `sprints` concedida e arquivo sintético `inputs/sprints.json` no [formato local](adaptadores-locais.md), rode `qa product-sync`. Repita a mesma revisão para verificar a idempotência. **Sem arquivo, esse comando marca a fonte indisponível.** Confira o nome e a disponibilidade do arquivo antes da importação. Um link quebrado também pode aparecer como ausência. Use um arquivo regular. Uma proposta vencida deixa de aparecer entre as atuais, mas o conflito registrado pode exigir nova revisão. Para restabelecer a fonte, forneça uma revisão maior. O acesso corporativo ao Zoho e credenciais não são necessários.
+Confira primeiro o manifesto `inputs/operation.json` da missão, a entrega e a inclusão de `sprints` em `sources`. Com permissão `record`, fonte `sprints` concedida e arquivo sintético `inputs/sprints.json` no [formato local](adaptadores-locais.md), rode `qa product-sync`. Repita a mesma revisão para verificar a idempotência. **Sem arquivo, esse comando marca a fonte indisponível.** Confira o nome e a disponibilidade do arquivo antes da importação. Um link quebrado também pode aparecer como ausência. Use arquivos regulares tanto na importação como nas provas de cobertura. Um link quebrado não oferece prova e um link para outro arquivo pode bloquear a cobertura inteira. Uma proposta vencida deixa de aparecer entre as atuais, mas o conflito registrado pode exigir nova revisão. Para restabelecer a fonte, forneça uma revisão maior. O acesso corporativo ao Zoho e credenciais não são necessários.
 
 Para desabilitar os comandos, remova `QA_OPERATIONAL` do ambiente. Isso não desfaz as importações realizadas. Preserve o diretório privado ao trocar de versão.
