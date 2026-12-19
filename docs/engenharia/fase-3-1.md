@@ -4,7 +4,7 @@ O objetivo é reconhecer recibos ausentes mesmo quando o histórico ainda mostra
 
 ## Reproduzir em checkout limpo
 
-Use Node 24 e o arquivo de dependências do repositório. Execute na raiz de uma cópia descartável sem medições anteriores.
+Use Node 24 e o arquivo de dependências do repositório. Execute na raiz de uma cópia descartável sem medições anteriores. Separe um histórico por série. Outros operadores da mesma versão bloqueiam a soma mesmo se a família ou a data mudar. Não versione os três JSON gerados na raiz. Descarte a cópia após a conferência.
 
 ```sh
 npm ci
@@ -27,6 +27,8 @@ O [teste integrado](../../tests/unit/mission-study.test.ts) retira os dois anexo
 
 ## Aplicar aos recibos
 
-Importe o formato [de missões](medicao-operacional.md). No manifesto de uma série, environment identifica o ambiente e envelopes contém os [anexos](eventos.md). Em expected forneça para cada tentativa agent único, binding de eventBinding com o registro e o ambiente, events sem reentregas e turns. Obtenha contagens de recibos externos ao transporte auditado. Preserve protocolo, cliente, modelo, esforço, configuração, produto e entrega na série. Separe sondas, julgamento e engenharia. Registre ausências e tempos indisponíveis. O campo economic indica apenas coerência dos tokens com o histórico. Confira separadamente autorização, dólares, relógio, origem, prova e completude do plano.
+Importe o formato [de missões](medicao-operacional.md). No manifesto de uma série, environment identifica o ambiente e envelopes contém os [anexos](eventos.md). Em expected forneça para cada tentativa agent único, binding de eventBinding com o registro e o ambiente, events sem reentregas e turns. Obtenha contagens de recibos externos ao transporte auditado. Preserve protocolo, cliente, modelo, esforço, configuração, produto e entrega na série. Separe sondas, julgamento e engenharia. Registre ausências e tempos indisponíveis. O sinal de cada agente vale apenas para a linha. Confira sempre o resultado consolidado, corrija a primeira divergência e repita até a série inteira estar coerente. O campo economic da série indica apenas coerência dos tokens com o histórico. Confira separadamente autorização, dólares, relógio, origem, prova e completude do plano.
+
+## Separar o conhecimento da medição
 
 Para testar uma regra local, cadastre no conjunto sintético uma fonte com ID novo, organização, produto, componente, versão, origem, vigência, chave e valor. Autorize seu ID na consulta, aumente a revisão e revogue a fonte para conferir a abstenção. Consulte a [visão autorizada](../../src/context/knowledge/view.ts). Mantenha o acervo fora do contexto do operador. A recuperação experimental não integra este código. Para manter B, use o perfil de uso sem injeção adicional. O R simulado só existe nos dados do exemplo.
