@@ -49,6 +49,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0044 · Auditoria de missões](0044-auditoria.md) | Como separar extração, avaliação e comparação? |
 | [0045 · Prontidão do cliente](0045-prontidao.md) | Como evitar repetir uma sondagem técnica que falhou? |
 | [0046 · Conferência de eventos](0046-eventos.md) | Como conferir chamadas sem duplicar custos? |
+| [0048 · Contexto](0048-contexto.md) | Como separar elegibilidade, entrega e despacho em engenharia? |
 | [0047 · Reconciliação da série](0047-reconciliacao.md) | Como detectar a perda de anexos ou do final de uma tentativa? |
 
 ## Quando escrever
