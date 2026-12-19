@@ -40,12 +40,23 @@ export interface Observation {
   reading: Reading
 }
 
+/**
+ * `clock-overshoot`: the clock passed the deadline between two readings and the first reading
+ * after it matched. Nothing shows the state at the deadline, so neither verdict is credited.
+ */
 export type PreparationReason =
-  'control-unhealthy' | 'action-failed' | 'source-unavailable' | 'control-drift' | 'clock-stalled'
+  | 'control-unhealthy'
+  | 'action-failed'
+  | 'source-unavailable'
+  | 'control-drift'
+  | 'clock-stalled'
+  | 'clock-overshoot'
 
 /**
- * `defect`: the target stayed present with another value or type until the deadline.
- * `absence`: the source answered that the target does not exist until the deadline.
+ * `defect`: no confirmed match within the deadline and the last target reading, taken at the
+ * deadline or after it, was present with another value or type.
+ * `absence`: no confirmed match within the deadline and the last target reading was an answer of
+ * the source that the target does not exist. Earlier readings do not change either verdict.
  * `expected`: the target matched and an immediate reread confirmed it within the deadline.
  * `preparation-error`: the environment cannot support a verdict.
  */
@@ -82,6 +93,7 @@ interface WatchResult {
   withdrawn: boolean
   final: Reading
   stalled: boolean
+  overshoot: boolean
 }
 
 const unavailable: Reading = { status: 'unavailable' }
@@ -102,7 +114,7 @@ function matches(reading: Reading, check: StateCheck): boolean {
   return reading.status === 'present' && sameState(reading.value, check.expected)
 }
 
-async function observe(state: RunState, role: ObservationRole, subject: string) {
+async function record(state: RunState, role: ObservationRole, subject: string) {
   const atMs = state.ports.clock.now() - state.start
   let reading: Reading
   try {
@@ -110,8 +122,13 @@ async function observe(state: RunState, role: ObservationRole, subject: string) 
   } catch {
     reading = unavailable
   }
-  state.observations.push({ atMs, role, subject, reading })
-  return reading
+  const observation: Observation = { atMs, role, subject, reading }
+  state.observations.push(observation)
+  return observation
+}
+
+async function observe(state: RunState, role: ObservationRole, subject: string) {
+  return (await record(state, role, subject)).reading
 }
 
 async function invoke(ports: EffectPorts): Promise<number | null> {
@@ -126,23 +143,46 @@ async function invoke(ports: EffectPorts): Promise<number | null> {
   }
 }
 
+function confirmed(
+  firstAt: number,
+  confirm: Observation,
+  limit: number,
+  { attempt, withdrawn }: { attempt: number; withdrawn: boolean },
+): WatchResult {
+  const overshoot = confirm.atMs > limit
+  return {
+    final: confirm.reading,
+    late: !overshoot && attempt > 1,
+    withdrawn,
+    stalled: false,
+    overshoot,
+    settledAtMs: overshoot ? null : firstAt,
+  }
+}
+
+/**
+ * A match is credited only when the confirming reread started within the deadline. A clock that
+ * overshoots the requested sleep may place the next reading after the deadline; a match there is
+ * not credited and, as no reading shows the state at the deadline, no defect is claimed either.
+ */
 async function watch(state: RunState): Promise<WatchResult> {
   const { clock } = state.ports
   const { target, pollMs, deadlineMs } = state.plan
   const end = state.start + deadlineMs
   let withdrawn = false
   for (let attempt = 1; ; attempt += 1) {
-    const atMs = clock.now() - state.start
-    let final = await observe(state, 'target', target.subject)
+    const first = await record(state, 'target', target.subject)
+    let final = first.reading
     if (matches(final, target)) {
-      final = await observe(state, 'confirm', target.subject)
-      const late = attempt > 1
-      if (matches(final, target))
-        return { settledAtMs: atMs, late, withdrawn, final, stalled: false }
+      const confirm = await record(state, 'confirm', target.subject)
+      final = confirm.reading
+      if (matches(final, target)) {
+        return confirmed(first.atMs, confirm, deadlineMs, { attempt, withdrawn })
+      }
       withdrawn = true
     }
     const now = clock.now()
-    const open = { settledAtMs: null, late: false, withdrawn, final }
+    const open = { settledAtMs: null, late: false, withdrawn, final, overshoot: false }
     if (now >= end) return { ...open, stalled: false }
     const slept = await clock.sleep(Math.min(pollMs, end - now)).then(
       () => clock.now() > now,
@@ -167,6 +207,7 @@ function classify(
   watched: WatchResult,
 ): Exclude<EffectVerdict, 'preparation-error'> | PreparationReason {
   if (watched.stalled) return 'clock-stalled'
+  if (watched.overshoot) return 'clock-overshoot'
   if (watched.settledAtMs !== null) return 'expected'
   if (watched.final.status === 'absent') return 'absence'
   return watched.final.status === 'present' ? 'defect' : 'source-unavailable'

@@ -33,14 +33,18 @@ function input(overrides: Partial<InvestigationInput> = {}): InvestigationInput 
   }
 }
 
-function harness(script: Script, act: () => Promise<unknown> = async () => ({ httpStatus: 200 })) {
+function harness(
+  script: Script,
+  act: () => Promise<unknown> = async () => ({ httpStatus: 200 }),
+  overshootMs = 0,
+) {
   let time = 0
   let acted = 0
   const ports: EffectPorts = {
     clock: {
       now: () => time,
       sleep: async (ms) => {
-        time += ms
+        time += ms + overshootMs
       },
     },
     reader: { read: async (subject) => script(subject, time) },
@@ -66,6 +70,14 @@ test('http success with a wrong state is a defect only after the deadline', asyn
   assert.equal(outcome.verdict, 'defect')
   assert.equal(elapsed(), 1_000)
   assert.equal(outcome.observations.filter(({ role }) => role === 'target').at(-1)?.atMs, 1_000)
+  const targetFacts = slice.facts.filter(({ subject }) => subject === 'order.1.status')
+  assert.deepEqual(
+    targetFacts.map(({ atMs, value }) => [atMs, value]),
+    [
+      [0, 'pending'],
+      [1_000, 'pending'],
+    ],
+  )
   assert.deepEqual(slice.hypotheses, [
     { id: 'wrong-state', status: 'supported' },
     { id: 'late-update', status: 'open' },
@@ -99,6 +111,38 @@ test('an update after the deadline is not credited', async () => {
   assert.equal((await investigateEffect(input(), ports)).outcome.verdict, 'defect')
 })
 
+test('a match read after an overshooting sleep is neither credited nor blamed', async () => {
+  const late = world((time) => present(time > 1_000 ? 'settled' : 'pending'))
+  const { ports, elapsed } = harness(late, undefined, 10)
+  const { outcome, slice, report } = await investigateEffect(input(), ports)
+  assert.equal(elapsed(), 1_010)
+  assert.deepEqual(
+    [outcome.verdict, outcome.reason, outcome.settledAtMs, outcome.late],
+    ['preparation-error', 'clock-overshoot', null, false],
+  )
+  assert.ok(slice.facts.some(({ atMs, value }) => atMs === 1_010 && value === 'settled'))
+  assert.ok(slice.hypotheses.every(({ status }) => status === 'open'))
+  assert.match(report.nextStep, /nada se conclui do produto/)
+})
+
+test('a wrong state read after an overshooting sleep is still a defect', async () => {
+  const { ports } = harness(
+    world(() => present('pending')),
+    undefined,
+    10,
+  )
+  const { outcome, slice } = await investigateEffect(input(), ports)
+  assert.equal(outcome.verdict, 'defect')
+  const last = slice.facts.filter(({ subject }) => subject === 'order.1.status').at(-1)
+  assert.equal(last?.atMs, 1_010)
+})
+
+test('a match within an overshooting clock is credited at its reading time', async () => {
+  const early = world((time) => present(time >= 500 ? 'settled' : 'pending'))
+  const { outcome } = await investigateEffect(input(), harness(early, undefined, 10).ports)
+  assert.deepEqual([outcome.verdict, outcome.settledAtMs], ['expected', 520])
+})
+
 test('value and type are compared exactly', async () => {
   const target = { subject: 'order.1.status', expected: 10 }
   const { ports } = harness(world(() => present('10')))
@@ -110,7 +154,13 @@ test('value and type are compared exactly', async () => {
 test('a verifiable absence differs from a missing source', async () => {
   const absence = await investigateEffect(input(), harness(world(() => absent)).ports)
   assert.equal(absence.outcome.verdict, 'absence')
-  assert.equal(absence.slice.absences.length, 1)
+  assert.equal(absence.slice.absences.length, 2)
+  assert.deepEqual(
+    absence.slice.facts
+      .filter((fact) => absence.slice.absences.includes(fact.id))
+      .map((fact) => fact.atMs),
+    [0, 1000],
+  )
   assert.match(absence.report.observed, /ausente \(a fonte respondeu\)/)
   const failing = () => {
     throw new Error('offline')
@@ -234,6 +284,9 @@ test('invalid plans are rejected by field', () => {
     [{ target: { subject: ' x', expected: 1 } }, /target\.subject/],
     [{ target: { subject: 'x', expected: Number.NaN } }, /target\.expected/],
     [{ cause: { ...cause, check: target } }, /apart from the effect/],
+    [{ cause: { ...cause, check: { subject: 'order.2.status', expected: 1 } } }, /the control/],
+    [{ cause: { ...cause, alternative: target } }, /Invalid cause\.alternative/],
+    [{ cause: { ...cause, alternative: cause.check } }, /differ from cause\.check/],
     [{ cause: { ...cause, statement: '' } }, /cause\.statement/],
   ]
   for (const [overrides, message] of cases) {
@@ -242,6 +295,33 @@ test('invalid plans are rejected by field', () => {
   const closed = input()
   Reflect.set(closed, 'mode', 'closed')
   assert.throws(() => planInvestigation(closed), /Invalid mode/)
+})
+
+test('malformed untrusted input is rejected by field, not by a TypeError', () => {
+  for (const value of [null, [], 'open']) {
+    assert.throws(() => planInvestigation(value as unknown as InvestigationInput), /Invalid input/)
+  }
+  for (const field of ['target', 'control']) {
+    const broken = input()
+    Reflect.deleteProperty(broken, field)
+    assert.throws(() => planInvestigation(broken), new RegExp(`Missing ${field}`))
+  }
+  for (const field of ['check', 'alternative']) {
+    const broken = input({ cause: { ...cause } })
+    Reflect.set(broken.cause ?? {}, field, null)
+    assert.throws(() => planInvestigation(broken), new RegExp(`Missing cause\\.${field}`))
+  }
+  const listed = input()
+  Reflect.set(listed, 'cause', [])
+  assert.throws(() => planInvestigation(listed), /Invalid cause/)
+})
+
+test('the plan keeps its own copy of the cause probe', () => {
+  const probe = { ...cause, check: { ...cause.check }, alternative: { ...cause.alternative } }
+  const plan = planInvestigation(input({ cause: probe }))
+  probe.check.expected = 'accepted'
+  probe.alternative.subject = 'order.1.status'
+  assert.deepEqual(plan.cause, cause)
 })
 
 test('readings are accepted only in their exact form', () => {
@@ -283,7 +363,37 @@ test('a loss in the report is diagnosed apart from a loss in the slice', async (
 
   const blank = { ...report, observed: ' ', steps: [] }
   assert.deepEqual(diagnoseLoss(blank, slice).report, [
+    'report-digest',
     'report-field:observed',
     'report-field:steps',
   ])
+})
+
+test('the report seal covers its body and binds it to the cited slice', async () => {
+  const run = async (target: () => unknown) => {
+    const plan = planInvestigation(input())
+    const outcome = await runEffect(plan, harness(world(target)).ports)
+    const slice = buildSlice(plan, outcome)
+    return { slice, report: buildReport(plan, outcome, slice) }
+  }
+  const absence = await run(() => absent)
+  const defect = await run(() => present('pending'))
+  assert.equal(absence.report.proof.slice, absence.slice.digest)
+  assert.deepEqual(
+    absence.report.proof.facts,
+    defect.report.proof.facts,
+    'both runs cite the same fact IDs',
+  )
+  assert.deepEqual(diagnoseLoss(defect.report, absence.slice), {
+    report: ['report-slice'],
+    slice: [],
+  })
+  const { report, slice } = defect
+  for (const tampered of [
+    { ...report, verdict: 'expected' as const },
+    { ...report, cause: { status: 'confirmed' as const, statement: 'x' } },
+    { ...report, refutation: [] },
+  ]) {
+    assert.deepEqual(diagnoseLoss(tampered, slice), { report: ['report-digest'], slice: [] })
+  }
 })

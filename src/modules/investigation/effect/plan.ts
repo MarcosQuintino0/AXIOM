@@ -61,7 +61,12 @@ export function sameState(left: StateValue, right: StateValue): boolean {
   return typeof left === typeof right && Object.is(left, right)
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 function checkState(value: StateCheck, field: string): void {
+  requireThat(isRecord(value), `Missing ${field}`)
   requireThat(isIdentifier(value.subject), `Invalid ${field}.subject`)
   requireThat(isStateValue(value.expected), `Invalid ${field}.expected`)
 }
@@ -76,12 +81,30 @@ function checkWindow({ deadlineMs, pollMs }: InvestigationInput): void {
   requireThat(Number.isInteger(pollMs) && pollMs > 0, 'Invalid pollMs')
 }
 
-function checkCause(cause: CauseProbe | undefined, target: string): void {
+/**
+ * The probe and the alternative must read their own subjects: reading the target or the control
+ * would reuse the effect as its cause, and a shared subject would let one reading both confirm
+ * and exclude.
+ */
+function checkCause({ cause, target, control }: InvestigationInput): void {
   if (cause === undefined) return
+  requireThat(isRecord(cause), 'Invalid cause')
   checkText(cause.statement, 'cause.statement')
   checkState(cause.check, 'cause.check')
   checkState(cause.alternative, 'cause.alternative')
-  requireThat(cause.check.subject !== target, 'Cause must be observed apart from the effect')
+  const effect = [target.subject, control.subject]
+  requireThat(
+    !effect.includes(cause.check.subject),
+    'Cause must be observed apart from the effect and the control',
+  )
+  requireThat(
+    !effect.includes(cause.alternative.subject),
+    'Invalid cause.alternative: it must be observed apart from the effect and the control',
+  )
+  requireThat(
+    cause.alternative.subject !== cause.check.subject,
+    'Invalid cause.alternative: it must differ from cause.check',
+  )
 }
 
 function openHypotheses({ target }: InvestigationInput): Hypothesis[] {
@@ -123,6 +146,7 @@ function guidedHypotheses(input: InvestigationInput): Hypothesis[] {
  * @throws Error naming the rejected field when the request is incomplete or out of bounds.
  */
 export function planInvestigation(input: InvestigationInput): InvestigationPlan {
+  requireThat(isRecord(input), 'Invalid input')
   requireThat(input.mode === 'open' || input.mode === 'guided', 'Invalid mode')
   for (const field of ['rule', 'impact', 'alternative'] as const) checkText(input[field], field)
   requireThat(Array.isArray(input.steps) && input.steps.length > 0, 'Missing steps')
@@ -131,7 +155,7 @@ export function planInvestigation(input: InvestigationInput): InvestigationPlan 
   checkState(input.control, 'control')
   requireThat(input.control.subject !== input.target.subject, 'Control must differ from target')
   checkWindow(input)
-  checkCause(input.cause, input.target.subject)
+  checkCause(input)
   const hypotheses = input.mode === 'open' ? openHypotheses(input) : guidedHypotheses(input)
   const { mode, rule, impact, alternative, target, control, deadlineMs, pollMs, cause } = input
   return {
@@ -143,7 +167,15 @@ export function planInvestigation(input: InvestigationInput): InvestigationPlan 
     control: { ...control },
     deadlineMs,
     pollMs,
-    ...(cause ? { cause: { ...cause } } : {}),
+    ...(cause
+      ? {
+          cause: {
+            statement: cause.statement,
+            check: { ...cause.check },
+            alternative: { ...cause.alternative },
+          },
+        }
+      : {}),
     steps: [...input.steps],
     hypotheses,
     refutation: [

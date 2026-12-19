@@ -30,7 +30,11 @@ export interface JudgeSlice {
   digest: string
 }
 
-/** QA report. `cause.status` is `confirmed` only with an excluded alternative. */
+/**
+ * QA report. `cause.status` is `confirmed` only with an excluded alternative. `proof.slice` binds
+ * the report to the slice it cites and `proof.digest` seals the whole report body. Both seals are
+ * recomputable by anyone: they detect loss or mismatch, not deliberate tampering.
+ */
 export interface QaReport {
   rule: string
   steps: string[]
@@ -38,7 +42,7 @@ export interface QaReport {
   observed: string
   impact: string
   verdict: EffectVerdict
-  proof: { facts: string[]; digest: string }
+  proof: { slice: string; facts: string[]; digest: string }
   cause: { status: 'confirmed' | 'hypothesis' | 'not-investigated'; statement: string | null }
   nextStep: string
   refutation: string[]
@@ -71,15 +75,23 @@ function factKind(observation: Observation): Fact['kind'] {
   return role === 'cause' || role === 'alternative' ? 'cause' : 'observation'
 }
 
-/** Keep every non-target reading and only the target readings where the answer changed. */
+function isTargetRole(role: Observation['role']): boolean {
+  return role === 'target' || role === 'confirm'
+}
+
+/**
+ * Keep every non-target reading, the target readings where the answer changed and always the last
+ * target reading, so the judge sees how long the target was read and not only that it was read.
+ */
 function relevant(observations: Observation[]): Observation[] {
+  const last = observations.findLastIndex(({ role }) => isTargetRole(role))
   let previous: string | undefined
-  return observations.filter(({ role, reading }) => {
-    if (role !== 'target' && role !== 'confirm') return true
+  return observations.filter(({ role, reading }, index) => {
+    if (!isTargetRole(role)) return true
     const key = JSON.stringify(reading)
     const changed = key !== previous
     previous = key
-    return changed
+    return changed || index === last
   })
 }
 
@@ -177,25 +189,54 @@ export function buildReport(
   const { subject, expected } = plan.target
   const cause = causeOf(outcome)
   const facts = slice.facts.map(({ id }) => id)
-  return {
+  const report: QaReport = {
     rule: plan.rule,
     steps: [...plan.steps],
     expected: `${subject} = ${JSON.stringify(expected)} (${typeOf(expected)}) em até ${String(plan.deadlineMs)} ms`,
     observed: observed(plan, outcome),
     impact: plan.impact,
     verdict: outcome.verdict,
-    proof: { facts, digest: seal(facts) },
+    proof: { slice: slice.digest, facts, digest: '' },
     cause,
     nextStep: nextStep(outcome, cause.status),
     refutation: [...plan.refutation],
   }
+  report.proof.digest = sealReport(report)
+  return report
+}
+
+/** Seal every report field except the seal itself, in a fixed order independent of key order. */
+function sealReport(report: QaReport): string {
+  const { proof, cause } = report
+  return seal([
+    report.rule,
+    report.steps,
+    report.expected,
+    report.observed,
+    report.impact,
+    report.verdict,
+    proof.slice,
+    proof.facts,
+    cause.status,
+    cause.statement,
+    report.nextStep,
+    report.refutation,
+  ])
 }
 
 const REPORT_TEXT = ['rule', 'expected', 'observed', 'impact', 'nextStep'] as const
 
-/** Separate a loss in the report from a loss in the slice by checking each against its seal. */
+/**
+ * Separate a loss in the report from a loss in the slice by checking each against its seal.
+ * `report-slice` means the report cites another slice than the one given, so its fact IDs cannot
+ * be compared with this slice.
+ */
 export function diagnoseLoss(report: QaReport, slice: JudgeSlice): LossDiagnosis {
   const { digest: sealed, ...body } = slice
+  if (report.proof.slice !== sealed && seal(body) === sealed) {
+    const digestLoss = sealReport(report) === report.proof.digest ? [] : ['report-digest']
+    return { report: [...digestLoss, 'report-slice'], slice: [] }
+  }
   const sliceIds = new Set(slice.facts.map(({ id }) => id))
   const cited = new Set(report.proof.facts)
   const sliceLoss = [
@@ -203,7 +244,7 @@ export function diagnoseLoss(report: QaReport, slice: JudgeSlice): LossDiagnosis
     ...report.proof.facts.filter((id) => !sliceIds.has(id)).map((id) => `slice-missing:${id}`),
   ]
   const reportLoss = [
-    ...(seal(report.proof.facts) === report.proof.digest ? [] : ['report-digest']),
+    ...(sealReport(report) === report.proof.digest ? [] : ['report-digest']),
     ...REPORT_TEXT.filter((field) => !report[field].trim()).map((field) => `report-field:${field}`),
     ...(report.steps.length ? [] : ['report-field:steps']),
     ...[...sliceIds].filter((id) => !cited.has(id)).map((id) => `report-missing:${id}`),
