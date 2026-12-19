@@ -44,6 +44,7 @@ describe('skill sources', () => {
 
   it('rejects a skill with an original in each root', () => {
     const root = checkout(['skills/qa-a', 'engineering-skills/qa-a'])
+    assert.throws(() => skillFolder(root, 'qa-a'), /qa-a has more than one source/u)
     assert.throws(() => listSkillSources(root), /qa-a has more than one source/u)
   })
 

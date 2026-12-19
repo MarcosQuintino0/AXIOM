@@ -119,7 +119,7 @@ test('a skill includes a closed contract, a separate handoff, an explicit blocke
   const root = workspace(context)
   const files = await componentFiles(['skill', 'qa-jornada'])
   // Copy the local development catalog so that the handoff targets exist.
-  for (const folder of ['skills', 'evals/skills']) {
+  for (const folder of ['skills', 'engineering-skills', 'evals/skills']) {
     cpSync(fileURLToPath(new URL('../../' + folder + '/', import.meta.url)), join(root, folder), {
       recursive: true,
       filter: (source) => basename(source) !== 'qa-jornada',

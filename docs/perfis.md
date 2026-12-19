@@ -43,7 +43,7 @@ O pacote npm privado conserva as duas pastas e as instruções do checkout. Para
 - O gerador recusa o pacote e apaga a saída parcial quando encontra:
   - nas fontes de uso, inclusive referências e contratos, o nome de uma skill interna ou restrita, “desenvolver o próprio QA Intelligence” ou “o núcleo”, “política do projeto”, “permissões do projeto”, `AGENTS.md`, `CONTRIBUTING.md` ou `engineering-skills`;
   - em qualquer skill, um link para `AGENTS.md` ou `CONTRIBUTING.md`;
-  - em qualquer arquivo do pacote, uma concessão de permissão do autor em variantes como “sem pedir autorização”, “não peça autorização”, “dispensa nova autorização”, “autorizou de forma permanente” ou `npm run entrega` (lista `FORBIDDEN_GRANTS`);
+  - em qualquer arquivo do pacote, uma concessão de permissão do autor, inclusive variantes que dispensariam consentimento para operações de Git (lista `FORBIDDEN_GRANTS`);
   - link local quebrado, link em estilo de referência ou HTML, skill sem perfil, skill na pasta errada, skill com dois originais, saída dentro do checkout (inclusive por junção ou link simbólico) ou saída com conteúdo.
 - As frases de Git somente leitura e de autorização explícita continuam visíveis nos dois pacotes.
 

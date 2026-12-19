@@ -54,7 +54,9 @@ export function listSkillNames(root: string): string[] {
  * Falls back to `skills/<name>` so callers keep their existing "file not found" errors.
  */
 export function skillFolder(root: string, name: string): string {
-  const base = SKILL_ROOTS.find((candidate) => existsSync(join(root, candidate, name)))
+  const matches = SKILL_ROOTS.filter((candidate) => existsSync(join(root, candidate, name)))
+  if (matches.length > 1) throw new Error(name + ' has more than one source')
+  const [base] = matches
   return join(root, base ?? 'skills', name)
 }
 
