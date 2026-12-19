@@ -1,5 +1,7 @@
 # Observatório das skills
 
+Consulte a [medição de missões](medicao-operacional.md) para investigar em qual etapa uma conclusão perdeu sustentação.
+
 Para escolher uma tarefa, abra o [mapa de funcionalidades](../../README.md#mapa-de-funcionalidades).
 O comando `npm run skills:dashboard` gera também `artifacts/observatory/funcionalidades.html`.
 As jornadas e os pareceres são ilustrativos e independem do histórico de medições.
