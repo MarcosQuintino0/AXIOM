@@ -1,6 +1,6 @@
 # 0037 · Rastreio opcional da consulta local
 
-Estado · Proposta · 2026-12-19
+Estado · Aceita · 2026-12-19
 
 ## Contexto
 

@@ -74,3 +74,7 @@ comum, conferido por `npm run lint:architecture`. A decisão está no
 3. Execute `npm run check` e siga os [padrões de engenharia](padroes.md).
    Atualize as instruções que o operador usa quando mudar um comando ou
    contrato.
+
+## Ver também
+
+- [Decisões da Fase 2.1 por requisito](fase-2-1.md)

@@ -1,6 +1,6 @@
 # 0038 · Fontes separadas para skills de uso e internas
 
-Estado · Proposta · 2026-12-19
+Estado · Aceita · 2026-12-19
 
 ## Contexto
 
