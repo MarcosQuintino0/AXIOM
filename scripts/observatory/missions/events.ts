@@ -368,13 +368,13 @@ function measure(list: MissionEvent[], mode: UsageMode): Measured[] | EventFailu
     if (event.reset && (mode === 'incremental' || !counterOwner(event)))
       return fail('unexpected-reset', event.id, 'reset')
     if (event.reset) previous = zeros()
-    if (event.usage === null && counterOwner(event)) {
-      previous = { input: null, output: null, cacheRead: null, cacheWrite: null }
-      measured.push({ event, delta: unmeasured })
+    if (!counterOwner(event)) {
+      measured.push({ event, delta: undefined })
       continue
     }
-    if (event.usage === null || event.parent !== null) {
-      measured.push({ event, delta: undefined })
+    if (event.usage === null) {
+      previous = { input: null, output: null, cacheRead: null, cacheWrite: null }
+      measured.push({ event, delta: unmeasured })
       continue
     }
     const delta = nextDelta(event.usage, previous, mode, event.id)
