@@ -31,6 +31,9 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0025 · Perfil local por produto](0025-perfil-produto.md) | Como encadear tarefas e registrar observações entre missões? |
 | [0026 · Perfis portáteis de skills](0026-perfis-portateis.md) | Como distribuir as skills por perfil sem conceder privilégios? |
 | [0027 · Capacidades declaradas na entrada por produto](0027-capacidades-produto.md) | Como preparar as etapas e retomar uma missão? |
+| [0028 · Chamados locais no acervo](0028-chamados-locais.md) | Como receber revisões de chamados sem confirmar propostas? |
+| [0029 · Tentativas importadas de CI](0029-tentativas-ci.md) | Como normalizar tentativas de uma execução local? |
+| [0030 · Ciclo de cobertura revalidado por SHA](0030-ciclo-cobertura.md) | Como provar a cobertura de uma regressão entre entregas? |
 | [0031 · Recomendações por evento e ensaio de autonomia](0031-eventos-autonomia.md) | Como limitar recomendações e simulações locais? |
 
 ## Quando escrever

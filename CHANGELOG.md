@@ -4,6 +4,12 @@
 
 - As [recomendações por evento e o simulador local](docs/eventos.md) não iniciam ações reais. Mudança compatível (MINOR).
 
+- O [ciclo de cobertura](docs/ciclo-cobertura.md) compara provas de persistência entre versões e reavalia provas retiradas. Mudança compatível (MINOR).
+
+- O [importador local de tentativas](docs/tentativas-ci.md) preserva falhas e repetições para o Forensics. Mudança compatível (MINOR).
+
+- O [adaptador de chamados locais](docs/chamados-locais.md) preserva revisões e divergências sem substituir regras confirmadas. Mudança compatível (MINOR).
+
 - A [entrada por produto](docs/produto.md) descreve capacidades e recupera o estado da missão sem iniciar testes. Mudança compatível (MINOR).
 
 - Os [perfis portáteis](docs/perfis.md) separam uso funcional e engenharia sem copiar permissões de publicação. Mudança compatível (MINOR).
