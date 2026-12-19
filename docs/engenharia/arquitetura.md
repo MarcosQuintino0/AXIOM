@@ -1,5 +1,7 @@
 # Mapa dos módulos
 
+A [busca de engenharia](retomada-3-1.md) liga search e evaluation à conferência de conteúdo em delivery e ao controle local em dispatch, sob scripts/observatory/missions.
+
 O [laboratório reproduzível](fase-3-1.md) liga a simulação de persistência e o adaptador sintético à conferência de séries no observatório. Nenhum módulo do produto depende do laboratório.
 
 A [avaliação de investigação](fase-3.md) mapeia o papel do operador, do kit e do juiz em cada etapa.
