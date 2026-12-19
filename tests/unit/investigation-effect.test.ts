@@ -369,6 +369,106 @@ test('a loss in the report is diagnosed apart from a loss in the slice', async (
   ])
 })
 
+test('a field removed or set to null is diagnosed, not thrown', async () => {
+  const plan = planInvestigation(input())
+  const outcome = await runEffect(plan, harness(world(() => absent)).ports)
+  const slice = buildSlice(plan, outcome)
+  const report = buildReport(plan, outcome, slice)
+  const without = (value: object, key: string) => {
+    const copy: Record<string, unknown> = { ...value }
+    Reflect.deleteProperty(copy, key)
+    return copy
+  }
+  const asReport = (value: object) => value as Parameters<typeof diagnoseLoss>[0]
+  const asSlice = (value: object) => value as Parameters<typeof diagnoseLoss>[1]
+  const noProof = ['report-digest', 'report-missing:proof']
+  const reportCases: [object, string[]][] = [
+    [without(report, 'observed'), ['report-digest', 'report-field:observed']],
+    [{ ...report, steps: null }, ['report-digest', 'report-field:steps']],
+    [{ ...report, rule: null, cause: null }, ['report-digest', 'report-field:rule']],
+    [without(report, 'proof'), [...noProof, 'report-slice']],
+    [{ ...report, proof: without(report.proof, 'facts') }, noProof],
+    [{ ...report, proof: { ...report.proof, facts: null } }, noProof],
+  ]
+  for (const [damaged, loss] of reportCases) {
+    assert.deepEqual(diagnoseLoss(asReport(damaged), slice), { report: loss, slice: [] })
+  }
+  const sliceCases: [object, string[]][] = [
+    [without(slice, 'facts'), ['slice-digest', 'slice-missing:facts']],
+    [{ ...slice, facts: null }, ['slice-digest', 'slice-missing:facts']],
+    [without(slice, 'digest'), ['slice-digest']],
+  ]
+  for (const [damaged, loss] of sliceCases) {
+    assert.deepEqual(diagnoseLoss(report, asSlice(damaged)), { report: [], slice: loss })
+  }
+})
+
+/** Each reading takes `delayMs` on the injected clock; the value is fixed when the reading starts. */
+function slowPorts(target: (time: number) => unknown, delayMs: number): EffectPorts {
+  const { ports } = harness(world(target))
+  const read = ports.reader.read
+  ports.reader.read = async (subject) => {
+    const value = await read(subject)
+    await ports.clock.sleep(delayMs)
+    return value
+  }
+  return ports
+}
+
+test('a slow reading that crosses the deadline is reread before a defect is claimed', async () => {
+  const ports = slowPorts(() => present('pending'), 100)
+  const { outcome } = await investigateEffect(input({ pollMs: 300 }), ports)
+  const targets = outcome.observations.filter(({ role }) => role === 'target')
+  assert.deepEqual(
+    targets.map(({ atMs }) => atMs),
+    [100, 500, 900, 1_000],
+  )
+  assert.equal(outcome.verdict, 'defect')
+})
+
+test('a match first read on the reread after the deadline is not blamed', async () => {
+  const late = (time: number) => present(time >= 950 ? 'settled' : 'pending')
+  const { outcome } = await investigateEffect(input({ pollMs: 300 }), slowPorts(late, 100))
+  assert.deepEqual(
+    [outcome.verdict, outcome.reason, outcome.settledAtMs],
+    ['preparation-error', 'clock-overshoot', null],
+  )
+})
+
+test('a reread that still starts before the deadline means the clock went back', async () => {
+  let time = 0
+  let swinging = false
+  let ahead = false
+  const script = world(() => present('pending'))
+  const ports: EffectPorts = {
+    clock: {
+      // From the reading at 750 on, the clock alternates between 1000 and 750.
+      now: () => {
+        if (!swinging) return time
+        ahead = !ahead
+        return ahead ? 1_000 : time
+      },
+      sleep: async (ms) => {
+        time += ms
+      },
+    },
+    reader: {
+      read: async (subject) => {
+        swinging ||= subject === 'order.1.status' && time === 750
+        return script(subject, time)
+      },
+    },
+    act: async () => ({ httpStatus: 200 }),
+  }
+  const { outcome } = await investigateEffect(input(), ports)
+  assert.deepEqual([outcome.verdict, outcome.reason], ['preparation-error', 'clock-stalled'])
+  const targets = outcome.observations.filter(({ role }) => role === 'target')
+  assert.deepEqual(
+    targets.map(({ atMs }) => atMs),
+    [0, 250, 500, 750, 750],
+  )
+})
+
 test('the report seal covers its body and binds it to the cited slice', async () => {
   const run = async (target: () => unknown) => {
     const plan = planInvestigation(input())

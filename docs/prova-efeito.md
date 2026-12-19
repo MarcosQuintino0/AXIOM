@@ -26,6 +26,7 @@ Um relógio real pode dormir mais que o pedido. Assim, a leitura seguinte cai de
 - Se essa leitura coincide, ela não recebe crédito como `expected`. Ela também não vira `defect`: a última leitura dentro do prazo mostrava outro valor, mas nada mostra o estado no prazo. O resultado é `preparation-error/clock-overshoot`. A biblioteca não atribui defeito a um atraso do relógio.
 - Se essa leitura ainda mostra valor errado ou ausência, o veredito `defect` ou `absence` se mantém. O fato citado tem o `atMs` real, maior que `deadlineMs`.
 - Uma coincidência anterior ao prazo é creditada no instante real da leitura, mesmo com relógio impreciso.
+- Um leitor lento pode cruzar o prazo durante uma leitura iniciada antes dele. Nesse caso, a biblioteca faz uma releitura imediata, sem espera, e o veredito usa essa releitura. Assim, `defect` e `absence` sempre se apoiam numa leitura iniciada no prazo ou depois dele. Se a releitura ainda começar antes do prazo, o relógio voltou e o resultado é `preparation-error/clock-stalled`.
 
 Não há espera arbitrária. O único tempo de espera é o intervalo declarado, limitado ao prazo, pelo relógio injetado. Uma coincidência imediata encerra a espera.
 
@@ -39,7 +40,7 @@ A causa só é `confirmed` quando a sonda `cause.check` coincide, a alternativa 
 
 - `buildReport` gera o relato do QA: regra, passos, esperado, observado, impacto, prova, causa confirmada ou hipótese, próximo passo e critérios de refutação. A prova traz o selo do recorte citado (`proof.slice`), os fatos citados e o selo do corpo inteiro do relato (`proof.digest`), incluindo veredito, observado e causa.
 - `buildSlice` gera o recorte para o juiz: fatos relevantes, ausências verificáveis, situação de cada hipótese e selo SHA-256. Os fatos relevantes são o controle, a ação, as mudanças do alvo, a última leitura do alvo e as sondas de causa. A última leitura mostra até quando o alvo foi lido; num `defect` com relógio exato, ela tem `atMs === deadlineMs`.
-- `diagnoseLoss(report, slice)` separa a perda no relato (`report-digest`, `report-field:*`, `report-missing:*`) da perda no recorte (`slice-digest`, `slice-missing:*`). Quando o relato cita outro recorte íntegro, o resultado é `report-slice`, e os IDs não são comparados.
+- `diagnoseLoss(report, slice)` separa a perda no relato (`report-digest`, `report-field:*`, `report-missing:*`) da perda no recorte (`slice-digest`, `slice-missing:*`). Quando o relato cita outro recorte íntegro, o resultado é `report-slice`, e os IDs não são comparados. Um campo ausente ou `null` é diagnosticado, sem exceção: texto ou passos viram `report-field:*`, uma prova sem lista de fatos vira `report-missing:proof` e um recorte sem lista de fatos vira `slice-missing:facts`. Nesses casos, os IDs da lista perdida não são comparados.
 
 Os selos podem ser recalculados por qualquer pessoa. Eles detectam perda e troca acidental de artefatos, não adulteração deliberada.
 

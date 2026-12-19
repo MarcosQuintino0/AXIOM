@@ -161,34 +161,56 @@ function confirmed(
 }
 
 /**
+ * What follows a target reading that did not confirm a match: `read` after a wait, `reread` at
+ * once because the deadline passed while a reading that started before it was in flight, `done`
+ * when the last reading started at the deadline or after it, `stalled` when the clock fails.
+ */
+type Pause = 'read' | 'reread' | 'done' | 'stalled'
+
+async function pause(state: RunState, lastAtMs: number, rereading: boolean): Promise<Pause> {
+  const { clock } = state.ports
+  const { pollMs, deadlineMs } = state.plan
+  const end = state.start + deadlineMs
+  const now = clock.now()
+  if (now >= end) {
+    if (lastAtMs >= deadlineMs) return 'done'
+    // A reread that still starts before the deadline means the clock went back.
+    return rereading ? 'stalled' : 'reread'
+  }
+  const slept = await clock.sleep(Math.min(pollMs, end - now)).then(
+    () => clock.now() > now,
+    () => false,
+  )
+  return slept ? 'read' : 'stalled'
+}
+
+/**
  * A match is credited only when the confirming reread started within the deadline. A clock that
  * overshoots the requested sleep may place the next reading after the deadline; a match there is
  * not credited and, as no reading shows the state at the deadline, no defect is claimed either.
+ * A run never ends on a reading that started before the deadline: a slow reader that crosses it
+ * gets one immediate reread, so `final` always started at the deadline or after it.
  */
 async function watch(state: RunState): Promise<WatchResult> {
-  const { clock } = state.ports
-  const { target, pollMs, deadlineMs } = state.plan
-  const end = state.start + deadlineMs
+  const { target, deadlineMs } = state.plan
   let withdrawn = false
+  let rereading = false
   for (let attempt = 1; ; attempt += 1) {
     const first = await record(state, 'target', target.subject)
-    let final = first.reading
-    if (matches(final, target)) {
-      const confirm = await record(state, 'confirm', target.subject)
-      final = confirm.reading
-      if (matches(final, target)) {
-        return confirmed(first.atMs, confirm, deadlineMs, { attempt, withdrawn })
+    let last = first
+    if (matches(first.reading, target)) {
+      last = await record(state, 'confirm', target.subject)
+      if (matches(last.reading, target)) {
+        return confirmed(first.atMs, last, deadlineMs, { attempt, withdrawn })
       }
       withdrawn = true
     }
-    const now = clock.now()
-    const open = { settledAtMs: null, late: false, withdrawn, final, overshoot: false }
-    if (now >= end) return { ...open, stalled: false }
-    const slept = await clock.sleep(Math.min(pollMs, end - now)).then(
-      () => clock.now() > now,
-      () => false,
-    )
-    if (!slept) return { ...open, stalled: true }
+    const next = await pause(state, last.atMs, rereading)
+    if (next === 'done' || next === 'stalled') {
+      const open = { settledAtMs: null, late: false, withdrawn, final: last.reading }
+      return { ...open, overshoot: false, stalled: next === 'stalled' }
+    }
+    rereading = next === 'reread'
   }
 }
 

@@ -1,3 +1,4 @@
+import { isRecord } from '../../../contracts/record.js'
 import { digest } from '../../../core/shared/hash.js'
 import type { EffectOutcome, EffectVerdict, Observation, Reading } from './observe.js'
 import type { InvestigationMode, InvestigationPlan, StateCheck, StateValue } from './plan.js'
@@ -205,49 +206,107 @@ export function buildReport(
   return report
 }
 
-/** Seal every report field except the seal itself, in a fixed order independent of key order. */
-function sealReport(report: QaReport): string {
-  const { proof, cause } = report
+/** Read one key of an artifact that may have lost fields on its way between agents. */
+function field(value: unknown, key: string): unknown {
+  return isRecord(value) ? value[key] : undefined
+}
+
+/**
+ * Seal every report field except the seal itself, in a fixed order independent of key order.
+ * Missing fields are sealed as `null`, so a damaged report yields a mismatch instead of a throw.
+ */
+function sealReport(report: unknown): string {
+  const proof = field(report, 'proof')
+  const cause = field(report, 'cause')
   return seal([
-    report.rule,
-    report.steps,
-    report.expected,
-    report.observed,
-    report.impact,
-    report.verdict,
-    proof.slice,
-    proof.facts,
-    cause.status,
-    cause.statement,
-    report.nextStep,
-    report.refutation,
+    field(report, 'rule'),
+    field(report, 'steps'),
+    field(report, 'expected'),
+    field(report, 'observed'),
+    field(report, 'impact'),
+    field(report, 'verdict'),
+    field(proof, 'slice'),
+    field(proof, 'facts'),
+    field(cause, 'status'),
+    field(cause, 'statement'),
+    field(report, 'nextStep'),
+    field(report, 'refutation'),
   ])
 }
 
 const REPORT_TEXT = ['rule', 'expected', 'observed', 'impact', 'nextStep'] as const
 
+/** Losses still reported when the report cites another slice and its IDs are not compared. */
+const SEAL_LOSS: ReadonlySet<string> = new Set(['report-digest', 'report-missing:proof'])
+
+function stringIds(list: unknown[]): string[] {
+  return list.filter((id): id is string => typeof id === 'string')
+}
+
+/** IDs of a fact list, or `null` when the list itself was lost. */
+function factIds(facts: unknown): string[] | null {
+  return Array.isArray(facts) ? stringIds(facts.map((fact: unknown) => field(fact, 'id'))) : null
+}
+
+/** IDs in `ids` that `other` lacks; nothing is compared when either list was lost. */
+function lacking(ids: string[] | null, other: string[] | null): string[] {
+  if (!ids || !other) return []
+  const known = new Set(other)
+  return ids.filter((id) => !known.has(id))
+}
+
+interface SliceState {
+  sealed: unknown
+  intact: boolean
+  ids: string[] | null
+}
+
+function inspectSlice(slice: unknown): SliceState {
+  if (!isRecord(slice)) {
+    return { sealed: null, intact: false, ids: null }
+  }
+  const { digest: sealed, ...body } = slice
+  const intact = typeof sealed === 'string' && seal(body) === sealed
+  return { sealed, intact, ids: factIds(field(slice, 'facts')) }
+}
+
+/** Seal, proof and text losses of the report, each read only after its type is confirmed. */
+function reportShapeLoss(report: unknown): string[] {
+  const proof = field(report, 'proof')
+  const steps = field(report, 'steps')
+  const blank = REPORT_TEXT.filter((key) => {
+    const text = field(report, key)
+    return typeof text !== 'string' || !text.trim()
+  })
+  return [
+    ...(sealReport(report) === field(proof, 'digest') ? [] : ['report-digest']),
+    ...blank.map((key) => `report-field:${key}`),
+    ...(Array.isArray(steps) && steps.length > 0 ? [] : ['report-field:steps']),
+    ...(Array.isArray(field(proof, 'facts')) ? [] : ['report-missing:proof']),
+  ]
+}
+
 /**
  * Separate a loss in the report from a loss in the slice by checking each against its seal.
  * `report-slice` means the report cites another slice than the one given, so its fact IDs cannot
- * be compared with this slice.
+ * be compared with this slice. A missing or `null` field is diagnosed, never thrown:
+ * `report-field:*`, `report-missing:proof` or `slice-missing:facts`.
  */
 export function diagnoseLoss(report: QaReport, slice: JudgeSlice): LossDiagnosis {
-  const { digest: sealed, ...body } = slice
-  if (report.proof.slice !== sealed && seal(body) === sealed) {
-    const digestLoss = sealReport(report) === report.proof.digest ? [] : ['report-digest']
-    return { report: [...digestLoss, 'report-slice'], slice: [] }
+  const given = inspectSlice(slice)
+  const proof = field(report, 'proof')
+  const shape = reportShapeLoss(report)
+  if (field(proof, 'slice') !== given.sealed && given.intact) {
+    const kept = shape.filter((loss) => SEAL_LOSS.has(loss))
+    return { report: [...kept, 'report-slice'], slice: [] }
   }
-  const sliceIds = new Set(slice.facts.map(({ id }) => id))
-  const cited = new Set(report.proof.facts)
+  const facts = field(proof, 'facts')
+  const cited = Array.isArray(facts) ? stringIds(facts) : null
   const sliceLoss = [
-    ...(seal(body) === sealed ? [] : ['slice-digest']),
-    ...report.proof.facts.filter((id) => !sliceIds.has(id)).map((id) => `slice-missing:${id}`),
+    ...(given.intact ? [] : ['slice-digest']),
+    ...(given.ids ? [] : ['slice-missing:facts']),
+    ...lacking(cited, given.ids).map((id) => `slice-missing:${id}`),
   ]
-  const reportLoss = [
-    ...(sealReport(report) === report.proof.digest ? [] : ['report-digest']),
-    ...REPORT_TEXT.filter((field) => !report[field].trim()).map((field) => `report-field:${field}`),
-    ...(report.steps.length ? [] : ['report-field:steps']),
-    ...[...sliceIds].filter((id) => !cited.has(id)).map((id) => `report-missing:${id}`),
-  ]
+  const reportLoss = [...shape, ...lacking(given.ids, cited).map((id) => `report-missing:${id}`)]
   return { report: reportLoss, slice: sliceLoss }
 }
