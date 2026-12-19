@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- A engenharia pode [restaurar exemplos sintéticos e conferir séries](docs/engenharia/fase-3-1.md) antes de comparar consumo. Versão e perfil de uso mantidos.
+
 - A [avaliação aberta de investigação](docs/engenharia/fase-3.md) separa escolha, interpretação e custo de retomada. Documentação de engenharia. Perfil de uso e versão mantidos.
 
 - A engenharia pode [conferir eventos por turno](docs/engenharia/eventos.md) sem alterar o histórico ou o pacote operacional. Versão mantida.
