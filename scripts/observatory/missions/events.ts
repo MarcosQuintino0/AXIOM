@@ -16,7 +16,7 @@ type Counter = (typeof counters)[number]
 /** Counters as reported by the client. `null` means the counter was not measured. */
 type RawUsage = Record<Counter, number | null>
 
-export interface MissionEvent {
+interface MissionEvent {
   id: string
   seq: number
   turn: number
@@ -102,20 +102,20 @@ type EventCode =
   | 'transport-loss'
 
 /** First blocking problem. `id` is the event involved, or `null` at batch level. */
-export interface EventFailure {
+interface EventFailure {
   code: EventCode
   id: string | null
   field: string | null
 }
 
-export interface TurnDelta {
+interface TurnDelta {
   turn: number
   usage: Usage
 }
 
 type StageComparison = 'match' | 'mismatch' | 'partial' | 'not-compared'
 
-export interface StageDelta {
+interface StageDelta {
   stage: Stage
   events: number
   durationMs: Metric
@@ -233,12 +233,19 @@ function shapeFailure(value: Record<string, unknown>, spec: Record<string, Check
   return null
 }
 
+function conforms<T extends object>(
+  value: Record<string, unknown>,
+  spec: Record<keyof T, Check>,
+): value is T & Record<string, unknown> {
+  return shapeFailure(value, spec) === null
+}
+
 function readHeader(record: MissionRecord, raw: unknown): Header | EventFailure {
   if (!isRecord(raw)) return fail('invalid-format')
   if (raw['schema'] !== eventsSchema) return fail('unknown-version', null, 'schema')
-  const shape = shapeFailure(raw, headerSpec)
-  if (shape) return shape
-  const header = raw as unknown as Header
+  if (!conforms<Header>(raw, headerSpec))
+    return shapeFailure(raw, headerSpec) ?? fail('invalid-format')
+  const header = raw
   for (const key of ['mission', 'attempt', 'agent'] as const)
     if (header[key] !== record[key]) return fail('identity-mismatch', null, key)
   if (header.binding !== eventBinding(record, header.environment))
@@ -258,9 +265,11 @@ function readEvents(items: unknown[]): Read | EventFailure {
   let duplicates = 0
   for (const item of items) {
     if (!isRecord(item)) return fail('invalid-format', null, 'events')
-    const shape = shapeFailure(item, eventSpec)
-    if (shape) return { ...shape, id: opaque(item['id']) ? String(item['id']) : null }
-    const event = item as unknown as MissionEvent
+    if (!conforms<MissionEvent>(item, eventSpec)) {
+      const shape = shapeFailure(item, eventSpec) ?? fail('invalid-format')
+      return { ...shape, id: opaque(item['id']) ? String(item['id']) : null }
+    }
+    const event = item
     const key = JSON.stringify(event, canonicalKeys)
     const previous = seen.get(event.id)
     if (previous === undefined) seen.set(event.id, { event, key })
