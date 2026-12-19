@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { runBenchmark } from './measurements/benchmark.js'
 import { validateBudget } from './measurements/campaign.js'
 import { campaignHistory, readData, saveCampaign } from './measurements/history.js'
+import { runMissions } from './observatory/missions/cli.js'
 
 const root = join('artifacts', 'measurements')
 const campaigns = join(root, 'campaigns')
@@ -25,10 +26,13 @@ function run(args: string[]) {
   if (action === 'record' && plan && result && args.length === 3) {
     return record(plan, result)
   }
-  if (action === 'history' && args.length === 1) return campaignHistory(campaigns)
-  if (action === 'benchmark' && args.length === 1) return benchmark()
+  if (args.length === 1) {
+    if (action === 'history') return campaignHistory(campaigns)
+    if (action === 'benchmark') return benchmark()
+  }
+  if (action === 'missions') return runMissions(process.cwd(), args.slice(1))
   throw new Error(
-    'Use measure -- validate <plan.json>, record <plan.json> <result.json>, history or benchmark.',
+    'Use measure -- validate <plan.json>, record <plan.json> <result.json>, history, benchmark or missions.',
   )
 }
 
