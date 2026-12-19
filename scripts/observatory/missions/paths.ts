@@ -1,3 +1,5 @@
+import { isRecord } from '../../../src/contracts/record.js'
+
 /**
  * Open synthetic lab of six parallel flows that all apply the same additive
  * change to the first of two records. At most one flow can be injected with a
@@ -52,10 +54,6 @@ export interface PathReceipt {
 
 /** Oracle verdict: a proven effect, a proven healthy flow, or no proof either way. */
 export type PathVerdict = 'effect' | 'healthy' | 'inconclusive'
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 function isName(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value === value.trim()

@@ -4,7 +4,7 @@ O objetivo é reconhecer recibos ausentes mesmo quando o histórico ainda mostra
 
 ## Reproduzir em checkout limpo
 
-Use Node 24 e o arquivo de dependências do repositório. Execute na raiz de uma cópia descartável sem medições anteriores. Separe um histórico por série. Outros operadores da mesma versão bloqueiam a soma mesmo se a família ou a data mudar. Não versione os três JSON gerados na raiz. Descarte a cópia após a conferência.
+Use Node 24 e o arquivo de dependências do repositório. Execute na raiz de uma cópia descartável sem medições anteriores. Separe um histórico por série. Um esquema desconhecido no histórico suspende o total (incompatible-ledger). Confira a origem e a versão antes de reimportar numa cópia limpa. Outros operadores da mesma versão bloqueiam a soma mesmo se a família ou a data mudar. Não versione os três JSON gerados na raiz. Descarte a cópia após a conferência.
 
 ```sh
 npm ci

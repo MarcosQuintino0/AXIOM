@@ -30,6 +30,7 @@ type CauseCode =
   | 'agent-mismatch'
   | 'not-operator'
   | 'mixed-series'
+  | 'incompatible-ledger'
   | 'unexpected-operator'
   | 'invalid-envelope'
   | 'unexpected-envelope'
@@ -62,7 +63,7 @@ interface Functional {
   proven: boolean
 }
 
-/** Per-agent line. `tokens` holds root-turn usage only; child usage is counted, never added. */
+/** Only the series economic flag permits a comparison. Per-agent line. `tokens` holds root-turn usage only; child usage is counted, never added. */
 interface AgentLine {
   agent: string
   signal: 'economic' | 'blocked'
@@ -200,6 +201,7 @@ function seriesCauses(store: Store, matched: MissionRecord[], agents: Set<string
   if (new Set(matched.map(cohortKey)).size > 1) return [cause('mixed-series', null, 'series')]
   const versions = new Set(matched.map(versionOf))
   const causes: Cause[] = []
+  if (store.incompatible.length > 0) causes.push(cause('incompatible-ledger', null, 'schema'))
   const seen = new Set<string>()
   for (const record of store.records) {
     if (record.role !== 'operator' || !versions.has(versionOf(record))) continue

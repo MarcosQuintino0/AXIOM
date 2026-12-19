@@ -6,7 +6,7 @@ import test from 'node:test'
 
 import { missionFolder, runMissions } from '../../scripts/observatory/missions/cli.js'
 import { eventBinding, eventsSchema } from '../../scripts/observatory/missions/events.js'
-import type { Store } from '../../scripts/observatory/missions/ledger.js'
+import { readStore, type Store } from '../../scripts/observatory/missions/ledger.js'
 import { reconcileSeries } from '../../scripts/observatory/missions/reconcile.js'
 import type { MissionRecord, StageRecord, Usage } from '../../scripts/observatory/missions/types.js'
 
@@ -396,6 +396,28 @@ function ledger(root: string): Map<string, string> {
       .map((name) => [name, readFileSync(join(folder, name), 'utf8')]),
   )
 }
+
+test('an unknown ledger schema blocks economics but preserves the known verdict', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'missions-schema-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  writeFileSync(join(root, 'records.json'), JSON.stringify([base]))
+  runMissions(root, ['import', 'records.json'])
+  const folder = missionFolder(root)
+  const input = manifest([base])
+  writeFileSync(join(root, 'manifest.json'), JSON.stringify(input))
+  const original = reconcileSeries(readStore(folder), input)
+  assert.equal(original.economic, true)
+  writeFileSync(join(folder, 'unknown.json'), JSON.stringify({ schema: 'qa-mission/99' }))
+  const result = reconcileSeries(readStore(folder), input)
+  assert.equal(result.economic, false)
+  assert.equal(result.tokens, null)
+  assert.deepEqual(
+    result.causes.map((item) => item.code),
+    ['incompatible-ledger'],
+  )
+  assert.deepEqual(result.agents[0]?.functional, original.agents[0]?.functional)
+  assert.deepEqual(runMissions(root, ['reconcile', 'manifest.json']), result)
+})
 
 test('the measure command reconciles B and R without touching the ledger', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'missions-reconcile-'))
