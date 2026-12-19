@@ -9,7 +9,7 @@ A releitura perdeu um pedido em 36 e não reduziu as perguntas desnecessárias. 
 | C | 12 | 50.549 | 3 | 2, 1, 0 | 82.696 | 27.565 | 52,31 s |
 | D | 11 | 52.689 | 4 | 2, 1, 1 | 88.353 | 22.088 | 56,50 s |
 
-Cada missão foi julgada pelo conjunto de evidências. A acertou três classificações, mas omitiu entregas. B concedeu um crédito indevido. Nenhum falso positivo no controle. Dois casos críticos sintéticos não estimam descoberta de defeitos em produto real. D ganhou uma missão sobre B com 38,4% mais tokens e quatro sobre A com 61,3% mais. Os braços compartilham inteligência de consulta da ponte. Não há prova de vantagem sobre IA direta.
+Cada missão foi julgada pelo conjunto de evidências. A acertou três classificações, mas omitiu entregas. B concedeu um crédito indevido. Nenhum falso positivo no controle. Dois casos críticos sintéticos não estimam descoberta de defeitos em produto real. D ganhou uma missão sobre B com 38,4% mais tokens e quatro sobre A com 61,3% mais. A exigência de duas decisões líquidas ou melhora de tempo vale para a reserva de 12 missões, que ficou fechada. Os braços compartilham inteligência de consulta da ponte. Não há prova de vantagem sobre IA direta.
 
 O primeiro coletor ignorou dois vereditos aninhados de D já aceitos pelos juízes. Mantivemos as respostas, reaplicamos a leitura externa às 16 missões e separamos oito sessões iniciadas com C (30.709 tokens). A correção mudou a escolha para D. Recomeçamos a extensão inteira sem mudar o pacote. A intervenção após observar resultados limita a inferência.
 

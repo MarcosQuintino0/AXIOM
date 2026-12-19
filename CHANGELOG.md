@@ -1,6 +1,7 @@
 # Histórico do QA Intelligence
 
 ## 0.1.0-dev.1 · Em desenvolvimento
+
 - O [estudo de coordenação](docs/engenharia/fase-2-2.md) mantém a entrada instalada e registra um resultado negativo (documentação, versão mantida).
 
 - A [decisão da Fase 2.1](docs/engenharia/fase-2-1.md) preserva o roteamento e registra perdas da candidata (documentação, versão mantida).

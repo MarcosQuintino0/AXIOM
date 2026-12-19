@@ -2,6 +2,23 @@
 
 A [decisão](../arquitetura/decisoes/0043-releitura.md) preserva a entrada instalada. Veja a [comparação por braço](../../evals/results/coordenacao-20261219.md), o [aprendizado](../../evals/aprendizados/APR-0013.md) e a [matriz anterior](fase-2-1.md).
 
+## Entregas
+
+- 01 · Fixar a referência
+- 02 · Congelar regras e limites
+- 03 · Reproduzir a queda sem novas chamadas
+- 04 · Simplificar o coordenador
+- 05 · Instalação e contexto
+- 06 · Montar a jornada de referência
+- 07 · Comparar A, B, C e D nos abertos
+- 08 · Ligar memória à decisão
+- 09 · Medir o valor de cada recurso
+- 10 · Validar a missão completa
+- 11 · Validar em famílias novas
+- 12 · Decidir por componente
+- 13 · Documentar e integrar com reversão
+- 14 · Entregar a conclusão
+
 ## Como interpretar
 
 01 e 02 fixam a referência e os critérios. Em 03, dos 23 conjuntos iniciais corretos no replay de 36 pedidos antigos, 22 se perderam e um foi recuperado entre os demais. Em 04 e 07 a orientação leve e a releitura foram avaliadas fora do pacote. Em 05 houve sete caminhos exatos em oito tentativas, sem comprovar toda a leitura nativa. Em 06 e 10 a ponte separou consulta, autorização e execução. Em 08 e 09 a memória e os especialistas foram opcionais. Uma perda ao usar especialista exige nova comparação com o mesmo canal de fonte. A regressão bloqueou 11 e determinou a decisão 12.
@@ -15,7 +32,7 @@ Para conferir 13, siga o [exercício de extensão](extensao.md) e restaure os [p
 | R03 | Reduzir contexto sem perder instruções | Pendente | 05/11 | Pendente · nenhum ganho de contexto confirmado |
 | R04 | Carregar somente as referências necessárias | Parcial | 05 | Opcional · referência sob demanda em ponte |
 | R05 | Instalação local compartilhável com amigos | Local | 05 | Opcional · restauração local por manifesto |
-| R06 | Funcionar com Codex e Claude sem chave adicional do núcleo | Local | 05/10 | Pendente · dois clientes por ponte, leitura nativa incerta |
+| R06 | Funcionar com Codex e Claude sem chave adicional do núcleo | Local | 05/10 | Pendente · dois clientes por ponte, 7 de 8 caminhos exatos sem confirmação de toda a leitura nativa |
 | R07 | Áreas especializadas com fronteiras próprias | Integrado | 04/13 | Padrão · contratos por módulo |
 | R08 | Composição dinâmica de especialistas predefinidos | Experimental | 09 | Pendente · perda com especialista |
 | R09 | Permitir que um especialista peça ajuda | Experimental | 09 | Pendente · ajuda guiada, sem autonomia |
