@@ -1,6 +1,6 @@
 # 0041 · Comprovar o efeito sem inventar a causa
 
-Estado · Proposta · 2026-12-19
+Estado · Aceita · 2026-12-19
 
 ## Contexto
 
@@ -17,3 +17,5 @@ O relato do QA e o recorte do juiz recebem selos SHA-256 independentes. `diagnos
 ## Consequências
 
 Mudança compatível (MINOR). Contratos existentes, sessões e o reteste não mudam. O integrador continua responsável pela origem e pela autorização das leituras. A validação de entradas reaproveita `exactRecord` e `isIdentifier` do reteste. O resultado não é persistido. Para gravá-lo como evidência de sessão, será necessária uma nova decisão.
+
+A decisão limita-se à biblioteca experimental. A operação padrão não importa esta estratégia. Ativação automática exige medição separada.

@@ -43,6 +43,7 @@ function readTest(value: unknown) {
     Array.isArray(title) &&
       titles.length === title.length &&
       titles.length > 0 &&
+      titles.every((part) => !part.includes(' > ')) &&
       titles.length <= cypressSampleLimits.titles &&
       Array.isArray(attempts) &&
       attempts.length > 0 &&

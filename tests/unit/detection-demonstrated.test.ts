@@ -100,6 +100,7 @@ test('an interrupted attempt is not an execution and a missing proof lists no at
   const store = new Map([[digest(raw), raw]])
   const result = assessDetection({ ledger: { ...ledger, proofs }, store, delivery: 'v1' })
   assert.equal(result.state, 'suggestion')
+  assert.equal(result.reason, 'no-valid-execution')
   assert.deepEqual(causes(result), ['defective:0:not-executed'])
   assert.ok(!store.has(digest(corrected)))
 })
@@ -412,6 +413,8 @@ test('the Cypress sample rejects shapes outside its declared limits', () => {
   assert.throws(() => normalizeCypressSample(two, expected), /one spec, one project and one test/)
   const running = cypressSample('v1', [['running', failing]])
   assert.throws(() => normalizeCypressSample(running, expected), /Invalid Cypress sample attempt/)
+  const collision = { ...valid, tests: [{ ...single, title: ['a > b', 'c'] }] }
+  assert.throws(() => normalizeCypressSample(collision, expected), /Invalid Cypress sample test/)
   const untitled = { ...valid, tests: [{ ...single, title: [] }] }
   assert.throws(() => normalizeCypressSample(untitled, expected), /Invalid Cypress sample test/)
   const tooMany = cypressSample(

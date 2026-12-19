@@ -72,3 +72,5 @@ No Playwright, cada leitura é um anexo `qa-observation` gravado antes da asser�
 - A causa de cada tentativa vem da primeira asserção divergente do trace. Falhas fora das asserções registradas aparecem como `wrong-reason` ou `not-executed`.
 - `detectionProof` gera bytes novos. O SHA da prova identifica o manifesto projetado, não o relatório original. Guarde o relatório no acervo se ele precisar ser auditado.
 - Não há comando na CLI. O uso é por biblioteca.
+
+A amostra recusa o separador interno ` > ` em cada parte do título para não confundir árvores de testes distintas. Um plano com prova interrompida fica sem execução válida. Consulte a entrega corrigida. Avaliar a própria versão defeituosa pode indicar troca de entrega mesmo quando o motivo mais útil seria a falta de contraste.

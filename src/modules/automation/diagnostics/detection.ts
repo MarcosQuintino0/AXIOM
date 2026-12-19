@@ -177,7 +177,10 @@ function stateOf(
     return { state: 'revoked', reason: 'proof-withdrawn' }
   if (coverage.verdict === 'not-demonstrated')
     return { state: 'preventive', reason: coverage.reason }
-  return { state: 'suggestion', reason: ledger.plan ? 'planned-only' : 'no-valid-execution' }
+  return {
+    state: 'suggestion',
+    reason: ledger.plan && ledger.proofs.length === 0 ? 'planned-only' : 'no-valid-execution',
+  }
 }
 
 /**

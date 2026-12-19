@@ -1,6 +1,6 @@
 # 0040 · Memória local de produto
 
-Estado · Proposta · 2026-12-19
+Estado · Aceita · 2026-12-19
 
 ## Contexto
 
@@ -17,3 +17,5 @@ A retenção é definida por classe. Lápides de retirada são permanentes e pre
 ## Consequências
 
 Mudança compatível (MINOR). Nada é gravado sem uma pasta explícita, e não há sincronização externa nem integração automática com missões. Ainda não existe trava entre processos para escrita simultânea na mesma pasta, nem comando de CLI. Esses pontos ficam para uma fase posterior. A visão pública do Knowledge não traz escopo nem versões de componentes. Por isso, `checkFromKnowledge` recebe esses dados de quem chama, e a ferramenta não consegue comprová-los.
+
+A decisão limita-se à biblioteca experimental. A operação padrão não importa esta estratégia. Ativação automática exige medição separada.

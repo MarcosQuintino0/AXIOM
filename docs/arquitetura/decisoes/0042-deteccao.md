@@ -1,6 +1,6 @@
 # 0042 · Detecção demonstrada sobre o ciclo de cobertura
 
-Estado · Proposta · 2026-12-19
+Estado · Aceita · 2026-12-19
 
 ## Contexto
 
@@ -15,3 +15,5 @@ A [detecção demonstrada](../../deteccao-demonstrada.md) é uma camada fina sob
 ## Consequências
 
 A mudança adiciona funções de biblioteca sem alterar a CLI, o guia, o Forensics ou o contrato do ledger (MINOR). A entrega em avaliação é um dado do chamador. A projeção gera novos bytes, então o SHA da prova não identifica o relatório original. A amostra Cypress não é o formato do reporter. Uma integração real com o Cypress exige outra decisão. Reavaliar quando houver mais de um efeito ou controle por critério, ou quando a entrega implantada puder ser verificada.
+
+A decisão limita-se à biblioteca experimental. A operação padrão não importa esta estratégia. Ativação automática exige medição separada.
