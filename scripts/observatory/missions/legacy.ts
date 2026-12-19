@@ -109,7 +109,7 @@ export function decide(criteria: Criterion[]): Decision {
   return 'undetermined'
 }
 
-/** Convert a published aggregate summary without inventing pairs, attempts or stage details. */
+/** Aggregate tables alone cannot demonstrate scope, critical cases and objective-level compliance. */
 export function importLegacy(source: string, path: string = source): LegacySummary {
   const text = readFileSync(path, 'utf8')
   const indicators = parseIndicators(text)

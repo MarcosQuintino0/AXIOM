@@ -38,7 +38,7 @@ function components(attributions: Attribution[]): ComponentPoint[] {
 export function recommend(version: Omit<VersionReport, 'action'>): string {
   if (version.cost.reason === 'incomplete') return 'complete-measurements'
   const worst = [...version.components].sort((a, b) => b.firstFailures - a.firstFailures)[0]
-  if (version.regressions.length && worst?.firstFailures) return 'investigate-regression'
+  if (version.regressions.length) return 'investigate-regression'
   if (worst && worst.firstFailures > 0 && worst.uncertain === worst.firstFailures)
     return 'reduce-uncertainty'
   if (worst && worst.firstFailures > 0) return stageActions[worst.stage]

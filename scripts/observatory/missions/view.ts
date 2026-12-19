@@ -13,7 +13,7 @@ const stageLabels: Record<string, string> = {
 
 const actionLabels: Record<string, string> = {
   'complete-measurements': 'Completar as medições antes de comparar custo',
-  'investigate-regression': 'Investigar a regressão na etapa com mais primeiras falhas',
+  'investigate-regression': 'Investigar a regressão e conferir a evidência do veredito',
   'reduce-uncertainty': 'Registrar provas das etapas anteriores para reduzir a incerteza',
   'keep-monitoring': 'Manter o acompanhamento',
 }
@@ -104,7 +104,11 @@ export function renderMissions(report: MissionReport): string {
   const extra = incompatible
     ? `<section><h2>Versões incompatíveis</h2><ul>${incompatible}</ul></section>`
     : ''
-  return `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Medição operacional</title>
+  return `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font:16px/1.55 system-ui;background:#091322;color:#e6f0ff;max-width:1050px;margin:auto;padding:3%;overflow-wrap:anywhere}
+h2,h3{color:#76dec4}section,article{border:1px solid #30455f;padding:1rem;border-radius:12px;margin:1rem 0;background:#121f32}
+article{overflow:auto;background:#0b1829}td,th{text-align:left;padding:.45rem;border-bottom:1px solid #354459}
+@media print{*{background:white!important;color:black!important}}</style><title>Medição operacional</title>
     <h1>Medição operacional das missões</h1>
     ${report.series.map(seriesSection).join('')}${legacySection(report)}${extra}</html>\n`
 }

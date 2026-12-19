@@ -69,10 +69,14 @@ function missionDuration(records: MissionRecord[]): number | null {
 }
 
 function clientCost(records: MissionRecord[]) {
-  const currencies = new Set(records.map((entry) => entry.clientCost.currency))
+  const currencies = new Set(
+    records
+      .filter((entry) => typeof entry.clientCost.amount === 'number')
+      .map((entry) => entry.clientCost.currency),
+  )
   const amount = sumMetric(records.map((entry) => entry.clientCost.amount))
   const [currency] = currencies
-  if (currencies.size !== 1 || currency === undefined) return { clientCost: null, currency: null }
+  if (currencies.size !== 1 || !currency) return { clientCost: null, currency: null }
   return { clientCost: amount, currency }
 }
 

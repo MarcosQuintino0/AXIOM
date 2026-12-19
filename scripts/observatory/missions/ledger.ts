@@ -102,6 +102,29 @@ function identity(entry: MissionRecord): string {
   return digest(canonical([...parts, attempt, agent, role]))
 }
 
+function checkMissionKeys(records: MissionRecord[]) {
+  const bindings = new Map<string, string>()
+  for (const entry of records) {
+    const key = canonical([
+      entry.protocol,
+      entry.client,
+      entry.model,
+      entry.effort,
+      entry.configuration,
+      entry.product,
+      entry.delivery,
+      entry.package,
+      entry.sha,
+      entry.arm,
+      entry.mission,
+    ])
+    const value = canonical([entry.family, entry.pair])
+    if (bindings.has(key) && bindings.get(key) !== value)
+      throw new Error('Ambiguous mission ID within a series: ' + entry.mission)
+    bindings.set(key, value)
+  }
+}
+
 export interface ImportResult {
   added: number
   duplicates: number
@@ -127,12 +150,14 @@ function writeOnce(folder: string, name: string, content: string): 'added' | 'du
 export function importRecords(folder: string, data: unknown): ImportResult {
   const items = Array.isArray(data) ? data : [data]
   const files = new Map<string, string>()
-  for (const entry of items.map(parseRecord)) {
+  const entries = items.map(parseRecord)
+  for (const entry of entries) {
     const name = 'mission-' + identity(entry) + '.json'
     if (files.has(name)) throw new Error('Duplicate attempt in import: ' + entry.mission)
     files.set(name, canonical(entry) + '\n')
   }
   mkdirSync(folder, { recursive: true })
+  checkMissionKeys([...readStore(folder).records, ...entries])
   const fresh = [...files].filter(([name, content]) => !stored(folder, name, content))
   for (const [name, content] of fresh) writeFileSync(join(folder, name), content, { flag: 'wx' })
   return { added: fresh.length, duplicates: files.size - fresh.length }

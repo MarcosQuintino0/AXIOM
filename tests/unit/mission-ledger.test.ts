@@ -92,6 +92,7 @@ function record(extra: Partial<MissionRecord> = {}): MissionRecord {
 function judge(extra: Partial<MissionRecord> = {}): MissionRecord {
   return record({
     agent: 'judge-1',
+    clientCost: { amount: 'not-applicable', currency: null },
     role: 'judge',
     stages: judgeStages.map((name) => step(name)),
     ...extra,
@@ -442,4 +443,31 @@ test('isolates the client context and product before matching mission IDs', () =
     const records = [record(), record({ ...change, sha: 'def3210' })]
     assert.equal(buildReport({ records, legacy: [], incompatible: [] }).series.length, 2)
   }
+})
+
+test('rejects ambiguous imports before they can disable a report', () => {
+  const folder = temporary()
+  try {
+    const changed = record({ family: 'other' })
+    assert.throws(() => importRecords(folder, [record(), changed]), /Ambiguous mission/)
+    assert.equal(readStore(folder).records.length, 0)
+    importRecords(folder, record())
+    assert.throws(() => importRecords(folder, changed), /Ambiguous mission/)
+    assert.equal(buildReport(readStore(folder)).series.length, 1)
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+test('applicable currency survives a judge with no separate cost', () => {
+  const total = armCost([
+    record(),
+    judge({ clientCost: { amount: 'not-applicable', currency: null } }),
+  ])
+  assert.equal(total.clientCost, 0.05)
+  assert.equal(total.currency, 'USD')
+})
+test('regression requires investigation even with no attributed stage', () => {
+  const later = record({ date: '2026-12-19', sha: 'def5678', verdict: 'incorrect', proven: false })
+  const r = buildReport({ records: [record(), later], legacy: [], incompatible: [] })
+  assert.equal(r.series[0]?.versions[1]?.action, 'investigate-regression')
 })

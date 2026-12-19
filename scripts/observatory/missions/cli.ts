@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 
 import { loadData } from '../validation.js'
 import { buildReport } from './compare.js'
@@ -28,7 +28,7 @@ export function runMissions(root: string, args: string[]): unknown {
   if (action === 'import' && file && args.length === 2)
     return importRecords(folder, loadData(resolve(root, file)))
   if (action === 'legacy' && file && args.length === 2) {
-    const summary = importLegacy(file.replaceAll('\\', '/'), resolve(root, file))
+    const summary = importLegacy(basename(file.replaceAll('\\', '/')), resolve(root, file))
     return {
       status: storeLegacy(folder, summary),
       decision: summary.decision,
