@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- A [detecção demonstrada](docs/deteccao-demonstrada.md) vincula tentativas e artefatos em uso experimental (MINOR).
+
 - As [consultas locais](docs/consulta-local.md) oferecem rastreio opcional de fontes e disponibilidade (MINOR).
 
 - O [guia de extensão](docs/engenharia/extensao.md) e o índice gerado conferem declarações dos módulos na engenharia. Mudança interna compatível (PATCH).
