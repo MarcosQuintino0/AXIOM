@@ -32,22 +32,35 @@ ou limite compartilhado, registre um ADR com alternativa, custo e reversão.
 
 ## 3. Exemplo: leitura de recibo sintético
 
-O exemplo vive apenas em
+Use um checkout descartável com as dependências instaladas. Para este
+exercício consulte os [ADRs](../arquitetura/decisoes/README.md) e rode
+`npm run engineering -- lessons qa-desenvolver capability`.
+Antes de copiar, rode `npm run lint:architecture`. Se passar, anote o hash inicial de `quality/capabilities.json`. Não altere o coordenador,
+a política nem os testes para incluir o exemplo.
+
+O exemplo permanente fica em
 [`tests/contracts/fixtures/receipt-reader`](../../tests/contracts/fixtures/receipt-reader/adapter.ts)
 e é copiado para uma raiz temporária pelo
 [teste de capacidades](../../tests/contracts/capabilities.test.ts). Ele não é
 publicado.
 
-1. Declare `capability.json` com `id`, `version`, entradas autorizadas
+1. Copie os dois arquivos da pasta do exemplo para uma pasta nova
+   `src/modules/receipt-reader/`. Pare se ela já existir. Confira a
+   declaração em `capability.json` com `id`, `version`, entradas autorizadas
    (produto, entrega, tentativa e recibos sintéticos), saídas (estado,
    referência da prova e lacunas), `uses`, `dependsOn`, `permissions` e `cost`.
+   Inclua em `uses` as camadas importadas só para tipos.
 2. Valide no adaptador. Um recibo de outra entrega é rejeitado. A ausência de
    recibo gera uma lacuna. Um recibo repetido não duplica o registro e um
    recibo conflitante é rejeitado. O adaptador não decide cobertura.
-3. Coloque a pasta em `src/modules/` e rode `npm run architecture:index`. O
+3. Rode `npm run architecture:index` antes do lint. O
    índice passa a listar a capacidade sem edição no algoritmo central.
-4. Remova a pasta e gere de novo. O índice volta ao conteúdo anterior e as
-   outras capacidades mantêm o resultado.
+4. Execute o lint de arquitetura, a inspeção e o teste focal da seção 4.
+   O índice deve crescer uma entrada e os testes devem passar.
+5. Remova só a pasta criada no primeiro passo. Repita a geração do índice,
+   o lint e o teste focal, incluindo o build para limpar os arquivos
+   compilados. O hash do índice deve voltar ao valor inicial. Confira o
+   diff e o desaparecimento de `dist/modules/receipt-reader`.
 
 ## 4. Comandos e saídas esperadas
 
@@ -81,8 +94,7 @@ Para rodar só o teste focal, execute `npm run build` e depois
 Atualize esta página no mesmo PR que muda declarações, códigos de falha ou
 comandos. `npm run docs:check` verifica links relativos e
 `npm run lint:architecture` verifica que o índice corresponde às declarações.
-O exemplo é executado por `capabilities.test.ts`, de modo que um roteiro
-desatualizado falha no CI.
+O CI confere o índice e executa o exemplo em `capabilities.test.ts`. Para detectar instruções desatualizadas, peça a um autor novo que siga o roteiro sem ajuda.
 
 ## 5. Feedback de uso
 
