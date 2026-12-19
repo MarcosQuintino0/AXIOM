@@ -10,7 +10,7 @@ defeitos, sistemas, controles e confirmações independentes.
 
 Congele as duas versões e o plano antes de coletar respostas. Siga o
 [protocolo de experimentos](../governanca/experimentos.md) e as instruções de
-[qa-avaliar-skill](../../skills/qa-avaliar-skill/SKILL.md). Use dados sintéticos
+[qa-avaliar-skill](../../engineering-skills/qa-avaliar-skill/SKILL.md). Use dados sintéticos
 e mantenha a reserva cega separada dos exemplos públicos.
 
 O módulo [decision.ts](../../scripts/lab/decision.ts) recebe um `LabBatch`.

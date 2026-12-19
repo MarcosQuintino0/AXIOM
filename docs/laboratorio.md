@@ -32,7 +32,7 @@ Use uma pasta de missão separada dos fontes. Copie o [modelo de missão](../exa
 
 Na raiz do QA Intelligence, execute `node src/cli.mjs --root PASTA orient`, substituindo `PASTA` pelo diretório da missão. Use o [roteiro da skill](../skills/qa-investigar/SKILL.md) para escolher uma hipótese, justificar a expectativa e comparar o resultado com um controle. Consulte as [categorias funcionais](defeitos-funcionais.md) para escolher a próxima variação.
 
-Ao fechar a sessão, registre o que foi observado, o que ficou pendente e as explicações descartadas. Preserve os planos, resultados, erros, capturas e relatórios em `.qa/` na pasta da missão. Restrinja o acesso e revise os dados antes de compartilhar. As [permissões do projeto](../AGENTS.md) também valem para subagentes.
+Ao fechar a sessão, registre o que foi observado, o que ficou pendente e as explicações descartadas. Preserve os planos, resultados, erros, capturas e relatórios em `.qa/` na pasta da missão. Restrinja o acesso e revise os dados antes de compartilhar. As autorizações concedidas pelo usuário também valem para subagentes.
 
 ## 4. Avalie a skill sem revelar a resposta
 

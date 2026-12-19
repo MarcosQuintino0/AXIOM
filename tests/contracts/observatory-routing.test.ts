@@ -102,7 +102,8 @@ test('selection assessment keeps the original ledger and blocks a missed control
 test('the selection CLI saves both reports before returning a failing status', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'qa-selection-'))
   t.after(() => rmSync(cwd, { force: true, recursive: true }))
-  for (const path of ['skills', 'evals/skills']) cpSync(path, join(cwd, path), { recursive: true })
+  for (const path of ['skills', 'engineering-skills', 'evals/skills'])
+    cpSync(path, join(cwd, path), { recursive: true })
   mkdirSync(join(cwd, 'evals/observatory/history'), { recursive: true })
   mkdirSync(join(cwd, 'docs'))
   writeFileSync(join(cwd, response.source), 'Synthetic routing trial')

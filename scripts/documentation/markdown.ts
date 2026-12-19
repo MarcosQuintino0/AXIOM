@@ -41,9 +41,12 @@ function headings(tokens: Token[]) {
 }
 
 function loadPages(root: string) {
-  const files = globSync(['*.md', 'docs/**/*.md', 'skills/**/*.md', '.github/**/*.md'], {
-    cwd: root,
-  }).sort()
+  const files = globSync(
+    ['*.md', 'docs/**/*.md', 'skills/**/*.md', 'engineering-skills/**/*.md', '.github/**/*.md'],
+    {
+      cwd: root,
+    },
+  ).sort()
   const pages = new Map<string, Page>()
   for (const path of files) {
     const tokens = parser.parse(readMarkdown(join(root, path)), {})

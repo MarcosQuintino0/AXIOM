@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative, sep } from 'node:path'
 
+import { skillFolder } from '../../skill-sources.js'
 import { buildCatalog } from './catalog.js'
 import { investigationSkill, outcomes, reportSkill, reviewSkill } from './decisions.js'
 import { journeys } from './journeys.js'
@@ -61,7 +62,9 @@ const areas = [
 ] as const
 
 function instructions(root: string, name: string, marker: string) {
-  const source = 'skills/' + name + '/SKILL.md'
+  const source = relative(root, join(skillFolder(root, name), 'SKILL.md'))
+    .split(sep)
+    .join('/')
   if (!readFileSync(join(root, source), 'utf8').includes(marker))
     throw new Error('Review feature evidence in ' + source + ' for ' + marker)
   return source

@@ -4,6 +4,8 @@
 
 - O [histórico de missões](docs/engenharia/medicao-operacional.md) compara tentativas compatíveis e custo por conclusão comprovada (MINOR).
 
+- Os [perfis](docs/perfis.md) de uso e engenharia têm fontes separadas e conservam os caminhos públicos (MINOR).
+
 - As [consultas locais](docs/consulta-local.md) oferecem rastreio opcional de fontes e disponibilidade (MINOR).
 
 - O [guia de extensão](docs/engenharia/extensao.md) e o índice gerado conferem declarações dos módulos na engenharia. Mudança interna compatível (PATCH).

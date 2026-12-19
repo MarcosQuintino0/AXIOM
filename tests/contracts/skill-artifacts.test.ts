@@ -7,6 +7,7 @@ import { Ajv } from 'ajv'
 
 import { loadCatalog } from '../../scripts/observatory/catalog.js'
 import { contractFile } from '../../scripts/observatory/validation.js'
+import { skillFolder } from '../../scripts/skill-sources.js'
 import { cost } from '../../src/modules/metrics.js'
 import { account } from '../../src/modules/planning.js'
 import { present, record, runFixture, stringValue } from '../support/fixtures.js'
@@ -21,7 +22,7 @@ function behavior(skill: string) {
 }
 
 function validator(skill: string, side: 'input' | 'output') {
-  const schema = contractFile(join(root, 'skills', skill, 'contracts', side + '.schema.json'))
+  const schema = contractFile(join(skillFolder(root, skill), 'contracts', side + '.schema.json'))
   return new Ajv({ strict: true, ownProperties: true }).compile(schema)
 }
 

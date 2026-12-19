@@ -3,13 +3,12 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { buildObservatory } from './observatory/report.js'
+import { listSkillSources } from './skill-sources.js'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const folder = resolve(root, 'skills')
-const names = readdirSync(folder, { withFileTypes: true })
-  .filter((e) => e.isDirectory())
-  .map((e) => e.name)
-const files = names.map((name) => 'skills/' + name + '/SKILL.md')
+const sources = listSkillSources(root)
+const names = sources.map((source) => source.name)
+const files = sources.map((source) => source.folder + '/SKILL.md')
 const docs = [
   'README.md',
   'AGENTS.md',

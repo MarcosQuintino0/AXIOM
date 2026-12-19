@@ -2,6 +2,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { checked, closed, loadData, textValue } from '../observatory/validation.js'
+import { listSkillNames, skillFolder } from '../skill-sources.js'
 
 const kinds = ['qa', 'script', 'module', 'library', 'external'] as const
 const modes = ['fixed', 'stateful', 'environment'] as const
@@ -108,14 +109,10 @@ export function descriptors(root: string) {
 /** Build the reverse index from the active skills, preserving their declared scope. */
 export function skillBindings(root: string, tools: Descriptor[]) {
   const bindings = new Map<string, string[]>(tools.map((tool) => [tool.id, []]))
-  const folder = join(root, 'skills')
-  const skills = readdirSync(folder, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort()
+  const skills = listSkillNames(root)
   if (!skills.length) throw new Error('Expected installed skill contracts')
   for (const name of skills) {
-    const path = join(folder, name, 'contracts', 'capabilities.json')
+    const path = join(skillFolder(root, name), 'contracts', 'capabilities.json')
     const profile = checked<{ name: string; tools: string[] }>(loadData(path), binding, path)
     if (profile.name !== name) throw new Error('Skill name mismatch: ' + name)
     for (const id of profile.tools) {

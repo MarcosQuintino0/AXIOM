@@ -15,6 +15,7 @@ import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { readContracts } from '../../scripts/documentation/contracts.js'
+import { skillFolder } from '../../scripts/skill-sources.js'
 import { discover, toolCatalog } from '../../scripts/tool-catalog/catalog.js'
 import { descriptors } from '../../scripts/tool-catalog/descriptors.js'
 import { usageSummary } from '../../scripts/tool-catalog/metrics.js'
@@ -84,7 +85,9 @@ test('every active QA command and skill reference resolves in both directions', 
   assert.deepEqual(new Set(actual), readContracts(repo).commands)
   for (const skill of catalog.skills) {
     const profile = record(
-      JSON.parse(readFileSync(join(repo, 'skills', skill, 'contracts/capabilities.json'), 'utf8')),
+      JSON.parse(
+        readFileSync(join(skillFolder(repo, skill), 'contracts/capabilities.json'), 'utf8'),
+      ),
     )
     assert.ok(Array.isArray(profile.tools))
     assert.deepEqual(
