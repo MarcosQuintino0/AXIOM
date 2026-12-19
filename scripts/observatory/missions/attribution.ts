@@ -3,9 +3,10 @@ import { type Attribution, type MissionRecord, type StageRecord, stages } from '
 const divergent = new Set(['fail', 'technical-failure'])
 const judged = new Set(['judge-material', 'judge-decision'])
 
-/** Merge every agent's stages for one attempt, in canonical order. */
+/** Exclude preparation and merge every other agent's stages for one attempt, in canonical order. */
 function trace(records: MissionRecord[]): StageRecord[] {
   return records
+    .filter((entry) => entry.role !== 'preparation')
     .flatMap((entry) => entry.stages)
     .sort((left, right) => stages.indexOf(left.stage) - stages.indexOf(right.stage))
 }

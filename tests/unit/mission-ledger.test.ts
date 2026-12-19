@@ -541,3 +541,18 @@ test('never credits absent operator measurements as a zero cost', () => {
     null,
   )
 })
+
+test('an abandoned operator cannot be credited by a positive judgement', () => {
+  const c = armCost([record({ verdict: 'abandoned', proven: false }), judge()])
+  assert.equal(c.abandoned, 1)
+  assert.equal(c.proven, 0)
+  assert.equal(c.reason, 'no-successes')
+  assert.equal(c.tokensPerProven, null)
+})
+test('preparation cannot supply a missing operator stage', () => {
+  const output = attribute([
+    record({ role: 'preparation', agent: 'prep', stages: [step('interpretation')] }),
+    record({ stages: [step('planning', 'fail')] }),
+  ])
+  assert.ok(output.uncertain.includes('earlier-stage-unobserved'))
+})

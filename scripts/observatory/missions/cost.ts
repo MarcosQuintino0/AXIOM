@@ -62,6 +62,7 @@ export function latestAttempts(records: MissionRecord[]): Map<string, MissionRec
 
 /** The judge decides when present. Every decisive record must be correct and proven. */
 export function provenSuccess(attempt: MissionRecord[]): boolean | null {
+  if (attempt.some((e) => e.role !== 'preparation' && e.verdict === 'abandoned')) return false
   const judges = attempt.filter((entry) => entry.role === 'judge')
   const decisive = judges.length ? judges : attempt.filter((entry) => entry.role === 'operator')
   if (
@@ -98,7 +99,7 @@ export function armCost(records: MissionRecord[]): ArmCost {
   const latest = latestAttempts(records)
   const proven = [...latest.values()].filter(provenSuccess).length
   const abandoned = [...latest.values()].filter((entries) =>
-    entries.some((entry) => entry.verdict === 'abandoned'),
+    entries.some((entry) => entry.role !== 'preparation' && entry.verdict === 'abandoned'),
   ).length
   const absent = [...Map.groupBy(records, (entry) => entry.mission).values()].some((group) => {
     const attempts = new Set(
