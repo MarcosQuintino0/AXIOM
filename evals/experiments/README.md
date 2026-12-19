@@ -26,3 +26,4 @@ Crie EXP-NNNN.md antes da avaliação. Registre objetivo, commits da referência
 - [Cenários por regra e fonte](EXP-0003.md)
 - [Compartilhar um caso de referência](EXP-0004.md)
 - [Conferência de fronteiras em planos de teste](EXP-0007.md)
+- [Recuperação antes da investigação](EXP-0015.md)
