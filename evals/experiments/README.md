@@ -1,5 +1,7 @@
 # Hipóteses
 
+- [Auditoria de evidências e missões por área](EXP-0011.md)
+
 - [Coordenação leve e releitura](EXP-0010.md)
 
 - [Interpretação, validação e prova](EXP-0009.md)
