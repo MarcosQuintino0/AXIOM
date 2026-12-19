@@ -1,0 +1,203 @@
+import { requireThat as check } from '../../core/shared/assertions.js'
+import { confirmationGaps } from './memory-binding.js'
+import {
+  parseCheck,
+  parseComponent,
+  parseFact,
+  parseLedger,
+  productKey,
+  statement,
+} from './memory-parse.js'
+import type {
+  ComponentVersion,
+  MemoryCheck,
+  MemoryClass,
+  MemoryFact,
+  MemoryLedger,
+  ProductRef,
+} from './memory-types.js'
+import { day, identifier } from './validation.js'
+
+/** Days a fact revision is kept after it is recorded, or after `validTo` for rules. */
+const retentionDays: Readonly<Record<MemoryClass, number>> = {
+  observation: 180,
+  hypothesis: 90,
+  proposal: 90,
+  rule: 365,
+  conflict: 365,
+  retired: 0,
+}
+
+/** Create an empty ledger for one product. */
+export function createLedger(product: ProductRef): MemoryLedger {
+  return parseLedger({
+    product,
+    facts: [],
+    components: [],
+    aliases: [],
+    retired: [],
+    quarantine: [],
+  })
+}
+
+/** Follow renames to the current fact ID. Aliases are acyclic by construction. */
+export function canonicalId(ledger: MemoryLedger, id: string): string {
+  let current = id
+  for (let hops = 0; hops <= ledger.aliases.length; hops++) {
+    const next = ledger.aliases.find((alias) => alias.from === current)
+    if (!next) return current
+    current = next.to
+  }
+  throw new Error('Cyclic memory alias')
+}
+
+function requireBinding(fact: MemoryFact, confirmation: MemoryCheck, message: string) {
+  const gaps = confirmationGaps(fact, confirmation)
+  check(gaps.length === 0, `${message} (${gaps.join(', ')})`)
+}
+
+function sameRevision(left: MemoryFact, right: MemoryFact) {
+  return JSON.stringify(left) === JSON.stringify(right)
+}
+
+function checkAdmission(ledger: MemoryLedger, fact: MemoryFact) {
+  check(
+    productKey(fact.product) === productKey(ledger.product),
+    'Memory fact belongs to another product',
+  )
+  check(
+    !ledger.retired.some((entry) => entry.id === canonicalId(ledger, fact.id)),
+    'Retired memory cannot be recorded again',
+  )
+  if (fact.class === 'rule') {
+    check(fact.confirmation, 'A rule requires an independent confirmation')
+    requireBinding(
+      fact,
+      fact.confirmation,
+      'A rule requires an independent, non-ticket check bound to the fact',
+    )
+  }
+  if (fact.source.kind === 'execution') check(fact.recipe, 'Execution facts require a data recipe')
+}
+
+/**
+ * Append one fact revision. Revisions may arrive in any order. Resubmitting an identical
+ * revision is a no-op; a different body under the same revision is kept and flagged as a conflict.
+ *
+ * @example
+ * recordFact(ledger, { id: 'fee-rate', class: 'observation', product: { organization: 'org-a',
+ *   scope: 'billing', product: 'orders' }, component: { id: 'api', version: '2.0' },
+ *   delivery: 'd-08', source: { id: 'tk-1', kind: 'ticket', revision: 'r1' }, revision: 1,
+ *   statement: 'Ticket reports a 5% fee', recordedOn: '2026-12-01', validFrom: '2026-12-01',
+ *   validTo: '2027-06-01', evidence: [] })
+ */
+export function recordFact(ledger: MemoryLedger, input: unknown): MemoryLedger {
+  const fact = parseFact(input)
+  checkAdmission(ledger, fact)
+  const duplicate = ledger.facts.some(
+    (known) =>
+      known.id === fact.id && known.revision === fact.revision && sameRevision(known, fact),
+  )
+  return duplicate ? ledger : { ...ledger, facts: [...ledger.facts, fact] }
+}
+
+/** Rename a fact ID. Old revisions keep their ID and are read through the alias. */
+export function renameFact(ledger: MemoryLedger, from: string, to: string): MemoryLedger {
+  check(identifier(from) && identifier(to) && from !== to, 'Invalid memory rename')
+  check(!ledger.aliases.some((alias) => alias.from === from), 'Memory ID already renamed')
+  check(canonicalId(ledger, to) !== from, 'Cyclic memory alias')
+  return { ...ledger, aliases: [...ledger.aliases, { from, to }] }
+}
+
+/** Retire a fact. The tombstone survives retention and any later restore. */
+export function retireFact(ledger: MemoryLedger, id: string, on: string, reason: string) {
+  const target = canonicalId(ledger, id)
+  check(!ledger.retired.some((entry) => entry.id === target), 'Memory already retired')
+  const retired = [...ledger.retired, { id: target, on: day(on), reason: statement(reason) }]
+  const quarantine = ledger.quarantine.filter((entry) => entry.id !== target)
+  return { ...ledger, retired, quarantine }
+}
+
+/** Set the current version of a component. Proofs pinned to another version become pending. */
+export function setComponent(ledger: MemoryLedger, input: unknown): MemoryLedger {
+  const component: ComponentVersion = parseComponent(input)
+  const others = ledger.components.filter((known) => known.id !== component.id)
+  return { ...ledger, components: [...others, component] }
+}
+
+/**
+ * Append a confirming revision of a fact from an independent, current check. This is the only
+ * way to lift a restored fact out of quarantine. The check must be bound to the latest revision
+ * (see {@link confirmationGaps}), be no older than that revision and newer than its confirmation,
+ * postdate the backup and cite evidence that is not already inside the ledger. An old or
+ * unrelated check therefore never becomes fresh proof.
+ *
+ * @example
+ * reconcileFact(ledger, 'fee-rate', { source: { id: 'suite-c', kind: 'test', revision: 'r9' },
+ *   checkedOn: '2026-12-14', evidence: '<sha256 of a new run>', subject: { product: { organization:
+ *   'org-a', scope: 'billing', product: 'orders' }, delivery: 'd-08', components: [{ id: 'api',
+ *   version: '2.0' }], claim: { key: 'fee', value: '5%' } } })
+ */
+export function reconcileFact(
+  ledger: MemoryLedger,
+  id: string,
+  confirmation: MemoryCheck,
+): MemoryLedger {
+  const target = canonicalId(ledger, id)
+  const revisions = ledger.facts.filter((fact) => canonicalId(ledger, fact.id) === target)
+  const latest = revisions.reduce<MemoryFact | undefined>(
+    (best, fact) => (!best || fact.revision > best.revision ? fact : best),
+    undefined,
+  )
+  check(latest, 'Unknown memory fact')
+  const parsed = parseCheck(confirmation)
+  requireBinding(latest, parsed, 'Reconciliation requires an independent source bound to the fact')
+  const known = new Set(ledger.facts.flatMap(citedEvidence))
+  check(!known.has(parsed.evidence), 'Reconciliation cannot reuse remembered evidence')
+  check(
+    parsed.checkedOn >= latest.recordedOn &&
+      parsed.checkedOn > (latest.confirmation?.checkedOn ?? ''),
+    'Reconciliation requires a check newer than the remembered revision',
+  )
+  const hold = ledger.quarantine.find((entry) => entry.id === target)
+  check(!hold || parsed.checkedOn > hold.takenOn, 'Reconciliation must postdate the backup')
+  const next = recordFact(ledger, {
+    ...latest,
+    id: target,
+    revision: latest.revision + 1,
+    recordedOn: parsed.checkedOn,
+    confirmation: parsed,
+  })
+  return { ...next, quarantine: next.quarantine.filter((entry) => entry.id !== target) }
+}
+
+function citedEvidence(fact: MemoryFact) {
+  return fact.confirmation ? [...fact.evidence, fact.confirmation.evidence] : fact.evidence
+}
+
+function daysBetween(from: string, to: string) {
+  return Math.floor((Date.parse(to) - Date.parse(from)) / 86_400_000)
+}
+
+function expired(fact: MemoryFact, today: string) {
+  const anchor = fact.class === 'rule' ? fact.validTo : fact.recordedOn
+  return daysBetween(anchor, today) > retentionDays[fact.class]
+}
+
+/** Outcome of a retention pass: what was discarded, by class, and the remaining ledger. */
+export interface RetentionReport {
+  ledger: MemoryLedger
+  discarded: { id: string; revision: number; class: MemoryClass }[]
+}
+
+/** Discard revisions past their class retention and every revision of retired facts. */
+export function applyRetention(ledger: MemoryLedger, today: string): RetentionReport {
+  const date = day(today)
+  const retired = new Set(ledger.retired.map((entry) => entry.id))
+  const discard = (fact: MemoryFact) =>
+    retired.has(canonicalId(ledger, fact.id)) || fact.class === 'retired' || expired(fact, date)
+  const discarded = ledger.facts
+    .filter(discard)
+    .map((fact) => ({ id: fact.id, revision: fact.revision, class: fact.class }))
+  return { ledger: { ...ledger, facts: ledger.facts.filter((fact) => !discard(fact)) }, discarded }
+}
