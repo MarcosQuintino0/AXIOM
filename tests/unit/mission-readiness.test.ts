@@ -495,3 +495,33 @@ test('an unreadable checkpoint does not block an unrelated healthy environment',
   )
   assert.deepEqual(calls, ['cli-b'])
 })
+
+test('invalid inputs preserve a readable checkpoint without reserving a probe', async (t) => {
+  const options = { root: workspace(t) }
+  const long = 'x'.repeat(1001)
+  await beginAction(options, contextA, 'a')
+  assert.equal(await reconcileAction(options, contextA, 'a', long), false)
+  assert.equal(readGuard(options.root, contextA).actions['a']?.status, 'pending')
+  assert.equal(await reconcileAction(options, contextA, 'a', long.slice(1)), true)
+  let reservations = 0
+  for (const stage of [' ', long]) {
+    await assert.rejects(
+      guardedProbe(options, contextA, {
+        stage,
+        balance: 1,
+        cost: 1,
+        evidence: null,
+        reserve: async () => {
+          reservations++
+          return true
+        },
+        run: () => Promise.reject(new Error('unexpected probe')),
+      }),
+      /stage/u,
+    )
+  }
+  assert.equal(reservations, 0)
+  await assert.rejects(admit(options, { ...contextA, version: long }), /checkpoint/u)
+  await assert.rejects(recordFailure(options, contextA, '', 'fail'), /checkpoint/u)
+  assert.equal((await admit(options, contextA)).status, 'admitted')
+})

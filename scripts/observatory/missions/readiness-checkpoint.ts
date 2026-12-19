@@ -150,6 +150,7 @@ const stateSchema = closed({
 })
 
 function save(dir: string, state: GuardState): void {
+  checked(state, stateSchema, 'Invalid readiness checkpoint')
   const temporary = join(dir, `state.${randomUUID()}.tmp`)
   writeFileSync(temporary, JSON.stringify(state, null, 2) + '\n', { flag: 'wx' })
   renameSync(temporary, join(dir, 'state.json'))
@@ -289,6 +290,7 @@ export async function guardedProbe(
   context: ReadinessContext,
   request: ProbeRequest,
 ): Promise<ProbeOutcome> {
+  checked(request.stage, textValue, 'Invalid readiness stage')
   return locked<ProbeOutcome>(options, context, async (state, persist) => {
     const reason = refusal(state, request)
     if (reason) return { status: 'cancelled', reason }
@@ -381,7 +383,12 @@ export async function reconcileAction(
   receipt: string,
 ): Promise<boolean | { status: 'busy' }> {
   return locked(options, context, (state, persist) => {
-    if (state.actions[action]?.status !== 'pending' || receipt.trim() === '') return false
+    if (
+      state.actions[action]?.status !== 'pending' ||
+      receipt.trim() === '' ||
+      [...receipt].length > textValue.maxLength
+    )
+      return false
     state.actions[action] = { status: 'reconciled', receipt }
     persist()
     return true
