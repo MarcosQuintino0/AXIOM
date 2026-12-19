@@ -1,0 +1,11 @@
+{
+  "id": "evidence-trace",
+  "version": "1.0.0",
+  "purpose": "Trace recorded lab evidence of a finding without locking, running plans or writing.",
+  "inputs": ["lab session folder in the QA area", "optional finding id"],
+  "outputs": ["evidence trace with runs, proofs and gaps"],
+  "uses": ["modules", "context", "core", "contracts"],
+  "dependsOn": [],
+  "permissions": ["read-qa-area"],
+  "cost": "low"
+}

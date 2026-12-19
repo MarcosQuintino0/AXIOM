@@ -61,6 +61,7 @@
     "test:browser": "npm run build && node --import tsx --test --test-concurrency=1 \"tests/browser/*.test.ts\"",
     "lint:prune": "npm run lint -- --prune",
     "lint:architecture": "tsx scripts/check-architecture.ts",
+    "architecture:index": "tsx scripts/check-architecture.ts --write",
     "lint:duplicates": "jscpd --min-lines 12 --min-tokens 120 --threshold 0 --silent src scripts",
     "quality": "tsx scripts/quality-gates.ts static",
     "lint:report": "eslint --config eslint.quality.mjs src scripts",

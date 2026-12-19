@@ -50,7 +50,10 @@ e declare o comportamento com dados reais como sem medição. Consulte o
   inglês. Preserve os contratos localizados apresentados ao usuário.
 - Localize os pontos afetados no
   [mapa de módulos](../../docs/engenharia/arquitetura.md). Exercite o fluxo
-  pela entrada que o usuário usa, com dados sintéticos.
+  pela entrada que o usuário usa, com dados sintéticos. Para acrescentar uma
+  capacidade, siga o [roteiro de extensão](../../docs/engenharia/extensao.md):
+  declare `capability.json` na pasta da área, rode
+  `npm run architecture:index` e não edite o coordenador.
 - Consulte os [limites de qualidade](../../docs/engenharia/qualidade.md).
   Verifique responsabilidades, ciclos, nomes, conversões de tipos e duplicações.
   Corrija novos excessos na origem. Use `npm run lint:prune` apenas para reduzir

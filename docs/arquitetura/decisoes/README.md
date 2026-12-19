@@ -37,6 +37,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0031 · Recomendações por evento e ensaio de autonomia](0031-eventos-autonomia.md) | Como limitar recomendações e simulações locais? |
 | [0033 · Adaptadores locais](0033-adaptadores.md) | Como guardar propostas e tentativas sem perder a origem? |
 | [0034 · Consulta local explícita](0034-consulta-local.md) | Como consultar evidências sem inferir uma ordem de execução? |
+| [0035 · Índice de capacidades](0035-capacidades.md) | Como declarar operações sem duplicar o catálogo no coordenador? |
 
 ## Quando escrever
 

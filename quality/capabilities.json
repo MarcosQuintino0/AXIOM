@@ -1,0 +1,55 @@
+{
+  "generatedFrom": "src/modules/**/capability.json",
+  "capabilities": [
+    {
+      "id": "coverage-review",
+      "version": "1.0.0",
+      "owner": "modules/coverage-review",
+      "purpose": "Report coverage gaps from a ledger and verified run evidence without crediting unverified observations.",
+      "cost": "low",
+      "inputs": [
+        "coverage ledger",
+        "recorded runs of the session"
+      ],
+      "outputs": [
+        "coverage snapshot",
+        "ranked coverage gaps"
+      ],
+      "uses": [
+        "modules",
+        "context",
+        "tools",
+        "core",
+        "contracts"
+      ],
+      "dependsOn": [],
+      "permissions": [
+        "read-qa-area"
+      ]
+    },
+    {
+      "id": "evidence-trace",
+      "version": "1.0.0",
+      "owner": "modules/evidence-trace",
+      "purpose": "Trace recorded lab evidence of a finding without locking, running plans or writing.",
+      "cost": "low",
+      "inputs": [
+        "lab session folder in the QA area",
+        "optional finding id"
+      ],
+      "outputs": [
+        "evidence trace with runs, proofs and gaps"
+      ],
+      "uses": [
+        "modules",
+        "context",
+        "core",
+        "contracts"
+      ],
+      "dependsOn": [],
+      "permissions": [
+        "read-qa-area"
+      ]
+    }
+  ]
+}

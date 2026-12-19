@@ -1,0 +1,11 @@
+{
+  "id": "receipt-reader",
+  "version": "0.1.0",
+  "purpose": "Read synthetic test receipts of one authorized delivery and attempt.",
+  "inputs": ["product", "delivery", "attempt", "synthetic receipt files in the QA area"],
+  "outputs": ["receipt state", "proof reference", "gaps"],
+  "uses": [],
+  "dependsOn": [],
+  "permissions": ["read-qa-area"],
+  "cost": "low"
+}
