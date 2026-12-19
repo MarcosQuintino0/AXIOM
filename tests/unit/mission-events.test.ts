@@ -236,7 +236,7 @@ test('auditEvents blocks conflicting duplicates, sequence holes and reordering',
     [[event(0), event(0, { id: 'ev-x' })], 'duplicate-seq', 'seq'],
     [[event(0), event(2)], 'sequence-gap', 'seq'],
     [[event(1)], 'sequence-gap', 'seq'],
-    [[event(0, { turn: 2 }), event(1)], 'out-of-order', 'turn'],
+    [[event(0), event(1, { turn: 2 }), event(2)], 'out-of-order', 'turn'],
     [[event(0, { at: '2026-12-19T11:00:00Z' }), event(1)], 'out-of-order', 'at'],
     [[event(0, { parent: 'ev-9' })], 'orphan-parent', 'parent'],
     [[event(0, { parent: 'ev-1' }), event(1)], 'orphan-parent', 'parent'],
@@ -369,4 +369,21 @@ test('a second counter producer cannot double the cost of a model call', () => {
     )
   }
   assert.equal(failure(batch([event(0), event(1, { clock: 'imported' })]))?.field, 'clock')
+})
+
+test('turn numbers are contiguous and each turn declares its model counter or gap', () => {
+  assert.equal(failure(batch([event(0, { turn: 5 })]))?.field, 'turn')
+  assert.equal(failure(batch([event(0), event(1, { turn: 3 })]))?.code, 'sequence-gap')
+  assert.equal(
+    failure(batch([event(0), event(1, { turn: 2, source: 'tool' })]))?.code,
+    'missing-root',
+  )
+  assert.equal(
+    failure(batch([event(0), event(1, { turn: 2, parent: 'ev-0' })]))?.code,
+    'orphan-parent',
+  )
+  const original = ready(batch([event(0)]))
+  original.total.input = 0
+  assert.equal(original.turns[0]?.usage.input, 'not-measured')
+  assert.equal(ready(batch([event(0)])).total.input, 'not-measured')
 })

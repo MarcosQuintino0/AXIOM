@@ -92,6 +92,7 @@ type EventCode =
   | 'conflicting-duplicate'
   | 'duplicate-seq'
   | 'sequence-gap'
+  | 'missing-root'
   | 'out-of-order'
   | 'orphan-parent'
   | 'missing-reason'
@@ -274,6 +275,7 @@ function orderFailure(event: MissionEvent, index: number, before: MissionEvent |
   if (before && before.clock !== event.clock) return fail('out-of-order', event.id, 'clock')
   if (before?.seq === event.seq) return fail('duplicate-seq', event.id, 'seq')
   if (event.seq !== index) return fail('sequence-gap', event.id, 'seq')
+  if (event.turn > (before?.turn ?? 0) + 1) return fail('sequence-gap', event.id, 'turn')
   if (before && event.turn < before.turn) return fail('out-of-order', event.id, 'turn')
   if (before && Date.parse(event.at) < Date.parse(before.at))
     return fail('out-of-order', event.id, 'at')
@@ -296,11 +298,14 @@ function relationFailure(event: MissionEvent, earlier: Set<string>) {
 function chainFailure(list: MissionEvent[]): EventFailure | null {
   const earlier = new Set<string>()
   for (const [index, event] of list.entries()) {
+    if (event.turn !== list[index - 1]?.turn) earlier.clear()
     const failure = orderFailure(event, index, list[index - 1]) ?? relationFailure(event, earlier)
     if (failure) return failure
     earlier.add(event.id)
   }
-  return null
+  const covered = new Set(list.filter(counterOwner).map((event) => event.turn))
+  const missing = list.find((event) => !covered.has(event.turn))
+  return missing ? fail('missing-root', missing.id, 'turn') : null
 }
 
 function sum(left: Metric, right: Metric): Metric {
@@ -309,7 +314,7 @@ function sum(left: Metric, right: Metric): Metric {
 }
 
 function addUsage(left: Usage | undefined, right: Usage): Usage {
-  if (left === undefined) return right
+  if (left === undefined) return { ...right }
   return {
     input: sum(left.input, right.input),
     output: sum(left.output, right.output),
@@ -443,7 +448,7 @@ export function auditEvents(record: MissionRecord, raw: unknown): EventsResult {
     duplicates: read.duplicates,
     childUsage: read.list.filter((event) => event.parent !== null && event.usage !== null).length,
     turns: [...turns].map(([turn, usage]) => ({ turn, usage })),
-    total: total ?? unmeasured,
+    total: total ?? { ...unmeasured },
     stages: stageDeltas(record, checked),
   }
 }
