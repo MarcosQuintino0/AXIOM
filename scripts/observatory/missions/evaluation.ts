@@ -240,7 +240,8 @@ function metricsOf(results: readonly CaseResult[]): Metrics {
  * adapter is never called. Otherwise the adapter ranks each query from the query and copies of
  * the eligible items alone. Ranking is stable, repeated and unknown ids are dropped, and an
  * answer holds at most three whole references, each scoring `minScore` or more, within 2400
- * serialized UTF-8 bytes including ids. It abstains when the adapter is unavailable, no item is confident or the best one
+ * serialized UTF-8 bytes including ids. It abstains when the adapter is unavailable,
+ * no item is confident or the best one
  * exceeds the limit. Throws when the request, the corpus or the cases are malformed.
  */
 export function evaluate(input: EvalInput): EvalReport {

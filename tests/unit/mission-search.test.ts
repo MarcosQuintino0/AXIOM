@@ -338,6 +338,7 @@ test('rejects normalized impossible dates, missing provenance and empty excerpts
   ])
   assert.deepEqual(buildIndex(request, data).items, [])
   assert.throws(() => buildIndex({ ...request, asOf: '2026-13-01' }, data))
+  assert.throws(() => buildIndex({ ...request, asOf: '2026-06-02T24:00:00Z' }, data))
   assert.throws(() => buildIndex({ ...request, asOf: '2026-06-02T12:00:00' }, data))
   assert.doesNotThrow(() => buildIndex({ ...request, asOf: '2026-06-02T12:00:00Z' }, data))
 })

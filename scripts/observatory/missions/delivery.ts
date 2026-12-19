@@ -144,6 +144,9 @@ function resumeFailure(previous: Context | null, items: readonly Excerpt[], fiel
 }
 
 function itemFailure(receipt: Context, received: Context): DeliveryFailure | null {
+  const declared = new Set(receipt.items.map((item) => item.id))
+  const extra = received.items.find((item) => !declared.has(item.id))
+  if (extra) return fail('unexpected-item', extra.id, 'items')
   for (const [position, expected] of receipt.items.entries()) {
     const at = received.items.findIndex((item) => item.id === expected.id)
     const seen = received.items[at]
@@ -152,9 +155,7 @@ function itemFailure(receipt: Context, received: Context): DeliveryFailure | nul
     if (seen.sha256 !== expected.sha256 || seen.bytes !== expected.bytes)
       return fail('content-mismatch', expected.id, 'sha256')
   }
-  const declared = new Set(receipt.items.map((item) => item.id))
-  const extra = received.items.find((item) => !declared.has(item.id))
-  return extra ? fail('unexpected-item', extra.id, 'items') : null
+  return null
 }
 
 function comparison(receipt: Context, received: Context, previous: Context | null) {
@@ -195,6 +196,7 @@ export function verifyDelivery(
   const previous = readPrevious(resumedFrom)
   if (previous && isFailure(previous)) return blocked(previous)
   const failure =
+    (previous && shapeFailure(previous.items, 'resumedFrom')) ??
     shapeFailure(declared.items, 'receipt') ??
     shapeFailure(seen.items, 'received') ??
     comparison(declared, seen, previous)

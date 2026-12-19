@@ -95,7 +95,7 @@ function consistent(actions: Action[], observed: Action[], confirmation: Confirm
 }
 
 /**
- * Restore a persisted state of the same attempt. Returns `null` for another attempt, an unknown
+ * Restore a trusted, serially persisted state of the same attempt. Returns `null` for another attempt, an unknown
  * or missing field, or an impossible combination. An interrupted confirmation becomes `failed`.
  */
 export function restoreDispatch(raw: unknown, attempt: string): DispatchState | null {

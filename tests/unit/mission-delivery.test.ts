@@ -74,6 +74,7 @@ test('blocks a missing, extra, reordered or swapped excerpt', () => {
   swapped.items[1] = { id: 'b', content: excerpts.c }
   const cases: [unknown, string, string][] = [
     [viewOf(['a']), 'missing-item', 'b'],
+    [viewOf(['c', 'a', 'b']), 'unexpected-item', 'c'],
     [viewOf(['a', 'b', 'c']), 'unexpected-item', 'c'],
     [viewOf(['b', 'a']), 'order-mismatch', 'a'],
     [swapped, 'content-mismatch', 'b'],
@@ -177,5 +178,12 @@ test('blocks duplicated bytes even when the second id differs', () => {
   assert.equal(
     failure(verifyDelivery({ ...source, items }, viewOf(['a', 'b'])))?.code,
     'duplicate-content',
+  )
+})
+
+test('an invalid previous receipt cannot authorize a resume', () => {
+  assert.equal(
+    failure(verifyDelivery(receiptOf(['b']), viewOf(['b']), receiptOf(['a', 'a'])))?.code,
+    'duplicate-id',
   )
 })

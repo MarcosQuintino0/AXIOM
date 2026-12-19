@@ -10,7 +10,7 @@ export interface SearchRequest {
   text: string
   /** ISO 8601 instant or date at which validity windows are evaluated. */
   asOf: string
-  /** Source IDs the caller is allowed to read. */
+  /** Allowed item ids. The origin field is informational. */
   sources: readonly string[]
 }
 
@@ -107,7 +107,11 @@ function isStringArray(value: unknown): value is string[] {
 }
 
 function instant(value: string): number | null {
-  if (!/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2}))?$/u.test(value))
+  if (
+    !/^\d{4}-\d{2}-\d{2}(?:T(?:[01]\d|2[0-3]):\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2}))?$/u.test(
+      value,
+    )
+  )
     return null
   const day = value.slice(0, 10)
   const date = new Date(day)
@@ -218,7 +222,7 @@ function normalizeKey(key: string): string {
   return key.trim().toLowerCase()
 }
 
-/** Every item whose key has more than one distinct value is dropped, wherever it would rank. */
+/** Keys ignore case. Trimmed values are case-sensitive. Every item whose key has more than one distinct value is dropped, wherever it would rank. */
 function dropConflicts(items: readonly CorpusItem[], view: View): CorpusItem[] {
   const keyed = groupBy(
     items.filter((item) => normalizeKey(item.key) !== ''),
