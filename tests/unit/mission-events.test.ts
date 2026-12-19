@@ -357,3 +357,16 @@ test('an unknown cumulative root leaves the next difference unknown', () => {
   assert.equal(result.turns[2]?.usage.input, 'not-measured')
   assert.equal(result.turns[3]?.usage.input, 5)
 })
+
+test('a second counter producer cannot double the cost of a model call', () => {
+  for (const usageMode of ['incremental', 'cumulative']) {
+    const charge = event(0, { usage: usage(10) })
+    const external = event(1, { source: 'client', usage: usage(10) })
+    assert.equal(failure(batch([charge, external], { usageMode }))?.field, 'usage')
+    assert.equal(
+      failure(batch([charge, event(1, { source: 'tool', reset: true })], { usageMode }))?.field,
+      'reset',
+    )
+  }
+  assert.equal(failure(batch([event(0), event(1, { clock: 'imported' })]))?.field, 'clock')
+})

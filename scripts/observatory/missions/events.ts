@@ -271,6 +271,7 @@ function readEvents(items: unknown[]): Read | EventFailure {
 }
 
 function orderFailure(event: MissionEvent, index: number, before: MissionEvent | undefined) {
+  if (before && before.clock !== event.clock) return fail('out-of-order', event.id, 'clock')
   if (before?.seq === event.seq) return fail('duplicate-seq', event.id, 'seq')
   if (event.seq !== index) return fail('sequence-gap', event.id, 'seq')
   if (before && event.turn < before.turn) return fail('out-of-order', event.id, 'turn')
@@ -282,6 +283,8 @@ function orderFailure(event: MissionEvent, index: number, before: MissionEvent |
 function relationFailure(event: MissionEvent, earlier: Set<string>) {
   if (event.parent !== null && !earlier.has(event.parent))
     return fail('orphan-parent', event.id, 'parent')
+  if (event.parent === null && event.source !== 'model' && event.usage !== null)
+    return fail('invalid-field', event.id, 'usage')
   if (event.availability === 'lost') return fail('transport-loss', event.id, 'availability')
   if (event.repeat > 0 && event.reason === null) return fail('missing-reason', event.id, 'reason')
   if ((event.proof !== null) !== (event.availability === 'available'))
@@ -344,6 +347,10 @@ function nextDelta(
   return delta
 }
 
+function counterOwner(event: MissionEvent) {
+  return event.source === 'model' && event.parent === null
+}
+
 /**
  * Incremental values are deltas already. Cumulative values are running totals from zero; a
  * decrease needs `reset: true`, and an unmeasured counter leaves the next delta unknown.
@@ -353,10 +360,10 @@ function measure(list: MissionEvent[], mode: UsageMode): Measured[] | EventFailu
   let previous: RawUsage = zeros()
   const measured: Measured[] = []
   for (const event of list) {
-    if (event.reset && (mode === 'incremental' || event.parent !== null))
+    if (event.reset && (mode === 'incremental' || !counterOwner(event)))
       return fail('unexpected-reset', event.id, 'reset')
     if (event.reset) previous = zeros()
-    if (event.usage === null && event.source === 'model' && event.parent === null) {
+    if (event.usage === null && counterOwner(event)) {
       previous = { input: null, output: null, cacheRead: null, cacheWrite: null }
       measured.push({ event, delta: unmeasured })
       continue
