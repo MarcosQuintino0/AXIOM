@@ -63,6 +63,8 @@ function event(seq: number, extra: Event = {}): Event {
     call: null,
     parent: null,
     stage: 'planning',
+    clock: 'observed',
+    origin: 'query',
     at: `2026-12-19T10:00:0${seq}Z`,
     durationMs: 10,
     tool: null,
@@ -300,6 +302,9 @@ test('auditEvents rejects raw content and malformed events with the event id', (
     [{ id: '' }, 'id'],
     [{ seq: -1 }, 'seq'],
     [{ turn: 0 }, 'turn'],
+    [{ clock: 'recent' }, 'clock'],
+    [{ origin: 'raw' }, 'origin'],
+    [{ at: '2026-02-30T00:00:00Z' }, 'at'],
     [{ stage: 'deploy' }, 'stage'],
     [{ at: '2026-12-19 10:00' }, 'at'],
     [{ at: '2026-13-40T10:00:00Z' }, 'at'],
@@ -320,7 +325,10 @@ test('auditEvents rejects raw content and malformed events with the event id', (
 
 test('auditEvents isolates arms, detects transport failures and never prices a missing turn at zero', () => {
   assert.equal(auditEvents({ ...record, arm: 'another' }, batch(incremental)).status, 'blocked')
-  assert.equal(failure(batch([event(0, { status: 'timeout' })]))?.code, 'transport-loss')
+  assert.equal(
+    ready(batch([event(0, { status: 'timeout', origin: 'result', clock: 'imported' })])).events,
+    1,
+  )
   assert.equal(failure(batch([event(0, { availability: 'lost' })]))?.id, 'ev-0')
   assert.equal(
     ready(batch([event(0), event(1, { turn: 2, usage: usage(10) })])).total.input,
@@ -332,4 +340,20 @@ test('auditEvents isolates arms, detects transport failures and never prices a m
     ).total.input,
     'not-measured',
   )
+})
+
+test('an unknown cumulative root leaves the next difference unknown', () => {
+  const result = ready(
+    batch(
+      [
+        event(0, { usage: usage(10) }),
+        event(1, { turn: 2 }),
+        event(2, { turn: 3, usage: usage(25) }),
+        event(3, { turn: 4, usage: usage(30) }),
+      ],
+      { usageMode: 'cumulative' },
+    ),
+  )
+  assert.equal(result.turns[2]?.usage.input, 'not-measured')
+  assert.equal(result.turns[3]?.usage.input, 5)
 })

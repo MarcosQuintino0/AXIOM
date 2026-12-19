@@ -23,6 +23,8 @@ export interface MissionEvent {
   call: string | null
   parent: string | null
   stage: Stage
+  clock: 'observed' | 'imported'
+  origin: 'manual' | 'history' | 'query' | 'result' | 'summary' | 'detail' | 'answer' | 'unknown'
   at: string
   durationMs: number | null
   tool: string | null
@@ -153,7 +155,10 @@ const text: Check = (v) => typeof v === 'string' && v.trim() !== ''
 const integer: Check = (v) => typeof v === 'number' && Number.isSafeInteger(v)
 const count: Check = (v) => integer(v) && Number(v) >= 0
 const instant: Check = (v) =>
-  typeof v === 'string' && instantPattern.test(v) && !Number.isNaN(Date.parse(v))
+  typeof v === 'string' &&
+  instantPattern.test(v) &&
+  !Number.isNaN(Date.parse(v)) &&
+  new Date(v).toISOString().slice(0, 19) === v.slice(0, 19)
 const oneOf =
   (list: readonly string[]): Check =>
   (v) =>
@@ -177,6 +182,8 @@ const eventSpec: Record<keyof MissionEvent, Check> = {
   call: nullable(opaque),
   parent: nullable(opaque),
   stage: oneOf(stages),
+  clock: oneOf(['observed', 'imported']),
+  origin: oneOf(['manual', 'history', 'query', 'result', 'summary', 'detail', 'answer', 'unknown']),
   at: instant,
   durationMs: nullable(count),
   tool: nullable(opaque),
@@ -275,8 +282,7 @@ function orderFailure(event: MissionEvent, index: number, before: MissionEvent |
 function relationFailure(event: MissionEvent, earlier: Set<string>) {
   if (event.parent !== null && !earlier.has(event.parent))
     return fail('orphan-parent', event.id, 'parent')
-  if (event.availability === 'lost' || event.status === 'timeout')
-    return fail('transport-loss', event.id, 'availability')
+  if (event.availability === 'lost') return fail('transport-loss', event.id, 'availability')
   if (event.repeat > 0 && event.reason === null) return fail('missing-reason', event.id, 'reason')
   if ((event.proof !== null) !== (event.availability === 'available'))
     return fail('proof-unavailable', event.id, 'proof')
@@ -351,6 +357,7 @@ function measure(list: MissionEvent[], mode: UsageMode): Measured[] | EventFailu
       return fail('unexpected-reset', event.id, 'reset')
     if (event.reset) previous = zeros()
     if (event.usage === null && event.source === 'model' && event.parent === null) {
+      previous = { input: null, output: null, cacheRead: null, cacheWrite: null }
       measured.push({ event, delta: unmeasured })
       continue
     }
