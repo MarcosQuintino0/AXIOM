@@ -48,6 +48,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0043 · Releitura na coordenação](0043-releitura.md) | Adotar a candidata com releitura obrigatória? |
 | [0044 · Auditoria de missões](0044-auditoria.md) | Como separar extração, avaliação e comparação? |
 | [0045 · Prontidão do cliente](0045-prontidao.md) | Como evitar repetir uma sondagem técnica que falhou? |
+| [0046 · Conferência de eventos](0046-eventos.md) | Como conferir chamadas sem duplicar custos? |
 
 ## Quando escrever
 

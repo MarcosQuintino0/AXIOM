@@ -1,5 +1,7 @@
 # Mapa dos módulos
 
+A [conferência de eventos](eventos.md) é opcional e pertence ao observatório de engenharia.
+
 A [prontidão do cliente](prontidao.md) pertence à engenharia do observatório. Não participa da execução do produto.
 
 A CLI recebe a missão e despacha comandos para coleta, investigação e
