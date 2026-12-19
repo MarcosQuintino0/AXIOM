@@ -112,7 +112,7 @@ function missionCard({ series, detail: d }: Located): string {
     ['Mudança', changeLabels[d.change]],
   ]
   const rows = fields.map(([name, text]) => `<dt>${name}</dt><dd>${text}</dd>`).join('')
-  return `<article class="mission"><h3>${escapeHtml(d.mission)}</h3><dl>${rows}</dl></article>`
+  return `<article class="mission"><h3>${escapeHtml(d.mission)} · ${escapeHtml(d.arm)} · ${escapeHtml(d.sha)}</h3><dl>${rows}</dl></article>`
 }
 
 type Area = [string, Located[]]

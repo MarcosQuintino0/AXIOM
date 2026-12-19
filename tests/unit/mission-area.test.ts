@@ -267,6 +267,8 @@ test('details keep missing measurements and decisions explicit', () => {
     tokens: null,
     durationMs: null,
   })
+  assert.equal(details[1]?.proof, null)
+  assert.equal(details[1]?.expected, null)
   assert.equal(details[2]?.divergence, null)
   assert.equal(details[2]?.expected, 'synthetic objective')
   assert.equal(details[2]?.proof, 'proof/report')

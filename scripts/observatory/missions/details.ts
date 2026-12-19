@@ -44,7 +44,7 @@ function attempts(entries: MissionRecord[]): AttemptCost[] {
 }
 
 /** Decision of the latest attempt. Abandonment wins; missing verdicts stay unknown. */
-export function missionDecision(latest: MissionRecord[]): MissionDetail['decision'] {
+function missionDecision(latest: MissionRecord[]): MissionDetail['decision'] {
   if (decisive(latest).some((entry) => entry.verdict === 'abandoned')) return 'abandoned'
   const success = provenSuccess(latest)
   if (success === null) return 'unknown'
@@ -71,6 +71,14 @@ function divergentStep(latest: MissionRecord[], stage: Stage | null): StageRecor
     )
 }
 
+function lastProof(latest: MissionRecord[], decision: MissionDetail['decision']) {
+  if (decision !== 'proven') return undefined
+  return latest
+    .filter((entry) => entry.role === 'operator')
+    .flatMap((entry) => entry.stages)
+    .findLast((item) => item.proof !== null)
+}
+
 function detail(
   sample: MissionRecord,
   all: MissionRecord[],
@@ -79,12 +87,8 @@ function detail(
   const last = Math.max(...all.map((entry) => entry.attempt))
   const latest = all.filter((entry) => entry.attempt === last)
   const { first } = attribute(latest)
-  const step =
-    divergentStep(latest, first) ??
-    latest
-      .filter((entry) => entry.role === 'operator')
-      .flatMap((entry) => entry.stages)
-      .findLast((item) => item.proof !== null)
+  const decision = missionDecision(latest)
+  const step = divergentStep(latest, first) ?? lastProof(latest, decision)
   const failures = decisive(latest).flatMap((entry) => entry.stages.flatMap((s) => s.failures))
   return {
     mission: sample.mission,
@@ -97,7 +101,7 @@ function detail(
     sha: sample.sha,
     arm: sample.arm,
     effort: { ...sample.effort },
-    decision: missionDecision(latest),
+    decision,
     divergence: first,
     expected: step?.objective ?? null,
     action: step?.action ?? null,

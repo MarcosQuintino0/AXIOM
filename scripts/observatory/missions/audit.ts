@@ -7,7 +7,7 @@ import { isRecord } from '../../../src/contracts/record.js'
 export const auditSchema = 'qa-mission-audit/1'
 
 /** Reasons that block a whole batch. None of them is attributed to the QA under audit. */
-export type AuditCode =
+type AuditCode =
   | 'invalid-format'
   | 'unknown-version'
   | 'batch-mismatch'
@@ -23,7 +23,7 @@ export type AuditCode =
   | 'ambiguous-verdict'
 
 /** One blocking problem. `id` names the response involved, or `null` for batch-level problems. */
-export interface AuditIssue {
+interface AuditIssue {
   code: AuditCode
   batch: string
   id: string | null
@@ -180,10 +180,10 @@ export const traceStages = [
 ] as const
 
 /** One link of the evidence chain. */
-export type TraceStage = (typeof traceStages)[number]
+type TraceStage = (typeof traceStages)[number]
 
 /** A normalized value; `null` or `undefined` means the data was not available. */
-export type TraceValue = string | number | boolean | null | undefined
+type TraceValue = string | number | boolean | null | undefined
 
 /**
  * Values observed at each link, already normalized to one comparable domain by the caller.
@@ -206,7 +206,8 @@ export type Deviation =
 /**
  * Walk the chain in order and report the first link whose value differs (strict equality)
  * from the link before it. Missing data before any divergence makes the result indeterminate,
- * since a later difference could not be placed.
+ * since a later difference could not be placed. A disagreement with the reference
+ * identifies a boundary, not which of the two values is correct.
  */
 export function firstDeviation(trace: Trace): Deviation {
   let last: { stage: TraceStage; value: string | number | boolean } | null = null

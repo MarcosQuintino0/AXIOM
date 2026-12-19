@@ -35,7 +35,7 @@ export function writeMissionPanel(root: string, reference?: string): string {
 /** Undefined keeps the default adjacent comparison; null marks a blank reference arm. */
 function requestedArm(args: string[]): string | null | undefined {
   if (args.length !== 2) return undefined
-  return args.slice(1).join('').trim() || null
+  return args[1]?.trim() || null
 }
 
 /** Handle `measure -- missions <action>`. Paths are resolved from the repository root. */

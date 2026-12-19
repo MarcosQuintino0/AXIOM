@@ -161,7 +161,7 @@ test('firstDeviation locates a mutation at each link after the reference', () =>
   }
 })
 
-test('firstDeviation blames the first link when the reference itself differs', () => {
+test('firstDeviation locates a disagreement between the tool and the reference', () => {
   assert.deepEqual(firstDeviation({ ...control, reference: 11 }), {
     status: 'deviation',
     stage: 'tool',

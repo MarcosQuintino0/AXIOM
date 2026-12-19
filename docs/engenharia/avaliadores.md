@@ -20,7 +20,7 @@ flowchart LR
 2. Monte o laboratório com identificadores sintéticos. Restaure a massa a cada caso e confirme a restauração em outra leitura. Um único escritor controla os efeitos. Use uma cópia para retirar e devolver evidências. Nunca edite um produto investigado.
 3. Defina o oráculo fora da implementação avaliada. Para Investigation, confirme intenção, efeito, entidade e prazo por leitura independente. Para Automation, vincule teste e tentativa à mesma regra nas versões com falha e com correção. Uma resposta HTTP favorável não comprova persistência. Uma hipótese de causa continua incerta até prova específica.
 4. Entregue o lote ao extrator. Um lote bloqueado suspende a comparação inteira. Preserve as entradas e registre o incidente de avaliação, sem registrar erro do operador por defeito do extrator. A verificação de formato não resolve conflitos semânticos. Um juiz sem rótulo de braço deve revisar a frase e o indicador. Ausência de dados não é prova negativa.
-5. Registre a primeira diferença observável, inclusive se estiver no juiz. Uma consulta sem dados comprovadamente ausentes na origem é diferente da perda de dados em trânsito. Marque incerteza se a etapa anterior não tiver sido observada. Preserve as tentativas falhas e as recusas.
+5. Registre a primeira diferença observável, inclusive se estiver no juiz. Uma consulta sem dados comprovadamente ausentes na origem é diferente da perda de dados em trânsito. A primeira diferença entre referência e ferramenta exige verificar ambas antes de atribuir a causa. Marque incerteza se a etapa anterior não tiver sido observada. Preserve as tentativas falhas e as recusas.
 
 ## Exercício de extensão em sessão limpa
 
