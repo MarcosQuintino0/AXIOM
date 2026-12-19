@@ -1,5 +1,9 @@
 # Referências
 
+## Entrada e evidência em 18/12/2026
+
+O [EXP-0008](../experiments/EXP-0008.md) congelou a referência `890e1537c68e405b3bb0a8ae28dedecdf198130b`, Node 24.11.1, pacote 0.1.0-dev.1 e lockfile SHA-256 `b0366f6b4ac6a919413915e254d6d06de5e870c553a74696292751e4ddb6b374`. O conjunto inédito é privado. A referência foi instalada em pasta separada antes da comparação.
+
 ## Acervo por entrega em 17/12/2026
 
 O [EXP-0006](../experiments/EXP-0006.md) parte de `fdce50d8cabb904dcffb8c03b81b9de30ecf40f7`, pacote 0.1.0-dev.1, Node 24.11.1 e SHA-256 do lockfile `b0366f6b4ac6a919413915e254d6d06de5e870c553a74696292751e4ddb6b374`. Recuperar as skills e ferramentas da mesma revisão. Fixar modelo e esforço no manifesto de cada comparação antes de executar. Não atribuir medições de uma árvore em alteração à referência.
