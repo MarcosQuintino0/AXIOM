@@ -47,6 +47,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0042 · Detecção demonstrada sobre o ciclo de cobertura](0042-deteccao.md) | Quando um teste demonstrou detecção? |
 | [0043 · Releitura na coordenação](0043-releitura.md) | Adotar a candidata com releitura obrigatória? |
 | [0044 · Auditoria de missões](0044-auditoria.md) | Como separar extração, avaliação e comparação? |
+| [0045 · Prontidão do cliente](0045-prontidao.md) | Como evitar repetir uma sondagem técnica que falhou? |
 
 ## Quando escrever
 

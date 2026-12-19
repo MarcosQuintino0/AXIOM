@@ -1,5 +1,7 @@
 # Hipóteses
 
+- [Prontidão da operação nativa](EXP-0012.md)
+
 - [Auditoria de evidências e missões por área](EXP-0011.md)
 
 - [Coordenação leve e releitura](EXP-0010.md)

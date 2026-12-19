@@ -60,6 +60,10 @@ export interface ReadinessPlan {
   recovery?: string
   /** Remaining budget, from the operator's ledger. */
   balance: () => Promise<number>
+  /** Atomically debit the shared ledger before starting any client, under its context lock. */
+  reserve: (combination: Combination) => Promise<boolean>
+  /** Independent check against the client's tool events, not an assertion from the model. */
+  verify: (combination: Combination, marker: string) => Promise<boolean>
   /** Health of the local laboratory. */
   lab: () => Promise<boolean>
   /**
@@ -262,10 +266,13 @@ async function nativeProbe(
       evidence: evidenceFor(plan, combination),
       balance,
       cost: combination.probeCost,
+      reserve: () => plan.reserve(combination),
       run: async () => {
         const answer = await plan.probe(combination, { receipt })
         if (answer.querySucceeded !== true || !answer.transcript.includes(marker))
           throw new Error('unproven read or query')
+        if ((await plan.verify(combination, marker)) !== true)
+          throw new Error('unproven client events')
       },
     })
     if (outcome.status === 'passed')

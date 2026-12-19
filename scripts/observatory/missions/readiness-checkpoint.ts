@@ -49,7 +49,7 @@ interface GuardState {
   failure: Failure | null
   transientRetries: number
   /** Recovery evidence already spent; the same evidence never releases a second attempt. */
-  lastEvidence: string | null
+  spent: string[]
   inFlight: { stage: string; at: string } | null
   /** Product actions by id: `pending` until a matching receipt is reconciled. */
   actions: Record<string, { status: 'pending' | 'reconciled'; receipt: string | null }>
@@ -97,7 +97,7 @@ function fresh(context: ReadinessContext): GuardState {
     attempts: 0,
     failure: null,
     transientRetries: 0,
-    lastEvidence: null,
+    spent: [],
     inFlight: null,
     actions: {},
   }
@@ -136,7 +136,7 @@ const stateSchema = closed({
     }),
   ),
   transientRetries: count,
-  lastEvidence: nullable(textValue),
+  spent: { type: 'array', items: textValue },
   inFlight: nullable(closed({ stage: textValue, at: textValue })),
   actions: {
     type: 'object',
@@ -159,19 +159,22 @@ export function readGuard(root: string, context: ReadinessContext): GuardState {
 }
 
 // A timeout cannot establish that the owner died. Recovery requires an offline owner check.
-function acquire(dir: string): boolean {
+function acquire(dir: string): string | null {
   const lock = join(dir, 'lock')
   try {
     mkdirSync(lock)
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'EEXIST') return false
+    if (error instanceof Error && 'code' in error && error.code === 'EEXIST') return null
     throw error
   }
-  writeFileSync(join(lock, 'owner.json'), JSON.stringify({ pid: process.pid, at: Date.now() }))
-  return true
+  const owner = JSON.stringify({ pid: process.pid, at: Date.now(), token: randomUUID() })
+  writeFileSync(join(lock, 'owner.json'), owner)
+  return owner
 }
 
-function release(dir: string): void {
+function release(dir: string, owner: string): void {
+  if (readFileSync(join(dir, 'lock', 'owner.json'), 'utf8') !== owner)
+    throw new Error('Readiness lock changed owner')
   rmSync(join(dir, 'lock'), { recursive: true, force: true })
 }
 
@@ -211,7 +214,8 @@ async function locked<T>(
   body: (state: GuardState, persist: () => void) => Promise<T> | T,
 ): Promise<T | { status: 'busy' }> {
   const dir = folder(options.root, context)
-  if (!acquire(dir)) return { status: 'busy' }
+  const owner = acquire(dir)
+  if (!owner) return { status: 'busy' }
   try {
     const state = load(dir, context)
     heal(state)
@@ -219,7 +223,7 @@ async function locked<T>(
     persist()
     return await body(state, persist)
   } finally {
-    release(dir)
+    release(dir, owner)
   }
 }
 
@@ -237,6 +241,7 @@ interface ProbeRequest {
   evidence: string | null
   balance: number
   cost: number
+  reserve: () => Promise<boolean>
   run: () => Promise<void>
 }
 
@@ -245,12 +250,26 @@ export function funded(balance: number, cost: number): boolean {
   return Number.isFinite(balance) && Number.isFinite(cost) && cost >= 0 && balance >= cost
 }
 
+async function reserveProbe(reserve: ProbeRequest['reserve']): Promise<boolean> {
+  try {
+    return (await reserve()) === true
+  } catch {
+    return false
+  }
+}
+
+function evidenceDigest(value: string | null): string {
+  return createHash('sha256')
+    .update(value?.trim() ?? '')
+    .digest('hex')
+}
+
 function refusal(state: GuardState, request: ProbeRequest): string | null {
   if (!funded(request.balance, request.cost)) return 'insufficient balance for the probe'
   const failure = state.failure
   if (!failure) return null
   if (failure.category === 'repeated-transient') return 'retry exhausted for this configuration'
-  if (!request.evidence?.trim() || request.evidence === state.lastEvidence)
+  if (!request.evidence?.trim() || state.spent.includes(evidenceDigest(request.evidence)))
     return `blocked by ${failure.category} at ${failure.stage}; needs new recovery evidence`
   return null
 }
@@ -267,8 +286,10 @@ export async function guardedProbe(
   return locked<ProbeOutcome>(options, context, async (state, persist) => {
     const reason = refusal(state, request)
     if (reason) return { status: 'cancelled', reason }
+    if (!(await reserveProbe(request.reserve)))
+      return { status: 'cancelled', reason: 'budget reservation refused' }
     if (state.failure) {
-      state.lastEvidence = request.evidence
+      state.spent.push(evidenceDigest(request.evidence))
       if (state.failure.kind === 'transient') state.transientRetries += 1
     }
     state.attempts += 1

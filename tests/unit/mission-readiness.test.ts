@@ -84,6 +84,8 @@ function harness(t: TestContext, answer: 'read' | 'ignore' = 'read'): Harness {
     qaArea: join(root, 'qa'),
     guardRoot: join(root, 'guard'),
     balance: () => Promise.resolve(5),
+    reserve: async () => true,
+    verify: async () => true,
     lab: () => Promise.resolve(true),
     probe: (combo, challenge) => {
       assert.deepEqual(Object.keys(challenge), ['receipt'])
@@ -195,6 +197,7 @@ test('a stable block cancels queued tasks of the same context only, across resta
     evidence: null,
     balance: 1,
     cost: 1,
+    reserve: async () => true,
     run: () => Promise.reject(new Error('401 unauthorized')),
   })
   assert.equal(failure.status, 'failed')
@@ -207,6 +210,7 @@ test('a stable block cancels queued tasks of the same context only, across resta
     evidence: 'credencial-renovada',
     balance: 1,
     cost: 1,
+    reserve: async () => true,
     run: () => Promise.resolve(),
   })
   assert.equal(healed.status, 'passed')
@@ -222,6 +226,7 @@ test('a transient failure earns one short retry with evidence and balance', asyn
       evidence,
       balance,
       cost: 1,
+      reserve: async () => true,
       run: () => {
         runs += 1
         return Promise.reject(new Error('request timed out'))
@@ -247,6 +252,7 @@ test('concurrent tasks cannot run the same probe at once', async (t) => {
     evidence: null,
     balance: 1,
     cost: 1,
+    reserve: async () => true,
     run: () => gate,
   })
   await new Promise((done) => setImmediate(done))
@@ -317,6 +323,7 @@ test('a second transient failure exhausts automatic retries even with fresh evid
       evidence,
       cost: 1,
       balance: 3,
+      reserve: async () => true,
       run: () => Promise.reject(new Error('timeout')),
     })
   assert.equal((await send(null)).status, 'failed')
@@ -376,4 +383,72 @@ test('a marker alone cannot substitute for a working client query', async (t) =>
     reports.map((r) => r.status),
     ['blocked', 'blocked'],
   )
+})
+
+test('alternating old recovery receipts never earns another probe', async (t) => {
+  const options = { root: workspace(t) }
+  const send = (evidence: string | null) =>
+    guardedProbe(options, contextA, {
+      stage: 'read',
+      cost: 1,
+      balance: 1,
+      evidence,
+      reserve: async () => true,
+      run: async () => {
+        throw Error('executor unavailable')
+      },
+    })
+  for (const evidence of [null, 'a', 'b']) assert.equal((await send(evidence)).status, 'failed')
+  assert.equal((await send(' a ')).status, 'cancelled')
+})
+
+test('a shared debit cannot fund concurrent clients twice', async (t) => {
+  const { plan, calls } = harness(t)
+  let balance = 1
+  const reserve = async () => balance-- > 0
+  const statuses = await Promise.all(
+    plan.combinations.map((c) => checkReadiness({ ...plan, combinations: [c], reserve })),
+  )
+  assert.deepEqual(
+    statuses
+      .flat()
+      .map((r) => r.status)
+      .sort(),
+    ['cancelled', 'ready-native'],
+  )
+  assert.equal(calls.length, 1)
+  const failure = await checkReadiness({
+    ...plan,
+    reserve: async () => {
+      throw Error('unavailable')
+    },
+  })
+  assert.ok(failure.every((r) => r.status === 'cancelled'))
+  assert.equal(calls.length, 1)
+})
+
+test('a matching declaration without independent client events is blocked', async (t) => {
+  const { plan } = harness(t)
+  const reports = await checkReadiness({ ...plan, verify: async () => false })
+  assert.ok(reports.every((r) => r.status === 'blocked'))
+})
+
+test('a replaced lock is not removed by its previous owner', async (t) => {
+  const root = workspace(t)
+  readGuard(root, contextA)
+  const dir = join(root, readdirSync(root)[0] ?? '', 'lock')
+  await assert.rejects(
+    guardedProbe({ root }, contextA, {
+      stage: 'read',
+      cost: 1,
+      balance: 1,
+      evidence: null,
+      reserve: async () => true,
+      run: async () => {
+        writeFileSync(join(dir, 'owner.json'), 'different')
+      },
+    }),
+    /owner/u,
+  )
+  assert.equal(readFileSync(join(dir, 'owner.json'), 'utf8'), 'different')
 })
