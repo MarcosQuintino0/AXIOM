@@ -10,6 +10,6 @@ O roteamento local pode deixar intenções sem encaminhamento em pedidos compost
 
 Manter a entrada instalada e as consultas explícitas. Rejeitar a ativação da estratégia medida no [EXP-0009](../../../evals/experiments/EXP-0009.md). A candidata acertou dois dos 24 pedidos inéditos no fluxo completo e a referência acertou vinte. A meta era 23 e nenhuma indicação indevida nos dois grupos. A referência também não cumpre a meta de produto.
 
-## Alternativas e consequências
+## Consequências
 
 Uma seleção explícita de objetivos, com versão fornecida pela missão em vez de inferida no texto, pode ser comparada em outro estudo. Não está ativada. Os recibos isolados não justificam publicar o interpretador nem executar sem autorização. A estratégia rejeitada consumiu mais tokens de interpretação. Não houve alteração do coordenador. Para uma nova tentativa, registre outra hipótese e reserve outra família antes de desenvolver.
