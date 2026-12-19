@@ -13,7 +13,7 @@ export const usage: Readonly<Record<string, readonly [string, string]>> = {
     'Decide sobre automação, gera testes, diagnostica resultados e avalia uma entrega de QA.',
   ],
   'product-data': [
-    'ticket|history|playwright|coverage|events',
+    'SELETOR',
     'Consulta uma fonte local habilitada pelo operador, sem escrever nem executar testes.',
   ],
   'product-sync': [

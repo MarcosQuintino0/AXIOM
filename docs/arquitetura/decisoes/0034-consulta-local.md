@@ -10,7 +10,7 @@ O [ADR 0033](0033-adaptadores.md) define importação local de propostas e tenta
 
 O operador habilita dois comandos adicionais com `QA_OPERATIONAL=1`. Cada chamada de `product-data` aceita exatamente um seletor conhecido. A consulta de chamado usa a própria missão. As demais leituras exigem uma entrega compatível e fontes concedidas pelo cadastro e pelo manifesto. Os nomes e locais de entrada são fixos. Uma fonte ausente não confere cobertura nem confirma um defeito.
 
-A escrita no acervo fica separada em `product-sync`. Ela exige acesso de gravação e a fonte Sprints. O texto de uma missão nunca aciona uma sincronização. A entrada natural `product` e o processo de encerramento permanecem iguais. O [guia do operador](../../consulta-local.md) descreve a preparação e a reversão.
+A escrita no acervo fica separada em `product-sync`. Ela exige acesso de gravação, fonte Sprints concedida e manifesto `inputs/operation.json` válido com a entrega do perfil e a fonte `sprints` entre as autorizadas. O texto de uma missão nunca aciona uma sincronização. A entrada natural `product` e o processo de encerramento permanecem iguais. O [guia do operador](../../consulta-local.md) descreve a preparação e a reversão.
 
 ## Consequências
 

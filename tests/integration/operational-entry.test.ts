@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
@@ -267,4 +267,30 @@ test('eventos só geram recomendações do produto, sem fila nem escrita', async
     assert.equal(blocked.evidence?.events?.data, undefined)
   }
   assert.equal(existsSync(join(lab.root, '.qa')), false)
+})
+
+test('nested missions cannot borrow a parent inbox or manifest', async (t) => {
+  const lab = operationalLab(t)
+  lab.operation()
+  lab.stage('events', inbox())
+  const child = join(lab.root, 'missions', 'child')
+  mkdirSync(join(child, 'inputs'), { recursive: true })
+  copyFileSync(join(lab.root, 'mission.json'), join(child, 'mission.json'))
+  assertOperationBlocked(await data(child, 'events'))
+  copyFileSync(join(lab.root, 'inputs', 'operation.json'), join(child, 'inputs', 'operation.json'))
+  assert.equal((await data(child, 'events')).evidence?.events?.status, 'blocked')
+  assert.equal((await data(lab.root, 'events')).evidence?.events?.status, 'available')
+})
+
+test('oversized inboxes and long proof lists fail closed', async (t) => {
+  const lab = operationalLab(t)
+  lab.operation()
+  writeFileSync(
+    join(lab.root, 'inputs', 'events.json'),
+    ' '.repeat(4 * 1024 * 1024) + JSON.stringify(inbox()),
+  )
+  assert.equal((await data(lab.root, 'events')).evidence?.events?.status, 'blocked')
+  const ledger = coverageLedger(proofBytes('defective', '1'), proofBytes('corrected', '2'))
+  lab.stage('coverage', { ...ledger, proofs: Array.from({ length: 51 }, () => ledger.proofs[0]) })
+  assert.equal((await data(lab.root, 'coverage')).evidence?.proof?.status, 'blocked')
 })

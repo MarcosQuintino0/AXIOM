@@ -52,6 +52,6 @@ A CLI lê no máximo 4 MiB por entrada e até 50 referências de prova. Verifiqu
 
 ## Importação do operador
 
-Com permissão `record`, fonte `sprints` concedida e arquivo sintético `inputs/sprints.json` no [formato local](adaptadores-locais.md), rode `qa product-sync`. Repita a mesma revisão para verificar a idempotência. **Sem arquivo, esse comando marca a fonte indisponível.** Para restabelecer a fonte, forneça uma revisão maior. O acesso corporativo ao Zoho e credenciais não são necessários.
+Confira primeiro o manifesto `inputs/operation.json` da missão, a entrega e a inclusão de `sprints` em `sources`. Com permissão `record`, fonte `sprints` concedida e arquivo sintético `inputs/sprints.json` no [formato local](adaptadores-locais.md), rode `qa product-sync`. Repita a mesma revisão para verificar a idempotência. **Sem arquivo, esse comando marca a fonte indisponível.** Confira o nome e a disponibilidade do arquivo antes da importação. Uma proposta vencida deixa de aparecer entre as atuais, mas o conflito registrado pode exigir nova revisão. Para restabelecer a fonte, forneça uma revisão maior. O acesso corporativo ao Zoho e credenciais não são necessários.
 
 Para desabilitar os comandos, remova `QA_OPERATIONAL` do ambiente. Isso não desfaz as importações realizadas. Preserve o diretório privado ao trocar de versão.

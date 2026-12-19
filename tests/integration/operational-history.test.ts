@@ -82,7 +82,7 @@ test('controle com revisão vencida não é usado como regra atual', async (t) =
   assert.equal(expired.decision, 'seek-current-rule')
 })
 
-test('proposta contraditória pede revisão e continua visível mesmo após a fonte cair', async (t) => {
+test('o conflito continua visível quando a proposta sai da lista de itens atuais', async (t) => {
   const lab = confirmedLab(t)
   lab.stage('sprints', sprintExport('60 dias'))
   const imported = await sync(lab.root)
