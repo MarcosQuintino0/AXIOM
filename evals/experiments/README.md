@@ -1,5 +1,7 @@
 # Hipóteses
 
+- [Localizar regras a partir de pedidos](EXP-0014.md)
+
 - [Seleção de caminhos em investigação funcional](EXP-0013.md)
 
 - [Prontidão da operação nativa](EXP-0012.md)

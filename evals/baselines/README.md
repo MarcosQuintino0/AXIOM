@@ -1,5 +1,7 @@
 # Referências
 
+- [Localizar regras a partir de pedidos](busca-f31.md)
+
 - [Seleção de caminhos em investigação funcional](investigacao-f3.md)
 
 - [Prontidão da operação nativa](prontidao-20261219.md)
