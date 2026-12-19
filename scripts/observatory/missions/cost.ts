@@ -8,7 +8,7 @@ export function sumMetric(values: Metric[]): number | null {
     if (typeof value !== 'number') return null
     total += value
   }
-  return total
+  return values.some((value) => typeof value === 'number') ? total : null
 }
 
 function add(left: number | null, right: number | null) {
@@ -20,7 +20,11 @@ function tokens(records: MissionRecord[], role: Role): TokenColumns {
   const usages = records
     .filter((entry) => entry.role === role)
     .flatMap((entry) => entry.stages.map((step) => step.usage))
-  const column = (key: keyof Usage) => sumMetric(usages.map((usage) => usage[key]))
+  const column = (key: keyof Usage) => {
+    const values = usages.map((usage) => usage[key])
+    if (role === 'operator' && values.includes('not-applicable')) return null
+    return sumMetric(values)
+  }
   const input = column('input')
   const output = column('output')
   const cacheRead = column('cacheRead')
@@ -70,7 +74,8 @@ export function provenSuccess(attempt: MissionRecord[]): boolean | null {
 
 function missionDuration(records: MissionRecord[]): number | null {
   const operator = records.filter((entry) => entry.role === 'operator')
-  return sumMetric(operator.flatMap((entry) => entry.stages.map((step) => step.durationMs)))
+  const values = operator.flatMap((entry) => entry.stages.map((step) => step.durationMs))
+  return values.includes('not-applicable') ? null : sumMetric(values)
 }
 
 function clientCost(records: MissionRecord[]) {
@@ -110,7 +115,11 @@ export function armCost(records: MissionRecord[]): ArmCost {
   )
   const complete = !absent && durations.every((value) => value !== null)
   const reason =
-    operator.total === null || unknown ? 'incomplete' : proven === 0 ? 'no-successes' : 'ok'
+    operator.total === null || unknown || !complete
+      ? 'incomplete'
+      : proven === 0
+        ? 'no-successes'
+        : 'ok'
   return {
     missions: latest.size,
     proven,

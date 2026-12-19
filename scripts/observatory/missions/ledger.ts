@@ -193,19 +193,23 @@ export function readStore(folder: string): Store {
   for (const file of readdirSync(folder)
     .filter((name) => name.endsWith('.json'))
     .sort()) {
-    let value: unknown
-    try {
-      value = loadData(join(folder, file))
-      if (isRecord(value) && value.schema === missionSchema) {
-        store.records.push(parseRecord(value))
-        continue
-      }
-    } catch (cause) {
-      throw new Error('Invalid mission record: ' + file, { cause })
-    }
-    const schema = isRecord(value) && typeof value.schema === 'string' ? value.schema : 'unknown'
-    if (isLegacy(value)) store.legacy.push(value)
-    else store.incompatible.push({ file, schema })
+    readEntry(folder, file, store)
   }
   return store
+}
+
+function readEntry(folder: string, file: string, store: Store) {
+  let value: unknown
+  try {
+    value = loadData(join(folder, file))
+    if (isRecord(value) && value.schema === missionSchema) {
+      store.records.push(parseRecord(value))
+      return
+    }
+  } catch (cause) {
+    throw new Error('Invalid mission record: ' + file, { cause })
+  }
+  const schema = isRecord(value) && typeof value.schema === 'string' ? value.schema : 'unknown'
+  if (isLegacy(value)) store.legacy.push(value)
+  else store.incompatible.push({ file, schema })
 }

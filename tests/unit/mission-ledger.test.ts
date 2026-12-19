@@ -516,3 +516,28 @@ test('missing decision cannot imply regression or improvement', () => {
     assert.equal(version?.action, 'complete-measurements')
   }
 })
+
+test('never credits absent operator measurements as a zero cost', () => {
+  const na = 'not-applicable'
+  const all: Usage = { input: na, output: na, cacheWrite: na, cacheRead: na }
+  for (const fields of [
+    { usage: all, durationMs: na },
+    { usage: { ...usage, cacheRead: na } },
+    { durationMs: na },
+  ] as const) {
+    const records = [record({ stages: [step('execution', 'pass', fields)] })]
+    const c = armCost(records)
+    assert.equal(c.reason, 'incomplete')
+    assert.equal(c.tokensPerProven, null)
+    assert.equal(
+      buildReport({ records, legacy: [], incompatible: [] }).series[0]?.economy,
+      'not-claimable',
+    )
+  }
+  assert.equal(sumMetric([na]), null)
+  assert.equal(sumMetric([]), null)
+  assert.equal(
+    armCost([record({ stages: [step('execution', 'pass', { durationMs: na })] })]).medianMs,
+    null,
+  )
+})
