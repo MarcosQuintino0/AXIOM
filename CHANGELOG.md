@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- O [exercício de extensão](docs/engenharia/extensao.md) confere a entrada temporária e a reversão do índice sem alterar o coordenador (PATCH).
+
 - Os [perfis](docs/perfis.md) de uso e engenharia têm fontes separadas e conservam os caminhos públicos (MINOR).
 
 - As [consultas locais](docs/consulta-local.md) oferecem rastreio opcional de fontes e disponibilidade (MINOR).
