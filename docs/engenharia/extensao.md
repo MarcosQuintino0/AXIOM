@@ -35,7 +35,8 @@ ou limite compartilhado, registre um ADR com alternativa, custo e reversão.
 Use um checkout descartável com as dependências instaladas. Para este
 exercício consulte os [ADRs](../arquitetura/decisoes/README.md) e rode
 `npm run engineering -- lessons qa-desenvolver capability`.
-Antes de copiar, rode `npm run lint:architecture`. Se passar, anote o hash inicial de `quality/capabilities.json`. Não altere o coordenador,
+Antes de copiar, rode `npm run lint:architecture`. Se passar, anote o hash
+inicial de `quality/capabilities.json`. Não altere o coordenador,
 a política nem os testes para incluir o exemplo.
 
 O exemplo permanente fica em
@@ -53,7 +54,7 @@ publicado.
 2. Valide no adaptador. Um recibo de outra entrega é rejeitado. A ausência de
    recibo gera uma lacuna. Um recibo repetido não duplica o registro e um
    recibo conflitante é rejeitado. O adaptador não decide cobertura.
-3. Rode `npm run architecture:index` antes do lint. O
+3. Após a cópia, rode `npm run architecture:index` antes do segundo lint. O
    índice passa a listar a capacidade sem edição no algoritmo central.
 4. Execute o lint de arquitetura, a inspeção e o teste focal da seção 4.
    O índice deve crescer uma entrada e os testes devem passar.
@@ -94,7 +95,9 @@ Para rodar só o teste focal, execute `npm run build` e depois
 Atualize esta página no mesmo PR que muda declarações, códigos de falha ou
 comandos. `npm run docs:check` verifica links relativos e
 `npm run lint:architecture` verifica que o índice corresponde às declarações.
-O CI confere o índice e executa o exemplo em `capabilities.test.ts`. Para detectar instruções desatualizadas, peça a um autor novo que siga o roteiro sem ajuda.
+O CI confere o índice e executa o exemplo em `capabilities.test.ts`.
+Quando o roteiro mudar, peça a quem ainda não o usou que siga os passos
+sem dicas. Registre dúvidas, comandos e o hash antes e depois da remoção.
 
 ## 5. Feedback de uso
 

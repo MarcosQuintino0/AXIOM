@@ -2,7 +2,9 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
-- O [exercício de extensão](docs/engenharia/extensao.md) confere a entrada temporária e a reversão do índice sem alterar o coordenador (PATCH).
+- A [decisão da Fase 2.1](docs/engenharia/fase-2-1.md) preserva o roteamento e registra perdas da candidata (documentação, versão mantida).
+
+- O [exercício de extensão](docs/engenharia/extensao.md) confere a entrada temporária e a reversão do índice sem alterar o coordenador (teste interno, versão mantida).
 
 - O [histórico de missões](docs/engenharia/medicao-operacional.md) compara tentativas compatíveis e custo por conclusão comprovada (MINOR).
 
@@ -10,7 +12,7 @@
 
 - As [consultas locais](docs/consulta-local.md) oferecem rastreio opcional de fontes e disponibilidade (MINOR).
 
-- O [guia de extensão](docs/engenharia/extensao.md) e o índice gerado conferem declarações dos módulos na engenharia. Mudança interna compatível (PATCH).
+- O [guia de extensão](docs/engenharia/extensao.md) e o índice gerado conferem declarações dos módulos na engenharia. Mudança de engenharia, versão mantida.
 
 - As [consultas locais explícitas](docs/consulta-local.md) expõem evidências e importação de Sprints sem alterar a interpretação do pedido. Mudança compatível (MINOR).
 

@@ -1,6 +1,6 @@
 # 0035 · Declarações de capacidade por módulo
 
-Estado · Proposta · 2026-12-19
+Estado · Aceita · 2026-12-19
 
 ## Contexto
 

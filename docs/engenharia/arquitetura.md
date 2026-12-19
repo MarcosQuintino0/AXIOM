@@ -1,5 +1,7 @@
 # Mapa dos módulos
 
+- [Decisões da Fase 2.1 por requisito](fase-2-1.md)
+
 A CLI recebe a missão e despacha comandos para coleta, investigação e
 acompanhamento. O código TypeScript fica em `src/` e o build gera JavaScript e
 declarações em `dist/`. O lançador `src/cli.mjs` encaminha para `dist/cli.js`.

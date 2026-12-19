@@ -1,5 +1,7 @@
 # Referências
 
+- [Entrada e prova na Fase 2.1](operacao-20261219.md)
+
 ## Entrada e evidência em 18/12/2026
 
 O [EXP-0008](../experiments/EXP-0008.md) congelou a referência `890e1537c68e405b3bb0a8ae28dedecdf198130b`, Node 24.11.1, pacote 0.1.0-dev.1 e lockfile SHA-256 `b0366f6b4ac6a919413915e254d6d06de5e870c553a74696292751e4ddb6b374`. O conjunto inédito é privado. A referência foi instalada em pasta separada antes da comparação.

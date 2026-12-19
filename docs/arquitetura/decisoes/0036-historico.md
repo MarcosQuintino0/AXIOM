@@ -1,6 +1,6 @@
 # 0036 · Comparações por missão na engenharia
 
-Estado · Proposta · 2026-12-19
+Estado · Aceita · 2026-12-19
 
 ## Contexto
 
