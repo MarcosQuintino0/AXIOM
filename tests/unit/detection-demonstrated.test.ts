@@ -526,3 +526,43 @@ test('withdrawal targets a corrected delivery even while another delivery remain
   assert.equal(assess('v2').state, 'demonstrated')
   assert.equal(assess('v4').reason, 'delivery-changed')
 })
+
+test('withdrawal of the defective side can also remove only the requested contrast', () => {
+  const { ledger, store } = ledgerFrom(playwrightLink(), [
+    ['defective', ['v1', 'pw-1', 'failed', failing]],
+    ['defective', ['v0', 'pw-0', 'failed', failingB]],
+    ['corrected', ['v2', 'pw-2', 'passed', passingB]],
+    ['corrected', ['v3', 'pw-3', 'passed', passing]],
+  ])
+  const target = ledger.proofs[0]
+  assert.ok(target)
+  const query = { ledger, store, delivery: 'v3' }
+  assert.equal(assessDetection(query).state, 'demonstrated')
+  const revoked = {
+    ...ledger,
+    revocations: [{ sha256: target.sha256, reason: 'withdrawn counterexample' }],
+  }
+  const result = assessDetection({ ...query, ledger: revoked })
+  assert.equal(result.coverage.verdict, 'covered')
+  assert.deepEqual([result.state, result.reason], ['revoked', 'proof-withdrawn'])
+  assert.equal(assessDetection({ ...query, ledger: revoked, delivery: 'v2' }).state, 'demonstrated')
+})
+
+test('an unrelated withdrawal cannot explain an already divergent baseline', () => {
+  const { ledger, store } = ledgerFrom(playwrightLink(), [
+    ['defective', ['v1', 'pw-1', 'failed', failingB]],
+    ['defective', ['v0', 'pw-0', 'failed', failingB]],
+    ['corrected', ['v2', 'pw-2', 'passed', passingB]],
+    ['corrected', ['v3', 'pw-3', 'passed', passing]],
+  ])
+  const target = ledger.proofs[0]
+  assert.ok(target)
+  const revoked = {
+    ...ledger,
+    revocations: [{ sha256: target.sha256, reason: 'unrelated withdrawal' }],
+  }
+  for (const current of [ledger, revoked]) {
+    const result = assessDetection({ ledger: current, store, delivery: 'v3' })
+    assert.deepEqual([result.state, result.reason], ['preventive', 'divergent-baseline'])
+  }
+})

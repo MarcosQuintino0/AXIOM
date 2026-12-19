@@ -163,7 +163,7 @@ function stateOf(
   coverage: CoverageResult,
 ): { state: DetectionState; reason: StateReason } {
   const state = coverage.verdict === 'covered' ? coveredState(query, coverage.proofs) : undefined
-  if (state && state.reason !== 'delivery-changed') return state
+  if (state?.state === 'demonstrated') return state
   if (ledger.revocations.length) {
     const original = resolveCoverage({ ...ledger, revocations: [] }, query.store)
     if (
