@@ -38,6 +38,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0033 · Adaptadores locais](0033-adaptadores.md) | Como guardar propostas e tentativas sem perder a origem? |
 | [0034 · Consulta local explícita](0034-consulta-local.md) | Como consultar evidências sem inferir uma ordem de execução? |
 | [0035 · Índice de capacidades](0035-capacidades.md) | Como declarar operações sem duplicar o catálogo no coordenador? |
+| [0037 · Rastreio opcional da consulta local](0037-rastreio-consulta-local.md) | Como identificar as fontes efetivamente consultadas? |
 
 ## Quando escrever
 

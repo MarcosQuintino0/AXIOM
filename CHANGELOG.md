@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- As [consultas locais](docs/consulta-local.md) oferecem rastreio opcional de fontes e disponibilidade (MINOR).
+
 - O [guia de extensão](docs/engenharia/extensao.md) e o índice gerado conferem declarações dos módulos na engenharia. Mudança interna compatível (PATCH).
 
 - As [consultas locais explícitas](docs/consulta-local.md) expõem evidências e importação de Sprints sem alterar a interpretação do pedido. Mudança compatível (MINOR).
