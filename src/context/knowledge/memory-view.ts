@@ -1,6 +1,6 @@
 import { requireThat as check } from '../../core/shared/assertions.js'
 import { isIndependent } from './memory-binding.js'
-import { canonicalId, revisionBody } from './memory-ledger.js'
+import { canonicalId, closedBy, revisionBody } from './memory-ledger.js'
 import { parseCheck } from './memory-parse.js'
 import type {
   ComponentVersion,
@@ -35,7 +35,7 @@ function latestRevisions(ledger: MemoryLedger, date: string) {
         : best,
     )
     const heads = revisions.filter((next) => next.revision === fact.revision)
-    return { id, fact, repeated: new Set(heads.map(body)).size }
+    return { id, fact, closed: !!closedBy(heads), repeated: new Set(heads.map(body)).size }
   })
 }
 
@@ -93,7 +93,8 @@ export function memoryView(ledger: MemoryLedger, asOf: string): MemoryView {
   const date = day(asOf)
   const retired = new Set(ledger.retired.map((entry) => canonicalId(ledger, entry.id)))
   const entries: MemoryEntry[] = latestRevisions(ledger, date)
-    .filter(({ id, fact }) => !retired.has(id) && fact.class !== 'retired')
+    // A retired latest revision closes the fact even when it ties with a divergent one.
+    .filter(({ id, closed }) => !retired.has(id) && !closed)
     .map(({ id, fact, repeated }) => {
       const pending = pendingReasons(ledger, fact, date)
       if (repeated > 1) pending.push('conflicting-revision')

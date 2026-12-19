@@ -209,7 +209,7 @@ test('retention never promotes an older revision over an expired newer one', () 
   }
 })
 
-test('retention keeps the latest revisions, and their tie, while dropping expired history', () => {
+test('retention keeps a divergent tie but a retired tie closes the fact as contested', () => {
   const old = { ...observation, recordedOn: '2026-01-01', validFrom: '2026-01-01' }
   const ledger = recordFact(recordFact(base(), old), rule)
   const report = applyRetention(ledger, '2026-12-19')
@@ -218,8 +218,14 @@ test('retention keeps the latest revisions, and their tie, while dropping expire
   const ending = { ...rule, class: 'retired', confirmation: undefined, statement: 'contested end' }
   const tie = recordFact(ledger, ending)
   const contested = applyRetention(tie, '2026-12-19')
-  assert.deepEqual(contested.tombstones, [])
-  assert.equal(contested.ledger.facts.filter((fact) => fact.revision === 2).length, 2)
+  assert.deepEqual(contested.tombstones, ['fee-rate'])
+  assert.deepEqual(contested.ledger.facts, [])
+  assert.deepEqual(contested.ledger.retired, [
+    { id: 'fee-rate', on: '2026-12-01', reason: 'contested end', contested: true },
+  ])
+  // The conflict marker survives a save and reload of the ledger.
+  assert.deepEqual(parseLedger(JSON.parse(JSON.stringify(contested.ledger))), contested.ledger)
+  assert.throws(() => recordFact(contested.ledger, { ...rule, revision: 3 }), /Retired/)
   const clash = recordFact(ledger, { ...rule, statement: 'contradictory revision' })
   const [entry] = memoryView(applyRetention(clash, '2026-12-19').ledger, '2026-12-19').entries
   assert.deepEqual(entry?.pending, ['conflicting-revision'])
@@ -386,4 +392,58 @@ test('aliases never reactivate a retired rule or settle a contested revision', (
   assert.throws(() => recordFact(renamed, { ...rule, id: 'other', revision: 9 }), /Retired/)
   const clash = recordFact(initial, { ...rule, statement: 'contradictory revision' })
   assert.throws(() => reconcileFact(clash, 'fee-rate', check), /Contested/)
+})
+
+const withdrawal: MemoryFact = {
+  ...rule,
+  class: 'retired',
+  statement: 'withdrawn',
+}
+delete withdrawal.confirmation
+
+test('a retirement tied with a rule wins and refuses any newer revision', () => {
+  // Rule first, then a retirement with the same revision number.
+  const tie = recordFact(recordFact(base(), rule), withdrawal)
+  assert.equal(tie.facts.length, 2)
+  assert.throws(() => recordFact(tie, { ...rule, revision: 3 }), /Retired/)
+  assert.throws(() => recordFact(tie, { ...withdrawal, revision: 3 }), /Retired/)
+  const later = { ...check, checkedOn: '2026-12-12', evidence: digest('later run') }
+  assert.throws(() => reconcileFact(tie, 'fee-rate', later), /Retired/)
+  assert.deepEqual(memoryView(tie, '2026-12-15').entries, [])
+  assert.deepEqual(consultMemory(memoryView(tie, '2026-12-15'), 'fee'), { status: 'unknown' })
+  // Resubmitting a known head stays a no-op, and an older revision cannot reopen the fact.
+  assert.equal(recordFact(tie, rule), tie)
+  assert.equal(recordFact(tie, withdrawal), tie)
+  const older = recordFact(tie, observation)
+  assert.throws(() => recordFact(older, { ...rule, revision: 3 }), /Retired/)
+  assert.deepEqual(consultMemory(memoryView(older, '2026-12-15'), 'fee'), { status: 'unknown' })
+})
+
+test('a rule cannot join a retired head to reopen the fact later', () => {
+  const ruleR1 = { ...rule, revision: 1 }
+  const ended = recordFact(recordFact(base(), ruleR1), withdrawal)
+  assert.throws(() => recordFact(ended, rule), /Retired/)
+  assert.throws(() => recordFact(ended, { ...rule, statement: 'divergent fee' }), /Retired/)
+  assert.throws(() => recordFact(ended, { ...rule, revision: 3 }), /Retired/)
+  // Another retirement may join the tie: the fact stays closed.
+  const twice = recordFact(ended, { ...withdrawal, statement: 'withdrawn again' })
+  assert.equal(twice.facts.length, 3)
+  assert.throws(() => recordFact(twice, { ...rule, revision: 3 }), /Retired/)
+  assert.deepEqual(applyRetention(twice, '2026-12-15').tombstones, ['fee-rate'])
+  assert.equal(applyRetention(twice, '2026-12-15').ledger.retired[0]?.contested, undefined)
+})
+
+test('a retired tie closes the fact whatever the arrival order or alias', () => {
+  const forward = recordFact(recordFact(base(), rule), withdrawal)
+  assert.throws(() => recordFact(recordFact(base(), withdrawal), rule), /Retired/)
+  const renamed = renameFact(forward, 'fee-rate', 'order-fee')
+  assert.throws(() => recordFact(renamed, { ...rule, id: 'order-fee', revision: 3 }), /Retired/)
+  assert.deepEqual(memoryView(renamed, '2026-12-15').entries, [])
+  const { tombstones, ledger } = applyRetention(renamed, '2026-12-15')
+  assert.deepEqual(tombstones, ['order-fee'])
+  assert.equal(ledger.retired[0]?.contested, true)
+  assert.throws(
+    () => parseLedger({ ...ledger, retired: [{ ...ledger.retired[0], contested: false }] }),
+    /Invalid memory retirement/,
+  )
 })

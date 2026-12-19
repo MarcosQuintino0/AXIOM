@@ -55,7 +55,10 @@ function readBackup(file: string) {
   return { takenOn: day(raw.takenOn), ledger: parseLedger(JSON.parse(raw.body)) }
 }
 
-/** Tombstones from both sides, including retired latest revisions never passed to retention. */
+/**
+ * Tombstones from both sides, including retired latest revisions never passed to retention and
+ * retirements that won a tie with a divergent revision.
+ */
 function mergeRetirements(
   aliased: MemoryLedger,
   backup: MemoryLedger,
@@ -70,7 +73,10 @@ function mergeRetirements(
   const merged = new Map<string, MemoryLedger['retired'][number]>()
   for (const entry of entries) {
     const id = canonicalId(aliased, entry.id)
-    if (!merged.has(id)) merged.set(id, { ...entry, id })
+    const known = merged.get(id)
+    // The first tombstone wins, but a conflict recorded by any side is kept.
+    if (!known) merged.set(id, { ...entry, id })
+    else if (entry.contested && !known.contested) merged.set(id, { ...known, contested: true })
   }
   return [...merged.values()]
 }
@@ -100,8 +106,8 @@ function requireSandbox(live: string, sandbox: string) {
  *
  * Retirements and aliases recorded after the backup win: retired facts are dropped, and every
  * restored fact is quarantined until {@link reconcileFact} receives an independent check dated
- * after the backup. A fact whose latest revisions are all `retired`, in the backup or in the live
- * ledger, counts as a tombstone even without a retention pass. The sandbox must be a new or empty
+ * after the backup. A fact with a `retired` latest revision, in the backup or in the live ledger,
+ * counts as a tombstone even without a retention pass, also when it ties with another revision. The sandbox must be a new or empty
  * folder, neither inside the live folder nor containing it.
  *
  * @example

@@ -174,8 +174,10 @@ export function parseFact(value: unknown): MemoryFact {
 }
 
 function parseRetirement(value: unknown): MemoryRetirement {
-  const raw = object(value, ['id', 'on', 'reason'])
-  return { id: id(raw.id, 'fact'), on: day(raw.on), reason: statement(raw.reason) }
+  const raw = object(value, ['id', 'on', 'reason', 'contested'])
+  check(raw.contested === undefined || raw.contested === true, 'Invalid memory retirement')
+  const retirement = { id: id(raw.id, 'fact'), on: day(raw.on), reason: statement(raw.reason) }
+  return raw.contested ? { ...retirement, contested: true } : retirement
 }
 
 function parseAlias(value: unknown) {

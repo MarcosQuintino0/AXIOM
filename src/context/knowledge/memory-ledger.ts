@@ -79,6 +79,14 @@ function latestOf(revisions: MemoryFact[]) {
   return { top, heads: revisions.filter((fact) => fact.revision === top) }
 }
 
+/**
+ * A fact is closed when any of its latest revisions is `retired`. The retirement prevails over a
+ * divergent revision with the same number, so a tie never reopens the fact.
+ */
+export function closedBy(heads: MemoryFact[]): MemoryFact | undefined {
+  return heads.filter((fact) => fact.class === 'retired').sort(byBody)[0]
+}
+
 /** Smallest body first, so the chosen tombstone never depends on arrival order. */
 function byBody(left: MemoryFact, right: MemoryFact) {
   const leftBody = JSON.stringify(left)
@@ -87,19 +95,25 @@ function byBody(left: MemoryFact, right: MemoryFact) {
 }
 
 /**
- * Tombstones implied by the facts themselves: every canonical fact whose latest revisions are all
- * `retired` and that has no tombstone yet. Retention and restore both use it, so a retirement
- * recorded as a revision is final even before any retention pass.
+ * Tombstones implied by the facts themselves: every canonical fact closed by a `retired` latest
+ * revision (see {@link closedBy}) that has no tombstone yet. Retention and restore both use it, so
+ * a retirement recorded as a revision is final even before any retention pass. When the
+ * retirement won a tie with a non-retired revision, the tombstone is marked `contested`.
  */
 export function impliedTombstones(ledger: MemoryLedger): MemoryLedger['retired'] {
   const retired = new Set(ledger.retired.map((entry) => canonicalId(ledger, entry.id)))
   const tombstones: MemoryLedger['retired'] = []
   for (const [id, revisions] of groupByCanonical(ledger)) {
     const { heads } = latestOf(revisions)
-    if (retired.has(id) || !heads.every((fact) => fact.class === 'retired')) continue
-    const [head] = [...heads].sort(byBody)
-    check(head, 'Unknown memory fact')
-    tombstones.push({ id, on: head.recordedOn, reason: head.statement })
+    const head = closedBy(heads)
+    if (retired.has(id) || !head) continue
+    const contested = heads.some((fact) => fact.class !== 'retired')
+    tombstones.push({
+      id,
+      on: head.recordedOn,
+      reason: head.statement,
+      ...(contested ? { contested: true as const } : {}),
+    })
   }
   return tombstones
 }
@@ -116,12 +130,14 @@ function checkAdmission(ledger: MemoryLedger, fact: MemoryFact) {
   )
   const revisions = ledger.facts.filter((known) => canonicalId(ledger, known.id) === target)
   if (revisions.length) {
-    // A newer revision after a retired head would revive the fact without a tombstone.
+    // Once a retired revision is among the latest, no newer revision is accepted and only a
+    // retirement or an identical duplicate may join the tie: anything else would revive the fact.
     const { top, heads } = latestOf(revisions)
-    check(
-      fact.revision <= top || !heads.every((known) => known.class === 'retired'),
-      'Retired memory cannot be recorded again',
-    )
+    const closed = !!closedBy(heads)
+    const joinsTie =
+      fact.revision === top &&
+      (fact.class === 'retired' || heads.some((known) => sameRevision(ledger, known, fact)))
+    check(!closed || fact.revision < top || joinsTie, 'Retired memory cannot be recorded again')
   }
   if (fact.class === 'rule') {
     check(fact.confirmation, 'A rule requires an independent confirmation')
@@ -201,12 +217,11 @@ export function reconcileFact(
 ): MemoryLedger {
   const target = canonicalId(ledger, id)
   const revisions = ledger.facts.filter((fact) => canonicalId(ledger, fact.id) === target)
-  const latest = revisions.reduce<MemoryFact | undefined>(
-    (best, fact) => (!best || fact.revision > best.revision ? fact : best),
-    undefined,
-  )
+  check(revisions.length > 0, 'Unknown memory fact')
+  const { heads } = latestOf(revisions)
+  check(!closedBy(heads), 'Retired memory cannot be recorded again')
+  const [latest] = heads
   check(latest, 'Unknown memory fact')
-  check(latest.class !== 'retired', 'Retired memory cannot be recorded again')
   check(
     revisions.every(
       (fact) => fact.revision !== latest.revision || sameRevision(ledger, fact, latest),
@@ -262,7 +277,8 @@ export interface RetentionReport {
  * Apply retention per canonical fact, never per revision, so a pass can never promote an older
  * revision over a newer one:
  * - a tombstoned fact loses every revision;
- * - when every latest revision is `retired`, a tombstone is written first and the fact is dropped;
+ * - when any latest revision is `retired`, a tombstone is written first (marked `contested` if it
+ *   won a tie) and the fact is dropped;
  * - when the latest revisions all expired, the whole fact is dropped;
  * - otherwise the latest revisions stay, together (a tie keeps its conflict), and only older
  *   revisions that expired or are `retired` are discarded.

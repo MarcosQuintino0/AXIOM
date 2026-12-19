@@ -62,9 +62,11 @@ Coincidir só a data ou a fonte nunca basta. Uma `rule` com confirmação incomp
 A retenção age sobre o fato canônico, com os apelidos resolvidos, e nunca sobre uma revisão isolada. Assim, um descarte nunca faz uma revisão antiga voltar a valer:
 
 - um fato com lápide perde todas as revisões;
-- se todas as revisões mais recentes são `retired`, o fato já está encerrado antes da retenção: não aceita revisão mais nova nem `reconcileFact`. `applyRetention` grava a lápide com a data e o texto dessa revisão, tira o fato da quarentena e descarta o fato inteiro;
+- se alguma das revisões mais recentes é `retired`, o fato já está encerrado antes da retenção, mesmo que empate com uma revisão divergente de mesmo número. A retirada prevalece. O fato some da visão e não aceita revisão mais nova nem `reconcileFact`. No número empatado, só entra outra retirada ou uma duplicata idêntica. `applyRetention` grava a lápide com a data e o texto da retirada, tira o fato da quarentena e descarta o fato inteiro. Se a retirada venceu um empate com revisão não retirada, a lápide guarda `contested: true` para preservar o registro do conflito;
 - se todas as revisões mais recentes venceram, o fato inteiro é descartado, mesmo que uma revisão anterior ainda estivesse no prazo;
-- nos outros casos, as revisões mais recentes ficam juntas, e só as anteriores vencidas ou `retired` saem. Um empate entre corpos diferentes continua em conflito, mesmo que um deles seja `retired`, e nenhuma lápide é gravada.
+- nos outros casos, as revisões mais recentes ficam juntas, e só as anteriores vencidas ou `retired` saem. Um empate entre corpos diferentes, sem retirada, continua em conflito.
+
+Uma retirada com número menor que a revisão mais recente, recebida fora de ordem, fica como histórico superado e não encerra o fato. Para encerrar esse fato, use `retireFact` ou uma retirada com número maior.
 
 Quando um fato inteiro é descartado, a entrada dele na quarentena sai junto. `applyRetention` devolve o novo registro, a lista descartada por classe e as lápides novas em `tombstones`. O texto aceito tem até 500 caracteres e uma única linha. São recusados níveis de log (`ERROR:`), pilhas (`at ...`), horários completos (`HH:MM:SS`) e data com hora no formato ISO (`2026-12-10T14:03`). Um horário sem segundos, como `14:03`, não é detectado. Guarde o arquivo bruto como evidência e cite o resumo. Fatos de execução exigem a receita da massa sintética: gerador, semente, campos e proveniência. Os dados gerados não entram na memória.
 
@@ -78,7 +80,7 @@ Quando um fato inteiro é descartado, a entrada dele na quarentena sai junto. `a
 
 `restoreToSandbox` restaura sem alterar a memória viva. A pasta de destino precisa ser nova ou vazia e não pode estar dentro da pasta viva nem contê-la. No Windows, a comparação ignora maiúsculas. Na restauração:
 
-1. retiradas e apelidos posteriores ao backup prevalecem, e os fatos retirados não voltam. Conta como retirada a lápide gravada por `retireFact` ou pela retenção e também todo fato cujas revisões mais recentes sejam `retired`, no backup ou na memória viva, mesmo sem retenção. Para o mesmo ID, o apelido da memória viva vence o do backup. Apelidos que formem ciclo fazem a restauração falhar;
+1. retiradas e apelidos posteriores ao backup prevalecem, e os fatos retirados não voltam. Conta como retirada a lápide gravada por `retireFact` ou pela retenção e também todo fato com uma revisão `retired` entre as mais recentes, no backup ou na memória viva, mesmo sem retenção e mesmo em empate. Uma revisão mais nova no backup não anula a retirada gravada na memória viva. A marca `contested` de qualquer um dos lados é mantida. Para o mesmo ID, o apelido da memória viva vence o do backup. Apelidos que formem ciclo fazem a restauração falhar;
 2. as versões atuais dos componentes vêm da memória viva;
 3. todo fato restaurado entra em quarentena (`restored`) e não orienta casos.
 
@@ -107,7 +109,7 @@ const trusted = reconcileFact(restored, 'fee-rate', {
 })
 ```
 
-Os testes `tests/unit/memory-ledger.test.ts` e `tests/integration/memory-backup.test.ts` cobrem o comportamento com e sem memória, os produtos homônimos, as revisões repetidas, as fontes divergentes e o backup real. Os testes de integração cobrem também a data selada, a retirada sem retenção, a entrega com espaço, a visão em data passada, os apelidos e o destino da restauração.
+Os testes `tests/unit/memory-ledger.test.ts` e `tests/integration/memory-backup.test.ts` cobrem o comportamento com e sem memória, os produtos homônimos, as revisões repetidas, as fontes divergentes e o backup real. Os testes cobrem também a retirada em empate com revisão divergente, em qualquer ordem de chegada. Os testes de integração cobrem também a data selada, a retirada sem retenção, a restauração de empate com retirada, a entrega com espaço, a visão em data passada, os apelidos e o destino da restauração.
 
 ## Limites
 

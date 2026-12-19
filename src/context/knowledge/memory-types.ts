@@ -104,6 +104,8 @@ export interface MemoryRetirement {
   id: string
   on: string
   reason: string
+  /** The retirement won a tie with a divergent revision of the same number. */
+  contested?: true
 }
 
 /** A fact restored from a backup, untrusted until reconciled after `takenOn`. */

@@ -252,6 +252,49 @@ test('a retired latest revision inside the backup is not restored either', (t) =
   )
 })
 
+const withdrawn: MemoryFact = {
+  ...fee,
+  revision: 2,
+  class: 'retired',
+  statement: 'Fee withdrawn',
+  recordedOn: '2026-12-12',
+}
+delete withdrawn.confirmation
+
+test('a retirement tied with a rule is restored as a contested tombstone', (t) => {
+  const tie = recordFact(recordFact(feeLedger(), { ...fee, revision: 2 }), withdrawn)
+  const expected = [{ id: 'fee-rate', on: '2026-12-12', reason: 'Fee withdrawn', contested: true }]
+  // The tie is inside the backup.
+  const fromBackup = restoreToSandbox(scenario(t, tie))
+  assert.deepEqual(fromBackup.facts, [])
+  assert.deepEqual(fromBackup.quarantine, [])
+  assert.deepEqual(fromBackup.retired, expected)
+  // The tie is only in the live ledger; the backup still holds the rule.
+  const fromLive = restoreToSandbox(scenario(t, feeLedger(), tie))
+  assert.deepEqual(fromLive.facts, [])
+  assert.deepEqual(fromLive.retired, expected)
+  for (const restored of [fromBackup, fromLive]) {
+    assert.throws(() => recordFact(restored, { ...fee, revision: 3 }), /Retired/)
+    assert.throws(() => reconcileFact(restored, 'fee-rate', fresh), /Unknown/)
+    assert.deepEqual(consultMemory(memoryView(restored, '2026-12-15'), 'fee'), {
+      status: 'unknown',
+    })
+  }
+})
+
+test('a newer backup revision never outlives a retirement recorded in the live ledger', (t) => {
+  const second = recordFact(feeLedger(), { ...fee, revision: 2 })
+  const backedUp = recordFact(second, { ...fee, revision: 3 })
+  const live = recordFact(feeLedger(), withdrawn)
+  const restored = restoreToSandbox(scenario(t, backedUp, live))
+  assert.deepEqual(restored.facts, [])
+  assert.deepEqual(
+    restored.retired.map((entry) => entry.id),
+    ['fee-rate'],
+  )
+  assert.deepEqual(consultMemory(memoryView(restored, '2026-12-15'), 'fee'), { status: 'unknown' })
+})
+
 test('a delivery label with spaces binds a fact and its reconciliation', (t) => {
   const delivery = '2026.12 RC'
   const spaced = { ...subject, delivery }
