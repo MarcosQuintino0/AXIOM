@@ -12,4 +12,4 @@ Antes de iniciar uma campanha, o executor de engenharia pode chamar [checkReadin
 
 ## Consequências
 
-O formato de missão e a CLI de uso permanecem os mesmos. Um operador ainda precisa reconciliar o recibo, observar saldo e encerrar processos que ultrapassarem limites. O tempo por si só não permite tomar uma trava. Guarde checkpoints fora do Git. Para reverter, suspenda o lote, preserve as evidências e reverta o PR por outra revisão. Não reabra ações pendentes. Consulte o [roteiro](../../engenharia/prontidao.md).
+O formato de missão e a CLI de uso permanecem os mesmos. Um operador ainda precisa reconciliar o recibo, observar saldo e encerrar processos que ultrapassarem limites. O tempo por si só não permite tomar uma trava. Guarde checkpoints fora do Git. Para reverter, suspenda o lote, preserve as evidências e reverta o PR por outra revisão. Não reabra ações pendentes ou conciliadas. Consulte o [roteiro](../../engenharia/prontidao.md).

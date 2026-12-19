@@ -300,14 +300,20 @@ test('corrupt checkpoints and incomplete contexts are refused', async (t) => {
   assert.throws(() => readGuard(root, { ...contextA, mode: ' ' }), /context/u)
 })
 
-test('a product action is never repeated without a reconciled receipt', async (t) => {
+test('an effect identity is never reused before or after reconciliation', async (t) => {
   const options = { root: workspace(t) }
   assert.equal((await beginAction(options, contextA, 'criar-pedido')).status, 'started')
   assert.equal((await beginAction(options, contextA, 'criar-pedido')).status, 'refused')
   assert.equal(await reconcileAction(options, contextA, 'outra', 'r1'), false)
   assert.equal(await reconcileAction(options, contextA, 'criar-pedido', ' '), false)
   assert.equal(await reconcileAction(options, contextA, 'criar-pedido', 'recibo-1'), true)
-  assert.equal((await beginAction(options, contextA, 'criar-pedido')).status, 'started')
+  assert.equal(
+    (await beginAction({ root: options.root }, contextA, 'criar-pedido')).status,
+    'refused',
+  )
+  assert.equal(readGuard(options.root, contextA).attempts, 1)
+  assert.equal((await beginAction(options, contextA, 'pedido-novo')).status, 'started')
+  assert.equal((await beginAction(options, contextA, 'criar-pedido')).status, 'refused')
 })
 
 test('failure messages map to stable categories and kinds', () => {

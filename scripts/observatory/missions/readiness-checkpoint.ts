@@ -188,7 +188,7 @@ function fail(state: GuardState, stage: string, detail: string): Failure {
     ? { stage, category: 'repeated-transient', kind: 'deterministic', detail, at: stamp() }
     : { stage, ...normalized, detail, at: stamp() }
   state.failure = failure
-  if (repeated) state.transientRetries = 0
+  if (failure.kind === 'deterministic') state.transientRetries = 0
   return failure
 }
 
@@ -324,9 +324,7 @@ export async function recordFailure(
   detail: string,
 ): Promise<Failure | { status: 'busy' }> {
   return locked(options, context, (state, persist) => {
-    if (state.failure?.category === 'repeated-transient') return state.failure
-    if (stage.startsWith('check:') && state.failure && !state.failure.stage.startsWith('check:'))
-      return state.failure
+    if (state.failure && !state.failure.stage.startsWith('check:')) return state.failure
     const failure = fail(state, stage, detail)
     persist()
     return failure
@@ -350,15 +348,22 @@ export async function admit(
   })
 }
 
-/** Reserve a product action; refused while an earlier run of the same action lacks a receipt. */
+/** Reserve a new effect identity once. A receipt closes the identity permanently. */
 export async function beginAction(
   options: GuardOptions,
   context: ReadinessContext,
   action: string,
 ): Promise<{ status: 'started' } | { status: 'refused'; reason: string } | { status: 'busy' }> {
   return locked(options, context, (state, persist) => {
-    if (state.failure || !action.trim() || Object.hasOwn(Object.prototype, action))
+    if (
+      state.failure ||
+      !action.trim() ||
+      action !== action.trim() ||
+      Object.hasOwn(Object.prototype, action)
+    )
       return { status: 'refused' as const, reason: 'blocked or invalid action' }
+    if (state.actions[action]?.status === 'reconciled')
+      return { status: 'refused' as const, reason: 'action already reconciled' }
     if (state.actions[action]?.status === 'pending')
       return { status: 'refused' as const, reason: `action ${action} has no reconciled receipt` }
     state.actions[action] = { status: 'pending', receipt: null }
@@ -368,7 +373,7 @@ export async function beginAction(
   })
 }
 
-/** Attach the receipt of a pending product action, allowing a later run of the same action. */
+/** Close a pending effect with its externally verified receipt. Reconciliation never reopens it. */
 export async function reconcileAction(
   options: GuardOptions,
   context: ReadinessContext,
