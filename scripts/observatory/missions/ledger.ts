@@ -166,7 +166,14 @@ export function importRecords(folder: string, data: unknown): ImportResult {
 /** Store a published aggregate under its content digest. */
 export function storeLegacy(folder: string, summary: LegacySummary): 'added' | 'duplicate' {
   mkdirSync(folder, { recursive: true })
-  return writeOnce(folder, 'legacy-' + summary.digest + '.json', canonical(summary) + '\n')
+  const name = 'legacy-' + summary.digest + '.json'
+  const path = join(folder, name)
+  if (existsSync(path)) {
+    const saved = loadData(path)
+    if (isLegacy(saved) && canonical({ ...saved, source: summary.source }) === canonical(summary))
+      return 'duplicate'
+  }
+  return writeOnce(folder, name, canonical(summary) + '\n')
 }
 
 export interface Store {
@@ -186,10 +193,18 @@ export function readStore(folder: string): Store {
   for (const file of readdirSync(folder)
     .filter((name) => name.endsWith('.json'))
     .sort()) {
-    const value = loadData(join(folder, file))
+    let value: unknown
+    try {
+      value = loadData(join(folder, file))
+      if (isRecord(value) && value.schema === missionSchema) {
+        store.records.push(parseRecord(value))
+        continue
+      }
+    } catch (cause) {
+      throw new Error('Invalid mission record: ' + file, { cause })
+    }
     const schema = isRecord(value) && typeof value.schema === 'string' ? value.schema : 'unknown'
-    if (schema === missionSchema) store.records.push(parseRecord(value))
-    else if (isLegacy(value)) store.legacy.push(value)
+    if (isLegacy(value)) store.legacy.push(value)
     else store.incompatible.push({ file, schema })
   }
   return store

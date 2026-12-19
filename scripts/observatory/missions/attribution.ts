@@ -19,8 +19,7 @@ function reasons(steps: StageRecord[], first: StageRecord, index: number): strin
     found.push('earlier-stage-unobserved')
   if (first.proof === null) found.push('missing-proof')
   if (first.result === 'technical-failure') found.push('technical-failure')
-  if (judged.has(first.stage) && before.every((step) => step.result !== 'fail'))
-    found.push('judge-only-divergence')
+  if (judged.has(first.stage)) found.push('judge-only-divergence')
   return found
 }
 

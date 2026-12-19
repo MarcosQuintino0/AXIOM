@@ -17,7 +17,15 @@ export function writeMissionPanel(root: string): string {
   const output = join(root, 'artifacts', 'observatory')
   mkdirSync(output, { recursive: true })
   const file = join(output, 'missions.html')
-  writeFileSync(file, renderMissions(buildReport(readStore(missionFolder(root)))))
+  try {
+    writeFileSync(file, renderMissions(buildReport(readStore(missionFolder(root)))))
+  } catch (cause) {
+    writeFileSync(
+      file,
+      '<!doctype html><meta charset="utf-8"><title>Invalid mission record</title><p>Histórico indisponível. Confira os registros de missão indicados no terminal.</p>',
+    )
+    throw cause
+  }
   return file
 }
 

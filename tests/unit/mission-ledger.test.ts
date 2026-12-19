@@ -388,7 +388,8 @@ test('the measure command imports, reimports, reports and renders the panel', ()
     assert.ok(
       typeof first === 'object' && first !== null && 'status' in first && first.status === 'added',
     )
-    const again = runMissions(root, ['legacy', published])
+    cpSync(published, join(root, 'renamed.md'))
+    const again = runMissions(root, ['legacy', 'renamed.md'])
     assert.ok(
       typeof again === 'object' &&
         again !== null &&
@@ -403,6 +404,12 @@ test('the measure command imports, reimports, reports and renders the panel', ()
     const html = readFileSync(writeMissionPanel(root), 'utf8')
     assert.match(html, /Histórico agregado/)
     assert.match(html, /keep-reference/)
+    writeFileSync(join(missionFolder(root), 'bad.json'), JSON.stringify({ schema: 'qa-mission/1' }))
+    assert.throws(() => writeMissionPanel(root), /Invalid mission record: bad.json/)
+    assert.match(
+      readFileSync(join(root, 'artifacts', 'observatory', 'missions.html'), 'utf8'),
+      /Invalid mission record/,
+    )
     assert.throws(() => runMissions(root, ['unknown']), /Use measure -- missions/)
     writeFileSync(join(root, 'empty.md'), 'no table\n')
     assert.throws(() => runMissions(root, ['legacy', 'empty.md']), /No indicator table/)
