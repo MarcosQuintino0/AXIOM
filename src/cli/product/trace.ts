@@ -83,7 +83,7 @@ export class Tracker implements Recorder {
 }
 
 /** Unreadable, absent and empty files come first: a gate never hides what the operator lacks. */
-export function availability(primary: FileState | undefined, outcome: Outcome): Availability {
+function availability(primary: FileState | undefined, outcome: Outcome): Availability {
   if (primary?.unreadable) return 'error'
   if (primary?.bytes === null) return 'missing'
   if (primary?.bytes === 0) return 'empty'

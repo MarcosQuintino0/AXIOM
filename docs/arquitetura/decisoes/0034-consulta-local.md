@@ -15,3 +15,5 @@ A escrita no acervo fica separada em `product-sync`. Ela exige acesso de gravaç
 ## Consequências
 
 Mudança compatível (MINOR). Não há execução de testes, fila, nova autorização ou seleção automática de dados pela intenção. O operador prepara os arquivos, mantém a data de referência válida e garante a correspondência entre o manifesto, o teste e a regra revisada. Os testes de entrada e histórico verificam leituras, bloqueios, validade e isolamento. Uma comparação de roteamento separada não qualifica essas consultas como fluxo autônomo.
+
+A [ADR 0037](0037-rastreio-consulta-local.md) acrescenta rastreio opcional ao seletor único.
