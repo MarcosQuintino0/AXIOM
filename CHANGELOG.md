@@ -4,6 +4,12 @@
 
 - A [decisão da Fase 2.1](docs/engenharia/fase-2-1.md) preserva o roteamento e registra perdas da candidata (documentação, versão mantida).
 
+- A [detecção demonstrada](docs/deteccao-demonstrada.md) vincula tentativas e artefatos em uso experimental (experimento interno, versão mantida).
+
+- A [prova de efeito](docs/prova-efeito.md) registra observações e lacunas em uso experimental (experimento interno, versão mantida).
+
+- A [memória opcional](docs/memoria-local.md) mantém regras restauradas pendentes até reconciliação independente (experimento interno, versão mantida).
+
 - O [exercício de extensão](docs/engenharia/extensao.md) confere a entrada temporária e a reversão do índice sem alterar o coordenador (teste interno, versão mantida).
 
 - O [histórico de missões](docs/engenharia/medicao-operacional.md) compara tentativas compatíveis e custo por conclusão comprovada (MINOR).
