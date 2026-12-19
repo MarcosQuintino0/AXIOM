@@ -1,6 +1,6 @@
 # Entrada por produto
 
-Uma pasta de QA identifica o produto. A missão define o que pode ser consultado e testado. O agente lê as instruções deste projeto e chama `product` uma vez com a intenção do operador. Em outro cliente, carregue a seção de [QA](../AGENTS.md#finalidade-e-escopo) nas instruções do agente. Uma conversa sem acesso à pasta ou a essas instruções não ativa o fluxo.
+Uma pasta de QA identifica o produto. A missão define o que pode ser consultado e testado. O agente lê as instruções deste projeto e chama `product` uma vez com a intenção do operador. Em outro cliente, configure a pasta da missão, o comando de consulta e as permissões nas instruções do agente. Restrinja a investigação ao laboratório autorizado, com dados sintéticos e produtos em modo de leitura. Uma conversa sem acesso à pasta ou a essas instruções não ativa o fluxo.
 
 ## Configuração inicial
 

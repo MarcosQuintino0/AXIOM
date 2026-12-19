@@ -1,6 +1,8 @@
 /**
- * Builds portable skill packages (usage and engineering) from the single source in `skills/` and `docs/`.
- * Never changes the originals and never carries the author's permissions (AGENTS.md, governance, ADRs).
+ * Builds portable skill packages (usage and engineering) from the single sources in `skills/`,
+ * `engineering-skills/` and `docs/`. Never changes the originals, never rewrites their wording and
+ * never carries the author's permissions (AGENTS.md, governance, ADRs). Only local link
+ * destinations are recalculated for the public `skills/<name>` layout; any leak rejects the package.
  * Usage: npx tsx scripts/perfis.ts --saida EMPTY_FOLDER_OUTSIDE_CHECKOUT [--perfil uso|engenharia|todos]
  */
 import { createHash } from 'node:crypto'
@@ -18,6 +20,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { fileURLToPath } from 'node:url'
 
 import { readRevision } from './profile-revision.js'
+import { distributionPath, listSkillSources, type SkillRoot } from './skill-sources.js'
 import { stagePackage } from './stage-package.js'
 
 type ProfileName = 'uso' | 'engenharia'
@@ -68,144 +71,45 @@ const PROFILE_GROUPS: readonly [Group, readonly string[]][] = [
   ['seguranca', RESTRICTED_SKILLS],
 ]
 
+/** Physical root of each group: internal skills never share a folder with operational ones. */
+const GROUP_ROOT: Record<Group, SkillRoot> = {
+  uso: 'skills',
+  seguranca: 'skills',
+  engenharia: 'engineering-skills',
+}
+
 /** Documents excluded from every package: author governance, security scope and decision records. */
 const EXCLUDED_DOCS = ['docs/governanca/', 'docs/seguranca/', 'docs/arquitetura/decisoes/']
 /** Documents about maintaining the kit, excluded from the usage package. */
 const ENGINEERING_DOCS = ['docs/engenharia/', 'docs/arquitetura/']
 
-/** Text that grants or points to the author's permissions. A package containing it is rejected. */
+/** Text that grants or points to the author's permissions, in any wording variant detected. */
 const FORBIDDEN_GRANTS: readonly RegExp[] = [
-  /sem pedir (?:autoriza|permiss)/iu,
+  /sem (?:pedir|solicitar) (?:nova )?(?:autoriza|permiss)/iu,
+  /n[ãa]o (?:peça|pe[cç]a|solicite) (?:nova )?(?:autoriza|permiss)/iu,
   /fluxo (?:permitido|autorizado)/iu,
   /\bintegr(?:ar|e) (?:(?:o|os) )?PRs?\b/iu,
-  /dispensam? (?:nova )?autorização/iu,
-  /autoriza\S* permanente/iu,
+  /dispensam? (?:nova )?autoriza/iu,
+  /autoriz\S* (?:de forma )?permanente/iu,
   /npm run (?:entrega|integrar)\b/u,
 ]
+
+/** Maintenance guidance that must not appear in the sources of the usage package. */
+const USAGE_LEAKS: readonly RegExp[] = [
+  new RegExp(String.raw`\b(?:${[...ENGINEERING_SKILLS, ...RESTRICTED_SKILLS].join('|')})\b`, 'u'),
+  /desenvolver o (?:próprio QA Intelligence|núcleo)/iu,
+  /(?:política|permissões) do projeto/iu,
+  /\bAGENTS\.md\b|\bCONTRIBUTING\.md\b|engineering-skills/u,
+]
+
+/** Link targets that point to the author's policy; a skill source linking to them is rejected. */
+const POLICY_TARGET = /^(?:AGENTS\.md|CONTRIBUTING\.md)$/u
 
 const UNLINKED_SUFFIX = ' (não incluído neste pacote)'
 const LINK = /(!?)\[([^[\]]*)\]\(([^)\s]+)((?:\s+"[^"]*")?)\)/gu
 const UNSUPPORTED_LINK =
   /^ {0,3}\[[^\]\n]+\]:\s*\S|<a\s[^>]*href\s*=|\[[^\]\n]*\[[^\]\n]*\][^\]\n]*\]\(|<\.\.?\/[^>]+>/imu
 const EXTERNAL = /^(?:[a-z][a-z0-9+.-]*:|#)/iu
-const AGENTS = String.raw`\]\((?:\.\.\/)+AGENTS\.md\)`
-
-interface Rewrite {
-  id: string
-  profiles: readonly ProfileName[]
-  pattern: RegExp
-  replacement: (origin: string) => string
-  /** Fails the build when the source drifts and the rewrite no longer applies. */
-  required?: boolean
-}
-
-const BOTH: readonly ProfileName[] = ['uso', 'engenharia']
-const rx = (source: string): RegExp => new RegExp(source, 'gu')
-
-const linkTo = (origin: string, target: string): string => posix(relative(dirname(origin), target))
-
-/** Neutral replacements for sentences that depend on the author's policy. */
-const REWRITES: readonly Rewrite[] = [
-  {
-    id: 'maintenance-pointer-usage',
-    profiles: ['uso'],
-    pattern: rx(
-      String.raw` ?Para desenvolver o próprio QA Intelligence, siga \[a política do projeto${AGENTS}\.`,
-    ),
-    replacement: () => '',
-  },
-  {
-    id: 'maintenance-pointer-engineering',
-    profiles: ['engenharia'],
-    pattern: rx(
-      String.raw`Para desenvolver o próprio QA Intelligence, siga \[a política do projeto${AGENTS}\.`,
-    ),
-    replacement: (origin) =>
-      `Para desenvolver o próprio QA Intelligence, use [qa-desenvolver](${linkTo(origin, 'skills/qa-desenvolver/SKILL.md')}).`,
-  },
-  {
-    id: 'core-pointer-usage',
-    profiles: ['uso'],
-    pattern:
-      /Para desenvolver o núcleo oficial, use\s+\[qa-desenvolver\]\(\.\.\/qa-desenvolver\/SKILL\.md\)\./gu,
-    replacement: () => 'O pacote de uso não altera o núcleo oficial.',
-  },
-  {
-    id: 'security-mission',
-    profiles: BOTH,
-    pattern: rx(
-      String.raw`Uma missão de segurança segue a seção própria da \[política do projeto${AGENTS}\.`,
-    ),
-    replacement: () => 'Missões de segurança ficam fora deste pacote.',
-  },
-  {
-    id: 'subagent-permissions',
-    profiles: BOTH,
-    pattern: rx(String.raw`As \[permissões do projeto${AGENTS} também valem para subagentes\.`),
-    replacement: () => 'As autorizações concedidas pelo usuário também valem para subagentes.',
-  },
-  {
-    id: 'project-permissions-pointer',
-    profiles: BOTH,
-    pattern: rx(String.raw`Consulte \[as permissões do projeto${AGENTS}\. `),
-    replacement: () => '',
-  },
-  {
-    id: 'allowed-flow-exception',
-    profiles: BOTH,
-    pattern: /Fora do fluxo (?:permitido|autorizado)(?: do QA Intelligence)?, cada /gu,
-    replacement: () => 'Cada ',
-  },
-  ...developerRewrites(),
-]
-
-/** Rewrites of `qa-desenvolver`, which in the source carries the author's standing authorization. */
-function developerRewrites(): Rewrite[] {
-  const rule = (id: string, pattern: RegExp, text: string): Rewrite => ({
-    id,
-    profiles: ['engenharia'],
-    pattern,
-    replacement: () => text,
-    required: true,
-  })
-  return [
-    rule(
-      'developer-description',
-      /validar e integrar PRs na develop ou preparar uma candidata do kit\. Publicar exige autorização específica\./gu,
-      'validar mudanças e preparar PRs ou uma candidata do kit. Commit, push, integração e publicação exigem autorização explícita do usuário.',
-    ),
-    rule(
-      'developer-setup',
-      /Para implementação, leia \[AGENTS\.md\]\([^)]*\) e \[branches\]\([^)]*\)\. Confira o remoto de envio, atualize as referências e use `npm run entrega` para localizar branches, alterações e reservas anteriores\./gu,
-      'Para implementação, confirme com o usuário o repositório, a branch e as regras de versionamento do destino. Confira o remoto de envio e localize branches e alterações anteriores.',
-    ),
-    rule(
-      'developer-commit',
-      /Faça commit e push de cada etapa coerente na branch da tarefa sem pedir autorização no QA Intelligence\./gu,
-      'Abrir ou atualizar um PR exige autorização explícita. Cada commit ou push exige autorização explícita do usuário para a operação, o repositório e a branch.',
-    ),
-    rule(
-      'developer-draft',
-      /Abra um PR em rascunho/gu,
-      'Com autorização explícita, abra um PR em rascunho',
-    ),
-    rule(
-      'developer-update',
-      /e atualize o PR\./gu,
-      'e atualize o PR somente com autorização explícita.',
-    ),
-    rule(
-      'developer-merge',
-      /Siga \[a integração\]\([^)]*\) para verificar a revisão exata, sair de rascunho, integrar e confirmar o resultado remoto\./gu,
-      'Integrar um PR exige autorização explícita do usuário. Com ela, verifique a revisão exata e confirme o resultado remoto.',
-    ),
-    rule(
-      'developer-closing',
-      /(?<=## Encerrar a tarefa\r?\n\r?\n)[^\r\n]+/gu,
-      'Informe PR, commit, testes e pendências. Remover worktrees ou branches exige autorização explícita do usuário. Preserve o trabalho de outras sessões.',
-    ),
-  ]
-}
 
 interface PackagedFile {
   path: string
@@ -218,8 +122,16 @@ export interface Manifest {
   skills: string[]
   source: { revision: string | null; digest: string; files: number }
   files: PackagedFile[]
-  rewrites: Record<string, number>
+  /** Links whose destination was recalculated for the public `skills/<name>` layout. */
+  relinked: number
   unlinked: { origin: string; target: string }[]
+}
+
+interface Build {
+  manifest: Manifest
+  /** Source folder of each packaged skill, relative to the checkout. */
+  folders: Map<string, string>
+  leaks: string[]
 }
 
 const posix = (path: string): string => path.split(sep).join('/')
@@ -234,39 +146,52 @@ function decodeTarget(raw: string): string | null {
   }
 }
 
-/** Checks that every skill in the catalog belongs to exactly one profile group. */
+function groupMap(groups: readonly [Group, readonly string[]][]): Map<string, Group> {
+  const map = new Map<string, Group>()
+  for (const [group, names] of groups) {
+    for (const name of names) {
+      if (map.has(name)) throw new Error(`Skill classified twice: ${name}`)
+      map.set(name, group)
+    }
+  }
+  return map
+}
+
+/**
+ * Checks that every skill in both source roots belongs to exactly one profile group and lives in
+ * the root of that group (`engineering-skills/` for engineering, `skills/` for the others).
+ */
 export function classifySkills(
   root: string,
   groups: readonly [Group, readonly string[]][] = PROFILE_GROUPS,
 ): Record<string, Group> {
-  const catalog = readdirSync(join(root, 'skills'), { withFileTypes: true })
-    .filter(
-      (entry) => entry.isDirectory() && existsSync(join(root, 'skills', entry.name, 'SKILL.md')),
-    )
-    .map((entry) => entry.name)
-    .sort()
-  const map: Record<string, Group> = {}
-  for (const [group, names] of groups) {
-    for (const name of names) {
-      if (map[name]) throw new Error(`Skill classified twice: ${name}`)
-      map[name] = group
-    }
-  }
-  const orphans = catalog.filter((name) => !map[name])
-  const missing = Object.keys(map).filter((name) => !catalog.includes(name))
+  const catalog = listSkillSources(root).filter((source) =>
+    existsSync(join(root, source.folder, 'SKILL.md')),
+  )
+  const map = groupMap(groups)
+  const names = catalog.map((source) => source.name)
+  const orphans = names.filter((name) => !map.has(name))
+  const missing = [...map.keys()].filter((name) => !names.includes(name))
   if (orphans.length || missing.length) {
     throw new Error(
       `Catalog mismatch. Without profile: ${orphans.join(', ') || '-'}. Missing: ${missing.join(', ') || '-'}.`,
     )
   }
-  return map
+  const misplaced = catalog.filter(
+    (source) => GROUP_ROOT[map.get(source.name) ?? 'uso'] !== source.root,
+  )
+  if (misplaced.length)
+    throw new Error(`Skill in the wrong source root: ${misplaced.map((s) => s.folder).join(', ')}`)
+  return Object.fromEntries(names.map((name) => [name, map.get(name) ?? 'uso']))
 }
 
-function allowed(target: string, profile: ProfileName, skills: readonly string[]): boolean {
-  if (target.startsWith('skills/')) return skills.includes(target.split('/')[1] ?? '')
-  if (!target.startsWith('docs/')) return false
+function allowed(target: string, build: Build): boolean {
+  const [base = '', name = ''] = target.split('/')
+  if (base === 'skills' || base === 'engineering-skills')
+    return build.folders.get(name) === `${base}/${name}`
+  if (base !== 'docs') return false
   if (EXCLUDED_DOCS.some((prefix) => target.startsWith(prefix))) return false
-  return !(profile === 'uso' && ENGINEERING_DOCS.some((prefix) => target.startsWith(prefix)))
+  return !(build.manifest.profile === 'uso' && ENGINEERING_DOCS.some((p) => target.startsWith(p)))
 }
 
 function listFiles(folder: string): string[] {
@@ -293,51 +218,48 @@ function validateOutput(root: string, output: string): void {
     throw new Error('Output must be an empty folder.')
 }
 
-function applyRewrites(origin: string, text: string, manifest: Manifest): string {
-  let result = text
-  for (const rule of REWRITES) {
-    if (!rule.profiles.includes(manifest.profile)) continue
-    result = result.replace(rule.pattern, () => {
-      manifest.rewrites[rule.id] = (manifest.rewrites[rule.id] ?? 0) + 1
-      return rule.replacement(origin)
-    })
-  }
-  return result
+const isSkillSource = (path: string, build: Build): boolean =>
+  [...build.folders.values()].some((folder) => path.startsWith(folder + '/'))
+
+/** Destination rewritten only when the public layout changes the relative path. */
+function relink(origin: string, target: string, destination: string, build: Build): string {
+  const hash = destination.includes('#') ? destination.slice(destination.indexOf('#')) : ''
+  const packaged = posix(relative(dirname(distributionPath(origin)), distributionPath(target)))
+  if (packaged === posix(relative(dirname(origin), target))) return destination
+  build.manifest.relinked += 1
+  return encodeURI(packaged) + hash
 }
 
-function createLinkRewriter(root: string, manifest: Manifest, queue: string[]) {
+function resolveLink(root: string, origin: string, destination: string) {
+  const decoded = decodeTarget(destination.split('#')[0] ?? '')
+  if (decoded === null) return { target: destination, exists: false }
+  const target = posix(relative(root, resolve(root, dirname(origin), decoded)))
+  const absolute = join(root, target)
+  const exists = !target.startsWith('..') && existsSync(absolute) && statSync(absolute).isFile()
+  return { target, exists }
+}
+
+function createLinkResolver(root: string, build: Build, queue: string[]) {
   const seen = new Set(queue)
   return (origin: string, text: string): string => {
     if (UNSUPPORTED_LINK.test(text))
       throw new Error(`Unsupported link syntax (reference or HTML) in ${origin}`)
-    return applyRewrites(origin, text, manifest).replace(
-      LINK,
-      (whole: string, ...groups: string[]) => {
-        const [, label = '', destination = ''] = groups
-        if (EXTERNAL.test(destination)) return whole
-        const decoded = decodeTarget(destination.split('#')[0] ?? '')
-        const target =
-          decoded === null
-            ? destination
-            : posix(relative(root, resolve(root, dirname(origin), decoded)))
-        const absolute = join(root, target)
-        const valid =
-          decoded !== null &&
-          !target.startsWith('..') &&
-          existsSync(absolute) &&
-          statSync(absolute).isFile() &&
-          allowed(target, manifest.profile, manifest.skills)
-        if (!valid) {
-          manifest.unlinked.push({ origin, target })
-          return label + UNLINKED_SUFFIX
-        }
-        if (!seen.has(target)) {
-          seen.add(target)
-          queue.push(target)
-        }
-        return whole
-      },
-    )
+    return text.replace(LINK, (whole: string, ...groups: string[]) => {
+      const [bang = '', label = '', destination = '', title = ''] = groups
+      if (EXTERNAL.test(destination)) return whole
+      const { target, exists } = resolveLink(root, origin, destination)
+      if (POLICY_TARGET.test(target) && isSkillSource(origin, build))
+        build.leaks.push(`${origin}: link to ${target}`)
+      if (!exists || !allowed(target, build)) {
+        build.manifest.unlinked.push({ origin, target })
+        return label + UNLINKED_SUFFIX
+      }
+      if (!seen.has(target)) {
+        seen.add(target)
+        queue.push(target)
+      }
+      return `${bang}[${label}](${relink(origin, target, destination, build)}${title})`
+    })
   }
 }
 
@@ -351,48 +273,60 @@ export function findGrants(folder: string): string[] {
   })
 }
 
-function copySources(root: string, manifest: Manifest, output: string): string[] {
-  const queue = manifest.skills.flatMap((name) =>
-    listFiles(join(root, 'skills', name)).map((file) => posix(relative(root, file))),
+/** Lists maintenance guidance found in a usage source, whatever the sentence around it. */
+export function findUsageLeaks(path: string, text: string): string[] {
+  return USAGE_LEAKS.filter((pattern) => pattern.test(text)).map(
+    (pattern) => `${path}: ${pattern.source.slice(0, 60)}`,
   )
-  const rewrite = createLinkRewriter(root, manifest, queue)
+}
+
+function copySources(root: string, build: Build, output: string): string[] {
+  const queue = [...build.folders.values()].flatMap((folder) =>
+    listFiles(join(root, folder)).map((file) => posix(relative(root, file))),
+  )
+  const resolveLinks = createLinkResolver(root, build, queue)
   const sources: string[] = []
   for (let index = 0; index < queue.length; index += 1) {
     const path = queue[index]
     if (!path) throw new Error('Missing source path')
     const content = readFileSync(join(root, path))
     sources.push(`${path}\0${sha256(content)}`)
-    const destination = join(output, path)
+    if (build.manifest.profile === 'uso')
+      build.leaks.push(...findUsageLeaks(path, content.toString('utf8')))
+    const destination = join(output, distributionPath(path))
     mkdirSync(dirname(destination), { recursive: true })
-    if (path.endsWith('.md')) writeFileSync(destination, rewrite(path, content.toString('utf8')))
-    else if (path === 'skills/qa-desenvolver/contracts/capabilities.json') {
-      const text = content
-        .toString('utf8')
-        .replace(
-          'Commit e push da tarefa em MarcosQuintino0/QA-inteligence dispensam nova autorização. Em outros projetos, exija autorização para cada operação, repositório e branch.',
-          'Exija autorização explícita para cada operação de Git, repositório e branch.',
-        )
-      if (text === content.toString('utf8'))
-        throw new Error('Missing required rewrite of developer contract')
-      manifest.rewrites['developer-contract'] = 1
-      JSON.parse(text)
-      writeFileSync(destination, text)
-    } else copyFileSync(join(root, path), destination)
+    if (path.endsWith('.md'))
+      writeFileSync(destination, resolveLinks(path, content.toString('utf8')))
+    else copyFileSync(join(root, path), destination)
   }
   return sources.sort()
 }
 
-function checkPackage(output: string, manifest: Manifest): void {
+function checkPackage(output: string, build: Build): void {
   const problems = [
+    ...build.leaks.map((item) => `maintenance leak ${item}`),
     ...verifyLinks(output).map((item) => `broken link ${item}`),
     ...findGrants(output).map((item) => `author permission ${item}`),
-    ...REWRITES.filter(
-      (rule) =>
-        rule.required && rule.profiles.includes(manifest.profile) && !manifest.rewrites[rule.id],
-    ).map((rule) => `required rewrite not applied: ${rule.id}`),
   ]
   if (problems.length)
-    throw new Error(`Profile ${manifest.profile} rejected: ${problems.join('; ')}`)
+    throw new Error(`Profile ${build.manifest.profile} rejected: ${problems.join('; ')}`)
+}
+
+function startBuild(root: string, profile: ProfileName): Build {
+  const skills = [...(profile === 'uso' ? USAGE_SKILLS : ENGINEERING_SKILLS)]
+  const sources = new Map(listSkillSources(root).map((source) => [source.name, source.folder]))
+  return {
+    manifest: {
+      profile,
+      skills,
+      source: { revision: readRevision(root), digest: '', files: 0 },
+      files: [],
+      relinked: 0,
+      unlinked: [],
+    },
+    folders: new Map(skills.map((name) => [name, sources.get(name) ?? `skills/${name}`])),
+    leaks: [],
+  }
 }
 
 /** Generates one profile in `output`, following local links from the profile skills. */
@@ -400,19 +334,13 @@ export function generateProfile(root: string, profile: ProfileName, output: stri
   classifySkills(root)
   validateOutput(root, output)
   return stagePackage(output, (stage) => {
-    const manifest: Manifest = {
-      profile,
-      skills: [...(profile === 'uso' ? USAGE_SKILLS : ENGINEERING_SKILLS)],
-      source: { revision: readRevision(root), digest: '', files: 0 },
-      files: [],
-      rewrites: {},
-      unlinked: [],
-    }
-    const sources = copySources(root, manifest, stage)
+    const build = startBuild(root, profile)
+    const { manifest } = build
+    const sources = copySources(root, build, stage)
     manifest.source.digest = sha256(sources.join('\n'))
     manifest.source.files = sources.length
     writeFileSync(join(stage, 'README.md'), readme(profile, manifest.skills))
-    checkPackage(stage, manifest)
+    checkPackage(stage, build)
     for (const file of listFiles(stage).sort()) {
       const content = readFileSync(file)
       manifest.files.push({

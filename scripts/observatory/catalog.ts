@@ -1,8 +1,8 @@
-import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { Ajv } from 'ajv'
 
+import { listSkillNames, skillFolder } from '../skill-sources.js'
 import { semanticOutputIssues } from './semantics.js'
 import { taskContract } from './task-contract.js'
 import type { SkillCase, SkillDetail, SkillProfile } from './types.js'
@@ -78,7 +78,7 @@ function verifyExamples(name: string, folder: string, cases: SkillCase[]) {
 }
 
 function skill(root: string, name: string, names: string[]): SkillDetail {
-  const folder = join(root, 'skills', name, 'contracts')
+  const folder = join(skillFolder(root, name), 'contracts')
   const path = join(folder, 'capabilities.json')
   const profile = checked<SkillProfile>(loadData(path), profileSchema, path)
   if (profile.name !== name) throw new Error('Capability name mismatch in ' + path)
@@ -115,10 +115,7 @@ function skill(root: string, name: string, names: string[]): SkillDetail {
 
 /** Read every installed skill, including ones added after this dashboard was built. */
 export function loadCatalog(root: string): SkillDetail[] {
-  const names = readdirSync(join(root, 'skills'), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort()
+  const names = listSkillNames(root)
   if (!names.length) throw new Error('The skill catalog cannot be empty')
   return names.map((name) => skill(root, name, names))
 }

@@ -116,7 +116,7 @@ test('exports reject incomplete or non-directed samples and ambiguous publicatio
 test('score exports a validated behavior ledger even when a directed answer fails its contract', (t) => {
   const folder = mkdtempSync(join(tmpdir(), 'lab-score-'))
   t.after(() => rmSync(folder, { force: true, recursive: true, maxRetries: 3 }))
-  for (const name of ['skills', 'evals/skills'])
+  for (const name of ['skills', 'engineering-skills', 'evals/skills'])
     cpSync(name, join(folder, name), { recursive: true })
   mkdirSync(join(folder, 'evals/results'), { recursive: true })
   writeFileSync(join(folder, source), 'Synthetic evidence')

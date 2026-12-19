@@ -26,7 +26,7 @@ Por exemplo, ao cancelar uma reserva, o cliente consegue usar de novo todo o sal
 | Escolher o que testar e qual efeito verificar | [Categorias de defeitos funcionais](docs/defeitos-funcionais.md) |
 | Testar a segurança em um alvo autorizado | [Módulo de segurança](docs/seguranca/modulo.md), [regras de engajamento](docs/seguranca/escopo.md) e [laboratório Aurora](docs/seguranca/laboratorio.md) |
 | Comparar versões da skill e interpretar os resultados | [Critérios de excelência](docs/criterios-excelencia.md) |
-| Desenvolver o QA Intelligence ou criar uma skill | [qa-desenvolver](skills/qa-desenvolver/SKILL.md) e [fluxo de contribuição](CONTRIBUTING.md) |
+| Desenvolver o QA Intelligence ou criar uma skill | [qa-desenvolver](engineering-skills/qa-desenvolver/SKILL.md) e [fluxo de contribuição](CONTRIBUTING.md) |
 | Avaliar decisões das skills | [Laboratório](docs/engenharia/laboratorio-skills.md), [orçamento](docs/engenharia/medicoes.md) e [três rodadas de mesa](evals/results/mesa-skills.md) |
 | Consultar os comandos | [Referência da CLI](docs/engenharia/referencia-cli.md) e [catálogo de ferramentas](docs/engenharia/ferramentas.md) |
 | Reproduzir falhas de infraestrutura | [Recuperação](docs/engenharia/recuperacao.md), [estabilidade](docs/engenharia/estabilidade.md) e [mutação](docs/engenharia/mutacao.md) |
@@ -36,7 +36,7 @@ Por exemplo, ao cancelar uma reserva, o cliente consegue usar de novo todo o sal
 | Verificar a origem de um relato | [Trilha de evidências](docs/engenharia/evidencia.md), [leitura independente](docs/engenharia/reproducao-guias.md) e [regressão visual](docs/engenharia/regressao-visual.md) |
 | Localizar dependências e consumidores | [Mapa navegável](docs/engenharia/mapa-dependencias.md) |
 | Ver evolução, perfis e testes das skills | [Painel offline](docs/engenharia/observatorio.md) e [programa de excelência](docs/planos-futuros/excelencia.md) com [balanço de resultados](docs/planos-futuros/balanco.md) |
-| Avaliar uma skill ou interpretar as verificações do projeto | [qa-avaliar-skill](skills/qa-avaliar-skill/SKILL.md), [qa-qualidade](skills/qa-qualidade/SKILL.md) e [qa-arquitetura](skills/qa-arquitetura/SKILL.md) |
+| Avaliar uma skill ou interpretar as verificações do projeto | [qa-avaliar-skill](engineering-skills/qa-avaliar-skill/SKILL.md), [qa-qualidade](engineering-skills/qa-qualidade/SKILL.md) e [qa-arquitetura](engineering-skills/qa-arquitetura/SKILL.md) |
 | Consultar entregas e prioridades | [Mudanças](CHANGELOG.md) e [roadmap](ROADMAP.md) |
 
 ## Mapa de funcionalidades

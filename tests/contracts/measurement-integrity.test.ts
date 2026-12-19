@@ -14,7 +14,7 @@ import { semanticInputIssues, semanticOutputIssues } from '../../scripts/observa
 import { contractFile } from '../../scripts/observatory/validation.js'
 
 const skill = 'qa-avaliar-skill'
-const contracts = join('skills', skill, 'contracts')
+const contracts = join('engineering-skills', skill, 'contracts')
 const ajv = new Ajv({ strict: true, ownProperties: true })
 const schemaInput = ajv.compile(contractFile(join(contracts, 'input.schema.json')))
 const schemaOutput = ajv.compile(contractFile(join(contracts, 'output.schema.json')))

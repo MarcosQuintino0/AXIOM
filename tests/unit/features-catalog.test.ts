@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { buildCatalog } from '../../scripts/observatory/features/catalog.js'
 import type { SkillCase } from '../../scripts/observatory/types.js'
 import { loadData } from '../../scripts/observatory/validation.js'
+import { skillFolder } from '../../scripts/skill-sources.js'
 import { descriptors } from '../../scripts/tool-catalog/descriptors.js'
 import { present, record, stringValue } from '../support/fixtures.js'
 
@@ -112,9 +113,12 @@ test('the current skills, tools, activation examples and handoffs match the decl
   const catalog = buildCatalog(repo)
   assert.deepEqual(
     catalog.skills.map((skill) => skill.name),
-    readdirSync(join(repo, 'skills'), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
+    ['skills', 'engineering-skills']
+      .flatMap((base) =>
+        readdirSync(join(repo, base), { withFileTypes: true })
+          .filter((entry) => entry.isDirectory())
+          .map((entry) => entry.name),
+      )
       .sort(),
   )
   assert.deepEqual(
@@ -126,7 +130,9 @@ test('the current skills, tools, activation examples and handoffs match the decl
     registry.filter((tool) => tool.kind === 'external').map((tool) => tool.id),
   )
   for (const skill of catalog.skills) {
-    const { metric: _metric, ...declared } = record(loadData(join(repo, profilePath(skill.name))))
+    const { metric: _metric, ...declared } = record(
+      loadData(join(skillFolder(repo, skill.name), 'contracts', 'capabilities.json')),
+    )
     const raw = loadData(join(repo, casesPath(skill.name)))
     assert.ok(Array.isArray(raw))
     const cases = raw

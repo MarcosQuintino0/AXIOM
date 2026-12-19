@@ -9,7 +9,7 @@ Na [autoria de API](../qa-automatizar-api/SKILL.md), use o [diário específico]
 
 **Limites de QA.** Frontend e backend são somente leitura. Nunca crie, edite, mova ou exclua arquivos do produto, nem temporariamente, por scripts, ferramentas ou subagentes. Descreva a correção no relatório. Grave artefatos apenas no espaço de QA autorizado, separado dos fontes. Repasse estes limites a cada subagente.
 
-Durante o QA, mantenha o Git somente leitura. Nos projetos investigados, cada operação de versionamento exige autorização explícita do usuário por repositório e branch. Autorizar commit não autoriza push. Para desenvolver o próprio QA Intelligence, siga [a política do projeto](../../AGENTS.md).
+Durante o QA, mantenha o Git somente leitura. Nos projetos investigados, cada operação de versionamento exige autorização explícita do usuário por repositório e branch. Autorizar commit não autoriza push.
 
 Use somente uma missão local autorizada. Execute orient, consulte a regra e as mudanças relevantes, depois registre os riscos com plan. Se uma hipótese atravessar áreas, separe as responsabilidades e declare dependências. Consulte pulse.
 

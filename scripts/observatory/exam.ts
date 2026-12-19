@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { digest } from '../../src/core/shared/hash.js'
 import { selectionGoals } from '../lab/comparison/metrics.js'
+import { skillFolder } from '../skill-sources.js'
 import type { Measurement, SkillCase, SkillDetail } from './types.js'
 import { checked, closed, textValue } from './validation.js'
 
@@ -36,7 +37,7 @@ const schema = closed({
 })
 
 function description(root: string, skill: string) {
-  const file = readFileSync(join(root, 'skills', skill, 'SKILL.md'), 'utf8')
+  const file = readFileSync(join(skillFolder(root, skill), 'SKILL.md'), 'utf8')
   const value = /^description: (.+)$/m.exec(file)?.[1]?.trim()
   if (!value) throw new Error('Missing description for ' + skill)
   return { skill, description: value }

@@ -26,8 +26,8 @@ A coluna da direita registra como cada uma poderia aproveitar a memória ou ferr
 | [qa-regressao](../../skills/qa-regressao/SKILL.md) | Selecionar testes por efeitos indiretos conhecidos |
 | [qa-release-notes](../../skills/qa-release-notes/SKILL.md) | Distinguir o rascunho da publicação que pode alimentar o histórico |
 | [qa-metricas](../../skills/qa-metricas/SKILL.md) | Medir o custo da consulta e a contribuição de cada ferramenta |
-| [qa-evoluir](../../skills/qa-evoluir/SKILL.md) | Analisar perdas e levantar propostas de instrumentos de QA |
-| [qa-desenvolver](../../skills/qa-desenvolver/SKILL.md) | Cuidar da evolução da plataforma dentro da governança autorizada |
+| [qa-evoluir](../../engineering-skills/qa-evoluir/SKILL.md) | Analisar perdas e levantar propostas de instrumentos de QA |
+| [qa-desenvolver](../../engineering-skills/qa-desenvolver/SKILL.md) | Cuidar da evolução da plataforma dentro da governança autorizada |
 
 ## Responsabilidades candidatas
 

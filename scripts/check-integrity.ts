@@ -31,7 +31,7 @@ function baseRevision() {
 
 function readWorkingTree() {
   const files = new Map<string, string>()
-  for (const root of ['src', 'skills', 'tests']) {
+  for (const root of ['src', 'skills', 'engineering-skills', 'tests']) {
     if (!existsSync(root)) continue
     const entries = readdirSync(root, { recursive: true, withFileTypes: true })
     for (const entry of entries) {

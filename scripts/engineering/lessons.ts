@@ -2,6 +2,7 @@ import { lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { requireThat as check } from '../../src/core/shared/assertions.js'
+import { skillFolder } from '../skill-sources.js'
 
 function field(lines: string[], key: string) {
   const prefix = '- ' + key + ' · '
@@ -41,7 +42,8 @@ function lesson(root: string, file: string) {
   const skills = field(lines, 'Escopo').split(' ')
   for (const skill of skills) {
     check(
-      /^qa-[a-z0-9-]+$/.test(skill) && lstatSync(join(root, 'skills', skill, 'SKILL.md')).isFile(),
+      /^qa-[a-z0-9-]+$/.test(skill) &&
+        lstatSync(join(skillFolder(root, skill), 'SKILL.md')).isFile(),
       'Unknown skill',
     )
   }

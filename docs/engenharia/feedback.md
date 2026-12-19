@@ -65,3 +65,5 @@ Cada comando reúne a cobertura dos processos daquele braço. O exemplo inclui t
 ## 4. Quando adotar?
 
 Revise os primeiros dez PRs e mensalmente. Reúna vinte PRs elegíveis com a sugestão salva e os resultados integrais no mesmo SHA. Compare cada falha relevante com a seleção antes de classificar uma perda. Relate falhas avaliáveis, perdas e quantas vezes a seleção recorreu à completa. Ausência de falhas deixa a detecção sem medição. A meta de desenvolvimento é retorno local até 30 segundos, rascunho até dois minutos, develop até oito e main até quinze nas medianas. Trate p95 como descritivo até 30 observações comparáveis por condição. A ativação de uma política mais rápida exige novo PR e os controles do EXP-0005. Em qualquer perda crítica, suspenda o uso e preserve a evidência.
+
+Consulte a [triagem após o fechamento](triagem-local.md) para avaliar uma proposta com dados sintéticos.

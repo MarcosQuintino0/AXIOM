@@ -1,6 +1,6 @@
 # Experimentos com a ferramenta
 
-Use a [qa-evoluir](../../skills/qa-evoluir/SKILL.md) para investigar lacunas de estratégia e a [qa-desenvolver](../../skills/qa-desenvolver/SKILL.md) para conduzir a alteração do projeto.
+Use a [qa-evoluir](../../engineering-skills/qa-evoluir/SKILL.md) para investigar lacunas de estratégia e a [qa-desenvolver](../../engineering-skills/qa-desenvolver/SKILL.md) para conduzir a alteração do projeto.
 
 1. Antes de editar, congele a versão de referência e registre uma hipótese refutável com critério de parada, métrica principal, limites de custo e perdas aceitáveis. Defina o orçamento máximo de tempo, rodadas e tokens para o pedido. Não rode campanhas sem esse limite.
 2. Use uma branch experimental. Isole desenvolvimento e reserva cega. Em cada par mantenha massa, orçamento, modelo, esforço e pedido equivalentes. Alterne a ordem e limpe o contexto. Preserve a referência até interpretar os resultados.

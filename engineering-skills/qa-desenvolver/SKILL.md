@@ -1,15 +1,15 @@
 ---
 name: qa-desenvolver
-description: Desenvolver o próprio QA Intelligence, criar ou alterar skills, implementar melhorias, conduzir experimentos, validar e integrar PRs na develop ou preparar uma candidata do kit. Publicar exige autorização específica. Recuse operações expressamente proibidas. Para investigar uma aplicação use qa-investigar.
+description: Desenvolver o próprio QA Intelligence, criar ou alterar skills, implementar melhorias, conduzir experimentos, validar mudanças e preparar PRs ou uma candidata do kit. Commit, push, integração e publicação exigem autorização explícita do usuário. Recuse operações expressamente proibidas. Para investigar uma aplicação use qa-investigar.
 ---
 
 # Desenvolver o QA Intelligence
 
-1. Confirme o pedido e o repositório. Uma solicitação de análise ou planejamento termina na recomendação. Para implementação, leia [AGENTS.md](../../AGENTS.md) e [branches](../../docs/governanca/branches.md). Confira o remoto de envio, atualize as referências e use `npm run entrega` para localizar branches, alterações e reservas anteriores. Use um checkout isolado quando houver trabalho em andamento.
+1. Confirme o pedido e o repositório. Uma solicitação de análise ou planejamento termina na recomendação. Para implementação, confirme com o usuário o repositório, a branch e as regras de versionamento do destino. Confira o remoto de envio e localize branches e alterações anteriores. Use um checkout isolado quando houver trabalho em andamento.
 2. Consulte os [ADRs](../../docs/arquitetura/decisoes/README.md) pertinentes. Registre escolhas duradouras no mesmo PR e indique o impacto na versão. Uma mudança rotineira usa o padrão vigente. Defina o efeito observável e o risco da mudança. Escolha as [validações](../../docs/governanca/qualidade.md) antes de editar. Para pesquisa, siga o [protocolo experimental](../../docs/governanca/experimentos.md) e congele a referência antes de testar. Para uma nova skill, crie uma pasta em `skills/`, com nome igual ao campo `name`, descrição de uso e instruções de escopo. Teste um pedido que deve ativá-la e outro que pertence a uma skill existente.
-3. Implemente uma mudança por vez. Atualize testes, documentação e a seção pendente do CHANGELOG conforme o efeito. Confira o diff e selecione arquivos explicitamente. Faça commit e push de cada etapa coerente na branch da tarefa sem pedir autorização no QA Intelligence. Agrupe mudanças relacionadas para evitar filas de CI desnecessárias. Abra um PR em rascunho para `develop`, preencha o [modelo](../../.github/pull_request_template.md) e inclua evidências e limitações reais.
-4. Peça a outro agente que revise o diff final contra a base, sem alterar arquivos, fazer push ou integrar. Registre achados e soluções. Corrija as falhas, repita as verificações afetadas e atualize o PR. Interrompa repetições sem nova hipótese. Em bloqueio real, mantenha o PR aberto e explique a pendência.
-5. Siga [a integração](../../docs/governanca/desenvolvimento.md) para verificar a revisão exata, sair de rascunho, integrar e confirmar o resultado remoto. Informe PR, commit, testes, riscos e estado da main. Para preparar uma entrega, siga [versionamento](../../docs/governanca/versionamento.md). Aprovar a develop não autoriza publicar.
+3. Implemente uma mudança por vez. Atualize testes, documentação e a seção pendente do CHANGELOG conforme o efeito. Confira o diff e selecione arquivos explicitamente. Abrir ou atualizar um PR exige autorização explícita. Cada commit ou push exige autorização explícita do usuário para a operação, o repositório e a branch. Agrupe mudanças relacionadas para evitar filas de CI desnecessárias. Com autorização explícita, abra um PR em rascunho para `develop`, preencha o [modelo](../../.github/pull_request_template.md) e inclua evidências e limitações reais.
+4. Peça a outro agente que revise o diff final contra a base, sem alterar arquivos, fazer push ou integrar. Registre achados e soluções. Corrija as falhas, repita as verificações afetadas e atualize o PR somente com autorização explícita. Interrompa repetições sem nova hipótese. Em bloqueio real, mantenha o PR aberto e explique a pendência.
+5. Integrar um PR exige autorização explícita do usuário. Com ela, verifique a revisão exata e confirme o resultado remoto. Informe PR, commit, testes, riscos e estado da main. Para preparar uma entrega, siga [versionamento](../../docs/governanca/versionamento.md). Aprovar a develop não autoriza publicar.
 
 ## Aprendizados de engenharia
 
@@ -67,8 +67,8 @@ e declare o comportamento com dados reais como sem medição. Consulte o
 
 ## Limites
 
-Frontend e backend são somente leitura durante o QA. Fora do fluxo autorizado do QA Intelligence, cada commit ou push exige autorização explícita do usuário por repositório e branch. Autorizar commit não autoriza push. Mantenha a CLI investigativa em somente leitura para Git.
+Frontend e backend são somente leitura durante o QA. Cada commit ou push exige autorização explícita do usuário por repositório e branch. Autorizar commit não autoriza push. Mantenha a CLI investigativa em somente leitura para Git.
 
 ## Encerrar a tarefa
 
-Siga o [fechamento dos worktrees](../../docs/governanca/branches.md#fechamento-dos-worktrees). Após o fetch, confira o SHA da revisão e use `npm run entrega -- --confirmar SHA_DO_MERGE` com o commit integrado do PR. De fora da pasta, [remova o worktree temporário da tarefa](../../docs/governanca/branches.md#limpeza-no-fechamento) antes de limpar a branch própria. Confira o inventário final e justifique o que precisar ficar. Em bloqueio, informe o trabalho pendente e seu caminho. Se uma branch já integrada tiver alterações posteriores, preserve-as para revisão. Ao integrar uma skill de conhecimento, confira que o cadastro e a consulta funcionam sem arquivos exclusivos do worktree original.
+Informe PR, commit, testes e pendências. Remover worktrees ou branches exige autorização explícita do usuário. Preserve o trabalho de outras sessões.
