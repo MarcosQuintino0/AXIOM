@@ -113,6 +113,10 @@ Os testes `tests/unit/memory-ledger.test.ts` e `tests/integration/memory-backup.
 
 ## Limites
 
+- A retirada encerra o fato nas duas ordens. A marca de conflito depende do que entrou antes do encerramento. Depois dele, a revisão divergente é recusada.
+- Um novo nome precisa estar livre. Pare se o acervo recebido já contém apelidos em ciclo ou repetidos. O carregamento não detecta todas essas inconsistências. Não use a visão atual para reconstruir uma decisão histórica sem o registro original.
+- A memória permanece desligada na operação padrão. O ensaio local não demonstra benefício para missões reais.
+
 - O escopo e as versões dos componentes de uma confirmação vinda do Knowledge são declarados, não comprovados pela visão. Eles precisam coincidir com o fato, mas a ferramenta não confere se a fonte testou de fato aquela versão.
 - A chave da afirmação na memória aceita só identificadores. Um item do Knowledge com chave fora desse formato é recusado. A entrega aceita o mesmo formato da versão do Knowledge.
 - O selo do backup não usa chave. Quem pode escrever o arquivo pode recalcular o selo.

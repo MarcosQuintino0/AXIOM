@@ -447,3 +447,13 @@ test('a retired tie closes the fact whatever the arrival order or alias', () => 
     /Invalid memory retirement/,
   )
 })
+
+test('a rename cannot merge histories or reuse a closed fact identifier', () => {
+  const ledger = recordFact(base(), rule)
+  const occupied = recordFact(ledger, { ...observation, id: 'other' })
+  assert.throws(() => renameFact(occupied, 'fee-rate', 'other'), /already occupied/)
+  const closed = retireFact(ledger, 'other', '2026-12-15', 'retired identifier')
+  assert.throws(() => renameFact(closed, 'fee-rate', 'other'), /already occupied/)
+  const alias = renameFact(occupied, 'other', 'new-id')
+  assert.throws(() => renameFact(alias, 'fee-rate', 'new-id'), /already occupied/)
+})

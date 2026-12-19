@@ -175,6 +175,12 @@ export function renameFact(ledger: MemoryLedger, from: string, to: string): Memo
   check(identifier(from) && identifier(to) && from !== to, 'Invalid memory rename')
   check(!ledger.aliases.some((alias) => alias.from === from), 'Memory ID already renamed')
   check(canonicalId(ledger, to) !== from, 'Cyclic memory alias')
+  const occupied =
+    ledger.aliases.some((alias) => alias.from === to || alias.to === to) ||
+    ledger.facts.some((fact) => fact.id === to) ||
+    ledger.retired.some((entry) => entry.id === to) ||
+    ledger.quarantine.some((entry) => entry.id === to)
+  check(!occupied, 'Memory rename target already occupied')
   return { ...ledger, aliases: [...ledger.aliases, { from, to }] }
 }
 
