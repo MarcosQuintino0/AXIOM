@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- As [recomendações por evento e o simulador local](docs/eventos.md) não iniciam ações reais. Mudança compatível (MINOR).
+
 - O [ciclo de cobertura](docs/ciclo-cobertura.md) compara provas de persistência entre versões e reavalia provas retiradas. Mudança compatível (MINOR).
 
 - O [importador local de tentativas](docs/tentativas-ci.md) preserva falhas e repetições para o Forensics. Mudança compatível (MINOR).

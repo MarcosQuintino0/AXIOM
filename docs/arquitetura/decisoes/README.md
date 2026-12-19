@@ -34,6 +34,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0028 · Chamados locais no acervo](0028-chamados-locais.md) | Como receber revisões de chamados sem confirmar propostas? |
 | [0029 · Tentativas importadas de CI](0029-tentativas-ci.md) | Como normalizar tentativas de uma execução local? |
 | [0030 · Ciclo de cobertura revalidado por SHA](0030-ciclo-cobertura.md) | Como provar a cobertura de uma regressão entre entregas? |
+| [0031 · Recomendações por evento e ensaio de autonomia](0031-eventos-autonomia.md) | Como limitar recomendações e simulações locais? |
 
 ## Quando escrever
 
