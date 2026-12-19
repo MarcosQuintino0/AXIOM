@@ -203,3 +203,20 @@ test('malformed exports fail closed', (t) => {
     assert.throws(() => importSprints(root, grant, 'sprints', payload), message)
   assert.deepEqual(readKnowledge(root, grant).items, [])
 })
+
+test('unavailable exports still require the granted product and maximum IDs round-trip', (t) => {
+  const root = workspace(t)
+  const data = envelope(1, [item('1'.repeat(32))], '2026-12-12', 'a'.repeat(40))
+  assert.throws(
+    () =>
+      importSprints(root, grant, 'sprints', {
+        ...data,
+        product: 'other',
+        response: { status: 'down' },
+      }),
+    /product/,
+  )
+  const receipt = importSprints(root, grant, 'sprints', data)
+  assert.equal(receipt.log.added.length, 1)
+  assert.equal(importSprints(root, grant, 'sprints', data).log.status, 'unchanged')
+})

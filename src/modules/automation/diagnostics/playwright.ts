@@ -60,10 +60,10 @@ function requireExpected(expected: PlaywrightExpected) {
   const valid =
     exact(expected, ['organization', 'product', 'version', 'run', 'reference']) &&
     exact(expected.reference, ['source', 'revision'])
+  requireThat(valid, 'Invalid Playwright import identity')
   const { organization, product, version, run, reference } = expected
   requireThat(
-    valid &&
-      [organization, product, version, run, reference.source, reference.revision].every(label),
+    [organization, product, version, run, reference.source, reference.revision].every(label),
     'Invalid Playwright import identity',
   )
 }
@@ -100,7 +100,11 @@ function readResult(value: unknown, repeat: number, project: string): Playwright
   requireThat(isRecord(value), 'Invalid Playwright test result')
   const { retry, status } = value
   requireThat(
-    typeof retry === 'number' && Number.isSafeInteger(retry) && retry >= 0 && isStatus(status),
+    typeof retry === 'number' &&
+      Number.isSafeInteger(retry) &&
+      retry >= 0 &&
+      retry < playwrightLimits.results &&
+      isStatus(status),
     'Invalid Playwright test result',
   )
   const decoded = readAttachments(value.attachments)
@@ -137,7 +141,8 @@ function readSpec(spec: Row): PlaywrightSpec {
       tests.length <= playwrightLimits.tests,
     'Invalid Playwright spec',
   )
-  const caseId = `${file}::${title}`
+  requireThat(label(spec.id), 'Missing Playwright spec identity')
+  const caseId = JSON.stringify([spec.id, file, title])
   requireThat(label(caseId), 'Playwright spec identity exceeds the local limit')
   const read = tests.map((test: unknown, repeat) => readTest(test, repeat))
   const projects = new Set(read.flat().map((result) => result.project))
@@ -234,6 +239,8 @@ function terminalFor(status: Status, events: TraceEvent[]): Terminal {
       return { kind: 'passed' }
     case 'skipped':
       return { kind: 'skipped', code: 'playwright-skipped' }
+    case 'timedOut':
+      return { kind: 'interrupted', code: 'playwright-timeout' }
     case 'interrupted':
       return { kind: 'interrupted', code: 'playwright-interrupted' }
     default: {

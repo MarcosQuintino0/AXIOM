@@ -22,7 +22,7 @@ const diagnosis = diagnoseForensics(manifest)
 
 | Elemento               | Uso                                                                                                              |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Spec                   | Exatamente um por relatório. `caseId = "<file>::<title>"`.                                                       |
+| Spec                   | Exatamente um por relatório. `caseId = JSON.stringify([id, file, title])`.                                       |
 | `tests[]`              | Um único `projectName`. A posição no vetor é `repeat`.                                                           |
 | `results[].retry`      | `retry` da tentativa. A ordem precisa ser crescente. Valores repetidos viram rastros duplicados ou conflitantes. |
 | `results[].status`     | `passed`, `failed`/`timedOut`, `skipped`, `interrupted`. Uma contradição com a observação invalida o rastro.     |
@@ -101,3 +101,5 @@ const { view, log } = importSprints(root, scope, 'sprints', {
 - **Indisponibilidade:** `payload === undefined` ou `response.status` diferente de `success` marca a fonte como `unavailable` e preserva o histórico.
 - **Revogação:** uma fonte revogada some da visão e não volta por sincronização.
 - **Isolamento:** a exportação precisa coincidir com organização, produto e versão do escopo, a fonte precisa estar concedida e missões cegas são recusadas. Uma fonte de outro adaptador também é recusada.
+
+O repórter deve identificar o projeto e o spec. O índice de tentativa vai de 0 a 99. Tempo esgotado indica interrupção. O adaptador aceita um recorte sintético de Sprints. Remova campos extras e trate `requirement` como anotação local. Propostas históricas divergentes continuam visíveis até revisão. Após indisponibilidade, uma lista vazia sozinha não comprova que o histórico voltou a estar atualizado.

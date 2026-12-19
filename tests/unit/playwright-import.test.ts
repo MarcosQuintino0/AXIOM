@@ -22,7 +22,7 @@ const scope = {
   profile: 'web',
   testRevision: 's1',
 }
-const caseId = 'invoices.spec.ts::shows the paid status'
+const caseId = JSON.stringify(['a1b2c3', 'invoices.spec.ts', 'shows the paid status'])
 const subject = { stage: 'api', target: 'rule', field: '["rows",0,"status"]' }
 
 type Body = Record<string, unknown>
@@ -281,4 +281,41 @@ test('structural and identity violations fail closed', () => {
   ]
   for (const [value, message, identity] of cases)
     assert.throws(() => normalizePlaywright(value, identity ?? expected), message)
+})
+
+test('bounds retries and keeps spec identities distinct across groups', () => {
+  const value = run(result(0, 'failed', observation()))
+  const row = value.suites[0]?.suites[0]?.specs[0]
+  assert.ok(row)
+  row.id = 'different'
+  assert.notEqual(normalizePlaywright(value, expected).batch.expected[0]?.caseId, caseId)
+  row.id = ''
+  assert.throws(() => diagnose(value), /identity/)
+  assert.throws(() => diagnose(run(result(100, 'passed', observation()))), /result/)
+  assert.throws(
+    () => diagnose(run(...Array.from({ length: 101 }, () => result(0, 'passed', observation())))),
+    /test/,
+  )
+  assert.throws(() => diagnose(run()), /observation/)
+})
+
+test('interruptions, timeouts and missing attachment bodies do not confirm divergence', () => {
+  for (const status of ['timedOut', 'interrupted', 'skipped']) {
+    const manifest = normalizePlaywright(run(result(0, status, observation())), expected)
+    assert.equal(
+      manifest.batch.traces[0]?.terminal.kind,
+      status === 'skipped' ? 'skipped' : 'interrupted',
+    )
+    assert.notEqual(diagnoseForensics(manifest).attempts[0]?.verdict, 'divergence')
+  }
+  const file = { name: 'qa-observation', contentType: 'application/json', path: 'unread.json' }
+  const bad = { ...result(1, 'failed'), attachments: [file] }
+  assert.notEqual(
+    diagnose(run(result(0, 'failed', observation()), bad)).attempts[1]?.verdict,
+    'divergence',
+  )
+  assert.throws(
+    () => diagnose(run({ ...bad, attachments: Array.from({ length: 101 }, () => file) })),
+    /attachments/,
+  )
 })
