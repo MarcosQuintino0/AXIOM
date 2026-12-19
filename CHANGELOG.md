@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- O [ciclo de cobertura](docs/ciclo-cobertura.md) compara provas de persistência entre versões e reavalia provas retiradas. Mudança compatível (MINOR).
+
 - O [importador local de tentativas](docs/tentativas-ci.md) preserva falhas e repetições para o Forensics. Mudança compatível (MINOR).
 
 - O [adaptador de chamados locais](docs/chamados-locais.md) preserva revisões e divergências sem substituir regras confirmadas. Mudança compatível (MINOR).
