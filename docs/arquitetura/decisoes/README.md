@@ -42,6 +42,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0037 · Rastreio opcional da consulta local](0037-rastreio-consulta-local.md) | Como identificar as fontes efetivamente consultadas? |
 | [0038 · Fontes separadas para skills de uso e internas](0038-fontes-separadas.md) | Como instalar perfis sem reescrever orientações? |
 | [0040 · Memória local de produto](0040-memoria.md) | Quando uma confirmação pode orientar a próxima missão? |
+| [0041 · Comprovar o efeito sem inventar a causa](0041-efeito.md) | Como demonstrar o efeito de uma ação? |
 
 ## Quando escrever
 

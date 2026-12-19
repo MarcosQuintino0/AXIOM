@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- A [prova de efeito](docs/prova-efeito.md) registra observações e lacunas em uso experimental (MINOR).
+
 - A [memória opcional](docs/memoria-local.md) mantém regras restauradas pendentes até reconciliação independente (MINOR).
 
 - O [histórico de missões](docs/engenharia/medicao-operacional.md) compara tentativas compatíveis e custo por conclusão comprovada (MINOR).
