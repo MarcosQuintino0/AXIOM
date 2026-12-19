@@ -1,5 +1,7 @@
 # Hipóteses
 
+- [Pedidos compostos e decisões com prova](EXP-0008.md)
+
 - [Decisões com conhecimento e provas da entrega](EXP-0006.md)
 
 - [Tempo, preservação de casos e transferência](EXP-0005.md)
