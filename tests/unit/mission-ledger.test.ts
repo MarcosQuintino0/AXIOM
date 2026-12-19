@@ -566,3 +566,25 @@ test('stage owners cannot exchange operator and judge measurements', () => {
     assert.throws(() => parseRecord(entry), /Stage outside role/)
   }
 })
+
+test('directs isolated judge divergences to the material or criteria without claiming certainty', () => {
+  for (const stage of judgeStages) {
+    const decision = judge({
+      stages: judgeStages.map((name) => step(name, name === stage ? 'fail' : 'pass')),
+    })
+    const records = [record(), decision]
+    const version = buildReport({ records, legacy: [], incompatible: [] }).series[0]?.versions[0]
+    assert.ok(version)
+    assert.equal(version.components.find((c) => c.stage === stage)?.uncertain, 1)
+    assert.equal(
+      version.action,
+      stage === 'judge-material' ? 'review-judge-material' : 'review-judge-criteria',
+    )
+    const partial = buildReport({
+      records: [record({ stages: [step('report')] }), decision],
+      legacy: [],
+      incompatible: [],
+    })
+    assert.equal(partial.series[0]?.versions[0]?.action, 'reduce-uncertainty')
+  }
+})
