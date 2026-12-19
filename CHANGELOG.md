@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- A engenharia pode [conferir eventos por turno](docs/engenharia/eventos.md) sem alterar o histórico ou o pacote operacional. Versão mantida.
+
 - A engenharia pode [verificar o ambiente](docs/engenharia/prontidao.md) e suspender sondagens equivalentes antes de uma campanha. Sem alteração no pacote operacional ou na versão.
 
 - O [observatório de missões](docs/engenharia/avaliadores.md) aceita referência explícita e exibe tentativas por área. A engenharia pode conferir lotes antes da pontuação. Mudança interna, versão mantida.

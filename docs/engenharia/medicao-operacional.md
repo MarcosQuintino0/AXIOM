@@ -1,5 +1,7 @@
 # Medição operacional das missões
 
+Para separar chamadas e turnos, consulte os [eventos opcionais](eventos.md).
+
 Antes de mobilizar modelos, consulte a [prontidão por cliente](prontidao.md).
 
 Esta medição mostra onde e por que uma missão perdeu qualidade. Ela complementa o [observatório](observatorio.md) e o [orçamento de campanhas](medicoes.md). O painel de missões mede o produto. O andamento do projeto fica separado. As métricas permanentes das skills continuam no observatório principal.
