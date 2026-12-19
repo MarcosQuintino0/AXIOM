@@ -272,13 +272,13 @@ function readEvents(items: unknown[]): Read | EventFailure {
 }
 
 function orderFailure(event: MissionEvent, index: number, before: MissionEvent | undefined) {
-  if (before && before.clock !== event.clock) return fail('out-of-order', event.id, 'clock')
   if (before?.seq === event.seq) return fail('duplicate-seq', event.id, 'seq')
   if (event.seq !== index) return fail('sequence-gap', event.id, 'seq')
   if (event.turn > (before?.turn ?? 0) + 1) return fail('sequence-gap', event.id, 'turn')
-  if (before && event.turn < before.turn) return fail('out-of-order', event.id, 'turn')
-  if (before && Date.parse(event.at) < Date.parse(before.at))
-    return fail('out-of-order', event.id, 'at')
+  if (!before) return null
+  if (before.clock !== event.clock) return fail('out-of-order', event.id, 'clock')
+  if (event.turn < before.turn) return fail('out-of-order', event.id, 'turn')
+  if (Date.parse(event.at) < Date.parse(before.at)) return fail('out-of-order', event.id, 'at')
   return null
 }
 
