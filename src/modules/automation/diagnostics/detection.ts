@@ -1,6 +1,7 @@
 import { requireThat } from '../../../core/shared/assertions.js'
 import { digest } from '../../../core/shared/hash.js'
 import {
+  controlOrdered,
   type CoverageLedger,
   type CoverageLink,
   type CoverageResult,
@@ -83,9 +84,7 @@ function equivalent(entry: EvaluatedComparison, checkpoint: Checkpoint) {
 }
 
 /** A failure on the baseline or the control read before the action is a preparation failure. */
-function failureCause(link: CoverageLink, evidence: Evidence): AttemptCause {
-  const failure = evidence.comparisons.find((entry) => entry.outcome === 'mismatch')
-  if (!failure) return 'wrong-reason'
+function failureCause(link: CoverageLink, failure: EvaluatedComparison): AttemptCause {
   const key = subjectKey(failure.actual.subject)
   if (key === subjectKey(link.effect.subject))
     return equivalent(failure, link.effect) ? 'expected-failure' : 'wrong-reason'
@@ -93,15 +92,25 @@ function failureCause(link: CoverageLink, evidence: Evidence): AttemptCause {
   return preparation.includes(key) ? 'preparation-failure' : 'wrong-reason'
 }
 
+/** Same rows and order the corrected proof requires; only the label is decided here. */
+function passedCause(link: CoverageLink, evidence: Evidence): AttemptCause {
+  const matrix = Object.values(matrixOf(link, evidence))
+  return matrix.every((cell) => cell === 'asserted-match') && controlOrdered(link, evidence)
+    ? 'passed-with-control'
+    : 'passed-without-control'
+}
+
+/**
+ * A valid failed trace always ends on its first mismatch (`evaluateTrace` refuses the others),
+ * so a failed attempt without an evaluable mismatch is `not-executed`.
+ */
 function causeOf(link: CoverageLink, trace: Trace): AttemptCause {
   const evidence = evaluateTrace(trace)
   const { kind } = trace.terminal
-  if (!evidence || (kind !== 'failed' && kind !== 'passed')) return 'not-executed'
-  if (kind === 'failed') return failureCause(link, evidence)
-  const matrix = Object.values(matrixOf(link, evidence))
-  return matrix.every((cell) => cell === 'asserted-match')
-    ? 'passed-with-control'
-    : 'passed-without-control'
+  const failure = evidence?.comparisons.find((entry) => entry.outcome === 'mismatch')
+  if (kind === 'failed' && failure) return failureCause(link, failure)
+  if (kind !== 'passed' || !evidence) return 'not-executed'
+  return passedCause(link, evidence)
 }
 
 /** Every attempt of the linked case stays listed, so a green retry never hides a failure. */
@@ -127,11 +136,31 @@ function attemptsOf(link: CoverageLink, store: DetectionQuery['store'], checks: 
 }
 
 /** Keep the defective proofs and only the corrected proofs of the delivery under evaluation. */
-function creditHolds(ledger: CoverageLedger, query: DetectionQuery, checks: ProofCheck[]) {
+function creditFor(ledger: CoverageLedger, query: DetectionQuery, checks: ProofCheck[]) {
   const proofs = ledger.proofs.filter(
     (pointer, index) => pointer.role === 'defective' || checks[index]?.delivery === query.delivery,
   )
-  return resolveCoverage({ ...ledger, proofs }, query.store).verdict === 'covered'
+  return resolveCoverage({ ...ledger, proofs }, query.store)
+}
+
+/**
+ * `delivery-changed` only when no accepted corrected proof is of the delivery under evaluation.
+ * Otherwise the delivery was proven and the cycle, restricted to it, gives the reason.
+ */
+function coveredState(
+  ledger: CoverageLedger,
+  query: DetectionQuery,
+  checks: ProofCheck[],
+): { state: DetectionState; reason: StateReason } {
+  const proven = checks.some(
+    (entry) =>
+      entry.accepted && entry.pointer.role === 'corrected' && entry.delivery === query.delivery,
+  )
+  if (!proven) return { state: 'revoked', reason: 'delivery-changed' }
+  const credit = creditFor(ledger, query, checks)
+  return credit.verdict === 'covered'
+    ? { state: 'demonstrated', reason: credit.reason }
+    : { state: 'preventive', reason: credit.reason }
 }
 
 function stateOf(
@@ -139,10 +168,7 @@ function stateOf(
   query: DetectionQuery,
   coverage: CoverageResult,
 ): { state: DetectionState; reason: StateReason } {
-  if (coverage.verdict === 'covered')
-    return creditHolds(ledger, query, coverage.proofs)
-      ? { state: 'demonstrated', reason: coverage.reason }
-      : { state: 'revoked', reason: 'delivery-changed' }
+  if (coverage.verdict === 'covered') return coveredState(ledger, query, coverage.proofs)
   const unrevoked = { ...ledger, revocations: [] }
   if (
     ledger.revocations.length > 0 &&

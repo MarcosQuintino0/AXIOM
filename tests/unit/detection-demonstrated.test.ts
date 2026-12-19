@@ -270,6 +270,67 @@ test('a Playwright report proves detection after projecting the linked assertion
   ])
 })
 
+const playwrightLink = () =>
+  reportLink('chromium', JSON.stringify(['S-1', 'records.spec.ts', 'removes only the target']))
+
+function playwrightProof(
+  link: CoverageLink,
+  role: 'defective' | 'corrected',
+  [version, run, status, reads]: [string, string, string, Read[]],
+) {
+  const { raw } = detectionProof(
+    link,
+    normalizePlaywright(playwrightReport(version, status, reads), identity(version, run)),
+  )
+  return { raw, proof: pointer(role, raw, `M-${run}`, `s-${run}`) }
+}
+
+test('a proven delivery contradicted later is preventive, not a delivery change', () => {
+  const link = playwrightLink()
+  const entries = [
+    playwrightProof(link, 'defective', ['v1', 'pw-1', 'failed', failing]),
+    playwrightProof(link, 'corrected', ['v3', 'pw-3', 'passed', passing]),
+    playwrightProof(link, 'corrected', ['v2', 'pw-2', 'passed', passing]),
+    playwrightProof(link, 'corrected', ['v2', 'pw-2b', 'failed', failing]),
+  ]
+  const ledger: CoverageLedger = {
+    schema: 1,
+    link,
+    proofs: entries.map(({ proof }) => proof),
+    revocations: [],
+  }
+  const store = new Map(entries.map(({ raw }): [string, string] => [digest(raw), raw]))
+  const contradicted = assessDetection({ ledger, store, delivery: 'v2' })
+  assert.equal(contradicted.coverage.verdict, 'covered')
+  assert.deepEqual(
+    [contradicted.state, contradicted.reason],
+    ['preventive', 'contradictory-delivery'],
+  )
+  const proven = assessDetection({ ledger, store, delivery: 'v3' })
+  assert.equal(proven.state, 'demonstrated')
+  const changed = assessDetection({ ledger, store, delivery: 'v4' })
+  assert.deepEqual([changed.state, changed.reason], ['revoked', 'delivery-changed'])
+})
+
+test('a green attempt reading the control out of order is not passed with control', () => {
+  const link = playwrightLink()
+  const swapped: Read[] = [
+    ...prepared,
+    ['ui', 'REC-2', 'active', 'active'],
+    ['ui', 'REC-1', 'absent', 'absent'],
+  ]
+  const defective = playwrightProof(link, 'defective', ['v1', 'pw-1', 'failed', failing])
+  const corrected = playwrightProof(link, 'corrected', ['v2', 'pw-2', 'passed', swapped])
+  const { ledger, store } = ledgerOf(link, defective.raw, corrected.raw)
+  const result = assessDetection({ ledger, store, delivery: 'v2' })
+  assert.deepEqual([result.state, result.reason], ['preventive', 'missing-contrast'])
+  assert.deepEqual(causes(result), [
+    'defective:0:expected-failure',
+    'corrected:0:passed-without-control',
+  ])
+  assert.equal(result.attempts[1]?.accepted, false)
+})
+
 test('a report with another assertion or an unrelated checkpoint is refused', () => {
   const link = reportLink('chromium', 'unused')
   const rival: Read[] = [...prepared, ['ui', 'REC-1', 'active', 'archived']]

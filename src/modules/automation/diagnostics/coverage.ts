@@ -159,7 +159,8 @@ function passesWithControl(link: CoverageLink, attempt: Attempted, evidence: Evi
   )
 }
 
-function controlOrdered(link: CoverageLink, evidence: Evidence) {
+/** The control is asserted before the action, then the effect, then the control after it. */
+export function controlOrdered(link: CoverageLink, evidence: Evidence) {
   const sequenceOf = (subject: Subject) =>
     evidence.comparisons.find((entry) => subjectKey(entry.actual.subject) === subjectKey(subject))
       ?.actual.sequence

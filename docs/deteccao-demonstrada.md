@@ -9,10 +9,10 @@ A detecção demonstrada responde se um teste detecta a regressão de um achado.
 | Estado         | Motivo                             | Condição |
 | -------------- | ---------------------------------- | -------- |
 | `suggestion`   | `planned-only`, `no-valid-execution` | Só plano ou nenhuma execução válida. Um teste proposto nunca conta |
-| `preventive`   | motivo do ciclo (`missing-contrast`, `divergent-baseline`, `contradictory-delivery`) | Houve execução, mas falta a falha pelo motivo esperado antes e a aprovação com controle depois |
+| `preventive`   | motivo do ciclo (`missing-contrast`, `divergent-baseline`, `contradictory-delivery`) | Houve execução, mas falta a falha pelo motivo esperado antes e a aprovação com controle depois. Também vale quando o ciclo dá `covered` por outra entrega e a entrega em avaliação foi provada, mas o ciclo restrito a ela não dá `covered`, por exemplo porque outra execução dela a contradiz |
 | `demonstrated` | `detected-before-and-passed-after` | O ciclo dá `covered` e o par vale para a entrega em avaliação |
-| `revoked`      | `proof-withdrawn`                  | Só a retirada de uma prova desfaz o `covered` |
-| `revoked`      | `delivery-changed`                 | O par existe, mas a versão corrigida provada não é a entrega em avaliação |
+| `revoked`      | `proof-withdrawn`                  | O ciclo não dá `covered`, mas daria sem as revogações, e os bytes revogados continuam no acervo |
+| `revoked`      | `delivery-changed`                 | O ciclo dá `covered`, mas nenhuma prova `corrected` aceita é da entrega em avaliação |
 
 O resultado liga achado (`finding`), regra (`rule`), teste (`test`), asserção (`assertion.effect` e `assertion.control`), produto e entrega. Cada item de `attempts` traz o papel, a versão, a execução (`run`), a tentativa (`repeat`, `retry`), o terminal, o artefato (missão, sessão e SHA-256) e a causa recalculada do trace.
 
@@ -20,10 +20,12 @@ O resultado liga achado (`finding`), regra (`rule`), teste (`test`), asserção 
 | ------------------------ | ----------- |
 | `expected-failure`       | A primeira asserção que falha lê o efeito com o mesmo literal do vínculo |
 | `preparation-failure`    | A falha está na linha de base ou no controle lidos antes da ação |
-| `wrong-reason`           | A falha está em outra asserção, por exemplo o status HTTP, ou não há asserção divergente |
-| `passed-with-control`    | Passou com linha de base, efeito e controle asseridos antes e depois |
-| `passed-without-control` | Passou sem asserir todas as linhas, como uma spec que só confere o status |
-| `not-executed`           | Pulada, interrompida ou sem trace avaliável |
+| `wrong-reason`           | A falha está em outra asserção, por exemplo o status HTTP, ou no efeito com outro literal |
+| `passed-with-control`    | Passou com linha de base, efeito e controle asseridos, e o controle lido antes do efeito e de novo depois dele |
+| `passed-without-control` | Passou sem asserir todas as linhas, como uma spec que só confere o status, ou com o controle fora dessa ordem |
+| `not-executed`           | Pulada, interrompida ou sem trace avaliável. Uma falha sem asserção divergente cai aqui, porque o trace não é avaliável |
+
+`accepted` é da prova, não da tentativa. Uma tentativa verde dentro de uma prova recusada aparece com `accepted: false`.
 
 Toda tentativa do caso permanece na lista, inclusive as de prova revogada. Uma nova tentativa verde não apaga a falha anterior. Uma prova `defective` com falha e depois aprovação na mesma versão é contraditória e não conta. Uma nova prova `corrected` verde não remove a prova `defective` que já demonstrou a falha.
 
@@ -52,6 +54,8 @@ No Playwright, cada leitura é um anexo `qa-observation` gravado antes da asser�
 
 - detecção demonstrada com o vínculo completo de cada tentativa;
 - crédito retirado por mudança de entrega e por revogação, com as tentativas preservadas;
+- entrega provada e depois contradita como teste preventivo, não como mudança de entrega;
+- tentativa verde com o controle fora de ordem como `passed-without-control`;
 - plano sem execução como sugestão e spec só de status como teste preventivo;
 - falha de preparo, motivo errado, tentativa interrompida e prova ausente;
 - tentativa verde depois da falha, na mesma prova e em nova prova corrigida;
@@ -63,6 +67,8 @@ No Playwright, cada leitura é um anexo `qa-observation` gravado antes da asser�
 - Os limites do [ciclo de cobertura](ciclo-cobertura.md#limites) continuam valendo, inclusive um efeito e um controle por critério.
 - A entrega em avaliação é informada pelo chamador. O módulo não descobre a versão implantada.
 - `delivery-changed` compara textos de entrega. O módulo não sabe se a nova entrega mexeu no código coberto.
+- `proof-withdrawn` tem precedência sobre a entrega. Se a revogação desfaz um `covered` que valia para outra entrega, o motivo é `proof-withdrawn`, não `delivery-changed`.
+- `proof-withdrawn` depende do acervo. A retirada só é reconhecida quando os bytes da prova revogada continuam no `store`. Sem eles, o resultado cai em `preventive` ou `suggestion`, conforme as provas restantes.
 - A causa de cada tentativa vem da primeira asserção divergente do trace. Falhas fora das asserções registradas aparecem como `wrong-reason` ou `not-executed`.
 - `detectionProof` gera bytes novos. O SHA da prova identifica o manifesto projetado, não o relatório original. Guarde o relatório no acervo se ele precisar ser auditado.
 - Não há comando na CLI. O uso é por biblioteca.
