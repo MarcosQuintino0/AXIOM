@@ -1,5 +1,7 @@
 # Referências
 
+- [Recuperação antes da investigação](busca-retomada.md)
+
 - [Localizar regras a partir de pedidos](busca-f31.md)
 
 - [Seleção de caminhos em investigação funcional](investigacao-f3.md)
@@ -137,4 +139,3 @@ ficou restrita ao laboratório por recomendar automação sem confirmar
 a escolha do solicitante.
 
 Referência de planejamento de fronteiras · [7d64414](../results/fronteiras-20261218.md), com a skill qa-planejar inalterada nos três ensaios.
-- [Recuperação antes da investigação](busca-retomada.md)

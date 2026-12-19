@@ -1,5 +1,7 @@
 # Resultados
 
+- [Recuperação antes da investigação](busca-retomada.md)
+
 - [Localizar regras a partir de pedidos](busca-f31.md)
 
 - [Seleção de caminhos em investigação funcional](investigacao-f3.md)
@@ -40,4 +42,3 @@ O diretório é específico das avaliações. A pasta results de uma execução 
 - [Comparação por modalidade](cenarios-1.md)
 - [Comparação com referência compartilhada](cenarios-2.md)
 - [O que mudou ao conferir as fronteiras?](fronteiras-20261218.md)
-- [Recuperação antes da investigação](busca-retomada.md)
