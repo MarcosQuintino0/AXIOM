@@ -125,6 +125,32 @@ function priorSprints(view: KnowledgeView, source: string) {
   return items
 }
 
+function checkRevision(
+  prior: KnowledgeItem[],
+  incoming: KnowledgeItem[],
+  batch: SprintExport,
+  unavailable: boolean,
+) {
+  check(incoming.length > 0, 'Cannot import an empty sprint revision')
+  check(
+    prior.every((item) => item.id.startsWith(prefix + batch.id + ':')),
+    'Use a separate source per sprint export',
+  )
+  const latest = prior.reduce((n, item) => Math.max(n, item.line), 0)
+  check(
+    batch.revision >= latest && prior.every((item) => (item.validFrom ?? '') <= batch.day),
+    'Sprint revision out of order',
+  )
+  if (batch.revision !== latest) return
+  check(!unavailable, 'A newer sprint revision is required after unavailability')
+  const ids = new Set(incoming.map((item) => item.id))
+  const previous = prior.filter((item) => item.line === latest)
+  check(
+    previous.length === ids.size && previous.every((item) => ids.has(item.id)),
+    'Sprint revision membership changed',
+  )
+}
+
 function accumulate(prior: KnowledgeItem[], incoming: KnowledgeItem[]) {
   const merged = new Map(prior.map((item) => [item.id, item]))
   for (const item of incoming) {
@@ -175,6 +201,12 @@ export function importSprints(
   let added: string[] = []
   const { before, view } = amendKnowledge(root, grant, (stored) => {
     const prior = priorSprints(stored, source)
+    checkRevision(
+      prior,
+      incoming,
+      exported,
+      stored.gaps.some((gap) => gap.source === source && gap.reason === 'unavailable'),
+    )
     const known = new Set(prior.map((item) => item.id))
     added = [...new Set(incoming.map((item) => item.id))].filter((id) => !known.has(id))
     return { items: [...accumulate(prior, incoming).values()] }

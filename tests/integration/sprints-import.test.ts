@@ -220,3 +220,32 @@ test('unavailable exports still require the granted product and maximum IDs roun
   assert.equal(receipt.log.added.length, 1)
   assert.equal(importSprints(root, grant, 'sprints', data).log.status, 'unchanged')
 })
+
+test('a sprint revision fixes its complete membership and can only advance in order', (t) => {
+  const root = workspace(t)
+  const load = (rev: number, ids: string[], date = '2026-12-12') =>
+    importSprints(
+      root,
+      grant,
+      'sprints',
+      envelope(
+        rev,
+        ids.map((id) => item(id)),
+        date,
+      ),
+    )
+  const first = load(1, ['1', '2'])
+  assert.throws(
+    () => importSprints(root, grant, 'sprints', envelope(2, [item('1')], '2026-12-13', 'other')),
+    /separate source/,
+  )
+  assert.throws(() => load(1, ['1', '2', '3']), /membership/)
+  assert.throws(() => load(1, ['1']), /membership/)
+  assert.throws(() => load(1, []), /empty/)
+  assert.equal(load(1, ['2', '1']).view.revision, first.view.revision)
+  assert.throws(() => load(2, ['1'], '2026-12-11'), /order/)
+  importSprints(root, grant, 'sprints', undefined)
+  assert.throws(() => load(1, ['1', '2']), /newer/)
+  assert.equal(load(2, ['1']).log.status, 'imported')
+  assert.throws(() => load(1, ['1', '2']), /order/)
+})

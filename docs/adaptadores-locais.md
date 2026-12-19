@@ -20,13 +20,13 @@ const diagnosis = diagnoseForensics(manifest)
 
 `report` é o JSON do repórter `json` do Playwright. O adaptador lê `suites[].specs[].tests[].results[]`, inclusive nas suítes aninhadas.
 
-| Elemento               | Uso                                                                                                              |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Spec                   | Exatamente um por relatório. `caseId = JSON.stringify([id, file, title])`.                                       |
-| `tests[]`              | Um único `projectName`. A posição no vetor é `repeat`.                                                           |
-| `results[].retry`      | `retry` da tentativa. A ordem precisa ser crescente. Valores repetidos viram rastros duplicados ou conflitantes. |
-| `results[].status`     | `passed`, `failed`/`timedOut`, `skipped`, `interrupted`. Uma contradição com a observação invalida o rastro.     |
-| Anexo `qa-observation` | `contentType: application/json`, `body` em base64. A ordem dos anexos é a ordem dos eventos.                     |
+| Elemento               | Uso                                                                                                                         |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Spec                   | Exatamente um por relatório. `caseId = JSON.stringify([id, file, title])`.                                                  |
+| `tests[]`              | Um único `projectName`. A posição no vetor é `repeat`.                                                                      |
+| `results[].retry`      | `retry` da tentativa. A ordem precisa ser crescente. Valores repetidos viram rastros duplicados ou conflitantes.            |
+| `results[].status`     | `passed`, `failed`, `timedOut` (interrupção), `skipped`, `interrupted`. Uma contradição com a observação invalida o rastro. |
+| Anexo `qa-observation` | `contentType: application/json`, `body` em base64. A ordem dos anexos é a ordem dos eventos.                                |
 
 Corpo do anexo:
 
@@ -102,4 +102,6 @@ const { view, log } = importSprints(root, scope, 'sprints', {
 - **Revogação:** uma fonte revogada some da visão e não volta por sincronização.
 - **Isolamento:** a exportação precisa coincidir com organização, produto e versão do escopo, a fonte precisa estar concedida e missões cegas são recusadas. Uma fonte de outro adaptador também é recusada.
 
-O repórter deve identificar o projeto e o spec. O índice de tentativa vai de 0 a 99. Tempo esgotado indica interrupção. O adaptador aceita um recorte sintético de Sprints. Remova campos extras e trate `requirement` como anotação local. Propostas históricas divergentes continuam visíveis até revisão. Após indisponibilidade, uma lista vazia sozinha não comprova que o histórico voltou a estar atualizado.
+O repórter deve identificar o projeto e o spec. O índice de tentativa vai de 0 a 99. Tempo esgotado indica interrupção. O adaptador aceita um recorte sintético de Sprints. Remova campos extras e trate `requirement` como anotação local. Propostas históricas divergentes continuam visíveis até revisão. Cada fonte corresponde a um ID de exportação estável. Use revisões completas, não vazias e crescentes, com data igual ou posterior à anterior. Repetir a revisão atual exige o mesmo conjunto e conteúdo. Após indisponibilidade, envie uma revisão maior.
+
+A posição em `tests` é uma convenção local para repetição, validada com exemplos sintéticos. Preserve o JSON original para consultar o status bruto. Sem operandos suficientes, o diagnóstico pode resultar em interrupção mesmo quando o executor indicou sucesso. O consumidor precisa conferir também projeto, perfil, ambiente e revisão dos testes antes de atribuir o diagnóstico.
