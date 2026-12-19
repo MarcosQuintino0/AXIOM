@@ -125,3 +125,5 @@ Os testes `tests/unit/memory-ledger.test.ts` e `tests/integration/memory-backup.
 ## Reversão
 
 Remova a pasta escolhida para a memória. Nenhum outro componente lê esses arquivos.
+
+A quarentena de fatos sem afirmação verificável pode ser permanente. Um fato que saiu por vencimento, sem retirada explícita, pode reaparecer em quarentena ao restaurar uma cópia antiga. A retirada explícita prevalece.

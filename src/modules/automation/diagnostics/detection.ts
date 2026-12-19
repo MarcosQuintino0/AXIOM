@@ -162,13 +162,18 @@ function stateOf(
   query: DetectionQuery,
   coverage: CoverageResult,
 ): { state: DetectionState; reason: StateReason } {
-  if (coverage.verdict === 'covered') return coveredState(query, coverage.proofs)
-  const unrevoked = { ...ledger, revocations: [] }
-  if (
-    ledger.revocations.length > 0 &&
-    resolveCoverage(unrevoked, query.store).verdict === 'covered'
-  )
-    return { state: 'revoked', reason: 'proof-withdrawn' }
+  const state = coverage.verdict === 'covered' ? coveredState(query, coverage.proofs) : undefined
+  if (state && state.reason !== 'delivery-changed') return state
+  if (ledger.revocations.length) {
+    const original = resolveCoverage({ ...ledger, revocations: [] }, query.store)
+    if (
+      original.verdict === 'covered' &&
+      (!state || coveredState(query, original.proofs).state === 'demonstrated')
+    ) {
+      return { state: 'revoked', reason: 'proof-withdrawn' }
+    }
+  }
+  if (state) return state
   if (coverage.verdict === 'not-demonstrated')
     return { state: 'preventive', reason: coverage.reason }
   return {
@@ -235,7 +240,10 @@ export function detectionProof(link: CoverageLink, manifest: ForensicsInput) {
     seen.has(subjectKey(link.effect.subject)) && control.some((key) => seen.has(key)),
     'Report does not assert the linked effect and control',
   )
-  const proof: ForensicsInput = { ...manifest, checkpoints: [link.effect, link.control] }
+  const proof: ForensicsInput = {
+    ...manifest,
+    checkpoints: [link.effect, link.control],
+  }
   requireForensicsInput(proof)
   const raw = JSON.stringify(proof)
   return { raw, sha256: digest(raw) }

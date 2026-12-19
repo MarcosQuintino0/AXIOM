@@ -11,8 +11,8 @@ A detecção demonstrada responde se um teste detecta a regressão de um achado.
 | `suggestion`   | `planned-only`, `no-valid-execution` | Só plano ou nenhuma execução válida. Um teste proposto nunca conta |
 | `preventive`   | motivo do ciclo (`missing-contrast`, `divergent-baseline`, `contradictory-delivery`) | Houve execução, mas falta a falha pelo motivo esperado antes e a aprovação com controle depois. Também vale quando o ciclo dá `covered` por outra entrega e a entrega em avaliação foi provada, mas os pares restritos a ela não dão `covered`, por exemplo porque outra execução dela a contradiz ou porque o único par dela usa uma entrega com defeito contraditória |
 | `demonstrated` | `detected-before-and-passed-after` | O ciclo dá `covered` e o par vale para a entrega em avaliação |
-| `revoked`      | `proof-withdrawn`                  | O ciclo não dá `covered`, mas daria sem as revogações, e os bytes revogados continuam no acervo |
-| `revoked`      | `delivery-changed`                 | O ciclo dá `covered`, mas nenhuma prova `corrected` aceita é da entrega em avaliação |
+| `revoked`      | `proof-withdrawn`                  | Os bytes disponíveis demonstram que a retirada desfez a cobertura geral ou o contraste específico da entrega |
+| `revoked`      | `delivery-changed`                 | Há cobertura de outra entrega, sem contraste da entrega pedida mesmo ao repor as provas revogadas |
 
 O resultado liga achado (`finding`), regra (`rule`), teste (`test`), asserção (`assertion.effect` e `assertion.control`), produto e entrega. Cada item de `attempts` traz o papel, a versão, a execução (`run`), a tentativa (`repeat`, `retry`), o terminal, o artefato (missão, sessão e SHA-256) e a causa recalculada do trace.
 
@@ -77,3 +77,5 @@ No Playwright, cada leitura é um anexo `qa-observation` gravado antes da asser�
 - Não há comando na CLI. O uso é por biblioteca.
 
 A amostra recusa o separador interno ` > ` em cada parte do título para não confundir árvores de testes distintas. Um plano com prova interrompida fica sem execução válida. Consulte a entrega corrigida. Avaliar a própria versão defeituosa pode indicar troca de entrega mesmo quando o motivo mais útil seria a falta de contraste.
+
+A transformação `detectionProof` normaliza os pontos de controle. O hash produzido identifica o manifesto normalizado. Conserve também o arquivo original e o hash de origem para auditoria.

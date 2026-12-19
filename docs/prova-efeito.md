@@ -90,3 +90,5 @@ Outros limites:
 - O controle é lido antes da ação e depois da espera. Uma mudança do controle que volte ao valor saudável dentro da janela não é detectada.
 - `atMs` registra o início de cada leitura. Uma leitura lenta pode refletir um estado posterior a esse instante; a releitura de confirmação precisa começar até o prazo.
 - A sonda de causa e a alternativa leem sujeitos próprios, distintos do alvo, do controle e um do outro.
+
+O motivo `clock-overshoot` também pode refletir lentidão da leitura. O responsável que fornece o relógio deve garantir progresso real e limitar o tempo da operação.

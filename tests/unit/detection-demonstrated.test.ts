@@ -506,3 +506,23 @@ test('the Cypress sample rejects shapes outside its declared limits', () => {
   }
   assert.throws(() => normalizeCypressSample(loose, expected), /Invalid Cypress sample attempt/)
 })
+
+test('withdrawal targets a corrected delivery even while another delivery remains covered', () => {
+  const { ledger, store } = ledgerFrom(playwrightLink(), [
+    ['defective', ['v1', 'pw-1', 'failed', failing]],
+    ['corrected', ['v2', 'pw-2', 'passed', passing]],
+    ['corrected', ['v3', 'pw-3', 'passed', passing]],
+  ])
+  const target = ledger.proofs[2]
+  assert.ok(target)
+  const revoked = {
+    ...ledger,
+    revocations: [{ sha256: target.sha256, reason: 'proof withdrawn' }],
+  }
+  const assess = (delivery: string) => assessDetection({ ledger: revoked, store, delivery })
+  const result = assess('v3')
+  assert.equal(result.coverage.verdict, 'covered')
+  assert.deepEqual([result.state, result.reason], ['revoked', 'proof-withdrawn'])
+  assert.equal(assess('v2').state, 'demonstrated')
+  assert.equal(assess('v4').reason, 'delivery-changed')
+})
