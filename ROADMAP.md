@@ -1,4 +1,30 @@
-# Roadmap
+# Roadmap do QA Intelligence
+
+[Visão](VISION.md) · [Estratégia](STRATEGY.md) · [Backlog](BACKLOG.md)
+
+**Próxima decisão** — o pacote atual ajuda a comprovar defeitos em investigação livre com custo aceitável? A [fase 3.3](evals/results/recepcao-f33.md) comprovou recebimento em quatro sessões por produto. Só uma das duas execuções fechou. Os seis pares ficaram pendentes.
+
+## Agora
+
+| Etapa | Entrega | Decisão |
+| --- | --- | --- |
+| 3.4 · Planejada | [Plano e orçamento](docs/engenharia/fase-3-4.md), [checklist](docs/engenharia/fase-3-4-checklist.md) e [prompt](docs/engenharia/fase-3-4-prompt.md) | Validar a ponte e comparar modelo sozinho com pacote completo. Se falhar o preparo, interromper antes da comparação. |
+| 3.5 · Diagnóstico | Classificar os mesmos registros por família, inclusive perdas, empates e falhas de entrega. | Se houver sinal favorável, priorizar confirmação independente. Se ambos atingirem o teto, propor casos mais discriminantes. Nos demais resultados válidos, escolher no máximo uma hipótese sustentada. |
+
+## Caminhos condicionais
+
+Escolher pelo impacto das perdas observadas, pela recorrência em famílias distintas e pelo custo de testar a hipótese. A numeração serve para localizar iniciativas. É possível ir da 3.5 diretamente à 6, por exemplo.
+
+| Fase | Quando priorizar | Resultado esperado |
+| --- | --- | --- |
+| 4 · Conhecimento contextual | Regra ou precedente relevante ausente ou tardio, H02 ou H06 | Evidência de que antecipar contexto melhora a descoberta. |
+| 5 · Exploração | Caminho omitido apesar da regra compreendida, H03 | Mais alvos com o mesmo orçamento de ações. |
+| 6 · Estados | Ação correta e efeito ignorado, H04 | Identificar e reproduzir uma consequência antes perdida. |
+| 7 · Impacto | Dependência indireta desconhecida, H05 | Demonstrar ganho com um mapa mínimo de consumidores. |
+| 8 · Transferência | Intervenção promissora em triagem | Confirmar em casos inéditos e depois medir generalização conforme os [critérios](docs/criterios-excelencia.md). |
+| 9 · Expansão | Ganho replicado e necessidade própria da área | Avaliar separadamente automação, desempenho, segurança defensiva ou métricas, com escopo próprio. |
+
+## Entregas e governança
 
 | Estado | Objetivo | Como conferir |
 |---|---|---|
