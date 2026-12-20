@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- O [painel Órbita](docs/engenharia/observatorio.md) reúne metas, evidências de laboratório e custos no HTML offline de engenharia. Versão e pacote de uso mantidos.
+
 - A engenharia ganhou [busca local, conferência de contexto e controle de ações](docs/engenharia/retomada-3-1.md). Versão e instalação de uso mantidas.
 
 - A engenharia pode [restaurar exemplos sintéticos e conferir séries](docs/engenharia/fase-3-1.md) antes de comparar consumo. Versão e perfil de uso mantidos.

@@ -5,15 +5,20 @@ import ts from 'typescript'
 import type { Observatory, SkillDetail } from '../types.js'
 import { engineering } from './engineering.js'
 import { day, escapeHtml, icon, numberLabel } from './format.js'
+import { goalSummary, renderGoals, renderMaturity } from './goals.js'
 import { architecture, controls, type DashboardRun, overview } from './hub.js'
+import { laboratory, studyPreview } from './laboratory.js'
+import { diagnosis, orbitHeader } from './orbit.js'
+import { comparison, evolution, research } from './research.js'
 import { detail, directory, orderedSkills, skillsWithOutcomes } from './skill.js'
+import { executions, usage } from './usage.js'
 
 function asset(file: string): string {
   return readFileSync(new URL(file, import.meta.url), 'utf8')
 }
 
-function browserScript(): string {
-  return ts.transpileModule(asset('client.ts'), {
+function browserScript(file = 'client.ts'): string {
+  return ts.transpileModule(asset(file), {
     compilerOptions: {
       target: ts.ScriptTarget.ES2022,
       module: ts.ModuleKind.ESNext,
@@ -22,24 +27,28 @@ function browserScript(): string {
   }).outputText
 }
 
-function header(data: Observatory, unified: boolean): string {
-  return `<header class="bar-top">
-    <div class="wrap">
+function header(data: Observatory): string {
+  return `<header class="bar-top"><div class="wrap">
     <div class="brand"><span>${icon('brand')}</span>QA Intelligence</div>
     <nav aria-label="Áreas do observatório">
-      ${unified ? `<button type="button" data-page aria-controls="overview" aria-pressed="true">${icon('grid')} Início</button>` : ''}
-      <button type="button" data-page aria-controls="skills" aria-pressed="${!unified}">${icon('skills')} Skills</button>
+      <button type="button" data-page aria-controls="skills" aria-pressed="true">${icon('skills')} Skills</button>
       <button type="button" data-page aria-controls="engineering" aria-pressed="false">${icon('engineering')} Engenharia</button>
-      ${
-        unified
-          ? `<button type="button" data-page aria-controls="architecture" aria-pressed="false">${icon('map')} Arquitetura</button>
-      <button type="button" data-page aria-controls="quality" aria-pressed="false">${icon('tests')} Qualidade</button>`
-          : ''
-      }
     </nav>
     <div class="stamp">${icon('calendar')}<time datetime="${escapeHtml(data.generatedAt)}">${day(data.generatedAt)}</time></div>
-    </div>
-  </header>`
+    </div></header>`
+}
+
+function orbitScreens(data: Observatory, run: DashboardRun) {
+  return `<section id="overview" data-screen>${overview(data, run, studyPreview(run.unavailableStudies) + goalSummary(data, run))}</section>
+ <section id="goals" data-screen hidden>${renderGoals(data, run)}</section>
+ <section id="maturity" data-screen hidden>${renderMaturity(data, run)}</section>
+ <section id="evolution" data-screen hidden>${evolution(data)}</section>
+ <section id="laboratory" data-screen hidden>${laboratory(run.unavailableStudies)}</section>
+ <section id="research" data-screen hidden>${research(data, run.unavailableStudies)}</section>
+ <section id="comparison" data-screen hidden>${comparison(data)}</section>
+ <section id="executions" data-screen hidden>${executions(data, run)}</section>
+ <section id="usage" data-screen hidden>${usage(data, run)}</section>
+ <section id="diagnosis" data-screen hidden>${diagnosis(run)}</section>`
 }
 
 function stats(skills: SkillDetail[]): string {
@@ -81,14 +90,14 @@ export function renderObservatory(data: Observatory, run?: DashboardRun): string
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <meta name="color-scheme" content="dark">
-      <title>${run ? 'Painel de qualidade' : 'Observatório de skills'} · QA Intelligence</title>
-      <style>${asset('dashboard.css')}${run ? asset('hub.css') : ''}</style>
+      <title>${run ? 'Quality Observatory · Órbita' : 'Observatório de skills'} · QA Intelligence</title>
+      <style>${asset('dashboard.css')}${run ? ['hub.css', 'orbit.css', 'goals.css', 'research.css', 'usage.css'].map(asset).join('\n') : ''}</style>
     </head>
     <body class="${run ? 'unified' : ''}">
-      ${header(data, !!run)}
-      <main class="wrap">
+      ${run ? orbitHeader(data, run) : header(data)}
+      <main class="wrap" id="report" tabindex="-1">
         <noscript>Ative o JavaScript local para navegar entre as skills e consultar os gráficos.</noscript>
-        ${run ? `<section id="overview" data-screen>${overview(data, run)}</section>` : ''}
+        ${run ? orbitScreens(data, run) : ''}
         <section id="skills" data-screen ${run ? 'hidden' : ''}>${skillArea(data.skills)}</section>
         <section id="engineering" data-screen hidden>${engineering(data.engineering)}</section>
         ${
@@ -100,6 +109,7 @@ export function renderObservatory(data: Observatory, run?: DashboardRun): string
       </main>
       <footer class="wrap">QA Intelligence · Relatório local · Revisão <code>${escapeHtml(data.revision)}</code></footer>
       <script type="module">${browserScript()}</script>
+      ${run ? `<script type="module">${browserScript('goals-client.ts')}</script>` : ''}
     </body>
   </html>`
 }

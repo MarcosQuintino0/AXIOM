@@ -1,21 +1,18 @@
 import type { DependencyMap } from '../../engineering/map.js'
 import { renderMap } from '../../engineering/render.js'
 import { approved, passedGate, plan, type Result } from '../../gates/policy.js'
+import type { OrbitGoalArea } from '../goals/index.js'
 import type { EngineeringSnapshot, Observatory, SkillDetail } from '../types.js'
 import { day, escapeHtml as escape, icon, numberLabel } from './format.js'
 import { availableSeries, routing } from './trend.js'
+import type { CampaignMeasurement } from './usage-data.js'
 
 export interface DashboardRun {
+  goals?: OrbitGoalArea[]
+  unavailableStudies?: string[]
   map: DependencyMap
   results: Result[]
-  campaigns?:
-    | {
-        startedAt: string | null
-        durationMs: number | null
-        tokens: number | null
-        distinct: number | null
-      }[]
-    | undefined
+  campaigns?: CampaignMeasurement[] | undefined
 }
 
 function runStatus(run: DashboardRun) {
@@ -205,13 +202,13 @@ function maintenanceCount(rows: ReturnType<typeof runStatus>['rows']) {
 }
 
 /** Keep historical measurements and live checks in separate areas. Never infer an overall score. */
-export function overview(data: Observatory, run: DashboardRun) {
+export function overview(data: Observatory, run: DashboardRun, insights = '') {
   const { count, total, ok, rows } = runStatus(run)
   const checks = data.skills.flatMap((skill) => skill.checks)
   const passed = checks.filter((check) => check.passed).length
   const alerts = maintenanceCount(rows)
   const status = ok && checks.length > 0 && checks.length === passed
-  return `<div class="welcome"><div><p class="eyebrow">Visão geral</p><h1>Qualidade do projeto</h1></div>
+  return `<div class="welcome"><div><h1>Visão geral</h1><p class="orbit-caption">Verificações desta revisão e resultados publicados em laboratório</p></div>
  <button class="signal ${status ? 'clear' : 'review'}" data-jump="quality">${icon(status ? 'check' : 'alert')} ${status ? 'Validação local aprovada' : 'Revisão necessária'}</button></div>
  <div class="tiles">
  <button data-jump="quality">${icon('tests')}Controles obrigatórios<b>${count}<small> de ${total}</small></b><small>Verificações aprovadas</small></button>
@@ -219,6 +216,7 @@ export function overview(data: Observatory, run: DashboardRun) {
  <button data-jump="architecture">${icon('map')}Arquivos analisados<b>${run.map.nodes.length}</b><small>${run.map.issues.length} bloqueios de arquitetura</small></button>
  <button data-jump="quality">${icon('engineering')}Avisos de manutenção<b>${alerts}</b><small>${alerts === 0 ? 'Sem alertas nesta execução' : 'Consultar diagnóstico'}</small></button>
  </div>
+ ${insights}
  <div class="duo"><section class="panel">${growth(data.engineering)}
  <button class="link" data-jump="engineering">Ver evolução do código ${icon('arrow')}</button></section>
  <section class="panel"><h2>O que já foi medido?</h2><p>Skills com pelo menos uma avaliação de cada tipo</p>

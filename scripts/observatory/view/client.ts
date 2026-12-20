@@ -103,7 +103,27 @@ function bindDirectory() {
   refresh()
 }
 
-bindButtons(document, '[data-page]', '[data-screen]')
+function bindScreens() {
+  const buttons = group<HTMLButtonElement>('[data-page]')
+  const panels = buttons.map((button) => element('#' + button.getAttribute('aria-controls')))
+  const location = document.querySelector('#orbit-location')
+  buttons.forEach((button, index) =>
+    button.addEventListener('click', () => {
+      showOne(buttons, panels, index)
+      if (location) location.textContent = button.textContent
+      window.scrollTo(0, 0)
+    }),
+  )
+  const toggle = document.querySelector('#orbit-toggle')
+  toggle?.addEventListener('click', () => {
+    const compact = document.body.classList.toggle('orbit-compact')
+    toggle.textContent = compact ? '»' : '«'
+    toggle.setAttribute('aria-expanded', String(!compact))
+    toggle.setAttribute('aria-label', compact ? 'Expandir menu' : 'Recolher menu')
+  })
+}
+
+bindScreens()
 group('[data-detail]').forEach(bindDetail)
 bindDirectory()
 
