@@ -95,10 +95,10 @@ export function renderObservatory(data: Observatory, run?: DashboardRun): string
       <style>${asset('dashboard.css')}${run ? ['hub.css', 'orbit.css', 'goals.css', 'research.css', 'usage.css', 'v4.css', 'v4-summary.css', 'v4-chart.css', 'v4-detail.css'].map(asset).join('\n') : ''}</style>
     </head>
     <body class="${run ? 'unified v4-active' : ''}">
+      <noscript>Ative o JavaScript local para navegar pelas áreas e consultar os gráficos.</noscript>
       ${run ? dashboardShell(run) + '<div id="technical" hidden><button id="v4-return" type="button">← Voltar à Órbita</button>' : ''}
       ${run ? orbitHeader(data, run) : header(data)}
       <main class="wrap" id="report" tabindex="-1">
-        <noscript>Ative o JavaScript local para navegar entre as skills e consultar os gráficos.</noscript>
         ${run ? orbitScreens(data, run) : ''}
         <section id="skills" data-screen ${run ? 'hidden' : ''}>${skillArea(data.skills)}</section>
         <section id="engineering" data-screen hidden>${engineering(data.engineering)}</section>

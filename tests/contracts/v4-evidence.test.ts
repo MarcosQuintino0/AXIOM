@@ -167,3 +167,10 @@ test('the chart refuses values outside the shared percentage scale including mal
     assert.throws(() => individual({ ...goal, comparison }), /Invalid goal chart/)
   }
 })
+
+test('the partial instability rate names the completed denominator separately from the plan', () => {
+  const goal = all.find((row) => row.id === 'automation-instability')
+  assert.ok(goal)
+  assert.match(goal.formula, /÷ séries de API concluídas/)
+  assert.match(goal.formula, /100 séries previstas/)
+})

@@ -149,3 +149,12 @@ test('the V4 remains offline and readable through area switches, detail comparis
   await page.locator('#v4-return').click()
   assert.ok(await page.locator('.v4-cost').first().isVisible())
 })
+
+test('opening the offline report with scripting disabled explains how to navigate', async (t) => {
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ javaScriptEnabled: false, offline: true })
+  await page.setContent(report)
+  assert.ok(await page.locator('noscript').isVisible())
+  assert.match(await page.locator('noscript').innerText(), /Ative o JavaScript/)
+})

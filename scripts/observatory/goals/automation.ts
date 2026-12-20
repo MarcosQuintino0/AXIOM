@@ -121,7 +121,7 @@ export const automation: GoalAreaDefinition = {
       description:
         'Em quantas séries o resultado mudou ao rodar o mesmo teste dez vezes na versão correta?',
       formula:
-        'Séries com veredito variável ÷ séries de API previstas. Cada série reúne 10 execuções sem retry.',
+        'Resultado parcial = séries que mudaram de resultado ÷ séries de API concluídas. Cada série tem dez execuções. A decisão exige as 100 séries previstas.',
       target: { direction: 'at-most', percent: 1, authority: 'proposed', minimumSample: 100 },
       evidence: {
         current: {
