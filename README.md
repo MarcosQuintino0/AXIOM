@@ -8,7 +8,7 @@ Para identificar o produto pela pasta, encadear skills e registrar o histórico 
 
 Para cadastrar um produto e consultar referências por tarefa, comece pelo [piloto de conhecimento local](docs/engenharia/onboarding.md).
 
-[Painel de qualidade](docs/engenharia/observatorio.md) · Execute `npm run dashboard` e abra `artifacts/dashboard/index.html` para consultar as skills, a evolução, o mapa e as verificações locais.
+[Órbita · Painel de qualidade](docs/engenharia/observatorio.md) · Execute `npm run dashboard` e abra `artifacts/dashboard/index.html` para consultar metas, evidências, evolução, skills e verificações locais.
 
 **0.1.0-dev.1** em desenvolvimento · [Versões](docs/governanca/versionamento.md) · [Decisões de arquitetura](docs/arquitetura/decisoes/README.md) · [Ciclo de investigação](docs/plataforma.md) · [Equipe e central de qualidade](docs/equipe.md)
 

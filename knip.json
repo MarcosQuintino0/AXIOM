@@ -9,6 +9,7 @@
     "src/modules/lifecycle-regression.ts",
     "src/modules/guide/guide.ts",
     "scripts/observatory/view/client.ts",
+    "scripts/observatory/view/goals-client.ts",
     "tests/**/*.test.ts",
     "tests/types/*.contract.ts"
   ],

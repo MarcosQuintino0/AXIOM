@@ -13,7 +13,17 @@ Com Node 24, `npm ci` e [Chromium instalado](padroes.md), execute
 executa o perfil completo de candidata e inclui os resultados dessa execução.
 O arquivo é autônomo, funciona offline e pode ser aberto no celular.
 
-- **Início** mostra o que passou e o que precisa de revisão. Clique nos cartões
+Comece em **Metas de excelência**. Escolha a área e leia a pergunta de cada ficha.
+Compare o resultado com o alvo e abra os detalhes para conferir a conta, a amostra e a origem.
+Uma meta proposta expressa uma intenção. Um critério congelado vale para o experimento indicado.
+Por exemplo, zero oscilações em 98 tentativas ainda não completa uma amostra de 100.
+
+- **Maturidade** separa as áreas. **Diagnóstico** ajuda a escolher o que investigar.
+- **Laboratórios** distingue encontrar um documento de entregá-lo. **Experimentos**,
+  **Evolução histórica** e **Comparar versões** indicam os limites das comparações.
+- **Execuções e missões** e **Consumo e eficiência** separam campanhas locais e estudos publicados.
+  Uma fonte alterada exige [nova conferência](../arquitetura/decisoes/0049-orbita.md).
+- **Visão geral** mostra o que passou e o que precisa de revisão. Clique nos cartões
   para ver os detalhes. Uma contagem ausente aparece como traço.
 - **Skills** reúne objetivos, exemplos, exercícios e medições. Um atalho de
   mudança abre a série que originou a comparação.
