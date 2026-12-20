@@ -5,10 +5,10 @@ import { copyFor } from './v4-copy.js'
 
 const states = {
   met: 'Meta atingida nesta rodada.',
-  missed: 'A meta nãsample foi atingida.',
+  missed: 'A meta não foi atingida.',
   insufficient: 'Ainda faltam casos ou condições para avaliar.',
-  blocked: 'Avaliaçãsample bloqueada.',
-  unmeasured: 'Sem mediçãsample disponível.',
+  blocked: 'Avaliação bloqueada.',
+  unmeasured: 'Sem medição disponível.',
 }
 
 function goalText(goal: OrbitGoal) {
@@ -34,7 +34,7 @@ function column(sample: OrbitGoalObservation) {
 
 function chart(goal: OrbitGoal, sample: OrbitGoalObservation) {
   const pair = goal.comparison
-  const heading = pair ? 'Alternativas na mesma rodada' : 'Uma mediçãsample disponível'
+  const heading = pair ? 'Alternativas na mesma rodada' : 'Uma medição disponível'
   return `<figure><figcaption>${heading}<span>Meta ${numberLabel(goal.target.percent)}%</span></figcaption>
  <div class="v4-detail-plot">
  <div class="v4-detail-grid" aria-hidden="true">
@@ -83,7 +83,7 @@ function demo(goal: OrbitGoal) {
   const points = values.map((v, i) => `${i * 100 + 50},${200 - 2 * v}`).join(' ')
   const y = 200 - 2 * goal.target.percent
   return `<details class="v4-detail-demo"><summary data-demo>
- <span>Simular evoluçãsample por versãsample</span><span>Fechar simulaçãsample</span></summary>
+ <span>Simular evolução por versão</span><span>Fechar simulação</span></summary>
  <p><b>Exemplo fictício</b> · Seis versões imaginárias com 100 casos cada. A linha tracejada marca a meta de ${numberLabel(goal.target.percent)}%.</p>
  <svg aria-hidden="true" viewBox="0 0 600 200" preserveAspectRatio="none">
  <path d="M0 ${y}H600" stroke="var(--amber)" stroke-width="2" stroke-dasharray="6 5"/>
@@ -98,7 +98,7 @@ export function individual(goal: OrbitGoal): string {
   const intro = `<button type="button" data-back-chart>← Todas as categorias</button>
  <h2>${escape(copy.example ? copy.title : goal.label)}</h2>`
   if (goal.targetUnavailable)
-    return `<article class="v4-detail">${intro}<p>Critério e resultado em revisãsample. Confira as fontes antes de avaliar.</p></article>`
+    return `<article class="v4-detail">${intro}<p>Critério e resultado em revisão. Confira as fontes antes de avaliar.</p></article>`
   return `<article class="v4-detail">${intro}
  <p>${escape(copy.example ? copy.question : goal.description)}</p>
  ${copy.example ? `<p class="v4-detail-example"><b>Exemplo</b> ${escape(copy.example)}</p>` : ''}
