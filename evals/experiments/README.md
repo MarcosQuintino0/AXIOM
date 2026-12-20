@@ -1,5 +1,7 @@
 # Hipóteses
 
+- [Entrada e prova na investigação funcional](EXP-0016.md)
+
 - [Recuperação antes da investigação](EXP-0015.md)
 
 - [Localizar regras a partir de pedidos](EXP-0014.md)
