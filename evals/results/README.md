@@ -1,5 +1,7 @@
 # Resultados
 
+- [Entrada e prova na investigação funcional](entrada-funcional.md)
+
 - [Recuperação antes da investigação](busca-retomada.md)
 
 - [Localizar regras a partir de pedidos](busca-f31.md)
