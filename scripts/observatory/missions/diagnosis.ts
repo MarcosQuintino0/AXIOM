@@ -346,16 +346,15 @@ function gate(
   if (!validExpectation(expected)) return deviation('invalid-expectation')
   return null
 }
-function validList(value: unknown) {
-  return Array.isArray(value)
-}
 function validExpectation(expected: DiagnosisExpectation) {
   return (
     ['analysis', 'action'].includes(expected.mode) &&
-    validList(expected.rules) &&
+    Array.isArray(expected.rules) &&
     expected.rules.length > 0 &&
     new Set(expected.rules).size === expected.rules.length &&
-    [expected.entity, expected.revision, ...expected.rules].every(opaque)
+    opaque(expected.entity) &&
+    opaque(expected.revision) &&
+    expected.rules.every(opaque)
   )
 }
 
