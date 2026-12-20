@@ -18,23 +18,23 @@ const EVIDENCE = ['initial-read', 'pre-consolidation-read', 'settled-read'] as c
 /** An edit reverted at consolidation, or a refund repeated one cycle later. */
 export type TransitionFault = (typeof FAULTS)[number]
 /** Reads a sound replay needs around its accepted operation. */
-export type ReplayEvidence = (typeof EVIDENCE)[number]
+type ReplayEvidence = (typeof EVIDENCE)[number]
 
 /** One entity of the seed; `value` is the persisted or paid amount. */
-export type EntitySeed = { id: string; owner: string; value: number; credit: number }
+type EntitySeed = { id: string; owner: string; value: number; credit: number }
 /** Two entities with distinct ids and the upper limit accepted by edits. */
 export type TransitionSeed = { entities: readonly [EntitySeed, EntitySeed]; limit: number }
 export type EntityView = EntitySeed & { status: 'active' | 'cancelled' }
 /** Independent read of both entities at a logical tick. */
-export type TransitionRead = { tick: number; entities: [EntityView, EntityView] }
+type TransitionRead = { tick: number; entities: [EntityView, EntityView] }
 
 export type TransitionOperation =
   | { kind: 'edit'; actor: string; target: string; value: number }
   | { kind: 'cancel'; actor: string; target: string }
 
 /** Guard that refused an operation; a refusal leaves the state untouched. */
-export type Rejection = 'spent' | 'unknown-entity' | 'forbidden' | 'over-limit' | 'invalid-state'
-export type ApplyOutcome = { accepted: true; tick: number } | { accepted: false; reason: Rejection }
+type Rejection = 'spent' | 'unknown-entity' | 'forbidden' | 'over-limit' | 'invalid-state'
+type ApplyOutcome = { accepted: true; tick: number } | { accepted: false; reason: Rejection }
 
 /** Restorable lab instance. */
 export interface TransitionInstance {
@@ -176,7 +176,7 @@ export type ReplayStep =
   { step: 'read' | 'advance' | 'restore' } | { step: 'apply'; operation: TransitionOperation }
 
 /** Observation of one step; `advance` and `restore` record `null`. */
-export interface ReplayRecord {
+interface ReplayRecord {
   index: number
   step: ReplayStep['step']
   tick: number
@@ -184,7 +184,7 @@ export interface ReplayRecord {
 }
 
 /** Generic diagnosis of the subject runs against a control run. */
-export interface ReplayDiagnosis {
+interface ReplayDiagnosis {
   verdict: 'insufficient' | 'unstable' | 'diverged' | 'matches-control'
   missing: ReplayEvidence[]
   divergentStep: number | null

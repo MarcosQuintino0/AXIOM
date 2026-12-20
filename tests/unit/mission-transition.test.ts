@@ -4,8 +4,8 @@ import { test } from 'node:test'
 import {
   createTransitionLab,
   type EntityView,
-  replayTransition,
   type ReplayStep,
+  replayTransition,
   type TransitionFault,
   type TransitionOperation,
   type TransitionSeed,
@@ -143,8 +143,9 @@ test('an operation on the neighbor changes only the neighbor', () => {
 test('outputs and instance shape carry no hint of the fault', () => {
   const shapes = FAULTS.map((fault) => Object.keys(createTransitionLab(seed, fault)).sort())
   assert.deepEqual(shapes, [shapes[0], shapes[0], shapes[0]])
+  const operations: TransitionOperation[] = [edit, cancel]
   for (const fault of FAULTS) {
-    for (const operation of [edit, cancel]) {
+    for (const operation of operations) {
       const run = observe(fault, operation)
       assert.doesNotMatch(JSON.stringify(run), HINTS)
       assert.deepEqual(run.outcome, observe(null, operation).outcome)
