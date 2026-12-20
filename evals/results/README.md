@@ -1,5 +1,8 @@
 # Resultados
 
+- [Retrospectiva · onde a investigação funcional perde defeitos](retrospectiva-investigacao.md)
+- [Escolha dos testes e execução nas rodadas 44 a 52](perdas-por-episodio.md)
+
 - [Preparo da investigação livre](pacote-f34.md)
 
 - [Seleção e recebimento na investigação](recepcao-f33.md)
