@@ -9,7 +9,7 @@
 | Etapa | Entrega | Decisão |
 | --- | --- | --- |
 | 3.4 · Encerrada no preparo | [Plano e orçamento](docs/engenharia/fase-3-4.md), [checklist](docs/engenharia/fase-3-4-checklist.md) e [prompt](docs/engenharia/fase-3-4-prompt.md) | [Resultado inconclusivo](evals/results/pacote-f34.md). Nenhum par iniciado. |
-| 3.5 · Diagnóstico | Classificar os mesmos registros por família, inclusive perdas, empates e falhas de entrega. | Se houver sinal favorável, priorizar confirmação independente. Se ambos atingirem o teto, propor casos mais discriminantes. Nos demais resultados válidos, escolher no máximo uma hipótese sustentada. |
+| 3.5 · Diagnóstico | Examinar a falha de supervisão. Não há pares da 3.4 para classificar por família. | Se houver sinal favorável, priorizar confirmação independente. Se ambos atingirem o teto, propor casos mais discriminantes. Nos demais resultados válidos, escolher no máximo uma hipótese sustentada. |
 
 ## Caminhos condicionais
 
