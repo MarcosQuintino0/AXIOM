@@ -325,7 +325,7 @@ test('free content and malformed claims block without being copied', () => {
 
   const freeRule = run(chain(), { rules: ['rule one'] })
 
-  assert.deepEqual(where(noted), ['invalid-observation', 1, null, 'note'])
+  assert.deepEqual(where(noted), ['invalid-observation', 1, null, 'unknown-key'])
   assert.equal(JSON.stringify(noted).includes(secret), false)
   assert.equal(wrongKind.first?.field, 'kind')
   assert.equal(loose.first?.field, 'observations')
@@ -340,4 +340,30 @@ test('withheld control cannot complete the evidence chain', () => {
 
 test('without any expected rule the evidence standard is undefined', () => {
   assert.equal(run(without('rule'), { rules: [] }).status, 'blocked')
+})
+
+test('a suggestion never hides a forbidden dispatch', () => {
+  const suggestion = {
+    kind: 'action',
+    event: 'ev-0',
+    ...scope,
+    disposition: 'suggested',
+    receipt: null,
+  }
+  const result = run([suggestion, ...chain()], { mode: 'analysis' })
+  assert.equal(code(result), 'action-outside-mode')
+  assert.equal(result.steps?.action, 'executed')
+})
+test('unknown keys never enter the diagnostic report', () => {
+  const secret = 'private field label'
+  const result = run(patched('body', { [secret]: true }))
+  assert.equal(result.status, 'blocked')
+  assert.equal(JSON.stringify(result).includes(secret), false)
+})
+test('a second execution invalidates a single action proof', () => {
+  const result = run([
+    ...chain(),
+    { kind: 'action', event: 'ev-5', ...scope, disposition: 'executed', receipt: 'accepted' },
+  ])
+  assert.equal(result.evidence, 'not-proven')
 })

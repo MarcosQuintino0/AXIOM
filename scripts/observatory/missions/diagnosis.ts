@@ -128,8 +128,9 @@ function shapeFailure(value: unknown): string | null {
   if (!isRecord(value)) return 'observation'
   const spec = Object.entries(specs).find(([name]) => name === value['kind'])?.[1]
   if (spec === undefined) return 'kind'
-  const keys = [...new Set([...Object.keys(value), ...Object.keys(spec)])]
-  return keys.find((key) => !Object.hasOwn(spec, key) || !spec[key]?.(value[key])) ?? null
+  if (Object.keys(value).some((key) => !Object.hasOwn(spec, key))) return 'unknown-key'
+  const keys = Object.keys(spec)
+  return keys.find((key) => !spec[key]?.(value[key])) ?? null
 }
 
 function isObservation(value: unknown): value is Observation {
@@ -205,6 +206,12 @@ function checkScope(session: Session, item: Observation, site: [number, string, 
     flag(session, 'revision-mismatch', site, 'revision')
 }
 
+function claimKey(item: Observation) {
+  if (item.kind === 'rule') return 'rule:' + item.rule
+  if (item.kind === 'action') return 'action:' + item.disposition
+  return item.kind
+}
+
 /** Associate each claim with its event, drop repeated claims and check entity and version. */
 function link(session: Session, list: Observation[]): Linked[] {
   const seen = new Set<string>()
@@ -215,7 +222,7 @@ function link(session: Session, list: Observation[]): Linked[] {
       flag(session, 'unknown-event', [index, item.event], 'event')
       continue
     }
-    const key = JSON.stringify([item.kind, item.event, item.kind === 'rule' ? item.rule : null])
+    const key = claimKey(item)
     if (seen.has(key)) flag(session, 'duplicate-observation', [index, item.event, trace], 'event')
     else linked.push({ item, index, trace })
     seen.add(key)
@@ -246,7 +253,8 @@ function actionStep(
   after: number,
 ): [ActionState, number | null] {
   const analysis = session.expected.mode === 'analysis'
-  const found = pick(linked, 'action')[0]
+  const actions = pick(linked, 'action')
+  const found = actions.find(({ item }) => item.disposition === 'executed') ?? actions[0]
   if (found === undefined) {
     if (!analysis) session.gaps.add('action-missing')
     return [analysis ? 'not-required' : 'none', null]
