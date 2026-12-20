@@ -354,16 +354,24 @@ test('a suggestion never hides a forbidden dispatch', () => {
   assert.equal(code(result), 'action-outside-mode')
   assert.equal(result.steps?.action, 'executed')
 })
+
 test('unknown keys never enter the diagnostic report', () => {
   const secret = 'private field label'
   const result = run(patched('body', { [secret]: true }))
   assert.equal(result.status, 'blocked')
   assert.equal(JSON.stringify(result).includes(secret), false)
 })
+
 test('a second execution invalidates a single action proof', () => {
   const result = run([
     ...chain(),
     { kind: 'action', event: 'ev-5', ...scope, disposition: 'executed', receipt: 'accepted' },
   ])
   assert.equal(result.evidence, 'not-proven')
+})
+
+test('an earlier rule cannot demonstrate use of later instructions', () => {
+  const early = run(patched('rule', { event: 'ev-0' }))
+  assert.equal(early.evidence, 'not-proven')
+  assert.equal(code(early), 'out-of-order')
 })

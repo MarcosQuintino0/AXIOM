@@ -232,10 +232,12 @@ function link(session: Session, list: Observation[]): Linked[] {
 }
 
 /** A citation is reported as such; conduct counts only on an `ok` event with available proof. */
-function ruleSteps(session: Session, linked: Linked[]): DiagnosisSteps['rules'] {
+function ruleSteps(session: Session, linked: Linked[], after: number): DiagnosisSteps['rules'] {
   const cited = pick(linked, 'rule')
   return session.expected.rules.map((rule) => {
     const found = cited.find(({ item }) => item.rule === rule)
+    if (found && found.trace.seq < after)
+      flag(session, 'out-of-order', [found.index, found.item.event, found.trace], 'event')
     let basis: RuleBasis = found?.item.basis ?? 'missing'
     if (basis === 'missing') session.gaps.add('rule-missing')
     if (found && basis === 'conduct' && !found.trace.proven) {
@@ -349,6 +351,7 @@ function gate(
   if (audit.status === 'absent') return deviation('events-absent')
   if (audit.status === 'blocked')
     return { ...deviation('events-blocked', audit.failure.code), event: audit.failure.id }
+  if (!opaque(expected.environment)) return deviation('invalid-expectation')
   if (!isRecord(envelope) || envelope['binding'] !== eventBinding(record, expected.environment))
     return deviation('environment-mismatch', 'environment')
   if (!validExpectation(expected)) return deviation('invalid-expectation')
@@ -402,7 +405,7 @@ export function diagnose(
   const session: Session = { expected, traces: readTraces(envelope), found: [], gaps: new Set() }
   const linked = link(session, list)
   const entry = entrySteps(session, linked)
-  const rules = ruleSteps(session, linked)
+  const rules = ruleSteps(session, linked, entry.after)
   const [action, seq] = actionStep(session, linked, entry.after)
   const control = controlStep(session, linked)
   const effect = effectStep(session, linked, seq)

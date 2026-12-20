@@ -262,7 +262,7 @@ test('replay flags a missing initial read and a plan without an accepted operati
 test('replay judges the segment after the last restore', () => {
   const plan: ReplayStep[] = [...fullPlan(edit), { step: 'restore' }, ...fullPlan(edit)]
   const twice = replayTransition(seed, plan, 'lost-edit')
-  assert.deepEqual(twice.diagnosis, diagnosis('diverged', 5, ['booking-a']))
+  assert.deepEqual(twice.diagnosis, diagnosis('diverged', 12, ['booking-a']))
   assert.deepEqual(twice.runs[0]?.[7]?.observation, twice.control[0]?.observation)
   const dangling = replayTransition(seed, [...fullPlan(edit), { step: 'restore' }])
   assert.equal(dangling.diagnosis.verdict, 'insufficient')

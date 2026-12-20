@@ -40,7 +40,7 @@ type ApplyOutcome = { accepted: true; tick: number } | { accepted: false; reason
 export interface TransitionInstance {
   /** Returns a fresh copy of the persisted state. */
   read(): TransitionRead
-  /** Checks identity, authorization, limit and state, in this order, before acting once. */
+  /** Checks availability, identity, authorization, limit and state before acting once. */
   apply(operation: TransitionOperation): ApplyOutcome
   /** Moves the logical clock one cycle; throws a RangeError past the clock limit. */
   advance(): number
@@ -236,9 +236,13 @@ function isAcceptedApply({ observation }: ReplayRecord): boolean {
   return observation !== null && 'accepted' in observation && observation.accepted
 }
 
+function segmentStart(records: ReplayRecord[]) {
+  return records.reduce((at, { step, index }) => (step === 'restore' ? index : at), 0)
+}
+
 /** Lists the reads missing around the accepted operation that follows the last restore. */
 function missingEvidence(records: ReplayRecord[]): ReplayEvidence[] {
-  const start = records.reduce((at, { step, index }) => (step === 'restore' ? index : at), 0)
+  const start = segmentStart(records)
   const segment = records.slice(start)
   const applied = segment.find(isAcceptedApply)
   if (applied === undefined) {
@@ -261,7 +265,8 @@ function entitiesOf(record: ReplayRecord | undefined): EntityView[] {
 
 function divergence(run: ReplayRecord[], control: ReplayRecord[]) {
   const same = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.stringify(right)
-  const index = run.findIndex((record, at) => !same(record, control[at]))
+  const start = segmentStart(control)
+  const index = run.findIndex((record, at) => at >= start && !same(record, control[at]))
   const expected = entitiesOf(control[index])
   const changed = entitiesOf(run[index]).filter((entity, at) => !same(entity, expected[at]))
   const divergentEntities = changed.map((entity) => entity.id)
@@ -281,7 +286,7 @@ function diagnose(runs: ReplayRecord[][], control: ReplayRecord[]): ReplayDiagno
 /**
  * Open replay: runs the plan once as control and `repetitions` times with the
  * optional fault, each on a fresh instance, then reports missing reads,
- * stability across repetitions and the first step that departs from the control.
+ * stability across repetitions and the first step that departs from the control after the last restore.
  * @throws {RangeError} For invalid inputs or a plan that outruns the clock.
  */
 export function replayTransition(
