@@ -125,6 +125,7 @@ async function openGoals(context: TestContext, run: DashboardRun) {
   })
   context.after(() => assert.deepEqual(errors, []))
   await page.setContent(renderObservatory(sample, run))
+  await page.locator('[data-technical]').click()
   await page.locator('#overview .orbit-goals').waitFor()
   return page
 }

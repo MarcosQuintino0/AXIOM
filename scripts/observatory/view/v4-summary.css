@@ -1,0 +1,181 @@
+.v4-summary {
+  color: #f3f6fc;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.v4-summary h1 {
+  margin: 0;
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 650;
+  line-height: 1.25;
+}
+.v4-summary p {
+  margin: 10px 0 34px;
+  color: #a5b4cb;
+  font-size: 17px;
+}
+.v4-summary .v4-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  gap: 20px;
+}
+.v4-summary .v4-summary-card,
+.v4-summary .v4-cost {
+  --card-tone: #86acff;
+  padding: 24px;
+  border: 1px solid #243144;
+  border-radius: 16px;
+  background: #121b29;
+  color: inherit;
+  text-align: left;
+}
+.v4-summary .v4-summary-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  min-height: 238px;
+  white-space: normal;
+  cursor: pointer;
+}
+.v4-summary .v4-summary-card[data-v4-area='knowledge'] {
+  --card-tone: #48d8bf;
+}
+.v4-summary .v4-summary-card[data-v4-area='automation'] {
+  --card-tone: #b6a0fe;
+}
+.v4-summary .v4-summary-card[data-v4-area='security'] {
+  --card-tone: #f3b875;
+}
+.v4-summary .v4-summary-card[data-v4-area='orchestration'] {
+  --card-tone: #67cbe8;
+}
+.v4-summary .v4-summary-card[data-v4-area='harness'] {
+  --card-tone: #ee94bc;
+}
+.v4-summary .v4-summary-card:is(:hover, :focus-visible) {
+  background: #162335;
+  border-color: var(--card-tone);
+}
+.v4-summary .v4-summary-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--card-tone);
+  font-size: 18px;
+  font-weight: 650;
+}
+.v4-summary .v4-summary-name span {
+  margin-left: auto;
+  color: #a5b4cb;
+  font-size: 20px;
+}
+.v4-summary .v4-summary-title {
+  font-size: 17px;
+  font-weight: 500;
+  margin: 15px 0 18px;
+}
+.v4-summary .v4-summary-value {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+  margin-bottom: 16px;
+  font-size: 17px;
+  color: #f5c373;
+  font-weight: 600;
+}
+.v4-summary .v4-summary-value strong {
+  font-size: 38px;
+  line-height: 1.15;
+  color: #f3f6fc;
+}
+.v4-summary .v4-summary-bar {
+  display: block;
+  position: relative;
+  background: #243144;
+  border-radius: 6px;
+  height: 8px;
+}
+.v4-summary .v4-summary-bar span {
+  display: block;
+  height: 100%;
+  background: var(--card-tone);
+  border-radius: inherit;
+}
+.v4-summary .v4-summary-bar i {
+  position: absolute;
+  top: -6px;
+  height: 20px;
+  width: 3px;
+  transform: translateX(-50%);
+  background: #f5c373;
+}
+.v4-summary .v4-summary-note,
+.v4-summary .v4-summary-empty {
+  margin-top: 18px;
+  color: #a5b4cb;
+  font-size: 15px;
+}
+.v4-summary .v4-summary-empty {
+  margin: auto 0;
+  font-size: 28px;
+  font-weight: 500;
+}
+.v4-summary .v4-cost {
+  margin-bottom: 24px;
+  padding: 26px 32px 30px;
+}
+.v4-summary .v4-cost h2 {
+  font-size: 20px;
+  margin: 0;
+}
+.v4-summary .v4-cost-row {
+  display: grid;
+  grid-template-columns: 155px 1fr 114px;
+  gap: 18px;
+  align-items: center;
+  margin-top: 26px;
+  color: #a5b4cb;
+  font-size: 16px;
+}
+.v4-summary .v4-cost-row + .v4-cost-row {
+  --card-tone: #a99af0;
+}
+.v4-summary .v4-cost-row strong {
+  color: #f3f6fc;
+  font-size: 18px;
+  text-align: right;
+}
+.v4-summary .v4-cost-row .v4-summary-bar {
+  height: 18px;
+}
+.v4-summary .v4-cost-note {
+  font-size: 16px;
+}
+@media (min-width: 1280px) {
+  .v4-summary .v4-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 860px) {
+  .v4-summary .v4-summary-card,
+  .v4-summary .v4-cost {
+    padding: 18px;
+  }
+  .v4-summary .v4-cost-row {
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+  }
+  .v4-summary .v4-cost-row .v4-summary-bar {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+  .v4-summary .v4-summary-name {
+    font-size: 16px;
+  }
+  .v4-summary .v4-summary-value strong {
+    font-size: 32px;
+  }
+}

@@ -13,7 +13,21 @@ Com Node 24, `npm ci` e [Chromium instalado](padroes.md), execute
 executa o perfil completo de candidata e inclui os resultados dessa execução.
 O arquivo é autônomo, funciona offline e pode ser aberto no celular.
 
-Comece em **Metas de excelência**. Escolha a área e leia a pergunta de cada ficha.
+A **Visão geral** da Órbita V4 mostra uma categoria de cada área. Selecione o cartão
+para comparar todas as categorias da área, de 0 a 100%. Cada coluna mostra o resultado,
+a contagem e o alvo. A marca amarela indica o mínimo ou o máximo exigido.
+Um ponto na base indica zero medido. Um traço e a indicação de ausência identificam
+uma categoria sem medição. Em telas estreitas, deslize o gráfico para ver as demais colunas.
+
+Selecione uma coluna para ver a pergunta, o exemplo e a situação. **Ver gráfico individual**
+abre os resultados disponíveis e as fontes. Alternativas avaliadas na mesma rodada
+não formam uma série histórica. A simulação opcional usa dados fictícios e fica separada.
+**Custo das missões** compara as 12 missões do EXP-0009, com custo do lote e tempo mediano.
+
+## Painel técnico
+
+Use **Painel técnico** para ver os controles do projeto e abrir **Metas de excelência**.
+**Voltar à Órbita** retorna ao painel de resultados.
 Compare o resultado com o alvo e abra os detalhes para conferir a conta, a amostra e a origem.
 Uma meta proposta expressa uma intenção. Um critério congelado vale para o experimento indicado.
 Por exemplo, zero oscilações em 98 tentativas ainda não completa uma amostra de 100.

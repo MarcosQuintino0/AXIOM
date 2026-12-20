@@ -1,0 +1,218 @@
+.v4-detail {
+  --detail-color: var(--v4-accent, #86acff);
+  color: var(--ink);
+  background: #121b29;
+  border: 1px solid #243144;
+  border-radius: 18px;
+  padding: clamp(14px, 2.2vw, 32px);
+  overflow-wrap: anywhere;
+}
+.v4-detail [data-back-chart] {
+  color: var(--detail-color);
+  font-weight: 600;
+  padding: 8px 12px;
+  background: #1d304e;
+  border-radius: 10px;
+}
+.v4-detail h2 {
+  margin: 18px 0 6px;
+  font-size: clamp(19px, 2vw, 25px);
+}
+.v4-detail p {
+  margin-top: 6px;
+}
+.v4-detail .v4-detail-example {
+  color: #c6d0e1;
+  margin-top: 12px;
+}
+.v4-detail-example b {
+  padding: 4px 10px;
+  display: inline-block;
+  margin-right: 6px;
+  color: var(--detail-color);
+  border-radius: 6px;
+  background: #22344b;
+  font-size: 14px;
+}
+.v4-detail-content {
+  display: grid;
+  grid-template-columns: minmax(256px, 32%) minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  margin: 20px 0 12px;
+  padding: 24px 0;
+  border-block: 1px solid #2a384a;
+}
+.v4-detail-summary {
+  padding-right: 20px;
+  border-right: 1px solid #2a384a;
+}
+.v4-detail-summary > span {
+  color: #afbed3;
+  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 650;
+}
+.v4-detail-summary > strong {
+  display: block;
+  font-size: clamp(36px, 4vw, 50px);
+}
+.v4-detail-summary small,
+.v4-detail-bar small {
+  display: block;
+  color: #bfcce0;
+  font-size: 14px;
+}
+.v4-detail-summary b {
+  display: block;
+  border-top: 1px solid #2a384a;
+  margin-top: 16px;
+  padding-top: 15px;
+  font-size: 16px;
+  color: var(--amber);
+}
+.v4-detail-summary p:last-child {
+  color: #bfcce0;
+}
+.v4-detail figure {
+  margin: 0;
+  min-width: 0;
+}
+.v4-detail figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.v4-detail figcaption span {
+  color: var(--amber);
+}
+.v4-detail figcaption span:before {
+  content: '';
+  display: inline-block;
+  width: 25px;
+  border-top: 2px dashed;
+  margin: 0 10px 4px 0;
+}
+.v4-detail-plot {
+  position: relative;
+  margin: 18px 0 0 48px;
+  display: flex;
+  justify-content: space-evenly;
+  gap: 10px;
+}
+.v4-detail-grid {
+  position: absolute;
+  inset: 34px 0 auto;
+  height: 160px;
+}
+.v4-detail-grid span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-bottom: 1px solid #2a384a;
+  line-height: 0;
+  text-indent: -46px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.v4-detail-grid i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed var(--amber);
+  z-index: 1;
+}
+.v4-detail-bar {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  position: relative;
+  font-size: 14px;
+}
+.v4-detail-bar > b {
+  display: block;
+  height: 34px;
+  font-size: 17px;
+}
+.v4-detail-bar > div {
+  height: 160px;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+.v4-detail-bar i {
+  display: block;
+  background: var(--detail-color);
+  width: min(92px, 64%);
+  border-radius: 5px 5px 0 0;
+}
+.v4-detail-bar + .v4-detail-bar i {
+  background: #7b8ead;
+}
+.v4-detail details {
+  padding: 6px 0;
+  color: #c6d0e1;
+}
+.v4-detail summary {
+  padding: 6px 0;
+  cursor: pointer;
+  color: var(--detail-color);
+  font-weight: 600;
+}
+.v4-detail-proof ul {
+  padding-inline-start: 20px;
+  margin-top: 12px;
+}
+.v4-detail-demo summary,
+.v4-detail-demo p b {
+  color: var(--amber);
+}
+.v4-detail-demo:not([open]) summary span:last-child,
+.v4-detail-demo[open] summary span:first-child {
+  display: none;
+}
+.v4-detail-demo svg,
+.v4-detail-demo > div {
+  display: block;
+  margin: 18px auto 0;
+  width: min(600px, 100%);
+  color: var(--detail-color);
+}
+.v4-detail-demo svg {
+  height: 160px;
+  overflow: visible;
+  background: #0b1019;
+}
+.v4-detail-demo > div {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  text-align: center;
+  font-size: 14px;
+}
+.v4-detail-demo b {
+  display: block;
+}
+@media (max-width: 1050px) {
+  .v4-detail-content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .v4-detail-summary {
+    padding-right: 0;
+    border: 0;
+  }
+}
+@media (max-width: 480px) {
+  .v4-detail-bar,
+  .v4-detail-bar small,
+  .v4-detail-demo > div {
+    font-size: 12px;
+  }
+  .v4-detail-bar > b {
+    font-size: 14px;
+  }
+}

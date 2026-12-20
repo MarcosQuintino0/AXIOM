@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- A [Órbita V4](docs/engenharia/observatorio.md) compara categorias e metas por área, com exemplos e acesso separado aos controles técnicos. Mudança interna de engenharia, sem alteração de versão ou instalação.
+
 - O [painel Órbita](docs/engenharia/observatorio.md) reúne metas, evidências de laboratório e custos no HTML offline de engenharia. Versão e pacote de uso mantidos.
 
 - A engenharia ganhou [busca local, conferência de contexto e controle de ações](docs/engenharia/retomada-3-1.md). Versão e instalação de uso mantidas.

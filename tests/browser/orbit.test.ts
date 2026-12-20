@@ -24,6 +24,7 @@ async function open(t: test.TestContext) {
   })
   page.on('pageerror', (e) => errors.push(e.message))
   await page.setContent(report)
+  await page.locator('[data-technical]').click()
   await page.waitForSelector('#orbit-nav')
   t.after(() => assert.deepEqual(errors, []))
   return page

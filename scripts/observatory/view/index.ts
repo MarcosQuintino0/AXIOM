@@ -12,6 +12,7 @@ import { diagnosis, orbitHeader } from './orbit.js'
 import { comparison, evolution, research } from './research.js'
 import { detail, directory, orderedSkills, skillsWithOutcomes } from './skill.js'
 import { executions, usage } from './usage.js'
+import { dashboardShell } from './v4.js'
 
 function asset(file: string): string {
   return readFileSync(new URL(file, import.meta.url), 'utf8')
@@ -91,9 +92,10 @@ export function renderObservatory(data: Observatory, run?: DashboardRun): string
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <meta name="color-scheme" content="dark">
       <title>${run ? 'Quality Observatory · Órbita' : 'Observatório de skills'} · QA Intelligence</title>
-      <style>${asset('dashboard.css')}${run ? ['hub.css', 'orbit.css', 'goals.css', 'research.css', 'usage.css'].map(asset).join('\n') : ''}</style>
+      <style>${asset('dashboard.css')}${run ? ['hub.css', 'orbit.css', 'goals.css', 'research.css', 'usage.css', 'v4.css', 'v4-summary.css', 'v4-chart.css', 'v4-detail.css'].map(asset).join('\n') : ''}</style>
     </head>
-    <body class="${run ? 'unified' : ''}">
+    <body class="${run ? 'unified v4-active' : ''}">
+      ${run ? dashboardShell(run) + '<div id="technical" hidden><button id="v4-return" type="button">← Voltar à Órbita</button>' : ''}
       ${run ? orbitHeader(data, run) : header(data)}
       <main class="wrap" id="report" tabindex="-1">
         <noscript>Ative o JavaScript local para navegar entre as skills e consultar os gráficos.</noscript>
@@ -108,6 +110,7 @@ export function renderObservatory(data: Observatory, run?: DashboardRun): string
         }
       </main>
       <footer class="wrap">QA Intelligence · Relatório local · Revisão <code>${escapeHtml(data.revision)}</code></footer>
+      ${run ? '</div>' : ''}
       <script type="module">${browserScript()}</script>
       ${run ? `<script type="module">${browserScript('goals-client.ts')}</script>` : ''}
     </body>

@@ -163,3 +163,64 @@ group('[data-skill]').forEach((button) =>
     panel.scrollIntoView({ block: 'start' })
   }),
 )
+
+function bindArea(panel: HTMLElement) {
+  const chart = element('.v4-chart', panel)
+  const detail = element('[data-drill]', panel)
+  const columns = group('[data-column]', chart)
+  bindButtons(chart, '[data-column]', '[data-reading]')
+  bindButtons(detail, '[data-individual]', '[data-single]')
+  const switchView = (open: boolean) => {
+    chart.hidden = open
+    detail.hidden = !open
+    for (const item of group<HTMLDetailsElement>('details[open]', detail)) item.open = false
+    const focus = open
+      ? '[data-single]:not([hidden]) [data-back-chart]'
+      : '[data-column][aria-pressed=true]'
+    element(focus, panel).focus()
+    window.scrollTo(0, 0)
+  }
+  const options = group('[data-individual]', detail)
+  group('[data-individual]', chart).forEach((button, i) => {
+    button.addEventListener('click', () => options[i]?.click())
+  })
+  options.forEach((button, i) =>
+    button.addEventListener('click', () => {
+      columns[i]?.click()
+      switchView(true)
+    }),
+  )
+  for (const back of group('[data-back-chart]', detail))
+    back.addEventListener('click', () => switchView(false))
+}
+
+function bindDashboard(root: HTMLElement) {
+  const nav = element('.v4-side', root)
+  bindButtons(root, '.v4-side [data-v4-area]', '[data-v4-screen]')
+  group('[data-v4-screen]:has(.v4-chart)', root).forEach(bindArea)
+  const buttons = group('[data-v4-area]', nav)
+  for (const button of buttons)
+    button.addEventListener('click', () => {
+      root
+        .querySelector<HTMLElement>(
+          '[data-v4-screen]:not([hidden]) [data-drill]:not([hidden]) [data-single]:not([hidden]) [data-back-chart]',
+        )
+        ?.click()
+      element('#v4-content').focus()
+      window.scrollTo(0, 0)
+    })
+  group('.v4-summary-card', root).forEach((card, i) =>
+    card.addEventListener('click', () => buttons[i + 1]?.click()),
+  )
+  const change = (technical: boolean) => {
+    root.hidden = technical
+    element('#technical').hidden = !technical
+    document.body.classList.toggle('v4-active', !technical)
+    element(technical ? '#v4-return' : '[data-technical]').focus({ preventScroll: true })
+    window.scrollTo(0, 0)
+  }
+  element('[data-technical]').addEventListener('click', () => change(true))
+  element('#v4-return').addEventListener('click', () => change(false))
+}
+const dashboard = document.querySelector<HTMLElement>('#v4')
+if (dashboard) bindDashboard(dashboard)

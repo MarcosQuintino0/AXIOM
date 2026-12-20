@@ -1,0 +1,340 @@
+.v4-chart {
+  --chart-gold: #f5c373;
+  --track-height: 194px;
+  --cap: 77px;
+  --chart-rule: #2a384a;
+  --chart-space: clamp(14px, 3vw, 30px);
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.v4-chart :is(.v4-comparison, article) {
+  background: #121b29;
+  border: 1px solid #243144;
+  border-radius: 18px;
+  padding: 24px var(--chart-space);
+}
+
+.v4-chart .v4-comparison {
+  padding-bottom: 13px;
+}
+
+.v4-chart header,
+.v4-chart .v4-key {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 25px;
+  flex-wrap: wrap;
+}
+
+.v4-chart h2 {
+  font-size: clamp(19px, 2.35cqi, 23px);
+  font-weight: 650;
+}
+
+.v4-chart .v4-key,
+.v4-chart p {
+  font-size: 16px;
+  color: #b5c3d8;
+}
+
+.v4-chart .v4-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.v4-chart .v4-key span::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--v4-accent);
+}
+
+.v4-chart .v4-key span:last-child::before {
+  width: 27px;
+  height: 3px;
+  background: var(--chart-gold);
+}
+
+.v4-chart .v4-comparison p {
+  margin-block: 5px 8px;
+}
+
+.v4-chart .v4-plot {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+}
+
+.v4-chart .v4-axis {
+  position: relative;
+  height: var(--track-height);
+  margin-top: var(--cap);
+  font-size: 14px;
+  color: #a5b4cb;
+  white-space: nowrap;
+}
+
+.v4-chart .v4-axis span {
+  position: absolute;
+  right: 12px;
+  transform: translateY(50%);
+}
+
+.v4-chart .v4-columns {
+  display: flex;
+  justify-content: safe center;
+  overflow-x: auto;
+  scrollbar-color: #526888 #151e2d;
+  scrollbar-width: thin;
+  gap: 10px;
+  padding: 0 5px 6px;
+  background: repeating-linear-gradient(
+      to bottom,
+      var(--chart-rule) 0 1px,
+      transparent 1px calc(var(--track-height) / 4)
+    )
+    0 var(--cap) / 100% calc(var(--track-height) + 1px) no-repeat;
+}
+
+.v4-chart [data-column] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1 0 124px;
+  max-width: 305px;
+  padding-block: 10px 12px;
+  border-radius: 12px;
+  line-height: 1.35;
+  font-size: 16px;
+  scroll-margin-inline: 5px;
+}
+
+.v4-chart [data-column][aria-pressed='true'] {
+  background-color: #263c5880;
+  box-shadow: inset 0 0 0 1px #405a75;
+}
+
+.v4-chart [data-column]:hover {
+  background-color: #30456380;
+}
+
+.v4-chart [data-column]:focus-visible {
+  outline-offset: -3px;
+}
+
+.v4-chart [data-column] strong {
+  font-size: 23px;
+  line-height: 32px;
+  font-weight: 650;
+}
+
+.v4-chart [data-column] small {
+  font-size: 14px;
+  line-height: 21px;
+  white-space: nowrap;
+}
+
+.v4-chart .v4-track {
+  position: relative;
+  width: 100%;
+  height: var(--track-height);
+  margin-top: calc(var(--cap) - 63px);
+}
+
+.v4-chart .v4-track i {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.v4-chart [data-result] {
+  width: 68px;
+  bottom: 0;
+  background: var(--v4-bar);
+  border-radius: 6px;
+}
+
+.v4-chart [data-result='0']::after {
+  content: '';
+  display: block;
+  position: relative;
+  z-index: 1;
+  margin: -5px auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--v4-accent);
+  box-shadow: 0 0 0 1px #0b1019;
+}
+
+.v4-chart [data-column][aria-pressed='true'] [data-result] {
+  background: var(--v4-accent);
+}
+
+.v4-chart [data-target] {
+  width: 84px;
+  height: 3px;
+  margin-bottom: -1.5px;
+  box-shadow: 0 0 0 1px #0b1019;
+  background: var(--chart-gold);
+}
+
+.v4-chart .v4-missing {
+  inset-block: 15%;
+  border-left: 2px dashed #71839a;
+}
+
+.v4-chart .v4-category {
+  margin-block: 13px 9px;
+  font-weight: 600;
+  min-height: 2.7em;
+}
+
+.v4-chart [aria-pressed='true'] :is(.v4-category, strong) {
+  color: var(--v4-accent);
+}
+
+.v4-chart [data-column] b {
+  margin-top: auto;
+  color: var(--chart-gold);
+  font-weight: 600;
+}
+
+.v4-chart [data-column] small:last-child {
+  font-size: 13px;
+}
+
+.v4-chart article {
+  margin-top: 20px;
+  padding-block: 18px 28px;
+}
+
+.v4-chart [data-individual] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-weight: 600;
+  padding: 10px 18px;
+  background: #20334a;
+  border-radius: 9px;
+}
+
+.v4-chart [data-individual]:hover {
+  background: #2b4564;
+}
+
+.v4-chart article p {
+  margin-top: 13px;
+}
+
+.v4-chart [data-reading] p:first-of-type {
+  color: var(--ink);
+  font-size: 18px;
+}
+
+.v4-chart article p b {
+  display: inline-block;
+  color: var(--v4-accent);
+  background: #22344b;
+  border-radius: 6px;
+  font-size: 14px;
+  padding: 3px 11px;
+  margin-right: 8px;
+}
+
+.v4-chart dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.2fr;
+  gap: 15px;
+  margin-top: 22px;
+  border-top: 1px solid #243144;
+  padding-top: 20px;
+}
+
+.v4-chart dt {
+  font-size: 12px;
+  text-transform: uppercase;
+  font-weight: 650;
+  color: #a5b4cb;
+}
+
+.v4-chart dd {
+  font-size: 17px;
+  margin-top: 8px;
+  font-weight: 550;
+}
+
+.v4-chart dd[data-state='met'] {
+  color: #62e2b9;
+}
+
+.v4-chart dd[data-state='missed'] {
+  color: var(--chart-gold);
+}
+
+.v4-chart [data-empty-area] {
+  text-align: center;
+  padding-block: 70px;
+}
+
+.v4-chart [data-empty-area] svg {
+  color: var(--v4-accent);
+  width: 62px;
+  height: 62px;
+  margin-bottom: 25px;
+}
+
+@container (max-width: 890px) {
+  .v4-chart .v4-plot {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+
+  .v4-chart .v4-axis {
+    font-size: 12px;
+  }
+
+  .v4-chart .v4-axis span {
+    right: 7px;
+  }
+
+  .v4-chart [data-column] {
+    flex-basis: 110px;
+    font-size: 14px;
+  }
+
+  .v4-chart [data-column] strong {
+    font-size: 20px;
+  }
+}
+
+@container (max-width: 680px) {
+  .v4-chart .v4-comparison {
+    --track-height: 145px;
+  }
+
+  .v4-chart .v4-key,
+  .v4-chart .v4-comparison p {
+    font-size: 14px;
+  }
+
+  .v4-chart dl {
+    grid-template-columns: 1fr;
+  }
+
+  .v4-chart dd {
+    margin-top: 2px;
+  }
+
+  .v4-chart article p,
+  .v4-chart [data-reading] p:first-of-type {
+    font-size: 16px;
+  }
+
+  .v4-chart [data-individual] {
+    width: 100%;
+  }
+}

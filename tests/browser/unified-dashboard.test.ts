@@ -87,6 +87,7 @@ test('the dashboard opens the selected measurement, map and current gates offlin
     if (/^https?:/.test(r.url())) errors.push(r.url())
   })
   await page.setContent(renderObservatory(data, { map, results }))
+  await page.locator('[data-technical]').click()
   await page.waitForSelector('.signal.clear')
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 850 })
