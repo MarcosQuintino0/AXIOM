@@ -1,5 +1,7 @@
 # Hipóteses
 
+- [Pacote completo e investigação livre](EXP-0018.md)
+
 - [Seleção e recebimento na investigação](EXP-0017.md)
 
 - [Entrada e prova na investigação funcional](EXP-0016.md)

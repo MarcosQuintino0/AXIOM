@@ -6,7 +6,7 @@ A coordenação registra evidências e o proprietário escolhe a próxima priori
 
 | ID e estado | Evidência ou lacuna | Menor teste e condição de saída |
 | --- | --- | --- |
-| H01 · Planejada | A [3.3](evals/results/recepcao-f33.md) fechou 1/2 execuções e deixou seis pares pendentes. | [3.4](docs/engenharia/fase-3-4.md) compara pacote e modelo. Aplicar os limites do plano e encerrar após uma rodada. |
+| H01 · Inconclusiva | A [3.3](evals/results/recepcao-f33.md) fechou 1/2 execuções e deixou seis pares pendentes. | A [3.4](evals/results/pacote-f34.md) parou no preparo. Exigir validação do supervisor e novo protocolo aprovado antes de outra rodada. |
 | H02 · Condicional | Na [3.0](evals/results/investigacao-f3.md), oferecer a fonte elevou decisões de 8/12 para 12/12 com 2,3% mais tokens totais. A [busca](evals/results/busca-retomada.md) ficou abaixo da meta. | Se a regra chegar tarde em famílias distintas, manter o mesmo acervo e variar apenas o destaque inicial escolhido sem gabarito. Suspender busca adicional se a descoberta não melhorar. |
 | H03 · Condicional | A [3.0](evals/results/investigacao-f3.md) registrou 2/8 alvos livres. A causa segue aberta. | Se a regra foi compreendida e o caminho omitido, comparar escolha livre com sugestão de sequência sob igual limite de ações. Exigir ganho em alvos comprovados. |
 | H04 · Condicional | Falta medir efeitos ignorados após ações corretas. | Se o efeito passou despercebido, comparar leitura usual e comparação de estados autorizados. Rejeitar se apenas aumentar alertas sem prova. |

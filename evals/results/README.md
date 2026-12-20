@@ -1,5 +1,7 @@
 # Resultados
 
+- [Preparo da investigação livre](pacote-f34.md)
+
 - [Seleção e recebimento na investigação](recepcao-f33.md)
 
 - [Entrada e prova na investigação funcional](entrada-funcional.md)
