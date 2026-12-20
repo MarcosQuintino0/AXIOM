@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import test from 'node:test'
 
+import { unavailableStudies } from '../../scripts/observatory/goals/index.js'
 import { groupHistory } from '../../scripts/observatory/history.js'
 import { buildObservatory } from '../../scripts/observatory/report.js'
 import type { Measurement, Observatory, SkillDetail } from '../../scripts/observatory/types.js'
@@ -150,7 +151,8 @@ test('source links stay on the repository allowlist and observation text stays i
 
 test('each unavailable featured study hides its recorded counts, decision and detail links', () => {
   const data = fixture([baseline])
-  assert.equal(research(data), research(data, []))
+  assert.doesNotMatch(research(data), /orb-research-study-score/)
+  assert.match(research(data, []), /Após o corte, a entrega exigia pelo menos 22 de 24/)
   const studies = ['EXP-0010', 'EXP-0014', 'EXP-0015']
   for (const unavailable of studies) {
     const html = research(data, [unavailable])
@@ -175,7 +177,7 @@ test('each unavailable featured study hides its recorded counts, decision and de
 
 test('reviewed checkout data exposes the real study sources, milestones and routing boundary', () => {
   const data = buildObservatory(process.cwd())
-  const experiments = research(data)
+  const experiments = research(data, unavailableStudies(process.cwd()))
   const timeline = evolution(data)
   const pairs = comparison(data)
   assert.match(experiments, /Índice de hipóteses/)

@@ -54,7 +54,7 @@ function chart() {
 }
 
 /** The home page distinguishes a published study from the live checkout's checks. */
-export function studyPreview(unavailable: readonly string[] = []) {
+export function studyPreview(unavailable: readonly string[] = ['EXP-0013', 'EXP-0015']) {
   if (unavailable.includes('EXP-0015') || unavailable.includes('EXP-0013'))
     return '<section class="panel orbit-study"><h2>Prioridades em revisão</h2><p>Uma fonte de laboratório está ausente ou mudou. Os destaques dependem da conferência dos resultados.</p><button class="link" data-jump="laboratory">Ver fontes e disponibilidade</button></section>'
   return `<div class="orbit-row">${chart()}<section class="panel orbit-priorities">
@@ -106,7 +106,7 @@ function investigation() {
 }
 
 /** Do not combine development observations across conditions or treat ranking as delivery. */
-export function laboratory(unavailable: readonly string[] = []) {
+export function laboratory(unavailable: readonly string[] = ['EXP-0013', 'EXP-0015']) {
   const missing = (id: string) =>
     '<p class="panel orbit-study">' +
     id +

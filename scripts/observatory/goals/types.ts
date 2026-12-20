@@ -25,7 +25,7 @@ export interface OrbitGoalObservation {
 
 export type OrbitGoalStatus = 'met' | 'missed' | 'insufficient' | 'unmeasured' | 'blocked'
 
-export interface OrbitGoalComparison {
+interface OrbitGoalComparison {
   previous: OrbitGoalObservation
   deltaPoints: number
   note: string
@@ -38,6 +38,7 @@ export interface OrbitGoal {
   formula: string
   target: OrbitGoalTarget
   observation: OrbitGoalObservation | null
+  targetUnavailable?: boolean
   status: OrbitGoalStatus
   thresholdResult: 'met' | 'missed' | null
   sources: OrbitGoalSource[]

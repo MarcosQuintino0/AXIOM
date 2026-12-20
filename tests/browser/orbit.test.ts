@@ -155,6 +155,8 @@ test('home, area and diagnosis links open the matching evidence, with no stale f
 })
 
 test('missing evidence suppresses highlights and only the affected laboratory', () => {
+  assert.doesNotMatch(studyPreview(), /orbit-plot/)
+  assert.doesNotMatch(laboratory(), /<table>|data-block/)
   for (const study of ['EXP-0015', 'EXP-0013']) {
     assert.match(studyPreview([study]), /Prioridades em revisão/)
     assert.doesNotMatch(studyPreview([study]), /orbit-plot/)

@@ -27,7 +27,7 @@ const studies: Study[] = [
     outcome: 'Nenhuma estratégia alcançou o mínimo exigido para avançar.',
     primary: '20 de 24',
     denominator:
-      'melhor resultado entre as três primeiras posições, antes do corte. O mínimo era 22 de 24.',
+      'melhor resultado entre as três primeiras posições, antes do corte. Após o corte, a entrega exigia pelo menos 22 de 24.',
     limitation:
       'A comparação operacional ficou sem medição. A confirmação independente permaneceu fechada.',
     baseline: 'evals/baselines/busca-retomada.md',
@@ -92,9 +92,11 @@ function unavailableStudy(study: Study): string {
 }
 
 /** Show study findings only when their reviewed source files are available. */
-export function publicStudies(revision: string, unavailable: readonly string[]): string {
+export function publicStudies(revision: string, unavailable?: readonly string[]): string {
   const cards = studies.map((study) =>
-    unavailable.includes(study.id) ? unavailableStudy(study) : studyCard(study, revision),
+    !unavailable || unavailable.includes(study.id)
+      ? unavailableStudy(study)
+      : studyCard(study, revision),
   )
   return `<section class="orb-research-section" aria-labelledby="orb-studies-title">
     <div class="orb-research-section-head"><div><h2 id="orb-studies-title">Estudos em destaque</h2>

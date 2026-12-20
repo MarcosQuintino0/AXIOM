@@ -3,7 +3,7 @@ import test, { type TestContext } from 'node:test'
 
 import { chromium } from 'playwright'
 
-import type { OrbitGoalArea } from '../../scripts/observatory/goals/index.js'
+import { buildOrbitGoals, type OrbitGoalArea } from '../../scripts/observatory/goals/index.js'
 import type { Observatory } from '../../scripts/observatory/types.js'
 import type { DashboardRun } from '../../scripts/observatory/view/hub.js'
 import { renderObservatory } from '../../scripts/observatory/view/index.js'
@@ -230,4 +230,15 @@ test('an area without goals retains its availability note in the catalog and mat
   assert.equal(await goals.locator('[data-orbit-goal-empty]').isVisible(), false)
   await goals.getByText('Referências da área').click()
   assert.match(await goals.innerText(), /evals\/results\/demo.md/)
+})
+
+test('a missing protocol withholds the frozen target and its visual scale', () => {
+  const goals = buildOrbitGoals('absent-checkout')
+  const html = renderObservatory(sample, { ...baseRun, goals })
+  const card = html.match(
+    /<article [^>]*data-id="knowledge-exp0015-top-three"[^]*?<\/article>/u,
+  )?.[0]
+  assert.ok(card)
+  assert.match(card, /Critério e resultado em revisão/)
+  assert.doesNotMatch(card, /Critério congelado|orbit-goal-track|22 de 24|91,67%/)
 })

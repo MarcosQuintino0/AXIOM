@@ -67,7 +67,7 @@ function identity(point: Measurement): string {
 }
 
 /** Compare only points the ledger can put on the same scale under its declared protocol. */
-export function comparable(points: Measurement[]): boolean {
+function comparable(points: Measurement[]): boolean {
   const first = points.at(0)
   return Boolean(
     first && points.length > 1 && points.every((point) => identity(point) === identity(first)),

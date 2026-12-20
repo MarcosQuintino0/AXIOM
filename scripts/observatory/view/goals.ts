@@ -129,6 +129,13 @@ function goalDetail(goal: Goal): string {
 }
 
 function goalCard(goal: Goal, area: OrbitGoalArea): string {
+  if (goal.targetUnavailable) {
+    return `<article class="orbit-goal-card" data-orbit-goal-row data-id="${escape(goal.id)}" data-area="${escape(area.id)}" data-status="${goal.status}" data-authority="pending">
+      <header class="orbit-goal-card-head"><h4 tabindex="-1">${escape(goal.label)}</h4>${goalStatus(goal)}</header>
+      <p data-orbit-goal-search>${escape(goal.description)}</p>
+      <p>Critério e resultado em revisão.</p>${blockerList(goal.blockers)}
+    </article>`
+  }
   const last = goal.observation
   return `<article class="orbit-goal-card" data-orbit-goal-row data-id="${escape(goal.id)}" data-area="${escape(area.id)}" data-status="${goal.status}" data-authority="${goal.target.authority}">
     <header class="orbit-goal-card-head">

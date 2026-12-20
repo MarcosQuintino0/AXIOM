@@ -89,10 +89,13 @@ export function assessGoal(
   const result = outcome(measured, meta.target)
   const reasons =
     (evidence && !sourceAvailable) || !allReviewed
-      ? ['Fonte da medição ausente ou divergente da revisão usada para extrair as contagens.']
+      ? [
+          'Fonte ausente ou divergente. Confira o protocolo e o relatório antes de avaliar o resultado.',
+        ]
       : blockers
   return {
     ...meta,
+    targetUnavailable: meta.target.authority === 'frozen' && !allReviewed,
     observation: measured,
     status: status(measured, meta.target, evidence?.qualification, result),
     thresholdResult: result,

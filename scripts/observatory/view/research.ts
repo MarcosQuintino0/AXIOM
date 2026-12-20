@@ -36,7 +36,7 @@ function campaign(records: Observed[], revision: string): string {
 }
 
 /** Display available study decisions and expose the ledger by documented test protocol. */
-export function research(data: Observatory, unavailable: readonly string[] = []): string {
+export function research(data: Observatory, unavailable?: readonly string[]): string {
   const campaigns = Map.groupBy(observedSeries(data), ({ series }) =>
     JSON.stringify([series.protocol, series.model]),
   )

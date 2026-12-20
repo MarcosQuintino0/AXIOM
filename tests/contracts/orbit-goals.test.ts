@@ -190,6 +190,7 @@ test('hides only the study whose reviewed baseline, protocol, report or decision
   assert.deepEqual(unavailableStudies(sandbox), [])
 
   for (const [id, path] of [
+    ['EXP-0009', 'evals/baselines/operacao-20261219.md'],
     ['EXP-0009', 'evals/experiments/EXP-0009.md'],
     ['EXP-0010', decision],
     ['EXP-0013', 'evals/results/investigacao-f3.md'],

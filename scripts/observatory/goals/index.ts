@@ -8,15 +8,7 @@ import type { OrbitGoalArea, OrbitGoalSource } from './types.js'
 
 export { retrievalStudy } from './knowledge.js'
 export { hasReviewedGoalSource, unavailableStudies } from './sources.js'
-export type {
-  OrbitGoal,
-  OrbitGoalArea,
-  OrbitGoalComparison,
-  OrbitGoalObservation,
-  OrbitGoalSource,
-  OrbitGoalStatus,
-  OrbitGoalTarget,
-} from './types.js'
+export type { OrbitGoalArea } from './types.js'
 
 /** Project documented public summaries. Missing or modified reports leave rates without evidence. */
 export function buildOrbitGoals(root: string): OrbitGoalArea[] {

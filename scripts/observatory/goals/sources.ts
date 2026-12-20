@@ -5,6 +5,10 @@ import { join } from 'node:path'
 // Reports are manually projected into the catalog. Review the corresponding counts and scope before updating a digest.
 const reviewed = new Map([
   [
+    'evals/baselines/operacao-20261219.md',
+    'a43ed0221bd912f64cdceb73d728cb0809656f30a0c46d30b15fa9f92c2e6994',
+  ],
+  [
     'docs/arquitetura/decisoes/0043-releitura.md',
     'd3fea3046bdc515e86f99cefdb1c12a024aafff8093557dfdf85fdd69709debe',
   ],
@@ -124,7 +128,7 @@ export function hasReviewedGoalSource(root: string, path: string): boolean {
 }
 
 const studies = {
-  'EXP-0009': ['evals/results/operacao-20261219.md'],
+  'EXP-0009': ['evals/baselines/operacao-20261219.md', 'evals/results/operacao-20261219.md'],
   'EXP-0010': [
     'evals/baselines/coordenacao-20261219.md',
     'evals/results/coordenacao-20261219.md',
