@@ -1,0 +1,7 @@
+# Referência · investigação livre
+
+[EXP-0018](../experiments/EXP-0018.md) usa a distribuição de uso de 6962cbc e Claude Code 2.1.351 com Sonnet 5.5 e esforço alto solicitado. M usa o cliente sem o kit. P recebe a entrada explícita por produto. O mesmo laboratório oferece fontes e operações equivalentes desde o início. O custo de preparação de P integra a missão.
+
+O cliente e o modelo coincidem com a [referência anterior](recepcao-f33.md). Esforço efetivo sem medição. Perfil isolado com 21 skills e 129 arquivos, digest `72a37ee898c7fe4b08b68a320ab4c9c12926be95729927003c133ccadbef0f81`. A origem da ponte foi conferida pelo inventário local da 3.3. O SHA do kit `6962cbc83922d05b4c12f51ee631bb594f8b64bd` identifica a distribuição preservada. A ponte é externa. Seu SHA-256 passou de `e3fd12b76246760ecaf18fb8c1dc58d29c2ff838edcce84abc1f372ef830ce48` para `fcf111e9cf97862ad5fb9388e4930663faf003ed29bab8e611a84bef52542aa4` antes das sessões. Manifesto congelado em `3e5ee52b042390c7f2b35f1c417c1830a2d4047133f6f75072067666569e5fa7`. Os hashes individuais das fontes, permissões e chaves ficam em custódia local. A interface permitiu consulta ao acervo, manuais e entrada por produto. Operações funcionais e fechamento ficaram restritos à execução. Sem terminal, rede externa ou escrita em fontes.
+
+A [rodada anterior](../results/recepcao-f33.md) fechou uma de duas execuções. A ponte recusou campos longos antes do despacho. [APR-0020](../aprendizados/APR-0020.md) orienta verificar o contrato local. Os dados anteriores não entram na comparação.

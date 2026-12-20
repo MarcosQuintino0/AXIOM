@@ -2,14 +2,14 @@
 
 [Visão](VISION.md) · [Estratégia](STRATEGY.md) · [Backlog](BACKLOG.md)
 
-**Próxima decisão** — o pacote atual ajuda a comprovar defeitos em investigação livre com custo aceitável? A [fase 3.3](evals/results/recepcao-f33.md) comprovou recebimento em quatro sessões por produto. Só uma das duas execuções fechou. Os seis pares ficaram pendentes.
+**Próxima decisão** — definir como validar o encerramento do supervisor antes de outra comparação. O [preparo da 3.4](evals/results/pacote-f34.md) foi interrompido. A pergunta sobre benefício funcional continua aberta. A [fase 3.3](evals/results/recepcao-f33.md) comprovou recebimento em quatro sessões por produto. Só uma das duas execuções fechou. Os seis pares ficaram pendentes.
 
 ## Agora
 
 | Etapa | Entrega | Decisão |
 | --- | --- | --- |
-| 3.4 · Planejada | [Plano e orçamento](docs/engenharia/fase-3-4.md), [checklist](docs/engenharia/fase-3-4-checklist.md) e [prompt](docs/engenharia/fase-3-4-prompt.md) | Validar a ponte e comparar modelo sozinho com pacote completo. Se falhar o preparo, interromper antes da comparação. |
-| 3.5 · Diagnóstico | Classificar os mesmos registros por família, inclusive perdas, empates e falhas de entrega. | Se houver sinal favorável, priorizar confirmação independente. Se ambos atingirem o teto, propor casos mais discriminantes. Nos demais resultados válidos, escolher no máximo uma hipótese sustentada. |
+| 3.4 · Encerrada no preparo | [Plano e orçamento](docs/engenharia/fase-3-4.md), [checklist](docs/engenharia/fase-3-4-checklist.md) e [prompt](docs/engenharia/fase-3-4-prompt.md) | [Resultado inconclusivo](evals/results/pacote-f34.md). Nenhum par iniciado. |
+| 3.5 · Diagnóstico | Examinar a falha de supervisão. Não há pares da 3.4 para classificar por família. | Se houver sinal favorável, priorizar confirmação independente. Se ambos atingirem o teto, propor casos mais discriminantes. Nos demais resultados válidos, escolher no máximo uma hipótese sustentada. |
 
 ## Caminhos condicionais
 
