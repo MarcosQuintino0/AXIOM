@@ -15,8 +15,10 @@ const design = {
   harness: ['tests', 'A execução respeita os bloqueios?', '#ee94bc', '#995777'],
 } as const
 
+const themes = new Map(Object.entries(design))
+
 function theme(id: string) {
-  return Object.hasOwn(design, id) ? design[id as keyof typeof design] : design.investigation
+  return themes.get(id) ?? design.investigation
 }
 
 function navigation(areas: OrbitGoalArea[]) {
