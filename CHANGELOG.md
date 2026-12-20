@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- A engenharia confere [recebimento e histórico por produto](docs/engenharia/recepcao.md) sem mudar a distribuição ou a versão.
+
 - O [painel Órbita](docs/engenharia/observatorio.md) reúne metas, evidências de laboratório e custos no HTML offline de engenharia. Versão e pacote de uso mantidos.
 
 - A engenharia permite [conferir entrada e efeitos tardios](docs/engenharia/diagnostico-funcional.md) sem alterar o perfil de uso ou a versão.

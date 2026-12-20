@@ -24,3 +24,5 @@ Para acrescentar um cenário, escolha uma família diferente e escreva antes da 
 4. Leia o primeiro desvio e as lacunas. Uma etapa desconhecida limita o que se pode concluir. Em análise, a ausência de execução é esperada. Em execução, submeta as evidências funcionais ao juiz sem revelar o braço. Julgue o defeito mesmo se a cadeia de ativação estiver incompleta.
 
 Ao estender o contrato interno, declare o novo tipo e seu validador juntos. Exercite o fluxo válido e uma regressão que troca somente o vínculo, a ordem ou a autorização. Verifique que a leitura do histórico original continua possível. Não inclua textos livres, dados de produtos, gabaritos ou credenciais nos eventos. Para desligar o diagnóstico, omita o anexo e preserve os recibos originais.
+
+Para conferir recebimentos por mais de uma via e a sequência por produto, siga o [guia de recepção](recepcao.md).

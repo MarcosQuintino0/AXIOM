@@ -40,6 +40,7 @@ export type WorkflowImpedimentCode =
   | 'resume-charged'
   | 'manual-missing'
   | 'manual-unlisted'
+  | 'manual-order'
   | 'manual-reopened'
   | 'analysis-executed'
   | 'orient-missing'
@@ -170,7 +171,8 @@ function onResume(fact: ResumeFact): Failure | null {
 function onManual(state: State, origin: string): Failure | null {
   const problem =
     unless(state.expected.includes(origin), 'manual-unlisted', `manual ${origin}`) ??
-    unless(!state.received.has(origin), 'manual-reopened', `manual ${origin}`)
+    unless(!state.received.has(origin), 'manual-reopened', `manual ${origin}`) ??
+    unless(state.expected[state.received.size] === origin, 'manual-order', origin)
   state.received.add(origin)
   return problem
 }

@@ -98,6 +98,7 @@ function parseAction(record: Fields, base: Base): ActionFact | null {
   const run = text(record, 'run')
   const entity = text(record, 'entity')
   const accepted = flag(record, 'accepted')
+  if (accepted === false && record['version'] !== null) return null
   const produced = accepted === true ? version(record, 'version') : null
   if (run === null || entity === null || accepted === null || (accepted && produced === null)) {
     return null

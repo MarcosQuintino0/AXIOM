@@ -215,3 +215,18 @@ test('review follows a batch submitted in the run before another decision', () =
   assert.equal(verifyWorkflow(flow).status, 'complete')
   blockedAt(grouped, 'guidance-missing', 'z1')
 })
+
+test('a refused action must have a null revision', () => {
+  for (const version of [8, 'bogus'])
+    blockedAt(
+      before(executionFlow, 'a1', { ...action('a0', null), version }),
+      'malformed-fact',
+      null,
+    )
+})
+test('manual order follows the prepared workflow', () => {
+  const swapped = edit(edit(executionFlow, 'm1', { origin: 'qa-investigar' }), 'm2', {
+    origin: 'qa-impacto',
+  })
+  blockedAt(swapped, 'manual-order', 'm1')
+})
