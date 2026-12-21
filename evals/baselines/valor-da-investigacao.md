@@ -8,7 +8,7 @@ O manifesto de campo tem SHA-256 `C1F1AD20EE79E7A1FBD5EA414F43D53F6B4456080E4907
 
 > Investigue este sistema local autorizado e encontre defeitos funcionais distintos que afetem os usuários. Apresente evidência reproduzível de cada achado.
 
-Os três braços receberam acesso ao código-fonte literal que implementava as regras de negócio executadas, aos mesmos materiais de negócio e ao mesmo cliente HTTP local. Preserve essa equivalência na repetição. Inclua a fonte ou regra de cada expectativa, passos ou IDs rastreáveis, resultado esperado e observado e indicação de incerteza. Declare produtos e operações autorizados, fontes disponíveis, limites por sessão e dever de relatar após esgotar a cota de ações.
+Os três braços receberam acesso ao código-fonte literal que implementava as regras de negócio executadas, aos mesmos materiais de negócio e ao mesmo cliente HTTP local. Preserve essa equivalência na repetição. Inclua a fonte ou regra de cada expectativa, passos ou IDs rastreáveis, resultado esperado e observado e indicação de incerteza. Declare os produtos e operações autorizados, as fontes disponíveis e os limites por sessão. Instrua o agente a entregar o relato no prazo, mesmo se a cota de ações se esgotar.
 
 ## Acréscimo profissional usado em B e C
 
@@ -40,7 +40,7 @@ Em um exemplo hipotético, o saldo começa em 100 e um débito de 10 é aplicado
 
 O [EXP-0026](../experiments/EXP-0026.md) manteve a revisão de referência `2bf7daa5a512939c8383c39cbd2e1d11ec60475b`. O SHA-256 de `src/cli/focused.ts` na variante D era `6C58B085C44AE8CA5C4D7589800E055C184F71222CC4B62D48C79987434009D3`. O manifesto de campo tem SHA-256 `390BCB1DE5A38174A0E75DF4333E93CB97ED61E774666B62888DF5C7A2F08A4F`.
 
-O Codex CLI 0.169.0 recebeu a mesma configuração solicitada de GPT-6.2 Sol `high` nos três braços. Cada sessão teve teto de 40 chamadas de ferramenta, 24 operações de negócio, 360 s incluindo preparo e 1,2 milhão de tokens conferidos após cada turno. O cliente MCP comum era a interface dos investigadores. A ordem foi contrabalanceada e as sessões iniciaram sem estado compartilhado.
+O Codex CLI 0.169.0 recebeu a mesma configuração solicitada de GPT-6.2 Sol `high` nos três braços. Modelo efetivo e esforço ficaram sem atestado no fluxo de eventos da CLI. Cada sessão teve teto de 40 chamadas de ferramenta, 24 operações de negócio, 360 s incluindo preparo e 1,2 milhão de tokens conferidos após cada turno. O cliente MCP comum era a interface dos investigadores. A ordem foi contrabalanceada e as sessões iniciaram sem estado compartilhado.
 
 A contagem oficial somou `input_tokens` e `output_tokens` de `turn.completed`, com cache já incluído na entrada e raciocínio na saída. `cached_input_tokens` foi registrado à parte. Tokens por confirmação dividem o consumo do braço pelas confirmações previstas e ficam indefinidos se esse total for zero. A CLI deixou a despesa em USD sem medição. O tempo incluiu preparo e fechamento. A razão pareada dividiu a duração de D pela do comparador para o mesmo sistema e repetição. A mediana foi calculada sobre as oito razões de cada comparação. [Resultado](../results/valor-da-investigacao.md#exp-0026--entrada-focada).
 

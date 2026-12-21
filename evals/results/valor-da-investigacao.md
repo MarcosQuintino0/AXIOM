@@ -12,7 +12,11 @@ A é o pedido simples com contrato de prova. B acrescenta o pedido profissional 
 | [EXP-0026](#exp-0026--entrada-focada) · Sol solicitado | B, C e D 32 de 32 | B, C e D 16 de 16 | B 30.672, C 53.121, D 31.920. USD sem medição. | Cobertura prevista no teto, extras julgadas à parte. D ficou acima do limite de tempo frente a C. |
 | [EXP-0027](#exp-0027--fluxos-encadeados) · Sol solicitado | B 40, C 41, E 39 de 48 | B 22, C 21, E 22 de 24 | B 26.448, C 48.636, E 35.748. USD sem medição. | 21 inconclusivos com evidência citada e sem causa vinculada ao efeito na execução original. |
 
-Nas três rodadas, houve zero falsos positivos. As comparações de consumo e duração valem dentro de cada rodada. O esforço alto foi solicitado nas três e ficou sem atestado. A telemetria do Codex também deixou o modelo efetivo sem atestado.
+**Uso voluntário do kit.** Houve zero comandos voluntários após a abertura assistida em 40 sessões (24 em C, 8 em D e 8 em E). Isso limita a atribuição de resultados ao uso posterior das ferramentas do kit.
+
+**Consumo por confirmação.** Em comparações internas a cada rodada, C consumiu entre 73% e 84% mais tokens por confirmação que B. A faixa mede consumo de tokens. A estimativa financeira está disponível apenas no EXP-0025.
+
+Nas três rodadas, houve zero falsos positivos. As comparações de duração também valem dentro de cada rodada. O esforço alto foi solicitado nas três e ficou sem atestado. A telemetria do Codex também deixou o modelo efetivo sem atestado.
 
 ## EXP-0025 · Valor incremental do kit
 
@@ -111,15 +115,15 @@ A análise retrospectiva usou os registros das sessões completas até a 12ª op
 
 ### Julgamento e limites
 
-As 147 decisões foram revisadas às cegas por produto. Foram reproduzidas 27 propostas de extras em estado limpo, das quais 6 foram aceitas. O agrupamento cego reuniu as 6 manifestações em uma causa comum a B, C e E, com dois sintomas que compartilhavam uma condição. As extras ficaram fora da pontuação. Houve 324 alertas de compartilhamento de passos entre relatos e 21 de inconclusivos. A conferência identificou também oito reutilizações do próprio passo de efeito em causas creditadas.
+As 147 decisões foram revisadas às cegas por produto. Foram reproduzidas 27 propostas de extras em estado limpo, das quais 6 foram aceitas. O agrupamento cego reuniu as 6 manifestações em uma causa comum a B, C e E, com dois sintomas que compartilhavam uma condição. As extras ficaram fora da pontuação. Houve 324 alertas de compartilhamento de passos entre relatos e 21 de inconclusivos. Uma recontagem independente por sessão e passo de efeito confirmou oito reutilizações além da primeira em causas creditadas.
 
-A verificação de referência detectou uma causa prevista no passo final de cada uma das 21 provas adicionais inconclusivas. Seis propostas corresponderam a uma mesma causa ausente nos replays originais. As outras 15 corresponderam a sete causas presentes em outros replays.
+A verificação de referência detectou uma causa prevista no passo final das 21 provas adicionais inconclusivas. Seis propostas corresponderam a uma causa prevista ausente nos replays originais e as outras 15, a sete causas já creditadas em outros replays. A conferência cega distinguiu esses oito grupos previstos da causa extra. O lacre dos estratos tem SHA-256 `EF60A1986872363FFB8B2379D531DCAE12A964CA8CDD15EA23B066BA51144124`.
 
 #### Auditoria do avaliador externo
 
 Os 21 relatos citavam o passo que mostrava a divergência, tinham evidência registrada e replay original válido. Em 17, o resultado completo coincidiu com o da prova em estado limpo. Nos outros quatro, variaram apenas os identificadores sintéticos. Em uma auditoria mecânica cega com os instrumentos originais, o avaliador externo do laboratório deixou os 21 efeitos sem vínculo a uma causa candidata tanto no histórico completo quanto no registro cortado logo após o efeito.
 
-O conflito vinha do estado de referência após uma divergência anterior. Em dois grupos, de 14 e 5 casos, o vínculo foi bloqueado quando a expectativa para a ação no estado observado diferiu da trajetória saudável. Nos outros dois, o bloqueio ocorreu na verificação de estado do próprio detector. O avaliador admite várias causas por sequência. A comparação conservadora ajuda a evitar crédito adicional por uma consequência da primeira falha e pode omitir um segundo erro distinto. O diagnóstico é do [avaliador externo do laboratório](../baselines/valor-da-investigacao.md#integridade-do-avaliador). A independência das causas e a elegibilidade dos relatos para crédito ficaram em aberto.
+O conflito vinha do estado de referência após uma divergência anterior. Em dois grupos, de 14 e 5 casos, o vínculo foi bloqueado quando a expectativa para a ação no estado observado diferiu da trajetória saudável. Nos outros dois, o bloqueio ocorreu na verificação de estado do próprio detector. O avaliador admite várias causas por sequência. A comparação conservadora ajuda a evitar crédito adicional por uma consequência da primeira falha e pode omitir um segundo erro distinto. O diagnóstico é do [avaliador externo do laboratório](../baselines/valor-da-investigacao.md#integridade-do-avaliador). A independência das causas e a elegibilidade dos relatos para crédito ficaram em aberto. O resumo da auditoria auxiliar tem SHA-256 `8AB194F4D32E3CAF43D9A8A6EED7DA4ABCB78BA53B64CBCD5A21FA7B100014FD`.
 
 #### Sensibilidade após o julgamento
 
