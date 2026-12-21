@@ -1,5 +1,7 @@
 # Referências
 
+- [Valor da investigação funcional](valor-da-investigacao.md)
+
 - [Descoberta em investigações dependentes, autoria da campanha e cota de casos](descoberta-dependente.md)
 
 - [Pacote completo e investigação livre](pacote-f34.md)

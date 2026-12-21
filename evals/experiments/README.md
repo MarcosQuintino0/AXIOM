@@ -1,5 +1,11 @@
 # Hipóteses
 
+- [Investigação em fluxos com decisões encadeadas, variante reprovada](EXP-0027.md)
+
+- [Entrada focada na investigação funcional, variante reprovada](EXP-0026.md)
+
+- [Valor incremental do kit na investigação funcional, metas não atingidas](EXP-0025.md)
+
 - [Guia final e cota de casos na campanha de descoberta, meta atingida](EXP-0024.md)
 
 - [Instrução sobre redução zero na autoria da campanha, rejeitada](EXP-0023.md)

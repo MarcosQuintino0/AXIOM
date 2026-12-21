@@ -1,5 +1,7 @@
 # Resultados
 
+- [Valor da investigação funcional em quatro sistemas sintéticos](valor-da-investigacao.md)
+
 - [Descoberta em investigações dependentes de qa explore: dados da falha, redução, autoria da campanha e cota de casos](descoberta-dependente.md)
 - [Reserva de cota para descoberta em qa explore](selecao-exploracao.md)
 - [Retrospectiva · onde a investigação funcional perde defeitos](retrospectiva-investigacao.md)
