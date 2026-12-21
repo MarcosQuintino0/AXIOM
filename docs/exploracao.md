@@ -66,6 +66,27 @@ Exemplo de custo: uma redução confirmada consome duas execuções, a tentativa
 
 Nenhum valor garante mais falhas encontradas nem roteiros menores. O resultado depende da campanha e da cota. Se uma falha importante ficou sem redução, faça uma segunda campanha focada nela.
 
+### Demonstração local: descoberta com `maxShrinkRuns: 0`
+
+[`examples/exploration-discovery.json`](../examples/exploration-discovery.json) é uma campanha de loja sintética com duas regras independentes, cada uma com controle saudável e uma verificação: o carrinho deve registrar a quantidade pedida e pedidos a partir de R$ 200 têm frete grátis. A campanha usa `maxShrinkRuns: 0`. Para ver a competição pela cota, rode no checkout do QA Intelligence:
+
+```sh
+node --import tsx --test tests/browser/exploration-discovery.test.ts
+```
+
+O teste sobe um serviço HTTP local, só durante a execução, com dois defeitos construídos: o carrinho trunca quantidades a partir de 10 e o frete grátis exclui exatamente 200. Ele chama `explore` duas vezes, em missões separadas com a mesma cota de 8 execuções, o mesmo seed, os mesmos payloads e as mesmas verificações. Só muda o limite de redução: o arquivo como está e o mesmo arquivo sem `maxShrinkRuns`, que volta ao padrão.
+
+- Com `0`, a cota vai para controles, amostras e replays. As duas divergências terminam reproduzidas, cada uma com execução e replay próprios, e o mesmo sintoma do carrinho não é contado duas vezes. Em troca, nenhum roteiro é reduzido: o caso do carrinho mantém o snapshot e o valor original.
+- Com o padrão, depois do primeiro replay a redução do carrinho e sua confirmação têm prioridade sobre a segunda amostra de frete. A cota termina com um roteiro menor confirmado para o carrinho, sem o snapshot, e a causa do frete fica sem confirmação. Na execução registrada, a última execução foi para outro valor do carrinho por desempate na ordem declarada. O teste só conta divergências reproduzidas e não fixa esse desempate. O padrão continua sendo a escolha quando a missão precisa de um roteiro curto para encaminhar uma falha já vista.
+
+O que não muda: seed, ordem das amostras, controles, exigência de replay para confirmar uma divergência e a cota da missão. O teste confere que as amostras de cada cenário seguem a mesma ordem nos dois braços. Nenhuma opção nova é usada.
+
+Esta é uma ilustração construída para mostrar a competição pelo orçamento, não evidência de que `0` encontra mais falhas em geral. O seed `loja-4` foi escolhido como o primeiro, entre `loja`, `loja-2`, `loja-3` e `loja-4`, em que a primeira amostra de frete é a saudável. O teste falha com uma mensagem explícita se essa premissa mudar. Com outra ordem, ou com uma cota maior, os dois braços podem encontrar as mesmas falhas. Em [laboratório sintético](../evals/results/descoberta-dependente.md), com 15 alvos e duas sementes por grade, a configuração sem redução superou o padrão em +4 e +3 famílias na união, sem perdas, ao custo de roteiros sem redução. Diferenças tão pequenas dependem de poucas células e não valem como prevalência fora das relações modeladas.
+
+Para adaptar, copie o arquivo e troque rotas, parâmetros e verificações pelas regras do produto. Mantenha um controle que deve passar em cada cenário. Rode apenas em uma missão de [laboratório local autorizado](laboratorio.md), com dados sintéticos, nunca contra alvos externos ou sem autorização. Se a campanha encontrar uma falha importante sem redução, faça depois uma campanha focada nela com o padrão.
+
+Ao copiar, não traga um `maxCases` baixo de outra campanha, como o `5` do exemplo acima. Ele conta as amostras novas da campanha, inclusive as feitas antes de uma retomada, e encerra a busca com `case-limit` mesmo com execuções sobrando e `maxShrinkRuns: 0`. Sem `maxCases`, o limite é o de execuções da missão, 12 quando a missão não define `maxRuns`. Mantenha um `maxCases` pedido pela missão ou pelo operador. Não altere o arquivo de uma campanha em retomada: outro `maxCases` ou `maxShrinkRuns` gera uma campanha nova. Se o pedido também exige um roteiro curto para uma falha já vista, mantenha a redução para ela, por exemplo numa campanha focada com o padrão.
+
 ## Concorrência, tempo e recuperação
 
 - Para inverter a ordem de respostas de uma busca, arme `network` com `effect: "hold"` na URL exata do primeiro GET. Acione a busca, sincronize com `networkWait` no estado `holding`, acione a segunda busca e observe o resultado novo. Libere a primeira resposta com `networkRelease`, aguarde `completed` e espere um sinal da interface que indique que a primeira resposta foi processada. Observe se o resultado final ainda representa a busca mais recente. Faça o controle com um cenário equivalente sem retenção.

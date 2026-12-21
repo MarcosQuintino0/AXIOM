@@ -1,5 +1,7 @@
 # Referências
 
+- [Descoberta em investigações dependentes, autoria da campanha e cota de casos](descoberta-dependente.md)
+
 - [Pacote completo e investigação livre](pacote-f34.md)
 
 - [Seleção e recebimento na investigação](recepcao-f33.md)
