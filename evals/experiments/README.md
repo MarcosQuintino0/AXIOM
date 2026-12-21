@@ -1,5 +1,8 @@
 # Hipóteses
 
+- [Observação de estados sem acesso à fonte, grade parcial](EXP-0029.md)
+- [Observação de estados em sequência, candidato rejeitado em laboratório](EXP-0028.md)
+
 - [Investigação em fluxos com decisões encadeadas, variante reprovada](EXP-0027.md)
 
 - [Entrada focada na investigação funcional, variante reprovada](EXP-0026.md)

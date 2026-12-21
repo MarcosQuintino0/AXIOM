@@ -1,5 +1,8 @@
 # Referências
 
+- [Observação de estados sem acesso à fonte](observacao-sem-fonte.md)
+- [Observação de estados em sequência](observacao-estados.md)
+
 - [Valor da investigação funcional](valor-da-investigacao.md)
 
 - [Descoberta em investigações dependentes, autoria da campanha e cota de casos](descoberta-dependente.md)
