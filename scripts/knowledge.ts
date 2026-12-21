@@ -20,6 +20,7 @@ import { requireThat } from '../src/core/shared/assertions.js'
 import { searchKnowledge } from '../src/modules/knowledge/index.js'
 import { taskContext } from '../src/modules/knowledge/task.js'
 import { scenarioPlan } from '../src/modules/scenarios/index.js'
+import { continuityCommand } from './knowledge-continuity.js'
 import { renderKnowledgeMap } from './knowledge-map/index.js'
 
 const usage =
@@ -115,7 +116,12 @@ function run([action, directory, file, argument, ...options]: string[]) {
 
 try {
   const args = process.argv.slice(2)
-  const result = args[0] === 'rehearse' ? rehearse(args.slice(1)) : run(args)
+  const result =
+    args[0] === 'continuity'
+      ? continuityCommand(args.slice(1))
+      : args[0] === 'rehearse'
+        ? rehearse(args.slice(1))
+        : run(args)
   process.stdout.write(
     (typeof result === 'string' ? result : JSON.stringify(result, null, 2)) + '\n',
   )

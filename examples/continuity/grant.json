@@ -1,0 +1,17 @@
+{
+  "knowledge": {
+    "organization": "atelier",
+    "product": "poster",
+    "version": "v3",
+    "blind": false,
+    "asOf": "2026-12-21",
+    "sources": ["manual", "layout"]
+  },
+  "scope": "design",
+  "components": [
+    {
+      "id": "editor",
+      "version": "3"
+    }
+  ]
+}
