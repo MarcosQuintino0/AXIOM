@@ -1,5 +1,9 @@
 # Hipóteses
 
+- [Reduzir passos quando não cabe outro trabalho](EXP-0020.md)
+
+- [Reservar cota para descoberta, rejeitada](EXP-0019.md)
+
 - [Pacote completo e investigação livre](EXP-0018.md)
 
 - [Seleção e recebimento na investigação](EXP-0017.md)

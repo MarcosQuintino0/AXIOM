@@ -52,6 +52,20 @@ O exemplo supõe uma rota local de cálculo que aceita uma lista e devolve os it
 
 `maxCases` limita amostras novas e tem como padrão o limite de execuções da missão. Cada controle, replay ou redução também consome execuções e passos da missão. `maxShrinkRuns` limita tentativas de redução e confirmações, com padrão de até seis e `0` para desativar. O motor tenta eliminar condições na ordem declarada do domínio e retirar ações marcadas com `"removable":true`. Preserve preparos, asserções e intervenções de rede. Cada redução aceita deve reproduzir a mesma verificação com valores idênticos aos da sua própria tentativa. Entre a amostra inicial e a reduzida, o motor conserva o operador e o tipo ou a direção da divergência. O caso encontrado é o menor observado na busca dentro da cota. A revisão confirma a regra de negócio e a interpretação da evidência.
 
+Quando nenhuma escolha normal cabe na cota, não há motivo de parada e a redução comum não cabe nos passos restantes, o motor ainda pode tentar uma redução que só retira ações `"removable":true`. Para isso, precisam restar pelo menos duas execuções e duas tentativas de redução, uma para a tentativa e outra para o replay. Ele escolhe a primeira variante ainda não tentada na ordem atual e mantém os valores da amostra verificada. Essa tentativa nunca toma o lugar de reproduções, amostras ou cenários habilitados. A redução só é aceita quando o replay reproduz exatamente a tentativa reduzida: mesma verificação, mesmos valores e mesma divergência. Se a tentativa não reproduzir a falha, ela custa uma execução sem ganho e o caso anterior continua valendo. Se ainda houver cota, o motor pode fazer outras tentativas.
+
+Escolha `maxShrinkRuns` conforme a missão:
+
+- Com o padrão, parte da cota vai para reduções e confirmações. Use quando a missão precisa de um roteiro curto para reproduzir, revisar ou encaminhar uma falha já vista.
+- Com `0`, toda a cota vai para amostras, controles, reproduções e cenários habilitados. Use quando a cota é limitada e a prioridade é procurar outras falhas. Em troca, cada divergência fica com o roteiro original, maior e com mais condições para a revisão separar.
+- Com `1`, nenhuma redução é proposta, porque não sobra tentativa para o replay. Na prática, equivale a `0`. Use pelo menos `2` para reduzir uma vez.
+- Uma cota menor, como `2` ou `3`, limita o esforço de redução e pode deixar mais execuções para procurar outras falhas.
+- Quando a cota restante não comporta uma tentativa e seu replay, a redução fica mais barata. Por exemplo, se sobram 5 passos e uma tentativa de três passos mais o replay gastaria 6, a ferramenta pode retirar um snapshot removível, ao custo de 2 + 2 passos.
+
+Exemplo de custo: uma redução confirmada consome duas execuções, a tentativa e o replay, e repete os passos do roteiro reduzido nas duas. Com cota de 10 execuções e o padrão de seis tentativas, até 6 execuções podem ir para três reduções confirmadas, sobrando 4 para o resto da campanha. Com `2`, no máximo 2 execuções vão para redução.
+
+Nenhum valor garante mais falhas encontradas nem roteiros menores. O resultado depende da campanha e da cota. Se uma falha importante ficou sem redução, faça uma segunda campanha focada nela.
+
 ## Concorrência, tempo e recuperação
 
 - Para inverter a ordem de respostas de uma busca, arme `network` com `effect: "hold"` na URL exata do primeiro GET. Acione a busca, sincronize com `networkWait` no estado `holding`, acione a segunda busca e observe o resultado novo. Libere a primeira resposta com `networkRelease`, aguarde `completed` e espere um sinal da interface que indique que a primeira resposta foi processada. Observe se o resultado final ainda representa a busca mais recente. Faça o controle com um cenário equivalente sem retenção.
