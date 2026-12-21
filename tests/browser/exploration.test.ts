@@ -218,6 +218,42 @@ test('runs a healthy control, replays the same mismatch, prioritizes a linked ch
   assert.equal(read<RunState>(join(root, '.qa', 'state.json')).runs.length, 8)
 })
 
+test('removes a dispensable step when smaller values no longer fit the remaining steps', async () => {
+  // Control, case and replay spend 9 of 14 steps: smaller values need 6, one less step needs 4.
+  const root = await mission('fallback', { maxRuns: 8, maxSteps: 14 })
+  const input = { seed: 1, maxCases: 1, maxShrinkRuns: 4, scenarios: [quantity('offset')] }
+  const result = await execute(root, input)
+  assert.deepEqual(
+    result.decisions.map(({ phase }: { phase: string }) => phase),
+    ['control', 'case', 'replay', 'shrink', 'confirm-shrink'],
+  )
+  const shrink = present(result.decisions[3])
+  assert.equal(shrink.evidence, 'E3')
+  assert.deepEqual(
+    shrink.alternatives.map(({ phase, deferred }: { phase: string; deferred: string }) => [
+      phase,
+      deferred,
+    ]),
+    [['shrink', 'Orçamento insuficiente para esta execução']],
+  )
+  const [finding] = result.divergences
+  assert.deepEqual(present(finding).minimized, {
+    run: 'E4',
+    replay: 'E5',
+    removedSteps: [1],
+    indices: present(present(result.decisions[1]).variant).indices,
+  })
+  const minimized = read<{ steps: { action: string }[] }>(join(root, '.qa', 'E4', 'plan.json'))
+  assert.deepEqual(
+    minimized.steps.map((step) => step.action),
+    ['api', 'assert'],
+  )
+  assert.equal(result.stop, 'budget')
+  const resumed = await execute(root, input)
+  assert.deepEqual(resumed.decisions, JSON.parse(JSON.stringify(result.decisions)))
+  assert.equal(read<RunState>(join(root, '.qa', 'state.json')).runs.length, 5)
+})
+
 test('generates unique seeded Cartesian combinations and compares separately observed permutations', async () => {
   const data = scenario('arrangement', {
     parameters: {

@@ -84,15 +84,7 @@ function nextVariant(
   return best ? { variant: best, novelty } : undefined
 }
 
-function* smallerVariants(
-  scenario: CompiledScenario,
-  { indices, removed }: ScenarioVariant,
-): Generator<ScenarioVariant> {
-  const zero = indices.map(() => 0)
-  if (indices.some(Boolean)) yield { indices: zero, removed }
-  for (const [axis, value] of indices.entries()) {
-    for (let i = 0; i < value; i++) yield { indices: indices.with(axis, i), removed }
-  }
+function* removals(scenario: CompiledScenario, { indices, removed }: ScenarioVariant) {
   const additions = scenario.steps.flatMap((step, index) =>
     step.removable && !removed.includes(index) ? [index] : [],
   )
@@ -101,9 +93,21 @@ function* smallerVariants(
     yield { indices, removed: [...removed, index].sort((a, b) => a - b) }
 }
 
-function findShrink(
+function* smallerVariants(
   scenario: CompiledScenario,
-  best: ExplorationAttempt,
+  variant: ScenarioVariant,
+): Generator<ScenarioVariant> {
+  const { indices, removed } = variant
+  const zero = indices.map(() => 0)
+  if (indices.some(Boolean)) yield { indices: zero, removed }
+  for (const [axis, value] of indices.entries()) {
+    for (let i = 0; i < value; i++) yield { indices: indices.with(axis, i), removed }
+  }
+  yield* removals(scenario, variant)
+}
+
+function* untried(
+  candidates: Iterable<ScenarioVariant>,
   records: ExplorationAttempt[],
   signature: string,
 ) {
@@ -113,9 +117,17 @@ function findShrink(
       .filter((attempt) => attempt.focus === signature || attempt.phase === 'control')
       .map((attempt) => variantKey(attempt.variant)),
   )
-  for (const variant of smallerVariants(scenario, best.variant)) {
-    if (!seen.has(variantKey(variant))) return variant
-  }
+  for (const variant of candidates) if (!seen.has(variantKey(variant))) yield variant
+}
+
+function findShrink(
+  scenario: CompiledScenario,
+  best: ExplorationAttempt,
+  records: ExplorationAttempt[],
+  signature: string,
+) {
+  for (const variant of untried(smallerVariants(scenario, best.variant), records, signature))
+    return variant
   return undefined
 }
 
@@ -151,6 +163,15 @@ interface ChoiceReason extends DecisionMetadata {
   count?: number
 }
 
+const stepCount = (scenario: CompiledScenario, variant: ScenarioVariant) =>
+  scenario.steps.length + scenario.checks.length - variant.removed.length
+
+function isBlocked(budget: WorkBudget, phase: Phase, steps: number) {
+  // A reduction must leave enough budget to replay the smaller example.
+  const reserve = phase === 'shrink' ? 2 : 1
+  return budget.stop || budget.runs < reserve || budget.steps < reserve * steps
+}
+
 function choiceCollector(budget: WorkBudget) {
   const choices: ExplorationChoice[] = []
   const add = (
@@ -159,10 +180,8 @@ function choiceCollector(budget: WorkBudget) {
     variant: ScenarioVariant,
     { tier, reason, ...extra }: ChoiceReason,
   ) => {
-    const steps = scenario.steps.length + scenario.checks.length - variant.removed.length
-    // A reduction must leave enough budget to replay the smaller example.
-    const reserve = phase === 'shrink' ? 2 : 1
-    const blocked = budget.stop || budget.runs < reserve || budget.steps < reserve * steps
+    const steps = stepCount(scenario, variant)
+    const blocked = isBlocked(budget, phase, steps)
     choices.push({
       scenario: scenario.id,
       phase,
@@ -302,6 +321,48 @@ function addScenario(context: SearchContext, scenario: CompiledScenario) {
   if (cases < spec.maxCases) addCase(context, history)
 }
 
+function fittingRemoval(
+  spec: ExplorationSpec,
+  attempts: ExplorationAttempt[],
+  budget: WorkBudget,
+  { scenario: id, focus }: ExplorationChoice,
+) {
+  const scenario = spec.byId.get(id)
+  if (!scenario || focus === undefined) return undefined
+  const records = attempts.filter((attempt) => attempt.scenario === id)
+  const best = verifiedSample(attempts, records, focus)
+  if (!best) return undefined
+  // Only removals of authorized steps from the confirmed sample, so long value domains stay unscanned.
+  for (const variant of untried(removals(scenario, best.variant), records, focus)) {
+    const steps = stepCount(scenario, variant)
+    if (!isBlocked(budget, 'shrink', steps)) return { variant, steps }
+  }
+  return undefined
+}
+
+/** Offer a smaller reduction by removing steps when no ordinary choice fits the budget. */
+function removalFallback(
+  spec: ExplorationSpec,
+  attempts: ExplorationAttempt[],
+  budget: WorkBudget,
+  choices: ExplorationChoice[],
+): ExplorationChoice | undefined {
+  // After a stop or with fewer than two runs no reduction can run, so skip the search.
+  if (budget.stop || budget.runs < 2) return undefined
+  for (const choice of choices) {
+    if (choice.phase !== 'shrink') continue
+    const removal = fittingRemoval(spec, attempts, budget, choice)
+    if (removal)
+      return {
+        ...choice,
+        ...removal,
+        reason: 'Retirar passos dispensáveis porque a redução anterior não cabe no orçamento',
+        blocked: false,
+      }
+  }
+  return undefined
+}
+
 /** Rank feasible next steps from the campaign's observed attempts and budget. */
 export function selectWork(
   spec: ExplorationSpec,
@@ -322,7 +383,11 @@ export function selectWork(
       (a.count ?? 0) - (b.count ?? 0) ||
       (b.novelty ?? 0) - (a.novelty ?? 0),
   )
-  return { choices, selected: choices.find(({ blocked }) => !blocked) }
+  const selected = choices.find(({ blocked }) => !blocked)
+  if (selected) return { choices, selected }
+  const fallback = removalFallback(spec, attempts, budget, choices)
+  if (fallback) choices.push(fallback)
+  return { choices, selected: fallback }
 }
 
 function jsonCount(count: bigint) {
