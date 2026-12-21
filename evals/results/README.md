@@ -1,5 +1,11 @@
 # Resultados
 
+- [Triagem complementar de divergências entre versões, alcance cego e empate mecânico](triagem-entre-versoes.md)
+- [Recombinação de trajetórias de uso, sondagem retrospectiva de ativação](recombinacao-de-trajetorias.md)
+- [Trajetórias anteriores na descoberta funcional, protótipo rejeitado em laboratório](trajetorias-anteriores.md)
+- [Observação de estados sem acesso à fonte, diagnóstico parcial](observacao-sem-fonte.md)
+- [Observação de estados em sequência: dica, delta automático e teto de descoberta](observacao-estados.md)
+
 - [Valor da investigação funcional em 12 sistemas sintéticos e três estudos](valor-da-investigacao.md)
 
 - [Descoberta em investigações dependentes de qa explore: dados da falha, redução, autoria da campanha e cota de casos](descoberta-dependente.md)
