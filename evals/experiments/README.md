@@ -1,5 +1,13 @@
 # Hipóteses
 
+- [Guia final e cota de casos na campanha de descoberta, meta atingida](EXP-0024.md)
+
+- [Instrução sobre redução zero na autoria da campanha, rejeitada](EXP-0023.md)
+
+- [Reuso sem redução em vários cenários dependentes, rejeitada](EXP-0022.md)
+
+- [Começar a investigação dependente pelos dados da falha, rejeitada](EXP-0021.md)
+
 - [Reduzir passos quando não cabe outro trabalho](EXP-0020.md)
 
 - [Reservar cota para descoberta, rejeitada](EXP-0019.md)

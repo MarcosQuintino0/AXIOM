@@ -1,0 +1,60 @@
+{
+  "seed": "loja-4",
+  "maxShrinkRuns": 0,
+  "scenarios": [
+    {
+      "id": "carrinho",
+      "title": "O carrinho registra a quantidade pedida",
+      "source": "Contrato sintético da loja, seção Carrinho",
+      "expected": "A resposta deve trazer a mesma quantidade enviada para o item",
+      "alternative": "A loja pode limitar a quantidade por item, desde que o limite esteja documentado",
+      "parameters": { "quantidade": [1, 10, 12] },
+      "control": { "quantidade": 1 },
+      "steps": [
+        { "action": "snapshot", "removable": true },
+        {
+          "action": "api",
+          "method": "POST",
+          "url": "/carrinho",
+          "body": { "sku": "SINT-01", "quantidade": { "$param": "quantidade" } },
+          "saveAs": "carrinho"
+        }
+      ],
+      "checks": [
+        {
+          "id": "quantidadePreservada",
+          "kind": "property",
+          "operator": "equals",
+          "actual": { "ref": "carrinho", "path": ["body", "quantidade"] },
+          "expected": { "$param": "quantidade" }
+        }
+      ]
+    },
+    {
+      "id": "frete",
+      "title": "Pedidos a partir de R$ 200 têm frete grátis",
+      "source": "Contrato sintético da loja, seção Frete",
+      "expected": "O frete deve ser zero quando o subtotal for igual ou maior que 200",
+      "alternative": "O limite pode ser exclusivo, se o contrato disser acima de 200",
+      "parameters": { "subtotal": [250, 200, 320] },
+      "control": { "subtotal": 250 },
+      "steps": [
+        {
+          "action": "api",
+          "url": "/frete",
+          "query": { "subtotal": { "$param": "subtotal" } },
+          "saveAs": "frete"
+        }
+      ],
+      "checks": [
+        {
+          "id": "freteGratis",
+          "kind": "property",
+          "operator": "equals",
+          "actual": { "ref": "frete", "path": ["body", "valor"] },
+          "expected": 0
+        }
+      ]
+    }
+  ]
+}
