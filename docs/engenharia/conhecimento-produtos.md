@@ -7,6 +7,8 @@ sem escolher a regra vencedora.
 
 ## Consultar pela linha de comando
 
+Se já tiver um plano e uma memória local autorizada, consulte [pistas por caminho](../continuidade-investigacao.md) em leitura. Essa consulta usa uma concessão própria para a memória e não depende da coleção abaixo.
+
 No checkout de desenvolvimento, crie uma pasta de QA privada, por exemplo
 `../qa-sales`. Guarde nela o escopo em `scope.json` e o lote de exemplo
 abaixo em `sales.json`. Use PowerShell 7.4 ou superior ou um shell UTF-8.

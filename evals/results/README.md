@@ -1,5 +1,6 @@
 # Resultados
 
+- [Continuidade, escolha e leitura de caminhos](continuidade.md)
 - [Triagem complementar de divergências entre versões, alcance cego e empate mecânico](triagem-entre-versoes.md)
 - [Recombinação de trajetórias de uso, sondagem retrospectiva de ativação](recombinacao-de-trajetorias.md)
 - [Trajetórias anteriores na descoberta funcional, protótipo rejeitado em laboratório](trajetorias-anteriores.md)

@@ -2,6 +2,8 @@
 
 A memória local guarda fatos úteis sobre um produto sem confiar em fatos vencidos. É uma biblioteca opcional em `src/context/knowledge/memory.ts`. Ela só grava quando alguém informa uma pasta local. O acervo de Knowledge, o resolvedor, a entrada `product` e a autorização permanecem iguais. Não há sincronização externa. A decisão está no [ADR 0040](arquitetura/decisoes/0040-memoria.md).
 
+Depois de montar um plano independente, o operador pode [consultar pistas para os caminhos escolhidos](continuidade-investigacao.md). A consulta local é opcional e funciona em leitura.
+
 ## Classes
 
 | Classe | Uso | Orienta veredito |
@@ -124,6 +126,6 @@ Os testes `tests/unit/memory-ledger.test.ts` e `tests/integration/memory-backup.
 
 ## Reversão
 
-Remova a pasta escolhida para a memória. Nenhum outro componente lê esses arquivos.
+Para interromper o uso, deixe de fornecer a pasta à biblioteca e à consulta de continuidade. Preserve os arquivos conforme a política de retenção do produto.
 
 A quarentena de fatos sem afirmação verificável pode ser permanente. Um fato que saiu por vencimento, sem retirada explícita, pode reaparecer em quarentena ao restaurar uma cópia antiga. A retirada explícita prevalece.

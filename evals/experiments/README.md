@@ -1,5 +1,9 @@
 # Hipóteses
 
+- [Escolher antes de consultar](EXP-0036.md)
+- [Pistas em formato curto](EXP-0035.md)
+- [Escolha e leitura de caminhos com histórico](EXP-0034.md)
+- [Continuidade após o plano](EXP-0033.md)
 - [Triagem complementar de divergências entre versões, agrupador reprovado em laboratório](EXP-0032.md)
 - [Recombinação de trajetórias de uso, meta de ativação não atingida](EXP-0031.md)
 - [Trajetórias anteriores na descoberta funcional, protótipo rejeitado em laboratório](EXP-0030.md)

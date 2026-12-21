@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- A [consulta de continuidade](docs/continuidade-investigacao.md) relaciona pistas autorizadas aos caminhos de um plano existente. O comando local separa referências para conferência de chaves que exigem nova investigação. A abertura padrão permanece igual.
+
 - A engenharia confere [recebimento e histórico por produto](docs/engenharia/recepcao.md) sem mudar a distribuição ou a versão.
 
 - O [painel Órbita](docs/engenharia/observatorio.md) reúne metas, evidências de laboratório e custos no HTML offline de engenharia. Versão e pacote de uso mantidos.

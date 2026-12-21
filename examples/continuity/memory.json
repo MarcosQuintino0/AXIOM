@@ -1,0 +1,103 @@
+{
+  "product": {
+    "organization": "atelier",
+    "scope": "design",
+    "product": "poster"
+  },
+  "components": [
+    {
+      "id": "editor",
+      "version": "3"
+    }
+  ],
+  "facts": [
+    {
+      "id": "snap",
+      "class": "rule",
+      "product": {
+        "organization": "atelier",
+        "scope": "design",
+        "product": "poster"
+      },
+      "component": {
+        "id": "editor",
+        "version": "3"
+      },
+      "delivery": "v3",
+      "claim": {
+        "key": "grid",
+        "value": "16 px"
+      },
+      "source": {
+        "id": "manual",
+        "kind": "document",
+        "revision": "2"
+      },
+      "revision": 1,
+      "statement": "A grade de alinhamento usa passos de 16 px.",
+      "recordedOn": "2026-12-01",
+      "validFrom": "2026-12-01",
+      "validTo": "2027-01-31",
+      "evidence": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+      "confirmation": {
+        "source": {
+          "id": "layout",
+          "kind": "test",
+          "revision": "7"
+        },
+        "checkedOn": "2026-12-04",
+        "evidence": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "subject": {
+          "product": {
+            "organization": "atelier",
+            "scope": "design",
+            "product": "poster"
+          },
+          "delivery": "v3",
+          "components": [
+            {
+              "id": "editor",
+              "version": "3"
+            }
+          ],
+          "claim": {
+            "key": "grid",
+            "value": "16 px"
+          }
+        }
+      }
+    },
+    {
+      "id": "previousMargin",
+      "class": "observation",
+      "product": {
+        "organization": "atelier",
+        "scope": "design",
+        "product": "poster"
+      },
+      "component": {
+        "id": "editor",
+        "version": "3"
+      },
+      "delivery": "v2",
+      "claim": {
+        "key": "margin",
+        "value": "8 px"
+      },
+      "source": {
+        "id": "manual",
+        "kind": "document",
+        "revision": "2"
+      },
+      "revision": 1,
+      "statement": "A margem observada na entrega anterior era de 8 px.",
+      "recordedOn": "2026-12-01",
+      "validFrom": "2026-12-01",
+      "validTo": "2027-01-31",
+      "evidence": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+    }
+  ],
+  "aliases": [],
+  "retired": [],
+  "quarantine": []
+}

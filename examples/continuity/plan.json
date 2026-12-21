@@ -1,0 +1,14 @@
+{
+  "paths": [
+    {
+      "id": "resize",
+      "component": "editor",
+      "keys": ["grid", "margin"]
+    },
+    {
+      "id": "export",
+      "component": "editor",
+      "keys": ["bleed"]
+    }
+  ]
+}
