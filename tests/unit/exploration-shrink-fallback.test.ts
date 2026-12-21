@@ -77,6 +77,8 @@ const shrunk = (
   run: 'E3',
   ...extra,
 })
+// Attempts without a failure must omit the field instead of carrying undefined.
+const withoutFailure = ({ failure, ...attempt }: ExplorationAttempt): ExplorationAttempt => attempt
 const budget = (runs: number, steps: number, stop = false) => ({ runs, steps, stop })
 const fallbackReason = 'Retirar passos dispensáveis porque a redução anterior não cabe no orçamento'
 const ordinaryShrink = {
@@ -136,12 +138,14 @@ test('an executable ordinary choice in another scenario keeps precedence over th
 
 test('a resumed campaign skips tried removals and confirms the smaller failure exactly', () => {
   const spec = campaign([invoice()])
-  const hidden = shrunk([0, 1], { outcome: 'passed', passed: ['totalMatches'], failure: undefined })
+  const hidden = withoutFailure(shrunk([0, 1], { outcome: 'passed', passed: ['totalMatches'] }))
+  assert.ok(!('failure' in hidden))
   const next = selectWork(spec, [initial, replay, hidden], budget(2, 6))
   assert.deepEqual(next.selected?.variant, { indices: [2], removed: [0] })
   assert.equal(next.selected?.reason, fallbackReason)
   assert.equal(selectWork(spec, [initial, replay, hidden], budget(2, 5)).selected, undefined)
-  const interrupted = shrunk([0, 1], { outcome: 'interrupted', failure: undefined })
+  const interrupted = withoutFailure(shrunk([0, 1], { outcome: 'interrupted' }))
+  assert.ok(!('failure' in interrupted))
   const retried = selectWork(spec, [initial, replay, interrupted], budget(2, 6)).selected
   assert.deepEqual(retried?.variant, { indices: [2], removed: [0] })
 

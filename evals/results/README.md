@@ -1,5 +1,6 @@
 # Resultados
 
+- [Reserva de cota para descoberta em qa explore](selecao-exploracao.md)
 - [Retrospectiva · onde a investigação funcional perde defeitos](retrospectiva-investigacao.md)
 - [Escolha dos testes e execução nas rodadas 44 a 52](perdas-por-episodio.md)
 
