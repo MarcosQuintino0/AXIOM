@@ -1,5 +1,6 @@
 # Referências
 
+- [Trajetórias anteriores na descoberta funcional](trajetorias-anteriores.md)
 - [Observação de estados sem acesso à fonte](observacao-sem-fonte.md)
 - [Observação de estados em sequência](observacao-estados.md)
 
