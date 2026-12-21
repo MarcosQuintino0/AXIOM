@@ -1,5 +1,6 @@
 # Resultados
 
+- [Recombinação de trajetórias de uso, sondagem retrospectiva de ativação](recombinacao-de-trajetorias.md)
 - [Trajetórias anteriores na descoberta funcional, protótipo rejeitado em laboratório](trajetorias-anteriores.md)
 - [Observação de estados sem acesso à fonte, diagnóstico parcial](observacao-sem-fonte.md)
 - [Observação de estados em sequência: dica, delta automático e teto de descoberta](observacao-estados.md)

@@ -1,5 +1,6 @@
 # Hipóteses
 
+- [Recombinação de trajetórias de uso, meta de ativação não atingida](EXP-0031.md)
 - [Trajetórias anteriores na descoberta funcional, protótipo rejeitado em laboratório](EXP-0030.md)
 - [Observação de estados sem acesso à fonte, grade parcial](EXP-0029.md)
 - [Observação de estados em sequência, candidato rejeitado em laboratório](EXP-0028.md)
