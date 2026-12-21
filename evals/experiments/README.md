@@ -1,5 +1,6 @@
 # Hipóteses
 
+- [Triagem complementar de divergências entre versões, agrupador reprovado em laboratório](EXP-0032.md)
 - [Recombinação de trajetórias de uso, meta de ativação não atingida](EXP-0031.md)
 - [Trajetórias anteriores na descoberta funcional, protótipo rejeitado em laboratório](EXP-0030.md)
 - [Observação de estados sem acesso à fonte, grade parcial](EXP-0029.md)

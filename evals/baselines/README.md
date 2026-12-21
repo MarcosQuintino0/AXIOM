@@ -1,5 +1,6 @@
 # Referências
 
+- [Triagem complementar de divergências entre versões](triagem-entre-versoes.md)
 - [Recombinação de trajetórias de uso](recombinacao-de-trajetorias.md)
 - [Trajetórias anteriores na descoberta funcional](trajetorias-anteriores.md)
 - [Observação de estados sem acesso à fonte](observacao-sem-fonte.md)
