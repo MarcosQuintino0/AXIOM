@@ -193,7 +193,11 @@ export async function connect(root: string, args: string[]) {
 }
 
 function protect(key: string, item: unknown) {
-  if (/password|api[_-]?key|access[_-]?token|authorization|cookie|secret/i.test(key))
+  if (
+    /password|passwd|pwd|secret|token|api[-_. ]?key|authorization|cookie|private[-_. ]?key/i.test(
+      key,
+    )
+  )
     return '[REDACTED]'
   return typeof item === 'string' ? redact(item) : item
 }

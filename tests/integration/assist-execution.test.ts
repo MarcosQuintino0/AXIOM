@@ -27,6 +27,23 @@ async function fixture(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'qa-assist-'))
   const cookies: string[] = []
   const server = createServer((request, response) => {
+    if (request.url === '/summary') {
+      response.writeHead(200, { 'Content-Type': 'application/json' })
+      response.end(
+        JSON.stringify({
+          amount: 912,
+          account: {
+            token: 'private-demo-a',
+            refresh_token: 'private-demo-b',
+            passwd: 'private-demo-c',
+            pwd: 'private-demo-d',
+            private_key: 'private-demo-e',
+            'api.key': 'private-demo-f',
+          },
+        }),
+      )
+      return
+    }
     if (request.url !== '/') {
       response.end('invalid-json')
       return
@@ -232,6 +249,20 @@ test('MCP stops after failed delivery of a completed action and preserves its ev
   assert.equal(evidence(root).length, 1)
   assert.deepEqual(cookies, [''])
   assert.equal(state(root).events.length, 1)
+})
+
+test('MCP filters sensitive JSON fields while retaining functional API results', async (t) => {
+  const { root } = await fixture(t)
+  save(join(root, 'approved.json'), { steps: [{ action: 'api', method: 'GET', url: '/summary' }] })
+  const { rows } = await request(root, [run, replay])
+  assert.equal(rows.length, 2)
+  for (const reply of rows) {
+    assert.equal(outcome(reply).status, 'passed')
+    const text = reply.result!.content[0]!.text
+    assert.match(text, /"amount":912/)
+    assert.match(text, /"token":"\[REDACTED\]"/)
+    assert.doesNotMatch(text, /private-demo/)
+  }
 })
 
 test('MCP blocks the next authorized plan after a technical execution error', async (t) => {
