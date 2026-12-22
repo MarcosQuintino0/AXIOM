@@ -2,14 +2,14 @@ import type { ExperimentResult } from '../contracts/planning.js'
 import { isRecord, requireThat } from './shared/assertions.js'
 
 /** One difference. An absent `before` or `after` means that the path did not exist on that side. */
-export interface EvidenceChange {
+interface EvidenceChange {
   path: (string | number)[]
   before?: unknown
   after?: unknown
 }
 
 /** The differences between the values of two observations of one run. */
-export interface EvidenceDelta {
+interface EvidenceDelta {
   id: string
   from: number
   to: number
