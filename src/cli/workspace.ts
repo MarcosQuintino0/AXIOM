@@ -8,6 +8,7 @@ import type { IntelligenceCommand } from '../modules/intelligence.js'
 import { analyzeImpact, collectContext, readSource } from './context.js'
 import { briefing, missionDetails, orientation } from './documentation.js'
 import { readBody } from './input.js'
+import { usage } from './usage.js'
 
 type WorkspaceCommand = (
   context: RunContext,
@@ -25,6 +26,8 @@ const workspaceCommands: Readonly<Record<string, WorkspaceCommand>> = {
   mission: ({ mission }, _argument, _detail, budget) => missionDetails(mission, budget),
   brief: ({ mission }, _argument, _detail, budget) => briefing(mission, budget),
   status: ({ state }) => state,
+  'tool-usage': usage,
+  assist: streamOnly,
   read: readSource,
   sources: streamOnly,
   experiments: streamOnly,
@@ -215,7 +218,8 @@ export async function dispatchWorkspace(
   ],
   checkSession?: (context: RunContext) => void,
 ): Promise<unknown> {
-  if (command === 'sources' || command === 'experiments') return streamOnly()
+  if (command === 'sources' || command === 'experiments' || command === 'assist')
+    return streamOnly()
   let closed: RunContext | undefined
   const result = await withRun(root, command, (context) => {
     checkSession?.(context)

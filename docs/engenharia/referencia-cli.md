@@ -28,6 +28,7 @@ Use uma [missão local autorizada](../laboratorio.md) com dados sintéticos e á
 
 | Comando e argumentos | Finalidade |
 | --- | --- |
+| `qa assist --stdio [--plan ARQUIVO]` | Conecta um cliente MCP local. Como alternativa, use --config claude ou --config codex para obter a configuração de consulta. |
 | `qa automate F1 [dados.json]` | Gera uma regressão para o achado. |
 | `qa brief` | Reúne habilidade, missão, protocolo e ações. |
 | `qa bug F1 [dados.json]` | Prepara um chamado a partir de um achado confirmado. |
@@ -69,6 +70,7 @@ Use uma [missão local autorizada](../laboratorio.md) com dados sintéticos e á
 | `qa status` | Consulta o estado da sessão. |
 | `qa suite [suíte.json]` | Seleciona regressões ou executa a seleção em massa sintética explícita. |
 | `qa team equipe.json` | Coordena propostas e atribuições de especialistas. |
+| `qa tool-usage` | Resume frequência, tempo interno e reuso das ferramentas na missão. |
 | `qa usage consumo.json` | Registra o uso acumulado por agente. |
 | `qa watch` | Abre o painel local com atualização contínua. |
 

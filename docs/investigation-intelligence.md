@@ -23,6 +23,8 @@ O [ADR 0057](arquitetura/decisoes/0057-objetivo-investigacao.md) registra essa p
 
 ## Como escolher a ferramenta
 
+No Claude Code ou no Codex com uma missão local preparada, o operador pode [conectar o cliente à missão](cliente-investigacao.md). A IA escolhe a operação e o servidor reutiliza a conexão automaticamente. Consulte `qa tool-usage` para verificar quais operações chegaram à missão.
+
 | Necessidade | Recurso e limite |
 | --- | --- |
 | Ainda não sei o nome da regra | `qa context "saldo após cancelar" 5000` ordena trechos por relevância. Uma regra pode ter ficado fora dos primeiros resultados. |

@@ -9,6 +9,8 @@
     "context",
     "sources",
     "experiments",
+    "assist",
+    "tool-usage",
     "plan",
     "preflight",
     "run",

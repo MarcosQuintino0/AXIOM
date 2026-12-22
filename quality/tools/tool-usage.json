@@ -1,0 +1,12 @@
+{
+  "id": "tool-usage",
+  "kind": "qa",
+  "version": 1,
+  "capabilities": ["efficiency"],
+  "determinism": "environment",
+  "resources": ["mission"],
+  "effects": ["session-log", "session-write"],
+  "input": "Recorded command events in a single local QA session",
+  "output": "Operation counts, errors, recorded duration and MCP reuse without arguments",
+  "example": "qa tool-usage"
+}
