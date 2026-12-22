@@ -1,5 +1,6 @@
 # Hipóteses
 
+- [Relevância e sequências de investigação](EXP-0064.md)
 - [Pedido simples e investigação com histórico](EXP-0063.md)
 - [Custo do catálogo, da orientação e do cache](EXP-0062.md)
 - [Recursos de investigação em dez entregas](EXP-0061.md)

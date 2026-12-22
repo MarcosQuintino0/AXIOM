@@ -1,5 +1,6 @@
 # Resultados
 
+- [Relevância e sequências de investigação](relevancia-descoberta.md)
 - [Pedido simples e investigação com histórico](pedido-simples.md)
 - [Custo do catálogo, da orientação e do cache](custo-investigacao.md)
 - [Recursos de investigação em dez entregas](recursos-investigacao.md)
