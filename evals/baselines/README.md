@@ -1,5 +1,6 @@
 # Referências
 
+- [Referência de engenharia do laboratório operacional](aceite-laboratorio.md)
 - [Calibração de atendimentos sucessivos](continuidade-laboratorio.md)
 - [Representação de listas em investigações](tabelas-investigacao.md)
 - [Leitura de trechos e de dois passos](contexto-verificavel.md)
