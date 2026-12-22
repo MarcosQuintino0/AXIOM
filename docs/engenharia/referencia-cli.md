@@ -33,7 +33,7 @@ Use uma [missão local autorizada](../laboratorio.md) com dados sintéticos e á
 | `qa bug F1 [dados.json]` | Prepara um chamado a partir de um achado confirmado. |
 | `qa close relato.json` | Fecha a investigação e gera o relatório. |
 | `qa compare [comparação.json]` | Compara versões ou consulta o histórico. |
-| `qa context [termos] [caracteres]` | Seleciona por relevância. Use qa context --batch termos.json para buscar literais nas fontes locais da missão. |
+| `qa context [termos] [caracteres]` | Seleciona por relevância. Para chaves literais nas fontes locais use qa context --batch termos.json ou qa context --batch --stdin para vários lotes na mesma missão. |
 | `qa cost` | Apresenta custos e uso registrados. |
 | `qa critic` | Aponta lacunas de investigação. |
 | `qa dashboard` | Obtém um retrato da sessão. |

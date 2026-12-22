@@ -23,6 +23,13 @@ interface Intent {
 
 const DEFECT = '(bugs?|defeitos?|falhas?|erros?|problemas?)'
 const CHANGE = '(merge|pr|pull request|diff|commits?|branch|alteracao|alteracoes|mudancas?)'
+// Require a direct search request. A plan "para procurar regressões" stays a plan.
+const SEARCH_VERB =
+  '(procur(a|e|ar|em)|busc(a|ar)|busqu(e|em)|encontr(a|e|ar|em)|ach(a|e|ar|em)|cac(a|e|ar|em)|identific(a|ar)|identifiqu(e|em))'
+const REGRESSION_SEARCH = new RegExp(
+  String.raw`^\s*((por favor|pode|quero que|tambem|depois)\s+)?${SEARCH_VERB}\s+` +
+    String.raw`(por\s+)?((as?|umas?)\s+)?(possive(l|is)\s+)?regress(ao|oes)\b`,
+)
 
 const INTENTS: readonly Intent[] = [
   {
@@ -55,6 +62,7 @@ const INTENTS: readonly Intent[] = [
     cues: [
       /\binvestig\w*/,
       /\breproduz\w*/,
+      REGRESSION_SEARCH,
       new RegExp(
         `\\b(procur(e|ar|em)|busc(a|ar)|busqu(e|em)|encontr(e|ar|em)|ache|achar|cac(a|e|ar)|analis(e|ar)|examin(e|ar)) (\\w+ ){0,2}${DEFECT}\\b`,
       ),
@@ -93,6 +101,8 @@ const INTENTS: readonly Intent[] = [
 ]
 
 const RUN: readonly RegExp[] = [/\b(execut\w*|rod(e|ar|em|ando)|dispar\w*)\b/]
+const DIRECT_RUN =
+  /^\s*((por favor|quero que|agora|tambem|depois|entao|em seguida|por fim)\s+)?((execut|rod|dispar)(e|em)|pode (execut|rod|dispar)ar)\b/
 const RESUME: readonly RegExp[] = [
   /\b(retom|prossig|reabr)\w* (\w+ ){0,2}(missao|investigacao|sessao|execucao|testes?)\b/,
   /\bcontinu(e|ar|em|ando) (\w+ ){0,2}(missao|investigacao|sessao|execucao|testes?)\b/,
@@ -146,7 +156,7 @@ function instructionText(request: string): string {
     .toLowerCase()
     .replace(/```[\s\S]*?(```|$)/g, ' ')
     .replace(/`[^`\n]*`/g, ' ')
-    .replace(/"[^"]*"|“[^”]*”|«[^»]*»/g, ' ')
+    .replace(/"[^"]*"|“[^”]*”|‘[^’]*’|«[^»]*»/g, ' ')
     .replace(/(^|\s)'[^'\n]*'/g, ' ')
     .replace(/\bn[aã]o (esque[cç]a|esquecer|deixe|deixar) de\b/g, ' ')
     .split(/\r?\n/)
@@ -154,13 +164,15 @@ function instructionText(request: string): string {
     .join('\n')
 }
 
-function scanClause(raw: string, scan: Scan): void {
-  const clause = plain(raw)
+function scanClause(clause: string, scan: Scan, regressionSearch: boolean): void {
+  // Search targets can span clauses ("planejados e executados"). Only a direct order can run.
+  const allowRunRequest = !regressionSearch || DIRECT_RUN.test(clause)
   for (const intent of INTENTS) {
+    if (!allowRunRequest && intent.skill === 'qa-regressao') continue
     if (polarity(clause, intent.cues) === 'yes') scan.skills.add(intent.skill)
   }
   const run = polarity(clause, RUN)
-  if (run === 'yes') scan.runAsked = true
+  if (run === 'yes' && allowRunRequest) scan.runAsked = true
   if (run === 'no') scan.runDenied = true
   if (ANALYSIS_ONLY.test(clause)) scan.analysisOnly = true
   if (polarity(clause, RESUME) === 'yes') scan.resume = true
@@ -196,6 +208,8 @@ export function routeRequest(request: string): RequestRoute {
     analysisOnly: false,
     resume: false,
   }
-  for (const clause of instructionText(request).split(CLAUSE)) scanClause(clause, scan)
+  const clauses = instructionText(request).split(CLAUSE).map(plain)
+  const regressionSearch = clauses.some((clause) => REGRESSION_SEARCH.test(clause))
+  for (const clause of clauses) scanClause(clause, scan, regressionSearch)
   return decide(scan)
 }

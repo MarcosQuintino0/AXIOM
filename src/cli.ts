@@ -78,9 +78,23 @@ export async function main(root: string, [requested, ...parameters]: string[]): 
   return runWorkspaceCommand(root, command, argument, detail)
 }
 
+const contextStreamArguments = ['context', '--batch', '--stdin']
+
+function requestsContextStream(args: string[]) {
+  return (
+    args.length === contextStreamArguments.length &&
+    contextStreamArguments.every((value, index) => args[index] === value)
+  )
+}
+
 /** Print a command result or report a failure through stderr and the process exit code. */
 export async function cli(root: string, args: string[]) {
   try {
+    if (requestsContextStream(args)) {
+      const { streamContext } = await import('./cli/context-stream.js')
+      if (!(await streamContext(root, process.stdin, process.stdout))) process.exitCode = 1
+      return
+    }
     const result = await main<unknown>(root, args)
     console.log(typeof result === 'string' ? result : JSON.stringify(result))
     if (typeof result === 'string' && /^\d+ problema\(s\):/.test(result)) process.exitCode = 1

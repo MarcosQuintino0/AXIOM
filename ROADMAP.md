@@ -6,6 +6,8 @@
 
 ## Agora
 
+O [piloto de consultas e investigação](evals/results/fluxo-investigacao.md) separa tempo de resposta, descoberta livre e custo de reavaliar regras. A consulta sequencial é opcional. O piloto não substitui o preparo da fase 3.4 nem autoriza promover os interpretadores experimentais.
+
 Na frente de [Investigation Intelligence](docs/investigation-intelligence.md), a [consulta de continuidade](evals/results/continuidade.md) e a [localização de chaves](evals/results/contexto-lote.md) são recursos sob demanda. A [comparação de dez entregas](evals/results/valor-acumulado.md) inclui a recuperação e reconferência em processos independentes. Ainda falta medir o trabalho ativo de manter notas e scripts e recuperar decisões antigas em tarefas equivalentes. Mantenha a seleção de caminhos independente. A restrição de supervisão abaixo continua valendo para o pacote completo.
 
 | Etapa | Entrega | Decisão |

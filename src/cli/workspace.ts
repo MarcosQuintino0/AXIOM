@@ -4,21 +4,10 @@ import { policy } from '../core/policy.js'
 import { withRun } from '../core/session/transaction.js'
 import { requireThat } from '../core/shared/assertions.js'
 import type { RunContext } from '../core/types.js'
-import { snapshot, watch } from '../modules/dashboard.js'
-import { dispatch } from '../modules/dispatch.js'
 import type { IntelligenceCommand } from '../modules/intelligence.js'
-import { close, verified } from '../modules/investigation.js'
-import { recall, remember } from '../modules/library.js'
-import { account, schedule } from '../modules/planning.js'
-import { release } from '../modules/release.js'
-import { exportKnowledge, handoff, review } from '../modules/review.js'
-import { evidenceSummary, pulse, team } from '../modules/team.js'
-import { witnesses } from '../modules/witnesses.js'
 import { analyzeImpact, collectContext, readSource } from './context.js'
 import { briefing, missionDetails, orientation } from './documentation.js'
-import { preflightCommand, replayCommand, runCommand } from './execution.js'
 import { readBody } from './input.js'
-import { planCommand } from './planning.js'
 
 type WorkspaceCommand = (
   context: RunContext,
@@ -35,10 +24,21 @@ const workspaceCommands: Readonly<Record<string, WorkspaceCommand>> = {
   read: readSource,
   context: collectContext,
   impact: analyzeImpact,
-  pulse,
-  digest: (context, id) => (id ? evidenceSummary(context, id) : witnesses(context)),
+  pulse: async (context) => {
+    const { pulse } = await import('../modules/team.js')
+    return pulse(context)
+  },
+  digest: async (context, id) => {
+    if (id) {
+      const { evidenceSummary } = await import('../modules/team.js')
+      return evidenceSummary(context, id)
+    }
+    const { witnesses } = await import('../modules/witnesses.js')
+    return witnesses(context)
+  },
   team: async (context, file) => {
     const { runExperiment } = await import('../tools/browser.js')
+    const { team } = await import('../modules/team.js')
     return team(context, readBody<Parameters<typeof team>[1]>(file), runExperiment)
   },
   explore: async (context, file) => {
@@ -58,12 +58,30 @@ const workspaceCommands: Readonly<Record<string, WorkspaceCommand>> = {
     const { cost } = await import('../modules/metrics.js')
     return cost(context)
   },
-  dashboard: snapshot,
-  watch: async ({ root }) => (await watch(root)).url,
-  remember: (context, file) => remember(context, readBody(file)),
-  recall,
-  usage: (context, file) => account(context, readBody(file)),
-  release: (context, file) => release(context, file ? readBody(file) : {}),
+  dashboard: async (context) => {
+    const { snapshot } = await import('../modules/dashboard.js')
+    return snapshot(context)
+  },
+  watch: async ({ root }) => {
+    const { watch } = await import('../modules/dashboard.js')
+    return (await watch(root)).url
+  },
+  remember: async (context, file) => {
+    const { remember } = await import('../modules/library.js')
+    return remember(context, readBody(file))
+  },
+  recall: async (context, query) => {
+    const { recall } = await import('../modules/library.js')
+    return recall(context, query)
+  },
+  usage: async (context, file) => {
+    const { account } = await import('../modules/planning.js')
+    return account(context, readBody(file))
+  },
+  release: async (context, file) => {
+    const { release } = await import('../modules/release.js')
+    return release(context, file ? readBody(file) : {})
+  },
   suite: async (context, file) => {
     const { suite } = await import('../modules/suite.js')
     return suite(context, file ? readBody(file) : {})
@@ -71,8 +89,14 @@ const workspaceCommands: Readonly<Record<string, WorkspaceCommand>> = {
   bug: lifecycleCommand('bug'),
   retest: lifecycleCommand('retest'),
   automate: lifecycleCommand('automate'),
-  plan: planCommand,
-  next: schedule,
+  plan: async (context, file) => {
+    const { planCommand } = await import('./planning.js')
+    return planCommand(context, file)
+  },
+  next: async (context) => {
+    const { schedule } = await import('../modules/planning.js')
+    return schedule(context)
+  },
   map: async (context, file) => {
     const { coverageMap } = await import('../modules/coverage.js')
     return coverageMap(context, readBody(file))
@@ -83,14 +107,33 @@ const workspaceCommands: Readonly<Record<string, WorkspaceCommand>> = {
   },
   dispatch: async (context, file) => {
     const { runExperiment } = await import('../tools/browser.js')
+    const { dispatch } = await import('../modules/dispatch.js')
     return dispatch(context, readBody(file), runExperiment)
   },
-  handoff: (context, id) => handoff(context, id ?? ''),
-  review: (context, file) => review(context, readBody(file)),
-  knowledge: (context, file) => exportKnowledge(context, readBody(file)),
-  preflight: preflightCommand,
-  run: runCommand,
-  replay: replayCommand,
+  handoff: async (context, id) => {
+    const { handoff } = await import('../modules/review.js')
+    return handoff(context, id ?? '')
+  },
+  review: async (context, file) => {
+    const { review } = await import('../modules/review.js')
+    return review(context, readBody(file))
+  },
+  knowledge: async (context, file) => {
+    const { exportKnowledge } = await import('../modules/review.js')
+    return exportKnowledge(context, readBody(file))
+  },
+  preflight: async (context, file) => {
+    const { preflightCommand } = await import('./execution.js')
+    return preflightCommand(context, file)
+  },
+  run: async (context, file) => {
+    const { runCommand } = await import('./execution.js')
+    return runCommand(context, file)
+  },
+  replay: async (context, id) => {
+    const { replayCommand } = await import('./execution.js')
+    return replayCommand(context, id)
+  },
   evidence: readEvidence,
   close: closeCommand,
 }
@@ -116,9 +159,10 @@ function lifecycleCommand(command: 'bug' | 'retest' | 'automate'): WorkspaceComm
   }
 }
 
-function readEvidence({ dir, state }: RunContext, id?: string, detail?: string) {
+async function readEvidence({ dir, state }: RunContext, id?: string, detail?: string) {
   const run = state.runs.find((record) => record.id === id)
   requireThat(run, 'ID desconhecido')
+  const { verified } = await import('../modules/investigation.js')
   if (detail === 'plan') return verified(dir, run, 'plan')
 
   const result = verified(dir, run, 'result')
@@ -127,8 +171,9 @@ function readEvidence({ dir, state }: RunContext, id?: string, detail?: string) 
   return result
 }
 
-function closeCommand(context: RunContext, file?: string) {
+async function closeCommand(context: RunContext, file?: string) {
   const { dir, state } = context
+  const { close } = await import('../modules/investigation.js')
   const report = close(context, readBody(file))
   const findings: readonly { id: string }[] = report.findings
   return {
@@ -145,13 +190,17 @@ export async function runWorkspaceCommand(
   root: string,
   command: string,
   argument?: string,
-  detail?: string,
+  detail?: string | Record<string, unknown>,
 ): Promise<unknown> {
   let closed: RunContext | undefined
   const result = await withRun(root, command, (context) => {
     if (command === 'close' && process.env.QA_PRODUCT_REGISTRY && context.mission.blind === false)
       closed = context
     const budget = policy(context.mission)
+    if (typeof detail === 'object') {
+      requireThat(command === 'context' && argument === '--batch', 'Invalid batch request')
+      return collectContext(context, argument, detail)
+    }
     const handler = Object.hasOwn(workspaceCommands, command)
       ? workspaceCommands[command]
       : undefined

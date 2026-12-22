@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- A [busca literal sequencial](docs/investigation-intelligence.md#vários-lotes-na-mesma-missão) recebe listas por linha em `qa context --batch --stdin`. Os módulos passam a carregar sob demanda e as leituras locais preservam a ordem com até oito fontes em paralelo. Impacto MINOR. A [entrada por produto](docs/produto.md) reconhece pedidos diretos de procurar regressões, sem conceder execução.
+
 - O [placar de valor da investigação](docs/engenharia/valor-investigacao.md) compara descoberta e dez entregas, incluindo custos técnicos, trabalho humano e perdas críticas. Comando interno de engenharia sem alteração da investigação padrão.
 
 - [Busca em lote](docs/investigation-intelligence.md) em `qa context --batch termos.json` retorna linhas numeradas e avisa quando a leitura é parcial. Capacidade opcional de impacto MINOR. O primeiro argumento exato `--batch` passa a ser reservado. Para pesquisar esse texto, inclua-o na lista de termos.

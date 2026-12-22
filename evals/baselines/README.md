@@ -1,5 +1,6 @@
 # Referências
 
+- [Consultas e investigação em missões e entregas](fluxo-investigacao.md)
 - [Descoberta e custo de dez entregas](valor-acumulado.md)
 - [Localização de regras e reuso](contexto-lote.md)
 - [Consulta depois de planejar](continuidade.md)
