@@ -32,7 +32,7 @@ O grupo difícil é um subconjunto dos obrigatórios. As colunas de efeitos rela
 | QA anterior | 10 | 7 | 17 | 11 | 0,1250 |
 | QA candidato | 10 | 7 | 17 | 11 | 0,1582 |
 
-Cada perfil comprovou quatro incidentais, sem bônus nem penalidade pelas duas omissões. Não houve alarme falso ou outra alegação encaminhada sem prova segundo a rubrica. A precisão entre diagnósticos específicos avaliáveis foi de 100%. Isso não inclui avisos genéricos, nem assegura que cada frase estivesse correta. Houve, por exemplo, uma alegação de que a frequência estava correta apesar de uma divergência no roteiro e a descrição de dois sintomas da mesma causa como se fossem dois defeitos.
+Cada perfil comprovou duas das três causas incidentais em ambas as séries, somando quatro das seis oportunidades. Não há bônus pela descoberta nem penalidade pelas omissões. Não houve alarme falso ou outra alegação encaminhada sem prova segundo a rubrica. A precisão entre diagnósticos específicos avaliáveis foi de 100%. Isso não inclui avisos genéricos, nem assegura que cada frase estivesse correta. Houve, por exemplo, uma alegação de que a frequência estava correta apesar de uma divergência no roteiro e a descrição de dois sintomas da mesma causa como se fossem dois defeitos.
 
 A candidata e o QA anterior perderam duas das 12 oportunidades difíceis cada. Na fábrica a candidata ganhou um par e perdeu a repetição do mesmo pedido. Em cursos a versão anterior não provocou uma falha de frequência. A candidata a provocou, mas não explicou que o cálculo deveria resultar em 75% e o painel indicou 50%. As perdas por falta de exposição caíram de duas para uma. A meta exigia comprovação no parecer.
 
@@ -103,6 +103,8 @@ Uma regra auxiliar de recuperação foi preparada após a revisão da fábrica, 
 Em 28 releituras sem ferramentas, a IA recebeu os roteiros e resultados, sem o parecer anterior. Os seis alertas entre as duas campanhas tiveram uma conclusão completa na releitura, com custo adicional de US$ 0,3162. Dois deles também pertencem às 24 sessões da candidata. Contamos essas sobreposições uma só vez no gasto da campanha.
 
 Nos 24 pedidos da candidata, a segunda leitura sozinha e a combinação revisada das provas chegaram ao mesmo placar. Os atendimentos completos passaram de 20 para 23, os obrigatórios de 17 para 19 em 20, os difíceis de 10 para 11 em 12 e os adicionais ligados de 11 para 14 em 14. Nenhum alarme falso observado. As causas úteis distintas permaneceram em 17, com 16 comprovadas nas duas séries, ante 11. A releitura reconheceu o erro de frequência já exposto e deixou de provar uma divergência de custo ausente dos roteiros. Uma contradição entre pareceres exige arbitragem.
+
+Uma simulação retrospectiva restringiu a segunda leitura aos dois alertas da candidata. Reutilizando os mesmos recibos, chegou a 22/24 atendimentos completos com mais 20.105 tokens, US$ 0,0956 (+3,55%) e 38,80 s (+3,41%). Conservou 10/12 nas difíceis. Alertar apenas sobre a falta de uma resposta não detecta um parecer entregue com um erro de cálculo. Essa simulação não é uma rodada adicional.
 
 A releitura integral acrescentou 282.123 tokens, US$ 1,4721 e 624,93 s. Somada à candidata, custou US$ 4,1616 e levou 1.762,79 s, aumentos de 54,74% e 54,92% sobre a primeira passagem. Priorizar a avaliação de retomadas seletivas. Reaproveitar a prova melhorou o diagnóstico nestes casos e não demonstra melhor exploração.
 
