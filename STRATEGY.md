@@ -1,6 +1,6 @@
 # Estratégia de investigação funcional
 
-[Visão](VISION.md) · [Prioridades](ROADMAP.md) · [Hipóteses](BACKLOG.md)
+[Visão](VISION.md) · [Objetivo permanente da investigação](docs/investigation-intelligence.md#objetivo-permanente) · [Prioridades](ROADMAP.md) · [Hipóteses](BACKLOG.md)
 
 ## Uma pergunta por rodada
 
