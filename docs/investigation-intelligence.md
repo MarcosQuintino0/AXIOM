@@ -24,6 +24,27 @@ Ajudar o QA a descobrir, explicar e reproduzir defeitos funcionais. Quando o mod
 | Preciso observar um efeito | [Exploração](exploracao.md), `run`, `replay` e [comparação entre versões](comparacao.md) dependem de autorização e de condições de teste equivalentes. |
 | Quero retomar uma investigação | [Continuidade](continuidade-investigacao.md) traz pistas após a escolha dos caminhos. Revalide a regra na entrega atual. |
 
+### Conferir o que ficou fora do trecho
+
+Se `qa context` indicar `"clipped":{"resumeLine":7}` em `manual.md`, use `qa read manual.md 7`. A linha indicada pode ter aparecido parcialmente. A pista também pode apontar para o início de uma janela ausente logo depois do trecho. Ela só ocupa espaço livre. Mesmo sem aviso, procure exceções antes e depois da regra. Cada leitura tem limite de 120 linhas e 12.000 caracteres.
+
+### Conferir o que mudou ao reabrir
+
+Imagine duas leituras de uma lista de compras na mesma execução. O passo 1 mostra os valores salvos e o passo 3 volta a consultar a lista após reabertura. Para localizar as alterações, use `qa evidence E1 delta:1:3`.
+
+```json
+{"id":"E1","from":1,"to":3,"changes":[{"path":["body",4,"total"],"before":120,"after":150}]}
+```
+
+O total da quinta posição passou de 120 para 150. Confira se é a mesma compra com `qa evidence E1 1` e `qa evidence E1 3`. Uma nova ordenação pode colocar outra compra nessa posição. Para concluir que há defeito, confira também a regra de preço e o controle.
+
+- Os números dos passos são positivos e distintos. A ordem na consulta define o sentido. A comparação cobre somente `value` de cada observação verificada. Para confrontar versões, consulte [compare](comparacao.md).
+- Cada elemento de `path` é uma chave ou índice numérico a partir de zero. Se faltar `before`, o campo surgiu. Se faltar `after`, desapareceu. Um valor `null` está presente. O caminho vazio indica o valor inteiro.
+- A ferramenta pode mostrar um objeto inteiro por mudança na ordem das chaves ou ao atingir 100 níveis. Acima de 200 diferenças, devolve os dois valores inteiros. O retorno pode ser grande.
+- Uma lista vazia indica que os valores lidos coincidiram. Uma cobrança indevida que já estava presente no primeiro passo exige conferir o original. Para descoberta aberta, leia a evidência e investigue também o que não mudou.
+
+[Medição, controles e limites](../evals/results/contexto-verificavel.md)
+
 ### Busca literal em lote
 
 Crie `termos.json` na área de QA. Declare os caminhos autorizados em `documents` e `sources` da missão.

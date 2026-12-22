@@ -41,7 +41,7 @@ Use uma [missão local autorizada](../laboratorio.md) com dados sintéticos e á
 | `qa digest [E1]` | Resume evidências de uma execução ou da sessão. |
 | `qa dispatch lote.json` | Coordena um lote de experimentos. |
 | `qa evaluate avaliação.json` | Compara os pares adjudicados de uma proposta. |
-| `qa evidence E1 [plan ou passo]` | Lê o plano, o resultado ou uma observação numerada. |
+| `qa evidence E1 [plan, passo ou delta:1:3]` | Lê o plano, resultado ou passo, ou compara valores de dois passos da mesma execução. |
 | `qa explore campanha.json` | Explora cenários declarados dentro da cota. |
 | `qa graph [consulta.json]` | Representa relações observadas nas fontes. |
 | `qa handoff F1` | Prepara a passagem para revisão independente. |

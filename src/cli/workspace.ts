@@ -166,6 +166,10 @@ async function readEvidence({ dir, state }: RunContext, id?: string, detail?: st
   if (detail === 'plan') return verified(dir, run, 'plan')
 
   const result = verified(dir, run, 'result')
+  if (detail === 'delta' || detail?.startsWith('delta:')) {
+    const { evidenceDelta } = await import('../core/evidence-delta.js')
+    return evidenceDelta(run.id, result.observations, detail)
+  }
   if (detail && /^\d+$/.test(detail))
     return result.observations?.find((observation) => observation.step === Number(detail)) ?? null
   return result
