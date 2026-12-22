@@ -1,5 +1,6 @@
 # Hipóteses
 
+- [Custo do catálogo, da orientação e do cache](EXP-0062.md)
 - [Recursos de investigação em dez entregas](EXP-0061.md)
 - [Uso de ferramentas na investigação](EXP-0060.md)
 - [Canais de investigação e custo da sessão](EXP-0059.md)
