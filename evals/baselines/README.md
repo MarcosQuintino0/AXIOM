@@ -1,5 +1,6 @@
 # Referências
 
+- [Representação de listas em investigações](tabelas-investigacao.md)
 - [Leitura de trechos e de dois passos](contexto-verificavel.md)
 - [Consultas e investigação em missões e entregas](fluxo-investigacao.md)
 - [Descoberta e custo de dez entregas](valor-acumulado.md)
