@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- [Comparação entre passos](docs/investigation-intelligence.md) em `qa evidence E1 delta:1:3` localiza diferenças de valores na mesma execução. A consulta por relevância pode indicar a linha de continuação quando sobra espaço. Impacto MINOR. O terceiro argumento `delta` e o prefixo `delta:` ficam reservados.
+
 - A [busca literal sequencial](docs/investigation-intelligence.md#vários-lotes-na-mesma-missão) recebe listas por linha em `qa context --batch --stdin`. Os módulos passam a carregar sob demanda e as leituras locais preservam a ordem com até oito fontes em paralelo. Impacto MINOR. A [entrada por produto](docs/produto.md) reconhece pedidos diretos de procurar regressões, sem conceder execução.
 
 - O [placar de valor da investigação](docs/engenharia/valor-investigacao.md) compara descoberta e dez entregas, incluindo custos técnicos, trabalho humano e perdas críticas. Comando interno de engenharia sem alteração da investigação padrão.

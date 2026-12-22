@@ -244,6 +244,46 @@ function fitContext(context: ContextEvidence, limit: number): Partial<ContextEvi
   return compact
 }
 
+type RankedWindow = Awaited<ReturnType<typeof sourceEvidence>>['excerpts'][number]
+
+function windowKey(source: string, line: number) {
+  return line + ':' + source
+}
+
+function missingLine(excerpt: SourceExcerpt, original: RankedWindow, retained: Set<string>) {
+  const { source, startLine, endLine } = excerpt
+  if (excerpt.text !== original.text) {
+    const first = original.text.split('\n')[0] ?? ''
+    return excerpt.text !== first || original.clipped?.resumeLine === startLine
+      ? startLine
+      : startLine + 1
+  }
+  if (original.clipped) return original.clipped.resumeLine
+  if (original.continues && !retained.has(windowKey(source, endLine + 1))) return endLine + 1
+  return undefined
+}
+
+// Spend only spare characters on hints. An annotation must never displace evidence or provenance.
+function annotateCuts(context: Partial<ContextEvidence>, windows: RankedWindow[], limit: number) {
+  const rows = context.excerpts
+  if (!rows?.length) return context
+  const lookup = new Map(windows.map((item) => [windowKey(item.source, item.startLine), item]))
+  const retained = new Set(rows.map((item) => windowKey(item.source, item.startLine)))
+  let remaining = limit - JSON.stringify(context).length
+  for (const row of rows) {
+    const original = lookup.get(windowKey(row.source, row.startLine))
+    if (!original) continue
+    const line = missingLine(row, original, retained)
+    if (line === undefined) continue
+    const clipped = { resumeLine: line }
+    const extra = JSON.stringify({ clipped }).length - 1
+    if (extra > remaining) continue
+    row.clipped = clipped
+    remaining -= extra
+  }
+  return context
+}
+
 type ScopedMission = MissionSources & { mode: MissionMode }
 
 function validateMission(mission: MissionSources | undefined): asserts mission is ScopedMission {
@@ -331,11 +371,11 @@ export async function buildContext({
 
   const provenance: ContextProvenance = { files, repositories, cache: cacheInfo }
   if (ticketOrigin) provenance.ticket = ticketOrigin
-  return fitContext(
+  const fitted = fitContext(
     {
       mode: mission.mode,
       ...(ticket ? { ticket } : {}),
-      excerpts: excerpts.map(({ score: _score, ...excerpt }) => excerpt),
+      excerpts: excerpts.map(({ score: _score, clipped: _cut, continues: _more, ...row }) => row),
       changes,
       testLinks,
       risks: changesRisks(changes, testLinks),
@@ -344,4 +384,5 @@ export async function buildContext({
     },
     limit,
   )
+  return annotateCuts(fitted, excerpts, limit)
 }

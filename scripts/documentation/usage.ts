@@ -74,6 +74,9 @@ export const usage: Readonly<Record<string, readonly [string, string]>> = {
   preflight: ['experimento.json', 'Confere o plano e estima o saldo sem reservar uma execução.'],
   run: ['experimento.json', 'Reserva e executa os passos do experimento.'],
   replay: ['E1', 'Repete um plano registrado.'],
-  evidence: ['E1 [plan ou passo]', 'Lê o plano, o resultado ou uma observação numerada.'],
+  evidence: [
+    'E1 [plan, passo ou delta:1:3]',
+    'Lê o plano, resultado ou passo, ou compara valores de dois passos da mesma execução.',
+  ],
   close: ['relato.json', 'Fecha a investigação e gera o relatório.'],
 }

@@ -1,5 +1,7 @@
 # Hipóteses
 
+- [Diferenças entre dois passos](EXP-0055.md)
+- [Continuação de trechos](EXP-0051.md)
 - [Referências por roteiro](EXP-0050.md)
 - [Regressão de estado em dez versões](EXP-0049.md)
 - [Entrega de evidência vinculada ao roteiro](EXP-0048.md)

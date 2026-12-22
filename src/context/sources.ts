@@ -20,6 +20,8 @@ export interface SourceExcerpt {
   startLine: number
   endLine: number
   text: string
+  /** Present only when text was cut; the 1-based source line from which to resume reading. */
+  clipped?: { resumeLine: number }
 }
 
 export interface SourceCacheStats {
@@ -211,7 +213,7 @@ function declaredCandidates(
   return [...candidates].slice(0, maxSources)
 }
 
-type RankedExcerpt = SourceExcerpt & { score: number }
+type RankedExcerpt = SourceExcerpt & { score: number; continues: boolean }
 interface DocumentTokens {
   source: string
   kind: SourceKind
@@ -224,7 +226,7 @@ function rankedWindows(
   terms: ReadonlySet<string>,
 ) {
   const pathScore = words(source).filter((term) => terms.has(term)).length * 2
-  const windows = []
+  const windows: RankedExcerpt[] = []
   for (let offset = 0; offset < lines.length; offset += linesPerWindow) {
     const slice = lines.slice(offset, offset + linesPerWindow)
     if (!slice.some((line) => line.trim())) continue
@@ -235,6 +237,7 @@ function rankedWindows(
         .filter((term) => terms.has(term)),
     )
     const score = matches.size * 4 + pathScore + (kind === 'document' ? 1 : 0)
+    const cut = slice.findIndex((line) => line.length > maxExcerptLine)
     if (offset === 0 || matches.size)
       windows.push({
         source,
@@ -243,6 +246,8 @@ function rankedWindows(
         endLine: offset + slice.length,
         text: slice.map((line) => line.slice(0, maxExcerptLine)).join('\n'),
         score,
+        continues: offset + slice.length < lines.length,
+        ...(cut < 0 ? {} : { clipped: { resumeLine: offset + cut + 1 } }),
       })
   }
   windows.sort((left, right) => right.score - left.score)

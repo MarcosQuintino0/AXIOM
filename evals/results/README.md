@@ -1,5 +1,6 @@
 # Resultados
 
+- [Trechos e comparação entre passos](contexto-verificavel.md)
 - [Consultas, investigação livre e memória de regras](fluxo-investigacao.md)
 - [Descoberta, memória persistente e custo por entrega](valor-acumulado.md)
 - [Consulta literal, diagnóstico e entregas sucessivas](contexto-lote.md)
