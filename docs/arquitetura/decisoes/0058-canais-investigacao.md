@@ -1,6 +1,6 @@
 # 0058 · Canais de investigação
 
-Estado · Aceita · 22/12/2026
+Estado · Aceita · 2026-12-22
 
 ## Contexto
 
