@@ -103,7 +103,7 @@ export function redact(value: string) {
       )
       .replace(/\b[a-z][\w+.-]*:\/\/[^\s/"'<>]*:[^\s/"'<>]*@/gi, '[REDACTED]@')
       .replace(
-        /((?:[\w.-]*?(?:password|passwd|pwd|secret|token|api[-_. ]?key|authorization|cookie)[\w.-]*|private[-_. ]?key)["']?\s*[:=]\s*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s,;"'&}]+)/gi,
+        /((?:[\w.-]*?(?:password|passwd|pwd|secret|token|api[-_. ]?key|authorization|cookie)[\w.-]*|private[-_. ]?key)["']?\s*[:=]\s*)(?:"(?:[^"\\\r\n]|\\[^\r\n])*"?|'(?:[^'\\\r\n]|\\[^\r\n])*'?|[^\s,;"'&}]+)/gi,
         '$1[REDACTED]',
       )
       // Remove unsafe control characters from evidence.

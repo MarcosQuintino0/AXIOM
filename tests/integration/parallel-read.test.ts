@@ -29,6 +29,62 @@ function mission(t: TestContext) {
   for (const n of ['manual.md', 'valor.js', 'valor.test.js']) writeFileSync(join(root, n), n)
   return root
 }
+test('a normalized batch path opens in read and protects escaped quotes', async (t) => {
+  const root = mission(t)
+  const file = join(root, 'mission.json')
+  mkdirSync(join(root, 'docs'))
+  writeFileSync(file, JSON.stringify({ ...read<object>(file), documents: ['docs\\config.json'] }))
+  writeFileSync(
+    join(root, 'docs/config.json'),
+    'field\n{"password":"a\\"suffix"}\nsecret = \'a\\\'suffix\'',
+  )
+  writeFileSync(join(root, 'list.json'), JSON.stringify({ terms: ['field'] }))
+  const batch = await main<{ files: { path: string }[] }>(root, ['context', '--batch', 'list.json'])
+  const path = batch.files[0]?.path
+  assert.equal(path, 'docs/config.json')
+  assert.equal(
+    await main(root, ['read', path, '1']),
+    '1 field\n2 {"password":[REDACTED]}\n3 secret = [REDACTED]',
+  )
+})
+
+test('one literal batch reads only declared files and bypasses ticket and cache', async (t) => {
+  const root = mission(t)
+  writeFileSync(join(root, 'other.md'), 'manual')
+  writeFileSync(join(root, 'terms.json'), JSON.stringify({ terms: ['manual', 'valor', 'absent'] }))
+  const previous = process.env.QA_ZOHO_CONFIG
+  process.env.QA_ZOHO_CONFIG = join(root, 'missing.json')
+  t.after(() => {
+    if (previous === undefined) delete process.env.QA_ZOHO_CONFIG
+    else process.env.QA_ZOHO_CONFIG = previous
+  })
+  assert.deepEqual(await main(root, ['context', '--batch', 'terms.json']), {
+    complete: true,
+    gaps: [],
+    files: [
+      { path: 'manual.md', kind: 'document', hits: [{ line: 1, text: 'manual.md' }] },
+      { path: 'valor.js', kind: 'source', hits: [{ line: 1, text: 'valor.js' }] },
+      { path: 'valor.test.js', kind: 'test', hits: [{ line: 1, text: 'valor.test.js' }] },
+    ],
+  })
+  assert.equal(read<RunState>(join(root, '.qa/state.json')).contextCalls, 1)
+  assert.ok(!readdirSync(join(root, '.qa')).includes('cache'))
+})
+
+test('bad input never falls back to ranked search or quotes JSON fragments', async (t) => {
+  const root = mission(t)
+  const batch = ['context', '--batch']
+  for (const path of ['', '../file.json', '.QA/state.json', 'manual.md']) {
+    await assert.rejects(main(root, [...batch, path]), /Expected a local batch JSON file/)
+  }
+  for (const text of ['private fragment', ' '.repeat(16 * 1024) + '{}']) {
+    writeFileSync(join(root, 'bad.json'), text)
+    await assert.rejects(main(root, [...batch, 'bad.json']), { message: 'Cannot read batch JSON' })
+  }
+  await assert.rejects(main(root, [...batch, 'mission.json']), /invalid-source-batch/)
+  assert.ok(Object.hasOwn(await main<object>(root, ['context', 'manual', '1000']), 'excerpts'))
+})
+
 test('concurrent reads preserve documents and log each command individually', async (t) => {
   const root = mission(t)
   const names = ['manual.md', 'valor.js', 'valor.test.js']

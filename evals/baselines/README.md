@@ -1,5 +1,6 @@
 # Referências
 
+- [Localização de regras e reuso](contexto-lote.md)
 - [Consulta depois de planejar](continuidade.md)
 - [Triagem complementar de divergências entre versões](triagem-entre-versoes.md)
 - [Recombinação de trajetórias de uso](recombinacao-de-trajetorias.md)

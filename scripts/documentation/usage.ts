@@ -34,7 +34,10 @@ export const usage: Readonly<Record<string, readonly [string, string]>> = {
   brief: ['', 'Reúne habilidade, missão, protocolo e ações.'],
   status: ['', 'Consulta o estado da sessão.'],
   read: ['arquivo [linha]', 'Lê uma fonte declarada na missão.'],
-  context: ['[termos] [caracteres]', 'Seleciona contexto dentro do limite de caracteres.'],
+  context: [
+    '[termos] [caracteres]',
+    'Seleciona por relevância. Use qa context --batch termos.json para buscar literais nas fontes locais da missão.',
+  ],
   impact: ['[termos]', 'Analisa alterações e riscos funcionais.'],
   pulse: ['', 'Resume as atribuições e observações da equipe.'],
   digest: ['[E1]', 'Resume evidências de uma execução ou da sessão.'],

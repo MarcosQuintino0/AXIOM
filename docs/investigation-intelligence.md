@@ -1,0 +1,67 @@
+# Investigation Intelligence
+
+[Visão](../VISION.md) · [Estratégia](../STRATEGY.md) · [Medição da consulta](../evals/results/contexto-lote.md)
+
+## Objetivo da área
+
+Ajudar o QA a descobrir, explicar e reproduzir defeitos funcionais. Quando o modelo com um bom pedido profissional encontra os mesmos defeitos, a ferramenta precisa diminuir o trabalho de preparar, executar ou revisar as investigações. O resultado deve continuar verificável na entrega seguinte.
+
+| Quem atua | Exemplo ao investigar o cancelamento de uma compra |
+| --- | --- |
+| Profissional e IA | Definem o resultado esperado e escolhem cancelar antes e depois da cobrança. |
+| Investigation Intelligence | Localiza a regra, executa os caminhos permitidos, confere o saldo após reabrir e registra o desvio com o controle. |
+| Conhecimento e evidências compartilhados | Conservam a origem da regra e o roteiro. Em outra versão, conferem produto, autorização e validade após o novo plano. |
+| Revisão e automação | Um revisor reproduz a divergência. O caso confirmado pode motivar uma regressão em outra etapa. |
+
+## Como escolher a ferramenta
+
+| Necessidade | Recurso e limite |
+| --- | --- |
+| Ainda não sei o nome da regra | `qa context "saldo após cancelar" 5000` ordena trechos por relevância. Uma regra pode ter ficado fora dos primeiros resultados. |
+| Conheço várias chaves exatas | `qa context --batch termos.json` localiza as linhas. Se já houver um filtro simples confiável para essas fontes, confira o custo antes de trocá-lo. |
+| Preciso das exceções da regra | `qa read manual.md 20` abre a partir da linha 20. Inclua as linhas anteriores ao resultado na leitura. |
+| Preciso relacionar mudanças e consumidores | [Grafo, previsão e diagnóstico](inteligencia.md) e `impact` ajudam a selecionar o que conferir. |
+| Preciso observar um efeito | [Exploração](exploracao.md), `run`, `replay` e [comparação entre versões](comparacao.md) dependem de autorização e de condições de teste equivalentes. |
+| Quero retomar uma investigação | [Continuidade](continuidade-investigacao.md) traz pistas após a escolha dos caminhos. Revalide a regra na entrega atual. |
+
+### Busca literal em lote
+
+Crie `termos.json` na área de QA. Declare os caminhos autorizados em `documents` e `sources` da missão.
+
+```json
+{"terms":["prazoEstorno","saldoDisponivel"]}
+```
+
+```sh
+qa context --batch termos.json
+```
+
+```json
+{
+  "complete": false,
+  "files": [
+    {"path":"manual.md","kind":"document","hits":[{"line":24,"text":"prazoEstorno = 5 dias úteis"}]}
+  ],
+  "gaps": ["source-unavailable"]
+}
+```
+
+Nesse exemplo, há uma regra para investigar. Uma fonte ficou indisponível. Recupere a fonte autorizada ou registre a dúvida sobre `saldoDisponivel`. Mesmo com `complete` verdadeiro, a ausência só vale para o texto exato nas fontes consultadas. Uma regra pode ter outro nome ou estar fora da missão. Sempre confira condições, versão e comportamento observado.
+
+- Arquivo JSON local de até 16 KiB com apenas `terms`. De 1 a 16 textos distintos de até 100 unidades UTF-16 cada, sem espaços nas pontas, controles ou conteúdo detectado como sensível. A busca diferencia maiúsculas e procura partes de uma linha, sem expressões regulares.
+- Primeiro `documents`, depois `sources`, na ordem declarada. Contam os primeiros 80 caminhos válidos distintos, inclusive arquivos indisponíveis. Cada arquivo UTF-8 pode ter até 256 KiB. A classificação pode ser `document`, `source` ou `test`. A numeração começa em 1.
+- Até 200 linhas de até 360 unidades UTF-16 cada e 24 mil unidades no JSON. Para `hit-limit` ou `response-limit`, reduza os termos. Para `line-too-long`, confira o trecho autorizado. Linhas alteradas pela proteção são omitidas. Um marcador de proteção também sinaliza `source-redacted`. Se a numeração mudar, o arquivo inteiro fica de fora com `source-lines-changed`.
+- Para `source-limit`, reveja o conjunto de fontes autorizadas. Para `no-sources`, `source-path-invalid` ou `source-unavailable`, confira declarações e disponibilidade. A CLI rejeita listas inválidas na entrada da missão. O módulo também sinaliza `source-list-invalid` se chamado diretamente. Consulte a [decisão 0053](arquitetura/decisoes/0053-consulta-literal.md).
+
+## Metas e próximos testes
+
+1. Compare ao mesmo modelo com um pedido profissional e ao melhor controle completo com notas ou scripts. Preserve cada achado crítico e procure qualquer perda de defeito distinto ou aumento de falsos positivos. Separe exploração livre de diagnóstico com caminhos fixados. Para generalizar, aplique os [critérios de excelência](criterios-excelencia.md).
+2. Para a meta extraordinária deste ciclo, exija pelo menos 80% de redução em **cada** indicador de tempo total, tokens e custo estimado frente ao controle completo mais competitivo, preservando os achados. Relate separadamente consultas, volume e tempo por etapa. Evite médias entre unidades diferentes.
+3. Para medir o valor acumulado, proponha cinco entregas sucessivas com versões identificadas. Compare primeira missão e total, incluindo cadastro, atualização das notas, provisionamento, revisão e nova execução. Teste como hipótese uma redução de 20% do trabalho humano acumulado sem perda de qualidade.
+4. Na trilha humana, distribua casos equivalentes inéditos entre profissionais com e sem a ferramenta. Alterne a ordem sem repetir a resposta para a mesma pessoa. Cronometre trabalho ativo e espera. Registre experiência prévia e revisão independente por causa. A medição humana continua pendente.
+
+## Reuso e retirada
+
+Na referência `4b55a2b`, os contratos de capacidades declaram dez consumidores para `product-map`, seis para `knowledge:local`, cinco para `impact` e dois para `context`. O protocolo da investigação também cita ferramentas de leitura e análise associadas a outras skills. Automação compartilha conhecimento. A regressão possui interface de pacote mesmo sem menção direta nos contratos de skills.
+
+Esses vínculos mostram dependências potenciais. Para propor uma retirada, verifique contratos, chamadas internas, API pública, exemplos, uso observado e substituição compatível. Nenhuma ferramenta foi retirada nesta rodada.

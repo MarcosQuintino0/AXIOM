@@ -1,5 +1,7 @@
 # Inteligência da missão
 
+Para procurar identificadores já conhecidos nos documentos e no código da missão, consulte a [busca literal em lote](investigation-intelligence.md).
+
 Use o grafo para localizar evidências, a previsão para ordenar testes de regressão e o diagnóstico para decidir quais mudanças comparar ao investigar uma divergência.
 
 ~~~powershell

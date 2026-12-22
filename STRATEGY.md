@@ -12,6 +12,8 @@
 
 ## Ordem das decisões
 
+No [Investigation Intelligence](docs/investigation-intelligence.md), separe localização de fontes, escolha de caminhos, diagnóstico e reprodução. Compare o uso da ferramenta ao mesmo modelo com pedido profissional, inclusive com notas e scripts simples quando viáveis. Meça a atuação de profissionais humanos em uma trilha própria. Mantenha separados o custo da primeira missão e o acumulado de uma sequência.
+
 | Pergunta | Regra |
 | --- | --- |
 | A comparação é válida? | Isolamento, permissões, equivalência e coleta íntegra vêm primeiro. Uma campanha inválida não demonstra empate. |
