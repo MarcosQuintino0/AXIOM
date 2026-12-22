@@ -1,5 +1,6 @@
 # Hipóteses
 
+- [Leitura conjunta de fontes curtas](EXP-0065.md)
 - [Relevância e sequências de investigação](EXP-0064.md)
 - [Pedido simples e investigação com histórico](EXP-0063.md)
 - [Custo do catálogo, da orientação e do cache](EXP-0062.md)
