@@ -1,5 +1,6 @@
 # Referências
 
+- [Cinco prioridades da investigação](cinco-prioridades.md)
 - [Leitura conjunta de fontes curtas](leitura-conjunta.md)
 - [Relevância e sequências de investigação](relevancia-descoberta.md)
 - [Pedido simples e investigação com histórico](pedido-simples.md)
