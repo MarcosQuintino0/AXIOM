@@ -55,9 +55,11 @@ Nesse exemplo, há uma regra para investigar. Uma fonte ficou indisponível. Rec
 
 ## Metas e próximos testes
 
+O [placar de dez entregas](engenharia/valor-investigacao.md) acompanha o progresso em doze metas. Exige pelo menos onze e preserva as exigências de qualidade. A [rodada de descoberta e memória](../evals/results/valor-acumulado.md) registra as comparações e os limites dessa avaliação.
+
 1. Compare ao mesmo modelo com um pedido profissional e ao melhor controle completo com notas ou scripts. Preserve cada achado crítico e procure qualquer perda de defeito distinto ou aumento de falsos positivos. Separe exploração livre de diagnóstico com caminhos fixados. Para generalizar, aplique os [critérios de excelência](criterios-excelencia.md).
-2. Para a meta extraordinária deste ciclo, exija pelo menos 80% de redução em **cada** indicador de tempo total, tokens e custo estimado frente ao controle completo mais competitivo, preservando os achados. Relate separadamente consultas, volume e tempo por etapa. Evite médias entre unidades diferentes.
-3. Para medir o valor acumulado, proponha cinco entregas sucessivas com versões identificadas. Compare primeira missão e total, incluindo cadastro, atualização das notas, provisionamento, revisão e nova execução. Teste como hipótese uma redução de 20% do trabalho humano acumulado sem perda de qualidade.
+2. A meta extraordinária do [estudo de consulta](../evals/results/contexto-lote.md) exige pelo menos 80% de redução em **cada** indicador de tempo total, tokens e custo estimado frente ao controle completo mais competitivo, preservando os achados. Relate separadamente consultas, volume e tempo por etapa. Evite médias entre unidades diferentes.
+3. Para o placar de valor acumulado, use dez entregas sucessivas com versões identificadas e confira o equilíbrio até a quinta. Compare primeira missão, segunda e total, incluindo cadastro, atualização das notas, provisionamento, revisão e nova execução. Teste como hipótese uma redução de 20% do trabalho humano acumulado sem perda de qualidade.
 4. Na trilha humana, distribua casos equivalentes inéditos entre profissionais com e sem a ferramenta. Alterne a ordem sem repetir a resposta para a mesma pessoa. Cronometre trabalho ativo e espera. Registre experiência prévia e revisão independente por causa. A medição humana continua pendente.
 
 ## Reuso e retirada

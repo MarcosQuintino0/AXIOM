@@ -1,5 +1,6 @@
 # Resultados
 
+- [Descoberta, memória persistente e custo por entrega](valor-acumulado.md)
 - [Consulta literal, diagnóstico e entregas sucessivas](contexto-lote.md)
 - [Continuidade, escolha e leitura de caminhos](continuidade.md)
 - [Triagem complementar de divergências entre versões, alcance cego e empate mecânico](triagem-entre-versoes.md)

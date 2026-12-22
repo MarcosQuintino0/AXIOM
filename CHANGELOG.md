@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- O [placar de valor da investigação](docs/engenharia/valor-investigacao.md) compara descoberta e dez entregas, incluindo custos técnicos, trabalho humano e perdas críticas. Comando interno de engenharia sem alteração da investigação padrão.
+
 - [Busca em lote](docs/investigation-intelligence.md) em `qa context --batch termos.json` retorna linhas numeradas e avisa quando a leitura é parcial. Capacidade opcional de impacto MINOR. O primeiro argumento exato `--batch` passa a ser reservado. Para pesquisar esse texto, inclua-o na lista de termos.
 
 - A [consulta de continuidade](docs/continuidade-investigacao.md) relaciona pistas autorizadas aos caminhos de um plano existente. O comando local separa referências para conferência de chaves que exigem nova investigação. A abertura padrão permanece igual.

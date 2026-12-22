@@ -51,6 +51,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0046 · Conferência de eventos](0046-eventos.md) | Como conferir chamadas sem duplicar custos? |
 | [0048 · Contexto](0048-contexto.md) | Como separar elegibilidade, entrega e despacho em engenharia? |
 | [0049 · Órbita](0049-orbita.md) | Como distinguir metas propostas de resultados de laboratório? |
+| [0054 · Valor da investigação](0054-valor-investigacao.md) | Como medir dez entregas sem compensar perdas de qualidade com economia? |
 | [0053 · Consulta literal](0053-consulta-literal.md) | Quando uma busca permite concluir ausência de uma chave? |
 | [0052 · Consulta após o plano](0052-continuidade.md) | Quando uma experiência anterior deve ser reconferida? |
 | [0051 · Recepção](0051-recepcao.md) | Como distinguir solicitação, entrega e aplicação em um fluxo? |
