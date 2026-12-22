@@ -460,6 +460,12 @@ Use os [padrões de automação](automacao-padroes.md) para revisar o código e 
 
 Use `qa automation doctor contraste.json` para conferir um controle correto e uma regressão conhecida. A comparação central deve falhar pelo efeito indicado. Use `qa automation forensics tentativas.json` para localizar a primeira divergência observável. Falta de evidência deixa o diagnóstico inconclusivo. Os comandos dependem de rastros correlacionados. Um resumo JUnit, sozinho, não demonstra que a asserção foi executada.
 
+No checkout de desenvolvimento, há um ensaio de sensibilidade da própria ferramenta em `tests/unit/automation-sensitivity.test.ts`. Ele usa sequências sintéticas com erros deliberados e não concede crédito de promoção.
+
+```sh
+node --import tsx --test tests/unit/automation-sensitivity.test.ts
+```
+
 ### Fixar cada entrega antes da execução
 
 Antes de executar, prepare um arquivo JSON por lado com a identidade que o
@@ -731,6 +737,70 @@ O plano confere a lista de critérios e as tentativas. A revisão independente c
 Para catálogos externos normalizados sem plano de contraste, omitir `review` verifica apenas o retrato importado. Esse modo pressupõe uma origem confiável e não detecta edições posteriores dos rastros. Proteja o escopo prévio, a revisão e as versões do executor separadamente. A conferência local não autentica quem editou os arquivos.
 
 Os arquivos de `decide`, `document` e `gate` são JSON relativos à raiz de QA. Entrada inválida gera erro. Para uma decisão de entrega, exija também `passed === true`. Não use só o código de saída. A ausência de um critério de alto risco do catálogo impede aprovação automática. Verificações manuais exigem revisão própria. Um mapa com uma regra falhando pode demonstrar a eficácia do teste, mas a entrega afetada permanece reprovada. O gate não certifica a autenticidade da evidência nem o conjunto de métricas de excelência.
+
+### Parecer de promoção em observação
+
+Depois do gate, peça um parecer sobre a suíte gerada. Use `api gate` para escopo com escrita de API e `gate` para escopo só de leitura. O parecer não confere se o gate rodou nem se passou. `ready` não substitui essa aprovação.
+
+```powershell
+qa automation promotion catalogo.json escopo.json --plan plano-original.json --cleanup limpeza.json
+```
+
+`--plan`, `--cleanup` e as origens `alias=pasta` são opcionais na chamada. A falta deles pode impedir `ready`. Se o arquivo indicado em `--plan` ou `--cleanup` não existe, a suíte fica retida, mesmo só com leituras. O comando está em observação ([ADR 0061](arquitetura/decisoes/0061-promocao-observada.md)). Ele não substitui nem altera `gate`, `api gate` ou catálogos normalizados. O código de saída não muda com a decisão. Leia o campo `decision`.
+
+No plano original, cada item de `planned` aceita o campo opcional `proof`. Fixe `proof` e [`dataMode`](automacao-api.md#decidir-sobre-a-prova) antes de gerar.
+
+```json
+{ "id": "devolucao", "revision": "4", "layer": "backend", "runs": ["[\"R1\",0,0]"], "dataMode": "write", "proof": "persistence" }
+```
+
+Os valores são `response`, `persistence`, `screen`, `sequence`, `repetition`, `concurrency` e `manual`. O tipo observado vem do contraste revisado (resposta, releitura ou tela). A declaração e o `dataMode` não comprovam o tipo. `sequence`, `repetition`, `concurrency` e `manual` vão a revisão. Planos sem `proof` continuam válidos nos gates e o parecer os envia a revisão. Uma versão anterior da CLI recusa o campo novo.
+
+| Campo da saída | Conteúdo |
+| --- | --- |
+| `schemaVersion`, `mode` | Versão do formato e `observation`. |
+| `decision` | `ready`, `review` ou `hold`. |
+| `humanAcceptance` | Sempre `not-recorded`. O parecer não afirma aceite humano. |
+| `delivery`, `planHash` | Entrega avaliada e hash para comparar o plano com a cópia preservada. |
+| `product` | `status` (`passed`, `failed` ou `incomplete`) e `results`, separados da decisão sobre a suíte. |
+| `coveragePlan`, `cleanup`, `inventory` | Conferência do plano, da limpeza e do inventário. |
+| `criteria` | `id`, `layer`, `binding`, `status`, `proof.planned`, `proof.observed` e `reasons`. |
+| `reasons` | `code`, `ids`, `owner`, `action` e `detail`. |
+
+`ready` exige plano anterior completo, controle fixado, revisão atual, resultado aprovado, inventário completo, tipo de prova confirmado e limpeza vinculada para toda escrita de API, inclusive a que só ocorre no preparo. Trate cada motivo com o responsável indicado em `owner`: `planner`, `author`, `reviewer`, `executor` ou `qa-owner`.
+
+Um motivo `hold` prevalece sobre `review`. Só a ausência de motivos produz `ready`.
+
+| `code` | Efeito | O que indica |
+| --- | --- | --- |
+| `plan-missing`, `plan-mismatch` | `hold` | Falta o plano anterior ou o escopo diverge dele. |
+| `proof-kind-missing` | `review` | O plano não declara `proof`. |
+| `data-unclassified` | `hold` | O escopo não declara `dataMode`. |
+| `control-not-pinned` | `hold` | O controle não está fixado. |
+| `normalized-evidence`, `review-missing` | `hold` | O escopo não cita uma revisão de contraste ou o arquivo citado não existe. |
+| `missing-reviewed-contrast` | `review` | Falta contraste revisado, como na autoria direta. |
+| `contrast-refused` | `hold` | O contraste revisado foi recusado. A causa fica em `detail`. |
+| `contrast-outside-scope` | `hold` | A revisão tem um contraste aceito cujo `binding` ou tentativa não está no escopo, seja de resposta, releitura ou tela. O `binding` fica em `detail`. Sem critério do escopo relacionado, `ids` fica vazio. |
+| `product-failed` | `hold` | Uma comparação falhou ou ficou instável no produto. |
+| `delivery-not-passed` | `hold` | Critério, vínculo, revisão ou tentativas não chegaram a um resultado aprovado. |
+| `high-risk-omitted`, `inventory-incomplete` | `hold` | Falta um critério de alto risco ou parte do inventário. |
+| `gate-split-required` | `hold` | O escopo junta tela e escrita de API. Nenhum gate aceita essa combinação. |
+| `cleanup-missing`, `cleanup-refused` | `hold` | Falta o índice de limpeza ou ele foi recusado. A conferência é conjunta e marca todas as escritas de API. O índice deve conter só essas escritas. Se o arquivo indicado em `--cleanup` não existe, `cleanup-missing` marca o escopo inteiro. |
+| `cleanup-unverified` | `review` | Há recibos, mas falta um contraste de API aceito para ligá-los às tentativas. |
+| `web-cleanup-review` | `review` | A limpeza da tela precisa de revisão. |
+| `proof-insufficient` | `hold` | O plano pede releitura e só a resposta foi observada. |
+| `proof-mismatch` | `hold` | O tipo observado difere do planejado nos demais casos. |
+| `unsupported-proof` | `review` | Sequência, repetição ou concorrência, ainda sem prova suportada. |
+| `write-declared-as-read` | `hold` | Uma releitura ou um recibo mostra escrita em um critério declarado como leitura. |
+| `manual-review` | `review` | O critério exige revisão humana. |
+
+O mesmo escopo aceita leituras de tela e de API. A tela não exige diário de API. Uma escrita de tela vai a revisão, pois nenhum dos gates a aceita.
+
+Tela com escrita de API precisa ser dividida por camada. `gate` recusa a escrita e `api gate` recusa a tela. Separe catálogo, plano, escopo e revisão de contraste antes de gerar. Dividir só o escopo não basta: os gates reprovam um critério de alto risco do catálogo que falte nele. Confira que a união das partes mantém todos os critérios e rode gate e parecer em cada uma. Se a suíte já foi gerada, preserve o plano original e registre a divisão com o responsável pelo planejamento.
+
+A revisão citada no escopo deve conter só os contrastes desse escopo. Se você dividir o escopo e reutilizar a revisão inteira, o parecer retém a suíte com `contrast-outside-scope`. Inclua o contraste no plano e no escopo ou divida também catálogo, plano e revisão. Não retire um contraste da revisão só para obter `ready`, porque ele pode ser a única prova de uma escrita.
+
+A CLI não autentica quem revisou nem quando o plano foi criado. Ela também não descobre uma escrita não declarada no preparo, salvo se a releitura ou um recibo a revelar.
 
 ## 5. Auditar a suíte
 

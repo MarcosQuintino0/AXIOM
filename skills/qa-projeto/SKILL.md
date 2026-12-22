@@ -56,7 +56,7 @@ Para descobrir e escrever cenários de API, encaminhe a [qa-automatizar-api](../
    com `qa automation audit`. Preserve as exceções, tentativas e resultados
    pendentes. Compare com o [plano original](../../docs/automacao.md#conferir-o-plano-anterior-à-geração) usando `--plan`.
    Exija `coveragePlan.matched: true`, revisão, `pinned-control` e `passed: true` no gate para
-   promover o teste. Não declare cobertura só com o êxito do executor ou da auditoria.
+   promover o teste. Depois do gate, consulte o [parecer em observação](../../docs/automacao.md#parecer-de-promoção-em-observação), que não substitui o gate. Não declare cobertura só com o êxito do executor ou da auditoria.
 
 **Fronteiras do projeto.** Leia o manifesto da entrega. Para gerar uma spec preventiva, confira o critério aprovado e sua fonte. Grave somente no workspace criado por `qa automation project init`. A suíte guarda o perfil do executor, o `tools/` oficial e as specs. O perfil da entrega continua descrito no manifesto. Cite a regra por ID e revisão sem copiar trechos do acervo, catálogos ou sessões para a suíte. A [consulta por critério](../../docs/mapa-cobertura.md#consultar-um-critério) é opcional e só leitura. Exige adesão explícita do operador, fonte e escopo autorizados e a mesma entrega. Nunca a use em avaliação cega. Uma resposta `unavailable` ou a falta de acesso deixa a regra como desconhecida e pede a fonte ao responsável. Atualizações de `tools/` vão para a [qa-atualizar](../qa-atualizar/SKILL.md) e o README para a [qa-documentar](../qa-documentar/SKILL.md).
 

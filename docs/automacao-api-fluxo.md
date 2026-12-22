@@ -95,6 +95,39 @@ Exemplo de cenário dentro de `cases` no evento de reconciliação:
 
 As decisões são `automate` (automatizar), `clarify` (esclarecer), `investigate` (investigar), `blocked` (bloquear), `manual` e `skip` (dispensar). Para automatizar, informe critério, revisão da regra e base aprovada; B confirma o mesmo esperado e a mesma base e registra como calculou ou verificou o resultado. Se a análise de B divergir sobre um candidato reconciliado, registre o conflito. O QA fornece o novo esperado e sua evidência. A usa o ID desse evento em `basis` e `sourceRefs` na próxima revisão; B revê o valor. No caso de pedido cancelado, se a versão atual continuar em 9, o esperado continua em 10 até uma decisão de regra documentada.
 
+## Ficha de autoria para C
+
+Com o plano congelado, gere a ficha e entregue a C com as fontes citadas.
+
+```powershell
+qa automation api brief diario.json P02
+```
+
+Os IDs são opcionais. A ficha é determinística e traz os casos aprovados e prontos para autoria.
+
+- `missionId`, `objective`, `environment` e `plan` com `revision`, `file` e `sha256`. O `sha256` identifica o arquivo do diário lido e muda a cada evento. Para saber se o plano mudou, compare `plan.revision` e a `revision` de cada caso.
+- `cases` com IDs, revisões, eventos de plano e revisão, operação, efeito, critério, condição, esperado aprovado, risco, falha plausível, evidência, regra, fontes citadas e crítica aberta de D em `correction`. Se o QA ou o terceiro reabriu o caso, `correction.resolution` traz `eventId`, `actor`, `at`, `reason` e `evidence` dessa decisão. C corrige a prova conforme a crítica e a decisão.
+- `pending` com os demais casos ainda sem conclusão.
+
+O comando recusa plano não congelado, missão em pausa ou orçamento esgotado. Um ID desconhecido, repetido ou que não esteja pronto para autoria recusa a chamada inteira. Sem IDs, esses casos aparecem só em `pending`. O tempo é medido até `asOf` ou o último evento, por isso atualize `asOf` antes de gerar a ficha. A ficha não leva o conteúdo das análises isoladas. O diário completo permanece com o coordenador.
+
+A ficha não traz `proof`, `dataMode` nem `runs`. O coordenador entrega esses três campos a C junto da ficha, copiados do [plano de cobertura](automacao.md#conferir-o-plano-anterior-à-geração) para cada `criterion.id` citado. Se um deles faltar, C pede o dado antes de escrever a prova. C pede o plano original só se faltar algo e não transcreve casos. D recebe a revisão completa: plano original, diário, specs e rastros.
+
+Caso e critério têm IDs diferentes. Não use um no lugar do outro.
+
+| Onde | Identificador |
+| --- | --- |
+| Diário e ficha | `id` do caso, como `P02`, e `criterion.id`, como `C4` |
+| Plano de cobertura | `id` em `planned`, igual a `criterion.id` |
+| Escopo do gate e parecer | `id` igual a `criterion.id` e o `binding` da comparação que o prova |
+| Índice de limpeza (`--cleanup`) | `criterion` igual a `criterion.id`, o mesmo `binding` do escopo e `caseId` do caso capturado na execução, igual a `identity.case` do recibo de dados |
+
+O `caseId` do índice de limpeza pode diferir do `id` do caso no diário da missão. Copie-o do recibo de dados. Usar `P02` quando a captura registrou outro ID leva à recusa da limpeza.
+
+Mantenha `criterion.id` e sua revisão do diário ao parecer e registre quais casos cada `binding` prova. Dois casos podem citar o mesmo critério. Nesse caso há uma só entrada no plano de cobertura e um só `binding` no escopo. Se os casos exigem comparações distintas, peça critérios próprios ao responsável pela regra antes de gerar. Sem isso, registre o caso que o parecer não confere.
+
+Registre o custo por prova aceita, com todas as tentativas e devoluções no numerador. Não declare economia sem medição comparável.
+
 ## Retomar e encaminhar
 
 C reserva o identificador da tentativa e o salva no diário antes da execução. Uma tentativa aberta recomenda `record_attempt`. Ao retomar, confira se já há evidência terminal ou reconcilie a interrupção com o diário de dados antes de iniciar trabalho novo. D revisa a evidência terminal. Uma interrupção segue para recuperação técnica com aprovação do QA antes de nova tentativa. Uma divergência de produto recebe encaminhamento de investigação e uma decisão do responsável.

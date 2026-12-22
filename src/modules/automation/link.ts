@@ -1,5 +1,5 @@
 import type { Observation, ProductInput } from '../../contracts/product-map.js'
-import { requireThat as check } from '../../core/shared/assertions.js'
+import { hasErrorCode, requireThat as check } from '../../core/shared/assertions.js'
 import { sameDelivery } from '../product-map/engine/delivery.js'
 import { readMapJson, sourceRoots } from '../product-map/files.js'
 import { resolveProductCatalog } from '../product-map/index.js'
@@ -305,48 +305,99 @@ async function readReviewedCatalog(root: string, args: string[], options: LinkOp
   return { result, resolved: { ...current, input }, imported, origins }
 }
 
+async function readReviewPlan(root: string, reviewPath: string, input: ProductInput) {
+  const plan = fields(await readMapJson(root, reviewPath, strictJson), 'schema delivery links')
+  const current = plan.schema === 1 && sameDelivery(parseDelivery(plan.delivery), input.delivery)
+  return { schema: plan.schema, current, links: plan.links }
+}
+
+function parseLinks(value: unknown) {
+  const links = entries(value, review, 250)
+  check(links.length > 0, 'Expected at least one reviewed contrast')
+  return links
+}
+
+async function importLink(root: string, link: Review, input: ProductInput, options: LinkOptions) {
+  const collected = await collectContrast(root, link.plan)
+  if (options.controlToken !== undefined)
+    check(
+      collected.proof.baseline.delivery === options.controlToken,
+      'Unexpected baseline controlToken for ' + link.binding,
+    )
+  const rows = observations(input, collected, link, options.recordInconclusive ?? false)
+  const batch = collected.proof[link.side]
+  const origins = rows.map(({ binding, testRevision, run }, index) => {
+    const current = batch.attempts[index]
+    check(current, 'Missing comparison source')
+    return {
+      binding,
+      testRevision,
+      run,
+      caseId: current.attempt.caseId,
+      project: batch.scope.project,
+    }
+  })
+  return { proof: collected.proof, rows, origins }
+}
+
 async function reviewedObservations(
   root: string,
   reviewPath: string,
   input: ProductInput,
   options: LinkOptions,
 ) {
-  const plan = fields(await readMapJson(root, reviewPath, strictJson), 'schema delivery links')
-  check(
-    plan.schema === 1 && sameDelivery(parseDelivery(plan.delivery), input.delivery),
-    'Review belongs to another delivery',
-  )
-  const links = entries(plan.links, review, 250)
-  check(links.length > 0, 'Expected at least one reviewed contrast')
+  const plan = await readReviewPlan(root, reviewPath, input)
+  check(plan.current, 'Review belongs to another delivery')
   const imported: Observation[] = []
-  const origins: {
-    binding: string
-    testRevision: string
-    run: string
-    caseId: string
-    project: string
-  }[] = []
-  for (const link of links) {
-    const collected = await collectContrast(root, link.plan)
-    if (options.controlToken !== undefined)
-      check(
-        collected.proof.baseline.delivery === options.controlToken,
-        'Unexpected baseline controlToken for ' + link.binding,
-      )
-    const rows = observations(input, collected, link, options.recordInconclusive ?? false)
-    const batch = collected.proof[link.side]
-    rows.forEach(({ binding, testRevision, run }, index) => {
-      const current = batch.attempts[index]
-      check(current, 'Missing comparison source')
-      origins.push({
-        binding,
-        testRevision,
-        run,
-        caseId: current.attempt.caseId,
-        project: batch.scope.project,
-      })
-    })
-    imported.push(...rows)
+  const origins: Awaited<ReturnType<typeof importLink>>['origins'] = []
+  for (const link of parseLinks(plan.links)) {
+    const result = await importLink(root, link, input, options)
+    origins.push(...result.origins)
+    imported.push(...result.rows)
   }
   return { imported, origins }
+}
+
+function refusalDetail(error: unknown) {
+  if (!(error instanceof Error)) throw error
+  if (hasErrorCode(error, 'ENOENT')) return 'Missing evidence file'
+  // File system messages carry absolute paths, which would make the output machine specific.
+  return 'code' in error ? 'Unreadable evidence file' : error.message
+}
+
+function requireNewAttempts(input: ProductInput, added: Observation[]) {
+  const combined = [...input.observations, ...added]
+  check(
+    parseCatalog({ ...input, observations: combined }).observations.length === combined.length,
+    'Repeated reviewed attempt',
+  )
+}
+
+/**
+ * Evaluate each reviewed contrast on its own, so one refused link does not hide the others. A
+ * malformed review index still throws; refused evidence is returned with its binding and cause.
+ */
+export async function inspectReviewedLinks(
+  root: string,
+  reviewPath: string,
+  input: ProductInput,
+  controlToken?: string,
+) {
+  const plan = await readReviewPlan(root, reviewPath, input)
+  check(plan.schema === 1, 'Expected review schema 1')
+  const accepted: Awaited<ReturnType<typeof importLink>>[] = []
+  const refused: { binding: string; detail: string }[] = []
+  const imported: Observation[] = []
+  for (const link of parseLinks(plan.links)) {
+    try {
+      check(plan.current, 'Review belongs to another delivery')
+      const result = await importLink(root, link, input, { controlToken })
+      requireNewAttempts(input, [...imported, ...result.rows])
+      imported.push(...result.rows)
+      accepted.push(result)
+    } catch (error) {
+      refused.push({ binding: link.binding, detail: refusalDetail(error) })
+    }
+  }
+  return { accepted, refused, imported }
 }

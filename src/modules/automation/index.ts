@@ -51,6 +51,10 @@ async function projectDispatch(root: string, action: string, parameters: string[
     const { diagnosticsCommand } = await import('./diagnostics/index.js')
     return diagnosticsCommand(root, [action, ...parameters])
   }
+  if (action === 'promotion') {
+    const { promotionCommand } = await import('./promotion/index.js')
+    return promotionCommand(root, parameters)
+  }
   return reviewCommand(root, action, parameters)
 }
 
@@ -101,7 +105,7 @@ function validateReview(
 ): asserts file is string {
   check(
     action === 'document' || action === 'gate',
-    'Expected automation api|decide|project|standards|audit|adopt|contrast|identity|link|doctor|forensics|document|gate|tools',
+    'Expected automation api|decide|project|standards|audit|adopt|contrast|identity|link|doctor|forensics|document|gate|promotion|tools',
   )
   check(file, 'Expected one JSON file, plus a scope JSON for gate')
 }

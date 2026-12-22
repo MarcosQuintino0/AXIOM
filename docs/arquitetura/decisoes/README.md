@@ -52,6 +52,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0048 · Contexto](0048-contexto.md) | Como separar elegibilidade, entrega e despacho em engenharia? |
 | [0049 · Órbita](0049-orbita.md) | Como distinguir metas propostas de resultados de laboratório? |
 | [0054 · Valor da investigação](0054-valor-investigacao.md) | Como medir dez entregas sem compensar perdas de qualidade com economia? |
+| [0061 · Promoção observada](0061-promocao-observada.md) | Como avaliar uma suíte gerada sem mudar os gates? |
 | [0060 · Leitura conjunta](0060-leitura-conjunta.md) | Como obter fontes curtas em uma chamada e preservar os limites de leitura? |
 | [0059 · Conexão local e medição por operação](0059-cliente-investigacao.md) | Como uma IA usa o processo da missão e como medir o reuso? |
 | [0058 · Canais de investigação](0058-canais-investigacao.md) | O que pode ser reutilizado entre consultas ou roteiros de uma missão? |
