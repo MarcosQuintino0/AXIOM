@@ -84,3 +84,46 @@ Foram 108 roteiros no controle e 92 na candidata. Três chamadas de execução i
 | Total contra o melhor controle correto | 4/10 | 6/10 |
 
 A contagem conservadora inclui o inconclusivo contra a precisão e a estabilidade da primeira investigação. A cobertura considera a união dos dois blocos. A reprodução considera o que de fato foi executado. Nenhuma evidência de perda crítica ou de falso positivo adicional nos grupos assistidos. A nova medição permanece abaixo de 8/10.
+
+## Persistência e reabertura
+
+No [EXP-0049](../experiments/EXP-0049.md), dois simuladores de transições de estado com salvamento e reabertura em memória. Os mesmos limites da série anterior. Três roteiros fornecidos por entrega, repetidos em processos independentes após lacrar as decisões. Não houve navegação em aplicação real. Os três métodos receberam manuais e arquivos de apoio, com versões que alteram regras secundárias. O controle independente podia usar notas, atalhos e scripts. A candidata armazenou como proposta as fontes selecionadas e tentou ajustar uma máquina de estados às previsões iniciais. Quando a máquina não reproduzia as três previsões, só aceitava uma correspondência exata de casos ou nova interpretação.
+
+| Método | Causas | Ocorrências | Críticas | Falsos alertas | Chamadas | Tokens | Segundos | US$ estimado |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Notas por roteiro e manual principal | 9/12 | 38/44 | 18/18 | 10 | 12 | 63.796 | 82,12 | 0,08625 |
+| Caderno profissional com dependências | 12/12 | 44/44 | 18/18 | 0 | 18 | 117.446 | 255,13 | 0,34190 |
+| Registro e fontes da transição | 12/12 | 44/44 | 18/18 | 0 | 20 | 119.047 | 186,73 | 0,24716 |
+
+O manual principal sozinho deixou passar seis ocorrências. As notas simples repetiram oito valores antigos nas 24 mudanças de expectativa. As outras duas estratégias acertaram as 120 previsões por método. O tempo agregado da candidata foi menor em ambos os blocos, com redução total de 26,8%. A estimativa de custo caiu 27,7%, mas os tokens cresceram 1,4%. Na segunda entrega, 11.736 tokens e 19,41 s contra zero tokens e 0,91 s do controle. Na quinta, 70.843 tokens e 110,18 s contra 65.394 e 144,00 s. O controle competente já conseguia substituir um resultado literal em uma regra sem chamar a IA. A meta de economia na segunda entrega é inalcançável em tokens quando o controle já consome zero.
+
+Junto ao EXP-0048, o placar desta família ficou em 7/10. Além dos seis critérios de qualidade, foi atingida a redução de tempo técnico em dez entregas. Não houve compensação em todas as dimensões até a quinta.
+
+## Referências por roteiro
+
+O [EXP-0050](../experiments/EXP-0050.md) foi uma iteração de desenvolvimento sobre os dois simuladores já vistos. A estratégia pede as fontes por roteiro e a indicação de um estado literal que pode ser substituído sem depender de nova interpretação. A memória continua sendo uma proposta. Os dois controles foram mantidos e medidos novamente, sem chamadas compartilhadas entre grupos.
+
+| Método | Causas | Ocorrências | Críticas | Falsos alertas | Chamadas | Tokens | Segundos | US$ estimado |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Notas por roteiro e manual principal | 9/12 | 38/44 | 18/18 | 10 | 12 | 63.752 | 81,46 | 0,04238 |
+| Caderno profissional com dependências | 12/12 | 44/44 | 18/18 | 0 | 18 | 116.297 | 242,60 | 0,26404 |
+| Registro e referências por roteiro | 12/12 | 44/44 | 18/18 | 0 | 18 | 116.238 | 251,23 | 0,33990 |
+
+No segundo atendimento, registro e caderno completo consumiram zero tokens, em 1,00 s e 0,90 s respectivamente. Até a quinta entrega, 62.806 tokens, 128,74 s e US$ 0,17317 no registro contra 64.518 tokens, 135,09 s e US$ 0,14844 no caderno. No total, a diferença de 59 tokens não compensa 3,6% a mais de tempo e 28,7% a mais de custo estimado. O controle anterior havia usado 117.446 tokens, 255,13 s e US$ 0,34190. A variação entre blocos e o cache não permitem converter a estimativa em garantia de preço.
+
+Com a descoberta do EXP-0048, esta iteração atingiu os mesmos seis critérios de qualidade, sem os quatro econômicos. O ganho de tempo do EXP-0049 não se manteve na alternativa. Rejeitar o refinamento como padrão. O melhor resultado foi 7/10 em um recorte, sem atingir 8/10. Não promover a política de memória. Não usar os mesmos simuladores como prova de generalização. Para decidir sobre adoção, falta uma série autorizada independente com documentação, versões e custo de manutenção dos scripts.
+
+## Rastreabilidade e custo
+
+A conferência das decisões e dos insumos congelados abrangeu 72 investigações livres e 480 sessões de revisão de versões. Os dois estudos de persistência reutilizaram as mesmas entradas. Os identificadores a seguir são prefixos dos resumos SHA-256 do manifesto de decisões no laboratório privado.
+
+| Estudo | Decisões |
+| --- | --- |
+| 45 | `a129c7efc0a9da91` |
+| 46 | `d1603aaf688a9bc9` |
+| 47 | `67c76a7590f78b02` |
+| 48 | `8c7c0d945b29846c` |
+| 49 | `bcfaf43b12e66a27` |
+| 50 | `be01f3edf0835dbb` |
+
+As três orquestrações e as 296 chamadas supervisionadas com registro final de Claude somaram 6.085.019 tokens com cache e US$ 9,43244 estimados. A contagem inclui duas preparações do supervisor. Não inclui Codex, recursos de CI, custos sem recibo na partida interrompida ou autoria e revisão humanas. A medição de consultas precedeu um ajuste no reconhecimento de infinitivos da rota de produto, fora do caminho de consulta. Não há dados privados, roteiros reservados ou gabaritos neste relatório.

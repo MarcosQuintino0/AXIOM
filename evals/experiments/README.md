@@ -1,5 +1,6 @@
 # Hipóteses
 
+- [Referências por roteiro](EXP-0050.md)
 - [Regressão de estado em dez versões](EXP-0049.md)
 - [Entrega de evidência vinculada ao roteiro](EXP-0048.md)
 - [Hipótese de cálculo com novas entradas](EXP-0047.md)
