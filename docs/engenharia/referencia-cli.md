@@ -42,6 +42,7 @@ Use uma [missão local autorizada](../laboratorio.md) com dados sintéticos e á
 | `qa dispatch lote.json` | Coordena um lote de experimentos. |
 | `qa evaluate avaliação.json` | Compara os pares adjudicados de uma proposta. |
 | `qa evidence E1 [plan, passo ou delta:1:3]` | Lê o plano, resultado ou passo, ou compara valores de dois passos da mesma execução. |
+| `qa experiments --stdin` | Executa um plano relativo à raiz da missão ou reprodução por linha, com navegador novo. |
 | `qa explore campanha.json` | Explora cenários declarados dentro da cota. |
 | `qa graph [consulta.json]` | Representa relações observadas nas fontes. |
 | `qa handoff F1` | Prepara a passagem para revisão independente. |
@@ -64,6 +65,7 @@ Use uma [missão local autorizada](../laboratorio.md) com dados sintéticos e á
 | `qa retest F1 [dados.json]` | Registra o reteste do chamado. |
 | `qa review parecer.json` | Registra a conclusão do revisor. |
 | `qa run experimento.json` | Reserva e executa os passos do experimento. |
+| `qa sources --stdin` | Consulta arquivos, chaves exatas ou perguntas por linha, revalidando a missão a cada pedido. |
 | `qa status` | Consulta o estado da sessão. |
 | `qa suite [suíte.json]` | Seleciona regressões ou executa a seleção em massa sintética explícita. |
 | `qa team equipe.json` | Coordena propostas e atribuições de especialistas. |

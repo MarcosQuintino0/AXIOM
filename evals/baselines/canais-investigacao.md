@@ -1,0 +1,13 @@
+# Referência dos canais de investigação
+
+[EXP-0059](../experiments/EXP-0059.md) · 22/12/2026 · Windows, Node 24.11.1. Base `da47af30e36ffe03b0fdb653639940c245ef8d9a`. Ensaios locais de desenvolvimento. A reserva cega e os produtos reais não participaram.
+
+- Fixar o conjunto de cinco consultas por missão. Leitura conhecida, termos exatos, pergunta por relevância, leitura com linha inicial e novo lote. Alternar o primeiro grupo. Conferir as respostas integrais e a ordem dos registros. Incluir criação, comunicação e encerramento dos processos.
+- Para execução, usar um aplicativo funcional sintético local. Em cada modalidade, API e tela, quatro pares em ordem AB, BA, BA, AB. A abre a CLI a cada operação. B mantém o processo apenas para quatro execuções e uma reprodução. Ambos usam processos avulsos para orientação, leitura e encerramento. Conferir recibos, planos, observações, relatórios, capturas e rastros de execução. Rejeitar herança de estado entre roteiros.
+- Para fontes, separar volume do acervo e escopo de cada leitura. Comparar grupos declarados de até 80 arquivos com scripts sequencial e paralelo. Medir o mecanismo local em partições conhecidas, sem prometer uma seleção automática entre milhares de arquivos.
+- Para análise com IA, manter a mesma interface de leitura MCP, modelo Sonnet 5.6 e esforço médio. Primeira amostra com 12 chamados em quatro categorias e 48 registros por grupo. Usar a skill completa com comandos avulsos ou canal automático. Separar a comparação entre a versão curta em modo de leitura e a referência com instruções de Opus e script local. Alternar a ordem dentro dos pares. Só comparar a substituição de instruções em nova amostra com pedidos de mesmo escopo.
+- O cliente escolhe a intenção e pode ler todos os documentos, pesquisar ou consultar registros. A revalidação é externa. Os controles usam valores estáticos de desenvolvimento. Não há operação de tela no piloto de IA. O cronômetro de cada sessão inclui preparação do atendimento e processo do modelo. Tempo somado de sessões simultâneas difere do relógio de parede. Não inclui autoria, revisão humana ou o custo da infraestrutura de pesquisa.
+
+Limites da campanha de desenvolvimento de três rodadas, 180 minutos, 90 sessões Sonnet, três consultas de coordenação Opus e no máximo três clientes simultâneos. Até 14 milhões de tokens e US$ 44 estimados no total. Limites aferidos por encerramento, até 180 segundos, 150 mil tokens e US$ 1,50 por investigação. Congelar os grupos, materiais e o avaliador antes da coleta. Não repor derrotas funcionais.
+
+[Resultados e limites](../results/canais-investigacao.md)

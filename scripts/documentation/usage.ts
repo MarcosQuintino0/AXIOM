@@ -1,6 +1,14 @@
 /** Operator-facing details that cannot be inferred from the dispatcher signatures. */
 export const usage: Readonly<Record<string, readonly [string, string]>> = {
   '--version': ['', 'Exibe a versão do pacote.'],
+  sources: [
+    '--stdin',
+    'Consulta arquivos, chaves exatas ou perguntas por linha, revalidando a missão a cada pedido.',
+  ],
+  experiments: [
+    '--stdin',
+    'Executa um plano relativo à raiz da missão ou reprodução por linha, com navegador novo.',
+  ],
   help: ['', 'Mostra o protocolo de investigação.'],
   actions: ['[ações]', 'Filtra a referência por até oito nomes separados por vírgulas.'],
   skill: ['', 'Exibe as instruções de qa-investigar.'],

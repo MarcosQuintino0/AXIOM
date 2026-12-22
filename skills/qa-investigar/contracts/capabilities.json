@@ -7,6 +7,8 @@
     "orient",
     "impact",
     "context",
+    "sources",
+    "experiments",
     "plan",
     "preflight",
     "run",

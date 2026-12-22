@@ -108,6 +108,39 @@ O [placar de dez entregas](engenharia/valor-investigacao.md) acompanha o progres
 3. Para o placar de valor acumulado, use dez entregas sucessivas com versões identificadas e confira o equilíbrio até a quinta. Compare primeira missão, segunda e total, incluindo cadastro, atualização das notas, provisionamento, revisão e nova execução. Teste como hipótese uma redução de 20% do trabalho humano acumulado sem perda de qualidade.
 4. Na trilha humana, distribua casos equivalentes inéditos entre profissionais com e sem a ferramenta. Alterne a ordem sem repetir a resposta para a mesma pessoa. Cronometre trabalho ativo e espera. Registre experiência prévia e revisão independente por causa. A medição humana continua pendente.
 
+## Pedidos sequenciais
+
+Para integrar um cliente que faz várias consultas ou experimentos na mesma missão, mantenha um processo local por canal. O cliente abre cada canal quando precisar dele, envia um objeto JSON por linha em UTF-8, aguarda uma linha de resposta e só então envia a próxima. Encerre a entrada e confira o código de saída ao concluir. Uma única chamada avulsa continua válida. O adaptador do cliente precisa usar o canal para obter o ganho. O kit não intercepta chamadas de outros programas.
+
+### Consultas
+
+Execute `qa --root PASTA sources --stdin`. O formato do pedido seleciona a estratégia. O cliente não precisa criar um arquivo de termos. Exemplo de três linhas independentes.
+
+```jsonl
+{"file":"manual.md","line":20}
+{"terms":["prazoEstorno","saldoDisponivel"]}
+{"query":"exceções ao estorno de frete"}
+```
+
+A primeira operação equivale a `read` e devolve uma string JSON numerada. A linha inicial é opcional e começa em 1. A segunda aplica a busca literal em lote sobre as fontes declaradas. Observe os limites de 16 termos e 80 fontes e os campos `complete` e `gaps`. A terceira preserva a busca por relevância de `context`, incluindo a configuração de integrações e as permissões da missão. Não use a palavra reservada `--batch` como pergunta. Uma consulta por relevância não prova a ausência de uma regra.
+
+Não misture campos de operações diferentes. Pedidos malformados ou rejeitados retornam um objeto com `error`. A consulta seguinte continua disponível, mas o código final será 1 se houve alguma falha. O protocolo anterior `context --batch --stdin` permanece restrito a lotes.
+
+### Experimentos
+
+Em `qa --root PASTA experiments --stdin`, envie uma das formas abaixo. Aguarde a primeira resposta e só peça a repetição se o identificador for o esperado, a missão permitir a operação e os dados estiverem em estado adequado.
+
+```jsonl
+{"run":"planos/estorno.json"}
+{"replay":"E1"}
+```
+
+O plano é um arquivo JSON regular de até 1 MiB relativo à raiz da missão, fora de `.qa`, sem links. O resultado obedece ao formato da missão. Cada roteiro abre novo navegador, preserva a preparação da página, coleta de evidências e contabilização. Uma asserção falha mantém o resultado funcional. Uma falha técnica ou pedido inválido encerra o canal com erro e código 1. Se a comunicação for interrompida, confira estado, recibos e efeitos antes de decidir como prosseguir. Não há repetição automática. Navegador novo não restaura o banco da aplicação.
+
+### Limites do transporte
+
+Cada canal admite até mil pedidos de 4.096 bytes por linha. As cotas da missão continuam valendo. A cada operação a CLI recupera a missão e o estado sob a trava de sessão e confere a identidade vinculada ao canal. Não compartilhe processos entre missões. Feche o canal ao mudar produto, origem ou autorização. Consulte a [decisão de arquitetura](arquitetura/decisoes/0058-canais-investigacao.md).
+
 ## Reuso e retirada
 
 Na referência `4b55a2b`, os contratos de capacidades declaram dez consumidores para `product-map`, seis para `knowledge:local`, cinco para `impact` e dois para `context`. O protocolo da investigação também cita ferramentas de leitura e análise associadas a outras skills. Automação compartilha conhecimento. A regressão possui interface de pacote mesmo sem menção direta nos contratos de skills.

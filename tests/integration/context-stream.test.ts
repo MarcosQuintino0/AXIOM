@@ -257,9 +257,9 @@ test('a valid request works after an oversized line', async (t) => {
   assert.deepEqual(lines(), ['{"error":"Batch request too long"}', expected])
 })
 
-function streamProcess(t: TestContext, root: string) {
+function streamProcess(t: TestContext, root: string, args = ['context', '--batch', '--stdin']) {
   const cli = fileURLToPath(new URL('../../src/cli.mjs', import.meta.url))
-  const child = spawn(process.execPath, [cli, '--root', root, 'context', '--batch', '--stdin'], {
+  const child = spawn(process.execPath, [cli, '--root', root, ...args], {
     timeout: 20_000,
   })
   t.after(() => {
@@ -276,6 +276,95 @@ function streamProcess(t: TestContext, root: string) {
 }
 
 const bounded = { timeout: 30_000 }
+
+test('stream-only commands reject incomplete or extra arguments in one-shot calls', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'qa-empty-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  for (const name of ['sources', 'experiments']) {
+    await assert.rejects(main(root, [name]), /requires the CLI/)
+    await assert.rejects(main(root, [name, '--stdin', 'extra']), /requires the CLI/)
+  }
+  assert.deepEqual(readdirSync(root), [])
+})
+
+test('mixed stream keeps the declared intent, references and attempt order', bounded, async (t) => {
+  const root = mission(t)
+  const { child, next, closed } = streamProcess(t, root, ['sources', '--stdin'])
+  const lookup = { terms: ['valor', 'manual'] }
+  const expected = await runWorkspaceCommand(mission(t), 'context', '--batch', lookup)
+  child.stdin.write('{"file":"manual.md"}\n')
+  assert.equal(await next(), JSON.stringify('1 manual.md'))
+  writeFileSync(join(root, 'manual.md'), 'manual.md')
+  child.stdin.write(JSON.stringify(lookup) + '\n')
+  assert.deepEqual(JSON.parse((await next())!), expected)
+  child.stdin.write('{"query":"valor"}\n')
+  assert.ok(Object.hasOwn(JSON.parse((await next())!) as object, 'excerpts'))
+  writeFileSync(join(root, 'manual.md'), 'new\nsecond')
+  child.stdin.end('{"file":"manual.md","line":2}')
+  assert.equal(await next(), JSON.stringify('2 second'))
+  assert.deepEqual(await closed, [0, null])
+  assert.deepEqual(summary(root), ['read:ok', 'context:ok', 'context:ok', 'read:ok'])
+  assert.equal(state(root).contextCalls, 4)
+})
+
+test('mixed stream rejects ambiguity, invalid input and unavailable paths without echoing', async (t) => {
+  const root = mission(t)
+  const { output, lines } = collector()
+  const requests = [
+    null,
+    {},
+    { query: ' ' },
+    { query: '--batch' },
+    { query: 'x', terms: ['x'] },
+    { file: 'manual.md', line: 0 },
+    { file: 'manual.md', line: null },
+    { file: 'manual.md', line: 1.2 },
+    { file: 'manual.md', extra: 1 },
+    { file: 'private.txt' },
+    { terms: [] },
+    { terms: 'x' },
+    { batch: { terms: ['x'] } },
+    { run: 'x' },
+    { file: 'manual.md' },
+  ]
+  const input = Buffer.from(requests.map((x) => JSON.stringify(x)).join('\n'))
+  assert.equal(
+    await streamContext(
+      root,
+      (async function* () {
+        yield input
+      })(),
+      output,
+      'sources',
+    ),
+    false,
+  )
+  assert.equal(lines().length, requests.length)
+  for (const line of lines().slice(0, -1)) {
+    assert.match(line, /^\{"error":/)
+    assert.doesNotMatch(line, /private|manual\.md/)
+  }
+  assert.equal(lines().at(-1), JSON.stringify('1 manual.md'))
+})
+
+test(
+  'mixed transport stays bound to one workspace session even if its folder is replaced',
+  bounded,
+  async (t) => {
+    const root = mission(t)
+    const { child, next, closed } = streamProcess(t, root, ['sources', '--stdin'])
+    child.stdin.write('{"file":"manual.md"}\n')
+    assert.equal(await next(), JSON.stringify('1 manual.md'))
+    const other = mission(t)
+    await main(other, ['read', 'manual.md'])
+    writeFileSync(join(root, '.qa/state.json'), JSON.stringify(state(other)))
+    writeFileSync(join(root, 'manual.md'), 'must not appear')
+    child.stdin.end('{"file":"manual.md"}\n')
+    assert.equal(await next(), '{"error":"Batch request failed"}')
+    assert.deepEqual(await closed, [1, null])
+    assert.deepEqual(summary(root), ['read:ok', 'read:error'])
+  },
+)
 
 test('the process answers before end of input and exits cleanly', bounded, async (t) => {
   const root = mission(t)

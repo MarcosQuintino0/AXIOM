@@ -1,0 +1,12 @@
+{
+  "id": "experiments",
+  "kind": "qa",
+  "version": 1,
+  "capabilities": ["investigation", "evidence", "efficiency"],
+  "determinism": "environment",
+  "resources": ["mission", "chromium", "lab"],
+  "effects": ["session-log", "session-write", "artifacts", "lab-actions"],
+  "input": "JSON lines with a local run plan path or replay identifier",
+  "output": "One execution result per request with fresh browser and evidence",
+  "example": "qa experiments --stdin"
+}

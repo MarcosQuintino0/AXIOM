@@ -1,5 +1,6 @@
 # Hipóteses
 
+- [Canais de investigação e custo da sessão](EXP-0059.md)
 - [Aceite do laboratório de continuidade](EXP-0058.md)
 - [Escolha de registros em um chamado aberto](EXP-0057.md)
 - [Calibração entre atendimentos](EXP-0056.md)

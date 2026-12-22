@@ -52,6 +52,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0048 · Contexto](0048-contexto.md) | Como separar elegibilidade, entrega e despacho em engenharia? |
 | [0049 · Órbita](0049-orbita.md) | Como distinguir metas propostas de resultados de laboratório? |
 | [0054 · Valor da investigação](0054-valor-investigacao.md) | Como medir dez entregas sem compensar perdas de qualidade com economia? |
+| [0058 · Canais de investigação](0058-canais-investigacao.md) | O que pode ser reutilizado entre consultas ou roteiros de uma missão? |
 | [0057 · Objetivo permanente da investigação](0057-objetivo-investigacao.md) | Como manter a qualidade ao aprender entre chamados e reduzir o trabalho do QA? |
 | [0056 · Leitura de contexto e diferenças entre passos](0056-contexto-verificavel.md) | Como reduzir releitura e manter a evidência acessível? |
 | [0055 · Consulta sequencial e intenção de busca](0055-consulta-sequencial.md) | Como reutilizar o processo sem reutilizar permissões ou resultados? |
