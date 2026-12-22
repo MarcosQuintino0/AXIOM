@@ -1,5 +1,6 @@
 # Resultados
 
+- [Tabelas, descoberta e dez entregas](tabelas-investigacao.md)
 - [Trechos e comparação entre passos](contexto-verificavel.md)
 - [Consultas, investigação livre e memória de regras](fluxo-investigacao.md)
 - [Descoberta, memória persistente e custo por entrega](valor-acumulado.md)

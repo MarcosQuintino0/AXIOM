@@ -1,6 +1,9 @@
 # Hipóteses
 
 - [Diferenças entre dois passos](EXP-0055.md)
+- [Regras em dez entregas](EXP-0054.md)
+- [Exploração com listas](EXP-0053.md)
+- [Tabelas reversíveis](EXP-0052.md)
 - [Continuação de trechos](EXP-0051.md)
 - [Referências por roteiro](EXP-0050.md)
 - [Regressão de estado em dez versões](EXP-0049.md)
