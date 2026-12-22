@@ -1,0 +1,12 @@
+{
+  "id": "sources",
+  "kind": "qa",
+  "version": 1,
+  "capabilities": ["context", "integration", "efficiency"],
+  "determinism": "environment",
+  "resources": ["mission", "sources", "optional-ticket"],
+  "effects": ["session-log", "session-write", "cache", "optional-remote-read"],
+  "input": "JSON lines containing a file request, exact terms or a ranked query",
+  "output": "One JSON response per request in the same mission",
+  "example": "qa sources --stdin"
+}

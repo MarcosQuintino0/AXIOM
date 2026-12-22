@@ -87,12 +87,30 @@ function requestsContextStream(args: string[]) {
   )
 }
 
+async function handleStream(root: string, args: string[]) {
+  const channel = args.length === 2 && args[1] === '--stdin' ? args[0] : undefined
+  if (channel === 'experiments') {
+    const { streamExperiments } = await import('./cli/experiment-stream.js')
+    return streamExperiments(root, process.stdin, process.stdout)
+  }
+  if (channel === 'sources' || requestsContextStream(args)) {
+    const { streamContext } = await import('./cli/context-stream.js')
+    return streamContext(
+      root,
+      process.stdin,
+      process.stdout,
+      channel === 'sources' ? 'sources' : 'batch',
+    )
+  }
+  return undefined
+}
+
 /** Print a command result or report a failure through stderr and the process exit code. */
 export async function cli(root: string, args: string[]) {
   try {
-    if (requestsContextStream(args)) {
-      const { streamContext } = await import('./cli/context-stream.js')
-      if (!(await streamContext(root, process.stdin, process.stdout))) process.exitCode = 1
+    const streamed = await handleStream(root, args)
+    if (streamed !== undefined) {
+      if (!streamed) process.exitCode = 1
       return
     }
     const result = await main<unknown>(root, args)

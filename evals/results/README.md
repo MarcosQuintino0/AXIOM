@@ -1,5 +1,6 @@
 # Resultados
 
+- [Canais de investigação e custo da sessão](canais-investigacao.md)
 - [Aceite do laboratório operacional](aceite-laboratorio.md)
 - [Calibração do laboratório de continuidade](continuidade-laboratorio.md)
 - [Tabelas, descoberta e dez entregas](tabelas-investigacao.md)

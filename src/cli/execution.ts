@@ -95,13 +95,12 @@ function finalReview(context: RunContext, remainingRuns: number) {
   }
 }
 
-async function execute(
+/** Execute one decoded plan under the caller's session lock, without reopening its input file. */
+export async function executeInput(
   context: RunContext,
-  command: 'run' | 'replay',
-  argument?: string,
+  input: ExecutionInput,
 ): Promise<ExecutionOutput> {
   const { runExperiment } = await import('../tools/browser.js')
-  const input = command === 'run' ? readBody<ExecutionInput>(argument) : { replay: argument }
   const { critic, coverageMap } = await import('../modules/coverage.js')
 
   const pending = prepareDecision(context, input, coverageMap)
@@ -131,11 +130,11 @@ export async function preflightCommand(context: RunContext, file?: string) {
 }
 
 /** Execute an experiment plan after validating any decision associated with the current review. */
-export function runCommand(context: RunContext, file?: string) {
-  return execute(context, 'run', file)
+export async function runCommand(context: RunContext, file?: string) {
+  return executeInput(context, readBody<ExecutionInput>(file))
 }
 
 /** Execute the preserved plan of a recorded experiment. */
 export function replayCommand(context: RunContext, id?: string) {
-  return execute(context, 'replay', id)
+  return executeInput(context, { replay: id })
 }

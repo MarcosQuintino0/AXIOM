@@ -16,12 +16,18 @@ type WorkspaceCommand = (
   budget: ReturnType<typeof policy>,
 ) => unknown
 
+function streamOnly(): never {
+  throw new Error('This command requires the CLI with --stdin')
+}
+
 const workspaceCommands: Readonly<Record<string, WorkspaceCommand>> = {
   orient: ({ mission }, _argument, _detail, budget) => orientation(mission, budget),
   mission: ({ mission }, _argument, _detail, budget) => missionDetails(mission, budget),
   brief: ({ mission }, _argument, _detail, budget) => briefing(mission, budget),
   status: ({ state }) => state,
   read: readSource,
+  sources: streamOnly,
+  experiments: streamOnly,
   context: collectContext,
   impact: analyzeImpact,
   pulse: async (context) => {
@@ -196,8 +202,23 @@ export async function runWorkspaceCommand(
   argument?: string,
   detail?: string | Record<string, unknown>,
 ): Promise<unknown> {
+  return dispatchWorkspace(root, [command, argument, detail])
+}
+
+/** Check the stream identity under the same lock used to dispatch the command. */
+export async function dispatchWorkspace(
+  root: string,
+  [command, argument, detail]: readonly [
+    string,
+    string | undefined,
+    (string | Record<string, unknown> | undefined)?,
+  ],
+  checkSession?: (context: RunContext) => void,
+): Promise<unknown> {
+  if (command === 'sources' || command === 'experiments') return streamOnly()
   let closed: RunContext | undefined
   const result = await withRun(root, command, (context) => {
+    checkSession?.(context)
     if (command === 'close' && process.env.QA_PRODUCT_REGISTRY && context.mission.blind === false)
       closed = context
     const budget = policy(context.mission)
