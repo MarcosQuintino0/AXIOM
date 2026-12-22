@@ -1,5 +1,6 @@
 # Hipóteses
 
+- [Cinco prioridades da investigação](EXP-0066.md)
 - [Leitura conjunta de fontes curtas](EXP-0065.md)
 - [Relevância e sequências de investigação](EXP-0064.md)
 - [Pedido simples e investigação com histórico](EXP-0063.md)
