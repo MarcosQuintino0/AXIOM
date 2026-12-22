@@ -1,5 +1,6 @@
 # Resultados
 
+- [Recursos de investigação em dez entregas](recursos-investigacao.md)
 - [Uso de ferramentas na investigação](uso-investigacao.md)
 - [Canais de investigação e custo da sessão](canais-investigacao.md)
 - [Aceite do laboratório operacional](aceite-laboratorio.md)
