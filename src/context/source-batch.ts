@@ -51,6 +51,13 @@ interface Report {
   size: number
 }
 
+interface SourceRead {
+  path: string
+  kind: SourceBatchFile['kind']
+  /** File text before redaction, or undefined when it could not be read. */
+  raw: string | undefined
+}
+
 const invalidInput = 'invalid-source-batch'
 const marker = '[REDACTED]'
 const maxTerms = 16
@@ -60,6 +67,7 @@ const maxFile = 256 * 1024
 const maxLine = 360
 const maxHits = 200
 const maxResponse = 24_000
+const maxParallelReads = 8
 
 function isTerm(value: unknown): value is string {
   return (
@@ -123,12 +131,40 @@ function declaredCandidates(mission: MissionSources, gaps: Gaps): Candidates {
   return candidates
 }
 
-/** Return searchable redacted lines, or none when the file cannot be reported reliably. */
-async function redactedLines(root: string, source: string, gaps: Gaps): Promise<string[]> {
-  let raw: string
+/** Read one file without ever rejecting, so that a read-ahead failure stays handled. */
+async function readRaw(root: string, source: string): Promise<string | undefined> {
   try {
-    raw = await boundedText(await scopedPath(root, source), maxFile)
+    return await boundedText(await scopedPath(root, source), maxFile)
   } catch {
+    return undefined
+  }
+}
+
+/**
+ * Read the candidates within a sliding window and yield them in declared order.
+ * No read starts after the consumer stops, and none outlives the generator.
+ */
+async function* orderedReads(root: string, candidates: Candidates): AsyncGenerator<SourceRead> {
+  const waiting = [...candidates]
+  const pending: Promise<SourceRead>[] = []
+  const fill = () => {
+    for (const [path, kind] of waiting.splice(0, maxParallelReads - pending.length))
+      pending.push(readRaw(root, path).then((raw) => ({ path, kind, raw })))
+  }
+  try {
+    fill()
+    for (let head = pending.shift(); head; head = pending.shift()) {
+      yield await head
+      fill()
+    }
+  } finally {
+    await Promise.all(pending)
+  }
+}
+
+/** Return searchable redacted lines, or none when the file cannot be reported reliably. */
+function redactedLines(raw: string | undefined, gaps: Gaps): string[] {
+  if (raw === undefined) {
     gaps.add('source-unavailable')
     return []
   }
@@ -186,6 +222,7 @@ function appendHits(
 
 /**
  * Look up literal, case-sensitive identifiers in the mission documents and sources.
+ * Reads overlap within a bounded window, and results keep the declared order.
  *
  * @param root - Workspace root that bounds every read.
  * @param mission - Mission declaring the authorized documents and sources.
@@ -205,8 +242,9 @@ export async function sourceBatch(
     hitCount: 0,
     size: JSON.stringify({ complete: false, files: [], gaps: gapCodes }).length,
   }
-  for (const [path, kind] of declaredCandidates(mission, report.gaps)) {
-    const lines = await redactedLines(root, path, report.gaps)
+  const candidates = declaredCandidates(mission, report.gaps)
+  for await (const { path, kind, raw } of orderedReads(root, candidates)) {
+    const lines = redactedLines(raw, report.gaps)
     const hits = matchingHits(lines, terms, report.gaps)
     if (!appendHits(report, { path, kind, hits: [] }, hits)) break
   }

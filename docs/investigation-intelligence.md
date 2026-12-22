@@ -53,7 +53,24 @@ Nesse exemplo, há uma regra para investigar. Uma fonte ficou indisponível. Rec
 - Até 200 linhas de até 360 unidades UTF-16 cada e 24 mil unidades no JSON. Para `hit-limit` ou `response-limit`, reduza os termos. Para `line-too-long`, confira o trecho autorizado. Linhas alteradas pela proteção são omitidas. Um marcador de proteção também sinaliza `source-redacted`. Se a numeração mudar, o arquivo inteiro fica de fora com `source-lines-changed`.
 - Para `source-limit`, reveja o conjunto de fontes autorizadas. Para `no-sources`, `source-path-invalid` ou `source-unavailable`, confira declarações e disponibilidade. A CLI rejeita listas inválidas na entrada da missão. O módulo também sinaliza `source-list-invalid` se chamado diretamente. Consulte a [decisão 0053](arquitetura/decisoes/0053-consulta-literal.md).
 
+### Vários lotes na mesma missão
+
+Se o cliente já sabe quais chaves procurar e vai repetir a busca na mesma pasta, inicie uma vez `qa context --batch --stdin`. Envie JSON em UTF-8, um pedido por linha. A primeira forma usa um arquivo local. A segunda envia a lista diretamente e permite trocar as chaves sem criar arquivos.
+
+```jsonl
+{"batch":"termos.json"}
+{"batch":{"terms":["saldoDisponivel","prazoEstorno"]}}
+```
+
+Aguarde uma linha JSON por pedido, na mesma ordem. Sucesso tem os mesmos campos de uma busca avulsa. Confira `complete` e `gaps` antes de concluir ausência. Uma linha com `error` representa falha, mesmo que a próxima dê certo. Se houver `Session busy`, aguarde a liberação da missão. Confira a missão e a entrada local se houver `Batch request failed`. Nunca copie segredos para a lista.
+
+Cada pedido admite até 4.096 bytes sem a quebra de linha. Use um arquivo de termos quando necessário. Linhas vazias, inválidas ou longas demais recebem um erro e contam no limite do processo. Na linha 1.001, o processo responde com erro e encerra. Feche a entrada ao terminar. O código de saída é 1 se algum pedido falhou e 0 se todos foram atendidos. A combinação sem as três palavras exatas não ativa o fluxo.
+
+O processo confere novamente a missão e lê as fontes a cada consulta. Mudanças de missão exigem nova pasta. Limites de fontes e registros de tentativas permanecem. Um processo só atende uma pasta, sem serviço permanente ou cache de conteúdo. Veja a [decisão 0055](arquitetura/decisoes/0055-consulta-sequencial.md) e os [tempos medidos](../evals/results/fluxo-investigacao.md).
+
 ## Metas e próximos testes
+
+O [piloto de 22/12](../evals/results/fluxo-investigacao.md) separa dez critérios de investigação e custo dos indicadores de latência da consulta. Ele mede um recorte da skill em simuladores. Não substitui o placar abaixo nem comprova o ganho do pacote completo.
 
 O [placar de dez entregas](engenharia/valor-investigacao.md) acompanha o progresso em doze metas. Exige pelo menos onze e preserva as exigências de qualidade. A [rodada de descoberta e memória](../evals/results/valor-acumulado.md) registra as comparações e os limites dessa avaliação.
 

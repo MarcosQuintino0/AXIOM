@@ -83,6 +83,10 @@ node src/cli.mjs --root 'C:\QA-missoes\retail\missions\primeira' product 'avalie
 | Avalie esse merge e veja os impactos dele no sistema | qa-impacto |
 | Olhe esse chamado e monte um plano de testes e veja quais impactos tem no sistema e procure bugs | qa-impacto → qa-planejar → qa-investigar |
 | Analise o chamado | qa-planejar, modo `analysis` |
+| Analise o chamado e procure regressões | qa-planejar → qa-investigar, modo `analysis` |
+| Olhe o último commit e procure regressões | qa-impacto → qa-investigar, modo `analysis` |
+| Procure regressões e execute os testes | qa-investigar, modo `execution` |
+| Procure regressões nos botões Salvar e Executar | qa-investigar, modo `analysis` |
 | Procure bugs e execute os testes | qa-investigar, modo `execution` |
 
 Em `prepared`, `plan` mostra o modo e, para cada etapa, entrada, saída, área, fontes, operações, custo e dependências ([ADR 0027](arquitetura/decisoes/0027-capacidades-produto.md)). Em `analysis`, nenhuma etapa inclui `run-lab-tests`. `grantsAccess` é sempre `false`: o plano descreve o trabalho e não amplia a missão. Fora de uma pasta de produto, a resposta é `clarify` com `workspace`. Um perfil ambíguo responde `clarify` com `product`; os demais usos do perfil, como o recibo do `close`, continuam falhando de forma fechada.

@@ -36,7 +36,7 @@ export const usage: Readonly<Record<string, readonly [string, string]>> = {
   read: ['arquivo [linha]', 'Lê uma fonte declarada na missão.'],
   context: [
     '[termos] [caracteres]',
-    'Seleciona por relevância. Use qa context --batch termos.json para buscar literais nas fontes locais da missão.',
+    'Seleciona por relevância. Para chaves literais nas fontes locais use qa context --batch termos.json ou qa context --batch --stdin para vários lotes na mesma missão.',
   ],
   impact: ['[termos]', 'Analisa alterações e riscos funcionais.'],
   pulse: ['', 'Resume as atribuições e observações da equipe.'],

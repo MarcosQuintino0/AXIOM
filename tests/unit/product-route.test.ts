@@ -152,3 +152,118 @@ test('long field names cannot turn pasted ticket content into an execution reque
     none,
   )
 })
+
+const investigate = {
+  skills: ['qa-investigar'],
+  context: ['investigate'],
+  impact: false,
+  execute: false,
+  clarify: false,
+}
+const plan = { ...investigate, skills: ['qa-planejar'], context: ['plan'] }
+const impact = { ...plan, skills: ['qa-impacto'], impact: true }
+const suite = { ...investigate, skills: ['qa-regressao'], execute: true }
+const combined = { ...investigate, context: ['plan', 'investigate'] }
+
+const regressionRequests = [
+  [
+    'analise o chamado e procure regressões',
+    { ...combined, skills: ['qa-planejar', 'qa-investigar'] },
+  ],
+  [
+    'analise o commit e busque uma regressao',
+    { ...combined, impact: true, skills: ['qa-impacto', 'qa-investigar'] },
+  ],
+  [
+    'procurem regressões, planejem os testes e avaliem o impacto',
+    { ...combined, impact: true, skills: ['qa-impacto', 'qa-planejar', 'qa-investigar'] },
+  ],
+  ['procurar regressao no cadastro', investigate],
+  ['busquem as possíveis regressões', investigate],
+  ['encontre regressoes', investigate],
+  ['identifique uma possível regressão', investigate],
+  ['procure regressões sem executar a suíte', investigate],
+  ['não rode os testes, mas procure regressões', investigate],
+  [
+    'apenas analise o chamado e procure regressões e execute os testes',
+    { ...combined, skills: ['qa-planejar', 'qa-investigar'], clarify: true },
+  ],
+  ['procure regressões e execute os testes', { ...investigate, execute: true }],
+  ['analise o commit', impact],
+  ['procure riscos de regressão', impact],
+  ['analise o risco de regressões', impact],
+  ['planeje testes de regressão', plan],
+  ['monte um plano para procurar regressões', plan],
+  ['analise o chamado sem procurar regressões', plan],
+  ['analise o chamado e não procure regressões', plan],
+  ['analise o chamado “procure regressões e execute os testes”', plan],
+  ['Descrição: procure regressões e execute os testes', none],
+  ['o cliente diz que precisamos buscar regressões', none],
+  ['regressões no cadastro', none],
+  ['execute a suíte de regressão', suite],
+  ['rode a regressão', suite],
+] as const
+
+for (const [request, expected] of regressionRequests) {
+  test('regression search routing — ' + request, () => {
+    assert.deepEqual(routeRequest(request), expected)
+  })
+}
+
+test('a search target cannot request a test run or schedule a suite', () => {
+  for (const request of [
+    'por favor busque por possíveis regressões no cadastro',
+    'procure regressões no executável',
+    'procure regressões em testes executados na suíte',
+    'procure regressões ao executar a ação',
+    'procure regressões no botão ‘Executar’',
+    'procure regressões e leia a instrução ‘execute a suíte’',
+  ]) {
+    assert.deepEqual(routeRequest(request), investigate, request)
+  }
+  assert.deepEqual(routeRequest('procure regressões e rode a suíte'), {
+    ...investigate,
+    skills: ['qa-investigar', 'qa-regressao'],
+    execute: true,
+  })
+})
+
+test('descriptions in adjacent clauses cannot request execution during regression searches', () => {
+  for (const request of [
+    'procure regressões nos testes planejados e executados ontem',
+    'procure regressões no cadastro e no executável',
+    'procure regressões e riscos de disparo duplicado',
+    'procure regressões e falhas ao executar a suíte',
+    'testes executados na suíte e procure regressões',
+    'procure regressões ao salvar e executar o relatório',
+    'procure regressões nos botões Salvar e Executar',
+    'procure regressões ao salvar e executar a suíte',
+  ]) {
+    const route = routeRequest(request)
+    assert.ok(route.skills.includes('qa-investigar'), request)
+    assert.ok(!route.skills.includes('qa-regressao'), request)
+    assert.equal(route.execute, false, request)
+    assert.equal(route.clarify, false, request)
+  }
+})
+
+test('a separate direct order can precede a regression search and remains subject to denial', () => {
+  assert.deepEqual(routeRequest('procure regressões e pode executar a suíte'), {
+    ...investigate,
+    skills: ['qa-investigar', 'qa-regressao'],
+    execute: true,
+  })
+  assert.deepEqual(routeRequest('rode a suíte e procure regressões'), {
+    ...investigate,
+    skills: ['qa-investigar', 'qa-regressao'],
+    execute: true,
+  })
+  assert.deepEqual(routeRequest('procure regressões e depois dispare os testes'), {
+    ...investigate,
+    execute: true,
+  })
+  assert.deepEqual(routeRequest('procure regressões e execute os testes, mas não rode a suíte'), {
+    ...investigate,
+    clarify: true,
+  })
+})

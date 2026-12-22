@@ -1,5 +1,6 @@
 # Resultados
 
+- [Consultas, investigação livre e memória de regras](fluxo-investigacao.md)
 - [Descoberta, memória persistente e custo por entrega](valor-acumulado.md)
 - [Consulta literal, diagnóstico e entregas sucessivas](contexto-lote.md)
 - [Continuidade, escolha e leitura de caminhos](continuidade.md)

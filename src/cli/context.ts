@@ -67,12 +67,13 @@ async function batchInput(root: string, argument?: string): Promise<unknown> {
 export async function collectContext(
   { mission, root, state, dir }: RunContext,
   query?: string,
-  detail?: string,
+  detail?: string | Record<string, unknown>,
 ) {
   state.contextCalls++
   if (query === '--batch') {
     const { sourceBatch } = await import('../context/source-batch.js')
-    return sourceBatch(root, mission, await batchInput(root, detail))
+    const input = typeof detail === 'object' ? detail : await batchInput(root, detail)
+    return sourceBatch(root, mission, input)
   }
   const { buildContext } = await import('../context/index.js')
   const config = process.env.QA_ZOHO_CONFIG

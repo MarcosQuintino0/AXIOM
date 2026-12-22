@@ -1,5 +1,12 @@
 # Hipóteses
 
+- [Referências por roteiro](EXP-0050.md)
+- [Regressão de estado em dez versões](EXP-0049.md)
+- [Entrega de evidência vinculada ao roteiro](EXP-0048.md)
+- [Hipótese de cálculo com novas entradas](EXP-0047.md)
+- [Reconferência de valores em dez entregas](EXP-0046.md)
+- [Entrada e investigação livre](EXP-0045.md)
+- [Consulta literal sequencial](EXP-0044.md)
 - [Transferência entre chaves](EXP-0043.md)
 - [Complemento depois do plano livre](EXP-0042.md)
 - [Reuso de políticas com processos independentes](EXP-0041.md)
