@@ -6,6 +6,7 @@ import { test, type TestContext } from 'node:test'
 import { inspect } from 'node:util'
 
 import type { MissionSources } from '../../src/context/evidence-types.js'
+import { scopedPath } from '../../src/context/safety.js'
 import { sourceBatch } from '../../src/context/source-batch.js'
 
 const sizeLimit = 256 * 1024
@@ -286,16 +287,23 @@ test('does not follow a linked directory', async (t) => {
   })
 })
 
-test('does not follow a linked file', async (t) => {
+test('rejects a link at the final path component before opening it', async (t) => {
   const root = await workspace(t, { 'src/good.ts': 'needle\n' })
+  const link = join(root, 'src', 'link.ts')
   try {
-    await symlink(join(root, 'src', 'good.ts'), join(root, 'src', 'link.ts'), 'file')
+    await symlink(join(root, 'src', 'good.ts'), link, 'file')
   } catch (error) {
-    if (!(error instanceof Error && 'code' in error && error.code === 'EPERM')) throw error
-    t.skip('the operating system denies file symlink creation')
-    return
+    if (
+      process.platform !== 'win32' ||
+      !(error instanceof Error && 'code' in error && error.code === 'EPERM')
+    )
+      throw error
+    // An unprivileged Windows account can create a junction at the same final component.
+    await mkdir(join(root, 'target'))
+    await symlink(join(root, 'target'), link, 'junction')
   }
 
+  await assert.rejects(scopedPath(root, 'src/link.ts'), /symbolic-link/)
   assert.deepEqual(await sourceBatch(root, { sources: ['src/link.ts', 'src/good.ts'] }, needle), {
     complete: false,
     files: [sourceHits('src/good.ts', [1, 'needle'])],
