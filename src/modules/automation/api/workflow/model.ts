@@ -134,9 +134,9 @@ export type OpenIssue = Issue & {
   kind: IssueKind
 }
 
-/** Latest decision that reopened an issue, kept apart from the issue published as pending. */
-export type Reopening = Pick<EventHeader, 'actor' | 'at'> &
-  Pick<Resolution, 'issueId' | 'reason' | 'evidence'> & { eventId: string }
+/** Latest decision that reopened an issue, kept apart from the published case state. */
+type Reopening = Pick<EventHeader, 'actor' | 'at'> &
+  Pick<Resolution, 'reason' | 'evidence'> & { eventId: string }
 
 export type CaseState = {
   scenario: Scenario
@@ -145,7 +145,6 @@ export type CaseState = {
   changeEvent: string
   required: boolean
   issue?: OpenIssue
-  reopening?: Reopening
   ruling?: EventHeader & NonNullable<Resolution['ruling']>
   lastAttempt?: string
   reviewEvent?: string
@@ -161,6 +160,8 @@ export type Workflow = {
   fingerprints: Map<string, Set<string>>
   returns: Map<string, number>
   attempts: Map<string, Attempt>
+  /** Keyed by the event ID of the criticism each decision answered. */
+  reopenings: Map<string, Reopening>
   planRevision: number
   frozenRevision: number
   pause?: EventHeader & { reason: string }

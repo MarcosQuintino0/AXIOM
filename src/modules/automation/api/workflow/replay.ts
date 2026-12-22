@@ -74,6 +74,7 @@ function initialState(input: WorkflowInput): Workflow {
     fingerprints: new Map(),
     returns: new Map(),
     attempts: new Map(),
+    reopenings: new Map(),
     planRevision: 0,
     frozenRevision: 0,
   }

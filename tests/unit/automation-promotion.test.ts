@@ -461,3 +461,88 @@ test('gate and api gate answer the same with or without planned proof kinds', as
   assert.deepEqual(await apiGate(), gated)
   assert.partialDeepStrictEqual(gated, { passed: true, cleanup: { matched: true } })
 })
+
+const outside = (detail: string, ids: string[] = []) => ({
+  code: 'contrast-outside-scope',
+  ids,
+  owner: 'planner',
+  action:
+    'Add the contrast to the plan and scope, or split catalog, plan, scope and review together.',
+  detail,
+})
+const unlisted = (binding: string) => binding + ': accepted contrast outside the gate scope'
+
+async function firstOnly(t: TestContext, second: Kind) {
+  const space = await pair(t, second)
+  const { save, documents, cases } = space
+  save('scope', { ...documents.scope, required: [cases[0].required] })
+  save('plan', { ...documents.plan, planned: [cases[0].planned] })
+  return space
+}
+
+test('an accepted contrast outside the scope holds the suite for every observed kind', async (t) => {
+  for (const kind of ['persistence', 'response', 'screen'] as const) {
+    const { root } = await firstOnly(t, kind)
+    const opinion = await promote(root)
+    assert.equal(opinion.decision, 'hold', kind)
+    assert.deepEqual(opinion.reasons, [outside(unlisted('B2'))], kind)
+    assert.partialDeepStrictEqual(opinion.criteria, [{ id: 'C1', status: 'ready' }])
+  }
+})
+
+test('an accepted readback outside the scope holds the criterion it belongs to', async (t) => {
+  const space = workspace(t)
+  const reply = declare(await contrastCase(space, 1, 'response'), 'read', 'response')
+  const readback = await contrastCase(space, 2, 'persistence', { criterion: 1 })
+  const documents = publish(space, [reply, readback])
+  space.save('catalog', { ...documents.catalog, criteria: [reply.criterion] })
+  space.save('scope', { ...documents.scope, required: [reply.required] })
+  space.save('plan', { ...documents.plan, planned: [reply.planned] })
+  assert.partialDeepStrictEqual(await promote(space.root), {
+    decision: 'hold',
+    reasons: [outside(unlisted('B2'), ['C1'])],
+    criteria: [{ id: 'C1', binding: 'B1', status: 'hold', reasons: ['contrast-outside-scope'] }],
+  })
+})
+
+test('an extra accepted attempt of a scoped binding is identified', async (t) => {
+  const space = workspace(t)
+  const contrast = await contrastCase(space, 1, 'response', { repeats: 2 })
+  const item = declare(contrast, 'read', 'response')
+  const documents = publish(space, [item])
+  assert.partialDeepStrictEqual(await promote(space.root), {
+    decision: 'hold',
+    reasons: [
+      outside('B1: accepted attempt outside the gate scope (testRevision t1, run ["R1",1,0])', [
+        'C1',
+      ]),
+      { code: 'delivery-not-passed', ids: ['C1'], detail: 'run-mismatch' },
+    ],
+    criteria: [{ id: 'C1', status: 'hold' }],
+  })
+  const runs = ['["R1",0,0]', '["R1",1,0]']
+  space.save('scope', { ...documents.scope, required: [{ ...item.required, runs }] })
+  space.save('plan', { ...documents.plan, planned: [{ ...item.planned, runs }] })
+  assert.partialDeepStrictEqual(await promote(space.root), { decision: 'ready', reasons: [] })
+})
+
+test('each binding outside the scope is reported once and in a stable order', async (t) => {
+  const space = workspace(t)
+  const first = declare(await contrastCase(space, 1, 'response'), 'read', 'response')
+  const second = await contrastCase(space, 2, 'response', { repeats: 2 })
+  const third = await contrastCase(space, 3, 'response')
+  const documents = publish(space, [third, second, first])
+  space.save('scope', { ...documents.scope, required: [first.required] })
+  space.save('plan', { ...documents.plan, planned: [first.planned] })
+  assert.deepEqual((await promote(space.root)).reasons, [
+    outside(unlisted('B2')),
+    outside(unlisted('B3')),
+  ])
+})
+
+test('contrasts that are all inside the scope stay ready', async (t) => {
+  for (const kind of ['response', 'screen'] as const) {
+    const { root } = await pair(t, kind)
+    assert.partialDeepStrictEqual(await promote(root), { decision: 'ready', reasons: [] })
+  }
+})

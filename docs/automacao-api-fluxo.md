@@ -120,6 +120,9 @@ Caso e critério têm IDs diferentes. Não use um no lugar do outro.
 | Diário e ficha | `id` do caso, como `P02`, e `criterion.id`, como `C4` |
 | Plano de cobertura | `id` em `planned`, igual a `criterion.id` |
 | Escopo do gate e parecer | `id` igual a `criterion.id` e o `binding` da comparação que o prova |
+| Índice de limpeza (`--cleanup`) | `criterion` igual a `criterion.id`, o mesmo `binding` do escopo e `caseId` do caso capturado na execução, igual a `identity.case` do recibo de dados |
+
+O `caseId` do índice de limpeza pode diferir do `id` do caso no diário da missão. Copie-o do recibo de dados. Usar `P02` quando a captura registrou outro ID leva à recusa da limpeza.
 
 Mantenha `criterion.id` e sua revisão do diário ao parecer e registre quais casos cada `binding` prova. Dois casos podem citar o mesmo critério. Nesse caso há uma só entrada no plano de cobertura e um só `binding` no escopo. Se os casos exigem comparações distintas, peça critérios próprios ao responsável pela regra antes de gerar. Sem isso, registre o caso que o parecer não confere.
 

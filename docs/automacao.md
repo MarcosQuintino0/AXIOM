@@ -780,6 +780,7 @@ Um motivo `hold` prevalece sobre `review`. Só a ausência de motivos produz `re
 | `normalized-evidence`, `review-missing` | `hold` | O escopo não cita uma revisão de contraste ou o arquivo citado não existe. |
 | `missing-reviewed-contrast` | `review` | Falta contraste revisado, como na autoria direta. |
 | `contrast-refused` | `hold` | O contraste revisado foi recusado. A causa fica em `detail`. |
+| `contrast-outside-scope` | `hold` | A revisão tem um contraste aceito cujo `binding` ou tentativa não está no escopo, seja de resposta, releitura ou tela. O `binding` fica em `detail`. Sem critério do escopo relacionado, `ids` fica vazio. |
 | `product-failed` | `hold` | Uma comparação falhou ou ficou instável no produto. |
 | `delivery-not-passed` | `hold` | Critério, vínculo, revisão ou tentativas não chegaram a um resultado aprovado. |
 | `high-risk-omitted`, `inventory-incomplete` | `hold` | Falta um critério de alto risco ou parte do inventário. |
@@ -796,6 +797,8 @@ Um motivo `hold` prevalece sobre `review`. Só a ausência de motivos produz `re
 O mesmo escopo aceita leituras de tela e de API. A tela não exige diário de API. Uma escrita de tela vai a revisão, pois nenhum dos gates a aceita.
 
 Tela com escrita de API precisa ser dividida por camada. `gate` recusa a escrita e `api gate` recusa a tela. Separe catálogo, plano, escopo e revisão de contraste antes de gerar. Dividir só o escopo não basta: os gates reprovam um critério de alto risco do catálogo que falte nele. Confira que a união das partes mantém todos os critérios e rode gate e parecer em cada uma. Se a suíte já foi gerada, preserve o plano original e registre a divisão com o responsável pelo planejamento.
+
+A revisão citada no escopo deve conter só os contrastes desse escopo. Se você dividir o escopo e reutilizar a revisão inteira, o parecer retém a suíte com `contrast-outside-scope`. Inclua o contraste no plano e no escopo ou divida também catálogo, plano e revisão. Não retire um contraste da revisão só para obter `ready`, porque ele pode ser a única prova de uma escrita.
 
 A CLI não autentica quem revisou nem quando o plano foi criado. Ela também não descobre uma escrita não declarada no preparo, salvo se a releitura ou um recibo a revelar.
 

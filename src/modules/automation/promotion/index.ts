@@ -40,6 +40,18 @@ function reportEvidence({ scope }: Inputs, contrasts: Contrasts, ids: string[], 
   }
 }
 
+// An accepted contrast that no mandatory row asks about would otherwise never be assessed.
+function reportOutsideScope({ scope, resolved }: Inputs, contrasts: Contrasts, add: Add) {
+  for (const { binding, testRevision, run } of contrasts.outside) {
+    const criterion = resolved.input.bindings.find((item) => item.id === binding)?.criterion
+    const affected = scope.required.filter((row) => row.id === criterion).map((row) => row.id)
+    const detail = scope.required.some((row) => row.binding === binding)
+      ? `accepted attempt outside the gate scope (testRevision ${testRevision}, run ${run})`
+      : 'accepted contrast outside the gate scope'
+    add('contrast-outside-scope', affected, binding + ': ' + detail)
+  }
+}
+
 function inventoryOf({ resolved }: Inputs) {
   return { ...resolved.scope, withheld: resolved.withheld, changed: resolved.changes.length }
 }
@@ -87,6 +99,7 @@ export async function promotionCommand(root: string, args: string[]) {
   const decision = assessDelivery({ ...resolved.input, observations }, inputs.manifest)
   reportPlan(plan, inputs.plan !== undefined, log.add)
   reportEvidence(inputs, contrasts, ids, log.add)
+  reportOutsideScope(inputs, contrasts, log.add)
   reportDelivery(decision, log.add)
   reportGateSplit(scope, log.add)
   for (const row of scope.required) reportRequirement(row, plan, contrasts, log.add)

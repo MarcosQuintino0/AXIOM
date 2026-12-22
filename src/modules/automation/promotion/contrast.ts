@@ -42,13 +42,22 @@ export async function freshContrasts(
       ),
     ),
   )
+  const mandatory = new Set(
+    scope.required.flatMap((row) =>
+      row.runs.map((run) => attemptKey(row.binding, row.testRevision, run)),
+    ),
+  )
   const observed = (row: Requirement) =>
     row.runs.map((run) => kinds.get(attemptKey(row.binding, row.testRevision, run)))
+  const origins = accepted.flatMap((link) => link.origins)
   return {
     reviewAbsent: path !== undefined && inspection === undefined,
     imported: inspection?.imported ?? [],
     refused: inspection?.refused ?? [],
-    origins: accepted.flatMap((link) => link.origins),
+    origins,
+    outside: origins.filter(
+      ({ binding, testRevision, run }) => !mandatory.has(attemptKey(binding, testRevision, run)),
+    ),
     covers: (row: Requirement) =>
       row.runs.every((run) => kinds.has(attemptKey(row.binding, row.testRevision, run))),
     observed,

@@ -77,6 +77,6 @@ export function resolveIssue(state: Workflow, event: Event & { type: 'resolve' }
     return
   }
   const { id: eventId, issueId, actor, at, reason, evidence } = event
-  item.reopening = { eventId, issueId, actor, at, reason, evidence }
+  state.reopenings.set(issueId, { eventId, actor, at, reason, evidence })
   item.status = issue.stage === 'plan' ? 'replan' : 'author'
 }

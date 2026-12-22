@@ -22,6 +22,11 @@ const rules = {
     'Review a fresh contrast for every mandatory attempt.',
   ),
   'contrast-refused': rule('hold', 'reviewer', 'Correct the refused contrast and review it again.'),
+  'contrast-outside-scope': rule(
+    'hold',
+    'planner',
+    'Add the contrast to the plan and scope, or split catalog, plan, scope and review together.',
+  ),
   'inventory-incomplete': rule('hold', 'author', 'Resolve the incomplete or changed inventory.'),
   'product-failed': rule('hold', 'qa-owner', 'Triage the product failure before promoting.'),
   'delivery-not-passed': rule('hold', 'executor', 'Run every mandatory attempt on this delivery.'),

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 
 import type { briefCommand } from '../../src/modules/automation/api/workflow/brief.js'
+import type { assessWorkflow } from '../../src/modules/automation/api/workflow/index.js'
 import { automationCommand } from '../../src/modules/automation/index.js'
 
 type Brief = Awaited<ReturnType<typeof briefCommand>>
@@ -357,6 +358,51 @@ test('reports only the reopening after a deferral, without changing api workflow
     },
   ])
 })
+
+const laterCriticism = [
+  {
+    name: 'right after the reopening',
+    events: [],
+    attemptId: 'P02-run-1',
+    issue: { ...criticism('proof-P02-1'), stage: 'proof', kind: 'technical', openedBy: 'd' },
+    correction: { ...criticism('proof-P02-1'), resolution: resolved('reopen', 'qa') },
+  },
+  {
+    name: 'after a later criticism',
+    events: rejected(2, 'implementation'),
+    attemptId: 'P02-run-2',
+    issue: { ...criticism('proof-P02-2'), stage: 'proof', kind: 'revision', openedBy: 'd' },
+    correction: criticism('proof-P02-2'),
+  },
+]
+
+for (const scenario of laterCriticism)
+  test('keeps the reopening out of the api workflow cases ' + scenario.name, async (t) => {
+    const events = [
+      ...ready(),
+      ...rejected(1, 'technical'),
+      resolve('reopen', 'qa', 'proof-P02-1'),
+      ...scenario.events,
+    ]
+    const root = save(t, events)
+    const output = await automationCommand(root, ['api', 'workflow', 'flow.json'])
+    const workflow = output as ReturnType<typeof assessWorkflow>
+    const expected = {
+      scenario: selected,
+      revision: 1,
+      status: 'author',
+      changeEvent: 'plan-1',
+      required: true,
+      reviewEvent: 'approve-P02-1',
+      lastAttempt: scenario.attemptId,
+      issue: scenario.issue,
+    }
+    assert.deepEqual(workflow.plan?.cases, [expected])
+    assert.deepEqual(Object.keys(workflow.plan?.cases[0] ?? {}), Object.keys(expected))
+    assert.doesNotMatch(JSON.stringify(output), /"reopening"/)
+    assert.ok(workflow.history.some(({ id, type }) => id === 'reopen' && type === 'resolve'))
+    assert.deepEqual((await brief(root)).cases[0]?.correction, scenario.correction)
+  })
 
 test('keeps a reopening inside its own case', async (t) => {
   const events = [

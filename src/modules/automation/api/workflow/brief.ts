@@ -61,19 +61,12 @@ function ruleOf(state: Workflow, { scenario, ruling }: CaseState) {
   return { basis, revision, kind: source?.kind, reference: source?.reference }
 }
 
-/** A reopening applies only to the criticism it answered, never to a later one. */
-function resolutionOf({ issue, reopening }: CaseState) {
-  if (!reopening || reopening.issueId !== issue?.eventId) return undefined
-  const { eventId, actor, at, reason, evidence } = reopening
-  return { eventId, actor, at, reason, evidence }
-}
-
 /** Open proof-stage criticism that sent the case back to the author. */
-function correctionOf(item: CaseState) {
-  const { issue } = item
+function correctionOf(state: Workflow, { issue }: CaseState) {
   if (issue?.stage !== 'proof') return undefined
   const { key, detail, evidence, closeWhen, eventId } = issue
-  const resolution = resolutionOf(item)
+  // A reopening applies only to the criticism it answered, never to a later one.
+  const resolution = state.reopenings.get(eventId)
   return { key, detail, evidence, closeWhen, eventId, ...(resolution && { resolution }) }
 }
 
@@ -81,7 +74,7 @@ function briefCase(state: Workflow, item: CaseState) {
   const { scenario, revision, changeEvent, reviewEvent } = item
   const { id, operationId, effectId, criterion, condition, expected } = scenario
   const { risk, fault, evidence, reason, sourceRefs } = scenario
-  const correction = correctionOf(item)
+  const correction = correctionOf(state, item)
   return {
     id,
     revision,

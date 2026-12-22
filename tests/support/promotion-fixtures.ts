@@ -85,13 +85,26 @@ function scopeOf(kind: Kind) {
   }
 }
 
-/** Write the facts and both captured sides of one contrast, returning its reviewed records. */
-export async function contrastCase({ root, save }: Workspace, number: number, kind: Kind) {
-  const names = { id: 'C' + number, binding: 'B' + number, test: 'A' + number }
+/**
+ * Write the facts and both captured sides of one contrast, returning its reviewed records.
+ * The contrast may prove another criterion and capture several repeats of its test.
+ */
+export async function contrastCase(
+  { root, save }: Workspace,
+  number: number,
+  kind: Kind,
+  { criterion = number, repeats = 1 } = {},
+) {
+  const names = { id: 'C' + criterion, binding: 'B' + number, test: 'A' + number }
   const layer = kind === 'screen' ? ('frontend' as const) : ('backend' as const)
   const scope = scopeOf(kind)
-  const attempt = { run: 'R1', caseId: names.test, repeat: 0, retry: 0 }
-  const source = 'rules#' + number
+  const attempts = Array.from({ length: repeats }, (_, repeat) => ({
+    run: 'R1',
+    caseId: names.test,
+    repeat,
+    retry: 0,
+  }))
+  const source = 'rules#' + criterion
   save('facts-' + number, {
     id: names.test,
     product: 'warehouse',
@@ -115,9 +128,12 @@ export async function contrastCase({ root, save }: Workspace, number: number, ki
     ],
   })
   const side = (name: string, delivery: typeof good, value: number) => {
-    const file = name + '-' + number
-    save(file, { scope, delivery: token(delivery), attempt, ...traces(kind, value) })
-    return { delivery: token(delivery), expected: [attempt], files: [file + '.json'] }
+    const files = attempts.map((attempt) => {
+      const file = name + '-' + number + (attempt.repeat ? '-' + attempt.repeat : '')
+      save(file, { scope, delivery: token(delivery), attempt, ...traces(kind, value) })
+      return file + '.json'
+    })
+    return { delivery: token(delivery), expected: attempts, files }
   }
   save('contrast-' + number, {
     schema: 1,
@@ -165,7 +181,7 @@ function records(
     testRevision: 't1',
   }
   const link = {
-    plan: 'contrast-' + names.id.slice(1) + '.json',
+    plan: 'contrast-' + names.binding.slice(1) + '.json',
     project,
     binding: names.binding,
     side: 'baseline',
