@@ -105,13 +105,25 @@ qa automation api brief diario.json P02
 
 Os IDs são opcionais. A ficha é determinística e traz os casos aprovados e prontos para autoria.
 
-- `missionId`, `objective`, `environment` e `plan` com `revision`, `file` e `sha256`.
-- `cases` com IDs, revisões, eventos de plano e revisão, operação, efeito, critério, condição, esperado aprovado, risco, falha plausível, evidência, regra, fontes citadas e crítica aberta de D.
+- `missionId`, `objective`, `environment` e `plan` com `revision`, `file` e `sha256`. O `sha256` identifica o arquivo do diário lido e muda a cada evento. Para saber se o plano mudou, compare `plan.revision` e a `revision` de cada caso.
+- `cases` com IDs, revisões, eventos de plano e revisão, operação, efeito, critério, condição, esperado aprovado, risco, falha plausível, evidência, regra, fontes citadas e crítica aberta de D em `correction`. Se o QA ou o terceiro reabriu o caso, `correction.resolution` traz `eventId`, `actor`, `at`, `reason` e `evidence` dessa decisão. C corrige a prova conforme a crítica e a decisão.
 - `pending` com os demais casos ainda sem conclusão.
 
-O comando recusa plano não congelado, missão em pausa ou orçamento esgotado. Um ID desconhecido, repetido ou que não esteja pronto para autoria recusa a chamada inteira. Sem IDs, esses casos aparecem só em `pending`. O tempo é medido até `asOf` ou o último evento, por isso atualize `asOf` antes de gerar a ficha. A ficha não leva o conteúdo das análises isoladas. O diário completo permanece com o coordenador. C pede o plano original só se faltar algo e não transcreve casos. D recebe a revisão completa: plano original, diário, specs e rastros.
+O comando recusa plano não congelado, missão em pausa ou orçamento esgotado. Um ID desconhecido, repetido ou que não esteja pronto para autoria recusa a chamada inteira. Sem IDs, esses casos aparecem só em `pending`. O tempo é medido até `asOf` ou o último evento, por isso atualize `asOf` antes de gerar a ficha. A ficha não leva o conteúdo das análises isoladas. O diário completo permanece com o coordenador.
 
-Mantenha os mesmos IDs do plano ao parecer. Registre o custo por prova aceita, com todas as tentativas e devoluções no numerador. Não declare economia sem medição comparável.
+A ficha não traz `proof`, `dataMode` nem `runs`. O coordenador entrega esses três campos a C junto da ficha, copiados do [plano de cobertura](automacao.md#conferir-o-plano-anterior-à-geração) para cada `criterion.id` citado. Se um deles faltar, C pede o dado antes de escrever a prova. C pede o plano original só se faltar algo e não transcreve casos. D recebe a revisão completa: plano original, diário, specs e rastros.
+
+Caso e critério têm IDs diferentes. Não use um no lugar do outro.
+
+| Onde | Identificador |
+| --- | --- |
+| Diário e ficha | `id` do caso, como `P02`, e `criterion.id`, como `C4` |
+| Plano de cobertura | `id` em `planned`, igual a `criterion.id` |
+| Escopo do gate e parecer | `id` igual a `criterion.id` e o `binding` da comparação que o prova |
+
+Mantenha `criterion.id` e sua revisão do diário ao parecer e registre quais casos cada `binding` prova. Dois casos podem citar o mesmo critério. Nesse caso há uma só entrada no plano de cobertura e um só `binding` no escopo. Se os casos exigem comparações distintas, peça critérios próprios ao responsável pela regra antes de gerar. Sem isso, registre o caso que o parecer não confere.
+
+Registre o custo por prova aceita, com todas as tentativas e devoluções no numerador. Não declare economia sem medição comparável.
 
 ## Retomar e encaminhar
 

@@ -740,13 +740,13 @@ Os arquivos de `decide`, `document` e `gate` são JSON relativos à raiz de QA. 
 
 ### Parecer de promoção em observação
 
-Depois do gate, peça um parecer sobre a suíte gerada.
+Depois do gate, peça um parecer sobre a suíte gerada. Use `api gate` para escopo com escrita de API e `gate` para escopo só de leitura. O parecer não confere se o gate rodou nem se passou. `ready` não substitui essa aprovação.
 
 ```powershell
 qa automation promotion catalogo.json escopo.json --plan plano-original.json --cleanup limpeza.json
 ```
 
-`--plan`, `--cleanup` e as origens `alias=pasta` são opcionais na chamada. A falta deles pode impedir `ready`. O comando está em observação ([ADR 0061](arquitetura/decisoes/0061-promocao-observada.md)). Ele não substitui nem altera `gate`, `api gate` ou catálogos normalizados. O código de saída não muda com a decisão. Leia o campo `decision`.
+`--plan`, `--cleanup` e as origens `alias=pasta` são opcionais na chamada. A falta deles pode impedir `ready`. Se o arquivo indicado em `--plan` ou `--cleanup` não existe, a suíte fica retida, mesmo só com leituras. O comando está em observação ([ADR 0061](arquitetura/decisoes/0061-promocao-observada.md)). Ele não substitui nem altera `gate`, `api gate` ou catálogos normalizados. O código de saída não muda com a decisão. Leia o campo `decision`.
 
 No plano original, cada item de `planned` aceita o campo opcional `proof`. Fixe `proof` e [`dataMode`](automacao-api.md#decidir-sobre-a-prova) antes de gerar.
 
@@ -783,7 +783,8 @@ Um motivo `hold` prevalece sobre `review`. Só a ausência de motivos produz `re
 | `product-failed` | `hold` | Uma comparação falhou ou ficou instável no produto. |
 | `delivery-not-passed` | `hold` | Critério, vínculo, revisão ou tentativas não chegaram a um resultado aprovado. |
 | `high-risk-omitted`, `inventory-incomplete` | `hold` | Falta um critério de alto risco ou parte do inventário. |
-| `cleanup-missing`, `cleanup-refused` | `hold` | Falta o índice de limpeza ou ele foi recusado. A conferência é conjunta e marca todas as escritas de API. O índice deve conter só essas escritas. |
+| `gate-split-required` | `hold` | O escopo junta tela e escrita de API. Nenhum gate aceita essa combinação. |
+| `cleanup-missing`, `cleanup-refused` | `hold` | Falta o índice de limpeza ou ele foi recusado. A conferência é conjunta e marca todas as escritas de API. O índice deve conter só essas escritas. Se o arquivo indicado em `--cleanup` não existe, `cleanup-missing` marca o escopo inteiro. |
 | `cleanup-unverified` | `review` | Há recibos, mas falta um contraste de API aceito para ligá-los às tentativas. |
 | `web-cleanup-review` | `review` | A limpeza da tela precisa de revisão. |
 | `proof-insufficient` | `hold` | O plano pede releitura e só a resposta foi observada. |
@@ -792,7 +793,11 @@ Um motivo `hold` prevalece sobre `review`. Só a ausência de motivos produz `re
 | `write-declared-as-read` | `hold` | Uma releitura ou um recibo mostra escrita em um critério declarado como leitura. |
 | `manual-review` | `review` | O critério exige revisão humana. |
 
-O mesmo escopo aceita tela e API. A tela não exige diário de API e sua limpeza vai a revisão. A CLI não autentica quem revisou nem quando o plano foi criado. Ela também não descobre uma escrita não declarada no preparo, salvo se a releitura ou um recibo a revelar.
+O mesmo escopo aceita leituras de tela e de API. A tela não exige diário de API. Uma escrita de tela vai a revisão, pois nenhum dos gates a aceita.
+
+Tela com escrita de API precisa ser dividida por camada. `gate` recusa a escrita e `api gate` recusa a tela. Separe catálogo, plano, escopo e revisão de contraste antes de gerar. Dividir só o escopo não basta: os gates reprovam um critério de alto risco do catálogo que falte nele. Confira que a união das partes mantém todos os critérios e rode gate e parecer em cada uma. Se a suíte já foi gerada, preserve o plano original e registre a divisão com o responsável pelo planejamento.
+
+A CLI não autentica quem revisou nem quando o plano foi criado. Ela também não descobre uma escrita não declarada no preparo, salvo se a releitura ou um recibo a revelar.
 
 ## 5. Auditar a suíte
 

@@ -42,6 +42,17 @@ export function reportPlan(plan: Plan, present: boolean, add: Add) {
   }
 }
 
+/** No gate takes this mix: `gate` refuses writes and `api gate` refuses frontend criteria. */
+export function reportGateSplit({ required }: Scope, add: Add) {
+  const web = required.filter((row) => row.layer === 'frontend')
+  const writes = required.filter((row) => row.layer === 'backend' && row.dataMode === 'write')
+  if (web.length && writes.length)
+    add(
+      'gate-split-required',
+      [...web, ...writes].map((row) => row.id),
+    )
+}
+
 /** The proof kind every attempt reached, preferring to expose one that differs from the plan. */
 export function observedProof(
   row: Requirement,

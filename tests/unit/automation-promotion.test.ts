@@ -302,10 +302,69 @@ test('frontend and backend share a scope, and only web writes need manual cleanu
   publish(space, writing)
   receipts(space, writing.slice(0, 1))
   assert.partialDeepStrictEqual(await promote(root, withCleanup), {
-    decision: 'review',
+    decision: 'hold',
     cleanup: { matched: true, checked: 1 },
-    reasons: [{ code: 'web-cleanup-review', ids: ['C2'], owner: 'qa-owner' }],
+    reasons: [
+      { code: 'gate-split-required', ids: ['C1', 'C2'], owner: 'planner' },
+      { code: 'web-cleanup-review', ids: ['C2'], owner: 'qa-owner' },
+    ],
   })
+  publish(space, [cases[0], declare(cases[1], 'write', 'screen')])
+  assert.partialDeepStrictEqual(await promote(root), {
+    decision: 'review',
+    reasons: [{ code: 'web-cleanup-review', ids: ['C2'] }],
+  })
+})
+
+test('a screen read with an API write is held because no single gate accepts it', async (t) => {
+  const space = await pair(t, 'screen')
+  const { root, cases } = space
+  const mixed = [declare(cases[0], 'write', 'response'), cases[1]]
+  publish(space, mixed)
+  receipts(space, mixed.slice(0, 1))
+  assert.partialDeepStrictEqual(await promote(root, withCleanup), {
+    decision: 'hold',
+    cleanup: { matched: true, checked: 1 },
+    reasons: [{ code: 'gate-split-required', ids: ['C1', 'C2'], owner: 'planner' }],
+  })
+  assert.deepEqual(codes(await promote(root)), ['gate-split-required', 'cleanup-missing'])
+  const files = ['catalog.json', 'scope.json', ...withCleanup]
+  await assert.rejects(
+    automationCommand(root, ['gate', 'catalog.json', 'scope.json', ...withPlan]),
+    /planned write requires automation api gate/u,
+  )
+  await assert.rejects(
+    automationCommand(root, ['api', 'gate', ...files]),
+    /requires a backend scope/u,
+  )
+})
+
+test('a mistyped cleanup path holds a read journey that its receipt shows writing', async (t) => {
+  const space = await single(t, 'response', 'read')
+  receipts(space, [space.item])
+  assert.deepEqual(codes(await promote(space.root, withCleanup)), ['write-declared-as-read'])
+  const mistyped = [...withPlan, '--cleanup', 'cleanpu.json']
+  assert.partialDeepStrictEqual(await promote(space.root, mistyped), {
+    decision: 'hold',
+    cleanup: null,
+    reasons: [{ code: 'cleanup-missing', ids: ['C1'], owner: 'executor' }],
+  })
+})
+
+test('an absent cleanup file marks every criterion of the scope', async (t) => {
+  const mixed = await pair(t, 'screen')
+  const screen = await single(t, 'screen', 'read')
+  for (const [root, ids] of [
+    [mixed.root, ['C1', 'C2']],
+    [screen.root, ['C1']],
+  ] as const) {
+    assert.equal((await promote(root)).decision, 'ready')
+    assert.partialDeepStrictEqual(await promote(root, withCleanup), {
+      decision: 'hold',
+      cleanup: null,
+      reasons: [{ code: 'cleanup-missing', ids }],
+    })
+  }
 })
 
 test('a defective delivery fails the product and holds the suite', async (t) => {

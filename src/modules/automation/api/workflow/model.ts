@@ -134,6 +134,10 @@ export type OpenIssue = Issue & {
   kind: IssueKind
 }
 
+/** Latest decision that reopened an issue, kept apart from the issue published as pending. */
+export type Reopening = Pick<EventHeader, 'actor' | 'at'> &
+  Pick<Resolution, 'issueId' | 'reason' | 'evidence'> & { eventId: string }
+
 export type CaseState = {
   scenario: Scenario
   revision: number
@@ -141,6 +145,7 @@ export type CaseState = {
   changeEvent: string
   required: boolean
   issue?: OpenIssue
+  reopening?: Reopening
   ruling?: EventHeader & NonNullable<Resolution['ruling']>
   lastAttempt?: string
   reviewEvent?: string

@@ -61,11 +61,20 @@ function ruleOf(state: Workflow, { scenario, ruling }: CaseState) {
   return { basis, revision, kind: source?.kind, reference: source?.reference }
 }
 
+/** A reopening applies only to the criticism it answered, never to a later one. */
+function resolutionOf({ issue, reopening }: CaseState) {
+  if (!reopening || reopening.issueId !== issue?.eventId) return undefined
+  const { eventId, actor, at, reason, evidence } = reopening
+  return { eventId, actor, at, reason, evidence }
+}
+
 /** Open proof-stage criticism that sent the case back to the author. */
-function correctionOf({ issue }: CaseState) {
+function correctionOf(item: CaseState) {
+  const { issue } = item
   if (issue?.stage !== 'proof') return undefined
   const { key, detail, evidence, closeWhen, eventId } = issue
-  return { key, detail, evidence, closeWhen, eventId }
+  const resolution = resolutionOf(item)
+  return { key, detail, evidence, closeWhen, eventId, ...(resolution && { resolution }) }
 }
 
 function briefCase(state: Workflow, item: CaseState) {

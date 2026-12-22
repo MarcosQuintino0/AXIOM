@@ -26,6 +26,7 @@ const rules = {
   'product-failed': rule('hold', 'qa-owner', 'Triage the product failure before promoting.'),
   'delivery-not-passed': rule('hold', 'executor', 'Run every mandatory attempt on this delivery.'),
   'high-risk-omitted': rule('hold', 'planner', 'Add the omitted high-risk criteria to the scope.'),
+  'gate-split-required': rule('hold', 'planner', 'Split the gate inputs by layer.'),
   'cleanup-missing': rule('hold', 'executor', 'Provide cleanup receipts with --cleanup.'),
   'cleanup-refused': rule('hold', 'executor', 'Repair the cleanup receipts and their index.'),
   'cleanup-unverified': rule(

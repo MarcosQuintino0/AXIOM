@@ -52,7 +52,9 @@ export async function assessCleanup(
   const writes = backend.filter((row) => row.dataMode !== 'read').map((row) => row.id)
   const data = path ? await readOptional(() => readMapJson(root, path, strictJson)) : undefined
   if (data === undefined) {
-    if (writes.length) add('cleanup-missing', writes)
+    // An absent file that was asked for may hide a write, so no criterion can be trusted.
+    const unproven = path ? scope.required.map((row) => row.id) : writes
+    if (unproven.length) add('cleanup-missing', unproven)
     return null
   }
   reportUndeclared(scope, indexedLinks(data), add)

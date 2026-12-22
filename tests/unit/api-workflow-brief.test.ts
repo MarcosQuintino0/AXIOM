@@ -260,6 +260,136 @@ test('carries the open proof criticism back to the author', async (t) => {
   assert.equal(result.cases[0]?.reviewEvent, 'approve-P02-1')
 })
 
+type Verdict = 'implementation' | 'omission' | 'product' | 'technical'
+
+/** One authoring attempt of a case, closed by a proof criticism identified as proof-CASE-N. */
+function rejected(n: number, verdict: Verdict, caseId = 'P02') {
+  const attemptId = caseId + '-run-' + n
+  return [
+    event('start-' + attemptId, 'c', {
+      type: 'start_attempt',
+      caseId,
+      caseRevision: 1,
+      attemptId,
+      specRef: 'tests/orders/cancel.spec.ts',
+      specRevision: 'git-' + n,
+    }),
+    event('receipt-' + attemptId, 'c', {
+      type: 'record_attempt',
+      attemptId,
+      outcome: 'recorded',
+      evidence: 'artifacts/' + attemptId + '.json',
+    }),
+    event('proof-' + caseId + '-' + n, 'd', { type: 'proof_review', attemptId, verdict, issue }),
+  ]
+}
+
+function resolve(id: string, actor: string, issueId: string, disposition = 'reopen') {
+  return event(id, actor, {
+    type: 'resolve',
+    caseId: 'P02',
+    issueId,
+    disposition,
+    reason: 'Reason recorded by ' + id,
+    evidence: 'evidence/' + id + '.txt',
+  })
+}
+
+const resolved = (eventId: string, actor: string) => ({
+  eventId,
+  actor,
+  at,
+  reason: 'Reason recorded by ' + eventId,
+  evidence: 'evidence/' + eventId + '.txt',
+})
+
+const criticism = (eventId: string) => ({ ...issue, eventId })
+
+for (const verdict of ['product', 'technical'] as const)
+  test('carries the owner reopening of a ' + verdict + ' criticism to the author', async (t) => {
+    const events = [...ready(), ...rejected(1, verdict), resolve('reopen', 'qa', 'proof-P02-1')]
+    const result = await brief(save(t, events))
+    assert.deepEqual(result.cases[0]?.correction, {
+      ...criticism('proof-P02-1'),
+      resolution: resolved('reopen', 'qa'),
+    })
+    assert.doesNotMatch(JSON.stringify(result), /SENTINEL/)
+  })
+
+test('carries the adjudication and drops it on the next criticism', async (t) => {
+  const repeated = [...ready(), ...rejected(1, 'implementation'), ...rejected(2, 'implementation')]
+  const reopened = [...repeated, resolve('third', 'e', 'proof-P02-2')]
+  assert.deepEqual((await brief(save(t, reopened))).cases[0]?.correction, {
+    ...criticism('proof-P02-2'),
+    resolution: resolved('third', 'e'),
+  })
+  const later = [...ready(), ...rejected(1, 'product'), resolve('reopen', 'qa', 'proof-P02-1')]
+  const fresh = await brief(save(t, [...later, ...rejected(2, 'implementation')]))
+  assert.deepEqual(fresh.cases[0]?.correction, criticism('proof-P02-2'))
+})
+
+test('reports only the reopening after a deferral, without changing api workflow', async (t) => {
+  const events = [
+    ...ready(),
+    ...rejected(1, 'technical'),
+    resolve('defer', 'qa', 'proof-P02-1', 'defer'),
+    resolve('reopen', 'qa', 'proof-P02-1'),
+  ]
+  const root = save(t, events)
+  const result = await brief(root)
+  assert.deepEqual(result.cases[0]?.correction, {
+    ...criticism('proof-P02-1'),
+    resolution: resolved('reopen', 'qa'),
+  })
+  assert.doesNotMatch(JSON.stringify(result), /defer/)
+  const workflow = await automationCommand(root, ['api', 'workflow', 'flow.json'])
+  assert.ok(workflow && typeof workflow === 'object' && 'pending' in workflow)
+  assert.deepEqual(workflow.pending, [
+    {
+      caseId: 'P02',
+      caseRevision: 1,
+      decision: 'automate',
+      required: true,
+      status: 'author',
+      owner: 'c',
+      issue: { ...criticism('proof-P02-1'), stage: 'proof', kind: 'technical', openedBy: 'd' },
+      attemptId: 'P02-run-1',
+    },
+  ])
+})
+
+test('keeps a reopening inside its own case', async (t) => {
+  const events = [
+    ...both(),
+    ...rejected(1, 'product'),
+    ...rejected(1, 'implementation', 'P03'),
+    resolve('reopen', 'qa', 'proof-P02-1'),
+  ]
+  const result = await brief(save(t, events))
+  assert.deepEqual(
+    result.cases.map(({ correction }) => correction),
+    [
+      { ...criticism('proof-P02-1'), resolution: resolved('reopen', 'qa') },
+      criticism('proof-P03-1'),
+    ],
+  )
+})
+
+test('drops the reopening once the plan of the case is revised', async (t) => {
+  const revised = { ...selected, condition: 'Stock 9 with two units reserved' }
+  const events = [
+    ...ready(),
+    ...rejected(1, 'product'),
+    resolve('reopen', 'qa', 'proof-P02-1'),
+    ...rejected(2, 'omission'),
+    plan([revised], 2, ['proof-P02-2']),
+    approve(revised, 2),
+  ]
+  const result = await brief(save(t, events))
+  assert.equal(result.cases[0]?.revision, 2)
+  assert.equal(Object.hasOwn(result.cases[0] ?? {}, 'correction'), false)
+})
+
 test('identifies the owner ruling event when it is the cited basis', async (t) => {
   const conflict = event('conflict', 'b', {
     type: 'plan_review',

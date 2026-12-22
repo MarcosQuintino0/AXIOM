@@ -1,7 +1,14 @@
 import { assessDelivery } from '../review.js'
 import { assessCleanup } from './cleanup.js'
 import { type Contrasts, freshContrasts } from './contrast.js'
-import { assessPlan, observedProof, type Plan, reportPlan, reportRequirement } from './criteria.js'
+import {
+  assessPlan,
+  observedProof,
+  type Plan,
+  reportGateSplit,
+  reportPlan,
+  reportRequirement,
+} from './criteria.js'
 import { type Inputs, readInputs } from './inputs.js'
 import { reasonLog, verdict } from './reasons.js'
 
@@ -81,6 +88,7 @@ export async function promotionCommand(root: string, args: string[]) {
   reportPlan(plan, inputs.plan !== undefined, log.add)
   reportEvidence(inputs, contrasts, ids, log.add)
   reportDelivery(decision, log.add)
+  reportGateSplit(scope, log.add)
   for (const row of scope.required) reportRequirement(row, plan, contrasts, log.add)
   const cleanup = await assessCleanup(root, inputs, contrasts, log.add)
   const reasons = log.report()
