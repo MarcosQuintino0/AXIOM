@@ -7,7 +7,7 @@ import { type ToolUse, withRun } from '../core/session/transaction.js'
 import { isRecord, requireThat } from '../core/shared/assertions.js'
 import { digest } from '../core/shared/hash.js'
 import type { RunContext } from '../core/types.js'
-import { collectContext, readSource } from './context.js'
+import { collectContext, maxAdditionalFiles, readDocuments, readSource } from './context.js'
 
 const invalid = 'Invalid arguments'
 type Fields = Record<string, unknown>
@@ -15,24 +15,32 @@ type Name = ToolUse['tool']
 const maxPlans = 16
 const text = { type: 'string', minLength: 1 }
 const terms = { type: 'array', items: text, minItems: 1, maxItems: 16, uniqueItems: true }
+const also = { ...terms, maxItems: maxAdditionalFiles }
 const line = { type: 'integer', minimum: 1 }
 
 function tool(name: Name, description: string, properties: Fields) {
-  const required = Object.keys(properties).filter((key) => key !== 'line')
+  const required = Object.keys(properties).filter((key) => key !== 'line' && key !== 'also')
   return {
     name,
     description,
-    inputSchema: { type: 'object', properties, required, additionalProperties: false },
+    inputSchema: {
+      type: 'object',
+      properties,
+      required,
+      additionalProperties: false,
+      ...(name === 'read' ? { not: { required: ['line', 'also'] } } : {}),
+    },
   }
 }
 
 function catalogue(plans: string[]) {
   const tools = [
     tool('orient', 'Abrir missão e listar fontes autorizadas.', {}),
-    tool('read', 'Ler documento com linhas numeradas. Informe o caminho relativo declarado.', {
-      file: text,
-      line,
-    }),
+    tool(
+      'read',
+      'Ler caminhos declarados com linhas numeradas. Para documentos curtos, agrupe em file e also. Use line só com file.',
+      { file: text, line, also },
+    ),
     tool('lookup', 'Buscar termos exatos em lote nas fontes da missão. Confira lacunas.', {
       terms,
     }),
@@ -90,7 +98,12 @@ function overview({ mission }: RunContext) {
   }
 }
 
-function readDocument(ctx: RunContext, args: Fields) {
+async function readDocument(ctx: RunContext, args: Fields) {
+  if (Object.hasOwn(args, 'also')) {
+    requireThat(Object.keys(args).length === 2 && Object.hasOwn(args, 'file'), invalid)
+    // The complete files were already redacted before numbering, exactly as for a single read.
+    return JSON.stringify(await readDocuments(ctx, args.file, args.also))
+  }
   const start = args.line === undefined ? 1 : args.line
   requireThat(typeof start === 'number' && Number.isSafeInteger(start) && start > 0, invalid)
   requireThat(
@@ -183,13 +196,18 @@ export async function connect(root: string, args: string[]) {
       return { content: [{ type: 'text', text: output }] }
     } catch {
       if (name === 'run' || name === 'replay') blocked = true
-      const message = blocked
-        ? 'Execution blocked. Inspect evidence before continuing.'
-        : 'Request failed. Check mission, access and arguments.'
+      const message = failureMessage(blocked, name, input)
       return { isError: true, content: [{ type: 'text', text: message }] }
     }
   }
   return { tools, invoke }
+}
+
+function failureMessage(blocked: boolean, name: Name, input: unknown) {
+  if (blocked) return 'Execution blocked. Inspect evidence before continuing.'
+  if (name === 'read' && isRecord(input) && Object.hasOwn(input, 'also'))
+    return 'Batch failed. Check access and arguments. Read files over 120 lines or 12000 characters individually.'
+  return 'Request failed. Check mission, access and arguments.'
 }
 
 function protect(key: string, item: unknown) {

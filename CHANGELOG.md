@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- [Leitura conjunta de documentos](docs/cliente-investigacao.md#ler-documentos-curtos-em-conjunto) no MCP de investigação. O campo opcional `also` reúne até seis fontes curtas autorizadas em uma chamada a `read`. Impacto MINOR compatível.
+
 - [Cliente de investigação](docs/cliente-investigacao.md) com MCP local em `qa assist --stdio` e relatório por missão em `qa tool-usage`. Consultas usam o mesmo processo. A execução exige planos declarados. Impacto MINOR pela interface opcional e pelos metadados aditivos nos eventos.
 
 - [Pedidos sequenciais](docs/investigation-intelligence.md#pedidos-sequenciais) em `qa sources --stdin` e `qa experiments --stdin` reutilizam o processo da missão para consultar fontes ou executar roteiros. Cada execução conserva um navegador novo. Impacto MINOR por adição opcional.

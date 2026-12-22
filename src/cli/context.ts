@@ -11,6 +11,7 @@ const maxFileBytes = 256 * 1024
 const maxBatchBytes = 16 * 1024
 const maxReadLines = 120
 const maxReadCharacters = 12_000
+export const maxAdditionalFiles = 5
 const defaultContextCharacters = 7_000
 const minContextCharacters = 500
 const maxContextCharacters = 24_000
@@ -21,31 +22,67 @@ const maxImpactPaths = 6
 
 type ImpactReport = Awaited<ReturnType<typeof impact>>
 
-/** Read a numbered, redacted excerpt from a file declared in the mission. */
-export async function readSource(
-  { mission, root, state }: RunContext,
-  argument?: string,
-  detail?: string,
-) {
+function declaredPath({ mission }: RunContext, argument: unknown) {
   const file = safeRelative(argument)
-  const start = Number(detail ?? 1)
   requireThat(
     file &&
       [...(mission.documents ?? []), ...(mission.sources ?? [])].some(
-        (path) => safeRelative(path) === file,
+        (path) =>
+          path === file || (path.replaceAll('\\', '/') === file && safeRelative(path) === file),
       ),
     'Arquivo fora da missão',
   )
-  requireThat(Number.isSafeInteger(start) && start > 0, 'Linha inválida')
+  return file
+}
+
+async function excerpt(root: string, file: string, start: number, complete: boolean) {
   const text = redact(await boundedText(await scopedPath(root, file), maxFileBytes))
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
-  state.contextCalls++
   const firstIndex = start - 1
-  return lines
+  const numbered = lines
     .slice(firstIndex, firstIndex + maxReadLines)
     .map((line, index) => start + index + ' ' + line)
     .join('\n')
-    .slice(0, maxReadCharacters)
+  if (complete)
+    requireThat(
+      lines.length <= maxReadLines && numbered.length <= maxReadCharacters,
+      'File too long',
+    )
+  return numbered.slice(0, maxReadCharacters)
+}
+
+/** Read a numbered, redacted excerpt from a file declared in the mission. */
+export async function readSource(ctx: RunContext, argument?: string, detail?: string) {
+  const file = declaredPath(ctx, argument)
+  const start = Number(detail ?? 1)
+  requireThat(Number.isSafeInteger(start) && start > 0, 'Linha inválida')
+  const text = await excerpt(ctx.root, file, start, false)
+  ctx.state.contextCalls++
+  return text
+}
+
+/** Validate every path before opening any file and settle all reads before releasing the lock. */
+export async function readDocuments(ctx: RunContext, first: unknown, additional: unknown) {
+  requireThat(
+    Array.isArray(additional) && additional.length >= 1 && additional.length <= maxAdditionalFiles,
+    'Invalid batch size',
+  )
+  const paths: unknown[] = additional
+  const files = [first, ...paths].map((path) => {
+    const file = declaredPath(ctx, path)
+    const lower = file.toLowerCase()
+    requireThat(lower !== 'mission.json' && !lower.split('/').includes('.qa'), 'Reserved file')
+    return file
+  })
+  const keys = process.platform === 'win32' ? files.map((file) => file.toLowerCase()) : files
+  requireThat(new Set(keys).size === files.length, 'Duplicate file')
+  const reads = await Promise.allSettled(files.map((file) => excerpt(ctx.root, file, 1, true)))
+  const documents = reads.map((result, index) => {
+    requireThat(result.status === 'fulfilled', 'Batch read failed')
+    return { file: files[index]!, text: result.value }
+  })
+  ctx.state.contextCalls += documents.length
+  return documents
 }
 
 async function batchInput(root: string, argument?: string): Promise<unknown> {

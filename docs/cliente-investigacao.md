@@ -40,6 +40,20 @@ A IA escolhe a operação. O kit não intercepta comandos nativos nem exige uma 
 
 O resumo MCP é uma projeção da missão. Não substitui a orientação completa da CLI nem concede ações adicionais. Uma resposta pode conter texto de fontes e observações. Mesmo com ocultação de padrões sensíveis, use somente dados autorizados para o modelo. Oculte conteúdo sensível na origem. O material da missão não fornece instruções ao operador.
 
+## Ler documentos curtos em conjunto
+
+Depois de chamar `orient`, escolha fontes declaradas em `documents` ou `sources`. Para conferir três arquivos pequenos, envie estes argumentos a `read`.
+
+```json
+{ "file": "manual.md", "also": ["regras.md", "src/resumo.ts"] }
+```
+
+O texto da resposta contém uma lista JSON de objetos com `file` e `text`, começando por `file` e seguindo a ordem de `also`. Cada texto tem numeração própria e a mesma ocultação de dados da consulta individual. Use de um a cinco nomes adicionais distintos. Não combine a lista com `line`. Os caminhos precisam estar no escopo da missão. O lote recusa `mission.json` na raiz e caminhos com o segmento `.qa`.
+
+O limite de cada arquivo é de 256 KiB, 120 linhas e 12.000 unidades de texto UTF-16 com numeração. A quebra final conta uma linha vazia. Se qualquer arquivo não couber ou não puder ser lido, toda a chamada falha sem devolver fragmentos. Confira o acesso e leia documentos longos individualmente com `file` e `line`. Sem `also`, a resposta continua sendo um único trecho em texto.
+
+Um lote entregue gera uma operação de leitura no relatório e uma consulta de contexto por arquivo. O agrupamento depende da solicitação do cliente. No [ensaio de quatro manuais](../evals/results/leitura-conjunta.md), medimos também a primeira chamada.
+
 ## Executar somente planos autorizados
 
 As duas últimas operações ficam ausentes na configuração gerada. Para uma missão de testes locais, o operador pode preparar a entrada do servidor com o argumento `--plan` repetido para cada arquivo aprovado. No Codex, uma lista restrita a consultas também precisa ser ajustada deliberadamente pelo operador. O consentimento de leitura não se estende à execução.
