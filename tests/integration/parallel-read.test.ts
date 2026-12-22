@@ -29,6 +29,30 @@ function mission(t: TestContext) {
   for (const n of ['manual.md', 'valor.js', 'valor.test.js']) writeFileSync(join(root, n), n)
   return root
 }
+test('ambiguous quotes cannot expose another value on the same line', async (t) => {
+  const root = mission(t)
+  writeFileSync(
+    join(root, 'manual.md'),
+    [
+      "{password: 'end\\', token: 'hidden'}",
+      "password: 'first''hidden'",
+      'password: "first""hidden"',
+      'password: "plain", token: "hidden"',
+      'next line',
+    ].join('\n'),
+  )
+  assert.equal(
+    await main(root, ['read', 'manual.md']),
+    [
+      '1 {password: [REDACTED]',
+      '2 password: [REDACTED]',
+      '3 password: [REDACTED]',
+      '4 password: [REDACTED], token: [REDACTED]',
+      '5 next line',
+    ].join('\n'),
+  )
+})
+
 test('a normalized batch path opens in read and protects escaped quotes', async (t) => {
   const root = mission(t)
   const file = join(root, 'mission.json')
@@ -44,7 +68,7 @@ test('a normalized batch path opens in read and protects escaped quotes', async 
   assert.equal(path, 'docs/config.json')
   assert.equal(
     await main(root, ['read', path, '1']),
-    '1 field\n2 {"password":[REDACTED]}\n3 secret = [REDACTED]',
+    '1 field\n2 {"password":[REDACTED]\n3 secret = [REDACTED]',
   )
 })
 
