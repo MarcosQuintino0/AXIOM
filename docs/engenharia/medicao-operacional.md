@@ -1,5 +1,7 @@
 # Medição operacional das missões
 
+Para comparar o trabalho acumulado em dez entregas, use o [placar da investigação](valor-investigacao.md) depois da revisão das evidências.
+
 Para separar chamadas e turnos, consulte os [eventos opcionais](eventos.md).
 
 Antes de mobilizar modelos, consulte a [prontidão por cliente](prontidao.md).

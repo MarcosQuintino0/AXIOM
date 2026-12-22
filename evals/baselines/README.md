@@ -1,5 +1,6 @@
 # Referências
 
+- [Descoberta e custo de dez entregas](valor-acumulado.md)
 - [Localização de regras e reuso](contexto-lote.md)
 - [Consulta depois de planejar](continuidade.md)
 - [Triagem complementar de divergências entre versões](triagem-entre-versoes.md)

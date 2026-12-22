@@ -1,5 +1,9 @@
 # Hipóteses
 
+- [Transferência entre chaves](EXP-0043.md)
+- [Complemento depois do plano livre](EXP-0042.md)
+- [Reuso de políticas com processos independentes](EXP-0041.md)
+- [Sugestões antes da escolha](EXP-0040.md)
 - [Reconferir a regra em entregas sucessivas](EXP-0039.md)
 - [Custo do diagnóstico guiado](EXP-0038.md)
 - [Localizar chaves conhecidas](EXP-0037.md)

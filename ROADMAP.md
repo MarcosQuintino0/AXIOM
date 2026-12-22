@@ -6,7 +6,7 @@
 
 ## Agora
 
-Na frente de [Investigation Intelligence](docs/investigation-intelligence.md), a [consulta de continuidade](evals/results/continuidade.md) e a [localização de chaves](evals/results/contexto-lote.md) são recursos sob demanda. A próxima comparação de valor deve contabilizar preparação, leitura e reconferência em entregas sucessivas contra notas e script. Mantenha a seleção de caminhos independente. A restrição de supervisão abaixo continua valendo para o pacote completo.
+Na frente de [Investigation Intelligence](docs/investigation-intelligence.md), a [consulta de continuidade](evals/results/continuidade.md) e a [localização de chaves](evals/results/contexto-lote.md) são recursos sob demanda. A [comparação de dez entregas](evals/results/valor-acumulado.md) inclui a recuperação e reconferência em processos independentes. Ainda falta medir o trabalho ativo de manter notas e scripts e recuperar decisões antigas em tarefas equivalentes. Mantenha a seleção de caminhos independente. A restrição de supervisão abaixo continua valendo para o pacote completo.
 
 | Etapa | Entrega | Decisão |
 | --- | --- | --- |

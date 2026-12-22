@@ -138,9 +138,30 @@ function lessonFeedback(args: string[], saveReport: typeof save) {
   return skill ? suggest(items, skill, query.join(' ')) : items.map((item) => item.id)
 }
 
+async function valueReport() {
+  const { investigationValue } = await import('../observatory/investigation-value.js')
+  const chunks: Buffer[] = []
+  let size = 0
+  check(!process.stdin.isTTY, 'Supply a study on standard input')
+  for await (const chunk of process.stdin) {
+    check(Buffer.isBuffer(chunk), 'Expected binary input')
+    size += chunk.length
+    check(size <= 64 * 1024, 'Study exceeds size limit')
+    chunks.push(chunk)
+  }
+  let study: unknown
+  try {
+    study = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)))
+  } catch {
+    throw new Error('Invalid study JSON')
+  }
+  return investigationValue(study)
+}
+
 /** Run engineering diagnostics without granting any merge or release decision. */
 export async function feedback(args: string[], saveReport = save, execute = measure) {
   const [mode, a] = args
+  if (mode === 'value' && args.length === 1) return valueReport()
   if (mode === 'lessons' || mode === 'lessons-summary') return lessonFeedback(args, saveReport)
   if (mode === 'shadow' && args.length === 1) return shadow(saveReport)
   if ((mode === 'quick' || mode === 'arm') && args.length === 2)
