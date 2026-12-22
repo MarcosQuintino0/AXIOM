@@ -8,6 +8,7 @@ import { requireThat } from '../core/shared/assertions.js'
 import type { RunContext } from '../core/types.js'
 
 const maxFileBytes = 256 * 1024
+const maxBatchBytes = 16 * 1024
 const maxReadLines = 120
 const maxReadCharacters = 12_000
 const defaultContextCharacters = 7_000
@@ -29,7 +30,10 @@ export async function readSource(
   const file = safeRelative(argument)
   const start = Number(detail ?? 1)
   requireThat(
-    file && [...(mission.documents ?? []), ...(mission.sources ?? [])].includes(file),
+    file &&
+      [...(mission.documents ?? []), ...(mission.sources ?? [])].some(
+        (path) => safeRelative(path) === file,
+      ),
     'Arquivo fora da missão',
   )
   requireThat(Number.isSafeInteger(start) && start > 0, 'Linha inválida')
@@ -44,13 +48,32 @@ export async function readSource(
     .slice(0, maxReadCharacters)
 }
 
-/** Collect context using the mission, optional ticket configuration, and session cache. */
+async function batchInput(root: string, argument?: string): Promise<unknown> {
+  const path = safeRelative(argument)
+  requireThat(
+    path && path.endsWith('.json') && !path.toLowerCase().split('/').includes('.qa'),
+    'Expected a local batch JSON file',
+  )
+  try {
+    const text = await boundedText(await scopedPath(root, path), maxBatchBytes)
+    return JSON.parse(text)
+  } catch {
+    // A parser error might otherwise echo private text from the file.
+    throw new Error('Cannot read batch JSON')
+  }
+}
+
+/** Collect ranked context or look up literal terms without a ticket or cache. */
 export async function collectContext(
   { mission, root, state, dir }: RunContext,
   query?: string,
   detail?: string,
 ) {
   state.contextCalls++
+  if (query === '--batch') {
+    const { sourceBatch } = await import('../context/source-batch.js')
+    return sourceBatch(root, mission, await batchInput(root, detail))
+  }
   const { buildContext } = await import('../context/index.js')
   const config = process.env.QA_ZOHO_CONFIG
   const zoho = config ? read<ZohoConfig>(config) : undefined

@@ -126,13 +126,13 @@
     {
       "id": "context",
       "kind": "qa",
-      "version": 1,
+      "version": 2,
       "capabilities": ["context", "integration", "efficiency"],
       "determinism": "environment",
       "resources": ["mission", "sources", "optional-ticket"],
       "effects": ["session-log", "session-write", "cache", "optional-remote-read"],
-      "input": "Optional query and character budget",
-      "output": "Scoped source excerpts and context",
+      "input": "Optional query and character budget or --batch with a local JSON terms file",
+      "output": "Ranked context or literal source lines with completeness and gaps",
       "example": "qa context total 2000"
     },
     {

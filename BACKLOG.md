@@ -11,6 +11,7 @@ A coordenação registra evidências e o proprietário escolhe a próxima priori
 | H03 · Condicional | A [3.0](evals/results/investigacao-f3.md) registrou 2/8 alvos livres. A causa segue aberta. | Se a regra foi compreendida e o caminho omitido, comparar escolha livre com sugestão de sequência sob igual limite de ações. Exigir ganho em alvos comprovados. |
 | H04 · Condicional | Falta medir efeitos ignorados após ações corretas. | Se o efeito passou despercebido, comparar leitura usual e comparação de estados autorizados. Rejeitar se apenas aumentar alertas sem prova. |
 | H05 · Condicional | Falta demonstrar perdas por dependência desconhecida. | Se recorrentes, oferecer um mapa mínimo de consumidores indiretos antes de construir um grafo. Medir defeitos adicionais sem novos falsos positivos. |
+| H07 · Uso opcional | A [consulta literal](evals/results/contexto-lote.md) cobriu as referências em lote. Um filtro simples também conseguiu. | Reabrir otimização quando houver custo recorrente de preparar ou revisar filtros. Medir preparação, chamadas, tempo, tokens e achados por entrega contra script reutilizado. Descartar ativação automática sem ganho frente ao controle completo. |
 | H06 · Em espera | Não há evidência suficiente de benefício de precedentes históricos. | Se precedentes ausentes explicarem perdas, comparar exemplos sintéticos revisados e contexto comum em famílias diferentes. Descartar ganhos que dependam de revelar o alvo. |
 
 ## Em pausa

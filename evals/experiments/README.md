@@ -1,5 +1,8 @@
 # Hipóteses
 
+- [Reconferir a regra em entregas sucessivas](EXP-0039.md)
+- [Custo do diagnóstico guiado](EXP-0038.md)
+- [Localizar chaves conhecidas](EXP-0037.md)
 - [Escolher antes de consultar](EXP-0036.md)
 - [Pistas em formato curto](EXP-0035.md)
 - [Escolha e leitura de caminhos com histórico](EXP-0034.md)

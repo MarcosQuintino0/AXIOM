@@ -6,6 +6,8 @@
 
 ## Agora
 
+Na frente de [Investigation Intelligence](docs/investigation-intelligence.md), a [consulta de continuidade](evals/results/continuidade.md) e a [localização de chaves](evals/results/contexto-lote.md) são recursos sob demanda. A próxima comparação de valor deve contabilizar preparação, leitura e reconferência em entregas sucessivas contra notas e script. Mantenha a seleção de caminhos independente. A restrição de supervisão abaixo continua valendo para o pacote completo.
+
 | Etapa | Entrega | Decisão |
 | --- | --- | --- |
 | 3.4 · Encerrada no preparo | [Plano e orçamento](docs/engenharia/fase-3-4.md), [checklist](docs/engenharia/fase-3-4-checklist.md) e [prompt](docs/engenharia/fase-3-4-prompt.md) | [Resultado inconclusivo](evals/results/pacote-f34.md). Nenhum par iniciado. |

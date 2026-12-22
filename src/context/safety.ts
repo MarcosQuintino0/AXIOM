@@ -103,7 +103,9 @@ export function redact(value: string) {
       )
       .replace(/\b[a-z][\w+.-]*:\/\/[^\s/"'<>]*:[^\s/"'<>]*@/gi, '[REDACTED]@')
       .replace(
-        /((?:[\w.-]*?(?:password|passwd|pwd|secret|token|api[-_. ]?key|authorization|cookie)[\w.-]*|private[-_. ]?key)["']?\s*[:=]\s*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s,;"'&}]+)/gi,
+        // Escapes and doubled quotes have different meanings in JSON, YAML and code.
+        // Hide the rest of that line instead of guessing where a sensitive string ends.
+        /((?:[\w.-]*?(?:password|passwd|pwd|secret|token|api[-_. ]?key|authorization|cookie)[\w.-]*|private[-_. ]?key)["']?\s*[:=]\s*)(?:"[^"\\\r\n]*(?:(?:\\|"")[^\r\n]*|"?)|'[^'\\\r\n]*(?:(?:\\|'')[^\r\n]*|'?)|[^\s,;"'&}]+)/gi,
         '$1[REDACTED]',
       )
       // Remove unsafe control characters from evidence.

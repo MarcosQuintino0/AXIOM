@@ -4,6 +4,8 @@ Ajudar profissionais de QA a encontrar e reproduzir defeitos relevantes que pass
 
 ## O que muda para quem testa
 
+O [Investigation Intelligence](docs/investigation-intelligence.md) acompanha a investigação desde a escolha de um caminho até a reprodução e a próxima entrega do produto. O valor acumulado aparece quando a equipe precisa repetir menos trabalho e continua encontrando os problemas importantes.
+
 Ao investigar um cancelamento, o QA precisa saber qual consequência verificar, por que ela importa e como comprová-la. Uma confirmação na tela pode coexistir com uma cobrança posterior incorreta. O resultado útil identifica a regra aplicável, registra o estado observado depois da operação e permite que outra pessoa reproduza o efeito. Se faltar evidência, o relatório explicita a dúvida.
 
 | Capacidade desejada | Evidência de valor |

@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- [Busca em lote](docs/investigation-intelligence.md) em `qa context --batch termos.json` retorna linhas numeradas e avisa quando a leitura é parcial. Capacidade opcional de impacto MINOR. O primeiro argumento exato `--batch` passa a ser reservado. Para pesquisar esse texto, inclua-o na lista de termos.
+
 - A [consulta de continuidade](docs/continuidade-investigacao.md) relaciona pistas autorizadas aos caminhos de um plano existente. O comando local separa referências para conferência de chaves que exigem nova investigação. A abertura padrão permanece igual.
 
 - A engenharia confere [recebimento e histórico por produto](docs/engenharia/recepcao.md) sem mudar a distribuição ou a versão.
