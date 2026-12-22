@@ -13,6 +13,30 @@ import { dataMode, type parseScope } from './review.js'
 
 type Scope = ReturnType<typeof parseScope>
 
+const proofKinds = [
+  'response',
+  'persistence',
+  'screen',
+  'sequence',
+  'repetition',
+  'concurrency',
+  'manual',
+] as const
+
+/** Kind of evidence an independent plan expects for one criterion. */
+export type ProofKind = (typeof proofKinds)[number]
+
+function parseProof(value: unknown, layer: 'frontend' | 'backend') {
+  if (value === undefined) return undefined
+  const proof = choice(value, proofKinds)
+  check(proof !== 'screen' || layer === 'frontend', 'Screen proof requires the frontend layer')
+  check(
+    (proof !== 'response' && proof !== 'persistence') || layer === 'backend',
+    'Response and persistence proofs require the backend layer',
+  )
+  return proof
+}
+
 function parsePlannedCriterion(value: unknown) {
   const {
     id,
@@ -20,17 +44,20 @@ function parsePlannedCriterion(value: unknown) {
     layer,
     runs,
     dataMode: mode,
-  } = fields(value, 'id revision layer runs dataMode')
+    proof,
+  } = fields(value, 'id revision layer runs dataMode proof')
   const parsedRuns = entries(runs, runLabel)
   const runSet = new Set<string | undefined>(parsedRuns)
   check(
     runSet.size > 0 && runSet.size === parsedRuns.length && !runSet.has(undefined),
     'Expected unique planned runs',
   )
+  const parsedLayer = choice(layer, ['frontend', 'backend'])
   return {
     id: label(id),
     revision: label(revision),
-    layer: choice(layer, ['frontend', 'backend']),
+    layer: parsedLayer,
+    proof: parseProof(proof, parsedLayer),
     dataMode: dataMode(mode),
     runs: runSet,
   }
@@ -51,17 +78,22 @@ function matchesCriterion(
   return true
 }
 
-/** Validate an independent plan and report criterion differences in their source order. */
-export function assessPlannedScope(manifest: unknown, scope: Scope) {
+/** Validate the shape of an independent plan, requiring one delivery only when a scope is given. */
+export function parsePlan(manifest: unknown, scope?: Scope) {
   const raw = fields(manifest, 'schema delivery planned')
   check(raw.schema === 1, 'Expected planned scope schema 1')
-  check(
-    sameDelivery(parseDelivery(raw.delivery), scope.delivery),
-    'Unexpected delivery for planned scope',
-  )
+  const delivery = parseDelivery(raw.delivery)
+  check(!scope || sameDelivery(delivery, scope.delivery), 'Unexpected delivery for planned scope')
   const planned = entries(raw.planned, parsePlannedCriterion)
   check(planned.length > 0, 'A delivery requires at least one planned criterion')
-  const plannedIds = unique(planned, 'planned criterion')
+  unique(planned, 'planned criterion')
+  return { delivery, planned }
+}
+
+/** Validate an independent plan and report criterion differences in their source order. */
+export function assessPlannedScope(manifest: unknown, scope: Scope) {
+  const { planned } = parsePlan(manifest, scope)
+  const plannedIds = new Set(planned.map((item) => item.id))
   const requiredById = new Map(scope.required.map((item) => [item.id, item]))
   const missing: string[] = []
   const changed: string[] = []

@@ -22,6 +22,10 @@ export async function apiCommand(root: string, args: string[]) {
   const [action, ...rest] = args
   if (action === 'workflow') return workflowCommand(root, rest)
   if (action === 'discover') return discoverApi(root, rest)
+  if (action === 'brief') {
+    const { briefCommand } = await import('./workflow/brief.js')
+    return briefCommand(root, rest)
+  }
   if (action === 'capture' && rest.length === 3 && rest[1] === '--report') {
     const { convertApiCapture } = await import('./capture/index.js')
     const declaration = await readMapJson(root, rest[0], strictJson)
@@ -34,7 +38,7 @@ export async function apiCommand(root: string, args: string[]) {
   }
   check(
     rest.length === 1 && (action === 'metrics' || action === 'capture'),
-    'Expected automation api discover|workflow|metrics|capture FILE.json',
+    'Expected automation api discover|workflow|brief|metrics|capture FILE.json',
   )
   const data = await readMapJson(root, rest[0], strictJson)
   if (action === 'capture') {

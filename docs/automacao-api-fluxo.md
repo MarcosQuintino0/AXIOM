@@ -95,6 +95,24 @@ Exemplo de cenário dentro de `cases` no evento de reconciliação:
 
 As decisões são `automate` (automatizar), `clarify` (esclarecer), `investigate` (investigar), `blocked` (bloquear), `manual` e `skip` (dispensar). Para automatizar, informe critério, revisão da regra e base aprovada; B confirma o mesmo esperado e a mesma base e registra como calculou ou verificou o resultado. Se a análise de B divergir sobre um candidato reconciliado, registre o conflito. O QA fornece o novo esperado e sua evidência. A usa o ID desse evento em `basis` e `sourceRefs` na próxima revisão; B revê o valor. No caso de pedido cancelado, se a versão atual continuar em 9, o esperado continua em 10 até uma decisão de regra documentada.
 
+## Ficha de autoria para C
+
+Com o plano congelado, gere a ficha e entregue a C com as fontes citadas.
+
+```powershell
+qa automation api brief diario.json P02
+```
+
+Os IDs são opcionais. A ficha é determinística e traz os casos aprovados e prontos para autoria.
+
+- `missionId`, `objective`, `environment` e `plan` com `revision`, `file` e `sha256`.
+- `cases` com IDs, revisões, eventos de plano e revisão, operação, efeito, critério, condição, esperado aprovado, risco, falha plausível, evidência, regra, fontes citadas e crítica aberta de D.
+- `pending` com os demais casos ainda sem conclusão.
+
+O comando recusa plano não congelado, missão em pausa ou orçamento esgotado. Um ID desconhecido, repetido ou que não esteja pronto para autoria recusa a chamada inteira. Sem IDs, esses casos aparecem só em `pending`. O tempo é medido até `asOf` ou o último evento, por isso atualize `asOf` antes de gerar a ficha. A ficha não leva o conteúdo das análises isoladas. O diário completo permanece com o coordenador. C pede o plano original só se faltar algo e não transcreve casos. D recebe a revisão completa: plano original, diário, specs e rastros.
+
+Mantenha os mesmos IDs do plano ao parecer. Registre o custo por prova aceita, com todas as tentativas e devoluções no numerador. Não declare economia sem medição comparável.
+
 ## Retomar e encaminhar
 
 C reserva o identificador da tentativa e o salva no diário antes da execução. Uma tentativa aberta recomenda `record_attempt`. Ao retomar, confira se já há evidência terminal ou reconcilie a interrupção com o diário de dados antes de iniciar trabalho novo. D revisa a evidência terminal. Uma interrupção segue para recuperação técnica com aprovação do QA antes de nova tentativa. Uma divergência de produto recebe encaminhamento de investigação e uma decisão do responsável.

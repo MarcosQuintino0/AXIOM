@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- [Parecer de promoção em observação](docs/automacao.md#parecer-de-promoção-em-observação) em `qa automation promotion` para suítes geradas, com o campo opcional `proof` no plano original. A [ficha de autoria](docs/automacao-api-fluxo.md#ficha-de-autoria-para-c) em `qa automation api brief` reúne os casos aprovados. Os gates e os códigos de saída não mudam. Uma versão anterior da CLI recusa `proof`. Impacto MINOR compatível ([ADR 0061](docs/arquitetura/decisoes/0061-promocao-observada.md)).
+
 - [Leitura conjunta de documentos](docs/cliente-investigacao.md#ler-documentos-curtos-em-conjunto) no MCP de investigação. O campo opcional `also` reúne até seis fontes curtas autorizadas em uma chamada a `read`. Impacto MINOR compatível.
 
 - [Cliente de investigação](docs/cliente-investigacao.md) com MCP local em `qa assist --stdio` e relatório por missão em `qa tool-usage`. Consultas usam o mesmo processo. A execução exige planos declarados. Impacto MINOR pela interface opcional e pelos metadados aditivos nos eventos.
