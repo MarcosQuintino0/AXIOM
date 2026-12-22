@@ -1,5 +1,6 @@
 # Referências
 
+- [Calibração de atendimentos sucessivos](continuidade-laboratorio.md)
 - [Representação de listas em investigações](tabelas-investigacao.md)
 - [Leitura de trechos e de dois passos](contexto-verificavel.md)
 - [Consultas e investigação em missões e entregas](fluxo-investigacao.md)

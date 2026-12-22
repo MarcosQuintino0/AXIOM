@@ -1,5 +1,6 @@
 # Resultados
 
+- [Calibração do laboratório de continuidade](continuidade-laboratorio.md)
 - [Tabelas, descoberta e dez entregas](tabelas-investigacao.md)
 - [Trechos e comparação entre passos](contexto-verificavel.md)
 - [Consultas, investigação livre e memória de regras](fluxo-investigacao.md)
