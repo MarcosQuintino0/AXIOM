@@ -2,9 +2,17 @@
 
 [Visão](../VISION.md) · [Estratégia](../STRATEGY.md) · [Medição da consulta](../evals/results/contexto-lote.md)
 
-## Objetivo da área
+## Objetivo permanente
 
-Ajudar o QA a descobrir, explicar e reproduzir defeitos funcionais. Quando o modelo com um bom pedido profissional encontra os mesmos defeitos, a ferramenta precisa diminuir o trabalho de preparar, executar ou revisar as investigações. O resultado deve continuar verificável na entrega seguinte.
+Ajudar o QA a descobrir e comprovar pelo menos os mesmos defeitos funcionais que a mesma IA com um excelente prompt profissional, notas e scripts. Aprender com as correções válidas de cada produto para reduzir, ao longo dos chamados, o trabalho humano, o tempo, os tokens e o custo. Nenhuma economia justifica perder qualidade.
+
+- **Descoberta e precisão.** Comparar as causas individualmente, inclusive as críticas. Um novo achado não compensa outro perdido. Conferir a regra, o efeito observado e a reprodução independente. Explicitar o que ficou inconclusivo.
+- **Aprendizado entre sessões.** Revalidar a fonte, o escopo autorizado e a vigência de uma correção antes de reutilizá-la. Se o QA explicar que uma cobrança é prevista no cancelamento parcial, verificar também se a exceção foi aplicada indevidamente ao cancelamento total. Deixar de testar não demonstra aprendizado.
+- **Eficiência das ferramentas.** Medir quanto trabalho uma consulta ou operação evita na investigação completa, incluindo preparação, chamadas adicionais, manutenção e revisão. Uma resposta mais rápida só beneficia quem investiga se a operação for pertinente e a evidência continuar confiável.
+
+O [ADR 0057](arquitetura/decisoes/0057-objetivo-investigacao.md) registra essa prioridade. O [placar de dez entregas](engenharia/valor-investigacao.md) e os [critérios de excelência](criterios-excelencia.md) distinguem uma melhoria local de uma vantagem demonstrada em produtos independentes.
+
+## Responsabilidades
 
 | Quem atua | Exemplo ao investigar o cancelamento de uma compra |
 | --- | --- |
