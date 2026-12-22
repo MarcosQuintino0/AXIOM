@@ -1,5 +1,6 @@
 # Referências
 
+- [Custo do catálogo, da orientação e do cache](custo-investigacao.md)
 - [Recursos de investigação em dez entregas](recursos-investigacao.md)
 - [Uso de ferramentas na investigação](uso-investigacao.md)
 - [Canais de investigação e custo da sessão](canais-investigacao.md)
