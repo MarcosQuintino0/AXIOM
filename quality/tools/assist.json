@@ -1,0 +1,12 @@
+{
+  "id": "assist",
+  "kind": "qa",
+  "version": 1,
+  "capabilities": ["context", "investigation", "integration", "efficiency"],
+  "determinism": "environment",
+  "resources": ["mission", "sources", "chromium", "lab"],
+  "effects": ["session-log", "session-write", "cache", "artifacts", "lab-actions"],
+  "input": "Local MCP stdio requests bound to a single mission and optionally approved plans",
+  "output": "Source excerpts or execution results with new browser evidence per run",
+  "example": "qa assist --stdio"
+}

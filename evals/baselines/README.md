@@ -1,5 +1,6 @@
 # Referências
 
+- [Uso de ferramentas na investigação](uso-investigacao.md)
 - [Canais de investigação e custo da sessão](canais-investigacao.md)
 - [Referência de engenharia do laboratório operacional](aceite-laboratorio.md)
 - [Calibração de atendimentos sucessivos](continuidade-laboratorio.md)

@@ -80,6 +80,11 @@ export interface CommandEvent {
   status: string
   elapsedMs?: number
   at?: string
+  usage?: {
+    channel: 'mcp'
+    tool: 'orient' | 'read' | 'lookup' | 'context' | 'run' | 'replay'
+    reused: boolean
+  }
 }
 
 /** A business claim saved before the first execution of a plan. */

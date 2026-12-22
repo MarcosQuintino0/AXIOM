@@ -6,6 +6,8 @@ Durante o QA, mantenha o Git somente leitura. Nos projetos investigados, cada op
 
 ## Conferir o plano
 
+Em uma sessão mediada por [MCP local](../../../docs/cliente-investigacao.md), use as consultas oferecidas pela missão. `orient` lista fontes, `read` lê linhas, `lookup` busca termos em lote e `context` pesquisa por assunto. A conexão é reutilizada automaticamente. Só solicite `run` ou `replay` se a missão e o pedido permitirem executar o roteiro. Não repita uma ação após interrupção. Informe a lacuna se faltar acesso ou evidência.
+
 `preflight` recebe o mesmo JSON de `run`. Expande tabelas, confere referências e mostra os passos, o saldo projetado e `canRepeat`. Essa última estimativa considera apenas passos e tentativas. O comando registra a consulta no histórico sem abrir navegador, reservar ensaio ou atestar que as ações funcionam na aplicação. A execução revalida o saldo.
 
 Para `text` simples use a referência direta, sem caminho. Em `press` indique o alvo. Em uma consulta concluída, combine `contains` e `notContains` para conferir inclusão e exclusão na mesma leitura. Se usar `eventuallyMs` com exclusão, aguarde o fim da janela e comprove também a conclusão da operação.

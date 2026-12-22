@@ -88,6 +88,10 @@ function requestsContextStream(args: string[]) {
 }
 
 async function handleStream(root: string, args: string[]) {
+  if (args[0] === 'assist') {
+    const { serve } = await import('./cli/assist.js')
+    return serve(root, args.slice(1), process.stdin, process.stdout)
+  }
   const channel = args.length === 2 && args[1] === '--stdin' ? args[0] : undefined
   if (channel === 'experiments') {
     const { streamExperiments } = await import('./cli/experiment-stream.js')

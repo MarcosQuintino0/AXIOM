@@ -1,6 +1,11 @@
 /** Operator-facing details that cannot be inferred from the dispatcher signatures. */
 export const usage: Readonly<Record<string, readonly [string, string]>> = {
   '--version': ['', 'Exibe a versão do pacote.'],
+  assist: [
+    '--stdio [--plan ARQUIVO]',
+    'Conecta um cliente MCP local. Como alternativa, use --config claude ou --config codex para obter a configuração de consulta.',
+  ],
+  'tool-usage': ['', 'Resume frequência, tempo interno e reuso das ferramentas na missão.'],
   sources: [
     '--stdin',
     'Consulta arquivos, chaves exatas ou perguntas por linha, revalidando a missão a cada pedido.',

@@ -18,15 +18,21 @@ function request(line: Uint8Array | null) {
   requireThat(isRecord(input) && Object.keys(input).length === 1, 'Expected one operation')
   if (typeof input.replay === 'string' && /^E[1-9][0-9]*$/.test(input.replay))
     return { command: 'replay', argument: input.replay } as const
-  const path = safeRelative(input.run)
+  return { command: 'run', argument: planPath(input.run) } as const
+}
+
+/** Restrict both local transports to plans outside the evidence directory. */
+export function planPath(value: unknown) {
+  const path = safeRelative(value)
   requireThat(
     path && path.endsWith('.json') && !path.toLowerCase().split('/').includes('.qa'),
     'Expected a local JSON plan',
   )
-  return { command: 'run', argument: path } as const
+  return path
 }
 
-async function plan(root: string, relative: string) {
+/** Read a bounded, local, non-replay plan that passed planPath. */
+export async function readPlan(root: string, relative: string) {
   const file = await scopedPath(root, relative)
   requireThat((await lstat(file)).nlink === 1, 'Expected an unshared file')
   const input: unknown = JSON.parse(await boundedText(file, maxPlanBytes))
@@ -47,7 +53,7 @@ function session(root: string) {
       requireThat(state.id === id && state.missionHash === missionHash, 'Session changed')
       return command === 'replay'
         ? replayCommand(context, argument)
-        : executeInput(context, await plan(root, argument))
+        : executeInput(context, await readPlan(root, argument))
     })
   }
 }
