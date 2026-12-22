@@ -1,0 +1,179 @@
+{
+  "schema": "investigation-value/1",
+  "discovery": {
+    "control": 9,
+    "candidate": 6,
+    "common": 6,
+    "critical": 12,
+    "criticalHits": 9,
+    "reports": 13,
+    "confirmed": 13,
+    "reproduced": 13
+  },
+  "continuity": {
+    "control": 16,
+    "candidate": 15,
+    "common": 15,
+    "critical": 16,
+    "criticalHits": 14,
+    "reports": 64,
+    "confirmed": 46,
+    "reproduced": 64
+  },
+  "memory": {
+    "criticalChecks": 16,
+    "criticalErrors": 2
+  },
+  "deliveries": [
+    {
+      "delivery": 1,
+      "control": {
+        "tokens": 18624,
+        "ms": 22595,
+        "usdMicros": 15750,
+        "humanMs": null
+      },
+      "candidate": {
+        "tokens": 17061,
+        "ms": 20879,
+        "usdMicros": 21451,
+        "humanMs": null
+      }
+    },
+    {
+      "delivery": 2,
+      "control": {
+        "tokens": 16349,
+        "ms": 18645,
+        "usdMicros": 17031,
+        "humanMs": null
+      },
+      "candidate": {
+        "tokens": 0,
+        "ms": 1068,
+        "usdMicros": 0,
+        "humanMs": null
+      }
+    },
+    {
+      "delivery": 3,
+      "control": {
+        "tokens": 0,
+        "ms": 906,
+        "usdMicros": 0,
+        "humanMs": null
+      },
+      "candidate": {
+        "tokens": 0,
+        "ms": 1040,
+        "usdMicros": 0,
+        "humanMs": null
+      }
+    },
+    {
+      "delivery": 4,
+      "control": {
+        "tokens": 16826,
+        "ms": 19429,
+        "usdMicros": 19947,
+        "humanMs": null
+      },
+      "candidate": {
+        "tokens": 8152,
+        "ms": 9183,
+        "usdMicros": 8212,
+        "humanMs": null
+      }
+    },
+    {
+      "delivery": 5,
+      "control": {
+        "tokens": 0,
+        "ms": 894,
+        "usdMicros": 0,
+        "humanMs": null
+      },
+      "candidate": {
+        "tokens": 0,
+        "ms": 1042,
+        "usdMicros": 0,
+        "humanMs": null
+      }
+    },
+    {
+      "delivery": 6,
+      "control": {
+        "tokens": 16396,
+        "ms": 18821,
+        "usdMicros": 13819,
+        "humanMs": null
+      },
+      "candidate": {
+        "tokens": 8249,
+        "ms": 10739,
+        "usdMicros": 5614,
+        "humanMs": null
+      }
+    },
+    {
+      "delivery": 7,
+      "control": {
+        "tokens": 0,
+        "ms": 894,
+        "usdMicros": 0,
+        "humanMs": null
+      },
+      "candidate": {
+        "tokens": 0,
+        "ms": 1049,
+        "usdMicros": 0,
+        "humanMs": null
+      }
+    },
+    {
+      "delivery": 8,
+      "control": {
+        "tokens": 16838,
+        "ms": 19114,
+        "usdMicros": 20127,
+        "humanMs": null
+      },
+      "candidate": {
+        "tokens": 12382,
+        "ms": 14752,
+        "usdMicros": 13958,
+        "humanMs": null
+      }
+    },
+    {
+      "delivery": 9,
+      "control": {
+        "tokens": 16453,
+        "ms": 20049,
+        "usdMicros": 18071,
+        "humanMs": null
+      },
+      "candidate": {
+        "tokens": 0,
+        "ms": 1105,
+        "usdMicros": 0,
+        "humanMs": null
+      }
+    },
+    {
+      "delivery": 10,
+      "control": {
+        "tokens": 0,
+        "ms": 907,
+        "usdMicros": 0,
+        "humanMs": null
+      },
+      "candidate": {
+        "tokens": 0,
+        "ms": 1072,
+        "usdMicros": 0,
+        "humanMs": null
+      }
+    }
+  ]
+}

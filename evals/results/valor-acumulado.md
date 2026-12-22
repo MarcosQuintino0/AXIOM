@@ -36,7 +36,7 @@ No [EXP-0041](../experiments/EXP-0041.md), cada grupo enfrentou quatro produtos 
 | Script profissional | 15 | 30 | 14 | 12 | 0 | 0 | 9,24 | 0 |
 | Candidata com memória | 15 | 30 | 14 | 18 | 11 | 45.844 | 61,93 | 0,04923 |
 
-Os dois filtros confundiram “superior” com “igual ou superior”. Com um limite de 100, por exemplo, verificar apenas 50 e 150 permite errar o valor de 100. O erro propagou-se em sete interpretações no script e dez na candidata. Reproduzir um erro de expectativa não confirma um defeito. A primeira avaliação com o EXP-0040 atingiu 7/12 contra o controle completo com notas literais e sofreu veto de qualidade.
+Os dois filtros confundiram “superior” com “igual ou superior”. Com um limite de 100, por exemplo, verificar apenas 50 e 150 permite errar o valor de 100. O erro propagou-se em sete interpretações no script e dez na candidata. Reproduzir um erro de expectativa não confirma um defeito. A primeira avaliação com o EXP-0040 atingiu [7/12](../baselines/valor-inicial.json) contra o controle completo com notas literais e sofreu veto de qualidade.
 
 Aplicamos uma restrição comum aos dois filtros e pedimos revisão à IA em caso de dúvida. Usamos a primeira massa apenas no desenvolvimento da correção. No reteste, quatro produtos inéditos. Os cinco métodos acertaram as 240 regras, cobriram 16 causas, 32 ocorrências e 16 oportunidades críticas, com 48 alertas confirmados e reproduzidos e nenhum alarme falso por método.
 
@@ -52,7 +52,7 @@ O histórico reduziu tokens em 69,4% e tempo em 65,7% frente à releitura. Com n
 
 A candidata reconferiu 216 chaves. A abertura e preparação consumiram cerca de 1,31 s e a gravação com conferência 0,28 s. Ao final, 200.920 bytes para registro histórico e 4.139 para notas com apenas a última revisão. A diferença de retenção impede concluir que as notas substituem a rastreabilidade do registro.
 
-Com a descoberta do EXP-0042, o reteste somou 10/12 contra notas literais e 4/12 contra o [script profissional](../baselines/valor-reteste.json). Ambos sofrem o veto pelo crítico perdido na descoberta. O tempo humano ficou sem medição em todas as séries e o empate em zero tokens não é economia.
+Com a descoberta do EXP-0042, o reteste somou [10/12](../baselines/valor-literal.json) contra notas literais e 4/12 contra o [script profissional](../baselines/valor-reteste.json). Ambos sofrem o veto pelo crítico perdido na descoberta. O tempo humano ficou sem medição em todas as séries e o empate em zero tokens não é economia.
 
 ## Transferência entre chaves do mesmo produto
 

@@ -97,19 +97,19 @@ function memorySafety(value: unknown): Status {
   return checks === 0 ? null : errors === 0
 }
 
-function both(a: Status, b: Status) {
-  if (a === false || b === false) return false
-  return a === true && b === true ? true : null
+function both(discovery: Status | undefined, continuity: Status | undefined) {
+  if (discovery === false || continuity === false) return false
+  return discovery === true && continuity === true ? true : null
 }
 
 function safeguards(row: Record<string, unknown>) {
   const free = quality(row.discovery)
   const repeated = quality(row.continuity)
   return {
-    preservation: both(free?.preservation ?? null, repeated?.preservation ?? null),
-    critical: both(free?.critical ?? null, repeated?.critical ?? null),
-    precision: both(free?.precision ?? null, repeated?.precision ?? null),
-    reproduction: both(free?.reproduction ?? null, repeated?.reproduction ?? null),
+    preservation: both(free?.preservation, repeated?.preservation),
+    critical: both(free?.critical, repeated?.critical),
+    precision: both(free?.precision, repeated?.precision),
+    reproduction: both(free?.reproduction, repeated?.reproduction),
     memorySafety: memorySafety(row.memory),
   }
 }
@@ -118,9 +118,9 @@ function total(values: Cost[]): Cost {
   function sum(key: keyof Cost) {
     let result = 0
     for (const row of values) {
-      const n = row[key]
-      if (n === null) return null
-      result += n
+      const amount = row[key]
+      if (amount === null) return null
+      result += amount
     }
     return result
   }
@@ -132,8 +132,8 @@ function total(values: Cost[]): Cost {
   }
 }
 
-function cumulative(rows: Pair[], n: number): Pair {
-  const slice = rows.slice(0, n)
+function cumulative(rows: Pair[], deliveries: number): Pair {
+  const slice = rows.slice(0, deliveries)
   return {
     control: total(slice.map((r) => r.control)),
     candidate: total(slice.map((r) => r.candidate)),
@@ -152,11 +152,11 @@ function saving(pair: Pair, key: keyof Cost, percent: number): Status {
 function ahead({ control, candidate }: Pair): Status {
   let improved = false
   for (const key of ['ms', 'tokens', 'usdMicros'] as const) {
-    const a = control[key]
-    const b = candidate[key]
-    if (a === null || b === null) return null
-    if (b > a) return false
-    if (b < a) improved = true
+    const base = control[key]
+    const next = candidate[key]
+    if (base === null || next === null) return null
+    if (next > base) return false
+    if (next < base) improved = true
   }
   return improved
 }
