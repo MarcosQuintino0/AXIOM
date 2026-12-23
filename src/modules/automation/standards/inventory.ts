@@ -5,11 +5,15 @@ import { inspectSources, selectProject } from './files.js'
 import { specParser } from './fixtures.js'
 import type { Finding, Location } from './model.js'
 import { checkDeclaration } from './names.js'
+import { PARAMETER_CODES } from './parameters.js'
 import { runnerControl } from './runner.js'
 
-interface DeclaredCase extends Location {
+/** A case found by static analysis. `file` is always the spec that registers it. */
+export interface DeclaredCase extends Location {
   id: string
   excluded: boolean
+  /** Case data item behind a parameterized registration. */
+  data?: Location
 }
 
 type Profile = ReturnType<typeof selectProject>['profile']
@@ -40,14 +44,20 @@ function exclusionScopes(parsed: Syntax, profile: Profile) {
   return scopes
 }
 
-function declaredCases(parsed: Syntax, profile: Profile) {
+function declaredCases(parsed: Syntax, profile: Profile, problems: Finding[]) {
   const cases: DeclaredCase[] = []
   const scopes = exclusionScopes(parsed, profile)
   for (const call of calls(parsed.source)) {
-    const { declared } = checkDeclaration(call, parsed, profile, [])
-    if (!declared) continue
+    const notes: Finding[] = []
+    const { declared, expanded } = checkDeclaration(call, parsed, profile, notes)
+    problems.push(...notes.filter(({ code }) => PARAMETER_CODES.has(code)))
+    const found = expanded ?? (declared ? [declared] : [])
+    if (!found.length) continue
     const excluded = scopes.some((scope) => within(call, scope))
-    cases.push({ ...at(parsed.source, call.getStart()), id: declared.id, excluded })
+    for (const { id, spec, location } of found) {
+      const item = { ...at(parsed.source, call.getStart()), id, excluded }
+      cases.push(spec ? { ...item, data: location } : item)
+    }
   }
   return cases
 }
@@ -57,11 +67,11 @@ export function inventoryCases(cwd: string, options: Parameters<typeof selectPro
   const selection = selectProject(cwd, options)
   const problems: Finding[] = []
   const sources = inspectSources(selection, problems)
-  const parse = specParser(selection.project, selection.profile)
+  const parse = specParser(selection.project, selection.profile, selection.specRoot)
   const cases = sources.flatMap((source) => {
     const parsed = parse(source)
     const problem = syntaxProblem(parsed)
-    if (!problem) return declaredCases(parsed, selection.profile)
+    if (!problem) return declaredCases(parsed, selection.profile, problems)
     problems.push(problem)
     return []
   })

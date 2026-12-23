@@ -1,8 +1,9 @@
 import { initialTools } from '../toolkit/index.js'
 import { evidenceFiles } from './evidence-files.js'
-import { newLayout, WEB } from './helper-path.js'
+import { newLayout, type SuiteLayout, V3_API, WEB } from './helper-path.js'
 import type { Profile } from './input.js'
 import { apiReadme, apiSupport } from './scaffold-portuguese.js'
+import { v3Files } from './scaffold-v3.js'
 
 const baseUrl = `/** Read the local laboratory origin before the runner performs any action. */
 export function labBaseUrl(): string {
@@ -179,21 +180,36 @@ A origem e a revisão dos arquivos oficiais ficam em \`tools/manifest.json\`.
 `
 }
 
-function supportFiles(profile: Profile, name: string, product: string) {
-  const { support } = newLayout(profile)
+function supportFiles({ capture }: SuiteLayout, profile: Profile, name: string, product: string) {
   return Object.fromEntries(
     Object.entries(evidenceFiles(profile, name, product)).map(([path, content]) => [
-      relocated(path, support),
+      relocated(path, capture),
       content,
     ]),
   )
 }
 
+/** `true` installs API data tools. The object form also selects the opt-in V3 API layout. */
+export type ScaffoldOptions = boolean | { withData: boolean; layout: 'v3' }
+
+function selection(profile: Profile, options: ScaffoldOptions) {
+  if (typeof options !== 'object')
+    return { withData: options, v3: false, layout: newLayout(profile) }
+  if (profile !== 'api') throw new Error('The V3 layout is for API projects only')
+  return { withData: options.withData, v3: true, layout: V3_API }
+}
+
 /** Assemble a standalone project with a single executor and a project-local toolkit. */
-export function scaffold(profile: Profile, name: string, product: string, withData = false) {
+export function scaffold(
+  profile: Profile,
+  name: string,
+  product: string,
+  options: ScaffoldOptions = false,
+) {
   const api = profile === 'api'
+  const { withData, v3, layout } = selection(profile, options)
   const files: Record<string, string> = {
-    ...supportFiles(profile, name, product),
+    ...supportFiles(layout, profile, name, product),
     'package.json': packageJson(profile, name),
     'tsconfig.json': tsconfig(profile),
     'README.md': readme(profile, name, product) + (api ? apiReadme(withData) : ''),
@@ -220,8 +236,9 @@ export default [
   if (profile === 'cypress') files['cypress.config.ts'] = cypressConfig
   else {
     const config = withData ? captureConfig() : playwrightConfig
-    files['playwright.config.ts'] = relocated(config, newLayout(profile).support)
+    files['playwright.config.ts'] = relocated(config, layout.support)
   }
+  if (v3) Object.assign(files, v3Files(name, product, withData))
   for (const [path, content] of Object.entries(initialTools(profile, withData))) {
     if (Object.hasOwn(files, path)) throw new Error('Scaffold path conflict: ' + path)
     files[path] = content

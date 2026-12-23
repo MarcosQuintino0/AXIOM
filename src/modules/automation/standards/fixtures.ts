@@ -5,6 +5,7 @@ import ts from 'typescript'
 import { EXCLUDED_SOURCE_DIRECTORIES } from '../adoption-layout.js'
 import type { Profile } from '../project/input.js'
 import { type Fixtures, members, type Syntax, syntax, unwrapped } from './ast.js'
+import { dataModules } from './case-data.js'
 import { readText } from './files.js'
 import type { Source } from './model.js'
 import { runnerPath } from './runner.js'
@@ -159,17 +160,18 @@ function namedImports(source: ts.SourceFile) {
 /**
  * Build a spec parser for one check. It resolves one level of local fixture modules inside the
  * project, without importing or executing them, and reads each module at most once.
- * Cypress specs are parsed without module resolution.
+ * Cypress specs resolve no fixtures. Case data under `specRoot` resolves for every profile.
  */
-export function specParser(project: string, profile: Profile) {
+export function specParser(project: string, profile: Profile, specRoot = 'tests') {
   const cache = new Map<string, Exports>()
+  const data = dataModules(project, specRoot)
   function exportsOf(file: string) {
     const known = cache.get(file) ?? inspectModule(project, file, profile)
     cache.set(file, known)
     return known
   }
   return (input: Source): Syntax => {
-    const parsed = syntax(input)
+    const parsed = { ...syntax(input), data: data(input.file) }
     if (profile === 'cypress' || parsed.diagnostics.length) return parsed
     const fixtures: Fixtures = new Map(
       namedImports(parsed.source).flatMap((specifier) => {

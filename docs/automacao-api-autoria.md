@@ -19,6 +19,8 @@ tools/                                    núcleo gerenciado, não edite
 
 Suíte nova nasce assim. Suíte anterior continua com `src/clients/` e
 `src/support/`, e o gerador respeita essas pastas. Suítes de tela não mudam.
+Com `--layout v3`, a captura vai para `tools/infra/`. Os
+[contratos da V3](automacao-v3.md) reúnem os formatos e comandos.
 
 `docs/` descreve a suíte. Guias de trabalho, pareceres, análises e diários de
 agentes ficam no espaço de QA fora dela. O aceite em `docs/acceptance/`
@@ -44,6 +46,40 @@ continua lá, porque o gerador depende dele. O catálogo `docs/REGRAS.md` sai do
 - O cabeçalho traz Escopo, Limite, Regra e Fonte em linguagem simples.
 - Em cada linha de Fonte use o caminho e a âncora exatos do plano, sem
   texto adicional. A auditoria compara a referência inteira com a fonte.
+
+## Uma intenção por teste
+
+- `test.describe` diz a operação ou o comportamento. O título diz a condição e
+  o efeito. Juntos, eles bastam para saber o que quebrou.
+- Cada variação da regra é um caso, com ID próprio. Use a
+  [forma parametrizada](automacao-v3.md#casos-parametrizados) em vez de um laço
+  dentro do teste, que para na primeira falha e esconde as demais.
+- Uma sequência fica em um só teste quando a ordem é a própria regra, como
+  repetir um cancelamento. Dê nome às etapas com `test.step`.
+- Cada tentativa cria e limpa seus dados. Não passe estado de um teste a outro
+  por variável do módulo.
+- Compare campo a campo. Um objeto inteiro exige o que a regra não prometeu e
+  dificulta ler a falha.
+- Depois de gravar, faça um GET novo do registro e, quando a operação puder
+  atingir outros, de um vizinho que não deveria mudar.
+
+## Proteger o esperado
+
+O esperado sai da regra aprovada e fica escrito antes da primeira execução. A
+[conferência dos esperados](automacao-esperados.md) registra a origem de cada
+valor e o parecer de quem não viu a resposta do produto.
+
+Quando o teste falha, o esperado não muda por causa da falha. Não apague a
+comparação, não aumente a tolerância e não use `skip` para liberar a entrega.
+
+| Situação | O que fazer |
+| --- | --- |
+| O produto contraria a regra vigente | Mantenha o teste vermelho e encaminhe a investigação. |
+| A regra mudou | Peça a nova revisão ao responsável e refaça o parecer. |
+| O teste contrariava a regra | Corrija com a citação da regra e um novo parecer. |
+| A regra não diz | Pergunte. Até lá, o caso é caracterização ou fica fora. |
+
+Caracterização descreve o comportamento atual e não conta como regra cumprida.
 
 ## Exemplo
 
@@ -197,7 +233,10 @@ qa automation rules check --project C:\QA\suites\reservas-api --manifest docs/re
 - As comparações exigidas foram de fato executadas, segundo o relatório.
 - O inventário nativo traz os casos previstos.
 - A suíte não carrega documentos de trabalho.
-- Cada regra em `docs/REGRAS.md` aponta para o caso certo ou mostra a lacuna.
+- Cada regra do catálogo aponta para o caso certo ou mostra a lacuna.
+- Todo esperado de aceite passou por `qa automation oracle check` com o selo
+  guardado pelo operador, e nenhuma comparação enfraqueceu desde a versão
+  anterior.
 - Toda prova pendente continua visível na entrega.
 
 ## Checklist de quem lê

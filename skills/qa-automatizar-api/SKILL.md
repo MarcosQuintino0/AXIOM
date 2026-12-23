@@ -24,13 +24,28 @@ Siga o [fluxo de API](../../docs/automacao-api.md). O coordenador delimita escop
 - Selecione casos por risco e ganho adicional. Cubra sucesso, negativos documentados, tipos, ausências, equivalência, limites com vizinhos, combinações decisivas, transições, consistência entre recursos, filtros, paginação, cálculos, fuso e arredondamento. Inclua repetição e concorrência funcional quando a regra estabelecer o resultado. Evite produto cartesiano. Para cada classe descartada cite prova equivalente ou motivo.
 - B tenta explicar os mesmos resultados com uma implementação errada simples. Se uma constante, a ordem original ou a ausência de uma transformação também passar, escolha um dado que separe as previsões. Quando a massa é fixa e não permite essa distinção, explicite a lacuna e preserve os demais efeitos. Veja [como escolher os dados](../../docs/automacao-api.md#escolher-dados-que-distinguem-as-regras).
 - Para cada efeito, confirme [o que o dispara e quando ele pode ser avaliado](../../docs/automacao-api.md#o-que-dispara-cada-efeito-e-quando-ele-fica-visível). Ao repetir o mesmo valor, separe o que já tem regra do que precisa de esclarecimento. Antes de enviar uma operação que deve ser recusada, confira se a missão permite esse ensaio.
+- Descreva as características de cada operação em JSON e rode `qa automation risk plan operacoes.json`. Use as famílias devolvidas para achar o que falta, sem quota de casos. Leve a fila de revisão, as exceções, as dependências e as incertezas a B. Justifique cada família dispensada. Quando vários parâmetros interagem, use `qa automation risk pairwise` e declare as combinações críticas. Veja o [planejamento por risco](../../docs/automacao-risco.md).
 - Registre fonte, risco, precondições, dado discriminante, efeito esperado, observação independente, massa e limpeza. Decida por efeito entre automatizar, esclarecer, investigar, bloquear, manual ou dispensar. B critica, A corrige, B verifica. Preserve o plano anterior à geração, inclusive bloqueios. Não invente aprovação do responsável pela regra.
+
+### Fixar o esperado antes de ver o resultado
+
+Siga a [conferência dos esperados](../../docs/automacao-esperados.md) nesta ordem. Cada etapa só começa com a anterior registrada.
+
+1. O autor das regras transcreve a autoridade (`authority`) a partir da fonte aprovada, com ID e revisão, sem acesso a respostas do produto. Só o responsável pela regra a aprova.
+2. C declara cada asserção no manifesto, com a origem do valor. Uma medição, a implementação ou uma inferência nunca vira esperado de aceite.
+3. O revisor independente recebe só a regra, a condição e as asserções. Não recebe respostas, relatórios nem o cálculo do autor. Refaz a conta e registra o parecer com o `digest` de cada asserção.
+4. O operador roda `qa automation oracle seal pedido.json` e guarda o selo fora do alcance de C.
+5. C executa a suíte. D roda `qa automation oracle check pedido.json --seal SELO` e o gate com `--oracle`.
+
+Se o produto divergir, o teste continua vermelho e o esperado não muda. Encaminhe a diferença a [qa-investigar](../qa-investigar/SKILL.md) com a regra, a revisão e a medição, sem alterar o produto. Não apague comparação, não amplie faixa, não use `skip` e não troque o valor para ficar verde. Uma correção de esperado exige regra vigente que a sustente, motivo e novo parecer. O selo mostra que os arquivos não mudaram. Ele não identifica quem aprovou, por isso o coordenador confirma os papéis.
 
 ## 3. Escrever e executar
 
 C é o único autor da suíte candidata. Entregue a C a [ficha de autoria](../../docs/automacao-api-fluxo.md#ficha-de-autoria-para-c) e as fontes citadas. Entregue também `proof`, `dataMode` e `runs` do plano de cobertura para cada `criterion.id`, pois a ficha não os traz. C pede o plano original só se faltar algo e não transcreve casos. Fixe `dataMode` e `proof` no plano antes de gerar. Para provas simples use o [gerador](../../docs/automacao-projeto.md). Para IDs dinâmicos, sequência de chamadas, coleções ou filas, escreva a spec diretamente na suíte de QA com o mesmo nível de evidência. Siga os [padrões](../../docs/automacao-padroes.md). Separe dados e transporte. Mantenha a comparação de negócio explícita no teste. Título literal com condição, efeito e sufixo [ID]. Cabeçalho com Escopo, Limite, Regra e Fonte.
 
 C segue o [guia de autoria](../../docs/automacao-api-autoria.md). Em suíte nova, escreva em português e preserve o que vai na rede. Suíte existente mantém convenção e pastas. Depois de POST, PUT, PATCH ou DELETE, confira com GET independente quando houver; na recusa, compare antes e depois. Sem leitura autorizada, registre a [prova pendente](../../docs/automacao-api-autoria.md#quando-não-há-leitura) e não presuma sucesso. Passe respostas de erro por [`conferirRespostaSegura`](../../docs/automacao-api-autoria.md#respostas-de-erro). Análises, pareceres e diários ficam no espaço de QA fora da suíte.
+
+Escreva uma intenção por teste, com dados e limpeza próprios de cada tentativa. Para variações da mesma regra, use um [caso parametrizado](../../docs/automacao-v3.md#casos-parametrizados) por item, com título completo e `[ID]` literal. Uma sequência só fica em um teste quando a própria sequência é a regra. Nomeie as regras pelo [catálogo](../../docs/automacao-regras.md), preservando os códigos históricos.
 
 Antes de reservar massa, verifique a suíte de QA revisada com TypeScript e o inventário nativo `npx --no-install playwright test --list`, sem ativar a gravação dos reporters. Confira os IDs previstos, sem executar ações de produto no carregamento. Desestruture o primeiro argumento das fixtures, por exemplo `async ({ request, capture }, info) => ...`. Um erro de descoberta interrompe a tentativa antes da primeira comparação. Registre e encaminhe a recuperação técnica. Se a preparação perder a resposta, registre também no resumo a falha de transporte e a reconciliação, mesmo com decisão funcional verde. Nunca presuma o perfil do servidor no relatório.
 
@@ -45,6 +60,17 @@ Antes do aceite, D percorre todas as comparações executáveis, inclusive helpe
 C e D conferem os nomes, os tipos e o local dos parâmetros na fonte e na chamada que sai do cliente. Um rótulo funcional pode ser diferente da chave enviada. Para filtros, use dados que mudem o conjunto e confira os IDs com e sem a condição. Se a chamada enviada não corresponde ao contrato, corrija a suíte antes de atribuir a diferença ao produto. Veja [como conferir os parâmetros](../../docs/automacao-api.md#conferir-os-parâmetros).
 
 D recebe a revisão completa (plano original, diário, specs e rastros) e confronta regra, plano, comparação alcançada e rastros. Se a crítica for procedente, devolva a C com ID e condição de fechamento. Se faltou um efeito, reabra A e B. Registre decisões e alterações. Limite inicial de duas devoluções por item e etapa dentro do orçamento. Sem progresso solicite parecer independente ou mantenha pendência. Um defeito do produto não autoriza relaxar a prova.
+
+Trabalhe uma operação por vez e entregue a cada papel só o contexto que `risk plan` listou para ela. Nunca omita evidência para economizar: registre o que ficou de fora e por quê. Só avance com aceite objetivo em cada etapa:
+
+| Etapa | Aceite |
+| --- | --- |
+| Plano | Toda família exigida está coberta ou justificada. Incertezas têm responsável. |
+| Esperados | `oracle check` com `passed: true` e selo conferido. |
+| Specs | TypeScript sem erro, `playwright test --list` com os IDs previstos e `standards check` sem `blocker`. |
+| Catálogo | `rules check` sem `blocker`, com lacunas e pendências visíveis. |
+| Execução | Toda tentativa preservada e limpeza confirmada. |
+| Entrega | Gate com `--plan` e `--oracle`, e diferenças encaminhadas. |
 
 Use [Test Doctor](../qa-test-doctor/SKILL.md) para contrastes permitidos e [Forensics](../qa-forensics/SKILL.md) para localizar uma divergência registrada. Sem contraste, declare eficácia pendente. Confira se leituras consecutivas do mesmo alvo têm finalidades distintas. Preserve releituras independentes, tentativas e consultas necessárias para aguardar o efeito. Confira o escopo original, a limpeza e os critérios de [promoção](../../docs/automacao.md). Sem compatibilidade do coletor, preserve revisão manual e não promova automaticamente. Não edite o catálogo por inferência. Após o gate, rode o [parecer de promoção em observação](../../docs/automacao.md#parecer-de-promoção-em-observação) e trate cada motivo com o responsável indicado. Mantenha `criterion.id` do diário ao parecer, sem trocá-lo pelo ID do caso, e registre quais casos cada `binding` prova. Divida por camada uma entrega com tela e escrita de API. Registre o custo por prova aceita, com todas as tentativas e devoluções no numerador. Não declare economia sem medição comparável. Entregue specs, comandos reproduzíveis, diferenças, pendências, revisão por efeito e proposta de vínculo. Mantenha execução, cobertura, eficácia e limpeza separadas.
 

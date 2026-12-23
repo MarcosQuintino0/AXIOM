@@ -7,6 +7,18 @@ import { type Finding, finding, type Selection } from './model.js'
 // Document type, a single reviewer role letter and a version number, such as `analise-a-v1.md`.
 const WORKING_DOCUMENT =
   /^(?:analise|revisao|parecer|critica|plano|relatorio|handoff|review|analysis)-[a-d]-v\d+\.md$/
+// Guides that configure AI tools, and folders that hold prompts, opinions or rehearsal data.
+const AGENT_GUIDE = /^(?:claude|agents|gemini)\.md$|^\.(?:cursorrules|windsurfrules)$/
+const AGENT_FOLDERS = [
+  '.claude',
+  '.cursor',
+  'prompts',
+  'pareceres',
+  'ensaios',
+  'docs/prompts',
+  'docs/pareceres',
+  'docs/ensaios',
+]
 const MAX_DEPTH = 8
 const MAX_ENTRIES = 5000
 
@@ -48,6 +60,14 @@ function documents(project: string) {
   return state === 'present' ? scanDocuments(project) : { files: [], complete: state === 'absent' }
 }
 
+function agentArtifacts(project: string) {
+  const guides = readdirSync(project, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && AGENT_GUIDE.test(entry.name.toLowerCase()))
+    .map(({ name }) => name)
+  const folders = AGENT_FOLDERS.filter((path) => directory(project, path) === 'present')
+  return [...guides, ...folders]
+}
+
 /**
  * Flag unmistakable agent working documents at the project root and under `docs/`. They block only
  * generated suites with the `src/suporte` layout; other suites receive a review.
@@ -58,7 +78,7 @@ export function checkResidue({ project, generated }: Selection, notes: Finding[]
     .filter(isWorkingDocument)
     .map(({ name }) => name)
   const nested = documents(project)
-  for (const file of [...root, ...nested.files].sort()) {
+  for (const file of [...root, ...nested.files, ...agentArtifacts(project)].sort()) {
     notes.push(
       finding(
         {

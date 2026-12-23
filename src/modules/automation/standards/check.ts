@@ -4,6 +4,7 @@ import { calls, type Syntax, syntaxProblem } from './ast.js'
 import { checkBehavior } from './behavior.js'
 import { inspectSources } from './files.js'
 import { specParser } from './fixtures.js'
+import { checkIsolation } from './isolation.js'
 import type { Finding, Selection, Source, TestCase } from './model.js'
 import { finding } from './model.js'
 import { checkDeclaration, checkDuplicates, checkFileName, checkHeader } from './names.js'
@@ -62,7 +63,7 @@ function checkSpec(parsed: Syntax, selection: Selection, notes: Finding[], cases
     (node) => ts.isImportDeclaration(node) && !node.importClause,
   )
   for (const call of calls(parsed.source)) {
-    const { isCase, declared, registration } = checkDeclaration(
+    const { isCase, declared, expanded, registration } = checkDeclaration(
       call,
       parsed,
       selection.profile,
@@ -70,9 +71,10 @@ function checkSpec(parsed: Syntax, selection: Selection, notes: Finding[], cases
     )
     if (isCase) count++
     if (!registration) needsDiscovery = true
-    if (declared) cases.push(declared)
+    cases.push(...(expanded ?? (declared ? [declared] : [])))
     checkBehavior(call, parsed, selection.profile, notes)
   }
+  checkIsolation(parsed, selection.profile, notes)
   if (!count) notes.push(missingCases(file, needsDiscovery))
   return { parsed: true, cases: count }
 }
@@ -105,7 +107,7 @@ export function checkStandards(selection: Selection) {
       ),
     )
   }
-  const parse = specParser(selection.project, selection.profile)
+  const parse = specParser(selection.project, selection.profile, selection.specRoot)
   const inspected = sources.map((source) => checkSpec(parse(source), selection, findings, cases))
   checkDuplicates(cases, findings)
   checkDocumentation(selection.project, findings)

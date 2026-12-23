@@ -201,9 +201,10 @@ function inspectCases(parsed: Syntax, selection: Selection, notes: Finding[]) {
   for (const call of calls(parsed.source)) {
     const control = runnerControl(call, parsed, selection.profile)
     if (!control) continue
-    const { declared } = checkDeclaration(call, parsed, selection.profile, [])
+    const { declared, expanded } = checkDeclaration(call, parsed, selection.profile, [])
+    const found = expanded ?? (declared ? [declared] : [])
     const { excluded } = control
-    if (excluded && !declared) {
+    if (excluded && !found.length) {
       blocker(
         notes,
         'QA-14',
@@ -214,9 +215,8 @@ function inspectCases(parsed: Syntax, selection: Selection, notes: Finding[]) {
         at(parsed.source, call.getStart()),
       )
     }
-    if (declared) {
-      cases.push({ id: declared.id.toLowerCase(), spec: file, staticSkip: excluded })
-    }
+    for (const { id } of found)
+      cases.push({ id: id.toLowerCase(), spec: file, staticSkip: excluded })
   }
   return { cases, headers }
 }
@@ -305,7 +305,7 @@ export function auditProject(root: string, path: string, plan: Plan, notes: Find
     { declared: plan.specs, expected: specPaths, kind: 'spec' },
     notes,
   )
-  const parse = specParser(selection.project, selection.profile)
+  const parse = specParser(selection.project, selection.profile, selection.specRoot)
   const inspected = sources.map((source) => inspectCases(parse(source), selection, notes))
   const cases = inspected.flatMap((item) => item.cases)
   const headers = new Map(

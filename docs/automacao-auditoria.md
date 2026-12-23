@@ -75,6 +75,10 @@ HTML explícita. Por exemplo, `## Limite de gratuidade` fornece a âncora
 `limite-de-gratuidade`. A spec precisa vincular o mesmo par no cabeçalho,
 como em `// Source: "docs/frete.md#limite-de-gratuidade"`.
 
+Em suítes com casos parametrizados, `cases[].spec` é a spec que registra o
+caso. Os arquivos `dados/*.dados.ts` ficam na pasta de specs, portanto entram
+em `configs` com hash. Mudar um item exige um novo plano.
+
 ### Escopo dos documentos
 
 Cada fonte em `cases[].source` entra no inventário como `rule`. Use

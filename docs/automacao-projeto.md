@@ -23,6 +23,43 @@ A suíte fica em um diretório novo e contém instruções próprias no `README.
 O primeiro `npm install` cria o lockfile local. Instale o Chromium para
 Playwright web pelo comando do README. A suíte de API usa somente o cliente HTTP.
 
+### Formato V3 para suítes de API (opcional)
+
+```powershell
+qa automation project create C:\QA-automacao-lab\suites api loja-api loja --with-data --layout v3
+```
+
+Sem `--layout v3`, a suíte criada é a mesma de antes. A opção vale só para o
+perfil `api`, aceita apenas o valor `v3` e aparece uma única vez. No formato
+V3, a captura das comparações (`comparison-*.ts` e `project-identity.ts`) fica
+em `tools/infra/`, e `src/suporte/` guarda só os apoios de autoria, a origem
+local e a leitura de campos. `tools/core/` e o manifesto do toolkit não mudam.
+A atualização do toolkit preserva `tools/infra/`. Veja o
+[guia de manutenção](automacao-manutencao-suite.md).
+
+O gerador reconhece o formato pelo arquivo `comparison-writer.ts`:
+
+| Onde está                               | Formato usado                       |
+| --------------------------------------- | ----------------------------------- |
+| Somente `tools/infra/`                  | V3                                  |
+| `tools/infra/` e também uma pasta `src` | Nenhum: o comando falha e explica   |
+| `src/suporte/`                          | Português atual                     |
+| Nenhum dos anteriores                   | Anterior, em inglês (`src/support`) |
+
+#### Migrar uma suíte atual para V3
+
+A migração é manual e opcional. Faça numa cópia e mantenha o histórico.
+
+1. Mova `comparison-*.ts` e `project-identity.ts` de `src/suporte/` para
+   `tools/infra/`. Não deixe cópia em `src/suporte/`.
+2. Em `playwright.config.ts`, aponte o reporter e o import de
+   `projectIdentity` para `./tools/infra/`.
+3. Nas specs, troque o import de `../../src/suporte/comparison-playwright.ts`
+   por `../../tools/infra/comparison-playwright.ts`.
+4. Confira que `tsconfig.json` inclui `tools/**/*.ts`.
+5. Crie `src/compartilhado/` se for usar referências geradas pelo catálogo.
+6. Execute `npm run check` e compare os casos executados antes e depois.
+
 ## O que a comparação consegue provar
 
 Uma tela de preferências permite ativar avisos. O servidor responde com

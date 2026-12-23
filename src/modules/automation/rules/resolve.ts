@@ -61,7 +61,12 @@ function resolveCase(context: Context, reference: CaseReference, rule: string): 
     blocker(context, problem[0], problem[1], { rule, file: spec })
     return unconfirmed
   }
-  const declared = context.inventory.cases.filter((item) => item.id === id && item.file === spec)
+  const matching = context.inventory.cases.filter((item) => item.id === id)
+  if (matching.length > 1) {
+    blocker(context, 'ambiguous-case', 'Multiple declarations of case ' + id, { rule, file: spec })
+    return unconfirmed
+  }
+  const declared = matching.filter((item) => item.file === spec)
   if (!declared.length) {
     missingCase(context, reference, rule)
     return unconfirmed
@@ -108,7 +113,7 @@ function checkDocumentConflict(context: Context, { code, source, cases }: Rule) 
     })
 }
 
-function resolveRule(context: Context, rule: Rule): ResolvedRule {
+function resolveRule<T extends Rule>(context: Context, rule: T): Omit<T, 'cases'> & ResolvedRule {
   checkRepeatedCases(context, rule)
   checkDocumentConflict(context, rule)
   const sourceFound = checkSource(context, rule)
@@ -148,7 +153,10 @@ function checkUncitedCases(context: Context, rules: Rule[]) {
 }
 
 /** Compare the manifest with the static spec inventory and the cited files, without writing. */
-export function resolveRules(manifest: Manifest, inventory: Inventory) {
+export function resolveRules<T extends Rule>(
+  manifest: Omit<Manifest, 'rules'> & { rules: T[] },
+  inventory: Inventory,
+) {
   const findings: RuleFinding[] = inventory.problems.map(({ severity, code, message, file }) => ({
     severity: severity === 'blocker' ? 'blocker' : 'review',
     code,

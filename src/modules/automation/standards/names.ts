@@ -4,6 +4,7 @@ import { CASE_ID, FINAL_CASE_BRACKETS } from '../case-id.js'
 import { at, literal, type Syntax } from './ast.js'
 import type { Finding, Location, Selection, TestCase } from './model.js'
 import { finding } from './model.js'
+import { expandTitle, type Expansion } from './parameters.js'
 import { runnerControl } from './runner.js'
 
 const SLUG = /^[a-z\d]+(?:-[a-z\d]+)*$/
@@ -245,32 +246,62 @@ function caseIdentity(title: string, location: Location, notes: Finding[]) {
   return { title: normalized, id }
 }
 
+function checkSuite(suite: string[], location: Location, notes: Finding[]) {
+  if (suite.length) return
+  notes.push(
+    finding(
+      {
+        rule: 'QA-02',
+        code: 'missing-suite',
+        severity: 'blocker',
+        message: 'Place the case inside a named runner suite',
+      },
+      location,
+    ),
+  )
+}
+
+/** Validate every expanded title exactly like a literal one, pointing to its data item. */
+function expandedCases(
+  expansion: Expansion,
+  { location, suite }: { location: Location; suite: string[] },
+  notes: Finding[],
+): TestCase[] {
+  if ('problem' in expansion) {
+    const blocks = ['empty-case-list', 'invalid-case-data-syntax']
+    const severity = blocks.includes(expansion.problem.code) ? 'blocker' : 'review'
+    notes.push(finding({ rule: 'QA-04', ...expansion.problem, severity }, location))
+    return []
+  }
+  return expansion.titles.flatMap((item) => {
+    const node = ts.factory.createStringLiteral(item.title)
+    const title = staticTitle(node, 'case', item.location, notes)
+    const identified = title ? caseIdentity(title, item.location, notes) : undefined
+    return identified
+      ? [{ ...identified, location: item.location, spec: location.file, suite }]
+      : []
+  })
+}
+
 function checkTitle(
   call: ts.CallExpression,
   kind: 'suite' | 'case',
   { parsed, profile }: { parsed: Syntax; profile: Selection['profile'] },
   notes: Finding[],
-): TestCase | undefined {
+): { declared?: TestCase | undefined; expanded?: TestCase[] } {
   const node = call.arguments[0]
   const location = at(parsed.source, node?.getStart() ?? call.getStart())
-  const title = staticTitle(node, kind, location, notes)
-  if (kind === 'suite') return undefined
-  const suite = suitePath(call, parsed, profile)
-  if (!suite.length) {
-    notes.push(
-      finding(
-        {
-          rule: 'QA-02',
-          code: 'missing-suite',
-          severity: 'blocker',
-          message: 'Place the case inside a named runner suite',
-        },
-        location,
-      ),
-    )
+  if (kind === 'suite') {
+    staticTitle(node, kind, location, notes)
+    return {}
   }
+  const expansion = literal(node) === undefined ? expandTitle(call, parsed, profile) : undefined
+  const title = expansion ? undefined : staticTitle(node, kind, location, notes)
+  const suite = suitePath(call, parsed, profile)
+  checkSuite(suite, location, notes)
+  if (expansion) return { expanded: expandedCases(expansion, { location, suite }, notes) }
   const identified = title ? caseIdentity(title, location, notes) : undefined
-  return identified ? { ...identified, location, suite } : undefined
+  return { declared: identified ? { ...identified, location, suite } : undefined }
 }
 
 function checkFixtureParameter(call: ts.CallExpression, location: Location, notes: Finding[]) {
@@ -329,12 +360,14 @@ export function checkDeclaration(
       ),
     )
   }
+  const titled: ReturnType<typeof checkTitle> = control.registration
+    ? checkTitle(call, control.kind, { parsed, profile }, notes)
+    : {}
   return {
     registration: control.registration,
     isCase: control.registration && control.kind === 'case',
-    declared: control.registration
-      ? checkTitle(call, control.kind, { parsed, profile }, notes)
-      : undefined,
+    declared: titled.declared,
+    expanded: titled.expanded,
   }
 }
 
@@ -369,7 +402,7 @@ export function checkDuplicates(cases: TestCase[], notes: Finding[]) {
   notes.push(
     ...duplicateNotes(
       cases,
-      (item) => JSON.stringify([item.location.file, item.suite, item.title]),
+      (item) => JSON.stringify([item.spec ?? item.location.file, item.suite, item.title]),
       'duplicate-title',
     ),
   )
