@@ -19,6 +19,8 @@ export interface Picture {
   legenda: string
   /** Pixels; 0 when unknown. */
   largura: number
+  /** Unmarked print written next to a marked one. */
+  original?: { arquivo: string; dados: string }
 }
 
 export type DiffKind = 'mais' | 'menos' | 'meta' | 'igual'

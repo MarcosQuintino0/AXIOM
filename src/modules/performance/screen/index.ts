@@ -127,6 +127,7 @@ function record(request: ScreenRequest, input: CaptureInput, taken: Capture, ini
     navegador,
     imagens: { tela: `telas/${request.id}/tela.png`, rede: `telas/${request.id}/rede.png` },
     visita_da_imagem,
+    ...(taken.marca ? { marca: taken.marca } : {}),
   }
 }
 

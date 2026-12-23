@@ -57,6 +57,11 @@ export interface Tela {
   imagens: { tela: string; rede: string }
   /** Visit shown in the images, with the median time. Index of `visitas`. */
   visita_da_imagem: number
+  /**
+   * Where the time of the measured call is written in the Network picture, in pixels of that
+   * image. Absent when the row could not be identified for sure; it is never estimated.
+   */
+  marca?: { x: number; y: number; largura: number; altura: number }
 }
 
 /** One runnable version of the backend. Changed versions must live in a disposable copy. */

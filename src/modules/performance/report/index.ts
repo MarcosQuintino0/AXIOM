@@ -4,6 +4,7 @@ import path from 'node:path'
 import type { Browser } from 'playwright'
 
 import type { LoadedPerformanceMission } from '../mission.js'
+import { markScreens } from './annotate.js'
 import { loadModel, type ReportFinding, type ReportModel } from './model.js'
 import { renderPanel } from './panel.js'
 import { launchBrowser, printPdf } from './pdf.js'
@@ -22,6 +23,8 @@ export interface ReportFiles {
   painel: string
   /** PDF of each ticket; the HTML and Markdown files sit next to it. */
   chamados: string[]
+  /** What could not be done and was replaced by something simpler. */
+  avisos: string[]
 }
 
 /** The images of the Markdown file, written next to it. */
@@ -29,9 +32,11 @@ async function writePictures(blocks: readonly Block[], folder: string): Promise<
   const pictures = ticketPictures(blocks)
   if (!pictures.length) return
   await mkdir(path.join(folder, 'imagens'), { recursive: true })
-  for (const picture of pictures) {
-    const data = picture.dados.slice(picture.dados.indexOf(',') + 1)
-    await writeFile(path.join(folder, picture.arquivo), Buffer.from(data, 'base64'))
+  for (const { original, ...marked } of pictures) {
+    for (const { arquivo, dados } of original ? [marked, original] : [marked]) {
+      const data = dados.slice(dados.indexOf(',') + 1)
+      await writeFile(path.join(folder, arquivo), Buffer.from(data, 'base64'))
+    }
   }
 }
 
@@ -82,6 +87,7 @@ export async function renderReports(
   achadosPath: string,
 ): Promise<ReportFiles> {
   const model = await loadModel(loaded, achadosPath)
+  const avisos = await markScreens(model)
   const output = (name: string) => path.join(loaded.dir, name)
   const chamados = await writeTickets(model, output('chamados'))
   const files = {
@@ -89,6 +95,7 @@ export async function renderReports(
     resumo: output('resumo.md'),
     painel: output('painel.html'),
     chamados,
+    avisos,
   }
   await writeFile(files.resultado, `${JSON.stringify(buildResult(model), null, 2)}\n`)
   await writeFile(files.resumo, renderSummary(model))

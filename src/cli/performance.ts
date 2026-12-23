@@ -178,6 +178,7 @@ async function report(loaded: LoadedPerformanceMission, values: Values): Promise
     files.resumo,
     files.painel,
     ...files.chamados,
+    ...files.avisos.map((warning) => 'Atenção: ' + warning),
   ].join('\n')
 }
 

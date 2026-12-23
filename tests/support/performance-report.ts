@@ -378,6 +378,8 @@ export interface FictitiousScreen {
   times: number[]
   environment?: string
   images?: { screen: Buffer; network: Buffer }
+  /** Written as is, so that broken values can be tested. */
+  mark?: unknown
 }
 
 /** Write `telas/<id>/tela.json` and its two prints, as the screen command does. */
@@ -405,6 +407,7 @@ export function recordScreen(folder: string, screen: FictitiousScreen): void {
     navegador: 'navegador fictício',
     imagens,
     visita_da_imagem: times.indexOf(middle),
+    ...(screen.mark === undefined ? {} : { marca: screen.mark }),
   }
   put(folder, `telas/${id}/tela.json`, JSON.stringify(file))
   writeFileSync(path.join(folder, imagens.tela), images.screen)

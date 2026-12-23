@@ -14,6 +14,8 @@ export interface ScreenImage {
   dados: string
   extensao: 'png' | 'jpg'
   largura: number
+  /** 0 when it could not be read. */
+  altura: number
 }
 
 /** A recorded screen with its two prints: the page and the Network panel. */
@@ -21,6 +23,8 @@ export interface Screen {
   tela: Tela
   captura: ScreenImage
   rede: ScreenImage
+  /** The print as captured, kept when `rede` has the circle drawn by the report. */
+  redeOriginal?: ScreenImage
 }
 
 export type Screens = Partial<Record<ScreenSlot, Screen>>
@@ -39,6 +43,7 @@ function embedded(data: Buffer): ScreenImage | null {
     dados: `data:image/${png ? 'png' : 'jpeg'};base64,${data.toString('base64')}`,
     extensao: png ? 'png' : 'jpg',
     largura: png ? data.readUInt32BE(16) : 0,
+    altura: png ? data.readUInt32BE(20) : 0,
   }
 }
 
@@ -71,6 +76,29 @@ function visit(fields: Fields): Tela['visitas'][number] {
   return found
 }
 
+function mark(fields: Fields): NonNullable<Tela['marca']> {
+  return {
+    x: fields.number('x'),
+    y: fields.number('y'),
+    largura: fields.number('largura'),
+    altura: fields.number('altura'),
+  }
+}
+
+/** The mark points inside the Network print; a JPEG has no known size, so it takes none. */
+function checkMark(screen: Tela, image: ScreenImage, where: string, problems: Problems): void {
+  const { marca } = screen
+  if (!marca) return
+  const inside =
+    marca.x >= 0 &&
+    marca.y >= 0 &&
+    marca.largura > 0 &&
+    marca.altura > 0 &&
+    marca.x + marca.largura <= image.largura &&
+    marca.y + marca.altura <= image.altura
+  if (!inside) problems.add(where, '"marca" precisa estar dentro da imagem PNG da aba Network')
+}
+
 function parseScreen(value: unknown, where: string, problems: Problems): Tela {
   const fields = new Fields(value, where, problems)
   const images = fields.child('imagens')
@@ -88,6 +116,7 @@ function parseScreen(value: unknown, where: string, problems: Problems): Tela {
     navegador: fields.text('navegador'),
     imagens: { tela: images.text('tela'), rede: images.text('rede') },
     visita_da_imagem: fields.number('visita_da_imagem'),
+    ...(fields.has('marca') ? { marca: mark(fields.child('marca')) } : {}),
   }
 }
 
@@ -156,6 +185,7 @@ async function loadScreen(context: Expected, slot: ScreenSlot, id: string): Prom
   checkVersion(context, slot, screen, where)
   const captura = await loadImage(folder, screen.imagens.tela, where, problems)
   const rede = await loadImage(folder, screen.imagens.rede, where, problems)
+  if (rede) checkMark(screen, rede, where, problems)
   return captura && rede ? { tela: screen, captura, rede } : null
 }
 
