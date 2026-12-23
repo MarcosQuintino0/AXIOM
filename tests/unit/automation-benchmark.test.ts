@@ -317,7 +317,7 @@ test('renders the report as one offline page', async (t) => {
 
 test('documents requests that the command accepts', async (t) => {
   const guide = readFileSync(new URL('../../docs/automacao-benchmark.md', import.meta.url), 'utf8')
-  const documented = first([...guide.matchAll(/```json\n([\s\S]*?)```/gu)])[1]
+  const documented = first([...guide.matchAll(/```json\r?\n([\s\S]*?)```/gu)])[1]
   const { files } = syntheticBenchmark()
   const [reference, candidate] = ['a', 'b'].map(
     (side) => files['saida/pedidos-local/pedidos-local-p01-' + side + '.json'],
