@@ -2,7 +2,8 @@ import type { Risk } from '../../risk/families.js'
 import { compareText } from '../view.js'
 import type { GapItem, GapKind, OperationNode, RequirementNode } from './model.js'
 
-const NEXT: Record<GapKind, string> = {
+/** Next step written for each kind of gap. */
+export const NEXT: Record<GapKind, string> = {
   failing: 'Investigue a falha: confira a regra e a tentativa antes de mudar o teste.',
   doubtful: 'Resolva a dúvida da prova: confira entidade, critério e tentativas.',
   'missing-proof': 'Execute o caso e confirme a comparação exigida.',
