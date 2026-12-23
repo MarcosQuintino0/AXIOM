@@ -2,11 +2,10 @@ import { createServer } from 'node:net'
 
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright'
 
-import { findTimeMark, type Mark } from './mark.js'
+import { pictureCall } from './list.js'
+import type { Mark } from './mark.js'
 import { networkFilter } from './match.js'
-import { milliseconds, sameTime } from './time.js'
-
-export { sameTime }
+import { milliseconds } from './time.js'
 
 /** Browsers installed on the machine that serve the DevTools frontend. Nothing is downloaded. */
 export const CHANNELS = ['chrome', 'msedge']
@@ -83,19 +82,15 @@ const firstTexts = (panel: Page, selector: string): Promise<string[]> =>
     .evaluateAll((nodes) => nodes.map((node) => node.firstChild?.textContent ?? ''))
 
 /**
- * Waits for a row with this time and for the timeline to reach it: DevTools redraws the
+ * Waits for the list to have rows and the timeline to reach this time: DevTools redraws the
  * timeline later than the list, and could still show the scale of the previous visit.
  */
-async function waitForTime(panel: Page, tempo: number, timeout: number): Promise<void> {
+async function waitForTimeline(panel: Page, tempo: number, timeout: number): Promise<void> {
   const limit = Date.now() + timeout
   while (Date.now() < limit) {
     const rows = await firstTexts(panel, 'tr td.time-column')
     const scale = await firstTexts(panel, '.resources-divider-label')
-    if (
-      rows.some((text) => sameTime(text, tempo)) &&
-      scale.some((text) => milliseconds(text) >= tempo * 0.8)
-    )
-      return
+    if (rows.length && scale.some((text) => milliseconds(text) >= tempo * 0.8)) return
     await panel.evaluate(() => new Promise(requestAnimationFrame))
   }
   throw new Error(`O DevTools não mostrou a chamada da API com ${tempo} ms na lista`)
@@ -140,23 +135,19 @@ export async function openNetworkPanel(
   await filter.press('Enter')
   let columnsReady = false
   return {
-    /** Picture of the list, once it shows the time of this call, and where that time is written. */
+    /** Picture of the list with the time of this call in it, and where it is written. */
     async capture(call: {
-      url: string
+      requestId: string
       tempo_ms: number
-    }): Promise<{ rede: Buffer; marca: Mark | null }> {
+    }): Promise<{ rede: Buffer; marca: Mark }> {
       const tempo = call.tempo_ms
-      await waitForTime(panel, tempo, timeout)
+      await waitForTimeline(panel, tempo, timeout)
       // The header menu only opens once the list has a row.
       if (!columnsReady) await showPathColumn(panel)
       columnsReady = true
-      await waitForTime(panel, tempo, timeout)
+      await waitForTimeline(panel, tempo, timeout)
       await dismissTranslation(panel)
-      // The list can still move; a mark is only kept when it did not change around the picture.
-      const before = await findTimeMark(panel, call)
-      const rede = await panel.screenshot()
-      const after = await findTimeMark(panel, call)
-      return { rede, marca: JSON.stringify(before) === JSON.stringify(after) ? before : null }
+      return pictureCall(panel, call, timeout)
     },
   }
 }

@@ -67,8 +67,11 @@ test('when the circle cannot be drawn the original print stays and the command s
 })
 
 test('the gain is only written after the change, when it is positive once rounded', () => {
-  assert.deepEqual(markLabel(pair(129, 62), 'antes'), { texto: 'Antes: 129 ms', cor: '#ffb020' })
-  assert.deepEqual(markLabel(pair(129, 62), 'depois'), {
+  assert.deepEqual(markLabel(pair(129, 62), 'antes', 'comprovado'), {
+    texto: 'Antes: 129 ms',
+    cor: '#ffb020',
+  })
+  assert.deepEqual(markLabel(pair(129, 62), 'depois', 'comprovado'), {
     texto: 'Depois: 62 ms, 67 ms a menos',
     cor: '#3ee0b0',
   })
@@ -77,25 +80,37 @@ test('the gain is only written after the change, when it is positive once rounde
     [62.4, 61.6],
     [62, 129],
   ] as const) {
-    const label = markLabel(pair(before, after), 'depois')
+    const label = markLabel(pair(before, after), 'depois', 'comprovado')
     assert.equal(label.texto, `Depois: ${Math.round(after)} ms`)
     assert.equal(label.cor, '#ffb020')
   }
 })
 
+test('only a proven finding has its gain written and painted as success', () => {
+  for (const situacao of ['promissor', 'inconclusivo', 'descartado', 'hipotese'] as const)
+    assert.deepEqual(markLabel(pair(129, 62), 'depois', situacao), {
+      texto: 'Depois: 62 ms',
+      cor: '#ffb020',
+    })
+  assert.equal(markLabel(pair(129, 62), 'depois', 'comprovado').cor, '#3ee0b0')
+})
+
 test('without a comparable print of before only the time is written', () => {
   const after = oneVisit(62, { versao: 'alterada' })
-  assert.equal(markLabel({ depois: after }, 'depois').texto, 'Depois: 62 ms')
+  assert.equal(markLabel({ depois: after }, 'depois', 'comprovado').texto, 'Depois: 62 ms')
   const shared = oneVisit(62, { local: false, versao: null, ambiente: 'RLS' })
   const local = { antes: oneVisit(129), ambiente_depois: shared }
-  assert.equal(markLabel(local, 'ambiente_depois').texto, 'Depois: 62 ms')
+  assert.equal(markLabel(local, 'ambiente_depois', 'comprovado').texto, 'Depois: 62 ms')
   const before = oneVisit(129, { local: false, versao: null, ambiente: 'RLS' })
   const both = { ambiente_antes: before, ambiente_depois: shared }
-  assert.match(markLabel(both, 'ambiente_depois').texto, /67 ms a menos/)
+  assert.match(markLabel(both, 'ambiente_depois', 'comprovado').texto, /67 ms a menos/)
   const other = oneVisit(129, {
     visitas: [{ endereco: 'http://127.0.0.1:1/orders?size=10', status: 200, tempo_ms: 129 }],
   })
-  assert.equal(markLabel({ antes: other, depois: after }, 'depois').texto, 'Depois: 62 ms')
+  assert.equal(
+    markLabel({ antes: other, depois: after }, 'depois', 'comprovado').texto,
+    'Depois: 62 ms',
+  )
 })
 
 /** A blank print with writing (short strokes, unlike grid lines) in the given rows. */
@@ -146,4 +161,14 @@ test('the sizes follow the scale of the print', () => {
   const large = layout(print(2200, 600), { x: 2080, y: 384, largura: 80, altura: 28 }, 440)
   assert.equal(large.fonte, small.fonte * 2)
   assert.ok(large.curva)
+})
+
+test('the text never sits on the line of another request, even over its empty cells', () => {
+  const gray = print(1100, 300)
+  // Another row of the list, with writing only at its left end.
+  for (let row = 225; row < 237; row++)
+    for (let column = 20; column < 200; column += 6) gray.pixels[row * 1100 + column] = 220
+  const drawing = layout(gray, { x: 1040, y: 192, largura: 40, altura: 14 }, 150)
+  const half = drawing.fonte / 2
+  assert.ok(drawing.texto.y + half <= 225 || drawing.texto.y - half >= 237, `${drawing.texto.y}`)
 })

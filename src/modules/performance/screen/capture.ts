@@ -38,7 +38,7 @@ export interface Capture {
   bloqueadas: string[]
 }
 
-type Visit = ApiCall & { tela: Buffer; rede: Buffer; marca: Mark | null }
+type Visit = ApiCall & { tela: Buffer; rede: Buffer; marca: Mark }
 
 const BLANK = '/__qa_performance_blank__'
 
@@ -207,7 +207,7 @@ async function visitInBrowser(chrome: DebuggableBrowser, input: CaptureInput): P
     navegador: chrome.name,
     tela,
     rede,
-    ...(marca ? { marca } : {}),
+    marca,
     bloqueadas: [...guard.blocked],
   }
 }

@@ -57,9 +57,13 @@ qa performance tela --missao missao.json --roteiro tela.json --ambiente RLS --id
 
 No ambiente local, deixe o frontend no ar, apontando para `api.endereco`. A CLI restaura a massa, sobe e encerra a versão da API. Nunca rode durante uma comparação. No compartilhado não use `--versao`: ela vale o que estiver publicado lá.
 
+## A chamada no print
+
+A lista da aba Network só desenha as linhas à vista. A captura rola a lista até a linha da chamada medida, achada pelo identificador que o navegador dá a ela, e só grava o print se o tempo dela estiver na imagem. Foi testado com 5, 9, 12 e 30 chamadas da mesma API, e com a medida no meio da lista. Acima disso não há teste. Se a chamada não aparecer, o comando falha, diz o motivo e não grava nada. As imagens são as da visita `visita_da_imagem` de `tela.json`, que começa em 0; a saída do comando conta a partir de 1.
+
 ## Círculo no tempo
 
-A captura grava em `tela.json` onde o tempo da chamada medida aparece no print da aba Network (`marca`). Se não houver uma única linha com o mesmo endereço e tempo, nada é gravado. O relatório desenha o círculo e o tempo dessa visita numa cópia do print, usada no painel e no chamado; o original fica ao lado, como `...-original.png`. "N ms a menos" só aparece no depois, comparado ao antes do mesmo lugar e chamada. O círculo indica onde olhar e não muda o veredito. Se o desenho falhar, o relatório usa o original e avisa na saída.
+A captura grava em `tela.json` onde o tempo da chamada medida aparece no print (`marca`). A marca falta em registros feitos antes dela, que aparecem sem círculo. O relatório desenha o círculo e o tempo dessa visita numa cópia do print, usada no painel e no chamado; o original fica ao lado, como `...-original.png`. "N ms a menos", em verde, só aparece num achado `comprovado`, no depois, comparado ao antes do mesmo lugar e chamada; nos demais fica "Depois: N ms", em âmbar. O círculo indica onde olhar e não muda o veredito. Se o desenho falhar, o relatório usa o original e avisa na saída.
 
 ## Limites
 

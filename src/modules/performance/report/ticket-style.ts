@@ -11,4 +11,5 @@ export const ticketStyle = `${paperStyle}
 pre:not(.diff){break-inside:avoid}
 td.num{white-space:nowrap}
 h1{margin-bottom:.3em}
+@media screen and (max-width:480px){th,td,td code{overflow-wrap:anywhere}}
 `

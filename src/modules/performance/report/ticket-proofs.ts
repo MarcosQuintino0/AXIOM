@@ -103,12 +103,30 @@ function perRequest(text: string | undefined): [string, string][] {
   })
 }
 
-function growth(ambiente: Comparacao['ambiente']): Block[] {
+/**
+ * The totals name method and path only. A repeated one takes the users of the compared calls when
+ * there is exactly one for each repetition, in the same order; otherwise it is numbered.
+ */
+function distinctNames(names: readonly string[], compared: readonly string[]): string[] {
+  return names.map((name, index) => {
+    const total = names.filter((other) => other === name).length
+    if (total === 1) return name
+    const order = names.slice(0, index).filter((other) => other === name).length
+    const named = compared.filter((item) => item.startsWith(`${name} (`))
+    return named.length === total ? named[order]! : `${name} (chamada ${order + 1} de ${total})`
+  })
+}
+
+function growth({ ambiente, equivalencia }: Comparacao): Block[] {
   const before = perRequest(ambiente['consultas_por_requisicao_original'])
   const after = perRequest(ambiente['consultas_por_requisicao_alterada'])
   if (!before.length || before.length !== after.length) return []
-  const rows = before.map(([request, total], index) => [
-    [code(request)],
+  const names = distinctNames(
+    before.map(([request]) => request),
+    equivalencia?.requisicoes ?? [],
+  )
+  const rows = before.map(([, total], index) => [
+    [code(names[index]!)],
     [total],
     [after[index]?.[1] ?? ''],
   ])
@@ -129,7 +147,7 @@ function queries(comparison: Comparacao): Block[] {
       ...(measuredIn ? [' (', code(measuredIn), ')'] : []),
       '. O SQL completo está no painel.',
     ),
-    ...growth(comparison.ambiente),
+    ...growth(comparison),
   ]
 }
 
