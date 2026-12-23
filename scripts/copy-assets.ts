@@ -15,3 +15,11 @@ for (const location of ['data', 'capture/runner', 'authoring/suite']) {
       copyFileSync(new URL(file, source), new URL(file, target))
   }
 }
+
+// The AXIOM panel serves its own fonts, together with their licences.
+{
+  const source = new URL('../src/modules/axiom/design/fonts/', import.meta.url)
+  const target = new URL('../dist/modules/axiom/design/fonts/', import.meta.url)
+  mkdirSync(target, { recursive: true })
+  for (const file of readdirSync(source)) copyFileSync(new URL(file, source), new URL(file, target))
+}
