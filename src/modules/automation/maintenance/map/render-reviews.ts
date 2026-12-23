@@ -5,7 +5,7 @@ import { icon, type IconName } from './icons.js'
 import { label } from './labels.js'
 import type { ApiMap, GapItem, GapKind, RequirementNode, RuleNode } from './model.js'
 import { findingGroups } from './render-now.js'
-import { sourceOf } from './render-rule.js'
+import { attemptOutcomes, sourceOf } from './render-rule.js'
 import { nameOf, requirementsOf } from './render-scope.js'
 
 const FEATURED = 3
@@ -130,17 +130,17 @@ function reviewsOf({ operations, semOperacao }: ApiMap): Review[] {
 
 /** Where the proof is read: step, entity and field names, never a value. */
 function placeOf({ requirement }: RequirementNode) {
-  return (
-    `Etapa ${esc(label('step', requirement.step))} · entidade ${esc(requirement.target)} · ` +
-    `campo ${esc(requirement.field)}`
-  )
+  return [
+    `Etapa ${esc(label('step', requirement.step))}`,
+    `alvo ${esc(requirement.target)}`,
+    ...(requirement.entity ? [`entidade ${esc(requirement.entity)}`] : []),
+    `campo ${esc(requirement.field)}`,
+  ].join(' · ')
 }
 
 function reviewCard({ node, state, rule, operation }: Review) {
   const { requirement, proof, approval } = node
-  const terminals = [
-    ...new Set(node.attempts.map(({ terminal }) => label('execution', terminal))),
-  ].join(', ')
+  const terminals = [...attemptOutcomes(node.attempts).keys()].join(', ')
   const pairs: [string, string][] = [
     ['Fonte', rule ? sourceOf(rule) : 'não informada'],
     [

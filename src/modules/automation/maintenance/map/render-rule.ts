@@ -1,7 +1,23 @@
+import { attemptKey } from '../../diagnostics/identity.js'
 import type { ProofState } from '../model.js'
 import { chip, esc, facts, fold, list, plural, tag } from './html.js'
 import { label } from './labels.js'
 import type { CaseNode, ExecutionNode, RequirementNode, RuleNode } from './model.js'
+
+/** Repeated reports for the same attempt are inconclusive, even if both report success. */
+export function attemptOutcomes(executions: ExecutionNode[]) {
+  const attempts = Map.groupBy(executions, ({ attempt }) => attemptKey(attempt))
+  const counts = new Map<string, number>()
+  for (const records of attempts.values()) {
+    const [record] = records
+    const outcome =
+      records.length === 1 && record
+        ? label('execution', record.terminal)
+        : 'inconclusiva (registro duplicado)'
+    counts.set(outcome, (counts.get(outcome) ?? 0) + 1)
+  }
+  return counts
+}
 
 const URGENCY: Record<ProofState, number> = {
   failed: 0,

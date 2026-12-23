@@ -479,3 +479,40 @@ test('escapes hostile project and route text and stays self-contained', async (t
   assert.ok(html.includes('&lt;script'), 'project is shown escaped')
   assertSelfContained(html)
 })
+test('keeps a repeated attempt inconclusive in both orders and counts a shared case once', async (t) => {
+  const base = await mapOf(t)
+  const node = variant(base, 'op-a', OPERATION)
+  const entry = node.rules[0]?.cases[0]
+  const execution = entry?.executions[0]
+  assert.ok(entry && execution)
+  const result = () => {
+    const other = structuredClone(node)
+    other.anchor = 'op-b'
+    const map = withOperations(base, [node, other])
+    return textOf(panel(renderApiMap(map), 'run'))
+  }
+  entry.executions = [{ ...execution, terminal: 'passed' }]
+  assert.match(result(), /passou · 1/u)
+  entry.executions.push({ ...execution, terminal: 'failed' })
+  for (const order of ['last', 'first']) {
+    if (order === 'first') entry.executions.reverse()
+    assert.match(result(), /inconclusiva \(registro duplicado\) · 1/u)
+    assert.doesNotMatch(result(), /passou|falhou/u)
+  }
+  entry.executions[1]!.attempt = { ...execution.attempt, retry: execution.attempt.retry + 1 }
+  assert.match(result(), /falhou · 1 · passou · 1/u)
+})
+
+test('distinguishes the comparison target from the optional entity alias in a review', async (t) => {
+  const base = await mapOf(t)
+  const operation = variant(base, 'op-a', OPERATION, ['doubtful'])
+  const item = requirementsOf(operation)[0]
+  assert.ok(item)
+  const review = () =>
+    textOf(sectionOf(renderApiMap(withOperations(base, [operation])), 'revisoes'))
+  item.requirement.target = 'item.representation.saved'
+  item.requirement.entity = null
+  assert.match(review(), /alvo item\.representation\.saved · campo/u)
+  item.requirement.entity = 'item'
+  assert.match(review(), /alvo item\.representation\.saved · entidade item · campo/u)
+})

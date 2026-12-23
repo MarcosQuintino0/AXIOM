@@ -1,10 +1,10 @@
-import { attemptKey } from '../../diagnostics/identity.js'
 import { esc, facts, fold, plural } from './html.js'
 import { icon } from './icons.js'
 import { label } from './labels.js'
 import type { ApiMap, CaseNode, RequirementNode } from './model.js'
 import { renderModules } from './render-modules.js'
 import { renderFeatured } from './render-reviews.js'
+import { attemptOutcomes } from './render-rule.js'
 import { requirementsOf } from './render-scope.js'
 import { waves } from './waves.js'
 
@@ -95,13 +95,8 @@ function casesOf({ operations, semOperacao }: ApiMap): CaseNode[] {
 }
 
 function outcomes(cases: CaseNode[]) {
-  const attempts = new Map(
-    cases.flatMap(({ executions }) =>
-      executions.map(({ attempt, terminal }) => [attemptKey(attempt), terminal] as const),
-    ),
-  )
-  const groups = [...Map.groupBy(attempts.values(), (terminal) => terminal)]
-  return groups.map(([terminal, items]) => `${label('execution', terminal)} · ${items.length}`)
+  const groups = attemptOutcomes(cases.flatMap(({ executions }) => executions))
+  return [...groups].map(([outcome, count]) => `${outcome} · ${count}`)
 }
 
 function metric(value: number, total: number, text: string) {
