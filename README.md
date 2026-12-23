@@ -1,5 +1,7 @@
 # QA Intelligence
 
+[AXIOM · Central local de QA](docs/axiom.md) reúne atividades, automações e investigações. Após instalar, execute `npm run axiom` para abrir um laboratório sintético.
+
 **[Mapa de funcionalidades](#mapa-de-funcionalidades)** · Execute `npm run funcionalidades` e abra `artifacts/observatory/funcionalidades.html` para escolher uma tarefa e acompanhar o que cada skill entrega.
 
 Para planejar testes com uma tabela de decisão, consulte o [experimento de cenários](docs/engenharia/cenarios.md).

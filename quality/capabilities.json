@@ -2,6 +2,35 @@
   "generatedFrom": "src/modules/**/capability.json",
   "capabilities": [
     {
+      "id": "axiom",
+      "version": "1.0.0",
+      "owner": "modules/axiom",
+      "purpose": "Monitor scoped CI pipelines and investigate selected tickets in a local QA workspace.",
+      "cost": "high",
+      "inputs": [
+        "local scope",
+        "configured ticket IDs",
+        "GitLab projects",
+        "authorized lab checks"
+      ],
+      "outputs": [
+        "audit trail",
+        "repeated observations",
+        "draft verdict"
+      ],
+      "uses": [
+        "modules",
+        "context",
+        "contracts"
+      ],
+      "dependsOn": [],
+      "permissions": [
+        "read-qa-area",
+        "write-qa-area",
+        "run-lab-tests"
+      ]
+    },
+    {
       "id": "coverage-review",
       "version": "1.0.0",
       "owner": "modules/coverage-review",
