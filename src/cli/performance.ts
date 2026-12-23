@@ -1,0 +1,179 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { basename, join, resolve } from 'node:path'
+import { parseArgs } from 'node:util'
+
+import type { Comparacao } from '../contracts/performance.js'
+import { read, save } from '../core/persistence/json.js'
+import {
+  assertSafeToLoad,
+  buildMap,
+  compareVersions,
+  DEFAULT_PAIRS,
+  DEFAULT_STABILITY_ROUNDS,
+  diagnoseRunning,
+  type LoadedPerformanceMission,
+  loadPerformanceMission,
+  loadProblems,
+  parseProbeFile,
+  renderMap,
+  runRound,
+  withServer,
+} from '../modules/performance/index.js'
+
+const USAGE = `Uso: qa performance ETAPA --missao missao.json
+Etapas: conferir | mapear | medir --teste arquivo --versao nome [--id nome] | diagnosticar --versao nome --requisicoes arquivo.json [--id nome] | comparar --teste arquivo --api "GET /x" --original a --alterada b [--pares 5] [--equivalencia requisicoes.json] [--estabilidade 2] [--id nome] | relatorio --achados achados.json`
+
+function parse(args: string[]) {
+  return parseArgs({
+    args,
+    allowPositionals: true,
+    options: {
+      missao: { type: 'string' },
+      teste: { type: 'string' },
+      versao: { type: 'string' },
+      requisicoes: { type: 'string' },
+      api: { type: 'string' },
+      original: { type: 'string' },
+      alterada: { type: 'string' },
+      pares: { type: 'string' },
+      estabilidade: { type: 'string' },
+      equivalencia: { type: 'string' },
+      achados: { type: 'string' },
+      id: { type: 'string' },
+    },
+  })
+}
+
+type Values = ReturnType<typeof parse>['values']
+type Stage = (loaded: LoadedPerformanceMission, values: Values) => Promise<string> | string
+
+function need(values: Values, name: keyof Values): string {
+  const value = values[name]
+  if (!value) throw new Error(`Informe --${name}.\n${USAGE}`)
+  return value
+}
+
+const stamp = () => new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)
+
+const probeFile = (loaded: LoadedPerformanceMission, path: string) =>
+  parseProbeFile(read(resolve(loaded.cwd, path)))
+
+function check(loaded: LoadedPerformanceMission): string {
+  const { mission } = loaded
+  const problems = loadProblems(loaded)
+  if (problems.length)
+    return [
+      `${problems.length} problema(s): carga recusada. A missão é válida para leitura de código.`,
+      ...problems.map((problem) => '- ' + problem),
+    ].join('\n')
+  return [
+    `Missão válida: ${mission.produto}, autorização de ${mission.autorizacao.responsavel} até ${mission.autorizacao.fim}.`,
+    `Carga liberada em ${mission.api.endereco}, até ${mission.limites.requisicoes_por_segundo} req/s e ${mission.limites.minutos} min por rodada.`,
+    `Versões: ${Object.keys(mission.versoes).join(', ')}. Pasta do k6: ${resolve(loaded.cwd, mission.pasta_k6)}.`,
+    `Resultados em: ${loaded.dir}`,
+  ].join('\n')
+}
+
+function mapStage(loaded: LoadedPerformanceMission): string {
+  const map = buildMap(loaded.sources, loaded.mission.openapi, loaded.cwd)
+  save(join(loaded.dir, 'mapa.json'), map)
+  writeFileSync(join(loaded.dir, 'mapa.md'), renderMap(map))
+  const top = map.endpoints
+    .slice(0, 5)
+    .map((item) => `${item.metodo} ${item.caminho} (${item.pontos})`)
+  return [
+    `Mapa pronto: ${map.arquivos} arquivos, ${map.endpoints.length} endpoints, ${map.sinais.length} sinais (pistas, não achados).`,
+    `Primeiros: ${top.join('; ') || 'nenhum'}.`,
+    `Leia ${join(loaded.dir, 'mapa.md')}.`,
+  ].join('\n')
+}
+
+async function measure(loaded: LoadedPerformanceMission, values: Values): Promise<string> {
+  const teste = need(values, 'teste')
+  const versao = need(values, 'versao')
+  assertSafeToLoad(loaded, [versao])
+  const id = values.id ?? `${basename(teste).split('.')[0]}-${versao}-${stamp()}`
+  const round = await runRound(loaded, { id, versao, teste })
+  return `Rodada ${id}: ${round.respostas} respostas, ${round.requisicoes_por_segundo} req/s, p95 ${round.p95_ms} ms, p99 ${round.p99_ms} ms, erros ${round.erros_percentual}%, descartadas ${round.descartadas}.`
+}
+
+async function diagnose(loaded: LoadedPerformanceMission, values: Values): Promise<string> {
+  const versao = need(values, 'versao')
+  const file = probeFile(loaded, need(values, 'requisicoes'))
+  assertSafeToLoad(loaded, [versao])
+  const id = values.id ?? `diag-${versao}-${stamp()}`
+  const folder = join(loaded.dir, 'diagnosticos')
+  mkdirSync(folder, { recursive: true })
+  const results = await withServer(loaded, versao, join(folder, id + '.servidor.log'), (env) =>
+    diagnoseRunning({
+      file,
+      requests: file.requisicoes,
+      base: loaded.mission.api.endereco,
+      database: loaded.mission.banco!,
+      env,
+    }),
+  )
+  save(join(folder, id + '.json'), { id, versao, requisicoes: results })
+  return [
+    ...results.map(
+      (item) =>
+        `${item.requisicao}: ${item.consultas_por_requisicao} consultas por chamada, ${item.tempo_sql_por_requisicao_ms} ms de SQL`,
+    ),
+    'Detalhes e planos: ' + join(folder, id + '.json'),
+  ].join('\n')
+}
+
+function describe(result: Comparacao): string {
+  const { resumo, veredito } = result
+  return [
+    `Comparação ${result.id}: ${veredito.situacao.toUpperCase()}`,
+    `${result.medida_principal}: ${resumo.original_ms} ms para ${resumo.alterada_ms} ms (ganho ${resumo.ganho_percentual}%), ${resumo.pares_favoraveis}/${result.pares.length} pares a favor.`,
+    ...veredito.motivos.map((reason) => '- ' + reason),
+  ].join('\n')
+}
+
+async function compare(loaded: LoadedPerformanceMission, values: Values): Promise<string> {
+  const alterada = need(values, 'alterada')
+  const path = values.equivalencia
+  const result = await compareVersions(loaded, {
+    id: values.id ?? `cmp-${alterada}-${stamp()}`,
+    teste: need(values, 'teste'),
+    api: need(values, 'api'),
+    original: need(values, 'original'),
+    alterada,
+    pares: Number(values.pares ?? DEFAULT_PAIRS),
+    estabilidade: Number(values.estabilidade ?? DEFAULT_STABILITY_ROUNDS),
+    ...(path ? { requisicoes: probeFile(loaded, path) } : {}),
+    progress: (message) => process.stderr.write(`[performance] ${message}\n`),
+  })
+  return describe(result)
+}
+
+async function report(loaded: LoadedPerformanceMission, values: Values): Promise<string> {
+  const { renderReports } = await import('../modules/performance/report/index.js')
+  const files = await renderReports(loaded, resolve(loaded.cwd, need(values, 'achados')))
+  return [
+    'Relatórios gerados:',
+    files.resultado,
+    files.resumo,
+    files.painel,
+    ...files.chamados,
+  ].join('\n')
+}
+
+const STAGES: Record<string, Stage> = {
+  conferir: check,
+  mapear: mapStage,
+  medir: measure,
+  diagnosticar: diagnose,
+  comparar: compare,
+  relatorio: report,
+}
+
+/** Run one performance stage. All load goes through the mission checks. */
+export async function performanceCommand(args: string[], cwd: string): Promise<string> {
+  const { values, positionals } = parse(args)
+  const stage = Object.hasOwn(STAGES, positionals[0] ?? '') ? STAGES[positionals[0]!] : undefined
+  if (!stage) throw new Error(USAGE)
+  return stage(loadPerformanceMission(need(values, 'missao'), cwd), values)
+}

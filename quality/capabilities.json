@@ -50,6 +50,36 @@
       "permissions": [
         "read-qa-area"
       ]
+    },
+    {
+      "id": "performance",
+      "version": "1.0.0",
+      "owner": "modules/performance",
+      "purpose": "Measure local backend performance with k6, compare an original and a disposable copy and judge the gain.",
+      "cost": "high",
+      "inputs": [
+        "performance mission",
+        "k6 project folder",
+        "findings file"
+      ],
+      "outputs": [
+        "endpoint map",
+        "measured rounds",
+        "comparison with verdict",
+        "reports"
+      ],
+      "uses": [
+        "modules",
+        "tools",
+        "core",
+        "contracts"
+      ],
+      "dependsOn": [],
+      "permissions": [
+        "read-mission",
+        "write-qa-area",
+        "run-lab-tests"
+      ]
     }
   ]
 }

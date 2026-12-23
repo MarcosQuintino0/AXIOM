@@ -73,9 +73,15 @@ export async function main(root: string, [requested, ...parameters]: string[]): 
   if (command === 'skill') return skill()
   if (command === 'actions') return actionDocumentation(argument)
   if (command === 'center') return centerCommand(root, argument)
-  if (command === 'seguranca')
-    return (await import('./cli/security.js')).securityCommand(parameters, root)
-  return runWorkspaceCommand(root, command, argument, detail)
+  // Areas with their own stages, then the commands of the QA workspace.
+  const areaCommand = async () => {
+    if (command === 'seguranca')
+      return (await import('./cli/security.js')).securityCommand(parameters, root)
+    if (command === 'performance')
+      return (await import('./cli/performance.js')).performanceCommand(parameters, root)
+    return runWorkspaceCommand(root, command, argument, detail)
+  }
+  return areaCommand()
 }
 
 const contextStreamArguments = ['context', '--batch', '--stdin']

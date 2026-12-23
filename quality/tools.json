@@ -776,6 +776,18 @@
       "input": "Security mission and stage name",
       "output": "Surface map, scanner candidates, burst histogram or HTML report",
       "example": "qa seguranca varrer --missao missao.json"
+    },
+    {
+      "id": "performance",
+      "kind": "qa",
+      "version": 1,
+      "capabilities": ["performance", "reporting", "evidence"],
+      "determinism": "environment",
+      "resources": ["mission", "docker", "lab", "evidence"],
+      "effects": ["artifacts", "lab-actions"],
+      "input": "Performance mission and stage name",
+      "output": "Endpoint map, measured rounds, verdict or report",
+      "example": "qa performance conferir --missao missao.json"
     }
   ]
 }
