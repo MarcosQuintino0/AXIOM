@@ -31,6 +31,10 @@ continua lá, porque o gerador depende dele. O catálogo `docs/REGRAS.md` sai do
   português.
 - Não traduza o que vai na rede: rotas, chaves JSON, enums e cabeçalhos.
   Nomes de bibliotecas e termos técnicos consagrados também ficam.
+- Ao chamar `exigirStatus` ou `resumoSeguroDaResposta`, informe em `rota`
+  um modelo como `/reservas/:id`. Mantenha valores sensíveis fora da rota
+  usada no diagnóstico. O filtro pode deixar passar valores curtos sem
+  formato conhecido.
 - Suíte existente mantém sua convenção.
 - Cada arquivo tem uma responsabilidade.
 - Use `test.step` nas etapas que ajudam a ler a falha.
