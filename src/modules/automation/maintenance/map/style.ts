@@ -96,9 +96,9 @@ summary:hover{background:var(--selected)}
 .tag{padding:1px 8px;border:1px solid var(--control);color:var(--muted)}
 .tag.effect{border-color:var(--action);color:var(--action)}
 :is(.chip,.cell):is(.proven,.complete,.no-impact){background:var(--good-soft);color:var(--good)}
-:is(.chip,.cell):is(.failed,.blocked,.blocker){background:var(--bad-soft);color:var(--bad)}
-:is(.chip,.cell):is(.doubtful,.review){background:var(--doubt-soft);color:var(--doubt)}
-:is(.chip,.cell):is(.gap,.missing){background:var(--gap-soft);color:var(--gap)}
+:is(.chip,.cell):is(.failed,.blocked,.blocker,.conflict,.mismatch){background:var(--bad-soft);color:var(--bad)}
+:is(.chip,.cell):is(.doubtful,.review,.ambiguous,.stale,.undecided){background:var(--doubt-soft);color:var(--doubt)}
+:is(.chip,.cell):is(.gap,.missing,.partial,.unproven){background:var(--gap-soft);color:var(--gap)}
 :is(.chip,.cell):is(.declared,.recommended){background:var(--selected);color:var(--action)}
 
 .facts{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:8px 0}

@@ -2,6 +2,7 @@ import type { PhaseReading } from '../../api/capture/runner/api-capture-model.js
 import type { Attempt } from '../../diagnostics/types.js'
 import type { Risk } from '../../risk/families.js'
 import type { ResolvedCase } from '../../rules/model.js'
+import type { CoverageView } from '../coverage/model.js'
 import type { MaintenanceFinding, ProofState, Step } from '../model.js'
 import type {
   ComparisonSummary,
@@ -147,12 +148,19 @@ export interface Pendency {
   detail: string | null
 }
 
+/**
+ * `confirmed`: a contract source declares it. `candidate`: only a static hint of code or document.
+ * `unknown`: no source of the inventory shows it, or there is no inventory.
+ */
+export type Presence = 'confirmed' | 'candidate' | 'unknown'
+
 export interface OperationNode {
   anchor: string
   endpoint: string | null
   ids: string[]
   sources: SourceRef[]
   inInventory: boolean
+  presence: Presence
   official: OfficialRow[]
   possibleAliases: string[]
   clients: string[]
@@ -180,6 +188,7 @@ export interface MapSummary {
   notAssessedCells: number
   operationsWithoutPlan: number
   requirementsWithoutCase: number
+  presence: Record<Presence, number>
 }
 
 export interface ApiMap {
@@ -206,6 +215,8 @@ export interface ApiMap {
   limitations: string[]
   gaps: GapItem[]
   rounds: Rounds
+  /** Null means that no coverage file was informed. */
+  coverage: CoverageView | null
 }
 
 interface Changes {

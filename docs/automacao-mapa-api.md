@@ -241,6 +241,77 @@ inventário sem fonte indisponível, nenhum requisito aponta para operação nã
 declarada e todas as linhas são `declared`. Sem inventário, o escopo está
 incompleto.
 
+## Cobertura por campo e por acesso
+
+Para repetir o planejamento híbrido, informe também `discovery` no arquivo de ligações. O valor é o caminho da saída de `api discover`. Ela pode acompanhar `fields` ou aparecer sozinha. A definição de cada item precisa corresponder ao plano recalculado.
+
+Uma recusa com status declarado exige a comparação desse status HTTP na ação. As partes da prova precisam corresponder ao mesmo caso e às mesmas tentativas. O antes e o depois comparam o mesmo campo, a mesma entidade e o mesmo esperado. Uma comparação compartilhada por requisitos de nomes diferentes continua ambígua. Dúvidas de CSRF mantêm a revisão em aberto.
+
+O pedido aceita `coverage`, o caminho de um arquivo na pasta de QA. Ele aponta
+para os [candidatos por campo](automacao-candidatos.md), para a
+[matriz de acesso](automacao-acesso.md) ou para os dois, e liga cada item a um
+requisito.
+
+```json
+{
+  "schema": 1,
+  "fields": "qa/campos.json",
+  "access": "qa/acesso.json",
+  "links": [
+    {
+      "kind": "field",
+      "id": "cancelar.body.motivo.omission.absent",
+      "definition": "SHA256_DO_CANDIDATO",
+      "requirement": "motivo-ausente"
+    },
+    {
+      "kind": "access",
+      "id": "cancelar.cliente.other.valid",
+      "definition": "SHA256_DO_CASO",
+      "requirement": "estado-antes-da-recusa",
+      "proves": "before"
+    }
+  ]
+}
+```
+
+Informe os arquivos de entrada, não a saída salva dos comandos. O mapa refaz os
+planos. Copie `id` e `definition` da saída de `risk candidates` e `access plan`.
+
+Um caso de acesso precisa de uma ligação para cada parte, em `proves`:
+
+- `decision`: a resposta aprovada. Sempre exigida.
+- As partes de `requiresProof`: `before`, `after`, `readback`,
+  `no-protected-content`, `session-worked-before-end`,
+  `session-refused-after-end`, `controlled-clock` e `cookie-attributes`.
+- `same-entity` e `independent-read` não recebem ligação. O mapa confere se
+  `before` e `after` usam a mesma `entity`. O passo de `before` é
+  `preparation` ou `action`. O de `after` é `readback`, com etapa `persistence`.
+
+A seção **Campos e decisões de acesso** mostra o caminho do item até o requisito,
+a comparação e cada tentativa.
+
+| Situação | Significado |
+| --- | --- |
+| `proven` | Ligação atual e prova confirmada em todas as tentativas |
+| `partial` | Falta ligar alguma parte do caso de acesso |
+| `failed`, `doubtful`, `unproven` | O requisito ligado falhou, está em dúvida ou não tem prova |
+| `unlinked` | Item só declarado no plano |
+| `stale` | A restrição ou a decisão mudou depois da ligação |
+| `mismatch` | Requisito inexistente, de outra operação ou no passo errado |
+| `ambiguous` | O mesmo requisito foi ligado a mais de um item |
+| `undecided`, `conflict` | O próprio plano está sem resposta ou em conflito |
+
+Um plano não informado aparece como "não informado", nunca como zero. Conflito na
+matriz de acesso ou bloqueio no orçamento de candidatos deixa o mapa em
+`blocked`. Item obrigatório sem prova deixa o mapa em `review`. As combinações de
+pares ainda não aceitam ligação. Elas aparecem como planejadas e também mantêm o
+mapa em `review`.
+
+Cada operação traz `presence`: `confirmed` quando um contrato a declara,
+`candidate` quando só há pista de código ou documento e `unknown` quando nenhuma
+fonte do inventário a mostra.
+
 ## Lacunas, contagens e rodadas no mapa
 
 O mapa usa a mesma classificação. Um risco proposto aparece com a palavra
@@ -275,4 +346,7 @@ Redução desconhecida aparece como "sem referência".
 - Valores esperados e observados, identificadores de entidades e tokens não são
   escritos. Textos livres passam pela ocultação de segredos, que reconhece
   padrões conhecidos e não substitui o uso de dados sintéticos.
+- A ligação entre item e requisito é declarada por uma pessoa. O mapa confere a
+  operação, o passo e a prova, mas não confere se a condição do requisito é a do
+  item.
 - O inventário é estático e pode não enxergar rotas montadas em execução.

@@ -22,17 +22,33 @@ export function suiteSource(template: string): string {
     )
     .replace(/from '\.\/([\w-]+)\.js'/gu, "from './$1.ts'")
     .replaceAll("from 'playwright/test'", "from '@playwright/test'")
+    .replaceAll("from 'playwright/types/testReporter'", "from '@playwright/test/reporter'")
   for (const [, specifier] of source.matchAll(relativeImport))
     check(specifier?.endsWith('.ts'), 'Unrewritten suite template import: ' + specifier)
   return source
 }
 
-/** Distribute the repository-checked authoring helpers to `src/suporte` of a suite. */
-export function authoringFiles(): Record<string, string> {
+// Kept outside the capture toolkit, whose published releases have fixed bytes.
+const proofTemplates = [
+  ['field-state', new URL('./suite/field-state.ts', import.meta.url)],
+  ['executed-files', new URL('./suite/executed-files.ts', import.meta.url)],
+] as const
+
+function distributed(list: readonly (readonly [string, URL])[]): Record<string, string> {
   return Object.fromEntries(
-    templates.map(([name, file]) => [
+    list.map(([name, file]) => [
       'src/suporte/' + name + '.ts',
       suiteSource(readFileSync(file, 'utf8')),
     ]),
   )
+}
+
+/** Distribute the repository-checked authoring helpers to `src/suporte` of a suite. */
+export function authoringFiles(): Record<string, string> {
+  return distributed(templates)
+}
+
+/** Field state and executed file reporting, which link a sealed review to the execution. */
+export function proofFiles(): Record<string, string> {
+  return distributed(proofTemplates)
 }

@@ -111,7 +111,28 @@ Os IDs são opcionais. A ficha é determinística e traz os casos aprovados e pr
 
 O comando recusa plano não congelado, missão em pausa ou orçamento esgotado. Um ID desconhecido, repetido ou que não esteja pronto para autoria recusa a chamada inteira. Sem IDs, esses casos aparecem só em `pending`. O tempo é medido até `asOf` ou o último evento, por isso atualize `asOf` antes de gerar a ficha. A ficha não leva o conteúdo das análises isoladas. O diário completo permanece com o coordenador.
 
-A ficha não traz `proof`, `dataMode` nem `runs`. O coordenador entrega esses três campos a C junto da ficha, copiados do [plano de cobertura](automacao.md#conferir-o-plano-anterior-à-geração) para cada `criterion.id` citado. Se um deles faltar, C pede o dado antes de escrever a prova. C pede o plano original só se faltar algo e não transcreve casos. D recebe a revisão completa: plano original, diário, specs e rastros.
+Sem `--plan`, a ficha não traz `proof`, `dataMode` nem `runs`. O coordenador entrega esses três campos a C junto da ficha, copiados do [plano de cobertura](automacao.md#conferir-o-plano-anterior-à-geração) para cada `criterion.id` citado. Se um deles faltar, C pede o dado antes de escrever a prova. C pede o plano original só se faltar algo e não transcreve casos. D recebe a revisão completa: plano original, diário, specs e rastros.
+
+### Ficha com o plano de cobertura
+
+```powershell
+qa automation api brief diario.json P02 --plan plano.json
+qa automation api brief diario.json P02 --plan plano.json --previous ficha-anterior.json
+```
+
+`--plan` lê o mesmo plano usado pelo `--plan` dos gates. A ficha ganha `delivery`, `coveragePlan` (`file` e `sha256`) e, em cada caso, `layer`, `proof`, `dataMode` e `runs`. `proof` e `dataMode` são opcionais no plano. Quando faltam, o caso traz `absent` com os nomes. C pede o dado e não o deduz.
+
+A ficha é recusada quando:
+
+- o `environment` da entrega do plano difere do `environment` da missão;
+- um item do plano cita um critério que nenhum caso do diário usa;
+- a revisão do critério difere entre plano e diário;
+- um caso escolhido usa um critério que não está no plano;
+- o plano repete um critério, omite ou repete `runs`, ou tem formato inválido.
+
+Todo item do plano precisa de um caso no diário. Para uma missão menor que o plano do gate, use uma cópia do plano só com os critérios da missão.
+
+`--previous` compara uma ficha anterior, gerada com `--plan`, e exige `--plan`. Cada caso ganha `reuse` com `status` e `reasons`. O status `reusable` exige mesma missão, entrega, revisão do caso, critério e revisão, revisão da regra, condição, esperado, camada, `proof`, `dataMode` e `runs`, sem crítica aberta. A ordem de `runs` não importa. Qualquer diferença ou dado ausente dá `rework`. `reusable` não aceita a prova por si: D ainda revisa a evidência.
 
 Caso e critério têm IDs diferentes. Não use um no lugar do outro.
 

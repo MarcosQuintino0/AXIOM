@@ -3,6 +3,7 @@ import { CASE_ID } from '../../case-id.js'
 import { fields, list, oneOf, relativePath, text } from '../../input-fields.js'
 import { parseEvidenceSource } from '../evidence.js'
 import type { EvidenceSource } from '../model.js'
+import { parseCohorts, parseRunCost, parseRunner, runnerKey } from './cost-input.js'
 import {
   type BenchmarkRequest,
   type Capacity,
@@ -139,9 +140,10 @@ function executor(value: unknown, where: string): RunRequest['executor'] {
 function run(value: unknown, where: string): RunRequest {
   const required = ['id', 'profile', 'pair', 'executor', 'playwright']
   const optional = ['warmup', ...SOURCE_FIELDS, 'job', 'phases', 'residue']
-  const data = fields(value, where, required, optional)
+  const data = fields(value, where, required, [...optional, 'runner', 'jobs', 'wallMs'])
   const id = text(data.id, where + '.id', 120)
   return {
+    ...parseRunCost(data, where),
     id,
     profile: text(data.profile, where + '.profile', 120),
     pair: integer(data.pair, where + '.pair', 1, MAX_PAIR),
@@ -236,6 +238,20 @@ function requireConsistent(lab: LaboratoryRequest, where: string) {
     lab.groups.flatMap(({ cases }) => cases),
     where + '.groups repeats a case',
   )
+  requireSameRunner(lab, where)
+}
+
+/** A run cannot claim another runner, so no pair mixes identities. */
+function requireSameRunner({ runner, runs }: LaboratoryRequest, where: string) {
+  const expected = runner ? runnerKey(runner) : null
+  check(
+    runs.every((item) => !item.runner || runnerKey(item.runner) === expected),
+    where + ' has a run with a runner that differs from the laboratory runner',
+  )
+  unique(
+    runs.flatMap(({ jobs }) => (jobs ?? []).map(({ id }) => id)),
+    where + ' repeats a job id',
+  )
 }
 
 function laboratoryLists(data: Record<string, unknown>, where: string) {
@@ -258,7 +274,7 @@ function laboratoryLists(data: Record<string, unknown>, where: string) {
 
 function laboratory(value: unknown, where: string): LaboratoryRequest {
   const required = ['id', 'product', 'version', 'environment', 'capacity', 'reference']
-  const optional = ['nativeProject', 'history', 'groups', 'controls', 'defects']
+  const optional = ['nativeProject', 'history', 'groups', 'controls', 'defects', 'runner']
   const data = fields(value, where, [...required, 'profiles', 'runs'], optional)
   const project = data.nativeProject
   const lab: LaboratoryRequest = {
@@ -272,6 +288,7 @@ function laboratory(value: unknown, where: string): LaboratoryRequest {
     reference: text(data.reference, where + '.reference', 120),
     ...laboratoryLists(data, where),
   }
+  if (data.runner !== undefined) lab.runner = parseRunner(data.runner, where + '.runner')
   requireConsistent(lab, where)
   return lab
 }
@@ -282,7 +299,8 @@ function laboratory(value: unknown, where: string): LaboratoryRequest {
  */
 export function parseBenchmark(value: unknown): BenchmarkRequest {
   check(isRecord(value), 'benchmark must be an object')
-  const data = fields(value, 'benchmark', ['schema', 'purpose', 'laboratories'], ['coverage'])
+  const optional = ['coverage', 'cohorts']
+  const data = fields(value, 'benchmark', ['schema', 'purpose', 'laboratories'], optional)
   check(data.schema === 1, 'benchmark.schema must be 1')
   const coverage = items(data.coverage, 'coverage', LIMITS.laboratories, (item, at) =>
     text(item, at, 120),
@@ -293,10 +311,7 @@ export function parseBenchmark(value: unknown): BenchmarkRequest {
     'laboratories',
   )
   check(laboratories.length > 0, 'laboratories must not be empty')
-  unique(
-    laboratories.map((item) => JSON.stringify([item.product, item.version, item.environment])),
-    'laboratories repeat one product, version and environment',
-  )
+  requireDistinctTargets(laboratories)
   unique(
     laboratories.flatMap(({ runs, history }) => [
       ...runs.map(({ playwright }) => playwright),
@@ -308,6 +323,22 @@ export function parseBenchmark(value: unknown): BenchmarkRequest {
     schema: 1,
     purpose: oneOf(data.purpose, 'purpose', PURPOSES),
     coverage,
+    ...(data.cohorts === undefined ? {} : { cohorts: parseCohorts(data.cohorts) }),
     laboratories,
+  }
+}
+
+/** One product, version and environment repeats only on explicitly different runners. */
+function requireDistinctTargets(laboratories: LaboratoryRequest[]) {
+  const seen = new Map<string, Set<string | null>>()
+  for (const { product, version, environment, runner } of laboratories) {
+    const target = JSON.stringify([product, version, environment])
+    const found = seen.get(target) ?? new Set<string | null>()
+    const key = runner ? runnerKey(runner) : null
+    check(
+      !found.size || (key !== null && !found.has(key) && !found.has(null)),
+      'laboratories repeat one product, version and environment',
+    )
+    seen.set(target, found.add(key))
   }
 }

@@ -68,6 +68,7 @@ function origin(node: OperationNode) {
   return facts([
     ['Identificadores', esc(node.ids.join(', ') || 'não informados')],
     ['No inventário', node.inInventory ? 'sim' : 'não'],
+    ['Situação da operação', esc(label('presence', node.presence))],
     ['Risco declarado', esc(node.risk ? label('risk', node.risk) : 'não avaliado')],
     ['Casos', esc(caseLinkText(node))],
     ['Fontes', list(sources, 'Nenhuma fonte do inventário.')],

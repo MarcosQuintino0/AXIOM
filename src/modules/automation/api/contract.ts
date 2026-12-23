@@ -2,6 +2,7 @@ import { safeLabel } from '../../../context/safety.js'
 import { isRecord } from '../../../contracts/record.js'
 import type { InventorySource } from '../../product-map/inventory/types.js'
 import { strictJson } from '../json.js'
+import { isSensitiveName, publishText } from './hints/safe-value.js'
 import { documentReader } from './references.js'
 
 type Reader = ReturnType<typeof documentReader>
@@ -19,22 +20,91 @@ const boundaries = [
   'maxItems',
 ]
 
-function shape(value: unknown) {
-  if (!isRecord(value)) return { review: true }
-  const limits = Object.fromEntries(
+const maxEnumValues = 20
+
+function limitsOf(value: Record<string, unknown>) {
+  const limits = new Map(
     boundaries.flatMap((name) => {
       const bound = value[name]
-      return typeof bound === 'number' && Number.isFinite(bound) ? [[name, bound]] : []
+      return typeof bound === 'number' && Number.isFinite(bound) ? [[name, bound] as const] : []
     }),
   )
+  let unclear = false
+  // OpenAPI 3.0 flags exclusiveness with a boolean next to the bound; 3.1 gives the bound itself.
+  for (const [flag, bound] of [
+    ['exclusiveMinimum', 'minimum'],
+    ['exclusiveMaximum', 'maximum'],
+  ] as const) {
+    if (value[flag] !== true) continue
+    const limit = limits.get(bound)
+    if (limit === undefined) unclear = true
+    else {
+      limits.delete(bound)
+      limits.set(flag, limit)
+    }
+  }
+  return { limits: Object.fromEntries(limits), unclear }
+}
+
+function typeOf(value: Record<string, unknown>) {
+  const declared: unknown[] = Array.isArray(value.type) ? value.type : [value.type]
+  const concrete = declared.filter((type) => type !== 'null')
   return {
-    type: safeLabel(value.type, 40) || null,
+    type: concrete.length === 1 ? safeLabel(concrete[0], 40) || null : null,
+    nullable: value.nullable === true || concrete.length < declared.length,
+    unclear: concrete.length > 1,
+  }
+}
+
+function patternOf(value: Record<string, unknown>, name: string) {
+  if (typeof value.pattern !== 'string') return {}
+  const published = publishText(name, value.pattern, 200)
+  return published.omitted ? { patternOmitted: published.omitted } : { pattern: published.value }
+}
+
+function enumEntry(name: string, entry: unknown) {
+  if (entry === null || typeof entry === 'boolean') return { value: entry, omitted: null }
+  if (typeof entry === 'number' && Number.isFinite(entry)) return { value: entry, omitted: null }
+  return typeof entry === 'string'
+    ? publishText(name, entry, 80)
+    : { value: null, omitted: 'non-literal' as const }
+}
+
+function enumOf(value: Record<string, unknown>, name: string) {
+  const declared: unknown[] | undefined = Array.isArray(value.enum) ? value.enum : undefined
+  if (!declared) return {}
+  if (isSensitiveName(name)) return { enumOmitted: 'sensitive-field' as const }
+  const entries = declared.slice(0, maxEnumValues).map((entry) => enumEntry(name, entry))
+  const withheld = entries.find((entry) => entry.omitted)
+  return {
+    enum: entries.filter((entry) => !entry.omitted).map((entry) => entry.value),
+    ...(declared.length > maxEnumValues && { enumTruncated: true }),
+    ...(withheld && { enumOmitted: withheld.omitted }),
+  }
+}
+
+function shape(value: unknown, name: string, body = false) {
+  if (!isRecord(value)) return { review: true, enumSize: null, limits: {} }
+  const { limits, unclear } = limitsOf(value)
+  const declared = typeOf(value)
+  const composite = [
+    '$ref',
+    'oneOf',
+    'anyOf',
+    'allOf',
+    'not',
+    'items',
+    ...(body ? [] : ['properties']),
+  ].some((key) => Object.hasOwn(value, key))
+  return {
+    type: declared.type,
     format: safeLabel(value.format, 40) || null,
     enumSize: Array.isArray(value.enum) ? value.enum.length : null,
     limits,
-    review: ['$ref', 'oneOf', 'anyOf', 'allOf', 'not', 'items', 'properties'].some((key) =>
-      Object.hasOwn(value, key),
-    ),
+    nullable: declared.nullable,
+    ...patternOf(value, name),
+    ...enumOf(value, name),
+    review: composite || unclear || declared.unclear,
   }
 }
 
@@ -46,7 +116,7 @@ function fields(value: unknown, read: Reader) {
     .map(([name, definition]) => ({
       field: safeLabel(name),
       required: required.has(name),
-      ...shape(read(definition)),
+      ...shape(read(definition), name),
     }))
 }
 
@@ -60,7 +130,7 @@ function payload(source: unknown, read: Reader) {
     isRecord(schema) && isRecord(schema.properties) && Object.keys(schema.properties).length > 60
   return {
     required: body.required === true,
-    ...shape(schema),
+    ...shape(schema, 'body', true),
     fields: fields(schema, read),
     fieldsTruncated: truncated,
   }
@@ -76,7 +146,7 @@ function parameters(source: unknown, read: Reader) {
       name: safeLabel(entry.name),
       location: safeLabel(entry.in, 40),
       required: entry.required === true,
-      ...shape(schema),
+      ...shape(schema, typeof entry.name === 'string' ? entry.name : ''),
       fields: fields(schema, read),
     }
   })

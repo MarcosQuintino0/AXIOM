@@ -154,6 +154,109 @@ Na raiz do pedido, `coverage` lista os `id` dos laboratórios que a
 qualificação precisa cobrir. Um laboratório listado e ausente mantém o
 resultado pendente.
 
+## Coortes e custo do job
+
+Os campos desta seção são opcionais. Um pedido sem eles tem o mesmo resultado
+de antes.
+
+Uma **coorte** é a junção de produto, executor e workers. O resultado de uma
+coorte nunca qualifica outra.
+
+### Entrada
+
+Na raiz, `cohorts` lista as coortes que você espera qualificar (até 20, sem
+repetir):
+
+```json
+{
+  "cohorts": [
+    {
+      "product": "pedidos",
+      "runner": { "tool": "playwright", "version": "1.60", "os": "linux", "machine": "4cpu" },
+      "workers": 4
+    }
+  ]
+}
+```
+
+Em cada laboratório, `runner` identifica o executor. Todos os campos são
+obrigatórios quando ele existe: `tool`, `version`, `os` e `machine` (classe da
+máquina). O produto é o `product` do laboratório. Os workers vêm de cada perfil.
+
+Em cada item de `runs`:
+
+| Campo    | Conteúdo                                                                          |
+| -------- | --------------------------------------------------------------------------------- |
+| `runner` | Opcional. Se informado, precisa ser igual ao do laboratório                       |
+| `jobs`   | Jobs cobrados por essa execução, de 1 a 50, inclusive os que falharam             |
+| `wallMs` | Tempo de parede da execução, do início do primeiro job ao fim do último, em ms    |
+
+Cada item de `jobs`:
+
+| Campo                                              | Conteúdo                                                      |
+| -------------------------------------------------- | ------------------------------------------------------------- |
+| `id`                                               | Identificador único no laboratório                            |
+| `status`                                           | `passed`, `failed` ou `cancelled`                             |
+| `repetition`                                       | `0` na primeira vez, `1` ou mais em repetições e retries      |
+| `checkoutMs`, `installMs`, `browserMs`, `setupMs`  | Preparação, em ms                                             |
+| `executionMs`, `teardownMs`                        | Execução e finalização, em ms                                 |
+| `billedMinutes`                                    | Minutos cobrados informados pelo fornecedor, já finais        |
+| `billing`                                          | `{ "roundingMinutes": 1, "multiplier": 1 }`, a regra declarada |
+
+Informe `billedMinutes` ou `billing`, nunca os dois. Com `billing`, a
+ferramenta soma as seis etapas, arredonda cada job para cima em múltiplos de
+`roundingMinutes` e multiplica por `multiplier`. Não há preço embutido. Uma
+etapa que não existe deve ser informada como `0`. Um campo ausente continua
+ausente e nunca vira zero.
+
+A soma de `executionMs` dos jobs não pode ser menor que a duração do relatório
+do Playwright. `wallMs` não pode ser menor que o maior job. Nos dois casos o
+comando para com erro.
+
+### Saída
+
+| Campo                     | Conteúdo                                                                  |
+| ------------------------- | ------------------------------------------------------------------------- |
+| `cohorts`                 | Coortes declaradas e observadas, com `status`, `reasons` e `candidates`   |
+| `laboratories[].runner`   | Executor declarado                                                        |
+| `laboratories[].cost`     | Totais por perfil: jobs, preparação, execução, máquina, parede e minutos  |
+
+Os dois primeiros só aparecem quando há `cohorts` ou `runner`. O `cost`
+aparece quando há `runner` ou `jobs`.
+
+`machineMs` é a soma do tempo de todos os jobs. `wallMs` é o tempo esperado por
+quem aguarda o resultado. Sem `wallMs`, ele só é conhecido quando a execução tem
+um job. Os totais incluem aquecimentos, falhas, cancelamentos e repetições. Se
+faltar um valor em uma execução, o total fica `null`.
+
+### Critério `cost`
+
+Quando o laboratório tem `runner` ou `jobs`, cada perfil ganha o critério
+`cost`. Ele soma os jobs das execuções pareadas e dos aquecimentos, do perfil e
+da referência.
+
+| Situação                                  | Resultado                              |
+| ----------------------------------------- | -------------------------------------- |
+| Execução sem `jobs`                       | `pending`, `job-cost-missing`          |
+| Job sem uma das etapas                    | `pending`, `job-phase-missing`         |
+| Job sem minutos cobrados                  | `pending`, `billed-minutes-missing`    |
+| Perfil cobra mais minutos que a referência | `not-met`, `billed-minutes-increased` |
+
+Um aumento rejeita o perfil, mesmo que a suíte fique mais rápida. Os dez pares,
+o ganho completo, a equivalência e os demais critérios continuam valendo.
+
+### Situação das coortes
+
+Uma coorte declarada sem medição fica `pending`, com
+`cohort-without-measurements`. Em um laboratório, um perfil aprovado basta para
+os perfis com os mesmos workers. A coorte é `rejected` se um laboratório dela
+tiver todos os perfis rejeitados. Só é `evidence-sufficient` se todos os seus
+laboratórios forem. A situação geral nunca fica acima da pior coorte. Assim, um
+perfil rejeitado em uma contagem de workers aparece no resultado geral.
+
+A decisão continua sendo de uma pessoa. O comando não altera workers nem a
+configuração do executor.
+
 ## Exemplo completo
 
 O gerador cria um pedido de qualificação com dois produtos fictícios, dez

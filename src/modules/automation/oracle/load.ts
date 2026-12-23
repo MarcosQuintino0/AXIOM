@@ -3,7 +3,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { scopedPath } from '../../../context/safety.js'
 import { requireThat as check } from '../../../core/shared/assertions.js'
 import { readMapJson } from '../../product-map/files.js'
-import { fields, oneOf, relativePath, text } from '../input-fields.js'
+import { fields, list, oneOf, relativePath, text } from '../input-fields.js'
 import { strictJson } from '../json.js'
 import type { DeclaredCase, inventoryCases } from '../standards/inventory.js'
 import { type Assertion, parseAuthority, parseManifest, type Rule } from './documents.js'
@@ -15,7 +15,8 @@ const MAX_FILE_BYTES = 4 * 1024 * 1024
 async function readRequest(root: string, path: string) {
   const value = await readMapJson(root, path, strictJson)
   const required = ['schema', 'project', 'manifest', 'authority', 'reviews']
-  const raw = fields(value, 'request', required, ['baseline', 'profile', 'specRoot'])
+  const optional = ['baseline', 'profile', 'specRoot', 'captures', 'executedFiles']
+  const raw = fields(value, 'request', required, optional)
   check(raw.schema === 1, 'Expected oracle request schema 1')
   const profile =
     raw.profile === undefined
@@ -29,7 +30,18 @@ async function readRequest(root: string, path: string) {
     baseline: raw.baseline === undefined ? undefined : relativePath(raw.baseline, 'baseline'),
     profile,
     specRoot: raw.specRoot === undefined ? undefined : relativePath(raw.specRoot, 'specRoot'),
+    captures: evidencePaths(raw.captures, 'captures'),
+    executedFiles: evidencePaths(raw.executedFiles, 'executedFiles'),
   }
+}
+
+/** Evidence produced after the review, named by the request and never covered by the seal. */
+function evidencePaths(value: unknown, where: string) {
+  if (value === undefined) return []
+  const paths = list(value, where, 50).map((item) => relativePath(item, where + ' item'))
+  check(paths.length > 0, where + ' must not be empty')
+  check(new Set(paths).size === paths.length, 'Repeated ' + where + ' path')
+  return paths
 }
 
 /** Parse a role file and keep the hash of the exact text that was read. */

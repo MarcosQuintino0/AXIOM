@@ -1,5 +1,6 @@
 import { requireThat as check } from '../../../../core/shared/assertions.js'
 import type { EvidenceRun } from '../model.js'
+import { costFindings, usesCost } from './cost.js'
 import { compareRuns } from './equivalence.js'
 import {
   type Comparison,
@@ -209,6 +210,7 @@ export function qualify(
     criterion('defects', defectFindings(defects)),
     criterion('protocol', protocolFindings(sides)),
   ]
-  const criteria = [...quality, criterion('gain', gainFindings(quality, comparison))]
+  const cost = usesCost(laboratory) ? [criterion('cost', costFindings(laboratory, comparison))] : []
+  const criteria = [...quality, criterion('gain', gainFindings(quality, comparison)), ...cost]
   return { candidate, status: status(criteria), criteria, controls, defects }
 }

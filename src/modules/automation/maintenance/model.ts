@@ -8,6 +8,7 @@ import type { Family } from '../risk/families.js'
 import type { Operation } from '../risk/input.js'
 import type { CatalogManifest, ResolvedCatalogRule } from '../rules/model.js'
 import type { inventoryCases } from '../standards/inventory.js'
+import type { CoverageInput } from './coverage/model.js'
 
 export const STEPS = ['preparation', 'action', 'readback', 'cleanup'] as const
 /** Moment of the test in which a proof is due. It is not the review, the run or the approval. */
@@ -157,6 +158,8 @@ export interface MaintenanceRequest {
   current?: string
   baseline?: { evidence: string; requirements: string; rules?: string }
   approvals?: string
+  /** Links between planned items (fields and access) and requirements. */
+  coverage?: string
   contract?: { before: string; after: string }
   changedFiles: string[]
   trials: Trial[]
@@ -184,5 +187,7 @@ export interface MaintenanceContext {
       }
     | undefined
   approvals: ProofApproval[]
+  /** Absent when the request names no coverage file: not informed, never zero. */
+  coverage?: CoverageInput
   findings: MaintenanceFinding[]
 }

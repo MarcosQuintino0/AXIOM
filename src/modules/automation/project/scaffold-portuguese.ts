@@ -1,4 +1,4 @@
-import { authoringFiles } from '../api/authoring/index.js'
+import { authoringFiles, proofFiles } from '../api/authoring/index.js'
 import { PORTUGUESE_API } from './helper-path.js'
 
 const labOrigin = `/** Lê a origem do laboratório local antes de o executor fazer qualquer chamada. */
@@ -73,6 +73,6 @@ export function apiSupport(withData: boolean): Record<string, string> {
     [PORTUGUESE_API.support + '/base-url.ts']: labOrigin,
     [PORTUGUESE_API.responseField]: responseField,
     [PORTUGUESE_API.helpers + '/.gitkeep']: '',
-    ...(withData && authoringFiles()),
+    ...(withData && { ...authoringFiles(), ...proofFiles() }),
   }
 }

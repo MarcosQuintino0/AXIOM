@@ -45,6 +45,29 @@ test('runs the documented pairwise model', async (t) => {
   assert.equal(result.pairs.infeasible, 1)
 })
 
+test('runs the documented field plan alone and with a discovery report', async (t) => {
+  const root = workspace(t)
+  const document = readFileSync('docs/automacao-candidatos.md', 'utf8').replaceAll('\r\n', '\n')
+  writeFileSync(join(root, 'campos.json'), /```json\n([\s\S]*?)```/u.exec(document)?.[1] ?? '')
+  const discovery = { operations: [{ operation: 'GET /itens', sources: [] }] }
+  writeFileSync(join(root, 'descoberta.json'), JSON.stringify(discovery))
+  const run = async (...args: string[]) =>
+    (await automationCommand(root, ['risk', 'candidates', ...args])) as {
+      kind: string
+      summary: { operations: number }
+      candidates: { id: string }[]
+    }
+  const declared = await run('campos.json')
+  assert.equal(declared.kind, 'automation-risk-candidates')
+  const expected = 'criar-item.body.quantidade.maximum.above'
+  assert.ok(declared.candidates.some((item) => item.id === expected))
+  const merged = await run('campos.json', '--discovery', 'descoberta.json')
+  assert.equal(merged.summary.operations, 2)
+  assert.equal((await run('--discovery', 'descoberta.json')).summary.operations, 1)
+  await assert.rejects(run(), /Expected automation risk candidates/u)
+  await assert.rejects(run('campos.json', '--other', 'x'), /Expected automation risk candidates/u)
+})
+
 test('rejects wrong usage and repeated JSON fields', async (t) => {
   const root = workspace(t)
   await assert.rejects(automationCommand(root, ['risk', 'plan']), /Expected automation risk/u)
