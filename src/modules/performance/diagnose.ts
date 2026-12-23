@@ -1,0 +1,98 @@
+import type { Consulta } from '../../contracts/performance.js'
+import {
+  type DatabaseTarget,
+  explain,
+  type Plan,
+  readStatements,
+  resetStatements,
+  type StatementRow,
+} from '../../tools/performance/postgres.js'
+import { loginUsers, send } from './equivalence.js'
+import type { ProbeFile, ProbeRequest } from './requests.js'
+import { round2 } from './statistics.js'
+
+export const DEFAULT_REPETITIONS = 10
+const EXPLAINED = 3
+
+export interface RequestDiagnosis {
+  requisicao: string
+  chamadas: number
+  consultas_por_requisicao: number
+  tempo_sql_por_requisicao_ms: number
+  consultas: Consulta[]
+  planos: (Plan & { sql: string })[]
+}
+
+/** Turn accumulated counters into per-request figures. */
+export function perRequest(rows: readonly StatementRow[], calls: number): Consulta[] {
+  return rows.map((row) => ({
+    sql: row.query,
+    chamadas_por_requisicao: round2(row.calls / calls),
+    tempo_medio_ms: round2(row.total_ms / row.calls),
+    linhas_por_requisicao: round2(row.rows / calls),
+  }))
+}
+
+/** Queries of one request, adding every statement. */
+export const totalQueries = (consultas: readonly Consulta[]): number =>
+  round2(consultas.reduce((total, item) => total + item.chamadas_por_requisicao, 0))
+
+/** A case of invalid input, refused on purpose. A refused login or a server error is not one. */
+const refusedCase = (item: ProbeRequest, status: number) =>
+  item.metodo === 'GET' && status >= 400 && status < 500 && status !== 401 && status !== 403
+
+async function call(item: ProbeRequest, base: string, tokens: ReadonlyMap<string, string>) {
+  const { status } = await send(item, base, tokens)
+  if (status >= 300)
+    throw new Error(`${item.metodo} ${item.caminho} respondeu ${status}: diagnóstico não é válido`)
+}
+
+export interface DiagnoseInput {
+  file: ProbeFile
+  requests: readonly ProbeRequest[]
+  base: string
+  database: DatabaseTarget
+  env: NodeJS.ProcessEnv
+  repetitions?: number
+  /** Told about each GET that answers 4xx, which has no queries worth counting. */
+  onRefused?: (request: string, status: number) => void
+}
+
+async function diagnoseOne(
+  input: DiagnoseInput,
+  item: ProbeRequest,
+  tokens: ReadonlyMap<string, string>,
+): Promise<RequestDiagnosis> {
+  const calls = input.repetitions ?? DEFAULT_REPETITIONS
+  resetStatements(input.database)
+  for (let index = 0; index < calls; index++) await call(item, input.base, tokens)
+  const rows = readStatements(input.database)
+  const consultas = perRequest(rows, calls)
+  const slowest = rows.filter((row) => /^\s*select/i.test(row.query)).slice(0, EXPLAINED)
+  return {
+    requisicao: `${item.metodo} ${item.caminho}`,
+    chamadas: calls,
+    consultas_por_requisicao: totalQueries(consultas),
+    tempo_sql_por_requisicao_ms: round2(rows.reduce((sum, row) => sum + row.total_ms, 0) / calls),
+    consultas,
+    planos: slowest.flatMap((row) => {
+      const plan = explain(input.database, row.query)
+      return plan ? [{ sql: row.query, ...plan }] : []
+    }),
+  }
+}
+
+/** Sequential calls against a running backend, counted by pg_stat_statements. */
+export async function diagnoseRunning(input: DiagnoseInput): Promise<RequestDiagnosis[]> {
+  const tokens = await loginUsers(input.file, input.base, input.env)
+  const results: RequestDiagnosis[] = []
+  for (const item of input.requests) {
+    // This call is not counted: the first one may run metadata queries only once.
+    const { status } = await send(item, input.base, tokens)
+    if (input.onRefused && refusedCase(item, status))
+      input.onRefused(`${item.metodo} ${item.caminho}`, status)
+    else results.push(await diagnoseOne(input, item, tokens))
+  }
+  if (!results.length) throw new Error('Nenhuma requisição respondeu com sucesso para diagnosticar')
+  return results
+}

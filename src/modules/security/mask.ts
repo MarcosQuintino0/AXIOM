@@ -1,3 +1,5 @@
+import { SECRET_PARAMETERS } from '../../core/shared/secret-parameters.js'
+
 const NAMES =
   '(?:secret|passw(?:or)?d|(?<![A-Za-z])pass(?![A-Za-z])|passphrase|pwd|senha|api[_-]?key|apikey|access[_-]?(?:token|key)|session[_-]?id|bearer|token|private[ _-]?key|credential|signature)'
 /** `name = value`, `name: value` and the same inside escaped JSON strings. */
@@ -18,8 +20,7 @@ const BEARER = /\b(Bearer|Basic|Token)(\s+)([A-Za-z0-9._~+/=-]{8,})/gi
 const RAW_AUTHORIZATION =
   /(Authorization["']?\s*[:=]\s*["']?)(?!Bearer\b|Basic\b|Token\b)([^\s"'`,;]{8,})/gi
 const USERINFO = /\b([a-z][a-z0-9+.-]*:\/\/[^\s:@/]+:)([^\s@/$]{3,})(@)/gi
-const SECRET_QUERY =
-  /([?&](?:token|access_token|api[_-]?key|apikey|key|secret|password|senha|sig|signature|auth)=)([^&\s"'`$]+)/gi
+const SECRET_QUERY = new RegExp('([?&](?:' + SECRET_PARAMETERS + ')=)([^&\\s"\'`$]+)', 'gi')
 const COOKIE_HEADER = /((?:Set-)?Cookie:\s*)([^\r\n"']+)/gi
 const SESSION_PAIR =
   /\b((?:session|sessionid|sid|jsessionid|phpsessid|connect\.sid)=)([^;\s&"']{6,})/gi
