@@ -6,6 +6,7 @@ import test, { type TestContext } from 'node:test'
 import { type CaptureInput, captureScreen } from '../../src/modules/performance/screen/capture.js'
 import { launchDebuggable } from '../../src/modules/performance/screen/devtools.js'
 import { parseScreenScript } from '../../src/modules/performance/screen/script.js'
+import { requireBrowser } from '../support/performance-screen.js'
 
 const PASSWORD = 'senha-sintetica-93'
 const DELAYS = [260, 90, 170]
@@ -44,17 +45,6 @@ async function site(t: TestContext) {
   return { origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, seen }
 }
 
-async function installed(t: TestContext): Promise<boolean> {
-  try {
-    const { browser } = await launchDebuggable()
-    await browser.close()
-    return true
-  } catch (error) {
-    t.skip((error as Error).message)
-    return false
-  }
-}
-
 function input(origin: string, extra: Record<string, unknown> = {}): CaptureInput {
   const script = parseScreenScript({
     nome: 'Pedidos > Lista',
@@ -88,7 +78,7 @@ function input(origin: string, extra: Record<string, unknown> = {}): CaptureInpu
 }
 
 test('the screen and the DevTools list of the median visit become evidence', async (t) => {
-  if (!(await installed(t))) return
+  if (!(await requireBrowser(t))) return
   const { origin, seen } = await site(t)
   const result = await captureScreen(input(origin))
   const times = result.visitas.map((visit) => visit.tempo_ms)
@@ -105,7 +95,7 @@ test('the screen and the DevTools list of the median visit become evidence', asy
 })
 
 test('a filled password field on screen stops the picture', async (t) => {
-  if (!(await installed(t))) return
+  if (!(await requireBrowser(t))) return
   const { origin } = await site(t)
   const filled = input(origin, { caminho: '/preenchido', pronto: 'form', esconder: [] })
   filled.steps = []
@@ -114,7 +104,7 @@ test('a filled password field on screen stops the picture', async (t) => {
 })
 
 test('a screen that is down or never calls the API is explained', async (t) => {
-  if (!(await installed(t))) return
+  if (!(await requireBrowser(t))) return
   const { origin } = await site(t)
   await assert.rejects(captureScreen(input(origin, { caminho: '/nao-existe' })), /não respondeu/)
   const silent = input(origin, { api: 'GET /api/v1/nothing' })
@@ -124,4 +114,9 @@ test('a screen that is down or never calls the API is explained', async (t) => {
 
 test('a machine without Chrome or Edge gets a clear refusal', async () => {
   await assert.rejects(launchDebuggable(['chrome-canary-ausente']), /nada é baixado/)
+})
+
+test('on CI a missing browser fails the test instead of skipping it', async (t) => {
+  const channels = ['chrome-canary-ausente']
+  await assert.rejects(requireBrowser(t, channels, { CI: 'true' }), /nada é baixado/)
 })

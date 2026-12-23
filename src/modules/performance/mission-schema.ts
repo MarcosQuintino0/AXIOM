@@ -149,7 +149,12 @@ function screenEnvironment(read: Reader, value: unknown, path: string): Ambiente
   const by = read.optionalText(data.autorizado_por, path + '.autorizado_por')
   const allowed =
     data.permitir === undefined ? undefined : read.list(data.permitir, path + '.permitir', 0)
-  if (allowed?.some((entry) => !/^(POST|PUT|PATCH|DELETE) \/[^\s?#]*$/.test(entry)))
+  if (
+    allowed?.some(
+      (entry) =>
+        !/^(POST|PUT|PATCH|DELETE) (\/(?!\/)|https?:\/\/[^\s/?#@]+\/)[^\s?#]*$/.test(entry),
+    )
+  )
     read.problems.push(`${path}.permitir aceita método e caminho, como "POST /api/auth/login"`)
   return {
     endereco: screenOrigin(read, data.endereco, path + '.endereco'),

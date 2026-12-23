@@ -2,8 +2,13 @@ import { createServer } from 'node:net'
 
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright'
 
+import { networkFilter } from './match.js'
+
 /** Browsers installed on the machine that serve the DevTools frontend. Nothing is downloaded. */
 export const CHANNELS = ['chrome', 'msedge']
+
+const LOOPBACK_ONLY =
+  '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE *.localhost, EXCLUDE 127.*, EXCLUDE ::1'
 
 async function freePort(): Promise<number> {
   const server = createServer()
@@ -25,6 +30,7 @@ export interface DebuggableBrowser {
 /** Start an installed browser, headless and with a temporary profile, that DevTools can inspect. */
 export async function launchDebuggable(
   channels: readonly string[] = CHANNELS,
+  loopbackOnly = false,
 ): Promise<DebuggableBrowser> {
   const port = await freePort()
   const origin = `http://127.0.0.1:${port}`
@@ -34,6 +40,10 @@ export async function launchDebuggable(
     `--remote-allow-origins=${origin}`,
     // DevTools follows this language; its controls are found by their English names.
     '--lang=en-US',
+    // A shared worker is outside interception, so none is allowed.
+    '--disable-shared-workers',
+    // Redirects are not intercepted: on a local screen no other host even resolves.
+    ...(loopbackOnly ? [LOOPBACK_ONLY] : []),
   ]
   let failure = ''
   for (const channel of channels) {
@@ -49,18 +59,6 @@ export async function launchDebuggable(
     'Não consegui abrir o Google Chrome nem o Microsoft Edge instalados. Instale um deles; nada é baixado. Detalhe: ' +
       failure,
   )
-}
-
-/** Filter of the Network panel that leaves only the calls of the API. */
-export function networkFilter(api: string): string {
-  const [method = '', path = ''] = api.trim().split(/\s+/)
-  // A regular expression keeps sub-routes out. DevTools only reads it with every slash escaped.
-  const route = path
-    .replace(/\/$/, '')
-    .split(/\{[^}]*\}/)
-    .map((part) => part.replace(/[.*+?^$()|[\]\\/{}]/g, '\\$&'))
-    .join('[^/?]+')
-  return `method:${method} /${route}\\/?(\\?|$)/`
 }
 
 /** The Name column shows the last part of the address only; the Path column shows all of it. */
@@ -116,7 +114,7 @@ async function waitForTime(panel: Page, tempo: number, timeout: number): Promise
 export async function openNetworkPanel(
   { browser, origin }: DebuggableBrowser,
   target: { context: BrowserContext; page: Page },
-  api: string,
+  api: { rule: string; prefix: string },
   timeout: number,
 ) {
   const session = await target.context.newCDPSession(target.page)
@@ -133,7 +131,7 @@ export async function openNetworkPanel(
   await panel.getByRole('tab', { name: 'Network', exact: true }).waitFor()
   await panel.getByRole('checkbox', { name: 'Disable cache' }).check()
   const filter = panel.getByRole('combobox', { name: 'Filter' })
-  await filter.fill(networkFilter(api))
+  await filter.fill(networkFilter(api.rule, api.prefix))
   await filter.press('Enter')
   let columnsReady = false
   return {

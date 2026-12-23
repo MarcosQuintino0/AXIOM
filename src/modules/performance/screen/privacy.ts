@@ -1,17 +1,46 @@
-import type { Page } from 'playwright'
+import type { ElementHandle, Frame, Page } from 'playwright'
 
-const SENSITIVE_PARAMETER = /token|senha|password|secret|api[-_]?key|auth|jwt|session|credential/i
+import { SECRET_PARAMETERS } from '../../../core/shared/secret-parameters.js'
+import { maskSecrets } from '../../../tools/performance/server.js'
 
-/** The Network list shows the address of the call, so it may not carry a credential. */
+const CREDENTIAL = /token|senha|password|secret|api[-_]?key|auth|jwt|session|credential/i
+const CREDENTIAL_NAME = new RegExp(`^(?:${SECRET_PARAMETERS})$`, 'i')
+const PERSONAL = new Set('cpf cnpj email mail telefone phone celular nome senha key sig'.split(' '))
+/** An e-mail address, a CPF and a CNPJ as they are usually written. */
+const PERSONAL_VALUE =
+  /[^\s@/?&=]+@[^\s@/?&=]+\.[a-z]{2,}|\d{3}\.\d{3}\.\d{3}-\d{2}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/gi
+
+/** "clienteCpf", "user_email" and "e-mail" are recognised by their words. */
+function sensitiveName(name: string): boolean {
+  const words = name
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+  return (
+    CREDENTIAL.test(name) || CREDENTIAL_NAME.test(name) || words.some((word) => PERSONAL.has(word))
+  )
+}
+
+const forms = (secrets: readonly string[]) =>
+  secrets.filter((value) => value.length >= 4).flatMap((v) => [v, encodeURIComponent(v)])
+
+/** The Network list shows the address of the call, so it may not carry anything sensitive. */
 export function assertCleanAddress(address: string, secrets: readonly string[]): void {
   const url = new URL(address)
-  const leaked = secrets.some(
-    (secret) => address.includes(secret) || address.includes(encodeURIComponent(secret)),
-  )
-  if (leaked || [...url.searchParams.keys()].some((name) => SENSITIVE_PARAMETER.test(name)))
+  const decoded = [url.pathname, ...url.searchParams.values()].join(' ')
+  const unsafe =
+    forms(secrets).some((secret) => address.includes(secret)) ||
+    [...url.searchParams.keys()].some(sensitiveName) ||
+    decoded.replaceAll('%40', '@').match(PERSONAL_VALUE)
+  if (unsafe)
     throw new Error(
-      'O endereço da chamada carrega senha ou token na consulta: o print do Network não é salvo',
+      'O endereço de uma chamada listada carrega senha, token ou dado pessoal: o print do Network não é salvo. Meça a API sem esse parâmetro.',
     )
+}
+
+/** Text safe to write in tela.json or to show. */
+export function maskText(text: string, secrets: readonly string[]): string {
+  return maskSecrets(text, forms(secrets)).replaceAll('%40', '@').replace(PERSONAL_VALUE, '***')
 }
 
 async function hasFilledPassword(page: Page): Promise<boolean> {
@@ -22,27 +51,54 @@ async function hasFilledPassword(page: Page): Promise<boolean> {
   return false
 }
 
+/** The frame, or the frame that holds it, sits inside a hidden element. */
+async function frameIsHidden(frame: Frame, hidden: ElementHandle<Node>[]): Promise<boolean> {
+  let top = frame
+  while (top.parentFrame()?.parentFrame()) top = top.parentFrame()!
+  const element = await top.frameElement()
+  return element.evaluate((node, elements) => elements.some((item) => item.contains(node)), hidden)
+}
+
+/**
+ * Visible texts and field values of a frame outside the hidden elements. Playwright's `*` also
+ * reaches the elements of open shadow roots.
+ */
+function readableTexts(frame: Frame, hidden: ElementHandle<Node>[]): Promise<string[]> {
+  return frame.locator('*').evaluateAll((nodes, elements) => {
+    const shown = nodes.filter((node) => {
+      let above: Node | null = node
+      while (above && !elements.includes(above))
+        above = above.parentNode ?? (above as ShadowRoot).host ?? null
+      return !above && node.checkVisibility()
+    })
+    return shown.map((node) =>
+      node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement
+        ? node.value
+        : [...node.childNodes, ...(node.shadowRoot?.childNodes ?? [])]
+            .filter((child) => child instanceof Text)
+            .map((child) => child.textContent)
+            .join(''),
+    )
+  }, hidden)
+}
+
 /** True when a secret is readable on the page outside the hidden elements. */
 async function showsSecret(
   page: Page,
   hidden: readonly string[],
   secrets: readonly string[],
 ): Promise<boolean> {
+  const values = secrets.filter((value) => value.length >= 4)
+  if (!values.length) return false
   const found = await Promise.all(hidden.map((item) => page.locator(item).elementHandles()))
-  return page.evaluate(
-    ({ elements, values }) => {
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
-      const texts: string[] = []
-      for (let node = walker.nextNode(); node; node = walker.nextNode())
-        if (!elements.some((e) => e.contains(node)) && node.parentElement?.checkVisibility())
-          texts.push(node.textContent ?? '')
-      for (const field of document.querySelectorAll('input, textarea'))
-        if (!elements.some((e) => e.contains(field)) && field.checkVisibility())
-          texts.push((field as HTMLInputElement).value)
-      return values.some((value) => texts.join(' ').includes(value))
-    },
-    { elements: found.flat(), values: secrets.filter((value) => value.length >= 4) },
-  )
+  const covered: ElementHandle<Node>[] = found.flat()
+  for (const frame of page.frames()) {
+    const main = frame === page.mainFrame()
+    if (!main && (await frameIsHidden(frame, covered))) continue
+    const text = (await readableTexts(frame, main ? covered : [])).join(' ')
+    if (values.some((value) => text.includes(value))) return true
+  }
+  return false
 }
 
 /** Picture of the screen with the listed elements covered, refused when a secret would show. */

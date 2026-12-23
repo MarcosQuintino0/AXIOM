@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { createServer, type RequestListener } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
@@ -8,12 +10,13 @@ import type { PerformanceMission } from '../../src/contracts/performance.js'
 import type { LoadedPerformanceMission } from '../../src/modules/performance/mission.js'
 import { parsePerformanceMission } from '../../src/modules/performance/mission-schema.js'
 import { medianVisit } from '../../src/modules/performance/screen/capture.js'
-import { networkFilter, sameTime } from '../../src/modules/performance/screen/devtools.js'
+import { sameTime } from '../../src/modules/performance/screen/devtools.js'
 import {
   looksLikeProduction,
   screenEnvironment,
 } from '../../src/modules/performance/screen/environment.js'
 import { runScreen, type ScreenDeps } from '../../src/modules/performance/screen/index.js'
+import { networkFilter } from '../../src/modules/performance/screen/match.js'
 import { assertCleanAddress } from '../../src/modules/performance/screen/privacy.js'
 import { expandScript, parseScreenScript } from '../../src/modules/performance/screen/script.js'
 
@@ -29,14 +32,14 @@ const mission = (telas: unknown) => ({
   autorizacao: { responsavel: 'QA', inicio: '2026-01-01', fim: '2030-01-01' },
   pasta_k6: 'k6',
   fontes: ['src'],
-  api: { endereco: 'http://127.0.0.1:8080', saude: '/health' },
+  api: { endereco: 'http://127.0.0.1:1', saude: '/health' },
   versoes: { original: { descricao: 'x', pasta: '.', comando: ['node'] } },
   limites: { requisicoes_por_segundo: 1, minutos: 1, erro_maximo_percentual: 1 },
   telas,
 })
 
 const TELAS = {
-  local: { endereco: 'http://127.0.0.1:5173' },
+  local: { endereco: 'http://127.0.0.1:2' },
   RLS: { endereco: 'https://rls.example.test', autorizado_por: 'Ana' },
 }
 
@@ -114,8 +117,9 @@ test('the Network filter keeps only the API, with any value in a path parameter'
   const [method, ...rest] = networkFilter('GET /api/orders/{id}').split(' ')
   const pattern = new RegExp(rest.join(' ').slice(1, -1))
   assert.equal(method, 'method:GET')
-  assert.equal(pattern.test('http://x/api/orders/42?full=1'), true)
-  assert.equal(pattern.test('http://x/api/orders/42/items'), false)
+  assert.equal(pattern.test('x:1/api/orders/42?full=1'), true)
+  assert.equal(pattern.test('x:1/api/orders/42/items'), false)
+  assert.equal(pattern.test('x:1/admin/api/orders/42'), false)
 })
 
 test('a row of DevTools matches a time only within its own rounding', () => {
@@ -131,8 +135,14 @@ test('the pictured visit is the one with the median time', () => {
 })
 
 test('an address with a token or a secret is never pictured', () => {
-  assert.throws(() => assertCleanAddress('http://x/a?access_token=1', []), /senha ou token/)
-  assert.throws(() => assertCleanAddress('http://x/a?q=s%40nha', ['s@nha']), /senha ou token/)
+  assert.throws(
+    () => assertCleanAddress('http://x/a?access_token=1', []),
+    /senha, token ou dado pessoal/,
+  )
+  assert.throws(
+    () => assertCleanAddress('http://x/a?q=s%40nha', ['s@nha']),
+    /senha, token ou dado pessoal/,
+  )
   assert.doesNotThrow(() => assertCleanAddress('http://x/a?size=100', ['s@nha']))
 })
 
@@ -156,7 +166,7 @@ function fixture(t: TestContext) {
     capture: async (input) => {
       steps.push(`capture ${input.gapMs}`)
       return {
-        visitas: [{ endereco: 'http://127.0.0.1:8080/api/v1/orders', status: 200, tempo_ms: 12 }],
+        visitas: [{ endereco: 'http://127.0.0.1:1/api/v1/orders', status: 200, tempo_ms: 12 }],
         mediana_ms: 12,
         visita_da_imagem: 0,
         navegador: 'fake',
@@ -188,4 +198,119 @@ test('a remote screen starts nothing, waits between visits and allows five at mo
   assert.deepEqual([tela.local, tela.versao], [false, null])
   const six = { ...request, id: 'six', script: { ...SCRIPT, visitas: 6 } }
   await assert.rejects(runScreen(loaded, six, deps), /no máximo 5/)
+})
+
+async function listen(t: TestContext, answer: RequestListener, port = 0) {
+  const server = createServer(answer)
+  await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve))
+  const close = () => {
+    server.closeAllConnections()
+    server.close()
+  }
+  t.after(close)
+  return { port: (server.address() as AddressInfo).port, close }
+}
+
+const ANSWER: RequestListener = (_, response) => void response.end('ok')
+
+const localRequest = (id: string) => ({
+  script: SCRIPT,
+  ambiente: 'local',
+  versao: 'original',
+  id,
+})
+
+test('a busy API address stops the capture before any restore or start', async (t) => {
+  const { loaded, deps, steps } = fixture(t)
+  const busy = await listen(t, ANSWER)
+  loaded.mission.api.endereco = `http://127.0.0.1:${busy.port}`
+  await assert.rejects(runScreen(loaded, localRequest('busy'), deps), /Já existe um serviço/)
+  assert.deepEqual(steps, [])
+})
+
+test('a frontend still answered after the version stops is wired to another backend', async (t) => {
+  const { dir, loaded, deps } = fixture(t)
+  const free = await listen(t, ANSWER)
+  free.close()
+  loaded.mission.api.endereco = `http://127.0.0.1:${free.port}`
+  let backend: { close: () => void } | undefined
+  let other = false
+  const proxy = await listen(t, (request, response) => {
+    const api = request.url!.startsWith('/api')
+    response.writeHead(api && !other ? 502 : 200).end('x')
+  })
+  const origin = `http://127.0.0.1:${proxy.port}`
+  loaded.mission.telas = { local: { endereco: origin } }
+  const capture = deps.capture
+  deps.capture = async (input) => ({
+    ...(await capture(input)),
+    visitas: [{ endereco: `${origin}/api/v1/orders`, status: 200, tempo_ms: 12 }],
+  })
+  deps.serve = async (_, __, ___, task) => {
+    backend = await listen(t, ANSWER, free.port)
+    try {
+      return await task({})
+    } finally {
+      backend.close()
+    }
+  }
+  await runScreen(loaded, localRequest('certo'), deps)
+  other = true
+  await assert.rejects(runScreen(loaded, localRequest('errado'), deps), /outro backend/)
+  assert.equal(existsSync(join(dir, 'telas/errado')), false)
+})
+
+test('what goes to tela.json and to the output is masked', async (t) => {
+  const { dir, loaded, deps } = fixture(t)
+  process.env.QA_SCREEN_PASS = 'segredo-sintetico-55'
+  t.after(() => delete process.env.QA_SCREEN_PASS)
+  const capture = deps.capture
+  deps.capture = async (input) => ({
+    ...(await capture(input)),
+    visitas: [
+      {
+        endereco: 'http://127.0.0.1:1/api/u/ana@example.test/segredo-sintetico-55',
+        status: 200,
+        tempo_ms: 12,
+      },
+    ],
+    bloqueadas: ['POST /api/u/ana@example.test'],
+  })
+  const script = {
+    ...SCRIPT,
+    entrar: [{ preencher: '#s', valor: '${QA_SCREEN_PASS}' }],
+  }
+  const result = await runScreen(loaded, { ...localRequest('mask'), script }, deps)
+  const saved = readFileSync(join(dir, 'telas/mask/tela.json'), 'utf8')
+  for (const text of [saved, result.bloqueadas.join()]) {
+    assert.equal(text.includes('segredo-sintetico-55'), false)
+    assert.equal(text.includes('ana@example.test'), false)
+  }
+})
+
+test('a query that looks like a credential or personal data is refused', () => {
+  const refused = [
+    'cpf=1',
+    'clienteCnpj=1',
+    'user_email=a',
+    'telefone=1',
+    'nomeCliente=a',
+    'senha=1',
+    'key=1',
+    'sig=1',
+    'q=ana@example.test',
+    'doc=123.456.789-09',
+  ]
+  for (const query of refused)
+    assert.throws(() => assertCleanAddress('http://x/a?' + query, []), /dado pessoal/, query)
+  for (const query of ['size=100', 'sort=nome,asc', 'page=2&status=OPEN'])
+    assert.doesNotThrow(() => assertCleanAddress('http://x/a?' + query, []), query)
+})
+
+test('the screen measures reads only, and a full address may be allowed to write', () => {
+  assert.throws(() => parseScreenScript({ ...SCRIPT, api: 'POST /api/x' }), /leitura/)
+  const telas = {
+    x: { endereco: 'http://127.0.0.1:2', permitir: ['POST https://login.example.test/token'] },
+  }
+  assert.deepEqual(parsed(telas).telas, telas)
 })

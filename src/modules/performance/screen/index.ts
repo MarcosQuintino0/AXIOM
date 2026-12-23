@@ -4,11 +4,13 @@ import { join } from 'node:path'
 import type { Tela } from '../../../contracts/performance.js'
 import { save } from '../../../core/persistence/json.js'
 import { now } from '../../../core/shared/clock.js'
-import type { LoadedPerformanceMission } from '../mission.js'
+import { request as get, responds } from '../../../tools/performance/http.js'
+import { healthUrl, type LoadedPerformanceMission } from '../mission.js'
 import { checkId, withServer } from '../rounds.js'
 import { assertSafeToLoad } from '../safety.js'
 import { type Capture, type CaptureInput, captureScreen } from './capture.js'
 import { REMOTE_GAP_MS, REMOTE_MAX_VISITS, screenEnvironment } from './environment.js'
+import { maskText } from './privacy.js'
 import { expandScript, parseScreenScript, type ScreenScript } from './script.js'
 
 export interface ScreenRequest {
@@ -48,7 +50,39 @@ function captureInput(
     script,
     ...expandScript(script, process.env),
     ...(environment.local ? { api: loaded.mission.api.endereco } : {}),
+    prefix: new URL(loaded.mission.api.endereco).pathname,
     gapMs: environment.local ? 0 : REMOTE_GAP_MS,
+  }
+}
+
+/** Restoring data under a running measurement would corrupt it, so this comes before anything. */
+async function assertIdle(api: LoadedPerformanceMission['mission']['api']): Promise<void> {
+  for (const url of [api.endereco, healthUrl(api)])
+    if (await responds(url))
+      throw new Error(
+        `Já existe um serviço respondendo em ${url} (uma medição em curso?). Nada foi restaurado nem ligado. Encerre-o ou espere.`,
+      )
+}
+
+/**
+ * A call that did not go straight to the API address went through a proxy. With the version
+ * stopped, the same call must fail; an answer means another backend is behind it.
+ */
+async function assertSameBackend(input: CaptureInput, taken: Capture): Promise<void> {
+  const api = new URL(input.api!).origin
+  const addresses = new Set(taken.visitas.map((visit) => visit.endereco))
+  for (const address of [...addresses].filter((item) => new URL(item).origin !== api)) {
+    const status = await get({ url: address, timeoutMs: 5_000 }).then(
+      (response) => response.status,
+      () => undefined,
+    )
+    if (status !== undefined && status < 500)
+      throw new Error(
+        `O frontend está ligado a outro backend: com a versão encerrada, ${new URL(address).origin} ainda respondeu (status ${status}). Aponte o frontend para ${api}.`,
+      )
+    const { origem } = input.environment
+    if (new URL(address).origin === origem && !(await responds(origem + input.script.caminho)))
+      throw new Error('O frontend saiu do ar: não deu para conferir qual backend respondeu.')
   }
 }
 
@@ -60,20 +94,25 @@ async function capture(
   deps: ScreenDeps,
 ): Promise<Capture> {
   if (!input.environment.local || !versao) return deps.capture(input)
+  await assertIdle(loaded.mission.api)
   deps.assertSafe(loaded, [versao])
-  return deps.serve(loaded, versao, log, () => deps.capture(input))
+  const taken = await deps.serve(loaded, versao, log, () => deps.capture(input))
+  await assertSameBackend(input, taken)
+  return taken
 }
 
 function record(request: ScreenRequest, input: CaptureInput, taken: Capture, inicio: string): Tela {
-  const { visitas, mediana_ms, visita_da_imagem, navegador } = taken
+  const { mediana_ms, visita_da_imagem, navegador } = taken
+  const masked = (text: string) => maskText(text, input.secrets)
+  const visitas = taken.visitas.map((visit) => ({ ...visit, endereco: masked(visit.endereco) }))
   return {
     formato: 'performance-tela-v1',
     id: request.id,
-    nome: input.script.nome,
+    nome: masked(input.script.nome),
     ambiente: input.environment.nome,
     local: input.environment.local,
     versao: request.versao ?? null,
-    api: input.script.api,
+    api: masked(input.script.api),
     inicio,
     visitas,
     mediana_ms,
@@ -103,7 +142,8 @@ export async function runScreen(
   writeFileSync(join(pasta, 'tela.png'), taken.tela)
   writeFileSync(join(pasta, 'rede.png'), taken.rede)
   save(join(pasta, 'tela.json'), tela)
-  return { tela, pasta, bloqueadas: taken.bloqueadas }
+  const bloqueadas = taken.bloqueadas.map((entry) => maskText(entry, input.secrets))
+  return { tela, pasta, bloqueadas }
 }
 
 /** Plain summary of a recorded screen. */

@@ -1,11 +1,11 @@
 import type { Page } from 'playwright'
 
-import { isLoopback } from '../mission.js'
 import { median } from '../statistics.js'
 import { type DebuggableBrowser, launchDebuggable, openNetworkPanel } from './devtools.js'
 import type { ScreenEnvironment } from './environment.js'
-import { readOnly } from './guard.js'
+import { type Guard, readOnly } from './guard.js'
 import { type ApiCall, watchApi } from './network.js'
+import { isOwnOrigin } from './origins.js'
 import { assertCleanAddress, safeScreenshot } from './privacy.js'
 import type { ScreenScript, Step } from './script.js'
 
@@ -17,6 +17,8 @@ export interface CaptureInput {
   secrets: string[]
   /** Address of the local API, to refuse a frontend that points elsewhere. */
   api?: string
+  /** Path prefix of the mission address, the only one accepted before the API path. */
+  prefix?: string
   /** Pause between visits. */
   gapMs: number
   timeoutMs?: number
@@ -42,11 +44,27 @@ async function blank(page: Page, origin: string): Promise<void> {
   await page.goto(origin + BLANK)
 }
 
-async function runStep(page: Page, step: Step, origin: string): Promise<void> {
-  if ('abrir' in step) await page.goto(origin + step.abrir)
+/** The origin of the field's own frame is checked right before typing into that very element. */
+async function fill(
+  page: Page,
+  step: { preencher: string; valor: string },
+  origem: string,
+): Promise<boolean> {
+  const field = await page.locator(step.preencher).elementHandle()
+  await field.waitForElementState('editable')
+  const frame = await field.ownerFrame()
+  if (!frame || new URL(frame.url()).origin !== origem) return false
+  await field.fill(step.valor)
+  return true
+}
+
+/** False when the step would type on another site. */
+async function runStep(page: Page, step: Step, origem: string): Promise<boolean> {
+  if ('preencher' in step) return fill(page, step, origem)
+  if ('abrir' in step) await page.goto(origem + step.abrir)
   else if ('clicar' in step) await page.locator(step.clicar).click()
-  else if ('esperar' in step) await page.locator(step.esperar).first().waitFor()
-  else await page.locator(step.preencher).fill(step.valor)
+  else await page.locator(step.esperar).first().waitFor()
+  return true
 }
 
 /** Sign in once. Errors name the step only, never the typed value. */
@@ -54,23 +72,32 @@ async function enter(page: Page, input: CaptureInput): Promise<void> {
   const { origem } = input.environment
   for (const [index, step] of input.steps.entries()) {
     const action = Object.keys(step)[0]
-    if ('preencher' in step && new URL(page.url()).origin !== origem)
-      throw new Error(`entrar[${index}]: a página saiu de ${origem}; nada é digitado em outro site`)
-    await runStep(page, step, origem).catch(() => {
+    const done = await runStep(page, step, origem).catch(() => {
       throw new Error(`entrar[${index}] (${action}) não funcionou na tela`)
     })
+    if (!done)
+      throw new Error(`entrar[${index}]: a página saiu de ${origem}; nada é digitado em outro site`)
   }
 }
 
-/** A local frontend must talk to this machine, on its own port or on the API of the mission. */
+/** A local frontend must call the mission API or go through its own address. */
 function assertExpectedTarget(input: CaptureInput, address: string): void {
   if (!input.environment.local || !input.api) return
   const url = new URL(address)
-  const ports = [new URL(input.api).port, new URL(input.environment.origem).port]
-  if (!isLoopback(url.hostname) || !ports.includes(url.port))
+  if (!isOwnOrigin(url, { ...input.environment, api: input.api }))
     throw new Error(
       `O frontend chamou ${url.origin}, e não a versão ligada em ${input.api}. Aponte o frontend para api.endereco.`,
     )
+}
+
+/** Refuse evidence after anything left the places the screen may be. */
+function assertStayed(page: Page, input: CaptureInput, guard: Guard): void {
+  const { origem } = input.environment
+  const [problem] = guard.problems
+  const moved = new URL(page.url()).origin
+  if (problem) throw new Error(problem + '. O print não é salvo')
+  if (moved !== origem)
+    throw new Error(`A tela foi para outra origem (${moved}): o print não é salvo`)
 }
 
 async function openScreen(page: Page, input: CaptureInput): Promise<void> {
@@ -91,30 +118,55 @@ async function openScreen(page: Page, input: CaptureInput): Promise<void> {
     })
 }
 
+interface Session {
+  page: Page
+  guard: Guard
+  watch: Awaited<ReturnType<typeof watchApi>>
+  panel: Awaited<ReturnType<typeof openNetworkPanel>>
+}
+
+async function visit({ page, guard, watch, panel }: Session, input: CaptureInput): Promise<Visit> {
+  watch.reset()
+  await openScreen(page, input)
+  assertStayed(page, input, guard)
+  const call = await watch.next(input.timeoutMs ?? 30_000)
+  assertExpectedTarget(input, call.url)
+  assertCleanAddress(call.url, input.secrets)
+  const tela = await safeScreenshot(page, input.script.esconder, input.secrets)
+  const rede = await panel.capture(call.tempo_ms)
+  // Every row of the picture is checked, including calls made after the measured one.
+  for (const address of watch.listed()) assertCleanAddress(address, input.secrets)
+  assertStayed(page, input, guard)
+  return { ...call, tela, rede }
+}
+
 async function visitAll(
   chrome: DebuggableBrowser,
   page: Page,
+  guard: Guard,
   input: CaptureInput,
 ): Promise<Visit[]> {
   const { script, environment } = input
-  const timeout = input.timeoutMs ?? 30_000
   const context = page.context()
-  const watch = await watchApi(await context.newCDPSession(page), script.api)
+  const prefix = input.prefix ?? ''
+  const watch = await watchApi(await context.newCDPSession(page), script.api, prefix)
   await blank(page, environment.origem)
-  const panel = await openNetworkPanel(chrome, { context, page }, script.api, timeout)
+  const api = { rule: script.api, prefix }
+  const timeout = input.timeoutMs ?? 30_000
+  const panel = await openNetworkPanel(chrome, { context, page }, api, timeout)
   const visits: Visit[] = []
   for (let index = 0; index < script.visitas; index++) {
     if (index) {
       await blank(page, environment.origem)
       await new Promise((resolve) => setTimeout(resolve, input.gapMs))
     }
-    watch.reset()
-    await openScreen(page, input)
-    const call = await watch.next(timeout)
-    assertExpectedTarget(input, call.url)
-    assertCleanAddress(call.url, input.secrets)
-    const tela = await safeScreenshot(page, script.esconder, input.secrets)
-    visits.push({ ...call, tela, rede: await panel.capture(call.tempo_ms) })
+    // What the guard saw explains a failed visit better than the timeout it caused.
+    visits.push(
+      await visit({ page, guard, watch, panel }, input).catch((error: unknown) => {
+        const [problem] = guard.problems
+        throw problem ? new Error(problem + '. O print não é salvo', { cause: error }) : error
+      }),
+    )
   }
   return visits
 }
@@ -133,13 +185,16 @@ async function visitInBrowser(chrome: DebuggableBrowser, input: CaptureInput): P
     serviceWorkers: 'block',
   })
   context.setDefaultTimeout(input.timeoutMs ?? 30_000)
-  const blocked = await readOnly(context, input.environment.permitir)
+  const guard = await readOnly(context, {
+    ...input.environment,
+    ...(input.api ? { api: input.api } : {}),
+  })
   const page = await context.newPage()
   await page.route('**' + BLANK, (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>.</title>' }),
   )
   await enter(page, input)
-  const visits = await visitAll(chrome, page, input)
+  const visits = await visitAll(chrome, page, guard, input)
   const chosen = medianVisit(visits.map((visit) => visit.tempo_ms))
   const { tela, rede } = visits[chosen]!
   return {
@@ -149,13 +204,13 @@ async function visitInBrowser(chrome: DebuggableBrowser, input: CaptureInput): P
     navegador: chrome.name,
     tela,
     rede,
-    bloqueadas: [...blocked],
+    bloqueadas: [...guard.blocked],
   }
 }
 
 /** Open the screen in a disposable browser and keep the pictures of the median visit. */
 export async function captureScreen(input: CaptureInput): Promise<Capture> {
-  const chrome = await launchDebuggable(input.channels)
+  const chrome = await launchDebuggable(input.channels, input.environment.local)
   try {
     return await visitInBrowser(chrome, input)
   } finally {

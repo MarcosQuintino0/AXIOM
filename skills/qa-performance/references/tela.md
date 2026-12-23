@@ -10,12 +10,16 @@ Campo `telas`:
 {
   "telas": {
     "local": { "endereco": "http://127.0.0.1:5173", "permitir": ["POST /api/auth/login"] },
-    "RLS": { "endereco": "https://rls.exemplo.com", "autorizado_por": "Quem autorizou", "permitir": ["POST /api/auth/login"] }
+    "RLS": {
+      "endereco": "https://rls.exemplo.com",
+      "autorizado_por": "Quem autorizou",
+      "permitir": ["POST /api/auth/login"]
+    }
   }
 }
 ```
 
-- `permitir` lista só as escritas necessárias para abrir a tela, em geral o login. As demais são bloqueadas e aparecem na saída do comando.
+- `permitir` lista só as escritas necessárias para abrir a tela, em geral o login. `POST /caminho` vale para a origem da tela e, no ambiente local, também para a da `api`. Se o login ficar em outro endereço, escreva-o inteiro: `POST https://login.exemplo.com/caminho`. As demais escritas são bloqueadas e aparecem na saída do comando.
 - Endereço que não é local exige `autorizado_por`, `https` e autorização vigente. Nomes que indicam produção são recusados.
 
 ## Roteiro
@@ -38,7 +42,7 @@ Campo `telas`:
 }
 ```
 
-- `api` é o mesmo texto usado em `comparar` e no achado.
+- `api` é o mesmo texto usado em `comparar` e no achado, só para leitura (`GET`).
 - `pronto` só pode aparecer quando os dados chegam. Um seletor que já existe com a tela vazia mede errado.
 - `esconder` cobre dados pessoais. Se um seletor não for encontrado, o comando recusa o print.
 - `${NOME}` vem do ambiente do processo e não é gravado.
@@ -59,3 +63,12 @@ No ambiente local, deixe o frontend no ar, apontando para `api.endereco`. A CLI 
 - Um frontend que guarda o login só na memória volta para a entrada a cada visita.
 - Se a tela chamar a API mais de uma vez, vale a primeira chamada que terminar.
 - Poucas visitas oscilam. Use a tela como prova do que o usuário vê, não para decidir se houve ganho.
+- `api` aceita somente leitura (`GET`, `HEAD`, `OPTIONS`) e casa com o caminho inteiro, com ou sem o prefixo de `api.endereco`. Um prefixo diferente precisa vir escrito em `api`.
+- Um caminho em `permitir` vale na origem da tela e, no ambiente local, na de `api.endereco`. Outro host exige o endereço completo, como `POST https://login.exemplo.com/token`. Uma escrita que redirecione com o corpo (307 ou 308) ou para outra origem é recusada.
+- Para barrar escritas enviadas na saída da página e por processos em segundo plano, `sendBeacon` e `fetch` com `keepalive` que escrevem são anulados dentro da página, e SharedWorker fica desligado. Um código que contorne essas funções de propósito não é contido.
+- Um `GET` que altera dados no sistema passa como leitura. Confira no código as chamadas da tela antes de abri-la.
+- Durante a captura, o navegador abre uma porta de depuração em `127.0.0.1`. Outro programa desta máquina poderia se conectar a ela enquanto ela existe.
+- A conferência de que nada responde em `api.endereco` acontece antes de ligar a versão. Uma medição que esteja no intervalo entre duas rodadas não é percebida: não capture a tela durante uma comparação.
+- Com a versão encerrada, a chamada que passou pelo frontend precisa falhar. Um frontend que responda sozinho (cache ou erro 4xx próprio) é recusado como se estivesse ligado a outro backend.
+- A escrita permitida é enviada fora do navegador para não seguir redirecionamentos. Atrás de um proxy corporativo, o login do ambiente compartilhado pode falhar.
+- O navegador responde sozinho a verificação de CORS durante a interceptação, então um erro de CORS do sistema pode não aparecer.

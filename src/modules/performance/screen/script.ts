@@ -59,8 +59,8 @@ function stepProblems(value: unknown, index: number): string[] {
 function requiredProblems(data: Data): string[] {
   const problems: string[] = []
   if (!isText(data.nome)) problems.push('nome precisa ser um texto preenchido')
-  if (!isText(data.api) || !/^(GET|HEAD|OPTIONS|POST|PUT|PATCH|DELETE) \/\S*$/.test(data.api))
-    problems.push('api precisa ser método e caminho, como "GET /api/v1/orders"')
+  if (!isText(data.api) || !/^(GET|HEAD|OPTIONS) \/\S*$/.test(data.api))
+    problems.push('api precisa ser método de leitura e caminho, como "GET /api/v1/orders"')
   if (!isPath(data.caminho)) problems.push('caminho precisa começar com "/"')
   if (!isText(data.pronto))
     problems.push('pronto precisa ser o seletor que aparece com a tela carregada')
