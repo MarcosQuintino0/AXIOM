@@ -4,6 +4,8 @@ import type { AddressInfo } from 'node:net'
 import test, { type TestContext } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 
+import type { Browser, BrowserContext } from 'playwright'
+
 import { type CaptureInput, captureScreen } from '../../src/modules/performance/screen/capture.js'
 import { launchDebuggable } from '../../src/modules/performance/screen/devtools.js'
 import { parseScreenScript } from '../../src/modules/performance/screen/script.js'
@@ -160,6 +162,44 @@ test('a screen or an API call redirected to another origin is never pictured', a
     '/api/v1/orders': redirect(302, `${other.origin}/api/v1/orders`),
   })
   await assert.rejects(captureScreen(remote(app.origin)), /outra origem/)
+})
+
+test('a redirect is refused even when the page notice of it is lost', async (t) => {
+  if (!(await requireBrowser(t))) return
+  const { browser } = await launchDebuggable()
+  t.after(() => browser.close())
+  const browsers = Object.getPrototypeOf(browser) as Browser
+  const create = browsers.newContext
+  let lost = 0
+  // The notice did not arrive once on the CI; here it never does.
+  t.mock.method(browsers, 'newContext', async function (this: Browser, options?: object) {
+    const context = await create.call(this, options)
+    const listen = context.on.bind(context) as (event: string, done: unknown) => BrowserContext
+    const on = (event: string, done: unknown) => {
+      if (event !== 'request') return listen(event, done)
+      lost++
+      return context
+    }
+    return Object.assign(context, { on })
+  })
+  const other = await serve(t, { ...ORDERS, '/api/v1/me': '{}' })
+  const app = await serve(t, {
+    '/pedidos': screen(),
+    '/api/v1/orders': redirect(302, `${other.origin}/api/v1/orders`),
+    '/outra': screen('', '/gateway'),
+    '/gateway': redirect(302, `${other.origin}/api/v1/orders`),
+  })
+  const side = await serve(t, {
+    '/pedidos': screen("fetch('/api/v1/me')"),
+    '/api/v1/me': redirect(302, `${other.origin}/api/v1/me`),
+    ...ORDERS,
+  })
+  const base = remote(app.origin)
+  await assert.rejects(captureScreen(base), /outra origem/)
+  base.script.caminho = '/outra'
+  await assert.rejects(captureScreen(base), /outra origem/)
+  await assert.rejects(captureScreen(remote(side.origin)), /outra origem/)
+  assert.equal(lost, 3)
 })
 
 test('every call listed in the Network panel is checked, not only the first', async (t) => {

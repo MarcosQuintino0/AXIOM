@@ -15,19 +15,30 @@ function fakeSession() {
   const events = new EventEmitter()
   // type rationale: watchApi only subscribes to events and sends commands that need no answer.
   const session = Object.assign(events, { send: async () => ({}) }) as unknown as CDPSession
-  const sent = (requestId: string, url: string) =>
-    events.emit('Network.requestWillBeSent', { requestId, request: { method: 'GET', url } })
+  const sent = (url: string, from?: string, type = 'Fetch') =>
+    events.emit('Network.requestWillBeSent', {
+      requestId: '1',
+      request: { method: 'GET', url },
+      type,
+      ...(from ? { redirectResponse: { url: from } } : {}),
+    })
   return { session, sent }
 }
 
-test('the session that times the call also sees each redirect of it', async () => {
+test('the session that times the call sees the redirects of every call with data', async () => {
   const { session, sent } = fakeSession()
   const watch = await watchApi(session, 'GET /api/v1/orders', '')
-  sent('1', app)
-  sent('2', 'http://127.0.0.1:4000/outra')
+  const elsewhere = 'http://127.0.0.1:4000/api/v1/me'
+  sent(app)
+  sent(elsewhere)
   assert.deepEqual(watch.redirects(), [])
-  sent('1', other)
-  assert.deepEqual(watch.redirects(), [{ from: app, to: other }])
+  sent(other, app)
+  sent('http://127.0.0.1:5000/api/v1/me', elsewhere)
+  sent('http://127.0.0.1:5000/logo.png', 'http://127.0.0.1:4000/logo.png', 'Image')
+  assert.deepEqual(watch.redirects(), [
+    { from: app, to: other },
+    { from: elsewhere, to: 'http://127.0.0.1:5000/api/v1/me' },
+  ])
   watch.reset()
   assert.deepEqual(watch.redirects(), [])
 })

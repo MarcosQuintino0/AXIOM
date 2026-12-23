@@ -19,6 +19,9 @@ interface Pending {
   start?: number
 }
 
+/** Requests whose answer can end up on the screen as data, as the browser names them. */
+const DATA = new Set(['Document', 'XHR', 'Fetch'])
+
 /** The measured call, or why it has no time. */
 function finished(call: Pending, timestamp: number): ApiCall | string {
   if (call.status === undefined || call.start === undefined)
@@ -78,12 +81,13 @@ export async function watchApi(session: CDPSession, api: string, prefix: string)
     result ??= value
     settle?.(result)
   }
-  session.on('Network.requestWillBeSent', ({ requestId, request }) => {
+  session.on('Network.requestWillBeSent', ({ requestId, request, redirectResponse, type }) => {
+    // Any call that brings data counts, also one that is not of the measured API.
+    if (redirectResponse && DATA.has(type ?? ''))
+      redirects.push({ from: redirectResponse.url, to: request.url })
     const { host, pathname, search } = new URL(request.url)
     const matches = request.method === method && pattern.test(host + pathname + search)
-    const previous = calls.get(requestId)
-    if (!matches && !previous) return
-    if (previous) redirects.push({ from: previous.url, to: request.url })
+    if (!matches && !calls.has(requestId)) return
     calls.set(requestId, { requestId, url: request.url })
     listed.push(request.url)
   })
@@ -93,7 +97,7 @@ export async function watchApi(session: CDPSession, api: string, prefix: string)
   return {
     /** Address of every call the Network panel lists, redirect hops included. */
     listed: (): readonly string[] => listed,
-    /** Redirects of those calls, in the order the browser followed them. */
+    /** Redirects of every document and data call of the page, in the order the browser followed them. */
     redirects: (): readonly { from: string; to: string }[] => redirects,
     reset() {
       calls.clear()

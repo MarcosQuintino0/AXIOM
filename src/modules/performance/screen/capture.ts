@@ -105,7 +105,7 @@ function assertStayed(page: Page, input: CaptureInput, guard: Guard): void {
 
 /**
  * The guard hears about a redirect from the page, and that notice can come late. The session that
- * timed the call has already seen every hop of it, so the picture is refused from there too.
+ * times the call sees every redirect of the page itself, so the picture is refused from there too.
  */
 function assertNotRedirected(watch: Session['watch'], input: CaptureInput): void {
   const targets = { ...input.environment, ...(input.api ? { api: input.api } : {}) }
