@@ -58,9 +58,9 @@ function evaluate(node: unknown, work: Work, depth: number): Result {
   if (op === 'round') return round(node, work, depth)
   const args = list(fields(node, op, ['op', 'args']).args, op + ' args', 2)
   check(args.length === 2, op + ' requires two args')
-  const a = evaluate(args[0], work, depth + 1).value
-  const b = evaluate(args[1], work, depth + 1).value
-  return { value: combine(op, a, b) }
+  const left = evaluate(args[0], work, depth + 1).value
+  const right = evaluate(args[1], work, depth + 1).value
+  return { value: combine(op, left, right) }
 }
 
 function round(node: unknown, work: Work, depth: number): Result {

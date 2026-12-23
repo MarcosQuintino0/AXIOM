@@ -5,7 +5,7 @@ import { requireThat as check } from '../../../core/shared/assertions.js'
 import { readMapJson } from '../../product-map/files.js'
 import { fields, oneOf, relativePath, text } from '../input-fields.js'
 import { strictJson } from '../json.js'
-import type { inventoryCases } from '../standards/inventory.js'
+import type { DeclaredCase, inventoryCases } from '../standards/inventory.js'
 import { type Assertion, parseAuthority, parseManifest, type Rule } from './documents.js'
 import { canonical, exactNumbers, sha256 } from './values.js'
 
@@ -51,6 +51,14 @@ export async function fileHash(base: string, path: string) {
   }
 }
 
+/** Parameterized cases bring their data file even when the author does not list it. */
+function reviewedFiles(cases: DeclaredCase[], assertion: Assertion) {
+  const data = cases
+    .filter((item) => item.id === assertion.case && item.file === assertion.spec)
+    .flatMap((item) => item.data?.file ?? [])
+  return [...new Set([assertion.spec, ...assertion.files, ...data])].sort()
+}
+
 /** Digest that a reviewer approves: declared assertion, rule, expectation and file contents. */
 async function assertionDigest(
   { selection: { project }, cases }: ReturnType<typeof inventoryCases>,
@@ -58,11 +66,7 @@ async function assertionDigest(
   rules: Rule[],
   author: string,
 ) {
-  // Parameterized cases bring their data file even when the author does not list it.
-  const data = cases
-    .filter((item) => item.id === assertion.case && item.file === assertion.spec)
-    .flatMap((item) => item.data?.file ?? [])
-  const paths = [...new Set([assertion.spec, ...assertion.files, ...data])].sort()
+  const paths = reviewedFiles(cases, assertion)
   const files = await Promise.all(
     paths.map(async (path) => ({ path, sha256: await fileHash(project, path) })),
   )
