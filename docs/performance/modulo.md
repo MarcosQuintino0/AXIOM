@@ -1,0 +1,73 @@
+# Módulo de performance
+
+O módulo mede as APIs de um backend local, procura a causa da lentidão, testa uma melhoria em uma cópia e entrega um painel e um chamado para o dev. Os números saem sempre da CLI. O agente interpreta, mas não calcula nem digita resultado.
+
+Leia também os [limites](escopo.md), o [padrão do código k6](padrao-k6.md), o [padrão do chamado](padrao-chamado.md) e os [cenários do dia a dia](cenarios.md). Um agente segue a skill [qa-performance](../../skills/qa-performance/SKILL.md).
+
+## Pedidos comuns
+
+| Pedido | Comportamento |
+| --- | --- |
+| "Analise a performance deste sistema" | Fluxo completo com as APIs mais representativas |
+| "Teste a API de pedidos" | Fluxo completo em uma API |
+| "Leia estes relatórios e o código" | Somente leitura. As melhorias saem como hipóteses |
+| "Quantos usuários este endpoint aguenta aqui?" | Teste de capacidade, sem mudar código |
+| "Ficou mais lento que a versão anterior?" | Compara duas versões |
+| "Vale a pena criar este índice?" | Vai direto ao antes e depois e mede também a escrita |
+
+## Comandos
+
+```sh
+qa performance conferir --missao missao.json
+qa performance mapear --missao missao.json
+qa performance medir --missao missao.json --teste testes/listar.teste.ts --versao original
+qa performance diagnosticar --missao missao.json --versao original --requisicoes requisicoes.json
+qa performance comparar --missao missao.json --teste testes/listar.teste.ts --api "GET /itens" --original original --alterada lote --pares 5 --equivalencia requisicoes.json
+qa performance relatorio --missao missao.json --achados achados.json
+```
+
+| Etapa | O que faz |
+| --- | --- |
+| `conferir` | Verifica autorização, período, endereço local, banco local, pasta do k6 e cópias sem remoto Git. |
+| `mapear` | Lista os endpoints e os sinais de suspeita no código. |
+| `medir` | Executa uma rodada de um teste contra uma versão. |
+| `diagnosticar` | Conta as consultas por requisição e guarda o plano dos `SELECT` principais. |
+| `comparar` | Testa a estabilidade, alterna pares de rodadas, compara as respostas e dá o veredito. |
+| `relatorio` | Valida os achados e gera o resultado, o resumo, o painel e os chamados. |
+
+A missão descreve o sistema, as fontes, a pasta do k6, as versões e os limites. Veja o [modelo](../../skills/qa-performance/references/missao.md).
+
+## Artefatos
+
+Tudo fica em `.qa/performance/<produto>/`, fora do Git. Na pasta k6 que você indicar ficam somente código e documentação.
+
+| Arquivo | Conteúdo |
+| --- | --- |
+| `mapa.json`, `mapa.md` | Endpoints e sinais de suspeita |
+| `rodadas/<id>/resumo.json`, `k6.log` | Métricas e log de uma rodada |
+| `diagnosticos/<id>.json` | Consultas e planos |
+| `comparacoes/<id>.json` | Pares, estabilidade, equivalência e veredito |
+| `achados.json` | Texto e referências escritos pelo agente |
+| `resultado.json`, `resumo.md`, `painel.html` | A mesma fonte de dados para IA e pessoas |
+| `chamados/<id>.html`, `.pdf` | Um chamado por melhoria comprovada |
+
+## Como o antes e depois é provado
+
+1. O original é comparado com ele mesmo. Se a diferença passar do limite, o ambiente está instável e a medição para.
+2. Cada versão é aquecida e o período de aquecimento é descartado.
+3. As versões alternam em pelo menos cinco pares, invertendo a ordem.
+4. Massa, carga e limites de recursos são iguais, com uma versão ligada por vez.
+5. As respostas são comparadas: registros, ordem, valores e erros.
+
+A medida principal é o p99, o tempo dentro do qual terminam 99 de cada 100 chamadas. Cada rodada precisa de pelo menos 1.000 respostas válidas. Com menos, usa-se o p95 e o chamado informa a troca.
+
+## Situações de uma comparação
+
+| Situação | Condição | Destino |
+| --- | --- | --- |
+| Comprovado | Ganho mediano de pelo menos 20%, a favor em todos os pares, respostas iguais e relevância prática | Chamado |
+| Promissor | Ganho repetido, mas menor ou pouco perceptível | Observação no relatório |
+| Inconclusivo | Resultado oscilou ou medição instável | Dizer o que falta |
+| Descartado | Não melhorou, piorou outra API ou mudou o comportamento | Registrar para não testar de novo |
+
+Relevância prática é pelo menos uma destas: economia de 50 ms ou mais, passar a cumprir uma meta que falhava, suportar 20% mais requisições dentro da meta, ou impedir que o tempo ou as consultas cresçam junto com os dados. Um banco local responde quase sem atraso de rede, então a contagem de consultas aparece ao lado do tempo.

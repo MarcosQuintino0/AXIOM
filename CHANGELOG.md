@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- O [módulo de performance](docs/performance/modulo.md) adiciona o comando `qa performance` e a skill `qa-performance`: testes k6 em português, diagnóstico, antes e depois em cópia descartável, painel e chamado para o dev. O original continua somente leitura e a carga fica em ambiente local autorizado. A skill fica fora dos pacotes portáteis. Impacto MINOR pela interface opcional ([ADR 0062](docs/arquitetura/decisoes/0062-copia-descartavel.md)).
+
 - [Parecer de promoção em observação](docs/automacao.md#parecer-de-promoção-em-observação) em `qa automation promotion` para suítes geradas, com o campo opcional `proof` no plano original. A [ficha de autoria](docs/automacao-api-fluxo.md#ficha-de-autoria-para-c) em `qa automation api brief` reúne os casos aprovados. Os gates e os códigos de saída não mudam. Uma versão anterior da CLI recusa `proof`. Impacto MINOR compatível ([ADR 0061](docs/arquitetura/decisoes/0061-promocao-observada.md)).
 
 - [Leitura conjunta de documentos](docs/cliente-investigacao.md#ler-documentos-curtos-em-conjunto) no MCP de investigação. O campo opcional `also` reúne até seis fontes curtas autorizadas em uma chamada a `read`. Impacto MINOR compatível.
