@@ -73,7 +73,7 @@ const tally: [Status, string, string][] = [
   ['descartado', 'mudança descartada', 'mudanças descartadas'],
 ]
 
-/** "1 melhoria comprovada, 1 promissora e 1 API sem recomendação." */
+/** "1 melhoria comprovada, 1 promissora e 1 ponto mantido como está." */
 export function conclusion(model: ReportModel): string {
   const parts = tally.flatMap(([status, one, many]) => {
     const total = model.achados.filter((item) => item.situacao === status).length
@@ -83,7 +83,7 @@ export function conclusion(model: ReportModel): string {
     parts.unshift('Nenhuma melhoria comprovada')
   if (model.sem_recomendacao.length)
     parts.push(
-      count(model.sem_recomendacao.length, 'API sem recomendação', 'APIs sem recomendação'),
+      count(model.sem_recomendacao.length, 'ponto mantido como está', 'pontos mantidos como estão'),
     )
   const last = parts.pop() ?? ''
   return `${parts.length ? `${parts.join(', ')} e ${last}` : last}.`

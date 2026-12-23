@@ -37,6 +37,10 @@ export function perRequest(rows: readonly StatementRow[], calls: number): Consul
 export const totalQueries = (consultas: readonly Consulta[]): number =>
   round2(consultas.reduce((total, item) => total + item.chamadas_por_requisicao, 0))
 
+/** A case of invalid input, refused on purpose. A refused login or a server error is not one. */
+const refusedCase = (item: ProbeRequest, status: number) =>
+  item.metodo === 'GET' && status >= 400 && status < 500 && status !== 401 && status !== 403
+
 async function call(item: ProbeRequest, base: string, tokens: ReadonlyMap<string, string>) {
   const { status } = await send(item, base, tokens)
   if (status >= 300)
@@ -50,6 +54,8 @@ export interface DiagnoseInput {
   database: DatabaseTarget
   env: NodeJS.ProcessEnv
   repetitions?: number
+  /** Told about each GET that answers 4xx, which has no queries worth counting. */
+  onRefused?: (request: string, status: number) => void
 }
 
 async function diagnoseOne(
@@ -58,8 +64,6 @@ async function diagnoseOne(
   tokens: ReadonlyMap<string, string>,
 ): Promise<RequestDiagnosis> {
   const calls = input.repetitions ?? DEFAULT_REPETITIONS
-  // One call before counting: the first one may run metadata queries only once.
-  await call(item, input.base, tokens)
   resetStatements(input.database)
   for (let index = 0; index < calls; index++) await call(item, input.base, tokens)
   const rows = readStatements(input.database)
@@ -82,6 +86,13 @@ async function diagnoseOne(
 export async function diagnoseRunning(input: DiagnoseInput): Promise<RequestDiagnosis[]> {
   const tokens = await loginUsers(input.file, input.base, input.env)
   const results: RequestDiagnosis[] = []
-  for (const item of input.requests) results.push(await diagnoseOne(input, item, tokens))
+  for (const item of input.requests) {
+    // This call is not counted: the first one may run metadata queries only once.
+    const { status } = await send(item, input.base, tokens)
+    if (input.onRefused && refusedCase(item, status))
+      input.onRefused(`${item.metodo} ${item.caminho}`, status)
+    else results.push(await diagnoseOne(input, item, tokens))
+  }
+  if (!results.length) throw new Error('Nenhuma requisição respondeu com sucesso para diagnosticar')
   return results
 }

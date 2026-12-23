@@ -84,7 +84,7 @@ O relatório mostra três: o **tempo típico** (mediana, ou p50), o **p95** e o 
 | Inconclusivo | Resultado oscilou ou medição instável | Dizer o que falta |
 | Descartado | Não melhorou, piorou outra API ou mudou o comportamento | Registrar para não testar de novo |
 
-Relevância prática é pelo menos uma destas: economia de 50 ms ou mais, passar a cumprir uma meta que falhava, ou impedir que as consultas cresçam junto com os dados. Um banco local responde quase sem atraso de rede, então a contagem de consultas aparece ao lado do tempo.
+Relevância prática é pelo menos uma destas: economia de 50 ms ou mais, passar a cumprir uma meta que falhava, impedir que as consultas cresçam junto com os dados, ou cortar pela metade o tempo gasto no banco (com no mínimo 5 ms a menos por chamada). Esta última existe para índices: eles fazem o banco ler menos linhas sem mudar o número de consultas. Um banco local responde quase sem atraso de rede, então a contagem de consultas aparece ao lado do tempo.
 
 ## Como a estabilidade é julgada
 

@@ -42,7 +42,7 @@ Todos os comandos usam `--missao missao.json`. Os números saem da CLI: não cal
 6. **`qa performance medir --teste ARQUIVO --versao original`.** `ARQUIVO` é relativo à `pasta_k6`. Rodada com erro, conferência falhando ou requisição descartada não serve: corrija o teste ou a carga. Poucas respostas válidas pedem mais duração. Os limites da missão valem para todas as rodadas.
 7. **`qa performance diagnosticar --versao original --requisicoes requisicoes.json --id NOME`.** Confirme a causa com contagem de consultas e plano SQL (formato em [requisições](references/requisicoes.md)). Sem evidência que ligue a lentidão à causa, não mude nada: registre como hipótese.
 8. **Experimentar.** Antes, leia o código inteiro do caminho, quem chama cada método alterado e o esquema do banco. Uma hipótese e uma mudança por vez, somente na cópia. Declare a cópia como outra versão na missão. Compile e rode os testes do projeto na cópia; teste que falha descarta a mudança ou vira risco confirmado. A CLI gera o diff entre as duas pastas.
-9. **`qa performance comparar --teste ARQUIVO --api "GET /x" --original original --alterada NOME --pares 5 --equivalencia requisicoes.json --id NOME_DA_COMPARACAO`.** Use o `--id` no achado. São 14 rodadas, cerca de 25 minutos com 60 segundos de medição: rode em segundo plano, sem outro trabalho pesado na máquina, e uma comparação por vez. Se for interrompida, confira se o backend que ela subiu encerrou e repita o mesmo comando, que aproveita as rodadas salvas. Mudou script, carga ou executável? Use outro `--id`. Meça também a escrita quando a mudança a afetar (índice, cache) e o controle quando ela for compartilhada.
+9. **`qa performance comparar --teste ARQUIVO --api "GET /x" --original original --alterada NOME --pares 5 --equivalencia requisicoes.json --id NOME_DA_COMPARACAO`.** Use o `--id` no achado. São 14 rodadas, cerca de 25 minutos com 60 segundos de medição: rode em segundo plano, sem outro trabalho pesado na máquina, e uma comparação por vez. Não encerre a sua resposta com uma medição rodando: espere o aviso de término. Se for interrompida, confira se o backend que ela subiu encerrou e repita o mesmo comando, que aproveita as rodadas salvas. Mudou script, carga ou executável? Use outro `--id`. Meça também a escrita quando a mudança a afetar (índice, cache) e o controle quando ela for compartilhada.
 10. **Prova pela tela**, se houver frontend. Procure no código dele quem chama a API e o que o usuário vê enquanto espera. Depois rode `qa performance tela --roteiro tela.json --ambiente NOME --id ID` ([roteiro](references/tela.md)), com `--versao original` e com `--versao NOME` no ambiente local. No ambiente compartilhado registre só o antes, sem carga. O depois vem quando o dev publicar. Olhe os prints: nenhum dado pessoal ou senha pode aparecer.
 11. **`achados.json`** pelo [formato](references/achados.md).
 12. **`qa performance relatorio --achados achados.json`.** Se recusar, corrija o texto ou a evidência. Abra o painel e os chamados e confira se batem com o que você viu.
@@ -54,11 +54,18 @@ Verifique e registre cada ponto nos riscos:
 - contrato, campos, ordem, nulos e arredondamento;
 - regra de negócio e isolamento entre clientes e permissões;
 - quem mais usa o código: APIs, telas, tarefas e relatórios;
-- custo na escrita, memória, dados desatualizados e como publicar e desfazer.
+- custo na escrita, memória, dados desatualizados e como publicar e desfazer;
+- novos limites que a mudança cria. Ao trocar um laço por uma busca em lote, confira o tamanho máximo da lista enviada ao banco (o PostgreSQL aceita cerca de 65 mil valores por comando) e diga qual foi o maior volume testado.
+
+`nenhum-impacto-encontrado` vale só até o volume testado. Acima dele, use `nao-verificado` ou `possivel-impacto`.
+
+**Índice novo:** antes de concluir, meça a criação ou alteração de registros na mesma tabela com o índice e sem ele, e diga como criá-lo sem travar a tabela (no PostgreSQL, `CREATE INDEX CONCURRENTLY`). Sem essa medida, escreva que o custo não foi verificado, e não que é alto ou baixo.
+
+**Resposta diferente só entre itens empatados:** se a lista é ordenada por um campo repetido (como `status`), a ordem dos empates já não era garantida, e um índice pode trocá-la. Não descarte o ganho por isso nem tire a chamada da comparação. Crie duas cópias com um desempate fixo (como o `id`), uma sem a mudança e outra com ela, e compare as duas. No chamado, recomende o desempate junto e registre o risco da nova ordem.
 
 Nunca remova nem enfraqueça trava de concorrência, criptografia, autenticação ou verificação de segurança para ganhar velocidade. Se o tempo vem delas, é o custo esperado.
 
-**Não recomende** quando o ganho é pequeno, a operação é rara, o custo se desloca para a escrita ou a memória, o resultado oscilou ou o comportamento mudou. Registre em `sem_recomendacao`, com o motivo e a evidência. "Não mexer" é uma conclusão válida.
+**Não recomende** quando o ganho é pequeno em proporção (um ganho estável de poucos milissegundos em API muito usada conta), a operação é rara, o custo se desloca para a escrita ou a memória, o resultado oscilou ou o comportamento mudou. Registre em `sem_recomendacao`, com o motivo e a evidência. Uma comparação medida que não virou achado aparece sozinha no relatório, em "Outras comparações feitas". "Não mexer" é uma conclusão válida.
 
 ## Riscos e chamado
 

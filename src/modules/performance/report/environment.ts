@@ -8,6 +8,8 @@ const labels: Record<string, string> = {
   memoria_gb: 'Memória (GB)',
   k6: 'k6',
   campos_ignorados: 'Campos ignorados na comparação das respostas',
+  campos_ignorados_em_tentativas_anteriores:
+    'Campos ignorados em tentativas anteriores desta comparação',
   consultas_medidas_em: 'Consultas detalhadas medidas em',
 }
 

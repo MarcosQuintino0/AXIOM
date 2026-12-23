@@ -1,8 +1,8 @@
 import type { Situacao } from '../../../contracts/performance.js'
 import { table } from './blocks.js'
-import { count, esc, ms, notMeasured, num, percent } from './format.js'
+import { esc, ms, notMeasured, num, percent, upTo } from './format.js'
 import type { ReportFinding, ReportModel } from './model.js'
-import { measurePair, queryCounts } from './numbers.js'
+import { measurePair, queriesVary, queryCounts } from './numbers.js'
 import { nextActions, statusNames } from './words.js'
 
 const order: Record<ReportFinding['situacao'], number> = {
@@ -71,13 +71,14 @@ export function overview(model: ReportModel): string {
   const rows = findings.map((finding) => {
     const { achado, comparacao, situacao } = finding
     const queries = queryCounts(comparacao)
+    const calls = upTo(!!comparacao && queriesVary(comparacao))
     const measure = comparacao ? ` <span class="suave">${comparacao.medida_principal}</span>` : ''
     return [
       `<a href="#${esc(achado.id)}">${esc(achado.api)}</a>${measure}`,
       badge(situacao),
       bars(finding, scale),
       gain(finding),
-      queries ? `${num(queries.before)} para ${num(queries.after)}` : notMeasured,
+      queries ? `${calls(queries.before)} para ${calls(queries.after)}` : notMeasured,
       nextActions[situacao],
     ]
   })
@@ -110,10 +111,13 @@ export function navigation(model: ReportModel): string {
       `<li><a class="${situacao}" href="#${esc(achado.id)}">${esc(achado.api)}</a></li>`,
   )
   const kept = model.sem_recomendacao.length
-    ? `<li><a class="plano" href="#sem-recomendacao">Manter como está (${count(model.sem_recomendacao.length, 'API', 'APIs')})</a></li>`
+    ? `<li><a class="plano" href="#sem-recomendacao">Manter como está (${num(model.sem_recomendacao.length)})</a></li>`
+    : ''
+  const others = model.outras.length
+    ? '<li><a class="plano" href="#outras-comparacoes">Outras comparações</a></li>'
     : ''
   return `<nav aria-label="Seções do relatório"><strong>${esc(model.produto)}</strong>
 <ul><li><a class="plano" href="#visao-geral">Visão geral</a></li></ul>
 <ul>${links.join('')}</ul>
-<ul>${kept}<li><a class="plano" href="#limites">Limites e ambiente</a></li></ul></nav>`
+<ul>${kept}${others}<li><a class="plano" href="#limites">Limites e ambiente</a></li></ul></nav>`
 }

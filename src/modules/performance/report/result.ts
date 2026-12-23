@@ -1,6 +1,7 @@
 import type { Comparacao } from '../../../contracts/performance.js'
 import type { ReportFinding, ReportModel } from './model.js'
 import { across, measurePair, queryCounts } from './numbers.js'
+import { otherRows } from './others.js'
 import { screenSlots } from './screens.js'
 import { conclusion } from './words.js'
 
@@ -71,6 +72,7 @@ export function buildResult(model: ReportModel) {
     conclusao: conclusion(model),
     achados: model.achados.map(entry),
     sem_recomendacao: model.sem_recomendacao,
+    outras_comparacoes: otherRows(model.outras),
     limites: model.limites,
   }
 }

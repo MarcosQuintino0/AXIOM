@@ -13,6 +13,7 @@ import { environmentFacts, queryGrowth } from './environment.js'
 import { count, esc, ms, notMeasured } from './format.js'
 import type { ReportFinding, ReportModel } from './model.js'
 import { across, databaseMs } from './numbers.js'
+import { othersSection } from './others.js'
 import { panelStyle } from './panel-style.js'
 import type { ScreenSlot } from './screens.js'
 import { document } from './style.js'
@@ -123,16 +124,28 @@ function kept(model: ReportModel): string {
   return `<section id="sem-recomendacao"><h2>Manter como está</h2><ul class="manter">${items.join('')}</ul></section>`
 }
 
-function limits(model: ReportModel): string {
-  const environment = new Set(
-    model.achados.flatMap((finding) => environmentFacts(finding.comparacao?.ambiente ?? {})),
+/** What every comparison shares appears once; the rest says which API it belongs to. */
+function sharedFacts(model: ReportModel): string[] {
+  const measured = model.achados.flatMap(({ achado, comparacao }) =>
+    comparacao ? [{ api: achado.api, facts: environmentFacts(comparacao.ambiente) }] : [],
   )
+  const common = (measured[0]?.facts ?? []).filter((fact) =>
+    measured.every(({ facts }) => facts.includes(fact)),
+  )
+  const own = measured.flatMap(({ api, facts }) =>
+    facts.filter((fact) => !common.includes(fact)).map((fact) => `${api} · ${fact}`),
+  )
+  return [...common, ...own]
+}
+
+function limits(model: ReportModel): string {
   const texts = [
     ...model.limites,
     'Os ganhos valem para este ambiente local; não são promessa para produção.',
     'O que não aparece nesta página não foi testado.',
   ]
-  const machine = environment.size ? fold('Onde foi medido', list([...environment])) : ''
+  const facts = sharedFacts(model)
+  const machine = facts.length ? fold('Onde foi medido', list(facts)) : ''
   return `<section id="limites"><h2>Limites e ambiente</h2>${list(texts)}${machine}</section>`
 }
 
@@ -145,6 +158,7 @@ ${tally(model)}
 ${overview(model)}
 ${ranked(model).map(section).join('\n')}
 ${kept(model)}
+${othersSection(model.outras)}
 ${limits(model)}
 </main></div>`
   return document(`Performance · ${esc(model.produto)}`, panelStyle, body)

@@ -1,7 +1,7 @@
 import type { Comparacao } from '../../../contracts/performance.js'
-import { change, ms, num, percent } from './format.js'
+import { change, ms, num, percent, upTo } from './format.js'
 import type { ReportFinding } from './model.js'
-import { across, measurePair, type Pairwise, queryCounts } from './numbers.js'
+import { across, measurePair, type Pairwise, queriesVary, queryCounts } from './numbers.js'
 import { type Block, bold, grid, note, paragraph, type Rich, title } from './ticket-blocks.js'
 import { type Proof, proofLinks } from './ticket-proofs.js'
 import { environmentResult, screenResult } from './ticket-screens.js'
@@ -49,13 +49,16 @@ function comparisonTable(comparison: Comparacao): Block {
     unit: percent,
   }
   const counts = queryCounts(comparison)
+  const varies = queriesVary(comparison)
   const calls = counts
     ? [
         cells({
           name: 'Consultas ao banco por chamada',
-          meaning: 'idas ao banco em cada pedido à API',
+          meaning: varies
+            ? 'idas ao banco no maior caso testado; a quantidade muda com os dados pedidos'
+            : 'idas ao banco em cada pedido à API',
           values: counts,
-          unit: num,
+          unit: upTo(varies),
         }),
       ]
     : []

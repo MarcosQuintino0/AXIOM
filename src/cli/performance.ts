@@ -44,11 +44,12 @@ function parse(args: string[]) {
       roteiro: { type: 'string' },
       ambiente: { type: 'string' },
       id: { type: 'string' },
+      help: { type: 'boolean', short: 'h' },
     },
   })
 }
 
-type Values = ReturnType<typeof parse>['values']
+type Values = Omit<ReturnType<typeof parse>['values'], 'help'>
 type Stage = (loaded: LoadedPerformanceMission, values: Values) => Promise<string> | string
 
 function need(values: Values, name: keyof Values): string {
@@ -108,6 +109,7 @@ async function diagnose(loaded: LoadedPerformanceMission, values: Values): Promi
   const id = values.id ?? `diag-${versao}-${stamp()}`
   const folder = join(loaded.dir, 'diagnosticos')
   mkdirSync(folder, { recursive: true })
+  const refused: string[] = []
   const results = await withServer(loaded, versao, join(folder, id + '.servidor.log'), (env) =>
     diagnoseRunning({
       file,
@@ -115,6 +117,8 @@ async function diagnose(loaded: LoadedPerformanceMission, values: Values): Promi
       base: loaded.mission.api.endereco,
       database: loaded.mission.banco!,
       env,
+      onRefused: (request, status) =>
+        refused.push(`${request}: respondeu ${status}, sem consultas para contar`),
     }),
   )
   save(join(folder, id + '.json'), { id, versao, requisicoes: results })
@@ -123,6 +127,7 @@ async function diagnose(loaded: LoadedPerformanceMission, values: Values): Promi
       (item) =>
         `${item.requisicao}: ${item.consultas_por_requisicao} consultas por chamada, ${item.tempo_sql_por_requisicao_ms} ms de SQL`,
     ),
+    ...refused,
     'Detalhes e planos: ' + join(folder, id + '.json'),
   ].join('\n')
 }
@@ -189,6 +194,7 @@ const STAGES: Record<string, Stage> = {
 /** Run one performance stage. All load goes through the mission checks. */
 export async function performanceCommand(args: string[], cwd: string): Promise<string> {
   const { values, positionals } = parse(args)
+  if (values.help) return USAGE
   const stage = Object.hasOwn(STAGES, positionals[0] ?? '') ? STAGES[positionals[0]!] : undefined
   if (!stage) throw new Error(USAGE)
   return stage(loadPerformanceMission(need(values, 'missao'), cwd), values)

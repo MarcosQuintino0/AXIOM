@@ -1,4 +1,4 @@
-import type { Comparacao, Par, Rodada, Situacao } from '../../contracts/performance.js'
+import type { Comparacao, Consulta, Par, Rodada, Situacao } from '../../contracts/performance.js'
 import {
   chooseMeasure,
   gainPercent,
@@ -12,6 +12,9 @@ export const MIN_GAIN_PERCENT = 10
 /** Below this the tail alone could move by luck, so the typical time must improve too. */
 export const CLEAR_GAIN_PERCENT = 20
 export const MIN_GAIN_MS = 50
+/** Database time saved in each call: at least half of it, and enough to stand out from noise. */
+export const MIN_DATABASE_CUT_PERCENT = 50
+export const MIN_DATABASE_CUT_MS = 5
 export const MIN_PAIRS = 5
 export const MIN_CHECKS_PERCENT = 99
 /** Noise of the original against itself raises the required gain by this factor. */
@@ -29,6 +32,8 @@ export interface VerdictInput {
   estabilidade: Comparacao['estabilidade']
   equivalencia: Comparacao['equivalencia']
   consultas: QueryCounts | null
+  /** Database time of the heaviest diagnosed request, in milliseconds per call. */
+  tempoNoBanco?: { original: number; alterada: number } | null
   /** HTTP method of the API under test. A write is never proven by timing and responses. */
   metodo?: string
   erroMaximoPercentual: number
@@ -52,6 +57,16 @@ export function growthEliminated(counts: QueryCounts): boolean {
   return counts.original.length > 1 && spread(counts.original) >= 2 && spread(counts.alterada) <= 1
 }
 
+/** An index reads fewer rows with the same number of queries, so only its database time shows it. */
+function databaseRelief(input: VerdictInput): string[] {
+  const { original = 0, alterada = 0 } = input.tempoNoBanco ?? {}
+  if (original - alterada < MIN_DATABASE_CUT_MS) return []
+  if (gainPercent(original, alterada) < MIN_DATABASE_CUT_PERCENT) return []
+  return [
+    `o banco trabalha menos em cada chamada (${format(original)} ms para ${format(alterada)} ms)`,
+  ]
+}
+
 function relevance(input: VerdictInput): string[] {
   const found: string[] = []
   const { consultas, resumo } = input
@@ -65,6 +80,7 @@ function relevance(input: VerdictInput): string[] {
         `faz menos consultas por chamada (${format(before)} para ${format(after)}) e elas não crescem mais com os dados`,
       )
   }
+  found.push(...databaseRelief(input))
   if (input.metaAlcancada) found.push('passa a cumprir uma meta que antes falhava')
   if ((input.capacidadeGanhoPercentual ?? 0) >= MIN_GAIN_PERCENT)
     found.push(`suporta pelo menos ${MIN_GAIN_PERCENT}% mais requisições dentro da meta`)
@@ -189,6 +205,9 @@ export function judge(input: VerdictInput): Verdict {
   return measurement.length ? verdict('inconclusivo', measurement) : judgeSpeed(input)
 }
 
+const databaseTime = (queries: readonly Consulta[]) =>
+  queries.reduce((total, item) => total + item.chamadas_por_requisicao * item.tempo_medio_ms, 0)
+
 /** The stored flag is only believed while the stored difference is within the limit. */
 const storedStability = (stability: Comparacao['estabilidade']) =>
   stability && {
@@ -205,7 +224,7 @@ export function verdictOf(
   comparacao: Comparacao,
   options: { erroMaximoPercentual: number; metaAlcancada?: boolean },
 ): Verdict {
-  const { pares, equivalencia, consultas_totais: counts } = comparacao
+  const { pares, equivalencia, consultas, consultas_totais: counts } = comparacao
   const rounds = pares.flatMap((pair) => [pair.original, pair.alterada])
   return judge({
     pares,
@@ -213,6 +232,10 @@ export function verdictOf(
     estabilidade: storedStability(comparacao.estabilidade),
     equivalencia,
     consultas: counts ?? null,
+    tempoNoBanco: consultas && {
+      original: databaseTime(consultas.original),
+      alterada: databaseTime(consultas.alterada),
+    },
     metodo: comparacao.api.trim().split(/\s+/)[0] ?? '',
     erroMaximoPercentual: options.erroMaximoPercentual,
     metaAlcancada: options.metaAlcancada ?? comparacao.meta_alcancada ?? false,

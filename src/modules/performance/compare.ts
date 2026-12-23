@@ -39,13 +39,32 @@ export const armOrder = (index: number): readonly ['a' | 'b', 'a' | 'b'] =>
 const file = (loaded: LoadedPerformanceMission, id: string) =>
   join(loaded.dir, 'comparacoes', id + '.json')
 
-function checkResume(loaded: LoadedPerformanceMission, id: string, print: string): void {
+interface Marker {
+  impressao: string
+  /** Every list of ignored fields used with this ID, in order. */
+  ignorados?: string[]
+}
+
+/** Refuses rounds of other code and records each list of ignored fields used so far. */
+export function checkResume(
+  loaded: LoadedPerformanceMission,
+  id: string,
+  print: string,
+  ignored: string,
+): string[] {
   const marker = join(loaded.dir, 'rodadas', id + '.impressao.json')
-  if (existsSync(marker) && read<{ impressao: string }>(marker).impressao !== print)
+  const known = existsSync(marker) ? read<Marker>(marker) : null
+  if (known && known.impressao !== print)
     throw new Error(`A comparação "${id}" já tem rodadas de outro teste ou versão. Use outro --id.`)
   mkdirSync(join(loaded.dir, 'rodadas'), { recursive: true })
-  save(marker, { impressao: print })
+  const ignorados = [...(known?.ignorados ?? [])]
+  if (ignorados.at(-1) !== ignored) ignorados.push(ignored)
+  save(marker, { impressao: print, ignorados } satisfies Marker)
+  return ignorados.slice(0, -1)
 }
+
+const ignoredFields = (options: CompareOptions) =>
+  options.requisicoes?.ignorar.join(', ') || 'nenhum'
 
 /** One more round per arm lets the median drop a single spike, such as a system update. */
 const EXTRA_STABILITY_ROUNDS = 1
@@ -105,13 +124,17 @@ async function runPair(
   }
 }
 
-function environment(probe: ProbeResult, options: CompareOptions): Record<string, string> {
+function environment(state: State, options: CompareOptions): Record<string, string> {
+  const { probe, ignoradosAntes } = state
   return {
     sistema: `${platform()} ${release()}`,
     processador: `${cpus()[0]?.model ?? 'desconhecido'} (${cpus().length} núcleos)`,
     memoria_gb: String(Math.round(totalmem() / 2 ** 30)),
     k6: k6Image(K6_IMAGE),
-    campos_ignorados: options.requisicoes?.ignorar.join(', ') || 'nenhum',
+    campos_ignorados: ignoredFields(options),
+    ...(ignoradosAntes.length
+      ? { campos_ignorados_em_tentativas_anteriores: ignoradosAntes.join(' | ') }
+      : {}),
     ...probe.notes,
   }
 }
@@ -121,6 +144,8 @@ interface State {
   probe: ProbeResult
   pares: Par[]
   mudanca: NonNullable<Comparacao['mudanca']>
+  /** Ignored fields of earlier attempts with the same ID, so a loosened rule stays visible. */
+  ignoradosAntes: string[]
 }
 
 /**
@@ -169,7 +194,7 @@ function assemble(
     ...(probe.counts ? { consultas_totais: totals(probe.counts) } : {}),
     meta_alcancada: targetReached(loaded, pares),
     mudanca,
-    ambiente: environment(probe, options),
+    ambiente: environment(state, options),
   }
   const erroMaximoPercentual = loaded.mission.limites.erro_maximo_percentual
   return { ...result, veredito: verdictOf(result, { erroMaximoPercentual }) }
@@ -200,7 +225,7 @@ async function measurePairs(
   return result!
 }
 
-/** Everything that can refuse a comparison without starting a backend. Returns the diff. */
+/** Everything that can refuse a comparison without starting a backend. */
 function prepare(loaded: LoadedPerformanceMission, options: CompareOptions) {
   checkId(options.id)
   if (!Number.isInteger(options.pares) || options.pares < 1)
@@ -211,10 +236,11 @@ function prepare(loaded: LoadedPerformanceMission, options: CompareOptions) {
   checkPlannedRate(loaded)
   if (options.requisicoes) requireApiRequest(options.requisicoes, options.api)
   const diff = versionDiff(loaded, options.original, options.alterada)
-  checkResume(loaded, options.id, `${fingerprint(loaded, options)}-${digest(diff)}`)
+  const print = `${fingerprint(loaded, options)}-${digest(diff)}`
+  const ignoradosAntes = checkResume(loaded, options.id, print, ignoredFields(options))
   for (const version of [options.original, options.alterada])
     staleBinaryWarnings(loaded, version).forEach((warning) => options.progress?.(warning))
-  return saveDiff(loaded, options.id, diff)
+  return { mudanca: saveDiff(loaded, options.id, diff), ignoradosAntes }
 }
 
 async function checkStability(loaded: LoadedPerformanceMission, options: CompareOptions) {
@@ -235,9 +261,9 @@ export async function compareVersions(
   loaded: LoadedPerformanceMission,
   options: CompareOptions,
 ): Promise<Comparacao> {
-  const mudanca = prepare(loaded, options)
+  const prepared = prepare(loaded, options)
   options.progress?.('conferindo respostas e consultas')
   const probe = await probeVersions(loaded, options)
   const estabilidade = await checkStability(loaded, options)
-  return measurePairs(loaded, options, { estabilidade, probe, mudanca, pares: [] })
+  return measurePairs(loaded, options, { ...prepared, estabilidade, probe, pares: [] })
 }

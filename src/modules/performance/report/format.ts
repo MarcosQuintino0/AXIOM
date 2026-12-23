@@ -25,12 +25,18 @@ export function percent(value: number | null | undefined): string {
   return text === notMeasured ? text : `${text}%`
 }
 
+/** "3", or "até 3" when the number is the largest of several cases. */
+export const upTo = (varies: boolean) => (value: number | null) =>
+  varies && value !== null ? `até ${num(value)}` : num(value)
+
 /** "60% menor", "5% maior" or "igual". */
 export function change(before: number, after: number): string {
   if (num(before) === num(after)) return 'igual'
   if (before === 0) return `${num(after - before)} a mais`
   const difference = (Math.abs(before - after) / before) * 100
-  return `${percent(difference)} ${after < before ? 'menor' : 'maior'}`
+  // Rounding must not claim that everything is gone while something is left.
+  const text = after > 0 && num(difference) === '100' ? 'mais de 99,9%' : percent(difference)
+  return `${text} ${after < before ? 'menor' : 'maior'}`
 }
 
 /** "1 API" or "2 APIs". */

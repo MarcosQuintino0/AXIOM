@@ -1,5 +1,6 @@
 import type { Achado, AchadosFile, Comparacao, Rodada } from '../../../contracts/performance.js'
 import { gainPercent, median, queryCounts } from './numbers.js'
+import type { OtherComparison } from './others.js'
 import type { Screens } from './screens.js'
 import type { Problems } from './shape.js'
 
@@ -179,15 +180,19 @@ function report(
 /** Refuse numbers typed by the agent that no comparison or screen measured. */
 export function checkClaims(
   findings: AchadosFile,
-  comparisons: ReadonlyMap<string, Comparacao>,
+  comparisons: {
+    cited: ReadonlyMap<string, Comparacao>
+    others: readonly OtherComparison[]
+  },
   screens: ReadonlyMap<string, Screens>,
   problems: Problems,
 ): void {
   const everything = empty()
-  for (const comparison of comparisons.values()) collect(comparison, everything)
+  for (const comparison of comparisons.cited.values()) collect(comparison, everything)
+  for (const { comparacao } of comparisons.others) if (comparacao) collect(comparacao, everything)
   for (const achado of findings.achados) {
     const measured = empty()
-    const comparison = comparisons.get(achado.comparacao ?? '')
+    const comparison = comparisons.cited.get(achado.comparacao ?? '')
     if (comparison) collect(comparison, measured)
     collectScreens(screens.get(achado.id) ?? {}, measured)
     for (const [field, text] of findingTexts(achado))

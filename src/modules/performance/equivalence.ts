@@ -1,6 +1,12 @@
 import type { Equivalencia } from '../../contracts/performance.js'
 import { type HttpResult, request } from '../../tools/performance/http.js'
-import { expandVariables, matchesApi, type ProbeFile, type ProbeRequest } from './requests.js'
+import {
+  callHeaders,
+  expandVariables,
+  matchesApi,
+  type ProbeFile,
+  type ProbeRequest,
+} from './requests.js'
 
 const MAX_DIFFERENCES = 20
 
@@ -49,6 +55,7 @@ export function send(
   return request({
     url: targetUrl(base, item.caminho),
     method: item.metodo,
+    headers: callHeaders(item),
     ...(token ? { token } : {}),
     ...(item.corpo === undefined ? {} : { body: item.corpo }),
   })
@@ -60,7 +67,7 @@ export interface Collected {
   resposta: HttpResult
 }
 
-const succeeded = (response: HttpResult) => response.status >= 200 && response.status < 300
+export const succeeded = (response: HttpResult) => response.status >= 200 && response.status < 300
 
 /** A refused login or a server error on the measured API means a wrong user or environment. */
 export function rejectBrokenResponses(

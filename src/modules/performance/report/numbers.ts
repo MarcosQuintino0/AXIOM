@@ -44,11 +44,22 @@ export function queryCount(queries: readonly Consulta[]): number {
   return queries.reduce((total, query) => total + query.chamadas_por_requisicao, 0)
 }
 
-/** Database calls per request before and after, when they were recorded. */
+/** Database calls of the heaviest request, before and after, when they were recorded. */
 export function queryCounts(comparison: Comparacao | null): Pairwise | null {
   const queries = comparison?.consultas
   if (!queries) return null
-  return { before: queryCount(queries.original), after: queryCount(queries.alterada) }
+  // The original is the heaviest request diagnosed; the change must answer for its own heaviest.
+  const after = Math.max(
+    queryCount(queries.alterada),
+    ...(comparison.consultas_totais?.alterada ?? []),
+  )
+  return { before: queryCount(queries.original), after }
+}
+
+/** True when the count depends on the request, so one number is only the largest case. */
+export function queriesVary(comparison: Comparacao): boolean {
+  const totals = comparison.consultas_totais
+  return !!totals && [totals.original, totals.alterada].some((list) => new Set(list).size > 1)
 }
 
 /** Mean database time of one request, summed over its statements. */

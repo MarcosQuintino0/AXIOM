@@ -15,14 +15,18 @@ function columns(list: string): number {
   return total
 }
 
+/** Thousands of `$1,$2,...` say nothing but how many values were sent. */
+const parameterList = /\(\s*\$\d+(?:\s*,\s*\$\d+){9,}\s*\)/g
+
 /** Shorten a statement for reading: a long select list becomes its column count. */
 export function abbreviateSql(sql: string): { texto: string; abreviado: boolean } {
-  const match = selectList.exec(sql)
+  const compact = sql.replace(parameterList, (list) => `(${columns(list.slice(1, -1))} valores)`)
+  const match = selectList.exec(compact)
   const list = match?.[2] ?? ''
   const short =
     match && list.length > longList
       ? `${match[1]}... (${columns(list)} colunas) ...${match[3]}`
-      : sql
+      : compact
   const texto = short.length > longText ? `${short.slice(0, longText)} ...` : short
   return { texto, abreviado: texto !== sql }
 }

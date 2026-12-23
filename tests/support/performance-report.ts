@@ -350,6 +350,7 @@ export function stressComparisons(folder: string): void {
     const file = path.join(folder, `comparacoes/${name}.json`)
     const data = JSON.parse(readFileSync(file, 'utf8')) as Comparacao
     change(data)
+    data.veredito = verdictOf(data, { erroMaximoPercentual: 1, metaAlcancada: false })
     writeFileSync(file, JSON.stringify(data))
   }
   edit('listar-pedidos', (data) => {

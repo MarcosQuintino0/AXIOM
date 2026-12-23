@@ -11,9 +11,10 @@ import {
   collectResponses,
   compareResponses,
   rejectBrokenResponses,
+  succeeded,
 } from './equivalence.js'
 import { healthUrl, type LoadedPerformanceMission } from './mission.js'
-import { matchesApi, type ProbeFile } from './requests.js'
+import { matchesApi, type ProbeFile, type ProbeRequest } from './requests.js'
 import { withServer } from './rounds.js'
 import type { QueryCounts } from './verdict.js'
 
@@ -24,19 +25,33 @@ export interface ProbeResult {
   notes: Record<string, string>
 }
 
+export type Diagnoses = Map<ProbeRequest, RequestDiagnosis>
+
+/** Requests of the measured API worth counting: a refused case has no queries to compare. */
+export function countable(
+  file: ProbeFile,
+  responses: readonly Collected[],
+  api: string,
+): ProbeRequest[] {
+  const refused = new Set(
+    responses.filter(({ resposta }) => !succeeded(resposta)).map(({ item }) => item),
+  )
+  return file.requisicoes.filter((item) => matchesApi(item, api) && !refused.has(item))
+}
+
 async function probeOne(
   loaded: LoadedPerformanceMission,
   options: CompareOptions,
   file: ProbeFile,
   version: string,
-): Promise<{ responses: Collected[]; diagnosis: RequestDiagnosis[] }> {
+): Promise<{ responses: Collected[]; diagnosis: Diagnoses }> {
   const id = `${options.id}-${version}`
   const log = join(loaded.dir, 'diagnosticos', id + '.servidor.log')
   const base = loaded.mission.api.endereco
-  const requests = file.requisicoes.filter((item) => matchesApi(item, options.api))
   return withServer(loaded, version, log, async (env) => {
     const responses = await collectResponses(file, base, env)
     rejectBrokenResponses(responses, options.api, version)
+    const requests = countable(file, responses, options.api)
     const database = loaded.mission.banco!
     const diagnosis = requests.length
       ? await diagnoseRunning({ file, requests, base, database, env })
@@ -48,12 +63,18 @@ async function probeOne(
       saude: healthUrl(loaded.mission.api),
       requisicoes: diagnosis,
     })
-    return { responses, diagnosis }
+    const byRequest: Diagnoses = new Map()
+    for (const [index, item] of requests.entries()) byRequest.set(item, diagnosis[index]!)
+    return { responses, diagnosis: byRequest }
   })
 }
 
 /** Queries of the heaviest request of the original, plus the totals of every request. */
-function queries(original: RequestDiagnosis[], changed: RequestDiagnosis[]) {
+export function queries(before: Diagnoses, after: Diagnoses) {
+  // Only requests that succeeded in both versions have counts to compare.
+  const both = [...before.keys()].filter((item) => after.has(item))
+  const original = both.map((item) => before.get(item)!)
+  const changed = both.map((item) => after.get(item)!)
   if (!original.length) return { consultas: null, counts: null, notes: {} }
   const heaviest = original.reduce(
     (best, item, index) =>

@@ -1,6 +1,6 @@
 import type { Comparacao, Consulta, Risco } from '../../../contracts/performance.js'
-import { change, esc, ms, notMeasured, num, percent } from './format.js'
-import { across, measurePair, queryCounts } from './numbers.js'
+import { change, esc, ms, notMeasured, num, percent, upTo } from './format.js'
+import { across, measurePair, queriesVary, queryCounts } from './numbers.js'
 import { abbreviateSql } from './sql.js'
 import { impactNames } from './words.js'
 
@@ -52,7 +52,12 @@ export function resultTable(comparison: Comparacao): string {
     time('Tempo típico (metade das chamadas)', typical),
     time('p95', p95),
     time('p99', p99),
-    row('Consultas ao banco por chamada', queries?.before ?? null, queries?.after ?? null, num),
+    row(
+      'Consultas ao banco por chamada',
+      queries?.before ?? null,
+      queries?.after ?? null,
+      upTo(queriesVary(comparison)),
+    ),
     row('Erros', errors.before, errors.after, percent),
   ]
   return table(['Medida', 'Antes', 'Depois', 'Diferença'], rows, [1, 2, 3])

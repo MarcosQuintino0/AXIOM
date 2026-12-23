@@ -1,0 +1,162 @@
+import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { test, type TestContext } from 'node:test'
+
+import { performanceCommand } from '../../src/cli/performance.js'
+import type { AchadosFile, Comparacao } from '../../src/contracts/performance.js'
+import { checkResume } from '../../src/modules/performance/compare.js'
+import type { RequestDiagnosis } from '../../src/modules/performance/diagnose.js'
+import { type Collected, send } from '../../src/modules/performance/equivalence.js'
+import type { LoadedPerformanceMission } from '../../src/modules/performance/mission.js'
+import { countable, queries } from '../../src/modules/performance/probe.js'
+import { change } from '../../src/modules/performance/report/format.js'
+import { loadModel } from '../../src/modules/performance/report/model.js'
+import { renderPanel } from '../../src/modules/performance/report/panel.js'
+import { abbreviateSql } from '../../src/modules/performance/report/sql.js'
+import { renderSummary } from '../../src/modules/performance/report/summary.js'
+import { parseProbeFile } from '../../src/modules/performance/requests.js'
+import { verdictOf } from '../../src/modules/performance/verdict.js'
+import { fictitiousFindings, fictitiousMission } from '../support/performance-report.js'
+
+function folder(t: TestContext): string {
+  const root = mkdtempSync(path.join(tmpdir(), 'qa-perf-blind-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  return root
+}
+
+test('--help explains the stages without a mission', async () => {
+  assert.match(await performanceCommand(['--help'], '.'), /Etapas: conferir/)
+})
+
+test('a request sends its own headers with a new identifier in each call', async (t) => {
+  const seen: unknown[] = []
+  const server = createServer((request, reply) => {
+    seen.push(request.headers['idempotency-key'])
+    reply.end('{}')
+  })
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  t.after(() => server.close())
+  const address = server.address()
+  assert.ok(address && typeof address === 'object')
+  const file = parseProbeFile({
+    requisicoes: [
+      { metodo: 'POST', caminho: '/x', cabecalhos: { 'Idempotency-Key': 'qa-{{unico}}' } },
+    ],
+  })
+  for (let index = 0; index < 2; index++)
+    await send(file.requisicoes[0]!, `http://127.0.0.1:${address.port}`, new Map())
+  assert.match(String(seen[0]), /^qa-[0-9a-f-]{36}$/)
+  assert.notEqual(seen[0], seen[1])
+  const withLogin = { requisicoes: [{ caminho: '/x', cabecalhos: { authorization: 'Bearer x' } }] }
+  assert.throws(() => parseProbeFile(withLogin), /não aceita authorization/)
+})
+
+test('a refused case is compared but its queries are not counted', () => {
+  const file = parseProbeFile({
+    requisicoes: [{ caminho: '/x?size=10' }, { caminho: '/x?size=-1' }, { caminho: '/x?size=99' }],
+  })
+  const responses = file.requisicoes.map((item, index): Collected => ({
+    item,
+    requisicao: item.caminho,
+    resposta: { status: index === 1 ? 400 : 200, body: '{}', contentType: '' },
+  }))
+  const [small, , large] = file.requisicoes
+  assert.deepEqual(countable(file, responses, 'GET /x'), [small, large])
+  const diagnosis = (total: number): RequestDiagnosis => ({
+    requisicao: 'GET /x',
+    chamadas: 1,
+    consultas_por_requisicao: total,
+    tempo_sql_por_requisicao_ms: 1,
+    consultas: [],
+    planos: [],
+  })
+  const before = new Map([
+    [small!, diagnosis(12)],
+    [large!, diagnosis(101)],
+  ])
+  // The change broke the small page: only the request both versions answered is counted.
+  assert.deepEqual(queries(before, new Map([[large!, diagnosis(3)]])).counts, {
+    original: [101],
+    alterada: [3],
+  })
+})
+
+test('a list of ignored fields changed after the rounds stays on record', (t) => {
+  const loaded = { dir: folder(t) } as unknown as LoadedPerformanceMission
+  assert.deepEqual(checkResume(loaded, 'c1', 'x', 'nenhum'), [])
+  assert.deepEqual(checkResume(loaded, 'c1', 'x', 'nenhum'), [])
+  assert.deepEqual(checkResume(loaded, 'c1', 'x', 'timestamp'), ['nenhum'])
+  assert.throws(() => checkResume(loaded, 'c1', 'y', 'timestamp'), /outro teste ou versão/)
+})
+
+test('a reduction is only called 100% when nothing is left', () => {
+  assert.equal(change(6519, 3), 'mais de 99,9% menor')
+  assert.equal(change(100, 0), '100% menor')
+  assert.equal(change(100, 40), '60% menor')
+})
+
+test('a measured comparison without a finding appears in the panel and in the summary', async (t) => {
+  const { loaded, findings } = fictitiousMission(folder(t))
+  const file: AchadosFile = fictitiousFindings()
+  file.achados = file.achados.filter((item) => item.id !== 'PERF-002')
+  writeFileSync(findings, JSON.stringify(file))
+  const model = await loadModel(loaded, findings)
+  for (const text of [renderPanel(model), renderSummary(model)]) {
+    assert.match(text, /Outras comparações feitas/)
+    assert.match(text, /buscar-produtos/)
+    assert.match(text, /mais rápida/)
+  }
+  const stored = path.join(loaded.dir, 'comparacoes/buscar-produtos.json')
+  const forged = JSON.parse(readFileSync(stored, 'utf8')) as Comparacao
+  forged.resumo.alterada_ms = 1
+  writeFileSync(stored, JSON.stringify(forged))
+  const summary = renderSummary(await loadModel(loaded, findings))
+  assert.match(summary, /buscar-produtos · Não conferida/)
+  assert.doesNotMatch(summary, /mais rápida/)
+})
+
+test('an index that spares the database is relevant even with few milliseconds', async (t) => {
+  const { loaded } = fictitiousMission(folder(t))
+  const stored = path.join(loaded.dir, 'comparacoes/listar-pedidos.json')
+  const comparison = JSON.parse(readFileSync(stored, 'utf8')) as Comparacao
+  // Shape of the index of the blind test: 42 to 23 ms, same number of queries, noise of 0.2%.
+  for (const { original, alterada } of comparison.pares) {
+    Object.assign(original, { mediana_ms: 21, p95_ms: 41, p99_ms: 42 })
+    Object.assign(alterada, { mediana_ms: 11, p95_ms: 22, p99_ms: 23.5 })
+  }
+  comparison.consultas_totais = { original: [103, 23], alterada: [103, 23] }
+  const query = (time: number) => [
+    { sql: 'select 1', chamadas_por_requisicao: 1, tempo_medio_ms: time, linhas_por_requisicao: 1 },
+  ]
+  const verdict = (before: number, after: number) =>
+    verdictOf(
+      { ...comparison, consultas: { original: query(before), alterada: query(after) } },
+      { erroMaximoPercentual: 1 },
+    )
+  assert.equal(verdict(21.3, 3.2).situacao, 'comprovado')
+  assert.match(verdict(21.3, 3.2).motivos.join(), /banco trabalha menos/)
+  assert.equal(verdict(21.3, 12).situacao, 'promissor')
+  assert.equal(verdict(4, 0.5).situacao, 'promissor')
+})
+
+test('a count that depends on the request is shown as the largest case', async (t) => {
+  const { loaded, findings } = fictitiousMission(folder(t))
+  const stored = path.join(loaded.dir, 'comparacoes/listar-pedidos.json')
+  const comparison = JSON.parse(readFileSync(stored, 'utf8')) as Comparacao
+  comparison.consultas_totais = { original: [101, 23], alterada: [2, 3] }
+  comparison.veredito = verdictOf(comparison, { erroMaximoPercentual: 1 })
+  writeFileSync(stored, JSON.stringify(comparison))
+  assert.match(renderSummary(await loadModel(loaded, findings)), /até 101 para até 3/)
+})
+
+test('a long list of parameters becomes its size', () => {
+  const values = Array.from({ length: 6500 }, (_, index) => `$${index + 1}`).join(',')
+  const { texto, abreviado } = abbreviateSql(
+    `select c.id from customer c where c.id in (${values})`,
+  )
+  assert.equal(texto, 'select c.id from customer c where c.id in (6500 valores)')
+  assert.equal(abreviado, true)
+})

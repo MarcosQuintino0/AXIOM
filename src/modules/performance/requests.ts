@@ -1,9 +1,13 @@
+import { randomUUID } from 'node:crypto'
+
 /** File with the requests used for equivalence and diagnosis. */
 export interface ProbeRequest {
   metodo: string
   caminho: string
   usuario?: string
   corpo?: unknown
+  /** Extra headers. `{{unico}}` becomes a new identifier in each call. */
+  cabecalhos?: Record<string, string>
 }
 
 export interface ProbeLogin {
@@ -36,6 +40,18 @@ function loginOf(name: string, value: unknown, problems: string[]): ProbeLogin {
   }
 }
 
+/** Credentials come from `usuarios`, never from a header written in the file. */
+const RESERVED = /^(authorization|proxy-authorization|cookie|host|content-length)$/i
+
+function headersOf(value: unknown, at: string, problems: string[]): Record<string, string> {
+  const entries = isData(value) ? Object.entries(value) : []
+  if (!isData(value) || !entries.every(([, item]) => typeof item === 'string'))
+    problems.push(`${at}.cabecalhos precisa ser um objeto de textos`)
+  const reserved = entries.find(([name]) => RESERVED.test(name))
+  if (reserved) problems.push(`${at}.cabecalhos não aceita ${reserved[0]}; use usuarios para login`)
+  return Object.fromEntries(entries.map(([name, item]) => [name, String(item)]))
+}
+
 function requestOf(value: unknown, index: number, users: Data, problems: string[]): ProbeRequest {
   const data = isData(value) ? value : {}
   const at = `requisicoes[${index}]`
@@ -49,6 +65,9 @@ function requestOf(value: unknown, index: number, users: Data, problems: string[
     caminho: String(data.caminho),
     ...(usuario ? { usuario } : {}),
     ...(data.corpo === undefined ? {} : { corpo: data.corpo }),
+    ...(data.cabecalhos === undefined
+      ? {}
+      : { cabecalhos: headersOf(data.cabecalhos, at, problems) }),
   }
 }
 
@@ -88,6 +107,16 @@ export function requireApiRequest(file: ProbeFile, api: string): void {
     throw new Error(
       `Nenhuma requisição do arquivo de --equivalencia casa com --api "${api}". Inclua uma chamada dessa API.`,
     )
+}
+
+/** Headers of one call, with a new identifier wherever `{{unico}}` was written. */
+export function callHeaders(item: ProbeRequest): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(item.cabecalhos ?? {}).map(([name, value]) => [
+      name,
+      value.replaceAll('{{unico}}', () => randomUUID()),
+    ]),
+  )
 }
 
 /** Replace ${NAME} in every text of the login body with the environment variable. */

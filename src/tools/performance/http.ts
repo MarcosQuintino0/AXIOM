@@ -9,13 +9,14 @@ export interface HttpRequest {
   url: string
   method?: string
   token?: string
+  headers?: Readonly<Record<string, string>>
   body?: unknown
   timeoutMs?: number
 }
 
 /** One request with a hard timeout. Network failures throw with the URL path only. */
 export async function request(input: HttpRequest): Promise<HttpResult> {
-  const headers: Record<string, string> = { accept: 'application/json' }
+  const headers: Record<string, string> = { accept: 'application/json', ...input.headers }
   if (input.token) headers.authorization = `Bearer ${input.token}`
   if (input.body !== undefined) headers['content-type'] = 'application/json'
   try {

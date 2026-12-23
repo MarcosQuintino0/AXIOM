@@ -12,6 +12,7 @@ import { checkEvidence } from './evidence.js'
 import { insideFile } from './files.js'
 import { parseFindings } from './findings.js'
 import { checkIntegrity, loadChange } from './integrity.js'
+import { type OtherComparison, uncitedComparisons } from './others.js'
 import { loadScreens, type Screens, screenSlots } from './screens.js'
 import { Problems, ReportError } from './shape.js'
 
@@ -36,6 +37,8 @@ export interface ReportModel {
   versoes: Record<string, string>
   achados: ReportFinding[]
   sem_recomendacao: AchadosFile['sem_recomendacao']
+  /** Measured comparisons that no finding cites. */
+  outras: OtherComparison[]
   limites: string[]
   /** Masked excerpt of each round log, by log path. */
   logs: ReadonlyMap<string, string>
@@ -51,6 +54,19 @@ async function readJson(file: string, where: string, problems: Problems): Promis
   }
 }
 
+async function readComparison(
+  file: string,
+  id: string,
+  problems: Problems,
+): Promise<Comparacao | null> {
+  const where = `comparacoes/${id}.json`
+  const value = await readJson(file, where, problems)
+  if (value === undefined) return null
+  const comparison = parseComparison(value, where, problems)
+  if (comparison.id !== id) problems.add(where, `o id dentro do arquivo não é "${id}"`)
+  return comparison
+}
+
 async function loadComparison(
   folder: string,
   achado: Achado,
@@ -63,12 +79,8 @@ async function loadComparison(
     problems.add(achado.id, `a comparação "${id}" não existe em comparacoes/`)
     return null
   }
-  const where = `comparacoes/${id}.json`
-  const value = await readJson(file, where, problems)
-  if (value === undefined) return null
-  const comparison = parseComparison(value, where, problems)
-  if (comparison.id !== id) problems.add(where, `o id dentro do arquivo não é "${id}"`)
-  if (comparison.api !== achado.api)
+  const comparison = await readComparison(file, id, problems)
+  if (comparison && comparison.api !== achado.api)
     problems.add(achado.id, `a comparação mede "${comparison.api}", não "${achado.api}"`)
   return comparison
 }
@@ -91,6 +103,22 @@ async function verifyComparisons(
     if (diff !== null) diffs.set(comparison.id, diff)
   }
   return diffs
+}
+
+/** A leftover that fails the check is listed without numbers, instead of blocking the report. */
+async function loadOthers(
+  loaded: LoadedPerformanceMission,
+  cited: ReadonlySet<string>,
+): Promise<OtherComparison[]> {
+  const others: OtherComparison[] = []
+  for (const id of await uncitedComparisons(loaded.dir, cited)) {
+    const problems = new Problems()
+    const file = await insideFile(loaded.dir, `comparacoes/${id}.json`)
+    const found = file && (await readComparison(file, id, problems))
+    if (found && !problems.list.length) await verifyComparisons(loaded, [found], problems)
+    others.push({ id, comparacao: found && !problems.list.length ? found : null })
+  }
+  return others
 }
 
 async function loadLogs(
@@ -160,6 +188,7 @@ async function assemble(
     logs: ReadonlyMap<string, string>
     diffs: ReadonlyMap<string, string>
     screens: ReadonlyMap<string, Screens>
+    others: OtherComparison[]
   },
 ): Promise<ReportModel> {
   const mask = masker(loaded)
@@ -190,6 +219,7 @@ async function assemble(
     ),
     achados,
     sem_recomendacao: mask(findings.sem_recomendacao),
+    outras: mask(files.others),
     limites: mask(findings.limites),
     logs: new Map([...files.logs].map(([file, excerpt]) => [file, mask(excerpt)])),
   }
@@ -217,7 +247,8 @@ export async function loadModel(
   const diffs = await verifyComparisons(loaded, comparisons.values(), problems)
   const logs = await loadLogs(loaded.dir, comparisons.values(), problems)
   const screens = await loadAllScreens(loaded.dir, findings, comparisons, problems)
-  checkClaims(findings, comparisons, screens, problems)
+  const others = await loadOthers(loaded, new Set(comparisons.keys()))
+  checkClaims(findings, { cited: comparisons, others }, screens, problems)
   if (problems.list.length) throw new ReportError(problems.list)
-  return assemble(loaded, findings, comparisons, { logs, diffs, screens })
+  return assemble(loaded, findings, comparisons, { logs, diffs, screens, others })
 }
