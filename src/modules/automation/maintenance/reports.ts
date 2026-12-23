@@ -15,11 +15,14 @@ export interface RequirementView {
   target: string
   field: string
   entity: string | null
-  expectedType: 'text' | 'number' | 'boolean' | 'null'
+  /** `entity` means the identity bound in each attempt, never a stored literal. */
+  expectedType: 'text' | 'number' | 'boolean' | 'null' | 'entity'
   times: number
   mandatory: boolean
   case: string
   protects: string | null
+  /** Present only when the author marked the proof as critical. */
+  critical?: true
 }
 
 export interface ProofView {
@@ -44,6 +47,27 @@ export interface ProofChange {
   /** Current requirement that carries the proof, when it was found under another ID or case. */
   carriedBy?: string
   approval?: { reviewer: string; reason: string }
+  /** Present when the baseline proof was critical: an unapproved break blocks, even if optional. */
+  critical?: true
+}
+
+/** Counts that the local map shows about the comparison inventory. */
+export interface ComparisonSummary {
+  comparisons: number
+  /** Distinct comparisons that no current requirement declares. */
+  withoutRequirement: number
+  /** Distinct comparisons that the current run confirms fewer times than the baseline. */
+  reduced: number | null
+  coverage: 'complete' | 'partial' | 'not-executed'
+}
+
+/** Counts that the local map shows about the work sheets for agents. */
+export interface TaskSummary {
+  items: number
+  /** UTF-8 bytes of the smallest and the largest sheet; null when the queue is empty. */
+  bytes: { smallest: number; largest: number } | null
+  itemsWithOmissions: number
+  redundancyCandidates: number
 }
 
 /** Round 1: proofs per requirement and their comparison with the baseline. */

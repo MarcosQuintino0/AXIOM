@@ -69,7 +69,7 @@ function identify({ current }: MaintenanceContext): ProofReport['evidence'] {
 function statusOf(report: Omit<ProofReport, 'status'>): ProofReport['status'] {
   const changes = report.comparison?.changes ?? []
   const broken = changes.filter(({ state }) => BLOCKING.includes(state))
-  if (broken.some(({ mandatory }) => mandatory)) return 'blocked'
+  if (broken.some(({ mandatory, critical }) => mandatory || critical)) return 'blocked'
   const doubt =
     broken.length > 0 ||
     changes.some(({ state }) => state === 'review') ||
@@ -86,7 +86,8 @@ function findingKey({ code, requirement, rule, file, message }: MaintenanceFindi
 
 /**
  * Report which proofs the current run gives and what was lost since the baseline. A green run
- * with fewer comparisons is blocked, and no status grants acceptance.
+ * with fewer comparisons, or with a swapped critical expectation, is blocked, and no status grants
+ * acceptance.
  */
 export function reportProofs(context: MaintenanceContext): ProofReport {
   const proofs = [...context.requirements.requirements]

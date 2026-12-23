@@ -8,6 +8,12 @@ arquivos: não usa rede, não executa nem importa a suíte e não altera nada.
 qa automation maintenance impact qa/manutencao.json
 ```
 
+## Fichas por item
+
+Para tratar um item sem ler o relatório inteiro, use
+`qa automation maintenance tasks`. Veja as
+[fichas de manutenção e candidatos a redundância](automacao-fichas.md).
+
 ## Pedido
 
 ```json
@@ -69,14 +75,14 @@ domínio das regras. Regras deduzidas dos casos nunca estreitam a ampliação.
 Há um item por operação afetada. Sem operação conhecida, o item é a regra, o
 arquivo ou o endpoint.
 
-| Campo | Conteúdo |
-| --- | --- |
-| `risk` | Maior entre o risco da operação e o da mudança (quebra de contrato é `high`) |
-| `certainty` | `confirmed` ou `ambiguous` |
-| `changes` | O que mudou, sem valores esperados, observados ou de enumeração |
-| `rules`, `requirements`, `cases` | O que precisa ser revisto |
-| `files`, `context` | Arquivos envolvidos e o conjunto mínimo para abrir |
-| `exceptions`, `questions` | Exceções e dúvidas, incluindo as do arquivo de risco |
+| Campo                            | Conteúdo                                                                     |
+| -------------------------------- | ---------------------------------------------------------------------------- |
+| `risk`                           | Maior entre o risco da operação e o da mudança (quebra de contrato é `high`) |
+| `certainty`                      | `confirmed` ou `ambiguous`                                                   |
+| `changes`                        | O que mudou, sem valores esperados, observados ou de enumeração              |
+| `rules`, `requirements`, `cases` | O que precisa ser revisto                                                    |
+| `files`, `context`               | Arquivos envolvidos e o conjunto mínimo para abrir                           |
+| `exceptions`, `questions`        | Exceções e dúvidas, incluindo as do arquivo de risco                         |
 
 `context` lista caminhos utilizáveis, sem fragmento nem repetição, e omite a
 fonte de regra ausente da suíte. `rules[].source` traz o caminho declarado, sem
@@ -114,11 +120,11 @@ autoriza pular testes.
 Cada requisito com `protects` é avaliado em cada execução de `history`, da mais
 antiga para a mais nova. Quando informado, `current` sempre entra por último, uma só vez, mesmo que falte na lista. A CLI recusa misturar organizações, produtos, ambientes, projetos, perfis ou projetos nativos. Uma execução atual de outra revisão ou entrega fica em dúvida e não apaga uma perda já registrada.
 
-| Alerta | Situação | Efeito |
-| --- | --- | --- |
-| `lost-proof` | Já foi comprovado e agora não há comparação ou execução | Bloqueia |
-| `in-doubt` | Já foi comprovado e agora é duvidoso ou falhou | Revisão |
-| `never-proven` | Nenhuma execução comprovou | Revisão |
+| Alerta         | Situação                                                | Efeito   |
+| -------------- | ------------------------------------------------------- | -------- |
+| `lost-proof`   | Já foi comprovado e agora não há comparação ou execução | Bloqueia |
+| `in-doubt`     | Já foi comprovado e agora é duvidoso ou falhou          | Revisão  |
+| `never-proven` | Nenhuma execução comprovou                              | Revisão  |
 
 Retirar, alterar ou enfraquecer a proteção de uma regressão da linha de base também bloqueia. A liberação exige a aprovação correspondente (`removed`, `changed` ou `weakened`) por revisor diferente dos autores. Renomear o requisito preservando a mesma proteção é permitido.
 

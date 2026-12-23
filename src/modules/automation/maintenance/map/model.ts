@@ -1,9 +1,10 @@
 import type { PhaseReading } from '../../api/capture/runner/api-capture-model.js'
-import type { discoverApi } from '../../api/discovery.js'
 import type { Attempt } from '../../diagnostics/types.js'
+import type { Risk } from '../../risk/families.js'
 import type { ResolvedCase } from '../../rules/model.js'
 import type { MaintenanceFinding, ProofState, Step } from '../model.js'
 import type {
+  ComparisonSummary,
   EfficacyReport,
   ImpactReport,
   MaintenanceItem,
@@ -11,13 +12,15 @@ import type {
   ProofReport,
   ProtectedHistory,
   RequirementView,
+  TaskSummary,
   TransitionView,
   TrialView,
 } from '../reports.js'
+import type { Classification, RiskCounts } from '../risks/model.js'
+import type { Discovered, Discovery } from '../risks/union.js'
 
-export type Discovery = Awaited<ReturnType<typeof discoverApi>>
-type DiscoveredOperation = Discovery['operations'][number]
-type Criterion = DiscoveredOperation['criteria'][number]
+export type { Discovery }
+type Criterion = Discovered['criteria'][number]
 
 /** Outputs that the map composes. It never recomputes what they decided. */
 export interface MapParts {
@@ -25,6 +28,45 @@ export interface MapParts {
   proofs: ProofReport
   efficacy: EfficacyReport
   impact: ImpactReport
+  /** Absent means "not informed", never zero. */
+  comparisons?: ComparisonSummary
+  tasks?: TaskSummary
+}
+
+export interface CaseLinks {
+  linked: number
+  /** Cases of the operation's rules that no requirement of this operation names. */
+  withoutRequirement: string[]
+  /** Requirement IDs whose case the static inventory did not find. */
+  missingFromInventory: string[]
+}
+
+export type GapKind =
+  | 'failing'
+  | 'doubtful'
+  | 'missing-proof'
+  | 'missing-case'
+  | 'no-rule'
+  | 'no-requirement'
+  | 'family-gap'
+  | 'no-plan'
+
+export interface GapItem {
+  anchor: string
+  operation: string
+  level: Risk | null
+  /** Where the level came from: the risk file, the proposal or neither. */
+  basis: 'declared' | 'proposed' | 'pending'
+  kind: GapKind
+  detail: string
+  next: string
+}
+
+/** Short status of the other rounds. Null means that the summary was not informed. */
+interface Rounds {
+  comparisons: ComparisonSummary | null
+  risks: RiskCounts
+  tasks: TaskSummary | null
 }
 
 export type MapStatus = 'blocked' | 'review' | 'complete'
@@ -120,6 +162,8 @@ export interface OperationNode {
   families: FamilyCell[]
   queue: number[]
   pendencies: Pendency[]
+  classification: Classification
+  links: CaseLinks
 }
 
 export interface MapSummary {
@@ -133,6 +177,9 @@ export interface MapSummary {
   proofs: Record<ProofState, number>
   familyGaps: number
   queue: number
+  notAssessedCells: number
+  operationsWithoutPlan: number
+  requirementsWithoutCase: number
 }
 
 export interface ApiMap {
@@ -157,6 +204,8 @@ export interface ApiMap {
   efficacy: Pick<EfficacyReport, 'status' | 'rules' | 'transitions' | 'trials'>
   findings: MaintenanceFinding[]
   limitations: string[]
+  gaps: GapItem[]
+  rounds: Rounds
 }
 
 interface Changes {

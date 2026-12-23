@@ -22,27 +22,83 @@ como em `automation api discover`.
 
 O pedido é o mesmo das outras operações de manutenção. Para o mapa, importam:
 
-| Campo | Efeito quando presente | Sem ele |
-| --- | --- | --- |
-| `rules`, `requirements` | Regras, casos e provas exigidas | Obrigatórios |
-| `operations` | Risco e famílias de teste | Famílias marcadas como não avaliadas |
-| `inventory` | Operações encontradas nas fontes, inclusive sem regra | Só aparecem as citadas no pedido |
-| `catalog` | Dados oficiais do mapa de produto | Aprovação e revisão não informadas |
-| `evidence`, `current` | Execução avaliada | Nada conta como provado |
-| `baseline`, `history`, `trials`, `contract`, `changedFiles` | Comparação, histórico, eficácia e fila | Seções vazias, com a explicação |
+| Campo                                                       | Efeito quando presente                                | Sem ele                              |
+| ----------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------ |
+| `rules`, `requirements`                                     | Regras, casos e provas exigidas                       | Obrigatórios                         |
+| `operations`                                                | Risco e famílias de teste                             | Famílias marcadas como não avaliadas |
+| `inventory`                                                 | Operações encontradas nas fontes, inclusive sem regra | Só aparecem as citadas no pedido     |
+| `catalog`                                                   | Dados oficiais do mapa de produto                     | Aprovação e revisão não informadas   |
+| `evidence`, `current`                                       | Execução avaliada                                     | Nada conta como provado              |
+| `baseline`, `history`, `trials`, `contract`, `changedFiles` | Comparação, histórico, eficácia e fila                | Seções vazias, com a explicação      |
+
+## Como a situação do mapa é decidida
+
+| Situação     | Quando                                                              |
+| ------------ | ------------------------------------------------------------------- |
+| **blocked**  | Provas, impacto ou eficácia bloqueados, ou há um achado bloqueante. |
+| **review**   | Não há bloqueio e existe ao menos uma pendência da lista abaixo.    |
+| **complete** | Não há bloqueio nem pendência nas entradas informadas.              |
+
+Qualquer uma destas pendências leva a `review`:
+
+- relatório de provas, impacto ou eficácia em revisão, ou um achado;
+- qualquer item na fila de lacunas (`gaps`). A lacuna não vira bloqueio;
+- resumo das comparações ausente ("não informado", nunca zero), cobertura
+  diferente de `complete`, `reduced` maior que zero ou `withoutRequirement`
+  maior que zero. `reduced: null` significa que não há referência e, sozinho,
+  não é pendência.
+
+`complete` não é aceite. A situação só descreve as entradas informadas, e o campo
+`acceptance` continua sem conceder aprovação.
+
+Exemplo: o inventário encontra `GET /reservas`, que não está no arquivo de
+risco. O pedido informa as duas entradas:
+
+```json
+{
+  "schema": 1,
+  "project": "suite",
+  "rules": "docs/regras.json",
+  "requirements": "docs/requisitos.json",
+  "inventory": "qa/fontes.json",
+  "operations": "qa/operacoes.json",
+  "under": { "delivery": "v1", "testRevision": "suite-1" },
+  "evidence": [{ "id": "atual", "plan": "qa/plano.json", "report": "qa/relatorio.json" }],
+  "current": "atual"
+}
+```
+
+O mapa fica em `review`, com as lacunas `no-rule`, `no-requirement` e `no-plan`.
+Esta entrada em `operations` de `qa/operacoes.json` fecha a lacuna `no-plan`:
+
+```json
+{
+  "id": "listar",
+  "method": "GET",
+  "risk": "low",
+  "traits": [],
+  "rules": []
+}
+```
+
+O `id` precisa estar ligado a `GET /reservas` na lista `operations` do arquivo de
+requisitos, por exemplo
+`{ "id": "listar", "endpoint": "GET /reservas", "clients": [] }`. As outras duas
+lacunas continuam abertas até haver regra e requisito de prova revisados. O plano também
+abre `family-gap`: a família Contrato é obrigatória mesmo em risco baixo.
 
 ## O que cada fato significa
 
 Os fatos aparecem separados em cada requisito. Um teste verde não vale como regra
 aprovada.
 
-| Fato | De onde vem |
-| --- | --- |
+| Fato               | De onde vem                                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------------------------- |
 | Aprovação da regra | Autoridade do critério oficial com o mesmo código e a mesma revisão da regra. Sem ele, "não informada". |
-| Revisão do teste | "Revisado no mapa" quando esse critério tem vínculo creditado. |
-| Execução | Resultado e fases de cada tentativa, com run, repetição e nova tentativa. |
-| Prova do requisito | A comparação exigida foi confirmada em todas as tentativas planejadas. |
-| Eficácia | O ensaio mostrou que a prova acusa o defeito fornecido. |
+| Revisão do teste   | "Revisado no mapa" quando esse critério tem vínculo creditado.                                          |
+| Execução           | Resultado e fases de cada tentativa, com run, repetição e nova tentativa.                               |
+| Prova do requisito | A comparação exigida foi confirmada em todas as tentativas planejadas.                                  |
+| Eficácia           | O ensaio mostrou que a prova acusa o defeito fornecido.                                                 |
 
 A seção "Cobertura oficial do mapa de produto" copia o que o mapa de produto
 informou. O mapa da API não a recalcula nem a mistura com as próprias contagens.
@@ -66,8 +122,132 @@ declarada ficam em "Fora de operação".
 A página funciona sem internet e sem JavaScript. Cada situação tem símbolo e
 texto, além da cor.
 
+## Proposta de risco
+
+```text
+qa automation maintenance risks PEDIDO.json [alias=diretorio ...]
+```
+
+O comando usa o mesmo pedido do mapa e classifica todas as operações da união
+entre inventário, requisitos e arquivo de risco. Ele não grava nada: o arquivo de
+risco permanece como está e toda linha traz `approval: "not-granted"`.
+
+Exemplo de arquivo de risco:
+
+```json
+{
+  "schema": 1,
+  "operations": [
+    {
+      "id": "cancelar",
+      "method": "POST",
+      "risk": "low",
+      "traits": ["writes", "concurrent"],
+      "rules": []
+    }
+  ]
+}
+```
+
+Trecho da saída (abreviado):
+
+```json
+{
+  "schema": 1,
+  "kind": "automation-risks",
+  "status": "review",
+  "counts": {
+    "operations": 1,
+    "levels": { "high": 1, "medium": 0, "low": 0, "pending": 0 },
+    "statuses": { "declared": 0, "proposal": 0, "divergent": 1, "pending": 0 }
+  },
+  "rows": [
+    {
+      "endpoint": "POST /reservas/{id}/cancelar",
+      "ids": ["cancelar"],
+      "proposed": "high",
+      "declared": "low",
+      "status": "divergent",
+      "signals": [
+        {
+          "code": "trait-high",
+          "level": "high",
+          "justification": "Traços declarados: aceita ações concorrentes."
+        }
+      ],
+      "questions": ["A proposta é alto e o declarado é baixo. O declarado continua válido?"],
+      "approval": "not-granted"
+    }
+  ],
+  "limitations": [
+    "A proposta usa só sinais declarados ou estruturais. Ela não concede aceite nem altera o arquivo de risco."
+  ]
+}
+```
+
+A proposta é o maior nível entre os sinais. Sem sinal com nível, ela fica `null`.
+
+| Código                                                      | Sinal                                                                 | Nível                |
+| ----------------------------------------------------------- | --------------------------------------------------------------------- | -------------------- |
+| `method-delete`                                             | Método DELETE                                                         | alto                 |
+| `method-write`                                              | POST, PUT ou PATCH                                                    | médio                |
+| `method-read`                                               | GET ou HEAD, inferido somente pelo método                             | baixo                |
+| `path-item-action`                                          | Escrita em um sub-recurso de um item                                  | médio                |
+| `path-word`                                                 | Palavra sensível no caminho, como "cancelar"                          | nenhum (sinal fraco) |
+| `response-accepted`, `response-denied`, `response-conflict` | Contrato declara 202, 403 ou 409                                      | médio                |
+| `numeric-input`                                             | Contrato recebe número em uma escrita                                 | médio                |
+| `criterion-high`, `criterion-medium`, `criterion-low`       | Risco de um critério do mapa de produto                               | o do critério        |
+| `trait-high`                                                | Exclui, calcula, arredonda, vários donos, perfis ou concorrência      | alto                 |
+| `trait-medium`                                              | Grava, tem estados, assíncrona, repetível, datas ou falha recuperável | médio                |
+| `required-effect`                                           | Efeito obrigatório no risco                                           | médio                |
+| `protected-requirement`, `critical-requirement`             | Requisito com `protects` ou `critical`                                | alto                 |
+| `linked-rule`                                               | Regra ligada                                                          | médio                |
+| `dependents`, `many-dependents`                             | Uma ou duas operações dependem desta; três ou mais                    | médio; alto          |
+
+Uma palavra do caminho não eleva o nível. Ela gera uma pergunta. Se o único outro
+apoio fosse a leitura, a operação fica pendente em vez de baixa.
+
+Situação de cada linha:
+
+- **`declared`**: há risco declarado e a proposta não é maior.
+- **`proposal`**: não há risco declarado, só proposta.
+- **`divergent`**: a proposta é maior que o declarado. O declarado continua
+  valendo até alguém decidir.
+- **`pending`**: não há declarado nem proposta. Há uma pergunta explícita.
+
+As linhas saem na ordem alto, pendente, médio e baixo (pelo maior entre declarado
+e proposto) e depois por caminho. O relatório só fica `complete` quando há
+inventário sem fonte indisponível, nenhum requisito aponta para operação não
+declarada e todas as linhas são `declared`. Sem inventário, o escopo está
+incompleto.
+
+## Lacunas, contagens e rodadas no mapa
+
+O mapa usa a mesma classificação. Um risco proposto aparece com a palavra
+"proposto" e um risco sem base aparece como "a definir". O campo `risk` do JSON
+continua sendo só o declarado; os campos novos são `classification`, `links`,
+`gaps` e `rounds`.
+
+Contagens novas: células não avaliadas, operações sem plano de risco e requisitos
+cujo caso não está no inventário. Cada operação mostra os casos ligados, os casos
+sem requisito nela e os requisitos com caso ausente.
+
+A seção "Lacunas por prioridade" agrupa por operação, com o próximo passo. A ordem
+usa o risco declarado ou, na falta dele, o proposto (o texto diz qual); pendentes
+vêm depois do alto. Dentro do mesmo nível, a ordem dos tipos é: falha, dúvida,
+prova ausente, caso ausente, sem regra, sem requisito, família obrigatória sem
+prova e sem plano. Células não avaliadas só existem em operação sem plano e
+aparecem na lacuna "sem plano". As dez primeiras operações ficam abertas; as
+demais, recolhidas.
+
+"Situação das rodadas" resume as provas críticas com mudança sem aprovação, as
+comparações executadas, o risco e as fichas para agentes. Um resumo ausente aparece como "não informado", nunca como zero.
+Redução desconhecida aparece como "sem referência".
+
 ## Limites
 
+- A proposta de risco não mede impacto de negócio. Ela usa apenas método, caminho,
+  contrato e declarações, e precisa de decisão humana.
 - Operações são unidas por método e caminho. O nome do parâmetro de caminho não
   importa; prefixos ou caminhos diferentes permanecem separados.
 - A ligação entre regra e critério oficial depende de o critério usar o código e

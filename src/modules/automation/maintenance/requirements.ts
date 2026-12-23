@@ -80,13 +80,30 @@ function flag(value: unknown, where: string) {
 }
 
 const REQUIRED =
-  'id rule revision operation family kind condition step stage target field expected case'.split(
-    ' ',
+  'id rule revision operation family kind condition step stage target field case'.split(' ')
+
+/** Read either a literal `expected` or `expectedFrom`, which names no value at all. */
+function expectation(data: Record<string, unknown>, where: string) {
+  check(
+    (data.expected === undefined) !== (data.expectedFrom === undefined),
+    where + ' requires exactly one of expected or expectedFrom',
   )
+  if (data.expectedFrom === undefined)
+    return { expected: expectedValue(data.expected, where + '.expected') }
+  return {
+    expected: null,
+    expectedFrom: oneOf(data.expectedFrom, where + '.expectedFrom', ['entity'] as const),
+  }
+}
 
 function requirement(value: unknown, where: string): Requirement {
-  const optional = ['entity', 'times', 'mandatory', 'criterion', 'protects']
-  const data = fields(value, where, REQUIRED, optional)
+  const optional = 'expected expectedFrom entity times mandatory criterion protects critical'
+  const data = fields(value, where, REQUIRED, optional.split(' '))
+  check(
+    data.expectedFrom === undefined || data.entity !== undefined,
+    where + '.expectedFrom requires entity',
+  )
+  const critical = flag(data.critical ?? false, where + '.critical')
   const line = (name: string, max: number) => text(data[name], where + '.' + name, max)
   const rule = line('rule', 80)
   return {
@@ -100,12 +117,13 @@ function requirement(value: unknown, where: string): Requirement {
     step: oneOf(data.step, where + '.step', STEPS),
     subject: subject(data, where),
     ...(data.entity !== undefined && { entity: line('entity', 500) }),
-    expected: expectedValue(data.expected, where + '.expected'),
+    ...expectation(data, where),
     times: count(data.times, where + '.times'),
     mandatory: flag(data.mandatory, where + '.mandatory'),
     case: caseId(data.case, where + '.case'),
     criterion: data.criterion === undefined ? rule : line('criterion', 500),
     ...(data.protects !== undefined && { protects: line('protects', 120) }),
+    ...(critical && { critical }),
   }
 }
 
@@ -168,13 +186,16 @@ export function parseRequirements(value: unknown): RequirementSet {
 }
 
 function approval(value: unknown, where: string): ProofApproval {
-  const data = fields(value, where, ['requirement', 'kind', 'reviewer', 'reason', 'revision'])
+  const names = ['requirement', 'kind', 'reviewer', 'reason', 'revision']
+  const data = fields(value, where, names, ['expected', 'expectedFrom'])
+  const informed = data.expected !== undefined || data.expectedFrom !== undefined
   return {
     requirement: text(data.requirement, where + '.requirement', 120),
     kind: oneOf(data.kind, where + '.kind', APPROVED_CHANGES),
     reviewer: text(data.reviewer, where + '.reviewer', 120),
     reason: text(data.reason, where + '.reason', 500),
     revision: text(data.revision, where + '.revision', 80),
+    ...(informed && { expectation: expectation(data, where) }),
   }
 }
 

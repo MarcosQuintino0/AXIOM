@@ -1,6 +1,7 @@
 import type { Phase, Reading } from '../api/capture/runner/api-capture-model.js'
 import { attemptKey, subjectKey } from '../diagnostics/identity.js'
 import type { Attempt } from '../diagnostics/types.js'
+import { comparesExpectation } from './expectation.js'
 import type {
   AttemptEvidence,
   AttemptProof,
@@ -51,17 +52,36 @@ function confirmsEntity({ entity }: Requirement, reading: Reading) {
   return entity === undefined || reading.entity?.alias === entity
 }
 
-/** Readings that compare the required subject, entity and literal, whatever their outcome. */
+/** Readings that compare the required subject, entity and expectation, whatever their outcome. */
 export function readingsFor(requirement: Requirement, readings: Reading[]) {
   return sameSubject(requirement, readings).filter(
     (reading) =>
       reading.criterion === requirement.criterion &&
       confirmsEntity(requirement, reading) &&
-      reading.expected === requirement.expected,
+      comparesExpectation(requirement, reading),
   )
 }
 
+/**
+ * Why the identities of one attempt cannot back a dynamic requirement: its alias holds two of
+ * them, or a reading that is not a recorded mismatch observed another one. A literal requirement
+ * has no such doubt.
+ */
+export function identityDoubt({ entity, expectedFrom }: Requirement, readings: Reading[]) {
+  if (!expectedFrom) return undefined
+  const claimed = readings.filter((reading) => reading.entity?.alias === entity)
+  if (new Set(claimed.map((reading) => reading.entity?.expected)).size > 1)
+    return 'entity-inconsistent'
+  const unconfirmed = claimed.some(
+    (reading) =>
+      reading.outcome !== 'entity-mismatch' && reading.entity?.actual !== reading.entity?.expected,
+  )
+  return unconfirmed ? 'entity-unproven' : undefined
+}
+
 function assessReadings(requirement: Requirement, evidence: AttemptEvidence): Verdict {
+  const doubt = identityDoubt(requirement, evidence.readings)
+  if (doubt) return verdict('doubtful', doubt)
   const comparable = readingsFor(requirement, evidence.readings)
   if (comparable.some(({ outcome }) => outcome === 'entity-mismatch'))
     return verdict('doubtful', 'entity-mismatch')

@@ -29,6 +29,8 @@ export interface Requirement {
   /** Alias of the entity whose identity the capture must confirm. */
   entity?: string
   expected: Scalar
+  /** The expected value is the identity bound to `entity` in each attempt; `expected` is null. */
+  expectedFrom?: 'entity'
   /** Minimum number of confirmed comparisons in every attempt. */
   times: number
   mandatory: boolean
@@ -37,6 +39,8 @@ export interface Requirement {
   criterion: string
   /** Regression that this proof guards, as the team names it. */
   protects?: string
+  /** Opt-in: any change of this proof needs a decision that restates the new expected value. */
+  critical?: true
 }
 
 /** Ordered states that one entity must be observed in, inside a single attempt of one case. */
@@ -124,6 +128,8 @@ export interface ProofApproval {
   reason: string
   /** Rule revision that supports the change. */
   revision: string
+  /** New expectation derived by the reviewer from the rule. Never shown in a report. */
+  expectation?: Pick<Requirement, 'expected' | 'expectedFrom'>
 }
 
 export interface Trial {

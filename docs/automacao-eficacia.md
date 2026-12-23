@@ -89,6 +89,105 @@ Uma prova `not-detected` ou `false-positive` anula outra `demonstrated` do
 mesmo requisito. O `status` só é `complete` com todas as regras demonstradas
 e sem achados.
 
+## ID criado no teste e posição na lista
+
+Um ID gerado pelo sistema muda a cada tentativa e não pode ficar escrito no
+requisito. Para provar que o item criado aparece na posição certa de uma lista,
+troque `expected` por `"expectedFrom": "entity"`. O valor esperado passa a ser o
+ID que a própria tentativa fixou para o apelido `entity`.
+
+```json
+{
+  "id": "RES-02-PRIMEIRA",
+  "rule": "RES-02",
+  "revision": "1",
+  "operation": "listar",
+  "family": "persistence",
+  "kind": "effect",
+  "condition": "lista filtrada pela massa do teste",
+  "step": "readback",
+  "stage": "persistence",
+  "target": "reservas[0]",
+  "field": "id",
+  "entity": "reserva-nova",
+  "expectedFrom": "entity",
+  "case": "reservas.ordem"
+}
+```
+
+Cada requisito tem exatamente um dos dois: `expected` ou `expectedFrom`. A
+posição faz parte do alvo (`reservas[0]`), e o campo comparado é o `id`.
+
+No teste, fixe o ID com `bindEntity` a partir da resposta de criação. A
+identidade em `entity` precisa de um campo diferente do comparado e vem de uma
+leitura própria do item criado. Aqui o detalhe o chama de `codigo`, e a lista
+de `id`. Os clientes são abstrações da suíte.
+
+```ts
+import { test } from '../../tools/core/api-capture.ts'
+import { reservas } from '../../src/clientes/reservas.ts'
+
+test('A reserva mais nova abre a lista [reservas.ordem]', async ({ request, capture }) => {
+  const criada = await capture.phase('preparation', () => reservas.criar(request))
+  capture.bindEntity('reserva-nova', criada.codigo)
+  try {
+    const detalhe = await capture.phase('readback', () => reservas.ler(request, criada.codigo))
+    const lista = await capture.phase('readback', () => reservas.listar(request, criada.lote))
+    capture.equal({
+      criterion: 'RES-02',
+      subject: { stage: 'persistence', target: 'reservas[0]', field: 'id' },
+      actual: lista[0]?.id,
+      expected: criada.codigo,
+      entity: { alias: 'reserva-nova', field: 'codigo', actual: detalhe.codigo },
+    })
+  } finally {
+    await capture.phase('cleanup', () => reservas.remover(request, criada.codigo))
+  }
+})
+```
+
+Os dois argumentos `expected` e `bindEntity` recebem o mesmo ID. O texto `"7"` e
+o número `7` são diferentes. O pedido de `efficacy` não muda:
+
+```json
+{
+  "trials": [
+    {
+      "requirement": "RES-02-PRIMEIRA",
+      "correct": "correta",
+      "defective": "defeito",
+      "control": "controle"
+    }
+  ]
+}
+```
+
+As três execuções criam IDs diferentes. A comparação entre correta e
+defeituosa considera, em cada tentativa, se o valor lido é o ID fixado nela.
+
+| Situação                                           | Resultado                          |
+| -------------------------------------------------- | ---------------------------------- |
+| Outro item na posição ou lista vazia               | `failed` (`comparison-failed`)     |
+| Comparação em outra posição                        | `missing` (`comparison-not-found`) |
+| `expected` fixo no teste ou outro ID               | `doubtful` (`expectation-differs`) |
+| Comparação sem `entity` ou com outro apelido       | `doubtful` (`entity-unproven`)     |
+| Identidade lida diferente da fixada                | `doubtful` (`entity-mismatch`)     |
+| Mesmo apelido com dois IDs na tentativa            | `doubtful` (`entity-inconsistent`) |
+| Requisito literal e dinâmico na mesma comparação   | O arquivo de requisitos é recusado |
+| `expectedFrom` sem `entity` ou junto de `expected` | O arquivo de requisitos é recusado |
+
+`comparison-not-found`, `expectation-differs` e a falta de `entity` são
+apontados quando o teste passou. Se ele falhou fora da comparação do requisito,
+o motivo é `stopped-elsewhere`. A recusa de literal e dinâmico juntos vale quando
+os apelidos coincidem ou o literal omite `entity`.
+
+Limites desta prova:
+
+- A captura prova que `expected` é igual à identidade fixada na tentativa. Ela
+  não prova que o ID foi criado ali. Fixe o ID com a resposta da criação.
+- A posição só tem significado em uma lista filtrada pela massa do teste ou
+  preparada com ordem conhecida. Outros dados na mesma lista mudam o resultado.
+
 ## Transições
 
 Uma transição declara os estados em ordem que uma entidade deve assumir. Ela

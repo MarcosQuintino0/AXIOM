@@ -1,4 +1,5 @@
 import { subjectKey } from '../../diagnostics/identity.js'
+import { expectationKey } from '../expectation.js'
 import type { Requirement, RequirementProof } from '../model.js'
 import { compareText } from '../view.js'
 
@@ -23,6 +24,8 @@ export interface Claim {
   taken: Slot[]
   /** Whether any current requirement has the same identity, even if already claimed. */
   matched: boolean
+  /** Current requirement that rewrote this critical proof, reserved for this claim alone. */
+  rewrite?: Slot
 }
 
 /** Where a proof is due: its identity without the expected value and the entity. */
@@ -31,13 +34,117 @@ export function placeKey({ rule, operation, condition, step, subject }: Requirem
 }
 
 /** What a proof compares. Case, requirement ID and file are deliberately left out. */
-function identityKey(item: Requirement) {
-  return JSON.stringify([placeKey(item), item.entity ?? null, item.expected])
+export function identityKey(item: Requirement) {
+  return JSON.stringify([placeKey(item), item.entity ?? null, expectationKey(item)])
+}
+
+/** The mark of a baseline requirement that a current carrier of its proof no longer has. */
+export function removedMark(before: Requirement, after: Requirement) {
+  if (before.critical && !after.critical) return 'criticality-removed'
+  if (before.protects !== undefined && after.protects !== before.protects)
+    return 'protection-removed'
+  return undefined
+}
+
+/**
+ * The current requirement that kept the ID and place of a critical one but compares something
+ * else. Another requirement holding the old value does not hide this rewrite.
+ */
+function rewritten(before: Requirement, current: Requirement[]) {
+  if (!before.critical) return undefined
+  return current.find(
+    (after) =>
+      after.id === before.id &&
+      placeKey(after) === placeKey(before) &&
+      identityKey(after) !== identityKey(before),
+  )
 }
 
 /** Order requirements by rule and ID, whatever their order in the file. */
 export function byLabel(left: Requirement, right: Requirement) {
   return compareText(left.rule, right.rule) || compareText(left.id, right.id)
+}
+
+function mandatoryFirst(left: Requirement, right: Requirement) {
+  return Number(right.mandatory) - Number(left.mandatory) || byLabel(left, right)
+}
+
+function caseKey(item: Requirement) {
+  return JSON.stringify([item.case, identityKey(item)])
+}
+
+/** A current requirement of the same case and place that the baseline did not already have. */
+function caseRewrite(before: Requirement, free: Requirement[], known: Set<string>) {
+  return free.find(
+    (after) =>
+      after.case === before.case &&
+      placeKey(after) === placeKey(before) &&
+      !known.has(caseKey(after)),
+  )
+}
+
+/**
+ * Baseline requirements whose proof stays in the same case. The demand of a current requirement
+ * counts only once, for its own ID first, so that an equal twin hides no rewrite.
+ */
+function keptInCase(baseline: Requirement[], current: Requirement[]) {
+  const left = new Map(current.map((item) => [item, item.times]))
+  const kept = new Set<Requirement>()
+  const keep = (before: Requirement, sameId: boolean) => {
+    let need = before.times
+    for (const [after, amount] of left) {
+      const taken = Math.min(need, amount)
+      if (!taken || caseKey(after) !== caseKey(before)) continue
+      if (sameId && after.id !== before.id) continue
+      left.set(after, amount - taken)
+      need -= taken
+      kept.add(before)
+    }
+  }
+  for (const before of baseline) keep(before, true)
+  for (const before of baseline) if (!kept.has(before)) keep(before, false)
+  return kept
+}
+
+/**
+ * The current requirement that rewrote each critical baseline one. Rewrites that kept the ID are
+ * reserved first, then those that kept only the case and place, so that a new ID or an exchange of
+ * cases hides no new expectation. One current requirement serves one baseline requirement,
+ * whatever the input order.
+ */
+export function rewrites(baseline: Requirement[], current: Requirement[]) {
+  const result = new Map<Requirement, Requirement>()
+  const candidates = [...current].sort(byLabel)
+  const free = new Set(candidates)
+  const reserve = (before: Requirement, after: Requirement | undefined) => {
+    if (!after) return
+    result.set(before, after)
+    free.delete(after)
+  }
+  const critical = baseline.filter((item) => item.critical).sort(mandatoryFirst)
+  for (const before of critical) reserve(before, rewritten(before, candidates))
+  const known = new Set(baseline.map(caseKey))
+  const others = baseline.filter((item) => !result.has(item)).sort(mandatoryFirst)
+  const kept = keptInCase(others, [...free])
+  for (const before of critical)
+    if (!result.has(before) && !kept.has(before))
+      reserve(before, caseRewrite(before, [...free], known))
+  return result
+}
+
+/** Take the slot of every rewrite out of the allocation, before any claim can consume it. */
+function reserveRewrites(claims: Claim[], slots: Slot[]) {
+  const carriers = rewrites(
+    claims.map(({ requirement }) => requirement),
+    slots.map(({ requirement }) => requirement),
+  )
+  for (const claim of claims) {
+    const carrier = carriers.get(claim.requirement)
+    const slot = slots.find(({ requirement }) => requirement === carrier)
+    if (!slot) continue
+    slot.used = true
+    claim.rewrite = slot
+  }
 }
 
 /** Comparisons confirmed in every attempt. */
@@ -95,6 +202,19 @@ const sameId: Accepts = (claim, slot) => slot.requirement.id === claim.requireme
 const asMandatory: Accepts = (claim, slot) =>
   !claim.requirement.mandatory || slot.requirement.mandatory
 
+const keepsMarks: Accepts = (claim, slot) => !removedMark(claim.requirement, slot.requirement)
+
+/** Marked claims first take the slots that keep their marks, so that an equal twin hides nothing. */
+function markedOffer(claims: Claim[], accepts: Accepts): Accepts {
+  const owned = new Set(
+    claims.filter((item) => item.requirement.mandatory).map((item) => item.requirement.id),
+  )
+  return (claim, slot) =>
+    accepts(claim, slot) &&
+    keepsMarks(claim, slot) &&
+    (claim.requirement.mandatory || !owned.has(slot.requirement.id))
+}
+
 function allocate(claims: Claim[], slots: Slot[]) {
   const preferred = (claim: Claim) =>
     [...slots].sort(
@@ -106,6 +226,11 @@ function allocate(claims: Claim[], slots: Slot[]) {
     for (const slot of preferred(claim))
       if (accepts(claim, slot) && asMandatory(claim, slot)) take(claim, slot)
   }
+  const marked = claims.filter(
+    ({ requirement }) => requirement.critical || requirement.protects !== undefined,
+  )
+  for (const accepts of [sameId, () => true])
+    for (const claim of marked) offer(claim, markedOffer(claims, accepts))
   for (const accepts of [sameId, () => true]) for (const claim of claims) offer(claim, accepts)
   // What is left of a mandatory demand can only be met by an optional requirement.
   for (const claim of claims) demote(claim, slots)
@@ -113,7 +238,10 @@ function allocate(claims: Claim[], slots: Slot[]) {
 
 function demote(claim: Claim, slots: Slot[]) {
   const missing = claim.need
-  for (const slot of slots) take(claim, slot)
+  const marksFirst = [...slots].sort(
+    (left, right) => Number(keepsMarks(claim, right)) - Number(keepsMarks(claim, left)),
+  )
+  for (const slot of marksFirst) take(claim, slot)
   claim.demoted = claim.need < missing
 }
 
@@ -139,10 +267,8 @@ function grouped<T extends { requirement: Requirement }>(items: T[]) {
  * for two baseline proofs. Claims come back with mandatory requirements first.
  */
 export function pairProofs(baseline: RequirementProof[], current: RequirementProof[]) {
-  const ordered = [...baseline].sort(
-    (left, right) =>
-      Number(right.requirement.mandatory) - Number(left.requirement.mandatory) ||
-      byLabel(left.requirement, right.requirement),
+  const ordered = [...baseline].sort((left, right) =>
+    mandatoryFirst(left.requirement, right.requirement),
   )
   const slots: Slot[] = [...current]
     .sort((left, right) => byLabel(left.requirement, right.requirement))
@@ -153,8 +279,9 @@ export function pairProofs(baseline: RequirementProof[], current: RequirementPro
       used: false,
     }))
   const claims = claimsOf(ordered)
-  const available = grouped(slots)
-  for (const [key, group] of grouped(claims)) {
+  reserveRewrites(claims, slots)
+  const available = grouped(slots.filter(({ used }) => !used))
+  for (const [key, group] of grouped(claims.filter(({ rewrite }) => !rewrite))) {
     const candidates = available.get(key)
     if (!candidates) continue
     for (const claim of group) claim.matched = true

@@ -1,8 +1,9 @@
 import type { MaintenanceFinding } from '../model.js'
 import type { ChangeState } from '../reports.js'
+import { comparisonConcerns } from './concerns.js'
 import { endpoint, esc, list, plural, section } from './html.js'
 import { label } from './labels.js'
-import type { ApiMap } from './model.js'
+import type { ApiMap, GapKind } from './model.js'
 import { nameOf, requirementsOf, tally } from './render-scope.js'
 
 const TOP = 3
@@ -118,6 +119,35 @@ function gaps({ operations, summary, families }: ApiMap): Panel {
   }
 }
 
+/** Gap kinds that no other panel shows. */
+const UNLISTED: GapKind[] = ['no-rule', 'no-plan', 'missing-case']
+
+function unlisted({ gaps }: ApiMap): Panel {
+  const found = gaps.filter(({ kind }) => UNLISTED.includes(kind))
+  const groups = [...Map.groupBy(found, ({ anchor }) => anchor)]
+  return {
+    tone: 'gap',
+    title: 'Lacunas de regra, plano e caso',
+    total: found.length,
+    items: groups.map(([anchor, items]) => {
+      const kinds = items.map(({ kind }) => label('gapKind', kind))
+      return `<a href="#${esc(anchor)}">${endpoint(items[0]?.operation ?? '')}</a> · ${esc(kinds.join(', '))}`
+    }),
+    more: '<a href="#lacunas">Ver as lacunas e o próximo passo</a>',
+  }
+}
+
+function comparisons({ rounds }: ApiMap): Panel {
+  const found = comparisonConcerns(rounds.comparisons)
+  return {
+    tone: 'doubt',
+    title: 'Comparações a conferir',
+    total: found.length,
+    items: found.map(esc),
+    more: '<a href="#rodadas">Ver a situação das rodadas</a>',
+  }
+}
+
 function maintenance({ queue }: ApiMap): Panel {
   return {
     tone: 'info',
@@ -142,14 +172,22 @@ function card({ tone, title, total, items, more }: Panel) {
 
 /** What asks for a decision, in order of urgency. Empty subjects are left out. */
 export function renderNow(map: ApiMap) {
-  const panels = [blockers, changes, unproven, unprotected, gaps, maintenance]
+  const panels = [blockers, changes, unproven, unprotected, gaps, unlisted, comparisons]
+    .concat(maintenance)
     .map((build) => build(map))
     .filter(({ total }) => total)
   return section(
     'agora',
     'O que fazer agora',
-    panels.length
-      ? `<div class="actions">${panels.map(card).join('')}</div>`
-      : '<p class="empty">Nenhum bloqueio, perda de prova, requisito em aberto ou lacuna na matriz. Consulte os achados antes de decidir.</p>',
+    panels.length ? `<div class="actions">${panels.map(card).join('')}</div>` : nothingListed(map),
   )
+}
+
+/** A map that is not complete may have its reason outside the cards, such as efficacy. */
+function nothingListed({ status }: ApiMap) {
+  const text =
+    status === 'complete'
+      ? 'Nenhum bloqueio, perda de prova, requisito em aberto ou lacuna na matriz. Consulte os achados antes de decidir.'
+      : 'Há pendências fora destes cartões. Consulte os achados, a fila, a comparação e a eficácia antes de decidir.'
+  return `<p class="empty">${text}</p>`
 }
