@@ -61,8 +61,8 @@ export function noiseSentence(comparison: Comparacao): string {
   const required = requiredGain(stability)
   const noise = `A versão original variou ${percent(stability.diferenca_percentual)} contra ela mesma`
   if (required > MIN_GAIN_PERCENT)
-    return `${noise}, então só aceitamos ganho a partir de ${percent(required)}; ${found}.`
-  return `${noise}. O ganho mínimo aceito é ${percent(required)}; ${found}.`
+    return `${noise}. Por isso, só vale um ganho a partir de ${percent(required)}; ${found}.`
+  return `${noise}; ${found}.`
 }
 
 const tally: [Status, string, string][] = [

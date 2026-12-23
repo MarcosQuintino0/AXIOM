@@ -1,5 +1,6 @@
 import type { Achado, AchadosFile, Comparacao, Rodada } from '../../../contracts/performance.js'
 import { gainPercent, median, queryCounts } from './numbers.js'
+import type { Screens } from './screens.js'
 import type { Problems } from './shape.js'
 
 interface Measured {
@@ -74,6 +75,18 @@ function collect(comparison: Comparacao, into: Measured): void {
   if (counts) collectChange(counts.before, counts.after, into)
 }
 
+/** Network times of the screens, and the gain between each before and after. */
+function collectScreens(screens: Screens, into: Measured): void {
+  for (const screen of Object.values(screens))
+    into.ms.push(screen.tela.mediana_ms, ...screen.tela.visitas.map((visit) => visit.tempo_ms))
+  const pairs = [
+    [screens.antes, screens.depois],
+    [screens.ambiente_antes, screens.ambiente_depois],
+  ]
+  for (const [before, after] of pairs)
+    if (before && after) collectChange(before.tela.mediana_ms, after.tela.mediana_ms, into)
+}
+
 /** `tolerance` keeps coarse figures such as "1 s" from matching 600 ms by rounding. */
 function matches(written: string, measured: readonly number[], tolerance = Infinity): boolean {
   const grouped = /^\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(written)
@@ -140,6 +153,11 @@ function findingTexts(achado: Achado): [string, string][] {
     ['causa', achado.causa.texto],
     ['solucao', achado.solucao.texto],
     ['alternativa', achado.solucao.alternativa],
+    ['hoje', achado.solucao.hoje ?? ''],
+    ['muda', achado.solucao.muda ?? ''],
+    ['motivo', achado.solucao.motivo ?? ''],
+    ...(achado.solucao.passos ?? []).map((text): [string, string] => ['passos', text]),
+    ['telas.uso', achado.telas?.uso ?? ''],
     ['condicoes', achado.condicoes],
     ['desfazer', achado.desfazer],
     ...achado.riscos.flatMap((risk): [string, string][] => [
@@ -164,10 +182,11 @@ function report(
     problems.add(where, `medida "${claim.trim()}" não está em nenhuma comparação; retire do texto`)
 }
 
-/** Refuse numbers typed by the agent that the comparisons never measured. */
+/** Refuse numbers typed by the agent that no comparison or screen measured. */
 export function checkClaims(
   findings: AchadosFile,
   comparisons: ReadonlyMap<string, Comparacao>,
+  screens: ReadonlyMap<string, Screens>,
   problems: Problems,
 ): void {
   const everything = empty()
@@ -176,6 +195,7 @@ export function checkClaims(
     const measured = empty()
     const comparison = comparisons.get(achado.comparacao ?? '')
     if (comparison) collect(comparison, measured)
+    collectScreens(screens.get(achado.id) ?? {}, measured)
     for (const [field, text] of findingTexts(achado))
       report(`${achado.id}.${field}`, text, measured, problems)
     for (const text of achado.criterios_de_aceite)

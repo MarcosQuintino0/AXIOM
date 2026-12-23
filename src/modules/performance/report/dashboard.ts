@@ -1,65 +1,119 @@
-import { esc, ms, notMeasured, num, percent } from './format.js'
+import type { Situacao } from '../../../contracts/performance.js'
+import { table } from './blocks.js'
+import { count, esc, ms, notMeasured, num, percent } from './format.js'
 import type { ReportFinding, ReportModel } from './model.js'
 import { measurePair, queryCounts } from './numbers.js'
+import { nextActions, statusNames } from './words.js'
 
-function fact(name: string, value: string, note: string): string {
-  return `<div><dt>${name}</dt><dd>${esc(value)}</dd><dd class="suave">${esc(note)}</dd></div>`
+const order: Record<ReportFinding['situacao'], number> = {
+  comprovado: 0,
+  promissor: 1,
+  inconclusivo: 2,
+  hipotese: 3,
+  descartado: 4,
 }
 
-function gainOf(finding: ReportFinding): number {
-  return finding.comparacao?.resumo.ganho_percentual ?? Number.NEGATIVE_INFINITY
-}
+const gainOf = (finding: ReportFinding) =>
+  finding.comparacao?.resumo.ganho_percentual ?? Number.NEGATIVE_INFINITY
 
-function avoided(best: ReportFinding | undefined): string {
-  const queries = queryCounts(best?.comparacao ?? null)
-  if (!queries) return notMeasured
-  return num(Math.max(0, queries.before - queries.after))
-}
-
-/** The four headline numbers, all derived from the findings and their comparisons. */
-export function headline(model: ReportModel): string {
-  const apis = new Set([
-    ...model.achados.map((item) => item.achado.api),
-    ...model.sem_recomendacao.map((i) => i.api),
-  ])
-  const proven = model.achados.filter((item) => item.situacao === 'comprovado')
-  const best = [...proven].sort((left, right) => gainOf(right) - gainOf(left))[0]
-  const measured = model.achados.filter((item) => item.comparacao).length
-  const api = best?.achado.api ?? 'nenhuma melhoria comprovada'
-  return `<dl class="numeros">${[
-    fact('APIs analisadas', num(apis.size), `${num(measured)} com antes e depois`),
-    fact('Melhorias comprovadas', num(proven.length), 'com chamado para o dev'),
-    fact('Maior ganho comprovado', best ? percent(gainOf(best)) : notMeasured, api),
-    fact('Consultas ao banco evitadas por chamada', avoided(best), api),
-  ].join('')}</dl>`
-}
-
-/** One before and after line per measured API, all on the same scale starting at zero. */
-export function overallChart(model: ReportModel): string {
-  const rows = model.achados.flatMap((finding) => {
-    const comparison = finding.comparacao
-    if (!comparison) return []
-    const measure = comparison.medida_principal
-    return [{ finding, measure, ...measurePair(comparison, measure) }]
-  })
-  if (!rows.length) return '<p>Nenhuma API teve antes e depois medido.</p>'
-  const scale = Math.max(...rows.flatMap((row) => [row.before, row.after]), 1)
-  const bar = (kind: 'antes' | 'depois', value: number) =>
-    `<div class="faixa"><span class="trilho"><i class="${kind}" style="width:${((value / scale) * 100).toFixed(2)}%"></i></span><span class="medida"><span class="oculto">${kind}: </span>${ms(value)}</span></div>`
-  const lines = rows.map(
-    (row) =>
-      `<li><a href="#${esc(row.finding.achado.id)}">${esc(row.finding.achado.api)}</a> <span class="suave">${row.measure}</span><div>${bar('antes', row.before)}${bar('depois', row.after)}</div></li>`,
+/** What deserves attention first: proven changes, then the largest gain. */
+export function ranked(model: ReportModel): ReportFinding[] {
+  return [...model.achados].sort(
+    (left, right) =>
+      order[left.situacao] - order[right.situacao] || gainOf(right) - gainOf(left) || 0,
   )
-  return `<figure class="geral"><figcaption><strong>Antes e depois de cada API medida</strong> (menor é melhor)<span class="legenda"><i class="chave antes"></i>Antes<i class="chave depois"></i>Depois</span></figcaption><ul>${lines.join('')}</ul></figure>`
 }
 
-/** Fixed links to the overview, each finding and the limits. */
-export function navigation(model: ReportModel): string {
-  const links = [
-    '<a href="#visao-geral">Visão geral</a>',
-    ...model.achados.map((item) => `<a href="#${esc(item.achado.id)}">${esc(item.achado.api)}</a>`),
-    ...(model.sem_recomendacao.length ? ['<a href="#sem-recomendacao">Sem recomendação</a>'] : []),
-    '<a href="#limites">Limites</a>',
+export const badge = (situacao: Situacao | 'hipotese') =>
+  `<span class="situacao ${situacao}">${statusNames[situacao]}</span>`
+
+/** How many findings are in each situation. */
+export function tally(model: ReportModel): string {
+  const situations = ranked(model).map((finding) => finding.situacao)
+  const items = [...new Set(situations)].map((name) => {
+    const total = situations.filter((item) => item === name).length
+    return `<li>${badge(name)} <span class="suave">${num(total)}</span></li>`
+  })
+  const kept = model.sem_recomendacao.length
+  if (kept)
+    items.push(
+      `<li><span class="situacao">Manter como está</span> <span class="suave">${num(kept)}</span></li>`,
+    )
+  return `<ul class="contagem">${items.join('')}</ul>`
+}
+
+function bars(finding: ReportFinding, scale: number): string {
+  const comparison = finding.comparacao
+  if (!comparison) return notMeasured
+  const pair = measurePair(comparison, comparison.medida_principal)
+  const bar = (kind: 'antes' | 'depois', value: number) =>
+    `<div class="barra"><i class="${kind}" style="width:${((value / scale) * 100).toFixed(2)}%"></i><span><span class="oculto">${kind}: </span>${ms(value)}</span></div>`
+  return `<div class="barras">${bar('antes', pair.before)}${bar('depois', pair.after)}</div>`
+}
+
+function gain(finding: ReportFinding): string {
+  const value = finding.comparacao?.resumo.ganho_percentual
+  if (value === undefined) return notMeasured
+  const text = value < 0 ? `${percent(-value)} mais lenta` : `${percent(value)} mais rápida`
+  return `<span class="ganho">${text}</span>`
+}
+
+/** Every measured API in one table, with before and after on the same scale. */
+export function overview(model: ReportModel): string {
+  const findings = ranked(model)
+  if (!findings.length) return '<p>Nenhuma API teve antes e depois medido.</p>'
+  const times = findings.flatMap(({ comparacao }) => {
+    if (!comparacao) return []
+    const pair = measurePair(comparacao, comparacao.medida_principal)
+    return [pair.before, pair.after]
+  })
+  const scale = Math.max(...times, 1)
+  const rows = findings.map((finding) => {
+    const { achado, comparacao, situacao } = finding
+    const queries = queryCounts(comparacao)
+    const measure = comparacao ? ` <span class="suave">${comparacao.medida_principal}</span>` : ''
+    return [
+      `<a href="#${esc(achado.id)}">${esc(achado.api)}</a>${measure}`,
+      badge(situacao),
+      bars(finding, scale),
+      gain(finding),
+      queries ? `${num(queries.before)} para ${num(queries.after)}` : notMeasured,
+      nextActions[situacao],
+    ]
+  })
+  const head = [
+    'API',
+    'Situação',
+    'Antes e depois',
+    'Resultado',
+    'Consultas ao banco',
+    'Próximo passo',
   ]
-  return `<nav aria-label="Seções do relatório">${links.join('')}</nav>`
+  return `<div class="quadro larga apis">${table(head, rows)}</div>${meaning(findings)}`
+}
+
+/** Explains only the measures that appear on the page. */
+function meaning(findings: readonly ReportFinding[]): string {
+  const used = new Set(findings.flatMap((item) => item.comparacao?.medida_principal ?? []))
+  const texts = [
+    ...(used.has('p99') ? ['p99: 99 de cada 100 chamadas terminaram em até este tempo.'] : []),
+    ...(used.has('p95') ? ['p95: o mesmo para 95 de cada 100.'] : []),
+    'Barra cinza é o código original e azul é a cópia com a mudança. Quanto menor, melhor.',
+  ]
+  return `<p class="suave">${texts.join(' ')}</p>`
+}
+
+/** Side navigation with the situation of each API. */
+export function navigation(model: ReportModel): string {
+  const links = ranked(model).map(
+    ({ achado, situacao }) =>
+      `<li><a class="${situacao}" href="#${esc(achado.id)}">${esc(achado.api)}</a></li>`,
+  )
+  const kept = model.sem_recomendacao.length
+    ? `<li><a class="plano" href="#sem-recomendacao">Manter como está (${count(model.sem_recomendacao.length, 'API', 'APIs')})</a></li>`
+    : ''
+  return `<nav aria-label="Seções do relatório"><strong>${esc(model.produto)}</strong>
+<ul><li><a class="plano" href="#visao-geral">Visão geral</a></li></ul>
+<ul>${links.join('')}</ul>
+<ul>${kept}<li><a class="plano" href="#limites">Limites e ambiente</a></li></ul></nav>`
 }

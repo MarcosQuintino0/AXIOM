@@ -1,5 +1,6 @@
 import type { Achado, AchadosFile, Evidencia, Risco } from '../../../contracts/performance.js'
 import { impactos } from '../../../contracts/performance.js'
+import { screenSlots } from './screens.js'
 import { Fields, type Problems } from './shape.js'
 
 const safeId = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
@@ -44,6 +45,32 @@ function requireKnown(fields: Fields, cited: string[], ids: ReadonlySet<string>)
     if (!ids.has(id)) fields.problems.add(fields.where, `evidência "${id}" citada não existe`)
 }
 
+/** Fields that only some findings bring. */
+function optionalTexts<Name extends string>(
+  fields: Fields,
+  names: readonly Name[],
+): Partial<Record<Name, string>> {
+  const found = names.filter((name) => fields.has(name)).map((name) => [name, fields.text(name)])
+  return Object.fromEntries(found) as Partial<Record<Name, string>>
+}
+
+function solution(fields: Fields): Achado['solucao'] {
+  return {
+    texto: fields.text('texto'),
+    alternativa: fields.text('alternativa'),
+    ...optionalTexts(fields, ['hoje', 'muda', 'motivo']),
+    ...(fields.has('passos') ? { passos: fields.strings('passos') } : {}),
+  }
+}
+
+function screens(fields: Fields): NonNullable<Achado['telas']> {
+  const slots = optionalTexts(fields, screenSlots)
+  for (const [slot, id] of Object.entries(slots))
+    if (typeof id === 'string' && id && !safeId.test(id))
+      fields.problems.add(fields.where, `"${slot}" só aceita letras, números, . _ -`)
+  return { uso: fields.text('uso'), ...slots }
+}
+
 function finding(fields: Fields): Achado {
   const id = fields.text('id')
   if (id && !safeId.test(id))
@@ -56,7 +83,6 @@ function finding(fields: Fields): Achado {
   const cited = causa.strings('evidencias')
   if (!cited.length) causa.problems.add(causa.where, 'a causa precisa de evidência')
   requireKnown(causa, cited, ids)
-  const solucao = fields.child('solucao')
   const riscos = fields.children('riscos').map((item) => risk(item, ids))
   if (!riscos.length)
     fields.problems.add(fields.where, 'lista de riscos vazia: diga o que foi verificado')
@@ -68,10 +94,7 @@ function finding(fields: Fields): Achado {
     ...(fields.has('comparacao') ? { comparacao: fields.text('comparacao') } : {}),
     explicacao: fields.text('explicacao'),
     causa: { texto: causa.text('texto'), evidencias: cited },
-    solucao: {
-      texto: solucao.text('texto'),
-      alternativa: solucao.text('alternativa'),
-    },
+    solucao: solution(fields.child('solucao')),
     riscos,
     evidencias,
     condicoes: fields.text('condicoes'),
@@ -79,6 +102,7 @@ function finding(fields: Fields): Achado {
     reproduzir: fields.strings('reproduzir'),
     criterios_de_aceite: fields.strings('criterios_de_aceite'),
     desfazer: fields.text('desfazer'),
+    ...(fields.has('telas') ? { telas: screens(fields.child('telas')) } : {}),
   }
 }
 

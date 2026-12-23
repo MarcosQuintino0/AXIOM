@@ -1,7 +1,7 @@
 import type { Comparacao, Par, Rodada, Situacao } from '../../contracts/performance.js'
 import { chooseMeasure, pairGain, STABILITY_LIMIT_PERCENT, summarizePairs } from './statistics.js'
 
-export const MIN_GAIN_PERCENT = 20
+export const MIN_GAIN_PERCENT = 10
 export const MIN_GAIN_MS = 50
 export const MIN_PAIRS = 5
 export const MIN_CHECKS_PERCENT = 99
@@ -31,7 +31,7 @@ export interface VerdictInput {
 
 export type Verdict = Comparacao['veredito']
 
-/** 20%, or twice the noise of the original version when the machine oscillates more. */
+/** 10%, or twice the noise of the original version when the machine oscillates more. */
 export const requiredGain = (stability: Comparacao['estabilidade']): number =>
   Math.max(MIN_GAIN_PERCENT, (stability?.diferenca_percentual ?? 0) * NOISE_FACTOR)
 
@@ -58,7 +58,7 @@ function relevance(input: VerdictInput): string[] {
   }
   if (input.metaAlcancada) found.push('passa a cumprir uma meta que antes falhava')
   if ((input.capacidadeGanhoPercentual ?? 0) >= MIN_GAIN_PERCENT)
-    found.push('suporta pelo menos 20% mais requisições dentro da meta')
+    found.push(`suporta pelo menos ${MIN_GAIN_PERCENT}% mais requisições dentro da meta`)
   return found
 }
 

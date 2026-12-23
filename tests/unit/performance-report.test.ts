@@ -4,20 +4,29 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test, type TestContext } from 'node:test'
 
-import type { Achado, AchadosFile } from '../../src/contracts/performance.js'
+import type { Achado, AchadosFile, Comparacao } from '../../src/contracts/performance.js'
 import { environmentFacts, queryGrowth } from '../../src/modules/performance/report/environment.js'
-import { loadModel } from '../../src/modules/performance/report/model.js'
+import {
+  loadModel,
+  type ReportFinding,
+  type ReportModel,
+} from '../../src/modules/performance/report/model.js'
 import { renderPanel } from '../../src/modules/performance/report/panel.js'
 import { buildResult } from '../../src/modules/performance/report/result.js'
 import { ReportError } from '../../src/modules/performance/report/shape.js'
 import { renderSummary } from '../../src/modules/performance/report/summary.js'
-import { renderTicket } from '../../src/modules/performance/report/ticket.js'
+import { buildTicket } from '../../src/modules/performance/report/ticket.js'
+import { renderHtml } from '../../src/modules/performance/report/ticket-html.js'
 import {
   fictitiousFindings,
   fictitiousMission,
   orderQuery,
   stressComparisons,
 } from '../support/performance-report.js'
+
+function renderTicket(model: ReportModel, finding: ReportFinding, comparison: Comparacao) {
+  return renderHtml(finding.achado.id, buildTicket(model, finding, comparison))
+}
 
 function mission(t: TestContext) {
   const root = mkdtempSync(path.join(tmpdir(), 'qa-perf-report-'))
@@ -74,22 +83,19 @@ test('writes the ticket sections in the agreed order with the developer assessme
   const model = await loadModel(loaded, findings)
   const finding = model.achados[0]
   assert.ok(finding?.comparacao)
-  const html = renderTicket(model, finding, finding.comparacao, new Map())
-  const headings = [...html.matchAll(/<h2>([^<]+)<\/h2>/g)].map((match) => match[1])
+  const html = renderTicket(model, finding, finding.comparacao)
+  const headings = [...html.matchAll(/<h2 id="[^"]+">([^<]+)<\/h2>/g)].map((match) => match[1])
   assert.deepEqual(headings, [
     'Resumo',
     'Resultado',
-    'Evidências',
     'Sugestão de solução',
-    'Riscos de impacto levantados · pendente da avaliação do dev',
-    'O que não foi verificado',
-    'Como reproduzir',
-    'Critérios de aceite',
-    'Como desfazer',
-    'Condições do teste',
-    'Detalhes das evidências',
+    'Riscos levantados (pendente da avaliação do dev)',
+    'Como conferir',
+    'Provas',
+    'Sobre o teste',
   ])
-  assert.match(html, /está em <strong>p99 de 500 ms<\/strong>/)
+  assert.match(html, /responde em até 500 ms em 99 de cada 100 chamadas \(p99\)/)
+  assert.match(html, /Nenhuma tela foi registrada/)
   assert.equal(html.match(/>Pendente</g)?.length, 3)
 })
 
@@ -189,14 +195,12 @@ test('rejects invalid JSON and a malformed comparison without crashing', async (
   await assert.rejects(loadModel(loaded, findings), /não é um JSON válido/)
 })
 
-test('headline numbers and the overall chart come from the comparisons', async (t) => {
+test('the dashboard overview comes from the comparisons', async (t) => {
   const { loaded, findings } = mission(t)
   const panel = renderPanel(await loadModel(loaded, findings))
-  assert.match(panel, /APIs analisadas<\/dt><dd>4</)
-  assert.match(panel, /Melhorias comprovadas<\/dt><dd>1</)
-  assert.match(panel, /Maior ganho comprovado<\/dt><dd>60%</)
-  assert.match(panel, /evitadas por chamada<\/dt><dd>99</)
-  assert.equal(panel.match(/<li><a href="#PERF-/g)?.length, 2)
+  assert.match(panel, /Comprovado<\/span> <span class="suave">1</)
+  assert.match(panel, /<span class="ganho">60% mais rápida</)
+  assert.match(panel, />101 para 2</)
   assert.match(panel, /<nav aria-label/)
 })
 
@@ -211,9 +215,9 @@ test('abbreviates long statements, keeping the full text one click away on scree
   const panel = renderPanel(model)
   assert.match(panel, /\.\.\. \(34 colunas\) \.\.\. from purchase_order/)
   assert.ok(panel.includes(`<summary>SQL completo</summary><code class="sql">${orderQuery}`))
-  const ticket = renderTicket(model, finding, finding.comparacao, new Map())
+  const ticket = renderTicket(model, finding, finding.comparacao)
   assert.ok(!ticket.includes(orderQuery))
-  assert.match(ticket, /Consultas longas foram abreviadas/)
+  assert.match(ticket, />Busca dados<\/td>[^]*>purchase_order</)
 })
 
 test('excerpts the k6 summary block and leaves progress lines out', async (t) => {

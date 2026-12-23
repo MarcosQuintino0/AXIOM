@@ -8,68 +8,15 @@ import {
   riskTable,
   table,
 } from './blocks.js'
-import { pairsChart } from './charts.js'
-import { headline, navigation, overallChart } from './dashboard.js'
+import { badge, navigation, overview, ranked, tally } from './dashboard.js'
 import { environmentFacts, queryGrowth } from './environment.js'
-import { esc, ms, notMeasured, num } from './format.js'
+import { count, esc, ms, notMeasured } from './format.js'
 import type { ReportFinding, ReportModel } from './model.js'
-import { across, databaseMs, measurePair, queryCounts } from './numbers.js'
-import { document, panelStyle } from './style.js'
-import {
-  conclusion,
-  nextActions,
-  noiseSentence,
-  percentileMeaning,
-  priorityNames,
-  resultSentence,
-  statusNames,
-} from './words.js'
-
-const badge = (finding: ReportFinding) =>
-  `<span class="situacao ${finding.situacao}">${statusNames[finding.situacao]}</span>`
-
-function overviewRow(finding: ReportFinding): string[] {
-  const { achado, comparacao } = finding
-  const measure = comparacao?.medida_principal ?? 'p99'
-  const times = comparacao && measurePair(comparacao, measure)
-  const errors = comparacao && across(comparacao, 'erros_percentual')
-  const queries = queryCounts(comparacao)
-  const both = (
-    pair: { before: number; after: number } | null,
-    format: (value: number) => string,
-  ) => (pair ? `${format(pair.before)} para ${format(pair.after)}` : notMeasured)
-  return [
-    `<a href="#${esc(achado.id)}">${esc(achado.api)}</a>`,
-    badge(finding),
-    `${both(times, ms)}${measure === 'p95' ? ' (p95)' : ''}`,
-    both(errors, (value) => `${num(value)}%`),
-    both(queries, num),
-    nextActions[finding.situacao],
-  ]
-}
-
-function overview(model: ReportModel): string {
-  const rows = [
-    ...model.achados.map(overviewRow),
-    ...model.sem_recomendacao.map((item) => [
-      esc(item.api),
-      '<span class="situacao">Sem recomendação</span>',
-      notMeasured,
-      notMeasured,
-      notMeasured,
-      'Nada a mudar agora',
-    ]),
-  ]
-  const head = [
-    'API',
-    'Situação',
-    'p99 antes e depois',
-    'Erros',
-    'Consultas por requisição',
-    'Próximo passo',
-  ]
-  return `<div class="tabela-larga">${table(head, rows)}</div>`
-}
+import { across, databaseMs } from './numbers.js'
+import { panelStyle } from './panel-style.js'
+import type { ScreenSlot } from './screens.js'
+import { document } from './style.js'
+import { conclusion, noiseSentence, priorityNames } from './words.js'
 
 /** Database time against the rest of the median request. It is an estimate, not a trace. */
 function whereTime(comparison: Comparacao): string {
@@ -89,46 +36,91 @@ function whereTime(comparison: Comparacao): string {
   return `${table(['Versão', 'Tempo mediano da chamada', 'No banco (média)', 'Resto (aproximado)'], rows, [1, 2, 3])}<p class="suave">Estimativa: o tempo do banco é a média das consultas; o resto é a diferença para a chamada mediana (metade foi mais rápida que ela).</p>`
 }
 
-function measured(comparison: Comparacao): string {
-  const measure = comparison.medida_principal
-  const pair = measurePair(comparison, measure)
+const fold = (title: string, content: string) =>
+  `<details><summary>${title}</summary>${content}</details>`
+
+/** Technical material, closed until someone needs it. */
+function technical(comparison: Comparacao): string {
   const reasons = comparison.veredito.motivos
-  const why = reasons.length ? `<p class="suave">Por que esta situação:</p>${list(reasons)}` : ''
-  return [
-    `<div class="lado"><div>${pairsChart(comparison)}</div><div>`,
-    `<p>Antes, ${percentileMeaning(measure, pair.before)}. Depois, ${percentileMeaning(measure, pair.after)}.</p>`,
-    `<p>${esc(noiseSentence(comparison))}</p>`,
-    `${resultTable(comparison)}${why}</div></div>`,
-    `<details><summary>Números de cada par</summary>${pairsTable(comparison)}</details>`,
-    `<h3>Consultas ao banco por requisição</h3>${queriesTable(comparison, 'tela')}`,
-    `<h3>Onde foi o tempo</h3>${whereTime(comparison)}`,
-    `<h3>As respostas mudaram?</h3>${responses(comparison)}`,
-  ].join('\n')
+  return `<div class="tecnico">${[
+    reasons.length ? fold('Por que chegamos a esta situação', list(reasons)) : '',
+    fold('Tempo de cada rodada', pairsTable(comparison)),
+    fold(
+      'Consultas ao banco',
+      queriesTable(comparison, 'tela') + queryGrowth(comparison.ambiente) + whereTime(comparison),
+    ),
+    fold('Respostas comparadas', responses(comparison)),
+  ].join('')}</div>`
+}
+
+function ticketLinks(finding: ReportFinding): string {
+  if (!finding.chamado) return ''
+  const link = (type: string, name: string) =>
+    `<a href="chamados/${esc(finding.achado.id)}.${type}">${name}</a>`
+  return `<p class="chamado"><span class="suave">Chamado:</span>${link('pdf', 'PDF')}${link('html', 'HTML')}${link('md', 'Markdown')}</p>`
+}
+
+function result(finding: ReportFinding): string {
+  const { comparacao } = finding
+  if (!comparacao) return '<p>Ainda é uma hipótese: não houve medição de antes e depois.</p>'
+  return `${resultTable(comparacao)}<p class="suave">${esc(noiseSentence(comparacao))}</p>`
+}
+
+/** Prints of the screen, already checked and masked by the model. */
+function screens(finding: ReportFinding): string {
+  const names: [ScreenSlot, string][] = [
+    ['antes', 'Antes, na cópia de teste'],
+    ['depois', 'Depois, na cópia de teste'],
+    ['ambiente_antes', 'Antes'],
+    ['ambiente_depois', 'Depois'],
+  ]
+  const figures = names.flatMap(([slot, name]) => {
+    const screen = finding.telas[slot]
+    if (!screen) return []
+    const { tela, rede } = screen
+    const label = tela.local ? name : `${name}, no ambiente ${tela.ambiente}`
+    const text = `${label}: ${ms(tela.mediana_ms)} de espera (mediana de ${count(tela.visitas.length, 'visita', 'visitas')})`
+    return [
+      `<figure><img src="${esc(rede.dados)}" alt="Aba Network. ${esc(text)}"><figcaption>${esc(text)}</figcaption></figure>`,
+    ]
+  })
+  if (!figures.length) return ''
+  const uses = finding.achado.telas?.uso ?? ''
+  return `<h3>Na tela do usuário</h3><p>${esc(uses)}</p><div class="telas">${figures.join('')}</div>`
 }
 
 function section(finding: ReportFinding): string {
   const { achado, comparacao } = finding
-  const ticket = finding.chamado
-    ? `<p><a href="chamados/${esc(achado.id)}.pdf">Abrir o chamado em PDF</a> ou <a href="chamados/${esc(achado.id)}.html">em HTML</a>.</p>`
-    : ''
+  const { solucao } = achado
   const reference = (id: string) => {
     const item = achado.evidencias.find((evidence) => evidence.id === id)
     if (!item) return ''
     const where = item.tipo === 'codigo' ? `${item.arquivo}:${item.linha}` : item.mostra
     return `<span class="prova">${esc(where)}</span>`
   }
+  const unchecked = achado.nao_verificado.length
+    ? `<h3>O que não foi verificado</h3>${list(achado.nao_verificado)}`
+    : ''
   return `<section id="${esc(achado.id)}" aria-labelledby="t-${esc(achado.id)}">
-<h2 id="t-${esc(achado.id)}">${esc(achado.titulo)}</h2>
-<p>${badge(finding)} <span class="suave">· ${esc(achado.api)} · prioridade ${priorityNames[achado.prioridade]} · ${esc(achado.id)}</span></p>
-<p><strong>${esc(resultSentence(finding))}</strong></p>
-<p>${esc(achado.explicacao)}</p>
-${ticket}
-${comparacao ? measured(comparacao) + queryGrowth(comparacao.ambiente) : ''}
-<h3>Causa</h3><p>${esc(achado.causa.texto)}</p>
-<h3>Sugestão</h3><p>${esc(achado.solucao.texto)}</p>
-<h3>Riscos</h3>${riskTable(achado.riscos, reference)}
-<h3>Não verificado</h3>${achado.nao_verificado.length ? list(achado.nao_verificado) : '<p>Nada foi declarado.</p>'}
+<header><div><h2 id="t-${esc(achado.id)}">${esc(achado.titulo)}</h2>
+<p>${badge(finding.situacao)} <span class="suave">· <code>${esc(achado.api)}</code> · prioridade ${priorityNames[achado.prioridade]}</span></p></div>${ticketLinks(finding)}</header>
+<div class="lado"><div>
+<h3>O que acontece</h3><p>${esc(achado.explicacao)}</p><p>${esc(achado.causa.texto)}</p>
+<h3>O que mudar</h3><p>${esc(solucao.muda ?? solucao.texto)}</p>${solucao.motivo ? `<p>${esc(solucao.motivo)}</p>` : ''}
+</div><div><h3>Resultado do teste</h3>${result(finding)}</div></div>
+${screens(finding)}
+<h3>Riscos para o dev avaliar</h3>${riskTable(achado.riscos, reference)}
+${unchecked}
+${comparacao ? technical(comparacao) : ''}
 </section>`
+}
+
+function kept(model: ReportModel): string {
+  if (!model.sem_recomendacao.length) return ''
+  const items = model.sem_recomendacao.map(
+    (item) => `<li><code>${esc(item.api)}</code><span>${esc(item.motivo)}</span></li>`,
+  )
+  return `<section id="sem-recomendacao"><h2>Manter como está</h2><ul class="manter">${items.join('')}</ul></section>`
 }
 
 function limits(model: ReportModel): string {
@@ -140,25 +132,20 @@ function limits(model: ReportModel): string {
     'Os ganhos valem para este ambiente local; não são promessa para produção.',
     'O que não aparece nesta página não foi testado.',
   ]
-  const machine = environment.size ? `<h3>Onde foi medido</h3>${list([...environment])}` : ''
-  return `<h2 id="limites">Limites desta análise</h2>${list(texts)}${machine}`
+  const machine = environment.size ? fold('Onde foi medido', list([...environment])) : ''
+  return `<section id="limites"><h2>Limites e ambiente</h2>${list(texts)}${machine}</section>`
 }
 
 /** Standalone dashboard: no scripts and no network. */
 export function renderPanel(model: ReportModel): string {
-  const skipped = model.sem_recomendacao.length
-    ? `<h2 id="sem-recomendacao">APIs sem recomendação</h2>${list(model.sem_recomendacao.map((item) => `${item.api}: ${item.motivo}`))}`
-    : ''
-  const body = `${navigation(model)}<main>
+  const body = `<div class="pagina">${navigation(model)}<main>
 <h1 id="visao-geral">Performance de ${esc(model.produto)}</h1>
 <p class="conclusao">${esc(conclusion(model))}</p>
-${headline(model)}
-<p class="suave">p99 é o tempo em que 99 de cada 100 chamadas terminaram; quanto menor, melhor. Antes é o código original; depois é a cópia com uma única mudança.</p>
-${overallChart(model)}
+${tally(model)}
 ${overview(model)}
-${model.achados.map(section).join('\n')}
-${skipped}
+${ranked(model).map(section).join('\n')}
+${kept(model)}
 ${limits(model)}
-</main>`
+</main></div>`
   return document(`Performance · ${esc(model.produto)}`, panelStyle, body)
 }

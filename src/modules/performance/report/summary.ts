@@ -22,10 +22,20 @@ function row(finding: ReportFinding): string {
   return `| ${plain(achado.api)} | ${statusNames[situacao]} | ${times} | ${calls} | ${nextActions[situacao]} |`
 }
 
+function screenSentence(finding: ReportFinding): string {
+  const before = finding.telas.antes?.tela
+  if (!before) return ''
+  const after = finding.telas.depois?.tela
+  const change = after ? ` para ${ms(after.mediana_ms)}` : ''
+  return ` Na tela ${plain(before.nome)}: ${ms(before.mediana_ms)}${change}.`
+}
+
 function item(finding: ReportFinding): string {
   const { achado, chamado } = finding
-  const ticket = chamado ? ` Chamado: [${achado.id}](chamados/${achado.id}.pdf).` : ''
-  return `- **${achado.id}** · ${plain(achado.titulo)}. ${resultSentence(finding)}${ticket}`
+  const ticket = chamado
+    ? ` Chamado: [${achado.id}](chamados/${achado.id}.md) · [PDF](chamados/${achado.id}.pdf).`
+    : ''
+  return `- **${achado.id}** · ${plain(achado.titulo)}. ${resultSentence(finding)}${screenSentence(finding)}${ticket}`
 }
 
 /** One page of Markdown that starts with the conclusion. */

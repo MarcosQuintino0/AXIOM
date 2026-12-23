@@ -1,6 +1,7 @@
 import type { Comparacao } from '../../../contracts/performance.js'
 import type { ReportFinding, ReportModel } from './model.js'
 import { across, measurePair, queryCounts } from './numbers.js'
+import { screenSlots } from './screens.js'
 import { conclusion } from './words.js'
 
 function measurements(comparison: Comparacao) {
@@ -34,6 +35,15 @@ function measurements(comparison: Comparacao) {
   }
 }
 
+function screens(finding: ReportFinding) {
+  return screenSlots.flatMap((slot) => {
+    const screen = finding.telas[slot]?.tela
+    if (!screen) return []
+    const { id, nome, ambiente, mediana_ms: medianaMs, visitas } = screen
+    return [{ momento: slot, id, nome, ambiente, medianaMs, visitas: visitas.length }]
+  })
+}
+
 function entry(finding: ReportFinding) {
   const { achado, comparacao } = finding
   return {
@@ -47,7 +57,9 @@ function entry(finding: ReportFinding) {
     riscos: achado.riscos.map((risk) => ({ ...risk, avaliacaoDoDev: 'pendente' })),
     evidencias: achado.evidencias,
     naoVerificado: achado.nao_verificado,
+    telas: screens(finding),
     chamado: finding.chamado ? `chamados/${achado.id}.pdf` : null,
+    chamadoMarkdown: finding.chamado ? `chamados/${achado.id}.md` : null,
   }
 }
 

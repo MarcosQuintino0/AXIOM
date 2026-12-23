@@ -363,3 +363,81 @@ export function stressComparisons(folder: string): void {
   const small = comparison(folder, { ...slow, before: [7, 7, 7, 7, 7], after: [6, 6, 6, 6, 6] })
   writeFileSync(path.join(folder, `comparacoes/${slow.id}.json`), JSON.stringify(small))
 }
+
+/** Smallest valid PNG: one pixel. */
+export const onePixel = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+)
+
+export interface FictitiousScreen {
+  id: string
+  local: boolean
+  version: string | null
+  times: number[]
+  environment?: string
+  images?: { screen: Buffer; network: Buffer }
+}
+
+/** Write `telas/<id>/tela.json` and its two prints, as the screen command does. */
+export function recordScreen(folder: string, screen: FictitiousScreen): void {
+  const { id, times } = screen
+  const sorted = [...times].sort((left, right) => left - right)
+  const middle = sorted[Math.floor(sorted.length / 2)] ?? 0
+  const imagens = { tela: `telas/${id}/tela.png`, rede: `telas/${id}/rede.png` }
+  const images = screen.images ?? { screen: onePixel, network: onePixel }
+  const file = {
+    formato: 'performance-tela-v1',
+    id,
+    nome: 'Pedidos > Lista',
+    ambiente: screen.environment ?? 'local',
+    local: screen.local,
+    versao: screen.version,
+    api: 'GET /orders',
+    inicio: '2026-01-10T13:00:00Z',
+    visitas: times.map((time) => ({
+      endereco: 'http://127.0.0.1:5173/pedidos',
+      status: 200,
+      tempo_ms: time,
+    })),
+    mediana_ms: middle,
+    navegador: 'navegador fictício',
+    imagens,
+    visita_da_imagem: times.indexOf(middle),
+  }
+  put(folder, `telas/${id}/tela.json`, JSON.stringify(file))
+  writeFileSync(path.join(folder, imagens.tela), images.screen)
+  writeFileSync(path.join(folder, imagens.rede), images.network)
+}
+
+export const fictitiousUse =
+  'A tela Pedidos chama esta API ao abrir e a cada troca de página. A tabela só aparece quando a resposta chega.'
+
+/** Cite screens and the plain-words solution in the proven finding. */
+export function withScreens(findings: AchadosFile): AchadosFile {
+  const first = findings.achados[0]
+  if (!first) return findings
+  first.telas = {
+    uso: fictitiousUse,
+    antes: 'pedidos-antes',
+    depois: 'pedidos-depois',
+    ambiente_antes: 'pedidos-rls',
+  }
+  Object.assign(first.solucao, {
+    hoje: 'O sistema busca a lista e depois volta ao banco uma vez para cada pedido.',
+    muda: 'O sistema passa a buscar os itens de vários pedidos de uma vez.',
+    motivo: 'São poucas idas ao banco, em vez de uma para cada pedido.',
+    passos: ['Marcar a lista de itens para busca em lote', 'Rodar os testes do projeto'],
+  })
+  return findings
+}
+
+export function recordScreens(folder: string, images?: FictitiousScreen['images']): void {
+  const extra = images ? { images } : {}
+  const screens: FictitiousScreen[] = [
+    { id: 'pedidos-antes', local: true, version: 'original', times: [610, 640, 598] },
+    { id: 'pedidos-depois', local: true, version: 'alterada', times: [260, 240, 251] },
+    { id: 'pedidos-rls', local: false, version: null, times: [905, 930, 880], environment: 'RLS' },
+  ]
+  for (const screen of screens) recordScreen(folder, { ...screen, ...extra })
+}

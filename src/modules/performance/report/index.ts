@@ -1,16 +1,18 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-import { chromium } from 'playwright'
+import type { Browser } from 'playwright'
 
 import type { LoadedPerformanceMission } from '../mission.js'
-import { captureRounds } from './capture.js'
-import { loadModel, type ReportModel } from './model.js'
+import { loadModel, type ReportFinding, type ReportModel } from './model.js'
 import { renderPanel } from './panel.js'
-import { printPdf } from './pdf.js'
+import { launchBrowser, printPdf } from './pdf.js'
 import { buildResult } from './result.js'
 import { renderSummary } from './summary.js'
-import { renderTicket } from './ticket.js'
+import { buildTicket, ticketPictures } from './ticket.js'
+import type { Block } from './ticket-blocks.js'
+import { renderHtml } from './ticket-html.js'
+import { renderMarkdown } from './ticket-markdown.js'
 
 export { ReportError } from './shape.js'
 
@@ -18,8 +20,37 @@ export interface ReportFiles {
   resultado: string
   resumo: string
   painel: string
-  /** PDF of each ticket; the HTML sits next to it. */
+  /** PDF of each ticket; the HTML and Markdown files sit next to it. */
   chamados: string[]
+}
+
+/** The images of the Markdown file, written next to it. */
+async function writePictures(blocks: readonly Block[], folder: string): Promise<void> {
+  const pictures = ticketPictures(blocks)
+  if (!pictures.length) return
+  await mkdir(path.join(folder, 'imagens'), { recursive: true })
+  for (const picture of pictures) {
+    const data = picture.dados.slice(picture.dados.indexOf(',') + 1)
+    await writeFile(path.join(folder, picture.arquivo), Buffer.from(data, 'base64'))
+  }
+}
+
+async function writeTicket(
+  browser: Browser,
+  model: ReportModel,
+  finding: ReportFinding,
+  folder: string,
+): Promise<string | null> {
+  const { achado, comparacao } = finding
+  if (!comparacao) return null
+  const blocks = buildTicket(model, finding, comparacao)
+  const html = renderHtml(`${achado.id} · ${achado.titulo}`, blocks)
+  await writeFile(path.join(folder, `${achado.id}.html`), html)
+  await writeFile(path.join(folder, `${achado.id}.md`), renderMarkdown(blocks))
+  await writePictures(blocks, folder)
+  const pdf = path.join(folder, `${achado.id}.pdf`)
+  await printPdf(browser, html, pdf, `${model.produto} · ${achado.id}`)
+  return pdf
 }
 
 async function writeTickets(model: ReportModel, folder: string): Promise<string[]> {
@@ -28,19 +59,12 @@ async function writeTickets(model: ReportModel, folder: string): Promise<string[
   await rm(folder, { recursive: true, force: true })
   if (!tickets.length) return []
   await mkdir(folder, { recursive: true })
-  const browser = await chromium.launch()
+  const browser = await launchBrowser()
   const files: string[] = []
   try {
     for (const finding of tickets) {
-      const comparison = finding.comparacao
-      if (!comparison) continue
-      const { id } = finding.achado
-      const captures = await captureRounds(browser, model, comparison, folder)
-      const html = renderTicket(model, finding, comparison, captures)
-      await writeFile(path.join(folder, `${id}.html`), html)
-      const pdf = path.join(folder, `${id}.pdf`)
-      await printPdf(browser, html, pdf, `${model.produto} · ${id}`)
-      files.push(pdf)
+      const pdf = await writeTicket(browser, model, finding, folder)
+      if (pdf) files.push(pdf)
     }
   } finally {
     await browser.close()

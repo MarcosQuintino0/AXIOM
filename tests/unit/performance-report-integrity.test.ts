@@ -6,12 +6,21 @@ import { test, type TestContext } from 'node:test'
 
 import type { Comparacao } from '../../src/contracts/performance.js'
 import { searchSources } from '../../src/modules/performance/report/files.js'
-import { loadModel } from '../../src/modules/performance/report/model.js'
+import {
+  loadModel,
+  type ReportFinding,
+  type ReportModel,
+} from '../../src/modules/performance/report/model.js'
 import { renderPanel } from '../../src/modules/performance/report/panel.js'
 import { buildResult } from '../../src/modules/performance/report/result.js'
 import { renderSummary } from '../../src/modules/performance/report/summary.js'
-import { renderTicket } from '../../src/modules/performance/report/ticket.js'
+import { buildTicket } from '../../src/modules/performance/report/ticket.js'
+import { renderHtml } from '../../src/modules/performance/report/ticket-html.js'
 import { fictitiousFindings, fictitiousMission, recordDiff } from '../support/performance-report.js'
+
+function renderTicket(model: ReportModel, finding: ReportFinding, comparison: Comparacao) {
+  return renderHtml(finding.achado.id, buildTicket(model, finding, comparison))
+}
 
 function temporary(t: TestContext): string {
   const root = mkdtempSync(path.join(tmpdir(), 'qa-perf-integrity-'))
@@ -105,25 +114,21 @@ test('shows the single gain of the summary everywhere', async (t) => {
   comparison.resumo = { ...comparison.resumo, ganho_percentual: 42.4, ganho_ms: 212 }
   const measured = buildResult(model).achados[0]?.comparacao
   assert.deepEqual([measured?.ganhoPercentual, measured?.ganhoMs], [42.4, 212])
-  const ticket = renderTicket(model, finding, comparison, new Map())
-  for (const text of [ticket, renderPanel(model), renderSummary(model)])
-    assert.match(text, /melhorou (?:<strong>)?42,4%/)
-  assert.match(ticket, /<td data-rotulo="Diferença" class="num">42,4% menor/)
-  assert.match(renderPanel(model), /Maior ganho comprovado<\/dt><dd>42,4%/)
+  const ticket = renderTicket(model, finding, comparison)
+  assert.match(renderSummary(model), /melhorou 42,4%/)
+  assert.match(ticket, /<strong>42,4% mais rápida<\/strong>/)
+  assert.match(ticket, /<td data-rotulo="Melhora" class="num">42,4% menor/)
+  assert.match(renderPanel(model), /<span class="ganho">42,4% mais rápida</)
 })
 
 test('explains the noise of the environment and the gain it requires', async (t) => {
   const { load } = mission(t)
   const { model, finding, comparison } = await proven(load)
-  assert.match(
-    renderPanel(model),
-    /variou 2,1% contra ela mesma\. O ganho mínimo aceito é 20%; o medido foi 60%\./,
-  )
+  assert.match(renderPanel(model), /variou 2,1% contra ela mesma; o medido foi 60%\./)
   comparison.estabilidade = { diferenca_percentual: 18, limite_percentual: 25, estavel: true }
-  assert.match(
-    renderTicket(model, finding, comparison, new Map()),
-    /variou 18% contra ela mesma, então só aceitamos ganho a partir de 36%; o medido foi 60%\./,
-  )
+  const ticket = renderTicket(model, finding, comparison)
+  assert.match(ticket, /variação normal desta máquina foi de 18%/)
+  assert.doesNotMatch(ticket, /mínimo aceito/)
 })
 
 test('takes the ticket diff from the generated file and says what was left out', async (t) => {
@@ -132,7 +137,7 @@ test('takes the ticket diff from the generated file and says what was left out',
   const change = recordDiff(loaded.dir, 'listar-pedidos', `${long}\n`)
   edit((data) => void (data.mudanca = change))
   const { model, finding, comparison } = await proven(load)
-  const ticket = renderTicket(model, finding, comparison, new Map())
+  const ticket = renderTicket(model, finding, comparison)
   assert.match(ticket, /\+linha 80</)
   assert.doesNotMatch(ticket, /\+linha 81</)
   assert.match(ticket, /120 linhas ficaram de fora.*comparacoes\/listar-pedidos\.diff/)

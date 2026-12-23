@@ -4,11 +4,15 @@ import path from 'node:path'
 import { insideFile, lines, readText } from './files.js'
 
 export type Attachment =
-  { tipo: 'imagem'; dados: string } | { tipo: 'texto'; trecho: string } | { tipo: 'outro' }
+  | { tipo: 'imagem'; dados: string }
+  | { tipo: 'texto'; trecho: string; totalDeTestes?: string }
+  | { tipo: 'outro' }
 
 const images: Record<string, string> = { '.png': 'png', '.jpg': 'jpeg', '.jpeg': 'jpeg' }
 const imageLimit = 3 * 1024 * 1024
 const excerptLines = 30
+/** Final line of a Maven test run; the lines of each class end with "-- in Class". */
+const testTotal = /Tests run: \d+, Failures: \d+, Errors: \d+, Skipped: \d+\s*$/
 
 /** Read an agent evidence file as something that can be shown inside a report. */
 export async function loadAttachment(folder: string, relative: string): Promise<Attachment> {
@@ -25,7 +29,12 @@ export async function loadAttachment(folder: string, relative: string): Promise<
   const all = lines(text.trimEnd())
   const rest = all.length - excerptLines
   const tail = rest > 0 ? [`(mais ${rest} linhas no arquivo)`] : []
-  return { tipo: 'texto', trecho: [...all.slice(0, excerptLines), ...tail].join('\n') }
+  const total = all.findLast((line) => testTotal.test(line))
+  return {
+    tipo: 'texto',
+    trecho: [...all.slice(0, excerptLines), ...tail].join('\n'),
+    ...(total ? { totalDeTestes: total.trim() } : {}),
+  }
 }
 
 const terminalCodes = new RegExp(String.raw`${String.fromCharCode(27)}\[[0-9;?]*[A-Za-z]`, 'g')
