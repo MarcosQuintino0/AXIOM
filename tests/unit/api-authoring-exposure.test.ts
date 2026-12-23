@@ -324,6 +324,16 @@ test('never leaks a numeric or nested credential value', () => {
   }
 })
 
+test('omits a long path before a truncated segment can reveal part of a credential', () => {
+  const rota = '/links/' + jwt.replace('.', '.' + 'a'.repeat(220))
+  const chamada = { status: 500, metodo: 'GET', rota }
+  assert.equal(resumoSeguroDaResposta(chamada), 'GET /:oculto respondeu 500')
+  assert.throws(() => exigirStatus(chamada, 200), (error: Error) => {
+    assert.doesNotMatch(error.message, /aaaa/)
+    return true
+  })
+})
+
 test('summarizes a call without query, fragment, origin or token-shaped segments', () => {
   const summary = resumoSeguroDaResposta({
     status: 500,

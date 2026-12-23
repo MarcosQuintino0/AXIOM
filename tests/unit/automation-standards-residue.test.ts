@@ -87,6 +87,21 @@ test('blocks residue only in generated suites that have the src/suporte layout',
   assert.equal(check(false)[0]?.severity, 'review')
 })
 
+test('checks the eighth directory level and reports incomplete scans beyond it', (context) => {
+  const { save, check } = setup(context)
+  const last = 'docs/a/b/c/d/e/f/g'
+  save(last + '/analise-a-v1.md')
+  assert.deepEqual(
+    check(true).map(({ code }) => code),
+    ['agent-working-document'],
+  )
+  save(last + '/h/analise-a-v2.md')
+  assert.deepEqual(
+    check(true).map(({ code }) => code),
+    ['document-scan-incomplete', 'agent-working-document'],
+  )
+})
+
 test('marks the scan incomplete for links nested inside docs without following them', (context) => {
   const { project, save, check } = setup(context)
   save('elsewhere/analise-a-v1.md')

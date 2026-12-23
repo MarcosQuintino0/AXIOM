@@ -302,7 +302,9 @@ interface ChamadaRespondida {
 function rotaSegura(rota: string) {
   const semConsulta = rota.split(/[?#]/u, 1)[0] ?? ''
   const semOrigem = semConsulta.replace(/^[a-z][a-z\d+.-]{0,20}:\/\/[^/]*/iu, '')
-  const segmentos = semOrigem.slice(0, 200).split('/')
+  // Cortar o caminho pode deixar visível o começo de uma credencial.
+  if (semOrigem.length > 200) return '/:oculto'
+  const segmentos = semOrigem.split('/')
   return segmentos
     .map((parte) => {
       const achados = new Set<Categoria>()
