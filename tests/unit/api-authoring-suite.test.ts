@@ -11,6 +11,7 @@ import { promisify } from 'node:util'
 import ts from 'typescript'
 
 import type { CaptureReport } from '../../src/modules/automation/api/capture/runner/api-capture-model.js'
+import { headerReferences } from '../../src/modules/automation/audit/sources.js'
 import { automationCommand } from '../../src/modules/automation/index.js'
 import { scaffold } from '../../src/modules/automation/project/scaffold.js'
 
@@ -22,7 +23,10 @@ function guideSpec() {
   const guide = readFileSync(join(repository, 'docs/automacao-api-autoria.md'), 'utf8')
   const examples = [...guide.replaceAll('\r\n', '\n').matchAll(/```ts\n([\s\S]*?)```/gu)]
   assert.equal(examples.length, 1, 'the guide has one complete example')
-  return String(examples[0]?.[1])
+  const spec = String(examples[0]?.[1])
+  const source = ts.createSourceFile(SPEC, spec, ts.ScriptTarget.Latest)
+  assert.ok(headerReferences(source).has('docs/contrato.md#cancelamento'))
+  return spec
 }
 
 const client = `import type { APIRequestContext, APIResponse } from '@playwright/test'

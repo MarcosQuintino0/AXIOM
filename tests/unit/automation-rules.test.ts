@@ -232,6 +232,28 @@ test('reports cases excluded by an enclosing suite, inside the case or for the w
   assert.doesNotMatch(excluded, /\bC\b/)
 })
 
+test('keeps Cypress cases without an implementation pending in the catalog', async (context) => {
+  const { base, save } = setup(context)
+  const spec = 'cypress/e2e/estoque.cy.ts'
+  save(spec, "it('Deve devolver o saldo [EST-02]')")
+  save(
+    'docs/rules.json',
+    JSON.stringify(catalog([rule('E-04', [], { cases: [{ id: 'EST-02', spec }] })])),
+  )
+  const args = ['render', '--project', '.', '--profile', 'cypress', '--manifest', 'docs/rules.json']
+  const report = (await rulesCommand(base, args)) as Report
+  assert.deepEqual(codes(report), ['excluded-case'])
+  assert.match(report.markdown, /caso Cypress pendente ou desativado/)
+  assert.equal(report.summary.pending, 1)
+  assert.equal(report.summary.mapped, 0)
+})
+
+test('explains the privacy filter without reflecting private spec paths', async (context) => {
+  const { run } = setup(context)
+  const cases = [{ id: 'A', spec: 'tests/token-expirado.spec.ts' }]
+  await assert.rejects(run(catalog([rule('X', [], { cases })])), /without private names/)
+})
+
 test('rejects unsafe paths, unknown fields, wrong types and repeated JSON keys', async (context) => {
   const { save, run, base } = setup(context)
   const unsafe = [
@@ -267,14 +289,9 @@ test('refuses linked directories for specs, sources, documents and manifests', a
   save('docs/keep.md', '')
   save('elsewhere/x.spec.ts', PLAYWRIGHT + "test('Out [OUT]', () => {})")
   save('elsewhere/rules.json', JSON.stringify(catalog([rule('X')])))
-  try {
-    // Junctions do not require elevation on Windows.
-    symlinkSync(join(base, 'elsewhere'), join(base, 'tests', 'linked'), 'junction')
-    symlinkSync(join(base, 'elsewhere'), join(base, 'docs', 'linked'), 'junction')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EPERM') throw error
-    return context.skip('the system denied link creation')
-  }
+  // Junctions do not require elevation on Windows.
+  symlinkSync(join(base, 'elsewhere'), join(base, 'tests', 'linked'), 'junction')
+  symlinkSync(join(base, 'elsewhere'), join(base, 'docs', 'linked'), 'junction')
   const manifest = catalog(
     [
       rule('X', [], {

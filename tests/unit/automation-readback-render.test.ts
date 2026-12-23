@@ -163,20 +163,25 @@ function simulatedRun(
   return { result: execute({ request }, {}), sequence, observations, beforeWrite }
 }
 
-for (const template of API_TEMPLATES) {
-  const { steps, failures } = template
+function reads({ steps }: ApiTemplate) {
   const initialRead = ['prepare', steps.initial, 'open 1', 'get 1', 'close 1']
   const finalRead = [steps.final, 'open 2', 'get 2', 'close 2']
+  return { initialRead, finalRead }
+}
 
-  test(`${template.name}: verifies the field before and after the write using separate disposable contexts`, async () => {
+test('verifies the field before and after the write using separate disposable contexts', async () => {
+  for (const template of API_TEMPLATES) {
+    const { initialRead, finalRead } = reads(template)
     const { result, sequence, observations, beforeWrite } = simulatedRun(template)
     await result
     assert.deepEqual(sequence, [...initialRead, 'record initial', 'write', ...finalRead])
     assert.deepEqual(beforeWrite, [18])
     assert.deepEqual(observations, [9])
-  })
+  }
+})
 
-  test(`${template.name}: a reviewed null readback requires a present field after the write`, async () => {
+test('a reviewed null readback requires a present field after the write', async () => {
+  for (const template of API_TEMPLATES) {
     const control = simulatedRun(template, { finalValue: null }, null)
     await control.result
     assert.deepEqual(control.beforeWrite, [18])
@@ -186,9 +191,13 @@ for (const template of API_TEMPLATES) {
     assert.deepEqual(missing.beforeWrite, [18])
     assert.deepEqual(missing.observations, [undefined])
     assert.deepEqual(missing.sequence, control.sequence)
-  })
+  }
+})
 
-  test(`${template.name}: isolates the central mismatch from initial, write and final status failures`, async () => {
+test('isolates the central mismatch from initial, write and final status failures', async () => {
+  for (const template of API_TEMPLATES) {
+    const { failures } = template
+    const { initialRead, finalRead } = reads(template)
     const cases = [
       { options: { initial: 9 }, error: failures.initial, sequence: initialRead, values: [] },
       {
@@ -216,22 +225,23 @@ for (const template of API_TEMPLATES) {
       assert.deepEqual(sequence, example.sequence)
       assert.deepEqual(observations, example.values)
     }
-  })
+  }
+})
 
-  test(`${template.name}: keeps reviewed operands in the spec and supports a write with no earlier setup`, () => {
-    const last = script.setup.at(-1)
-    assert.ok(last)
-    const { spec, helper } = template.render(rule, { ...script, setup: [last] })
-    assert.doesNotMatch(helper, template.preparation)
-    assert.doesNotMatch(helper, /\b9\b|\b18\b|summary\.total/)
-    assert.doesNotMatch(spec, /(?:prepare|prepararDados)\(request\)/)
+test('keeps reviewed operands in the spec and supports a write with no earlier setup', () => {
+  const last = script.setup.at(-1)
+  assert.ok(last)
+  const operation = { ...script, setup: [last] }
+  for (const template of API_TEMPLATES) {
+    const { spec, helper } = template.render(rule, operation)
+    assert.doesNotMatch(helper, /prepare|\b9\b|\b18\b|summary\.total/)
+    assert.doesNotMatch(spec, /prepare\(request\)/)
+    assert.doesNotMatch(helper + spec, /prepararDados/)
     assert.match(spec, /toBe\(18\)/)
-    assert.ok(spec.includes(template.expected + '9\n'))
-  })
-}
-
-test('refuses a readback without comparison support', () => {
-  assert.throws(() => renderApi(rule, script, false), /comparison support/)
+    if (template.language === 'en') assert.match(spec, /const expected = 9/)
+    else assert.match(spec, /const esperado = 9/)
+  }
+  assert.throws(() => renderApi(rule, operation, false), /comparison support/)
 })
 
 test('marks API support files and publishes both observed operands of a completed readback', (context) => {

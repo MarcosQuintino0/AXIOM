@@ -34,36 +34,30 @@ function portugueseReader() {
 /** Both API templates share one capture contract and differ in folders and language. */
 export const API_TEMPLATES = [
   {
-    name: 'existing English suite',
+    language: 'en',
     support: '../../src/support/',
     render: (rule: ApprovedCase, script: ApiScript) => renderApi(rule, script, true),
     modules: (helper: string) => ({
       '../../src/clients/orders/apply-discount.ts': loadGenerated(helper),
       '../../src/clients/response-field.ts': loadGenerated(LEGACY_RESPONSE_FIELD),
     }),
-    expected: 'const expected = ',
-    preparation: /prepare/,
     steps: { initial: 'Initial readback', final: 'Final readback' },
     failures: {
-      entity: /Entity field/,
       initial: /Initial readback field/,
       write: /Write HTTP status/,
       final: /Final readback HTTP status/,
     },
   },
   {
-    name: 'new Portuguese suite',
+    language: 'pt',
     support: '../../src/suporte/',
     render: renderPortugueseApi,
     modules: (helper: string) => ({
       '../../src/clientes/orders/apply-discount.ts': loadGenerated(helper),
       '../../src/suporte/campo-da-resposta.ts': loadGenerated(portugueseReader()),
     }),
-    expected: 'const esperado = ',
-    preparation: /prepar/i,
     steps: { initial: 'Consulta inicial', final: 'Consulta após gravar' },
     failures: {
-      entity: /Identidade do registro/,
       initial: /Valor inicial de/,
       write: /Status HTTP da gravação/,
       final: /Consulta após gravar, status HTTP/,

@@ -39,9 +39,18 @@ export type Leitura = Omit<Conferencia, 'corpo'> & {
 
 const proibidos = new Set(['', '__proto__', 'constructor', 'prototype'])
 
+const etapas: readonly unknown[] = ['request', 'api', 'persistence']
+const fases: readonly unknown[] = ['transport', 'readback']
+
+// Rótulo publicado para um campo que deve estar ausente.
+const rotuloAusente = (caminho: string) => caminho + ' (presente)'
+
 function segmentos(caminho: string) {
+  // Um rótulo inválido não entra na mensagem: pode ser enorme ou ter várias linhas.
+  if (!captureLabel(caminho))
+    throw new Error('Erro de autoria: Caminho de campo inválido (não é um rótulo aceito)')
   const partes = caminho.split('.')
-  if (!captureLabel(caminho) || partes.some((parte) => proibidos.has(parte)))
+  if (partes.some((parte) => proibidos.has(parte)))
     throw new Error('Caminho de campo inválido: ' + JSON.stringify(caminho))
   return partes
 }
@@ -80,26 +89,58 @@ function presenca(corpo: unknown, caminho: string) {
   return Object.hasOwn(pai, ultima)
 }
 
-function validar(conferencia: Omit<Conferencia, 'corpo'>) {
-  const { criterio, alvo, campos, ausentes = [], entidade } = conferencia
-  const falhar = (motivo: string, caminho?: string): never => {
-    const onde = `critério "${criterio}", alvo "${alvo}"`
-    const campo = caminho === undefined ? '' : `, caminho "${caminho}"`
-    throw new Error(`Erro de autoria na conferência (${onde}${campo}): ${motivo}`)
+type Declaracao = Omit<Conferencia, 'corpo'>
+
+function recusar(conferencia: Declaracao, motivo: string, caminho?: string): never {
+  const onde = `critério "${conferencia.criterio}", alvo "${conferencia.alvo}"`
+  const campo = caminho === undefined ? '' : `, caminho "${caminho}"`
+  throw new Error(`Erro de autoria na conferência (${onde}${campo}): ${motivo}`)
+}
+
+// Vem antes das demais regras, cujas mensagens citam o critério e o alvo.
+function validarRotulos({ criterio, alvo, etapa, entidade }: Declaracao) {
+  const falhar = (motivo: string): never => {
+    throw new Error('Erro de autoria na conferência: ' + motivo)
   }
-  if (!objetoSimples(campos)) falhar('"campos" deve ser um objeto simples de caminho e valor')
-  const esperados = Object.entries(campos)
-  const caminhos = [...esperados.map(([caminho]) => caminho), ...ausentes]
-  if (caminhos.length === 0) falhar('informe ao menos um item em "campos" ou "ausentes"')
-  for (const [caminho, esperado] of esperados)
-    if (!scalar(esperado))
-      falhar('o esperado deve ser texto, número finito (sem -0), booleano ou null', caminho)
+  const rotulo = 'deve ter de 1 a 500 caracteres, sem espaço nas bordas, tab ou quebra de linha'
+  if (!captureLabel(criterio)) falhar('"criterio" ' + rotulo)
+  if (!captureLabel(alvo)) falhar('"alvo" ' + rotulo)
+  if (!etapas.includes(etapa)) falhar('"etapa" deve ser request, api ou persistence')
+  if (entidade && !captureLabel(entidade.apelido)) falhar('"entidade.apelido" ' + rotulo)
+}
+
+function validarCaminhos(conferencia: Declaracao, caminhos: readonly string[]) {
   for (const [posicao, caminho] of caminhos.entries()) {
     segmentos(caminho)
-    if (caminhos.indexOf(caminho) !== posicao) falhar('caminho repetido', caminho)
-    if (caminho === entidade?.campo)
-      falhar('o campo do ID da entidade já é conferido e não pode ser comparado', caminho)
+    if (caminhos.indexOf(caminho) !== posicao) recusar(conferencia, 'caminho repetido', caminho)
+    if (caminho === conferencia.entidade?.campo)
+      recusar(
+        conferencia,
+        'o campo do ID da entidade já é conferido e não pode ser comparado',
+        caminho,
+      )
   }
+}
+
+function validar(conferencia: Declaracao) {
+  validarRotulos(conferencia)
+  const { campos, ausentes = [], entidade } = conferencia
+  if (!objetoSimples(campos))
+    recusar(conferencia, '"campos" deve ser um objeto simples de caminho e valor')
+  const esperados = Object.entries(campos)
+  const caminhos = [...esperados.map(([caminho]) => caminho), ...ausentes]
+  if (caminhos.length === 0)
+    recusar(conferencia, 'informe ao menos um item em "campos" ou "ausentes"')
+  validarCaminhos(conferencia, caminhos)
+  if (ausentes.some((caminho) => !captureLabel(rotuloAusente(caminho))))
+    recusar(conferencia, 'caminho em "ausentes" longo demais para o rótulo publicado')
+  for (const [caminho, esperado] of esperados)
+    if (!scalar(esperado))
+      recusar(
+        conferencia,
+        'o esperado deve ser texto, número finito (sem -0), booleano ou null',
+        caminho,
+      )
   if (entidade) segmentos(entidade.campo)
 }
 
@@ -133,7 +174,7 @@ export function conferirCampos(captura: Captura, conferencia: Conferencia): read
     })
   for (const [caminho, esperado] of Object.entries(campos))
     comparar(caminho, lerCampo(corpo, caminho), esperado)
-  for (const caminho of ausentes) comparar(caminho + ' (presente)', presenca(corpo, caminho), false)
+  for (const caminho of ausentes) comparar(rotuloAusente(caminho), presenca(corpo, caminho), false)
   return [...Object.keys(campos), ...ausentes]
 }
 
@@ -144,6 +185,7 @@ export function conferirCampos(captura: Captura, conferencia: Conferencia): read
 export async function lerEConferir(captura: Captura, leitura: Leitura): Promise<unknown> {
   const { fase, ler, ...conferencia } = leitura
   validar(conferencia)
+  if (!fases.includes(fase)) recusar(conferencia, '"fase" deve ser transport ou readback')
   const corpo = await captura.phase(fase, ler)
   conferirCampos(captura, { ...conferencia, corpo })
   return corpo

@@ -243,6 +243,87 @@ test('raises a technical error, with no reading, when the response cannot be eva
   assert.deepEqual(run.readings, [])
 })
 
+// Parsed from JSON so that values outside the declared types reach the module.
+const untyped = (source: string) => JSON.parse(source) as Parameters<typeof analisarExposicao>[0]
+
+const unreadableBodies = [
+  {},
+  { semCorpo: true },
+  { texto: undefined, semCorpo: true },
+  untyped('{"texto":null}'),
+  untyped('{"texto":null,"semCorpo":true}'),
+  untyped('{"texto":0,"semCorpo":true}'),
+  untyped('{"texto":{},"semCorpo":true}'),
+  untyped('{"texto":"","semCorpo":"true"}'),
+  untyped('{"texto":"","semCorpo":1}'),
+]
+
+test('accepts a declared empty body only with an explicit empty string', () => {
+  for (const response of unreadableBodies) {
+    assert.equal(analisarExposicao(response).situacao, 'nao-avaliada', JSON.stringify(response))
+    const run = recorder()
+    assert.throws(() => conferirRespostaSegura(run.captura, check(response)), /não avaliada/)
+    assert.deepEqual(run.readings, [])
+  }
+  const run = recorder()
+  conferirRespostaSegura(run.captura, check({ texto: '', semCorpo: true }))
+  assert.equal(run.readings[0]?.actual, 'sem-indicio')
+})
+
+test('reviews numeric and nested values held under a credential field', () => {
+  for (const value of [
+    { senha: 123456 },
+    { senha: 0 },
+    { password: [987654] },
+    { senha: { valor: 'sintetica' } },
+    { client_secret: [{ atual: 42 }] },
+    { passwordHash: { a: [[{ b: { c: 'sintetica' } }]] } },
+    { usuario: { secret: { mascara: '****', real: 42 } } },
+  ]) {
+    assert.deepEqual(
+      analisarExposicao(body(value)),
+      { situacao: 'revisar', bloqueios: [], revisoes: ['campo-de-credencial'] },
+      JSON.stringify(value),
+    )
+  }
+  const deep = '{"senha":' + '['.repeat(5000) + '42' + ']'.repeat(5000) + '}'
+  assert.deepEqual(analisarExposicao({ texto: deep, tipoConteudo: json }).revisoes, [
+    'campo-de-credencial',
+  ])
+})
+
+test('keeps masked, boolean, null and empty values under a credential field benign', () => {
+  for (const value of [
+    { senha: '' },
+    { senha: null },
+    { senha: {} },
+    { senha: [] },
+    { hasPassword: true },
+    { hasPassword: false },
+    { senha: { valor: '********', definida: true, anterior: null, historico: [] } },
+    { client_secret: [{ atual: '[REDACTED]' }, ['****'], {}] },
+    { senha: '****', quantidade: 42, item: { valor: 'x' } },
+  ]) {
+    assert.equal(analisarExposicao(body(value)).situacao, 'sem-indicio', JSON.stringify(value))
+  }
+})
+
+test('never leaks a numeric or nested credential value', () => {
+  for (const value of [{ senha: 987654321 }, { client_secret: [{ atual: 'valor-privado' }] }]) {
+    const run = recorder()
+    let message = ''
+    try {
+      conferirRespostaSegura(run.captura, check(body(value)))
+    } catch (error) {
+      message = String(error)
+    }
+    assert.equal(run.readings[0]?.actual, 'revisar: campo-de-credencial')
+    const everything = JSON.stringify([message, run.readings, analisarExposicao(body(value))])
+    for (const secret of ['987654321', 'valor-privado'])
+      assert.equal(everything.includes(secret), false)
+  }
+})
+
 test('summarizes a call without query, fragment, origin or token-shaped segments', () => {
   const summary = resumoSeguroDaResposta({
     status: 500,

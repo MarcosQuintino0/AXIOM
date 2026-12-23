@@ -46,8 +46,12 @@ export type Efeito<T> = Operacao<T> & { antes: Estado; depois: Estado }
 
 export type Recusa<T> = Operacao<T> & {
   estado: Estado
-  /** Confere o status e o erro da recusa, depois que o estado foi relido. */
-  conferirResposta?: (resposta: T) => void | Promise<void>
+  /**
+   * Obrigatória: confere o status e o erro da recusa, depois que o estado foi
+   * relido. O apoio exige a função, mas não consegue saber se ela de fato compara
+   * status e erro: isso depende da revisão.
+   */
+  conferirResposta: (resposta: T) => void | Promise<void>
 }
 
 interface Ponto {
@@ -189,7 +193,9 @@ export async function provarEfeito<T>(captura: Captura, efeito: Efeito<T>): Prom
 /**
  * Comprova que uma operação recusada não mudou o estado: o mesmo `estado` vale
  * antes e depois. Exige campos de um corpo de sucesso. O status e o erro da
- * recusa são conferidos por quem chama, no retorno ou em `conferirResposta`.
+ * recusa são conferidos em `conferirResposta`, aguardada depois da releitura; um
+ * erro lançado ou rejeitado reprova. O apoio exige a função, mas não consegue
+ * saber se ela de fato compara status e erro: isso depende da revisão.
  */
 export async function provarRecusa<T>(captura: Captura, recusa: Recusa<T>): Promise<T> {
   const { estado, conferirResposta, ...operacao } = recusa
@@ -197,10 +203,14 @@ export async function provarRecusa<T>(captura: Captura, recusa: Recusa<T>): Prom
     throw new Error(
       `Erro de autoria (alvo "${recusa.alvo}"): a recusa exige campos de um estado legível`,
     )
+  if (typeof conferirResposta !== 'function')
+    throw new Error(
+      `Erro de autoria (alvo "${recusa.alvo}"): a recusa exige conferirResposta para o status e o erro`,
+    )
   const efeito = { ...operacao, antes: estado, depois: estado }
   validar(efeito)
   const resposta = await percorrer(captura, efeito)
-  await conferirResposta?.(resposta)
+  await conferirResposta(resposta)
   return resposta
 }
 

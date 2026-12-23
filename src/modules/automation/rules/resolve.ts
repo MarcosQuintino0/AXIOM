@@ -67,7 +67,7 @@ function resolveCase(context: Context, reference: CaseReference, rule: string): 
     return unconfirmed
   }
   if (!declared.some((item) => item.excluded)) return { id, spec, state: 'found' }
-  review(context, 'excluded-case', 'Case ' + id + ' is excluded with skip or fixme', {
+  review(context, 'excluded-case', 'Case ' + id + ' has a pending or conditional exclusion', {
     rule,
     file: spec,
   })

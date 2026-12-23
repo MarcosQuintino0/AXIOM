@@ -28,7 +28,11 @@ function text(value: unknown, where: string, max: number) {
 function relativePath(value: unknown, where: string) {
   const declared = text(value, where, 500)
   const path = safeRelative(declared)
-  check(path, where + ' must be a relative path inside the project')
+  check(
+    path,
+    where +
+      ' must be a relative path inside the project without private names (e.g. .env, token, password, secret)',
+  )
   return path
 }
 

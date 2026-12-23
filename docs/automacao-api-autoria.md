@@ -38,6 +38,8 @@ continua lá, porque o gerador depende dele. O catálogo `docs/REGRAS.md` sai do
 - Comentário explica o motivo ou um limite específico.
 - O título diz a condição e o efeito e termina com `[ID]`.
 - O cabeçalho traz Escopo, Limite, Regra e Fonte em linguagem simples.
+- Em cada linha de Fonte use o caminho e a âncora exatos do plano, sem
+  texto adicional. A auditoria compara a referência inteira com a fonte.
 
 ## Exemplo
 
@@ -49,7 +51,7 @@ O cliente fica em `src/clientes/reservas.ts`, só faz chamadas e devolve
  * Escopo: cancelamento de uma reserva confirmada.
  * Limite: não cobre reembolso nem aviso por e-mail.
  * Regra: RES-01, cancelar muda a situação para CANCELADA.
- * Fonte: contrato de reservas, seção Cancelamento, revisão 3.
+ * Fonte: docs/contrato.md#cancelamento
  */
 import { buscarReserva, cancelarReserva, criarReserva } from '../../src/clientes/reservas.ts'
 import { lerCampo } from '../../src/suporte/conferencia.ts'
@@ -114,7 +116,9 @@ Os apoios vêm em projetos criados com `--with-data`.
 gera uma leitura de valor simples na captura. Sem campo e sem ausente, a
 chamada é recusada. Campo que não veio é divergência. Para conferir de quem é o
 resultado, fixe o ID com `capture.bindEntity` e passe `entidade`. O campo do ID
-não se repete em `campos`.
+não se repete em `campos`. `lerEConferir` valida critério, alvo, etapa, fase,
+campos e apelido antes de executar `ler`. Só a captura sabe se o apelido foi
+fixado, então chame `bindEntity` antes.
 
 ## Efeito e recusa
 
@@ -130,9 +134,11 @@ Depois de POST, PUT, PATCH ou DELETE, faça um GET independente quando houver.
   permanecer igual, como outra reserva do mesmo cliente. Cada um é relido antes
   e depois.
 
-Na recusa, use `provarRecusa` com `estado` no lugar de `antes` e `depois`, e
-confira o status e o erro em `conferirResposta`. Confira os efeitos colaterais
-e a persistência que a regra pede.
+Na recusa, use `provarRecusa` com `estado` no lugar de `antes` e `depois`.
+`conferirResposta` é obrigatória: sem ela, a chamada é recusada antes de
+qualquer leitura ou operação. Compare nela o status e o erro da recusa. O apoio
+não detecta uma função que não compara nada, e isso fica para a revisão.
+Confira os efeitos colaterais e a persistência que a regra pede.
 
 Não há espera nem repetição de leitura. Se a gravação for assíncrona, a
 releitura imediata pode divergir. Defina outra prova com quem responde pela
@@ -149,8 +155,11 @@ para a entrega e não presuma sucesso pela resposta da escrita.
 
 Passe toda resposta de erro por
 `conferirRespostaSegura(capture, { criterio, alvo, resposta, aceitos })`.
-`resposta` leva `texto`, `tipoConteudo` e, quando o contrato não prevê corpo,
-`semCorpo`. Em campo com texto digitado por usuário, pode informar
+`resposta` leva `texto` e `tipoConteudo`. Quando o contrato não prevê corpo,
+passe `semCorpo: true` com o `texto` vazio que foi lido. Sem `texto`, a resposta
+não é avaliada. Campo com nome de credencial pede revisão também quando o valor
+é numérico ou está aninhado. Valor mascarado, booleano ou nulo não pede. Em
+campo com texto digitado por usuário, pode informar
 `camposDeTextoLivre`. O apoio procura rastro de pilha, detalhe interno de banco
 e segredo no que já foi recebido. Indício inequívoco reprova. Indício ambíguo
 também reprova até a revisão registrar o motivo em `aceitos`, por categoria.

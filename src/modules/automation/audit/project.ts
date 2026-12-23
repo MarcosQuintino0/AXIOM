@@ -202,9 +202,7 @@ function inspectCases(parsed: Syntax, selection: Selection, notes: Finding[]) {
     const control = runnerControl(call, parsed, selection.profile)
     if (!control) continue
     const { declared } = checkDeclaration(call, parsed, selection.profile, [])
-    const cypressPending =
-      selection.profile === 'cypress' && control.kind === 'case' && call.arguments.length === 1
-    const excluded = control.excluded || cypressPending
+    const { excluded } = control
     if (excluded && !declared) {
       blocker(
         notes,

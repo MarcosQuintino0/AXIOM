@@ -89,14 +89,21 @@ function playwrightControl(names: string[], call: ts.CallExpression): Control | 
   return { kind, focused: modifiers.includes('only'), excluded, registration }
 }
 
-function cypressControl(name: string, names: string[]): Control | undefined {
+function cypressControl(
+  name: string,
+  names: string[],
+  call: ts.CallExpression,
+): Control | undefined {
   const kind = CYPRESS_SUITES.has(name) ? 'suite' : 'case'
   if (kind === 'case' && !CYPRESS_TESTS.has(name)) return undefined
   if (!names.every((part) => part === 'only' || part === 'skip')) return undefined
   return {
     kind,
     focused: names.includes('only'),
-    excluded: names.includes('skip') || name.startsWith('x'),
+    excluded:
+      names.includes('skip') ||
+      name.startsWith('x') ||
+      (kind === 'case' && call.arguments.length === 1),
     registration: true,
   }
 }
@@ -112,7 +119,7 @@ export function runnerControl(
   profile: Profile,
 ) {
   const { name, names } = runnerPath(call.expression, checker, profile, fixtures)
-  if (profile === 'cypress') return name ? cypressControl(name, names) : undefined
+  if (profile === 'cypress') return name ? cypressControl(name, names, call) : undefined
   return name === 'test' ? playwrightControl(names, call) : undefined
 }
 

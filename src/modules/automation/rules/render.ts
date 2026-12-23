@@ -75,8 +75,14 @@ function caseLine(document: string, { id, spec, state }: ResolvedCase) {
   if (state === 'unconfirmed')
     return '  - ' + inert(id) + ' em ' + inert(spec) + ' (não confirmado, sem link)'
   const link = '[' + inert(id) + '](' + relativeLink(document, spec) + ')'
-  const note = state === 'excluded' ? ' (excluído da execução com skip ou fixme)' : ''
+  const note = state === 'excluded' ? exclusionNote(spec) : ''
   return '  - ' + link + ' em ' + inert(spec) + note
+}
+
+function exclusionNote(spec: string) {
+  return /\.cy\.[cm]?[jt]sx?$/i.test(spec)
+    ? ' (caso Cypress pendente ou desativado)'
+    : ' (pode ser excluído da execução com skip ou fixme)'
 }
 
 function detail(document: string, { rule, anchor }: Entry, level: string) {

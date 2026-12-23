@@ -115,7 +115,6 @@ async function runGenerated(
   template: ApiTemplate,
   responses: ReturnType<typeof payload>[],
 ) {
-  captureEnvironment(context)
   const root = tempProject(context, evidenceFiles('api', 'orders', 'store'))
   const support = (name: string) =>
     import(pathToFileURL(join(root, 'src/support/comparison-' + name + '.ts')).href)
@@ -196,8 +195,9 @@ function observation(sequence: number, subject: Subject, value: number) {
   return { kind: 'observation', sequence, subject, value }
 }
 
-for (const template of API_TEMPLATES) {
-  test(`${template.name}: publishes the response identity before its business field in the same trace`, async (context) => {
+test('publishes the response identity before its business field in the same trace', async (context) => {
+  captureEnvironment(context)
+  for (const template of API_TEMPLATES) {
     const { trace, error } = await runGenerated(context, template, [payload(12, 9)])
     const effect = { stage: 'api', target: 'response', field: rule.subject } as const
     assert.equal(error, undefined)
@@ -207,9 +207,12 @@ for (const template of API_TEMPLATES) {
       { kind: 'comparison', sequence: 3, actual: 2, expected: { kind: 'literal', value: 9 } },
     ])
     assert.deepEqual(trace.terminal, { kind: 'passed' })
-  })
+  }
+})
 
-  test(`${template.name}: publishes both readback identities and binds a mismatch to the final business field`, async (context) => {
+test('publishes both readback identities and binds a mismatch to the final business field', async (context) => {
+  captureEnvironment(context)
+  for (const template of API_TEMPLATES) {
     const responses = [payload(12, 18), payload(12, 21)]
     const { trace, writes } = await runGenerated(context, template, responses)
     const initial = { stage: 'api', target: resource, field: rule.subject } as const
@@ -223,9 +226,12 @@ for (const template of API_TEMPLATES) {
       { kind: 'comparison', sequence: 5, actual: 4, expected: { kind: 'literal', value: 9 } },
     ])
     assert.deepEqual(trace.terminal, { kind: 'failed', sequence: 5 })
-  })
+  }
+})
 
-  test(`${template.name}: interrupts a response or readback whose observed identity does not match`, async (context) => {
+test('interrupts a response or readback whose observed identity does not match', async (context) => {
+  captureEnvironment(context)
+  for (const template of API_TEMPLATES) {
     const cases = [
       { name: 'missing response ID', responses: [payload(undefined, 21)], writes: 0 },
       { name: 'different initial ID', responses: [payload(13, 18), payload(12, 21)], writes: 0 },
@@ -238,11 +244,12 @@ for (const template of API_TEMPLATES) {
     for (const example of cases) {
       await context.test(example.name, async (child) => {
         const { trace, writes, error } = await runGenerated(child, template, example.responses)
-        assert.match(error?.message ?? '', template.failures.entity)
+        if (template.language === 'en') assert.match(error?.message ?? '', /Entity field/)
+        else assert.match(error?.message ?? '', /Identidade do registro/)
         assert.equal(writes, example.writes)
         assert.deepEqual(trace.events, [])
         assert.deepEqual(trace.terminal, { kind: 'interrupted', code: 'comparison-not-reached' })
       })
     }
-  })
-}
+  }
+})

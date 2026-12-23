@@ -161,25 +161,31 @@ function examinar(texto: string, achados: Set<Categoria>, textoLivre = false) {
 interface No {
   valor: unknown
   campo: string
+  /** O próprio nó ou um ancestral está em um campo com nome de credencial. */
+  sigiloso: boolean
 }
 
-function filhos({ valor, campo }: No, achados: Set<Categoria>): No[] {
-  if (Array.isArray(valor)) return valor.map((item: unknown) => ({ valor: item, campo }))
+function filhos({ valor, campo, sigiloso }: No, achados: Set<Categoria>): No[] {
+  if (Array.isArray(valor)) return valor.map((item: unknown) => ({ valor: item, campo, sigiloso }))
   if (typeof valor !== 'object' || valor === null) return []
   return Object.entries(valor).map(([nome, item]: [string, unknown]) => {
     examinar(nome, achados)
-    return { valor: item, campo: nome }
+    return { valor: item, campo: nome, sigiloso: sigiloso || campoDeCredencial(nome) }
   })
 }
 
+// Booleanos, nulos e contêineres vazios não carregam um segredo.
+const segredoAparente = (valor: unknown) =>
+  typeof valor === 'number' || (typeof valor === 'string' && !mascarado(valor))
+
 // Percorre com pilha própria: um JSON muito aninhado não estoura a recursão.
 function examinarJson(raiz: unknown, livres: ReadonlySet<string>, achados: Set<Categoria>) {
-  const pendentes: No[] = [{ valor: raiz, campo: '' }]
+  const pendentes: No[] = [{ valor: raiz, campo: '', sigiloso: false }]
   for (let no = pendentes.pop(); no; no = pendentes.pop()) {
-    const { valor, campo } = no
+    const { valor, campo, sigiloso } = no
+    if (sigiloso && segredoAparente(valor)) achados.add('campo-de-credencial')
     if (typeof valor === 'string') {
       examinar(valor, achados, livres.has(campo))
-      if (campoDeCredencial(campo) && !mascarado(valor)) achados.add('campo-de-credencial')
       continue
     }
     for (const filho of filhos(no, achados)) pendentes.push(filho)
@@ -221,20 +227,23 @@ function resultado(achados: ReadonlySet<Categoria>): Analise {
 }
 
 /**
- * Classifica o corpo de uma resposta. Corpo ausente, vazio sem `semCorpo`,
- * binário ou acima de 1 MiB resulta em `nao-avaliada`, nunca em `sem-indicio`.
- * JSON válido tem chaves e valores decodificados avaliados; o restante é lido
- * como texto.
+ * Classifica o corpo de uma resposta. Corpo ausente (com ou sem `semCorpo`),
+ * vazio sem `semCorpo`, binário ou acima de 1 MiB resulta em `nao-avaliada`,
+ * nunca em `sem-indicio`. JSON válido tem chaves e valores decodificados
+ * avaliados; o restante é lido como texto. Sob um campo com nome de credencial,
+ * em qualquer profundidade, número ou texto sem máscara pede revisão.
  */
 export function analisarExposicao(resposta: RespostaRecebida): Analise {
   const { texto, tipoConteudo, semCorpo, camposDeTextoLivre = [] } = resposta
   const achados = new Set<Categoria>()
-  if (semCorpo) {
-    if (texto) throw new Error('A resposta foi declarada sem corpo, mas veio com conteúdo')
+  const naoAvaliada: Analise = { situacao: 'nao-avaliada', bloqueios: [], revisoes: [] }
+  // Em tempo de execução, o chamador pode entregar um corpo ausente ou não textual.
+  if (typeof texto !== 'string') return naoAvaliada
+  if (semCorpo === true) {
+    if (texto !== '') throw new Error('A resposta foi declarada sem corpo, mas veio com conteúdo')
     return resultado(achados)
   }
-  if (texto === undefined || !avaliavel(texto, tipoConteudo))
-    return { situacao: 'nao-avaliada', bloqueios: [], revisoes: [] }
+  if (!avaliavel(texto, tipoConteudo)) return naoAvaliada
   const json = lerJson(texto)
   if (json) examinarJson(json.valor, new Set(camposDeTextoLivre), achados)
   else examinar(texto, achados)

@@ -70,7 +70,10 @@ um teste.
 
 Os caminhos são relativos ao projeto. São recusados `..`, caminho absoluto ou
 de rede, URL, link simbólico, diretório vinculado e nomes que parecem privados,
-como `.env` ou um arquivo chamado `password`. O `document` precisa ficar em
+como `.env` ou um nome que contém `password`, `token` ou `secret` como
+segmento. Por exemplo, `token-expirado.spec.ts` é recusado pelo filtro do
+catálogo. Prefira um nome de comportamento como `sessao-expirada.spec.ts`.
+O `document` precisa ficar em
 `docs/` e terminar em `.md`. O manifesto precisa terminar em `.json`.
 
 Os textos têm uma linha e tamanho limitado.
@@ -172,6 +175,7 @@ Os achados `review` pedem uma decisão de quem conhece a regra.
 
 - A leitura das specs é estática. Título montado em tempo de execução não é
   reconhecido. Uma spec com erro de sintaxe não fornece casos.
+- No Cypress, um teste declarado só com o título fica pendente.
 - A exclusão é reconhecida na declaração do caso, na suíte em volta, no corpo do
   teste e no arquivo inteiro. Um `skip` com condição também conta como exclusão,
   porque a condição não é avaliada.

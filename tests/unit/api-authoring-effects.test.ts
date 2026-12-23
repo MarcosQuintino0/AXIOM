@@ -222,6 +222,7 @@ test('rejects a read that hands back the earlier object instead of a new GET', a
     ler: () => Promise.resolve(reading),
     executar: api.change(() => undefined, 409),
     estado: { status: 200, campos: { estado: 'aberto' } },
+    conferirResposta: (response: { status: number }) => assert.equal(response.status, 409),
   }
   assert.match(await failure(provarRecusa(prepared().captura, refusal)), /GET novo/)
   await provarRecusa(prepared().captura, { ...refusal, ler: api.get('p1') })
@@ -251,6 +252,54 @@ test('proves a refusal keeps the state, and catches a refusal that writes', asyn
       /exige campos/,
     )
   assert.deepEqual(api.calls, [])
+})
+
+const checkedRefusal = (api: ReturnType<typeof service>, status = 409) => ({
+  criterio: 'pedido.recusar',
+  alvo: 'pedido',
+  entidade: entity,
+  ler: api.get('p1'),
+  executar: api.change(() => undefined, status),
+  estado: { status: 200, campos: { estado: 'aberto' } },
+  conferirResposta: (response: { status: number }) => assert.equal(response.status, 409),
+})
+
+test('requires a response check function before any read, phase or operation', async () => {
+  const api = service()
+  const run = prepared()
+  const { conferirResposta: _check, ...unchecked } = checkedRefusal(api)
+  const invalid: unknown[] = [
+    unchecked,
+    ...[undefined, null, 409].map((conferirResposta) => ({ ...unchecked, conferirResposta })),
+  ]
+  for (const refusal of invalid)
+    assert.match(
+      await failure(
+        provarRecusa(
+          run.captura,
+          refusal as Parameters<typeof provarRecusa<{ status: number }>>[1],
+        ),
+      ),
+      /Erro de autoria \(alvo "pedido"\): .*conferirResposta/,
+    )
+  assert.deepEqual([api.calls, run.log, run.readings], [[], [], []])
+})
+
+test('fails a refusal that answered success without writing, or whose async check rejects', async () => {
+  const silent = service()
+  assert.match(
+    await failure(provarRecusa(prepared().captura, checkedRefusal(silent, 200))),
+    /200 !== 409/,
+  )
+  assert.deepEqual(silent.calls, ['GET p1', 'WRITE', 'GET p1'])
+  const rejecting = {
+    ...checkedRefusal(service()),
+    conferirResposta: () => Promise.reject(new Error('synthetic refusal mismatch')),
+  }
+  assert.match(
+    await failure(provarRecusa(prepared().captura, rejecting)),
+    /synthetic refusal mismatch/,
+  )
 })
 
 test('records a pending proof as an annotation and no successful reading', () => {

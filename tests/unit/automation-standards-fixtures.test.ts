@@ -262,13 +262,9 @@ test('refuses a fixture module that is a symbolic link', async (context) => {
   save(SPEC, spec(IMPORT))
   const real = save('real/teste.ts', MODULE)
   mkdirSync(join(base, 'src/suporte'), { recursive: true })
-  try {
-    symlinkSync(real, join(base, FIXTURE), 'file')
-  } catch (error) {
-    if (!(error instanceof Error && 'code' in error && error.code === 'EPERM')) throw error
-    context.skip('The operating system denies file symbolic links')
-    return
-  }
+  // Windows may deny file links without elevation, so the linked entry is a junction there.
+  if (process.platform === 'win32') symlinkSync(dirname(real), join(base, FIXTURE), 'junction')
+  else symlinkSync(real, join(base, FIXTURE), 'file')
   assertUnrecognized(await check(), inventory())
 })
 

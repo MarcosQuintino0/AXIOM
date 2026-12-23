@@ -221,6 +221,89 @@ test('reads inside the phase, compares after it and returns the body', async () 
   assert.equal(read, false, 'authoring mistakes are refused before the operation')
 })
 
+async function assertRefusedEarly(name: string, change: Record<string, unknown>, label: unknown) {
+  const { captura, calls, phases } = fake()
+  const { corpo: _corpo, ...check } = base
+  let read = false
+  const reading = {
+    ...check,
+    fase: 'readback',
+    ler: () => {
+      read = true
+      return Promise.resolve(body)
+    },
+    ...change,
+  }
+  const refused = (error: Error) => {
+    assert.match(error.message, /^Erro de autoria/, name)
+    if (typeof label !== 'string' || label === '') return true
+    for (const echo of [label, JSON.stringify(label).slice(1, -1)])
+      assert.ok(!error.message.includes(echo), name)
+    return true
+  }
+  await assert.rejects(
+    lerEConferir(captura, reading as Parameters<typeof lerEConferir>[1]),
+    refused,
+  )
+  if (!('fase' in change))
+    assert.throws(
+      () => conferirCampos(captura, { ...base, ...change } as Conferencia),
+      refused,
+      name,
+    )
+  assert.equal(read, false, name)
+  assert.deepEqual(phases, [], name)
+  assert.equal(calls.length, 0, name)
+}
+
+test('refuses invalid labels before reading, opening a phase or comparing', async () => {
+  const invalid: Array<[string, unknown]> = [
+    ['missing', undefined],
+    ['not a string', 42],
+    ['empty', ''],
+    ['leading space', ' padded'],
+    ['trailing space', 'padded '],
+    ['tab', 'a\tb'],
+    ['line break', 'a\nb'],
+    ['carriage return', 'a\rb'],
+    ['too long', 'x'.repeat(501)],
+  ]
+  for (const [name, label] of invalid) {
+    await assertRefusedEarly('criterion ' + name, { criterio: label }, label)
+    await assertRefusedEarly('target ' + name, { alvo: label }, label)
+    await assertRefusedEarly('alias ' + name, { entidade: { apelido: label, campo: 'id' } }, label)
+    await assertRefusedEarly('absent path ' + name, { ausentes: [label] }, label)
+    await assertRefusedEarly('stage ' + name, { etapa: label }, label)
+    await assertRefusedEarly('phase ' + name, { fase: label }, label)
+  }
+  for (const stage of ['transport', 'API'])
+    await assertRefusedEarly('stage ' + stage, { etapa: stage }, stage)
+  for (const phase of ['preparation', 'runner', 'cleanup'])
+    await assertRefusedEarly('phase ' + phase, { fase: phase }, phase)
+  for (const path of [' padded', 'a\nb', 'x'.repeat(501)])
+    await assertRefusedEarly('field path', { campos: { [path]: Number.NaN } }, path)
+  const absent = 'x'.repeat(490)
+  await assertRefusedEarly('suffixed absent label', { ausentes: [absent] }, absent)
+})
+
+test('accepts labels at the 500 character limit', async () => {
+  const { captura, calls } = fake()
+  const { corpo: _corpo, ...check } = base
+  const limit = 'x'.repeat(500)
+  const absent = 'y'.repeat(500 - ' (presente)'.length)
+  await lerEConferir(captura, {
+    ...check,
+    criterio: limit,
+    alvo: limit,
+    entidade: { apelido: limit, campo: 'id' },
+    ausentes: [absent],
+    fase: 'transport',
+    ler: () => Promise.resolve(body),
+  })
+  assert.equal(calls.length, 2)
+  assert.equal(calls[1]?.subject.field.length, 500)
+})
+
 test('rewrites template imports and refuses any that would break in the suite', () => {
   const rewritten = suiteSource(
     [
