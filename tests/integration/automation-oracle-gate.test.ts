@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 
@@ -128,7 +128,7 @@ async function setup(context: TestContext, mode: 'read' | 'write' = 'read') {
 
   const judge = async (review?: Review) =>
     gate('--oracle', 'request.json', '--seal', await seal(review))
-  return { save, spec, documents, seal, gate, judge }
+  return { root, save, spec, documents, seal, gate, judge }
 }
 
 function blockers({ oracle }: Gate) {
@@ -228,10 +228,10 @@ test('compares the reviewed value with the capture and not with the declaration'
   assert.equal((await space.judge({ assertions: [assertionOf(1, { observed: 8 })] })).passed, true)
 })
 
-test('requires the captured effect and reports a linked subject without capture', async (context) => {
+test('blocks missing evidence for the reviewed effect and secondary subjects', async (context) => {
   const space = await setup(context)
   const tax = { ...execution, subject: { ...subject, field: 'tax' } }
-  await refuses(space, { executions: { E1: tax } }, ['effect-not-reviewed'])
+  await refuses(space, { executions: { E1: tax } }, ['not-captured', 'effect-not-reviewed'])
   const extra = assertionOf(1, { id: 'E9', target: 'body.tax', expectation: 'tax' })
   const [base] = [ruleOf(1)]
   const expectations = [
@@ -243,10 +243,20 @@ test('requires the captured effect and reports a linked subject without capture'
     rules: [{ ...base, expectations }],
     executions: { E1: execution, E9: tax },
   })
-  assert.equal(result.passed, true)
+  assert.equal(result.passed, false)
   assert.partialDeepStrictEqual(result.oracle?.findings, [
-    { code: 'not-captured', severity: 'review', assertion: 'E9' },
+    { code: 'not-captured', severity: 'blocker', assertion: 'E9' },
   ])
+})
+
+test('does not round a raw external trace into agreement with the approved number', async (context) => {
+  const space = await setup(context)
+  const path = join(space.root, 'good-1.json')
+  const trace = readFileSync(path, 'utf8')
+  const changed = trace.replace('"value":8', '"value":8.0000000000000001')
+  assert.notEqual(changed, trace)
+  writeFileSync(path, changed)
+  await assert.rejects(space.judge(), /Inexact JSON number/)
 })
 
 test('blocks a removal disguised as characterization beside an accepted assertion', async (context) => {

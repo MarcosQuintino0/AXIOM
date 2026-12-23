@@ -40,8 +40,9 @@ export function strictJson(
   try {
     value = JSON.parse(text, reviver)
   } catch (error) {
-    if (!(error instanceof SyntaxError)) throw error
-    throw new SyntaxError('Invalid automation JSON')
+    // Native syntax errors can include part of the input. Keep validation errors intact.
+    if (error instanceof SyntaxError) error.message = 'Invalid automation JSON'
+    throw error
   }
   requireUniqueFields(text)
   return value

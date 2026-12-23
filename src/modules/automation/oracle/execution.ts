@@ -4,6 +4,7 @@ import { choice, entries, fields, label, runLabel } from '../../product-map/vali
 import { collectContrast } from '../collect.js'
 import type { Checkpoint, Observation } from '../diagnostics/types.js'
 import { strictJson } from '../json.js'
+import { exactNumbers } from './values.js'
 
 /** Reviewed attempt that supports a gate, with the logical project name of its capture. */
 export interface Origin {
@@ -35,7 +36,9 @@ function parseLink(value: unknown) {
 }
 
 async function linkExecutions(root: string, link: ReturnType<typeof parseLink>) {
-  const { proof, data } = await collectContrast(root, link.plan)
+  const { proof, data } = await collectContrast(root, link.plan, (text) =>
+    strictJson(text, exactNumbers),
+  )
   check(proof.evidenceHash === link.evidenceHash, 'Evidence changed during the gate')
   const { attempts, scope } = proof[link.side]
   return attempts.map(({ attempt, traceIndex }): Execution => {

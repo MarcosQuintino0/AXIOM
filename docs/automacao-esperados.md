@@ -238,7 +238,7 @@ Sem contraste revisado (`review` no escopo) ou sem `execution`, o gate com
 | `captured-expected-mismatch` | Alinhar o esperado do teste executado à regra |
 | `captured-divergence` | Investigar o produto; não trocar o esperado |
 | `observed-mismatch` | Corrigir ou retirar `observed` |
-| `not-captured` | Aviso; a captura não tem um valor único para o `subject` |
+| `not-captured` | Aceite bloqueado até a captura conter um valor único para o `subject` revisado |
 
 ## Limites
 

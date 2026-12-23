@@ -26,12 +26,19 @@ function batch(value: unknown) {
   }
 }
 
-async function collect(root: string, declaration: ReturnType<typeof batch>, scope: unknown) {
+type Parser = (text: string) => unknown
+
+async function collect(
+  root: string,
+  declaration: ReturnType<typeof batch>,
+  scope: unknown,
+  parse: Parser,
+) {
   const traces: unknown[] = []
   const files = []
   let total = 0
   for (const path of declaration.files) {
-    const trace = await readMapJson(root, path, strictJson)
+    const trace = await readMapJson(root, path, parse)
     const bytes = JSON.stringify(trace)
     total += Buffer.byteLength(bytes)
     check(total <= 8 * 1024 * 1024, 'Split the trace set by case')
@@ -45,19 +52,19 @@ async function collect(root: string, declaration: ReturnType<typeof batch>, scop
 }
 
 /** Evaluate the declared evidence and retain the same validated traces for reviewed imports. */
-export async function collectContrast(root: string, manifest: string) {
+export async function collectContrast(root: string, manifest: string, parse: Parser = strictJson) {
   const raw = fields(
-    await readMapJson(root, manifest, strictJson),
+    await readMapJson(root, manifest, parse),
     'schema facts scope baseline contrast',
   )
   check(raw.schema === 1, 'Expected contrast schema 1')
-  const decision = planAutomation(await readMapJson(root, raw.facts, strictJson))
+  const decision = planAutomation(await readMapJson(root, raw.facts, parse))
   check(
     decision.decision === 'automate',
     'Contrast needs an independently approved preventive case',
   )
-  const baseline = await collect(root, batch(raw.baseline), raw.scope)
-  const contrast = await collect(root, batch(raw.contrast), raw.scope)
+  const baseline = await collect(root, batch(raw.baseline), raw.scope, parse)
+  const contrast = await collect(root, batch(raw.contrast), raw.scope, parse)
   const subject = effectSubject(decision)
   const data: unknown = {
     schema: 1,

@@ -69,7 +69,7 @@ export const REASONS = {
   ],
   'captured-divergence': [undefined, 'blocker', 'The captured value does not meet the assertion'],
   'observed-mismatch': [undefined, 'blocker', 'The declared observation differs from the capture'],
-  'not-captured': [undefined, 'review', 'The capture has no single value for this subject'],
+  'not-captured': [undefined, 'blocker', 'The capture has no single value for this subject'],
 } as const satisfies Record<
   string,
   readonly [Disposition | undefined, Severity | undefined, string]
