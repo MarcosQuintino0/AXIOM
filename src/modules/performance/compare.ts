@@ -1,11 +1,11 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { cpus, platform, release, totalmem } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 
 import type { Comparacao, Par, Rodada } from '../../contracts/performance.js'
 import { read, save } from '../../core/persistence/json.js'
-import { digest } from '../../core/shared/hash.js'
 import { k6Image } from '../../tools/performance/k6.js'
+import { fingerprint } from './fingerprint.js'
 import type { LoadedPerformanceMission } from './mission.js'
 import { type ProbeResult, probeVersions } from './probe.js'
 import type { ProbeFile } from './requests.js'
@@ -16,7 +16,6 @@ import { judge, type QueryCounts } from './verdict.js'
 
 export const DEFAULT_PAIRS = 5
 export const DEFAULT_STABILITY_ROUNDS = 2
-export const STABILITY_LIMIT_PERCENT = 5
 
 export interface CompareOptions {
   id: string
@@ -37,16 +36,6 @@ export const armOrder = (index: number): readonly ['a' | 'b', 'a' | 'b'] =>
 
 const file = (loaded: LoadedPerformanceMission, id: string) =>
   join(loaded.dir, 'comparacoes', id + '.json')
-
-/** Changes when the test or the versions change, so old rounds are never mixed in. */
-function fingerprint(loaded: LoadedPerformanceMission, options: CompareOptions): string {
-  const test = resolve(loaded.cwd, loaded.mission.pasta_k6, options.teste)
-  if (!existsSync(test)) throw new Error('Teste não encontrado na pasta_k6: ' + options.teste)
-  const versions = [options.original, options.alterada].map((name) => loaded.mission.versoes[name])
-  return digest(
-    JSON.stringify([readFileSync(test, 'utf8'), versions, options.api, options.teste]),
-  ).slice(0, 16)
-}
 
 function checkResume(loaded: LoadedPerformanceMission, id: string, print: string): void {
   const marker = join(loaded.dir, 'rodadas', id + '.impressao.json')
@@ -71,7 +60,7 @@ async function stability(loaded: LoadedPerformanceMission, options: CompareOptio
     }
   if (!options.estabilidade) return { arms, result: null }
   const medida = chooseMeasure([...arms.a, ...arms.b])
-  return { arms, result: stabilityOf(arms.a, arms.b, medida, STABILITY_LIMIT_PERCENT) }
+  return { arms, result: stabilityOf(arms.a, arms.b, medida) }
 }
 
 async function runPair(
@@ -208,7 +197,7 @@ export async function compareVersions(
     mkdirSync(join(detail, '..'), { recursive: true })
     save(detail, { ...check.result, rodadas: [...check.arms.a, ...check.arms.b] })
     throw new Error(
-      `Ambiente instável: a versão original variou ${check.result.diferenca_percentual}% contra ela mesma (limite ${STABILITY_LIMIT_PERCENT}%). A comparação parou. Feche outros programas e use outro --id. Detalhes: ${detail}`,
+      `Ambiente instável: a versão original variou ${check.result.diferenca_percentual}% contra ela mesma (limite ${check.result.limite_percentual}%). A comparação parou. Feche outros programas e use outro --id. Detalhes: ${detail}`,
     )
   }
   options.progress?.('conferindo respostas e consultas')

@@ -27,6 +27,12 @@ export function chooseMeasure(rounds: readonly Rodada[]): Medida {
   return rounds.every((round) => round.respostas >= MIN_RESPONSES_P99) ? 'p99' : 'p95'
 }
 
+/**
+ * Widest difference accepted between two arms of the same version. The p99 of a round rests on
+ * about 1% of the calls, so it moves more than the p95 on a machine that is otherwise quiet.
+ */
+export const STABILITY_LIMITS: Readonly<Record<Medida, number>> = { p99: 10, p95: 5 }
+
 /** Two decimal places. */
 export const round2 = (value: number): number => Math.round(value * 100) / 100
 
@@ -64,7 +70,7 @@ export function stabilityOf(
   armA: readonly Rodada[],
   armB: readonly Rodada[],
   medida: Medida,
-  limit: number,
+  limit = STABILITY_LIMITS[medida],
 ): Stability {
   const first = median(armA.map((round) => valueOf(round, medida)))
   const second = median(armB.map((round) => valueOf(round, medida)))

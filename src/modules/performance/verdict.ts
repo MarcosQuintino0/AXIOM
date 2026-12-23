@@ -4,6 +4,8 @@ export const MIN_GAIN_PERCENT = 20
 export const MIN_GAIN_MS = 50
 export const MIN_PAIRS = 5
 export const MIN_CHECKS_PERCENT = 99
+/** A gain must exceed the noise of the same version by this factor to be called proven. */
+export const NOISE_FACTOR = 2
 
 export interface QueryCounts {
   /** Total queries per request, one entry for each distinct request diagnosed. */
@@ -114,6 +116,11 @@ function judgeSpeed(input: VerdictInput): Verdict {
     }
   if (pares.length < MIN_PAIRS)
     return inconclusive(`foram feitos ${pares.length} pares; o mínimo é ${MIN_PAIRS}`)
+  const noise = input.estabilidade?.diferenca_percentual ?? 0
+  if (resumo.ganho_percentual < noise * NOISE_FACTOR)
+    return inconclusive(
+      `ganho de ${gain}% não chega ao dobro da variação da própria versão original (${format(noise)}%)`,
+    )
   if (!equivalencia || equivalencia.comparadas === 0)
     return inconclusive('as respostas das duas versões não foram comparadas')
   return {

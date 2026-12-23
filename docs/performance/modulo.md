@@ -71,3 +71,11 @@ A medida principal é o p99, o tempo dentro do qual terminam 99 de cada 100 cham
 | Descartado | Não melhorou, piorou outra API ou mudou o comportamento | Registrar para não testar de novo |
 
 Relevância prática é pelo menos uma destas: economia de 50 ms ou mais, passar a cumprir uma meta que falhava, suportar 20% mais requisições dentro da meta, ou impedir que o tempo ou as consultas cresçam junto com os dados. Um banco local responde quase sem atraso de rede, então a contagem de consultas aparece ao lado do tempo.
+
+## Como a estabilidade é julgada
+
+Antes dos pares, a CLI mede a versão original contra ela mesma. O limite de diferença é de 5% no p95 e de 10% no p99, porque o p99 depende só das chamadas mais lentas e oscila mais. Para ser `comprovado`, o ganho precisa passar de 20% **e** ser pelo menos o dobro da variação medida.
+
+A calibração veio do laboratório em 22/12/2026, com 1.200 respostas por rodada: a mesma versão variou 1% no p95 e 9,3% no p99. A proposta inicial de 5% para as duas medidas interrompia uma máquina adequada. Quatro rodadas não bastam para fixar o valor em outras máquinas. Reveja-o quando houver mais medições.
+
+A comparação pode ser retomada com o mesmo `--id`. Mudança em script, carga, comando ou arquivo executado exige outro `--id`.
