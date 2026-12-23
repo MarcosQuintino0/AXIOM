@@ -15,7 +15,7 @@ import { countable, queries } from '../../src/modules/performance/probe.js'
 import { change } from '../../src/modules/performance/report/format.js'
 import { loadModel } from '../../src/modules/performance/report/model.js'
 import { renderPanel } from '../../src/modules/performance/report/panel.js'
-import { calledPath } from '../../src/modules/performance/report/screens.js'
+import { sameCall } from '../../src/modules/performance/report/screens.js'
 import { abbreviateSql } from '../../src/modules/performance/report/sql.js'
 import { renderSummary } from '../../src/modules/performance/report/summary.js'
 import { parseProbeFile } from '../../src/modules/performance/requests.js'
@@ -224,15 +224,22 @@ test('a CPF or CNPJ without punctuation never reaches the print', () => {
   assert.equal(maskText('cliente 52998224725', []), 'cliente ***')
 })
 
-test('the same screen may change its dates between days, never its volume or period', () => {
-  const call = (query: string) => calledPath('http://127.0.0.1:5173/api/orders?' + query)
-  const before = call('de=2026-12-01&ate=2026-12-08&size=10&_=1766400000000')
-  assert.equal(
-    call('de=2026-12-11&ate=2026-12-18&size=10&_=1767400000000').includes('size=10'),
-    true,
+test('the same screen may move its dates with the day, never its volume or period', () => {
+  const call = (day: string, query: string) => ({
+    inicio: `2026-12-${day}T15:00:00Z`,
+    visitas: [{ endereco: `http://127.0.0.1:5173/api/orders?${query}`, status: 200, tempo_ms: 1 }],
+  })
+  const now = (day: string) => Date.parse(`2026-12-${day}T15:00:01Z`)
+  const same = (before: string, after: string) => sameCall(call('08', before), call('18', after))
+  const week = 'de=2026-12-01&ate=2026-12-08'
+  assert.ok(same(week, 'ate=2026-12-18&de=2026-12-11'), 'last seven days')
+  assert.ok(
+    same(`${week}&_=${now('08')}`, `${week}&_=${now('18')}`),
+    'fixed dates, new cache value',
   )
-  assert.equal(call('de=2026-12-01&ate=2026-12-08'), call('ate=2026-12-18&de=2026-12-11'))
-  assert.notEqual(call('de=2026-12-01&ate=2026-12-08'), call('de=2026-01-01&ate=2026-12-08'))
-  assert.notEqual(before, call('de=2026-12-01&ate=2026-12-08&size=1000&_=1766400000000'))
-  assert.notEqual(call('status=todos'), call('status=aberto'))
+  assert.ok(same('desde=2026-12-01', 'desde=2026-12-11'), 'open period of the same length')
+  assert.ok(!same('desde=2026-01-01', 'desde=2026-12-11'), 'open period of another length')
+  assert.ok(!same(week, 'de=2026-01-01&ate=2026-12-18'), 'longer period')
+  assert.ok(!same('size=10', 'size=1000'), 'another volume')
+  assert.ok(!same('cliente=1000000001', 'cliente=2000000000'), 'long numbers are not dates')
 })

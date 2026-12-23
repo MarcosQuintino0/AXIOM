@@ -161,49 +161,61 @@ async function loadScreen(context: Expected, slot: ScreenSlot, id: string): Prom
 
 const DAY_MS = 86_400_000
 
-/** Milliseconds of an ISO date or instant, or of a Unix time; null for any other value. */
-function instantOf(value: string): number | null {
-  if (/^\d{13}$/.test(value)) return Number(value)
-  if (/^\d{10}$/.test(value)) return Number(value) * 1000
-  const time = /^\d{4}-\d{2}-\d{2}(?:T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(value)
-    ? Date.parse(value)
-    : Number.NaN
-  return Number.isNaN(time) ? null : time
+/** Calendar day in the time zone of this machine, where the screen ran. */
+const localDay = (time: number) =>
+  Math.floor((time - new Date(time).getTimezoneOffset() * 60_000) / DAY_MS)
+
+/** Calendar day written in a parameter, or null when the value is not a date. */
+function dayOf(value: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}(?:T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(value)) return null
+  const time = Date.parse(value)
+  if (Number.isNaN(time)) return null
+  return value.length === 10 ? time / DAY_MS : localDay(time)
 }
 
+/** A Unix time of the capture itself only avoids the cache; any other number is an ordinary value. */
+function isCacheBuster(value: string, start: number): boolean {
+  const time = /^\d{13}$/.test(value) ? Number(value) : /^\d{10}$/.test(value) ? +value * 1000 : 0
+  return Math.abs(time - start) < DAY_MS
+}
+
+type CalledScreen = Pick<Tela, 'inicio' | 'visitas'>
+
 /**
- * Address called by a screen, without the origin, since each version may answer on another port.
- * Dates and cache busters move from one day to the next, so their values are left out, but the
- * length of the period stays: a longer one would not be the same call.
+ * Call of a screen without the origin, since each version may answer on another port. `relative`
+ * writes each date as its distance to the day of the capture, such as "last seven days".
  */
-export function calledPath(address: string): string {
+function calledPath({ inicio, visitas }: CalledScreen, relative: boolean): string {
+  const address = visitas[0]?.endereco ?? ''
   const url = URL.parse(address)
   if (!url) return address
-  const values = [...url.searchParams].sort(([left], [right]) => (left < right ? -1 : 1))
-  const instants = values.flatMap(([, value]) => instantOf(value) ?? [])
-  const days = instants.length
-    ? Math.round((Math.max(...instants) - Math.min(...instants)) / DAY_MS)
-    : 0
-  const shown = values.map(([name, value]) =>
-    instantOf(value) === null ? `${name}=${value}` : `${name}=data`,
-  )
-  return `${url.pathname}?${shown.join('&')} (${days} dias)`
+  const start = Date.parse(inicio)
+  const values = [...url.searchParams]
+    .filter(([, value]) => !isCacheBuster(value, start))
+    .map(([name, value]) => {
+      const day = relative ? dayOf(value) : null
+      return `${name}=${day === null ? value : `${day - localDay(start)} dias`}`
+    })
+  return `${url.pathname}?${values.sort().join('&')}`
 }
+
+/** The same call: identical values, or dates that moved together with the day of the capture. */
+export const sameCall = (before: CalledScreen, after: CalledScreen): boolean =>
+  [false, true].some((relative) => calledPath(before, relative) === calledPath(after, relative))
 
 /** Before and after only compare when they are the same screen, call and place, in that order. */
 function checkPair(context: Expected, before: Screen | undefined, after: Screen | undefined): void {
   if (!before || !after) return
-  const called = ({ tela }: Screen) => calledPath(tela.visitas[0]?.endereco ?? '')
   const same =
     before.tela.nome === after.tela.nome &&
     before.tela.ambiente === after.tela.ambiente &&
-    called(before) === called(after)
+    sameCall(before.tela, after.tela)
   const { achado, problems } = context
   const pair = `as telas "${before.tela.id}" e "${after.tela.id}"`
   if (!same)
     problems.add(
       achado.id,
-      `${pair} precisam ser a mesma tela, no mesmo ambiente e com a mesma chamada (só datas podem mudar, mantendo o tamanho do período)`,
+      `${pair} precisam ser a mesma tela, no mesmo ambiente e com a mesma chamada (só datas que acompanham o dia da captura podem mudar)`,
     )
   if (!before.tela.local && !(Date.parse(before.tela.inicio) < Date.parse(after.tela.inicio)))
     problems.add(achado.id, `${pair} estão fora de ordem: a de antes precisa ser mais antiga`)
