@@ -58,6 +58,7 @@ function row({ id, comparacao }: OtherComparison): OtherRow {
   }
 }
 
+/** One row for each comparison without a finding, ready to be shown. */
 export const otherRows = (others: readonly OtherComparison[]): OtherRow[] => others.map(row)
 
 const intro =

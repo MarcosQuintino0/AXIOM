@@ -158,27 +158,38 @@ async function checkStability(context: IntegrityContext, comparison: Comparacao)
   sameFields(context, `${where} estabilidade`, stored, { ...measured }, 'rodadas de estabilidade')
 }
 
+interface SqlTime {
+  requisicao: string
+  tempo: number
+}
+
+async function diagnosed(context: IntegrityContext, file: string): Promise<SqlTime[]> {
+  const saved = (await readRecord(context, file))?.requisicoes
+  return (Array.isArray(saved) ? saved.filter(isRecord) : []).map((item) => ({
+    requisicao: String(item.requisicao),
+    tempo: Number(item.tempo_sql_por_requisicao_ms),
+  }))
+}
+
 /** The database time decides a verdict, so it must be the one written by the diagnosis. */
 async function checkDatabaseTime(context: IntegrityContext, comparison: Comparacao): Promise<void> {
   const time = comparison.tempo_no_banco
   if (!time) return
-  for (const arm of ['original', 'alterada'] as const) {
-    const file = `diagnosticos/${comparison.id}-${comparison[arm]}.json`
-    const saved = (await readRecord(context, file))?.requisicoes
-    const found =
-      Array.isArray(saved) &&
-      saved.some(
-        (item) =>
-          isRecord(item) &&
-          item.requisicao === time.requisicao &&
-          item.tempo_sql_por_requisicao_ms === time[`${arm}_ms`],
-      )
-    if (!found)
-      context.problems.add(
-        `comparacoes/${comparison.id}.json`,
-        `"tempo_no_banco.${arm}_ms" não está em ${file}`,
-      )
-  }
+  const file = (version: string) => `diagnosticos/${comparison.id}-${version}.json`
+  const original = await diagnosed(context, file(comparison.original))
+  const changed = await diagnosed(context, file(comparison.alterada))
+  const recorded = (items: SqlTime[], value: number) =>
+    items.some((item) => item.requisicao === time.requisicao && item.tempo === value)
+  // The request is not a choice: among those both versions answered, it costs the original the most.
+  const both = original.filter((item) =>
+    changed.some((other) => other.requisicao === item.requisicao),
+  )
+  const costliest = both.every((item) => item.tempo <= time.original_ms)
+  if (recorded(both, time.original_ms) && recorded(changed, time.alterada_ms) && costliest) return
+  context.problems.add(
+    `comparacoes/${comparison.id}.json`,
+    `"tempo_no_banco" não é o que ${file('*')} registra. Se um comparar foi interrompido, repita-o até o fim`,
+  )
 }
 
 async function exitCode(context: IntegrityContext, id: string): Promise<unknown> {

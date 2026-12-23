@@ -65,7 +65,7 @@ No ambiente local, deixe o frontend no ar, apontando para `api.endereco`. A CLI 
 - Poucas visitas oscilam. Use a tela como prova do que o usuário vê, não para decidir se houve ganho.
 - `api` aceita somente leitura (`GET`, `HEAD`, `OPTIONS`) e casa com o caminho inteiro, com ou sem o prefixo de `api.endereco`. Um prefixo diferente precisa vir escrito em `api`.
 - Um caminho em `permitir` vale na origem da tela e, no ambiente local, na de `api.endereco`. Outro host exige o endereço completo, como `POST https://login.exemplo.com/token`. Uma escrita que redirecione com o corpo (307 ou 308) ou para outra origem é recusada.
-- Antes e depois precisam chamar o mesmo caminho com os mesmos parâmetros. Os valores podem mudar, como datas: diga no achado quando mudarem, porque um período maior também muda o tempo.
+- Antes e depois precisam chamar o mesmo caminho com os mesmos valores. Só datas podem mudar, porque o depois é registrado em outro dia, e o período precisa ter o mesmo tamanho.
 - No ambiente compartilhado, uma chamada da tela para um endereço com cara de produção (`prod`, `live`), mesmo de terceiro, invalida o print.
 - Para barrar escritas enviadas na saída da página e por processos em segundo plano, `sendBeacon` e `fetch` com `keepalive` que escrevem são anulados dentro da página, e SharedWorker fica desligado. Um código que contorne essas funções de propósito não é contido.
 - Um `GET` que altera dados no sistema passa como leitura. Confira no código as chamadas da tela antes de abri-la.

@@ -14,6 +14,7 @@ export interface SqlWords {
   tabela: string | null
 }
 
+/** Say what a statement does and to which table, without showing the SQL. */
 export function describeSql(sql: string): SqlWords {
   const found = actions.find(([start]) => start.test(sql))
   if (!found) return { acao: 'Outro comando no banco', tabela: null }

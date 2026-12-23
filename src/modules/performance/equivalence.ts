@@ -67,6 +67,7 @@ export interface Collected {
   resposta: HttpResult
 }
 
+/** Any 2xx status. */
 export const succeeded = (response: HttpResult) => response.status >= 200 && response.status < 300
 
 /** A refused login or a server error on the measured API means a wrong user or environment. */

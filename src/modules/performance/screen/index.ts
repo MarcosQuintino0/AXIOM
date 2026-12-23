@@ -78,9 +78,13 @@ async function assertSameBackend(input: CaptureInput, taken: Capture): Promise<v
     const status = await get({ url: address, timeoutMs: 5_000 }).then(
       (response) => response.status,
       // A slow answer is still an answer: only a refused connection proves that nobody is there.
-      (error: unknown) => (timedOut(error) ? 'demorou mais de 5 s' : undefined),
+      (error: unknown) => (timedOut(error) ? ('demora' as const) : undefined),
     )
-    if (status !== undefined && !(typeof status === 'number' && status >= 500))
+    if (status === 'demora')
+      throw new Error(
+        `Com a versão encerrada, ${new URL(address).origin} não recusou a chamada nem respondeu em 5 s: não deu para confirmar qual backend está atrás dele.`,
+      )
+    if (status !== undefined && status < 500)
       throw new Error(
         `O frontend está ligado a outro backend: com a versão encerrada, ${new URL(address).origin} ainda respondeu (status ${status}). Aponte o frontend para ${api}.`,
       )

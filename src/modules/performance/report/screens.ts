@@ -159,29 +159,51 @@ async function loadScreen(context: Expected, slot: ScreenSlot, id: string): Prom
   return captura && rede ? { tela: screen, captura, rede } : null
 }
 
+const DAY_MS = 86_400_000
+
+/** Milliseconds of an ISO date or instant, or of a Unix time; null for any other value. */
+function instantOf(value: string): number | null {
+  if (/^\d{13}$/.test(value)) return Number(value)
+  if (/^\d{10}$/.test(value)) return Number(value) * 1000
+  const time = /^\d{4}-\d{2}-\d{2}(?:T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(value)
+    ? Date.parse(value)
+    : Number.NaN
+  return Number.isNaN(time) ? null : time
+}
+
 /**
  * Address called by a screen, without the origin, since each version may answer on another port.
- * Dates and cache busters change between days, so only the names of the parameters count.
+ * Dates and cache busters move from one day to the next, so their values are left out, but the
+ * length of the period stays: a longer one would not be the same call.
  */
-function calledPath(screen: Tela): string {
-  const address = screen.visitas[0]?.endereco ?? ''
+export function calledPath(address: string): string {
   const url = URL.parse(address)
-  return url ? `${url.pathname}?${[...url.searchParams.keys()].sort().join('&')}` : address
+  if (!url) return address
+  const values = [...url.searchParams].sort(([left], [right]) => (left < right ? -1 : 1))
+  const instants = values.flatMap(([, value]) => instantOf(value) ?? [])
+  const days = instants.length
+    ? Math.round((Math.max(...instants) - Math.min(...instants)) / DAY_MS)
+    : 0
+  const shown = values.map(([name, value]) =>
+    instantOf(value) === null ? `${name}=${value}` : `${name}=data`,
+  )
+  return `${url.pathname}?${shown.join('&')} (${days} dias)`
 }
 
 /** Before and after only compare when they are the same screen, call and place, in that order. */
 function checkPair(context: Expected, before: Screen | undefined, after: Screen | undefined): void {
   if (!before || !after) return
+  const called = ({ tela }: Screen) => calledPath(tela.visitas[0]?.endereco ?? '')
   const same =
     before.tela.nome === after.tela.nome &&
     before.tela.ambiente === after.tela.ambiente &&
-    calledPath(before.tela) === calledPath(after.tela)
+    called(before) === called(after)
   const { achado, problems } = context
   const pair = `as telas "${before.tela.id}" e "${after.tela.id}"`
   if (!same)
     problems.add(
       achado.id,
-      `${pair} precisam ser a mesma tela, no mesmo ambiente e com a mesma chamada`,
+      `${pair} precisam ser a mesma tela, no mesmo ambiente e com a mesma chamada (só datas podem mudar, mantendo o tamanho do período)`,
     )
   if (!before.tela.local && !(Date.parse(before.tela.inicio) < Date.parse(after.tela.inicio)))
     problems.add(achado.id, `${pair} estão fora de ordem: a de antes precisa ser mais antiga`)

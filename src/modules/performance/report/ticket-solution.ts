@@ -69,6 +69,7 @@ function explanation({ achado }: ReportFinding): Block[] {
   return [...why, title(3, 'O que fazer'), bullets(steps, true)]
 }
 
+/** How it works today, what changes and why it gets faster. */
 export function solutionSection(
   finding: ReportFinding,
   comparison: Comparacao,
@@ -101,6 +102,7 @@ function riskRow(risk: Risco, proofs: readonly Proof[]): Rich[] {
   ]
 }
 
+/** Risks with their proof, waiting for the developer. */
 export function riskSection(finding: ReportFinding, proofs: readonly Proof[]): Block[] {
   return [
     title(2, 'Riscos levantados (pendente da avaliação do dev)'),
@@ -111,6 +113,7 @@ export function riskSection(finding: ReportFinding, proofs: readonly Proof[]): B
   ]
 }
 
+/** How to reproduce, accept and undo the change. */
 export function checkSection({ achado }: ReportFinding): Block[] {
   return [
     title(2, 'Como conferir'),
@@ -144,6 +147,7 @@ function facts(model: ReportModel, comparison: Comparacao): string[] {
   ]
 }
 
+/** Limits and environment of the test. */
 export function aboutSection(
   model: ReportModel,
   finding: ReportFinding,

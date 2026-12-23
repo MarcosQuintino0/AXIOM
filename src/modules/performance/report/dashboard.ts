@@ -24,6 +24,7 @@ export function ranked(model: ReportModel): ReportFinding[] {
   )
 }
 
+/** Situation of a finding, with its color. */
 export const badge = (situacao: Situacao | 'hipotese') =>
   `<span class="situacao ${situacao}">${statusNames[situacao]}</span>`
 

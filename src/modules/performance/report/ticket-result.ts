@@ -95,6 +95,7 @@ function measureNote(comparison: Comparacao): Block[] {
   return [note(`A medida principal deste teste é o p95, e não o p99${reason}.`)]
 }
 
+/** What was measured, how much it improved and how sure the test is. */
 export function resultSection(
   finding: ReportFinding,
   comparison: Comparacao,

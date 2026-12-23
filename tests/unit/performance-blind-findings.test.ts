@@ -15,6 +15,7 @@ import { countable, queries } from '../../src/modules/performance/probe.js'
 import { change } from '../../src/modules/performance/report/format.js'
 import { loadModel } from '../../src/modules/performance/report/model.js'
 import { renderPanel } from '../../src/modules/performance/report/panel.js'
+import { calledPath } from '../../src/modules/performance/report/screens.js'
 import { abbreviateSql } from '../../src/modules/performance/report/sql.js'
 import { renderSummary } from '../../src/modules/performance/report/summary.js'
 import { parseProbeFile } from '../../src/modules/performance/requests.js'
@@ -187,16 +188,30 @@ test('a database time that no diagnosis recorded is refused', async (t) => {
   comparison.tempo_no_banco = { requisicao: 'GET /orders', original_ms: 90, alterada_ms: 2 }
   comparison.veredito = verdictOf(comparison, { erroMaximoPercentual: 1 })
   writeFileSync(stored, JSON.stringify(comparison))
+  const record = (version: string, requisicoes: object[]) =>
+    writeFileSync(
+      path.join(loaded.dir, `diagnosticos/listar-pedidos-${version}.json`),
+      JSON.stringify({ requisicoes }),
+    )
   await assert.rejects(loadModel(loaded, findings), /tempo_no_banco/)
   for (const [version, time] of [
     ['original', 90],
     ['alterada', 2],
   ] as const) {
-    const requisicoes = [{ requisicao: 'GET /orders', tempo_sql_por_requisicao_ms: time }]
-    const file = path.join(loaded.dir, `diagnosticos/listar-pedidos-${version}.json`)
-    writeFileSync(file, JSON.stringify({ requisicoes }))
+    record(version, [{ requisicao: 'GET /orders', tempo_sql_por_requisicao_ms: time }])
   }
   await loadModel(loaded, findings)
+  // Picking a request that improved more, instead of the costliest one, is refused too.
+  record('original', [
+    { requisicao: 'GET /orders', tempo_sql_por_requisicao_ms: 90 },
+    { requisicao: 'GET /orders?size=100', tempo_sql_por_requisicao_ms: 200 },
+  ])
+  await loadModel(loaded, findings)
+  record('alterada', [
+    { requisicao: 'GET /orders', tempo_sql_por_requisicao_ms: 2 },
+    { requisicao: 'GET /orders?size=100', tempo_sql_por_requisicao_ms: 190 },
+  ])
+  await assert.rejects(loadModel(loaded, findings), /tempo_no_banco/)
 })
 
 test('a CPF or CNPJ without punctuation never reaches the print', () => {
@@ -204,6 +219,20 @@ test('a CPF or CNPJ without punctuation never reaches the print', () => {
   assert.throws(() => assertCleanAddress(`${base}/52998224725`, []), /dado pessoal/)
   assert.throws(() => assertCleanAddress(`${base}?q=11222333000181`, []), /dado pessoal/)
   assert.throws(() => assertCleanAddress(`${base}?documento=1`, []), /dado pessoal/)
+  assert.doesNotThrow(() => assertCleanAddress(`${base}?tipoDocumento=NF`, []))
   assert.doesNotThrow(() => assertCleanAddress(`${base}/52998224726?de=20261220`, []))
   assert.equal(maskText('cliente 52998224725', []), 'cliente ***')
+})
+
+test('the same screen may change its dates between days, never its volume or period', () => {
+  const call = (query: string) => calledPath('http://127.0.0.1:5173/api/orders?' + query)
+  const before = call('de=2026-12-01&ate=2026-12-08&size=10&_=1766400000000')
+  assert.equal(
+    call('de=2026-12-11&ate=2026-12-18&size=10&_=1767400000000').includes('size=10'),
+    true,
+  )
+  assert.equal(call('de=2026-12-01&ate=2026-12-08'), call('ate=2026-12-18&de=2026-12-11'))
+  assert.notEqual(call('de=2026-12-01&ate=2026-12-08'), call('de=2026-01-01&ate=2026-12-08'))
+  assert.notEqual(before, call('de=2026-12-01&ate=2026-12-08&size=1000&_=1766400000000'))
+  assert.notEqual(call('status=todos'), call('status=aberto'))
 })

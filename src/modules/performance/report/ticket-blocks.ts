@@ -33,29 +33,36 @@ export type Block =
   | { tipo: 'codigo'; texto: string }
   | { tipo: 'diff'; linhas: { tipo: DiffKind; texto: string }[] }
 
+/** Text in bold. */
 export const bold = (texto: string): Span => ({ tipo: 'forte', texto })
+/** Path, command or identifier. */
 export const code = (texto: string): Span => ({ tipo: 'codigo', texto })
 
+/** Heading of a section. */
 export const title = (nivel: 1 | 2 | 3, texto: string): Block => ({
   tipo: 'titulo',
   nivel,
   texto: texto.replace(/\s+/g, ' ').trim(),
 })
 
+/** Ordinary paragraph. */
 export const paragraph = (...conteudo: Span[]): Block => ({ tipo: 'paragrafo', conteudo })
 
+/** Paragraph of secondary information, in a softer color. */
 export const note = (...conteudo: Span[]): Block => ({
   tipo: 'paragrafo',
   conteudo,
   suave: true,
 })
 
+/** List of items, numbered when the order matters. */
 export const bullets = (itens: Rich[], ordenada = false): Block => ({
   tipo: 'lista',
   ordenada,
   itens,
 })
 
+/** Table; `numericas` are the columns aligned to the right. */
 export const grid = (colunas: string[], linhas: Rich[][], numericas: number[] = []): Block => ({
   tipo: 'tabela',
   colunas,

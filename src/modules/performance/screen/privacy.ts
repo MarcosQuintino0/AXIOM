@@ -5,9 +5,7 @@ import { maskSecrets } from '../../../tools/performance/server.js'
 
 const CREDENTIAL = /token|senha|password|secret|api[-_]?key|auth|jwt|session|credential/i
 const CREDENTIAL_NAME = new RegExp(`^(?:${SECRET_PARAMETERS})$`, 'i')
-const PERSONAL = new Set(
-  'cpf cnpj documento email mail telefone phone celular nome senha key sig'.split(' '),
-)
+const PERSONAL = new Set('cpf cnpj email mail telefone phone celular nome senha key sig'.split(' '))
 /** An e-mail address, a CPF and a CNPJ as they are usually written. */
 const PERSONAL_VALUE =
   /[^\s@/?&=]+@[^\s@/?&=]+\.[a-z]{2,}|\d{3}\.\d{3}\.\d{3}-\d{2}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/gi
@@ -35,7 +33,10 @@ function sensitiveName(name: string): boolean {
     .toLowerCase()
     .split(/[^a-z0-9]+/)
   return (
-    CREDENTIAL.test(name) || CREDENTIAL_NAME.test(name) || words.some((word) => PERSONAL.has(word))
+    CREDENTIAL.test(name) ||
+    CREDENTIAL_NAME.test(name) ||
+    /^documento$/i.test(name) ||
+    words.some((word) => PERSONAL.has(word))
   )
 }
 
