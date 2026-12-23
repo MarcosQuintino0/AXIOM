@@ -44,7 +44,7 @@ function item(finding: ReportFinding): string {
 function wholeSystem({ conjunto }: ReportModel): string[] {
   if (!conjunto) return []
   const { before, after } = measurePair(conjunto, 'p95')
-  const verdict = wholeVerdict(conjunto).replace(/^Sem/, 'sem')
+  const verdict = wholeVerdict(conjunto).replace(/^[SG]/, (letter) => letter.toLowerCase())
   return [
     '',
     `**Sistema inteiro, com as mudanças juntas:** p95 ${ms(before)} para ${ms(after)}, ${verdict}.`,

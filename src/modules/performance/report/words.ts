@@ -39,9 +39,23 @@ export function speedText(before: number, after: number, gender: 'a' | 'o'): str
   return `${ratio < 1.5 ? change : `${times.format(ratio)} vezes`} mais rápid${gender}`
 }
 
-/** True when the second time is faster enough to be called so. */
-export const faster = (before: number, after: number) =>
-  after > 0 && before > after && percentChange(before, after) !== '0%'
+/**
+ * True when a proven gain also shows at p95. If p99 decided, a p95 that moved less than the
+ * smallest accepted gain may be noise and is not called faster.
+ */
+export function fasterAtP95(comparison: Comparacao): boolean {
+  const { before, after } = measurePair(comparison, 'p95')
+  if (!(after > 0 && before > after)) return false
+  const least = comparison.medida_principal === 'p95' ? 0 : MIN_GAIN_PERCENT
+  return ((before - after) / before) * 100 >= least
+}
+
+/** What happened to p95 when the gain is only in the slower calls. */
+function p95Aside(before: number, after: number): string {
+  const change = percentChange(before, after)
+  if (change === '0%') return 'não mudou'
+  return after > before ? 'piorou' : `a melhora foi só de ${change}`
+}
 
 /**
  * Result of a proven change. It is told at p95, the number the dashboard shows; when the gain is
@@ -49,11 +63,9 @@ export const faster = (before: number, after: number) =>
  */
 export function provenText(comparison: Comparacao, gender: 'a' | 'o'): string {
   const p95 = measurePair(comparison, 'p95')
-  if (faster(p95.before, p95.after)) return speedText(p95.before, p95.after, gender)
+  if (fasterAtP95(comparison)) return speedText(p95.before, p95.after, gender)
   const p99 = measurePair(comparison, 'p99')
-  const same = speedText(p95.before, p95.after, gender) === 'Sem diferença'
-  const rest = !same && p95.after > p95.before ? 'piorou' : 'não mudou'
-  return `Ganho comprovado nas chamadas mais lentas (p99): de ${ms(p99.before)} para ${ms(p99.after)}. No p95 ${rest}`
+  return `Ganho comprovado nas chamadas mais lentas (p99): de ${ms(p99.before)} para ${ms(p99.after)}. No p95 ${p95Aside(p95.before, p95.after)}`
 }
 
 /** What the comparison of all the changes together supports saying. */

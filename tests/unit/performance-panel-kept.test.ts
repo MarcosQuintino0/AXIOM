@@ -80,3 +80,21 @@ test('checks a kept round like the rounds of a comparison', async (t) => {
     edit(failing.dir, file, (text) => text.replace('"erros_percentual":0', '"erros_percentual":7'))
   await assert.rejects(failing.model(), /7% de erros, acima do limite de 1%/)
 })
+
+test('refuses the time of a comparison whose original version failed', async (t) => {
+  const kept = keeping(t, 'GET /orders', 'comparacoes/falhas.json')
+  recordComparison(kept.dir, { ...orders, id: 'falhas', errors: 50 })
+  await assert.rejects(
+    kept.model(),
+    /"comparacoes\/falhas\.json" teve 50% de erros, acima do limite de 1%/,
+  )
+})
+
+test('other evidence beside the time of the current code does not stop the report', async (t) => {
+  const { loaded, findings } = mission(t)
+  const file = fictitiousFindings()
+  const evidencias = [roundOf('alterada'), roundOf('original')]
+  file.sem_recomendacao = [{ api: 'GET /orders', motivo: 'Fica como está.', evidencias }]
+  writeFileSync(findings, JSON.stringify(file))
+  assert.equal((await loadModel(loaded, findings)).sem_recomendacao[0]?.p95AtualMs, 300)
+})

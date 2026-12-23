@@ -140,8 +140,8 @@ Você escreve texto e referências. Os tempos, porcentagens e contagens vêm das
   - parte de uma versão original diferente da dos achados: compare com a mesma;
   - há menos de duas mudanças comprovadas: tire o `conjunto`;
   - a comparação dele, ou a de um achado comprovado, está sem `.diff` gravado: não há como conferir, então rode o `comparar` dela de novo ou tire o `conjunto`;
-  - o `.diff` dele não altera algum arquivo alterado pelas mudanças comprovadas: a cópia medida não tem todas elas, então meça de novo.
-- Tempo atual das APIs mantidas: cite em `sem_recomendacao[].evidencias` uma rodada do código original (`rodadas/<id>/rodada.json`) ou uma comparação da mesma API (`comparacoes/<id>.json`). O painel mostra o p95 como "tempo da rodada citada na análise"; sem citação, "não medido". O relatório recusa: rodada ou comparação de versão alterada (inclusive comparação empilhada sobre outra mudança), números que não batem com o resumo do k6, erros acima de `erro_maximo_percentual` e rodada ou comparação que mede outra API (método e caminho, sem query nem texto entre parênteses). Uma rodada avulsa do `medir` não guarda a API: confira você que ela é a da API mantida.
+  - o `.diff` dele não altera algum arquivo das mudanças comprovadas, ou não traz as linhas de cada uma quando duas mexem no mesmo arquivo: a cópia medida não tem todas elas, então meça de novo.
+- Tempo atual das APIs mantidas: cite em `sem_recomendacao[].evidencias` uma rodada do código original (`rodadas/<id>/rodada.json`) ou uma comparação da mesma API (`comparacoes/<id>.json`). O painel mostra o p95 como "tempo da rodada citada na análise"; sem citação, "não medido". O relatório recusa números que não batem com o resumo do k6 e erros acima de `erro_maximo_percentual`. Medição de versão alterada (inclusive comparação empilhada sobre outra mudança) ou de outra API (método e caminho, sem query nem texto entre parênteses) não serve como tempo atual: pode acompanhar uma medição válida, mas sozinha é recusada. Uma rodada avulsa do `medir` não guarda a API: confira você que ela é a da API mantida.
 
 ## A solução e a tela
 

@@ -4,14 +4,10 @@ import type { KeptApi } from './kept.js'
 import type { ReportFinding, ReportModel } from './model.js'
 import { across, measurePair } from './numbers.js'
 import { anchor, apiTotal, block, grid, inWords, nameOf, ranked } from './panel-parts.js'
-import { faster, provenText, speedText, wholeVerdict } from './words.js'
+import { fasterAtP95, provenText, speedText, wholeVerdict } from './words.js'
 
 /** True when the gain also shows at p95, the time of this view. */
-function atP95({ comparacao }: ReportFinding): boolean {
-  if (!comparacao) return false
-  const { before, after } = measurePair(comparacao, 'p95')
-  return faster(before, after)
-}
+const atP95 = ({ comparacao }: ReportFinding) => comparacao !== null && fasterAtP95(comparacao)
 
 /** "ficaram mais rápidas" only when every proven gain shows in the times of this view. */
 function headline(model: ReportModel): string {
@@ -35,7 +31,7 @@ const figure = (label: string, value: string, tone = '') =>
 function wholeResult(comparison: Comparacao): string {
   const { before, after } = measurePair(comparison, 'p95')
   const proven = comparison.veredito.situacao === 'comprovado'
-  const shown = faster(before, after)
+  const shown = fasterAtP95(comparison)
   const gain = proven && shown ? 'ganho' : ''
   const tone = proven && !shown ? 'frase' : gain
   return `<div class="numeros">${figure('Antes (p95)', ms(before), 'suave')}${figure('Depois (p95)', ms(after), gain)}${figure('Resultado', wholeVerdict(comparison), tone)}</div>`

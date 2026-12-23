@@ -96,11 +96,35 @@ test('refuses a whole system that is not the sum of the proven changes', async (
   )
   await assert.rejects(
     joint(t, { whole: { diff: diffOf([ordersFile]) } }).model(),
-    /conjunto: .*não altera ProductRepository\.java/,
+    /conjunto: .*não traz todas as mudanças comprovadas em ProductRepository\.java/,
   )
   await assert.rejects(
     joint(t, { products: { after: [270, 268, 290, 262, 281] } }).model(),
     /conjunto: só há 1 mudança comprovada/,
+  )
+})
+
+test('two proven changes in one file must both be in the whole system', async (t) => {
+  const patch = (...added: string[]) =>
+    ['--- a/Service.java', '+++ b/Service.java', '@@ -1 +1 @@', ...added, ''].join('\n')
+  const both = {
+    orders: { diff: patch('+lote') },
+    products: { after: quick, diff: patch('+indice') },
+  }
+  await assert.rejects(
+    joint(t, { ...both, whole: { diff: patch('+lote') } }).model(),
+    /conjunto: .*não traz todas as mudanças comprovadas em Service\.java/,
+  )
+  await joint(t, { ...both, whole: { diff: patch('+lote', '+indice') } }).model()
+})
+
+test('a p95 that barely moved is not called faster when p99 decided', async (t) => {
+  const barely = { p95: { before: [180, 180, 180, 180, 180], after: [179, 179, 179, 179, 179] } }
+  const model = await joint(t, { orders: barely, whole: barely }).model()
+  assert.match(headline(renderPanel(model)) ?? '', /têm melhoria comprovada/)
+  assert.match(
+    renderSummary(model),
+    /, ganho comprovado nas chamadas mais lentas[^\n]*No p95 a melhora foi só de 0,56%/,
   )
 })
 

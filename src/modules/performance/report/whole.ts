@@ -2,15 +2,20 @@ import type { AchadosFile, Comparacao } from '../../../contracts/performance.js'
 import { count } from './format.js'
 import type { Problems } from './shape.js'
 
-/** Files a diff changes or deletes, taken from its `---`/`+++` header pairs. */
-function changedFiles(diff: string): string[] {
+/** Lines added to each file a diff changes or deletes, by the path in its `---`/`+++` headers. */
+function changedFiles(diff: string): Map<string, Set<string>> {
+  const files = new Map<string, Set<string>>()
+  let added = new Set<string>()
   const lines = diff.split('\n')
-  return lines.flatMap((line, index) => {
+  for (const [index, line] of lines.entries()) {
     const before = lines[index - 1] ?? ''
-    if (!before.startsWith('--- ') || !line.startsWith('+++ ')) return []
-    const path = line.startsWith('+++ /dev/null') ? before.slice(4) : line.slice(4)
-    return [path.trim().replace(/^[ab]\//, '')]
-  })
+    if (before.startsWith('--- ') && line.startsWith('+++ ')) {
+      const path = line.startsWith('+++ /dev/null') ? before.slice(4) : line.slice(4)
+      added = new Set()
+      files.set(path.trim().replace(/^[ab]\//, ''), added)
+    } else if (line.startsWith('+') && line.slice(1).trim()) added.add(line.slice(1).trim())
+  }
+  return files
 }
 
 export interface WholeInput {
@@ -22,11 +27,19 @@ export interface WholeInput {
   problems: Problems
 }
 
-/** The files of the proven changes that the whole-system diff leaves out. */
+/**
+ * The files of the proven changes that the whole-system diff leaves out. When two changes touch the
+ * same file, its name alone does not show that both are there, so their added lines are compared.
+ */
 function leftOut(diffs: WholeInput['diffs'], whole: string, proven: readonly string[]): string[] {
-  const included = new Set(changedFiles(diffs.get(whole) ?? ''))
-  const needed = proven.flatMap((id) => changedFiles(diffs.get(id) ?? ''))
-  return [...new Set(needed)].filter((file) => !included.has(file))
+  const included = changedFiles(diffs.get(whole) ?? '')
+  const needed = proven.flatMap((id) => [...changedFiles(diffs.get(id) ?? '')])
+  const shared = (file: string) => needed.filter(([name]) => name === file).length > 1
+  const missing = needed.filter(([file, added]) => {
+    const found = included.get(file)
+    return !found || (shared(file) && [...added].some((line) => !found.has(line)))
+  })
+  return [...new Set(missing.map(([file]) => file))]
 }
 
 function reason({ findings, cited, diffs }: WholeInput, whole: Comparacao): string | null {
@@ -46,7 +59,7 @@ function reason({ findings, cited, diffs }: WholeInput, whole: Comparacao): stri
     return `a comparação "${missing}" está sem .diff gravado e não há como conferir as mudanças; rode o comparar dela de novo ou tire "conjunto"`
   const files = leftOut(diffs, whole.id, proven)
   if (!files.length) return null
-  return `"${whole.id}" não altera ${files.join(', ')}, que as mudanças comprovadas alteram; meça de novo com todas elas ou tire "conjunto"`
+  return `"${whole.id}" não traz todas as mudanças comprovadas em ${files.join(', ')}; meça de novo com todas elas ou tire "conjunto"`
 }
 
 /** Refuse a "whole system" comparison that is not the proven changes applied together. */

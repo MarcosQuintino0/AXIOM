@@ -47,14 +47,21 @@ function put(root: string, name: string, content: string): void {
   writeFileSync(file, content)
 }
 
-function round(folder: string, id: string, version: string, p99: number, p95?: number): Rodada {
+function round(
+  folder: string,
+  id: string,
+  version: string,
+  p99: number,
+  p95?: number,
+  errors = 0,
+): Rodada {
   const round: Rodada = {
     id,
     versao: version,
     inicio: '2026-01-10T12:00:00Z',
     respostas: 1200,
     requisicoes_por_segundo: 20,
-    erros_percentual: 0,
+    erros_percentual: errors,
     conferencias_percentual: 100,
     descartadas: 0,
     mediana_ms: Math.round(p99 * 0.3),
@@ -75,7 +82,7 @@ function round(folder: string, id: string, version: string, p99: number, p95?: n
       'Resumo da medição (sem o aquecimento)',
       'http_reqs 1200 (20/s)',
       `http_req_duration med=${round.mediana_ms}ms p(95)=${round.p95_ms}ms p(99)=${p99}ms max=${round.maximo_ms}ms`,
-      'http_req_failed 0%',
+      `http_req_failed ${errors}%`,
       'checks 100%',
       'dropped_iterations 0',
       '',
@@ -99,6 +106,8 @@ export interface Measured {
   p95?: { before: number[]; after: number[] }
   /** Version of the original arm, when the comparison is stacked on another change. */
   base?: string
+  /** Failed calls of every pair, in percent. */
+  errors?: number
   diff?: string
 }
 
@@ -151,7 +160,7 @@ function comparison(folder: string, data: Measured): Comparacao {
   const pares: Comparacao['pares'] = data.before.map((value, index) => {
     const arm = (name: 'original' | 'alterada', p99: number, p95?: number) => {
       const version = name === 'original' ? base : name
-      return round(folder, `${data.id}-p${index + 1}-${name}`, version, p99, p95)
+      return round(folder, `${data.id}-p${index + 1}-${name}`, version, p99, p95, data.errors)
     }
     return {
       ordem: index % 2 ? 'alterada-original' : 'original-alterada',

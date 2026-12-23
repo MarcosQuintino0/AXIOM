@@ -29,9 +29,11 @@ interface Cited {
   context: IntegrityContext
   item: Item
   reference: string
+  /** Evidence that is not the current time; it only matters when nothing else gives the time. */
+  aside: string[]
 }
 
-const where = ({ item }: Cited) => `sem_recomendacao ${item.api}`
+const where = ({ item }: Pick<Cited, 'item'>) => `sem_recomendacao ${item.api}`
 
 function refuse(cited: Cited, reason: string): null {
   cited.context.problems.add(where(cited), reason)
@@ -41,15 +43,24 @@ function refuse(cited: Cited, reason: string): null {
 function sameApi(cited: Cited, api: unknown): boolean {
   const { item, reference } = cited
   if (typeof api !== 'string' || endpoint(api) === endpoint(item.api)) return true
-  refuse(cited, `"${reference}" mede "${api}", não "${item.api}"`)
+  cited.aside.push(`"${reference}" mede "${api}", não "${item.api}"`)
   return false
 }
 
-const changedCode = (cited: Cited, version: unknown) =>
-  refuse(
-    cited,
+function changedCode(cited: Cited, version: unknown): null {
+  cited.aside.push(
     `"${cited.reference}" é da versão "${String(version)}"; o tempo de uma API mantida vem do código atual ("${BASELINE_VERSION}")`,
   )
+  return null
+}
+
+/** A time taken from failed calls is not the time of the API. */
+function withinErrors(cited: Cited, percent: number): boolean {
+  const limit = cited.context.erroMaximoPercentual
+  if (percent <= limit) return true
+  refuse(cited, `"${cited.reference}" teve ${percent}% de erros, acima do limite de ${limit}%`)
+  return false
+}
 
 /** p95 of one cited round, checked like the rounds of a comparison. */
 async function roundTime(cited: Cited, id: string): Promise<number | null> {
@@ -64,11 +75,7 @@ async function roundTime(cited: Cited, id: string): Promise<number | null> {
   // type rationale: checkRound compares every number read here with the k6 summary.
   const round = saved as unknown as Rodada
   await checkRound(context, where(cited), round)
-  if (round.erros_percentual <= context.erroMaximoPercentual) return round.p95_ms
-  return refuse(
-    cited,
-    `"${reference}" teve ${round.erros_percentual}% de erros, acima do limite de ${context.erroMaximoPercentual}%`,
-  )
+  return withinErrors(cited, round.erros_percentual) ? round.p95_ms : null
 }
 
 async function checkedComparison(cited: Cited, id: string): Promise<Comparacao | null> {
@@ -87,7 +94,9 @@ async function comparisonTime(cited: Cited, id: string): Promise<number | null> 
   const comparison = await checkedComparison(cited, id)
   if (!comparison || !sameApi(cited, comparison.api)) return null
   if (comparison.original !== BASELINE_VERSION) return changedCode(cited, comparison.original)
-  return comparison.pares.length ? measurePair(comparison, 'p95').before : null
+  if (!comparison.pares.length) return null
+  const errors = Math.max(...comparison.pares.map((pair) => pair.original.erros_percentual))
+  return withinErrors(cited, errors) ? measurePair(comparison, 'p95').before : null
 }
 
 async function referenceTime(cited: Cited): Promise<number | null> {
@@ -105,10 +114,12 @@ export async function loadKept(
   const kept: KeptApi[] = []
   for (const item of items) {
     let time: number | null = null
+    const aside: string[] = []
     for (const reference of item.evidencias) {
-      const found = await referenceTime({ context, item, reference })
+      const found = await referenceTime({ context, item, reference, aside })
       time ??= found
     }
+    if (time === null) for (const reason of aside) context.problems.add(where({ item }), reason)
     kept.push({ ...item, p95AtualMs: time })
   }
   return kept
