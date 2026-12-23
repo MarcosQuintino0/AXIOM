@@ -187,7 +187,7 @@ function verifiedAction(body: ts.Node, loop: Loop, checker: ts.TypeChecker) {
       !preparation(check) &&
       [...descendants(check)].some(
         (node) =>
-          actions.includes(node as ts.CallExpression) ||
+          (ts.isCallExpression(node) && actions.includes(node)) ||
           (ts.isIdentifier(node) && symbols.has(checker.getSymbolAtLocation(node))),
       ),
   )

@@ -23,8 +23,12 @@ function values(value: unknown, where: string): Constraint {
 
 function bound(value: unknown, where: string) {
   const parsed = rational(value)
-  check(parsed, where + ' must be a number or a decimal string')
-  return { parsed, type: typeof value as 'number' | 'string', raw: value as Json }
+  check(
+    parsed && (typeof value === 'number' || typeof value === 'string'),
+    where + ' must be a number or a decimal string',
+  )
+  const type: Range['type'] = typeof value === 'number' ? 'number' : 'string'
+  return { parsed, type, raw: value }
 }
 
 function range(value: unknown, where: string): Constraint {

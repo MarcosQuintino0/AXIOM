@@ -13,7 +13,7 @@ function statusOf(declared: boolean, exempt: boolean, required: boolean) {
 
 function familyRow(operation: Operation, family: Family) {
   const traits = operation.traits.filter((trait) =>
-    (TRAITS[trait][1] as readonly Family[]).includes(family),
+    TRAITS[trait][1].some((candidate) => candidate === family),
   )
   const declared = operation.covered.find((item) => item.family === family)
   const exempt = operation.notApplicable.find((item) => item.family === family)

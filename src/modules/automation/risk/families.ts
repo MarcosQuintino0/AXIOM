@@ -68,5 +68,9 @@ export const TRAITS = {
 
 export type Trait = keyof typeof TRAITS
 
-export const FAMILY_IDS = Object.keys(FAMILIES) as Family[]
-export const TRAIT_IDS = Object.keys(TRAITS) as Trait[]
+export const FAMILY_IDS = Object.keys(FAMILIES).filter((key): key is Family =>
+  Object.hasOwn(FAMILIES, key),
+)
+export const TRAIT_IDS = Object.keys(TRAITS).filter((key): key is Trait =>
+  Object.hasOwn(TRAITS, key),
+)

@@ -199,7 +199,7 @@ function oracleProof(
   return async (origins: Origin[]) => {
     const { gateOracle, readExecutions } = await import('./oracle/index.js')
     const executions = plan.review ? await readExecutions(root, plan.review, origins) : []
-    return gateOracle(root, path, seal, plan.required, executions)
+    return gateOracle(root, path, seal, { required: plan.required, executions })
   }
 }
 

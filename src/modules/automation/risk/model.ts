@@ -1,9 +1,9 @@
 import { isRecord, requireThat as check } from '../../../core/shared/assertions.js'
 import { fields, list, text } from '../input-fields.js'
 
-export type Scalar = string | number | boolean | null
+type Scalar = string | number | boolean | null
 
-export interface Parameter {
+interface Parameter {
   name: string
   values: Scalar[]
 }

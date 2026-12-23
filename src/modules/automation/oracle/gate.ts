@@ -118,8 +118,7 @@ export async function gateOracle(
   root: string,
   request: string,
   seal: string,
-  required: readonly Requirement[],
-  executions: readonly Execution[],
+  { required, executions }: { required: readonly Requirement[]; executions: readonly Execution[] },
 ) {
   const assessment = await assessRequest(root, request, seal)
   const { report } = assessment

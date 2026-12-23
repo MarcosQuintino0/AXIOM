@@ -34,11 +34,9 @@ async function readRequest(root: string, path: string) {
 
 /** Parse a role file and keep the hash of the exact text that was read. */
 export async function readHashed(root: string, path: string) {
-  const read = (content: string) => ({
-    hash: sha256(content),
-    value: strictJson(content, exactNumbers),
-  })
-  return (await readMapJson(root, path, read)) as ReturnType<typeof read>
+  const content = await readMapJson(root, path, (text) => text)
+  check(typeof content === 'string', 'Expected a JSON document')
+  return { hash: sha256(content), value: strictJson(content, exactNumbers) }
 }
 
 /** Hash a regular file inside `base`, or report that it cannot be read. */

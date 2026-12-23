@@ -33,15 +33,15 @@ export function closure(id: string, operations: Map<string, Operation>) {
 
 /** Hash what a plan depends on: its own fields, every reachable dependency and the family table. */
 export function basisOf(operation: Operation, operations: Map<string, Operation>) {
-  const own = Object.entries(operation).map(([key, value]) => [key, hash(value)])
+  const own = Object.entries(operation).map(([key, value]) => [key, hash(value)] as const)
   const dependencies = closure(operation.id, operations).map((id) => {
     const found = operations.get(id)
-    return [id, found ? hash(found) : 'unknown']
+    return [id, found ? hash(found) : 'unknown'] as const
   })
   return {
     table: TABLE_VERSION,
-    fields: Object.fromEntries(own) as Record<string, string>,
-    dependencies: Object.fromEntries(dependencies) as Record<string, string>,
+    fields: Object.fromEntries(own),
+    dependencies: Object.fromEntries(dependencies),
   }
 }
 
@@ -52,11 +52,12 @@ export const digestOf = (basis: Basis) => hash(basis)
 
 function hashes(value: unknown, where: string) {
   check(isRecord(value), where + ' must be an object')
-  check(
-    Object.values(value).every((item) => typeof item === 'string'),
-    where + ' must hold only digests',
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => {
+      check(typeof item === 'string', where + ' must hold only digests')
+      return [key, item] as const
+    }),
   )
-  return value as Record<string, string>
 }
 
 function previousEntry(value: unknown): [string, Basis] {

@@ -106,7 +106,7 @@ test('accepts only the criterion that the rule authorizes', async (context) => {
   const verdict = async (claimed: string, authority: Item) => {
     const seal = await review({ ...assertion, criterion: claimed }, authority)
     const required = [{ ...attempt, id: claimed, runs: ['1'] }]
-    return gateOracle(root, 'request.json', seal, required, [execution])
+    return gateOracle(root, 'request.json', seal, { required, executions: [execution] })
   }
   assert.equal((await verdict('P-04', rule)).passed, true)
   assert.equal((await verdict('E-01', { ...rule, criterion: 'E-01' })).passed, true)
@@ -147,7 +147,7 @@ test('blocks a demotion to characterization without a relaxation review', async 
   for (const changes of [[], [changed], [own]]) {
     for (const item of [demoted, { ...demoted, observed: '10.00' }]) {
       const seal = await review(item, rule, assertion, changes)
-      const report = await gateOracle(root, 'request.json', seal, [], [])
+      const report = await gateOracle(root, 'request.json', seal, { required: [], executions: [] })
       assert.equal(report.passed, false)
       assert.equal(report.status, 'blocked')
       assert.ok(report.findings.some((found) => found.code === 'unjustified-relaxation'))

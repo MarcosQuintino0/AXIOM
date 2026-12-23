@@ -9,7 +9,7 @@ import { PARAMETER_CODES } from './parameters.js'
 import { runnerControl } from './runner.js'
 
 /** A case found by static analysis. `file` is always the spec that registers it. */
-export interface DeclaredCase extends Location {
+interface DeclaredCase extends Location {
   id: string
   excluded: boolean
   /** Case data item behind a parameterized registration. */

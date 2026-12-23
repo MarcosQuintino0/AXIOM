@@ -19,7 +19,7 @@ export type DataModules = (specifier: string) => ParsedSource | undefined
  * Parse only the bytes supplied by the inventory. The compiler host cannot read imports or libraries.
  * The returned `fixtures` and `data` stay empty unless a project-aware parser resolves them.
  */
-export function syntax({ file, text }: Source) {
+export function syntax({ file, text }: Source): Syntax {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
   const program = ts.createProgram({
     rootNames: [file],
@@ -40,10 +40,13 @@ export function syntax({ file, text }: Source) {
   const diagnostics = program.getSyntacticDiagnostics(source)
   const fixtures: Fixtures = new Map()
   const checker = program.getTypeChecker()
-  return { source, diagnostics, checker, fixtures, data: undefined as DataModules | undefined }
+  return { source, diagnostics, checker, fixtures, data: undefined }
 }
 
-export type Syntax = ReturnType<typeof syntax>
+export interface Syntax extends ParsedSource {
+  fixtures: Fixtures
+  data: DataModules | undefined
+}
 
 /** Share parse failures between the standards report and the case inventory. */
 export function syntaxProblem(parsed: Syntax) {
