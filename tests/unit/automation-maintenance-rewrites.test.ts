@@ -3,8 +3,8 @@ import { test, type TestContext } from 'node:test'
 
 import { convertApiCapture } from '../../src/modules/automation/api/capture/index.js'
 import type { Reading } from '../../src/modules/automation/api/capture/runner/api-capture-model.js'
-import { removedProtections } from '../../src/modules/automation/maintenance/impact/protection.js'
 import { reportProofs } from '../../src/modules/automation/maintenance/compare/index.js'
+import { removedProtections } from '../../src/modules/automation/maintenance/impact/protection.js'
 import type {
   EvidenceRun,
   MaintenanceContext,

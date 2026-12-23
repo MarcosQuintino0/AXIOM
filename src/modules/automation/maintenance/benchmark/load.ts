@@ -93,6 +93,7 @@ function captureIssues({ evidence, native }: Unjudged, shared: Shared) {
     [evidence.nativeProject !== lab.nativeProject, 'capture-project-differs'],
     [(runNames.get(runName(evidence)) ?? 0) > 1, 'capture-run-repeated'],
     [scope.testRevision !== reference?.testRevision, 'test-revision-differs'],
+    [evidence.foreignAttempts > 0, 'capture-mixed-projects'],
     [!sameResults(evidence, native), 'capture-native-differs'],
     [gaps.missing, 'planned-attempt-missing'],
     [gaps.repeated, 'attempt-repeated'],
@@ -116,6 +117,10 @@ function judge(run: Unjudged, shared: Shared): LoadedRun {
   const profile = shared.lab.profiles.find(({ id }) => id === request.profile)
   check(profile, 'A run cites an unknown profile')
   const issues = [...captureIssues(run, shared), ...settingIssues(native, profile)]
+  // Playwright only reports a global duration, including the projects we filtered out.
+  if (native.foreign > 0) issues.push('mixed-projects')
+  if (native.results.some((result) => result.expectedStatus !== 'passed'))
+    issues.push('unexpected-test-contract')
   if (native.globalErrors > 0) issues.push('runner-error')
   if (native.unidentified > 0) issues.push('unidentified-tests')
   if (native.results.length === 0) issues.push('no-results')

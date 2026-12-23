@@ -387,3 +387,13 @@ test('does not depend on the order of the loaded runs', () => {
   backward.runs.reverse()
   assert.deepEqual(measurePerformance(backward), measurePerformance(forward))
 })
+
+test('a 19.9996 percent gain stays below the threshold despite display rounding', () => {
+  const runs = paired([], 10).map((run) => ({
+    ...run,
+    durationMs: run.profile === 'serial' ? 250000 : 200001,
+  }))
+  const [comparison] = measurePerformance(laboratory(runs)).comparisons
+  const interval = comparison?.gain?.interval
+  assert.ok(interval && interval.high < 20 && interval.low > 19.999)
+})

@@ -154,7 +154,8 @@ function gainSummary(pairs: RunPair[]): Comparison['gain'] {
   const interval = medianInterval(gains)
   return {
     ...summary,
-    interval: interval && { low: round(interval.low), high: round(interval.high) },
+    // Qualification uses the bounds directly. Rounding could promote a subthreshold gain.
+    interval,
   }
 }
 

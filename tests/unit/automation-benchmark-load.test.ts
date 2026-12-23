@@ -346,3 +346,23 @@ test('refuses private state, outside paths and malformed files', async (t) => {
     /unknown profile/,
   )
 })
+
+test('a global duration cannot qualify a single project or a test expected to fail', async (t) => {
+  const { root, run, laboratory } = bench(t)
+  const report = native()
+  const tests = report.suites[0]?.specs[0]?.tests
+  const original = tests?.[0]
+  assert.ok(tests && original)
+  tests.push({ ...original, projectName: 'other' })
+  const mixed = run('mixed', passing('mixed'), report)
+  const single = native({ duration: 70 })
+  const item = single.suites[0]?.specs[0]?.tests[0]
+  assert.ok(item)
+  item.expectedStatus = 'failed'
+  const unexpected = run('unexpected', passing('unexpected'), single)
+  const { runs } = await loadLaboratory(root, laboratory([mixed, unexpected]))
+  assert.deepEqual(
+    runs.map(({ issues }) => issues),
+    [['mixed-projects'], ['unexpected-test-contract']],
+  )
+})

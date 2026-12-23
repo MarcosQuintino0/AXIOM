@@ -15,6 +15,11 @@ qa automation maintenance benchmark pedido.json
 
 ## Como produzir os arquivos
 
+Gere um relatório e uma captura por projeto. O Playwright informa o tempo do
+conjunto. Se outro projeto participar, seu tempo pode simular um ganho. A
+qualificação fica pendente em execuções mistas ou com resultado esperado
+diferente de aprovação. O limite de ganho usa o intervalo sem arredondamento.
+
 1. Use o reporter JSON nativo do Playwright. Todo título de teste termina em
    `[ID]`, como no [guia de captura](automacao-api-captura.md).
 2. Na mesma execução, gere a captura de API. Congele o plano antes de rodar.
