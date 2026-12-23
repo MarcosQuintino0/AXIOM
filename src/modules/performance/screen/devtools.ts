@@ -2,7 +2,11 @@ import { createServer } from 'node:net'
 
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright'
 
+import { findTimeMark, type Mark } from './mark.js'
 import { networkFilter } from './match.js'
+import { milliseconds, sameTime } from './time.js'
+
+export { sameTime }
 
 /** Browsers installed on the machine that serve the DevTools frontend. Nothing is downloaded. */
 export const CHANNELS = ['chrome', 'msedge']
@@ -69,18 +73,8 @@ async function showPathColumn(panel: Page): Promise<void> {
     await panel.locator('th.name-column').click({ button: 'right' })
     await panel.locator('[role^="menuitem"]').filter({ hasText: column }).click()
   }
-}
-
-/** Milliseconds of a time as DevTools writes it ("822 ms", "1.14 s"), or NaN. */
-function milliseconds(text: string): number {
-  const [, amount = '', unit] = /^([\d.,]+)\s*(ms|s)$/.exec(text.trim()) ?? []
-  if (!unit) return Number.NaN
-  return Number(amount.replace(/,/g, '')) * (unit === 's' ? 1000 : 1)
-}
-
-/** True when a text of the Time column says this time, within the rounding of DevTools. */
-export function sameTime(text: string, tempo: number): boolean {
-  return Math.abs(milliseconds(text) - tempo) <= (text.trim().endsWith('ms') ? 1 : 10)
+  // The header changes before the rows do: a picture in between has every value out of place.
+  await panel.locator('td.initiator-column').first().waitFor({ state: 'hidden' })
 }
 
 const firstTexts = (panel: Page, selector: string): Promise<string[]> =>
@@ -105,6 +99,17 @@ async function waitForTime(panel: Page, tempo: number, timeout: number): Promise
     await panel.evaluate(() => new Promise(requestAnimationFrame))
   }
   throw new Error(`O DevTools não mostrou a chamada da API com ${tempo} ms na lista`)
+}
+
+/** The offer to translate DevTools can appear at any moment and would cover the panel. */
+async function dismissTranslation(panel: Page): Promise<void> {
+  const banner = panel.locator('.infobar .close-button')
+  if (await banner.count()) {
+    await banner.first().click()
+    // Closing it leaves the focus ring on another button.
+    await panel.getByRole('tab', { name: 'Network', exact: true }).click()
+  }
+  await panel.locator('.infobar').first().waitFor({ state: 'hidden' })
 }
 
 /**
@@ -135,22 +140,23 @@ export async function openNetworkPanel(
   await filter.press('Enter')
   let columnsReady = false
   return {
-    /** Picture of the list, only once it shows a call with this time. */
-    async capture(tempo: number): Promise<Buffer> {
+    /** Picture of the list, once it shows the time of this call, and where that time is written. */
+    async capture(call: {
+      url: string
+      tempo_ms: number
+    }): Promise<{ rede: Buffer; marca: Mark | null }> {
+      const tempo = call.tempo_ms
       await waitForTime(panel, tempo, timeout)
       // The header menu only opens once the list has a row.
       if (!columnsReady) await showPathColumn(panel)
       columnsReady = true
       await waitForTime(panel, tempo, timeout)
-      // The offer to translate DevTools can appear at any moment and would cover the panel.
-      const banner = panel.locator('.infobar .close-button')
-      if (await banner.count()) {
-        await banner.first().click()
-        // Closing it leaves the focus ring on another button.
-        await panel.getByRole('tab', { name: 'Network', exact: true }).click()
-      }
-      await panel.locator('.infobar').first().waitFor({ state: 'hidden' })
-      return panel.screenshot()
+      await dismissTranslation(panel)
+      // The list can still move; a mark is only kept when it did not change around the picture.
+      const before = await findTimeMark(panel, call)
+      const rede = await panel.screenshot()
+      const after = await findTimeMark(panel, call)
+      return { rede, marca: JSON.stringify(before) === JSON.stringify(after) ? before : null }
     },
   }
 }

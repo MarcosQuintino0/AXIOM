@@ -25,12 +25,22 @@ function picture(
   const what = kind === 'tela' ? `Tela ${screen.tela.nome}` : 'Aba Network (F12)'
   const label = `${what}, ${moments[slot]}, ${place(screen)}`
   const time = kind === 'rede' && visit ? `: ${ms(visit.tempo_ms)} nesta visita` : ''
+  const name = `imagens/${finding.achado.id}-${slot.replace('_', '-')}-${kind}`
+  const source = kind === 'rede' ? screen.redeOriginal : undefined
+  const original = source && {
+    arquivo: `${name}-original.${source.extensao}`,
+    dados: source.dados,
+  }
+  const added = original
+    ? ` O círculo e o texto foram acrescentados pelo relatório; o print original, sem marca, está em ${original.arquivo}.`
+    : ''
   return {
-    arquivo: `imagens/${finding.achado.id}-${slot.replace('_', '-')}-${kind}.${image.extensao}`,
+    arquivo: `${name}.${image.extensao}`,
     dados: image.dados,
     alt: label,
-    legenda: `${label}${time}.`,
+    legenda: `${label}${time}.${added}`,
     largura: image.largura,
+    ...(original ? { original } : {}),
   }
 }
 

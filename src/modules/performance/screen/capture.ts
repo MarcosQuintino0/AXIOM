@@ -4,6 +4,7 @@ import { median } from '../statistics.js'
 import { type DebuggableBrowser, launchDebuggable, openNetworkPanel } from './devtools.js'
 import type { ScreenEnvironment } from './environment.js'
 import { type Guard, readOnly } from './guard.js'
+import type { Mark } from './mark.js'
 import { type ApiCall, watchApi } from './network.js'
 import { isOwnOrigin } from './origins.js'
 import { assertCleanAddress, safeScreenshot } from './privacy.js'
@@ -32,10 +33,12 @@ export interface Capture {
   navegador: string
   tela: Buffer
   rede: Buffer
+  /** Where the time of the pictured call is written in `rede`, when it was found. */
+  marca?: Mark
   bloqueadas: string[]
 }
 
-type Visit = ApiCall & { tela: Buffer; rede: Buffer }
+type Visit = ApiCall & { tela: Buffer; rede: Buffer; marca: Mark | null }
 
 const BLANK = '/__qa_performance_blank__'
 
@@ -133,11 +136,11 @@ async function visit({ page, guard, watch, panel }: Session, input: CaptureInput
   assertExpectedTarget(input, call.url)
   assertCleanAddress(call.url, input.secrets)
   const tela = await safeScreenshot(page, input.script.esconder, input.secrets)
-  const rede = await panel.capture(call.tempo_ms)
+  const picture = await panel.capture(call)
   // Every row of the picture is checked, including calls made after the measured one.
   for (const address of watch.listed()) assertCleanAddress(address, input.secrets)
   assertStayed(page, input, guard)
-  return { ...call, tela, rede }
+  return { ...call, tela, ...picture }
 }
 
 async function visitAll(
@@ -196,7 +199,7 @@ async function visitInBrowser(chrome: DebuggableBrowser, input: CaptureInput): P
   await enter(page, input)
   const visits = await visitAll(chrome, page, guard, input)
   const chosen = medianVisit(visits.map((visit) => visit.tempo_ms))
-  const { tela, rede } = visits[chosen]!
+  const { tela, rede, marca } = visits[chosen]!
   return {
     visitas: visits.map((v) => ({ endereco: v.url, status: v.status, tempo_ms: v.tempo_ms })),
     mediana_ms: median(visits.map((visit) => visit.tempo_ms)),
@@ -204,6 +207,7 @@ async function visitInBrowser(chrome: DebuggableBrowser, input: CaptureInput): P
     navegador: chrome.name,
     tela,
     rede,
+    ...(marca ? { marca } : {}),
     bloqueadas: [...guard.blocked],
   }
 }

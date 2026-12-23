@@ -57,6 +57,10 @@ qa performance tela --missao missao.json --roteiro tela.json --ambiente RLS --id
 
 No ambiente local, deixe o frontend no ar, apontando para `api.endereco`. A CLI restaura a massa, sobe e encerra a versão da API. Nunca rode durante uma comparação. No compartilhado não use `--versao`: ela vale o que estiver publicado lá.
 
+## Círculo no tempo
+
+A captura grava em `tela.json` onde o tempo da chamada medida aparece no print da aba Network (`marca`). Se não houver uma única linha com o mesmo endereço e tempo, nada é gravado. O relatório desenha o círculo e o tempo dessa visita numa cópia do print, usada no painel e no chamado; o original fica ao lado, como `...-original.png`. "N ms a menos" só aparece no depois, comparado ao antes do mesmo lugar e chamada. O círculo indica onde olhar e não muda o veredito. Se o desenho falhar, o relatório usa o original e avisa na saída.
+
 ## Limites
 
 - Login em outro domínio (SSO) e tela que recebe os dados por WebSocket não funcionam. Registre a tela como não verificada.
