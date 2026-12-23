@@ -61,3 +61,13 @@ test('counters become per request figures', () => {
   assert.equal(list[0]!.linhas_por_requisicao, 100)
   assert.equal(totalQueries(list), 101)
 })
+
+test('a third round per arm drops a single spike of the machine', () => {
+  const at = (...times: number[]) => times.map((time) => round(time))
+  const spiked = stabilityOf(at(174, 170), at(162, 1267), 'p99')
+  assert.equal(spiked.estavel, false)
+  const extra = stabilityOf(at(174, 170, 168), at(162, 1267, 171), 'p99')
+  assert.equal(extra.estavel, true)
+  const noisy = stabilityOf(at(174, 170, 168), at(900, 1267, 171), 'p99')
+  assert.equal(noisy.estavel, false)
+})

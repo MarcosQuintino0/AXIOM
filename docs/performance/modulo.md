@@ -80,7 +80,7 @@ Relevância prática é pelo menos uma destas: economia de 50 ms ou mais, passar
 
 ## Como a estabilidade é julgada
 
-Antes dos pares, a CLI mede a versão original contra ela mesma. A diferença é o ruído do ambiente, e ele aumenta a exigência: para ser `comprovado`, o ganho precisa ser de pelo menos 20% **ou o dobro do ruído, o que for maior**. Com 18% de ruído, só um ganho a partir de 36% serve de prova. Acima de 25% de ruído, a comparação para.
+Antes dos pares, a CLI mede a versão original contra ela mesma. A diferença é o ruído do ambiente, e ele aumenta a exigência: para ser `comprovado`, o ganho precisa ser de pelo menos 20% **ou o dobro do ruído, o que for maior**. Com 18% de ruído, só um ganho a partir de 36% serve de prova. Acima de 25% de ruído, a CLI faz mais uma rodada de cada lado, para a mediana descartar um pico isolado, como uma atualização do sistema. Se continuar acima, a comparação para.
 
 A regra foi calibrada no laboratório em 22/12/2026. A proposta inicial era parar com mais de 5% de diferença. Em duas execuções, com 1.200 respostas por rodada, a mesma versão variou 9,3% e 18% no p99, enquanto a mediana quase não mudou. O p99 de 1.200 respostas depende das 12 mais lentas. Um corte fixo reprovava a máquina ao acaso, sem proteger melhor a conclusão. Rodadas mais longas reduzem o ruído e permitem provar ganhos menores.
 

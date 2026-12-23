@@ -47,22 +47,40 @@ function checkResume(loaded: LoadedPerformanceMission, id: string, print: string
   save(marker, { impressao: print })
 }
 
+/** One more round per arm lets the median drop a single spike, such as a system update. */
+const EXTRA_STABILITY_ROUNDS = 1
+
+async function stabilityRounds(
+  loaded: LoadedPerformanceMission,
+  options: CompareOptions,
+  arms: Record<'a' | 'b', Rodada[]>,
+  index: number,
+): Promise<void> {
+  for (const arm of armOrder(index)) {
+    options.progress?.(`estabilidade ${index + 1} (${arm})`)
+    arms[arm].push(
+      await runRound(loaded, {
+        id: `${options.id}-estab-${index + 1}${arm}`,
+        versao: options.original,
+        teste: options.teste,
+      }),
+    )
+  }
+}
+
 async function stability(loaded: LoadedPerformanceMission, options: CompareOptions) {
   const arms: Record<'a' | 'b', Rodada[]> = { a: [], b: [] }
-  for (let index = 0; index < options.estabilidade; index++)
-    for (const arm of armOrder(index)) {
-      options.progress?.(`estabilidade ${index + 1}/${options.estabilidade} (${arm})`)
-      arms[arm].push(
-        await runRound(loaded, {
-          id: `${options.id}-estab-${index + 1}${arm}`,
-          versao: options.original,
-          teste: options.teste,
-        }),
-      )
-    }
   if (!options.estabilidade) return { arms, result: null }
-  const medida = chooseMeasure([...arms.a, ...arms.b])
-  return { arms, result: stabilityOf(arms.a, arms.b, medida) }
+  for (let index = 0; index < options.estabilidade; index++)
+    await stabilityRounds(loaded, options, arms, index)
+  const judged = () => stabilityOf(arms.a, arms.b, chooseMeasure([...arms.a, ...arms.b]))
+  let result = judged()
+  for (let extra = 0; !result.estavel && extra < EXTRA_STABILITY_ROUNDS; extra++) {
+    options.progress?.('houve um pico na máquina: mais uma rodada de cada lado')
+    await stabilityRounds(loaded, options, arms, options.estabilidade + extra)
+    result = judged()
+  }
+  return { arms, result }
 }
 
 async function runPair(
