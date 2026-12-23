@@ -47,7 +47,7 @@ function put(root: string, name: string, content: string): void {
   writeFileSync(file, content)
 }
 
-function round(folder: string, id: string, version: string, p99: number): Rodada {
+function round(folder: string, id: string, version: string, p99: number, p95?: number): Rodada {
   const round: Rodada = {
     id,
     versao: version,
@@ -58,7 +58,7 @@ function round(folder: string, id: string, version: string, p99: number): Rodada
     conferencias_percentual: 100,
     descartadas: 0,
     mediana_ms: Math.round(p99 * 0.3),
-    p95_ms: Math.round(p99 * 0.6),
+    p95_ms: p95 ?? Math.round(p99 * 0.6),
     p99_ms: p99,
     maximo_ms: Math.round(p99 * 1.4),
     log: `rodadas/${id}/k6.log`,
@@ -89,12 +89,27 @@ function round(folder: string, id: string, version: string, p99: number): Rodada
   return round
 }
 
-interface Measured {
+export interface Measured {
   id: string
   api: string
   before: number[]
   after: number[]
   queries: { before: Consulta[]; after: Consulta[] }
+  /** p95 of each round, when it must not follow the p99. */
+  p95?: { before: number[]; after: number[] }
+  /** Version of the original arm, when the comparison is stacked on another change. */
+  base?: string
+  diff?: string
+}
+
+/** A diff that changes `changed` files and deletes the `removed` ones, as git writes it. */
+export function diffOf(changed: readonly string[], removed: readonly string[] = []): string {
+  const header = (before: string, after: string) => [`--- ${before}`, `+++ ${after}`, '@@ -1 +1 @@']
+  return [
+    ...changed.flatMap((file) => [...header(`a/${file}`, `b/${file}`), '-antes', '+depois']),
+    ...removed.flatMap((file) => [...header(`a/${file}`, '/dev/null'), '-antes']),
+    '',
+  ].join('\n')
 }
 
 export const fictitiousDiff = [
@@ -120,20 +135,28 @@ export function recordDiff(
 }
 
 /** Two arms of the original whose difference is 2.1%. */
-function stability(folder: string, id: string, reference: number): Comparacao['estabilidade'] {
-  round(folder, `${id}-estab-1a`, 'original', reference)
-  round(folder, `${id}-estab-1b`, 'original', reference * 0.979)
+function stability(
+  folder: string,
+  id: string,
+  reference: number,
+  base: string,
+): Comparacao['estabilidade'] {
+  round(folder, `${id}-estab-1a`, base, reference)
+  round(folder, `${id}-estab-1b`, base, reference * 0.979)
   return { diferenca_percentual: 2.1, limite_percentual: 25, estavel: true }
 }
 
 function comparison(folder: string, data: Measured): Comparacao {
+  const base = data.base ?? 'original'
   const pares: Comparacao['pares'] = data.before.map((value, index) => {
-    const arm = (name: 'original' | 'alterada', p99: number) =>
-      round(folder, `${data.id}-p${index + 1}-${name}`, name, p99)
+    const arm = (name: 'original' | 'alterada', p99: number, p95?: number) => {
+      const version = name === 'original' ? base : name
+      return round(folder, `${data.id}-p${index + 1}-${name}`, version, p99, p95)
+    }
     return {
       ordem: index % 2 ? 'alterada-original' : 'original-alterada',
-      original: arm('original', value),
-      alterada: arm('alterada', data.after[index] ?? 0),
+      original: arm('original', value, data.p95?.before[index]),
+      alterada: arm('alterada', data.after[index] ?? 0, data.p95?.after[index]),
     }
   })
   const built: Comparacao = {
@@ -142,15 +165,15 @@ function comparison(folder: string, data: Measured): Comparacao {
     teste: `testes/${data.id}.teste.ts`,
     api: data.api,
     medida_principal: 'p99',
-    original: 'original',
+    original: base,
     alterada: 'alterada',
-    estabilidade: stability(folder, data.id, data.before[0] ?? 0),
+    estabilidade: stability(folder, data.id, data.before[0] ?? 0, base),
     pares,
     resumo: summarizePairs(pares, 'p99'),
     equivalencia: { comparadas: 200, iguais: 200, diferencas: [], da_api: 100 },
     consultas: { original: data.queries.before, alterada: data.queries.after },
     veredito: { situacao: 'inconclusivo', motivos: [] },
-    mudanca: recordDiff(folder, data.id, fictitiousDiff),
+    mudanca: recordDiff(folder, data.id, data.diff ?? fictitiousDiff),
     ambiente: { Máquina: 'fictícia, 8 núcleos', Massa: '100 mil pedidos fictícios' },
   }
   built.veredito = verdictOf(built, { erroMaximoPercentual: 1, metaAlcancada: false })
@@ -170,7 +193,7 @@ const columns = (table: string, total: number) =>
 /** About 900 characters, like the statements an ORM writes. */
 export const orderQuery = `select ${columns('p1_0', 34)} from purchase_order p1_0 where p1_0.tenant_id=$1 order by p1_0.created_at desc offset $2 rows fetch first $3 rows only`
 
-const measured: Measured[] = [
+export const fictitiousMeasured: readonly Measured[] = [
   {
     id: 'listar-pedidos',
     api: 'GET /orders',
@@ -301,6 +324,11 @@ export function fictitiousFindings(): AchadosFile {
   }
 }
 
+/** Record a comparison and its rounds, replacing an earlier one with the same ID. */
+export function recordComparison(folder: string, data: Measured): void {
+  put(folder, `comparacoes/${data.id}.json`, JSON.stringify(comparison(folder, data)))
+}
+
 /** Write a fictitious mission with sources, evidence folder and findings under `root`. */
 export function fictitiousMission(root: string): {
   loaded: LoadedPerformanceMission
@@ -315,8 +343,7 @@ export function fictitiousMission(root: string): {
     'diagnosticos/plano.txt',
     'DADOS FICTÍCIOS\nIndex Scan using idx_item_order on order_item\n  (cost=0.29..8.31 rows=3)\n',
   )
-  for (const data of measured)
-    put(dir, `comparacoes/${data.id}.json`, JSON.stringify(comparison(dir, data)))
+  for (const data of fictitiousMeasured) recordComparison(dir, data)
   put(dir, 'achados.json', JSON.stringify(fictitiousFindings(), null, 2))
   const version = (descricao: string) => ({ descricao, pasta: sources, comando: ['java'] })
   const loaded: LoadedPerformanceMission = {
@@ -359,10 +386,9 @@ export function stressComparisons(folder: string): void {
         query(`select t.id from tabela_ficticia_${index} t where t.pedido_id = $1`, 1, 0.2),
       )
   })
-  const slow = measured[1]
+  const slow = fictitiousMeasured[1]
   if (!slow) return
-  const small = comparison(folder, { ...slow, before: [7, 7, 7, 7, 7], after: [6, 6, 6, 6, 6] })
-  writeFileSync(path.join(folder, `comparacoes/${slow.id}.json`), JSON.stringify(small))
+  recordComparison(folder, { ...slow, before: [7, 7, 7, 7, 7], after: [6, 6, 6, 6, 6] })
 }
 
 /** Smallest valid PNG: one pixel. */

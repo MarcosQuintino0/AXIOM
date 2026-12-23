@@ -25,6 +25,9 @@ export function ranked(model: ReportModel): ReportFinding[] {
 /** The name a person recognizes, or the API itself. */
 export const nameOf = (item: { api: string; nome?: string }) => item.nome ?? item.api
 
+/** Anchor of a finding, prefixed so that no finding ID can take the ID of a view. */
+export const anchor = (id: string) => `achado-${id}`
+
 /** APIs analysed, counted once even when several findings point to the same one. */
 export const apiTotal = (model: ReportModel) =>
   new Set([
@@ -76,22 +79,33 @@ export interface Grid {
   numeric?: number[]
   /** Minimum width; "livre" fits a phone without rolling. */
   size?: 'livre' | 'media' | 'larga' | 'enorme'
+  /** On a phone each row becomes a block with every value labelled, so nothing rolls. */
+  stack?: boolean
+}
+
+/** Explicit roles keep the table meaning when CSS changes how its parts are displayed. */
+function gridRow(row: string[], { head, numeric = [], stack }: Grid): string {
+  const cells = row.map((content, index) => {
+    if (!index) return `<th scope="row"${stack ? ' role="rowheader"' : ''}>${content}</th>`
+    const side = numeric.includes(index) ? ' class="num"' : ''
+    const label = stack ? ` role="cell" data-rotulo="${esc(head[index] ?? '')}"` : ''
+    return `<td${side}${label}>${stack ? `<div>${content}</div>` : content}</td>`
+  })
+  return `<tr${stack ? ' role="row"' : ''}>${cells.join('')}</tr>`
 }
 
 /** Table of the dashboard, with a header cell for each column and row. */
-export function grid({ label, head, rows, numeric = [], size = 'media' }: Grid): string {
-  const side = (index: number) => (numeric.includes(index) ? ' class="num"' : '')
-  const header = head.map((name, index) => `<th scope="col"${side(index)}>${esc(name)}</th>`)
-  const body = rows.map((row) => {
-    const cells = row.map((content, index) =>
-      index ? `<td${side(index)}>${content}</td>` : `<th scope="row">${content}</th>`,
-    )
-    return `<tr>${cells.join('')}</tr>`
+export function grid(data: Grid): string {
+  const { label, head, rows, numeric = [], size = 'media', stack = false } = data
+  const role = (name: string) => (stack ? ` role="${name}"` : '')
+  const header = head.map((name, index) => {
+    const side = numeric.includes(index) ? ' class="num"' : ''
+    return `<th scope="col"${role('columnheader')}${side}>${esc(name)}</th>`
   })
-  return scroll(
-    label,
-    `<table class="${size}"><thead><tr>${header.join('')}</tr></thead><tbody>${body.join('')}</tbody></table>`,
-  )
+  const table = `class="${size}${stack ? ' cartoes' : ''}" aria-label="${esc(label)}"${role('table')}`
+  const top = `<thead${role('rowgroup')}><tr${role('row')}>${header.join('')}</tr></thead>`
+  const body = `<tbody${role('rowgroup')}>${rows.map((row) => gridRow(row, data)).join('')}</tbody>`
+  return scroll(label, `<table ${table}>${top}${body}</table>`)
 }
 
 /** Block of a view, with its title and an optional sentence that explains it. */

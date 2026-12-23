@@ -31,7 +31,8 @@ const metrics = [
 
 const shown = (value: unknown) => JSON.stringify(value) ?? 'ausente'
 
-async function readRecord(
+/** A JSON object inside the evidence folder, or null. */
+export async function readRecord(
   context: IntegrityContext,
   file: string,
 ): Promise<Record<string, unknown> | null> {
@@ -80,7 +81,11 @@ async function checkSummary(
 }
 
 /** A round of a comparison must be the one recorded on disk, with the numbers k6 wrote. */
-async function checkRound(context: IntegrityContext, where: string, round: Rodada): Promise<void> {
+export async function checkRound(
+  context: IntegrityContext,
+  where: string,
+  round: Rodada,
+): Promise<void> {
   const file = `rodadas/${round.id}/rodada.json`
   const saved = await readRecord(context, file)
   if (!saved) context.problems.add(where, `"${file}" não existe ou não pôde ser lido`)

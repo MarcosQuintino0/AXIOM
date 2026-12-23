@@ -152,6 +152,7 @@ export async function runRound(
   const round: Rodada = {
     id: input.id,
     versao: input.versao,
+    teste: input.teste,
     inicio,
     ...measured.metrics,
     log: path(measured.logFile),

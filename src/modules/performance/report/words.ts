@@ -23,6 +23,9 @@ export const impactNames: Record<Impacto, string> = {
 
 const times = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
 
+const percentChange = (before: number, after: number) =>
+  percent((Math.abs(before - after) / before) * 100)
+
 /**
  * "4,9 vezes mais rápido", a percentage when the ratio is small, or that nothing changed.
  * `gender` agrees with the noun: "a" for an API, "o" for the system.
@@ -30,15 +33,37 @@ const times = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
 export function speedText(before: number, after: number, gender: 'a' | 'o'): string {
   if (!(before > 0 && after > 0)) return notMeasured
   const ratio = before / after
-  if (times.format(ratio) === '1') return 'Sem diferença'
-  const change = percent((Math.abs(before - after) / before) * 100)
+  const change = percentChange(before, after)
+  if (change === '0%') return 'Sem diferença'
   if (ratio < 1) return `${change} mais lent${gender}`
   return `${ratio < 1.5 ? change : `${times.format(ratio)} vezes`} mais rápid${gender}`
 }
 
 /** True when the second time is faster enough to be called so. */
 export const faster = (before: number, after: number) =>
-  after > 0 && before > after && times.format(before / after) !== '1'
+  after > 0 && before > after && percentChange(before, after) !== '0%'
+
+/**
+ * Result of a proven change. It is told at p95, the number the dashboard shows; when the gain is
+ * only in the slower calls, it says so and what happened to p95.
+ */
+export function provenText(comparison: Comparacao, gender: 'a' | 'o'): string {
+  const p95 = measurePair(comparison, 'p95')
+  if (faster(p95.before, p95.after)) return speedText(p95.before, p95.after, gender)
+  const p99 = measurePair(comparison, 'p99')
+  const same = speedText(p95.before, p95.after, gender) === 'Sem diferença'
+  const rest = !same && p95.after > p95.before ? 'piorou' : 'não mudou'
+  return `Ganho comprovado nas chamadas mais lentas (p99): de ${ms(p99.before)} para ${ms(p99.after)}. No p95 ${rest}`
+}
+
+/** What the comparison of all the changes together supports saying. */
+export function wholeVerdict(comparison: Comparacao): string {
+  const status = comparison.veredito.situacao
+  if (status === 'comprovado') return provenText(comparison, 'o')
+  const { before, after } = measurePair(comparison, 'p95')
+  const slower = after > before ? `, ${speedText(before, after, 'o')}` : ''
+  return `Sem ganho comprovado (${statusNames[status].toLowerCase()})${slower}`
+}
 
 export const nextActions: Record<Status, string> = {
   comprovado: 'Avaliar o chamado',

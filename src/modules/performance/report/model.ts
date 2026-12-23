@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import type { Achado, AchadosFile, Comparacao, Situacao } from '../../../contracts/performance.js'
@@ -7,15 +6,16 @@ import { maskSecrets } from '../../security/mask.js'
 import type { LoadedPerformanceMission } from '../mission.js'
 import { type Attachment, loadAttachment, loadLog } from './attachments.js'
 import { checkClaims } from './claims.js'
-import { parseComparison } from './comparison.js'
 import { checkEvidence } from './evidence.js'
 import { insideFile } from './files.js'
 import { parseFindings } from './findings.js'
 import { checkIntegrity, loadChange } from './integrity.js'
 import { type KeptApi, loadKept } from './kept.js'
 import { type OtherComparison, uncitedComparisons } from './others.js'
+import { readComparison, readJson } from './read.js'
 import { loadScreens, type Screens, screenSlots } from './screens.js'
 import { Problems, ReportError } from './shape.js'
+import { checkWhole } from './whole.js'
 
 export type Status = Situacao | 'hipotese'
 
@@ -47,29 +47,6 @@ export interface ReportModel {
   logs: ReadonlyMap<string, string>
 }
 
-async function readJson(file: string, where: string, problems: Problems): Promise<unknown> {
-  try {
-    return JSON.parse(await readFile(file, 'utf8')) as unknown
-  } catch (error) {
-    const reason = error instanceof SyntaxError ? 'não é um JSON válido' : 'não pôde ser lido'
-    problems.add(where, reason)
-    return undefined
-  }
-}
-
-async function readComparison(
-  file: string,
-  id: string,
-  problems: Problems,
-): Promise<Comparacao | null> {
-  const where = `comparacoes/${id}.json`
-  const value = await readJson(file, where, problems)
-  if (value === undefined) return null
-  const comparison = parseComparison(value, where, problems)
-  if (comparison.id !== id) problems.add(where, `o id dentro do arquivo não é "${id}"`)
-  return comparison
-}
-
 /** `where` names who cites the comparison, for the problem list. */
 async function loadCited(
   folder: string,
@@ -98,17 +75,19 @@ async function loadComparisons(folder: string, findings: AchadosFile, problems: 
   return { cited, whole }
 }
 
+const integrityContext = (loaded: LoadedPerformanceMission, problems: Problems) => ({
+  folder: loaded.dir,
+  erroMaximoPercentual: loaded.mission.limites.erro_maximo_percentual,
+  problems,
+})
+
 /** Check every comparison against its rounds and read the diffs, by comparison ID. */
 async function verifyComparisons(
   loaded: LoadedPerformanceMission,
   comparisons: Iterable<Comparacao>,
   problems: Problems,
 ): Promise<Map<string, string>> {
-  const context = {
-    folder: loaded.dir,
-    erroMaximoPercentual: loaded.mission.limites.erro_maximo_percentual,
-    problems,
-  }
+  const context = integrityContext(loaded, problems)
   const diffs = new Map<string, string>()
   for (const comparison of comparisons) {
     await checkIntegrity(context, comparison)
@@ -200,6 +179,7 @@ interface Loaded {
   diffs: ReadonlyMap<string, string>
   screens: ReadonlyMap<string, Screens>
   others: OtherComparison[]
+  kept: KeptApi[]
 }
 
 async function reportFinding(
@@ -234,8 +214,6 @@ async function assemble(
   const achados: ReportFinding[] = []
   for (const original of findings.achados)
     achados.push(await reportFinding(loaded.dir, original, files, mask))
-  const originals = new Set(['original'])
-  for (const comparison of files.comparisons.values()) originals.add(comparison.original)
   return {
     produto: loaded.mission.produto,
     versoes: mask(
@@ -244,7 +222,7 @@ async function assemble(
       ),
     ),
     achados,
-    sem_recomendacao: mask(await loadKept(loaded.dir, findings.sem_recomendacao, originals)),
+    sem_recomendacao: mask(files.kept),
     conjunto: mask(files.whole),
     outras: mask(files.others),
     limites: mask(findings.limites),
@@ -269,10 +247,13 @@ export async function loadModel(
   if (problems.list.length) throw new ReportError(problems.list)
   const measured = whole ? new Map(comparisons).set(whole.id, whole) : comparisons
   const diffs = await verifyComparisons(loaded, measured.values(), problems)
+  checkWhole({ findings, cited: comparisons, whole, diffs, problems })
+  const kept = await loadKept(integrityContext(loaded, problems), findings.sem_recomendacao)
   const logs = await loadLogs(loaded.dir, measured.values(), problems)
   const screens = await loadAllScreens(loaded.dir, findings, comparisons, problems)
   const others = await loadOthers(loaded, new Set(comparisons.keys()))
   checkClaims(findings, { cited: comparisons, others }, screens, problems)
   if (problems.list.length) throw new ReportError(problems.list)
-  return assemble(loaded, findings, { comparisons, whole, logs, diffs, screens, others })
+  const files = { comparisons, whole, logs, diffs, screens, others, kept }
+  return assemble(loaded, findings, files)
 }

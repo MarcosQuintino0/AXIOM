@@ -1,6 +1,6 @@
 import { count, esc, ms } from './format.js'
 import type { ReportFinding, ReportModel } from './model.js'
-import { nameOf, ranked } from './panel-parts.js'
+import { anchor, nameOf, ranked, scroll } from './panel-parts.js'
 import type { ScreenSlot } from './screens.js'
 
 const slots: [ScreenSlot, string][] = [
@@ -21,7 +21,9 @@ function figures(finding: ReportFinding): string {
       const { tela, rede } = screen
       const label = tela.local ? name : `${name}, no ambiente ${tela.ambiente}`
       const wait = `${ms(tela.mediana_ms)} de espera (mediana de ${count(tela.visitas.length, 'visita', 'visitas')})`
-      return `<figure><figcaption><strong>${esc(label)}</strong> <span class="suave">${esc(wait)}</span></figcaption><img src="${esc(rede.dados)}" alt="Aba Network. ${esc(`${label}: ${wait}`)}"></figure>`
+      const image = `<img src="${esc(rede.dados)}" alt="Aba Network. ${esc(`${label}: ${wait}`)}">`
+      const hint = '<span class="estreito suave pequeno">Role a imagem para o lado.</span>'
+      return `<figure><figcaption><strong>${esc(label)}</strong> <span class="suave">${esc(wait)}</span>${hint}</figcaption>${scroll(`Print: ${label}`, image)}</figure>`
     })
     .join('')
 }
@@ -37,7 +39,7 @@ function sentence({ telas, situacao }: ReportFinding): string {
 
 function screens(finding: ReportFinding): string {
   const { achado } = finding
-  return `<section><h2><a href="#${esc(achado.id)}">${esc(nameOf(achado))}</a></h2>
+  return `<section><h2><a href="#${esc(anchor(achado.id))}">${esc(nameOf(achado))}</a></h2>
 ${sentence(finding)}<p class="suave">${esc(achado.telas?.uso ?? '')}</p>${figures(finding)}</section>`
 }
 

@@ -4,6 +4,7 @@ import { environmentFacts } from './environment.js'
 import { esc } from './format.js'
 import type { ReportModel, Status } from './model.js'
 import {
+  anchor,
   apiTotal,
   block,
   fold,
@@ -36,7 +37,7 @@ function api(item: { api: string; nome?: string }, href?: string): string {
 
 function apisTable(model: ReportModel): string {
   const found = ranked(model).map(({ achado, situacao }) => [
-    api(achado, achado.id),
+    api(achado, anchor(achado.id)),
     esc(achado.titulo),
     `${mark(...decisions[situacao])}<span class="nota">${nextActions[situacao]}</span>`,
   ])

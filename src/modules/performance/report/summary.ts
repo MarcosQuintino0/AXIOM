@@ -2,7 +2,7 @@ import { ms, notMeasured, upTo } from './format.js'
 import type { ReportFinding, ReportModel } from './model.js'
 import { measurePair, queriesVary, queryCounts } from './numbers.js'
 import { othersSummary } from './others.js'
-import { conclusion, nextActions, resultSentence, speedText, statusNames } from './words.js'
+import { conclusion, nextActions, resultSentence, statusNames, wholeVerdict } from './words.js'
 
 /** Keep text from breaking Markdown tables or injecting markup. */
 function plain(text: string): string {
@@ -44,11 +44,7 @@ function item(finding: ReportFinding): string {
 function wholeSystem({ conjunto }: ReportModel): string[] {
   if (!conjunto) return []
   const { before, after } = measurePair(conjunto, 'p95')
-  const status = conjunto.veredito.situacao
-  const verdict =
-    status === 'comprovado'
-      ? speedText(before, after, 'o')
-      : `sem ganho comprovado (${statusNames[status].toLowerCase()})`
+  const verdict = wholeVerdict(conjunto).replace(/^Sem/, 'sem')
   return [
     '',
     `**Sistema inteiro, com as mudanças juntas:** p95 ${ms(before)} para ${ms(after)}, ${verdict}.`,

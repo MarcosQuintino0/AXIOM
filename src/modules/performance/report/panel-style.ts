@@ -68,14 +68,17 @@ section,.vista>.rolagem,.lado{margin-top:48px}
 .numeros{display:flex;flex-wrap:wrap;gap:20px 56px;align-items:flex-end;padding:26px 28px;margin-top:18px;background:var(--superficie);border:1px solid var(--linha);border-radius:12px}
 .numeros div{display:flex;flex-direction:column;gap:2px}
 .numeros strong{font-size:2.5rem;line-height:1.15;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.numeros strong.frase{font-size:1.15rem;line-height:1.4;letter-spacing:0;max-width:40ch}
 figure{margin:24px 0 0}
 figcaption{margin-bottom:8px}
 figure img{display:block;width:100%;border:1px solid var(--linha);border-radius:8px}
 `
 
 const tables = `
-.rolagem{overflow-x:auto;margin-bottom:14px}
-table{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;background:var(--superficie);border:1px solid var(--linha);border-radius:12px;font-size:.95rem;font-variant-numeric:tabular-nums;margin:0 0 4px}
+.rolagem{overflow-x:auto;margin-bottom:14px;border-radius:12px;
+background:linear-gradient(90deg,transparent,var(--superficie) 50%) right/48px 100% no-repeat local,linear-gradient(270deg,rgba(124,196,255,.45),transparent) right/18px 100% no-repeat scroll,var(--superficie)}
+.estreito{display:none}
+table{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid var(--linha);border-radius:12px;font-size:.95rem;font-variant-numeric:tabular-nums;margin:0}
 table.media{min-width:520px}
 table.larga{min-width:680px}
 table.enorme{min-width:940px}
@@ -113,23 +116,41 @@ th summary,td summary{color:var(--link);padding:4px 0}
 `
 
 const adapt = `
+@media screen and (max-width:971px){
+.estreito{display:block}
+figure img{width:900px;max-width:none}
+}
+@media screen and (max-width:640px){
+table.larga.cartoes{min-width:0;display:block}
+.cartoes thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.cartoes tbody,.cartoes tr,.cartoes tbody th{display:block}
+.cartoes tr{padding:12px 16px;border-bottom:1px solid var(--linha)}
+.cartoes tr:last-child{border-bottom:0}
+.cartoes tbody th,.cartoes tbody td{border:0;padding:3px 0}
+.cartoes tbody td{display:grid;grid-template-columns:5.5rem minmax(0,1fr);gap:10px;text-align:left;white-space:normal}
+.cartoes td::before{content:attr(data-rotulo);color:var(--suave)}
+.cartoes .tempo{white-space:normal}
+}
 @media (max-width:640px){
 h1{font-size:2rem}
 .numeros{flex-direction:column;align-items:flex-start}
 main{padding-top:32px}
 }
 @media print{
-:root{color-scheme:light;--fundo:#fff;--superficie:#fff;--elevada:#fff;--texto:#14191b;--suave:#4a575b;--linha:#cfd6d8;--link:#0b5c99;--bom:#0f6b52;--atencao:#7a5200;--ruim:#a32a2b}
+:root{color-scheme:light;--fundo:#fff;--superficie:#fff;--elevada:#fff;--texto:#14191b;--suave:#4a575b;--linha:#cfd6d8;--link:#0b5c99;--bom:#0f6b52;--atencao:#7a5200;--ruim:#a32a2b;--borda:#8a9699}
+*{overflow-wrap:anywhere}
 body{font-size:10pt}
 .abas,.voltar{display:none}
 main{padding:0;max-width:none}
 .vista{display:block;margin-bottom:32px}
-.rolagem{overflow:visible}
+.rolagem{overflow:visible;background:none}
+.botao.principal{background:transparent;color:var(--texto);border-color:var(--borda)}
+.marca,.tempo,.par,td.num,.marca+.nota{white-space:normal}
 table.media,table.larga,table.enorme{min-width:0;font-size:8.5pt}
 th,td{padding:5px 6px}
 .nota{font-size:inherit}
 tr,figure{break-inside:avoid}
-:not(td)>details::details-content{content-visibility:visible;display:block}
+details::details-content{content-visibility:visible;display:block}
 }
 `
 

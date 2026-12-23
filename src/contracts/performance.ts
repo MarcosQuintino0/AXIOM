@@ -75,6 +75,8 @@ export interface PerformanceVersion {
 /** Metrics of one k6 run. Absent measurements stay null and are never replaced by zero. */
 export interface Rodada {
   id: string
+  /** Test script that was run; absent in records saved before it was kept. */
+  teste?: string
   versao: string
   inicio: string
   respostas: number

@@ -4,7 +4,17 @@ import { queryGrowth } from './environment.js'
 import { change, esc, ms, notMeasured, num, percent, upTo } from './format.js'
 import type { ReportFinding } from './model.js'
 import { across, databaseMs, measurePair, queriesVary, queryCounts } from './numbers.js'
-import { block, fold, grid, mark, riskMark, riskOrder, scroll, type Tone } from './panel-parts.js'
+import {
+  anchor,
+  block,
+  fold,
+  grid,
+  mark,
+  riskMark,
+  riskOrder,
+  scroll,
+  type Tone,
+} from './panel-parts.js'
 import { hasScreens } from './panel-prints.js'
 import { noiseSentence, priorityNames } from './words.js'
 
@@ -240,7 +250,7 @@ function trust(finding: ReportFinding): string {
 
 /** Everything about one finding. */
 export function detailView(finding: ReportFinding): string {
-  return `<article class="vista detalhe" id="${esc(finding.achado.id)}">
+  return `<article class="vista detalhe" id="${esc(anchor(finding.achado.id))}">
 ${header(finding)}
 ${summary(finding)}
 ${risks(finding)}

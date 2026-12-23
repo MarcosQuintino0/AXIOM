@@ -2,29 +2,31 @@ import type { Comparacao } from '../../../contracts/performance.js'
 import { esc, ms, notMeasured } from './format.js'
 import type { KeptApi } from './kept.js'
 import type { ReportFinding, ReportModel } from './model.js'
-import { measurePair } from './numbers.js'
-import { apiTotal, block, grid, inWords, nameOf, ranked } from './panel-parts.js'
-import { faster, speedText, statusNames } from './words.js'
+import { across, measurePair } from './numbers.js'
+import { anchor, apiTotal, block, grid, inWords, nameOf, ranked } from './panel-parts.js'
+import { faster, provenText, speedText, wholeVerdict } from './words.js'
 
-/** Only a proven change that also lowered the time shown here counts as faster. */
-function improved({ comparacao, situacao }: ReportFinding): boolean {
-  if (!comparacao || situacao !== 'comprovado') return false
+/** True when the gain also shows at p95, the time of this view. */
+function atP95({ comparacao }: ReportFinding): boolean {
+  if (!comparacao) return false
   const { before, after } = measurePair(comparacao, 'p95')
   return faster(before, after)
 }
 
+/** "ficaram mais rápidas" only when every proven gain shows in the times of this view. */
 function headline(model: ReportModel): string {
   const total = apiTotal(model)
   if (!total) return 'Nenhuma API foi analisada'
-  const done = new Set(model.achados.filter(improved).map((item) => item.achado.api)).size
-  if (total === 1)
-    return done
-      ? 'A API analisada ficou mais rápida'
-      : 'A API analisada não teve melhora comprovada'
+  const proven = model.achados.filter((item) => item.situacao === 'comprovado')
+  const done = new Set(proven.map((item) => item.achado.api)).size
+  const shown = proven.every(atP95)
+  const one = shown ? 'ficou mais rápida' : 'tem melhoria comprovada'
+  const many = shown ? 'ficaram mais rápidas' : 'têm melhoria comprovada'
+  if (total === 1) return `A API analisada ${done ? one : 'não teve melhora comprovada'}`
   if (!done) return `Nenhuma das ${inWords(total)} APIs teve melhora comprovada`
-  if (done === total) return `As ${inWords(total)} APIs ficaram mais rápidas`
+  if (done === total) return `As ${inWords(total)} APIs ${many}`
   const start = inWords(done).replace(/^./, (letter) => letter.toUpperCase())
-  return `${start} das ${inWords(total)} APIs ${done === 1 ? 'ficou mais rápida' : 'ficaram mais rápidas'}`
+  return `${start} das ${inWords(total)} APIs ${done === 1 ? one : many}`
 }
 
 const figure = (label: string, value: string, tone = '') =>
@@ -32,24 +34,26 @@ const figure = (label: string, value: string, tone = '') =>
 
 function wholeResult(comparison: Comparacao): string {
   const { before, after } = measurePair(comparison, 'p95')
-  const status = comparison.veredito.situacao
-  const proven = status === 'comprovado'
-  const slower = after > before ? `, ${speedText(before, after, 'o')}` : ''
-  const verdict = proven
-    ? speedText(before, after, 'o')
-    : `Sem ganho comprovado (${statusNames[status].toLowerCase()})${slower}`
-  const tone = proven && faster(before, after) ? 'ganho' : ''
-  return `<div class="numeros">${figure('Antes', ms(before), 'suave')}${figure('Depois', ms(after), tone)}${figure('Resultado', verdict)}</div>`
+  const proven = comparison.veredito.situacao === 'comprovado'
+  const shown = faster(before, after)
+  const gain = proven && shown ? 'ganho' : ''
+  const tone = proven && !shown ? 'frase' : gain
+  return `<div class="numeros">${figure('Antes (p95)', ms(before), 'suave')}${figure('Depois (p95)', ms(after), gain)}${figure('Resultado', wholeVerdict(comparison), tone)}</div>`
 }
 
-function wholeSystem({ conjunto }: ReportModel): string {
+const provenChanges = ({ achados }: ReportModel) =>
+  new Set(
+    achados.filter((item) => item.situacao === 'comprovado').map((item) => item.achado.comparacao),
+  ).size
+
+function wholeSystem(model: ReportModel): string {
+  const { conjunto } = model
   if (!conjunto)
-    return block(
-      'Sistema inteiro',
-      'As mudanças juntas, no sistema inteiro, não foram medidas.',
-      '',
-    )
-  const lead = 'Várias APIs usadas ao mesmo tempo, com as mudanças juntas.'
+    return provenChanges(model) > 1
+      ? block('Sistema inteiro', 'As mudanças juntas, no sistema inteiro, não foram medidas.', '')
+      : ''
+  const { before, after } = across(conjunto, 'mediana_ms')
+  const lead = `As mudanças juntas, na mesma comparação. A chamada típica foi de ${ms(before)} para ${ms(after)}.`
   return block('Sistema inteiro', lead, wholeResult(conjunto))
 }
 
@@ -58,7 +62,11 @@ const quiet = (text: string) => `<span class="suave pequeno">${esc(text)}</span>
 const time = (value: string, tone: string) => `<span class="tempo ${tone}">${esc(value)}</span>`
 
 function verdictText(finding: ReportFinding, before: number, after: number): string {
-  if (finding.situacao === 'comprovado') return time(speedText(before, after, 'a'), '')
+  const { comparacao, situacao } = finding
+  if (situacao === 'comprovado' && comparacao) {
+    const text = provenText(comparacao, 'a')
+    return atP95(finding) ? time(text, '') : `<span>${esc(text)}</span>`
+  }
   const texts = {
     promissor: 'Promissor, ainda não comprovado',
     inconclusivo: 'Inconclusivo, não permite concluir',
@@ -66,18 +74,18 @@ function verdictText(finding: ReportFinding, before: number, after: number): str
     hipotese: 'Hipótese, sem medição',
   }
   const slower = after > before ? ` (${speedText(before, after, 'a')})` : ''
-  return quiet(`${texts[finding.situacao]}${slower}`)
+  return quiet(`${texts[situacao as keyof typeof texts]}${slower}`)
 }
 
 function findingRow(finding: ReportFinding): string[] {
   const { achado, comparacao } = finding
-  const name = `<a href="#${esc(achado.id)}">${esc(nameOf(achado))}</a>`
+  const name = `<a href="#${esc(anchor(achado.id))}">${esc(nameOf(achado))}</a>`
   if (!comparacao) return [name, quiet(notMeasured), quiet(notMeasured), verdictText(finding, 0, 0)]
   const { before, after } = measurePair(comparacao, 'p95')
   return [
     name,
     time(ms(before), 'suave'),
-    time(ms(after), improved(finding) ? 'ganho' : ''),
+    time(ms(after), finding.situacao === 'comprovado' && atP95(finding) ? 'ganho' : ''),
     verdictText(finding, before, after),
   ]
 }
@@ -101,7 +109,7 @@ function eachApi(model: ReportModel): string {
   const hints = [
     model.achados.length ? 'Clique em uma API com link para ver o detalhe.' : '',
     kept.some((item) => item.p95AtualMs !== null)
-      ? 'As mantidas têm o tempo medido no código atual.'
+      ? 'Nas mantidas, o número é o tempo da rodada citada na análise, no código atual.'
       : '',
   ]
   const table = grid({
@@ -110,6 +118,7 @@ function eachApi(model: ReportModel): string {
     rows,
     numeric: [1, 2, 3],
     size: 'larga',
+    stack: true,
   })
   return block('Cada API', hints.filter(Boolean).join(' '), table)
 }

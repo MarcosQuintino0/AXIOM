@@ -72,6 +72,44 @@ Você escreve texto e referências. Os tempos, porcentagens e contagens vêm das
       "reproduzir": ["Restaurar a massa", "Rodar o teste de listagem nas duas versões"],
       "criterios_de_aceite": ["O número de consultas não cresce com a página", "Os testes existentes passam"],
       "desfazer": "Remover a alteração do mapeamento. Não há mudança no banco."
+    },
+    {
+      "id": "PERF-002",
+      "titulo": "Resumo de vendas soma os valores fora do banco",
+      "api": "GET /vendas/resumo",
+      "nome": "Resumo de vendas",
+      "prioridade": "media",
+      "comparacao": "resumo-vendas",
+      "explicacao": "O resumo carrega cada venda para depois somar.",
+      "causa": { "texto": "A soma é feita no serviço.", "evidencias": ["E1"] },
+      "solucao": {
+        "texto": "Somar no banco.",
+        "alternativa": "Paginar a leitura, que continua trazendo todas as vendas."
+      },
+      "riscos": [
+        {
+          "alvo": "Arredondamento da soma",
+          "descricao": "O banco poderia arredondar em outro ponto.",
+          "situacao": "nao-verificado",
+          "evidencias": [],
+          "motivo": "Não há teste com valores fracionados."
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "tipo": "codigo",
+          "mostra": "Soma feita em memória",
+          "arquivo": "src/main/java/loja/VendaService.java",
+          "linha": 18,
+          "trecho": "vendas.stream()"
+        }
+      ],
+      "condicoes": "Backend e banco locais, com massa sintética.",
+      "nao_verificado": ["Banco em outro servidor"],
+      "reproduzir": ["Restaurar a massa", "Rodar o teste do resumo nas duas versões"],
+      "criterios_de_aceite": ["A soma é igual à de antes", "Os testes existentes passam"],
+      "desfazer": "Voltar a soma para o serviço. Não há mudança no banco."
     }
   ],
   "sem_recomendacao": [
@@ -96,8 +134,14 @@ Você escreve texto e referências. Os tempos, porcentagens e contagens vêm das
 ## O que o painel usa
 
 - `nome`, em `achados` e em `sem_recomendacao`: o nome que uma pessoa reconhece, como "Relatório de comissões". Preencha sempre; sem ele o painel mostra o texto da API.
-- `conjunto`, no topo: o `--id` da comparação em que a cópia com **todas** as mudanças juntas foi medida contra o original. É o "Sistema inteiro" do painel, e só aparece como ganho quando o veredito é comprovado. Passa pelas mesmas conferências das comparações dos achados. Se o conjunto não foi medido, omita.
-- Tempo atual das APIs mantidas: cite em `sem_recomendacao[].evidencias` uma rodada do código original, na forma `rodadas/<id>/rodada.json`. O painel mostra o p95 dela; sem ela, "não medido".
+- `conjunto`, no topo: o `--id` da comparação em que a cópia com **todas** as mudanças comprovadas juntas foi medida contra o original. É o "Sistema inteiro" do painel e só existe com **duas ou mais mudanças comprovadas**: com uma só, omita (o bloco some); com duas ou mais e sem ele, o painel diz que o conjunto não foi medido. Só aparece como ganho quando o veredito é comprovado.
+- O relatório recusa o `conjunto` quando:
+  - é a mesma comparação de um achado: meça todas as mudanças juntas em outra comparação;
+  - parte de uma versão original diferente da dos achados: compare com a mesma;
+  - há menos de duas mudanças comprovadas: tire o `conjunto`;
+  - a comparação dele, ou a de um achado comprovado, está sem `.diff` gravado: não há como conferir, então rode o `comparar` dela de novo ou tire o `conjunto`;
+  - o `.diff` dele não altera algum arquivo alterado pelas mudanças comprovadas: a cópia medida não tem todas elas, então meça de novo.
+- Tempo atual das APIs mantidas: cite em `sem_recomendacao[].evidencias` uma rodada do código original (`rodadas/<id>/rodada.json`) ou uma comparação da mesma API (`comparacoes/<id>.json`). O painel mostra o p95 como "tempo da rodada citada na análise"; sem citação, "não medido". O relatório recusa: rodada ou comparação de versão alterada (inclusive comparação empilhada sobre outra mudança), números que não batem com o resumo do k6, erros acima de `erro_maximo_percentual` e rodada ou comparação que mede outra API (método e caminho, sem query nem texto entre parênteses). Uma rodada avulsa do `medir` não guarda a API: confira você que ela é a da API mantida.
 
 ## A solução e a tela
 

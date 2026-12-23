@@ -4,7 +4,11 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
+import { chromium } from 'playwright'
+
 import { renderReports } from '../../src/modules/performance/report/index.js'
+import { loadModel } from '../../src/modules/performance/report/model.js'
+import { renderPanel } from '../../src/modules/performance/report/panel.js'
 import {
   fictitiousFindings,
   fictitiousMission,
@@ -34,4 +38,31 @@ test('writes the dashboard and one ticket in PDF, HTML and Markdown for the prov
     assert.ok(existsSync(path.join(folder, image ?? '')), image)
   const html = readFileSync(path.join(folder, 'PERF-001.html'), 'utf8')
   assert.equal(html.match(/src="data:image\/png;base64,/g)?.length, 5)
+})
+
+test('keeps the four values of each API on a phone and the whole text on paper', async (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'qa-perf-phone-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const { loaded, findings } = fictitiousMission(root)
+  const panel = renderPanel(await loadModel(loaded, findings))
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  await page.setContent(panel)
+  const table = page.getByRole('table', { name: 'Resultado de cada API' })
+  assert.equal(await table.getByRole('row').count(), 5)
+  const box = await table.boundingBox()
+  assert.ok(box && box.x >= 0 && box.x + box.width <= 390)
+  for (const cell of await table.getByRole('cell').all()) {
+    const size = await cell.boundingBox()
+    assert.ok(size && size.x + size.width <= 390)
+  }
+  await page.emulateMedia({ media: 'print' })
+  const button = page.locator('.botao.principal').first()
+  assert.equal(
+    await button.evaluate((node) => getComputedStyle(node).backgroundColor),
+    'rgba(0, 0, 0, 0)',
+  )
+  const sql = page.locator('td details code.sql').first()
+  assert.ok(((await sql.boundingBox())?.height ?? 0) > 0)
 })

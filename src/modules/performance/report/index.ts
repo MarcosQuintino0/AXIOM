@@ -27,6 +27,21 @@ export interface ReportFiles {
   avisos: string[]
 }
 
+/** Without a short name the dashboard can only show the method and path. */
+export function nameWarnings({
+  achados,
+  sem_recomendacao: kept,
+}: Pick<ReportModel, 'achados' | 'sem_recomendacao'>): string[] {
+  const unnamed = [
+    ...achados.filter(({ achado }) => !achado.nome).map(({ achado }) => achado.id),
+    ...kept.filter((item) => !item.nome).map((item) => item.api),
+  ]
+  if (!unnamed.length) return []
+  return [
+    `Sem "nome" em ${unnamed.join(', ')}: o painel mostra o caminho da API. Escreva um nome curto em achados.json.`,
+  ]
+}
+
 /** The images of the Markdown file, written next to it. */
 async function writePictures(blocks: readonly Block[], folder: string): Promise<void> {
   const pictures = ticketPictures(blocks)
@@ -87,7 +102,7 @@ export async function renderReports(
   achadosPath: string,
 ): Promise<ReportFiles> {
   const model = await loadModel(loaded, achadosPath)
-  const avisos = await markScreens(model)
+  const avisos = [...nameWarnings(model), ...(await markScreens(model))]
   const output = (name: string) => path.join(loaded.dir, name)
   const chamados = await writeTickets(model, output('chamados'))
   const files = {

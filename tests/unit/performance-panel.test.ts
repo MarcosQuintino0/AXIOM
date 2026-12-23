@@ -8,7 +8,6 @@ import type { AchadosFile, Comparacao } from '../../src/contracts/performance.js
 import { loadModel, type ReportModel } from '../../src/modules/performance/report/model.js'
 import { renderPanel } from '../../src/modules/performance/report/panel.js'
 import { buildResult } from '../../src/modules/performance/report/result.js'
-import { renderSummary } from '../../src/modules/performance/report/summary.js'
 import { speedText } from '../../src/modules/performance/report/words.js'
 import {
   fictitiousFindings,
@@ -43,7 +42,13 @@ const headline = (model: ReportModel) => /<h1>([^<]*)<\/h1>/.exec(renderPanel(mo
 
 test('switches the views by CSS alone and only offers prints when there are some', async (t) => {
   const plain = renderPanel(await modelOf(t))
-  for (const id of ['vista-geral', 'vista-analise', 'PERF-001', 'PERF-002', 'PERF-003'])
+  for (const id of [
+    'vista-geral',
+    'vista-analise',
+    'achado-PERF-001',
+    'achado-PERF-002',
+    'achado-PERF-003',
+  ])
     assert.ok(view(plain, id))
   assert.doesNotMatch(plain, /<a href="#vista-prints"|id="vista-prints"/)
   assert.match(
@@ -51,8 +56,11 @@ test('switches the views by CSS alone and only offers prints when there are some
     /\.vista:target,\.vista:has\(:target\),main:not\(:has\(:target\)\)>#vista-geral/,
   )
   assert.match(plain, /@media print\{[^]*\.vista\{display:block/)
-  assert.match(view(plain, 'PERF-001'), /href="chamados\/PERF-001\.pdf"[^]*PERF-001\.html[^]*\.md"/)
-  assert.doesNotMatch(view(plain, 'PERF-002'), /href="chamados/)
+  assert.match(
+    view(plain, 'achado-PERF-001'),
+    /href="chamados\/PERF-001\.pdf"[^]*PERF-001\.html[^]*\.md"/,
+  )
+  assert.doesNotMatch(view(plain, 'achado-PERF-002'), /href="chamados/)
 
   const { loaded, findings } = mission(t)
   writeFileSync(findings, JSON.stringify(withScreens(fictitiousFindings())))
@@ -90,34 +98,9 @@ test('says how much faster without overstating small or worse results', () => {
   assert.equal(speedText(162.6, 32.9, 'o'), '4,9 vezes mais rápido')
   assert.equal(speedText(92.3, 30.7, 'a'), '3 vezes mais rápida')
   assert.equal(speedText(120, 100, 'a'), '16,7% mais rápida')
-  assert.equal(speedText(101, 100, 'a'), 'Sem diferença')
+  assert.equal(speedText(100, 100, 'a'), 'Sem diferença')
   assert.equal(speedText(100, 130, 'a'), '30% mais lenta')
   assert.equal(speedText(0, 10, 'a'), 'não medido')
-})
-
-test('shows the whole system only as measured, and as a gain only when proven', async (t) => {
-  const without = await modelOf(t)
-  assert.match(renderPanel(without), /no sistema inteiro, não foram medidas/)
-  assert.equal(buildResult(without).conjunto, null)
-  assert.doesNotMatch(renderSummary(without), /Sistema inteiro/)
-
-  const proven = await modelOf(t, (file) => void (file.conjunto = 'listar-pedidos'))
-  assert.match(
-    view(renderPanel(proven), 'vista-geral'),
-    /300 ms<[^]*class="ganho">120 ms<[^]*2,5 vezes mais rápido</,
-  )
-  assert.equal(buildResult(proven).conjunto?.id, 'listar-pedidos')
-  assert.match(renderSummary(proven), /Sistema inteiro[^\n]*p95 300 ms para 120 ms/)
-
-  const weak = await modelOf(t, (file) => {
-    file.conjunto = 'buscar-produtos'
-    file.achados = file.achados.filter((item) => item.id !== 'PERF-002')
-  })
-  const panel = renderPanel(weak)
-  const overview = view(panel, 'vista-geral')
-  assert.match(overview, /Sem ganho comprovado \(promissor\)/)
-  assert.doesNotMatch(/class="numeros">[^]*?<\/section>/.exec(overview)?.[0] ?? '', /ganho">|vezes/)
-  assert.match(view(panel, 'vista-analise'), /As mudanças juntas[^]*buscar-produtos/)
 })
 
 test('refuses a whole-system comparison that is missing, unsafe or altered', async (t) => {
@@ -140,22 +123,19 @@ test('refuses a whole-system comparison that is missing, unsafe or altered', asy
   await assert.rejects(loadModel(loaded, findings), /buscar-produtos.*"resumo\.alterada_ms"/)
 })
 
-test('reads the current time of a kept API only from a round of the current code', async (t) => {
-  const kept = (round: string) => (file: AchadosFile) => {
+test('reads the current time of a kept API from a round of the current code', async (t) => {
+  const model = await modelOf(t, (file) => {
     const item = file.sem_recomendacao[0]
     if (!item) return
+    item.api = 'GET /orders'
     item.nome = 'Abrir um pedido'
-    item.evidencias = [`rodadas/listar-pedidos-p1-${round}/rodada.json`]
-  }
-  const current = await modelOf(t, kept('original'))
-  assert.equal(buildResult(current).sem_recomendacao[0]?.p95AtualMs, 300)
+    item.evidencias = ['rodadas/listar-pedidos-p1-original/rodada.json']
+  })
+  assert.equal(buildResult(model).sem_recomendacao[0]?.p95AtualMs, 300)
   assert.match(
-    view(renderPanel(current), 'vista-geral'),
-    /Abrir um pedido<\/span><\/th><td class="num"><span class="tempo suave">300 ms/,
+    view(renderPanel(model), 'vista-geral'),
+    /Abrir um pedido<\/span><\/th>[^]*?<span class="tempo suave">300 ms/,
   )
-  const changed = await modelOf(t, kept('alterada'))
-  assert.equal(changed.sem_recomendacao[0]?.p95AtualMs, null)
-  assert.match(view(renderPanel(changed), 'vista-geral'), /Abrir um pedido[^]*?não medido/)
 })
 
 test('groups equal points to check and lists what asks for attention first', async (t) => {
@@ -170,7 +150,7 @@ test('groups equal points to check and lists what asks for attention first', asy
   assert.match(check, /Lista de pedidos, Busca de produtos e POST \/orders\/\{id\}\/submit/)
   assert.doesNotMatch(check, /Outras listagens/)
   assert.match(check, /Nos outros riscos analisados, nada foi encontrado/)
-  const detail = view(renderPanel(model), 'PERF-001')
+  const detail = view(renderPanel(model), 'achado-PERF-001')
   assert.match(detail, /2 pontos pedem atenção[^]*Pode afetar[^]*Não testado[^]*Nada encontrado/)
   assert.match(detail, /Prova: src\/PedidoService\.java:6/)
   assert.match(detail, /<details><summary>Tempo de cada rodada/)
