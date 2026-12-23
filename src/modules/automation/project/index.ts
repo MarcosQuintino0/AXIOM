@@ -7,9 +7,11 @@ import { planAutomation } from '../decision/index.js'
 import { readAutomationJson } from '../json.js'
 import { checkAcceptance, invalidAcceptance } from './acceptance.js'
 import { beforeClickSubject, checkControl, controlSubject, scenarioIdentity } from './control.js'
-import { parseScript, profileOf, slug } from './input.js'
+import { projectLayout, type SuiteLayout } from './helper-path.js'
+import { type ApiScript, parseScript, profileOf, slug } from './input.js'
 import { matchesReadback, supportsEntity, supportsReadback } from './readback.js'
 import { renderApi, renderWeb } from './render.js'
+import { renderPortugueseApi } from './render-portuguese.js'
 import { scaffold } from './scaffold.js'
 import { writeSpec } from './spec-files.js'
 import {
@@ -197,11 +199,10 @@ function generateSpec(root: string, workspace: string, input: Request) {
   if (input.preview) return preview(approval, script, suite, name)
   const control = controlFor(approval, script, suite, input)
   if (control.decision !== 'automate') return { project, id, ...control }
-  const capture = existsSync(join(project, 'src/support/comparison-writer.ts'))
   const source =
     profile === 'api' && script.layer === 'backend'
-      ? renderApi(approval, script, capture)
-      : webSource(approval, script, profile, capture)
+      ? apiSource(approval, script, project)
+      : webSource(approval, script, suite)
   const written = withProjectLock(project, () => {
     if (!correctionIsCurrent(project, approval, control)) return undefined
     return writeSpec(project, profile, { ...script, id }, source)
@@ -225,14 +226,21 @@ function generateSpec(root: string, workspace: string, input: Request) {
   }
 }
 
-function webSource(
-  approval: Approval,
-  script: Script,
-  profile: Project['profile'],
-  capture: boolean,
-) {
+function supportsCapture(project: string, { support }: SuiteLayout) {
+  return existsSync(join(project, support, 'comparison-writer.ts'))
+}
+
+function apiSource(approval: Approval, script: ApiScript, project: string) {
+  const layout = projectLayout(project, 'api')
+  return layout.portuguese
+    ? renderPortugueseApi(approval, script)
+    : renderApi(approval, script, supportsCapture(project, layout))
+}
+
+function webSource(approval: Approval, script: Script, { profile, project }: Project) {
   check(profile !== 'api' && script.layer === 'frontend', 'Expected a browser profile and script')
-  return renderWeb(profile, approval, script, capture)
+  const layout = projectLayout(project, profile)
+  return renderWeb(profile, approval, script, supportsCapture(project, layout))
 }
 
 function checkArguments(args: string[]) {

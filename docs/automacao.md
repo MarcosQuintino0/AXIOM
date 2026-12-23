@@ -454,7 +454,7 @@ qa automation adopt WORKSPACE ORIGEM api pedidos-api pedidos FINGERPRINT
 
 A primeira chamada faz inventário. Confira caminho, perfil, arquivos oficiais e conflitos. A segunda recebe o `fingerprint` da prévia aprovada. A cópia inclui arquivos locais, exceto `.git` e `node_modules`. O processo recusa links e não altera a origem, scripts, pipeline ou dependências. O marcador é gravado por último. Em erro, preserve a cópia incompleta para inspeção e escolha outro destino. O próximo passo é revisar e integrar o núcleo à configuração da suíte. A cópia inicial não instala automaticamente os adaptadores de testes gerados.
 
-Use os [padrões de automação](automacao-padroes.md) para revisar o código e o [guia de atualização](automacao-atualizar.md) para manter as ferramentas instaladas.
+Use os [padrões de automação](automacao-padroes.md) para revisar o código, o [catálogo de regras](automacao-regras.md) para ligar códigos de regra a casos e o [guia de atualização](automacao-atualizar.md) para manter as ferramentas instaladas.
 
 ## 3. Teste a prova e o diagnóstico
 

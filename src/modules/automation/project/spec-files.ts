@@ -9,7 +9,7 @@ import {
 import { join } from 'node:path'
 
 import { requireThat as check } from '../../../core/shared/assertions.js'
-import { caseHelperPath, helperRoot } from './helper-path.js'
+import { caseHelperPath, projectLayout } from './helper-path.js'
 import type { Profile } from './input.js'
 import { plainDirectory } from './workspace.js'
 
@@ -58,13 +58,14 @@ export function writeSpec(
 ) {
   const tests = join(project, 'tests')
   const sourceRoot = join(project, 'src')
-  const helpers = join(project, helperRoot(profile))
+  const layout = projectLayout(project, profile)
+  const helpers = join(project, layout.helpers)
   for (const directory of [tests, sourceRoot, helpers]) plainDirectory(directory)
   const extension = profile === 'cypress' ? '.cy.ts' : '.spec.ts'
   checkCaseId(tests, location.id, extension)
   const path = join(addDomain(tests, location.domain), location.behavior + extension)
   addDomain(helpers, location.domain)
-  const helper = join(project, caseHelperPath(profile, location))
+  const helper = join(project, caseHelperPath(layout, location))
   check(!existsSync(path), 'Spec already exists: ' + path)
   writeFileSync(helper, source.helper, { flag: 'wx' })
   try {

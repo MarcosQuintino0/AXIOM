@@ -10,8 +10,7 @@ import type { Subject, Trace } from '../../src/modules/automation/diagnostics/ty
 import { entityMarker, evidenceFiles } from '../../src/modules/automation/project/evidence-files.js'
 import type { ApiScript } from '../../src/modules/automation/project/input.js'
 import { supportsEntity, supportsReadback } from '../../src/modules/automation/project/readback.js'
-import { renderApi } from '../../src/modules/automation/project/render.js'
-import { scaffold } from '../../src/modules/automation/project/scaffold.js'
+import { API_TEMPLATES, type ApiTemplate } from '../support/api-suites.js'
 import { loadGenerated } from '../support/load-generated.js'
 
 const resource = '/orders/12'
@@ -99,28 +98,30 @@ function payload(id: number | string | undefined, total: number) {
   }
 }
 
-function scenario(readback: boolean) {
+function scenario(template: ApiTemplate, readback: boolean) {
   return readback
-    ? renderApi(
+    ? template.render(
         { ...rule, readback: { resource, initial: 18 } },
         {
           ...script,
           setup: [{ method: 'PATCH', path: resource, status: 204, data: { action: 'discount' } }],
         },
-        true,
       )
-    : renderApi(rule, script, true)
+    : template.render(rule, script)
 }
 
-async function runGenerated(context: TestContext, responses: ReturnType<typeof payload>[]) {
+async function runGenerated(
+  context: TestContext,
+  template: ApiTemplate,
+  responses: ReturnType<typeof payload>[],
+) {
   captureEnvironment(context)
-  const files = scaffold('api', 'orders', 'store')
   const root = tempProject(context, evidenceFiles('api', 'orders', 'store'))
   const support = (name: string) =>
     import(pathToFileURL(join(root, 'src/support/comparison-' + name + '.ts')).href)
   const reporter = new (await support('reporter')).default()
   const adapter = await support('playwright')
-  const { spec, helper } = scenario(responses.length > 1)
+  const { spec, helper } = scenario(template, responses.length > 1)
   let writes = 0
   const request = {
     get() {
@@ -163,10 +164,9 @@ async function runGenerated(context: TestContext, responses: ReturnType<typeof p
         },
       }),
     },
-    '../../src/clients/orders/apply-discount.ts': loadGenerated(helper),
-    '../../src/clients/response-field.ts': loadGenerated(files['src/clients/response-field.ts']),
-    '../../src/support/base-url.ts': { labBaseUrl: () => 'http://127.0.0.1:3000' },
-    '../../src/support/comparison-playwright.ts': adapter,
+    ...template.modules(helper),
+    [template.support + 'base-url.ts']: { labBaseUrl: () => 'http://127.0.0.1:3000' },
+    [template.support + 'comparison-playwright.ts']: adapter,
   })
   assert.ok(execute, 'The generated spec registers a test')
   const error = await execute({ request }, info).catch((failure: Error) => ({
@@ -196,46 +196,53 @@ function observation(sequence: number, subject: Subject, value: number) {
   return { kind: 'observation', sequence, subject, value }
 }
 
-test('publishes the response identity before its business field in the same trace', async (context) => {
-  const { trace, error } = await runGenerated(context, [payload(12, 9)])
-  const effect = { stage: 'api', target: 'response', field: rule.subject } as const
-  assert.equal(error, undefined)
-  assert.deepEqual(trace.events, [
-    observation(1, { ...effect, field: entity.field }, 12),
-    observation(2, effect, 9),
-    { kind: 'comparison', sequence: 3, actual: 2, expected: { kind: 'literal', value: 9 } },
-  ])
-  assert.deepEqual(trace.terminal, { kind: 'passed' })
-})
+for (const template of API_TEMPLATES) {
+  test(`${template.name}: publishes the response identity before its business field in the same trace`, async (context) => {
+    const { trace, error } = await runGenerated(context, template, [payload(12, 9)])
+    const effect = { stage: 'api', target: 'response', field: rule.subject } as const
+    assert.equal(error, undefined)
+    assert.deepEqual(trace.events, [
+      observation(1, { ...effect, field: entity.field }, 12),
+      observation(2, effect, 9),
+      { kind: 'comparison', sequence: 3, actual: 2, expected: { kind: 'literal', value: 9 } },
+    ])
+    assert.deepEqual(trace.terminal, { kind: 'passed' })
+  })
 
-test('publishes both readback identities and binds a mismatch to the final business field', async (context) => {
-  const { trace, writes } = await runGenerated(context, [payload(12, 18), payload(12, 21)])
-  const initial = { stage: 'api', target: resource, field: rule.subject } as const
-  const final = { ...initial, stage: 'persistence' } as const
-  assert.equal(writes, 1)
-  assert.deepEqual(trace.events, [
-    observation(1, { ...initial, field: entity.field }, 12),
-    observation(2, initial, 18),
-    observation(3, { ...final, field: entity.field }, 12),
-    observation(4, final, 21),
-    { kind: 'comparison', sequence: 5, actual: 4, expected: { kind: 'literal', value: 9 } },
-  ])
-  assert.deepEqual(trace.terminal, { kind: 'failed', sequence: 5 })
-})
+  test(`${template.name}: publishes both readback identities and binds a mismatch to the final business field`, async (context) => {
+    const responses = [payload(12, 18), payload(12, 21)]
+    const { trace, writes } = await runGenerated(context, template, responses)
+    const initial = { stage: 'api', target: resource, field: rule.subject } as const
+    const final = { ...initial, stage: 'persistence' } as const
+    assert.equal(writes, 1)
+    assert.deepEqual(trace.events, [
+      observation(1, { ...initial, field: entity.field }, 12),
+      observation(2, initial, 18),
+      observation(3, { ...final, field: entity.field }, 12),
+      observation(4, final, 21),
+      { kind: 'comparison', sequence: 5, actual: 4, expected: { kind: 'literal', value: 9 } },
+    ])
+    assert.deepEqual(trace.terminal, { kind: 'failed', sequence: 5 })
+  })
 
-test('interrupts a response or readback whose observed identity does not match', async (context) => {
-  const cases = [
-    { name: 'missing response ID', responses: [payload(undefined, 21)], writes: 0 },
-    { name: 'different initial ID', responses: [payload(13, 18), payload(12, 21)], writes: 0 },
-    { name: 'different final ID type', responses: [payload(12, 18), payload('12', 21)], writes: 1 },
-  ]
-  for (const example of cases) {
-    await context.test(example.name, async (child) => {
-      const { trace, writes, error } = await runGenerated(child, example.responses)
-      assert.match(error?.message ?? '', /Entity field/)
-      assert.equal(writes, example.writes)
-      assert.deepEqual(trace.events, [])
-      assert.deepEqual(trace.terminal, { kind: 'interrupted', code: 'comparison-not-reached' })
-    })
-  }
-})
+  test(`${template.name}: interrupts a response or readback whose observed identity does not match`, async (context) => {
+    const cases = [
+      { name: 'missing response ID', responses: [payload(undefined, 21)], writes: 0 },
+      { name: 'different initial ID', responses: [payload(13, 18), payload(12, 21)], writes: 0 },
+      {
+        name: 'different final ID type',
+        responses: [payload(12, 18), payload('12', 21)],
+        writes: 1,
+      },
+    ]
+    for (const example of cases) {
+      await context.test(example.name, async (child) => {
+        const { trace, writes, error } = await runGenerated(child, template, example.responses)
+        assert.match(error?.message ?? '', template.failures.entity)
+        assert.equal(writes, example.writes)
+        assert.deepEqual(trace.events, [])
+        assert.deepEqual(trace.terminal, { kind: 'interrupted', code: 'comparison-not-reached' })
+      })
+    }
+  })
+}

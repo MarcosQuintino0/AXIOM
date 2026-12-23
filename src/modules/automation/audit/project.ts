@@ -4,10 +4,11 @@ import { join } from 'node:path'
 import { requireThat as check } from '../../../core/shared/assertions.js'
 import { strictJson } from '../json.js'
 import { controlPolicy } from '../project/workspace.js'
-import { at, calls, syntax } from '../standards/ast.js'
+import { at, calls, type Syntax } from '../standards/ast.js'
 import { checkStandards } from '../standards/check.js'
 import { inspectSources, selectProject } from '../standards/files.js'
-import type { Finding, Selection, Source } from '../standards/model.js'
+import { specParser } from '../standards/fixtures.js'
+import type { Finding, Selection } from '../standards/model.js'
 import { checkDeclaration } from '../standards/names.js'
 import { runnerControl } from '../standards/runner.js'
 import { safeEntry } from '../toolkit/files.js'
@@ -193,12 +194,12 @@ interface Declaration {
   staticSkip: boolean
 }
 
-function inspectCases(input: Source, selection: Selection, notes: Finding[]) {
-  const parsed = syntax(input)
+function inspectCases(parsed: Syntax, selection: Selection, notes: Finding[]) {
+  const file = parsed.source.fileName
   const headers = headerReferences(parsed.source)
   const cases: Declaration[] = []
   for (const call of calls(parsed.source)) {
-    const control = runnerControl(call, parsed.checker, selection.profile)
+    const control = runnerControl(call, parsed, selection.profile)
     if (!control) continue
     const { declared } = checkDeclaration(call, parsed, selection.profile, [])
     const cypressPending =
@@ -216,7 +217,7 @@ function inspectCases(input: Source, selection: Selection, notes: Finding[]) {
       )
     }
     if (declared) {
-      cases.push({ id: declared.id.toLowerCase(), spec: input.file, staticSkip: excluded })
+      cases.push({ id: declared.id.toLowerCase(), spec: file, staticSkip: excluded })
     }
   }
   return { cases, headers }
@@ -306,7 +307,8 @@ export function auditProject(root: string, path: string, plan: Plan, notes: Find
     { declared: plan.specs, expected: specPaths, kind: 'spec' },
     notes,
   )
-  const inspected = sources.map((source) => inspectCases(source, selection, notes))
+  const parse = specParser(selection.project, selection.profile)
+  const inspected = sources.map((source) => inspectCases(parse(source), selection, notes))
   const cases = inspected.flatMap((item) => item.cases)
   const headers = new Map(
     sources.map(({ file }, index) => [file, inspected[index]?.headers ?? new Set<string>()]),

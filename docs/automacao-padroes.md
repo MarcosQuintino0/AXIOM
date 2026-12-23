@@ -82,6 +82,12 @@ da inspeção da equipe.
 A automação confere a estrutura do título. O revisor compara a frase com a
 asserção da spec e com a regra para conferir se o título diz a verdade.
 
+## Suítes de API
+
+Idioma, pastas, apoios, documentos da suíte e o que fica para revisão humana
+estão no [guia de autoria de API](automacao-api-autoria.md). A checagem não
+julga nomes, clareza do título nem utilidade dos comentários.
+
 ## Diagnósticos
 
 | Regra | Condição verificada |
@@ -90,10 +96,10 @@ asserção da spec e com a regra para conferir se o título diz a verdade.
 | QA-02 | Informações de escopo, limite e referência da regra no comentário inicial. Casos reconhecidos devem estar em uma suíte nomeada. Cabeçalhos em prosa e nomes dinâmicos pedem revisão. |
 | QA-04 | Título literal com descrição e sufixo `[ID]`. IDs ignoram maiúsculas e minúsculas e são únicos no inventário. Títulos repetidos são verificados na mesma suíte e no mesmo arquivo. |
 | QA-10 | Igualdades diretas de um identificador com ele mesmo ou do mesmo valor literal. Promessas descartadas em expressões diretas de matchers assíncronos conhecidos do Playwright, incluindo `expect.poll`. |
-| QA-13 | Bloqueia foco como `test.only` e `it.only`, inventário vazio e specs sem declarações ou chamadas de registro, inclusive grupos vazios. Chamadas personalizadas e importações por efeito colateral exigem conferir a descoberta no executor. |
+| QA-13 | Bloqueia foco como `test.only` e `it.only`, inventário vazio e specs sem declarações ou chamadas de registro, inclusive grupos vazios. Chamadas personalizadas e importações por efeito colateral exigem conferir a descoberta no executor. Os mesmos controles valem para o `test` de fixture local reconhecida. |
 | QA-14 | Chamadas de exclusão como `test.fixme` e `it.skip` pedem conciliação com o escopo obrigatório e as exceções vigentes. |
 | QA-15 | Aviso para espera fixa em `page.waitForTimeout` da fixture Playwright e `cy.wait` com número literal. Esperas Cypress por alias continuam válidas. |
-| QA-19 | Links e arquivos de spec que ficaram ilegíveis tornam o inventário incompleto. |
+| QA-19 | Links e arquivos de spec que ficaram ilegíveis tornam o inventário incompleto. Documentos de trabalho de agentes na raiz ou em `docs/`, como `docs/revisoes/analise-a-v1.md`, são apontados como `agent-working-document`. Bloqueiam suíte gerada com `src/suporte` e pedem revisão nas demais. O nome segue `<tipo>-<letra de a a d>-v<número>.md`. `docs/` com links ou pastas fundas demais pede conferência manual. |
 | QA-21 e QA-22 | Ausência ou ilegibilidade de `README.md` pede revisão. Scripts npm documentados em exemplos de comando precisam existir em `package.json`. |
 | QA-25 | Uma spec com erro sintático fica bloqueada. Tipos e configuração do executor dependem da validação do próprio projeto. |
 
@@ -105,10 +111,12 @@ sublinhado, dois-pontos e hífen. Exemplos de título vazio ou com placeholder
 exato incluem `" "` e `"TODO [FRETE-01]"`.
 
 A análise reconhece imports diretos de `@playwright/test` e `playwright/test`,
-inclusive aliases, e os nomes globais convencionais do Cypress. Fixtures
-importadas de módulos locais, wrappers, expressões calculadas e expansão de
-cenários parametrizados exigem conciliação com o inventário do executor.
-A checagem de esperas e asserções cobre as formas documentadas dentro das
+inclusive aliases, e os nomes globais convencionais do Cypress. Também
+reconhece um `export const test = captura.extend<...>(...)` de um módulo local
+que a spec importa diretamente, por caminho relativo terminado em `.ts`, dentro
+da suíte. A leitura segue um nível e não executa o módulo. Outras fixtures
+locais, wrappers, expressões calculadas e expansão de cenários parametrizados
+exigem conciliação com o inventário do executor. A checagem de esperas e asserções cobre as formas documentadas dentro das
 specs inventariadas. A fila de comandos Cypress segue a semântica do
 executor.
 

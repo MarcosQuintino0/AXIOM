@@ -97,7 +97,7 @@ As decisões são `automate` (automatizar), `clarify` (esclarecer), `investigate
 
 ## Ficha de autoria para C
 
-Com o plano congelado, gere a ficha e entregue a C com as fontes citadas.
+Com o plano congelado, gere a ficha e entregue a C com as fontes citadas. C escreve a suíte pelo [guia de autoria](automacao-api-autoria.md).
 
 ```powershell
 qa automation api brief diario.json P02

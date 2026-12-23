@@ -2,7 +2,13 @@ import ts from 'typescript'
 
 import type { Location, Source } from './model.js'
 
-/** Parse only the bytes supplied by the inventory. The compiler host cannot read imports or libraries. */
+/** Runner bindings that verified local modules export, keyed by the import specifier in the spec. */
+export type Fixtures = ReadonlyMap<string, ReadonlyMap<string, 'test' | 'expect'>>
+
+/**
+ * Parse only the bytes supplied by the inventory. The compiler host cannot read imports or libraries.
+ * The returned `fixtures` stay empty unless a project-aware parser resolves them.
+ */
 export function syntax({ file, text }: Source) {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
   const program = ts.createProgram({
@@ -22,7 +28,8 @@ export function syntax({ file, text }: Source) {
     },
   })
   const diagnostics = program.getSyntacticDiagnostics(source)
-  return { source, diagnostics, checker: program.getTypeChecker() }
+  const fixtures: Fixtures = new Map()
+  return { source, diagnostics, checker: program.getTypeChecker(), fixtures }
 }
 
 export type Syntax = ReturnType<typeof syntax>

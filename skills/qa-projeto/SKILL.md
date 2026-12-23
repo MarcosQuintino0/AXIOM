@@ -5,7 +5,7 @@ description: Cria um projeto de automação isolado para web com Playwright ou C
 
 # Criar projetos e specs preventivas
 
-Para descobrir e escrever cenários de API, encaminhe a [qa-automatizar-api](../qa-automatizar-api/SKILL.md). Se houver escritas, veja o [perfil com dados](../../docs/automacao-api.md) e prepare o adaptador local antes de exercitar a suíte.
+Para descobrir e escrever cenários de API, encaminhe a [qa-automatizar-api](../qa-automatizar-api/SKILL.md). Se houver escritas, veja o [perfil com dados](../../docs/automacao-api.md) e prepare o adaptador local antes de exercitar a suíte. Para a estrutura e os apoios de uma suíte de API, siga o [guia de autoria](../../docs/automacao-api-autoria.md).
 
 **Limites de QA.** Frontend e backend são somente leitura, inclusive por ferramentas e subagentes. Use só o espaço autorizado de QA. Cada operação de Git que publique ou registre alterações exige autorização explícita do usuário para o repositório e a branch. Autorizar commit não autoriza push.
 

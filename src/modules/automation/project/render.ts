@@ -1,14 +1,23 @@
 import type { planAutomation } from '../decision/index.js'
-import { API_RESPONSE_FIELD_PATH, caseHelperPath, specHelperImport } from './helper-path.js'
+import { caseHelperPath, LEGACY_API, specHelperImport, WEB } from './helper-path.js'
 import { type ApiScript, fieldPath, testId, type WebScript } from './input.js'
 import { literal } from './literal.js'
 import { playwrightWebSteps } from './playwright-evidence.js'
 import { webPreparation } from './web-preparation.js'
 
-type ApprovedCase = Extract<ReturnType<typeof planAutomation>, { decision: 'automate' }>
+export type ApprovedCase = Extract<ReturnType<typeof planAutomation>, { decision: 'automate' }>
 type WebProfile = 'playwright' | 'cypress'
 
-const responseFieldImport = specHelperImport(API_RESPONSE_FIELD_PATH)
+const responseFieldImport = specHelperImport(LEGACY_API.responseField)
+
+/** Link a resumed case to its recorded clarification and ruling. */
+export function resolutionMarkers(rule: ApprovedCase) {
+  return [
+    ...(rule.resolutionToken ? ['// Clarification: ' + rule.resolutionToken] : []),
+    ...(rule.rulingToken ? ['// Ruling: ' + rule.rulingToken] : []),
+  ]
+}
+
 function header(rule: ApprovedCase, script: ApiScript | WebScript) {
   return [
     '// Scope: ' + literal(script.scope),
@@ -16,23 +25,24 @@ function header(rule: ApprovedCase, script: ApiScript | WebScript) {
     '// Product: ' + literal(rule.product),
     '// Rule: ' + literal(rule.criterion) + ' revision ' + literal(rule.revision),
     '// Source: ' + literal(rule.source),
-    ...(rule.resolutionToken ? ['// Clarification: ' + rule.resolutionToken] : []),
-    ...(rule.rulingToken ? ['// Ruling: ' + rule.rulingToken] : []),
+    ...resolutionMarkers(rule),
   ].join('\n')
 }
 
-function caseTitle(rule: ApprovedCase, script: ApiScript | WebScript) {
+/** Append the reserved case ID to the behavioral title. */
+export function caseTitle(rule: ApprovedCase, script: ApiScript | WebScript) {
   return literal(script.title + ' [' + rule.id + ']')
 }
 
-function captureCheck(
+/** Encode the comparison identity that the capture adapter publishes. */
+export function captureCheck(
   rule: ApprovedCase,
   stage: 'ui' | 'api' | 'persistence',
   target: string,
-  field: string,
+  { field, expected = 'expected' }: { field: string; expected?: string },
 ) {
   const identity = rule.entity ? `, entityField: ${literal(rule.entity.field)}` : ''
-  return `{ caseId: ${literal(rule.id)}, product: ${literal(rule.product)}, subject: { stage: '${stage}', target: ${literal(target)}, field: ${literal(field)} }, expected${identity} }`
+  return `{ caseId: ${literal(rule.id)}, product: ${literal(rule.product)}, subject: { stage: '${stage}', target: ${literal(target)}, field: ${literal(field)} }, ${expected}${identity} }`
 }
 
 function playwrightTextCheck(click: boolean, capture: boolean, expected: string, indent: string) {
@@ -54,7 +64,7 @@ function legacyPlaywrightWeb(
   script: WebScript,
   action: ReturnType<typeof webPreparation>,
 ) {
-  const provider = specHelperImport(caseHelperPath('playwright', script))
+  const provider = specHelperImport(caseHelperPath(WEB, script))
   return `${header(rule, script)}
 import { expect, test } from '@playwright/test'
 
@@ -85,7 +95,7 @@ function legacyApi(rule: ApprovedCase, script: ApiScript) {
   return `${header(rule, script)}
 import { expect, test } from '@playwright/test'
 
-import { sendRequest } from '${specHelperImport(caseHelperPath('api', script))}'
+import { sendRequest } from '${specHelperImport(caseHelperPath(LEGACY_API, script))}'
 import { responseField } from '${responseFieldImport}'
 
 test.describe(${literal(script.suite)}, () => {
@@ -101,12 +111,12 @@ ${responseSteps(script, '    ')}
 function cypressSpec(rule: ApprovedCase, script: WebScript, subject: string, capture: boolean) {
   const action = webPreparation('cypress', script, subject)
   const setup = capture
-    ? `\n  const comparison = cypressComparison(${captureCheck(rule, 'ui', subject, 'text')})
+    ? `\n  const comparison = cypressComparison(${captureCheck(rule, 'ui', subject, { field: 'text' })})
   afterEach(comparison.publish)`
     : ''
   return {
     spec: `${header(rule, script)}
-import { prepareResult } from '${specHelperImport(caseHelperPath('cypress', script))}'
+import { prepareResult } from '${specHelperImport(caseHelperPath(WEB, script))}'
 ${capture ? "import { cypressComparison } from '../../src/support/comparison-cypress.ts'\n" : ''}
 describe(${literal(script.suite)}, () => {
   const expected = ${literal(rule.expected)}${setup}
@@ -145,13 +155,13 @@ export function renderWeb(
       : `${header(rule, script)}
 import { expect, test } from '@playwright/test'
 
-import { prepareResult } from '${specHelperImport(caseHelperPath('playwright', script))}'
+import { prepareResult } from '${specHelperImport(caseHelperPath(WEB, script))}'
 import { playwrightComparison } from '../../src/support/comparison-playwright.ts'
 
 test.describe(${literal(script.suite)}, () => {
   test(${caseTitle(rule, script)}, async ({ page }, testInfo) => {
     const expected = ${literal(rule.expected)}
-    const comparison = playwrightComparison(${captureCheck(rule, 'ui', subject, 'text')}, testInfo)
+    const comparison = playwrightComparison(${captureCheck(rule, 'ui', subject, { field: 'text' })}, testInfo)
 
     await comparison.execute(async () => {
       const ${action.binding} = await test.step(${literal(playwrightWebSteps.prepare.title)}, () => prepareResult(page))
@@ -168,7 +178,8 @@ test.describe(${literal(script.suite)}, () => {
   }
 }
 
-function apiCall(request: ApiScript['request']) {
+/** Encode one declarative request as a Playwright HTTP call. */
+export function apiCall(request: ApiScript['request']) {
   if (request.method === 'GET') {
     return 'request.get(' + literal(request.path) + ', { maxRedirects: 0 })'
   }
@@ -216,7 +227,7 @@ function readbackSpec(
   return `${header(rule, script)}
 import { expect, request as isolatedRequest, test } from '@playwright/test'
 
-import { ${hasPreparation ? 'prepare, ' : ''}readResource, writeResource } from '${specHelperImport(caseHelperPath('api', script))}'
+import { ${hasPreparation ? 'prepare, ' : ''}readResource, writeResource } from '${specHelperImport(caseHelperPath(LEGACY_API, script))}'
 import { responseField } from '${responseFieldImport}'
 import { labBaseUrl } from '../../src/support/base-url.ts'
 import { playwrightComparison } from '../../src/support/comparison-playwright.ts'
@@ -238,7 +249,7 @@ async function readField(label: string) {
 test.describe(${literal(script.suite)}, () => {
   test(${caseTitle(rule, script)}, async ({ request }, testInfo) => {
     const expected = ${literal(rule.expected)}
-    const comparison = playwrightComparison(${captureCheck(rule, 'persistence', readback.resource, rule.subject)}, testInfo)
+    const comparison = playwrightComparison(${captureCheck(rule, 'persistence', readback.resource, { field: rule.subject })}, testInfo)
 
     await comparison.execute(async () => {
       ${hasPreparation ? 'await prepare(request)\n      ' : ''}const ${initial} = await readField('Initial readback')
@@ -288,14 +299,14 @@ export function renderApi(rule: ApprovedCase, script: ApiScript, capture: boolea
       : `${header(rule, script)}
 import { expect, test } from '@playwright/test'
 
-import { sendRequest } from '${specHelperImport(caseHelperPath('api', script))}'
+import { sendRequest } from '${specHelperImport(caseHelperPath(LEGACY_API, script))}'
 import { responseField } from '${responseFieldImport}'
 import { playwrightComparison } from '../../src/support/comparison-playwright.ts'
 
 test.describe(${literal(script.suite)}, () => {
   test(${caseTitle(rule, script)}, async ({ request }, testInfo) => {
     const expected = ${literal(rule.expected)}
-    const comparison = playwrightComparison(${captureCheck(rule, 'api', 'response', rule.subject)}, testInfo)
+    const comparison = playwrightComparison(${captureCheck(rule, 'api', 'response', { field: rule.subject })}, testInfo)
 
     await comparison.execute(async () => {
 ${responseSteps(script, '      ')}${readEntity(rule)}
