@@ -1,20 +1,10 @@
 import { chip, endpoint, esc, facts, fold, list, section } from './html.js'
-import { label, symbol } from './labels.js'
-import type { ApiMap, CellStatus, FamilyCell, OperationNode } from './model.js'
+import { label } from './labels.js'
+import type { ApiMap, FamilyCell, OperationNode } from './model.js'
+import { CELLS, modulesOf } from './modules.js'
 import { caseLinkText, classificationBlock, riskTag } from './render-gaps.js'
 import { renderOperationRules } from './render-rule.js'
 import { nameOf, requirementsOf, ruleAnchors, tally } from './render-scope.js'
-
-const CELLS: CellStatus[] = [
-  'failed',
-  'doubtful',
-  'gap',
-  'recommended',
-  'declared',
-  'not-assessed',
-  'proven',
-  'not-applicable',
-]
 
 interface Shared {
   names: Map<string, string>
@@ -100,11 +90,31 @@ function gaps({ pendencies }: OperationNode) {
   return fold(`Lacunas e perguntas (${pendencies.length})`, groups.join(''), 'gaps')
 }
 
-function operation(node: OperationNode, { names, anchors }: Shared) {
+/** Only the selected cell changes in this hypothetical count. No binding is inferred. */
+function preview(node: OperationNode, names: Shared['names'], moduleGaps: number) {
+  const open = node.families.filter((cell) => cell.status === 'gap')
+  if (!open.length) return ''
+  const families = open.map(({ family }) => esc(names.get(family) ?? family))
+  return fold(
+    'Simular o fechamento de uma lacuna',
+    '<p>Se uma nova execução comprovar um dos tipos abaixo e nada mais mudar, ' +
+      'as lacunas de família passariam a ser:</p>' +
+      facts([
+        ['Nesta operação', `${open.length} → ${open.length - 1}`],
+        ['Neste módulo', `${moduleGaps} → ${moduleGaps - 1}`],
+      ]) +
+      `<p>Tipos em aberto: ${families.join(', ')}.</p>` +
+      '<p class="muted">Esta simulação não cria vínculos, não altera a cobertura nem concede aceite.</p>',
+    'gap-preview',
+  )
+}
+
+function operation(node: OperationNode, { names, anchors }: Shared, moduleGaps: number) {
   const requirements = requirementsOf(node)
   // The anchor sits inside the collapsed content so that following it opens the block.
   const body =
     `<div id="${node.anchor}" class="target" tabindex="-1">` +
+    preview(node, names, moduleGaps) +
     '<h4>Regras, casos e provas desta operação</h4>' +
     (renderOperationRules(node.rules, anchors) ||
       '<p class="empty">Sem regra ligada: nada aqui está protegido por uma regra.</p>') +
@@ -120,13 +130,6 @@ function operation(node: OperationNode, { names, anchors }: Shared) {
     (tally(requirements) || '<span class="muted">sem requisito</span>') +
     '</span>'
   return fold(summary, body, ['operation', ...flags(node)].join(' '))
-}
-
-/** First meaningful part of the path: prefixes, versions and parameters do not name a resource. */
-function resourceOf({ endpoint: name }: OperationNode) {
-  if (!name) return 'Sem caminho declarado'
-  const parts = name.replace(/^\S+\s+/u, '').split('/')
-  return parts.find((part) => part && !/^(?:api|v\d+|[:{].*)$/iu.test(part)) ?? '/'
 }
 
 function filters(nodes: OperationNode[]) {
@@ -156,59 +159,20 @@ export function renderOperations(map: ApiMap) {
     names: new Map(map.families.map(({ id, label: name }) => [id, name])),
     anchors: ruleAnchors(map),
   }
-  const groups = [...Map.groupBy(map.operations, resourceOf)].map(
-    ([name, nodes]) =>
-      `<div class="op-group"><h3 class="group">${esc(name)} <span class="muted">${nodes.length}</span></h3>` +
-      `${nodes.map((node) => operation(node, shared)).join('')}</div>`,
-  )
+  // The anchor stays inside the group, so that a filter never hides the group that a link opens.
+  const groups = modulesOf(map.operations).map(({ anchor, name, nodes }) => {
+    const total = nodes
+      .flatMap((node) => node.families)
+      .filter((cell) => cell.status === 'gap').length
+    return (
+      `<div class="op-group"><h3 class="group" id="${anchor}">${esc(name)} <span class="muted">${nodes.length}</span></h3>` +
+      `${nodes.map((node) => operation(node, shared, total)).join('')}</div>`
+    )
+  })
   return section(
     'operacoes',
     'Operações',
     filters(map.operations) + groups.join(''),
     'Os números ao lado de cada operação contam só os requisitos ligados a ela.',
-  )
-}
-
-function matrixCell(node: OperationNode, cell: FamilyCell | undefined, family: string) {
-  if (!cell)
-    return '<td class="muted"><span aria-hidden="true">·</span><span class="sr">não indicada</span></td>'
-  const status = esc(label('cell', cell.status))
-  return (
-    `<td><a class="cell ${cell.status}" href="#${node.anchor}" title="${esc(family)}: ${status}" ` +
-    `aria-label="${esc(nameOf(node))}, ${esc(family)}: ${status}">` +
-    `<span aria-hidden="true">${esc(symbol('cell', cell.status))}</span></a></td>`
-  )
-}
-
-function matrixRow(map: ApiMap, node: OperationNode) {
-  const cells = map.families.map(({ id, label: name }) =>
-    matrixCell(
-      node,
-      node.families.find((cell) => cell.family === id),
-      name,
-    ),
-  )
-  return `<tr><th scope="row"><a href="#${node.anchor}">${endpoint(nameOf(node))}</a>${riskTag(node)}</th>${cells.join('')}</tr>`
-}
-
-/** Operation by family, scrolling inside its own focusable region. */
-export function renderMatrix(map: ApiMap) {
-  if (!map.families.length || !map.operations.length)
-    return section(
-      'matriz',
-      'Matriz de famílias',
-      '<p class="empty">Sem arquivo de risco nem requisito, não há famílias para cruzar.</p>',
-    )
-  const used = new Set(map.operations.flatMap((node) => node.families.map(({ status }) => status)))
-  const legend = CELLS.filter((status) => used.has(status)).map((status) => chip('cell', status))
-  const head = map.families.map(({ label: name }) => `<th scope="col">${esc(name)}</th>`).join('')
-  const rows = map.operations.map((node) => matrixRow(map, node)).join('')
-  return section(
-    'matriz',
-    'Matriz de famílias',
-    list([...legend, '<span class="muted">· não indicada</span>'], '', 'legend') +
-      '<div class="scroll" role="region" aria-label="Matriz de famílias por operação" tabindex="0">' +
-      `<table class="matrix"><thead><tr><th scope="col">Operação</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>`,
-    'Cada símbolo leva à operação. “Declarada” é o que o arquivo de risco afirma, sem prova.',
   )
 }

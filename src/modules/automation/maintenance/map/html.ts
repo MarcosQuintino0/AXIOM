@@ -1,6 +1,26 @@
 import { redact } from '../../../../context/safety.js'
 import { escapeHtml } from '../../../dashboard/html.js'
+import { icon, type IconName } from './icons.js'
 import { label, symbol } from './labels.js'
+import type { CellStatus } from './model.js'
+
+const CELL_ICONS: Record<CellStatus, IconName> = {
+  proven: 'check',
+  failed: 'cross',
+  doubtful: 'question',
+  gap: 'minus',
+  declared: 'approx',
+  'not-applicable': 'slash',
+  recommended: 'plus',
+  'not-assessed': 'dots',
+}
+
+/** Drawing of a matrix state. Its shape alone tells the states apart. */
+export const cellIcon = (status: CellStatus) => icon(CELL_ICONS[status])
+
+function isCellStatus(code: string): code is CellStatus {
+  return Object.hasOwn(CELL_ICONS, code)
+}
 
 /** Every piece of input text goes through redaction and escaping before reaching the page. */
 export function esc(value: unknown): string {
@@ -13,8 +33,12 @@ export function chip(
   code: string,
   total?: number,
 ) {
+  const mark =
+    group === 'cell' && isCellStatus(code)
+      ? cellIcon(code)
+      : `<span aria-hidden="true">${esc(symbol(group, code))}</span>`
   return (
-    `<span class="chip ${esc(code)}"><span aria-hidden="true">${esc(symbol(group, code))}</span> ` +
+    `<span class="chip ${esc(code)}">${mark} ` +
     `${esc(label(group, code))}${total === undefined ? '' : ` <b>${total}</b>`}</span>`
   )
 }

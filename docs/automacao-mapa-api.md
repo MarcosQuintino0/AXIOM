@@ -114,13 +114,33 @@ Na matriz de famílias:
 
 ## Como ler a página
 
-O início mostra a entrega, a situação, as contagens e "O que fazer agora". Abra
-uma operação pela lista ou por uma célula da matriz e desça até regra, caso,
-requisito e tentativa. Regras sem operação e requisitos com operação não
-declarada ficam em "Fora de operação".
+Abra `mapa-api.html` no navegador. A página funciona sem internet e sem
+JavaScript. O seletor de tema alterna entre claro e escuro. Os símbolos e
+rótulos permitem interpretar os estados mesmo sem distinguir as cores.
 
-A página funciona sem internet e sem JavaScript. Cada situação tem símbolo e
-texto, além da cor.
+| Para descobrir | Onde olhar |
+| --- | --- |
+| O que a suíte comprovou? | Em **Visão geral**, compare os requisitos comprovados com os declarados. A situação da entrega continua separada. |
+| Onde falta testar? | Em **Tipos de teste por módulo**, siga a linha do grupo até suas operações. Cada célula conta uma combinação de operação e tipo de teste. |
+| Qual comparação falhou? | Em **Revisões**, confira o requisito, a fonte da regra e o próximo passo. A lista começa pelas falhas. |
+| Onde está a prova? | Na matriz, abra a célula da operação. Siga a regra, o caso, o requisito e a tentativa. |
+
+Por exemplo, uma suíte pode comprovar os dois requisitos declarados para
+cadastrar um item e ainda ter uma lacuna de persistência. Se o plano exige
+uma consulta após a gravação, confira se o teste já consulta o mesmo item e se
+essa verificação está ligada ao requisito correto. Só uma nova geração com as
+evidências necessárias pode mostrar a lacuna resolvida.
+
+Em uma operação com lacunas de família, abra **Simular o fechamento de uma
+lacuna**. A prévia mostra como ficariam os totais da operação e do módulo se
+uma dessas famílias fosse comprovada e todo o resto permanecesse igual. Ela
+não cria vínculos, não salva alterações e não concede aceite.
+
+O agrupamento usa o primeiro trecho útil da rota, ignorando prefixos como
+`api`, versões como `v1` e parâmetros de caminho. Assim, uma rota iniciada por
+`/api/v1/itens` aparece em `itens`. Isso organiza a leitura sem alterar o
+inventário. Regras sem operação e requisitos com operação não declarada ficam
+em **Fora de operação**.
 
 ## Proposta de risco
 

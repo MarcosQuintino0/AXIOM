@@ -151,7 +151,8 @@ function notes(node: RuleNode): [string, string][] {
   ]
 }
 
-const sourceOf = ({ source }: RuleNode) =>
+/** Source of a rule with its revision and path, already escaped. */
+export const sourceOf = ({ source }: RuleNode) =>
   `${esc(source.title)} · revisão ${esc(source.revision)}${source.path ? ' · ' + esc(source.path) : ''}`
 
 /** What is true of the rule in the whole suite, including its efficacy. */
