@@ -14,13 +14,15 @@ const menu=document.querySelector('#menu'),side=document.querySelector('aside')
 function expand(open){
  side.classList.toggle('open',open)
  menu.setAttribute('aria-expanded',String(open))
+ if(open)side.querySelector('nav a').focus()
 }
 menu.onclick=()=>expand(!side.classList.contains('open'))
-document.addEventListener('keydown',event=>{if(event.key==='Escape')expand(false)})
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&side.classList.contains('open')){expand(false);menu.focus()}})
 document.querySelector('input[type=search]')?.addEventListener('input',event=>{
  let found=0
+ const wanted=event.target.value.toLowerCase().trim().replace(/^#/,'')
  for(const ticket of document.querySelectorAll('.ticket')){
- ticket.hidden=!ticket.textContent.toLowerCase().includes(event.target.value.toLowerCase().trim())
+ ticket.hidden=!ticket.textContent.toLowerCase().includes(wanted)
  if(!ticket.hidden)found++
  }
  document.querySelector('#missing').hidden=!!found
@@ -33,11 +35,12 @@ async function follow(){
  const next=new DOMParser().parseFromString(await response.text(),'text/html').querySelector('main')
  if(next&&next.innerHTML!==main.innerHTML){
  const active=document.activeElement
- const op=active?.form?.elements.op?.value
+ const op=active?.form?.elements.op?.value,address=main.contains(active)&&active.getAttribute('href')
  const draft=next.querySelector('textarea')
  if(draft)draft.value=draft.textContent
  main.replaceWith(next)
  if(op)for(const form of next.querySelectorAll('form'))if(form.elements.op.value===op)form.querySelector('button').focus({preventScroll:true})
+ if(address)[...next.querySelectorAll('a')].find(link=>link.getAttribute('href')===address)?.focus({preventScroll:true})
  }
  }catch{main.dataset.live='false';const hint=document.createElement('p');hint.innerText='Atualização pausada. Recarregue a página para retomar.';main.prepend(hint)}finally{setTimeout(follow,650)}
 }

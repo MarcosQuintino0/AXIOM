@@ -11,7 +11,7 @@ import {
   textLink,
 } from '../design/components.js'
 import { when } from '../format.js'
-import { type Automation, automations, type Pipeline } from '../health.js'
+import { type Automation, automations, newestFirst, type Pipeline } from '../health.js'
 import type { Props } from './props.js'
 import { syncForm } from './shared.js'
 import { breakage } from './tests-breakage.js'
@@ -49,8 +49,7 @@ const nothing = () =>
 
 function record(runs: Pipeline[], all: Automation[]) {
   if (!runs.length) return nothing()
-  const newestFirst = runs.toSorted((a, b) => b.updated.localeCompare(a.updated) || b.id - a.id)
-  const rowsHtml = newestFirst.map((run) => cells(run, all))
+  const rowsHtml = newestFirst(runs).map((run) => cells(run, all))
   return (
     sheet(table({ label: 'Execuções', columns, rowsHtml })) +
     '<p class="footnote">O commit é do repositório de testes. A versão do produto é informada em cada chamado.</p>'

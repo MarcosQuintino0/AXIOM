@@ -8,6 +8,7 @@ thead th{border-top:0;padding-top:0;padding-bottom:var(--space-12);font:var(--we
 tr>:first-child{padding-left:var(--pad,0px)}tr>:last-child{padding-right:var(--pad,0px)}
 tbody tr:hover{background:var(--raised)}
 th a,td a{color:var(--text);text-decoration:underline;text-decoration-color:var(--control)}
+th a,td a{display:inline-block;padding:var(--space-4) 0;margin:calc(-1 * var(--space-4)) 0}
 .end{text-align:right}
 .two{display:flex;flex-direction:column;gap:var(--space-4)}
 .entry{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-12) var(--space-16);padding:var(--space-16) 0;border-top:1px solid var(--line);color:var(--text);text-decoration:none}

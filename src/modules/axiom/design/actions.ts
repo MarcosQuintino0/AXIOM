@@ -1,7 +1,7 @@
 import { esc } from './html.js'
 import { icon, type IconName } from './icons.js'
 
-export type ButtonKind = 'primary' | 'secondary' | 'quiet' | 'danger'
+type ButtonKind = 'primary' | 'secondary' | 'quiet' | 'danger'
 
 export interface ButtonProps {
   label: string

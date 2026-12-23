@@ -79,7 +79,8 @@ test('broken automation facts never claim more than the history shows', async (c
   assert.match(never, /Nenhuma das 2 execuções concluídas que foram lidas passou/)
   assert.doesNotMatch(never, /que passou:|quebrou/)
   space.snapshot.pipelines = [pipeline(2, 'failed', 12), pipeline(1, 'canceled', 11)]
-  assert.doesNotMatch(page(''), /que passou|Nenhuma das|única execução/)
+  assert.match(page(''), /A única execução concluída que foi lida falhou/)
+  assert.doesNotMatch(page(''), /que passou|Nenhuma das/)
   space.snapshot.pipelines = [pipeline(2, 'running', 12), pipeline(1, 'failed', 11)]
   assert.match(page(''), /falhou na última execução concluída/)
 })

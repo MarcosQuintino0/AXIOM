@@ -96,7 +96,8 @@ const recorded = (run: RecordView, position: number, title: string) => {
 function record(run: RecordView) {
   const [verdict = '', ...lines] = run.stages[7]?.lines ?? []
   if (!verdict) return ''
-  const open = !checks(run) || advice(run) !== 'Nenhuma' ? ' open' : ''
+  const open =
+    !checks(run) || advice(run) !== 'Nenhuma' || consistency(run) !== 'Sem falhas' ? ' open' : ''
   return panel(
     'Parecer registrado',
     prose([verdict]) +

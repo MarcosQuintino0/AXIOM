@@ -18,7 +18,7 @@ const solutions: readonly (readonly [RegExp, string])[] = [
   [/HTTP 429/, 'Aguarde alguns minutos e sincronize de novo.'],
   [/limite de \d+ excedido/, 'Reduza a lista no perfil local e reinicie a AXIOM.'],
   [
-    /integração desativada|configuração incompleta|inválido/,
+    /integração desativada|configuração incompleta|é inválido/,
     'Corrija a configuração no perfil local e reinicie a AXIOM.',
   ],
   [/nenhum pipeline/, 'Rode um pipeline no projeto e sincronize de novo.'],
@@ -81,11 +81,13 @@ function address(base: string): Fact {
   }
 }
 
-/** Only a check that reached a result after the last reading proves the service answers. */
+const concluded = ['passed', 'failed', 'unknown', 'error']
+
+/** Only the newest check, with a result obtained after the last reading, proves an answer. */
 function laboratory({ profile, options, journal, updated }: Workspace) {
-  const proof = journal
-    .recent()
-    .find((run) => (run.state === 'passed' || run.state === 'failed') && run.time >= updated)
+  const last = journal.recent().find((run) => concluded.includes(run.state) && run.time >= updated)
+  const proof = last && ['passed', 'failed'].includes(last.state) ? last : undefined
+  const none = last ? 'Sem resultado conclusivo' : 'Nenhuma desde a última leitura'
   return source(
     'Laboratório',
     proof ? 'responding' : 'Não testado',
@@ -95,7 +97,7 @@ function laboratory({ profile, options, journal, updated }: Workspace) {
       { name: 'Dados', value: options.demo ? 'Sintéticos' : 'Definidos pelo perfil local' },
       {
         name: 'Última verificação concluída',
-        value: proof ? when(proof.time) : 'Nenhuma desde a última leitura',
+        value: proof ? when(proof.time) : none,
       },
     ],
   )
@@ -114,6 +116,7 @@ function assistants({ options }: Workspace) {
   )
 }
 
+/** One panel per source, with what its last reading proved. */
 export function sourcePanels(space: Workspace) {
   return `<div class="sources">${zoho(space)}${gitlab(space)}${laboratory(space)}${assistants(space)}</div>`
 }

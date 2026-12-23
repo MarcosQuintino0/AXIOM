@@ -11,6 +11,7 @@ import {
   table,
 } from '../design/components.js'
 import { when } from '../format.js'
+import { authorizedOrigin } from '../probes.js'
 import type { Workspace } from '../workspace.js'
 import type { Props } from './props.js'
 import { sheet } from './tests-parts.js'
@@ -21,7 +22,16 @@ const clients: Record<string, string> = {
   codex: 'Codex',
 }
 
-function executors({ options }: Workspace) {
+/** The local checks need an address that the panel is allowed to read. */
+function local(base: string) {
+  try {
+    return authorizedOrigin(base) && 'ready'
+  } catch {
+    return 'Endereço inválido'
+  }
+}
+
+function executors({ options, profile }: Workspace) {
   const lab = options.demo ? 'o laboratório' : 'o serviço local'
   const assistant = (name: string) => [
     name,
@@ -34,7 +44,7 @@ function executors({ options }: Workspace) {
       'Verificações locais',
       `Consulta ${lab} e compara os valores.`,
       'Nada sai do computador',
-      badge('source', 'ready'),
+      badge('source', local(profile.base)),
     ],
     assistant('Claude Code'),
     assistant('Codex'),

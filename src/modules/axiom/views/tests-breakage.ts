@@ -22,20 +22,24 @@ function explain(item: Automation, name: string, now: Date) {
   const ids = list(failing.map((run) => String(run.id)))
   const count = failing.length
   const first = failing[0]
-  if (item.lastPassed && first) {
-    const after = count === 1 ? 'na' : `nas ${count} seguintes,`
+  const where = ` Branch ${item.branch}.`
+  if (!item.lastPassed || !first)
     return {
-      title: `${name} quebrou ${period(item.lastPassed.updated, first.updated, now)}`,
-      text: `Passou na execução ${item.lastPassed.id} e falhou ${after} ${ids}.`,
+      title: `${name} falhou em todas as execuções com resultado`,
+      text: `${plural(count, 'execução', 'execuções')}: ${ids}. Não há uma anterior que passou para dizer quando quebrou.${where}`,
     }
-  }
+  const after = count === 1 ? 'na' : `nas ${count} seguintes,`
+  // A retry gives an old run a new date, and then the dates no longer bound the failure.
+  const bounded = item.lastPassed.updated <= first.updated
   return {
-    title: `${name} falhou em todas as execuções lidas`,
-    text: `${plural(count, 'execução', 'execuções')}: ${ids}. Não há uma anterior que passou para dizer quando quebrou.`,
+    title: bounded
+      ? `${name} quebrou ${period(item.lastPassed.updated, first.updated, now)}`
+      : `${name} está falhando`,
+    text: `Passou na execução ${item.lastPassed.id} e falhou ${after} ${ids}.${where}`,
   }
 }
 
-const newest = (item: Automation) => item.latest?.updated ?? ''
+const newest = (item: Automation) => item.finished[0]?.updated ?? ''
 
 /** One banner, about the most recent failure. Other failing automations are only named. */
 export function breakage(shown: Automation[], all: Automation[], now = new Date()) {
@@ -47,6 +51,11 @@ export function breakage(shown: Automation[], all: Automation[], now = new Date(
   const also = others.length
     ? ` Também falhando: ${list(others.map((item) => displayName(item, all)))}.`
     : ''
-  const bars = history(main.runs.toReversed().map((run) => run.status))
+  const bars = history(
+    main.runs
+      .filter((run) => run.ref === main.branch)
+      .toReversed()
+      .map((run) => run.status),
+  )
   return banner('fail', title, text + also, { asideHtml: bars })
 }

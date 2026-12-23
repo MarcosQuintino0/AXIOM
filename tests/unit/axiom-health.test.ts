@@ -92,3 +92,25 @@ test('a run without a result neither hides nor clears the failures before it', (
   }
   assert.equal(one('failed', 'canceled', 'success').lastPassed?.id, 98)
 })
+
+test('retrying an old run does not hide the newest failure', () => {
+  const [failed, retried] = runs('demo/api', 'failed', 'success')
+  assert.ok(failed && retried)
+  retried.updated = '2027-01-01T00:00:00.000Z'
+  const [item] = automations(space(['demo/api'], [retried, failed]))
+  assert.equal(item?.status, 'failed')
+  assert.equal(item?.failures, 1)
+})
+
+test('a success on another branch does not clear the failures of a branch', () => {
+  const pipelines = runs('demo/api', 'success', 'failed', 'success', 'success')
+  const [other, , , unrelated] = pipelines
+  assert.ok(other && unrelated)
+  other.ref = unrelated.ref = 'feature/x'
+  const [item] = automations(space(['demo/api', 'demo/web'], pipelines))
+  assert.equal(item?.status, 'success')
+  assert.equal(item?.branch, 'main')
+  assert.equal(item?.failures, 1)
+  assert.equal(item?.lastPassed?.id, 98)
+  assert.equal(bySeverity([one('running'), item]).at(0), item)
+})

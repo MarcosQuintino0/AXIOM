@@ -1,8 +1,9 @@
-import { badge, href, statusOf } from '../design/components.js'
+import { badge, href } from '../design/components.js'
 import { type Check, checks } from '../evidence.js'
 import { plural, when } from '../format.js'
-import type { Automation, Pipeline } from '../health.js'
+import type { Automation } from '../health.js'
 import type { Workspace } from '../workspace.js'
+import { readable, unreadable } from './flow-record.js'
 import { groupOf, type TicketRow } from './work-tickets.js'
 
 /** One thing that waits for a decision, with the facts that prove it. */
@@ -39,8 +40,9 @@ function reason(space: Workspace, row: TicketRow, id: string) {
     return { text: 'O fluxo não conseguiu executar.', action: 'Ver tentativa' }
   if (row.status === 'interrupted')
     return { text: 'O fluxo não terminou, por isso não há parecer.', action: 'Ver tentativa' }
-  const record = space.journal.read(id)
-  const recorded = (record && checks(record)) ?? []
+  const record = readable(space.journal, id)
+  if (!record) return { text: unreadable, action: 'Ver tentativa' }
+  const recorded = checks(record) ?? []
   const text = row.status === 'failed' ? rejection(recorded) : doubt(row, recorded)
   return { text, action: 'Abrir parecer' }
 }
@@ -59,29 +61,26 @@ function ticketNeed(space: Workspace, row: TicketRow): Need[] {
   ]
 }
 
-const running = (run: Pipeline) => statusOf('pipeline', run.status).tone === 'run'
-
 /** What the history proves about when it last worked; nothing when it proves nothing. */
-function since(item: Automation, finished: Pipeline[]) {
-  if (item.lastPassed) return ` Última execução que passou: ${when(item.lastPassed.updated)}.`
-  if (item.failures !== finished.length) return ''
+function since({ lastPassed, finished }: Automation) {
+  if (lastPassed) return ` Última execução que passou: ${when(lastPassed.updated)}.`
   if (finished.length === 1) return ' A única execução concluída que foi lida falhou.'
   return ` Nenhuma das ${finished.length} execuções concluídas que foram lidas passou.`
 }
 
 function automationNeed(item: Automation): Need[] {
   if (!item.failures) return []
-  const finished = item.runs.filter((run) => !running(run))
-  const done = finished.length < item.runs.length
+  const partial = item.finished.length < item.runs.length
   const span =
     item.failures === 1
-      ? `na última execução${done ? ' concluída' : ''}`
-      : `nas ${item.failures} últimas execuções${done ? ' concluídas' : ''}`
+      ? `na última execução${partial ? ' concluída' : ''}`
+      : `nas ${item.failures} últimas execuções${partial ? ' concluídas' : ''}`
+  const mixed = item.runs.some((run) => run.ref !== item.branch)
   return [
     {
       badgeHtml: badge('pipeline', 'failed'),
-      title: `A automação de ${item.kind.label} falhou ${span}`,
-      detail: `${item.project}, branch ${finished[0]?.ref ?? ''}.${since(item, finished)}`,
+      title: `A automação de ${item.kind.label} falhou ${span}${mixed ? ` da branch ${item.branch}` : ''}`,
+      detail: `${item.project}, branch ${item.branch}.${since(item)}`,
       href: href('runs', { project: item.project }),
       action: 'Ver execuções',
     },

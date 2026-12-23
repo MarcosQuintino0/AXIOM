@@ -11,13 +11,14 @@ import {
   twoLines,
 } from '../design/components.js'
 import { when } from '../format.js'
-import { executor } from './flow-record.js'
+import { executor, readable } from './flow-record.js'
 import type { Props } from './props.js'
 
 const choose = () =>
   linkButton({ href: href('activities'), label: 'Escolher um chamado', kind: 'primary' })
 
-function completed(total: number) {
+function completed(total: number | undefined) {
+  if (total === undefined) return 'Registro danificado'
   const full = total === 8 ? ' class="complete"' : ''
   return `<span class="flow-progress"><progress${full} max="8" value="${total}" aria-hidden="true"></progress>${total} de 8</span>`
 }
@@ -31,7 +32,7 @@ function attempts({ space }: Props) {
       'Chamado ' + run.item,
     ),
     esc(executor(run.client)),
-    completed(space.journal.read(run.id)?.stages.length ?? 0),
+    completed(readable(space.journal, run.id)?.stages.length),
     esc(when(run.time)),
     badge('run', states[position] ?? run.state),
   ])

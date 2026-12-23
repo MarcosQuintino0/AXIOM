@@ -1,14 +1,25 @@
 import { type Check, checks } from '../evidence.js'
 import { plural } from '../format.js'
-import type { RecordView } from '../journal.js'
+import type { Journal, RecordView } from '../journal.js'
 
 /** Stored states that are verdicts. Every other state is an execution that did not conclude. */
-export const verdicts = ['failed', 'passed', 'unknown'] as const
+const verdicts = ['failed', 'passed', 'unknown'] as const
 export type Verdict = (typeof verdicts)[number]
 
 /** The verdict a stored state stands for, if it is one. */
 export const verdictOf = (state: string): Verdict | undefined =>
   verdicts.find((verdict) => verdict === state)
+
+export const unreadable = 'O registro está danificado e não pode ser lido.'
+
+/** A record for lists. A damaged one is left out so that it does not hide the others. */
+export function readable(journal: Journal, id: string): RecordView | undefined {
+  try {
+    return journal.read(id)
+  } catch {
+    return undefined
+  }
+}
 
 const executors = new Map([
   ['local', 'Verificações locais'],
@@ -69,7 +80,13 @@ export function sentence(run: RecordView, verdict: Verdict) {
   if (!list) return unreadSentence(run, verdict)
   if (verdict === 'failed') return failedSentence(list)
   if (verdict === 'unknown') return unknownSentence(list)
-  return `${checked(list.length)}, com o valor esperado nas duas leituras.`
+  const proven = list.every(
+    ({ status, expected, actual, repeat }) =>
+      status === 'passed' && actual === expected && repeat === expected,
+  )
+  return proven
+    ? `${checked(list.length)}, com o valor esperado nas duas leituras.`
+    : 'O parecer registrado é aprovado, mas as verificações não confirmam isso. Confira o registro.'
 }
 
 /** What an approval covers. Required next to every approved verdict. */

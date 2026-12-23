@@ -9,40 +9,47 @@ export type Pipeline = Snapshot['pipelines'][number]
 export interface Automation {
   project: string
   kind: AutomationKind
-  /** Newest first, exactly as read from the source. */
+  /** Newest first. The id gives the order, because retrying an old run changes its date. */
   runs: Pipeline[]
   latest: Pipeline | undefined
-  /** The runs that passed or failed, newest first. */
-  finished: Pipeline[]
   /** Latest status, or `none` when the source gave no reading. */
   status: string
-  /** Consecutive failures counted from the newest run with a result. */
+  /** The branch whose newest result is a failure; the most recent one when there are several. */
+  branch: string | undefined
+  /** Runs of that branch that passed or failed, newest first. */
+  finished: Pipeline[]
+  /** Consecutive failures of that branch counted from its newest result. */
   failures: number
-  /** The run that passed right before the current failures, when it was read. */
+  /** The run of that branch that passed right before the failures, when it was read. */
   lastPassed: Pipeline | undefined
 }
 
 const order = ['fail', 'warn', 'run', 'idle', 'pass']
 const tone = (status: string) => statusOf('pipeline', status).tone
 
-function describe(project: string, pipelines: Pipeline[]): Automation {
-  const runs = pipelines
-    .filter((run) => run.project === project)
-    .toSorted((a, b) => b.updated.localeCompare(a.updated))
-  // A run without a result neither confirms nor clears an earlier failure.
-  const finished = runs.filter((run) => ['pass', 'fail'].includes(tone(run.status)))
-  const recovered = finished.findIndex((run) => tone(run.status) !== 'fail')
+/** Runs in the order in which they were created, newest first. */
+export const newestFirst = (runs: Pipeline[]) => runs.toSorted((a, b) => b.id - a.id)
+
+/** A run without a result neither confirms nor clears an earlier failure. */
+function breakage(runs: Pipeline[]) {
+  const results = runs.filter((run) => ['pass', 'fail'].includes(tone(run.status)))
+  const branches = [...new Set(results.map((run) => run.ref))]
+  const lists = branches.map((branch) => results.filter((run) => run.ref === branch))
+  const finished = lists.find(([newest]) => newest && tone(newest.status) === 'fail') ?? []
+  const recovered = finished.findIndex((run) => tone(run.status) === 'pass')
   const failures = recovered === -1 ? finished.length : recovered
-  const before = finished[failures]
+  return { branch: finished[0]?.ref, finished, failures, lastPassed: finished[failures] }
+}
+
+function describe(project: string, pipelines: Pipeline[]): Automation {
+  const runs = newestFirst(pipelines.filter((run) => run.project === project))
   return {
     project,
     kind: automationKind(project),
     runs,
-    finished,
     latest: runs[0],
     status: runs[0]?.status ?? 'none',
-    failures,
-    lastPassed: failures && before && tone(before.status) === 'pass' ? before : undefined,
+    ...breakage(runs),
   }
 }
 
@@ -54,7 +61,9 @@ export function automations(space: Workspace): Automation[] {
     .map((project) => describe(project, pipelines))
 }
 
+const severity = (item: Automation) => (item.failures ? 0 : order.indexOf(tone(item.status)))
+
 /** The same list with what needs a decision first. */
 export function bySeverity(items: Automation[]): Automation[] {
-  return items.toSorted((a, b) => order.indexOf(tone(a.status)) - order.indexOf(tone(b.status)))
+  return items.toSorted((a, b) => severity(a) - severity(b))
 }

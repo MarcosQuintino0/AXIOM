@@ -20,6 +20,7 @@ export function withKind(item: Automation, contentHtml: string) {
 /** Text that must stay on one line, such as a date in a table. */
 export const fixed = (text: string) => `<span class="fixed">${esc(text)}</span>`
 
+/** Shown when the profile has no project to read. */
 export const noProjects = () =>
   sheet(
     empty({

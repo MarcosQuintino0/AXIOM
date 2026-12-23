@@ -61,7 +61,7 @@ test('runs prove when an automation broke and filter by project', async (t) => {
   assert.doesNotMatch(web, /class="banner|4582/)
   assert.match(web, /Ver todas/)
   space.snapshot = only(examples(), ['failed', 'failed'])
-  assert.match(runs(props()), /API falhou em todas as execuções lidas/)
+  assert.match(runs(props()), /API falhou em todas as execuções com resultado/)
   space.snapshot = only(examples(), ['failed', 'canceled', 'success'])
   assert.match(runs(props()), /API quebrou .*Passou na execução 4578 e falhou na 4582\./)
 })

@@ -58,8 +58,9 @@ function page(space: Workspace, response: ServerResponse, params: URLSearchParam
 function asset(request: IncomingMessage, response: ServerResponse, path: string) {
   const file = request.method === 'GET' ? assets.get(path) : undefined
   if (!file) return send(response, 404)
-  response.writeHead(200, { 'content-type': file.type, 'cache-control': file.cache })
-  response.end(file.read())
+  // Read first: a failure must still be able to answer with an error status.
+  const body = file.read()
+  response.writeHead(200, { 'content-type': file.type, 'cache-control': file.cache }).end(body)
 }
 
 function handler(space: Workspace, key: string) {

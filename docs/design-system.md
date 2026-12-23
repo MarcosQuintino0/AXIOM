@@ -154,7 +154,7 @@ Não há sombras. A profundidade vem da diferença entre `canvas`, `panel` e `ra
 - **De 741 a 1020 px:** menu recolhido em um botão. A coluna de apoio desce.
 - **Até 740 px:** uma coluna, borda lateral de 16 px e tabelas que rolam dentro do painel. A coluna do resultado fica visível sem rolar.
 
-A página nunca rola para o lado. Área de toque tem no mínimo 44 px de altura.
+A página nunca rola para o lado. Botão, campo e item de menu têm no mínimo 44 px de altura. Link dentro de tabela tem no mínimo 24 px.
 
 ## Ícones
 
@@ -199,7 +199,7 @@ Mostra o estado de um item. Não é clicável.
 
 Estados do GitLab sem linha própria usam as mesmas peças: ignorado (`dash`) e manual (`clock`) em tom `idle`. Criado, preparando, agendado e aguardando recurso contam como pendente.
 
-A etiqueta recebe o domínio: `pipeline`, `run` (parecer e fluxo), `check` (verificação) ou `source` (fonte). Em fontes, use o que a leitura comprovou: lido, conectado, respondendo, pronto ou ativado em tom `pass`, parcial em `warn`, desativado e não testado em `idle`. Uma fonte só aparece como respondendo depois de uma leitura que comprove isso.
+A etiqueta recebe o domínio: `pipeline`, `run` (parecer e fluxo), `check` (verificação) ou `source` (fonte). Em fontes, use o que a leitura comprovou: lido, conectado, respondendo, pronto ou ativado em tom `pass`, parcial em `warn`, desativado e não testado em `idle`. Pronto quer dizer que a configuração local é válida. Uma fonte só aparece como respondendo depois de uma leitura que comprove isso.
 
 Passou e falhou são de automação. Aprovado e reprovado são de parecer. Não misture. Uma situação desconhecida aparece com o texto recebido, em tom `idle`.
 
@@ -211,7 +211,7 @@ Barra dividida pela quantidade de cada situação, com número e palavra embaixo
 
 Dez barras, da mais antiga à mais recente. Falha ocupa a altura toda, 28 px. Passou e em execução ocupam metade. Ausência de execução é um traço de 4 px. O componente tem um texto equivalente para leitor de tela. Use para comparar automações. Para valores contínuos, como tempo, use um gráfico. A legenda aparece só em Automações.
 
-Execução sem resultado, como pendente ou cancelada, não apaga uma falha anterior e não conta como falha.
+Execução sem resultado, como pendente ou cancelada, não apaga uma falha anterior e não conta como falha. A ordem vem do número da execução, porque repetir uma execução antiga muda a data dela. A falha é contada por branch e a tela diz qual é.
 
 ### Comparação de valores
 
