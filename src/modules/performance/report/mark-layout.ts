@@ -108,16 +108,16 @@ function placeAt(shape: Shape, side: -1 | 1, gap: number, middle: number) {
   return { texto, curva }
 }
 
-/** The text and the points along the curve, as boxes that must be free. */
-function occupied(shape: Shape, place: ReturnType<typeof placeAt>): Box[] {
+/**
+ * The text, its whole line across the print and the points along the curve, as boxes that must be
+ * free: a text on the line of another request would read as its label.
+ */
+function occupied(shape: Shape, place: ReturnType<typeof placeAt>, width: number): Box[] {
   const [a, b, c] = place.curva
+  const line = { y: place.texto.y - shape.fonte * 0.75, altura: shape.fonte * 1.5 }
   const boxes = [
-    {
-      x: place.texto.x - EDGE,
-      y: place.texto.y - shape.fonte * 0.75,
-      largura: shape.texto + EDGE * 2,
-      altura: shape.fonte * 1.5,
-    },
+    { ...line, x: place.texto.x - EDGE, largura: shape.texto + EDGE * 2 },
+    { ...line, x: 1, largura: width - 2 },
   ]
   const half = shape.traco
   for (let step = 0.25; step <= 1; step += 0.125) {
@@ -143,7 +143,7 @@ function candidates(shape: Shape, height: number): ReturnType<typeof placeAt>[] 
 
 function freePlace(gray: Gray, shape: Shape): ReturnType<typeof placeAt> | undefined {
   return candidates(shape, gray.altura).find((place) =>
-    occupied(shape, place).every((box) => isFree(gray, box, shape.fonte)),
+    occupied(shape, place, gray.largura).every((box) => isFree(gray, box, shape.fonte)),
   )
 }
 

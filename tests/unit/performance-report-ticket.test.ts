@@ -6,7 +6,7 @@ import { test, type TestContext } from 'node:test'
 
 import type { Browser, LaunchOptions } from 'playwright'
 
-import type { AchadosFile, Tela } from '../../src/contracts/performance.js'
+import type { AchadosFile, Comparacao, Tela } from '../../src/contracts/performance.js'
 import { loadModel } from '../../src/modules/performance/report/model.js'
 import { launchBrowser } from '../../src/modules/performance/report/pdf.js'
 import { buildResult } from '../../src/modules/performance/report/result.js'
@@ -249,4 +249,27 @@ test('refuses a before and after that are not the same screen, in order', async 
     assert.match(error.message, /"pedidos-rls" e "pedidos-rls-depois" estão fora de ordem/)
     return true
   })
+})
+
+test('a request repeated in the query totals is told apart by its user, or numbered', async (t) => {
+  const { loaded, load } = mission(t)
+  const file = path.join(loaded.dir, 'comparacoes/listar-pedidos.json')
+  const comparison = JSON.parse(readFileSync(file, 'utf8')) as Comparacao
+  Object.assign(comparison.ambiente, {
+    consultas_por_requisicao_original: 'GET /orders: 101; GET /orders: 11; GET /orders/1: 3',
+    consultas_por_requisicao_alterada: 'GET /orders: 3; GET /orders: 3; GET /orders/1: 3',
+  })
+  const users = ['GET /orders (ana)', 'GET /orders (bia)', 'GET /orders/1 (ana)']
+  comparison.equivalencia = { ...comparison.equivalencia!, requisicoes: users }
+  writeFileSync(file, JSON.stringify(comparison))
+  const named = (await ticket(load)).markdown
+  assert.match(named, /\| `GET \/orders \(ana\)` \| 101 \| 3 \|/)
+  assert.match(named, /\| `GET \/orders \(bia\)` \| 11 \| 3 \|/)
+  assert.match(named, /\| `GET \/orders\/1` \| 3 \| 3 \|/)
+  // Without a user for each of them, no name is guessed.
+  comparison.equivalencia.requisicoes = ['GET /orders (ana)']
+  writeFileSync(file, JSON.stringify(comparison))
+  const numbered = (await ticket(load)).markdown
+  assert.match(numbered, /\| `GET \/orders \(chamada 1 de 2\)` \| 101 \| 3 \|/)
+  assert.match(numbered, /\| `GET \/orders \(chamada 2 de 2\)` \| 11 \| 3 \|/)
 })

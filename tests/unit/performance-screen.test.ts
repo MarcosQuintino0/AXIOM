@@ -10,7 +10,6 @@ import type { PerformanceMission } from '../../src/contracts/performance.js'
 import type { LoadedPerformanceMission } from '../../src/modules/performance/mission.js'
 import { parsePerformanceMission } from '../../src/modules/performance/mission-schema.js'
 import { medianVisit } from '../../src/modules/performance/screen/capture.js'
-import { sameTime } from '../../src/modules/performance/screen/devtools.js'
 import {
   looksLikeProduction,
   screenEnvironment,
@@ -19,6 +18,7 @@ import { runScreen, type ScreenDeps } from '../../src/modules/performance/screen
 import { networkFilter } from '../../src/modules/performance/screen/match.js'
 import { assertCleanAddress } from '../../src/modules/performance/screen/privacy.js'
 import { expandScript, parseScreenScript } from '../../src/modules/performance/screen/script.js'
+import { sameTime } from '../../src/modules/performance/screen/time.js'
 
 const SCRIPT = {
   nome: 'Pedidos > Lista',

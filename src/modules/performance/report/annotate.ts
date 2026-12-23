@@ -3,7 +3,7 @@ import type { Browser, Page } from 'playwright'
 import { ms } from './format.js'
 import { inspectPrint, paintPrint } from './mark-draw.js'
 import { fontSize, layout } from './mark-layout.js'
-import type { ReportModel } from './model.js'
+import type { ReportModel, Status } from './model.js'
 import { launchBrowser } from './pdf.js'
 import {
   sameCall,
@@ -20,16 +20,21 @@ const pictured = (screen: Screen) =>
   Math.round(screen.tela.visitas[screen.tela.visita_da_imagem]!.tempo_ms)
 
 /**
- * Text beside the circle: the time of the pictured visit. A gain is only written after the change,
- * against the print of before of the same call and place.
+ * Text beside the circle: the time of the pictured visit. A gain is only written for a proven
+ * finding, after the change, against the print of before of the same call and place.
  */
-export function markLabel(screens: Screens, slot: ScreenSlot): { texto: string; cor: string } {
+export function markLabel(
+  screens: Screens,
+  slot: ScreenSlot,
+  situacao: Status,
+): { texto: string; cor: string } {
   const screen = screens[slot]!
   const time = pictured(screen)
   if (slot === 'antes' || slot === 'ambiente_antes')
     return { texto: `Antes: ${ms(time)}`, cor: AMBER }
   const before = screens[slot === 'depois' ? 'antes' : 'ambiente_antes']
   const comparable =
+    situacao === 'comprovado' &&
     before !== undefined &&
     before.tela.local === screen.tela.local &&
     before.tela.ambiente === screen.tela.ambiente &&
@@ -62,6 +67,7 @@ interface Pending {
   screens: Screens
   slot: ScreenSlot
   id: string
+  situacao: Status
 }
 
 const reason = (error: unknown) =>
@@ -74,10 +80,10 @@ async function markAll(browser: Browser, pending: Pending[]): Promise<string[]> 
   const context = await browser.newContext({ offline: true })
   const page = await context.newPage()
   const warnings: string[] = []
-  for (const { screens, slot, id } of pending) {
+  for (const { screens, slot, id, situacao } of pending) {
     const screen = screens[slot]!
     try {
-      const rede = await markImage(page, screen, markLabel(screens, slot))
+      const rede = await markImage(page, screen, markLabel(screens, slot, situacao))
       screens[slot] = { ...screen, rede, redeOriginal: screen.rede }
     } catch (error) {
       warnings.push(warning(`O print da tela "${screen.tela.id}" (${id})`, error))
@@ -94,10 +100,10 @@ export async function markScreens(
   model: ReportModel,
   launch: () => Promise<Browser> = () => launchBrowser(),
 ): Promise<string[]> {
-  const pending: Pending[] = model.achados.flatMap(({ telas, achado }) =>
+  const pending: Pending[] = model.achados.flatMap(({ telas, achado, situacao }) =>
     (Object.keys(telas) as ScreenSlot[])
       .filter((slot) => telas[slot]?.tela.marca)
-      .map((slot) => ({ screens: telas, slot, id: achado.id })),
+      .map((slot) => ({ screens: telas, slot, id: achado.id, situacao })),
   )
   if (!pending.length) return []
   let browser: Browser | undefined

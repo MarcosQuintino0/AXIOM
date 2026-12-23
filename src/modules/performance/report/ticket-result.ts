@@ -84,7 +84,16 @@ function confidence(comparison: Comparacao): string {
 }
 
 function measureNote(comparison: Comparacao): Block[] {
-  if (comparison.medida_principal === 'p99') return []
+  if (comparison.medida_principal === 'p99') {
+    const { before, after } = measurePair(comparison, 'p95')
+    return after > before
+      ? [
+          note(
+            `O ganho está nas chamadas mais lentas (p99). No p95 piorou: de ${ms(before)} para ${ms(after)}.`,
+          ),
+        ]
+      : []
+  }
   const fewest = Math.min(
     ...comparison.pares.flatMap((pair) => [pair.original.respostas, pair.alterada.respostas]),
   )

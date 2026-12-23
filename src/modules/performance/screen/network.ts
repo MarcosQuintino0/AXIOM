@@ -4,12 +4,15 @@ import { apiRule } from './match.js'
 
 /** One call of the API, timed like the Time column of DevTools. */
 export interface ApiCall {
+  /** The same ID the DevTools list carries on the row of this call. */
+  requestId: string
   url: string
   status: number
   tempo_ms: number
 }
 
 interface Pending {
+  requestId: string
   url: string
   status?: number
   /** Seconds on the browser monotonic clock, the same used by `loadingFinished`. */
@@ -21,7 +24,7 @@ function finished(call: Pending, timestamp: number): ApiCall | string {
   if (call.status === undefined || call.start === undefined)
     return 'o navegador não mediu o tempo da chamada (resposta veio de cache?)'
   const elapsed = Math.round((timestamp - call.start) * 1000)
-  return { url: call.url, status: call.status, tempo_ms: elapsed }
+  return { requestId: call.requestId, url: call.url, status: call.status, tempo_ms: elapsed }
 }
 
 /** The value `wait` delivers, or `late` after the timeout. */
@@ -57,7 +60,7 @@ export async function watchApi(session: CDPSession, api: string, prefix: string)
     const { host, pathname, search } = new URL(request.url)
     const matches = request.method === method && pattern.test(host + pathname + search)
     if (!matches && !calls.has(requestId)) return
-    calls.set(requestId, { url: request.url })
+    calls.set(requestId, { requestId, url: request.url })
     listed.push(request.url)
   })
   session.on('Network.responseReceived', ({ requestId, response }) => {

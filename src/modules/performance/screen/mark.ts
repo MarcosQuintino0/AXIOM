@@ -6,9 +6,10 @@ import { sameTime } from './time.js'
 /** Place of the time of a call in the Network picture, in pixels of the image. */
 export type Mark = NonNullable<Tela['marca']>
 
+/** Row of one request in the list; the ID comes from the browser, so it names exactly one. */
+export const rowOf = (requestId: string): string => `tr[data-network-request-id="${requestId}"]`
+
 interface Row {
-  /** Full address, from the tooltip of the Name column. */
-  url: string
   text: string
   /** Rectangle of the written time in CSS pixels; null when the cell is empty. */
   rect: { left: number; top: number; right: number; bottom: number } | null
@@ -17,15 +18,14 @@ interface Row {
   window: { largura: number; altura: number; scale: number }
 }
 
-/** Every row of the list, with where its time is drawn. */
-function readRows(panel: Page): Promise<Row[]> {
-  return panel.locator('tr:has(td.time-column)').evaluateAll((rows) =>
+/** The row of the request, when the list has drawn it, with where its time is. */
+function readRows(panel: Page, requestId: string): Promise<Row[]> {
+  return panel.locator(rowOf(requestId)).evaluateAll((rows) =>
     rows.map((row) => {
-      const url = row.querySelector('td.name-column')?.getAttribute('title') ?? ''
       const cell = row.querySelector('td.time-column')!
       const view = { largura: innerWidth, altura: innerHeight, scale: devicePixelRatio }
       const node = cell.firstChild
-      if (!node) return { url, text: '', rect: null, uncovered: false, window: view }
+      if (!node) return { text: '', rect: null, uncovered: false, window: view }
       const range = document.createRange()
       range.selectNodeContents(node)
       const { left, top, right, bottom } = range.getBoundingClientRect()
@@ -36,7 +36,7 @@ function readRows(panel: Page): Promise<Row[]> {
         cell.contains(root.elementFromPoint(left + 1, middle)) &&
         cell.contains(root.elementFromPoint(right - 1, middle))
       const rect = { left, top, right, bottom }
-      return { url, text: node.textContent ?? '', rect, uncovered, window: view }
+      return { text: node.textContent ?? '', rect, uncovered, window: view }
     }),
   )
 }
@@ -56,15 +56,11 @@ function pictured({ rect, uncovered, window }: Row): Mark | null {
   }
 }
 
-/**
- * Where the time of this call is written. Null unless exactly one row has its address and time:
- * a wrong circle would be worse than none.
- */
+/** Where the time of this call is written; null when it is not in the picture. */
 export async function findTimeMark(
   panel: Page,
-  call: { url: string; tempo_ms: number },
+  call: { requestId: string; tempo_ms: number },
 ): Promise<Mark | null> {
-  const rows = await readRows(panel)
-  const found = rows.filter((row) => row.url === call.url && sameTime(row.text, call.tempo_ms))
-  return found.length === 1 ? pictured(found[0]!) : null
+  const [row] = await readRows(panel, call.requestId)
+  return row && sameTime(row.text, call.tempo_ms) ? pictured(row) : null
 }

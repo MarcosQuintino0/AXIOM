@@ -1,4 +1,4 @@
-import { ms, num } from './format.js'
+import { count, ms } from './format.js'
 import type { ReportFinding } from './model.js'
 import type { Screen, ScreenSlot } from './screens.js'
 import { type Block, note, paragraph, type Picture, title } from './ticket-blocks.js'
@@ -47,7 +47,7 @@ function picture(
 const prints = (itens: Picture[]): Block => ({ tipo: 'imagens', itens })
 
 const waited = (screen: Screen) =>
-  `o navegador esperou ${ms(screen.tela.mediana_ms)} por esta API (mediana de ${num(screen.tela.visitas.length)} visitas)`
+  `o navegador esperou ${ms(screen.tela.mediana_ms)} por esta API (mediana de ${count(screen.tela.visitas.length, 'visita', 'visitas')})`
 
 function screenBefore(finding: ReportFinding, slot: ScreenSlot): Block[] {
   const screen = finding.telas[slot]

@@ -9,6 +9,8 @@ import { nameWarnings } from '../../src/modules/performance/report/index.js'
 import { loadModel } from '../../src/modules/performance/report/model.js'
 import { renderPanel } from '../../src/modules/performance/report/panel.js'
 import { renderSummary } from '../../src/modules/performance/report/summary.js'
+import { buildTicket } from '../../src/modules/performance/report/ticket.js'
+import { renderMarkdown } from '../../src/modules/performance/report/ticket-markdown.js'
 import { speedText } from '../../src/modules/performance/report/words.js'
 import {
   diffOf,
@@ -136,6 +138,11 @@ test('tells where a p99 gain is without hiding that the p95 got worse', async (t
   assert.match(
     renderSummary(model),
     /Sistema inteiro[^\n]*p99\): de 500 ms para 200 ms\. No p95 piorou/,
+  )
+  const proven = model.achados.find((finding) => finding.chamado && finding.comparacao)!
+  assert.match(
+    renderMarkdown(buildTicket(model, proven, proven.comparacao!)),
+    /No p95 piorou: de 300 ms para 330 ms/,
   )
 })
 
