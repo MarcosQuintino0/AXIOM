@@ -19,7 +19,7 @@ function example(path: string): unknown {
 test('qa-performance keeps the original read-only and asks for the k6 folder', () => {
   assert.match(skill, /pergunte uma vez/u)
   assert.match(skill, /sem remoto Git/u)
-  assert.match(skill, /sem número de ganho e sem chamado/u)
+  assert.match(skill, /Não estime ganho, não declare uma API saudável e não gere chamado/u)
   assert.match(skill, /Nunca escreva "sem risco"/u)
   assert.match(skill, /Nunca remova nem enfraqueça/u)
 })

@@ -8,6 +8,7 @@ export const ticketStyle = `${paperStyle}
 .prints figure{margin:.3em 0 .6em}
 .prints figure img{width:auto;max-width:100%;max-height:62mm}
 .prints figure img[alt^="Tela "]{max-height:46mm}
-pre{break-inside:avoid}
+pre:not(.diff){break-inside:avoid}
+td.num{white-space:nowrap}
 h1{margin-bottom:.3em}
 `
