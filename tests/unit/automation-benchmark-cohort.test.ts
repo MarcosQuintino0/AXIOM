@@ -316,6 +316,15 @@ test('rounds each billed job by the declared rule and multiplier only', () => {
     }),
     0.07,
   )
+  assert.equal(
+    billedMinutesOf({
+      ...record,
+      steps: { ...steps, executionMs: 20_000_000.1, setupMs: 39_999.9 },
+      billing: { roundingMinutes: 1, multiplier: 1 },
+    }),
+    334,
+  )
+  assert.throws(() => billedMinutesOf({ ...record, billedMinutes: 1e-10 }), /decimal places/u)
   assert.equal(billedMinutesOf({ ...record, billedMinutes: 0 }), 0)
   assert.equal(billedMinutesOf({ ...record, billing: null }), null)
   assert.equal(billedMinutesOf({ ...record, steps: { ...steps, setupMs: null } }), null)

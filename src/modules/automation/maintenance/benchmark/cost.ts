@@ -1,4 +1,5 @@
 import { requireThat as check } from '../../../../core/shared/assertions.js'
+import { rational } from '../../oracle/values.js'
 import {
   type Comparison,
   JOB_STEPS,
@@ -30,9 +31,11 @@ const stepsOf = ({ steps }: JobRecord, names: readonly JobStep[]) =>
 const SCALE = 1_000_000_000n
 
 function units(value: number) {
-  const decimal = value.toFixed(9)
-  check(Number(decimal) === value, 'Billing inputs support at most nine decimal places')
-  return BigInt(decimal.replace('.', ''))
+  const fraction = rational(value)
+  check(fraction, 'Invalid billing input')
+  const scaled = fraction.n * SCALE
+  check(scaled % fraction.d === 0n, 'Billing inputs support at most nine decimal places')
+  return scaled / fraction.d
 }
 
 function billedUnits(job: JobRecord): bigint | null {
