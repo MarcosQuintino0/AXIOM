@@ -1,6 +1,6 @@
 import ts from 'typescript'
 
-import type { Location, Source } from './model.js'
+import { finding, type Location, type Source } from './model.js'
 
 /** Runner bindings that verified local modules export, keyed by the import specifier in the spec. */
 export type Fixtures = ReadonlyMap<string, ReadonlyMap<string, 'test' | 'expect'>>
@@ -33,6 +33,21 @@ export function syntax({ file, text }: Source) {
 }
 
 export type Syntax = ReturnType<typeof syntax>
+
+/** Share parse failures between the standards report and the case inventory. */
+export function syntaxProblem(parsed: Syntax) {
+  const [invalid] = parsed.diagnostics
+  if (!invalid) return undefined
+  return finding(
+    {
+      rule: 'QA-25',
+      code: 'invalid-spec-syntax',
+      severity: 'blocker',
+      message: 'Unable to parse spec (TS' + invalid.code + ')',
+    },
+    at(parsed.source, invalid.start ?? 0),
+  )
+}
 
 /** Attach one-based source coordinates. */
 export function at(source: ts.SourceFile, offset: number): Location {

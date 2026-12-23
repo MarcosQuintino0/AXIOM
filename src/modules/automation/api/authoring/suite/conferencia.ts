@@ -60,7 +60,7 @@ function descer(corpo: unknown, partes: readonly string[]) {
   for (const parte of partes) {
     if (typeof atual !== 'object' || atual === null || !Object.hasOwn(atual, parte))
       return undefined
-    atual = (atual as Record<string, unknown>)[parte]
+    atual = Reflect.get(atual, parte)
   }
   return atual
 }
@@ -73,6 +73,15 @@ export function lerCampo(corpo: unknown, caminho: string): unknown {
   return descer(corpo, segmentos(caminho))
 }
 
+function corpoPendente(corpo: unknown) {
+  return (
+    typeof corpo === 'object' &&
+    corpo !== null &&
+    'then' in corpo &&
+    typeof corpo.then === 'function'
+  )
+}
+
 function objetoSimples(valor: unknown): valor is object {
   if (typeof valor !== 'object' || valor === null) return false
   const prototipo: unknown = Object.getPrototypeOf(valor)
@@ -82,7 +91,8 @@ function objetoSimples(valor: unknown): valor is object {
 // Devolve `undefined` quando o corpo não permite afirmar se o campo está presente.
 function presenca(corpo: unknown, caminho: string) {
   const partes = segmentos(caminho)
-  const ultima = partes.pop() as string
+  const ultima = partes.pop()
+  if (!ultima) return undefined
   const pai = descer(corpo, partes)
   if (Array.isArray(pai) && !/^(?:0|[1-9]\d*|length)$/u.test(ultima)) return undefined
   if (!Array.isArray(pai) && !objetoSimples(pai)) return undefined
@@ -153,7 +163,7 @@ function validar(conferencia: Declaracao) {
 export function conferirCampos(captura: Captura, conferencia: Conferencia): readonly string[] {
   validar(conferencia)
   const { criterio, etapa, alvo, corpo, campos, ausentes = [], entidade } = conferencia
-  if (typeof (corpo as PromiseLike<unknown> | null | undefined)?.then === 'function')
+  if (corpoPendente(corpo))
     throw new Error(
       `Erro de autoria na conferência (critério "${criterio}", alvo "${alvo}"): ` +
         'aguarde o corpo com await antes de conferir',

@@ -248,10 +248,22 @@ test('keeps Cypress cases without an implementation pending in the catalog', asy
   assert.equal(report.summary.mapped, 0)
 })
 
+test('reports syntax errors even when the broken spec has no references', async (context) => {
+  const { save, run } = setup(context)
+  save('tests/orders/broken.spec.ts', PLAYWRIGHT + "test('Should cancel [ORD-2]', () => {")
+  const report = await run(catalog([rule('E-04', ['ORD-1-STOCK'])]))
+  assert.deepEqual(codes(report, 'blocker'), ['invalid-spec-syntax'])
+  assert.notEqual(report.status, 'complete')
+})
+
 test('explains the privacy filter without reflecting private spec paths', async (context) => {
   const { run } = setup(context)
   const cases = [{ id: 'A', spec: 'tests/token-expirado.spec.ts' }]
-  await assert.rejects(run(catalog([rule('X', [], { cases })])), /without private names/)
+  await assert.rejects(run(catalog([rule('X', [], { cases })])), (error: Error) => {
+    assert.match(error.message, /without private names/)
+    assert.doesNotMatch(error.message, /token-expirado/)
+    return true
+  })
 })
 
 test('rejects unsafe paths, unknown fields, wrong types and repeated JSON keys', async (context) => {

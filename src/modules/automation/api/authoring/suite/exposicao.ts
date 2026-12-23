@@ -151,9 +151,11 @@ function campoDeCredencial(nome: string) {
 const mascarado = (valor: string) =>
   /^(?:[*•#xX.\s-]*|[[<(]?(?:redacted|masked|hidden|oculto|mascarado)[\])>]?)$/iu.test(valor)
 
+const categorias = [...categoriasDeBloqueio, ...categoriasDeRevisao]
+
 function examinar(texto: string, achados: Set<Categoria>, textoLivre = false) {
-  for (const [categoria, detecta] of Object.entries(detectores) as [Categoria, Detector][]) {
-    if (!detecta(texto)) continue
+  for (const categoria of categorias) {
+    if (categoria === 'excecao-citada' || !detectores[categoria](texto)) continue
     achados.add(textoLivre && categoria === 'excecao-qualificada' ? 'excecao-citada' : categoria)
   }
 }
@@ -194,7 +196,8 @@ function examinarJson(raiz: unknown, livres: ReadonlySet<string>, achados: Set<C
 
 function lerJson(texto: string): { valor: unknown } | undefined {
   try {
-    return { valor: JSON.parse(texto) as unknown }
+    const valor: unknown = JSON.parse(texto)
+    return { valor }
   } catch {
     return undefined
   }
@@ -309,7 +312,7 @@ function rotaSegura(rota: string) {
     .join('/')
 }
 
-/** Descreve a chamada para mensagens de erro: método, rota sem consulta e status, sem corpo. */
+/** Identifica a chamada pelo verbo HTTP, pela rota sem consulta e pelo status. */
 export function resumoSeguroDaResposta({ status, metodo, rota }: ChamadaRespondida): string {
   const verbo = /^[a-z]{1,10}$/iu.test(metodo) ? metodo.toUpperCase() : 'HTTP'
   return `${verbo} ${rotaSegura(rota) || '/'} respondeu ${String(status)}`

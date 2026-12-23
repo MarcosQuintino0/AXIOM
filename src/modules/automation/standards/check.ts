@@ -1,6 +1,6 @@
 import ts from 'typescript'
 
-import { at, calls, type Syntax } from './ast.js'
+import { calls, type Syntax, syntaxProblem } from './ast.js'
 import { checkBehavior } from './behavior.js'
 import { inspectSources } from './files.js'
 import { specParser } from './fixtures.js'
@@ -51,19 +51,9 @@ function missingCases(file: Source['file'], needsDiscovery: boolean) {
 function checkSpec(parsed: Syntax, selection: Selection, notes: Finding[], cases: TestCase[]) {
   const file = parsed.source.fileName
   checkFileName(file, selection, notes)
-  const [invalid] = parsed.diagnostics
+  const invalid = syntaxProblem(parsed)
   if (invalid) {
-    notes.push(
-      finding(
-        {
-          rule: 'QA-25',
-          code: 'invalid-spec-syntax',
-          severity: 'blocker',
-          message: 'Unable to parse spec (TS' + invalid.code + ')',
-        },
-        at(parsed.source, invalid.start ?? 0),
-      ),
-    )
+    notes.push(invalid)
     return { parsed: false, cases: 0 }
   }
   checkHeader(parsed.source, notes)

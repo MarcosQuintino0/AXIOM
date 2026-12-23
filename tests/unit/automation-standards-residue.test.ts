@@ -87,6 +87,17 @@ test('blocks residue only in generated suites that have the src/suporte layout',
   assert.equal(check(false)[0]?.severity, 'review')
 })
 
+test('marks the scan incomplete for links nested inside docs without following them', (context) => {
+  const { project, save, check } = setup(context)
+  save('elsewhere/analise-a-v1.md')
+  save('docs/contrato.md')
+  symlinkSync(join(project, 'elsewhere'), join(project, 'docs/revisoes'), 'junction')
+  assert.deepEqual(
+    check(true).map(({ code }) => code),
+    ['document-scan-incomplete'],
+  )
+})
+
 test('does not follow a linked documentation directory and reports the incomplete scan', (context) => {
   const { project, save, check } = setup(context)
   save('elsewhere/analise-a-v1.md')

@@ -228,6 +228,37 @@ test('rejects a read that hands back the earlier object instead of a new GET', a
   await provarRecusa(prepared().captura, { ...refusal, ler: api.get('p1') })
 })
 
+test('rejects a neighbor read that reuses the earlier response or body', async () => {
+  const corpo = { id: 'p2', estado: 'aberto' }
+  const preloaded = { status: 200, corpo }
+  const readers = [() => Promise.resolve(preloaded), () => Promise.resolve({ status: 200, corpo })]
+  for (const ler of readers) {
+    const base = cancellation(service())
+    const vizinhos = base.vizinhos.map((neighbor) => ({ ...neighbor, ler }))
+    const run = prepared()
+    assert.match(await failure(provarEfeito(run.captura, { ...base, vizinhos })), /GET novo/)
+    assert.equal(
+      run.readings.some(({ subject }) => subject.target === 'vizinho.depois'),
+      false,
+    )
+  }
+})
+
+test('rejects a suffixed target or neighbor label before any read or operation', async () => {
+  const long = 'a'.repeat(494)
+  assert.deepEqual([captureLabel(long + '.antes'), captureLabel(long + '.depois')], [true, false])
+  const api = service()
+  const base = cancellation(api)
+  const run = prepared()
+  const invalid = [
+    { ...base, alvo: long },
+    { ...base, vizinhos: base.vizinhos.map((neighbor) => ({ ...neighbor, alvo: long })) },
+  ]
+  for (const effect of invalid)
+    assert.match(await failure(provarEfeito(run.captura, effect)), /Erro de autoria.*rótulo/)
+  assert.deepEqual([api.calls, run.log, run.readings], [[], [], []])
+})
+
 test('proves a refusal keeps the state, and catches a refusal that writes', async () => {
   const refusal = (api: ReturnType<typeof service>, seen: number[]) => ({
     criterio: 'pedido.recusar',

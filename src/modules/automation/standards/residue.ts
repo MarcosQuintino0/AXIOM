@@ -25,11 +25,10 @@ function directory(project: string, path: string) {
 }
 
 /** Walk `docs/` without following links, within fixed depth and entry limits. */
-function documents(project: string) {
+function scanDocuments(project: string) {
   const files: string[] = []
-  const state = directory(project, 'docs')
-  let complete = state !== 'unreadable'
-  const queue = state === 'present' ? [{ path: 'docs', depth: 1 }] : []
+  let complete = true
+  const queue = [{ path: 'docs', depth: 1 }]
   let visited = 0
   for (const { path, depth } of queue) {
     for (const entry of readdirSync(join(project, path), { withFileTypes: true })) {
@@ -38,10 +37,15 @@ function documents(project: string) {
       if (isWorkingDocument(entry)) files.push(child)
       else if (entry.isDirectory() && depth < MAX_DEPTH)
         queue.push({ path: child, depth: depth + 1 })
-      else if (entry.isDirectory()) complete = false
+      else if (!entry.isFile()) complete = false
     }
   }
   return { files, complete }
+}
+
+function documents(project: string) {
+  const state = directory(project, 'docs')
+  return state === 'present' ? scanDocuments(project) : { files: [], complete: state === 'absent' }
 }
 
 /**

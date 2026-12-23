@@ -102,10 +102,14 @@ de automação também precisa de `--profile playwright|cypress|api`. Use
 No Windows PowerShell, leia a saída como UTF-8 para preservar os acentos.
 
 ```powershell
-[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$utf8 = [Text.Encoding]::UTF8
+$OutputEncoding = [Console]::OutputEncoding = $utf8
 $saida = qa automation rules render --project C:\QA\suites\reservas-api --manifest docs/regras.json | ConvertFrom-Json
 $saida.findings | Format-Table severity, code, message
-[IO.File]::WriteAllText('C:\QA\suites\reservas-api\docs\REGRAS.md', $saida.markdown)
+$arquivo = 'C:\QA\suites\reservas-api\docs\REGRAS.md'
+if ($saida.markdown -and -not ($saida.findings | Where-Object severity -eq 'blocker')) {
+    [IO.File]::WriteAllText($arquivo, $saida.markdown)
+}
 ```
 
 O comando não grava arquivos. Confira `findings` antes de salvar o texto e
@@ -174,11 +178,14 @@ Os achados `review` pedem uma decisão de quem conhece a regra.
 ## Limites
 
 - A leitura das specs é estática. Título montado em tempo de execução não é
-  reconhecido. Uma spec com erro de sintaxe não fornece casos.
+  reconhecido. Uma spec com erro de sintaxe bloqueia o inventário, mesmo
+  sem citação no manifesto.
 - No Cypress, um teste declarado só com o título fica pendente.
 - A exclusão é reconhecida na declaração do caso, na suíte em volta, no corpo do
   teste e no arquivo inteiro. Um `skip` com condição também conta como exclusão,
-  porque a condição não é avaliada.
+  porque a condição não é avaliada. O reconhecimento usa as chamadas de
+  `test.skip` e `test.fixme`. Chamadas em `testInfo` dentro de uma função
+  dependem da conferência do resultado da execução.
 - O comando não executa testes e não lê resultados.
 - O comando não confere se o caso verifica de fato o que a descrição diz.
 - A âncora de `source.path`, depois de `#`, vai para o link sem conferência.

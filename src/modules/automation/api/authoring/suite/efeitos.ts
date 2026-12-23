@@ -9,7 +9,7 @@
  */
 import type { TestInfo } from 'playwright/test'
 
-import type { Scalar } from '../../capture/runner/api-capture-model.js'
+import { captureLabel, type Scalar } from '../../capture/runner/api-capture-model.js'
 import { type Captura, conferirCampos, type Entidade } from './conferencia.js'
 
 export interface Leitura {
@@ -113,6 +113,11 @@ function validar<T>(efeito: Efeito<T>) {
   const alvos = [alvo, ...vizinhos.map((vizinho) => vizinho.alvo)]
   if (new Set(alvos).size !== alvos.length)
     throw new Error(`Erro de autoria (alvo "${alvo}"): cada registro precisa de um alvo distinto`)
+  const rotulos = alvos.flatMap((registro) => [`${registro}.antes`, `${registro}.depois`])
+  if (!rotulos.every(captureLabel))
+    throw new Error(
+      `Erro de autoria (alvo "${alvo}"): rótulo inválido com o sufixo ".antes" ou ".depois"`,
+    )
   validarPonto({ criterio, alvo, entidade, estado: antes })
   validarPonto({ criterio, alvo, entidade, estado: depois })
   if (!sucesso(depois.status) && !sucesso(antes.status))
@@ -126,10 +131,15 @@ async function lerVizinhos(
   captura: Captura,
   vizinhos: readonly Vizinho[],
   fase: 'preparation' | 'readback',
+  anteriores: readonly { vizinho: Vizinho; leitura: Leitura }[] = [],
 ) {
   const leituras: { vizinho: Vizinho; leitura: Leitura }[] = []
-  for (const vizinho of vizinhos)
-    leituras.push({ vizinho, leitura: await captura.phase(fase, vizinho.ler) })
+  for (const vizinho of vizinhos) {
+    const leitura = await captura.phase(fase, vizinho.ler)
+    const anterior = anteriores.find((item) => item.vizinho === vizinho)
+    if (anterior) exigirLeituraNova(anterior.leitura, leitura)
+    leituras.push({ vizinho, leitura })
+  }
   return leituras
 }
 
@@ -163,7 +173,7 @@ async function percorrer<T>(captura: Captura, efeito: Efeito<T>): Promise<T> {
   const final = await captura.phase('readback', ler)
   exigirLeituraNova(inicial, final)
   conferirEstado(captura, { criterio, alvo: `${alvo}.depois`, entidade, estado: depois }, final)
-  const vizinhosDepois = await lerVizinhos(captura, vizinhos, 'readback')
+  const vizinhosDepois = await lerVizinhos(captura, vizinhos, 'readback', vizinhosAntes)
   conferirVizinhos(captura, criterio, 'depois', vizinhosDepois)
   return resposta
 }

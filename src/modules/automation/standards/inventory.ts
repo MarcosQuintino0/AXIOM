@@ -1,13 +1,13 @@
 import ts from 'typescript'
 
-import { at, calls, type Syntax } from './ast.js'
+import { at, calls, type Syntax, syntaxProblem } from './ast.js'
 import { inspectSources, selectProject } from './files.js'
 import { specParser } from './fixtures.js'
 import type { Finding, Location } from './model.js'
 import { checkDeclaration } from './names.js'
 import { runnerControl } from './runner.js'
 
-export interface DeclaredCase extends Location {
+interface DeclaredCase extends Location {
   id: string
   excluded: boolean
 }
@@ -41,7 +41,6 @@ function exclusionScopes(parsed: Syntax, profile: Profile) {
 }
 
 function declaredCases(parsed: Syntax, profile: Profile) {
-  if (parsed.diagnostics.length) return []
   const cases: DeclaredCase[] = []
   const scopes = exclusionScopes(parsed, profile)
   for (const call of calls(parsed.source)) {
@@ -59,6 +58,12 @@ export function inventoryCases(cwd: string, options: Parameters<typeof selectPro
   const problems: Finding[] = []
   const sources = inspectSources(selection, problems)
   const parse = specParser(selection.project, selection.profile)
-  const cases = sources.flatMap((source) => declaredCases(parse(source), selection.profile))
+  const cases = sources.flatMap((source) => {
+    const parsed = parse(source)
+    const problem = syntaxProblem(parsed)
+    if (!problem) return declaredCases(parsed, selection.profile)
+    problems.push(problem)
+    return []
+  })
   return { selection, specs: sources.map(({ file }) => file), cases, problems }
 }
