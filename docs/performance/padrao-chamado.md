@@ -4,25 +4,26 @@ A CLI monta o chamado a partir do `achados.json` e das comparações. O agente e
 
 ## Partes
 
+O chamado sai em PDF, HTML e Markdown, com o mesmo conteúdo.
+
 | Parte | Conteúdo |
 | --- | --- |
-| Título e cabeçalho | `[Performance]`, problema em uma frase, API, versão e prioridade sugerida |
-| Resumo | A API está em qual p99, o que isso significa e por quê |
-| Resultado | Antes e depois, com a diferença |
-| Evidências | Índice numerado, gráfico, prints e logs do k6 de antes e depois |
-| Sugestão de solução | A menor mudança que resolve, o diff testado e a alternativa avaliada |
-| Riscos | Situação, prova e avaliação do dev, que começa pendente |
-| O que não foi verificado | Limites claros |
-| Como reproduzir, critérios de aceite e como desfazer | Passos e caixas de conferência |
-| Condições do teste | Carga, massa, ambiente, pares e consultas em cada chamada |
-| Detalhes das evidências | Consultas ao banco, respostas comparadas, código, buscas e testes |
+| Título e cabeçalho | `[Performance]`, problema em uma frase, API, tela e prioridade sugerida |
+| Resumo | O tempo de hoje, o que isso significa, em que tela aparece e os prints da tela e da aba Network |
+| Resultado | O ganho em uma frase, a tabela de antes e depois e os prints das duas versões |
+| Sugestão de solução | Como funciona hoje, o que muda, por que fica mais rápido, o que fazer, o diff testado e a alternativa |
+| Riscos | O que pode ser afetado, o que foi verificado, a prova e a avaliação do dev, que começa pendente |
+| Como conferir | Passos para reproduzir, critérios de aceite e como desfazer |
+| Provas | Numeradas e com nome claro: teste de carga, respostas comparadas, consultas ao banco, código e testes |
+| Sobre o teste | O que não foi verificado, carga, massa e máquina |
 
 ## Regras de escrita
 
+- Escreva para quem não acompanhou o teste. Frases curtas, sem siglas próprias, sem log cru: um log vira tabela ou linha final, com o caminho do arquivo.
 - Linguagem simples. Termo técnico vem com a explicação na mesma frase.
 - Nenhuma afirmação sem prova. Cada uma aponta para uma evidência.
 - Sem prova, a frase sai ou vai para "O que não foi verificado".
-- Não digite tempo nem porcentagem medidos no texto. A CLI recusa um número que nenhuma comparação mediu. Metas em critérios de aceite, como "pelo menos 20%", são permitidas.
+- Não digite tempo nem porcentagem medidos no texto. A CLI recusa um número que nenhuma comparação mediu. Metas em critérios de aceite, como "pelo menos 10%", são permitidas.
 - Diga "neste teste". Não prometa o mesmo ganho em produção.
 - O dev decide. O chamado sugere.
 

@@ -46,7 +46,8 @@ A [skill qa-performance](skills/qa-performance/SKILL.md) mede APIs de um backend
 - a mudança acontece em uma cópia descartável, fora do repositório do produto e sem remoto Git. A cópia nunca recebe commit de entrega, push ou publicação;
 - a sugestão sai como diff no relatório;
 - o código k6 fica na pasta indicada pelo usuário. Se ela estiver dentro do produto, avise e só crie arquivos k6 novos depois de confirmação explícita;
-- a carga só roda em endereço local, com banco local e autorização registrada na missão.
+- a carga só roda em endereço local, com banco local e autorização registrada na missão;
+- a tela que usa a API pode ser aberta no ambiente de teste autorizado do QA, em poucas visitas e somente leitura, para registrar o tempo no navegador. Isso nunca inclui carga nem produção.
 
 A exceção não vale para outras missões nem amplia nenhuma outra permissão.
 

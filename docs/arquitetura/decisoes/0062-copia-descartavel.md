@@ -26,6 +26,8 @@ O proprietário aprovou uma exceção estreita, válida somente para missões de
 
 A [skill de performance](../../../skills/qa-performance/SKILL.md) orienta o agente e a etapa `qa performance conferir` verifica as condições antes da carga. Os [limites do módulo](../../performance/escopo.md) detalham o que fica fora.
 
+Em 23/12/2026 o proprietário pediu também a prova pela tela, inclusive no ambiente de teste do QA. A decisão ficou assim: a tela pode ser aberta em ambiente compartilhado autorizado, em poucas visitas e somente leitura, para registrar o tempo no navegador. Carga, comparação e mudança de código continuam só no endereço local.
+
 ## Consequências
 
 O ganho passa a ser medido antes de ir para o chamado. O custo é manter a cópia, restaurar os dados entre rodadas e reservar tempo de máquina. A medição local não prova o comportamento em banco remoto ou em produção, e o relatório precisa dizer isso. Rever a decisão se for preciso medir em ambiente compartilhado ou alterar o repositório do produto, o que hoje não é permitido.

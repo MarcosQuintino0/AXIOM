@@ -8,6 +8,19 @@ A análise de performance mede e compara um backend local autorizado. A decisão
 - Criar o projeto k6 na pasta que o usuário indicar.
 - Gerar dados sintéticos e carga em endereço local, com banco local.
 - Alterar somente uma cópia descartável do código.
+- Abrir a tela que usa a API, como um usuário, para registrar o tempo no navegador.
+
+## Tela em ambiente compartilhado
+
+O ambiente de teste do QA (por exemplo, RLS) pode ser aberto para tirar os prints, nunca para carga. As condições são:
+
+- quem autorizou está registrado na missão, e o prazo está válido;
+- poucas visitas, uma por vez e com intervalo;
+- somente leitura: a ferramenta bloqueia qualquer escrita que a missão não liste, como a do login;
+- usuário e dados de teste, com a senha em variável de ambiente e dados pessoais escondidos no print;
+- produção é recusada.
+
+O print de "depois" nesse ambiente só existe quando o dev publicar a mudança lá. Até então, o chamado diz que falta confirmar.
 
 ## O que não é permitido
 

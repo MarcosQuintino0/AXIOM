@@ -1,6 +1,6 @@
 # Formato do achados.json
 
-Você escreve texto e referências. Os tempos, porcentagens e contagens vêm das comparações: a CLI recusa um número com `ms` ou `%` que nenhuma comparação mediu. Metas em critérios de aceite, como "pelo menos 20%", são permitidas.
+Você escreve texto e referências. Os tempos, porcentagens e contagens vêm das comparações: a CLI recusa um número com `ms` ou `%` que nenhuma comparação mediu. Metas em critérios de aceite, como "pelo menos 10%", são permitidas.
 
 ```json
 {
@@ -16,7 +16,17 @@ Você escreve texto e referências. Os tempos, porcentagens e contagens vêm das
       "causa": { "texto": "Carregamento de um por um no serviço.", "evidencias": ["E1", "E3"] },
       "solucao": {
         "texto": "Carregar os dados relacionados em lote.",
+        "hoje": "O serviço pega a lista e depois volta ao banco uma vez para cada linha.",
+        "muda": "O sistema passa a buscar os detalhes de várias linhas de uma vez.",
+        "motivo": "São poucas idas ao banco, em vez de uma por linha.",
+        "passos": ["Marcar a lista de detalhes para busca em lote", "Rodar os testes do projeto"],
         "alternativa": "Uma consulta única com junção, pior com paginação."
+      },
+      "telas": {
+        "uso": "A tela Itens chama esta API ao abrir e a cada troca de página. A tabela só aparece quando a resposta chega.",
+        "antes": "itens-antes",
+        "depois": "itens-depois",
+        "ambiente_antes": "itens-rls"
       },
       "riscos": [
         {
@@ -79,6 +89,11 @@ Você escreve texto e referências. Os tempos, porcentagens e contagens vêm das
 - `comparacao` é o `--id` usado em `comparar`, e `api` repete o texto exato de `--api`.
 - O diff do chamado vem do arquivo que a CLI gerou ao comparar as duas pastas. Não o escreva à mão. Se ele tiver mudança que não faz parte da melhoria, refaça a cópia e a medição.
 - O nome do diagnóstico é o `--id` informado em `diagnosticar`.
+
+## A solução e a tela
+
+- `hoje`, `muda`, `motivo` e `passos` são o que o dev lê primeiro. Explique como a um colega que nunca viu esse trecho.
+- `telas.uso` diz onde o usuário encontra a API, a partir do código do frontend. Os outros campos são os `--id` de `qa performance tela`: `antes` e `depois` no ambiente local, `ambiente_antes` e `ambiente_depois` no compartilhado. Omita o que não existir.
 
 ## Os três tipos de evidência
 

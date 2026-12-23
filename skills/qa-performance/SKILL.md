@@ -16,8 +16,9 @@ Lentidão, capacidade, comparação de tempo entre versões ou proposta de melho
 ## Antes de começar
 
 1. **Pasta do k6.** Se o pedido não a informar, pergunte uma vez, antes de criar qualquer arquivo. Nunca presuma nem escolha por conta própria. Se ela ficar dentro do produto, avise e peça outra. Se o usuário confirmar mesmo assim, crie só arquivos k6 novos e registre `pasta_k6_dentro_do_produto`.
-2. **Missão.** Monte `missao.json` pelo [modelo](references/missao.md), fora das fontes. Ele explica as cópias, a restauração e o que o banco precisa ter. Sem autorização válida, não rode carga.
-3. **Pode subir o sistema?** Se o usuário pedir só leitura, ou se não der para subir backend e banco locais, siga o modo somente leitura.
+2. **Frontend e tela.** Peça também a pasta do frontend e um endereço onde a tela abre: local ou o ambiente de teste do QA (como RLS). Sem isso, siga em frente e diga no relatório que o impacto na tela não foi verificado.
+3. **Missão.** Monte `missao.json` pelo [modelo](references/missao.md), fora das fontes. Ele explica as cópias, a restauração e o que o banco precisa ter. Sem autorização válida, não rode carga.
+4. **Pode subir o sistema?** Se o usuário pedir só leitura, ou se não der para subir backend e banco locais, siga o modo somente leitura.
 
 ## Modo somente leitura
 
@@ -42,8 +43,9 @@ Todos os comandos usam `--missao missao.json`. Os números saem da CLI: não cal
 7. **`qa performance diagnosticar --versao original --requisicoes requisicoes.json --id NOME`.** Confirme a causa com contagem de consultas e plano SQL (formato em [requisições](references/requisicoes.md)). Sem evidência que ligue a lentidão à causa, não mude nada: registre como hipótese.
 8. **Experimentar.** Antes, leia o código inteiro do caminho, quem chama cada método alterado e o esquema do banco. Uma hipótese e uma mudança por vez, somente na cópia. Declare a cópia como outra versão na missão. Compile e rode os testes do projeto na cópia; teste que falha descarta a mudança ou vira risco confirmado. A CLI gera o diff entre as duas pastas.
 9. **`qa performance comparar --teste ARQUIVO --api "GET /x" --original original --alterada NOME --pares 5 --equivalencia requisicoes.json --id NOME_DA_COMPARACAO`.** Use o `--id` no achado. São 14 rodadas, cerca de 25 minutos com 60 segundos de medição: rode em segundo plano, sem outro trabalho pesado na máquina, e uma comparação por vez. Se for interrompida, confira se o backend que ela subiu encerrou e repita o mesmo comando, que aproveita as rodadas salvas. Mudou script, carga ou executável? Use outro `--id`. Meça também a escrita quando a mudança a afetar (índice, cache) e o controle quando ela for compartilhada.
-10. **`achados.json`** pelo [formato](references/achados.md).
-11. **`qa performance relatorio --achados achados.json`.** Se recusar, corrija o texto ou a evidência. Abra o painel e os chamados e confira se batem com o que você viu.
+10. **Prova pela tela**, se houver frontend. Procure no código dele quem chama a API e o que o usuário vê enquanto espera. Depois rode `qa performance tela --roteiro tela.json --ambiente NOME --id ID` ([roteiro](references/tela.md)), com `--versao original` e com `--versao NOME` no ambiente local. No ambiente compartilhado registre só o antes, sem carga. O depois vem quando o dev publicar. Olhe os prints: nenhum dado pessoal ou senha pode aparecer.
+11. **`achados.json`** pelo [formato](references/achados.md).
+12. **`qa performance relatorio --achados achados.json`.** Se recusar, corrija o texto ou a evidência. Abra o painel e os chamados e confira se batem com o que você viu.
 
 ## Antes de sugerir
 
@@ -60,7 +62,7 @@ Nunca remova nem enfraqueça trava de concorrência, criptografia, autenticaçã
 
 ## Riscos e chamado
 
-Nunca escreva "sem risco". Cada risco usa uma situação: `impacto-confirmado`, `possivel-impacto`, `nenhum-impacto-encontrado` (diga o que foi procurado ou testado) ou `nao-verificado` (com motivo). Só a comparação `comprovado` gera chamado: ganho na medida principal de pelo menos 20% ou do dobro do ruído do ambiente, o que for maior, a favor em todos os pares, respostas iguais e relevância prática. O [padrão](../../docs/performance/padrao-chamado.md) descreve o texto. O chamado fica local, com a avaliação do dev pendente.
+Nunca escreva "sem risco". Cada risco usa uma situação: `impacto-confirmado`, `possivel-impacto`, `nenhum-impacto-encontrado` (diga o que foi procurado ou testado) ou `nao-verificado` (com motivo). Só a comparação `comprovado` gera chamado: ganho na medida principal de pelo menos 10% ou do dobro do ruído do ambiente, o que for maior, a favor em todos os pares, respostas iguais e relevância prática. O [padrão](../../docs/performance/padrao-chamado.md) descreve o texto. O chamado fica local, com a avaliação do dev pendente.
 
 ## Encerrar
 

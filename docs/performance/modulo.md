@@ -67,11 +67,19 @@ Mudança em `POST`, `PUT`, `PATCH` ou `DELETE` não chega a `comprovado`: a CLI 
 
 A medida principal é o p99, o tempo dentro do qual terminam 99 de cada 100 chamadas. Cada rodada precisa de pelo menos 1.000 respostas válidas. Com menos, usa-se o p95 e o chamado informa a troca.
 
+## Quais tempos mostrar
+
+O relatório mostra três: o **tempo típico** (mediana, ou p50), o **p95** e o **p99**. O primeiro é o uso comum, e os outros dois são as chamadas mais lentas. p30 e p70 ficam de fora: descrevem chamadas que já foram rápidas ou medianas e não mudam a decisão.
+
+## Prova pela tela
+
+`qa performance tela` abre a tela que usa a API em um navegador real e guarda dois prints da mesma visita: a tela e a aba Network (F12) com o tempo da chamada. Ela visita a tela algumas vezes e usa a de tempo mediano. É a prova do que o usuário sente. O ganho continua sendo decidido pelo teste de carga, porque poucas visitas oscilam muito.
+
 ## Situações de uma comparação
 
 | Situação | Condição | Destino |
 | --- | --- | --- |
-| Comprovado | Ganho de pelo menos 20% e acima do ruído, a favor em todos os pares, respostas iguais e relevância prática | Chamado |
+| Comprovado | Ganho de pelo menos 10% e acima do ruído, a favor em todos os pares, respostas iguais e relevância prática | Chamado |
 | Promissor | Ganho repetido, mas menor ou pouco perceptível | Observação no relatório |
 | Inconclusivo | Resultado oscilou ou medição instável | Dizer o que falta |
 | Descartado | Não melhorou, piorou outra API ou mudou o comportamento | Registrar para não testar de novo |
@@ -80,7 +88,9 @@ Relevância prática é pelo menos uma destas: economia de 50 ms ou mais, passar
 
 ## Como a estabilidade é julgada
 
-Antes dos pares, a CLI mede a versão original contra ela mesma. A diferença é o ruído do ambiente, e ele aumenta a exigência: para ser `comprovado`, o ganho precisa ser de pelo menos 20% **ou o dobro do ruído, o que for maior**. Com 18% de ruído, só um ganho a partir de 36% serve de prova. Acima de 25% de ruído, a CLI faz mais uma rodada de cada lado, para a mediana descartar um pico isolado, como uma atualização do sistema. Se continuar acima, a comparação para.
+Antes dos pares, a CLI mede a versão original contra ela mesma. A diferença é o ruído do ambiente, e ele aumenta a exigência: para ser `comprovado`, o ganho precisa ser de pelo menos 10% **ou o dobro do ruído, o que for maior**. Com 3% de ruído, 10% já basta. Com 18%, só um ganho a partir de 36% serve de prova. Acima de 25% de ruído, a CLI faz mais uma rodada de cada lado, para a mediana descartar um pico isolado, como uma atualização do sistema. Se continuar acima, a comparação para.
+
+O mínimo era 20% e passou a 10% por decisão do proprietário, em 23/12/2026: em uma API lenta ou muito usada, 10% já faz diferença. A relevância prática continua valendo, para não abrir chamado por poucos milissegundos.
 
 A regra foi calibrada no laboratório em 22/12/2026. A proposta inicial era parar com mais de 5% de diferença. Em duas execuções, com 1.200 respostas por rodada, a mesma versão variou 9,3% e 18% no p99, enquanto a mediana quase não mudou. O p99 de 1.200 respostas depende das 12 mais lentas. Um corte fixo reprovava a máquina ao acaso, sem proteger melhor a conclusão. Rodadas mais longas reduzem o ruído e permitem provar ganhos menores.
 

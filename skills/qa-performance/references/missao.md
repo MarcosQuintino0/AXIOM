@@ -44,6 +44,7 @@ Comece só com `original`. Declare cada cópia alterada quando ela existir.
 - As outras versões são cópias iguais à original mais uma única mudança. Copie sem `.git`, `target`, `build` e `node_modules`; um `git clone` traz o remoto e a CLI recusa. Compile cada cópia antes de medir.
 - `comando` é uma lista de argumentos, sem shell. Use os mesmos limites de memória e CPU nas duas versões. Inicie o programa direto (`java -jar`), não por `mvn` ou `gradle`, que podem deixar o backend vivo.
 - `ambiente` declara a URL JDBC local de cada versão, na variável que o sistema usa. Sem ela a CLI não sabe em que banco a carga cairia e recusa.
+- `telas` é opcional e lista onde o frontend pode ser aberto ([prova pela tela](tela.md)). Inclua a pasta do frontend em `fontes`.
 - `limites.minutos` vale por rodada.
 - `limites.requisicoes_por_segundo` é um teto aplicado pelo k6 a todas as chamadas, inclusive ao login. Deixe a taxa planejada um pouco abaixo dele, senão pode haver requisição descartada.
 - `segredos_k6` tem somente nomes de variáveis de ambiente. Os valores são lidos do processo e nunca gravados.
