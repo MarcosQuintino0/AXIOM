@@ -159,6 +159,31 @@ async function loadScreen(context: Expected, slot: ScreenSlot, id: string): Prom
   return captura && rede ? { tela: screen, captura, rede } : null
 }
 
+/** Address called by a screen, without the origin: each version may answer on another port. */
+function calledPath(screen: Tela): string {
+  const address = screen.visitas[0]?.endereco ?? ''
+  const url = URL.parse(address)
+  return url ? `${url.pathname}${url.search}` : address
+}
+
+/** Before and after only compare when they are the same screen, call and place, in that order. */
+function checkPair(context: Expected, before: Screen | undefined, after: Screen | undefined): void {
+  if (!before || !after) return
+  const same =
+    before.tela.nome === after.tela.nome &&
+    before.tela.ambiente === after.tela.ambiente &&
+    calledPath(before.tela) === calledPath(after.tela)
+  const { achado, problems } = context
+  const pair = `as telas "${before.tela.id}" e "${after.tela.id}"`
+  if (!same)
+    problems.add(
+      achado.id,
+      `${pair} precisam ser a mesma tela, no mesmo ambiente e com a mesma chamada`,
+    )
+  if (!before.tela.local && !(Date.parse(before.tela.inicio) < Date.parse(after.tela.inicio)))
+    problems.add(achado.id, `${pair} estão fora de ordem: a de antes precisa ser mais antiga`)
+}
+
 /** Load and check every screen a finding cites. */
 export async function loadScreens(context: Expected): Promise<Screens> {
   const found: Screens = {}
@@ -168,5 +193,7 @@ export async function loadScreens(context: Expected): Promise<Screens> {
     const screen = await loadScreen(context, slot, id)
     if (screen) found[slot] = screen
   }
+  checkPair(context, found.antes, found.depois)
+  checkPair(context, found.ambiente_antes, found.ambiente_depois)
   return found
 }

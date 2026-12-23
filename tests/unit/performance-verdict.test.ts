@@ -52,7 +52,7 @@ test('relevance: 50 ms, fewer queries without growth, target or capacity', () =>
   assert.equal(situation(input(small, { consultas: stillGrows })), 'promissor')
   assert.equal(situation(input(small, { metaAlcancada: true })), 'comprovado')
   assert.equal(situation(input(small, { capacidadeGanhoPercentual: 25 })), 'comprovado')
-  assert.equal(situation(input(five(500, 430))), 'promissor')
+  assert.equal(situation(input(five(1000, 920))), 'promissor')
 })
 
 test('changed behaviour and worse timing discard the change', () => {
@@ -77,4 +77,15 @@ test('oscillation and dropped calls are inconclusive', () => {
   dropped[2]!.alterada = round(200, { descartadas: 4 })
   assert.match(judge(input(dropped)).motivos.join(), /descartadas/)
   assert.equal(situation(input([], { resumo: input().resumo })), 'inconclusivo')
+})
+
+test('a small gain must also appear in the typical time', () => {
+  const steady = five(1000, 850).map((pair) => ({
+    ...pair,
+    alterada: { ...pair.alterada, mediana_ms: pair.original.mediana_ms },
+  }))
+  const verdict = judge(input(steady))
+  assert.equal(verdict.situacao, 'inconclusivo')
+  assert.match(verdict.motivos[0]!, /só nas chamadas mais lentas/)
+  assert.equal(situation(input(five(1000, 850))), 'comprovado')
 })

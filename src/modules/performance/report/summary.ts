@@ -9,7 +9,7 @@ function plain(text: string): string {
     .replace(/\s+/g, ' ')
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
-    .replace(/[|[\]`*]/g, '\\$&')
+    .replace(/[\\|[\]`*]/g, '\\$&')
 }
 
 function row(finding: ReportFinding): string {

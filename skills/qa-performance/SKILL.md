@@ -11,7 +11,7 @@ Siga os [limites](../../docs/performance/escopo.md). Carga só em endereço loca
 
 ## Quando usar
 
-Lentidão, capacidade, comparação de tempo entre versões ou proposta de melhoria de performance em um backend. Defeito de resultado (valor errado, fluxo quebrado) é de [qa-investigar](../qa-investigar/SKILL.md). Falha de segurança é de [qa-seguranca](../qa-seguranca/SKILL.md). Ficam fora produção, ambiente remoto e teste de negação de serviço.
+Lentidão, capacidade, comparação de tempo entre versões ou proposta de melhoria de performance em um backend. Defeito de resultado (valor errado, fluxo quebrado) é de [qa-investigar](../qa-investigar/SKILL.md). Falha de segurança é de [qa-seguranca](../qa-seguranca/SKILL.md). Ficam fora produção, carga em ambiente remoto e teste de negação de serviço. No ambiente de teste do QA só a tela pode ser aberta.
 
 ## Antes de começar
 
@@ -62,7 +62,7 @@ Nunca remova nem enfraqueça trava de concorrência, criptografia, autenticaçã
 
 ## Riscos e chamado
 
-Nunca escreva "sem risco". Cada risco usa uma situação: `impacto-confirmado`, `possivel-impacto`, `nenhum-impacto-encontrado` (diga o que foi procurado ou testado) ou `nao-verificado` (com motivo). Só a comparação `comprovado` gera chamado: ganho na medida principal de pelo menos 10% ou do dobro do ruído do ambiente, o que for maior, a favor em todos os pares, respostas iguais e relevância prática. O [padrão](../../docs/performance/padrao-chamado.md) descreve o texto. O chamado fica local, com a avaliação do dev pendente.
+Nunca escreva "sem risco". Cada risco usa uma situação: `impacto-confirmado`, `possivel-impacto`, `nenhum-impacto-encontrado` (diga o que foi procurado ou testado) ou `nao-verificado` (com motivo). Só a comparação `comprovado` gera chamado: ganho na medida principal de pelo menos 10% ou do dobro do ruído do ambiente, o que for maior, a favor em todos os pares, no tempo típico também quando o ganho é menor que 20%, respostas iguais e relevância prática. O [padrão](../../docs/performance/padrao-chamado.md) descreve o texto. O chamado fica local, com a avaliação do dev pendente.
 
 ## Encerrar
 

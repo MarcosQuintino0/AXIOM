@@ -1,7 +1,16 @@
 import type { Comparacao, Par, Rodada, Situacao } from '../../contracts/performance.js'
-import { chooseMeasure, pairGain, STABILITY_LIMIT_PERCENT, summarizePairs } from './statistics.js'
+import {
+  chooseMeasure,
+  gainPercent,
+  median,
+  pairGain,
+  STABILITY_LIMIT_PERCENT,
+  summarizePairs,
+} from './statistics.js'
 
 export const MIN_GAIN_PERCENT = 10
+/** Below this the tail alone could move by luck, so the typical time must improve too. */
+export const CLEAR_GAIN_PERCENT = 20
 export const MIN_GAIN_MS = 50
 export const MIN_PAIRS = 5
 export const MIN_CHECKS_PERCENT = 99
@@ -113,6 +122,12 @@ function gains(input: VerdictInput) {
   return { lowest: Math.min(medians, paired), shown: `${format(medians)}%`, text }
 }
 
+/** Gain of the typical (median) time, which oscillates far less than p99. */
+function typicalGain(pares: readonly Par[]): number {
+  const middle = (arm: 'original' | 'alterada') => median(pares.map((pair) => pair[arm].mediana_ms))
+  return gainPercent(middle('original'), middle('alterada'))
+}
+
 /** Reasons why a repeated and relevant gain still does not prove the change. */
 function missingProof(input: VerdictInput, gain: ReturnType<typeof gains>): string | undefined {
   const { pares, equivalencia, metodo = 'GET' } = input
@@ -120,6 +135,9 @@ function missingProof(input: VerdictInput, gain: ReturnType<typeof gains>): stri
   const required = requiredGain(input.estabilidade)
   if (gain.lowest < required)
     return `ganho de ${gain.text}, mas a oscilação deste ambiente exige pelo menos ${format(required)}%`
+  const typical = typicalGain(pares)
+  if (gain.lowest < CLEAR_GAIN_PERCENT && typical < MIN_GAIN_PERCENT)
+    return `ganho de ${gain.text} só nas chamadas mais lentas: o tempo típico mudou ${format(typical)}%, e um ganho pequeno precisa aparecer também nele`
   if (metodo.toUpperCase() !== 'GET')
     return 'a API grava dados e o efeito da escrita no banco não foi comparado'
   if (!equivalencia || equivalencia.comparadas === 0)

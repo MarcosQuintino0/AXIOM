@@ -66,7 +66,7 @@ function comparisonTable(comparison: Comparacao): Block {
     ...calls,
     cells(errors),
   ]
-  return grid(['Medida', 'Antes', 'Depois', 'Melhora'], rows, [1, 2, 3])
+  return grid(['Medida', 'Antes', 'Depois', 'Diferença'], rows, [1, 2, 3])
 }
 
 function confidence(comparison: Comparacao): string {
@@ -103,7 +103,7 @@ export function resultSection(
   return [
     title(2, 'Resultado'),
     paragraph(
-      'Com a ajuda de agentes de IA, estudamos o código-fonte, testamos a mudança em uma cópia do sistema e deixamos a API ',
+      'Com a ajuda de agentes de IA, estudamos o código-fonte e testamos uma mudança na cópia do sistema. Neste teste, a API ficou ',
       bold(`${percent(Math.abs(gain))} mais ${gain < 0 ? 'lenta' : 'rápida'}`),
       `: de ${ms(before)} para ${ms(after)} (${measure}).`,
     ),

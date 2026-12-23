@@ -92,6 +92,8 @@ Antes dos pares, a CLI mede a versão original contra ela mesma. A diferença é
 
 O mínimo era 20% e passou a 10% por decisão do proprietário, em 23/12/2026: em uma API lenta ou muito usada, 10% já faz diferença. A relevância prática continua valendo, para não abrir chamado por poucos milissegundos.
 
+Entre 10% e 20% há mais um cuidado: o tempo típico também precisa melhorar pelo menos 10%. O p99 oscila bastante e um ganho pequeno só nele pode ser sorte; o tempo típico é bem mais estável.
+
 A regra foi calibrada no laboratório em 22/12/2026. A proposta inicial era parar com mais de 5% de diferença. Em duas execuções, com 1.200 respostas por rodada, a mesma versão variou 9,3% e 18% no p99, enquanto a mediana quase não mudou. O p99 de 1.200 respostas depende das 12 mais lentas. Um corte fixo reprovava a máquina ao acaso, sem proteger melhor a conclusão. Rodadas mais longas reduzem o ruído e permitem provar ganhos menores.
 
 A comparação pode ser retomada com o mesmo `--id`. Mudança em script, carga, comando ou arquivo executado exige outro `--id`.

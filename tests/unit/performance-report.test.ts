@@ -94,7 +94,7 @@ test('writes the ticket sections in the agreed order with the developer assessme
     'Provas',
     'Sobre o teste',
   ])
-  assert.match(html, /responde em até 500 ms em 99 de cada 100 chamadas \(p99\)/)
+  assert.match(html, /respondeu em até 500 ms em 99 de cada 100 chamadas \(p99\)/)
   assert.match(html, /Nenhuma tela foi registrada/)
   assert.equal(html.match(/>Pendente</g)?.length, 3)
 })

@@ -71,7 +71,10 @@ test('tells the whole story in the agreed order, without codes or a chart', asyn
   ])
   for (const text of [html, markdown]) {
     assert.doesNotMatch(text, /\[E\d+\]|<svg|ganho mínimo aceito|Execução registrada/)
-    assert.match(text, /Hoje ela responde em até 500 ms em 99 de cada 100 chamadas \(p99\)/)
+    assert.match(
+      text,
+      /Neste teste, feito em uma cópia do sistema, ela respondeu em até 500 ms em 99 de cada 100 chamadas \(p99\)/,
+    )
     assert.match(text, /o navegador esperou 610 ms por esta API \(mediana de 3 visitas\)/)
     assert.match(text, /o tempo desta API foi de 610 ms para 251 ms/)
     assert.match(text, /Falta confirmar no RLS depois que a mudança for publicada lá\./)
@@ -110,6 +113,9 @@ test('confirms in the shared environment when both moments were recorded', async
     version: null,
     environment: 'RLS',
     times: [410, 420, 400],
+  })
+  editScreen(loaded.dir, 'pedidos-rls-depois', (screen) => {
+    screen.inicio = '2026-01-20T13:00:00Z'
   })
   const { markdown, model } = await ticket(load)
   assert.match(markdown, /a tela esperava 905 ms antes e 410 ms depois da publicação/)
@@ -221,4 +227,26 @@ test('uses an installed browser when the one of Playwright is missing', async ()
     launchBrowser(() => Promise.reject(new Error('not installed'))),
     /Nenhum navegador abriu[^]*Edge: not installed/,
   )
+})
+
+test('refuses a before and after that are not the same screen, in order', async (t) => {
+  const { loaded, load } = mission(t, (file) => {
+    const screens = file.achados[0]?.telas
+    if (screens) screens.ambiente_depois = 'pedidos-rls-depois'
+  })
+  recordScreen(loaded.dir, {
+    id: 'pedidos-rls-depois',
+    local: false,
+    version: null,
+    environment: 'RLS',
+    times: [410, 420, 400],
+  })
+  editScreen(loaded.dir, 'pedidos-depois', (screen) => {
+    for (const visit of screen.visitas) visit.endereco += '?size=10'
+  })
+  await assert.rejects(load(), (error: Error) => {
+    assert.match(error.message, /"pedidos-antes" e "pedidos-depois" precisam ser a mesma tela/)
+    assert.match(error.message, /"pedidos-rls" e "pedidos-rls-depois" estão fora de ordem/)
+    return true
+  })
 })

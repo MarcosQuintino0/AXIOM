@@ -158,6 +158,8 @@ export function aboutSection(
     paragraph('O que não foi verificado:'),
     unchecked,
     paragraph(achado.condicoes),
+    ...(model.limites.length ? [bullets(model.limites.map((text) => [text]))] : []),
+    paragraph('O ganho vale para este ambiente de teste. Em produção ele pode ser diferente.'),
     note(facts(model, comparison).join(' · ')),
   ]
 }

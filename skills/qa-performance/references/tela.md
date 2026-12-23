@@ -51,7 +51,7 @@ qa performance tela --missao missao.json --roteiro tela.json --ambiente local --
 qa performance tela --missao missao.json --roteiro tela.json --ambiente RLS --id pedidos-rls
 ```
 
-No ambiente local, deixe o frontend no ar, apontando para `api.endereco`. A CLI sobe e encerra a versão da API. No compartilhado não use `--versao`: ela vale o que estiver publicado lá.
+No ambiente local, deixe o frontend no ar, apontando para `api.endereco`. A CLI restaura a massa, sobe e encerra a versão da API. Nunca rode durante uma comparação. No compartilhado não use `--versao`: ela vale o que estiver publicado lá.
 
 ## Limites
 

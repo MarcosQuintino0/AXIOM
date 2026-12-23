@@ -88,8 +88,10 @@ export function environmentResult(finding: ReportFinding): Block[] {
   const worse = before && after.tela.mediana_ms >= before.tela.mediana_ms
   const warning = worse ? ' O ganho não apareceu neste ambiente.' : ''
   return [
-    title(3, `Confirmação no ${name}`),
-    paragraph(`No ${name}, ${values} (mediana das visitas).${warning}`),
+    title(3, `O que a tela mostrou no ${name}`),
+    paragraph(
+      `No ${name}, ${values} (mediana das visitas). São poucas visitas, então trate como sinal, não como medição.${warning}`,
+    ),
     prints([picture(finding, 'ambiente_depois', after, 'rede')]),
   ]
 }

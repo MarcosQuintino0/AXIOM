@@ -30,7 +30,7 @@ function summarySection(finding: ReportFinding, comparison: Comparacao): Block[]
     paragraph(
       'Fizemos testes de performance na API ',
       code(finding.achado.api),
-      `. Hoje ela responde em até ${ms(before)} em ${share} de cada 100 chamadas (${measure}).`,
+      `. Neste teste, feito em uma cópia do sistema, ela respondeu em até ${ms(before)} em ${share} de cada 100 chamadas (${measure}).`,
     ),
     paragraph(finding.achado.explicacao),
     ...screenSummary(finding),

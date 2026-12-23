@@ -75,16 +75,10 @@ function collect(comparison: Comparacao, into: Measured): void {
   if (counts) collectChange(counts.before, counts.after, into)
 }
 
-/** Network times of the screens, and the gain between each before and after. */
+/** Network times of the screens. A gain never comes from them: a few visits prove no percentage. */
 function collectScreens(screens: Screens, into: Measured): void {
   for (const screen of Object.values(screens))
     into.ms.push(screen.tela.mediana_ms, ...screen.tela.visitas.map((visit) => visit.tempo_ms))
-  const pairs = [
-    [screens.antes, screens.depois],
-    [screens.ambiente_antes, screens.ambiente_depois],
-  ]
-  for (const [before, after] of pairs)
-    if (before && after) collectChange(before.tela.mediana_ms, after.tela.mediana_ms, into)
 }
 
 /** `tolerance` keeps coarse figures such as "1 s" from matching 600 ms by rounding. */
