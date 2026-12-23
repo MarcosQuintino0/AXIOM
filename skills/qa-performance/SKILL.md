@@ -15,8 +15,8 @@ Lentidão, capacidade, comparação de tempo entre versões ou proposta de melho
 
 ## Antes de começar
 
-1. **Pasta do k6.** Se o pedido não a informar, pergunte uma vez, antes de criar qualquer arquivo. Nunca presuma nem escolha por conta própria. Se ela ficar dentro do produto, avise e peça outra.
-2. **Missão.** Monte `missao.json` pelo [modelo](references/missao.md), fora das fontes. Sem autorização válida, não rode carga.
+1. **Pasta do k6.** Se o pedido não a informar, pergunte uma vez, antes de criar qualquer arquivo. Nunca presuma nem escolha por conta própria. Se ela ficar dentro do produto, avise e peça outra. Se o usuário confirmar mesmo assim, crie só arquivos k6 novos e registre `pasta_k6_dentro_do_produto`.
+2. **Missão.** Monte `missao.json` pelo [modelo](references/missao.md), fora das fontes. Ele explica as cópias, a restauração e o que o banco precisa ter. Sem autorização válida, não rode carga.
 3. **Pode subir o sistema?** Se não der para subir backend e banco locais, siga o modo somente leitura: código, relatórios e planos existentes geram hipóteses, sem número de ganho e sem chamado. Diga o que falta.
 
 ## Etapas
@@ -28,10 +28,10 @@ Todos os comandos usam `--missao missao.json`. Os números saem da CLI: não cal
 3. **Escolher de 6 a 10 APIs** por uso, negócio, crescimento com os dados, suspeita no código e novidade (um tipo de problema ainda não coberto). Inclua uma API que pareça saudável como controle. Veja os [cenários](../../docs/performance/cenarios.md). Apresente a lista e aguarde o acordo, salvo se o pedido já definiu as APIs.
 4. **Massa e restauração.** Crie dados sintéticos, desiguais entre clientes e em volume suficiente para o problema aparecer. Defina `restaurar` e confira que volta ao mesmo estado.
 5. **Scripts k6** na pasta indicada, no [padrão](../../docs/performance/padrao-k6.md) em português. Toda resposta tem o conteúdo conferido; carga em requisições por segundo; cenários `aquecimento` e `medicao`; `handleSummary` gravando o resumo que a CLI lê.
-6. **`qa performance medir --teste ARQUIVO --versao original`.** Rodada com erro, conferência falhando ou requisição descartada não serve: corrija o teste ou a carga. Poucas respostas válidas pedem mais duração. Os limites da missão valem para todas as rodadas.
-7. **`qa performance diagnosticar --versao original --requisicoes requisicoes.json`.** Confirme a causa com contagem de consultas e plano SQL (formato em [requisições](references/requisicoes.md)). Sem evidência que ligue a lentidão à causa, não mude nada: registre como hipótese.
-8. **Experimentar.** Antes, leia o código inteiro do caminho, quem chama cada método alterado e o esquema do banco. Uma hipótese e uma mudança por vez, somente na cópia. Declare a cópia como outra versão na missão. Compile e rode os testes do projeto na cópia; teste que falha descarta a mudança ou vira risco confirmado. Guarde o diff.
-9. **`qa performance comparar --teste ARQUIVO --api "GET /x" --original original --alterada NOME --pares 5 --equivalencia requisicoes.json --id NOME_DA_COMPARACAO`.** Use o `--id` no achado. A CLI testa a estabilidade do original contra ele mesmo. Ambiente instável: resolva a máquina antes de concluir. Meça também a escrita quando a mudança a afetar (índice, cache) e o controle quando ela for compartilhada.
+6. **`qa performance medir --teste ARQUIVO --versao original`.** `ARQUIVO` é relativo à `pasta_k6`. Rodada com erro, conferência falhando ou requisição descartada não serve: corrija o teste ou a carga. Poucas respostas válidas pedem mais duração. Os limites da missão valem para todas as rodadas.
+7. **`qa performance diagnosticar --versao original --requisicoes requisicoes.json --id NOME`.** Confirme a causa com contagem de consultas e plano SQL (formato em [requisições](references/requisicoes.md)). Sem evidência que ligue a lentidão à causa, não mude nada: registre como hipótese.
+8. **Experimentar.** Antes, leia o código inteiro do caminho, quem chama cada método alterado e o esquema do banco. Uma hipótese e uma mudança por vez, somente na cópia. Declare a cópia como outra versão na missão. Compile e rode os testes do projeto na cópia; teste que falha descarta a mudança ou vira risco confirmado. A CLI gera o diff entre as duas pastas.
+9. **`qa performance comparar --teste ARQUIVO --api "GET /x" --original original --alterada NOME --pares 5 --equivalencia requisicoes.json --id NOME_DA_COMPARACAO`.** Use o `--id` no achado. São 14 rodadas, cerca de 25 minutos com 60 segundos de medição: rode em segundo plano, sem outro trabalho pesado na máquina, e uma comparação por vez. Se for interrompida, confira se o backend que ela subiu encerrou e repita o mesmo comando, que aproveita as rodadas salvas. Mudou script, carga ou executável? Use outro `--id`. Meça também a escrita quando a mudança a afetar (índice, cache) e o controle quando ela for compartilhada.
 10. **`achados.json`** pelo [formato](references/achados.md).
 11. **`qa performance relatorio --achados achados.json`.** Se recusar, corrija o texto ou a evidência. Abra o painel e os chamados e confira se batem com o que você viu.
 
@@ -50,7 +50,7 @@ Nunca remova nem enfraqueça trava de concorrência, criptografia, autenticaçã
 
 ## Riscos e chamado
 
-Nunca escreva "sem risco". Cada risco usa uma situação: `impacto-confirmado`, `possivel-impacto`, `nenhum-impacto-encontrado` (diga o que foi procurado ou testado) ou `nao-verificado` (com motivo). Só a comparação `comprovado` gera chamado: ganho de pelo menos 20% na medida principal, a favor em todos os pares, respostas iguais e relevância prática. O [padrão](../../docs/performance/padrao-chamado.md) descreve o texto. O chamado fica local, com a avaliação do dev pendente.
+Nunca escreva "sem risco". Cada risco usa uma situação: `impacto-confirmado`, `possivel-impacto`, `nenhum-impacto-encontrado` (diga o que foi procurado ou testado) ou `nao-verificado` (com motivo). Só a comparação `comprovado` gera chamado: ganho na medida principal de pelo menos 20% ou do dobro do ruído do ambiente, o que for maior, a favor em todos os pares, respostas iguais e relevância prática. O [padrão](../../docs/performance/padrao-chamado.md) descreve o texto. O chamado fica local, com a avaliação do dev pendente.
 
 ## Encerrar
 

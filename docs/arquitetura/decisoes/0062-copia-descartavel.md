@@ -16,7 +16,7 @@ Alternativas descartadas:
 
 O proprietário aprovou uma exceção estreita, válida somente para missões de performance:
 
-- o original continua somente leitura, sem nenhuma exceção;
+- nenhum arquivo existente do original é alterado. Se o usuário indicar uma pasta k6 dentro do produto, a ferramenta avisa e só cria arquivos k6 novos depois de confirmação explícita;
 - a mudança acontece em uma cópia descartável, fora do repositório do produto e sem remoto Git;
 - a cópia nunca recebe commit de entrega, push ou publicação;
 - a sugestão sai como diff no relatório, e o dev decide se aplica;

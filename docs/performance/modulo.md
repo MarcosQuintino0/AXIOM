@@ -11,7 +11,7 @@ Leia também os [limites](escopo.md), o [padrão do código k6](padrao-k6.md), o
 | "Analise a performance deste sistema" | Fluxo completo com as APIs mais representativas |
 | "Teste a API de pedidos" | Fluxo completo em uma API |
 | "Leia estes relatórios e o código" | Somente leitura. As melhorias saem como hipóteses |
-| "Quantos usuários este endpoint aguenta aqui?" | Teste de capacidade, sem mudar código |
+| "Quantos usuários este endpoint aguenta aqui?" | Repete `medir` com cargas crescentes dentro do limite, sem mudar código |
 | "Ficou mais lento que a versão anterior?" | Compara duas versões |
 | "Vale a pena criar este índice?" | Vai direto ao antes e depois e mede também a escrita |
 
@@ -47,6 +47,7 @@ Tudo fica em `.qa/performance/<produto>/`, fora do Git. Na pasta k6 que você in
 | `rodadas/<id>/resumo.json`, `k6.log` | Métricas e log de uma rodada |
 | `diagnosticos/<id>.json` | Consultas e planos |
 | `comparacoes/<id>.json` | Pares, estabilidade, equivalência e veredito |
+| `comparacoes/<id>.diff` | Diferença entre as duas versões medidas, gerada pela CLI |
 | `achados.json` | Texto e referências escritos pelo agente |
 | `resultado.json`, `resumo.md`, `painel.html` | A mesma fonte de dados para IA e pessoas |
 | `chamados/<id>.html`, `.pdf` | Um chamado por melhoria comprovada |
@@ -58,6 +59,11 @@ Tudo fica em `.qa/performance/<produto>/`, fora do Git. Na pasta k6 que você in
 3. As versões alternam em pelo menos cinco pares, invertendo a ordem.
 4. Massa, carga e limites de recursos são iguais, com uma versão ligada por vez.
 5. As respostas são comparadas: registros, ordem, valores e erros.
+6. A CLI gera o diff entre as duas pastas medidas. O relatório confere os arquivos das rodadas e refaz o veredito antes de criar um chamado.
+
+O ganho exibido é a diferença entre a mediana das rodadas do original e a da alterada, para o leitor poder refazer a conta. A mediana dos ganhos por par também precisa atingir o mínimo.
+
+Mudança em `POST`, `PUT`, `PATCH` ou `DELETE` não chega a `comprovado`: a CLI não compara o efeito da escrita no banco. O resultado sai como observação, com essa pendência.
 
 A medida principal é o p99, o tempo dentro do qual terminam 99 de cada 100 chamadas. Cada rodada precisa de pelo menos 1.000 respostas válidas. Com menos, usa-se o p95 e o chamado informa a troca.
 
@@ -65,12 +71,12 @@ A medida principal é o p99, o tempo dentro do qual terminam 99 de cada 100 cham
 
 | Situação | Condição | Destino |
 | --- | --- | --- |
-| Comprovado | Ganho mediano de pelo menos 20%, a favor em todos os pares, respostas iguais e relevância prática | Chamado |
+| Comprovado | Ganho de pelo menos 20% e acima do ruído, a favor em todos os pares, respostas iguais e relevância prática | Chamado |
 | Promissor | Ganho repetido, mas menor ou pouco perceptível | Observação no relatório |
 | Inconclusivo | Resultado oscilou ou medição instável | Dizer o que falta |
 | Descartado | Não melhorou, piorou outra API ou mudou o comportamento | Registrar para não testar de novo |
 
-Relevância prática é pelo menos uma destas: economia de 50 ms ou mais, passar a cumprir uma meta que falhava, suportar 20% mais requisições dentro da meta, ou impedir que o tempo ou as consultas cresçam junto com os dados. Um banco local responde quase sem atraso de rede, então a contagem de consultas aparece ao lado do tempo.
+Relevância prática é pelo menos uma destas: economia de 50 ms ou mais, passar a cumprir uma meta que falhava, ou impedir que as consultas cresçam junto com os dados. Um banco local responde quase sem atraso de rede, então a contagem de consultas aparece ao lado do tempo.
 
 ## Como a estabilidade é julgada
 

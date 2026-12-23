@@ -16,7 +16,6 @@ Você escreve texto e referências. Os tempos, porcentagens e contagens vêm das
       "causa": { "texto": "Carregamento de um por um no serviço.", "evidencias": ["E1", "E3"] },
       "solucao": {
         "texto": "Carregar os dados relacionados em lote.",
-        "diff": "--- a/ItemService.java\n+++ b/ItemService.java\n@@ ... @@",
         "alternativa": "Uma consulta única com junção, pior com paginação."
       },
       "riscos": [
@@ -54,7 +53,7 @@ Você escreve texto e referências. Os tempos, porcentagens e contagens vêm das
           "id": "E3",
           "tipo": "arquivo",
           "mostra": "Consultas por requisição antes da mudança",
-          "arquivo": "diagnosticos/original.json"
+          "arquivo": "diagnosticos/itens-original.json"
         }
       ],
       "condicoes": "Backend e banco locais, com massa sintética.",
@@ -74,6 +73,12 @@ Você escreve texto e referências. Os tempos, porcentagens e contagens vêm das
   "limites": ["Uma máquina só, sem serviços externos"]
 }
 ```
+
+## Ligação com a comparação
+
+- `comparacao` é o `--id` usado em `comparar`, e `api` repete o texto exato de `--api`.
+- O diff do chamado vem do arquivo que a CLI gerou ao comparar as duas pastas. Não o escreva à mão. Se ele tiver mudança que não faz parte da melhoria, refaça a cópia e a medição.
+- O nome do diagnóstico é o `--id` informado em `diagnosticar`.
 
 ## Os três tipos de evidência
 

@@ -52,5 +52,5 @@ A exceção não vale para outras missões nem amplia nenhuma outra permissão.
 
 ## Permissões do QA Intelligence
 
-- Durante o trabalho de QA, trate o frontend e o backend sob investigação como somente leitura. Nunca altere seus arquivos, nem temporariamente. Isso inclui correções, testes, dependências, configurações e alterações indiretas por ferramentas ou agentes. Registre sugestões no relatório e use uma área de QA separada. A única exceção é a mudança na [cópia descartável de uma missão de performance](#análise-de-performance), que vale para a cópia e nunca para o original.
+- Durante o trabalho de QA, trate o frontend e o backend sob investigação como somente leitura. Nunca altere seus arquivos, nem temporariamente. Isso inclui correções, testes, dependências, configurações e alterações indiretas por ferramentas ou agentes. Registre sugestões no relatório e use uma área de QA separada. As únicas exceções são as da [análise de performance](#análise-de-performance): a mudança em uma cópia descartável e, depois de aviso e confirmação explícita, arquivos k6 novos na pasta indicada. Nenhum arquivo existente do produto é alterado.
 - Investigar não autoriza versionar ou publicar. Nos demais repositórios cada commit ou push exige autorização explícita do usuário para a operação, o repositório e a branch. Autorizar commit não autoriza push.
