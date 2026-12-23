@@ -1,0 +1,157 @@
+# Formato do achados.json
+
+Você escreve texto e referências. Os tempos, porcentagens e contagens vêm das comparações: a CLI recusa um número com `ms` ou `%` que nenhuma comparação mediu. Metas em critérios de aceite, como "pelo menos 10%", são permitidas.
+
+```json
+{
+  "formato": "performance-achados-v1",
+  "achados": [
+    {
+      "id": "PERF-001",
+      "titulo": "Listagem consulta o banco uma vez para cada item",
+      "api": "GET /itens",
+      "nome": "Lista de itens",
+      "prioridade": "alta",
+      "comparacao": "listar-itens",
+      "explicacao": "A lista volta ao banco para cada linha. Quanto maior a página, mais demora.",
+      "causa": { "texto": "Carregamento de um por um no serviço.", "evidencias": ["E1", "E3"] },
+      "solucao": {
+        "texto": "Carregar os dados relacionados em lote.",
+        "hoje": "O serviço pega a lista e depois volta ao banco uma vez para cada linha.",
+        "muda": "O sistema passa a buscar os detalhes de várias linhas de uma vez.",
+        "motivo": "São poucas idas ao banco, em vez de uma por linha.",
+        "passos": ["Marcar a lista de detalhes para busca em lote", "Rodar os testes do projeto"],
+        "alternativa": "Uma consulta única com junção, pior com paginação."
+      },
+      "telas": {
+        "uso": "A tela Itens chama esta API ao abrir e a cada troca de página. A tabela só aparece quando a resposta chega.",
+        "antes": "itens-antes",
+        "depois": "itens-depois",
+        "ambiente_antes": "itens-rls"
+      },
+      "riscos": [
+        {
+          "alvo": "Outras chamadas do mesmo método",
+          "descricao": "Outro chamador mudaria de comportamento.",
+          "situacao": "nenhum-impacto-encontrado",
+          "evidencias": ["E2"]
+        },
+        {
+          "alvo": "Tela da lista",
+          "descricao": "A ordem exibida poderia mudar.",
+          "situacao": "nao-verificado",
+          "evidencias": [],
+          "motivo": "O código da tela não foi fornecido. O time de frontend pode conferir."
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "tipo": "codigo",
+          "mostra": "Consulta dentro do laço",
+          "arquivo": "src/main/java/loja/ItemService.java",
+          "linha": 42,
+          "trecho": "repository.findDetails(item.getId())"
+        },
+        {
+          "id": "E2",
+          "tipo": "busca",
+          "mostra": "Único chamador do método",
+          "texto": "itemService.list(",
+          "ocorrencias": ["src/main/java/loja/ItemController.java:17"]
+        },
+        {
+          "id": "E3",
+          "tipo": "arquivo",
+          "mostra": "Consultas por requisição antes da mudança",
+          "arquivo": "diagnosticos/itens-original.json"
+        }
+      ],
+      "condicoes": "Backend e banco locais, com massa sintética.",
+      "nao_verificado": ["Banco em outro servidor"],
+      "reproduzir": ["Restaurar a massa", "Rodar o teste de listagem nas duas versões"],
+      "criterios_de_aceite": ["O número de consultas não cresce com a página", "Os testes existentes passam"],
+      "desfazer": "Remover a alteração do mapeamento. Não há mudança no banco."
+    },
+    {
+      "id": "PERF-002",
+      "titulo": "Resumo de vendas soma os valores fora do banco",
+      "api": "GET /vendas/resumo",
+      "nome": "Resumo de vendas",
+      "prioridade": "media",
+      "comparacao": "resumo-vendas",
+      "explicacao": "O resumo carrega cada venda para depois somar.",
+      "causa": { "texto": "A soma é feita no serviço.", "evidencias": ["E1"] },
+      "solucao": {
+        "texto": "Somar no banco.",
+        "alternativa": "Paginar a leitura, que continua trazendo todas as vendas."
+      },
+      "riscos": [
+        {
+          "alvo": "Arredondamento da soma",
+          "descricao": "O banco poderia arredondar em outro ponto.",
+          "situacao": "nao-verificado",
+          "evidencias": [],
+          "motivo": "Não há teste com valores fracionados."
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "tipo": "codigo",
+          "mostra": "Soma feita em memória",
+          "arquivo": "src/main/java/loja/VendaService.java",
+          "linha": 18,
+          "trecho": "vendas.stream()"
+        }
+      ],
+      "condicoes": "Backend e banco locais, com massa sintética.",
+      "nao_verificado": ["Banco em outro servidor"],
+      "reproduzir": ["Restaurar a massa", "Rodar o teste do resumo nas duas versões"],
+      "criterios_de_aceite": ["A soma é igual à de antes", "Os testes existentes passam"],
+      "desfazer": "Voltar a soma para o serviço. Não há mudança no banco."
+    }
+  ],
+  "sem_recomendacao": [
+    {
+      "api": "POST /login",
+      "nome": "Login",
+      "motivo": "O tempo vem da proteção da senha, que não deve ser enfraquecida.",
+      "evidencias": ["src/main/java/loja/AuthService.java:30", "rodadas/base-entrar/rodada.json"]
+    }
+  ],
+  "conjunto": "mudancas-juntas",
+  "limites": ["Uma máquina só, sem serviços externos"]
+}
+```
+
+## Ligação com a comparação
+
+- `comparacao` é o `--id` usado em `comparar`, e `api` repete o texto exato de `--api`.
+- O diff do chamado vem do arquivo que a CLI gerou ao comparar as duas pastas. Não o escreva à mão. Se ele tiver mudança que não faz parte da melhoria, refaça a cópia e a medição.
+- O nome do diagnóstico é o `--id` informado em `diagnosticar`.
+
+## O que o painel usa
+
+- `nome`, em `achados` e em `sem_recomendacao`: o nome que uma pessoa reconhece, como "Relatório de comissões". Preencha sempre; sem ele o painel mostra o texto da API.
+- `conjunto`, no topo: o `--id` da comparação em que a cópia com **todas** as mudanças comprovadas juntas foi medida contra o original. É o "Sistema inteiro" do painel e só existe com **duas ou mais mudanças comprovadas**: com uma só, omita (o bloco some); com duas ou mais e sem ele, o painel diz que o conjunto não foi medido. Só aparece como ganho quando o veredito é comprovado.
+- O relatório recusa o `conjunto` quando:
+  - é a mesma comparação de um achado: meça todas as mudanças juntas em outra comparação;
+  - parte de uma versão original diferente da dos achados: compare com a mesma;
+  - há menos de duas mudanças comprovadas: tire o `conjunto`;
+  - a comparação dele, ou a de um achado comprovado, está sem `.diff` gravado: não há como conferir, então rode o `comparar` dela de novo ou tire o `conjunto`;
+  - o `.diff` dele não altera algum arquivo das mudanças comprovadas, ou não traz as linhas de cada uma quando duas mexem no mesmo arquivo: a cópia medida não tem todas elas, então meça de novo. Limite: a conferência é linha a linha (incluídas e removidas). Se duas mudanças mexem na mesma linha e foram unidas à mão, a linha unida não é igual a nenhuma delas e o relatório recusa; a saída é tirar o `conjunto`.
+- Tempo atual das APIs mantidas: cite em `sem_recomendacao[].evidencias` uma rodada do código original (`rodadas/<id>/rodada.json`) ou uma comparação da mesma API (`comparacoes/<id>.json`). O painel mostra o p95 como "tempo da rodada citada na análise"; sem citação, "não medido". O relatório recusa números que não batem com o resumo do k6 e erros acima de `erro_maximo_percentual`. Medição de versão alterada (inclusive comparação empilhada sobre outra mudança) ou de outra API (método e caminho, sem query nem texto entre parênteses) não serve como tempo atual: pode acompanhar uma medição válida, mas sozinha é recusada. Uma rodada avulsa do `medir` não guarda a API: confira você que ela é a da API mantida.
+
+## A solução e a tela
+
+- `hoje`, `muda`, `motivo` e `passos` são o que o dev lê primeiro. Explique como a um colega que nunca viu esse trecho.
+- `telas.uso` diz onde o usuário encontra a API, a partir do código do frontend. Os outros campos são os `--id` de `qa performance tela`: `antes` e `depois` no ambiente local, `ambiente_antes` e `ambiente_depois` no compartilhado. Omita o que não existir.
+
+## Os três tipos de evidência
+
+- `codigo`: `arquivo` é relativo a uma das fontes e `trecho` precisa estar na `linha` indicada.
+- `busca`: `texto` é procurado literalmente nas fontes, e `ocorrencias` lista **todos** os resultados como `arquivo:linha`. A CLI repete a busca e recusa diferença.
+- `arquivo`: caminho relativo à pasta de evidências da missão (`.qa/performance/<produto>/`), como um diagnóstico, um plano ou um log.
+
+Todo risco verificado cita evidência. `nao-verificado` exige `motivo`. Um achado sem `comparacao` fica como hipótese e não vira chamado. `sem_recomendacao` aceita o ID de uma evidência, um arquivo da pasta de evidências ou `fonte:linha`.

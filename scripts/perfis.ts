@@ -36,6 +36,7 @@ export const ENGINEERING_SKILLS = [
 
 /** Restricted skills: never shipped in a generated package. */
 export const RESTRICTED_SKILLS = [
+  'qa-performance',
   'qa-seguranca',
   'qa-seguranca-codigo',
   'qa-seguranca-relatorio',
