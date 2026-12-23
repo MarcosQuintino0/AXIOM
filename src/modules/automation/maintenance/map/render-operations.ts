@@ -1,6 +1,7 @@
 import { chip, endpoint, esc, facts, fold, list, section } from './html.js'
 import { label, symbol } from './labels.js'
 import type { ApiMap, CellStatus, FamilyCell, OperationNode } from './model.js'
+import { caseLinkText, classificationBlock, riskTag } from './render-gaps.js'
 import { renderOperationRules } from './render-rule.js'
 import { nameOf, requirementsOf, ruleAnchors, tally } from './render-scope.js'
 
@@ -77,7 +78,8 @@ function origin(node: OperationNode) {
   return facts([
     ['Identificadores', esc(node.ids.join(', ') || 'não informados')],
     ['No inventário', node.inInventory ? 'sim' : 'não'],
-    ['Risco', esc(node.risk ? label('risk', node.risk) : 'não avaliado')],
+    ['Risco declarado', esc(node.risk ? label('risk', node.risk) : 'não avaliado')],
+    ['Casos', esc(caseLinkText(node))],
     ['Fontes', list(sources, 'Nenhuma fonte do inventário.')],
     ['Clientes da suíte', esc(node.clients.join(', ') || 'não informados')],
     ['Grafias parecidas', esc(node.possibleAliases.join(', ') || 'nenhuma')],
@@ -108,13 +110,13 @@ function operation(node: OperationNode, { names, anchors }: Shared) {
       '<p class="empty">Sem regra ligada: nada aqui está protegido por uma regra.</p>') +
     '<h4>O que falta e contexto</h4>' +
     gaps(node) +
+    classificationBlock(node) +
     families(node, names) +
     official(node) +
     fold('Origem da operação', origin(node)) +
     '</div>'
-  const risk = node.risk === 'high' ? ' <span class="tag">risco alto</span>' : ''
   const summary =
-    `${endpoint(nameOf(node))}${risk} <span class="tally">` +
+    `${endpoint(nameOf(node))}${riskTag(node)} <span class="tally">` +
     (tally(requirements) || '<span class="muted">sem requisito</span>') +
     '</span>'
   return fold(summary, body, ['operation', ...flags(node)].join(' '))
@@ -186,7 +188,7 @@ function matrixRow(map: ApiMap, node: OperationNode) {
       name,
     ),
   )
-  return `<tr><th scope="row"><a href="#${node.anchor}">${endpoint(nameOf(node))}</a></th>${cells.join('')}</tr>`
+  return `<tr><th scope="row"><a href="#${node.anchor}">${endpoint(nameOf(node))}</a>${riskTag(node)}</th>${cells.join('')}</tr>`
 }
 
 /** Operation by family, scrolling inside its own focusable region. */

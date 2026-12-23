@@ -1,11 +1,17 @@
 import { requireThat as check } from '../../../core/shared/assertions.js'
 import { subjectKey } from '../diagnostics/identity.js'
 import { placeKey } from './compare/pairing.js'
+import { expectationKey } from './expectation.js'
 import type { Requirement } from './model.js'
 
+/** Where a comparison is read, whatever it expects. */
+function comparisonKey({ case: caseId, criterion, subject }: Requirement) {
+  return JSON.stringify([caseId, criterion, subjectKey(subject)])
+}
+
 /** Everything a reading is matched by, except the entity. The expected value keeps its type. */
-function readingKey({ case: caseId, criterion, subject, expected }: Requirement) {
-  return JSON.stringify([caseId, criterion, subjectKey(subject), expected])
+function readingKey(item: Requirement) {
+  return JSON.stringify([comparisonKey(item), expectationKey(item)])
 }
 
 function checkPair(distinct: boolean, first: Requirement, second: Requirement) {
@@ -35,19 +41,26 @@ function refuseDistinctPlaces(group: Requirement[]) {
 }
 
 /**
+ * The identity bound in an attempt may equal any literal, so a literal and a dynamic requirement
+ * of one comparison stay apart only when they declare different entities.
+ */
+function refuseLiteralBesideDynamic(group: Requirement[]) {
+  const literals = group.filter(({ expectedFrom }) => !expectedFrom)
+  for (const dynamic of group.filter(({ expectedFrom }) => expectedFrom)) {
+    const rival = literals.find(({ entity }) => entity === undefined || entity === dynamic.entity)
+    if (rival) checkPair(true, dynamic, rival)
+  }
+}
+
+/**
  * Refuse requirements that one single reading would satisfy for distinct proofs: nothing in the
  * evidence says which of them it belongs to, however many readings there are.
  */
 export function refuseAmbiguousReadings(requirements: Requirement[]) {
-  const groups = new Map<string, Requirement[]>()
-  for (const item of requirements) {
-    const key = readingKey(item)
-    const group = groups.get(key)
-    if (group) group.push(item)
-    else groups.set(key, [item])
-  }
-  for (const group of groups.values()) {
+  for (const group of Map.groupBy(requirements, readingKey).values()) {
     refuseMixedScopes(group)
     refuseDistinctPlaces(group)
   }
+  for (const group of Map.groupBy(requirements, comparisonKey).values())
+    refuseLiteralBesideDynamic(group)
 }

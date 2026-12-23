@@ -2,6 +2,7 @@ import type { ProofState } from '../model.js'
 import { chip, esc, facts, fold, plural } from './html.js'
 import { label } from './labels.js'
 import type { ApiMap } from './model.js'
+import { renderGaps } from './render-gaps.js'
 import { renderNow } from './render-now.js'
 import { renderMatrix, renderOperations } from './render-operations.js'
 import { renderReports } from './render-reports.js'
@@ -10,6 +11,7 @@ import { style } from './style.js'
 
 const NAVIGATION = [
   ['agora', 'O que fazer'],
+  ['lacunas', 'Lacunas'],
   ['operacoes', 'Operações'],
   ['matriz', 'Matriz'],
   ['regras', 'Regras em geral'],
@@ -18,6 +20,7 @@ const NAVIGATION = [
   ['comparacao', 'Comparação'],
   ['historico', 'Histórico'],
   ['eficacia', 'Eficácia'],
+  ['rodadas', 'Rodadas'],
   ['achados', 'Achados'],
   ['limites', 'Limites'],
 ]
@@ -140,7 +143,7 @@ export function renderApiMap(map: ApiMap): string {
     `<aside class="side"><p class="brand">QA Intelligence <span class="muted">${summary}</span></p>` +
     `<nav aria-label="Seções"><ul>${links}</ul></nav></aside>` +
     `<div class="page">${hero(map)}<main id="conteudo">${indicators(map)}${glossary()}` +
-    `${renderNow(map)}${renderOperations(map)}${renderMatrix(map)}${renderRules(map)}` +
+    `${renderNow(map)}${renderGaps(map)}${renderOperations(map)}${renderMatrix(map)}${renderRules(map)}` +
     `${renderReports(map)}</main></div></div></body></html>\n`
   )
 }

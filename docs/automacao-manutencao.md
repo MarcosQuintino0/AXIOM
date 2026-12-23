@@ -1,14 +1,22 @@
 # Mapa e manutenção da automação de API
 
-Quatro comandos respondem a perguntas diferentes sobre a mesma suíte. Todos leem
-o mesmo pedido, funcionam sem rede e não executam o produto nem a suíte.
+Estes comandos respondem a perguntas diferentes sobre a mesma suíte. Todos leem
+arquivos locais, funcionam sem rede e não executam o produto nem a suíte.
 
 | Pergunta | Comando | Detalhes |
 | --- | --- | --- |
 | Cada requisito foi provado? A refatoração perdeu prova? | `qa automation maintenance proofs PEDIDO.json` | [Provas](automacao-provas.md) |
+| Quais comparações rodaram e quais não têm requisito? | `qa automation maintenance comparisons PEDIDO.json` | [Comparações](automacao-comparacoes.md) |
 | O que uma mudança alcança e em que ordem corrigir? | `qa automation maintenance impact PEDIDO.json` | [Impacto](automacao-impacto.md) |
+| O que preciso ler para resolver um item da fila? | `qa automation maintenance tasks PEDIDO.json [ID_DO_ITEM]` | [Fichas](automacao-fichas.md) |
+| Quais casos podem estar repetidos? | `qa automation maintenance redundancies PEDIDO.json` | [Fichas](automacao-fichas.md) |
 | A prova detecta um defeito? As transições ocorreram? | `qa automation maintenance efficacy PEDIDO.json` | [Eficácia](automacao-eficacia.md) |
+| Que risco os sinais de cada operação sugerem? | `qa automation maintenance risks PEDIDO.json [alias=pasta]` | [Mapa](automacao-mapa-api.md) |
 | Qual é a situação de cada operação? | `qa automation maintenance map PEDIDO.json [alias=pasta]` | [Mapa](automacao-mapa-api.md) |
+| Qual perfil poupa tempo e preserva as validações? | `qa automation maintenance benchmark MEDICOES.json` | [Desempenho](automacao-benchmark.md) |
+| Como propor evidências ao acervo e receber sugestões? | `qa automation maintenance exchange TROCA.json` | [Intercâmbio](automacao-intercambio.md) |
+
+Os dois últimos comandos têm pedidos próprios. Os demais usam o pedido de manutenção.
 
 O tamanho de specs e apoios é conferido à parte, com
 [`qa automation standards size`](automacao-tamanho.md).
@@ -77,6 +85,18 @@ aparecem no mapa.
 Um campo desconhecido, uma chave repetida ou uma captura citada e não declarada
 interrompe o comando.
 
+## Proteger um esperado crítico
+
+Marque o requisito com `"critical": true`. A partir daí, qualquer troca,
+enfraquecimento ou retirada em relação à `baseline` bloqueia o relatório, mesmo
+com a execução verde. Para liberar uma troca, o revisor escreve o novo esperado
+na aprovação, com base na regra. Veja o formato em
+[Provas](automacao-provas.md).
+
+Para um ID criado durante o teste, use `"expectedFrom": "entity"` no lugar de
+`expected`. O valor fica ligado à entidade de cada tentativa e não é escrito no
+requisito. Veja o exemplo em [Eficácia](automacao-eficacia.md).
+
 ## O que cada fato significa
 
 - **Aprovação da regra** vem do responsável, pelo catálogo do mapa de produto.
@@ -84,6 +104,7 @@ interrompe o comando.
 - **Execução** diz como cada tentativa terminou.
 - **Prova** diz que a comparação exigida ocorreu, na etapa e na entidade certas.
 - **Eficácia** diz que a mesma prova falhou diante de um defeito conhecido.
+- **Risco proposto** é uma sugestão calculada por sinais. Uma pessoa decide.
 
 Nenhum deles substitui outro. `acceptance` é sempre `not-granted`, porque o
 aceite depende do [gate](automacao.md) e de uma pessoa.

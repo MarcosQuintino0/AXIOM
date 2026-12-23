@@ -5,6 +5,7 @@ import type { ProofView, RequirementView } from './reports.js'
 export function viewRequirement(item: Requirement): RequirementView {
   const { expected, subject } = item
   const type = typeof expected === 'string' ? 'text' : typeof expected
+  const literal = type === 'text' || type === 'number' || type === 'boolean' ? type : 'null'
   return {
     id: item.id,
     rule: item.rule,
@@ -18,11 +19,12 @@ export function viewRequirement(item: Requirement): RequirementView {
     target: subject.target,
     field: subject.field,
     entity: item.entity ?? null,
-    expectedType: type === 'text' || type === 'number' || type === 'boolean' ? type : 'null',
+    expectedType: item.expectedFrom ?? literal,
     times: item.times,
     mandatory: item.mandatory,
     case: item.case,
     protects: item.protects ?? null,
+    ...(item.critical && { critical: item.critical }),
   }
 }
 

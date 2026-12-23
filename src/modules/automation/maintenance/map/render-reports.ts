@@ -1,9 +1,10 @@
 import type { MaintenanceFinding } from '../model.js'
 import type { ChangeState, MaintenanceItem, ProofChange } from '../reports.js'
-import { chip, esc, facts, fold, list, section } from './html.js'
+import { chip, esc, facts, fold, list, section, tag } from './html.js'
 import { label } from './labels.js'
 import type { ApiMap } from './model.js'
 import { ACTIONABLE, findingGroups } from './render-now.js'
+import { renderRounds } from './render-rounds.js'
 import { renderRequirement } from './render-rule.js'
 import { renderLooseRule } from './render-scope.js'
 
@@ -53,7 +54,7 @@ function queueItem(item: MaintenanceItem) {
 function changeLine(change: ProofChange) {
   const { approval, carriedBy } = change
   return (
-    `<strong>${esc(change.requirement)}</strong> ${esc(change.detail)} ` +
+    `<strong>${esc(change.requirement)}</strong>${change.critical ? ' ' + tag('crítica') : ''} ${esc(change.detail)} ` +
     `<span class="muted">${esc(change.rule)}${carriedBy ? ' · agora em ' + esc(carriedBy) : ''}` +
     `${approval ? ' · aprovado por ' + esc(approval.reviewer) + ': ' + esc(approval.reason) : ''}</span>`
   )
@@ -167,6 +168,7 @@ export function renderReports(map: ApiMap) {
       efficacy(map),
       'Mostra se a prova já detectou um defeito conhecido, não só se o teste passou.',
     ) +
+    renderRounds(map) +
     section('achados', 'Achados', findings(map)) +
     section('limites', 'Limites deste mapa', list(map.limitations.map(esc), 'Nenhum limite.'))
   )

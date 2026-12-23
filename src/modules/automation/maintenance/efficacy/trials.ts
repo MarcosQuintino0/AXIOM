@@ -9,8 +9,9 @@ import type {
   Requirement,
   Trial,
 } from '../model.js'
-import { assessRequirement, readingsFor } from '../proof.js'
+import { assessRequirement, identityDoubt, readingsFor } from '../proof.js'
 import type { TrialView } from '../reports.js'
+import { comparableSides } from './bound-entity.js'
 
 type Judgement = Pick<TrialView, 'state' | 'reason' | 'falsePositiveControl'>
 type Verdict = Pick<TrialView, 'state' | 'reason'>
@@ -81,13 +82,19 @@ function invalidity(pair: Pair): string | undefined {
 }
 
 function doctorFor({ requirement, correct, defective }: Pair) {
+  const side = (run: EvidenceRun) => ({ run, batch: caseBatch(run, requirement.case) })
+  const { expected, baseline, contrast } = comparableSides(
+    requirement,
+    side(correct),
+    side(defective),
+  )
   return diagnoseDoctor(
     {
       schema: 1,
       reference: { source: requirement.rule, revision: requirement.revision },
-      effect: { subject: requirement.subject, expected: requirement.expected },
-      baseline: caseBatch(correct, requirement.case),
-      contrast: caseBatch(defective, requirement.case),
+      effect: { subject: requirement.subject, expected },
+      baseline,
+      contrast,
     },
     undefined,
     undefined,
@@ -97,6 +104,8 @@ function doctorFor({ requirement, correct, defective }: Pair) {
 /** Read from the original comparisons why one defective attempt did or did not catch the defect. */
 function detection(requirement: Requirement, { terminal, readings }: AttemptEvidence) {
   if (terminal.kind === 'passed') return 'defective-passed'
+  const doubt = identityDoubt(requirement, readings)
+  if (doubt) return doubt
   const confirmed: Reading[] = readingsFor(requirement, readings)
   const failure = readings.at(-1)
   const earlier = readings.slice(0, -1).every(({ outcome }) => outcome === 'match')

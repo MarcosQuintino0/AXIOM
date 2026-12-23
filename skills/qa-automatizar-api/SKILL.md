@@ -78,4 +78,6 @@ A proposta liga o critério de API à comparação que observou o efeito exercit
 
 Para manter uma suíte existente, guarde a captura e os requisitos de prova antes de editar e siga o [guia de manutenção](../../docs/automacao-manutencao.md). Rode `qa automation maintenance impact pedido.json` para obter a fila e o contexto de cada item, e `qa automation maintenance proofs pedido.json` depois da mudança. `blocked` devolve o item a C. Uma perda só é aceita com decisão de outra pessoa. O reteste dos afetados serve para iterar, e o aceite pede a suíte completa. Entregue o mapa de `maintenance map` com lacunas e eficácia pendente visíveis. Nenhum desses resultados concede aceite. Avisos de `standards size` pedem divisão por comportamento, nunca menos comparações.
 
+Preserve a referência fora da edição. Marque as provas críticas antes da mudança e confira `maintenance comparisons` mesmo se a suíte passar. Gere a ficha `maintenance tasks` do item em andamento. Uma suspeita de repetição não autoriza apagar cenários.
+
 Para comunicar a limpeza fora do supervisor, solicite o [resumo vigente](../../docs/automacao-api-dados.md#compartilhar-o-resultado-da-limpeza). Se estiver indisponível, omita os detalhes. Preserve os recibos para a conciliação privada.

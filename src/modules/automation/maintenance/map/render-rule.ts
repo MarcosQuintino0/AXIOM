@@ -96,6 +96,14 @@ function requirementFacts(node: RequirementNode): [string, string][] {
         : 'não informada',
     ],
     ['Regra e revisão', `${esc(item.rule)} · revisão ${esc(item.revision)}`],
+    ...(item.critical
+      ? [
+          ['Criticidade', 'prova crítica: qualquer mudança exige decisão'] satisfies [
+            string,
+            string,
+          ],
+        ]
+      : []),
   ]
 }
 
@@ -104,6 +112,7 @@ export function renderRequirement(node: RequirementNode) {
   const { requirement: item, proof, attempts } = node
   const summary =
     `${chip('proof', proof.state)} ${tag(label('kind', item.kind), item.kind)} ` +
+    (item.critical ? tag('crítica') + ' ' : '') +
     `<strong>${esc(item.id)}</strong> ${esc(item.condition)}` +
     (item.mandatory ? '' : ' <span class="muted">(opcional)</span>')
   const body =

@@ -1,8 +1,11 @@
 import { redact } from '../../../../context/safety.js'
 import { FAMILIES } from '../../risk/families.js'
 import type { MaintenanceContext, MaintenanceFinding } from '../model.js'
+import { countRisks } from '../risks/index.js'
 import { compareText } from '../view.js'
-import type { ApiMap, MapParts, MapStatus, MapSummary, OperationNode } from './model.js'
+import { comparisonConcerns } from './concerns.js'
+import { gapQueue } from './gaps.js'
+import type { ApiMap, GapItem, MapParts, MapStatus, MapSummary, OperationNode } from './model.js'
 import { indexParts, requirementNode, ruleNode } from './nodes.js'
 import { buildOperations } from './operations.js'
 
@@ -30,11 +33,17 @@ function limitationsOf(context: MaintenanceContext, { discovery }: MapParts) {
   ]
 }
 
-function statusOf(parts: MapParts, findings: MaintenanceFinding[]): MapStatus {
+/** Blockers win; any report in review, finding, gap or comparison concern prevents `complete`. */
+function statusOf(parts: MapParts, findings: MaintenanceFinding[], gaps: GapItem[]): MapStatus {
   const reports = [parts.proofs.status, parts.impact.status, parts.efficacy.status]
   if (reports.includes('blocked') || findings.some(({ severity }) => severity === 'blocker'))
     return 'blocked'
-  return reports.includes('review') || findings.length ? 'review' : 'complete'
+  const open =
+    reports.includes('review') ||
+    findings.length > 0 ||
+    gaps.length > 0 ||
+    comparisonConcerns(parts.comparisons ?? null).length > 0
+  return open ? 'review' : 'complete'
 }
 
 function summaryOf(
@@ -62,7 +71,33 @@ function summaryOf(
     familyGaps: operations.flatMap((item) => item.families).filter((cell) => cell.status === 'gap')
       .length,
     queue: parts.impact.queue.length,
+    notAssessedCells: operations
+      .flatMap((item) => item.families)
+      .filter((cell) => cell.status === 'not-assessed').length,
+    operationsWithoutPlan: operations.filter((item) => !planned(context, item)).length,
+    requirementsWithoutCase: operations.flatMap((item) => item.links.missingFromInventory).length,
   }
+}
+
+const planned = (context: MaintenanceContext, node: OperationNode) =>
+  context.operations.some(({ id }) => node.ids.includes(id))
+
+function roundsOf(operations: OperationNode[], parts: MapParts) {
+  const rows = operations.map((node) => ({
+    ...node.classification,
+    endpoint: node.endpoint,
+    ids: node.ids,
+    approval: 'not-granted' as const,
+  }))
+  return {
+    comparisons: parts.comparisons ?? null,
+    risks: countRisks(rows),
+    tasks: parts.tasks ?? null,
+  }
+}
+
+function efficacyOf({ status, rules, transitions, trials }: MapParts['efficacy']) {
+  return { status, rules, transitions, trials }
 }
 
 /** Serialize the model with every input string redacted. */
@@ -83,6 +118,8 @@ export function buildApiMap(context: MaintenanceContext, parts: MapParts): ApiMa
       .map((item) => requirementNode(index, item)),
   }
   const findings = findingsOf(context, parts)
+  const families = columns.map((id) => ({ id, label: FAMILIES[id][0] }))
+  const gaps = gapQueue(operations, families, (node) => planned(context, node))
   return {
     schema: 1,
     kind: 'automation-api-map',
@@ -91,7 +128,7 @@ export function buildApiMap(context: MaintenanceContext, parts: MapParts): ApiMa
         .split(/[\\/]+/u)
         .filter(Boolean)
         .at(-1) ?? 'projeto',
-    status: statusOf(parts, findings),
+    status: statusOf(parts, findings, gaps),
     acceptance: proofs.acceptance,
     delivery: {
       evidence: proofs.evidence,
@@ -99,7 +136,7 @@ export function buildApiMap(context: MaintenanceContext, parts: MapParts): ApiMa
       inventory: discovery?.delivery ?? null,
     },
     summary: summaryOf(operations, semOperacao, context, parts),
-    families: columns.map((id) => ({ id, label: FAMILIES[id][0] })),
+    families,
     operations,
     semOperacao,
     comparison: proofs.comparison,
@@ -111,13 +148,10 @@ export function buildApiMap(context: MaintenanceContext, parts: MapParts): ApiMa
       changes: impact.changes,
       retest: impact.retest,
     },
-    efficacy: {
-      status: efficacy.status,
-      rules: efficacy.rules,
-      transitions: efficacy.transitions,
-      trials: efficacy.trials,
-    },
+    efficacy: efficacyOf(efficacy),
     findings,
     limitations: limitationsOf(context, parts),
+    gaps,
+    rounds: roundsOf(operations, parts),
   }
 }
