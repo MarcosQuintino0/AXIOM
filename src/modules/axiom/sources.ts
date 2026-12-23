@@ -37,7 +37,8 @@ const zohoReasons: Record<string, string> = {
   'zoho-response-unrecognized': 'resposta não reconhecida ou de outro chamado',
 }
 
-function validProject(project: string) {
+/** The same allowlist applies to display and network requests. */
+export function validProject(project: string) {
   const segments = project.split('/')
   return (
     project.length <= 255 &&

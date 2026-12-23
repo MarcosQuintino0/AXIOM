@@ -95,6 +95,8 @@ const unreadable: [string, string, string, number, RegExp][] = [
   ['an inherited property', '{}', 'toString', 200, /não está na resposta/],
   ['an object field', '{"total":{"value":10}}', 'total', 200, /valor escalar/],
   ['an array field', '{"total":[10]}', 'total', 200, /valor escalar/],
+  ['an unsafe integer', '{"total":9007199254740993}', 'total', 200, /inteiro fora da faixa segura/],
+  ['an empty field', '{"total":""}', 'total', 200, /valor vazio/],
   ['a non-finite number', '{"total":1e999}', 'total', 200, /valor escalar/],
   ['a top-level array', '[10]', 'total', 200, /não é um objeto JSON/],
   ['a non-JSON body', 'segredo interno', 'total', 200, /não é um JSON válido/],

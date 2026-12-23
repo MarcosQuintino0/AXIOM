@@ -56,7 +56,8 @@ function isProbe(value: unknown): value is Probe {
   )
 }
 
-function authorizedOrigin(base: string): string {
+/** Return only a validated loopback origin for display or GET requests. */
+export function authorizedOrigin(base: string): string {
   const port = BASE_PATTERN.exec(base)?.[1]
   if (port === undefined || Number(port) > 65_535) {
     throw new Error('Base do laboratório inválida: use exatamente http://127.0.0.1:<porta>.')
@@ -111,13 +112,20 @@ function fieldReading(text: string, field: string): Reading {
   }
   if (!isRecord(document)) return { problem: 'a resposta não é um objeto JSON' }
   if (!Object.hasOwn(document, field)) return { problem: 'o campo não está na resposta' }
-  const item = document[field]
+  return scalar(document[field])
+}
+
+function scalar(item: unknown): Reading {
   if (typeof item === 'string' && (!item.trim() || item.length > 500))
     return { problem: 'valor vazio ou muito longo' }
   if (item === null || typeof item === 'string' || typeof item === 'boolean') {
     return { value: String(item) }
   }
-  if (typeof item === 'number' && Number.isFinite(item)) return { value: String(item) }
+  if (typeof item === 'number' && Number.isFinite(item)) {
+    if (Number.isInteger(item) && !Number.isSafeInteger(item))
+      return { problem: 'inteiro fora da faixa segura' }
+    return { value: String(item) }
+  }
   return { problem: 'o campo não contém um valor escalar' }
 }
 

@@ -1,4 +1,6 @@
 import type { RecordView } from './journal.js'
+import { authorizedOrigin } from './probes.js'
+import { validProject } from './sources.js'
 import { script, styles } from './visual.js'
 import type { Workspace } from './workspace.js'
 
@@ -80,7 +82,10 @@ function board({ space }: Props) {
     space.snapshot.tickets
       .map((ticket) => {
         const last = history.find((run) => run.item === ticket.id)
-        const state = last ? space.status(last.id, last.state) : 'pending'
+        const state =
+          last && space.journal.matches(last.id, space.signature(ticket))
+            ? space.status(last.id, last.state)
+            : 'pending'
         return link(
           'ticket&id=' + ticket.id,
           `<div><b>${esc(ticket.title)}</b><small>Zoho Sprints · #${esc(ticket.id)} · ${ticket.acceptanceCriteria.length} critérios</small></div>${badge(state)}`,
@@ -111,6 +116,7 @@ function history(props: Props) {
 function projects(space: Workspace) {
   return (
     space.profile.sources.projects
+      .filter(validProject)
       .map((project) => {
         const runs = space.snapshot.pipelines.filter((run) => run.project === project)
         const cells = runs
@@ -172,6 +178,13 @@ function start(props: Props) {
     'primary',
   ])
 }
+function target(space: Workspace) {
+  try {
+    return authorizedOrigin(space.profile.base)
+  } catch {
+    return 'Origem inválida · Verifique o perfil'
+  }
+}
 function detail(props: Props) {
   const { space, id } = props
   const ticket = space.snapshot.tickets.find((item) => item.id === id)
@@ -189,9 +202,9 @@ function detail(props: Props) {
     heading(
       esc(ticket.title),
       'Zoho Sprints · #' + id,
-      latest ? link('flow&id=' + latest.id, 'Última investigação →') : '',
+      latest ? link('flow&id=' + latest.id, 'Ver histórico anterior →') : '',
     ) +
-    `<div class="split"><div>${section('Descrição do chamado', paragraphs([ticket.description ?? 'Sem descrição']) + '<hr><h3>Critérios de aceitação</h3><ol>' + ticket.acceptanceCriteria.map((value) => '<li>' + esc(value) + '</li>').join('') + '</ol>')}${section('Verificações autorizadas', checks ? '<ol>' + checks + '</ol>' : '<p>Sem verificações configuradas.</p>')}</div>${section('Fluxo de QA', '<p>' + esc(scope.version || 'Sem versão · Apenas planejamento') + '</p>' + start(props) + '<hr><small>Oito etapas · Nenhuma alteração no Zoho ou no código do produto.</small>')}</div>`
+    `<div class="split"><div>${section('Descrição do chamado', paragraphs([ticket.description ?? 'Sem descrição']) + '<hr><h3>Critérios de aceitação</h3><ol>' + ticket.acceptanceCriteria.map((value) => '<li>' + esc(value) + '</li>').join('') + '</ol>')}${section('Escopo de leitura', paragraphs([target(space), ...scope.changes])) + section('Verificações autorizadas', checks ? '<ol>' + checks + '</ol>' : '<p>Sem verificações configuradas.</p>')}</div>${section('Fluxo de QA', '<p>' + esc(scope.version || 'Sem versão · Apenas planejamento') + '</p>' + start(props) + '<hr><small>Oito etapas · Nenhuma alteração no Zoho ou no código do produto.</small>')}</div>`
   )
 }
 

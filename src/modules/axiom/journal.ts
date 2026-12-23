@@ -16,6 +16,15 @@ export interface RecordView {
   stages: Stage[]
 }
 
+function decode(body: string): string[] {
+  // Legacy records lacked field boundaries. Keep their contents out of new drafts.
+  if (!body.startsWith('[')) return [body]
+  const fields: unknown = JSON.parse(body)
+  if (!Array.isArray(fields) || !fields.every((value) => typeof value === 'string'))
+    throw new Error('Invalid stage')
+  return fields
+}
+
 /** One local audit log, partitioned by the product and upstream board identity. */
 export class Journal {
   private db: DatabaseSync
@@ -26,19 +35,26 @@ export class Journal {
     this.partition = partition
     this.db.exec(`CREATE TABLE IF NOT EXISTS runs(
  id TEXT PRIMARY KEY, scope TEXT, item TEXT, title TEXT, client TEXT, time TEXT, state TEXT, note TEXT);
+ CREATE TABLE IF NOT EXISTS inputs(run TEXT PRIMARY KEY, signature TEXT);
  CREATE TABLE IF NOT EXISTS steps(run TEXT, position INTEGER, title TEXT, body TEXT, PRIMARY KEY(run,position));`)
   }
-  start(item: string, title: string, client: string) {
+  start(item: string, title: string, client: string, signature: string) {
     const id = randomUUID()
     this.db
       .prepare("INSERT INTO runs VALUES(?,?,?,?,?,?,'interrupted','')")
       .run(id, this.partition, item, title, client, new Date().toISOString())
+    this.db.prepare('INSERT INTO inputs VALUES(?,?)').run(id, signature)
     return id
+  }
+  matches(id: string, signature: string) {
+    return (
+      this.db.prepare('SELECT signature FROM inputs WHERE run=?').get(id)?.signature === signature
+    )
   }
   append(id: string, stage: Stage, position: number) {
     this.db
       .prepare('INSERT INTO steps VALUES(?,?,?,?)')
-      .run(id, position, stage.title, stage.lines.join('\n'))
+      .run(id, position, stage.title, JSON.stringify(stage.lines))
   }
   finish(id: string, state: string) {
     this.db.prepare('UPDATE runs SET state=? WHERE id=? AND scope=?').run(state, id, this.partition)
@@ -62,7 +78,7 @@ export class Journal {
       note: String(row.note),
       stages: stages.map((entry) => ({
         title: String(entry.title),
-        lines: String(entry.body).split('\n'),
+        lines: decode(String(entry.body)),
       })),
     }
   }

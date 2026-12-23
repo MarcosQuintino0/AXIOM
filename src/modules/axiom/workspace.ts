@@ -73,6 +73,10 @@ export class Workspace {
       this.syncing = false
     }
   }
+  signature(ticket: TicketEvidence) {
+    const scope = this.profile.scopes.find((entry) => entry.id === ticket.id)
+    return JSON.stringify([ticket, scope, this.options.demo ? 'demo' : this.profile.base])
+  }
   status(id: string, stored: string) {
     return this.active?.id === id ? (this.active.paused ? 'paused' : 'running') : stored
   }
@@ -93,7 +97,7 @@ export class Workspace {
       (!this.options.allowAssistant || (client !== 'codex' && client !== 'claude'))
     )
       return
-    const id = this.journal.start(item, ticket.title, client)
+    const id = this.journal.start(item, ticket.title, client, this.signature(ticket))
     const session = { id, paused: false, controller: new AbortController() }
     this.active = session
     this.task = this.execute(session, analysis(ticket, scope), scope, client)
