@@ -2,7 +2,7 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
-- O [módulo de performance](docs/performance/modulo.md) adiciona o comando `qa performance` e a skill `qa-performance`: testes k6 em português, diagnóstico, antes e depois em cópia descartável, painel e chamado para o dev. O original continua somente leitura e a carga fica em ambiente local autorizado. A skill fica fora dos pacotes portáteis. Impacto MINOR pela interface opcional ([ADR 0066](docs/arquitetura/decisoes/0066-copia-descartavel.md)).
+- O [módulo de performance](docs/performance/modulo.md) adiciona o comando `qa performance` e a skill `qa-performance`: testes k6 em português, diagnóstico, antes e depois em cópia descartável, painel com visão geral, análise e prints com o tempo circulado, e chamado para o dev. O original continua somente leitura e a carga fica em ambiente local autorizado. A skill fica fora dos pacotes portáteis. Impacto MINOR pela interface opcional ([ADR 0066](docs/arquitetura/decisoes/0066-copia-descartavel.md)).
 
 - A [manutenção de APIs](docs/automacao-manutencao.md) passa a comparar provas críticas e identidades dinâmicas, listar comparações, sugerir riscos e exibir lacunas por operação. Há fichas por tarefa, análise de possíveis repetições, [comparação de perfis de execução](docs/automacao-benchmark.md) e [intercâmbio revisável com a base de conhecimento](docs/automacao-intercambio.md). Mapas com lacunas abertas podem passar de `complete` para `review`. Os comandos são opcionais. Nenhum altera a suíte ou aprova uma entrega. Impacto MINOR compatível ([ADR 0065](docs/arquitetura/decisoes/0065-evidencia-automacao.md)).
 

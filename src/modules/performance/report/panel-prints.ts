@@ -45,7 +45,11 @@ ${sentence(finding)}<p class="suave">${esc(achado.telas?.uso ?? '')}</p>${figure
 export function printsView(model: ReportModel): string {
   const found = ranked(model).filter(hasScreens)
   if (!found.length) return ''
+  const marked = found.some(({ telas }) => slots.some(([slot]) => telas[slot]?.redeOriginal))
+  const note = marked
+    ? ' O círculo marca o tempo da API e foi acrescentado pelo relatório; o print sem marca fica junto do chamado.'
+    : ''
   return `<div class="vista" id="vista-prints"><header><h1>Prints da tela</h1>
-<p class="chamada">Aba Network do navegador (F12). Cada print mostra uma única visita, por isso pode diferir um pouco da mediana.</p></header>
+<p class="chamada">Aba Network do navegador (F12). Cada print mostra uma única visita, por isso pode diferir um pouco da mediana.${note}</p></header>
 ${found.map(screens).join('\n')}</div>`
 }
