@@ -124,7 +124,12 @@ function assertion(
 ) {
   const { base, names } = members(call.expression)
   if (!ts.isCallExpression(base) || !names.length) return
-  const { name, names: kind } = runnerPath(base.expression, parsed.checker, profile)
+  const { name, names: kind } = runnerPath(
+    base.expression,
+    parsed.checker,
+    profile,
+    parsed.fixtures,
+  )
   if (name !== 'expect' || kind.some((part) => part !== 'soft' && part !== 'poll')) return
   const location = at(parsed.source, call.getStart())
   const [actual] = base.arguments
@@ -170,9 +175,7 @@ function fixedWait(call: ts.CallExpression, parsed: Syntax, profile: Selection['
     )
   }
   return (
-    names.length === 1 &&
-    names[0] === 'waitForTimeout' &&
-    playwrightPage(base, parsed.checker, profile)
+    names.length === 1 && names[0] === 'waitForTimeout' && playwrightPage(base, parsed, profile)
   )
 }
 

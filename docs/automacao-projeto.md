@@ -142,7 +142,11 @@ A saída identifica o projeto e a decisão. A decisão `automate` produz um
 arquivo com escopo, limite, critério, revisão, fonte e uma comparação de
 negócio. Cada geração cria uma spec em `tests/<dominio>/<comportamento>` com a
 extensão do executor. O componente de tela em `src/components/` ou cliente HTTP
-em `src/clients/` mantém os seletores e as chamadas fora da comparação.
+em `src/clientes/` mantém os seletores e as chamadas fora da comparação.
+Suítes de API novas usam `src/clientes/` e `src/suporte/`, com nomes,
+comentários e cabeçalho da spec em português. Uma suíte de API que já usa
+`src/clients/` e `src/support/` continua recebendo specs nessas pastas e no
+formato anterior. O gerador não move nem traduz arquivos existentes.
 Use um comportamento inédito ou edite uma spec existente
 após revisar seu vínculo. O gerador preserva arquivos existentes e verifica
 IDs duplicados nas specs do perfil.
@@ -752,7 +756,9 @@ e refaça o controle e o contraste antes de usá-los no Test Doctor.
 
 1. Crie uma suíte de referência em outro workspace de QA, com o mesmo nome,
    produto e perfil. Compare os arquivos `src/support/comparison-*.ts`
-   gerados com os da suíte existente.
+   gerados com os da suíte existente. Em uma referência de API, eles ficam em
+   `src/suporte/`. Leve o conteúdo para `src/support/` e mantenha as pastas da
+   suíte existente.
 2. Revise a atualização do suporte como um conjunto. No Playwright, combine
    também a entrada `./src/support/comparison-reporter.ts` com os reporters
    existentes. No Cypress, mantenha a chamada ao `configureComparison` no

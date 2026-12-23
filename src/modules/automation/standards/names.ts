@@ -140,7 +140,7 @@ function suitePath(call: ts.CallExpression, parsed: Syntax, profile: Selection['
     if (!ts.isArrowFunction(node) && !ts.isFunctionExpression(node)) continue
     const container = node.parent
     if (!ts.isCallExpression(container)) continue
-    const control = runnerControl(container, parsed.checker, profile)
+    const control = runnerControl(container, parsed, profile)
     if (control?.kind === 'suite') {
       const title = literal(container.arguments[0])
       path.unshift(title === undefined ? '#' + container.getStart() : caseLabel(title))
@@ -298,7 +298,7 @@ export function checkDeclaration(
   profile: Selection['profile'],
   notes: Finding[],
 ) {
-  const control = runnerControl(call, parsed.checker, profile)
+  const control = runnerControl(call, parsed, profile)
   if (!control) return {}
   const location = at(parsed.source, call.getStart())
   if (profile === 'api' && control.registration && control.kind === 'case')

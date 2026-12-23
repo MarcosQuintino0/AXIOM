@@ -1,7 +1,8 @@
 import { initialTools } from '../toolkit/index.js'
 import { evidenceFiles } from './evidence-files.js'
-import { API_RESPONSE_FIELD_PATH, helperRoot } from './helper-path.js'
+import { newLayout, WEB } from './helper-path.js'
 import type { Profile } from './input.js'
+import { apiReadme, apiSupport } from './scaffold-portuguese.js'
 
 const baseUrl = `/** Read the local laboratory origin before the runner performs any action. */
 export function labBaseUrl(): string {
@@ -15,17 +16,6 @@ export function labBaseUrl(): string {
     throw new Error('QA_BASE_URL must be a local HTTP(S) origin without credentials')
   }
   return url.origin
-}
-`
-
-const responseField = `/** Read only fields that the JSON response actually contains. */
-export function responseField(body: unknown, path: readonly string[]): unknown {
-  let field = body
-  for (const key of path) {
-    if (field === null || typeof field !== 'object' || !Object.hasOwn(field, key)) return undefined
-    field = (field as Record<string, unknown>)[key]
-  }
-  return field
 }
 `
 
@@ -77,7 +67,12 @@ export default defineConfig({
 })
 `
 
-function apiConfig() {
+/** Point generated support paths at the directory chosen for the profile. */
+function relocated(text: string, support: string) {
+  return text.replaceAll(WEB.support + '/', support + '/')
+}
+
+function captureConfig() {
   return playwrightConfig
     .replace(
       'import { labBaseUrl }',
@@ -184,28 +179,24 @@ A origem e a revisão dos arquivos oficiais ficam em \`tools/manifest.json\`.
 `
 }
 
-const apiGuide = `
-## Captura de API e restauração
-
-Importe test de \`tools/core/api-capture.ts\` para comparações diretas. Antes de
-executar, fixe QA_ORGANIZATION, QA_ENVIRONMENT, QA_TEST_REVISION, QA_DELIVERY
-e QA_RUN. Configure QA_API_CAPTURE_REPORT com o nome de um arquivo JSON novo
-em pasta existente dentro da suíte. Sem esse caminho não há captura. Evite
-sobrescrever a lista de reporters na linha de comando.
-
-Para criar massa use \`tools/core/api-data-index.ts\` com configuração em
-\`tools/config/\` e adaptador revisado em \`tools/custom/\`. A presença dos
-arquivos não autoriza SQL nem efetua limpeza por si. Registre intenção,
-finalize em falha e exija observação externa da restauração.
-`
+function supportFiles(profile: Profile, name: string, product: string) {
+  const { support } = newLayout(profile)
+  return Object.fromEntries(
+    Object.entries(evidenceFiles(profile, name, product)).map(([path, content]) => [
+      relocated(path, support),
+      content,
+    ]),
+  )
+}
 
 /** Assemble a standalone project with a single executor and a project-local toolkit. */
 export function scaffold(profile: Profile, name: string, product: string, withData = false) {
+  const api = profile === 'api'
   const files: Record<string, string> = {
-    ...evidenceFiles(profile, name, product),
+    ...supportFiles(profile, name, product),
     'package.json': packageJson(profile, name),
     'tsconfig.json': tsconfig(profile),
-    'README.md': readme(profile, name, product) + (withData ? apiGuide : ''),
+    'README.md': readme(profile, name, product) + (api ? apiReadme(withData) : ''),
     '.gitignore':
       'node_modules/\ntest-results/\nplaywright-report/\ncypress/screenshots/\ncypress/videos/\n.env\n.qa-automation-writing\ntools/.qa-toolkit/\nqa-evidence/\n',
     '.gitattributes': 'tools/core/** text eol=lf\ntools/manifest.json text eol=lf\n',
@@ -219,16 +210,18 @@ export default [
   ...qaRules,
 ]
 `,
-    'src/support/base-url.ts': baseUrl,
     'tests/.gitkeep': '',
     'tools/config/.gitkeep': '',
     'tools/custom/.gitkeep': '',
+    ...(api
+      ? apiSupport(withData)
+      : { [WEB.support + '/base-url.ts']: baseUrl, [WEB.helpers + '/.gitkeep']: '' }),
   }
   if (profile === 'cypress') files['cypress.config.ts'] = cypressConfig
-  else files['playwright.config.ts'] = withData ? apiConfig() : playwrightConfig
-  if (profile === 'api') {
-    files[API_RESPONSE_FIELD_PATH] = responseField
-  } else files[helperRoot(profile) + '/.gitkeep'] = ''
+  else {
+    const config = withData ? captureConfig() : playwrightConfig
+    files['playwright.config.ts'] = relocated(config, newLayout(profile).support)
+  }
   for (const [path, content] of Object.entries(initialTools(profile, withData))) {
     if (Object.hasOwn(files, path)) throw new Error('Scaffold path conflict: ' + path)
     files[path] = content

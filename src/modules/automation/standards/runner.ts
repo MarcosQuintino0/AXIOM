@@ -3,7 +3,7 @@ import { posix } from 'node:path'
 import ts from 'typescript'
 
 import type { Profile } from '../project/input.js'
-import { literal, members, unwrapped } from './ast.js'
+import { type Fixtures, literal, members, type Syntax, unwrapped } from './ast.js'
 
 const PLAYWRIGHT = new Set(['@playwright/test', 'playwright/test'])
 const CYPRESS_TESTS = new Set(['it', 'specify', 'xit', 'xspecify'])
@@ -20,30 +20,46 @@ function fromPlaywright(clause: ts.ImportClause, profile: Profile) {
   return posix.join(posix.dirname(file), module.text) === 'tools/core/api-capture.ts'
 }
 
-function importedName(
-  base: ts.Expression,
-  names: string[],
-  checker: ts.TypeChecker,
-  profile: Profile,
-) {
+interface Resolution {
+  checker: ts.TypeChecker
+  profile: Profile
+  fixtures: Fixtures | undefined
+}
+
+function specifierName(declaration: ts.ImportSpecifier, { profile, fixtures }: Resolution) {
+  const clause = declaration.parent.parent
+  if (declaration.isTypeOnly || clause.isTypeOnly) return undefined
+  const imported = declaration.propertyName?.text ?? declaration.name.text
+  if (fromPlaywright(clause, profile)) return imported
+  const module = clause.parent.moduleSpecifier
+  return ts.isStringLiteral(module) ? fixtures?.get(module.text)?.get(imported) : undefined
+}
+
+function importedName(base: ts.Expression, names: string[], resolution: Resolution) {
   if (!ts.isIdentifier(base)) return undefined
-  const declarations = checker.getSymbolAtLocation(base)?.declarations
-  const declaration = declarations?.[0]
+  const declaration = resolution.checker.getSymbolAtLocation(base)?.declarations?.[0]
   if (!declaration) return undefined
-  if (ts.isImportSpecifier(declaration)) {
-    if (!declaration.isTypeOnly && fromPlaywright(declaration.parent.parent, profile))
-      return declaration.propertyName?.text ?? declaration.name.text
-  } else if (ts.isNamespaceImport(declaration) && fromPlaywright(declaration.parent, profile)) {
+  if (ts.isImportSpecifier(declaration)) return specifierName(declaration, resolution)
+  if (ts.isNamespaceImport(declaration) && fromPlaywright(declaration.parent, resolution.profile))
     return names.shift()
-  }
   return undefined
 }
 
-/** Resolve direct Playwright imports and unshadowed Cypress global names without loading modules. */
-export function runnerPath(expression: ts.Expression, checker: ts.TypeChecker, profile: Profile) {
+/**
+ * Resolve Playwright imports, verified local fixtures and unshadowed Cypress global names
+ * without loading modules.
+ */
+export function runnerPath(
+  expression: ts.Expression,
+  checker: ts.TypeChecker,
+  profile: Profile,
+  fixtures?: Fixtures,
+) {
   const { base, names } = members(expression)
   const name =
-    profile === 'cypress' ? globalName(base, checker) : importedName(base, names, checker, profile)
+    profile === 'cypress'
+      ? globalName(base, checker)
+      : importedName(base, names, { checker, profile, fixtures })
   return { name, names }
 }
 
@@ -73,14 +89,21 @@ function playwrightControl(names: string[], call: ts.CallExpression): Control | 
   return { kind, focused: modifiers.includes('only'), excluded, registration }
 }
 
-function cypressControl(name: string, names: string[]): Control | undefined {
+function cypressControl(
+  name: string,
+  names: string[],
+  call: ts.CallExpression,
+): Control | undefined {
   const kind = CYPRESS_SUITES.has(name) ? 'suite' : 'case'
   if (kind === 'case' && !CYPRESS_TESTS.has(name)) return undefined
   if (!names.every((part) => part === 'only' || part === 'skip')) return undefined
   return {
     kind,
     focused: names.includes('only'),
-    excluded: names.includes('skip') || name.startsWith('x'),
+    excluded:
+      names.includes('skip') ||
+      name.startsWith('x') ||
+      (kind === 'case' && call.arguments.length === 1),
     registration: true,
   }
 }
@@ -90,9 +113,13 @@ function isCallback(node: ts.Node) {
 }
 
 /** Identify supported runner registration and selection controls by their actual bindings. */
-export function runnerControl(call: ts.CallExpression, checker: ts.TypeChecker, profile: Profile) {
-  const { name, names } = runnerPath(call.expression, checker, profile)
-  if (profile === 'cypress') return name ? cypressControl(name, names) : undefined
+export function runnerControl(
+  call: ts.CallExpression,
+  { checker, fixtures }: Syntax,
+  profile: Profile,
+) {
+  const { name, names } = runnerPath(call.expression, checker, profile, fixtures)
+  if (profile === 'cypress') return name ? cypressControl(name, names, call) : undefined
   return name === 'test' ? playwrightControl(names, call) : undefined
 }
 
@@ -107,7 +134,7 @@ function pageBinding(expression: ts.Expression, checker: ts.TypeChecker) {
 /** Resolve the page fixture of a recognised Playwright callback, including a destructuring alias. */
 export function playwrightPage(
   expression: ts.Expression,
-  checker: ts.TypeChecker,
+  { checker, fixtures }: Syntax,
   profile: Profile,
 ) {
   const binding = pageBinding(expression, checker)
@@ -116,7 +143,7 @@ export function playwrightPage(
   if (!ts.isParameter(parameter) || !isCallback(parameter.parent)) return false
   const call = parameter.parent.parent
   if (!ts.isCallExpression(call)) return false
-  const { name, names } = runnerPath(call.expression, checker, profile)
+  const { name, names } = runnerPath(call.expression, checker, profile, fixtures)
   return name === 'test' && !['describe', 'step', 'extend'].includes(names[0] ?? '')
 }
 
