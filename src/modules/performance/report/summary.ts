@@ -1,0 +1,60 @@
+import { ms, notMeasured, num } from './format.js'
+import type { ReportFinding, ReportModel } from './model.js'
+import { measurePair, queryCounts } from './numbers.js'
+import { conclusion, nextActions, resultSentence, statusNames } from './words.js'
+
+/** Keep text from breaking Markdown tables or injecting markup. */
+function plain(text: string): string {
+  return text
+    .replace(/\s+/g, ' ')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replace(/[|[\]`*]/g, '\\$&')
+}
+
+function row(finding: ReportFinding): string {
+  const { achado, comparacao, situacao } = finding
+  const measure = comparacao?.medida_principal ?? 'p99'
+  const pair = comparacao && measurePair(comparacao, measure)
+  const queries = queryCounts(comparacao)
+  const times = pair ? `${measure} ${ms(pair.before)} para ${ms(pair.after)}` : notMeasured
+  const calls = queries ? `${num(queries.before)} para ${num(queries.after)}` : notMeasured
+  return `| ${plain(achado.api)} | ${statusNames[situacao]} | ${times} | ${calls} | ${nextActions[situacao]} |`
+}
+
+function item(finding: ReportFinding): string {
+  const { achado, chamado } = finding
+  const ticket = chamado ? ` Chamado: [${achado.id}](chamados/${achado.id}.pdf).` : ''
+  return `- **${achado.id}** · ${plain(achado.titulo)}. ${resultSentence(finding)}${ticket}`
+}
+
+/** One page of Markdown that starts with the conclusion. */
+export function renderSummary(model: ReportModel): string {
+  const skipped = model.sem_recomendacao.map(
+    (entry) => `- ${plain(entry.api)}: ${plain(entry.motivo)}`,
+  )
+  return [
+    `# Performance de ${plain(model.produto)}`,
+    '',
+    `**Conclusão:** ${conclusion(model)}`,
+    '',
+    '| API | Situação | Antes e depois | Consultas por requisição | Próximo passo |',
+    '|---|---|---|---|---|',
+    ...model.achados.map(row),
+    '',
+    'p99: 99 de cada 100 chamadas terminaram em até este tempo. p95: o mesmo para 95 de cada 100.',
+    '',
+    '## Achados',
+    '',
+    ...model.achados.map(item),
+    ...(skipped.length ? ['', '## Sem recomendação', '', ...skipped] : []),
+    '',
+    '## Limites',
+    '',
+    ...(model.limites.length
+      ? model.limites.map((text) => `- ${plain(text)}`)
+      : ['- Nenhum limite foi informado na análise.']),
+    '- Os ganhos valem para este ambiente local; não são promessa para produção.',
+    '',
+  ].join('\n')
+}

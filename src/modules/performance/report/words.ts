@@ -1,0 +1,75 @@
+import type { Impacto, Medida } from '../../../contracts/performance.js'
+import { count, ms, percent } from './format.js'
+import type { ReportFinding, ReportModel, Status } from './model.js'
+import { gainPercent, measurePair } from './numbers.js'
+
+export const priorityNames = { alta: 'alta', media: 'média', baixa: 'baixa' } as const
+
+export const statusNames: Record<Status, string> = {
+  comprovado: 'Comprovado',
+  promissor: 'Promissor',
+  inconclusivo: 'Inconclusivo',
+  descartado: 'Descartado',
+  hipotese: 'Hipótese',
+}
+
+export const impactNames: Record<Impacto, string> = {
+  'impacto-confirmado': 'Impacto confirmado',
+  'possivel-impacto': 'Possível impacto',
+  'nenhum-impacto-encontrado': 'Nenhum impacto encontrado',
+  'nao-verificado': 'Não verificado',
+}
+
+export const nextActions: Record<Status, string> = {
+  comprovado: 'Avaliar o chamado',
+  promissor: 'Acompanhar; não abre chamado',
+  inconclusivo: 'Repetir a medição',
+  descartado: 'Não aplicar',
+  hipotese: 'Medir antes de recomendar',
+}
+
+/** Plain meaning of a percentile. */
+export function percentileMeaning(measure: Medida, value: number): string {
+  const share = measure === 'p99' ? '99' : '95'
+  return `${share} de cada 100 chamadas terminaram em até ${ms(value)}`
+}
+
+/** One sentence with the measured result of a finding, or why there is none. */
+export function resultSentence(finding: ReportFinding): string {
+  const { comparacao, situacao } = finding
+  if (!comparacao) return 'Ainda não houve comparação de antes e depois; é só uma hipótese.'
+  const measure = comparacao.medida_principal
+  const { before, after } = measurePair(comparacao, measure)
+  const gain = gainPercent(before, after)
+  const verb = gain >= 0 ? 'melhorou' : 'piorou'
+  const moved = `o ${measure} ${verb} ${percent(Math.abs(gain))} (de ${ms(before)} para ${ms(after)})`
+  if (situacao === 'comprovado') return `Neste cenário, ${moved}.`
+  if (situacao === 'promissor')
+    return `Neste cenário, ${moved}, mas ainda não o bastante para abrir chamado.`
+  if (situacao === 'inconclusivo') return `A medição não permite concluir: ${moved}.`
+  return `A mudança foi descartada: ${moved}.`
+}
+
+const tally: [Status, string, string][] = [
+  ['comprovado', 'melhoria comprovada', 'melhorias comprovadas'],
+  ['promissor', 'melhoria promissora', 'melhorias promissoras'],
+  ['hipotese', 'hipótese sem medição', 'hipóteses sem medição'],
+  ['inconclusivo', 'resultado inconclusivo', 'resultados inconclusivos'],
+  ['descartado', 'mudança descartada', 'mudanças descartadas'],
+]
+
+/** "1 melhoria comprovada, 1 promissora e 1 API sem recomendação." */
+export function conclusion(model: ReportModel): string {
+  const parts = tally.flatMap(([status, one, many]) => {
+    const total = model.achados.filter((item) => item.situacao === status).length
+    return total ? [count(total, one, many)] : []
+  })
+  if (!model.achados.some((item) => item.situacao === 'comprovado'))
+    parts.unshift('Nenhuma melhoria comprovada')
+  if (model.sem_recomendacao.length)
+    parts.push(
+      count(model.sem_recomendacao.length, 'API sem recomendação', 'APIs sem recomendação'),
+    )
+  const last = parts.pop() ?? ''
+  return `${parts.length ? `${parts.join(', ')} e ${last}` : last}.`
+}
