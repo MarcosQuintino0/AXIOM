@@ -20,6 +20,43 @@ export interface PerformanceMission {
   /** Command that returns the data to the starting state, as an argument list without a shell. */
   restaurar?: string[]
   limites: { requisicoes_por_segundo: number; minutos: number; erro_maximo_percentual: number }
+  /**
+   * Places where a screen may be opened to register its network time, by name (such as "RLS").
+   * Only single, read-only visits: load never leaves the local address of `api`.
+   */
+  telas?: Record<string, AmbienteDeTela>
+}
+
+export interface AmbienteDeTela {
+  /** Origin of the frontend, such as http://127.0.0.1:5173. */
+  endereco: string
+  /** Required when the address is not local: who allowed the visit. */
+  autorizado_por?: string
+  /** Writes the visit needs, such as "POST /api/auth/login". Every other write is blocked. */
+  permitir?: string[]
+}
+
+/** Written by `qa performance tela`: a screen opened in a real browser. */
+export interface Tela {
+  formato: 'performance-tela-v1'
+  id: string
+  /** Name a person recognizes, such as "Pedidos > Lista". */
+  nome: string
+  /** Name of the environment in the mission. */
+  ambiente: string
+  local: boolean
+  /** Version running behind a local screen; null when the environment is not local. */
+  versao: string | null
+  api: string
+  inicio: string
+  /** One entry per visit, in order. */
+  visitas: { endereco: string; status: number; tempo_ms: number }[]
+  mediana_ms: number
+  navegador: string
+  /** Paths relative to the evidence folder: the screen and the Network panel of the same visit. */
+  imagens: { tela: string; rede: string }
+  /** Visit shown in the images, with the median time. Index of `visitas`. */
+  visita_da_imagem: number
 }
 
 /** One runnable version of the backend. Changed versions must live in a disposable copy. */
@@ -152,7 +189,18 @@ export interface Achado {
   comparacao?: string
   explicacao: string
   causa: { texto: string; evidencias: string[] }
-  solucao: { texto: string; alternativa: string }
+  solucao: {
+    texto: string
+    alternativa: string
+    /** What the code does today, in plain words. */
+    hoje?: string
+    /** What changes. */
+    muda?: string
+    /** Why the change is faster. */
+    motivo?: string
+    /** What the developer does, in order. */
+    passos?: string[]
+  }
   riscos: Risco[]
   evidencias: Evidencia[]
   condicoes: string
@@ -160,6 +208,16 @@ export interface Achado {
   reproduzir: string[]
   criterios_de_aceite: string[]
   desfazer: string
+  /** Screens that use the API. IDs of `telas/<id>/tela.json`. */
+  telas?: {
+    /** Where the user meets the API, in one or two sentences, from the frontend code. */
+    uso: string
+    antes?: string
+    depois?: string
+    /** Same screen in the shared test environment, before and after the change is deployed. */
+    ambiente_antes?: string
+    ambiente_depois?: string
+  }
 }
 
 export interface AchadosFile {

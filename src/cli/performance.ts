@@ -10,6 +10,7 @@ import {
   compareVersions,
   DEFAULT_PAIRS,
   DEFAULT_STABILITY_ROUNDS,
+  describeScreen,
   diagnoseRunning,
   type LoadedPerformanceMission,
   loadPerformanceMission,
@@ -17,11 +18,12 @@ import {
   parseProbeFile,
   renderMap,
   runRound,
+  runScreen,
   withServer,
 } from '../modules/performance/index.js'
 
 const USAGE = `Uso: qa performance ETAPA --missao missao.json
-Etapas: conferir | mapear | medir --teste arquivo --versao nome [--id nome] | diagnosticar --versao nome --requisicoes arquivo.json [--id nome] | comparar --teste arquivo --api "GET /x" --original a --alterada b [--pares 5] [--equivalencia requisicoes.json] [--estabilidade 2] [--id nome] | relatorio --achados achados.json`
+Etapas: conferir | mapear | medir --teste arquivo --versao nome [--id nome] | diagnosticar --versao nome --requisicoes arquivo.json [--id nome] | comparar --teste arquivo --api "GET /x" --original a --alterada b [--pares 5] [--equivalencia requisicoes.json] [--estabilidade 2] [--id nome] | tela --roteiro tela.json --ambiente nome [--versao nome] --id nome | relatorio --achados achados.json`
 
 function parse(args: string[]) {
   return parseArgs({
@@ -39,6 +41,8 @@ function parse(args: string[]) {
       estabilidade: { type: 'string' },
       equivalencia: { type: 'string' },
       achados: { type: 'string' },
+      roteiro: { type: 'string' },
+      ambiente: { type: 'string' },
       id: { type: 'string' },
     },
   })
@@ -150,6 +154,16 @@ async function compare(loaded: LoadedPerformanceMission, values: Values): Promis
   return describe(result)
 }
 
+async function screen(loaded: LoadedPerformanceMission, values: Values): Promise<string> {
+  const result = await runScreen(loaded, {
+    script: read(resolve(loaded.cwd, need(values, 'roteiro'))),
+    ambiente: need(values, 'ambiente'),
+    versao: values.versao,
+    id: need(values, 'id'),
+  })
+  return describeScreen(result)
+}
+
 async function report(loaded: LoadedPerformanceMission, values: Values): Promise<string> {
   const { renderReports } = await import('../modules/performance/report/index.js')
   const files = await renderReports(loaded, resolve(loaded.cwd, need(values, 'achados')))
@@ -168,6 +182,7 @@ const STAGES: Record<string, Stage> = {
   medir: measure,
   diagnosticar: diagnose,
   comparar: compare,
+  tela: screen,
   relatorio: report,
 }
 

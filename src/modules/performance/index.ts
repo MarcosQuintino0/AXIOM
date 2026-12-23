@@ -9,3 +9,4 @@ export {
 export { parseProbeFile, type ProbeFile } from './requests.js'
 export { runRound, withServer } from './rounds.js'
 export { assertSafeToLoad, loadProblems, READ_ONLY } from './safety.js'
+export { describeScreen, runScreen } from './screen/index.js'

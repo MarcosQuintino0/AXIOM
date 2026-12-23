@@ -1,4 +1,8 @@
-import type { PerformanceMission, PerformanceVersion } from '../../contracts/performance.js'
+import type {
+  AmbienteDeTela,
+  PerformanceMission,
+  PerformanceVersion,
+} from '../../contracts/performance.js'
 
 type Data = Record<string, unknown>
 
@@ -130,6 +134,44 @@ function apiAddress(read: Reader, value: unknown): PerformanceMission['api'] {
   }
 }
 
+/** An origin only: the paths come from the screen script. */
+function screenOrigin(read: Reader, value: unknown, path: string): string {
+  const text = read.text(value, path)
+  const url = URL.canParse(text) ? new URL(text) : undefined
+  const origin = url && /^https?:$/.test(url.protocol) && url.href === url.origin + '/'
+  if (text && !origin)
+    read.problems.push(`${path} precisa ser só a origem, como http://127.0.0.1:5173`)
+  return text
+}
+
+function screenEnvironment(read: Reader, value: unknown, path: string): AmbienteDeTela {
+  const data = read.object(value, path, ['endereco', 'autorizado_por', 'permitir'])
+  const by = read.optionalText(data.autorizado_por, path + '.autorizado_por')
+  const allowed =
+    data.permitir === undefined ? undefined : read.list(data.permitir, path + '.permitir', 0)
+  if (allowed?.some((entry) => !/^(POST|PUT|PATCH|DELETE) \/[^\s?#]*$/.test(entry)))
+    read.problems.push(`${path}.permitir aceita método e caminho, como "POST /api/auth/login"`)
+  return {
+    endereco: screenOrigin(read, data.endereco, path + '.endereco'),
+    ...(by ? { autorizado_por: by } : {}),
+    ...(allowed ? { permitir: allowed } : {}),
+  }
+}
+
+function screens(read: Reader, value: unknown): PerformanceMission['telas'] | undefined {
+  if (value === undefined) return undefined
+  if (!isData(value)) {
+    read.problems.push('telas precisa ser um objeto de ambientes por nome')
+    return undefined
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([name, item]) => [
+      name,
+      screenEnvironment(read, item, 'telas.' + name),
+    ]),
+  )
+}
+
 function optionalLists(read: Reader, data: Data): Partial<PerformanceMission> {
   const secrets =
     data.segredos_k6 === undefined ? undefined : read.list(data.segredos_k6, 'segredos_k6', 0)
@@ -147,6 +189,7 @@ function optionalFields(read: Reader, data: Data): Partial<PerformanceMission> {
   const automacao = read.optionalText(data.automacao, 'automacao')
   const ambiente = read.map(data.ambiente_k6, 'ambiente_k6')
   const banco = database(read, data.banco)
+  const telas = screens(read, data.telas)
   const confirmed = data.pasta_k6_dentro_do_produto
   if (confirmed !== undefined && typeof confirmed !== 'boolean')
     read.problems.push('pasta_k6_dentro_do_produto precisa ser true ou false')
@@ -155,6 +198,7 @@ function optionalFields(read: Reader, data: Data): Partial<PerformanceMission> {
     ...(automacao ? { automacao } : {}),
     ...(ambiente ? { ambiente_k6: ambiente } : {}),
     ...(banco ? { banco } : {}),
+    ...(telas ? { telas } : {}),
     ...(confirmed === true ? { pasta_k6_dentro_do_produto: true } : {}),
     ...optionalLists(read, data),
   }
@@ -175,6 +219,7 @@ const FIELDS = [
   'versoes',
   'restaurar',
   'limites',
+  'telas',
 ]
 
 /** Strict parse of untrusted data. `mission` is only present when there are no problems. */
