@@ -4,7 +4,7 @@ export const MIN_GAIN_PERCENT = 20
 export const MIN_GAIN_MS = 50
 export const MIN_PAIRS = 5
 export const MIN_CHECKS_PERCENT = 99
-/** A gain must exceed the noise of the same version by this factor to be called proven. */
+/** Noise of the original against itself raises the required gain by this factor. */
 export const NOISE_FACTOR = 2
 
 export interface QueryCounts {
@@ -27,6 +27,10 @@ export interface VerdictInput {
 }
 
 export type Verdict = Comparacao['veredito']
+
+/** 20%, or twice the noise of the original version when the machine oscillates more. */
+export const requiredGain = (stability: Comparacao['estabilidade']): number =>
+  Math.max(MIN_GAIN_PERCENT, (stability?.diferenca_percentual ?? 0) * NOISE_FACTOR)
 
 const format = (value: number) => value.toFixed(1).replace('.', ',')
 
@@ -116,10 +120,10 @@ function judgeSpeed(input: VerdictInput): Verdict {
     }
   if (pares.length < MIN_PAIRS)
     return inconclusive(`foram feitos ${pares.length} pares; o mínimo é ${MIN_PAIRS}`)
-  const noise = input.estabilidade?.diferenca_percentual ?? 0
-  if (resumo.ganho_percentual < noise * NOISE_FACTOR)
+  const required = requiredGain(input.estabilidade)
+  if (resumo.ganho_percentual < required)
     return inconclusive(
-      `ganho de ${gain}% não chega ao dobro da variação da própria versão original (${format(noise)}%)`,
+      `ganho de ${gain}%, mas a oscilação deste ambiente exige pelo menos ${format(required)}%`,
     )
   if (!equivalencia || equivalencia.comparadas === 0)
     return inconclusive('as respostas das duas versões não foram comparadas')

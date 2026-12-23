@@ -74,8 +74,8 @@ Relevância prática é pelo menos uma destas: economia de 50 ms ou mais, passar
 
 ## Como a estabilidade é julgada
 
-Antes dos pares, a CLI mede a versão original contra ela mesma. O limite de diferença é de 5% no p95 e de 10% no p99, porque o p99 depende só das chamadas mais lentas e oscila mais. Para ser `comprovado`, o ganho precisa passar de 20% **e** ser pelo menos o dobro da variação medida.
+Antes dos pares, a CLI mede a versão original contra ela mesma. A diferença é o ruído do ambiente, e ele aumenta a exigência: para ser `comprovado`, o ganho precisa ser de pelo menos 20% **ou o dobro do ruído, o que for maior**. Com 18% de ruído, só um ganho a partir de 36% serve de prova. Acima de 25% de ruído, a comparação para.
 
-A calibração veio do laboratório em 22/12/2026, com 1.200 respostas por rodada: a mesma versão variou 1% no p95 e 9,3% no p99. A proposta inicial de 5% para as duas medidas interrompia uma máquina adequada. Quatro rodadas não bastam para fixar o valor em outras máquinas. Reveja-o quando houver mais medições.
+A regra foi calibrada no laboratório em 22/12/2026. A proposta inicial era parar com mais de 5% de diferença. Em duas execuções, com 1.200 respostas por rodada, a mesma versão variou 9,3% e 18% no p99, enquanto a mediana quase não mudou. O p99 de 1.200 respostas depende das 12 mais lentas. Um corte fixo reprovava a máquina ao acaso, sem proteger melhor a conclusão. Rodadas mais longas reduzem o ruído e permitem provar ganhos menores.
 
 A comparação pode ser retomada com o mesmo `--id`. Mudança em script, carga, comando ou arquivo executado exige outro `--id`.

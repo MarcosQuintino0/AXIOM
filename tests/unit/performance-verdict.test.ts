@@ -31,13 +31,14 @@ test('proven only with every criterion', () => {
   assert.equal(situation(input(five(500, 200), { estabilidade: unstable })), 'inconclusivo')
 })
 
-test('a gain below twice the noise of the original is inconclusive', () => {
-  const noisy = { diferenca_percentual: 9, limite_percentual: 10, estavel: true }
-  assert.equal(situation(input(five(500, 400), { estabilidade: noisy })), 'comprovado')
-  const noisier = { ...noisy, diferenca_percentual: 9.9 }
-  assert.equal(situation(input(five(1000, 802), { estabilidade: noisier })), 'promissor')
-  const beyond = { ...noisy, diferenca_percentual: 11, limite_percentual: 12 }
-  assert.equal(situation(input(five(500, 395), { estabilidade: beyond })), 'inconclusivo')
+test('noise of the original raises the required gain', () => {
+  const noise = (diferenca_percentual: number) => ({
+    estabilidade: { diferenca_percentual, limite_percentual: 25, estavel: true },
+  })
+  assert.equal(situation(input(five(500, 400), noise(9))), 'comprovado')
+  assert.equal(situation(input(five(500, 400), noise(18))), 'inconclusivo')
+  assert.equal(situation(input(five(500, 320), noise(18))), 'comprovado')
+  assert.equal(situation(input(five(500, 325), noise(18))), 'inconclusivo')
 })
 
 test('relevance: 50 ms, fewer queries without growth, target or capacity', () => {
