@@ -11,6 +11,10 @@ export async function automationCommand(root: string, args: string[]): Promise<u
   const [action = '', ...parameters] = args
   if (action === 'api') return apiDispatch(root, parameters)
   if (action === 'decide') return decideCommand(root, parameters)
+  if (action === 'access') {
+    const { accessCommand } = await import('./access/index.js')
+    return accessCommand(root, parameters)
+  }
   return projectDispatch(root, action, parameters)
 }
 
@@ -127,7 +131,7 @@ function validateReview(
 ): asserts file is string {
   check(
     action === 'document' || action === 'gate',
-    'Expected automation api|decide|project|rules|standards|audit|adopt|contrast|identity|link|doctor|forensics|document|gate|maintenance|oracle|promotion|risk|tools',
+    'Expected automation access|api|decide|project|rules|standards|audit|adopt|contrast|identity|link|doctor|forensics|document|gate|maintenance|oracle|promotion|risk|tools',
   )
   check(file, 'Expected one JSON file, plus a scope JSON for gate')
 }

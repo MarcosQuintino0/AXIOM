@@ -117,6 +117,15 @@ const LABELS = new Map<string, string>([
   ['parallel-unknown', 'Paralelismo não informado'],
   ['unidentified-tests', 'Testes sem ID de caso'],
   ['no-results', 'Sem resultados'],
+  ['cost', 'Custo cobrado'],
+  ['job-cost-missing', 'Sem custo de job'],
+  ['job-phase-missing', 'Etapa do job não informada'],
+  ['billed-minutes-missing', 'Minutos cobrados não informados'],
+  ['billed-minutes-increased', 'Minutos cobrados acima da referência'],
+  ['cohort-without-measurements', 'Coorte sem medições'],
+  ['cohort-pending', 'Coorte pendente'],
+  ['cohort-rejected', 'Coorte rejeitada'],
+  ['diagnostic-does-not-qualify', 'O diagnóstico não qualifica'],
 ])
 
 /** Translate a known code, keeping a numeric suffix. An unknown code is shown as it is. */
@@ -126,10 +135,13 @@ export function translate(code: string): string {
   return known === undefined ? code : [known, ...rest].join(': ')
 }
 
-const number = (value: number, digits: number) =>
+/** Number with a decimal comma, cut to the given digits. */
+export const number = (value: number, digits: number) =>
   String(Number(value.toFixed(digits))).replace('.', ',')
 
-const millis = (value: number | null) => (value === null ? 'sem medição' : `${number(value, 3)} ms`)
+/** Milliseconds, or an explicit mark of a missing measurement. */
+export const millis = (value: number | null) =>
+  value === null ? 'sem medição' : `${number(value, 3)} ms`
 
 const percent = (value: number | null) => (value === null ? 'sem medição' : `${number(value, 1)}%`)
 
@@ -145,7 +157,7 @@ function enumerate(items: string[], empty: string, render: (item: string) => str
 }
 
 /** Escaped table with a caption; the first cell of each row is its header. */
-function table(caption: string, headers: string[], rows: string[][], empty: string) {
+export function table(caption: string, headers: string[], rows: string[][], empty: string) {
   if (!rows.length) return `<h4>${esc(caption)}</h4><p class="muted">${esc(empty)}</p>`
   const head = headers.map((text) => `<th scope="col">${esc(text)}</th>`).join('')
   const body = rows.slice(0, SHOWN).map(([first = '', ...others]) => {

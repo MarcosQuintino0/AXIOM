@@ -1,4 +1,5 @@
 import { esc } from '../map/html.js'
+import { renderCohorts, renderCost } from './html-cohorts.js'
 import {
   renderComparisons,
   renderEstimates,
@@ -34,6 +35,7 @@ function laboratory(lab: LaboratoryReport, index: number, purpose: Purpose) {
     `<p>Produto: <b>${esc(lab.product)}</b>. Versão: <b>${esc(lab.version)}</b>. ` +
     `Ambiente: <b>${esc(lab.environment)}</b>. Referência: <b>${esc(lab.reference)}</b>.</p>` +
     renderProfiles(lab.performance.profiles) +
+    renderCost(lab.cost) +
     renderComparisons(lab.performance.comparisons) +
     renderProblems(lab.performance, lab.runs) +
     renderEstimates(lab.distribution, lab.adaptive) +
@@ -55,6 +57,6 @@ export function renderBenchmark(report: BenchmarkReport): string {
     `<title>Desempenho da suíte de API</title><style>${style}</style></head><body>` +
     `<header><h1>Desempenho da suíte de API</h1>${overview(report)}` +
     `<nav aria-label="Laboratórios"><ul>${links}</ul></nav></header>` +
-    `<main>${sections.join('')}</main></body></html>\n`
+    `<main>${renderCohorts(report)}${sections.join('')}</main></body></html>\n`
   )
 }

@@ -51,7 +51,43 @@ export interface Profile {
   fullyParallel: boolean
 }
 
+/** Where the suite ran. Together with product and workers it scopes a qualification. */
+export interface RunnerIdentity {
+  tool: string
+  version: string
+  os: string
+  /** Machine class, such as `4cpu`. */
+  machine: string
+}
+
+/** One cohort that the operator expects to qualify. */
+export interface CohortRequest {
+  product: string
+  runner: RunnerIdentity
+  workers: number
+}
+
+export const JOB_STATUSES = ['passed', 'failed', 'cancelled'] as const
+export const PREPARATION_STEPS = ['checkoutMs', 'installMs', 'browserMs', 'setupMs'] as const
+export const JOB_STEPS = [...PREPARATION_STEPS, 'executionMs', 'teardownMs'] as const
+export type JobStep = (typeof JOB_STEPS)[number]
+
+/** One billed job, including failed, cancelled and repeated ones. */
+export interface JobRecord {
+  id: string
+  status: (typeof JOB_STATUSES)[number]
+  repetition: number
+  steps: Record<JobStep, number | null>
+  billedMinutes: number | null
+  /** Declared rule used when the provider figure is not supplied. */
+  billing: { roundingMinutes: number; multiplier: number } | null
+}
+
 export interface RunRequest {
+  runner?: RunnerIdentity
+  jobs?: JobRecord[]
+  /** Elapsed time from the first job start to the last job end. */
+  wallMs?: number
   id: string
   profile: string
   pair: number
@@ -95,6 +131,7 @@ export interface LaboratoryRequest {
   product: string
   version: string
   environment: string
+  runner?: RunnerIdentity
   /** Playwright project under analysis. Empty for the unnamed project. */
   nativeProject: string
   capacity: Capacity
@@ -113,6 +150,7 @@ export interface BenchmarkRequest {
   purpose: Purpose
   /** Laboratories that the qualification must cover. A missing one keeps the result pending. */
   coverage: string[]
+  cohorts?: CohortRequest[]
   laboratories: LaboratoryRequest[]
 }
 
@@ -291,7 +329,8 @@ export interface AdaptiveView {
 export type Verdict = 'met' | 'not-met' | 'pending'
 
 export interface CriterionView {
-  code: 'evidence' | 'equivalence' | 'controls' | 'residue' | 'defects' | 'protocol' | 'gain'
+  code:
+    'evidence' | 'equivalence' | 'controls' | 'residue' | 'defects' | 'protocol' | 'gain' | 'cost'
   verdict: Verdict
   reasons: string[]
 }
@@ -341,6 +380,35 @@ export interface LaboratoryReport {
   adaptive: AdaptiveView
   /** Empty for a diagnostic, which never qualifies. */
   qualification: QualificationView[]
+  runner?: RunnerIdentity
+  cost?: ProfileCost[]
+}
+
+/** Job totals of one profile. A total is null when any run or job lacks the value. */
+export interface ProfileCost {
+  profile: string
+  runs: number
+  runsWithoutJobs: number
+  jobs: number
+  failedJobs: number
+  cancelledJobs: number
+  repeatedJobs: number
+  preparationMs: number | null
+  executionMs: number | null
+  teardownMs: number | null
+  /** Sum of the time of every job. */
+  machineMs: number | null
+  /** Sum of the elapsed time of every run. */
+  wallMs: number | null
+  billedMinutes: number | null
+}
+
+export interface CohortReport extends CohortRequest {
+  /** True when the request listed the cohort, even without measurements. */
+  declared: boolean
+  status: 'evidence-sufficient' | 'rejected' | 'pending'
+  reasons: string[]
+  candidates: { laboratory: string; profile: string; status: QualificationView['status'] }[]
 }
 
 export interface BenchmarkReport {
@@ -352,4 +420,5 @@ export interface BenchmarkReport {
   acceptance: 'not-granted'
   coverage: { required: string[]; covered: string[]; missing: string[]; reasons: string[] }
   laboratories: LaboratoryReport[]
+  cohorts?: CohortReport[]
 }

@@ -1,6 +1,6 @@
 # Limites da análise de performance
 
-A análise de performance mede e compara um backend local autorizado. A decisão que permite a cópia descartável está no [ADR 0066](../arquitetura/decisoes/0066-copia-descartavel.md).
+A análise de performance mede e compara um backend local autorizado. A decisão que permite a cópia descartável está no [ADR 0067](../arquitetura/decisoes/0067-copia-descartavel.md).
 
 ## O que é permitido
 

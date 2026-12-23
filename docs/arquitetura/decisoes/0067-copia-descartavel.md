@@ -1,4 +1,4 @@
-# 0066 · Cópia descartável para análise de performance
+# 0067 · Cópia descartável para análise de performance
 
 Estado · Aceita · 2026-12-22
 

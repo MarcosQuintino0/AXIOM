@@ -1,6 +1,7 @@
 import { requireThat as check } from '../../../core/shared/assertions.js'
 import { fields, list, oneOf, relativePath, text } from '../input-fields.js'
 import { type Constraint, declaredConstraint, outcomeConstraint } from './constraint.js'
+import { parsePins, parseSubject } from './pins.js'
 import { type Json, jsonValue } from './values.js'
 
 const PURPOSES = ['acceptance', 'characterization'] as const
@@ -138,15 +139,10 @@ export function parseAuthority(value: unknown) {
 /** Execution that the reviewer approves. `project` is the name in the capture, not a folder. */
 function parseExecution(value: unknown) {
   const raw = fields(value, 'execution', ['project', 'testRevision', 'subject'])
-  const subject = fields(raw.subject, 'execution subject', ['stage', 'target', 'field'])
   return {
     project: text(raw.project, 'execution project', 240),
     testRevision: text(raw.testRevision, 'execution testRevision', 240),
-    subject: {
-      stage: oneOf(subject.stage, 'subject stage', ['request', 'api', 'persistence', 'ui']),
-      target: text(subject.target, 'subject target', 500),
-      field: text(subject.field, 'subject field', 500),
-    },
+    subject: parseSubject(raw.subject),
   }
 }
 
@@ -187,7 +183,7 @@ function parseInitial(value: unknown) {
 
 /** Parse the reviewer's decisions. */
 export function parseReviews(value: unknown) {
-  const raw = fields(value, 'reviews', ['schema', 'reviews'], ['changes', 'initial'])
+  const raw = fields(value, 'reviews', ['schema', 'reviews'], ['changes', 'initial', 'pins'])
   check(raw.schema === 1, 'Expected oracle reviews schema 1')
   const reviews = list(raw.reviews, 'reviews', 500).map(parseReview)
   const changes = list(raw.changes ?? [], 'changes', 500).map(parseChange)
@@ -195,6 +191,7 @@ export function parseReviews(value: unknown) {
     reviews: unique(reviews, (item) => item.assertion, 'review of one assertion'),
     changes,
     initial: parseInitial(raw.initial),
+    pins: parsePins(raw.pins),
   }
 }
 

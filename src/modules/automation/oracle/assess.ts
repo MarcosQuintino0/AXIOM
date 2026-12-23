@@ -1,6 +1,8 @@
 import { compareBaseline } from './baseline.js'
 import { parseManifest, parseReviews, type Rule } from './documents.js'
 import { assertionReasons, type Context } from './evaluate.js'
+import { diskFindings } from './file-links.js'
+import { linkStatus } from './links.js'
 import { fileHash, loadSubject, readHashed, type Subject } from './load.js'
 import { type Code, disposition, type Finding, finding, REASONS } from './reasons.js'
 import { canonical, sha256 } from './values.js'
@@ -141,7 +143,13 @@ export async function assessRequest(root: string, requestPath: string, seal?: st
   const verification = verificationOf(seal, roles.seal)
   judged.findings.push(...changes.findings, ...unasserted(subject), ...orphans(context))
   if (verification === 'seal-mismatch') judged.findings.push(finding('seal-mismatch'))
-  return { report: conclude(judged, verification), context }
+  const { pins } = roles.reviews
+  if (pins?.files) {
+    const { project } = subject.inventory.selection
+    judged.findings.push(...(await diskFindings(root, project, pins.files)))
+  }
+  const report = { ...conclude(judged, verification), link: linkStatus(pins, 'review') }
+  return { report, context }
 }
 
 /** Judge every expected value against the authority, the reviews and the preserved baseline. */

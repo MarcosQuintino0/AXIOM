@@ -70,6 +70,34 @@ export const REASONS = {
   'captured-divergence': [undefined, 'blocker', 'The captured value does not meet the assertion'],
   'observed-mismatch': [undefined, 'blocker', 'The declared observation differs from the capture'],
   'not-captured': [undefined, 'blocker', 'The capture has no single value for this subject'],
+  'reviewed-file-unavailable': [undefined, 'blocker', 'A pinned file cannot be read'],
+  'reviewed-file-changed': [undefined, 'blocker', 'A pinned file changed after the review'],
+  'files-missing': [undefined, 'blocker', 'A mandatory run has no list of executed files'],
+  'files-duplicated': [undefined, 'blocker', 'A run has more than one list of executed files'],
+  'files-incomplete': [undefined, 'blocker', 'The run cannot state every file that it loaded'],
+  'unreviewed-file-executed': [undefined, 'blocker', 'The run loaded a file that was not reviewed'],
+  'executed-file-differs': [undefined, 'blocker', 'The run loaded other content than reviewed'],
+  'reviewed-file-not-executed': [undefined, 'blocker', 'A reviewed file was not executed'],
+  'pinned-assertion-unreviewed': [
+    undefined,
+    'blocker',
+    'A pinned comparison names no accepted assertion',
+  ],
+  'comparison-omitted': [undefined, 'blocker', 'A mandatory comparison was not executed'],
+  'comparison-moved': [
+    undefined,
+    'blocker',
+    'A mandatory comparison ran at another step or target',
+  ],
+  'comparison-weakened': [undefined, 'blocker', 'The executed comparison is weaker than pinned'],
+  'comparison-failed': [undefined, 'blocker', 'A mandatory comparison did not match'],
+  'comparison-duplicated': [undefined, 'blocker', 'A mandatory comparison has several readings'],
+  'capture-missing': [undefined, 'blocker', 'A mandatory run has no captured attempt'],
+  'capture-duplicated': [undefined, 'blocker', 'A mandatory run has several captured attempts'],
+  'capture-not-passed': [undefined, 'blocker', 'The captured attempt did not pass completely'],
+  'capture-pin-mismatch': [undefined, 'blocker', 'Capture reports differ from the pinned ones'],
+  'evidence-foreign': [undefined, 'blocker', 'Evidence belongs to no mandatory run'],
+  'evidence-not-pinned': [undefined, 'blocker', 'No sealed pin requires this evidence'],
 } as const satisfies Record<
   string,
   readonly [Disposition | undefined, Severity | undefined, string]
@@ -87,6 +115,8 @@ export interface Finding {
   criterion?: string
   case?: string
   run?: string
+  file?: string
+  field?: string
 }
 
 /** Build a finding with the severity and message of its code. */

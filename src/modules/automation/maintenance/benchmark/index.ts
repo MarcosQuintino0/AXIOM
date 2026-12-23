@@ -3,6 +3,8 @@ import { readMapJson } from '../../../product-map/files.js'
 import { exactJson } from '../exact.js'
 import { compareText } from '../view.js'
 import { suggestProfile } from './adaptive.js'
+import { assessCohorts } from './cohort.js'
+import { measureCost, usesCost } from './cost.js'
 import { planDistribution } from './distribution.js'
 import { parseBenchmark } from './input.js'
 import { loadLaboratory } from './load.js'
@@ -48,6 +50,8 @@ function reportLaboratory(laboratory: LoadedLaboratory, purpose: Purpose): Labor
       purpose === 'diagnostic'
         ? []
         : comparisons.map((comparison) => qualify(laboratory, comparison, unstable)),
+    ...(request.runner ? { runner: request.runner } : {}),
+    ...(usesCost(laboratory) ? { cost: measureCost(laboratory) } : {}),
   }
 }
 
@@ -75,10 +79,15 @@ function overallStatus(
   purpose: Purpose,
   laboratories: LaboratoryReport[],
   { missing, reasons }: BenchmarkReport['coverage'],
+  cohorts: BenchmarkReport['cohorts'],
 ): BenchmarkReport['status'] {
   if (purpose === 'diagnostic') return 'diagnostic'
+  const states = (cohorts ?? []).map(({ status }) => status)
   if (laboratories.some((item) => laboratoryState(item) === 'rejected')) return 'rejected'
-  return missing.length || reasons.length ? 'pending' : 'evidence-sufficient'
+  // The overall figure never stands above the worst cohort.
+  if (states.includes('rejected')) return 'rejected'
+  const open = states.some((state) => state !== 'evidence-sufficient')
+  return open || missing.length || reasons.length ? 'pending' : 'evidence-sufficient'
 }
 
 /** The same execution cannot stand for two products, versions or environments. */
@@ -101,13 +110,15 @@ export async function benchmarkCommand(root: string, path: string): Promise<Benc
   requireSeparateReports(loaded)
   const laboratories = loaded.map((item) => reportLaboratory(item, request.purpose))
   const coverage = assessCoverage(request, laboratories)
+  const cohorts = assessCohorts(request, laboratories)
   return {
     schema: 1,
     kind: 'automation-benchmark',
     purpose: request.purpose,
-    status: overallStatus(request.purpose, laboratories, coverage),
+    status: overallStatus(request.purpose, laboratories, coverage, cohorts),
     acceptance: 'not-granted',
     coverage,
     laboratories,
+    ...(cohorts ? { cohorts } : {}),
   }
 }

@@ -6,6 +6,7 @@ import { parseOperations } from '../risk/input.js'
 import { parseCatalog } from '../rules/catalog-manifest.js'
 import { resolveRules } from '../rules/resolve.js'
 import { inventoryCases } from '../standards/inventory.js'
+import { loadCoverage } from './coverage/input.js'
 import { loadEvidence, parseEvidenceSource } from './evidence.js'
 import { exactJson } from './exact.js'
 import type {
@@ -29,6 +30,7 @@ const OPTIONAL = [
   'current',
   'baseline',
   'approvals',
+  'coverage',
   'contract',
   'changedFiles',
   'trials',
@@ -96,13 +98,17 @@ function present<T extends object>(value: { [K in keyof T]: T[K] | undefined }) 
 function optionalPaths(data: Record<string, unknown>) {
   const path = (name: string) => optional(data[name], (value) => relativePath(value, name))
   return present<
-    Pick<MaintenanceRequest, 'specRoot' | 'operations' | 'inventory' | 'catalog' | 'approvals'>
+    Pick<
+      MaintenanceRequest,
+      'specRoot' | 'operations' | 'inventory' | 'catalog' | 'approvals' | 'coverage'
+    >
   >({
     specRoot: path('specRoot'),
     operations: path('operations'),
     inventory: path('inventory'),
     catalog: path('catalog'),
     approvals: path('approvals'),
+    coverage: path('coverage'),
   })
 }
 
@@ -239,6 +245,7 @@ export async function loadMaintenance(root: string, path: string): Promise<Maint
     current: request.current ? evidence.get(request.current) : undefined,
     baseline: await loadBaseline(request, evidence, read),
     approvals: request.approvals ? parseApprovals(await read(request.approvals)) : [],
+    ...(request.coverage && { coverage: await loadCoverage(root, request.coverage) }),
     findings: [...findings, ...linkFindings(requirements, rules)],
   }
 }

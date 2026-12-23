@@ -1,11 +1,21 @@
 import { redact } from '../../../../context/safety.js'
 import { FAMILIES } from '../../risk/families.js'
+import { buildCoverage, coverageNeedsReview } from '../coverage/index.js'
+import type { CoverageView } from '../coverage/model.js'
 import type { MaintenanceContext, MaintenanceFinding } from '../model.js'
 import { countRisks } from '../risks/index.js'
 import { compareText } from '../view.js'
 import { comparisonConcerns } from './concerns.js'
 import { gapQueue } from './gaps.js'
-import type { ApiMap, GapItem, MapParts, MapStatus, MapSummary, OperationNode } from './model.js'
+import type {
+  ApiMap,
+  GapItem,
+  MapParts,
+  MapStatus,
+  MapSummary,
+  OperationNode,
+  Presence,
+} from './model.js'
 import { indexParts, requirementNode, ruleNode } from './nodes.js'
 import { buildOperations } from './operations.js'
 
@@ -34,16 +44,29 @@ function limitationsOf(context: MaintenanceContext, { discovery }: MapParts) {
 }
 
 /** Blockers win; any report in review, finding, gap or comparison concern prevents `complete`. */
-function statusOf(parts: MapParts, findings: MaintenanceFinding[], gaps: GapItem[]): MapStatus {
+function statusOf(
+  parts: MapParts,
+  findings: MaintenanceFinding[],
+  gaps: GapItem[],
+  coverage: CoverageView | null,
+): MapStatus {
   const reports = [parts.proofs.status, parts.impact.status, parts.efficacy.status]
   if (reports.includes('blocked') || findings.some(({ severity }) => severity === 'blocker'))
     return 'blocked'
+  if (coverage && coverage.blockers.fields + coverage.blockers.access > 0) return 'blocked'
   const open =
+    (coverage !== null && coverageNeedsReview(coverage)) ||
     reports.includes('review') ||
     findings.length > 0 ||
     gaps.length > 0 ||
     comparisonConcerns(parts.comparisons ?? null).length > 0
   return open ? 'review' : 'complete'
+}
+
+function presenceCounts(operations: OperationNode[]): Record<Presence, number> {
+  const counts = { confirmed: 0, candidate: 0, unknown: 0 }
+  for (const { presence } of operations) counts[presence] += 1
+  return counts
 }
 
 function summaryOf(
@@ -76,6 +99,7 @@ function summaryOf(
       .filter((cell) => cell.status === 'not-assessed').length,
     operationsWithoutPlan: operations.filter((item) => !planned(context, item)).length,
     requirementsWithoutCase: operations.flatMap((item) => item.links.missingFromInventory).length,
+    presence: presenceCounts(operations),
   }
 }
 
@@ -120,6 +144,7 @@ export function buildApiMap(context: MaintenanceContext, parts: MapParts): ApiMa
   const findings = findingsOf(context, parts)
   const families = columns.map((id) => ({ id, label: FAMILIES[id][0] }))
   const gaps = gapQueue(operations, families, (node) => planned(context, node))
+  const coverage = buildCoverage(context, proofs)
   return {
     schema: 1,
     kind: 'automation-api-map',
@@ -128,7 +153,7 @@ export function buildApiMap(context: MaintenanceContext, parts: MapParts): ApiMa
         .split(/[\\/]+/u)
         .filter(Boolean)
         .at(-1) ?? 'projeto',
-    status: statusOf(parts, findings, gaps),
+    status: statusOf(parts, findings, gaps, coverage),
     acceptance: proofs.acceptance,
     delivery: {
       evidence: proofs.evidence,
@@ -153,5 +178,6 @@ export function buildApiMap(context: MaintenanceContext, parts: MapParts): ApiMa
     limitations: limitationsOf(context, parts),
     gaps,
     rounds: roundsOf(operations, parts),
+    coverage,
   }
 }

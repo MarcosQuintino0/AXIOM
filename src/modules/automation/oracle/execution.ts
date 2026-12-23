@@ -2,7 +2,7 @@ import { requireThat as check } from '../../../core/shared/assertions.js'
 import { readMapJson } from '../../product-map/files.js'
 import { choice, entries, fields, label, runLabel } from '../../product-map/validation.js'
 import { collectContrast } from '../collect.js'
-import type { Checkpoint, Observation } from '../diagnostics/types.js'
+import type { Checkpoint, Observation, Scope } from '../diagnostics/types.js'
 import { strictJson } from '../json.js'
 import { exactNumbers } from './values.js'
 
@@ -17,6 +17,10 @@ export interface Origin {
 
 /** Reviewed attempt with the effect and the typed observations of its own trace. */
 export interface Execution extends Origin {
+  scope?: Scope
+  /** Deployment token and native attempt, which bind evidence files to this run. */
+  delivery?: string
+  attempt?: { run: string; repeat: number; retry: number }
   effect: Checkpoint
   observations: Pick<Observation, 'subject' | 'value'>[]
 }
@@ -44,11 +48,14 @@ async function linkExecutions(root: string, link: ReturnType<typeof parseLink>) 
   return attempts.map(({ attempt, traceIndex }): Execution => {
     const events = data[link.side].traces[traceIndex]?.events ?? []
     return {
+      scope,
       binding: link.binding,
       testRevision: scope.testRevision,
       run: runLabel(JSON.stringify([attempt.run, attempt.repeat, attempt.retry])),
       caseId: attempt.caseId,
       project: scope.project,
+      delivery: data[link.side].delivery,
+      attempt: { run: attempt.run, repeat: attempt.repeat, retry: attempt.retry },
       effect: data.effect,
       observations: events.filter((event) => event.kind === 'observation'),
     }

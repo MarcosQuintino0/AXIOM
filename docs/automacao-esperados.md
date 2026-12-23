@@ -183,6 +183,161 @@ Com `baseline`, cada mudança precisa de uma entrada em `changes`:
 `kind` é `removed`, `changed` ou `relaxed`. Se a revisão da regra mudou,
 informe `ruleRevision` com a nova.
 
+## Vínculo com a execução
+
+Sem este vínculo, o gate não sabe se os arquivos e as comparações revisados são
+os que rodaram. O revisor pode fixar isso no campo opcional `pins` de
+`reviews.json`. O selo cobre o arquivo inteiro. Mudar `pins` depois da selagem
+gera `seal-mismatch`.
+
+### O que o revisor fixa
+
+```json
+{
+  "schema": 1,
+  "reviews": [
+    {
+      "assertion": "A1",
+      "reviewer": "revisor",
+      "decision": "approve",
+      "digest": "copie o valor de oracle digest",
+      "reason": "Confere com o contrato",
+      "execution": {
+        "project": "precos-api",
+        "testRevision": "suite-7",
+        "subject": { "stage": "api", "target": "response", "field": "total" }
+      }
+    }
+  ],
+  "initial": { "reviewer": "revisor", "reason": "Primeiro conjunto revisado" },
+  "pins": {
+    "files": [
+      { "path": "tests/precos/total.spec.ts", "sha256": "...", "role": "spec" },
+      { "path": "src/suporte/teste.ts", "sha256": "...", "role": "helper" },
+      { "path": "playwright.config.ts", "sha256": "...", "role": "config" },
+      { "path": "regras/precos.md", "sha256": "...", "role": "rule" }
+    ],
+    "comparisons": [
+      {
+        "assertion": "A1",
+        "subject": { "stage": "api", "target": "response", "field": "total" },
+        "matcher": "equals"
+      }
+    ]
+  }
+}
+```
+
+- `files`: o SHA-256 de cada arquivo. `role` é `spec`, `helper`, `fixture`,
+  `config` ou `rule`. Arquivos `rule` são relativos à raiz do QA. Os demais são
+  relativos a `project`. Liste **todos** os arquivos que a execução carrega,
+  inclusive os de `tools/core/`.
+- `comparisons`: comparações obrigatórias. A asserção dá o caso. `subject` dá a
+  etapa, o alvo e o campo. `matcher` é `equals`, `present` ou `absent`.
+- `captures` (opcional): `[{ "path": "qa/captura.json", "sha256": "..." }]`.
+  Só serve quando a revisão é feita depois da execução.
+
+O reporter de arquivos compara o inventário estático no início e no fim. Lê a sintaxe com TypeScript, ignora comentários e marca chamadas dinâmicas a `import` ou `require` como incompletas. O inventário descreve dependências alcançáveis e não atesta cada instrução executada. Mantenha o executor e o selo separados da autoria. O gate confere também a organização, o produto, o ambiente e o perfil da captura contra o contraste.
+
+### O que o pedido informa depois da execução
+
+```json
+{
+  "schema": 1,
+  "project": "suite",
+  "manifest": "manifest.json",
+  "authority": "authority.json",
+  "reviews": "reviews.json",
+  "captures": ["qa/captura.json"],
+  "executedFiles": ["qa/arquivos.json"]
+}
+```
+
+`captures` são os relatórios do
+[reporter de captura](automacao-api-captura.md). `executedFiles` vem do reporter
+`src/suporte/executed-files.ts`. Os caminhos são relativos à raiz do QA. O selo
+não cobre o pedido nem essas evidências.
+
+Para gerar a lista de arquivos, acrescente o reporter à configuração. Depois
+defina `QA_EXECUTED_FILES_REPORT` com um arquivo novo, além de
+`QA_TEST_REVISION`, `QA_DELIVERY` e `QA_RUN`:
+
+```ts
+reporter: [
+  ['./tools/core/api-capture-reporter.ts', { project: 'precos-api', product: 'precos' }],
+  ['./src/suporte/executed-files.ts', { project: 'precos-api' }],
+],
+```
+
+O resultado tem esta forma:
+
+```json
+{
+  "schema": 1,
+  "project": "precos-api",
+  "testRevision": "suite-7",
+  "delivery": "token-da-entrega",
+  "run": "execucao-1",
+  "complete": true,
+  "files": [{ "path": "tests/precos/total.spec.ts", "sha256": "..." }]
+}
+```
+
+### O que o gate bloqueia
+
+Mesmo com todos os testes verdes:
+
+| Código | Motivo |
+| --- | --- |
+| `reviewed-file-changed`, `reviewed-file-unavailable` | O arquivo mudou ou sumiu depois da revisão |
+| `executed-file-differs` | Rodou um conteúdo diferente do revisado |
+| `unreviewed-file-executed` | Rodou um arquivo que ninguém revisou |
+| `reviewed-file-not-executed` | Spec, apoio ou configuração revisados não rodaram |
+| `files-missing`, `files-duplicated`, `files-incomplete` | Falta a lista, há duas, ou ela não está completa |
+| `comparison-omitted` | A comparação obrigatória não rodou |
+| `comparison-moved` | Rodou em outra etapa ou alvo |
+| `comparison-weakened` | O esperado ou o tipo de prova é mais fraco |
+| `comparison-failed`, `comparison-duplicated` | Não conferiu, ou há mais de uma leitura |
+| `pinned-assertion-unreviewed` | O pin cita uma asserção não aceita |
+| `capture-missing`, `capture-duplicated`, `capture-not-passed` | Sem captura única e completa da tentativa |
+| `capture-pin-mismatch` | A captura difere da que o selo fixou |
+| `evidence-foreign` | Evidência de outra execução, revisão ou entrega |
+| `evidence-not-pinned` | O pedido traz evidência que nenhum pin exige |
+
+Entradas repetidas em `pins` ou na lista de arquivos são erro de leitura. Dado
+ausente nunca conta como aprovação.
+
+O resultado traz `link`, com `files`, `comparisons` e `captures`, e as frases do
+que ficou sem vínculo. Sem `pins`, o resultado aprovado continua o mesmo, e
+`link` informa `not-linked`. No `oracle check` os arquivos fixados são
+conferidos no disco, e o vínculo aparece como `pinned`. Só o gate confere a
+execução.
+
+### Prova de ausência
+
+Uma comparação comum não prova que um campo faltou. Use uma destas provas:
+
+- `ausentes` em `conferirCampos`, que publica `campo (presente)` com `false`;
+- `checkFieldState` de `src/suporte/field-state.ts`, que publica
+  `campo (estado)` com `absent`, `null` ou `value`.
+
+```ts
+checkFieldState(capture, {
+  criterion: 'cliente.sem-cpf',
+  stage: 'api',
+  target: 'response',
+  path: 'cliente.cpf',
+  body,
+  expected: 'absent',
+})
+```
+
+A leitura é `unreadable` quando o pai falta ou não é objeto nem lista, quando o
+corpo não foi interpretado ou quando um getter falha. Ela nunca prova ausência.
+`null` não é ausência. Só contam propriedades próprias. Nenhum conteúdo é
+guardado. No pin, o `field` é o nome puro (`cliente.cpf`) e o `matcher` é
+`absent`. No `subject` de `execution`, use o nome publicado, com o sufixo.
+
 ## Resultado
 
 Cada asserção recebe `accepted`, `clarify`, `investigate`, `characterization`
@@ -249,10 +404,20 @@ Sem contraste revisado (`review` no escopo) ou sem `execution`, o gate com
 - Um arquivo fora de `files` pode mudar sem vencer a revisão.
 - Em `oracle check`, `observed` é só a palavra do autor. O gate o compara com a
   captura quando ela tem o `subject`.
-- `testRevision` é declarada na captura. O gate não prova que ela corresponde
-  aos arquivos cobertos pelo `digest`.
+- `testRevision` é declarada na captura. Sem `pins.files`, o gate não prova que
+  ela corresponde aos arquivos cobertos pelo `digest`.
+- O selo prova que o material não mudou desde a selagem. Não prova quem o
+  escreveu. Capturas e listas de arquivos são declaradas por quem executou.
+- A lista de arquivos segue apenas imports estáticos das specs e da
+  configuração. Não vê arquivos lidos com `fs`, reporters citados por texto nem
+  pacotes instalados. Fixe massas como `fixture`, que é conferida no disco.
+  Import que não se resolve, como um apelido de `tsconfig`, deixa a lista
+  incompleta.
+- A captura não diz o projeto nativo do Playwright ao gate. Duas tentativas do
+  mesmo caso em projetos diferentes bloqueiam como `capture-duplicated`.
 - O revisor responde pela ligação entre `target` e `subject`.
-- A captura não guarda conteúdo de objetos e listas nem compara campo ausente.
-  Um critério cujo único efeito é a ausência de um campo não passa com `--oracle`.
+- A captura não guarda conteúdo de objetos e listas. Um critério cujo único
+  efeito é a ausência de um campo só passa com `--oracle` quando há `pins` e uma
+  [prova de ausência](#prova-de-ausência).
 - A revisão do critério no catálogo e a da regra em `authority.json` não são
   comparadas entre si.

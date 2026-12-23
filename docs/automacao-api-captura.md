@@ -82,6 +82,23 @@ observado. Use alvos estáveis e distintos para pré-condição, primeira
 releitura e releitura após repetição. Associe cada alvo ao ID observado na
 resposta daquele checkpoint.
 
+## Campo ausente, nulo ou ilegível
+
+`equal` descreve `{ "kind": "missing" }` para um valor `undefined`. Isso não
+diz se o campo faltou ou se a leitura não foi possível. Para provar ausência,
+use `checkFieldState` de `src/suporte/field-state.ts`, ou `ausentes` de
+`conferirCampos`. O estado é `absent`, `null`, `value` ou `unreadable`, e
+`unreadable` nunca é um esperado válido. O formato da captura não mudou, e
+relatórios antigos são lidos como antes. Veja a
+[prova de ausência](automacao-esperados.md#prova-de-ausência).
+
+Para ligar a execução aos arquivos revisados, o reporter
+`src/suporte/executed-files.ts` grava em outro arquivo os arquivos carregados e
+seus SHA-256. Ele fica fora de `tools/core/`, cujas versões publicadas não
+mudam. Suítes novas com `--with-data` recebem os dois apoios. Em uma suíte
+existente, copie-os manualmente. Veja o
+[vínculo com a execução](automacao-esperados.md#vínculo-com-a-execução).
+
 ## ID do caso entre planejamento, geração e captura
 
 Para um caso novo que precise circular entre todos os consumidores, use de

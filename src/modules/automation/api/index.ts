@@ -22,10 +22,23 @@ export async function apiCommand(root: string, args: string[]) {
   const [action, ...rest] = args
   if (action === 'workflow') return workflowCommand(root, rest)
   if (action === 'discover') return discoverApi(root, rest)
+  if (action === 'consumption') {
+    const { consumptionCommand } = await import('./consumption/index.js')
+    return consumptionCommand(root, rest)
+  }
+  if (action === 'portability') {
+    check(rest.length === 1, 'Expected automation api portability PILOT.json')
+    const { assessPortability } = await import('./portability.js')
+    return assessPortability(await readMapJson(root, rest[0], strictJson))
+  }
   if (action === 'brief') {
     const { briefCommand } = await import('./workflow/brief.js')
     return briefCommand(root, rest)
   }
+  return evaluateReport(root, action, rest)
+}
+
+async function evaluateReport(root: string, action: string | undefined, rest: string[]) {
   if (action === 'capture' && rest.length === 3 && rest[1] === '--report') {
     const { convertApiCapture } = await import('./capture/index.js')
     const declaration = await readMapJson(root, rest[0], strictJson)
@@ -38,7 +51,7 @@ export async function apiCommand(root: string, args: string[]) {
   }
   check(
     rest.length === 1 && (action === 'metrics' || action === 'capture'),
-    'Expected automation api discover|workflow|brief|metrics|capture FILE.json',
+    'Expected automation api discover|workflow|brief|metrics|capture|consumption|portability FILE.json',
   )
   const data = await readMapJson(root, rest[0], strictJson)
   if (action === 'capture') {
