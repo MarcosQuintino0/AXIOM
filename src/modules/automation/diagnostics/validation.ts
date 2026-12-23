@@ -84,7 +84,8 @@ function scope(value: unknown): value is Scope {
   )
 }
 
-function attempt(value: unknown): value is Attempt {
+/** Validate one declared attempt identity. */
+export function isAttempt(value: unknown): value is Attempt {
   return (
     record(value, 4) &&
     text(value.run) &&
@@ -118,7 +119,8 @@ function event(value: unknown): value is TraceEvent {
   }
 }
 
-function terminal(value: unknown): value is Terminal {
+/** Validate how one attempt ended. */
+export function isTerminal(value: unknown): value is Terminal {
   if (!isRecord(value)) return false
   switch (value.kind) {
     case 'passed':
@@ -138,8 +140,8 @@ function trace(value: unknown): value is Trace {
     record(value, 5) &&
     scope(value.scope) &&
     text(value.delivery) &&
-    attempt(value.attempt) &&
-    terminal(value.terminal) &&
+    isAttempt(value.attempt) &&
+    isTerminal(value.terminal) &&
     arrayOf(value.events, event)
   )
 }
@@ -150,7 +152,7 @@ export function isDiagnosticBatch(value: unknown): value is Batch {
     record(value, 4) &&
     scope(value.scope) &&
     text(value.delivery) &&
-    arrayOf(value.expected, attempt) &&
+    arrayOf(value.expected, isAttempt) &&
     arrayOf(value.traces, trace)
   )
 }

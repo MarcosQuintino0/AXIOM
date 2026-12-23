@@ -78,7 +78,11 @@ function addReading(
   )
 }
 
-function projectReadings(readings: Reading[], outcome: ReturnType<typeof terminalStatus>) {
+/** Project captured readings onto trace events, stopping where the terminal state requires. */
+export function projectReadings(
+  readings: Reading[],
+  outcome: ReturnType<typeof terminalStatus> | Terminal,
+) {
   const events: TraceEvent[] = []
   if (outcome.kind === 'skipped') return { events, terminal: outcome }
   for (const reading of readings) {
