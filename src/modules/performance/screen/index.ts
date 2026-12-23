@@ -152,7 +152,7 @@ export function describeScreen({ tela, pasta, bloqueadas }: ScreenResult): strin
   const failed = tela.visitas.filter((visit) => visit.status >= 300)
   return [
     `Tela ${tela.id} (${tela.nome}) no ambiente ${tela.ambiente}: ${tela.api}`,
-    `Tempos no navegador: ${times.join(', ')} ms. Mediana ${tela.mediana_ms} ms; as imagens são da visita ${tela.visita_da_imagem + 1} (${times[tela.visita_da_imagem]} ms).`,
+    `Tempos no navegador: ${times.join(', ')} ms. Mediana ${tela.mediana_ms.toLocaleString('pt-BR')} ms; as imagens são da visita ${tela.visita_da_imagem + 1} (${times[tela.visita_da_imagem]} ms).`,
     ...(failed.length
       ? [`Atenção: ${failed.length} visita(s) com status ${failed[0]!.status}, fora de 2xx.`]
       : []),
