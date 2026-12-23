@@ -40,7 +40,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 16px 10px 0;border-bottom:
 th{font-weight:600;color:var(--suave);font-size:.85rem}
 th:last-child,td:last-child{padding-right:0}
 tbody tr:last-child td{border-bottom:0}
-.num{text-align:right;font-variant-numeric:tabular-nums}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .larga{overflow-x:auto}
 .apis td{vertical-align:middle;padding-block:14px}
 .apis tbody tr:hover{background:var(--elevada)}
@@ -87,7 +87,7 @@ section>header p{margin:6px 0 0;max-width:none}
 .chamado{display:flex;gap:16px;white-space:nowrap}
 .lado{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 48px;align-items:start}
 .lado h3:first-child{margin-top:0}
-.telas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:8px}
+.telas{display:grid;grid-template-columns:minmax(0,1fr);max-width:920px;gap:20px;margin-top:8px}
 .telas figure{margin:0}
 .telas img{display:block;width:100%;border:1px solid var(--linha);border-radius:6px}
 .telas figcaption{margin-top:8px;color:var(--suave);font-size:.88rem}
@@ -114,7 +114,7 @@ nav strong{display:none}
 nav ul{display:flex;gap:4px;margin:0}
 main{padding:24px 16px 48px}
 section{margin-top:44px}
-.telas,.manter li{grid-template-columns:minmax(0,1fr)}
+.manter li{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:640px){
 table,tbody,tr,td{display:block;width:100%}
