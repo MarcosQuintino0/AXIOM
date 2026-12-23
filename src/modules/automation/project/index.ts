@@ -9,6 +9,7 @@ import { checkAcceptance, invalidAcceptance } from './acceptance.js'
 import { beforeClickSubject, checkControl, controlSubject, scenarioIdentity } from './control.js'
 import { projectLayout, type SuiteLayout } from './helper-path.js'
 import { type ApiScript, parseScript, profileOf, slug } from './input.js'
+import { projectOptions } from './options.js'
 import { matchesReadback, supportsEntity, supportsReadback } from './readback.js'
 import { renderApi, renderWeb } from './render.js'
 import { renderPortugueseApi } from './render-portuguese.js'
@@ -27,13 +28,18 @@ function createProject(
   workspace: string,
   inputProfile: string,
   inputName: string,
-  options: { withData: boolean; inputProduct: string; policy: ReturnType<typeof projectPolicy> },
+  options: {
+    withData: boolean
+    v3: boolean
+    inputProduct: string
+    policy: ReturnType<typeof projectPolicy>
+  },
 ) {
-  const { inputProduct, policy } = options
+  const { inputProduct, policy, withData, v3 } = options
   const profile = profileOf(inputProfile)
   const name = slug(inputName, 'project name')
   const product = slug(inputProduct, 'product')
-  const paths = scaffold(profile, name, product, options.withData)
+  const paths = scaffold(profile, name, product, v3 ? { withData, layout: 'v3' } : withData)
   const project = join(workspace, name)
   mkdirSync(project)
   for (const [path, contents] of Object.entries(paths)) {
@@ -47,6 +53,7 @@ function createProject(
     product,
     profile,
     ...policy,
+    ...(v3 && { layout: 'v3' }),
     files: Object.keys(paths).length + 1,
   }
 }
@@ -226,14 +233,14 @@ function generateSpec(root: string, workspace: string, input: Request) {
   }
 }
 
-function supportsCapture(project: string, { support }: SuiteLayout) {
-  return existsSync(join(project, support, 'comparison-writer.ts'))
+function supportsCapture(project: string, { capture }: SuiteLayout) {
+  return existsSync(join(project, capture, 'comparison-writer.ts'))
 }
 
 function apiSource(approval: Approval, script: ApiScript, project: string) {
   const layout = projectLayout(project, 'api')
   return layout.portuguese
-    ? renderPortugueseApi(approval, script)
+    ? renderPortugueseApi(approval, script, layout)
     : renderApi(approval, script, supportsCapture(project, layout))
 }
 
@@ -254,13 +261,7 @@ function checkArguments(args: string[]) {
 
 /** Create isolated automation projects and generate cases only from freshly planned facts. */
 export function projectCommand(root: string, parameters: string[]) {
-  const withData = parameters.at(-1) === '--with-data'
-  if (withData)
-    check(
-      parameters[0] === 'create' && parameters[2] === 'api',
-      'Use --with-data for API projects only',
-    )
-  const args = withData ? parameters.slice(0, -1) : parameters
+  const { args, withData, v3 } = projectOptions(parameters)
   const [action, inputWorkspace, first, second, third, fourth] = args
   check(inputWorkspace, 'Expected project init|create|preview|generate WORKSPACE')
   if (action === 'init') {
@@ -273,6 +274,7 @@ export function projectCommand(root: string, parameters: string[]) {
   if (action === 'create')
     return createProject(workspace, first, second, {
       withData,
+      v3,
       inputProduct: third,
       policy: projectPolicy(root, third, fourth, args[6]),
     })

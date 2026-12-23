@@ -1,12 +1,11 @@
-import { join } from 'node:path'
-
-import { boundedText } from '../../../context/safety.js'
+import { isRecord } from '../../../core/shared/assertions.js'
 import { digest } from '../../../core/shared/hash.js'
-import { manifestBytes, readMapJson } from '../../product-map/files.js'
+import { readMapJson } from '../../product-map/files.js'
 import { strictJson } from '../json.js'
 import { inventoryCases } from '../standards/inventory.js'
+import { runCatalog } from './catalog-run.js'
+import { checkDocument, statusOf, summaryOf } from './compare.js'
 import { parseManifest } from './manifest.js'
-import type { ResolvedRule, RuleFinding } from './model.js'
 import { entryState } from './paths.js'
 import { renderCatalog } from './render.js'
 import { resolveRules } from './resolve.js'
@@ -17,60 +16,28 @@ export interface RulesOptions {
   project: { path: string; profile?: string; specRoot?: string }
 }
 
-const DOCUMENT_FINDINGS = {
-  missing: ['document-missing', 'The catalog document does not exist; render and save it'],
-  outdated: ['document-outdated', 'The catalog document differs from the rendered text'],
-  unreadable: ['document-unreadable', 'The catalog document is not a readable UTF-8 text file'],
-} as const
-
-async function compareDocument(project: string, document: string, markdown: string) {
-  const state = entryState(project, document)
-  if (state === 'missing') return 'missing'
-  if (state === 'unsafe') return 'unreadable'
-  try {
-    // The decoder already drops a byte order mark.
-    const current = await boundedText(join(project, document), manifestBytes)
-    return current.replaceAll('\r\n', '\n') === markdown ? 'current' : 'outdated'
-  } catch (error) {
-    if (!(error instanceof Error)) throw error
-    return 'unreadable'
-  }
+// A `schema: 2` value without any of its own fields is still a mistyped `schema: 1` manifest.
+function isCatalog(input: unknown) {
+  return isRecord(input) && input.schema === 2 && ('domains' in input || 'coverage' in input)
 }
 
-async function checkDocument(
-  project: string,
-  document: string,
-  markdown: string,
-  findings: RuleFinding[],
-) {
-  const comparison = await compareDocument(project, document, markdown)
-  if (comparison === 'current') return comparison
-  const [code, message] = DOCUMENT_FINDINGS[comparison]
-  findings.push({ severity: 'blocker', code, message, file: document })
-  return comparison === 'unreadable' ? 'outdated' : comparison
-}
-
-function statusOf(findings: RuleFinding[]) {
-  if (findings.some((item) => item.severity === 'blocker')) return 'invalid'
-  return findings.length ? 'attention' : 'complete'
-}
-
-function summaryOf(rules: ResolvedRule[]) {
-  const count = (mapping: string) => rules.filter((rule) => rule.mapping === mapping).length
-  return {
-    rules: rules.length,
-    mapped: count('mapped'),
-    pending: count('pending'),
-    uncovered: count('uncovered'),
-    cases: rules.reduce((total, rule) => total + rule.cases.length, 0),
-  }
-}
-
-/** Render the catalog and, for `check`, compare it with the saved document. Nothing is written. */
-export async function runRules(root: string, options: RulesOptions) {
+/** Read the inventory and the manifest once, then run the format that the manifest declares. */
+export async function runManifest(root: string, options: RulesOptions): Promise<unknown> {
   const inventory = inventoryCases(root, options.project)
+  const input = await readMapJson(inventory.selection.project, options.manifest, strictJson)
+  return isCatalog(input)
+    ? runCatalog(inventory, input, options)
+    : runRules(inventory, input, options)
+}
+
+/** Render the `schema: 1` page and, for `check`, compare it with the saved file. */
+export async function runRules(
+  inventory: ReturnType<typeof inventoryCases>,
+  input: unknown,
+  options: RulesOptions,
+) {
   const { project } = inventory.selection
-  const manifest = parseManifest(await readMapJson(project, options.manifest, strictJson))
+  const manifest = parseManifest(input)
   const { document } = manifest
   const { rules, findings } = resolveRules(manifest, inventory)
   const markdown = renderCatalog(manifest, rules)

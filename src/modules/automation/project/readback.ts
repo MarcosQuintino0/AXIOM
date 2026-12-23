@@ -26,9 +26,9 @@ export function matchesReadback(approval: Approval, script: ApiScript | WebScrip
 
 function supportsEvidence(project: string, markers: readonly string[]) {
   try {
-    const { support } = projectLayout(project, 'api')
+    const { capture } = projectLayout(project, 'api')
     return ['model', 'writer', 'playwright'].every((part) => {
-      const lines = utf8(inputBytes(project, support + '/comparison-' + part + '.ts')).split(
+      const lines = utf8(inputBytes(project, capture + '/comparison-' + part + '.ts')).split(
         /\r?\n/u,
         markers.length,
       )

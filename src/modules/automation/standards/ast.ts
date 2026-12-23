@@ -5,9 +5,19 @@ import { finding, type Location, type Source } from './model.js'
 /** Runner bindings that verified local modules export, keyed by the import specifier in the spec. */
 export type Fixtures = ReadonlyMap<string, ReadonlyMap<string, 'test' | 'expect'>>
 
+/** A source parsed in isolation, with its own binder. */
+export interface ParsedSource {
+  source: ts.SourceFile
+  diagnostics: readonly ts.Diagnostic[]
+  checker: ts.TypeChecker
+}
+
+/** Case data modules that a spec may import, keyed by the specifier written in the spec. */
+export type DataModules = (specifier: string) => ParsedSource | undefined
+
 /**
  * Parse only the bytes supplied by the inventory. The compiler host cannot read imports or libraries.
- * The returned `fixtures` stay empty unless a project-aware parser resolves them.
+ * The returned `fixtures` and `data` stay empty unless a project-aware parser resolves them.
  */
 export function syntax({ file, text }: Source) {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
@@ -29,7 +39,8 @@ export function syntax({ file, text }: Source) {
   })
   const diagnostics = program.getSyntacticDiagnostics(source)
   const fixtures: Fixtures = new Map()
-  return { source, diagnostics, checker: program.getTypeChecker(), fixtures }
+  const checker = program.getTypeChecker()
+  return { source, diagnostics, checker, fixtures, data: undefined as DataModules | undefined }
 }
 
 export type Syntax = ReturnType<typeof syntax>

@@ -89,7 +89,7 @@ Os textos têm uma linha e tamanho limitado.
 | `cases` | 500 por regra |
 | `cases[].id` | 240 caracteres, na grafia de ID da suíte |
 
-Campo desconhecido, tipo errado, `schema` diferente de 1, caminho recusado ou
+Campo desconhecido, tipo errado, `schema` diferente de 1 ou 2, caminho recusado ou
 chave JSON repetida interrompem o comando com uma mensagem de erro. Nesses
 casos não há página nem lista de achados.
 
@@ -174,6 +174,130 @@ Os achados `review` pedem uma decisão de quem conhece a regra.
 | `stale-gap` | A regra cita casos e ainda tem `gap`. | Retirar o `gap` ou ajustar as citações. |
 | `uncited-case` | Um caso da suíte não aparece em nenhum código. | Ligar a uma regra ou confirmar que não representa regra. |
 | `excluded-case` | O caso citado está com `skip` ou `fixme`. | Reativar o caso ou registrar a exceção. |
+
+## Catálogo com nomes e referências, `schema: 2`
+
+O `schema: 1` continua válido e gera a mesma página. O `schema: 2` acrescenta
+domínios, nomes legíveis, uma página de cobertura separada e referências em
+TypeScript.
+
+```json
+{
+  "schema": 2,
+  "title": "Regras da API de preços",
+  "document": "docs/REGRAS.md",
+  "coverage": "docs/COBERTURA.md",
+  "references": "src/compartilhado/regras.ts",
+  "domains": [{ "key": "regrasDePreco", "title": "Preço" }],
+  "rules": [
+    {
+      "code": "P-04",
+      "domain": "regrasDePreco",
+      "name": "arredondamento",
+      "alias": "PRECO_ARREDONDAMENTO",
+      "description": "O total é arredondado para duas casas, meio para cima",
+      "source": { "title": "Contrato de preços", "revision": "3", "path": "docs/contrato.md#total" },
+      "cases": [{ "id": "P-04-MEIO", "spec": "tests/precos/arredondar.spec.ts" }],
+      "expected": [{ "key": "total de 10,005", "value": "10.01" }]
+    }
+  ]
+}
+```
+
+| Campo | Regra |
+| --- | --- |
+| `domains[].key` e `rules[].name` | Identificador camelCase ASCII, sem palavra reservada. O nome é único no domínio. |
+| `rules[].code` | ID histórico, único no catálogo sem diferenciar maiúsculas. |
+| `rules[].alias` | Opcional, em `UPPER_SNAKE`, único no catálogo. |
+| `rules[].expected` | Opcional. `value` é texto, número, booleano ou `null`; `"10"` difere de `10`. |
+| `rules[].gap` e `rules[].pending` | Opcionais. Falta de caso e dúvida aberta. |
+| `coverage` e `document` | Arquivos `.md` diferentes em `docs/`. |
+| `references` | Opcional. Arquivo `.ts` em `src/`. |
+
+### Gravar os três arquivos
+
+O comando devolve `outputs`, cada um com `path`, `kind` (`rules`, `coverage` ou
+`references`), `content` e `hash`, e não grava nada. O trecho abaixo grava em
+UTF-8 somente quando não há `blocker`.
+
+```powershell
+$OutputEncoding = [Console]::OutputEncoding = [Text.Encoding]::UTF8
+$suite = 'C:\QA\suites\precos-api'
+$saida = qa automation rules render --project $suite --manifest docs/regras.json | ConvertFrom-Json
+$saida.findings | Format-Table severity, code, rule, message
+if ($saida.outputs -and -not ($saida.findings | Where-Object severity -eq 'blocker')) {
+    foreach ($item in $saida.outputs) {
+        $arquivo = Join-Path $suite $item.path
+        [IO.Directory]::CreateDirectory((Split-Path $arquivo)) | Out-Null
+        [IO.File]::WriteAllText($arquivo, $item.content)
+    }
+}
+```
+
+`rules check` compara cada arquivo e preenche `outputs[].status` com `current`,
+`outdated` ou `missing`, ignorando CRLF e BOM.
+
+### Usar as referências na spec
+
+```ts
+import { regrasDePreco, REGRAS } from '../../src/compartilhado/regras.ts'
+
+regrasDePreco.arredondamento.codigo // 'P-04'
+REGRAS.PRECO_ARREDONDAMENTO.descricao
+```
+
+O título do caso continua literal, terminando em `[ID]`. O catálogo não procura
+nas specs referências a nomes inexistentes: rode o `tsc` da suíte para isso.
+
+### Páginas geradas
+
+O campo opcional `title` da regra permite usar acentos no título sem mudar o
+nome no TypeScript. Por exemplo, `descontoQuantidade` pode aparecer como
+“Desconto por quantidade”. A partir de seis casos, o catálogo aponta para a
+lista completa em `COBERTURA.md` para facilitar a leitura.
+
+Trecho de `docs/REGRAS.md`:
+
+```markdown
+## Preço
+### `P-04` Arredondamento
+- Regra: O total é arredondado para duas casas, meio para cima
+- Fonte: [Contrato de preços](contrato.md#total), revisão 3
+  - total de 10,005: "10.01"
+  - [P-04-MEIO](../tests/precos/arredondar.spec.ts) em tests/precos/arredondar.spec.ts
+```
+
+Trecho de `docs/COBERTURA.md`:
+
+```markdown
+| Código | Casos | Situação |
+| [`P-04`](REGRAS.md#regra-p-04) | [P-04-MEIO](../tests/precos/arredondar.spec.ts) | Caso localizado |
+```
+
+A âncora vem do código, por isso não muda quando as regras são reordenadas.
+
+### Achados próprios do `schema: 2`
+
+| Código | Severidade | O que aconteceu |
+| --- | --- | --- |
+| `divergent-expectation` | `blocker` | A mesma `key` tem valores diferentes na mesma regra. |
+| `divergent-expectation` | `review` | Valores diferentes entre regras do mesmo domínio, fonte ou caso. |
+| `pending-rule` | `review` | A regra declara `pending`. |
+| `document-conflict` | `blocker` | Arquivo gerado, manifesto, fonte ou spec coincidem. |
+
+Os demais achados da tabela anterior continuam valendo, com `file` indicando
+cada arquivo. Código, nome ou apelido repetido interrompe o comando com erro.
+
+### Migrar do `schema: 1`
+
+1. Mude `schema` para `2` e acrescente `coverage` e `domains`.
+2. Troque `area` por `domain`, usando a `key` declarada, e dê um `name` a cada
+   regra.
+3. Acrescente `references`, `alias`, `expected` e `pending` se forem úteis.
+4. Não altere `code`, `cases[].id` nem os títulos dos testes.
+5. Gere os arquivos, revise a diferença e rode `rules check`.
+
+Links antigos para `#regra-1` passam a usar `#regra-<código>`.
 
 ## Limites
 

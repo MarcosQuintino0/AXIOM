@@ -1,12 +1,14 @@
 import { inert, relativeLink } from './escape.js'
 import type { Manifest, Mapping, ResolvedCase, ResolvedRule } from './model.js'
 
-const LABELS: Record<Mapping, string> = {
+/** Reader wording for each mapping state. */
+export const LABELS: Record<Mapping, string> = {
   mapped: 'Caso localizado',
   pending: 'Citação pendente',
   uncovered: 'Sem caso ligado',
 }
-const NO_REASON = 'Motivo não informado no manifesto'
+/** Text used when a rule without cases gives no reason. */
+export const NO_REASON = 'Motivo não informado no manifesto'
 
 interface Entry {
   rule: ResolvedRule
@@ -59,7 +61,8 @@ function uncoveredList(entries: Entry[]) {
   ]
 }
 
-function sourceLine(document: string, { source, sourceFound }: ResolvedRule) {
+/** Describe the source of a rule, linking it from `document` only when the file was found. */
+export function sourceLine(document: string, { source, sourceFound }: ResolvedRule) {
   const title = inert(source.title)
   const revision = ', revisão ' + inert(source.revision)
   if (!source.path) return '- Fonte: ' + title + revision
@@ -71,7 +74,8 @@ function sourceLine(document: string, { source, sourceFound }: ResolvedRule) {
   return '- Fonte: [' + title + '](' + link + ')' + revision
 }
 
-function caseLine(document: string, { id, spec, state }: ResolvedCase) {
+/** Describe one cited case, linking it from `document` only when it was located. */
+export function caseLine(document: string, { id, spec, state }: ResolvedCase) {
   if (state === 'unconfirmed')
     return '  - ' + inert(id) + ' em ' + inert(spec) + ' (não confirmado, sem link)'
   const link = '[' + inert(id) + '](' + relativeLink(document, spec) + ')'

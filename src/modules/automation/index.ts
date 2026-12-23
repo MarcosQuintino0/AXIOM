@@ -2,6 +2,7 @@ import { requireThat as check } from '../../core/shared/assertions.js'
 import { readMapJson, sourceRoots } from '../product-map/files.js'
 import { planAutomation } from './decision/index.js'
 import { strictJson } from './json.js'
+import type { Origin } from './oracle/execution.js'
 import { assessPlannedScope } from './planned-scope.js'
 import { assessDelivery, documentAutomation, parseScope } from './review.js'
 
@@ -31,10 +32,6 @@ async function projectDispatch(root: string, action: string, parameters: string[
     const { contrastCommand } = await import('./collect.js')
     return contrastCommand(root, parameters)
   }
-  if (action === 'standards') {
-    const { standardsCommand } = await import('./standards/index.js')
-    return standardsCommand(root, parameters)
-  }
   if (action === 'adopt') {
     const { adoptCommand } = await import('./adopt.js')
     return adoptCommand(root, parameters)
@@ -51,9 +48,26 @@ async function projectDispatch(root: string, action: string, parameters: string[
     const { diagnosticsCommand } = await import('./diagnostics/index.js')
     return diagnosticsCommand(root, [action, ...parameters])
   }
+  return authoringDispatch(root, action, parameters)
+}
+
+/** Commands that plan, organize and check what a suite author writes. */
+async function authoringDispatch(root: string, action: string, parameters: string[]) {
+  if (action === 'standards') {
+    const { standardsCommand } = await import('./standards/index.js')
+    return standardsCommand(root, parameters)
+  }
   if (action === 'rules') {
     const { rulesCommand } = await import('./rules/index.js')
     return rulesCommand(root, parameters)
+  }
+  if (action === 'oracle') {
+    const { oracleCommand } = await import('./oracle/index.js')
+    return oracleCommand(root, parameters)
+  }
+  if (action === 'risk') {
+    const { riskCommand } = await import('./risk/index.js')
+    return riskCommand(root, parameters)
   }
   if (action === 'promotion') {
     const { promotionCommand } = await import('./promotion/index.js')
@@ -109,7 +123,7 @@ function validateReview(
 ): asserts file is string {
   check(
     action === 'document' || action === 'gate',
-    'Expected automation api|decide|project|rules|standards|audit|adopt|contrast|identity|link|doctor|forensics|document|gate|promotion|tools',
+    'Expected automation api|decide|project|rules|standards|audit|adopt|contrast|identity|link|doctor|forensics|document|gate|oracle|promotion|risk|tools',
   )
   check(file, 'Expected one JSON file, plus a scope JSON for gate')
 }
@@ -131,6 +145,7 @@ async function reviewCommand(
   const reconcile = apiGate
     ? await cleanupProof(root, plan, remaining, coveragePlan !== undefined)
     : undefined
+  const oracle = oracleProof(root, plan, remaining)
   const { input, changes, scope, withheld, duplicateCount, origins } = await reviewInput(
     root,
     file,
@@ -142,6 +157,19 @@ async function reviewCommand(
   if (action === 'document') return { ...documentAutomation(input), inventory }
   check(!duplicateCount, 'Repeated run identity')
   const decision = assessDelivery(input, manifest)
+  const result = gateResult(decision, plan, inventory, { coveragePlan, cleanup })
+  if (!oracle) return result
+  const verdict = await oracle(origins)
+  return { ...result, oracle: verdict, passed: result.passed && verdict.passed }
+}
+
+function gateResult(
+  decision: ReturnType<typeof assessDelivery>,
+  plan: ReturnType<typeof parseScope> | undefined,
+  inventory: Record<string, number>,
+  extras: { coveragePlan: { matched: boolean } | undefined; cleanup: object | undefined },
+) {
+  const { coveragePlan, cleanup } = extras
   const verification = verificationMode(plan)
   return {
     ...decision,
@@ -154,6 +182,24 @@ async function reviewCommand(
       verification !== 'unverified-control' &&
       inventoryComplete(inventory) &&
       coveragePlan?.matched !== false,
+  }
+}
+
+/** Take the optional `--oracle REQUEST.json --seal SEAL` that follows --plan and --cleanup. */
+function oracleProof(
+  root: string,
+  plan: ReturnType<typeof parseScope> | undefined,
+  args: string[],
+) {
+  if (!plan) return undefined
+  check(!args.some((arg) => arg.startsWith('--oracle=')), 'Use --oracle followed by a JSON path')
+  if (args[0] !== '--oracle') return undefined
+  const [, path, option, seal] = args.splice(0, 4)
+  check(path && option === '--seal' && seal, 'Expected --oracle REQUEST.json --seal SEAL')
+  return async (origins: Origin[]) => {
+    const { gateOracle, readExecutions } = await import('./oracle/index.js')
+    const executions = plan.review ? await readExecutions(root, plan.review, origins) : []
+    return gateOracle(root, path, seal, plan.required, executions)
   }
 }
 

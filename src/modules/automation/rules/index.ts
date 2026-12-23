@@ -1,21 +1,15 @@
 import { requireThat as check } from '../../../core/shared/assertions.js'
+import { namedOptions } from '../options.js'
 import type { RulesOptions } from './run.js'
 
 const USAGE =
   'Expected rules render|check --project DIRECTORY --manifest RELATIVE.json [--profile playwright|cypress|api] [--spec-root RELATIVE_DIRECTORY]'
-const OPTIONS = new Set(['--project', '--manifest', '--profile', '--spec-root'])
+const OPTIONS = ['--project', '--manifest', '--profile', '--spec-root']
 
 function optionsOf(args: string[]): RulesOptions {
   const [operation, ...rest] = args
   check(operation === 'render' || operation === 'check', USAGE)
-  const values = new Map<string, string>()
-  for (let index = 0; index < rest.length; index += 2) {
-    const name = rest[index]
-    const value = rest[index + 1]
-    check(name && OPTIONS.has(name) && !values.has(name), USAGE)
-    check(value && value.trim() && !value.startsWith('--'), USAGE)
-    values.set(name, value)
-  }
+  const values = namedOptions(rest, OPTIONS, USAGE)
   const path = values.get('--project')
   const manifest = values.get('--manifest')
   check(path && manifest, USAGE)
@@ -32,6 +26,6 @@ function optionsOf(args: string[]): RulesOptions {
 export async function rulesCommand(root: string, args: string[]): Promise<unknown> {
   const options = optionsOf(args)
   // Loaded on demand because the spec inventory depends on the TypeScript compiler.
-  const { runRules } = await import('./run.js')
-  return runRules(root, options)
+  const { runManifest } = await import('./run.js')
+  return runManifest(root, options)
 }

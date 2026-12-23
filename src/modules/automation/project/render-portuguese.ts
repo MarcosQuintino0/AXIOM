@@ -1,4 +1,9 @@
-import { caseHelperPath, PORTUGUESE_API, specHelperImport } from './helper-path.js'
+import {
+  caseHelperPath,
+  PORTUGUESE_API,
+  specHelperImport,
+  type SuiteLayout,
+} from './helper-path.js'
 import { type ApiScript, fieldPath } from './input.js'
 import { literal } from './literal.js'
 import { apiCall, type ApprovedCase, captureCheck, caseTitle, resolutionMarkers } from './render.js'
@@ -56,13 +61,13 @@ function entityCheck(rule: ApprovedCase) {
       expect(idObservado, ${literal('Identidade do registro em ' + field)}).toBe(${literal(value)})`
 }
 
-function responseSpec(rule: ApprovedCase, script: ApiScript) {
+function responseSpec(rule: ApprovedCase, script: ApiScript, { capture }: SuiteLayout) {
   return `${header(rule, script)}
 import { expect, test } from '@playwright/test'
 
 import { enviarRequisicao } from '${specHelperImport(caseHelperPath(PORTUGUESE_API, script))}'
 import { campoDaResposta } from '${responseFieldImport}'
-import { playwrightComparison } from '${supportImport}/comparison-playwright.ts'
+import { playwrightComparison } from '${specHelperImport(capture)}/comparison-playwright.ts'
 
 test.describe(${literal(script.suite)}, () => {
   test(${caseTitle(rule, script)}, async ({ request }, testInfo) => {
@@ -115,9 +120,10 @@ async function consultar(momento: string) {
 function readbackSpec(
   rule: ApprovedCase,
   script: ApiScript,
-  readback: NonNullable<ApprovedCase['readback']>,
-  writeStatus: number,
+  write: { readback: NonNullable<ApprovedCase['readback']>; status: number },
+  { capture }: SuiteLayout,
 ) {
+  const { readback, status: writeStatus } = write
   const hasPreparation = script.setup.length > 1
   const { entity } = rule
   const initial = entity ? '{ idObservado: idInicial, valor: inicial }' : 'inicial'
@@ -129,7 +135,7 @@ import { expect, request as novaConexao, test } from '@playwright/test'
 import { ${clients.join(', ')} } from '${specHelperImport(caseHelperPath(PORTUGUESE_API, script))}'
 import { labBaseUrl } from '${supportImport}/base-url.ts'
 import { campoDaResposta } from '${responseFieldImport}'
-import { playwrightComparison } from '${supportImport}/comparison-playwright.ts'
+import { playwrightComparison } from '${specHelperImport(capture)}/comparison-playwright.ts'
 
 ${readFunction(rule, script.request.status)}
 
@@ -176,12 +182,17 @@ export function lerRecurso(request: APIRequestContext) {
 }
 
 /** Render a Portuguese API case that keeps the capture contract of the English template. */
-export function renderPortugueseApi(rule: ApprovedCase, script: ApiScript) {
-  if (!rule.readback) return { spec: responseSpec(rule, script), helper: responseClient(script) }
+export function renderPortugueseApi(
+  rule: ApprovedCase,
+  script: ApiScript,
+  layout: SuiteLayout = PORTUGUESE_API,
+) {
+  if (!rule.readback)
+    return { spec: responseSpec(rule, script, layout), helper: responseClient(script) }
   const write = script.setup.at(-1)
   if (!write) throw new Error('Readback requires a write')
   return {
-    spec: readbackSpec(rule, script, rule.readback, write.status),
+    spec: readbackSpec(rule, script, { readback: rule.readback, status: write.status }, layout),
     helper: readbackClient(script, write),
   }
 }

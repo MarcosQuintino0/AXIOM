@@ -728,6 +728,21 @@ recebido e não informa `coveragePlan`. Proteja o plano original contra
 edições posteriores. Se nenhum teste foi gerado, a ausência de escopo
 válido já impede a aprovação.
 
+### Conferir a origem dos esperados
+
+O gate confere a execução. Para também conferir de onde veio cada valor
+esperado, passe o pedido e o selo guardado pelo operador, depois de `--plan`
+e, no `api gate`, de `--cleanup`.
+
+```powershell
+qa automation gate catalogo.json escopo.json --plan plano-original.json --oracle pedido.json --seal $selo
+```
+
+A saída ganha `oracle`, e `passed` exige que cada critério do escopo tenha uma
+asserção aceita. Sem a opção, o gate não informa nada sobre a origem dos
+valores. Veja os formatos e limites na
+[conferência dos esperados](automacao-esperados.md).
+
 ### Conferir o controle da entrega
 
 Antes dos ensaios, um responsável independente deve verificar a entrega de referência, calcular `$controle.token` na seção 3 e gravá-lo em `controlToken`. Preserve esse escopo fora das entradas geradas. Ao avaliar a outra entrega, mantenha esse mesmo token. O comando confere a referência de todos os pares. Uma troca entre controle e contraste pode transformar um teste que aceita o bug em aparente sucesso. Se o controle estiver incorreto na origem, a ferramenta não tem como descobrir isso sozinha.

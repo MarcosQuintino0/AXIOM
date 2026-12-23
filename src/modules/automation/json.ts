@@ -32,11 +32,15 @@ function requireUniqueFields(text: string) {
 }
 
 /** Parse automation input without allowing a later object member to replace an earlier one. */
-export function strictJson(text: string): unknown {
+export function strictJson(
+  text: string,
+  reviver?: (key: string, value: unknown, context?: { source?: string }) => unknown,
+): unknown {
   let value: unknown
   try {
-    value = JSON.parse(text)
-  } catch {
+    value = JSON.parse(text, reviver)
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error
     throw new SyntaxError('Invalid automation JSON')
   }
   requireUniqueFields(text)

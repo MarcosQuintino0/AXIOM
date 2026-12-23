@@ -1,47 +1,13 @@
-import { safeRelative } from '../../../context/safety.js'
-import { isRecord, requireThat as check } from '../../../core/shared/assertions.js'
+import { requireThat as check } from '../../../core/shared/assertions.js'
 import { CASE_ID } from '../case-id.js'
+import { fields, list, relativePath, text } from '../input-fields.js'
 import type { CaseReference, Manifest, Rule, RuleSource } from './model.js'
 
 const MAX_RULES = 2000
 const MAX_CASES = 500
-const UNSAFE_TEXT = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Bidi_Control}]/u
 
-function fields(value: unknown, where: string, required: string[], optional: string[] = []) {
-  check(isRecord(value), where + ' must be an object')
-  const allowed = new Set([...required, ...optional])
-  const unknown = Object.keys(value).find((key) => !allowed.has(key))
-  check(unknown === undefined, where + ' has an unknown field: ' + unknown)
-  const missing = required.find((key) => !Object.hasOwn(value, key))
-  check(missing === undefined, where + ' requires the field ' + missing)
-  return value
-}
-
-function text(value: unknown, where: string, max: number) {
-  check(
-    typeof value === 'string' && value.trim() && value.length <= max && !UNSAFE_TEXT.test(value),
-    where + ' must be a single line of 1 to ' + max + ' characters without control characters',
-  )
-  return value.trim()
-}
-
-function relativePath(value: unknown, where: string) {
-  const declared = text(value, where, 500)
-  const path = safeRelative(declared)
-  check(
-    path,
-    where +
-      ' must be a relative path inside the project without private names (e.g. .env, token, password, secret)',
-  )
-  return path
-}
-
-function list(value: unknown, where: string, max: number): unknown[] {
-  check(Array.isArray(value) && value.length <= max, where + ' must be a list of up to ' + max)
-  return value
-}
-
-function source(value: unknown, where: string): RuleSource {
+/** Validate the source of a rule, splitting the optional anchor from its path. */
+export function source(value: unknown, where: string): RuleSource {
   const data = fields(value, where, ['title', 'revision'], ['path'])
   const result: RuleSource = {
     title: text(data.title, where + '.title', 200),
@@ -55,7 +21,8 @@ function source(value: unknown, where: string): RuleSource {
   return result
 }
 
-function caseReference(value: unknown, where: string): CaseReference {
+/** Validate one case citation: a well formed ID and a safe spec path. */
+export function caseReference(value: unknown, where: string): CaseReference {
   const data = fields(value, where, ['id', 'spec'])
   const id = text(data.id, where + '.id', 240)
   check(CASE_ID.test(id), where + '.id is not a valid case ID')

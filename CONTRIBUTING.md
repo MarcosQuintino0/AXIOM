@@ -20,6 +20,7 @@ Durante a iteração use testes direcionados e o [ciclo de medição](docs/engen
 1. Confira [branches e isolamento](docs/governanca/branches.md). Comece com a develop remota atualizada.
 2. Defina os [critérios de qualidade](docs/governanca/qualidade.md). Para hipóteses experimentais, registre [referência e orçamento](docs/governanca/experimentos.md).
 3. Consulte os [padrões de engenharia](docs/engenharia/padroes.md) e o [mapa da arquitetura](docs/engenharia/arquitetura.md). Para uma nova capacidade, siga o [guia modular](docs/engenharia/modulos/README.md) e o [roteiro de extensão](docs/engenharia/extensao.md). Execute `npm ci`, `npx playwright install chromium --only-shell`, `npm run check` e os testes indicados. Use Node 24. Registre a mudança no [histórico](CHANGELOG.md) quando afetar o uso ou o processo.
+   Nos testes deste projeto e nas suítes geradas, não altere um esperado, não afrouxe uma comparação e não pule um caso só para passar. Mostre a regra que sustenta a correção e peça a revisão de outro agente. Ao mudar um formato da V3 de automação, atualize os [contratos](docs/automacao-v3.md) e mantenha a leitura do formato anterior.
 4. Siga o [procedimento de PR e integração](docs/governanca/desenvolvimento.md). A automação de verificação é somente leitura. O agente conduz o merge após a revisão.
 5. Consulte [versionamento e entregas](docs/governanca/versionamento.md) antes de propor uma publicação.
 
