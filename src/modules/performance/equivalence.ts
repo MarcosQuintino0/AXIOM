@@ -177,5 +177,10 @@ export function compareResponses(
     if (!found.length) iguais++
     diferencas.push(...found.map((entry) => ({ requisicao: item.requisicao, ...entry })))
   }
-  return { comparadas: original.length, iguais, diferencas: diferencas.slice(0, MAX_DIFFERENCES) }
+  return {
+    comparadas: original.length,
+    iguais,
+    diferencas: diferencas.slice(0, MAX_DIFFERENCES),
+    requisicoes: original.map((item) => item.requisicao),
+  }
 }

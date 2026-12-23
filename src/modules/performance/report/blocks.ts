@@ -119,7 +119,10 @@ export function responses(comparison: Comparacao): string {
   const same = comparison.equivalencia
   if (!same) return `<p>Comparação das respostas: ${notMeasured}.</p>`
   const total = `<p>${num(same.iguais)} de ${num(same.comparadas)} respostas ficaram iguais entre as duas versões.</p>`
-  if (!same.diferencas.length) return total
+  if (!same.diferencas.length)
+    return same.requisicoes?.length
+      ? `${total}<p>Chamadas comparadas:</p>${list(same.requisicoes)}`
+      : total
   const rows = same.diferencas
     .slice(0, 10)
     .map((item) => [item.requisicao, item.caminho, item.original, item.alterada].map(esc))

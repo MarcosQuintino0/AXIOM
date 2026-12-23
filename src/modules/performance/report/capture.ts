@@ -28,7 +28,7 @@ function view(round: Rodada, kind: 'antes' | 'depois', scale: number, log: strin
     `<tr><td>${name}</td><td class="num">${ms(value)}</td><td><span class="barra chave ${kind}" style="width:${Math.min(100, (value / scale) * 100)}%"></span></td></tr>`
   const facts = `${num(round.respostas)} respostas · ${num(round.requisicoes_por_segundo)} por segundo · erros ${percent(round.erros_percentual)} · conferências ${percent(round.conferencias_percentual)} · descartadas ${num(round.descartadas)}`
   return `<h1>Execução registrada (${kind}): ${esc(round.id)}</h1>
-<p>Versão ${esc(round.versao)} · início ${esc(round.inicio)}<br>${facts}</p>
+<p>Versão ${esc(round.versao)} · início ${esc(new Date(round.inicio).toLocaleString('pt-BR'))}<br>${facts}</p>
 <table class="escala"><tbody>${time('mediana', round.mediana_ms)}${time('p95', round.p95_ms)}${time('p99', round.p99_ms)}</tbody></table>
 <p class="suave">Linhas do log do k6, copiadas sem alteração:</p>
 <pre>${esc(log)}</pre>

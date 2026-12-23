@@ -5,6 +5,7 @@ import path from 'node:path'
 import { test, type TestContext } from 'node:test'
 
 import type { Achado, AchadosFile } from '../../src/contracts/performance.js'
+import { environmentFacts, queryGrowth } from '../../src/modules/performance/report/environment.js'
 import { loadModel } from '../../src/modules/performance/report/model.js'
 import { renderPanel } from '../../src/modules/performance/report/panel.js'
 import { buildResult } from '../../src/modules/performance/report/result.js'
@@ -79,13 +80,14 @@ test('writes the ticket sections in the agreed order with the developer assessme
     'Resumo',
     'Resultado',
     'Evidências',
-    'Condições do teste',
     'Sugestão de solução',
     'Riscos de impacto levantados · pendente da avaliação do dev',
     'O que não foi verificado',
     'Como reproduzir',
     'Critérios de aceite',
     'Como desfazer',
+    'Condições do teste',
+    'Detalhes das evidências',
   ])
   assert.match(html, /está em <strong>p99 de 500 ms<\/strong>/)
   assert.equal(html.match(/>Pendente</g)?.length, 3)
@@ -221,4 +223,17 @@ test('excerpts the k6 summary block and leaves progress lines out', async (t) =>
   assert.equal(excerpt.split('\n').length, 6)
   assert.match(excerpt, /^Resumo da medição[^]*p\(99\)=500ms/)
   assert.doesNotMatch(excerpt, /running|Bearer/)
+})
+
+test('the environment is readable and shows the queries of each request', () => {
+  const ambiente = {
+    memoria_gb: '14',
+    consultas_por_requisicao_original: 'GET /a?q=x: y: 13; GET /b: 103',
+    consultas_por_requisicao_alterada: 'GET /a?q=x: y: 4; GET /b: 4',
+  }
+  assert.deepEqual(environmentFacts(ambiente), ['Memória (GB): 14'])
+  const growth = queryGrowth(ambiente)
+  assert.match(growth, /GET \/a\?q=x: y<\/code>/)
+  assert.match(growth, />103</)
+  assert.equal(queryGrowth({ memoria_gb: '14' }), '')
 })

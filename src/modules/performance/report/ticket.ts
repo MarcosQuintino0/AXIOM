@@ -1,6 +1,7 @@
 import type { Comparacao } from '../../../contracts/performance.js'
 import { diffBlock, list, resultTable, riskTable } from './blocks.js'
 import type { Capture } from './capture.js'
+import { environmentFacts, queryGrowth } from './environment.js'
 import { esc, ms, num, percent } from './format.js'
 import type { ReportFinding, ReportModel } from './model.js'
 import { measurePair } from './numbers.js'
@@ -60,9 +61,9 @@ function conditions(model: ReportModel, finding: ReportFinding, comparison: Comp
     ...[comparison.original, comparison.alterada].map(
       (name) => `Versão ${name}: ${model.versoes[name] ?? 'sem descrição'}`,
     ),
-    ...Object.entries(comparison.ambiente).map(([name, value]) => `${name}: ${value}`),
+    ...environmentFacts(comparison.ambiente),
   ]
-  return `<h2>Condições do teste</h2><p>${esc(finding.achado.condicoes)}</p>${list(facts)}`
+  return `<h2>Condições do teste</h2><p>${esc(finding.achado.condicoes)}</p>${list(facts)}${queryGrowth(comparison.ambiente)}`
 }
 
 function closing(finding: ReportFinding): string {
@@ -98,8 +99,7 @@ ${heading(model, finding, comparison)}
 ${summary(finding, comparison, cause)}
 ${result(comparison)}
 <h2>Evidências</h2>
-${evidence.html}
-${conditions(model, finding, comparison)}
+${evidence.main}
 <h2>Sugestão de solução</h2>
 <p>${esc(achado.solucao.texto)}</p>
 ${diffBlock(finding.diff, comparison.mudanca?.arquivo ?? '')}
@@ -107,6 +107,9 @@ ${diffBlock(finding.diff, comparison.mudanca?.arquivo ?? '')}
 <h2>Riscos de impacto levantados · pendente da avaliação do dev</h2>
 ${riskTable(achado.riscos, evidence.reference)}
 ${closing(finding)}
+${conditions(model, finding, comparison)}
+<h2>Detalhes das evidências</h2>
+${evidence.details}
 </main>`
   return document(`${esc(achado.id)} · ${esc(achado.titulo)}`, style, body)
 }

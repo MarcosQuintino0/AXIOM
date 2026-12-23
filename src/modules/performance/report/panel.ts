@@ -10,6 +10,7 @@ import {
 } from './blocks.js'
 import { pairsChart } from './charts.js'
 import { headline, navigation, overallChart } from './dashboard.js'
+import { environmentFacts, queryGrowth } from './environment.js'
 import { esc, ms, notMeasured, num } from './format.js'
 import type { ReportFinding, ReportModel } from './model.js'
 import { across, databaseMs, measurePair, queryCounts } from './numbers.js'
@@ -122,7 +123,7 @@ function section(finding: ReportFinding): string {
 <p><strong>${esc(resultSentence(finding))}</strong></p>
 <p>${esc(achado.explicacao)}</p>
 ${ticket}
-${comparacao ? measured(comparacao) : ''}
+${comparacao ? measured(comparacao) + queryGrowth(comparacao.ambiente) : ''}
 <h3>Causa</h3><p>${esc(achado.causa.texto)}</p>
 <h3>Sugestão</h3><p>${esc(achado.solucao.texto)}</p>
 <h3>Riscos</h3>${riskTable(achado.riscos, reference)}
@@ -131,16 +132,15 @@ ${comparacao ? measured(comparacao) : ''}
 }
 
 function limits(model: ReportModel): string {
-  const environment = new Map<string, string>()
-  for (const finding of model.achados)
-    for (const [name, value] of Object.entries(finding.comparacao?.ambiente ?? {}))
-      environment.set(`${name}: ${value}`, value)
+  const environment = new Set(
+    model.achados.flatMap((finding) => environmentFacts(finding.comparacao?.ambiente ?? {})),
+  )
   const texts = [
     ...model.limites,
     'Os ganhos valem para este ambiente local; não são promessa para produção.',
     'O que não aparece nesta página não foi testado.',
   ]
-  const machine = environment.size ? `<h3>Onde foi medido</h3>${list([...environment.keys()])}` : ''
+  const machine = environment.size ? `<h3>Onde foi medido</h3>${list([...environment])}` : ''
   return `<h2 id="limites">Limites desta análise</h2>${list(texts)}${machine}`
 }
 

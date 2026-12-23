@@ -77,6 +77,8 @@ export interface Equivalencia {
    * support a verdict; the other routes are controls. Absent means none is recorded.
    */
   da_api?: number
+  /** Every request compared, in order, for the reader to judge the coverage. */
+  requisicoes?: string[]
 }
 
 /** Result written by `qa performance comparar`. Every number in reports comes from here. */

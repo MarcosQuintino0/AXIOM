@@ -9,12 +9,13 @@ A CLI monta o chamado a partir do `achados.json` e das comparações. O agente e
 | Título e cabeçalho | `[Performance]`, problema em uma frase, API, versão e prioridade sugerida |
 | Resumo | A API está em qual p99, o que isso significa e por quê |
 | Resultado | Antes e depois, com a diferença |
-| Evidências | Itens numerados: gráfico, print do painel, log do k6, consultas ou plano, comparação das respostas e diff |
+| Evidências | Índice numerado, gráfico, prints e logs do k6 de antes e depois |
 | Sugestão de solução | A menor mudança que resolve, o diff testado e a alternativa avaliada |
 | Riscos | Situação, prova e avaliação do dev, que começa pendente |
-| Condições do teste | Carga, massa, ambiente e pares |
 | O que não foi verificado | Limites claros |
 | Como reproduzir, critérios de aceite e como desfazer | Passos e caixas de conferência |
+| Condições do teste | Carga, massa, ambiente, pares e consultas em cada chamada |
+| Detalhes das evidências | Consultas ao banco, respostas comparadas, código, buscas e testes |
 
 ## Regras de escrita
 

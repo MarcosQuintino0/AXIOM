@@ -57,6 +57,9 @@ function equivalencia(fields: Fields): Equivalencia {
       alterada: String(item.raw('alterada') ?? ''),
     })),
     ...(fields.has('da_api') ? { da_api: fields.number('da_api') } : {}),
+    ...(fields.has('requisicoes')
+      ? { requisicoes: fields.list('requisicoes').filter((item) => typeof item === 'string') }
+      : {}),
   }
 }
 

@@ -18,8 +18,14 @@ interface Item {
 export interface TicketEvidence {
   /** "[E3]" for an agent evidence ID. */
   reference: (id: string) => string
-  html: string
+  /** Index, chart, prints and logs, read before the suggestion. */
+  main: string
+  /** The other evidences, at the end of the ticket. */
+  details: string
 }
+
+/** Chart with prints, and logs. */
+const mainItems = 2
 
 function source(evidence: Evidencia, attachment: Attachment | undefined): string {
   if (evidence.tipo === 'codigo')
@@ -31,6 +37,8 @@ function source(evidence: Evidencia, attachment: Attachment | undefined): string
     return `<p>Busca por <code>${esc(evidence.texto)}</code> nas fontes (repetida pelo relatório):</p>${hits}`
   }
   const name = `<p><code>${esc(evidence.arquivo)}</code></p>`
+  if (/^comparacoes\/[^/]+\.json$/.test(evidence.arquivo))
+    return `${name}<p>É o arquivo com todos os dados da comparação. As partes que importam estão em E1 a E4.</p>`
   if (attachment?.tipo === 'imagem')
     return `${name}<figure><img src="${attachment.dados}" alt="${esc(evidence.mostra)}"></figure>`
   if (attachment?.tipo === 'texto')
@@ -112,6 +120,7 @@ export function ticketEvidence(
   })
   return {
     reference: (id) => `[E${numbers.get(id) ?? '?'}]`,
-    html: `${table(['ID', 'Evidência', 'O que mostra'], rows)}${details.join('\n')}`,
+    main: `${table(['ID', 'Evidência', 'O que mostra'], rows)}<p class="suave">O gráfico, os prints e os logs vêm a seguir. As demais evidências estão no fim do chamado.</p>${details.slice(0, mainItems).join('\n')}`,
+    details: details.slice(mainItems).join('\n'),
   }
 }
