@@ -1,6 +1,6 @@
 ---
 name: qa-performance
-description: Analisar a performance das APIs de um backend local autorizado, com testes k6, causa comprovada e antes e depois em uma cópia descartável, e entregar painel e chamado para o dev.
+description: Analisar a performance das APIs de um backend local autorizado, com testes k6, causa comprovada e antes e depois em uma cópia descartável, e entregar painel e chamado para o dev. Também aponta melhorias só pela leitura do código, como hipóteses.
 ---
 
 # Análise de performance
@@ -17,7 +17,17 @@ Lentidão, capacidade, comparação de tempo entre versões ou proposta de melho
 
 1. **Pasta do k6.** Se o pedido não a informar, pergunte uma vez, antes de criar qualquer arquivo. Nunca presuma nem escolha por conta própria. Se ela ficar dentro do produto, avise e peça outra. Se o usuário confirmar mesmo assim, crie só arquivos k6 novos e registre `pasta_k6_dentro_do_produto`.
 2. **Missão.** Monte `missao.json` pelo [modelo](references/missao.md), fora das fontes. Ele explica as cópias, a restauração e o que o banco precisa ter. Sem autorização válida, não rode carga.
-3. **Pode subir o sistema?** Se não der para subir backend e banco locais, siga o modo somente leitura: código, relatórios e planos existentes geram hipóteses, sem número de ganho e sem chamado. Diga o que falta.
+3. **Pode subir o sistema?** Se o usuário pedir só leitura, ou se não der para subir backend e banco locais, siga o modo somente leitura.
+
+## Modo somente leitura
+
+Não use missão, CLI nem pasta do k6, e não pergunte por eles. Leia os controllers, serviços, consultas, mapeamentos e o esquema do banco, além dos relatórios e planos fornecidos. Entregue um texto curto, na conversa ou no arquivo que o usuário indicar, com:
+
+- as hipóteses em ordem de prioridade, cada uma com `arquivo:linha`, o motivo em linguagem simples, a sugestão e o cuidado principal;
+- o que não vale mexer e por quê;
+- o que falta medir para provar.
+
+Chame tudo de hipótese. Uma contagem deduzida do código pode aparecer, dita como deduzida. Não estime ganho, não declare uma API saudável e não gere chamado.
 
 ## Etapas
 
