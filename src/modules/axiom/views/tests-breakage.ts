@@ -1,7 +1,7 @@
 /** When an automation broke, stated only as far as the runs that were read prove it. */
 import { banner, history } from '../design/components.js'
 import { plural, when } from '../format.js'
-import type { Automation } from '../health.js'
+import { type Automation, severalBranches } from '../health.js'
 import { displayName } from './tests-parts.js'
 
 const list = (items: string[]) => new Intl.ListFormat('pt-BR').format(items)
@@ -22,10 +22,14 @@ function explain(item: Automation, name: string, now: Date) {
   const ids = list(failing.map((run) => String(run.id)))
   const count = failing.length
   const first = failing[0]
-  const where = ` Branch ${item.branch}.`
+  const others = item.alsoFailing.length
+    ? ` Também falhando na automação: ${list(item.alsoFailing)}.`
+    : ''
+  const where = ` Branch ${item.branch}.${others}`
+  const scope = severalBranches(item) ? ` da branch ${item.branch}` : ''
   if (!item.lastPassed || !first)
     return {
-      title: `${name} falhou em todas as execuções com resultado`,
+      title: `${name} falhou em todas as execuções com resultado${scope}`,
       text: `${plural(count, 'execução', 'execuções')}: ${ids}. Não há uma anterior que passou para dizer quando quebrou.${where}`,
     }
   const after = count === 1 ? 'na' : `nas ${count} seguintes,`

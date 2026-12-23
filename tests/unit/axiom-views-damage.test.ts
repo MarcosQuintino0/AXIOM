@@ -56,6 +56,7 @@ test('one damaged record does not hide the other attempts and verdicts', async (
   assert.match(reports, /1 parecer fora da lista/)
   assert.match(reports, /Consulta do valor líquido/)
   assert.match(page('view=home'), /Chamado 1842\. O registro está danificado/)
+  assert.match(page('view=flow&id=' + damaged), /O registro está danificado[\s\S]*Voltar/)
 })
 
 test('an approved record never claims readings that its checks contradict', async (context) => {
@@ -72,6 +73,7 @@ test('an approved record never claims readings that its checks contradict', asyn
 test('the lab stops being reported as responding after a run without an answer', async (context) => {
   const { lab, page, run } = await fixture(context)
   await run('1843')
+  await run('1844')
   assert.match(page('view=connections'), />Respondendo</)
   lab.close()
   await run('1843')
@@ -93,7 +95,9 @@ test('a malformed answer of the service is not blamed on the local profile', () 
 })
 
 test('pending items of an inconclusive verdict are not left folded', async (context) => {
-  const { page, run } = await fixture(context)
-  assert.match(page('view=flow&id=' + (await run('1844'))), /<details open>/)
+  const { lab, page, run } = await fixture(context)
   assert.match(page('view=flow&id=' + (await run('1842'))), /<details><summary>/)
+  lab.close()
+  const unanswered = page('view=flow&id=' + (await run('1843')))
+  assert.match(unanswered, /sem resultado confiável[\s\S]*<details open>/)
 })

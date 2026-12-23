@@ -20,7 +20,15 @@ import {
 import { type Check, checks } from '../evidence.js'
 import { when } from '../format.js'
 import type { RecordView } from '../journal.js'
-import { attempt, executor, stageDetail, verdictOf, version } from './flow-record.js'
+import {
+  attempt,
+  executor,
+  readable,
+  stageDetail,
+  unreadable,
+  verdictOf,
+  version,
+} from './flow-record.js'
 import { verdictScreen } from './flow-verdict.js'
 import type { Props } from './props.js'
 
@@ -231,8 +239,17 @@ function content(props: Props, run: RecordView) {
 
 /** Fluxo e parecer. */
 export function flow(props: Props) {
-  const run = props.space.journal.read(props.id)
-  if (!run)
-    return textLink({ href: href('investigations'), label: 'Registro indisponível · Voltar' })
+  const { journal } = props.space
+  const run = readable(journal, props.id)
+  if (!run) {
+    const damaged = journal.recent().some((record) => record.id === props.id)
+    const back = { href: href('investigations'), label: 'Registro indisponível · Voltar' }
+    return (
+      pageHeader({ title: 'Registro indisponível' }) +
+      notice('warn', damaged ? unreadable : 'Nenhum registro com este endereço.', {
+        actionHtml: textLink(back),
+      })
+    )
+  }
   return header(props, run) + content(props, run)
 }

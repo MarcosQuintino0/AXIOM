@@ -36,11 +36,13 @@ async function follow(){
  if(next&&next.innerHTML!==main.innerHTML){
  const active=document.activeElement
  const op=active?.form?.elements.op?.value,address=main.contains(active)&&active.getAttribute('href')
+ const same=part=>[...part.querySelectorAll('a')].filter(link=>link.getAttribute('href')===address)
+ const position=address?same(main).indexOf(active):-1
  const draft=next.querySelector('textarea')
  if(draft)draft.value=draft.textContent
  main.replaceWith(next)
  if(op)for(const form of next.querySelectorAll('form'))if(form.elements.op.value===op)form.querySelector('button').focus({preventScroll:true})
- if(address)[...next.querySelectorAll('a')].find(link=>link.getAttribute('href')===address)?.focus({preventScroll:true})
+ if(address)same(next)[position]?.focus({preventScroll:true})
  }
  }catch{main.dataset.live='false';const hint=document.createElement('p');hint.innerText='Atualização pausada. Recarregue a página para retomar.';main.prepend(hint)}finally{setTimeout(follow,650)}
 }

@@ -129,7 +129,8 @@ interface Series {
   sha: string
   /** UTC hour and minute of the newest run. */
   at: [hour: number, minute: number]
-  id: (offset: number) => number
+  /** Id of the newest run. Each hour has one run per project, so ids grow with time. */
+  id: number
   status?: (offset: number) => string
 }
 
@@ -138,29 +139,29 @@ const series: Series[] = [
     suite: 'api',
     sha: '330ccae',
     at: [14, 32],
-    id: (offset) => 4582 - 2 * offset,
+    id: 4582,
     status: (offset) => (offset < 2 ? 'failed' : 'success'),
   },
-  { suite: 'web', sha: '284f00e', at: [14, 12], id: (offset) => 4581 - 2 * offset },
+  { suite: 'web', sha: '284f00e', at: [14, 12], id: 4581 },
   {
     suite: 'jobs',
     sha: 'b71e2d4',
     at: [14, 5],
-    id: (offset) => 4540 - offset,
+    id: 4580,
     status: (offset) => (offset === 5 ? 'failed' : 'success'),
   },
   {
     suite: 'performance',
     sha: '9ac0f13',
     at: [14, 38],
-    id: (offset) => (offset ? 4500 - offset : 4583),
+    id: 4583,
     status: (offset) => (offset ? 'success' : 'running'),
   },
   {
     suite: 'acessibilidade',
     sha: '5de8812',
     at: [13, 50],
-    id: (offset) => 4520 - offset,
+    id: 4579,
     status: (offset) => (offset === 7 ? 'failed' : 'success'),
   },
 ]
@@ -168,7 +169,7 @@ const series: Series[] = [
 const pipelines = ({ suite, sha, at: [hour, minute], id, status }: Series) =>
   Array.from({ length: 10 }, (_, offset) => ({
     project: 'demo/' + suite,
-    id: id(offset),
+    id: id - offset * series.length,
     ref: 'main',
     sha,
     status: status?.(offset) ?? 'success',

@@ -56,14 +56,14 @@ test('runs prove when an automation broke and filter by project', async (t) => {
   const { space, props } = await fixture(t)
   const all = runs(props())
   assert.match(all, /API quebrou .*entre/)
-  assert.match(all, /Passou na execução 4578 e falhou nas 2 seguintes, 4580 e 4582\./)
+  assert.match(all, /Passou na execução 4572 e falhou nas 2 seguintes, 4577 e 4582\./)
   const web = runs(props('project=demo%2Fweb'))
   assert.doesNotMatch(web, /class="banner|4582/)
   assert.match(web, /Ver todas/)
   space.snapshot = only(examples(), ['failed', 'failed'])
   assert.match(runs(props()), /API falhou em todas as execuções com resultado/)
   space.snapshot = only(examples(), ['failed', 'canceled', 'success'])
-  assert.match(runs(props()), /API quebrou .*Passou na execução 4578 e falhou na 4582\./)
+  assert.match(runs(props()), /API quebrou .*Passou na execução 4572 e falhou na 4582\./)
 })
 
 test('external text is escaped on every screen about tests', async (t) => {
@@ -126,4 +126,12 @@ test('each kind of gap has its own next step', () => {
   assert.match(solution('GitLab, projeto a/b: acesso recusado (HTTP 403).'), /acesso do token/)
   assert.match(solution('Zoho: limite de 20 excedido; 1 item(ns).'), /Reduza a lista/)
   assert.match(solution('GitLab, projeto a/b: tempo limite excedido.'), /Confira a rede/)
+})
+
+test('the ids of the example grow with time, as they do in the service', () => {
+  const { pipelines } = examples()
+  const by = (field: 'id' | 'updated') =>
+    pipelines.toSorted((a, b) => (a[field] < b[field] ? 1 : -1)).map((run) => run.id)
+  assert.deepEqual(by('id'), by('updated'))
+  assert.equal(new Set(by('id')).size, pipelines.length)
 })

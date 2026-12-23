@@ -141,3 +141,14 @@ test('ticket shows the plan, what is declared and escapes external text', async 
   assert.match(page('view=ticket&id=1844'), /Sem versão · Apenas planejamento/)
   assert.match(page('view=ticket&id=9'), /Chamado indisponível/)
 })
+
+test('sentences about one branch never speak for the whole automation', async (context) => {
+  const { space, page } = await fixture(context)
+  const feature = { ...pipeline(4, 'failed', 13), ref: 'feature/x' }
+  space.snapshot.pipelines = [feature, pipeline(2, 'success', 12)]
+  assert.match(page('view=runs'), /execuções com resultado da branch feature\/x</)
+  assert.match(page(''), /A única execução concluída que foi lida dessa branch falhou/)
+  space.snapshot.pipelines = [feature, pipeline(2, 'failed', 12), pipeline(1, 'success', 11)]
+  assert.match(page('view=runs'), /Também falhando na automação: main\./)
+  assert.match(page(''), /Também falhando: main\./)
+})

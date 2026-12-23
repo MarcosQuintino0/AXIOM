@@ -1,7 +1,7 @@
 import { badge, href } from '../design/components.js'
 import { type Check, checks } from '../evidence.js'
 import { plural, when } from '../format.js'
-import type { Automation } from '../health.js'
+import { type Automation, severalBranches } from '../health.js'
 import type { Workspace } from '../workspace.js'
 import { readable, unreadable } from './flow-record.js'
 import { groupOf, type TicketRow } from './work-tickets.js'
@@ -62,10 +62,12 @@ function ticketNeed(space: Workspace, row: TicketRow): Need[] {
 }
 
 /** What the history proves about when it last worked; nothing when it proves nothing. */
-function since({ lastPassed, finished }: Automation) {
+function since(item: Automation) {
+  const { lastPassed, finished } = item
+  const where = severalBranches(item) ? ' dessa branch' : ''
   if (lastPassed) return ` Última execução que passou: ${when(lastPassed.updated)}.`
-  if (finished.length === 1) return ' A única execução concluída que foi lida falhou.'
-  return ` Nenhuma das ${finished.length} execuções concluídas que foram lidas passou.`
+  if (finished.length === 1) return ` A única execução concluída que foi lida${where} falhou.`
+  return ` Nenhuma das ${finished.length} execuções concluídas que foram lidas${where} passou.`
 }
 
 function automationNeed(item: Automation): Need[] {
@@ -75,12 +77,13 @@ function automationNeed(item: Automation): Need[] {
     item.failures === 1
       ? `na última execução${partial ? ' concluída' : ''}`
       : `nas ${item.failures} últimas execuções${partial ? ' concluídas' : ''}`
-  const mixed = item.runs.some((run) => run.ref !== item.branch)
+  const where = severalBranches(item) ? ` da branch ${item.branch}` : ''
+  const others = item.alsoFailing.length ? ` Também falhando: ${item.alsoFailing.join(', ')}.` : ''
   return [
     {
       badgeHtml: badge('pipeline', 'failed'),
-      title: `A automação de ${item.kind.label} falhou ${span}${mixed ? ` da branch ${item.branch}` : ''}`,
-      detail: `${item.project}, branch ${item.branch}.${since(item)}`,
+      title: `A automação de ${item.kind.label} falhou ${span}${where}`,
+      detail: `${item.project}, branch ${item.branch}.${since(item)}${others}`,
       href: href('runs', { project: item.project }),
       action: 'Ver execuções',
     },

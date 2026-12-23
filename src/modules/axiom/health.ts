@@ -16,6 +16,8 @@ export interface Automation {
   status: string
   /** The branch whose newest result is a failure; the most recent one when there are several. */
   branch: string | undefined
+  /** Other branches whose newest result is also a failure. */
+  alsoFailing: string[]
   /** Runs of that branch that passed or failed, newest first. */
   finished: Pipeline[]
   /** Consecutive failures of that branch counted from its newest result. */
@@ -35,10 +37,17 @@ function breakage(runs: Pipeline[]) {
   const results = runs.filter((run) => ['pass', 'fail'].includes(tone(run.status)))
   const branches = [...new Set(results.map((run) => run.ref))]
   const lists = branches.map((branch) => results.filter((run) => run.ref === branch))
-  const finished = lists.find(([newest]) => newest && tone(newest.status) === 'fail') ?? []
+  const broken = lists.filter(([newest]) => newest && tone(newest.status) === 'fail')
+  const [finished = [], ...others] = broken
   const recovered = finished.findIndex((run) => tone(run.status) === 'pass')
   const failures = recovered === -1 ? finished.length : recovered
-  return { branch: finished[0]?.ref, finished, failures, lastPassed: finished[failures] }
+  return {
+    branch: finished[0]?.ref,
+    alsoFailing: others.flatMap(([newest]) => newest?.ref ?? []),
+    finished,
+    failures,
+    lastPassed: finished[failures],
+  }
 }
 
 function describe(project: string, pipelines: Pipeline[]): Automation {
@@ -60,6 +69,10 @@ export function automations(space: Workspace): Automation[] {
     .filter(validProject)
     .map((project) => describe(project, pipelines))
 }
+
+/** Whether a sentence about the failures has to say that it covers one branch only. */
+export const severalBranches = (item: Automation) =>
+  item.runs.some((run) => run.ref !== item.branch)
 
 const severity = (item: Automation) => (item.failures ? 0 : order.indexOf(tone(item.status)))
 

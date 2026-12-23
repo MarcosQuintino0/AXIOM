@@ -1,9 +1,11 @@
 /** What each source proved in the last reading, and how to solve what it did not. */
 import { badge, code, type Fact, facts, panel, stack } from '../design/components.js'
+import { checks } from '../evidence.js'
 import { when } from '../format.js'
 import { automations } from '../health.js'
 import { authorizedOrigin } from '../probes.js'
 import type { Workspace } from '../workspace.js'
+import { readable } from './flow-record.js'
 
 const solutions: readonly (readonly [RegExp, string])[] = [
   [
@@ -81,11 +83,19 @@ function address(base: string): Fact {
   }
 }
 
-const concluded = ['passed', 'failed', 'unknown', 'error']
+/** An inconclusive run without observations never contacted the service. */
+function contacted({ journal }: Workspace, id: string, state: string) {
+  if (state !== 'unknown') return ['passed', 'failed', 'error'].includes(state)
+  const record = readable(journal, id)
+  return !record || checks(record) !== undefined
+}
 
 /** Only the newest check, with a result obtained after the last reading, proves an answer. */
-function laboratory({ profile, options, journal, updated }: Workspace) {
-  const last = journal.recent().find((run) => concluded.includes(run.state) && run.time >= updated)
+function laboratory(space: Workspace) {
+  const { profile, options, journal, updated } = space
+  const last = journal
+    .recent()
+    .find((run) => run.time >= updated && contacted(space, run.id, run.state))
   const proof = last && ['passed', 'failed'].includes(last.state) ? last : undefined
   const none = last ? 'Sem resultado conclusivo' : 'Nenhuma desde a última leitura'
   return source(

@@ -298,7 +298,7 @@ O movimento só informa mudança de estado. Transições têm de 150 a 200 ms. O
 | Investigações | O que já foi tentado? | Tabela com todas as tentativas |
 | Relatórios | Que pareceres estão prontos? | Lista com exportação |
 | Automações | Quais testes estão saudáveis? | Histórico de execuções |
-| Execuções | Quando quebrou? | Tabela em ordem de horário |
+| Execuções | Quando quebrou? | Faixa com a quebra e tabela da mais nova à mais antiga |
 | Repositórios | De onde vêm os testes? | Tabela de projetos |
 | Agentes | Quem pode executar e com que limite? | Tabela de executores |
 | Integrações | O que a AXIOM consegue ler? | Painel por fonte |
