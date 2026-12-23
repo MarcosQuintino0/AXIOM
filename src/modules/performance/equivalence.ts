@@ -1,6 +1,6 @@
 import type { Equivalencia } from '../../contracts/performance.js'
 import { type HttpResult, request } from '../../tools/performance/http.js'
-import { expandVariables, type ProbeFile, type ProbeRequest } from './requests.js'
+import { expandVariables, matchesApi, type ProbeFile, type ProbeRequest } from './requests.js'
 
 const MAX_DIFFERENCES = 20
 
@@ -54,16 +54,53 @@ export function send(
   })
 }
 
+export interface Collected {
+  item: ProbeRequest
+  requisicao: string
+  resposta: HttpResult
+}
+
+const succeeded = (response: HttpResult) => response.status >= 200 && response.status < 300
+
+/** A refused login or a server error on the measured API means a wrong user or environment. */
+export function rejectBrokenResponses(
+  collected: readonly Collected[],
+  api: string,
+  version: string,
+): void {
+  const broken = collected.find(
+    ({ item, resposta }) =>
+      matchesApi(item, api) && (resposta.status === 401 || resposta.status >= 500),
+  )
+  if (broken)
+    throw new Error(
+      `Na versão "${version}", ${broken.requisicao} respondeu ${broken.resposta.status}. Confira o usuário de teste e o ambiente antes de medir.`,
+    )
+}
+
+/** Requests of the measured API that succeeded in both versions. */
+export function apiSupport(
+  original: readonly Collected[],
+  changed: readonly Collected[],
+  api: string,
+): number {
+  return original.filter(({ item, resposta }, index) => {
+    const other = changed[index]
+    return !!other && matchesApi(item, api) && succeeded(resposta) && succeeded(other.resposta)
+  }).length
+}
+
 /** Responses of the GET requests of one version. */
 export async function collectResponses(
   file: ProbeFile,
   base: string,
   env: NodeJS.ProcessEnv,
-): Promise<{ requisicao: string; resposta: HttpResult }[]> {
+): Promise<Collected[]> {
   const tokens = await loginUsers(file, base, env)
   const collected = []
   for (const item of file.requisicoes.filter((entry) => entry.metodo === 'GET'))
     collected.push({
+      item,
       requisicao: `GET ${item.caminho}${item.usuario ? ` (${item.usuario})` : ''}`,
       resposta: await send(item, base, tokens),
     })

@@ -52,6 +52,8 @@ export interface ServerInput {
   logFile: string
   secrets: readonly string[]
   timeoutMs?: number
+  /** How long to wait for the health URL to stop answering after the process ends. */
+  stopTimeoutMs?: number
 }
 
 export interface RunningServer {
@@ -103,6 +105,21 @@ async function waitHealthy(child: ChildProcess, input: ServerInput): Promise<voi
   throw new Error(`O backend não ficou saudável a tempo. Veja ${input.logFile}`)
 }
 
+/**
+ * A backend that survives its own process was started by a launcher. Only descendants of what was
+ * started are killed, so this is reported instead.
+ */
+async function waitSilent(input: ServerInput): Promise<void> {
+  const limit = Date.now() + (input.stopTimeoutMs ?? 15_000)
+  while (await responds(input.healthUrl)) {
+    if (Date.now() >= limit)
+      throw new Error(
+        `O backend continua respondendo em ${input.healthUrl} depois de encerrado: o comando era um lançador e o processo do backend continua vivo. Encerre-o e use um comando que rode o backend direto (ex.: java -jar).`,
+      )
+    await sleep(500)
+  }
+}
+
 /** Start one version without a shell and resolve when its health URL answers. */
 export async function startServer(input: ServerInput): Promise<RunningServer> {
   if (await responds(input.healthUrl))
@@ -130,8 +147,7 @@ export async function startServer(input: ServerInput): Promise<RunningServer> {
     await Promise.race([closed, sleep(15_000, undefined, { ref: false })])
     running.delete(child)
     await log.end()
-    for (let attempt = 0; attempt < 30 && (await responds(input.healthUrl)); attempt++)
-      await sleep(500)
+    await waitSilent(input)
   }
   try {
     await waitHealthy(child, input)

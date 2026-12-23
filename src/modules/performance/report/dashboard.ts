@@ -1,16 +1,13 @@
 import { esc, ms, notMeasured, num, percent } from './format.js'
 import type { ReportFinding, ReportModel } from './model.js'
-import { gainPercent, measurePair, queryCounts } from './numbers.js'
+import { measurePair, queryCounts } from './numbers.js'
 
 function fact(name: string, value: string, note: string): string {
   return `<div><dt>${name}</dt><dd>${esc(value)}</dd><dd class="suave">${esc(note)}</dd></div>`
 }
 
 function gainOf(finding: ReportFinding): number {
-  const comparison = finding.comparacao
-  if (!comparison) return Number.NEGATIVE_INFINITY
-  const { before, after } = measurePair(comparison, comparison.medida_principal)
-  return gainPercent(before, after)
+  return finding.comparacao?.resumo.ganho_percentual ?? Number.NEGATIVE_INFINITY
 }
 
 function avoided(best: ReportFinding | undefined): string {

@@ -82,6 +82,14 @@ export function matchesApi(request: ProbeRequest, api: string): boolean {
   )
 }
 
+/** A requests file that never calls the measured API proves nothing about it. */
+export function requireApiRequest(file: ProbeFile, api: string): void {
+  if (!file.requisicoes.some((item) => matchesApi(item, api)))
+    throw new Error(
+      `Nenhuma requisição do arquivo de --equivalencia casa com --api "${api}". Inclua uma chamada dessa API.`,
+    )
+}
+
 /** Replace ${NAME} in every text of the login body with the environment variable. */
 export function expandVariables(value: unknown, env: NodeJS.ProcessEnv): unknown {
   if (typeof value === 'string')

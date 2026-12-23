@@ -4,15 +4,17 @@ import { join } from 'node:path'
 
 import type { Comparacao, Par, Rodada } from '../../contracts/performance.js'
 import { read, save } from '../../core/persistence/json.js'
+import { digest } from '../../core/shared/hash.js'
 import { k6Image } from '../../tools/performance/k6.js'
+import { saveDiff, staleBinaryWarnings, versionDiff } from './diff.js'
 import { fingerprint } from './fingerprint.js'
 import type { LoadedPerformanceMission } from './mission.js'
 import { type ProbeResult, probeVersions } from './probe.js'
-import type { ProbeFile } from './requests.js'
-import { checkId, roundDir, runRound, thresholdsMet } from './rounds.js'
+import { type ProbeFile, requireApiRequest } from './requests.js'
+import { checkId, checkPlannedRate, roundDir, runRound, thresholdsMet } from './rounds.js'
 import { assertSafeToLoad, K6_IMAGE } from './safety.js'
 import { chooseMeasure, stabilityOf, summarizePairs } from './statistics.js'
-import { judge, type QueryCounts } from './verdict.js'
+import { type QueryCounts, verdictOf } from './verdict.js'
 
 export const DEFAULT_PAIRS = 5
 export const DEFAULT_STABILITY_ROUNDS = 2
@@ -100,6 +102,7 @@ interface State {
   estabilidade: Comparacao['estabilidade']
   probe: ProbeResult
   pares: Par[]
+  mudanca: NonNullable<Comparacao['mudanca']>
 }
 
 /**
@@ -117,18 +120,21 @@ function targetReached(loaded: LoadedPerformanceMission, pairs: readonly Par[]):
   )
 }
 
+const totals = ({ original, alterada }: QueryCounts) => ({
+  original: [...original],
+  alterada: [...alterada],
+})
+
 /** The result is rebuilt and saved after every pair, so an interrupted run stays readable. */
 function assemble(
   loaded: LoadedPerformanceMission,
   options: CompareOptions,
   state: State,
 ): Comparacao {
-  const { pares, probe, estabilidade } = state
+  const { pares, probe, estabilidade, mudanca } = state
   const rounds = pares.flatMap((pair) => [pair.original, pair.alterada])
   const medida = chooseMeasure(rounds)
-  const resumo = summarizePairs(pares, medida)
-  const counts: QueryCounts | null = probe.counts
-  return {
+  const result: Comparacao = {
     formato: 'performance-comparacao-v1',
     id: options.id,
     teste: options.teste,
@@ -138,20 +144,17 @@ function assemble(
     alterada: options.alterada,
     estabilidade,
     pares,
-    resumo,
+    resumo: summarizePairs(pares, medida),
     equivalencia: probe.equivalencia,
     consultas: probe.consultas,
-    veredito: judge({
-      pares,
-      resumo,
-      estabilidade,
-      equivalencia: probe.equivalencia,
-      consultas: counts,
-      erroMaximoPercentual: loaded.mission.limites.erro_maximo_percentual,
-      metaAlcancada: targetReached(loaded, pares),
-    }),
+    veredito: { situacao: 'inconclusivo', motivos: [] },
+    ...(probe.counts ? { consultas_totais: totals(probe.counts) } : {}),
+    meta_alcancada: targetReached(loaded, pares),
+    mudanca,
     ambiente: environment(probe, options),
   }
+  const erroMaximoPercentual = loaded.mission.limites.erro_maximo_percentual
+  return { ...result, veredito: verdictOf(result, { erroMaximoPercentual }) }
 }
 
 const overLimit = (loaded: LoadedPerformanceMission, pair: Par) =>
@@ -179,18 +182,24 @@ async function measurePairs(
   return result!
 }
 
-/** Stability, probes outside the measured time, then alternating pairs. */
-export async function compareVersions(
-  loaded: LoadedPerformanceMission,
-  options: CompareOptions,
-): Promise<Comparacao> {
+/** Everything that can refuse a comparison without starting a backend. Returns the diff. */
+function prepare(loaded: LoadedPerformanceMission, options: CompareOptions) {
   checkId(options.id)
   if (!Number.isInteger(options.pares) || options.pares < 1)
     throw new Error('--pares precisa ser um número inteiro maior que zero')
   if (options.original === options.alterada)
     throw new Error('A versão original e a alterada precisam ser diferentes')
   assertSafeToLoad(loaded, [options.original, options.alterada])
-  checkResume(loaded, options.id, fingerprint(loaded, options))
+  checkPlannedRate(loaded)
+  if (options.requisicoes) requireApiRequest(options.requisicoes, options.api)
+  const diff = versionDiff(loaded, options.original, options.alterada)
+  checkResume(loaded, options.id, `${fingerprint(loaded, options)}-${digest(diff)}`)
+  for (const version of [options.original, options.alterada])
+    staleBinaryWarnings(loaded, version).forEach((warning) => options.progress?.(warning))
+  return saveDiff(loaded, options.id, diff)
+}
+
+async function checkStability(loaded: LoadedPerformanceMission, options: CompareOptions) {
   const check = await stability(loaded, options)
   if (check.result && !check.result.estavel) {
     const detail = join(roundDir(loaded, options.id + '-estabilidade'), 'estabilidade.json')
@@ -200,7 +209,17 @@ export async function compareVersions(
       `Ambiente instável: a versão original variou ${check.result.diferenca_percentual}% contra ela mesma (limite ${check.result.limite_percentual}%). A comparação parou. Feche outros programas e use outro --id. Detalhes: ${detail}`,
     )
   }
+  return check.result
+}
+
+/** Probes outside the measured time, stability, then alternating pairs. */
+export async function compareVersions(
+  loaded: LoadedPerformanceMission,
+  options: CompareOptions,
+): Promise<Comparacao> {
+  const mudanca = prepare(loaded, options)
   options.progress?.('conferindo respostas e consultas')
   const probe = await probeVersions(loaded, options)
-  return measurePairs(loaded, options, { estabilidade: check.result, probe, pares: [] })
+  const estabilidade = await checkStability(loaded, options)
+  return measurePairs(loaded, options, { estabilidade, probe, mudanca, pares: [] })
 }

@@ -41,17 +41,28 @@ export interface PairSummary {
   pares_favoraveis: number
 }
 
-/** Medians per version, median of the per-pair gains and how many pairs favour the change. */
+/** Median of the gains of each pair, which compares rounds measured side by side. */
+export const pairGain = (pairs: readonly Par[], medida: Medida): number =>
+  round2(
+    median(pairs.map((p) => gainPercent(valueOf(p.original, medida), valueOf(p.alterada, medida)))),
+  )
+
+/**
+ * Medians per version and how many pairs favour the change. The gain is computed between the two
+ * medians shown, so a reader can redo it.
+ */
 export function summarizePairs(pairs: readonly Par[], medida: Medida): PairSummary {
   const values = pairs.map((pair) => ({
     before: valueOf(pair.original, medida),
     after: valueOf(pair.alterada, medida),
   }))
+  const original = round2(median(values.map((item) => item.before)))
+  const changed = round2(median(values.map((item) => item.after)))
   return {
-    original_ms: round2(median(values.map((item) => item.before))),
-    alterada_ms: round2(median(values.map((item) => item.after))),
-    ganho_percentual: round2(median(values.map((i) => gainPercent(i.before, i.after)))),
-    ganho_ms: round2(median(values.map((item) => item.before - item.after))),
+    original_ms: original,
+    alterada_ms: changed,
+    ganho_percentual: round2(gainPercent(original, changed)),
+    ganho_ms: round2(original - changed),
     pares_favoraveis: values.filter((item) => item.after < item.before).length,
   }
 }

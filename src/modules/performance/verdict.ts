@@ -1,4 +1,5 @@
 import type { Comparacao, Par, Rodada, Situacao } from '../../contracts/performance.js'
+import { chooseMeasure, pairGain, STABILITY_LIMIT_PERCENT, summarizePairs } from './statistics.js'
 
 export const MIN_GAIN_PERCENT = 20
 export const MIN_GAIN_MS = 50
@@ -19,6 +20,8 @@ export interface VerdictInput {
   estabilidade: Comparacao['estabilidade']
   equivalencia: Comparacao['equivalencia']
   consultas: QueryCounts | null
+  /** HTTP method of the API under test. A write is never proven by timing and responses. */
+  metodo?: string
   erroMaximoPercentual: number
   /** Latency target that the original missed and the change meets, when targets exist. */
   metaAlcancada?: boolean
@@ -68,9 +71,10 @@ const healthy = (round: Rodada, limit: number) =>
 function behaviorProblems(input: VerdictInput): string[] {
   const reasons: string[] = []
   const { equivalencia, pares, erroMaximoPercentual: limit } = input
-  if (equivalencia && equivalencia.iguais < equivalencia.comparadas)
+  const changed = equivalencia ? equivalencia.comparadas - equivalencia.iguais : 0
+  if (equivalencia && (changed > 0 || equivalencia.diferencas.length))
     reasons.push(
-      `as respostas mudaram em ${equivalencia.comparadas - equivalencia.iguais} de ${equivalencia.comparadas} chamadas comparadas`,
+      `as respostas mudaram em ${Math.max(changed, 1)} de ${equivalencia.comparadas} chamadas comparadas`,
     )
   const originalOk = pares.every((pair) => healthy(pair.original, limit))
   if (originalOk && !pares.every((pair) => healthy(pair.alterada, limit)))
@@ -94,44 +98,64 @@ function measurementProblems(input: VerdictInput): string[] {
   return reasons
 }
 
+const inconclusive = (reason: string): Verdict => ({
+  situacao: 'inconclusivo',
+  motivos: [reason],
+})
+
+/** The gain must hold both between the medians shown and in the median of the pairs. */
+function gains(input: VerdictInput) {
+  const rounds = input.pares.flatMap((pair) => [pair.original, pair.alterada])
+  const medians = input.resumo.ganho_percentual
+  const paired = pairGain(input.pares, chooseMeasure(rounds))
+  // One gain for the reader: the pairs are only mentioned when they are what holds the change back.
+  const text = paired < medians ? `${format(paired)}% na mediana dos pares` : `${format(medians)}%`
+  return { lowest: Math.min(medians, paired), shown: `${format(medians)}%`, text }
+}
+
+/** Reasons why a repeated and relevant gain still does not prove the change. */
+function missingProof(input: VerdictInput, gain: ReturnType<typeof gains>): string | undefined {
+  const { pares, equivalencia, metodo = 'GET' } = input
+  if (pares.length < MIN_PAIRS) return `foram feitos ${pares.length} pares; o mínimo é ${MIN_PAIRS}`
+  const required = requiredGain(input.estabilidade)
+  if (gain.lowest < required)
+    return `ganho de ${gain.text}, mas a oscilação deste ambiente exige pelo menos ${format(required)}%`
+  if (metodo.toUpperCase() !== 'GET')
+    return 'a API grava dados e o efeito da escrita no banco não foi comparado'
+  if (!equivalencia || equivalencia.comparadas === 0)
+    return 'as respostas das duas versões não foram comparadas'
+  if (!equivalencia.da_api)
+    return 'nenhuma resposta com sucesso da API medida foi comparada entre as versões'
+  return undefined
+}
+
 function judgeSpeed(input: VerdictInput): Verdict {
   const { resumo, pares, equivalencia } = input
-  const gain = format(resumo.ganho_percentual)
-  const inconclusive = (reason: string): Verdict => ({
-    situacao: 'inconclusivo',
-    motivos: [reason],
-  })
-  if (resumo.ganho_percentual <= 0)
-    return { situacao: 'descartado', motivos: [`não melhorou: ganho mediano de ${gain}%`] }
+  const gain = gains(input)
+  if (gain.lowest <= 0)
+    return { situacao: 'descartado', motivos: [`não melhorou: ganho de ${gain.text}`] }
   if (resumo.pares_favoraveis < pares.length)
     return inconclusive(
       `o resultado oscilou: só ${resumo.pares_favoraveis} de ${pares.length} pares favoreceram a mudança`,
     )
   const relevant = relevance(input)
-  const enough = resumo.ganho_percentual >= MIN_GAIN_PERCENT
+  const enough = gain.lowest >= MIN_GAIN_PERCENT
   if (!enough || !relevant.length)
     return {
       situacao: 'promissor',
       motivos: [
         enough
-          ? `ganho de ${gain}%, mas pouco perceptível na prática`
-          : `ganho de ${gain}%, abaixo do mínimo de ${MIN_GAIN_PERCENT}%`,
+          ? `ganho de ${gain.shown}, mas pouco perceptível na prática`
+          : `ganho de ${gain.text}, abaixo do mínimo de ${MIN_GAIN_PERCENT}%`,
       ],
     }
-  if (pares.length < MIN_PAIRS)
-    return inconclusive(`foram feitos ${pares.length} pares; o mínimo é ${MIN_PAIRS}`)
-  const required = requiredGain(input.estabilidade)
-  if (resumo.ganho_percentual < required)
-    return inconclusive(
-      `ganho de ${gain}%, mas a oscilação deste ambiente exige pelo menos ${format(required)}%`,
-    )
-  if (!equivalencia || equivalencia.comparadas === 0)
-    return inconclusive('as respostas das duas versões não foram comparadas')
+  const missing = missingProof(input, gain)
+  if (missing) return inconclusive(missing)
   return {
     situacao: 'comprovado',
     motivos: [
-      `ganho mediano de ${gain}% nos ${pares.length} pares, todos a favor`,
-      `respostas iguais nas ${equivalencia.comparadas} chamadas comparadas`,
+      `ganho de ${gain.shown}, com os ${pares.length} pares a favor`,
+      `respostas iguais nas ${equivalencia!.comparadas} chamadas comparadas, ${equivalencia!.da_api} da API medida`,
       ...relevant,
     ],
   }
@@ -145,4 +169,34 @@ export function judge(input: VerdictInput): Verdict {
   const measurement = measurementProblems(input)
   if (!input.pares.length) return verdict('inconclusivo', ['nenhum par foi medido', ...measurement])
   return measurement.length ? verdict('inconclusivo', measurement) : judgeSpeed(input)
+}
+
+/** The stored flag is only believed while the stored difference is within the limit. */
+const storedStability = (stability: Comparacao['estabilidade']) =>
+  stability && {
+    ...stability,
+    estavel: stability.estavel && stability.diferenca_percentual <= STABILITY_LIMIT_PERCENT,
+  }
+
+/**
+ * Rebuild the verdict using only what the comparison file records. The summary is recomputed from
+ * the rounds, so an edited summary or verdict does not survive. `metaAlcancada` defaults to the
+ * recorded `meta_alcancada`.
+ */
+export function verdictOf(
+  comparacao: Comparacao,
+  options: { erroMaximoPercentual: number; metaAlcancada?: boolean },
+): Verdict {
+  const { pares, equivalencia, consultas_totais: counts } = comparacao
+  const rounds = pares.flatMap((pair) => [pair.original, pair.alterada])
+  return judge({
+    pares,
+    resumo: pares.length ? summarizePairs(pares, chooseMeasure(rounds)) : comparacao.resumo,
+    estabilidade: storedStability(comparacao.estabilidade),
+    equivalencia,
+    consultas: counts ?? null,
+    metodo: comparacao.api.trim().split(/\s+/)[0] ?? '',
+    erroMaximoPercentual: options.erroMaximoPercentual,
+    metaAlcancada: options.metaAlcancada ?? comparacao.meta_alcancada ?? false,
+  })
 }

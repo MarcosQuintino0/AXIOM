@@ -40,6 +40,7 @@ test('secrets travel by name and the test stays inside the project', (t) => {
       scripts: root,
       test: 'testes/a.teste.ts',
       output: join(root, 'out'),
+      rps: 20,
       address: 'http://localhost:18080',
       env: { USUARIO: 'alpha' },
       secretNames: ['SENHA_API'],

@@ -103,7 +103,7 @@ export function ticketEvidence(
   items.push(...achado.evidencias.map((item) => agentItem(achado, finding, item)))
   const rows = items.map((item, index) => [`E${index + 1}`, esc(item.nome), esc(item.mostra)])
   // The diff is printed once, in the suggestion; here it only gets its number.
-  if (achado.solucao.diff)
+  if (finding.diff)
     rows.push([`E${items.length + 1}`, 'Diff', 'A mudança sugerida, em "Sugestão de solução"'])
   const details = items.map((item, index) => {
     const head = `<h3>E${index + 1} · ${esc(item.nome)}</h3><p class="suave">${esc(item.mostra)}</p>`

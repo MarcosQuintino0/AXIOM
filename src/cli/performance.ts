@@ -129,6 +129,7 @@ function describe(result: Comparacao): string {
     `Comparação ${result.id}: ${veredito.situacao.toUpperCase()}`,
     `${result.medida_principal}: ${resumo.original_ms} ms para ${resumo.alterada_ms} ms (ganho ${resumo.ganho_percentual}%), ${resumo.pares_favoraveis}/${result.pares.length} pares a favor.`,
     ...veredito.motivos.map((reason) => '- ' + reason),
+    ...(result.mudanca ? ['Diff do que foi medido: ' + result.mudanca.arquivo] : []),
   ].join('\n')
 }
 

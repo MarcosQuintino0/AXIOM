@@ -22,13 +22,19 @@ function docker(args: string[], input?: string): string {
   })
 }
 
+/** True for a socket, a local pipe or TCP on exactly a loopback host. */
+export function isLocalDockerHost(host: string): boolean {
+  return /^(unix:\/\/\/|npipe:\/{4}\.\/|tcp:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\/?$)/.test(
+    host,
+  )
+}
+
 /** True when the Docker engine in use is on this machine (socket, pipe or loopback). */
 export function dockerIsLocal(): boolean {
-  const local = /^(unix|npipe):|^tcp:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]?/
   const configured = process.env.DOCKER_HOST
-  if (configured) return local.test(configured)
+  if (configured) return isLocalDockerHost(configured)
   try {
-    return local.test(
+    return isLocalDockerHost(
       docker(['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}']).trim(),
     )
   } catch {

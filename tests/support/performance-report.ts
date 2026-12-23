@@ -8,7 +8,10 @@ import type {
   Consulta,
   Rodada,
 } from '../../src/contracts/performance.js'
+import { digest } from '../../src/core/shared/hash.js'
 import type { LoadedPerformanceMission } from '../../src/modules/performance/mission.js'
+import { summarizePairs } from '../../src/modules/performance/statistics.js'
+import { verdictOf } from '../../src/modules/performance/verdict.js'
 
 /*
  * FICTITIOUS DATA. Products, sources, numbers and logs below were invented to exercise the
@@ -79,7 +82,10 @@ function round(folder: string, id: string, version: string, p99: number): Rodada
       'running (1m00.0s), 00/50 VUs, 1200 complete and 0 interrupted iterations',
     ].join('\n'),
   )
-  put(folder, round.resumo, `${JSON.stringify(round)}\n`)
+  const summary = { formato: 'k6-resumo-v1', cenario: 'medicao', ...round }
+  put(folder, round.resumo, `${JSON.stringify(summary)}\n`)
+  put(folder, `rodadas/${id}/rodada.json`, JSON.stringify(round))
+  put(folder, `rodadas/${id}/execucao.json`, '{"codigo":0}')
   return round
 }
 
@@ -88,18 +94,49 @@ interface Measured {
   api: string
   before: number[]
   after: number[]
-  situacao: Comparacao['veredito']['situacao']
   queries: { before: Consulta[]; after: Consulta[] }
 }
 
-function middle(values: number[]): number {
-  return [...values].sort((left, right) => left - right)[Math.floor(values.length / 2)] ?? 0
+export const fictitiousDiff = [
+  '--- a/PurchaseOrder.java',
+  '+++ b/PurchaseOrder.java',
+  '@@ -40,3 +40,4 @@',
+  '+  @BatchSize(size = 100)',
+  '   @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)',
+  '-  private List<OrderItem> items;',
+  '+  private List<OrderItem> items = new ArrayList<>();',
+  '',
+].join('\n')
+
+/** Record a diff the way the comparison command does. */
+export function recordDiff(
+  folder: string,
+  id: string,
+  content: string,
+): NonNullable<Comparacao['mudanca']> {
+  const arquivo = `comparacoes/${id}.diff`
+  put(folder, arquivo, content)
+  return { arquivo, sha256: digest(content) }
+}
+
+/** Two arms of the original whose difference is 2.1%. */
+function stability(folder: string, id: string, reference: number): Comparacao['estabilidade'] {
+  round(folder, `${id}-estab-1a`, 'original', reference)
+  round(folder, `${id}-estab-1b`, 'original', reference * 0.979)
+  return { diferenca_percentual: 2.1, limite_percentual: 25, estavel: true }
 }
 
 function comparison(folder: string, data: Measured): Comparacao {
-  const before = middle(data.before)
-  const after = middle(data.after)
-  return {
+  const pares: Comparacao['pares'] = data.before.map((value, index) => {
+    const arm = (name: 'original' | 'alterada', p99: number) =>
+      round(folder, `${data.id}-p${index + 1}-${name}`, name, p99)
+    return {
+      ordem: index % 2 ? 'alterada-original' : 'original-alterada',
+      original: arm('original', value),
+      alterada: arm('alterada', data.after[index] ?? 0),
+    }
+  })
+  const built: Comparacao = {
     formato: 'performance-comparacao-v1',
     id: data.id,
     teste: `testes/${data.id}.teste.ts`,
@@ -107,33 +144,17 @@ function comparison(folder: string, data: Measured): Comparacao {
     medida_principal: 'p99',
     original: 'original',
     alterada: 'alterada',
-    estabilidade: { diferenca_percentual: 2.1, limite_percentual: 5, estavel: true },
-    pares: data.before.map((value, index) => ({
-      ordem: index % 2 ? 'alterada-original' : 'original-alterada',
-      original: round(folder, `${data.id}-par${index + 1}-original`, 'original', value),
-      alterada: round(
-        folder,
-        `${data.id}-par${index + 1}-alterada`,
-        'alterada',
-        data.after[index] ?? 0,
-      ),
-    })),
-    resumo: {
-      original_ms: before,
-      alterada_ms: after,
-      ganho_percentual: ((before - after) / before) * 100,
-      ganho_ms: before - after,
-      pares_favoraveis: data.before.filter((value, index) => (data.after[index] ?? 0) < value)
-        .length,
-    },
-    equivalencia: { comparadas: 200, iguais: 200, diferencas: [] },
+    estabilidade: stability(folder, data.id, data.before[0] ?? 0),
+    pares,
+    resumo: summarizePairs(pares, 'p99'),
+    equivalencia: { comparadas: 200, iguais: 200, diferencas: [], da_api: 100 },
     consultas: { original: data.queries.before, alterada: data.queries.after },
-    veredito: {
-      situacao: data.situacao,
-      motivos: ['Motivo fictício: a mudança venceu em todos os pares'],
-    },
+    veredito: { situacao: 'inconclusivo', motivos: [] },
+    mudanca: recordDiff(folder, data.id, fictitiousDiff),
     ambiente: { Máquina: 'fictícia, 8 núcleos', Massa: '100 mil pedidos fictícios' },
   }
+  built.veredito = verdictOf(built, { erroMaximoPercentual: 1, metaAlcancada: false })
+  return built
 }
 
 const query = (sql: string, calls: number, time: number): Consulta => ({
@@ -155,7 +176,6 @@ const measured: Measured[] = [
     api: 'GET /orders',
     before: [500, 520, 488, 505, 496],
     after: [200, 212, 196, 190, 205],
-    situacao: 'comprovado',
     queries: {
       before: [
         query(orderQuery, 1, 6),
@@ -172,7 +192,6 @@ const measured: Measured[] = [
     api: 'GET /products',
     before: [310, 300, 325, 305, 315],
     after: [270, 268, 290, 262, 281],
-    situacao: 'promissor',
     queries: {
       before: [query('select p.* from product p where p.name ilike $1', 1, 40)],
       after: [query('select p.* from product p where p.name ilike $1', 1, 31)],
@@ -196,7 +215,6 @@ function finding(changes: Partial<Achado> & Pick<Achado, 'id' | 'titulo' | 'api'
     causa: { texto: 'O serviço pede os itens de um pedido por vez.', evidencias: [code.id] },
     solucao: {
       texto: 'Buscar os itens de vários pedidos juntos.',
-      diff: '--- a/PurchaseOrder.java\n+++ b/PurchaseOrder.java\n@@ -40,3 +40,4 @@\n+  @BatchSize(size = 100)\n   @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)\n-  private List<OrderItem> items;\n+  private List<OrderItem> items = new ArrayList<>();\n',
       alternativa: 'Uma única consulta com junção, que com paginação carregaria tudo na memória.',
     },
     riscos: [
@@ -340,7 +358,8 @@ export function stressComparisons(folder: string): void {
         query(`select t.id from tabela_ficticia_${index} t where t.pedido_id = $1`, 1, 0.2),
       )
   })
-  edit('buscar-produtos', (data) => {
-    data.resumo = { ...data.resumo, original_ms: 7, alterada_ms: 6 }
-  })
+  const slow = measured[1]
+  if (!slow) return
+  const small = comparison(folder, { ...slow, before: [7, 7, 7, 7, 7], after: [6, 6, 6, 6, 6] })
+  writeFileSync(path.join(folder, `comparacoes/${slow.id}.json`), JSON.stringify(small))
 }

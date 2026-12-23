@@ -7,6 +7,7 @@ import { read, save } from '../../core/persistence/json.js'
 import { now } from '../../core/shared/clock.js'
 import { runK6 } from '../../tools/performance/k6.js'
 import { secretValues, startServer } from '../../tools/performance/server.js'
+import { roundFingerprint } from './fingerprint.js'
 import { healthUrl, type LoadedPerformanceMission } from './mission.js'
 import { K6_IMAGE, versionEnv } from './safety.js'
 
@@ -69,16 +70,29 @@ export interface RoundInput {
   teste: string
 }
 
+/** The rate the scripts plan must be a real number inside the authorized limit. */
+export function checkPlannedRate(loaded: LoadedPerformanceMission): void {
+  const { ambiente_k6: env, limites } = loaded.mission
+  if (limites.requisicoes_por_segundo < 1)
+    throw new Error('limites.requisicoes_por_segundo precisa ser pelo menos 1')
+  const text = env?.REQUISICOES_POR_SEGUNDO
+  if (text === undefined) return
+  const planned = Number(text)
+  if (!Number.isFinite(planned) || planned <= 0)
+    throw new Error('ambiente_k6.REQUISICOES_POR_SEGUNDO precisa ser um número positivo')
+  if (planned > limites.requisicoes_por_segundo)
+    throw new Error('ambiente_k6.REQUISICOES_POR_SEGUNDO passa do limite autorizado')
+}
+
 function k6Input(loaded: LoadedPerformanceMission, input: RoundInput, dir: string) {
   const { mission } = loaded
-  const planned = Number(mission.ambiente_k6?.REQUISICOES_POR_SEGUNDO ?? 0)
-  if (planned > mission.limites.requisicoes_por_segundo)
-    throw new Error('ambiente_k6.REQUISICOES_POR_SEGUNDO passa do limite autorizado')
+  checkPlannedRate(loaded)
   return {
     image: K6_IMAGE,
     scripts: resolve(loaded.cwd, mission.pasta_k6),
     test: input.teste,
     output: dir,
+    rps: Math.floor(mission.limites.requisicoes_por_segundo),
     address: mission.api.endereco,
     env: mission.ambiente_k6 ?? {},
     secretNames: mission.segredos_k6 ?? [],
@@ -102,14 +116,33 @@ export function thresholdsMet(loaded: LoadedPerformanceMission, id: string): boo
   return existsSync(file) ? read<{ codigo: number }>(file).codigo === 0 : null
 }
 
-/** Restore, start, measure and stop. A round already saved with the same id is reused. */
+interface Execution {
+  codigo: number
+  versao: string
+  teste: string
+  impressao: string
+}
+
+/** A saved round is only reused for the same version, test and code. */
+function savedRound(dir: string, input: RoundInput, impressao: string): Rodada {
+  const file = join(dir, 'execucao.json')
+  const done = existsSync(file) ? read<Partial<Execution>>(file) : {}
+  if (done.versao !== input.versao || done.teste !== input.teste || done.impressao !== impressao)
+    throw new Error(
+      `Já existe uma rodada "${input.id}" de outra versão, outro teste ou outro código. Use outro --id.`,
+    )
+  return read<Rodada>(join(dir, 'rodada.json'))
+}
+
+/** Restore, start, measure and stop. An identical round already saved with the id is reused. */
 export async function runRound(
   loaded: LoadedPerformanceMission,
   input: RoundInput,
 ): Promise<Rodada> {
   const dir = roundDir(loaded, checkId(input.id))
   const saved = join(dir, 'rodada.json')
-  if (existsSync(saved)) return read<Rodada>(saved)
+  const impressao = roundFingerprint(loaded, input.versao, input.teste)
+  if (existsSync(saved)) return savedRound(dir, input, impressao)
   mkdirSync(dir, { recursive: true })
   const inicio = now()
   const measured = await withServer(loaded, input.versao, join(dir, 'servidor.log'), () =>
@@ -125,7 +158,13 @@ export async function runRound(
     resumo: path(measured.summaryFile),
   }
   checkRate(loaded, round)
-  save(join(dir, 'execucao.json'), { codigo: measured.exitCode })
+  const execution: Execution = {
+    codigo: measured.exitCode,
+    versao: input.versao,
+    teste: input.teste,
+    impressao,
+  }
+  save(join(dir, 'execucao.json'), execution)
   save(saved, round)
   return round
 }

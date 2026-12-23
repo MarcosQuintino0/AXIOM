@@ -1,7 +1,8 @@
-import type { Impacto, Medida } from '../../../contracts/performance.js'
+import type { Comparacao, Impacto, Medida } from '../../../contracts/performance.js'
+import { MIN_GAIN_PERCENT, requiredGain } from '../verdict.js'
 import { count, ms, percent } from './format.js'
 import type { ReportFinding, ReportModel, Status } from './model.js'
-import { gainPercent, measurePair } from './numbers.js'
+import { measurePair } from './numbers.js'
 
 export const priorityNames = { alta: 'alta', media: 'média', baixa: 'baixa' } as const
 
@@ -40,7 +41,7 @@ export function resultSentence(finding: ReportFinding): string {
   if (!comparacao) return 'Ainda não houve comparação de antes e depois; é só uma hipótese.'
   const measure = comparacao.medida_principal
   const { before, after } = measurePair(comparacao, measure)
-  const gain = gainPercent(before, after)
+  const gain = comparacao.resumo.ganho_percentual
   const verb = gain >= 0 ? 'melhorou' : 'piorou'
   const moved = `o ${measure} ${verb} ${percent(Math.abs(gain))} (de ${ms(before)} para ${ms(after)})`
   if (situacao === 'comprovado') return `Neste cenário, ${moved}.`
@@ -48,6 +49,20 @@ export function resultSentence(finding: ReportFinding): string {
     return `Neste cenário, ${moved}, mas ainda não o bastante para abrir chamado.`
   if (situacao === 'inconclusivo') return `A medição não permite concluir: ${moved}.`
   return `A mudança foi descartada: ${moved}.`
+}
+
+/** How much the machine oscillates and, because of it, which gain counts as proof. */
+export function noiseSentence(comparison: Comparacao): string {
+  const stability = comparison.estabilidade
+  const gain = comparison.resumo.ganho_percentual
+  const found = `o medido foi ${gain < 0 ? 'uma piora de ' : ''}${percent(Math.abs(gain))}`
+  if (!stability)
+    return `O ruído do ambiente (versão original contra ela mesma) não foi medido; ${found}.`
+  const required = requiredGain(stability)
+  const noise = `A versão original variou ${percent(stability.diferenca_percentual)} contra ela mesma`
+  if (required > MIN_GAIN_PERCENT)
+    return `${noise}, então só aceitamos ganho a partir de ${percent(required)}; ${found}.`
+  return `${noise}. O ganho mínimo aceito é ${percent(required)}; ${found}.`
 }
 
 const tally: [Status, string, string][] = [

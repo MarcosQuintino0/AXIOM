@@ -15,7 +15,8 @@ export function versionEnv(loaded: LoadedPerformanceMission, name: string): Node
   return { ...process.env, ...version.ambiente }
 }
 
-const JDBC = /jdbc:[^\s"',;]+/g
+// Commas stay inside the address: PostgreSQL accepts several hosts separated by them.
+const JDBC = /jdbc:[^\s"';]+/g
 
 /** JDBC addresses that a version would use, from its variables and arguments. */
 export function jdbcAddresses(env: NodeJS.ProcessEnv, command: readonly string[]): string[] {
@@ -29,6 +30,10 @@ export function jdbcProblem(
   ports: readonly number[],
   base: string,
 ): string | undefined {
+  if (/^jdbc:postgresql:\/\/[^/?]*,/.test(address))
+    return 'URL JDBC com vários hosts não é aceita: declare só o banco local'
+  if (/[?&](host|port|service|PGHOST|PGPORT|PGDBNAME|socketFactory)=/i.test(address))
+    return 'URL JDBC com parâmetro que troca o destino do banco não é aceita'
   const match = /^jdbc:postgresql:\/\/(\[[^\]]*\]|[^:/?]+)(?::(\d+))?\/([^?]*)/.exec(address)
   // The address may carry credentials, so only the host is ever shown.
   if (!match) return 'endereço JDBC não reconhecido como PostgreSQL local'
@@ -40,6 +45,26 @@ export function jdbcProblem(
   return undefined
 }
 
+/** A version must declare its database, and every address it could use must be the local one. */
+export function versionDatabaseProblems(
+  loaded: LoadedPerformanceMission,
+  name: string,
+  ports: readonly number[],
+  base: string,
+): string[] {
+  const version = loaded.mission.versoes[name]
+  const command = version?.comando ?? []
+  // Variables inherited from the process are checked, but do not count as a declaration.
+  if (!jdbcAddresses(version?.ambiente ?? {}, command).length)
+    return [
+      `versoes.${name}: nenhuma URL do banco declarada. Declare a URL do banco (ex.: SPRING_DATASOURCE_URL ou a variável que o sistema usa) em versoes.${name}.ambiente. ${READ_ONLY}`,
+    ]
+  return jdbcAddresses(versionEnv(loaded, name), command).flatMap((address) => {
+    const problem = jdbcProblem(address, ports, base)
+    return problem ? [`versoes.${name}: ${problem}`] : []
+  })
+}
+
 function databaseProblems(loaded: LoadedPerformanceMission, versions: readonly string[]) {
   const { banco } = loaded.mission
   if (!banco) return ['a missão não declara o banco. ' + READ_ONLY]
@@ -47,13 +72,7 @@ function databaseProblems(loaded: LoadedPerformanceMission, versions: readonly s
   const state = inspectContainer(banco.conteiner)
   if (!state?.running)
     return [`contêiner do banco não encontrado ou parado: ${banco.conteiner}. ${READ_ONLY}`]
-  return versions.flatMap((name) => {
-    const command = loaded.mission.versoes[name]?.comando ?? []
-    return jdbcAddresses(versionEnv(loaded, name), command).flatMap((address) => {
-      const problem = jdbcProblem(address, state.ports, banco.base)
-      return problem ? [`versoes.${name}: ${problem}`] : []
-    })
-  })
+  return versions.flatMap((name) => versionDatabaseProblems(loaded, name, state.ports, banco.base))
 }
 
 function toolProblems(loaded: LoadedPerformanceMission): string[] {

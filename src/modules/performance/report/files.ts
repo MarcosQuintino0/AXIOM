@@ -1,7 +1,7 @@
 import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 
-const skippedDirectories = new Set(['node_modules', 'target', 'build', 'dist', 'out', 'coverage'])
+const buildOutput = new Set(['target', 'build', 'dist', 'out', 'coverage'])
 const secretFiles = /\.(?:pem|key|pfx|p12|jks|kdbx)$/i
 const sizeLimit = 2 * 1024 * 1024
 
@@ -31,6 +31,12 @@ export function lines(text: string): string[] {
   return text.split(/\r?\n/)
 }
 
+/** Under `src/` the same names are ordinary packages, such as `adapter/out` in Java. */
+function skipped(parent: string, name: string): boolean {
+  if (name === 'node_modules') return true
+  return buildOutput.has(name) && !parent.split('/').includes('src')
+}
+
 async function listFiles(root: string, relative: string): Promise<string[]> {
   const entries = await readdir(path.join(root, relative), { withFileTypes: true })
   const found: string[] = []
@@ -38,7 +44,7 @@ async function listFiles(root: string, relative: string): Promise<string[]> {
     if (entry.name.startsWith('.') || secretFiles.test(entry.name)) continue
     const name = relative ? `${relative}/${entry.name}` : entry.name
     if (entry.isFile()) found.push(name)
-    else if (entry.isDirectory() && !skippedDirectories.has(entry.name))
+    else if (entry.isDirectory() && !skipped(relative, entry.name))
       found.push(...(await listFiles(root, name)))
   }
   return found

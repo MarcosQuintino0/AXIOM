@@ -133,7 +133,7 @@ table,tbody,tr,td{display:block;width:100%}
 thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 tr{border-bottom:1px solid var(--linha);padding:8px 0}
 td{display:grid;grid-template-columns:minmax(6.5rem,38%) 1fr;gap:10px;border:0;padding:2px 0;text-align:left}
-td[data-rotulo="Consulta"]{display:block}
+td[data-rotulo="Consulta"],td[data-rotulo="Consulta"]::before{display:block}
 td.num{text-align:left}
 td::before{content:attr(data-rotulo);color:var(--suave)}
 }

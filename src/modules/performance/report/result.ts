@@ -1,13 +1,12 @@
 import type { Comparacao } from '../../../contracts/performance.js'
 import type { ReportFinding, ReportModel } from './model.js'
-import { across, gainPercent, measurePair, queryCounts } from './numbers.js'
+import { across, measurePair, queryCounts } from './numbers.js'
 import { conclusion } from './words.js'
 
 function measurements(comparison: Comparacao) {
   const p99 = measurePair(comparison, 'p99')
   const p95 = measurePair(comparison, 'p95')
   const errors = across(comparison, 'erros_percentual')
-  const primary = measurePair(comparison, comparison.medida_principal)
   const queries = queryCounts(comparison)
   const same = comparison.equivalencia
   return {
@@ -22,7 +21,8 @@ function measurements(comparison: Comparacao) {
     p99DepoisMs: p99.after,
     p95AntesMs: p95.before,
     p95DepoisMs: p95.after,
-    ganhoPercentual: gainPercent(primary.before, primary.after),
+    ganhoPercentual: comparison.resumo.ganho_percentual,
+    ganhoMs: comparison.resumo.ganho_ms,
     errosAntesPercentual: errors.before,
     errosDepoisPercentual: errors.after,
     queriesAntes: queries?.before ?? null,

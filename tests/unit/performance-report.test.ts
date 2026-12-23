@@ -173,8 +173,8 @@ test('rejects a comparison of another API, a missing one and a missing log', asy
   )
   assert.match(await refused(t, (first) => void (first.comparacao = 'nada')), /não existe/)
   const { loaded, findings } = mission(t)
-  rmSync(path.join(loaded.dir, 'rodadas/listar-pedidos-par1-original/k6.log'))
-  await assert.rejects(loadModel(loaded, findings), /log "rodadas\/listar-pedidos-par1-original/)
+  rmSync(path.join(loaded.dir, 'rodadas/listar-pedidos-p1-original/k6.log'))
+  await assert.rejects(loadModel(loaded, findings), /log "rodadas\/listar-pedidos-p1-original/)
 })
 
 test('rejects invalid JSON and a malformed comparison without crashing', async (t) => {
@@ -217,7 +217,7 @@ test('abbreviates long statements, keeping the full text one click away on scree
 test('excerpts the k6 summary block and leaves progress lines out', async (t) => {
   const { loaded, findings } = mission(t)
   const model = await loadModel(loaded, findings)
-  const excerpt = model.logs.get('rodadas/listar-pedidos-par1-original/k6.log') ?? ''
+  const excerpt = model.logs.get('rodadas/listar-pedidos-p1-original/k6.log') ?? ''
   assert.equal(excerpt.split('\n').length, 6)
   assert.match(excerpt, /^Resumo da medição[^]*p\(99\)=500ms/)
   assert.doesNotMatch(excerpt, /running|Bearer/)

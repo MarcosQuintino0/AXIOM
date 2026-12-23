@@ -5,7 +5,13 @@ import type { Comparacao, Equivalencia } from '../../contracts/performance.js'
 import { save } from '../../core/persistence/json.js'
 import type { CompareOptions } from './compare.js'
 import { diagnoseRunning, type RequestDiagnosis } from './diagnose.js'
-import { collectResponses, compareResponses } from './equivalence.js'
+import {
+  apiSupport,
+  type Collected,
+  collectResponses,
+  compareResponses,
+  rejectBrokenResponses,
+} from './equivalence.js'
 import { healthUrl, type LoadedPerformanceMission } from './mission.js'
 import { matchesApi, type ProbeFile } from './requests.js'
 import { withServer } from './rounds.js'
@@ -18,20 +24,19 @@ export interface ProbeResult {
   notes: Record<string, string>
 }
 
-type Responses = Awaited<ReturnType<typeof collectResponses>>
-
 async function probeOne(
   loaded: LoadedPerformanceMission,
   options: CompareOptions,
   file: ProbeFile,
   version: string,
-): Promise<{ responses: Responses; diagnosis: RequestDiagnosis[] }> {
+): Promise<{ responses: Collected[]; diagnosis: RequestDiagnosis[] }> {
   const id = `${options.id}-${version}`
   const log = join(loaded.dir, 'diagnosticos', id + '.servidor.log')
   const base = loaded.mission.api.endereco
   const requests = file.requisicoes.filter((item) => matchesApi(item, options.api))
   return withServer(loaded, version, log, async (env) => {
     const responses = await collectResponses(file, base, env)
+    rejectBrokenResponses(responses, options.api, version)
     const database = loaded.mission.banco!
     const diagnosis = requests.length
       ? await diagnoseRunning({ file, requests, base, database, env })
@@ -85,8 +90,15 @@ export async function probeVersions(
   if (!file) return { equivalencia: null, consultas: null, counts: null, notes: {} }
   const original = await probeOne(loaded, options, file, options.original)
   const changed = await probeOne(loaded, options, file, options.alterada)
+  const support = apiSupport(original.responses, changed.responses, options.api)
+  // Only reads are compared by response; a write is never proven, so it needs no support.
+  if (!support && /^\s*GET\s/i.test(options.api))
+    throw new Error(
+      `Nenhuma requisição de --api "${options.api}" respondeu com sucesso (2xx) nas duas versões. Confira o caminho, o usuário e a massa.`,
+    )
+  const compared = compareResponses(original.responses, changed.responses, file.ignorar)
   return {
-    equivalencia: compareResponses(original.responses, changed.responses, file.ignorar),
+    equivalencia: { ...compared, da_api: support },
     ...queries(original.diagnosis, changed.diagnosis),
   }
 }

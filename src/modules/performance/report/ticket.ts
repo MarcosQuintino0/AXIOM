@@ -3,10 +3,10 @@ import { diffBlock, list, resultTable, riskTable } from './blocks.js'
 import type { Capture } from './capture.js'
 import { esc, ms, num, percent } from './format.js'
 import type { ReportFinding, ReportModel } from './model.js'
-import { gainPercent, measurePair } from './numbers.js'
+import { measurePair } from './numbers.js'
 import { document, paperStyle } from './style.js'
 import { ticketEvidence } from './ticket-evidence.js'
-import { percentileMeaning, priorityNames } from './words.js'
+import { noiseSentence, percentileMeaning, priorityNames } from './words.js'
 
 const minimumForP99 = 1000
 
@@ -42,9 +42,9 @@ function summary(finding: ReportFinding, comparison: Comparacao, cause: string):
 
 function result(comparison: Comparacao): string {
   const measure = comparison.medida_principal
-  const { before, after } = measurePair(comparison, measure)
   return `<div class="junto"><h2>Resultado</h2>
-<p>Após análise e testes, o ${measure} melhorou <strong>${percent(gainPercent(before, after))}</strong> neste cenário. [E1] [E2]</p>
+<p>Após análise e testes, o ${measure} melhorou <strong>${percent(comparison.resumo.ganho_percentual)}</strong> (${ms(comparison.resumo.ganho_ms)} a menos por chamada) neste cenário. [E1] [E2]</p>
+<p>${esc(noiseSentence(comparison))}</p>
 ${resultTable(comparison)}</div>
 ${measureNote(comparison)}`
 }
@@ -102,7 +102,7 @@ ${evidence.html}
 ${conditions(model, finding, comparison)}
 <h2>Sugestão de solução</h2>
 <p>${esc(achado.solucao.texto)}</p>
-${diffBlock(achado.solucao.diff)}
+${diffBlock(finding.diff, comparison.mudanca?.arquivo ?? '')}
 <p><strong>Alternativa avaliada:</strong> ${esc(achado.solucao.alternativa)}</p>
 <h2>Riscos de impacto levantados · pendente da avaliação do dev</h2>
 ${riskTable(achado.riscos, evidence.reference)}

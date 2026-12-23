@@ -13,7 +13,7 @@ function input(pares = five(500, 200), change: Partial<VerdictInput> = {}): Verd
     pares,
     resumo: change.resumo ?? summarizePairs(pares, 'p99'),
     estabilidade: { diferenca_percentual: 2, limite_percentual: 5, estavel: true },
-    equivalencia: { comparadas: 10, iguais: 10, diferencas: [] },
+    equivalencia: { comparadas: 10, iguais: 10, diferencas: [], da_api: 4 },
     consultas: null,
     erroMaximoPercentual: 1,
     ...change,

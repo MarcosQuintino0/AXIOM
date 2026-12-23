@@ -1,10 +1,11 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { readFileSync, statSync } from 'node:fs'
+import { join, relative, resolve, sep } from 'node:path'
 
 import { type JavaFile, readJava } from './java.js'
 import { type ApiOperation, openApiOperations } from './openapi.js'
 import { type Route, springRoutes } from './routes.js'
 import { type Signal, signalMethod, signalsOf } from './signals.js'
+import { inMainSources, listFiles } from './tree.js'
 
 export interface Endpoint {
   metodo: string
@@ -23,14 +24,17 @@ export interface PerformanceMap {
   sinais: Signal[]
 }
 
-const SKIP = new Set(['node_modules', 'target', 'build', 'test', 'tests', '.git', '.runtime'])
+/** Build outputs and test code, outside the main sources. */
+const SKIP = ['target', 'build', 'out', 'dist', 'test', 'tests']
 
 function javaPaths(root: string): string[] {
   if (statSync(root).isFile()) return root.endsWith('.java') ? [root] : []
-  return readdirSync(root, { withFileTypes: true }).flatMap((entry) => {
-    if (entry.isDirectory()) return SKIP.has(entry.name) ? [] : javaPaths(join(root, entry.name))
-    return entry.name.endsWith('.java') ? [join(root, entry.name)] : []
-  })
+  // The source declared in the mission may already be inside src/main.
+  const above = resolve(root).split(sep)
+  const isSource = (parents: readonly string[]) => inMainSources([...above, ...parents])
+  return listFiles(root, { skip: SKIP, isSource })
+    .filter((path) => path.endsWith('.java'))
+    .map((path) => join(root, path))
 }
 
 const shape = (path: string) => path.replace(/\{[^}]*\}/g, '{}').replace(/\/$/, '')

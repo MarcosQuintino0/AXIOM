@@ -17,6 +17,7 @@ import { document, panelStyle } from './style.js'
 import {
   conclusion,
   nextActions,
+  noiseSentence,
   percentileMeaning,
   priorityNames,
   resultSentence,
@@ -95,6 +96,7 @@ function measured(comparison: Comparacao): string {
   return [
     `<div class="lado"><div>${pairsChart(comparison)}</div><div>`,
     `<p>Antes, ${percentileMeaning(measure, pair.before)}. Depois, ${percentileMeaning(measure, pair.after)}.</p>`,
+    `<p>${esc(noiseSentence(comparison))}</p>`,
     `${resultTable(comparison)}${why}</div></div>`,
     `<details><summary>Números de cada par</summary>${pairsTable(comparison)}</details>`,
     `<h3>Consultas ao banco por requisição</h3>${queriesTable(comparison, 'tela')}`,

@@ -35,7 +35,7 @@ Comece só com `original`. Declare cada cópia alterada quando ela existir.
     }
   },
   "restaurar": ["docker", "exec", "loja-db", "psql", "-U", "loja", "-d", "loja", "-f", "/massa/base.sql"],
-  "limites": { "requisicoes_por_segundo": 20, "minutos": 10, "erro_maximo_percentual": 1 }
+  "limites": { "requisicoes_por_segundo": 25, "minutos": 10, "erro_maximo_percentual": 1 }
 }
 ```
 
@@ -45,6 +45,7 @@ Comece só com `original`. Declare cada cópia alterada quando ela existir.
 - `comando` é uma lista de argumentos, sem shell. Use os mesmos limites de memória e CPU nas duas versões. Inicie o programa direto (`java -jar`), não por `mvn` ou `gradle`, que podem deixar o backend vivo.
 - `ambiente` declara a URL JDBC local de cada versão, na variável que o sistema usa. Sem ela a CLI não sabe em que banco a carga cairia e recusa.
 - `limites.minutos` vale por rodada.
+- `limites.requisicoes_por_segundo` é um teto aplicado pelo k6 a todas as chamadas, inclusive ao login. Deixe a taxa planejada um pouco abaixo dele, senão pode haver requisição descartada.
 - `segredos_k6` tem somente nomes de variáveis de ambiente. Os valores são lidos do processo e nunca gravados.
 - A CLI entrega ao k6 `ENDERECO_API` e `ARQUIVO_RESUMO`; não os declare.
 - `banco` hoje aceita PostgreSQL em contêiner. Sem banco identificado, a carga é recusada.

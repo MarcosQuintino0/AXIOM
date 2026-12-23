@@ -19,6 +19,8 @@ export interface K6Input {
   /** Test file relative to the project folder. */
   test: string
   output: string
+  /** Whole requests per second k6 may send, whatever the scripts ask. */
+  rps: number
   address: string
   env: Record<string, string>
   secretNames: readonly string[]
@@ -76,13 +78,46 @@ export function testPath(scripts: string, test: string): string {
   return path.replaceAll('\\', '/')
 }
 
+/** IPv4 networks of this machine and of private use, where the backend of a mission can be. */
+const PRIVATE_V4 = ['10.0.0.0/8', '127.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16']
+
+const rangeOf = (network: string) => {
+  const [address = '', bits] = network.split('/')
+  const start = address.split('.').reduce((total, part) => total * 256 + Number(part), 0)
+  return { start, end: start + 2 ** (32 - Number(bits)) - 1 }
+}
+
+/** Every IPv4 block outside the private ones: split until a block is wholly in or out. */
+function publicBlocks(start: number, bits: number): string[] {
+  const end = start + 2 ** (32 - bits) - 1
+  const allowed = PRIVATE_V4.map(rangeOf)
+  if (allowed.some((range) => start >= range.start && end <= range.end)) return []
+  if (!allowed.some((range) => start <= range.end && end >= range.start)) {
+    const address = [24, 16, 8, 0].map((shift) => Math.floor(start / 2 ** shift) % 256)
+    return [`${address.join('.')}/${bits}`]
+  }
+  const half = 2 ** (31 - bits)
+  return [...publicBlocks(start, bits + 1), ...publicBlocks(start + half, bits + 1)]
+}
+
+/** Destinations k6 may never call: public IPv4, global IPv6 and the NAT64 prefix. */
+export const BLOCKED_RANGES: readonly string[] = [...publicBlocks(0, 0), '2000::/3', '64:ff9b::/96']
+
 /** Docker arguments. Secrets are passed by name only, so their values never reach the command. */
 export function k6Args(input: K6Input, name: string): string[] {
   const args = dockerArgs(
     {
       tool: 'k6',
       image: input.image,
-      args: ['run', '--no-usage-report', '/k6/' + testPath(input.scripts, input.test)],
+      // Command line options win over the script and the environment.
+      args: [
+        'run',
+        '--no-usage-report',
+        '--rps',
+        String(input.rps),
+        ...BLOCKED_RANGES.flatMap((range) => ['--blacklist-ip', range]),
+        '/k6/' + testPath(input.scripts, input.test),
+      ],
       mounts: [
         { host: input.scripts, container: '/k6', readonly: true },
         { host: input.output, container: '/saida', readonly: false },

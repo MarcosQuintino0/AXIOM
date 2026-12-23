@@ -70,7 +70,6 @@ function finding(fields: Fields): Achado {
     causa: { texto: causa.text('texto'), evidencias: cited },
     solucao: {
       texto: solucao.text('texto'),
-      ...(solucao.has('diff') ? { diff: solucao.text('diff') } : {}),
       alternativa: solucao.text('alternativa'),
     },
     riscos,

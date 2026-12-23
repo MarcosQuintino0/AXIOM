@@ -56,6 +56,7 @@ function equivalencia(fields: Fields): Equivalencia {
       original: String(item.raw('original') ?? ''),
       alterada: String(item.raw('alterada') ?? ''),
     })),
+    ...(fields.has('da_api') ? { da_api: fields.number('da_api') } : {}),
   }
 }
 
@@ -74,6 +75,32 @@ function resumo(fields: Fields): Comparacao['resumo'] {
     ganho_percentual: fields.number('ganho_percentual'),
     ganho_ms: fields.number('ganho_ms'),
     pares_favoraveis: fields.number('pares_favoraveis'),
+  }
+}
+
+function totals(fields: Fields): NonNullable<Comparacao['consultas_totais']> {
+  const numbers = (name: 'original' | 'alterada') =>
+    fields.list(name).map((item) => {
+      if (typeof item === 'number' && Number.isFinite(item)) return item
+      fields.problems.add(fields.where, `"${name}" só aceita números`)
+      return 0
+    })
+  return { original: numbers('original'), alterada: numbers('alterada') }
+}
+
+/** Fields that only newer comparisons record. */
+function extras(
+  fields: Fields,
+): Pick<Comparacao, 'consultas_totais' | 'meta_alcancada' | 'mudanca'> {
+  const change = fields.has('mudanca') ? fields.child('mudanca') : null
+  return {
+    ...(fields.has('consultas_totais')
+      ? { consultas_totais: totals(fields.child('consultas_totais')) }
+      : {}),
+    ...(fields.has('meta_alcancada') ? { meta_alcancada: fields.flag('meta_alcancada') } : {}),
+    ...(change
+      ? { mudanca: { arquivo: change.text('arquivo'), sha256: change.text('sha256') } }
+      : {}),
   }
 }
 
@@ -106,5 +133,6 @@ export function parseComparison(value: unknown, where: string, problems: Problem
       motivos: verdict.strings('motivos'),
     },
     ambiente: fields.texts('ambiente'),
+    ...extras(fields),
   }
 }
