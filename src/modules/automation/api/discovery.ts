@@ -5,11 +5,10 @@ import { sameDelivery } from '../../product-map/engine/delivery.js'
 import { buildProductReport } from '../../product-map/engine/index.js'
 import { readMapJson, relativeSource, sourceRoots } from '../../product-map/files.js'
 import { resolveProductCatalog } from '../../product-map/index.js'
-import type { ApiOperation, InventoryItem } from '../../product-map/inventory/types.js'
 import { strictJson } from '../json.js'
 import { inspectContracts } from './contract.js'
-
-type Operation = InventoryItem & ApiOperation
+import { readCodeHints } from './hints/index.js'
+import { type PlacedOperation, placeOperations } from './hints/placement.js'
 
 function action(row: MapRow) {
   if (row.authority !== 'approved') return 'clarify'
@@ -35,29 +34,24 @@ function coverage(rows: MapRow[]) {
   }))
 }
 
-function partition(items: InventoryItem[]) {
-  const operations = items.filter((item): item is Operation => item.kind === 'api-operation')
-  return Map.groupBy(operations, (item) => item.method + ' ' + item.path)
-}
-
 function canonical(operation: string) {
   // Parameter spelling may differ between an OpenAPI path and a literal server route.
   return operation.replace(/\/(?:\{[^/{}]+\}|:[a-zA-Z_][a-zA-Z_0-9]*)(?=\/|$)/gu, '/{}')
 }
 
 function summarize(
-  items: InventoryItem[],
+  placed: PlacedOperation[],
   rows: MapRow[],
   hints: ReturnType<typeof inspectContracts>,
 ) {
-  const signals = partition(items)
+  const signals = Map.groupBy(placed, (item) => item.key)
   const mapped = Map.groupBy(rows, (row) => row.operation)
   const keys = new Set([...signals.keys(), ...mapped.keys()])
   const names = [...keys].filter((key): key is string => key !== undefined).sort()
   const aliases = Map.groupBy(names, canonical)
   return {
     operations: names.map((operation) => {
-      const sources = signals.get(operation) ?? []
+      const sources = (signals.get(operation) ?? []).map((item) => item.source)
       const criteria = coverage(mapped.get(operation) ?? [])
       return {
         operation,
@@ -92,16 +86,20 @@ export async function discoverApi(root: string, args: string[]) {
   const catalog = withCatalog ? relativeSource(rest[1]) : undefined
   const roots = sourceRoots(rest.slice(withCatalog ? 2 : 0))
   let hints = inspectContracts([])
+  let codeHints = readCodeHints([])
   const scan = await scanProduct(root, relativeSource(manifest), roots, {
     parse: strictJson,
     inspect(sources) {
       hints = inspectContracts(sources)
+      codeHints = readCodeHints(sources)
     },
   })
   const map = catalog ? await resolveMap(root, catalog, roots) : undefined
   if (map)
     check(sameDelivery(scan.delivery, map.delivery), 'API inventory and catalog delivery differ')
   const { items, sources, limitations } = scan.inventory
+  const rows = map?.rows ?? []
+  const reviewed = new Set(rows.flatMap((row) => row.operation ?? []))
   return {
     schemaVersion: 1,
     delivery: scan.delivery,
@@ -110,7 +108,8 @@ export async function discoverApi(root: string, args: string[]) {
     limitations,
     inventoryScope: scan.scope,
     catalogReview: map?.review ?? null,
-    ...summarize(items, map?.rows ?? [], hints),
+    ...summarize(placeOperations(items, codeHints.routes, reviewed), rows, hints),
+    codeHints,
     context: items.filter(
       (item) => item.kind !== 'api-operation' && item.kind !== 'screen' && item.kind !== 'route',
     ),

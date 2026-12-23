@@ -29,7 +29,7 @@ export function esc(value: unknown): string {
 
 /** A status with symbol, words and colour class. A total is added when it is given. */
 export function chip(
-  group: 'status' | 'proof' | 'cell' | 'severity',
+  group: 'status' | 'proof' | 'cell' | 'severity' | 'coverageState',
   code: string,
   total?: number,
 ) {

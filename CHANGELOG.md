@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- A [automação de APIs](docs/automacao-rodadas-interfaces.md) propõe casos por campo e combina pares com condições críticas explícitas. A descoberta considera prefixos literais de Spring e FastAPI. O mapa distingue candidatos e decisões de acesso. A revisão pode vincular arquivos e comparações à execução. Novas opções comparam custos por etapa e executor, ligam a ficha ao plano e permitem conferir um [piloto de portabilidade](docs/automacao-portabilidade.md). Impacto MINOR compatível ([ADR 0066](docs/arquitetura/decisoes/0066-plano-api.md)).
+
 - O [mapa de cobertura de APIs](docs/automacao-mapa-api.md) ganhou temas claro e escuro, uma visão por módulo e revisões de requisitos sem comprovação. A página continua offline e preserva o formato JSON, os critérios de prova e a cobertura oficial. Impacto MINOR compatível ([ADR 0064](docs/arquitetura/decisoes/0064-manutencao-suite-api.md)).
 
 - A [manutenção de APIs](docs/automacao-manutencao.md) passa a comparar provas críticas e identidades dinâmicas, listar comparações, sugerir riscos e exibir lacunas por operação. Há fichas por tarefa, análise de possíveis repetições, [comparação de perfis de execução](docs/automacao-benchmark.md) e [intercâmbio revisável com a base de conhecimento](docs/automacao-intercambio.md). Mapas com lacunas abertas podem passar de `complete` para `review`. Os comandos são opcionais. Nenhum altera a suíte ou aprova uma entrega. Impacto MINOR compatível ([ADR 0065](docs/arquitetura/decisoes/0065-evidencia-automacao.md)).

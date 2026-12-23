@@ -5,7 +5,7 @@ import { classify } from '../risks/classify.js'
 import { canonical, type Discovered, type OperationGroup, operationGroups } from '../risks/union.js'
 import { compareText } from '../view.js'
 import { familyCells, familyColumns } from './matrix.js'
-import type { CaseLinks, OperationNode, Pendency, RuleNode, SourceRef } from './model.js'
+import type { CaseLinks, OperationNode, Pendency, Presence, RuleNode, SourceRef } from './model.js'
 import { type Index, ruleNode } from './nodes.js'
 
 type Assessment = ReturnType<typeof planRisk>['operations'][number]
@@ -20,6 +20,16 @@ function sourcesOf(index: Index, discovered: Discovered[]): SourceRef[] {
       pointer: source.pointer ?? null,
       line: source.line ?? null,
     }))
+}
+
+/** A route found in code or in a document is a hint until a contract source declares it. */
+function presenceOf(index: Index, discovered: Discovered[]): Presence {
+  const found = discovered.flatMap(({ sources }) => sources)
+  if (!found.length) return 'unknown'
+  const contracts = new Set(
+    index.parts.discovery?.sources.filter(({ kind }) => kind === 'openapi').map(({ id }) => id),
+  )
+  return found.some(({ sourceId }) => contracts.has(sourceId)) ? 'confirmed' : 'candidate'
 }
 
 function officialRows(discovered: Discovered[]) {
@@ -121,6 +131,7 @@ function operationNode(
     ids: [...group.ids].sort(compareText),
     sources: sourcesOf(index, group.discovered),
     inInventory: inventory.length > 0,
+    presence: presenceOf(index, inventory),
     official: officialRows(group.discovered),
     possibleAliases: [
       ...new Set(group.discovered.flatMap((item) => item.possibleAliases ?? [])),

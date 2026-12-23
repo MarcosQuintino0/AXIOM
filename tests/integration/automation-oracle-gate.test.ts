@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -276,6 +277,37 @@ test('blocks a removal disguised as characterization beside an accepted assertio
   const renamed = { ...moved, id: 'E3' }
   const result = await space.judge({ assertions: [kept, renamed], rules, baseline })
   assert.deepEqual(blockers(result), ['unjustified-removal'])
+})
+
+test('binds a gated delivery to the pinned files and capture of the run', async (context) => {
+  const space = await setup(context)
+  const { root, save } = space
+  const spec = join(root, 'folder', 'tests', 'stock.spec.ts')
+  const sha256 = createHash('sha256').update(readFileSync(spec)).digest('hex')
+  const seal = await space.seal()
+  const reviews = JSON.parse(readFileSync(join(root, 'reviews.json'), 'utf8')) as Item
+  const file = { path: 'tests/stock.spec.ts', sha256 }
+  save('reviews', { ...reviews, pins: { files: [{ ...file, role: 'spec' }] } })
+  const request = JSON.parse(readFileSync(join(root, 'request.json'), 'utf8')) as Item
+  const trace = JSON.parse(readFileSync(join(root, 'good-1.json'), 'utf8')) as {
+    scope: { testRevision: string; project: string }
+    delivery: string
+    attempt: { run: string }
+  }
+  const { project, testRevision } = trace.scope
+  const identity = { project, testRevision, delivery: trace.delivery, run: trace.attempt.run }
+  const gate = async (files: Item[]) => {
+    save('executed', { schema: 1, ...identity, complete: true, files })
+    save('request', { ...request, executedFiles: ['executed.json'] })
+    const sealed = await automationCommand(root, ['oracle', 'seal', 'request.json'])
+    return space.gate('--oracle', 'request.json', '--seal', (sealed as { seal: string }).seal)
+  }
+  assert.equal((await gate([file])).passed, true)
+  const swapped = await gate([{ ...file, sha256: 'a'.repeat(64) }])
+  assert.deepEqual([swapped.passed, blockers(swapped)], [false, ['executed-file-differs']])
+  // The seal taken before the pins existed no longer accepts the edited review.
+  const stale = await space.gate('--oracle', 'request.json', '--seal', seal)
+  assert.ok(blockers(stale)?.includes('seal-mismatch'))
 })
 
 test('keeps the reviewed link under the seal', async (context) => {

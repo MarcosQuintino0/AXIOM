@@ -1,13 +1,17 @@
 # Planejamento por risco
 
 Use antes de escrever casos, para saber que famílias de teste cada operação
-pede, o que falta e o que revisar primeiro. Os dois comandos apenas leem JSON
-local e devolvem JSON. Eles não executam testes.
+pede, o que falta e o que revisar primeiro. Os comandos apenas leem JSON local e
+devolvem JSON. Eles não executam testes.
 
 ```text
 qa automation risk plan operacoes.json [--previous anterior.json]
 qa automation risk pairwise modelo.json
+qa automation risk candidates campos.json
 ```
+
+O planejamento por campo (ausência, nulo, tipo, limites e valores de lista)
+está em [candidatos por campo](automacao-candidatos.md).
 
 ## Operações
 

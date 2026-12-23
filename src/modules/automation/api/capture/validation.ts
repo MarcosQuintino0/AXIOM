@@ -237,6 +237,12 @@ function report(value: unknown): value is CaptureReport {
   )
 }
 
+/** Read one native capture report without converting it. */
+export function captureReport(value: unknown): CaptureReport {
+  check(report(value), 'Invalid API capture native report')
+  return value
+}
+
 function declaration(value: Record<string, unknown>): Declaration {
   const { scope, delivery, expected } = value
   const input = { scope, delivery, expected, traces: [] }

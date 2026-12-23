@@ -7,6 +7,7 @@ import { strictJson } from '../../json.js'
 import { loadEvidence } from '../evidence.js'
 import type { EvidenceRun } from '../model.js'
 import { compareText } from '../view.js'
+import { requireConsistentJobs } from './cost.js'
 import type {
   LaboratoryRequest,
   LoadedLaboratory,
@@ -55,6 +56,7 @@ async function loadReports(root: string, lab: LaboratoryRequest) {
   for (const request of lab.runs) {
     const report = await native(request.playwright)
     const evidence = request.capture ? await loadEvidence(root, request.capture, undefined) : null
+    requireConsistentJobs({ request, native: report, evidence })
     runs.push({ request, native: report, evidence })
   }
   const history: NativeReport[] = []

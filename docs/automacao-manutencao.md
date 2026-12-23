@@ -77,6 +77,7 @@ aparecem no mapa.
 | `current` | Captura em avaliação. |
 | `baseline` | Captura e requisitos anteriores, com `rules` opcional para comparar regras. |
 | `approvals` | Opcional. Decisões do revisor sobre provas retiradas ou alteradas. Guarde fora da suíte. |
+| `coverage` | Opcional. [Campos e decisões de acesso](automacao-mapa-api.md#cobertura-por-campo-e-por-acesso) ligados a requisitos, só para o mapa. |
 | `contract` | Opcional. `before` e `after`, dois OpenAPI 3 em JSON. |
 | `changedFiles` | Opcional. Arquivos alterados da suíte. |
 | `trials` | Opcional. Contrastes por requisito. |

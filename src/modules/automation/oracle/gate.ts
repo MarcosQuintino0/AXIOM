@@ -4,6 +4,8 @@ import { assessRequest } from './assess.js'
 import { satisfies } from './constraint.js'
 import type { Assertion, ReviewedExecution } from './documents.js'
 import type { Execution } from './execution.js'
+import { judgeLinks, linkStatus } from './links.js'
+import { isPresenceLabel, presenceValue } from './presence.js'
 import { type Code, type Finding, finding } from './reasons.js'
 import { canonical, type Json } from './values.js'
 
@@ -45,12 +47,28 @@ function sameValue(left: Json | undefined, right: Json | undefined) {
   return canonical(left) === canonical(right)
 }
 
+/** With sealed pins, a published presence proof is read as the field that it talks about. */
+function accepts(
+  constraint: Assertion['constraint'],
+  field: string | undefined,
+  value: Json | undefined,
+) {
+  if (constraint.kind !== 'presence' || field === undefined || !isPresenceLabel(field))
+    return satisfies(constraint, value)
+  return presenceValue(field, value) === constraint.presence
+}
+
 /** Compare one approved assertion with what the trace holds for its reviewed subject. */
-function valueCodes({ assertion, execution }: Approved, { effect, observations }: Execution) {
+function valueCodes(
+  { assertion, execution }: Approved,
+  { effect, observations }: Execution,
+  sealedPins: boolean,
+) {
   const subject = subjectKey(execution.subject)
   const { constraint, observed } = assertion
   const codes: Code[] = []
-  if (subjectKey(effect.subject) === subject && !satisfies(constraint, effect.expected))
+  const field = sealedPins ? execution.subject.field : undefined
+  if (subjectKey(effect.subject) === subject && !accepts(constraint, field, effect.expected))
     codes.push('captured-expected-mismatch')
   const [captured, duplicate] = observations.filter((item) => subjectKey(item.subject) === subject)
   if (!captured || duplicate) {
@@ -58,12 +76,16 @@ function valueCodes({ assertion, execution }: Approved, { effect, observations }
     return codes
   }
   const actual = jsonOf(captured.value)
-  if (!satisfies(constraint, actual)) codes.push('captured-divergence')
+  if (!accepts(constraint, field, actual)) codes.push('captured-divergence')
   if (observed && !sameValue(observed.value, actual)) codes.push('observed-mismatch')
   return codes
 }
 
-function judgeExecution(criterion: string, execution: Execution, approved: Approved[]) {
+function judgeExecution(
+  criterion: string,
+  execution: Execution,
+  { approved, sealedPins }: { approved: Approved[]; sealedPins: boolean },
+) {
   const { run, caseId, project, testRevision, effect } = execution
   const at = { criterion, case: caseId, run }
   const linked = approved.filter(
@@ -77,7 +99,7 @@ function judgeExecution(criterion: string, execution: Execution, approved: Appro
     (item) => subjectKey(item.execution.subject) === subjectKey(effect.subject),
   )
   const findings = linked.flatMap((item) =>
-    valueCodes(item, execution).map((code) =>
+    valueCodes(item, execution, sealedPins).map((code) =>
       finding(code, { ...at, assertion: item.assertion.id }),
     ),
   )
@@ -92,7 +114,9 @@ function judgeRequirement(
   executions: readonly Execution[],
 ) {
   const approved = approvedLinks(assessment)
+  const sealedPins = assessment.context.reviews.pins !== undefined
   const findings: Finding[] = []
+  const used: Execution[] = []
   const attempts = runs.map((run) => {
     const execution = executions.find(
       (item) => item.binding === binding && item.testRevision === testRevision && item.run === run,
@@ -102,12 +126,13 @@ function judgeRequirement(
       return { run, accepted: [] }
     }
     const { caseId, project } = execution
-    const judged = judgeExecution(id, execution, approved)
+    used.push(execution)
+    const judged = judgeExecution(id, execution, { approved, sealedPins })
     findings.push(...judged.findings)
     return { run, case: caseId, project, accepted: judged.accepted }
   })
   const criterion = { criterion: id, binding, testRevision, attempts }
-  return { findings, criterion: { ...criterion, catalogValue: 'unlinked' as const } }
+  return { findings, used, criterion: { ...criterion, catalogValue: 'unlinked' as const } }
 }
 
 /**
@@ -123,7 +148,16 @@ export async function gateOracle(
   const assessment = await assessRequest(root, request, seal)
   const { report } = assessment
   const judged = required.map((item) => judgeRequirement(assessment, item, executions))
-  const linkFindings = judged.flatMap((item) => item.findings)
+  const { subject, reviews } = assessment.context
+  const { pins } = reviews
+  const scope = {
+    approved: approvedLinks(assessment),
+    executions: [...new Set(judged.flatMap((item) => item.used))],
+  }
+  const linkFindings = [
+    ...judged.flatMap((item) => item.findings),
+    ...(await judgeLinks(root, { subject, pins }, scope)),
+  ]
   const blocked = linkFindings.some((item) => item.severity === 'blocker')
   return {
     passed: report.passed && !blocked,
@@ -132,5 +166,6 @@ export async function gateOracle(
     summary: report.summary,
     criteria: judged.map((item) => item.criterion),
     findings: [...report.findings, ...linkFindings],
+    link: linkStatus(pins, 'gate'),
   }
 }

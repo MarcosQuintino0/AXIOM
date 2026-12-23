@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 
+import { readCodeHints } from '../../src/modules/automation/api/hints/index.js'
 import { reportProofs } from '../../src/modules/automation/maintenance/compare/index.js'
 import { assessEfficacy } from '../../src/modules/automation/maintenance/efficacy/index.js'
 import { planImpact } from '../../src/modules/automation/maintenance/impact/index.js'
@@ -227,6 +228,7 @@ function discovery(): Discovery {
       },
     ],
     unassigned: [],
+    codeHints: readCodeHints([]),
     context: [],
   }
 }

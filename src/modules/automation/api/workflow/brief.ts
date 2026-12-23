@@ -2,12 +2,36 @@ import { requireThat as check } from '../../../../core/shared/assertions.js'
 import { digest } from '../../../../core/shared/hash.js'
 import { readMapJson } from '../../../product-map/files.js'
 import { strictJson } from '../../json.js'
+import { loadBriefPlan } from './brief-plan.js'
 import { parseWorkflow } from './input.js'
 import type { CaseState, Workflow } from './model.js'
 import { replay } from './replay.js'
 import { summarizePending } from './summary.js'
 
-const usage = 'Expected automation api brief JOURNAL.json [CASE_ID ...]'
+const usage =
+  'Expected automation api brief JOURNAL.json [CASE_ID ...] [--plan PLAN.json [--previous BRIEF.json]]'
+
+/** Separate the optional flags from the case identifiers. */
+function parseArguments(args: string[]) {
+  const rest: string[] = []
+  const flags = new Map<string, string>()
+  for (let index = 0; index < args.length; index += 1) {
+    const argument = args[index] ?? ''
+    if (argument !== '--plan' && argument !== '--previous') {
+      rest.push(argument)
+      continue
+    }
+    index += 1
+    const value = args[index]
+    check(value && !value.startsWith('--') && !flags.has(argument), usage)
+    flags.set(argument, value)
+  }
+  const [file, ...caseIds] = rest
+  const plan = flags.get('--plan')
+  const previous = flags.get('--previous')
+  check(file && (plan || !previous), usage)
+  return { file, caseIds, plan, previous }
+}
 
 /** Require a reconciled and frozen plan; no analysis content is included in the refusal. */
 function requireFrozenPlan(state: Workflow) {
@@ -109,8 +133,7 @@ function pendingOutside(state: Workflow, included: CaseState[]) {
  * or the last event, never the clock, so equal input yields equal output.
  */
 export async function briefCommand(root: string, args: string[]) {
-  const [file, ...caseIds] = args
-  check(file, usage)
+  const { file, caseIds, plan, previous } = parseArguments(args)
   let sha256 = ''
   const data = await readMapJson(root, file, (text) => {
     sha256 = digest(text)
@@ -120,14 +143,19 @@ export async function briefCommand(root: string, args: string[]) {
   requireFrozenPlan(state)
   requireOpenMission(state, budget.exhausted)
   const selected = selectCases(state, caseIds)
+  const coverage = plan && (await loadBriefPlan(root, state, { plan, previous }))
   const { id: missionId, objective, environment } = state.mission
   return {
     schemaVersion: 1 as const,
     missionId,
     objective,
     environment,
+    ...(coverage && { delivery: coverage.delivery, coveragePlan: coverage.coveragePlan }),
     plan: { revision: state.planRevision, file, sha256 },
-    cases: selected.map((item) => briefCase(state, item)),
+    cases: selected.map((item) => {
+      const brief = briefCase(state, item)
+      return coverage ? coverage.link(item, brief) : brief
+    }),
     pending: pendingOutside(state, selected),
   }
 }

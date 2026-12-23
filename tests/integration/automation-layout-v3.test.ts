@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -99,6 +99,16 @@ function suite(context: TestContext, flags: string[]) {
   save(join(facade, 'package.json'), '{"type":"module","exports":"./index.mjs"}')
   const runner = JSON.stringify(import.meta.resolve('playwright/test'))
   save(join(facade, 'index.mjs'), 'export * from ' + runner)
+  // The optional proof reporter imports the compiler at runtime as well as for its types.
+  if (flags.includes('--with-data')) {
+    const manifest: unknown = JSON.parse(readFileSync(join(project, 'package.json'), 'utf8'))
+    assert.partialDeepStrictEqual(manifest, { devDependencies: { typescript: '^5.9.3' } })
+    symlinkSync(
+      join(repository, 'node_modules/typescript'),
+      join(project, 'node_modules/typescript'),
+      'junction',
+    )
+  }
   return project
 }
 

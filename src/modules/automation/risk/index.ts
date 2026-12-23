@@ -4,11 +4,15 @@ import { strictJson } from '../json.js'
 import { namedOptions } from '../options.js'
 
 const USAGE =
-  'Expected automation risk plan OPERATIONS.json [--previous PLAN.json] or automation risk pairwise MODEL.json'
+  'Expected automation risk plan OPERATIONS.json [--previous PLAN.json], automation risk pairwise MODEL.json or automation risk candidates FIELDS.json'
 
-/** Route `automation risk`. Both commands only read local JSON and return a result. */
+/** Route `automation risk`. The commands only read local JSON and return a result. */
 export async function riskCommand(root: string, args: string[]): Promise<unknown> {
   const [operation, file, ...rest] = args
+  if (operation === 'candidates') {
+    const { candidatesCommand } = await import('./candidates/index.js')
+    return candidatesCommand(root, args.slice(1))
+  }
   check(file && (operation === 'plan' || operation === 'pairwise'), USAGE)
   const options = namedOptions(rest, operation === 'plan' ? ['--previous'] : [], USAGE)
   const read = (path: string) => readMapJson(root, path, strictJson)

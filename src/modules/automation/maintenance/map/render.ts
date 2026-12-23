@@ -1,6 +1,7 @@
 import { chip, esc, facts, fold } from './html.js'
 import { icon, type IconName, sprite } from './icons.js'
 import type { ApiMap } from './model.js'
+import { renderCoverage } from './render-coverage.js'
 import { renderGaps } from './render-gaps.js'
 import { renderMatrix } from './render-matrix.js'
 import { renderNow } from './render-now.js'
@@ -22,6 +23,7 @@ const NAVIGATION = [
   ['agora', 'O que fazer'],
   ['matriz', 'Mapa de cobertura'],
   ['lacunas', 'Lacunas'],
+  ['campos-acesso', 'Campos e acesso'],
   ['operacoes', 'Operações'],
   ['regras', 'Regras em geral'],
   ['sem-operacao', 'Fora de operação'],
@@ -103,7 +105,7 @@ export function renderApiMap(map: ApiMap): string {
     `<div class="wrap page">${hero(map)}<main id="conteudo">${renderOverview(map)}` +
     `<nav id="secoes" aria-label="Seções" class="index"><h2>Todas as seções</h2><ul>${links(NAVIGATION)}</ul></nav>` +
     `${glossary()}${renderNow(map)}${renderMatrix(map)}${renderReviews(map)}${renderGaps(map)}` +
-    `${renderOperations(map)}${renderRules(map)}${renderReports(map)}</main>${footer(map)}</div></body></html>\n`
+    `${renderCoverage(map)}${renderOperations(map)}${renderRules(map)}${renderReports(map)}</main>${footer(map)}</div></body></html>\n`
   )
 }
 
