@@ -3,7 +3,13 @@ import { inspectSources } from './files.js'
 import { specParser } from './fixtures.js'
 import type { Finding, Selection, Source } from './model.js'
 import { applyExceptions, readExceptions } from './size-exceptions.js'
-import { codeLines, type MeasuredFunction, measureFunctions, measureSpec } from './size-measure.js'
+import {
+  codeLines,
+  type MeasuredFunction,
+  type MeasuredTest,
+  measureFunctions,
+  measureSpec,
+} from './size-measure.js'
 import { type Candidate, LIMITATIONS, LINE_RULE, THRESHOLDS } from './size-rules.js'
 import { inspectSupport } from './size-support.js'
 
@@ -29,7 +35,7 @@ function inspectSpec(source: Source, parse: Parser, selection: Selection, proble
   const { file } = source
   const { registrations, runnerCallbacks } = measureSpec(parsed, selection.profile, problems)
   const lines = codeLines(parsed.source, [parsed.source])
-  const tests = registrations.flatMap((item) => item.tests)
+  const tests: MeasuredTest[] = registrations.flatMap((item) => item.tests)
   const candidates: Candidate[] = [
     { metric: 'spec-lines', file, names: [], value: lines },
     { metric: 'spec-cases', file, names: [], value: tests.length },

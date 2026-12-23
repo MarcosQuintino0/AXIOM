@@ -7,8 +7,10 @@ import { renderExecutions, renderTransitions, ruleFacts } from './render-rule.js
 /** Worst state first: it is the reading order of the whole page. */
 const STATES: ProofState[] = ['failed', 'doubtful', 'missing', 'not-executed', 'proven']
 
+/** Prefer the endpoint and fall back to the declared operation names. */
 export const nameOf = (node: OperationNode) => node.endpoint ?? node.ids.join(', ')
 
+/** List only the requirements of this operation across all of its steps. */
 export const requirementsOf = (node: OperationNode): RequirementNode[] =>
   node.rules.flatMap((rule) =>
     rule.cases.flatMap((entry) => entry.steps.flatMap((group) => group.requirements)),

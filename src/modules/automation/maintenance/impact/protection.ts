@@ -22,6 +22,11 @@ function protectionKey(item: Requirement) {
 
 const sameSubstance: Matches = (before, after) => protectionKey(before) === protectionKey(after)
 
+const preserves: Matches = (before, after) =>
+  sameSubstance(before, after) &&
+  after.times >= before.times &&
+  (!before.mandatory || after.mandatory)
+
 const samePlace: Matches = (before, after) =>
   before.protects === after.protects && placeKey(before) === placeKey(after)
 
@@ -43,10 +48,21 @@ function kindOf(before: Requirement, after: Requirement | undefined): ProofAppro
 function losses(baseline: Requirement[], current: Requirement[]): Loss[] {
   const pool = [...current]
   const guarded = baseline.filter(({ protects }) => protects !== undefined)
-  const renamed = guarded.filter(
-    (before) => !claim(pool, before, (a, b) => a.id === b.id && sameSubstance(a, b)),
+  // Match the strongest obligations first so that weaker copies cannot take their place.
+  guarded.sort((a, b) => Number(b.mandatory) - Number(a.mandatory) || b.times - a.times)
+  const remaining = guarded.filter(
+    (before) =>
+      !claim(
+        pool,
+        before,
+        (a, b) =>
+          a.id === b.id &&
+          a.times === b.times &&
+          a.mandatory === b.mandatory &&
+          sameSubstance(a, b),
+      ),
   )
-  const unkept = renamed.filter((before) => !claim(pool, before, sameSubstance))
+  const unkept = remaining.filter((before) => !claim(pool, before, preserves))
   return unkept.map((requirement) => {
     // An equal requirement remains, claimed by another protection: fewer proofs, not none.
     if (current.some((after) => sameSubstance(requirement, after)))
@@ -74,7 +90,8 @@ export function removedProtections(context: MaintenanceContext): MaintenanceFind
     .map(({ requirement }) => ({
       severity: 'blocker',
       code: 'protected-requirement-removed',
-      message: 'Um requisito que protege uma regressão foi removido sem aprovação independente',
+      message:
+        'Uma proteção de regressão foi removida, alterada ou enfraquecida sem aprovação independente',
       rule: requirement.rule,
       requirement: requirement.id,
     }))

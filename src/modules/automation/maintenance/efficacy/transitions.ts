@@ -9,7 +9,7 @@ import type {
   MaintenanceContext,
   TransitionRequirement,
 } from '../model.js'
-import { phaseState } from '../proof.js'
+import { phaseState, unplannedAttempts } from '../proof.js'
 import type { TransitionView } from '../reports.js'
 
 type State = TransitionView['state']
@@ -150,11 +150,14 @@ export function assessTransition(
 ): TransitionView {
   const { current } = context
   const judge = judgeOf(context, item)
-  const attempts = current
-    ? current.batch.expected
-        .filter(({ caseId }) => caseId === item.case)
-        .map((attempt) => assessAttempt(judge, current, attempt))
-    : []
+  const planned = current?.batch.expected.filter(({ caseId }) => caseId === item.case) ?? []
+  const attempts: AttemptView[] = []
+  if (current) {
+    for (const attempt of planned) attempts.push(assessAttempt(judge, current, attempt))
+    for (const attempt of unplannedAttempts(item.case, planned, current)) {
+      attempts.push({ attempt, state: 'incomplete', reached: 0 })
+    }
+  }
   const states = new Set(attempts.map(({ state }) => state))
   return {
     id: item.id,

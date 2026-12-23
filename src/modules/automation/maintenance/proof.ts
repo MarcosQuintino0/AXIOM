@@ -101,17 +101,14 @@ function combine(attempts: AttemptProof[]): Pick<RequirementProof, 'state' | 're
 }
 
 /** Attempts of the case that the run reports and its plan never listed, each shown once. */
-function unplannedAttempts(caseId: string, planned: Attempt[], run: EvidenceRun): AttemptProof[] {
+export function unplannedAttempts(caseId: string, planned: Attempt[], run: EvidenceRun): Attempt[] {
   const known = new Set(planned.map(attemptKey))
   const extras = new Map(
     run.attempts
       .filter(({ attempt }) => attempt.caseId === caseId && !known.has(attemptKey(attempt)))
       .map(({ attempt }) => [attemptKey(attempt), attempt]),
   )
-  return [...extras.values()].map((attempt) => ({
-    attempt,
-    ...verdict('doubtful', 'attempts-unreconciled'),
-  }))
+  return [...extras.values()]
 }
 
 /**
@@ -130,7 +127,10 @@ export function assessRequirement(
     return { requirement, state: 'not-executed', reason: 'case-not-planned', attempts: [] }
   const attempts = [
     ...planned.map((attempt) => assessAttempt(requirement, attempt, run)),
-    ...unplannedAttempts(requirement.case, planned, run),
+    ...unplannedAttempts(requirement.case, planned, run).map((attempt) => ({
+      attempt,
+      ...verdict('doubtful', 'attempts-unreconciled'),
+    })),
   ]
   return { requirement, ...combine(attempts), attempts }
 }

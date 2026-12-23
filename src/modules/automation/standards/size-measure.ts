@@ -19,7 +19,7 @@ export interface MeasuredFunction {
   lines: number
 }
 
-interface MeasuredTest {
+export interface MeasuredTest {
   id: string | null
   line: number
   lines: number

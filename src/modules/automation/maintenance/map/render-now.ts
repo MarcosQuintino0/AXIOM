@@ -100,6 +100,24 @@ function unprotected({ operations }: ApiMap): Panel {
   }
 }
 
+function gaps({ operations, summary, families }: ApiMap): Panel {
+  const names = new Map(families.map(({ id, label }) => [id, label]))
+  const groups = operations
+    .map((node) => ({ node, missing: node.families.filter((cell) => cell.status === 'gap') }))
+    .filter(({ missing }) => missing.length)
+    .sort((left, right) => right.missing.length - left.missing.length)
+  return {
+    tone: 'gap',
+    title: 'Lacunas na matriz de testes',
+    total: summary.familyGaps,
+    items: groups.map(({ node, missing }) => {
+      const labels = missing.map(({ family }) => names.get(family) ?? family)
+      return `<a href="#${node.anchor}">${endpoint(nameOf(node))}</a> · ${esc(labels.join(', '))}`
+    }),
+    more: '<a href="#matriz">Ver a matriz e conferir quais testes faltam</a>',
+  }
+}
+
 function maintenance({ queue }: ApiMap): Panel {
   return {
     tone: 'info',
@@ -124,7 +142,7 @@ function card({ tone, title, total, items, more }: Panel) {
 
 /** What asks for a decision, in order of urgency. Empty subjects are left out. */
 export function renderNow(map: ApiMap) {
-  const panels = [blockers, changes, unproven, unprotected, maintenance]
+  const panels = [blockers, changes, unproven, unprotected, gaps, maintenance]
     .map((build) => build(map))
     .filter(({ total }) => total)
   return section(
@@ -132,6 +150,6 @@ export function renderNow(map: ApiMap) {
     'O que fazer agora',
     panels.length
       ? `<div class="actions">${panels.map(card).join('')}</div>`
-      : '<p class="empty">Nenhuma ação pendente nas entradas informadas. Confira as lacunas da matriz.</p>',
+      : '<p class="empty">Nenhum bloqueio, perda de prova, requisito em aberto ou lacuna na matriz. Consulte os achados antes de decidir.</p>',
   )
 }

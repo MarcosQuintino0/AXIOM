@@ -9,6 +9,7 @@ import { label, symbol } from '../../src/modules/automation/maintenance/map/labe
 import type { Discovery, MapParts } from '../../src/modules/automation/maintenance/map/model.js'
 import { indexParts, requirementNode } from '../../src/modules/automation/maintenance/map/nodes.js'
 import { renderApiMap } from '../../src/modules/automation/maintenance/map/render.js'
+import { renderNow } from '../../src/modules/automation/maintenance/map/render-now.js'
 import { loadMaintenance } from '../../src/modules/automation/maintenance/request.js'
 import {
   capture,
@@ -91,6 +92,10 @@ test('keeps a declaration, an exemption and a gap apart from a proof', async (t)
   assert.equal(cells.properties?.status, 'not-applicable')
   assert.equal(cells.async?.status, 'gap')
   assert.equal(map.summary.familyGaps, map.operations[0]?.families.filter(isGap).length)
+  const actions = renderNow(map)
+  assert.match(actions, /Lacunas na matriz de testes/)
+  assert.ok(actions.includes('href="#matriz"'))
+  assert.ok(actions.includes('#' + map.operations[0]?.anchor))
   assert.ok(map.operations[0]?.pendencies.some(({ code }) => code === 'question'))
 })
 

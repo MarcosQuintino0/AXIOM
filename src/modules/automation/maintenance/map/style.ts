@@ -36,7 +36,7 @@ code{font:0.9em ui-monospace,"Cascadia Code",Consolas,monospace}
 .hero-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .hero details{background:transparent}
 
-.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;margin:16px 0 10px;padding:0;list-style:none}
+.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,142px),1fr));gap:10px;margin:16px 0 10px;padding:0;list-style:none}
 .counts li,article.action{--tone:var(--control);min-width:0;margin:0;background:var(--panel);border:1px solid var(--line);border-radius:14px;color:var(--text)}
 .counts li{border-top:3px solid var(--tone);padding:12px 14px}
 .counts li.good,article.action.good{--tone:var(--good)}

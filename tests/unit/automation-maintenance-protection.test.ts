@@ -157,3 +157,25 @@ test('releases a loss only with the matching independent approval', async (t) =>
     for (const extra of refused) assert.deepEqual(await plan(extra), ['RES-01-A'])
   }
 })
+
+test('reducing comparisons or making a protection optional requires an independent decision', async (t) => {
+  const work = suite(t)
+  const twice = { ...guarded, times: 2 }
+  const optional = { ...guarded, mandatory: false }
+  for (const [before, after] of [
+    [twice, guarded],
+    [guarded, optional],
+  ] as const) {
+    assert.deepEqual(await removed(work, [before], [after]), ['RES-01-A'])
+    assert.deepEqual(
+      await removed(work, [before], [after], { requirement: 'RES-01-A', kind: 'weakened' }),
+      [],
+    )
+    assert.deepEqual(await removed(work, [after], [before]), [])
+  }
+  const twin = { ...twice, id: 'RES-01-B' }
+  assert.deepEqual(
+    await removed(work, [guarded, twin], [twice, { ...guarded, id: 'RES-01-B' }]),
+    [],
+  )
+})

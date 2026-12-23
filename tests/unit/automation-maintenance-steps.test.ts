@@ -354,3 +354,18 @@ test('demonstrates the rule only with an observed and current transition', async
     ['partial', ['transition T: stale-requirement']],
   )
 })
+
+test('an extra attempt of the same case precludes credit for either transition mode', async (t) => {
+  for (const strict of [true, false]) {
+    const path = strict ? PATH : [first, seen('reserva', 'cancelada')]
+    const run = twoAttempts([path, [...path].reverse()])
+    run.plan.expected.pop()
+    const transitions = [strict ? transition() : simple(['paga', 'cancelada'])]
+    const view = await followed(t, run, { transitions })
+    assert.deepEqual(
+      view.attempts.map(({ state }) => state),
+      ['observed', 'incomplete'],
+    )
+    assert.equal(view.state, 'incomplete')
+  }
+})

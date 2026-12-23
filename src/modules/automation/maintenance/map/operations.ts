@@ -140,7 +140,11 @@ function operationNode(
     clients: [...new Set(group.links.flatMap(({ clients }) => clients))].sort(compareText),
     risk: RISKS.findLast((level) => assessments.some(({ risk }) => risk === level)) ?? null,
     rules,
-    cases: [...new Set(rules.flatMap((rule) => rule.cases.map(({ id }) => id)))].sort(compareText),
+    cases: [
+      ...new Set(
+        rules.flatMap((rule) => rule.cases.filter(({ steps }) => steps.length).map(({ id }) => id)),
+      ),
+    ].sort(compareText),
     families: familyCells(scope.columns, proofs, assessments),
     queue: queuePositions(index, group),
   }
