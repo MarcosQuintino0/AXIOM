@@ -3,7 +3,7 @@ import type { Page } from 'playwright'
 import { median } from '../statistics.js'
 import { type DebuggableBrowser, launchDebuggable, openNetworkPanel } from './devtools.js'
 import type { ScreenEnvironment } from './environment.js'
-import { type Guard, readOnly } from './guard.js'
+import { type Guard, readOnly, redirectProblem } from './guard.js'
 import type { Mark } from './mark.js'
 import { type ApiCall, watchApi } from './network.js'
 import { isOwnOrigin } from './origins.js'
@@ -103,6 +103,18 @@ function assertStayed(page: Page, input: CaptureInput, guard: Guard): void {
     throw new Error(`A tela foi para outra origem (${moved}): o print não é salvo`)
 }
 
+/**
+ * The guard hears about a redirect from the page, and that notice can come late. The session that
+ * timed the call has already seen every hop of it, so the picture is refused from there too.
+ */
+function assertNotRedirected(watch: Session['watch'], input: CaptureInput): void {
+  const targets = { ...input.environment, ...(input.api ? { api: input.api } : {}) }
+  for (const { from, to } of watch.redirects()) {
+    const problem = redirectProblem(from, to, targets)
+    if (problem) throw new Error(problem + '. O print não é salvo')
+  }
+}
+
 async function openScreen(page: Page, input: CaptureInput): Promise<void> {
   const address = input.environment.origem + input.script.caminho
   const response = await page.goto(address).catch(() => null)
@@ -133,12 +145,14 @@ async function visit({ page, guard, watch, panel }: Session, input: CaptureInput
   await openScreen(page, input)
   assertStayed(page, input, guard)
   const call = await watch.next(input.timeoutMs ?? 30_000)
+  assertNotRedirected(watch, input)
   assertExpectedTarget(input, call.url)
   assertCleanAddress(call.url, input.secrets)
   const tela = await safeScreenshot(page, input.script.esconder, input.secrets)
   const picture = await panel.capture(call)
   // Every row of the picture is checked, including calls made after the measured one.
   for (const address of watch.listed()) assertCleanAddress(address, input.secrets)
+  assertNotRedirected(watch, input)
   assertStayed(page, input, guard)
   return { ...call, tela, ...picture }
 }

@@ -67,7 +67,7 @@ export function parseSummary(value: unknown): K6Metrics {
   if (missing.length) throw new Error('Métricas ausentes no resumo do k6: ' + missing.join(', '))
   if (data.respostas === 0) throw new Error('O k6 não recebeu nenhuma resposta na medição')
   const entries = [...required, 'conferencias_percentual'].map((name) => [name, data[name]])
-  // type rationale: every metric of the type was validated as a number above.
+  // type rationale: every metric was validated above as a number, or as null where the type allows it.
   return Object.fromEntries(entries) as K6Metrics
 }
 

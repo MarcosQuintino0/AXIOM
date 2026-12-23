@@ -93,13 +93,19 @@ async function sendWrite(route: Route, targets: Targets, guard: Guard): Promise<
   return route.fulfill({ response })
 }
 
+/** Why a redirect from one address to the other spoils the picture, or undefined when it stays. */
+export function redirectProblem(from: string, to: string, targets: Targets): string | undefined {
+  const target = new URL(to)
+  if (target.origin === new URL(from).origin || isOwnOrigin(target, targets)) return undefined
+  return `A tela ou uma chamada foi redirecionada para outra origem (${target.origin})`
+}
+
 /** A redirect is followed by the browser without a new interception, so it is checked here. */
 function noteRedirect(request: Request, targets: Targets, guard: Guard): void {
   const previous = request.redirectedFrom()
   if (!previous || !DATA.has(request.resourceType())) return
-  const to = new URL(request.url())
-  if (to.origin === new URL(previous.url()).origin || isOwnOrigin(to, targets)) return
-  guard.problems.add(`A tela ou uma chamada foi redirecionada para outra origem (${to.origin})`)
+  const problem = redirectProblem(previous.url(), request.url(), targets)
+  if (problem) guard.problems.add(problem)
 }
 
 /**

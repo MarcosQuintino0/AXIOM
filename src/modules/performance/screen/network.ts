@@ -42,27 +42,12 @@ async function within(
   return value
 }
 
-/**
- * Watch the calls of one API in a page. `reset` forgets everything seen; `next` waits for the
- * first call started after it to finish.
- */
-export async function watchApi(session: CDPSession, api: string, prefix: string) {
-  const { method, pattern } = apiRule(api, prefix)
-  const calls = new Map<string, Pending>()
-  const listed: string[] = []
-  let settle: ((result: ApiCall | string) => void) | undefined
-  let result: ApiCall | string | undefined
-  const done = (value: ApiCall | string) => {
-    result ??= value
-    settle?.(result)
-  }
-  session.on('Network.requestWillBeSent', ({ requestId, request }) => {
-    const { host, pathname, search } = new URL(request.url)
-    const matches = request.method === method && pattern.test(host + pathname + search)
-    if (!matches && !calls.has(requestId)) return
-    calls.set(requestId, { requestId, url: request.url })
-    listed.push(request.url)
-  })
+/** Time and close the watched calls as their answers arrive. */
+function followAnswers(
+  session: CDPSession,
+  calls: ReadonlyMap<string, Pending>,
+  done: (value: ApiCall | string) => void,
+): void {
   session.on('Network.responseReceived', ({ requestId, response }) => {
     const call = calls.get(requestId)
     if (!call) return
@@ -76,14 +61,44 @@ export async function watchApi(session: CDPSession, api: string, prefix: string)
   session.on('Network.loadingFailed', ({ requestId, errorText }) => {
     if (calls.has(requestId)) done('a chamada da API falhou no navegador: ' + errorText)
   })
+}
+
+/**
+ * Watch the calls of one API in a page. `reset` forgets everything seen; `next` waits for the
+ * first call started after it to finish.
+ */
+export async function watchApi(session: CDPSession, api: string, prefix: string) {
+  const { method, pattern } = apiRule(api, prefix)
+  const calls = new Map<string, Pending>()
+  const listed: string[] = []
+  const redirects: { from: string; to: string }[] = []
+  let settle: ((result: ApiCall | string) => void) | undefined
+  let result: ApiCall | string | undefined
+  const done = (value: ApiCall | string) => {
+    result ??= value
+    settle?.(result)
+  }
+  session.on('Network.requestWillBeSent', ({ requestId, request }) => {
+    const { host, pathname, search } = new URL(request.url)
+    const matches = request.method === method && pattern.test(host + pathname + search)
+    const previous = calls.get(requestId)
+    if (!matches && !previous) return
+    if (previous) redirects.push({ from: previous.url, to: request.url })
+    calls.set(requestId, { requestId, url: request.url })
+    listed.push(request.url)
+  })
+  followAnswers(session, calls, done)
   await session.send('Network.enable')
   await session.send('Network.setCacheDisabled', { cacheDisabled: true })
   return {
     /** Address of every call the Network panel lists, redirect hops included. */
     listed: (): readonly string[] => listed,
+    /** Redirects of those calls, in the order the browser followed them. */
+    redirects: (): readonly { from: string; to: string }[] => redirects,
     reset() {
       calls.clear()
       listed.length = 0
+      redirects.length = 0
       result = undefined
     },
     async next(timeout: number): Promise<ApiCall> {
