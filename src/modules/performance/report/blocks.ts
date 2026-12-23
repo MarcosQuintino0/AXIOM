@@ -1,8 +1,6 @@
-import type { Comparacao, Consulta, Risco } from '../../../contracts/performance.js'
-import { change, esc, ms, notMeasured, num, percent, upTo } from './format.js'
-import { across, measurePair, queriesVary, queryCounts } from './numbers.js'
+import type { Comparacao, Consulta } from '../../../contracts/performance.js'
+import { esc, ms, notMeasured, num, percent } from './format.js'
 import { abbreviateSql } from './sql.js'
-import { impactNames } from './words.js'
 
 /** Table that becomes stacked rows on narrow screens. Cells are trusted HTML. */
 export function table(head: string[], rows: string[][], numeric: number[] = []): string {
@@ -22,45 +20,6 @@ export function table(head: string[], rows: string[][], numeric: number[] = []):
 export function list(items: readonly string[], ordered = false): string {
   const tag = ordered ? 'ol' : 'ul'
   return `<${tag}>${items.map((item) => `<li>${esc(item)}</li>`).join('')}</${tag}>`
-}
-
-function row(
-  name: string,
-  before: number | null,
-  after: number | null,
-  unit: (value: number | null) => string,
-): string[] {
-  const difference = before === null || after === null ? notMeasured : change(before, after)
-  return [name, unit(before), unit(after), difference]
-}
-
-/** p99, p95, database calls and errors, before and after. */
-export function resultTable(comparison: Comparacao): string {
-  const typical = across(comparison, 'mediana_ms')
-  const p99 = measurePair(comparison, 'p99')
-  const p95 = measurePair(comparison, 'p95')
-  const errors = across(comparison, 'erros_percentual')
-  const queries = queryCounts(comparison)
-  const { medida_principal: main, resumo } = comparison
-  // The main measure repeats the gain of the summary, never a second calculation.
-  const gain = `${percent(Math.abs(resumo.ganho_percentual))} ${resumo.ganho_percentual < 0 ? 'maior' : 'menor'}`
-  const time = (name: string, pair: typeof p99) => {
-    const cells = row(name, pair.before, pair.after, ms)
-    return name === main && resumo.ganho_percentual ? [...cells.slice(0, 3), gain] : cells
-  }
-  const rows = [
-    time('Tempo típico (metade das chamadas)', typical),
-    time('p95', p95),
-    time('p99', p99),
-    row(
-      'Consultas ao banco por chamada',
-      queries?.before ?? null,
-      queries?.after ?? null,
-      upTo(queriesVary(comparison)),
-    ),
-    row('Erros', errors.before, errors.after, percent),
-  ]
-  return table(['Medida', 'Antes', 'Depois', 'Diferença'], rows, [1, 2, 3])
 }
 
 /** Every pair of rounds with the numbers behind the chart. */
@@ -134,19 +93,4 @@ export function responses(comparison: Comparacao): string {
     .slice(0, 10)
     .map((item) => [item.requisicao, item.caminho, item.original, item.alterada].map(esc))
   return `${total}${table(['Requisição', 'Campo', 'Antes', 'Depois'], rows)}`
-}
-
-/** Risks with their proof; the developer assessment is always pending. */
-export function riskTable(risks: readonly Risco[], reference: (id: string) => string): string {
-  const rows = risks.map((risk) => {
-    const proof = risk.evidencias.map(reference).join(' ')
-    const reason = risk.motivo ? `Motivo: ${esc(risk.motivo)}` : ''
-    return [
-      `<span><strong>${esc(risk.alvo)}.</strong> ${esc(risk.descricao)}</span>`,
-      `<span class="impacto ${risk.situacao}">${impactNames[risk.situacao]}</span>`,
-      [proof, reason].filter(Boolean).join(' '),
-      'Pendente',
-    ]
-  })
-  return table(['O que pode ser afetado', 'Situação', 'Evidência', 'Avaliação do dev'], rows)
 }

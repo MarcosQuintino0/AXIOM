@@ -51,6 +51,7 @@ function entry(finding: ReportFinding) {
     achado: achado.id,
     titulo: achado.titulo,
     api: achado.api,
+    ...(achado.nome ? { nome: achado.nome } : {}),
     prioridade: achado.prioridade,
     situacao: finding.situacao,
     causa: achado.causa,
@@ -72,6 +73,7 @@ export function buildResult(model: ReportModel) {
     conclusao: conclusion(model),
     achados: model.achados.map(entry),
     sem_recomendacao: model.sem_recomendacao,
+    conjunto: model.conjunto ? measurements(model.conjunto) : null,
     outras_comparacoes: otherRows(model.outras),
     limites: model.limites,
   }

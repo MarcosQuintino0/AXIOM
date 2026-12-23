@@ -35,6 +35,12 @@ qa performance relatorio --missao missao.json --achados achados.json
 | `comparar` | Testa a estabilidade, alterna pares de rodadas, compara as respostas e dá o veredito. |
 | `relatorio` | Valida os achados e gera o resultado, o resumo, o painel e os chamados. |
 
+## O painel
+
+`painel.html` é um arquivo só, sem scripts e sem rede. Ele tem as abas **Visão geral** (quantas APIs ficaram mais rápidas, o sistema inteiro e cada API, sempre pelo p95), **Análise** (o que foi encontrado, os testes de antes e depois, o que o dev precisa conferir e os limites) e **Prints**, quando há telas. Cada achado tem uma página de detalhe. Ao imprimir, todas as partes aparecem.
+
+Três campos de `achados.json` alimentam o painel: `nome` (o nome que uma pessoa reconhece, em cada achado e API mantida), `conjunto` (a comparação com todas as mudanças juntas) e a rodada `rodadas/<id>/rodada.json` citada em cada API mantida, de onde vem o tempo atual. Veja o [formato](../../skills/qa-performance/references/achados.md).
+
 A missão descreve o sistema, as fontes, a pasta do k6, as versões e os limites. Veja o [modelo](../../skills/qa-performance/references/missao.md).
 
 ## Artefatos

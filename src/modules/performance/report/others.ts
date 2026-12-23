@@ -2,8 +2,7 @@ import { readdir } from 'node:fs/promises'
 import path from 'node:path'
 
 import type { Comparacao } from '../../../contracts/performance.js'
-import { table } from './blocks.js'
-import { esc, ms, percent } from './format.js'
+import { ms, percent } from './format.js'
 import { statusNames } from './words.js'
 
 /** A comparison that was measured but that no finding cites. */
@@ -63,20 +62,6 @@ export const otherRows = (others: readonly OtherComparison[]): OtherRow[] => oth
 
 const intro =
   'Foram medidas e não viraram achado. Ficam aqui para nenhum resultado sumir do relatório.'
-
-/** Section of the dashboard, or nothing when every comparison has a finding. */
-export function othersSection(others: readonly OtherComparison[]): string {
-  if (!others.length) return ''
-  const rows = otherRows(others).map((item) => [
-    `<code>${esc(item.id)}</code>`,
-    esc(item.api),
-    esc(item.situacao),
-    esc(item.resultado),
-    esc(item.motivos),
-  ])
-  const head = ['Comparação', 'API', 'Situação', 'Antes e depois', 'Por quê']
-  return `<section id="outras-comparacoes"><h2>Outras comparações feitas</h2><p>${intro}</p>${table(head, rows)}</section>`
-}
 
 /** The same list for the Markdown summary. `plain` escapes the text. */
 export function othersSummary(

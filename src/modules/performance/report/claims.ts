@@ -144,6 +144,7 @@ function unsupported(text: string, measured: Measured, targets: boolean): string
 function findingTexts(achado: Achado): [string, string][] {
   return [
     ['titulo', achado.titulo],
+    ['nome', achado.nome ?? ''],
     ['explicacao', achado.explicacao],
     ['causa', achado.causa.texto],
     ['solucao', achado.solucao.texto],
@@ -164,6 +165,17 @@ function findingTexts(achado: Achado): [string, string][] {
     ...achado.nao_verificado.map((text): [string, string] => ['nao_verificado', text]),
     ...achado.reproduzir.map((text): [string, string] => ['reproduzir', text]),
   ]
+}
+
+/** Texts that speak of the whole mission, checked against every measurement. */
+function generalTexts(findings: AchadosFile): [string, string][] {
+  const kept = findings.sem_recomendacao.flatMap((item) =>
+    [item.nome ?? '', item.motivo].map((text): [string, string] => [
+      `sem_recomendacao ${item.api}`,
+      text,
+    ]),
+  )
+  return [...kept, ...findings.limites.map((text): [string, string] => ['limites', text])]
 }
 
 function report(
@@ -200,7 +212,5 @@ export function checkClaims(
     for (const text of achado.criterios_de_aceite)
       report(`${achado.id}.criterios_de_aceite`, text, measured, problems, true)
   }
-  for (const item of findings.sem_recomendacao)
-    report(`sem_recomendacao ${item.api}`, item.motivo, everything, problems)
-  for (const text of findings.limites) report('limites', text, everything, problems)
+  for (const [where, text] of generalTexts(findings)) report(where, text, everything, problems)
 }

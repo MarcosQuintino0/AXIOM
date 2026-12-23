@@ -12,6 +12,7 @@ import { checkEvidence } from './evidence.js'
 import { insideFile } from './files.js'
 import { parseFindings } from './findings.js'
 import { checkIntegrity, loadChange } from './integrity.js'
+import { type KeptApi, loadKept } from './kept.js'
 import { type OtherComparison, uncitedComparisons } from './others.js'
 import { loadScreens, type Screens, screenSlots } from './screens.js'
 import { Problems, ReportError } from './shape.js'
@@ -36,7 +37,9 @@ export interface ReportModel {
   produto: string
   versoes: Record<string, string>
   achados: ReportFinding[]
-  sem_recomendacao: AchadosFile['sem_recomendacao']
+  sem_recomendacao: KeptApi[]
+  /** All the changes measured together, when the findings file cites that comparison. */
+  conjunto: Comparacao | null
   /** Measured comparisons that no finding cites. */
   outras: OtherComparison[]
   limites: string[]
@@ -67,22 +70,32 @@ async function readComparison(
   return comparison
 }
 
-async function loadComparison(
+/** `where` names who cites the comparison, for the problem list. */
+async function loadCited(
   folder: string,
-  achado: Achado,
+  where: string,
+  id: string | undefined,
   problems: Problems,
 ): Promise<Comparacao | null> {
-  const id = achado.comparacao
   if (!id) return null
   const file = await insideFile(folder, `comparacoes/${id}.json`)
-  if (file === null) {
-    problems.add(achado.id, `a comparação "${id}" não existe em comparacoes/`)
-    return null
+  if (file !== null) return readComparison(file, id, problems)
+  problems.add(where, `a comparação "${id}" não existe em comparacoes/`)
+  return null
+}
+
+/** Comparisons cited by the findings and the one of all changes together. */
+async function loadComparisons(folder: string, findings: AchadosFile, problems: Problems) {
+  const cited = new Map<string, Comparacao>()
+  for (const achado of findings.achados) {
+    const comparison = await loadCited(folder, achado.id, achado.comparacao, problems)
+    if (!comparison) continue
+    if (comparison.api !== achado.api)
+      problems.add(achado.id, `a comparação mede "${comparison.api}", não "${achado.api}"`)
+    cited.set(comparison.id, comparison)
   }
-  const comparison = await readComparison(file, id, problems)
-  if (comparison && comparison.api !== achado.api)
-    problems.add(achado.id, `a comparação mede "${comparison.api}", não "${achado.api}"`)
-  return comparison
+  const whole = await loadCited(folder, 'conjunto', findings.conjunto, problems)
+  return { cited, whole }
 }
 
 /** Check every comparison against its rounds and read the diffs, by comparison ID. */
@@ -180,36 +193,49 @@ function masker(loaded: LoadedPerformanceMission): <Value>(value: Value) => Valu
   return <Value>(value: Value) => walk(value, '') as Value
 }
 
+interface Loaded {
+  comparisons: ReadonlyMap<string, Comparacao>
+  whole: Comparacao | null
+  logs: ReadonlyMap<string, string>
+  diffs: ReadonlyMap<string, string>
+  screens: ReadonlyMap<string, Screens>
+  others: OtherComparison[]
+}
+
+async function reportFinding(
+  folder: string,
+  original: Achado,
+  files: Loaded,
+  mask: <Value>(value: Value) => Value,
+): Promise<ReportFinding> {
+  const found = files.comparisons.get(original.comparacao ?? '') ?? null
+  const anexos = new Map<string, Attachment>()
+  for (const item of original.evidencias)
+    if (item.tipo === 'arquivo')
+      anexos.set(item.id, mask(await loadAttachment(folder, item.arquivo)))
+  const situacao = found?.veredito.situacao ?? 'hipotese'
+  return {
+    achado: mask(original),
+    comparacao: mask(found),
+    situacao,
+    chamado: situacao === 'comprovado',
+    anexos,
+    diff: mask(files.diffs.get(original.comparacao ?? '') ?? null),
+    telas: maskScreens(files.screens.get(original.id) ?? {}, mask),
+  }
+}
+
 async function assemble(
   loaded: LoadedPerformanceMission,
   findings: AchadosFile,
-  comparisons: ReadonlyMap<string, Comparacao>,
-  files: {
-    logs: ReadonlyMap<string, string>
-    diffs: ReadonlyMap<string, string>
-    screens: ReadonlyMap<string, Screens>
-    others: OtherComparison[]
-  },
+  files: Loaded,
 ): Promise<ReportModel> {
   const mask = masker(loaded)
   const achados: ReportFinding[] = []
-  for (const original of findings.achados) {
-    const found = comparisons.get(original.comparacao ?? '') ?? null
-    const anexos = new Map<string, Attachment>()
-    for (const item of original.evidencias)
-      if (item.tipo === 'arquivo')
-        anexos.set(item.id, mask(await loadAttachment(loaded.dir, item.arquivo)))
-    const situacao = found?.veredito.situacao ?? 'hipotese'
-    achados.push({
-      achado: mask(original),
-      comparacao: mask(found),
-      situacao,
-      chamado: situacao === 'comprovado',
-      anexos,
-      diff: mask(files.diffs.get(original.comparacao ?? '') ?? null),
-      telas: maskScreens(files.screens.get(original.id) ?? {}, mask),
-    })
-  }
+  for (const original of findings.achados)
+    achados.push(await reportFinding(loaded.dir, original, files, mask))
+  const originals = new Set(['original'])
+  for (const comparison of files.comparisons.values()) originals.add(comparison.original)
   return {
     produto: loaded.mission.produto,
     versoes: mask(
@@ -218,7 +244,8 @@ async function assemble(
       ),
     ),
     achados,
-    sem_recomendacao: mask(findings.sem_recomendacao),
+    sem_recomendacao: mask(await loadKept(loaded.dir, findings.sem_recomendacao, originals)),
+    conjunto: mask(files.whole),
     outras: mask(files.others),
     limites: mask(findings.limites),
     logs: new Map([...files.logs].map(([file, excerpt]) => [file, mask(excerpt)])),
@@ -237,18 +264,15 @@ export async function loadModel(
   const findings = parseFindings(value, problems)
   // Later checks read files named by the findings, so the shape must be right first.
   if (problems.list.length) throw new ReportError(problems.list)
-  const comparisons = new Map<string, Comparacao>()
-  for (const achado of findings.achados) {
-    const comparison = await loadComparison(loaded.dir, achado, problems)
-    if (comparison) comparisons.set(comparison.id, comparison)
-  }
+  const { cited: comparisons, whole } = await loadComparisons(loaded.dir, findings, problems)
   await checkEvidence({ sources: loaded.sources, folder: loaded.dir }, findings, problems)
   if (problems.list.length) throw new ReportError(problems.list)
-  const diffs = await verifyComparisons(loaded, comparisons.values(), problems)
-  const logs = await loadLogs(loaded.dir, comparisons.values(), problems)
+  const measured = whole ? new Map(comparisons).set(whole.id, whole) : comparisons
+  const diffs = await verifyComparisons(loaded, measured.values(), problems)
+  const logs = await loadLogs(loaded.dir, measured.values(), problems)
   const screens = await loadAllScreens(loaded.dir, findings, comparisons, problems)
   const others = await loadOthers(loaded, new Set(comparisons.keys()))
   checkClaims(findings, { cited: comparisons, others }, screens, problems)
   if (problems.list.length) throw new ReportError(problems.list)
-  return assemble(loaded, findings, comparisons, { logs, diffs, screens, others })
+  return assemble(loaded, findings, { comparisons, whole, logs, diffs, screens, others })
 }

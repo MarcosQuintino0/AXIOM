@@ -186,6 +186,8 @@ export interface Achado {
   id: string
   titulo: string
   api: string
+  /** Name a person recognizes, such as "Relatório de comissões". */
+  nome?: string
   prioridade: 'alta' | 'media' | 'baixa'
   /** Comparison ID. Without it the finding stays a hypothesis and cannot become a ticket. */
   comparacao?: string
@@ -226,6 +228,8 @@ export interface AchadosFile {
   formato: 'performance-achados-v1'
   achados: Achado[]
   /** APIs analysed without a recommendation, with the reason. */
-  sem_recomendacao: { api: string; motivo: string; evidencias: string[] }[]
+  sem_recomendacao: { api: string; nome?: string; motivo: string; evidencias: string[] }[]
+  /** ID of the comparison that measured all the changes together. */
+  conjunto?: string
   limites: string[]
 }

@@ -90,6 +90,7 @@ function finding(fields: Fields): Achado {
     id,
     titulo: fields.text('titulo'),
     api: fields.text('api'),
+    ...optionalTexts(fields, ['nome']),
     prioridade: fields.choice('prioridade', ['alta', 'media', 'baixa']),
     ...(fields.has('comparacao') ? { comparacao: fields.text('comparacao') } : {}),
     explicacao: fields.text('explicacao'),
@@ -113,11 +114,16 @@ export function parseFindings(value: unknown, problems: Problems): AchadosFile {
   const achados = fields.children('achados').map(finding)
   const ids = new Set(achados.map((item) => item.id.toLowerCase()))
   if (ids.size !== achados.length) problems.add('achados.json', 'há achados com o mesmo id')
+  const whole = optionalTexts(fields, ['conjunto'])
+  if (whole.conjunto && !safeId.test(whole.conjunto))
+    problems.add('achados.json', '"conjunto" só aceita letras, números, . _ -')
   return {
     formato: 'performance-achados-v1',
     achados,
+    ...whole,
     sem_recomendacao: fields.children('sem_recomendacao').map((item) => ({
       api: item.text('api'),
+      ...optionalTexts(item, ['nome']),
       motivo: item.text('motivo'),
       evidencias: item.strings('evidencias'),
     })),

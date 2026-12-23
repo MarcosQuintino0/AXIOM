@@ -10,6 +10,7 @@ Você escreve texto e referências. Os tempos, porcentagens e contagens vêm das
       "id": "PERF-001",
       "titulo": "Listagem consulta o banco uma vez para cada item",
       "api": "GET /itens",
+      "nome": "Lista de itens",
       "prioridade": "alta",
       "comparacao": "listar-itens",
       "explicacao": "A lista volta ao banco para cada linha. Quanto maior a página, mais demora.",
@@ -76,10 +77,12 @@ Você escreve texto e referências. Os tempos, porcentagens e contagens vêm das
   "sem_recomendacao": [
     {
       "api": "POST /login",
+      "nome": "Login",
       "motivo": "O tempo vem da proteção da senha, que não deve ser enfraquecida.",
-      "evidencias": ["src/main/java/loja/AuthService.java:30"]
+      "evidencias": ["src/main/java/loja/AuthService.java:30", "rodadas/base-entrar/rodada.json"]
     }
   ],
+  "conjunto": "mudancas-juntas",
   "limites": ["Uma máquina só, sem serviços externos"]
 }
 ```
@@ -89,6 +92,12 @@ Você escreve texto e referências. Os tempos, porcentagens e contagens vêm das
 - `comparacao` é o `--id` usado em `comparar`, e `api` repete o texto exato de `--api`.
 - O diff do chamado vem do arquivo que a CLI gerou ao comparar as duas pastas. Não o escreva à mão. Se ele tiver mudança que não faz parte da melhoria, refaça a cópia e a medição.
 - O nome do diagnóstico é o `--id` informado em `diagnosticar`.
+
+## O que o painel usa
+
+- `nome`, em `achados` e em `sem_recomendacao`: o nome que uma pessoa reconhece, como "Relatório de comissões". Preencha sempre; sem ele o painel mostra o texto da API.
+- `conjunto`, no topo: o `--id` da comparação em que a cópia com **todas** as mudanças juntas foi medida contra o original. É o "Sistema inteiro" do painel, e só aparece como ganho quando o veredito é comprovado. Passa pelas mesmas conferências das comparações dos achados. Se o conjunto não foi medido, omita.
+- Tempo atual das APIs mantidas: cite em `sem_recomendacao[].evidencias` uma rodada do código original, na forma `rodadas/<id>/rodada.json`. O painel mostra o p95 dela; sem ela, "não medido".
 
 ## A solução e a tela
 

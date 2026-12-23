@@ -198,10 +198,10 @@ test('rejects invalid JSON and a malformed comparison without crashing', async (
 test('the dashboard overview comes from the comparisons', async (t) => {
   const { loaded, findings } = mission(t)
   const panel = renderPanel(await loadModel(loaded, findings))
-  assert.match(panel, /Comprovado<\/span> <span class="suave">1</)
-  assert.match(panel, /<span class="ganho">60% mais rápida</)
-  assert.match(panel, />101 para 2</)
-  assert.match(panel, /<nav aria-label/)
+  assert.match(panel, /1 melhoria comprovada, 1 melhoria promissora/)
+  assert.match(panel, />2,5 vezes mais rápida</)
+  assert.match(panel, />101<\/span><strong>2<\/strong>/)
+  assert.match(panel, /<nav class="abas" aria-label=/)
 })
 
 test('abbreviates long statements, keeping the full text one click away on screen only', async (t) => {

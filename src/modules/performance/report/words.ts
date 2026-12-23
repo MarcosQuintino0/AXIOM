@@ -1,6 +1,6 @@
 import type { Comparacao, Impacto, Medida } from '../../../contracts/performance.js'
 import { MIN_GAIN_PERCENT, requiredGain } from '../verdict.js'
-import { count, ms, percent } from './format.js'
+import { count, ms, notMeasured, percent } from './format.js'
 import type { ReportFinding, ReportModel, Status } from './model.js'
 import { measurePair } from './numbers.js'
 
@@ -16,10 +16,29 @@ export const statusNames: Record<Status, string> = {
 
 export const impactNames: Record<Impacto, string> = {
   'impacto-confirmado': 'Impacto confirmado',
-  'possivel-impacto': 'Possível impacto',
-  'nenhum-impacto-encontrado': 'Nenhum impacto encontrado',
-  'nao-verificado': 'Não verificado',
+  'possivel-impacto': 'Pode afetar',
+  'nenhum-impacto-encontrado': 'Nada encontrado',
+  'nao-verificado': 'Não testado',
 }
+
+const times = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
+
+/**
+ * "4,9 vezes mais rápido", a percentage when the ratio is small, or that nothing changed.
+ * `gender` agrees with the noun: "a" for an API, "o" for the system.
+ */
+export function speedText(before: number, after: number, gender: 'a' | 'o'): string {
+  if (!(before > 0 && after > 0)) return notMeasured
+  const ratio = before / after
+  if (times.format(ratio) === '1') return 'Sem diferença'
+  const change = percent((Math.abs(before - after) / before) * 100)
+  if (ratio < 1) return `${change} mais lent${gender}`
+  return `${ratio < 1.5 ? change : `${times.format(ratio)} vezes`} mais rápid${gender}`
+}
+
+/** True when the second time is faster enough to be called so. */
+export const faster = (before: number, after: number) =>
+  after > 0 && before > after && times.format(before / after) !== '1'
 
 export const nextActions: Record<Status, string> = {
   comprovado: 'Avaliar o chamado',

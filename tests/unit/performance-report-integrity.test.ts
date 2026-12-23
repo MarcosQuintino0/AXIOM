@@ -118,7 +118,7 @@ test('shows the single gain of the summary everywhere', async (t) => {
   assert.match(renderSummary(model), /melhorou 42,4%/)
   assert.match(ticket, /<strong>42,4% mais rápida<\/strong>/)
   assert.match(ticket, /<td data-rotulo="Diferença" class="num">42,4% menor/)
-  assert.match(renderPanel(model), /<span class="ganho">42,4% mais rápida</)
+  assert.match(renderPanel(model), /<td class="num">42,4% menor</)
 })
 
 test('explains the noise of the environment and the gain it requires', async (t) => {
