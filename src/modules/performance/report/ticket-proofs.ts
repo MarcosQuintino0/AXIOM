@@ -120,10 +120,15 @@ function growth(ambiente: Comparacao['ambiente']): Block[] {
 
 function queries(comparison: Comparacao): Block[] {
   if (!comparison.consultas) return []
+  const measuredIn = comparison.ambiente.consultas_medidas_em
   const rows = queryRows(comparison.consultas).map((row) => row.map((value): Span[] => [value]))
   return [
     grid(['O que a consulta faz', 'Tabela do banco', 'Vezes antes', 'Vezes depois'], rows, [2, 3]),
-    note('Vezes em uma chamada da API. O SQL completo está no painel.'),
+    note(
+      'Vezes em uma chamada da API',
+      ...(measuredIn ? [' (', code(measuredIn), ')'] : []),
+      '. O SQL completo está no painel.',
+    ),
     ...growth(comparison.ambiente),
   ]
 }

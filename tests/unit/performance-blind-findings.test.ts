@@ -7,7 +7,7 @@ import { test, type TestContext } from 'node:test'
 
 import { performanceCommand } from '../../src/cli/performance.js'
 import type { AchadosFile, Comparacao } from '../../src/contracts/performance.js'
-import { checkResume } from '../../src/modules/performance/compare.js'
+import { checkResume, earlierAttempts } from '../../src/modules/performance/compare.js'
 import type { RequestDiagnosis } from '../../src/modules/performance/diagnose.js'
 import { type Collected, send } from '../../src/modules/performance/equivalence.js'
 import type { LoadedPerformanceMission } from '../../src/modules/performance/mission.js'
@@ -18,6 +18,7 @@ import { renderPanel } from '../../src/modules/performance/report/panel.js'
 import { abbreviateSql } from '../../src/modules/performance/report/sql.js'
 import { renderSummary } from '../../src/modules/performance/report/summary.js'
 import { parseProbeFile } from '../../src/modules/performance/requests.js'
+import { assertCleanAddress, maskText } from '../../src/modules/performance/screen/privacy.js'
 import { verdictOf } from '../../src/modules/performance/verdict.js'
 import { fictitiousFindings, fictitiousMission } from '../support/performance-report.js'
 
@@ -65,11 +66,11 @@ test('a refused case is compared but its queries are not counted', () => {
   }))
   const [small, , large] = file.requisicoes
   assert.deepEqual(countable(file, responses, 'GET /x'), [small, large])
-  const diagnosis = (total: number): RequestDiagnosis => ({
+  const diagnosis = (total: number, time = 1): RequestDiagnosis => ({
     requisicao: 'GET /x',
     chamadas: 1,
     consultas_por_requisicao: total,
-    tempo_sql_por_requisicao_ms: 1,
+    tempo_sql_por_requisicao_ms: time,
     consultas: [],
     planos: [],
   })
@@ -82,14 +83,32 @@ test('a refused case is compared but its queries are not counted', () => {
     original: [101],
     alterada: [3],
   })
+  // Same number of queries: the request that costs the database the most tells the time.
+  const pair = (first: number, second: number) =>
+    new Map([
+      [small!, diagnosis(2, first)],
+      [large!, diagnosis(2, second)],
+    ])
+  assert.deepEqual(queries(pair(1, 40), pair(1, 2)).tempo, {
+    requisicao: 'GET /x',
+    original_ms: 40,
+    alterada_ms: 2,
+  })
 })
 
 test('a list of ignored fields changed after the rounds stays on record', (t) => {
   const loaded = { dir: folder(t) } as unknown as LoadedPerformanceMission
-  assert.deepEqual(checkResume(loaded, 'c1', 'x', 'nenhum'), [])
-  assert.deepEqual(checkResume(loaded, 'c1', 'x', 'nenhum'), [])
-  assert.deepEqual(checkResume(loaded, 'c1', 'x', 'timestamp'), ['nenhum'])
-  assert.throws(() => checkResume(loaded, 'c1', 'y', 'timestamp'), /outro teste ou versão/)
+  const first = { ignorados: 'nenhum', requisicoes: ['GET /a', 'GET /b'] }
+  const second = { ignorados: 'timestamp', requisicoes: ['GET /a'] }
+  assert.deepEqual(checkResume(loaded, 'c1', 'x', first), [])
+  assert.deepEqual(checkResume(loaded, 'c1', 'x', first), [])
+  assert.deepEqual(checkResume(loaded, 'c1', 'x', second), [first])
+  assert.deepEqual(earlierAttempts([first], second), {
+    campos_ignorados_em_tentativas_anteriores: 'nenhum',
+    chamadas_retiradas_da_comparacao: 'GET /b',
+  })
+  assert.deepEqual(earlierAttempts([first], first), {})
+  assert.throws(() => checkResume(loaded, 'c1', 'y', second), /outro teste ou versão/)
 })
 
 test('a reduction is only called 100% when nothing is left', () => {
@@ -128,12 +147,12 @@ test('an index that spares the database is relevant even with few milliseconds',
     Object.assign(alterada, { mediana_ms: 11, p95_ms: 22, p99_ms: 23.5 })
   }
   comparison.consultas_totais = { original: [103, 23], alterada: [103, 23] }
-  const query = (time: number) => [
-    { sql: 'select 1', chamadas_por_requisicao: 1, tempo_medio_ms: time, linhas_por_requisicao: 1 },
-  ]
   const verdict = (before: number, after: number) =>
     verdictOf(
-      { ...comparison, consultas: { original: query(before), alterada: query(after) } },
+      {
+        ...comparison,
+        tempo_no_banco: { requisicao: 'GET /orders', original_ms: before, alterada_ms: after },
+      },
       { erroMaximoPercentual: 1 },
     )
   assert.equal(verdict(21.3, 3.2).situacao, 'comprovado')
@@ -159,4 +178,32 @@ test('a long list of parameters becomes its size', () => {
   )
   assert.equal(texto, 'select c.id from customer c where c.id in (6500 valores)')
   assert.equal(abreviado, true)
+})
+
+test('a database time that no diagnosis recorded is refused', async (t) => {
+  const { loaded, findings } = fictitiousMission(folder(t))
+  const stored = path.join(loaded.dir, 'comparacoes/listar-pedidos.json')
+  const comparison = JSON.parse(readFileSync(stored, 'utf8')) as Comparacao
+  comparison.tempo_no_banco = { requisicao: 'GET /orders', original_ms: 90, alterada_ms: 2 }
+  comparison.veredito = verdictOf(comparison, { erroMaximoPercentual: 1 })
+  writeFileSync(stored, JSON.stringify(comparison))
+  await assert.rejects(loadModel(loaded, findings), /tempo_no_banco/)
+  for (const [version, time] of [
+    ['original', 90],
+    ['alterada', 2],
+  ] as const) {
+    const requisicoes = [{ requisicao: 'GET /orders', tempo_sql_por_requisicao_ms: time }]
+    const file = path.join(loaded.dir, `diagnosticos/listar-pedidos-${version}.json`)
+    writeFileSync(file, JSON.stringify({ requisicoes }))
+  }
+  await loadModel(loaded, findings)
+})
+
+test('a CPF or CNPJ without punctuation never reaches the print', () => {
+  const base = 'http://127.0.0.1/clientes'
+  assert.throws(() => assertCleanAddress(`${base}/52998224725`, []), /dado pessoal/)
+  assert.throws(() => assertCleanAddress(`${base}?q=11222333000181`, []), /dado pessoal/)
+  assert.throws(() => assertCleanAddress(`${base}?documento=1`, []), /dado pessoal/)
+  assert.doesNotThrow(() => assertCleanAddress(`${base}/52998224726?de=20261220`, []))
+  assert.equal(maskText('cliente 52998224725', []), 'cliente ***')
 })

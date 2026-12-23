@@ -19,7 +19,7 @@ Campo `telas`:
 }
 ```
 
-- `permitir` lista só as escritas necessárias para abrir a tela, em geral o login. `POST /caminho` vale para a origem da tela e, no ambiente local, também para a da `api`. Se o login ficar em outro endereço, escreva-o inteiro: `POST https://login.exemplo.com/caminho`. As demais escritas são bloqueadas e aparecem na saída do comando.
+- `permitir` lista só as escritas necessárias para abrir a tela, em geral o login. `POST /caminho` vale para a origem da tela e, no ambiente local, também para a da `api`. Se o login ficar em outro endereço, escreva-o inteiro: `POST https://login.exemplo.com/caminho`. Isso vale para chamadas feitas pela própria tela. Um login que leva o navegador para outro site não é aceito. As demais escritas são bloqueadas e aparecem na saída do comando.
 - Endereço que não é local exige `autorizado_por`, `https` e autorização vigente. Nomes que indicam produção são recusados.
 
 ## Roteiro
@@ -65,6 +65,8 @@ No ambiente local, deixe o frontend no ar, apontando para `api.endereco`. A CLI 
 - Poucas visitas oscilam. Use a tela como prova do que o usuário vê, não para decidir se houve ganho.
 - `api` aceita somente leitura (`GET`, `HEAD`, `OPTIONS`) e casa com o caminho inteiro, com ou sem o prefixo de `api.endereco`. Um prefixo diferente precisa vir escrito em `api`.
 - Um caminho em `permitir` vale na origem da tela e, no ambiente local, na de `api.endereco`. Outro host exige o endereço completo, como `POST https://login.exemplo.com/token`. Uma escrita que redirecione com o corpo (307 ou 308) ou para outra origem é recusada.
+- Antes e depois precisam chamar o mesmo caminho com os mesmos parâmetros. Os valores podem mudar, como datas: diga no achado quando mudarem, porque um período maior também muda o tempo.
+- No ambiente compartilhado, uma chamada da tela para um endereço com cara de produção (`prod`, `live`), mesmo de terceiro, invalida o print.
 - Para barrar escritas enviadas na saída da página e por processos em segundo plano, `sendBeacon` e `fetch` com `keepalive` que escrevem são anulados dentro da página, e SharedWorker fica desligado. Um código que contorne essas funções de propósito não é contido.
 - Um `GET` que altera dados no sistema passa como leitura. Confira no código as chamadas da tela antes de abri-la.
 - Durante a captura, o navegador abre uma porta de depuração em `127.0.0.1`. Outro programa desta máquina poderia se conectar a ela enquanto ela existe.

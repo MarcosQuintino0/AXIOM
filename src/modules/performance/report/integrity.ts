@@ -158,6 +158,29 @@ async function checkStability(context: IntegrityContext, comparison: Comparacao)
   sameFields(context, `${where} estabilidade`, stored, { ...measured }, 'rodadas de estabilidade')
 }
 
+/** The database time decides a verdict, so it must be the one written by the diagnosis. */
+async function checkDatabaseTime(context: IntegrityContext, comparison: Comparacao): Promise<void> {
+  const time = comparison.tempo_no_banco
+  if (!time) return
+  for (const arm of ['original', 'alterada'] as const) {
+    const file = `diagnosticos/${comparison.id}-${comparison[arm]}.json`
+    const saved = (await readRecord(context, file))?.requisicoes
+    const found =
+      Array.isArray(saved) &&
+      saved.some(
+        (item) =>
+          isRecord(item) &&
+          item.requisicao === time.requisicao &&
+          item.tempo_sql_por_requisicao_ms === time[`${arm}_ms`],
+      )
+    if (!found)
+      context.problems.add(
+        `comparacoes/${comparison.id}.json`,
+        `"tempo_no_banco.${arm}_ms" não está em ${file}`,
+      )
+  }
+}
+
 async function exitCode(context: IntegrityContext, id: string): Promise<unknown> {
   return (await readRecord(context, `rodadas/${id}/execucao.json`))?.codigo
 }
@@ -208,6 +231,7 @@ export async function checkIntegrity(
   if (!comparison.pares.length) return
   await checkPairs(context, comparison)
   await checkStability(context, comparison)
+  await checkDatabaseTime(context, comparison)
   try {
     checkResults(context, comparison, await targetReached(context, comparison))
   } catch (error) {

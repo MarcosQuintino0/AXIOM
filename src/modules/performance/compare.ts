@@ -39,32 +39,61 @@ export const armOrder = (index: number): readonly ['a' | 'b', 'a' | 'b'] =>
 const file = (loaded: LoadedPerformanceMission, id: string) =>
   join(loaded.dir, 'comparacoes', id + '.json')
 
-interface Marker {
-  impressao: string
-  /** Every list of ignored fields used with this ID, in order. */
-  ignorados?: string[]
+/** What the responses were compared with in one attempt. */
+export interface Attempt {
+  ignorados: string
+  requisicoes: string[]
 }
 
-/** Refuses rounds of other code and records each list of ignored fields used so far. */
+interface Marker {
+  impressao: string
+  /** Every different attempt with this ID, in order. */
+  tentativas?: Attempt[]
+}
+
+/** Refuses rounds of other code and records what each attempt compared. Returns the earlier ones. */
 export function checkResume(
   loaded: LoadedPerformanceMission,
   id: string,
   print: string,
-  ignored: string,
-): string[] {
+  attempt: Attempt,
+): Attempt[] {
   const marker = join(loaded.dir, 'rodadas', id + '.impressao.json')
   const known = existsSync(marker) ? read<Marker>(marker) : null
   if (known && known.impressao !== print)
     throw new Error(`A comparação "${id}" já tem rodadas de outro teste ou versão. Use outro --id.`)
   mkdirSync(join(loaded.dir, 'rodadas'), { recursive: true })
-  const ignorados = [...(known?.ignorados ?? [])]
-  if (ignorados.at(-1) !== ignored) ignorados.push(ignored)
-  save(marker, { impressao: print, ignorados } satisfies Marker)
-  return ignorados.slice(0, -1)
+  const tentativas = [...(known?.tentativas ?? [])]
+  if (JSON.stringify(tentativas.at(-1)) !== JSON.stringify(attempt)) tentativas.push(attempt)
+  save(marker, { impressao: print, tentativas } satisfies Marker)
+  return tentativas.slice(0, -1)
 }
 
 const ignoredFields = (options: CompareOptions) =>
   options.requisicoes?.ignorar.join(', ') || 'nenhum'
+
+const attemptOf = (options: CompareOptions): Attempt => ({
+  ignorados: ignoredFields(options),
+  requisicoes: (options.requisicoes?.requisicoes ?? []).map(
+    ({ metodo, caminho, usuario }) => `${metodo} ${caminho}${usuario ? ` (${usuario})` : ''}`,
+  ),
+})
+
+/** Ignored fields that changed and requests that were taken out since an earlier attempt. */
+export function earlierAttempts(
+  earlier: readonly Attempt[],
+  current: Attempt,
+): Record<string, string> {
+  const ignored = earlier.map((item) => item.ignorados).filter((item) => item !== current.ignorados)
+  const removed = earlier
+    .flatMap((item) => item.requisicoes)
+    .filter((item) => !current.requisicoes.includes(item))
+  const text = (items: string[]) => [...new Set(items)].join(' | ')
+  return {
+    ...(ignored.length ? { campos_ignorados_em_tentativas_anteriores: text(ignored) } : {}),
+    ...(removed.length ? { chamadas_retiradas_da_comparacao: text(removed) } : {}),
+  }
+}
 
 /** One more round per arm lets the median drop a single spike, such as a system update. */
 const EXTRA_STABILITY_ROUNDS = 1
@@ -125,16 +154,14 @@ async function runPair(
 }
 
 function environment(state: State, options: CompareOptions): Record<string, string> {
-  const { probe, ignoradosAntes } = state
+  const { probe } = state
   return {
     sistema: `${platform()} ${release()}`,
     processador: `${cpus()[0]?.model ?? 'desconhecido'} (${cpus().length} núcleos)`,
     memoria_gb: String(Math.round(totalmem() / 2 ** 30)),
     k6: k6Image(K6_IMAGE),
     campos_ignorados: ignoredFields(options),
-    ...(ignoradosAntes.length
-      ? { campos_ignorados_em_tentativas_anteriores: ignoradosAntes.join(' | ') }
-      : {}),
+    ...earlierAttempts(state.anteriores, attemptOf(options)),
     ...probe.notes,
   }
 }
@@ -144,8 +171,8 @@ interface State {
   probe: ProbeResult
   pares: Par[]
   mudanca: NonNullable<Comparacao['mudanca']>
-  /** Ignored fields of earlier attempts with the same ID, so a loosened rule stays visible. */
-  ignoradosAntes: string[]
+  /** Earlier attempts with the same ID, so a loosened comparison stays visible. */
+  anteriores: Attempt[]
 }
 
 /**
@@ -192,6 +219,7 @@ function assemble(
     consultas: probe.consultas,
     veredito: { situacao: 'inconclusivo', motivos: [] },
     ...(probe.counts ? { consultas_totais: totals(probe.counts) } : {}),
+    ...(probe.tempo ? { tempo_no_banco: probe.tempo } : {}),
     meta_alcancada: targetReached(loaded, pares),
     mudanca,
     ambiente: environment(state, options),
@@ -237,10 +265,10 @@ function prepare(loaded: LoadedPerformanceMission, options: CompareOptions) {
   if (options.requisicoes) requireApiRequest(options.requisicoes, options.api)
   const diff = versionDiff(loaded, options.original, options.alterada)
   const print = `${fingerprint(loaded, options)}-${digest(diff)}`
-  const ignoradosAntes = checkResume(loaded, options.id, print, ignoredFields(options))
+  const anteriores = checkResume(loaded, options.id, print, attemptOf(options))
   for (const version of [options.original, options.alterada])
     staleBinaryWarnings(loaded, version).forEach((warning) => options.progress?.(warning))
-  return { mudanca: saveDiff(loaded, options.id, diff), ignoradosAntes }
+  return { mudanca: saveDiff(loaded, options.id, diff), anteriores }
 }
 
 async function checkStability(loaded: LoadedPerformanceMission, options: CompareOptions) {

@@ -37,10 +37,19 @@ function label(method: string, url: URL, targets: Targets): string {
   return `${method} ${isOwnOrigin(url, targets) ? '' : url.origin}${url.pathname}`
 }
 
+/** The first request of a new window has no frame yet, and Playwright throws when asked for it. */
+function isTopLevel(request: Request): boolean {
+  try {
+    return !request.frame().parentFrame()
+  } catch {
+    return true
+  }
+}
+
 function leavesScreen(request: Request, url: URL, origem: string): boolean {
   return (
     request.isNavigationRequest() &&
-    !request.frame().parentFrame() &&
+    isTopLevel(request) &&
     url.origin !== origem &&
     url.protocol !== 'about:'
   )

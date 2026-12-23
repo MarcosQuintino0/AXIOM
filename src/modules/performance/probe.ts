@@ -22,6 +22,7 @@ export interface ProbeResult {
   equivalencia: Equivalencia | null
   consultas: Comparacao['consultas']
   counts: QueryCounts | null
+  tempo?: Comparacao['tempo_no_banco']
   notes: Record<string, string>
 }
 
@@ -69,6 +70,19 @@ async function probeOne(
   })
 }
 
+/** Time in the database where the original spends the most, whatever the number of queries. */
+function slowestInDatabase(
+  original: readonly RequestDiagnosis[],
+  changed: readonly RequestDiagnosis[],
+): NonNullable<Comparacao['tempo_no_banco']> {
+  const times = original.map((item, index) => ({
+    requisicao: item.requisicao,
+    original_ms: item.tempo_sql_por_requisicao_ms,
+    alterada_ms: changed[index]!.tempo_sql_por_requisicao_ms,
+  }))
+  return times.reduce((best, item) => (item.original_ms > best.original_ms ? item : best))
+}
+
 /** Queries of the heaviest request of the original, plus the totals of every request. */
 export function queries(before: Diagnoses, after: Diagnoses) {
   // Only requests that succeeded in both versions have counts to compare.
@@ -94,6 +108,7 @@ export function queries(before: Diagnoses, after: Diagnoses) {
       original: original.map((item) => item.consultas_por_requisicao),
       alterada: changed.map((item) => item.consultas_por_requisicao),
     },
+    tempo: slowestInDatabase(original, changed),
     notes: {
       consultas_medidas_em: original[heaviest]!.requisicao,
       consultas_por_requisicao_original: list(original),

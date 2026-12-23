@@ -94,11 +94,21 @@ function totals(fields: Fields): NonNullable<Comparacao['consultas_totais']> {
 /** Fields that only newer comparisons record. */
 function extras(
   fields: Fields,
-): Pick<Comparacao, 'consultas_totais' | 'meta_alcancada' | 'mudanca'> {
+): Pick<Comparacao, 'consultas_totais' | 'tempo_no_banco' | 'meta_alcancada' | 'mudanca'> {
+  const time = fields.has('tempo_no_banco') ? fields.child('tempo_no_banco') : null
   const change = fields.has('mudanca') ? fields.child('mudanca') : null
   return {
     ...(fields.has('consultas_totais')
       ? { consultas_totais: totals(fields.child('consultas_totais')) }
+      : {}),
+    ...(time
+      ? {
+          tempo_no_banco: {
+            requisicao: time.text('requisicao'),
+            original_ms: time.number('original_ms'),
+            alterada_ms: time.number('alterada_ms'),
+          },
+        }
       : {}),
     ...(fields.has('meta_alcancada') ? { meta_alcancada: fields.flag('meta_alcancada') } : {}),
     ...(change

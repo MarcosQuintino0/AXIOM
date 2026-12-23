@@ -159,11 +159,14 @@ async function loadScreen(context: Expected, slot: ScreenSlot, id: string): Prom
   return captura && rede ? { tela: screen, captura, rede } : null
 }
 
-/** Address called by a screen, without the origin: each version may answer on another port. */
+/**
+ * Address called by a screen, without the origin, since each version may answer on another port.
+ * Dates and cache busters change between days, so only the names of the parameters count.
+ */
 function calledPath(screen: Tela): string {
   const address = screen.visitas[0]?.endereco ?? ''
   const url = URL.parse(address)
-  return url ? `${url.pathname}${url.search}` : address
+  return url ? `${url.pathname}?${[...url.searchParams.keys()].sort().join('&')}` : address
 }
 
 /** Before and after only compare when they are the same screen, call and place, in that order. */

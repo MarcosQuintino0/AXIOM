@@ -1,4 +1,4 @@
-import type { Comparacao, Consulta, Par, Rodada, Situacao } from '../../contracts/performance.js'
+import type { Comparacao, Par, Rodada, Situacao } from '../../contracts/performance.js'
 import {
   chooseMeasure,
   gainPercent,
@@ -32,8 +32,7 @@ export interface VerdictInput {
   estabilidade: Comparacao['estabilidade']
   equivalencia: Comparacao['equivalencia']
   consultas: QueryCounts | null
-  /** Database time of the heaviest diagnosed request, in milliseconds per call. */
-  tempoNoBanco?: { original: number; alterada: number } | null
+  tempoNoBanco?: Comparacao['tempo_no_banco']
   /** HTTP method of the API under test. A write is never proven by timing and responses. */
   metodo?: string
   erroMaximoPercentual: number
@@ -59,11 +58,12 @@ export function growthEliminated(counts: QueryCounts): boolean {
 
 /** An index reads fewer rows with the same number of queries, so only its database time shows it. */
 function databaseRelief(input: VerdictInput): string[] {
-  const { original = 0, alterada = 0 } = input.tempoNoBanco ?? {}
-  if (original - alterada < MIN_DATABASE_CUT_MS) return []
-  if (gainPercent(original, alterada) < MIN_DATABASE_CUT_PERCENT) return []
+  if (!input.tempoNoBanco) return []
+  const { requisicao, original_ms: before, alterada_ms: after } = input.tempoNoBanco
+  if (before - after < MIN_DATABASE_CUT_MS) return []
+  if (gainPercent(before, after) < MIN_DATABASE_CUT_PERCENT) return []
   return [
-    `o banco trabalha menos em cada chamada (${format(original)} ms para ${format(alterada)} ms)`,
+    `o banco trabalha menos em cada chamada (${format(before)} ms para ${format(after)} ms em ${requisicao})`,
   ]
 }
 
@@ -205,9 +205,6 @@ export function judge(input: VerdictInput): Verdict {
   return measurement.length ? verdict('inconclusivo', measurement) : judgeSpeed(input)
 }
 
-const databaseTime = (queries: readonly Consulta[]) =>
-  queries.reduce((total, item) => total + item.chamadas_por_requisicao * item.tempo_medio_ms, 0)
-
 /** The stored flag is only believed while the stored difference is within the limit. */
 const storedStability = (stability: Comparacao['estabilidade']) =>
   stability && {
@@ -224,7 +221,7 @@ export function verdictOf(
   comparacao: Comparacao,
   options: { erroMaximoPercentual: number; metaAlcancada?: boolean },
 ): Verdict {
-  const { pares, equivalencia, consultas, consultas_totais: counts } = comparacao
+  const { pares, equivalencia, consultas_totais: counts } = comparacao
   const rounds = pares.flatMap((pair) => [pair.original, pair.alterada])
   return judge({
     pares,
@@ -232,10 +229,7 @@ export function verdictOf(
     estabilidade: storedStability(comparacao.estabilidade),
     equivalencia,
     consultas: counts ?? null,
-    tempoNoBanco: consultas && {
-      original: databaseTime(consultas.original),
-      alterada: databaseTime(consultas.alterada),
-    },
+    tempoNoBanco: comparacao.tempo_no_banco,
     metodo: comparacao.api.trim().split(/\s+/)[0] ?? '',
     erroMaximoPercentual: options.erroMaximoPercentual,
     metaAlcancada: options.metaAlcancada ?? comparacao.meta_alcancada ?? false,

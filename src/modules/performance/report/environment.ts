@@ -10,6 +10,7 @@ const labels: Record<string, string> = {
   campos_ignorados: 'Campos ignorados na comparação das respostas',
   campos_ignorados_em_tentativas_anteriores:
     'Campos ignorados em tentativas anteriores desta comparação',
+  chamadas_retiradas_da_comparacao: 'Chamadas retiradas da comparação em outra tentativa',
   consultas_medidas_em: 'Consultas detalhadas medidas em',
 }
 

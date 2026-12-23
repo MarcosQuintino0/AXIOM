@@ -5,10 +5,28 @@ import { maskSecrets } from '../../../tools/performance/server.js'
 
 const CREDENTIAL = /token|senha|password|secret|api[-_]?key|auth|jwt|session|credential/i
 const CREDENTIAL_NAME = new RegExp(`^(?:${SECRET_PARAMETERS})$`, 'i')
-const PERSONAL = new Set('cpf cnpj email mail telefone phone celular nome senha key sig'.split(' '))
+const PERSONAL = new Set(
+  'cpf cnpj documento email mail telefone phone celular nome senha key sig'.split(' '),
+)
 /** An e-mail address, a CPF and a CNPJ as they are usually written. */
 const PERSONAL_VALUE =
   /[^\s@/?&=]+@[^\s@/?&=]+\.[a-z]{2,}|\d{3}\.\d{3}\.\d{3}-\d{2}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/gi
+
+/** Check digits tell a CPF or a CNPJ from any other long number. */
+function isDocumentNumber(digits: string): boolean {
+  const base = digits.length - 2
+  const highest = digits.length === 11 ? 11 : 9
+  const valid = [base, base + 1].every((size) => {
+    let sum = 0
+    for (let index = 0; index < size; index++)
+      sum += Number(digits[index]) * (((size - 1 - index) % (highest - 1)) + 2)
+    return ((sum * 10) % 11) % 10 === Number(digits[size])
+  })
+  return valid && new Set(digits).size > 1
+}
+
+const BARE_DOCUMENT = /(?<!\d)(?:\d{14}|\d{11})(?!\d)/g
+const hasBareDocument = (text: string) => (text.match(BARE_DOCUMENT) ?? []).some(isDocumentNumber)
 
 /** "clienteCpf", "user_email" and "e-mail" are recognised by their words. */
 function sensitiveName(name: string): boolean {
@@ -31,7 +49,8 @@ export function assertCleanAddress(address: string, secrets: readonly string[]):
   const unsafe =
     forms(secrets).some((secret) => address.includes(secret)) ||
     [...url.searchParams.keys()].some(sensitiveName) ||
-    decoded.replaceAll('%40', '@').match(PERSONAL_VALUE)
+    decoded.replaceAll('%40', '@').match(PERSONAL_VALUE) ||
+    hasBareDocument(decoded)
   if (unsafe)
     throw new Error(
       'O endereço de uma chamada listada carrega senha, token ou dado pessoal: o print do Network não é salvo. Meça a API sem esse parâmetro.',
@@ -40,7 +59,10 @@ export function assertCleanAddress(address: string, secrets: readonly string[]):
 
 /** Text safe to write in tela.json or to show. */
 export function maskText(text: string, secrets: readonly string[]): string {
-  return maskSecrets(text, forms(secrets)).replaceAll('%40', '@').replace(PERSONAL_VALUE, '***')
+  return maskSecrets(text, forms(secrets))
+    .replaceAll('%40', '@')
+    .replace(PERSONAL_VALUE, '***')
+    .replace(BARE_DOCUMENT, (digits) => (isDocumentNumber(digits) ? '***' : digits))
 }
 
 async function hasFilledPassword(page: Page): Promise<boolean> {

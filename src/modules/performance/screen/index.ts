@@ -64,6 +64,9 @@ async function assertIdle(api: LoadedPerformanceMission['mission']['api']): Prom
       )
 }
 
+const timedOut = (error: unknown) =>
+  error instanceof Error && error.cause instanceof Error && error.cause.name === 'TimeoutError'
+
 /**
  * A call that did not go straight to the API address went through a proxy. With the version
  * stopped, the same call must fail; an answer means another backend is behind it.
@@ -74,9 +77,10 @@ async function assertSameBackend(input: CaptureInput, taken: Capture): Promise<v
   for (const address of [...addresses].filter((item) => new URL(item).origin !== api)) {
     const status = await get({ url: address, timeoutMs: 5_000 }).then(
       (response) => response.status,
-      () => undefined,
+      // A slow answer is still an answer: only a refused connection proves that nobody is there.
+      (error: unknown) => (timedOut(error) ? 'demorou mais de 5 s' : undefined),
     )
-    if (status !== undefined && status < 500)
+    if (status !== undefined && !(typeof status === 'number' && status >= 500))
       throw new Error(
         `O frontend está ligado a outro backend: com a versão encerrada, ${new URL(address).origin} ainda respondeu (status ${status}). Aponte o frontend para ${api}.`,
       )

@@ -141,6 +141,8 @@ export interface Comparacao {
   veredito: { situacao: Situacao; motivos: string[] }
   /** Total queries per request of the API under test, one entry for each request diagnosed. */
   consultas_totais?: { original: number[]; alterada: number[] }
+  /** Database time per call of the request that costs the original the most in the database. */
+  tempo_no_banco?: { requisicao: string; original_ms: number; alterada_ms: number }
   /** Every original round missed a latency target of k6 and every changed round met them. */
   meta_alcancada?: boolean
   /**
