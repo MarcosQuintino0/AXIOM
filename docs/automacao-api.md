@@ -2,7 +2,7 @@
 
 Use [qa-automatizar-api](../skills/qa-automatizar-api/SKILL.md) com o objetivo do QA, por exemplo “Automatize a API de reservas”. A skill orienta o agente a selecionar riscos, escrever e revisar uma suíte de QA. A CLI lê artefatos locais e valida decisões. Ela não chama um modelo, assume uma autorização nem inicia o produto.
 
-[Contratos da V3](automacao-v3.md) · [Planejar por risco](automacao-risco.md) · [Conferir os esperados](automacao-esperados.md) · [Guia de autoria](automacao-api-autoria.md) · [Diário de revisão](automacao-api-fluxo.md) · [Massa e recuperação](automacao-api-dados.md) · [Exemplo SQL](automacao-api-sqlite.md) · [Captura direta](automacao-api-captura.md) · [Como medir as 51 metas](automacao-api-metricas.md)
+[Contratos da V3](automacao-v3.md) · [Mapa e manutenção](automacao-manutencao.md) · [Planejar por risco](automacao-risco.md) · [Conferir os esperados](automacao-esperados.md) · [Guia de autoria](automacao-api-autoria.md) · [Diário de revisão](automacao-api-fluxo.md) · [Massa e recuperação](automacao-api-dados.md) · [Exemplo SQL](automacao-api-sqlite.md) · [Captura direta](automacao-api-captura.md) · [Como medir as 51 metas](automacao-api-metricas.md)
 
 ## Preparação
 

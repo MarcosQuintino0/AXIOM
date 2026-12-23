@@ -1,0 +1,145 @@
+import type { Attempt } from '../diagnostics/types.js'
+import type { MaintenanceFinding, ProofState, Step } from './model.js'
+
+/** Requirement as shown in reports: every label and never the expected value. */
+export interface RequirementView {
+  id: string
+  rule: string
+  revision: string
+  operation: string
+  family: string
+  kind: 'field' | 'effect'
+  condition: string
+  step: Step
+  stage: string
+  target: string
+  field: string
+  entity: string | null
+  expectedType: 'text' | 'number' | 'boolean' | 'null'
+  times: number
+  mandatory: boolean
+  case: string
+  protects: string | null
+}
+
+export interface ProofView {
+  requirement: RequirementView
+  state: ProofState
+  reason: string
+  attempts: { attempt: Attempt; state: ProofState; reason: string; matches: number }[]
+}
+
+export type ChangeState =
+  'preserved' | 'added' | 'approved' | 'review' | 'weakened' | 'changed' | 'lost'
+
+export interface ProofChange {
+  state: ChangeState
+  /** Requirement ID in the baseline, or in the current file when it was added. */
+  requirement: string
+  rule: string
+  mandatory: boolean
+  reason: string
+  /** Short Portuguese explanation without values. */
+  detail: string
+  /** Current requirement that carries the proof, when it was found under another ID or case. */
+  carriedBy?: string
+  approval?: { reviewer: string; reason: string }
+}
+
+/** Round 1: proofs per requirement and their comparison with the baseline. */
+export interface ProofReport {
+  schema: 1
+  kind: 'automation-proofs'
+  /** `blocked` on unapproved loss or weakening of a mandatory proof, `review` on any doubt. */
+  status: 'blocked' | 'review' | 'complete'
+  /** The tool never grants acceptance, not even when every test is green. */
+  acceptance: 'not-granted'
+  evidence: { id: string; delivery: string; testRevision: string; freshness: string } | null
+  summary: Record<ProofState, number> & { requirements: number; rulesWithoutRequirement: string[] }
+  proofs: ProofView[]
+  comparison: {
+    baseline: string
+    summary: Record<ChangeState, number>
+    changes: ProofChange[]
+  } | null
+  findings: MaintenanceFinding[]
+}
+
+export interface ProtectedHistory {
+  requirement: string
+  protects: string
+  rule: string
+  /** One entry per run of the declared history, oldest first. */
+  entries: { evidence: string; delivery: string; testRevision: string; state: ProofState }[]
+  alert: 'lost-proof' | 'never-proven' | 'in-doubt' | null
+}
+
+export interface MaintenanceItem {
+  position: number
+  id: string
+  risk: 'high' | 'medium' | 'low'
+  certainty: 'confirmed' | 'ambiguous'
+  /** What changed, in Portuguese and without values. */
+  changes: string[]
+  operation: string | null
+  rules: { code: string; revision: string; title: string; source: string }[]
+  requirements: string[]
+  cases: { id: string; spec: string; reach: 'direct' | 'transitive' }[]
+  files: string[]
+  exceptions: string[]
+  questions: string[]
+  /** Smallest set of files that the maintainer needs to open. */
+  context: string[]
+}
+
+/** Round 3: what a change reaches, in a deterministic order of work. */
+export interface ImpactReport {
+  schema: 1
+  kind: 'automation-impact'
+  status: 'blocked' | 'review' | 'no-impact'
+  /** An ambiguous change widens the scope instead of guessing which cases it reaches. */
+  scope: 'targeted' | 'widened'
+  changes: { origin: 'contract' | 'rule' | 'file' | 'proof'; id: string; detail: string }[]
+  queue: MaintenanceItem[]
+  retest: { affected: string[]; onAcceptance: string[]; reason: string }
+  history: ProtectedHistory[]
+  findings: MaintenanceFinding[]
+}
+
+export interface TrialView {
+  requirement: string
+  rule: string
+  state: 'demonstrated' | 'not-detected' | 'false-positive' | 'pending'
+  reason: string
+  evidence: { correct: string; defective: string; control: string | null }
+  falsePositiveControl: 'passed' | 'failed' | 'pending'
+}
+
+export interface TransitionView {
+  id: string
+  rule: string
+  case: string
+  target: string
+  field: string
+  entity: string
+  steps: number
+  state: 'observed' | 'out-of-order' | 'incomplete' | 'not-executed'
+  attempts: { attempt: Attempt; state: TransitionView['state']; reached: number }[]
+}
+
+/** Round 4: whether the proofs of each rule are known to detect a defect. */
+export interface EfficacyReport {
+  schema: 1
+  kind: 'automation-efficacy'
+  status: 'review' | 'complete'
+  rules: {
+    code: string
+    state: 'demonstrated' | 'partial' | 'not-demonstrated' | 'pending'
+    demonstrated: number
+    requirements: number
+    pending: string[]
+  }[]
+  trials: TrialView[]
+  transitions: TransitionView[]
+  findings: MaintenanceFinding[]
+}

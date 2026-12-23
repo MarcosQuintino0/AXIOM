@@ -52,6 +52,7 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0048 · Contexto](0048-contexto.md) | Como separar elegibilidade, entrega e despacho em engenharia? |
 | [0049 · Órbita](0049-orbita.md) | Como distinguir metas propostas de resultados de laboratório? |
 | [0054 · Valor da investigação](0054-valor-investigacao.md) | Como medir dez entregas sem compensar perdas de qualidade com economia? |
+| [0064 · Mapa e manutenção da automação de API](0064-manutencao-suite-api.md) | Como mudar uma suíte sem perder prova e mostrar o que falta em cada operação? |
 | [0063 · Esperados independentes](0063-esperados-independentes.md) | Como impedir que um teste copie a resposta do produto ou enfraqueça para ficar verde? |
 | [0062 · Suítes de API em português](0062-suites-api-portugues.md) | Como adotar português e o catálogo de regras sem quebrar suítes existentes? |
 | [0061 · Promoção observada](0061-promocao-observada.md) | Como avaliar uma suíte gerada sem mudar os gates? |

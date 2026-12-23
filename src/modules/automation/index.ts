@@ -69,6 +69,10 @@ async function authoringDispatch(root: string, action: string, parameters: strin
     const { riskCommand } = await import('./risk/index.js')
     return riskCommand(root, parameters)
   }
+  if (action === 'maintenance') {
+    const { maintenanceCommand } = await import('./maintenance/index.js')
+    return maintenanceCommand(root, parameters)
+  }
   if (action === 'promotion') {
     const { promotionCommand } = await import('./promotion/index.js')
     return promotionCommand(root, parameters)
@@ -123,7 +127,7 @@ function validateReview(
 ): asserts file is string {
   check(
     action === 'document' || action === 'gate',
-    'Expected automation api|decide|project|rules|standards|audit|adopt|contrast|identity|link|doctor|forensics|document|gate|oracle|promotion|risk|tools',
+    'Expected automation api|decide|project|rules|standards|audit|adopt|contrast|identity|link|doctor|forensics|document|gate|maintenance|oracle|promotion|risk|tools',
   )
   check(file, 'Expected one JSON file, plus a scope JSON for gate')
 }

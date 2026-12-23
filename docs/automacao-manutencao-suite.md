@@ -70,6 +70,10 @@ pule o caso. O esperado só muda com uma regra aprovada e revisada. Veja
 [esperados](automacao-esperados.md). Falha de preparo ou de ambiente se
 registra como tal, sem virar defeito nem sucesso.
 
+Antes de refatorar, guarde a captura e os requisitos atuais. Depois, compare com
+[`maintenance proofs`](automacao-manutencao.md) e use `maintenance impact` para
+saber quais casos uma mudança alcança.
+
 ## README da suíte
 
 Deve responder, em poucas linhas, o que a suíte cobre e o que não cobre, como
