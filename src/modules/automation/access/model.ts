@@ -14,7 +14,7 @@ export const cookieAttributeNames = ['HttpOnly', 'Secure', 'SameSite', 'Path'] a
 export type Ownership = (typeof ownershipKinds)[number]
 export type Session = (typeof sessionKinds)[number]
 export type CsrfCondition = (typeof csrfConditions)[number]
-export type CookieAttribute = (typeof cookieAttributeNames)[number]
+type CookieAttribute = (typeof cookieAttributeNames)[number]
 export type DecisionValue = 'allow' | 'deny' | 'undecided'
 export type CaseStatus = 'planned' | 'missing' | 'unknown'
 
@@ -97,7 +97,7 @@ export interface ExcludedCombination extends Combination {
   reason: string
 }
 
-export type ConflictCode =
+type ConflictCode =
   | 'duplicate'
   | 'contradiction'
   | 'unused-decision'

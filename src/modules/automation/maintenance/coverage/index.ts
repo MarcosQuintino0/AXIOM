@@ -20,6 +20,7 @@ const CANDIDATE_OPEN = { candidate: null, conflict: 'conflict', gap: 'undecided'
 function fieldItems(report: CandidatesReport): Planned[] {
   return report.candidates.map((item) => ({
     kind: 'field',
+    readback: item.technique === 'persistence',
     id: item.id,
     definition: item.definition,
     operation: item.operation,

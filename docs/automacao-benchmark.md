@@ -156,6 +156,10 @@ resultado pendente.
 
 ## Coortes e custo do job
 
+Ao calcular a cobrança, informe durações, minutos e multiplicadores com até
+nove casas decimais. A decisão usa os totais antes do arredondamento para
+exibição. Mesmo um aumento pequeno impede a promoção do perfil.
+
 Os campos desta seção são opcionais. Um pedido sem eles tem o mesmo resultado
 de antes.
 
@@ -185,23 +189,23 @@ máquina). O produto é o `product` do laboratório. Os workers vêm de cada per
 
 Em cada item de `runs`:
 
-| Campo    | Conteúdo                                                                          |
-| -------- | --------------------------------------------------------------------------------- |
-| `runner` | Opcional. Se informado, precisa ser igual ao do laboratório                       |
-| `jobs`   | Jobs cobrados por essa execução, de 1 a 50, inclusive os que falharam             |
-| `wallMs` | Tempo de parede da execução, do início do primeiro job ao fim do último, em ms    |
+| Campo    | Conteúdo                                                                       |
+| -------- | ------------------------------------------------------------------------------ |
+| `runner` | Opcional. Se informado, precisa ser igual ao do laboratório                    |
+| `jobs`   | Jobs cobrados por essa execução, de 1 a 50, inclusive os que falharam          |
+| `wallMs` | Tempo de parede da execução, do início do primeiro job ao fim do último, em ms |
 
 Cada item de `jobs`:
 
-| Campo                                              | Conteúdo                                                      |
-| -------------------------------------------------- | ------------------------------------------------------------- |
-| `id`                                               | Identificador único no laboratório                            |
-| `status`                                           | `passed`, `failed` ou `cancelled`                             |
-| `repetition`                                       | `0` na primeira vez, `1` ou mais em repetições e retries      |
-| `checkoutMs`, `installMs`, `browserMs`, `setupMs`  | Preparação, em ms                                             |
-| `executionMs`, `teardownMs`                        | Execução e finalização, em ms                                 |
-| `billedMinutes`                                    | Minutos cobrados informados pelo fornecedor, já finais        |
-| `billing`                                          | `{ "roundingMinutes": 1, "multiplier": 1 }`, a regra declarada |
+| Campo                                             | Conteúdo                                                       |
+| ------------------------------------------------- | -------------------------------------------------------------- |
+| `id`                                              | Identificador único no laboratório                             |
+| `status`                                          | `passed`, `failed` ou `cancelled`                              |
+| `repetition`                                      | `0` na primeira vez, `1` ou mais em repetições e retries       |
+| `checkoutMs`, `installMs`, `browserMs`, `setupMs` | Preparação, em ms                                              |
+| `executionMs`, `teardownMs`                       | Execução e finalização, em ms                                  |
+| `billedMinutes`                                   | Minutos cobrados informados pelo fornecedor, já finais         |
+| `billing`                                         | `{ "roundingMinutes": 1, "multiplier": 1 }`, a regra declarada |
 
 Informe `billedMinutes` ou `billing`, nunca os dois. Com `billing`, a
 ferramenta soma as seis etapas, arredonda cada job para cima em múltiplos de
@@ -215,11 +219,11 @@ comando para com erro.
 
 ### Saída
 
-| Campo                     | Conteúdo                                                                  |
-| ------------------------- | ------------------------------------------------------------------------- |
-| `cohorts`                 | Coortes declaradas e observadas, com `status`, `reasons` e `candidates`   |
-| `laboratories[].runner`   | Executor declarado                                                        |
-| `laboratories[].cost`     | Totais por perfil: jobs, preparação, execução, máquina, parede e minutos  |
+| Campo                   | Conteúdo                                                                 |
+| ----------------------- | ------------------------------------------------------------------------ |
+| `cohorts`               | Coortes declaradas e observadas, com `status`, `reasons` e `candidates`  |
+| `laboratories[].runner` | Executor declarado                                                       |
+| `laboratories[].cost`   | Totais por perfil: jobs, preparação, execução, máquina, parede e minutos |
 
 Os dois primeiros só aparecem quando há `cohorts` ou `runner`. O `cost`
 aparece quando há `runner` ou `jobs`.
@@ -235,11 +239,11 @@ Quando o laboratório tem `runner` ou `jobs`, cada perfil ganha o critério
 `cost`. Ele soma os jobs das execuções pareadas e dos aquecimentos, do perfil e
 da referência.
 
-| Situação                                  | Resultado                              |
-| ----------------------------------------- | -------------------------------------- |
-| Execução sem `jobs`                       | `pending`, `job-cost-missing`          |
-| Job sem uma das etapas                    | `pending`, `job-phase-missing`         |
-| Job sem minutos cobrados                  | `pending`, `billed-minutes-missing`    |
+| Situação                                   | Resultado                             |
+| ------------------------------------------ | ------------------------------------- |
+| Execução sem `jobs`                        | `pending`, `job-cost-missing`         |
+| Job sem uma das etapas                     | `pending`, `job-phase-missing`        |
+| Job sem minutos cobrados                   | `pending`, `billed-minutes-missing`   |
 | Perfil cobra mais minutos que a referência | `not-met`, `billed-minutes-increased` |
 
 Um aumento rejeita o perfil, mesmo que a suíte fique mais rápida. Os dez pares,

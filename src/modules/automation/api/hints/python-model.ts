@@ -36,7 +36,7 @@ function depthChange(text: string) {
 }
 
 /** Rebuild logical lines: brackets and backslashes continue the current statement. */
-export function logicalLines(content: string) {
+function logicalLines(content: string) {
   const lines: LogicalLine[] = []
   let depth = 0
   let lastLine = 0

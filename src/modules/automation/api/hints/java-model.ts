@@ -133,7 +133,12 @@ function skipTo(scan: Scan, start: number, end: number, stops: string[]) {
   return end
 }
 
-function readClass(scan: Scan, head: Token[], keyword: number, from: number, end: number) {
+function readClass(
+  scan: Scan,
+  head: Token[],
+  keyword: number,
+  { from, end }: { from: number; end: number },
+) {
   const open = skipTo(scan, from, end, ['{'])
   const close = scan.pairs.get(open) ?? end
   const signature = head.concat(scan.tokens.slice(from, open))
@@ -176,7 +181,7 @@ function readDeclaration(scan: Scan, start: number, frame: Frame): number {
   const terminator = scan.tokens[stop]?.text
   const keyword = classKeyword(head)
   if (keyword >= 0) {
-    const read = readClass(scan, head, keyword, stop, frame.end)
+    const read = readClass(scan, head, keyword, { from: stop, end: frame.end })
     scan.classes.push(read.declared)
     if (frame.depth < maxNesting)
       scanBody(scan, read.open + 1, {

@@ -11,7 +11,7 @@ import {
   type Session,
 } from './model.js'
 
-export const combinationLimit = 5000
+const combinationLimit = 5000
 
 export interface Expanded {
   combination: Combination
@@ -55,8 +55,7 @@ function point(
   operation: AccessOperation,
   profile: AccessProfile,
   ownership: Ownership,
-  session: Session,
-  csrf?: CsrfCondition,
+  { session, csrf }: { session: Session; csrf?: CsrfCondition | undefined },
 ): Combination {
   const values = {
     operation: operation.id,
@@ -76,11 +75,11 @@ function expandSession(
 ): Expanded[] {
   const structural = structuralReason(operation, profile, ownership, session)
   if (structural) {
-    return [{ combination: point(operation, profile, ownership, session), structural }]
+    return [{ combination: point(operation, profile, ownership, { session }), structural }]
   }
   const conditions = csrfApplies(operation, session) ? csrfConditions : [undefined]
   return conditions.map((csrf) => ({
-    combination: point(operation, profile, ownership, session, csrf),
+    combination: point(operation, profile, ownership, { session, csrf }),
   }))
 }
 

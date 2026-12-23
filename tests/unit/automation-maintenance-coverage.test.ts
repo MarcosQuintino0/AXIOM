@@ -379,3 +379,22 @@ test('surfaces a pending CSRF decision in a cookie operation', async (t) => {
   assert.equal(map.coverage?.accessQuestions, 1)
   assert.match(renderApiMap(map), /Dúvidas sobre proteção CSRF/u)
 })
+
+test('never credits the HTTP status of an action as proof of persistence', async (t) => {
+  const entry = candidate('persistence.readback')
+  const links = [fieldLink(entry)]
+  const items = [requirement({ step: 'action', stage: 'api', expected: 200 })]
+  const readings = [
+    match({
+      expected: 200,
+      subject: { stage: 'api' as const, target: 'reserva', field: 'status' },
+    }),
+  ]
+  const wrong = await mapOf(t, { links, items, readings })
+  assert.equal(
+    wrong.coverage?.items.find((item) => item.id === entry.id)?.proofs[0]?.state,
+    'proven',
+  )
+  assert.equal(itemOf(wrong, entry.id).state, 'mismatch')
+  assert.equal(itemOf(await mapOf(t, { links }), entry.id).state, 'proven')
+})

@@ -7,11 +7,11 @@ const identifierPattern = /^[A-Za-z0-9][A-Za-z0-9._:/@#-]*$/
 const tokenNames = ['uncachedInput', 'cacheRead', 'cacheWrite', 'output'] as const
 
 /** Components of a receipt's token usage; `total` is kept apart. */
-export const tokenFields = [...tokenNames, 'total'] as const
+const tokenFields = [...tokenNames, 'total'] as const
 export type TokenField = (typeof tokenFields)[number]
-export type Tokens = Partial<Record<TokenField, number>>
-export type Origin = 'measured' | 'reported' | 'estimated'
-export type Cost = { units: bigint; currency: string; origin: Origin }
+type Tokens = Partial<Record<TokenField, number>>
+type Origin = 'measured' | 'reported' | 'estimated'
+type Cost = { units: bigint; currency: string; origin: Origin }
 
 /** Only identifiers are accepted, so prompts and message contents cannot travel in a receipt. */
 function identifier(value: unknown) {

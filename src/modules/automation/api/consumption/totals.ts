@@ -13,7 +13,7 @@ function safe(value: number) {
 }
 
 /** Combine measurements while keeping missing ones apart from zero. */
-export function sumOf(measures: Measure[], gap: boolean): Sum {
+function sumOf(measures: Measure[], gap: boolean): Sum {
   const floors = measures.flatMap(({ floor }) => floor ?? [])
   const knownSum = floors.length ? floors.reduce((total, item) => safe(total + item), 0) : null
   const missing = measures.filter(({ value }) => value === undefined).length

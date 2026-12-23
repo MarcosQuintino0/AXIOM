@@ -26,14 +26,48 @@ function total(values: (number | null)[]): number | null {
 const stepsOf = ({ steps }: JobRecord, names: readonly JobStep[]) =>
   total(names.map((name) => steps[name]))
 
-/** Provider figure, or the declared rounding and multiplier applied to the whole job. */
+// Compare in integer units. Both factors of a billing rule may have nine decimal places.
+const SCALE = 1_000_000_000n
+
+function units(value: number) {
+  const decimal = value.toFixed(9)
+  check(Number(decimal) === value, 'Billing inputs support at most nine decimal places')
+  return BigInt(decimal.replace('.', ''))
+}
+
+function billedUnits(job: JobRecord): bigint | null {
+  if (job.billedMinutes !== null) return units(job.billedMinutes) * SCALE
+  if (!job.billing) return null
+  let duration = 0n
+  for (const name of JOB_STEPS) {
+    const step = job.steps[name]
+    if (step === null) return null
+    duration += units(step)
+  }
+  const rounding = units(job.billing.roundingMinutes)
+  const blockMs = 60_000n * rounding
+  const blocks = (duration + blockMs - 1n) / blockMs
+  return blocks * rounding * units(job.billing.multiplier)
+}
+
+function invoice(jobs: JobRecord[]) {
+  if (!jobs.length) return null
+  let sum = 0n
+  for (const job of jobs) {
+    const cost = billedUnits(job)
+    if (cost === null) return null
+    sum += cost
+  }
+  return sum
+}
+
+function asMinutes(units: bigint | null) {
+  return units === null ? null : Number(String(units) + 'e-18')
+}
+
+/** Convert the billed duration for presentation only. Qualification uses the unrounded units. */
 export function billedMinutesOf(job: JobRecord): number | null {
-  if (job.billedMinutes !== null) return job.billedMinutes
-  const duration = stepsOf(job, JOB_STEPS)
-  if (job.billing === null || duration === null) return null
-  const { roundingMinutes, multiplier } = job.billing
-  const blocks = Math.ceil(duration / 60_000 / roundingMinutes)
-  return round(blocks * roundingMinutes * multiplier)
+  return asMinutes(billedUnits(job))
 }
 
 /** Elapsed time of one run: declared, or the only job of the run. */
@@ -81,7 +115,7 @@ function profileCost(profile: string, runs: LoadedRun[]): ProfileCost {
     teardownMs: complete((job) => job.steps.teardownMs),
     machineMs: complete((job) => stepsOf(job, JOB_STEPS)),
     wallMs: total(runs.map(wallOf)),
-    billedMinutes: complete(billedMinutesOf),
+    billedMinutes: without ? null : asMinutes(invoice(jobs)),
   }
 }
 
@@ -124,8 +158,7 @@ export function costFindings(laboratory: LoadedLaboratory, comparison: Compariso
   const candidate = sideRuns(laboratory, comparison.candidate, paired)
   const gaps = [...reference, ...candidate].flatMap(runGaps)
   if (gaps.length) return gaps
-  const billed = (runs: LoadedRun[]) =>
-    total(runs.flatMap((run) => (run.request.jobs ?? []).map(billedMinutesOf)))
+  const billed = (runs: LoadedRun[]) => invoice(runs.flatMap((run) => run.request.jobs ?? []))
   const before = billed(reference)
   const after = billed(candidate)
   if (before === null || after === null)

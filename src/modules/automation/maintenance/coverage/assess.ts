@@ -6,6 +6,7 @@ import type { CoverageItem, CoverageLink, CoverageProof, CoverageState } from '.
 
 /** What one plan asks for, before looking at any link. */
 export interface Planned extends Omit<CoverageItem, 'state' | 'missing' | 'proofs'> {
+  readback?: boolean
   expectedStatus?: number
   definition: string
   /** Set when the plan itself has no answer: no link can turn it into a proof. */
@@ -67,6 +68,7 @@ function rightStep(
   { step, subject, expected }: Requirement,
   item: Planned,
 ) {
+  if (item.readback) return step === 'readback' && subject.stage === 'persistence'
   if (proves === 'decision') {
     if (step !== 'action' || subject.stage !== 'api') return false
     if (item.expectedStatus === undefined) return true
@@ -169,7 +171,7 @@ export function assessItem(item: Planned, lookup: Lookup): CoverageItem {
   const links = lookup.links.get(keyOf(item)) ?? []
   const linked = new Set(links.map(({ proves }) => proves))
   const missing = item.requires.filter((part) => !linked.has(part))
-  const { definition, open, requires, expectedStatus, ...shown } = item
+  const { definition, open, requires, expectedStatus, readback, ...shown } = item
   return {
     ...shown,
     state: stateOf(item, links, missing, lookup),

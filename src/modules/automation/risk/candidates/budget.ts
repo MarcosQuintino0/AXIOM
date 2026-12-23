@@ -3,7 +3,7 @@ import { pairwise } from '../pairwise.js'
 import type { Budget, Candidate, Combination, OperationPlan } from './types.js'
 
 /** A gap is a question and a disagreement record has nothing to send; neither is a test case. */
-export function executable(candidate: Candidate) {
+function executable(candidate: Candidate) {
   if (candidate.status === 'gap') return false
   return candidate.status === 'candidate' || candidate.input.mode !== 'none'
 }

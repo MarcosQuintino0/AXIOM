@@ -308,6 +308,14 @@ test('rounds each billed job by the declared rule and multiplier only', () => {
     billing: { roundingMinutes: 1, multiplier: 2 },
   }
   assert.equal(billedMinutesOf(record), 4)
+  assert.equal(
+    billedMinutesOf({
+      ...record,
+      steps: { ...steps, executionMs: 4200 },
+      billing: { roundingMinutes: 0.01, multiplier: 1 },
+    }),
+    0.07,
+  )
   assert.equal(billedMinutesOf({ ...record, billedMinutes: 0 }), 0)
   assert.equal(billedMinutesOf({ ...record, billing: null }), null)
   assert.equal(billedMinutesOf({ ...record, steps: { ...steps, setupMs: null } }), null)
@@ -323,4 +331,9 @@ test('escapes cohort identities in the page', async (t) => {
   assert.ok(!page.includes('<img'))
   assert.doesNotMatch(page, /<script|https?:|src=['"]/u)
   assert.match(page, /&lt;img src=x&gt;/u)
+})
+
+test('does not hide a small increase behind display precision', async (t) => {
+  const report = await run(t, measured(1.00001))
+  assert.equal(costCriterion(report).verdict, 'not-met')
 })

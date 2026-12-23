@@ -118,16 +118,16 @@ Abra `mapa-api.html` no navegador. A página funciona sem internet e sem
 JavaScript. O seletor de tema alterna entre claro e escuro. Os símbolos e
 rótulos permitem interpretar os estados mesmo sem distinguir as cores.
 
-| Para descobrir | Onde olhar |
-| --- | --- |
-| O que a suíte comprovou? | Em **Visão geral**, compare os requisitos comprovados com os declarados. A situação da entrega continua separada. |
-| Onde falta testar? | Em **Tipos de teste por módulo**, siga a linha do grupo até suas operações. Cada célula conta uma combinação de operação e tipo de teste. |
-| Qual comparação falhou? | Em **Revisões**, confira o requisito, a fonte da regra e o próximo passo. A lista começa pelas falhas. |
-| Onde está a prova? | Na matriz, abra a célula da operação. Siga a regra, o caso, o requisito e a tentativa. |
+| Para descobrir           | Onde olhar                                                                                                                                |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| O que a suíte comprovou? | Em **Visão geral**, compare os requisitos comprovados com os declarados. A situação da entrega continua separada.                         |
+| Onde falta testar?       | Em **Tipos de teste por módulo**, siga a linha do grupo até suas operações. Cada célula conta uma combinação de operação e tipo de teste. |
+| Qual comparação falhou?  | Em **Revisões**, confira o requisito, a fonte da regra e o próximo passo. A lista começa pelas falhas.                                    |
+| Onde está a prova?       | Na matriz, abra a célula da operação. Siga a regra, o caso, o requisito e a tentativa.                                                    |
 
 Por exemplo, uma suíte pode comprovar os dois requisitos declarados para
-cadastrar um item e ainda ter uma lacuna de persistência. Se o plano exige
-uma consulta após a gravação, confira se o teste já consulta o mesmo item e se
+cadastrar um item e ainda ter uma lacuna de persistência. Para contar como persistência, a comparação deve ocorrer na etapa de releitura
+(`readback`) e indicar `persistence`. Se o plano exige uma consulta após a gravação, confira se o teste já consulta o mesmo item e se
 essa verificação está ligada ao requisito correto. Só uma nova geração com as
 evidências necessárias pode mostrar a lacuna resolvida.
 
@@ -291,16 +291,16 @@ Um caso de acesso precisa de uma ligação para cada parte, em `proves`:
 A seção **Campos e decisões de acesso** mostra o caminho do item até o requisito,
 a comparação e cada tentativa.
 
-| Situação | Significado |
-| --- | --- |
-| `proven` | Ligação atual e prova confirmada em todas as tentativas |
-| `partial` | Falta ligar alguma parte do caso de acesso |
-| `failed`, `doubtful`, `unproven` | O requisito ligado falhou, está em dúvida ou não tem prova |
-| `unlinked` | Item só declarado no plano |
-| `stale` | A restrição ou a decisão mudou depois da ligação |
-| `mismatch` | Requisito inexistente, de outra operação ou no passo errado |
-| `ambiguous` | O mesmo requisito foi ligado a mais de um item |
-| `undecided`, `conflict` | O próprio plano está sem resposta ou em conflito |
+| Situação                         | Significado                                                 |
+| -------------------------------- | ----------------------------------------------------------- |
+| `proven`                         | Ligação atual e prova confirmada em todas as tentativas     |
+| `partial`                        | Falta ligar alguma parte do caso de acesso                  |
+| `failed`, `doubtful`, `unproven` | O requisito ligado falhou, está em dúvida ou não tem prova  |
+| `unlinked`                       | Item só declarado no plano                                  |
+| `stale`                          | A restrição ou a decisão mudou depois da ligação            |
+| `mismatch`                       | Requisito inexistente, de outra operação ou no passo errado |
+| `ambiguous`                      | O mesmo requisito foi ligado a mais de um item              |
+| `undecided`, `conflict`          | O próprio plano está sem resposta ou em conflito            |
 
 Um plano não informado aparece como "não informado", nunca como zero. Conflito na
 matriz de acesso ou bloqueio no orçamento de candidatos deixa o mapa em

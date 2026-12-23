@@ -1,7 +1,7 @@
 import type { ApiOperation, InventoryItem } from '../../../product-map/inventory/types.js'
 import type { RouteHint } from './types.js'
 
-export type Operation = InventoryItem & ApiOperation
+type Operation = InventoryItem & ApiOperation
 
 export interface PlacedOperation {
   key: string

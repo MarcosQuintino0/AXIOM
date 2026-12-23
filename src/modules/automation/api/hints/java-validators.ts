@@ -55,8 +55,7 @@ function modelHints(
   sourceId: string,
   model: JavaClass,
   source: JavaSource,
-  signatures: Signature[],
-  duplicated: boolean,
+  { signatures, duplicated }: { signatures: Signature[]; duplicated: boolean },
 ) {
   return model.fields.flatMap((field) => {
     const constraints = javaConstraints(field, source.imports).map((constraint) => ({
@@ -85,7 +84,7 @@ export function javaValidators(
   return [
     ...handlers.flatMap((handler) => parameterHints(sourceId, handler, source.imports)),
     ...source.classes.flatMap((model) =>
-      modelHints(sourceId, model, source, signatures, repeated.has(model.name)),
+      modelHints(sourceId, model, source, { signatures, duplicated: repeated.has(model.name) }),
     ),
   ]
 }

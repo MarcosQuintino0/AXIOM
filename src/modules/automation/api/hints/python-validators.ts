@@ -111,8 +111,7 @@ function modelHints(
   sourceId: string,
   model: Model,
   names: ReadonlySet<string>,
-  signatures: Signature[],
-  duplicated: boolean,
+  { signatures, duplicated }: { signatures: Signature[]; duplicated: boolean },
 ): ValidatorHint[] {
   const doubts = modelDoubts(model)
   return modelFields(model).flatMap((field) => {
@@ -138,7 +137,10 @@ export function pythonValidators(
   return [
     ...handlers.flatMap((handler) => parameterHints(sourceId, handler, names)),
     ...[...models.values()].flatMap((model) =>
-      modelHints(sourceId, model, names, signatures, repeated.has(model.declared.name)),
+      modelHints(sourceId, model, names, {
+        signatures,
+        duplicated: repeated.has(model.declared.name),
+      }),
     ),
   ]
 }

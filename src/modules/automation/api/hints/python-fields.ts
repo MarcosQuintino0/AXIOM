@@ -3,7 +3,7 @@ import { type Call, parseCall } from './python-model.js'
 import { publishText } from './safe-value.js'
 import type { Constraint, HintValue, Omission } from './types.js'
 
-export type Kind = 'string' | 'items' | 'primitive' | 'unknown'
+type Kind = 'string' | 'items' | 'primitive' | 'unknown'
 
 export interface Declared {
   name: string
@@ -89,7 +89,7 @@ export function annotationOf(tokens: Token[], depth = 0): Annotated {
 }
 
 /** Classify the single declared type, which decides what a length limit counts. */
-export function kindOf(core: string[]): Kind {
+function kindOf(core: string[]): Kind {
   const [head = '', ...rest] = core
   if (rest.length) return 'unknown'
   if (head === 'str' || head === 'EmailStr') return 'string'

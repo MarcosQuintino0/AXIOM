@@ -11,7 +11,7 @@ import type { RouteHint, SourceHints, ValidatorHint } from './types.js'
 export type { RouteHint, ValidatorHint } from './types.js'
 
 export const maxRoutes = 500
-export const maxValidators = 1000
+const maxValidators = 1000
 const maxSourceBytes = 1024 * 1024
 
 const limitations = [

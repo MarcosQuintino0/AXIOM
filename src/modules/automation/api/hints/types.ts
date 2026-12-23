@@ -1,4 +1,4 @@
-export type Framework = 'spring' | 'fastapi'
+type Framework = 'spring' | 'fastapi'
 
 export interface RouteHint {
   sourceId: string

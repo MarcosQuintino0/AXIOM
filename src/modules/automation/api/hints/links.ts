@@ -6,7 +6,7 @@ export interface Signature {
   use: ModelUse
 }
 
-export interface ModelUse {
+interface ModelUse {
   location: Location
   routes: RouteHint[]
   ambiguity: string[]

@@ -23,7 +23,16 @@ function candidate(target: Target, built: Draft): Candidate {
   return {
     id: [...parts, built.technique, built.variant].join('.'),
     definition: digest(
-      JSON.stringify([target.operation, target.location, target.field, built.technique, basis]),
+      JSON.stringify([
+        target.operation,
+        target.endpoint,
+        target.location,
+        target.field,
+        built.technique,
+        built.variant,
+        built.input,
+        basis,
+      ]),
     ),
     ...target,
     ...rest,

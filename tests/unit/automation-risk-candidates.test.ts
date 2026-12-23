@@ -213,3 +213,18 @@ test('rejects plans that break the format', () => {
   assert.throws(() => run([], { id: 'a.b' }), /letters, digits/u)
   assert.throws(() => run([], { endpoint: 'post /a' }), /METHOD/u)
 })
+
+test('invalidates links when the planned literal or the endpoint changes', () => {
+  const definition = (minimum: number, endpoint: string) =>
+    find(run([field({ constraints: { minimum, multipleOf: 2 } })], { endpoint }), 'multipleOf.off')
+      ?.definition
+  const old = definition(0, 'POST /items')
+  assert.ok(old)
+  assert.notEqual(old, definition(10, 'POST /items'))
+  assert.notEqual(old, definition(0, 'POST /other'))
+})
+test('does not mistake a large odd integer for an even boundary', () => {
+  const report = run([field({ constraints: { maximum: 1_000_000_001, multipleOf: 2 } })])
+  assert.equal(literal(report, 'maximum.below'), 1_000_000_000)
+  assert.equal(find(report, 'maximum.at'), undefined)
+})
