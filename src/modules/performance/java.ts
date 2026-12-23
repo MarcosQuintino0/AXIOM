@@ -30,19 +30,30 @@ function blank(source: string): string {
   )
 }
 
+interface Block {
+  depth: number
+  opened: boolean
+}
+
+/** Follow the braces of one line: true when the block ends in it, false when there is no body. */
+function scan(text: string, block: Block): boolean | undefined {
+  for (const char of text) {
+    if (char === '{') {
+      block.depth++
+      block.opened = true
+    } else if (char === '}') block.depth--
+    else if (char === ';' && !block.opened) return false
+    if (block.opened && block.depth === 0) return true
+  }
+  return undefined
+}
+
 /** Last line of the block that opens at or after `start`; -1 when the header has no body. */
 function blockEnd(code: readonly string[], start: number): number {
-  let depth = 0
-  let opened = false
+  const block: Block = { depth: 0, opened: false }
   for (let index = start; index < code.length; index++) {
-    for (const char of code[index] ?? '') {
-      if (char === '{') {
-        depth++
-        opened = true
-      } else if (char === '}') depth--
-      else if (char === ';' && !opened) return -1
-      if (opened && depth === 0) return index
-    }
+    const ended = scan(code[index] ?? '', block)
+    if (ended !== undefined) return ended ? index : -1
   }
   return -1
 }

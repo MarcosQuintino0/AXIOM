@@ -50,8 +50,9 @@ function optionalTexts<Name extends string>(
   fields: Fields,
   names: readonly Name[],
 ): Partial<Record<Name, string>> {
-  const found = names.filter((name) => fields.has(name)).map((name) => [name, fields.text(name)])
-  return Object.fromEntries(found) as Partial<Record<Name, string>>
+  const found: Partial<Record<Name, string>> = {}
+  for (const name of names) if (fields.has(name)) found[name] = fields.text(name)
+  return found
 }
 
 function solution(fields: Fields): Achado['solucao'] {

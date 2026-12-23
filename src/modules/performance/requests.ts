@@ -10,7 +10,7 @@ export interface ProbeRequest {
   cabecalhos?: Record<string, string>
 }
 
-export interface ProbeLogin {
+interface ProbeLogin {
   caminho: string
   corpo: unknown
   campo_token: string

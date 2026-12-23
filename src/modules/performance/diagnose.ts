@@ -11,7 +11,7 @@ import { loginUsers, send } from './equivalence.js'
 import type { ProbeFile, ProbeRequest } from './requests.js'
 import { round2 } from './statistics.js'
 
-export const DEFAULT_REPETITIONS = 10
+const DEFAULT_REPETITIONS = 10
 const EXPLAINED = 3
 
 export interface RequestDiagnosis {

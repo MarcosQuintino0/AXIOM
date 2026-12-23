@@ -7,7 +7,7 @@ import { type Route, springRoutes } from './routes.js'
 import { type Signal, signalMethod, signalsOf } from './signals.js'
 import { inMainSources, listFiles } from './tree.js'
 
-export interface Endpoint {
+interface Endpoint {
   metodo: string
   caminho: string
   origem: ('codigo' | 'openapi')[]

@@ -1,7 +1,7 @@
 import type { Comparacao } from '../../../contracts/performance.js'
 import { esc, ms, notMeasured } from './format.js'
 import type { KeptApi } from './kept.js'
-import type { ReportFinding, ReportModel } from './model.js'
+import type { ReportFinding, ReportModel, Status } from './model.js'
 import { across, measurePair } from './numbers.js'
 import { anchor, apiTotal, block, grid, inWords, nameOf, ranked } from './panel-parts.js'
 import { fasterAtP95, provenText, speedText, wholeVerdict } from './words.js'
@@ -63,14 +63,15 @@ function verdictText(finding: ReportFinding, before: number, after: number): str
     const text = provenText(comparacao, 'a')
     return atP95(finding) ? time(text, '') : `<span>${esc(text)}</span>`
   }
-  const texts = {
+  const texts: Record<Status, string> = {
+    comprovado: 'Ganho comprovado',
     promissor: 'Promissor, ainda não comprovado',
     inconclusivo: 'Inconclusivo, não permite concluir',
     descartado: 'Mudança descartada',
     hipotese: 'Hipótese, sem medição',
   }
   const slower = after > before ? ` (${speedText(before, after, 'a')})` : ''
-  return quiet(`${texts[situacao as keyof typeof texts]}${slower}`)
+  return quiet(`${texts[situacao]}${slower}`)
 }
 
 function findingRow(finding: ReportFinding): string[] {

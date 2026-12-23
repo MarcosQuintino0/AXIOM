@@ -22,7 +22,8 @@ function figures(finding: ReportFinding): string {
       const label = tela.local ? name : `${name}, no ambiente ${tela.ambiente}`
       const wait = `${ms(tela.mediana_ms)} de espera (mediana de ${count(tela.visitas.length, 'visita', 'visitas')})`
       const image = `<img src="${esc(rede.dados)}" alt="Aba Network. ${esc(`${label}: ${wait}`)}">`
-      const hint = '<span class="estreito suave pequeno">Role a imagem para o lado.</span>'
+      const hint =
+        '<span class="estreito suave pequeno">A imagem abre à direita, onde está o tempo; role à esquerda para ver o resto.</span>'
       return `<figure><figcaption><strong>${esc(label)}</strong> <span class="suave">${esc(wait)}</span>${hint}</figcaption>${scroll(`Print: ${label}`, image)}</figure>`
     })
     .join('')

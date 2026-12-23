@@ -7,7 +7,8 @@ import type { Problems } from './shape.js'
 /** The parsed file, or a problem and `undefined`. */
 export async function readJson(file: string, where: string, problems: Problems): Promise<unknown> {
   try {
-    return JSON.parse(await readFile(file, 'utf8')) as unknown
+    const value: unknown = JSON.parse(await readFile(file, 'utf8'))
+    return value
   } catch (error) {
     const reason = error instanceof SyntaxError ? 'não é um JSON válido' : 'não pôde ser lido'
     problems.add(where, reason)

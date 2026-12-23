@@ -6,7 +6,7 @@ import { dockerAvailable, imagePresent } from '../../tools/security/docker.js'
 import { isLoopback, type LoadedPerformanceMission, PerformanceMissionError } from './mission.js'
 
 export const K6_IMAGE = process.env.QA_PERF_K6_IMAGE ?? 'grafana/k6:latest'
-export const READ_ONLY = 'Sem banco local identificável, só a leitura de código é possível.'
+const READ_ONLY = 'Sem banco local identificável, só a leitura de código é possível.'
 
 /** Environment a version starts with. */
 export function versionEnv(loaded: LoadedPerformanceMission, name: string): NodeJS.ProcessEnv {

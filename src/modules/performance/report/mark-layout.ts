@@ -7,7 +7,7 @@ export interface Box {
   altura: number
 }
 
-export interface Point {
+interface Point {
   x: number
   y: number
 }
@@ -60,7 +60,7 @@ function isWritten(gray: Gray, column: number, rows: [number, number]): boolean 
 }
 
 /** True when the box is inside the image and holds nothing but background and grid lines. */
-export function isFree(gray: Gray, box: Box, reach: number): boolean {
+function isFree(gray: Gray, box: Box, reach: number): boolean {
   const left = Math.floor(box.x)
   const top = Math.floor(box.y)
   const right = Math.ceil(box.x + box.largura)

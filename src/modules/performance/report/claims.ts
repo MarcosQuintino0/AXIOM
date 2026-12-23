@@ -179,8 +179,7 @@ function generalTexts(findings: AchadosFile): [string, string][] {
 }
 
 function report(
-  where: string,
-  text: string,
+  [where, text]: [string, string],
   measured: Measured,
   problems: Problems,
   targets = false,
@@ -208,9 +207,9 @@ export function checkClaims(
     if (comparison) collect(comparison, measured)
     collectScreens(screens.get(achado.id) ?? {}, measured)
     for (const [field, text] of findingTexts(achado))
-      report(`${achado.id}.${field}`, text, measured, problems)
+      report([`${achado.id}.${field}`, text], measured, problems)
     for (const text of achado.criterios_de_aceite)
-      report(`${achado.id}.criterios_de_aceite`, text, measured, problems, true)
+      report([`${achado.id}.criterios_de_aceite`, text], measured, problems, true)
   }
-  for (const [where, text] of generalTexts(findings)) report(where, text, everything, problems)
+  for (const general of generalTexts(findings)) report(general, everything, problems)
 }

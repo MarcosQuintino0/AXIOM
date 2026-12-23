@@ -1,4 +1,5 @@
 import type { Equivalencia } from '../../contracts/performance.js'
+import { isRecord } from '../../contracts/record.js'
 import { type HttpResult, request } from '../../tools/performance/http.js'
 import {
   callHeaders,
@@ -10,11 +11,16 @@ import {
 
 const MAX_DIFFERENCES = 20
 
-export type Difference = Equivalencia['diferencas'][number]
+type Difference = Equivalencia['diferencas'][number]
+
+function member(value: unknown, key: string): unknown {
+  if (Array.isArray(value)) return value[Number(key)]
+  return isRecord(value) ? value[key] : undefined
+}
 
 function tokenAt(body: string, path: string): string {
   let value: unknown = JSON.parse(body)
-  for (const key of path.split('.')) value = (value as Record<string, unknown> | undefined)?.[key]
+  for (const key of path.split('.')) value = member(value, key)
   if (typeof value !== 'string' || !value) throw new Error('Login sem o campo de token: ' + path)
   return value
 }
@@ -147,14 +153,15 @@ function walk(before: unknown, after: unknown, path: string, state: Walk): void 
 
 function parsed(response: HttpResult): unknown {
   try {
-    return JSON.parse(response.body) as unknown
+    const body: unknown = JSON.parse(response.body)
+    return body
   } catch {
     return response.body
   }
 }
 
 /** Status and body differences of one request. */
-export function responseDifferences(
+function responseDifferences(
   original: HttpResult,
   changed: HttpResult,
   ignored: readonly string[],

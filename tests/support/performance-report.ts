@@ -121,7 +121,7 @@ export function diffOf(changed: readonly string[], removed: readonly string[] = 
   ].join('\n')
 }
 
-export const fictitiousDiff = [
+const fictitiousDiff = [
   '--- a/PurchaseOrder.java',
   '+++ b/PurchaseOrder.java',
   '@@ -40,3 +40,4 @@',
@@ -401,7 +401,7 @@ export function stressComparisons(folder: string): void {
 }
 
 /** Smallest valid PNG: one pixel. */
-export const onePixel = Buffer.from(
+const onePixel = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
   'base64',
 )

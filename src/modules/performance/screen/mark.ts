@@ -30,7 +30,8 @@ function readRows(panel: Page, requestId: string): Promise<Row[]> {
       range.selectNodeContents(node)
       const { left, top, right, bottom } = range.getBoundingClientRect()
       // The list lives in a shadow root, so the hit test must be asked there.
-      const root = cell.getRootNode() as ShadowRoot
+      const host = cell.getRootNode()
+      const root = host instanceof ShadowRoot ? host : document
       const middle = (top + bottom) / 2
       const uncovered =
         cell.contains(root.elementFromPoint(left + 1, middle)) &&

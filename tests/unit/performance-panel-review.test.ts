@@ -211,3 +211,18 @@ test('explains the measures first and names each state the same way', async (t) 
     /Sem "nome" em PERF-001, PERF-002, PERF-003, GET \/orders\/\{id\}/,
   )
 })
+
+test('compares the removed lines when two proven changes touch the same file', async (t) => {
+  const removing = (...lines: string[]) =>
+    ['--- a/Servico.java', '+++ b/Servico.java', '@@ -1 +0,0 @@', ...lines, ''].join('\n')
+  const changes = {
+    orders: { diff: removing('-primeira linha') },
+    products: { diff: removing('-segunda linha') },
+  }
+  const both = { diff: removing('-primeira linha', '-segunda linha') }
+  await joint(t, { ...changes, whole: both }).model()
+  await assert.rejects(
+    joint(t, { ...changes, whole: { diff: removing('-primeira linha') } }).model(),
+    /Servico\.java.*unidas à mão na mesma linha, tire "conjunto"/,
+  )
+})

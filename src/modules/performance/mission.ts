@@ -68,13 +68,13 @@ function canonical(path: string): string {
 }
 
 /** True when `child` is `parent` or lives below it. */
-export function inside(parent: string, child: string): boolean {
+function inside(parent: string, child: string): boolean {
   const path = relative(canonical(parent), canonical(child))
   return path === '' || (!path.startsWith('..') && !isAbsolute(path))
 }
 
 /** True when the folder belongs to a Git repository that has any remote. */
-export function hasGitRemote(folder: string): boolean {
+function hasGitRemote(folder: string): boolean {
   if (!existsSync(folder)) return false
   try {
     const remotes = execFileSync('git', ['-C', folder, 'remote'], {
@@ -145,7 +145,7 @@ function addressProblems(api: PerformanceMission['api']): string[] {
 }
 
 /** Folder name safe on every platform, derived from the product name. */
-export function slug(text: string): string {
+function slug(text: string): string {
   const name = text
     .toLowerCase()
     .normalize('NFD')

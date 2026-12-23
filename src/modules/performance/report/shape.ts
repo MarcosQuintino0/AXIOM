@@ -17,6 +17,9 @@ export class ReportError extends Error {
   }
 }
 
+const isTextEntry = (entry: [string, unknown]): entry is [string, string] =>
+  typeof entry[1] === 'string'
+
 /** Reads typed fields of one untrusted object, registering a problem for each wrong field. */
 export class Fields {
   private readonly data: Record<string, unknown>
@@ -59,16 +62,19 @@ export class Fields {
     return false
   }
 
-  choice<Option extends string>(name: string, options: readonly Option[]): Option {
+  choice<Option extends string>(name: string, options: readonly [Option, ...Option[]]): Option {
     const found = options.find((option) => option === this.data[name])
     if (found !== undefined) return found
     this.problems.add(this.where, `"${name}" precisa ser um de: ${options.join(', ')}`)
-    return options[0] as Option
+    return options[0]
   }
 
   list(name: string): unknown[] {
     const value = this.data[name]
-    if (Array.isArray(value)) return value as unknown[]
+    if (Array.isArray(value)) {
+      const items: unknown[] = value
+      return items
+    }
     this.problems.add(this.where, `"${name}" precisa ser uma lista`)
     return []
   }
@@ -83,8 +89,8 @@ export class Fields {
 
   texts(name: string): Record<string, string> {
     const value = this.data[name]
-    if (isRecord(value) && Object.values(value).every((item) => typeof item === 'string'))
-      return value as Record<string, string>
+    const entries = isRecord(value) ? Object.entries(value) : undefined
+    if (entries?.every(isTextEntry)) return Object.fromEntries(entries)
     this.problems.add(this.where, `"${name}" precisa ser um objeto de textos`)
     return {}
   }

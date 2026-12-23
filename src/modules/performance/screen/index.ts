@@ -94,11 +94,16 @@ async function assertSameBackend(input: CaptureInput, taken: Capture): Promise<v
   }
 }
 
+interface Target {
+  input: CaptureInput
+  versao: string | undefined
+  /** Log file of the version the CLI starts for the capture. */
+  log: string
+}
+
 async function capture(
   loaded: LoadedPerformanceMission,
-  input: CaptureInput,
-  versao: string | undefined,
-  log: string,
+  { input, versao, log }: Target,
   deps: ScreenDeps,
 ): Promise<Capture> {
   if (!input.environment.local || !versao) return deps.capture(input)
@@ -145,7 +150,7 @@ export async function runScreen(
   mkdirSync(parent, { recursive: true })
   const inicio = now()
   const log = join(parent, request.id + '.servidor.log')
-  const taken = await capture(loaded, input, request.versao, log, deps)
+  const taken = await capture(loaded, { input, versao: request.versao, log }, deps)
   const tela = record(request, input, taken, inicio)
   mkdirSync(pasta)
   writeFileSync(join(pasta, 'tela.png'), taken.tela)

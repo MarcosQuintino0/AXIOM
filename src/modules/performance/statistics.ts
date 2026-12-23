@@ -1,15 +1,15 @@
 import type { Medida, Par, Rodada } from '../../contracts/performance.js'
 
 /** Below this number of responses the p99 rests on too few calls. */
-export const MIN_RESPONSES_P99 = 1000
+const MIN_RESPONSES_P99 = 1000
 
 /** Middle value, or the mean of the two middle ones. */
 export function median(values: readonly number[]): number {
   if (!values.length) throw new Error('Mediana de lista vazia')
   const sorted = [...values].sort((a, b) => a - b)
   const middle = Math.floor(sorted.length / 2)
-  const upper = sorted[middle] as number
-  return sorted.length % 2 ? upper : ((sorted[middle - 1] as number) + upper) / 2
+  const upper = sorted[middle] ?? Number.NaN
+  return sorted.length % 2 ? upper : ((sorted[middle - 1] ?? upper) + upper) / 2
 }
 
 /** Positive means the altered version took less time. */
@@ -19,7 +19,7 @@ export function gainPercent(before: number, after: number): number {
 }
 
 /** Time of a round in the chosen measure. */
-export const valueOf = (round: Rodada, medida: Medida): number =>
+const valueOf = (round: Rodada, medida: Medida): number =>
   medida === 'p99' ? round.p99_ms : round.p95_ms
 
 /** p99 only when every round has enough responses, otherwise p95. */

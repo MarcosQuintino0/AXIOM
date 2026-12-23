@@ -23,7 +23,7 @@ export function checkId(id: string): string {
 }
 
 /** Return the data to the starting state, when the mission says how. */
-export function restoreData(loaded: LoadedPerformanceMission): void {
+function restoreData(loaded: LoadedPerformanceMission): void {
   const [program, ...args] = loaded.mission.restaurar ?? []
   if (!program) return
   const result = spawnSync(program, args, {

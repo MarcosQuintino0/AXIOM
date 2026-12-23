@@ -11,6 +11,7 @@ import {
   type ScreenImage,
   type Screens,
   type ScreenSlot,
+  screenSlots,
 } from './screens.js'
 
 const AMBER = '#ffb020'
@@ -101,7 +102,7 @@ export async function markScreens(
   launch: () => Promise<Browser> = () => launchBrowser(),
 ): Promise<string[]> {
   const pending: Pending[] = model.achados.flatMap(({ telas, achado, situacao }) =>
-    (Object.keys(telas) as ScreenSlot[])
+    screenSlots
       .filter((slot) => telas[slot]?.tela.marca)
       .map((slot) => ({ screens: telas, slot, id: achado.id, situacao })),
   )

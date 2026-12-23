@@ -91,7 +91,7 @@ function readableTexts(frame: Frame, hidden: ElementHandle<Node>[]): Promise<str
     const shown = nodes.filter((node) => {
       let above: Node | null = node
       while (above && !elements.includes(above))
-        above = above.parentNode ?? (above as ShadowRoot).host ?? null
+        above = above.parentNode ?? (above instanceof ShadowRoot ? above.host : null)
       return !above && node.checkVisibility()
     })
     return shown.map((node) =>

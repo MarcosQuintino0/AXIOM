@@ -46,12 +46,18 @@ export async function readRecord(
   }
 }
 
+interface Compared {
+  /** Values kept in the comparison. */
+  found: object
+  /** Values of the file they came from, named by `source`. */
+  original: Record<string, unknown>
+  source: string
+}
+
 function sameFields(
   context: IntegrityContext,
   where: string,
-  found: object,
-  original: Record<string, unknown>,
-  source: string,
+  { found, original, source }: Compared,
 ): void {
   for (const [name, value] of Object.entries(found))
     if (original[name] !== value)
@@ -77,7 +83,7 @@ async function checkSummary(
     return
   }
   const found = Object.fromEntries(metrics.map((name) => [name, round[name]]))
-  sameFields(context, where, found, measured, file)
+  sameFields(context, where, { found, original: measured, source: file })
 }
 
 /** A round of a comparison must be the one recorded on disk, with the numbers k6 wrote. */
@@ -89,7 +95,7 @@ export async function checkRound(
   const file = `rodadas/${round.id}/rodada.json`
   const saved = await readRecord(context, file)
   if (!saved) context.problems.add(where, `"${file}" não existe ou não pôde ser lido`)
-  else sameFields(context, where, round, saved, file)
+  else sameFields(context, where, { found: round, original: saved, source: file })
   const log = `rodadas/${round.id}/k6.log`
   if (round.log !== log) context.problems.add(where, `"log" deveria ser ${log}`)
   await checkSummary(context, where, round)
@@ -107,27 +113,42 @@ async function savedPairRounds(folder: string, id: string): Promise<string[]> {
   return found
 }
 
-async function checkPairs(context: IntegrityContext, comparison: Comparacao): Promise<void> {
+/** Check one pair and return the IDs its rounds must have. */
+async function checkPair(
+  context: IntegrityContext,
+  comparison: Comparacao,
+  index: number,
+): Promise<string[]> {
   const where = `comparacoes/${comparison.id}.json`
-  const listed = new Set<string>()
-  for (const [index, pair] of comparison.pares.entries()) {
-    const order = index % 2 ? 'alterada-original' : 'original-alterada'
-    if (pair.ordem !== order)
-      context.problems.add(where, `"pares[${index}].ordem" deveria ser ${order}`)
-    for (const arm of ['original', 'alterada'] as const) {
-      const round = pair[arm]
-      const at = `${where} par ${index + 1} (${arm})`
-      const id = `${comparison.id}-p${index + 1}-${arm}`
-      listed.add(id)
-      if (round.id !== id) context.problems.add(at, `"id" deveria ser ${id}`)
-      if (round.versao !== comparison[arm])
-        context.problems.add(at, `"versao" deveria ser ${comparison[arm]}`)
-      await checkRound(context, at, round)
-    }
+  const pair = comparison.pares[index]
+  if (!pair) return []
+  const order = index % 2 ? 'alterada-original' : 'original-alterada'
+  if (pair.ordem !== order)
+    context.problems.add(where, `"pares[${index}].ordem" deveria ser ${order}`)
+  const listed: string[] = []
+  for (const arm of ['original', 'alterada'] as const) {
+    const round = pair[arm]
+    const at = `${where} par ${index + 1} (${arm})`
+    const id = `${comparison.id}-p${index + 1}-${arm}`
+    listed.push(id)
+    if (round.id !== id) context.problems.add(at, `"id" deveria ser ${id}`)
+    if (round.versao !== comparison[arm])
+      context.problems.add(at, `"versao" deveria ser ${comparison[arm]}`)
+    await checkRound(context, at, round)
   }
+  return listed
+}
+
+async function checkPairs(context: IntegrityContext, comparison: Comparacao): Promise<void> {
+  const listed = new Set<string>()
+  for (const index of comparison.pares.keys())
+    for (const id of await checkPair(context, comparison, index)) listed.add(id)
   for (const id of await savedPairRounds(context.folder, comparison.id))
     if (!listed.has(id))
-      context.problems.add(where, `"pares" deixou de fora a rodada gravada ${id}`)
+      context.problems.add(
+        `comparacoes/${comparison.id}.json`,
+        `"pares" deixou de fora a rodada gravada ${id}`,
+      )
 }
 
 async function stabilityRounds(folder: string, id: string) {
@@ -160,7 +181,11 @@ async function checkStability(context: IntegrityContext, comparison: Comparacao)
     return
   }
   const measured = stabilityOf(first, second, chooseMeasure([...first, ...second]))
-  sameFields(context, `${where} estabilidade`, stored, { ...measured }, 'rodadas de estabilidade')
+  sameFields(context, `${where} estabilidade`, {
+    found: stored,
+    original: { ...measured },
+    source: 'rodadas de estabilidade',
+  })
 }
 
 interface SqlTime {
@@ -223,6 +248,7 @@ function checkResults(context: IntegrityContext, comparison: Comparacao, reached
   if (comparison.medida_principal !== measure)
     context.problems.add(where, `"medida_principal" deveria ser ${measure}`)
   const expected = summarizePairs(pares, measure)
+  // type rationale: summarizePairs returns exactly the numeric fields of a stored summary.
   for (const [name, value] of Object.entries(expected) as [keyof typeof resumo, number][])
     if (Math.abs(resumo[name] - value) > 0.005)
       context.problems.add(where, `"resumo.${name}" é ${resumo[name]}, mas as rodadas dão ${value}`)

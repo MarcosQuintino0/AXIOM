@@ -18,8 +18,8 @@ export interface ScreenScript {
   esconder: string[]
 }
 
-export const DEFAULT_VISITS = 5
-export const MAX_VISITS = 10
+const DEFAULT_VISITS = 5
+const MAX_VISITS = 10
 
 type Data = Record<string, unknown>
 
@@ -89,6 +89,7 @@ export function parseScreenScript(value: unknown): ScreenScript {
     ...optionalProblems(value),
   ]
   if (problems.length) throw new Error('Roteiro de tela inválido:\n- ' + problems.join('\n- '))
+  // type rationale: the checks above refused every unknown, missing or wrongly typed field.
   const data = value as unknown as ScreenScript
   return {
     ...data,
@@ -111,7 +112,7 @@ export function expandScript(
     if (!('preencher' in step)) return step
     for (const [, name = ''] of step.valor.matchAll(/\$\{(\w+)\}/g))
       if (env[name]) secrets.push(env[name])
-    return { preencher: step.preencher, valor: expandVariables(step.valor, env) as string }
+    return { preencher: step.preencher, valor: String(expandVariables(step.valor, env)) }
   })
   return { steps, secrets }
 }

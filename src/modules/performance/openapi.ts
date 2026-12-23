@@ -1,3 +1,5 @@
+import { isRecord } from '../../contracts/record.js'
+
 export interface ApiOperation {
   metodo: string
   caminho: string
@@ -6,11 +8,11 @@ export interface ApiOperation {
 const METHODS = new Set(['get', 'post', 'put', 'patch', 'delete'])
 
 function fromJson(text: string): ApiOperation[] {
-  const data = JSON.parse(text) as { paths?: unknown }
-  const paths = data.paths
-  if (typeof paths !== 'object' || paths === null) return []
+  const data: unknown = JSON.parse(text)
+  const paths = isRecord(data) ? data.paths : undefined
+  if (!isRecord(paths)) return []
   return Object.entries(paths).flatMap(([caminho, item]) =>
-    Object.keys(typeof item === 'object' && item ? (item as object) : {})
+    Object.keys(isRecord(item) ? item : {})
       .filter((method) => METHODS.has(method))
       .map((method) => ({ metodo: method.toUpperCase(), caminho })),
   )

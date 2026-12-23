@@ -1,4 +1,4 @@
-import type { Comparacao, Impacto, Medida } from '../../../contracts/performance.js'
+import type { Comparacao, Impacto } from '../../../contracts/performance.js'
 import { MIN_GAIN_PERCENT, requiredGain } from '../verdict.js'
 import { count, ms, notMeasured, percent } from './format.js'
 import type { ReportFinding, ReportModel, Status } from './model.js'
@@ -83,12 +83,6 @@ export const nextActions: Record<Status, string> = {
   inconclusivo: 'Repetir a medição',
   descartado: 'Não aplicar',
   hipotese: 'Medir antes de recomendar',
-}
-
-/** Plain meaning of a percentile. */
-export function percentileMeaning(measure: Medida, value: number): string {
-  const share = measure === 'p99' ? '99' : '95'
-  return `${share} de cada 100 chamadas terminaram em até ${ms(value)}`
 }
 
 /** One sentence with the measured result of a finding, or why there is none. */

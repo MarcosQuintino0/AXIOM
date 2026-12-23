@@ -105,11 +105,58 @@ test('the HTML ticket fits a phone screen without sideways scrolling', async (t)
     const limit = document.documentElement.clientWidth
     return {
       overflow: document.documentElement.scrollWidth - limit,
+      // What is inside a table rolls in the table's own box.
       elements: [...document.querySelectorAll('body *')]
+        .filter((item) => !item.parentElement?.closest('table'))
         .filter((item) => item.getBoundingClientRect().right > limit + 0.5)
         .slice(0, 8)
         .map((item) => `${item.tagName}.${item.className} ${item.textContent.slice(0, 40)}`),
     }
   })
   assert.equal(wide.overflow, 0, wide.elements.join('\n'))
+  const words = await page.evaluate(() => {
+    const found = { Pendente: [] as number[], depois: [] as number[] }
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.parentElement?.closest('th,td')) continue
+      for (const word of ['Pendente', 'depois'] as const) {
+        const start = node.textContent?.toLowerCase().indexOf(word.toLowerCase()) ?? -1
+        if (start < 0) continue
+        const range = document.createRange()
+        range.setStart(node, start)
+        range.setEnd(node, start + word.length)
+        found[word].push(range.getClientRects().length)
+      }
+    }
+    return found
+  })
+  for (const lines of Object.values(words)) {
+    assert.ok(lines.length > 0)
+    assert.deepEqual(
+      lines.filter((total) => total !== 1),
+      [],
+    )
+  }
+})
+
+test('opens each print on a phone at the side where the time is', async (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'qa-perf-prints-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const { loaded, findings } = fictitiousMission(root)
+  writeFileSync(findings, JSON.stringify(withScreens(fictitiousFindings())))
+  recordScreens(loaded.dir)
+  const panel = renderPanel(await loadModel(loaded, findings))
+  const browser = await launchBrowser()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 390, height: 800 } })
+  await page.setContent(
+    panel.replace('<main>', '<main><style>#vista-prints{display:block}</style>'),
+  )
+  const image = page.locator('#vista-prints figure img').first()
+  const box = page.locator('#vista-prints figure .rolagem').first()
+  const [picture, frame] = [await image.boundingBox(), await box.boundingBox()]
+  assert.ok(picture && frame)
+  assert.ok(picture.x < frame.x, 'the image is wider than its box')
+  assert.ok(Math.abs(picture.x + picture.width - (frame.x + frame.width)) <= 1)
+  assert.match(await page.locator('#vista-prints figcaption').first().innerText(), /à esquerda/)
 })

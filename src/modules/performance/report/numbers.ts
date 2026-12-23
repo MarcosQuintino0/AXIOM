@@ -1,4 +1,4 @@
-import type { Comparacao, Consulta, Medida, Rodada } from '../../../contracts/performance.js'
+import type { Comparacao, Consulta, Medida } from '../../../contracts/performance.js'
 
 /** Median of a non-empty list. */
 export function median(values: readonly number[]): number {
@@ -28,11 +28,6 @@ export function across(comparison: Comparacao, key: RoundKey): Pairwise {
   }
 }
 
-/** Value of the chosen percentile in one round. */
-export function measureOf(round: Rodada, measure: Medida): number {
-  return measure === 'p99' ? round.p99_ms : round.p95_ms
-}
-
 /** Primary measure comes from the CLI summary; the other one is the median across pairs. */
 export function measurePair(comparison: Comparacao, measure: Medida): Pairwise {
   if (measure !== comparison.medida_principal) return across(comparison, `${measure}_ms`)
@@ -40,7 +35,7 @@ export function measurePair(comparison: Comparacao, measure: Medida): Pairwise {
 }
 
 /** Database calls made by one request. */
-export function queryCount(queries: readonly Consulta[]): number {
+function queryCount(queries: readonly Consulta[]): number {
   return queries.reduce((total, query) => total + query.chamadas_por_requisicao, 0)
 }
 
@@ -68,16 +63,4 @@ export function databaseMs(queries: readonly Consulta[]): number {
     (total, query) => total + query.chamadas_por_requisicao * query.tempo_medio_ms,
     0,
   )
-}
-
-/** Pair whose gain is the middle one: the honest example to show. */
-export function typicalPair(comparison: Comparacao): number {
-  const gains = comparison.pares.map((pair) =>
-    gainPercent(
-      measureOf(pair.original, comparison.medida_principal),
-      measureOf(pair.alterada, comparison.medida_principal),
-    ),
-  )
-  const sorted = gains.map((gain, index) => ({ gain, index })).sort((a, b) => a.gain - b.gain)
-  return sorted[Math.floor((sorted.length - 1) / 2)]?.index ?? 0
 }

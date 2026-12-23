@@ -15,8 +15,6 @@ import type { Block } from './ticket-blocks.js'
 import { renderHtml } from './ticket-html.js'
 import { renderMarkdown } from './ticket-markdown.js'
 
-export { ReportError } from './shape.js'
-
 export interface ReportFiles {
   resultado: string
   resumo: string

@@ -4,11 +4,12 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 
 import type { Rodada } from '../../contracts/performance.js'
+import { isRecord } from '../../contracts/record.js'
 import { dockerArgs } from '../security/docker.js'
 import { maskedLog } from './server.js'
 
 /** k6 exits with this code when a threshold fails; the measurement itself is still valid. */
-export const THRESHOLD_EXIT = 99
+const THRESHOLD_EXIT = 99
 
 export type K6Metrics = Omit<Rodada, 'id' | 'versao' | 'inicio' | 'log' | 'resumo'>
 
@@ -56,7 +57,7 @@ const required = [
 
 /** Validate the summary written by the k6 project. A missing metric is an error, never zero. */
 export function parseSummary(value: unknown): K6Metrics {
-  const data = (typeof value === 'object' && value ? value : {}) as Record<string, unknown>
+  const data = isRecord(value) ? value : {}
   if (data.formato !== 'k6-resumo-v1' || data.cenario !== 'medicao')
     throw new Error('Resumo do k6 não está no formato k6-resumo-v1 do cenário de medição')
   const valid = (item: unknown) => typeof item === 'number' && Number.isFinite(item) && item >= 0
@@ -66,6 +67,7 @@ export function parseSummary(value: unknown): K6Metrics {
   if (missing.length) throw new Error('Métricas ausentes no resumo do k6: ' + missing.join(', '))
   if (data.respostas === 0) throw new Error('O k6 não recebeu nenhuma resposta na medição')
   const entries = [...required, 'conferencias_percentual'].map((name) => [name, data[name]])
+  // type rationale: every metric of the type was validated as a number above.
   return Object.fromEntries(entries) as K6Metrics
 }
 

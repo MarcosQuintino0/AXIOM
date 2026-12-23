@@ -14,6 +14,9 @@ const PASTA_K6 =
   'Informe a pasta onde o código k6 deve ficar (pasta_k6). Não há pasta padrão em projetos reais.'
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 
+const isVariable = (entry: [string, unknown]): entry is [string, string] =>
+  ENV_NAME.test(entry[0]) && typeof entry[1] === 'string'
+
 /** Collects every problem so the user fixes the mission in one pass. */
 class Reader {
   readonly problems: string[] = []
@@ -47,8 +50,7 @@ class Reader {
   map(value: unknown, path: string): Record<string, string> | undefined {
     if (value === undefined) return undefined
     const entries = isData(value) ? Object.entries(value) : undefined
-    if (entries?.every(([key, item]) => ENV_NAME.test(key) && typeof item === 'string'))
-      return Object.fromEntries(entries) as Record<string, string>
+    if (entries?.every(isVariable)) return Object.fromEntries(entries)
     this.problems.push(`${path} precisa ser um objeto de variáveis com valores de texto`)
     return undefined
   }

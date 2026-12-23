@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process'
 
+import { isRecord } from '../../contracts/record.js'
+
 export interface DatabaseTarget {
   conteiner: string
   base: string
@@ -42,18 +44,17 @@ export function dockerIsLocal(): boolean {
   }
 }
 
+const record = (value: unknown) => (isRecord(value) ? value : {})
+
 /** Read the published ports from `docker inspect` data. */
 export function parseContainerState(json: string): ContainerState {
   const data: unknown = JSON.parse(json)
-  const item = (Array.isArray(data) ? data[0] : data) as
-    { State?: { Running?: unknown }; NetworkSettings?: { Ports?: unknown } } | undefined
-  const published = (item?.NetworkSettings?.Ports ?? {}) as Record<
-    string,
-    { HostPort?: string }[] | null
-  >
+  const item = record(Array.isArray(data) ? data[0] : data)
+  const published = record(record(item.NetworkSettings).Ports)['5432/tcp']
+  const bindings: unknown[] = Array.isArray(published) ? published : []
   return {
-    running: item?.State?.Running === true,
-    ports: (published['5432/tcp'] ?? []).map((binding) => Number(binding.HostPort)).filter(Boolean),
+    running: record(item.State).Running === true,
+    ports: bindings.map((binding) => Number(record(binding).HostPort)).filter(Boolean),
   }
 }
 
@@ -67,13 +68,14 @@ export function inspectContainer(name: string): ContainerState | undefined {
 }
 
 /** Run SQL with psql inside the container. The script goes through stdin, never a shell. */
-export function psql(target: DatabaseTarget, script: string): string {
+function psql(target: DatabaseTarget, script: string): string {
   const args = ['exec', '-i', target.conteiner, 'psql', '-X', '-q', '-A', '-t']
   args.push('-v', 'ON_ERROR_STOP=1', '-U', target.usuario, '-d', target.base, '-f', '-')
   try {
     return docker(args, script)
   } catch (error) {
-    const detail = (error as { stderr?: string }).stderr?.trim().slice(0, 500)
+    const stderr = record(error).stderr
+    const detail = typeof stderr === 'string' ? stderr.trim().slice(0, 500) : undefined
     throw new Error('psql falhou: ' + (detail ?? 'sem detalhe'), { cause: error })
   }
 }
@@ -101,6 +103,7 @@ const OWN_QUERY = /pg_stat_statements/i
 export function applicationStatements(json: string): StatementRow[] {
   const data: unknown = JSON.parse(json.trim() || '[]')
   if (!Array.isArray(data)) return []
+  // type rationale: the query of readStatements builds each row with exactly these four columns.
   return (data as StatementRow[]).filter(
     (row) => !OWN_QUERY.test(row.query) && !NOT_COUNTED.test(row.query),
   )

@@ -36,7 +36,7 @@ const BINARIES = /\.(jar|war|ear)$/i
 const isSourceFile = (path: string) => EXTENSIONS.has(extname(path)) || NAMES.has(basename(path))
 
 /** Source and configuration files of a version folder, without outputs, logs or data. */
-export function sourceFiles(folder: string, excluded: readonly string[] = []): string[] {
+function sourceFiles(folder: string, excluded: readonly string[] = []): string[] {
   const skipped = excluded
     .map((path) => relative(folder, path).replaceAll('\\', '/'))
     .filter((path) => path && !path.startsWith('..') && !isAbsolute(path))

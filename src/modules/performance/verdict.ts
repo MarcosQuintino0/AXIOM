@@ -10,15 +10,15 @@ import {
 
 export const MIN_GAIN_PERCENT = 10
 /** Below this the tail alone could move by luck, so the typical time must improve too. */
-export const CLEAR_GAIN_PERCENT = 20
-export const MIN_GAIN_MS = 50
+const CLEAR_GAIN_PERCENT = 20
+const MIN_GAIN_MS = 50
 /** Database time saved in each call: at least half of it, and enough to stand out from noise. */
-export const MIN_DATABASE_CUT_PERCENT = 50
-export const MIN_DATABASE_CUT_MS = 5
-export const MIN_PAIRS = 5
-export const MIN_CHECKS_PERCENT = 99
+const MIN_DATABASE_CUT_PERCENT = 50
+const MIN_DATABASE_CUT_MS = 5
+const MIN_PAIRS = 5
+const MIN_CHECKS_PERCENT = 99
 /** Noise of the original against itself raises the required gain by this factor. */
-export const NOISE_FACTOR = 2
+const NOISE_FACTOR = 2
 
 export interface QueryCounts {
   /** Total queries per request, one entry for each distinct request diagnosed. */
@@ -51,7 +51,7 @@ export const requiredGain = (stability: Comparacao['estabilidade']): number =>
 const format = (value: number) => value.toFixed(1).replace('.', ',')
 
 /** Growth with the data is gone when the original varies between requests and the change does not. */
-export function growthEliminated(counts: QueryCounts): boolean {
+function growthEliminated(counts: QueryCounts): boolean {
   const spread = (values: readonly number[]) => Math.max(...values) - Math.min(...values)
   return counts.original.length > 1 && spread(counts.original) >= 2 && spread(counts.alterada) <= 1
 }

@@ -55,7 +55,8 @@ export async function launchDebuggable(
       const label = channel.startsWith('msedge') ? 'Microsoft Edge' : 'Google Chrome'
       return { browser, name: `${label} ${browser.version()} (headless)`, origin }
     } catch (error) {
-      failure = String((error as Error).message).split('\n')[0] ?? ''
+      const message = error instanceof Error ? error.message : String(error)
+      failure = message.split('\n')[0] ?? ''
     }
   }
   throw new Error(

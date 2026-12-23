@@ -119,6 +119,9 @@ const adapt = `
 @media screen and (max-width:971px){
 .estreito{display:block}
 figure img{width:900px;max-width:none}
+/* The box starts at the right, where the time and its circle are. */
+figure .rolagem{direction:rtl}
+figure img{direction:ltr}
 }
 @media screen and (max-width:640px){
 table.larga.cartoes{min-width:0;display:block}
