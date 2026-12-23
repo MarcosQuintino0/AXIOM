@@ -1,7 +1,8 @@
 import { arrayOf, isRecord, requireThat as check } from '../../../../core/shared/assertions.js'
 import type { Batch } from '../../diagnostics/types.js'
-import { isDiagnosticBatch } from '../../diagnostics/validation.js'
+import { isAttempt, isDiagnosticBatch, isTerminal } from '../../diagnostics/validation.js'
 import { strictJson } from '../../json.js'
+import { exactNumbers } from '../../oracle/values.js'
 import {
   captureLabel,
   type CaptureReport,
@@ -155,7 +156,7 @@ export function readPacket(attempt: NativeAttempt) {
   const [text, second] = attempt.packets
   if (!text || second !== undefined || Buffer.byteLength(text) > maxPacketBytes) return undefined
   try {
-    const value = strictJson(text)
+    const value = strictJson(text, exactNumbers)
     return packet(value) &&
       matchesNativeResult(value, attempt) &&
       consistentBindings(value.readings)
@@ -195,6 +196,24 @@ function nativeAttempt(value: unknown): value is NativeAttempt {
     value.packets.length <= 2 &&
     nativeStatus(value)
   )
+}
+
+/** Read one attempt from a saved conversion, with the same rules as the native packet. */
+export function captureDetails(value: unknown) {
+  check(
+    exact(value, 'attempt nativeId nativeProject nativeStatus terminal phases checkpoints') &&
+      captureLabel(value.nativeId) &&
+      projectName(value.nativeProject) &&
+      choice(value.nativeStatus, testStatuses) &&
+      arrayOf(value.phases, phase) &&
+      arrayOf(value.checkpoints, reading) &&
+      consistentBindings(value.checkpoints) &&
+      isAttempt(value.attempt) &&
+      isTerminal(value.terminal),
+    'Invalid normalized capture attempt',
+  )
+  const { attempt, terminal, nativeStatus, phases: ran, checkpoints } = value
+  return { attempt, terminal, nativeStatus, phases: ran, checkpoints }
 }
 
 function reportScope(scope: unknown): scope is CaptureReport['scope'] {

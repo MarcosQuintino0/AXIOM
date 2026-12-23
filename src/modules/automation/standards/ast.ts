@@ -1,9 +1,25 @@
 import ts from 'typescript'
 
-import type { Location, Source } from './model.js'
+import { finding, type Location, type Source } from './model.js'
 
-/** Parse only the bytes supplied by the inventory. The compiler host cannot read imports or libraries. */
-export function syntax({ file, text }: Source) {
+/** Runner bindings that verified local modules export, keyed by the import specifier in the spec. */
+export type Fixtures = ReadonlyMap<string, ReadonlyMap<string, 'test' | 'expect'>>
+
+/** A source parsed in isolation, with its own binder. */
+export interface ParsedSource {
+  source: ts.SourceFile
+  diagnostics: readonly ts.Diagnostic[]
+  checker: ts.TypeChecker
+}
+
+/** Case data modules that a spec may import, keyed by the specifier written in the spec. */
+export type DataModules = (specifier: string) => ParsedSource | undefined
+
+/**
+ * Parse only the bytes supplied by the inventory. The compiler host cannot read imports or libraries.
+ * The returned `fixtures` and `data` stay empty unless a project-aware parser resolves them.
+ */
+export function syntax({ file, text }: Source): Syntax {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
   const program = ts.createProgram({
     rootNames: [file],
@@ -22,10 +38,30 @@ export function syntax({ file, text }: Source) {
     },
   })
   const diagnostics = program.getSyntacticDiagnostics(source)
-  return { source, diagnostics, checker: program.getTypeChecker() }
+  const fixtures: Fixtures = new Map()
+  const checker = program.getTypeChecker()
+  return { source, diagnostics, checker, fixtures, data: undefined }
 }
 
-export type Syntax = ReturnType<typeof syntax>
+export interface Syntax extends ParsedSource {
+  fixtures: Fixtures
+  data: DataModules | undefined
+}
+
+/** Share parse failures between the standards report and the case inventory. */
+export function syntaxProblem(parsed: Syntax) {
+  const [invalid] = parsed.diagnostics
+  if (!invalid) return undefined
+  return finding(
+    {
+      rule: 'QA-25',
+      code: 'invalid-spec-syntax',
+      severity: 'blocker',
+      message: 'Unable to parse spec (TS' + invalid.code + ')',
+    },
+    at(parsed.source, invalid.start ?? 0),
+  )
+}
 
 /** Attach one-based source coordinates. */
 export function at(source: ts.SourceFile, offset: number): Location {

@@ -12,7 +12,7 @@ import {
 } from '../../src/modules/automation/project/evidence-files.js'
 import type { ApiScript } from '../../src/modules/automation/project/input.js'
 import { renderApi } from '../../src/modules/automation/project/render.js'
-import { scaffold } from '../../src/modules/automation/project/scaffold.js'
+import { API_TEMPLATES, type ApiTemplate } from '../support/api-suites.js'
 import { loadGenerated } from '../support/load-generated.js'
 
 const resource = '/orders/12'
@@ -55,9 +55,12 @@ interface RunOptions {
   omitTotal?: boolean
 }
 
-function simulatedRun(runOptions: RunOptions = {}, expected: number | null = 9) {
-  const { spec, helper } = renderApi({ ...rule, expected }, script, true)
-  const files = scaffold('api', 'orders', 'store')
+function simulatedRun(
+  template: ApiTemplate,
+  runOptions: RunOptions = {},
+  expected: number | null = 9,
+) {
+  const { spec, helper } = template.render({ ...rule, expected }, script)
   const sequence: string[] = []
   const observations: unknown[] = []
   const beforeWrite: unknown[] = []
@@ -139,10 +142,9 @@ function simulatedRun(runOptions: RunOptions = {}, expected: number | null = 9) 
         toBe: (expected: unknown) => assert.equal(actual, expected, label),
       }),
     },
-    '../../src/clients/orders/apply-discount.ts': loadGenerated(helper),
-    '../../src/clients/response-field.ts': loadGenerated(files['src/clients/response-field.ts']),
-    '../../src/support/base-url.ts': { labBaseUrl: () => local },
-    '../../src/support/comparison-playwright.ts': {
+    ...template.modules(helper),
+    [template.support + 'base-url.ts']: { labBaseUrl: () => local },
+    [template.support + 'comparison-playwright.ts']: {
       playwrightComparison(check: { subject: unknown }) {
         assert.deepEqual(check.subject, subject)
         return {
@@ -161,56 +163,68 @@ function simulatedRun(runOptions: RunOptions = {}, expected: number | null = 9) 
   return { result: execute({ request }, {}), sequence, observations, beforeWrite }
 }
 
-const initialRead = ['prepare', 'Initial readback', 'open 1', 'get 1', 'close 1']
-const finalRead = ['Final readback', 'open 2', 'get 2', 'close 2']
+function reads({ steps }: ApiTemplate) {
+  const initialRead = ['prepare', steps.initial, 'open 1', 'get 1', 'close 1']
+  const finalRead = [steps.final, 'open 2', 'get 2', 'close 2']
+  return { initialRead, finalRead }
+}
 
 test('verifies the field before and after the write using separate disposable contexts', async () => {
-  const { result, sequence, observations, beforeWrite } = simulatedRun()
-  await result
-  assert.deepEqual(sequence, [...initialRead, 'record initial', 'write', ...finalRead])
-  assert.deepEqual(beforeWrite, [18])
-  assert.deepEqual(observations, [9])
+  for (const template of API_TEMPLATES) {
+    const { initialRead, finalRead } = reads(template)
+    const { result, sequence, observations, beforeWrite } = simulatedRun(template)
+    await result
+    assert.deepEqual(sequence, [...initialRead, 'record initial', 'write', ...finalRead])
+    assert.deepEqual(beforeWrite, [18])
+    assert.deepEqual(observations, [9])
+  }
 })
 
 test('a reviewed null readback requires a present field after the write', async () => {
-  const control = simulatedRun({ finalValue: null }, null)
-  await control.result
-  assert.deepEqual(control.beforeWrite, [18])
-  assert.deepEqual(control.observations, [null])
-  const missing = simulatedRun({ omitTotal: true }, null)
-  await assert.rejects(missing.result, /Central comparison/)
-  assert.deepEqual(missing.beforeWrite, [18])
-  assert.deepEqual(missing.observations, [undefined])
-  assert.deepEqual(missing.sequence, control.sequence)
+  for (const template of API_TEMPLATES) {
+    const control = simulatedRun(template, { finalValue: null }, null)
+    await control.result
+    assert.deepEqual(control.beforeWrite, [18])
+    assert.deepEqual(control.observations, [null])
+    const missing = simulatedRun(template, { omitTotal: true }, null)
+    await assert.rejects(missing.result, /Central comparison/)
+    assert.deepEqual(missing.beforeWrite, [18])
+    assert.deepEqual(missing.observations, [undefined])
+    assert.deepEqual(missing.sequence, control.sequence)
+  }
 })
 
 test('isolates the central mismatch from initial, write and final status failures', async () => {
-  const cases = [
-    { options: { initial: 9 }, error: /Initial readback field/, sequence: initialRead, values: [] },
-    {
-      options: { written: 302 },
-      error: /Write HTTP status/,
-      sequence: [...initialRead, 'record initial', 'write'],
-      values: [],
-    },
-    {
-      options: { finalStatus: 302 },
-      error: /Final readback HTTP status/,
-      sequence: [...initialRead, 'record initial', 'write', ...finalRead],
-      values: [],
-    },
-    {
-      options: { finalValue: 18 },
-      error: /Central comparison/,
-      sequence: [...initialRead, 'record initial', 'write', ...finalRead],
-      values: [18],
-    },
-  ]
-  for (const example of cases) {
-    const { result, sequence, observations } = simulatedRun(example.options)
-    await assert.rejects(result, example.error)
-    assert.deepEqual(sequence, example.sequence)
-    assert.deepEqual(observations, example.values)
+  for (const template of API_TEMPLATES) {
+    const { failures } = template
+    const { initialRead, finalRead } = reads(template)
+    const cases = [
+      { options: { initial: 9 }, error: failures.initial, sequence: initialRead, values: [] },
+      {
+        options: { written: 302 },
+        error: failures.write,
+        sequence: [...initialRead, 'record initial', 'write'],
+        values: [],
+      },
+      {
+        options: { finalStatus: 302 },
+        error: failures.final,
+        sequence: [...initialRead, 'record initial', 'write', ...finalRead],
+        values: [],
+      },
+      {
+        options: { finalValue: 18 },
+        error: /Central comparison/,
+        sequence: [...initialRead, 'record initial', 'write', ...finalRead],
+        values: [18],
+      },
+    ]
+    for (const example of cases) {
+      const { result, sequence, observations } = simulatedRun(template, example.options)
+      await assert.rejects(result, example.error)
+      assert.deepEqual(sequence, example.sequence)
+      assert.deepEqual(observations, example.values)
+    }
   }
 })
 
@@ -218,11 +232,15 @@ test('keeps reviewed operands in the spec and supports a write with no earlier s
   const last = script.setup.at(-1)
   assert.ok(last)
   const operation = { ...script, setup: [last] }
-  const { spec, helper } = renderApi(rule, operation, true)
-  assert.doesNotMatch(helper, /prepare|\b9\b|\b18\b|summary\.total/)
-  assert.doesNotMatch(spec, /prepare\(request\)/)
-  assert.match(spec, /toBe\(18\)/)
-  assert.match(spec, /const expected = 9/)
+  for (const template of API_TEMPLATES) {
+    const { spec, helper } = template.render(rule, operation)
+    assert.doesNotMatch(helper, /prepare|\b9\b|\b18\b|summary\.total/)
+    assert.doesNotMatch(spec, /prepare\(request\)/)
+    assert.doesNotMatch(helper + spec, /prepararDados/)
+    assert.match(spec, /toBe\(18\)/)
+    if (template.language === 'en') assert.match(spec, /const expected = 9/)
+    else assert.match(spec, /const esperado = 9/)
+  }
   assert.throws(() => renderApi(rule, operation, false), /comparison support/)
 })
 

@@ -7,9 +7,12 @@ import { planAutomation } from '../decision/index.js'
 import { readAutomationJson } from '../json.js'
 import { checkAcceptance, invalidAcceptance } from './acceptance.js'
 import { beforeClickSubject, checkControl, controlSubject, scenarioIdentity } from './control.js'
-import { parseScript, profileOf, slug } from './input.js'
+import { projectLayout, type SuiteLayout } from './helper-path.js'
+import { type ApiScript, parseScript, profileOf, slug } from './input.js'
+import { projectOptions } from './options.js'
 import { matchesReadback, supportsEntity, supportsReadback } from './readback.js'
 import { renderApi, renderWeb } from './render.js'
+import { renderPortugueseApi } from './render-portuguese.js'
 import { scaffold } from './scaffold.js'
 import { writeSpec } from './spec-files.js'
 import {
@@ -25,13 +28,18 @@ function createProject(
   workspace: string,
   inputProfile: string,
   inputName: string,
-  options: { withData: boolean; inputProduct: string; policy: ReturnType<typeof projectPolicy> },
+  options: {
+    withData: boolean
+    v3: boolean
+    inputProduct: string
+    policy: ReturnType<typeof projectPolicy>
+  },
 ) {
-  const { inputProduct, policy } = options
+  const { inputProduct, policy, withData, v3 } = options
   const profile = profileOf(inputProfile)
   const name = slug(inputName, 'project name')
   const product = slug(inputProduct, 'product')
-  const paths = scaffold(profile, name, product, options.withData)
+  const paths = scaffold(profile, name, product, v3 ? { withData, layout: 'v3' } : withData)
   const project = join(workspace, name)
   mkdirSync(project)
   for (const [path, contents] of Object.entries(paths)) {
@@ -45,6 +53,7 @@ function createProject(
     product,
     profile,
     ...policy,
+    ...(v3 && { layout: 'v3' }),
     files: Object.keys(paths).length + 1,
   }
 }
@@ -197,11 +206,10 @@ function generateSpec(root: string, workspace: string, input: Request) {
   if (input.preview) return preview(approval, script, suite, name)
   const control = controlFor(approval, script, suite, input)
   if (control.decision !== 'automate') return { project, id, ...control }
-  const capture = existsSync(join(project, 'src/support/comparison-writer.ts'))
   const source =
     profile === 'api' && script.layer === 'backend'
-      ? renderApi(approval, script, capture)
-      : webSource(approval, script, profile, capture)
+      ? apiSource(approval, script, project)
+      : webSource(approval, script, suite)
   const written = withProjectLock(project, () => {
     if (!correctionIsCurrent(project, approval, control)) return undefined
     return writeSpec(project, profile, { ...script, id }, source)
@@ -225,14 +233,21 @@ function generateSpec(root: string, workspace: string, input: Request) {
   }
 }
 
-function webSource(
-  approval: Approval,
-  script: Script,
-  profile: Project['profile'],
-  capture: boolean,
-) {
+function supportsCapture(project: string, { capture }: SuiteLayout) {
+  return existsSync(join(project, capture, 'comparison-writer.ts'))
+}
+
+function apiSource(approval: Approval, script: ApiScript, project: string) {
+  const layout = projectLayout(project, 'api')
+  return layout.portuguese
+    ? renderPortugueseApi(approval, script, layout)
+    : renderApi(approval, script, supportsCapture(project, layout))
+}
+
+function webSource(approval: Approval, script: Script, { profile, project }: Project) {
   check(profile !== 'api' && script.layer === 'frontend', 'Expected a browser profile and script')
-  return renderWeb(profile, approval, script, capture)
+  const layout = projectLayout(project, profile)
+  return renderWeb(profile, approval, script, supportsCapture(project, layout))
 }
 
 function checkArguments(args: string[]) {
@@ -246,13 +261,7 @@ function checkArguments(args: string[]) {
 
 /** Create isolated automation projects and generate cases only from freshly planned facts. */
 export function projectCommand(root: string, parameters: string[]) {
-  const withData = parameters.at(-1) === '--with-data'
-  if (withData)
-    check(
-      parameters[0] === 'create' && parameters[2] === 'api',
-      'Use --with-data for API projects only',
-    )
-  const args = withData ? parameters.slice(0, -1) : parameters
+  const { args, withData, v3 } = projectOptions(parameters)
   const [action, inputWorkspace, first, second, third, fourth] = args
   check(inputWorkspace, 'Expected project init|create|preview|generate WORKSPACE')
   if (action === 'init') {
@@ -265,6 +274,7 @@ export function projectCommand(root: string, parameters: string[]) {
   if (action === 'create')
     return createProject(workspace, first, second, {
       withData,
+      v3,
       inputProduct: third,
       policy: projectPolicy(root, third, fourth, args[6]),
     })

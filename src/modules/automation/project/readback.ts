@@ -1,6 +1,7 @@
 import { inputBytes, utf8 } from '../audit/files.js'
 import type { planAutomation } from '../decision/index.js'
 import { entityMarker, readbackMarker } from './evidence-files.js'
+import { projectLayout } from './helper-path.js'
 import type { ApiScript, WebScript } from './input.js'
 
 type Approval = Extract<ReturnType<typeof planAutomation>, { decision: 'automate' }>
@@ -25,8 +26,9 @@ export function matchesReadback(approval: Approval, script: ApiScript | WebScrip
 
 function supportsEvidence(project: string, markers: readonly string[]) {
   try {
+    const { capture } = projectLayout(project, 'api')
     return ['model', 'writer', 'playwright'].every((part) => {
-      const lines = utf8(inputBytes(project, 'src/support/comparison-' + part + '.ts')).split(
+      const lines = utf8(inputBytes(project, capture + '/comparison-' + part + '.ts')).split(
         /\r?\n/u,
         markers.length,
       )

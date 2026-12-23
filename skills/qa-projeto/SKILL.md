@@ -5,7 +5,7 @@ description: Cria um projeto de automação isolado para web com Playwright ou C
 
 # Criar projetos e specs preventivas
 
-Para descobrir e escrever cenários de API, encaminhe a [qa-automatizar-api](../qa-automatizar-api/SKILL.md). Se houver escritas, veja o [perfil com dados](../../docs/automacao-api.md) e prepare o adaptador local antes de exercitar a suíte.
+Para descobrir e escrever cenários de API, encaminhe a [qa-automatizar-api](../qa-automatizar-api/SKILL.md). Se houver escritas, veja o [perfil com dados](../../docs/automacao-api.md) e prepare o adaptador local antes de exercitar a suíte. Para a estrutura e os apoios de uma suíte de API, siga o [guia de autoria](../../docs/automacao-api-autoria.md).
 
 **Limites de QA.** Frontend e backend são somente leitura, inclusive por ferramentas e subagentes. Use só o espaço autorizado de QA. Cada operação de Git que publique ou registre alterações exige autorização explícita do usuário para o repositório e a branch. Autorizar commit não autoriza push.
 
@@ -13,7 +13,7 @@ Para descobrir e escrever cenários de API, encaminhe a [qa-automatizar-api](../
    à automação. Use um workspace separado dos repositórios frontend e backend.
 2. Leia o [guia de automação](../../docs/automacao-projeto.md). Inicialize um
    workspace novo pelo comando `qa automation project init` e crie um projeto
-   independente por camada com `qa automation project create`. Se houver uma entrega correta identificada, passe o manifesto JSON original ao criar a suíte, antes de medir qualquer valor. Confira a organização e o ambiente da prévia. Só o token de uma suíte antiga não permite conferir esses campos contra a entrega.
+   independente por camada com `qa automation project create`. Em suíte de API nova, ofereça `--layout v3`, que separa a captura em `tools/infra/`. Não migre uma suíte existente sem pedido. Se houver uma entrega correta identificada, passe o manifesto JSON original ao criar a suíte, antes de medir qualquer valor. Confira a organização e o ambiente da prévia. Só o token de uma suíte antiga não permite conferir esses campos contra a entrega.
 3. Reúna os fatos de uma regra por caso. Registre critério, revisão, efeito,
    fonte independente vigente, valor esperado e responsável pela aprovação.
    Use uma suíte `reviewed` para os casos gerados pela IA. Se a IA precisou
@@ -57,6 +57,8 @@ Para descobrir e escrever cenários de API, encaminhe a [qa-automatizar-api](../
    pendentes. Compare com o [plano original](../../docs/automacao.md#conferir-o-plano-anterior-à-geração) usando `--plan`.
    Exija `coveragePlan.matched: true`, revisão, `pinned-control` e `passed: true` no gate para
    promover o teste. Depois do gate, consulte o [parecer em observação](../../docs/automacao.md#parecer-de-promoção-em-observação), que não substitui o gate. Não declare cobertura só com o êxito do executor ou da auditoria.
+
+**Conteúdo da suíte.** Entregue README, contrato de API, `REGRAS.md` e `COBERTURA.md` conforme o [guia de manutenção](../../docs/automacao-manutencao-suite.md). Deixe fora dela dados de ensaio, notas de revisão, guias de agentes e pareceres. Os arquivos da [conferência dos esperados](../../docs/automacao-esperados.md) ficam na área de QA, sob guarda de quem opera.
 
 **Fronteiras do projeto.** Leia o manifesto da entrega. Para gerar uma spec preventiva, confira o critério aprovado e sua fonte. Grave somente no workspace criado por `qa automation project init`. A suíte guarda o perfil do executor, o `tools/` oficial e as specs. O perfil da entrega continua descrito no manifesto. Cite a regra por ID e revisão sem copiar trechos do acervo, catálogos ou sessões para a suíte. A [consulta por critério](../../docs/mapa-cobertura.md#consultar-um-critério) é opcional e só leitura. Exige adesão explícita do operador, fonte e escopo autorizados e a mesma entrega. Nunca a use em avaliação cega. Uma resposta `unavailable` ou a falta de acesso deixa a regra como desconhecida e pede a fonte ao responsável. Atualizações de `tools/` vão para a [qa-atualizar](../qa-atualizar/SKILL.md) e o README para a [qa-documentar](../qa-documentar/SKILL.md).
 

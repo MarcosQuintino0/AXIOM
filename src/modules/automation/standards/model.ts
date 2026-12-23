@@ -29,6 +29,8 @@ export interface Source extends Location {
 
 export interface TestCase {
   location: Location
+  /** Spec that registers the case, when `location` points to a case data item. */
+  spec?: string
   title: string
   id: string
   suite: string[]

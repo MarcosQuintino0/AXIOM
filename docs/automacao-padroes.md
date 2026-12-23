@@ -82,6 +82,72 @@ da inspeção da equipe.
 A automação confere a estrutura do título. O revisor compara a frase com a
 asserção da spec e com a regra para conferir se o título diz a verdade.
 
+## Suítes de API
+
+Idioma, pastas, apoios, documentos da suíte e o que fica para revisão humana
+estão no [guia de autoria de API](automacao-api-autoria.md). A checagem não
+julga nomes, clareza do título nem utilidade dos comentários.
+
+## Casos parametrizados
+
+Use um teste por intenção. Cada variação vira um caso com ID e resultado
+próprios. Um laço dentro de um único teste para na primeira falha e esconde as
+demais variações.
+
+```ts
+// tests/precos/dados/arredondamento.dados.ts
+export const arredondamentos = [
+  { titulo: 'Total de 10,005 sobe para 10,01 [P-04-MEIO]', valor: '10.005' },
+] as const
+
+// tests/precos/arredondar.spec.ts
+import { arredondamentos } from './dados/arredondamento.dados.ts'
+
+for (const cenario of arredondamentos) {
+  test(cenario.titulo, async ({ request }) => {})
+}
+```
+
+A checagem lê a lista sem executar nem importar o módulo. Ela aceita:
+
+- import nomeado relativo, com ou sem alias, de
+  `<pasta de specs>/<domínio>/dados/<nome>.dados.ts`, ou `const` literal na
+  própria spec;
+- `as const`, `satisfies` e anotação de tipo;
+- `for (const item of lista)` no arquivo ou em `describe`, só com registros de
+  casos no corpo;
+- título em `item.titulo`, em `const { titulo } of lista` ou em template com
+  propriedades literais do item, como `${item.nome} [${item.id}]`.
+
+Lista calculada, `let`, mutação, alias, spread, `forEach`, `filter`, condição,
+import default ou reexport não são expandidos. Os casos não entram no
+inventário e o achado explica como corrigir. A análise não enxerga mutação
+feita por um terceiro módulo que também importe a lista. Os itens precisam ser
+objetos. O `file` do caso é a spec, e `data` aponta o item.
+
+## Isolamento
+
+Cada teste deve criar o que usa. Estado que passa de um teste a outro faz o
+resultado depender da ordem. Os achados abaixo pedem revisão e nunca bloqueiam.
+
+| Código | Gravidade | O que indica |
+| --- | --- | --- |
+| `unproven-case-list` | revisão | A lista não pode ser provada pela leitura. |
+| `unsupported-case-loop` | revisão | Forma do laço não reconhecida. |
+| `case-data-property` | revisão | Item sem a propriedade literal do título, ou com spread. |
+| `invalid-case-data-syntax` | bloqueio | Erro de sintaxe no arquivo de dados. |
+| `empty-case-list` | bloqueio | A lista vazia não registra casos. |
+| `grouped-variations` | revisão | Um teste percorre variações, requisita e compara cada uma. |
+| `shared-state` | revisão | Valor escrito por um teste ou `beforeAll` é lido em outro. |
+| `serial-suite` | revisão | Modo serial. Registre o motivo da sequência. |
+
+`dynamic-title` continua valendo para os demais títulos não literais. As
+regras de isolamento são heurísticas. `grouped-variations` ignora `test.step`,
+laços com `break` ou `return`, listas lidas de respostas e laços que só
+confirmam sucesso (2xx), portanto variações válidas com 2xx passam sem aviso.
+Funções auxiliares não são seguidas. `shared-state` olha apenas a própria spec
+e pode apontar um `beforeAll` de leitura, que vale registrar.
+
 ## Diagnósticos
 
 | Regra | Condição verificada |
@@ -90,10 +156,10 @@ asserção da spec e com a regra para conferir se o título diz a verdade.
 | QA-02 | Informações de escopo, limite e referência da regra no comentário inicial. Casos reconhecidos devem estar em uma suíte nomeada. Cabeçalhos em prosa e nomes dinâmicos pedem revisão. |
 | QA-04 | Título literal com descrição e sufixo `[ID]`. IDs ignoram maiúsculas e minúsculas e são únicos no inventário. Títulos repetidos são verificados na mesma suíte e no mesmo arquivo. |
 | QA-10 | Igualdades diretas de um identificador com ele mesmo ou do mesmo valor literal. Promessas descartadas em expressões diretas de matchers assíncronos conhecidos do Playwright, incluindo `expect.poll`. |
-| QA-13 | Bloqueia foco como `test.only` e `it.only`, inventário vazio e specs sem declarações ou chamadas de registro, inclusive grupos vazios. Chamadas personalizadas e importações por efeito colateral exigem conferir a descoberta no executor. |
+| QA-13 | Bloqueia foco como `test.only` e `it.only`, inventário vazio e specs sem declarações ou chamadas de registro, inclusive grupos vazios. Chamadas personalizadas e importações por efeito colateral exigem conferir a descoberta no executor. Os mesmos controles valem para o `test` de fixture local reconhecida. |
 | QA-14 | Chamadas de exclusão como `test.fixme` e `it.skip` pedem conciliação com o escopo obrigatório e as exceções vigentes. |
 | QA-15 | Aviso para espera fixa em `page.waitForTimeout` da fixture Playwright e `cy.wait` com número literal. Esperas Cypress por alias continuam válidas. |
-| QA-19 | Links e arquivos de spec que ficaram ilegíveis tornam o inventário incompleto. |
+| QA-19 | Links e arquivos de spec que ficaram ilegíveis tornam o inventário incompleto. Documentos de trabalho de agentes na raiz ou em `docs/`, como `docs/revisoes/analise-a-v1.md`, são apontados como `agent-working-document`. Bloqueiam suíte gerada com `src/suporte` e pedem revisão nas demais. O nome segue `<tipo>-<letra de a a d>-v<número>.md`. O controle também aponta arquivos de instruções para agentes na raiz e as pastas `.claude`, `.cursor`, `prompts`, `pareceres` e `ensaios` (as três últimas também em `docs/`). `docs/` com links ou pastas fundas demais pede conferência manual. |
 | QA-21 e QA-22 | Ausência ou ilegibilidade de `README.md` pede revisão. Scripts npm documentados em exemplos de comando precisam existir em `package.json`. |
 | QA-25 | Uma spec com erro sintático fica bloqueada. Tipos e configuração do executor dependem da validação do próprio projeto. |
 
@@ -105,10 +171,12 @@ sublinhado, dois-pontos e hífen. Exemplos de título vazio ou com placeholder
 exato incluem `" "` e `"TODO [FRETE-01]"`.
 
 A análise reconhece imports diretos de `@playwright/test` e `playwright/test`,
-inclusive aliases, e os nomes globais convencionais do Cypress. Fixtures
-importadas de módulos locais, wrappers, expressões calculadas e expansão de
-cenários parametrizados exigem conciliação com o inventário do executor.
-A checagem de esperas e asserções cobre as formas documentadas dentro das
+inclusive aliases, e os nomes globais convencionais do Cypress. Também
+reconhece um `export const test = captura.extend<...>(...)` de um módulo local
+que a spec importa diretamente, por caminho relativo terminado em `.ts`, dentro
+da suíte. A leitura segue um nível e não executa o módulo. Outras fixtures
+locais, wrappers, expressões calculadas e cenários parametrizados fora das
+formas descritas abaixo exigem conciliação com o inventário do executor. A checagem de esperas e asserções cobre as formas documentadas dentro das
 specs inventariadas. A fila de comandos Cypress segue a semântica do
 executor.
 

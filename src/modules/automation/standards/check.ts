@@ -1,12 +1,15 @@
 import ts from 'typescript'
 
-import { at, calls, syntax } from './ast.js'
+import { calls, type Syntax, syntaxProblem } from './ast.js'
 import { checkBehavior } from './behavior.js'
 import { inspectSources } from './files.js'
+import { specParser } from './fixtures.js'
+import { checkIsolation } from './isolation.js'
 import type { Finding, Selection, Source, TestCase } from './model.js'
 import { finding } from './model.js'
 import { checkDeclaration, checkDuplicates, checkFileName, checkHeader } from './names.js'
 import { checkDocumentation } from './readme.js'
+import { checkResidue } from './residue.js'
 
 const PENDING_REVIEWS = [
   {
@@ -31,7 +34,7 @@ const PENDING_REVIEWS = [
   },
 ]
 
-function missingCases(input: Source, needsDiscovery: boolean) {
+function missingCases(file: Source['file'], needsDiscovery: boolean) {
   const problem = needsDiscovery
     ? {
         code: 'no-recognized-cases',
@@ -43,25 +46,15 @@ function missingCases(input: Source, needsDiscovery: boolean) {
         severity: 'blocker' as const,
         message: 'Spec has no executable test declaration or registration call',
       }
-  return finding({ rule: 'QA-13', ...problem }, { file: input.file })
+  return finding({ rule: 'QA-13', ...problem }, { file })
 }
 
-function checkSpec(input: Source, selection: Selection, notes: Finding[], cases: TestCase[]) {
-  checkFileName(input.file, selection, notes)
-  const parsed = syntax(input)
-  const [invalid] = parsed.diagnostics
+function checkSpec(parsed: Syntax, selection: Selection, notes: Finding[], cases: TestCase[]) {
+  const file = parsed.source.fileName
+  checkFileName(file, selection, notes)
+  const invalid = syntaxProblem(parsed)
   if (invalid) {
-    notes.push(
-      finding(
-        {
-          rule: 'QA-25',
-          code: 'invalid-spec-syntax',
-          severity: 'blocker',
-          message: 'Unable to parse spec (TS' + invalid.code + ')',
-        },
-        at(parsed.source, invalid.start ?? 0),
-      ),
-    )
+    notes.push(invalid)
     return { parsed: false, cases: 0 }
   }
   checkHeader(parsed.source, notes)
@@ -70,7 +63,7 @@ function checkSpec(input: Source, selection: Selection, notes: Finding[], cases:
     (node) => ts.isImportDeclaration(node) && !node.importClause,
   )
   for (const call of calls(parsed.source)) {
-    const { isCase, declared, registration } = checkDeclaration(
+    const { isCase, declared, expanded, registration } = checkDeclaration(
       call,
       parsed,
       selection.profile,
@@ -78,10 +71,11 @@ function checkSpec(input: Source, selection: Selection, notes: Finding[], cases:
     )
     if (isCase) count++
     if (!registration) needsDiscovery = true
-    if (declared) cases.push(declared)
+    cases.push(...(expanded ?? (declared ? [declared] : [])))
     checkBehavior(call, parsed, selection.profile, notes)
   }
-  if (!count) notes.push(missingCases(input, needsDiscovery))
+  checkIsolation(parsed, selection.profile, notes)
+  if (!count) notes.push(missingCases(file, needsDiscovery))
   return { parsed: true, cases: count }
 }
 
@@ -113,9 +107,11 @@ export function checkStandards(selection: Selection) {
       ),
     )
   }
-  const inspected = sources.map((source) => checkSpec(source, selection, findings, cases))
+  const parse = specParser(selection.project, selection.profile, selection.specRoot)
+  const inspected = sources.map((source) => checkSpec(parse(source), selection, findings, cases))
   checkDuplicates(cases, findings)
   checkDocumentation(selection.project, findings)
+  checkResidue(selection, findings)
   const blockers = findings.filter(({ severity }) => severity === 'blocker').length
   const status = blockers ? 'blocked' : 'review-pending'
   return {

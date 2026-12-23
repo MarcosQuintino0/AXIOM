@@ -204,6 +204,7 @@ Para adotar a captura em uma suíte de API existente, crie um projeto de
 referência em uma área de QA separada com o [mesmo perfil](automacao-projeto.md).
 Compare em conjunto `src/support/comparison-model.ts`,
 `src/support/comparison-playwright.ts` e `src/support/comparison-writer.ts`.
+No projeto de referência, os mesmos arquivos ficam em `src/suporte/`.
 Revise as diferenças antes de incorporar qualquer mudança, preserve ajustes
 locais e execute o lint, a verificação de tipos e um par de testes com a
 mesma spec. No controle, use o número previsto. Na outra execução, devolva

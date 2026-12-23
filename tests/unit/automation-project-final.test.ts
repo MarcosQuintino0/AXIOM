@@ -58,8 +58,8 @@ test('Playwright publishes only after native results and invalidates unrelated o
     `
     import assert from 'node:assert/strict'
     import { existsSync } from 'node:fs'
-    import { playwrightComparison } from './src/support/comparison-playwright.ts'
-    import ComparisonReporter from './src/support/comparison-reporter.ts'
+    import { playwrightComparison } from './src/suporte/comparison-playwright.ts'
+    import ComparisonReporter from './src/suporte/comparison-reporter.ts'
     const reporter = new ComparisonReporter()
     async function finish(caseId, observed, status, options = {}) {
       const attachments = []

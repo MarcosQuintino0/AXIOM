@@ -23,6 +23,7 @@ import { deliveryIdentity } from '../../src/modules/automation/delivery.js'
 import { evaluateTrace } from '../../src/modules/automation/diagnostics/evidence.js'
 import { requireDoctorInput } from '../../src/modules/automation/diagnostics/validation.js'
 import { projectCommand } from '../../src/modules/automation/project/index.js'
+import { asExistingEnglishSuite } from '../support/api-suites.js'
 
 type Layer = 'frontend' | 'backend'
 
@@ -130,7 +131,15 @@ test('scaffolds independent browser and API projects with explicit identities', 
     assert.match(contents(project, config), /QA_REHEARSAL/)
     assert.match(contents(project, config), /tools\/\.qa-toolkit\/test-results/)
     assert.match(contents(project, config), /labBaseUrl\(\)/)
-    assert.match(contents(project, 'src/support/base-url.ts'), /local HTTP\(S\) origin/)
+    if (profile === 'api') {
+      assert.match(contents(project, config), /'\.\/src\/suporte\/base-url\.ts'/)
+      assert.match(contents(project, 'src/suporte/base-url.ts'), /origem HTTP\(S\) local/)
+      assert.deepEqual(readdirSync(join(project, 'src')).sort(), ['clientes', 'suporte'])
+    } else {
+      assert.match(contents(project, config), /'\.\/src\/support\/base-url\.ts'/)
+      assert.match(contents(project, 'src/support/base-url.ts'), /local HTTP\(S\) origin/)
+      assert.deepEqual(readdirSync(join(project, 'src')).sort(), ['components', 'support'])
+    }
     assert.deepEqual(readdirSync(join(project, 'tests')), ['.gitkeep'])
   }
   assert.throws(() => run('create', workspace, 'api', 'web-playwright', 'loja'), /EEXIST/)
@@ -175,15 +184,17 @@ test('generates named web cases with actions and scoped text comparisons for bot
   }
 })
 
+const quoteRequests = [
+  { method: 'GET', path: '/cotacao?total=200', status: 200 },
+  { method: 'POST', path: '/cotacao', status: 201, data: { subtotal: 200 } },
+]
+
 test('generates API scenarios with exact typed fields and a separate HTTP prerequisite', (context) => {
   const { run, workspace, generate } = environment(context)
   run('init', workspace)
   run('create', workspace, 'api', 'api-playwright', 'loja')
-  const inputs = [
-    { method: 'GET', path: '/cotacao?total=200', status: 200 },
-    { method: 'POST', path: '/cotacao', status: 201, data: { subtotal: 200 } },
-  ]
-  for (const request of inputs) {
+  asExistingEnglishSuite(join(workspace, 'api-playwright'))
+  for (const request of quoteRequests) {
     const result = generate(
       'api-playwright',
       { ...facts('backend', 0), id: 'FRETE-' + request.method },
@@ -208,10 +219,42 @@ test('generates API scenarios with exact typed fields and a separate HTTP prereq
   }
 })
 
+test('generates Portuguese API scenarios with the same typed comparison in a new suite', (context) => {
+  const { run, workspace, generate } = environment(context)
+  run('init', workspace)
+  run('create', workspace, 'api', 'api-playwright', 'loja')
+  for (const request of quoteRequests) {
+    const result = generate(
+      'api-playwright',
+      { ...facts('backend', 0), id: 'FRETE-' + request.method },
+      { ...spec, behavior: request.method.toLowerCase(), request },
+    )
+    assert.ok('path' in result && result.path && 'helper' in result && result.helper)
+    const source = readFileSync(result.path, 'utf8')
+    assert.match(source, /^\/\/ Escopo: Cotação para carrinho/)
+    assert.match(source, /\/\/ Regra: C-01, revisão 7\n\/\/ Fonte: docs\/frete\.md#limite\n/)
+    assert.match(source, /expect\(resposta.status\(\)/)
+    assert.match(source, /const esperado = 0/)
+    assert.equal(importedHelper(result.path, 'enviarRequisicao'), result.helper)
+    assert.equal(
+      importedHelper(result.path, 'campoDaResposta'),
+      join(workspace, 'api-playwright', 'src', 'suporte', 'campo-da-resposta.ts'),
+    )
+    const client = readFileSync(result.helper, 'utf8')
+    assert.match(client, /maxRedirects: 0/)
+    assert.match(
+      source,
+      /const observado = campoDaResposta\(corpo, \["shipping","items","0","cost"\]\)[\s\S]*?comparacao.observe\(observado\)[\s\S]*?expect\(observado, comparacao.label\)\.toBe\(esperado\)/,
+    )
+    if (request.method === 'POST') assert.match(client, /content-type.*application\/json/)
+  }
+})
+
 test('a generated API case compares a present null and keeps an absent field undefined', (context) => {
   const { run, workspace, generate } = environment(context)
   run('init', workspace)
   run('create', workspace, 'api', 'api-playwright', 'loja')
+  asExistingEnglishSuite(join(workspace, 'api-playwright'))
   const testCase = generate('api-playwright', facts('backend', null), {
     ...spec,
     request: { method: 'GET', path: '/cotacao', status: 200 },
@@ -226,6 +269,33 @@ test('a generated API case compares a present null and keeps an absent field und
     const path = ['shipping', 'cost']
     strictEqual(responseField({ shipping: { cost: null } }, path), null)
     strictEqual(responseField({ shipping: {} }, path), undefined)
+  `
+  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', runner], {
+    cwd: join(workspace, 'api-playwright'),
+    encoding: 'utf8',
+  })
+  assert.equal(result.status, 0, result.stderr)
+})
+
+test('a Portuguese API case compares a present null and keeps an absent field undefined', (context) => {
+  const { run, workspace, generate } = environment(context)
+  run('init', workspace)
+  run('create', workspace, 'api', 'api-playwright', 'loja')
+  const testCase = generate('api-playwright', facts('backend', null), {
+    ...spec,
+    request: { method: 'GET', path: '/cotacao', status: 200 },
+  })
+  assert.ok('path' in testCase && testCase.path)
+  const source = readFileSync(testCase.path, 'utf8')
+  assert.match(source, /const esperado = null\b/u)
+  assert.match(source, /expect\(observado, comparacao.label\)\.toBe\(esperado\)/u)
+  const runner = `
+    import { strictEqual } from 'node:assert'
+    import { campoDaResposta } from './src/suporte/campo-da-resposta.ts'
+    const caminho = ['shipping', 'cost']
+    strictEqual(campoDaResposta({ shipping: { cost: null } }, caminho), null)
+    strictEqual(campoDaResposta({ shipping: {} }, caminho), undefined)
+    strictEqual(campoDaResposta({ shipping: {} }, ['shipping', 'toString']), undefined)
   `
   const result = spawnSync(process.execPath, ['--input-type=module', '--eval', runner], {
     cwd: join(workspace, 'api-playwright'),
@@ -268,6 +338,8 @@ test('prepares API state in order and compares the final GET effect in the spec'
   const { run, workspace, generate } = environment(context)
   run('init', workspace)
   run('create', workspace, 'api', 'api-playwright', 'loja')
+  run('create', workspace, 'api', 'api-portugues', 'loja')
+  asExistingEnglishSuite(join(workspace, 'api-playwright'))
   const flow = {
     ...spec,
     setup: [
@@ -291,6 +363,20 @@ test('prepares API state in order and compares the final GET effect in the spec'
     /responseField\(body[\s\S]*?expect\(observed, comparison.label\)\.toBe\(expected\)/,
   )
   assert.doesNotMatch(source, /request\.(patch|put|get)\(/)
+  const portuguese = generate('api-portugues', facts('backend', 0), flow)
+  assert.ok('path' in portuguese && portuguese.path && portuguese.helper)
+  const cliente = readFileSync(portuguese.helper, 'utf8')
+  const caso = readFileSync(portuguese.path, 'utf8')
+  assert.match(
+    cliente,
+    /await request\.patch[\s\S]*status\(\) !== 204[\s\S]*await request\.put[\s\S]*status\(\) !== 202[\s\S]*await request\.put[\s\S]*status\(\) !== 200[\s\S]*return request\.get/,
+  )
+  assert.match(caso, /const esperado = 0/)
+  assert.match(
+    caso,
+    /campoDaResposta\(corpo[\s\S]*?expect\(observado, comparacao.label\)\.toBe\(esperado\)/,
+  )
+  assert.doesNotMatch(caso, /request\.(patch|put|get)\(/)
   assert.throws(
     () =>
       generate('api-playwright', facts('backend', 0), {
@@ -389,7 +475,7 @@ test('writes only opt-in attempts and emits a Doctor-compatible terminal compari
   const delivery = 'correct-build'
   const subject = { stage: 'api', target: 'response', field: 'shipping.cost' }
   const runner = `
-    import { captureContext, publish } from './src/support/comparison-writer.ts'
+    import { captureContext, publish } from './src/suporte/comparison-writer.ts'
     const capture = captureContext()
     if (capture) {
       const check = { caseId: 'FRETE-01', product: 'loja', subject: ${JSON.stringify(subject)}, expected: 0, repeat: 1 }
@@ -482,6 +568,7 @@ test('can still generate cases in older automation projects without capture supp
   assert.doesNotMatch(readOnlyText, /beforeClick|comparison-playwright/)
 
   run('create', workspace, 'api', 'legacy-api', 'loja')
+  asExistingEnglishSuite(join(workspace, 'legacy-api'))
   unlinkSync(join(workspace, 'legacy-api', 'src', 'support', 'comparison-writer.ts'))
   const api = generate('legacy-api', facts('backend', 0), {
     ...spec,
@@ -494,6 +581,30 @@ test('can still generate cases in older automation projects without capture supp
     join(workspace, 'legacy-api', 'src', 'clients', 'response-field.ts'),
   )
   assert.doesNotMatch(readFileSync(api.path, 'utf8'), /comparison-playwright/)
+})
+
+test('keeps generating English cases into the folders an existing API suite already uses', (context) => {
+  const { run, workspace, generate } = environment(context)
+  run('init', workspace)
+  run('create', workspace, 'api', 'existing', 'loja')
+  const project = join(workspace, 'existing')
+  assert.deepEqual(asExistingEnglishSuite(project), ['clients', 'support'])
+  const result = generate('existing', facts('backend', 0), {
+    ...spec,
+    request: { method: 'GET', path: '/cotacao', status: 200 },
+  })
+  assert.ok('path' in result && result.path && 'helper' in result && result.helper)
+  assert.equal(importedHelper(result.path, 'sendRequest'), result.helper)
+  assert.equal(result.helper, join(project, 'src', 'clients', spec.domain, spec.behavior + '.ts'))
+  assert.equal(
+    importedHelper(result.path, 'playwrightComparison'),
+    join(project, 'src', 'support', 'comparison-playwright.ts'),
+  )
+  const source = readFileSync(result.path, 'utf8')
+  assert.match(source, /^\/\/ Scope: /)
+  assert.match(source, /const expected = 0/)
+  assert.doesNotMatch(source, /esperado|suporte|clientes/)
+  assert.deepEqual(readdirSync(join(project, 'src')).sort(), ['clients', 'support'])
 })
 
 test('a pinned control protects the generator before any spec or helper is written', (context) => {
@@ -855,7 +966,7 @@ test('a reviewed readback is scoped to one record and supported projects', (cont
   assert.equal(Object.hasOwn(valid.probe, 'expected'), false)
   assert.partialDeepStrictEqual(run('generate', ...params), { reason: 'control-required' })
   for (const part of ['playwright', 'writer', 'model']) {
-    const support = join(workspace, 'verified', 'src/support/comparison-' + part + '.ts')
+    const support = join(workspace, 'verified', 'src/suporte/comparison-' + part + '.ts')
     const original = readFileSync(support)
     writeFileSync(support, '// v0')
     assert.partialDeepStrictEqual(preview(), { reason: 'readback-support-required' })
@@ -1043,7 +1154,7 @@ test('a failed spec write keeps its cause when helper cleanup also fails', (cont
   run('create', workspace, 'api', 'api-playwright', 'loja')
   const project = join(workspace, 'api-playwright')
   const specFile = join(project, 'tests', spec.domain, spec.behavior + '.spec.ts')
-  const helperFile = join(project, 'src', 'clients', spec.domain, spec.behavior + '.ts')
+  const helperFile = join(project, 'src', 'clientes', spec.domain, spec.behavior + '.ts')
   const writeFailure = new Error('Synthetic spec write failure')
   const rollbackFailure = new Error('Synthetic helper removal failure')
   const originalWrite = fs.writeFileSync

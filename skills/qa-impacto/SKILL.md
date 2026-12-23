@@ -17,6 +17,10 @@ Comece pelos riscos de maior prioridade. Siga `changes`, `impactPaths` e `edges`
 
 Converta cada risco relevante em uma condição verificável e em uma observação que possa confirmar ou rejeitar a hipótese. Registre as lacunas que impedem avaliar algum caminho. Associe testes observados aos comportamentos e às condições que suas asserções de fato verificam. A cobertura indicada pela análise estática permanece desconhecida até essa validação.
 
+Para saber quais casos de uma suíte de API uma mudança de contrato, regra ou arquivo alcança, use `qa automation maintenance impact pedido.json` e siga a [fila de manutenção](../../docs/automacao-impacto.md). Um alcance ambíguo amplia o escopo e não autoriza pular testes.
+
+Leia o índice de `maintenance tasks` e abra a [ficha do item](../../docs/automacao-fichas.md) antes de ampliar o contexto. Verifique as omissões.
+
 Ao preparar notas de release, use mudanças observadas e riscos confirmados. Cite os arquivos e as versões que sustentam cada afirmação. Consulte [o contrato da análise](../../docs/impacto.md) para interpretar a saída.
 
 Se a mudança tocar um critério conhecido, confira o componente, o caminho completo, a revisão e a entrega. Um arquivo homônimo em outro módulo não comprova impacto. Com autorização fora de avaliação cega, use `product-map criterion` na [consulta direta](../../docs/mapa-cobertura.md#consultar-um-critério) ou, somente em piloto explícito, o [índice privado experimental](../../docs/indice-criterios.md) para localizar a regra e suas provas. Cite o trecho da mudança e o vínculo verificado. Se faltar origem ou houver ambiguidade, informe a hipótese e peça o discriminador. Não grave ligações automaticamente.
