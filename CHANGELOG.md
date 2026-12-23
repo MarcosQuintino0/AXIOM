@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- [AXIOM](docs/axiom.md) reúne chamados do Zoho Sprints, pipelines de vários projetos GitLab.com, verificações HTTP em laboratório local e histórico por produto. Agentes de CLI são opcionais. Impacto MINOR ([ADR 0068](docs/arquitetura/decisoes/0068-axiom.md)).
+
 - O [módulo de performance](docs/performance/modulo.md) adiciona o comando `qa performance` e a skill `qa-performance`: testes k6 em português, diagnóstico, antes e depois em cópia descartável, painel com visão geral, análise e prints com o tempo circulado, e chamado para o dev. O original continua somente leitura e a carga fica em ambiente local autorizado. A skill fica fora dos pacotes portáteis. Impacto MINOR pela interface opcional ([ADR 0067](docs/arquitetura/decisoes/0067-copia-descartavel.md)).
 
 - A [automação de APIs](docs/automacao-rodadas-interfaces.md) propõe casos por campo e combina pares com condições críticas explícitas. A descoberta considera prefixos literais de Spring e FastAPI. O mapa distingue candidatos e decisões de acesso. A revisão pode vincular arquivos e comparações à execução. Novas opções comparam custos por etapa e executor, ligam a ficha ao plano e permitem conferir um [piloto de portabilidade](docs/automacao-portabilidade.md). Impacto MINOR compatível ([ADR 0066](docs/arquitetura/decisoes/0066-plano-api.md)).
