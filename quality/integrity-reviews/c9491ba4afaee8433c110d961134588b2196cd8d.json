@@ -1,0 +1,9 @@
+[
+  {
+    "id": "3ae5784b64ebc9970b13ea28f25f3ad767646b59d95c4fac4673d789563d55b9",
+    "reason": "O catálogo passou de 29 para 30 skills com a entrada de qa-performance. A asserção foi mantida com o novo total no mesmo teste, que continua exigindo cada skill em exatamente um grupo.",
+    "reference": "#118",
+    "replacement": "tests/unit/perfis.test.ts",
+    "replacementHash": "eb279f18c9ab0445bb533e92b365083bec1381d27cee965fd632136bf459908b"
+  }
+]
