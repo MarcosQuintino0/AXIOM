@@ -4,22 +4,31 @@ import type { TicketEvidence } from '../../context/evidence-types.js'
 import { advise } from './advisor.js'
 import { type Analysis, analyze, verdict } from './analysis.js'
 import type { Profile, Scope } from './config.js'
+import { Details, isOpen } from './details.js'
+import { GitHub } from './github.js'
+import type { Gate, Guard } from './guard.js'
+import { Inbox, scopeOf, ticketOf } from './inbox.js'
 import { Journal } from './journal.js'
-import { examples, type Snapshot } from './lab.js'
+import { exampleDetail, examples, type Snapshot } from './lab.js'
 import { verify } from './probes.js'
-import { syncSources } from './sources.js'
+import type { Product } from './products.js'
+import { type Pipeline, syncSources } from './sources.js'
+import { runSuite } from './suite.js'
 
 interface Session {
   id: string
   paused: boolean
+  /** The test plan waits for the operator before anything runs. */
+  waiting: boolean
   controller: AbortController
 }
-interface Options {
+export interface Options {
   folder: string
   demo: boolean
   allowAssistant: boolean
   delay: number
   advisor?: typeof advise
+  github?: GitHub
 }
 
 function annotations(index: number, data: Analysis) {
@@ -35,7 +44,7 @@ function analysis(ticket: TicketEvidence, scope: Scope): Analysis {
     version: scope.version,
     changes: scope.changes,
     coverage: scope.coverage,
-    scenarios: scope.probes.map((check) => check.name),
+    scenarios: scope.tests ?? scope.probes.map((check) => check.name),
     advice: '',
     observations: [],
   }
@@ -43,7 +52,7 @@ function analysis(ticket: TicketEvidence, scope: Scope): Analysis {
 async function checkpoint(session: Session, delay: number) {
   do {
     await wait(delay, undefined, { signal: session.controller.signal })
-  } while (session.paused)
+  } while (session.paused || session.waiting)
 }
 /** The queue only accepts the server's configured probes, never instructions from tickets. */
 export class Workspace {
@@ -53,44 +62,126 @@ export class Workspace {
   active: Session | undefined
   private task: Promise<void> | undefined
   private syncing = false
+  private readonly inbox: Inbox
+  readonly details: Details
+  private readonly github: GitHub
+  /** When the pipelines were last read. It changes more often than `updated`. */
+  readAt = 0
+  private triedAt = 0
+  private refreshing = false
+  guards = new Map<string, Guard | string>()
   constructor(
-    readonly profile: Profile,
+    public profile: Profile,
     readonly options: Options,
+    public product?: Product,
   ) {
     const { teamId, projectId, sprintId, host } = profile.sources.zoho
-    this.journal = new Journal(
-      options.folder,
-      JSON.stringify([options.demo, profile.product, teamId, projectId, sprintId, host]),
-    )
+    const partition = product
+      ? JSON.stringify(['product', product.id])
+      : JSON.stringify([options.demo, profile.product, teamId, projectId, sprintId, host])
+    this.journal = new Journal(options.folder, partition)
+    this.inbox = new Inbox(options.folder, partition)
+    this.github = options.github ?? new GitHub()
+    const reader = options.demo ? (run: Pipeline) => Promise.resolve(exampleDetail(run)) : undefined
+    this.details = new Details(this.github, reader)
+  }
+  /** Registered data changed. The history and the simulated tickets stay. */
+  configure(product: Product, profile: Profile) {
+    this.product = product
+    this.profile = profile
   }
   async sync() {
     if (this.syncing) return
     this.syncing = true
     try {
-      this.snapshot = this.options.demo ? examples() : await syncSources(this.profile.sources)
+      const read = this.options.demo
+        ? examples()
+        : await syncSources(this.profile.sources, this.github)
+      const arrivals = this.arrivals()
+      this.snapshot = { ...read, tickets: [...arrivals.map(ticketOf), ...read.tickets] }
       this.updated = new Date().toISOString()
+      this.readAt = this.triedAt = Date.now()
     } finally {
       this.syncing = false
     }
   }
+  /** Read only the pipelines again, in the background, while someone looks at the panel. */
+  refresh() {
+    const wait = this.snapshot.pipelines.some(isOpen) ? 10_000 : 60_000
+    const { github, projects } = this.profile.sources
+    if (!github?.length || this.refreshing || Date.now() - this.triedAt < wait) return
+    this.refreshing = true
+    this.triedAt = Date.now()
+    void syncSources({ zoho: {}, ids: [], projects, github }, this.github)
+      .then(({ pipelines, gaps }) => {
+        // A failed reading keeps what was known; the age shown on screen tells the truth.
+        const known = new Set(pipelines.map((run) => run.project))
+        const kept = this.snapshot.pipelines.filter((run) => !known.has(run.project))
+        this.snapshot = { ...this.snapshot, pipelines: [...pipelines, ...kept] }
+        if (!gaps.length) this.readAt = Date.now()
+      })
+      .finally(() => {
+        this.refreshing = false
+      })
+  }
+  /** Current state of the lock in each local clone. A folder that cannot be read has a reason. */
+  async readGuards(gate: Gate) {
+    const folders = (this.product?.repositories ?? []).filter((item) => item.folder)
+    this.guards = new Map(
+      await Promise.all(
+        folders.map(async ({ name, folder }): Promise<[string, Guard | string]> => [
+          name,
+          await gate.read(folder).catch((error: unknown) => String(error).replace('Error: ', '')),
+        ]),
+      ),
+    )
+  }
+  arrivals() {
+    return this.inbox.list()
+  }
+  arrival(id: string) {
+    return this.arrivals().find((item) => item.id === id)
+  }
+  /** Put a simulated ticket in the queue, as if it had just been received. */
+  arrive(draft: Parameters<Inbox['add']>[0]) {
+    const id = this.inbox.add(draft)
+    const arrival = this.arrival(id)
+    if (arrival)
+      this.snapshot = {
+        ...this.snapshot,
+        tickets: [ticketOf(arrival), ...this.snapshot.tickets],
+      }
+    return id
+  }
+  finishTicket(id: string) {
+    return this.active?.id !== id && this.inbox.close(id)
+  }
+  scope(id: string): Scope | undefined {
+    const arrival = this.arrival(id)
+    return arrival ? scopeOf(arrival) : this.profile.scopes.find((entry) => entry.id === id)
+  }
   signature(ticket: TicketEvidence) {
-    const scope = this.profile.scopes.find((entry) => entry.id === ticket.id)
+    const scope = this.scope(ticket.id)
     return JSON.stringify([ticket, scope, this.options.demo ? 'demo' : this.profile.base])
   }
   status(id: string, stored: string) {
-    return this.active?.id === id ? (this.active.paused ? 'paused' : 'running') : stored
+    if (this.active?.id !== id) return stored
+    if (this.active.waiting) return 'waiting'
+    return this.active.paused ? 'paused' : 'running'
   }
   control(id: string, op: string) {
     const session = this.active
     if (!session || session.id !== id) return false
     if (op === 'cancel') session.controller.abort()
+    else if ((op === 'approve') !== session.waiting) return false
+    else if (op === 'approve') session.waiting = false
     else session.paused = op === 'pause'
     return true
   }
   launch(item: string, client: string) {
     if (this.active || this.syncing) return
     const ticket = this.snapshot.tickets.find((entry) => entry.id === item)
-    const scope = this.profile.scopes.find((entry) => entry.id === item)
+    const scope = this.scope(item)
     if (!ticket || !scope) return
     if (
       client !== 'local' &&
@@ -98,7 +189,7 @@ export class Workspace {
     )
       return
     const id = this.journal.start(item, ticket.title, client, this.signature(ticket))
-    const session = { id, paused: false, controller: new AbortController() }
+    const session = { id, paused: false, waiting: false, controller: new AbortController() }
     this.active = session
     this.task = this.execute(session, analysis(ticket, scope), scope, client)
       .catch(() =>
@@ -117,6 +208,15 @@ export class Workspace {
       signal,
     )
   }
+  private observe(scope: Scope, signal: AbortSignal) {
+    const { tests } = scope
+    if (!tests) return verify(this.profile.base, scope.probes, signal)
+    const repository = this.product?.repositories.find(
+      (item) => item.role === 'tests' && item.folder,
+    )
+    const folder = repository?.folder ?? ''
+    return runSuite({ folder, base: this.profile.base, tests, signal })
+  }
   private async execute(
     session: Session,
     data: Analysis,
@@ -126,12 +226,13 @@ export class Workspace {
     const { id, controller } = session
     const { signal } = controller
     for (let index = 0; index < 8; index++) {
+      if (index === 4 && scope.tests?.length && scope.version) session.waiting = true
       await checkpoint(session, this.options.delay)
       if (index === 1 && client !== 'local') {
         data.advice = await this.inspect(client, data, signal)
       }
       if (index === 4 && scope.version) {
-        data.observations = await verify(this.profile.base, scope.probes, signal)
+        data.observations = await this.observe(scope, signal)
       }
       signal.throwIfAborted()
       const stage = analyze(data)[index]
@@ -144,6 +245,7 @@ export class Workspace {
   async close() {
     this.active?.controller.abort()
     await this.task
+    this.inbox.dispose()
     this.journal.close()
   }
 }
