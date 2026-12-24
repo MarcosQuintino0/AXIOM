@@ -114,14 +114,15 @@ function slowestInDatabase(
   return times.reduce((best, item) => (item.original_ms > best.original_ms ? item : best))
 }
 
-/** Largest first call of each version, when both have reads. */
-function heaviestFirst(before: Diagnoses, after: Diagnoses): Pick<ProbeResult, 'primeira'> {
-  const [original, alterada] = [before, after].map((diagnoses) =>
-    Math.max(...[...diagnoses.values()].map((item) => item.consultas_na_primeira_chamada ?? -1)),
-  )
-  if (original === undefined || alterada === undefined || Math.min(original, alterada) < 0)
-    return {}
-  return { primeira: { original, alterada } }
+/** Largest first call of each version, among the reads both of them answered. */
+function heaviestFirst(
+  original: readonly RequestDiagnosis[],
+  changed: readonly RequestDiagnosis[],
+): Pick<ProbeResult, 'primeira'> {
+  const largest = (items: readonly RequestDiagnosis[]) =>
+    Math.max(...items.flatMap((item) => item.consultas_na_primeira_chamada ?? []))
+  const primeira = { original: largest(original), alterada: largest(changed) }
+  return Object.values(primeira).every(Number.isFinite) ? { primeira } : {}
 }
 
 /** Queries of the heaviest request of the original, plus the totals of every request. */
@@ -150,7 +151,7 @@ export function queries(before: Diagnoses, after: Diagnoses): Omit<ProbeResult, 
       alterada: changed.map((item) => item.consultas_por_requisicao),
     },
     tempo: slowestInDatabase(original, changed),
-    ...heaviestFirst(before, after),
+    ...heaviestFirst(original, changed),
     notes: {
       consultas_medidas_em: original[heaviest]!.requisicao,
       consultas_por_requisicao_original: list(original),

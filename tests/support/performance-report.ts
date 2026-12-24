@@ -265,12 +265,12 @@ function finding(changes: Partial<Achado> & Pick<Achado, 'id' | 'titulo' | 'api'
         conclusao: 'não são afetadas',
       },
       {
-        alvo: 'Tela que mostra a lista',
+        alvo: 'Parceiro que lê a lista',
         descricao: 'Pode depender da ordem dos itens.',
         situacao: 'nao-verificado',
         evidencias: ['usos'],
-        motivo: 'O código da tela não faz parte deste repositório.',
-        pergunta: 'Quem mantém essa tela reordena os itens?',
+        motivo: 'O código do parceiro fica em outro sistema.',
+        pergunta: 'O parceiro depende da ordem dos itens?',
       },
     ],
     evidencias: [

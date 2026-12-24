@@ -173,7 +173,16 @@ function generalTexts(findings: AchadosFile): [string, string][] {
       text,
     ]),
   )
-  return [...kept, ...findings.limites.map((text): [string, string] => ['limites', text])]
+  const texts = (where: string, items: string[]) =>
+    items.map((text): [string, string] => [where, text])
+  return [
+    ...kept,
+    ...texts('limites', findings.limites),
+    ...texts(
+      'substituidas',
+      (findings.substituidas ?? []).map((item) => item.motivo),
+    ),
+  ]
 }
 
 function report([where, text]: [string, string], measured: Measured, problems: Problems): void {

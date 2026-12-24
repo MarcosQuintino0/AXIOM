@@ -83,7 +83,7 @@ test('writes the ticket sections in the agreed order with the open questions fir
   const headings = [...markdown.matchAll(/^## (.+)$/gm)].map((match) => match[1])
   assert.deepEqual(headings, ['Resumo', 'Resultado', 'Sugestão de solução', 'Riscos'])
   assert.match(markdown, /responde em até 500 ms em 99 de cada 100 chamadas \(p99\)/)
-  assert.match(markdown, /Nenhuma tela foi registrada/)
+  assert.doesNotMatch(markdown, /tela foi registrada/)
   const [open = '', analysed = ''] = markdown.split('### O que já analisamos')
   assert.equal(open.split('### Dev precisa avaliar')[1]?.match(/^- .*\?\*\*$/gm)?.length, 2)
   assert.match(
@@ -174,20 +174,39 @@ test('refuses "not measured" and staging follow-up as risks for the developer', 
     'O pico não foi medido.',
     'Não medimos a memória.',
     'A memória não está medida.',
+    'Não foi possível medir a memória.',
+    'A memória ainda não foi testada.',
+    'Sem medição de memória.',
+    'Pico de memória não medido.',
   ])
     assert.match(
       await refused(t, (first) => void (first.riscos[0]!.descricao = text)),
       /conclua pelo código ou pergunte ao dev/,
       text,
     )
-  const staging = await refused(t, (first) => {
-    first.riscos[0]!.pergunta = 'Pode acompanhar em homologação?'
+  for (const text of [
+    'Pode acompanhar em homologação?',
+    'Validar em staging?',
+    'Acompanhar no RLS depois de publicar?',
+    'O QA precisa abrir a tela?',
+  ])
+    assert.match(
+      await refused(t, (first) => void (first.riscos[0]!.pergunta = text)),
+      /é do QA: leve para "nao_verificado"/,
+      text,
+    )
+  const elsewhere = await refused(t, (first) => {
+    first.solucao.passos = ['Acompanhar em homologação']
+    const [cited] = first.riscos[0]!.evidencias
+    first.evidencias.find((item) => item.id === cited)!.mostra = 'Memória: não medimos'
   })
-  assert.match(staging, /é do QA: leve para "nao_verificado"/)
+  assert.match(elsewhere, /é do QA/)
+  assert.match(elsewhere, /conclua pelo código/)
   const { loaded, findings } = mission(t)
   const file = fictitiousFindings()
   file.achados[0]!.nao_verificado = ['O pico de memória não foi medido; acompanhar em homologação']
-  file.achados[0]!.riscos[0]!.descricao = 'A lista não mede o tamanho do pedido.'
+  file.achados[0]!.riscos[0]!.descricao =
+    'O relatório de homologação de contratos usa outra consulta, e o peso não medido na balança vem nulo.'
   writeFileSync(findings, JSON.stringify(file))
   await loadModel(loaded, findings)
 })

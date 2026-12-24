@@ -234,7 +234,7 @@ async function checkFirstCalls(context: IntegrityContext, comparison: Comparacao
         ? [item.consultas_na_primeira_chamada]
         : [],
     )
-    if (Math.max(...counts) !== first[side])
+    if (!counts.includes(first[side]))
       context.problems.add(
         `comparacoes/${comparison.id}.json`,
         `"consultas_na_primeira_chamada" não é o que ${file} registra`,

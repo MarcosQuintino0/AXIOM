@@ -1,4 +1,5 @@
 import type { Comparacao, Consulta, Medida } from '../../../contracts/performance.js'
+import { cacheHides } from '../statistics.js'
 
 /** Median of a non-empty list. */
 export function median(values: readonly number[]): number {
@@ -51,18 +52,17 @@ export function queryCounts(comparison: Comparacao | null): Pairwise | null {
   return { before: queryCount(queries.original), after }
 }
 
-/** How much larger the first call must be before its queries count as hidden by a cache. */
-const CACHE_FACTOR = 2
-
 /**
- * Queries of the first call, only when repeating the same call hides most of them: then the
- * usual count says little about what the change saves.
+ * Queries of the first call, only when a cache hides most of them in a repeated one, in either
+ * version: a cache added by the change must not look like queries that no longer exist.
  */
 export function firstCallCounts(comparison: Comparacao): Pairwise | null {
   const first = comparison.consultas_na_primeira_chamada
   const repeated = queryCounts(comparison)
-  if (!first || !repeated || first.original < repeated.before * CACHE_FACTOR) return null
-  return { before: first.original, after: first.alterada }
+  if (!first || !repeated) return null
+  const hidden =
+    cacheHides(first.original, repeated.before) || cacheHides(first.alterada, repeated.after)
+  return hidden ? { before: first.original, after: first.alterada } : null
 }
 
 /** True when the count depends on the request, so one number is only the largest case. */

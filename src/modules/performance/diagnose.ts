@@ -9,7 +9,7 @@ import {
 } from '../../tools/performance/postgres.js'
 import { loginUsers, send } from './equivalence.js'
 import type { ProbeFile, ProbeRequest } from './requests.js'
-import { round2 } from './statistics.js'
+import { cacheHides, round2 } from './statistics.js'
 
 const DEFAULT_REPETITIONS = 10
 const EXPLAINED = 3
@@ -47,6 +47,16 @@ async function call(item: ProbeRequest, base: string, tokens: ReadonlyMap<string
   const { status } = await send(item, base, tokens)
   if (status >= 300)
     throw new Error(`${item.metodo} ${item.caminho} respondeu ${status}: diagnóstico não é válido`)
+}
+
+/** One line for the terminal, with a warning when a cache hides queries. */
+export function describeDiagnosis(item: RequestDiagnosis): string {
+  const { requisicao, consultas_por_requisicao: calls, tempo_sql_por_requisicao_ms: time } = item
+  const first = item.consultas_na_primeira_chamada
+  const line = `${requisicao}: ${calls} consultas por chamada, ${time} ms de SQL`
+  return first !== undefined && cacheHides(first, calls)
+    ? `${line}. ATENÇÃO: foram ${first} na primeira chamada; procure um cache no código`
+    : line
 }
 
 /** Status and queries of one call. The first one of an address finds the caches empty. */

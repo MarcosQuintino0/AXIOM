@@ -36,13 +36,13 @@ Quem analisa tem o código. Por isso, cada risco é uma resposta com prova ou um
 | `nenhum-impacto-encontrado` | O código ou o teste mostra que nada muda                    | A conclusão, o porquê e a prova         |
 | `impacto-confirmado`        | O código ou o teste mostra uma mudança                      | O que muda e a prova                    |
 | `possivel-impacto`          | O efeito depende de algo fora do código, como o volume real | A ligação encontrada e uma pergunta     |
-| `nao-verificado`            | A resposta está em um lugar sem acesso                      | O motivo, o que foi lido e uma pergunta |
+| `nao-verificado`            | A resposta está em outro sistema, como o de um parceiro     | O motivo, o que foi lido e uma pergunta |
 
 | Não escreva                                      | Escreva                                                                                                                                   |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | "Memória: não medimos"                           | "Memória: não deve aumentar de forma relevante. Os mesmos itens já eram carregados, com limite de 100 pedidos por página, e não há cache" |
 | "Pode afetar o detalhe. Abrir a tela e conferir" | "Detalhe do pedido: não é afetado. Usa outra consulta, que já traz os itens"                                                              |
-| "Acompanhar em homologação"                      | Nada no chamado: é do QA e vai para `nao_verificado`                                                                                      |
+| "Acompanhar em homologação", "Falta a tela"      | Nada no chamado: é do QA e vai para `nao_verificado`                                                                                      |
 
 ## O que sempre verificar
 

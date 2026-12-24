@@ -16,7 +16,7 @@ function heading({ achado, telas }: ReportFinding): Block[] {
     paragraph(
       'API: ',
       code(achado.api),
-      ` · Tela: ${screen?.tela.nome ?? 'não registrada'} · Prioridade sugerida: ${priorityNames[achado.prioridade]} · ${achado.id}`,
+      `${screen ? ` · Tela: ${screen.tela.nome}` : ''} · Prioridade sugerida: ${priorityNames[achado.prioridade]} · ${achado.id}`,
     ),
   ]
 }

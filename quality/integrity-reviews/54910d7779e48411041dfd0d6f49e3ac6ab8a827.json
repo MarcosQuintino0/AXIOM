@@ -39,14 +39,14 @@
     "reason": "O painel tem um botão, para o .md, no lugar dos três formatos. A asserção confere o novo link.",
     "reference": "#122",
     "replacement": "tests/unit/performance-panel.test.ts",
-    "replacementHash": "6c0b7b89de3a3d95197968e1eb00243dbbb51dee06fac295ce096bd04412365d"
+    "replacementHash": "c8a0a01ed5b1424b2a465d262bd966af168deb002d004331e8fd1aa2d67736cd"
   },
   {
     "id": "883c48ece518bb79d09d0752cb149a0fd6c6a3c301874f3f136ca9bc2b8cbcea",
     "reason": "O rótulo \"Não testado\" virou \"Falta uma resposta\". A asserção continua conferindo os três grupos e a ordem.",
     "reference": "#122",
     "replacement": "tests/unit/performance-panel.test.ts",
-    "replacementHash": "6c0b7b89de3a3d95197968e1eb00243dbbb51dee06fac295ce096bd04412365d"
+    "replacementHash": "c8a0a01ed5b1424b2a465d262bd966af168deb002d004331e8fd1aa2d67736cd"
   },
   {
     "id": "84c892e742ce21f0773de794304f421d2ba7df1a5113a800e8f5cc891694f3e8",
@@ -71,58 +71,58 @@
   },
   {
     "id": "6db42e29362283466b07f24bd288294642c487e603afe697cddd273be6a8111a",
-    "reason": "O chamado passou a ter quatro partes. O teste confere a ordem nova, tempos, telas, diff, cuidados e como desfazer.",
+    "reason": "O chamado passou a ter quatro partes. O teste confere a ordem nova, tempos, telas, diff, cuidados e como desfazer. A confirmação que falta no ambiente do QA é conferida no painel.",
     "reference": "#122",
     "replacement": "tests/unit/performance-report-ticket.test.ts",
-    "replacementHash": "d78b2c16cd4128e3adfe90a8333c38a609999eb2d1e01d59c050efdc523a05c8"
+    "replacementHash": "bb0c79e006e0c12e43256e39064f28a07702856135da4b098da1fea52d8c8581"
   },
   {
     "id": "e1a8ec95ae468faf9b805cb934bfe8de3af534939602f85c79bf3527eaa4de11",
     "reason": "O chamado não tem mais links internos nem lista de provas. Um teste novo confere que essas partes não voltam.",
     "reference": "#122",
     "replacement": "tests/unit/performance-report-ticket.test.ts",
-    "replacementHash": "d78b2c16cd4128e3adfe90a8333c38a609999eb2d1e01d59c050efdc523a05c8"
+    "replacementHash": "bb0c79e006e0c12e43256e39064f28a07702856135da4b098da1fea52d8c8581"
   },
   {
     "id": "eee85e20bcf18fdf6c35b1220ee884b17e05af60344109071e1d28ae7cbd7f4b",
     "reason": "O campo chamadoMarkdown foi unido ao campo chamado. A asserção foi mantida com o novo nome.",
     "reference": "#122",
     "replacement": "tests/unit/performance-report-ticket.test.ts",
-    "replacementHash": "d78b2c16cd4128e3adfe90a8333c38a609999eb2d1e01d59c050efdc523a05c8"
+    "replacementHash": "bb0c79e006e0c12e43256e39064f28a07702856135da4b098da1fea52d8c8581"
   },
   {
     "id": "e151fea13603740fdc92f3f8d9ad726ecd1f44bbba77d18f294eb0fafa15696b",
     "reason": "A verificação do HTML saiu com ele. A do Markdown, que mascara segredo e neutraliza texto externo, continua.",
     "reference": "#122",
     "replacement": "tests/unit/performance-report-ticket.test.ts",
-    "replacementHash": "d78b2c16cd4128e3adfe90a8333c38a609999eb2d1e01d59c050efdc523a05c8"
+    "replacementHash": "bb0c79e006e0c12e43256e39064f28a07702856135da4b098da1fea52d8c8581"
   },
   {
     "id": "86319f3a79f6b0b347192b34fcc67c1d660cc57a01e9e560f3b278e0f78e123f",
     "reason": "A tabela de consultas por chamada saiu do chamado e continua no painel. O texto de desambiguação deixou de existir.",
     "reference": "#122",
     "replacement": "tests/unit/performance-report-ticket.test.ts",
-    "replacementHash": "d78b2c16cd4128e3adfe90a8333c38a609999eb2d1e01d59c050efdc523a05c8"
+    "replacementHash": "bb0c79e006e0c12e43256e39064f28a07702856135da4b098da1fea52d8c8581"
   },
   {
     "id": "eb020cf3bbf5822a924460f3ea070d71906e960ceb0b056ec3cbb2f88172ffd9",
     "reason": "O caminho do chamado mudou de .pdf para .md na mesma asserção.",
     "reference": "#122",
     "replacement": "tests/unit/performance-report.test.ts",
-    "replacementHash": "d28d6e989ec507d76a018494f217f3528a5eadb8c3a4faa545005ac9cda3fe7c"
+    "replacementHash": "d9f90edec6acade36f2b11917044a25aa86e966a1b119459586a5b1c2ef0a730"
   },
   {
     "id": "80a1bd3dc0b6580f1f0bf10212dade7701bcbd91198376ae4612c70fa11de3a9",
     "reason": "O teste foi renomeado e confere as quatro partes, as perguntas ao dev primeiro e a prova na frase.",
     "reference": "#122",
     "replacement": "tests/unit/performance-report.test.ts",
-    "replacementHash": "d28d6e989ec507d76a018494f217f3528a5eadb8c3a4faa545005ac9cda3fe7c"
+    "replacementHash": "d9f90edec6acade36f2b11917044a25aa86e966a1b119459586a5b1c2ef0a730"
   },
   {
     "id": "d6f2b02f3dfe036901307aa7eca9ab830c0ec78ddd3971261fc99f0d3eb27b75",
     "reason": "O chamado não lista mais o SQL. O teste confere a contagem no chamado e o SQL abreviado no painel.",
     "reference": "#122",
     "replacement": "tests/unit/performance-report.test.ts",
-    "replacementHash": "d28d6e989ec507d76a018494f217f3528a5eadb8c3a4faa545005ac9cda3fe7c"
+    "replacementHash": "d9f90edec6acade36f2b11917044a25aa86e966a1b119459586a5b1c2ef0a730"
   }
 ]

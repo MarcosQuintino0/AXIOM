@@ -65,7 +65,6 @@ test('tells the whole story in the agreed order, without codes or a chart', asyn
   )
   assert.match(markdown, /o navegador esperou 610 ms por esta API \(mediana de 3 visitas\)/)
   assert.match(markdown, /o tempo desta API foi de 610 ms para 251 ms/)
-  assert.match(markdown, /Falta confirmar no RLS depois que a mudança for publicada lá\./)
   assert.match(markdown, /60% mais rápida/)
   assert.ok(markdown.includes(fictitiousUse))
   assert.match(markdown, /Repetimos o antes e depois 5 vezes, e em todas a versão nova/)
@@ -78,6 +77,9 @@ test('tells the whole story in the agreed order, without codes or a chart', asyn
 test('leaves out of the ticket what only QA or the machine needs', async (t) => {
   const { load } = mission(t)
   const { markdown, model } = await ticket(load)
+  // The print of the shared environment is taken by QA after the change is deployed.
+  assert.doesNotMatch(markdown, /Falta confirmar/)
+  assert.match(renderPanel(model), /Para o QA acompanhar[^]*Falta confirmar no RLS depois/)
   assert.doesNotMatch(
     markdown,
     /\[E\d+\]|<svg|Prova \d|Como conferir|Sobre o teste|Critérios de aceite|Processador|fictícia, 8 núcleos|k6/,
@@ -167,14 +169,14 @@ test('keeps external text inert and masks secrets in the Markdown', async (t) =>
   assert.ok(markdown.includes('a \\| b \\*\\*c\\*\\*'))
 })
 
-test('a finding without screens says so and keeps working', async (t) => {
+test('a finding without screens tells QA, not the developer', async (t) => {
   const { load } = mission(t, (file) => {
     const first = file.achados[0]
     if (first) delete first.telas
   })
-  const { markdown, blocks } = await ticket(load)
-  assert.match(markdown, /Nenhuma tela foi registrada para esta API\./)
-  assert.match(markdown, /Tela: não registrada/)
+  const { markdown, blocks, model } = await ticket(load)
+  assert.doesNotMatch(markdown, /registrada|Tela:/)
+  assert.match(renderPanel(model), /Para o QA acompanhar[^]*Nenhuma tela foi registrada/)
   assert.equal(ticketPictures(blocks).length, 0)
 })
 

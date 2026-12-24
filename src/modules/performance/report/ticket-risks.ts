@@ -37,11 +37,19 @@ function riskItem(finding: ReportFinding, risk: Risco): Rich {
 }
 
 /** The comparison of the answers is measured, so the agent does not need to write it. */
-function answers({ equivalencia: same }: Comparacao): Rich[] {
+function answers({ equivalencia: same, ambiente }: Comparacao): Rich[] {
   if (!same || same.iguais !== same.comparadas) return []
   const total = `${num(same.iguais)} de ${num(same.comparadas)}`
+  const text = ` ${total} respostas iguais nas chamadas comparadas.`
+  const { campos_ignorados: ignored = 'nenhum' } = ambiente
+  if (ignored === 'nenhum') return [[bold('Resposta da API: não mudou.'), text]]
   return [
-    [bold('Resposta da API: não mudou.'), ` ${total} respostas iguais nas chamadas comparadas.`],
+    [
+      bold('Resposta da API: não mudou nos campos comparados.'),
+      `${text} Ficaram fora da comparação: `,
+      code(ignored),
+      '.',
+    ],
   ]
 }
 

@@ -31,7 +31,7 @@ qa performance relatorio --missao missao.json --achados achados.json
 | `conferir`     | Verifica autorização, período, endereço local, banco local, pasta do k6 e cópias sem remoto Git. |
 | `mapear`       | Lista os endpoints e os sinais de suspeita no código.                                            |
 | `medir`        | Executa uma rodada de um teste contra uma versão.                                                |
-| `diagnosticar` | Conta as consultas por requisição, com a primeira chamada à parte, e guarda o plano dos `SELECT` principais.                      |
+| `diagnosticar` | Conta as consultas por requisição, com a primeira chamada à parte, e guarda o plano dos `SELECT`.  |
 | `comparar`     | Testa a estabilidade, alterna pares de rodadas, compara as respostas e dá o veredito.            |
 | `relatorio`    | Valida os achados e gera o resultado, o resumo, o painel e os chamados.                          |
 

@@ -17,11 +17,7 @@ Comece só com `original`. Declare cada cópia alterada quando ela existir.
   "openapi": "../loja-backend/openapi.json",
   "automacao": "../loja-testes-api",
   "api": { "endereco": "http://127.0.0.1:8080", "saude": "/actuator/health" },
-  "ambiente_k6": {
-    "USUARIO_CONSULTA": "consulta@loja.test",
-    "REQUISICOES_POR_SEGUNDO": "20",
-    "SEGUNDOS_DE_MEDICAO": "60"
-  },
+  "ambiente_k6": { "USUARIO_CONSULTA": "consulta@loja.test", "REQUISICOES_POR_SEGUNDO": "20", "SEGUNDOS_DE_MEDICAO": "60" },
   "segredos_k6": ["SENHA_API"],
   "banco": { "tipo": "postgresql", "conteiner": "loja-db", "base": "loja", "usuario": "loja" },
   "versoes": {
@@ -38,18 +34,7 @@ Comece só com `original`. Declare cada cópia alterada quando ela existir.
       "ambiente": { "SPRING_DATASOURCE_URL": "jdbc:postgresql://127.0.0.1:5433/loja" }
     }
   },
-  "restaurar": [
-    "docker",
-    "exec",
-    "loja-db",
-    "psql",
-    "-U",
-    "loja",
-    "-d",
-    "loja",
-    "-f",
-    "/massa/base.sql"
-  ],
+  "restaurar": ["docker", "exec", "loja-db", "psql", "-U", "loja", "-d", "loja", "-f", "/massa/base.sql"],
   "limites": { "requisicoes_por_segundo": 25, "minutos": 10, "erro_maximo_percentual": 1 }
 }
 ```
@@ -65,7 +50,7 @@ Comece só com `original`. Declare cada cópia alterada quando ela existir.
 - `segredos_k6` tem somente nomes de variáveis de ambiente. Os valores são lidos do processo e nunca gravados.
 - A CLI entrega ao k6 `ENDERECO_API` e `ARQUIVO_RESUMO`; não os declare.
 - `banco` hoje aceita PostgreSQL em contêiner. Sem banco identificado, a carga é recusada.
-- `restaurar` recria a base inteira, com esquema, índices e histórico de migrações, e roda antes de cada rodada. Ele precisa desfazer o que uma cópia alterada criar.
+- `restaurar` recria a base inteira, com esquema, índices e histórico de migrações, e roda antes de cada rodada. Ele precisa desfazer o que uma cópia alterada criar. Se o sistema usa um cache externo, como o Redis, limpe-o aqui também: senão a segunda versão medida encontra o cache cheio e parece mais rápida.
 
 ## O que o ambiente precisa ter
 

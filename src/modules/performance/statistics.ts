@@ -1,7 +1,15 @@
 import type { Medida, Par, Rodada } from '../../contracts/performance.js'
 
 /** Below this number of responses the p99 rests on too few calls. */
-const MIN_RESPONSES_P99 = 1000
+export const MIN_RESPONSES_P99 = 1000
+
+/** The first call may run a few metadata queries only once, so a small difference says nothing. */
+const CACHE_FACTOR = 2
+const CACHE_MIN_QUERIES = 5
+
+/** True when repeating a call makes far fewer queries than its first time: a cache answers them. */
+export const cacheHides = (first: number, repeated: number): boolean =>
+  first >= repeated * CACHE_FACTOR && first - repeated >= CACHE_MIN_QUERIES
 
 /** Middle value, or the mean of the two middle ones. */
 export function median(values: readonly number[]): number {

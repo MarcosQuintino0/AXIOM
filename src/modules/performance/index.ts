@@ -1,5 +1,5 @@
 export { compareVersions, DEFAULT_PAIRS, DEFAULT_STABILITY_ROUNDS } from './compare.js'
-export { diagnoseRunning, type RequestDiagnosis } from './diagnose.js'
+export { describeDiagnosis, diagnoseRunning } from './diagnose.js'
 export { buildMap, renderMap } from './map.js'
 export { type LoadedPerformanceMission, loadPerformanceMission } from './mission.js'
 export { parseProbeFile } from './requests.js'

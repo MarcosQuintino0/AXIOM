@@ -23,6 +23,7 @@ import {
   type Tone,
 } from './panel-parts.js'
 import { hasScreens } from './panel-prints.js'
+import { pendingScreens } from './ticket-screens.js'
 import { isOpen, noiseSentence, priorityNames, riskText } from './words.js'
 
 const statuses: Record<ReportFinding['situacao'], [Tone, 'check' | 'info' | 'alert', string]> = {
@@ -224,14 +225,16 @@ function whereTime(comparison: Comparacao): string {
 }
 
 /** Technical material, closed until someone needs it. */
-function technical({ achado, comparacao }: ReportFinding): string {
-  const unchecked = achado.nao_verificado.length
-    ? fold('Para o QA acompanhar: o que este teste não cobriu', list(achado.nao_verificado))
+function technical(finding: ReportFinding): string {
+  const { achado, comparacao } = finding
+  const pending = [...pendingScreens(finding), ...achado.nao_verificado]
+  const unchecked = pending.length
+    ? fold('Para o QA acompanhar: o que este teste não cobriu', list(pending))
     : ''
   const other = fold('Outra opção que avaliamos', `<p>${esc(achado.solucao.alternativa)}</p>`)
   if (!comparacao) return `${other}${unchecked}`
   const reasons = comparacao.veredito.motivos
-  const queries = `${queriesTable(comparacao, 'tela')}${queryGrowth(comparacao.ambiente)}`
+  const queries = `${queriesTable(comparacao)}${queryGrowth(comparacao.ambiente)}`
   return [
     reasons.length ? fold('Por que chegamos a esta situação', list(reasons)) : '',
     fold('Tempo de cada rodada', scroll('Tempo de cada rodada', pairsTable(comparacao))),

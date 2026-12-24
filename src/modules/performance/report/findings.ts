@@ -22,17 +22,33 @@ function evidence(fields: Fields): Evidencia {
   return { ...base, tipo, arquivo: fields.text('arquivo'), linha, trecho: fields.text('trecho') }
 }
 
-/** Excuses the reader cannot use: the source answers the first, and the second is QA work. */
+const notMeasured =
+  'dizer que não foi medido não é risco: conclua pelo código ou pergunte ao dev o que o código não mostra'
+const qaWork = 'conferir depois ou em outro ambiente é do QA: leve para "nao_verificado"'
+
+/**
+ * Excuses the reader cannot use: the source answers the first, and the second is QA work. A
+ * business term, such as the approval ("homologação") of a contract, is not one of them.
+ */
 const excuses: [RegExp, string][] = [
   [
-    /(?<!\p{L})não\s+(?:(?:foi|foram|está|estão)\s+)?(?:medi|mediu|medimos|medid[oa]s?)(?!\p{L})/iu,
-    'dizer que não foi medido não é risco: conclua pelo código ou pergunte ao dev o que o código não mostra',
+    /(?<!\p{L})não\s+(?:(?:foi|foram|está|estão|possível|conseguimos|deu|para)\s+)*(?:medi|medir|medimos|testar|testamos)(?!\p{L})/iu,
+    notMeasured,
   ],
+  [/(?<!\p{L})não\s+(?:foi|foram|está|estão)\s+(?:medid|testad)[oa]s?(?!\p{L})/iu, notMeasured],
+  [/(?<!\p{L})não\s+(?:medid|testad)[oa]s?\s*(?:[.,;:!?)]|$)/iu, notMeasured],
+  [/(?<!\p{L})sem\s+(?:medição|medir|testar)(?!\p{L})/iu, notMeasured],
   [
-    /(?<!\p{L})homologação(?!\p{L})/iu,
-    'acompanhar homologação é do QA: leve para "nao_verificado"',
+    /(?<!\p{L})(?:acompanh|valid|verifi|confer|confir|test|monitor|observ)\p{L}*\s(?:[^.?!]{0,40}\s)?(?:em\s+homologação|(?:em|no)\s+(?:staging|hml|rls|ambiente de teste))(?!\p{L})/iu,
+    qaWork,
   ],
+  [/(?<!\p{L})QA\s+(?:precisa|deve|vai|tem)(?!\p{L})/iu, qaWork],
 ]
+
+function refuseExcuses(fields: Fields, text: string): void {
+  const found = excuses.filter(([pattern]) => pattern.test(text)).map(([, message]) => message)
+  for (const message of new Set(found)) fields.problems.add(fields.where, message)
+}
 
 /** An open risk asks the developer one question; an answered one brings its conclusion. */
 function riskProblems({ situacao, conclusao, pergunta, motivo }: Risco): string[] {
@@ -60,7 +76,7 @@ function checkRisk(fields: Fields, risk: Risco): void {
   riskProblems(risk).forEach(add)
   const { alvo, conclusao, descricao, motivo, pergunta } = risk
   const text = [alvo, conclusao, descricao, motivo, pergunta].join(' ')
-  for (const [pattern, message] of excuses) if (pattern.test(text)) add(message)
+  refuseExcuses(fields, text)
 }
 
 function risk(fields: Fields, ids: ReadonlySet<string>): Risco {
@@ -123,6 +139,13 @@ function finding(fields: Fields): Achado {
   const riscos = fields.children('riscos').map((item) => risk(item, ids))
   if (!riscos.length)
     fields.problems.add(fields.where, 'lista de riscos vazia: diga o que foi verificado')
+  const proposed = solution(fields.child('solucao'))
+  // These also reach the ticket: a proof inside its risk, and the care when applying.
+  const proofs = evidencias.filter((item) =>
+    riscos.some((risk) => risk.evidencias.includes(item.id)),
+  )
+  for (const text of [...proofs.map((item) => item.mostra), ...(proposed.passos ?? [])])
+    refuseExcuses(fields, text)
   return {
     id,
     titulo: fields.text('titulo'),
@@ -132,7 +155,7 @@ function finding(fields: Fields): Achado {
     ...(fields.has('comparacao') ? { comparacao: fields.text('comparacao') } : {}),
     explicacao: fields.text('explicacao'),
     causa: { texto: causa.text('texto'), evidencias: cited },
-    solucao: solution(fields.child('solucao')),
+    solucao: proposed,
     riscos,
     evidencias,
     condicoes: fields.text('condicoes'),

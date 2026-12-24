@@ -1,4 +1,5 @@
 import type { Comparacao } from '../../../contracts/performance.js'
+import { MIN_RESPONSES_P99 } from '../statistics.js'
 import { change, ms, num, percent, upTo } from './format.js'
 import type { ReportFinding } from './model.js'
 import {
@@ -64,7 +65,7 @@ function comparisonTable(comparison: Comparacao): Block {
   const rows = [
     cells(typical),
     percentileCells(comparison, 'p95'),
-    percentileCells(comparison, 'p99'),
+    ...(comparison.medida_principal === 'p99' ? [percentileCells(comparison, 'p99')] : []),
     ...queryRows(comparison),
     cells(errors),
   ]
@@ -76,6 +77,19 @@ function repeated({ pares, resumo }: Comparacao): string {
   const all = favorable === pares.length
   const agreed = all ? 'em todas' : `em ${num(favorable)} delas`
   return `Repetimos o antes e depois ${num(pares.length)} vezes, e ${agreed} a versão nova foi mais rápida.`
+}
+
+/** With few responses the p99 rests on a handful of calls, so it is not shown at all. */
+function measureNote({ medida_principal: measure, pares }: Comparacao): string {
+  if (measure === 'p99') return ''
+  const fewest = Math.min(
+    ...pares.flatMap(({ original, alterada }) => [original.respostas, alterada.respostas]),
+  )
+  const reason =
+    fewest < MIN_RESPONSES_P99
+      ? `: uma rodada teve ${num(fewest)} respostas, e o p99 pede pelo menos ${num(MIN_RESPONSES_P99)}`
+      : ''
+  return ` Usamos o p95 no lugar do p99${reason}.`
 }
 
 /** A gain that is only in the slower calls says what happened to the others. */
@@ -101,7 +115,7 @@ export function resultSection(finding: ReportFinding, comparison: Comparacao): B
     comparisonTable(comparison),
     ...slowerP95(comparison),
     paragraph(
-      `${repeated(comparison)} O ganho vale para este teste local; em produção ele pode ser diferente.`,
+      `${repeated(comparison)} O ganho vale para este teste local; em produção ele pode ser diferente.${measureNote(comparison)}`,
     ),
     ...screenResult(finding),
     ...environmentResult(finding),
