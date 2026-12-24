@@ -131,12 +131,33 @@ function isLabelAlone(node: ts.Node) {
   return ts.isRegularExpressionLiteral(text) && /:(?:\\s\*|\s)*\$?\/\w*$/.test(text.text)
 }
 
-/** The locator given to `expect`, when it is written there. */
+/** The locator given to `expect` or `expect.soft`, when it is written there. */
 function targetOf(expression: ts.Expression): ts.Expression | undefined {
   if (ts.isPropertyAccessExpression(expression)) return targetOf(expression.expression)
   if (!ts.isCallExpression(expression)) return undefined
-  if (expression.expression.getText() === 'expect') return expression.arguments[0]
+  if (/^expect(?:\.soft)?$/.test(expression.expression.getText())) return expression.arguments[0]
   return targetOf(expression.expression)
+}
+
+/** `total.first()` is still the label `total`. */
+function withoutPosition(node: ts.Expression): ts.Expression {
+  if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return node
+  const { name, expression } = node.expression
+  return ['first', 'last', 'nth'].includes(name.text) ? withoutPosition(expression) : node
+}
+
+/** Labels kept in a variable, a field or an object of page elements. */
+function labelHolders(source: ts.SourceFile) {
+  return [...nodes(source)].flatMap((node) => {
+    const holds = (name: ts.Node, value: ts.Expression | undefined) =>
+      value && isLabelAlone(withoutPosition(value)) ? [{ node, name: name.getText() }] : []
+    if (ts.isVariableDeclaration(node) || ts.isPropertyDeclaration(node))
+      return holds(node.name, node.initializer)
+    if (ts.isPropertyAssignment(node)) return holds(node.name, node.initializer)
+    return ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
+      ? holds(node.left, node.right)
+      : []
+  })
 }
 
 const LABEL =
@@ -144,15 +165,18 @@ const LABEL =
 
 /** A value expected inside its label: when it moves to a sibling, the test fails by mistake. */
 function labelIssues(source: ts.SourceFile) {
-  const page = source.fileName.endsWith('.tela.ts')
+  const held = labelHolders(source)
+  // A page object does not say what is expected of the label: remind without blocking.
+  if (!source.fileName.endsWith('.spec.ts'))
+    return held.map(({ node }) => alert('valor-preso-ao-rotulo', lineOf(source, node), LABEL))
+  const names = new Set(held.map(({ name }) => name))
   return [...nodes(source)].flatMap((node) => {
-    // A page object does not say what is expected of the label: remind without blocking.
-    if (page && ts.isPropertyAssignment(node) && isLabelAlone(node.initializer))
-      return [alert('valor-preso-ao-rotulo', lineOf(source, node), LABEL)]
     const found = assertionOf(node)
     if (!found || !['toHaveText', 'toContainText'].includes(found.matcher)) return []
     const target = targetOf(found.call.expression)
-    if (!target || !isLabelAlone(target)) return []
+    if (!target) return []
+    const label = withoutPosition(target)
+    if (!isLabelAlone(label) && !names.has(label.getText())) return []
     return [blocker('valor-preso-ao-rotulo', lineOf(source, node), LABEL)]
   })
 }

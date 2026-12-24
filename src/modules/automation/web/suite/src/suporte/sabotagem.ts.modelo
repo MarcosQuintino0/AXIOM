@@ -26,7 +26,7 @@ export interface Sabotagem {
     | 'lista-vazia'
     | 'item-a-mais'
     | 'valor'
-  alvos: { metodo: string; caminho: string }[]
+  alvos: { origem: string; metodo: string; caminho: string }[]
   campo?: string
   opcoes?: string[]
   gravadas?: Gravada[]
@@ -47,8 +47,10 @@ function salvar(pasta: string, info: TestInfo, conteudo: unknown): void {
 
 const doAlvo = (pedido: Request, plano: Sabotagem) =>
   plano.alvos.some(
-    ({ metodo, caminho }) =>
-      pedido.method() === metodo && normalizarCaminho(pedido.url()) === caminho,
+    ({ origem, metodo, caminho }) =>
+      pedido.method() === metodo &&
+      new URL(pedido.url()).origin === origem &&
+      normalizarCaminho(pedido.url()) === caminho,
   )
 
 async function falharEscrita(rota: Route, plano: Sabotagem): Promise<void> {

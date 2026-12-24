@@ -143,6 +143,15 @@ const specCases: [string, string][] = [
   ['teste-ignorado', passing.replace('test(', 'test.fail(')],
   ['id-repetido', passing + '\n' + passing.replace('mostra o', 'exibe o')],
   [
+    'valor-preso-ao-rotulo',
+    passing.replace(
+      'await expect(',
+      `const total = page.getByText('Total:')
+    await expect.soft(total.first()).toContainText('5')
+    await expect(`,
+    ),
+  ],
+  [
     'valor-da-tela',
     passing.replace(
       'await expect(',
@@ -243,5 +252,5 @@ test('create never overwrites and adds the database helper only on request', (co
   // The repository ignores .env files: the example must still reach whoever installs the kit.
   const example = 'src/modules/automation/web/suite/.env.exemplo.modelo'
   assert.ok(existsSync(join(local, '.env.exemplo')))
-  assert.equal(spawnSync('git', ['check-ignore', '-q', example]).status, 1)
+  assert.equal(spawnSync('git', ['check-ignore', '--no-index', '-q', example]).status, 1)
 })

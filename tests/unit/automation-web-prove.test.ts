@@ -47,7 +47,14 @@ test('sabotages follow the writes and mark what the test filled as essential', (
 })
 
 test('hidden identifiers are left alone: they would write into the record of someone else', () => {
-  const campos = { name: 'Ana', customerId: 7, 'item.id': 'a1', order_id: 9 }
+  const campos = {
+    name: 'Ana',
+    customerId: 7,
+    'item.id': 'a1',
+    id_cliente: 9,
+    clienteID: 10.5,
+    'user[id]': 3,
+  }
   const write = call({ enviado: { formato: 'json', campos, secretos: [] } })
   const fields = names([write]).filter(([name]) => String(name).startsWith('campo:'))
   assert.deepEqual(fields, [['campo:name', false]])

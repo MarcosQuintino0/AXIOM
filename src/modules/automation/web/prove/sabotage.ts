@@ -8,6 +8,7 @@ const AUTH =
 const LOCAL = /^(?:localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/
 
 interface Target {
+  origem: string
   metodo: string
   caminho: string
 }
@@ -51,7 +52,7 @@ function ownCalls(recording: Recording) {
 }
 
 const endpointOf = (call: Call) => `${call.metodo} ${call.caminho}`
-const targetOf = (call: Call) => ({ metodo: call.metodo, caminho: call.caminho })
+const targetOf = ({ origem, metodo, caminho }: Call): Target => ({ origem, metodo, caminho })
 
 function savedResponses(calls: Call[]) {
   return calls.map(({ status, cabecalhos, corpo, enviado }) => ({
@@ -86,16 +87,23 @@ function writeSabotage(
   }
 }
 
-/** Changing a hidden identifier would write into a record that is not of this test. */
-const IDENTIFIER = /(?:^|[.\]_-])(?:id|uuid|guid|key)s?$|(?:Id|Uuid|Guid|Key)s?$/
+const IDENTIFIERS = new Set(['id', 'ids', 'uuid', 'guid', 'key'])
+
+/** customerId, id_cliente, user[id]: the last name of the path has an identifier word. */
+function isIdentifier(field: string) {
+  const name = field.split(/[.[\]]+/).findLast(Boolean) ?? ''
+  const words = name.replace(/([a-z\d])([A-Z])/g, '$1 $2').split(/[\s_-]+/)
+  return words.some((word) => IDENTIFIERS.has(word.toLowerCase()))
+}
 
 function fieldSabotages(calls: Group, recording: Recording) {
   const [first] = calls
   return Object.entries(first.enviado.campos).flatMap(([campo, value]) => {
     const filled = typedBy(recording, value)
-    if (!filled && IDENTIFIER.test(campo)) return []
     if (!filled && (value === '' || (Array.isArray(value) && !value.length))) return []
     const opcoes = choices(recording, value)
+    // Another identifier is another record, maybe of someone else: only what the screen offered.
+    if (isIdentifier(campo) && !opcoes.length) return []
     const detail = { priority: filled ? 2 : 4, essential: filled, campo, opcoes }
     return [writeSabotage(calls, 'campo', detail)]
   })

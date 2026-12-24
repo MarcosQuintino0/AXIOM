@@ -35,7 +35,7 @@ O esperado só pode vir de documento do produto, chamado, pedido ou resposta do 
 6. **Escrever.** Um comportamento por teste, dados próprios, conferência do resultado que importa para o usuário e do que ficou gravado.
 7. **Provar.** `qa automation web prove PASTA`. Ele roda três vezes, embaralha a ordem e simula defeitos na rede para ver se os testes acusam. Durante a escrita use `--casos ID`, que devolve `parcial`. Teste vermelho: siga [quando um teste falha](references/quando-falha.md). Nunca mude o esperado para ficar verde.
 8. **Revisar.** Uma vez por entrega, chame um subagente só de leitura com o texto de [revisor](references/revisor.md). Corrija o que ele provar e rode a prova completa de novo se algo mudou.
-9. **Entregar.** Resposta curta: veredito da prova, casos por regra, defeitos com esperado e observado, perguntas abertas e o que ficou sem teste. Não diga pronto com veredito `reprovado`.
+9. **Entregar.** Resposta curta: veredito da prova, casos por regra, defeitos com esperado e observado, perguntas abertas e o que ficou sem teste. Só diga pronto com `pronto` ou `pronto-com-defeitos` e `entrega: true`.
 
 Sem ninguém para responder, entregue o que tem regra, deixe as perguntas registradas e não preencha a lacuna por conta própria.
 

@@ -26,31 +26,57 @@ export interface Round {
   problems: string[]
 }
 
-/** Stop the runner and everything it started: a browser or npm left behind would hold the output. */
-function stopTree(child: ChildProcess) {
-  if (!child.pid) return
-  if (process.platform === 'win32')
-    spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore' })
-  else process.kill(-child.pid, 'SIGKILL')
+/** Stop the runner and everything it started. A process that is already gone is not an error. */
+function stopTree({ pid, stdout, stderr }: ChildProcess) {
+  stdout?.destroy()
+  stderr?.destroy()
+  if (!pid) return
+  if (process.platform === 'win32') {
+    const command = ['/pid', String(pid), '/t', '/f']
+    spawn('taskkill', command, { stdio: 'ignore' }).on('error', () => undefined)
+    return
+  }
+  try {
+    process.kill(-pid, 'SIGKILL')
+  } catch {
+    // The whole group had already ended.
+  }
 }
 
 function execute(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv) {
-  return new Promise<{ code: number; output: string }>((done) => {
+  return new Promise<{ code: number; output: string }>((done, fail) => {
     const shell = args.length === 0
+    // On POSIX the child leads its own group, so that the whole tree can be stopped at once.
     const detached = process.platform !== 'win32'
     const child = spawn(command, args, { cwd, env, shell, detached })
-    const limit = setTimeout(() => stopTree(child), PROCESS_LIMIT_MS)
     let output = ''
     const collect = (chunk: Buffer) => {
       output = (output + chunk.toString()).slice(-20_000)
     }
+    const interrupt = () => {
+      stopTree(child)
+      settle()
+      fail(new Error('Interrupted: the test run was stopped'))
+    }
+    const limit = setTimeout(() => {
+      stopTree(child)
+      finish(1, output + '\nTime limit reached: the run was stopped')
+    }, PROCESS_LIMIT_MS)
+    const settle = () => {
+      clearTimeout(limit)
+      process.off('SIGINT', interrupt)
+      process.off('SIGTERM', interrupt)
+    }
+    const finish = (code: number, text: string) => {
+      settle()
+      done({ code, output: text })
+    }
+    process.once('SIGINT', interrupt)
+    process.once('SIGTERM', interrupt)
     child.stdout.on('data', collect)
     child.stderr.on('data', collect)
-    child.on('error', (error) => done({ code: 1, output: error.message }))
-    child.on('close', (code) => {
-      clearTimeout(limit)
-      done({ code: code ?? 1, output })
-    })
+    child.on('error', (error) => finish(1, error.message))
+    child.on('close', (code) => finish(code ?? 1, output))
   })
 }
 

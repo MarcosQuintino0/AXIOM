@@ -16,7 +16,7 @@ Tudo de que você precisa para preencher `plano.json` está aqui. Não leia o c�
 }
 ```
 
-- `fontes.tipo`: `documento`, `chamado`, `pedido` ou `resposta`. O arquivo é um texto dentro da suíte, em `docs/fontes/`.
+- `fontes.tipo`: `documento`, `chamado`, `pedido` ou `resposta`. O arquivo é um texto fora do produto. Prefira uma cópia em `docs/fontes/`.
 - `casos.tipo`: `positivo`, `negativo`, `limite`, `permissao`, `erro`, `estado` ou `consistencia`. `risco`: `critico` ou `comum`.
 - `trecho`: cópia literal, de uma frase que decide o esperado. `perguntas.regra` é opcional. Não há outros campos.
 - Cada regra precisa de caso, de motivo em `semTeste` ou de pergunta. Cada caso tem um teste com o ID no fim do título, em `tests/ASSUNTO/nome.spec.ts`.
@@ -37,7 +37,7 @@ Use o código no campo `regra` do caso, sem criar a regra. Elas não justificam 
 
 ## O que a prova simula
 
-Ela grava as chamadas de cada teste e repete o teste com um erro por vez. Todo teste precisa cair com pelo menos um. Em caso `critico`, a gravação e cada campo que o teste preencheu precisam ser acusados por algum teste da suíte.
+Ela grava as chamadas de cada teste e repete o teste com um erro por vez. Todo teste que a prova alcança precisa cair com pelo menos um. Em caso `critico`, a gravação e cada campo que o teste preencheu precisam ser acusados por algum teste da suíte.
 
 | Sabotagem | O que simula |
 | --- | --- |

@@ -39,7 +39,7 @@ qa automation web prove .
 
 ## Conferir
 
-`qa automation web check` lê a suíte sem executá-la. Ele bloqueia, entre outros pontos, trecho que não está na fonte, código ou tela usados como fonte, caso sem teste, teste sem caso, teste pulado ou focado, espera por tempo fixo e conferência que não compara nada. O lint da suíte, que roda na prova, recusa também clique forçado e repetição de tentativa.
+`qa automation web check` lê a suíte sem executá-la. Ele bloqueia, entre outros pontos, trecho que não está na fonte, código ou tela usados como fonte, caso sem teste, teste sem caso, teste pulado ou focado, espera por tempo fixo e conferência que não compara nada. O lint da suíte, que roda na prova, recusa também clique forçado.
 
 ## Provar
 
@@ -82,5 +82,6 @@ Prefira a API. O apoio opcional separa leitura, em transação somente leitura, 
 - A prova mede a força contra erros vistos na rede. Um erro que só existe no desenho da tela depende das conferências do teste e da revisão.
 - Página renderizada no servidor, sem chamadas de dados, recebe menos sabotagens.
 - Escrita por WebSocket não é sabotada.
+- Um identificador enviado pela tela só é trocado por outra opção de uma lista ou grupo nativo. A escolha em lista personalizada depende da conferência do teste.
 - Telas abertas com `browser.newContext()` dentro do teste não são sabotadas.
 - O comando não confirma que a fonte está atualizada nem quem a aprovou.
