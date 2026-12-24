@@ -230,6 +230,18 @@ test('asks the developer about more calls when there is no load test', async (t)
   assert.match(asked, /A tela passa a fazer 4 chamadas ao mesmo tempo, antes era 1\./)
 })
 
+test('the same calls side by side become a ticket that tells how many run together', async (t) => {
+  const calls = { original: { total: 4, together: false }, alterada: { total: 4, together: true } }
+  const built = fixture(t, { calls, behaviour: { chamadas_mudaram: true } })
+  const limites = { erro_maximo_percentual: 1 } as NonNullable<typeof built.loaded.mission.limites>
+  const loaded = { ...built.loaded, mission: { ...built.loaded.mission, limites } }
+  const text = JSON.stringify(ticketBlocks(await loadModel(loaded, built.findings)))
+  assert.match(
+    text,
+    /Dev precisa avaliar[^]*A tela passa a fazer 4 chamadas ao mesmo tempo, antes era 1\./,
+  )
+})
+
 test('waits for the joint comparison when the mission has load tests', async (t) => {
   const calls = { original: one, alterada: { total: 2, together: false } }
   const built = fixture(t, { calls, behaviour: { chamadas_mudaram: true } })

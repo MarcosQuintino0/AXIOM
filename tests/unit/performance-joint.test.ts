@@ -63,6 +63,18 @@ test('a screen that asks more of the server demands a new load test of those rou
   assert.equal(newLoadOf(before, before).api_precisa_de_nova_carga, false)
 })
 
+test('the same calls made side by side are not new load, but one more on the way back is', () => {
+  const queue = visit([call('/api/a', 0), call('/api/b', 500)])
+  const together = visit([call('/api/a', 0), call('/api/b', 0)])
+  assert.deepEqual(newLoadOf([queue], [together]).rotas_para_nova_carga, [])
+  const back = (calls: VisitaMedida['chamadas']) => ({ ...visit(calls), tipo: 'retorno' as const })
+  const again = newLoadOf(
+    [queue, back([call('/api/a', 0)])],
+    [queue, back([call('/api/a', 0), call('/api/a', 500)])],
+  )
+  assert.deepEqual(again.rotas_para_nova_carga, ['GET /api/a', 'GET /api/b'])
+})
+
 test('measures the four arms, restarting the backend between groups, and never sums', async (t) => {
   const { loaded } = jointMission(t)
   const { deps, backends } = fakeDeps(TIMES)

@@ -1,5 +1,5 @@
 import type { VisitaMedida } from '../../../contracts/screen-measure.js'
-import { type CallCounts, callCounts, callsIncreased } from '../screen/measure/call-counts.js'
+import { type CallCounts, callCounts } from '../screen/measure/call-counts.js'
 import { routeOf } from '../shared/routes.js'
 import { median } from '../shared/statistics.js'
 
@@ -45,22 +45,26 @@ function reasonOf(before: CallCounts, after: CallCounts): string {
 }
 
 /**
- * Whether the changed screen asks more of the API than the original, and which routes to test again.
- * When only the number of simultaneous calls grew, every route of the changed screen is listed.
+ * Whether the changed screen makes more calls than the original, and which routes to test again.
+ * The same calls made side by side are not new load: the ticket tells the developer how many now
+ * run at the same time, and a load test of each route alone would not show that.
  */
 export function newLoadOf(
   original: readonly VisitaMedida[],
   altered: readonly VisitaMedida[],
 ): NewLoad {
   const [before, after] = [callCounts(original), callCounts(altered)]
-  if (!callsIncreased({ original: before, alterada: after }))
+  const [old, changed] = [perRoute(original), perRoute(altered)]
+  const grown = [...changed].filter(([route, count]) => count > (old.get(route) ?? 0))
+  const more = (['primeira', 'retorno'] as const).some(
+    (kind) => after[kind].total > before[kind].total,
+  )
+  if (!grown.length && !more)
     return {
       api_precisa_de_nova_carga: false,
       motivo_da_nova_carga: null,
       rotas_para_nova_carga: [],
     }
-  const [old, changed] = [perRoute(original), perRoute(altered)]
-  const grown = [...changed].filter(([route, count]) => count > (old.get(route) ?? 0))
   const routes = grown.length ? grown.map(([route]) => route) : [...changed.keys()]
   return {
     api_precisa_de_nova_carga: true,

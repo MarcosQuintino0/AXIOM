@@ -86,7 +86,7 @@ O diff ignora caches (como `.angular`, `.vite` e `.turbo`) e saídas de compila�
 
 Na tela, uma medida que não é a principal só aparece como maior ou menor quando a comparação a confirmou. Uma correção que também muda o servidor usa o campo `servidor` do achado. Ela exige a medição de tela e API juntas comprovada, que pode ser a única prova do achado, e o chamado traz os dois diffs, como foram gravados, e a ordem de publicação.
 
-O teste de carga citado no achado só vale completo, com a carga entregue e erros dentro do limite. Em missão só de tela não há carga: o chamado sai, e o aumento de chamadas fica em "Dev precisa avaliar".
+O teste de carga citado no achado só vale completo, com a carga entregue e erros dentro do limite. Em missão só de tela não há carga: o chamado sai, e o aumento de chamadas fica em "Dev precisa avaliar". As mesmas chamadas feitas juntas não pedem novo teste de carga: o chamado diz quantas passam a sair ao mesmo tempo.
 
 ## Como o antes e depois é provado
 

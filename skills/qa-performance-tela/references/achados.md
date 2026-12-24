@@ -60,7 +60,7 @@ Os achados de tela vão em `achados_de_tela`, no mesmo `achados.json`. Você esc
 | `servidor`       | Opcional, quando a correção também muda o servidor. Veja abaixo.                             |
 | `comparacao_api` | `--id` das comparações k6 feitas com o novo número de chamadas. Obrigatório se aumentou.     |
 
-O teste de carga só vale completo (5 pares), com a carga entregue e erros dentro do limite da missão. Missão só de tela não tem carga: o chamado sai com o aviso em "Dev precisa avaliar".
+O teste de carga só vale completo (5 pares), com a carga entregue e erros dentro do limite da missão. Missão só de tela não tem carga: o chamado sai com o aviso em "Dev precisa avaliar". As mesmas chamadas feitas juntas não pedem novo teste: o chamado diz quantas saem ao mesmo tempo.
 
 ## Correção que também muda o servidor
 
