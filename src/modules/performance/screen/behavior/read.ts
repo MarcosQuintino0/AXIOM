@@ -9,7 +9,7 @@ import type { Place } from './reread.js'
 import { QUIET_SCRIPT, settle } from './settle.js'
 import { type Situation, situationsOf, WINDOWS } from './situations.js'
 import { takeSnapshot } from './snapshot.js'
-import { simulateState } from './state.js'
+import { type SimulatedState, simulateState } from './state.js'
 import type { Janela, ReadInput, ScreenReading, SituationReading } from './types.js'
 import { type PageWatch, watchPage } from './watch.js'
 
@@ -94,12 +94,18 @@ async function runSteps(
   return []
 }
 
+/** What is followed while the screen is open. */
+interface Observed {
+  watch: PageWatch
+  state: SimulatedState | undefined
+}
+
 /** Open the screen and do what the situation asks; problems are recorded, not thrown. */
 async function play(
   page: Page,
   situation: Situation,
   input: ReadInput,
-  watch: PageWatch,
+  { watch, state }: Observed,
 ): Promise<string[]> {
   const { script, environment } = input
   const expected = situation.estado?.esperar ?? script.pronto
@@ -116,9 +122,11 @@ async function play(
       () => false,
     )
   const failures = appeared ? [] : [`"${expected}" não apareceu`]
-  // A delayed answer is read while it is still on its way: that is the loading screen.
+  // A delayed answer is read while it is still on its way: that is the loading screen, with
+  // everything else in the page already in place.
+  if (appeared) state?.hold()
+  await settle(page, watch, state?.held)
   if (situation.estado?.atraso_ms) return failures
-  await settle(page, watch)
   if (!situation.passos.length || !appeared) return failures
   const { steps, secrets } = expandScript({ entrar: situation.passos }, process.env)
   input.secrets.push(...secrets)
@@ -132,14 +140,16 @@ async function readSituation(
   janela: Janela,
 ): Promise<SituationReading> {
   const { context, page, guard } = await openFresh(browser, input, janela)
+  const timeoutMs = input.timeoutMs ?? DEFAULT_TIMEOUT_MS
   try {
     const state = situation.estado
-      ? await simulateState(context, situation.estado, targetsOf(input))
+      ? await simulateState(context, situation.estado, targetsOf(input), timeoutMs)
       : undefined
     const watch = watchPage(page, input.secrets, BLANK)
-    const failures = await play(page, situation, input, watch)
+    const failures = await play(page, situation, input, { watch, state })
     const shot = await takeSnapshot(page, input.script.esconder, input.secrets)
     // The loading screen is read early; the calls still on their way are counted all the same.
+    state?.release()
     if (situation.estado?.atraso_ms) await settle(page, watch)
     if (state && !state.used()) failures.push(`a chamada ${situation.estado!.api} não aconteceu`)
     const [problem] = guard.problems

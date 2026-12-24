@@ -16,8 +16,8 @@ export interface PageWatch {
   liveData: () => number
   downloads: Promise<string>[]
   maxSimultaneous: () => number
-  /** Requests of any kind still waiting for an answer. */
-  pending: () => number
+  /** Requests of any kind still waiting for an answer, but the ones the tool itself holds. */
+  pending: (held?: ReadonlySet<Request>) => number
   /** Milliseconds since a request last started or ended. */
   idleFor: () => number
 }
@@ -81,7 +81,7 @@ export function watchPage(page: Page, secrets: readonly string[], ignore: string
     downloads: [],
     maxSimultaneous: () => max,
     liveData: () => live,
-    pending: () => inFlight.size,
+    pending: (held) => [...inFlight].filter((request) => !held?.has(request)).length,
     idleFor: () => Date.now() - changed,
   }
   watchErrors(page, secrets, watch.console)
