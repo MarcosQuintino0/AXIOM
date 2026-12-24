@@ -161,7 +161,7 @@ Você escreve texto e referências. Os tempos, porcentagens e contagens vêm das
 ## O que o painel usa
 
 - `nome`, em `achados` e em `sem_recomendacao`: o nome que uma pessoa reconhece, como "Relatório de comissões". Preencha sempre; sem ele o painel mostra o texto da API.
-- `conjunto`, no topo: o `--id` da comparação em que a cópia com **todas** as mudanças comprovadas juntas foi medida contra o original. É o "Sistema inteiro" do painel e só existe com **duas ou mais mudanças comprovadas**: com uma só, omita (o bloco some); com duas ou mais e sem ele, o painel diz que o conjunto não foi medido. Só aparece como ganho quando o veredito é comprovado.
+- `conjunto`, no topo: o `--id` da comparação em que a cópia com **todas** as mudanças comprovadas juntas foi medida contra o original. Use um teste k6 que chame todas as APIs alteradas: o painel mostra o nome da API declarada nele. É o "Sistema inteiro" do painel e só existe com **duas ou mais mudanças comprovadas**: com uma só, omita (o bloco some); com duas ou mais e sem ele, o painel diz que o conjunto não foi medido. Só aparece como ganho quando o veredito é comprovado.
 - O relatório recusa o `conjunto` quando:
   - é a mesma comparação de um achado: meça todas as mudanças juntas em outra comparação;
   - parte de uma versão original diferente da dos achados: compare com a mesma;

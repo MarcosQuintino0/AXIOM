@@ -47,7 +47,7 @@ function wholeSystem({ conjunto }: ReportModel): string[] {
   const verdict = wholeVerdict(conjunto).replace(/^[SG]/, (letter) => letter.toLowerCase())
   return [
     '',
-    `**Sistema inteiro, com as mudanças juntas:** p95 ${ms(before)} para ${ms(after)}, ${verdict}.`,
+    `**Sistema inteiro, com as mudanças juntas, no teste de ${plain(conjunto.api)}:** p95 ${ms(before)} para ${ms(after)}, ${verdict}.`,
   ]
 }
 

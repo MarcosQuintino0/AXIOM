@@ -49,7 +49,8 @@ function wholeSystem(model: ReportModel): string {
       ? block('Sistema inteiro', 'As mudanças juntas, no sistema inteiro, não foram medidas.', '')
       : ''
   const { before, after } = across(conjunto, 'mediana_ms')
-  const lead = `As mudanças juntas, na mesma comparação. A chamada típica foi de ${ms(before)} para ${ms(after)}.`
+  const measured = model.achados.find(({ achado }) => achado.api === conjunto.api)?.achado
+  const lead = `As mudanças juntas, na mesma comparação. A chamada típica foi de ${ms(before)} para ${ms(after)}. Medido no teste de ${measured?.nome ?? conjunto.api}.`
   return block('Sistema inteiro', lead, wholeResult(conjunto))
 }
 
