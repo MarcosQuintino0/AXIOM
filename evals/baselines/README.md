@@ -174,3 +174,5 @@ Referência de planejamento de fronteiras · [7d64414](../results/fronteiras-202
 
 Referência do [Knowledge Core](../results/evolucao-conhecimento.md) · `f9fa0bf`, 12 perguntas sintéticas, 6 de 11 consultas elegíveis completas e uma fonte vencida corretamente omitida.
 O [histórico em JSON](knowledge-open-1.json) separa métricas de consulta e de agentes. O valor `null` indica ausência de rodada.
+
+[Conhecimento V5 a V10](../results/evolucao-conhecimento-2.md) · `9a553cc` com continuação, 53 provas completas em 90 perguntas respondíveis, dez lacunas separadas.

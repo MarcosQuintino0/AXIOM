@@ -127,3 +127,37 @@ contagem total. O campo `rule` identifica o registro afetado, inclusive
 documento ou parecer. Leia o texto original e confira as
 [regras de revisão](parecer-conhecimento.md) antes de decidir.
 Veja a [medição local](medicao-conhecimento.md).
+
+## Piloto de busca e transporte
+
+Em `query` e `context`, escolha as opções necessárias. Com um acervo
+de laboratório já preparado, execute na raiz da ferramenta.
+
+```sh
+npm run --silent knowledge:local -- context ./qa scope.json catalog.json investigate "prazo de retirada" --continuation --definitions --reviews --terminology --compact
+```
+
+- `--definitions` procura uma explicação explícita do termo usado, como
+  “Dia útil significa ...”, na mesma fonte, origem, versão e vigência.
+  Uma simples propriedade não basta. Definições distintas geram um aviso.
+- `--reviews` tenta incluir a refutação ligada ao alvo, inclusive a de um
+  resumo que distorceu uma regra. Verifique o alvo antes de decidir.
+- `--terminology` considera plurais com singular comprovado e equivalências
+  locais, como `@claim term:estorno=devolução`. Uma cadeia aceita até duas
+  ligações com prova. Na pergunta “nota fiscal”, a expressão declarada
+  protege contra a expansão isolada de “nota”. Se a pergunta mencionar
+  “nota” separadamente, as duas podem valer. Trechos de documentos ainda
+  podem conter uma palavra com outro sentido. Confira a frase original.
+- `--compact` vem por último. O marcador `transport` indica
+  `format=knowledge-compact` e `version=1`. A resposta omite a cópia
+  serializada `context`. Permanecem o escopo, os trechos, os diagnósticos e
+  o tamanho original em `usedChars`. Veja a [reconstrução](../../src/modules/knowledge/transport.ts).
+
+No modo híbrido, os pareceres entram antes das definições, depois da
+seleção e das continuações. Cada apoio ocupa uma posição e respeita o
+saldo de caracteres. Não há expansão recursiva dos apoios. Consulte
+`omitted.support` para falta de espaço, limite, ambiguidade ou retenção.
+Uma declaração de glossário refutada ou de autoridade incerta perde a
+função de equivalência também sem opções. `omitted.withheldTerms` conta
+correspondências literais bloqueadas quando houver. O campo não cobre
+todas as variações de plural nem todos os elos indiretos.

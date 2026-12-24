@@ -93,3 +93,4 @@ Crie EXP-NNNN.md antes da avaliação. Registre objetivo, commits da referência
 - [Compartilhar um caso de referência](EXP-0004.md)
 - [Conferência de fronteiras em planos de teste](EXP-0007.md)
 - [Prova completa e decisões no Knowledge Core](EXP-0067.md)
+- [Prova completa em casos novos e custo do operador](EXP-0068.md)

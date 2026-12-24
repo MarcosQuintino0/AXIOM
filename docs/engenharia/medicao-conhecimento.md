@@ -88,3 +88,56 @@ Para medir uso entre as missões elegíveis com resumo recebido, some
 Mostre as faltantes, falhas e interrupções ao lado da taxa. Nunca use
 `collections.observed` como numerador dessa fração, pois ele também
 conta consultas fora do grupo elegível.
+
+## Comparação V5 a V10
+
+Na raiz com dependências instaladas, rode a coleção aberta ou passe uma
+lista sintética local via entrada padrão. Reserve o segundo comando para
+dados de desenvolvimento fora do Git, sem produtos reais ou reserva cega.
+
+```powershell
+npm.cmd run --silent knowledge:benchmark -- --study
+Get-Content -Raw -Encoding utf8 .\casos.json | npm.cmd run --silent knowledge:benchmark -- --study --external
+```
+
+Um exemplo de entrada com uma regra simples seria
+
+```json
+[{"category":"simple","query":"validade do vale","observed":"Aceitou no terceiro dia.","lines":["O vale dura dois dias."],"required":[1],"expected":"defect"}]
+```
+
+As linhas começam em 1. Use `missing` com lista vazia quando faltar regra.
+O [validador](../../scripts/knowledge-benchmark/challenge-input.ts) define
+os outros tipos e limites. Só o avaliador conhece o gabarito. O relatório
+contém números por posição do caso e perfil, sem o texto de entrada.
+Confira o identificador da coleção, versão do código e opções antes de
+comparar ganhos e perdas. Para denominadores, perfis e limitações, consulte
+o [estudo](../../evals/results/evolucao-conhecimento-2.md). O comando mede
+a busca local. A rodada de agentes é um experimento separado.
+
+## Entrega automática por produto
+
+Na sessão autorizada do operador, `QA_KNOWLEDGE_USAGE=1` acrescenta
+`knowledgeUsage` às respostas instrumentadas de preparo e retomada.
+Não use cadastro de produto em revisão independente ou avaliação cega.
+Conte uma entrega por resposta do comando. `requested` conta contextos
+pedidos pela rota. `attempts` conta os envolvidos na consulta, inclusive
+quando uma falha anterior à busca deixa o acervo indisponível. `errors`
+conta tentativas sem resposta. Uma resposta vazia entra em `empty`.
+Uma exceção que interrompe o comando pode impedir a emissão do resumo.
+Conte essa falta separadamente. Um mesmo conflito pode aparecer em
+dois contextos. A duração cobre a consulta antes da compactação.
+
+A ferramenta não salva uma série histórica. Se precisar consolidar dados,
+separe apenas o resumo numérico e seus rótulos fixos. A resposta completa
+pode conter material privado. Entrega não demonstra leitura nem frequência
+de pesquisa espontânea. Para buscas manuais use a sessão descrita acima.
+Ela aceita as opções de ampliação. Seu resumo conta apoio sem espaço ou
+sem vaga. Confira ambiguidades e retenções na própria resposta.
+
+De forma independente, `QA_KNOWLEDGE_PILOT=expanded` ativa as quatro
+[opções de busca](consulta-hibrida.md) na entrega automática.
+`QA_KNOWLEDGE_PILOT=compact` acrescenta o transporte compacto. Se a
+reconstrução falhar a entrega automática preserva o formato completo.
+Use apenas com consumidores preparados. Remova as duas variáveis para
+encerrar o piloto. A correção de equivalências contestadas vale sempre.
