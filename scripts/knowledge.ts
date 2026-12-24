@@ -1,5 +1,4 @@
 import { resolve } from 'node:path'
-import { parseArgs } from 'node:util'
 
 import {
   ingestKnowledge,
@@ -22,6 +21,7 @@ import { taskContext } from '../src/modules/knowledge/task.js'
 import { scenarioPlan } from '../src/modules/scenarios/index.js'
 import { continuityCommand } from './knowledge-continuity.js'
 import { renderKnowledgeMap } from './knowledge-map/index.js'
+import { queryOptions } from './knowledge-options.js'
 
 const usage =
   'Expected sync|view|history|map|query|inventory|preview|apply|context|scenarios|rehearse QA_ROOT SCOPE.json [arguments]'
@@ -34,20 +34,6 @@ function rehearse([directory, file, request, ...extra]: string[]) {
   } catch {
     throw new Error('Knowledge rehearsal failed')
   }
-}
-
-function queryOptions(args: string[]) {
-  const { values } = parseArgs({
-    args,
-    options: {
-      mode: { type: 'string', default: 'hybrid' },
-      limit: { type: 'string', default: '5' },
-      'max-chars': { type: 'string', default: '6000' },
-    },
-  })
-  const mode = values.mode
-  requireThat(mode === 'hybrid' || mode === 'lexical', 'Unexpected search mode')
-  return { mode, limit: Number(values.limit), maxChars: Number(values['max-chars']) } as const
 }
 
 function catalogAction(root: string, scope: ReturnType<typeof readKnowledgeScope>, args: string[]) {

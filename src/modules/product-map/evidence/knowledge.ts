@@ -1,3 +1,4 @@
+import { refutationsOf, supportedReview } from '../../../context/knowledge/authority.js'
 import type { KnowledgeRecord, KnowledgeView } from '../../../context/knowledge/index.js'
 import type { Authority, Delivery } from '../../../contracts/product-map.js'
 
@@ -23,26 +24,6 @@ function matchesScope(view: KnowledgeView, delivery: Delivery) {
   )
 }
 
-function supportedDecision(
-  item: KnowledgeRecord | undefined,
-  rule: KnowledgeRecord,
-  records: Index,
-) {
-  if (
-    !item ||
-    item.kind !== 'decision' ||
-    item.stale ||
-    !item.derivedFrom?.includes(rule.id) ||
-    !item.review?.references.some((ref) => ref.id === rule.id && ref.digest === rule.digest)
-  )
-    return undefined
-  const supported = item.review.references.every(({ id, digest }) => {
-    const record = records.get(id)
-    return record?.digest === digest && !record.stale
-  })
-  return supported ? item.review : undefined
-}
-
 function blockedByConflict(view: KnowledgeView, affected: readonly string[]) {
   const ids = new Set(affected)
   return view.conflicts.some(({ ids: participants }) => participants.some((id) => ids.has(id)))
@@ -54,15 +35,13 @@ function reviewAuthority(
   rule: KnowledgeRecord,
   decision: KnowledgeRecord | undefined,
 ): Decision {
-  const review = supportedDecision(decision, rule, records)
+  const review = supportedReview(records, decision, rule)
   const affected = [rule.id, ...(review?.references.map(({ id }) => id) ?? [])]
   if (blockedByConflict(view, affected)) return { authority: 'conflict' }
   if (decision?.stale || !decision) return { authority: 'stale' }
   if (!review) return { authority: 'candidate' }
-  const disputed =
-    review.verdict === 'refuted' ||
-    view.items.some((item) => supportedDecision(item, rule, records)?.verdict === 'refuted')
-  if (disputed) return { authority: 'conflict' }
+  if (review.verdict === 'refuted' || refutationsOf(view)(rule).direct.length)
+    return { authority: 'conflict' }
   return { authority: 'approved', reviewer: review.reviewer }
 }
 

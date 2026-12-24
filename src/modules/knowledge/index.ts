@@ -1,5 +1,6 @@
 import type { KnowledgeRecord, KnowledgeView } from '../../context/knowledge/index.js'
 import { isRecord, requireThat } from '../../core/shared/assertions.js'
+import { followingException } from './continuation.js'
 import { forTask, type KnowledgeTask } from './priority.js'
 import { type Mode, rank, type Ranked } from './rank.js'
 
@@ -8,12 +9,20 @@ export interface KnowledgeQuery {
   mode?: Mode
   limit?: number
   maxChars?: number
+  /** Pilot: spend spare budget on the explicit exception right after a matched line. Default false. */
+  continuation?: boolean
+}
+
+const fields = ['text', 'mode', 'limit', 'maxChars', 'continuation']
+
+function continuationFlag({ continuation = false }: KnowledgeQuery) {
+  requireThat(typeof continuation === 'boolean', 'Expected a boolean continuation option')
+  return continuation
 }
 
 function settings(query: KnowledgeQuery) {
   requireThat(
-    isRecord(query) &&
-      Object.keys(query).every((field) => ['text', 'mode', 'limit', 'maxChars'].includes(field)),
+    isRecord(query) && Object.keys(query).every((field) => fields.includes(field)),
     'Invalid knowledge query',
   )
   const { text, mode = 'hybrid', limit = 5, maxChars = 6000 } = query
@@ -30,7 +39,7 @@ function settings(query: KnowledgeQuery) {
     Number.isSafeInteger(maxChars) && maxChars >= 1 && maxChars <= 100000,
     'Expected a character budget between 1 and 100000',
   )
-  return { text, mode, limit, maxChars }
+  return { text, mode, limit, maxChars, continuation: continuationFlag(query) }
 }
 
 function cite(item: KnowledgeRecord) {
@@ -52,14 +61,50 @@ function evidence(row: Ranked, conflicts: ReturnType<typeof rank>['conflicts']) 
   }
 }
 
+/** The relation states adjacency only. It does not establish that the line is a normative rule. */
+function citeContinuation(item: KnowledgeRecord) {
+  return { relation: 'following-line' as const, ...cite(item), text: item.text }
+}
+
+type Hit = ReturnType<typeof evidence> & { continuation?: ReturnType<typeof citeContinuation> }
+
+export interface Omitted {
+  inactive: number
+  budget: number
+  limit: number
+  /** Continuations that did not fit. Present only when the option is enabled. */
+  continuation?: number
+}
+
+/** Extend already selected hits in rank order and count the continuations that do not fit. */
+function attachContinuations(items: KnowledgeRecord[], hits: Hit[], spare: number) {
+  const find = followingException(items, hits)
+  let remaining = spare
+  let skipped = 0
+  for (const hit of hits) {
+    const item = find(hit)
+    if (!item) continue
+    const continuation = citeContinuation(item)
+    // Inside the hit, one comma replaces the two braces of this standalone object.
+    const cost = JSON.stringify({ continuation }).length - 1
+    if (cost > remaining) {
+      skipped++
+      continue
+    }
+    hit.continuation = continuation
+    remaining -= cost
+  }
+  return skipped
+}
+
 /** Search only a caller-authorized view. Context is the bounded payload, diagnostics stay outside it. */
 export function searchKnowledge(view: KnowledgeView, query: KnowledgeQuery, task?: KnowledgeTask) {
-  const { mode, text, limit, maxChars } = settings(query)
+  const { mode, text, limit, maxChars, continuation } = settings(query)
   const { organization, product, version, revision, asOf } = view
   const scope = { organization, product, version, revision, asOf }
   const { candidates, conflicts, warnings, inactive } = rank(view, text, mode)
-  const hits: ReturnType<typeof evidence>[] = []
-  const omitted = { inactive, budget: 0, limit: 0 }
+  const hits: Hit[] = []
+  const omitted: Omitted = { inactive, budget: 0, limit: 0 }
   let used = JSON.stringify({ ...scope, hits: [] }).length
   const selected = task ? forTask(candidates, task) : candidates
   for (const row of selected) {
@@ -76,6 +121,7 @@ export function searchKnowledge(view: KnowledgeView, query: KnowledgeQuery, task
     hits.push(hit)
     used += cost
   }
+  if (continuation) omitted.continuation = attachContinuations(view.items, hits, maxChars - used)
   const context = hits.length ? JSON.stringify({ ...scope, hits }) : ''
   return {
     ...scope,
