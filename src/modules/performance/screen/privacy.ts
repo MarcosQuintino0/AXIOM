@@ -62,7 +62,7 @@ export function assertCleanAddress(address: string, secrets: readonly string[]):
 
 const PARAMETER = /([?&])([^=&#\s"]+)=([^&#\s"]+)/g
 const CREDENTIAL_WORDS = new Set(
-  'token secret apikey jsessionid senha password passwd pwd jwt credential credentials authorization bearer'.split(
+  'token secret signature apikey jsessionid senha password passwd pwd jwt credential credentials authorization bearer'.split(
     ' ',
   ),
 )

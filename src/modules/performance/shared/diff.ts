@@ -80,7 +80,7 @@ export const keepsOutputNames =
     parents.includes('src') ||
     (parents.length > 0 &&
       GENERATED.includes(name) &&
-      !SERVED.includes(parents.at(-1)!) &&
+      !parents.some((name) => SERVED.includes(name)) &&
       !isProjectRoot(join(folder, ...parents)))
 
 const isSourceFile = (path: string) =>

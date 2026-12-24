@@ -131,7 +131,7 @@ test('only credentials are masked in an address', () => {
   const masked = maskText('/a?authorId=7&sessionType=b&accessToken=x1&session_id=9&key=k', [])
   assert.equal(masked, '/a?authorId=7&sessionType=b&accessToken=***&session_id=***&key=***')
   const names =
-    'x-api-key accesstoken refreshtoken clientsecret authorization PHPSESSID JSESSIONID apiKey tokenAcesso token_hash secretKey secret_value apikey_v2 accessKey sessiontoken newPassword'
+    'x-api-key accesstoken refreshtoken clientsecret authorization PHPSESSID JSESSIONID X-Amz-Signature apiKey tokenAcesso token_hash secretKey secret_value apikey_v2 accessKey sessiontoken newPassword'
   for (const name of names.split(' ')) assert.equal(maskText(`/a?${name}=x1`, []), `/a?${name}=***`)
 })
 
@@ -210,6 +210,7 @@ test('build folders are ignored at the root of a project, not as page routes', (
     'app/build/page.tsx': text,
     'coverage/report.js': text,
     'public/build/app.js': text,
+    'static/js/dist/app.js': text,
     'web/package.json': '{}',
     'web/out/page.js': text,
   })
