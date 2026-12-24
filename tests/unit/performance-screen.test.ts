@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 
 import type { PerformanceMission } from '../../src/contracts/performance.js'
+import { runScreen as runPublicScreen } from '../../src/modules/performance/index.js'
 import { medianVisit } from '../../src/modules/performance/screen/capture.js'
 import {
   looksLikeProduction,
@@ -223,6 +224,15 @@ const localRequest = (id: string) => ({
   ambiente: 'local',
   versao: 'original',
   id,
+})
+
+test('the public entry refuses an unsafe mission before starting any version', async (t) => {
+  const { loaded } = fixture(t)
+  await assert.rejects(runPublicScreen(loaded, localRequest('unsafe')), (error: Error) => {
+    assert.match(error.message, /a missão não declara o banco/)
+    return true
+  })
+  assert.equal(existsSync(join(loaded.dir, 'telas/unsafe.servidor.log')), false)
 })
 
 test('a busy API address stops the capture before any restore or start', async (t) => {

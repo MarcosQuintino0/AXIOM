@@ -24,6 +24,13 @@ test('qa-performance keeps the original read-only and asks for the k6 folder', (
   assert.match(skill, /Nunca remova nem enfraqueça/u)
 })
 
+test('the performance entry repeats the QA limits and names the API skill', () => {
+  const entry = read('skills/qa-performance/SKILL.md')
+  assert.match(entry, /somente leitura: nunca altere seus arquivos/u)
+  assert.match(entry, /nunca recebe commit, push ou publicação/u)
+  assert.match(entry, /qa-performance-api\/SKILL\.md/u)
+})
+
 test('qa-performance requires a blocked case while the k6 folder is missing', () => {
   const cases = JSON.parse(read('evals/skills/qa-performance-api/cases.json')) as {
     kind: string
