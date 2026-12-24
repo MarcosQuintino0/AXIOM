@@ -114,7 +114,7 @@ export async function aggregateUsage(input: AsyncIterable<string>, expected: num
     requireThat(summaries.size <= expected, 'More summaries than expected missions')
   }
   const rows = [...summaries.values()]
-  const eligible = rows.filter((row) => row.eligible).length
+  const eligible = rows.filter((row) => row.eligible)
   return {
     type: 'report',
     schema: 1,
@@ -122,8 +122,8 @@ export async function aggregateUsage(input: AsyncIterable<string>, expected: num
       expected,
       received: rows.length,
       missing: expected - rows.length,
-      eligible,
-      ineligible: rows.length - eligible,
+      eligible: eligible.length,
+      ineligible: rows.length - eligible.length,
     },
     outcomes: frequencies(
       outcomes,
@@ -132,6 +132,10 @@ export async function aggregateUsage(input: AsyncIterable<string>, expected: num
     collections: frequencies(
       collections,
       rows.map((row) => row.collection),
+    ),
+    eligibleCollections: frequencies(
+      collections,
+      eligible.map((row) => row.collection),
     ),
     counts: tally((name) => rows.reduce((total, row) => total + row.counts[name], 0)),
     maxDurationMs: rows.reduce((longest, row) => Math.max(longest, row.maxDurationMs), 0),

@@ -45,32 +45,96 @@ export function retain(items: KnowledgeItem[], allowed: (item: KnowledgeItem) =>
   })
 }
 
-/**
- * Losing one dependency of a multi-target challenge must not rehabilitate a surviving
- * target by accident. Retire carried confirmations of that target with the challenge.
- * Explicitly replacing the review source is a separate editorial decision.
- */
-function retireOpposed(
-  previous: KnowledgeItem[],
-  merged: KnowledgeItem[],
-  replaced: Set<string>,
-  asOf: string,
-) {
-  const kept = new Set(merged.map((item) => item.id))
-  const contested = new Set<string>()
-  for (const item of previous) {
-    if (item.review?.verdict !== 'refuted' || replaced.has(item.source) || kept.has(item.id))
-      continue
-    if ((item.validFrom ?? asOf) > asOf || (item.validTo ?? asOf) < asOf) continue
-    for (const id of item.derivedFrom ?? []) if (kept.has(id)) contested.add(id)
+/** Validity dates are inclusive, and an absent bound is open. */
+export function valid(item: KnowledgeItem, date: string) {
+  return (!item.validFrom || date >= item.validFrom) && (!item.validTo || date <= item.validTo)
+}
+
+type Index = ReadonlyMap<string, KnowledgeItem>
+type Condition = (item: KnowledgeItem) => boolean
+
+const lastDay = '9999-12-31'
+const confirms: Condition = ({ review }) => review?.verdict === 'confirmed'
+const refutes: Condition = ({ review }) => review?.verdict === 'refuted'
+
+function byId(items: KnowledgeItem[]): Index {
+  return new Map(items.map((item) => [item.id, item]))
+}
+
+/** Collect the parents of an item, continuing only through the records that `follows` accepts. */
+function lineage(index: Index, item: KnowledgeItem, follows: Condition) {
+  const ids = new Set(item.derivedFrom)
+  // Iterating the growing set visits each ancestor once.
+  for (const id of ids) {
+    const parent = index.get(id)
+    if (!parent || !follows(parent)) continue
+    for (const ancestor of parent.derivedFrom ?? []) ids.add(ancestor)
   }
-  if (!contested.size) return merged
-  return retain(
-    merged,
-    (item) =>
-      item.review?.verdict !== 'confirmed' ||
-      !item.review.references.some((reference) => contested.has(reference.id)),
-  )
+  return ids
+}
+
+/** Last day on which every dependency of a refutation was still valid. */
+function supportedUntil(prior: Index, refutation: KnowledgeItem) {
+  let last = lastDay
+  for (const id of lineage(prior, refutation, () => true)) {
+    const end = prior.get(id)?.validTo ?? lastDay
+    if (end < last) last = end
+  }
+  return last
+}
+
+/**
+ * Map each record opposed by a lost refutation to the last day of that opposition. Refuting a
+ * confirmation reaches what it confirmed. Documents and other refutations never extend it.
+ */
+function opposition(prior: Index, lost: KnowledgeItem[]) {
+  const opposed = new Map<string, string>()
+  for (const refutation of lost) {
+    const end = supportedUntil(prior, refutation)
+    for (const id of lineage(prior, refutation, confirms))
+      if ((opposed.get(id) ?? '') < end) opposed.set(id, end)
+  }
+  return opposed
+}
+
+function withdraw(prior: Index, items: KnowledgeItem[], refutations: KnowledgeItem[]) {
+  const index = byId(items)
+  const lost = refutations.filter((item) => !index.has(item.id))
+  if (!lost.length) return items
+  const opposed = opposition(prior, lost)
+  return retain(items, (item) => {
+    const known = prior.get(item.id)
+    const { review } = item
+    if (!review || !confirms(item) || !known) return true
+    // A confirmation reviewed again in this batch is new evidence, not a carried approval.
+    if (fingerprint(known) !== fingerprint(item)) return true
+    const parents = lineage(index, item, (parent) => !refutes(parent))
+    return [...parents].every((id) => (opposed.get(id) ?? '') < review.reviewedOn)
+  })
+}
+
+/**
+ * Losing a dependency of an active refutation must not restore an approval by accident. Retire
+ * the carried confirmations that it opposed until a fresh review. `active` selects the
+ * refutations that still count, so callers exclude those whose own source was replaced or
+ * revoked. The result reflects every record in `previous`, so a view must apply its grant first.
+ */
+export function retireOpposed(
+  previous: KnowledgeItem[],
+  remaining: KnowledgeItem[],
+  active: Condition,
+) {
+  const refutations = previous.filter((item) => refutes(item) && active(item))
+  if (!refutations.length) return remaining
+  const prior = byId(previous)
+  let items = remaining
+  let size: number
+  // Retiring a confirmation can drop another refutation that was derived from it.
+  do {
+    size = items.length
+    items = withdraw(prior, items, refutations)
+  } while (items.length < size)
+  return items
 }
 
 function mergeItems(
@@ -93,7 +157,12 @@ function mergeItems(
     ...unchanged.filter((item) => !replaced.has(item.source)),
     ...batch.items,
   ])
-  const merged = retireOpposed(previous, ordered, replaced, scope.asOf)
+  // Explicitly replacing the source of a refutation is a separate editorial decision.
+  const merged = retireOpposed(
+    previous,
+    ordered,
+    (item) => !replaced.has(item.source) && valid(item, scope.asOf),
+  )
   const authorized = new Set(scope.sources)
   const eligible = retain(merged, (item) => authorized.has(item.source))
   const visible = new Set(eligible.map((item) => item.id))

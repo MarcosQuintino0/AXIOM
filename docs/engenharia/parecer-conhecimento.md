@@ -103,3 +103,24 @@ origens indiretas, indisponibilidade, expiração e revogação.
 ```sh
 node --import tsx --test --test-concurrency=1 tests/unit/knowledge-review.test.ts
 ```
+
+## Quando uma revisão deixa de valer
+
+Uma refutação direta vigente bloqueia a regra e o que depende dela.
+Refutar apenas o resumo deixa a regra original intacta. Refutar uma
+confirmação alcança o que ela confirmou. Um terceiro parecer contra a
+refutação não cancela sua validade. Para alterar o veredito, substitua
+a decisão pela via de republicação acima.
+
+Uma contestação decisiva indisponível suspende a aprovação.
+Se uma mudança em outra fonte invalidar a contestação que também atingia
+uma regra preservada, as confirmações afetadas podem sair da revisão
+atual. Confira a fonte de novo antes de emitir outro parecer.
+A [decisão 0070](../arquitetura/decisoes/0070-evolucao-conhecimento.md)
+explica os limites.
+
+A mesma proteção vale quando vence ou é revogada uma dependência de uma
+contestação ainda vigente. Na leitura, só entram nessa análise as fontes
+e dependências concedidas. A expiração da própria contestação segue sua
+vigência. Uma revogação elimina os dados afetados também do histórico.
+Uma nova revisão pode restaurar a confirmação após a perda da evidência.

@@ -171,3 +171,6 @@ ficou restrita ao laboratório por recomendar automação sem confirmar
 a escolha do solicitante.
 
 Referência de planejamento de fronteiras · [7d64414](../results/fronteiras-20261218.md), com a skill qa-planejar inalterada nos três ensaios.
+
+Referência do [Knowledge Core](../results/evolucao-conhecimento.md) · `f9fa0bf`, 12 perguntas sintéticas, 6 de 11 consultas elegíveis completas e uma fonte vencida corretamente omitida.
+O [histórico em JSON](knowledge-open-1.json) separa métricas de consulta e de agentes. O valor `null` indica ausência de rodada.

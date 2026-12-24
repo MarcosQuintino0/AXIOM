@@ -1,6 +1,6 @@
 import { arrayOf, isRecord, requireThat as check } from '../../core/shared/assertions.js'
 import { digest } from '../../core/shared/hash.js'
-import { dependencyOrder, fingerprint, retain } from './merge.js'
+import { dependencyOrder, fingerprint, retain, retireOpposed } from './merge.js'
 import { purgePlans } from './plan-store.js'
 import { purgeRoutes } from './route-table.js'
 import { type ProductStore, savePolicy } from './store.js'
@@ -122,9 +122,17 @@ export function commitSnapshot(store: ProductStore, next: Snapshot, prior: Snaps
   return next
 }
 
+/**
+ * Purge revoked sources and the approvals that a purged dependency would leave unopposed. A
+ * snapshot also answers later dates, so scheduled refutations count and only expired ones do not.
+ */
 function withoutRevocations(snapshot: Snapshot, revoked: Set<string>) {
   const permitted = (source: string) => !revoked.has(source)
-  const items = retain(snapshot.items, (item) => permitted(item.source))
+  const items = retireOpposed(
+    snapshot.items,
+    retain(snapshot.items, (item) => permitted(item.source)),
+    (item) => permitted(item.source) && (item.validTo ?? snapshot.asOf) >= snapshot.asOf,
+  )
   return {
     ...snapshot,
     items,

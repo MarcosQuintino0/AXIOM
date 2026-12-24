@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- O [Knowledge Core](docs/engenharia/medicao-conhecimento.md) diferencia a contestação de um resumo da contestação da regra original. A consulta avisa mesmo quando o parecer não cabe. A expansão de exceções e a medição local são opcionais. Impacto MINOR pela interface adicional ([ADR 0070](docs/arquitetura/decisoes/0070-evolucao-conhecimento.md)).
+
 - A skill [`qa-performance`](skills/qa-performance/SKILL.md) passa a ser uma entrada curta que escolhe o lado da análise; o método de API vai para [`qa-performance-api`](skills/qa-performance-api/SKILL.md), sem mudança de conteúdo nos comandos. As duas ficam fora dos pacotes portáteis. Impacto PATCH.
 
 - O painel [AXIOM](docs/axiom.md) ganhou logo, tipografia, componentes e telas novas, em tema escuro e claro. O [design system](docs/design-system.md) define quando usar cada cor, tamanho e peça, e um teste compara o documento com os valores do código. Os dados de exemplo passam a ter seis automações, com uma sem leitura. Endereços, operações, perfil e histórico não mudam. Impacto MINOR compatível ([ADR 0069](docs/arquitetura/decisoes/0069-design-system.md)).

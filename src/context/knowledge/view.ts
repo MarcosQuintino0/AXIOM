@@ -1,4 +1,4 @@
-import { fingerprint, retain } from './merge.js'
+import { fingerprint, retain, retireOpposed, valid } from './merge.js'
 import type {
   KnowledgeConflict,
   KnowledgeGap,
@@ -8,10 +8,6 @@ import type {
   KnowledgeView,
   Snapshot,
 } from './types.js'
-
-function valid(item: KnowledgeItem, date: string) {
-  return (!item.validFrom || date >= item.validFrom) && (!item.validTo || date <= item.validTo)
-}
 
 function conflicts(items: KnowledgeRecord[]): KnowledgeConflict[] {
   const groups = new Map<string, { ids: string[]; values: Set<string> }>()
@@ -26,6 +22,10 @@ function conflicts(items: KnowledgeRecord[]): KnowledgeConflict[] {
   return [...groups].flatMap(([key, { ids, values }]) => (values.size > 1 ? [{ key, ids }] : []))
 }
 
+/**
+ * Apply the grant before validity. An expired dependency then retires approvals only when the
+ * refutation and its whole lineage are authorized, so a hidden review is never inferred.
+ */
 function project(
   scope: KnowledgeScope,
   items: KnowledgeItem[],
@@ -33,10 +33,9 @@ function project(
   unavailable: Set<string>,
 ) {
   const allowed = new Set(scope.sources)
-  const visible = retain(
-    items,
-    (item) => allowed.has(item.source) && !revoked.has(item.source) && valid(item, scope.asOf),
-  )
+  const active = (item: KnowledgeItem) => valid(item, scope.asOf)
+  const granted = retain(items, (item) => allowed.has(item.source) && !revoked.has(item.source))
+  const visible = retireOpposed(granted, retain(granted, active), active)
   const staleIds = new Set<string>()
   return visible.map((item) => {
     const stale =

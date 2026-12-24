@@ -1,0 +1,178 @@
+{
+  "protocol": "knowledge-open/1",
+  "corpus": "3dcb8201e758f2392157b2851220afd2fb17e3cdcb570c984c3435f7aa04e0e3",
+  "study": "EXP-0067",
+  "control": {
+    "n": 12,
+    "correct": 12,
+    "withCitations": 12,
+    "manualReads": 12,
+    "falsePositives": 0,
+    "tokens": 108053,
+    "ms": 70880,
+    "estimatedUsd": 0.090959
+  },
+  "versions": [
+    {
+      "version": "V1",
+      "revision": "f9fa0bf",
+      "continuation": false,
+      "totals": {
+        "cases": 12,
+        "eligible": 11,
+        "hit1": 10,
+        "hit5": 11,
+        "complete3": 6,
+        "complete5": 6,
+        "chars": 9286,
+        "bytes": 24221
+      },
+      "incomplete": [
+        "01",
+        "04",
+        "05",
+        "06",
+        "07"
+      ],
+      "expiredSuppressed": true,
+      "summary": {
+        "key": "disputed",
+        "map": "approved",
+        "plan": false
+      },
+      "direct": {
+        "key": "disputed",
+        "map": "conflict",
+        "plan": false
+      },
+      "narrow": "review-omissions",
+      "agents": {
+        "n": 12,
+        "correct": 12,
+        "withCitations": 12,
+        "manualReads": 12,
+        "falsePositives": 0,
+        "tokens": 135205,
+        "ms": 77367,
+        "estimatedUsd": 0.145522
+      }
+    },
+    {
+      "version": "V2",
+      "revision": "0e288a6",
+      "continuation": false,
+      "totals": {
+        "cases": 12,
+        "eligible": 11,
+        "hit1": 10,
+        "hit5": 11,
+        "complete3": 6,
+        "complete5": 6,
+        "chars": 9286,
+        "bytes": 24403
+      },
+      "incomplete": [
+        "01",
+        "04",
+        "05",
+        "06",
+        "07"
+      ],
+      "expiredSuppressed": true,
+      "summary": {
+        "key": "confirmed",
+        "map": "approved",
+        "plan": true
+      },
+      "direct": {
+        "key": "disputed",
+        "map": "conflict",
+        "plan": false
+      },
+      "narrow": "review-refutation",
+      "agents": {
+        "n": 12,
+        "correct": 12,
+        "withCitations": 11,
+        "manualReads": 12,
+        "falsePositives": 0,
+        "tokens": 135185,
+        "ms": 75141,
+        "estimatedUsd": 0.136202
+      }
+    },
+    {
+      "version": "V3",
+      "revision": "0e288a6",
+      "continuation": true,
+      "totals": {
+        "cases": 12,
+        "eligible": 11,
+        "hit1": 10,
+        "hit5": 11,
+        "complete3": 9,
+        "complete5": 9,
+        "chars": 10346,
+        "bytes": 26845
+      },
+      "incomplete": [
+        "04",
+        "07"
+      ],
+      "expiredSuppressed": true,
+      "summary": {
+        "key": "confirmed",
+        "map": "approved",
+        "plan": true
+      },
+      "direct": {
+        "key": "disputed",
+        "map": "conflict",
+        "plan": false
+      },
+      "narrow": "review-refutation",
+      "agents": {
+        "n": 12,
+        "correct": 12,
+        "withCitations": 12,
+        "manualReads": 12,
+        "falsePositives": 0,
+        "tokens": 138243,
+        "ms": 76868,
+        "estimatedUsd": 0.160526
+      }
+    },
+    {
+      "version": "V4",
+      "revision": "c0ac37b",
+      "continuation": true,
+      "totals": {
+        "cases": 12,
+        "eligible": 11,
+        "hit1": 10,
+        "hit5": 11,
+        "complete3": 9,
+        "complete5": 9,
+        "chars": 10415,
+        "bytes": 27149
+      },
+      "incomplete": [
+        "04",
+        "07"
+      ],
+      "expiredSuppressed": true,
+      "summary": {
+        "key": "confirmed",
+        "map": "approved",
+        "plan": true
+      },
+      "direct": {
+        "key": "disputed",
+        "map": "conflict",
+        "plan": false
+      },
+      "narrow": "review-refutation",
+      "agents": null
+    }
+  ]
+}

@@ -106,3 +106,24 @@ Uma consulta vazia não prova ausência de regra. Procure um termo do manual,
 verifique as lacunas ou peça a fonte aplicável. Confira a [comparação
 sintética](../../evals/results/consulta-hibrida.md) antes de aumentar o
 contexto disponível.
+
+## Exceções e pareceres
+
+Com `--continuation` em `query` ou `context`, a busca usa o saldo depois
+dos resultados principais para anexar a próxima linha da mesma fonte
+gerenciada, de mesma espécie, origem, versão e vigência. Apenas regras
+e documentos diretos ou equivalentes podem iniciar a expansão. A linha
+deve começar por “exceto”, “salvo” ou “a menos que”, com conteúdo.
+Listas com marcador, linhas em branco entre trechos, afirmações estruturadas
+e condições com outra redação podem ficar de fora. Não há encadeamento.
+`omitted.continuation` conta apenas candidatas sem espaço. Zero não
+significa que a regra esteja completa.
+
+Confira `disputedBy` para contestação bloqueante, `disputedDerivatives`
+para ressalvas sobre derivações e `authorityIncomplete` quando a avaliação
+estiver incompleta. Os sinais ficam dentro de `context`. A consulta por tarefa
+traz também `alerts` fora desse orçamento com até cinco IDs por grupo e a
+contagem total. O campo `rule` identifica o registro afetado, inclusive
+documento ou parecer. Leia o texto original e confira as
+[regras de revisão](parecer-conhecimento.md) antes de decidir.
+Veja a [medição local](medicao-conhecimento.md).

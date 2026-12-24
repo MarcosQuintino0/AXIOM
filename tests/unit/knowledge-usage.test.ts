@@ -330,3 +330,19 @@ test('an external script can receive only the summary, with no context on output
   assert.deepEqual([refused.status, refused.stdout], [1, ''])
   assert.equal(run(monitor, ['session', '--other']).status, 1)
 })
+
+test('a successful call outside the eligible cohort cannot inflate adoption', async (t) => {
+  const { args } = workspace(t)
+  const outside = openMission(false)
+  assert.ok(outside.query(args('Refund')).ok)
+  const inside = openMission(true)
+  const report = await aggregateUsage(
+    feed(encode(outside.close('finished'), inside.close('finished'))),
+    3,
+  )
+  assert.equal(report.missions.eligible, 1)
+  assert.equal(report.missions.missing, 1)
+  assert.equal(report.collections.observed, 1)
+  assert.equal(report.eligibleCollections.observed, 0)
+  assert.equal(report.eligibleCollections['no-query'], 1)
+})
