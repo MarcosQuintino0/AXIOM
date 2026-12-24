@@ -30,8 +30,9 @@ export function supportedReview(
   return supported ? item.review : undefined
 }
 
-function inForce(view: KnowledgeView, item: KnowledgeRecord) {
+function inForce(view: KnowledgeView, item: KnowledgeRecord, stale: boolean) {
   return (
+    item.stale === stale &&
     item.version === view.version &&
     (item.validFrom ?? view.asOf) <= view.asOf &&
     (item.validTo ?? view.asOf) >= view.asOf
@@ -87,7 +88,7 @@ function versionKey({ id, digest }: RuleVersion) {
 function indexRefutations(view: KnowledgeView, records: Index, stale: boolean) {
   const index = new Map<string, Refutations>()
   for (const item of view.items) {
-    if (item.stale !== stale || !inForce(view, item) || !refutes(view, item)) continue
+    if (!inForce(view, item, stale) || !refutes(view, item)) continue
     const { ids, resolved } = reach(records, item.derivedFrom ?? [], transfersRefutation)
     const ambiguous = !resolved || !ids.size
     for (const ref of item.review?.references ?? []) {

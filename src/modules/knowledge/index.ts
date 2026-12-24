@@ -2,6 +2,7 @@ import { hiddenBlockOf, refutationsOf } from '../../context/knowledge/authority.
 import type { KnowledgeRecord, KnowledgeView } from '../../context/knowledge/index.js'
 import { isRecord, requireThat } from '../../core/shared/assertions.js'
 import { followingException } from './continuation.js'
+import type { Omitted } from './diagnostics.js'
 import { forTask, type KnowledgeTask } from './priority.js'
 import { type Mode, rank, type Ranked } from './rank.js'
 
@@ -85,14 +86,6 @@ function citeContinuation(item: KnowledgeRecord, caution: Caution) {
 }
 
 type Hit = ReturnType<typeof evidence> & { continuation?: ReturnType<typeof citeContinuation> }
-
-export interface Omitted {
-  inactive: number
-  budget: number
-  limit: number
-  /** Continuations that did not fit. Present only when the option is enabled. */
-  continuation?: number
-}
 
 /** Extend already selected hits in rank order and count the continuations that do not fit. */
 function attachContinuations(

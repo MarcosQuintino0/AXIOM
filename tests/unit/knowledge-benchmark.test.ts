@@ -6,7 +6,12 @@ import test from 'node:test'
 
 import { exercises } from '../../scripts/knowledge-benchmark/cases.js'
 import { collection } from '../../scripts/knowledge-benchmark/collection.js'
-import { coverage, measure, verifyEvidence } from '../../scripts/knowledge-benchmark/measure.js'
+import {
+  coverage,
+  measure,
+  observe,
+  verifyEvidence,
+} from '../../scripts/knowledge-benchmark/measure.js'
 import { taskContext } from '../../src/modules/knowledge/task.js'
 
 test('first relevant, complete evidence and abstention have different denominators', () => {
@@ -57,5 +62,18 @@ test('the development suite preserves matched hits, scope, authority and known g
     assert.equal(row('11')?.narrow, 'review-refutation')
     assert.equal(row('10')?.action, 'no-context')
     assert.equal(row('12')?.plan, 'resolve-conflict')
+  }
+})
+
+test('the operator packet carries no expected decision, answer key or other tenant', () => {
+  const exercise = exercises.find((e) => e.variant === 'other-tenant')
+  assert.ok(exercise)
+  for (const expanded of [true, false]) {
+    const { result } = observe(exercise, expanded)
+    assert.equal(result.hits[0]?.text, exercise.lines[0])
+    assert.doesNotMatch(
+      JSON.stringify(result),
+      /900\.|elsewhere|foreign|"expected"|"required"|"observed"/,
+    )
   }
 })

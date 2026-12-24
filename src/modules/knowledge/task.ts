@@ -1,21 +1,10 @@
 import { refutationsOf } from '../../context/knowledge/authority.js'
 import type { KnowledgeView } from '../../context/knowledge/index.js'
 import { requireThat as check } from '../../core/shared/assertions.js'
+import type { RefutationAlert } from './diagnostics.js'
 import { type KnowledgeQuery, searchKnowledge } from './index.js'
 import type { KnowledgeTask } from './priority.js'
 type Search = ReturnType<typeof searchKnowledge>
-
-/**
- * A delivered item cited by active refutations, even when those reviews were not delivered.
- * A direct refutation disputes the rule. An indirect one only disputes something derived from it.
- */
-export interface RefutationAlert {
-  kind: 'direct-refutation' | 'indirect-refutation'
-  /** ID of the cited record, including a derived reference or a review. */
-  rule: string
-  count: number
-  decisions: string[]
-}
 
 /** Alerts name at most this many decisions. `count` always keeps the total. */
 const alertSample = 5
@@ -47,20 +36,22 @@ function refutationAlerts(view: KnowledgeView, hits: Search['hits']) {
     })
 }
 
-function nextAction(result: Search, task: KnowledgeTask, excluded: string[], refuted: boolean) {
-  if (result.conflicts.length) return 'resolve-conflict'
-  if (!result.hits.length) return 'no-context'
-  if (refuted || result.hits.some((hit) => hit.review?.verdict === 'refuted'))
-    return 'review-refutation'
-  if (
+function missingContext(result: Search) {
+  return (
     result.hits.some((hit) => hit.authorityIncomplete || hit.continuation?.authorityIncomplete) ||
-    excluded.length ||
     result.gaps.length ||
     result.omitted.budget ||
     result.omitted.limit ||
     result.omitted.continuation
   )
-    return 'review-omissions'
+}
+
+function nextAction(result: Search, task: KnowledgeTask, excluded: string[], refuted: boolean) {
+  if (result.conflicts.length) return 'resolve-conflict'
+  if (!result.hits.length) return 'no-context'
+  if (refuted || result.hits.some((hit) => hit.review?.verdict === 'refuted'))
+    return 'review-refutation'
+  if (excluded.length || missingContext(result)) return 'review-omissions'
   if (!result.hits.some((hit) => role(hit) === 'reference')) return 'verify-expectation'
   return task === 'plan' ? 'design-scenarios' : 'check-observable-effects'
 }
