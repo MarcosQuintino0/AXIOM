@@ -16,15 +16,17 @@ const FORBIDDEN: Readonly<Record<string, readonly string[]>> = {
 }
 
 /** Static imports, re-exports, dynamic imports and type imports all count. */
-const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(?\s*)'(\.[^']+)'/g
+const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(?\s*)['"`](\.[^'"`]+)['"`]/g
 
 const layerOf = (path: string) => (path.includes('/') ? path.slice(0, path.indexOf('/')) : 'entry')
 
 function violations(path: string, source: string): string[] {
   const layer = layerOf(path)
   return [...source.matchAll(SPECIFIER)].flatMap(([, specifier]) => {
-    const target = posix.normalize(posix.join(posix.dirname(path), specifier!))
-    if (target.startsWith('..')) return []
+    // Resolved from the module folder, so a path that leaves it and comes back is still seen.
+    const full = posix.join('/modules/performance', posix.dirname(path), specifier!)
+    if (!full.startsWith('/modules/performance/')) return []
+    const target = full.slice('/modules/performance/'.length)
     return FORBIDDEN[layer]!.includes(layerOf(target)) ? [`${path} imports ${target}`] : []
   })
 }
@@ -53,7 +55,9 @@ test('the layer rule catches every import form', () => {
     "export { b } from '../api/b.js'",
     "const c = await import('../api/c.js')",
     "import '../api/d.js'",
+    'const e = await import(`../api/e.js`)',
+    "import { f } from '../../performance/api/f.js'",
   ].join('\n')
-  assert.equal(violations('screen/x.ts', source).length, 4)
+  assert.equal(violations('screen/x.ts', source).length, 6)
   assert.equal(violations('report/x.ts', source).length, 0)
 })

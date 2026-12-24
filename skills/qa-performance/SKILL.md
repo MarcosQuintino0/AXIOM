@@ -17,6 +17,7 @@ Decida pelo pedido e leia **somente** a skill do lado escolhido.
 | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | API, endpoint, backend, banco, k6, carga ou capacidade | Leia e siga [qa-performance-api](../qa-performance-api/SKILL.md).                                                                                               |
 | Tela, página ou carregamento no navegador              | Ainda não há skill própria. Leia [qa-performance-api](../qa-performance-api/SKILL.md) e use a prova pela tela dela como evidência, sem decidir ganho pela tela. |
+| Tela e API juntas                                      | Analise a API pela [qa-performance-api](../qa-performance-api/SKILL.md) e use a prova pela tela dela. Diga que a tela em si não foi analisada.                  |
 | Não dá para saber                                      | Pergunte uma vez se a lentidão está na tela, na API ou nas duas.                                                                                                |
 
 A skill de tela entra nesta tabela quando existir.

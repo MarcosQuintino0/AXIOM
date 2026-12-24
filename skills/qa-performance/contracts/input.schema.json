@@ -5,7 +5,7 @@
   "required": ["request", "side"],
   "properties": {
     "request": { "type": "string", "pattern": "\\S" },
-    "side": { "type": "string", "enum": ["api", "screen", "unknown"] }
+    "side": { "type": "string", "enum": ["api", "screen", "both", "unknown"] }
   },
   "title": "qa-performance input",
   "description": "Pedido a encaminhar. Use somente dados sintéticos e fontes autorizadas."
