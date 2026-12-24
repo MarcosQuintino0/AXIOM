@@ -55,7 +55,8 @@ function approval(root: string, scope: KnowledgeScope, view: KnowledgeView) {
   return { key: ruleStatus(view, 'policy').state, map: map?.authority, plan: allowed }
 }
 
-function positions(hits: ReturnType<typeof taskContext>['hits']) {
+/** Each continuation shares the position of its anchor. */
+export function positions(hits: ReturnType<typeof taskContext>['hits']) {
   return hits.map((hit) => {
     const extra: unknown = 'continuation' in hit ? hit.continuation : null
     return isRecord(extra) && typeof extra.line === 'number' ? [hit.line, extra.line] : [hit.line]
