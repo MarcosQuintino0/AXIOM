@@ -14,7 +14,7 @@ export interface TestResult {
   detail: string
 }
 
-const maxTests = 2000
+const maxTests = 10_000
 const maxDetail = 6000
 const entities: Record<string, string> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' }
 
@@ -84,7 +84,10 @@ export function readReport(xml: string): TestResult[] {
     .replaceAll(/<!\[CDATA\[[\s\S]*?\]\]>/g, (part) => `\uE000${kept.push(part) - 1}\uE000`)
   const restore: Restore = (body) =>
     body.replaceAll(/\uE000(\d+)\uE000/g, (_, index) => kept[Number(index)] ?? '')
-  return [...safe.matchAll(/<testcase\b((?:"[^"]*"|[^>"])*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g)]
-    .slice(0, maxTests)
-    .map((found) => result(found[1] ?? '', found[2] ?? '', restore))
+  const cases = [
+    ...safe.matchAll(/<testcase\b((?:"[^"]*"|[^>"])*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g),
+  ]
+  // Cutting the list could hide a failure at the end.
+  if (cases.length > maxTests) throw new Error(`O relatório passa de ${maxTests} testes.`)
+  return cases.map((found) => result(found[1] ?? '', found[2] ?? '', restore))
 }

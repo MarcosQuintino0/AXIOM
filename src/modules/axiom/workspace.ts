@@ -61,7 +61,9 @@ export class Workspace {
   updated = ''
   active: Session | undefined
   private task: Promise<void> | undefined
-  private syncing = false
+  private syncing: Promise<void> | undefined
+  /** Changes with the registration, so that a reading of the previous one is thrown away. */
+  private generation = 0
   private readonly inbox: Inbox
   readonly details: Details
   private readonly github: GitHub
@@ -88,21 +90,28 @@ export class Workspace {
   configure(product: Product, profile: Profile) {
     this.product = product
     this.profile = profile
+    this.generation++
+    const { projects } = profile.sources
+    const pipelines = this.snapshot.pipelines.filter((run) => projects.includes(run.project))
+    this.snapshot = { ...this.snapshot, pipelines }
   }
-  async sync() {
-    if (this.syncing) return
-    this.syncing = true
-    try {
-      const read = this.options.demo
-        ? examples()
-        : await syncSources(this.profile.sources, this.github)
-      const arrivals = this.arrivals()
-      this.snapshot = { ...read, tickets: [...arrivals.map(ticketOf), ...read.tickets] }
-      this.updated = new Date().toISOString()
-      this.readAt = this.triedAt = Date.now()
-    } finally {
-      this.syncing = false
-    }
+  /** Whoever asks during a reading waits for it, and always gets the current registration. */
+  sync() {
+    this.syncing ??= this.load().finally(() => {
+      this.syncing = undefined
+    })
+    return this.syncing
+  }
+  private async load(): Promise<void> {
+    const { generation } = this
+    const read = this.options.demo
+      ? examples()
+      : await syncSources(this.profile.sources, this.github)
+    if (generation !== this.generation) return this.load()
+    const arrivals = this.arrivals()
+    this.snapshot = { ...read, tickets: [...arrivals.map(ticketOf), ...read.tickets] }
+    this.updated = new Date().toISOString()
+    this.readAt = this.triedAt = Date.now()
   }
   /** Read only the pipelines again, in the background, while someone looks at the panel. */
   refresh() {
@@ -110,9 +119,11 @@ export class Workspace {
     const { github, projects } = this.profile.sources
     if (!github?.length || this.refreshing || Date.now() - this.triedAt < wait) return
     this.refreshing = true
+    const { generation } = this
     this.triedAt = Date.now()
     void syncSources({ zoho: {}, ids: [], projects, github }, this.github)
       .then(({ pipelines, gaps }) => {
+        if (generation !== this.generation) return
         // A failed reading keeps what was known; the age shown on screen tells the truth.
         const known = new Set(pipelines.map((run) => run.project))
         const kept = this.snapshot.pipelines.filter((run) => !known.has(run.project))

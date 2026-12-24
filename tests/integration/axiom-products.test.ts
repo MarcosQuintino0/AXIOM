@@ -40,6 +40,11 @@ function testClone(folder: string) {
   writeFileSync(
     join(cli, 'cli.js'),
     `const fs = require('fs')
+const plan = process.env.AXIOM_PLAN_FILE
+if (plan) {
+  fs.writeFileSync(plan, JSON.stringify([{ name: 'soma', base: process.env.BASE_URL }]))
+  process.exit()
+}
 fs.appendFileSync(${JSON.stringify(rounds)}, 'round\\n')
 fs.writeFileSync(process.env.PLAYWRIGHT_JUNIT_OUTPUT_FILE, '<testsuites><testcase name="soma" time="1"/></testsuites>')`,
   )
@@ -74,7 +79,9 @@ async function fixture(context: TestContext) {
   // The same per-process key signs the forms and the script.
   const csrf = /'nonce-([^']+)'/.exec(response.headers.get('content-security-policy') ?? '')?.[1]
   assert.ok(csrf)
-  const get = async (path: string) => (await fetch(server.url + path)).text()
+  // A line-break hint inside a repository name is not part of the name.
+  const get = async (path: string) =>
+    (await (await fetch(server.url + path)).text()).replaceAll('<wbr>', '')
   const post = (
     path: string,
     fields: Record<string, string> | [string, string][],

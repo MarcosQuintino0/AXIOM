@@ -182,3 +182,8 @@ test('every damaged zip is explained in the same words, not in Node English', ()
   for (const data of [badBody, lostStart, good.subarray(good.length - 30)])
     assert.throws(() => readZipped(data, '.xml'), /ilegível/)
 })
+
+test('a report too long to read whole is refused, not cut', () => {
+  const many = '<testcase name="ok"/>'.repeat(10_000) + '<testcase name="x"><failure/></testcase>'
+  assert.throws(() => readReport(report(many)), /passa de 10000 testes/)
+})

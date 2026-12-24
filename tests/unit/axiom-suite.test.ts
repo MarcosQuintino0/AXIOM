@@ -33,17 +33,36 @@ interface Call {
   env: NodeJS.ProcessEnv
   report: string
 }
+interface Listed {
+  name: string
+  base: string
+}
+/** By default the plan lists what the first report has. */
+const names = (report = '', address = ''): Listed[] =>
+  [...report.matchAll(/<testcase name="([^"]*)"/g)].map((found) => ({
+    name: found[1] ?? '',
+    base: address,
+  }))
+
 /** Writes one report per round, as Playwright would. */
-function playwright(...rounds: (string | undefined)[]) {
+const playwright = (...rounds: (string | undefined)[]) => fake(undefined, rounds)
+function fake(listed: Listed[] | undefined, rounds: (string | undefined)[]) {
   const calls: Call[] = []
+  const lists: Call[] = []
   const command: Command = async (_, args, options) => {
+    const plan = options?.env?.AXIOM_PLAN_FILE
+    if (plan) {
+      lists.push({ args, env: options.env ?? {}, report: plan })
+      writeFileSync(plan, JSON.stringify(listed ?? names(rounds[0], options.env?.BASE_URL)))
+      return { code: 0, stdout: Buffer.alloc(0), stderr: '' }
+    }
     const report = options?.env?.PLAYWRIGHT_JUNIT_OUTPUT_FILE ?? ''
     const body = rounds[calls.length]
     calls.push({ args, env: options?.env ?? {}, report })
     if (body !== undefined) writeFileSync(report, `<testsuites>${body}</testsuites>`)
     return { code: 0, stdout: Buffer.alloc(0), stderr: '' }
   }
-  return { command, calls }
+  return { command, calls, lists }
 }
 const request = (tests: string[], over: Record<string, unknown> = {}) => ({
   folder,
@@ -80,9 +99,9 @@ test('nothing runs when the tests are not installed or the product is silent', a
     [{ base: 'http://127.0.0.1:1' }, /não respondeu/],
   ]
   for (const [over, reason] of cases) {
-    const fake = playwright()
-    const [result] = await runSuite(request(['t'], over), fake.command)
-    assert.equal(fake.calls.length, 0)
+    const played = playwright()
+    const [result] = await runSuite(request(['t'], over), played.command)
+    assert.equal(played.calls.length, 0)
     assert.equal(result?.status, 'unknown')
     assert.match(result?.steps.join(' ') ?? '', reason)
   }
@@ -97,10 +116,10 @@ test('secrets never reach the tests and the temporary area is removed', async (c
       else process.env[name] = value
   })
   for (const name of names) process.env[name] = 'synthetic-value'
-  const fake = playwright(passing('t'), passing('t'))
-  await runSuite(request(['t']), fake.command)
-  assert.equal(fake.calls.length, 2)
-  for (const { env, report } of fake.calls) {
+  const played = playwright(passing('t'), passing('t'))
+  await runSuite(request(['t']), played.command)
+  assert.equal(played.calls.length, 2)
+  for (const { env, report } of [...played.calls, ...played.lists]) {
     assert.deepEqual(
       names.filter((name) => name in env),
       [],
@@ -111,15 +130,20 @@ test('secrets never reach the tests and the temporary area is removed', async (c
 })
 
 test('names are literal in the filter and an abort stops after the first round', async () => {
-  const fake = playwright(passing('a'), passing('a'))
-  await runSuite(request(['grupo › soma (1+1) [x]?']), fake.command)
-  const args = fake.calls[0]?.args ?? []
+  const name = 'grupo › soma (1+1) [x]?'
+  const played = playwright(passing(name), passing(name))
+  await runSuite(request([name]), played.command)
+  const args = played.calls[0]?.args ?? []
   const filter = new RegExp(String(args[args.indexOf('--grep') + 1]))
-  assert.ok(filter.test('api soma (1+1) [x]?'))
-  assert.ok(!filter.test('api soma 11 x'))
+  assert.ok(filter.test('api a.spec.ts grupo soma (1+1) [x]? @smoke'))
+  assert.ok(!filter.test('api a.spec.ts grupo soma 11 x'))
+  assert.ok(!filter.test('api a.spec.ts grupo soma (1+1) [x]? e apagar'))
+  assert.ok(args.includes('--retries=0'))
   const controller = new AbortController()
   let rounds = 0
-  const command: Command = async () => {
+  const plan = playwright(passing('t'))
+  const command: Command = async (...call) => {
+    if (call[2]?.env?.AXIOM_PLAN_FILE) return plan.command(...call)
     rounds++
     controller.abort()
     return { code: -1, stdout: Buffer.alloc(0), stderr: '' }
@@ -129,9 +153,9 @@ test('names are literal in the filter and an abort stops after the first round',
 })
 
 test('with no chosen test nothing runs, instead of the whole suite', async () => {
-  const fake = playwright(passing('a'), passing('a'))
-  assert.deepEqual(await runSuite(request([]), fake.command), [])
-  assert.equal(fake.calls.length, 0)
+  const played = playwright(passing('a'), passing('a'))
+  assert.deepEqual(await runSuite(request([]), played.command), [])
+  assert.equal(played.calls.length, 0)
 })
 
 test('a failure in another browser project is not reported as passed', async () => {
@@ -142,4 +166,26 @@ test('a failure in another browser project is not reported as passed', async () 
 
 test('a failed test is never passed, even when the two texts look equal', async () => {
   assert.notEqual(await statusOf(failing('grupo › t', '200', '200')), 'passed')
+})
+
+test('nothing runs outside the approved address or the approved tests', async () => {
+  const cases: [Listed[], RegExp][] = [
+    [[{ name: 't', base: 'https://staging.example/x' }], /apontam para https:\/\/staging\.example/],
+    [[{ name: 't', base: '' }], /nenhum endereço/],
+    [
+      [
+        { name: 't', base: base + '/api/' },
+        { name: 't e apagar', base },
+      ],
+      /fora do plano: t e apagar/,
+    ],
+    [[], /Nenhum teste da pasta local tem o nome/],
+  ]
+  for (const [listed, reason] of cases) {
+    const suite = fake(listed, [passing('t'), passing('t')])
+    const [result] = await runSuite(request(['t']), suite.command)
+    assert.equal(suite.calls.length, 0)
+    assert.equal(result?.status, 'unknown')
+    assert.match(result?.steps.join(' ') ?? '', reason)
+  }
 })

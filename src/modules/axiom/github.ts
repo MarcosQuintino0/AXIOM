@@ -83,7 +83,23 @@ function reason(stderr: string, code: number) {
   if (/HTTP 404/.test(stderr)) return 'repositório não encontrado ou sem acesso (HTTP 404)'
   if (/HTTP 40[13]/.test(stderr)) return 'acesso recusado pelo GitHub'
   if (/auth login|not logged/i.test(stderr)) return 'o GitHub CLI não está conectado'
+  if (/MAXBUFFER/.test(stderr)) return 'a resposta passou do limite de tamanho'
   return code === -1 ? 'o GitHub CLI (gh) não respondeu ou não está instalado' : 'falha na consulta'
+}
+
+const tooMany = 'a execução tem mais jobs ou artefatos do que a AXIOM lê'
+const truncated = (data: unknown, items: unknown[]) =>
+  isRecord(data) && Number(data.total_count) > items.length
+
+/** Running again publishes the same name twice. Only the newest report describes the run. */
+function newestReports(items: unknown[]) {
+  const newest = new Map<string, number>()
+  for (const item of items.filter(isRecord)) {
+    const name = String(item.name)
+    if (!name.includes('junit') || item.expired !== false || !whole(item.id)) continue
+    newest.set(name, Math.max(item.id, newest.get(name) ?? 0))
+  }
+  return [...newest.values()]
 }
 
 /** Reads GitHub Actions through the GitHub CLI. AXIOM never sees or stores the token. */
@@ -104,9 +120,10 @@ export class GitHub {
   async detail(project: string, id: number, finished: boolean): Promise<RunDetail> {
     const base = `repos/${project}/actions/runs/${id}`
     try {
-      const data = await this.json(base + '/jobs?per_page=50')
+      const data = await this.json(base + '/jobs?per_page=100')
       const entries = isRecord(data) && Array.isArray(data.jobs) ? data.jobs : []
       const jobs = entries.flatMap((entry) => job(entry) ?? [])
+      if (truncated(data, entries)) return { jobs, tests: undefined, gap: tooMany }
       if (!finished) return { jobs, tests: undefined, gap: '' }
       return { jobs, ...(await this.report(project, base)) }
     } catch (error) {
@@ -125,13 +142,10 @@ export class GitHub {
   }
   private async report(project: string, base: string) {
     try {
-      const data = await this.json(base + '/artifacts?per_page=50')
+      const data = await this.json(base + '/artifacts?per_page=100')
       const items = isRecord(data) && Array.isArray(data.artifacts) ? data.artifacts : []
-      const found = items
-        .filter(isRecord)
-        .filter((item) => String(item.name).includes('junit') && item.expired === false)
-        .map((item) => item.id)
-        .filter(whole)
+      if (truncated(data, items)) return { tests: undefined, gap: tooMany }
+      const found = newestReports(items)
       if (!found.length)
         return { tests: undefined, gap: 'o pipeline não publicou um artefato com "junit" no nome' }
       // Every report counts: a failure in the second one must never disappear.

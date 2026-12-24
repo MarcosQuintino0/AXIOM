@@ -1,3 +1,5 @@
+import { isAbsolute, resolve } from 'node:path'
+
 import { type Command, run } from './command.js'
 import { locks, previous, writeHooks } from './hooks.js'
 
@@ -12,17 +14,22 @@ const rewrite = `url.${refused}.pushInsteadOf`
 
 /** Blocks commit and push in clones chosen by the operator, for people and for AI alike. */
 export class Gate {
+  private readonly home: string
   constructor(
-    private readonly home: string,
+    home: string,
     private readonly command: Command = run,
-  ) {}
+  ) {
+    // Git would read a relative path from the clone, not from the AXIOM folder.
+    this.home = resolve(home)
+  }
 
   /** The real state, read from the clone each time. */
   async read(folder: string): Promise<Guard> {
     await this.check(folder)
-    const hooks = await this.get(folder, 'core.hooksPath')
+    // The effective value, because a worktree setting wins over the local one.
+    const hooks = await this.git(folder, ['config', '--get', 'core.hooksPath'], [0, 1])
     return {
-      commit: hooks && locks(hooks) ? 'blocked' : 'allowed',
+      commit: isAbsolute(hooks) && locks(hooks) ? 'blocked' : 'allowed',
       push: (await this.refusesPush(folder)) ? 'blocked' : 'allowed',
     }
   }
@@ -62,6 +69,7 @@ export class Gate {
     const own = await this.get(folder, 'core.hooksPath')
     const folderOfHooks = writeHooks(this.home)
     if (own && own !== folderOfHooks) await this.git(folder, ['config', '--local', previous, own])
+    else if (!own) await this.git(folder, ['config', '--local', '--unset-all', previous], [0, 5])
     await this.git(folder, ['config', '--local', 'core.hooksPath', folderOfHooks])
   }
   private async allowCommit(folder: string) {

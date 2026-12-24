@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { type Command, run } from './command.js'
 import { readReport, type TestResult } from './junit.js'
 import type { Observation } from './probes.js'
+import { filterOf, planFiles, refusal } from './suite-plan.js'
 
 const passed = 'Teste aprovado'
 const variables = [
@@ -16,16 +17,12 @@ const variables = [
   .split(' ')
 
 /** Integration tokens and API keys never reach the tests. */
-function environment(report: string): NodeJS.ProcessEnv {
+function environment(base: string, more: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const kept = Object.entries(process.env).filter(([name]) =>
     variables.includes(name.toUpperCase()),
   )
-  return { ...Object.fromEntries(kept), CI: '1', PLAYWRIGHT_JUNIT_OUTPUT_FILE: report }
+  return { ...Object.fromEntries(kept), CI: '1', BASE_URL: base, ...more }
 }
-/** Title of the test itself, without the groups that the report puts before it. */
-const lastPart = (name: string) => name.split(' › ').at(-1) ?? name
-const pattern = (names: string[]) =>
-  names.map((name) => lastPart(name).replaceAll(/[\\^$.*+?()[\]{}|/]/g, String.raw`\$&`)).join('|')
 
 export interface SuiteRequest {
   /** Local clone of the test repository. */
@@ -45,25 +42,41 @@ async function answers(base: string) {
     return false
   }
 }
-async function once({ folder, tests, signal }: SuiteRequest, command: Command) {
+async function withArea<T>(work: (area: string) => Promise<T>) {
   const area = await mkdtemp(join(tmpdir(), 'axiom-suite-'))
   try {
-    const report = join(area, 'junit.xml')
-    const cli = join(folder, 'node_modules', '@playwright', 'test', 'cli.js')
-    const options = ['--reporter=junit', '--output=' + join(area, 'output')]
-    await command(process.execPath, [cli, 'test', '--grep', pattern(tests), ...options], {
-      cwd: folder,
-      env: environment(report),
-      timeout: 180_000,
-      signal,
-    })
-    return readReport(await readFile(report, 'utf8'))
-  } catch {
-    return []
+    return await work(area)
   } finally {
     await rm(area, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
   }
 }
+function play(request: SuiteRequest, command: Command, args: string[], more: NodeJS.ProcessEnv) {
+  const { folder, base, tests, signal } = request
+  const cli = join(folder, 'node_modules', '@playwright', 'test', 'cli.js')
+  return command(process.execPath, [cli, 'test', '--grep', filterOf(tests), ...args], {
+    cwd: folder,
+    env: environment(base, more),
+    timeout: 180_000,
+    signal,
+  })
+}
+/** Asks Playwright what it would run and where, before anything runs. */
+const checked = (request: SuiteRequest, command: Command) =>
+  withArea(async (area) => {
+    const { script, output } = await planFiles(area)
+    await play(request, command, ['--list', '--reporter=' + script], { AXIOM_PLAN_FILE: output })
+    return refusal(output, request.tests, request.base)
+  })
+/** A retry would hide a failure, so each round has a single attempt. */
+const once = (request: SuiteRequest, command: Command) =>
+  withArea(async (area) => {
+    const report = join(area, 'junit.xml')
+    const args = ['--reporter=junit', '--retries=0', '--output=' + join(area, 'output')]
+    await play(request, command, args, { PLAYWRIGHT_JUNIT_OUTPUT_FILE: report })
+    return readFile(report, 'utf8')
+      .then(readReport)
+      .catch(() => [])
+  })
 
 /** The same title may run in more than one browser project. One failure is enough. */
 function named(results: TestResult[], name: string) {
@@ -119,6 +132,9 @@ export async function runSuite(
     return missing('Os testes não estão instalados na pasta local. Rode npm ci no repositório.')
   if (!base || !(await answers(base)))
     return missing('O produto não respondeu no endereço do laboratório. Nenhum teste rodou.')
+  const reason = await checked(request, command)
+  signal.throwIfAborted()
+  if (reason) return missing(reason + ' Nenhum teste rodou.')
   const first = await once(request, command)
   signal.throwIfAborted()
   const second = await once(request, command)

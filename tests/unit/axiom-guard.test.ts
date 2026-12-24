@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { after, test } from 'node:test'
 
 import { Gate, type Guard } from '../../src/modules/axiom/guard.js'
@@ -208,4 +208,25 @@ test('the commit lock keeps the other hooks of the clone working', async () => {
   must(clone, 'commit', '-m', 'work')
   await gate.apply(clone, { commit: 'blocked', push: 'allowed' })
   assert.notEqual(git(clone, 'push').code, 0, 'the clone pre-push hook must still run')
+})
+
+test('a relative AXIOM folder and a worktree setting never give a false lock', async () => {
+  const { clone } = fixture()
+  const home = relative(process.cwd(), fresh('home'))
+  await new Gate(home).apply(clone, locked)
+  change(clone)
+  assert.notEqual(git(clone, 'commit', '-m', 'refused').code, 0)
+  must(clone, 'config', 'extensions.worktreeConfig', 'true')
+  must(clone, 'config', '--worktree', 'core.hooksPath', '.git/hooks')
+  assert.equal((await new Gate(home).read(clone)).commit, 'allowed')
+})
+
+test('a hooks path from an older lock does not come back', async () => {
+  const { clone, gate } = fixture()
+  must(clone, 'config', 'core.hooksPath', '.husky')
+  await gate.apply(clone, locked)
+  must(clone, 'config', '--unset', 'core.hooksPath')
+  await gate.apply(clone, locked)
+  await gate.apply(clone, { commit: 'allowed', push: 'allowed' })
+  assert.equal(git(clone, 'config', '--local', '--get', 'core.hooksPath').code, 1)
 })

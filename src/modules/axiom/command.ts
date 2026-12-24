@@ -30,6 +30,6 @@ export const run: Command = (file, args, options = {}) =>
     }
     execFile(file, [...args], settings, (error, stdout, stderr) => {
       const code = error ? (typeof error.code === 'number' ? error.code : -1) : 0
-      resolve({ code, stdout, stderr: stderr.toString('utf8') })
+      resolve({ code, stdout, stderr: stderr.toString('utf8') || String(error?.code ?? '') })
     })
   })

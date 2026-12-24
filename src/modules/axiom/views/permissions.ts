@@ -99,7 +99,7 @@ function locks(props: Props, repository: Repository) {
 const effects = [
   'A trava fica na configuração do Git desta pasta.',
   'Ela vale para a IA e também para você.',
-  'Pull e troca de branch continuam funcionando.',
+  'Pull que só avança e troca de branch continuam funcionando.',
   'Para liberar, volte a esta tela.',
   'Os hooks do repositório, como o husky, continuam rodando.',
 ]

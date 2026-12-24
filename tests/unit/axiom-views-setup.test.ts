@@ -124,7 +124,7 @@ test('repositories show their role and the real state of each lock', async (t) =
   await connect(space, { name: 'acme/web', role: 'product' })
   await connect(space, { name: 'acme/api-tests' })
   space.guards = new Map([['acme/api', { commit: 'blocked', push: 'allowed' }]])
-  const html = repos(props(space))
+  const html = repos(props(space)).replaceAll('<wbr>', '')
   assert.match(html, /Código do produto[\s\S]*acme\/api[\s\S]*Testes[\s\S]*acme\/api-tests/)
   assert.match(html, /Bloqueado[\s\S]*Permitido/)
   assert.match(html, /Sem pasta local/)
