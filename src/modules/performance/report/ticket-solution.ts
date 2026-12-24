@@ -1,4 +1,4 @@
-import type { Comparacao } from '../../../contracts/performance.js'
+import type { Achado, Comparacao } from '../../../contracts/performance.js'
 import { num } from './format.js'
 import type { ReportFinding } from './model.js'
 import { type Block, bold, bullets, code, paragraph, title } from './ticket-blocks.js'
@@ -21,33 +21,50 @@ function diffBlocks(diff: string | null, file: string): Block[] {
 }
 
 /** Files and lines of the cause, right after the sentence that explains it. */
-function places({ achado }: ReportFinding): string[] {
-  return achado.causa.evidencias.flatMap((id) => {
-    const evidence = achado.evidencias.find((item) => item.id === id)
+function places({ causa, evidencias }: Pick<Achado, 'causa' | 'evidencias'>): string[] {
+  return causa.evidencias.flatMap((id) => {
+    const evidence = evidencias.find((item) => item.id === id)
     return evidence?.tipo === 'codigo' ? [`${evidence.arquivo}:${evidence.linha}`] : []
   })
 }
 
+export interface Solution {
+  achado: Pick<Achado, 'causa' | 'evidencias' | 'desfazer'>
+  solucao: { hoje: string; muda: string; motivo?: string; passos?: string[] }
+  diff: string | null
+  /** Where the complete diff is. */
+  file: string
+}
+
 /** How it works today, what changes, the tested diff and how to undo it. */
-export function solutionSection(finding: ReportFinding, comparison: Comparacao): Block[] {
-  const { achado } = finding
-  const { solucao } = achado
-  const where = places(finding).flatMap((place, index) => [index ? ', ' : ' (', code(place)])
+export function solutionBlocks({ achado, solucao, diff, file }: Solution): Block[] {
+  const where = places(achado).flatMap((place, index) => [index ? ', ' : ' (', code(place)])
   const why = solucao.motivo ? ` ${solucao.motivo}` : ''
   const steps = solucao.passos?.length
     ? [paragraph(bold('Cuidados ao aplicar:')), bullets(solucao.passos.map((step) => [step]))]
     : []
   return [
     title(2, 'Sugestão de solução'),
-    paragraph(
-      bold('Hoje:'),
-      ` ${solucao.hoje ?? achado.causa.texto}`,
-      ...where,
-      where.length ? ')' : '',
-    ),
-    paragraph(bold('O que muda:'), ` ${solucao.muda ?? solucao.texto}${why}`),
-    ...diffBlocks(finding.diff, comparison.mudanca?.arquivo ?? ''),
+    paragraph(bold('Hoje:'), ` ${solucao.hoje}`, ...where, where.length ? ')' : ''),
+    paragraph(bold('O que muda:'), ` ${solucao.muda}${why}`),
+    ...diffBlocks(diff, file),
     ...steps,
     paragraph(bold('Para desfazer:'), ` ${achado.desfazer}`),
   ]
+}
+
+/** Solution of an API ticket. */
+export function solutionSection(finding: ReportFinding, comparison: Comparacao): Block[] {
+  const { achado } = finding
+  const { solucao } = achado
+  return solutionBlocks({
+    achado,
+    solucao: {
+      ...solucao,
+      hoje: solucao.hoje ?? achado.causa.texto,
+      muda: solucao.muda ?? solucao.texto,
+    },
+    diff: finding.diff,
+    file: comparison.mudanca?.arquivo ?? '',
+  })
 }

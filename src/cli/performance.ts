@@ -210,8 +210,11 @@ async function compareTela(values: Values, cwd: string): Promise<string> {
   return result.text
 }
 
-async function report(loaded: LoadedPerformanceMission, values: Values): Promise<string> {
+/** The report accepts a mission with only the screen block, so it loads the mission itself. */
+async function report(values: Values, cwd: string): Promise<string> {
   const { renderReports } = await import('../modules/performance/report/index.js')
+  const { loadReportMission } = await import('../modules/performance/report/mission.js')
+  const loaded = loadReportMission(need(values, 'missao'), cwd)
   const files = await renderReports(loaded, resolve(loaded.cwd, need(values, 'achados')))
   return [
     'Relatórios gerados:',
@@ -230,7 +233,6 @@ const STAGES: Record<string, Stage> = {
   diagnosticar: diagnose,
   comparar: compare,
   tela: screen,
-  relatorio: report,
 }
 
 /** Run one performance stage. All load goes through the mission checks. */
@@ -240,6 +242,7 @@ export async function performanceCommand(args: string[], cwd: string): Promise<s
   // The screen commands need only part of the mission, so they load it on their own.
   if (positionals[0] === 'medir-tela') return measureTela(values, cwd)
   if (positionals[0] === 'comparar-tela') return compareTela(values, cwd)
+  if (positionals[0] === 'relatorio') return report(values, cwd)
   const stage = Object.hasOwn(STAGES, positionals[0] ?? '') ? STAGES[positionals[0]!] : undefined
   if (!stage) throw new Error(USAGE)
   return stage(loadPerformanceMission(need(values, 'missao'), cwd), values)

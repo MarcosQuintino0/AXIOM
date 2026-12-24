@@ -3,7 +3,6 @@ import path from 'node:path'
 import type { Achado, AchadosFile, Comparacao, Situacao } from '../../../contracts/performance.js'
 import { isRecord } from '../../../contracts/record.js'
 import { maskSecrets } from '../../security/mask.js'
-import type { LoadedPerformanceMission } from '../shared/mission.js'
 import { type Attachment, loadAttachment, loadLog } from './attachments.js'
 import { checkClaims } from './claims.js'
 import { checkEvidence } from './evidence.js'
@@ -11,8 +10,12 @@ import { insideFile } from './files.js'
 import { parseFindings } from './findings.js'
 import { checkIntegrity, loadChange } from './integrity.js'
 import { type KeptApi, loadKept } from './kept.js'
+import type { ReportMission } from './mission.js'
 import { markReplaced, type OtherComparison, uncitedComparisons } from './others.js'
 import { readComparison, readJson } from './read.js'
+import { parseScreenFindings } from './screen-findings.js'
+import { loadScreenReport, type ScreenReport } from './screen-model.js'
+import { checkRelated } from './screen-related.js'
 import { loadScreens, type Screens, screenSlots } from './screens.js'
 import { Problems, ReportError } from './shape.js'
 import { checkWhole } from './whole.js'
@@ -45,6 +48,8 @@ export interface ReportModel {
   limites: string[]
   /** Masked excerpt of each round log, by log path. */
   logs: ReadonlyMap<string, string>
+  /** Screen findings and attempts; absent when the mission has none. */
+  telas?: ScreenReport
 }
 
 /** `where` names who cites the comparison, for the problem list. */
@@ -75,15 +80,15 @@ async function loadComparisons(folder: string, findings: AchadosFile, problems: 
   return { cited, whole }
 }
 
-const integrityContext = (loaded: LoadedPerformanceMission, problems: Problems) => ({
+const integrityContext = (loaded: ReportMission, problems: Problems) => ({
   folder: loaded.dir,
-  erroMaximoPercentual: loaded.mission.limites.erro_maximo_percentual,
+  erroMaximoPercentual: loaded.mission.limites?.erro_maximo_percentual ?? 0,
   problems,
 })
 
 /** Check every comparison against its rounds and read the diffs, by comparison ID. */
 async function verifyComparisons(
-  loaded: LoadedPerformanceMission,
+  loaded: ReportMission,
   comparisons: Iterable<Comparacao>,
   problems: Problems,
 ): Promise<Map<string, string>> {
@@ -99,7 +104,7 @@ async function verifyComparisons(
 
 /** A leftover that fails the check is listed without numbers, instead of blocking the report. */
 async function loadOthers(
-  loaded: LoadedPerformanceMission,
+  loaded: ReportMission,
   cited: ReadonlySet<string>,
 ): Promise<OtherComparison[]> {
   const others: OtherComparison[] = []
@@ -156,7 +161,7 @@ function maskScreens(screens: Screens, mask: <Value>(value: Value) => Value): Sc
 }
 
 /** Mask secrets in every text shown to people, keeping the paths used to open files. */
-function masker(loaded: LoadedPerformanceMission): <Value>(value: Value) => Value {
+function masker(loaded: ReportMission): <Value>(value: Value) => Value {
   const secrets = (loaded.mission.segredos_k6 ?? [])
     .map((name) => process.env[name] ?? '')
     .filter((value) => value.length >= 4)
@@ -206,7 +211,7 @@ async function reportFinding(
 }
 
 async function assemble(
-  loaded: LoadedPerformanceMission,
+  loaded: ReportMission,
   findings: AchadosFile,
   files: Loaded,
 ): Promise<ReportModel> {
@@ -230,20 +235,40 @@ async function assemble(
   }
 }
 
-/** Load and validate everything the reports use; throws with the complete problem list. */
-export async function loadModel(
-  loaded: LoadedPerformanceMission,
-  findingsPath: string,
-): Promise<ReportModel> {
-  const problems = new Problems()
+/** The findings file, with the shape checked: later checks read the files it names. */
+async function readFindings(loaded: ReportMission, findingsPath: string, problems: Problems) {
   const file = path.resolve(loaded.cwd, findingsPath)
   const value = await readJson(file, 'achados.json', problems)
   if (value === undefined) throw new ReportError(problems.list)
   const findings = parseFindings(value, problems)
-  // Later checks read files named by the findings, so the shape must be right first.
+  const screens = parseScreenFindings(value, problems)
+  const ids = [...findings.achados, ...screens].map((item) => item.id.toLowerCase())
+  if (screens.length && new Set(ids).size !== ids.length)
+    problems.add('achados.json', 'há achados com o mesmo id')
+  if (!loaded.mission.limites && findings.achados.length + findings.sem_recomendacao.length)
+    problems.add('achados.json', 'achados de API exigem a missão com o bloco da API')
   if (problems.list.length) throw new ReportError(problems.list)
+  return { findings, screens }
+}
+
+/** What the mission says each frontend version is. */
+function descriptions({ mission }: ReportMission): Map<string, string> {
+  return new Map(
+    Object.entries(mission.frontend?.versoes ?? {}).flatMap(([name, version]) =>
+      isRecord(version) && typeof version.descricao === 'string'
+        ? [[name, version.descricao] as const]
+        : [],
+    ),
+  )
+}
+
+/** Load and validate everything the reports use; throws with the complete problem list. */
+export async function loadModel(loaded: ReportMission, findingsPath: string): Promise<ReportModel> {
+  const problems = new Problems()
+  const { findings, screens: screenFindings } = await readFindings(loaded, findingsPath, problems)
   const { cited: comparisons, whole } = await loadComparisons(loaded.dir, findings, problems)
-  await checkEvidence({ sources: loaded.sources, folder: loaded.dir }, findings, problems)
+  const cited = { ...findings, achados: [...findings.achados, ...screenFindings] }
+  await checkEvidence({ sources: loaded.sources, folder: loaded.dir }, cited, problems)
   if (problems.list.length) throw new ReportError(problems.list)
   const measured = whole ? new Map(comparisons).set(whole.id, whole) : comparisons
   const diffs = await verifyComparisons(loaded, measured.values(), problems)
@@ -254,7 +279,20 @@ export async function loadModel(
   const uncited = await loadOthers(loaded, new Set(comparisons.keys()))
   const others = markReplaced(uncited, findings.substituidas, findings.conjunto, problems)
   checkClaims(findings, { cited: comparisons, others }, screens, problems)
+  const telas = await loadScreenReport({
+    folder: loaded.dir,
+    versions: new Set(Object.keys(loaded.mission.frontend?.versoes ?? {})),
+    findings: screenFindings,
+    descricoes: descriptions(loaded),
+    k6: loaded.mission.limites !== undefined,
+    problems,
+    mask: masker(loaded),
+  })
   if (problems.list.length) throw new ReportError(problems.list)
   const files = { comparisons, whole, logs, diffs, screens, others, kept }
-  return assemble(loaded, findings, files)
+  const model = await assemble(loaded, findings, files)
+  if (!telas) return model
+  checkRelated(model, telas, problems)
+  if (problems.list.length) throw new ReportError(problems.list)
+  return { ...model, telas }
 }

@@ -2,6 +2,7 @@ import { ms, notMeasured, upTo } from './format.js'
 import type { ReportFinding, ReportModel } from './model.js'
 import { measurePair, queriesVary, queryCounts } from './numbers.js'
 import { othersSummary } from './others.js'
+import { screenOnlySummary, screenSection } from './screen-summary.js'
 import { conclusion, nextActions, resultSentence, statusNames, wholeVerdict } from './words.js'
 
 /** Keep text from breaking Markdown tables or injecting markup. */
@@ -51,6 +52,9 @@ function wholeSystem({ conjunto }: ReportModel): string[] {
 
 /** One page of Markdown that starts with the conclusion. */
 export function renderSummary(model: ReportModel): string {
+  const { telas } = model
+  if (telas && !model.achados.length && !model.sem_recomendacao.length)
+    return screenOnlySummary(model, telas)
   const skipped = model.sem_recomendacao.map(
     (entry) => `- ${plain(entry.api)}: ${plain(entry.motivo)}`,
   )
@@ -71,6 +75,7 @@ export function renderSummary(model: ReportModel): string {
     ...model.achados.map(item),
     ...(skipped.length ? ['', '## Sem recomendação', '', ...skipped] : []),
     ...othersSummary(model.outras, plain),
+    ...(telas ? ['', ...screenSection(telas)] : []),
     '',
     '## Limites',
     '',

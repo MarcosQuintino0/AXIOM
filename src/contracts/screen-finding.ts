@@ -1,0 +1,50 @@
+import type { Achado, AchadosFile } from './performance.js'
+
+/** When the related correction must be published, seen from the finding that cites it. */
+export const ordensDePublicacao = ['antes', 'depois', 'qualquer'] as const
+export type OrdemDePublicacao = (typeof ordensDePublicacao)[number]
+
+export interface ChamadoRelacionado {
+  /** ID of another finding of the same file, of the screen or of the API, that has a ticket. */
+  achado: string
+  /** `antes`: publish that one before this one. `depois`: after. `qualquer`: independent. */
+  ordem: OrdemDePublicacao
+}
+
+/**
+ * Screen finding written by the agent, listed in `achados_de_tela` of the findings file. It carries
+ * text and references only: every measured number is written by the CLI from
+ * `comparacoes-de-tela/<comparacao>.json`.
+ */
+export interface AchadoDeTela extends Pick<
+  Achado,
+  | 'id'
+  | 'prioridade'
+  | 'causa'
+  | 'riscos'
+  | 'evidencias'
+  | 'condicoes'
+  | 'nao_verificado'
+  | 'desfazer'
+> {
+  /** What the user does, such as "Abrir o extrato do cliente". The title adds the measured time. */
+  acao: string
+  /** Short name of the screen, such as "Extrato do cliente". */
+  tela: string
+  /** Comparison ID in `comparacoes-de-tela/`. */
+  comparacao: string
+  /** What the user sees, in plain words and without numbers of measurements. */
+  explicacao: string
+  solucao: {
+    hoje: string
+    muda: string
+    motivo?: string
+    passos?: string[]
+  }
+  /** Pictures of the screen, as paths inside the mission evidence folder. */
+  imagens?: { antes: string; depois: string }
+  relacionados?: ChamadoRelacionado[]
+}
+
+/** The findings file when it also, or only, brings screen findings. */
+export type ArquivoDeAchados = AchadosFile & { achados_de_tela?: AchadoDeTela[] }

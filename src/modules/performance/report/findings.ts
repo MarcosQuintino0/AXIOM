@@ -46,7 +46,8 @@ const excuses: [RegExp, string][] = [
 ]
 
 /** Each text is read alone, because an excuse can end where the text does. */
-function refuseExcuses(fields: Fields, texts: readonly (string | undefined)[]): void {
+/** Refuses "not measured" excuses and homework for QA in texts that reach the ticket. */
+export function refuseExcuses(fields: Fields, texts: readonly (string | undefined)[]): void {
   const found = excuses
     .filter(([pattern]) => texts.some((text) => text && pattern.test(text)))
     .map(([, message]) => message)
@@ -100,7 +101,7 @@ function requireKnown(fields: Fields, cited: string[], ids: ReadonlySet<string>)
 }
 
 /** Fields that only some findings bring. */
-function optionalTexts<Name extends string>(
+export function optionalTexts<Name extends string>(
   fields: Fields,
   names: readonly Name[],
 ): Partial<Record<Name, string>> {
@@ -126,10 +127,28 @@ function screens(fields: Fields): NonNullable<Achado['telas']> {
   return { uso: fields.text('uso'), ...slots }
 }
 
-function finding(fields: Fields): Achado {
+type Core = Pick<
+  Achado,
+  | 'id'
+  | 'prioridade'
+  | 'causa'
+  | 'riscos'
+  | 'evidencias'
+  | 'condicoes'
+  | 'nao_verificado'
+  | 'desfazer'
+>
+
+function findingId(fields: Fields): string {
   const id = fields.text('id')
   if (id && !safeId.test(id))
     fields.problems.add(fields.where, '"id" só aceita letras, números, . _ -')
+  return id
+}
+
+/** Cause, evidence and risks, which every finding of the screen or of the API brings. */
+export function findingCore(fields: Fields): Core {
+  const id = findingId(fields)
   const evidencias = fields.children('evidencias').map(evidence)
   const ids = new Set(evidencias.map((item) => item.id))
   if (ids.size !== evidencias.length)
@@ -141,27 +160,42 @@ function finding(fields: Fields): Achado {
   const riscos = fields.children('riscos').map((item) => risk(item, ids))
   if (!riscos.length)
     fields.problems.add(fields.where, 'lista de riscos vazia: diga o que foi verificado')
-  const proposed = solution(fields.child('solucao'))
-  // These also reach the ticket: a proof inside its risk, and the care when applying.
-  const proofs = evidencias.filter((item) =>
-    riscos.some((risk) => risk.evidencias.includes(item.id)),
-  )
-  refuseExcuses(fields, [...proofs.map((item) => item.mostra), ...(proposed.passos ?? [])])
   return {
     id,
-    titulo: fields.text('titulo'),
-    api: fields.text('api'),
-    ...optionalTexts(fields, ['nome']),
     prioridade: fields.choice('prioridade', ['alta', 'media', 'baixa']),
-    ...(fields.has('comparacao') ? { comparacao: fields.text('comparacao') } : {}),
-    explicacao: fields.text('explicacao'),
     causa: { texto: causa.text('texto'), evidencias: cited },
-    solucao: proposed,
     riscos,
     evidencias,
     condicoes: fields.text('condicoes'),
     nao_verificado: fields.strings('nao_verificado'),
     desfazer: fields.text('desfazer'),
+  }
+}
+
+/** Proofs and steps also reach the ticket: a proof inside its risk, and the care when applying. */
+export function refuseProofExcuses(
+  fields: Fields,
+  { evidencias, riscos }: Pick<Core, 'evidencias' | 'riscos'>,
+  steps: readonly string[] = [],
+): void {
+  const proofs = evidencias.filter((item) =>
+    riscos.some((risk) => risk.evidencias.includes(item.id)),
+  )
+  refuseExcuses(fields, [...proofs.map((item) => item.mostra), ...steps])
+}
+
+function finding(fields: Fields): Achado {
+  const core = findingCore(fields)
+  const proposed = solution(fields.child('solucao'))
+  refuseProofExcuses(fields, core, proposed.passos)
+  return {
+    ...core,
+    titulo: fields.text('titulo'),
+    api: fields.text('api'),
+    ...optionalTexts(fields, ['nome']),
+    ...(fields.has('comparacao') ? { comparacao: fields.text('comparacao') } : {}),
+    explicacao: fields.text('explicacao'),
+    solucao: proposed,
     ...(fields.has('telas') ? { telas: screens(fields.child('telas')) } : {}),
   }
 }

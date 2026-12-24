@@ -2,6 +2,7 @@ import type { Comparacao } from '../../../contracts/performance.js'
 import type { ReportFinding, ReportModel } from './model.js'
 import { across, firstCallCounts, measurePair, queryCounts } from './numbers.js'
 import { otherRows } from './others.js'
+import { screenResultData } from './screen-summary.js'
 import { screenSlots } from './screens.js'
 import { conclusion } from './words.js'
 
@@ -76,5 +77,6 @@ export function buildResult(model: ReportModel) {
     conjunto: model.conjunto ? measurements(model.conjunto) : null,
     outras_comparacoes: otherRows(model.outras),
     limites: model.limites,
+    ...(model.telas ? screenResultData(model.telas) : {}),
   }
 }
