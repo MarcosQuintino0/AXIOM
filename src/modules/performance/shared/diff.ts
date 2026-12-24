@@ -16,7 +16,7 @@ import type { Comparacao } from '../../../contracts/performance.js'
 import { digest } from '../../../core/shared/hash.js'
 import { maskSecrets, secretValues } from '../../../tools/performance/server.js'
 import type { LoadedPerformanceMission } from './mission.js'
-import { listFiles } from './tree.js'
+import { isCacheFolder, listFiles } from './tree.js'
 import { versionEnv } from './versions.js'
 
 const EXTENSIONS = new Set(
@@ -35,9 +35,27 @@ const EXTENSIONS = new Set(
 )
 const NAMES = new Set(['Dockerfile', 'Makefile', 'go.mod', 'Gemfile', 'Rakefile', 'Procfile'])
 /** Written by running or compiling, so a difference in them says nothing about the change. */
-const BYPRODUCTS = /\.(log|pyc|class|tsbuildinfo)$/i
+const BYPRODUCTS = /(\.(log|pyc|class|tsbuildinfo)|(^|\/)\.eslintcache)$/i
 const MAX_NAMED = 5
-const IGNORED = ['target', 'build', 'out', 'dist', 'logs', 'log', 'data', 'dados']
+/**
+ * Written by building or testing. The same names are kept inside `src/`, where "build" or
+ * "coverage" are ordinary source folders.
+ */
+const GENERATED = [
+  'target',
+  'build',
+  'out',
+  'dist',
+  'coverage',
+  '.next',
+  '.nuxt',
+  '.svelte-kit',
+  '.output',
+  '.astro',
+  '.docusaurus',
+  '.expo',
+]
+const IGNORED = [...GENERATED, 'logs', 'log', 'data', 'dados']
 // Git for Windows rejects the device path that node:os calls devNull.
 const NO_CONFIG = process.platform === 'win32' ? 'NUL' : '/dev/null'
 const BINARIES = /\.(jar|war|ear)$/i
@@ -59,6 +77,35 @@ function versionFiles(folder: string, excluded: readonly string[] = []): string[
 /** Source and configuration files of a version folder. */
 const sourceFiles = (folder: string, excluded?: readonly string[]) =>
   versionFiles(folder, excluded).filter(isSourceFile)
+
+/** True for a file inside a cache or a build output, which a diff never shows. */
+export function isGeneratedPath(path: string): boolean {
+  const folders = path.split('/').slice(0, -1)
+  return folders.some((name, index) => {
+    const parents = folders.slice(0, index)
+    return isCacheFolder(name, parents) || (!parents.includes('src') && GENERATED.includes(name))
+  })
+}
+
+const SECTION = /^diff --git "?[ab]\/(.*?)"? "?[ab]\//
+const BINARY_LINE = /^Binary file (?:added|removed|changed): (.+) [0-9a-f]{16}$/
+
+/**
+ * A saved diff without the files of caches and build outputs, so that a comparison measured before
+ * they were ignored does not have to be measured again. The saved file is left as it was.
+ */
+export function withoutGenerated(diff: string): string {
+  let skipping = false
+  const kept = diff.split('\n').filter((line) => {
+    const binary = BINARY_LINE.exec(line)
+    if (binary) return !isGeneratedPath(binary[1]!)
+    const section = SECTION.exec(line)
+    if (section) skipping = isGeneratedPath(section[1]!)
+    return !skipping
+  })
+  const text = kept.join('\n')
+  return text && diff.endsWith('\n') && !text.endsWith('\n') ? text + '\n' : text
+}
 
 /** What a diff needs from a mission; the screen side has no k6 folder. */
 export interface DiffSource {

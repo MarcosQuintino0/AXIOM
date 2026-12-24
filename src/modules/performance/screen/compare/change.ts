@@ -13,7 +13,7 @@ import { listFiles } from '../../shared/tree.js'
 /** Binary assets a screen change often touches, which a text diff does not show. */
 const ASSETS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.svg', '.ico'])
 const FONTS = new Set(['.woff', '.woff2', '.ttf', '.otf'])
-const OUTPUTS = ['dist', 'build', 'out', 'node_modules', 'logs']
+const OUTPUTS = ['dist', 'build', 'out', 'coverage', 'node_modules', 'logs']
 
 const isAsset = (file: string) => ASSETS.has(extname(file)) || FONTS.has(extname(file))
 

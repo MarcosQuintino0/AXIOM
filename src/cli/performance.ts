@@ -9,20 +9,24 @@ import {
   bridge,
   buildMap,
   COMPARE_DEPS,
+  compareDependentJoint,
   compareJoint,
   compareScreens,
   compareVersions,
+  createK6Skeleton,
   DEFAULT_PAIRS,
   DEFAULT_STABILITY_ROUNDS,
   describeDiagnosis,
   describeScreen,
   diagnoseRunning,
+  healthNotice,
   type LoadedPerformanceMission,
   loadPerformanceMission,
   loadProblems,
   loadScreenMission,
   measureScreen,
   parseProbeFile,
+  rehearseScreens,
   renderMap,
   runRound,
   runScreen,
@@ -30,7 +34,7 @@ import {
 } from '../modules/performance/index.js'
 
 const USAGE = `Uso: qa performance ETAPA --missao missao.json
-Etapas: conferir | mapear | medir --teste arquivo --versao nome [--id nome] | diagnosticar --versao nome --requisicoes arquivo.json [--id nome] | comparar --teste arquivo --api "GET /x" --original a --alterada b [--pares 5] [--equivalencia requisicoes.json] [--estabilidade 2] [--id nome] | tela --roteiro tela.json --ambiente nome [--versao nome] --id nome | medir-tela --roteiro tela.json --versao nome [--versao-api original] [--visitas 5] [--id nome] | comparar-tela --roteiro tela.json --original a --alterada b --medida dados-prontos|conteudo-principal|tela-travada|tela-pulando --id nome [--visita primeira|retorno] [--pares 5] [--visitas 5] [--versao-api original] | comparar-conjunto --roteiro tela.json --api-alterada a --tela-alterada t --medida dados-prontos --id nome [--api-original original] [--tela-original original] [--visita primeira|retorno] [--pares 5] [--visitas 5] | ponte --medida-tela id | relatorio --achados achados.json`
+Etapas: conferir | mapear | esqueleto-k6 --pasta DIR | medir --teste arquivo --versao nome [--id nome] | diagnosticar --versao nome --requisicoes arquivo.json [--id nome] | comparar --teste arquivo --api "GET /x" --original a --alterada b [--pares 5] [--equivalencia requisicoes.json] [--estabilidade 2] [--id nome] | tela --roteiro tela.json --ambiente nome [--versao nome] --id nome | medir-tela --roteiro tela.json --versao nome [--versao-api original] [--visitas 5] [--id nome] | comparar-tela --roteiro tela.json --original a --alterada b --medida dados-prontos|conteudo-principal|tela-travada|tela-pulando --id nome [--visita primeira|retorno] [--pares 5] [--visitas 5] [--versao-api original] [--ensaio] | comparar-conjunto --roteiro tela.json --api-alterada a --tela-alterada t --medida dados-prontos --id nome [--api-original original] [--tela-original original] [--visita primeira|retorno] [--pares 5] [--visitas 5] [--tela-depende-da-api] | ponte --medida-tela id | relatorio --achados achados.json`
 
 function parse(args: string[]) {
   return parseArgs({
@@ -38,6 +42,7 @@ function parse(args: string[]) {
     allowPositionals: true,
     options: {
       missao: { type: 'string' },
+      pasta: { type: 'string' },
       teste: { type: 'string' },
       versao: { type: 'string' },
       requisicoes: { type: 'string' },
@@ -59,13 +64,16 @@ function parse(args: string[]) {
       'medida-tela': { type: 'string' },
       medida: { type: 'string' },
       visita: { type: 'string' },
+      ensaio: { type: 'boolean' },
+      'tela-depende-da-api': { type: 'boolean' },
       id: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   })
 }
 
-type Values = Omit<ReturnType<typeof parse>['values'], 'help'>
+type Parsed = ReturnType<typeof parse>['values']
+type Values = Omit<Parsed, 'help' | 'ensaio' | 'tela-depende-da-api'>
 type Stage = (loaded: LoadedPerformanceMission, values: Values) => Promise<string> | string
 
 function need(values: Values, name: keyof Values): string {
@@ -90,6 +98,7 @@ function check(loaded: LoadedPerformanceMission): string {
   return [
     `Missão válida: ${mission.produto}, autorização de ${mission.autorizacao.responsavel} até ${mission.autorizacao.fim}.`,
     `Carga liberada em ${mission.api.endereco}, até ${mission.limites.requisicoes_por_segundo} req/s e ${mission.limites.minutos} min por rodada.`,
+    healthNotice(mission.api),
     `Versões: ${Object.keys(mission.versoes).join(', ')}. Pasta do k6: ${resolve(loaded.cwd, mission.pasta_k6)}.`,
     `Resultados em: ${loaded.dir}`,
   ].join('\n')
@@ -203,51 +212,44 @@ async function measureTela(values: Values, cwd: string): Promise<string> {
   return result.text
 }
 
-async function compareTela(values: Values, cwd: string): Promise<string> {
+async function compareTela(values: Parsed, cwd: string): Promise<string> {
   const loaded = loadScreenMission(need(values, 'missao'), cwd)
-  const result = await compareScreens(
-    loaded,
-    {
-      script: read(resolve(loaded.cwd, need(values, 'roteiro'))),
-      original: need(values, 'original'),
-      alterada: need(values, 'alterada'),
-      medida: need(values, 'medida'),
-      id: need(values, 'id'),
-      visita: values.visita,
-      versaoApi: values['versao-api'],
-      ...(values.pares ? { pares: Number(values.pares) } : {}),
-      ...(values.visitas ? { visits: Number(values.visitas) } : {}),
-    },
-    {
-      ...COMPARE_DEPS,
-      progress: (message) => process.stderr.write(`[performance] ${message}\n`),
-    },
-  )
-  return result.text
+  const request = {
+    script: read(resolve(loaded.cwd, need(values, 'roteiro'))),
+    original: need(values, 'original'),
+    alterada: need(values, 'alterada'),
+    medida: need(values, 'medida'),
+    id: need(values, 'id'),
+    visita: values.visita,
+    versaoApi: values['versao-api'],
+    ...(values.pares ? { pares: Number(values.pares) } : {}),
+    ...(values.visitas ? { visits: Number(values.visitas) } : {}),
+  }
+  const run = values.ensaio ? rehearseScreens : compareScreens
+  return (await run(loaded, request, screenDeps())).text
 }
 
-async function compareBoth(values: Values, cwd: string): Promise<string> {
+const screenDeps = () => ({
+  ...COMPARE_DEPS,
+  progress: (message: string) => process.stderr.write(`[performance] ${message}\n`),
+})
+
+async function compareBoth(values: Parsed, cwd: string): Promise<string> {
   const loaded = loadScreenMission(need(values, 'missao'), cwd)
-  const result = await compareJoint(
-    loaded,
-    {
-      script: read(resolve(loaded.cwd, need(values, 'roteiro'))),
-      apiAlterada: need(values, 'api-alterada'),
-      telaAlterada: need(values, 'tela-alterada'),
-      apiOriginal: values['api-original'],
-      telaOriginal: values['tela-original'],
-      medida: need(values, 'medida'),
-      id: need(values, 'id'),
-      visita: values.visita,
-      ...(values.pares ? { pares: Number(values.pares) } : {}),
-      ...(values.visitas ? { visits: Number(values.visitas) } : {}),
-    },
-    {
-      ...COMPARE_DEPS,
-      progress: (message) => process.stderr.write(`[performance] ${message}\n`),
-    },
-  )
-  return result.text
+  const run = values['tela-depende-da-api'] ? compareDependentJoint : compareJoint
+  const request = {
+    script: read(resolve(loaded.cwd, need(values, 'roteiro'))),
+    apiAlterada: need(values, 'api-alterada'),
+    telaAlterada: need(values, 'tela-alterada'),
+    apiOriginal: values['api-original'],
+    telaOriginal: values['tela-original'],
+    medida: need(values, 'medida'),
+    id: need(values, 'id'),
+    visita: values.visita,
+    ...(values.pares ? { pares: Number(values.pares) } : {}),
+    ...(values.visitas ? { visits: Number(values.visitas) } : {}),
+  }
+  return (await run(loaded, request, screenDeps())).text
 }
 
 function bridgeStage(values: Values, cwd: string): string {
@@ -289,6 +291,8 @@ export async function performanceCommand(args: string[], cwd: string): Promise<s
     const answer = screenOnlyCheck(values, cwd)
     if (answer) return answer
   }
+  if (positionals[0] === 'esqueleto-k6')
+    return createK6Skeleton(resolve(cwd, need(values, 'pasta')))
   if (positionals[0] === 'medir-tela') return measureTela(values, cwd)
   if (positionals[0] === 'comparar-tela') return compareTela(values, cwd)
   if (positionals[0] === 'comparar-conjunto') return compareBoth(values, cwd)

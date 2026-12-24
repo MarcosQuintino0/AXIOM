@@ -1,4 +1,4 @@
-import type { BlocoConjunto, Braco, ComparacaoConjunta } from '../../../contracts/screen-joint.js'
+import type { Braco, ComparacaoConjunta } from '../../../contracts/screen-joint.js'
 import { bracos } from '../../../contracts/screen-joint.js'
 import type {
   DivisaoDoTempo,
@@ -9,7 +9,7 @@ import type { Arms } from '../screen/compare/measures.js'
 import { stabilityOf } from '../screen/compare/verdict.js'
 import { medianSplit } from '../screen/measure/metrics.js'
 import { newLoadOf } from './load.js'
-import { jointLines } from './measures.js'
+import { type JointBlock, jointLines } from './measures.js'
 import { judgeJoint, summarizeJoint } from './verdict.js'
 
 const KINDS: readonly TipoDeVisita[] = ['primeira', 'retorno']
@@ -18,7 +18,7 @@ const KINDS: readonly TipoDeVisita[] = ['primeira', 'retorno']
 export type ArmVisits = Record<Braco, readonly VisitaMedida[]>
 
 export interface Measured {
-  blocos: BlocoConjunto[]
+  blocos: readonly JointBlock[]
   stability: Arms
   visits: ArmVisits
 }
@@ -26,7 +26,7 @@ export interface Measured {
 type Recorded = Pick<
   ComparacaoConjunta,
   'medida_principal' | 'visita_principal' | 'comportamento' | 'comportamento_so_api'
->
+> & { tela_depende_da_api?: boolean }
 
 function splitOf(visits: readonly VisitaMedida[], kind: TipoDeVisita): DivisaoDoTempo | null {
   const splits = visits.filter((visit) => visit.tipo === kind).map((visit) => visit.divisao)
@@ -73,6 +73,7 @@ export function computeJoint(recorded: Recorded, measured: Measured): Computed {
       estabilidade,
       comportamento: recorded.comportamento,
       comportamento_so_api: recorded.comportamento_so_api,
+      tela_depende_da_api: recorded.tela_depende_da_api,
     }),
     // Either screen arm that asks more of the server makes a new load test necessary.
     ...newLoadOf(visits.A, [...visits.C, ...visits.D]),

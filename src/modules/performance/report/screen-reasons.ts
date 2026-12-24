@@ -21,7 +21,8 @@ const when = { primeira: 'na primeira visita', retorno: 'ao voltar' }
 
 function gotWorse(comparison: ComparacaoDeTela): string[] {
   return measureRows(comparison).flatMap((row) => {
-    const phrase = row.tone === 'pior' && row.real ? moved[row.key] : undefined
+    const worse = row.real && row.larger
+    const phrase = worse ? moved[row.key] : undefined
     return phrase ? [`${when[row.visita]}, ${phrase(row.after, row.before)}`] : []
   })
 }

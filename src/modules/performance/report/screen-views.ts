@@ -8,6 +8,7 @@ import type { ScreenAttempt, ScreenFinding, ScreenReport } from './screen-model.
 import { measuresTables, pairsTable } from './screen-tables.js'
 import { loadTestText } from './screen-ticket.js'
 import { behaviourText, mainResult, screenPath, screenTitle, visitNames } from './screen-words.js'
+import { publicationOrder } from './server-change.js'
 import { priorityNames, statusNames } from './words.js'
 
 const tones: Record<NonNullable<ScreenAttempt['situacao']>, Tone> = {
@@ -17,10 +18,12 @@ const tones: Record<NonNullable<ScreenAttempt['situacao']>, Tone> = {
   descartado: 'ruim',
 }
 
-const attemptMark = ({ situacao }: ScreenAttempt) =>
-  situacao
+function attemptMark({ situacao, substituida }: ScreenAttempt): string {
+  if (substituida) return mark('atencao', 'info', 'Substituída, não aplicar')
+  return situacao
     ? mark(tones[situacao], 'info', statusNames[situacao])
     : mark('ruim', 'alert', 'Não conferida')
+}
 
 const delivered = (report: ScreenReport) => report.achados.filter((item) => item.chamado)
 
@@ -124,14 +127,26 @@ function behaviour({ evidence }: ScreenFinding): string {
   )
 }
 
-function extra({ achado, evidence }: ScreenFinding): string {
+function tested({ evidence, servidor }: ScreenFinding): string {
+  const diff = (label: string, text: string) => fold(label, `<pre>${esc(text)}</pre>`)
+  if (!servidor) return diff('Mudança testada', evidence.diff)
+  return `${diff('Mudança testada na tela', evidence.diff)}${diff('Mudança testada no servidor', servidor.diff)}`
+}
+
+function serverNote({ servidor }: ScreenFinding): string {
+  if (!servidor) return ''
+  return `<h3>No servidor</h3><p>${esc(servidor.muda)}</p><p>Ordem de publicação: ${esc(publicationOrder(servidor))}</p>`
+}
+
+function extra(finding: ScreenFinding): string {
+  const { achado, evidence } = finding
   const pending = achado.nao_verificado.length
     ? fold('Para o QA acompanhar: o que este teste não cobriu', list(achado.nao_verificado))
     : ''
   return [
     fold('Por que chegamos a esta situação', list(evidence.comparison.veredito.motivos)),
     fold('Condições do teste', `<p>${esc(achado.condicoes)}</p>`),
-    fold('Mudança testada', `<pre>${esc(evidence.diff)}</pre>`),
+    tested(finding),
     pending,
   ].join('')
 }
@@ -152,7 +167,7 @@ export function screenDetail(finding: ScreenFinding): string {
   return `<article class="vista detalhe-tela" id="tela-${esc(achado.id)}">
 ${header(finding)}
 <section><h2>O que acontece hoje</h2><p>${esc(achado.explicacao)}</p><p>${esc(achado.causa.texto)}</p>
-<h3>O que mudar</h3><p>${esc(achado.solucao.muda)}</p></section>
+<h3>O que mudar</h3><p>${esc(achado.solucao.muda)}</p>${serverNote(finding)}</section>
 ${block('Antes e depois', '', measuresTables(evidence.comparison))}
 ${block('Onde foi o tempo', 'Partes do tempo até os dados aparecerem, em uma visita típica. Por ser uma visita só, o total pode diferir um pouco da tabela.', timeSplit(evidence))}
 ${block('Cada repetição', 'A medida que decide, em cada par de antes e depois.', pairsTable(evidence.comparison))}

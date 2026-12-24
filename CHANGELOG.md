@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- Na performance, o diff passa a ignorar caches e saídas de compilação; o chamado de tela pode trazer também a mudança do servidor, com a ordem de publicação; o relatório apaga só o que ele escreveu; medida secundária sem confirmação não aparece como ganho ou perda; `substituidas` vale para tela e conjunto; `chamadas_esperadas` aceita `{id}`; a espera pelo backend aceita `api.saude_status` e diz o status recebido. Impacto PATCH sobre a análise ainda não publicada.
+
 - A análise de performance passa a cobrir telas, com a skill [`qa-performance-tela`](skills/qa-performance-tela/SKILL.md) e a entrada [`qa-performance`](skills/qa-performance/SKILL.md) escolhendo API, tela ou os dois. Os comandos `medir-tela`, `comparar-tela`, `ponte` e `comparar-conjunto` medem a tela no navegador instalado, conferem o comportamento e comparam os dois lados juntos, só em ambiente local e com a mudança em cópia descartável. A missão ganha o bloco `frontend` e `achados.json`, `achados_de_tela` e `telas_inteiras`. As skills ficam fora dos pacotes portáteis. Impacto MINOR compatível ([ADR 0070](docs/arquitetura/decisoes/0070-tela-local.md)).
 
 - A comparação de tela passa a incluir no diff os modelos de página e outras linguagens de web e servidor, e nomeia os arquivos que mudam fora dele. Uma queda que fica dentro da oscilação aparece com o tamanho, como não confirmada. A estabilidade ganha uma rodada quando as medições de um mesmo lado variam muito. Tela sem chamada de dados, observada pela ferramenta, dispensa `estados`. `conferir` responde o que usar em missão só de tela. Impacto PATCH sobre a análise de tela ainda não publicada.

@@ -6,6 +6,7 @@ import { type AttemptSource, loadAttempts, type ScreenAttempt } from './screen-a
 import { loadScreenEvidence, type ScreenEvidence } from './screen-evidence.js'
 import { withheld } from './screen-reasons.js'
 import { screenPath } from './screen-words.js'
+import { type ServerChange, serverChange, type ServerSource } from './server-change.js'
 import type { Problems } from './shape.js'
 
 export type { ScreenAttempt } from './screen-attempts.js'
@@ -22,6 +23,8 @@ export interface ScreenFinding {
   semTeste: string[]
   /** Pictures as data URIs, when the finding cites them. */
   imagens: { antes: string; depois: string } | null
+  /** Server change that goes in the same ticket. */
+  servidor: ServerChange | null
 }
 
 export interface ScreenReport {
@@ -41,6 +44,9 @@ export interface ScreenLoad {
   /** Routes that whole screen measurements ask to test again, by finding ID. */
   demanded: ReadonlyMap<string, readonly string[]>
   problems: Problems
+  /** Reason of each comparison declared in `substituidas`, by ID. */
+  replaced: ReadonlyMap<string, string>
+  server: ServerSource
   /** Masks secrets in every text shown to people. */
   mask: <Value>(value: Value) => Value
 }
@@ -84,6 +90,7 @@ async function screenFinding(
     testes: load.mask(tests),
     semTeste: untested,
     anexos,
+    servidor: load.mask(serverChange(load.server, { achado, evidence }, load.problems)),
     imagens: imagens
       ? {
           antes: await picture(load, achado.id, imagens.antes),

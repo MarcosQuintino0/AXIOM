@@ -11,6 +11,16 @@ export interface ChamadoRelacionado {
   ordem: OrdemDePublicacao
 }
 
+/** A change in the backend that the screen correction also needs. */
+export interface MudancaNoServidor {
+  /** Version of the mission, in `versoes`, that has the server change. Its diff is computed. */
+  versao: string
+  /** What changes in the server, in plain words. */
+  muda: string
+  /** When the server is published, seen from the screen change: `antes` publishes it first. */
+  ordem: OrdemDePublicacao
+}
+
 /**
  * Screen finding written by the agent, listed in `achados_de_tela` of the findings file. It carries
  * text and references only: every measured number is written by the CLI from
@@ -44,6 +54,8 @@ export interface AchadoDeTela extends Pick<
   /** Pictures of the screen, as paths inside the mission evidence folder. */
   imagens?: { antes: string; depois: string }
   relacionados?: ChamadoRelacionado[]
+  /** Server change delivered in the same ticket. Measured with `--versao-api` or the whole screen. */
+  servidor?: MudancaNoServidor
   /**
    * API comparisons in `comparacoes/` made with the number of calls the changed screen makes.
    * Required when the change asks more of the server.

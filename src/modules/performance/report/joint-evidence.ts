@@ -2,22 +2,23 @@ import { isDeepStrictEqual } from 'node:util'
 
 import { isRecord } from '../../../contracts/record.js'
 import type { RodadaDeTela } from '../../../contracts/screen-compare.js'
-import type { Braco, ComparacaoConjunta } from '../../../contracts/screen-joint.js'
-import { bracos } from '../../../contracts/screen-joint.js'
+import type { Braco } from '../../../contracts/screen-joint.js'
+import { dependentOf } from '../joint/assemble.js'
 import { orderOf } from '../joint/order.js'
 import { JOINT_FOLDER } from '../joint/prepare.js'
 import { type ArmVisits, computeJoint } from '../joint/result.js'
-import { completeBlocks, type JointState } from '../joint/session.js'
+import { completeBlocks, completeDependentBlocks, type JointState } from '../joint/session.js'
 import type { Arms } from '../screen/compare/measures.js'
 import { insideFile } from './files.js'
 import { loadChange } from './integrity.js'
+import { armsOf, isDependent, roundOfBlock, type WholeComparison } from './joint-arms.js'
 import { readJson } from './read.js'
 import { type Check, checkComplete, checkRound, INCOMPLETE } from './screen-evidence.js'
 import { Problems } from './shape.js'
 
 /** A whole screen measurement that still matches the visits it was computed from. */
 export interface JointEvidence {
-  comparison: ComparacaoConjunta
+  comparison: WholeComparison
 }
 
 const stored = (value: unknown): unknown => JSON.parse(JSON.stringify(value)) as unknown
@@ -25,7 +26,7 @@ const same = (left: unknown, right: unknown) => isDeepStrictEqual(stored(left), 
 const differs = ({ context, where }: Check, message: string) => context.problems.add(where, message)
 
 /** The progress file must say the run finished, with these blocks and these behaviour checks. */
-async function readProgress(check: Check, found: ComparacaoConjunta): Promise<Arms | null> {
+async function readProgress(check: Check, found: WholeComparison): Promise<Arms | null> {
   const relative = `${JOINT_FOLDER}/${check.id}/andamento.json`
   const file = await insideFile(check.context.folder, relative)
   const value = file && (await readJson(file, relative, check.context.problems))
@@ -36,8 +37,10 @@ async function readProgress(check: Check, found: ComparacaoConjunta): Promise<Ar
   if (value.completo !== true) differs(check, INCOMPLETE)
   // type rationale: a progress file with another shape fails the comparisons below.
   const state = value as unknown as JointState
-  if (!same(completeBlocks(state, orderOf), found.blocos))
-    differs(check, 'os blocos não são os gravados durante a medição')
+  const blocks = isDependent(found)
+    ? completeDependentBlocks(state)
+    : completeBlocks(state, orderOf)
+  if (!same(blocks, found.blocos)) differs(check, 'os blocos não são os gravados durante a medição')
   if (!same(state.comportamento ?? null, found.comportamento))
     differs(check, 'o comportamento não é o gravado durante a medição')
   if (!same(state.comportamentoApi ?? null, found.comportamento_so_api))
@@ -45,48 +48,51 @@ async function readProgress(check: Check, found: ComparacaoConjunta): Promise<Ar
   return state.estabilidade
 }
 
-function versionOf(found: ComparacaoConjunta, arm: Braco): string {
+function versionOf(found: WholeComparison, arm: Braco): string {
   const { tela } = found.versoes
   return arm === 'C' || arm === 'D' ? tela.alterada : tela.original
 }
 
-async function checkArm(check: Check, found: ComparacaoConjunta, round: RodadaDeTela) {
+async function checkArm(check: Check, found: WholeComparison, round: RodadaDeTela) {
   if (round.versao !== found.versoes.tela.original)
     differs(check, 'a estabilidade precisa ser da versão original')
   await checkRound(check, round, round.pasta.split('/').at(-1)!)
 }
 
-async function checkRounds(check: Check, found: ComparacaoConjunta, arms: Arms) {
+async function checkRounds(check: Check, found: WholeComparison, arms: Arms) {
   for (const [index, block] of found.blocos.entries())
-    for (const arm of bracos) {
-      if (block[arm].versao !== versionOf(found, arm))
+    for (const arm of armsOf(found)) {
+      if (roundOfBlock(block, arm).versao !== versionOf(found, arm))
         differs(check, `o bloco ${index + 1} não mede a versão certa no braço ${arm}`)
-      await checkRound(check, block[arm], `par-${index + 1}-${arm}`)
+      await checkRound(check, roundOfBlock(block, arm), `par-${index + 1}-${arm}`)
     }
   for (const arm of ['a', 'b'] as const)
     for (const round of arms[arm]) await checkArm(check, found, round)
   await checkComplete(check)
 }
 
-function visitsByArm(check: Check, found: ComparacaoConjunta): ArmVisits {
+function visitsByArm(check: Check, found: WholeComparison): ArmVisits {
   const of = (arm: Braco) =>
     found.blocos.flatMap((_, index) => check.visits.get(`par-${index + 1}-${arm}`) ?? [])
   return { A: of('A'), B: of('B'), C: of('C'), D: of('D') }
 }
 
 /** Everything the file states is recomputed with the rules of the comparison command. */
-function checkResults(check: Check, found: ComparacaoConjunta, arms: Arms): void {
+function checkResults(check: Check, found: WholeComparison, arms: Arms): void {
   const computed = computeJoint(found, {
     blocos: found.blocos,
     stability: arms,
     visits: visitsByArm(check, found),
   })
-  for (const [name, value] of Object.entries(computed))
-    if (!same(found[name as keyof typeof computed], value))
+  // type rationale: a dependent record is the full one without the situation that cannot exist.
+  const full = { ...found, ...computed } as Parameters<typeof dependentOf>[0]
+  const expected: object = isDependent(found) ? dependentOf(full) : computed
+  for (const name of Object.keys(computed) as (keyof typeof computed)[])
+    if (!same(found[name], (expected as typeof computed)[name]))
       differs(check, `"${name}" não é o que as visitas gravadas sustentam`)
 }
 
-async function checkDiffs(check: Check, found: ComparacaoConjunta): Promise<void> {
+async function checkDiffs(check: Check, found: WholeComparison): Promise<void> {
   const context = {
     folder: check.context.folder,
     erroMaximoPercentual: 0,
@@ -100,7 +106,7 @@ async function checkDiffs(check: Check, found: ComparacaoConjunta): Promise<void
   }
 }
 
-function checkVersions(check: Check, found: ComparacaoConjunta, api: ReadonlySet<string>): void {
+function checkVersions(check: Check, found: WholeComparison, api: ReadonlySet<string>): void {
   const { versions } = check.context
   const { tela } = found.versoes
   const unknown = [
@@ -111,9 +117,9 @@ function checkVersions(check: Check, found: ComparacaoConjunta, api: ReadonlySet
     differs(check, `a versão "${name}" não é desta missão: comparação de outra missão`)
 }
 
-const hasShape = (value: unknown, id: string): value is ComparacaoConjunta =>
+const hasShape = (value: unknown, id: string): value is WholeComparison =>
   isRecord(value) &&
-  value.formato === 'performance-comparacao-conjunto-v1' &&
+  /^performance-comparacao-conjunto(?:-dependente)?-v1$/.test(String(value.formato)) &&
   value.id === id &&
   Array.isArray(value.blocos) &&
   [value.versoes, value.resumo, value.medidas, value.veredito, value.mudancas].every(isRecord)
@@ -127,7 +133,7 @@ export interface JointContext {
   problems: Problems
 }
 
-async function verify(check: Check, found: ComparacaoConjunta, context: JointContext) {
+async function verify(check: Check, found: WholeComparison, context: JointContext) {
   checkVersions(check, found, context.apis)
   const arms = await readProgress(check, found)
   await checkDiffs(check, found)
@@ -162,5 +168,5 @@ export async function loadJointEvidence(
     }
   }
   context.problems.list.push(...problems.list)
-  return problems.list.length ? null : { comparison: value as ComparacaoConjunta }
+  return problems.list.length ? null : { comparison: value as WholeComparison }
 }

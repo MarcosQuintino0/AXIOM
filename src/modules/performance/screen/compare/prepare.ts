@@ -51,6 +51,8 @@ export interface Prepared {
   pares: number
   visits: number
   fingerprint: string
+  /** Changes only when what the behaviour check reads changes. */
+  behaviourKey: string
   /** Diff of the two frontend folders, masked. */
   change: string
   warnings: string[]
@@ -116,7 +118,22 @@ function frontendDigest(loaded: LoadedScreenMission, name: string): unknown[] {
   return [versionDigest(view, name), served]
 }
 
-function fingerprintOf(loaded: LoadedScreenMission, plan: Omit<Prepared, 'fingerprint'>) {
+type Plan = Omit<Prepared, 'fingerprint' | 'behaviourKey'>
+
+/** Versions, addresses and script: the numbers asked for do not change what the screen does. */
+function behaviourKeyOf(loaded: LoadedScreenMission, plan: Plan): string {
+  return short([
+    frontendDigest(loaded, plan.original),
+    frontendDigest(loaded, plan.alterada),
+    plan.versaoApi
+      ? versionDigest({ cwd: loaded.cwd, mission: loaded.mission }, plan.versaoApi)
+      : loaded.mission.api,
+    plan.environment,
+    plan.script,
+  ])
+}
+
+function fingerprintOf(loaded: LoadedScreenMission, plan: Plan) {
   const { script, versaoApi, original, alterada } = plan
   return short([
     frontendDigest(loaded, original),
@@ -197,5 +214,9 @@ export function prepareComparison(loaded: LoadedScreenMission, request: CompareR
     change,
     warnings: [...[original, alterada].flatMap((name) => staleBuild(loaded, name)), ...warnings],
   }
-  return { ...plan, fingerprint: fingerprintOf(loaded, plan) }
+  return {
+    ...plan,
+    fingerprint: fingerprintOf(loaded, plan),
+    behaviourKey: behaviourKeyOf(loaded, plan),
+  }
 }

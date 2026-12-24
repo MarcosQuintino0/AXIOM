@@ -4,9 +4,11 @@ import type { Page } from 'playwright'
 export interface ShiftCause {
   /** Selector of the element that moved. */
   moved: string
-  /** Selector of the element inserted above it right before the move. */
+  /** Selector of the element inserted above it right before the move; empty when none was seen. */
   inserted: string
   score: number
+  /** When it moved, in milliseconds since the navigation started. */
+  at?: number
 }
 
 /**
@@ -52,7 +54,7 @@ export const shiftScript = `(() => {
             && entry.startTime - item.at < 500 && above(item, source.currentRect)
             && distance(item, down) <= down * 0.4)
           const last = recent.sort((a, b) => distance(a, down) - distance(b, down))[0]
-          if (last) window.__qaShifts.push({ moved: name(moved), inserted: name(last.node), score: entry.value })
+          window.__qaShifts.push({ moved: name(moved), inserted: last ? name(last.node) : '', score: entry.value, at: Math.round(entry.startTime) })
         }
     }).observe({ type: 'layout-shift', buffered: true })
   } catch {}

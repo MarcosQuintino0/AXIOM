@@ -1,6 +1,5 @@
 import type { ParDeTela } from '../../../contracts/screen-compare.js'
 import type {
-  BlocoConjunto,
   Braco,
   ComparacaoConjunta,
   GanhoDoBraco,
@@ -14,7 +13,7 @@ import {
   shown,
   summarizeScreenPairs,
 } from '../screen/compare/verdict.js'
-import { roundsOf } from './measures.js'
+import { type JointBlock, roundsOf } from './measures.js'
 
 type Verdict = ComparacaoConjunta['veredito']
 type Behaviour = ComparacaoConjunta['comportamento']
@@ -23,18 +22,13 @@ type Behaviour = ComparacaoConjunta['comportamento']
 const CONSISTENT_SHARE = 0.8
 
 /** The blocks seen as pairs of two arms, as the screen rules expect them. */
-export const pairsOf = (
-  blocks: readonly BlocoConjunto[],
-  before: Braco,
-  after: Braco,
-): ParDeTela[] =>
-  blocks.map((block) => ({
-    ordem: 'original-alterada',
-    original: block[before],
-    alterada: block[after],
-  }))
+export const pairsOf = (blocks: readonly JointBlock[], before: Braco, after: Braco): ParDeTela[] =>
+  blocks.flatMap((block): ParDeTela[] => {
+    const [original, alterada] = [block[before], block[after]]
+    return original && alterada ? [{ ordem: 'original-alterada', original, alterada }] : []
+  })
 
-function gainOf(blocks: readonly BlocoConjunto[], arm: Braco, deciding: Deciding): GanhoDoBraco {
+function gainOf(blocks: readonly JointBlock[], arm: Braco, deciding: Deciding): GanhoDoBraco {
   const { ganho, ganho_percentual, pares_favoraveis } = summarizeScreenPairs(
     pairsOf(blocks, 'A', arm),
     deciding,
@@ -43,10 +37,7 @@ function gainOf(blocks: readonly BlocoConjunto[], arm: Braco, deciding: Deciding
 }
 
 /** Medians of the deciding measure in the four arms and the three gains against the original. */
-export function summarizeJoint(
-  blocks: readonly BlocoConjunto[],
-  deciding: Deciding,
-): ResumoConjunto {
+export function summarizeJoint(blocks: readonly JointBlock[], deciding: Deciding): ResumoConjunto {
   const value = (arm: Braco) => summarizeScreenPairs(pairsOf(blocks, arm, arm), deciding).original
   return {
     A: value('A'),
@@ -61,7 +52,7 @@ export function summarizeJoint(
 
 /** True when going from `before` to `after` gains something a person would notice, block after block. */
 function counts(
-  blocks: readonly BlocoConjunto[],
+  blocks: readonly JointBlock[],
   [before, after]: readonly [Braco, Braco],
   deciding: Deciding,
 ): boolean {
@@ -84,7 +75,7 @@ const SIDES: readonly Side[] = [
 ]
 
 /** What one side adds, alone and on top of the other one. */
-function sideNote(blocks: readonly BlocoConjunto[], side: Side, deciding: Deciding): string[] {
+function sideNote(blocks: readonly JointBlock[], side: Side, deciding: Deciding): string[] {
   const alone = counts(blocks, ['A', side.alone], deciding)
   const onTop = counts(blocks, [side.other, 'D'], deciding)
   if (!alone && !onTop) return [`a mudança da ${side.name} não ajudou esta tela`]
@@ -96,7 +87,7 @@ function sideNote(blocks: readonly BlocoConjunto[], side: Side, deciding: Decidi
 }
 
 /** Both together must not lose to one of them alone. */
-function worseTogether(blocks: readonly BlocoConjunto[], deciding: Deciding): string[] {
+function worseTogether(blocks: readonly JointBlock[], deciding: Deciding): string[] {
   return SIDES.filter((side) => counts(blocks, ['D', side.alone], deciding)).map(
     (side) => `as duas juntas ficaram piores que só a mudança da ${side.name}`,
   )
@@ -113,7 +104,7 @@ function overlap(resumo: ResumoConjunto, deciding: Deciding): string[] {
 }
 
 /** Plain statements about what each side contributed. */
-export function contributionNotes(blocks: readonly BlocoConjunto[], deciding: Deciding): string[] {
+export function contributionNotes(blocks: readonly JointBlock[], deciding: Deciding): string[] {
   if (!blocks.length) return []
   return [
     ...SIDES.flatMap((side) => sideNote(blocks, side, deciding)),
@@ -123,11 +114,26 @@ export function contributionNotes(blocks: readonly BlocoConjunto[], deciding: De
 }
 
 export interface JointVerdictInput extends Deciding {
-  blocos: readonly BlocoConjunto[]
+  blocos: readonly JointBlock[]
   stabilityArms: Arms
   estabilidade: ComparacaoConjunta['estabilidade']
   comportamento: Behaviour
   comportamento_so_api: Behaviour
+  /** The changed screen calls a route only the changed API has, so it is never measured alone. */
+  tela_depende_da_api?: boolean | undefined
+}
+
+/** What replaces the notes of each side when the screen cannot be published alone. */
+function dependencyNotes(input: JointVerdictInput): string[] {
+  const early = input.comportamento_so_api?.reprovam.length
+  return [
+    early
+      ? 'a tela atual se comporta diferente com a API nova: publique as duas partes juntas'
+      : 'a tela nova depende de uma rota nova da API: publique as duas partes juntas ou a API antes',
+    ...(input.blocos.length && !counts(input.blocos, ['A', 'B'], input)
+      ? ['a mudança da API, sozinha, não ajudou esta tela']
+      : []),
+  ]
 }
 
 /**
@@ -148,13 +154,24 @@ export function judgeJoint(input: JointVerdictInput): Verdict {
     },
     comportamento: input.comportamento,
   })
+  return {
+    situacao: base.situacao,
+    motivos: [
+      ...base.motivos,
+      ...(input.tela_depende_da_api ? dependencyNotes(input) : sideNotes(input)),
+    ],
+  }
+}
+
+/** What each side adds, and the warning when the API alone already changes the screen. */
+function sideNotes(input: JointVerdictInput): string[] {
+  const { blocos, medida, visita } = input
   const apiAlone = input.comportamento_so_api?.reprovam.length
     ? [
         `só a mudança da API já muda o que a tela mostra ou faz (${input.comportamento_so_api.reprovam.length} ponto(s))`,
       ]
     : []
-  const notes = contributionNotes(blocos, { medida, visita })
-  return { situacao: base.situacao, motivos: [...base.motivos, ...apiAlone, ...notes] }
+  return [...apiAlone, ...contributionNotes(blocos, { medida, visita })]
 }
 
 /** Name of the deciding measure, for people. */

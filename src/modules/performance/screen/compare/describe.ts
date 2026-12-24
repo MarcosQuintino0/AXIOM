@@ -16,13 +16,19 @@ const TABLE: readonly MeasureKey[] = [
 const value = (key: MeasureKey, number: number | null) =>
   number === null ? '?' : shown(key, number)
 
-function cell(key: MeasureKey, line: LinhaDeMedida | undefined): string {
+function cell(key: MeasureKey, line: LinhaDeMedida | undefined, decides: boolean): string {
   if (!line) return ''
-  return `${MEASURES[key]!.label} ${value(key, line.original)} -> ${value(key, line.alterada)}`
+  const unsure = !decides && !line.confirmada && line.original !== line.alterada
+  return `${MEASURES[key]!.label} ${value(key, line.original)} -> ${value(key, line.alterada)}${unsure ? ' (sem mudança confirmada)' : ''}`
 }
 
-const kindLine = (result: ComparacaoDeTela, kind: TipoDeVisita) =>
-  `${kind === 'primeira' ? 'Primeira visita' : 'Retorno'}: ${TABLE.map((key) => cell(key, result.medidas[kind][key])).join('; ')}.`
+function kindLine(result: ComparacaoDeTela, kind: TipoDeVisita): string {
+  const chosen = DECIDING[result.medida_principal].key
+  const cells = TABLE.map((key) =>
+    cell(key, result.medidas[kind][key], kind === result.visita_principal && key === chosen),
+  )
+  return `${kind === 'primeira' ? 'Primeira visita' : 'Retorno'}: ${cells.join('; ')}.`
+}
 
 function behaviourLine({ comportamento }: ComparacaoDeTela): string {
   if (!comportamento) return 'Comportamento: não comparado.'

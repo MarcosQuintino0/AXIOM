@@ -110,6 +110,33 @@ export function oscillation(
   return round3(Math.max(spread, a === null || b === null ? 0 : Math.abs(a - b)))
 }
 
+/** Share of pairs that must move the same way for a change of a measure to be told. */
+const CONFIRMING_SHARE = 0.8
+const CONFIRMING_PAIRS = 3
+
+/**
+ * True when the change between the medians passes the noise of the original and most pairs, side
+ * by side, move the same way. A measure that flips between two values does not pass.
+ */
+function confirmed(
+  sides: Sides,
+  kind: TipoDeVisita,
+  key: MeasureKey,
+  change: { delta: number; noise: number },
+): boolean {
+  const count = Math.min(sides.original.length, sides.alterada.length)
+  if (count < CONFIRMING_PAIRS || Math.abs(change.delta) <= change.noise) return false
+  const value = (round: RodadaDeTela) => MEASURES[key]!.value(round.medidas[kind])
+  const same = sides.original.slice(0, count).filter((round, index) => {
+    const before = value(round)
+    const after = value(sides.alterada[index]!)
+    return (
+      before !== null && after !== null && Math.sign(after - before) === Math.sign(change.delta)
+    )
+  })
+  return same.length >= Math.ceil(count * CONFIRMING_SHARE)
+}
+
 export interface Sides {
   arms: Arms
   original: readonly RodadaDeTela[]
@@ -127,13 +154,16 @@ export function measureLines(
       const original = middle(valuesOf(sides.original, kind, key))
       const alterada = middle(valuesOf(sides.alterada, kind, key))
       const comparable = original !== null && alterada !== null && original > 0
+      const oscilacao = oscillation(sides.arms, originals, kind, key)
+      const delta = original === null || alterada === null ? 0 : round3(alterada - original)
       return [
         key,
         {
           original,
           alterada,
           ganho_percentual: comparable ? round2(gainPercent(original, alterada)) : null,
-          oscilacao: oscillation(sides.arms, originals, kind, key),
+          oscilacao,
+          confirmada: confirmed(sides, kind, key, { delta, noise: oscilacao ?? 0 }),
         },
       ]
     }),

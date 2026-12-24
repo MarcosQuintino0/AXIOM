@@ -11,6 +11,7 @@ import {
   screenTitle,
   visitNames,
 } from './screen-words.js'
+import { publicationOrder } from './server-change.js'
 import { type Block, bold, code, grid, paragraph, type Rich, title } from './ticket-blocks.js'
 import { riskBlocks } from './ticket-risks.js'
 import { solutionBlocks } from './ticket-solution.js'
@@ -90,6 +91,12 @@ function result(finding: ScreenFinding): Block[] {
   ]
 }
 
+function serverSide({ servidor }: ScreenFinding) {
+  if (!servidor) return {}
+  const { muda, diff, arquivo } = servidor
+  return { servidor: { muda, diff, file: arquivo, ordem: publicationOrder(servidor) } }
+}
+
 /** One developer ticket of a screen correction, with every number taken from the evidence. */
 export function buildScreenTicket(
   finding: ScreenFinding,
@@ -105,6 +112,7 @@ export function buildScreenTicket(
       solucao: achado.solucao,
       diff: evidence.diff,
       file: evidence.comparison.mudanca.arquivo,
+      ...serverSide(finding),
     }),
     ...riskBlocks(
       finding,

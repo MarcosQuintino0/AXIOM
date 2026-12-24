@@ -13,12 +13,19 @@ import { checkIntegrity, loadChange } from './integrity.js'
 import { demandedRoutes, joinFindings, loadWholeScreens, type WholeScreen } from './joint-model.js'
 import { type KeptApi, loadKept } from './kept.js'
 import type { ReportMission } from './mission.js'
-import { markReplaced, type OtherComparison, uncitedComparisons } from './others.js'
+import {
+  markReplaced,
+  type OtherComparison,
+  replacedReasons,
+  uncitedComparisons,
+  uncitedScreenComparisons,
+} from './others.js'
 import { readComparison, readJson } from './read.js'
 import { parseScreenFindings, parseWholeScreens } from './screen-findings.js'
 import { loadScreenReport, type ScreenReport } from './screen-model.js'
 import { checkRelated } from './screen-related.js'
 import { loadScreens, type Screens, screenSlots } from './screens.js'
+import { serverSource } from './server-change.js'
 import { Problems, ReportError } from './shape.js'
 import { checkWhole } from './whole.js'
 
@@ -335,7 +342,9 @@ export async function loadModel(loaded: ReportMission, findingsPath: string): Pr
   const measurements = await wholeMeasurements(loaded, wholes, problems)
   const used = new Set([...comparisons.keys(), ...loadTests.keys()])
   const uncited = await loadOthers(loaded, used)
-  const others = markReplaced(uncited, findings.substituidas, findings.conjunto, problems)
+  const onScreen = new Set([...screenFindings, ...wholes].map((item) => item.comparacao))
+  const elsewhere = await uncitedScreenComparisons(loaded.dir, onScreen)
+  const others = markReplaced(uncited, findings, elsewhere, problems)
   checkClaims(findings, { cited: comparisons, others }, screens, problems)
   const telas = await loadScreenReport({
     folder: loaded.dir,
@@ -345,6 +354,8 @@ export async function loadModel(loaded: ReportMission, findingsPath: string): Pr
     k6: loaded.mission.limites !== undefined,
     comparisons: loadTests,
     demanded: demandedRoutes(measurements),
+    replaced: replacedReasons(findings.substituidas),
+    server: serverSource(loaded, measurements),
     problems,
     mask: masker(loaded),
   })

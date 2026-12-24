@@ -144,7 +144,7 @@ test('refuses numbers and acronyms written by hand in a screen finding', async (
   await assert.rejects(acronym.load, /sem siglas/)
 })
 
-test('shows what got worse even within the noise, and no small improvement', async (t) => {
+test('tells a secondary measure as larger or smaller only when the comparison confirmed it', async (t) => {
   const { load } = fixture(t)
   const model = await load()
   const comparison = structuredClone(model.telas!.achados[0]!.evidence.comparison)
@@ -154,13 +154,20 @@ test('shows what got worse even within the noise, and no small improvement', asy
     ganho_percentual: null,
     oscilacao: 50,
   })
-  comparison.medidas.retorno.conteudo_principal_ms = line(400, 416)
-  comparison.medidas.primeira.conteudo_principal_ms = line(400, 380)
-  const rows = relevantRows(comparison).filter((row) => row.nome === 'Conteúdo principal apareceu')
-  assert.deepEqual(
-    rows.map((row) => [row.visita, row.difference]),
-    [['retorno', '4% maior, dentro da variação normal']],
-  )
+  comparison.medidas.retorno.conteudo_principal_ms = line(400, 100)
+  comparison.medidas.primeira.conteudo_principal_ms = {
+    ...line(400, 200),
+    ...{ confirmada: true },
+  }
+  comparison.medidas.primeira.tela_travada_ms = { ...line(400, 420), ...{ confirmada: false } }
+  const found = () =>
+    relevantRows(comparison)
+      .filter((row) => row.nome !== 'Dados prontos' && row.visita === 'primeira')
+      .map((row) => [row.nome, row.visita, row.difference])
+  assert.deepEqual(found(), [['Conteúdo principal apareceu', 'primeira', '50% menor']])
+  const unsure = measureRows(comparison).filter((row) => row.tone === 'igual')
+  assert.ok(unsure.some((row) => row.difference === 'não confirmado: pode ter sido sorte'))
+  assert.ok(unsure.every((row) => !/menor|maior/.test(row.difference)))
 })
 
 test('escapes text from the findings in the dashboard and in the ticket', async (t) => {

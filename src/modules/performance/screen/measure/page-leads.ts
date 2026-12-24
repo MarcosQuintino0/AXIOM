@@ -97,7 +97,7 @@ const CAUSES: Readonly<Record<string, string>> = {
 }
 
 /** Short selector that a person can search for: the last two steps of the path. */
-const short = (selector: string) => selector.split(' > ').slice(-2).join(' > ')
+export const short = (selector: string) => selector.split(' > ').slice(-2).join(' > ')
 
 /** Causes the browser names, such as an image without size. */
 function namedCauses(shift: Shift): string[] {
@@ -110,7 +110,9 @@ function namedCauses(shift: Shift): string[] {
 
 function insertedCauses(input: CauseInput, element: string): string[] {
   const last = short(element).split(' > ').at(-1)!
-  const inserted = (input.shifts ?? []).filter((item) => short(item.moved).endsWith(last))
+  const inserted = (input.shifts ?? []).filter(
+    (item) => item.inserted && short(item.moved).endsWith(last),
+  )
   return [...new Set(inserted.map((item) => `${short(item.inserted)} inserido acima`))]
 }
 

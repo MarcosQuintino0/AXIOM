@@ -1,6 +1,7 @@
 import type {
   AchadoDeTela,
   ChamadoRelacionado,
+  MudancaNoServidor,
   TelaInteira,
 } from '../../../contracts/screen-finding.js'
 import { ordensDePublicacao } from '../../../contracts/screen-finding.js'
@@ -53,7 +54,15 @@ function loadTests(fields: Fields): string[] {
   return found
 }
 
-function extras(fields: Fields): Pick<AchadoDeTela, 'imagens' | 'relacionados' | 'comparacao_api'> {
+const serverSide = (fields: Fields): MudancaNoServidor => ({
+  versao: safe(fields, 'versao'),
+  muda: fields.text('muda'),
+  ordem: fields.choice('ordem', ordensDePublicacao),
+})
+
+type Extra = Pick<AchadoDeTela, 'imagens' | 'relacionados' | 'comparacao_api' | 'servidor'>
+
+function extras(fields: Fields): Extra {
   const pictures = fields.has('imagens') ? fields.child('imagens') : null
   return {
     ...(pictures
@@ -63,6 +72,7 @@ function extras(fields: Fields): Pick<AchadoDeTela, 'imagens' | 'relacionados' |
       ? { relacionados: fields.children('relacionados').map(related) }
       : {}),
     ...(fields.has('comparacao_api') ? { comparacao_api: loadTests(fields) } : {}),
+    ...(fields.has('servidor') ? { servidor: serverSide(fields.child('servidor')) } : {}),
   }
 }
 
@@ -80,7 +90,7 @@ function screenFinding(fields: Fields): AchadoDeTela {
   const { acao, tela, explicacao, causa, solucao, riscos, desfazer } = found
   refuseProofExcuses(fields, core, solucao.passos)
   refuseTexts(fields, [
-    ...[acao, tela, explicacao, causa.texto, desfazer],
+    ...[acao, tela, explicacao, causa.texto, desfazer, found.servidor?.muda],
     ...[solucao.hoje, solucao.muda, solucao.motivo, ...(solucao.passos ?? [])],
     ...riscos.flatMap((risk) => [risk.alvo, risk.descricao, risk.conclusao, risk.pergunta]),
   ])

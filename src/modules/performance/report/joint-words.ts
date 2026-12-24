@@ -1,15 +1,14 @@
 import type { ComparacaoConjunta } from '../../../contracts/screen-joint.js'
+import { ARM_NAMES } from '../joint/describe.js'
 import { DECIDING } from '../screen/compare/measures.js'
 import { num } from './format.js'
+import { armsOf, armValue, type WholeComparison } from './joint-arms.js'
 import type { WholeScreen } from './joint-model.js'
 import { duration } from './screen-words.js'
 import { statusNames } from './words.js'
 
 /** A value of the deciding measure, as people read it. */
-export function valueText(
-  { medida_principal: measure }: ComparacaoConjunta,
-  value: number,
-): string {
+export function valueText({ medida_principal: measure }: WholeComparison, value: number): string {
   return DECIDING[measure].key === 'tela_pulando' ? num(value) : duration(value)
 }
 
@@ -21,7 +20,7 @@ const opening: Record<ComparacaoConjunta['medida_principal'], (value: string) =>
 }
 
 /** "a tela abre em 2,4 s em vez de 4,6 s", with both changes. */
-export function togetherText(comparison: ComparacaoConjunta): string {
+export function togetherText(comparison: WholeComparison): string {
   const { resumo, medida_principal: measure } = comparison
   return `${opening[measure](valueText(comparison, resumo.D))} em vez de ${valueText(comparison, resumo.A)}`
 }
@@ -48,11 +47,11 @@ export function jointSection(wholes: readonly WholeScreen[] = []): string[] {
   if (!wholes.length) return []
   const lines = wholes.map(({ comparison, tela, notas }) => {
     const state = statusNames[comparison.veredito.situacao]
-    const { resumo } = comparison
-    const value = (arm: number) => valueText(comparison, arm)
-    const numbers = comparison.blocos.length
-      ? ` Hoje ${value(resumo.A)}, só a API ${value(resumo.B)}, só a tela ${value(resumo.C)}, as duas ${value(resumo.D)}.`
-      : ''
+    const told = armsOf(comparison).map((arm) => {
+      const name = arm === 'A' ? 'Hoje' : ARM_NAMES[arm]
+      return `${name} ${valueText(comparison, armValue(comparison, arm))}`
+    })
+    const numbers = comparison.blocos.length ? ` ${told.join(', ')}.` : ''
     return `- **${tela.achado.tela}** · ${state}.${numbers}${notas.map((note) => ` Atenção: ${note}.`).join('')}`
   })
   return ['', '## Tela inteira', '', ...lines]

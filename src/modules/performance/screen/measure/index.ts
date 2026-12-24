@@ -13,6 +13,7 @@ import { findLeads, type Lead } from './causes.js'
 import { describeMeasure, renderCauses } from './render.js'
 import { measureRound, type Round, type RoundInput } from './round.js'
 import { apiVersion, localEnvironment, proxiedCalls, withFrontend } from './serve.js'
+import { intermittentShifts } from './shift-leads.js'
 import { deepMask, store } from './store.js'
 import { summarize, typicalVisit } from './summary.js'
 
@@ -141,7 +142,8 @@ function leadsOf(record: MedidaDeTela, round: Round): { leads: Lead[]; mapped: b
     images: typical.run.images,
     kbps: record.condicoes.download_kbps,
   })
-  return { leads, mapped: typical.run.maps.some((item) => item.map?.sources?.length) }
+  const all = [...leads, ...intermittentShifts(round.visits)].sort((a, b) => b.impact - a.impact)
+  return { leads: all, mapped: typical.run.maps.some((item) => item.map?.sources?.length) }
 }
 
 export interface MeasureResult {

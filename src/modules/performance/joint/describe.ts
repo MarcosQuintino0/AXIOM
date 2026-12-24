@@ -1,4 +1,8 @@
-import type { Braco, ComparacaoConjunta } from '../../../contracts/screen-joint.js'
+import type {
+  Braco,
+  ComparacaoConjunta,
+  ComparacaoConjuntaDependente,
+} from '../../../contracts/screen-joint.js'
 import { DECIDING, MEASURES } from '../screen/compare/measures.js'
 import { shown } from '../screen/compare/verdict.js'
 
@@ -12,16 +16,27 @@ export const ARM_NAMES: Record<Braco, string> = {
 const percent = (value: number) =>
   value.toLocaleString('pt-BR', { maximumFractionDigits: 1, signDisplay: 'never' }) + '%'
 
-function armLine(result: ComparacaoConjunta, arm: Exclude<Braco, 'A'>): string {
-  const { resumo, medida_principal: measure } = result
-  const { key } = DECIDING[measure]
-  const found = arm === 'B' ? resumo.so_api : arm === 'C' ? resumo.so_tela : resumo.juntas
+type Result = ComparacaoConjunta | ComparacaoConjuntaDependente
+
+/** The arms measured besides today, with their median and gain. */
+function arms({ resumo }: Result) {
+  const screen =
+    'so_tela' in resumo ? [{ arm: 'C' as const, value: resumo.C, found: resumo.so_tela }] : []
+  return [
+    { arm: 'B' as const, value: resumo.B, found: resumo.so_api },
+    ...screen,
+    { arm: 'D' as const, value: resumo.D, found: resumo.juntas },
+  ]
+}
+
+function armLine(result: Result, { arm, value, found }: ReturnType<typeof arms>[number]): string {
+  const { key } = DECIDING[result.medida_principal]
   const direction = found.ganho >= 0 ? 'melhor' : 'pior'
-  return `  ${ARM_NAMES[arm]}: ${shown(key, resumo[arm])} (${percent(found.ganho_percentual)} ${direction}, ${found.pares_favoraveis}/${result.blocos.length} blocos a favor)`
+  return `  ${ARM_NAMES[arm]}: ${shown(key, value)} (${percent(found.ganho_percentual)} ${direction}, ${found.pares_favoraveis}/${result.blocos.length} blocos a favor)`
 }
 
 /** Short terminal answer; everything else is in the file. */
-export function describeJoint(result: ComparacaoConjunta, file: string): string {
+export function describeJoint(result: Result, file: string): string {
   const { resumo, veredito, medida_principal: measure } = result
   const { key } = DECIDING[measure]
   const load = result.api_precisa_de_nova_carga
@@ -32,7 +47,7 @@ export function describeJoint(result: ComparacaoConjunta, file: string): string 
   const numbers = result.blocos.length
     ? [
         `${MEASURES[key]!.label}, hoje: ${shown(key, resumo.A)}`,
-        ...(['B', 'C', 'D'] as const).map((arm) => armLine(result, arm)),
+        ...arms(result).map((found) => armLine(result, found)),
       ]
     : []
   return [

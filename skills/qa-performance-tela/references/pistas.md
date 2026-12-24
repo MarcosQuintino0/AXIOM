@@ -36,3 +36,13 @@ Sem mapa de código, a pista aponta o arquivo publicado: ache a fonte buscando u
 - O ganho é percebido? Menos de um décimo do tempo não se prova aqui.
 
 Nunca remova validação, permissão ou proteção para ganhar velocidade.
+
+## Casos que enganam
+
+**Fila de chamadas, uma por linha.** A saída é buscar em lote, na tela e no servidor. Disparar tudo em paralelo costuma piorar o servidor para os outros usuários. Quando o paralelismo for uma opção óbvia, diga no chamado por que não foi escolhido, com medida sob carga se a missão tiver k6.
+
+**Rota nova.** Crie a rota na cópia do servidor e declare a versão. Se a tela atual funciona com o servidor novo, meça com `--versao-api`. Para mostrar cada parte, use `comparar-conjunto` com `--tela-depende-da-api`: mede hoje, só a API e as duas, porque a tela nova não roda no servidor antigo. No achado, declare `servidor`.
+
+**Tela que pula só em parte das visitas.** Procure o que chega depois e empurra o conteúdo: aviso, imagem sem tamanho, fonte, segunda chamada, bloco que só aparece com a resposta. "Oscilou" não é conclusão: se não achar, diga o que foi procurado.
+
+**Custo a cada digitação ou atualização.** Ao corrigir uma função cara chamada pelo desenho da tela, confira todas as funções chamadas por linha no mesmo trecho, não só a primeira.

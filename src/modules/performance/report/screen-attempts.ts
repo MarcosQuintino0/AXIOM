@@ -1,12 +1,18 @@
 /** Comparisons that did not become a ticket, so that no result disappears from the report. */
-import { readdir, stat } from 'node:fs/promises'
-import path from 'node:path'
+import { stat } from 'node:fs/promises'
 
 import { isRecord } from '../../../contracts/record.js'
 import type { ComparacaoDeTela } from '../../../contracts/screen-compare.js'
 import { insideFile } from './files.js'
+import { savedIds } from './others.js'
 import { readJson } from './read.js'
-import { INCOMPLETE, loadScreenEvidence, OUTDATED, SCREEN_FOLDER } from './screen-evidence.js'
+import {
+  INCOMPLETE,
+  loadScreenEvidence,
+  OUTDATED,
+  REHEARSAL,
+  SCREEN_FOLDER,
+} from './screen-evidence.js'
 import { withheld } from './screen-reasons.js'
 import { Problems } from './shape.js'
 
@@ -21,6 +27,8 @@ export interface ScreenAttempt {
   motivos: string[]
   /** An interrupted or outdated run that a newer one of the same change repeated. */
   repetida: boolean
+  /** The findings file declared it replaced, so it must not be applied. */
+  substituida?: boolean
 }
 
 export interface AttemptSource {
@@ -33,6 +41,8 @@ export interface AttemptSource {
   k6: boolean
   /** Routes without load test of the comparisons that have a finding. */
   untested: ReadonlyMap<string, readonly string[]>
+  /** Reason of each comparison declared in `substituidas`, by ID. */
+  replaced: ReadonlyMap<string, string>
   mask: <Value>(value: Value) => Value
 }
 
@@ -44,14 +54,6 @@ interface Loaded {
   replaceable: boolean
 }
 
-async function comparisonIds(folder: string): Promise<string[]> {
-  const names = await readdir(path.join(folder, SCREEN_FOLDER)).catch(() => [])
-  return names
-    .filter((name) => name.endsWith('.json'))
-    .map((name) => name.slice(0, -'.json'.length))
-    .sort()
-}
-
 interface Identity {
   nome: string
   caminho: string
@@ -61,8 +63,8 @@ interface Identity {
 }
 
 /** Read without any number, so it also works for a file that failed the check. */
-async function identity(folder: string, id: string): Promise<Identity> {
-  const file = await insideFile(folder, `${SCREEN_FOLDER}/${id}.json`)
+async function identity(folder: string, id: string, kind = SCREEN_FOLDER): Promise<Identity> {
+  const file = await insideFile(folder, `${kind}/${id}.json`)
   // An unreadable file is still listed by its ID; its problem was already told by the check.
   const value = file === null ? null : await readJson(file, id, new Problems())
   const field = (name: string) =>
@@ -95,6 +97,7 @@ function screenName(source: AttemptSource, { nome, caminho }: Identity): string 
 function refusal(problems: readonly string[]): { motivo: string; replaceable: boolean } {
   const told = [
     [INCOMPLETE, 'o teste não foi até o fim'],
+    [REHEARSAL, 'foi só um ensaio rápido, que serve para descartar ideias e não vale como prova'],
     [
       OUTDATED,
       'o teste é de uma versão anterior da ferramenta, que não conferia a leitura da tela',
@@ -121,12 +124,44 @@ function outcome(source: AttemptSource, id: string, loaded: Evidence, problems: 
   }
 }
 
+/** A replaced comparison only tells why: its own result no longer stands. */
+function replacedAttempt(
+  source: AttemptSource,
+  found: Identity,
+  { id, motivo, inteira }: { id: string; motivo: string; inteira?: boolean },
+): ScreenAttempt {
+  const tested = source.descricoes.get(found.alterada) || found.alterada || id
+  return source.mask({
+    id,
+    tela: screenName(source, found),
+    mudanca: inteira ? 'tela e API juntas' : tested,
+    situacao: null,
+    motivos: [motivo],
+    repetida: false,
+    substituida: true,
+  })
+}
+
+/** Whole screen measurements declared replaced, so that they are not silently gone. */
+async function replacedWholes(source: AttemptSource): Promise<ScreenAttempt[]> {
+  const ids = await savedIds(source.folder, 'comparacoes-conjuntas')
+  const found: ScreenAttempt[] = []
+  for (const id of ids) {
+    const motivo = source.replaced.get(id)
+    if (motivo === undefined) continue
+    const who = await identity(source.folder, id, 'comparacoes-conjuntas')
+    found.push(replacedAttempt(source, who, { id, motivo, inteira: true }))
+  }
+  return found
+}
+
 async function attempt(source: AttemptSource, id: string): Promise<Loaded> {
   const context = { folder: source.folder, versions: source.versions, problems: new Problems() }
   const evidence = await loadScreenEvidence(context, id)
   const found = await identity(source.folder, id)
   const { motivos, replaceable } = outcome(source, id, evidence, context.problems.list)
-  return {
+  const motivo = source.replaced.get(id)
+  const standing = {
     attempt: source.mask({
       id,
       tela: screenName(source, found),
@@ -139,6 +174,12 @@ async function attempt(source: AttemptSource, id: string): Promise<Loaded> {
     time: found.time,
     replaceable,
   }
+  if (motivo === undefined) return standing
+  return {
+    ...standing,
+    attempt: replacedAttempt(source, found, { id, motivo }),
+    replaceable: false,
+  }
 }
 
 /** Every comparison of the mission that is not in `delivered`. */
@@ -147,13 +188,14 @@ export async function loadAttempts(
   delivered: ReadonlySet<string>,
 ): Promise<ScreenAttempt[]> {
   const all: Loaded[] = []
-  for (const id of await comparisonIds(source.folder)) all.push(await attempt(source, id))
+  for (const id of await savedIds(source.folder, SCREEN_FOLDER)) all.push(await attempt(source, id))
   const repeated = ({ subject, time, replaceable, attempt: own }: Loaded) =>
     replaceable &&
     all.some(
       (other) => other.attempt.id !== own.id && other.subject === subject && other.time > time,
     )
-  return all
+  const own = all
     .filter((item) => !delivered.has(item.attempt.id))
     .map((item) => ({ ...item.attempt, repetida: repeated(item) }))
+  return [...own, ...(await replacedWholes(source))]
 }

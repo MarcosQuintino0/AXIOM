@@ -49,6 +49,8 @@ export interface ServerInput {
   command: string[]
   env: NodeJS.ProcessEnv
   healthUrl: string
+  /** Own rule for a healthy answer; without it any 2xx is. `check` may throw to stop waiting. */
+  health?: { check(status: number): boolean; timedOut(): string }
   logFile: string
   secrets: readonly string[]
   timeoutMs?: number
@@ -89,6 +91,7 @@ function hookInterruptions(): void {
 
 async function waitHealthy(child: ChildProcess, input: ServerInput): Promise<void> {
   const limit = Date.now() + (input.timeoutMs ?? 180_000)
+  const isHealthy = input.health?.check ?? ((status: number) => status >= 200 && status < 300)
   while (Date.now() < limit) {
     if (child.exitCode !== null)
       throw new Error(
@@ -99,10 +102,11 @@ async function waitHealthy(child: ChildProcess, input: ServerInput): Promise<voi
       (response) => response.status,
       () => 0,
     )
-    if (status >= 200 && status < 300) return
+    if (isHealthy(status)) return
     await sleep(500)
   }
-  throw new Error(`O backend não ficou saudável a tempo. Veja ${input.logFile}`)
+  const reason = input.health?.timedOut() ?? 'O backend não ficou saudável a tempo.'
+  throw new Error(`${reason} Veja ${input.logFile}`)
 }
 
 /**

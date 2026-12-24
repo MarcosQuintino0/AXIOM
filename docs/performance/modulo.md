@@ -78,11 +78,19 @@ Tudo fica em `.qa/performance/<produto>/`, fora do Git. Na pasta k6 que você in
 | `resultado.json`, `resumo.md`, `painel.html` | A mesma fonte de dados para IA e pessoas                  |
 | `chamados/<id>.md`, `chamados/imagens/`      | Um chamado curto por melhoria comprovada e os prints dele |
 
+## O que o relatório escreve e apaga
+
+A cada execução, o relatório apaga só os arquivos que ele mesmo escreveu antes em `chamados/` e `diffs-do-servidor/`. Outros arquivos ficam.
+
+O diff ignora caches (como `.angular`, `.vite` e `.turbo`) e saídas de compilação e de teste (como `target`, `build`, `.next` e `coverage`). Dentro de `src/`, `build` e `coverage` continuam sendo código. Uma comparação medida antes disso não precisa ser refeita: o relatório tira esses arquivos do diff mostrado e não altera o diff gravado.
+
+Na tela, uma medida que não é a principal só aparece como maior ou menor quando a comparação a confirmou. Uma correção que também muda o servidor usa o campo `servidor` do achado, e o chamado traz os dois diffs e a ordem de publicação.
+
 ## Como o antes e depois é provado
 
 1. O original é comparado com ele mesmo. Se a diferença passar do limite, o ambiente está instável e a medição para.
 2. Cada versão é aquecida e o período de aquecimento é descartado.
-3. As versões alternam em pelo menos cinco pares, invertendo a ordem.
+3. As versões alternam em pelo menos cinco pares, invertendo a ordem. Na tela, três bastam quando o ganho é grande (30% ou quatro vezes o ruído, o que for maior, em cada par) e nenhuma outra medida piorou em dois deles.
 4. Massa, carga e limites de recursos são iguais, com uma versão ligada por vez.
 5. As respostas são comparadas: registros, ordem, valores e erros.
 6. A CLI gera o diff entre as duas pastas medidas. O relatório confere os arquivos das rodadas e refaz o veredito antes de criar um chamado.

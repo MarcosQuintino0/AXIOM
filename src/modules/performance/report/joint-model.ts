@@ -1,14 +1,17 @@
 import type { TelaInteira } from '../../../contracts/screen-finding.js'
-import type { ComparacaoConjunta } from '../../../contracts/screen-joint.js'
 import { contributionNotes } from '../joint/verdict.js'
+import { isDependent, type WholeComparison } from './joint-arms.js'
 import { type JointContext, loadJointEvidence } from './joint-evidence.js'
 import type { ReportFinding } from './model.js'
 import type { ScreenFinding } from './screen-model.js'
 import type { Problems } from './shape.js'
 
+const DEPENDENT_NOTE =
+  'a tela nova precisa da API nova: publique as duas partes juntas ou a API antes'
+
 export interface LoadedWhole {
   entrada: TelaInteira
-  comparison: ComparacaoConjunta
+  comparison: WholeComparison
 }
 
 /** A whole screen measurement with the findings of both sides. */
@@ -86,7 +89,9 @@ function join(
       ...item,
       tela,
       api: apiSide(item, sides.achados, problems),
-      notas: contributionNotes(blocos, { visita, medida }),
+      notas: isDependent(item.comparison)
+        ? [DEPENDENT_NOTE]
+        : contributionNotes(blocos, { visita, medida }),
     },
   ]
 }

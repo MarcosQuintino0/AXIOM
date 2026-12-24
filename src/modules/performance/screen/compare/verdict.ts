@@ -6,6 +6,7 @@ import type {
 } from '../../../../contracts/screen-compare.js'
 import type { TipoDeVisita } from '../../../../contracts/screen-measure.js'
 import { gainPercent, median, round2 } from '../../shared/statistics.js'
+import { settledEarly } from './early-stop.js'
 import { type Arms, DECIDING, KINDS, type MeasureKey, MEASURES, valuesOf } from './measures.js'
 
 export const MIN_GAIN_PERCENT = 10
@@ -245,7 +246,8 @@ function judgeSpeed(input: VerdictInput): Verdict {
       'inconclusivo',
       `o resultado oscilou: só ${summary.pares_favoraveis} de ${pares.length} pares favoreceram a mudança`,
     )
-  if (pares.length < MIN_PAIRS)
+  const early = pares.length < MIN_PAIRS && settledEarly(input)
+  if (pares.length < MIN_PAIRS && !early)
     return verdict('inconclusivo', `foram ${pares.length} pares; o mínimo é ${MIN_PAIRS}`)
   const required = requiredGain(input.estabilidade)
   if (gain < required || summary.ganho < minimum)
@@ -259,6 +261,9 @@ function judgeSpeed(input: VerdictInput): Verdict {
     'comprovado',
     `${change} (ganho ${percent(summary.ganho_percentual)}%), com os ${pares.length} pares a favor`,
     'nenhuma outra medida piorou além da oscilação e o comportamento é o mesmo',
+    ...(early
+      ? [`parou em ${pares.length} pares: ganho grande e claro, sem sinal de piora em outra medida`]
+      : []),
   )
 }
 

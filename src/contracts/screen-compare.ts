@@ -80,6 +80,11 @@ export interface LinhaDeMedida {
   ganho_percentual: number | null
   /** Difference of the original against itself, in the unit of the measure. */
   oscilacao: number | null
+  /**
+   * The change passed the noise and repeated in the pairs. Absent in older files, which means not
+   * confirmed for a measure that does not decide.
+   */
+  confirmada?: boolean
 }
 
 /** Written by `qa performance comparar-tela`. Every number in the reports comes from here. */
@@ -116,4 +121,23 @@ export interface ComparacaoDeTela {
     motivos: string[]
   }
   ambiente: Record<string, string>
+}
+
+/**
+ * Written by `qa performance comparar-tela --ensaio`: one round of each version, to decide whether
+ * the full proof is worth its time. It proves nothing and never becomes a ticket.
+ */
+export interface EnsaioDeTela {
+  formato: 'performance-ensaio-tela-v1'
+  id: string
+  nome: string
+  original: string
+  alterada: string
+  medida_principal: MedidaQueDecide
+  visita_principal: TipoDeVisita
+  comportamento: ComportamentoDeTela
+  /** Deciding measure in the single round of each version; null when not measured. */
+  valores: { original: number | null; alterada: number | null }
+  conclusao: 'vale-a-prova-completa' | 'nao-vale'
+  motivos: string[]
 }

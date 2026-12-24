@@ -23,11 +23,11 @@ Rode tudo em uma pasta de trabalho do QA, fora do produto. Os números saem da C
 2. **Copiar.** Faça a cópia `original` fora do produto, sem `.git`, porque compilar grava na pasta. Cada mudança vai em outra cópia, feita a partir dela.
 3. **Missão e roteiro**, pelo [modelo e regras do bom roteiro](references/roteiro.md). Sem `conferir` e `estados`, nenhuma mudança chega a comprovada (`estados` só é dispensado em tela sem chamada de dados). Olhe no código se a tela grava algo ao abrir.
 4. **Medir:** `qa performance medir-tela --missao missao.json --roteiro tela.json --versao original --id TELA-antes`. Se os dados não aparecerem, corrija o roteiro antes de concluir algo.
-5. **Hipóteses**, na ordem da divisão do tempo: se a maior parte é espera do servidor, mexer no JavaScript não muda o que o usuário sente. Use a [tabela de pistas e armadilhas](references/pistas.md). Pista só vira causa depois de confirmada no código.
-6. **Mudar uma coisa por vez**, em uma cópia. Compile, rode os testes do próprio projeto e declare a versão na missão. Teste que falha descarta a mudança.
-7. **Escolher a medida que decide antes de medir** e comparar: `qa performance comparar-tela --missao missao.json --roteiro tela.json --original original --alterada NOME --medida dados-prontos --id TELA-NOME`. Leva de 15 a 30 minutos: rode em segundo plano, um por vez, sem outro trabalho pesado, e aguarde o aviso de término, sem laço de consulta. Interrompeu, repita o mesmo comando.
+5. **Hipóteses**, na ordem da divisão do tempo: se a maior parte é espera do servidor, mexer no JavaScript não muda o que o usuário sente. Use a [tabela de pistas e armadilhas](references/pistas.md). Pista só vira causa depois de confirmada no código. Fila de chamadas por linha, tela que pula e custo a cada digitação têm [regras próprias](references/pistas.md#casos-que-enganam).
+6. **Mudar uma coisa por vez**, em uma cópia. Compile, rode os testes do próprio projeto e declare a versão na missão. Teste que falha descarta a mudança. Para descartar ideias em poucos minutos, use `comparar-tela` com `--ensaio`: não é prova.
+7. **Escolher a medida que decide antes de medir**, limpar a cópia do que não é a mudança e comparar: `qa performance comparar-tela --missao missao.json --roteiro tela.json --original original --alterada NOME --medida dados-prontos --id TELA-NOME`. Leva de 15 a 30 minutos: rode em segundo plano, um por vez, sem outro trabalho pesado, e aguarde o aviso de término, sem laço de consulta. Interrompeu, repita o mesmo comando.
 8. **Agir pelo resultado** (abaixo).
-9. **Achados** no [formato](references/achados.md), com os riscos respondidos pelo código.
+9. **Achados** no [formato](references/achados.md), com os riscos respondidos pelo código. Se a correção também muda o servidor, declare `servidor` no mesmo achado.
 10. **Relatório:** `qa performance relatorio --missao missao.json --achados achados.json`. Se recusar, corrija o texto ou a evidência, nunca o número.
 
 | Medida (`--medida`)  | Quando a queixa é                         |

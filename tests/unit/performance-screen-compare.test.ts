@@ -79,9 +79,9 @@ const medidas = (ms: number): MedidasDeVisita => ({
   },
 })
 
-/** Fake browser: the altered version takes half the time. */
+/** Fake browser: the altered version takes three quarters of the time, below the early stop. */
 function fakeRound(serving: { version: string; altered?: number }): Round {
-  const ms = serving.version === 'original' ? 2000 : (serving.altered ?? 1000)
+  const ms = serving.version === 'original' ? 2000 : (serving.altered ?? 1500)
   const visits = (['primeira', 'retorno'] as const).map((tipo) => ({
     visit: { tipo, numero: 1, url: '', medidas: medidas(ms), divisao: null, chamadas: [] },
     requests: [],

@@ -40,8 +40,30 @@ function differing(first: string[], second: string[], changed: string[]): string
   })
 }
 
-const matching = (rule: string, key: string) =>
-  rule.includes('?') ? key === rule : pathOf(key) === rule
+const literal = (text: string) => text.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&')
+
+/** `{id}`, or any other name in braces, stands for one part of the path. */
+function samePath(rule: string, path: string): boolean {
+  const pattern = rule
+    .split(/\{[^}/]*\}/)
+    .map(literal)
+    .join('[^/?]+')
+  return new RegExp(`^${pattern}$`).test(path)
+}
+
+/** A rule without a query accepts any query; with one, the query must be the same. */
+function matching(rule: string, key: string): boolean {
+  const query = rule.indexOf('?')
+  if (query < 0) return samePath(rule, pathOf(key))
+  const own = key.indexOf('?')
+  return own >= 0 && key.slice(own) === rule.slice(query) && samePath(pathOf(rule), pathOf(key))
+}
+
+/** Parts of a path that are an identifier: a number, a UUID or a long hexadecimal code. */
+const IDENTIFIER =
+  /(?<=\/)(?:\d+|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{16,})(?=\/|$)/gi
+
+const routeOf = (key: string) => pathOf(key).replace(IDENTIFIER, '{id}')
 
 /** True when the declaration says exactly what happened to this call. */
 function exact(item: ChamadaEsperada, original: string[], changed: string[]): boolean {
@@ -54,17 +76,30 @@ function exact(item: ChamadaEsperada, original: string[], changed: string[]): bo
   )
 }
 
+/** Addresses are never cut: the reader copies them into the script. */
 const summary = (keys: string[], all: readonly string[]) => {
   const total = counts(all)
-  return keys
-    .slice(0, 4)
-    .map((key) => `${key.slice(0, 100)}: ${total.get(key) ?? 0} vez(es)`)
-    .join('; ')
+  const rest = keys.length - 4
+  const shown = keys.slice(0, 4).map((key) => `${key}: ${total.get(key) ?? 0} vez(es)`)
+  return [...shown, ...(rest > 0 ? [`e mais ${rest} endereço(s)`] : [])].join('; ')
+}
+
+type Lists = { original: string[]; changed: string[] }
+
+/** The `chamadas_esperadas` entries that would accept these differences, ready to be copied. */
+function suggestions(different: readonly string[], lists: Lists): string[] {
+  const routes = [...new Set(different.map(routeOf))].slice(0, 4)
+  return routes.flatMap((chamada) => {
+    const count = (keys: string[]) => keys.filter((key) => matching(chamada, key)).length
+    const item = { chamada, de: count(lists.original), para: count(lists.changed) }
+    if (item.de === item.para || !exact(item, lists.original, lists.changed)) return []
+    return [`{ "chamada": "${chamada}", "de": ${item.de}, "para": ${item.para} }`]
+  })
 }
 
 function classify(
   different: string[],
-  lists: { original: string[]; changed: string[] },
+  lists: Lists,
   declared: readonly ChamadaEsperada[],
 ): Pick<CallComparison, 'refused' | 'declared' | 'matched'> {
   const matched = declared.filter(
@@ -79,9 +114,16 @@ function classify(
   })
   const unexplained = different.filter((key) => !explained(key))
   const accepted = different.filter(explained)
+  const lines = suggestions(unexplained, lists)
+  const hint = lines.length
+    ? `. Se for proposital, copie em "chamadas_esperadas": ${lines.join(', ')}`
+    : ''
+  const refused = text(unexplained)
   return {
     matched,
-    ...(unexplained.length ? { refused: text(unexplained) } : {}),
+    ...(unexplained.length
+      ? { refused: { ...refused, alterada: (refused.alterada || 'nenhuma') + hint } }
+      : {}),
     ...(accepted.length ? { declared: text(accepted) } : {}),
   }
 }

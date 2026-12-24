@@ -131,11 +131,21 @@ function limits(read: Reader, value: unknown): PerformanceMission['limites'] {
 }
 
 function apiAddress(read: Reader, value: unknown): PerformanceMission['api'] {
-  const data = read.object(value, 'api', ['endereco', 'saude'])
+  const data = read.object(value, 'api', ['endereco', 'saude', 'saude_status'])
+  const status = healthStatus(read, data.saude_status)
   return {
     endereco: read.text(data.endereco, 'api.endereco'),
     saude: read.text(data.saude, 'api.saude'),
+    ...(status === undefined ? {} : { saude_status: status }),
   }
+}
+
+/** A server error never means healthy. */
+function healthStatus(read: Reader, value: unknown): number | undefined {
+  if (value === undefined) return undefined
+  if (Number.isInteger(value) && Number(value) >= 200 && Number(value) < 500) return Number(value)
+  read.problems.push('api.saude_status precisa ser um status HTTP de 200 a 499')
+  return undefined
 }
 
 /** An origin only: the paths come from the screen script. */

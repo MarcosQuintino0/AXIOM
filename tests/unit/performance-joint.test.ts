@@ -13,7 +13,7 @@ import type {
 } from '../../src/contracts/screen-measure.js'
 import { screenDemand } from '../../src/modules/performance/joint/bridge.js'
 import { describeBridge } from '../../src/modules/performance/joint/bridge-text.js'
-import { compareJoint } from '../../src/modules/performance/joint/index.js'
+import { compareDependentJoint, compareJoint } from '../../src/modules/performance/joint/index.js'
 import { newLoadOf } from '../../src/modules/performance/joint/load.js'
 import { backendGroups, orderOf } from '../../src/modules/performance/joint/order.js'
 import { routeOf, sameRoute } from '../../src/modules/performance/joint/routes.js'
@@ -192,6 +192,8 @@ const request = {
 
 /** Overlapping gains: each side alone saves 1.2 s, together 1.6 s. */
 const TIMES = { A: 4000, B: 2800, C: 2800, D: 2400 }
+/** A quarter faster together: too little to end at the checkpoint. */
+const MODEST = { A: 4000, B: 3400, C: 3400, D: 3000 }
 
 test('measures the four arms, restarting the backend between groups, and never sums', async (t) => {
   const { loaded } = mission(t)
@@ -205,8 +207,9 @@ test('measures the four arms, restarting the backend between groups, and never s
   assert.equal(comparison.resumo.juntas.ganho, 1600)
   assert.match(comparison.veredito.motivos.join('\n'), /não se somam: juntas ganham 1\.600 ms/)
   assert.equal(comparison.api_precisa_de_nova_carga, false)
-  // Stability keeps one backend up; each block restarts it twice.
-  assert.equal(backends.length, 1 + 2 * 5)
+  // A gain of 40% ends at the checkpoint. Stability keeps one backend up; each block restarts it twice.
+  assert.equal(comparison.blocos.length, 3)
+  assert.equal(backends.length, 1 + 2 * 3)
   assert.ok(existsSync(join(loaded.dir, comparison.mudancas.api.arquivo)))
   assert.ok(text.split('\n').length <= 20)
 })
@@ -223,10 +226,10 @@ test('says when one side adds nothing and when together is worse', async (t) => 
 test('an interrupted comparison continues with the same id', async (t) => {
   const { loaded } = mission(t)
   // Four stability rounds and two blocks succeed.
-  await assert.rejects(compareJoint(loaded, request, fakeDeps(TIMES, 12).deps), /interrompido/)
+  await assert.rejects(compareJoint(loaded, request, fakeDeps(MODEST, 12).deps), /interrompido/)
   const file = join(loaded.dir, 'comparacoes-conjuntas', 'j1.json')
   assert.match(readFileSync(file, 'utf8'), /INCOMPLETA: 2 de 5/)
-  const again = fakeDeps(TIMES)
+  const again = fakeDeps(MODEST)
   const { comparison } = await compareJoint(loaded, request, again.deps)
   assert.equal(comparison.blocos.length, 5)
   assert.equal(again.rounds(), 12)
@@ -325,7 +328,7 @@ test('a ticket mentions the joint result only when proven and the other side has
 
 test('rounds far apart inside one arm ask for one extra round in the joint comparison', async (t) => {
   const { loaded } = mission(t)
-  const fake = fakeDeps(TIMES)
+  const fake = fakeDeps(MODEST)
   const inner = fake.deps.measure
   const times = [9503, 10384, 4504, 3366, 4400, 4500]
   const messages: string[] = []
@@ -340,4 +343,64 @@ test('rounds far apart inside one arm ask for one extra round in the joint compa
   const { comparison } = await compareJoint(loaded, request, fake.deps)
   assert.equal(messages.filter((message) => message.startsWith('estabilidade')).length, 6)
   assert.equal(comparison.blocos.length, 5)
+})
+
+test('a screen that needs the new route is measured without the screen alone', async (t) => {
+  const { loaded } = mission(t)
+  const { deps, backends } = fakeDeps(MODEST)
+  const { comparison, text } = await compareDependentJoint(loaded, request, deps)
+  assert.equal(comparison.formato, 'performance-comparacao-conjunto-dependente-v1')
+  assert.equal(comparison.blocos.length, 5)
+  assert.ok(comparison.blocos.every((block) => !('C' in block) && !block.ordem.includes('C')))
+  assert.deepEqual(Object.keys(comparison.resumo), ['A', 'B', 'D', 'so_api', 'juntas'])
+  assert.deepEqual(Object.keys(comparison.divisao), ['A', 'B', 'D'])
+  assert.equal(comparison.medidas.primeira.dados_prontos_ms!.C, null)
+  assert.match(comparison.veredito.motivos.join('\n'), /as duas partes juntas ou a API antes/)
+  assert.doesNotMatch(comparison.veredito.motivos.join('\n'), /mudança da tela não ajudou/)
+  assert.doesNotMatch(text, /só a tela/)
+  assert.ok(backends.length > 0)
+})
+
+test('a dependent run says when the current screen cannot take the new API first', async (t) => {
+  const { loaded } = mission(t)
+  const { deps } = fakeDeps({ A: 4000, B: 3990, C: 4000, D: 2000 })
+  const inner = deps.behaviour
+  deps.behaviour = async (input) => {
+    const found = await inner(input)
+    if (!input.evidenceDir.endsWith('ate-B')) return found
+    const difference = { situacao: 'abertura', janela: 'computador', tipo: 'console' } as const
+    return { ...found, reprovam: [{ ...difference, original: '', alterada: 'erro' }] }
+  }
+  const { comparison } = await compareDependentJoint(loaded, request, deps)
+  assert.equal(comparison.blocos.length, 3)
+  const reasons = comparison.veredito.motivos.join('\n')
+  assert.match(reasons, /publique as duas partes juntas$/m)
+  assert.match(reasons, /a mudança da API, sozinha, não ajudou/)
+})
+
+test('the report reads a dependent measurement and tells the server side from it', async (t) => {
+  const { root, loaded } = mission(t)
+  const server = { versao: 'rapida', muda: 'Nova rota em lote.', ordem: 'antes' } as const
+  const built = screenMission(join(root, 'report'), [screenFinding({ servidor: server })])
+  recordComparison(loaded.dir)
+  await compareDependentJoint(loaded, request, fakeDeps(MODEST).deps)
+  const findings = JSON.parse(readFileSync(built.findings, 'utf8')) as Record<string, unknown>
+  findings.telas_inteiras = [{ comparacao: 'j1', tela: 'PERF-009' }]
+  const file = join(loaded.dir, 'achados.json')
+  writeFileSync(file, JSON.stringify(findings))
+  const { versoes, frontend } = loaded.mission
+  const mission_ = {
+    ...built.loaded,
+    cwd: root,
+    dir: loaded.dir,
+    mission: { ...built.loaded.mission, versoes, frontend: frontend },
+  }
+  const files = await renderReports(mission_, file)
+  const panel = readFileSync(files.painel, 'utf8')
+  assert.match(panel, /porque a tela nova precisa da API nova/)
+  assert.doesNotMatch(panel, />só a tela</)
+  assert.match(readFileSync(files.resumo, 'utf8'), /Hoje 4,0 s, só a API 3,4 s, as duas 3,0 s/)
+  assert.match(readFileSync(files.chamados[0]!, 'utf8'), /### No servidor[^]*\+fast\(\)/)
+  writeFileSync(file, readFileSync(file, 'utf8').replace('"ordem":"antes"', '"ordem":"depois"'))
+  await assert.rejects(loadModel(mission_, file), /use "ordem": "antes"/)
 })

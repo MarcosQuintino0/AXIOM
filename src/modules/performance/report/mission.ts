@@ -1,6 +1,6 @@
 import path from 'node:path'
 
-import type { PerformanceMission } from '../../../contracts/performance.js'
+import type { PerformanceMission, PerformanceVersion } from '../../../contracts/performance.js'
 import { isRecord } from '../../../contracts/record.js'
 import { read } from '../../../core/persistence/json.js'
 import { loadPerformanceMission } from '../shared/mission.js'
@@ -17,7 +17,8 @@ export interface ReportMission {
   sources: string[]
   mission: {
     produto: string
-    versoes: Record<string, { descricao: string }>
+    versoes: Record<string, Pick<PerformanceVersion, 'descricao'> & Partial<PerformanceVersion>>
+    pasta_k6?: string | undefined
     segredos_k6?: string[] | undefined
     limites?: PerformanceMission['limites'] | undefined
     frontend?: { versoes: Record<string, unknown> } | undefined

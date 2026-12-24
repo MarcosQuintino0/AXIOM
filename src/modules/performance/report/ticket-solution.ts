@@ -34,10 +34,25 @@ export interface Solution {
   diff: string | null
   /** Where the complete diff is. */
   file: string
+  /** Server side of a correction that changes both, with its own diff. */
+  servidor?: { muda: string; diff: string; file: string; ordem: string }
+}
+
+/** One diff, or the screen and the server apart with the publication order. */
+function changeBlocks({ diff, file, servidor }: Omit<Solution, 'achado' | 'solucao'>): Block[] {
+  if (!servidor) return diffBlocks(diff, file)
+  return [
+    title(3, 'Na tela'),
+    ...diffBlocks(diff, file),
+    title(3, 'No servidor'),
+    paragraph(servidor.muda),
+    ...diffBlocks(servidor.diff, servidor.file),
+    paragraph(bold('Ordem de publicação:'), ` ${servidor.ordem}`),
+  ]
 }
 
 /** How it works today, what changes, the tested diff and how to undo it. */
-export function solutionBlocks({ achado, solucao, diff, file }: Solution): Block[] {
+export function solutionBlocks({ achado, solucao, ...change }: Solution): Block[] {
   const where = places(achado).flatMap((place, index) => [index ? ', ' : ' (', code(place)])
   const why = solucao.motivo ? ` ${solucao.motivo}` : ''
   const steps = solucao.passos?.length
@@ -47,7 +62,7 @@ export function solutionBlocks({ achado, solucao, diff, file }: Solution): Block
     title(2, 'Sugestão de solução'),
     paragraph(bold('Hoje:'), ` ${solucao.hoje}`, ...where, where.length ? ')' : ''),
     paragraph(bold('O que muda:'), ` ${solucao.muda}${why}`),
-    ...diffBlocks(diff, file),
+    ...changeBlocks(change),
     ...steps,
     paragraph(bold('Para desfazer:'), ` ${achado.desfazer}`),
   ]

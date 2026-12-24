@@ -46,7 +46,7 @@ export function renderCauses(
 }
 
 const line = (label: string, medidas: MedidasDeVisita) =>
-  `${label}: dados prontos ${ms(medidas.dados_prontos_ms)}; conteúdo principal ${ms(medidas.conteudo_principal_ms)}; primeira pintura ${ms(medidas.primeira_pintura_ms)}; tela travada ${ms(medidas.tela_travada_ms)}; tela pulando ${shift(medidas.tela_pulando)}; ${medidas.requisicoes} pedidos, ${kb(medidas.bytes.total)}.`
+  `${label}: dados prontos ${ms(medidas.dados_prontos_ms)}; conteúdo principal ${ms(medidas.conteudo_principal_ms)}; primeira pintura ${ms(medidas.primeira_pintura_ms)}; tela travada ${ms(medidas.tela_travada_ms)}; tela pulando (pior visita) ${shift(medidas.tela_pulando)}; ${medidas.requisicoes} pedidos, ${kb(medidas.bytes.total)}.`
 
 /** Plain terminal summary, at most 25 lines. */
 export function describeMeasure(

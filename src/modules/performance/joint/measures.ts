@@ -10,9 +10,12 @@ import {
 } from '../screen/compare/measures.js'
 import { median } from '../shared/statistics.js'
 
+/** A block that may lack C, when the changed screen needs the changed API. */
+export type JointBlock = Omit<BlocoConjunto, 'C'> & Partial<Pick<BlocoConjunto, 'C'>>
+
 /** Rounds of one arm, block after block. */
-export const roundsOf = (blocks: readonly BlocoConjunto[], arm: Braco): RodadaDeTela[] =>
-  blocks.map((block) => block[arm])
+export const roundsOf = (blocks: readonly JointBlock[], arm: Braco): RodadaDeTela[] =>
+  blocks.flatMap((block) => block[arm] ?? [])
 
 const round3 = (value: number) => Math.round(value * 1000) / 1000
 const middle = (values: readonly number[]) => (values.length ? round3(median(values)) : null)
@@ -22,7 +25,7 @@ const gain = (original: number | null, value: number | null) =>
 
 function lineOf(
   stability: Arms,
-  blocks: readonly BlocoConjunto[],
+  blocks: readonly JointBlock[],
   kind: TipoDeVisita,
   key: MeasureKey,
 ): LinhaConjunta {
@@ -44,7 +47,7 @@ function lineOf(
 /** Every measure of one kind of visit in the four arms. */
 export function jointLines(
   stability: Arms,
-  blocks: readonly BlocoConjunto[],
+  blocks: readonly JointBlock[],
   kind: TipoDeVisita,
 ): Record<string, LinhaConjunta> {
   return Object.fromEntries(

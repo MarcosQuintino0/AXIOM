@@ -7,7 +7,8 @@ import { openState, recordRound, saveState, type State } from '../screen/compare
 import type { RoundInput } from '../screen/measure/round.js'
 import type { FrontendRun } from '../screen/measure/serve.js'
 import type { LoadedScreenMission } from '../shared/screen-mission.js'
-import { usesNewApi, usesNewScreen } from './order.js'
+import type { JointBlock } from './measures.js'
+import { dependentOrderOf, orderOf, usesNewApi, usesNewScreen } from './order.js'
 import { JOINT_FOLDER, type JointPlan } from './prepare.js'
 
 const TIMEOUT_MS = 45_000
@@ -103,3 +104,14 @@ export const completeBlocks = (state: JointState, orderAt: (block: number) => Br
     const { A, B, C, D } = rounds
     return A && B && C && D ? [{ ordem: orderAt(index), A, B, C, D }] : []
   })
+
+/** Blocks with A, B and D measured, for a screen change that needs the changed API. */
+export const completeDependentBlocks = (state: JointState) =>
+  (state.blocos ?? []).flatMap((rounds, index): JointBlock[] => {
+    const { A, B, D } = rounds
+    return A && B && D ? [{ ordem: dependentOrderOf(index), A, B, D }] : []
+  })
+
+/** The finished blocks of this run, whatever its arms. */
+export const blocksOf = ({ plan, state }: Run): JointBlock[] =>
+  plan.dependent ? completeDependentBlocks(state) : completeBlocks(state, orderOf)

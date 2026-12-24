@@ -87,6 +87,27 @@ export function rejectBrokenResponses(
     )
 }
 
+/** How each call of the measured API answered, and what to do when none succeeded. */
+export function refusalDetails(
+  original: readonly Collected[],
+  changed: readonly Collected[],
+  api: string,
+): string {
+  const lines = original.flatMap(({ item, requisicao, resposta }, index) => {
+    const other = changed[index]
+    if (!other || !matchesApi(item, api)) return []
+    return [
+      `${requisicao} respondeu ${resposta.status} na original e ${other.resposta.status} na alterada`,
+    ]
+  })
+  if (!lines.length) return ''
+  return `${lines.slice(0, 5).join('; ')}. Se a API exige um passo anterior (como abrir um período ou aceitar um termo), deixe esse estado pronto na massa, pelo comando "restaurar": a comparação de respostas só envia GET.`
+}
+
+/** Calls of the file that the response comparison never sends. */
+export const skippedWrites = ({ requisicoes }: ProbeFile): number =>
+  requisicoes.filter((item) => item.metodo !== 'GET').length
+
 /** Requests of the measured API that succeeded in both versions. */
 export function apiSupport(
   original: readonly Collected[],

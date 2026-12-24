@@ -75,3 +75,21 @@ export interface ComparacaoConjunta {
   veredito: ComparacaoDeTela['veredito']
   ambiente: Record<string, string>
 }
+
+/** Blocks without C: the changed screen calls a route that the original API does not have. */
+export type BlocoDependente = Omit<BlocoConjunto, 'C'>
+
+/**
+ * Written by `comparar-conjunto --tela-depende-da-api`. There is no "only the screen" situation:
+ * the two parts must be published together, or the API first. `medidas` keeps C as null.
+ */
+export interface ComparacaoConjuntaDependente extends Omit<
+  ComparacaoConjunta,
+  'formato' | 'blocos' | 'resumo' | 'divisao'
+> {
+  formato: 'performance-comparacao-conjunto-dependente-v1'
+  tela_depende_da_api: true
+  blocos: BlocoDependente[]
+  resumo: Omit<ResumoConjunto, 'C' | 'so_tela'>
+  divisao: Omit<ComparacaoConjunta['divisao'], 'C'>
+}

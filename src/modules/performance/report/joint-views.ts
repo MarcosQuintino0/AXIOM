@@ -1,9 +1,16 @@
-import type { Braco, ComparacaoConjunta } from '../../../contracts/screen-joint.js'
-import { bracos } from '../../../contracts/screen-joint.js'
+import type { Braco } from '../../../contracts/screen-joint.js'
 import { ARM_NAMES } from '../joint/describe.js'
 import { DECIDING, MEASURES } from '../screen/compare/measures.js'
 import { list } from './blocks.js'
 import { esc, num } from './format.js'
+import {
+  armsOf,
+  armValue,
+  isDependent,
+  roundOfBlock,
+  splitOfArm,
+  type WholeComparison,
+} from './joint-arms.js'
 import type { WholeScreen } from './joint-model.js'
 import { togetherText, valueText } from './joint-words.js'
 import type { ReportModel } from './model.js'
@@ -15,32 +22,36 @@ import { statusNames } from './words.js'
 
 const share = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
 
-function gainText(comparison: ComparacaoConjunta, arm: Braco): string {
+function gainText(comparison: WholeComparison, arm: Braco): string {
   if (arm === 'A') return 'situação atual'
-  const { so_api: api, so_tela: screen, juntas } = comparison.resumo
+  const { so_api: api, juntas } = comparison.resumo
+  // `so_tela` only exists when the screen was measured alone.
+  const screen = 'so_tela' in comparison.resumo ? comparison.resumo.so_tela : juntas
   const { ganho_percentual: gain } = arm === 'B' ? api : arm === 'C' ? screen : juntas
   if (gain === 0) return 'igual a hoje'
   return `${share.format(Math.abs(gain))}% ${gain > 0 ? 'melhor' : 'pior'} que hoje`
 }
 
-/** Four rows: today, only the API, only the screen, both. */
-function chart(comparison: ComparacaoConjunta): string {
-  const largest = Math.max(...bracos.map((arm) => comparison.resumo[arm]))
-  const rows = bracos.map((arm) => {
-    const value = comparison.resumo[arm]
+/** One row per situation: today, only the API, only the screen, both. */
+function chart(comparison: WholeComparison): string {
+  const arms = armsOf(comparison)
+  const largest = Math.max(...arms.map((arm) => armValue(comparison, arm)))
+  const rows = arms.map((arm) => {
+    const value = armValue(comparison, arm)
     const width = (largest > 0 ? (value / largest) * 100 : 0).toFixed(2)
     return `<div class="barra-braco"><span>${ARM_NAMES[arm]}</span><span class="trilho"><i class="parte braco-${arm}" style="width:${width}%" aria-hidden="true"></i></span><strong>${esc(valueText(comparison, value))}</strong><small>${gainText(comparison, arm)}</small></div>`
   })
   return rows.join('')
 }
 
-function split(comparison: ComparacaoConjunta): string {
+function split(comparison: WholeComparison): string {
   const visit = comparison.visita_principal
-  const found = bracos.flatMap((arm) => {
-    const value = comparison.divisao[arm][visit]
+  const arms = armsOf(comparison)
+  const found = arms.flatMap((arm) => {
+    const value = splitOfArm(comparison, arm)[visit]
     return value ? [{ arm, value }] : []
   })
-  if (found.length !== bracos.length) return ''
+  if (found.length !== arms.length) return ''
   const largest = Math.max(...found.map(({ value }) => value.total_ms))
   const table = grid({
     label: `Onde foi o tempo, ${visitNames[visit]}`,
@@ -49,7 +60,7 @@ function split(comparison: ComparacaoConjunta): string {
       `<i class="chave ${tone}" aria-hidden="true"></i>${name}`,
       ...found.map(({ value }) => duration(value[key])),
     ]),
-    numeric: [1, 2, 3, 4],
+    numeric: found.map((_, index) => index + 1),
     size: 'media',
   })
   const bars = found.map(({ arm, value }) => timeBar(ARM_NAMES[arm], value, largest)).join('')
@@ -112,23 +123,29 @@ function newLoad({ comparison, tela }: WholeScreen): string {
   )
 }
 
-function repetitions(comparison: ComparacaoConjunta): string {
+function repetitions(comparison: WholeComparison): string {
   const { key } = DECIDING[comparison.medida_principal]
   const visit = comparison.visita_principal
+  const arms = armsOf(comparison)
   return grid({
     label: `Cada repetição, ${MEASURES[key]!.label}`,
-    head: ['Repetição', ...bracos.map((arm) => ARM_NAMES[arm])],
+    head: ['Repetição', ...arms.map((arm) => ARM_NAMES[arm])],
     rows: comparison.blocos.map((item, index) => [
       String(index + 1),
-      ...bracos.map((arm) => {
-        const value = MEASURES[key]!.value(item[arm].medidas[visit])
+      ...arms.map((arm) => {
+        const value = MEASURES[key]!.value(roundOfBlock(item, arm).medidas[visit])
         return value === null ? '-' : esc(valueText(comparison, value))
       }),
     ]),
-    numeric: [1, 2, 3, 4],
+    numeric: arms.map((_, index) => index + 1),
     size: 'media',
   })
 }
+
+const measuredSituations = (wholes: readonly WholeScreen[]) =>
+  wholes.every(({ comparison }) => isDependent(comparison))
+    ? 'como está hoje, só com a API nova e com as duas, porque a tela nova precisa da API nova'
+    : 'como está hoje, só com a API nova, só com a tela nova e com as duas'
 
 function measurement(model: ReportModel, whole: WholeScreen): string {
   const { comparison, notas } = whole
@@ -170,7 +187,7 @@ function headline(wholes: readonly WholeScreen[]): string {
 /** The tab of the whole screen: what each side contributed and what both give together. */
 export function wholeView(model: ReportModel, wholes: readonly WholeScreen[]): string {
   return `<div class="vista" id="vista-inteira"><header><h1>${esc(headline(wholes))}</h1>
-<p class="chamada">Medimos na cópia de teste: como está hoje, só com a API nova, só com a tela nova e com as duas.</p></header>
+<p class="chamada">Medimos na cópia de teste: ${measuredSituations(wholes)}.</p></header>
 ${wholes.map((whole) => measurement(model, whole)).join('\n')}</div>`
 }
 

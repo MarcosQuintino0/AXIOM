@@ -57,6 +57,8 @@ export interface MeasureRow {
   after: string
   difference: string
   tone: 'melhor' | 'pior' | 'igual'
+  /** The number went up, which is worse for every measure here. */
+  larger: boolean
 }
 
 interface Told {
@@ -67,6 +69,22 @@ interface Told {
 
 /** Told for a drop of at least 10% that stays within the noise: its size, never as a gain. */
 const UNCONFIRMED = 'não confirmado: a medição oscilou muito'
+
+/** A large change of a secondary measure that the comparison did not confirm. */
+const BY_CHANCE = 'não confirmado: pode ter sido sorte'
+
+/**
+ * A measure other than the deciding one is only told as larger or smaller when the comparison
+ * confirmed it. `real` still says that it left the noise, to explain a verdict.
+ */
+function unconfirmed(found: Told, large: boolean): Told {
+  const doubt = found.real ? BY_CHANCE : UNCONFIRMED
+  const difference = large ? doubt : 'sem mudança relevante'
+  return { difference, tone: 'igual', real: found.real === true }
+}
+
+/** Written by the comparison on each measure; absent in older files, which confirm nothing. */
+type Line = LinhaDeMedida & { confirmada?: boolean }
 
 /** Only a change of at least 10% that is larger than the noise is presented as an improvement. */
 function told(before: number, after: number, noise: number): Told {
@@ -85,14 +103,22 @@ function told(before: number, after: number, noise: number): Told {
 function measureRow(
   [key, { nome, show }]: [MeasureKey, Name],
   visita: TipoDeVisita,
-  line: LinhaDeMedida | undefined,
+  comparison: ComparacaoDeTela,
 ): MeasureRow | null {
+  const line: Line | undefined = comparison.medidas[visita][key]
   if (!line || line.original === null || line.alterada === null) return null
   const before = show(line.original)
   const after = show(line.alterada)
   const found = told(line.original, line.alterada, line.oscilacao ?? 0)
-  const shown = before === after ? { difference: 'igual', tone: 'igual' as const } : found
-  return { key, nome, visita, before, after, real: false, ...shown }
+  const deciding =
+    key === DECIDING[comparison.medida_principal].key && visita === comparison.visita_principal
+  const large =
+    line.original === 0 ||
+    Math.abs(line.alterada - line.original) / line.original >= MIN_GAIN_PERCENT / 100
+  const judged = deciding || line.confirmada === true ? found : unconfirmed(found, large)
+  const shown = before === after ? { difference: 'igual', tone: 'igual' as const } : judged
+  const larger = line.alterada > line.original
+  return { key, nome, visita, before, after, larger, real: false, ...shown }
 }
 
 const FIRST_PAINT = 'Primeira coisa apareceu'
@@ -110,7 +136,7 @@ const echoes = (other: MeasureRow, row: MeasureRow) =>
 export function measureRows(comparison: ComparacaoDeTela): MeasureRow[] {
   const rows = names.flatMap((name) =>
     (['primeira', 'retorno'] as const).flatMap((visit) => {
-      const row = measureRow(name, visit, comparison.medidas[visit][name[0]])
+      const row = measureRow(name, visit, comparison)
       return row ? [row] : []
     }),
   )

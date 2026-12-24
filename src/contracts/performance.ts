@@ -10,7 +10,12 @@ export interface PerformanceMission {
   fontes: string[]
   openapi?: string
   automacao?: string
-  api: { endereco: string; saude: string }
+  api: {
+    endereco: string
+    saude: string
+    /** Status that also means healthy, for a system without a public route, such as 401. */
+    saude_status?: number
+  }
   /** Non-secret variables handed to k6. */
   ambiente_k6?: Record<string, string>
   /** Names of environment variables whose values are read from the process and never written. */

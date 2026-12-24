@@ -14,6 +14,10 @@ const ORDERS: readonly (readonly Braco[])[] = [
 /** Order of the arms in one block. */
 export const orderOf = (block: number): Braco[] => [...ORDERS[block % ORDERS.length]!]
 
+/** The same without C, for a screen that cannot run on the original API. */
+export const dependentOrderOf = (block: number): Braco[] =>
+  orderOf(block).filter((arm) => arm !== 'C')
+
 /** True for the arms measured with the changed API. */
 export const usesNewApi = (arm: Braco) => arm === 'B' || arm === 'D'
 /** True for the arms measured with the changed screen. */

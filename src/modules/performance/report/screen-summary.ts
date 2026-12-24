@@ -15,15 +15,16 @@ const plain = (text: string) =>
 /** "## Telas" of the summary: one line per proven correction and per attempt. */
 export function screenSection({ achados, tentativas }: ScreenReport): string[] {
   const found = achados.filter((item) => item.chamado)
-  const lines = found.map(({ achado, evidence }) => {
+  const lines = found.map(({ achado, evidence, servidor }) => {
     const main = mainResult(evidence.comparison)
     const visit = visitNames[evidence.comparison.visita_principal]
-    return `- **${achado.id}** · ${plain(screenTitle(achado.acao, evidence.comparison))}. De ${main.before} para ${main.after} (${visit}). Chamado: [${achado.id}](chamados/${achado.id}.md).`
+    return `- **${achado.id}** · ${plain(screenTitle(achado.acao, evidence.comparison))}. De ${main.before} para ${main.after} (${visit}). Chamado: [${achado.id}](chamados/${achado.id}.md).${servidor ? ' Muda também o servidor.' : ''}`
   })
   const attempts = tentativas
     .filter((item) => !item.repetida)
     .map((item) => {
-      const state = item.situacao ? statusNames[item.situacao] : 'Não conferida'
+      const measured = item.situacao ? statusNames[item.situacao] : 'Não conferida'
+      const state = item.substituida ? 'Substituída, não aplicar' : measured
       return `- ${plain(item.mudanca)} (${plain(item.tela)}) · ${state}: ${plain(item.motivos.join('; '))}.`
     })
   return [
@@ -53,7 +54,7 @@ export function screenOnlySummary(model: ReportModel, telas: ScreenReport): stri
 /** Screen part of the structured result. */
 export function screenResultData({ achados, tentativas }: ScreenReport) {
   return {
-    achados_de_tela: achados.map(({ achado, evidence, chamado }) => ({
+    achados_de_tela: achados.map(({ achado, evidence, chamado, servidor }) => ({
       achado: achado.id,
       tela: achado.tela,
       titulo: screenTitle(achado.acao, evidence.comparison),
@@ -67,6 +68,9 @@ export function screenResultData({ achados, tentativas }: ScreenReport) {
       },
       riscos: achado.riscos.map((risk) => ({ ...risk, avaliacaoDoDev: 'pendente' })),
       chamado: chamado ? `chamados/${achado.id}.md` : null,
+      ...(servidor
+        ? { servidor: { versao: servidor.versao, ordem: servidor.ordem, diff: servidor.arquivo } }
+        : {}),
     })),
     tentativas_de_tela: tentativas,
   }

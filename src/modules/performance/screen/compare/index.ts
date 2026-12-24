@@ -6,128 +6,32 @@ import type { ComparacaoDeTela, ParDeTela } from '../../../../contracts/screen-c
 import { save } from '../../../../core/persistence/json.js'
 import { saveDiff } from '../../shared/diff.js'
 import type { LoadedScreenMission } from '../../shared/screen-mission.js'
-import { withServer } from '../../shared/versions.js'
-import { type BehaviorInput, compareBehavior } from '../behavior/index.js'
-import { assertIdle, assertSameBackend } from '../index.js'
-import type { MeasureRound } from '../measure/index.js'
-import { measureRound, type RoundInput } from '../measure/round.js'
-import { type FrontendRun, withFrontend } from '../measure/serve.js'
+import { reuseBehaviour } from './behaviour-reuse.js'
 import { describeComparison } from './describe.js'
+import { EARLY_PAIRS, settledEarly } from './early-stop.js'
 import { measureLines } from './measures.js'
+import { type CompareRequest, prepareComparison, STABILITY_ROUNDS } from './prepare.js'
 import {
-  type CompareRequest,
-  prepareComparison,
-  type Prepared,
-  STABILITY_ROUNDS,
-} from './prepare.js'
-import { openState, recordRound, saveState, type State } from './session.js'
+  COMPARE_DEPS,
+  compareBehaviourOnce,
+  type CompareDeps,
+  confirmBackends,
+  roundOf,
+  type Run,
+} from './run.js'
+import { openState, saveState } from './session.js'
 import {
   cannotProve,
   judgeScreen,
+  MIN_PAIRS,
   needsExtraRound,
   stabilityOf,
   summarizeScreenPairs,
 } from './verdict.js'
 
 export { type CompareRequest, DEFAULT_PAIRS, DEFAULT_VISITS } from './prepare.js'
-
-const TIMEOUT_MS = 45_000
-/** Unmeasured visits before each round, the same for both versions. */
-const WARMUP = 1
-
-/** Steps that touch processes and browsers, replaceable in tests. */
-export interface CompareDeps {
-  measure: MeasureRound
-  frontend: typeof withFrontend
-  backend: <T>(
-    loaded: LoadedScreenMission,
-    prepared: Prepared,
-    task: () => Promise<T>,
-  ) => Promise<T>
-  behaviour: (input: BehaviorInput) => Promise<NonNullable<ComparacaoDeTela['comportamento']>>
-  confirmBackend: typeof assertSameBackend
-  progress?: (message: string) => void
-}
-
-/** The backend version is started once and kept for the whole comparison. */
-async function withBackendUp<T>(
-  loaded: LoadedScreenMission,
-  { versaoApi, folder }: Prepared,
-  task: () => Promise<T>,
-): Promise<T> {
-  const { api } = loaded.mission
-  if (!api || !versaoApi) return task()
-  await assertIdle(api)
-  const startable = { cwd: loaded.cwd, mission: { ...loaded.mission, api } }
-  return withServer(startable, versaoApi, join(folder, 'servidor.log'), task)
-}
-
-export const COMPARE_DEPS: CompareDeps = {
-  measure: measureRound,
-  frontend: withFrontend,
-  backend: withBackendUp,
-  behaviour: compareBehavior,
-  confirmBackend: assertSameBackend,
-}
-
-interface Run {
-  loaded: LoadedScreenMission
-  prepared: Prepared
-  state: State
-  deps: CompareDeps
-}
-
-const frontendRun = ({ prepared }: Run, versao: string): FrontendRun => ({
-  environment: prepared.environment,
-  script: prepared.script,
-  versao,
-  logFile: join(prepared.folder, `frontend-${versao}.log`),
-})
-
-function roundInput({ loaded, prepared, state }: Run): RoundInput {
-  const api = loaded.mission.api?.endereco
-  return {
-    environment: prepared.environment,
-    ...(api ? { api } : {}),
-    steps: prepared.steps,
-    ready: prepared.script.pronto,
-    timeoutMs: TIMEOUT_MS,
-    path: prepared.script.caminho,
-    profile: prepared.script.perfil,
-    visits: prepared.visits,
-    warmup: WARMUP,
-    onlyMetrics: state.enxuto ?? false,
-  }
-}
-
-function roundOf(run: Run, versao: string, name: string) {
-  const { loaded, prepared, state, deps } = run
-  return deps.frontend(loaded, frontendRun(run, versao), () =>
-    recordRound({ prepared, state, versao, name, input: roundInput(run) }, deps.measure),
-  )
-}
-
-async function compareBehaviourOnce(run: Run): Promise<void> {
-  const { loaded, prepared, state, deps } = run
-  if (state.comportamento) return
-  deps.progress?.('conferindo o comportamento das duas versões')
-  const api = loaded.mission.api?.endereco
-  state.comportamento = await deps.behaviour({
-    environment: prepared.environment,
-    ...(api ? { api } : {}),
-    script: prepared.script,
-    steps: prepared.steps,
-    secrets: prepared.secrets,
-    evidenceDir: prepared.folder,
-    serve: (side, task) =>
-      deps.frontend(
-        loaded,
-        frontendRun(run, side === 'original' ? prepared.original : prepared.alterada),
-        task,
-      ),
-  })
-  saveState(prepared, state)
-}
+export { type RehearsalResult, rehearseScreens } from './rehearsal.js'
+export { COMPARE_DEPS, type CompareDeps } from './run.js'
 
 /** Order of the two arms of round `index`: A B, B A, A B... */
 const armOrder = (index: number) =>
@@ -143,7 +47,7 @@ async function stabilityRound(run: Run, index: number): Promise<void> {
   }
 }
 
-const judged = ({ prepared, state }: Run) =>
+const judged = ({ prepared, state }: Pick<Run, 'prepared' | 'state'>) =>
   stabilityOf(state.estabilidade, { medida: prepared.medida, visita: prepared.visita })
 
 async function measureStability(run: Run): Promise<boolean> {
@@ -242,19 +146,15 @@ const incomplete = (result: ComparacaoDeTela, total: number): ComparacaoDeTela =
 const resultFile = ({ loaded, prepared }: Run) =>
   join(loaded.dir, 'comparacoes-de-tela', prepared.id + '.json')
 
-/** With the backend stopped, a frontend that still answers has another backend behind it. */
-async function confirmBackends(run: Run): Promise<void> {
-  const { loaded, prepared, state, deps } = run
-  const api = loaded.mission.api?.endereco
-  if (!api || !prepared.versaoApi) return
-  const { environment: place, script } = prepared
-  for (const versao of [prepared.original, prepared.alterada])
-    await deps.frontend(loaded, frontendRun(run, versao), () =>
-      deps.confirmBackend(
-        { api, environment: place, script: { caminho: script.caminho } },
-        { visitas: (state.chamadas[versao] ?? []).map((endereco) => ({ endereco })) },
-      ),
-    )
+/** A large and clear gain ends the run at the checkpoint, unless more pairs were asked for. */
+function stopsEarly({ prepared, state }: Run): boolean {
+  if (prepared.pares > MIN_PAIRS || state.pares.length !== EARLY_PAIRS) return false
+  return settledEarly({
+    pares: state.pares,
+    estabilidade: judged({ prepared, state }),
+    medida: prepared.medida,
+    visita: prepared.visita,
+  })
 }
 
 /**
@@ -268,7 +168,12 @@ async function measureAll(run: Run, mudanca: ComparacaoDeTela['mudanca']): Promi
   if (!(await measureStability(run))) return false
   const { medida, visita } = run.prepared
   const lost = () => cannotProve(run.state.pares, { medida, visita })
-  for (let index = run.state.pares.length; index < run.prepared.pares && !lost(); index++) {
+  const enough = () => stopsEarly(run)
+  for (
+    let index = run.state.pares.length;
+    index < run.prepared.pares && !lost() && !enough();
+    index++
+  ) {
     run.state.pares.push(await measurePair(run, index))
     saveState(run.prepared, run.state)
     save(resultFile(run), incomplete(assemble(run, mudanca), run.prepared.pares))
@@ -294,6 +199,7 @@ export async function compareScreens(
   mkdirSync(join(loaded.dir, 'comparacoes-de-tela'), { recursive: true })
   const mudanca = saveDiff(loaded, prepared.id, prepared.change, 'comparacoes-de-tela')
   writeFileSync(join(prepared.folder, 'roteiro.json'), JSON.stringify(prepared.script, null, 2))
+  reuseBehaviour(loaded, prepared, state)
   saveState(prepared, state)
   if (!state.completo) {
     // Every step skips what is already saved, so this also finishes an interrupted run.

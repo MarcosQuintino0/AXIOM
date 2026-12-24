@@ -82,7 +82,15 @@ export function medianOrNull(values: readonly (number | null)[], digits = 0): nu
   return present.length ? Number(median(present).toFixed(digits)) : null
 }
 
-/** Median of every number across visits. */
+const worstOf = (values: readonly (number | null)[]) => {
+  const present = values.filter((item): item is number => item !== null)
+  return present.length ? Number(Math.max(...present).toFixed(3)) : null
+}
+
+/**
+ * Median of every number across visits, except the layout shift, which takes the worst visit: it
+ * often depends on the order answers arrive, and a median of that flips between two values.
+ */
 export function medianMetrics(visits: readonly MedidasDeVisita[]): MedidasDeVisita {
   const of = (key: keyof MedidasDeVisita, digits = 0) =>
     medianOrNull(
@@ -100,7 +108,7 @@ export function medianMetrics(visits: readonly MedidasDeVisita[]): MedidasDeVisi
     dados_prontos_ms: of('dados_prontos_ms'),
     primeira_pintura_ms: of('primeira_pintura_ms'),
     tela_travada_ms: of('tela_travada_ms'),
-    tela_pulando: of('tela_pulando', 3),
+    tela_pulando: worstOf(visits.map((visit) => visit.tela_pulando)),
     bytes,
     requisicoes: Math.round(median(visits.map((visit) => visit.requisicoes))),
   }

@@ -19,6 +19,8 @@ export interface JointRequest {
   visita?: string | undefined
   pares?: number | undefined
   visits?: number | undefined
+  /** The changed screen calls a route that only the changed API has. */
+  telaDependeDaApi?: boolean | undefined
   id: string
 }
 
@@ -28,6 +30,8 @@ export interface JointPlan {
   api: { original: string; alterada: string }
   /** Masked diff of the two backend folders. */
   apiChange: string
+  /** No arm C: the changed screen cannot run on the original API. */
+  dependent: boolean
 }
 
 function apiVersions(loaded: LoadedScreenMission, request: JointRequest): JointPlan['api'] {
@@ -67,6 +71,7 @@ export function prepareJoint(loaded: LoadedScreenMission, request: JointRequest)
   const view = { cwd: loaded.cwd, mission: { versoes: loaded.mission.versoes } }
   const source = diffSource(loaded)
   const warnings = [api.original, api.alterada].flatMap((name) => staleBinaryWarnings(source, name))
+  const dependent = request.telaDependeDaApi ?? false
   const apiChange = versionDiff(source, api.original, api.alterada, (message) =>
     warnings.push(message),
   )
@@ -75,10 +80,16 @@ export function prepareJoint(loaded: LoadedScreenMission, request: JointRequest)
       ...screen,
       folder: join(loaded.dir, JOINT_FOLDER, screen.id),
       warnings: [...screen.warnings, ...warnings],
-      fingerprint: short([screen.fingerprint, versionDigest(view, api.alterada), api]),
+      fingerprint: short([
+        screen.fingerprint,
+        versionDigest(view, api.alterada),
+        api,
+        ...(dependent ? ['dependent'] : []),
+      ]),
     },
     api,
     apiChange,
+    dependent,
   }
 }
 

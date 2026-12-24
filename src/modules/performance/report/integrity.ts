@@ -7,6 +7,7 @@ import { digest } from '../../../core/shared/hash.js'
 import { parseSummary } from '../../../tools/performance/k6.js'
 import { chooseMeasure, stabilityOf, summarizePairs } from '../api/statistics.js'
 import { verdictOf } from '../api/verdict.js'
+import { withoutGenerated } from '../shared/diff.js'
 import { insideFile } from './files.js'
 import type { Problems } from './shape.js'
 
@@ -333,5 +334,5 @@ export async function loadChange(
   const content = await readFile(file)
   if (digest(content) !== change.sha256)
     context.problems.add(where, `"mudanca.sha256" não confere com ${change.arquivo}`)
-  return content.toString('utf8')
+  return withoutGenerated(content.toString('utf8'))
 }

@@ -39,6 +39,7 @@ Comece só com `original`. Declare cada cópia alterada quando ela existir.
 }
 ```
 
+- `api.saude` é um endereço que responde 2xx quando o sistema está pronto. Sem rota pública, declare `api.saude_status` com o status esperado (como `401`), em vez de mudar a cópia. Um 401, 403 ou 404 repetido por 10 segundos encerra a espera com o endereço e o status.
 - `produto`, `autorizacao`, `pasta_k6`, `fontes`, `api`, `versoes` e `limites` são obrigatórios.
 - `original` é a referência. Aponte-a para uma cópia sem alterações, feita fora do produto, porque compilar e rodar grava arquivos na pasta.
 - As outras versões são cópias iguais à original mais uma única mudança. Copie sem `.git`, `target`, `build` e `node_modules`; um `git clone` traz o remoto e a CLI recusa. Compile cada cópia antes de medir.

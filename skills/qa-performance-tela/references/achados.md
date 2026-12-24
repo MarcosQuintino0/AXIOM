@@ -57,7 +57,16 @@ Os achados de tela vão em `achados_de_tela`, no mesmo `achados.json`. Você esc
 | `evidencias`     | Ao menos uma, nos formatos abaixo.                                                           |
 | `imagens`        | Opcional: `{ "antes": "...", "depois": "..." }`, dois arquivos da pasta de evidências.       |
 | `relacionados`   | Outro chamado: `{ "achado": "PERF-001", "ordem": "antes" }` (`antes`, `depois`, `qualquer`). |
+| `servidor`       | Opcional, quando a correção também muda o servidor. Veja abaixo.                             |
 | `comparacao_api` | `--id` das comparações k6 feitas com o novo número de chamadas. Obrigatório se aumentou.     |
+
+## Correção que também muda o servidor
+
+```json
+"servidor": { "versao": "lote", "muda": "Nova rota que devolve os itens de uma vez.", "ordem": "antes" }
+```
+
+`versao` é a cópia declarada em `versoes`, diferente da `original`. Ela precisa ter sido medida com esta tela: `--versao-api` no `comparar-tela` ou a tela inteira em `telas_inteiras`. `ordem` diz quando publicar o servidor em relação à tela: `antes`, `depois` ou `qualquer`. A CLI calcula o diff entre as duas pastas e o chamado traz "Na tela" e "No servidor". Não escreva o diff nem ponha arquivo extra no chamado.
 
 ## Evidências
 
@@ -78,4 +87,4 @@ Antes de escrever, leia: quem mais usa o que mudou; o que fica guardado e quem l
 
 Nunca escreva "sem risco". "Não medimos" não é risco. O que é trabalho do QA vai para `nao_verificado`. Não repita que a tela ficou igual: a CLI já escreve o que comparou.
 
-Só a comparação `comprovado` gera chamado. As demais aparecem sozinhas no relatório como tentativas: não apague as pastas delas.
+Resultado de `--ensaio` nunca gera chamado. Ao refazer uma tentativa, ponha a antiga em `substituidas`, com o motivo, como nos [achados de API](../../qa-performance-api/references/achados.md). Só a comparação `comprovado` gera chamado. As demais aparecem sozinhas no relatório como tentativas: não apague as pastas delas.

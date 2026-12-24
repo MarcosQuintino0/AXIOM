@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
 
 import { secretValues, startServer } from '../../../tools/performance/server.js'
+import { healthCheck } from './health.js'
 import { healthUrl, type LoadedPerformanceMission } from './mission.js'
 
 /** What starting a version of the backend needs from a mission. */
@@ -57,7 +58,10 @@ export async function withServer<T>(
   const env = versionEnv(loaded, version)
   const declared = loaded.mission.versoes[version]!
   restoreData(loaded)
+  // Read by `startServer`, which lives outside this module.
+  const health = { health: healthCheck(loaded.mission.api) }
   const server = await startServer({
+    ...health,
     folder: resolve(loaded.cwd, declared.pasta),
     command: declared.comando,
     env,

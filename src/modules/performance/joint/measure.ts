@@ -1,10 +1,12 @@
 import type { ComportamentoDeTela } from '../../../contracts/screen-compare.js'
 import type { Braco } from '../../../contracts/screen-joint.js'
+import { EARLY_PAIRS, settledEarly } from '../screen/compare/early-stop.js'
 import { STABILITY_ROUNDS } from '../screen/compare/prepare.js'
-import { needsExtraRound, stabilityOf } from '../screen/compare/verdict.js'
-import { backendGroups, orderOf } from './order.js'
+import { MIN_PAIRS, needsExtraRound, stabilityOf } from '../screen/compare/verdict.js'
+import { backendGroups, dependentOrderOf, orderOf } from './order.js'
 import {
   apiOf,
+  blocksOf,
   roundOfArm,
   type Run,
   save,
@@ -13,6 +15,7 @@ import {
   withApi,
   withScreen,
 } from './session.js'
+import { pairsOf } from './verdict.js'
 
 /** Behaviour of the original against one arm, each side with its own backend and screen. */
 async function behaviourAgainst(run: Run, arm: Braco): Promise<ComportamentoDeTela> {
@@ -85,7 +88,7 @@ async function measureStability(run: Run): Promise<boolean> {
 async function measureBlock(run: Run, index: number): Promise<void> {
   const { state, plan, deps } = run
   const rounds = ((state.blocos ??= [])[index] ??= {})
-  for (const group of backendGroups(orderOf(index))) {
+  for (const group of backendGroups((plan.dependent ? dependentOrderOf : orderOf)(index))) {
     const missing = group.filter((arm) => !rounds[arm])
     if (!missing.length) continue
     await withApi(run, apiOf(run, missing[0]!), async () => {
@@ -113,12 +116,25 @@ async function confirmBackends(run: Run): Promise<void> {
     )
 }
 
-/** Behaviour, stability and the four arms; every step skips what is already saved. */
+/** A large and clear gain of both changes together ends the run at the checkpoint. */
+function stopsEarly(run: Run): boolean {
+  const { prepared } = run.plan
+  const blocks = blocksOf(run)
+  if (prepared.pares > MIN_PAIRS || blocks.length !== EARLY_PAIRS) return false
+  return settledEarly({
+    pares: pairsOf(blocks, 'A', 'D'),
+    estabilidade: stabilityOf(run.state.estabilidade, prepared),
+    medida: prepared.medida,
+    visita: prepared.visita,
+  })
+}
+
+/** Behaviour, stability and the arms; every step skips what is already saved. */
 export async function measureJoint(run: Run, saved: () => void): Promise<void> {
   await compareBehaviour(run)
   const { reprovam, leitura_confiavel } = run.state.comportamento!
   if (!reprovam.length && leitura_confiavel && (await measureStability(run)))
-    for (let index = 0; index < run.plan.prepared.pares; index++) {
+    for (let index = 0; index < run.plan.prepared.pares && !stopsEarly(run); index++) {
       await measureBlock(run, index)
       saved()
     }

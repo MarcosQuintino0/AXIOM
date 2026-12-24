@@ -19,7 +19,9 @@ Alternativas descartadas:
 - A mudança de frontend acontece em uma cópia descartável, fora das fontes e sem remoto Git, nos mesmos termos do ADR 0067: sem commit de entrega, push ou publicação, e a sugestão sai como diff. Nenhum outro limite muda.
 - A medida e a comparação de tela só abrem ambiente local, sem carga.
 - O veredito exige pares alternados, a original contra ela mesma, a medida escolhida antes, nenhuma outra medida pior e o mesmo comportamento. Sem `conferir` e `estados` no roteiro, o máximo é `promissor`; `estados` é dispensado quando a própria ferramenta observa que a tela não faz chamada de dados.
-- Tela e API juntas são medidas em quatro braços (hoje, só API, só tela, as duas). O total é sempre hoje contra as duas.
+- São cinco pares. A comparação para no terceiro quando cada par ganha pelo menos 30% (ou quatro vezes o ruído), a original está estável e nenhuma outra medida piorou em dois deles. A regra é fixa antes dos pares. Uma piora que a regra de cinco pares recusaria aparece em quatro deles, logo em dois dos três primeiros: parar cedo não a esconde. Em 10.000 reamostragens por caso, o falso comprovado não mudou.
+- `--ensaio` descarta ideias em poucos minutos e nunca comprova nem gera chamado. A prova completa não aproveita as medições dele.
+- Tela e API juntas são medidas em quatro braços (hoje, só API, só tela, as duas). O total é sempre hoje contra as duas. Quando a tela usa uma rota que só existe na API alterada, o braço "só tela" não existe e a comparação tem três.
 
 ## Consequências
 

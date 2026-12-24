@@ -185,6 +185,14 @@ const splits = (check: Check) =>
     ]),
   ) as ScreenEvidence['split']
 
+/** A quick run to discard ideas, made with `comparar-tela --ensaio`. */
+export const REHEARSAL =
+  'é um ensaio rápido (--ensaio): serve para descartar ideias e não vira chamado; rode a comparação completa, sem --ensaio, com outro --id'
+
+/** True for the result of a rehearsal, which proves nothing. */
+export const isRehearsal = (value: unknown): boolean =>
+  isRecord(value) && (value.ensaio === true || String(value.formato).includes('ensaio'))
+
 const hasShape = (value: unknown, id: string): value is ComparacaoDeTela =>
   isRecord(value) &&
   value.formato === 'performance-comparacao-tela-v1' &&
@@ -228,6 +236,11 @@ async function verify(check: Check, comparison: ComparacaoDeTela): Promise<Scree
   return { comparison, diff, split: splits(check), calls: callsOf(check), rotas }
 }
 
+async function missing(folder: string, id: string): Promise<string> {
+  const rehearsal = await insideFile(folder, `ensaios-de-tela/${id}.json`)
+  return rehearsal === null ? 'a comparação não existe' : REHEARSAL
+}
+
 /** Read one screen comparison; null, with the problems, when it cannot be trusted. */
 export async function loadScreenEvidence(
   context: ScreenContext,
@@ -244,11 +257,12 @@ export async function loadScreenEvidence(
   }
   let evidence: ScreenEvidence | null = null
   const file = await insideFile(context.folder, where)
-  if (file === null) problems.add(where, 'a comparação não existe')
+  if (file === null) problems.add(where, await missing(context.folder, id))
   else {
     const value = await readJson(file, where, problems)
     try {
-      if (!hasShape(value, id)) problems.add(where, 'não é uma comparação de tela com este id')
+      if (isRehearsal(value)) problems.add(where, REHEARSAL)
+      else if (!hasShape(value, id)) problems.add(where, 'não é uma comparação de tela com este id')
       else if (outdated(value)) problems.add(where, OUTDATED)
       else evidence = await verify(check, value)
     } catch {
