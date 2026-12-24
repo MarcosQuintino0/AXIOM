@@ -254,3 +254,31 @@ test('create never overwrites and adds the database helper only on request', (co
   assert.ok(existsSync(join(local, '.env.exemplo')))
   assert.equal(spawnSync('git', ['check-ignore', '--no-index', '-q', example]).status, 1)
 })
+
+const TABLE = `  const VALORES = [
+    { titulo: '${TITLE}', nome: 'a' },
+    { titulo: 'Salvar mostra o nome longo [IT-02]', nome: 'b' },
+  ]
+  for (const { titulo, nome } of VALORES) {
+    test(titulo, async ({ page }) => {
+      await page.getByRole('textbox', { name: 'Nome' }).fill(nome)
+      await expect(page.getByRole('cell', { name: nome })).toBeVisible()
+    })
+  }`
+
+test('a table of values links each row to its own case', (context) => {
+  const { suite } = valid(context)
+  put(suite, 'plano.json', planText({ cases: [CASE, second] }))
+  put(suite, 'tests/itens/salvar.spec.ts', specText(TABLE))
+  assert.deepEqual(codes(suite), ['sem-caso-de-falha'])
+})
+
+test('a table cannot carry invariant cases or hide its rows', (context) => {
+  const { suite } = valid(context)
+  put(suite, 'plano.json', planText({ cases: [CASE, { ...second, regra: 'INV-GRAVA' }] }))
+  put(suite, 'tests/itens/salvar.spec.ts', specText(TABLE))
+  assert.ok(codes(suite).includes('invariante-em-tabela'))
+  const filtered = TABLE.replace('of VALORES)', 'of VALORES.slice(1))')
+  put(suite, 'tests/itens/salvar.spec.ts', specText(filtered))
+  assert.ok(codes(suite).includes('tabela-ilegivel'))
+})

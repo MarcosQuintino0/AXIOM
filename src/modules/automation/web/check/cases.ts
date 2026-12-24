@@ -4,13 +4,15 @@ import { alert, blocker, type Issue } from './model.js'
 
 const UNSEEN_TEST =
   'Nenhum teste reconhecido. Ele fica em tests/ASSUNTO/nome.spec.ts, usa o "test" exportado por ' +
-  'src/suporte/teste.ts e tem o título escrito por extenso, sem laço: "Condição e efeito [ID]".'
+  'src/suporte/teste.ts e tem o título "Condição e efeito [ID]" escrito por extenso, no teste ou em cada linha da tabela.'
 
 export interface DeclaredTest {
   id: string
   file: string
   line?: number
   excluded: boolean
+  /** Row that names the case, when the test runs over a table of values. */
+  data?: unknown
 }
 
 function repeated(ids: string[]) {
@@ -76,6 +78,16 @@ function testIssues(plan: Plan, tests: DeclaredTest[]) {
   ]
 }
 
+/** Expected values in a table row are out of reach of the check on invariant expectations. */
+function tableIssues(plan: Plan, tests: DeclaredTest[]) {
+  const table = new Set(tests.filter(({ data }) => data).map(({ id }) => id))
+  return plan.casos
+    .filter(({ id, regra }) => Object.hasOwn(INVARIANTS, regra) && table.has(id))
+    .map(({ id }) =>
+      blocker('invariante-em-tabela', id, 'Caso com regra INV- tem teste próprio, fora de tabela.'),
+    )
+}
+
 /** Invariants never justify a concrete number, message, limit or permission. */
 function invariantIssues(plan: Plan) {
   const byInvariant = plan.casos.filter(({ regra }) => Object.hasOwn(INVARIANTS, regra))
@@ -118,6 +130,7 @@ export function checkCases(plan: Plan, tests: DeclaredTest[]): Issue[] {
     ...identities(plan, tests),
     ...ruleIssues(plan),
     ...testIssues(plan, tests),
+    ...tableIssues(plan, tests),
     ...invariantIssues(plan),
     ...defectIssues(plan),
     ...failureIssues(plan),

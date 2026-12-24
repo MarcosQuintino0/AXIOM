@@ -5,6 +5,7 @@ import { isRecord } from '../../../../contracts/record.js'
 import { checkStandards } from '../../standards/check.js'
 import { selectProject } from '../../standards/files.js'
 import { inventoryCases } from '../../standards/inventory.js'
+import { PARAMETER_CODES } from '../../standards/parameters.js'
 import { MECHANISM, sameAsTemplate, suiteHash } from '../files.js'
 import { INVARIANTS } from '../invariants.js'
 import { type Plan, readPlan } from '../plan.js'
@@ -12,6 +13,10 @@ import { checkCode } from './assertions.js'
 import { checkCases } from './cases.js'
 import { alert, blocker, type Issue } from './model.js'
 import { checkSources } from './sources.js'
+
+const TABLE =
+  'Use uma constante com nome e um laço simples: const CASOS = [{ titulo: "… [ID]", … }] e ' +
+  'for (const caso of CASOS) { test(caso.titulo, …) }, sem outro comando dentro do laço.'
 
 /** Standards rules that the plan replaces: the structured spec header. */
 const REPLACED = new Set(['QA-02'])
@@ -73,6 +78,9 @@ function planIssues(suite: string): Issue[] {
   return [
     ...checkSources(suite, plan),
     ...checkCases(plan, inventory.cases),
+    ...inventory.problems
+      .filter(({ code }) => PARAMETER_CODES.has(code))
+      .map(({ file, line }) => blocker('tabela-ilegivel', `${file}:${line ?? 1}`, TABLE)),
     ...codeIssues(suite, plan),
   ]
 }

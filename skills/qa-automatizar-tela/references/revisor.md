@@ -11,7 +11,7 @@ Leia `plano.json`, as fontes citadas, `tests/`, `src/telas/`, `src/massa/` e o r
 1. **Esperado.** O trecho citado determina exatamente o que o teste exige? Refaça a conta ou a condição sem olhar o valor do teste. Se a fonte não determina, é regra inventada.
 2. **Defeito congelado.** Algum teste verde aceita um comportamento que a fonte proíbe? Alguma regra foi reescrita no plano mais fraca ou diferente do trecho?
 3. **Defeito declarado.** A regra vale nas condições do teste? O observado contradiz mesmo o trecho?
-4. **Força.** Que erro comum de programação passaria por este teste? Falta reler o gravado, o outro lado do limite, quem não pode, o item que não deveria aparecer? Os motivos em `sabotagemAceita` se sustentam?
+4. **Força.** Que erro comum de programação passaria por este teste? Que valor, situação ou perfil citado pela regra ficou sem teste? Falta reler o gravado, o outro lado do limite, quem não pode, o item que não deveria aparecer? Os motivos em `sabotagemAceita` se sustentam?
 5. **Isolamento.** Depende de outro teste, de registro fixo, de ordem, de data de hoje? Deixa dado para trás?
 6. **Omissão.** Qual regra importante da fonte, desta tela, ficou sem caso, sem pergunta e sem motivo?
 

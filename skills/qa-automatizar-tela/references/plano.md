@@ -20,7 +20,7 @@ Tudo de que você precisa para preencher `plano.json` está aqui. Não leia o c�
 - `casos.tipo`: `positivo`, `negativo`, `limite`, `permissao`, `erro`, `estado` ou `consistencia`. `risco`: `critico` ou `comum`.
 - `trecho`: cópia literal, de uma frase que decide o esperado. `perguntas.regra` é opcional. Não há outros campos.
 - Cada regra precisa de caso, de motivo em `semTeste` ou de pergunta. Cada caso tem um teste com o ID no fim do título, em `tests/ASSUNTO/nome.spec.ts`.
-- O teste usa o `test` exportado por `src/suporte/teste.ts`. Ponha ali as fixtures da suíte. Título escrito por extenso: a conferência não lê título montado em laço.
+- O teste usa o `test` exportado por `src/suporte/teste.ts`. Ponha ali as fixtures da suíte. Título e ID escritos por extenso, no teste ou em cada linha de uma [tabela de valores](escrever.md#tabela-de-valores).
 
 ## Regras que valem em qualquer sistema
 

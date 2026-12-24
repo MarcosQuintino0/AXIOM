@@ -2,9 +2,19 @@
 
 ## Escolher
 
-Para cada regra, pergunte: **qual erro plausível de um desenvolvedor quebraria isto e o usuário sentiria?** Um caso existe para acusar um erro assim. Se dois casos acusam os mesmos erros, fique com um.
+Para cada regra, pergunte: **qual erro plausível de um desenvolvedor quebraria isto e o usuário sentiria?** Um caso existe para acusar um erro assim.
 
-Percorra a lista e use só o que se aplica:
+Primeiro, varra a regra e anote o que ela alcança. Cada item é um erro diferente e merece um caso, mesmo quando o resultado é igual:
+
+- cada situação, tipo, perfil ou opção que ela cita, e não só um exemplo;
+- quando ela diz o que é válido: vazio, só espaços, zero, negativo, decimal e formato errado;
+- cada ação que ela governa (criar e também editar) e cada lugar da tela onde a ação existe;
+- cadastro inativo, vencido ou já usado, quando ela fala em disponível, válido ou único;
+- em regra de data: virada do dia e do mês, e usuário em fuso diferente do servidor.
+
+O que a regra não decide continua sendo pergunta. Só descarte um caso quando outro já acusa o mesmo erro com a mesma classe de valor.
+
+Depois percorra a lista e use o que se aplica:
 
 - **Caminho principal** até o efeito final, relido depois de recarregar ou por outra via.
 - **Limites**: o último valor aceito e o primeiro recusado, dos dois lados. Texto com espaços nas pontas quando a regra fala em tamanho.
@@ -50,6 +60,30 @@ test.describe('Cancelar reserva', () => {
 - **Conferência de gravação**: releia por outra via (API ou tela recarregada). O aviso de sucesso sozinho não prova nada.
 - **Conferência de ausência**: primeiro prove que a tela terminou de carregar, depois que o item não está.
 - **Esperado**: constante ou conta feita a partir da regra e dos dados que você criou. Nunca lido da própria tela.
-- **Limites da mesma regra**: um `test` por valor, com título próprio e uma função de apoio para o que se repete. Sem laço.
+- **Vários valores da mesma regra**: use a [tabela de valores](#tabela-de-valores).
 - **Datas**: fixe o relógio com `page.clock` quando o resultado depender de hoje. Pense no fuso.
 - **Arquivo**: um assunto por spec, em `tests/ASSUNTO/nome.spec.ts`, até 200 linhas.
+
+## Tabela de valores
+
+Quando só o dado muda, escreva uma linha por valor. Cada linha é um caso do plano e aparece com o próprio nome no relatório.
+
+```ts
+const RECUSADOS = [
+  { titulo: 'Motivo vazio é recusado [RES-08]', motivo: '' },
+  { titulo: 'Motivo só com espaços é recusado [RES-09]', motivo: ' '.repeat(12) },
+  { titulo: 'Motivo com 9 letras é recusado [RES-10]', motivo: 'a'.repeat(9) },
+]
+
+for (const { titulo, motivo } of RECUSADOS) {
+  test(titulo, async ({ reserva, telaReserva, api }) => {
+    await telaReserva.abrir(reserva.id)
+    await telaReserva.cancelar(motivo)
+
+    await expect(telaReserva.erro).toBeVisible()
+    expect(await api.situacao(reserva.id)).toBe('ATIVA')
+  })
+}
+```
+
+A lista é uma constante com nome e o laço só registra o teste. Se uma linha pede preparo ou conferência diferente, ela sai da tabela. Caso com regra `INV-…` não usa tabela.
