@@ -176,6 +176,15 @@ function readSabotages(calls: Call[], recording: Recording) {
   ]
 }
 
+/** A test about a failure must notice when the failure does not happen. */
+function failureSabotage({ simuladas }: Recording): Sabotage[] {
+  const [first] = simuladas
+  if (!first) return []
+  const payload = { tipo: 'falha-nao-acontece', alvos: [] }
+  const endpoint = `${first.metodo} ${first.rota}`
+  return [{ name: payload.tipo, endpoint, essential: true, priority: -1, payload }]
+}
+
 /**
  * Derive every sabotage that the recording of one test supports, most telling first. A test that
  * writes is attacked on its writes; a read-only test, on what it reads.
@@ -185,8 +194,10 @@ export function deriveSabotages(recording: Recording, successes: Successes): Sab
   const writes = new Map<string, Call[]>()
   for (const call of calls.filter(({ escrita }) => escrita))
     writes.set(endpointOf(call), [...(writes.get(endpointOf(call)) ?? []), call])
-  const found = writes.size
+  const onCalls = writes.size
     ? [...writes.values()].flatMap((group) => endpointSabotages(group, recording, successes))
     : readSabotages(calls, recording)
-  return found.sort((left, right) => left.priority - right.priority)
+  return [...failureSabotage(recording), ...onCalls].sort(
+    (left, right) => left.priority - right.priority,
+  )
 }

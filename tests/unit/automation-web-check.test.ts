@@ -6,10 +6,12 @@ import { test } from 'node:test'
 
 import { checkConditions } from '../../src/modules/automation/web/check/conditions.js'
 import { checkSuite } from '../../src/modules/automation/web/check/index.js'
+import { checkSources } from '../../src/modules/automation/web/check/sources.js'
 import { checkStructure } from '../../src/modules/automation/web/check/structure.js'
 import { createSuite } from '../../src/modules/automation/web/create.js'
 import { suiteHash } from '../../src/modules/automation/web/files.js'
 import { INVARIANTS } from '../../src/modules/automation/web/invariants.js'
+import { readPlan } from '../../src/modules/automation/web/plan.js'
 import {
   CASE,
   type PlanParts,
@@ -302,6 +304,50 @@ const refusal = (
     await tela.salvar('${value}')
     await expect(tela.aviso).toBeVisible()${extra}
   })`
+
+test('a long pair of equal tests is refused, a medium one is noted and a short one is accepted', () => {
+  const file = 'tests/itens/perfis.spec.ts'
+  const found = (steps: number) => {
+    const body = "    await tela.salvar('x')\n".repeat(steps)
+    const tests = ['IT-01', 'IT-02'].map(
+      (id) => `  test('Perfil ${id} salva [${id}]', async ({ tela }) => {\n${body}  })`,
+    )
+    return checkStructure([{ file, text: specText(tests.join('\n')) }], new Set()).map(
+      ({ codigo, nivel }) => [codigo, nivel],
+    )
+  }
+  assert.deepEqual(found(12), [['testes-iguais', 'bloqueio']])
+  assert.deepEqual(found(6), [['testes-iguais', 'alerta']])
+  assert.deepEqual(found(5), [])
+})
+
+test('a quotation cut in the middle is noted with the whole sentence', (context) => {
+  const { suite } = webSuite(context)
+  const document = `# Regras
+
+O cliente e os produtos informados devem existir
+e estar ativos. O limite é 1.000. O total usa duas casas.
+
+- Motivo com no mínimo 10 letras, sem espaços
+
+| Papel | Pode excluir o item |
+`
+  put(suite, 'docs/fontes/regra.md', document)
+  const cut = (trecho: string) => {
+    const sources = [{ id: 'F1', tipo: 'documento', arquivo: 'docs/fontes/regra.md' }]
+    put(suite, 'plano.json', planText({ sources, rules: [{ ...RULE, trecho }] }))
+    return checkSources(suite, readPlan(suite)).map(({ codigo, nivel, mensagem }) => {
+      assert.match(mensagem, /O cliente e os produtos informados/)
+      return [codigo, nivel]
+    })
+  }
+  assert.deepEqual(cut('existir e estar ativos.'), [['trecho-cortado', 'alerta']])
+  assert.deepEqual(cut('O cliente e os produtos informados devem existir e estar ativos'), [])
+  assert.deepEqual(cut('O limite é 1.000.'), [])
+  assert.deepEqual(cut('O total usa duas casas.'), [])
+  assert.deepEqual(cut('no mínimo 10 letras'), [])
+  assert.deepEqual(cut('Pode excluir o item'), [])
+})
 
 test('three tests that differ only in data must become a table', () => {
   const file = 'tests/itens/recusas.spec.ts'

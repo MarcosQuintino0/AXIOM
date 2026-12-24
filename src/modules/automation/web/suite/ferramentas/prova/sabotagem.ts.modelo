@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import type { BrowserContext, Request, Route, TestInfo } from '@playwright/test'
 
+import { prepararFalhas } from './falha.ts'
 import { type Campo, ehEscrita, lerEnviado, lerJson, normalizarCaminho } from './rede.ts'
 import { adaptarResposta, mudarCorpo, mudarJson, mudarLista } from './sabotagem-alteracao.ts'
 import { gravar } from './sabotagem-gravacao.ts'
@@ -26,6 +27,7 @@ export interface Sabotagem {
     | 'lista-vazia'
     | 'item-a-mais'
     | 'valor'
+    | 'falha-nao-acontece'
   alvos: { origem: string; metodo: string; caminho: string }[]
   campo?: string
   opcoes?: string[]
@@ -173,13 +175,20 @@ async function provaDeRede(
   info: TestInfo,
 ): Promise<void> {
   const { QA_PROVA_GRAVAR, QA_PROVA_PLANO, QA_PROVA_REGISTRO } = process.env
+  const simuladas = prepararFalhas(false)
   if (QA_PROVA_GRAVAR) {
     const encerrar = await gravar(context)
     await usar()
-    salvar(QA_PROVA_GRAVAR, info, await encerrar())
+    salvar(QA_PROVA_GRAVAR, info, { ...(await encerrar()), simuladas })
   } else if (QA_PROVA_PLANO && QA_PROVA_REGISTRO) {
     const planos = JSON.parse(readFileSync(QA_PROVA_PLANO, 'utf8')) as Record<string, Sabotagem>
     const plano = planos[casoDe(info)]
+    if (plano?.tipo === 'falha-nao-acontece') {
+      const evitadas = prepararFalhas(true)
+      await usar()
+      salvar(QA_PROVA_REGISTRO, info, { aplicada: evitadas.length > 0, recusada: false })
+      return
+    }
     const registro = plano ? await sabotar(context, plano) : { aplicada: false, recusada: false }
     await usar()
     salvar(QA_PROVA_REGISTRO, info, registro)

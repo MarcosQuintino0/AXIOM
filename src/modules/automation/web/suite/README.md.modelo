@@ -28,7 +28,7 @@ Como o sistema funciona, o que limpar e o que não tocar: [docs/sistema.md](docs
 | `ferramentas/` | Mapa da tela e mecanismo da prova, iguais em toda suíte | Código desta suíte |
 | `docs/` | Fontes, perfil do sistema e [garantias gerais](docs/garantias.md) | |
 
-Um passo usado em dois testes vira ação da tela, massa ou fixture. Resposta simulada usada em dois testes vira função em `src/suporte/respostas.ts`.
+Um passo usado em dois testes vira ação da tela, massa ou fixture. Falha do servidor é simulada com `falharChamada`, de `src/suporte/respostas.ts`.
 
 ## Regras da suíte
 

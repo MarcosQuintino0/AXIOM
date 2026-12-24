@@ -1,8 +1,11 @@
 import ts from 'typescript'
 
-import { blocker, type Issue } from './model.js'
+import { alert, blocker, type Issue } from './model.js'
 
 const SAME_SHAPE = 3
+/** Two copies already cost when they are long. In shorter pairs a table may hide the scenario. */
+const LONG_PAIR = 12
+const NOTED_PAIR = 6
 
 export interface Spec {
   file: string
@@ -46,6 +49,11 @@ function shape(node: ts.Node): string {
   return `${node.kind}${name}(${children.join()})`
 }
 
+const statements = (node: ts.Node) =>
+  ts.isFunctionLike(node) && 'body' in node && node.body && ts.isBlock(node.body)
+    ? node.body.statements.length
+    : 0
+
 function groups<T>(items: T[], key: (item: T) => string) {
   const found = new Map<string, T[]>()
   for (const item of items) found.set(key(item), [...(found.get(key(item)) ?? []), item])
@@ -55,15 +63,18 @@ function groups<T>(items: T[], key: (item: T) => string) {
 function copiedTests(file: string, tests: WrittenTest[], invariant: Set<string>): Issue[] {
   // An invariant case cannot live in a table, so repeating it is not a mistake.
   const comparable = tests.filter(({ id }) => !invariant.has(id))
-  return groups(comparable, ({ body }) => shape(body))
-    .filter((same) => same.length >= SAME_SHAPE)
-    .map((same) =>
-      blocker(
-        'testes-iguais',
-        `${file}:${same[0]?.line ?? 1}`,
-        `Só o dado muda entre ${same.map(({ id }) => id).join(', ')}. Use uma tabela de valores.`,
-      ),
+  return groups(comparable, ({ body }) => shape(body)).flatMap((same) => {
+    const [first] = same
+    if (!first || same.length < 2) return []
+    const steps = statements(first.body)
+    if (same.length < SAME_SHAPE && steps < NOTED_PAIR) return []
+    const report = same.length >= SAME_SHAPE || steps >= LONG_PAIR ? blocker : alert
+    return report(
+      'testes-iguais',
+      `${file}:${first.line}`,
+      `Só o dado muda entre ${same.map(({ id }) => id).join(', ')}. Use uma tabela de valores.`,
     )
+  })
 }
 
 const LOCATOR = /^page\.(?:getBy[A-Z]\w*|locator)$/

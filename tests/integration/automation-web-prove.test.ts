@@ -97,6 +97,35 @@ describe('web suite proof', { concurrency: 2 }, () => {
     assert.deepEqual(reasons(result), ['teste-sem-mecanismo'])
   })
 
+  it('a test of a failure must notice when the failure does not happen', async (context) => {
+    const failure = (title: string, last: string) =>
+      testOf(
+        title,
+        `    await falharChamada(page, 'GET', '/api/items')`,
+        `    await page.goto('/')`,
+        last,
+      )
+    const notices = failure(
+      'Falha ao carregar não mostra itens [IT-01]',
+      `    await expect(aviso(page)).toHaveText('Falha ao carregar')`,
+    )
+    const blind = failure(
+      'Falha ao carregar mantém o título [IT-02]',
+      `    await expect(titulo(page)).toBeVisible()`,
+    )
+    const title = `  const titulo = (page) => page.getByRole('heading', { name: 'Itens' })`
+    const spec =
+      `import { falharChamada } from '../../src/suporte/respostas.ts'\n` +
+      specText(`${helpers}\n${title}\n${notices}\n${blind}`)
+    const cases = { cases: [CASE, { ...CASE, id: 'IT-02' }] }
+    const { result } = await prove(context, '', cases, spec, { rounds: 1 })
+    assert.deepEqual(
+      result.motivos.map((item) => typeof item !== 'string' && item.casos),
+      [['IT-02']],
+    )
+    assert.match(result.matriz.join('\n'), /IT-02: 0\/\d.*sobreviveu: falha-nao-acontece/)
+  })
+
   it('a declared defect that stays red is delivered with the defect', async (context) => {
     const second = strong.replace('[IT-01]', '[IT-02]').replace('mostra o', 'lista o')
     const { result } = await prove(context, `${wrong}\n${second}`, {

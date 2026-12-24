@@ -32,9 +32,9 @@ O esperado só pode vir de documento do produto, chamado, pedido ou resposta do 
 3. **Escrever as regras, antes de abrir a tela ou o código.** Em `plano.json`, registre fontes, regras com o `trecho` copiado da fonte e perguntas. O [formato](references/plano.md) traz tudo o que o arquivo aceita e o que a prova cobra. Copie o pedido para `docs/fontes/` sem mudar as palavras. Rode `qa automation web check PASTA` já aqui.
 4. **Olhar a tela.** Preencha `src/suporte/acesso.ts` e rode `node ferramentas/mapa.ts pedidos/novo --perfil NOME` (rota sem a barra inicial). Use `--passos` para ver diálogos e erros. Abra o código-fonte só para dúvida pontual de localização, preparo ou limpeza. Anote em `docs/sistema.md` o que a próxima pessoa vai precisar. Cada diferença entre regra e tela segue a tabela acima.
 5. **Escolher os casos.** Cubra cada valor que a regra cita, com um teste curto por comportamento. Veja [escolher e escrever](references/escrever.md). O que a tela não decide sozinha fica na camada de API: registre em `semTeste` com o motivo.
-6. **Escrever.** Um comportamento por teste, dados próprios, conferência do resultado que importa para o usuário e do que ficou gravado. Ao terminar, rode o script `formatar` da suíte.
-7. **Provar.** `qa automation web prove PASTA`. Ele roda três vezes, embaralha a ordem e simula defeitos na rede para ver se os testes acusam. Na repetição, ele começa pelos casos que falharam ou mudaram e para ali se algum continuar errado. Durante a escrita use `--casos ID`, que devolve `parcial`. Teste vermelho: siga [quando um teste falha](references/quando-falha.md). Nunca mude o esperado para ficar verde.
-8. **Revisar.** Uma vez por entrega, chame um subagente só de leitura com o texto de [revisor](references/revisor.md). Corrija o que ele provar e rode a prova completa de novo se algo mudou.
+6. **Escrever.** Um comportamento por teste, dados próprios, conferência do resultado que importa para o usuário e do que ficou gravado. Rode o script `formatar` da suíte, `qa automation web check PASTA` e uma rodada curta: `qa automation web prove PASTA --casos ID,ID --rodadas 1`. Teste vermelho: siga [quando um teste falha](references/quando-falha.md). Nunca mude o esperado para ficar verde.
+7. **Revisar, antes da prova completa.** Releia cada spec uma vez: título, `expect` e passos repetidos. Depois, uma vez por entrega, chame um subagente só de leitura com o texto de [revisor](references/revisor.md). Quem corrige é você: confira cada achado na fonte ou no código e descarte o que não se sustenta. Achado de código nunca muda o esperado.
+8. **Provar.** `qa automation web prove PASTA`. Ele roda três vezes, embaralha a ordem e simula defeitos na rede para ver se os testes acusam. Na repetição, ele começa pelos casos que falharam ou mudaram e para ali se algum continuar errado. Depois da última prova, não mude mais nada na suíte: qualquer mudança pede outra prova completa.
 9. **Entregar.** Resposta curta: veredito da prova, casos por regra, defeitos com esperado e observado, perguntas abertas e o que ficou sem teste. Só diga pronto com `pronto` ou `pronto-com-defeitos` e `entrega: true`.
 
 Sem ninguém para responder, entregue o que tem regra, deixe as perguntas registradas e não preencha a lacuna por conta própria.
@@ -43,7 +43,7 @@ Sem ninguém para responder, entregue o que tem regra, deixe as perguntas regist
 
 - As referências desta skill bastam: não abra o código do kit nem a pasta `ferramentas/` da suíte.
 - O mapa substitui abrir HTML, capturas e componentes inteiros. O detalhe da prova fica em arquivo: leia só o trecho do caso que falhou.
-- Não releia o que acabou de escrever, não crie relatórios extras e não narre cada passo.
+- Não crie relatórios extras e não narre cada passo.
 - Economia nunca justifica pular a prova, a revisão ou uma conferência de gravação.
 
 ## Banco de dados

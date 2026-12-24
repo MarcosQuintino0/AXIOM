@@ -26,11 +26,13 @@ const call = (over: Partial<Call>): Call => ({
   ...over,
 })
 
-const recording = (chamadas: Call[]): Recording => ({
+const recording = (chamadas: Call[], over: Partial<Recording> = {}): Recording => ({
   chamadas,
   digitados: [{ valor: '10,50', opcoes: [] }],
   autorizados: ['app.example.com'],
   tela: 'Ana 42',
+  simuladas: [],
+  ...over,
 })
 
 const names = (chamadas: Call[]) =>
@@ -44,6 +46,16 @@ test('sabotages follow the writes and mark what the test filled as essential', (
     ['campo:name', false],
   ])
   assert.deepEqual(names([call({ status: 422 })]), [['erro-vira-sucesso', false]])
+})
+
+test('a test that simulates a failure is first attacked by a failure that does not happen', () => {
+  const simuladas = [{ metodo: 'GET', rota: '/api/items' }]
+  const read = call({ metodo: 'GET', escrita: false, status: 500 })
+  const [first] = deriveSabotages(recording([read], { simuladas }), new Map())
+  assert.equal(first?.name, 'falha-nao-acontece')
+  assert.equal(first.endpoint, 'GET /api/items')
+  assert.equal(first.essential, true)
+  assert.deepEqual(deriveSabotages(recording([read]), new Map()), [])
 })
 
 test('hidden identifiers are left alone: they would write into the record of someone else', () => {

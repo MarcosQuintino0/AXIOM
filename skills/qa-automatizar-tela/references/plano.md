@@ -18,7 +18,7 @@ Tudo de que você precisa para preencher `plano.json` está aqui. Não leia o c�
 
 - `fontes.tipo`: `documento`, `chamado`, `pedido` ou `resposta`. O arquivo é um texto fora do produto. Prefira uma cópia em `docs/fontes/`.
 - `casos.tipo`: `positivo`, `negativo`, `limite`, `permissao`, `erro`, `estado` ou `consistencia`. `risco`: `critico` ou `comum`.
-- `trecho`: cópia literal, de uma frase que decide o esperado. `perguntas.regra` é opcional. Não há outros campos.
+- `trecho`: cópia literal da frase inteira que decide o esperado. Pedaço de frase esconde quando ela diz outra coisa. Uma frase pode servir a duas regras. `perguntas.regra` é opcional. Não há outros campos.
 - `perguntas.casosQueMudam`: imagine cada resposta possível e liste os casos que ficariam vermelhos com alguma delas. A entrega exige lista vazia: use dados que a dúvida não alcança ou apague o caso. Exemplo: se não se sabe se a lista mostra inativos, o teste de ordem usa só ativos.
 - Cada regra precisa de caso, de motivo em `semTeste` ou de pergunta. Cada caso tem um teste com o ID no fim do título, em `tests/ASSUNTO/nome.spec.ts`.
 - O teste usa o `test` exportado por `src/suporte/teste.ts`. Ponha ali as fixtures da suíte. Título e ID escritos por extenso, no teste ou em cada linha de uma [tabela de valores](escrever.md#tabela-de-valores).
@@ -48,6 +48,7 @@ Ela grava as chamadas de cada teste e repete o teste com um erro por vez. Todo t
 | `sucesso-vira-erro` | O servidor falha ao gravar |
 | `lista-vazia`, `item-a-mais` | A lista vem sem itens ou com um repetido |
 | `valor:CAMINHO` | Um valor exibido vem trocado |
+| `falha-nao-acontece` | A falha pedida com `falharChamada` não ocorre |
 
 `sem efeito` no resumo quer dizer que o servidor recusou o valor trocado ou que o próprio teste responde àquela chamada. Se nada alcança um caso `critico`, a prova pede a sabotagem `nenhuma` em `sabotagemAceita`, com o motivo.
 

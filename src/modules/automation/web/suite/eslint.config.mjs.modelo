@@ -17,6 +17,11 @@ const testeCurto = {
   },
 }
 
+const semConversaoForcada = {
+  selector: 'TSAsExpression > :matches(TSNeverKeyword, TSAsExpression)',
+  message: 'Conversão forçada esconde erro de tipo. Declare o tipo certo ou monte o objeto inteiro.',
+}
+
 const erro = (regras) => Object.fromEntries(regras.map((regra) => [`playwright/${regra}`, 'error']))
 
 export default [
@@ -31,10 +36,15 @@ export default [
     rules: { '@typescript-eslint/no-floating-promises': 'error' },
   },
   {
+    files: ['src/massa/**/*.ts'],
+    rules: { 'no-restricted-syntax': ['error', semConversaoForcada] },
+  },
+  {
     files: ['src/telas/**/*.ts'],
     rules: {
       'no-restricted-syntax': [
         'error',
+        semConversaoForcada,
         {
           selector: 'MemberExpression[property.name=/^(boundingBox|mouse)$/]',
           message: 'Clique por coordenada quebra com o layout. Use o localizador ou afirme que está desabilitado.',
@@ -67,6 +77,12 @@ export default [
       'max-lines': ['error', { max: 200, skipBlankLines: true, skipComments: true }],
       'no-restricted-syntax': [
         'error',
+        semConversaoForcada,
+        {
+          selector:
+            'CallExpression[callee.property.name="toThrow"][arguments.length=0][callee.object.property.name!="not"]',
+          message: 'Um erro 500 passaria por recusa. Use toThrow(/respondeu 4\\d\\d/) ou o código que a fonte diz.',
+        },
         {
           selector:
             'CallExpression[callee.object.name="page"][callee.property.name=/^(getBy|locator$|goto$|route$|on$|waitFor)/]',

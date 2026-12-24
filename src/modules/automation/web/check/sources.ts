@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
 
 import type { Plan, PlanSource } from '../plan.js'
-import { blocker, type Issue } from './model.js'
+import { alert, blocker, type Issue } from './model.js'
 
 const TEXT_SOURCES = new Set(['.md', '.markdown', '.txt', '.rst', '.adoc', '.eml', '.csv'])
 const MANIFESTS =
@@ -69,6 +69,27 @@ function quoteIssue(rule: Plan['regras'][number], text: string) {
   )
 }
 
+/** Running sentences of a document. Lists, titles and tables have no sentence to complete. */
+function sentences(text: string) {
+  return text
+    .split(/\r?\n\s*\r?\n/)
+    .filter((block) => !/^\s*(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|\||```)/m.test(block))
+    .flatMap((block) => normalizeQuote(block).split(/(?<=[\p{L}\d][.!?])\s+(?=\p{Lu})/u))
+}
+
+/** A quotation cut in the middle may hide that the sentence says something else. */
+function cutIssue(rule: Plan['regras'][number], text: string) {
+  const bare = (value: string) => normalizeQuote(value).replace(/[.;,:]+$/, '')
+  const quote = bare(rule.trecho)
+  const whole = sentences(text).find((sentence) => sentence.includes(quote))
+  if (!whole || bare(whole) === quote) return undefined
+  return alert(
+    'trecho-cortado',
+    rule.id,
+    `Copie a frase inteira e confira se ela ainda decide os casos desta regra: "${whole}"`,
+  )
+}
+
 /** Every rule must quote, word for word, a document that is neither code nor the screen. */
 export function checkSources(suite: string, plan: Plan): Issue[] {
   const issues: Issue[] = []
@@ -85,7 +106,7 @@ export function checkSources(suite: string, plan: Plan): Issue[] {
         blocker('fonte-inexistente', rule.id, `Declare a fonte ${rule.fonte} em "fontes".`),
       )
     const text = texts.get(rule.fonte)
-    const issue = text === undefined ? undefined : quoteIssue(rule, text)
+    const issue = text === undefined ? undefined : (quoteIssue(rule, text) ?? cutIssue(rule, text))
     if (issue) issues.push(issue)
   }
   return issues

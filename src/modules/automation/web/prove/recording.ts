@@ -26,6 +26,8 @@ export interface Recording {
   /** Hosts that the suite is allowed to test, besides local ones. */
   autorizados: string[]
   tela: string
+  /** Server failures that the test itself simulated. */
+  simuladas: { metodo: string; rota: string }[]
 }
 
 function isRecording(value: unknown): value is Recording {
@@ -34,6 +36,7 @@ function isRecording(value: unknown): value is Recording {
     typeof value.tela === 'string' &&
     Array.isArray(value.digitados) &&
     Array.isArray(value.autorizados) &&
+    Array.isArray(value.simuladas) &&
     Array.isArray(value.chamadas) &&
     value.chamadas.every(
       (call) => isRecord(call) && isRecord(call.enviado) && isRecord(call.enviado.campos),

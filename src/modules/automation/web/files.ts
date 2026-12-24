@@ -32,6 +32,7 @@ export function templateFiles(folder = ''): { path: string; text: () => string }
 /** Template files that implement the proof inside a suite. A changed copy would void the proof. */
 export const MECHANISM = [
   'ferramentas/prova/chamadas.ts',
+  'ferramentas/prova/falha.ts',
   'ferramentas/prova/rede.ts',
   'ferramentas/prova/sabotagem.ts',
   'ferramentas/prova/sabotagem-alteracao.ts',

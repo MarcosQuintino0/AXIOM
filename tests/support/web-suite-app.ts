@@ -22,7 +22,9 @@ const PAGE = `<!doctype html><html lang="pt-BR"><head><title>Itens</title></head
 const form = document.getElementById('form')
 const status = document.getElementById('status')
 async function load() {
-  const items = await (await fetch('/api/items')).json()
+  const answer = await fetch('/api/items')
+  if (!answer.ok) return (status.textContent = 'Falha ao carregar')
+  const items = await answer.json()
   document.querySelector('tbody').replaceChildren(...items.map((item) => {
     const row = document.createElement('tr')
     for (const value of [item.name, item.quantity, item.category]) {

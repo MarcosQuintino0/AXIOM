@@ -63,7 +63,8 @@ async function gate(suite: string, selected: boolean) {
   if (!selected) return nothing
   const review = checkSuite(suite)
   const alerts = review.achados
-    .filter(({ nivel }) => nivel === 'alerta')
+    // The proof that is running now replaces the old one.
+    .filter(({ nivel, codigo }) => nivel === 'alerta' && codigo !== 'prova-velha')
     .map(({ codigo, onde }) => `${codigo} ${onde}`)
   const reasons = review.achados
     .filter(({ nivel }) => nivel === 'bloqueio')
@@ -213,7 +214,9 @@ async function measureInOrder(run: Run) {
     const reasons = pilotReasons(trial.reasons)
     if (reasons.length) return { ...trial, reasons, ids: pilot, pilot: true }
   }
-  return { ...(await measureCleanly(run)), ids: run.ids, pilot: false }
+  const measured = await measureCleanly(run)
+  const reasons = run.options.only ? pilotReasons(measured.reasons) : measured.reasons
+  return { ...measured, reasons, ids: run.ids, pilot: false }
 }
 
 const PILOT_ONLY = 'prova-interrompida: rodaram só os casos que mudaram ou falharam'
