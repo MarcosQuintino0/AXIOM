@@ -20,6 +20,8 @@ export interface RoundInput extends TabInput {
   warmup?: number
   /** After the measured visits, visit once more with the CPU profiler, only to explain causes. */
   profileCpu?: boolean
+  /** Collect only the numbers, without what explains causes. */
+  onlyMetrics?: boolean
 }
 
 /** A visit that passed every check, with what the causes are read from. */
@@ -80,7 +82,9 @@ async function measureVisit(
 ): Promise<MeasuredVisit> {
   const expected = new URL(input.path, input.environment.origem)
   if (kind === 'primeira') await clearCache(tab)
-  const run = await audit(tab, expected.href, input.profile, input.timeoutMs)
+  const run = await audit(tab, expected.href, input.profile, input.timeoutMs, {
+    onlyMetrics: input.onlyMetrics,
+  })
   await assertSound(tab)
   const requests = readNetwork(run.log)
   const medidas = visitMetrics(run.report, requests)
@@ -113,7 +117,7 @@ const hasLongTask = (visits: readonly MeasuredVisit[]) =>
 async function profiledVisit(tab: Tab, input: RoundInput): Promise<TraceEvent[]> {
   await clearCache(tab)
   const url = new URL(input.path, input.environment.origem).href
-  const run = await audit(tab, url, input.profile, input.timeoutMs, true)
+  const run = await audit(tab, url, input.profile, input.timeoutMs, { cpuProfile: true })
   await assertSound(tab)
   return run.trace
 }

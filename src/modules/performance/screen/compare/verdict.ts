@@ -183,6 +183,22 @@ function measurementRefusal(input: VerdictInput): Verdict | undefined {
   return undefined
 }
 
+/** One pair against the change, or without the number, already rules out "comprovado". */
+export function cannotProve(pares: readonly ParDeTela[], deciding: Deciding): boolean {
+  if (!pares.length) return false
+  const values = pairValues(pares, deciding)
+  return !values || values.some((item) => item.after >= item.before)
+}
+
+/** A run stopped early has too few pairs to say the change is worse, only that it is not proven. */
+function stoppedEarly(input: VerdictInput): Verdict | undefined {
+  if (input.pares.length >= MIN_PAIRS || !cannotProve(input.pares, input)) return undefined
+  return verdict(
+    'inconclusivo',
+    `parou no par ${input.pares.length}: a versão alterada não foi melhor nele, então não há como comprovar`,
+  )
+}
+
 /** The gain must hold both between the medians shown and in the median of the pairs. */
 function lowestGain(pares: readonly ParDeTela[], deciding: Deciding) {
   const values = pairValues(pares, deciding)!
@@ -233,6 +249,8 @@ function judgeSpeed(input: VerdictInput): Verdict {
 export function judgeScreen(input: VerdictInput): Verdict {
   const refused = behaviourRefusal(input.comportamento) ?? measurementRefusal(input)
   if (refused) return refused
+  const early = stoppedEarly(input)
+  if (early) return early
   const worse = regressions(input)
   if (worse.length) return verdict('descartado', ...worse.slice(0, 4))
   return judgeSpeed(input)

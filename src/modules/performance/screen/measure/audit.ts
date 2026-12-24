@@ -20,31 +20,77 @@ export interface Run {
 /** Screenshots of the screen would end up in the saved report; bf-cache calls the API twice. */
 const SKIPPED = ['bf-cache', 'final-screenshot', 'screenshot-thumbnails']
 
+/** What a comparison reads; computing the rest costs seconds in every visit. */
+const METRIC_AUDITS = [
+  'first-contentful-paint',
+  'largest-contentful-paint',
+  'total-blocking-time',
+  'cumulative-layout-shift',
+  'user-timings',
+  'main-thread-tasks',
+]
+
+export interface AuditExtras {
+  /** Sample the processor, to explain causes. */
+  cpuProfile?: boolean | undefined
+  /** Skip everything that only explains causes. */
+  onlyMetrics?: boolean | undefined
+}
+
+/**
+ * With real throttling Lighthouse waits 5,25 s of silence in every visit and no flag lowers it.
+ * A comparison waits 3 s, the same for both versions: what arrives after a longer silence is left
+ * out of its numbers. The full measurement keeps the original window.
+ */
+const COMPARISON_QUIET_MS = 3000
+const QUIET_SETTINGS = [
+  'pauseAfterFcpMs',
+  'pauseAfterLoadMs',
+  'networkQuietThresholdMs',
+  'cpuQuietThresholdMs',
+] as const
+
+/** Run with the shorter window, restoring the shared setting whatever happens. */
+async function withShortWindows<T>(short: boolean, task: () => Promise<T>): Promise<T> {
+  if (!short) return task()
+  const { nonSimulatedSettingsOverrides: windows } =
+    await import('lighthouse/core/config/constants.js')
+  const before = { ...windows }
+  for (const name of QUIET_SETTINGS) windows[name] = COMPARISON_QUIET_MS
+  try {
+    return await task()
+  } finally {
+    Object.assign(windows, before)
+  }
+}
+
 /** Visit the address once with Lighthouse, keeping the login and whatever the cache holds. */
 export async function audit(
   tab: Tab,
   url: string,
   profile: PerfilDeTela,
   timeoutMs: number,
-  cpuProfile = false,
+  { cpuProfile = false, onlyMetrics = false }: AuditExtras = {},
 ): Promise<Run> {
   const { default: lighthouse } = await import('lighthouse')
-  const result = await lighthouse(
-    url,
-    {
-      onlyCategories: ['performance'],
-      disableStorageReset: true,
-      disableFullPageScreenshot: true,
-      skipAudits: SKIPPED,
-      maxWaitForLoad: timeoutMs,
-      output: 'json',
-      ...(cpuProfile ? { additionalTraceCategories: 'disabled-by-default-v8.cpu_profiler' } : {}),
-      logLevel: 'error',
-      ...lighthouseProfile(profile),
-    },
-    undefined,
-    tab.lighthousePage,
-  )
+  const run = () =>
+    lighthouse(
+      url,
+      {
+        ...(onlyMetrics ? { onlyAudits: METRIC_AUDITS } : { onlyCategories: ['performance'] }),
+        disableStorageReset: true,
+        disableFullPageScreenshot: true,
+        skipAudits: SKIPPED,
+        maxWaitForLoad: timeoutMs,
+        output: 'json',
+        ...(cpuProfile ? { additionalTraceCategories: 'disabled-by-default-v8.cpu_profiler' } : {}),
+        logLevel: 'error',
+        ...lighthouseProfile(profile),
+      },
+      undefined,
+      tab.lighthousePage,
+    )
+  const result = await withShortWindows(onlyMetrics, run)
   if (!result) throw new Error('O Lighthouse não devolveu resultado para ' + url)
   // type rationale: only the fields declared by these interfaces are read from the artifacts.
   const artifacts = result.artifacts as unknown as {

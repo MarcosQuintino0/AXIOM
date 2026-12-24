@@ -21,7 +21,7 @@ import {
   STABILITY_ROUNDS,
 } from './prepare.js'
 import { openState, recordRound, saveState, type State } from './session.js'
-import { judgeScreen, stabilityOf, summarizeScreenPairs } from './verdict.js'
+import { cannotProve, judgeScreen, stabilityOf, summarizeScreenPairs } from './verdict.js'
 
 export { type CompareRequest, DEFAULT_PAIRS, DEFAULT_VISITS } from './prepare.js'
 
@@ -80,7 +80,7 @@ const frontendRun = ({ prepared }: Run, versao: string): FrontendRun => ({
   logFile: join(prepared.folder, `frontend-${versao}.log`),
 })
 
-function roundInput({ loaded, prepared }: Run): RoundInput {
+function roundInput({ loaded, prepared, state }: Run): RoundInput {
   const api = loaded.mission.api?.endereco
   return {
     environment: prepared.environment,
@@ -92,6 +92,7 @@ function roundInput({ loaded, prepared }: Run): RoundInput {
     profile: prepared.script.perfil,
     visits: prepared.visits,
     warmup: WARMUP,
+    onlyMetrics: state.enxuto ?? false,
   }
 }
 
@@ -246,16 +247,15 @@ async function measureAll(run: Run, mudanca: ComparacaoDeTela['mudanca']): Promi
   await compareBehaviourOnce(run)
   if (run.state.comportamento!.reprovam.length) return false
   if (!(await measureStability(run))) return false
-  for (let index = run.state.pares.length; index < run.prepared.pares; index++) {
+  const { medida, visita } = run.prepared
+  const lost = () => cannotProve(run.state.pares, { medida, visita })
+  for (let index = run.state.pares.length; index < run.prepared.pares && !lost(); index++) {
     run.state.pares.push(await measurePair(run, index))
     saveState(run.prepared, run.state)
     save(resultFile(run), incomplete(assemble(run, mudanca), run.prepared.pares))
   }
   return true
 }
-
-const finished = ({ prepared, state }: Run) =>
-  state.pares.length >= prepared.pares || Boolean(state.comportamento?.reprovam.length)
 
 export interface CompareResult {
   comparison: ComparacaoDeTela
@@ -276,9 +276,12 @@ export async function compareScreens(
   const mudanca = saveDiff(loaded, prepared.id, prepared.change, 'comparacoes-de-tela')
   writeFileSync(join(prepared.folder, 'roteiro.json'), JSON.stringify(prepared.script, null, 2))
   saveState(prepared, state)
-  if (!finished(run)) {
+  if (!state.completo) {
+    // Every step skips what is already saved, so this also finishes an interrupted run.
     await deps.backend(loaded, prepared, () => measureAll(run, mudanca))
     await confirmBackends(run)
+    state.completo = true
+    saveState(prepared, state)
   }
   const comparison = assemble(run, mudanca)
   save(resultFile(run), comparison)

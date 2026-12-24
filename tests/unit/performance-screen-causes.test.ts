@@ -5,7 +5,7 @@ import type { ChamadaDaTela } from '../../src/contracts/screen-measure.js'
 import { findLeads } from '../../src/modules/performance/screen/measure/causes.js'
 import { hotFunctions } from '../../src/modules/performance/screen/measure/hot.js'
 import type { CauseInput } from '../../src/modules/performance/screen/measure/lead.js'
-import type { Report } from '../../src/modules/performance/screen/measure/metrics.js'
+import { type Report, visitMetrics } from '../../src/modules/performance/screen/measure/metrics.js'
 
 const report = (audits: Report['audits']): Report => ({
   finalDisplayedUrl: 'http://127.0.0.1:1/tela',
@@ -48,7 +48,7 @@ test('a chain of queued calls is one line with the most parallel work could save
     ],
   })
   assert.deepEqual(found, [
-    'Fila de 3 chamadas: GET /a -> GET /b -> GET /c. Em paralelo economizaria no máximo 280 ms; confirme se uma usa o resultado da outra.',
+    'Fila de 3 chamadas: GET /a (300 ms) -> GET /b (190 ms) -> GET /c (90 ms). Em paralelo economizaria no máximo 280 ms; confirme se uma usa o resultado da outra.',
   ])
 })
 
@@ -140,9 +140,29 @@ const sampled = (url: string) => [
   },
 ]
 
+test('a frame outside the source map is skipped instead of breaking the report', () => {
+  const trace = sampled('http://h/a.js')
+  const nodes = trace[0]!.args.data.cpuProfile.nodes
+  Object.assign(nodes[0]!.callFrame, { lineNumber: 40 })
+  const bare = { ...map, map: { ...map.map, mappings: '' } }
+  assert.deepEqual(hotFunctions(trace, [bare]), [])
+})
+
 test('processor samples, native work included, are charged to the product function', () => {
   assert.deepEqual(hotFunctions(sampled('http://h/a.js'), [map]), [
     { name: 'saldo', file: 'src/dominio/conta.ts', ms: 300 },
   ])
   assert.deepEqual(hotFunctions(sampled('http://h/other.js'), [map]), [])
+})
+
+test('without the Lighthouse value, blocked time is added up from the tasks after the paint', () => {
+  const audits = {
+    'first-contentful-paint': { numericValue: 100 },
+    'main-thread-tasks': table([
+      { startTime: 0, duration: 90 },
+      { startTime: 80, duration: 100 },
+      { startTime: 500, duration: 250 },
+    ]),
+  }
+  assert.equal(visitMetrics(report(audits), []).tela_travada_ms, 230)
 })

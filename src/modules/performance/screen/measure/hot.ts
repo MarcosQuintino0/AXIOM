@@ -55,7 +55,9 @@ function originOf(
   const found = maps.get(frame.url ?? '')
   if (!found) return null
   const entry = found.map.findEntry(frame.lineNumber ?? 0, frame.columnNumber ?? 0)
-  if (!('originalSource' in entry) || libraryOf(entry.originalSource) !== null) return null
+  // A frame the map does not cover comes back with no source at all.
+  if (!('originalSource' in entry) || !entry.originalSource) return null
+  if (libraryOf(entry.originalSource) !== null) return null
   const source = entry.originalSource
   const index = found.artifact.map?.sources?.findIndex((item) => item === source) ?? -1
   const content = found.artifact.map?.sourcesContent?.[index] ?? ''

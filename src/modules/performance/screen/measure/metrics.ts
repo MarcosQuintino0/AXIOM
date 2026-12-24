@@ -51,13 +51,25 @@ export function mainTasks(report: Report): Interval[] {
   )
 }
 
+/** Time each long task blocked beyond 50 ms, after the first paint; null without that paint. */
+export function blockingTime(report: Report, firstPaint: number | null): number | null {
+  if (firstPaint === null) return null
+  const blocked = mainTasks(report).reduce(
+    (sum, [start, end]) => sum + Math.max(0, end - Math.max(start, firstPaint) - 50),
+    0,
+  )
+  return Math.round(blocked)
+}
+
 /** Numbers of one visit; an absent one is null. */
 export function visitMetrics(report: Report, requests: readonly NetRequest[]): MedidasDeVisita {
+  const paint = value(report, 'first-contentful-paint', 0)
   return {
     conteudo_principal_ms: value(report, 'largest-contentful-paint', 0),
     dados_prontos_ms: readyTime(report),
-    primeira_pintura_ms: value(report, 'first-contentful-paint', 0),
-    tela_travada_ms: value(report, 'total-blocking-time', 0),
+    primeira_pintura_ms: paint,
+    // Lighthouse needs 5 s of silence for this one; a comparison waits less and adds it up here.
+    tela_travada_ms: value(report, 'total-blocking-time', 0) ?? blockingTime(report, paint),
     tela_pulando: value(report, 'cumulative-layout-shift', 3),
     bytes: bytesByType(requests),
     requisicoes: requests.length,

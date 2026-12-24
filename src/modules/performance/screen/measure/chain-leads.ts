@@ -32,11 +32,23 @@ function chains(calls: readonly ChamadaDaTela[]): ChamadaDaTela[][] {
     })
 }
 
-/** Names of the chain, repeated neighbours counted once, the middle of a long one summarized. */
+const SHOWN = 6
+
+/** Every call with its time; a long chain keeps the ends and the slowest ones. */
 function names(chain: readonly ChamadaDaTela[]): string {
-  const all = chain.map(readable)
-  const shown = all.length > 4 ? [...all.slice(0, 2), `mais ${all.length - 3}`, all.at(-1)!] : all
-  return shown.join(' -> ')
+  const paths = chain.map((call) => call.caminho)
+  const slowest = [...chain].sort((a, b) => duration(b) - duration(a)).slice(0, SHOWN - 2)
+  const kept = chain.filter(
+    (call, index) =>
+      chain.length <= SHOWN || index === 0 || index === chain.length - 1 || slowest.includes(call),
+  )
+  const text = (call: ChamadaDaTela) => {
+    // The query only when the path alone would not tell two calls apart.
+    const repeats = paths.indexOf(call.caminho) !== paths.lastIndexOf(call.caminho)
+    return `${readable(call)}${repeats ? call.consulta : ''} (${duration(call)} ms)`
+  }
+  const more = chain.length - kept.length
+  return kept.map(text).join(' -> ') + (more ? ` (e mais ${more})` : '')
 }
 
 /** One line per chain, with the most that running it in parallel could save. */

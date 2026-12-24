@@ -37,16 +37,21 @@ export const shiftScript = `(() => {
     const box = item.node.getBoundingClientRect()
     return box.height > 0 && box.bottom <= rect.top + 2 && box.left < rect.right && box.right > rect.left
   }
+  // Only an element about as tall as the distance moved explains the move.
+  const distance = (item, moved) => Math.abs(item.node.getBoundingClientRect().height - moved)
   try {
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries())
         for (const source of entry.sources || []) {
           const moved = source.node
           if (!moved || moved.nodeType !== 1) continue
+          const down = source.currentRect.top - source.previousRect.top
+          if (down <= 0) continue
           const recent = added.filter((item) => item.node.isConnected && item.node !== moved
             && !item.node.contains(moved) && entry.startTime - item.at >= 0
-            && entry.startTime - item.at < 500 && above(item, source.currentRect))
-          const last = recent[recent.length - 1]
+            && entry.startTime - item.at < 500 && above(item, source.currentRect)
+            && distance(item, down) <= down * 0.4)
+          const last = recent.sort((a, b) => distance(a, down) - distance(b, down))[0]
           if (last) window.__qaShifts.push({ moved: name(moved), inserted: name(last.node), score: entry.value })
         }
     }).observe({ type: 'layout-shift', buffered: true })

@@ -24,6 +24,10 @@ export interface State {
   /** Data calls of each version, to confirm at the end which backend answered them. */
   chamadas: Record<string, string[]>
   navegador?: string | undefined
+  /** Set only after the last check; until then a repeated command continues the run. */
+  completo?: boolean | undefined
+  /** Rounds collect only numbers. A run keeps measuring the way it started. */
+  enxuto?: boolean | undefined
 }
 
 const stateFile = (folder: string) => join(folder, 'andamento.json')
@@ -38,6 +42,7 @@ export function openState(prepared: Prepared): State {
       estabilidade: { a: [], b: [] },
       pares: [],
       chamadas: {},
+      enxuto: true,
     }
   }
   const known = read<State>(file)

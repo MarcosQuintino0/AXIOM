@@ -56,6 +56,8 @@ function mission(t: TestContext) {
   return { root, loaded: loadScreenMission('missao.json', root) }
 }
 
+const apiBlock = { endereco: 'http://127.0.0.1:18998', saude: '/saude' }
+
 const medidas = (ms: number): MedidasDeVisita => ({
   conteudo_principal_ms: ms,
   dados_prontos_ms: ms,
@@ -76,8 +78,8 @@ const medidas = (ms: number): MedidasDeVisita => ({
 })
 
 /** Fake browser: the altered version takes half the time. */
-function fakeRound(serving: { version: string }): Round {
-  const ms = serving.version === 'original' ? 2000 : 1000
+function fakeRound(serving: { version: string; altered?: number }): Round {
+  const ms = serving.version === 'original' ? 2000 : (serving.altered ?? 1000)
   const visits = (['primeira', 'retorno'] as const).map((tipo) => ({
     visit: { tipo, numero: 1, url: '', medidas: medidas(ms), divisao: null, chamadas: [] },
     requests: [],
@@ -87,8 +89,7 @@ function fakeRound(serving: { version: string }): Round {
   return { visits, browser: 'fake', blocked: [] } as unknown as Round
 }
 
-function fakeDeps(log: string[], failAt = Infinity) {
-  const serving = { version: '' }
+function fakeDeps(log: string[], failAt = Infinity, serving = { version: '' }) {
   let rounds = 0
   const inputs: RoundInput[] = []
   const deps: CompareDeps = {
@@ -148,6 +149,36 @@ test('an interrupted run says it is incomplete and continues with the same id', 
   const { comparison } = await compareScreens(loaded, request, resumed.deps)
   assert.equal(comparison.pares.length, 5)
   assert.equal(resumed.rounds(), 6)
+})
+
+test('one pair against the change stops the run without calling the change worse', async (t) => {
+  const { loaded } = mission(t)
+  const { deps, rounds } = fakeDeps([], Infinity, { version: '', altered: 2100 } as never)
+  const { comparison } = await compareScreens(loaded, request, deps)
+  assert.equal(comparison.pares.length, 1)
+  assert.equal(rounds(), 6)
+  assert.equal(comparison.veredito.situacao, 'inconclusivo')
+  assert.match(comparison.veredito.motivos[0]!, /parou no par 1/)
+})
+
+test('a run interrupted during the final check is still checked when repeated', async (t) => {
+  const { loaded } = mission(t)
+  const first = fakeDeps([])
+  first.deps.frontend = ((inner) => {
+    let calls = 0
+    // Behaviour is faked, so 4 stability and 10 pair rounds come before the final check.
+    return (...args: Parameters<typeof inner>) =>
+      ++calls > 14 ? Promise.reject(new Error('queda')) : inner(...args)
+  })(first.deps.frontend) as CompareDeps['frontend']
+  const versoes = { original: loaded.mission.frontend.versoes.original! }
+  const withApi = { ...loaded, mission: { ...loaded.mission, api: apiBlock, versoes } }
+  await assert.rejects(compareScreens(withApi, request, first.deps), /queda/)
+  const again = fakeDeps([])
+  let checked = 0
+  again.deps.confirmBackend = () => Promise.resolve(void checked++)
+  await compareScreens(withApi, request, again.deps)
+  assert.equal(checked, 2)
+  assert.equal(again.rounds(), 0)
 })
 
 test('a behaviour difference stops before any measurement', async (t) => {
