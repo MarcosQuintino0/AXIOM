@@ -8,9 +8,10 @@ const root = fileURLToPath(new URL('../../src/modules/performance/', import.meta
 
 /** Layers of the module that each layer must not import; `entry` is the root index.ts. */
 const FORBIDDEN: Readonly<Record<string, readonly string[]>> = {
-  shared: ['api', 'screen', 'report', 'entry'],
-  api: ['screen', 'report', 'entry'],
-  screen: ['api', 'report', 'entry'],
+  shared: ['api', 'screen', 'joint', 'report', 'entry'],
+  api: ['screen', 'joint', 'report', 'entry'],
+  screen: ['api', 'joint', 'report', 'entry'],
+  joint: ['report', 'entry'],
   report: ['entry'],
   entry: [],
 }

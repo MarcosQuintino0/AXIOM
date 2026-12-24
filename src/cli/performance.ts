@@ -6,8 +6,10 @@ import type { Comparacao } from '../contracts/performance.js'
 import { read, save } from '../core/persistence/json.js'
 import {
   assertSafeToLoad,
+  bridge,
   buildMap,
   COMPARE_DEPS,
+  compareJoint,
   compareScreens,
   compareVersions,
   DEFAULT_PAIRS,
@@ -28,7 +30,7 @@ import {
 } from '../modules/performance/index.js'
 
 const USAGE = `Uso: qa performance ETAPA --missao missao.json
-Etapas: conferir | mapear | medir --teste arquivo --versao nome [--id nome] | diagnosticar --versao nome --requisicoes arquivo.json [--id nome] | comparar --teste arquivo --api "GET /x" --original a --alterada b [--pares 5] [--equivalencia requisicoes.json] [--estabilidade 2] [--id nome] | tela --roteiro tela.json --ambiente nome [--versao nome] --id nome | medir-tela --roteiro tela.json --versao nome [--versao-api original] [--visitas 5] [--id nome] | comparar-tela --roteiro tela.json --original a --alterada b --medida dados-prontos|conteudo-principal|tela-travada|tela-pulando --id nome [--visita primeira|retorno] [--pares 5] [--visitas 5] [--versao-api original] | relatorio --achados achados.json`
+Etapas: conferir | mapear | medir --teste arquivo --versao nome [--id nome] | diagnosticar --versao nome --requisicoes arquivo.json [--id nome] | comparar --teste arquivo --api "GET /x" --original a --alterada b [--pares 5] [--equivalencia requisicoes.json] [--estabilidade 2] [--id nome] | tela --roteiro tela.json --ambiente nome [--versao nome] --id nome | medir-tela --roteiro tela.json --versao nome [--versao-api original] [--visitas 5] [--id nome] | comparar-tela --roteiro tela.json --original a --alterada b --medida dados-prontos|conteudo-principal|tela-travada|tela-pulando --id nome [--visita primeira|retorno] [--pares 5] [--visitas 5] [--versao-api original] | comparar-conjunto --roteiro tela.json --api-alterada a --tela-alterada t --medida dados-prontos --id nome [--api-original original] [--tela-original original] [--visita primeira|retorno] [--pares 5] [--visitas 5] | ponte --medida-tela id | relatorio --achados achados.json`
 
 function parse(args: string[]) {
   return parseArgs({
@@ -50,6 +52,11 @@ function parse(args: string[]) {
       ambiente: { type: 'string' },
       visitas: { type: 'string' },
       'versao-api': { type: 'string' },
+      'api-alterada': { type: 'string' },
+      'api-original': { type: 'string' },
+      'tela-alterada': { type: 'string' },
+      'tela-original': { type: 'string' },
+      'medida-tela': { type: 'string' },
       medida: { type: 'string' },
       visita: { type: 'string' },
       id: { type: 'string' },
@@ -210,6 +217,35 @@ async function compareTela(values: Values, cwd: string): Promise<string> {
   return result.text
 }
 
+async function compareBoth(values: Values, cwd: string): Promise<string> {
+  const loaded = loadScreenMission(need(values, 'missao'), cwd)
+  const result = await compareJoint(
+    loaded,
+    {
+      script: read(resolve(loaded.cwd, need(values, 'roteiro'))),
+      apiAlterada: need(values, 'api-alterada'),
+      telaAlterada: need(values, 'tela-alterada'),
+      apiOriginal: values['api-original'],
+      telaOriginal: values['tela-original'],
+      medida: need(values, 'medida'),
+      id: need(values, 'id'),
+      visita: values.visita,
+      ...(values.pares ? { pares: Number(values.pares) } : {}),
+      ...(values.visitas ? { visits: Number(values.visitas) } : {}),
+    },
+    {
+      ...COMPARE_DEPS,
+      progress: (message) => process.stderr.write(`[performance] ${message}\n`),
+    },
+  )
+  return result.text
+}
+
+function bridgeStage(values: Values, cwd: string): string {
+  const loaded = loadScreenMission(need(values, 'missao'), cwd)
+  return bridge(loaded, need(values, 'medida-tela'))
+}
+
 /** The report accepts a mission with only the screen block, so it loads the mission itself. */
 async function report(values: Values, cwd: string): Promise<string> {
   const { renderReports } = await import('../modules/performance/report/index.js')
@@ -242,6 +278,8 @@ export async function performanceCommand(args: string[], cwd: string): Promise<s
   // The screen commands need only part of the mission, so they load it on their own.
   if (positionals[0] === 'medir-tela') return measureTela(values, cwd)
   if (positionals[0] === 'comparar-tela') return compareTela(values, cwd)
+  if (positionals[0] === 'comparar-conjunto') return compareBoth(values, cwd)
+  if (positionals[0] === 'ponte') return bridgeStage(values, cwd)
   if (positionals[0] === 'relatorio') return report(values, cwd)
   const stage = Object.hasOwn(STAGES, positionals[0] ?? '') ? STAGES[positionals[0]!] : undefined
   if (!stage) throw new Error(USAGE)

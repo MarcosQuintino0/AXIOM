@@ -2,6 +2,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import { markScreens } from './annotate.js'
+import { jointSentences } from './joint-words.js'
 import type { ReportMission } from './mission.js'
 import { loadModel, type ReportModel } from './model.js'
 import { renderPanel } from './panel.js'
@@ -10,7 +11,7 @@ import { relatedBlocks, relationsOf } from './screen-related.js'
 import { buildScreenTicket } from './screen-ticket.js'
 import { renderSummary } from './summary.js'
 import { buildTicket, ticketPictures } from './ticket.js'
-import type { Block } from './ticket-blocks.js'
+import { type Block, paragraph } from './ticket-blocks.js'
 import { renderMarkdown } from './ticket-markdown.js'
 
 export interface ReportFiles {
@@ -51,20 +52,30 @@ async function writePictures(blocks: readonly Block[], folder: string): Promise<
   }
 }
 
+/** What publishing with the other side gives, right after the result of the ticket. */
+function withSentences(blocks: Block[], model: ReportModel, id: string): Block[] {
+  const sentences = jointSentences(model.conjuntos ?? [], id)
+  if (!sentences.length) return blocks
+  const at = blocks.findIndex((block) => block.tipo === 'titulo' && block.texto === 'Resultado')
+  const added = sentences.map((text) => paragraph(text))
+  return at < 0 ? [...blocks, ...added] : blocks.toSpliced(at + 2, 0, ...added)
+}
+
 /** Blocks of every ticket, by finding ID: one per proven correction, of the API or the screen. */
 export function ticketBlocks(model: ReportModel): [string, Block[]][] {
   const api = model.achados.flatMap((finding): [string, Block[]][] => {
     const { achado, chamado, comparacao } = finding
     if (!chamado || !comparacao) return []
     const links = relatedBlocks(relationsOf(model, achado.id))
-    return [[achado.id, [...buildTicket(finding, comparacao), ...links]]]
+    const ticket = withSentences(buildTicket(finding, comparacao), model, achado.id)
+    return [[achado.id, [...ticket, ...links]]]
   })
   const screen = (model.telas?.achados ?? [])
     .filter((finding) => finding.chamado)
-    .map((finding): [string, Block[]] => [
-      finding.achado.id,
-      buildScreenTicket(finding, relationsOf(model, finding.achado.id)),
-    ])
+    .map((finding): [string, Block[]] => {
+      const ticket = buildScreenTicket(finding, relationsOf(model, finding.achado.id))
+      return [finding.achado.id, withSentences(ticket, model, finding.achado.id)]
+    })
   return [...api, ...screen]
 }
 

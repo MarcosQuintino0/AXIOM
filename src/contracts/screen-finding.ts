@@ -44,7 +44,24 @@ export interface AchadoDeTela extends Pick<
   /** Pictures of the screen, as paths inside the mission evidence folder. */
   imagens?: { antes: string; depois: string }
   relacionados?: ChamadoRelacionado[]
+  /**
+   * API comparisons in `comparacoes/` made with the number of calls the changed screen makes.
+   * Required when the change asks more of the server.
+   */
+  comparacao_api?: string[]
+}
+
+/** One whole screen measurement shown in the report, from `comparacoes-conjuntas/`. */
+export interface TelaInteira {
+  comparacao: string
+  /** ID of the screen finding whose change is the screen side. */
+  tela: string
+  /** ID of the API finding whose change is the API side. */
+  api?: string
 }
 
 /** The findings file when it also, or only, brings screen findings. */
-export type ArquivoDeAchados = AchadosFile & { achados_de_tela?: AchadoDeTela[] }
+export type ArquivoDeAchados = AchadosFile & {
+  achados_de_tela?: AchadoDeTela[]
+  telas_inteiras?: TelaInteira[]
+}

@@ -230,7 +230,7 @@ test('waits for the joint comparison when the mission has load tests', async (t)
   const loaded = { ...built.loaded, mission: { ...built.loaded.mission, limites } }
   const model = await loadModel(loaded, built.findings)
   assert.deepEqual(ticketBlocks(model), [])
-  assert.match(renderSummary(model), /medir a tela e a API juntas/)
+  assert.match(renderSummary(model), /compare a API \(k6\)/)
 })
 
 test('writes the pictures of before and after with the ticket and the dashboard', async (t) => {

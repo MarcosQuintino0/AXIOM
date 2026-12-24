@@ -1,7 +1,6 @@
 /** Why a comparison did not become a ticket, told from its data in everyday words. */
 import type { ComparacaoDeTela, DiferencaDeTela } from '../../../contracts/screen-compare.js'
 import { MIN_PAIRS } from '../screen/compare/verdict.js'
-import { callsIncreased } from './screen-calls.js'
 import type { ScreenEvidence } from './screen-evidence.js'
 import { mainResult, type MeasureRow, measureRows } from './screen-words.js'
 
@@ -69,17 +68,17 @@ function verdictReasons(comparison: ComparacaoDeTela): string[] {
 }
 
 /**
- * Why this comparison cannot be delivered as a ticket; empty when it can. `k6` says that the mission
- * has API load tests, so a screen that asks more of the server needs both sides measured together.
+ * Why this comparison cannot be delivered as a ticket; empty when it can. `untested` are the routes
+ * the screen now asks more of and that no API load test with the new calls covers.
  */
-export function withheld({ comparison, calls }: ScreenEvidence, k6: boolean): string[] {
+export function withheld({ comparison }: ScreenEvidence, untested: readonly string[]): string[] {
   const proven =
     comparison.veredito.situacao === 'comprovado' &&
     comparison.comportamento?.leitura_confiavel !== false
   if (!proven) return verdictReasons(comparison)
-  return k6 && callsIncreased(calls)
+  return untested.length
     ? [
-        'a tela passa a pedir mais do servidor: antes do chamado, é preciso medir a tela e a API juntas, o que a ferramenta ainda não faz',
+        `a tela passa a pedir mais do servidor: antes do chamado, compare a API (k6) com a nova quantidade de chamadas em ${untested.join(', ')}, e anote a comparação em "comparacao_api"`,
       ]
     : []
 }

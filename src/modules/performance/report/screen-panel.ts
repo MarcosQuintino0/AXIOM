@@ -1,4 +1,5 @@
 import { esc } from './format.js'
+import { wholeStyle, wholeView } from './joint-views.js'
 import type { ReportModel } from './model.js'
 import { analysisView } from './panel-analysis.js'
 import { detailView } from './panel-detail.js'
@@ -31,6 +32,7 @@ function pictures(model: ReportModel, telas: ScreenReport): string {
 /** Tabs only for what has content. The joint result of both sides ("Tela inteira") goes first. */
 function tabs(model: ReportModel, prints: boolean): string {
   const found: Tab[] = [
+    ...(model.conjuntos ? [{ anchor: 'vista-inteira', name: 'Tela inteira' }] : []),
     ...(hasApi(model)
       ? [
           { anchor: 'vista-geral', name: 'API' },
@@ -51,14 +53,17 @@ export function renderScreenPanel(model: ReportModel, telas: ScreenReport): stri
   const api = hasApi(model)
     ? [overviewView(model), analysisView(model), ...ranked(model).map(detailView)]
     : []
+  const { conjuntos } = model
   const views = [
+    ...(conjuntos ? [wholeView(model, conjuntos)] : []),
     ...api,
-    screenOverview(telas, !api.length),
+    screenOverview(telas, !api.length && !conjuntos),
     ...telas.achados.map(screenDetail),
     prints,
   ]
   const body = `${tabs(model, prints !== '')}<main>
 ${views.join('\n')}
 </main>`
-  return document(`Performance · ${esc(model.produto)}`, panelStyle + screenStyle, body)
+  const style = panelStyle + screenStyle + (conjuntos ? wholeStyle : '')
+  return document(`Performance · ${esc(model.produto)}`, style, body)
 }

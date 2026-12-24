@@ -186,7 +186,7 @@ export function situations(names: readonly string[]): string {
 }
 
 /** What the behaviour check found, in one or two sentences. */
-export function behaviourText({ comportamento }: ComparacaoDeTela): string {
+export function behaviourText({ comportamento }: Pick<ComparacaoDeTela, 'comportamento'>): string {
   if (!comportamento) return 'O comportamento não foi comparado.'
   const { situacoes, reprovam, declaradas, imagens } = comportamento
   const compared = `Comparamos ${situations(situacoes)}, em janela larga e estreita`

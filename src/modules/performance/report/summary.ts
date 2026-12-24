@@ -1,4 +1,5 @@
 import { ms, notMeasured, upTo } from './format.js'
+import { jointSection } from './joint-words.js'
 import type { ReportFinding, ReportModel } from './model.js'
 import { measurePair, queriesVary, queryCounts } from './numbers.js'
 import { othersSummary } from './others.js'
@@ -76,6 +77,7 @@ export function renderSummary(model: ReportModel): string {
     ...(skipped.length ? ['', '## Sem recomendação', '', ...skipped] : []),
     ...othersSummary(model.outras, plain),
     ...(telas ? ['', ...screenSection(telas)] : []),
+    ...jointSection(model.conjuntos),
     '',
     '## Limites',
     '',

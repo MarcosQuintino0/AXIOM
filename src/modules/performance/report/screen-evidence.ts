@@ -10,6 +10,7 @@ import type {
   TipoDeVisita,
   VisitaMedida,
 } from '../../../contracts/screen-measure.js'
+import { newLoadOf } from '../joint/load.js'
 import { type Arms, measureLines } from '../screen/compare/measures.js'
 import { judgeScreen, stabilityOf, summarizeScreenPairs } from '../screen/compare/verdict.js'
 import { medianMetrics, medianSplit } from '../screen/measure/metrics.js'
@@ -31,6 +32,8 @@ export interface ScreenEvidence {
   diff: string
   /** Calls to the server while the screen opens, from the measured visits. */
   calls: Calls
+  /** Routes that receive more calls with the change. */
+  rotas: string[]
 }
 
 export interface ScreenContext {
@@ -44,18 +47,20 @@ export interface ScreenContext {
 const stored = (value: unknown): unknown => JSON.parse(JSON.stringify(value)) as unknown
 const same = (left: unknown, right: unknown) => isDeepStrictEqual(stored(left), stored(right))
 
-interface Check {
+export interface Check {
   context: ScreenContext
   where: string
   id: string
+  /** Evidence folder of this kind of comparison. */
+  root: string
   visits: Map<string, VisitaMedida[]>
 }
 
 const differs = ({ context, where }: Check, message: string) => context.problems.add(where, message)
 
 /** The medians of a round must be those of the visits saved in its own folder. */
-async function checkRound(check: Check, round: RodadaDeTela, name: string): Promise<void> {
-  const folder = `${SCREEN_FOLDER}/${check.id}/${name}`
+export async function checkRound(check: Check, round: RodadaDeTela, name: string): Promise<void> {
+  const folder = `${check.root}/${check.id}/${name}`
   if (round.pasta !== folder) differs(check, `"pasta" da rodada ${name} deveria ser ${folder}`)
   const file = await insideFile(check.context.folder, `${folder}/visitas.json`)
   const value = file && (await readJson(file, `${folder}/visitas.json`, check.context.problems))
@@ -71,8 +76,8 @@ async function checkRound(check: Check, round: RodadaDeTela, name: string): Prom
 }
 
 /** Every measured round on disk must take part, so none can be quietly left out. */
-async function checkComplete(check: Check): Promise<void> {
-  const root = path.join(check.context.folder, SCREEN_FOLDER, check.id)
+export async function checkComplete(check: Check): Promise<void> {
+  const root = path.join(check.context.folder, check.root, check.id)
   for (const name of await readdir(root).catch(() => [])) {
     if (!/^(?:par|estab)-/.test(name) || check.visits.has(name)) continue
     if ((await insideFile(root, `${name}/visitas.json`)) !== null)
@@ -216,7 +221,11 @@ async function verify(check: Check, comparison: ComparacaoDeTela): Promise<Scree
     await checkRounds(check, comparison, arms)
     checkResults(check, comparison, arms)
   }
-  return { comparison, diff, split: splits(check), calls: callsOf(check) }
+  const { rotas_para_nova_carga: rotas } = newLoadOf(
+    visitsOf(check, 'original'),
+    visitsOf(check, 'alterada'),
+  )
+  return { comparison, diff, split: splits(check), calls: callsOf(check), rotas }
 }
 
 /** Read one screen comparison; null, with the problems, when it cannot be trusted. */
@@ -226,7 +235,13 @@ export async function loadScreenEvidence(
 ): Promise<ScreenEvidence | null> {
   const where = `${SCREEN_FOLDER}/${id}.json`
   const problems = new Problems()
-  const check: Check = { context: { ...context, problems }, where, id, visits: new Map() }
+  const check: Check = {
+    context: { ...context, problems },
+    where,
+    id,
+    root: SCREEN_FOLDER,
+    visits: new Map(),
+  }
   let evidence: ScreenEvidence | null = null
   const file = await insideFile(context.folder, where)
   if (file === null) problems.add(where, 'a comparação não existe')

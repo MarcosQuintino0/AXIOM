@@ -1,3 +1,4 @@
+import { jointSection } from './joint-words.js'
 import type { ReportModel } from './model.js'
 import type { ScreenReport } from './screen-model.js'
 import { mainResult, screenTitle, visitNames } from './screen-words.js'
@@ -39,6 +40,7 @@ export function screenOnlySummary(model: ReportModel, telas: ScreenReport): stri
     `# Performance de ${plain(model.produto)}`,
     '',
     ...screenSection(telas),
+    ...jointSection(model.conjuntos),
     '',
     '## Limites',
     '',

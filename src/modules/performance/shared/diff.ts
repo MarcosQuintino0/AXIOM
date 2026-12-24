@@ -135,7 +135,7 @@ export function saveDiff(
 }
 
 /** Warning when a packaged file that will run is older than some source beside it. */
-export function staleBinaryWarnings(loaded: LoadedPerformanceMission, name: string): string[] {
+export function staleBinaryWarnings(loaded: DiffSource, name: string): string[] {
   const folder = versionFolder(loaded, name)
   const newest = Math.max(
     0,

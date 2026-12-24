@@ -31,6 +31,8 @@ export interface AttemptSource {
   /** Screen names of the findings, by path of the screen. */
   telas: ReadonlyMap<string, string>
   k6: boolean
+  /** Routes without load test of the comparisons that have a finding. */
+  untested: ReadonlyMap<string, readonly string[]>
   mask: <Value>(value: Value) => Value
 }
 
@@ -111,7 +113,8 @@ async function attempt(source: AttemptSource, id: string): Promise<Loaded> {
   const evidence = await loadScreenEvidence(context, id)
   const found = await identity(source.folder, id)
   const failed = evidence ? null : refusal(context.problems.list)
-  const reasons = evidence ? withheld(evidence, source.k6) : [failed!.motivo]
+  const untested = source.untested.get(id) ?? (source.k6 ? (evidence?.rotas ?? []) : [])
+  const reasons = evidence ? withheld(evidence, untested) : [failed!.motivo]
   return {
     attempt: source.mask({
       id,

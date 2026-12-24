@@ -6,7 +6,8 @@ import { duration, visitNames } from './screen-words.js'
 
 type Part = Exclude<keyof DivisaoDoTempo, 'total_ms'>
 
-const parts: [Part, string, string][] = [
+/** Parts of the time until the data, with their names and colors. */
+export const timeParts: [Part, string, string][] = [
   ['esperando_servidor_ms', 'Esperando o servidor', 'servidor'],
   ['executando_e_desenhando_ms', 'Executando e desenhando a tela', 'executando'],
   ['baixando_arquivos_ms', 'Baixando arquivos', 'baixando'],
@@ -16,8 +17,9 @@ const parts: [Part, string, string][] = [
 const width = (value: number, largest: number) =>
   `width:${((largest > 0 ? value / largest : 0) * 100).toFixed(2)}%`
 
-function bar(label: string, split: DivisaoDoTempo, largest: number): string {
-  const segments = parts
+/** One horizontal bar with the parts of the time until the data. */
+export function timeBar(label: string, split: DivisaoDoTempo, largest: number): string {
+  const segments = timeParts
     .map(
       ([key, , name]) =>
         `<i class="parte ${name}" style="${width(split[key], largest)}" aria-hidden="true"></i>`,
@@ -33,7 +35,7 @@ function splitOfVisit({ split }: ScreenEvidence, visit: 'primeira' | 'retorno'):
   const table = grid({
     label: `Onde foi o tempo, ${visitNames[visit]}`,
     head: ['Parte', 'Antes', 'Depois'],
-    rows: parts.map(([key, name, tone]) => [
+    rows: timeParts.map(([key, name, tone]) => [
       `<i class="chave ${tone}" aria-hidden="true"></i>${name}`,
       duration(before[key]),
       duration(after[key]),
@@ -41,7 +43,7 @@ function splitOfVisit({ split }: ScreenEvidence, visit: 'primeira' | 'retorno'):
     numeric: [1, 2],
     size: 'livre',
   })
-  return `${bar('Antes', before, largest)}${bar('Depois', after, largest)}<div class="compacta">${table}</div>`
+  return `${timeBar('Antes', before, largest)}${timeBar('Depois', after, largest)}<div class="compacta">${table}</div>`
 }
 
 /** Direction of the total and the part that moved the most. */
@@ -49,7 +51,7 @@ function story({ split }: ScreenEvidence, visit: 'primeira' | 'retorno'): string
   const [before, after] = [split.original[visit], split.alterada[visit]]
   if (!before || !after) return ''
   const moved = (key: Part) => Math.abs(after[key] - before[key])
-  const [largest] = [...parts].sort(([left], [right]) => moved(right) - moved(left))
+  const [largest] = [...timeParts].sort(([left], [right]) => moved(right) - moved(left))
   return `${Math.sign(after.total_ms - before.total_ms)} ${largest![0]}`
 }
 

@@ -6,6 +6,7 @@ import { fewerCalls, moreCalls } from './screen-calls.js'
 import { timeSplit } from './screen-charts.js'
 import type { ScreenAttempt, ScreenFinding, ScreenReport } from './screen-model.js'
 import { measuresTables, pairsTable } from './screen-tables.js'
+import { loadTestText } from './screen-ticket.js'
 import { behaviourText, mainResult, screenPath, screenTitle, visitNames } from './screen-words.js'
 import { priorityNames, statusNames } from './words.js'
 
@@ -136,9 +137,11 @@ function extra({ achado, evidence }: ScreenFinding): string {
 }
 
 /** More calls are for the developer to judge; fewer are part of the result. */
-function callsNote({ calls }: ScreenFinding['evidence']): string {
-  const more = moreCalls(calls)
-  if (more.length) return block('Chamadas ao servidor: o dev precisa avaliar', '', list(more))
+function callsNote(finding: ScreenFinding): string {
+  const { calls } = finding.evidence
+  const more = [...moreCalls(calls), ...loadTestText(finding)]
+  if (moreCalls(calls).length)
+    return block('Chamadas ao servidor: o dev precisa avaliar', '', list(more))
   const fewer = fewerCalls(calls)
   return fewer ? block('Chamadas ao servidor', '', `<p>${esc(fewer)}</p>`) : ''
 }
@@ -154,7 +157,7 @@ ${block('Antes e depois', '', measuresTables(evidence.comparison))}
 ${block('Onde foi o tempo', 'Partes do tempo até os dados aparecerem, em uma visita típica. Por ser uma visita só, o total pode diferir um pouco da tabela.', timeSplit(evidence))}
 ${block('Cada repetição', 'A medida que decide, em cada par de antes e depois.', pairsTable(evidence.comparison))}
 ${behaviour(finding)}
-${callsNote(evidence)}
+${callsNote(finding)}
 ${risksBlock(finding)}
 ${codePlaces(finding)}
 ${block('Por que dá para confiar no resultado', '', extra(finding))}

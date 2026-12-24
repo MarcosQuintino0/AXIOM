@@ -46,6 +46,13 @@ function summary(finding: ScreenFinding): Block[] {
   ]
 }
 
+/** The API load test made with the new calls, when the screen asks more of the server. */
+export const loadTestText = ({ testes }: ScreenFinding): string[] =>
+  testes.map(
+    (test) =>
+      `A API foi testada de novo com a nova quantidade de chamadas: ${test.api}, com ${num(test.chamadas_por_segundo)} chamadas por segundo.`,
+  )
+
 function table(comparison: ComparacaoDeTela): Block {
   const rows: Rich[][] = relevantRows(comparison).map((row) => [
     [`${row.nome}, ${visitNames[row.visita]}`],
@@ -78,6 +85,7 @@ function result(finding: ScreenFinding): Block[] {
     paragraph(repeated(comparison)),
     paragraph(bold('A tela continua funcionando:'), ` ${behaviourText(comparison)}`),
     ...[fewerCalls(finding.evidence.calls) ?? []].flat().map((text) => paragraph(text)),
+    ...loadTestText(finding).map((text) => paragraph(text)),
     ...picture(finding, 'depois'),
   ]
 }

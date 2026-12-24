@@ -1,4 +1,8 @@
-import type { AchadoDeTela, ChamadoRelacionado } from '../../../contracts/screen-finding.js'
+import type {
+  AchadoDeTela,
+  ChamadoRelacionado,
+  TelaInteira,
+} from '../../../contracts/screen-finding.js'
 import { ordensDePublicacao } from '../../../contracts/screen-finding.js'
 import { findingCore, optionalTexts, refuseExcuses, refuseProofExcuses } from './findings.js'
 import { Fields, type Problems } from './shape.js'
@@ -42,7 +46,14 @@ const related = (fields: Fields): ChamadoRelacionado => ({
   ordem: fields.choice('ordem', ordensDePublicacao),
 })
 
-function extras(fields: Fields): Pick<AchadoDeTela, 'imagens' | 'relacionados'> {
+function loadTests(fields: Fields): string[] {
+  const found = fields.strings('comparacao_api')
+  if (found.some((id) => !safeId.test(id)))
+    fields.problems.add(fields.where, '"comparacao_api" só aceita letras, números, . _ -')
+  return found
+}
+
+function extras(fields: Fields): Pick<AchadoDeTela, 'imagens' | 'relacionados' | 'comparacao_api'> {
   const pictures = fields.has('imagens') ? fields.child('imagens') : null
   return {
     ...(pictures
@@ -51,6 +62,7 @@ function extras(fields: Fields): Pick<AchadoDeTela, 'imagens' | 'relacionados'> 
     ...(fields.has('relacionados')
       ? { relacionados: fields.children('relacionados').map(related) }
       : {}),
+    ...(fields.has('comparacao_api') ? { comparacao_api: loadTests(fields) } : {}),
   }
 }
 
@@ -80,4 +92,19 @@ export function parseScreenFindings(value: unknown, problems: Problems): AchadoD
   const fields = new Fields(value, 'achados.json', problems)
   if (!fields.has('achados_de_tela')) return []
   return fields.children('achados_de_tela').map(screenFinding)
+}
+
+function wholeScreen(fields: Fields): TelaInteira {
+  return {
+    comparacao: safe(fields, 'comparacao'),
+    tela: safe(fields, 'tela'),
+    ...(fields.has('api') ? { api: safe(fields, 'api') } : {}),
+  }
+}
+
+/** Whole screen measurements the findings file shows; empty when it has none. */
+export function parseWholeScreens(value: unknown, problems: Problems): TelaInteira[] {
+  const fields = new Fields(value, 'achados.json', problems)
+  if (!fields.has('telas_inteiras')) return []
+  return fields.children('telas_inteiras').map(wholeScreen)
 }

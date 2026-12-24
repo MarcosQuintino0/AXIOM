@@ -1,4 +1,5 @@
 import type { Comparacao } from '../../../contracts/performance.js'
+import { jointResultData } from './joint-words.js'
 import type { ReportFinding, ReportModel } from './model.js'
 import { across, firstCallCounts, measurePair, queryCounts } from './numbers.js'
 import { otherRows } from './others.js'
@@ -78,5 +79,6 @@ export function buildResult(model: ReportModel) {
     outras_comparacoes: otherRows(model.outras),
     limites: model.limites,
     ...(model.telas ? screenResultData(model.telas) : {}),
+    ...jointResultData(model.conjuntos),
   }
 }
