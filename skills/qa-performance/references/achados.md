@@ -204,6 +204,6 @@ Todo risco cita evidência. A CLI recusa o que o dev não consegue usar:
 | `possivel-impacto`          | `pergunta`                                            | Dev precisa avaliar |
 | `nao-verificado`            | `pergunta` e `motivo` (por que o código não responde) | Dev precisa avaliar |
 
-São recusados "não foi medido" (ou testado) e tarefas como "conferir em homologação", no risco, na evidência dele e em `passos`. O primeiro se responde pelo código, e o segundo é trabalho do QA: leve para `nao_verificado`, que vai para o painel. A recusa olha as frases comuns, não o sentido: a regra vale mesmo quando o texto passa. Se uma fonte não foi entregue, como o frontend, isso também é um limite do teste, e não uma pergunta ao dev.
+São recusados "não foi medido" (ou testado) e tarefas como "conferir em homologação", no risco, na evidência dele e em `passos`. O primeiro se responde pelo código, e o segundo é trabalho do QA: leve para `nao_verificado`, que vai para o painel. A recusa olha as frases comuns, não o sentido: a regra vale mesmo quando o texto passa. Se ela recusar uma frase legítima, reescreva-a. Se uma fonte não foi entregue, como o frontend, isso também é um limite do teste, e não uma pergunta ao dev.
 
 Um achado sem `comparacao` fica como hipótese e não vira chamado. `sem_recomendacao` aceita o ID de uma evidência, um arquivo da pasta de evidências ou `fonte:linha`.

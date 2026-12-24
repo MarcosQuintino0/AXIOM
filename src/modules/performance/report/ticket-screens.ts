@@ -85,6 +85,7 @@ export function pendingScreens({ achado, telas }: ReportFinding): string[] {
   const { antes, depois, ambiente_antes: before, ambiente_depois: after } = telas
   return [
     ...(achado.telas ? [] : ['Nenhuma tela foi registrada para esta API.']),
+    ...(achado.telas && !antes && !before ? ['Falta o print da tela antes da mudança.'] : []),
     ...(antes && !depois ? ['Falta registrar a tela da cópia depois da mudança.'] : []),
     ...(before && !after
       ? [`Falta confirmar no ${before.tela.ambiente} depois que a mudança for publicada lá.`]

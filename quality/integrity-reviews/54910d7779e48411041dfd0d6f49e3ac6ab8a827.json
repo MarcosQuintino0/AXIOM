@@ -95,21 +95,21 @@
     "reason": "O caminho do chamado mudou de .pdf para .md na mesma asserção.",
     "reference": "#122",
     "replacement": "tests/unit/performance-report.test.ts",
-    "replacementHash": "d9f90edec6acade36f2b11917044a25aa86e966a1b119459586a5b1c2ef0a730"
+    "replacementHash": "d6ab8c33a49973b5b88e6a25f27fbfe371c178e021033734ece4e3d88d4d7d06"
   },
   {
     "id": "80a1bd3dc0b6580f1f0bf10212dade7701bcbd91198376ae4612c70fa11de3a9",
     "reason": "O teste foi renomeado e confere as quatro partes, as perguntas ao dev primeiro e a prova na frase.",
     "reference": "#122",
     "replacement": "tests/unit/performance-report.test.ts",
-    "replacementHash": "d9f90edec6acade36f2b11917044a25aa86e966a1b119459586a5b1c2ef0a730"
+    "replacementHash": "d6ab8c33a49973b5b88e6a25f27fbfe371c178e021033734ece4e3d88d4d7d06"
   },
   {
     "id": "d6f2b02f3dfe036901307aa7eca9ab830c0ec78ddd3971261fc99f0d3eb27b75",
     "reason": "O chamado não lista mais o SQL. O teste confere a contagem no chamado e o SQL abreviado no painel.",
     "reference": "#122",
     "replacement": "tests/unit/performance-report.test.ts",
-    "replacementHash": "d9f90edec6acade36f2b11917044a25aa86e966a1b119459586a5b1c2ef0a730"
+    "replacementHash": "d6ab8c33a49973b5b88e6a25f27fbfe371c178e021033734ece4e3d88d4d7d06"
   },
   {
     "id": "eebbc6ed149e5b1ec388d1f063a0b468481492de33f1a874851375f29b569e3c",

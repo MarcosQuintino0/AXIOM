@@ -60,8 +60,12 @@ export function firstCallCounts(comparison: Comparacao): Pairwise | null {
   const first = comparison.consultas_na_primeira_chamada
   const repeated = queryCounts(comparison)
   if (!first || !repeated) return null
+  // Even one query matters when only the repeated call lost it: the first one still makes it.
+  const onlyRepeated = repeated.after < repeated.before && first.alterada >= first.original
   const hidden =
-    cacheHides(first.original, repeated.before) || cacheHides(first.alterada, repeated.after)
+    onlyRepeated ||
+    cacheHides(first.original, repeated.before) ||
+    cacheHides(first.alterada, repeated.after)
   return hidden ? { before: first.original, after: first.alterada } : null
 }
 

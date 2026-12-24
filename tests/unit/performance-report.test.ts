@@ -177,7 +177,7 @@ test('refuses "not measured" and staging follow-up as risks for the developer', 
     'Não foi possível medir a memória.',
     'A memória ainda não foi testada.',
     'Sem medição de memória.',
-    'Pico de memória não medido.',
+    'Pico de memória não medido',
   ])
     assert.match(
       await refused(t, (first) => void (first.riscos[0]!.descricao = text)),
@@ -187,6 +187,7 @@ test('refuses "not measured" and staging follow-up as risks for the developer', 
   for (const text of [
     'Pode acompanhar em homologação?',
     'Validar em staging?',
+    'Conferir no ambiente de homologação?',
     'Acompanhar no RLS depois de publicar?',
     'O QA precisa abrir a tela?',
   ])
@@ -206,7 +207,7 @@ test('refuses "not measured" and staging follow-up as risks for the developer', 
   const file = fictitiousFindings()
   file.achados[0]!.nao_verificado = ['O pico de memória não foi medido; acompanhar em homologação']
   file.achados[0]!.riscos[0]!.descricao =
-    'O relatório de homologação de contratos usa outra consulta, e o peso não medido na balança vem nulo.'
+    'O relatório de homologação de contratos usa outra consulta, e o peso não medido na balança vem nulo. Contratos sem medição usam outra consulta, e o saldo é gravado sem testar o nulo, como antes.'
   writeFileSync(findings, JSON.stringify(file))
   await loadModel(loaded, findings)
 })

@@ -73,6 +73,22 @@ test('a cache added by the change does not look like queries that are gone', asy
   assert.match(ticket, /Consultas na primeira chamada \| até 103 \| até 103 \| igual/)
 })
 
+test('one heavy query answered by a new cache still counts in the first call', async (t) => {
+  const files = mission(t)
+  withCache(files.loaded, { primeira: [1, 1], repetida: [1, 0] }, 1)
+  const { ticket } = await rendered(files)
+  assert.match(ticket, /Consultas na primeira chamada \| até 1 \| até 1 \| igual/)
+  assert.match(ticket, /Consultas ao repetir a mesma chamada \| 1 \| 0 \| 100% menor/)
+})
+
+test('a query that is really gone is told in a single line', async (t) => {
+  const files = mission(t)
+  withCache(files.loaded, { primeira: [4, 1], repetida: [3, 1] }, 4)
+  const { ticket } = await rendered(files)
+  assert.match(ticket, /Consultas ao banco por chamada \| 3 \| 1 /)
+  assert.doesNotMatch(ticket, /primeira chamada/)
+})
+
 test('a cache is only suspected when the first call makes clearly more queries', () => {
   assert.equal(cacheHides(103, 3), true)
   for (const [first, repeated] of [

@@ -37,16 +37,19 @@ const excuses: [RegExp, string][] = [
   ],
   [/(?<!\p{L})não\s+(?:foi|foram|está|estão)\s+(?:medid|testad)[oa]s?(?!\p{L})/iu, notMeasured],
   [/(?<!\p{L})não\s+(?:medid|testad)[oa]s?\s*(?:[.,;:!?)]|$)/iu, notMeasured],
-  [/(?<!\p{L})sem\s+(?:medição|medir|testar)(?!\p{L})/iu, notMeasured],
+  [/(?<!\p{L})sem\s+medição(?:\s+d[aeo]s?(?!\p{L})|\s*(?:[.,;:!?)]|$))/iu, notMeasured],
   [
-    /(?<!\p{L})(?:acompanh|valid|verifi|confer|confir|test|monitor|observ)\p{L}*\s(?:[^.?!]{0,40}\s)?(?:em\s+homologação|(?:em|no)\s+(?:staging|hml|rls|ambiente de teste))(?!\p{L})/iu,
+    /(?<!\p{L})(?:acompanh|valid|verifi|confer|confir|test|monitor|observ)\p{L}*\s(?:[^.?!]{0,40}\s)?(?:em\s+homologação|(?:em|no)\s+(?:staging|hml|rls|ambiente\s+de\s+(?:teste|homologação)))(?!\p{L})/iu,
     qaWork,
   ],
   [/(?<!\p{L})QA\s+(?:precisa|deve|vai|tem)(?!\p{L})/iu, qaWork],
 ]
 
-function refuseExcuses(fields: Fields, text: string): void {
-  const found = excuses.filter(([pattern]) => pattern.test(text)).map(([, message]) => message)
+/** Each text is read alone, because an excuse can end where the text does. */
+function refuseExcuses(fields: Fields, texts: readonly (string | undefined)[]): void {
+  const found = excuses
+    .filter(([pattern]) => texts.some((text) => text && pattern.test(text)))
+    .map(([, message]) => message)
   for (const message of new Set(found)) fields.problems.add(fields.where, message)
 }
 
@@ -75,8 +78,7 @@ function checkRisk(fields: Fields, risk: Risco): void {
     add('todo risco precisa de evidência; sem resposta, cite o que foi lido ou procurado')
   riskProblems(risk).forEach(add)
   const { alvo, conclusao, descricao, motivo, pergunta } = risk
-  const text = [alvo, conclusao, descricao, motivo, pergunta].join(' ')
-  refuseExcuses(fields, text)
+  refuseExcuses(fields, [alvo, conclusao, descricao, motivo, pergunta])
 }
 
 function risk(fields: Fields, ids: ReadonlySet<string>): Risco {
@@ -144,8 +146,7 @@ function finding(fields: Fields): Achado {
   const proofs = evidencias.filter((item) =>
     riscos.some((risk) => risk.evidencias.includes(item.id)),
   )
-  for (const text of [...proofs.map((item) => item.mostra), ...(proposed.passos ?? [])])
-    refuseExcuses(fields, text)
+  refuseExcuses(fields, [...proofs.map((item) => item.mostra), ...(proposed.passos ?? [])])
   return {
     id,
     titulo: fields.text('titulo'),

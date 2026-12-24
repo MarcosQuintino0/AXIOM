@@ -222,24 +222,35 @@ async function checkDatabaseTime(context: IntegrityContext, comparison: Comparac
   )
 }
 
-/** Counts shown to the developer, so they must be the ones written by the diagnosis. */
+/** Queries of the first call of each read, as the diagnosis of one version recorded them. */
+async function firstCalls(context: IntegrityContext, file: string): Promise<[string, number][]> {
+  const saved = (await readRecord(context, file))?.requisicoes
+  return (Array.isArray(saved) ? saved.filter(isRecord) : []).flatMap(
+    ({ requisicao, consultas_na_primeira_chamada: count }): [string, number][] =>
+      typeof count === 'number' ? [[String(requisicao), count]] : [],
+  )
+}
+
+/** Counts shown to the developer: the largest among the reads both versions answered. */
 async function checkFirstCalls(context: IntegrityContext, comparison: Comparacao): Promise<void> {
   const first = comparison.consultas_na_primeira_chamada
   if (!first) return
-  for (const side of ['original', 'alterada'] as const) {
-    const file = `diagnosticos/${comparison.id}-${comparison[side]}.json`
-    const saved = (await readRecord(context, file))?.requisicoes
-    const counts = (Array.isArray(saved) ? saved.filter(isRecord) : []).flatMap((item) =>
-      typeof item.consultas_na_primeira_chamada === 'number'
-        ? [item.consultas_na_primeira_chamada]
-        : [],
+  const file = (version: string) => `diagnosticos/${comparison.id}-${version}.json`
+  const original = await firstCalls(context, file(comparison.original))
+  const changed = await firstCalls(context, file(comparison.alterada))
+  const largest = (calls: [string, number][], other: [string, number][]) =>
+    Math.max(
+      ...calls.filter(([name]) => other.some(([same]) => same === name)).map(([, count]) => count),
     )
-    if (!counts.includes(first[side]))
-      context.problems.add(
-        `comparacoes/${comparison.id}.json`,
-        `"consultas_na_primeira_chamada" não é o que ${file} registra`,
-      )
-  }
+  if (
+    largest(original, changed) === first.original &&
+    largest(changed, original) === first.alterada
+  )
+    return
+  context.problems.add(
+    `comparacoes/${comparison.id}.json`,
+    `"consultas_na_primeira_chamada" não é o que ${file('*')} registra`,
+  )
 }
 
 async function exitCode(context: IntegrityContext, id: string): Promise<unknown> {
