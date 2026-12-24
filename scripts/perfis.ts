@@ -46,6 +46,7 @@ export const USAGE_SKILLS = [
   'qa-atualizar',
   'qa-automatizar',
   'qa-automatizar-api',
+  'qa-automatizar-tela',
   'qa-comparar',
   'qa-coordenar',
   'qa-documentar',

@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- A [automação de tela](docs/automacao-tela.md) chega com a skill `qa-automatizar-tela` e o comando `qa automation web`. `create` monta uma suíte Playwright em português, `check` liga cada caso a uma regra com trecho da fonte e `prove` repete a suíte e simula defeitos na rede para ver se os testes acusam. Comportamento sem regra vira pergunta e nunca esperado. Impacto MINOR compatível ([ADR 0071](docs/arquitetura/decisoes/0071-automacao-tela.md)).
+
 - O painel [AXIOM](docs/axiom.md) ganhou logo, tipografia, componentes e telas novas, em tema escuro e claro. O [design system](docs/design-system.md) define quando usar cada cor, tamanho e peça, e um teste compara o documento com os valores do código. Os dados de exemplo passam a ter seis automações, com uma sem leitura. Endereços, operações, perfil e histórico não mudam. Impacto MINOR compatível ([ADR 0069](docs/arquitetura/decisoes/0069-design-system.md)).
 
 - O [chamado de performance](docs/performance/padrao-chamado.md) passa a ser um `.md` curto: resumo, resultado, solução e riscos. O PDF e o HTML saem. Cada risco traz uma conclusão com prova ou uma pergunta para o dev, e o relatório recusa "não foi medido" e tarefas do QA nesse lugar. Em `achados.json`, `reproduzir` e `criterios_de_aceite` deixam de existir, e `riscos` ganha `conclusao` e `pergunta`. O módulo ainda não teve versão publicada.

@@ -4,7 +4,7 @@ Os perfis empacotam as skills para uso fora deste checkout, sem duplicar a fonte
 
 | Perfil | Fonte | Skills | Finalidade |
 | --- | --- | --- | --- |
-| `uso` | `skills/` | 21 operacionais | Investigar, planejar, automatizar e reportar QA funcional |
+| `uso` | `skills/` | 22 operacionais | Investigar, planejar, automatizar e reportar QA funcional |
 | `engenharia` | `engineering-skills/` | `qa-arquitetura`, `qa-avaliar-skill`, `qa-desenvolver`, `qa-evoluir`, `qa-qualidade` | Desenvolver e avaliar o próprio kit |
 | restrito | `skills/` | `qa-performance`, `qa-seguranca`, `qa-seguranca-codigo`, `qa-seguranca-relatorio` | Fora dos dois pacotes |
 

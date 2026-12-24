@@ -1,0 +1,82 @@
+# Automação de tela
+
+Cria testes de tela em Playwright para qualquer sistema web, a partir de um chamado, de uma tela, de uma mudança ou de uma regra. A [skill qa-automatizar-tela](../skills/qa-automatizar-tela/SKILL.md) conduz o trabalho e o comando `qa automation web` cria, confere e prova a suíte. Testes de API seguem na [automação de API](automacao-api.md).
+
+## A regra vem antes da tela
+
+Um teste verde que congela um defeito é pior do que não ter teste. Por isso, o que a tela ou o código fazem hoje serve para localizar campos e preparar dados, mas nunca para decidir o resultado esperado. O esperado vem de um documento, chamado, pedido ou resposta, com o trecho copiado da fonte.
+
+| Situação | Resultado |
+|---|---|
+| A regra diz X e o sistema faz Y | O teste espera X, fica vermelho e o defeito é registrado |
+| A regra não fala do assunto | Vira pergunta. Nenhum teste afirma o comportamento atual |
+| Duas fontes discordam | Vira pergunta com as duas citações |
+
+## Começar
+
+```sh
+qa automation web create ./suite-loja loja
+cd suite-loja
+npm install
+qa automation web check .
+qa automation web prove .
+```
+
+`create` recusa pasta ocupada. Com `--com-banco`, inclui o apoio para PostgreSQL. A suíte criada não depende do kit para rodar: `npm run testar` basta.
+
+## Como a suíte é organizada
+
+| Caminho | Conteúdo |
+|---|---|
+| `plano.json` | Fontes, regras com trecho literal, casos, perguntas, defeitos e o que ficou sem teste |
+| `docs/fontes/` | Cópia fiel dos documentos e do pedido que sustentam as regras |
+| `docs/sistema.md` | O que é preciso saber para rodar e manter |
+| `tests/` | Um assunto por arquivo, com condição, efeito e ID no título |
+| `src/telas/` | Localizadores e ações. A conferência fica no teste |
+| `src/massa/` | Criação e limpeza dos dados de cada teste |
+| `src/suporte/` | Acesso, ambiente, registro das chamadas e mecanismo da prova |
+| `ferramentas/mapa.ts` | Mostra papéis, nomes e chamadas de uma tela sem abrir o HTML inteiro |
+
+## Conferir
+
+`qa automation web check` lê a suíte sem executá-la. Ele bloqueia, entre outros pontos, trecho que não está na fonte, código ou tela usados como fonte, caso sem teste, teste sem caso, teste pulado ou focado, espera por tempo fixo, clique forçado e conferência que não compara nada.
+
+## Provar
+
+`qa automation web prove` só aprova a entrega quando as três etapas passam:
+
+1. **Conferência** do plano, dos tipos e do lint.
+2. **Três rodadas**, com a ordem embaralhada nas duas últimas. Os resultados precisam ser iguais. Vermelho só é aceito em caso ligado a um defeito declarado.
+3. **Sabotagem.** O comando grava as chamadas de cada teste e repete o teste com um erro simulado: a gravação não acontece, um campo volta trocado, uma falha aparece como sucesso, a lista vem vazia. O teste precisa acusar.
+
+A sabotagem acontece no navegador da suíte. O sistema testado não é alterado.
+
+| Veredito | Significado |
+|---|---|
+| `pronto` | Tudo passou e as sabotagens essenciais foram acusadas |
+| `pronto-com-defeitos` | O mesmo, com testes vermelhos ligados a defeitos declarados |
+| `reprovado` | Há motivo a resolver, listado com o caso e a correção |
+
+O resumo fica em `evidencias/prova.json`. `--casos ID,ID` e `--so rodadas` servem para iterar e não valem como entrega.
+
+## Revisão por outro agente
+
+No fim, a skill pede uma leitura independente. O papel é definido pela função, sem fixar o nome de um modelo:
+
+| Papel | Escolha |
+|---|---|
+| Autor | O modelo da sessão |
+| Revisor | O modelo econômico disponível no cliente, esforço baixo ou médio, em contexto novo e somente leitura |
+
+O revisor recebe a suíte e as fontes, sem a conversa do autor. Sem subagentes no cliente, abra uma sessão nova com o texto de [revisor](../skills/qa-automatizar-tela/references/revisor.md).
+
+## Banco de dados
+
+Prefira a API. O apoio opcional separa leitura, em transação somente leitura, de gravação, que exige a quantidade esperada de linhas e desfaz tudo se ela não bater. Veja [banco](../skills/qa-automatizar-tela/references/banco.md).
+
+## Limites
+
+- A prova mede a força contra erros vistos na rede. Um erro que só existe no desenho da tela depende das conferências do teste e da revisão.
+- Página renderizada no servidor, sem chamadas de dados, recebe menos sabotagens.
+- Telas abertas com `browser.newContext()` dentro do teste não são sabotadas.
+- O comando não confirma que a fonte está atualizada nem quem a aprovou.
