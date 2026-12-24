@@ -42,13 +42,6 @@
     "replacementHash": "c8a0a01ed5b1424b2a465d262bd966af168deb002d004331e8fd1aa2d67736cd"
   },
   {
-    "id": "883c48ece518bb79d09d0752cb149a0fd6c6a3c301874f3f136ca9bc2b8cbcea",
-    "reason": "O rótulo \"Não testado\" virou \"Falta uma resposta\". A asserção continua conferindo os três grupos e a ordem.",
-    "reference": "#122",
-    "replacement": "tests/unit/performance-panel.test.ts",
-    "replacementHash": "c8a0a01ed5b1424b2a465d262bd966af168deb002d004331e8fd1aa2d67736cd"
-  },
-  {
     "id": "84c892e742ce21f0773de794304f421d2ba7df1a5113a800e8f5cc891694f3e8",
     "reason": "As mesmas duas asserções sobre o ganho único passaram do HTML para o Markdown.",
     "reference": "#122",
@@ -68,13 +61,6 @@
     "reference": "#122",
     "replacement": "tests/unit/performance-report-integrity.test.ts",
     "replacementHash": "c554e930ec8235e76bd4816aa6a90d57faf37bd1d71db76550eb0b30bfe54099"
-  },
-  {
-    "id": "6db42e29362283466b07f24bd288294642c487e603afe697cddd273be6a8111a",
-    "reason": "O chamado passou a ter quatro partes. O teste confere a ordem nova, tempos, telas, diff, cuidados e como desfazer. A confirmação que falta no ambiente do QA é conferida no painel.",
-    "reference": "#122",
-    "replacement": "tests/unit/performance-report-ticket.test.ts",
-    "replacementHash": "bb0c79e006e0c12e43256e39064f28a07702856135da4b098da1fea52d8c8581"
   },
   {
     "id": "e1a8ec95ae468faf9b805cb934bfe8de3af534939602f85c79bf3527eaa4de11",
@@ -124,5 +110,26 @@
     "reference": "#122",
     "replacement": "tests/unit/performance-report.test.ts",
     "replacementHash": "d9f90edec6acade36f2b11917044a25aa86e966a1b119459586a5b1c2ef0a730"
+  },
+  {
+    "id": "eebbc6ed149e5b1ec388d1f063a0b468481492de33f1a874851375f29b569e3c",
+    "reason": "O rótulo \"Não testado\" virou \"Falta uma resposta\", e o exemplo da tela virou um parceiro externo. O teste confere os mesmos três grupos, a ordem e que pontos iguais são unidos.",
+    "reference": "#122",
+    "replacement": "tests/unit/performance-panel.test.ts",
+    "replacementHash": "c8a0a01ed5b1424b2a465d262bd966af168deb002d004331e8fd1aa2d67736cd"
+  },
+  {
+    "id": "91bd1e96ea73393ea3a2d5a42f1e9737f909a793b4c1da5d85df313219ef7123",
+    "reason": "O chamado passou a ter quatro partes. O teste confere a ordem nova, tempos, telas, diff, cuidados e como desfazer. A confirmação que falta no ambiente do QA é conferida no painel.",
+    "reference": "#122",
+    "replacement": "tests/unit/performance-report-ticket.test.ts",
+    "replacementHash": "bb0c79e006e0c12e43256e39064f28a07702856135da4b098da1fea52d8c8581"
+  },
+  {
+    "id": "00a329de076f592819c6a26818000e8204b7c0ea0f28e736cfd022307ffeec79",
+    "reason": "Avisar que falta uma tela é trabalho do QA. O teste foi renomeado e exige que o aviso apareça no painel e não no chamado.",
+    "reference": "#122",
+    "replacement": "tests/unit/performance-report-ticket.test.ts",
+    "replacementHash": "bb0c79e006e0c12e43256e39064f28a07702856135da4b098da1fea52d8c8581"
   }
 ]
