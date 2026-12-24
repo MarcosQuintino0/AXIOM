@@ -22,14 +22,38 @@ const counts = (keys: readonly string[]) => {
   return map
 }
 
-/** Paths whose query differs between the readings of the original are compared without it. */
-function volatilePaths(first: readonly string[], second: readonly string[]): Set<string> {
-  const [once, again] = [counts(first), counts(second)]
+const queryOf = (key: string): string[] => key.split('?')[1]?.split('&') ?? []
+
+const nameOf = (part: string) => part.split('=')[0]!
+
+/** The distinct values each query parameter of each path had in one reading. */
+function parameters(keys: readonly string[]): Map<string, Set<string>> {
+  const found = new Map<string, Set<string>>()
+  for (const key of keys)
+    for (const part of queryOf(key)) {
+      const id = `${pathOf(key)}?${nameOf(part)}`
+      found.set(id, (found.get(id) ?? new Set()).add(part))
+    }
+  return found
+}
+
+/**
+ * Query parameters, as "path?name", whose values differ between the two readings of the original,
+ * such as a timestamp. Only they are left out; the others are still compared.
+ */
+function volatileParameters(first: readonly string[], second: readonly string[]): Set<string> {
+  const [once, again] = [parameters(first), parameters(second)]
+  const equal = (left = new Set<string>(), right = new Set<string>()) =>
+    left.size === right.size && [...left].every((value) => right.has(value))
   return new Set(
-    [...first, ...second]
-      .filter((key) => once.get(key) !== again.get(key))
-      .map((key) => pathOf(key)),
+    [...once.keys(), ...again.keys()].filter((id) => !equal(once.get(id), again.get(id))),
   )
+}
+
+function without(key: string, loose: ReadonlySet<string>): string {
+  const path = pathOf(key)
+  const kept = queryOf(key).filter((part) => !loose.has(`${path}?${nameOf(part)}`))
+  return kept.length ? `${path}?${kept.join('&')}` : path
 }
 
 /** Keys whose count in the changed version is outside what the original did. */
@@ -144,14 +168,13 @@ export function compareCalls(
   changed: Shape,
   declared: readonly ChamadaEsperada[],
 ): CallComparison {
-  const loose = volatilePaths(first.chamadas, second.chamadas)
-  const fold = (keys: readonly string[]) =>
-    keys.map((key) => (loose.has(pathOf(key)) ? pathOf(key) : key))
+  const loose = volatileParameters(first.chamadas, second.chamadas)
+  const fold = (keys: readonly string[]) => keys.map((key) => without(key, loose))
   const [a, b, c] = [fold(first.chamadas), fold(second.chamadas), fold(changed.chamadas)]
   const different = differing(a, b, c)
   return {
     ...classify(different, { original: a, changed: c }, declared),
     changed: different.length > 0 || busier(first, second, changed),
-    unstable: [...loose],
+    unstable: [...loose].map((id) => id.replace(/\?(.*)$/, ' (parâmetro $1)')),
   }
 }

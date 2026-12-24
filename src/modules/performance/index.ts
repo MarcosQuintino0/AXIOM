@@ -26,6 +26,7 @@ export {
 export { describeScreen } from './screen/index.js'
 export { type MeasureRequest, measureScreen } from './screen/measure/index.js'
 export { healthNotice } from './shared/health.js'
+export { k6FolderProblems } from './shared/mission.js'
 export { type LoadedPerformanceMission, loadPerformanceMission } from './shared/mission.js'
 export { loadScreenMission } from './shared/screen-mission.js'
 export { withServer } from './shared/versions.js'

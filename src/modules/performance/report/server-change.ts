@@ -1,15 +1,12 @@
 /** The backend side of a screen correction, taken from the versions of the mission. */
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-
-import type { PerformanceVersion } from '../../../contracts/performance.js'
 import type { AchadoDeTela, MudancaNoServidor } from '../../../contracts/screen-finding.js'
-import { diffVersions, nothingToCompare, withoutGenerated } from '../shared/diff.js'
-import { BASELINE_VERSION } from '../shared/mission.js'
-import { isDependent } from './joint-arms.js'
+import { JOINT_FOLDER } from '../joint/prepare.js'
+import { loadChange } from './integrity.js'
+import { isDependent, type WholeComparison } from './joint-arms.js'
+import { type JointContext, loadJointEvidence } from './joint-evidence.js'
 import type { LoadedWhole } from './joint-model.js'
 import type { ReportMission } from './mission.js'
-import type { ScreenEvidence } from './screen-evidence.js'
+import { hasScreenComparison, type ScreenEvidence } from './screen-evidence.js'
 import type { Problems } from './shape.js'
 
 export interface ServerChange extends MudancaNoServidor {
@@ -25,106 +22,118 @@ export const SERVER_FOLDER = 'diffs-do-servidor'
 
 export interface ServerSource {
   loaded: ReportMission
-  /** Whole screen measurements, which also prove a server version. */
-  wholes: readonly LoadedWhole[]
+  problems: Problems
 }
 
 /** What the report needs to tell the server side of the screen findings. */
-export const serverSource = (
-  loaded: ReportMission,
-  wholes: readonly LoadedWhole[],
-): ServerSource => ({ loaded, wholes })
+export const serverSource = (loaded: ReportMission, problems: Problems): ServerSource => ({
+  loaded,
+  problems,
+})
 
-interface Measured {
-  original: string
-  /** Server diff saved by a whole screen measurement. */
-  saved?: string
-  /** The new screen does not run on the current server. */
-  needed?: boolean
+const wholeContext = ({ loaded, problems }: ServerSource): JointContext => ({
+  folder: loaded.dir,
+  screens: new Set(Object.keys(loaded.mission.frontend?.versoes ?? {})),
+  apis: new Set(Object.keys(loaded.mission.versoes)),
+  problems,
+})
+
+interface Asked {
+  achado: AchadoDeTela
+  evidence: ScreenEvidence
+  /** Whole screen measurements cited in `telas_inteiras`. */
+  wholes: readonly LoadedWhole[]
 }
 
-/** How the server version was measured with this screen; null when it never was. */
-function measuredWith(
-  { wholes }: ServerSource,
-  achado: AchadoDeTela,
-  evidence: ScreenEvidence,
-): Measured | null {
-  const versao = achado.servidor!.versao
-  const whole = wholes.find(
-    ({ entrada, comparison }) =>
-      entrada.tela === achado.id && comparison.versoes.api.alterada === versao,
-  )
-  if (whole)
-    return {
-      original: whole.comparison.versoes.api.original,
-      saved: whole.comparison.mudancas.api.arquivo,
-      needed: isDependent(whole.comparison),
-    }
-  return evidence.comparison.versao_api === versao ? { original: BASELINE_VERSION } : null
-}
-
-type Versions = Record<string, PerformanceVersion>
-
-/** The declared versions that have a folder to be compared. */
-function runnable({ versoes }: ReportMission['mission']): Versions {
-  const found = Object.entries(versoes).filter(([, version]) => version.pasta !== undefined)
-  // type rationale: a loaded mission with a folder declared the whole version.
-  return Object.fromEntries(found) as Versions
-}
-
-function diffOf({ loaded }: ServerSource, original: string, changed: string): string {
-  const { pasta_k6: k6, segredos_k6: secrets } = loaded.mission
-  const source = {
-    cwd: loaded.cwd,
-    dir: loaded.dir,
-    mission: { versoes: runnable(loaded.mission), pasta_k6: k6, segredos_k6: secrets },
+/** The whole screen measurements that tested this screen change with this server version. */
+async function measurementsOf(
+  source: ServerSource,
+  { achado, evidence, wholes }: Asked,
+): Promise<WholeComparison[]> {
+  const cited = wholes
+    .filter(({ entrada }) => entrada.tela === achado.id)
+    .map(({ comparison }) => comparison)
+  // The finding may cite the whole screen measurement as its only evidence.
+  if (!(await hasScreenComparison(source.loaded.dir, achado.comparacao))) {
+    const own = await loadJointEvidence(wholeContext(source), achado.comparacao)
+    if (own) cited.push(own.comparison)
   }
-  const { text, leftOut } = diffVersions(source, original, changed)
-  if (!text) throw nothingToCompare(original, changed, leftOut)
-  return text
+  return cited.filter(
+    ({ versoes }) =>
+      versoes.api.alterada === achado.servidor!.versao &&
+      versoes.tela.alterada === evidence.comparison.alterada,
+  )
 }
 
-/** A whole screen measurement saved the server diff, which must still be what the folders say. */
-function changedSince(source: ServerSource, saved: string, diff: string): boolean {
-  const measured = readFileSync(join(source.loaded.dir, saved), 'utf8')
-  return withoutGenerated(measured).trim() !== diff.trim()
-}
+const clean = (behaviour: WholeComparison['comportamento']) =>
+  behaviour !== null && behaviour.leitura_confiavel && behaviour.reprovam.length === 0
 
-/** Why the declared server version cannot be told, or its change. */
-function build(source: ServerSource, achado: AchadoDeTela, evidence: ScreenEvidence): ServerChange {
-  const server = achado.servidor!
-  const { versao } = server
-  if (versao === BASELINE_VERSION || !runnable(source.loaded.mission)[versao])
-    throw new Error(`"${versao}" precisa ser uma versão alterada de "versoes" na missão`)
-  const measured = measuredWith(source, achado, evidence)
-  if (!measured)
+function proven(found: readonly WholeComparison[], versao: string): WholeComparison {
+  if (!found.length)
     throw new Error(
-      `a versão "${versao}" do servidor não foi medida com esta tela: rode comparar-tela com --versao-api ${versao}, ou a tela inteira, e cite o resultado`,
+      `a mudança do servidor não foi provada com esta tela: rode comparar-conjunto com a versão "${versao}" e cite o resultado em "comparacao" ou em "telas_inteiras"`,
     )
-  if (measured.needed && server.ordem !== 'antes')
+  const good = found.find(
+    (item) =>
+      item.veredito.situacao === 'comprovado' &&
+      clean(item.comportamento) &&
+      clean(item.comportamento_so_api),
+  )
+  if (!good)
+    throw new Error(
+      `a medição conjunta da versão "${versao}" não está comprovada, ou reprovou o comportamento (com as duas mudanças ou só com o servidor): o servidor não vai no chamado`,
+    )
+  return good
+}
+
+/** Publishing the screen first needs a proof of the new screen on the current server. */
+function checkOrder(whole: WholeComparison, { achado, evidence }: Asked): void {
+  if (achado.servidor!.ordem === 'antes') return
+  if (isDependent(whole))
     throw new Error('a tela nova precisa do servidor novo: use "ordem": "antes"')
-  const diff = diffOf(source, measured.original, versao)
-  if (measured.saved && changedSince(source, measured.saved, diff))
-    throw new Error(`a pasta da versão "${versao}" mudou depois da medição: meça de novo`)
+  const { versao_api: used } = evidence.comparison
+  if (used !== null && used !== whole.versoes.api.original)
+    throw new Error(
+      'para publicar a tela antes do servidor, prove a tela nova com o servidor atual (comparar-tela); ou use "ordem": "antes"',
+    )
+}
+
+/** The diff saved while measuring, never one read again from the folder. */
+async function savedDiff(source: ServerSource, whole: WholeComparison): Promise<string> {
+  const context = {
+    folder: source.loaded.dir,
+    erroMaximoPercentual: 0,
+    problems: source.problems,
+  }
+  const change = { id: whole.id, mudanca: whole.mudancas.api }
+  const diff = await loadChange(context, change, `${JOINT_FOLDER}/${whole.id}.json`)
+  if (!diff) throw new Error('a medição conjunta não tem o diff do servidor: meça de novo')
+  return diff
+}
+
+async function build(source: ServerSource, asked: Asked): Promise<ServerChange> {
+  const server = asked.achado.servidor!
+  const whole = proven(await measurementsOf(source, asked), server.versao)
+  checkOrder(whole, asked)
   return {
     ...server,
-    original: measured.original,
-    diff,
-    arquivo: `${SERVER_FOLDER}/${achado.id}.diff`,
+    original: whole.versoes.api.original,
+    diff: await savedDiff(source, whole),
+    arquivo: `${SERVER_FOLDER}/${asked.achado.id}.diff`,
   }
 }
 
 /** Server side of one screen finding; null without one or when it has a problem. */
-export function serverChange(
+export async function serverChange(
   source: ServerSource,
-  { achado, evidence }: { achado: AchadoDeTela; evidence: ScreenEvidence },
-  problems: Problems,
-): ServerChange | null {
-  if (!achado.servidor) return null
+  asked: Asked,
+): Promise<ServerChange | null> {
+  if (!asked.achado.servidor) return null
   try {
-    return build(source, achado, evidence)
+    return await build(source, asked)
   } catch (error) {
-    problems.add(`${achado.id} servidor`, error instanceof Error ? error.message : String(error))
+    const reason = error instanceof Error ? error.message : String(error)
+    source.problems.add(`${asked.achado.id} servidor`, reason)
     return null
   }
 }

@@ -32,7 +32,7 @@ export interface TreeRules {
    * True when the folders above are source code, where "build", "out" or "target" are ordinary
    * package names and must not be skipped.
    */
-  isSource: (parents: readonly string[]) => boolean
+  isSource: (parents: readonly string[], name: string) => boolean
 }
 
 /** Inside `src/main`, the layout of Java projects. */
@@ -48,7 +48,7 @@ export function listFiles(root: string, rules: TreeRules): string[] {
       const skipped =
         TOOLING.includes(entry.name) ||
         isCacheFolder(entry.name, parents) ||
-        (!rules.isSource(parents) && rules.skip.includes(entry.name))
+        (!rules.isSource(parents, entry.name) && rules.skip.includes(entry.name))
       return entry.isDirectory() && !skipped ? visit(path) : []
     })
   return visit([]).sort()

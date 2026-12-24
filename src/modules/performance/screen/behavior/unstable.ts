@@ -1,16 +1,23 @@
 import { missing, sameLines } from './lines.js'
 
-/** A place whose content changes by itself, located by the line before it. */
+/** A place whose content changes by itself, located by one occurrence of the line before it. */
 interface Slot {
   previous: string
+  /** Which time the previous line shows up, counting from 1; 0 at the start of the reading. */
+  occurrence: number
   prefix: string
   suffix: string
 }
 
+interface Times {
+  fewest: number
+  most: number
+}
+
 export interface Volatile {
   slots: Slot[]
-  /** Lines that show up in only one of the two readings of the original. */
-  optional: Set<string>
+  /** Lines one reading of the original shows more times than the other, with both counts. */
+  optional: Map<string, Times>
   /** How many lines of the reading are affected. */
   count: number
 }
@@ -31,10 +38,19 @@ function commonEnd(first: string, second: string): string {
   return reverse(commonStart(reverse(first), reverse(second)))
 }
 
-function slotOf(previous: string, first: string, second: string): Slot {
+type Anchor = Pick<Slot, 'previous' | 'occurrence'>
+
+function slotOf(anchor: Anchor, first: string, second: string): Slot {
   const prefix = commonStart(first, second)
   const suffix = commonEnd(first.slice(prefix.length), second.slice(prefix.length))
-  return { previous, prefix, suffix }
+  return { ...anchor, prefix, suffix }
+}
+
+/** The last line of a reading and how many times it has shown up. */
+function anchorOf(lines: readonly string[]): Anchor {
+  const previous = lines.at(-1)
+  if (previous === undefined) return { previous: '', occurrence: 0 }
+  return { previous, occurrence: lines.filter((line) => line === previous).length }
 }
 
 const fits = (slot: Slot, line: string): boolean =>
@@ -44,14 +60,39 @@ const fits = (slot: Slot, line: string): boolean =>
 
 const masked = (slot: Slot) => `${slot.prefix}…${slot.suffix}`
 
+const timesOf = (lines: readonly string[], line: string) =>
+  lines.filter((other) => other === line).length
+
+/**
+ * Lines without the surplus ones: a text always shown three times and sometimes four loses only
+ * the fourth, so a missing third or a new fifth is still seen.
+ */
+function withoutSurplus(lines: readonly string[], optional: Volatile['optional']): boolean[] {
+  const seen = new Map<string, number>()
+  return lines.map((line) => {
+    const times = optional.get(line)
+    if (!times) return true
+    const time = (seen.get(line) ?? 0) + 1
+    seen.set(line, time)
+    return time <= times.fewest || time > times.most
+  })
+}
+
 /** Replace the volatile parts by "…", so three readings can be compared line by line. */
 export function stabilize(lines: readonly string[], volatile: Volatile): string[] {
   const after = Map.groupBy(volatile.slots, (slot) => slot.previous)
+  const seen = new Map<string, number>()
   const out: string[] = []
-  for (const line of lines) {
-    if (volatile.optional.has(line)) continue
-    const slot = after.get(out.at(-1) ?? '')?.find((item) => fits(item, line))
-    out.push(slot ? masked(slot) : line)
+  const kept = withoutSurplus(lines, volatile.optional)
+  for (const line of lines.filter((_, i) => kept[i])) {
+    const previous = out.at(-1)
+    const occurrence = previous === undefined ? 0 : seen.get(previous)
+    const slot = after
+      .get(previous ?? '')
+      ?.find((item) => item.occurrence === occurrence && fits(item, line))
+    const next = slot ? masked(slot) : line
+    seen.set(next, (seen.get(next) ?? 0) + 1)
+    out.push(next)
   }
   return out
 }
@@ -78,16 +119,19 @@ function pairs(first: readonly string[], second: readonly string[]) {
 
 /** Learn what changes by itself from two readings of the very same version. */
 export function learnVolatile(first: readonly string[], second: readonly string[]): Volatile {
-  const volatile: Volatile = { slots: [], optional: new Set(), count: 0 }
+  const volatile: Volatile = { slots: [], optional: new Map(), count: 0 }
   if (sameLines(first, second)) return volatile
   const { paired, extra } = pairs(first, second)
-  volatile.optional = new Set(extra)
+  for (const line of extra) {
+    const times = [timesOf(first, line), timesOf(second, line)]
+    volatile.optional.set(line, { fewest: Math.min(...times), most: Math.max(...times) })
+  }
+  const kept = withoutSurplus(first, volatile.optional)
   // Positions already masked, so that a chain of changing lines keeps matching.
   const done = new Map<number, string>()
-  for (const { at, other } of paired) {
-    let before = at - 1
-    while (before >= 0 && volatile.optional.has(first[before]!)) before--
-    const slot = slotOf(done.get(before) ?? first[before] ?? '', first[at]!, other)
+  for (const { at, other } of [...paired].sort((a, b) => a.at - b.at)) {
+    const before = first.slice(0, at).flatMap((line, i) => (kept[i] ? [done.get(i) ?? line] : []))
+    const slot = slotOf(anchorOf(before), first[at]!, other)
     volatile.slots.push(slot)
     done.set(at, masked(slot))
   }

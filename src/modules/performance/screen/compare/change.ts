@@ -5,6 +5,7 @@ import { digest } from '../../../../core/shared/hash.js'
 import {
   type DiffSource,
   diffVersions,
+  keepsOutputNames,
   leftOutWarning,
   nothingToCompare,
 } from '../../shared/diff.js'
@@ -13,12 +14,12 @@ import { listFiles } from '../../shared/tree.js'
 /** Binary assets a screen change often touches, which a text diff does not show. */
 const ASSETS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.svg', '.ico'])
 const FONTS = new Set(['.woff', '.woff2', '.ttf', '.otf'])
-const OUTPUTS = ['dist', 'build', 'out', 'coverage', 'node_modules', 'logs']
+const OUTPUTS = ['target', 'dist', 'build', 'out', 'coverage', 'node_modules', 'logs']
 
 const isAsset = (file: string) => ASSETS.has(extname(file)) || FONTS.has(extname(file))
 
 function assets(folder: string): Map<string, string> {
-  const files = listFiles(folder, { skip: OUTPUTS, isSource: (parents) => parents.includes('src') })
+  const files = listFiles(folder, { skip: OUTPUTS, isSource: keepsOutputNames(folder) })
   return new Map(
     files.filter(isAsset).map((file) => [file, digest(readFileSync(join(folder, file)))]),
   )

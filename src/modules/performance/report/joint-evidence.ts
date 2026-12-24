@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { isRecord } from '../../../contracts/record.js'
 import type { RodadaDeTela } from '../../../contracts/screen-compare.js'
 import type { Braco } from '../../../contracts/screen-joint.js'
+import type { VisitaMedida } from '../../../contracts/screen-measure.js'
 import { dependentOf } from '../joint/assemble.js'
 import { orderOf } from '../joint/order.js'
 import { JOINT_FOLDER } from '../joint/prepare.js'
@@ -19,6 +20,10 @@ import { Problems } from './shape.js'
 /** A whole screen measurement that still matches the visits it was computed from. */
 export interface JointEvidence {
   comparison: WholeComparison
+  /** The original against itself. */
+  stability: Arms
+  /** Visits of each round, by folder name such as `par-1-A`. */
+  visits: ReadonlyMap<string, VisitaMedida[]>
 }
 
 const stored = (value: unknown): unknown => JSON.parse(JSON.stringify(value)) as unknown
@@ -133,13 +138,18 @@ export interface JointContext {
   problems: Problems
 }
 
-async function verify(check: Check, found: WholeComparison, context: JointContext) {
+async function verify(
+  check: Check,
+  found: WholeComparison,
+  context: JointContext,
+): Promise<Arms | null> {
   checkVersions(check, found, context.apis)
   const arms = await readProgress(check, found)
   await checkDiffs(check, found)
-  if (!arms) return
+  if (!arms) return null
   await checkRounds(check, found, arms)
   checkResults(check, found, arms)
+  return arms
 }
 
 /** Read one whole screen measurement; null, with the problems, when it cannot be trusted. */
@@ -156,17 +166,19 @@ export async function loadJointEvidence(
     root: JOINT_FOLDER,
     visits: new Map(),
   }
+  let stability: Arms | null = null
   const file = await insideFile(context.folder, where)
   const value = file === null ? null : await readJson(file, where, problems)
   if (file === null) problems.add(where, 'a comparação conjunta não existe')
   else if (!hasShape(value, id)) problems.add(where, 'não é uma comparação conjunta com este id')
   else {
     try {
-      await verify(check, value, context)
+      stability = await verify(check, value, context)
     } catch {
       problems.add(where, 'faltam campos para conferir a comparação')
     }
   }
   context.problems.list.push(...problems.list)
-  return problems.list.length ? null : { comparison: value as WholeComparison }
+  if (problems.list.length || !stability) return null
+  return { comparison: value as WholeComparison, stability, visits: check.visits }
 }

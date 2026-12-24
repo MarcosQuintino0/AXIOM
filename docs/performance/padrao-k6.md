@@ -13,7 +13,7 @@ Medições, logs e relatórios ficam em `.qa/performance/<produto>/`.
 
 ## Organização
 
-Em uma pasta nova, `qa performance esqueleto-k6 --pasta DIR` cria os arquivos abaixo sem sobrescrever nenhum. Depois troque rotas, campos e conferências pelos do sistema.
+`qa performance esqueleto-k6 --missao missao.json` cria, na `pasta_k6` da missão, os arquivos abaixo sem sobrescrever nenhum. `--pasta DIR` escolhe outra pasta. Dentro do produto, só com `pasta_k6_dentro_do_produto: true`, depois de avisar e receber a confirmação. Depois troque rotas, campos e conferências pelos do sistema.
 
 ```text
 <pasta indicada>/

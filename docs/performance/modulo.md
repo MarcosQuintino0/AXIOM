@@ -82,9 +82,11 @@ Tudo fica em `.qa/performance/<produto>/`, fora do Git. Na pasta k6 que você in
 
 A cada execução, o relatório apaga só os arquivos que ele mesmo escreveu antes em `chamados/` e `diffs-do-servidor/`. Outros arquivos ficam.
 
-O diff ignora caches (como `.angular`, `.vite` e `.turbo`) e saídas de compilação e de teste (como `target`, `build`, `.next` e `coverage`). Dentro de `src/`, `build` e `coverage` continuam sendo código. Uma comparação medida antes disso não precisa ser refeita: o relatório tira esses arquivos do diff mostrado e não altera o diff gravado.
+O diff ignora caches (como `.angular`, `.vite` e `.turbo`) e saídas de compilação e de teste (como `target`, `build`, `.next` e `coverage`). `build`, `out`, `dist`, `coverage` e `target` só ficam fora na raiz da versão ou de um projeto (pasta com `package.json`, `pom.xml` e semelhantes). Mais fundo, ou dentro de `src/`, são código. Uma comparação medida antes disso não precisa ser refeita: o relatório tira esses arquivos do diff mostrado e não altera o diff gravado.
 
-Na tela, uma medida que não é a principal só aparece como maior ou menor quando a comparação a confirmou. Uma correção que também muda o servidor usa o campo `servidor` do achado, e o chamado traz os dois diffs e a ordem de publicação.
+Na tela, uma medida que não é a principal só aparece como maior ou menor quando a comparação a confirmou. Uma correção que também muda o servidor usa o campo `servidor` do achado. Ela exige a medição de tela e API juntas comprovada, que pode ser a única prova do achado, e o chamado traz os dois diffs, como foram gravados, e a ordem de publicação.
+
+O teste de carga citado no achado só vale completo, com a carga entregue e erros dentro do limite. Em missão só de tela não há carga: o chamado sai, e o aumento de chamadas fica em "Dev precisa avaliar".
 
 ## Como o antes e depois é provado
 

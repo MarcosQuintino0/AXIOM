@@ -135,8 +135,12 @@ export function versionFolderProblems(
   })
 }
 
-function k6FolderProblems(loaded: LoadedPerformanceMission): string[] {
-  const { pasta_k6: folder, pasta_k6_dentro_do_produto: confirmed } = loaded.mission
+/** New k6 files inside the analysed product need the confirmation of the mission. */
+export function k6FolderProblems(
+  loaded: LoadedPerformanceMission,
+  folder = loaded.mission.pasta_k6,
+): string[] {
+  const { pasta_k6_dentro_do_produto: confirmed } = loaded.mission
   const target = resolve(loaded.cwd, folder)
   if (confirmed === true || !loaded.sources.some((source) => inside(source, target))) return []
   return [

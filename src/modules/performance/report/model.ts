@@ -355,7 +355,10 @@ export async function loadModel(loaded: ReportMission, findingsPath: string): Pr
     comparisons: loadTests,
     demanded: demandedRoutes(measurements),
     replaced: replacedReasons(findings.substituidas),
-    server: serverSource(loaded, measurements),
+    server: serverSource(loaded, problems),
+    wholes: measurements,
+    apis: new Set(Object.keys(loaded.mission.versoes)),
+    erroMaximoPercentual: loaded.mission.limites?.erro_maximo_percentual ?? 0,
     problems,
     mask: masker(loaded),
   })

@@ -51,7 +51,7 @@ Os achados de tela vão em `achados_de_tela`, no mesmo `achados.json`. Você esc
 
 | Campo            | Regra                                                                                        |
 | ---------------- | -------------------------------------------------------------------------------------------- |
-| `comparacao`     | O `--id` usado em `comparar-tela`. A `alterada` e o roteiro são os que foram medidos.        |
+| `comparacao`     | O `--id` de `comparar-tela` ou, com `servidor`, o de `comparar-conjunto`.                    |
 | `prioridade`     | `alta`, `media` ou `baixa`.                                                                  |
 | `solucao.passos` | Opcional, só um cuidado que o diff não mostra.                                               |
 | `evidencias`     | Ao menos uma, nos formatos abaixo.                                                           |
@@ -60,13 +60,19 @@ Os achados de tela vão em `achados_de_tela`, no mesmo `achados.json`. Você esc
 | `servidor`       | Opcional, quando a correção também muda o servidor. Veja abaixo.                             |
 | `comparacao_api` | `--id` das comparações k6 feitas com o novo número de chamadas. Obrigatório se aumentou.     |
 
+O teste de carga só vale completo (5 pares), com a carga entregue e erros dentro do limite da missão. Missão só de tela não tem carga: o chamado sai com o aviso em "Dev precisa avaliar".
+
 ## Correção que também muda o servidor
 
 ```json
 "servidor": { "versao": "lote", "muda": "Nova rota que devolve os itens de uma vez.", "ordem": "antes" }
 ```
 
-`versao` é a cópia declarada em `versoes`, diferente da `original`. Ela precisa ter sido medida com esta tela: `--versao-api` no `comparar-tela` ou a tela inteira em `telas_inteiras`. `ordem` diz quando publicar o servidor em relação à tela: `antes`, `depois` ou `qualquer`. A CLI calcula o diff entre as duas pastas e o chamado traz "Na tela" e "No servidor". Não escreva o diff nem ponha arquivo extra no chamado.
+`versao` é a cópia declarada em `versoes`, diferente da `original`. O servidor só entra no chamado com uma [medição de tela e API juntas](../../qa-performance/references/conjunto.md) `comprovado` e sem reprovação de comportamento, com as duas mudanças e só com a do servidor. `comparar-tela --versao-api` não prova o servidor.
+
+**Caminho mais curto:** rode só o `comparar-conjunto` e ponha o `--id` dele em `comparacao`. Não precisa de `comparar-tela` nem de `telas_inteiras`: o antes e depois do chamado é hoje contra as duas mudanças. Se já houver `comparar-tela`, mantenha-o em `comparacao` e cite a medição conjunta em `telas_inteiras`.
+
+`ordem` diz quando publicar o servidor em relação à tela: `antes`, `depois` ou `qualquer`. `depois` e `qualquer` exigem também um `comparar-tela` com o servidor atual. O chamado traz "Na tela" e "No servidor", com o diff gravado durante a medição. Não escreva o diff nem ponha arquivo extra no chamado.
 
 ## Evidências
 

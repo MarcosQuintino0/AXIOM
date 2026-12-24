@@ -162,6 +162,11 @@ function checkMission(check: Check, comparison: ComparacaoDeTela): void {
     differs(check, '"medida_principal" desconhecida')
 }
 
+/** True when a comparison of this screen was recorded, sound or not. */
+export async function hasScreenComparison(folder: string, id: string): Promise<boolean> {
+  return (await insideFile(folder, `${SCREEN_FOLDER}/${id}.json`)) !== null
+}
+
 /** Partial split of the typical visit: the one with the median time until the data. */
 function splitOf(check: Check, side: Side, kind: TipoDeVisita): DivisaoDoTempo | null {
   const splits = visitsOf(check, side)

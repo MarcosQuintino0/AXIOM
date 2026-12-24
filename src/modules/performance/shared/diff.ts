@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -38,8 +39,8 @@ const NAMES = new Set(['Dockerfile', 'Makefile', 'go.mod', 'Gemfile', 'Rakefile'
 const BYPRODUCTS = /(\.(log|pyc|class|tsbuildinfo)|(^|\/)\.eslintcache)$/i
 const MAX_NAMED = 5
 /**
- * Written by building or testing. The same names are kept inside `src/`, where "build" or
- * "coverage" are ordinary source folders.
+ * Written by building or testing. They are left out only at the root of the version or of one of
+ * its projects: deeper, "build" or "coverage" are ordinary source folders, such as a page route.
  */
 const GENERATED = [
   'target',
@@ -60,6 +61,22 @@ const IGNORED = [...GENERATED, 'logs', 'log', 'data', 'dados']
 const NO_CONFIG = process.platform === 'win32' ? 'NUL' : '/dev/null'
 const BINARIES = /\.(jar|war|ear)$/i
 
+const PROJECT_FILES =
+  /^(package\.json|pom\.xml|build\.gradle(\.kts)?|go\.mod|Cargo\.toml|pyproject\.toml|setup\.py|.+\.csproj)$/
+
+const isProjectRoot = (folder: string) =>
+  readdirSync(folder).some((name) => PROJECT_FILES.test(name))
+
+/**
+ * True when a folder with an ignored name is kept: below `src/`, or an output name that is neither
+ * at the root of the version nor at the root of a project.
+ */
+export const keepsOutputNames =
+  (folder: string) =>
+  (parents: readonly string[], name: string): boolean =>
+    parents.includes('src') ||
+    (parents.length > 0 && GENERATED.includes(name) && !isProjectRoot(join(folder, ...parents)))
+
 const isSourceFile = (path: string) =>
   EXTENSIONS.has(extname(path).toLowerCase()) || NAMES.has(basename(path))
 
@@ -68,10 +85,9 @@ function versionFiles(folder: string, excluded: readonly string[] = []): string[
   const skipped = excluded
     .map((path) => relative(folder, path).replaceAll('\\', '/'))
     .filter((path) => path && !path.startsWith('..') && !isAbsolute(path))
-  return listFiles(folder, {
-    skip: IGNORED,
-    isSource: (parents) => parents.includes('src'),
-  }).filter((path) => !skipped.some((prefix) => path.startsWith(prefix + '/')))
+  return listFiles(folder, { skip: IGNORED, isSource: keepsOutputNames(folder) }).filter(
+    (path) => !skipped.some((prefix) => path.startsWith(prefix + '/')),
+  )
 }
 
 /** Source and configuration files of a version folder. */
@@ -83,7 +99,9 @@ export function isGeneratedPath(path: string): boolean {
   const folders = path.split('/').slice(0, -1)
   return folders.some((name, index) => {
     const parents = folders.slice(0, index)
-    return isCacheFolder(name, parents) || (!parents.includes('src') && GENERATED.includes(name))
+    // A saved diff does not say where the projects are: only the root and dot folders are sure.
+    const output = GENERATED.includes(name) && (index === 0 || name.startsWith('.'))
+    return isCacheFolder(name, parents) || output
   })
 }
 

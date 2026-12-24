@@ -9,13 +9,15 @@ Use quando o pedido envolve os dois lados de uma tela. Antes, peça a pasta do c
 3. **Analisar os dois lados**, pela [qa-performance-api](../../qa-performance-api/SKILL.md) (só as rotas da ponte) e pela [qa-performance-tela](../../qa-performance-tela/SKILL.md). Com subagentes, um por lado: passe os limites de QA, os caminhos dos arquivos (missão, roteiro, `causas.md`) e o texto curto da ponte, nunca o conteúdo dos arquivos. Um lado conta ao outro o que o afeta: campo sem uso, busca em lote que falta, chamada em fila ou repetida, ordem ou formato que muda.
 4. **Uma medição por vez na máquina**, k6 ou navegador. Os agentes leem em paralelo, mas não medem em paralelo.
 5. **Provar cada lado** como na skill dele (`comparar` na API, `comparar-tela` na tela).
-6. **Provar juntos**, quando os dois têm mudança que vale: `qa performance comparar-conjunto --missao missao.json --roteiro tela.json --api-alterada NOME_API --tela-alterada NOME_TELA --medida dados-prontos --id TELA-juntas`. Mede hoje, só a API, só a tela e as duas. Reserve até uma hora, em segundo plano, e aguarde o aviso de término, sem laço de consulta. Interrompeu, repita o mesmo comando.
+6. **Provar juntos**, quando os dois têm mudança que vale: `qa performance comparar-conjunto --missao missao.json --roteiro tela.json --api-alterada NOME_API --tela-alterada NOME_TELA --medida dados-prontos --id TELA-juntas`. Mede hoje, só a API, só a tela e as duas. Se a tela nova precisa de uma rota nova, acrescente `--tela-depende-da-api`: mede hoje, só a API e as duas. Reserve até uma hora, em segundo plano, e aguarde o aviso de término, sem laço de consulta. Interrompeu, repita o mesmo comando.
 7. Se a saída pedir novo teste de carga (a tela passa a chamar mais a API), rode o `comparar` das rotas citadas com o novo padrão de chamadas e anote o `--id` em `comparacao_api` do achado de tela.
 8. **Um `achados.json`** com `achados` (API), `achados_de_tela` e, se houve o passo 6, `telas_inteiras`. Depois `qa performance relatorio --missao missao.json --achados achados.json`.
 
 ```json
 "telas_inteiras": [{ "comparacao": "TELA-juntas", "tela": "PERF-101", "api": "PERF-001" }]
 ```
+
+Correção de tela que também muda o servidor, sem achado de API: este passo basta como prova. Declare `servidor` no achado de tela e ponha o `--id` em `comparacao`, como nos [achados de tela](../../qa-performance-tela/references/achados.md).
 
 `tela` é o `id` de um achado de tela e `api` o de um achado de API, com as mesmas versões medidas. Use `relacionados` no achado de tela quando um chamado precisa ser publicado antes do outro.
 

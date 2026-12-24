@@ -97,6 +97,14 @@ function serverSide({ servidor }: ScreenFinding) {
   return { servidor: { muda, diff, file: arquivo, ordem: publicationOrder(servidor) } }
 }
 
+/** Said when the screen asks more of the server and there is no load test to answer it. */
+export const untestedLoad = ({ semCarga }: ScreenFinding): string[] =>
+  semCarga.length
+    ? [
+        `Esta missão não tem teste de carga: ninguém mediu como o servidor aguenta a mais em ${semCarga.join(', ')}.`,
+      ]
+    : []
+
 /** One developer ticket of a screen correction, with every number taken from the evidence. */
 export function buildScreenTicket(
   finding: ScreenFinding,
@@ -117,7 +125,10 @@ export function buildScreenTicket(
     ...riskBlocks(
       finding,
       [],
-      moreCalls(evidence.calls).map((text) => [bold('Chamadas ao servidor:'), ` ${text}`]),
+      [...moreCalls(evidence.calls), ...untestedLoad(finding)].map((text) => [
+        bold('Chamadas ao servidor:'),
+        ` ${text}`,
+      ]),
     ),
     ...relatedBlocks(relations),
   ]

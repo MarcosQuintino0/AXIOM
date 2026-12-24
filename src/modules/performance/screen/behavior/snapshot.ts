@@ -17,7 +17,6 @@ export interface Snapshot {
 interface PageState {
   controls: string[]
   focus: string
-  height: number
 }
 
 /**
@@ -40,7 +39,7 @@ const PAGE_STATE = `(() => {
   const active = document.activeElement
   const focus = !active || active === document.body
     ? 'nenhum elemento' : active.tagName.toLowerCase() + ' "' + name(active) + '"'
-  return { controls: [...controls, ...images], focus, height: document.body.scrollHeight }
+  return { controls: [...controls, ...images], focus }
 })()`
 
 /** Hide the elements of `esconder` from the text readings; returns how to undo it. */
@@ -85,13 +84,16 @@ export async function takeSnapshot(
   hidden: readonly string[],
   secrets: readonly string[],
 ): Promise<Snapshot> {
-  const state = await page.evaluate<PageState>(PAGE_STATE)
   const address = new URL(page.url())
   const show = await hide(page, hidden)
+  // Read with `esconder` already hidden, so its controls are left out too.
+  const state = await page.evaluate<PageState>(PAGE_STATE)
   const aria = await page.locator('body').ariaSnapshot()
   const text = await page.locator('body').innerText()
   const title = await page.title()
   await show()
+  // The picture keeps the hidden parts in place, so it needs the height with them.
+  const height = await page.evaluate<number>('document.body.scrollHeight')
   const clean = (line: string) => maskText(line, secrets)
   return {
     estrutura: [
@@ -105,6 +107,6 @@ export async function takeSnapshot(
       .map((line) => clean(line.trim()))
       .filter(Boolean),
     foco: clean(state.focus),
-    print: await picture(page, hidden, secrets, state.height),
+    print: await picture(page, hidden, secrets, height),
   }
 }

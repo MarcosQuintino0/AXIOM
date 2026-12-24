@@ -1,5 +1,6 @@
 import type {
   ComparacaoDeTela,
+  ComportamentoDeTela,
   LinhaDeMedida,
   MedidaQueDecide,
 } from '../../../contracts/screen-compare.js'
@@ -214,19 +215,25 @@ export function situations(names: readonly string[]): string {
   return all.length ? `${all.join(', ')} e ${last}` : last
 }
 
+/** "As previsto" only for declared calls; more of them at once is told as it is. */
+function callsText({ declaradas, chamadas_mudaram }: ComportamentoDeTela): string {
+  if (declaradas.length)
+    return 'As chamadas ao servidor mudaram como previsto, e textos, botões e erros ficaram iguais.'
+  return chamadas_mudaram
+    ? 'A tela passa a fazer mais chamadas ao servidor ao mesmo tempo. Textos, botões e erros ficaram iguais.'
+    : 'Textos, botões, erros e chamadas ao servidor ficaram iguais.'
+}
+
 /** What the behaviour check found, in one or two sentences. */
 export function behaviourText({ comportamento }: Pick<ComparacaoDeTela, 'comportamento'>): string {
   if (!comportamento) return 'O comportamento não foi comparado.'
-  const { situacoes, reprovam, declaradas, imagens } = comportamento
+  const { situacoes, reprovam, imagens } = comportamento
   const compared = `Comparamos ${situations(situacoes)}, em janela larga e estreita`
   if (!comportamento.leitura_confiavel)
     return `${compared}, mas a leitura da tela não foi confiável e nada se conclui dela.`
   if (reprovam.length)
     return `${compared}: ${num(reprovam.length)} diferença(s) no que a tela mostra ou faz.`
-  const calls =
-    declaradas.length || comportamento.chamadas_mudaram
-      ? 'As chamadas ao servidor mudaram como previsto, e textos, botões e erros ficaram iguais.'
-      : 'Textos, botões, erros e chamadas ao servidor ficaram iguais.'
+  const calls = callsText(comportamento)
   const pictures = imagens.length
     ? ` A aparência mudou em ${num(imagens.length)} ponto(s), que estão no painel para olhar.`
     : ''

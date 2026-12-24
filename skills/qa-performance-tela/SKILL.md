@@ -27,7 +27,7 @@ Rode tudo em uma pasta de trabalho do QA, fora do produto. Os números saem da C
 6. **Mudar uma coisa por vez**, em uma cópia. Compile, rode os testes do próprio projeto e declare a versão na missão. Teste que falha descarta a mudança. Para descartar ideias em poucos minutos, use `comparar-tela` com `--ensaio`: não é prova.
 7. **Escolher a medida que decide antes de medir**, limpar a cópia do que não é a mudança e comparar: `qa performance comparar-tela --missao missao.json --roteiro tela.json --original original --alterada NOME --medida dados-prontos --id TELA-NOME`. Leva de 15 a 30 minutos: rode em segundo plano, um por vez, sem outro trabalho pesado, e aguarde o aviso de término, sem laço de consulta. Interrompeu, repita o mesmo comando.
 8. **Agir pelo resultado** (abaixo).
-9. **Achados** no [formato](references/achados.md), com os riscos respondidos pelo código. Se a correção também muda o servidor, declare `servidor` no mesmo achado.
+9. **Achados** no [formato](references/achados.md), com os riscos respondidos pelo código. Se a correção também muda o servidor, o passo 7 é o [`comparar-conjunto`](../qa-performance/references/conjunto.md) e o achado declara `servidor`.
 10. **Relatório:** `qa performance relatorio --missao missao.json --achados achados.json`. Se recusar, corrija o texto ou a evidência, nunca o número.
 
 | Medida (`--medida`)  | Quando a queixa é                         |
@@ -48,7 +48,7 @@ Mudança que só ajuda quem volta à tela (guarda no navegador) usa também `--v
 | `inconclusivo` | Diga o que faltou. Repita **no máximo uma vez**, com outro `--id` e um motivo concreto (máquina ocupada). |
 | `descartado`   | A mudança não serve: não melhorou, piorou outra medida ou mudou a tela. Só refaça com uma correção real.  |
 
-Nunca repita até dar certo, apague uma tentativa, troque a medida depois de ver o número ou edite o roteiro para esconder uma diferença. Se a mudança tira ou acrescenta chamadas de propósito, declare antes em `chamadas_esperadas`. Se a tela passa a chamar mais a API, o chamado exige um teste de carga dela ([qa-performance-api](../qa-performance-api/SKILL.md)).
+Nunca repita até dar certo, apague uma tentativa, troque a medida depois de ver o número ou edite o roteiro para esconder uma diferença. Se a mudança tira ou acrescenta chamadas de propósito, declare antes em `chamadas_esperadas`. Se a tela passa a chamar mais a API, o chamado exige um teste de carga dela ([qa-performance-api](../qa-performance-api/SKILL.md)); missão só de tela não tem carga e o chamado só avisa o dev.
 
 ## Encerrar
 

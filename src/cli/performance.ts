@@ -20,6 +20,7 @@ import {
   describeScreen,
   diagnoseRunning,
   healthNotice,
+  k6FolderProblems,
   type LoadedPerformanceMission,
   loadPerformanceMission,
   loadProblems,
@@ -34,7 +35,7 @@ import {
 } from '../modules/performance/index.js'
 
 const USAGE = `Uso: qa performance ETAPA --missao missao.json
-Etapas: conferir | mapear | esqueleto-k6 --pasta DIR | medir --teste arquivo --versao nome [--id nome] | diagnosticar --versao nome --requisicoes arquivo.json [--id nome] | comparar --teste arquivo --api "GET /x" --original a --alterada b [--pares 5] [--equivalencia requisicoes.json] [--estabilidade 2] [--id nome] | tela --roteiro tela.json --ambiente nome [--versao nome] --id nome | medir-tela --roteiro tela.json --versao nome [--versao-api original] [--visitas 5] [--id nome] | comparar-tela --roteiro tela.json --original a --alterada b --medida dados-prontos|conteudo-principal|tela-travada|tela-pulando --id nome [--visita primeira|retorno] [--pares 5] [--visitas 5] [--versao-api original] [--ensaio] | comparar-conjunto --roteiro tela.json --api-alterada a --tela-alterada t --medida dados-prontos --id nome [--api-original original] [--tela-original original] [--visita primeira|retorno] [--pares 5] [--visitas 5] [--tela-depende-da-api] | ponte --medida-tela id | relatorio --achados achados.json`
+Etapas: conferir | mapear | esqueleto-k6 [--pasta DIR] | medir --teste arquivo --versao nome [--id nome] | diagnosticar --versao nome --requisicoes arquivo.json [--id nome] | comparar --teste arquivo --api "GET /x" --original a --alterada b [--pares 5] [--equivalencia requisicoes.json] [--estabilidade 2] [--id nome] | tela --roteiro tela.json --ambiente nome [--versao nome] --id nome | medir-tela --roteiro tela.json --versao nome [--versao-api original] [--visitas 5] [--id nome] | comparar-tela --roteiro tela.json --original a --alterada b --medida dados-prontos|conteudo-principal|tela-travada|tela-pulando --id nome [--visita primeira|retorno] [--pares 5] [--visitas 5] [--versao-api original] [--ensaio] | comparar-conjunto --roteiro tela.json --api-alterada a --tela-alterada t --medida dados-prontos --id nome [--api-original original] [--tela-original original] [--visita primeira|retorno] [--pares 5] [--visitas 5] [--tela-depende-da-api] | ponte --medida-tela id | relatorio --achados achados.json`
 
 function parse(args: string[]) {
   return parseArgs({
@@ -111,6 +112,15 @@ function screenOnlyCheck(values: Values, cwd: string): string | undefined {
   if (!raw.frontend || raw.pasta_k6 !== undefined) return undefined
   const { mission } = loadScreenMission(path, cwd)
   return `Missão só de tela válida: ${mission.produto}. "conferir" é do lado da API (carga) e não se aplica aqui: use medir-tela e comparar-tela, que conferem a missão antes de abrir qualquer coisa.`
+}
+
+/** New k6 files follow the rule of `pasta_k6`: inside the product only when the mission says so. */
+function skeleton(values: Values, cwd: string): string {
+  const loaded = loadPerformanceMission(need(values, 'missao'), cwd)
+  const folder = resolve(cwd, values.pasta ?? loaded.mission.pasta_k6)
+  const [problem] = k6FolderProblems(loaded, folder)
+  if (problem) throw new Error(problem)
+  return createK6Skeleton(folder)
 }
 
 function mapStage(loaded: LoadedPerformanceMission): string {
@@ -291,8 +301,7 @@ export async function performanceCommand(args: string[], cwd: string): Promise<s
     const answer = screenOnlyCheck(values, cwd)
     if (answer) return answer
   }
-  if (positionals[0] === 'esqueleto-k6')
-    return createK6Skeleton(resolve(cwd, need(values, 'pasta')))
+  if (positionals[0] === 'esqueleto-k6') return skeleton(values, cwd)
   if (positionals[0] === 'medir-tela') return measureTela(values, cwd)
   if (positionals[0] === 'comparar-tela') return compareTela(values, cwd)
   if (positionals[0] === 'comparar-conjunto') return compareBoth(values, cwd)

@@ -1,9 +1,11 @@
 import type { Comparacao } from '../../../contracts/performance.js'
 import type { AchadoDeTela } from '../../../contracts/screen-finding.js'
 import { type Attachment, loadAttachment } from './attachments.js'
+import type { LoadedWhole } from './joint-model.js'
+import { findingEvidence } from './joint-screen.js'
 import { type Coverage, coverageOf, type LoadTest } from './load-tests.js'
 import { type AttemptSource, loadAttempts, type ScreenAttempt } from './screen-attempts.js'
-import { loadScreenEvidence, type ScreenEvidence } from './screen-evidence.js'
+import type { ScreenEvidence } from './screen-evidence.js'
 import { withheld } from './screen-reasons.js'
 import { screenPath } from './screen-words.js'
 import { type ServerChange, serverChange, type ServerSource } from './server-change.js'
@@ -21,6 +23,8 @@ export interface ScreenFinding {
   testes: LoadTest[]
   /** Routes that receive more calls and have no load test. */
   semTeste: string[]
+  /** Routes that receive more calls in a mission without load tests, for the developer to judge. */
+  semCarga: string[]
   /** Pictures as data URIs, when the finding cites them. */
   imagens: { antes: string; depois: string } | null
   /** Server change that goes in the same ticket. */
@@ -47,6 +51,12 @@ export interface ScreenLoad {
   /** Reason of each comparison declared in `substituidas`, by ID. */
   replaced: ReadonlyMap<string, string>
   server: ServerSource
+  /** Whole screen measurements cited in `telas_inteiras`. */
+  wholes: readonly LoadedWhole[]
+  /** Backend versions declared by the mission. */
+  apis: ReadonlySet<string>
+  /** Largest error share a load test may have. */
+  erroMaximoPercentual: number
   /** Masks secrets in every text shown to people. */
   mask: <Value>(value: Value) => Value
 }
@@ -62,7 +72,12 @@ async function picture(load: ScreenLoad, where: string, file: string): Promise<s
 function coverage(load: ScreenLoad, achado: AchadoDeTela, evidence: ScreenEvidence): Coverage {
   const rotas = [...(load.k6 ? evidence.rotas : []), ...(load.demanded.get(achado.id) ?? [])]
   return coverageOf(
-    { achado: achado.id, rotas: [...new Set(rotas)], cited: achado.comparacao_api ?? [] },
+    {
+      achado: achado.id,
+      rotas: [...new Set(rotas)],
+      cited: achado.comparacao_api ?? [],
+      erroMaximoPercentual: load.erroMaximoPercentual,
+    },
     load.comparisons,
     load.problems,
   )
@@ -81,6 +96,7 @@ async function screenFinding(
   const { tests, untested } = coverage(load, achado, evidence)
   return {
     achado: load.mask(achado),
+    semCarga: load.k6 ? [] : evidence.rotas,
     evidence: {
       ...evidence,
       comparison: load.mask(evidence.comparison),
@@ -90,7 +106,7 @@ async function screenFinding(
     testes: load.mask(tests),
     semTeste: untested,
     anexos,
-    servidor: load.mask(serverChange(load.server, { achado, evidence }, load.problems)),
+    servidor: load.mask(await serverChange(load.server, { achado, evidence, wholes: load.wholes })),
     imagens: imagens
       ? {
           antes: await picture(load, achado.id, imagens.antes),
@@ -113,7 +129,8 @@ export async function loadScreenReport(load: ScreenLoad): Promise<ScreenReport |
   const achados: ScreenFinding[] = []
   for (const achado of load.findings) {
     const context = { folder: load.folder, versions: load.versions, problems: load.problems }
-    const evidence = await loadScreenEvidence(context, achado.comparacao)
+    const joint = { ...context, screens: load.versions, apis: load.apis }
+    const evidence = await findingEvidence({ screen: context, joint }, achado)
     if (evidence) achados.push(await screenFinding(load, achado, evidence))
   }
   const delivered = new Set(

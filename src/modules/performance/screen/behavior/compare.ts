@@ -48,7 +48,7 @@ function section(trio: Trio, key: 'estrutura' | 'texto', found: Found): Text | u
   const where = placeOf(trio)
   for (const slot of volatile.slots)
     found.unstable.add(`${where}: ${plain(`${slot.prefix}…${slot.suffix}`)}`)
-  for (const line of volatile.optional) found.unstable.add(`${where}: ${plain(line)}`)
+  for (const line of volatile.optional.keys()) found.unstable.add(`${where}: ${plain(line)}`)
   const share = volatile.count / Math.max(trio.first[key].length, 1)
   if (share > UNSTABLE_LIMIT && volatile.count >= MIN_UNSTABLE_LINES)
     found.problems.add(

@@ -6,7 +6,7 @@ import { fewerCalls, moreCalls } from './screen-calls.js'
 import { timeSplit } from './screen-charts.js'
 import type { ScreenAttempt, ScreenFinding, ScreenReport } from './screen-model.js'
 import { measuresTables, pairsTable } from './screen-tables.js'
-import { loadTestText } from './screen-ticket.js'
+import { loadTestText, untestedLoad } from './screen-ticket.js'
 import { behaviourText, mainResult, screenPath, screenTitle, visitNames } from './screen-words.js'
 import { publicationOrder } from './server-change.js'
 import { priorityNames, statusNames } from './words.js'
@@ -154,7 +154,7 @@ function extra(finding: ScreenFinding): string {
 /** More calls are for the developer to judge; fewer are part of the result. */
 function callsNote(finding: ScreenFinding): string {
   const { calls } = finding.evidence
-  const more = [...moreCalls(calls), ...loadTestText(finding)]
+  const more = [...moreCalls(calls), ...untestedLoad(finding), ...loadTestText(finding)]
   if (moreCalls(calls).length)
     return block('Chamadas ao servidor: o dev precisa avaliar', '', list(more))
   const fewer = fewerCalls(calls)

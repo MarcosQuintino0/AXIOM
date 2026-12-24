@@ -26,6 +26,7 @@ export interface Demand {
   /** Routes the changed screen asks more of. */
   rotas: readonly string[]
   cited: readonly string[]
+  erroMaximoPercentual: number
 }
 
 export interface Coverage {
@@ -34,9 +35,28 @@ export interface Coverage {
   untested: string[]
 }
 
+/** Fewer pairs than this are a run that stopped before its end. */
+const MIN_PAIRS = 5
+const MIN_CHECKS_PERCENT = 99
+
+/** Why a comparison does not show that the server takes the new number of calls; null when it does. */
+function weakness({ pares, veredito }: Comparacao, limit: number): string | null {
+  if (veredito.situacao === 'descartado') return 'foi descartada'
+  if (pares.length < MIN_PAIRS)
+    return `está incompleta: ${pares.length} par(es) de ${MIN_PAIRS}; rode de novo até o fim`
+  const rounds = pares.flatMap((pair) => [pair.original, pair.alterada])
+  if (rounds.some((round) => round.descartadas > 0))
+    return 'não entregou a carga planejada: há requisições descartadas'
+  const failed = rounds.some(
+    (round) =>
+      round.erros_percentual > limit || (round.conferencias_percentual ?? 0) < MIN_CHECKS_PERCENT,
+  )
+  return failed ? 'teve erros ou conferências falhando acima do limite da missão' : null
+}
+
 /**
- * Which of the routes that receive more calls were tested again. A cited comparison must exist and
- * must not have refused its change.
+ * Which of the routes that receive more calls were tested again. A cited comparison must exist, be
+ * complete, have delivered its load within the error limit and not have refused its change.
  */
 export function coverageOf(
   demand: Demand,
@@ -46,8 +66,9 @@ export function coverageOf(
   const found = demand.cited.flatMap((id) => {
     const comparison = comparisons.get(id)
     if (!comparison) return []
-    if (comparison.veredito.situacao !== 'descartado') return [loadTestOf(comparison)]
-    problems.add(demand.achado, `"comparacao_api" cita "${id}", que foi descartada`)
+    const reason = weakness(comparison, demand.erroMaximoPercentual)
+    if (!reason) return [loadTestOf(comparison)]
+    problems.add(demand.achado, `"comparacao_api" cita "${id}", que ${reason}`)
     return []
   })
   const untested = demand.rotas.filter((route) => !found.some((test) => sameRoute(route, test.api)))
