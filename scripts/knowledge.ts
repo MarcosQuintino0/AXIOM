@@ -22,6 +22,7 @@ import { scenarioPlan } from '../src/modules/scenarios/index.js'
 import { continuityCommand } from './knowledge-continuity.js'
 import { renderKnowledgeMap } from './knowledge-map/index.js'
 import { queryOptions } from './knowledge-options.js'
+import { compactContext } from './knowledge-transport.js'
 
 const usage =
   'Expected sync|view|history|map|query|inventory|preview|apply|context|scenarios|rehearse QA_ROOT SCOPE.json [arguments]'
@@ -36,6 +37,30 @@ function rehearse([directory, file, request, ...extra]: string[]) {
   }
 }
 
+/**
+ * Accept `--compact` only as the last argument after the query text. It shapes this response alone,
+ * so it never reaches the query options shared with the mission observer.
+ */
+function respond(
+  flags: string[],
+  search: (options: ReturnType<typeof queryOptions>) => Parameters<typeof compactContext>[0],
+) {
+  const compact = flags.at(-1) === '--compact'
+  const result = search(queryOptions(compact ? flags.slice(0, -1) : flags))
+  return compact ? compactContext(result) : result
+}
+
+function queryAction(
+  root: string,
+  scope: ReturnType<typeof readKnowledgeScope>,
+  [text, ...flags]: string[],
+) {
+  requireThat(text && !text.startsWith('--'), usage)
+  return respond(flags, (options) =>
+    searchKnowledge(readKnowledge(root, scope), { text, ...options }),
+  )
+}
+
 function catalogAction(root: string, scope: ReturnType<typeof readKnowledgeScope>, args: string[]) {
   const [action, argument, ...options] = args
   requireThat(argument, usage)
@@ -43,7 +68,7 @@ function catalogAction(root: string, scope: ReturnType<typeof readKnowledgeScope
     const [task, text, ...flags] = options
     requireThat(task && text, usage)
     const view = readCollection(root, scope, argument)
-    return taskContext(view, task, { text, ...queryOptions(flags) })
+    return respond(flags, (query) => taskContext(view, task, { text, ...query }))
   }
   if (action === 'apply') {
     const [token] = options
@@ -76,9 +101,8 @@ function run([action, directory, file, argument, ...options]: string[]) {
     return catalogAction(root, scope, [action, argument, ...options])
   }
   if (action === 'query') {
-    requireThat(argument && !argument.startsWith('--'), usage)
-    const query = { text: argument, ...queryOptions(options) }
-    return searchKnowledge(readKnowledge(root, scope), query)
+    requireThat(argument, usage)
+    return queryAction(root, scope, [argument, ...options])
   }
   requireThat(!options.length, usage)
   if (action === 'sync') {

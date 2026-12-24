@@ -114,8 +114,8 @@ function countOutcome(counts: UsageCounts, outcome: ContextOutcome) {
   counts.gaps += gaps.length
   counts.excluded += excluded.length
   counts.omittedInactive += omitted.inactive
-  counts.omittedBudget += omitted.budget
-  counts.omittedLimit += omitted.limit
+  counts.omittedBudget += omitted.budget + (omitted.support?.budget ?? 0)
+  counts.omittedLimit += omitted.limit + (omitted.support?.limit ?? 0)
   counts.omittedContinuations += omitted.continuation ?? 0
   counts.continuations += hits.filter((hit) => hit.continuation).length
   counts.alerts += outcome.result.alerts?.length ?? 0

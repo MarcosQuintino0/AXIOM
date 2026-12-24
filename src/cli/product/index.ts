@@ -13,17 +13,19 @@ import { readSession } from '../../modules/product/session.js'
 import type { ResolvedProduct } from '../../modules/product/types.js'
 import { AmbiguousProduct, resolveProduct } from './profile.js'
 import { routeRequest } from './route.js'
+import { type KnowledgeLookup, observeLookup, pilotOptions } from './usage.js'
 
 type Route = ReturnType<typeof routeRequest>
 
 /** Retain the exact source grant. A stale catalog never falls back to unscoped search. */
-function references(product: ResolvedProduct, route: Route, text: string) {
+function references(product: ResolvedProduct, route: Route, text: string): KnowledgeLookup {
   if (!route.context.length) return { status: 'not-requested' }
   if (!existsSync(join(product.home, 'catalog.json'))) return { status: 'not-configured' }
   const view = readCollection(product.home, product.scope, 'catalog.json')
+  const query = { text, ...pilotOptions() }
   return {
     status: 'consulted',
-    results: route.context.map((task) => taskContext(view, task, { text })),
+    results: route.context.map((task) => taskContext(view, task, query)),
   }
 }
 
@@ -60,7 +62,7 @@ function resolveForEntry(cwd: string): ResolvedProduct | 'ambiguous' | undefined
   }
 }
 
-function safeReferences(product: ResolvedProduct, route: Route, text: string) {
+function safeReferences(product: ResolvedProduct, route: Route, text: string): KnowledgeLookup {
   try {
     return references(product, route, text)
   } catch {
@@ -73,10 +75,12 @@ function safeReferences(product: ResolvedProduct, route: Route, text: string) {
  * no new run and no second close. Without evidence on disk there is nothing to resume.
  */
 function resume(product: ResolvedProduct, route: Route, request: string) {
-  const knowledge = safeReferences(product, route, request)
+  const observed = observeLookup({ route: 'resume', requested: route.context.length }, () =>
+    safeReferences(product, route, request),
+  )
   const session = readSession(
     product,
-    knowledge.status === 'unavailable' ? 'unavailable' : 'available',
+    observed.knowledge.status === 'unavailable' ? 'unavailable' : 'available',
   )
   if (session.phase === 'prepared' && session.pending.length === 0)
     return { status: 'clarify', reason: 'no-session' }
@@ -90,7 +94,7 @@ function resume(product: ResolvedProduct, route: Route, request: string) {
     plan: describePlan(open ? route.skills : [], open && route.execute),
     executionRequested: open && route.execute,
     executionStarted: false,
-    knowledge,
+    ...observed,
   }
 }
 
@@ -118,7 +122,9 @@ export async function productCommand(cwd: string, args: string[]) {
     .filter(Boolean)
     .join(' ')
     .slice(0, 2000)
-  const knowledge = references(product, route, text)
+  const observed = observeLookup({ route: 'prepared', requested: route.context.length }, () =>
+    references(product, route, text),
+  )
   const local = await buildContext({ root, mission, query: text, limit: 6000 })
   return {
     status: 'prepared',
@@ -129,7 +135,7 @@ export async function productCommand(cwd: string, args: string[]) {
     plan: describePlan(route.skills, route.execute),
     executionRequested: route.execute,
     executionStarted: false,
-    knowledge,
+    ...observed,
     local,
     ...(route.impact ? { impact: await changes(product, text) } : {}),
     observations: recentMissions(product),
