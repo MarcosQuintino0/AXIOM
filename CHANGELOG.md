@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- A análise de performance passa a cobrir telas, com a skill [`qa-performance-tela`](skills/qa-performance-tela/SKILL.md) e a entrada [`qa-performance`](skills/qa-performance/SKILL.md) escolhendo API, tela ou os dois. Os comandos `medir-tela`, `comparar-tela`, `ponte` e `comparar-conjunto` medem a tela no navegador instalado, conferem o comportamento e comparam os dois lados juntos, só em ambiente local e com a mudança em cópia descartável. A missão ganha o bloco `frontend` e `achados.json`, `achados_de_tela` e `telas_inteiras`. As skills ficam fora dos pacotes portáteis. Impacto MINOR compatível ([ADR 0070](docs/arquitetura/decisoes/0070-tela-local.md)).
+
 - A skill [`qa-performance`](skills/qa-performance/SKILL.md) passa a ser uma entrada curta que escolhe o lado da análise; o método de API vai para [`qa-performance-api`](skills/qa-performance-api/SKILL.md), sem mudança de conteúdo nos comandos. As duas ficam fora dos pacotes portáteis. Impacto PATCH.
 
 - O painel [AXIOM](docs/axiom.md) ganhou logo, tipografia, componentes e telas novas, em tema escuro e claro. O [design system](docs/design-system.md) define quando usar cada cor, tamanho e peça, e um teste compara o documento com os valores do código. Os dados de exemplo passam a ter seis automações, com uma sem leitura. Endereços, operações, perfil e histórico não mudam. Impacto MINOR compatível ([ADR 0069](docs/arquitetura/decisoes/0069-design-system.md)).

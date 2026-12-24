@@ -1,8 +1,8 @@
 # Módulo de performance
 
-O módulo mede as APIs de um backend local, procura a causa da lentidão, testa uma melhoria em uma cópia e entrega um painel e um chamado para o dev. Os números saem sempre da CLI. O agente interpreta, mas não calcula nem digita resultado.
+O módulo mede as APIs de um backend local e as telas de um frontend local, procura a causa da lentidão, testa uma melhoria em uma cópia e entrega um painel e um chamado para o dev. Os números saem sempre da CLI. O agente interpreta, mas não calcula nem digita resultado.
 
-Leia também os [limites](escopo.md), o [padrão do código k6](padrao-k6.md), o [padrão do chamado](padrao-chamado.md) e os [cenários do dia a dia](cenarios.md). Um agente segue a skill [qa-performance](../../skills/qa-performance/SKILL.md).
+Leia também os [limites](escopo.md), o [padrão do código k6](padrao-k6.md), o [padrão do chamado](padrao-chamado.md) e os [cenários do dia a dia](cenarios.md). Um agente segue a skill [qa-performance](../../skills/qa-performance/SKILL.md), que escolhe entre API, tela ou os dois.
 
 ## Pedidos comuns
 
@@ -10,6 +10,8 @@ Leia também os [limites](escopo.md), o [padrão do código k6](padrao-k6.md), o
 | ---------------------------------------------- | ----------------------------------------------------------------------- |
 | "Analise a performance deste sistema"          | Fluxo completo com as APIs mais representativas                         |
 | "Teste a API de pedidos"                       | Fluxo completo em uma API                                               |
+| "Essa tela demora"                             | Fluxo da tela                                                           |
+| "Essa tela, do front e do back"                | Medida da tela, ponte, os dois lados e a comparação conjunta            |
 | "Leia estes relatórios e o código"             | Somente leitura. As melhorias saem como hipóteses                       |
 | "Quantos usuários este endpoint aguenta aqui?" | Repete `medir` com cargas crescentes dentro do limite, sem mudar código |
 | "Ficou mais lento que a versão anterior?"      | Compara duas versões                                                    |
@@ -26,14 +28,32 @@ qa performance comparar --missao missao.json --teste testes/listar.teste.ts --ap
 qa performance relatorio --missao missao.json --achados achados.json
 ```
 
-| Etapa          | O que faz                                                                                        |
-| -------------- | ------------------------------------------------------------------------------------------------ |
-| `conferir`     | Verifica autorização, período, endereço local, banco local, pasta do k6 e cópias sem remoto Git. |
-| `mapear`       | Lista os endpoints e os sinais de suspeita no código.                                            |
-| `medir`        | Executa uma rodada de um teste contra uma versão.                                                |
-| `diagnosticar` | Conta as consultas por requisição, com a primeira chamada à parte, e guarda o plano dos `SELECT`.  |
-| `comparar`     | Testa a estabilidade, alterna pares de rodadas, compara as respostas e dá o veredito.            |
-| `relatorio`    | Valida os achados e gera o resultado, o resumo, o painel e os chamados.                          |
+| Etapa          | O que faz                                                                                         |
+| -------------- | ------------------------------------------------------------------------------------------------- |
+| `conferir`     | Verifica autorização, período, endereço local, banco local, pasta do k6 e cópias sem remoto Git.  |
+| `mapear`       | Lista os endpoints e os sinais de suspeita no código.                                             |
+| `medir`        | Executa uma rodada de um teste contra uma versão.                                                 |
+| `diagnosticar` | Conta as consultas por requisição, com a primeira chamada à parte, e guarda o plano dos `SELECT`. |
+| `comparar`     | Testa a estabilidade, alterna pares de rodadas, compara as respostas e dá o veredito.             |
+| `relatorio`    | Valida os achados e gera o resultado, o resumo, o painel e os chamados.                           |
+
+## Tela
+
+```sh
+qa performance medir-tela --missao missao.json --roteiro tela.json --versao original --id pedidos-antes
+qa performance comparar-tela --missao missao.json --roteiro tela.json --original original --alterada leve --medida dados-prontos --id pedidos-leve
+qa performance ponte --missao missao.json --medida-tela pedidos-antes
+qa performance comparar-conjunto --missao missao.json --roteiro tela.json --api-alterada lote --tela-alterada leve --medida dados-prontos --id pedidos-juntas
+```
+
+| Etapa               | O que faz                                                                        |
+| ------------------- | -------------------------------------------------------------------------------- |
+| `medir-tela`        | Mede a tela no navegador: tempos, divisão do tempo, chamadas e pistas.           |
+| `comparar-tela`     | Confere que a tela se comporta igual e compara duas cópias do frontend em pares. |
+| `ponte`             | Diz quais rotas da API pesam na tela medida.                                     |
+| `comparar-conjunto` | Mede hoje, só a API, só a tela e as duas juntas.                                 |
+
+A missão da tela acrescenta o bloco `frontend`. Veja o [modelo e o roteiro](../../skills/qa-performance-tela/references/roteiro.md) e o [formato dos achados](../../skills/qa-performance-tela/references/achados.md). A decisão está no [ADR 0070](../arquitetura/decisoes/0070-tela-local.md).
 
 ## O painel
 

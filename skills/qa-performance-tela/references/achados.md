@@ -1,0 +1,73 @@
+# Achados de tela
+
+Os achados de tela vão em `achados_de_tela`, no mesmo `achados.json`. Você escreve texto e referências; a CLI escreve os números e o título. `achados`, `sem_recomendacao` e `limites` são obrigatórios, mesmo vazios.
+
+```json
+{
+  "formato": "performance-achados-v1",
+  "achados": [],
+  "achados_de_tela": [
+    {
+      "id": "PERF-101",
+      "acao": "Abrir o extrato do cliente",
+      "tela": "Extrato do cliente",
+      "prioridade": "alta",
+      "comparacao": "extrato-uma-passada",
+      "explicacao": "A tabela demora e a tela fica sem responder enquanto é montada.",
+      "causa": { "texto": "Cada linha soma de novo todas as anteriores.", "evidencias": ["E1"] },
+      "solucao": {
+        "hoje": "Para cada linha, a tela percorre a lista inteira.",
+        "muda": "Os saldos são calculados uma vez e cada linha só lê o seu.",
+        "motivo": "O trabalho deixa de crescer com o quadrado da lista."
+      },
+      "riscos": [
+        {
+          "alvo": "Valor do saldo",
+          "conclusao": "não muda",
+          "descricao": "A lista já chega ordenada pelo mesmo critério da soma, e a conta continua em centavos.",
+          "situacao": "nenhum-impacto-encontrado",
+          "evidencias": ["E1"]
+        }
+      ],
+      "evidencias": [
+        {
+          "id": "E1",
+          "tipo": "codigo",
+          "mostra": "Soma dentro do laço das linhas",
+          "arquivo": "src/Extrato.tsx",
+          "linha": 40,
+          "trecho": "saldoAte(lancamentos, l)"
+        }
+      ],
+      "condicoes": "Frontend e backend locais, com massa sintética.",
+      "nao_verificado": ["Aparelho real do usuário"],
+      "desfazer": "Voltar a soma para dentro da linha. Não há mudança no servidor."
+    }
+  ],
+  "sem_recomendacao": [],
+  "limites": ["Uma máquina só, com rede e processador reduzidos pelo navegador"]
+}
+```
+
+| Campo            | Regra                                                                                                                 |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `comparacao`     | O `--id` usado em `comparar-tela`. A `alterada` e o roteiro são os que foram medidos.                                 |
+| `prioridade`     | `alta`, `media` ou `baixa`.                                                                                           |
+| `solucao.passos` | Opcional, só um cuidado que o diff não mostra.                                                                        |
+| `evidencias`     | `codigo`, `busca` ou `arquivo` (como um `causas.md`), nos [formatos](../../qa-performance-api/references/achados.md). |
+| `imagens`        | Opcional: `{ "antes": "...", "depois": "..." }`, dois arquivos da pasta de evidências.                                |
+| `relacionados`   | Outro chamado: `{ "achado": "PERF-001", "ordem": "antes" }` (`antes`, `depois`, `qualquer`).                          |
+| `comparacao_api` | `--id` das comparações k6 feitas com o novo número de chamadas. Obrigatório se aumentou.                              |
+
+Nos textos não escreva tempos, porcentagens, "vezes" como número medido nem siglas de métrica: o relatório recusa.
+
+## Riscos, respondidos pelo código
+
+Antes de escrever, leia: quem mais usa o que mudou; o que fica guardado e quem limpa; ordem, filtro, arredondamento, totais e texto vazio; permissão por perfil; atrasos que são regra; quantas chamadas simultâneas a API passa a receber.
+
+- Respondido: `nenhum-impacto-encontrado` ou `impacto-confirmado`, com `conclusao`, `descricao` e evidência.
+- Em aberto: `possivel-impacto` ou `nao-verificado`, com `pergunta` terminada em "?" (e `motivo` no `nao-verificado`). Só quando o código não responde.
+
+Nunca escreva "sem risco". "Não medimos" não é risco. O que é trabalho do QA vai para `nao_verificado`. Não repita que a tela ficou igual: a CLI já escreve o que comparou.
+
+Só a comparação `comprovado` gera chamado. As demais aparecem sozinhas no relatório como tentativas: não apague as pastas delas.

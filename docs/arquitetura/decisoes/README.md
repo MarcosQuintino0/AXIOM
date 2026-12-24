@@ -102,3 +102,4 @@ O que muda, em quais componentes e por quê?
 
 Qual o benefício, o custo, a evidência de funcionamento e quando rever?
 ```
+| [0070 · Performance de tela](0070-tela-local.md) | Como medir e provar uma melhoria de tela sem escrever no produto nem sair do ambiente local? |
