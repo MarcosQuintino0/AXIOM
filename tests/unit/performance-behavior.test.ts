@@ -42,7 +42,8 @@ test('equal readings refuse nothing and flag nothing', () => {
 test('removed text is named for a person', () => {
   const [difference, ...rest] = compare({ texto: ['Pedidos', 'Exportar', 'Ana'] }).reprovam
   assert.equal(rest.length, 0)
-  assert.match(difference!.original, /sumiu: Total R\$ 10,00/)
+  assert.match(difference!.original, /estava na tela: "Total R\$ 10,00"/)
+  assert.equal(difference!.alterada, 'sumiu (1 linha)')
 })
 
 test('the same lines in another order are refused', () => {
@@ -54,7 +55,10 @@ test('a disabled button is refused', () => {
   const estrutura = base.estrutura.map((line) =>
     line.replace('"Exportar"', '"Exportar" [disabled]'),
   )
-  assert.match(compare({ estrutura }).reprovam[0]!.alterada, /disabled/)
+  assert.match(
+    compare({ estrutura }).reprovam[0]!.alterada,
+    /virou botão "Exportar" \(desabilitado\)/,
+  )
 })
 
 test('only a console error the original did not have is refused', () => {
@@ -81,7 +85,8 @@ test('a screen that mostly changes by itself cannot support proof', () => {
     texto: Array.from({ length: 10 }, (_, i) => `id ${seed}${i}`),
   })
   const result = compareReadings(reading(ids('a')), reading(ids('b')), reading(ids('c')))
-  assert.match(result.reprovam[0]!.alterada, /não dá para comprovar/)
+  assert.equal(result.leitura_confiavel, false)
+  assert.match(result.problemas[0]!, /mudam sozinhas/)
 })
 
 test('a declared change of calls is accepted only when it matches exactly', () => {
@@ -93,6 +98,14 @@ test('a declared change of calls is accepted only when it matches exactly', () =
   assert.deepEqual(accepted.reprovam, [])
   assert.equal(accepted.declaradas.length, 1)
   assert.equal(accepted.chamadas_mudaram, true)
+  assert.deepEqual(accepted.chamadas_por_situacao, [
+    {
+      situacao: 'abertura',
+      janela: 'computador',
+      original: { total: 3, simultaneas: 1 },
+      alterada: { total: 2, simultaneas: 1 },
+    },
+  ])
   assert.equal(run([{ ...rule, para: 0 }]).reprovam.length > 0, true)
   assert.equal(run([]).reprovam[0]!.tipo, 'chamadas')
   const otherQuery = ['GET /api/orders?page=1', 'GET /api/stock']
@@ -115,10 +128,39 @@ test('a failed step, lost focus and a lost download are refused', () => {
   assert.match(run({ downloads: [] }).reprovam[0]!.original, /a\.xlsx/)
 })
 
-test('a step that fails already in the original gives no proof', () => {
+test('a step that fails in the original, or in only one of its readings, gives no proof', () => {
   const broken = { falhas: ['"#x" não apareceu'] }
-  const result = compareReadings(reading(broken), reading(broken), reading(broken))
-  assert.match(result.reprovam[0]!.original, /nem na original/)
+  const always = compareReadings(reading(broken), reading(broken), reading(broken))
+  assert.equal(always.leitura_confiavel, false)
+  assert.match(always.problemas[0]!, /nem na original/)
+  const once = compareReadings(reading(broken), reading(), reading())
+  assert.equal(once.leitura_confiavel, false)
+  assert.match(once.problemas[0]!, /não se comportou igual/)
+})
+
+test('a changed column is told with its name, an example and the number of rows', () => {
+  const table = (balance: (row: number) => string) => ({
+    texto: [
+      'Extrato',
+      'Vencimento\tValor\tSaldo',
+      ...Array.from({ length: 1507 }, (_, row) => `dia ${row}\tR$ 1,00\t${balance(row)}`),
+    ],
+  })
+  const before = table((row) => `R$ ${row},00`)
+  const result = compareReadings(
+    reading(before),
+    reading(before),
+    reading(table((row) => `R$ ${row},50`)),
+  )
+  assert.equal(
+    result.reprovam[0]!.alterada,
+    'a coluna "Saldo" mudou em 1.507 linhas; exemplo: R$ 0,00 virou R$ 0,50',
+  )
+  const hidden = {
+    texto: before.texto.map((line) => line.split('\t').slice(0, 2).join('\t')),
+  }
+  const narrow = compareReadings(reading(before), reading(before), reading(hidden))
+  assert.match(narrow.reprovam[0]!.alterada, /a coluna "Saldo" não aparece mais/)
 })
 
 test('pixel differences are reported for analysis and never refuse', () => {

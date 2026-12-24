@@ -124,6 +124,7 @@ function behaviourOf(extra: ScreenSetup['behaviour']) {
     imagens: [],
     instaveis: [],
     chamadas_mudaram: false,
+    chamadas_por_situacao: [],
     ...extra,
   }
 }

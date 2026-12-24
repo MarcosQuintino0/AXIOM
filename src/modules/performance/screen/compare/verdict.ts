@@ -53,6 +53,7 @@ export function stabilityOf(arms: Arms, { medida, visita }: Deciding): Stability
   }
 }
 
+/** Smallest gain, in percent, that the noise of the machine allows to be called proven. */
 export const requiredGain = (stability: Stability): number =>
   Math.max(MIN_GAIN_PERCENT, stability.diferenca_percentual * NOISE_FACTOR)
 
@@ -142,26 +143,25 @@ const verdict = (situacao: Verdict['situacao'], ...motivos: string[]): Verdict =
   motivos,
 })
 
-/** How `screen/behavior` words what the script, not the change, got wrong. */
-const BROKEN_SCRIPT = 'não funcionou nem na original'
-const UNSTABLE_SCREEN = 'não dá para comprovar o comportamento'
+/** A reading that cannot be trusted neither proves nor discards anything. */
+function unreadableBehaviour(comportamento: VerdictInput['comportamento']): Verdict | undefined {
+  if (!comportamento || comportamento.leitura_confiavel) return undefined
+  return verdict(
+    'inconclusivo',
+    ...comportamento.problemas
+      .slice(0, 4)
+      .map((problem) => `a leitura do comportamento não é confiável: ${problem}`),
+  )
+}
 
 /** What the user would see differently discards the change, whatever the numbers say. */
 function behaviourRefusal(comportamento: VerdictInput['comportamento']): Verdict | undefined {
   const found = comportamento?.reprovam ?? []
   if (!found.length) return undefined
   const [first] = found
-  // A script that fails on the original says nothing about the change: it must be fixed first.
-  const scriptFault = (item: (typeof found)[number]) =>
-    item.original.startsWith(BROKEN_SCRIPT) || item.alterada.startsWith(UNSTABLE_SCREEN)
-  if (found.every(scriptFault))
-    return verdict(
-      'inconclusivo',
-      `ajuste o roteiro, em "${first!.situacao}": ${first!.original}; ${first!.alterada}`,
-    )
   return verdict(
     'descartado',
-    `o comportamento mudou em ${found.length} ponto(s), como ${first!.tipo} em "${first!.situacao}" (${first!.janela})`,
+    `o comportamento mudou em ${found.length} ponto(s), como ${first!.tipo} em "${first!.situacao}" (${first!.janela}): ${first!.alterada}`,
   )
 }
 
@@ -247,7 +247,10 @@ function judgeSpeed(input: VerdictInput): Verdict {
 
 /** Criteria in order: behaviour, measurement quality, regressions, then speed. */
 export function judgeScreen(input: VerdictInput): Verdict {
-  const refused = behaviourRefusal(input.comportamento) ?? measurementRefusal(input)
+  const refused =
+    unreadableBehaviour(input.comportamento) ??
+    behaviourRefusal(input.comportamento) ??
+    measurementRefusal(input)
   if (refused) return refused
   const early = stoppedEarly(input)
   if (early) return early

@@ -35,12 +35,16 @@ const domQuiet = (quiet: number): boolean => {
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** Wait until the network and the DOM are quiet, or give up after the cap. */
+/**
+ * Wait until the network and the DOM are quiet, or give up after the cap. The quiet period is
+ * counted from this call, made after an action: a delayed request (a search that waits before
+ * asking) has time to be born, however long the screen had been still before.
+ */
 export async function settle(page: Page, watch: PageWatch, capMs = CAP_MS): Promise<void> {
-  const limit = Date.now() + capMs
-  while (Date.now() < limit) {
+  const start = Date.now()
+  while (Date.now() - start < capMs) {
     await pause(100)
-    if (watch.pending() || watch.idleFor() < QUIET_MS) continue
+    if (Date.now() - start < QUIET_MS || watch.pending() || watch.idleFor() < QUIET_MS) continue
     // A navigation in progress destroys the context: the next turn asks again.
     if (await page.evaluate(domQuiet, QUIET_MS).catch(() => false)) return
   }

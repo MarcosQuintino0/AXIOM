@@ -1,7 +1,8 @@
 import type { ComportamentoDeTela, DiferencaDeTela } from '../../../../contracts/screen-compare.js'
 import type { ChamadaEsperada } from '../script-extras.js'
 import { compareCalls } from './calls.js'
-import { describeDifference, missing } from './lines.js'
+import { describeDifference, plain } from './describe.js'
+import { missing } from './lines.js'
 import { comparePictures } from './pixels.js'
 import type { ScreenReading, SituationReading } from './types.js'
 import { learnVolatile, stabilize } from './unstable.js'
@@ -22,6 +23,8 @@ interface Trio {
 
 interface Found {
   refused: DiferencaDeTela[]
+  /** Why the readings themselves cannot be trusted. */
+  problems: Set<string>
   declared: DiferencaDeTela[]
   unstable: Set<string>
   callsChanged: boolean
@@ -29,6 +32,8 @@ interface Found {
 }
 
 type Text = Pick<DiferencaDeTela, 'original' | 'alterada'>
+
+const placeOf = (trio: Trio) => `${trio.changed.janela}, ${trio.changed.situacao}`
 
 const entry = (trio: Trio, tipo: DiferencaDeTela['tipo'], text: Text): DiferencaDeTela => ({
   situacao: trio.changed.situacao,
@@ -40,17 +45,14 @@ const entry = (trio: Trio, tipo: DiferencaDeTela['tipo'], text: Text): Diferenca
 /** Compare one section of lines, leaving out what changes by itself. */
 function section(trio: Trio, key: 'estrutura' | 'texto', found: Found): Text | undefined {
   const volatile = learnVolatile(trio.first[key], trio.second[key])
-  const where = `${trio.changed.janela}, ${trio.changed.situacao}`
+  const where = placeOf(trio)
   for (const slot of volatile.slots)
-    found.unstable.add(`${where}: ${`${slot.prefix}…${slot.suffix}`.trim().slice(0, 80)}`)
-  for (const line of volatile.optional) found.unstable.add(`${where}: ${line.trim().slice(0, 80)}`)
+    found.unstable.add(`${where}: ${plain(`${slot.prefix}…${slot.suffix}`)}`)
+  for (const line of volatile.optional) found.unstable.add(`${where}: ${plain(line)}`)
   const share = volatile.count / Math.max(trio.first[key].length, 1)
   if (share > UNSTABLE_LIMIT && volatile.count >= MIN_UNSTABLE_LINES)
-    found.refused.push(
-      entry(trio, 'texto-ou-controle', {
-        original: `${Math.round(share * 100)}% das linhas mudam sozinhas entre duas leituras`,
-        alterada: 'não dá para comprovar o comportamento: esconda essas áreas no roteiro',
-      }),
+    found.problems.add(
+      `${where}: ${Math.round(share * 100)}% das linhas mudam sozinhas entre duas leituras da original; esconda essas áreas no roteiro`,
     )
   return describeDifference(
     stabilize(trio.first[key], volatile),
@@ -61,7 +63,8 @@ function section(trio: Trio, key: 'estrutura' | 'texto', found: Found): Text | u
 function content(trio: Trio, found: Found): void {
   const structure = section(trio, 'estrutura', found)
   const text = section(trio, 'texto', found)
-  const difference = structure ?? text
+  // The visible text says it in the words of the user; the tree only when the text is the same.
+  const difference = text ?? structure
   if (difference) found.refused.push(entry(trio, 'texto-ou-controle', difference))
 }
 
@@ -70,11 +73,13 @@ function actions(trio: Trio, found: Found): void {
   const { first, second, changed } = trio
   const broken = first.falhas.filter((item) => second.falhas.includes(item))
   if (broken.length)
-    found.refused.push(
-      entry(trio, 'texto-ou-controle', {
-        original: `não funcionou nem na original: ${broken.join('; ')}`,
-        alterada: 'confira o roteiro; sem isso não há prova',
-      }),
+    found.problems.add(
+      `${placeOf(trio)}: não funcionou nem na original (${broken.join('; ')}); confira o roteiro`,
+    )
+  const flaky = [...missing(first.falhas, second.falhas), ...missing(second.falhas, first.falhas)]
+  if (flaky.length)
+    found.problems.add(
+      `${placeOf(trio)}: a original não se comportou igual nas duas leituras (${flaky.join('; ')})`,
     )
   const failed = missing(changed.falhas, [...first.falhas, ...second.falhas])
   if (failed.length)
@@ -168,6 +173,18 @@ function pictures(all: Trio[]): ComportamentoDeTela['imagens'] {
   })
 }
 
+/** The larger of the two readings of the original, so that noise never looks like an increase. */
+const callCounts = (all: Trio[]): ComportamentoDeTela['chamadas_por_situacao'] =>
+  all.map(({ first, second, changed }) => ({
+    situacao: changed.situacao,
+    janela: changed.janela,
+    original: {
+      total: Math.max(first.chamadas.length, second.chamadas.length),
+      simultaneas: Math.max(first.simultaneas, second.simultaneas),
+    },
+    alterada: { total: changed.chamadas.length, simultaneas: changed.simultaneas },
+  }))
+
 /** A declaration that never happened means the change is not the one described. */
 function unused(declared: readonly ChamadaEsperada[], found: Found, sample: Trio): void {
   for (const item of declared.filter((rule) => !found.matched.has(rule)))
@@ -201,6 +218,7 @@ export function compareReadings(
   const all = trios(first, second, changed)
   const found: Found = {
     refused: [],
+    problems: new Set(),
     declared: [],
     unstable: new Set(),
     callsChanged: false,
@@ -219,10 +237,13 @@ export function compareReadings(
     roteiro_completo: ['conferir:', 'estado:'].every((kind) =>
       names.some((name) => name.startsWith(kind)),
     ),
+    leitura_confiavel: found.problems.size === 0,
+    problemas: [...found.problems].slice(0, MAX_UNSTABLE_LISTED),
     reprovam: capped(found.refused),
     declaradas: capped(found.declared),
     imagens: pictures(all),
     instaveis: [...found.unstable].slice(0, MAX_UNSTABLE_LISTED),
     chamadas_mudaram: found.callsChanged,
+    chamadas_por_situacao: callCounts(all),
   }
 }

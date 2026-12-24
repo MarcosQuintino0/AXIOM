@@ -126,7 +126,8 @@ async function compareBehaviourOnce(run: Run): Promise<void> {
 }
 
 /** Order of the two arms of round `index`: A B, B A, A B... */
-const armOrder = (index: number) => (index % 2 === 0 ? ['a', 'b'] : ['b', 'a']) as ('a' | 'b')[]
+const armOrder = (index: number) =>
+  index % 2 === 0 ? (['a', 'b'] as const) : (['b', 'a'] as const)
 
 async function stabilityRound(run: Run, index: number): Promise<void> {
   const { prepared, state, deps } = run

@@ -19,12 +19,22 @@ export interface DiferencaDeTela {
   alterada: string
 }
 
+/** How many data calls one version made in a situation and how many ran at once. */
+export interface ContagemDeChamadas {
+  total: number
+  simultaneas: number
+}
+
 /** What the user sees and what the screen asks the server, compared outside the measured time. */
 export interface ComportamentoDeTela {
   /** Situations compared, in order, without the window. */
   situacoes: string[]
   /** True when the script had at least one item in `conferir` and one in `estados`. */
   roteiro_completo: boolean
+  /** False when the original itself did not read the same way: nothing can be concluded. */
+  leitura_confiavel: boolean
+  /** Why the reading cannot be trusted, in Portuguese; empty when it can. */
+  problemas: string[]
   /** Differences that refuse the change: text, control, console error or undeclared calls. */
   reprovam: DiferencaDeTela[]
   /** Calls that changed exactly as the script declared in `chamadas_esperadas`. */
@@ -35,6 +45,13 @@ export interface ComportamentoDeTela {
   instaveis: string[]
   /** The change alters how many, which or how many simultaneous calls the API receives. */
   chamadas_mudaram: boolean
+  /** Calls of every situation and window; the original is the larger of its two readings. */
+  chamadas_por_situacao: {
+    situacao: string
+    janela: DiferencaDeTela['janela']
+    original: ContagemDeChamadas
+    alterada: ContagemDeChamadas
+  }[]
 }
 
 /** Median of the visits of one round of one version. */

@@ -49,6 +49,9 @@ const round = (primeira: Numbers = {}, retorno: Numbers = {}): RodadaDeTela => (
 const behaviour = (extra: Partial<ComportamentoDeTela> = {}): ComportamentoDeTela => ({
   situacoes: ['abertura'],
   roteiro_completo: true,
+  leitura_confiavel: true,
+  chamadas_por_situacao: [],
+  problemas: [],
   reprovam: [],
   declaradas: [],
   imagens: [],
@@ -148,16 +151,25 @@ test('a behaviour difference discards the change whatever the numbers say', () =
   assert.equal(result.situacao, 'descartado')
 })
 
-test('a script step that fails on the original is inconclusive, not a discard', () => {
-  const broken = {
-    situacao: 'conferir: x',
-    janela: 'computador',
-    tipo: 'texto-ou-controle',
-    original: 'não funcionou nem na original: o passo 1 não funcionou',
-    alterada: 'confira o roteiro',
-  } as const
-  const result = judge({ comportamento: behaviour({ reprovam: [broken] }) })
+test('a reading that cannot be trusted is inconclusive, never proof nor discard', () => {
+  const unreadable = behaviour({
+    leitura_confiavel: false,
+    problemas: ['estreita, abertura: 62% das linhas mudam sozinhas'],
+    reprovam: [
+      {
+        situacao: 'abertura',
+        janela: 'computador',
+        tipo: 'texto-ou-controle',
+        original: 'a',
+        alterada: 'b',
+      },
+    ],
+  })
+  const result = judge({ comportamento: unreadable })
   assert.equal(result.situacao, 'inconclusivo')
+  assert.match(result.motivos[0]!, /62% das linhas/)
+  const clean = behaviour({ leitura_confiavel: false, problemas: ['x'] })
+  assert.equal(judge({ comportamento: clean }).situacao, 'inconclusivo')
 })
 
 test('a regression in only some pairs does not refuse', () => {

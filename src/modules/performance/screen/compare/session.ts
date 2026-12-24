@@ -53,6 +53,7 @@ export function openState(prepared: Prepared): State {
   return known
 }
 
+/** Keep what was measured so far, so a stopped comparison can continue. */
 export const saveState = (prepared: Prepared, state: State) =>
   save(stateFile(prepared.folder), state)
 

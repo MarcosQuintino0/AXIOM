@@ -108,6 +108,9 @@ function fakeDeps(log: string[], failAt = Infinity, serving = { version: '' }) {
       Promise.resolve({
         situacoes: ['abertura'],
         roteiro_completo: true,
+        leitura_confiavel: true,
+        chamadas_por_situacao: [],
+        problemas: [],
         reprovam: [],
         declaradas: [],
         imagens: [],

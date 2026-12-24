@@ -13,7 +13,7 @@ import type { Janela, ReadInput, ScreenReading, SituationReading } from './types
 import { type PageWatch, watchPage } from './watch.js'
 
 const BLANK = '/__qa_behavior_blank__'
-const DEFAULT_TIMEOUT_MS = 10_000
+const DEFAULT_TIMEOUT_MS = 15_000
 
 interface Opened {
   context: BrowserContext
@@ -41,7 +41,9 @@ async function openFresh(browser: Browser, input: ReadInput, janela: Janela): Pr
   )
   if (input.steps.length) {
     await enter(page, input)
-    await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => undefined)
+    // A login that ends by waiting for the next screen is over; otherwise it may be on its way.
+    if (!('esperar' in input.steps.at(-1)!))
+      await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => undefined)
   }
   await page.goto(input.environment.origem + BLANK)
   return { context, page, guard }
@@ -144,16 +146,22 @@ async function readSituation(
   }
 }
 
-/** Read every situation of the script, in both windows, from one version that is already up. */
+/**
+ * Read every situation of the script, in both windows, from one version that is already up. The
+ * two windows are read side by side, each in its own clean profile.
+ */
 export async function readVersion(input: ReadInput): Promise<ScreenReading> {
   const own = { ...input, secrets: [...input.secrets] }
   const chrome = await launchDebuggable(CHANNELS, input.environment.local)
+  const readWindow = async (janela: Janela) => {
+    const readings: SituationReading[] = []
+    for (const situation of situationsOf(input.script))
+      readings.push(await readSituation(chrome.browser, own, situation, janela))
+    return readings
+  }
   try {
-    const situacoes: SituationReading[] = []
-    for (const janela of Object.keys(WINDOWS) as Janela[])
-      for (const situation of situationsOf(input.script))
-        situacoes.push(await readSituation(chrome.browser, own, situation, janela))
-    return { situacoes }
+    const windows = await Promise.all((Object.keys(WINDOWS) as Janela[]).map(readWindow))
+    return { situacoes: windows.flat() }
   } finally {
     await chrome.browser.close()
   }
