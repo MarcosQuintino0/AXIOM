@@ -20,6 +20,10 @@ Use o [mapa da arquitetura](arquitetura.md) para localizar o módulo responsáve
 
 Consulte os [limites e exemplos de correção](qualidade.md) antes de reorganizar um módulo. O controle de complexidade protege funções novas mesmo em arquivos antigos.
 
+## Interface
+
+Antes de criar ou alterar uma tela do painel AXIOM, siga o [design system](../design-system.md). Use os componentes e tokens de `src/modules/axiom/design/`. Se faltar uma peça, atualize o código e o documento no mesmo PR.
+
 ## Testes
 
 | Objetivo | Onde começar | O que conferir |

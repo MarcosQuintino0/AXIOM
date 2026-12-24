@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 
+import { assets } from './design/assets.js'
 import { report } from './journal.js'
 import { render } from './view.js'
 import type { Workspace } from './workspace.js'
@@ -53,6 +54,15 @@ function page(space: Workspace, response: ServerResponse, params: URLSearchParam
   return send(response, 200, render(space, params, key), 'text/html')
 }
 
+/** Static files are read-only GETs from a fixed list; every other path is not found. */
+function asset(request: IncomingMessage, response: ServerResponse, path: string) {
+  const file = request.method === 'GET' ? assets.get(path) : undefined
+  if (!file) return send(response, 404)
+  // Read first: a failure must still be able to answer with an error status.
+  const body = file.read()
+  response.writeHead(200, { 'content-type': file.type, 'cache-control': file.cache }).end(body)
+}
+
 function handler(space: Workspace, key: string) {
   return async (request: IncomingMessage, response: ServerResponse) => {
     const host = '127.0.0.1:' + request.socket.localPort
@@ -62,11 +72,12 @@ function handler(space: Workspace, key: string) {
     response.setHeader('referrer-policy', 'same-origin')
     response.setHeader(
       'content-security-policy',
-      `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${key}'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; connect-src 'self'`,
+      `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${key}'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; connect-src 'self'; font-src 'self'; img-src 'self'`,
     )
     if (request.headers.host !== host || !request.url?.startsWith('/')) return send(response, 403)
     const url = new URL(request.url, origin)
-    if (url.origin !== origin || url.pathname !== '/') return send(response, 404)
+    if (url.origin !== origin) return send(response, 404)
+    if (url.pathname !== '/') return asset(request, response, url.pathname)
     if (request.method === 'GET') return page(space, response, url.searchParams, key)
     if (request.method !== 'POST' || request.headers.origin !== origin) return send(response, 403)
     const form = await fields(request)

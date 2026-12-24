@@ -2,6 +2,12 @@
 
 O painel reúne chamados do Zoho Sprints, pipelines do GitLab.com e verificações de um laboratório HTTP local. Uma instância atende uma pessoa e um produto. O pacote continua com o nome QA Intelligence.
 
+## Aparência e telas
+
+O painel tem tema escuro e claro. O menu separa Trabalho, Testes e Sistema. O Panorama mostra primeiro o que precisa de decisão. As cores, os textos e as peças seguem o [design system](design-system.md), que deve ser lido antes de criar ou mudar uma tela.
+
+O tipo de cada automação, como API ou Front-end, é deduzido do nome do projeto no GitLab. Um nome não reconhecido aparece como está. Isso só muda o rótulo e o ícone, nunca o resultado. Um projeto sem leitura aparece como Sem leitura e não conta como aprovado.
+
 ## Experimentar sem credenciais
 
 Em um checkout com Node 24, execute `npm ci` para instalar e compilar. Inicie com `npm run axiom`. Abra o endereço de loopback impresso. Encerre o processo com Ctrl+C. Em caso de alteração dos fontes, execute `npm run build` antes de reiniciar.

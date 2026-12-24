@@ -221,3 +221,31 @@ test('read-only profiles do not fall back to fixtures on connector gaps', async 
   await local.close()
   await assert.rejects(startPanel({ AXIOM_HOME: folder, AXIOM_PORT: '-1' }))
 })
+test('panel serves only its own fonts and icon, under a same-origin policy', async (context) => {
+  const { server } = await fixture(context)
+  const get = (path: string, init?: RequestInit) => fetch(new URL(path, server.url), init)
+  const policy = (await get('/')).headers.get('content-security-policy') ?? ''
+  assert.match(policy, /default-src 'none'.*font-src 'self'; img-src 'self'$/)
+  for (const font of ['hanken-grotesk', 'jetbrains-mono']) {
+    const response = await get('/fonts/' + font + '.woff2')
+    assert.equal(response.headers.get('content-type'), 'font/woff2')
+    assert.match(response.headers.get('cache-control') ?? '', /immutable/)
+    const bytes = Buffer.from(await response.arrayBuffer())
+    assert.equal(bytes.subarray(0, 4).toString(), 'wOF2')
+  }
+  const icon = await get('/favicon.svg')
+  assert.match(icon.headers.get('content-type') ?? '', /^image\/svg\+xml/)
+  assert.match(await icon.text(), /^<svg /)
+  for (const path of [
+    '/fonts/../x',
+    '/fonts/%2e%2e/server.ts',
+    '/fonts/hanken-grotesk-OFL.txt',
+    '/fonts/',
+    '/server.ts',
+    '//evil.invalid/favicon.svg',
+  ])
+    assert.equal((await get(server.url + path.slice(1))).status, 404, path)
+  const origin = new URL(server.url).origin
+  const post = await get('/favicon.svg', { method: 'POST', headers: { origin } })
+  assert.equal(post.status, 404)
+})
