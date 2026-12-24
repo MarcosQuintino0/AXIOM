@@ -8,6 +8,7 @@ import { assertIdle, assertSameBackend } from '../index.js'
 import type { MeasureRound } from '../measure/index.js'
 import { measureRound, type RoundInput } from '../measure/round.js'
 import { type FrontendRun, withFrontend } from '../measure/serve.js'
+import { UNKNOWN_BACKEND } from '../measure/summary.js'
 import type { Prepared } from './prepare.js'
 import { recordRound, saveState, type State } from './session.js'
 
@@ -113,7 +114,13 @@ export async function compareBehaviourOnce(run: Run): Promise<void> {
 export async function confirmBackends(run: Run): Promise<void> {
   const { loaded, prepared, state, deps } = run
   const api = loaded.mission.api?.endereco
-  if (!api || !prepared.versaoApi) return
+  if (!api) {
+    // Without the address nothing tells where the frontend sends the calls to.
+    if (Object.values(state.chamadas).some((calls) => calls.length))
+      prepared.warnings.push(UNKNOWN_BACKEND)
+    return
+  }
+  if (!prepared.versaoApi) return
   const { environment: place, script } = prepared
   for (const versao of [prepared.original, prepared.alterada])
     await deps.frontend(loaded, frontendRun(run, versao), () =>

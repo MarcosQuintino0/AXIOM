@@ -38,16 +38,28 @@ export interface K6Run {
 
 /**
  * On Linux the container shares the network of the machine, the only way to reach a backend that
- * listens just on 127.0.0.1. Docker Desktop reaches it through a special name instead.
+ * listens just on 127.0.0.1. Docker Desktop, on any system, runs in a virtual machine and reaches
+ * it through a special name instead.
  */
-const sharesNetwork = (platform: NodeJS.Platform) => platform === 'linux'
+export const sharesNetwork = (engine: string, platform: string = process.platform): boolean =>
+  platform === 'linux' && engine !== '' && !engine.includes('Docker Desktop')
+
+/** Name of the system the Docker engine runs on; empty when it does not answer. */
+function dockerEngine(): string {
+  try {
+    const args = ['info', '--format', '{{.OperatingSystem}}']
+    return execFileSync('docker', args, { encoding: 'utf8', timeout: 30_000 }).trim()
+  } catch {
+    return ''
+  }
+}
 
 /** At the rates a mission allows k6 stays far below this. */
 const K6_MEMORY = '1g'
 
 /** Address of the backend as seen from inside the k6 container. */
-export function containerAddress(address: string, platform = process.platform): string {
-  if (sharesNetwork(platform)) return new URL(address).toString().replace(/\/$/, '')
+export function containerAddress(address: string, shared = false): string {
+  if (shared) return new URL(address).toString().replace(/\/$/, '')
   const url = new URL(address)
   if (/^(localhost|.*\.localhost|127(\.\d+){3}|\[::1\])$/.test(url.hostname))
     url.hostname = 'host.docker.internal'
@@ -116,7 +128,7 @@ function publicBlocks(start: number, bits: number): string[] {
 export const BLOCKED_RANGES: readonly string[] = [...publicBlocks(0, 0), '2000::/3', '64:ff9b::/96']
 
 /** Docker arguments. Secrets are passed by name only, so their values never reach the command. */
-export function k6Args(input: K6Input, name: string, platform = process.platform): string[] {
+export function k6Args(input: K6Input, name: string, shared = false): string[] {
   const args = dockerArgs(
     {
       tool: 'k6',
@@ -136,11 +148,11 @@ export function k6Args(input: K6Input, name: string, platform = process.platform
       ],
       output: 'resumo.json',
       timeoutS: input.timeoutMs / 1000,
-      ...(sharesNetwork(platform) ? { network: 'host' } : { hostGateway: true }),
+      ...(shared ? { network: 'host' } : { hostGateway: true }),
       memory: K6_MEMORY,
       env: {
         ...input.env,
-        ENDERECO_API: containerAddress(input.address, platform),
+        ENDERECO_API: containerAddress(input.address, shared),
         ARQUIVO_RESUMO: '/saida/resumo.json',
       },
     },
@@ -162,9 +174,10 @@ function execute(input: K6Input, logFile: string): Promise<number | null> {
   const name = 'qa-perf-k6-' + randomBytes(4).toString('hex')
   const log = maskedLog(logFile, input.secrets)
   const cleanup = () => removeContainer(name)
+  const args = k6Args(input, name, sharesNetwork(dockerEngine()))
   process.once('exit', cleanup)
   return new Promise((done, fail) => {
-    const child = spawn('docker', k6Args(input, name), { stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn('docker', args, { stdio: ['ignore', 'pipe', 'pipe'] })
     const timer = setTimeout(cleanup, input.timeoutMs)
     child.stdout.on('data', (chunk: Buffer) => log.write(chunk))
     child.stderr.on('data', (chunk: Buffer) => log.write(chunk))

@@ -11,6 +11,7 @@ import type {
   VisitaMedida,
 } from '../../../contracts/screen-measure.js'
 import { newLoadOf } from '../joint/load.js'
+import { failedRoutes } from '../screen/compare/failures.js'
 import { type Arms, measureLines } from '../screen/compare/measures.js'
 import { judgeScreen, stabilityOf, summarizeScreenPairs } from '../screen/compare/verdict.js'
 import { medianMetrics, medianSplit } from '../screen/measure/metrics.js'
@@ -73,6 +74,8 @@ export async function checkRound(check: Check, round: RodadaDeTela, name: string
     if (!own.length || !same(round.medidas[kind], medianMetrics(own)))
       differs(check, `os números da rodada ${name} (${kind}) não são os das visitas gravadas`)
   }
+  if (!same(round.falhas ?? [], failedRoutes(visits)))
+    differs(check, `as chamadas com erro da rodada ${name} não são as das visitas gravadas`)
 }
 
 /** Every measured round on disk must take part, so none can be quietly left out. */

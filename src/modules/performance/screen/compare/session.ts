@@ -12,6 +12,8 @@ import type { MeasureRound } from '../measure/index.js'
 import type { Round, RoundInput } from '../measure/round.js'
 import { deepMask } from '../measure/store.js'
 import { summarize } from '../measure/summary.js'
+import { maskText } from '../privacy.js'
+import { failedRoutes } from './failures.js'
 import type { Arms } from './measures.js'
 import type { Prepared } from './prepare.js'
 
@@ -62,7 +64,7 @@ const dataCalls = (round: Round) =>
   round.visits
     .flatMap((item) => item.requests)
     .filter((request) => request.type === 'XHR' || request.type === 'Fetch')
-    .map((request) => request.url)
+    .map((request) => request.url.split('?')[0]!)
     .filter((url) => !/\.\w{1,5}$/.test(new URL(url).pathname))
 
 export interface RoundOrder {
@@ -84,13 +86,17 @@ export async function recordRound(
   const summary = summarize(round.visits)
   const folder = join(prepared.folder, name)
   mkdirSync(folder, { recursive: true })
-  save(join(folder, 'visitas.json'), deepMask(summary.visitas, prepared.secrets))
-  state.chamadas[versao] = [...new Set([...(state.chamadas[versao] ?? []), ...dataCalls(round)])]
+  const visits = deepMask(summary.visitas, prepared.secrets)
+  save(join(folder, 'visitas.json'), visits)
+  const calls = dataCalls(round).map((url) => maskText(url, prepared.secrets))
+  state.chamadas[versao] = [...new Set([...(state.chamadas[versao] ?? []), ...calls])]
   state.navegador = round.browser
+  const falhas = failedRoutes(visits)
   return {
     versao,
     inicio,
     medidas: summary.mediana,
     pasta: `comparacoes-de-tela/${prepared.id}/${name}`,
+    ...(falhas.length ? { falhas } : {}),
   }
 }

@@ -9,6 +9,10 @@ import { maxConcurrent } from './calls.js'
 import { medianMetrics, medianSplit } from './metrics.js'
 import type { MeasuredVisit } from './round.js'
 
+/** Shown when a screen brings data and the mission does not say from which backend. */
+export const UNKNOWN_BACKEND =
+  'A tela busca dados e a missão não declara "api": a ferramenta não conferiu qual servidor respondeu. Confirme que ele é local.'
+
 const KINDS: readonly TipoDeVisita[] = ['primeira', 'retorno']
 
 const ofKind = (visits: readonly VisitaMedida[], kind: TipoDeVisita) =>

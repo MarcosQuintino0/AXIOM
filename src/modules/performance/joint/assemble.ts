@@ -78,9 +78,7 @@ export function assemble(run: Run, mudancas: ComparacaoConjunta['mudancas']): Co
   }
   const seen = state.comportamento
   const refused = seen && (seen.reprovam.length > 0 || !seen.leitura_confiavel)
-  return !state.completo && !refused && blocos.length < prepared.pares
-    ? incomplete(result, prepared.pares)
-    : result
+  return !state.completo && !refused ? incomplete(result, prepared.pares) : result
 }
 
 /** The same result without the situation that cannot exist, under its own format. */

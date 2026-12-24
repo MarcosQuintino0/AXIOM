@@ -58,9 +58,15 @@ export function assertCleanAddress(address: string, secrets: readonly string[]):
     )
 }
 
+const PARAMETER = /([?&])([^=&#\s"]+)=([^&#\s"]+)/g
+const isCredential = (name: string) => CREDENTIAL.test(name) || CREDENTIAL_NAME.test(name)
+
 /** Text safe to write in tela.json or to show. */
 export function maskText(text: string, secrets: readonly string[]): string {
   return maskSecrets(text, forms(secrets))
+    .replace(PARAMETER, (whole, start: string, name: string) =>
+      isCredential(name) ? `${start}${name}=***` : whole,
+    )
     .replaceAll('%40', '@')
     .replace(PERSONAL_VALUE, '***')
     .replace(BARE_DOCUMENT, (digits) => (isDocumentNumber(digits) ? '***' : digits))

@@ -15,7 +15,7 @@ import { measureRound, type Round, type RoundInput } from './round.js'
 import { apiVersion, localEnvironment, proxiedCalls, withFrontend } from './serve.js'
 import { intermittentShifts } from './shift-leads.js'
 import { deepMask, store } from './store.js'
-import { summarize, typicalVisit } from './summary.js'
+import { summarize, typicalVisit, UNKNOWN_BACKEND } from './summary.js'
 
 export const DEFAULT_VISITS = 5
 const MAX_VISITS = 10
@@ -171,6 +171,8 @@ export async function measureScreen(
     withBackend(loaded, planned, () => measure(planned.round)),
   )
   const built = buildRecord(planned, request, round, at)
+  if (!loaded.mission.api && built.mapa.chamadas.some((call) => call.tipo === 'dados'))
+    built.avisos.push(UNKNOWN_BACKEND)
   const record = deepMask(built, planned.secrets)
   const { leads, mapped } = leadsOf(built, round)
   const shown = deepMask(leads, planned.secrets)

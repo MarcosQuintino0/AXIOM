@@ -66,6 +66,8 @@ export interface RodadaDeTela {
   medidas: Record<TipoDeVisita, MedidasDeVisita>
   /** Folder with the raw visits, relative to the evidence folder. */
   pasta: string
+  /** Data routes that answered with an error in some visit; absent when none did. */
+  falhas?: string[] | undefined
 }
 
 export interface ParDeTela {

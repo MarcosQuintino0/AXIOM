@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 
 import { performanceCommand } from '../../src/cli/performance.js'
-import type { MedidasDeVisita } from '../../src/contracts/screen-measure.js'
+import type { MedidasDeVisita, VisitaMedida } from '../../src/contracts/screen-measure.js'
 import { behaviourText } from '../../src/modules/performance/report/screen-words.js'
 import {
   type CompareDeps,
@@ -154,6 +154,32 @@ test('an interrupted run says it is incomplete and continues with the same id', 
   const { comparison } = await compareScreens(loaded, request, resumed.deps)
   assert.equal(comparison.pares.length, 5)
   assert.equal(resumed.rounds(), 6)
+})
+
+test('a call that fails only in the changed version is never a gain, and its address is masked', async (t) => {
+  const { root, loaded } = mission(t)
+  const serving = { version: '' }
+  const { deps, rounds } = fakeDeps([], Infinity, serving)
+  const measure: CompareDeps['measure'] = async (input) => {
+    const round = await deps.measure(input)
+    const status = serving.version === 'rapida' ? 500 : 200
+    const call = { tipo: 'dados', metodo: 'GET', caminho: '/api/itens/7', consulta: '', status }
+    round.visits[0]!.visit.chamadas = [call as VisitaMedida['chamadas'][0]]
+    const url = 'http://127.0.0.1:18999/api/itens/7?access_token=abcdef123456'
+    round.visits[0]!.requests = [{ type: 'Fetch', url } as Round['visits'][0]['requests'][0]]
+    return round
+  }
+  const { comparison } = await compareScreens(loaded, request, { ...deps, measure })
+  assert.equal(comparison.veredito.situacao, 'inconclusivo')
+  assert.match(comparison.veredito.motivos[0]!, /respondeu com erro.*GET \/api\/itens\/\{id\}/)
+  assert.equal(rounds(), 6, 'stops at the first pair')
+  assert.deepEqual(comparison.pares[0]!.alterada.falhas, ['GET /api/itens/{id}'])
+  assert.match(comparison.ambiente.avisos!, /não declara "api"/)
+  const saved = readFileSync(
+    join(loaded.dir, 'comparacoes-de-tela', 'c1', 'andamento.json'),
+    'utf8',
+  )
+  assert.ok(root && !saved.includes('abcdef123456'))
 })
 
 test('one pair against the change stops the run without calling the change worse', async (t) => {

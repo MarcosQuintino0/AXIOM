@@ -7,6 +7,7 @@ import type {
 import type { TipoDeVisita } from '../../../../contracts/screen-measure.js'
 import { gainPercent, median, round2 } from '../../shared/statistics.js'
 import { settledEarly } from './early-stop.js'
+import { newFailures } from './failures.js'
 import {
   type Arms,
   DECIDING,
@@ -197,6 +198,12 @@ function measurementRefusal(input: VerdictInput): Verdict | undefined {
       `ambiente instável: a versão original variou ${percent(estabilidade.diferenca_percentual)}% contra ela mesma (limite ${estabilidade.limite_percentual}%); feche outros programas e use outro --id`,
     )
   if (!pares.length) return verdict('inconclusivo', 'nenhum par foi medido')
+  const failed = newFailures(pares)
+  if (failed.length)
+    return verdict(
+      'inconclusivo',
+      `na versão alterada, chamada de dados respondeu com erro em alguma visita, o que não aconteceu na original: ${failed.slice(0, 4).join(', ')}. Tela sem parte dos dados fica pronta antes, então o ganho não vale`,
+    )
   const values = pairValues(pares, input)
   if (!values || median(values.map((item) => item.before)) <= 0)
     return verdict(
@@ -206,9 +213,10 @@ function measurementRefusal(input: VerdictInput): Verdict | undefined {
   return undefined
 }
 
-/** One pair against the change, or without the number, already rules out "comprovado". */
+/** One pair against the change, with a new failure or without the number rules out "comprovado". */
 export function cannotProve(pares: readonly ParDeTela[], deciding: Deciding): boolean {
   if (!pares.length) return false
+  if (newFailures(pares).length) return true
   const values = pairValues(pares, deciding)
   return !values || values.some((item) => item.after >= item.before)
 }
