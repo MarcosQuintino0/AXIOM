@@ -39,7 +39,7 @@ qa automation web prove .
 
 ## Conferir
 
-`qa automation web check` lê a suíte sem executá-la. Ele bloqueia, entre outros pontos, trecho que não está na fonte, código ou tela usados como fonte, caso sem teste, teste sem caso, teste pulado ou focado, espera por tempo fixo e conferência que não compara nada. O lint da suíte, que roda na prova, recusa também clique forçado.
+`qa automation web check` lê a suíte sem executá-la. Ele bloqueia, entre outros pontos, trecho que não está na fonte, código ou tela usados como fonte, caso sem teste, teste sem caso, teste pulado ou focado, espera por tempo fixo e conferência que não compara nada. Avisa quando o trecho corta a frase da fonte ou quando dois testes médios são iguais. O lint da suíte, que roda na prova, recusa também clique forçado, conversão forçada de tipo e recusa que aceitaria um erro 500.
 
 ## Provar
 
@@ -47,7 +47,7 @@ qa automation web prove .
 
 1. **Conferência** do plano, dos tipos e do lint.
 2. **Três rodadas**, com a ordem embaralhada nas duas últimas. Os resultados precisam ser iguais. Vermelho só é aceito em caso ligado a um defeito declarado.
-3. **Sabotagem.** O comando grava as chamadas de cada teste e repete o teste com um erro simulado: a gravação não acontece, um campo volta trocado, uma falha aparece como sucesso, a lista vem vazia. O teste precisa acusar. Depois que um teste acusa um erro, a prova só insiste nos pontos essenciais dos casos críticos que ninguém acusou ainda.
+3. **Sabotagem.** O comando grava as chamadas de cada teste e repete o teste com um erro simulado: a gravação não acontece, um campo volta trocado, uma falha aparece como sucesso, a lista vem vazia, a falha simulada pelo teste não ocorre. O teste precisa acusar. Depois que um teste acusa um erro, a prova só insiste nos pontos essenciais dos casos críticos que ninguém acusou ainda.
 
 A sabotagem acontece no navegador da suíte e só alcança endereços locais e os hosts de `QA_HOSTS_DE_TESTE`. O código do sistema não muda, mas um campo trocado é gravado de verdade no ambiente de teste, no registro que o teste criou. Por isso a limpeza usa o ID, e não o nome digitado.
 
@@ -58,13 +58,15 @@ A sabotagem acontece no navegador da suíte e só alcança endereços locais e o
 | `parcial` | Nada de errado em uma execução incompleta. Não vale como entrega |
 | `reprovado` | Há motivo a resolver, listado com o caso e a correção |
 
+A prova repetida começa pelos casos que falharam ou mudaram e para ali se algum continuar errado. A entrega sempre exige a prova completa.
+
 O resumo fica em `evidencias/prova.json`. `--casos ID,ID` e `--so rodadas` servem para iterar e devolvem `parcial`. O resumo também mostra o erro visto em cada defeito declarado e toda sabotagem que o autor aceitou, com o motivo.
 
 Caso crítico que nenhuma sabotagem alcança reprova a prova, até que o plano explique por quê.
 
 ## Revisão por outro agente
 
-No fim, a skill pede uma leitura independente. O papel é definido pela função, sem fixar o nome de um modelo:
+Antes da prova completa, a skill pede uma leitura independente, com perguntas separadas sobre a regra e sobre o código. O revisor aponta e o autor corrige. O papel é definido pela função, sem fixar o nome de um modelo:
 
 | Papel | Escolha |
 |---|---|
