@@ -79,3 +79,4 @@ O diretório é específico das avaliações. A pasta results de uma execução 
 - [O que mudou ao conferir as fronteiras?](fronteiras-20261218.md)
 - [Evolução do Knowledge Core](evolucao-conhecimento.md)
 - [Knowledge Core da V5 à V10](evolucao-conhecimento-2.md)
+- [Knowledge Core da V11 à V18](evolucao-conhecimento-3.md)

@@ -176,3 +176,5 @@ Referência do [Knowledge Core](../results/evolucao-conhecimento.md) · `f9fa0bf
 O [histórico em JSON](knowledge-open-1.json) separa métricas de consulta e de agentes. O valor `null` indica ausência de rodada.
 
 [Conhecimento V5 a V10](../results/evolucao-conhecimento-2.md) · `9a553cc` com continuação, 53 provas completas em 90 perguntas respondíveis, dez lacunas separadas.
+
+[Conhecimento V11 a V18](../results/evolucao-conhecimento-3.md) · V10 em `1370698`, 73 provas completas em 200 perguntas inéditas, mais 40 lacunas. Não comparar diretamente com lotes de outra composição.

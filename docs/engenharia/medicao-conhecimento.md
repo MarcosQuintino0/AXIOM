@@ -142,3 +142,57 @@ De forma independente, `QA_KNOWLEDGE_PILOT=expanded` ativa as quatro
 reconstrução falhar a entrega automática preserva o formato completo.
 Use apenas com consumidores preparados. Remova as duas variáveis para
 encerrar o piloto. A correção de equivalências contestadas vale sempre.
+
+## Como localizar uma perda de prova
+
+Use casos sintéticos de desenvolvimento no formato da comparação externa.
+O diagnóstico usa o perfil V10 com cinco posições e 6.000 caracteres.
+
+```powershell
+Get-Content -Raw -Encoding utf8 .\casos.json | npm.cmd run --silent knowledge:benchmark -- --study --external --diagnose
+```
+
+O protocolo `knowledge-diagnosis/1` indica se chegou alguma linha (`hit`)
+e se chegou toda a prova (`complete`). Ambos são nulos quando não há linha
+exigida. `causes` contém uma causa por linha ausente, sem divulgar posições.
+
+| Causa | O que conferir |
+| --- | --- |
+| `not-authorized` | O registro esperado não aparece na visão concedida. Verificar a montagem da fonte. |
+| `no-candidate` | A busca e os apoios não ofereceram a linha. |
+| `beyond-limit` | Acabaram as posições. |
+| `budget` | Faltaram caracteres quando a linha foi considerada. |
+| `ambiguous` | Há definições diferentes do mesmo termo. |
+| `withheld` | A definição tem um impedimento de autoridade ou origem. |
+
+O [diagnóstico interno](../../scripts/knowledge-benchmark/diagnose.ts)
+aceita conjuntos alternativos de provas como segundo argumento. Ele trabalha
+com posições do gabarito. Mantenha-o no ambiente do avaliador. O
+[recibo](../../scripts/knowledge-benchmark/receipt.ts) recusa pacotes truncados,
+escopos divergentes, referências inválidas e apoios sem origem.
+
+## Como medir decisões com orçamento
+
+Avalie um grupo anônimo por vez. Cada linha tem `slot` único de 1 a
+`expected`, sem ligação com uma pessoa. Este exemplo sintético tem uma
+decisão com prova, uma interrupção e uma missão cujo registro não chegou.
+
+```powershell
+$dados = '{"expected":3,"rows":[{"slot":1,"available":true,"automatic":true,"requests":0,"responses":0,"empty":0,"reads":1,"decision":"proven","tokens":8000,"ms":4500},{"slot":2,"available":true,"automatic":false,"requests":1,"responses":1,"empty":0,"reads":2,"decision":"budget","tokens":20300,"ms":9800}]}'
+$dados | npm.cmd run --silent knowledge:usage -- decisions
+```
+
+`available` indica se a busca existe nesse grupo. `automatic` sinaliza
+a entrega inicial, contada em separado. `requests` conta iniciativas
+do agente, `responses` os retornos com pacote, `empty` os pacotes vazios e
+`reads` as chamadas ao original. Uma tentativa bloqueada por falta de saldo
+pode elevar `lost`. O número sozinho não identifica falha de infraestrutura.
+
+Use `proven`, `incorrect`, `unproven`, `unknown`, `budget` ou `error`.
+Informe `null` em tempo ou tokens sem medição. No exemplo, o total conhecido
+é 28.300 tokens. O custo por decisão comprovada fica nulo pela missão
+ausente. Também fica nulo se faltar consumo ou nenhum acerto tiver prova.
+Use um objeto JSON com até 10 mil posições. Campos extras são recusados.
+Os comandos não chamam modelos nem criam uma série histórica.
+
+[Protocolo e limites do EXP-0069](../../evals/experiments/EXP-0069.md).
