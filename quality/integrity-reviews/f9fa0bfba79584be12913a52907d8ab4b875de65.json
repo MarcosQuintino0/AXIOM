@@ -12,5 +12,12 @@
     "reference": "#126",
     "replacement": "tests/unit/performance-versions.test.ts",
     "replacementHash": "d2c5f0851760ecccc77d5a2944b30188e58ea85eccd4e3010d58d3ca59930bc3"
+  },
+  {
+    "id": "d6cbc2e63795f627bd84cf3ef468568bf530d3730da684eb60b16e658cad4eab",
+    "reason": "As funções passaram a aceitar também postgres:// e mudaram de nome. As cinco conferências do JDBC continuam no mesmo teste, com o nome novo, e outro teste cobre os formatos novos.",
+    "reference": "#126",
+    "replacement": "tests/unit/performance-mission.test.ts",
+    "replacementHash": "56655c3a739d6b9a176e46e18d909edcaf4c60b2f924c4390219ab4ebd023ddc"
   }
 ]

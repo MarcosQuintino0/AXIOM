@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 import { main } from '../../src/cli.js'
-import { jdbcAddresses, jdbcProblem } from '../../src/modules/performance/api/safety.js'
+import { addressProblem, databaseAddresses } from '../../src/modules/performance/api/safety.js'
 import {
   loadPerformanceMission,
   parsePerformanceMission,
@@ -101,14 +101,44 @@ test('without a database the load is refused and only reading is offered', async
   await assert.rejects(main(root, ['performance', 'apagar']), /Uso: qa performance/)
 })
 
+test('addresses of Node, Python and others follow the same rules as JDBC', () => {
+  const problem = (address: string) => {
+    const [found] = databaseAddresses({ BANCO_URL: address }, [])
+    return found ? addressProblem(found, [55432], 'loja') : 'nenhum'
+  }
+  for (const accepted of [
+    'postgres://127.0.0.1:55432/loja',
+    'postgresql://app:se@nha@localhost:55432/loja?sslmode=disable',
+    'postgresql+asyncpg://app:x@[::1]:55432/loja',
+  ])
+    assert.equal(problem(accepted), undefined, accepted)
+  for (const refused of [
+    'postgres://app:segredo@db.example.com:55432/loja',
+    'POSTGRES://db.example.com:55432/loja',
+    'postgres://127.0.0.1:55432@db.example.com:55432/loja',
+    'postgres://127.0.0.1:55432,db.example.com:55432/loja',
+    'postgres://127.0.0.1:55432/loja?hostaddr=203.0.113.9',
+    'postgres://127.0.0.1:55432/loja?dbname=outra',
+    'postgres://127.0.0.1:55432/loja?%68ost=203.0.113.9',
+    'postgres://127.0.0.1:55432/outra',
+    'postgres://127.0.0.1/loja',
+    'postgres://%2Fvar%2Frun/loja',
+    'postgres:///loja',
+  ]) {
+    const reason = problem(refused)
+    assert.ok(reason, refused)
+    assert.doesNotMatch(reason, /segredo/)
+  }
+})
+
 test('JDBC addresses must be local and published by the database container', () => {
-  const found = jdbcAddresses({ DB_URL: 'jdbc:postgresql://127.0.0.1:55432/loja' }, [
+  const found = databaseAddresses({ DB_URL: 'jdbc:postgresql://127.0.0.1:55432/loja' }, [
     '--spring.datasource.url=jdbc:postgresql://db.example.com/loja',
   ])
   assert.equal(found.length, 2)
-  assert.equal(jdbcProblem(found[0]!, [55432], 'loja'), undefined)
-  assert.match(jdbcProblem(found[1]!, [55432], 'loja')!, /não é local/)
-  assert.match(jdbcProblem(found[0]!, [5432], 'loja')!, /não é publicada/)
-  assert.match(jdbcProblem(found[0]!, [55432], 'outra')!, /difere/)
-  assert.match(jdbcProblem('jdbc:oracle:thin:@host:1521/x', [1521], 'x')!, /não reconhecido/)
+  assert.equal(addressProblem(found[0]!, [55432], 'loja'), undefined)
+  assert.match(addressProblem(found[1]!, [55432], 'loja')!, /não é local/)
+  assert.match(addressProblem(found[0]!, [5432], 'loja')!, /não é publicada/)
+  assert.match(addressProblem(found[0]!, [55432], 'outra')!, /difere/)
+  assert.match(addressProblem('jdbc:oracle:thin:@host:1521/x', [1521], 'x')!, /não reconhecido/)
 })

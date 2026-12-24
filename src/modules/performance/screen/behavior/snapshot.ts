@@ -79,6 +79,19 @@ async function picture(
   }
 }
 
+/** A list with thousands of rows takes long to read, but it must still be compared whole. */
+const READ_LIMIT_MS = 60_000
+const TOO_BIG =
+  'Não deu para ler a tela inteira em 60 segundos: ela ficou presa ou tem conteúdo demais. Use um caso com menos linhas para conferir o comportamento'
+
+async function accessibleTree(page: Page): Promise<string> {
+  try {
+    return await page.locator('body').ariaSnapshot({ timeout: READ_LIMIT_MS })
+  } catch (cause) {
+    throw new Error(TOO_BIG, { cause })
+  }
+}
+
 /** Read the screen: texts for the comparison and a picture for a person. */
 export async function takeSnapshot(
   page: Page,
@@ -89,7 +102,7 @@ export async function takeSnapshot(
   const show = await hide(page, hidden)
   // Read with `esconder` already hidden, so its controls are left out too.
   const state = await page.evaluate<PageState>(PAGE_STATE)
-  const aria = await page.locator('body').ariaSnapshot()
+  const aria = await accessibleTree(page)
   const text = await page.locator('body').innerText()
   const title = await page.title()
   await show()

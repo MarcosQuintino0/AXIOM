@@ -47,7 +47,10 @@ function answer(run: Run, rounds: RodadaDeTela[]): Answer {
       valores,
     )
   if (!behaviour.leitura_confiavel)
-    return no('a leitura do comportamento não é confiável: acerte o roteiro', valores)
+    return no(
+      `a leitura do comportamento não é confiável: ${behaviour.problemas[0] ?? 'acerte o roteiro'}`,
+      valores,
+    )
   if (before === null || after === null || before <= 0)
     return no(`não dá para decidir por ${prepared.medida}: não foi medida ou é zero`, valores)
   const gain = ((before - after) / before) * 100

@@ -41,6 +41,8 @@ Nunca remova validação, permissão ou proteção para ganhar velocidade.
 
 **Fila de chamadas, uma por linha.** A saída é buscar em lote, na tela e no servidor. Disparar tudo em paralelo costuma piorar o servidor para os outros usuários. Quando o paralelismo for uma opção óbvia, diga no chamado por que não foi escolhido, com medida sob carga se a missão tiver k6.
 
+**Lista inteira na tela.** Confira os dois lados: quantas linhas a tela desenha e quantas a API devolve. Se a API manda tudo, desenhar menos só esconde metade do problema. Proponha página no servidor, com total, contagens, filtro e busca calculados lá sobre a lista inteira, e a tela usando esses campos. Só limitar a resposta quebra o total e a busca. Regra que pede total ou busca completa não impede paginar: diz o que o servidor precisa devolver. Teste a correção em cópia e prove com `comparar-conjunto`, em vez de encerrar como decisão de produto.
+
 **Rota nova.** Crie a rota na cópia do servidor e declare a versão. Prove com `comparar-conjunto`, com `--tela-depende-da-api` porque a tela nova não roda no servidor antigo, e use o resultado como a `comparacao` do achado, com `servidor`.
 
 **Tela que pula só em parte das visitas.** Procure o que chega depois e empurra o conteúdo: aviso, imagem sem tamanho, fonte, segunda chamada, bloco que só aparece com a resposta. "Oscilou" não é conclusão: se não achar, diga o que foi procurado.

@@ -14,32 +14,40 @@ export const K6_IMAGE = process.env.QA_PERF_K6_IMAGE ?? 'grafana/k6:latest'
 const READ_ONLY = 'Sem banco local identificável, só a leitura de código é possível.'
 
 // Commas stay inside the address: PostgreSQL accepts several hosts separated by them.
-const JDBC = /jdbc:[^\s"';]+/g
+// Java writes `jdbc:postgresql://`; Node, Python, Ruby and Go write `postgres://user:password@host`.
+const ADDRESS = /(?:jdbc:|postgres(?:ql)?(?:\+\w+)?:\/\/)[^\s"';]+/gi
 
-/** JDBC addresses that a version would use, from its variables and arguments. */
-export function jdbcAddresses(env: NodeJS.ProcessEnv, command: readonly string[]): string[] {
+/** Database addresses that a version would use, from its variables and arguments. */
+export function databaseAddresses(env: NodeJS.ProcessEnv, command: readonly string[]): string[] {
   const texts = [...Object.values(env), ...command]
-  return [...new Set(texts.flatMap((text) => text?.match(JDBC) ?? []))]
+  return [...new Set(texts.flatMap((text) => text?.match(ADDRESS) ?? []))]
 }
 
+/** Parameters that change where the address leads; an encoded name could hide one of them. */
+const REDIRECT =
+  /[?&](?:(?:host|hostaddr|port|dbname|service|PGHOST|PGPORT|PGDBNAME|socketFactory)=|[^=&]*%)/i
+
 /** Each address must be local PostgreSQL, on a port the database container publishes. */
-export function jdbcProblem(
+export function addressProblem(
   address: string,
   ports: readonly number[],
   base: string,
 ): string | undefined {
-  if (/^jdbc:postgresql:\/\/[^/?]*,/.test(address))
-    return 'URL JDBC com vários hosts não é aceita: declare só o banco local'
-  if (/[?&](host|port|service|PGHOST|PGPORT|PGDBNAME|socketFactory)=/i.test(address))
-    return 'URL JDBC com parâmetro que troca o destino do banco não é aceita'
-  const match = /^jdbc:postgresql:\/\/(\[[^\]]*\]|[^:/?]+)(?::(\d+))?\/([^?]*)/.exec(address)
+  if (/^[^/]*:\/\/[^/?#]*,/.test(address))
+    return 'URL do banco com vários hosts não é aceita: declare só o banco local'
+  if (REDIRECT.test(address))
+    return 'URL do banco com parâmetro que troca o destino do banco não é aceita'
+  const match =
+    /^(?:jdbc:postgresql:\/\/|postgres(?:ql)?(?:\+\w+)?:\/\/(?:[^/?#]*@)?)(\[[^\]]*\]|[^:/?#@]+)(?::(\d+))?\/([^?#]*)/i.exec(
+      address,
+    )
   // The address may carry credentials, so only the host is ever shown.
-  if (!match) return 'endereço JDBC não reconhecido como PostgreSQL local'
+  if (!match) return 'endereço do banco não reconhecido como PostgreSQL local'
   const [, host = '', port = '5432', database] = match
   if (!isLoopback(host)) return 'o banco não é local: ' + host
   if (!ports.includes(Number(port)))
     return `a porta ${port} não é publicada pelo contêiner do banco`
-  if (database !== base) return `a base do JDBC (${database}) difere de banco.base (${base})`
+  if (database !== base) return `a base da URL (${database}) difere de banco.base (${base})`
   return undefined
 }
 
@@ -53,12 +61,12 @@ export function versionDatabaseProblems(
   const version = loaded.mission.versoes[name]
   const command = version?.comando ?? []
   // Variables inherited from the process are checked, but do not count as a declaration.
-  if (!jdbcAddresses(version?.ambiente ?? {}, command).length)
+  if (!databaseAddresses(version?.ambiente ?? {}, command).length)
     return [
-      `versoes.${name}: nenhuma URL do banco declarada. Declare a URL do banco (ex.: SPRING_DATASOURCE_URL ou a variável que o sistema usa) em versoes.${name}.ambiente. ${READ_ONLY}`,
+      `versoes.${name}: nenhuma URL do banco declarada. Declare em versoes.${name}.ambiente a variável que o sistema usa, com o endereço completo (jdbc:postgresql://127.0.0.1:PORTA/BASE ou postgres://127.0.0.1:PORTA/BASE). ${READ_ONLY}`,
     ]
-  return jdbcAddresses(versionEnv(loaded, name), command).flatMap((address) => {
-    const problem = jdbcProblem(address, ports, base)
+  return databaseAddresses(versionEnv(loaded, name), command).flatMap((address) => {
+    const problem = addressProblem(address, ports, base)
     return problem ? [`versoes.${name}: ${problem}`] : []
   })
 }
