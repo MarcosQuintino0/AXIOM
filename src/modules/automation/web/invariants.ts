@@ -5,7 +5,7 @@ export const INVARIANTS: Record<string, { text: string; limit: string }> = {
     limit: 'Só para campos preenchidos pelo teste; não vale para valores que o sistema calcula.',
   },
   'INV-ERRO': {
-    text: 'Falha do servidor nunca aparece como sucesso e o que foi digitado não some.',
+    text: 'Falha do servidor nunca aparece como sucesso nem como lista vazia, e o digitado não some.',
     limit: 'Não define o texto da mensagem de erro.',
   },
   'INV-DESISTE': {

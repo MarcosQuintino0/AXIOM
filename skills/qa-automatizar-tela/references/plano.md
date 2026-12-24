@@ -20,6 +20,7 @@ Tudo de que você precisa para preencher `plano.json` está aqui. Não leia o c�
 - `casos.tipo`: `positivo`, `negativo`, `limite`, `permissao`, `erro`, `estado` ou `consistencia`. `risco`: `critico` ou `comum`.
 - `trecho`: cópia literal, de uma frase que decide o esperado. `perguntas.regra` é opcional. Não há outros campos.
 - Cada regra precisa de caso, de motivo em `semTeste` ou de pergunta. Cada caso tem um teste com o ID no fim do título, em `tests/ASSUNTO/nome.spec.ts`.
+- O teste usa o `test` exportado por `src/suporte/teste.ts`. Ponha ali as fixtures da suíte. Título escrito por extenso: a conferência não lê título montado em laço.
 
 ## Regras que valem em qualquer sistema
 
@@ -28,7 +29,7 @@ Use o código no campo `regra` do caso, sem criar a regra. Elas não justificam 
 | Código | Garante | Não use |
 | --- | --- | --- |
 | `INV-GRAVA` | O que foi preenchido e confirmado é o que se lê depois | Para valor calculado pelo sistema |
-| `INV-ERRO` | Falha do servidor não vira sucesso e o digitado não some | Para exigir um texto de erro |
+| `INV-ERRO` | Falha do servidor não vira sucesso nem "nenhum resultado", e o digitado não some | Para exigir um texto de erro |
 | `INV-DESISTE` | Sair sem confirmar não grava | Em tela com salvamento automático |
 | `INV-DUPLO` | Dois cliques criam um registro só | Em ação que soma a cada clique |
 | `INV-SOMA` | O total é a soma das parcelas exibidas | Se há desconto, taxa ou ajuste |

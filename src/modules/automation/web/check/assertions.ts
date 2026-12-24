@@ -122,6 +122,24 @@ function ignoredCalls(source: ts.SourceFile) {
   return issues
 }
 
+/** A label found alone: when the value moves to a sibling element, the test fails by mistake. */
+function labelIssues(source: ts.SourceFile) {
+  return [...nodes(source)].flatMap((node) => {
+    if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return []
+    const [text] = node.arguments
+    if (node.expression.name.text !== 'getByText' || !text || !ts.isStringLiteralLike(text))
+      return []
+    if (!/:\s*$/.test(text.text)) return []
+    return [
+      blocker(
+        'valor-preso-ao-rotulo',
+        lineOf(source, node),
+        'O valor pode estar no elemento ao lado do rótulo. Localize a linha ou o grupo, ou procure o texto inteiro: getByText(`Total: ${valor}`).',
+      ),
+    ]
+  })
+}
+
 function literalText(node: ts.Expression) {
   if (ts.isStringLiteralLike(node)) return node.text
   return ts.isNumericLiteral(node) && !['0', '1'].includes(node.text) ? node.text : undefined
@@ -166,6 +184,7 @@ export function checkCode(file: string, text: string, invariant: Set<string>): I
   return [
     ...ignoredCalls(source),
     ...screenValueIssues(source),
+    ...labelIssues(source),
     ...inventedExpectations(source, invariant),
   ]
 }

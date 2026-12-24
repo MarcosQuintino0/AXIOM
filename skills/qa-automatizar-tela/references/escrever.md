@@ -14,7 +14,7 @@ Percorra a lista e use só o que se aplica:
 - **Listas**: filtro com itens que entram e itens que ficam de fora, ordem com três valores distintos, borda de data, troca de página.
 - **Ações da tela**: cada botão que o mapa mostrou tem caso ou motivo para não ter. Ao editar ou remover uma linha entre três, as outras duas ficam intactas na tela e no que foi gravado.
 - **Consistência**: o que uma tela altera aparece certo na outra (saldo, estoque, situação).
-- **Falha e pressa**: servidor com erro não vira sucesso; dois cliques criam um só.
+- **Falha e pressa**: erro ao gravar não vira sucesso, erro ao carregar não vira lista vazia, dois cliques criam um só.
 - **Acessibilidade**: uma verificação com axe na tela principal, limitada a problemas graves. Se já nasce reprovada, registre como defeito com a regra que a exige ou como pergunta se não houver regra.
 
 Marque como `critico` o que envolve dinheiro, gravação, permissão ou perda de dado.
@@ -42,12 +42,13 @@ test.describe('Cancelar reserva', () => {
 - **Tamanho**: 5 a 20 linhas. Preparo na fixture, ação na tela, conferência no teste. Sem comentário que repete o código.
 - **Telas** (`src/telas/*.tela.ts`): só localizadores e ações. A conferência fica visível no teste.
 - **Localizador**: papel e nome acessível, depois rótulo, depois texto. Dentro de linha ou cartão, filtre pelo dado do teste. Nunca classe, posição, `id` ou estrutura de HTML. Sem nome acessível, use o localizador mais estável e anote a falta.
+- **Valor ao lado de um rótulo**: localize a linha, o grupo ou o cartão e confira o valor nele. Sem recipiente com nome, procure o texto inteiro: ``getByText(`Total: ${valor}`)``. Achar só o rótulo quebra quando o valor muda de elemento.
 - **Textos**: só exija o texto exato quando a regra o define. Senão, confira que o alerta aparece e fala do assunto.
 - **Espera**: pela condição que o usuário vê. Antes da primeira ação, espere o último dado que a tela carrega. Nunca tempo fixo.
-- **Dados**: cada teste cria os seus pela API, com nome único, e registra a limpeza logo depois de criar. Nunca conte com registro fixo, ordem da lista ou total geral. Listas compartilhadas são filtradas pelo dado do teste.
+- **Dados**: cada teste cria os seus pela API, com nome único, e registra a limpeza logo depois de criar. Crie só a quantidade que a regra pede e, se forem muitos, em paralelo. Nunca conte com registro fixo, ordem da lista ou total geral. Listas compartilhadas são filtradas pelo dado do teste.
 - **Conferência de gravação**: releia por outra via (API ou tela recarregada). O aviso de sucesso sozinho não prova nada.
 - **Conferência de ausência**: primeiro prove que a tela terminou de carregar, depois que o item não está.
 - **Esperado**: constante ou conta feita a partir da regra e dos dados que você criou. Nunca lido da própria tela.
-- **Tabela de casos**: limites da mesma regra em `dados/*.dados.ts`, um título por linha.
+- **Limites da mesma regra**: um `test` por valor, com título próprio e uma função de apoio para o que se repete. Sem laço.
 - **Datas**: fixe o relógio com `page.clock` quando o resultado depender de hoje. Pense no fuso.
 - **Arquivo**: um assunto por spec, em `tests/ASSUNTO/nome.spec.ts`, até 200 linhas.

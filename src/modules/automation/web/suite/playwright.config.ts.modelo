@@ -10,7 +10,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: true,
   retries: 0,
-  timeout: 30_000,
+  // Folga para rede lenta. Teste saudável termina muito antes.
+  timeout: 60_000,
   expect: { timeout: prazo ?? 5_000 },
   reporter: [
     ['list'],

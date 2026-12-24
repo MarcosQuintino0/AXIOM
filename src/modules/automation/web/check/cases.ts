@@ -1,6 +1,10 @@
 import { INVARIANTS } from '../invariants.js'
 import type { Plan } from '../plan.js'
-import { blocker, type Issue } from './model.js'
+import { alert, blocker, type Issue } from './model.js'
+
+const UNSEEN_TEST =
+  'Nenhum teste reconhecido. Ele fica em tests/ASSUNTO/nome.spec.ts, usa o "test" exportado por ' +
+  'src/suporte/teste.ts e tem o título escrito por extenso, sem laço: "Condição e efeito [ID]".'
 
 export interface DeclaredTest {
   id: string
@@ -53,16 +57,9 @@ function ruleIssues(plan: Plan) {
 function testIssues(plan: Plan, tests: DeclaredTest[]) {
   const written = new Set(tests.map(({ id }) => id))
   const planned = new Set(plan.casos.map(({ id }) => id))
+  const missing = plan.casos.filter(({ id }) => !written.has(id)).map(({ id }) => id)
   return [
-    ...plan.casos
-      .filter(({ id }) => !written.has(id))
-      .map(({ id }) =>
-        blocker(
-          'caso-sem-teste',
-          id,
-          'Escreva em tests/ASSUNTO/nome.spec.ts um teste com o título "Condição e efeito [ID]".',
-        ),
-      ),
+    ...(missing.length ? [blocker('caso-sem-teste', missing.join(', '), UNSEEN_TEST)] : []),
     ...tests
       .filter(({ id }) => !planned.has(id))
       .map(({ id, file }) =>
@@ -100,6 +97,17 @@ function defectIssues(plan: Plan) {
     )
 }
 
+function failureIssues(plan: Plan) {
+  if (!plan.casos.length || plan.casos.some(({ regra }) => regra === 'INV-ERRO')) return []
+  return [
+    alert(
+      'sem-caso-de-falha',
+      'plano.json',
+      'Nenhum caso confere a tela quando o servidor falha ao carregar ou gravar (INV-ERRO).',
+    ),
+  ]
+}
+
 /** Keep the plan and the written tests in one-to-one correspondence. */
 export function checkCases(plan: Plan, tests: DeclaredTest[]): Issue[] {
   const critical = plan.casos.some(({ risco }) => risco === 'critico')
@@ -109,6 +117,7 @@ export function checkCases(plan: Plan, tests: DeclaredTest[]): Issue[] {
     ...testIssues(plan, tests),
     ...invariantIssues(plan),
     ...defectIssues(plan),
+    ...failureIssues(plan),
     ...(critical
       ? []
       : [

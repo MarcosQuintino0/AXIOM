@@ -32,9 +32,10 @@ function valid(context: Parameters<typeof webSuite>[0]) {
 
 const codes = (suite: string) => checkSuite(suite).achados.map(({ codigo }) => codigo)
 
-test('a complete suite has no finding', (context) => {
+test('a complete suite has no blocker', (context) => {
   const { suite } = valid(context)
-  assert.deepEqual(checkSuite(suite).achados, [])
+  // Without a case for server failures, the only finding is a reminder that does not block.
+  assert.deepEqual(codes(suite), ['sem-caso-de-falha'])
   assert.equal(checkSuite(suite).status, 'liberado')
 })
 
@@ -82,6 +83,11 @@ const planCases: [string, PlanParts, PlanParts][] = [
     'invariante-insuficiente',
     { rules: [], cases: [{ ...CASE, regra: 'INV-GRAVA', tipo: 'limite' }] },
     { rules: [], cases: [{ ...CASE, regra: 'INV-GRAVA' }] },
+  ],
+  [
+    'sem-caso-de-falha',
+    {},
+    { cases: [{ ...CASE, regra: 'INV-ERRO' }], skipped: [{ regra: RULE.id, motivo: 'manual' }] },
   ],
   ['caso-critico-ausente', { cases: [{ ...CASE, risco: 'comum' }] }, {}],
   [
@@ -134,6 +140,14 @@ const specCases: [string, string][] = [
     ),
   ],
   [
+    'valor-preso-ao-rotulo',
+    passing.replace(
+      'await expect(',
+      `await expect(page.getByText('Total:')).toContainText('5')
+    await expect(`,
+    ),
+  ],
+  [
     'valor-da-tela',
     passing.replace('await expect(', 'await expect(page).toHaveScreenshot()\n    await expect('),
   ],
@@ -165,10 +179,10 @@ test('an invariant does not justify a literal message', (context) => {
 test('a changed mechanism, a stale proof and standards blockers are reported', (context) => {
   const { suite } = valid(context)
   put(suite, 'evidencias/prova.json', JSON.stringify({ hash: suiteHash(suite) }))
-  assert.deepEqual(codes(suite), [])
+  assert.deepEqual(codes(suite), ['sem-caso-de-falha'])
   const mechanism = join(suite, 'src/suporte/sabotagem.ts')
   put(suite, 'src/suporte/sabotagem.ts', readFileSync(mechanism, 'utf8') + '// changed\n')
-  assert.deepEqual(codes(suite).sort(), ['mecanismo-alterado', 'prova-velha'])
+  assert.deepEqual(codes(suite).sort(), ['mecanismo-alterado', 'prova-velha', 'sem-caso-de-falha'])
   rmSync(join(suite, 'tests/itens/salvar.spec.ts'))
   put(suite, 'tests/Itens.spec.ts', specText(passing))
   assert.ok(codes(suite).includes('padrao:spec-name'))

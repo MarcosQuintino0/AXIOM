@@ -26,16 +26,21 @@ async function desfazerTudo(acoes: { nome: string; desfazer: () => Promise<unkno
   if (falhas.length) throw new Error(`Falha na limpeza. Dados podem ter sobrado. ${falhas.join(' | ')}`)
 }
 
+/** Acrescente aqui as fixtures da suíte (massa, telas, API). Os testes importam este `test`. */
 export const test = base.extend<Apoios>({
   ...mecanismoDaProva,
   chamadasNaFalha: [anexarChamadas, { auto: true }],
-  limpeza: async ({ page }, usar) => {
-    // Depende da página para rodar enquanto o navegador ainda está aberto.
-    void page
-    const acoes: { nome: string; desfazer: () => Promise<unknown> }[] = []
-    await usar({ registrar: (nome, desfazer) => acoes.push({ nome, desfazer }) })
-    await desfazerTudo(acoes)
-  },
+  // Prazo próprio: um teste lento não pode deixar dados para trás.
+  limpeza: [
+    async ({ page }, usar) => {
+      // Depende da página para rodar enquanto o navegador ainda está aberto.
+      void page
+      const acoes: { nome: string; desfazer: () => Promise<unknown> }[] = []
+      await usar({ registrar: (nome, desfazer) => acoes.push({ nome, desfazer }) })
+      await desfazerTudo(acoes)
+    },
+    { timeout: 60_000 },
+  ],
 })
 
 export { expect } from '@playwright/test'
