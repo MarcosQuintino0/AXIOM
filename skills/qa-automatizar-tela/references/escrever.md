@@ -12,6 +12,7 @@ Percorra a lista e use só o que se aplica:
 - **Permissão e estado**: quem pode e quem não pode; ação indisponível fora do estado certo.
 - **Cálculo**: valores desiguais e quantidades maiores que 1, com o esperado calculado por você a partir da regra. Dados redondos ou iguais escondem erro.
 - **Listas**: filtro com itens que entram e itens que ficam de fora, ordem com três valores distintos, borda de data, troca de página.
+- **Ações da tela**: cada botão que o mapa mostrou tem caso ou motivo para não ter. Ao editar ou remover uma linha entre três, as outras duas ficam intactas na tela e no que foi gravado.
 - **Consistência**: o que uma tela altera aparece certo na outra (saldo, estoque, situação).
 - **Falha e pressa**: servidor com erro não vira sucesso; dois cliques criam um só.
 - **Acessibilidade**: uma verificação com axe na tela principal, limitada a problemas graves. Se já nasce reprovada, registre como defeito com a regra que a exige ou como pergunta se não houver regra.
@@ -49,4 +50,4 @@ test.describe('Cancelar reserva', () => {
 - **Esperado**: constante ou conta feita a partir da regra e dos dados que você criou. Nunca lido da própria tela.
 - **Tabela de casos**: limites da mesma regra em `dados/*.dados.ts`, um título por linha.
 - **Datas**: fixe o relógio com `page.clock` quando o resultado depender de hoje. Pense no fuso.
-- **Arquivo**: um assunto por spec, até 200 linhas.
+- **Arquivo**: um assunto por spec, em `tests/ASSUNTO/nome.spec.ts`, até 200 linhas.

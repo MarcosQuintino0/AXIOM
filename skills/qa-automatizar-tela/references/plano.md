@@ -1,0 +1,50 @@
+# Formato do plano e o que a prova cobra
+
+Tudo de que você precisa para preencher `plano.json` está aqui. Não leia o código do kit.
+
+```json
+{
+  "schema": 1,
+  "sistema": "pousada",
+  "fontes": [{ "id": "F1", "tipo": "documento", "arquivo": "docs/fontes/reservas.md" }],
+  "regras": [{ "id": "RES-R4", "texto": "Cancelar exige motivo com 10 letras ou mais", "fonte": "F1", "trecho": "o motivo do cancelamento deve ter no mínimo 10 letras" }],
+  "casos": [{ "id": "RES-07", "regra": "RES-R4", "tipo": "limite", "risco": "critico" }],
+  "perguntas": [{ "id": "P1", "duvida": "O hóspede pode cancelar no dia da chegada?", "impacto": "Sem resposta não há teste para o dia da chegada", "regra": "RES-R4" }],
+  "defeitos": [{ "id": "D1", "casos": ["RES-07"], "esperado": "Motivo com 9 letras é recusado", "observado": "A reserva foi cancelada" }],
+  "semTeste": [{ "regra": "RES-R9", "motivo": "E-mail ao hóspede não é visível na tela" }],
+  "sabotagemAceita": [{ "caso": "RES-11", "sabotagem": "lista-vazia", "motivo": "O teste trata de quem pode cancelar, não da lista" }]
+}
+```
+
+- `fontes.tipo`: `documento`, `chamado`, `pedido` ou `resposta`. O arquivo é um texto dentro da suíte, em `docs/fontes/`.
+- `casos.tipo`: `positivo`, `negativo`, `limite`, `permissao`, `erro`, `estado` ou `consistencia`. `risco`: `critico` ou `comum`.
+- `trecho`: cópia literal, de uma frase que decide o esperado. `perguntas.regra` é opcional. Não há outros campos.
+- Cada regra precisa de caso, de motivo em `semTeste` ou de pergunta. Cada caso tem um teste com o ID no fim do título, em `tests/ASSUNTO/nome.spec.ts`.
+
+## Regras que valem em qualquer sistema
+
+Use o código no campo `regra` do caso, sem criar a regra. Elas não justificam número, mensagem, limite nem permissão.
+
+| Código | Garante | Não use |
+| --- | --- | --- |
+| `INV-GRAVA` | O que foi preenchido e confirmado é o que se lê depois | Para valor calculado pelo sistema |
+| `INV-ERRO` | Falha do servidor não vira sucesso e o digitado não some | Para exigir um texto de erro |
+| `INV-DESISTE` | Sair sem confirmar não grava | Em tela com salvamento automático |
+| `INV-DUPLO` | Dois cliques criam um registro só | Em ação que soma a cada clique |
+| `INV-SOMA` | O total é a soma das parcelas exibidas | Se há desconto, taxa ou ajuste |
+| `INV-FILTRO` | A lista filtrada só traz quem atende ao filtro | Para dizer quem deve aparecer ou a ordem |
+
+## O que a prova simula
+
+Ela grava as chamadas de cada teste e repete o teste com um erro por vez, sem mexer no sistema. Todo teste precisa cair com pelo menos um. Em caso `critico`, a gravação e cada campo que o teste preencheu precisam ser acusados por algum teste da suíte.
+
+| Sabotagem | O que simula |
+| --- | --- |
+| `nao-grava` | A tela recebe sucesso, mas nada foi gravado |
+| `campo:NOME` | O campo chega ao servidor com outro valor |
+| `erro-vira-sucesso` | Uma recusa aparece como sucesso |
+| `sucesso-vira-erro` | O servidor falha ao gravar |
+| `lista-vazia`, `item-a-mais` | A lista vem sem itens ou com um repetido |
+| `valor:CAMINHO` | Um valor exibido vem trocado |
+
+`sem efeito` no resumo quer dizer que o servidor recusou o valor trocado ou que o próprio teste responde àquela chamada. Não exige nada. Nunca mude os dados ou enfraqueça o teste só para agradar à prova: use `sabotagemAceita` com o motivo.

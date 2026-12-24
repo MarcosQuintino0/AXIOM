@@ -36,6 +36,9 @@ export interface Sabotage {
   payload: Payload
 }
 
+/** The same sabotage of the same call, whichever test received it. */
+export const sabotageKey = ({ name, endpoint }: Sabotage) => `${name} ${endpoint}`
+
 const site = (host: string) => host.split('.').slice(-2).join('.')
 
 /** Calls to the application itself, without authentication and third parties. */

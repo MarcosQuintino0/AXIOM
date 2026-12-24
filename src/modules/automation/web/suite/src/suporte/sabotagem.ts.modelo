@@ -104,12 +104,32 @@ async function mudarLeitura(rota: Route, plano: Sabotagem): Promise<boolean> {
   return JSON.stringify(lerJson(novo) ?? novo) !== JSON.stringify(lerJson(corpo) ?? corpo)
 }
 
+/**
+ * Opções que a lista da tela oferece agora para o valor enviado. As que já existiam na gravação vêm
+ * primeiro: as demais podem ser dados de outro teste, prestes a sumir.
+ */
+async function opcoesDaTela(pedido: Request, plano: Sabotagem): Promise<string[]> {
+  const gravadas = plano.opcoes ?? []
+  const enviado = lerEnviado(pedido).campos[plano.campo ?? '']
+  if (pedido.resourceType() === 'document' || enviado === undefined) return gravadas
+  const listas = await pedido
+    .frame()
+    .locator('select')
+    .evaluateAll((todas) =>
+      todas.map((lista) => [...(lista as HTMLSelectElement).options].map(({ value }) => value)),
+    )
+    .catch(() => [])
+  const atuais = listas.find((lista) => lista.includes(String(enviado)))
+  return atuais ? [...gravadas.filter((opcao) => atuais.includes(opcao)), ...atuais] : gravadas
+}
+
 async function agir(rota: Route, plano: Sabotagem, vez: number): Promise<boolean> {
   const pedido = rota.request()
   if (plano.tipo === 'campo') {
     const corpo = pedido.postData() ?? ''
     const tipo = pedido.headers()['content-type'] ?? ''
-    const novo = mudarCorpo(corpo, tipo, plano.campo ?? '', plano.opcoes ?? [])
+    const opcoes = await opcoesDaTela(pedido, plano)
+    const novo = mudarCorpo(corpo, tipo, plano.campo ?? '', opcoes)
     await rota.continue({ postData: novo })
     return novo !== corpo
   }

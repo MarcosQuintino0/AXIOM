@@ -57,7 +57,11 @@ function testIssues(plan: Plan, tests: DeclaredTest[]) {
     ...plan.casos
       .filter(({ id }) => !written.has(id))
       .map(({ id }) =>
-        blocker('caso-sem-teste', id, 'Escreva o teste com o título "Condição e efeito [ID]".'),
+        blocker(
+          'caso-sem-teste',
+          id,
+          'Escreva em tests/ASSUNTO/nome.spec.ts um teste com o título "Condição e efeito [ID]".',
+        ),
       ),
     ...tests
       .filter(({ id }) => !planned.has(id))

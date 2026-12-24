@@ -79,8 +79,8 @@ test('a suite that reads what it saved is ready, for JSON and classic forms', as
   })
   assert.equal(result.veredito, 'pronto', JSON.stringify(result))
   assert.equal(result.entrega, true)
-  assert.match(result.matriz.join('\n'), /IT-01: 5\/5 acusadas/)
-  assert.match(result.matriz.join('\n'), /IT-02: 4\/4 acusadas/)
+  assert.match(result.matriz.join('\n'), /IT-01: 3\/3 acusadas/)
+  assert.match(result.matriz.join('\n'), /IT-02: 3\/3 acusadas/)
   assert.ok(existsSync(join(suite, 'evidencias/prova.json')))
 })
 

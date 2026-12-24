@@ -3,10 +3,10 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 
-import { classify } from '../../src/modules/automation/web/prove/classify.js'
+import { classify, type Outcome } from '../../src/modules/automation/web/prove/classify.js'
 import type { Call, Recording } from '../../src/modules/automation/web/prove/recording.js'
 import { deriveSabotages } from '../../src/modules/automation/web/prove/sabotage.js'
-import { judgeSabotage } from '../../src/modules/automation/web/prove/verdict.js'
+import { judgeRounds, judgeSabotage } from '../../src/modules/automation/web/prove/verdict.js'
 import { CASE, planText, webSuite } from '../support/web-suite.js'
 
 const call = (over: Partial<Call>): Call => ({
@@ -66,17 +66,25 @@ test('a read-only test is attacked on its lists and on the values shown', () => 
   assert.deepEqual(names([{ ...read, tipo: 'text/html', corpo: '<p>nada</p>' }]), [])
 })
 
-test('only an assertion or a wait of the test counts as detection', () => {
+test('any failure caused by the sabotage counts as detection, except of the environment', () => {
   const applied = { aplicada: true, recusada: false }
-  const failed = (error: string) => ({ id: 'A', passed: false, errors: [error], duration: 1 })
+  const failed = (error: string) => ({
+    id: 'A',
+    passed: false,
+    errors: [error],
+    duration: 1,
+    serverErrors: [],
+  })
   const verdict = (error: string) => classify(failed(error), applied).verdict
   assert.equal(verdict('Error: expect(locator).toHaveText(expected) failed'), 'acusada')
   assert.equal(verdict('TimeoutError: locator.click: Timeout 3000ms exceeded'), 'acusada')
   assert.equal(verdict('Error: page.goto: net::ERR_CONNECTION_REFUSED'), 'inconclusiva')
   assert.equal(verdict('Error: Falha na limpeza. Dados podem ter sobrado.'), 'sobreviveu')
-  assert.equal(verdict('TypeError: x is not a function'), 'inconclusiva')
+  assert.equal(verdict('Error: /api/items/7 respondeu 404'), 'acusada')
   const untouched = { aplicada: false, recusada: false }
-  assert.equal(classify(failed('expect('), untouched).verdict, 'inconclusiva')
+  assert.equal(classify(failed('expect('), untouched).verdict, 'sem-efeito')
+  const refused = { aplicada: true, recusada: true }
+  assert.equal(classify(failed('expect('), refused).verdict, 'sem-efeito')
   assert.equal(classify(failed('expect('), undefined).verdict, 'inconclusiva')
 })
 
@@ -85,10 +93,28 @@ test('session lists of the domain are not mistaken for authentication', () => {
   assert.deepEqual(names([call({ caminho: '/api/auth/refresh' })]), [])
 })
 
+test('an unstable result shows the error and the server failure behind it', () => {
+  const plan: Parameters<typeof judgeRounds>[0] = JSON.parse(planText({ cases: [CASE] }))
+  const round = (passed: boolean, serverErrors: string[] = []) => ({
+    problems: [],
+    tests: new Map([
+      [CASE.id, { id: CASE.id, passed, errors: ['TimeoutError: late'], duration: 1, serverErrors }],
+    ]),
+  })
+  const reason = (failed: ReturnType<typeof round>) =>
+    judgeRounds(plan, [round(true), failed], [CASE.id]).reasons[0]
+  assert.equal(
+    reason(round(false, ['GET /api/items 500']))?.detalhe,
+    'TimeoutError: late | o servidor respondeu: GET /api/items 500',
+  )
+  assert.match(reason(round(false, ['GET /api/items 500']))?.correcao ?? '', /defeito do sistema/)
+  assert.match(reason(round(false))?.correcao ?? '', /Isole os dados/)
+})
+
 test('weak, unmeasured and accepted sabotages lead to different verdicts', () => {
   const [sabotage] = deriveSabotages(recording([call({})]), new Map())
   assert.ok(sabotage)
-  const proof = (verdict: 'sobreviveu' | 'inconclusiva' | 'acusada', omitted: string[] = []) => [
+  const proof = (verdict: Outcome['verdict'], omitted: string[] = []) => [
     { id: 'IT-01', omitted, attacks: [{ sabotage, outcome: { verdict } }] },
   ]
   const codes = (proofs: ReturnType<typeof proof>, accepted: object[] = []) => {
@@ -100,6 +126,7 @@ test('weak, unmeasured and accepted sabotages lead to different verdicts', () =>
   assert.deepEqual(codes(proof('acusada')), [])
   assert.deepEqual(codes(proof('sobreviveu')), ['teste-nao-acusa', 'critico-sem-deteccao'])
   assert.deepEqual(codes(proof('inconclusiva')), ['sabotagem-inconclusiva', 'critico-sem-deteccao'])
+  assert.deepEqual(codes(proof('sem-efeito')), [])
   assert.deepEqual(codes(proof('acusada', ['campo:x'])), ['critico-sem-deteccao'])
   const reason = [{ caso: 'IT-01', sabotagem: 'nao-grava', motivo: 'sem leitura possível' }]
   assert.deepEqual(codes(proof('sobreviveu'), reason), [])

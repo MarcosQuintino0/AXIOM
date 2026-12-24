@@ -5,7 +5,7 @@ import { parseArgs } from 'node:util'
 import { requireThat as check } from '../../../core/shared/assertions.js'
 
 const USAGE =
-  'Expected web create DIRECTORY NAME [--com-banco] | web check SUITE | web prove SUITE' +
+  'Expected web create DIRECTORY NAME [--endereco http://127.0.0.1:PORT] [--com-banco] | web check SUITE | web prove SUITE' +
   ' [--rodadas 3] [--processos 4] [--sabotagens 8] [--so check,rodadas,sabotagem] [--casos ID,ID]'
 
 const PHASES = ['check', 'rodadas', 'sabotagem'] as const
@@ -62,12 +62,18 @@ export async function webCommand(root: string, args: string[]): Promise<unknown>
   const [action, ...parameters] = args
   if (action === 'prove') return proveCommand(root, parameters)
   if (action === 'create') {
-    const database = parameters.includes('--com-banco')
-    const rest = parameters.filter((item) => item !== '--com-banco')
-    const [directory, name] = rest
-    check(rest.length === 2 && directory && name, USAGE)
+    const { values, positionals } = parseArgs({
+      args: parameters,
+      allowPositionals: true,
+      options: { 'com-banco': { type: 'boolean' }, endereco: { type: 'string' } },
+    })
+    const [directory, name] = positionals
+    check(positionals.length === 2 && directory && name, USAGE)
     const { createSuite } = await import('./create.js')
-    return createSuite(resolve(root, directory), name, { database })
+    return createSuite(resolve(root, directory), name, {
+      database: values['com-banco'] === true,
+      ...(values.endereco && { address: new URL(values.endereco).origin }),
+    })
   }
   check(action === 'check' && parameters.length === 1, USAGE)
   const { checkSuite } = await import('./check/index.js')

@@ -183,4 +183,10 @@ test('create never overwrites and adds the database helper only on request', (co
   createSuite(other, 'demo', { database: true })
   assert.match(readFileSync(join(other, 'src/suporte/banco.ts'), 'utf8'), /BEGIN READ ONLY/)
   assert.match(readFileSync(join(other, 'package.json'), 'utf8'), /"pg": "8\.23\.1"/)
+  const local = join(workspace, 'com-endereco')
+  createSuite(local, 'demo', { address: 'http://127.0.0.1:4100' })
+  const settings = readFileSync(join(local, 'src/suporte/ambiente.ts'), 'utf8')
+  assert.match(settings, /ENDERECO_PADRAO = 'http:\/\/127\.0\.0\.1:4100'/)
+  const production = { address: 'https://loja.example.com' }
+  assert.throws(() => createSuite(join(workspace, 'y'), 'demo', production), /must be local/)
 })

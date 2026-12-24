@@ -5,9 +5,18 @@ import { isRecord, requireThat as check } from '../../../core/shared/assertions.
 import { templateFiles, templateRoot } from './files.js'
 
 const DATABASE = 'src/suporte/banco.ts'
+const LOCAL_ADDRESS = /^https?:\/\/(?:localhost|127\.0\.0\.1|[a-z0-9-]+\.localhost)(?::\d+)?$/
 const DATABASE_PACKAGES = { '@types/pg': '8.23.1', pg: '8.23.1' }
 
-function named(path: string, text: string, name: string, database: boolean) {
+interface Options {
+  database?: boolean
+  /** Local address used when QA_BASE_URL is not set. */
+  address?: string
+}
+
+function named(path: string, text: string, name: string, { database, address }: Options) {
+  if (path === 'src/suporte/ambiente.ts' && address)
+    return text.replace("ENDERECO_PADRAO = ''", `ENDERECO_PADRAO = '${address}'`)
   if (path === 'plano.json') return text.replace('"suite-web"', JSON.stringify(name))
   if (path !== 'package.json') return text
   const manifest: unknown = JSON.parse(text)
@@ -18,12 +27,13 @@ function named(path: string, text: string, name: string, database: boolean) {
 }
 
 /** Copy the suite model into a folder. Nothing existing is ever overwritten. */
-export function createSuite(directory: string, name: string, options: { database?: boolean } = {}) {
+export function createSuite(directory: string, name: string, options: Options = {}) {
   check(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name), 'Use a kebab-case name for the suite')
-  const database = options.database === true
+  const { address, database } = options
+  check(!address || LOCAL_ADDRESS.test(address), 'The default address must be local: ' + address)
   const files = templateFiles().map(({ path, text }) => ({
     path,
-    text: named(path, text(), name, database),
+    text: named(path, text(), name, options),
   }))
   if (database)
     files.push({

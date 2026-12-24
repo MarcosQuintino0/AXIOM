@@ -1,6 +1,7 @@
 import type { Plan } from '../plan.js'
 import type { Attack } from './batches.js'
-import type { Round } from './runner.js'
+import type { Round, TestResult } from './runner.js'
+import { sabotageKey } from './sabotage.js'
 
 export interface Reason {
   codigo: string
@@ -16,8 +17,17 @@ const reason = (codigo: string, casos: string[], correcao: string, detalhe?: str
   ...(detalhe && { detalhe }),
 })
 
-const firstLines = (text: string | undefined) =>
-  (text ?? '').split('\n').filter(Boolean).slice(0, 1)
+/** First line of the error and the server errors seen by the screen: often the real cause. */
+function explain(result: TestResult | undefined) {
+  const error = result?.errors[0]?.split('\n').find(Boolean) ?? ''
+  const server = result?.serverErrors.length
+    ? `o servidor respondeu: ${result.serverErrors.join(', ')}`
+    : ''
+  return [error, server].filter(Boolean).join(' | ')
+}
+
+const failureOf = (rounds: Round[], id: string) =>
+  rounds.map((round) => round.tests.get(id)).find((result) => result?.passed === false)
 
 /** Cases whose result differs between rounds. */
 function unstable(rounds: Round[], ids: string[]) {
@@ -36,7 +46,10 @@ export function judgeRounds(plan: Plan, rounds: Round[], ids: string[]) {
       reason(
         'instavel',
         [id],
-        'Isole os dados e espere um sinal da tela. O resultado não pode mudar com a ordem.',
+        failureOf(rounds, id)?.serverErrors.length
+          ? 'O servidor falhou durante o teste. Investigue como defeito do sistema antes de mexer no teste.'
+          : 'Isole os dados e espere um sinal da tela. O resultado não pode mudar com a ordem.',
+        explain(failureOf(rounds, id)),
       ),
     ),
     ...red
@@ -46,7 +59,7 @@ export function judgeRounds(plan: Plan, rounds: Round[], ids: string[]) {
           'falha-sem-defeito',
           [id],
           'Corrija o teste ou, se a regra com fonte diz o contrário do sistema, declare o defeito.',
-          firstLines(rounds[0]?.tests.get(id)?.errors[0]).join(''),
+          explain(rounds[0]?.tests.get(id)),
         ),
       ),
     ...green
@@ -77,7 +90,9 @@ function weakTest(plan: Plan, proof: CaseProof): Reason | undefined {
   const { id, attacks } = proof
   if (!attacks.length || attacks.some(({ outcome }) => outcome.verdict === 'acusada'))
     return undefined
-  const open = attacks.filter(({ sabotage }) => !accepted(plan, id, sabotage.name))
+  const open = attacks
+    .filter(({ outcome }) => outcome.verdict !== 'sem-efeito')
+    .filter(({ sabotage }) => !accepted(plan, id, sabotage.name))
   if (!open.length) return undefined
   const survivors = open.filter(({ outcome }) => outcome.verdict === 'sobreviveu')
   if (!survivors.length)
@@ -95,15 +110,13 @@ function weakTest(plan: Plan, proof: CaseProof): Reason | undefined {
   )
 }
 
-const key = ({ sabotage }: Attack) => `${sabotage.name} ${sabotage.endpoint}`
-
 /** For critical cases, the write and every filled field must be accused by some test. */
 function criticalGaps(plan: Plan, proofs: CaseProof[]) {
   const accused = new Set(
     proofs
       .flatMap(({ attacks }) => attacks)
       .filter(({ outcome }) => outcome.verdict === 'acusada')
-      .map(key),
+      .map(({ sabotage }) => sabotageKey(sabotage)),
   )
   const critical = new Set(
     plan.casos.filter((item) => item.risco === 'critico').map(({ id }) => id),
@@ -112,7 +125,8 @@ function criticalGaps(plan: Plan, proofs: CaseProof[]) {
     .filter(({ id }) => critical.has(id))
     .flatMap(({ id, attacks, omitted }) => {
       const missing = attacks
-        .filter((item) => item.sabotage.essential && !accused.has(key(item)))
+        .filter(({ sabotage, outcome }) => sabotage.essential && outcome.verdict !== 'sem-efeito')
+        .filter(({ sabotage }) => !accused.has(sabotageKey(sabotage)))
         .filter(({ sabotage }) => !accepted(plan, id, sabotage.name))
         .map(({ sabotage }) => sabotage.name)
       const all = [...missing, ...omitted.filter((name) => !accepted(plan, id, name))]

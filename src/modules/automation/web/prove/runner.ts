@@ -8,12 +8,16 @@ import { isRecord } from '../../../../contracts/record.js'
 
 const PROCESS_LIMIT_MS = 15 * 60_000
 const RUNNER_PACKAGE = '@playwright/test'
+/** Written by src/suporte/chamadas.ts of the suite when a test fails. */
+const CALLS_ATTACHMENT = 'chamadas-da-tela'
 
 export interface TestResult {
   id: string
   passed: boolean
   errors: string[]
   duration: number
+  /** Calls of the screen that the server answered with 5xx, from the attachment of a failure. */
+  serverErrors: string[]
 }
 
 export interface Round {
@@ -50,6 +54,15 @@ const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
 const record = (value: unknown) => (isRecord(value) ? value : {})
 const message = (value: unknown) => stripVTControlCharacters(String(record(value).message ?? ''))
 
+function serverErrors(result: Record<string, unknown>) {
+  const calls = list(result.attachments)
+    .map(record)
+    .find(({ name }) => name === CALLS_ATTACHMENT)
+  const text = Buffer.from(String(calls?.body ?? ''), 'base64').toString('utf8')
+  const failed = text.split('\n').flatMap((line) => /^(\S+ \S+ 5\d\d)\b/.exec(line)?.[1] ?? [])
+  return [...new Set(failed)].slice(0, 5)
+}
+
 function testResult(spec: Record<string, unknown>): TestResult {
   const title = String(spec.title)
   const results = list(spec.tests).flatMap((item) => list(record(item).results).map(record))
@@ -60,6 +73,7 @@ function testResult(spec: Record<string, unknown>): TestResult {
     passed: last.status === 'passed',
     errors: errors.length || last.status === 'passed' ? errors : [String(last.status)],
     duration: Number(last.duration ?? 0),
+    serverErrors: serverErrors(last),
   }
 }
 

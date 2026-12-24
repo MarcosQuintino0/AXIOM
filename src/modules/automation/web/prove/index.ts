@@ -100,49 +100,45 @@ function executionProblems(run: Run, rounds: Round[]) {
   ]
 }
 
-/** Keep the most telling sabotages within the limit; essential ones left out are reported. */
+/** Every sabotage that the recording of each green test supports, most telling first. */
 function queuesFor(run: Run, green: string[]) {
   const recordings = readRecordings(join(run.folder, 'gravacao'))
   const successes = successesOf(recordings.values())
   const queues = new Map<string, Sabotage[]>()
-  const omitted = new Map<string, string[]>()
   for (const id of green) {
     const recording = recordings.get(id)
-    if (!recording) continue
-    const all = deriveSabotages(recording, successes)
-    queues.set(id, all.slice(0, run.options.limit))
-    const rest = all.slice(run.options.limit).filter((item) => item.essential)
-    omitted.set(
-      id,
-      rest.map(({ name }) => name),
-    )
+    if (recording) queues.set(id, deriveSabotages(recording, successes))
   }
-  const unrecorded = green.filter((id) => !recordings.has(id))
-  return { queues, omitted, unrecorded }
+  return { queues, unrecorded: green.filter((id) => !recordings.has(id)) }
 }
 
+const measurable = ({ attacks }: CaseProof) =>
+  attacks.some(({ outcome }) => outcome.verdict !== 'sem-efeito')
+
 async function sabotage(run: Run, green: string[], slowest: number) {
-  const { queues, omitted, unrecorded } = queuesFor(run, green)
+  const { suite, folder, plan, options } = run
+  const { queues, unrecorded } = queuesFor(run, green)
+  const critical = new Set(
+    plan.casos.filter(({ risco }) => risco === 'critico').map(({ id }) => id),
+  )
   // Twice the slowest healthy test, within bounds, so that a slow screen is not read as detection.
   const timeout = Math.min(Math.max(2 * slowest, 3_000), 10_000)
-  const { results, control } = await attack(
-    { suite: run.suite, folder: run.folder, workers: run.options.workers, timeout },
+  const { workers, limit } = options
+  const { proofs, control } = await attack(
+    { suite, folder, workers, limit, timeout },
     queues,
+    critical,
   )
-  const proofs: CaseProof[] = [...results].map(([id, attacks]) => ({
-    id,
-    attacks,
-    omitted: omitted.get(id) ?? [],
-  }))
   const reasons = [
     ...unrecorded.map((id) => ({
       ...stopped('teste-sem-mecanismo', 'Importe `test` de src/suporte/teste.ts.'),
       casos: [id],
     })),
-    ...judgeSabotage(run.plan, proofs, control),
+    ...judgeSabotage(plan, proofs, control),
   ]
-  const unreachable = [...queues].filter(([, queue]) => !queue.length).map(([id]) => id)
-  return { proofs, reasons, unreachable }
+  const untouched = [...queues].filter(([, queue]) => !queue.length).map(([id]) => id)
+  const ineffective = proofs.filter((proof) => !measurable(proof)).map(({ id }) => id)
+  return { proofs, reasons, unreachable: [...untouched, ...ineffective] }
 }
 
 async function measure(run: Run) {

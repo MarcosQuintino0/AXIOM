@@ -25,6 +25,7 @@ function line({ attacks, omitted }: CaseProof) {
   return [
     `${by('acusada').length}/${attacks.length} acusadas`,
     ...(survivors.length ? ['sobreviveu: ' + survivors.join(', ')] : []),
+    ...(by('sem-efeito').length ? [`${by('sem-efeito').length} sem efeito`] : []),
     ...(by('inconclusiva').length ? [`${by('inconclusiva').length} inconclusivas`] : []),
     ...(omitted.length ? [`fora do limite: ${omitted.join(', ')}`] : []),
   ].join('; ')
