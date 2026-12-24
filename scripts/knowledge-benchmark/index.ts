@@ -4,20 +4,27 @@ import { parseArgs } from 'node:util'
 import { requireThat } from '../../src/core/shared/assertions.js'
 import { exercises } from './cases.js'
 import { parseChallenge } from './challenge.js'
+import { diagnose } from './diagnose.js'
 import { measure } from './measure.js'
 import { compareSuite } from './study.js'
 
 function run() {
   const flag = { type: 'boolean', default: false } as const
-  const { values } = parseArgs({ options: { continuation: flag, study: flag, external: flag } })
+  const { values } = parseArgs({
+    options: { continuation: flag, study: flag, external: flag, diagnose: flag },
+  })
   requireThat(!values.external || values.study, 'Use --external only with --study')
+  requireThat(!values.diagnose || values.external, 'Diagnosis requires external study cases')
   if (!values.study) return measure(values.continuation)
   requireThat(!values.continuation, 'Study includes the continuation profiles')
   if (!values.external) return compareSuite(exercises)
   const raw = readFileSync(0, 'utf8')
   requireThat(raw.length <= 4_000_000, 'Study input too large')
   const input: unknown = JSON.parse(raw)
-  return compareSuite(parseChallenge(input))
+  const challenges = parseChallenge(input)
+  if (values.diagnose)
+    return { protocol: 'knowledge-diagnosis/1', rows: challenges.map((entry) => diagnose(entry)) }
+  return compareSuite(challenges)
 }
 try {
   console.log(JSON.stringify(run(), null, 2))

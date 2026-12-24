@@ -1,10 +1,11 @@
 import { parseArgs } from 'node:util'
 
 import { requireThat } from '../../src/core/shared/assertions.js'
+import { summarizeDecisions } from './decisions.js'
 import { aggregateUsage } from './report.js'
 import { runSession } from './session.js'
 
-const usage = 'Expected session [--summary-only] or report --expected MISSIONS'
+const usage = 'Expected session [--summary-only] or report --expected MISSIONS or decisions'
 
 function write(value: object) {
   process.stdout.write(JSON.stringify(value) + '\n')
@@ -21,8 +22,28 @@ async function session(input: AsyncIterable<string>, summaryOnly: boolean) {
   requireThat(complete, 'Mission did not start or did not finish')
 }
 
+/** Read only an anonymous, bounded trial. Never echo parser errors containing the input. */
+async function readTrial(input: AsyncIterable<string>) {
+  let raw = ''
+  for await (const part of input) {
+    raw += part
+    requireThat(raw.length <= 4_000_000, 'Trial exceeds the size limit')
+  }
+  try {
+    const trial: unknown = JSON.parse(raw)
+    return summarizeDecisions(trial)
+  } catch {
+    throw new Error('Invalid anonymous decision trial')
+  }
+}
+
 async function main([action, ...args]: string[]) {
   const input = process.stdin.setEncoding('utf8')
+  if (action === 'decisions') {
+    requireThat(!args.length, usage)
+    write(await readTrial(input))
+    return
+  }
   if (action === 'session') {
     const options = { 'summary-only': { type: 'boolean', default: false } } as const
     await session(input, parseArgs({ args, options }).values['summary-only'])
