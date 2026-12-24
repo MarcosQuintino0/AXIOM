@@ -5,6 +5,7 @@ import { checkSuite } from '../check/index.js'
 import { suiteHash } from '../files.js'
 import { type Plan, readPlan } from '../plan.js'
 import { attack } from './batches.js'
+import { pilotCases, pilotReasons, rememberCases } from './pilot.js'
 import { readRecordings } from './recording.js'
 import { type Proof, report } from './report.js'
 import { lintSuite, type Round, runTests } from './runner.js'
@@ -185,29 +186,60 @@ function selectedCases(plan: Plan, only: string[] | undefined) {
   return only ?? planned
 }
 
+const isComplete = ({ only, phases, rounds }: ProveOptions) =>
+  !only && phases.size === 3 && rounds >= 3
+
+/** Measure in an empty folder that never outlives the run. */
+async function measureCleanly(run: Run) {
+  rmSync(run.folder, { recursive: true, force: true })
+  try {
+    const measured = await measure(run)
+    rememberCases(run.suite, run.ids, measured.reasons)
+    return measured
+  } finally {
+    rmSync(run.folder, { recursive: true, force: true })
+  }
+}
+
+/**
+ * A full proof starts with the cases that failed or changed. When one of them is still wrong the
+ * rest would be measured in vain; when all pass, everything runs, including them.
+ */
+async function measureInOrder(run: Run) {
+  const pilot = isComplete(run.options) ? pilotCases(run.suite, run.ids) : []
+  if (pilot.length) {
+    const options = { ...run.options, rounds: 1 }
+    const trial = await measureCleanly({ ...run, options, ids: pilot })
+    const reasons = pilotReasons(trial.reasons)
+    if (reasons.length) return { ...trial, reasons, ids: pilot, pilot: true }
+  }
+  return { ...(await measureCleanly(run)), ids: run.ids, pilot: false }
+}
+
+const PILOT_ONLY = 'prova-interrompida: rodaram só os casos que mudaram ou falharam'
+
 /** Run the proof in order: static review, stability rounds and network sabotage. */
 export async function proveSuite(suite: string, options: ProveOptions) {
   const started = Date.now()
   const hash = suiteHash(suite)
   const { alerts, reasons } = await gate(suite, options.phases.has('check'))
   const executes = options.phases.has('rodadas') || options.phases.has('sabotagem')
-  const folder = join(suite, '.prova-tmp')
   let measured = nothingMeasured()
   let accepted: string[] = []
+  let complete = isComplete(options)
   if (!reasons.length && executes) {
     const plan = readPlan(suite)
     const ids = selectedCases(plan, options.only)
-    rmSync(folder, { recursive: true, force: true })
-    try {
-      const result = await measure({ suite, folder, plan, options, ids })
-      reasons.push(...result.reasons)
-      measured = result
-    } finally {
-      rmSync(folder, { recursive: true, force: true })
+    const folder = join(suite, '.prova-tmp')
+    const result = await measureInOrder({ suite, folder, plan, options, ids })
+    reasons.push(...result.reasons)
+    measured = result
+    accepted = acceptedBy(plan, result.ids)
+    if (result.pilot) {
+      complete = false
+      alerts.push(`${PILOT_ONLY} (${result.ids.join(', ')})`)
     }
-    accepted = acceptedBy(plan, ids)
   }
-  const complete = !options.only && options.phases.size === 3 && options.rounds >= 3
   return report(suite, {
     veredito: verdictOf(reasons, measured.defects, complete),
     entrega: complete,

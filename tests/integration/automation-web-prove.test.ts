@@ -14,6 +14,16 @@ import {
   webSuite,
 } from '../support/web-suite.js'
 import { startWebApp } from '../support/web-suite-app.js'
+import {
+  classic,
+  FULL,
+  helpers,
+  opening,
+  row,
+  status,
+  strong,
+  testOf,
+} from '../support/web-suite-tests.js'
 
 let app: Awaited<ReturnType<typeof startWebApp>>
 
@@ -21,35 +31,6 @@ before(async () => {
   app = await startWebApp()
 })
 after(() => app.close())
-
-/** Shared steps live outside the tests: the check refuses a page locator repeated between them. */
-const helpers = `  async function salvar(page, caminho, botao, nome, quantidade) {
-    await page.goto(caminho)
-    await page.getByRole('textbox', { name: 'Nome' }).fill(nome)
-    await page.getByRole('spinbutton', { name: 'Quantidade' }).fill(quantidade)
-    await page.getByRole('button', { name: botao }).click()
-  }
-  const linha = (page, nome) => page.getByRole('row', { name: nome })
-  const aviso = (page) => page.getByRole('status')`
-
-const named = `    const nome = identidade().letras(12)
-    limpeza.registrar('item ' + nome, () => request.delete('/api/items?name=' + nome))`
-const opening = `${named}
-    await salvar(page, '/', 'Salvar', nome, '7')`
-const status = `    await expect(aviso(page)).toHaveText('Item ' + nome + ' salvo')`
-const row = `    await expect(linha(page, nome + ' 7 geral')).toBeVisible()`
-
-const testOf = (title: string, ...lines: string[]) =>
-  `  test('${title}', async ({ page, request, limpeza }) => {\n${lines.join('\n')}\n  })`
-
-const strong = testOf('Salvar mostra o item informado [IT-01]', opening, status, row)
-
-const classic = testOf(
-  'Gravar pelo formulário clássico mostra o item [IT-02]',
-  named,
-  `    await salvar(page, '/classic', 'Gravar', nome, '3')
-    await expect(linha(page, nome + ' 3')).toBeVisible()`,
-)
 
 async function prove(
   context: TestContext,
@@ -63,14 +44,7 @@ async function prove(
   put(suite, 'tests/itens/salvar.spec.ts', spec)
   put(suite, 'plano.json', planText(plan))
   const started = Date.now()
-  const result = await proveSuite(suite, {
-    rounds: 3,
-    workers: 4,
-    limit: 8,
-    phases: new Set(['check', 'rodadas', 'sabotagem']),
-    only: undefined,
-    ...options,
-  })
+  const result = await proveSuite(suite, { ...FULL, ...options })
   context.diagnostic(`${result.veredito} em ${Date.now() - started} ms`)
   assert.ok(!existsSync(join(suite, '.prova-tmp')), 'temporary files remain')
   return { result, suite }
