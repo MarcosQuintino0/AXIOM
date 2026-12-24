@@ -35,7 +35,7 @@ const groups: readonly (readonly [string, readonly Page[]])[] = [
   ],
 ]
 
-export interface ProductLink {
+interface ProductLink {
   name: string
   address: string
   current: boolean

@@ -22,11 +22,7 @@ export const hosts = { github: 'GitHub', gitlab: 'GitLab' } as const
 export const roles: Record<Role, string> = { product: 'Código do produto', tests: 'Testes' }
 
 /** An unread lock is never shown as blocked. */
-export function lockState(
-  repository: Repository,
-  guard: Guard | string | undefined,
-  key: keyof Guard,
-) {
+function lockState(repository: Repository, guard: Guard | string | undefined, key: keyof Guard) {
   if (!repository.folder) return mark('idle', 'dash', 'Sem pasta local')
   if (typeof guard !== 'object') return mark('warn', 'warn', 'Sem leitura')
   return guard[key] === 'blocked'
@@ -46,7 +42,7 @@ const columns = [
 const cells = (space: Workspace) => (repository: Repository) => {
   const { name, host, folder } = repository
   const guard = space.guards.get(name)
-  const link = `<a href="${esc(href('permissions', { name }))}">${esc(name)}</a>`
+  const link = `<a href="${esc(href('permissions', { name }))}">${esc(name).replace('/', '/<wbr>')}</a>`
   return [
     typeof guard === 'string' ? twoLines(link, guard) : link,
     hosts[host],
@@ -79,7 +75,7 @@ const roleChoices = [
 ]
 
 /** The name and the service identify a saved repository, so editing keeps both. */
-function identity(existing: Repository | undefined, value: (name: string) => string) {
+function identity(existing: Repository | undefined, value: (name: keyof Repository) => string) {
   if (existing) return hidden('name', existing.name) + hidden('host', existing.host)
   return (
     textField({
@@ -102,7 +98,7 @@ function identity(existing: Repository | undefined, value: (name: string) => str
 function fields(existing: Repository | undefined, values: URLSearchParams | undefined) {
   const value = (name: keyof Repository) => values?.get(name) ?? existing?.[name] ?? ''
   return (
-    identity(existing, (name) => value(name as keyof Repository)) +
+    identity(existing, value) +
     choices({
       name: 'role',
       legend: 'Papel',

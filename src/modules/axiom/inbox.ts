@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 import type { TicketEvidence } from '../../context/evidence-types.js'
+import { isRecord } from '../../contracts/record.js'
 import type { Scope } from './config.js'
 
 /** A ticket created by the operator to rehearse the QA process. It never came from Zoho. */
@@ -40,12 +41,36 @@ export function draftFrom(form: URLSearchParams): Draft {
   }
 }
 
+/** The same shape that Zoho tickets have, so every screen treats both alike. */
 export function ticketOf(arrival: Arrival): TicketEvidence {
   const { id, title, description, criteria } = arrival
   return { id, title, description, acceptanceCriteria: criteria }
 }
+/** What may be tested for this ticket: only the tests that the operator chose. */
 export function scopeOf({ id, version, tests }: Arrival): Scope {
   return { id, version, changes: [], coverage: [], probes: [], tests }
+}
+
+const strings = (value: unknown) =>
+  Array.isArray(value) ? value.filter((item) => typeof item === 'string') : []
+
+/** A damaged row keeps its place in the list, without hiding the other tickets. */
+function stored(body: string): Draft {
+  let data: unknown
+  try {
+    data = JSON.parse(body)
+  } catch {
+    data = undefined
+  }
+  const row = isRecord(data) ? data : {}
+  const text = (name: string) => (typeof row[name] === 'string' ? row[name] : '')
+  return {
+    title: text('title') || 'Chamado danificado',
+    description: text('description'),
+    criteria: strings(row.criteria),
+    version: text('version'),
+    tests: strings(row.tests),
+  }
 }
 
 /** Simulated tickets of one product, in the same local file as the history. */
@@ -83,7 +108,7 @@ export class Inbox {
       .prepare('SELECT * FROM arrivals WHERE scope=? ORDER BY number DESC LIMIT 100')
       .all(this.partition)
       .map((row) => ({
-        ...(JSON.parse(String(row.body)) as Draft),
+        ...stored(String(row.body)),
         id: 'SIM-' + Number(row.number),
         received: String(row.received),
         closed: row.closed === 1,

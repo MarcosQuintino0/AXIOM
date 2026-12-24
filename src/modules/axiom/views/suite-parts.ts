@@ -80,7 +80,7 @@ export function runTable(space: Workspace, item: Automation) {
     { label: 'Execução' },
     { label: 'Quando' },
     { label: 'Resultado' },
-    { label: 'Testes' },
+    { label: 'Testes', optional: true },
     ...(several ? [{ label: 'Branch', optional: true }] : []),
     { label: 'Duração', optional: true },
   ]

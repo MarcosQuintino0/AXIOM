@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { after, test } from 'node:test'
 
 import { draftFrom, Inbox, scopeOf, ticketOf } from '../../src/modules/axiom/inbox.js'
@@ -91,4 +92,23 @@ test('a ticket and its scope carry only what was typed', () => {
     probes: [],
     tests: ['t'],
   })
+})
+
+test('a damaged ticket does not hide the others', (context) => {
+  const folder = mkdtempSync(join(tmpdir(), 'axiom-damaged-'))
+  const inbox = new Inbox(folder, 'a')
+  const db = new DatabaseSync(join(folder, 'axiom.db'))
+  context.after(() => {
+    db.close()
+    inbox.dispose()
+    rmSync(folder, { recursive: true, force: true, maxRetries: 5 })
+  })
+  const draft = { title: 'bom', description: '', criteria: [], version: '', tests: [] }
+  inbox.add(draft)
+  inbox.add(draft)
+  db.exec("UPDATE arrivals SET body='{oops' WHERE number=1")
+  assert.deepEqual(
+    inbox.list().map((item) => item.title),
+    ['bom', 'Chamado danificado'],
+  )
 })

@@ -7,7 +7,7 @@ import { fixed } from './tests-parts.js'
 const statusOfTest = { passed: 'success', failed: 'failed', skipped: 'skipped' } as const
 
 /** A test result shown with the same words and icons as a run. */
-export const testBadge = (status: TestResult['status']) => badge('pipeline', statusOfTest[status])
+const testBadge = (status: TestResult['status']) => badge('pipeline', statusOfTest[status])
 
 function box(name: string, text: string, diverged: boolean) {
   const shown = text || 'Não informado'

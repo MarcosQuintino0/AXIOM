@@ -7,6 +7,7 @@ export function mark(tone: Tone, name: IconName, label: string) {
   return `<span class="badge tone-${tone}">${icon(name, 15)}${esc(label)}</span>`
 }
 
+/** Value sent with a form that the person does not edit. */
 export const hidden = (name: string, value: string) =>
   `<input type="hidden" name="${esc(name)}" value="${esc(value)}">`
 

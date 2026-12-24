@@ -31,8 +31,9 @@ import {
   testSummary,
 } from './tests-parts.js'
 
+const every = { id: '', label: 'Todas', has: (_run: Pipeline) => true }
 const states = [
-  { id: '', label: 'Todas', has: (_run: Pipeline) => true },
+  every,
   { id: 'running', label: 'Rodando', has: isOpen },
   { id: 'failed', label: 'Falharam', has: (run: Pipeline) => run.status === 'failed' },
   { id: 'passed', label: 'Passaram', has: (run: Pipeline) => run.status === 'success' },
@@ -135,11 +136,11 @@ function record(props: Props, read: Pipeline[], shown: Pipeline[], all: Automati
 export function runs(props: Props) {
   const { space, params } = props
   const project = params.get('project') ?? ''
-  const state = states.find((item) => item.id === params.get('status')) ?? states[0]
+  const state = states.find((item) => item.id === params.get('status')) ?? every
   const all = automations(space)
   const matches = (name: string) => !project || project === name
   const read = space.snapshot.pipelines.filter((run) => matches(run.project))
-  const back = project ? textLink({ href: address('', state?.id ?? ''), label: 'Ver todas' }) : ''
+  const back = project ? textLink({ href: address('', state.id), label: 'Ver todas' }) : ''
   return (
     pageHeader({
       title: 'Execuções',
@@ -148,12 +149,12 @@ export function runs(props: Props) {
         : 'O que está rodando e o que já rodou, em todas as automações',
       actionsHtml: back + syncForm(props),
     }) +
-    statusFilters(read, project, state?.id ?? '') +
-    automationFilters(all, project, state?.id ?? '') +
+    statusFilters(read, project, state.id) +
+    automationFilters(all, project, state.id) +
     breakage(
       all.filter((item) => matches(item.project)),
       all,
     ) +
-    record(props, read, read.filter(state?.has ?? Boolean), all)
+    record(props, read, read.filter(state.has), all)
   )
 }

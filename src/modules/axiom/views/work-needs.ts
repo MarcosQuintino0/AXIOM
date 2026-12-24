@@ -1,7 +1,7 @@
 import { badge, href, simulated } from '../design/components.js'
 import { type Check, checks } from '../evidence.js'
 import { plural, when } from '../format.js'
-import { type Automation, severalBranches } from '../health.js'
+import { type Automation, runDate, severalBranches } from '../health.js'
 import type { Workspace } from '../workspace.js'
 import { readable, unreadable } from './flow-record.js'
 import { groupOf, type TicketRow } from './work-tickets.js'
@@ -76,7 +76,7 @@ function arrivedNeed({ ticket, arrival, latest }: TicketRow): Need[] {
 function since(item: Automation) {
   const { lastPassed, finished } = item
   const where = severalBranches(item) ? ' dessa branch' : ''
-  if (lastPassed) return ` Última execução que passou: ${when(lastPassed.updated)}.`
+  if (lastPassed) return ` Última execução que passou: ${when(runDate(lastPassed))}.`
   if (finished.length === 1) return ` A única execução concluída que foi lida${where} falhou.`
   return ` Nenhuma das ${finished.length} execuções concluídas que foram lidas${where} passou.`
 }

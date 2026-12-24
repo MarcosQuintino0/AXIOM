@@ -5,7 +5,7 @@ import { isRecord } from '../../contracts/record.js'
 import { authorizedOrigin } from './probes.js'
 import { validProject } from './sources.js'
 
-export type Host = 'github' | 'gitlab'
+type Host = 'github' | 'gitlab'
 export type Role = 'product' | 'tests'
 
 export interface Repository {

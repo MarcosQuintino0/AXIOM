@@ -41,7 +41,7 @@ export const lastResult = (runs: Pipeline[]) =>
   newestFirst(runs).find((run) => ['pass', 'fail'].includes(tone(run.status)))
 
 /** Runs in the order in which they were created, newest first. */
-export const newestFirst = (runs: Pipeline[]) => runs.toSorted((a, b) => b.id - a.id)
+const newestFirst = (runs: Pipeline[]) => runs.toSorted((a, b) => b.id - a.id)
 
 /** A run without a result neither confirms nor clears an earlier failure. */
 function breakage(runs: Pipeline[]) {

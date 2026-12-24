@@ -12,7 +12,7 @@ export interface Notice {
 }
 
 /** Profile of a registered product. Its tickets are only the simulated ones for now. */
-export function profileOf(product: Product) {
+function profileOf(product: Product) {
   const tests = product.repositories.filter((item) => item.role === 'tests')
   return {
     product: product.name,

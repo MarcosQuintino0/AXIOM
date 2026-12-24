@@ -4,7 +4,7 @@ import { colours, readReport, type TestResult } from './junit.js'
 import type { Pipeline } from './sources.js'
 import { readZipped } from './unzip.js'
 
-export interface Step {
+interface Step {
   name: string
   status: string
 }

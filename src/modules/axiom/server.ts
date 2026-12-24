@@ -7,6 +7,7 @@ import { isOpen } from './details.js'
 import { report } from './journal.js'
 import { operate } from './operations.js'
 import { testsClone } from './samples.js'
+import type { Pipeline } from './sources.js'
 import { render } from './view.js'
 import type { Workspace } from './workspace.js'
 
@@ -24,6 +25,12 @@ function send(response: ServerResponse, status: number, body = '', mime = 'text/
   response.writeHead(status, { 'content-type': mime + '; charset=utf-8' }).end(body)
 }
 /** What the page needs from GitHub. Only the run on screen makes the person wait. */
+/** The test names offered to a simulated ticket come from the newest finished run. */
+async function prepareTests(space: Workspace, runs: Pipeline[]) {
+  const suite = testsClone(space.product?.repositories ?? [])?.name
+  const finished = runs.find((run) => run.project === suite && !isOpen(run))
+  if (finished) await space.details.read(finished)
+}
 async function prepare(space: Workspace, params: URLSearchParams) {
   space.refresh()
   const { pipelines } = space.snapshot
@@ -32,11 +39,7 @@ async function prepare(space: Workspace, params: URLSearchParams) {
   const readable = pipelines.filter((run) => space.detailed(run))
   const chosen = readable.filter((run) => !project || run.project === project)
   if (['runs', 'suite'].includes(view)) space.details.request(chosen)
-  if (view === 'simulate') {
-    const suite = testsClone(space.product?.repositories ?? [])?.name
-    const finished = readable.find((run) => run.project === suite && !isOpen(run))
-    if (finished) await space.details.read(finished)
-  }
+  if (view === 'simulate') await prepareTests(space, readable)
   if (view !== 'run') return
   const run = chosen.find((item) => String(item.id) === params.get('id'))
   if (!run) return

@@ -1,4 +1,4 @@
-import { esc, form, textField } from '../design/components.js'
+import { form, textArea, textField } from '../design/components.js'
 import type { Sample } from '../samples.js'
 import type { Workspace } from '../workspace.js'
 import type { Props } from './props.js'
@@ -18,35 +18,42 @@ export function draftOf(
   sample: Sample | undefined,
   typed: URLSearchParams | undefined,
 ): Draft {
-  if (typed?.get('op') === 'arrive')
+  if (typed?.get('op') === 'arrive') {
+    const text = (name: string) => typed.get(name) ?? ''
     return {
-      title: typed.get('title') ?? '',
-      description: typed.get('description') ?? '',
-      criteria: typed.get('criteria') ?? '',
-      version: typed.get('version') ?? '',
+      title: text('title'),
+      description: text('description'),
+      criteria: text('criteria'),
+      version: text('version'),
       tests: typed.getAll('test'),
     }
+  }
+  if (!sample) return { title: '', description: '', criteria: '', version: '', tests: [] }
+  const { title, description, criteria, version, tests } = sample
   return {
-    title: sample?.title ?? '',
-    description: sample?.description ?? '',
-    criteria: sample?.criteria.join('\n') ?? '',
-    version: sample?.version ?? '',
-    tests: chosenBy(knownTests(space), sample?.tests ?? []),
+    title,
+    description,
+    criteria: criteria.join('\n'),
+    version,
+    tests: chosenBy(knownTests(space), tests),
   }
 }
 
-/** Optional multi-line field. The shared `textArea` is always required. */
-function area(name: string, label: string, value: string, max: number, help = '') {
-  const note = help ? `<small>${esc(help)}</small>` : ''
-  return `<label class="field"><span>${esc(label)}</span><textarea name="${name}" rows="4" maxlength="${max}">${esc(value)}</textarea>${note}</label>`
-}
+const lines = { rows: 4, maxLength: 4000, required: false }
 
 /** The simulated ticket, ready to be edited and put in the queue. */
 export function arrivalForm({ space, key }: Props, draft: Draft, codes: string[]) {
   const body =
     textField({ name: 'title', label: 'Título', value: draft.title, required: true }) +
-    area('description', 'Descrição', draft.description, 4000) +
-    area('criteria', 'Critérios de aceitação', draft.criteria, 6000, 'Um por linha. Até 12.') +
+    textArea({ ...lines, name: 'description', label: 'Descrição', value: draft.description }) +
+    textArea({
+      ...lines,
+      name: 'criteria',
+      label: 'Critérios de aceitação',
+      value: draft.criteria,
+      maxLength: 6000,
+      help: 'Um por linha. Até 12.',
+    }) +
     textField({
       name: 'version',
       label: 'Versão entregue',

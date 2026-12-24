@@ -83,7 +83,7 @@ function overview(items: Automation[]) {
   const columns = [
     { label: 'Automação' },
     { label: 'Resultado' },
-    { label: 'Últimas 10 execuções' },
+    { label: 'Últimas 10 execuções', optional: true },
     { label: 'Última', optional: true },
   ]
   return sheet(legend(items) + table({ label: 'Automações', columns, rowsHtml })) + unread(items)
