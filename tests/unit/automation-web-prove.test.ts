@@ -98,17 +98,40 @@ test('an unstable result shows the error and the server failure behind it', () =
   const round = (passed: boolean, serverErrors: string[] = []) => ({
     problems: [],
     tests: new Map([
-      [CASE.id, { id: CASE.id, passed, errors: ['TimeoutError: late'], duration: 1, serverErrors }],
+      [
+        CASE.id,
+        {
+          id: CASE.id,
+          passed,
+          errors: ['Error: login\n\nExpected: 200\nReceived: 502'],
+          duration: 1,
+          serverErrors,
+        },
+      ],
     ]),
   })
   const reason = (failed: ReturnType<typeof round>) =>
     judgeRounds(plan, [round(true), failed], [CASE.id]).reasons[0]
   assert.equal(
     reason(round(false, ['GET /api/items 500']))?.detalhe,
-    'TimeoutError: late | o servidor respondeu: GET /api/items 500',
+    'Error: login | Received: 502 | o servidor respondeu: GET /api/items 500',
   )
   assert.match(reason(round(false, ['GET /api/items 500']))?.correcao ?? '', /defeito do sistema/)
   assert.match(reason(round(false))?.correcao ?? '', /Isole os dados/)
+})
+
+test('a failure in the control batch says why', () => {
+  const plan: Parameters<typeof judgeSabotage>[0] = JSON.parse(planText({ cases: [CASE] }))
+  const result = {
+    id: CASE.id,
+    passed: false,
+    errors: ['Error: late'],
+    duration: 1,
+    serverErrors: [],
+  }
+  const [reason] = judgeSabotage(plan, [], new Map([[CASE.id, result]]))
+  assert.equal(reason?.codigo, 'falha-no-controle')
+  assert.equal(reason?.detalhe, 'Error: late')
 })
 
 test('weak, unmeasured and accepted sabotages lead to different verdicts', () => {
@@ -121,7 +144,7 @@ test('weak, unmeasured and accepted sabotages lead to different verdicts', () =>
     const plan: Parameters<typeof judgeSabotage>[0] = JSON.parse(
       planText({ cases: [CASE], accepted }),
     )
-    return judgeSabotage(plan, proofs, []).map(({ codigo }) => codigo)
+    return judgeSabotage(plan, proofs, new Map()).map(({ codigo }) => codigo)
   }
   assert.deepEqual(codes(proof('acusada')), [])
   assert.deepEqual(codes(proof('sobreviveu')), ['teste-nao-acusa', 'critico-sem-deteccao'])

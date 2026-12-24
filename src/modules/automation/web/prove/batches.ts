@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { classify, isApplication, type Outcome } from './classify.js'
 import { readRecords } from './recording.js'
-import { runTests } from './runner.js'
+import { runTests, type TestResult } from './runner.js'
 import { type Sabotage, sabotageKey } from './sabotage.js'
 
 export interface Attack {
@@ -100,11 +100,15 @@ export async function attack(
   critical: Set<string>,
 ) {
   const reachable = [...queues].filter(([, queue]) => queue.length).map(([id]) => id)
-  if (!reachable.length) return { proofs: [], control: [] }
+  if (!reachable.length) return { proofs: [], control: new Map<string, TestResult | undefined>() }
   const control = await runBatch(options, 'controle', new Map(reachable.map((id) => [id, null])))
-  const unreliable = reachable.filter((id) => !control.round.tests.get(id)?.passed)
+  const unreliable = new Map(
+    reachable
+      .map((id) => [id, control.round.tests.get(id)] as const)
+      .filter(([, result]) => !result?.passed),
+  )
   const subjects = reachable
-    .filter((id) => !unreliable.includes(id))
+    .filter((id) => !unreliable.has(id))
     .map((id): Subject => {
       return { id, critical: critical.has(id), waiting: queues.get(id) ?? [], attacks: [] }
     })

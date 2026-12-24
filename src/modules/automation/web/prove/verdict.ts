@@ -17,13 +17,19 @@ const reason = (codigo: string, casos: string[], correcao: string, detalhe?: str
   ...(detalhe && { detalhe }),
 })
 
-/** First line of the error and the server errors seen by the screen: often the real cause. */
+/** What failed, the value received and the server errors seen by the screen: often the real cause. */
 function explain(result: TestResult | undefined) {
-  const error = result?.errors[0]?.split('\n').find(Boolean) ?? ''
+  const lines = result?.errors[0]?.split('\n').filter(Boolean) ?? []
+  const error = lines[0] ?? ''
+  const received =
+    lines
+      .slice(1)
+      .find((line) => /^\s*Received\b/.test(line))
+      ?.trim() ?? ''
   const server = result?.serverErrors.length
     ? `o servidor respondeu: ${result.serverErrors.join(', ')}`
     : ''
-  return [error, server].filter(Boolean).join(' | ')
+  return [error, received, server].filter(Boolean).join(' | ')
 }
 
 const failureOf = (rounds: Round[], id: string) =>
@@ -143,13 +149,18 @@ function criticalGaps(plan: Plan, proofs: CaseProof[]) {
 }
 
 /** Judge the sabotage results of all passing tests together. */
-export function judgeSabotage(plan: Plan, proofs: CaseProof[], unreliable: string[]) {
+export function judgeSabotage(
+  plan: Plan,
+  proofs: CaseProof[],
+  unreliable: Map<string, TestResult | undefined>,
+) {
   return [
-    ...unreliable.map((id) =>
+    ...[...unreliable].map(([id, result]) =>
       reason(
         'falha-no-controle',
         [id],
         'O teste falha sem sabotagem quando repetido com prazo curto. Estabilize-o.',
+        explain(result),
       ),
     ),
     ...proofs.flatMap((proof) => weakTest(plan, proof) ?? []),
