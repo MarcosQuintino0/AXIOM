@@ -1,5 +1,5 @@
 import type { AmbienteDeTela, PerformanceMission } from '../../../contracts/performance.js'
-import { isLoopback } from '../mission.js'
+import { isLoopback } from '../shared/mission.js'
 
 /** Limits of an environment that is not on this machine: few visits, far apart. */
 export const REMOTE_MAX_VISITS = 5

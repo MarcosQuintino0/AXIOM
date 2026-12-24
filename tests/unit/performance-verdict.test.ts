@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { summarizePairs } from '../../src/modules/performance/statistics.js'
-import { judge, type VerdictInput } from '../../src/modules/performance/verdict.js'
+import { summarizePairs } from '../../src/modules/performance/api/statistics.js'
+import { judge, type VerdictInput } from '../../src/modules/performance/api/verdict.js'
 import { pairs, round } from '../support/performance-fixtures.js'
 
 const five = (before: number, after: number) =>

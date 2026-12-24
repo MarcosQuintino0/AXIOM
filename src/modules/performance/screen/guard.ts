@@ -1,6 +1,6 @@
 import type { BrowserContext, Request, Route } from 'playwright'
 
-import { isLoopback } from '../mission.js'
+import { isLoopback } from '../shared/mission.js'
 import { looksLikeProduction } from './environment.js'
 import { isOwnOrigin, mayWrite, type Targets } from './origins.js'
 

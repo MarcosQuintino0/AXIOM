@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { fingerprint } from '../../src/modules/performance/fingerprint.js'
-import type { LoadedPerformanceMission } from '../../src/modules/performance/mission.js'
+import { fingerprint } from '../../src/modules/performance/api/fingerprint.js'
+import type { LoadedPerformanceMission } from '../../src/modules/performance/shared/mission.js'
 
 test('scripts, load and binaries change the fingerprint', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'qa-perf-'))

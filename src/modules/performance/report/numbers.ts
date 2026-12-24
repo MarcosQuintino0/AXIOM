@@ -1,5 +1,5 @@
 import type { Comparacao, Consulta, Medida } from '../../../contracts/performance.js'
-import { cacheHides } from '../statistics.js'
+import { cacheHides } from '../api/statistics.js'
 
 /** Median of a non-empty list. */
 export function median(values: readonly number[]): number {

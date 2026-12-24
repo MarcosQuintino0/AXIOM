@@ -2,12 +2,11 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "additionalProperties": false,
-  "required": ["mission", "authorization", "k6Folder"],
+  "required": ["request", "side"],
   "properties": {
-    "mission": { "type": "string", "pattern": "\\S" },
-    "authorization": { "type": "string", "enum": ["valid", "expired", "missing"] },
-    "k6Folder": { "type": "string", "enum": ["informed", "missing"] }
+    "request": { "type": "string", "pattern": "\\S" },
+    "side": { "type": "string", "enum": ["api", "screen", "unknown"] }
   },
   "title": "qa-performance input",
-  "description": "Resumo da situação a avaliar. Use somente dados sintéticos e fontes autorizadas."
+  "description": "Pedido a encaminhar. Use somente dados sintéticos e fontes autorizadas."
 }

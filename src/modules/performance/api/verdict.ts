@@ -1,12 +1,6 @@
-import type { Comparacao, Par, Rodada, Situacao } from '../../contracts/performance.js'
-import {
-  chooseMeasure,
-  gainPercent,
-  median,
-  pairGain,
-  STABILITY_LIMIT_PERCENT,
-  summarizePairs,
-} from './statistics.js'
+import type { Comparacao, Par, Rodada, Situacao } from '../../../contracts/performance.js'
+import { gainPercent, median } from '../shared/statistics.js'
+import { chooseMeasure, pairGain, STABILITY_LIMIT_PERCENT, summarizePairs } from './statistics.js'
 
 export const MIN_GAIN_PERCENT = 10
 /** Below this the tail alone could move by luck, so the typical time must improve too. */

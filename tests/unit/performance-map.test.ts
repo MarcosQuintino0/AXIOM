@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { buildMap, renderMap } from '../../src/modules/performance/map.js'
-import { openApiOperations } from '../../src/modules/performance/openapi.js'
+import { buildMap, renderMap } from '../../src/modules/performance/api/map.js'
+import { openApiOperations } from '../../src/modules/performance/api/openapi.js'
 
 const controller = `package loja;
 @RestController

@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { armOrder } from '../../src/modules/performance/compare.js'
-import { perRequest, totalQueries } from '../../src/modules/performance/diagnose.js'
+import { armOrder } from '../../src/modules/performance/api/compare.js'
+import { perRequest, totalQueries } from '../../src/modules/performance/api/diagnose.js'
 import {
   chooseMeasure,
-  gainPercent,
-  median,
   stabilityOf,
   summarizePairs,
-} from '../../src/modules/performance/statistics.js'
+} from '../../src/modules/performance/api/statistics.js'
+import { gainPercent, median } from '../../src/modules/performance/shared/statistics.js'
 import { pairs, round } from '../support/performance-fixtures.js'
 
 test('median, gain and pair summary', () => {
