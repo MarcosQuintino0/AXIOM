@@ -252,3 +252,23 @@ test('a changed version that fails is read once more and only passes if that one
   const kept = compareReadings(...originals, await readChanged(noisy.read, originals))
   assert.equal(kept.reprovam[0]!.tipo, 'console')
 })
+
+test('a screen seen without data calls does not need "estados"', () => {
+  const read = (data?: number) => ({
+    situacoes: ['abertura', 'conferir: ordenar'].map((situacao) => ({
+      ...base,
+      situacao,
+      ...(data === undefined ? {} : { chamadas_de_dados: data }),
+    })),
+  })
+  const none = compareReadings(read(0), read(0), read(0))
+  assert.equal(none.roteiro_completo, true)
+  assert.equal(none.sem_chamadas_de_dados, true)
+  for (const changed of [read(1), read()]) {
+    const result = compareReadings(read(0), read(0), changed)
+    assert.equal(result.roteiro_completo, false)
+    assert.equal(result.sem_chamadas_de_dados, undefined)
+  }
+  const onlyOpening = { situacoes: [{ ...base, chamadas_de_dados: 0 }] }
+  assert.equal(compareReadings(onlyOpening, onlyOpening, onlyOpening).roteiro_completo, false)
+})

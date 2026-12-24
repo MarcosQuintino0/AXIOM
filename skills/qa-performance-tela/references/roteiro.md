@@ -41,7 +41,7 @@ Se o backend já está no ar e não muda, basta o frontend apontar para ele. Par
 
 ### HTML montado no servidor
 
-Quando o próprio sistema entrega as páginas, a versão do frontend é ele: `comando` e `ambiente` (banco local) vão em `frontend.versoes`, sem `api`. Mantenha os dados iguais entre as versões.
+Quando o próprio sistema entrega as páginas, a versão do frontend é ele: `comando` e `ambiente` (banco local) vão em `frontend.versoes`, sem `api`. A mudança pode ser no servidor e na página, na mesma cópia. Mantenha os dados iguais entre as versões.
 
 ## Roteiro
 
@@ -87,10 +87,15 @@ Um por tela, sem dado pessoal. `${NOME}` vem de variável de ambiente e não é 
 | `perfil`             | `computador` (padrão) ou `celular`, conforme quem usa.                                                                         |
 | `conferir`           | Visite **tudo o que a mudança pode tocar**: ordenar, filtrar, paginar, abrir detalhe, abas, gráfico, imagem, voltar.           |
 | `esperar`            | Algo que só aparece **depois** da ação. Se já estava na tela, a conferência não prova nada.                                    |
+| `clicar`             | Um elemento só. Em lista, aponte a linha: `tr.item >> nth=0`. Se um passo falha na original, a comparação para antes de medir. |
 | `estados`            | Ao menos erro e lista vazia; lentidão se a mudança mexe no carregamento. Só leitura (`GET`), respondida pelo navegador.        |
 | `chamadas_esperadas` | Só para mudança proposital: `[{ "chamada": "GET /api/orders", "de": 2, "para": 1 }]`.                                          |
 
 A comparação roda cada situação em janela larga e estreita, e confere textos, controles, erros, chamadas e prints. Gravações são bloqueadas: o que salva dados fica sem conferência na tela, então responda pelo código e pelos testes do projeto.
+
+### Tela sem chamada de dados
+
+Se a página chega pronta do servidor, declare só `conferir` e omita `estados`. Quem decide é a ferramenta: se nenhuma leitura das duas versões, em nenhuma situação, fizer pedido de dados (`fetch`, `XHR`, eventos do servidor ou conexão aberta) depois do login, ela dispensa `estados` e registra isso. Um único pedido desses, mesmo de terceiro, mantém a exigência.
 
 ## O que a medição grava
 

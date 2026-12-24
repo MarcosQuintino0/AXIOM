@@ -11,9 +11,12 @@ const ORDERS: readonly (readonly Braco[])[] = [
   ['B', 'D', 'A', 'C'],
 ]
 
+/** Order of the arms in one block. */
 export const orderOf = (block: number): Braco[] => [...ORDERS[block % ORDERS.length]!]
 
+/** True for the arms measured with the changed API. */
 export const usesNewApi = (arm: Braco) => arm === 'B' || arm === 'D'
+/** True for the arms measured with the changed screen. */
 export const usesNewScreen = (arm: Braco) => arm === 'C' || arm === 'D'
 
 /** Consecutive arms that share the backend version, so it is restarted only between groups. */

@@ -20,4 +20,6 @@ Decida pelo pedido e leia **somente** o que a linha indica.
 | Os dois ("essa tela, do front e do back", "o sistema todo nessa operação") | Leia e siga [tela e API juntas](references/conjunto.md).            |
 | Não dá para saber                                                          | Pergunte uma vez se a lentidão está na tela, na API ou nas duas.    |
 
+Sistema que monta as páginas no próprio servidor segue pela skill de tela, mesmo quando a mudança está no servidor e na página, na mesma pasta. A parte de API com carga só entra com API separada e banco que a ferramenta aceita (hoje, PostgreSQL em contêiner).
+
 Valor errado ou fluxo quebrado é de [qa-investigar](../qa-investigar/SKILL.md). Falha de segurança é de [qa-seguranca](../qa-seguranca/SKILL.md).

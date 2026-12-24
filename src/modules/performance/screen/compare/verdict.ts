@@ -53,6 +53,23 @@ export function stabilityOf(arms: Arms, { medida, visita }: Deciding): Stability
   }
 }
 
+/** Rounds of one arm too far apart, which the median of only two of them hides. */
+function scattered(values: readonly number[], minimum: number): boolean {
+  const spread = Math.max(...values) - Math.min(...values)
+  return spread > minimum / 2 && spread * 100 > median(values) * STABILITY_LIMIT_PERCENT
+}
+
+/**
+ * True when the first `planned` rounds of each arm ask for one more: the arms disagree, or the
+ * rounds inside one of them do. It only looks at those rounds, so a resumed run decides the same.
+ */
+export function needsExtraRound(arms: Arms, deciding: Deciding, planned: number): boolean {
+  const first = { a: arms.a.slice(0, planned), b: arms.b.slice(0, planned) }
+  if (!stabilityOf(first, deciding).estavel) return true
+  const { key, minimum } = DECIDING[deciding.medida]
+  return [first.a, first.b].some((arm) => scattered(valuesOf(arm, deciding.visita, key), minimum))
+}
+
 /** Smallest gain, in percent, that the noise of the machine allows to be called proven. */
 export const requiredGain = (stability: Stability): number =>
   Math.max(MIN_GAIN_PERCENT, stability.diferenca_percentual * NOISE_FACTOR)

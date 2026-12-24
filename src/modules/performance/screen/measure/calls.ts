@@ -8,7 +8,6 @@ const DATA_TYPES = new Set(['XHR', 'Fetch', 'EventSource'])
 const QUEUE_GAP_MS = 100
 
 /** True for a request that brings data into the screen. */
-/** True for a request that brings data into the screen. */
 export const isData = (request: NetRequest): boolean => DATA_TYPES.has(request.type)
 
 /** The document of the page: the last hop of the first navigation. */

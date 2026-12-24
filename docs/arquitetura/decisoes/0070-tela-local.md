@@ -18,7 +18,7 @@ Alternativas descartadas:
 - Uma trava de leitura no protocolo do navegador, que não mexe no cache, bloqueia toda escrita que a missão não lista. Se ela cair ou não conseguir julgar um pedido, a medição é perdida. A conferência de comportamento, fora da medida, usa a trava por interceptação.
 - A mudança de frontend acontece em uma cópia descartável, fora das fontes e sem remoto Git, nos mesmos termos do ADR 0067: sem commit de entrega, push ou publicação, e a sugestão sai como diff. Nenhum outro limite muda.
 - A medida e a comparação de tela só abrem ambiente local, sem carga.
-- O veredito exige pares alternados, a original contra ela mesma, a medida escolhida antes, nenhuma outra medida pior e o mesmo comportamento. Sem `conferir` e `estados` no roteiro, o máximo é `promissor`.
+- O veredito exige pares alternados, a original contra ela mesma, a medida escolhida antes, nenhuma outra medida pior e o mesmo comportamento. Sem `conferir` e `estados` no roteiro, o máximo é `promissor`; `estados` é dispensado quando a própria ferramenta observa que a tela não faz chamada de dados.
 - Tela e API juntas são medidas em quatro braços (hoje, só API, só tela, as duas). O total é sempre hoje contra as duas.
 
 ## Consequências

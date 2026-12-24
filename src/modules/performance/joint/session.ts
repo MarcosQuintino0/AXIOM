@@ -28,17 +28,21 @@ export interface Run {
   deps: CompareDeps
 }
 
+/** Start or resume the progress of one joint comparison. */
 export function openRun(loaded: LoadedScreenMission, plan: JointPlan, deps: CompareDeps): Run {
   const state: JointState = openState(plan.prepared)
   state.blocos ??= []
   return { loaded, plan, state, deps }
 }
 
+/** Keep what was measured so far. */
 export const save = (run: Run) => saveState(run.plan.prepared, run.state)
 
+/** Frontend version of one arm. */
 export const screenOf = ({ plan }: Run, arm: Braco): string =>
   usesNewScreen(arm) ? plan.prepared.alterada : plan.prepared.original
 
+/** Backend version of one arm. */
 export const apiOf = ({ plan }: Run, arm: Braco): string =>
   usesNewApi(arm) ? plan.api.alterada : plan.api.original
 
@@ -46,6 +50,7 @@ export const apiOf = ({ plan }: Run, arm: Braco): string =>
 export const withApi = <T>(run: Run, version: string, task: () => Promise<T>): Promise<T> =>
   run.deps.backend(run.loaded, { ...run.plan.prepared, versaoApi: version }, task)
 
+/** How to serve one frontend version of this comparison. */
 export const frontendRun = ({ plan }: Run, versao: string): FrontendRun => ({
   environment: plan.prepared.environment,
   script: plan.prepared.script,
@@ -53,6 +58,7 @@ export const frontendRun = ({ plan }: Run, versao: string): FrontendRun => ({
   logFile: join(plan.prepared.folder, `frontend-${versao}.log`),
 })
 
+/** Run the task with one frontend version up. */
 export const withScreen = <T>(run: Run, versao: string, task: () => Promise<T>): Promise<T> =>
   run.deps.frontend(run.loaded, frontendRun(run, versao), task)
 

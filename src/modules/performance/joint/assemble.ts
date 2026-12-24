@@ -69,10 +69,14 @@ export function assemble(run: Run, mudancas: ComparacaoConjunta['mudancas']): Co
     mudancas,
     ambiente: environment(run),
   }
-  const stopped = !state.completo && !state.comportamento?.reprovam.length
-  return stopped && blocos.length < prepared.pares ? incomplete(result, prepared.pares) : result
+  const seen = state.comportamento
+  const refused = seen && (seen.reprovam.length > 0 || !seen.leitura_confiavel)
+  return !state.completo && !refused && blocos.length < prepared.pares
+    ? incomplete(result, prepared.pares)
+    : result
 }
 
+/** File of the joint comparison inside the mission folder. */
 export const resultFile = ({ loaded, plan }: Run) =>
   join(loaded.dir, JOINT_FOLDER, plan.prepared.id + '.json')
 

@@ -29,8 +29,13 @@ export interface ContagemDeChamadas {
 export interface ComportamentoDeTela {
   /** Situations compared, in order, without the window. */
   situacoes: string[]
-  /** True when the script had at least one item in `conferir` and one in `estados`. */
+  /**
+   * True when the script had at least one item in `conferir` and one in `estados`; `estados` is
+   * not needed when the screen makes no data call.
+   */
   roteiro_completo: boolean
+  /** The tool saw no data call in any reading, so there is no answer to simulate. */
+  sem_chamadas_de_dados?: boolean
   /** False when the original itself did not read the same way: nothing can be concluded. */
   leitura_confiavel: boolean
   /** Why the reading cannot be trusted, in Portuguese; empty when it can. */

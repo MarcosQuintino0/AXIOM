@@ -62,6 +62,20 @@ async function runStep(page: Page, step: Step, input: ReadInput): Promise<void> 
   await enter(page, { environment: input.environment, steps: [step] })
 }
 
+/** Why a step failed, in a way that says what to change in the script. */
+async function explain(page: Page, step: Step, index: number): Promise<string> {
+  const [action, target] = Object.entries(step)[0]!
+  const text = `o passo ${index + 1} (${action} ${String(target)}) não funcionou`
+  if (!('clicar' in step) && !('preencher' in step)) return text
+  const found = await page
+    .locator(String(target))
+    .count()
+    .catch(() => 1)
+  return found > 1
+    ? `${text}: o seletor aponta ${found} elementos; aponte um só, por exemplo com " >> nth=0"`
+    : text
+}
+
 /** Run the steps one at a time so that the failing one can be named. */
 async function runSteps(
   page: Page,
@@ -73,8 +87,7 @@ async function runSteps(
     try {
       await runStep(page, step, input)
     } catch {
-      const [action, target] = Object.entries(step)[0]!
-      return [`o passo ${index + 1} (${action} ${String(target)}) não funcionou`]
+      return [await explain(page, step, index)]
     }
     await settle(page, watch)
   }
@@ -139,6 +152,7 @@ async function readSituation(
       falhas_de_rede: [...watch.failures, ...[...guard.blocked].map((item) => 'barrada: ' + item)],
       chamadas: watch.calls,
       simultaneas: watch.maxSimultaneous(),
+      chamadas_de_dados: watch.liveData(),
       downloads: await Promise.all(watch.downloads),
       falhas: failures,
     }

@@ -1,7 +1,7 @@
 import type { ComportamentoDeTela } from '../../../contracts/screen-compare.js'
 import type { Braco } from '../../../contracts/screen-joint.js'
 import { STABILITY_ROUNDS } from '../screen/compare/prepare.js'
-import { stabilityOf } from '../screen/compare/verdict.js'
+import { needsExtraRound, stabilityOf } from '../screen/compare/verdict.js'
 import { backendGroups, orderOf } from './order.js'
 import {
   apiOf,
@@ -13,8 +13,6 @@ import {
   withApi,
   withScreen,
 } from './session.js'
-
-const EXTRA_STABILITY_ROUNDS = 1
 
 /** Behaviour of the original against one arm, each side with its own backend and screen. */
 async function behaviourAgainst(run: Run, arm: Braco): Promise<ComportamentoDeTela> {
@@ -67,15 +65,18 @@ const stable = ({ state, plan }: Run) => stabilityOf(state.estabilidade, plan.pr
 
 /** The original against itself, with one backend kept up and warmed. */
 async function measureStability(run: Run): Promise<boolean> {
-  const { estabilidade } = run.state
+  const { estabilidade, blocos } = run.state
   const done = Math.min(estabilidade.a.length, estabilidade.b.length)
-  if (done >= STABILITY_ROUNDS && stable(run)) return true
+  // One more round per arm lets the median drop a spike; never once blocks were measured.
+  const extra = () =>
+    !blocos?.length && needsExtraRound(estabilidade, run.plan.prepared, STABILITY_ROUNDS)
+  if (done > STABILITY_ROUNDS || (done === STABILITY_ROUNDS && !extra())) return stable(run)
   await withApi(run, run.plan.api.original, async () => {
     await warmBackend(run)
     for (let index = 0; index < STABILITY_ROUNDS; index++) await stabilityRound(run, index)
-    for (let extra = 0; !stable(run) && extra < EXTRA_STABILITY_ROUNDS; extra++) {
-      run.deps.progress?.('houve um pico na máquina: mais uma rodada de cada lado')
-      await stabilityRound(run, STABILITY_ROUNDS + extra)
+    if (extra()) {
+      run.deps.progress?.('a máquina oscilou: mais uma rodada de cada lado')
+      await stabilityRound(run, STABILITY_ROUNDS)
     }
   })
   return stable(run)
@@ -115,7 +116,8 @@ async function confirmBackends(run: Run): Promise<void> {
 /** Behaviour, stability and the four arms; every step skips what is already saved. */
 export async function measureJoint(run: Run, saved: () => void): Promise<void> {
   await compareBehaviour(run)
-  if (!run.state.comportamento!.reprovam.length && (await measureStability(run)))
+  const { reprovam, leitura_confiavel } = run.state.comportamento!
+  if (!reprovam.length && leitura_confiavel && (await measureStability(run)))
     for (let index = 0; index < run.plan.prepared.pares; index++) {
       await measureBlock(run, index)
       saved()

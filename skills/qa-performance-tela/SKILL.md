@@ -21,11 +21,11 @@ Rode tudo em uma pasta de trabalho do QA, fora do produto. Os números saem da C
 
 1. **Entender.** Pergunte quais telas importam, se o pedido não disser. Leia primeiro as regras de negócio da tela (documentos, testes, validações): o que não pode mudar. Descubra como compilar para produção, como servir e qual API ela chama. Meça sempre o pacote de produção, nunca o servidor de desenvolvimento.
 2. **Copiar.** Faça a cópia `original` fora do produto, sem `.git`, porque compilar grava na pasta. Cada mudança vai em outra cópia, feita a partir dela.
-3. **Missão e roteiro**, pelo [modelo e regras do bom roteiro](references/roteiro.md). Sem `conferir` e `estados`, nenhuma mudança chega a comprovada. Olhe no código se a tela grava algo ao abrir.
+3. **Missão e roteiro**, pelo [modelo e regras do bom roteiro](references/roteiro.md). Sem `conferir` e `estados`, nenhuma mudança chega a comprovada (`estados` só é dispensado em tela sem chamada de dados). Olhe no código se a tela grava algo ao abrir.
 4. **Medir:** `qa performance medir-tela --missao missao.json --roteiro tela.json --versao original --id TELA-antes`. Se os dados não aparecerem, corrija o roteiro antes de concluir algo.
 5. **Hipóteses**, na ordem da divisão do tempo: se a maior parte é espera do servidor, mexer no JavaScript não muda o que o usuário sente. Use a [tabela de pistas e armadilhas](references/pistas.md). Pista só vira causa depois de confirmada no código.
 6. **Mudar uma coisa por vez**, em uma cópia. Compile, rode os testes do próprio projeto e declare a versão na missão. Teste que falha descarta a mudança.
-7. **Escolher a medida que decide antes de medir** e comparar: `qa performance comparar-tela --missao missao.json --roteiro tela.json --original original --alterada NOME --medida dados-prontos --id TELA-NOME`. Demora (conte até 40 minutos): rode em segundo plano, um por vez, sem outro trabalho pesado, e espere terminar. Interrompeu, repita o mesmo comando.
+7. **Escolher a medida que decide antes de medir** e comparar: `qa performance comparar-tela --missao missao.json --roteiro tela.json --original original --alterada NOME --medida dados-prontos --id TELA-NOME`. Leva de 15 a 30 minutos: rode em segundo plano, um por vez, sem outro trabalho pesado, e aguarde o aviso de término, sem laço de consulta. Interrompeu, repita o mesmo comando.
 8. **Agir pelo resultado** (abaixo).
 9. **Achados** no [formato](references/achados.md), com os riscos respondidos pelo código.
 10. **Relatório:** `qa performance relatorio --missao missao.json --achados achados.json`. Se recusar, corrija o texto ou a evidência, nunca o número.

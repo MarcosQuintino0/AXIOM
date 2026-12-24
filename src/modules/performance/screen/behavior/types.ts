@@ -30,6 +30,8 @@ export interface SituationReading {
   /** Data calls "METHOD /path?sorted=query", in the order they started. */
   chamadas: string[]
   simultaneas: number
+  /** Requests that bring data into a page already open; absent when it was not watched. */
+  chamadas_de_dados?: number
   foco: string
   downloads: string[]
   /** Steps or expected elements that did not work. */

@@ -21,15 +21,19 @@ import {
   STABILITY_ROUNDS,
 } from './prepare.js'
 import { openState, recordRound, saveState, type State } from './session.js'
-import { cannotProve, judgeScreen, stabilityOf, summarizeScreenPairs } from './verdict.js'
+import {
+  cannotProve,
+  judgeScreen,
+  needsExtraRound,
+  stabilityOf,
+  summarizeScreenPairs,
+} from './verdict.js'
 
 export { type CompareRequest, DEFAULT_PAIRS, DEFAULT_VISITS } from './prepare.js'
 
 const TIMEOUT_MS = 45_000
 /** Unmeasured visits before each round, the same for both versions. */
 const WARMUP = 1
-/** One more round per arm lets the median drop a single spike, such as a system update. */
-const EXTRA_STABILITY_ROUNDS = 1
 
 /** Steps that touch processes and browsers, replaceable in tests. */
 export interface CompareDeps {
@@ -144,12 +148,22 @@ const judged = ({ prepared, state }: Run) =>
 
 async function measureStability(run: Run): Promise<boolean> {
   for (let index = 0; index < STABILITY_ROUNDS; index++) await stabilityRound(run, index)
-  for (let extra = 0; !judged(run).estavel && extra < EXTRA_STABILITY_ROUNDS; extra++) {
-    run.deps.progress?.('houve um pico na máquina: mais uma rodada de cada lado')
-    await stabilityRound(run, STABILITY_ROUNDS + extra)
+  // One more round per arm lets the median drop a single spike, such as a system update.
+  if (wantsExtraRound(run)) {
+    run.deps.progress?.('a máquina oscilou: mais uma rodada de cada lado')
+    await stabilityRound(run, STABILITY_ROUNDS)
   }
   return judged(run).estavel
 }
+
+/** Never once pairs exist: the noise they are judged against was already settled. */
+const wantsExtraRound = ({ prepared, state }: Run) =>
+  !state.pares.length &&
+  needsExtraRound(
+    state.estabilidade,
+    { medida: prepared.medida, visita: prepared.visita },
+    STABILITY_ROUNDS,
+  )
 
 async function measurePair(run: Run, index: number): Promise<ParDeTela> {
   const { prepared, deps } = run
@@ -243,10 +257,14 @@ async function confirmBackends(run: Run): Promise<void> {
     )
 }
 
-/** Behaviour first: a change the user would notice is refused before spending time on numbers. */
+/**
+ * Behaviour first: a change the user would notice, or a script that does not work, ends the run
+ * before spending time on numbers that could prove nothing.
+ */
 async function measureAll(run: Run, mudanca: ComparacaoDeTela['mudanca']): Promise<boolean> {
   await compareBehaviourOnce(run)
-  if (run.state.comportamento!.reprovam.length) return false
+  const { reprovam, leitura_confiavel } = run.state.comportamento!
+  if (reprovam.length || !leitura_confiavel) return false
   if (!(await measureStability(run))) return false
   const { medida, visita } = run.prepared
   const lost = () => cannotProve(run.state.pares, { medida, visita })

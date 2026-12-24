@@ -114,7 +114,7 @@ Relevância prática é pelo menos uma destas: economia de 50 ms ou mais, passar
 
 ## Como a estabilidade é julgada
 
-Antes dos pares, a CLI mede a versão original contra ela mesma. A diferença é o ruído do ambiente, e ele aumenta a exigência: para ser `comprovado`, o ganho precisa ser de pelo menos 10% **ou o dobro do ruído, o que for maior**. Com 3% de ruído, 10% já basta. Com 18%, só um ganho a partir de 36% serve de prova. Acima de 25% de ruído, a CLI faz mais uma rodada de cada lado, para a mediana descartar um pico isolado, como uma atualização do sistema. Se continuar acima, a comparação para.
+Antes dos pares, a CLI mede a versão original contra ela mesma. A diferença é o ruído do ambiente, e ele aumenta a exigência: para ser `comprovado`, o ganho precisa ser de pelo menos 10% **ou o dobro do ruído, o que for maior**. Com 3% de ruído, 10% já basta. Com 18%, só um ganho a partir de 36% serve de prova. Acima de 25% de ruído, a CLI faz mais uma rodada de cada lado, para a mediana descartar um pico isolado, como uma atualização do sistema. Se continuar acima, a comparação para. Na tela, a rodada extra também acontece quando as duas medições de um mesmo lado diferem mais que esse limite; depois dela, o julgamento é o mesmo.
 
 O mínimo era 20% e passou a 10% por decisão do proprietário, em 23/12/2026: em uma API lenta ou muito usada, 10% já faz diferença. A relevância prática continua valendo, para não abrir chamado por poucos milissegundos.
 

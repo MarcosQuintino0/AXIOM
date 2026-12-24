@@ -75,3 +75,41 @@ test('a browser comparison catches a lost error message and nothing else', async
   assert.ok(lost.imagens.every((item) => existsSync(join(dir, item.arquivo))))
   assert.deepEqual(writes, [])
 })
+
+test('a page made by the server needs no "estados" and an ambiguous click is explained', async (t) => {
+  if (!(await requireBrowser(t))) return
+  const server = createServer((_request, response) => {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    response.end('<!doctype html><title>Lista</title><ul><li>A</li><li>B</li></ul>')
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const dir = mkdtempSync(join(tmpdir(), 'qa-behavior-'))
+  t.after(() => {
+    server.close()
+    rmSync(dir, { recursive: true, force: true })
+  })
+  const origem = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  const run = (clicar: string) =>
+    compareBehavior({
+      environment: { nome: 'local', origem, local: true, permitir: [] },
+      script: parseMeasureScript({
+        nome: 'Lista',
+        caminho: '/',
+        pronto: 'li',
+        conferir: [{ nome: 'abrir', passos: [{ clicar }] }],
+      }),
+      steps: [],
+      secrets: [],
+      evidenceDir: dir,
+      timeoutMs: 2_000,
+      serve: (_versao, read) => read(),
+    })
+
+  const ambiguous = await run('li')
+  assert.equal(ambiguous.leitura_confiavel, false)
+  assert.match(ambiguous.problemas.join(), /aponta 2 elementos.*nth=0/)
+  const exact = await run('li >> nth=0')
+  assert.equal(exact.leitura_confiavel, true)
+  assert.equal(exact.roteiro_completo, true)
+  assert.equal(exact.sem_chamadas_de_dados, true)
+})

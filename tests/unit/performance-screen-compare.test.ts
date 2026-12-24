@@ -12,7 +12,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 
+import { performanceCommand } from '../../src/cli/performance.js'
 import type { MedidasDeVisita } from '../../src/contracts/screen-measure.js'
+import { behaviourText } from '../../src/modules/performance/report/screen-words.js'
 import {
   type CompareDeps,
   compareScreens,
@@ -201,6 +203,18 @@ test('a behaviour difference stops before any measurement', async (t) => {
   assert.equal(rounds(), 0)
 })
 
+test('a script that fails on the original stops before any measurement', async (t) => {
+  const { loaded } = mission(t)
+  const { deps, rounds } = fakeDeps([])
+  const behaviour = await deps.behaviour({} as never)
+  const problemas = ['computador, conferir: abrir itens: não funcionou nem na original']
+  deps.behaviour = () => Promise.resolve({ ...behaviour, leitura_confiavel: false, problemas })
+  const { comparison } = await compareScreens(loaded, request, deps)
+  assert.equal(comparison.veredito.situacao, 'inconclusivo')
+  assert.match(comparison.veredito.motivos.join(), /não funcionou nem na original/)
+  assert.equal(rounds(), 0)
+})
+
 test('the same id is refused when the content changes', async (t) => {
   const { loaded, root } = mission(t)
   await compareScreens(loaded, request, fakeDeps([]).deps)
@@ -238,4 +252,72 @@ test('a changed image counts as a change and a build older than the sources is w
   const prepared = prepareComparison(loaded, { ...request, alterada: 'igual' })
   assert.match(prepared.change, /Binary file added: foto.png/)
   assert.match(prepared.warnings.join(), /mais antigo/)
+})
+
+test('an ejs-only change is measured, and files outside the diff are warned or named', (t) => {
+  const { loaded, root } = mission(t)
+  mkdirSync(join(root, 'igual', 'views'))
+  writeFileSync(join(root, 'igual', 'views', 'lista.ejs'), '<p>novo</p>')
+  writeFileSync(join(root, 'igual', 'dados.bin'), 'x')
+  const prepared = prepareComparison(loaded, { ...request, alterada: 'igual' })
+  assert.match(prepared.change, /lista\.ejs/)
+  assert.match(prepared.warnings.join(), /não entram no diff: dados\.bin/)
+  rmSync(join(root, 'igual', 'views'), { recursive: true })
+  assert.throws(
+    () => prepareComparison(loaded, { ...request, alterada: 'igual' }),
+    /não compara: dados\.bin/,
+  )
+})
+
+/** The first rounds take the listed times, in the order they are measured. */
+function scatteredDeps(times: number[]) {
+  const fake = fakeDeps([])
+  const inner = fake.deps.measure
+  let round = 0
+  fake.deps.measure = async (input) => {
+    const found = await inner(input)
+    const ms = times[round++]
+    if (ms) for (const { visit } of found.visits) visit.medidas = medidas(ms)
+    return found
+  }
+  return fake
+}
+
+test('rounds far apart inside one arm ask for one extra round per arm', async (t) => {
+  const { loaded } = mission(t)
+  // Order a1, b1, b2, a2: both arms scatter while their medians stay close.
+  const { deps, rounds } = scatteredDeps([9503, 10384, 4504, 3366, 4400, 4500])
+  const { comparison } = await compareScreens(loaded, request, deps)
+  assert.equal(rounds(), 6 + 10)
+  assert.ok(comparison.estabilidade.estavel)
+})
+
+test('a resumed run finishes the extra round it had started', async (t) => {
+  const { loaded } = mission(t)
+  const first = scatteredDeps([9503, 10384, 4504, 3366, 4400])
+  const measure = first.deps.measure
+  let calls = 0
+  first.deps.measure = (input) =>
+    ++calls > 5 ? Promise.reject(new Error('interrompido')) : measure(input)
+  await assert.rejects(compareScreens(loaded, request, first.deps), /interrompido/)
+  const again = scatteredDeps([4500])
+  const { comparison } = await compareScreens(loaded, request, again.deps)
+  assert.equal(again.rounds(), 1 + 10)
+  assert.equal(comparison.pares.length, 5)
+})
+
+test('a screen without data calls says why "estados" was not asked', async (t) => {
+  const { loaded } = mission(t)
+  const { deps } = fakeDeps([])
+  const behaviour = await deps.behaviour({} as never)
+  deps.behaviour = () => Promise.resolve({ ...behaviour, sem_chamadas_de_dados: true })
+  const { comparison, text } = await compareScreens(loaded, request, deps)
+  assert.match(text, /sem chamadas de dados: "estados" não é exigido/)
+  assert.match(behaviourText(comparison), /não faz chamadas de dados/)
+})
+
+test('"conferir" on a screen-only mission says which commands to use', async (t) => {
+  const { root } = mission(t)
+  const answer = await performanceCommand(['conferir', '--missao', 'missao.json'], root)
+  assert.match(answer, /Missão só de tela válida.*medir-tela e comparar-tela/)
 })

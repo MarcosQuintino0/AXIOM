@@ -322,3 +322,22 @@ test('a ticket mentions the joint result only when proven and the other side has
   assert.deepEqual(jointSentences([whole('promissor', true)], 'PERF-009'), [])
   assert.deepEqual(jointSentences([whole('comprovado', false)], 'PERF-009'), [])
 })
+
+test('rounds far apart inside one arm ask for one extra round in the joint comparison', async (t) => {
+  const { loaded } = mission(t)
+  const fake = fakeDeps(TIMES)
+  const inner = fake.deps.measure
+  const times = [9503, 10384, 4504, 3366, 4400, 4500]
+  const messages: string[] = []
+  let round = 0
+  fake.deps.progress = (message) => messages.push(message)
+  fake.deps.measure = async (input) => {
+    const found = await inner(input)
+    const ms = input.visits > 1 ? times[round++] : undefined
+    if (ms) for (const { visit } of found.visits) visit.medidas = metrics(ms)
+    return found
+  }
+  const { comparison } = await compareJoint(loaded, request, fake.deps)
+  assert.equal(messages.filter((message) => message.startsWith('estabilidade')).length, 6)
+  assert.equal(comparison.blocos.length, 5)
+})

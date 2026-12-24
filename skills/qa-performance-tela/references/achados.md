@@ -49,15 +49,23 @@ Os achados de tela vão em `achados_de_tela`, no mesmo `achados.json`. Você esc
 }
 ```
 
-| Campo            | Regra                                                                                                                 |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `comparacao`     | O `--id` usado em `comparar-tela`. A `alterada` e o roteiro são os que foram medidos.                                 |
-| `prioridade`     | `alta`, `media` ou `baixa`.                                                                                           |
-| `solucao.passos` | Opcional, só um cuidado que o diff não mostra.                                                                        |
-| `evidencias`     | `codigo`, `busca` ou `arquivo` (como um `causas.md`), nos [formatos](../../qa-performance-api/references/achados.md). |
-| `imagens`        | Opcional: `{ "antes": "...", "depois": "..." }`, dois arquivos da pasta de evidências.                                |
-| `relacionados`   | Outro chamado: `{ "achado": "PERF-001", "ordem": "antes" }` (`antes`, `depois`, `qualquer`).                          |
-| `comparacao_api` | `--id` das comparações k6 feitas com o novo número de chamadas. Obrigatório se aumentou.                              |
+| Campo            | Regra                                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------------- |
+| `comparacao`     | O `--id` usado em `comparar-tela`. A `alterada` e o roteiro são os que foram medidos.        |
+| `prioridade`     | `alta`, `media` ou `baixa`.                                                                  |
+| `solucao.passos` | Opcional, só um cuidado que o diff não mostra.                                               |
+| `evidencias`     | Ao menos uma, nos formatos abaixo.                                                           |
+| `imagens`        | Opcional: `{ "antes": "...", "depois": "..." }`, dois arquivos da pasta de evidências.       |
+| `relacionados`   | Outro chamado: `{ "achado": "PERF-001", "ordem": "antes" }` (`antes`, `depois`, `qualquer`). |
+| `comparacao_api` | `--id` das comparações k6 feitas com o novo número de chamadas. Obrigatório se aumentou.     |
+
+## Evidências
+
+Cada uma tem `id`, `tipo`, `mostra` e:
+
+- `codigo`: `arquivo` (relativo a uma das `fontes`), `linha` e `trecho` que está nessa linha;
+- `busca`: `texto` procurado literalmente nas fontes e `ocorrencias` com **todos** os resultados como `arquivo:linha` (a CLI repete a busca);
+- `arquivo`: `arquivo` relativo a `.qa/performance/<produto>/`, como um `causas.md`.
 
 Nos textos não escreva tempos, porcentagens, "vezes" como número medido nem siglas de métrica: o relatório recusa.
 

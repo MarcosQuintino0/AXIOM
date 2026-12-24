@@ -66,8 +66,10 @@ export function prepareJoint(loaded: LoadedScreenMission, request: JointRequest)
   })
   const view = { cwd: loaded.cwd, mission: { versoes: loaded.mission.versoes } }
   const source = diffSource(loaded)
-  const apiChange = versionDiff(source, api.original, api.alterada)
   const warnings = [api.original, api.alterada].flatMap((name) => staleBinaryWarnings(source, name))
+  const apiChange = versionDiff(source, api.original, api.alterada, (message) =>
+    warnings.push(message),
+  )
   return {
     prepared: {
       ...screen,

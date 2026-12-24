@@ -11,6 +11,7 @@ export interface LoadTest {
   chamadas_por_segundo: number
 }
 
+/** The load test that a comparison of the API stands for. */
 export const loadTestOf = (comparison: Comparacao): LoadTest => ({
   id: comparison.id,
   api: comparison.api,

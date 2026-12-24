@@ -108,25 +108,36 @@ function refusal(problems: readonly string[]): { motivo: string; replaceable: bo
       }
 }
 
+type Evidence = Awaited<ReturnType<typeof loadScreenEvidence>>
+
+/** Why a comparison did not become a ticket, whether or not its evidence could be read. */
+function outcome(source: AttemptSource, id: string, loaded: Evidence, problems: string[]) {
+  const failed = loaded ? null : refusal(problems)
+  const untested = source.untested.get(id) ?? (source.k6 ? (loaded?.rotas ?? []) : [])
+  const reasons = loaded ? withheld(loaded, untested) : [failed!.motivo]
+  return {
+    motivos: reasons.length ? reasons : ['comprovada, mas ainda sem chamado escrito'],
+    replaceable: failed?.replaceable ?? false,
+  }
+}
+
 async function attempt(source: AttemptSource, id: string): Promise<Loaded> {
   const context = { folder: source.folder, versions: source.versions, problems: new Problems() }
   const evidence = await loadScreenEvidence(context, id)
   const found = await identity(source.folder, id)
-  const failed = evidence ? null : refusal(context.problems.list)
-  const untested = source.untested.get(id) ?? (source.k6 ? (evidence?.rotas ?? []) : [])
-  const reasons = evidence ? withheld(evidence, untested) : [failed!.motivo]
+  const { motivos, replaceable } = outcome(source, id, evidence, context.problems.list)
   return {
     attempt: source.mask({
       id,
       tela: screenName(source, found),
       mudanca: source.descricoes.get(found.alterada) || found.alterada || id,
       situacao: evidence?.comparison.veredito.situacao ?? null,
-      motivos: reasons.length ? reasons : ['comprovada, mas ainda sem chamado escrito'],
+      motivos,
       repetida: false,
     }),
     subject: JSON.stringify([found.alterada, found.caminho.split('?')[0], found.medida]),
     time: found.time,
-    replaceable: failed?.replaceable ?? false,
+    replaceable,
   }
 }
 

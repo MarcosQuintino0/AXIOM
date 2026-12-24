@@ -20,30 +20,45 @@ import { listFiles } from './tree.js'
 import { versionEnv } from './versions.js'
 
 const EXTENSIONS = new Set(
+  // Languages and configuration.
   (
-    'java kt kts scala groovy gradle xml properties yml yaml toml conf json sql ' +
-    'js mjs cjs ts mts cts jsx tsx py go rs rb php cs csproj html css ftl mustache vm sh'
+    'java kt kts scala groovy gradle xml properties yml yaml toml conf json json5 jsonc sql ' +
+    'js mjs cjs ts mts cts jsx tsx py go rs rb ru php cs csproj vb fs c h cpp hpp swift m ' +
+    'ex exs erl clj cljs dart lua pl pm sh graphql gql webmanifest ' +
+    // Pages, page templates and styles. Blade templates already end in ".php".
+    'html htm xhtml vue svelte astro mdx ejs hbs handlebars mustache pug jade njk liquid twig ' +
+    'j2 jinja jinja2 ftl ftlh vm jsp jspx jspf tag tld erb rhtml haml slim cshtml vbhtml razor ' +
+    'aspx ascx master phtml eex heex leex css scss sass less styl'
   )
     .split(' ')
     .map((name) => '.' + name),
 )
-const NAMES = new Set(['Dockerfile', 'Makefile', 'go.mod'])
+const NAMES = new Set(['Dockerfile', 'Makefile', 'go.mod', 'Gemfile', 'Rakefile', 'Procfile'])
+/** Written by running or compiling, so a difference in them says nothing about the change. */
+const BYPRODUCTS = /\.(log|pyc|class|tsbuildinfo)$/i
+const MAX_NAMED = 5
 const IGNORED = ['target', 'build', 'out', 'dist', 'logs', 'log', 'data', 'dados']
 // Git for Windows rejects the device path that node:os calls devNull.
 const NO_CONFIG = process.platform === 'win32' ? 'NUL' : '/dev/null'
 const BINARIES = /\.(jar|war|ear)$/i
 
-const isSourceFile = (path: string) => EXTENSIONS.has(extname(path)) || NAMES.has(basename(path))
+const isSourceFile = (path: string) =>
+  EXTENSIONS.has(extname(path).toLowerCase()) || NAMES.has(basename(path))
 
-/** Source and configuration files of a version folder, without outputs, logs or data. */
-function sourceFiles(folder: string, excluded: readonly string[] = []): string[] {
+/** Files of a version folder, without outputs, logs or data. */
+function versionFiles(folder: string, excluded: readonly string[] = []): string[] {
   const skipped = excluded
     .map((path) => relative(folder, path).replaceAll('\\', '/'))
     .filter((path) => path && !path.startsWith('..') && !isAbsolute(path))
-  return listFiles(folder, { skip: IGNORED, isSource: (parents) => parents.includes('src') })
-    .filter(isSourceFile)
-    .filter((path) => !skipped.some((prefix) => path.startsWith(prefix + '/')))
+  return listFiles(folder, {
+    skip: IGNORED,
+    isSource: (parents) => parents.includes('src'),
+  }).filter((path) => !skipped.some((prefix) => path.startsWith(prefix + '/')))
 }
+
+/** Source and configuration files of a version folder. */
+const sourceFiles = (folder: string, excluded?: readonly string[]) =>
+  versionFiles(folder, excluded).filter(isSourceFile)
 
 /** What a diff needs from a mission; the screen side has no k6 folder. */
 export interface DiffSource {
@@ -98,27 +113,74 @@ function gitDiff(root: string): string {
   return result.stdout
 }
 
-/** Masked diff between the folders of two versions. Throws when nothing differs. */
-export function versionDiff(loaded: DiffSource, original: string, changed: string): string {
+const same = (left: Buffer | undefined, right: Buffer | undefined) =>
+  left !== undefined && right !== undefined && left.equals(right)
+
+export interface VersionChange {
+  /** Masked text diff; empty when no compared file differs. */
+  text: string
+  /** Files that differ between the folders and are not part of the text diff. */
+  leftOut: string[]
+}
+
+/** What differs between the folders of two versions. */
+export function diffVersions(loaded: DiffSource, original: string, changed: string): VersionChange {
   const [before, after] = [versionFolder(loaded, original), versionFolder(loaded, changed)]
   const k6 = loaded.mission.pasta_k6
   const excluded = [loaded.dir, ...(k6 ? [resolve(loaded.cwd, k6)] : [])]
-  const files = new Set([...sourceFiles(before, excluded), ...sourceFiles(after, excluded)])
+  const all = [...new Set([before, after].flatMap((folder) => versionFiles(folder, excluded)))]
+  const leftOut = all
+    .filter((file) => !isSourceFile(file) && !BYPRODUCTS.test(file))
+    .filter((file) => !same(bytes(join(before, file)), bytes(join(after, file))))
   const root = mkdtempSync(join(tmpdir(), 'qa-perf-diff-'))
   try {
-    stage(root, before, after, [...files].sort())
-    const text = gitDiff(root)
-    if (!text.trim())
-      throw new Error(
-        `Não há diferença de código ou configuração entre as versões "${original}" e "${changed}". Aponte a versão alterada para a cópia que tem a mudança.`,
-      )
+    stage(root, before, after, all.filter(isSourceFile).sort())
     const secrets = [original, changed].flatMap((name) =>
       secretValues(versionEnv(loaded, name), loaded.mission.segredos_k6),
     )
-    return maskSecrets(text, secrets)
+    const text = gitDiff(root)
+    return { text: text.trim() ? maskSecrets(text, secrets) : '', leftOut }
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+}
+
+/** "a.bin, b.bin e mais 2", naming at most five files. */
+function named(files: readonly string[]): string {
+  const shown = [...files].sort().slice(0, MAX_NAMED).join(', ')
+  return files.length > MAX_NAMED ? `${shown} e mais ${files.length - MAX_NAMED}` : shown
+}
+
+/** Why there is nothing to measure, naming the files that differ but are not compared. */
+export function nothingToCompare(
+  original: string,
+  changed: string,
+  leftOut: readonly string[],
+  what = 'código ou configuração',
+): Error {
+  const versions = `as versões "${original}" e "${changed}"`
+  return new Error(
+    leftOut.length
+      ? `Entre ${versions} só mudam arquivos que a ferramenta não compara: ${named(leftOut)}. Se a mudança está neles, ela não pode ser medida.`
+      : `Não há diferença de ${what} entre ${versions}. Aponte a versão alterada para a cópia que tem a mudança.`,
+  )
+}
+
+/** Sentence for files that change beside the diff. */
+export const leftOutWarning = (leftOut: readonly string[]) =>
+  `estes arquivos também mudam entre as versões e não entram no diff: ${named(leftOut)}`
+
+/** Masked diff between the folders of two versions. Throws when no compared file differs. */
+export function versionDiff(
+  loaded: DiffSource,
+  original: string,
+  changed: string,
+  warn?: (message: string) => void,
+): string {
+  const { text, leftOut } = diffVersions(loaded, original, changed)
+  if (!text) throw nothingToCompare(original, changed, leftOut)
+  if (leftOut.length) warn?.(leftOutWarning(leftOut))
+  return text
 }
 
 /** Save the diff next to its comparison and describe it for the comparison file. */

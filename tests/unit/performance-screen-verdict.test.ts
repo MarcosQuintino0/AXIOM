@@ -10,6 +10,7 @@ import type { MedidasDeVisita } from '../../src/contracts/screen-measure.js'
 import { type Arms, measureLines } from '../../src/modules/performance/screen/compare/measures.js'
 import {
   judgeScreen,
+  needsExtraRound,
   stabilityOf,
   summarizeScreenPairs,
 } from '../../src/modules/performance/screen/compare/verdict.js'
@@ -235,4 +236,19 @@ test('the summary takes medians per version and counts favourable pairs', () => 
     ganho: 1000,
     pares_favoraveis: 2,
   })
+})
+
+test('the extra round is asked by scatter inside an arm, above the floor of the measure', () => {
+  const deciding = { medida: 'dados-prontos', visita: 'primeira' } as const
+  const arms = (a: number[], b: number[]): Arms => ({
+    a: a.map((ms) => round({ dados_prontos_ms: ms })),
+    b: b.map((ms) => round({ dados_prontos_ms: ms })),
+  })
+  assert.equal(needsExtraRound(arms([1000, 1100], [1050, 1000]), deciding, 2), false)
+  assert.equal(needsExtraRound(arms([9503, 3366], [10384, 4504]), deciding, 2), true)
+  assert.equal(needsExtraRound(arms([1000, 1000], [2000, 2000]), deciding, 2), true)
+  // Tiny times scatter by a large share and still mean nothing.
+  assert.equal(needsExtraRound(arms([20, 60], [40, 40]), deciding, 2), false)
+  // Only the planned rounds count, so a third one does not change the answer.
+  assert.equal(needsExtraRound(arms([1000, 1000, 5000], [1000, 1000]), deciding, 2), false)
 })

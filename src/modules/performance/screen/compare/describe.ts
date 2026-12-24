@@ -27,10 +27,13 @@ const kindLine = (result: ComparacaoDeTela, kind: TipoDeVisita) =>
 function behaviourLine({ comportamento }: ComparacaoDeTela): string {
   if (!comportamento) return 'Comportamento: não comparado.'
   const complete = comportamento.roteiro_completo ? '' : ' Roteiro sem "conferir" ou "estados".'
+  const noData = comportamento.sem_chamadas_de_dados
+    ? ' Tela sem chamadas de dados: "estados" não é exigido.'
+    : ''
   const pictures = comportamento.imagens.length
     ? ` ${comportamento.imagens.length} print(s) diferentes para olhar.`
     : ''
-  return `Comportamento: ${comportamento.situacoes.length} situação(ões), ${comportamento.reprovam.length} diferença(s) que reprovam.${complete}${pictures}`
+  return `Comportamento: ${comportamento.situacoes.length} situação(ões), ${comportamento.reprovam.length} diferença(s) que reprovam.${complete}${noData}${pictures}`
 }
 
 /** Plain terminal summary, at most 20 lines. */

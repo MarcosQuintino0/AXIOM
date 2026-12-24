@@ -95,6 +95,15 @@ function check(loaded: LoadedPerformanceMission): string {
   ].join('\n')
 }
 
+/** `conferir` is the check of the load side; a mission with only the screen block has none. */
+function screenOnlyCheck(values: Values, cwd: string): string | undefined {
+  const path = resolve(cwd, need(values, 'missao'))
+  const raw = read<{ frontend?: unknown; pasta_k6?: unknown }>(path)
+  if (!raw.frontend || raw.pasta_k6 !== undefined) return undefined
+  const { mission } = loadScreenMission(path, cwd)
+  return `Missão só de tela válida: ${mission.produto}. "conferir" é do lado da API (carga) e não se aplica aqui: use medir-tela e comparar-tela, que conferem a missão antes de abrir qualquer coisa.`
+}
+
 function mapStage(loaded: LoadedPerformanceMission): string {
   const map = buildMap(loaded.sources, loaded.mission.openapi, loaded.cwd)
   save(join(loaded.dir, 'mapa.json'), map)
@@ -276,6 +285,10 @@ export async function performanceCommand(args: string[], cwd: string): Promise<s
   const { values, positionals } = parse(args)
   if (values.help) return USAGE
   // The screen commands need only part of the mission, so they load it on their own.
+  if (positionals[0] === 'conferir') {
+    const answer = screenOnlyCheck(values, cwd)
+    if (answer) return answer
+  }
   if (positionals[0] === 'medir-tela') return measureTela(values, cwd)
   if (positionals[0] === 'comparar-tela') return compareTela(values, cwd)
   if (positionals[0] === 'comparar-conjunto') return compareBoth(values, cwd)

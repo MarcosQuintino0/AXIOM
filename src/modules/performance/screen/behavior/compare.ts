@@ -193,6 +193,23 @@ const callCounts = (all: Trio[]): ComportamentoDeTela['chamadas_por_situacao'] =
     alterada: { total: changed.chamadas.length, simultaneas: changed.simultaneas },
   }))
 
+/** Seen by the tool in every reading of both versions, never taken from the script. */
+const withoutDataCalls = (all: Trio[]) =>
+  all.length > 0 &&
+  all.every(({ first, second, changed }) =>
+    [first, second, changed].every((reading) => reading.chamadas_de_dados === 0),
+  )
+
+/** `conferir` is always needed; `estados` only when there is a data call to answer for. */
+function completeness(all: Trio[], names: readonly string[]) {
+  const has = (kind: string) => names.some((name) => name.startsWith(kind))
+  const noData = withoutDataCalls(all)
+  return {
+    roteiro_completo: has('conferir:') && (has('estado:') || noData),
+    ...(noData ? { sem_chamadas_de_dados: true } : {}),
+  }
+}
+
 /** A declaration that never happened means the change is not the one described. */
 function unused(declared: readonly ChamadaEsperada[], found: Found, sample: Trio): void {
   for (const item of declared.filter((rule) => !found.matched.has(rule)))
@@ -242,9 +259,7 @@ export function compareReadings(
   const names = [...new Set(all.map((trio) => trio.changed.situacao))]
   return {
     situacoes: names,
-    roteiro_completo: ['conferir:', 'estado:'].every((kind) =>
-      names.some((name) => name.startsWith(kind)),
-    ),
+    ...completeness(all, names),
     leitura_confiavel: found.problems.size === 0,
     problemas: [...found.problems].slice(0, MAX_UNSTABLE_LISTED),
     reprovam: capped(found.refused),

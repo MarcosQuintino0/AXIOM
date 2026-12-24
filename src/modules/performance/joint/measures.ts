@@ -10,6 +10,7 @@ import {
 } from '../screen/compare/measures.js'
 import { median } from '../shared/statistics.js'
 
+/** Rounds of one arm, block after block. */
 export const roundsOf = (blocks: readonly BlocoConjunto[], arm: Braco): RodadaDeTela[] =>
   blocks.map((block) => block[arm])
 

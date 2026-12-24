@@ -65,6 +65,9 @@ interface Told {
   real?: boolean
 }
 
+/** Told for a drop of at least 10% that stays within the noise: its size, never as a gain. */
+const UNCONFIRMED = 'não confirmado: a medição oscilou muito'
+
 /** Only a change of at least 10% that is larger than the noise is presented as an improvement. */
 function told(before: number, after: number, noise: number): Told {
   if (before === after) return { difference: 'igual', tone: 'igual' }
@@ -74,9 +77,9 @@ function told(before: number, after: number, noise: number): Told {
   const size = share === null ? 'apareceu' : `${percent(share)} ${worse ? 'maior' : 'menor'}`
   const difference = real ? size : `${size}, dentro da variação normal`
   if (worse) return { difference, tone: 'pior', real }
-  return real
-    ? { difference: size, tone: 'melhor', real }
-    : { difference: 'sem mudança relevante', tone: 'igual' }
+  if (real) return { difference: size, tone: 'melhor', real }
+  const large = share !== null && share >= MIN_GAIN_PERCENT
+  return { difference: large ? `${size}, ${UNCONFIRMED}` : 'sem mudança relevante', tone: 'igual' }
 }
 
 function measureRow(
@@ -201,5 +204,8 @@ export function behaviourText({ comportamento }: Pick<ComparacaoDeTela, 'comport
   const pictures = imagens.length
     ? ` A aparência mudou em ${num(imagens.length)} ponto(s), que estão no painel para olhar.`
     : ''
-  return `${compared}. ${calls}${pictures}`
+  const noData = comportamento.sem_chamadas_de_dados
+    ? ' A tela não faz chamadas de dados depois de aberta, então não há respostas do servidor para simular.'
+    : ''
+  return `${compared}. ${calls}${noData}${pictures}`
 }

@@ -35,14 +35,14 @@ export function measuresTables(comparison: ComparacaoDeTela): string {
     rows.filter((row) => row.tone !== 'igual' || row.key === deciding).map((row) => row.key),
   )
   const same = measureTable(
-    'Medidas que não mudaram',
+    'Medidas sem mudança confirmada',
     rows.filter((row) => !shown.has(row.key)),
   )
   const main = measureTable(
     'Medidas que mudaram',
     rows.filter((row) => shown.has(row.key)),
   )
-  return `${main}${same ? fold('Medidas que não mudaram', same) : ''}`
+  return `${main}${same ? fold('Medidas sem mudança confirmada', same) : ''}`
 }
 
 /** The deciding measure of each repetition, before, after and the difference. */

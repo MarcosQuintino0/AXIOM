@@ -33,6 +33,7 @@ function diagnoses(loaded: LoadedScreenMission): ApiKnowledge['diagnosticos'] {
     .map((name) => read<ApiKnowledge['diagnosticos'][number]>(join(folder, name)))
 }
 
+/** What is already known about the API: its map and diagnoses. */
 export function apiKnowledge(loaded: LoadedScreenMission): ApiKnowledge {
   return { mapa: knownMap(loaded), diagnosticos: diagnoses(loaded) }
 }

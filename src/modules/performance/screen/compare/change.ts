@@ -2,7 +2,12 @@ import { readFileSync } from 'node:fs'
 import { extname, join, resolve } from 'node:path'
 
 import { digest } from '../../../../core/shared/hash.js'
-import { type DiffSource, versionDiff } from '../../shared/diff.js'
+import {
+  type DiffSource,
+  diffVersions,
+  leftOutWarning,
+  nothingToCompare,
+} from '../../shared/diff.js'
 import { listFiles } from '../../shared/tree.js'
 
 /** Binary assets a screen change often touches, which a text diff does not show. */
@@ -10,12 +15,12 @@ const ASSETS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.svg
 const FONTS = new Set(['.woff', '.woff2', '.ttf', '.otf'])
 const OUTPUTS = ['dist', 'build', 'out', 'node_modules', 'logs']
 
+const isAsset = (file: string) => ASSETS.has(extname(file)) || FONTS.has(extname(file))
+
 function assets(folder: string): Map<string, string> {
   const files = listFiles(folder, { skip: OUTPUTS, isSource: (parents) => parents.includes('src') })
   return new Map(
-    files
-      .filter((file) => ASSETS.has(extname(file)) || FONTS.has(extname(file)))
-      .map((file) => [file, digest(readFileSync(join(folder, file)))]),
+    files.filter(isAsset).map((file) => [file, digest(readFileSync(join(folder, file)))]),
   )
 }
 
@@ -30,23 +35,23 @@ function assetChanges(before: string, after: string): string[] {
     })
 }
 
-const textDiff = (loaded: DiffSource, original: string, altered: string): string => {
-  try {
-    return versionDiff(loaded, original, altered)
-  } catch (error) {
-    if (error instanceof Error && error.message.startsWith('Não há diferença')) return ''
-    throw error
-  }
-}
-
-/** What differs between the two frontend folders. Throws when nothing does. */
-export function frontendChange(loaded: DiffSource, original: string, altered: string): string {
+/**
+ * What differs between the two frontend folders. Throws when nothing that can be compared does;
+ * `warn` hears about other files that change too.
+ */
+export function frontendChange(
+  loaded: DiffSource,
+  original: string,
+  altered: string,
+  warn?: (message: string) => void,
+): string {
   const folder = (name: string) => resolve(loaded.cwd, loaded.mission.versoes[name]!.pasta)
   const binary = assetChanges(folder(original), folder(altered))
-  const text = textDiff(loaded, original, altered)
+  const { text, leftOut } = diffVersions(loaded, original, altered)
+  // Images and fonts are told apart by their digest, so they are not left out.
+  const others = leftOut.filter((file) => !isAsset(file))
   if (!text && !binary.length)
-    throw new Error(
-      `Não há diferença de código, configuração ou imagem entre "${original}" e "${altered}". Aponte a versão alterada para a cópia que tem a mudança.`,
-    )
+    throw nothingToCompare(original, altered, others, 'código, configuração ou imagem')
+  if (others.length) warn?.(leftOutWarning(others))
   return text + (binary.length ? binary.join('\n') + '\n' : '')
 }

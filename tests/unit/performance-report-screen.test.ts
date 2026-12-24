@@ -10,7 +10,7 @@ import { renderReports, ticketBlocks } from '../../src/modules/performance/repor
 import { loadModel } from '../../src/modules/performance/report/model.js'
 import { renderPanel } from '../../src/modules/performance/report/panel.js'
 import { buildResult } from '../../src/modules/performance/report/result.js'
-import { relevantRows } from '../../src/modules/performance/report/screen-words.js'
+import { measureRows, relevantRows } from '../../src/modules/performance/report/screen-words.js'
 import { renderSummary } from '../../src/modules/performance/report/summary.js'
 import { renderMarkdown } from '../../src/modules/performance/report/ticket-markdown.js'
 import {
@@ -274,4 +274,26 @@ test('folds an interrupted run that was repeated, and keeps IDs closed', async (
   const panel = renderPanel(model)
   assert.match(panel, /Testes interrompidos que foram repetidos depois/)
   assert.doesNotMatch(panel, /<table[^>]*aria-label="Tentativas/)
+})
+
+test('a large drop within the noise is told with its size, never as a gain', async (t) => {
+  const { load } = fixture(t)
+  const model = await load()
+  const comparison = structuredClone(model.telas!.achados[0]!.evidence.comparison)
+  const line = (alterada: number) => ({
+    original: 3700,
+    alterada,
+    ganho_percentual: null,
+    oscilacao: 3000,
+  })
+  comparison.medidas.primeira.dados_prontos_ms = line(1100)
+  comparison.medidas.retorno.dados_prontos_ms = line(3500)
+  const rows = measureRows(comparison).filter((row) => row.nome === 'Dados prontos')
+  assert.deepEqual(
+    rows.map((row) => [row.tone, row.difference]),
+    [
+      ['igual', '70,3% menor, não confirmado: a medição oscilou muito'],
+      ['igual', 'sem mudança relevante'],
+    ],
+  )
 })

@@ -146,7 +146,11 @@ function checkVersions(loaded: LoadedScreenMission, original: string, alterada: 
   return environment
 }
 
-function diffOf(loaded: LoadedScreenMission, original: string, alterada: string): string {
+function diffOf(
+  loaded: LoadedScreenMission,
+  { original, alterada }: CompareRequest,
+  warn: (message: string) => void,
+): string {
   const { mission } = loaded
   return frontendChange(
     {
@@ -159,6 +163,7 @@ function diffOf(loaded: LoadedScreenMission, original: string, alterada: string)
     },
     original,
     alterada,
+    warn,
   )
 }
 
@@ -173,6 +178,8 @@ export function prepareComparison(loaded: LoadedScreenMission, request: CompareR
   const environment = checkVersions(loaded, original, alterada)
   const script = parseMeasureScript(request.script)
   const { steps, secrets } = expandScript(script, process.env)
+  const warnings: string[] = []
+  const change = diffOf(loaded, request, (message) => warnings.push(message))
   const plan = {
     id,
     folder: join(loaded.dir, 'comparacoes-de-tela', id),
@@ -187,8 +194,8 @@ export function prepareComparison(loaded: LoadedScreenMission, request: CompareR
     visita,
     pares,
     visits,
-    change: diffOf(loaded, original, alterada),
-    warnings: [original, alterada].flatMap((name) => staleBuild(loaded, name)),
+    change,
+    warnings: [...[original, alterada].flatMap((name) => staleBuild(loaded, name)), ...warnings],
   }
   return { ...plan, fingerprint: fingerprintOf(loaded, plan) }
 }
