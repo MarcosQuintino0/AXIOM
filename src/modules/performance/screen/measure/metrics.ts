@@ -1,0 +1,104 @@
+import type {
+  DivisaoDoTempo,
+  MedidasDeVisita,
+  PesoPorTipo,
+} from '../../../../contracts/screen-measure.js'
+import { median } from '../../shared/statistics.js'
+import { bytesByType } from './calls.js'
+import type { NetRequest } from './netlog.js'
+import type { Interval } from './split.js'
+
+/** Mark written by the page when the data appeared and a frame was painted after it. */
+export const READY_MARK = 'qa:dados-prontos'
+
+/** The part of a Lighthouse report that is read here. */
+export interface Report {
+  finalDisplayedUrl: string
+  runtimeError?: { code: string; message: string } | undefined
+  audits: Record<string, Audit | undefined>
+}
+
+export interface Audit {
+  numericValue?: number | undefined
+  details?: unknown
+}
+
+/** Rows of an audit that has a table. */
+export function rows<T>(report: Report, id: string): T[] {
+  const details = report.audits[id]?.details as { items?: T[] } | undefined
+  return details?.items ?? []
+}
+
+const value = (report: Report, id: string, digits: number): number | null => {
+  const number = report.audits[id]?.numericValue
+  return typeof number === 'number' && Number.isFinite(number)
+    ? Number(number.toFixed(digits))
+    : null
+}
+
+/** Time of the data-ready mark, or null when the page never wrote it. */
+export function readyTime(report: Report): number | null {
+  const mark = rows<{ name: string; startTime: number }>(report, 'user-timings').find(
+    (item) => item.name === READY_MARK,
+  )
+  return mark ? Math.round(mark.startTime) : null
+}
+
+/** Main thread tasks as intervals. */
+export function mainTasks(report: Report): Interval[] {
+  return rows<{ startTime: number; duration: number }>(report, 'main-thread-tasks').map(
+    (task): Interval => [task.startTime, task.startTime + task.duration],
+  )
+}
+
+/** Numbers of one visit; an absent one is null. */
+export function visitMetrics(report: Report, requests: readonly NetRequest[]): MedidasDeVisita {
+  return {
+    conteudo_principal_ms: value(report, 'largest-contentful-paint', 0),
+    dados_prontos_ms: readyTime(report),
+    primeira_pintura_ms: value(report, 'first-contentful-paint', 0),
+    tela_travada_ms: value(report, 'total-blocking-time', 0),
+    tela_pulando: value(report, 'cumulative-layout-shift', 3),
+    bytes: bytesByType(requests),
+    requisicoes: requests.length,
+  }
+}
+
+/** Median of the values that exist; null when none does. */
+export function medianOrNull(values: readonly (number | null)[], digits = 0): number | null {
+  const present = values.filter((item): item is number => item !== null)
+  return present.length ? Number(median(present).toFixed(digits)) : null
+}
+
+/** Median of every number across visits. */
+export function medianMetrics(visits: readonly MedidasDeVisita[]): MedidasDeVisita {
+  const of = (key: keyof MedidasDeVisita, digits = 0) =>
+    medianOrNull(
+      visits.map((visit) => visit[key] as number | null),
+      digits,
+    )
+  const bytes = Object.fromEntries(
+    Object.keys(visits[0]!.bytes).map((kind) => [
+      kind,
+      Math.round(median(visits.map((visit) => visit.bytes[kind as keyof PesoPorTipo]))),
+    ]),
+  ) as unknown as PesoPorTipo
+  return {
+    conteudo_principal_ms: of('conteudo_principal_ms'),
+    dados_prontos_ms: of('dados_prontos_ms'),
+    primeira_pintura_ms: of('primeira_pintura_ms'),
+    tela_travada_ms: of('tela_travada_ms'),
+    tela_pulando: of('tela_pulando', 3),
+    bytes,
+    requisicoes: Math.round(median(visits.map((visit) => visit.requisicoes))),
+  }
+}
+
+/** Visit whose data time is closest to the median; its parts add up, unlike separate medians. */
+export function medianSplit(splits: readonly (DivisaoDoTempo | null)[]): number {
+  const present = splits.map((split) => split?.total_ms ?? null)
+  const middle = medianOrNull(present)
+  if (middle === null) return 0
+  const distances = present.map((time) => (time === null ? Infinity : Math.abs(time - middle)))
+  return distances.indexOf(Math.min(...distances))
+}

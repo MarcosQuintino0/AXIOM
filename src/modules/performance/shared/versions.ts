@@ -4,8 +4,17 @@ import { resolve } from 'node:path'
 import { secretValues, startServer } from '../../../tools/performance/server.js'
 import { healthUrl, type LoadedPerformanceMission } from './mission.js'
 
+/** What starting a version of the backend needs from a mission. */
+export interface Startable {
+  cwd: string
+  mission: Pick<
+    LoadedPerformanceMission['mission'],
+    'versoes' | 'api' | 'restaurar' | 'segredos_k6'
+  >
+}
+
 /** Environment a version starts with. */
-export function versionEnv(loaded: LoadedPerformanceMission, name: string): NodeJS.ProcessEnv {
+export function versionEnv(loaded: Startable, name: string): NodeJS.ProcessEnv {
   const version = loaded.mission.versoes[name]
   if (!version) throw new Error(`Versão não declarada na missão: ${name}`)
   return { ...process.env, ...version.ambiente }
@@ -19,7 +28,7 @@ export function checkId(id: string): string {
 }
 
 /** Return the data to the starting state, when the mission says how. */
-function restoreData(loaded: LoadedPerformanceMission): void {
+function restoreData(loaded: Startable): void {
   const [program, ...args] = loaded.mission.restaurar ?? []
   if (!program) return
   const result = spawnSync(program, args, {
@@ -37,7 +46,7 @@ function restoreData(loaded: LoadedPerformanceMission): void {
 
 /** Run a task while one version is up. The process is always stopped afterwards. */
 export async function withServer<T>(
-  loaded: LoadedPerformanceMission,
+  loaded: Startable,
   version: string,
   logFile: string,
   task: (env: NodeJS.ProcessEnv) => Promise<T>,

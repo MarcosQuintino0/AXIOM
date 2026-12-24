@@ -1,10 +1,10 @@
 import type { BrowserContext, Request, Route } from 'playwright'
 
-import { isLoopback } from '../shared/mission.js'
-import { looksLikeProduction } from './environment.js'
-import { isOwnOrigin, mayWrite, type Targets } from './origins.js'
+import { isOwnOrigin, type Targets } from './origins.js'
+import { judge, label, READ_METHODS, redirectProblem } from './rules.js'
 
-const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+export { redirectProblem } from './rules.js'
+
 /** Requests whose answer can end up on the screen as data. */
 const DATA = new Set(['document', 'xhr', 'fetch'])
 
@@ -32,11 +32,6 @@ export interface Guard {
   problems: Set<string>
 }
 
-/** Path alone on the own origins, origin and path elsewhere. */
-function label(method: string, url: URL, targets: Targets): string {
-  return `${method} ${isOwnOrigin(url, targets) ? '' : url.origin}${url.pathname}`
-}
-
 /** The first request of a new window has no frame yet, and Playwright throws when asked for it. */
 function isTopLevel(request: Request): boolean {
   try {
@@ -59,15 +54,17 @@ function leavesScreen(request: Request, url: URL, origem: string): boolean {
 function refusal(request: Request, targets: Targets, guard: Guard): string | undefined {
   const url = new URL(request.url())
   const method = request.method()
-  const entry = label(method, url, targets)
-  if (targets.local && !isLoopback(url.hostname)) return entry
-  if (!targets.local && DATA.has(request.resourceType()) && looksLikeProduction(url.hostname)) {
-    guard.problems.add(`A tela chama ${url.origin}, que indica produção: a chamada foi abortada`)
-    return entry
-  }
-  if (leavesScreen(request, url, targets.origem)) return entry
-  if (!READ_METHODS.has(method) && !mayWrite(method, url, targets)) return entry
-  return undefined
+  const verdict = judge(
+    {
+      method,
+      url,
+      data: DATA.has(request.resourceType()),
+      leaves: leavesScreen(request, url, targets.origem),
+    },
+    targets,
+  )
+  if (verdict.problem) guard.problems.add(verdict.problem)
+  return verdict.refuse ? label(method, url, targets) : undefined
 }
 
 /**
@@ -91,13 +88,6 @@ async function sendWrite(route: Route, targets: Targets, guard: Guard): Promise<
     }
   }
   return route.fulfill({ response })
-}
-
-/** Why a redirect from one address to the other spoils the picture, or undefined when it stays. */
-export function redirectProblem(from: string, to: string, targets: Targets): string | undefined {
-  const target = new URL(to)
-  if (target.origin === new URL(from).origin || isOwnOrigin(target, targets)) return undefined
-  return `A tela ou uma chamada foi redirecionada para outra origem (${target.origin})`
 }
 
 /** A redirect is followed by the browser without a new interception, so it is checked here. */

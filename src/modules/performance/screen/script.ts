@@ -1,4 +1,7 @@
 import { expandVariables } from '../shared/variables.js'
+import { type Conferencia, type Estado, extraProblems, type Perfil } from './script-extras.js'
+
+export type { Conferencia, Estado, Perfil } from './script-extras.js'
 
 /** One action of the `entrar` list. */
 export type Step =
@@ -16,7 +19,13 @@ export interface ScreenScript {
   entrar: Step[]
   pronto: string
   esconder: string[]
+  perfil: Perfil
+  conferir: Conferencia[]
+  estados: Estado[]
 }
+
+/** A script used to measure the whole screen does not need to name one API. */
+export type MeasureScript = Omit<ScreenScript, 'api'> & { api?: string }
 
 const DEFAULT_VISITS = 5
 const MAX_VISITS = 10
@@ -31,7 +40,18 @@ const isText = (value: unknown): value is string => typeof value === 'string' &&
 const isPath = (value: unknown): value is string =>
   typeof value === 'string' && value.startsWith('/') && !/^\/[/\\]/.test(value)
 
-const FIELDS = ['nome', 'api', 'caminho', 'visitas', 'entrar', 'pronto', 'esconder']
+const FIELDS = [
+  'nome',
+  'api',
+  'caminho',
+  'visitas',
+  'entrar',
+  'pronto',
+  'esconder',
+  'perfil',
+  'conferir',
+  'estados',
+]
 const ACTIONS = ['abrir', 'preencher', 'clicar', 'esperar'] as const
 
 function unknownFields(data: Data, allowed: readonly string[], at: string): string[] {
@@ -40,8 +60,7 @@ function unknownFields(data: Data, allowed: readonly string[], at: string): stri
     .map((key) => `campo desconhecido: ${at}${key}`)
 }
 
-function stepProblems(value: unknown, index: number): string[] {
-  const at = `entrar[${index}]`
+function stepProblems(value: unknown, at: string): string[] {
   if (!isData(value)) return [`${at} precisa ser um objeto`]
   const actions = ACTIONS.filter((name) => value[name] !== undefined)
   const action = actions[0]
@@ -56,10 +75,12 @@ function stepProblems(value: unknown, index: number): string[] {
   return problems
 }
 
-function requiredProblems(data: Data): string[] {
+function requiredProblems(data: Data, apiOptional: boolean): string[] {
   const problems: string[] = []
   if (!isText(data.nome)) problems.push('nome precisa ser um texto preenchido')
-  if (!isText(data.api) || !/^(GET|HEAD|OPTIONS) \/\S*$/.test(data.api))
+  if (apiOptional && data.api === undefined) {
+    // The whole screen is measured, so no single API is named.
+  } else if (!isText(data.api) || !/^(GET|HEAD|OPTIONS) \/\S*$/.test(data.api))
     problems.push('api precisa ser método de leitura e caminho, como "GET /api/v1/orders"')
   if (!isPath(data.caminho)) problems.push('caminho precisa começar com "/"')
   if (!isText(data.pronto))
@@ -74,19 +95,19 @@ function optionalProblems(data: Data): string[] {
   if (typeof visitas !== 'number' || !Number.isInteger(count) || count < 1 || count > MAX_VISITS)
     problems.push(`visitas precisa ser um número inteiro de 1 a ${MAX_VISITS}`)
   if (!Array.isArray(entrar)) problems.push('entrar precisa ser uma lista de ações')
-  else problems.push(...entrar.flatMap(stepProblems))
+  else problems.push(...entrar.flatMap((step, i) => stepProblems(step, `entrar[${i}]`)))
   if (!Array.isArray(esconder) || !esconder.every(isText))
     problems.push('esconder precisa ser uma lista de seletores')
   return problems
 }
 
-/** Strict parse of the screen script, listing every problem. */
-export function parseScreenScript(value: unknown): ScreenScript {
+function parse(value: unknown, apiOptional: boolean): MeasureScript {
   if (!isData(value)) throw new Error('O roteiro da tela precisa ser um objeto JSON')
   const problems = [
     ...unknownFields(value, FIELDS, ''),
-    ...requiredProblems(value),
+    ...requiredProblems(value, apiOptional),
     ...optionalProblems(value),
+    ...extraProblems(value, stepProblems),
   ]
   if (problems.length) throw new Error('Roteiro de tela inválido:\n- ' + problems.join('\n- '))
   // type rationale: the checks above refused every unknown, missing or wrongly typed field.
@@ -96,7 +117,20 @@ export function parseScreenScript(value: unknown): ScreenScript {
     visitas: data.visitas ?? DEFAULT_VISITS,
     entrar: data.entrar ?? [],
     esconder: data.esconder ?? [],
+    perfil: data.perfil ?? 'computador',
+    conferir: data.conferir ?? [],
+    estados: data.estados ?? [],
   }
+}
+
+/** Strict parse of the screen script, listing every problem. */
+export function parseScreenScript(value: unknown): ScreenScript {
+  return parse(value, false) as ScreenScript
+}
+
+/** Same script, where the API is optional because the whole screen is measured. */
+export function parseMeasureScript(value: unknown): MeasureScript {
+  return parse(value, true)
 }
 
 /**
@@ -104,7 +138,7 @@ export function parseScreenScript(value: unknown): ScreenScript {
  * never be written or shown.
  */
 export function expandScript(
-  script: ScreenScript,
+  script: Pick<ScreenScript, 'entrar'>,
   env: NodeJS.ProcessEnv,
 ): { steps: Step[]; secrets: string[] } {
   const secrets: string[] = []

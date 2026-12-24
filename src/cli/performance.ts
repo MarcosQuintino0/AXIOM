@@ -16,6 +16,8 @@ import {
   type LoadedPerformanceMission,
   loadPerformanceMission,
   loadProblems,
+  loadScreenMission,
+  measureScreen,
   parseProbeFile,
   renderMap,
   runRound,
@@ -24,7 +26,7 @@ import {
 } from '../modules/performance/index.js'
 
 const USAGE = `Uso: qa performance ETAPA --missao missao.json
-Etapas: conferir | mapear | medir --teste arquivo --versao nome [--id nome] | diagnosticar --versao nome --requisicoes arquivo.json [--id nome] | comparar --teste arquivo --api "GET /x" --original a --alterada b [--pares 5] [--equivalencia requisicoes.json] [--estabilidade 2] [--id nome] | tela --roteiro tela.json --ambiente nome [--versao nome] --id nome | relatorio --achados achados.json`
+Etapas: conferir | mapear | medir --teste arquivo --versao nome [--id nome] | diagnosticar --versao nome --requisicoes arquivo.json [--id nome] | comparar --teste arquivo --api "GET /x" --original a --alterada b [--pares 5] [--equivalencia requisicoes.json] [--estabilidade 2] [--id nome] | tela --roteiro tela.json --ambiente nome [--versao nome] --id nome | medir-tela --roteiro tela.json --versao nome [--versao-api original] [--visitas 5] [--id nome] | relatorio --achados achados.json`
 
 function parse(args: string[]) {
   return parseArgs({
@@ -44,6 +46,8 @@ function parse(args: string[]) {
       achados: { type: 'string' },
       roteiro: { type: 'string' },
       ambiente: { type: 'string' },
+      visitas: { type: 'string' },
+      'versao-api': { type: 'string' },
       id: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
@@ -167,6 +171,18 @@ async function screen(loaded: LoadedPerformanceMission, values: Values): Promise
   return describeScreen(result)
 }
 
+async function measureTela(values: Values, cwd: string): Promise<string> {
+  const loaded = loadScreenMission(need(values, 'missao'), cwd)
+  const result = await measureScreen(loaded, {
+    script: read(resolve(loaded.cwd, need(values, 'roteiro'))),
+    versao: need(values, 'versao'),
+    versaoApi: values['versao-api'],
+    id: values.id,
+    ...(values.visitas ? { visits: Number(values.visitas) } : {}),
+  })
+  return result.text
+}
+
 async function report(loaded: LoadedPerformanceMission, values: Values): Promise<string> {
   const { renderReports } = await import('../modules/performance/report/index.js')
   const files = await renderReports(loaded, resolve(loaded.cwd, need(values, 'achados')))
@@ -194,6 +210,8 @@ const STAGES: Record<string, Stage> = {
 export async function performanceCommand(args: string[], cwd: string): Promise<string> {
   const { values, positionals } = parse(args)
   if (values.help) return USAGE
+  // The screen commands need only part of the mission, so they load it on their own.
+  if (positionals[0] === 'medir-tela') return measureTela(values, cwd)
   const stage = Object.hasOwn(STAGES, positionals[0] ?? '') ? STAGES[positionals[0]!] : undefined
   if (!stage) throw new Error(USAGE)
   return stage(loadPerformanceMission(need(values, 'missao'), cwd), values)

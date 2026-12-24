@@ -1,5 +1,7 @@
 import type {
   AmbienteDeTela,
+  BlocoDeFrontend,
+  MissaoDeTela,
   PerformanceMission,
   PerformanceVersion,
 } from '../../../contracts/performance.js'
@@ -82,13 +84,13 @@ function version(read: Reader, value: unknown, path: string): PerformanceVersion
   }
 }
 
-function versions(read: Reader, value: unknown): PerformanceMission['versoes'] {
+function versions(read: Reader, value: unknown, path = 'versoes'): PerformanceMission['versoes'] {
   if (!isData(value) || !Object.keys(value).length) {
-    read.problems.push('versoes precisa declarar ao menos uma versão')
+    read.problems.push(`${path} precisa declarar ao menos uma versão`)
     return {}
   }
   return Object.fromEntries(
-    Object.entries(value).map(([name, item]) => [name, version(read, item, 'versoes.' + name)]),
+    Object.entries(value).map(([name, item]) => [name, version(read, item, `${path}.${name}`)]),
   )
 }
 
@@ -207,6 +209,7 @@ function optionalFields(read: Reader, data: Data): Partial<PerformanceMission> {
     ...(banco ? { banco } : {}),
     ...(telas ? { telas } : {}),
     ...(confirmed === true ? { pasta_k6_dentro_do_produto: true } : {}),
+    ...(data.frontend === undefined ? {} : { frontend: frontend(read, data.frontend) }),
     ...optionalLists(read, data),
   }
 }
@@ -227,7 +230,42 @@ const FIELDS = [
   'restaurar',
   'limites',
   'telas',
+  'frontend',
 ]
+
+function frontend(read: Reader, value: unknown): BlocoDeFrontend {
+  const data = read.object(value, 'frontend', ['ambiente', 'versoes'])
+  return {
+    ambiente: read.text(data.ambiente, 'frontend.ambiente'),
+    versoes: versions(read, data.versoes, 'frontend.versoes'),
+  }
+}
+
+/** Only what the screen commands need; the API blocks are read when present. */
+export function parseScreenMission(value: unknown): {
+  mission?: MissaoDeTela
+  problems: string[]
+} {
+  if (!isData(value)) return { problems: ['a missão precisa ser um objeto JSON'] }
+  const read = new Reader()
+  read.object(value, 'missao', FIELDS)
+  const { restaurar, segredos_k6 } = optionalLists(read, value)
+  const banco = database(read, value.banco)
+  const telas = screens(read, value.telas)
+  const mission: MissaoDeTela = {
+    produto: read.text(value.produto, 'produto'),
+    autorizacao: authorization(read, value.autorizacao),
+    fontes: read.list(value.fontes, 'fontes'),
+    frontend: frontend(read, value.frontend),
+    versoes: value.versoes === undefined ? {} : versions(read, value.versoes, 'versoes'),
+    ...(value.api === undefined ? {} : { api: apiAddress(read, value.api) }),
+    ...(telas ? { telas } : {}),
+    ...(banco ? { banco } : {}),
+    ...(restaurar ? { restaurar } : {}),
+    ...(segredos_k6 ? { segredos_k6 } : {}),
+  }
+  return read.problems.length ? { problems: read.problems } : { mission, problems: [] }
+}
 
 /** Strict parse of untrusted data. `mission` is only present when there are no problems. */
 export function parsePerformanceMission(value: unknown): {

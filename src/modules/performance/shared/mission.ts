@@ -88,7 +88,8 @@ function hasGitRemote(folder: string): boolean {
   }
 }
 
-function periodProblems(period: PerformanceMission['autorizacao'], now: Date): string[] {
+/** Why the authorization window does not cover this moment. */
+export function periodProblems(period: PerformanceMission['autorizacao'], now: Date): string[] {
   const { inicio, fim } = period
   if (!isCalendarTime(inicio) || !isCalendarTime(fim))
     return [
@@ -102,7 +103,8 @@ function periodProblems(period: PerformanceMission['autorizacao'], now: Date): s
   return []
 }
 
-function sourceProblems(sources: readonly string[], dir: string): string[] {
+/** Sources that are missing, too broad or that would receive the results. */
+export function sourceProblems(sources: readonly string[], dir: string): string[] {
   return sources.flatMap((source) => {
     const problems: string[] = []
     if (!existsSync(source)) problems.push('fonte inexistente: ' + source)
@@ -114,10 +116,15 @@ function sourceProblems(sources: readonly string[], dir: string): string[] {
   })
 }
 
-function versionProblems(loaded: LoadedPerformanceMission): string[] {
-  return Object.entries(loaded.mission.versoes).flatMap(([name, version]) => {
+/** A changed version must be a disposable copy: outside the sources and with no Git remote. */
+export function versionFolderProblems(
+  loaded: Pick<LoadedPerformanceMission, 'cwd' | 'sources'>,
+  versions: PerformanceMission['versoes'],
+  path = 'versoes',
+): string[] {
+  return Object.entries(versions).flatMap(([name, version]) => {
     const folder = resolve(loaded.cwd, version.pasta)
-    if (!existsSync(folder)) return [`versoes.${name}.pasta não existe: ${folder}`]
+    if (!existsSync(folder)) return [`${path}.${name}.pasta não existe: ${folder}`]
     if (name === BASELINE_VERSION) return []
     const problems: string[] = []
     if (loaded.sources.some((source) => inside(source, folder)))
@@ -137,7 +144,8 @@ function k6FolderProblems(loaded: LoadedPerformanceMission): string[] {
   ]
 }
 
-function addressProblems(api: PerformanceMission['api']): string[] {
+/** The API address and health URL must stay on this machine. */
+export function addressProblems(api: PerformanceMission['api']): string[] {
   return [
     localUrlProblem('api.endereco', api.endereco),
     localUrlProblem('api.saude', api.saude, api.endereco),
@@ -145,7 +153,7 @@ function addressProblems(api: PerformanceMission['api']): string[] {
 }
 
 /** Folder name safe on every platform, derived from the product name. */
-function slug(text: string): string {
+export function slug(text: string): string {
   const name = text
     .toLowerCase()
     .normalize('NFD')
@@ -184,7 +192,7 @@ export function loadPerformanceMission(
     ...periodProblems(mission.autorizacao, now),
     ...addressProblems(mission.api),
     ...sourceProblems(loaded.sources, loaded.dir),
-    ...versionProblems(loaded),
+    ...versionFolderProblems(loaded, loaded.mission.versoes),
     ...k6FolderProblems(loaded),
   ]
   if (reasons.length) throw new PerformanceMissionError(reasons)

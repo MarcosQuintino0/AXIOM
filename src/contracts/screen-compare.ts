@@ -1,0 +1,97 @@
+import type { MedidasDeVisita, PerfilDeTela, TipoDeVisita } from './screen-measure.js'
+
+/** Measures that can decide a screen comparison. Weight and request counts only support it. */
+export const medidasDeTela = [
+  'dados-prontos',
+  'conteudo-principal',
+  'tela-travada',
+  'tela-pulando',
+] as const
+export type MedidaQueDecide = (typeof medidasDeTela)[number]
+
+/** One thing that differs between the two versions in the same situation. */
+export interface DiferencaDeTela {
+  /** Situation, such as "abertura", "conferir: abre o gráfico" or "estado: API com erro". */
+  situacao: string
+  janela: 'computador' | 'estreita'
+  tipo: 'texto-ou-controle' | 'console' | 'chamadas' | 'imagem'
+  original: string
+  alterada: string
+}
+
+/** What the user sees and what the screen asks the server, compared outside the measured time. */
+export interface ComportamentoDeTela {
+  /** Situations compared, in order, without the window. */
+  situacoes: string[]
+  /** True when the script had at least one item in `conferir` and one in `estados`. */
+  roteiro_completo: boolean
+  /** Differences that refuse the change: text, control, console error or undeclared calls. */
+  reprovam: DiferencaDeTela[]
+  /** Calls that changed exactly as the script declared in `chamadas_esperadas`. */
+  declaradas: DiferencaDeTela[]
+  /** Picture differences, for a person to look at. Paths are relative to the evidence folder. */
+  imagens: { situacao: string; janela: string; pixels_percentual: number; arquivo: string }[]
+  /** Parts that change by themselves (two readings of the original differ) and were left out. */
+  instaveis: string[]
+  /** The change alters how many, which or how many simultaneous calls the API receives. */
+  chamadas_mudaram: boolean
+}
+
+/** Median of the visits of one round of one version. */
+export interface RodadaDeTela {
+  versao: string
+  inicio: string
+  medidas: Record<TipoDeVisita, MedidasDeVisita>
+  /** Folder with the raw visits, relative to the evidence folder. */
+  pasta: string
+}
+
+export interface ParDeTela {
+  ordem: 'original-alterada' | 'alterada-original'
+  original: RodadaDeTela
+  alterada: RodadaDeTela
+}
+
+export interface LinhaDeMedida {
+  original: number | null
+  alterada: number | null
+  ganho_percentual: number | null
+  /** Difference of the original against itself, in the unit of the measure. */
+  oscilacao: number | null
+}
+
+/** Written by `qa performance comparar-tela`. Every number in the reports comes from here. */
+export interface ComparacaoDeTela {
+  formato: 'performance-comparacao-tela-v1'
+  id: string
+  nome: string
+  caminho: string
+  perfil: PerfilDeTela
+  original: string
+  alterada: string
+  versao_api: string | null
+  /** Chosen before the first round. */
+  medida_principal: MedidaQueDecide
+  visita_principal: TipoDeVisita
+  estabilidade: { diferenca_percentual: number; limite_percentual: number; estavel: boolean }
+  pares: ParDeTela[]
+  resumo: {
+    original: number
+    alterada: number
+    ganho_percentual: number
+    ganho: number
+    pares_favoraveis: number
+  }
+  /** Every measure, by kind of visit, for the reader to see what else changed. */
+  medidas: Record<
+    TipoDeVisita,
+    Partial<Record<keyof MedidasDeVisita | 'bytes_total' | 'bytes_script', LinhaDeMedida>>
+  >
+  comportamento: ComportamentoDeTela | null
+  mudanca: { arquivo: string; sha256: string }
+  veredito: {
+    situacao: 'comprovado' | 'promissor' | 'inconclusivo' | 'descartado'
+    motivos: string[]
+  }
+  ambiente: Record<string, string>
+}
