@@ -1,0 +1,16 @@
+[
+  {
+    "id": "f396e7f05defdbd795a2eff33cfeaed482caafb569b611a126025ea9c1404b48",
+    "reason": "O catálogo ganhou a skill qa-performance-tela: a contagem esperada passou de 31 para 32. A conferência continua igual.",
+    "reference": "#126",
+    "replacement": "tests/unit/perfis.test.ts",
+    "replacementHash": "30ea2b33ec087937f8968bd9cea21a9753adb622b24704230a9f8bab93bff7da"
+  },
+  {
+    "id": "4eca262309dfe14f2233b62054d1799c1575beb46bf536e20369aa094ef8fe4f",
+    "reason": "A conferência de que o segredo não vai para o log continua no mesmo teste, agora lendo o arquivo uma vez e exigindo também a marca *** no lugar dele.",
+    "reference": "#126",
+    "replacement": "tests/unit/performance-versions.test.ts",
+    "replacementHash": "d2c5f0851760ecccc77d5a2944b30188e58ea85eccd4e3010d58d3ca59930bc3"
+  }
+]
