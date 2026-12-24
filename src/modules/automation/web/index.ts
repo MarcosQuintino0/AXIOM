@@ -72,7 +72,7 @@ export async function webCommand(root: string, args: string[]): Promise<unknown>
     const { createSuite } = await import('./create.js')
     return createSuite(resolve(root, directory), name, {
       database: values['com-banco'] === true,
-      ...(values.endereco && { address: new URL(values.endereco).origin }),
+      ...(values.endereco && { address: values.endereco.replace(/\/$/, '') }),
     })
   }
   check(action === 'check' && parameters.length === 1, USAGE)

@@ -6,7 +6,8 @@ import type { CaseProof, Reason } from './verdict.js'
 const SHOWN = 12
 
 export interface Proof {
-  veredito: 'pronto' | 'pronto-com-defeitos' | 'reprovado'
+  /** `parcial`: nothing wrong in a run that skipped cases, rounds or phases. */
+  veredito: 'pronto' | 'pronto-com-defeitos' | 'parcial' | 'reprovado'
   /** True only for a complete run: nothing else counts as delivery. */
   entrega: boolean
   hash: string
@@ -14,6 +15,8 @@ export interface Proof {
   casos: CaseProof[]
   semSabotagem: string[]
   defeitos: string[]
+  /** Sabotages that the author accepted, with the reason. */
+  aceites: string[]
   alertas: string[]
   tempoDaSuiteMs: number
   tempoTotalMs: number
@@ -65,6 +68,7 @@ export function report(suite: string, proof: Proof) {
     matriz: limited(matrix),
     ...(proof.semSabotagem.length && { semSabotagemPossivel: limited(proof.semSabotagem) }),
     ...(proof.defeitos.length && { defeitos: proof.defeitos }),
+    ...(proof.aceites.length && { aceites: proof.aceites }),
     ...(proof.alertas.length && { alertas: limited(proof.alertas) }),
     tempoDaSuiteMs: proof.tempoDaSuiteMs,
     tempoTotalMs: proof.tempoTotalMs,

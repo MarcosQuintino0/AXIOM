@@ -148,6 +148,39 @@ function criticalGaps(plan: Plan, proofs: CaseProof[]) {
     })
 }
 
+/** Name used in `sabotagemAceita` for a critical case that no sabotage can reach. */
+const NONE = 'nenhuma'
+
+/** A critical case that no sabotage could reach is not proved: only a written reason lets it pass. */
+export function judgeUnreachable(plan: Plan, ids: string[]) {
+  const critical = new Set(
+    plan.casos.filter(({ risco }) => risco === 'critico').map(({ id }) => id),
+  )
+  return ids
+    .filter((id) => critical.has(id) && !accepted(plan, id, NONE))
+    .map((id) =>
+      reason(
+        'critico-sem-prova',
+        [id],
+        `Nenhuma sabotagem alcançou este caso crítico. Confira o efeito por uma chamada da tela, inclua em QA_HOSTS_DE_TESTE a API de outro host ou aceite a sabotagem "${NONE}" com o motivo.`,
+      ),
+    )
+}
+
+/** What the author chose not to prove, always shown next to the verdict. */
+export const acceptedBy = (plan: Plan, ids: string[]) =>
+  plan.sabotagemAceita
+    .filter(({ caso }) => ids.includes(caso))
+    .map(({ caso, sabotagem, motivo }) => `${caso} ${sabotagem}: ${motivo}`)
+
+/** Declared defects with the error seen, so that a broken locator does not pass for a defect. */
+export const defectsSeen = (plan: Plan, first: Round | undefined, ids: string[]) =>
+  plan.defeitos.flatMap(({ id, casos }) =>
+    casos
+      .filter((item) => ids.includes(item))
+      .map((item) => `${id} ${item}: ${explain(first?.tests.get(item)) || 'sem erro'}`),
+  )
+
 /** Judge the sabotage results of all passing tests together. */
 export function judgeSabotage(
   plan: Plan,

@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { dirname, extname, join, relative, resolve } from 'node:path'
+import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
 
 import type { Plan, PlanSource } from '../plan.js'
 import { blocker, type Issue } from './model.js'
@@ -26,7 +26,8 @@ function normalizeQuote(text: string) {
 function insideProduct(suite: string, file: string) {
   for (let folder = dirname(file); ; folder = dirname(folder)) {
     const toSuite = relative(folder, suite)
-    if (!toSuite.startsWith('..')) return false
+    // An absolute result means another drive on Windows: still outside the suite.
+    if (!toSuite.startsWith('..') && !isAbsolute(toSuite)) return false
     if (readdirSync(folder).some((name) => MANIFESTS.test(name))) return true
     if (folder === dirname(folder)) return false
   }

@@ -9,7 +9,15 @@ import { readRecordings } from './recording.js'
 import { type Proof, report } from './report.js'
 import { lintSuite, type Round, runTests } from './runner.js'
 import { deriveSabotages, type Sabotage, successesOf } from './sabotage.js'
-import { type CaseProof, judgeRounds, judgeSabotage, type Reason } from './verdict.js'
+import {
+  acceptedBy,
+  type CaseProof,
+  defectsSeen,
+  judgeRounds,
+  judgeSabotage,
+  judgeUnreachable,
+  type Reason,
+} from './verdict.js'
 
 export interface ProveOptions {
   rounds: number
@@ -31,9 +39,15 @@ interface Measured {
   proofs: CaseProof[]
   unreachable: string[]
   suiteTime: number
+  defects: string[]
 }
 
-const nothingMeasured = (suiteTime = 0): Measured => ({ proofs: [], unreachable: [], suiteTime })
+const nothingMeasured = (suiteTime = 0): Measured => ({
+  proofs: [],
+  unreachable: [],
+  suiteTime,
+  defects: [],
+})
 
 const stopped = (codigo: string, correcao: string, detalhe?: string): Reason => ({
   codigo,
@@ -129,22 +143,25 @@ async function sabotage(run: Run, green: string[], slowest: number) {
     queues,
     critical,
   )
+  const untouched = [...queues].filter(([, queue]) => !queue.length).map(([id]) => id)
+  const ineffective = proofs.filter((proof) => !measurable(proof)).map(({ id }) => id)
+  const unreachable = [...untouched, ...ineffective]
   const reasons = [
     ...unrecorded.map((id) => ({
       ...stopped('teste-sem-mecanismo', 'Importe `test` de src/suporte/teste.ts.'),
       casos: [id],
     })),
     ...judgeSabotage(plan, proofs, control),
+    ...judgeUnreachable(plan, unreachable),
   ]
-  const untouched = [...queues].filter(([, queue]) => !queue.length).map(([id]) => id)
-  const ineffective = proofs.filter((proof) => !measurable(proof)).map(({ id }) => id)
-  return { proofs, reasons, unreachable: [...untouched, ...ineffective] }
+  return { proofs, reasons, unreachable }
 }
 
 async function measure(run: Run) {
   const { rounds, suiteTime } = await runRounds(run)
   const broken = executionProblems(run, rounds)
-  const empty = nothingMeasured(suiteTime)
+  const defects = defectsSeen(run.plan, rounds[0], run.ids)
+  const empty = { ...nothingMeasured(suiteTime), defects }
   if (broken.length) return { ...empty, reasons: broken }
   const judged = judgeRounds(run.plan, rounds, run.ids)
   if (!run.options.phases.has('sabotagem')) return { ...empty, reasons: judged.reasons }
@@ -152,11 +169,12 @@ async function measure(run: Run) {
   const healthy = [...(rounds[0]?.tests.values() ?? [])].filter((item) => item.passed)
   const slowest = Math.max(0, ...healthy.map((item) => item.duration))
   const attacked = await sabotage(run, judged.green, slowest)
-  return { ...attacked, suiteTime, reasons: [...judged.reasons, ...attacked.reasons] }
+  return { ...attacked, suiteTime, defects, reasons: [...judged.reasons, ...attacked.reasons] }
 }
 
-function verdictOf(reasons: Reason[], defects: string[]): Proof['veredito'] {
+function verdictOf(reasons: Reason[], defects: string[], complete: boolean): Proof['veredito'] {
   if (reasons.length) return 'reprovado'
+  if (!complete) return 'parcial'
   return defects.length ? 'pronto-com-defeitos' : 'pronto'
 }
 
@@ -175,7 +193,7 @@ export async function proveSuite(suite: string, options: ProveOptions) {
   const executes = options.phases.has('rodadas') || options.phases.has('sabotagem')
   const folder = join(suite, '.prova-tmp')
   let measured = nothingMeasured()
-  let defects: string[] = []
+  let accepted: string[] = []
   if (!reasons.length && executes) {
     const plan = readPlan(suite)
     const ids = selectedCases(plan, options.only)
@@ -187,19 +205,18 @@ export async function proveSuite(suite: string, options: ProveOptions) {
     } finally {
       rmSync(folder, { recursive: true, force: true })
     }
-    defects = plan.defeitos
-      .filter((item) => item.casos.some((id) => ids.includes(id)))
-      .map(({ id, casos }) => `${id}: ${casos.join(', ')}`)
+    accepted = acceptedBy(plan, ids)
   }
   const complete = !options.only && options.phases.size === 3 && options.rounds >= 3
   return report(suite, {
-    veredito: verdictOf(reasons, defects),
+    veredito: verdictOf(reasons, measured.defects, complete),
     entrega: complete,
     hash,
     motivos: reasons,
     casos: measured.proofs,
     semSabotagem: measured.unreachable,
-    defeitos: defects,
+    defeitos: measured.defects,
+    aceites: accepted,
     alertas: alerts,
     tempoDaSuiteMs: measured.suiteTime,
     tempoTotalMs: Date.now() - started,

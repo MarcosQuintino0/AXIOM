@@ -6,7 +6,11 @@ import { pathToFileURL } from 'node:url'
 import { classify, type Outcome } from '../../src/modules/automation/web/prove/classify.js'
 import type { Call, Recording } from '../../src/modules/automation/web/prove/recording.js'
 import { deriveSabotages } from '../../src/modules/automation/web/prove/sabotage.js'
-import { judgeRounds, judgeSabotage } from '../../src/modules/automation/web/prove/verdict.js'
+import {
+  judgeRounds,
+  judgeSabotage,
+  judgeUnreachable,
+} from '../../src/modules/automation/web/prove/verdict.js'
 import { CASE, planText, webSuite } from '../support/web-suite.js'
 
 const call = (over: Partial<Call>): Call => ({
@@ -25,6 +29,7 @@ const call = (over: Partial<Call>): Call => ({
 const recording = (chamadas: Call[]): Recording => ({
   chamadas,
   digitados: [{ valor: '10,50', opcoes: [] }],
+  autorizados: ['app.example.com'],
   tela: 'Ana 42',
 })
 
@@ -39,6 +44,24 @@ test('sabotages follow the writes and mark what the test filled as essential', (
     ['campo:name', false],
   ])
   assert.deepEqual(names([call({ status: 422 })]), [['erro-vira-sucesso', false]])
+})
+
+test('hidden identifiers are left alone: they would write into the record of someone else', () => {
+  const campos = { name: 'Ana', customerId: 7, 'item.id': 'a1', order_id: 9 }
+  const write = call({ enviado: { formato: 'json', campos, secretos: [] } })
+  const fields = names([write]).filter(([name]) => String(name).startsWith('campo:'))
+  assert.deepEqual(fields, [['campo:name', false]])
+})
+
+test('only local addresses and the hosts the suite authorizes are sabotaged', () => {
+  assert.equal(names([call({ origem: 'https://app.example.com' })])[0]?.[0], 'nao-grava')
+  const page = call({
+    metodo: 'GET',
+    escrita: false,
+    tipo: 'text/html',
+    origem: 'https://shop.com.br',
+  })
+  assert.deepEqual(names([page, call({ origem: 'https://stats.com.br' })]), [])
 })
 
 test('authentication and third-party calls are never sabotaged', () => {
@@ -153,6 +176,18 @@ test('weak, unmeasured and accepted sabotages lead to different verdicts', () =>
   assert.deepEqual(codes(proof('acusada', ['campo:x'])), ['critico-sem-deteccao'])
   const reason = [{ caso: 'IT-01', sabotagem: 'nao-grava', motivo: 'sem leitura possível' }]
   assert.deepEqual(codes(proof('sobreviveu'), reason), [])
+})
+
+test('a critical case that no sabotage reaches needs a written reason', () => {
+  const codes = (risco: string, accepted: object[] = []) => {
+    const plan: Parameters<typeof judgeUnreachable>[0] = JSON.parse(
+      planText({ cases: [{ ...CASE, risco }], accepted }),
+    )
+    return judgeUnreachable(plan, [CASE.id]).map(({ codigo }) => codigo)
+  }
+  assert.deepEqual(codes('critico'), ['critico-sem-prova'])
+  assert.deepEqual(codes('comum'), [])
+  assert.deepEqual(codes('critico', [{ caso: CASE.id, sabotagem: 'nenhuma', motivo: 'x' }]), [])
 })
 
 interface Alteration {

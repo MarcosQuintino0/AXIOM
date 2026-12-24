@@ -5,7 +5,8 @@ import { isRecord, requireThat as check } from '../../../core/shared/assertions.
 import { templateFiles, templateRoot } from './files.js'
 
 const DATABASE = 'src/suporte/banco.ts'
-const LOCAL_ADDRESS = /^https?:\/\/(?:localhost|127\.0\.0\.1|[a-z0-9-]+\.localhost)(?::\d+)?$/
+const LOCAL_ADDRESS =
+  /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]|[a-z0-9-]+\.localhost)(?::\d+)?$/
 const DATABASE_PACKAGES = { '@types/pg': '8.23.1', pg: '8.23.1' }
 
 interface Options {
@@ -30,7 +31,10 @@ function named(path: string, text: string, name: string, { database, address }: 
 export function createSuite(directory: string, name: string, options: Options = {}) {
   check(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name), 'Use a kebab-case name for the suite')
   const { address, database } = options
-  check(!address || LOCAL_ADDRESS.test(address), 'The default address must be local: ' + address)
+  check(
+    !address || LOCAL_ADDRESS.test(address),
+    '--endereco must be a local address without a path, such as http://127.0.0.1:3000: ' + address,
+  )
   const files = templateFiles().map(({ path, text }) => ({
     path,
     text: named(path, text(), name, options),

@@ -37,7 +37,7 @@ Use o código no campo `regra` do caso, sem criar a regra. Elas não justificam 
 
 ## O que a prova simula
 
-Ela grava as chamadas de cada teste e repete o teste com um erro por vez, sem mexer no sistema. Todo teste precisa cair com pelo menos um. Em caso `critico`, a gravação e cada campo que o teste preencheu precisam ser acusados por algum teste da suíte.
+Ela grava as chamadas de cada teste e repete o teste com um erro por vez. Todo teste precisa cair com pelo menos um. Em caso `critico`, a gravação e cada campo que o teste preencheu precisam ser acusados por algum teste da suíte.
 
 | Sabotagem | O que simula |
 | --- | --- |
@@ -48,4 +48,8 @@ Ela grava as chamadas de cada teste e repete o teste com um erro por vez, sem me
 | `lista-vazia`, `item-a-mais` | A lista vem sem itens ou com um repetido |
 | `valor:CAMINHO` | Um valor exibido vem trocado |
 
-`sem efeito` no resumo quer dizer que o servidor recusou o valor trocado ou que o próprio teste responde àquela chamada. Não exige nada. Nunca mude os dados ou enfraqueça o teste só para agradar à prova: use `sabotagemAceita` com o motivo.
+`sem efeito` no resumo quer dizer que o servidor recusou o valor trocado ou que o próprio teste responde àquela chamada. Se nada alcança um caso `critico`, a prova pede a sabotagem `nenhuma` em `sabotagemAceita`, com o motivo.
+
+`campo:NOME` grava de verdade o valor trocado no registro do teste, inclusive o nome. Registre a limpeza pelo ID que a criação devolveu.
+
+Nunca mude os dados ou enfraqueça o teste só para agradar à prova: use `sabotagemAceita` com o motivo.

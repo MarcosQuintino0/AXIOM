@@ -21,6 +21,11 @@ function banco(): pg.Pool {
   return conexoes
 }
 
+/** Várias instruções num texto só escapariam da transação somente leitura. */
+function exigirUmaInstrucao(sql: string): void {
+  if (/;\s*\S/.test(sql)) throw new Error('Uma instrução por chamada, com os valores em parâmetros')
+}
+
 async function transacao<T>(inicio: string, acao: (consulta: Consulta) => Promise<T>): Promise<T> {
   const conexao = await banco().connect()
   try {
@@ -37,15 +42,21 @@ async function transacao<T>(inicio: string, acao: (consulta: Consulta) => Promis
 }
 
 /** Só leitura: o próprio banco recusa uma escrita feita por aqui. Use sempre parâmetros. */
-export const ler = <T extends pg.QueryResultRow>(sql: string, parametros: unknown[] = []) =>
-  transacao('BEGIN READ ONLY', async (consulta) => (await consulta.query<T>(sql, parametros)).rows)
+export async function ler<T extends pg.QueryResultRow>(
+  sql: string,
+  parametros: unknown[] = [],
+): Promise<T[]> {
+  exigirUmaInstrucao(sql)
+  return transacao('BEGIN READ ONLY', async (consulta) => (await consulta.query<T>(sql, parametros)).rows)
+}
 
 /** Grava tudo ou nada. Se a quantidade de linhas não for a esperada, desfaz. */
-export function gravar(sql: string, parametros: unknown[], linhasEsperadas: number): Promise<void> {
+export async function gravar(sql: string, parametros: unknown[], linhasEsperadas: number): Promise<void> {
+  exigirUmaInstrucao(sql)
   if (/^\s*(update|delete)\b/i.test(sql) && !/\bwhere\b/i.test(sql))
-    return Promise.reject(new Error('UPDATE e DELETE precisam de WHERE'))
+    throw new Error('UPDATE e DELETE precisam de WHERE')
   if (parametros.length === 0)
-    return Promise.reject(new Error('Passe os valores como parâmetros ($1, $2), nunca no texto do SQL'))
+    throw new Error('Passe os valores como parâmetros ($1, $2), nunca no texto do SQL')
   return transacao('BEGIN', async (consulta) => {
     const { rowCount } = await consulta.query(sql, parametros)
     if (rowCount !== linhasEsperadas)

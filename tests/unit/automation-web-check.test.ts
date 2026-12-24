@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { readFileSync, rmSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
@@ -72,6 +73,17 @@ const planCases: [string, PlanParts, PlanParts][] = [
     {
       rules: [RULE, { ...RULE, id: 'IT-R2' }],
       questions: [{ id: 'P1', duvida: 'IT-R2 vale?', impacto: 'sem teste' }],
+    },
+  ],
+  [
+    'regra-sem-caso',
+    {
+      rules: [RULE, { ...RULE, id: 'IT-R2' }],
+      questions: [{ id: 'P1', duvida: 'IT-R20 vale?', impacto: 'sem teste' }],
+    },
+    {
+      rules: [RULE, { ...RULE, id: 'IT-R2' }],
+      questions: [{ id: 'P1', duvida: 'E o (IT-R2)?', impacto: 'sem teste' }],
     },
   ],
   [
@@ -163,6 +175,28 @@ for (const [code, spec] of specCases) {
   })
 }
 
+const accepted: [string, string][] = [
+  ['valor-preso-ao-rotulo', `await expect(page.getByText('Resultados:')).toBeVisible()`],
+  [
+    'valor-preso-ao-rotulo',
+    `await expect(page.getByRole('listitem').filter({ has: page.getByText('Total:') })).toHaveText(nome)`,
+  ],
+  [
+    'invariante-insuficiente',
+    `await expect(page.getByRole('table')).not.toContainText('Nenhum registro')`,
+  ],
+]
+
+for (const [code, line] of accepted) {
+  test(`${code} does not refuse a sound assertion: ${line}`, (context) => {
+    const { suite } = valid(context)
+    put(suite, 'plano.json', planText({ rules: [], cases: [{ ...CASE, regra: 'INV-ERRO' }] }))
+    const spec = passing.replace('await expect(', `${line}\n    await expect(`)
+    put(suite, 'tests/itens/salvar.spec.ts', specText(spec))
+    assert.ok(!codes(suite).includes(code), codes(suite).join())
+  })
+}
+
 test('an invariant does not justify a literal message', (context) => {
   const { suite } = valid(context)
   put(suite, 'plano.json', planText({ rules: [], cases: [{ ...CASE, regra: 'INV-GRAVA' }] }))
@@ -202,5 +236,12 @@ test('create never overwrites and adds the database helper only on request', (co
   const settings = readFileSync(join(local, 'src/suporte/ambiente.ts'), 'utf8')
   assert.match(settings, /ENDERECO_PADRAO = 'http:\/\/127\.0\.0\.1:4100'/)
   const production = { address: 'https://loja.example.com' }
-  assert.throws(() => createSuite(join(workspace, 'y'), 'demo', production), /must be local/)
+  assert.throws(
+    () => createSuite(join(workspace, 'y'), 'demo', production),
+    /must be a local address/,
+  )
+  // The repository ignores .env files: the example must still reach whoever installs the kit.
+  const example = 'src/modules/automation/web/suite/.env.exemplo.modelo'
+  assert.ok(existsSync(join(local, '.env.exemplo')))
+  assert.equal(spawnSync('git', ['check-ignore', '-q', example]).status, 1)
 })

@@ -9,7 +9,8 @@ const LOCAIS = ['localhost', '127.0.0.1', '[::1]']
 
 const ehLocal = (host: string): boolean => LOCAIS.includes(host) || host.endsWith('.localhost')
 
-function hostsDeTeste(): string[] {
+/** Hosts que não são locais e foram autorizados como ambiente de teste. */
+export function hostsAutorizados(): string[] {
   return (process.env.QA_HOSTS_DE_TESTE ?? '')
     .split(',')
     .map((host) => host.trim().toLowerCase())
@@ -17,17 +18,21 @@ function hostsDeTeste(): string[] {
 }
 
 /** Aceita só o computador local ou um host autorizado. Qualquer outro para antes do primeiro clique. */
-export function enderecoBase(): string {
-  const valor = process.env.QA_BASE_URL || ENDERECO_PADRAO
-  if (!valor) throw new Error('Defina QA_BASE_URL com o endereço do ambiente de teste (veja .env.exemplo)')
+export function enderecoPermitido(valor: string): string {
   const { protocol, hostname, username, password } = new URL(valor)
   if (!['http:', 'https:'].includes(protocol) || username || password)
-    throw new Error('QA_BASE_URL deve ser um endereço http(s) sem usuário e senha')
-  if (!ehLocal(hostname) && !hostsDeTeste().includes(hostname))
+    throw new Error('O endereço precisa ser http(s) sem usuário e senha')
+  if (!ehLocal(hostname) && !hostsAutorizados().includes(hostname))
     throw new Error(
       `O host ${hostname} não é local nem está em QA_HOSTS_DE_TESTE. Nunca rode em produção.`,
     )
   return valor
+}
+
+export function enderecoBase(): string {
+  const valor = process.env.QA_BASE_URL || ENDERECO_PADRAO
+  if (!valor) throw new Error('Defina QA_BASE_URL com o endereço do ambiente de teste (veja .env.exemplo)')
+  return enderecoPermitido(valor)
 }
 
 /**

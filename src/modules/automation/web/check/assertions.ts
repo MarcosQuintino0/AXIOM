@@ -122,21 +122,38 @@ function ignoredCalls(source: ts.SourceFile) {
   return issues
 }
 
-/** A label found alone: when the value moves to a sibling element, the test fails by mistake. */
+/** `getByText` with a label alone, such as 'Total:' or /Total:/. */
+function isLabelAlone(node: ts.Node) {
+  if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return false
+  const [text] = node.arguments
+  if (node.expression.name.text !== 'getByText' || !text) return false
+  if (ts.isStringLiteralLike(text)) return /:\s*$/.test(text.text)
+  return ts.isRegularExpressionLiteral(text) && /:(?:\\s\*|\s)*\$?\/\w*$/.test(text.text)
+}
+
+/** The locator given to `expect`, when it is written there. */
+function targetOf(expression: ts.Expression): ts.Expression | undefined {
+  if (ts.isPropertyAccessExpression(expression)) return targetOf(expression.expression)
+  if (!ts.isCallExpression(expression)) return undefined
+  if (expression.expression.getText() === 'expect') return expression.arguments[0]
+  return targetOf(expression.expression)
+}
+
+const LABEL =
+  'O valor pode estar no elemento ao lado do rótulo. Localize a linha ou o grupo, ou procure o texto inteiro: getByText(`Total: ${valor}`).'
+
+/** A value expected inside its label: when it moves to a sibling, the test fails by mistake. */
 function labelIssues(source: ts.SourceFile) {
+  const page = source.fileName.endsWith('.tela.ts')
   return [...nodes(source)].flatMap((node) => {
-    if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return []
-    const [text] = node.arguments
-    if (node.expression.name.text !== 'getByText' || !text || !ts.isStringLiteralLike(text))
-      return []
-    if (!/:\s*$/.test(text.text)) return []
-    return [
-      blocker(
-        'valor-preso-ao-rotulo',
-        lineOf(source, node),
-        'O valor pode estar no elemento ao lado do rótulo. Localize a linha ou o grupo, ou procure o texto inteiro: getByText(`Total: ${valor}`).',
-      ),
-    ]
+    // A page object does not say what is expected of the label: remind without blocking.
+    if (page && ts.isPropertyAssignment(node) && isLabelAlone(node.initializer))
+      return [alert('valor-preso-ao-rotulo', lineOf(source, node), LABEL)]
+    const found = assertionOf(node)
+    if (!found || !['toHaveText', 'toContainText'].includes(found.matcher)) return []
+    const target = targetOf(found.call.expression)
+    if (!target || !isLabelAlone(target)) return []
+    return [blocker('valor-preso-ao-rotulo', lineOf(source, node), LABEL)]
   })
 }
 
@@ -162,6 +179,8 @@ function inventedExpectations(source: ts.SourceFile, invariant: Set<string>) {
     .flatMap((node) => {
       const found = assertionOf(node)
       if (!found || !VALUE_MATCHERS.has(found.matcher)) return []
+      // Saying what must not appear, or that a call worked, invents no expected value.
+      if (/\.not\.|\.status\(\)/.test(found.call.expression.getText())) return []
       const invented = found.args.some((arg) => {
         const text = literalText(arg)
         return text !== undefined && occurrences(text) === 1

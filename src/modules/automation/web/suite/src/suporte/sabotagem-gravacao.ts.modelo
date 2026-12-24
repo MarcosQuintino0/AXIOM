@@ -1,5 +1,6 @@
 import type { BrowserContext, Response } from '@playwright/test'
 
+import { hostsAutorizados } from './ambiente.ts'
 import { type Enviado, ehEscrita, lerEnviado, lerJson, nomeSecreto, normalizarCaminho } from './rede.ts'
 
 // Mecanismo da prova. Não altere: a conferência recusa a suíte se este arquivo mudar.
@@ -119,6 +120,6 @@ export async function gravar(contexto: BrowserContext) {
   return async () => {
     const tela = await textoVisivel(contexto)
     const chamadas = await Promise.all(pendentes)
-    return { chamadas, digitados, tela }
+    return { chamadas, digitados, tela, autorizados: hostsAutorizados() }
   }
 }

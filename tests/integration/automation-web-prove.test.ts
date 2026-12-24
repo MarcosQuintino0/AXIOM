@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, before, test, type TestContext } from 'node:test'
 
-import { proveSuite } from '../../src/modules/automation/web/prove/index.js'
+import { type ProveOptions, proveSuite } from '../../src/modules/automation/web/prove/index.js'
 import {
   CASE,
   makeRunnable,
@@ -52,6 +52,7 @@ async function prove(
   tests: string,
   plan: PlanParts = {},
   spec = specText(tests),
+  options: Partial<ProveOptions> = {},
 ) {
   const { suite } = webSuite(context)
   makeRunnable(suite, app.url)
@@ -64,6 +65,7 @@ async function prove(
     limit: 8,
     phases: new Set(['check', 'rodadas', 'sabotagem']),
     only: undefined,
+    ...options,
   })
   context.diagnostic(`${result.veredito} em ${Date.now() - started} ms`)
   assert.ok(!existsSync(join(suite, '.prova-tmp')), 'temporary files remain')
@@ -122,7 +124,7 @@ test('a declared defect that stays red is delivered with the defect', async (con
     defects: [{ id: 'D1', casos: ['IT-01'], esperado: 'maiúsculas', observado: 'como digitado' }],
   })
   assert.equal(result.veredito, 'pronto-com-defeitos', JSON.stringify(result))
-  assert.deepEqual(result.defeitos, ['D1: IT-01'])
+  assert.match(result.defeitos?.join() ?? '', /^D1 IT-01: Error: expect/)
 })
 
 test('a result that changes between rounds is unstable', async (context) => {
@@ -135,4 +137,19 @@ test('a result that changes between rounds is unstable', async (context) => {
   const { result } = await prove(context, flaky)
   assert.equal(result.veredito, 'reprovado')
   assert.deepEqual(reasons(result), ['instavel'])
+})
+
+test('a cleanup that fails once is tried again, and a partial run never says ready', async (context) => {
+  const once = `    let vezes = 0
+    limpeza.registrar('recusa a primeira', () =>
+      vezes++ ? Promise.resolve() : Promise.reject(new Error('412')),
+    )`
+  const spec = testOf('Salvar mostra o item informado [IT-01]', once, opening, row)
+  const { result, suite } = await prove(context, spec, {}, undefined, {
+    rounds: 1,
+    phases: new Set(['rodadas']),
+  })
+  assert.equal(result.veredito, 'parcial', JSON.stringify(result))
+  assert.equal(result.entrega, false)
+  assert.ok(!existsSync(join(suite, 'evidencias/prova.json')))
 })

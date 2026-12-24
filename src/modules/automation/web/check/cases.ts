@@ -33,7 +33,10 @@ function ruleIssues(plan: Plan) {
   const skipped = new Set(plan.semTeste.map(({ regra }) => regra))
   const asked = (id: string) =>
     plan.perguntas.some(
-      (item) => item.regra === id || (item.duvida + ' ' + item.impacto).includes(id),
+      // Whole ID only: a question about R10 does not answer for R1.
+      (item) =>
+        item.regra === id ||
+        `${item.duvida} ${item.impacto}`.split(/[^\p{L}\p{N}_-]+/u).includes(id),
     )
   const known = new Set(plan.regras.map(({ id }) => id))
   return [

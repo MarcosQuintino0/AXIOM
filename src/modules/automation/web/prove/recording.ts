@@ -23,6 +23,8 @@ export interface Call {
 export interface Recording {
   chamadas: Call[]
   digitados: { valor: string; opcoes: string[] }[]
+  /** Hosts that the suite is allowed to test, besides local ones. */
+  autorizados: string[]
   tela: string
 }
 
@@ -31,6 +33,7 @@ function isRecording(value: unknown): value is Recording {
     isRecord(value) &&
     typeof value.tela === 'string' &&
     Array.isArray(value.digitados) &&
+    Array.isArray(value.autorizados) &&
     Array.isArray(value.chamadas) &&
     value.chamadas.every(
       (call) => isRecord(call) && isRecord(call.enviado) && isRecord(call.enviado.campos),

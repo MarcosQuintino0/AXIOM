@@ -39,16 +39,11 @@ export interface Sabotage {
 /** The same sabotage of the same call, whichever test received it. */
 export const sabotageKey = ({ name, endpoint }: Sabotage) => `${name} ${endpoint}`
 
-const site = (host: string) => host.split('.').slice(-2).join('.')
-
-/** Calls to the application itself, without authentication and third parties. */
+/** Calls to local addresses and hosts the suite authorizes, without authentication. */
 function ownCalls(recording: Recording) {
-  const pages = recording.chamadas
-    .filter((call) => /html/.test(call.tipo))
-    .map((call) => site(new URL(call.origem).hostname))
   return recording.chamadas.filter((call) => {
     const { hostname } = new URL(call.origem)
-    if (!LOCAL.test(hostname) && !pages.includes(site(hostname))) return false
+    if (!LOCAL.test(hostname) && !recording.autorizados.includes(hostname)) return false
     const credentials =
       call.enviado.secretos.length > 0 && Object.keys(call.enviado.campos).length <= 3
     return !(call.escrita && (AUTH.test(call.caminho) || credentials))
@@ -91,10 +86,14 @@ function writeSabotage(
   }
 }
 
+/** Changing a hidden identifier would write into a record that is not of this test. */
+const IDENTIFIER = /(?:^|[.\]_-])(?:id|uuid|guid|key)s?$|(?:Id|Uuid|Guid|Key)s?$/
+
 function fieldSabotages(calls: Group, recording: Recording) {
   const [first] = calls
   return Object.entries(first.enviado.campos).flatMap(([campo, value]) => {
     const filled = typedBy(recording, value)
+    if (!filled && IDENTIFIER.test(campo)) return []
     if (!filled && (value === '' || (Array.isArray(value) && !value.length))) return []
     const opcoes = choices(recording, value)
     const detail = { priority: filled ? 2 : 4, essential: filled, campo, opcoes }

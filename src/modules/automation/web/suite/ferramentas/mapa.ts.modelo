@@ -5,7 +5,7 @@ import { parseArgs } from 'node:util'
 import { chromium, type Page, type Response } from '@playwright/test'
 
 import { entrar } from '../src/suporte/acesso.ts'
-import { enderecoBase } from '../src/suporte/ambiente.ts'
+import { enderecoBase, enderecoPermitido } from '../src/suporte/ambiente.ts'
 import { normalizarCaminho } from '../src/suporte/rede.ts'
 import { retratar } from './retrato.ts'
 
@@ -38,7 +38,8 @@ async function principal(): Promise<void> {
         chamadas.add(`${pedido.method()} ${normalizarCaminho(pedido.url())} ${resposta.status()}`)
     })
     if (values.perfil) await entrar(page, values.perfil)
-    await page.goto(/^(https?:|\/)/.test(rota) ? rota : `/${rota}`)
+    const caminho = /^(https?:|\/)/.test(rota) ? rota : `/${rota}`
+    await page.goto(enderecoPermitido(new URL(caminho, enderecoBase()).href))
     await page.locator('h1, h2, form, table, [role=main]').first().waitFor().catch(() => undefined)
     // Só para retratar os dados já carregados. Em teste, espere um sinal da tela.
     await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => undefined)

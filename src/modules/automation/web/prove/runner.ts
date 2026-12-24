@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { type ChildProcess, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
@@ -26,10 +26,20 @@ export interface Round {
   problems: string[]
 }
 
+/** Stop the runner and everything it started: a browser or npm left behind would hold the output. */
+function stopTree(child: ChildProcess) {
+  if (!child.pid) return
+  if (process.platform === 'win32')
+    spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore' })
+  else process.kill(-child.pid, 'SIGKILL')
+}
+
 function execute(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv) {
   return new Promise<{ code: number; output: string }>((done) => {
     const shell = args.length === 0
-    const child = spawn(command, args, { cwd, env, shell, timeout: PROCESS_LIMIT_MS })
+    const detached = process.platform !== 'win32'
+    const child = spawn(command, args, { cwd, env, shell, detached })
+    const limit = setTimeout(() => stopTree(child), PROCESS_LIMIT_MS)
     let output = ''
     const collect = (chunk: Buffer) => {
       output = (output + chunk.toString()).slice(-20_000)
@@ -37,7 +47,10 @@ function execute(command: string, args: string[], cwd: string, env: NodeJS.Proce
     child.stdout.on('data', collect)
     child.stderr.on('data', collect)
     child.on('error', (error) => done({ code: 1, output: error.message }))
-    child.on('close', (code) => done({ code: code ?? 1, output }))
+    child.on('close', (code) => {
+      clearTimeout(limit)
+      done({ code: code ?? 1, output })
+    })
   })
 }
 
