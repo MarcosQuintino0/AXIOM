@@ -1,5 +1,7 @@
+import { hiddenBlockOf, refutationsOf } from '../../context/knowledge/authority.js'
 import type { KnowledgeRecord, KnowledgeView } from '../../context/knowledge/index.js'
 import { expansions, glossaryEntry, matcher, normalize } from './language.js'
+import { type TerminologyMatch, terminologyMatcher } from './terminology.js'
 
 export type Mode = 'lexical' | 'hybrid'
 interface Proof {
@@ -11,15 +13,17 @@ export interface Ranked {
   score: number
   matched: string[]
   proof?: Proof
+  /** Both declarations of a two-hop synonym, from the query to the text. The proof cites the last. */
+  terms?: KnowledgeRecord[]
 }
 
 function directMatches(
   items: KnowledgeRecord[],
   text: string,
   hybrid: boolean,
-  conflicts: Map<string, string[]>,
+  blocked: Set<string>,
 ) {
-  const aliases = hybrid ? expansions(items, normalize(text), new Set(conflicts.keys())) : []
+  const aliases = hybrid ? expansions(items, normalize(text), blocked) : []
   const match = matcher(text, aliases)
   const direct = new Map<string, Ranked>()
   for (const item of items) {
@@ -37,6 +41,7 @@ function related(
   records: KnowledgeRecord[],
   direct: Map<string, Ranked>,
   conflicts: Map<string, string[]>,
+  lineage: boolean,
 ) {
   const linked = new Map<string, Ranked>()
   const byId = new Map(records.map((record) => [record.id, record]))
@@ -48,7 +53,7 @@ function related(
     if ((linked.get(target)?.score ?? 0) >= score) return
     linked.set(target, { item, score, matched: [], proof: { relation, record: source.item } })
   }
-  for (const item of records) {
+  for (const item of lineage ? records : []) {
     for (const parent of item.derivedFrom ?? []) {
       connect(item.id, parent, 'derivedFrom')
       connect(parent, item.id, 'referencedBy')
@@ -132,21 +137,100 @@ function disagreements(groups: ConflictGroup[], records: KnowledgeRecord[]) {
   return result
 }
 
-/** Rank only the authorized snapshot. Direct evidence can expand to neighbors, never to their neighbors. */
-export function rank(view: KnowledgeView, text: string, mode: Mode) {
+type FindTerminology = (item: KnowledgeRecord) => TerminologyMatch | undefined
+
+/** Use the same eligibility check for literal and inflected glossary lookups. */
+function vocabulary(
+  view: KnowledgeView,
+  records: KnowledgeRecord[],
+  text: string,
+  conflicts: Map<string, string[]>,
+  enabled: boolean,
+) {
+  const blocked = new Set(conflicts.keys())
+  const entries = records.filter(glossaryEntry)
+  if (entries.length) {
+    const refuted = refutationsOf(view)
+    const uncertain = hiddenBlockOf(view)
+    for (const item of entries)
+      if (refuted(item).direct.length || uncertain(item)) blocked.add(item.id)
+  }
+  if (!enabled) return { blocked }
+  const { find, allowed } = terminologyMatcher(records, text, (item) => blocked.has(item.id))
+  for (const item of entries) if (!allowed.has(item.id)) blocked.add(item.id)
+  return { blocked, find }
+}
+
+function terminologyRow(item: KnowledgeRecord, match: TerminologyMatch): Ranked {
+  const { score, matched, evidence = [] } = match
+  const row: Ranked = { item, score, matched }
+  const record = evidence.at(-1)
+  if (record) row.proof = { relation: 'equivalent', record }
+  if (evidence.length > 1) row.terms = evidence
+  return row
+}
+
+/**
+ * Add rows only where terminology is stronger than the existing evidence. Added rows expose their
+ * conflicting claims but do not expand lineage, which would extend a synonym into a longer chain.
+ */
+function addTerminology(
+  rows: Map<string, Ranked>,
+  records: KnowledgeRecord[],
+  find: FindTerminology,
+  conflicts: Map<string, string[]>,
+) {
+  const added = new Map<string, Ranked>()
+  for (const item of records) {
+    if (glossaryEntry(item)) continue
+    const match = find(item)
+    if (match && match.score > (rows.get(item.id)?.score ?? 0))
+      added.set(item.id, terminologyRow(item, match))
+  }
+  for (const [id, row] of related(records, added, conflicts, false))
+    if (!rows.has(id)) rows.set(id, row)
+  for (const [id, row] of added) rows.set(id, row)
+}
+
+/** Conflicting definitions touched by the query must be reported even though they are never hits. */
+function disputedTerms(
+  records: KnowledgeRecord[],
+  text: string,
+  conflicts: Map<string, string[]>,
+  find: FindTerminology | undefined,
+) {
+  const match = matcher(text, [])
+  return records
+    .filter((item) => glossaryEntry(item) && conflicts.has(item.id))
+    .filter((item) => match(item).score > 0 || find?.(item) !== undefined)
+    .map((item) => item.id)
+}
+
+/**
+ * Rank only the authorized snapshot. Direct evidence can expand to neighbors, never to their neighbors.
+ * In hybrid mode, `terminology` also accepts plurals and unambiguous glossary paths of two hops.
+ */
+export function rank(view: KnowledgeView, text: string, mode: Mode, terminology = false) {
   const records = view.items.filter((item) => valid(item, view)).sort(byId)
   const groups = activeConflicts(view, records)
   const conflicts = new Map<string, string[]>()
   for (const group of groups) for (const id of group.ids) conflicts.set(id, group.ids)
-  const direct = directMatches(records, text, mode === 'hybrid', conflicts)
-  const linked = mode === 'hybrid' ? related(records, direct, conflicts) : new Map<string, Ranked>()
-  const candidates = [...direct.values(), ...linked.values()]
+  const { blocked, find } = vocabulary(
+    view,
+    records,
+    text,
+    conflicts,
+    terminology && mode === 'hybrid',
+  )
+  const direct = directMatches(records, text, mode === 'hybrid', blocked)
+  const linked =
+    mode === 'hybrid' ? related(records, direct, conflicts, true) : new Map<string, Ranked>()
+  const rows = new Map([...direct, ...linked])
+  if (find) addTerminology(rows, records, find, conflicts)
+  const candidates = [...rows.values()]
   candidates.sort((left, right) => right.score - left.score || byId(left.item, right.item))
   const relevant = new Set(candidates.map((row) => row.item.id))
-  const match = matcher(text, [])
-  for (const item of records)
-    if (glossaryEntry(item) && conflicts.has(item.id) && match(item).score > 0)
-      relevant.add(item.id)
+  for (const id of disputedTerms(records, text, conflicts, find)) relevant.add(id)
   const warnings = groups.filter((group) => group.ids.some((id) => relevant.has(id)))
   return {
     candidates,

@@ -32,14 +32,31 @@ export function glossaryEntry(item: KnowledgeRecord) {
   return (item.kind === 'document' || item.kind === 'rule') && item.claim?.key.startsWith('term:')
 }
 
+/** Read both sides of a glossary entry in the normalized form used for matching. */
+export function declaration(item: KnowledgeRecord) {
+  if (!item.claim || !glossaryEntry(item)) return undefined
+  const first = normalize(item.claim.key.slice('term:'.length))
+  const second = normalize(item.claim.value)
+  return first && second && first !== second ? { first, second } : undefined
+}
+
+/** Words that carry meaning in an already normalized phrase. */
+export function contentWords(phrase: string) {
+  return phrase.split(' ').filter((word) => word && !ignored.has(word))
+}
+
+/** Normalized content of a record that a query can match. */
+export function searchable(record: KnowledgeRecord) {
+  return normalize([record.text, record.claim?.key, record.claim?.value].join(' '))
+}
+
 /** Resolve one hop only. A declaration is usable only as long as its own evidence is valid. */
 export function expansions(records: KnowledgeRecord[], phrase: string, conflicted: Set<string>) {
   const result: Expansion[] = []
   for (const evidence of records) {
-    if (!evidence.claim || !glossaryEntry(evidence) || conflicted.has(evidence.id)) continue
-    const first = normalize(evidence.claim.key.slice('term:'.length))
-    const second = normalize(evidence.claim.value)
-    if (!first || !second || first === second) continue
+    const entry = declaration(evidence)
+    if (!entry || conflicted.has(evidence.id)) continue
+    const { first, second } = entry
     if (contains(phrase, first)) result.push({ phrase: second, evidence })
     else if (contains(phrase, second)) result.push({ phrase: first, evidence })
   }
@@ -49,9 +66,9 @@ export function expansions(records: KnowledgeRecord[], phrase: string, conflicte
 /** Give a complete phrase priority over partial overlap and keep the baseline identical in both modes. */
 export function matcher(text: string, aliases: Expansion[]) {
   const phrase = normalize(text)
-  const terms = new Set(phrase.split(' ').filter((word) => word && !ignored.has(word)))
+  const terms = new Set(contentWords(phrase))
   return (record: KnowledgeRecord) => {
-    const body = normalize([record.text, record.claim?.key, record.claim?.value].join(' '))
+    const body = searchable(record)
     const words = new Set(body.split(' '))
     const matched = Array.from(terms).filter((term) => words.has(term))
     const exact = terms.size > 0 && contains(body, phrase)

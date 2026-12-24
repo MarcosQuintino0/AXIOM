@@ -1,7 +1,7 @@
 import { refutationsOf } from '../../context/knowledge/authority.js'
 import type { KnowledgeView } from '../../context/knowledge/index.js'
 import { requireThat as check } from '../../core/shared/assertions.js'
-import type { RefutationAlert } from './diagnostics.js'
+import type { RefutationAlert, SupportOmissions } from './diagnostics.js'
 import { type KnowledgeQuery, searchKnowledge } from './index.js'
 import type { KnowledgeTask } from './priority.js'
 type Search = ReturnType<typeof searchKnowledge>
@@ -11,7 +11,7 @@ const alertSample = 5
 
 function role(hit: Search['hits'][number]) {
   if (hit.kind === 'decision') return 'review'
-  if (hit.via && hit.via.relation !== 'equivalent') return 'related'
+  if (hit.support || (hit.via && hit.via.relation !== 'equivalent')) return 'related'
   if (hit.kind === 'rule' || hit.kind === 'document') return 'reference'
   return 'observation'
 }
@@ -36,13 +36,19 @@ function refutationAlerts(view: KnowledgeView, hits: Search['hits']) {
     })
 }
 
+function omittedSupport({ budget, limit, ambiguous = 0, withheld = 0 }: SupportOmissions) {
+  return budget + limit + ambiguous + withheld
+}
+
+function omittedContext({ budget, limit, continuation = 0, support }: Search['omitted']) {
+  return budget + limit + continuation + (support ? omittedSupport(support) : 0) > 0
+}
+
 function missingContext(result: Search) {
   return (
     result.hits.some((hit) => hit.authorityIncomplete || hit.continuation?.authorityIncomplete) ||
-    result.gaps.length ||
-    result.omitted.budget ||
-    result.omitted.limit ||
-    result.omitted.continuation
+    result.gaps.length > 0 ||
+    omittedContext(result.omitted)
   )
 }
 
