@@ -222,6 +222,26 @@ async function checkDatabaseTime(context: IntegrityContext, comparison: Comparac
   )
 }
 
+/** Counts shown to the developer, so they must be the ones written by the diagnosis. */
+async function checkFirstCalls(context: IntegrityContext, comparison: Comparacao): Promise<void> {
+  const first = comparison.consultas_na_primeira_chamada
+  if (!first) return
+  for (const side of ['original', 'alterada'] as const) {
+    const file = `diagnosticos/${comparison.id}-${comparison[side]}.json`
+    const saved = (await readRecord(context, file))?.requisicoes
+    const counts = (Array.isArray(saved) ? saved.filter(isRecord) : []).flatMap((item) =>
+      typeof item.consultas_na_primeira_chamada === 'number'
+        ? [item.consultas_na_primeira_chamada]
+        : [],
+    )
+    if (Math.max(...counts) !== first[side])
+      context.problems.add(
+        `comparacoes/${comparison.id}.json`,
+        `"consultas_na_primeira_chamada" não é o que ${file} registra`,
+      )
+  }
+}
+
 async function exitCode(context: IntegrityContext, id: string): Promise<unknown> {
   return (await readRecord(context, `rodadas/${id}/execucao.json`))?.codigo
 }
@@ -274,6 +294,7 @@ export async function checkIntegrity(
   await checkPairs(context, comparison)
   await checkStability(context, comparison)
   await checkDatabaseTime(context, comparison)
+  await checkFirstCalls(context, comparison)
   try {
     checkResults(context, comparison, await targetReached(context, comparison))
   } catch (error) {

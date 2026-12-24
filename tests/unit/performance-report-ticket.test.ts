@@ -6,14 +6,13 @@ import { test, type TestContext } from 'node:test'
 
 import type { Browser, LaunchOptions } from 'playwright'
 
-import type { AchadosFile, Comparacao, Tela } from '../../src/contracts/performance.js'
+import type { AchadosFile, Tela } from '../../src/contracts/performance.js'
+import { launchBrowser } from '../../src/modules/performance/report/browser.js'
 import { loadModel } from '../../src/modules/performance/report/model.js'
-import { launchBrowser } from '../../src/modules/performance/report/pdf.js'
+import { renderPanel } from '../../src/modules/performance/report/panel.js'
 import { buildResult } from '../../src/modules/performance/report/result.js'
 import { renderSummary } from '../../src/modules/performance/report/summary.js'
 import { buildTicket, ticketPictures } from '../../src/modules/performance/report/ticket.js'
-import { slug } from '../../src/modules/performance/report/ticket-blocks.js'
-import { renderHtml } from '../../src/modules/performance/report/ticket-html.js'
 import { renderMarkdown } from '../../src/modules/performance/report/ticket-markdown.js'
 import {
   fictitiousFindings,
@@ -39,12 +38,11 @@ async function ticket(load: ReturnType<typeof mission>['load']) {
   const model = await load()
   const finding = model.achados[0]
   assert.ok(finding?.comparacao)
-  const blocks = buildTicket(model, finding, finding.comparacao)
+  const blocks = buildTicket(finding, finding.comparacao)
   return {
     model,
     finding,
     blocks,
-    html: renderHtml('PERF-001', blocks),
     markdown: renderMarkdown(blocks),
   }
 }
@@ -58,48 +56,66 @@ function editScreen(folder: string, id: string, change: (screen: Tela) => void):
 
 test('tells the whole story in the agreed order, without codes or a chart', async (t) => {
   const { load } = mission(t)
-  const { html, markdown } = await ticket(load)
+  const { markdown } = await ticket(load)
   const headings = [...markdown.matchAll(/^## (.+)$/gm)].map((match) => match[1])
-  assert.deepEqual(headings, [
-    'Resumo',
-    'Resultado',
-    'Sugestão de solução',
-    'Riscos levantados (pendente da avaliação do dev)',
-    'Como conferir',
-    'Provas',
-    'Sobre o teste',
-  ])
-  for (const text of [html, markdown]) {
-    assert.doesNotMatch(text, /\[E\d+\]|<svg|ganho mínimo aceito|Execução registrada/)
-    assert.match(
-      text,
-      /Neste teste, feito em uma cópia do sistema, ela respondeu em até 500 ms em 99 de cada 100 chamadas \(p99\)/,
-    )
-    assert.match(text, /o navegador esperou 610 ms por esta API \(mediana de 3 visitas\)/)
-    assert.match(text, /o tempo desta API foi de 610 ms para 251 ms/)
-    assert.match(text, /Falta confirmar no RLS depois que a mudança for publicada lá\./)
-    assert.match(text, /60% mais rápida/)
-    assert.ok(text.includes(fictitiousUse))
-    assert.match(text, /Por que fica mais rápido/)
-    assert.match(text, /Procuramos e não encontramos impacto/)
-    assert.match(text, /ver Prova 2: respostas iguais/)
-  }
+  assert.deepEqual(headings, ['Resumo', 'Resultado', 'Sugestão de solução', 'Riscos'])
+  assert.match(
+    markdown,
+    /Testamos a API `GET \/orders` em uma cópia do sistema\. Hoje ela responde em até 500 ms em 99 de cada 100 chamadas \(p99\)/,
+  )
+  assert.match(markdown, /o navegador esperou 610 ms por esta API \(mediana de 3 visitas\)/)
+  assert.match(markdown, /o tempo desta API foi de 610 ms para 251 ms/)
+  assert.match(markdown, /Falta confirmar no RLS depois que a mudança for publicada lá\./)
+  assert.match(markdown, /60% mais rápida/)
+  assert.ok(markdown.includes(fictitiousUse))
+  assert.match(markdown, /Repetimos o antes e depois 5 vezes, e em todas a versão nova/)
+  assert.match(markdown, /\*\*Hoje:\*\* .*\(`src\/PedidoService\.java:6`\)/)
+  assert.match(markdown, /```diff\n[^]*@BatchSize[^]*```\n\n\*\*Cuidados ao aplicar:\*\*/)
+  assert.match(markdown, /\*\*Para desfazer:\*\* Remover a anotação/)
+  assert.match(markdown, /Resposta da API: não mudou\.\*\* 200 de 200 respostas iguais/)
 })
 
-test('every internal link of both files reaches a heading', async (t) => {
+test('leaves out of the ticket what only QA or the machine needs', async (t) => {
   const { load } = mission(t)
-  const { html, markdown } = await ticket(load)
-  const anchors = new Set(
-    [...markdown.matchAll(/^#{1,3} (.+)$/gm)].map((match) =>
-      slug((match[1] ?? '').replaceAll('\\', '')),
-    ),
+  const { markdown, model } = await ticket(load)
+  assert.doesNotMatch(
+    markdown,
+    /\[E\d+\]|<svg|Prova \d|Como conferir|Sobre o teste|Critérios de aceite|Processador|fictícia, 8 núcleos|k6/,
   )
-  const links = [...markdown.matchAll(/\]\(#([^)]+)\)/g)].map((match) => match[1] ?? '')
-  assert.ok(links.length > 5)
-  for (const link of links) {
-    assert.ok(anchors.has(link), link)
-    assert.ok(html.includes(`id="${link}"`), link)
-  }
+  // The limits of the test are still told, in the dashboard.
+  assert.doesNotMatch(markdown, /Volume real de produção/)
+  assert.doesNotMatch(markdown, /Uma única consulta com junção/)
+  assert.match(renderPanel(model), /Outra opção que avaliamos[^]*Uma única consulta com junção/)
+  assert.match(renderPanel(model), /Para o QA acompanhar[^]*Volume real de produção/)
+})
+
+test('says when no question is left and quotes the project tests in words', async (t) => {
+  const { loaded, load } = mission(t, (file) => {
+    const first = file.achados[0]!
+    first.riscos = [
+      {
+        alvo: 'Regras do pedido',
+        conclusao: 'não mudaram',
+        descricao: 'O mapeamento usado na gravação é o mesmo',
+        situacao: 'nenhum-impacto-encontrado',
+        evidencias: ['testes', 'n-mais-um'],
+      },
+    ]
+    first.evidencias.push({
+      id: 'testes',
+      tipo: 'arquivo',
+      mostra: 'Testes do projeto',
+      arquivo: 'diagnosticos/testes.log',
+    })
+  })
+  const run = '[INFO] Tests run: 32, Failures: 1, Errors: 1, Skipped: 3\n'
+  writeFileSync(path.join(loaded.dir, 'diagnosticos/testes.log'), run)
+  const { markdown } = await ticket(load)
+  assert.match(markdown, /### Dev precisa avaliar\n\nNenhum ponto em aberto nesta análise/)
+  assert.match(
+    markdown,
+    /\*\*Regras do pedido: não mudaram\.\*\* O mapeamento usado na gravação é o mesmo\. \(`src\/PedidoService\.java:6`; 32 testes do projeto, 2 falhas, 3 não executados\)/,
+  )
 })
 
 test('confirms in the shared environment when both moments were recorded', async (t) => {
@@ -122,7 +138,7 @@ test('confirms in the shared environment when both moments were recorded', async
   assert.doesNotMatch(markdown, /Falta confirmar/)
   assert.match(renderSummary(model), /\[PERF-001\]\(chamados\/PERF-001\.md\)/)
   const entry = buildResult(model).achados[0]
-  assert.equal(entry?.chamadoMarkdown, 'chamados/PERF-001.md')
+  assert.equal(entry?.chamado, 'chamados/PERF-001.md')
   assert.equal(entry?.telas.length, 4)
   assert.ok(model.achados[0]?.telas.antes?.rede.dados.startsWith('data:image/png;base64,'))
 })
@@ -146,9 +162,8 @@ test('keeps external text inert and masks secrets in the Markdown', async (t) =>
     if (first) first.titulo = '<img src=x> | [clique](http://x.test) token=supersecreto123'
     if (risk) risk.alvo = 'a | b **c**'
   })
-  const { markdown, html } = await ticket(load)
+  const { markdown } = await ticket(load)
   assert.doesNotMatch(markdown, /supersecreto123|<img|(?<!\\)\[clique/)
-  assert.doesNotMatch(html, /<img src=x|supersecreto123/)
   assert.ok(markdown.includes('a \\| b \\*\\*c\\*\\*'))
 })
 
@@ -249,27 +264,4 @@ test('refuses a before and after that are not the same screen, in order', async 
     assert.match(error.message, /"pedidos-rls" e "pedidos-rls-depois" estão fora de ordem/)
     return true
   })
-})
-
-test('a request repeated in the query totals is told apart by its user, or numbered', async (t) => {
-  const { loaded, load } = mission(t)
-  const file = path.join(loaded.dir, 'comparacoes/listar-pedidos.json')
-  const comparison = JSON.parse(readFileSync(file, 'utf8')) as Comparacao
-  Object.assign(comparison.ambiente, {
-    consultas_por_requisicao_original: 'GET /orders: 101; GET /orders: 11; GET /orders/1: 3',
-    consultas_por_requisicao_alterada: 'GET /orders: 3; GET /orders: 3; GET /orders/1: 3',
-  })
-  const users = ['GET /orders (ana)', 'GET /orders (bia)', 'GET /orders/1 (ana)']
-  comparison.equivalencia = { ...comparison.equivalencia!, requisicoes: users }
-  writeFileSync(file, JSON.stringify(comparison))
-  const named = (await ticket(load)).markdown
-  assert.match(named, /\| `GET \/orders \(ana\)` \| 101 \| 3 \|/)
-  assert.match(named, /\| `GET \/orders \(bia\)` \| 11 \| 3 \|/)
-  assert.match(named, /\| `GET \/orders\/1` \| 3 \| 3 \|/)
-  // Without a user for each of them, no name is guessed.
-  comparison.equivalencia.requisicoes = ['GET /orders (ana)']
-  writeFileSync(file, JSON.stringify(comparison))
-  const numbered = (await ticket(load)).markdown
-  assert.match(numbered, /\| `GET \/orders \(chamada 1 de 2\)` \| 101 \| 3 \|/)
-  assert.match(numbered, /\| `GET \/orders \(chamada 2 de 2\)` \| 11 \| 3 \|/)
 })

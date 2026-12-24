@@ -4,12 +4,13 @@ import { join } from 'node:path'
 import type { Comparacao, Equivalencia } from '../../contracts/performance.js'
 import { save } from '../../core/persistence/json.js'
 import type { CompareOptions } from './compare.js'
-import { diagnoseRunning, type RequestDiagnosis } from './diagnose.js'
+import { countCall, diagnoseRunning, type RequestDiagnosis } from './diagnose.js'
 import {
   apiSupport,
   type Collected,
   collectResponses,
   compareResponses,
+  loginUsers,
   rejectBrokenResponses,
   succeeded,
 } from './equivalence.js'
@@ -23,6 +24,7 @@ export interface ProbeResult {
   consultas: Comparacao['consultas']
   counts: QueryCounts | null
   tempo?: Comparacao['tempo_no_banco']
+  primeira?: Comparacao['consultas_na_primeira_chamada']
   notes: Record<string, string>
 }
 
@@ -40,6 +42,35 @@ export function countable(
   return file.requisicoes.filter((item) => matchesApi(item, api) && !refused.has(item))
 }
 
+/** Reads of the measured API counted before any other call, while the caches are still empty. */
+async function firstCalls(
+  loaded: LoadedPerformanceMission,
+  file: ProbeFile,
+  api: string,
+  env: NodeJS.ProcessEnv,
+): Promise<Map<ProbeRequest, number>> {
+  const target = { base: loaded.mission.api.endereco, database: loaded.mission.banco! }
+  const reads = file.requisicoes.filter((item) => item.metodo === 'GET' && matchesApi(item, api))
+  const tokens = await loginUsers(file, target.base, env)
+  const counts = new Map<ProbeRequest, number>()
+  for (const item of reads) counts.set(item, (await countCall(target, item, tokens)).consultas)
+  return counts
+}
+
+/** The diagnosis runs after the responses are read, so its own first call is no longer one. */
+export function withFirstCalls(
+  requests: readonly ProbeRequest[],
+  diagnosis: readonly RequestDiagnosis[],
+  first: ReadonlyMap<ProbeRequest, number>,
+): Diagnoses {
+  const pairs = requests.map((item, index): [ProbeRequest, RequestDiagnosis] => {
+    const count = first.get(item)
+    const found = diagnosis[index]!
+    return [item, count === undefined ? found : { ...found, consultas_na_primeira_chamada: count }]
+  })
+  return new Map(pairs)
+}
+
 async function probeOne(
   loaded: LoadedPerformanceMission,
   options: CompareOptions,
@@ -50,23 +81,23 @@ async function probeOne(
   const log = join(loaded.dir, 'diagnosticos', id + '.servidor.log')
   const base = loaded.mission.api.endereco
   return withServer(loaded, version, log, async (env) => {
+    const first = await firstCalls(loaded, file, options.api, env)
     const responses = await collectResponses(file, base, env)
     rejectBrokenResponses(responses, options.api, version)
     const requests = countable(file, responses, options.api)
     const database = loaded.mission.banco!
-    const diagnosis = requests.length
+    const found = requests.length
       ? await diagnoseRunning({ file, requests, base, database, env })
       : []
+    const diagnosis = withFirstCalls(requests, found, first)
     mkdirSync(join(loaded.dir, 'diagnosticos'), { recursive: true })
     save(join(loaded.dir, 'diagnosticos', id + '.json'), {
       id,
       versao: version,
       saude: healthUrl(loaded.mission.api),
-      requisicoes: diagnosis,
+      requisicoes: [...diagnosis.values()],
     })
-    const byRequest: Diagnoses = new Map()
-    for (const [index, item] of requests.entries()) byRequest.set(item, diagnosis[index]!)
-    return { responses, diagnosis: byRequest }
+    return { responses, diagnosis }
   })
 }
 
@@ -83,8 +114,18 @@ function slowestInDatabase(
   return times.reduce((best, item) => (item.original_ms > best.original_ms ? item : best))
 }
 
+/** Largest first call of each version, when both have reads. */
+function heaviestFirst(before: Diagnoses, after: Diagnoses): Pick<ProbeResult, 'primeira'> {
+  const [original, alterada] = [before, after].map((diagnoses) =>
+    Math.max(...[...diagnoses.values()].map((item) => item.consultas_na_primeira_chamada ?? -1)),
+  )
+  if (original === undefined || alterada === undefined || Math.min(original, alterada) < 0)
+    return {}
+  return { primeira: { original, alterada } }
+}
+
 /** Queries of the heaviest request of the original, plus the totals of every request. */
-export function queries(before: Diagnoses, after: Diagnoses) {
+export function queries(before: Diagnoses, after: Diagnoses): Omit<ProbeResult, 'equivalencia'> {
   // Only requests that succeeded in both versions have counts to compare.
   const both = [...before.keys()].filter((item) => after.has(item))
   const original = both.map((item) => before.get(item)!)
@@ -109,6 +150,7 @@ export function queries(before: Diagnoses, after: Diagnoses) {
       alterada: changed.map((item) => item.consultas_por_requisicao),
     },
     tempo: slowestInDatabase(original, changed),
+    ...heaviestFirst(before, after),
     notes: {
       consultas_medidas_em: original[heaviest]!.requisicao,
       consultas_por_requisicao_original: list(original),

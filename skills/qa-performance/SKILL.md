@@ -39,17 +39,25 @@ Todos os comandos usam `--missao missao.json`. Os números saem da CLI: não cal
 3. **Escolher de 6 a 10 APIs** por uso, negócio, crescimento com os dados, suspeita no código e novidade (um tipo de problema ainda não coberto). Inclua uma API que pareça saudável como controle. Veja os [cenários](../../docs/performance/cenarios.md). Apresente a lista e aguarde o acordo, salvo se o pedido já definiu as APIs.
 4. **Massa e restauração.** Crie dados sintéticos, desiguais entre clientes e em volume suficiente para o problema aparecer. Defina `restaurar` e confira que volta ao mesmo estado.
 5. **Scripts k6** na pasta indicada, no [padrão](../../docs/performance/padrao-k6.md) em português. Toda resposta tem o conteúdo conferido; carga em requisições por segundo; cenários `aquecimento` e `medicao`; `handleSummary` gravando o resumo que a CLI lê.
-6. **`qa performance medir --teste ARQUIVO --versao original`.** `ARQUIVO` é relativo à `pasta_k6`. Rodada com erro, conferência falhando ou requisição descartada não serve: corrija o teste ou a carga. Poucas respostas válidas pedem mais duração. Os limites da missão valem para todas as rodadas.
-7. **`qa performance diagnosticar --versao original --requisicoes requisicoes.json --id NOME`.** Confirme a causa com contagem de consultas e plano SQL (formato em [requisições](references/requisicoes.md)). Sem evidência que ligue a lentidão à causa, não mude nada: registre como hipótese.
+6. **`qa performance medir --teste ARQUIVO --versao original`.** `ARQUIVO` é relativo à `pasta_k6`. Rodada com erro, conferência falhando ou requisição descartada não serve: corrija o teste ou a carga. O p99 pede pelo menos 1.000 respostas válidas por rodada: com menos, aumente a duração ou a taxa. Os limites da missão valem para todas as rodadas.
+7. **`qa performance diagnosticar --versao original --requisicoes requisicoes.json --id NOME`.** Confirme a causa com contagem de consultas e plano SQL (formato em [requisições](references/requisicoes.md)). Um cache no sistema esconde as consultas de uma chamada repetida: a CLI conta a primeira chamada à parte e avisa quando ela faz muito mais. Sem evidência que ligue a lentidão à causa, não mude nada: registre como hipótese.
 8. **Experimentar.** Antes, leia o código inteiro do caminho, quem chama cada método alterado e o esquema do banco. Uma hipótese e uma mudança por vez, somente na cópia. Declare a cópia como outra versão na missão. Compile e rode os testes do projeto na cópia; teste que falha descarta a mudança ou vira risco confirmado. A CLI gera o diff entre as duas pastas.
-9. **`qa performance comparar --teste ARQUIVO --api "GET /x" --original original --alterada NOME --pares 5 --equivalencia requisicoes.json --id NOME_DA_COMPARACAO`.** Use o `--id` no achado. São 14 rodadas, cerca de 25 minutos com 60 segundos de medição: rode em segundo plano, sem outro trabalho pesado na máquina, e uma comparação por vez. Não encerre a sua resposta com uma medição rodando: espere o aviso de término. Se for interrompida, confira se o backend que ela subiu encerrou e repita o mesmo comando, que aproveita as rodadas salvas. Mudou script, carga ou executável? Use outro `--id`. Meça também a escrita quando a mudança a afetar (índice, cache) e o controle quando ela for compartilhada.
+9. **`qa performance comparar --teste ARQUIVO --api "GET /x" --original original --alterada NOME --pares 5 --equivalencia requisicoes.json --id NOME_DA_COMPARACAO`.** Use o `--id` no achado. São 14 rodadas, cerca de 25 minutos com 60 segundos de medição: rode em segundo plano, sem outro trabalho pesado na máquina, e uma comparação por vez. Não encerre a sua resposta com uma medição rodando: espere o aviso de término. O arquivo em `comparacoes/` é regravado a cada par, então só leia o veredito depois que o comando terminar. Se for interrompida, confira se o backend que ela subiu encerrou e repita o mesmo comando, que aproveita as rodadas salvas. Mudou script, carga ou executável? Use outro `--id`. Meça também a escrita quando a mudança a afetar (índice, cache) e o controle quando ela for compartilhada.
 10. **Prova pela tela**, se houver frontend. Procure no código dele quem chama a API e o que o usuário vê enquanto espera. Depois rode `qa performance tela --roteiro tela.json --ambiente NOME --id ID` ([roteiro](references/tela.md)), com `--versao original` e com `--versao NOME` no ambiente local. No ambiente compartilhado registre só o antes, sem carga. O depois vem quando o dev publicar. Olhe os prints: nenhum dado pessoal ou senha pode aparecer.
 11. **`achados.json`** pelo [formato](references/achados.md). Preencha `nome` em cada achado e em cada API mantida. Com duas ou mais mudanças comprovadas, meça uma cópia com todas juntas, em uma comparação própria, e informe o `--id` em `conjunto`; com uma só, omita. Em cada API mantida, cite a rodada ou a comparação do original que a mediu. As recusas do relatório estão no [formato](references/achados.md).
-12. **`qa performance relatorio --achados achados.json`.** Se recusar, corrija o texto ou a evidência. Abra o painel e os chamados e confira se batem com o que você viu.
+12. **`qa performance relatorio --achados achados.json`.** Se recusar, corrija o texto ou a evidência. Abra o painel e os chamados (`.md`) e confira se batem com o que você viu.
 
 ## Antes de sugerir
 
-Verifique e registre cada ponto nos riscos:
+Você tem o código: **responda cada ponto lendo, antes de escrever o risco.** Siga o método em cinco buscas:
+
+1. **Quem usa.** Procure todos os chamadores do que mudou e abra cada um. Um caminho com consulta própria não é afetado: diga isso, em vez de pedir teste.
+2. **O que fica guardado.** Procure cache (`@Cacheable`, Redis, Caffeine, mapas estáticos, cache do ORM) dos dados alterados. Sem cache, não há dado antigo. Com cache, veja quem o limpa.
+3. **Quanto cabe na memória.** Compare o que era carregado antes com o que é carregado agora e ache o limite no código: tamanho máximo da página, itens por registro, tamanho do lote. Se a quantidade é a mesma, a memória não deve aumentar de forma relevante. Se cresce sem limite, isso é um impacto.
+4. **O que grava.** Veja transações, eventos, tarefas agendadas e escrita na mesma tabela.
+5. **Quem consome.** Procure a API no frontend e nas integrações que você recebeu.
+
+Os pontos a cobrir:
 
 - contrato, campos, ordem, nulos e arredondamento;
 - regra de negócio e isolamento entre clientes e permissões;
@@ -57,25 +65,32 @@ Verifique e registre cada ponto nos riscos:
 - custo na escrita, memória, dados desatualizados e como publicar e desfazer;
 - novos limites que a mudança cria. Ao trocar um laço por uma busca em lote, confira o tamanho máximo da lista enviada ao banco (o PostgreSQL aceita cerca de 65 mil valores por comando) e diga qual foi o maior volume testado.
 
-`nenhum-impacto-encontrado` vale só até o volume testado. Acima dele, use `nao-verificado` ou `possivel-impacto`.
+`nenhum-impacto-encontrado` vale até o volume testado ou até o limite que o código impõe. Sem limite no código, use `possivel-impacto` e pergunte o volume real.
 
-**Índice novo:** antes de concluir, meça a criação ou alteração de registros na mesma tabela com o índice e sem ele, e diga como criá-lo sem travar a tabela (no PostgreSQL, `CREATE INDEX CONCURRENTLY`). Sem essa medida, escreva que o custo não foi verificado, e não que é alto ou baixo.
+**Índice novo:** antes de concluir, meça a criação ou alteração de registros na mesma tabela com o índice e sem ele, e diga como criá-lo sem travar a tabela (no PostgreSQL, `CREATE INDEX CONCURRENTLY`). Sem essa medida, não diga que o custo é alto ou baixo: explique que cada gravação passa a atualizar o índice e pergunte ao dev quanto a tabela recebe de escrita.
 
 **Resposta diferente só entre itens empatados:** se a lista é ordenada por um campo repetido (como `status`), a ordem dos empates já não era garantida, e um índice pode trocá-la. Não descarte o ganho por isso nem tire a chamada da comparação. Crie duas cópias com um desempate fixo (como o `id`), uma sem a mudança e outra com ela, e compare as duas. No chamado, recomende o desempate junto e registre o risco da nova ordem.
 
 Nunca remova nem enfraqueça trava de concorrência, criptografia, autenticação ou verificação de segurança para ganhar velocidade. Se o tempo vem delas, é o custo esperado.
 
-**Não recomende** quando o ganho é pequeno em proporção (um ganho estável de poucos milissegundos em API muito usada conta), a operação é rara, o custo se desloca para a escrita ou a memória, o resultado oscilou ou o comportamento mudou. Registre em `sem_recomendacao`, com o motivo e a evidência. Uma comparação medida que não virou achado aparece sozinha no relatório, em "Outras comparações feitas". "Não mexer" é uma conclusão válida.
+**Não recomende** quando o ganho é pequeno em proporção (um ganho estável de poucos milissegundos em API muito usada conta), a operação é rara, o custo se desloca para a escrita ou a memória, o resultado oscilou ou o comportamento mudou. Registre em `sem_recomendacao`, com o motivo e a evidência. Uma comparação medida que não virou achado aparece sozinha no relatório, em "Outras comparações feitas". Se você corrigiu a mudança e mediu de novo, declare a versão antiga em `substituidas`, com o motivo, para ninguém aplicá-la. "Não mexer" é uma conclusão válida.
 
 ## Riscos e chamado
 
-Nunca escreva "sem risco". Cada risco usa uma situação: `impacto-confirmado`, `possivel-impacto`, `nenhum-impacto-encontrado` (diga o que foi procurado ou testado) ou `nao-verificado` (com motivo). Só a comparação `comprovado` gera chamado: ganho na medida principal de pelo menos 10% ou do dobro do ruído do ambiente, o que for maior, a favor em todos os pares, no tempo típico também quando o ganho é menor que 20%, respostas iguais e relevância prática. O [padrão](../../docs/performance/padrao-chamado.md) descreve o texto. O chamado fica local, com a avaliação do dev pendente.
+Nunca escreva "sem risco". Cada risco é uma **resposta com prova** ou uma **pergunta que só o dev responde**:
+
+- Respondido: `nenhum-impacto-encontrado` ou `impacto-confirmado`, com `conclusao` curta ("não deve aumentar"), o porquê em `descricao` e a evidência.
+- Em aberto: `possivel-impacto` ou `nao-verificado`, com `pergunta` e a evidência do que você leu. Só use quando o código não responde, como um sistema externo ou o volume de produção. `motivo` diz por quê.
+
+"Não medimos" não é risco: conclua pelo código. O que é trabalho do QA (acompanhar homologação, repetir medição, abrir telas) vai para `nao_verificado`, que aparece no painel e não no chamado. Não repita a igualdade das respostas: a CLI já a escreve.
+
+O chamado é um `.md` curto. Escreva uma ou duas frases por campo, sem repetir o que o diff mostra. Só a comparação `comprovado` gera chamado: ganho na medida principal de pelo menos 10% ou do dobro do ruído do ambiente, o que for maior, a favor em todos os pares, no tempo típico também quando o ganho é menor que 20%, respostas iguais e relevância prática. O [padrão](../../docs/performance/padrao-chamado.md) descreve o texto. O chamado fica local, e a decisão é do dev.
 
 ## Encerrar
 
 Não faça commit, push nem publique a cópia, o diff ou o chamado. Encerre apenas os processos e contêineres que você criou. Relate:
 
 - conclusão por API (comprovado, promissor, inconclusivo, descartado, saudável);
-- onde estão o painel, o resumo, os chamados e o código k6;
+- onde estão o painel, o resumo, os chamados em `.md` e o código k6;
 - o que não foi medido ou verificado e os limites da máquina e da massa;
 - pendências de decisão do usuário.

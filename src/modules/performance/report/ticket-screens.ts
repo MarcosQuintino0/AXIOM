@@ -1,7 +1,7 @@
 import { count, ms } from './format.js'
 import type { ReportFinding } from './model.js'
 import type { Screen, ScreenSlot } from './screens.js'
-import { type Block, note, paragraph, type Picture, title } from './ticket-blocks.js'
+import { type Block, paragraph, type Picture, title } from './ticket-blocks.js'
 
 const moments: Record<ScreenSlot, string> = {
   antes: 'antes',
@@ -31,15 +31,12 @@ function picture(
     arquivo: `${name}-original.${source.extensao}`,
     dados: source.dados,
   }
-  const added = original
-    ? ` O círculo e o texto foram acrescentados pelo relatório; o print original, sem marca, está em ${original.arquivo}.`
-    : ''
+  const added = original ? ` O círculo é nosso; o print original está em ${original.arquivo}.` : ''
   return {
     arquivo: `${name}.${image.extensao}`,
     dados: image.dados,
     alt: label,
     legenda: `${label}${time}.${added}`,
-    largura: image.largura,
     ...(original ? { original } : {}),
   }
 }
@@ -59,19 +56,19 @@ function screenBefore(finding: ReportFinding, slot: ScreenSlot): Block[] {
   ]
 }
 
-/** "Na tela": where the user meets the API and what the browser waited before the change. */
+/** Where the user meets the API and what the browser waited before the change. */
 export function screenSummary(finding: ReportFinding): Block[] {
   const uses = finding.achado.telas
   if (!uses) return [paragraph('Nenhuma tela foi registrada para esta API.')]
   const shown = [...screenBefore(finding, 'antes'), ...screenBefore(finding, 'ambiente_antes')]
   const missing = shown.length ? shown : [paragraph('Nenhum print da tela foi registrado.')]
-  return [title(3, 'Na tela'), paragraph(uses.uso), ...missing]
+  return [paragraph(uses.uso), ...missing]
 }
 
 /** The same screen after the change; the print of before is already in the summary. */
 export function screenResult(finding: ReportFinding): Block[] {
   const { antes, depois } = finding.telas
-  if (!depois) return antes ? [note('A tela depois da mudança não foi registrada.')] : []
+  if (!depois) return antes ? [paragraph('A tela depois da mudança não foi registrada.')] : []
   const changed = antes
     ? `o tempo desta API foi de ${ms(antes.tela.mediana_ms)} para ${ms(depois.tela.mediana_ms)} (mediana das visitas)`
     : waited(depois)

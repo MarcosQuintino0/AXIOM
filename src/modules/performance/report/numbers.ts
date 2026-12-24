@@ -51,6 +51,20 @@ export function queryCounts(comparison: Comparacao | null): Pairwise | null {
   return { before: queryCount(queries.original), after }
 }
 
+/** How much larger the first call must be before its queries count as hidden by a cache. */
+const CACHE_FACTOR = 2
+
+/**
+ * Queries of the first call, only when repeating the same call hides most of them: then the
+ * usual count says little about what the change saves.
+ */
+export function firstCallCounts(comparison: Comparacao): Pairwise | null {
+  const first = comparison.consultas_na_primeira_chamada
+  const repeated = queryCounts(comparison)
+  if (!first || !repeated || first.original < repeated.before * CACHE_FACTOR) return null
+  return { before: first.original, after: first.alterada }
+}
+
 /** True when the count depends on the request, so one number is only the largest case. */
 export function queriesVary(comparison: Comparacao): boolean {
   const totals = comparison.consultas_totais

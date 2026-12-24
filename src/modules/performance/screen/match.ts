@@ -11,7 +11,7 @@ export function apiRule(api: string, prefix = ''): { method: string; pattern: Re
     .replace(/\/$/, '')
     .split(/\{[^}]*\}/)
     .map(escape)
-    .join('[^/?]+')
+    .join('[^\\/?]+')
   const base = prefix.replace(/\/$/, '')
   const optional = base ? `(${escape(base)})?` : ''
   return {
@@ -20,7 +20,10 @@ export function apiRule(api: string, prefix = ''): { method: string; pattern: Re
   }
 }
 
-/** Text of the Filter field of DevTools that applies the same rule. */
+/**
+ * Text of the Filter field of DevTools that applies the same rule. DevTools ends the expression at the
+ * first slash without a backslash, even inside brackets.
+ */
 export function networkFilter(api: string, prefix = ''): string {
   const { method, pattern } = apiRule(api, prefix)
   return `method:${method} /${pattern.source}/`

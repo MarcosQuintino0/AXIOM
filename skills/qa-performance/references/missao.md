@@ -17,7 +17,11 @@ Comece só com `original`. Declare cada cópia alterada quando ela existir.
   "openapi": "../loja-backend/openapi.json",
   "automacao": "../loja-testes-api",
   "api": { "endereco": "http://127.0.0.1:8080", "saude": "/actuator/health" },
-  "ambiente_k6": { "USUARIO_CONSULTA": "consulta@loja.test", "REQUISICOES_POR_SEGUNDO": "20", "SEGUNDOS_DE_MEDICAO": "60" },
+  "ambiente_k6": {
+    "USUARIO_CONSULTA": "consulta@loja.test",
+    "REQUISICOES_POR_SEGUNDO": "20",
+    "SEGUNDOS_DE_MEDICAO": "60"
+  },
   "segredos_k6": ["SENHA_API"],
   "banco": { "tipo": "postgresql", "conteiner": "loja-db", "base": "loja", "usuario": "loja" },
   "versoes": {
@@ -34,7 +38,18 @@ Comece só com `original`. Declare cada cópia alterada quando ela existir.
       "ambiente": { "SPRING_DATASOURCE_URL": "jdbc:postgresql://127.0.0.1:5433/loja" }
     }
   },
-  "restaurar": ["docker", "exec", "loja-db", "psql", "-U", "loja", "-d", "loja", "-f", "/massa/base.sql"],
+  "restaurar": [
+    "docker",
+    "exec",
+    "loja-db",
+    "psql",
+    "-U",
+    "loja",
+    "-d",
+    "loja",
+    "-f",
+    "/massa/base.sql"
+  ],
   "limites": { "requisicoes_por_segundo": 25, "minutos": 10, "erro_maximo_percentual": 1 }
 }
 ```

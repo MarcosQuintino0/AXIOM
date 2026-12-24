@@ -165,7 +165,7 @@ test('tells where a p99 gain is without hiding that the p95 got worse', async (t
   )
   const proven = model.achados.find((finding) => finding.chamado && finding.comparacao)!
   assert.match(
-    renderMarkdown(buildTicket(model, proven, proven.comparacao!)),
+    renderMarkdown(buildTicket(proven, proven.comparacao!)),
     /No p95 piorou: de 300 ms para 330 ms/,
   )
 })
@@ -188,7 +188,7 @@ test('keeps the ids of the views apart from any finding id', async (t) => {
   const ids = [...panel.matchAll(/ id="([^"]*)"/g)].map(([, id]) => id)
   assert.equal(new Set(ids).size, ids.length)
   assert.match(panel, /href="#achado-vista-geral"/)
-  assert.match(panel, /href="chamados\/vista-geral\.pdf"/)
+  assert.match(panel, /href="chamados\/vista-geral\.md"/)
 })
 
 test('explains the measures first and names each state the same way', async (t) => {

@@ -1,5 +1,5 @@
 import type { Achado, AchadosFile, Comparacao, Rodada } from '../../../contracts/performance.js'
-import { gainPercent, median, queryCounts } from './numbers.js'
+import { firstCallCounts, gainPercent, median, queryCounts } from './numbers.js'
 import type { OtherComparison } from './others.js'
 import type { Screens } from './screens.js'
 import type { Problems } from './shape.js'
@@ -24,9 +24,6 @@ const percentile = new RegExp(
   `\\bp\\s?(?:50|95|99)\\b\\s*(?:de|em|:|=|~|foi de|ficou em|está em)?\\s*${numberPattern}(?![\\d.,]*\\s*(?:${units}|x(?!\\p{L})|×|vezes|${countNouns}))`,
   'giu',
 )
-/** Acceptance criteria state targets, which are not measurements. */
-const target =
-  /(?:pelo menos|no mínimo|no máximo|menos de|mais de|abaixo de|acima de|até|meta de)\s*$/iu
 /** Words that turn the following number into the size of an improvement. */
 const gainBefore =
   /(?<!\p{L})(?:ganh|melhor|redu[zçt]|caiu|caíram|cai|queda|econom|diminu|aceler|otimiz|rápid)\p{L}*(?:\s+(?:o|a|os|as|p50|p95|p99|tempo|latência|resposta|de|do|da|em|foi|ficou|mediano|mediana|médio|cerca|quase|aproximadamente|perto|um|uma))*\s*[:=]?\s*$/iu
@@ -74,6 +71,8 @@ function collect(comparison: Comparacao, into: Measured): void {
     into.ms.push(query.tempo_medio_ms)
   const counts = queryCounts(comparison)
   if (counts) collectChange(counts.before, counts.after, into)
+  const first = firstCallCounts(comparison)
+  if (first) collectChange(first.before, first.after, into)
 }
 
 /** Network times of the screens. A gain never comes from them: a few visits prove no percentage. */
@@ -123,18 +122,16 @@ function claimOf(text: string, match: RegExpExecArray): Claim {
   }
 }
 
-function unsupported(text: string, measured: Measured, targets: boolean): string[] {
+function unsupported(text: string, measured: Measured): string[] {
   const found: string[] = []
-  const exempt = (claim: Claim) => targets && target.test(claim.before)
   for (const match of text.matchAll(withUnit)) {
     const claim = claimOf(text, match)
-    if (!exempt(claim) && !supported(claim, measured)) found.push(match[0])
+    if (!supported(claim, measured)) found.push(match[0])
   }
   for (const match of text.matchAll(multiple)) {
     const claim = claimOf(text, match)
     const speed = comparative.test(claim.after) || gainBefore.test(claim.before)
-    if (speed && !exempt(claim) && !matches(claim.number, measured.times, 0.05))
-      found.push(match[0])
+    if (speed && !matches(claim.number, measured.times, 0.05)) found.push(match[0])
   }
   for (const match of text.matchAll(percentile))
     if (!matches(match[1] ?? '', measured.ms)) found.push(match[0])
@@ -160,10 +157,11 @@ function findingTexts(achado: Achado): [string, string][] {
       ['risco', risk.alvo],
       ['risco', risk.descricao],
       ['risco', risk.motivo ?? ''],
+      ['risco', risk.conclusao ?? ''],
+      ['risco', risk.pergunta ?? ''],
     ]),
     ...achado.evidencias.map((item): [string, string] => [item.id, item.mostra]),
     ...achado.nao_verificado.map((text): [string, string] => ['nao_verificado', text]),
-    ...achado.reproduzir.map((text): [string, string] => ['reproduzir', text]),
   ]
 }
 
@@ -178,13 +176,8 @@ function generalTexts(findings: AchadosFile): [string, string][] {
   return [...kept, ...findings.limites.map((text): [string, string] => ['limites', text])]
 }
 
-function report(
-  [where, text]: [string, string],
-  measured: Measured,
-  problems: Problems,
-  targets = false,
-): void {
-  for (const claim of unsupported(text, measured, targets))
+function report([where, text]: [string, string], measured: Measured, problems: Problems): void {
+  for (const claim of unsupported(text, measured))
     problems.add(where, `medida "${claim.trim()}" não está em nenhuma comparação; retire do texto`)
 }
 
@@ -208,8 +201,6 @@ export function checkClaims(
     collectScreens(screens.get(achado.id) ?? {}, measured)
     for (const [field, text] of findingTexts(achado))
       report([`${achado.id}.${field}`, text], measured, problems)
-    for (const text of achado.criterios_de_aceite)
-      report([`${achado.id}.criterios_de_aceite`, text], measured, problems, true)
   }
   for (const general of generalTexts(findings)) report(general, everything, problems)
 }

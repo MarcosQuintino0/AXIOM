@@ -122,6 +122,11 @@ test('the Network filter keeps only the API, with any value in a path parameter'
   assert.equal(pattern.test('x:1/admin/api/orders/42'), false)
 })
 
+test('no slash ends the expression of the Network filter early', () => {
+  const expression = networkFilter('GET /api/customers/{id}/statement').split(' ')[1]!
+  assert.equal(expression.slice(1, -1).replace(/\\./g, '').includes('/'), false)
+})
+
 test('a row of DevTools matches a time only within its own rounding', () => {
   assert.equal(sameTime('822 ms', 822), true)
   assert.equal(sameTime('1.14 s', 1139), true)

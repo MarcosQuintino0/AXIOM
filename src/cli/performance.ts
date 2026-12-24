@@ -17,6 +17,7 @@ import {
   loadProblems,
   parseProbeFile,
   renderMap,
+  type RequestDiagnosis,
   runRound,
   runScreen,
   withServer,
@@ -102,6 +103,16 @@ async function measure(loaded: LoadedPerformanceMission, values: Values): Promis
   return `Rodada ${id}: ${round.respostas} respostas, ${round.requisicoes_por_segundo} req/s, p95 ${round.p95_ms} ms, p99 ${round.p99_ms} ms, erros ${round.erros_percentual}%, descartadas ${round.descartadas}.`
 }
 
+/** Far fewer queries when the call is repeated means that a cache hides the others. */
+function diagnosisLine(item: RequestDiagnosis): string {
+  const { requisicao, consultas_por_requisicao: calls, tempo_sql_por_requisicao_ms: time } = item
+  const first = item.consultas_na_primeira_chamada
+  const line = `${requisicao}: ${calls} consultas por chamada, ${time} ms de SQL`
+  return first === undefined || first < calls * 2
+    ? line
+    : `${line}. ATENÇÃO: foram ${first} na primeira chamada; procure um cache no código`
+}
+
 async function diagnose(loaded: LoadedPerformanceMission, values: Values): Promise<string> {
   const versao = need(values, 'versao')
   const file = probeFile(loaded, need(values, 'requisicoes'))
@@ -123,10 +134,7 @@ async function diagnose(loaded: LoadedPerformanceMission, values: Values): Promi
   )
   save(join(folder, id + '.json'), { id, versao, requisicoes: results })
   return [
-    ...results.map(
-      (item) =>
-        `${item.requisicao}: ${item.consultas_por_requisicao} consultas por chamada, ${item.tempo_sql_por_requisicao_ms} ms de SQL`,
-    ),
+    ...results.map(diagnosisLine),
     ...refused,
     'Detalhes e planos: ' + join(folder, id + '.json'),
   ].join('\n')

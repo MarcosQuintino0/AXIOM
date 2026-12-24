@@ -1,10 +1,10 @@
 import type { Browser, Page } from 'playwright'
 
+import { launchBrowser } from './browser.js'
 import { ms } from './format.js'
 import { inspectPrint, paintPrint } from './mark-draw.js'
 import { fontSize, layout } from './mark-layout.js'
 import type { ReportModel, Status } from './model.js'
-import { launchBrowser } from './pdf.js'
 import {
   sameCall,
   type Screen,
