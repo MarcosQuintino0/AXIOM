@@ -17,15 +17,20 @@ const READ_ONLY = 'Sem banco local identificável, só a leitura de código é p
 // Java writes `jdbc:postgresql://`; Node, Python, Ruby and Go write `postgres://user:password@host`.
 const ADDRESS = /(?:jdbc:|postgres(?:ql)?(?:\+\w+)?:\/\/)[^\s"';]+/gi
 
+/** Parameters that change where the address leads; an encoded name could hide one of them. */
+const REDIRECT =
+  /[?&](?:(?:host|hostaddr|port|dbname|database|service|PGHOST|PGPORT|PGDBNAME|socketFactory)=|[^=&]*%)/i
+
 /** Database addresses that a version would use, from its variables and arguments. */
 export function databaseAddresses(env: NodeJS.ProcessEnv, command: readonly string[]): string[] {
   const texts = [...Object.values(env), ...command]
-  return [...new Set(texts.flatMap((text) => text?.match(ADDRESS) ?? []))]
+  const found = texts.flatMap((text) => {
+    const addresses = text?.match(ADDRESS) ?? []
+    // The address ends at a space or quote, but the driver may read on: check the whole text then.
+    return addresses.length && REDIRECT.test(text!) ? [...addresses, text!] : addresses
+  })
+  return [...new Set(found)]
 }
-
-/** Parameters that change where the address leads; an encoded name could hide one of them. */
-const REDIRECT =
-  /[?&](?:(?:host|hostaddr|port|dbname|service|PGHOST|PGPORT|PGDBNAME|socketFactory)=|[^=&]*%)/i
 
 /** Each address must be local PostgreSQL, on a port the database container publishes. */
 export function addressProblem(
@@ -42,8 +47,10 @@ export function addressProblem(
       address,
     )
   // The address may carry credentials, so only the host is ever shown.
-  if (!match) return 'endereço do banco não reconhecido como PostgreSQL local'
-  const [, host = '', port = '5432', database] = match
+  const [, host = '', port = '5432', database = ''] = match ?? []
+  // A leftover "@" means a password with "/": the pieces are not what they seem, so show none.
+  if (!match || database.includes('@'))
+    return 'endereço do banco não reconhecido como PostgreSQL local'
   if (!isLoopback(host)) return 'o banco não é local: ' + host
   if (!ports.includes(Number(port)))
     return `a porta ${port} não é publicada pelo contêiner do banco`

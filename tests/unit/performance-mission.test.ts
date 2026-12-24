@@ -103,15 +103,16 @@ test('without a database the load is refused and only reading is offered', async
 
 test('addresses of Node, Python and others follow the same rules as JDBC', () => {
   const problem = (address: string) => {
-    const [found] = databaseAddresses({ BANCO_URL: address }, [])
-    return found ? addressProblem(found, [55432], 'loja') : 'nenhum'
+    const found = databaseAddresses({ BANCO_URL: address }, [])
+    if (!found.length) return 'nenhum'
+    return found.flatMap((item) => addressProblem(item, [55432], 'loja') ?? []).join('; ')
   }
   for (const accepted of [
     'postgres://127.0.0.1:55432/loja',
     'postgresql://app:se@nha@localhost:55432/loja?sslmode=disable',
     'postgresql+asyncpg://app:x@[::1]:55432/loja',
   ])
-    assert.equal(problem(accepted), undefined, accepted)
+    assert.equal(problem(accepted), '', accepted)
   for (const refused of [
     'postgres://app:segredo@db.example.com:55432/loja',
     'POSTGRES://db.example.com:55432/loja',
@@ -120,6 +121,10 @@ test('addresses of Node, Python and others follow the same rules as JDBC', () =>
     'postgres://127.0.0.1:55432/loja?hostaddr=203.0.113.9',
     'postgres://127.0.0.1:55432/loja?dbname=outra',
     'postgres://127.0.0.1:55432/loja?%68ost=203.0.113.9',
+    'postgres://127.0.0.1:55432/loja?database=outra',
+    'postgres://127.0.0.1:55432/loja?application_name=a;&host=db.example.com',
+    'postgres://127.0.0.1:55432/loja?application_name=a b&hostaddr=203.0.113.9',
+    'postgres://app:x@segredo/2024@localhost:55432/loja',
     'postgres://127.0.0.1:55432/outra',
     'postgres://127.0.0.1/loja',
     'postgres://%2Fvar%2Frun/loja',

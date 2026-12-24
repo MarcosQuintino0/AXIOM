@@ -72,7 +72,17 @@ test('the same calls made side by side are not new load, but one more on the way
     [queue, back([call('/api/a', 0)])],
     [queue, back([call('/api/a', 0), call('/api/a', 500)])],
   )
-  assert.deepEqual(again.rotas_para_nova_carga, ['GET /api/a', 'GET /api/b'])
+  assert.deepEqual(again.rotas_para_nova_carga, ['GET /api/a'])
+})
+
+test('one call in batch instead of one per item is less load, not more', () => {
+  const items = visit([call('/api/a/1', 0), call('/api/a/2', 200), call('/api/a/3', 400)])
+  const batch = newLoadOf([items], [visit([call('/api/a/lote', 0)])])
+  assert.equal(batch.api_precisa_de_nova_carga, false)
+  // As many calls, but now all to the same route and at the same time.
+  const pair = visit([call('/api/b', 0), call('/api/c', 500)])
+  const same = newLoadOf([pair], [visit([call('/api/d', 0), call('/api/d', 0)])])
+  assert.deepEqual(same.rotas_para_nova_carga, ['GET /api/d'])
 })
 
 test('measures the four arms, restarting the backend between groups, and never sums', async (t) => {

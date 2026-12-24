@@ -18,6 +18,6 @@
     "reason": "As funções passaram a aceitar também postgres:// e mudaram de nome. As cinco conferências do JDBC continuam no mesmo teste, com o nome novo, e outro teste cobre os formatos novos.",
     "reference": "#126",
     "replacement": "tests/unit/performance-mission.test.ts",
-    "replacementHash": "56655c3a739d6b9a176e46e18d909edcaf4c60b2f924c4390219ab4ebd023ddc"
+    "replacementHash": "d64c845f89acf9478ea59e99884e0c17d42630010b8f3b6baaeb67dd72df9dd3"
   }
 ]
