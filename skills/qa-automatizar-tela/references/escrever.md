@@ -46,6 +46,7 @@ test.describe('Cancelar reserva', () => {
 - **Textos**: só exija o texto exato quando a regra o define. Senão, confira que o alerta aparece e fala do assunto.
 - **Espera**: pela condição que o usuário vê. Antes da primeira ação, espere o último dado que a tela carrega. Nunca tempo fixo.
 - **Dados**: cada teste cria os seus pela API, com nome único, e registra a limpeza logo depois de criar. Crie só a quantidade que a regra pede e, se forem muitos, em paralelo. Nunca conte com registro fixo, ordem da lista ou total geral. Listas compartilhadas são filtradas pelo dado do teste.
+- **Limpeza**: exclua o que criou. O que não dá para excluir vai ao estado final do sistema (concluído, cancelado, inativo), sem reservar estoque nem ficar em andamento. Depois da suíte, confira se sobrou algo.
 - **Conferência de gravação**: releia por outra via (API ou tela recarregada). O aviso de sucesso sozinho não prova nada.
 - **Conferência de ausência**: primeiro prove que a tela terminou de carregar, depois que o item não está.
 - **Esperado**: constante ou conta feita a partir da regra e dos dados que você criou. Nunca lido da própria tela.
