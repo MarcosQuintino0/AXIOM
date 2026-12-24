@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 
 import type { Profile } from './config.js'
+import type { DetailSource } from './details.js'
 import type { RunDetail } from './github.js'
 import type { Pipeline, syncSources } from './sources.js'
 
@@ -197,7 +198,7 @@ const exampleTest = (name: string, failed: boolean) => ({
   detail: failed ? 'Expected: 150\nReceived: 140' : '',
 })
 /** Jobs and tests of a synthetic pipeline. */
-export function exampleDetail(run: Pipeline): RunDetail {
+function exampleDetail(run: Pipeline): RunDetail {
   const failed = run.status === 'failed'
   const job = (id: number, name: string, status: string) => ({
     id,
@@ -218,4 +219,15 @@ export function exampleDetail(run: Pipeline): RunDetail {
           ],
     gap: '',
   }
+}
+
+/** Answers like GitHub for the synthetic pipelines, without any network. */
+export const exampleSource: DetailSource = {
+  detail(project, id) {
+    const run = examples().pipelines.find((item) => item.project === project && item.id === id)
+    return Promise.resolve(
+      run ? exampleDetail(run) : { jobs: [], tests: undefined, gap: 'execução desconhecida' },
+    )
+  },
+  log: () => Promise.resolve('Log de exemplo. Nenhum pipeline real rodou.'),
 }

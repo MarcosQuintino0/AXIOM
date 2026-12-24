@@ -1,7 +1,5 @@
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-
 import { type Command, run } from './command.js'
+import { locks, previous, writeHooks } from './hooks.js'
 
 /** What Git accepts in one local clone. */
 export interface Guard {
@@ -11,29 +9,6 @@ export interface Guard {
 
 const refused = 'bloqueado-pelo-axiom://'
 const rewrite = `url.${refused}.pushInsteadOf`
-const previous = 'axiom.previousHooksPath'
-/** Branches may move to commits that already exist on a remote, so pull and switch still work. */
-const hook = `#!/bin/sh
-[ "$1" = prepared ] || exit 0
-while read -r old new ref; do
-  case "$ref" in HEAD | refs/heads/*) ;; *) continue ;; esac
-  case "$new" in *[!0-9a-f]* | '') continue ;; esac
-  case "$new" in *[!0]*) ;; *) continue ;; esac
-  [ -n "$(git for-each-ref --count=1 --contains "$new" refs/remotes refs/tags 2>/dev/null)" ] && continue
-  echo 'Commit bloqueado pela AXIOM neste repositorio. Libere em Repositorios.' >&2
-  exit 1
-done
-`
-
-/** Writes the hook in the AXIOM folder. The clone only receives local Git settings. */
-function hooksFolder(home: string) {
-  const folder = join(home, 'hooks')
-  const file = join(folder, 'reference-transaction')
-  mkdirSync(folder, { recursive: true })
-  writeFileSync(file, hook)
-  chmodSync(file, 0o755)
-  return folder.replaceAll('\\', '/')
-}
 
 /** Blocks commit and push in clones chosen by the operator, for people and for AI alike. */
 export class Gate {
@@ -46,12 +21,27 @@ export class Gate {
   async read(folder: string): Promise<Guard> {
     await this.check(folder)
     const hooks = await this.get(folder, 'core.hooksPath')
-    const urls = await this.all(folder, rewrite)
-    const pushUrl = await this.get(folder, 'remote.origin.pushurl')
     return {
-      commit: hooks && hooks === this.expected() ? 'blocked' : 'allowed',
-      push: urls.includes('https://') && !pushUrl ? 'blocked' : 'allowed',
+      commit: hooks && locks(hooks) ? 'blocked' : 'allowed',
+      push: (await this.refusesPush(folder)) ? 'blocked' : 'allowed',
     }
+  }
+  /** Asks Git itself where each remote would push, so any other setting is taken into account. */
+  private async refusesPush(folder: string) {
+    const rules = await this.command('git', [
+      '-C',
+      folder,
+      'config',
+      '--local',
+      '--get-all',
+      rewrite,
+    ])
+    if (rules.code !== 0) return false
+    for (const remote of (await this.git(folder, ['remote'])).split('\n').filter(Boolean)) {
+      const urls = await this.git(folder, ['remote', 'get-url', '--push', '--all', remote])
+      if (!urls.split('\n').every((url) => url.startsWith(refused))) return false
+    }
+    return true
   }
   async apply(folder: string, wanted: Guard) {
     const now = await this.read(folder)
@@ -68,13 +58,11 @@ export class Gate {
       throw new Error('A trava não ficou como pedido. Confira a configuração do Git nesta pasta.')
     return result
   }
-  private expected() {
-    return join(this.home, 'hooks').replaceAll('\\', '/')
-  }
   private async blockCommit(folder: string) {
     const own = await this.get(folder, 'core.hooksPath')
-    if (own) await this.git(folder, ['config', '--local', previous, own])
-    await this.git(folder, ['config', '--local', 'core.hooksPath', hooksFolder(this.home)])
+    const folderOfHooks = writeHooks(this.home)
+    if (own && own !== folderOfHooks) await this.git(folder, ['config', '--local', previous, own])
+    await this.git(folder, ['config', '--local', 'core.hooksPath', folderOfHooks])
   }
   private async allowCommit(folder: string) {
     const own = await this.get(folder, previous)
@@ -83,21 +71,17 @@ export class Gate {
     await this.git(folder, ['config', '--local', '--unset-all', previous], [0, 5])
   }
   private async blockPush(folder: string) {
-    if (await this.get(folder, 'remote.origin.pushurl'))
+    const settings = String.raw`^remote\..*\.(push)?url$`
+    const out = await this.git(folder, ['config', '--local', '--get-regexp', settings], [0, 1])
+    const remotes = out.split('\n').filter(Boolean)
+    if (remotes.some((line) => /^\S+\.pushurl /.test(line)))
       throw new Error(
         'Esta pasta tem um endereço de push próprio. Remova o pushurl e tente de novo.',
       )
-    const remote = await this.get(folder, 'remote.origin.url')
-    const addresses = [
-      'https://',
-      'http://',
-      'ssh://',
-      'git@',
-      'file://',
-      ...(remote ? [remote] : []),
-    ]
+    // The empty prefix matches every address. The full ones win over rules of the global settings.
+    const addresses = ['', ...remotes.map((line) => line.slice(line.indexOf(' ') + 1))]
     await this.git(folder, ['config', '--local', '--unset-all', rewrite], [0, 5])
-    for (const address of addresses)
+    for (const address of new Set(addresses))
       await this.git(folder, ['config', '--local', '--add', rewrite, address])
   }
   /** Only the top folder of a clone: a parent repository must never be changed by mistake. */

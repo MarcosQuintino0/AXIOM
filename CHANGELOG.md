@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- A [AXIOM](docs/axiom.md) passa a atender vários produtos, cadastrados pela tela e sem misturar dados. Lê GitHub Actions pelo GitHub CLI, com jobs, log e cada teste que falhou. Permite simular a chegada de um chamado, aprovar o plano e rodar os testes locais. Cada repositório pode ter commit e push travados. Minhas atividades virou Chamados, Investigações e Relatórios viraram Pareceres, e Agentes entrou em Conexões. Os endereços antigos continuam abrindo. Impacto MINOR compatível ([ADR 0070](docs/arquitetura/decisoes/0070-axiom-produtos.md)).
+
 - O painel [AXIOM](docs/axiom.md) ganhou logo, tipografia, componentes e telas novas, em tema escuro e claro. O [design system](docs/design-system.md) define quando usar cada cor, tamanho e peça, e um teste compara o documento com os valores do código. Os dados de exemplo passam a ter seis automações, com uma sem leitura. Endereços, operações, perfil e histórico não mudam. Impacto MINOR compatível ([ADR 0069](docs/arquitetura/decisoes/0069-design-system.md)).
 
 - [AXIOM](docs/axiom.md) reúne chamados do Zoho Sprints, pipelines de vários projetos GitLab.com, verificações HTTP em laboratório local e histórico por produto. Agentes de CLI são opcionais. Impacto MINOR ([ADR 0068](docs/arquitetura/decisoes/0068-axiom.md)).

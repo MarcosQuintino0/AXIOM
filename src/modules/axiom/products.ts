@@ -52,8 +52,8 @@ const slug = (name: string) =>
     .replaceAll(/\p{Mn}/gu, '')
     .toLowerCase()
     .replaceAll(/[^a-z0-9]+/g, '-')
-    .replaceAll(/^-|-$/g, '')
     .slice(0, 40)
+    .replaceAll(/^-|-$/g, '')
 
 function checkProduct(value: unknown): Product {
   if (!isRecord(value) || !Array.isArray(value.repositories)) throw new Error('Produto inválido.')
@@ -68,7 +68,9 @@ function checkProduct(value: unknown): Product {
 }
 function checkBase(value: unknown) {
   const base = text(value ?? '', 60).replace(/\/$/, '')
-  return base ? authorizedOrigin(base) : ''
+  // The origin drops port 80, which would no longer be accepted in the next reading.
+  if (base) authorizedOrigin(base)
+  return base
 }
 
 /** Products of this computer, kept in one readable file in the AXIOM folder. */
@@ -108,6 +110,9 @@ export class Registry {
       throw new Error(`Este repositório já pertence ao produto ${owner.name}.`)
     if (!owner && product.repositories.length >= maxRepositories)
       throw new Error(`Cada produto aceita até ${maxRepositories} repositórios.`)
+    const name = next.name.toLowerCase()
+    if (product.repositories.some((item) => !same(item) && item.name.toLowerCase() === name))
+      throw new Error('Este produto já tem um repositório com esse nome em outro serviço.')
     const others = product.repositories.filter((item) => !same(item))
     return this.replace({ ...product, repositories: [...others, next] })
   }

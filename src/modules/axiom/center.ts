@@ -49,9 +49,9 @@ export class Center {
     if (this.root.product?.id === product.id) return
     this.spaces.set(product.id, productSpace(product, this.root.options))
   }
-  /** The empty name is the workspace served at the panel address. */
+  /** The panel address serves the root. Its product also answers at its own fixed address. */
   space(id: string) {
-    return id ? this.spaces.get(id) : this.root
+    return !id || id === this.root.product?.id ? this.root : this.spaces.get(id)
   }
   /** Links of the product switcher. */
   entries() {
@@ -62,7 +62,7 @@ export class Center {
       space,
     })
     return [
-      entry(this.root, '/'),
+      entry(this.root, this.root.product ? `/p/${this.root.product.id}/` : '/'),
       ...[...this.spaces].map(([id, space]) => entry(space, `/p/${id}/`)),
     ]
   }

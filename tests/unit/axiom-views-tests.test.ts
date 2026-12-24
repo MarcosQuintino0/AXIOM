@@ -5,7 +5,6 @@ import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 
 import { examples, laboratory, type Snapshot } from '../../src/modules/axiom/lab.js'
-import { agents } from '../../src/modules/axiom/views/agents.js'
 import { connections } from '../../src/modules/axiom/views/connections.js'
 import { repos } from '../../src/modules/axiom/views/repos.js'
 import { runs } from '../../src/modules/axiom/views/runs.js'
@@ -101,14 +100,14 @@ test('integrations claim only what the reading proved', async (t) => {
   for (let attempt = 0; space.active && attempt < 500; attempt++)
     await new Promise((resolve) => setTimeout(resolve, 10))
   assert.match(connections(props()), />Respondendo</)
-  assert.match(agents(props()), /Última execução[\s\S]*Consulta do valor líquido/)
+  assert.match(connections(props()), /Última execução[\s\S]*Consulta do valor líquido/)
 })
 
 test('agents link to the run in progress and tell when the assistants are off', async (t) => {
   const { space, props } = await fixture(t)
-  assert.match(agents(props()), /IA desativada[\s\S]*Nenhuma agora/)
+  assert.match(connections(props()), /IA desativada[\s\S]*Nenhuma agora/)
   space.launch('1842', 'local')
-  assert.match(agents(props()), /Acompanhar execução/)
+  assert.match(connections(props()), /Acompanhar execução/)
   space.control(space.active?.id ?? '', 'cancel')
 })
 

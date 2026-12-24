@@ -1,5 +1,6 @@
 import { type AutomationKind, automationKind } from './automation.js'
 import { statusOf } from './design/components.js'
+import type { TestResult } from './junit.js'
 import type { Snapshot } from './lab.js'
 import { validProject } from './sources.js'
 import type { Workspace } from './workspace.js'
@@ -28,6 +29,16 @@ export interface Automation {
 
 const order = ['fail', 'warn', 'run', 'idle', 'pass']
 const tone = (status: string) => statusOf('pipeline', status).tone
+
+/** The number the service shows. GitLab uses the id. */
+export const runNumber = (run: Pipeline) => run.number ?? run.id
+
+/** When the run happened. Only GitHub tells when it started. */
+export const runDate = (run: Pipeline) => run.started ?? run.updated
+
+/** The newest run that ended as passed or failed. */
+export const lastResult = (runs: Pipeline[]) =>
+  newestFirst(runs).find((run) => ['pass', 'fail'].includes(tone(run.status)))
 
 /** Runs in the order in which they were created, newest first. */
 export const newestFirst = (runs: Pipeline[]) => runs.toSorted((a, b) => b.id - a.id)
@@ -79,4 +90,33 @@ const severity = (item: Automation) => (item.failures ? 0 : order.indexOf(tone(i
 /** The same list with what needs a decision first. */
 export function bySeverity(items: Automation[]): Automation[] {
   return items.toSorted((a, b) => severity(a) - severity(b))
+}
+
+export interface TrailPoint {
+  run: Pipeline
+  status: TestResult['status']
+}
+
+/** One test in every run whose report was read and lists it, newest first. */
+export function testTrail(
+  runs: Pipeline[],
+  testsOf: (run: Pipeline) => TestResult[] | undefined,
+  test: Pick<TestResult, 'name' | 'file'>,
+): TrailPoint[] {
+  return newestFirst(runs).flatMap((run) => {
+    const found = testsOf(run)?.find((item) => item.name === test.name && item.file === test.file)
+    return found ? [{ run, status: found.status }] : []
+  })
+}
+
+/** Consecutive failures ending at a run. A skipped test neither confirms nor clears them. */
+export function streakAt(points: TrailPoint[], at: Pipeline) {
+  const results = points.filter((point) => point.run.id <= at.id && point.status !== 'skipped')
+  const passed = results.findIndex((point) => point.status === 'passed')
+  const failures = passed === -1 ? results.length : passed
+  return {
+    failures,
+    first: failures ? results[failures - 1]?.run : undefined,
+    lastPassed: failures ? results[failures]?.run : undefined,
+  }
 }

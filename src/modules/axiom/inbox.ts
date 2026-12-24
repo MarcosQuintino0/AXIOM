@@ -29,12 +29,14 @@ export function draftFrom(form: URLSearchParams): Draft {
   const text = (name: string, max: number) => (form.get(name) ?? '').trim().slice(0, max)
   const title = text('title', 200)
   if (!title) throw new Error('Escreva o título do chamado.')
+  const tests = lines(form.getAll('test').join('\n'), 13)
+  if (tests.length > 12) throw new Error('Marque no máximo 12 testes por chamado.')
   return {
     title,
     description: text('description', 4000),
     criteria: lines(form.get('criteria') ?? '', 12),
     version: text('version', 100),
-    tests: lines(form.getAll('test').join('\n'), 12),
+    tests,
   }
 }
 

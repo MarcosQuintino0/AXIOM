@@ -1,6 +1,6 @@
-import { isRecord, safeLabel } from '../../context/safety.js'
+import { isRecord, redact, safeLabel } from '../../context/safety.js'
 import { type Command, run } from './command.js'
-import { readReport, type TestResult } from './junit.js'
+import { colours, readReport, type TestResult } from './junit.js'
 import type { Pipeline } from './sources.js'
 import { readZipped } from './unzip.js'
 
@@ -116,12 +116,11 @@ export class GitHub {
   /** Last lines of one job. GitHub only releases the text when the job ends. */
   async log(project: string, id: number) {
     const result = await this.get(`repos/${project}/actions/jobs/${id}/logs`)
-    return result
-      .toString('utf8')
+    return redact(result.toString('utf8').replaceAll(colours, ''))
       .split('\n')
       .filter((line) => !/##\[(?:end)?group\]/.test(line))
       .slice(-60)
-      .map((line) => safeLabel(line.replace(/^\S+Z /, ''), 300))
+      .map((line) => line.replace(/^\S+Z /, '').slice(0, 300))
       .join('\n')
   }
   private async report(project: string, base: string) {
@@ -130,12 +129,19 @@ export class GitHub {
       const items = isRecord(data) && Array.isArray(data.artifacts) ? data.artifacts : []
       const found = items
         .filter(isRecord)
-        .find((item) => String(item.name).includes('junit') && item.expired === false)
-      if (!found || !whole(found.id))
+        .filter((item) => String(item.name).includes('junit') && item.expired === false)
+        .map((item) => item.id)
+        .filter(whole)
+      if (!found.length)
         return { tests: undefined, gap: 'o pipeline não publicou um artefato com "junit" no nome' }
-      const zip = await this.get(`repos/${project}/actions/artifacts/${found.id}/zip`)
-      const xml = readZipped(zip, '.xml')
-      return { tests: xml === undefined ? undefined : readReport(xml), gap: '' }
+      // Every report counts: a failure in the second one must never disappear.
+      const zips = await Promise.all(
+        found.map((id) => this.get(`repos/${project}/actions/artifacts/${id}/zip`)),
+      )
+      const reports = zips.flatMap((zip) => readZipped(zip, '.xml'))
+      if (!reports.length)
+        return { tests: undefined, gap: 'o artefato "junit" não tem um relatório XML' }
+      return { tests: reports.flatMap(readReport), gap: '' }
     } catch (error) {
       return { tests: undefined, gap: message(error) }
     }

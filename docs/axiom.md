@@ -1,10 +1,10 @@
 # AXIOM · Central local de QA
 
-O painel reúne chamados do Zoho Sprints, pipelines do GitLab.com e verificações de um laboratório HTTP local. Uma instância atende uma pessoa e um produto. O pacote continua com o nome QA Intelligence.
+O painel reúne chamados do Zoho Sprints, pipelines do GitLab.com e verificações de um laboratório HTTP local. Uma instância atende uma pessoa e um ou mais produtos, sempre separados. O pacote continua com o nome QA Intelligence.
 
 ## Aparência e telas
 
-O painel tem tema escuro e claro. O menu separa Trabalho, Testes e Sistema. O Panorama mostra primeiro o que precisa de decisão. As cores, os textos e as peças seguem o [design system](design-system.md), que deve ser lido antes de criar ou mudar uma tela.
+O painel tem tema escuro e claro. O menu separa Trabalho, Testes e Configurar. O Panorama mostra primeiro o que precisa de decisão. As cores, os textos e as peças seguem o [design system](design-system.md), que deve ser lido antes de criar ou mudar uma tela.
 
 O tipo de cada automação, como API ou Front-end, é deduzido do nome do projeto no GitLab. Um nome não reconhecido aparece como está. Isso só muda o rótulo e o ícone, nunca o resultado. Um projeto sem leitura aparece como Sem leitura e não conta como aprovado.
 
@@ -13,12 +13,50 @@ O tipo de cada automação, como API ou Front-end, é deduzido do nome do projet
 Em um checkout com Node 24, execute `npm ci` para instalar e compilar. Inicie com `npm run axiom`. Abra o endereço de loopback impresso. Encerre o processo com Ctrl+C. Em caso de alteração dos fontes, execute `npm run build` antes de reiniciar.
 
 1. Sem AXIOM_PROFILE, o painel abre a Clínica Demo. As atividades e os pipelines são fictícios. O laboratório é um servidor local separado, com cálculos que erram de propósito. O endereço do laboratório muda ao reiniciar.
-2. Vá a Minhas atividades e abra o item 1842. Confira as condições de aceitação, o alvo e as verificações. Clique em Executar fluxo completo de QA. A aplicação consulta o laboratório duas vezes por cenário. O teto incorreto produz 140 no lugar de 150. Uma segunda aplicação do percentual produz 128 no lugar de 160.
-3. Saia da página e retorne por Investigações. Selecione uma etapa anterior para ler sem seguir o progresso automático. Ver etapa atual volta ao acompanhamento. Pausar atua entre etapas. Cancelar interrompe a tentativa. Só uma execução por processo pode estar ativa.
+2. Vá a Chamados e abra o item 1842. Confira as condições de aceitação, o alvo e as verificações. Clique em Executar fluxo completo de QA. A aplicação consulta o laboratório duas vezes por cenário. O teto incorreto produz 140 no lugar de 150. Uma segunda aplicação do percentual produz 128 no lugar de 160.
+3. Saia da página e retorne por Pareceres. Selecione uma etapa anterior para ler sem seguir o progresso automático. Ver etapa atual volta ao acompanhamento. Pausar atua entre etapas. Cancelar interrompe a tentativa. Só uma execução por processo pode estar ativa.
 4. Confira os passos e a revisão de consistência. Salve um rascunho e exporte o registro em Markdown. A AXIOM não publica comentários nem altera chamados. O rascunho é local e não muda o parecer.
 5. O item 1843 verifica o controle saudável. O 1844 não tem versão, por isso o resultado é inconclusivo e nenhum teste é disparado.
 
-## Perfil de um produto
+## Cadastrar um produto e seus repositórios
+
+1. Abra Produtos e escolha Cadastrar produto. Informe o nome e, se houver, o endereço do laboratório, como `http://127.0.0.1:9966`. Cada produto ganha um endereço próprio no painel e não divide nada com os outros.
+2. Em Repositórios, conecte cada um como `dono/nome`. Diga se é código do produto ou testes. A pasta local é opcional. Ela permite usar a trava e rodar os testes no seu computador.
+3. Para ler o GitHub, a AXIOM usa o GitHub CLI já conectado neste computador. Se faltar, rode `gh auth login` no terminal. A AXIOM só faz leituras e não vê o token.
+
+Para ver cada teste na tela, o pipeline precisa publicar o relatório JUnit em um artefato com `junit` no nome. No Playwright, use o reporter `junit` e a ação `upload-artifact`. Sem o relatório, a tela mostra os jobs e avisa que os testes não foram lidos. Com um pipeline rodando, a página se atualiza sozinha.
+
+## Permitir ou travar commit e push
+
+Abra o repositório em Repositórios e escolha o que é permitido. A trava fica na configuração do Git daquela pasta e recusa commit e push, inclusive com `--no-verify`. Baixar atualizações, trocar de branch e guardar mudanças continuam funcionando. Ela vale para você e para qualquer IA. Para trabalhar na pasta, libere na mesma tela e trave de novo depois.
+
+A trava evita um envio sem permissão. Ela não segura quem altera a configuração do Git de propósito, usa outro clone ou envia pelo site do GitHub. A edição de arquivos por outros programas também fica fora do controle da AXIOM. Retirar o repositório do cadastro não retira a trava.
+
+## Simular a chegada de um chamado
+
+Em Chamados, escolha Simular chamado. Você pode escrever o seu ou usar um cenário pronto. Os cenários vêm do arquivo `axiom.json` na raiz do repositório de testes local:
+
+```json
+{
+  "chamados": [
+    {
+      "nome": "Nome do cenário",
+      "resumo": "O que ele ensaia",
+      "titulo": "Título do chamado",
+      "descricao": "Texto do chamado",
+      "criterios": ["Um critério por item"],
+      "versao": "api 1.2",
+      "testes": ["VIS-02"]
+    }
+  ]
+}
+```
+
+Cada código em `testes` corresponde ao teste que tem `[VIS-02]` no título. O fluxo analisa o chamado e para no plano. Depois da sua aprovação, roda os testes escolhidos duas vezes na pasta local, contra o endereço do laboratório. Os testes precisam estar instalados com `npm ci` e usar Playwright. Rodar executa o código daquele repositório, por isso cadastre só pastas em que você confia.
+
+Um valor diferente do esperado nas duas rodadas reprova. Queda de conexão, produto parado ou resultado diferente entre as rodadas fica inconclusivo. O chamado aparece como simulado em todas as telas e no relatório. Nada é enviado ao Zoho.
+
+## Perfil de um produto por arquivo
 
 Use apenas dados sintéticos e alvos de laboratório explicitamente autorizados. Guarde o perfil e o histórico em diretório privado fora da árvore Git e da reserva cega. Aponte AXIOM_PROFILE para um arquivo JSON local. Escolha uma pasta exclusiva em AXIOM_HOME ou use a pasta padrão `.qa-intelligence/axiom` do usuário. O arquivo axiom.db guarda dados em texto simples. Restrinja o acesso pelo sistema operacional. Não configure dados pessoais, tokens nos campos de negócio ou campos sensíveis. O serviço não tem autenticação multiusuário. Não publique a porta nem a encaminhe.
 
@@ -50,7 +88,7 @@ Exemplo fictício de perfil com IDs numéricos internos do Zoho. Substitua os id
 }
 ```
 
-O operador fornece ZOHO_SPRINTS_ACCESS_TOKEN e GITLAB_TOKEN ao processo, com acesso de leitura aos itens e projetos autorizados. O perfil não deve conter as credenciais. A aplicação usa o adaptador existente do Zoho para consultar até 20 IDs, respeitando os limites de texto e critérios desse adaptador. A fila é o recorte explícito do perfil. O GitLab.com fornece até dez [pipelines por projeto](https://docs.gitlab.com/api/pipelines/) em até 12 projetos. A leitura ocorre ao iniciar e pelo botão Sincronizar. Confira Integrações se um token expirar ou uma fonte estiver indisponível. Uma lacuna não ativa dados de exemplo. O SHA da suíte não confirma a versão implantada.
+O operador fornece ZOHO_SPRINTS_ACCESS_TOKEN e GITLAB_TOKEN ao processo, com acesso de leitura aos itens e projetos autorizados. O perfil não deve conter as credenciais. A aplicação usa o adaptador existente do Zoho para consultar até 20 IDs, respeitando os limites de texto e critérios desse adaptador. A fila é o recorte explícito do perfil. O GitLab.com fornece até dez [pipelines por projeto](https://docs.gitlab.com/api/pipelines/) em até 12 projetos. A leitura ocorre ao iniciar e pelo botão Sincronizar. Confira Conexões se um token expirar ou uma fonte estiver indisponível. Uma lacuna não ativa dados de exemplo. O SHA da suíte não confirma a versão implantada.
 
 Em cada item declare no máximo 12 verificações. Somente GET para o servidor indicado por `http://127.0.0.1:PORTA`, sem redirecionamento, autenticação, travessias, parâmetros de consulta ou comandos de shell. O campo superior da resposta JSON precisa ser um escalar. A comparação usa a representação textual de números, booleanos, nulo ou texto. Evite expectativas vazias. Respostas divergentes entre leituras, erros de transporte, campos ausentes ou falta de versão não provam uma falha repetível. Uma divergência idêntica nas duas leituras prevalece sobre outras lacunas. A aprovação se limita às verificações configuradas, não comprova todos os critérios do produto. A origem de mudanças e cobertura é declarada pelo operador.
 
@@ -62,9 +100,9 @@ A sugestão de riscos aparece em Impacto e Parecer. A IA não recebe permissão 
 
 ## Operação e recuperação
 
-O servidor escuta em 127.0.0.1 em porta livre ou na AXIOM_PORT. Uma instância por pasta. Os registros são separados por produto e quadro. Para retirar o acesso a históricos antigos, troque também a pasta de dados. A lista mostra as 100 tentativas mais recentes. Se o processo cair, a tentativa permanece interrompida. Confira o histórico e inicie uma nova execução após revisar versão e dados. As fontes e verificações só são configuradas pelo operador no arquivo local. Para alterar o perfil, reinicie. Use uma pasta nova para cada laboratório com permissões diferentes.
+O servidor escuta em 127.0.0.1 em porta livre ou na AXIOM_PORT. Uma instância por pasta. Os registros são separados por produto e quadro. Para retirar o acesso a históricos antigos, troque também a pasta de dados. A lista mostra as 100 tentativas mais recentes. Se o processo cair, a tentativa permanece interrompida. Confira o histórico e inicie uma nova execução após revisar versão e dados. Em um perfil por arquivo, as fontes e verificações só mudam no arquivo e exigem reinício. Use uma pasta nova para cada laboratório com permissões diferentes.
 
-O suporte atual cobre consultas ao Zoho e GitLab.com, dados de impacto e cobertura declarados, verificações HTTP locais e sugestões dos clientes. A execução de pipelines remotos, edição do produto, publicação de comentários, mutações de teste, alterações de estado e propostas remotas de código ficam fora desse fluxo. Consulte o [ADR 0068](arquitetura/decisoes/0068-axiom.md).
+O suporte atual cobre consultas ao Zoho, GitLab.com e GitHub Actions, dados de impacto e cobertura declarados, verificações HTTP locais e sugestões dos clientes. A execução de pipelines remotos, edição do produto, publicação de comentários, mutações de teste, alterações de estado e propostas remotas de código ficam fora desse fluxo. Consulte os ADRs [0068](arquitetura/decisoes/0068-axiom.md) e [0070](arquitetura/decisoes/0070-axiom-produtos.md).
 
 ## Verificar em desenvolvimento
 

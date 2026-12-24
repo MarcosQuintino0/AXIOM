@@ -1,4 +1,4 @@
-/** Flow, investigations and reports. */
+/** Flow and the list of verdicts. */
 export const flowStyles = `
 .flow-now{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-12);color:var(--text-muted)}
 .flow-now .icon{color:var(--tone-text)}
@@ -18,13 +18,13 @@ export const flowStyles = `
 .flow-progress progress.complete::-webkit-progress-value{background:var(--pass-fill)}
 .flow-progress progress::-moz-progress-bar{background:var(--idle-fill)}
 .flow-progress progress.complete::-moz-progress-bar{background:var(--pass-fill)}
-.flow-report{flex-direction:row;flex-wrap:wrap;align-items:center;gap:var(--space-16) var(--space-20)}
-.flow-report-state{flex:0 0 128px}
-.flow-report .entry{flex:1 1 300px;padding:0;border:0}
-.flow-report .entry-text b{font:var(--weight-medium) var(--type-item)}
-.flow-report .entry small{white-space:pre-line;font:var(--weight-regular) var(--type-support)}
+.flow-plan{margin:0}
+.flow-state{flex:0 0 160px}
+.flow-row b{font:var(--weight-medium) var(--type-item)}
+.flow-aside{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-12)}
+.flow-day:not(:has(.ticket:not([hidden]))){display:none}
 @media(max-width:740px){
 .flow-checks th,.flow-checks td{padding-left:var(--space-8);padding-right:var(--space-8)}
-.flow-report-state{flex-basis:100%}
+.flow-state{flex-basis:100%}
 }
 `

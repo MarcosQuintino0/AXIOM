@@ -1,7 +1,7 @@
 /** When an automation broke, stated only as far as the runs that were read prove it. */
 import { banner, history } from '../design/components.js'
 import { plural, when } from '../format.js'
-import { type Automation, severalBranches } from '../health.js'
+import { type Automation, runNumber, severalBranches } from '../health.js'
 import { displayName } from './tests-parts.js'
 
 const list = (items: string[]) => new Intl.ListFormat('pt-BR').format(items)
@@ -19,7 +19,7 @@ export function period(from: string, to: string, now = new Date()) {
 
 function explain(item: Automation, name: string, now: Date) {
   const failing = item.finished.slice(0, item.failures).toReversed()
-  const ids = list(failing.map((run) => String(run.id)))
+  const ids = list(failing.map((run) => String(runNumber(run))))
   const count = failing.length
   const first = failing[0]
   const others = item.alsoFailing.length
@@ -39,7 +39,7 @@ function explain(item: Automation, name: string, now: Date) {
     title: bounded
       ? `${name} quebrou ${period(item.lastPassed.updated, first.updated, now)}`
       : `${name} está falhando`,
-    text: `Passou na execução ${item.lastPassed.id} e falhou ${after} ${ids}.${where}`,
+    text: `Passou na execução ${runNumber(item.lastPassed)} e falhou ${after} ${ids}.${where}`,
   }
 }
 

@@ -9,7 +9,7 @@ import { GitHub } from './github.js'
 import type { Gate, Guard } from './guard.js'
 import { Inbox, scopeOf, ticketOf } from './inbox.js'
 import { Journal } from './journal.js'
-import { exampleDetail, examples, type Snapshot } from './lab.js'
+import { examples, exampleSource, type Snapshot } from './lab.js'
 import { verify } from './probes.js'
 import type { Product } from './products.js'
 import { type Pipeline, syncSources } from './sources.js'
@@ -82,8 +82,7 @@ export class Workspace {
     this.journal = new Journal(options.folder, partition)
     this.inbox = new Inbox(options.folder, partition)
     this.github = options.github ?? new GitHub()
-    const reader = options.demo ? (run: Pipeline) => Promise.resolve(exampleDetail(run)) : undefined
-    this.details = new Details(this.github, reader)
+    this.details = new Details(options.demo ? exampleSource : this.github)
   }
   /** Registered data changed. The history and the simulated tickets stay. */
   configure(product: Product, profile: Profile) {
@@ -136,6 +135,10 @@ export class Workspace {
       ),
     )
   }
+  /** Only the demonstration and GitHub projects have jobs and tests to read. */
+  detailed(run: Pipeline) {
+    return this.options.demo || !!this.profile.sources.github?.includes(run.project)
+  }
   arrivals() {
     return this.inbox.list()
   }
@@ -154,7 +157,8 @@ export class Workspace {
     return id
   }
   finishTicket(id: string) {
-    return this.active?.id !== id && this.inbox.close(id)
+    const running = this.active && this.journal.read(this.active.id)?.item
+    return running !== id && this.inbox.close(id)
   }
   scope(id: string): Scope | undefined {
     const arrival = this.arrival(id)

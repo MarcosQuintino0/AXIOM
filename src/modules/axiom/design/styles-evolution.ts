@@ -21,7 +21,7 @@ tbody tr:not(:has(a,button)):hover{background:transparent}
 .timeline a:hover{background:var(--selected)}
 .timeline i{flex:1;height:14px;border-radius:var(--radius-mark);background:var(--tone-fill)}
 .timeline .full{height:28px}
-.timeline p{display:flex;justify-content:space-between;gap:var(--space-8);font:var(--weight-regular) var(--type-label)}
+.timeline p{max-width:none;display:flex;justify-content:space-between;gap:var(--space-8);font:var(--weight-regular) var(--type-label)}
 .timeline-large{max-width:none}
 .filters{display:flex;flex-wrap:wrap;gap:var(--space-8)}
 .filter{display:inline-flex;align-items:center;gap:var(--space-8);min-height:44px;padding:0 var(--space-16);border:1px solid var(--control);border-radius:var(--radius-control);color:var(--text);text-decoration:none;font-weight:var(--weight-medium)}

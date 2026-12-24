@@ -30,7 +30,7 @@ const control: Operation = ({ space, form }) => {
 }
 const note: Operation = ({ space, form }) => {
   const id = field(form, 'id')
-  const text = field(form, 'note').trim()
+  const text = field(form, 'note').replaceAll('\r\n', '\n').trim()
   if (space.journal.read(id)?.stages.length !== 8 || !text || text.length > 4000) return
   space.journal.note(id, text)
   return flow(id)

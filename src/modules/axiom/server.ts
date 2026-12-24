@@ -3,8 +3,10 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 
 import { Center } from './center.js'
 import { assets } from './design/assets.js'
+import { isOpen } from './details.js'
 import { report } from './journal.js'
 import { operate } from './operations.js'
+import { testsClone } from './samples.js'
 import { render } from './view.js'
 import type { Workspace } from './workspace.js'
 
@@ -27,9 +29,14 @@ async function prepare(space: Workspace, params: URLSearchParams) {
   const { pipelines } = space.snapshot
   const view = params.get('view') ?? 'home'
   const project = params.get('project')
-  const chosen = pipelines.filter((run) => !project || run.project === project)
+  const readable = pipelines.filter((run) => space.detailed(run))
+  const chosen = readable.filter((run) => !project || run.project === project)
   if (['runs', 'suite'].includes(view)) space.details.request(chosen)
-  if (view === 'simulate') space.details.request(pipelines.slice(0, 1))
+  if (view === 'simulate') {
+    const suite = testsClone(space.product?.repositories ?? [])?.name
+    const finished = readable.find((run) => run.project === suite && !isOpen(run))
+    if (finished) await space.details.read(finished)
+  }
   if (view !== 'run') return
   const run = chosen.find((item) => String(item.id) === params.get('id'))
   if (!run) return

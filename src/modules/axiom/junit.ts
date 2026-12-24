@@ -1,3 +1,5 @@
+import { redact } from '../../context/safety.js'
+
 /** Result of one automated test, read from a JUnit report. */
 export interface TestResult {
   name: string
@@ -40,16 +42,18 @@ const value = (detail: string, name: string) =>
     .slice(0, 300)
 
 /** Terminal colours that some reporters leave in the text. */
-const colours = new RegExp(String.fromCodePoint(27) + String.raw`\[[\d;]*m`, 'g')
+export const colours = new RegExp(String.fromCodePoint(27) + String.raw`\[[\d;]*m`, 'g')
 
-function failure(body: string) {
-  const found = /<(?:failure|error)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:failure|error)>)/.exec(body)
+type Restore = (body: string) => string
+
+function failure(body: string, restore: Restore) {
+  const found =
+    /<(?:failure|error)\b((?:"[^"]*"|[^>"])*?)(?:\/>|>([\s\S]*?)<\/(?:failure|error)>)/.exec(body)
   if (!found) return
-  const detail = content(found[2] ?? '')
-    .replaceAll(colours, '')
+  const detail = redact(content(restore(found[2] ?? '')).replaceAll(colours, ''))
     .trim()
     .slice(0, maxDetail)
-  const message = attribute(found[1] ?? '', 'message').replaceAll(colours, '')
+  const message = redact(attribute(found[1] ?? '', 'message').replaceAll(colours, ''))
   return {
     message: message.split('\n')[0]?.slice(0, 500) ?? '',
     expected: value(detail, 'Expected'),
@@ -58,11 +62,12 @@ function failure(body: string) {
   }
 }
 
-function result(tag: string, body: string): TestResult {
-  const problem = failure(body)
+/** Tags are searched while CDATA is still out of the way, so printed text never counts. */
+function result(tag: string, body: string, restore: Restore): TestResult {
+  const problem = failure(body, restore)
   const seconds = Number(attribute(tag, 'time'))
   return {
-    name: attribute(tag, 'name').slice(0, 500),
+    name: redact(attribute(tag, 'name')).slice(0, 500),
     file: attribute(tag, 'classname').slice(0, 300),
     status: problem ? 'failed' : /<skipped\b/.test(body) ? 'skipped' : 'passed',
     seconds: Number.isFinite(seconds) ? seconds : 0,
@@ -77,9 +82,9 @@ export function readReport(xml: string): TestResult[] {
   const safe = xml
     .replaceAll('\uE000', '')
     .replaceAll(/<!\[CDATA\[[\s\S]*?\]\]>/g, (part) => `\uE000${kept.push(part) - 1}\uE000`)
-  const restore = (body: string) =>
+  const restore: Restore = (body) =>
     body.replaceAll(/\uE000(\d+)\uE000/g, (_, index) => kept[Number(index)] ?? '')
   return [...safe.matchAll(/<testcase\b((?:"[^"]*"|[^>"])*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g)]
     .slice(0, maxTests)
-    .map((found) => result(found[1] ?? '', restore(found[2] ?? '')))
+    .map((found) => result(found[1] ?? '', found[2] ?? '', restore))
 }

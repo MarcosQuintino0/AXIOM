@@ -9,19 +9,19 @@ const keyOf = (run: Pipeline) => `${run.project}#${run.id}#${run.updated}`
 /** Whether the pipeline can still change. */
 export const isOpen = (run: Pipeline) => !ended.has(run.status)
 
-type Reader = (run: Pipeline) => Promise<RunDetail>
+/** Where jobs, tests and logs come from. */
+export type DetailSource = Pick<GitHub, 'detail' | 'log'>
 
 /** Jobs, tests and logs already read. A finished run is read only once. */
 export class Details {
   private readonly kept = new Map<string, RunDetail>()
   private readonly times = new Map<string, number>()
   private readonly logs = new Map<string, string>()
+  /** Readings in progress, so that no run is read twice at the same time. */
+  private readonly reading = new Map<string, Promise<void>>()
   private readonly queue: Pipeline[] = []
   private working = 0
-  constructor(
-    private readonly github: GitHub,
-    private readonly reader: Reader = (run) => github.detail(run.project, run.id, !isOpen(run)),
-  ) {}
+  constructor(private readonly source: DetailSource) {}
 
   /** What is known now, without any request. */
   get(run: Pipeline): RunDetail | undefined {
@@ -35,21 +35,26 @@ export class Details {
   }
   async read(run: Pipeline) {
     const key = isOpen(run) ? `${run.project}#${run.id}` : keyOf(run)
-    const age = Date.now() - (this.times.get(key) ?? 0)
-    if (this.kept.has(key) && (!isOpen(run) || age < fresh)) return
+    const known = this.kept.get(key)
+    const failed = known?.gap && !known.jobs.length
+    const recent = Date.now() - (this.times.get(key) ?? 0) < fresh
+    if (known && (isOpen(run) ? recent : !failed)) return
+    const reading = this.reading.get(key) ?? this.load(key, run)
+    this.reading.set(key, reading)
+    await reading.finally(() => this.reading.delete(key))
+  }
+  private async load(key: string, run: Pipeline) {
+    this.kept.set(key, await this.source.detail(run.project, run.id, !isOpen(run)))
     this.times.set(key, Date.now())
-    const detail = await this.reader(run)
-    if (detail.gap && !detail.jobs.length) this.times.delete(key)
-    this.kept.set(key, detail)
   }
   async readLog(project: string, job: number) {
     if (this.logs.has(String(job))) return
-    const text = await this.github.log(project, job).catch(() => undefined)
+    const text = await this.source.log(project, job).catch(() => undefined)
     if (text !== undefined) this.logs.set(String(job), text)
   }
   /** Read many runs without making the page wait. */
   request(runs: Pipeline[]) {
-    const waiting = new Set(this.queue.map(keyOf))
+    const waiting = new Set([...this.queue.map(keyOf), ...this.reading.keys()])
     this.queue.push(
       ...runs.filter((run) => !isOpen(run) && !this.get(run) && !waiting.has(keyOf(run))),
     )

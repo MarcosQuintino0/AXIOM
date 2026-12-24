@@ -65,10 +65,17 @@ async function once({ folder, tests, signal }: SuiteRequest, command: Command) {
   }
 }
 
+/** The same title may run in more than one browser project. One failure is enough. */
+function named(results: TestResult[], name: string) {
+  const same = results.filter((item) => item.name === name)
+  const order = ['failed', 'skipped', 'passed'] as const
+  return order.map((status) => same.find((item) => item.status === status)).find(Boolean)
+}
+
 /** A failure without a compared value, such as a lost connection, proves nothing. */
 function outcome(result: TestResult | undefined) {
   if (result?.status === 'passed') return passed
-  return result?.status === 'failed' ? result.received : ''
+  return result?.status === 'failed' && result.received !== result.expected ? result.received : ''
 }
 function step(order: number, result: TestResult | undefined) {
   if (!result) return `${order}ª rodada: o teste não produziu resultado.`
@@ -76,8 +83,8 @@ function step(order: number, result: TestResult | undefined) {
   return `${order}ª rodada: ${result.message || 'o teste não passou'}. Esperado ${result.expected || 'não informado'}, retornado ${result.received || 'não informado'}.`
 }
 function compare(name: string, first: TestResult[], second: TestResult[]): Observation {
-  const one = first.find((item) => item.name === name)
-  const two = second.find((item) => item.name === name)
+  const one = named(first, name)
+  const two = named(second, name)
   const actual = outcome(one)
   const repeat = outcome(two)
   const expected = [one, two].find((item) => item?.status === 'failed')?.expected ?? passed
@@ -98,6 +105,7 @@ export async function runSuite(
   command: Command = run,
 ): Promise<Observation[]> {
   const { folder, base, tests, signal } = request
+  if (!tests.length) return []
   const missing = (reason: string) =>
     tests.map((name) => ({
       name,
