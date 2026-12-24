@@ -7,7 +7,15 @@ import type {
 import type { TipoDeVisita } from '../../../../contracts/screen-measure.js'
 import { gainPercent, median, round2 } from '../../shared/statistics.js'
 import { settledEarly } from './early-stop.js'
-import { type Arms, DECIDING, KINDS, type MeasureKey, MEASURES, valuesOf } from './measures.js'
+import {
+  type Arms,
+  DECIDING,
+  floorOf,
+  KINDS,
+  type MeasureKey,
+  MEASURES,
+  valuesOf,
+} from './measures.js'
 
 export const MIN_GAIN_PERCENT = 10
 export const MIN_PAIRS = 5
@@ -112,9 +120,6 @@ export function summarizeScreenPairs(
     pares_favoraveis: values.filter((item) => item.after < item.before).length,
   }
 }
-
-const floorOf = (key: MeasureKey, original: number) =>
-  Math.max(MEASURES[key]!.floor, original * (MEASURES[key]!.floorShare ?? 0))
 
 /** Share of pairs that must show a regression; a median alone moves by luck too often. */
 const CONSISTENT_SHARE = 0.8

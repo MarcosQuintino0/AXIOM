@@ -5,10 +5,10 @@ import type { MedidaDeTela } from '../../../contracts/screen-measure.js'
 import { read } from '../../../core/persistence/json.js'
 import type { RequestDiagnosis } from '../api/diagnose.js'
 import { buildMap, type PerformanceMap } from '../api/map.js'
+import { sameRoute } from '../shared/routes.js'
 import type { LoadedScreenMission } from '../shared/screen-mission.js'
 import { checkId } from '../shared/versions.js'
 import { type RouteUse, type ScreenDemand, screenDemand } from './bridge.js'
-import { sameRoute } from './routes.js'
 
 const SHOWN_ROUTES = 6
 

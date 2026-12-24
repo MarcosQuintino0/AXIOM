@@ -40,8 +40,12 @@ function answer(run: Run, rounds: RodadaDeTela[]): Answer {
   )
   const valores = { original: before, alterada: after }
   const behaviour = state.comportamento!
-  if (behaviour.reprovam.length)
-    return no(`o comportamento mudou em ${behaviour.reprovam.length} ponto(s)`, valores)
+  const [found] = behaviour.reprovam
+  if (found)
+    return no(
+      `o comportamento mudou em ${behaviour.reprovam.length} ponto(s), como ${found.tipo} em "${found.situacao}" (${found.janela}): ${found.alterada}`,
+      valores,
+    )
   if (!behaviour.leitura_confiavel)
     return no('a leitura do comportamento não é confiável: acerte o roteiro', valores)
   if (before === null || after === null || before <= 0)

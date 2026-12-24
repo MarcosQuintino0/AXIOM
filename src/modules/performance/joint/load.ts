@@ -1,7 +1,7 @@
 import type { VisitaMedida } from '../../../contracts/screen-measure.js'
 import { type CallCounts, callCounts, callsIncreased } from '../screen/measure/call-counts.js'
+import { routeOf } from '../shared/routes.js'
 import { median } from '../shared/statistics.js'
-import { routeOf } from './routes.js'
 
 export interface NewLoad {
   api_precisa_de_nova_carga: boolean

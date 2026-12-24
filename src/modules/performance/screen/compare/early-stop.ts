@@ -4,7 +4,7 @@ import type {
   ParDeTela,
 } from '../../../../contracts/screen-compare.js'
 import type { TipoDeVisita } from '../../../../contracts/screen-measure.js'
-import { DECIDING, KINDS, type MeasureKey, MEASURES } from './measures.js'
+import { DECIDING, floorOf, KINDS, type MeasureKey, MEASURES } from './measures.js'
 
 /**
  * The checkpoint of the early stop, fixed before any pair is looked at: after 3 pairs, a large and
@@ -16,8 +16,16 @@ export const EARLY_PAIRS = 3
 export const EARLY_GAIN_PERCENT = 30
 /** The noise of the original raises that gain by this factor, twice the one of the full proof. */
 const EARLY_NOISE_FACTOR = 4
-/** Pairs worse in one measure that send the run on to every planned pair. */
-const WARNING_PAIRS = 2
+/**
+ * Signs that another measure may have got worse, as shares of its floor: one pair beyond half of
+ * it or two beyond a quarter. In 1.8 million resamples with planted regressions none escaped.
+ */
+const SIGNS = [
+  { pairs: 1, share: 0.5 },
+  { pairs: 2, share: 0.25 },
+]
+/** A regression the 5-pair rule refuses is worse in 4 of 5 pairs, so also in 2 of the first 3. */
+const ANY_AMOUNT = { pairs: 2, share: 0 }
 
 export interface EarlyInput {
   pares: readonly ParDeTela[]
@@ -45,21 +53,25 @@ function largeGain(input: EarlyInput): boolean {
 }
 
 /**
- * Any other measure worse, by any amount, in two pairs. A regression the 5-pair rule refuses is
- * worse in at least 4 of 5 pairs, so also in 2 of the first 3: stopping early can never hide it.
+ * True when some other measure may be worse. A few milliseconds in two pairs are not a sign on
+ * their own, and one slower pair alone is not either: it takes both readings to go on.
  */
 function warningSign({ pares, medida, visita }: EarlyInput): boolean {
-  const worseIn = (kind: TipoDeVisita, key: MeasureKey) =>
-    pares.filter((pair) => {
-      const { before, after } = valueOf(pair, kind, key)
-      return before !== null && after !== null && after > before
-    }).length
-  return KINDS.some((kind) =>
-    (Object.keys(MEASURES) as MeasureKey[]).some(
-      (key) =>
-        !(kind === visita && key === DECIDING[medida].key) && worseIn(kind, key) >= WARNING_PAIRS,
-    ),
-  )
+  const seen = ({ pairs, share }: { pairs: number; share: number }) =>
+    KINDS.some((kind) =>
+      (Object.keys(MEASURES) as MeasureKey[])
+        .filter((key) => !(kind === visita && key === DECIDING[medida].key))
+        .some((key) => {
+          const worse = pares.filter((pair) => {
+            const { before, after } = valueOf(pair, kind, key)
+            return (
+              before !== null && after !== null && after - before > floorOf(key, before) * share
+            )
+          })
+          return worse.length >= pairs
+        }),
+    )
+  return seen(ANY_AMOUNT) && SIGNS.some(seen)
 }
 
 /** True when exactly the first 3 pairs are enough. It reads only those, so a resumed run agrees. */

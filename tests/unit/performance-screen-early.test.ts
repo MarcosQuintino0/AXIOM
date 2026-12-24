@@ -68,10 +68,12 @@ test('three pairs settle only a large gain in every pair', () => {
   assert.ok(!early(pairs([{}, {}, {}]), { ...stability, estavel: false }))
 })
 
-test('another measure worse in two pairs, by any amount, asks for every pair', () => {
-  assert.ok(early(pairs([{ conteudo_principal_ms: 900 }, {}, {}])), 'one pair is chance')
-  const slightly = { conteudo_principal_ms: 801 }
-  assert.ok(!early(pairs([slightly, slightly, {}])))
+test('another measure that may be worse asks for every pair, a few milliseconds do not', () => {
+  const main = (ms: number) => ({ conteudo_principal_ms: 800 + ms })
+  assert.ok(early(pairs([main(90), {}, {}])), 'one pair is chance')
+  assert.ok(early(pairs([main(20), main(20), main(20)])), 'nobody notices 20 ms')
+  assert.ok(!early(pairs([main(30), main(30), {}])))
+  assert.ok(!early(pairs([main(60), main(1), {}])))
 })
 
 function judge(pares: ParDeTela[]) {
@@ -286,7 +288,7 @@ test('a rehearsal says why the full proof is not worth it', async (t) => {
   } as const
   const cases: [number, Partial<ComportamentoDeTela>, RegExp][] = [
     [1950, {}, /sem ganho que apareça/],
-    [1000, { reprovam: [difference] }, /comportamento mudou/],
+    [1000, { reprovam: [difference] }, /comportamento mudou em 1 ponto.*: /],
     [1000, { leitura_confiavel: false }, /não é confiável/],
   ]
   for (const [altered, behaviour, reason] of cases) {

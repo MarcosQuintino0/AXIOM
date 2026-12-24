@@ -62,6 +62,10 @@ export const MEASURES: Readonly<Partial<Record<MeasureKey, Definition>>> = {
   requisicoes: { label: 'pedidos à rede', unit: '', floor: 3, value: (m) => m.requisicoes },
 }
 
+/** Smallest change for the worse that matters, given the value of the original. */
+export const floorOf = (key: MeasureKey, original: number) =>
+  Math.max(MEASURES[key]!.floor, original * (MEASURES[key]!.floorShare ?? 0))
+
 /** The measure that can decide, with the smallest absolute gain that counts. */
 export const DECIDING: Readonly<Record<MedidaQueDecide, { key: MeasureKey; minimum: number }>> = {
   'dados-prontos': { key: 'dados_prontos_ms', minimum: 100 },

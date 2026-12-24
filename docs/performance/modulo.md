@@ -90,7 +90,7 @@ Na tela, uma medida que não é a principal só aparece como maior ou menor quan
 
 1. O original é comparado com ele mesmo. Se a diferença passar do limite, o ambiente está instável e a medição para.
 2. Cada versão é aquecida e o período de aquecimento é descartado.
-3. As versões alternam em pelo menos cinco pares, invertendo a ordem. Na tela, três bastam quando o ganho é grande (30% ou quatro vezes o ruído, o que for maior, em cada par) e nenhuma outra medida piorou em dois deles.
+3. As versões alternam em pelo menos cinco pares, invertendo a ordem. Na tela, três bastam quando o ganho é grande (30% ou quatro vezes o ruído, o que for maior, em cada par) e nenhuma outra medida dá sinal de piora.
 4. Massa, carga e limites de recursos são iguais, com uma versão ligada por vez.
 5. As respostas são comparadas: registros, ordem, valores e erros.
 6. A CLI gera o diff entre as duas pastas medidas. O relatório confere os arquivos das rodadas e refaz o veredito antes de criar um chamado.

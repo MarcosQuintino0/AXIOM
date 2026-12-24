@@ -1,3 +1,4 @@
+import { routeOf } from '../../shared/routes.js'
 import type { ChamadaEsperada } from '../script-extras.js'
 import type { SituationReading } from './types.js'
 
@@ -59,11 +60,10 @@ function matching(rule: string, key: string): boolean {
   return own >= 0 && key.slice(own) === rule.slice(query) && samePath(pathOf(rule), pathOf(key))
 }
 
-/** Parts of a path that are an identifier: a number, a UUID or a long hexadecimal code. */
-const IDENTIFIER =
-  /(?<=\/)(?:\d+|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{16,})(?=\/|$)/gi
-
-const routeOf = (key: string) => pathOf(key).replace(IDENTIFIER, '{id}')
+function routeOfKey(key: string): string {
+  const [method = '', path = ''] = pathOf(key).split(' ')
+  return routeOf(method, path)
+}
 
 /** True when the declaration says exactly what happened to this call. */
 function exact(item: ChamadaEsperada, original: string[], changed: string[]): boolean {
@@ -88,7 +88,7 @@ type Lists = { original: string[]; changed: string[] }
 
 /** The `chamadas_esperadas` entries that would accept these differences, ready to be copied. */
 function suggestions(different: readonly string[], lists: Lists): string[] {
-  const routes = [...new Set(different.map(routeOf))].slice(0, 4)
+  const routes = [...new Set(different.map(routeOfKey))].slice(0, 4)
   return routes.flatMap((chamada) => {
     const count = (keys: string[]) => keys.filter((key) => matching(chamada, key)).length
     const item = { chamada, de: count(lists.original), para: count(lists.changed) }

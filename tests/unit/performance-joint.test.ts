@@ -16,7 +16,6 @@ import { describeBridge } from '../../src/modules/performance/joint/bridge-text.
 import { compareDependentJoint, compareJoint } from '../../src/modules/performance/joint/index.js'
 import { newLoadOf } from '../../src/modules/performance/joint/load.js'
 import { backendGroups, orderOf } from '../../src/modules/performance/joint/order.js'
-import { routeOf, sameRoute } from '../../src/modules/performance/joint/routes.js'
 import { renderReports, ticketBlocks } from '../../src/modules/performance/report/index.js'
 import type { WholeScreen } from '../../src/modules/performance/report/joint-model.js'
 import { jointSentences } from '../../src/modules/performance/report/joint-words.js'
@@ -24,6 +23,7 @@ import { loadModel } from '../../src/modules/performance/report/model.js'
 import { renderMarkdown } from '../../src/modules/performance/report/ticket-markdown.js'
 import type { CompareDeps } from '../../src/modules/performance/screen/compare/index.js'
 import type { Round } from '../../src/modules/performance/screen/measure/round.js'
+import { routeOf, sameRoute } from '../../src/modules/performance/shared/routes.js'
 import { loadScreenMission } from '../../src/modules/performance/shared/screen-mission.js'
 import {
   recordComparison,

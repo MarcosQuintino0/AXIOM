@@ -1,4 +1,5 @@
 import type { TipoDeVisita } from '../../../../contracts/screen-measure.js'
+import { routeOf } from '../../shared/routes.js'
 import type { Lead } from './lead.js'
 import { rows } from './metrics.js'
 import { short } from './page-leads.js'
@@ -22,13 +23,13 @@ function movedElement({ run, shifts }: MeasuredVisit): string | undefined {
   return worst?.node?.selector ?? [...shifts].sort((a, b) => b.score - a.score)[0]?.moved
 }
 
-/** The data call whose answer arrived right before the element moved. */
+/** The data calls answered right before the element moved; which one moved it is not known. */
 function answerBefore({ visit, shifts }: MeasuredVisit, element: string): string {
   const last = short(element).split(' > ').at(-1)!
   const own = shifts.filter((item) => short(item.moved).endsWith(last))
   const [moment] = [...(own.length ? own : shifts)].sort((a, b) => b.score - a.score)
   if (moment?.at === undefined) return ''
-  const call = visit.chamadas
+  const calls = visit.chamadas
     .filter(
       (item) =>
         item.tipo === 'dados' &&
@@ -36,8 +37,12 @@ function answerBefore({ visit, shifts }: MeasuredVisit, element: string): string
         item.fim_ms <= moment.at! &&
         moment.at! - item.fim_ms <= AFTER_ANSWER_MS,
     )
-    .sort((a, b) => b.fim_ms! - a.fim_ms!)[0]
-  return call ? `, depois da resposta de ${call.metodo} ${call.caminho}` : ''
+    .sort((a, b) => b.fim_ms! - a.fim_ms!)
+  const routes = [...new Set(calls.map((item) => routeOf(item.metodo, item.caminho)))].slice(0, 4)
+  if (!routes.length) return ''
+  return routes.length === 1
+    ? `, depois da resposta de ${routes[0]}`
+    : `, depois das respostas de ${routes.join(', ')} (confira no código qual delas insere conteúdo acima)`
 }
 
 /** Visits of one kind where only some jumped; a jump in every visit has its own lead. */

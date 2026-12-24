@@ -1,5 +1,5 @@
 import type { Comparacao } from '../../../contracts/performance.js'
-import { sameRoute } from '../joint/routes.js'
+import { sameRoute } from '../shared/routes.js'
 import { median } from '../shared/statistics.js'
 import type { Problems } from './shape.js'
 

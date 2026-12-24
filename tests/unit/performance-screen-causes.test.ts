@@ -52,6 +52,20 @@ test('a chain of queued calls is one line with the most parallel work could save
   ])
 })
 
+test('a queue with one call per row asks for a batch instead of parallel calls', () => {
+  const path = (row: number) => `/itens/${row}/saldo`
+  const found = texts({
+    calls: [1, 2, 3].map((row) =>
+      call(path(row), row * 100, row * 100 + 90, row > 1 ? `GET ${path(row - 1)}` : null),
+    ),
+  })
+  assert.match(
+    found[0]!,
+    /uma chamada por linha \(GET \/itens\/\{id\}\/saldo\): busque todas em lote/,
+  )
+  assert.doesNotMatch(found[0]!, /Em paralelo/)
+})
+
 test('a shift names the unsized image and the content inserted above, once per element', () => {
   const item = (score: number, cause?: string) => ({
     node: { selector: 'main > section > figure.grafico' },

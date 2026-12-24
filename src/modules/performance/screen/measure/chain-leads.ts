@@ -1,4 +1,5 @@
 import type { ChamadaDaTela } from '../../../../contracts/screen-measure.js'
+import { routeOf } from '../../shared/routes.js'
 import type { CauseInput, Lead } from './lead.js'
 
 const duration = (call: ChamadaDaTela) => (call.fim_ms ?? call.inicio_ms) - call.inicio_ms
@@ -51,6 +52,15 @@ function names(chain: readonly ChamadaDaTela[]): string {
   return kept.map(text).join(' -> ') + (more ? ` (e mais ${more})` : '')
 }
 
+/** What to do with a queue: one call per row asks for a batch, not for all of them at once. */
+function advice(chain: readonly ChamadaDaTela[], saving: number): string {
+  const routes = chain.map((call) => routeOf(call.metodo, call.caminho))
+  const perRow = routes.find((route) => routes.filter((other) => other === route).length > 2)
+  if (perRow && perRow.includes('{id}'))
+    return `É uma chamada por linha (${perRow}): busque todas em lote, em uma chamada só, até ${saving} ms a menos. Disparar todas juntas ajuda uma pessoa e pesa no servidor para as outras.`
+  return `Em paralelo economizaria no máximo ${saving} ms; confirme se uma usa o resultado da outra.`
+}
+
 /** One line per chain, with the most that running it in parallel could save. */
 export function queued(input: CauseInput): Lead[] {
   return chains(input.calls).flatMap((chain) => {
@@ -61,7 +71,7 @@ export function queued(input: CauseInput): Lead[] {
     return [
       {
         impact: saving,
-        text: `Fila de ${chain.length} chamadas: ${names(chain)}. Em paralelo economizaria no máximo ${saving} ms; confirme se uma usa o resultado da outra.`,
+        text: `Fila de ${chain.length} chamadas: ${names(chain)}. ${advice(chain, saving)}`,
       },
     ]
   })

@@ -1,6 +1,6 @@
 import type { ChamadaDaTela, MedidaDeTela } from '../../../contracts/screen-measure.js'
 import { type Interval, union } from '../screen/measure/split.js'
-import { routeOf } from './routes.js'
+import { routeOf } from '../shared/routes.js'
 
 /** A gain below this cannot be proven, so the user would hardly feel it. */
 const FELT_SHARE = 0.1

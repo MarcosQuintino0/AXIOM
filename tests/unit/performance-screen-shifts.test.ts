@@ -40,6 +40,14 @@ test('a jump in only part of the visits is told with the element and the answer 
   assert.equal(lead!.impact, 362)
 })
 
+test('several answers right before the jump are all told, one per route', () => {
+  const jumped = visit(0.181, moved)
+  const answered = (caminho: string) => ({ ...call, caminho }) as (typeof jumped.visit.chamadas)[0]
+  jumped.visit.chamadas = ['/api/itens/1', '/api/itens/2', '/api/resumo'].map(answered)
+  const [lead] = intermittentShifts([jumped, visit(0)])
+  assert.match(lead!.text, /respostas de GET \/api\/itens\/\{id\}, GET \/api\/resumo \(confira/)
+})
+
 test('no lead when every visit jumps, none does or the shift is tiny', () => {
   assert.deepEqual(intermittentShifts([visit(0.18), visit(0.17)]), [])
   assert.deepEqual(intermittentShifts([visit(0), visit(0)]), [])
