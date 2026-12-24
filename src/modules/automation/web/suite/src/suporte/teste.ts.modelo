@@ -14,16 +14,28 @@ interface Apoios {
   chamadasNaFalha: void
 }
 
-async function desfazerTudo(acoes: { nome: string; desfazer: () => Promise<unknown> }[]) {
-  const falhas: string[] = []
-  for (const { nome, desfazer } of acoes.reverse()) {
+type Acao = { nome: string; desfazer: () => Promise<unknown> }
+
+/** Desfaz uma por vez e devolve as que falharam, com o erro. */
+async function desfazer(acoes: Acao[]) {
+  const falhas: { acao: Acao; erro: string }[] = []
+  for (const acao of acoes) {
     try {
-      await desfazer()
+      await acao.desfazer()
     } catch (erro) {
-      falhas.push(`${nome}: ${erro instanceof Error ? erro.message : String(erro)}`)
+      falhas.push({ acao, erro: erro instanceof Error ? erro.message : String(erro) })
     }
   }
-  if (falhas.length) throw new Error(`Falha na limpeza. Dados podem ter sobrado. ${falhas.join(' | ')}`)
+  return falhas
+}
+
+/** Ordem inversa da criação. O que falhar ganha uma segunda chance no fim, depois do resto. */
+async function desfazerTudo(acoes: Acao[]) {
+  const primeira = await desfazer(acoes.reverse())
+  const falhas = await desfazer(primeira.map(({ acao }) => acao))
+  if (!falhas.length) return
+  const lista = falhas.map(({ acao, erro }) => `${acao.nome}: ${erro}`).join(' | ')
+  throw new Error(`Falha na limpeza. Dados podem ter sobrado. ${lista}`)
 }
 
 /** Acrescente aqui as fixtures da suíte (massa, telas, API). Os testes importam este `test`. */
@@ -35,8 +47,8 @@ export const test = base.extend<Apoios>({
     async ({ page }, usar) => {
       // Depende da página para rodar enquanto o navegador ainda está aberto.
       void page
-      const acoes: { nome: string; desfazer: () => Promise<unknown> }[] = []
-      await usar({ registrar: (nome, desfazer) => acoes.push({ nome, desfazer }) })
+      const acoes: Acao[] = []
+      await usar({ registrar: (nome, acao) => acoes.push({ nome, desfazer: acao }) })
       await desfazerTudo(acoes)
     },
     { timeout: 60_000 },
