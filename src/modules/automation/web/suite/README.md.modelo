@@ -11,9 +11,22 @@ Testes de tela com Playwright. O plano (`plano.json`) liga cada teste a uma regr
 ## Usar
 
 - Ver uma tela: `npm run mapa -- /rota --perfil NOME`.
-- Conferir tipos e lint: `npm run conferir`.
+- Arrumar a formatação: `npm run formatar`.
+- Conferir tipos, lint e formatação: `npm run conferir`.
 - Rodar: `npm run testar`.
 - Provar a entrega (a partir do QA Intelligence): `qa automation web prove PASTA`.
+
+## Onde fica cada coisa
+
+| Pasta | Conteúdo | Não entra |
+| --- | --- | --- |
+| `tests/ASSUNTO/` | Um arquivo por assunto: condição, ação e conferência | Rota, localizador repetido, montagem de dados |
+| `src/telas/` | Uma tela por arquivo: localizadores e ações com nome do negócio | `expect` de regra |
+| `src/massa/` | Um arquivo por assunto: criar, reler e limpar dados | Localizador, conferência |
+| `src/suporte/` | Acesso, ambiente, API e as fixtures em `teste.ts` | Regra do produto |
+| `docs/` | Fontes, perfil do sistema e [garantias gerais](docs/garantias.md) | |
+
+Um passo usado em dois testes vira ação da tela, massa ou fixture. Resposta simulada usada em dois testes vira função em `src/suporte/respostas.ts`.
 
 ## Regras da suíte
 

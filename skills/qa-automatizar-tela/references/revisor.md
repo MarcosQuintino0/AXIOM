@@ -8,7 +8,7 @@ Você revisa uma suíte de testes de tela. Só leia: não altere arquivos, não 
 
 Leia `plano.json`, as fontes citadas, `tests/`, `src/telas/`, `src/massa/` e o resumo de `evidencias/prova.json`. Para cada caso responda, com base na fonte e não na tela:
 
-1. **Esperado.** O trecho citado determina exatamente o que o teste exige? Refaça a conta ou a condição sem olhar o valor do teste. Se a fonte não determina, é regra inventada.
+1. **Esperado.** O trecho citado determina exatamente o que o teste exige? Refaça a conta ou a condição sem olhar o valor do teste. Confira cada `expect`, não só o título: texto, status, botão e valor inicial sem trecho são regra inventada. Caso `INV-…` tem `docs/garantias.md` como fonte.
 2. **Defeito congelado.** Algum teste verde aceita um comportamento que a fonte proíbe? Alguma regra foi reescrita no plano mais fraca ou diferente do trecho?
 3. **Defeito declarado.** A regra vale nas condições do teste? O observado contradiz mesmo o trecho?
 4. **Força.** Que erro comum de programação passaria por este teste? Que valor, situação ou perfil citado pela regra ficou sem teste? Falta reler o gravado, o outro lado do limite, quem não pode, o item que não deveria aparecer? Os motivos em `sabotagemAceita` se sustentam?

@@ -23,9 +23,7 @@ export function enderecoPermitido(valor: string): string {
   if (!['http:', 'https:'].includes(protocol) || username || password)
     throw new Error('O endereço precisa ser http(s) sem usuário e senha')
   if (!ehLocal(hostname) && !hostsAutorizados().includes(hostname))
-    throw new Error(
-      `O host ${hostname} não é local nem está em QA_HOSTS_DE_TESTE. Nunca rode em produção.`,
-    )
+    throw new Error(`O host ${hostname} não é local nem está em QA_HOSTS_DE_TESTE. Nunca rode em produção.`)
   return valor
 }
 

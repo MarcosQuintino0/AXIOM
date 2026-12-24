@@ -13,6 +13,7 @@ import { checkCode } from './assertions.js'
 import { checkCases } from './cases.js'
 import { alert, blocker, type Issue } from './model.js'
 import { checkSources } from './sources.js'
+import { checkStructure } from './structure.js'
 
 const TABLE =
   'Use uma constante com nome e um laço simples: const CASOS = [{ titulo: "… [ID]", … }] e ' +
@@ -34,9 +35,14 @@ function codeIssues(suite: string, plan: Plan) {
   const invariant = new Set(
     plan.casos.filter(({ regra }) => Object.hasOwn(INVARIANTS, regra)).map(({ id }) => id),
   )
-  return [...codeFiles(suite, 'tests'), ...codeFiles(suite, 'src')]
+  const files = [...codeFiles(suite, 'tests'), ...codeFiles(suite, 'src')]
     .filter((file) => !MECHANISM.includes(file))
-    .flatMap((file) => checkCode(file, readFileSync(join(suite, file), 'utf8'), invariant))
+    .map((file) => ({ file, text: readFileSync(join(suite, file), 'utf8') }))
+  const specs = files.filter(({ file }) => file.endsWith('.spec.ts'))
+  return [
+    ...files.flatMap(({ file, text }) => checkCode(file, text, invariant)),
+    ...checkStructure(specs, invariant),
+  ]
 }
 
 function standardsIssues(suite: string) {

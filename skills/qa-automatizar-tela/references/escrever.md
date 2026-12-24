@@ -10,7 +10,7 @@ Primeiro, varra a regra e anote o que ela alcança. Cada item é um erro diferen
 - quando ela diz o que é válido: vazio, só espaços, zero, negativo, decimal e formato errado;
 - cada ação que ela governa (criar e também editar) e cada lugar da tela onde a ação existe;
 - cadastro inativo, vencido ou já usado, quando ela fala em disponível, válido ou único;
-- em regra de data: virada do dia e do mês, e usuário em fuso diferente do servidor.
+- em regra de data: virada do dia e do mês, e usuário em fuso diferente do servidor. Se a fonte não diz de quem é o dia, isso é pergunta.
 
 O que a regra não decide continua sendo pergunta. Só descarte um caso quando outro já acusa o mesmo erro com a mesma classe de valor.
 
@@ -18,7 +18,7 @@ Depois percorra a lista e use o que se aplica:
 
 - **Caminho principal** até o efeito final, relido depois de recarregar ou por outra via.
 - **Limites**: o último valor aceito e o primeiro recusado, dos dois lados. Texto com espaços nas pontas quando a regra fala em tamanho.
-- **Recusas**: a mensagem aparece, nada foi gravado e o que foi digitado continua lá.
+- **Recusas**: a tela avisa e nada foi gravado.
 - **Permissão e estado**: quem pode e quem não pode; ação indisponível fora do estado certo.
 - **Cálculo**: valores desiguais e quantidades maiores que 1, com o esperado calculado por você a partir da regra. Dados redondos ou iguais escondem erro.
 - **Listas**: filtro com itens que entram e itens que ficam de fora, ordem com três valores distintos, borda de data, troca de página.
@@ -50,10 +50,12 @@ test.describe('Cancelar reserva', () => {
 
 - **Título**: condição e efeito, com o ID no fim. Quem lê só o título sabe o que quebrou.
 - **Tamanho**: 5 a 20 linhas. Preparo na fixture, ação na tela, conferência no teste. Sem comentário que repete o código.
-- **Telas** (`src/telas/*.tela.ts`): só localizadores e ações. A conferência fica visível no teste.
+- **Lugar certo**: siga a tabela do `README.md` da suíte. Localizador e ação ficam em `src/telas`, dados em `src/massa` sobre `clienteApi`, e a conferência fica visível no teste. O que se repete em dois testes ganha um nome em um lugar só.
+- **Nomes**: do negócio e em português. A função diz tudo o que faz (`abrirComItem`, não `preencher`) e recebe o valor esperado em vez de escondê-lo. Dados com mais de um campo são objetos com nome, não listas por posição.
 - **Localizador**: papel e nome acessível, depois rótulo, depois texto. Dentro de linha ou cartão, filtre pelo dado do teste. Nunca classe, posição, `id` ou estrutura de HTML. Sem nome acessível, use o localizador mais estável e anote a falta.
 - **Valor ao lado de um rótulo**: localize a linha, o grupo ou o cartão e confira o valor nele. Sem recipiente com nome, procure o texto inteiro: ``getByText(`Total: ${valor}`)``. Achar só o rótulo quebra quando o valor muda de elemento.
-- **Textos**: só exija o texto exato quando a regra o define. Senão, confira que o alerta aparece e fala do assunto.
+- **Cada `expect` responde a um trecho da fonte.** Texto do aviso, código HTTP, botão que some ou fica desabilitado, parâmetro na URL, valor inicial e tamanho de página só entram quando a regra diz. Se ela só diz que é recusado, confira que há aviso visível e que nada foi gravado.
+- **Garantia geral**: caso `INV-…` tem teste separado e cita `docs/garantias.md` no cabeçalho. Não some a garantia ao teste de outra regra.
 - **Espera**: pela condição que o usuário vê. Antes da primeira ação, espere o último dado que a tela carrega. Nunca tempo fixo.
 - **Dados**: cada teste cria os seus pela API, com nome único, e registra a limpeza logo depois de criar. Crie só a quantidade que a regra pede e, se forem muitos, em paralelo. Nunca conte com registro fixo, ordem da lista ou total geral. Listas compartilhadas são filtradas pelo dado do teste.
 - **Limpeza**: exclua o que criou, pelo ID que a criação devolveu e não pelo nome. O que não dá para excluir vai ao estado final do sistema (concluído, cancelado, inativo), sem reservar estoque nem ficar em andamento. Depois da suíte, confira se sobrou algo.

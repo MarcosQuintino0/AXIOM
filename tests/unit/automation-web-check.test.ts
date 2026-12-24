@@ -5,8 +5,10 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 import { checkSuite } from '../../src/modules/automation/web/check/index.js'
+import { checkStructure } from '../../src/modules/automation/web/check/structure.js'
 import { createSuite } from '../../src/modules/automation/web/create.js'
 import { suiteHash } from '../../src/modules/automation/web/files.js'
+import { INVARIANTS } from '../../src/modules/automation/web/invariants.js'
 import {
   CASE,
   type PlanParts,
@@ -281,4 +283,51 @@ test('a table cannot carry invariant cases or hide its rows', (context) => {
   const filtered = TABLE.replace('of VALORES)', 'of VALORES.slice(1))')
   put(suite, 'tests/itens/salvar.spec.ts', specText(filtered))
   assert.ok(codes(suite).includes('tabela-ilegivel'))
+})
+
+const refusal = (
+  id: string,
+  value: string,
+  extra = '',
+) => `  test('Nome ${value} é recusado [${id}]', async ({ tela }) => {
+    await tela.salvar('${value}')
+    await expect(tela.aviso).toBeVisible()${extra}
+  })`
+
+test('three tests that differ only in data must become a table', () => {
+  const file = 'tests/itens/recusas.spec.ts'
+  const three = ['IT-01', 'IT-02', 'IT-03'].map((id, index) => refusal(id, 'x'.repeat(index)))
+  const found = (tests: string[], invariant = new Set<string>()) =>
+    checkStructure([{ file, text: specText(tests.join('\n')) }], invariant).map(
+      ({ codigo }) => codigo,
+    )
+  assert.deepEqual(found(three), ['testes-iguais'])
+  assert.deepEqual(found(three.slice(1)), [])
+  assert.deepEqual(found(three, new Set(['IT-02'])), [])
+  const different = refusal('IT-04', 'y', '\n    await expect(tela.lista).toBeVisible()')
+  assert.deepEqual(found([...three.slice(1), different]), [])
+})
+
+test('a page locator written in two tests belongs to the page object', () => {
+  const uses = (id: string, name: string) => ({
+    file: `tests/itens/${id}.spec.ts`,
+    text: specText(`  test('Abre [${id}]', async ({ page }) => {
+    await expect(page.getByRole('cell', { name: '${name}' })).toBeVisible()
+  })`),
+  })
+  const found = (second: string) =>
+    checkStructure([uses('IT-01', 'a'), uses('IT-02', second)], new Set()).map(
+      ({ codigo }) => codigo,
+    )
+  assert.deepEqual(found('a'), ['localizador-repetido'])
+  assert.deepEqual(found('b'), [])
+})
+
+test('the written guarantees match the catalogue', (context) => {
+  const text = readFileSync(join(webSuite(context).suite, 'docs/garantias.md'), 'utf8')
+  const rows = [...text.matchAll(/^\| `(INV-\w+)` \| (.+?) \| (.+?) \|$/gm)]
+  assert.deepEqual(
+    Object.fromEntries(rows.map(([, id, rule, limit]) => [id, { text: rule, limit }])),
+    INVARIANTS,
+  )
 })

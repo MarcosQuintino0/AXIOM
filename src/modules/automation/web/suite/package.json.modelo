@@ -5,15 +5,18 @@
   "engines": { "node": ">=24" },
   "scripts": {
     "testar": "playwright test",
-    "conferir": "tsc --noEmit && eslint .",
+    "formatar": "prettier --write src tests",
+    "conferir": "tsc --noEmit && eslint . && prettier --check src tests",
     "mapa": "node ferramentas/mapa.ts"
   },
+  "prettier": { "printWidth": 110, "semi": false, "singleQuote": true, "endOfLine": "auto" },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.66.0",
     "@types/node": "24.19.5",
     "eslint": "10.17.0",
     "eslint-plugin-playwright": "2.12.3",
+    "prettier": "3.10.2",
     "typescript": "5.9.3",
     "typescript-eslint": "8.77.0"
   }

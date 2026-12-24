@@ -1,0 +1,12 @@
+# Garantias gerais
+
+Valem em qualquer sistema e são a fonte dos casos com regra `INV-…`. Nenhuma define número, mensagem, permissão ou aparência. Se um documento do produto disser o contrário, vale o documento.
+
+| Código | Garantia | Limite |
+| --- | --- | --- |
+| `INV-GRAVA` | O que a pessoa preencheu e a tela confirmou é o que se lê depois. | Só para campos preenchidos pelo teste; não vale para valores que o sistema calcula. |
+| `INV-ERRO` | Falha do servidor nunca aparece como sucesso nem como lista vazia, e o digitado não some. | Não define o texto da mensagem de erro. |
+| `INV-DESISTE` | Cancelar ou fechar sem confirmar não grava. | Não vale para telas que anunciam salvamento automático. |
+| `INV-DUPLO` | Dois cliques seguidos em salvar criam um registro só. | Só para a criação de um registro, não para ações que somam a cada clique. |
+| `INV-SOMA` | O total exibido é a soma das parcelas exibidas. | Só quando a tela não mostra desconto, taxa ou outro ajuste. |
+| `INV-FILTRO` | A lista filtrada só traz itens que atendem ao filtro visível. | Não define quais itens precisam aparecer nem a ordem. |
