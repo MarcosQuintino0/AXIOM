@@ -1,0 +1,118 @@
+import { INVARIANTS } from '../invariants.js'
+import type { Plan } from '../plan.js'
+import { blocker, type Issue } from './model.js'
+
+export interface DeclaredTest {
+  id: string
+  file: string
+  line?: number
+  excluded: boolean
+}
+
+function repeated(ids: string[]) {
+  return [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))]
+}
+
+function identities(plan: Plan, tests: DeclaredTest[]) {
+  const groups = [plan.fontes, plan.regras, plan.casos, plan.perguntas, plan.defeitos]
+  const inPlan = groups.flatMap((items) => repeated(items.map(({ id }) => id)))
+  return [
+    ...inPlan.map((id) => blocker('id-repetido', id, 'Use um ID único no plano.')),
+    ...repeated(tests.map(({ id }) => id)).map((id) =>
+      blocker('id-repetido', id, 'Cada ID de caso tem um único teste. Separe ou renomeie.'),
+    ),
+  ]
+}
+
+function ruleIssues(plan: Plan) {
+  const covered = new Set(plan.casos.map(({ regra }) => regra))
+  const skipped = new Set(plan.semTeste.map(({ regra }) => regra))
+  const asked = (id: string) =>
+    plan.perguntas.some(
+      (item) => item.regra === id || (item.duvida + ' ' + item.impacto).includes(id),
+    )
+  const known = new Set(plan.regras.map(({ id }) => id))
+  return [
+    ...plan.regras
+      .filter(({ id }) => !covered.has(id) && !skipped.has(id) && !asked(id))
+      .map(({ id }) =>
+        blocker('regra-sem-caso', id, 'Crie um caso, justifique em "semTeste" ou abra pergunta.'),
+      ),
+    ...plan.casos
+      .filter(({ regra }) => !known.has(regra) && !Object.hasOwn(INVARIANTS, regra))
+      .map(({ id, regra }) =>
+        blocker(
+          'regra-desconhecida',
+          id,
+          `A regra ${regra} não está no plano nem no catálogo INV-.`,
+        ),
+      ),
+  ]
+}
+
+function testIssues(plan: Plan, tests: DeclaredTest[]) {
+  const written = new Set(tests.map(({ id }) => id))
+  const planned = new Set(plan.casos.map(({ id }) => id))
+  return [
+    ...plan.casos
+      .filter(({ id }) => !written.has(id))
+      .map(({ id }) =>
+        blocker('caso-sem-teste', id, 'Escreva o teste com o título "Condição e efeito [ID]".'),
+      ),
+    ...tests
+      .filter(({ id }) => !planned.has(id))
+      .map(({ id, file }) =>
+        blocker('teste-sem-caso', `${file} [${id}]`, 'Registre o caso em "casos" com sua regra.'),
+      ),
+    ...tests
+      .filter(({ excluded }) => excluded)
+      .map(({ id, file }) =>
+        blocker('teste-ignorado', `${file} [${id}]`, 'Remova skip ou fixme. Defeito vai no plano.'),
+      ),
+  ]
+}
+
+/** Invariants never justify a concrete number, message, limit or permission. */
+function invariantIssues(plan: Plan) {
+  const byInvariant = plan.casos.filter(({ regra }) => Object.hasOwn(INVARIANTS, regra))
+  const kinds = byInvariant.filter(({ tipo }) => tipo === 'limite' || tipo === 'permissao')
+  const defects = plan.defeitos.filter(
+    ({ casos, esperado }) =>
+      /\d|["“”']/.test(esperado) && byInvariant.some(({ id }) => casos.includes(id)),
+  )
+  const message = 'Limite, permissão, número e mensagem exigem regra com fonte.'
+  return [
+    ...kinds.map(({ id }) => blocker('invariante-insuficiente', id, message)),
+    ...defects.map(({ id }) => blocker('invariante-insuficiente', id, message)),
+  ]
+}
+
+function defectIssues(plan: Plan) {
+  const planned = new Set(plan.casos.map(({ id }) => id))
+  return plan.defeitos
+    .filter(({ casos }) => !casos.length || casos.some((id) => !planned.has(id)))
+    .map(({ id }) =>
+      blocker('defeito-sem-caso', id, 'Ligue o defeito a casos existentes em "casos".'),
+    )
+}
+
+/** Keep the plan and the written tests in one-to-one correspondence. */
+export function checkCases(plan: Plan, tests: DeclaredTest[]): Issue[] {
+  const critical = plan.casos.some(({ risco }) => risco === 'critico')
+  return [
+    ...identities(plan, tests),
+    ...ruleIssues(plan),
+    ...testIssues(plan, tests),
+    ...invariantIssues(plan),
+    ...defectIssues(plan),
+    ...(critical
+      ? []
+      : [
+          blocker(
+            'caso-critico-ausente',
+            'plano.json',
+            'Marque como "critico" o que não pode falhar.',
+          ),
+        ]),
+  ]
+}

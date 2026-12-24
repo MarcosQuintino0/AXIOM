@@ -1,0 +1,124 @@
+import type { BrowserContext, Response } from '@playwright/test'
+
+import { type Enviado, ehEscrita, lerEnviado, lerJson, nomeSecreto, normalizarCaminho } from './rede.ts'
+
+// Mecanismo da prova. Não altere: a conferência recusa a suíte se este arquivo mudar.
+
+export interface Chamada {
+  metodo: string
+  caminho: string
+  origem: string
+  escrita: boolean
+  status: number
+  tipo: string
+  enviado: Enviado
+  /** Só o necessário para repetir a resposta. Sem cookie, autorização ou segredo. */
+  cabecalhos: Record<string, string>
+  corpo: string
+}
+
+const CORPO_MAXIMO = 200_000
+
+function semSegredos(texto: string): string {
+  const json = lerJson(texto)
+  if (json === undefined) return texto.replace(/(name="[^"]*(?:csrf|token)[^"]*"[^>]*value=")[^"]*/gi, '$1')
+  return JSON.stringify(json, (nome, valor: unknown) => (nomeSecreto(nome) ? '' : valor))
+}
+
+async function descrever(resposta: Response): Promise<Chamada> {
+  const pedido = resposta.request()
+  const todos = await resposta.allHeaders()
+  const cabecalhos = Object.fromEntries(
+    Object.entries(todos).filter(
+      ([nome]) => nome === 'location' || nome === 'content-type' || nome.startsWith('access-control-'),
+    ),
+  )
+  // Endereço de redirecionamento com código ou token na consulta não é guardado inteiro.
+  const destino = cabecalhos['location']
+  if (destino && /(?:token|code|secret|key)=/i.test(destino))
+    cabecalhos['location'] = destino.replace(/[?#].*$/, '')
+  const tipo = cabecalhos['content-type'] ?? ''
+  let corpo = ''
+  if (/json|html|text\/plain/.test(tipo)) {
+    // Redirecionamento e página já fechada não têm corpo legível.
+    corpo = await resposta.text().catch(() => '')
+  }
+  return {
+    metodo: pedido.method(),
+    caminho: normalizarCaminho(pedido.url()),
+    origem: new URL(pedido.url()).origin,
+    escrita: ehEscrita(pedido),
+    status: resposta.status(),
+    tipo,
+    enviado: lerEnviado(pedido),
+    cabecalhos,
+    corpo: corpo.length > CORPO_MAXIMO ? '' : semSegredos(corpo),
+  }
+}
+
+interface Digitado {
+  valor: string
+  opcoes: string[]
+}
+
+/** Roda dentro da página: anota o que a pessoa (o teste) preencheu. Senhas nunca são lidas. */
+function observarCampos(): void {
+  const anotar = (evento: Event) => {
+    const campo = evento.target
+    const enviar = (window as unknown as { qaDigitou?: (item: unknown) => void }).qaDigitou
+    if (!enviar) return
+    // Campo com nome de segredo nunca é lido, mesmo sem ser do tipo senha.
+    const nome = campo instanceof Element ? `${campo.getAttribute('name') ?? ''} ${campo.id}` : ''
+    if (/senha|password|passwd|secret|token|csrf|api.?key/i.test(nome)) return
+    if (campo instanceof HTMLSelectElement)
+      enviar({ valor: campo.value, opcoes: [...campo.options].map((opcao) => opcao.value) })
+    else if (campo instanceof HTMLTextAreaElement) enviar({ valor: campo.value, opcoes: [] })
+    else if (campo instanceof HTMLInputElement && campo.type !== 'password') {
+      const marcavel = campo.type === 'checkbox'
+      const grupo =
+        campo.type === 'radio'
+          ? [...document.querySelectorAll('input[type=radio]')]
+              .filter((item) => (item as HTMLInputElement).name === campo.name)
+              .map((item) => (item as HTMLInputElement).value)
+          : []
+      enviar({ valor: marcavel ? String(campo.checked) : campo.value, opcoes: grupo })
+    }
+  }
+  document.addEventListener('input', anotar, true)
+  document.addEventListener('change', anotar, true)
+}
+
+async function textoVisivel(contexto: BrowserContext): Promise<string> {
+  const textos = await Promise.all(
+    contexto.pages().map((pagina) =>
+      pagina
+        .evaluate(() =>
+          [
+            document.body.innerText,
+            ...[...document.querySelectorAll('input:not([type=password]),textarea')].map(
+              (campo) => (campo as HTMLInputElement).value,
+            ),
+          ].join('\n'),
+        )
+        .catch(() => ''),
+    ),
+  )
+  return textos.join('\n')
+}
+
+/** Observa as chamadas feitas pela tela até o fim do teste. */
+export async function gravar(contexto: BrowserContext) {
+  const pendentes: Promise<Chamada>[] = []
+  const digitados: Digitado[] = []
+  await contexto.exposeBinding('qaDigitou', (_fonte, item: Digitado) => digitados.push(item))
+  await contexto.addInitScript(observarCampos)
+  contexto.on('response', (resposta) => {
+    if (['fetch', 'xhr', 'document'].includes(resposta.request().resourceType()))
+      pendentes.push(descrever(resposta))
+  })
+  return async () => {
+    const tela = await textoVisivel(contexto)
+    const chamadas = await Promise.all(pendentes)
+    return { chamadas, digitados, tela }
+  }
+}

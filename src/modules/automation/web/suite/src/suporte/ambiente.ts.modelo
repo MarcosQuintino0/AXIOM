@@ -1,0 +1,34 @@
+import { existsSync } from 'node:fs'
+
+if (existsSync('.env')) process.loadEnvFile('.env')
+
+const LOCAIS = ['localhost', '127.0.0.1', '[::1]']
+
+function hostsDeTeste(): string[] {
+  return (process.env.QA_HOSTS_DE_TESTE ?? '')
+    .split(',')
+    .map((host) => host.trim().toLowerCase())
+    .filter(Boolean)
+}
+
+/** Aceita só o computador local ou um host autorizado. Qualquer outro para antes do primeiro clique. */
+export function enderecoBase(): string {
+  const valor = process.env.QA_BASE_URL
+  if (!valor) throw new Error('Defina QA_BASE_URL com o endereço do ambiente de teste (veja .env.exemplo)')
+  const { protocol, hostname, username, password } = new URL(valor)
+  if (!['http:', 'https:'].includes(protocol) || username || password)
+    throw new Error('QA_BASE_URL deve ser um endereço http(s) sem usuário e senha')
+  const local = LOCAIS.includes(hostname) || hostname.endsWith('.localhost')
+  if (!local && !hostsDeTeste().includes(hostname))
+    throw new Error(
+      `O host ${hostname} não é local nem está em QA_HOSTS_DE_TESTE. Nunca rode em produção.`,
+    )
+  return valor
+}
+
+/** Lê uma senha do ambiente. Nunca há senha escrita no código. */
+export function senha(variavel: string): string {
+  const valor = process.env[variavel]
+  if (!valor) throw new Error(`Defina a variável ${variavel} no arquivo .env`)
+  return valor
+}

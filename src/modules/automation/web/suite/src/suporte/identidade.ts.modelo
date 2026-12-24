@@ -1,0 +1,21 @@
+import { randomInt } from 'node:crypto'
+
+const LETRAS = 'abcdefghijklmnopqrstuvwxyz'
+
+function sortear(alfabeto: string, tamanho: number): string {
+  return Array.from({ length: tamanho }, () => alfabeto[randomInt(alfabeto.length)]).join('')
+}
+
+/** Valores únicos para um teste não enxergar o dado de outro, mesmo em paralelo ou repetido. */
+export function identidade(prefixo = 'qa') {
+  const unico = `${Date.now().toString(36)}${sortear(LETRAS, 6)}`
+  return {
+    /** Texto livre, com prefixo legível. */
+    texto: (maximo = 60): string => `${prefixo}-${unico}`.slice(-maximo),
+    /** Só letras, para campos que recusam número e símbolo. */
+    letras: (maximo = 20): string => `Qa${sortear(LETRAS, Math.max(maximo - 2, 1))}`.slice(0, maximo),
+    /** Só dígitos, sem zero à esquerda. */
+    numero: (digitos = 9): string =>
+      sortear('123456789', 1) + sortear('0123456789', Math.max(digitos - 1, 0)),
+  }
+}

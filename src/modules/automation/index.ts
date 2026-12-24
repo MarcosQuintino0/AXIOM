@@ -10,6 +10,10 @@ import { assessDelivery, documentAutomation, parseScope } from './review.js'
 export async function automationCommand(root: string, args: string[]): Promise<unknown> {
   const [action = '', ...parameters] = args
   if (action === 'api') return apiDispatch(root, parameters)
+  if (action === 'web') {
+    const { webCommand } = await import('./web/index.js')
+    return webCommand(root, parameters)
+  }
   if (action === 'decide') return decideCommand(root, parameters)
   if (action === 'access') {
     const { accessCommand } = await import('./access/index.js')
@@ -131,7 +135,7 @@ function validateReview(
 ): asserts file is string {
   check(
     action === 'document' || action === 'gate',
-    'Expected automation access|api|decide|project|rules|standards|audit|adopt|contrast|identity|link|doctor|forensics|document|gate|maintenance|oracle|promotion|risk|tools',
+    'Expected automation access|api|web|decide|project|rules|standards|audit|adopt|contrast|identity|link|doctor|forensics|document|gate|maintenance|oracle|promotion|risk|tools',
   )
   check(file, 'Expected one JSON file, plus a scope JSON for gate')
 }

@@ -1,0 +1,186 @@
+import assert from 'node:assert/strict'
+import { readFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { test } from 'node:test'
+
+import { checkSuite } from '../../src/modules/automation/web/check/index.js'
+import { createSuite } from '../../src/modules/automation/web/create.js'
+import { suiteHash } from '../../src/modules/automation/web/files.js'
+import {
+  CASE,
+  type PlanParts,
+  planText,
+  put,
+  RULE,
+  specText,
+  webSuite,
+} from '../support/web-suite.js'
+
+const TITLE = 'Salvar mostra o item [IT-01]'
+const passing = `  test('${TITLE}', async ({ page }) => {
+    const nome = identidade().letras(8)
+    await page.goto('/')
+    await page.getByRole('textbox', { name: 'Nome' }).fill(nome)
+    await expect(page.getByRole('cell', { name: nome })).toBeVisible()
+  })`
+
+function valid(context: Parameters<typeof webSuite>[0]) {
+  const project = webSuite(context)
+  put(project.suite, 'tests/itens/salvar.spec.ts', specText(passing))
+  return project
+}
+
+const codes = (suite: string) => checkSuite(suite).achados.map(({ codigo }) => codigo)
+
+test('a complete suite has no finding', (context) => {
+  const { suite } = valid(context)
+  assert.deepEqual(checkSuite(suite).achados, [])
+  assert.equal(checkSuite(suite).status, 'liberado')
+})
+
+const second = { ...CASE, id: 'IT-02', risco: 'comum' }
+
+const planCases: [string, PlanParts, PlanParts][] = [
+  [
+    'plano-invalido',
+    { cases: [{ ...CASE, tipo: 'qualquer' }] },
+    { cases: [{ ...CASE, tipo: 'estado' }] },
+  ],
+  ['fonte-inexistente', { rules: [{ ...RULE, fonte: 'F9' }] }, {}],
+  [
+    'trecho-ausente',
+    { rules: [{ ...RULE, trecho: 'uma regra que ninguém escreveu' }] },
+    { rules: [{ ...RULE, trecho: 'Ao salvar, o item aparece na lista' }] },
+  ],
+  ['trecho-ausente', { rules: [{ ...RULE, trecho: 'na lista' }] }, {}],
+  ['caso-sem-teste', { cases: [CASE, second] }, {}],
+  [
+    'teste-sem-caso',
+    { cases: [{ ...CASE, id: 'IT-09' }] },
+    { cases: [CASE], questions: [{ id: 'P1', duvida: 'Há limite?', impacto: 'nenhum' }] },
+  ],
+  ['id-repetido', { rules: [RULE, RULE] }, {}],
+  [
+    'regra-sem-caso',
+    { rules: [RULE, { ...RULE, id: 'IT-R2' }] },
+    { rules: [RULE, { ...RULE, id: 'IT-R2' }], skipped: [{ regra: 'IT-R2', motivo: 'manual' }] },
+  ],
+  [
+    'regra-sem-caso',
+    { rules: [RULE, { ...RULE, id: 'IT-R2' }] },
+    {
+      rules: [RULE, { ...RULE, id: 'IT-R2' }],
+      questions: [{ id: 'P1', duvida: 'IT-R2 vale?', impacto: 'sem teste' }],
+    },
+  ],
+  [
+    'regra-desconhecida',
+    { cases: [{ ...CASE, regra: 'INV-NADA' }] },
+    { rules: [], cases: [{ ...CASE, regra: 'INV-GRAVA' }] },
+  ],
+  [
+    'invariante-insuficiente',
+    { rules: [], cases: [{ ...CASE, regra: 'INV-GRAVA', tipo: 'limite' }] },
+    { rules: [], cases: [{ ...CASE, regra: 'INV-GRAVA' }] },
+  ],
+  ['caso-critico-ausente', { cases: [{ ...CASE, risco: 'comum' }] }, {}],
+  [
+    'defeito-sem-caso',
+    { defects: [{ id: 'D1', casos: ['IT-07'], esperado: 'a', observado: 'b' }] },
+    { defects: [{ id: 'D1', casos: ['IT-01'], esperado: 'a', observado: 'b' }] },
+  ],
+]
+
+for (const [code, broken, neighbor] of planCases) {
+  test(`the plan check reports ${code} and accepts the neighbor`, (context) => {
+    const { suite } = valid(context)
+    put(suite, 'plano.json', planText(broken))
+    assert.ok(codes(suite).includes(code), codes(suite).join())
+    put(suite, 'plano.json', planText(neighbor))
+    assert.ok(!codes(suite).includes(code), codes(suite).join())
+  })
+}
+
+test('code, screen output, API answers and files inside a product are never a source', (context) => {
+  const { workspace, suite } = valid(context)
+  const use = (arquivo: string) => {
+    put(suite, 'plano.json', planText({ sources: [{ id: 'F1', tipo: 'documento', arquivo }] }))
+    return codes(suite).includes('fonte-e-codigo')
+  }
+  const quote = readFileSync(join(workspace, 'docs/regra.md'), 'utf8')
+  put(workspace, 'docs/regra.ts', quote)
+  put(workspace, 'docs/pagina.txt', '<html>' + quote)
+  put(workspace, 'docs/resposta.txt', JSON.stringify({ quote }))
+  put(workspace, 'docs/mapa.txt', 'Isto é o que a tela FAZ hoje.\n' + quote)
+  put(workspace, 'produto/package.json', '{}')
+  put(workspace, 'produto/README.md', quote)
+  for (const file of ['regra.ts', 'pagina.txt', 'resposta.txt', 'mapa.txt', 'nada.md'])
+    assert.ok(use('../docs/' + file), file)
+  assert.ok(use('../produto/README.md'))
+  assert.ok(!use('../docs/regra.md'))
+})
+
+const specCases: [string, string][] = [
+  ['teste-ignorado', passing.replace('test(', 'test.skip(')],
+  ['teste-ignorado', passing.replace('test(', 'test.fail(')],
+  ['id-repetido', passing + '\n' + passing.replace('mostra o', 'exibe o')],
+  [
+    'valor-da-tela',
+    passing.replace(
+      'await expect(',
+      `const lido = await page.getByRole('status').textContent()
+    await expect(page.getByRole('status')).toHaveText(lido ?? '')
+    await expect(`,
+    ),
+  ],
+  [
+    'valor-da-tela',
+    passing.replace('await expect(', 'await expect(page).toHaveScreenshot()\n    await expect('),
+  ],
+]
+
+for (const [code, spec] of specCases) {
+  test(`the code check reports ${code} and accepts the neighbor`, (context) => {
+    const { suite } = valid(context)
+    put(suite, 'tests/itens/salvar.spec.ts', specText(spec))
+    assert.ok(codes(suite).includes(code), codes(suite).join())
+    put(suite, 'tests/itens/salvar.spec.ts', specText(passing))
+    assert.ok(!codes(suite).includes(code))
+  })
+}
+
+test('an invariant does not justify a literal message', (context) => {
+  const { suite } = valid(context)
+  put(suite, 'plano.json', planText({ rules: [], cases: [{ ...CASE, regra: 'INV-GRAVA' }] }))
+  const invented = passing.replace(
+    'toBeVisible()',
+    "toBeVisible()\n    await expect(page.getByRole('status')).toHaveText('Gravado com sucesso')",
+  )
+  put(suite, 'tests/itens/salvar.spec.ts', specText(invented))
+  assert.ok(codes(suite).includes('invariante-insuficiente'))
+  put(suite, 'tests/itens/salvar.spec.ts', specText(passing))
+  assert.ok(!codes(suite).includes('invariante-insuficiente'))
+})
+
+test('a changed mechanism, a stale proof and standards blockers are reported', (context) => {
+  const { suite } = valid(context)
+  put(suite, 'evidencias/prova.json', JSON.stringify({ hash: suiteHash(suite) }))
+  assert.deepEqual(codes(suite), [])
+  const mechanism = join(suite, 'src/suporte/sabotagem.ts')
+  put(suite, 'src/suporte/sabotagem.ts', readFileSync(mechanism, 'utf8') + '// changed\n')
+  assert.deepEqual(codes(suite).sort(), ['mecanismo-alterado', 'prova-velha'])
+  rmSync(join(suite, 'tests/itens/salvar.spec.ts'))
+  put(suite, 'tests/Itens.spec.ts', specText(passing))
+  assert.ok(codes(suite).includes('padrao:spec-name'))
+})
+
+test('create never overwrites and adds the database helper only on request', (context) => {
+  const { workspace, suite } = webSuite(context)
+  assert.throws(() => createSuite(suite, 'demo'), /already has suite files/)
+  assert.throws(() => createSuite(join(workspace, 'x'), 'Nome Ruim'), /kebab-case/)
+  assert.throws(() => readFileSync(join(suite, 'src/suporte/banco.ts')), /ENOENT/)
+  const other = join(workspace, 'com-banco')
+  createSuite(other, 'demo', { database: true })
+  assert.match(readFileSync(join(other, 'src/suporte/banco.ts'), 'utf8'), /BEGIN READ ONLY/)
+  assert.match(readFileSync(join(other, 'package.json'), 'utf8'), /"pg": "8\.23\.1"/)
+})

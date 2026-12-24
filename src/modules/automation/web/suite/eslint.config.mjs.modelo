@@ -1,0 +1,65 @@
+import playwright from 'eslint-plugin-playwright'
+import tseslint from 'typescript-eslint'
+
+const LINHAS_POR_TESTE = 40
+
+// Limite só para o corpo de cada teste: o bloco describe pode ser maior.
+const testeCurto = {
+  meta: { type: 'suggestion', schema: [] },
+  create(contexto) {
+    return {
+      'CallExpression[callee.name="test"] > :function'(no) {
+        const linhas = no.loc.end.line - no.loc.start.line - 1
+        if (linhas > LINHAS_POR_TESTE)
+          contexto.report({ node: no, message: `Teste com ${linhas} linhas. Divida (máximo 40).` })
+      },
+    }
+  },
+}
+
+const erro = (regras) => Object.fromEntries(regras.map((regra) => [`playwright/${regra}`, 'error']))
+
+export default [
+  { ignores: ['node_modules/**', 'test-results/**', 'playwright-report/**', 'evidencias/**'] },
+  { linterOptions: { noInlineConfig: true } },
+  ...tseslint.configs.recommendedTypeChecked.map((item) => ({ ...item, files: ['**/*.ts'] })),
+  {
+    files: ['**/*.ts'],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: { '@typescript-eslint/no-floating-promises': 'error' },
+  },
+  {
+    files: ['tests/**/*.ts'],
+    plugins: { playwright, limites: { rules: { 'teste-curto': testeCurto } } },
+    rules: {
+      ...erro([
+        'no-wait-for-timeout',
+        'no-force-option',
+        'no-networkidle',
+        'no-page-pause',
+        'no-focused-test',
+        'no-conditional-expect',
+        'no-conditional-in-test',
+        'missing-playwright-await',
+        'prefer-web-first-assertions',
+        'no-raw-locators',
+        'no-nth-methods',
+        'no-identical-title',
+        'valid-expect',
+      ]),
+      'playwright/no-skipped-test': ['error', { disallowFixme: true }],
+      'playwright/expect-expect': ['error', { assertFunctionPatterns: ['^conferir'] }],
+      'limites/teste-curto': 'error',
+      'max-lines': ['error', { max: 200, skipBlankLines: true, skipComments: true }],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'CallExpression[callee.object.name="test"][callee.property.name=/^(fail|fixme)$/]',
+          message: 'Defeito conhecido vai em "defeitos" do plano.json. O teste fica vermelho.',
+        },
+      ],
+    },
+  },
+]

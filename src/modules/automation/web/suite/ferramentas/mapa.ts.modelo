@@ -1,0 +1,56 @@
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { parseArgs } from 'node:util'
+
+import { chromium, type Page, type Response } from '@playwright/test'
+
+import { entrar } from '../src/suporte/acesso.ts'
+import { enderecoBase } from '../src/suporte/ambiente.ts'
+import { normalizarCaminho } from '../src/suporte/rede.ts'
+import { retratar } from './retrato.ts'
+
+const LIMITE = 6_000 // perto de 1.500 tokens
+
+async function passos(page: Page, arquivo: string): Promise<void> {
+  const modulo = (await import(pathToFileURL(resolve(arquivo)).href)) as Record<string, unknown>
+  const funcao = modulo['default'] ?? Object.values(modulo).find((item) => typeof item === 'function')
+  if (typeof funcao !== 'function')
+    throw new Error(`Exporte uma função (page) => Promise em ${arquivo}`)
+  await (funcao as (pagina: Page) => Promise<unknown>)(page)
+}
+
+async function principal(): Promise<void> {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: { perfil: { type: 'string' }, passos: { type: 'string' } },
+  })
+  const [rota] = positionals
+  if (!rota) throw new Error('Uso: node ferramentas/mapa.ts ROTA [--perfil NOME] [--passos arquivo.ts]')
+  if (/^[a-z]:/i.test(rota))
+    throw new Error(`A rota "${rota}" virou um caminho de arquivo. No Git Bash, use MSYS_NO_PATHCONV=1.`)
+  const navegador = await chromium.launch()
+  try {
+    const page = await navegador.newPage({ baseURL: enderecoBase(), locale: 'pt-BR' })
+    const chamadas = new Set<string>()
+    page.on('response', (resposta: Response) => {
+      const pedido = resposta.request()
+      if (['fetch', 'xhr'].includes(pedido.resourceType()) || pedido.method() !== 'GET')
+        chamadas.add(`${pedido.method()} ${normalizarCaminho(pedido.url())} ${resposta.status()}`)
+    })
+    if (values.perfil) await entrar(page, values.perfil)
+    await page.goto(rota)
+    await page.waitForLoadState('load')
+    await page.locator('h1, h2, form, table, [role=main]').first().waitFor().catch(() => undefined)
+    if (values.passos) await passos(page, values.passos)
+    const texto = [
+      'Isto é o que a tela FAZ hoje. Não é a regra.',
+      await retratar(page),
+      chamadas.size ? `API vista:\n  ${[...chamadas].slice(0, 20).join('\n  ')}` : 'API vista: nenhuma',
+    ].join('\n')
+    console.log(texto.length > LIMITE ? `${texto.slice(0, LIMITE)}\n(cortado)` : texto)
+  } finally {
+    await navegador.close()
+  }
+}
+
+await principal()

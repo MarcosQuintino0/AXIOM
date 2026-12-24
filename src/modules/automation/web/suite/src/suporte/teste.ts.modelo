@@ -1,0 +1,41 @@
+import { test as base } from '@playwright/test'
+
+import { anexarChamadas } from './chamadas.ts'
+import { mecanismoDaProva } from './sabotagem.ts'
+
+export interface Limpeza {
+  /** Guarda como desfazer o que o teste criou. Roda em ordem inversa, mesmo se o teste falhar. */
+  registrar: (nome: string, desfazer: () => Promise<unknown>) => void
+}
+
+interface Apoios {
+  limpeza: Limpeza
+  provaDeRede: void
+  chamadasNaFalha: void
+}
+
+async function desfazerTudo(acoes: { nome: string; desfazer: () => Promise<unknown> }[]) {
+  const falhas: string[] = []
+  for (const { nome, desfazer } of acoes.reverse()) {
+    try {
+      await desfazer()
+    } catch (erro) {
+      falhas.push(`${nome}: ${erro instanceof Error ? erro.message : String(erro)}`)
+    }
+  }
+  if (falhas.length) throw new Error(`Falha na limpeza. Dados podem ter sobrado. ${falhas.join(' | ')}`)
+}
+
+export const test = base.extend<Apoios>({
+  ...mecanismoDaProva,
+  chamadasNaFalha: [anexarChamadas, { auto: true }],
+  limpeza: async ({ page }, usar) => {
+    // Depende da página para rodar enquanto o navegador ainda está aberto.
+    void page
+    const acoes: { nome: string; desfazer: () => Promise<unknown> }[] = []
+    await usar({ registrar: (nome, desfazer) => acoes.push({ nome, desfazer }) })
+    await desfazerTudo(acoes)
+  },
+})
+
+export { expect } from '@playwright/test'

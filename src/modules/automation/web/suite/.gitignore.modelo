@@ -1,0 +1,7 @@
+node_modules/
+evidencias/
+test-results/
+playwright-report/
+.auth/
+.prova-tmp/
+.env

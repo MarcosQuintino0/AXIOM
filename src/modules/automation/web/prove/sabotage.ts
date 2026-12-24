@@ -1,0 +1,182 @@
+import { choices, typedBy } from './fields.js'
+import { type ReadShape, readShape } from './reads.js'
+import type { Call, Field, Recording } from './recording.js'
+
+// Whole path segments only: a domain list such as /sessions must still be sabotaged.
+const AUTH =
+  /(?:^|\/)(?:login|logon|logout|signin|sign-in|authenticate|auth|session|oauth2?|token|entrar|j_security_check)(?:\.\w+)?(?:\/|$)/i
+const LOCAL = /^(?:localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/
+
+interface Target {
+  metodo: string
+  caminho: string
+}
+
+/** Payload that the suite mechanism applies to one test. */
+interface Payload {
+  tipo: string
+  alvos: Target[]
+  campo?: string
+  opcoes?: string[]
+  gravadas?: {
+    status: number
+    cabecalhos: Record<string, string>
+    corpo: string
+    campos: Record<string, Field>
+  }[]
+}
+
+export interface Sabotage {
+  /** Short name used in reports and in `sabotagemAceita`. */
+  name: string
+  endpoint: string
+  /** Critical cases must have this one accused: the write itself or a field the test filled. */
+  essential: boolean
+  priority: number
+  payload: Payload
+}
+
+const site = (host: string) => host.split('.').slice(-2).join('.')
+
+/** Calls to the application itself, without authentication and third parties. */
+function ownCalls(recording: Recording) {
+  const pages = recording.chamadas
+    .filter((call) => /html/.test(call.tipo))
+    .map((call) => site(new URL(call.origem).hostname))
+  return recording.chamadas.filter((call) => {
+    const { hostname } = new URL(call.origem)
+    if (!LOCAL.test(hostname) && !pages.includes(site(hostname))) return false
+    const credentials =
+      call.enviado.secretos.length > 0 && Object.keys(call.enviado.campos).length <= 3
+    return !(call.escrita && (AUTH.test(call.caminho) || credentials))
+  })
+}
+
+const endpointOf = (call: Call) => `${call.metodo} ${call.caminho}`
+const targetOf = (call: Call) => ({ metodo: call.metodo, caminho: call.caminho })
+
+function savedResponses(calls: Call[]) {
+  return calls.map(({ status, cabecalhos, corpo, enviado }) => ({
+    status,
+    cabecalhos,
+    corpo,
+    campos: enviado.campos,
+  }))
+}
+
+/** Calls of one written endpoint, in the order they happened. */
+type Group = [Call, ...Call[]]
+
+function writeSabotage(
+  calls: Group,
+  tipo: string,
+  detail: { priority: number; essential?: boolean; campo?: string; opcoes?: string[] },
+): Sabotage {
+  const [first] = calls
+  const { priority, essential = false, campo, opcoes } = detail
+  return {
+    name: campo === undefined ? tipo : `campo:${campo}`,
+    endpoint: endpointOf(first),
+    essential,
+    priority,
+    payload: {
+      tipo,
+      alvos: [targetOf(first)],
+      ...(campo !== undefined && { campo, opcoes: opcoes ?? [] }),
+      gravadas: savedResponses(calls),
+    },
+  }
+}
+
+function fieldSabotages(calls: Group, recording: Recording) {
+  const [first] = calls
+  return Object.entries(first.enviado.campos).flatMap(([campo, value]) => {
+    const filled = typedBy(recording, value)
+    if (!filled && (value === '' || (Array.isArray(value) && !value.length))) return []
+    const opcoes = choices(recording, value)
+    const detail = { priority: filled ? 2 : 4, essential: filled, campo, opcoes }
+    return [writeSabotage(calls, 'campo', detail)]
+  })
+}
+
+/** Success answers of the same endpoint recorded anywhere in the suite. */
+export type Successes = Map<string, Call[]>
+
+/** Collect one successful answer per written endpoint. */
+export function successesOf(recordings: Iterable<Recording>): Successes {
+  const found: Successes = new Map()
+  for (const recording of recordings)
+    for (const call of ownCalls(recording))
+      if (call.escrita && call.status < 400) found.set(endpointOf(call), [call])
+  return found
+}
+
+function endpointSabotages(calls: Call[], recording: Recording, successes: Successes) {
+  const [head, ...tail] = calls.filter((call) => call.status < 400)
+  const [refused] = calls.filter((call) => call.status >= 400)
+  const found: Sabotage[] = []
+  if (head) {
+    const accepted: Group = [head, ...tail]
+    found.push(writeSabotage(accepted, 'nao-grava', { priority: 0, essential: true }))
+    found.push(writeSabotage(accepted, 'sucesso-vira-erro', { priority: 3 }))
+    found.push(...fieldSabotages(accepted, recording))
+  }
+  if (refused) {
+    const success = successes.get(endpointOf(refused))
+    const base = writeSabotage([refused], 'erro-vira-sucesso', { priority: 1 })
+    base.payload.gravadas = success ? savedResponses(success) : []
+    found.push(base)
+  }
+  return found
+}
+
+function readSabotage(
+  tipo: string,
+  shapes: ReadShape[],
+  priority: number,
+  campo?: string,
+): Sabotage {
+  const calls = shapes.map(({ call }) => call)
+  const alvos = [...new Map(calls.map((call) => [endpointOf(call), targetOf(call)])).values()]
+  return {
+    name: campo === undefined ? tipo : `valor:${campo}`,
+    endpoint: alvos.map(({ metodo, caminho }) => `${metodo} ${caminho}`).join(', '),
+    essential: false,
+    priority,
+    payload: { tipo, alvos, ...(campo !== undefined && { campo }) },
+  }
+}
+
+function readSabotages(calls: Call[], recording: Recording) {
+  const shapes = calls.filter((call) => call.status < 300).map((call) => readShape(call, recording))
+  const listed = shapes.filter(({ lists }) => lists > 0)
+  const filled = shapes.filter((shape) => shape.filled > 0)
+  const fields = [...new Set(shapes.flatMap(({ shown }) => shown))]
+  return [
+    ...(filled.length ? [readSabotage('lista-vazia', listed, 0)] : []),
+    ...(filled.length ? [readSabotage('item-a-mais', filled, 1)] : []),
+    ...fields.map((field) =>
+      readSabotage(
+        'valor',
+        shapes.filter(({ shown }) => shown.includes(field)),
+        2,
+        field,
+      ),
+    ),
+  ]
+}
+
+/**
+ * Derive every sabotage that the recording of one test supports, most telling first. A test that
+ * writes is attacked on its writes; a read-only test, on what it reads.
+ */
+export function deriveSabotages(recording: Recording, successes: Successes): Sabotage[] {
+  const calls = ownCalls(recording)
+  const writes = new Map<string, Call[]>()
+  for (const call of calls.filter(({ escrita }) => escrita))
+    writes.set(endpointOf(call), [...(writes.get(endpointOf(call)) ?? []), call])
+  const found = writes.size
+    ? [...writes.values()].flatMap((group) => endpointSabotages(group, recording, successes))
+    : readSabotages(calls, recording)
+  return found.sort((left, right) => left.priority - right.priority)
+}

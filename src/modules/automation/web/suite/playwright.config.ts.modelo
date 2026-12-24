@@ -1,0 +1,29 @@
+import { defineConfig, devices } from '@playwright/test'
+
+import { enderecoBase } from './src/suporte/ambiente.ts'
+
+// A prova reduz os prazos durante a sabotagem para terminar rápido.
+const prazo = Number(process.env.QA_PROVA_PRAZO_MS) || undefined
+
+export default defineConfig({
+  testDir: 'tests',
+  fullyParallel: true,
+  forbidOnly: true,
+  retries: 0,
+  timeout: 30_000,
+  expect: { timeout: prazo ?? 5_000 },
+  reporter: [
+    ['list'],
+    ['json', { outputFile: 'test-results/resultado.json' }],
+    ['html', { open: 'never' }],
+  ],
+  use: {
+    ...devices['Desktop Chrome'],
+    baseURL: enderecoBase(),
+    locale: 'pt-BR',
+    timezoneId: 'America/Sao_Paulo',
+    actionTimeout: prazo ?? 10_000,
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+  },
+})

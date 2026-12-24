@@ -1,0 +1,144 @@
+import type { Plan } from '../plan.js'
+import type { Attack } from './batches.js'
+import type { Round } from './runner.js'
+
+export interface Reason {
+  codigo: string
+  casos: string[]
+  correcao: string
+  detalhe?: string
+}
+
+const reason = (codigo: string, casos: string[], correcao: string, detalhe?: string): Reason => ({
+  codigo,
+  casos,
+  correcao,
+  ...(detalhe && { detalhe }),
+})
+
+const firstLines = (text: string | undefined) =>
+  (text ?? '').split('\n').filter(Boolean).slice(0, 1)
+
+/** Cases whose result differs between rounds. */
+function unstable(rounds: Round[], ids: string[]) {
+  return ids.filter((id) => new Set(rounds.map((round) => round.tests.get(id)?.passed)).size > 1)
+}
+
+/** Compare every round with the defects that the plan declares. */
+export function judgeRounds(plan: Plan, rounds: Round[], ids: string[]) {
+  const defective = new Set(plan.defeitos.flatMap(({ casos }) => casos))
+  const flaky = unstable(rounds, ids)
+  const stable = ids.filter((id) => !flaky.includes(id))
+  const green = stable.filter((id) => rounds[0]?.tests.get(id)?.passed)
+  const red = stable.filter((id) => !green.includes(id))
+  const reasons = [
+    ...flaky.map((id) =>
+      reason(
+        'instavel',
+        [id],
+        'Isole os dados e espere um sinal da tela. O resultado não pode mudar com a ordem.',
+      ),
+    ),
+    ...red
+      .filter((id) => !defective.has(id))
+      .map((id) =>
+        reason(
+          'falha-sem-defeito',
+          [id],
+          'Corrija o teste ou, se a regra com fonte diz o contrário do sistema, declare o defeito.',
+          firstLines(rounds[0]?.tests.get(id)?.errors[0]).join(''),
+        ),
+      ),
+    ...green
+      .filter((id) => defective.has(id))
+      .map((id) =>
+        reason(
+          'defeito-nao-reproduz',
+          [id],
+          'O teste passou: retire o defeito do plano ou faça o teste conferir o esperado.',
+        ),
+      ),
+  ]
+  return { reasons, green: green.filter((id) => !defective.has(id)) }
+}
+
+export interface CaseProof {
+  id: string
+  attacks: Attack[]
+  omitted: string[]
+}
+
+function accepted(plan: Plan, id: string, name: string) {
+  return plan.sabotagemAceita.some((item) => item.caso === id && item.sabotagem === name)
+}
+
+/** Each passing test must be knocked down by at least one sabotage it can receive. */
+function weakTest(plan: Plan, proof: CaseProof): Reason | undefined {
+  const { id, attacks } = proof
+  if (!attacks.length || attacks.some(({ outcome }) => outcome.verdict === 'acusada'))
+    return undefined
+  const open = attacks.filter(({ sabotage }) => !accepted(plan, id, sabotage.name))
+  if (!open.length) return undefined
+  const survivors = open.filter(({ outcome }) => outcome.verdict === 'sobreviveu')
+  if (!survivors.length)
+    return reason(
+      'sabotagem-inconclusiva',
+      [id],
+      'Nenhuma sabotagem pôde ser medida. Veja evidencias/prova.json.',
+      open[0]?.outcome.detail,
+    )
+  return reason(
+    'teste-nao-acusa',
+    [id],
+    'O teste passa com o sistema quebrado. Confira o efeito (releia o dado) e não só a mensagem.',
+    'sobreviveu: ' + survivors.map(({ sabotage }) => sabotage.name).join(', '),
+  )
+}
+
+const key = ({ sabotage }: Attack) => `${sabotage.name} ${sabotage.endpoint}`
+
+/** For critical cases, the write and every filled field must be accused by some test. */
+function criticalGaps(plan: Plan, proofs: CaseProof[]) {
+  const accused = new Set(
+    proofs
+      .flatMap(({ attacks }) => attacks)
+      .filter(({ outcome }) => outcome.verdict === 'acusada')
+      .map(key),
+  )
+  const critical = new Set(
+    plan.casos.filter((item) => item.risco === 'critico').map(({ id }) => id),
+  )
+  return proofs
+    .filter(({ id }) => critical.has(id))
+    .flatMap(({ id, attacks, omitted }) => {
+      const missing = attacks
+        .filter((item) => item.sabotage.essential && !accused.has(key(item)))
+        .filter(({ sabotage }) => !accepted(plan, id, sabotage.name))
+        .map(({ sabotage }) => sabotage.name)
+      const all = [...missing, ...omitted.filter((name) => !accepted(plan, id, name))]
+      if (!all.length) return []
+      return [
+        reason(
+          'critico-sem-deteccao',
+          [id],
+          'Acrescente a conferência do que foi gravado, ou aceite em "sabotagemAceita" com motivo.',
+          'ninguém acusou: ' + all.join(', '),
+        ),
+      ]
+    })
+}
+
+/** Judge the sabotage results of all passing tests together. */
+export function judgeSabotage(plan: Plan, proofs: CaseProof[], unreliable: string[]) {
+  return [
+    ...unreliable.map((id) =>
+      reason(
+        'falha-no-controle',
+        [id],
+        'O teste falha sem sabotagem quando repetido com prazo curto. Estabilize-o.',
+      ),
+    ),
+    ...proofs.flatMap((proof) => weakTest(plan, proof) ?? []),
+    ...criticalGaps(plan, proofs),
+  ]
+}

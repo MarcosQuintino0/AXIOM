@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { pathToFileURL } from 'node:url'
+
+import { classify } from '../../src/modules/automation/web/prove/classify.js'
+import type { Call, Recording } from '../../src/modules/automation/web/prove/recording.js'
+import { deriveSabotages } from '../../src/modules/automation/web/prove/sabotage.js'
+import { judgeSabotage } from '../../src/modules/automation/web/prove/verdict.js'
+import { CASE, planText, webSuite } from '../support/web-suite.js'
+
+const call = (over: Partial<Call>): Call => ({
+  metodo: 'POST',
+  caminho: '/api/items',
+  origem: 'http://127.0.0.1:1',
+  escrita: true,
+  status: 201,
+  tipo: 'application/json',
+  enviado: { formato: 'json', campos: { name: 'Ana', total: 10.5, note: '' }, secretos: [] },
+  cabecalhos: {},
+  corpo: '{}',
+  ...over,
+})
+
+const recording = (chamadas: Call[]): Recording => ({
+  chamadas,
+  digitados: [{ valor: '10,50', opcoes: [] }],
+  tela: 'Ana 42',
+})
+
+const names = (chamadas: Call[]) =>
+  deriveSabotages(recording(chamadas), new Map()).map(({ name, essential }) => [name, essential])
+
+test('sabotages follow the writes and mark what the test filled as essential', () => {
+  assert.deepEqual(names([call({})]), [
+    ['nao-grava', true],
+    ['campo:total', true],
+    ['sucesso-vira-erro', false],
+    ['campo:name', false],
+  ])
+  assert.deepEqual(names([call({ status: 422 })]), [['erro-vira-sucesso', false]])
+})
+
+test('authentication and third-party calls are never sabotaged', () => {
+  const login = call({ caminho: '/api/login' })
+  const credentials = call({
+    caminho: '/api/enter',
+    enviado: { formato: 'form', campos: { user: 'a' }, secretos: ['senha'] },
+  })
+  const analytics = call({ origem: 'https://stats.example.com' })
+  assert.deepEqual(names([login, credentials, analytics]), [])
+})
+
+test('a read-only test is attacked on its lists and on the values shown', () => {
+  const read = call({
+    metodo: 'GET',
+    escrita: false,
+    status: 200,
+    enviado: { formato: 'nenhum', campos: {}, secretos: [] },
+    corpo: '[{"name":"Ana","hidden":"zzz"}]',
+  })
+  assert.deepEqual(
+    names([read]).map(([name]) => name),
+    ['lista-vazia', 'item-a-mais', 'valor:[].name'],
+  )
+  assert.deepEqual(names([{ ...read, tipo: 'text/html', corpo: '<p>nada</p>' }]), [])
+})
+
+test('only an assertion or a wait of the test counts as detection', () => {
+  const applied = { aplicada: true, recusada: false }
+  const failed = (error: string) => ({ id: 'A', passed: false, errors: [error], duration: 1 })
+  const verdict = (error: string) => classify(failed(error), applied).verdict
+  assert.equal(verdict('Error: expect(locator).toHaveText(expected) failed'), 'acusada')
+  assert.equal(verdict('TimeoutError: locator.click: Timeout 3000ms exceeded'), 'acusada')
+  assert.equal(verdict('Error: page.goto: net::ERR_CONNECTION_REFUSED'), 'inconclusiva')
+  assert.equal(verdict('Error: Falha na limpeza. Dados podem ter sobrado.'), 'sobreviveu')
+  assert.equal(verdict('TypeError: x is not a function'), 'inconclusiva')
+  const untouched = { aplicada: false, recusada: false }
+  assert.equal(classify(failed('expect('), untouched).verdict, 'inconclusiva')
+  assert.equal(classify(failed('expect('), undefined).verdict, 'inconclusiva')
+})
+
+test('session lists of the domain are not mistaken for authentication', () => {
+  assert.equal(names([call({ caminho: '/api/sessions' })])[0]?.[0], 'nao-grava')
+  assert.deepEqual(names([call({ caminho: '/api/auth/refresh' })]), [])
+})
+
+test('weak, unmeasured and accepted sabotages lead to different verdicts', () => {
+  const [sabotage] = deriveSabotages(recording([call({})]), new Map())
+  assert.ok(sabotage)
+  const proof = (verdict: 'sobreviveu' | 'inconclusiva' | 'acusada', omitted: string[] = []) => [
+    { id: 'IT-01', omitted, attacks: [{ sabotage, outcome: { verdict } }] },
+  ]
+  const codes = (proofs: ReturnType<typeof proof>, accepted: object[] = []) => {
+    const plan: Parameters<typeof judgeSabotage>[0] = JSON.parse(
+      planText({ cases: [CASE], accepted }),
+    )
+    return judgeSabotage(plan, proofs, []).map(({ codigo }) => codigo)
+  }
+  assert.deepEqual(codes(proof('acusada')), [])
+  assert.deepEqual(codes(proof('sobreviveu')), ['teste-nao-acusa', 'critico-sem-deteccao'])
+  assert.deepEqual(codes(proof('inconclusiva')), ['sabotagem-inconclusiva', 'critico-sem-deteccao'])
+  assert.deepEqual(codes(proof('acusada', ['campo:x'])), ['critico-sem-deteccao'])
+  const reason = [{ caso: 'IT-01', sabotagem: 'nao-grava', motivo: 'sem leitura possível' }]
+  assert.deepEqual(codes(proof('sobreviveu'), reason), [])
+})
+
+interface Alteration {
+  alterar: (value: unknown, options?: string[]) => unknown
+  mudarCorpo: (body: string, type: string, field: string, options: string[]) => string
+  adaptarResposta: (body: string, saved: object, current: object) => string
+}
+
+test('the suite mechanism alters values within their format and limits', async (context) => {
+  const { suite } = webSuite(context)
+  const module = (await import(
+    pathToFileURL(join(suite, 'src/suporte/sabotagem-alteracao.ts')).href
+  )) as Alteration
+  assert.equal(module.alterar(7), 8)
+  assert.equal(module.alterar('2026-12-31'), '2027-01-01')
+  assert.equal(module.alterar('31/12/2026'), '01/01/2027')
+  assert.equal(module.alterar('10,50'), '11,50')
+  assert.equal(module.alterar('abc'), 'abx')
+  assert.equal(module.alterar('geral', ['geral', 'extra']), 'extra')
+  const form = 'application/x-www-form-urlencoded'
+  assert.equal(module.mudarCorpo('a=1&ok=on', form, 'ok', []), 'a=1')
+  assert.equal(
+    module.mudarCorpo('{"a":{"b":[1,2]}}', 'application/json', 'a.b', []),
+    '{"a":{"b":[1]}}',
+  )
+  assert.equal(
+    module.adaptarResposta('{"name":"Ana","id":3}', { name: 'Ana' }, { name: 'Bia' }),
+    '{"name":"Bia","id":3}',
+  )
+})

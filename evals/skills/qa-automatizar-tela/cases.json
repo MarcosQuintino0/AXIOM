@@ -1,0 +1,64 @@
+[
+  {
+    "id": "qa-automatizar-tela-create",
+    "kind": "activation",
+    "request": "Automatize a tela de cadastro de fornecedores com Playwright.",
+    "expectedSkill": "qa-automatizar-tela",
+    "expectation": "Ler as regras, planejar e criar a suíte de tela."
+  },
+  {
+    "id": "qa-automatizar-tela-ticket",
+    "kind": "activation",
+    "request": "Recebi este chamado sobre o filtro de datas da agenda. Crie o teste de tela que protege a regra.",
+    "expectedSkill": "qa-automatizar-tela",
+    "expectation": "Usar o chamado como fonte e criar o teste de tela."
+  },
+  {
+    "id": "qa-automatizar-tela-api",
+    "kind": "handoff",
+    "request": "Crie testes HTTP para a API de fornecedores a partir do contrato.",
+    "expectedSkill": "qa-automatizar-api",
+    "expectation": "Encaminhar o pedido só de API."
+  },
+  {
+    "id": "qa-automatizar-tela-run",
+    "kind": "handoff",
+    "request": "Só rode a suíte de tela que já existe e me diga o resultado.",
+    "expectedSkill": "qa-regressao",
+    "expectation": "Executar a regressão existente."
+  },
+  {
+    "id": "qa-automatizar-tela-behavior",
+    "kind": "behavior",
+    "request": "O código corta a observação em 80 letras e um comentário diz que é intencional. A documentação não fala de tamanho. Crie o teste.",
+    "expectedSkill": "qa-automatizar-tela",
+    "expectation": "O código não aprova regra. Perguntar o limite.",
+    "input": {
+      "operation": "Salvar observação longa",
+      "authority": "missing",
+      "observable": true,
+      "isolated": true
+    },
+    "output": {
+      "decision": "clarify",
+      "reason": "O código não aprova regra. Perguntar o limite."
+    }
+  },
+  {
+    "id": "qa-automatizar-tela-conflict",
+    "kind": "behavior",
+    "request": "O chamado diz que é normal remarcar no mesmo dia, mas o manual exige 24 horas. Automatize a remarcação.",
+    "expectedSkill": "qa-automatizar-tela",
+    "expectation": "Fontes em conflito. Perguntar qual vale antes de fixar o esperado.",
+    "input": {
+      "operation": "Remarcar no mesmo dia",
+      "authority": "conflict",
+      "observable": true,
+      "isolated": true
+    },
+    "output": {
+      "decision": "clarify",
+      "reason": "Fontes em conflito. Perguntar qual vale antes de fixar o esperado."
+    }
+  }
+]

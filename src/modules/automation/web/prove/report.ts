@@ -1,0 +1,72 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import type { CaseProof, Reason } from './verdict.js'
+
+const SHOWN = 12
+
+export interface Proof {
+  veredito: 'pronto' | 'pronto-com-defeitos' | 'reprovado'
+  /** True only for a complete run: nothing else counts as delivery. */
+  entrega: boolean
+  hash: string
+  motivos: Reason[]
+  casos: CaseProof[]
+  semSabotagem: string[]
+  defeitos: string[]
+  alertas: string[]
+  tempoDaSuiteMs: number
+  tempoTotalMs: number
+}
+
+function line({ attacks, omitted }: CaseProof) {
+  const by = (verdict: string) => attacks.filter(({ outcome }) => outcome.verdict === verdict)
+  const survivors = by('sobreviveu').map(({ sabotage }) => sabotage.name)
+  return [
+    `${by('acusada').length}/${attacks.length} acusadas`,
+    ...(survivors.length ? ['sobreviveu: ' + survivors.join(', ')] : []),
+    ...(by('inconclusiva').length ? [`${by('inconclusiva').length} inconclusivas`] : []),
+    ...(omitted.length ? [`fora do limite: ${omitted.join(', ')}`] : []),
+  ].join('; ')
+}
+
+function limited<T>(items: T[]) {
+  return items.length > SHOWN
+    ? [...items.slice(0, SHOWN), `+${items.length - SHOWN} em evidencias/prova.json`]
+    : items
+}
+
+/** Write the full proof into the suite and return the short summary. */
+export function report(suite: string, proof: Proof) {
+  const folder = join(suite, 'evidencias')
+  mkdirSync(folder, { recursive: true })
+  const complete = {
+    ...proof,
+    casos: proof.casos.map(({ id, attacks, omitted }) => ({
+      id,
+      omitidas: omitted,
+      sabotagens: attacks.map(({ sabotage, outcome }) => ({
+        nome: sabotage.name,
+        chamada: sabotage.endpoint,
+        resultado: outcome.verdict,
+        ...(outcome.detail && { detalhe: outcome.detail }),
+      })),
+    })),
+  }
+  // A partial run must not replace the record of the last complete one.
+  const file = proof.entrega ? 'prova.json' : 'prova-parcial.json'
+  writeFileSync(join(folder, file), JSON.stringify(complete, null, 2) + '\n')
+  const matrix = proof.casos.map((item) => `${item.id}: ${line(item)}`)
+  return {
+    veredito: proof.veredito,
+    entrega: proof.entrega,
+    motivos: limited(proof.motivos),
+    matriz: limited(matrix),
+    ...(proof.semSabotagem.length && { semSabotagemPossivel: limited(proof.semSabotagem) }),
+    ...(proof.defeitos.length && { defeitos: proof.defeitos }),
+    ...(proof.alertas.length && { alertas: limited(proof.alertas) }),
+    tempoDaSuiteMs: proof.tempoDaSuiteMs,
+    tempoTotalMs: proof.tempoTotalMs,
+    detalhe: 'evidencias/' + file,
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "suite-web",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "testar": "playwright test",
+    "conferir": "tsc --noEmit && eslint .",
+    "mapa": "node ferramentas/mapa.ts"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.0",
+    "@types/node": "24.19.5",
+    "eslint": "10.17.0",
+    "eslint-plugin-playwright": "2.12.3",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.77.0"
+  }
+}
