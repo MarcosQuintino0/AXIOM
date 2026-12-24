@@ -192,3 +192,24 @@ test('a delivered record must be active on the date of the authorized view', (t)
   const items = view.items.map((item) => ({ ...item, validTo: '2025-01-01' }))
   assert.throws(() => receive(wire, result.context, { ...view, items }), /Mismatched citation/)
 })
+
+test('another delivered ID cannot legitimize an invented support relation', (t) => {
+  const { forge, first } = open(t, exception)
+  assert.ok(first.continuation)
+  for (const relation of ['invented', 'definition', 'review'])
+    assert.throws(
+      forge({ support: { relation, anchor: first.continuation.id } }),
+      /Detached support/,
+    )
+})
+
+test('roles and extra citation fields are validated outside the bounded context', (t) => {
+  const { view, packet, result, first } = open(t, exception)
+  for (const altered of [
+    { id: first.id, role: 'observation' },
+    { id: first.id, role: 'reference', extra: 1 },
+  ]) {
+    const wire = JSON.stringify({ ...packet, citations: [altered] })
+    assert.throws(() => receive(wire, result.context, view), /Mismatched citation list/)
+  }
+})

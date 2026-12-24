@@ -1,6 +1,7 @@
 import type { KnowledgeRecord, KnowledgeView } from '../../src/context/knowledge/index.js'
 import { valid } from '../../src/context/knowledge/merge.js'
 import { isRecord, requireThat } from '../../src/core/shared/assertions.js'
+import { supportFor, type SupportAnchor } from '../../src/modules/knowledge/support.js'
 import { glossaryEntry } from '../../src/modules/knowledge/language.js'
 
 /** The budget of the frozen V10 study. */
@@ -86,7 +87,56 @@ function group(view: KnowledgeView, hit: unknown) {
   return [anchor, continuation(view, hit.continuation, anchor)]
 }
 
-/** Supports and the citation list may only name records that the packet really delivers. */
+function indirect(hit: Record<string, unknown>) {
+  return isRecord(hit.via) && hit.via.relation !== 'equivalent'
+}
+
+function expectedRole(hit: Record<string, unknown>) {
+  if (hit.kind === 'decision') return 'review'
+  if (hit.support || indirect(hit)) return 'related'
+  return hit.kind === 'document' || hit.kind === 'rule' ? 'reference' : 'observation'
+}
+
+/** Only original selections can supply the source for a supplementary record. */
+function eligible(groups: KnowledgeRecord[][], hits: unknown[]) {
+  const anchors: SupportAnchor[] = []
+  for (const [index, hit] of hits.entries()) {
+    if (!isRecord(hit) || hit.support !== undefined) continue
+    const [record, continuation] = groups[index] ?? []
+    requireThat(record, 'Missing primary record')
+    const { validFrom, validTo } = record
+    anchors.push({
+      ...record,
+      validFrom,
+      validTo,
+      ...(continuation && { continuation }),
+      ...(indirect(hit) && { via: { relation: 'referencedBy' } }),
+    })
+  }
+  return anchors
+}
+
+/** Validate the relation against the eligible producer records, not just a delivered ID. */
+function verifySupports(view: KnowledgeView, hits: unknown[], groups: KnowledgeRecord[][]) {
+  const { rows } = supportFor(view, eligible(groups, hits), { definitions: true, reviews: true })
+  for (const hit of hits) {
+    if (!isRecord(hit) || hit.support === undefined) continue
+    const { support } = hit
+    requireThat(
+      isRecord(support) &&
+        Object.keys(support).length === 2 &&
+        hit.continuation === undefined &&
+        rows.some(
+          (row) =>
+            row.item.id === hit.id &&
+            row.anchor === support.anchor &&
+            row.relation === support.relation,
+        ),
+      'Detached support',
+    )
+  }
+}
+
 function verifyLinks(
   packet: Record<string, unknown>,
   hits: unknown[],
@@ -94,15 +144,17 @@ function verifyLinks(
 ) {
   const delivered = groups.flat().map(({ id }) => id)
   requireThat(new Set(delivered).size === delivered.length, 'Repeated citation')
-  const anchors = groups.map(([anchor]) => anchor?.id)
-  const cited = list(packet.citations).map((entry) => isRecord(entry) && entry.id)
-  requireThat(JSON.stringify(cited) === JSON.stringify(anchors), 'Mismatched citation list')
-  for (const hit of hits) {
-    if (!isRecord(hit) || hit.support === undefined) continue
-    const { support } = hit
+  const citations = list(packet.citations)
+  requireThat(citations.length === hits.length, 'Mismatched citation list')
+  for (const [index, entry] of citations.entries()) {
+    const hit = hits[index]
     requireThat(
-      isRecord(support) && delivered.some((id) => id === support.anchor && id !== hit.id),
-      'Detached support',
+      isRecord(hit) &&
+        isRecord(entry) &&
+        Object.keys(entry).length === 2 &&
+        entry.id === hit.id &&
+        entry.role === expectedRole(hit),
+      'Mismatched citation list',
     )
   }
 }
@@ -140,6 +192,7 @@ export function receive(wire: string, context: string, view: KnowledgeView): Rec
     'Packet exceeds the study budget',
   )
   const groups = hits.map((hit) => group(view, hit))
+  verifySupports(view, hits, groups)
   verifyLinks(packet, hits, groups)
   return { groups, chars: context.length }
 }

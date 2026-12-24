@@ -23,7 +23,13 @@ function run() {
   const input: unknown = JSON.parse(raw)
   const challenges = parseChallenge(input)
   if (values.diagnose)
-    return { protocol: 'knowledge-diagnosis/1', rows: challenges.map((entry) => diagnose(entry)) }
+    return {
+      protocol: 'knowledge-diagnosis/1',
+      rows: challenges.map((entry) => {
+        const { missing, ...observation } = diagnose(entry)
+        return { ...observation, causes: missing.map((item) => item.reason).sort() }
+      }),
+    }
   return compareSuite(challenges)
 }
 try {
