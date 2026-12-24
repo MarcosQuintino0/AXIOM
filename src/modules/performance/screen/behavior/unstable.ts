@@ -98,15 +98,19 @@ export function stabilize(lines: readonly string[], volatile: Volatile): string[
   return out
 }
 
-/** Pairs of lines that stand for the same place in the two readings. */
-function pairs(first: readonly string[], second: readonly string[]) {
-  if (first.length === second.length)
-    return {
-      paired: first.flatMap((line, i) =>
-        line === second[i] ? [] : [{ at: i, other: second[i]! }],
-      ),
-      extra: new Array<string>(),
-    }
+interface Pairing {
+  paired: { at: number; other: string }[]
+  extra: string[]
+}
+
+/** Every line against the one at the same position. */
+const byPosition = (first: readonly string[], second: readonly string[]): Pairing => ({
+  paired: first.flatMap((line, i) => (line === second[i] ? [] : [{ at: i, other: second[i]! }])),
+  extra: [],
+})
+
+/** Only what is between the lines both readings share, so a moved line displaces no other. */
+function byContent(first: readonly string[], second: readonly string[]): Pairing {
   const gaps = gapsBetween(first, second)
   const size = (gap: (typeof gaps)[number]) => Math.min(gap.first.length, gap.second.length)
   return {
@@ -115,6 +119,19 @@ function pairs(first: readonly string[], second: readonly string[]) {
     ),
     extra: gaps.flatMap((gap) => [...gap.first.slice(size(gap)), ...gap.second.slice(size(gap))]),
   }
+}
+
+/**
+ * Pairs of lines that stand for the same place in the two readings. By position only when that
+ * touches no more lines and new content appeared: two counters going from 100 and 101 to 101 and
+ * 102 changed in place, while the same lines in another order only moved.
+ */
+function pairs(first: readonly string[], second: readonly string[]): Pairing {
+  const content = byContent(first, second)
+  if (first.length !== second.length || sameLines([...first].sort(), [...second].sort()))
+    return content
+  const position = byPosition(first, second)
+  return position.paired.length <= content.paired.length + content.extra.length ? position : content
 }
 
 /** Learn what changes by itself from two readings of the very same version. */

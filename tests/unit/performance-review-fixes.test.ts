@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test, type TestContext } from 'node:test'
+import { isDeepStrictEqual } from 'node:util'
 
 import type { Page } from 'playwright'
 
@@ -68,6 +69,21 @@ const failing = (falhas?: Record<string, number>) => ({ falhas }) as unknown as 
 const failurePair = (original?: Record<string, number>, alterada?: Record<string, number>) =>
   ({ original: failing(original), alterada: failing(alterada) }) as ParDeTela
 
+test('a line that moves does not hide the ones around it', () => {
+  const first = ['Aviso', 'Ana', 'Bia', 'Caio', 'Fim']
+  const differs = (second: string[], altered: string[]) => {
+    const volatile = learnVolatile(first, second)
+    return !isDeepStrictEqual(stabilize(altered, volatile), stabilize(first, volatile))
+  }
+  const live = ['Ana', 'Bia', 'Caio', 'Rodape', 'Fim']
+  assert.ok(differs(live, ['ERRO', 'XXX', 'YYY', 'ZZZ', 'Fim']))
+  assert.ok(!differs(live, live))
+  assert.ok(differs(['Ana', 'Aviso', 'Bia', 'Caio', 'Fim'], ['X', 'Y', 'Bia', 'Caio', 'Fim']))
+  const counters = learnVolatile(['A', '100', '101'], ['A', '101', '102'])
+  const read = (lines: string[]) => stabilize(lines, counters)
+  assert.deepEqual(read(['A', '102', '103']), read(['A', '100', '101']))
+})
+
 test('a broken connection counts as a failure, a cancelled call does not', () => {
   const log = (end: object) => [
     {
@@ -98,6 +114,9 @@ test('a route that already failed must not fail in more visits', () => {
 test('only credentials are masked in an address', () => {
   const masked = maskText('/a?authorId=7&sessionType=b&accessToken=x1&session_id=9&key=k', [])
   assert.equal(masked, '/a?authorId=7&sessionType=b&accessToken=***&session_id=***&key=***')
+  const names =
+    'x-api-key accesstoken refreshtoken clientsecret authorization PHPSESSID JSESSIONID apiKey accessKey sessiontoken newPassword'
+  for (const name of names.split(' ')) assert.equal(maskText(`/a?${name}=x1`, []), `/a?${name}=***`)
 })
 
 test('the controls are read after the areas of "esconder" are hidden', async () => {

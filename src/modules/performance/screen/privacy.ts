@@ -62,13 +62,17 @@ export function assertCleanAddress(address: string, secrets: readonly string[]):
 
 const PARAMETER = /([?&])([^=&#\s"]+)=([^&#\s"]+)/g
 const CREDENTIAL_WORDS = new Set(
-  'token senha password passwd pwd secret apikey jwt credential credentials jsessionid'.split(' '),
+  'senha password passwd pwd jwt credential credentials authorization bearer'.split(' '),
 )
+/** Also glued to another word: "accesstoken", "x-api-key", "clientSecret", "PHPSESSID". */
+const CREDENTIAL_END =
+  /(?:token|secret|password|senha|(?:api|access|private)[-_]?key|sess(?:ion)?[-_]?id)$/i
 
 /** By whole words: "authorId" and "sessionType" are ordinary filters and must stay comparable. */
 const isCredential = (name: string) =>
   CREDENTIAL_NAME.test(name) ||
-  /^(?:session|sid|session[-_]?id)$/i.test(name) ||
+  /^(?:session|sid)$/i.test(name) ||
+  CREDENTIAL_END.test(name) ||
   wordsOf(name).some((word) => CREDENTIAL_WORDS.has(word))
 
 /** Text safe to write in tela.json or to show. */
