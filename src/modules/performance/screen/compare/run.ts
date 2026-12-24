@@ -80,6 +80,7 @@ function roundInput({ loaded, prepared, state }: Run): RoundInput {
   }
 }
 
+/** Serve one version and measure one round of it. */
 export function roundOf(run: Run, versao: string, name: string) {
   const { loaded, prepared, state, deps } = run
   return deps.frontend(loaded, frontendRun(run, versao), () =>
@@ -87,6 +88,7 @@ export function roundOf(run: Run, versao: string, name: string) {
   )
 }
 
+/** Compare the behaviour of both versions, unless an earlier run already did. */
 export async function compareBehaviourOnce(run: Run): Promise<void> {
   const { loaded, prepared, state, deps } = run
   if (state.comportamento) return

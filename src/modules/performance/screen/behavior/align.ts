@@ -47,9 +47,9 @@ export function gapsBetween(first: readonly string[], second: readonly string[])
   while (start < shortest && first[start] === second[start]) start++
   let end = 0
   while (end < shortest - start && first.at(-1 - end) === second.at(-1 - end)) end++
-  const a = first.slice(start, first.length - end)
-  const b = second.slice(start, second.length - end)
-  if (!a.length && !b.length) return []
-  if (a.length * b.length > MAX_CELLS) return [{ at: start, first: a, second: b }]
-  return walk(a, b).map((gap) => ({ ...gap, at: gap.at + start }))
+  const before = first.slice(start, first.length - end)
+  const after = second.slice(start, second.length - end)
+  if (!before.length && !after.length) return []
+  if (before.length * after.length > MAX_CELLS) return [{ at: start, first: before, second: after }]
+  return walk(before, after).map((gap) => ({ ...gap, at: gap.at + start }))
 }

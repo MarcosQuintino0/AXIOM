@@ -65,7 +65,13 @@ O teste de carga só vale completo (5 pares), com a carga entregue e erros dentr
 ## Correção que também muda o servidor
 
 ```json
-"servidor": { "versao": "lote", "muda": "Nova rota que devolve os itens de uma vez.", "ordem": "antes" }
+{
+  "servidor": {
+    "versao": "lote",
+    "muda": "Nova rota que devolve os itens de uma vez.",
+    "ordem": "antes"
+  }
+}
 ```
 
 `versao` é a cópia declarada em `versoes`, diferente da `original`. O servidor só entra no chamado com uma [medição de tela e API juntas](../../qa-performance/references/conjunto.md) `comprovado` e sem reprovação de comportamento, com as duas mudanças e só com a do servidor. `comparar-tela --versao-api` não prova o servidor.

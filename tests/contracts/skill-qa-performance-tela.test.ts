@@ -71,7 +71,7 @@ test('the screen findings example and the whole screen entry are accepted', () =
   const file = example(TELA + '/references/achados.md')
   parseFindings(file, problems)
   assert.equal(parseScreenFindings(file, problems).length, 1)
-  const whole = JSON.parse(`{ ${examples(joint)[0]!} }`) as unknown
+  const whole = JSON.parse(examples(joint)[0]!) as unknown
   assert.equal(parseWholeScreens(whole, problems).length, 1)
   assert.deepEqual(problems.list, [])
 })

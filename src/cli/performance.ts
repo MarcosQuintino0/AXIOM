@@ -292,22 +292,30 @@ const STAGES: Record<string, Stage> = {
   tela: screen,
 }
 
+/** Commands that need only part of the mission, so each one loads it on its own. */
+const COMMANDS: Record<string, (values: Values, cwd: string) => string | Promise<string>> = {
+  'esqueleto-k6': skeleton,
+  'medir-tela': measureTela,
+  'comparar-tela': compareTela,
+  'comparar-conjunto': compareBoth,
+  ponte: bridgeStage,
+  relatorio: report,
+}
+
+/** The entry of a table with this very name, never one inherited from Object. */
+const entry = <Item>(table: Record<string, Item>, name: string): Item | undefined =>
+  Object.hasOwn(table, name) ? table[name] : undefined
+
 /** Run one performance stage. All load goes through the mission checks. */
 export async function performanceCommand(args: string[], cwd: string): Promise<string> {
   const { values, positionals } = parse(args)
   if (values.help) return USAGE
-  // The screen commands need only part of the mission, so they load it on their own.
-  if (positionals[0] === 'conferir') {
-    const answer = screenOnlyCheck(values, cwd)
-    if (answer) return answer
-  }
-  if (positionals[0] === 'esqueleto-k6') return skeleton(values, cwd)
-  if (positionals[0] === 'medir-tela') return measureTela(values, cwd)
-  if (positionals[0] === 'comparar-tela') return compareTela(values, cwd)
-  if (positionals[0] === 'comparar-conjunto') return compareBoth(values, cwd)
-  if (positionals[0] === 'ponte') return bridgeStage(values, cwd)
-  if (positionals[0] === 'relatorio') return report(values, cwd)
-  const stage = Object.hasOwn(STAGES, positionals[0] ?? '') ? STAGES[positionals[0]!] : undefined
+  const [name = ''] = positionals
+  const answer = name === 'conferir' && screenOnlyCheck(values, cwd)
+  if (answer) return answer
+  const command = entry(COMMANDS, name)
+  if (command) return command(values, cwd)
+  const stage = entry(STAGES, name)
   if (!stage) throw new Error(USAGE)
   return stage(loadPerformanceMission(need(values, 'missao'), cwd), values)
 }

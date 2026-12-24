@@ -216,10 +216,10 @@ function situations(names: readonly string[]): string {
 }
 
 /** "As previsto" only for declared calls; more of them at once is told as it is. */
-function callsText({ declaradas, chamadas_mudaram }: ComportamentoDeTela): string {
-  if (declaradas.length)
+function callsText(behaviour: ComportamentoDeTela): string {
+  if (behaviour.declaradas.length)
     return 'As chamadas ao servidor mudaram como previsto, e textos, botões e erros ficaram iguais.'
-  return chamadas_mudaram
+  return behaviour.chamadas_mudaram
     ? 'A tela passa a fazer mais chamadas ao servidor ao mesmo tempo. Textos, botões e erros ficaram iguais.'
     : 'Textos, botões, erros e chamadas ao servidor ficaram iguais.'
 }

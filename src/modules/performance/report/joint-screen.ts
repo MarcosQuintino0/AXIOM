@@ -3,7 +3,7 @@
  * the original (A) against both changes (D), which is what the ticket delivers.
  */
 import type { ComparacaoDeTela, ParDeTela } from '../../../contracts/screen-compare.js'
-import type { TipoDeVisita, VisitaMedida } from '../../../contracts/screen-measure.js'
+import type { VisitaMedida } from '../../../contracts/screen-measure.js'
 import { JOINT_FOLDER } from '../joint/prepare.js'
 import { type Arms, measureLines } from '../screen/compare/measures.js'
 import { summarizeScreenPairs } from '../screen/compare/verdict.js'
@@ -76,12 +76,7 @@ async function asScreenEvidence(
     problems: context.problems,
   }
   const change = { id: comparison.id, mudanca: comparison.mudancas.tela }
-  const split = (arm: 'A' | 'D') =>
-    // type rationale: A and D are measured in every record, one split per kind of visit.
-    splitOfArm(comparison, arm) as Record<
-      TipoDeVisita,
-      ScreenEvidence['split']['original']['retorno']
-    >
+  const split = (arm: 'A' | 'D') => splitOfArm(comparison, arm)
   return {
     comparison: asComparison(found, stability),
     diff: (await loadChange(integrity, change, `${JOINT_FOLDER}/${comparison.id}.json`)) ?? '',

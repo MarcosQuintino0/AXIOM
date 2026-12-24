@@ -14,7 +14,7 @@ Use quando o pedido envolve os dois lados de uma tela. Antes, peça a pasta do c
 8. **Um `achados.json`** com `achados` (API), `achados_de_tela` e, se houve o passo 6, `telas_inteiras`. Depois `qa performance relatorio --missao missao.json --achados achados.json`.
 
 ```json
-"telas_inteiras": [{ "comparacao": "TELA-juntas", "tela": "PERF-101", "api": "PERF-001" }]
+{ "telas_inteiras": [{ "comparacao": "TELA-juntas", "tela": "PERF-101", "api": "PERF-001" }] }
 ```
 
 Correção de tela que também muda o servidor, sem achado de API: este passo basta como prova. Declare `servidor` no achado de tela e ponha o `--id` em `comparacao`, como nos [achados de tela](../../qa-performance-tela/references/achados.md).
