@@ -11,6 +11,7 @@ import { INVARIANTS } from '../invariants.js'
 import { type Plan, readPlan } from '../plan.js'
 import { checkCode } from './assertions.js'
 import { checkCases } from './cases.js'
+import { checkConditions } from './conditions.js'
 import { alert, blocker, type Issue } from './model.js'
 import { checkSources } from './sources.js'
 import { checkStructure } from './structure.js'
@@ -35,12 +36,14 @@ function codeIssues(suite: string, plan: Plan) {
   const invariant = new Set(
     plan.casos.filter(({ regra }) => Object.hasOwn(INVARIANTS, regra)).map(({ id }) => id),
   )
-  const files = [...codeFiles(suite, 'tests'), ...codeFiles(suite, 'src')]
-    .filter((file) => !MECHANISM.includes(file))
-    .map((file) => ({ file, text: readFileSync(join(suite, file), 'utf8') }))
+  const files = [...codeFiles(suite, 'tests'), ...codeFiles(suite, 'src')].map((file) => ({
+    file,
+    text: readFileSync(join(suite, file), 'utf8'),
+  }))
   const specs = files.filter(({ file }) => file.endsWith('.spec.ts'))
   return [
     ...files.flatMap(({ file, text }) => checkCode(file, text, invariant)),
+    ...files.flatMap(({ file, text }) => checkConditions(file, text)),
     ...checkStructure(specs, invariant),
   ]
 }
@@ -60,6 +63,14 @@ function mechanismIssues(suite: string) {
       'Restaure o arquivo do modelo. Sem ele a prova não vale: crie a suíte de novo e copie-o.',
     ),
   )
+}
+
+/** Scratch scripts written while exploring or cleaning up are not part of the delivery. */
+function looseFiles(suite: string) {
+  return readdirSync(suite, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && /\.(?:[cm]?[jt]s|sql|sh|ps1|py)$/.test(entry.name))
+    .filter(({ name }) => !/\.config\.[cm]?[jt]s$/.test(name))
+    .map(({ name }) => blocker('arquivo-solto', name, 'Apague o rascunho ou leve-o a src.'))
 }
 
 function staleProof(suite: string): Issue[] {
@@ -96,6 +107,7 @@ export function checkSuite(suite: string) {
   const issues = [
     ...planIssues(suite),
     ...mechanismIssues(suite),
+    ...looseFiles(suite),
     ...standardsIssues(suite),
     ...staleProof(suite),
   ]

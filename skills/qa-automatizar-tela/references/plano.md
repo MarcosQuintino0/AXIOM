@@ -9,16 +9,17 @@ Tudo de que você precisa para preencher `plano.json` está aqui. Não leia o c�
   "fontes": [{ "id": "F1", "tipo": "documento", "arquivo": "docs/fontes/reservas.md" }],
   "regras": [{ "id": "RES-R4", "texto": "Cancelar exige motivo com 10 letras ou mais", "fonte": "F1", "trecho": "o motivo do cancelamento deve ter no mínimo 10 letras" }],
   "casos": [{ "id": "RES-07", "regra": "RES-R4", "tipo": "limite", "risco": "critico" }],
-  "perguntas": [{ "id": "P1", "duvida": "O hóspede pode cancelar no dia da chegada?", "impacto": "Sem resposta não há teste para o dia da chegada", "regra": "RES-R4" }],
+  "perguntas": [{ "id": "P1", "duvida": "O hóspede pode cancelar no dia da chegada?", "impacto": "Sem resposta não há teste para o dia da chegada", "casosQueMudam": [], "regra": "RES-R4" }],
   "defeitos": [{ "id": "D1", "casos": ["RES-07"], "esperado": "Motivo com 9 letras é recusado", "observado": "A reserva foi cancelada" }],
   "semTeste": [{ "regra": "RES-R9", "motivo": "E-mail ao hóspede não é visível na tela" }],
-  "sabotagemAceita": [{ "caso": "RES-11", "sabotagem": "lista-vazia", "motivo": "O teste trata de quem pode cancelar, não da lista" }]
+  "sabotagemAceita": [{ "casos": ["RES-11", "RES-12"], "sabotagens": ["lista-vazia", "item-a-mais"], "motivo": "O teste trata de quem pode cancelar, não da lista" }]
 }
 ```
 
 - `fontes.tipo`: `documento`, `chamado`, `pedido` ou `resposta`. O arquivo é um texto fora do produto. Prefira uma cópia em `docs/fontes/`.
 - `casos.tipo`: `positivo`, `negativo`, `limite`, `permissao`, `erro`, `estado` ou `consistencia`. `risco`: `critico` ou `comum`.
 - `trecho`: cópia literal, de uma frase que decide o esperado. `perguntas.regra` é opcional. Não há outros campos.
+- `perguntas.casosQueMudam`: imagine cada resposta possível e liste os casos que ficariam vermelhos com alguma delas. A entrega exige lista vazia: use dados que a dúvida não alcança ou apague o caso. Exemplo: se não se sabe se a lista mostra inativos, o teste de ordem usa só ativos.
 - Cada regra precisa de caso, de motivo em `semTeste` ou de pergunta. Cada caso tem um teste com o ID no fim do título, em `tests/ASSUNTO/nome.spec.ts`.
 - O teste usa o `test` exportado por `src/suporte/teste.ts`. Ponha ali as fixtures da suíte. Título e ID escritos por extenso, no teste ou em cada linha de uma [tabela de valores](escrever.md#tabela-de-valores).
 
@@ -52,4 +53,4 @@ Ela grava as chamadas de cada teste e repete o teste com um erro por vez. Todo t
 
 `campo:NOME` grava de verdade o valor trocado no registro do teste, inclusive o nome. Registre a limpeza pelo ID que a criação devolveu.
 
-Nunca mude os dados ou enfraqueça o teste só para agradar à prova: use `sabotagemAceita` com o motivo.
+Nunca mude os dados ou enfraqueça o teste só para agradar à prova: use `sabotagemAceita` com o motivo. Junte num item só os casos que têm o mesmo motivo.

@@ -48,10 +48,10 @@ test.describe('Cancelar reserva', () => {
 })
 ```
 
-- **Título**: condição e efeito, com o ID no fim. Quem lê só o título sabe o que quebrou.
+- **Título**: condição e efeito, com o ID no fim, em até 90 caracteres. Quem lê só o título sabe o que quebrou. Os testes de um arquivo ficam em `describe` e os IDs seguem a ordem em que aparecem.
 - **Tamanho**: 5 a 20 linhas. Preparo na fixture, ação na tela, conferência no teste. Sem comentário que repete o código.
-- **Lugar certo**: siga a tabela do `README.md` da suíte. Localizador e ação ficam em `src/telas`, dados em `src/massa` sobre `clienteApi`, e a conferência fica visível no teste. O que se repete em dois testes ganha um nome em um lugar só.
-- **Nomes**: do negócio e em português. A função diz tudo o que faz (`abrirComItem`, não `preencher`) e recebe o valor esperado em vez de escondê-lo. Dados com mais de um campo são objetos com nome, não listas por posição.
+- **Lugar certo**: siga a tabela do `README.md` da suíte. Todo localizador, rota e ação ficam em `src/telas`, dados e cartões em `src/massa` sobre `clienteApi`, uma função por assunto, e a conferência fica visível no teste. O que se repete em dois testes ganha um nome em um lugar só.
+- **Nomes**: do negócio e em português. O papel do dado aparece no nome (`foraDoFiltro`, `vizinhoAnterior`), nunca em `A`, `B` ou texto invertido. A função diz tudo o que faz (`abrirComItem`, não `preencher`) e recebe o valor esperado em vez de escondê-lo. Dados com mais de um campo são objetos com nome, não listas por posição.
 - **Localizador**: papel e nome acessível, depois rótulo, depois texto. Dentro de linha ou cartão, filtre pelo dado do teste. Nunca classe, posição, `id` ou estrutura de HTML. Sem nome acessível, use o localizador mais estável e anote a falta.
 - **Valor ao lado de um rótulo**: localize a linha, o grupo ou o cartão e confira o valor nele. Sem recipiente com nome, procure o texto inteiro: ``getByText(`Total: ${valor}`)``. Achar só o rótulo quebra quando o valor muda de elemento.
 - **Cada `expect` responde a um trecho da fonte.** Texto do aviso, código HTTP, botão que some ou fica desabilitado, parâmetro na URL, valor inicial e tamanho de página só entram quando a regra diz. Se ela só diz que é recusado, confira que há aviso visível e que nada foi gravado.
@@ -61,6 +61,10 @@ test.describe('Cancelar reserva', () => {
 - **Limpeza**: exclua o que criou, pelo ID que a criação devolveu e não pelo nome. O que não dá para excluir vai ao estado final do sistema (concluído, cancelado, inativo), sem reservar estoque nem ficar em andamento. Depois da suíte, confira se sobrou algo.
 - **Conferência de gravação**: releia por outra via (API ou tela recarregada). O aviso de sucesso sozinho não prova nada.
 - **Conferência de ausência**: primeiro prove que a tela terminou de carregar, depois que o item não está.
+- **Sem "se der"**: nunca condicione um passo ao que a tela mostra (`if (await campo.count())`). O teste passaria sem exercitar a regra. Se a tela impede a ação, afirme o impedimento: a opção proibida não está na lista e a permitida está. Prove também a recusa ao gravar, quando o dado muda com a tela já aberta.
+- **Recusa pelo motivo certo**: tudo o mais no formulário está válido, para que o aviso só possa vir da regra testada.
+- **Partida diferente da chegada**: antes da ação, a tela mostra outra coisa. Para provar a opção que já vem escolhida, passe por outra e volte. Senão o teste passa com o botão quebrado.
+- **Resposta simulada**: só para falha, atraso ou dado que o sistema não deixa criar. Fica em `src/suporte/respostas.ts` e nunca refaz filtro, ordem ou página do servidor.
 - **Esperado**: constante ou conta feita a partir da regra e dos dados que você criou. Nunca lido da própria tela.
 - **Vários valores da mesma regra**: use a [tabela de valores](#tabela-de-valores).
 - **Datas**: fixe o relógio com `page.clock` quando o resultado depender de hoje. Pense no fuso.

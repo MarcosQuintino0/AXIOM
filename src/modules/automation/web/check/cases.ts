@@ -112,6 +112,20 @@ function defectIssues(plan: Plan) {
     )
 }
 
+/** A test that depends on an unanswered question asserts a rule nobody approved. */
+function questionIssues(plan: Plan) {
+  return plan.perguntas
+    .filter(({ casosQueMudam }) => casosQueMudam.length)
+    .map(({ id, casosQueMudam }) =>
+      blocker(
+        'pergunta-suposta',
+        id,
+        `Troque os dados ou apague ${casosQueMudam.join(', ')}: o teste supõe uma resposta. ` +
+          'Ele precisa passar com qualquer resposta possível.',
+      ),
+    )
+}
+
 function failureIssues(plan: Plan) {
   if (!plan.casos.length || plan.casos.some(({ regra }) => regra === 'INV-ERRO')) return []
   return [
@@ -133,6 +147,7 @@ export function checkCases(plan: Plan, tests: DeclaredTest[]): Issue[] {
     ...tableIssues(plan, tests),
     ...invariantIssues(plan),
     ...defectIssues(plan),
+    ...questionIssues(plan),
     ...failureIssues(plan),
     ...(critical
       ? []

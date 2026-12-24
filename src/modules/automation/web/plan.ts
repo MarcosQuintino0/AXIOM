@@ -38,6 +38,8 @@ interface PlanQuestion {
   id: string
   duvida: string
   impacto: string
+  /** Cases whose result depends on the answer. The check only accepts an empty list. */
+  casosQueMudam: string[]
   regra?: string
 }
 interface PlanDefect {
@@ -47,8 +49,8 @@ interface PlanDefect {
   observado: string
 }
 interface AcceptedSabotage {
-  caso: string
-  sabotagem: string
+  casos: string[]
+  sabotagens: string[]
   motivo: string
 }
 export interface Plan {
@@ -69,10 +71,16 @@ const SHAPES: Record<string, Shape> = {
   fontes: { id: 'text', tipo: SOURCE_KINDS, arquivo: 'text' },
   regras: { id: 'text', texto: 'text', fonte: 'text', trecho: 'text' },
   casos: { id: 'text', regra: 'text', tipo: CASE_KINDS, risco: RISKS },
-  perguntas: { id: 'text', duvida: 'text', impacto: 'text', regra: 'optional' },
+  perguntas: {
+    id: 'text',
+    duvida: 'text',
+    impacto: 'text',
+    casosQueMudam: 'texts',
+    regra: 'optional',
+  },
   defeitos: { id: 'text', casos: 'texts', esperado: 'text', observado: 'text' },
   semTeste: { regra: 'text', motivo: 'text' },
-  sabotagemAceita: { caso: 'text', sabotagem: 'text', motivo: 'text' },
+  sabotagemAceita: { casos: 'texts', sabotagens: 'texts', motivo: 'text' },
 }
 
 const filled = (value: unknown) => typeof value === 'string' && value.trim() !== ''

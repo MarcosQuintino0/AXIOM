@@ -31,10 +31,11 @@ export function templateFiles(folder = ''): { path: string; text: () => string }
 
 /** Template files that implement the proof inside a suite. A changed copy would void the proof. */
 export const MECHANISM = [
-  'src/suporte/rede.ts',
-  'src/suporte/sabotagem.ts',
-  'src/suporte/sabotagem-alteracao.ts',
-  'src/suporte/sabotagem-gravacao.ts',
+  'ferramentas/prova/chamadas.ts',
+  'ferramentas/prova/rede.ts',
+  'ferramentas/prova/sabotagem.ts',
+  'ferramentas/prova/sabotagem-alteracao.ts',
+  'ferramentas/prova/sabotagem-gravacao.ts',
 ]
 
 /** Compare ignoring line endings, which Git may rewrite on checkout. */

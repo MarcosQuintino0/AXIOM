@@ -1,6 +1,6 @@
 import type { BrowserContext, Response } from '@playwright/test'
 
-import { hostsAutorizados } from './ambiente.ts'
+import { hostsAutorizados } from '../../src/suporte/ambiente.ts'
 import { type Enviado, ehEscrita, lerEnviado, lerJson, nomeSecreto, normalizarCaminho } from './rede.ts'
 
 // Mecanismo da prova. Não altere: a conferência recusa a suíte se este arquivo mudar.

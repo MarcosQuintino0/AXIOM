@@ -5,8 +5,9 @@ Testes de tela com Playwright. O plano (`plano.json`) liga cada teste a uma regr
 ## Preparar
 
 1. `npm install` e `npx playwright install chromium`.
-2. Copie `.env.exemplo` para `.env` e preencha.
-3. Preencha `docs/sistema.md` e `src/suporte/acesso.ts`.
+2. Senha ou endereço fora do padrão local vai em `.env`, no formato de `.env.exemplo`.
+
+Como o sistema funciona, o que limpar e o que não tocar: [docs/sistema.md](docs/sistema.md).
 
 ## Usar
 
@@ -20,10 +21,11 @@ Testes de tela com Playwright. O plano (`plano.json`) liga cada teste a uma regr
 
 | Pasta | Conteúdo | Não entra |
 | --- | --- | --- |
-| `tests/ASSUNTO/` | Um arquivo por assunto: condição, ação e conferência | Rota, localizador repetido, montagem de dados |
+| `tests/ASSUNTO/` | Um arquivo por assunto: condição, ação e conferência | Rota, localizador, resposta simulada, montagem de dados |
 | `src/telas/` | Uma tela por arquivo: localizadores e ações com nome do negócio | `expect` de regra |
 | `src/massa/` | Um arquivo por assunto: criar, reler e limpar dados | Localizador, conferência |
 | `src/suporte/` | Acesso, ambiente, API e as fixtures em `teste.ts` | Regra do produto |
+| `ferramentas/` | Mapa da tela e mecanismo da prova, iguais em toda suíte | Código desta suíte |
 | `docs/` | Fontes, perfil do sistema e [garantias gerais](docs/garantias.md) | |
 
 Um passo usado em dois testes vira ação da tela, massa ou fixture. Resposta simulada usada em dois testes vira função em `src/suporte/respostas.ts`.
@@ -33,4 +35,4 @@ Um passo usado em dois testes vira ação da tela, massa ou fixture. Resposta si
 - Título do teste: `Condição e efeito [ID]`, com o ID do `plano.json`.
 - Um defeito conhecido fica vermelho e registrado em `defeitos`. Não use `skip`, `fixme` ou `fail`.
 - Registre a limpeza com `limpeza.registrar(nome, fn)` logo depois de criar o dado.
-- Os arquivos `src/suporte/sabotagem*.ts` e `rede.ts` são o mecanismo da prova. Não os altere.
+- `ferramentas/prova/` é o mecanismo da prova. Não o altere.

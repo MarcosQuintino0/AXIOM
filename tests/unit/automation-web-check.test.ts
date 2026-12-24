@@ -4,6 +4,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
+import { checkConditions } from '../../src/modules/automation/web/check/conditions.js'
 import { checkSuite } from '../../src/modules/automation/web/check/index.js'
 import { checkStructure } from '../../src/modules/automation/web/check/structure.js'
 import { createSuite } from '../../src/modules/automation/web/create.js'
@@ -61,7 +62,10 @@ const planCases: [string, PlanParts, PlanParts][] = [
   [
     'teste-sem-caso',
     { cases: [{ ...CASE, id: 'IT-09' }] },
-    { cases: [CASE], questions: [{ id: 'P1', duvida: 'Há limite?', impacto: 'nenhum' }] },
+    {
+      cases: [CASE],
+      questions: [{ id: 'P1', duvida: 'Há limite?', impacto: 'nenhum', casosQueMudam: [] }],
+    },
   ],
   ['id-repetido', { rules: [RULE, RULE] }, {}],
   [
@@ -74,18 +78,18 @@ const planCases: [string, PlanParts, PlanParts][] = [
     { rules: [RULE, { ...RULE, id: 'IT-R2' }] },
     {
       rules: [RULE, { ...RULE, id: 'IT-R2' }],
-      questions: [{ id: 'P1', duvida: 'IT-R2 vale?', impacto: 'sem teste' }],
+      questions: [{ id: 'P1', duvida: 'IT-R2 vale?', impacto: 'sem teste', casosQueMudam: [] }],
     },
   ],
   [
     'regra-sem-caso',
     {
       rules: [RULE, { ...RULE, id: 'IT-R2' }],
-      questions: [{ id: 'P1', duvida: 'IT-R20 vale?', impacto: 'sem teste' }],
+      questions: [{ id: 'P1', duvida: 'IT-R20 vale?', impacto: 'sem teste', casosQueMudam: [] }],
     },
     {
       rules: [RULE, { ...RULE, id: 'IT-R2' }],
-      questions: [{ id: 'P1', duvida: 'E o (IT-R2)?', impacto: 'sem teste' }],
+      questions: [{ id: 'P1', duvida: 'E o (IT-R2)?', impacto: 'sem teste', casosQueMudam: [] }],
     },
   ],
   [
@@ -102,6 +106,11 @@ const planCases: [string, PlanParts, PlanParts][] = [
     'sem-caso-de-falha',
     {},
     { cases: [{ ...CASE, regra: 'INV-ERRO' }], skipped: [{ regra: RULE.id, motivo: 'manual' }] },
+  ],
+  [
+    'pergunta-suposta',
+    { questions: [{ id: 'P1', duvida: 'E inativo?', impacto: 'a', casosQueMudam: ['IT-01'] }] },
+    { questions: [{ id: 'P1', duvida: 'E inativo?', impacto: 'a', casosQueMudam: [] }] },
   ],
   ['caso-critico-ausente', { cases: [{ ...CASE, risco: 'comum' }] }, {}],
   [
@@ -225,8 +234,8 @@ test('a changed mechanism, a stale proof and standards blockers are reported', (
   const { suite } = valid(context)
   put(suite, 'evidencias/prova.json', JSON.stringify({ hash: suiteHash(suite) }))
   assert.deepEqual(codes(suite), ['sem-caso-de-falha'])
-  const mechanism = join(suite, 'src/suporte/sabotagem.ts')
-  put(suite, 'src/suporte/sabotagem.ts', readFileSync(mechanism, 'utf8') + '// changed\n')
+  const mechanism = join(suite, 'ferramentas/prova/sabotagem.ts')
+  put(suite, 'ferramentas/prova/sabotagem.ts', readFileSync(mechanism, 'utf8') + '// changed\n')
   assert.deepEqual(codes(suite).sort(), ['mecanismo-alterado', 'prova-velha', 'sem-caso-de-falha'])
   rmSync(join(suite, 'tests/itens/salvar.spec.ts'))
   put(suite, 'tests/Itens.spec.ts', specText(passing))
@@ -321,6 +330,28 @@ test('a page locator written in two tests belongs to the page object', () => {
     )
   assert.deepEqual(found('a'), ['localizador-repetido'])
   assert.deepEqual(found('b'), [])
+})
+
+test('a step cannot depend on what the screen happens to show', () => {
+  const found = (body: string, file = 'src/telas/item.ts') =>
+    checkConditions(file, `async function escolher(campo) {\n${body}\n}`).length
+  assert.equal(found('if (await campo.count()) await campo.click()'), 1)
+  assert.equal(found('const ha = await campo.isVisible()\nif (!ha) return'), 1)
+  assert.equal(found(';(await campo.isEnabled()) && (await campo.click())'), 1)
+  assert.equal(found('return (await campo.isChecked()) ? 1 : 2'), 1)
+  assert.equal(found('for (;;) {\nif (!(await proxima.isEnabled())) return\n}'), 0)
+  assert.equal(found('for (;;) {\nif (await campo.count()) await campo.click()\n}'), 1)
+  assert.equal(found('if (quantidade) await campo.fill(quantidade)'), 0)
+  assert.equal(found('return campo.count()'), 0)
+  assert.equal(found('if (await campo.count()) return', 'src/suporte/acesso.ts'), 0)
+})
+
+test('a scratch script left in the suite root stops the delivery', (context) => {
+  const { suite } = valid(context)
+  put(suite, 'sobra.tmp.cjs', '')
+  assert.ok(codes(suite).includes('arquivo-solto'))
+  rmSync(join(suite, 'sobra.tmp.cjs'))
+  assert.ok(!codes(suite).includes('arquivo-solto'))
 })
 
 test('the written guarantees match the catalogue', (context) => {

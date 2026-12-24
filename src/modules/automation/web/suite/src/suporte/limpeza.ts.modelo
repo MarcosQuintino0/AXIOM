@@ -1,0 +1,41 @@
+import type { Page } from '@playwright/test'
+
+export interface Limpeza {
+  /** Guarda como desfazer o que o teste criou. Roda em ordem inversa, mesmo se o teste falhar. */
+  registrar: (nome: string, desfazer: () => Promise<unknown>) => void
+}
+
+type Acao = { nome: string; desfazer: () => Promise<unknown> }
+
+/** Desfaz uma por vez e devolve as que falharam, com o erro. */
+async function desfazer(acoes: Acao[]) {
+  const falhas: { acao: Acao; erro: string }[] = []
+  for (const acao of acoes) {
+    try {
+      await acao.desfazer()
+    } catch (erro) {
+      falhas.push({ acao, erro: erro instanceof Error ? erro.message : String(erro) })
+    }
+  }
+  return falhas
+}
+
+/** Ordem inversa da criação. O que falhar ganha uma segunda chance no fim, depois do resto. */
+async function desfazerTudo(acoes: Acao[]) {
+  const primeira = await desfazer(acoes.reverse())
+  const falhas = await desfazer(primeira.map(({ acao }) => acao))
+  if (!falhas.length) return
+  const lista = falhas.map(({ acao, erro }) => `${acao.nome}: ${erro}`).join(' | ')
+  throw new Error(`Falha na limpeza. Dados podem ter sobrado. ${lista}`)
+}
+
+/** Fixture `limpeza`. Depende da página para rodar enquanto o navegador ainda está aberto. */
+export async function limparNoFim(
+  { page }: { page: Page },
+  usar: (limpeza: Limpeza) => Promise<void>,
+): Promise<void> {
+  void page
+  const acoes: Acao[] = []
+  await usar({ registrar: (nome, acao) => acoes.push({ nome, desfazer: acao }) })
+  await desfazerTudo(acoes)
+}

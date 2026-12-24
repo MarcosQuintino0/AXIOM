@@ -31,6 +31,18 @@ export default [
     rules: { '@typescript-eslint/no-floating-promises': 'error' },
   },
   {
+    files: ['src/telas/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'MemberExpression[property.name=/^(boundingBox|mouse)$/]',
+          message: 'Clique por coordenada quebra com o layout. Use o localizador ou afirme que está desabilitado.',
+        },
+      ],
+    },
+  },
+  {
     files: ['tests/**/*.ts'],
     plugins: { playwright, limites: { rules: { 'teste-curto': testeCurto } } },
     rules: {
@@ -55,6 +67,11 @@ export default [
       'max-lines': ['error', { max: 200, skipBlankLines: true, skipComments: true }],
       'no-restricted-syntax': [
         'error',
+        {
+          selector:
+            'CallExpression[callee.object.name="page"][callee.property.name=/^(getBy|locator$|goto$|route$|on$|waitFor)/]',
+          message: 'Rota, localizador e espera ficam em src/telas. Resposta simulada, em src/suporte/respostas.ts.',
+        },
         {
           selector: 'CallExpression[callee.object.name="test"][callee.property.name=/^(fail|fixme)$/]',
           message: 'Defeito conhecido vai em "defeitos" do plano.json. O teste fica vermelho.',

@@ -181,7 +181,7 @@ test('weak, unmeasured and accepted sabotages lead to different verdicts', () =>
   assert.deepEqual(codes(proof('inconclusiva')), ['sabotagem-inconclusiva', 'critico-sem-deteccao'])
   assert.deepEqual(codes(proof('sem-efeito')), [])
   assert.deepEqual(codes(proof('acusada', ['campo:x'])), ['critico-sem-deteccao'])
-  const reason = [{ caso: 'IT-01', sabotagem: 'nao-grava', motivo: 'sem leitura possível' }]
+  const reason = [{ casos: ['IT-01'], sabotagens: ['nao-grava'], motivo: 'sem leitura possível' }]
   assert.deepEqual(codes(proof('sobreviveu'), reason), [])
 })
 
@@ -194,7 +194,10 @@ test('a critical case that no sabotage reaches needs a written reason', () => {
   }
   assert.deepEqual(codes('critico'), ['critico-sem-prova'])
   assert.deepEqual(codes('comum'), [])
-  assert.deepEqual(codes('critico', [{ caso: CASE.id, sabotagem: 'nenhuma', motivo: 'x' }]), [])
+  assert.deepEqual(
+    codes('critico', [{ casos: [CASE.id], sabotagens: ['nenhuma'], motivo: 'x' }]),
+    [],
+  )
 })
 
 interface Alteration {
@@ -206,7 +209,7 @@ interface Alteration {
 test('the suite mechanism alters values within their format and limits', async (context) => {
   const { suite } = webSuite(context)
   const module = (await import(
-    pathToFileURL(join(suite, 'src/suporte/sabotagem-alteracao.ts')).href
+    pathToFileURL(join(suite, 'ferramentas/prova/sabotagem-alteracao.ts')).href
   )) as Alteration
   assert.equal(module.alterar(7), 8)
   assert.equal(module.alterar('2026-12-31'), '2027-01-01')

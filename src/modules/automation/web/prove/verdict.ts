@@ -88,7 +88,9 @@ export interface CaseProof {
 }
 
 function accepted(plan: Plan, id: string, name: string) {
-  return plan.sabotagemAceita.some((item) => item.caso === id && item.sabotagem === name)
+  return plan.sabotagemAceita.some(
+    ({ casos, sabotagens }) => casos.includes(id) && sabotagens.includes(name),
+  )
 }
 
 /** Each passing test must be knocked down by at least one sabotage it can receive. */
@@ -169,9 +171,10 @@ export function judgeUnreachable(plan: Plan, ids: string[]) {
 
 /** What the author chose not to prove, always shown next to the verdict. */
 export const acceptedBy = (plan: Plan, ids: string[]) =>
-  plan.sabotagemAceita
-    .filter(({ caso }) => ids.includes(caso))
-    .map(({ caso, sabotagem, motivo }) => `${caso} ${sabotagem}: ${motivo}`)
+  plan.sabotagemAceita.flatMap(({ casos, sabotagens, motivo }) => {
+    const shown = casos.filter((id) => ids.includes(id))
+    return shown.length ? [`${shown.join(', ')} (${sabotagens.join(', ')}): ${motivo}`] : []
+  })
 
 /** Declared defects with the error seen, so that a broken locator does not pass for a defect. */
 export const defectsSeen = (plan: Plan, first: Round | undefined, ids: string[]) =>

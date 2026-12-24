@@ -1,12 +1,8 @@
 import { test as base } from '@playwright/test'
 
-import { anexarChamadas } from './chamadas.ts'
-import { mecanismoDaProva } from './sabotagem.ts'
-
-export interface Limpeza {
-  /** Guarda como desfazer o que o teste criou. Roda em ordem inversa, mesmo se o teste falhar. */
-  registrar: (nome: string, desfazer: () => Promise<unknown>) => void
-}
+import { anexarChamadas } from '../../ferramentas/prova/chamadas.ts'
+import { mecanismoDaProva } from '../../ferramentas/prova/sabotagem.ts'
+import { type Limpeza, limparNoFim } from './limpeza.ts'
 
 interface Apoios {
   limpeza: Limpeza
@@ -14,45 +10,12 @@ interface Apoios {
   chamadasNaFalha: void
 }
 
-type Acao = { nome: string; desfazer: () => Promise<unknown> }
-
-/** Desfaz uma por vez e devolve as que falharam, com o erro. */
-async function desfazer(acoes: Acao[]) {
-  const falhas: { acao: Acao; erro: string }[] = []
-  for (const acao of acoes) {
-    try {
-      await acao.desfazer()
-    } catch (erro) {
-      falhas.push({ acao, erro: erro instanceof Error ? erro.message : String(erro) })
-    }
-  }
-  return falhas
-}
-
-/** Ordem inversa da criação. O que falhar ganha uma segunda chance no fim, depois do resto. */
-async function desfazerTudo(acoes: Acao[]) {
-  const primeira = await desfazer(acoes.reverse())
-  const falhas = await desfazer(primeira.map(({ acao }) => acao))
-  if (!falhas.length) return
-  const lista = falhas.map(({ acao, erro }) => `${acao.nome}: ${erro}`).join(' | ')
-  throw new Error(`Falha na limpeza. Dados podem ter sobrado. ${lista}`)
-}
-
-/** Acrescente aqui as fixtures da suíte (massa, telas, API). Os testes importam este `test`. */
+/** Fixtures da suíte: telas, massa e API. Todo teste importa este `test`. */
 export const test = base.extend<Apoios>({
   ...mecanismoDaProva,
   chamadasNaFalha: [anexarChamadas, { auto: true }],
   // Prazo próprio: um teste lento não pode deixar dados para trás.
-  limpeza: [
-    async ({ page }, usar) => {
-      // Depende da página para rodar enquanto o navegador ainda está aberto.
-      void page
-      const acoes: Acao[] = []
-      await usar({ registrar: (nome, acao) => acoes.push({ nome, desfazer: acao }) })
-      await desfazerTudo(acoes)
-    },
-    { timeout: 60_000 },
-  ],
+  limpeza: [limparNoFim, { timeout: 60_000 }],
 })
 
 export { expect } from '@playwright/test'

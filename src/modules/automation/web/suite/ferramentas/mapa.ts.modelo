@@ -6,7 +6,7 @@ import { chromium, type Page, type Response } from '@playwright/test'
 
 import { entrar } from '../src/suporte/acesso.ts'
 import { enderecoBase, enderecoPermitido } from '../src/suporte/ambiente.ts'
-import { normalizarCaminho } from '../src/suporte/rede.ts'
+import { normalizarCaminho } from './prova/rede.ts'
 import { retratar } from './retrato.ts'
 
 const LIMITE = 6_000 // perto de 1.500 tokens
