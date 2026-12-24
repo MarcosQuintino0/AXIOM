@@ -78,8 +78,8 @@ são aleatórios por processo. Reiniciar uma missão gera um novo ID.
 Um sucesso pode trazer zero trechos. Repetição compara argumentos idênticos
 na mesma sessão. O resumo conta alertas, lacunas, conflitos, omissões,
 continuações e tempo do fluxo local. Não mede leitura efetiva pelo agente.
-Consultas diretas fora do monitor, inclusões automáticas e leituras de
-arquivos permanecem fora do alcance. Para desligar, use a CLI habitual.
+Consultas diretas fora do monitor, entregas automáticas e leituras de
+arquivos ficam fora desta sessão manual. Para desligar, use a CLI habitual.
 Para retirar a expansão, omita `--continuation`.
 
 Para medir uso entre as missões elegíveis com resumo recebido, some
@@ -134,6 +134,7 @@ pode conter material privado. Entrega não demonstra leitura nem frequência
 de pesquisa espontânea. Para buscas manuais use a sessão descrita acima.
 Ela aceita as opções de ampliação. Seu resumo conta apoio sem espaço ou
 sem vaga. Confira ambiguidades e retenções na própria resposta.
+Nem o resumo da sessão nem o automático somam `omitted.withheldTerms`.
 
 De forma independente, `QA_KNOWLEDGE_PILOT=expanded` ativa as quatro
 [opções de busca](consulta-hibrida.md) na entrega automática.

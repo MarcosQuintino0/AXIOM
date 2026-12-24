@@ -56,7 +56,7 @@ A chave reservada `term:` permite reconhecer a expressão completa nas duas
 direções. O glossário fornece a origem da associação e não ocupa um lugar
 entre as evidências da regra. Um chamado ou uma semelhança entre produtos
 não define sinônimos. Quando a mesma expressão tem significados incompatíveis,
-a busca suspende a expansão e mostra o conflito pertinente. Não há expansão
+a busca suspende a expansão e mostra o conflito pertinente. Por padrão, não há expansão
 transitiva, embeddings ou serviço de linguagem.
 
 ## Como os resultados são ordenados
