@@ -13,7 +13,7 @@ import { measureJoint } from './measure.js'
 import { JOINT_FOLDER, type JointRequest, prepareJoint, saveChanges } from './prepare.js'
 import { openRun, save } from './session.js'
 
-export { JOINT_FOLDER, type JointRequest } from './prepare.js'
+export { type JointRequest } from './prepare.js'
 
 export interface JointResult<T = ComparacaoConjunta> {
   comparison: T
@@ -46,6 +46,7 @@ async function runJoint<T extends Recorded>(
     run.state.completo = true
     save(run)
   }
+  // type rationale: T is the record type that matches `plan.dependent`, chosen by the two exported callers.
   const comparison = current() as T
   writeResult(run, comparison)
   return { comparison, text: describeJoint(comparison, resultFile(run)) }

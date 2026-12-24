@@ -10,7 +10,7 @@ const OWN = ['chamados', SERVER_FOLDER]
 
 async function json(file: string): Promise<unknown> {
   try {
-    return JSON.parse(await readFile(file, 'utf8')) as unknown
+    return JSON.parse(await readFile(file, 'utf8'))
   } catch {
     return null
   }

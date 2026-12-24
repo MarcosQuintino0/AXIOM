@@ -23,7 +23,7 @@ import { Problems } from './shape.js'
 
 export const SCREEN_FOLDER = 'comparacoes-de-tela'
 const kinds: readonly TipoDeVisita[] = ['primeira', 'retorno']
-export type Side = 'original' | 'alterada'
+type Side = 'original' | 'alterada'
 
 /** A screen comparison that still matches the visits it was computed from. */
 export interface ScreenEvidence {
@@ -45,7 +45,7 @@ export interface ScreenContext {
 }
 
 /** Values as they are after being written to and read from a JSON file. */
-const stored = (value: unknown): unknown => JSON.parse(JSON.stringify(value)) as unknown
+const stored = (value: unknown): unknown => JSON.parse(JSON.stringify(value))
 const same = (left: unknown, right: unknown) => isDeepStrictEqual(stored(left), stored(right))
 
 export interface Check {
@@ -186,6 +186,7 @@ const callsOf = (check: Check): Calls => ({
 })
 
 const splits = (check: Check) =>
+  // type rationale: both sides and both kinds of visit are listed right here.
   Object.fromEntries(
     (['original', 'alterada'] as const).map((side) => [
       side,
@@ -198,7 +199,7 @@ export const REHEARSAL =
   'é um ensaio rápido (--ensaio): serve para descartar ideias e não vira chamado; rode a comparação completa, sem --ensaio, com outro --id'
 
 /** True for the result of a rehearsal, which proves nothing. */
-export const isRehearsal = (value: unknown): boolean =>
+const isRehearsal = (value: unknown): boolean =>
   isRecord(value) && (value.ensaio === true || String(value.formato).includes('ensaio'))
 
 const hasShape = (value: unknown, id: string): value is ComparacaoDeTela =>

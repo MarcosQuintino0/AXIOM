@@ -32,7 +32,7 @@ export function normalizeMessage(text: string, secrets: readonly string[]): stri
 }
 
 /** "GET /path?a=1&b=2", with the query sorted so that its order does not matter. */
-export function callKey(method: string, address: string, secrets: readonly string[]): string {
+function callKey(method: string, address: string, secrets: readonly string[]): string {
   const url = new URL(address)
   url.searchParams.sort()
   const query = url.searchParams.toString()

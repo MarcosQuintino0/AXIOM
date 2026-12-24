@@ -82,7 +82,9 @@ async function measureVisit(
 ): Promise<MeasuredVisit> {
   const expected = new URL(input.path, input.environment.origem)
   if (kind === 'primeira') await clearCache(tab)
-  const run = await audit(tab, expected.href, input.profile, input.timeoutMs, {
+  const run = await audit(tab, expected.href, {
+    profile: input.profile,
+    timeoutMs: input.timeoutMs,
     onlyMetrics: input.onlyMetrics,
   })
   await assertSound(tab)
@@ -117,7 +119,8 @@ const hasLongTask = (visits: readonly MeasuredVisit[]) =>
 async function profiledVisit(tab: Tab, input: RoundInput): Promise<TraceEvent[]> {
   await clearCache(tab)
   const url = new URL(input.path, input.environment.origem).href
-  const run = await audit(tab, url, input.profile, input.timeoutMs, { cpuProfile: true })
+  const { profile, timeoutMs } = input
+  const run = await audit(tab, url, { profile, timeoutMs, cpuProfile: true })
   await assertSound(tab)
   return run.trace
 }

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 const TOOLING = ['.git', 'node_modules', '.gradle', '.idea', '.runtime', '.qa']
 
 /** Caches that tools rewrite on every build, test or start, wherever they are. */
-export const CACHE_FOLDERS: readonly string[] = [
+const CACHE_FOLDERS: readonly string[] = [
   '.angular',
   '.cache',
   '.mypy_cache',

@@ -21,7 +21,7 @@ import {
 export const MIN_GAIN_PERCENT = 10
 export const MIN_PAIRS = 5
 /** Above this difference between two arms of the same version nothing useful can be proven. */
-export const STABILITY_LIMIT_PERCENT = 25
+const STABILITY_LIMIT_PERCENT = 25
 /** Noise of the original against itself raises the required gain by this factor. */
 const NOISE_FACTOR = 2
 
@@ -81,7 +81,7 @@ export function needsExtraRound(arms: Arms, deciding: Deciding, planned: number)
 }
 
 /** Smallest gain, in percent, that the noise of the machine allows to be called proven. */
-export const requiredGain = (stability: Stability): number =>
+const requiredGain = (stability: Stability): number =>
   Math.max(MIN_GAIN_PERCENT, stability.diferenca_percentual * NOISE_FACTOR)
 
 const EMPTY_SUMMARY = {
@@ -99,9 +99,11 @@ function pairValues(pairs: readonly ParDeTela[], { medida, visita }: Deciding) {
     before: MEASURES[key]!.value(pair.original.medidas[visita]),
     after: MEASURES[key]!.value(pair.alterada.medidas[visita]),
   }))
-  return values.every((item) => item.before !== null && item.after !== null)
-    ? (values as { before: number; after: number }[])
-    : null
+  const complete = values.filter(
+    (item): item is { before: number; after: number } =>
+      item.before !== null && item.after !== null,
+  )
+  return complete.length === values.length ? complete : null
 }
 
 /** Medians per version of the deciding measure and how many pairs favour the change. */
@@ -145,6 +147,7 @@ function worseLine(key: MeasureKey, line: LinhaDeMedida): boolean {
 export function regressions(input: Pick<VerdictInput, 'medidas' | 'pares' | 'medida' | 'visita'>) {
   const chosen = DECIDING[input.medida].key
   return KINDS.flatMap((kind) =>
+    // type rationale: measureLines builds these lines with MeasureKey as the only keys.
     (Object.entries(input.medidas[kind]) as [MeasureKey, LinhaDeMedida][])
       .filter(([key, line]) => !(kind === input.visita && key === chosen) && worseLine(key, line))
       .filter(([key]) => consistent(input.pares, kind, key))

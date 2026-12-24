@@ -34,6 +34,7 @@ interface Breakdown {
 
 /** Start times of the tasks that are mostly the browser calculating layout and painting. */
 function drawingTasks(input: CauseInput): Set<number> {
+  // type rationale: the long tasks audit keeps the breakdown in `debugData`, read as optional.
   const details = input.report.audits['long-tasks']?.details as
     { debugData?: { tasks?: Breakdown[] } } | undefined
   const drawing = (details?.debugData?.tasks ?? []).filter(

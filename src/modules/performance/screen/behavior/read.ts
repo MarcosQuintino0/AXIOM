@@ -180,6 +180,7 @@ export async function readVersion(
     return readings
   }
   try {
+    // type rationale: WINDOWS is declared with one entry per Janela and nothing else.
     const windows = await Promise.all((Object.keys(WINDOWS) as Janela[]).map(readWindow))
     return { situacoes: windows.flat() }
   } finally {

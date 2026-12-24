@@ -23,7 +23,7 @@ const length = (intervals: readonly Interval[]) =>
   intervals.reduce((sum, [start, end]) => sum + end - start, 0)
 
 /** What the network was doing: waiting for the server, or bringing files. */
-export function networkIntervals(requests: readonly NetRequest[]): {
+function networkIntervals(requests: readonly NetRequest[]): {
   server: Interval[]
   assets: Interval[]
 } {

@@ -14,6 +14,7 @@ import { type ArmVisits, computeJoint } from './result.js'
 import { blocksOf, type Run } from './session.js'
 
 function savedVisits({ loaded }: Run, pasta: string): VisitaMedida[] {
+  // type rationale: the file was written by this same run from measured visits.
   return JSON.parse(readFileSync(join(loaded.dir, pasta, 'visitas.json'), 'utf8')) as VisitaMedida[]
 }
 
@@ -71,7 +72,7 @@ export function assemble(run: Run, mudancas: ComparacaoConjunta['mudancas']): Co
       stability: state.estabilidade,
       visits: visitsByArm(run, blocos),
     }),
-    // Without C only in a dependent run, which `dependentOf` turns into its own record.
+    // type rationale: C is missing only in a dependent run, which `dependentOf` then records without it.
     blocos: blocos as ComparacaoConjunta['blocos'],
     mudancas,
     ambiente: environment(run),

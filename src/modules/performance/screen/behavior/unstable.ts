@@ -105,7 +105,7 @@ function pairs(first: readonly string[], second: readonly string[]) {
       paired: first.flatMap((line, i) =>
         line === second[i] ? [] : [{ at: i, other: second[i]! }],
       ),
-      extra: [] as string[],
+      extra: new Array<string>(),
     }
   const gaps = gapsBetween(first, second)
   const size = (gap: (typeof gaps)[number]) => Math.min(gap.first.length, gap.second.length)

@@ -28,6 +28,7 @@ export const QUIET_SCRIPT = `(() => {
 })()`
 
 const domQuiet = (quiet: number): boolean => {
+  // type rationale: __qaQuiet is set in the page by the init script above, outside the DOM types.
   const state = (window as unknown as { __qaQuiet?: { last: number; timers: Set<number> } })
     .__qaQuiet
   return !state || (performance.now() - state.last >= quiet && state.timers.size === 0)

@@ -4,7 +4,7 @@ import type {
   ParDeTela,
 } from '../../../../contracts/screen-compare.js'
 import type { TipoDeVisita } from '../../../../contracts/screen-measure.js'
-import { DECIDING, floorOf, KINDS, type MeasureKey, MEASURES } from './measures.js'
+import { DECIDING, floorOf, KINDS, MEASURE_KEYS, type MeasureKey, MEASURES } from './measures.js'
 
 /**
  * The checkpoint of the early stop, fixed before any pair is looked at: after 3 pairs, a large and
@@ -13,7 +13,7 @@ import { DECIDING, floorOf, KINDS, type MeasureKey, MEASURES } from './measures.
  */
 export const EARLY_PAIRS = 3
 /** Gain that every one of those pairs must reach. */
-export const EARLY_GAIN_PERCENT = 30
+const EARLY_GAIN_PERCENT = 30
 /** The noise of the original raises that gain by this factor, twice the one of the full proof. */
 const EARLY_NOISE_FACTOR = 4
 /**
@@ -59,9 +59,8 @@ function largeGain(input: EarlyInput): boolean {
 function warningSign({ pares, medida, visita }: EarlyInput): boolean {
   const seen = ({ pairs, share }: { pairs: number; share: number }) =>
     KINDS.some((kind) =>
-      (Object.keys(MEASURES) as MeasureKey[])
-        .filter((key) => !(kind === visita && key === DECIDING[medida].key))
-        .some((key) => {
+      MEASURE_KEYS.filter((key) => !(kind === visita && key === DECIDING[medida].key)).some(
+        (key) => {
           const worse = pares.filter((pair) => {
             const { before, after } = valueOf(pair, kind, key)
             return (
@@ -69,7 +68,8 @@ function warningSign({ pares, medida, visita }: EarlyInput): boolean {
             )
           })
           return worse.length >= pairs
-        }),
+        },
+      ),
     )
   return seen(ANY_AMOUNT) && SIGNS.some(seen)
 }

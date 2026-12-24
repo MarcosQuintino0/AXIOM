@@ -78,6 +78,7 @@ function decoders(maps: readonly SourceMapArtifact[]) {
         ? [
             [
               artifact.scriptUrl,
+              // type rationale: Lighthouse hands over the parsed source map file, which is the payload Node expects.
               { map: new SourceMap(artifact.map as unknown as SourceMapPayload), artifact },
             ] as const,
           ]

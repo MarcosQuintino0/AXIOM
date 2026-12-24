@@ -1,4 +1,4 @@
-import type { Achado, AchadosFile } from './performance.js'
+import type { Achado } from './performance.js'
 
 /** When the related correction must be published, seen from the finding that cites it. */
 export const ordensDePublicacao = ['antes', 'depois', 'qualquer'] as const
@@ -70,10 +70,4 @@ export interface TelaInteira {
   tela: string
   /** ID of the API finding whose change is the API side. */
   api?: string
-}
-
-/** The findings file when it also, or only, brings screen findings. */
-export type ArquivoDeAchados = AchadosFile & {
-  achados_de_tela?: AchadoDeTela[]
-  telas_inteiras?: TelaInteira[]
 }

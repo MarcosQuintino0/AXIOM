@@ -5,7 +5,7 @@ import type { CauseInput, Lead } from './lead.js'
 const duration = (call: ChamadaDaTela) => (call.fim_ms ?? call.inicio_ms) - call.inicio_ms
 
 /** Method and address of a call, as `depois_de` records it. */
-export const address = (call: ChamadaDaTela) => `${call.metodo} ${call.caminho}${call.consulta}`
+const address = (call: ChamadaDaTela) => `${call.metodo} ${call.caminho}${call.consulta}`
 
 /** Address without the query values, which would make the line unreadable. */
 const readable = (call: ChamadaDaTela) => `${call.metodo} ${call.caminho}`

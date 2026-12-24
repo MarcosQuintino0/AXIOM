@@ -101,7 +101,7 @@ const sourceFiles = (folder: string, excluded?: readonly string[]) =>
   versionFiles(folder, excluded).filter(isSourceFile)
 
 /** True for a file inside a cache or a build output, which a diff never shows. */
-export function isGeneratedPath(path: string): boolean {
+function isGeneratedPath(path: string): boolean {
   const folders = path.split('/').slice(0, -1)
   return folders.some((name, index) => {
     const parents = folders.slice(0, index)

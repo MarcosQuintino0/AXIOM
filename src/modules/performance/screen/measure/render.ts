@@ -6,15 +6,15 @@ import type {
 import { kb, type Lead, MAX_LEADS } from './causes.js'
 
 /** A time with its unit, or that it was not measured. */
-export const ms = (value: number | null) =>
+const ms = (value: number | null) =>
   value === null ? 'não medido' : `${value.toLocaleString('pt-BR')} ms`
 
 /** The layout shift score, or that it was not measured. */
-export const shift = (value: number | null) =>
+const shift = (value: number | null) =>
   value === null ? 'não medido' : value.toLocaleString('pt-BR', { maximumFractionDigits: 3 })
 
 /** The four parts of the time until the data, in words. */
-export function splitLine(split: DivisaoDoTempo | null): string {
+function splitLine(split: DivisaoDoTempo | null): string {
   if (!split) return 'divisão do tempo não disponível'
   return `${ms(split.total_ms)} = ${ms(split.esperando_servidor_ms)} esperando o servidor + ${ms(split.executando_e_desenhando_ms)} executando e desenhando a tela + ${ms(split.baixando_arquivos_ms)} baixando arquivos + ${ms(split.outro_ms)} outro`
 }

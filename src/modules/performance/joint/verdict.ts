@@ -6,7 +6,7 @@ import type {
   ResumoConjunto,
 } from '../../../contracts/screen-joint.js'
 import type { Arms } from '../screen/compare/measures.js'
-import { DECIDING, measureLines, MEASURES } from '../screen/compare/measures.js'
+import { DECIDING, measureLines } from '../screen/compare/measures.js'
 import {
   type Deciding,
   judgeScreen,
@@ -173,6 +173,3 @@ function sideNotes(input: JointVerdictInput): string[] {
     : []
   return [...apiAlone, ...contributionNotes(blocos, { medida, visita })]
 }
-
-/** Name of the deciding measure, for people. */
-export const decidingLabel = (deciding: Deciding) => MEASURES[DECIDING[deciding.medida].key]!.label

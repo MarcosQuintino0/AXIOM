@@ -209,7 +209,7 @@ const situation = (name: string) =>
   name === 'abertura' ? 'abrir a tela' : name.replace(/^(?:conferir|estado): /, '')
 
 /** "abrir a tela, trocar cliente e extrato com erro". */
-export function situations(names: readonly string[]): string {
+function situations(names: readonly string[]): string {
   const all = names.map(situation)
   const last = all.pop() ?? ''
   return all.length ? `${all.join(', ')} e ${last}` : last

@@ -77,6 +77,7 @@ async function asScreenEvidence(
   }
   const change = { id: comparison.id, mudanca: comparison.mudancas.tela }
   const split = (arm: 'A' | 'D') =>
+    // type rationale: A and D are measured in every record, one split per kind of visit.
     splitOfArm(comparison, arm) as Record<
       TipoDeVisita,
       ScreenEvidence['split']['original']['retorno']

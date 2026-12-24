@@ -62,6 +62,9 @@ export const MEASURES: Readonly<Partial<Record<MeasureKey, Definition>>> = {
   requisicoes: { label: 'pedidos à rede', unit: '', floor: 3, value: (m) => m.requisicoes },
 }
 
+// type rationale: MEASURES is a literal of this file, so its keys are exactly MeasureKey.
+export const MEASURE_KEYS = Object.keys(MEASURES) as MeasureKey[]
+
 /** Smallest change for the worse that matters, given the value of the original. */
 export const floorOf = (key: MeasureKey, original: number) =>
   Math.max(MEASURES[key]!.floor, original * (MEASURES[key]!.floorShare ?? 0))
@@ -154,7 +157,7 @@ export function measureLines(
 ): Partial<Record<MeasureKey, LinhaDeMedida>> {
   const originals = [...sides.arms.a, ...sides.arms.b, ...sides.original]
   return Object.fromEntries(
-    (Object.keys(MEASURES) as MeasureKey[]).map((key) => {
+    MEASURE_KEYS.map((key) => {
       const original = middle(valuesOf(sides.original, kind, key))
       const alterada = middle(valuesOf(sides.alterada, kind, key))
       const comparable = original !== null && alterada !== null && original > 0

@@ -12,7 +12,7 @@ export interface LoadTest {
 }
 
 /** The load test that a comparison of the API stands for. */
-export const loadTestOf = (comparison: Comparacao): LoadTest => ({
+const loadTestOf = (comparison: Comparacao): LoadTest => ({
   id: comparison.id,
   api: comparison.api,
   chamadas_por_segundo: median(

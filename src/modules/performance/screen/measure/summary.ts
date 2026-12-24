@@ -37,6 +37,7 @@ function warnings(mapa: MapaDaTela): string[] {
 export function summarize(measured: readonly MeasuredVisit[]): Summary {
   const visitas = measured.map((item) => item.visit)
   const by = <T>(make: (kind: TipoDeVisita) => T) =>
+    // type rationale: KINDS lists every TipoDeVisita, so the record is complete.
     Object.fromEntries(KINDS.map((kind) => [kind, make(kind)])) as Record<TipoDeVisita, T>
   const typical = typicalVisit(measured, 'primeira').visit
   const mapa: MapaDaTela = {

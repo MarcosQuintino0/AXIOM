@@ -7,8 +7,6 @@ import {
   type Perfil,
 } from './script-extras.js'
 
-export type { ChamadaEsperada, Conferencia, Estado, Perfil } from './script-extras.js'
-
 /** One action of the `entrar` list. */
 export type Step =
   | { abrir: string }
@@ -133,6 +131,7 @@ function parse(value: unknown, apiOptional: boolean): MeasureScript {
 
 /** Strict parse of the screen script, listing every problem. */
 export function parseScreenScript(value: unknown): ScreenScript {
+  // type rationale: with the API required, parse refuses a script without it.
   return parse(value, false) as ScreenScript
 }
 

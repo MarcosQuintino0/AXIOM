@@ -62,7 +62,10 @@ export const shiftScript = `(() => {
 
 /** What the page recorded during the last visit; empty when it recorded nothing. */
 export async function readShifts(page: Page): Promise<ShiftCause[]> {
-  return page
-    .evaluate(() => (window as unknown as { __qaShifts?: ShiftCause[] }).__qaShifts ?? [])
-    .catch(() => [])
+  return (
+    page
+      // type rationale: __qaShifts is filled by the init script of this file, outside the DOM types.
+      .evaluate(() => (window as unknown as { __qaShifts?: ShiftCause[] }).__qaShifts ?? [])
+      .catch(() => [])
+  )
 }

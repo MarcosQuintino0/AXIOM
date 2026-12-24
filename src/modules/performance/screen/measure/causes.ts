@@ -4,7 +4,7 @@ import { rows } from './metrics.js'
 import { longTasks, shifts } from './page-leads.js'
 import { importersOf, sourceParts, type TreeNode } from './sources.js'
 
-export { type CauseInput, fileName, type ImageArtifact, kb, type Lead } from './lead.js'
+export { type CauseInput, type ImageArtifact, kb, type Lead } from './lead.js'
 
 const HEAVY_SOURCE = 40_000
 /** Below this a render-blocking file is not worth a person's time. */
@@ -28,6 +28,7 @@ export const MAX_LEADS = 8
 const transfer = (bytes: number, kbps: number) => Math.round((bytes * 8) / kbps)
 
 const nodes = (input: CauseInput) =>
+  // type rationale: the treemap audit writes its scripts in `nodes`, read as optional.
   input.report.audits['script-treemap-data']?.details as { nodes?: TreeNode[] } | undefined
 
 /** Libraries and product files that weigh in a script, with who imports each library. */

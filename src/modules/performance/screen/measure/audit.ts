@@ -30,7 +30,9 @@ const METRIC_AUDITS = [
   'main-thread-tasks',
 ]
 
-export interface AuditExtras {
+interface AuditSettings {
+  profile: PerfilDeTela
+  timeoutMs: number
   /** Sample the processor, to explain causes. */
   cpuProfile?: boolean | undefined
   /** Skip everything that only explains causes. */
@@ -68,9 +70,7 @@ async function withShortWindows<T>(short: boolean, task: () => Promise<T>): Prom
 export async function audit(
   tab: Tab,
   url: string,
-  profile: PerfilDeTela,
-  timeoutMs: number,
-  { cpuProfile = false, onlyMetrics = false }: AuditExtras = {},
+  { profile, timeoutMs, cpuProfile = false, onlyMetrics = false }: AuditSettings,
 ): Promise<Run> {
   const { default: lighthouse } = await import('lighthouse')
   const run = () =>
@@ -100,6 +100,7 @@ export async function audit(
     Trace?: { traceEvents: TraceEvent[] }
   }
   return {
+    // type rationale: Report declares only the audit fields that are read from the result.
     report: result.lhr as unknown as Report,
     log: artifacts.DevtoolsLog,
     trace: cpuProfile ? (artifacts.Trace?.traceEvents ?? []) : [],

@@ -20,11 +20,14 @@ export const armsOf = (comparison: Pick<WholeComparison, 'formato'>): Braco[] =>
 
 /** Value of the deciding measure in a measured situation. */
 export const armValue = ({ resumo }: WholeComparison, arm: Braco): number =>
+  // type rationale: `arm` comes from armsOf, which never gives C for a record without it.
   (resumo as ResumoConjunto)[arm]
 
 /** Round of a measured situation in one block. */
+// type rationale: blocks of a dependent record are only asked for the arms of armsOf.
 export const roundOfBlock = (block: object, arm: Braco) => (block as BlocoConjunto)[arm]
 
 /** Time split of each kind of visit in a measured situation. */
 export const splitOfArm = ({ divisao }: WholeComparison, arm: Braco) =>
+  // type rationale: the time split has one entry for each measured arm.
   (divisao as ComparacaoConjunta['divisao'])[arm]

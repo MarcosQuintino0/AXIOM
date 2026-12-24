@@ -36,18 +36,26 @@ function predicted(filter: number, left: number, up: number, corner: number): nu
   return filter === 4 ? paeth(left, up, corner) : 0
 }
 
+/** Undo the filter of one row; `source` is its filter byte followed by the filtered bytes. */
+function unfilterRow(
+  out: Buffer,
+  source: Buffer,
+  { start, stride, step }: { start: number; stride: number; step: number },
+): void {
+  const filter = source[0]!
+  for (let x = 0; x < stride; x++) {
+    const at = start + x
+    const left = x >= step ? out[at - step]! : 0
+    const up = start ? out[at - stride]! : 0
+    const corner = start && x >= step ? out[at - stride - step]! : 0
+    out[at] = source[1 + x]! + predicted(filter, left, up, corner)
+  }
+}
+
 function unfilter(raw: Buffer, stride: number, height: number, step: number): Buffer {
   const out = Buffer.alloc(stride * height)
-  for (let y = 0; y < height; y++) {
-    const filter = raw[y * (stride + 1)]!
-    for (let x = 0; x < stride; x++) {
-      const at = y * stride + x
-      const left = x >= step ? out[at - step]! : 0
-      const up = y ? out[at - stride]! : 0
-      const corner = y && x >= step ? out[at - stride - step]! : 0
-      out[at] = raw[y * (stride + 1) + 1 + x]! + predicted(filter, left, up, corner)
-    }
-  }
+  for (let y = 0; y < height; y++)
+    unfilterRow(out, raw.subarray(y * (stride + 1)), { start: y * stride, stride, step })
   return out
 }
 

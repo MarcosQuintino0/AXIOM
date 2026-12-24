@@ -34,6 +34,7 @@ function splitOf(visits: readonly VisitaMedida[], kind: TipoDeVisita): DivisaoDo
 }
 
 const splits = (visits: ArmVisits) =>
+  // type rationale: the entries cover every arm of bracos and both kinds of visit.
   Object.fromEntries(
     bracos.map((arm) => [
       arm,

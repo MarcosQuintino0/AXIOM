@@ -15,7 +15,7 @@ const TIMEOUT_MS = 45_000
 /** Unmeasured visit pairs before each round, the same for every arm. */
 const WARMUP = 1
 
-export type Rounds = Partial<Record<Braco, RodadaDeTela>>
+type Rounds = Partial<Record<Braco, RodadaDeTela>>
 
 export interface JointState extends State {
   blocos?: Rounds[] | undefined
@@ -52,7 +52,7 @@ export const withApi = <T>(run: Run, version: string, task: () => Promise<T>): P
   run.deps.backend(run.loaded, { ...run.plan.prepared, versaoApi: version }, task)
 
 /** How to serve one frontend version of this comparison. */
-export const frontendRun = ({ plan }: Run, versao: string): FrontendRun => ({
+const frontendRun = ({ plan }: Run, versao: string): FrontendRun => ({
   environment: plan.prepared.environment,
   script: plan.prepared.script,
   versao,

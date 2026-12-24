@@ -26,7 +26,7 @@ export interface JointEvidence {
   visits: ReadonlyMap<string, VisitaMedida[]>
 }
 
-const stored = (value: unknown): unknown => JSON.parse(JSON.stringify(value)) as unknown
+const stored = (value: unknown): unknown => JSON.parse(JSON.stringify(value))
 const same = (left: unknown, right: unknown) => isDeepStrictEqual(stored(left), stored(right))
 const differs = ({ context, where }: Check, message: string) => context.problems.add(where, message)
 
@@ -92,7 +92,9 @@ function checkResults(check: Check, found: WholeComparison, arms: Arms): void {
   // type rationale: a dependent record is the full one without the situation that cannot exist.
   const full = { ...found, ...computed } as Parameters<typeof dependentOf>[0]
   const expected: object = isDependent(found) ? dependentOf(full) : computed
+  // type rationale: computed is the object computeJoint just built, so it has no other keys.
   for (const name of Object.keys(computed) as (keyof typeof computed)[])
+    // type rationale: a dependent record keeps every computed field, under the same name.
     if (!same(found[name], (expected as typeof computed)[name]))
       differs(check, `"${name}" não é o que as visitas gravadas sustentam`)
 }
@@ -180,5 +182,6 @@ export async function loadJointEvidence(
   }
   context.problems.list.push(...problems.list)
   if (problems.list.length || !stability) return null
+  // type rationale: hasShape and verify passed, or a problem would have returned null above.
   return { comparison: value as WholeComparison, stability, visits: check.visits }
 }

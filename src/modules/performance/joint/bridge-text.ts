@@ -34,7 +34,7 @@ function diagnoses(loaded: LoadedScreenMission): ApiKnowledge['diagnosticos'] {
 }
 
 /** What is already known about the API: its map and diagnoses. */
-export function apiKnowledge(loaded: LoadedScreenMission): ApiKnowledge {
+function apiKnowledge(loaded: LoadedScreenMission): ApiKnowledge {
   return { mapa: knownMap(loaded), diagnosticos: diagnoses(loaded) }
 }
 

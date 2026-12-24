@@ -15,7 +15,7 @@ import {
 } from '../../src/modules/performance/screen/compare/verdict.js'
 import { medianMetrics } from '../../src/modules/performance/screen/measure/metrics.js'
 
-export const SCREEN_DIFF = '--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n-slow()\n+fast()\n'
+const SCREEN_DIFF = '--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n-slow()\n+fast()\n'
 
 const weight = (total: number) => ({
   documento: 0,
@@ -41,7 +41,7 @@ function metrics(ready: number): MedidasDeVisita {
 }
 
 /** Data calls of a visit: how many, and whether they run together. */
-export interface Calls {
+interface Calls {
   total: number
   together: boolean
 }

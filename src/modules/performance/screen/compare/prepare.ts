@@ -17,8 +17,8 @@ import { PROFILES } from '../profile.js'
 import { expandScript, type MeasureScript, parseMeasureScript, type Step } from '../script.js'
 import { frontendChange } from './change.js'
 
-export const DEFAULT_PAIRS = 5
-export const DEFAULT_VISITS = 5
+const DEFAULT_PAIRS = 5
+const DEFAULT_VISITS = 5
 export const STABILITY_ROUNDS = 2
 const MAX_VISITS = 10
 const MAX_PAIRS = 20

@@ -77,7 +77,7 @@ export interface ComparacaoConjunta {
 }
 
 /** Blocks without C: the changed screen calls a route that the original API does not have. */
-export type BlocoDependente = Omit<BlocoConjunto, 'C'>
+type BlocoDependente = Omit<BlocoConjunto, 'C'>
 
 /**
  * Written by `comparar-conjunto --tela-depende-da-api`. There is no "only the screen" situation:

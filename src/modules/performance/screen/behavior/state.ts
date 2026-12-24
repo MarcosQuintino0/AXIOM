@@ -4,7 +4,7 @@ import { isOwnOrigin, type Targets } from '../origins.js'
 import type { Estado } from '../script-extras.js'
 
 /** "/orders/{id}" and "/orders/*" match any single segment. */
-export function samePath(pattern: string, path: string): boolean {
+function samePath(pattern: string, path: string): boolean {
   const wanted = pattern.split('?')[0]!.split('/')
   const got = path.split('/')
   return (

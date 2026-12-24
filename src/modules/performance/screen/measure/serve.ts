@@ -11,7 +11,7 @@ import type { Round } from './round.js'
 const DEFAULT_API_VERSION = 'original'
 
 /** A version that must be declared in the mission; refuses the name otherwise. */
-export function declared(
+function declared(
   versions: Record<string, PerformanceVersion>,
   name: string,
   label: string,

@@ -3,8 +3,8 @@ import type { BlocoConjunto, Braco, LinhaConjunta } from '../../../contracts/scr
 import type { TipoDeVisita } from '../../../contracts/screen-measure.js'
 import {
   type Arms,
+  MEASURE_KEYS,
   type MeasureKey,
-  MEASURES,
   oscillation,
   valuesOf,
 } from '../screen/compare/measures.js'
@@ -50,10 +50,5 @@ export function jointLines(
   blocks: readonly JointBlock[],
   kind: TipoDeVisita,
 ): Record<string, LinhaConjunta> {
-  return Object.fromEntries(
-    (Object.keys(MEASURES) as MeasureKey[]).map((key) => [
-      key,
-      lineOf(stability, blocks, kind, key),
-    ]),
-  )
+  return Object.fromEntries(MEASURE_KEYS.map((key) => [key, lineOf(stability, blocks, kind, key)]))
 }

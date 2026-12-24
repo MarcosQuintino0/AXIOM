@@ -130,8 +130,10 @@ export async function guardBrowser(session: GuardSession, targets: Targets): Pro
     seen.set(requestId, { url: request.url, method: request.method })
     await answer(session, requestId, verdict.refuse, guard)
   }
+  // type rationale: Paused lists only fields the protocol sends with Fetch.requestPaused.
   session.on('Fetch.requestPaused', (event) => void handle(event as Paused))
   // Playwright emits this when the session is detached, on purpose or not.
+  // type rationale: Playwright emits 'close' on a session, but its types only list protocol events.
   ;(session.on as (event: 'close', listener: () => void) => void).call(session, 'close', () =>
     guard.problems.add(LOST),
   )

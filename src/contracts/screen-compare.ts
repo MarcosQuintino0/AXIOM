@@ -20,7 +20,7 @@ export interface DiferencaDeTela {
 }
 
 /** How many data calls one version made in a situation and how many ran at once. */
-export interface ContagemDeChamadas {
+interface ContagemDeChamadas {
   total: number
   simultaneas: number
 }

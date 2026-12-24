@@ -2,12 +2,7 @@
 import type { TipoDeVisita } from '../../../contracts/screen-measure.js'
 import { type CallCount, type Calls, callsIncreased } from '../screen/measure/call-counts.js'
 
-export {
-  type CallCounts,
-  callCounts,
-  type Calls,
-  callsIncreased,
-} from '../screen/measure/call-counts.js'
+export { callCounts, type Calls } from '../screen/measure/call-counts.js'
 
 const kinds: readonly TipoDeVisita[] = ['primeira', 'retorno']
 

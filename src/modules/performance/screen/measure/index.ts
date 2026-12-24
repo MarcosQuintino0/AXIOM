@@ -17,7 +17,7 @@ import { intermittentShifts } from './shift-leads.js'
 import { deepMask, store } from './store.js'
 import { summarize, typicalVisit, UNKNOWN_BACKEND } from './summary.js'
 
-export const DEFAULT_VISITS = 5
+const DEFAULT_VISITS = 5
 const MAX_VISITS = 10
 const TIMEOUT_MS = 45_000
 

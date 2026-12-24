@@ -29,8 +29,8 @@ import {
   summarizeScreenPairs,
 } from './verdict.js'
 
-export { type CompareRequest, DEFAULT_PAIRS, DEFAULT_VISITS } from './prepare.js'
-export { type RehearsalResult, rehearseScreens } from './rehearsal.js'
+export { type CompareRequest } from './prepare.js'
+export { rehearseScreens } from './rehearsal.js'
 export { COMPARE_DEPS, type CompareDeps } from './run.js'
 
 /** Order of the two arms of round `index`: A B, B A, A B... */

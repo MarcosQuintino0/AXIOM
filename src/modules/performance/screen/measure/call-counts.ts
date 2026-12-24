@@ -28,6 +28,7 @@ function countOf(visits: readonly VisitaMedida[]): CallCount {
 
 /** Typical counts of the measured visits of one version. */
 export function callCounts(visits: readonly VisitaMedida[]): CallCounts {
+  // type rationale: there is one entry for each kind of KINDS, which lists every TipoDeVisita.
   return Object.fromEntries(
     KINDS.map((kind) => [kind, countOf(visits.filter((visit) => visit.tipo === kind))]),
   ) as CallCounts

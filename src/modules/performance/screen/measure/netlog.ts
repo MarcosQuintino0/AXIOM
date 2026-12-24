@@ -108,6 +108,7 @@ class Reader {
 export function readNetwork(log: readonly LogEntry[]): NetRequest[] {
   const reader = new Reader()
   for (const { method, params } of log) {
+    // type rationale: Params has only the optional fields read from Network events.
     const data = params as Params
     if (method === 'Network.requestWillBeSent') reader.begin(data.requestId!, data)
     else reader.update(method, data)

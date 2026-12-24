@@ -18,13 +18,14 @@ export interface Report {
   audits: Record<string, Audit | undefined>
 }
 
-export interface Audit {
+interface Audit {
   numericValue?: number | undefined
   details?: unknown
 }
 
 /** Rows of an audit that has a table. */
 export function rows<T>(report: Report, id: string): T[] {
+  // type rationale: the caller names the audit, and each row type only lists fields that audit writes.
   const details = report.audits[id]?.details as { items?: T[] } | undefined
   return details?.items ?? []
 }
@@ -52,7 +53,7 @@ export function mainTasks(report: Report): Interval[] {
 }
 
 /** Time each long task blocked beyond 50 ms, after the first paint; null without that paint. */
-export function blockingTime(report: Report, firstPaint: number | null): number | null {
+function blockingTime(report: Report, firstPaint: number | null): number | null {
   if (firstPaint === null) return null
   const blocked = mainTasks(report).reduce(
     (sum, [start, end]) => sum + Math.max(0, end - Math.max(start, firstPaint) - 50),
@@ -77,7 +78,7 @@ export function visitMetrics(report: Report, requests: readonly NetRequest[]): M
 }
 
 /** Median of the values that exist; null when none does. */
-export function medianOrNull(values: readonly (number | null)[], digits = 0): number | null {
+function medianOrNull(values: readonly (number | null)[], digits = 0): number | null {
   const present = values.filter((item): item is number => item !== null)
   return present.length ? Number(median(present).toFixed(digits)) : null
 }
@@ -92,14 +93,16 @@ const worstOf = (values: readonly (number | null)[]) => {
  * often depends on the order answers arrive, and a median of that flips between two values.
  */
 export function medianMetrics(visits: readonly MedidasDeVisita[]): MedidasDeVisita {
-  const of = (key: keyof MedidasDeVisita, digits = 0) =>
+  const of = (key: Exclude<keyof MedidasDeVisita, 'bytes'>, digits = 0) =>
     medianOrNull(
-      visits.map((visit) => visit[key] as number | null),
+      visits.map((visit) => visit[key]),
       digits,
     )
+  // type rationale: the keys are copied from the weights of a visit, each one with its median.
   const bytes = Object.fromEntries(
     Object.keys(visits[0]!.bytes).map((kind) => [
       kind,
+      // type rationale: Object.keys of a PesoPorTipo only returns its own kinds.
       Math.round(median(visits.map((visit) => visit.bytes[kind as keyof PesoPorTipo]))),
     ]),
   ) as unknown as PesoPorTipo

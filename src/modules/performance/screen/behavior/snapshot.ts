@@ -50,6 +50,7 @@ async function hide(page: Page, selectors: readonly string[]): Promise<() => Pro
   const paint = (value: string) =>
     Promise.all(
       handles.map((handle) =>
+        // type rationale: `esconder` selects page elements, which all have a style; Playwright types them as Node.
         handle.evaluate((node, display) => ((node as HTMLElement).style.display = display), value),
       ),
     )
