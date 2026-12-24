@@ -79,6 +79,22 @@ test('a line that moves does not hide the ones around it', () => {
   assert.ok(differs(live, ['ERRO', 'XXX', 'YYY', 'ZZZ', 'Fim']))
   assert.ok(!differs(live, live))
   assert.ok(differs(['Ana', 'Aviso', 'Bia', 'Caio', 'Fim'], ['X', 'Y', 'Bia', 'Caio', 'Fim']))
+  const clock = (names: string[], time: string) => [...names, `12:00:${time}`, 'Fim']
+  const people = clock(['Ana', 'Bia'], '01')
+  const moved = learnVolatile(people, clock(['Bia', 'Ana'], '07'))
+  const hidden = (lines: string[]) =>
+    isDeepStrictEqual(stabilize(lines, moved), stabilize(people, moved))
+  assert.ok(!hidden(clock(['ERRO', 'XXX'], '09')))
+  const notice = learnVolatile(['Aviso', 'Ana', 'Fim'], ['Ana', 'Rodape', 'Fim'])
+  assert.notDeepEqual(
+    stabilize(['Aviso', 'ERRO', 'Fim'], notice),
+    stabilize(['Aviso', 'Ana', 'Fim'], notice),
+  )
+  const cells = learnVolatile(['- cell "100"', '- cell "101"'], ['- cell "101"', '- cell "102"'])
+  assert.deepEqual(
+    stabilize(['- cell "7"', '- cell "8"'], cells),
+    stabilize(['- cell "100"', '- cell "101"'], cells),
+  )
   const counters = learnVolatile(['A', '100', '101'], ['A', '101', '102'])
   const read = (lines: string[]) => stabilize(lines, counters)
   assert.deepEqual(read(['A', '102', '103']), read(['A', '100', '101']))
@@ -115,7 +131,7 @@ test('only credentials are masked in an address', () => {
   const masked = maskText('/a?authorId=7&sessionType=b&accessToken=x1&session_id=9&key=k', [])
   assert.equal(masked, '/a?authorId=7&sessionType=b&accessToken=***&session_id=***&key=***')
   const names =
-    'x-api-key accesstoken refreshtoken clientsecret authorization PHPSESSID JSESSIONID apiKey accessKey sessiontoken newPassword'
+    'x-api-key accesstoken refreshtoken clientsecret authorization PHPSESSID JSESSIONID apiKey tokenAcesso token_hash secretKey secret_value apikey_v2 accessKey sessiontoken newPassword'
   for (const name of names.split(' ')) assert.equal(maskText(`/a?${name}=x1`, []), `/a?${name}=***`)
 })
 

@@ -121,15 +121,30 @@ function byContent(first: readonly string[], second: readonly string[]): Pairing
   }
 }
 
+/** True when words, and not just a number or a time, tell the two lines apart. */
+function differentWords(line: string, other: string): boolean {
+  const { prefix, suffix } = slotOf({ previous: '', occurrence: 0 }, line, other)
+  const changed = (text: string) => text.slice(prefix.length, text.length - suffix.length)
+  return /\p{L}/u.test(changed(line) + changed(other))
+}
+
+/** True when some text of one reading is at another place of the other one. */
+function someTextMoved(first: readonly string[], second: readonly string[]): boolean {
+  const [before, after] = [new Set(first), new Set(second)]
+  return first.some((line, i) => {
+    const other = second[i]!
+    return line !== other && (after.has(line) || before.has(other)) && differentWords(line, other)
+  })
+}
+
 /**
- * Pairs of lines that stand for the same place in the two readings. By position only when that
- * touches no more lines and new content appeared: two counters going from 100 and 101 to 101 and
- * 102 changed in place, while the same lines in another order only moved.
+ * Pairs of lines that stand for the same place in the two readings. By position only when no text
+ * moved and that touches no more lines: two counters going from 100 and 101 to 101 and 102 changed
+ * in place, while a name found at another line moved.
  */
 function pairs(first: readonly string[], second: readonly string[]): Pairing {
   const content = byContent(first, second)
-  if (first.length !== second.length || sameLines([...first].sort(), [...second].sort()))
-    return content
+  if (first.length !== second.length || someTextMoved(first, second)) return content
   const position = byPosition(first, second)
   return position.paired.length <= content.paired.length + content.extra.length ? position : content
 }
