@@ -9,7 +9,7 @@ import {
 } from '../../tools/performance/postgres.js'
 import { loginUsers, send } from './equivalence.js'
 import type { ProbeFile, ProbeRequest } from './requests.js'
-import { round2 } from './statistics.js'
+import { cacheHides, round2 } from './statistics.js'
 
 const DEFAULT_REPETITIONS = 10
 const EXPLAINED = 3
@@ -18,6 +18,8 @@ export interface RequestDiagnosis {
   requisicao: string
   chamadas: number
   consultas_por_requisicao: number
+  /** Absent for a write, which is not repeated just to be counted. */
+  consultas_na_primeira_chamada?: number
   tempo_sql_por_requisicao_ms: number
   consultas: Consulta[]
   planos: (Plan & { sql: string })[]
@@ -45,6 +47,27 @@ async function call(item: ProbeRequest, base: string, tokens: ReadonlyMap<string
   const { status } = await send(item, base, tokens)
   if (status >= 300)
     throw new Error(`${item.metodo} ${item.caminho} respondeu ${status}: diagnóstico não é válido`)
+}
+
+/** One line for the terminal, with a warning when a cache hides queries. */
+export function describeDiagnosis(item: RequestDiagnosis): string {
+  const { requisicao, consultas_por_requisicao: calls, tempo_sql_por_requisicao_ms: time } = item
+  const first = item.consultas_na_primeira_chamada
+  const line = `${requisicao}: ${calls} consultas por chamada, ${time} ms de SQL`
+  return first !== undefined && cacheHides(first, calls)
+    ? `${line}. ATENÇÃO: foram ${first} na primeira chamada; procure um cache no código`
+    : line
+}
+
+/** Status and queries of one call. The first one of an address finds the caches empty. */
+export async function countCall(
+  input: Pick<DiagnoseInput, 'base' | 'database'>,
+  item: ProbeRequest,
+  tokens: ReadonlyMap<string, string>,
+): Promise<{ status: number; consultas: number }> {
+  resetStatements(input.database)
+  const { status } = await send(item, input.base, tokens)
+  return { status, consultas: totalQueries(perRequest(readStatements(input.database), 1)) }
 }
 
 export interface DiagnoseInput {
@@ -87,11 +110,15 @@ export async function diagnoseRunning(input: DiagnoseInput): Promise<RequestDiag
   const tokens = await loginUsers(input.file, input.base, input.env)
   const results: RequestDiagnosis[] = []
   for (const item of input.requests) {
-    // This call is not counted: the first one may run metadata queries only once.
-    const { status } = await send(item, input.base, tokens)
+    // Counted apart: the first call may run metadata queries only once, or fill a cache.
+    const { status, consultas } = await countCall(input, item, tokens)
     if (input.onRefused && refusedCase(item, status))
       input.onRefused(`${item.metodo} ${item.caminho}`, status)
-    else results.push(await diagnoseOne(input, item, tokens))
+    else
+      results.push({
+        ...(await diagnoseOne(input, item, tokens)),
+        ...(item.metodo === 'GET' ? { consultas_na_primeira_chamada: consultas } : {}),
+      })
   }
   if (!results.length) throw new Error('Nenhuma requisição respondeu com sucesso para diagnosticar')
   return results

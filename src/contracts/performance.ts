@@ -148,6 +148,11 @@ export interface Comparacao {
   veredito: { situacao: Situacao; motivos: string[] }
   /** Total queries per request of the API under test, one entry for each request diagnosed. */
   consultas_totais?: { original: number[]; alterada: number[] }
+  /**
+   * Queries of the heaviest read when each address is called for the first time. The other
+   * counts repeat the same call, so a cache in the backend would hide its queries.
+   */
+  consultas_na_primeira_chamada?: { original: number; alterada: number }
   /** Database time per call of the request that costs the original the most in the database. */
   tempo_no_banco?: { requisicao: string; original_ms: number; alterada_ms: number }
   /** Every original round missed a latency target of k6 and every changed round met them. */
@@ -183,9 +188,14 @@ export interface Risco {
   alvo: string
   descricao: string
   situacao: Impacto
-  /** Evidence IDs. Required except for `nao-verificado`, which requires `motivo`. */
+  /** Evidence IDs, always required: an open risk cites what was read without an answer. */
   evidencias: string[]
+  /** Short answer, such as "não deve aumentar". Required when the risk is answered. */
+  conclusao?: string
+  /** Why the source does not answer. Required for `nao-verificado`. */
   motivo?: string
+  /** What only the developer can answer. Required for an open risk. */
+  pergunta?: string
 }
 
 /** Finding written by the agent. It carries text and references, never measured numbers. */
@@ -209,15 +219,14 @@ export interface Achado {
     muda?: string
     /** Why the change is faster. */
     motivo?: string
-    /** What the developer does, in order. */
+    /** Care when applying, only when the diff does not show it. */
     passos?: string[]
   }
   riscos: Risco[]
   evidencias: Evidencia[]
   condicoes: string
+  /** Limits of the test, for QA to follow. They stay in the dashboard, out of the ticket. */
   nao_verificado: string[]
-  reproduzir: string[]
-  criterios_de_aceite: string[]
   desfazer: string
   /** Screens that use the API. IDs of `telas/<id>/tela.json`. */
   telas?: {
@@ -238,5 +247,7 @@ export interface AchadosFile {
   sem_recomendacao: { api: string; nome?: string; motivo: string; evidencias: string[] }[]
   /** ID of the comparison that measured all the changes together. */
   conjunto?: string
+  /** Comparisons of a version that was later corrected: still listed, and marked as replaced. */
+  substituidas?: { comparacao: string; motivo: string }[]
   limites: string[]
 }

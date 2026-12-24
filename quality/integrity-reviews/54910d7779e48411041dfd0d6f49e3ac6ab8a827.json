@@ -1,44 +1,135 @@
 [
   {
-    "id": "9240c2f2b383f1830191340ac3a7f65262677a8435ae1e29a0356b3e1cb9ee68",
-    "reason": "Investigações e Relatórios viraram Pareceres. O registro danificado agora aparece na própria lista, com Sem leitura e link, em vez de um contador de itens ocultos. O outro parecer continua exigido na mesma tela.",
-    "reference": "#123",
-    "replacement": "tests/unit/axiom-views-damage.test.ts",
-    "replacementHash": "ff112cba7214042d0f89d21e4fcb7d479172b56caa0b84b1d45809d5c2469f61"
+    "id": "46a39f0c537b60ff10ea7d7d2c4731ba16ee1c463159e29afdf46cd1d1ce3b0e",
+    "reason": "A legenda do print ficou mais curta. O mesmo teste confere a frase nova e o caminho do print original.",
+    "reference": "#122",
+    "replacement": "tests/browser/performance-mark.test.ts",
+    "replacementHash": "82de0b2e809e683f51063958fac5970d1f561bfe2ee2f79505395d82d76d6232"
   },
   {
-    "id": "afc5b23c9dd1af8f6a994c6a1ba701255475cd2264c5b32f440fe3c3a27f8f16",
-    "reason": "O botão mudou de nome. A lista única mostra tentativas não concluídas, por isso a prova passou a ser que nenhuma aparece em Concluídos e que nenhum selo de parecer surge na lista.",
-    "reference": "#123",
-    "replacement": "tests/unit/axiom-views-flow.test.ts",
-    "replacementHash": "91196d48d9d8e5e7b810bfd43fbfbb7188b7794fac356d314da9afdf90e89d89"
+    "id": "2110442fe204908715c4a4aff9b53f4093562a7b12d83509b60c3bfee7fff511",
+    "reason": "O chamado deixou de ter PDF e HTML. O teste passou a exigir que a pasta tenha só o .md e as imagens, além do mesmo conteúdo.",
+    "reference": "#122",
+    "replacement": "tests/browser/performance-report.test.ts",
+    "replacementHash": "53ef6e728a603ee69aa3ba2126aaaedefa3524e0391e4d178da4594ebcd40cd1"
   },
   {
-    "id": "4f0d679730c3aa9d4880fdbb6e7440b4a344b739fb17dd66a855fcfecfa1973e",
-    "reason": "A tela de agentes entrou em Conexões. A mesma expressão exige a última execução com o nome do chamado, agora na tela que recebeu esse conteúdo.",
-    "reference": "#123",
-    "replacement": "tests/unit/axiom-views-tests.test.ts",
-    "replacementHash": "d9bb2883a62524623bc2a0a3218be373d999d52d83cc2574fe24ef4273080e6b"
+    "id": "1b019379cfadd4f71483060703a8bd456876a7fd21c8f357f7efc049ff4332e0",
+    "reason": "O chamado em HTML deixou de existir, então não há página para caber no celular. O painel, que continua em HTML, segue com o teste de largura no mesmo arquivo.",
+    "reference": "#122",
+    "replacement": "tests/browser/performance-report.test.ts",
+    "replacementHash": "53ef6e728a603ee69aa3ba2126aaaedefa3524e0391e4d178da4594ebcd40cd1"
   },
   {
-    "id": "fa6483305a5e26a9ab985092c4ad618076d3cf02a1e3e8fd923571fe08ae3978",
-    "reason": "A tela de agentes entrou em Conexões. As mesmas expressões exigem IA desativada, nenhuma execução e o link da execução em curso na nova tela.",
-    "reference": "#123",
-    "replacement": "tests/unit/axiom-views-tests.test.ts",
-    "replacementHash": "d9bb2883a62524623bc2a0a3218be373d999d52d83cc2574fe24ef4273080e6b"
+    "id": "d166e4a66473e3f04527e2fe9026a2af441e249b005a9cf7070de2a16e0ee358",
+    "reason": "Só mudou a chamada de buildTicket, que não recebe mais o modelo. A asserção sobre p95 e p99 é a mesma.",
+    "reference": "#122",
+    "replacement": "tests/unit/performance-panel-review.test.ts",
+    "replacementHash": "6c5c4c603abe7898e529c84f9b227ec5bcd062c7d2664abf4dfc6ee8579d9cb4"
   },
   {
-    "id": "2f34c495e18157d50813268c752d091cc27341f027ea9cc8ab3f44a32fb686ec",
-    "reason": "O Panorama agrupa os chamados em para decidir e novos. O reprovado e o inconclusivo somam dois itens para decidir e seguem exigidos na ordem da lista. Cada linha é um único link, sem botão concorrente.",
-    "reference": "#123",
-    "replacement": "tests/unit/axiom-views-work.test.ts",
-    "replacementHash": "901a900ef8f8c147986e9df58a95cd4c5a3d1aab07ce77ab4406690d67d1e1cd"
+    "id": "f00af9a5c3f96ece548854986987ea63acf8d5e0e44e827319cfd1ec3fcb601e",
+    "reason": "O painel aponta para o chamado em .md no lugar do PDF. A asserção foi mantida com o novo caminho.",
+    "reference": "#122",
+    "replacement": "tests/unit/performance-panel-review.test.ts",
+    "replacementHash": "6c5c4c603abe7898e529c84f9b227ec5bcd062c7d2664abf4dfc6ee8579d9cb4"
   },
   {
-    "id": "d090c0797522dde058b3cb5cd33532a7e67baa7b6b73143fca1bc0059191d6d9",
-    "reason": "Os grupos mudaram de nome e ganharam filtro. O substituto exige os grupos na ordem, esconde os vazios, separa abertos de concluídos e confere a quantidade total de linhas.",
-    "reference": "#123",
-    "replacement": "tests/unit/axiom-views-work.test.ts",
-    "replacementHash": "901a900ef8f8c147986e9df58a95cd4c5a3d1aab07ce77ab4406690d67d1e1cd"
+    "id": "6199fa8338d4858139034bdb1087218b3cea6768a79236d15269e3b1f7abe2e1",
+    "reason": "O painel tem um botão, para o .md, no lugar dos três formatos. A asserção confere o novo link.",
+    "reference": "#122",
+    "replacement": "tests/unit/performance-panel.test.ts",
+    "replacementHash": "c8a0a01ed5b1424b2a465d262bd966af168deb002d004331e8fd1aa2d67736cd"
+  },
+  {
+    "id": "84c892e742ce21f0773de794304f421d2ba7df1a5113a800e8f5cc891694f3e8",
+    "reason": "As mesmas duas asserções sobre o ganho único passaram do HTML para o Markdown.",
+    "reference": "#122",
+    "replacement": "tests/unit/performance-report-integrity.test.ts",
+    "replacementHash": "c554e930ec8235e76bd4816aa6a90d57faf37bd1d71db76550eb0b30bfe54099"
+  },
+  {
+    "id": "5d4df4b92ccd5d81156f52f43e0a1cce6588a2517c02a8ad694c88edf7ca45b8",
+    "reason": "A variação da máquina saiu do chamado e ficou no painel. O teste confere o painel e que o chamado não a mostra.",
+    "reference": "#122",
+    "replacement": "tests/unit/performance-report-integrity.test.ts",
+    "replacementHash": "c554e930ec8235e76bd4816aa6a90d57faf37bd1d71db76550eb0b30bfe54099"
+  },
+  {
+    "id": "4e6c2a5eb2c2a8906f3f251b636aa1f872e33b080a0987e0730730688803943b",
+    "reason": "As mesmas asserções sobre o corte do diff em 80 linhas passaram do HTML para o Markdown.",
+    "reference": "#122",
+    "replacement": "tests/unit/performance-report-integrity.test.ts",
+    "replacementHash": "c554e930ec8235e76bd4816aa6a90d57faf37bd1d71db76550eb0b30bfe54099"
+  },
+  {
+    "id": "e1a8ec95ae468faf9b805cb934bfe8de3af534939602f85c79bf3527eaa4de11",
+    "reason": "O chamado não tem mais links internos nem lista de provas. Um teste novo confere que essas partes não voltam.",
+    "reference": "#122",
+    "replacement": "tests/unit/performance-report-ticket.test.ts",
+    "replacementHash": "bb0c79e006e0c12e43256e39064f28a07702856135da4b098da1fea52d8c8581"
+  },
+  {
+    "id": "eee85e20bcf18fdf6c35b1220ee884b17e05af60344109071e1d28ae7cbd7f4b",
+    "reason": "O campo chamadoMarkdown foi unido ao campo chamado. A asserção foi mantida com o novo nome.",
+    "reference": "#122",
+    "replacement": "tests/unit/performance-report-ticket.test.ts",
+    "replacementHash": "bb0c79e006e0c12e43256e39064f28a07702856135da4b098da1fea52d8c8581"
+  },
+  {
+    "id": "e151fea13603740fdc92f3f8d9ad726ecd1f44bbba77d18f294eb0fafa15696b",
+    "reason": "A verificação do HTML saiu com ele. A do Markdown, que mascara segredo e neutraliza texto externo, continua.",
+    "reference": "#122",
+    "replacement": "tests/unit/performance-report-ticket.test.ts",
+    "replacementHash": "bb0c79e006e0c12e43256e39064f28a07702856135da4b098da1fea52d8c8581"
+  },
+  {
+    "id": "86319f3a79f6b0b347192b34fcc67c1d660cc57a01e9e560f3b278e0f78e123f",
+    "reason": "A tabela de consultas por chamada saiu do chamado e continua no painel. O texto de desambiguação deixou de existir.",
+    "reference": "#122",
+    "replacement": "tests/unit/performance-report-ticket.test.ts",
+    "replacementHash": "bb0c79e006e0c12e43256e39064f28a07702856135da4b098da1fea52d8c8581"
+  },
+  {
+    "id": "eb020cf3bbf5822a924460f3ea070d71906e960ceb0b056ec3cbb2f88172ffd9",
+    "reason": "O caminho do chamado mudou de .pdf para .md na mesma asserção.",
+    "reference": "#122",
+    "replacement": "tests/unit/performance-report.test.ts",
+    "replacementHash": "d6ab8c33a49973b5b88e6a25f27fbfe371c178e021033734ece4e3d88d4d7d06"
+  },
+  {
+    "id": "80a1bd3dc0b6580f1f0bf10212dade7701bcbd91198376ae4612c70fa11de3a9",
+    "reason": "O teste foi renomeado e confere as quatro partes, as perguntas ao dev primeiro e a prova na frase.",
+    "reference": "#122",
+    "replacement": "tests/unit/performance-report.test.ts",
+    "replacementHash": "d6ab8c33a49973b5b88e6a25f27fbfe371c178e021033734ece4e3d88d4d7d06"
+  },
+  {
+    "id": "d6f2b02f3dfe036901307aa7eca9ab830c0ec78ddd3971261fc99f0d3eb27b75",
+    "reason": "O chamado não lista mais o SQL. O teste confere a contagem no chamado e o SQL abreviado no painel.",
+    "reference": "#122",
+    "replacement": "tests/unit/performance-report.test.ts",
+    "replacementHash": "d6ab8c33a49973b5b88e6a25f27fbfe371c178e021033734ece4e3d88d4d7d06"
+  },
+  {
+    "id": "eebbc6ed149e5b1ec388d1f063a0b468481492de33f1a874851375f29b569e3c",
+    "reason": "O rótulo \"Não testado\" virou \"Falta uma resposta\", e o exemplo da tela virou um parceiro externo. O teste confere os mesmos três grupos, a ordem e que pontos iguais são unidos.",
+    "reference": "#122",
+    "replacement": "tests/unit/performance-panel.test.ts",
+    "replacementHash": "c8a0a01ed5b1424b2a465d262bd966af168deb002d004331e8fd1aa2d67736cd"
+  },
+  {
+    "id": "91bd1e96ea73393ea3a2d5a42f1e9737f909a793b4c1da5d85df313219ef7123",
+    "reason": "O chamado passou a ter quatro partes. O teste confere a ordem nova, tempos, telas, diff, cuidados e como desfazer. A confirmação que falta no ambiente do QA é conferida no painel.",
+    "reference": "#122",
+    "replacement": "tests/unit/performance-report-ticket.test.ts",
+    "replacementHash": "bb0c79e006e0c12e43256e39064f28a07702856135da4b098da1fea52d8c8581"
+  },
+  {
+    "id": "00a329de076f592819c6a26818000e8204b7c0ea0f28e736cfd022307ffeec79",
+    "reason": "Avisar que falta uma tela é trabalho do QA. O teste foi renomeado e exige que o aviso apareça no painel e não no chamado.",
+    "reference": "#122",
+    "replacement": "tests/unit/performance-report-ticket.test.ts",
+    "replacementHash": "bb0c79e006e0c12e43256e39064f28a07702856135da4b098da1fea52d8c8581"
   }
 ]

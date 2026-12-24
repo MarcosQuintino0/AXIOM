@@ -1,12 +1,12 @@
 import type { Comparacao } from '../../../contracts/performance.js'
 import { ms } from './format.js'
-import type { ReportFinding, ReportModel } from './model.js'
+import type { ReportFinding } from './model.js'
 import { measurePair } from './numbers.js'
-import { type Block, code, note, paragraph, type Picture, title } from './ticket-blocks.js'
-import { buildProofs } from './ticket-proofs.js'
+import { type Block, code, paragraph, type Picture, title } from './ticket-blocks.js'
 import { resultSection } from './ticket-result.js'
+import { riskSection } from './ticket-risks.js'
 import { screenSummary } from './ticket-screens.js'
-import { aboutSection, checkSection, riskSection, solutionSection } from './ticket-solution.js'
+import { solutionSection } from './ticket-solution.js'
 import { priorityNames } from './words.js'
 
 function heading({ achado, telas }: ReportFinding): Block[] {
@@ -16,7 +16,7 @@ function heading({ achado, telas }: ReportFinding): Block[] {
     paragraph(
       'API: ',
       code(achado.api),
-      ` · Tela: ${screen?.tela.nome ?? 'não registrada'} · Prioridade sugerida: ${priorityNames[achado.prioridade]} · ${achado.id}`,
+      `${screen ? ` · Tela: ${screen.tela.nome}` : ''} · Prioridade sugerida: ${priorityNames[achado.prioridade]} · ${achado.id}`,
     ),
   ]
 }
@@ -28,33 +28,23 @@ function summarySection(finding: ReportFinding, comparison: Comparacao): Block[]
   return [
     title(2, 'Resumo'),
     paragraph(
-      'Fizemos testes de performance na API ',
+      'Testamos a API ',
       code(finding.achado.api),
-      `. Neste teste, feito em uma cópia do sistema, ela respondeu em até ${ms(before)} em ${share} de cada 100 chamadas (${measure}).`,
+      ` em uma cópia do sistema. Hoje ela responde em até ${ms(before)} em ${share} de cada 100 chamadas (${measure}).`,
     ),
     paragraph(finding.achado.explicacao),
     ...screenSummary(finding),
   ]
 }
 
-/** One developer ticket, in the agreed order, as blocks that both renderers paint. */
-export function buildTicket(
-  model: ReportModel,
-  finding: ReportFinding,
-  comparison: Comparacao,
-): Block[] {
-  const proofs = buildProofs(finding, comparison)
+/** One developer ticket: only what is needed to decide and act. The rest stays in the dashboard. */
+export function buildTicket(finding: ReportFinding, comparison: Comparacao): Block[] {
   return [
     ...heading(finding),
     ...summarySection(finding, comparison),
-    ...resultSection(finding, comparison, proofs),
-    ...solutionSection(finding, comparison, proofs),
-    ...riskSection(finding, proofs),
-    ...checkSection(finding),
-    title(2, 'Provas'),
-    note('Números e arquivos que sustentam o que está acima.'),
-    ...proofs.flatMap((proof) => proof.blocos),
-    ...aboutSection(model, finding, comparison),
+    ...resultSection(finding, comparison),
+    ...solutionSection(finding, comparison),
+    ...riskSection(finding, comparison),
   ]
 }
 

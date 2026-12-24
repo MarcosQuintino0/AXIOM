@@ -10,6 +10,7 @@ import {
   compareVersions,
   DEFAULT_PAIRS,
   DEFAULT_STABILITY_ROUNDS,
+  describeDiagnosis,
   describeScreen,
   diagnoseRunning,
   type LoadedPerformanceMission,
@@ -123,10 +124,7 @@ async function diagnose(loaded: LoadedPerformanceMission, values: Values): Promi
   )
   save(join(folder, id + '.json'), { id, versao, requisicoes: results })
   return [
-    ...results.map(
-      (item) =>
-        `${item.requisicao}: ${item.consultas_por_requisicao} consultas por chamada, ${item.tempo_sql_por_requisicao_ms} ms de SQL`,
-    ),
+    ...results.map(describeDiagnosis),
     ...refused,
     'Detalhes e planos: ' + join(folder, id + '.json'),
   ].join('\n')

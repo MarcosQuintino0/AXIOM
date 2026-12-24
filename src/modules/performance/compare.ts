@@ -220,6 +220,7 @@ function assemble(
     veredito: { situacao: 'inconclusivo', motivos: [] },
     ...(probe.counts ? { consultas_totais: totals(probe.counts) } : {}),
     ...(probe.tempo ? { tempo_no_banco: probe.tempo } : {}),
+    ...(probe.primeira ? { consultas_na_primeira_chamada: probe.primeira } : {}),
     meta_alcancada: targetReached(loaded, pares),
     mudanca,
     ambiente: environment(state, options),

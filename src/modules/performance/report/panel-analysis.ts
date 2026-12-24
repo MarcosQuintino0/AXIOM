@@ -18,7 +18,7 @@ import {
   type Tone,
 } from './panel-parts.js'
 import { testsSection } from './panel-tests.js'
-import { conclusion, nextActions } from './words.js'
+import { conclusion, isOpen, nextActions, riskText } from './words.js'
 
 const decisions: Record<Status, [Tone, 'check' | 'info' | 'dash', string]> = {
   comprovado: ['bom', 'check', 'Melhorar'],
@@ -65,12 +65,11 @@ function attention(model: ReportModel): Point[] {
   const points = new Map<string, Point>()
   for (const { achado } of ranked(model))
     for (const risk of achado.riscos) {
-      if (risk.situacao === 'nenhum-impacto-encontrado') continue
+      if (!isOpen(risk.situacao)) continue
       const key = `${risk.situacao} ${risk.alvo.trim().toLowerCase()}`
       const point = points.get(key) ?? { risk, names: new Set(), texts: new Set() }
       point.names.add(nameOf(achado))
-      point.texts.add(risk.descricao)
-      if (risk.motivo) point.texts.add(risk.motivo)
+      point.texts.add(riskText(risk))
       points.set(key, point)
     }
   return [...points.values()].sort(
@@ -105,7 +104,7 @@ function toCheck(model: ReportModel): string {
     size: 'larga',
   })
   const fine = model.achados.some(({ achado }) =>
-    achado.riscos.some((risk) => risk.situacao === 'nenhum-impacto-encontrado'),
+    achado.riscos.some((risk) => !isOpen(risk.situacao)),
   )
   return block(title, fine ? 'Nos outros riscos analisados, nada foi encontrado.' : '', table)
 }

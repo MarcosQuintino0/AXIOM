@@ -34,9 +34,7 @@ function screenSentence(finding: ReportFinding): string {
 
 function item(finding: ReportFinding): string {
   const { achado, chamado } = finding
-  const ticket = chamado
-    ? ` Chamado: [${achado.id}](chamados/${achado.id}.md) · [PDF](chamados/${achado.id}.pdf).`
-    : ''
+  const ticket = chamado ? ` Chamado: [${achado.id}](chamados/${achado.id}.md).` : ''
   return `- **${achado.id}** · ${plain(achado.titulo)}. ${resultSentence(finding)}${screenSentence(finding)}${ticket}`
 }
 

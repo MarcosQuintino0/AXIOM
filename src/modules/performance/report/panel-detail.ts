@@ -3,7 +3,14 @@ import { list, pairsTable, queriesTable, responses } from './blocks.js'
 import { queryGrowth } from './environment.js'
 import { change, esc, ms, notMeasured, num, percent, upTo } from './format.js'
 import type { ReportFinding } from './model.js'
-import { across, databaseMs, measurePair, queriesVary, queryCounts } from './numbers.js'
+import {
+  across,
+  databaseMs,
+  firstCallCounts,
+  measurePair,
+  queriesVary,
+  queryCounts,
+} from './numbers.js'
 import {
   anchor,
   block,
@@ -16,7 +23,8 @@ import {
   type Tone,
 } from './panel-parts.js'
 import { hasScreens } from './panel-prints.js'
-import { noiseSentence, priorityNames } from './words.js'
+import { pendingScreens } from './ticket-screens.js'
+import { isOpen, noiseSentence, priorityNames, riskText } from './words.js'
 
 const statuses: Record<ReportFinding['situacao'], [Tone, 'check' | 'info' | 'alert', string]> = {
   comprovado: ['bom', 'check', 'Ganho comprovado'],
@@ -26,18 +34,16 @@ const statuses: Record<ReportFinding['situacao'], [Tone, 'check' | 'info' | 'ale
   hipotese: ['neutro', 'info', 'Hipótese'],
 }
 
-function ticketLinks({ achado, chamado }: ReportFinding): string {
+function ticketLink({ achado, chamado }: ReportFinding): string {
   if (!chamado) return ''
-  const link = (type: string, name: string, extra = '') =>
-    `<a class="botao${extra}" href="chamados/${esc(achado.id)}.${type}">${name}</a>`
-  return `<p class="chamado">${link('pdf', 'Abrir chamado em PDF', ' principal')}${link('html', 'HTML')}${link('md', 'Markdown')}</p>`
+  return `<p class="chamado"><a class="botao principal" href="chamados/${esc(achado.id)}.md">Abrir chamado (.md)</a></p>`
 }
 
 function header(finding: ReportFinding): string {
   const { achado, situacao } = finding
   return `<a class="voltar" href="#vista-analise">Voltar para a análise</a>
 <header class="topo"><div><h1>${esc(achado.titulo)}</h1>
-<p class="meta"><code>${esc(achado.api)}</code><span>Prioridade ${priorityNames[achado.prioridade]}</span>${mark(...statuses[situacao])}</p></div>${ticketLinks(finding)}</header>`
+<p class="meta"><code>${esc(achado.api)}</code><span>Prioridade ${priorityNames[achado.prioridade]}</span>${mark(...statuses[situacao])}</p></div>${ticketLink(finding)}</header>`
 }
 
 const measure = (name: string, hint: string) =>
@@ -55,6 +61,7 @@ interface Line {
 function lines(comparison: Comparacao): Line[] {
   const { medida_principal: main, resumo } = comparison
   const queries = queryCounts(comparison)
+  const first = firstCallCounts(comparison)
   // The main measure repeats the gain of the summary, never a second calculation.
   const gain = resumo.ganho_percentual
   const own = gain ? `${percent(Math.abs(gain))} ${gain < 0 ? 'maior' : 'menor'}` : undefined
@@ -72,8 +79,14 @@ function lines(comparison: Comparacao): Line[] {
     },
     time('p95', 'p95', '95'),
     time('p99', 'p99', '99'),
+    ...(first
+      ? [{ name: measure('Consultas ao banco', 'na primeira chamada'), ...first, unit: upTo(true) }]
+      : []),
     {
-      name: measure('Consultas ao banco', 'na chamada mais pesada'),
+      name: measure(
+        'Consultas ao banco',
+        first ? 'ao repetir a mesma chamada' : 'na chamada mais pesada',
+      ),
       before: queries?.before ?? null,
       after: queries?.after ?? null,
       unit: upTo(queriesVary(comparison)),
@@ -120,19 +133,18 @@ function proofPlace(evidences: readonly Evidencia[], id: string): string {
 }
 
 function riskCell(risk: Risco, evidences: readonly Evidencia[]): string {
-  const reason = risk.motivo ? ` ${risk.motivo}` : ''
   const proofs = risk.evidencias.map((id) => proofPlace(evidences, id)).filter(Boolean)
   const proof = proofs.length
     ? `<span class="nota">Prova: ${proofs.map(esc).join('; ')}</span>`
     : ''
-  return `${esc(`${risk.descricao}${reason}`)}${proof}`
+  return `${esc(riskText(risk))}${proof}`
 }
 
 function risks({ achado }: ReportFinding): string {
   const sorted = [...achado.riscos].sort(
     (left, right) => riskOrder(left.situacao) - riskOrder(right.situacao),
   )
-  const asking = sorted.filter((risk) => risk.situacao !== 'nenhum-impacto-encontrado').length
+  const asking = sorted.filter((risk) => isOpen(risk.situacao)).length
   const first =
     asking === 1
       ? '1 ponto pede atenção e vem primeiro. '
@@ -149,11 +161,7 @@ function risks({ achado }: ReportFinding): string {
     ]),
     size: 'larga',
   })
-  return block(
-    'Riscos para o dev avaliar',
-    `${first}O parecer do dev está pendente em todos.`,
-    table,
-  )
+  return block('Riscos para o dev avaliar', `${first}A decisão final é do dev.`, table)
 }
 
 function codePlaces({ achado }: ReportFinding): string {
@@ -217,13 +225,16 @@ function whereTime(comparison: Comparacao): string {
 }
 
 /** Technical material, closed until someone needs it. */
-function technical({ achado, comparacao }: ReportFinding): string {
-  const unchecked = achado.nao_verificado.length
-    ? fold('O que este teste não cobriu', list(achado.nao_verificado))
+function technical(finding: ReportFinding): string {
+  const { achado, comparacao } = finding
+  const pending = [...pendingScreens(finding), ...achado.nao_verificado]
+  const unchecked = pending.length
+    ? fold('Para o QA acompanhar: o que este teste não cobriu', list(pending))
     : ''
-  if (!comparacao) return unchecked
+  const other = fold('Outra opção que avaliamos', `<p>${esc(achado.solucao.alternativa)}</p>`)
+  if (!comparacao) return `${other}${unchecked}`
   const reasons = comparacao.veredito.motivos
-  const queries = `${queriesTable(comparacao, 'tela')}${queryGrowth(comparacao.ambiente)}`
+  const queries = `${queriesTable(comparacao)}${queryGrowth(comparacao.ambiente)}`
   return [
     reasons.length ? fold('Por que chegamos a esta situação', list(reasons)) : '',
     fold('Tempo de cada rodada', scroll('Tempo de cada rodada', pairsTable(comparacao))),
@@ -232,6 +243,7 @@ function technical({ achado, comparacao }: ReportFinding): string {
       `${scroll('Consultas ao banco', queries)}${whereTime(comparacao)}`,
     ),
     fold('Respostas comparadas', scroll('Respostas comparadas', responses(comparacao))),
+    other,
     unchecked,
   ].join('')
 }

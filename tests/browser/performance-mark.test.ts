@@ -170,7 +170,7 @@ test('the report draws the circle and keeps the captured print byte for byte', a
   assert.ok(read('PERF-001-ambiente-antes-rede.png').equals(taken.rede))
   assert.ok(readFileSync(path.join(loaded.dir, 'telas/pedidos-antes/rede.png')).equals(taken.rede))
   const markdown = readFileSync(path.join(folder, 'PERF-001.md'), 'utf8')
-  assert.match(markdown, /acrescentados pelo relatório; o print original.*antes-rede-original\.png/)
+  assert.match(markdown, /O círculo é nosso; o print original.*antes-rede-original\.png/)
   const marked = read('PERF-001-depois-rede.png').toString('base64')
   assert.ok(readFileSync(files.painel, 'utf8').includes(marked))
 })

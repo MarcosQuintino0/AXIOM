@@ -42,7 +42,7 @@ Campo `telas`:
 }
 ```
 
-- `api` é o mesmo texto usado em `comparar` e no achado, só para leitura (`GET`).
+- `api` é o mesmo texto usado em `comparar` e no achado, só para leitura (`GET`). Mantenha `{id}` no lugar do valor; o valor real vai em `caminho`.
 - `pronto` só pode aparecer quando os dados chegam. Um seletor que já existe com a tela vazia mede errado.
 - `esconder` cobre dados pessoais. Se um seletor não for encontrado, o comando recusa o print.
 - `${NOME}` vem do ambiente do processo e não é gravado.

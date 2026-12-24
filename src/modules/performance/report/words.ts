@@ -1,4 +1,4 @@
-import type { Comparacao, Impacto } from '../../../contracts/performance.js'
+import type { Comparacao, Impacto, Risco } from '../../../contracts/performance.js'
 import { MIN_GAIN_PERCENT, requiredGain } from '../verdict.js'
 import { count, ms, notMeasured, percent } from './format.js'
 import type { ReportFinding, ReportModel, Status } from './model.js'
@@ -18,7 +18,19 @@ export const impactNames: Record<Impacto, string> = {
   'impacto-confirmado': 'Impacto confirmado',
   'possivel-impacto': 'Pode afetar',
   'nenhum-impacto-encontrado': 'Nada encontrado',
-  'nao-verificado': 'Não testado',
+  'nao-verificado': 'Falta uma resposta',
+}
+
+/** True when the developer still has to decide something about the risk. */
+export const isOpen = (impact: Impacto): boolean => impact !== 'nenhum-impacto-encontrado'
+
+/** Conclusion, reason and question of a risk, in this order. */
+export function riskText({ conclusao, descricao, motivo, pergunta }: Risco): string {
+  const ended = (text: string) => (/[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`)
+  return [conclusao, descricao, motivo, pergunta]
+    .flatMap((text) => (text ? [ended(text)] : []))
+    .map((text) => text.replace(/^\p{Ll}/u, (letter) => letter.toUpperCase()))
+    .join(' ')
 }
 
 const times = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })

@@ -45,16 +45,16 @@ export function pairsTable(comparison: Comparacao): string {
   return table(head, rows, [1, 2, 3, 4, 5, 6])
 }
 
-/** On screen the full statement stays one click away; on paper only the short one fits. */
-function statement(sql: string, medium: 'tela' | 'papel'): string {
+/** The full statement stays one click away. */
+function statement(sql: string): string {
   const short = abbreviateSql(sql)
   const code = `<code class="sql">${esc(short.texto)}</code>`
-  if (!short.abreviado || medium === 'papel') return code
+  if (!short.abreviado) return code
   return `${code}<details><summary>SQL completo</summary><code class="sql">${esc(sql)}</code></details>`
 }
 
 /** Statements of both versions side by side. */
-export function queriesTable(comparison: Comparacao, medium: 'tela' | 'papel'): string {
+export function queriesTable(comparison: Comparacao): string {
   const queries = comparison.consultas
   if (!queries) return `<p>Consultas ao banco: ${notMeasured}.</p>`
   const all = [...new Set([...queries.original, ...queries.alterada].map((query) => query.sql))]
@@ -64,7 +64,7 @@ export function queriesTable(comparison: Comparacao, medium: 'tela' | 'papel'): 
   const rows = all.map((sql) => {
     const before = find(queries.original, sql)
     const after = find(queries.alterada, sql)
-    return [statement(sql, medium), calls(before), calls(after), time(before), time(after)]
+    return [statement(sql), calls(before), calls(after), time(before), time(after)]
   })
   const head = [
     'Consulta',
@@ -73,11 +73,7 @@ export function queriesTable(comparison: Comparacao, medium: 'tela' | 'papel'): 
     'Tempo médio antes',
     'Tempo médio depois',
   ]
-  const shortened = medium === 'papel' && all.some((sql) => abbreviateSql(sql).abreviado)
-  const note = shortened
-    ? `<p class="suave">Consultas longas foram abreviadas. O texto completo está no painel e em comparacoes/${esc(comparison.id)}.json.</p>`
-    : ''
-  return `${table(head, rows, [1, 2, 3, 4])}${note}`
+  return table(head, rows, [1, 2, 3, 4])
 }
 
 /** What the response comparison showed. */

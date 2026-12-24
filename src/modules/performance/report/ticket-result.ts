@@ -1,31 +1,33 @@
 import type { Comparacao } from '../../../contracts/performance.js'
+import { MIN_RESPONSES_P99 } from '../statistics.js'
 import { change, ms, num, percent, upTo } from './format.js'
 import type { ReportFinding } from './model.js'
-import { across, measurePair, type Pairwise, queriesVary, queryCounts } from './numbers.js'
-import { type Block, bold, grid, note, paragraph, type Rich, title } from './ticket-blocks.js'
-import { type Proof, proofLinks } from './ticket-proofs.js'
+import {
+  across,
+  firstCallCounts,
+  measurePair,
+  type Pairwise,
+  queriesVary,
+  queryCounts,
+} from './numbers.js'
+import { type Block, bold, grid, paragraph, type Rich, title } from './ticket-blocks.js'
 import { environmentResult, screenResult } from './ticket-screens.js'
-
-const minimumForP99 = 1000
 
 interface Line {
   name: string
-  meaning: string
   values: Pairwise
   unit: (value: number) => string
 }
 
-function cells({ name, meaning, values, unit }: Line): Rich[] {
+function cells({ name, values, unit }: Line): Rich[] {
   const difference = change(values.before, values.after)
-  return [[bold(name), `: ${meaning}`], [unit(values.before)], [unit(values.after)], [difference]]
+  return [[name], [unit(values.before)], [unit(values.after)], [difference]]
 }
 
 /** The main measure repeats the gain of the summary, never a second calculation. */
 function percentileCells(comparison: Comparacao, measure: 'p95' | 'p99'): Rich[] {
-  const share = measure === 'p99' ? '99' : '95'
   const row = cells({
-    name: measure,
-    meaning: `${share} de cada 100 chamadas terminam em até este tempo`,
+    name: measure === 'p99' ? '99 de cada 100 chamadas (p99)' : '95 de cada 100 chamadas (p95)',
     values: measurePair(comparison, measure),
     unit: ms,
   })
@@ -34,96 +36,87 @@ function percentileCells(comparison: Comparacao, measure: 'p95' | 'p99'): Rich[]
   return [...row.slice(0, 3), [`${percent(Math.abs(gain))} ${gain < 0 ? 'maior' : 'menor'}`]]
 }
 
-/** Before and after of the numbers a developer asks about, each explained. */
+/** When a cache hides the queries of a repeated call, the first call comes before it. */
+function queryRows(comparison: Comparacao): Rich[][] {
+  const counts = queryCounts(comparison)
+  if (!counts) return []
+  const first = firstCallCounts(comparison)
+  const name = first ? 'Consultas ao repetir a mesma chamada' : 'Consultas ao banco por chamada'
+  const repeated = cells({ name, values: counts, unit: upTo(queriesVary(comparison)) })
+  if (!first) return [repeated]
+  return [
+    cells({ name: 'Consultas na primeira chamada', values: first, unit: upTo(true) }),
+    repeated,
+  ]
+}
+
+/** Before and after of the numbers a developer asks about. */
 function comparisonTable(comparison: Comparacao): Block {
   const typical: Line = {
-    name: 'Tempo típico (mediana)',
-    meaning: 'metade das chamadas termina em até este tempo',
+    name: 'Metade das chamadas (mediana)',
     values: across(comparison, 'mediana_ms'),
     unit: ms,
   }
   const errors: Line = {
     name: 'Erros',
-    meaning: 'chamadas que falharam',
     values: across(comparison, 'erros_percentual'),
     unit: percent,
   }
-  const counts = queryCounts(comparison)
-  const varies = queriesVary(comparison)
-  const calls = counts
-    ? [
-        cells({
-          name: 'Consultas ao banco por chamada',
-          meaning: varies
-            ? 'idas ao banco no maior caso testado; a quantidade muda com os dados pedidos'
-            : 'idas ao banco em cada pedido à API',
-          values: counts,
-          unit: upTo(varies),
-        }),
-      ]
-    : []
   const rows = [
     cells(typical),
     percentileCells(comparison, 'p95'),
-    percentileCells(comparison, 'p99'),
-    ...calls,
+    ...(comparison.medida_principal === 'p99' ? [percentileCells(comparison, 'p99')] : []),
+    ...queryRows(comparison),
     cells(errors),
   ]
   return grid(['Medida', 'Antes', 'Depois', 'Diferença'], rows, [1, 2, 3])
 }
 
-function confidence(comparison: Comparacao): string {
-  const pairs = comparison.pares.length
-  const favorable = comparison.resumo.pares_favoraveis
-  const agreed = favorable === pairs ? 'todos a favor da mudança' : `${num(favorable)} a favor`
-  const stability = comparison.estabilidade
-  const noise = stability
-    ? `A variação normal desta máquina foi de ${percent(stability.diferenca_percentual)} (a versão original contra ela mesma).`
-    : 'A variação normal desta máquina não foi medida.'
-  return `Confiança: repetimos o teste em ${num(pairs)} pares de antes e depois, ${agreed}. ${noise}`
+function repeated({ pares, resumo }: Comparacao): string {
+  const { pares_favoraveis: favorable } = resumo
+  const all = favorable === pares.length
+  const agreed = all ? 'em todas' : `em ${num(favorable)} delas`
+  return `Repetimos o antes e depois ${num(pares.length)} vezes, e ${agreed} a versão nova foi mais rápida.`
 }
 
-function measureNote(comparison: Comparacao): Block[] {
-  if (comparison.medida_principal === 'p99') {
-    const { before, after } = measurePair(comparison, 'p95')
-    return after > before
-      ? [
-          note(
-            `O ganho está nas chamadas mais lentas (p99). No p95 piorou: de ${ms(before)} para ${ms(after)}.`,
-          ),
-        ]
-      : []
-  }
+/** With few responses the p99 rests on a handful of calls, so it is not shown at all. */
+function measureNote({ medida_principal: measure, pares }: Comparacao): string {
+  if (measure === 'p99') return ''
   const fewest = Math.min(
-    ...comparison.pares.flatMap((pair) => [pair.original.respostas, pair.alterada.respostas]),
+    ...pares.flatMap(({ original, alterada }) => [original.respostas, alterada.respostas]),
   )
   const reason =
-    fewest < minimumForP99
-      ? `, porque houve rodada com ${num(fewest)} respostas, menos de ${num(minimumForP99)}`
+    fewest < MIN_RESPONSES_P99
+      ? `: uma rodada teve ${num(fewest)} respostas, e o p99 pede pelo menos ${num(MIN_RESPONSES_P99)}`
       : ''
-  return [note(`A medida principal deste teste é o p95, e não o p99${reason}.`)]
+  return ` Usamos o p95 no lugar do p99${reason}.`
 }
 
-/** What was measured, how much it improved and how sure the test is. */
-export function resultSection(
-  finding: ReportFinding,
-  comparison: Comparacao,
-  proofs: readonly Proof[],
-): Block[] {
+/** A gain that is only in the slower calls says what happened to the others. */
+function slowerP95(comparison: Comparacao): Block[] {
+  const { before, after } = measurePair(comparison, 'p95')
+  if (comparison.medida_principal === 'p95' || after <= before) return []
+  const text = `O ganho está nas chamadas mais lentas (p99). No p95 piorou: de ${ms(before)} para ${ms(after)}.`
+  return [paragraph(text)]
+}
+
+/** How much it improved, the short table and the screen after the change. */
+export function resultSection(finding: ReportFinding, comparison: Comparacao): Block[] {
   const measure = comparison.medida_principal
   const { before, after } = measurePair(comparison, measure)
   const gain = comparison.resumo.ganho_percentual
   return [
     title(2, 'Resultado'),
     paragraph(
-      'Com a ajuda de agentes de IA, estudamos o código-fonte e testamos uma mudança na cópia do sistema. Neste teste, a API ficou ',
+      'Com a ajuda de agentes de IA, estudamos o código e testamos uma mudança na cópia. A API ficou ',
       bold(`${percent(Math.abs(gain))} mais ${gain < 0 ? 'lenta' : 'rápida'}`),
       `: de ${ms(before)} para ${ms(after)} (${measure}).`,
     ),
     comparisonTable(comparison),
-    ...measureNote(comparison),
-    paragraph(confidence(comparison)),
-    note(...proofLinks(proofs, ['carga', 'respostas', 'consultas'])),
+    ...slowerP95(comparison),
+    paragraph(
+      `${repeated(comparison)} O ganho vale para este teste local; em produção ele pode ser diferente.${measureNote(comparison)}`,
+    ),
     ...screenResult(finding),
     ...environmentResult(finding),
   ]
