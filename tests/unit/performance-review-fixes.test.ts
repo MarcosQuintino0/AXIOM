@@ -8,12 +8,18 @@ import type { Page } from 'playwright'
 
 import { performanceCommand } from '../../src/cli/performance.js'
 import type { Comparacao } from '../../src/contracts/performance.js'
+import type { ParDeTela, RodadaDeTela } from '../../src/contracts/screen-compare.js'
+import type { VisitaMedida } from '../../src/contracts/screen-measure.js'
 import { renderReports } from '../../src/modules/performance/report/index.js'
 import { coverageOf } from '../../src/modules/performance/report/load-tests.js'
 import { behaviourText } from '../../src/modules/performance/report/screen-words.js'
 import { compareCalls } from '../../src/modules/performance/screen/behavior/calls.js'
 import { takeSnapshot } from '../../src/modules/performance/screen/behavior/snapshot.js'
 import { learnVolatile, stabilize } from '../../src/modules/performance/screen/behavior/unstable.js'
+import { failedRoutes, newFailures } from '../../src/modules/performance/screen/compare/failures.js'
+import { apiCalls } from '../../src/modules/performance/screen/measure/calls.js'
+import { readNetwork } from '../../src/modules/performance/screen/measure/netlog.js'
+import { maskText } from '../../src/modules/performance/screen/privacy.js'
 import { diffVersions, withoutGenerated } from '../../src/modules/performance/shared/diff.js'
 import { pairs } from '../support/performance-fixtures.js'
 import { recordComparison, screenMission } from '../support/performance-screen-report.js'
@@ -48,6 +54,50 @@ test('a text shown sometimes once more hides neither a missing one nor a new one
   assert.notDeepEqual(read(5), read(3))
   const notice = learnVolatile(['A', 'B'], ['A', 'Salvo', 'B'])
   assert.deepEqual(stabilize(['A', 'Salvo', 'B'], notice), ['A', 'B'])
+})
+
+test('a repeated value is masked where it varied, also when a notice comes and goes', () => {
+  const first = ['A', '100', 'B', '100', 'Z']
+  const volatile = learnVolatile(first, ['A', '100', 'B', '101', 'Z', 'aviso'])
+  const original = stabilize(first, volatile)
+  assert.deepEqual(stabilize(['A', '100', 'B', '102', 'Z', 'aviso'], volatile), original)
+  assert.notDeepEqual(stabilize(['A', '999', 'B', '100', 'Z'], volatile), original)
+})
+
+const failing = (falhas?: Record<string, number>) => ({ falhas }) as unknown as RodadaDeTela
+const failurePair = (original?: Record<string, number>, alterada?: Record<string, number>) =>
+  ({ original: failing(original), alterada: failing(alterada) }) as ParDeTela
+
+test('a broken connection counts as a failure, a cancelled call does not', () => {
+  const log = (end: object) => [
+    {
+      method: 'Network.requestWillBeSent',
+      params: {
+        requestId: '1',
+        timestamp: 1,
+        type: 'Fetch',
+        request: { url: 'http://127.0.0.1/api/a/7', method: 'GET' },
+      },
+    },
+    { method: 'Network.loadingFailed', params: { requestId: '1', timestamp: 2, ...end } },
+  ]
+  const failures = (end: object) =>
+    failedRoutes([{ chamadas: apiCalls(readNetwork(log(end))) } as unknown as VisitaMedida])
+  assert.deepEqual(failures({ canceled: false, errorText: 'net::ERR_CONNECTION_RESET' }), {
+    'GET /api/a/{id}': 1,
+  })
+  assert.deepEqual(failures({ canceled: true, errorText: 'net::ERR_ABORTED' }), {})
+  assert.deepEqual(failures({ canceled: false, blockedReason: 'inspector' }), {})
+})
+
+test('a route that already failed must not fail in more visits', () => {
+  assert.deepEqual(newFailures([failurePair({ a: 1 }, { a: 1 })]), [])
+  assert.deepEqual(newFailures([failurePair({ a: 1 }, { a: 3 }), failurePair()]), ['a'])
+})
+
+test('only credentials are masked in an address', () => {
+  const masked = maskText('/a?authorId=7&sessionType=b&accessToken=x1&session_id=9&key=k', [])
+  assert.equal(masked, '/a?authorId=7&sessionType=b&accessToken=***&session_id=***&key=***')
 })
 
 test('the controls are read after the areas of "esconder" are hidden', async () => {
@@ -124,6 +174,7 @@ test('build folders are ignored at the root of a project, not as page routes', (
   const files = (text: string) => ({
     'app/build/page.tsx': text,
     'coverage/report.js': text,
+    'public/build/app.js': text,
     'web/package.json': '{}',
     'web/out/page.js': text,
   })
@@ -176,7 +227,7 @@ test('a load test only holds when complete, delivered and within the error limit
   }
   assert.match(spoiled({ descartadas: 3 }), /carga planejada/)
   assert.match(spoiled({ erros_percentual: 5 }), /erros/)
-  assert.match(spoiled({ conferencias_percentual: null }), /erros/)
+  assert.match(spoiled({ conferencias_percentual: null }), /não tem conferências/)
 })
 
 test('without load tests in the mission, more calls are left for the developer', async (t) => {

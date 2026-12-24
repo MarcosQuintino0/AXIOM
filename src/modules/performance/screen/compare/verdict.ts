@@ -202,7 +202,7 @@ function measurementRefusal(input: VerdictInput): Verdict | undefined {
   if (failed.length)
     return verdict(
       'inconclusivo',
-      `na versão alterada, chamada de dados respondeu com erro em alguma visita, o que não aconteceu na original: ${failed.slice(0, 4).join(', ')}. Tela sem parte dos dados fica pronta antes, então o ganho não vale`,
+      `na versão alterada, chamada de dados respondeu com erro ou caiu em mais visitas do que na original: ${failed.slice(0, 4).join(', ')}. Tela sem parte dos dados fica pronta antes, então o ganho não vale`,
     )
   const values = pairValues(pares, input)
   if (!values || median(values.map((item) => item.before)) <= 0)

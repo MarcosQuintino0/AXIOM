@@ -47,9 +47,11 @@ function weakness({ pares, veredito }: Comparacao, limit: number): string | null
   const rounds = pares.flatMap((pair) => [pair.original, pair.alterada])
   if (rounds.some((round) => round.descartadas > 0))
     return 'não entregou a carga planejada: há requisições descartadas'
+  if (rounds.some((round) => round.conferencias_percentual === null))
+    return 'não tem conferências: acrescente ao teste k6 a checagem do status e da resposta'
   const failed = rounds.some(
     (round) =>
-      round.erros_percentual > limit || (round.conferencias_percentual ?? 0) < MIN_CHECKS_PERCENT,
+      round.erros_percentual > limit || round.conferencias_percentual! < MIN_CHECKS_PERCENT,
   )
   return failed ? 'teve erros ou conferências falhando acima do limite da missão' : null
 }

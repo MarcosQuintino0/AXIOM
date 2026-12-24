@@ -1,4 +1,5 @@
-import { missing, sameLines } from './lines.js'
+import { gapsBetween } from './align.js'
+import { sameLines } from './lines.js'
 
 /** A place whose content changes by itself, located by one occurrence of the line before it. */
 interface Slot {
@@ -106,14 +107,13 @@ function pairs(first: readonly string[], second: readonly string[]) {
       ),
       extra: [] as string[],
     }
-  const gone = missing(first, second)
-  const appeared = missing(second, first)
-  const size = Math.min(gone.length, appeared.length)
+  const gaps = gapsBetween(first, second)
+  const size = (gap: (typeof gaps)[number]) => Math.min(gap.first.length, gap.second.length)
   return {
-    paired: gone
-      .slice(0, size)
-      .map((line, i) => ({ at: first.indexOf(line), other: appeared[i]! })),
-    extra: [...gone.slice(size), ...appeared.slice(size)],
+    paired: gaps.flatMap((gap) =>
+      gap.first.slice(0, size(gap)).map((_, i) => ({ at: gap.at + i, other: gap.second[i]! })),
+    ),
+    extra: gaps.flatMap((gap) => [...gap.first.slice(size(gap)), ...gap.second.slice(size(gap))]),
   }
 }
 

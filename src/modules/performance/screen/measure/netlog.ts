@@ -20,6 +20,8 @@ export interface NetRequest {
   responseHeaders: Record<string, string>
   /** Served by the browser cache, with no trip to the server. */
   cached: boolean
+  /** The connection broke, which is not the same as the page giving the call up. */
+  failed?: true | undefined
 }
 
 interface Raw extends Omit<NetRequest, 'start' | 'headers' | 'end'> {
@@ -40,7 +42,14 @@ interface Params {
     fromDiskCache?: boolean
   }
   encodedDataLength?: number
+  canceled?: boolean
+  errorText?: string
+  blockedReason?: string
 }
+
+/** Cancelled by the page or blocked by the tool are not failures of the server. */
+const broken = ({ canceled, errorText, blockedReason }: Params) =>
+  !canceled && !blockedReason && errorText !== 'net::ERR_ABORTED'
 
 const lower = (headers: Record<string, string> = {}) =>
   Object.fromEntries(Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]))
@@ -82,6 +91,7 @@ class Reader {
       entry.end = params.timestamp!
       entry.bytes = params.encodedDataLength ?? 0
     }
+    if (method === 'Network.loadingFailed' && broken(params)) entry.failed = true
   }
 
   private answer(entry: Raw, params: Params): void {

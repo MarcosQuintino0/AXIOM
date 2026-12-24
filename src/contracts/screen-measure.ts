@@ -45,6 +45,8 @@ export interface ChamadaDaTela {
   inicio_ms: number
   fim_ms: number | null
   status: number | null
+  /** The connection broke: no answer, or an answer cut in the middle. Never a cancelled call. */
+  falhou?: true | undefined
   bytes: number
   /** How many calls of the visit have this same method, path and query. */
   vezes: number

@@ -74,7 +74,7 @@ export async function checkRound(check: Check, round: RodadaDeTela, name: string
     if (!own.length || !same(round.medidas[kind], medianMetrics(own)))
       differs(check, `os números da rodada ${name} (${kind}) não são os das visitas gravadas`)
   }
-  if (!same(round.falhas ?? [], failedRoutes(visits)))
+  if (!same(round.falhas ?? {}, failedRoutes(visits)))
     differs(check, `as chamadas com erro da rodada ${name} não são as das visitas gravadas`)
 }
 

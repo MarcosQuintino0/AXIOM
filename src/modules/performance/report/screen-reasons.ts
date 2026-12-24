@@ -1,5 +1,6 @@
 /** Why a comparison did not become a ticket, told from its data in everyday words. */
 import type { ComparacaoDeTela, DiferencaDeTela } from '../../../contracts/screen-compare.js'
+import { newFailures } from '../screen/compare/failures.js'
 import { MIN_PAIRS } from '../screen/compare/verdict.js'
 import type { ScreenEvidence } from './screen-evidence.js'
 import { mainResult, type MeasureRow, measureRows } from './screen-words.js'
@@ -64,6 +65,11 @@ function verdictReasons(comparison: ComparacaoDeTela): string[] {
   if (changed) return [changed]
   if (!estabilidade.estavel)
     return ['o computador oscilou demais durante o teste, então não dá para concluir']
+  const [failed] = newFailures(comparison.pares)
+  if (failed)
+    return [
+      `na versão nova, a chamada ${failed} falhou em mais visitas do que na atual; sem parte dos dados a tela fica pronta antes, então o tempo não vale`,
+    ]
   const worse = comparison.veredito.situacao === 'descartado' ? gotWorse(comparison) : []
   return worse.length ? worse.slice(0, 3) : [noProof(comparison)]
 }

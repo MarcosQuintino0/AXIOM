@@ -29,6 +29,7 @@ function toCall(request: NetRequest, kind: ChamadaDaTela['tipo']): ChamadaDaTela
     inicio_ms: request.start,
     fim_ms: request.end,
     status: request.status,
+    ...(request.failed ? { falhou: true as const } : {}),
     bytes: request.bytes,
     vezes: 1,
     depois_de: null,

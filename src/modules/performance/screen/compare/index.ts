@@ -19,7 +19,7 @@ import {
   roundOf,
   type Run,
 } from './run.js'
-import { openState, saveState } from './session.js'
+import { backendWarnings, openState, saveState } from './session.js'
 import {
   cannotProve,
   judgeScreen,
@@ -85,7 +85,8 @@ async function measurePair(run: Run, index: number): Promise<ParDeTela> {
   }
 }
 
-function environment({ prepared, state }: Run): Record<string, string> {
+function environment({ loaded, prepared, state }: Run): Record<string, string> {
+  const avisos = [...prepared.warnings, ...backendWarnings(Boolean(loaded.mission.api), state)]
   return {
     sistema: `${platform()} ${release()}`,
     processador: `${cpus()[0]?.model ?? 'desconhecido'} (${cpus().length} núcleos)`,
@@ -93,7 +94,7 @@ function environment({ prepared, state }: Run): Record<string, string> {
     memoria_livre_gb: (freemem() / 2 ** 30).toFixed(1),
     navegador: state.navegador ?? '',
     visitas_por_rodada: String(prepared.visits),
-    ...(prepared.warnings.length ? { avisos: prepared.warnings.join(' ') } : {}),
+    ...(avisos.length ? { avisos: avisos.join(' ') } : {}),
   }
 }
 

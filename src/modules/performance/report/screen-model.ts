@@ -69,12 +69,11 @@ async function picture(load: ScreenLoad, where: string, file: string): Promise<s
 }
 
 /** Routes the changed screen asks more of, and the load tests that cover them. */
-function coverage(load: ScreenLoad, achado: AchadoDeTela, evidence: ScreenEvidence): Coverage {
-  const rotas = [...(load.k6 ? evidence.rotas : []), ...(load.demanded.get(achado.id) ?? [])]
+function coverage(load: ScreenLoad, achado: AchadoDeTela, rotas: readonly string[]): Coverage {
   return coverageOf(
     {
       achado: achado.id,
-      rotas: [...new Set(rotas)],
+      rotas: load.k6 ? rotas : [],
       cited: achado.comparacao_api ?? [],
       erroMaximoPercentual: load.erroMaximoPercentual,
     },
@@ -93,10 +92,11 @@ async function screenFinding(
     if (item.tipo === 'arquivo')
       anexos.set(item.id, load.mask(await loadAttachment(load.folder, item.arquivo)))
   const { imagens } = achado
-  const { tests, untested } = coverage(load, achado, evidence)
+  const rotas = [...new Set([...evidence.rotas, ...(load.demanded.get(achado.id) ?? [])])]
+  const { tests, untested } = coverage(load, achado, rotas)
   return {
     achado: load.mask(achado),
-    semCarga: load.k6 ? [] : evidence.rotas,
+    semCarga: load.k6 ? [] : rotas,
     evidence: {
       ...evidence,
       comparison: load.mask(evidence.comparison),

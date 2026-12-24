@@ -11,7 +11,7 @@ import { now } from '../../../../core/shared/clock.js'
 import type { MeasureRound } from '../measure/index.js'
 import type { Round, RoundInput } from '../measure/round.js'
 import { deepMask } from '../measure/store.js'
-import { summarize } from '../measure/summary.js'
+import { summarize, UNKNOWN_BACKEND } from '../measure/summary.js'
 import { maskText } from '../privacy.js'
 import { failedRoutes } from './failures.js'
 import type { Arms } from './measures.js'
@@ -59,12 +59,16 @@ export function openState(prepared: Prepared): State {
 export const saveState = (prepared: Prepared, state: State) =>
   save(stateFile(prepared.folder), state)
 
+/** Said when a screen brings data and the mission does not tell from which backend. */
+export const backendWarnings = (hasApi: boolean, state: State): string[] =>
+  !hasApi && Object.values(state.chamadas).some((calls) => calls.length) ? [UNKNOWN_BACKEND] : []
+
 /** Data calls of one round, without static files. */
 const dataCalls = (round: Round) =>
   round.visits
     .flatMap((item) => item.requests)
     .filter((request) => request.type === 'XHR' || request.type === 'Fetch')
-    .map((request) => request.url.split('?')[0]!)
+    .map((request) => request.url)
     .filter((url) => !/\.\w{1,5}$/.test(new URL(url).pathname))
 
 export interface RoundOrder {
@@ -97,6 +101,6 @@ export async function recordRound(
     inicio,
     medidas: summary.mediana,
     pasta: `comparacoes-de-tela/${prepared.id}/${name}`,
-    ...(falhas.length ? { falhas } : {}),
+    ...(Object.keys(falhas).length ? { falhas } : {}),
   }
 }

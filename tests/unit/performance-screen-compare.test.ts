@@ -171,10 +171,12 @@ test('a call that fails only in the changed version is never a gain, and its add
   }
   const { comparison } = await compareScreens(loaded, request, { ...deps, measure })
   assert.equal(comparison.veredito.situacao, 'inconclusivo')
-  assert.match(comparison.veredito.motivos[0]!, /respondeu com erro.*GET \/api\/itens\/\{id\}/)
+  assert.match(comparison.veredito.motivos[0]!, /com erro ou caiu.*GET \/api\/itens\/\{id\}/)
   assert.equal(rounds(), 6, 'stops at the first pair')
-  assert.deepEqual(comparison.pares[0]!.alterada.falhas, ['GET /api/itens/{id}'])
+  assert.deepEqual(comparison.pares[0]!.alterada.falhas, { 'GET /api/itens/{id}': 1 })
   assert.match(comparison.ambiente.avisos!, /não declara "api"/)
+  const again = await compareScreens(loaded, request, { ...deps, measure })
+  assert.match(again.comparison.ambiente.avisos!, /não declara "api"/)
   const saved = readFileSync(
     join(loaded.dir, 'comparacoes-de-tela', 'c1', 'andamento.json'),
     'utf8',

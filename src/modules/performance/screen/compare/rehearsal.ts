@@ -15,7 +15,7 @@ import {
   roundOf,
   type Run,
 } from './run.js'
-import { openState, saveState } from './session.js'
+import { backendWarnings, openState, saveState } from './session.js'
 import { MIN_GAIN_PERCENT, shown } from './verdict.js'
 
 export interface RehearsalResult {
@@ -74,11 +74,16 @@ async function measure(run: Run): Promise<RodadaDeTela[]> {
   return rounds
 }
 
-const describe = ({ id, conclusao, motivos }: EnsaioDeTela, file: string) =>
+const describe = (
+  { id, conclusao, motivos }: EnsaioDeTela,
+  file: string,
+  warnings: readonly string[],
+) =>
   [
     `Ensaio ${id}: ${conclusao === 'nao-vale' ? 'NÃO VALE a prova completa' : 'VALE A PROVA COMPLETA'}`,
     ...motivos.map((reason) => '- ' + reason),
     'Isto não prova nada e não vira chamado: é uma rodada de cada versão, que oscila bastante.',
+    ...warnings.map((warning) => 'Atenção: ' + warning),
     'Arquivo: ' + file,
   ].join('\n')
 
@@ -113,5 +118,8 @@ export async function rehearseScreens(
   }
   const file = join(loaded.dir, REHEARSAL_FOLDER, prepared.id + '.json')
   save(file, rehearsal)
-  return { rehearsal, text: describe(rehearsal, file) }
+  return {
+    rehearsal,
+    text: describe(rehearsal, file, backendWarnings(Boolean(loaded.mission.api), state)),
+  }
 }

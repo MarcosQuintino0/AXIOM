@@ -64,6 +64,9 @@ const BINARIES = /\.(jar|war|ear)$/i
 const PROJECT_FILES =
   /^(package\.json|pom\.xml|build\.gradle(\.kts)?|go\.mod|Cargo\.toml|pyproject\.toml|setup\.py|.+\.csproj)$/
 
+/** Folders served as they are, where a framework writes what it compiled. */
+const SERVED = ['public', 'static', 'wwwroot']
+
 const isProjectRoot = (folder: string) =>
   readdirSync(folder).some((name) => PROJECT_FILES.test(name))
 
@@ -75,7 +78,10 @@ export const keepsOutputNames =
   (folder: string) =>
   (parents: readonly string[], name: string): boolean =>
     parents.includes('src') ||
-    (parents.length > 0 && GENERATED.includes(name) && !isProjectRoot(join(folder, ...parents)))
+    (parents.length > 0 &&
+      GENERATED.includes(name) &&
+      !SERVED.includes(parents.at(-1)!) &&
+      !isProjectRoot(join(folder, ...parents)))
 
 const isSourceFile = (path: string) =>
   EXTENSIONS.has(extname(path).toLowerCase()) || NAMES.has(basename(path))
