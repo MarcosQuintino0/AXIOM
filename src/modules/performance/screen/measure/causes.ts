@@ -1,40 +1,29 @@
-import type { ChamadaDaTela } from '../../../../contracts/screen-measure.js'
-import { type Audit, type Report, rows } from './metrics.js'
-import type { NetRequest } from './netlog.js'
-import { importersOf, type SourceMapArtifact, sourceParts, type TreeNode } from './sources.js'
+import { queued, repeated } from './chain-leads.js'
+import { type CauseInput, fileName, kb, type Lead } from './lead.js'
+import { type Audit, rows } from './metrics.js'
+import { longTasks, shifts } from './page-leads.js'
+import { importersOf, sourceParts, type TreeNode } from './sources.js'
 
-/** A hint about where the time goes. It is a lead for a person, not a finding. */
-export interface Lead {
-  /** Estimated milliseconds it could save, only used to order the list. */
-  impact: number
-  text: string
-}
-
-export interface ImageArtifact {
-  src: string
-  displayedWidth: number
-  displayedHeight: number
-  naturalDimensions?: { width: number; height: number } | undefined
-}
-
-export interface CauseInput {
-  report: Report
-  requests: readonly NetRequest[]
-  calls: readonly ChamadaDaTela[]
-  maps: readonly SourceMapArtifact[]
-  images: readonly ImageArtifact[]
-  /** Download speed of the profile, to turn bytes into time. */
-  kbps: number
-}
+export { type CauseInput, fileName, type ImageArtifact, kb, type Lead } from './lead.js'
 
 const HEAVY_SOURCE = 40_000
-export const kb = (bytes: number) => `${Math.round(bytes / 1024)} KB`
-
-/** Last part of the address, which is how a person finds a published file. */
-export function fileName(url: string): string {
-  const path = URL.canParse(url) ? new URL(url).pathname : url
-  return path.split('/').filter(Boolean).at(-1) ?? '/'
-}
+/** Below this a render-blocking file is not worth a person's time. */
+const BLOCKING_MIN_BYTES = 5_000
+/** Runtime that the product cannot trim: knowing its size leads to no action. */
+const RUNTIMES = new Set([
+  'react',
+  'react-dom',
+  'scheduler',
+  'react-router',
+  'vue',
+  '@vue/runtime-core',
+  '@vue/runtime-dom',
+  '@angular/core',
+  '@angular/common',
+  'svelte',
+  'preact',
+])
+export const MAX_LEADS = 8
 
 const transfer = (bytes: number, kbps: number) => Math.round((bytes * 8) / kbps)
 
@@ -46,7 +35,7 @@ const nodes = (input: CauseInput) =>
 function heavySources(input: CauseInput): Lead[] {
   return (nodes(input)?.nodes ?? []).flatMap((script) =>
     sourceParts(script)
-      .filter((part) => part.bytes >= HEAVY_SOURCE)
+      .filter((part) => part.bytes >= HEAVY_SOURCE && !RUNTIMES.has(part.name))
       .map((part) => {
         const by = part.library ? importersOf(part.name, input.maps).slice(0, 3) : []
         const who = by.length ? `, carregada por ${by.join(', ')}` : ''
@@ -77,38 +66,6 @@ function unusedCode(input: CauseInput): Lead[] {
     })
 }
 
-/** A long task right after data arrives is usually the screen processing that answer. */
-function after(calls: readonly ChamadaDaTela[], start: number): string {
-  const call = calls.find(
-    (item) =>
-      item.tipo === 'dados' &&
-      item.fim_ms !== null &&
-      start >= item.fim_ms - 5 &&
-      start - item.fim_ms <= 100,
-  )
-  return call ? `, logo depois da resposta de ${call.metodo} ${call.caminho}` : ''
-}
-
-interface Task {
-  url: string
-  duration: number
-  startTime: number
-}
-
-function longTasks(input: CauseInput): Lead[] {
-  const byFile = new Map<string, { blocked: number; worst: Task }>()
-  for (const task of rows<Task>(input.report, 'long-tasks')) {
-    const total = byFile.get(task.url) ?? { blocked: 0, worst: task }
-    total.blocked += Math.max(0, task.duration - 50)
-    if (task.duration > total.worst.duration) total.worst = task
-    byFile.set(task.url, total)
-  }
-  return [...byFile].map(([url, { blocked, worst }]) => ({
-    impact: Math.round(blocked),
-    text: `Tela travada: tarefas longas em ${url.startsWith('http') ? fileName(url) : 'código não identificado'} (${Math.round(blocked)} ms bloqueados, a maior com ${Math.round(worst.duration)} ms${after(input.calls, worst.startTime)}).`,
-  }))
-}
-
 function oversizedImages(input: CauseInput): Lead[] {
   return input.images.flatMap((image) => {
     const natural = image.naturalDimensions
@@ -126,55 +83,17 @@ function oversizedImages(input: CauseInput): Lead[] {
   })
 }
 
-/** One lead per element, adding every time it moved. */
-function shifts(input: CauseInput): Lead[] {
-  const moved = new Map<string, number>()
-  const items = rows<{ node?: { selector?: string }; score: number }>(input.report, 'layout-shifts')
-  for (const item of items) {
-    const element = item.node?.selector ?? 'elemento não identificado'
-    moved.set(element, (moved.get(element) ?? 0) + item.score)
-  }
-  return [...moved]
-    .filter(([, score]) => score >= 0.02)
-    .map(([element, score]) => ({
-      impact: Math.round(score * 2000),
-      text: `Tela pulando: ${element} mudou de lugar (${score.toFixed(3).replace('.', ',')}).`,
-    }))
-}
-
 function blocking(input: CauseInput): Lead[] {
   const items = rows<{ url: string; wastedMs: number; totalBytes: number }>(
     input.report,
     'render-blocking-insight',
   )
   return items
-    .filter((item) => item.wastedMs >= 50)
+    .filter((item) => item.wastedMs >= 50 && item.totalBytes >= BLOCKING_MIN_BYTES)
     .map((item) => ({
       impact: Math.round(item.wastedMs),
       text: `${fileName(item.url)} (${kb(item.totalBytes)}) segura a primeira pintura por cerca de ${Math.round(item.wastedMs)} ms.`,
     }))
-}
-
-const duration = (call: ChamadaDaTela) => (call.fim_ms ?? call.inicio_ms) - call.inicio_ms
-const address = (call: ChamadaDaTela) => `${call.metodo} ${call.caminho}${call.consulta}`
-
-function queued(input: CauseInput): Lead[] {
-  return input.calls
-    .filter((call) => call.depois_de && duration(call) >= 50)
-    .map((call) => ({
-      impact: duration(call),
-      text: `Possível fila: ${address(call)} (${duration(call)} ms) só começou quando ${call.depois_de} terminou.`,
-    }))
-}
-
-function repeated(input: CauseInput): Lead[] {
-  const groups = new Map<string, ChamadaDaTela[]>()
-  for (const call of input.calls.filter((item) => item.tipo === 'dados' && item.vezes > 1))
-    groups.set(address(call), [...(groups.get(address(call)) ?? []), call])
-  return [...groups].map(([name, calls]) => ({
-    impact: calls.slice(1).reduce((sum, call) => sum + duration(call), 0),
-    text: `Chamada repetida: ${name} foi feita ${calls.length} vezes na mesma abertura.`,
-  }))
 }
 
 const TEXT_TYPES = new Set(['Document', 'Script', 'Stylesheet', 'XHR', 'Fetch'])
@@ -232,7 +151,7 @@ const FINDERS = [
   uncached,
 ]
 
-/** Every lead of one visit, the biggest estimated gain first. */
+/** Leads of one visit, the biggest estimated gain first. */
 export function findLeads(input: CauseInput): Lead[] {
   return FINDERS.flatMap((find) => find(input)).sort((a, b) => b.impact - a.impact)
 }

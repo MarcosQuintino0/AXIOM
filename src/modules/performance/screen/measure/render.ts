@@ -3,9 +3,7 @@ import type {
   MedidaDeTela,
   MedidasDeVisita,
 } from '../../../../contracts/screen-measure.js'
-import { kb, type Lead } from './causes.js'
-
-const MAX_LEADS = 15
+import { kb, type Lead, MAX_LEADS } from './causes.js'
 
 export const ms = (value: number | null) =>
   value === null ? 'não medido' : `${value.toLocaleString('pt-BR')} ms`

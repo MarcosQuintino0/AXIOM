@@ -1,0 +1,110 @@
+import type { Page } from 'playwright'
+
+import { maskText, safeScreenshot } from '../privacy.js'
+import { normalizeMessage } from './watch.js'
+
+/** Taller pages are cut in the picture; their text is still compared in full. */
+const MAX_PICTURE_HEIGHT = 4000
+
+/** What is on screen right now. */
+export interface Snapshot {
+  estrutura: string[]
+  texto: string[]
+  foco: string
+  print: Buffer
+}
+
+interface PageState {
+  controls: string[]
+  focus: string
+  height: number
+}
+
+/**
+ * Form controls, broken images and the focused element. Plain text: it runs inside the page,
+ * where the helpers some loaders add to named functions do not exist.
+ */
+const PAGE_STATE = `(() => {
+  const name = (element) => (element.labels?.[0]?.innerText ?? element.getAttribute('aria-label')
+    ?? (element.innerText || element.getAttribute('name') || '')).trim().split('\\n')[0].slice(0, 60)
+  const controls = [...document.querySelectorAll('input,select,textarea,button')]
+    .filter((element) => element.checkVisibility())
+    .map((element) => {
+      const kind = element.type || element.tagName.toLowerCase()
+      const value = kind === 'password' || element.tagName === 'BUTTON' ? '' : element.value
+      const flags = (element.disabled ? ' desabilitado' : '') + (element.checked ? ' marcado' : '')
+      return 'campo ' + kind + ' "' + name(element) + '" valor "' + value + '"' + flags
+    })
+  const images = [...document.images].filter((image) => image.checkVisibility())
+    .map((image) => 'imagem "' + image.alt + '"' + (image.complete && !image.naturalWidth ? ' quebrada' : ''))
+  const active = document.activeElement
+  const focus = !active || active === document.body
+    ? 'nenhum elemento' : active.tagName.toLowerCase() + ' "' + name(active) + '"'
+  return { controls: [...controls, ...images], focus, height: document.body.scrollHeight }
+})()`
+
+/** Hide the elements of `esconder` from the text readings; returns how to undo it. */
+async function hide(page: Page, selectors: readonly string[]): Promise<() => Promise<void>> {
+  const handles = (
+    await Promise.all(selectors.map((item) => page.locator(item).elementHandles()))
+  ).flat()
+  const paint = (value: string) =>
+    Promise.all(
+      handles.map((handle) =>
+        handle.evaluate((node, display) => ((node as HTMLElement).style.display = display), value),
+      ),
+    )
+  await paint('none')
+  return async () => {
+    await paint('')
+  }
+}
+
+/** Picture of the whole page: the window is stretched because the secret check takes one view. */
+async function picture(
+  page: Page,
+  hidden: readonly string[],
+  secrets: readonly string[],
+  height: number,
+): Promise<Buffer> {
+  const size = page.viewportSize()!
+  const present: string[] = []
+  for (const item of hidden) if (await page.locator(item).count()) present.push(item)
+  const tall = Math.min(Math.max(height, size.height), MAX_PICTURE_HEIGHT)
+  await page.setViewportSize({ width: size.width, height: tall })
+  try {
+    return await safeScreenshot(page, present, secrets)
+  } finally {
+    await page.setViewportSize(size)
+  }
+}
+
+/** Read the screen: texts for the comparison and a picture for a person. */
+export async function takeSnapshot(
+  page: Page,
+  hidden: readonly string[],
+  secrets: readonly string[],
+): Promise<Snapshot> {
+  const state = await page.evaluate<PageState>(PAGE_STATE)
+  const address = new URL(page.url())
+  const show = await hide(page, hidden)
+  const aria = await page.locator('body').ariaSnapshot()
+  const text = await page.locator('body').innerText()
+  const title = await page.title()
+  await show()
+  const clean = (line: string) => maskText(line, secrets)
+  return {
+    estrutura: [
+      `título: ${title}`,
+      `endereço: ${normalizeMessage(address.href, secrets)}`,
+      ...aria.split('\n'),
+      ...state.controls,
+    ].map(clean),
+    texto: text
+      .split('\n')
+      .map((line) => clean(line.trim()))
+      .filter(Boolean),
+    foco: clean(state.focus),
+    print: await picture(page, hidden, secrets, state.height),
+  }
+}

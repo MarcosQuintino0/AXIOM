@@ -1,0 +1,160 @@
+import type { Browser, BrowserContext, Page } from 'playwright'
+
+import { enter } from '../capture.js'
+import { CHANNELS, launchDebuggable } from '../devtools.js'
+import { type Guard, readOnly } from '../guard.js'
+import type { Targets } from '../origins.js'
+import { expandScript, type Step } from '../script.js'
+import { QUIET_SCRIPT, settle } from './settle.js'
+import { type Situation, situationsOf, WINDOWS } from './situations.js'
+import { takeSnapshot } from './snapshot.js'
+import { simulateState } from './state.js'
+import type { Janela, ReadInput, ScreenReading, SituationReading } from './types.js'
+import { type PageWatch, watchPage } from './watch.js'
+
+const BLANK = '/__qa_behavior_blank__'
+const DEFAULT_TIMEOUT_MS = 10_000
+
+interface Opened {
+  context: BrowserContext
+  page: Page
+  guard: Guard
+}
+
+function targetsOf(input: ReadInput): Targets {
+  return { ...input.environment, ...(input.api ? { api: input.api } : {}) }
+}
+
+/** A clean profile, guarded and signed in, stopped on an empty page of the screen origin. */
+async function openFresh(browser: Browser, input: ReadInput, janela: Janela): Promise<Opened> {
+  const context = await browser.newContext({
+    viewport: WINDOWS[janela],
+    locale: 'pt-BR',
+    serviceWorkers: 'block',
+  })
+  context.setDefaultTimeout(input.timeoutMs ?? DEFAULT_TIMEOUT_MS)
+  const guard = await readOnly(context, targetsOf(input))
+  await context.addInitScript({ content: QUIET_SCRIPT })
+  const page = await context.newPage()
+  await page.route('**' + BLANK, (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>.</title>' }),
+  )
+  if (input.steps.length) {
+    await enter(page, input)
+    await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => undefined)
+  }
+  await page.goto(input.environment.origem + BLANK)
+  return { context, page, guard }
+}
+
+/** `preencher` on a list of choices picks the option, which typing cannot do. */
+async function runStep(page: Page, step: Step, input: ReadInput): Promise<void> {
+  if ('preencher' in step) {
+    const field = page.locator(step.preencher)
+    if ((await field.evaluate((element) => element.tagName)) === 'SELECT') {
+      await field.selectOption(step.valor)
+      return
+    }
+  }
+  await enter(page, { environment: input.environment, steps: [step] })
+}
+
+/** Run the steps one at a time so that the failing one can be named. */
+async function runSteps(
+  page: Page,
+  steps: Step[],
+  input: ReadInput,
+  watch: PageWatch,
+): Promise<string[]> {
+  for (const [index, step] of steps.entries()) {
+    try {
+      await runStep(page, step, input)
+    } catch {
+      const [action, target] = Object.entries(step)[0]!
+      return [`o passo ${index + 1} (${action} ${String(target)}) não funcionou`]
+    }
+    await settle(page, watch)
+  }
+  return []
+}
+
+/** Open the screen and do what the situation asks; problems are recorded, not thrown. */
+async function play(
+  page: Page,
+  situation: Situation,
+  input: ReadInput,
+  watch: PageWatch,
+): Promise<string[]> {
+  const { script, environment } = input
+  const expected = situation.estado?.esperar ?? script.pronto
+  const response = await page
+    .goto(environment.origem + script.caminho, { waitUntil: 'commit' })
+    .catch(() => null)
+  if (!response) throw new Error(`A tela não respondeu em ${environment.origem}${script.caminho}`)
+  const appeared = await page
+    .locator(expected)
+    .first()
+    .waitFor()
+    .then(
+      () => true,
+      () => false,
+    )
+  const failures = appeared ? [] : [`"${expected}" não apareceu`]
+  // A delayed answer is read while it is still on its way: that is the loading screen.
+  if (situation.estado?.atraso_ms) return failures
+  await settle(page, watch)
+  if (!situation.passos.length || !appeared) return failures
+  const { steps, secrets } = expandScript({ entrar: situation.passos }, process.env)
+  input.secrets.push(...secrets)
+  return [...failures, ...(await runSteps(page, steps, input, watch))]
+}
+
+async function readSituation(
+  browser: Browser,
+  input: ReadInput,
+  situation: Situation,
+  janela: Janela,
+): Promise<SituationReading> {
+  const { context, page, guard } = await openFresh(browser, input, janela)
+  try {
+    const state = situation.estado
+      ? await simulateState(context, situation.estado, targetsOf(input))
+      : undefined
+    const watch = watchPage(page, input.secrets, BLANK)
+    const failures = await play(page, situation, input, watch)
+    const shot = await takeSnapshot(page, input.script.esconder, input.secrets)
+    // The loading screen is read early; the calls still on their way are counted all the same.
+    if (situation.estado?.atraso_ms) await settle(page, watch)
+    if (state && !state.used()) failures.push(`a chamada ${situation.estado!.api} não aconteceu`)
+    const [problem] = guard.problems
+    if (problem) throw new Error(problem + '. A leitura não vale como prova')
+    return {
+      situacao: situation.nome,
+      janela,
+      ...shot,
+      console: [...watch.console],
+      falhas_de_rede: [...watch.failures, ...[...guard.blocked].map((item) => 'barrada: ' + item)],
+      chamadas: watch.calls,
+      simultaneas: watch.maxSimultaneous(),
+      downloads: await Promise.all(watch.downloads),
+      falhas: failures,
+    }
+  } finally {
+    await context.close()
+  }
+}
+
+/** Read every situation of the script, in both windows, from one version that is already up. */
+export async function readVersion(input: ReadInput): Promise<ScreenReading> {
+  const own = { ...input, secrets: [...input.secrets] }
+  const chrome = await launchDebuggable(CHANNELS, input.environment.local)
+  try {
+    const situacoes: SituationReading[] = []
+    for (const janela of Object.keys(WINDOWS) as Janela[])
+      for (const situation of situationsOf(input.script))
+        situacoes.push(await readSituation(chrome.browser, own, situation, janela))
+    return { situacoes }
+  } finally {
+    await chrome.browser.close()
+  }
+}

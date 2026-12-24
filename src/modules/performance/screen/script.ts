@@ -1,7 +1,13 @@
 import { expandVariables } from '../shared/variables.js'
-import { type Conferencia, type Estado, extraProblems, type Perfil } from './script-extras.js'
+import {
+  type ChamadaEsperada,
+  type Conferencia,
+  type Estado,
+  extraProblems,
+  type Perfil,
+} from './script-extras.js'
 
-export type { Conferencia, Estado, Perfil } from './script-extras.js'
+export type { ChamadaEsperada, Conferencia, Estado, Perfil } from './script-extras.js'
 
 /** One action of the `entrar` list. */
 export type Step =
@@ -22,6 +28,7 @@ export interface ScreenScript {
   perfil: Perfil
   conferir: Conferencia[]
   estados: Estado[]
+  chamadas_esperadas?: ChamadaEsperada[]
 }
 
 /** A script used to measure the whole screen does not need to name one API. */
@@ -51,6 +58,7 @@ const FIELDS = [
   'perfil',
   'conferir',
   'estados',
+  'chamadas_esperadas',
 ]
 const ACTIONS = ['abrir', 'preencher', 'clicar', 'esperar'] as const
 

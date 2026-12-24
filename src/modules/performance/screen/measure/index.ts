@@ -1,26 +1,23 @@
 import { existsSync, mkdirSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 
-import type { PerformanceVersion } from '../../../../contracts/performance.js'
 import type { MedidaDeTela } from '../../../../contracts/screen-measure.js'
 import { now } from '../../../../core/shared/clock.js'
-import { secretValues, startServer } from '../../../../tools/performance/server.js'
 import type { LoadedScreenMission } from '../../shared/screen-mission.js'
 import { checkId, withServer } from '../../shared/versions.js'
-import { type ScreenEnvironment, screenEnvironment } from '../environment.js'
+import type { ScreenEnvironment } from '../environment.js'
 import { assertIdle, assertSameBackend } from '../index.js'
 import { PROFILES } from '../profile.js'
 import { expandScript, type MeasureScript, parseMeasureScript } from '../script.js'
 import { findLeads, type Lead } from './causes.js'
-import { assertLocalVersion } from './local-only.js'
 import { describeMeasure, renderCauses } from './render.js'
 import { measureRound, type Round, type RoundInput } from './round.js'
+import { apiVersion, localEnvironment, proxiedCalls, withFrontend } from './serve.js'
 import { deepMask, store } from './store.js'
 import { summarize, typicalVisit } from './summary.js'
 
 export const DEFAULT_VISITS = 5
 const MAX_VISITS = 10
-const DEFAULT_API_VERSION = 'original'
 const TIMEOUT_MS = 45_000
 
 export interface MeasureRequest {
@@ -43,47 +40,6 @@ interface Plan {
   versaoApi: string | null
   secrets: string[]
   round: RoundInput
-}
-
-function declared(
-  versions: Record<string, PerformanceVersion>,
-  name: string,
-  label: string,
-): PerformanceVersion {
-  const version = Object.hasOwn(versions, name) ? versions[name] : undefined
-  if (!version)
-    throw new Error(
-      `Versão "${name}" não está em ${label}. Declaradas: ${Object.keys(versions).join(', ') || 'nenhuma'}.`,
-    )
-  return version
-}
-
-/** Only a local environment is measured: repeated visits never leave this machine. */
-function localEnvironment(loaded: LoadedScreenMission, versao: string): ScreenEnvironment {
-  const { mission } = loaded
-  const name = mission.frontend.ambiente
-  assertLocalVersion(
-    'frontend.versoes.' + versao,
-    declared(mission.frontend.versoes, versao, 'frontend.versoes'),
-  )
-  const environment = screenEnvironment(mission, name, versao)
-  if (!environment.local)
-    throw new Error(
-      `medir-tela só mede ambiente local (127.0.0.1 ou localhost). "${name}" está fora desta máquina.`,
-    )
-  return environment
-}
-
-/** Backend version started with the screen; null when the mission has no `api` block. */
-function apiVersion(loaded: LoadedScreenMission, asked: string | undefined): string | null {
-  const { api, versoes } = loaded.mission
-  if (!api) {
-    if (asked) throw new Error('--versao-api só vale quando a missão tem o bloco "api"')
-    return null
-  }
-  const name = asked ?? DEFAULT_API_VERSION
-  assertLocalVersion('versoes.' + name, declared(versoes, name, 'versoes'))
-  return name
 }
 
 const stamp = () => new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)
@@ -126,52 +82,10 @@ function plan(loaded: LoadedScreenMission, request: MeasureRequest): Plan {
       path: script.caminho,
       profile: script.perfil,
       visits,
+      profileCpu: true,
     },
   }
 }
-
-/** The page the server must answer to be ready: the login page, or the root. */
-function healthPage(origin: string, script: MeasureScript): string {
-  const open = script.entrar.find((step) => 'abrir' in step)
-  return new URL(open && 'abrir' in open ? open.abrir : '/', origin).href
-}
-
-/** Run the task while the frontend version is up; the process tree is always stopped. */
-async function withFrontend<T>(
-  loaded: LoadedScreenMission,
-  { environment, script, id }: Plan,
-  versao: string,
-  task: () => Promise<T>,
-): Promise<T> {
-  const version = loaded.mission.frontend.versoes[versao]!
-  const env = { ...process.env, ...version.ambiente }
-  const server = await startServer({
-    folder: resolve(loaded.cwd, version.pasta),
-    command: version.comando,
-    env,
-    healthUrl: healthPage(environment.origem, script),
-    logFile: join(loaded.dir, 'medidas-de-tela', id + '.frontend.log'),
-    secrets: secretValues(env, loaded.mission.segredos_k6),
-  }).catch((error: unknown) => {
-    throw new Error(
-      `A versão "${versao}" do frontend não subiu: ${error instanceof Error ? error.message : String(error)}`,
-      { cause: error },
-    )
-  })
-  try {
-    return await task()
-  } finally {
-    await server.stop()
-  }
-}
-
-/** Data calls of every visit, without static files, to confirm which backend answered them. */
-const proxiedCalls = (round: Round) =>
-  round.visits
-    .flatMap((item) => item.requests)
-    .filter((request) => request.type === 'XHR' || request.type === 'Fetch')
-    .filter((request) => !/\.\w{1,5}$/.test(new URL(request.url).pathname))
-    .map((request) => ({ endereco: request.url }))
 
 async function withBackend(
   loaded: LoadedScreenMission,
@@ -218,6 +132,8 @@ function buildRecord(
 function leadsOf(record: MedidaDeTela, round: Round): { leads: Lead[]; mapped: boolean } {
   const typical = typicalVisit(round.visits, 'primeira')
   const leads = findLeads({
+    profile: round.profile,
+    shifts: typical.shifts,
     report: typical.run.report,
     requests: typical.requests,
     calls: typical.visit.chamadas,
@@ -243,7 +159,13 @@ export async function measureScreen(
   const planned = plan(loaded, request)
   mkdirSync(join(loaded.dir, 'medidas-de-tela'), { recursive: true })
   const at = now()
-  const round = await withFrontend(loaded, planned, request.versao, () =>
+  const frontend = {
+    environment: planned.environment,
+    script: planned.script,
+    versao: request.versao,
+    logFile: join(loaded.dir, 'medidas-de-tela', planned.id + '.frontend.log'),
+  }
+  const round = await withFrontend(loaded, frontend, () =>
     withBackend(loaded, planned, () => measure(planned.round)),
   )
   const built = buildRecord(planned, request, round, at)

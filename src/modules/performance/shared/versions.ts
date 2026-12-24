@@ -14,7 +14,10 @@ export interface Startable {
 }
 
 /** Environment a version starts with. */
-export function versionEnv(loaded: Startable, name: string): NodeJS.ProcessEnv {
+export function versionEnv(
+  loaded: { mission: Pick<Startable['mission'], 'versoes'> },
+  name: string,
+): NodeJS.ProcessEnv {
   const version = loaded.mission.versoes[name]
   if (!version) throw new Error(`Versão não declarada na missão: ${name}`)
   return { ...process.env, ...version.ambiente }

@@ -7,6 +7,8 @@ import { read, save } from '../core/persistence/json.js'
 import {
   assertSafeToLoad,
   buildMap,
+  COMPARE_DEPS,
+  compareScreens,
   compareVersions,
   DEFAULT_PAIRS,
   DEFAULT_STABILITY_ROUNDS,
@@ -26,7 +28,7 @@ import {
 } from '../modules/performance/index.js'
 
 const USAGE = `Uso: qa performance ETAPA --missao missao.json
-Etapas: conferir | mapear | medir --teste arquivo --versao nome [--id nome] | diagnosticar --versao nome --requisicoes arquivo.json [--id nome] | comparar --teste arquivo --api "GET /x" --original a --alterada b [--pares 5] [--equivalencia requisicoes.json] [--estabilidade 2] [--id nome] | tela --roteiro tela.json --ambiente nome [--versao nome] --id nome | medir-tela --roteiro tela.json --versao nome [--versao-api original] [--visitas 5] [--id nome] | relatorio --achados achados.json`
+Etapas: conferir | mapear | medir --teste arquivo --versao nome [--id nome] | diagnosticar --versao nome --requisicoes arquivo.json [--id nome] | comparar --teste arquivo --api "GET /x" --original a --alterada b [--pares 5] [--equivalencia requisicoes.json] [--estabilidade 2] [--id nome] | tela --roteiro tela.json --ambiente nome [--versao nome] --id nome | medir-tela --roteiro tela.json --versao nome [--versao-api original] [--visitas 5] [--id nome] | comparar-tela --roteiro tela.json --original a --alterada b --medida dados-prontos|conteudo-principal|tela-travada|tela-pulando --id nome [--visita primeira|retorno] [--pares 5] [--visitas 5] [--versao-api original] | relatorio --achados achados.json`
 
 function parse(args: string[]) {
   return parseArgs({
@@ -48,6 +50,8 @@ function parse(args: string[]) {
       ambiente: { type: 'string' },
       visitas: { type: 'string' },
       'versao-api': { type: 'string' },
+      medida: { type: 'string' },
+      visita: { type: 'string' },
       id: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
@@ -183,6 +187,29 @@ async function measureTela(values: Values, cwd: string): Promise<string> {
   return result.text
 }
 
+async function compareTela(values: Values, cwd: string): Promise<string> {
+  const loaded = loadScreenMission(need(values, 'missao'), cwd)
+  const result = await compareScreens(
+    loaded,
+    {
+      script: read(resolve(loaded.cwd, need(values, 'roteiro'))),
+      original: need(values, 'original'),
+      alterada: need(values, 'alterada'),
+      medida: need(values, 'medida'),
+      id: need(values, 'id'),
+      visita: values.visita,
+      versaoApi: values['versao-api'],
+      ...(values.pares ? { pares: Number(values.pares) } : {}),
+      ...(values.visitas ? { visits: Number(values.visitas) } : {}),
+    },
+    {
+      ...COMPARE_DEPS,
+      progress: (message) => process.stderr.write(`[performance] ${message}\n`),
+    },
+  )
+  return result.text
+}
+
 async function report(loaded: LoadedPerformanceMission, values: Values): Promise<string> {
   const { renderReports } = await import('../modules/performance/report/index.js')
   const files = await renderReports(loaded, resolve(loaded.cwd, need(values, 'achados')))
@@ -212,6 +239,7 @@ export async function performanceCommand(args: string[], cwd: string): Promise<s
   if (values.help) return USAGE
   // The screen commands need only part of the mission, so they load it on their own.
   if (positionals[0] === 'medir-tela') return measureTela(values, cwd)
+  if (positionals[0] === 'comparar-tela') return compareTela(values, cwd)
   const stage = Object.hasOwn(STAGES, positionals[0] ?? '') ? STAGES[positionals[0]!] : undefined
   if (!stage) throw new Error(USAGE)
   return stage(loadPerformanceMission(need(values, 'missao'), cwd), values)

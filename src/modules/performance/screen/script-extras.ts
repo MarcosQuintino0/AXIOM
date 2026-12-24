@@ -16,6 +16,14 @@ export interface Estado {
   esperar: string
 }
 
+/** A change in the number of calls that the version under test makes on purpose. */
+export interface ChamadaEsperada {
+  /** "GET /path", optionally with the sorted query. */
+  chamada: string
+  de: number
+  para: number
+}
+
 type Data = Record<string, unknown>
 
 const isData = (value: unknown): value is Data =>
@@ -60,13 +68,24 @@ function stateProblems(value: unknown, at: string): string[] {
   if (!isData(value)) return [`${at} precisa ser um objeto`]
   const problems = unknown(value, STATE_FIELDS, at + '.')
   if (!isText(value.nome)) problems.push(`${at}.nome precisa ser um texto preenchido`)
-  if (!isText(value.api) || !/^[A-Z]+ \/\S*$/.test(value.api))
-    problems.push(`${at}.api precisa ser método e caminho, como "GET /api/v1/orders"`)
+  if (!isText(value.api) || !/^GET \/\S*$/.test(value.api))
+    problems.push(`${at}.api precisa ser uma leitura, como "GET /api/v1/orders"`)
   if (!isText(value.esperar)) problems.push(`${at}.esperar precisa ser um seletor`)
   return [...problems, ...optionalNumberProblems(value, at)]
 }
 
-/** Problems of `perfil`, `conferir` and `estados`. */
+function expectedCallProblems(value: unknown, at: string): string[] {
+  if (!isData(value)) return [`${at} precisa ser um objeto`]
+  const problems = unknown(value, ['chamada', 'de', 'para'], at + '.')
+  if (!isText(value.chamada) || !/^[A-Z]+ \/\S*$/.test(value.chamada))
+    problems.push(`${at}.chamada precisa ser método e caminho, como "GET /api/v1/orders"`)
+  const count = (item: unknown) => Number.isInteger(item) && Number(item) >= 0
+  if (!count(value.de) || !count(value.para) || value.de === value.para)
+    problems.push(`${at} precisa de "de" e "para", inteiros e diferentes`)
+  return problems
+}
+
+/** Problems of `perfil`, `conferir`, `estados` and `chamadas_esperadas`. */
 export function extraProblems(data: Data, step: StepCheck): string[] {
   const { perfil, conferir = [], estados = [] } = data
   const problems: string[] = []
@@ -76,5 +95,11 @@ export function extraProblems(data: Data, step: StepCheck): string[] {
   else problems.push(...conferir.flatMap((item, i) => checkProblems(item, `conferir[${i}]`, step)))
   if (!Array.isArray(estados)) problems.push('estados precisa ser uma lista')
   else problems.push(...estados.flatMap((item, i) => stateProblems(item, `estados[${i}]`)))
+  const { chamadas_esperadas: calls = [] } = data
+  if (!Array.isArray(calls)) problems.push('chamadas_esperadas precisa ser uma lista')
+  else
+    problems.push(
+      ...calls.flatMap((item, i) => expectedCallProblems(item, `chamadas_esperadas[${i}]`)),
+    )
   return problems
 }

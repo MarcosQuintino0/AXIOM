@@ -5,8 +5,10 @@ import type {
 } from '../../../../contracts/screen-measure.js'
 import { audit, clearCache, type Run } from './audit.js'
 import { apiCalls, mainDocument } from './calls.js'
-import { mainTasks, type Report, visitMetrics } from './metrics.js'
+import type { TraceEvent } from './hot.js'
+import { mainTasks, type Report, rows, visitMetrics } from './metrics.js'
 import { type NetRequest, readNetwork } from './netlog.js'
+import { readShifts, type ShiftCause } from './shifts.js'
 import { splitTime } from './split.js'
 import { openTab, type Tab, type TabInput } from './tab.js'
 
@@ -14,6 +16,10 @@ export interface RoundInput extends TabInput {
   path: string
   profile: PerfilDeTela
   visits: number
+  /** Unmeasured visit pairs before the first one, to warm server, backend and browser. */
+  warmup?: number
+  /** After the measured visits, visit once more with the CPU profiler, only to explain causes. */
+  profileCpu?: boolean
 }
 
 /** A visit that passed every check, with what the causes are read from. */
@@ -21,13 +27,20 @@ export interface MeasuredVisit {
   visit: VisitaMedida
   run: Run
   requests: NetRequest[]
+  /** What moved on the page and what was inserted above it. */
+  shifts: ShiftCause[]
 }
 
 export interface Round {
   visits: MeasuredVisit[]
   browser: string
   blocked: string[]
+  /** CPU samples of one extra visit, present when `profileCpu` was asked and it was useful. */
+  profile?: TraceEvent[] | undefined
 }
+
+/** A main thread task this long makes the extra profiled visit worth its time. */
+const PROFILE_TASK_MS = 100
 
 const sameScreen = (address: string, expected: URL): boolean => {
   const url = new URL(address)
@@ -85,7 +98,24 @@ async function measureVisit(
     },
     run,
     requests,
+    shifts: await readShifts(tab.page),
   }
+}
+
+const hasLongTask = (visits: readonly MeasuredVisit[]) =>
+  visits.some((item) =>
+    rows<{ duration: number }>(item.run.report, 'long-tasks').some(
+      (task) => task.duration >= PROFILE_TASK_MS,
+    ),
+  )
+
+/** The profiler costs time, so its visit is never one of the measured ones. */
+async function profiledVisit(tab: Tab, input: RoundInput): Promise<TraceEvent[]> {
+  await clearCache(tab)
+  const url = new URL(input.path, input.environment.origem).href
+  const run = await audit(tab, url, input.profile, input.timeoutMs, true)
+  await assertSound(tab)
+  return run.trace
 }
 
 /** One Chrome, one login: each visit is measured with an empty cache and then again warm. */
@@ -94,10 +124,15 @@ export async function measureRound(input: RoundInput): Promise<Round> {
   try {
     await assertSound(tab)
     const visits: MeasuredVisit[] = []
+    for (let number = 1; number <= (input.warmup ?? 0); number++)
+      for (const kind of ['primeira', 'retorno'] as const)
+        await measureVisit(tab, input, kind, number)
     for (let number = 1; number <= input.visits; number++)
       for (const kind of ['primeira', 'retorno'] as const)
         visits.push(await measureVisit(tab, input, kind, number))
-    return { visits, browser: tab.chrome.name, blocked: [...tab.guard.blocked] }
+    const profile =
+      input.profileCpu && hasLongTask(visits) ? await profiledVisit(tab, input) : undefined
+    return { visits, browser: tab.chrome.name, blocked: [...tab.guard.blocked], profile }
   } catch (error) {
     // What the guard saw explains a failed visit better than the timeout it caused.
     const [problem] = tab.guard.problems

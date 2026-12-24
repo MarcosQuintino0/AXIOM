@@ -1,11 +1,13 @@
 import { READY_MARK } from './metrics.js'
+import { shiftScript } from './shifts.js'
 
 /**
  * Script of the page that marks the moment the data is on screen: the selector exists and a frame
  * was painted after it. It watches attributes too, since screens often only flip one of them.
  */
 export function readyScript(selector: string): string {
-  return `(() => {
+  return `${shiftScript}
+(() => {
   if (window !== window.top) return
   const selector = ${JSON.stringify(selector)}
   let done = false

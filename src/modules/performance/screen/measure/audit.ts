@@ -1,6 +1,7 @@
 import type { PerfilDeTela } from '../../../../contracts/screen-measure.js'
 import { lighthouseProfile } from '../profile.js'
 import type { ImageArtifact } from './causes.js'
+import type { TraceEvent } from './hot.js'
 import type { Report } from './metrics.js'
 import type { LogEntry } from './netlog.js'
 import type { SourceMapArtifact } from './sources.js'
@@ -10,6 +11,8 @@ import type { Tab } from './tab.js'
 export interface Run {
   report: Report
   log: LogEntry[]
+  /** Trace events, kept only for the profiled visit. */
+  trace: TraceEvent[]
   maps: SourceMapArtifact[]
   images: ImageArtifact[]
 }
@@ -23,6 +26,7 @@ export async function audit(
   url: string,
   profile: PerfilDeTela,
   timeoutMs: number,
+  cpuProfile = false,
 ): Promise<Run> {
   const { default: lighthouse } = await import('lighthouse')
   const result = await lighthouse(
@@ -34,6 +38,7 @@ export async function audit(
       skipAudits: SKIPPED,
       maxWaitForLoad: timeoutMs,
       output: 'json',
+      ...(cpuProfile ? { additionalTraceCategories: 'disabled-by-default-v8.cpu_profiler' } : {}),
       logLevel: 'error',
       ...lighthouseProfile(profile),
     },
@@ -46,10 +51,12 @@ export async function audit(
     DevtoolsLog: LogEntry[]
     SourceMaps?: SourceMapArtifact[]
     ImageElements?: ImageArtifact[]
+    Trace?: { traceEvents: TraceEvent[] }
   }
   return {
     report: result.lhr as unknown as Report,
     log: artifacts.DevtoolsLog,
+    trace: cpuProfile ? (artifacts.Trace?.traceEvents ?? []) : [],
     maps: artifacts.SourceMaps ?? [],
     images: artifacts.ImageElements ?? [],
   }

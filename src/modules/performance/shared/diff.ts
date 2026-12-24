@@ -45,7 +45,19 @@ function sourceFiles(folder: string, excluded: readonly string[] = []): string[]
     .filter((path) => !skipped.some((prefix) => path.startsWith(prefix + '/')))
 }
 
-const versionFolder = (loaded: LoadedPerformanceMission, name: string) =>
+/** What a diff needs from a mission; the screen side has no k6 folder. */
+export interface DiffSource {
+  cwd: string
+  /** Folder of the mission artifacts, never part of a diff. */
+  dir: string
+  mission: {
+    versoes: LoadedPerformanceMission['mission']['versoes']
+    pasta_k6?: string | undefined
+    segredos_k6?: string[] | undefined
+  }
+}
+
+const versionFolder = (loaded: DiffSource, name: string) =>
   resolve(loaded.cwd, loaded.mission.versoes[name]!.pasta)
 
 const bytes = (path: string) => (existsSync(path) ? readFileSync(path) : undefined)
@@ -87,13 +99,10 @@ function gitDiff(root: string): string {
 }
 
 /** Masked diff between the folders of two versions. Throws when nothing differs. */
-export function versionDiff(
-  loaded: LoadedPerformanceMission,
-  original: string,
-  changed: string,
-): string {
+export function versionDiff(loaded: DiffSource, original: string, changed: string): string {
   const [before, after] = [versionFolder(loaded, original), versionFolder(loaded, changed)]
-  const excluded = [loaded.dir, resolve(loaded.cwd, loaded.mission.pasta_k6)]
+  const k6 = loaded.mission.pasta_k6
+  const excluded = [loaded.dir, ...(k6 ? [resolve(loaded.cwd, k6)] : [])]
   const files = new Set([...sourceFiles(before, excluded), ...sourceFiles(after, excluded)])
   const root = mkdtempSync(join(tmpdir(), 'qa-perf-diff-'))
   try {
@@ -114,12 +123,13 @@ export function versionDiff(
 
 /** Save the diff next to its comparison and describe it for the comparison file. */
 export function saveDiff(
-  loaded: LoadedPerformanceMission,
+  loaded: Pick<DiffSource, 'dir'>,
   id: string,
   text: string,
+  folder = 'comparacoes',
 ): NonNullable<Comparacao['mudanca']> {
-  const arquivo = `comparacoes/${id}.diff`
-  mkdirSync(join(loaded.dir, 'comparacoes'), { recursive: true })
+  const arquivo = `${folder}/${id}.diff`
+  mkdirSync(join(loaded.dir, folder), { recursive: true })
   writeFileSync(join(loaded.dir, arquivo), text)
   return { arquivo, sha256: digest(text) }
 }
