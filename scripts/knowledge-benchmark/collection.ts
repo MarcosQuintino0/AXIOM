@@ -74,6 +74,9 @@ function reviewed(root: string, scope: KnowledgeScope, exercise: Exercise) {
       line: 2,
       derivedFrom: ['rule'],
     })
+  if (exercise.variant === 'summary')
+    for (const [index, text] of exercise.lines.slice(4).entries())
+      items.push({ ...base, id: `line-${index + 5}`, kind: 'rule', text, line: index + 5 })
   const view = ingestKnowledge(root, scope, { items })
   ingestKnowledge(root, scope, {
     items: [decision(exercise, view, false), decision(exercise, view, true)],
