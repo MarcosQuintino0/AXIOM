@@ -1,7 +1,7 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-import type { LoadedPerformanceMission } from '../mission.js'
+import type { LoadedPerformanceMission } from '../shared/mission.js'
 import { markScreens } from './annotate.js'
 import { loadModel, type ReportModel } from './model.js'
 import { renderPanel } from './panel.js'

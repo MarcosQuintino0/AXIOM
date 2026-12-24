@@ -1,6 +1,6 @@
 import type { Page } from 'playwright'
 
-import { median } from '../statistics.js'
+import { median } from '../shared/statistics.js'
 import { type DebuggableBrowser, launchDebuggable, openNetworkPanel } from './devtools.js'
 import type { ScreenEnvironment } from './environment.js'
 import { type Guard, readOnly, redirectProblem } from './guard.js'

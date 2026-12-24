@@ -2,7 +2,7 @@ import type {
   AmbienteDeTela,
   PerformanceMission,
   PerformanceVersion,
-} from '../../contracts/performance.js'
+} from '../../../contracts/performance.js'
 
 type Data = Record<string, unknown>
 

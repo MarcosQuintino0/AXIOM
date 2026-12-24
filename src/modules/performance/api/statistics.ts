@@ -1,4 +1,5 @@
-import type { Medida, Par, Rodada } from '../../contracts/performance.js'
+import type { Medida, Par, Rodada } from '../../../contracts/performance.js'
+import { gainPercent, median, round2 } from '../shared/statistics.js'
 
 /** Below this number of responses the p99 rests on too few calls. */
 export const MIN_RESPONSES_P99 = 1000
@@ -11,21 +12,6 @@ const CACHE_MIN_QUERIES = 5
 export const cacheHides = (first: number, repeated: number): boolean =>
   first >= repeated * CACHE_FACTOR && first - repeated >= CACHE_MIN_QUERIES
 
-/** Middle value, or the mean of the two middle ones. */
-export function median(values: readonly number[]): number {
-  if (!values.length) throw new Error('Mediana de lista vazia')
-  const sorted = [...values].sort((a, b) => a - b)
-  const middle = Math.floor(sorted.length / 2)
-  const upper = sorted[middle] ?? Number.NaN
-  return sorted.length % 2 ? upper : ((sorted[middle - 1] ?? upper) + upper) / 2
-}
-
-/** Positive means the altered version took less time. */
-export function gainPercent(before: number, after: number): number {
-  if (before <= 0) throw new Error('Tempo original precisa ser maior que zero')
-  return ((before - after) / before) * 100
-}
-
 /** Time of a round in the chosen measure. */
 const valueOf = (round: Rodada, medida: Medida): number =>
   medida === 'p99' ? round.p99_ms : round.p95_ms
@@ -37,9 +23,6 @@ export function chooseMeasure(rounds: readonly Rodada[]): Medida {
 
 /** Above this difference between two arms of the same version no useful gain can be proven. */
 export const STABILITY_LIMIT_PERCENT = 25
-
-/** Two decimal places. */
-export const round2 = (value: number): number => Math.round(value * 100) / 100
 
 export interface PairSummary {
   original_ms: number

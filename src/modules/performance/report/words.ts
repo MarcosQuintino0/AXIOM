@@ -1,5 +1,5 @@
 import type { Comparacao, Impacto, Risco } from '../../../contracts/performance.js'
-import { MIN_GAIN_PERCENT, requiredGain } from '../verdict.js'
+import { MIN_GAIN_PERCENT, requiredGain } from '../api/verdict.js'
 import { count, ms, notMeasured, percent } from './format.js'
 import type { ReportFinding, ReportModel, Status } from './model.js'
 import { measurePair } from './numbers.js'

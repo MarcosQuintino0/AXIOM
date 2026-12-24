@@ -1,4 +1,4 @@
-import { expandVariables } from '../requests.js'
+import { expandVariables } from '../shared/variables.js'
 
 /** One action of the `entrar` list. */
 export type Step =

@@ -6,12 +6,9 @@ import {
   collectResponses,
   compareResponses,
   targetUrl,
-} from '../../src/modules/performance/equivalence.js'
-import {
-  expandVariables,
-  matchesApi,
-  parseProbeFile,
-} from '../../src/modules/performance/requests.js'
+} from '../../src/modules/performance/api/equivalence.js'
+import { matchesApi, parseProbeFile } from '../../src/modules/performance/api/requests.js'
+import { expandVariables } from '../../src/modules/performance/shared/variables.js'
 
 const response = (body: unknown, status = 200) => ({
   status,

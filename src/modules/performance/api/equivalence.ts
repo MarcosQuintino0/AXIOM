@@ -1,13 +1,8 @@
-import type { Equivalencia } from '../../contracts/performance.js'
-import { isRecord } from '../../contracts/record.js'
-import { type HttpResult, request } from '../../tools/performance/http.js'
-import {
-  callHeaders,
-  expandVariables,
-  matchesApi,
-  type ProbeFile,
-  type ProbeRequest,
-} from './requests.js'
+import type { Equivalencia } from '../../../contracts/performance.js'
+import { isRecord } from '../../../contracts/record.js'
+import { type HttpResult, request } from '../../../tools/performance/http.js'
+import { expandVariables } from '../shared/variables.js'
+import { callHeaders, matchesApi, type ProbeFile, type ProbeRequest } from './requests.js'
 
 const MAX_DIFFERENCES = 20
 
