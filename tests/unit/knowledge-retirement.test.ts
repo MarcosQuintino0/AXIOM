@@ -280,3 +280,16 @@ test('expiry never reveals a challenge or a dependency outside the grant', (t) =
     }
   }
 })
+
+test('refresh cannot silently clear a scheduled challenge by changing another target', (t) => {
+  for (const batch of [{ items: [changedNote] }, { removed: [note.source] }]) {
+    const scheduled = challenged(t, note, { ...no, validFrom: '2026-01-08' })
+    assertRule(scheduled.disputed, 'confirmed', ['yes', 'yes2'])
+    assertRule(readKnowledge(scheduled.root, on('2026-01-08')), 'disputed', ['yes', 'yes2'])
+    scheduled.apply(batch)
+    assertRule(readKnowledge(scheduled.root, on('2026-01-08')), 'observed', [])
+
+    const expired = challenged(t)
+    assertRule(expired.apply(batch, '2026-01-11'), 'confirmed', ['yes', 'yes2'])
+  }
+})

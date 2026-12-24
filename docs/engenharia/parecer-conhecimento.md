@@ -124,3 +124,9 @@ contestação ainda vigente. Na leitura, só entram nessa análise as fontes
 e dependências concedidas. A expiração da própria contestação segue sua
 vigência. Uma revogação elimina os dados afetados também do histórico.
 Uma nova revisão pode restaurar a confirmação após a perda da evidência.
+
+Ao perder uma dependência de uma contestação já agendada, a coleta
+suspende as confirmações afetadas desde a atualização. Isso pode antecipar
+a necessidade de revisão. Uma contestação já vencida na coleta não recebe
+esse tratamento. Na revogação de acesso, cada revisão histórica usa a
+própria data para decidir o que precisa retirar.

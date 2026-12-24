@@ -157,11 +157,11 @@ function mergeItems(
     ...unchanged.filter((item) => !replaced.has(item.source)),
     ...batch.items,
   ])
-  // Explicitly replacing the source of a refutation is a separate editorial decision.
+  // A scheduled challenge must also survive later reads. Only its own replacement or expiry clears it.
   const merged = retireOpposed(
     previous,
     ordered,
-    (item) => !replaced.has(item.source) && valid(item, scope.asOf),
+    (item) => !replaced.has(item.source) && (item.validTo ?? scope.asOf) >= scope.asOf,
   )
   const authorized = new Set(scope.sources)
   const eligible = retain(merged, (item) => authorized.has(item.source))
