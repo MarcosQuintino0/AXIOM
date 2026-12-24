@@ -14,6 +14,11 @@ const DELAYS = [260, 90, 170]
 const LOGIN = `<form method="post" action="/api/auth/login"><input id="u" name="u">
 <input id="s" name="s" type="password"><button type="submit">Entrar</button></form>`
 
+const STATEMENT = `<table></table><script>
+fetch('/api/v1/customers/7f3c-42/statement').then((r) => r.json()).then((list) => {
+  document.querySelector('table').innerHTML = list.map((n) => '<tr><td>Pedido ' + n).join('')
+})</script>`
+
 const ORDERS = `<h1>Pedidos</h1><p class="email">ana@example.test</p><table></table><script>
 fetch('/api/track', { method: 'POST', body: 'x' }).catch(() => {})
 navigator.sendBeacon('/api/beacon', 'x')
@@ -27,7 +32,7 @@ async function site(t: TestContext) {
   const answer = (request: IncomingMessage, response: ServerResponse) => {
     const path = request.url!.split('?')[0]
     seen.push(`${request.method} ${path}`)
-    if (path === '/api/v1/orders')
+    if (path === '/api/v1/orders' || path === '/api/v1/customers/7f3c-42/statement')
       return void setTimeout(() => response.end('[1,2,3]'), DELAYS[visit++ % DELAYS.length])
     if (path === '/api/auth/login')
       return void response
@@ -35,6 +40,7 @@ async function site(t: TestContext) {
         .end()
     response.setHeader('content-type', 'text/html; charset=utf-8')
     if (path === '/login') return void response.end(LOGIN)
+    if (path === '/extrato') return void response.end(STATEMENT)
     if (path === '/preenchido') return void response.end(LOGIN.replace('name="s"', 'value="x"'))
     if (path === '/pedidos' && request.headers.cookie === 's=1') return void response.end(ORDERS)
     response.writeHead(path === '/inicio' ? 200 : 404).end('<p>fim</p>')
@@ -119,4 +125,14 @@ test('a machine without Chrome or Edge gets a clear refusal', async () => {
 test('on CI a missing browser fails the test instead of skipping it', async (t) => {
   const channels = ['chrome-canary-ausente']
   await assert.rejects(requireBrowser(t, channels, { CI: 'true' }), /nada é baixado/)
+})
+
+test('an API with a parameter in its path is found in the DevTools list', async (t) => {
+  if (!(await requireBrowser(t))) return
+  const { origin } = await site(t)
+  const screen = { api: 'GET /api/v1/customers/{id}/statement', caminho: '/extrato', esconder: [] }
+  const result = await captureScreen(input(origin, screen))
+  assert.equal(result.visitas.length, 3)
+  assert.match(result.visitas[0]!.endereco, /customers\/7f3c-42\/statement$/)
+  assert.ok(result.marca, 'the time of the call is marked')
 })

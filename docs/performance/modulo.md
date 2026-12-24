@@ -6,14 +6,14 @@ Leia também os [limites](escopo.md), o [padrão do código k6](padrao-k6.md), o
 
 ## Pedidos comuns
 
-| Pedido | Comportamento |
-| --- | --- |
-| "Analise a performance deste sistema" | Fluxo completo com as APIs mais representativas |
-| "Teste a API de pedidos" | Fluxo completo em uma API |
-| "Leia estes relatórios e o código" | Somente leitura. As melhorias saem como hipóteses |
+| Pedido                                         | Comportamento                                                           |
+| ---------------------------------------------- | ----------------------------------------------------------------------- |
+| "Analise a performance deste sistema"          | Fluxo completo com as APIs mais representativas                         |
+| "Teste a API de pedidos"                       | Fluxo completo em uma API                                               |
+| "Leia estes relatórios e o código"             | Somente leitura. As melhorias saem como hipóteses                       |
 | "Quantos usuários este endpoint aguenta aqui?" | Repete `medir` com cargas crescentes dentro do limite, sem mudar código |
-| "Ficou mais lento que a versão anterior?" | Compara duas versões |
-| "Vale a pena criar este índice?" | Vai direto ao antes e depois e mede também a escrita |
+| "Ficou mais lento que a versão anterior?"      | Compara duas versões                                                    |
+| "Vale a pena criar este índice?"               | Vai direto ao antes e depois e mede também a escrita                    |
 
 ## Comandos
 
@@ -26,14 +26,14 @@ qa performance comparar --missao missao.json --teste testes/listar.teste.ts --ap
 qa performance relatorio --missao missao.json --achados achados.json
 ```
 
-| Etapa | O que faz |
-| --- | --- |
-| `conferir` | Verifica autorização, período, endereço local, banco local, pasta do k6 e cópias sem remoto Git. |
-| `mapear` | Lista os endpoints e os sinais de suspeita no código. |
-| `medir` | Executa uma rodada de um teste contra uma versão. |
-| `diagnosticar` | Conta as consultas por requisição e guarda o plano dos `SELECT` principais. |
-| `comparar` | Testa a estabilidade, alterna pares de rodadas, compara as respostas e dá o veredito. |
-| `relatorio` | Valida os achados e gera o resultado, o resumo, o painel e os chamados. |
+| Etapa          | O que faz                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------ |
+| `conferir`     | Verifica autorização, período, endereço local, banco local, pasta do k6 e cópias sem remoto Git. |
+| `mapear`       | Lista os endpoints e os sinais de suspeita no código.                                            |
+| `medir`        | Executa uma rodada de um teste contra uma versão.                                                |
+| `diagnosticar` | Conta as consultas por requisição, com a primeira chamada à parte, e guarda o plano dos `SELECT`.  |
+| `comparar`     | Testa a estabilidade, alterna pares de rodadas, compara as respostas e dá o veredito.            |
+| `relatorio`    | Valida os achados e gera o resultado, o resumo, o painel e os chamados.                          |
 
 ## O painel
 
@@ -47,16 +47,16 @@ A missão descreve o sistema, as fontes, a pasta do k6, as versões e os limites
 
 Tudo fica em `.qa/performance/<produto>/`, fora do Git. Na pasta k6 que você indicar ficam somente código e documentação.
 
-| Arquivo | Conteúdo |
-| --- | --- |
-| `mapa.json`, `mapa.md` | Endpoints e sinais de suspeita |
-| `rodadas/<id>/resumo.json`, `k6.log` | Métricas e log de uma rodada |
-| `diagnosticos/<id>.json` | Consultas e planos |
-| `comparacoes/<id>.json` | Pares, estabilidade, equivalência e veredito |
-| `comparacoes/<id>.diff` | Diferença entre as duas versões medidas, gerada pela CLI |
-| `achados.json` | Texto e referências escritos pelo agente |
-| `resultado.json`, `resumo.md`, `painel.html` | A mesma fonte de dados para IA e pessoas |
-| `chamados/<id>.html`, `.pdf` | Um chamado por melhoria comprovada |
+| Arquivo                                      | Conteúdo                                                  |
+| -------------------------------------------- | --------------------------------------------------------- |
+| `mapa.json`, `mapa.md`                       | Endpoints e sinais de suspeita                            |
+| `rodadas/<id>/resumo.json`, `k6.log`         | Métricas e log de uma rodada                              |
+| `diagnosticos/<id>.json`                     | Consultas e planos                                        |
+| `comparacoes/<id>.json`                      | Pares, estabilidade, equivalência e veredito              |
+| `comparacoes/<id>.diff`                      | Diferença entre as duas versões medidas, gerada pela CLI  |
+| `achados.json`                               | Texto e referências escritos pelo agente                  |
+| `resultado.json`, `resumo.md`, `painel.html` | A mesma fonte de dados para IA e pessoas                  |
+| `chamados/<id>.md`, `chamados/imagens/`      | Um chamado curto por melhoria comprovada e os prints dele |
 
 ## Como o antes e depois é provado
 
@@ -83,12 +83,12 @@ O relatório mostra três: o **tempo típico** (mediana, ou p50), o **p95** e o 
 
 ## Situações de uma comparação
 
-| Situação | Condição | Destino |
-| --- | --- | --- |
-| Comprovado | Ganho de pelo menos 10% e acima do ruído, a favor em todos os pares, respostas iguais e relevância prática | Chamado |
-| Promissor | Ganho repetido, mas menor ou pouco perceptível | Observação no relatório |
-| Inconclusivo | Resultado oscilou ou medição instável | Dizer o que falta |
-| Descartado | Não melhorou, piorou outra API ou mudou o comportamento | Registrar para não testar de novo |
+| Situação     | Condição                                                                                                   | Destino                           |
+| ------------ | ---------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| Comprovado   | Ganho de pelo menos 10% e acima do ruído, a favor em todos os pares, respostas iguais e relevância prática | Chamado                           |
+| Promissor    | Ganho repetido, mas menor ou pouco perceptível                                                             | Observação no relatório           |
+| Inconclusivo | Resultado oscilou ou medição instável                                                                      | Dizer o que falta                 |
+| Descartado   | Não melhorou, piorou outra API ou mudou o comportamento                                                    | Registrar para não testar de novo |
 
 Relevância prática é pelo menos uma destas: economia de 50 ms ou mais, passar a cumprir uma meta que falhava, impedir que as consultas cresçam junto com os dados, ou cortar pela metade o tempo gasto no banco (com no mínimo 5 ms a menos por chamada). Esta última existe para índices: eles fazem o banco ler menos linhas sem mudar o número de consultas. Um banco local responde quase sem atraso de rede, então a contagem de consultas aparece ao lado do tempo.
 

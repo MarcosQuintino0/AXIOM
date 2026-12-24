@@ -4,6 +4,8 @@
 
 - O painel [AXIOM](docs/axiom.md) ganhou logo, tipografia, componentes e telas novas, em tema escuro e claro. O [design system](docs/design-system.md) define quando usar cada cor, tamanho e peça, e um teste compara o documento com os valores do código. Os dados de exemplo passam a ter seis automações, com uma sem leitura. Endereços, operações, perfil e histórico não mudam. Impacto MINOR compatível ([ADR 0069](docs/arquitetura/decisoes/0069-design-system.md)).
 
+- O [chamado de performance](docs/performance/padrao-chamado.md) passa a ser um `.md` curto: resumo, resultado, solução e riscos. O PDF e o HTML saem. Cada risco traz uma conclusão com prova ou uma pergunta para o dev, e o relatório recusa "não foi medido" e tarefas do QA nesse lugar. Em `achados.json`, `reproduzir` e `criterios_de_aceite` deixam de existir, e `riscos` ganha `conclusao` e `pergunta`. O módulo ainda não teve versão publicada.
+
 - [AXIOM](docs/axiom.md) reúne chamados do Zoho Sprints, pipelines de vários projetos GitLab.com, verificações HTTP em laboratório local e histórico por produto. Agentes de CLI são opcionais. Impacto MINOR ([ADR 0068](docs/arquitetura/decisoes/0068-axiom.md)).
 
 - O [módulo de performance](docs/performance/modulo.md) adiciona o comando `qa performance` e a skill `qa-performance`: testes k6 em português, diagnóstico, antes e depois em cópia descartável, painel com visão geral, análise e prints com o tempo circulado, e chamado para o dev. O original continua somente leitura e a carga fica em ambiente local autorizado. A skill fica fora dos pacotes portáteis. Impacto MINOR pela interface opcional ([ADR 0067](docs/arquitetura/decisoes/0067-copia-descartavel.md)).

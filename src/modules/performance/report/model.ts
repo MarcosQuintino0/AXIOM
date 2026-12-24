@@ -11,7 +11,7 @@ import { insideFile } from './files.js'
 import { parseFindings } from './findings.js'
 import { checkIntegrity, loadChange } from './integrity.js'
 import { type KeptApi, loadKept } from './kept.js'
-import { type OtherComparison, uncitedComparisons } from './others.js'
+import { markReplaced, type OtherComparison, uncitedComparisons } from './others.js'
 import { readComparison, readJson } from './read.js'
 import { loadScreens, type Screens, screenSlots } from './screens.js'
 import { Problems, ReportError } from './shape.js'
@@ -251,7 +251,8 @@ export async function loadModel(
   const kept = await loadKept(integrityContext(loaded, problems), findings.sem_recomendacao)
   const logs = await loadLogs(loaded.dir, measured.values(), problems)
   const screens = await loadAllScreens(loaded.dir, findings, comparisons, problems)
-  const others = await loadOthers(loaded, new Set(comparisons.keys()))
+  const uncited = await loadOthers(loaded, new Set(comparisons.keys()))
+  const others = markReplaced(uncited, findings.substituidas, findings.conjunto, problems)
   checkClaims(findings, { cited: comparisons, others }, screens, problems)
   if (problems.list.length) throw new ReportError(problems.list)
   const files = { comparisons, whole, logs, diffs, screens, others, kept }

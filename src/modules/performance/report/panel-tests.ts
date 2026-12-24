@@ -57,7 +57,11 @@ function otherRow(other: OtherComparison, whole: string | undefined): string[] {
     other.id === whole
       ? `<span>As mudanças juntas</span>${fold('Sobre esta comparação', detail([other.id, why].map(esc)))}`
       : `<span>Teste ${esc(other.id)}</span>${detail([texts?.api ?? '', why, advice(other)].map(esc))}`
-  if (other.comparacao) return row(name, other.comparacao)
+  if (other.comparacao) {
+    const cells = row(name, other.comparacao)
+    if (other.substituida === undefined) return cells
+    return [...cells.slice(0, -1), mark('atencao', 'alert', 'Substituída, não aplicar')]
+  }
   return [name, '', '', '', '', '', mark('atencao', 'alert', 'Não conferida')]
 }
 

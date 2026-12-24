@@ -255,19 +255,22 @@ function finding(changes: Partial<Achado> & Pick<Achado, 'id' | 'titulo' | 'api'
         descricao: 'A lista não tem ordenação definida.',
         situacao: 'possivel-impacto',
         evidencias: [code.id],
+        pergunta: 'Algum sistema depende da ordem atual dos itens?',
       },
       {
         alvo: 'Outras listagens',
         descricao: 'Só há uma listagem de pedidos no código.',
         situacao: 'nenhum-impacto-encontrado',
         evidencias: ['usos'],
+        conclusao: 'não são afetadas',
       },
       {
-        alvo: 'Tela que mostra a lista',
+        alvo: 'Parceiro que lê a lista',
         descricao: 'Pode depender da ordem dos itens.',
         situacao: 'nao-verificado',
-        evidencias: [],
-        motivo: 'O código da tela não estava disponível.',
+        evidencias: ['usos'],
+        motivo: 'O código do parceiro fica em outro sistema.',
+        pergunta: 'O parceiro depende da ordem dos itens?',
       },
     ],
     evidencias: [
@@ -288,12 +291,6 @@ function finding(changes: Partial<Achado> & Pick<Achado, 'id' | 'titulo' | 'api'
     ],
     condicoes: 'Backend e banco locais, carga constante e 100 pedidos por página.',
     nao_verificado: ['Banco em outro servidor', 'Volume real de produção'],
-    reproduzir: ['Restaurar a massa fictícia', 'Rodar k6 run testes/listar-pedidos.teste.ts'],
-    criterios_de_aceite: [
-      'O número de consultas não cresce com o tamanho da página.',
-      'O p99 melhora pelo menos 20% no mesmo cenário.',
-      'Os testes existentes continuam passando.',
-    ],
     desfazer: 'Remover a anotação. Não há mudança no banco.',
     ...changes,
   }
@@ -466,7 +463,7 @@ export function withScreens(findings: AchadosFile): AchadosFile {
     hoje: 'O sistema busca a lista e depois volta ao banco uma vez para cada pedido.',
     muda: 'O sistema passa a buscar os itens de vários pedidos de uma vez.',
     motivo: 'São poucas idas ao banco, em vez de uma para cada pedido.',
-    passos: ['Marcar a lista de itens para busca em lote', 'Rodar os testes do projeto'],
+    passos: ['Publicar fora do horário de fechamento'],
   })
   return findings
 }

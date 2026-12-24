@@ -58,7 +58,7 @@ test('switches the views by CSS alone and only offers prints when there are some
   assert.match(plain, /@media print\{[^]*\.vista\{display:block/)
   assert.match(
     view(plain, 'achado-PERF-001'),
-    /href="chamados\/PERF-001\.pdf"[^]*PERF-001\.html[^]*\.md"/,
+    /href="chamados\/PERF-001\.md">Abrir chamado \(\.md\)/,
   )
   assert.doesNotMatch(view(plain, 'achado-PERF-002'), /href="chamados/)
 
@@ -146,12 +146,15 @@ test('groups equal points to check and lists what asks for attention first', asy
   })
   const analysis = view(renderPanel(model), 'vista-analise')
   const check = analysis.slice(analysis.indexOf('O que o dev precisa conferir'))
-  assert.equal(check.match(/Tela que mostra a lista/g)?.length, 1)
+  assert.equal(check.match(/Parceiro que lê a lista/g)?.length, 1)
   assert.match(check, /Lista de pedidos, Busca de produtos e POST \/orders\/\{id\}\/submit/)
   assert.doesNotMatch(check, /Outras listagens/)
   assert.match(check, /Nos outros riscos analisados, nada foi encontrado/)
   const detail = view(renderPanel(model), 'achado-PERF-001')
-  assert.match(detail, /2 pontos pedem atenção[^]*Pode afetar[^]*Não testado[^]*Nada encontrado/)
+  assert.match(
+    detail,
+    /2 pontos pedem atenção[^]*Pode afetar[^]*Falta uma resposta[^]*Nada encontrado/,
+  )
   assert.match(detail, /Prova: src\/PedidoService\.java:6/)
   assert.match(detail, /<details><summary>Tempo de cada rodada/)
 })

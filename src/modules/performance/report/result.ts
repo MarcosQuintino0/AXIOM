@@ -1,6 +1,6 @@
 import type { Comparacao } from '../../../contracts/performance.js'
 import type { ReportFinding, ReportModel } from './model.js'
-import { across, measurePair, queryCounts } from './numbers.js'
+import { across, firstCallCounts, measurePair, queryCounts } from './numbers.js'
 import { otherRows } from './others.js'
 import { screenSlots } from './screens.js'
 import { conclusion } from './words.js'
@@ -29,6 +29,7 @@ function measurements(comparison: Comparacao) {
     errosDepoisPercentual: errors.after,
     queriesAntes: queries?.before ?? null,
     queriesDepois: queries?.after ?? null,
+    queriesNaPrimeiraChamada: firstCallCounts(comparison),
     respostasIguais: same ? same.iguais === same.comparadas : null,
     respostasComparadas: same?.comparadas ?? null,
     motivosDoVeredito: comparison.veredito.motivos,
@@ -60,8 +61,7 @@ function entry(finding: ReportFinding) {
     evidencias: achado.evidencias,
     naoVerificado: achado.nao_verificado,
     telas: screens(finding),
-    chamado: finding.chamado ? `chamados/${achado.id}.pdf` : null,
-    chamadoMarkdown: finding.chamado ? `chamados/${achado.id}.md` : null,
+    chamado: finding.chamado ? `chamados/${achado.id}.md` : null,
   }
 }
 

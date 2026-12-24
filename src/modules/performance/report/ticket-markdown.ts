@@ -31,7 +31,6 @@ function inlineCode(content: string): string {
 
 function span(part: Span): string {
   if (typeof part === 'string') return escapeText(part)
-  if (part.tipo === 'link') return `[${escapeText(part.texto)}](#${part.destino})`
   return part.tipo === 'codigo' ? inlineCode(part.texto) : `**${escapeText(part.texto)}**`
 }
 
@@ -68,15 +67,10 @@ type Painters = { [Kind in Block['tipo']]: (block: Extract<Block, { tipo: Kind }
 const painters: Painters = {
   titulo: (block) => `${'#'.repeat(block.nivel)} ${escapeText(block.texto)}`,
   paragrafo: (block) => atLineStart(rich(block.conteudo)),
-  lista: (block) =>
-    block.itens
-      .map((item, index) => `${block.ordenada ? `${index + 1}.` : '-'} ${rich(item)}`)
-      .join('\n'),
-  caixas: (block) => block.itens.map((item) => `- [ ] ${escapeText(item)}`).join('\n'),
+  lista: (block) => block.itens.map((item) => `- ${rich(item)}`).join('\n'),
   tabela: table,
   imagens: (block) => block.itens.map(picture).join('\n\n'),
-  codigo: (block) => fenced(block.texto, ''),
-  diff: (block) => fenced(block.linhas.map((line) => line.texto).join('\n'), 'diff'),
+  diff: (block) => fenced(block.texto, 'diff'),
 }
 
 function paint(block: Block): string {

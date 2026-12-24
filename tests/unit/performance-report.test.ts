@@ -6,17 +6,13 @@ import { test, type TestContext } from 'node:test'
 
 import type { Achado, AchadosFile, Comparacao } from '../../src/contracts/performance.js'
 import { environmentFacts, queryGrowth } from '../../src/modules/performance/report/environment.js'
-import {
-  loadModel,
-  type ReportFinding,
-  type ReportModel,
-} from '../../src/modules/performance/report/model.js'
+import { loadModel, type ReportFinding } from '../../src/modules/performance/report/model.js'
 import { renderPanel } from '../../src/modules/performance/report/panel.js'
 import { buildResult } from '../../src/modules/performance/report/result.js'
 import { ReportError } from '../../src/modules/performance/report/shape.js'
 import { renderSummary } from '../../src/modules/performance/report/summary.js'
 import { buildTicket } from '../../src/modules/performance/report/ticket.js'
-import { renderHtml } from '../../src/modules/performance/report/ticket-html.js'
+import { renderMarkdown } from '../../src/modules/performance/report/ticket-markdown.js'
 import {
   fictitiousFindings,
   fictitiousMission,
@@ -24,8 +20,8 @@ import {
   stressComparisons,
 } from '../support/performance-report.js'
 
-function renderTicket(model: ReportModel, finding: ReportFinding, comparison: Comparacao) {
-  return renderHtml(finding.achado.id, buildTicket(model, finding, comparison))
+function renderTicket(finding: ReportFinding, comparison: Comparacao) {
+  return renderMarkdown(buildTicket(finding, comparison))
 }
 
 function mission(t: TestContext) {
@@ -61,7 +57,7 @@ test('classifies proven, promising, hypothesis and no recommendation from the sa
   assert.deepEqual(
     result.achados.map((item) => [item.situacao, item.chamado]),
     [
-      ['comprovado', 'chamados/PERF-001.pdf'],
+      ['comprovado', 'chamados/PERF-001.md'],
       ['promissor', null],
       ['hipotese', null],
     ],
@@ -78,25 +74,22 @@ test('classifies proven, promising, hypothesis and no recommendation from the sa
   assert.doesNotMatch(panel, /<script|(?:src|href)="https?:/)
 })
 
-test('writes the ticket sections in the agreed order with the developer assessment pending', async (t) => {
+test('writes the ticket sections in the agreed order with the open questions first', async (t) => {
   const { loaded, findings } = mission(t)
   const model = await loadModel(loaded, findings)
   const finding = model.achados[0]
   assert.ok(finding?.comparacao)
-  const html = renderTicket(model, finding, finding.comparacao)
-  const headings = [...html.matchAll(/<h2 id="[^"]+">([^<]+)<\/h2>/g)].map((match) => match[1])
-  assert.deepEqual(headings, [
-    'Resumo',
-    'Resultado',
-    'Sugestão de solução',
-    'Riscos levantados (pendente da avaliação do dev)',
-    'Como conferir',
-    'Provas',
-    'Sobre o teste',
-  ])
-  assert.match(html, /respondeu em até 500 ms em 99 de cada 100 chamadas \(p99\)/)
-  assert.match(html, /Nenhuma tela foi registrada/)
-  assert.equal(html.match(/>Pendente</g)?.length, 3)
+  const markdown = renderTicket(finding, finding.comparacao)
+  const headings = [...markdown.matchAll(/^## (.+)$/gm)].map((match) => match[1])
+  assert.deepEqual(headings, ['Resumo', 'Resultado', 'Sugestão de solução', 'Riscos'])
+  assert.match(markdown, /responde em até 500 ms em 99 de cada 100 chamadas \(p99\)/)
+  assert.doesNotMatch(markdown, /tela foi registrada/)
+  const [open = '', analysed = ''] = markdown.split('### O que já analisamos')
+  assert.equal(open.split('### Dev precisa avaliar')[1]?.match(/^- .*\?\*\*$/gm)?.length, 2)
+  assert.match(
+    analysed,
+    /\*\*Outras listagens: não são afetadas\.\*\*.*\(busca por `pedidos\.findAll`: 1 no código\)/,
+  )
 })
 
 test('escapes external text and masks secrets in every output', async (t) => {
@@ -160,6 +153,65 @@ test('rejects missing risks, unproven risks and unknown references all at once',
   assert.match(problems, /lista de riscos vazia/)
 })
 
+test('an open risk asks the dev and an answered one concludes, both with evidence', async (t) => {
+  const problems = await refused(t, (first) => {
+    const [open, answered, unverified] = first.riscos
+    if (open) open.pergunta = 'Conferir a ordem.'
+    if (answered) {
+      delete answered.conclusao
+      answered.pergunta = 'Está certo?'
+    }
+    if (unverified) unverified.evidencias = []
+  })
+  assert.match(problems, /riscos\[0\]: risco em aberto precisa de "pergunta"/)
+  assert.match(problems, /riscos\[1\]: risco respondido precisa de "conclusao"/)
+  assert.match(problems, /riscos\[1\]: risco respondido não leva "pergunta"/)
+  assert.match(problems, /riscos\[2\]: todo risco precisa de evidência; sem resposta, cite/)
+})
+
+test('refuses "not measured" and staging follow-up as risks for the developer', async (t) => {
+  for (const text of [
+    'O pico não foi medido.',
+    'Não medimos a memória.',
+    'A memória não está medida.',
+    'Não foi possível medir a memória.',
+    'A memória ainda não foi testada.',
+    'Sem medição de memória.',
+    'Pico de memória não medido',
+  ])
+    assert.match(
+      await refused(t, (first) => void (first.riscos[0]!.descricao = text)),
+      /conclua pelo código ou pergunte ao dev/,
+      text,
+    )
+  for (const text of [
+    'Pode acompanhar em homologação?',
+    'Validar em staging?',
+    'Conferir no ambiente de homologação?',
+    'Acompanhar no RLS depois de publicar?',
+    'O QA precisa abrir a tela?',
+  ])
+    assert.match(
+      await refused(t, (first) => void (first.riscos[0]!.pergunta = text)),
+      /é do QA: leve para "nao_verificado"/,
+      text,
+    )
+  const elsewhere = await refused(t, (first) => {
+    first.solucao.passos = ['Acompanhar em homologação']
+    const [cited] = first.riscos[0]!.evidencias
+    first.evidencias.find((item) => item.id === cited)!.mostra = 'Memória: não medimos'
+  })
+  assert.match(elsewhere, /é do QA/)
+  assert.match(elsewhere, /conclua pelo código/)
+  const { loaded, findings } = mission(t)
+  const file = fictitiousFindings()
+  file.achados[0]!.nao_verificado = ['O pico de memória não foi medido; acompanhar em homologação']
+  file.achados[0]!.riscos[0]!.descricao =
+    'O relatório de homologação de contratos usa outra consulta, e o peso não medido na balança vem nulo. Contratos sem medição usam outra consulta, e o saldo é gravado sem testar o nulo, como antes.'
+  writeFileSync(findings, JSON.stringify(file))
+  await loadModel(loaded, findings)
+})
+
 test('rejects measurements typed by the agent and keeps the ones that were measured', async (t) => {
   const problems = await refused(t, (first, file) => {
     first.explicacao = 'Caiu de 500 ms para 80 ms, ganho de 84%.'
@@ -215,9 +267,9 @@ test('abbreviates long statements, keeping the full text one click away on scree
   const panel = renderPanel(model)
   assert.match(panel, /\.\.\. \(34 colunas\) \.\.\. from purchase_order/)
   assert.ok(panel.includes(`<summary>SQL completo</summary><code class="sql">${orderQuery}`))
-  const ticket = renderTicket(model, finding, finding.comparacao)
+  const ticket = renderTicket(finding, finding.comparacao)
   assert.ok(!ticket.includes(orderQuery))
-  assert.match(ticket, />Busca dados<\/td>[^]*>purchase_order</)
+  assert.match(ticket, /\| Consultas ao banco por chamada \| 111 \| 2 \|/)
 })
 
 test('excerpts the k6 summary block and leaves progress lines out', async (t) => {
