@@ -38,8 +38,9 @@ function stopTree({ pid, stdout, stderr }: ChildProcess) {
   }
   try {
     process.kill(-pid, 'SIGKILL')
-  } catch {
-    // The whole group had already ended.
+  } catch (error) {
+    // ESRCH: the whole group had already ended.
+    if (!(error instanceof Error && 'code' in error && error.code === 'ESRCH')) throw error
   }
 }
 

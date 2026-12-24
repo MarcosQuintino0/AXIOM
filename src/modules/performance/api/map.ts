@@ -1,11 +1,11 @@
 import { readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 
+import { inMainSources, listFiles } from '../shared/tree.js'
 import { type JavaFile, readJava } from './java.js'
 import { type ApiOperation, openApiOperations } from './openapi.js'
 import { type Route, springRoutes } from './routes.js'
 import { type Signal, signalMethod, signalsOf } from './signals.js'
-import { inMainSources, listFiles } from './tree.js'
 
 interface Endpoint {
   metodo: string

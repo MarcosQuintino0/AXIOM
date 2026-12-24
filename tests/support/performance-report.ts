@@ -9,9 +9,9 @@ import type {
   Rodada,
 } from '../../src/contracts/performance.js'
 import { digest } from '../../src/core/shared/hash.js'
-import type { LoadedPerformanceMission } from '../../src/modules/performance/mission.js'
-import { summarizePairs } from '../../src/modules/performance/statistics.js'
-import { verdictOf } from '../../src/modules/performance/verdict.js'
+import { summarizePairs } from '../../src/modules/performance/api/statistics.js'
+import { verdictOf } from '../../src/modules/performance/api/verdict.js'
+import type { LoadedPerformanceMission } from '../../src/modules/performance/shared/mission.js'
 
 /*
  * FICTITIOUS DATA. Products, sources, numbers and logs below were invented to exercise the

@@ -1,5 +1,5 @@
 import type { AchadosFile, Comparacao, Rodada } from '../../../contracts/performance.js'
-import { BASELINE_VERSION } from '../mission.js'
+import { BASELINE_VERSION } from '../shared/mission.js'
 import { insideFile } from './files.js'
 import { checkIntegrity, checkRound, type IntegrityContext, readRecord } from './integrity.js'
 import { measurePair } from './numbers.js'

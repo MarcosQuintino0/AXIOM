@@ -1,5 +1,5 @@
 import type { Comparacao } from '../../../contracts/performance.js'
-import { MIN_RESPONSES_P99 } from '../statistics.js'
+import { MIN_RESPONSES_P99 } from '../api/statistics.js'
 import { change, ms, num, percent, upTo } from './format.js'
 import type { ReportFinding } from './model.js'
 import {

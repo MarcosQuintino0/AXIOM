@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { compareVersions } from '../../src/modules/performance/compare.js'
-import type { LoadedPerformanceMission } from '../../src/modules/performance/mission.js'
-import { checkId } from '../../src/modules/performance/rounds.js'
+import { compareVersions } from '../../src/modules/performance/api/compare.js'
+import type { LoadedPerformanceMission } from '../../src/modules/performance/shared/mission.js'
+import { checkId } from '../../src/modules/performance/shared/versions.js'
 import { startServer } from '../../src/tools/performance/server.js'
 
 function folder(t: test.TestContext) {

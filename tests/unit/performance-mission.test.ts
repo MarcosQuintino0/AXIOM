@@ -6,11 +6,11 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 import { main } from '../../src/cli.js'
+import { jdbcAddresses, jdbcProblem } from '../../src/modules/performance/api/safety.js'
 import {
   loadPerformanceMission,
   parsePerformanceMission,
-} from '../../src/modules/performance/mission.js'
-import { jdbcAddresses, jdbcProblem } from '../../src/modules/performance/safety.js'
+} from '../../src/modules/performance/shared/mission.js'
 
 function workspace(t: test.TestContext, change: Record<string, unknown> = {}) {
   const root = mkdtempSync(join(tmpdir(), 'qa-perf-'))

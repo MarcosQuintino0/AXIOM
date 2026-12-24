@@ -7,8 +7,7 @@ import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 
 import type { PerformanceMission } from '../../src/contracts/performance.js'
-import type { LoadedPerformanceMission } from '../../src/modules/performance/mission.js'
-import { parsePerformanceMission } from '../../src/modules/performance/mission-schema.js'
+import { runScreen as runPublicScreen } from '../../src/modules/performance/index.js'
 import { medianVisit } from '../../src/modules/performance/screen/capture.js'
 import {
   looksLikeProduction,
@@ -19,6 +18,8 @@ import { networkFilter } from '../../src/modules/performance/screen/match.js'
 import { assertCleanAddress } from '../../src/modules/performance/screen/privacy.js'
 import { expandScript, parseScreenScript } from '../../src/modules/performance/screen/script.js'
 import { sameTime } from '../../src/modules/performance/screen/time.js'
+import type { LoadedPerformanceMission } from '../../src/modules/performance/shared/mission.js'
+import { parsePerformanceMission } from '../../src/modules/performance/shared/mission-schema.js'
 
 const SCRIPT = {
   nome: 'Pedidos > Lista',
@@ -223,6 +224,15 @@ const localRequest = (id: string) => ({
   ambiente: 'local',
   versao: 'original',
   id,
+})
+
+test('the public entry refuses an unsafe mission before starting any version', async (t) => {
+  const { loaded } = fixture(t)
+  await assert.rejects(runPublicScreen(loaded, localRequest('unsafe')), (error: Error) => {
+    assert.match(error.message, /a missão não declara o banco/)
+    return true
+  })
+  assert.equal(existsSync(join(loaded.dir, 'telas/unsafe.servidor.log')), false)
 })
 
 test('a busy API address stops the capture before any restore or start', async (t) => {

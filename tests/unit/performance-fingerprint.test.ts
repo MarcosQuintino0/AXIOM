@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { fingerprint } from '../../src/modules/performance/fingerprint.js'
-import type { LoadedPerformanceMission } from '../../src/modules/performance/mission.js'
+import { fingerprint, roundFingerprint } from '../../src/modules/performance/api/fingerprint.js'
+import type { LoadedPerformanceMission } from '../../src/modules/performance/shared/mission.js'
 
 test('scripts, load and binaries change the fingerprint', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'qa-perf-'))
@@ -38,6 +38,12 @@ test('scripts, load and binaries change the fingerprint', (t) => {
   write('b/app.jar', 'tres')
   const binary = print()
   assert.notEqual(binary, load)
+  const round = () => roundFingerprint(loaded, 'original', 'x.teste.ts')
+  const kept = round()
+  write('b/app.jar', 'quatro')
+  assert.equal(round(), kept, 'another version does not change this round')
+  write('a/app.jar', 'cinco')
+  assert.notEqual(round(), kept)
   mission.ambiente_k6.REQUISICOES_POR_SEGUNDO = '10'
   assert.notEqual(print(), binary)
   assert.throws(

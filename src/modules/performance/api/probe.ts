@@ -1,8 +1,10 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import type { Comparacao, Equivalencia } from '../../contracts/performance.js'
-import { save } from '../../core/persistence/json.js'
+import type { Comparacao, Equivalencia } from '../../../contracts/performance.js'
+import { save } from '../../../core/persistence/json.js'
+import { healthUrl, type LoadedPerformanceMission } from '../shared/mission.js'
+import { withServer } from '../shared/versions.js'
 import type { CompareOptions } from './compare.js'
 import { countCall, diagnoseRunning, type RequestDiagnosis } from './diagnose.js'
 import {
@@ -14,9 +16,7 @@ import {
   rejectBrokenResponses,
   succeeded,
 } from './equivalence.js'
-import { healthUrl, type LoadedPerformanceMission } from './mission.js'
 import { matchesApi, type ProbeFile, type ProbeRequest } from './requests.js'
-import { withServer } from './rounds.js'
 import type { QueryCounts } from './verdict.js'
 
 export interface ProbeResult {

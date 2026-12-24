@@ -22,7 +22,7 @@ qa automation web check .
 qa automation web prove .
 ```
 
-`create` recusa pasta ocupada. `--endereco` grava o endereço local padrão, para a suíte rodar sem variáveis. Ambiente de teste em outro host vai no `.env`, em `QA_BASE_URL` e `QA_HOSTS_DE_TESTE`. Com `--com-banco`, inclui o apoio para PostgreSQL. A suíte criada não depende do kit para rodar: `npm run testar` basta.
+`create` recusa pasta ocupada. `--endereco` grava o endereço local padrão, para a suíte rodar sem variáveis. Ambiente de teste em outro host vai no `.env`, em `QA_BASE_URL` e `QA_HOSTS_DE_TESTE`. Com `--com-banco`, inclui o apoio para PostgreSQL. A suíte criada não depende do kit para rodar: o script `testar` dela basta.
 
 ## Como a suíte é organizada
 

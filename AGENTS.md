@@ -40,7 +40,7 @@ O proprietário incluiu no projeto testes de segurança defensivos, limitados pe
 
 ## Análise de performance
 
-A [skill qa-performance](skills/qa-performance/SKILL.md) mede APIs de um backend local autorizado, segundo os [limites do módulo](docs/performance/escopo.md). O proprietário aprovou uma exceção estreita à regra de somente leitura ([ADR 0067](docs/arquitetura/decisoes/0067-copia-descartavel.md)):
+A [skill qa-performance](skills/qa-performance/SKILL.md) é a entrada, e a [qa-performance-api](skills/qa-performance-api/SKILL.md) mede APIs de um backend local autorizado, segundo os [limites do módulo](docs/performance/escopo.md). O proprietário aprovou uma exceção estreita à regra de somente leitura ([ADR 0067](docs/arquitetura/decisoes/0067-copia-descartavel.md)):
 
 - o original continua sempre somente leitura;
 - a mudança acontece em uma cópia descartável, fora do repositório do produto e sem remoto Git. A cópia nunca recebe commit de entrega, push ou publicação;
