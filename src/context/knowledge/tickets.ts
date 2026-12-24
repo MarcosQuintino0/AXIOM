@@ -1,5 +1,5 @@
 import { requireThat as check } from '../../core/shared/assertions.js'
-import { refutationsOf, supportedReview } from './authority.js'
+import { hiddenBlockOf, refutationsOf, supportedReview } from './authority.js'
 import { amendKnowledge } from './index.js'
 import { fingerprint } from './merge.js'
 import { readLocal } from './paths.js'
@@ -277,7 +277,7 @@ export function ruleStatus(view: KnowledgeView, key: string): RuleStatus {
   const confirmed = rules.filter((rule) =>
     view.items.some((item) => supportedReview(records, item, rule)?.verdict === 'confirmed'),
   )
-  const ruled = stateOf(rules, refuted, confirmed)
+  const ruled = rules.some(hiddenBlockOf(view)) ? 'disputed' : stateOf(rules, refuted, confirmed)
   const state = ruled === 'absent' && proposals.length ? 'proposed' : ruled
   const current = state === 'confirmed' ? confirmed[0] : undefined
   return {

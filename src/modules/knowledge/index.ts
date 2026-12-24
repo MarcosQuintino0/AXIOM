@@ -1,3 +1,4 @@
+import { hiddenBlockOf, refutationsOf } from '../../context/knowledge/authority.js'
 import type { KnowledgeRecord, KnowledgeView } from '../../context/knowledge/index.js'
 import { isRecord, requireThat } from '../../core/shared/assertions.js'
 import { followingException } from './continuation.js'
@@ -48,11 +49,28 @@ function cite(item: KnowledgeRecord) {
   return { id, kind, source, origin, line, digest, version, validFrom, validTo, claim, review }
 }
 
-function evidence(row: Ranked, conflicts: ReturnType<typeof rank>['conflicts']) {
+/** Keep a compact caution inside the character budget even if the review itself is omitted. */
+function cautions(view: KnowledgeView) {
+  const challenges = refutationsOf(view)
+  const uncertain = hiddenBlockOf(view)
+  return (item: KnowledgeRecord) => {
+    const { direct, indirect } = challenges(item)
+    return {
+      ...(direct.length > 0 && { disputedBy: direct.length }),
+      ...(indirect.length > 0 && { disputedDerivatives: indirect.length }),
+      ...(uncertain(item) && { authorityIncomplete: true }),
+    }
+  }
+}
+
+type Caution = ReturnType<typeof cautions>
+
+function evidence(row: Ranked, caution: Caution, conflicts: ReturnType<typeof rank>['conflicts']) {
   const { item, proof, score, matched } = row
   const peers = conflicts.get(item.id)
   return {
     ...cite(item),
+    ...caution(item),
     text: item.text,
     score,
     matched,
@@ -62,8 +80,8 @@ function evidence(row: Ranked, conflicts: ReturnType<typeof rank>['conflicts']) 
 }
 
 /** The relation states adjacency only. It does not establish that the line is a normative rule. */
-function citeContinuation(item: KnowledgeRecord) {
-  return { relation: 'following-line' as const, ...cite(item), text: item.text }
+function citeContinuation(item: KnowledgeRecord, caution: Caution) {
+  return { relation: 'following-line' as const, ...cite(item), ...caution(item), text: item.text }
 }
 
 type Hit = ReturnType<typeof evidence> & { continuation?: ReturnType<typeof citeContinuation> }
@@ -77,14 +95,19 @@ export interface Omitted {
 }
 
 /** Extend already selected hits in rank order and count the continuations that do not fit. */
-function attachContinuations(items: KnowledgeRecord[], hits: Hit[], spare: number) {
+function attachContinuations(
+  items: KnowledgeRecord[],
+  hits: Hit[],
+  spare: number,
+  caution: Caution,
+) {
   const find = followingException(items, hits)
   let remaining = spare
   let skipped = 0
   for (const hit of hits) {
     const item = find(hit)
     if (!item) continue
-    const continuation = citeContinuation(item)
+    const continuation = citeContinuation(item, caution)
     // Inside the hit, one comma replaces the two braces of this standalone object.
     const cost = JSON.stringify({ continuation }).length - 1
     if (cost > remaining) {
@@ -103,6 +126,7 @@ export function searchKnowledge(view: KnowledgeView, query: KnowledgeQuery, task
   const { organization, product, version, revision, asOf } = view
   const scope = { organization, product, version, revision, asOf }
   const { candidates, conflicts, warnings, inactive } = rank(view, text, mode)
+  const caution = cautions(view)
   const hits: Hit[] = []
   const omitted: Omitted = { inactive, budget: 0, limit: 0 }
   let used = JSON.stringify({ ...scope, hits: [] }).length
@@ -112,7 +136,7 @@ export function searchKnowledge(view: KnowledgeView, query: KnowledgeQuery, task
       omitted.limit++
       continue
     }
-    const hit = evidence(row, conflicts)
+    const hit = evidence(row, caution, conflicts)
     const cost = JSON.stringify(hit).length + (hits.length ? 1 : 0)
     if (used + cost > maxChars) {
       omitted.budget++
@@ -121,7 +145,8 @@ export function searchKnowledge(view: KnowledgeView, query: KnowledgeQuery, task
     hits.push(hit)
     used += cost
   }
-  if (continuation) omitted.continuation = attachContinuations(view.items, hits, maxChars - used)
+  if (continuation)
+    omitted.continuation = attachContinuations(view.items, hits, maxChars - used, caution)
   const context = hits.length ? JSON.stringify({ ...scope, hits }) : ''
   return {
     ...scope,

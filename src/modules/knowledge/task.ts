@@ -6,11 +6,12 @@ import type { KnowledgeTask } from './priority.js'
 type Search = ReturnType<typeof searchKnowledge>
 
 /**
- * A delivered rule cited by active refutations, even when those reviews were not delivered.
+ * A delivered item cited by active refutations, even when those reviews were not delivered.
  * A direct refutation disputes the rule. An indirect one only disputes something derived from it.
  */
 export interface RefutationAlert {
   kind: 'direct-refutation' | 'indirect-refutation'
+  /** ID of the cited record, including a derived reference or a review. */
   rule: string
   count: number
   decisions: string[]
@@ -36,7 +37,7 @@ function refutationAlerts(view: KnowledgeView, hits: Search['hits']) {
   const refutations = refutationsOf(view)
   return hits
     .flatMap((hit) => (hit.continuation ? [hit, hit.continuation] : [hit]))
-    .filter((hit) => hit.kind === 'rule')
+    .filter((hit) => hit.disputedBy || hit.disputedDerivatives)
     .flatMap((hit) => {
       const { direct, indirect } = refutations(hit)
       return [
@@ -52,6 +53,7 @@ function nextAction(result: Search, task: KnowledgeTask, excluded: string[], ref
   if (refuted || result.hits.some((hit) => hit.review?.verdict === 'refuted'))
     return 'review-refutation'
   if (
+    result.hits.some((hit) => hit.authorityIncomplete || hit.continuation?.authorityIncomplete) ||
     excluded.length ||
     result.gaps.length ||
     result.omitted.budget ||

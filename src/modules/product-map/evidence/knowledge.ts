@@ -1,4 +1,8 @@
-import { refutationsOf, supportedReview } from '../../../context/knowledge/authority.js'
+import {
+  hiddenBlockOf,
+  refutationsOf,
+  supportedReview,
+} from '../../../context/knowledge/authority.js'
 import type { KnowledgeRecord, KnowledgeView } from '../../../context/knowledge/index.js'
 import type { Authority, Delivery } from '../../../contracts/product-map.js'
 
@@ -40,6 +44,7 @@ function reviewAuthority(
   if (blockedByConflict(view, affected)) return { authority: 'conflict' }
   if (decision?.stale || !decision) return { authority: 'stale' }
   if (!review) return { authority: 'candidate' }
+  if (hiddenBlockOf(view)(rule)) return { authority: 'stale' }
   if (review.verdict === 'refuted' || refutationsOf(view)(rule).direct.length)
     return { authority: 'conflict' }
   return { authority: 'approved', reviewer: review.reviewer }

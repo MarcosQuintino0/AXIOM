@@ -1,6 +1,6 @@
 import { requireThat as check } from '../../core/shared/assertions.js'
 import { digest } from '../../core/shared/hash.js'
-import { refutationsOf, supportedReview } from './authority.js'
+import { hiddenBlockOf, refutationsOf, supportedReview } from './authority.js'
 import { storeLocation } from './paths.js'
 import {
   ensurePlanTable,
@@ -157,7 +157,7 @@ function disputed(view: KnowledgeView, rule: KnowledgeRecord, decision: Knowledg
   const cited = decision.review?.references.map(({ id }) => id) ?? []
   const affected = new Set([rule.id, decision.id, ...cited])
   if (view.conflicts.some(({ ids }) => ids.some((id) => affected.has(id)))) return true
-  return refutationsOf(view)(rule).direct.length > 0
+  return hiddenBlockOf(view)(rule) || refutationsOf(view)(rule).direct.length > 0
 }
 
 /** Fail closed unless the target is the exact, current, confirmed and undisputed decision. */

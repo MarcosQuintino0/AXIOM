@@ -45,7 +45,39 @@ export function retain(items: KnowledgeItem[], allowed: (item: KnowledgeItem) =>
   })
 }
 
-function mergeItems(previous: KnowledgeItem[], batch: Required<KnowledgeBatch>, sources: string[]) {
+/**
+ * Losing one dependency of a multi-target challenge must not rehabilitate a surviving
+ * target by accident. Retire carried confirmations of that target with the challenge.
+ * Explicitly replacing the review source is a separate editorial decision.
+ */
+function retireOpposed(
+  previous: KnowledgeItem[],
+  merged: KnowledgeItem[],
+  replaced: Set<string>,
+  asOf: string,
+) {
+  const kept = new Set(merged.map((item) => item.id))
+  const contested = new Set<string>()
+  for (const item of previous) {
+    if (item.review?.verdict !== 'refuted' || replaced.has(item.source) || kept.has(item.id))
+      continue
+    if ((item.validFrom ?? asOf) > asOf || (item.validTo ?? asOf) < asOf) continue
+    for (const id of item.derivedFrom ?? []) if (kept.has(id)) contested.add(id)
+  }
+  if (!contested.size) return merged
+  return retain(
+    merged,
+    (item) =>
+      item.review?.verdict !== 'confirmed' ||
+      !item.review.references.some((reference) => contested.has(reference.id)),
+  )
+}
+
+function mergeItems(
+  previous: KnowledgeItem[],
+  batch: Required<KnowledgeBatch>,
+  scope: KnowledgeScope,
+) {
   const fresh = new Map(batch.items.map((item) => [item.id, item]))
   const replaced = new Set([...batch.items.map((item) => item.source), ...batch.removed])
   const unchanged = retain(previous, (item) => {
@@ -57,11 +89,12 @@ function mergeItems(previous: KnowledgeItem[], batch: Required<KnowledgeBatch>, 
     )
   })
   // Recompute dependent records only when their source explicitly supplies them again.
-  const merged = dependencyOrder([
+  const ordered = dependencyOrder([
     ...unchanged.filter((item) => !replaced.has(item.source)),
     ...batch.items,
   ])
-  const authorized = new Set(sources)
+  const merged = retireOpposed(previous, ordered, replaced, scope.asOf)
+  const authorized = new Set(scope.sources)
   const eligible = retain(merged, (item) => authorized.has(item.source))
   const visible = new Set(eligible.map((item) => item.id))
   check(
@@ -93,7 +126,7 @@ export function refresh(
     check(!removed.has(source), 'An unavailable source cannot restore a removal')
     unavailable.add(source)
   }
-  const items = mergeItems(previous?.items ?? [], batch, scope.sources)
+  const items = mergeItems(previous?.items ?? [], batch, scope)
   const state = {
     items,
     removed: identifiers([...removed]),
