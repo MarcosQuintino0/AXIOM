@@ -139,26 +139,32 @@ function disagreements(groups: ConflictGroup[], records: KnowledgeRecord[]) {
 
 type FindTerminology = (item: KnowledgeRecord) => TerminologyMatch | undefined
 
-/** Use the same eligibility check for literal and inflected glossary lookups. */
+function withheldEntries(view: KnowledgeView, entries: KnowledgeRecord[]) {
+  if (!entries.length) return []
+  const refuted = refutationsOf(view)
+  const uncertain = hiddenBlockOf(view)
+  return entries.filter((item) => refuted(item).direct.length || uncertain(item))
+}
+
+/**
+ * Use the same eligibility check for literal and inflected glossary lookups. Refuted declarations
+ * are blocked even without `text`, which is supplied only when the terminology rules are enabled.
+ * With those rules, the literal lookup may use only the declarations that they accepted.
+ */
 function vocabulary(
   view: KnowledgeView,
   records: KnowledgeRecord[],
-  text: string,
   conflicts: Map<string, string[]>,
-  enabled: boolean,
+  text: string | undefined,
 ) {
   const blocked = new Set(conflicts.keys())
   const entries = records.filter(glossaryEntry)
-  if (entries.length) {
-    const refuted = refutationsOf(view)
-    const uncertain = hiddenBlockOf(view)
-    for (const item of entries)
-      if (refuted(item).direct.length || uncertain(item)) blocked.add(item.id)
-  }
-  if (!enabled) return { blocked }
+  const withheld = withheldEntries(view, entries)
+  for (const item of withheld) blocked.add(item.id)
+  if (text === undefined) return { blocked, withheld }
   const { find, allowed } = terminologyMatcher(records, text, (item) => blocked.has(item.id))
   for (const item of entries) if (!allowed.has(item.id)) blocked.add(item.id)
-  return { blocked, find }
+  return { blocked, find, withheld }
 }
 
 function terminologyRow(item: KnowledgeRecord, match: TerminologyMatch): Ranked {
@@ -215,12 +221,12 @@ export function rank(view: KnowledgeView, text: string, mode: Mode, terminology 
   const groups = activeConflicts(view, records)
   const conflicts = new Map<string, string[]>()
   for (const group of groups) for (const id of group.ids) conflicts.set(id, group.ids)
-  const { blocked, find } = vocabulary(
+  const enabled = terminology && mode === 'hybrid'
+  const { blocked, find, withheld } = vocabulary(
     view,
     records,
-    text,
     conflicts,
-    terminology && mode === 'hybrid',
+    enabled ? text : undefined,
   )
   const direct = directMatches(records, text, mode === 'hybrid', blocked)
   const linked =
@@ -236,6 +242,7 @@ export function rank(view: KnowledgeView, text: string, mode: Mode, terminology 
     candidates,
     conflicts: disagreements(warnings, records),
     warnings,
+    withheldTerms: mode === 'hybrid' ? expansions(withheld, normalize(text), new Set()).length : 0,
     inactive: view.items.length - records.length,
   }
 }

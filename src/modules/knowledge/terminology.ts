@@ -1,5 +1,5 @@
 import type { KnowledgeRecord } from '../../context/knowledge/index.js'
-import { inflector, mentions } from './inflection.js'
+import { inflector, matchEnd, mentions } from './inflection.js'
 import { contentWords, declaration, normalize, searchable } from './language.js'
 
 /** Beyond this many direct synonyms, a term is too broad to justify a second hop. */
@@ -11,9 +11,17 @@ const overlapWeight = 0.2
 type Fold = (text: string) => string
 
 interface Glossary {
+  /** Usable synonyms only. Contested and ambiguous terms are absent. */
   neighbors: Map<string, Map<string, KnowledgeRecord>>
-  /** Terms with a contested or ambiguous declaration. */
-  uncertain: Set<string>
+  /** Every declared term, including unusable ones, which still delimit the words of a query. */
+  declared: Set<string>
+}
+
+interface Occurrence {
+  start: number
+  end: number
+  /** Words in the term itself, without articles inserted by the text. */
+  size: number
 }
 
 interface Path {
@@ -64,28 +72,43 @@ function buildGlossary(
     link(first, second, evidence)
     link(second, first, evidence)
   }
-  return { neighbors, uncertain }
+  // Usable terms come first, so unusable declarations cannot reorder the paths.
+  const sides = entries.flatMap(({ first, second }) => [first, second])
+  return { neighbors, declared: new Set([...neighbors.keys(), ...sides]) }
 }
 
-/** Prefer the longest mentioned terms, so "nota fiscal" does not also expand a separate "nota". */
-function mentionedTerms({ neighbors, uncertain }: Glossary, text: string[]) {
-  const all = [...neighbors.keys()]
-    .map((term) => ({ term, words: term.split(' ') }))
-    .filter(({ words }) => mentions(text, words))
-  const origins = all.filter(
-    ({ term, words }) =>
-      !uncertain.has(term) &&
-      !all.some((other) => other.term !== term && mentions(other.words, words)),
+function occurrences(text: string[], words: string[]): Occurrence[] {
+  return text.flatMap((_, start) => {
+    const end = matchEnd(text, words, start)
+    return end === undefined ? [] : [{ start, end, size: words.length }]
+  })
+}
+
+function covers(outer: Occurrence, inner: Occurrence) {
+  if (outer.start > inner.start || outer.end < inner.end) return false
+  return outer.end - outer.start > inner.end - inner.start || outer.size > inner.size
+}
+
+/**
+ * Expand a term only where no longer declared term covers it. "nota fiscal" does not expand "nota",
+ * even when its own declaration is unusable, but a separate "nota" in the same query still expands.
+ */
+function mentionedTerms({ neighbors, declared }: Glossary, text: string[]) {
+  const found = [...declared]
+    .map((term) => ({ term, places: occurrences(text, term.split(' ')) }))
+    .filter(({ places }) => places.length > 0)
+  const all = found.flatMap(({ places }) => places)
+  const origins = found.filter(
+    ({ term, places }) =>
+      neighbors.has(term) && places.some((place) => !all.some((other) => covers(other, place))),
   )
-  return { seen: new Set(all.map(({ term }) => term)), origins: origins.map(({ term }) => term) }
+  return { seen: new Set(found.map(({ term }) => term)), origins: origins.map(({ term }) => term) }
 }
 
 /** A bridge must join exactly two terms. More neighbors would make the continuation a guess. */
-function secondHop({ neighbors, uncertain }: Glossary, origin: string, bridge: string) {
+function secondHop({ neighbors }: Glossary, origin: string, bridge: string) {
   const terms = neighbors.get(bridge)
-  if (terms?.size !== 2 || uncertain.has(bridge)) return undefined
-  const next = [...terms].find(([term]) => term !== origin)
-  return next && !uncertain.has(next[0]) ? next : undefined
+  return terms?.size === 2 ? [...terms].find(([term]) => term !== origin) : undefined
 }
 
 function findPaths(glossary: Glossary, text: string[]) {

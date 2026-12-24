@@ -21,7 +21,11 @@ function run() {
 }
 try {
   console.log(JSON.stringify(run(), null, 2))
-} catch {
-  console.error('Could not run synthetic benchmark. Check input, options and study constraints.')
+} catch (error) {
+  const position = error instanceof Error && /^Exercise [0-9]+:/.exec(error.message)?.[0]
+  console.error(
+    position || 'Could not run synthetic benchmark.',
+    'Check input, options and study constraints.',
+  )
   process.exitCode = 1
 }

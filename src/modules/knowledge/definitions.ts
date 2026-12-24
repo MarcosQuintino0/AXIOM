@@ -144,7 +144,8 @@ function resolve(rivals: Definition[], { delivered, contested }: DefinitionConte
   const unseen = missing.filter((item) => !visible.has(wording(item)))
   if (!unseen.length) return {}
   if (new Set(items.map(wording)).size > 1) return gap('ambiguous', unseen)
-  return { item: items.find((item) => !item.claim && !item.derivedFrom?.length) }
+  const plain = items.find((item) => !item.claim && !item.derivedFrom?.length)
+  return plain ? { item: plain } : gap('withheld', unseen)
 }
 
 /**

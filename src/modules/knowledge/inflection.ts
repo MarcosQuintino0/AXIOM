@@ -45,17 +45,18 @@ export function inflector(texts: Iterable<string>) {
   return (text: string) => text.split(' ').map(fold).join(' ')
 }
 
-function matchesAt(text: string[], phrase: string[], start: number) {
+/** Return the first index after a match, or undefined for a miss. */
+export function matchEnd(text: string[], phrase: string[], start: number) {
   let position = start
   for (const [index, word] of phrase.entries()) {
     while (index > 0 && text[position] !== word && articles.has(text[position] ?? '')) position++
-    if (text[position] !== word) return false
+    if (text[position] !== word) return undefined
     position++
   }
-  return true
+  return position
 }
 
 /** Find a phrase at word boundaries. The text may insert articles, but no other word, inside it. */
 export function mentions(text: string[], phrase: string[]) {
-  return phrase.length > 0 && text.some((_, start) => matchesAt(text, phrase, start))
+  return phrase.length > 0 && text.some((_, start) => matchEnd(text, phrase, start) !== undefined)
 }

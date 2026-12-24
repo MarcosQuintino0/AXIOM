@@ -8,6 +8,7 @@ import type {
   KnowledgeView,
 } from '../../src/context/knowledge/index.js'
 import { authorizedView } from '../../src/context/knowledge/view.js'
+import { searchKnowledge } from '../../src/modules/knowledge/index.js'
 import { rank } from '../../src/modules/knowledge/rank.js'
 
 const scope: KnowledgeScope = {
@@ -230,13 +231,13 @@ test('tickets, ungranted, expired and unavailable declarations supply no termino
   assert.deepEqual(search(stale, 'desfazer pagamento'), [])
 })
 
-test('a refuted declaration cannot complete a path', () => {
-  const view = grant([undo, refund, target])
-  const cited = view.items.find((item) => item.id === 'refund')
+/** Add an independent review that refutes one record of the view. */
+function refute(view: KnowledgeView, id: string): KnowledgeRecord[] {
+  const cited = view.items.find((item) => item.id === id)
   assert.ok(cited)
   const refutation = line('refutation', 'Definição rejeitada', {
     kind: 'decision',
-    derivedFrom: ['refund'],
+    derivedFrom: [id],
     review: {
       organization: scope.organization,
       product: scope.product,
@@ -246,13 +247,15 @@ test('a refuted declaration cannot complete a path', () => {
       reviewer: 'reviewer',
       verdict: 'refuted',
       reason: 'Synthetic refutation',
-      references: [{ id: 'refund', digest: cited.digest }],
+      references: [{ id, digest: cited.digest }],
     },
   })
-  const items: KnowledgeRecord[] = [
-    ...view.items,
-    { ...refutation, stale: false, digest: 'synthetic' },
-  ]
+  return [...view.items, { ...refutation, stale: false, digest: 'synthetic' }]
+}
+
+test('a refuted declaration cannot complete a path', () => {
+  const view = grant([undo, refund, target])
+  const items = refute(view, 'refund')
   assert.deepEqual(search({ ...view, items }, 'desfazer pagamento'), [])
   for (const stale of [false, true]) {
     const challenged = {
@@ -260,6 +263,12 @@ test('a refuted declaration cannot complete a path', () => {
       items: items.map((item) => (item.id === 'refutation' ? { ...item, stale } : item)),
     }
     for (const enabled of [true, false]) {
+      const result = searchKnowledge(challenged, {
+        text: 'estorno',
+        mode: 'hybrid',
+        terminology: enabled,
+      })
+      assert.equal(result.omitted.withheldTerms, 1)
       const hits = rank(challenged, 'estorno', 'hybrid', enabled).candidates
       assert.ok(!ids(hits).includes('target'))
       const backward = grant([line('reverse', 'Estorno rápido')]).items
@@ -285,6 +294,68 @@ test('the longest declared term prevents expansion of a word inside it', () => {
   const literal = grant([...view.items, line('course-single', 'Avaliação do curso')])
   assert.deepEqual(ids(search(literal, 'nota fiscal')), ['tax'])
   assert.deepEqual(ids(search(view, 'notas')), ['course'])
+})
+
+const invoice = term('invoice', 'nota fiscal', 'documento tributário')
+const grade = term('grade', 'nota', 'avaliação')
+const tax = line('tax', 'Documento tributário emitido')
+const course = line('course', 'Avaliação do curso')
+
+test('a longer term with an unusable declaration still prevents expansion inside it', () => {
+  const unusable = [
+    [invoice, term('dispute', 'nota fiscal', 'cupom')],
+    [invoice, term('dispute', 'notas fiscais', 'cupom')],
+    [term('left', 'tributo', 'nota fiscal'), term('right', 'tributo', 'cupom')],
+  ]
+  for (const declarations of unusable) {
+    const view = grant([...declarations, grade, tax, course])
+    for (const text of ['nota fiscal', 'notas fiscais'])
+      assert.deepEqual(search(view, text), [], text)
+    assert.deepEqual(ids(search(view, 'nota')), ['course'])
+    // Without the option, literal expansion keeps its previous behavior.
+    assert.ok(ids(rank(view, 'nota fiscal', 'hybrid').candidates).includes('course'))
+  }
+  const valid = grant([invoice, grade, tax, course])
+  const refuted = { ...valid, items: refute(valid, 'invoice') }
+  assert.deepEqual(search(refuted, 'nota fiscal'), [])
+  assert.deepEqual(ids(search(refuted, 'nota')), ['course'])
+})
+
+test('separate mentions of a short term and a longer term both expand', () => {
+  const view = grant([invoice, grade, tax, course])
+  for (const text of [
+    'diferença entre nota e nota fiscal',
+    'diferença entre nota fiscal e nota',
+    'diferença entre notas e notas fiscais',
+  ]) {
+    const hits = search(view, text)
+    assert.deepEqual(ids(hits), ['course', 'tax'], text)
+    assert.deepEqual(
+      hits.map((hit) => hit.proof?.record.id),
+      ['grade', 'invoice'],
+      text,
+    )
+  }
+  assert.deepEqual(ids(search(view, 'nota fiscal e outra nota fiscal')), ['tax'])
+})
+
+test('separate mentions expand only the terms with a usable declaration', () => {
+  const text = 'diferença entre nota e nota fiscal'
+  const longer = grant([invoice, term('dispute', 'nota fiscal', 'cupom'), grade, tax, course])
+  assert.deepEqual(ids(search(longer, text)), ['course'])
+  const shorter = grant([invoice, grade, term('dispute', 'nota', 'melodia'), tax, course])
+  assert.deepEqual(ids(search(shorter, text)), ['tax'])
+})
+
+test('an article inside a contested term does not release the same words without it', () => {
+  const view = grant([
+    undo,
+    term('one', 'desfazer o pagamento', 'baixa'),
+    term('two', 'desfazer o pagamento', 'quitação'),
+    line('direct', 'Estorno integral'),
+  ])
+  assert.deepEqual(search(view, 'desfazer o pagamento'), [])
+  assert.deepEqual(ids(search(view, 'desfazer pagamento')), ['direct'])
 })
 
 test('stronger evidence keeps its score, proof and position', () => {

@@ -164,9 +164,9 @@ function attachSupport(
   view: KnowledgeView,
   hits: Hit[],
   present: (row: Ranked) => Hit,
-  skipped: Skipped,
-  bounds: Bounds & SupportOptions,
+  bounds: Bounds & SupportOptions & { skipped: Skipped },
 ): SupportOmissions {
+  const { skipped } = bounds
   const { rows, gaps } = supportFor(view, hits, bounds)
   const show = ({ item, relation, anchor }: Support): Hit => ({
     ...present({ item, score: 0, matched: [] }),
@@ -220,7 +220,12 @@ export function searchKnowledge(view: KnowledgeView, query: KnowledgeQuery, task
   const { mode, text, limit, maxChars, terminology, ...options } = settings(query)
   const { organization, product, version, revision, asOf } = view
   const scope = { organization, product, version, revision, asOf }
-  const { candidates, conflicts, warnings, inactive } = rank(view, text, mode, terminology)
+  const { candidates, conflicts, warnings, inactive, withheldTerms } = rank(
+    view,
+    text,
+    mode,
+    terminology,
+  )
   const caution = cautions(view)
   const present = (row: Ranked): Hit => evidence(row, caution, conflicts)
   const hits: Hit[] = []
@@ -231,9 +236,10 @@ export function searchKnowledge(view: KnowledgeView, query: KnowledgeQuery, task
   if (options.continuation)
     extras.continuation = attachContinuations(view.items, hits, maxChars - bounds().used, caution)
   if (mode === 'hybrid' && (options.definitions || options.reviews))
-    extras.support = attachSupport(view, hits, present, skipped, { ...bounds(), ...options })
+    extras.support = attachSupport(view, hits, present, { skipped, ...bounds(), ...options })
   const omitted: Omitted = {
     inactive,
+    ...(withheldTerms && { withheldTerms }),
     budget: skipped.budget.size,
     limit: skipped.limit.size,
     ...extras,

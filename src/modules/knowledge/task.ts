@@ -40,8 +40,14 @@ function omittedSupport({ budget, limit, ambiguous = 0, withheld = 0 }: SupportO
   return budget + limit + ambiguous + withheld
 }
 
-function omittedContext({ budget, limit, continuation = 0, support }: Search['omitted']) {
-  return budget + limit + continuation + (support ? omittedSupport(support) : 0) > 0
+function omittedContext({
+  budget,
+  limit,
+  continuation = 0,
+  withheldTerms = 0,
+  support,
+}: Search['omitted']) {
+  return budget + limit + continuation + withheldTerms + (support ? omittedSupport(support) : 0) > 0
 }
 
 function missingContext(result: Search) {

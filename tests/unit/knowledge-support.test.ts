@@ -135,7 +135,6 @@ test('only sentences that explicitly define the term are accepted', () => {
   for (const text of accepted) assert.equal(found(text), 1, text)
   for (const text of rejected) assert.equal(found(text), 0, text)
 })
-
 test('a definition with another identity, validity or lineage is never used', () => {
   const variants: Partial<KnowledgeRecord>[] = [
     { stale: true },
@@ -151,10 +150,12 @@ test('a definition with another identity, validity or lineage is never used', ()
   ]
   for (const extras of variants) {
     const view = snapshot(rule, managed(9, definition.text, extras))
-    assert.deepEqual(supported(searchKnowledge(view, definitions)), [], JSON.stringify(extras))
+    const result = searchKnowledge(view, definitions)
+    assert.deepEqual(supported(result), [], JSON.stringify(extras))
+    if (extras.claim) assert.equal(result.omitted.support?.withheld, 1)
+    if (extras.derivedFrom) assert.ok(result.hits.some((hit) => hit.line === 9))
   }
 })
-
 test('conflicting definitions are ambiguous and a longer term hides a shorter one', () => {
   const rival = managed(12, 'O marco inicial é a data de assinatura.')
   const shorter = managed(13, 'O marco é a pedra do terreno.')
@@ -174,7 +175,6 @@ test('conflicting definitions are ambiguous and a longer term hides a shorter on
     [definition.id],
   )
 })
-
 test('operators, signs and separators distinguish definitions, but typography does not', () => {
   const pairs = [
     ['> 10', '< 10'],
@@ -197,7 +197,6 @@ test('operators, signs and separators distinguish definitions, but typography do
     assert.deepEqual(result.omitted.support, { budget: 0, limit: 0 }, copy)
   }
 })
-
 test('a property does not compete with a definition and an unknown rival is reported', () => {
   for (const text of properties) {
     const result = taskContext(snapshot(rule, definition, managed(12, text)), 'plan', definitions)
@@ -210,7 +209,6 @@ test('a property does not compete with a definition and an unknown rival is repo
   assert.equal(result.omitted.support?.ambiguous, 1)
   assert.equal(result.nextAction, 'review-omissions')
 })
-
 test('an ambiguous term is counted once per scope and not when its rivals are visible', () => {
   const rival = managed(12, 'O marco inicial é a data de assinatura.')
   const ambiguous = (...items: KnowledgeRecord[]) =>
@@ -229,7 +227,6 @@ test('an ambiguous term is counted once per scope and not when its rivals are vi
   assert.equal(all.hits.length, 3)
   assert.deepEqual(all.omitted.support, { budget: 0, limit: 0 })
 })
-
 test('a contested definition is withheld without exposing it, its copy or its rival', () => {
   const review = refute('audits', definition)
   const copy = managed(20, definition.text)
@@ -255,7 +252,6 @@ test('a contested definition is withheld without exposing it, its copy or its ri
     }
   }
 })
-
 test('a contested definition that matched the query is not also counted as withheld', () => {
   const view = snapshot(rule, definition, refute('audits', definition))
   const matching = { ...definitions, text: 'marco inicial' }
@@ -266,7 +262,6 @@ test('a contested definition that matched the query is not also counted as withh
   assert.equal(short.omitted.limit, 2)
   assert.deepEqual(short.omitted.support, { budget: 0, limit: 0 })
 })
-
 test('a term never crosses punctuation or starts from a related or observational hit', () => {
   const split = managed(4, 'Cancelar venda exige marco, inicial ou final.')
   assert.deepEqual(supported(searchKnowledge(snapshot(split, definition), definitions)), [])
@@ -279,7 +274,6 @@ test('a term never crosses punctuation or starts from a related or observational
   assert.equal(related.hits.length, 2)
   assert.deepEqual(supported(related), [])
 })
-
 test('a missing refutation of a delivered summary is added without a further hop', () => {
   const counter = refute('counters', audit, summary, rule)
   const view = snapshot(rule, summary, audit, counter)
@@ -297,7 +291,6 @@ test('a missing refutation of a delivered summary is added without a further hop
   assert.equal(review?.disputedBy, 1)
   assert.deepEqual(review?.support, { relation: 'review', anchor: summary.id })
 })
-
 test('inactive, foreign, altered or incompletely cited reviews are not added', () => {
   const review = present(audit.review)
   const altered = review.references.map(({ id }) => ({ id, digest: digest('altered') }))
@@ -317,7 +310,6 @@ test('inactive, foreign, altered or incompletely cited reviews are not added', (
     assert.deepEqual(supported(result), [], JSON.stringify(item))
   }
 })
-
 test('the refutation of an undelivered summary stays out', () => {
   const result = searchKnowledge(snapshot(rule, summary, audit), { ...reviews, limit: 1 })
   assert.deepEqual(
@@ -328,7 +320,6 @@ test('the refutation of an undelivered summary stays out', () => {
   assert.equal(result.omitted.limit, 1)
   assert.deepEqual(result.omitted.support, { budget: 0, limit: 0 })
 })
-
 test('a refuted continuation is a delivered record and is not repeated', () => {
   const exception = managed(5, 'Exceto pedido faturado.')
   const review = refute('audits', exception)
@@ -342,7 +333,6 @@ test('a refuted continuation is a delivered record and is not repeated', () => {
   )
   assert.equal(result.usedChars, result.context.length)
 })
-
 test('both options prefer reviews and count the definition that exceeds the limit', () => {
   const view = snapshot(rule, definition, summary, audit)
   const relations = (result: Result) => supported(result).map(({ support }) => support?.relation)
@@ -354,7 +344,6 @@ test('both options prefer reviews and count the definition that exceeds the limi
   assert.equal(limited.omitted.limit, 0)
   assert.deepEqual(limited.omitted.support, { budget: 0, limit: 1 })
 })
-
 test('the exact budget fits a support and one character less counts it', () => {
   const view = snapshot(rule, definition)
   const full = searchKnowledge(view, definitions)
@@ -365,7 +354,6 @@ test('the exact budget fits a support and one character less counts it', () => {
   assert.equal(short.omitted.budget, 0)
   assert.deepEqual(short.omitted.support, { budget: 1, limit: 0 })
 })
-
 test('no limit or budget lets a support displace a ranked hit or exceed the maximum', () => {
   const view = snapshot(
     rule,
@@ -388,7 +376,6 @@ test('no limit or budget lets a support displace a ranked hit or exceed the maxi
     }
   }
 })
-
 test('a ranked review skipped by budget is charged once or returned in a smaller form', () => {
   const direct = refute('audits', rule)
   const view = snapshot(rule, direct)
@@ -405,7 +392,6 @@ test('a ranked review skipped by budget is charged once or returned in a smaller
   assert.equal(omitted.budget, 1)
   assert.deepEqual(omitted.support, { budget: 0, limit: 0 })
 })
-
 test('a task cites a definition as related and reports the one that did not fit', () => {
   const view = snapshot(rule, definition)
   const result = taskContext(view, 'plan', definitions)
@@ -424,7 +410,6 @@ test('a task cites a definition as related and reports the one that did not fit'
   assert.equal(disputed.citations.at(-1)?.role, 'review')
   assert.equal(disputed.nextAction, 'review-refutation')
 })
-
 test('disabled options and lexical mode keep the previous output', () => {
   const view = snapshot(rule, definition, summary, audit)
   const base = searchKnowledge(view, query)
@@ -435,7 +420,6 @@ test('disabled options and lexical mode keep the previous output', () => {
   const lexical = searchKnowledge(view, { ...query, mode: 'lexical' })
   assert.deepEqual(searchKnowledge(view, { ...both, mode: 'lexical' }), lexical)
 })
-
 test('each new option accepts only booleans', () => {
   for (const name of ['definitions', 'reviews', 'terminology']) {
     for (const value of ['true', 1, null]) {

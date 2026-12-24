@@ -7,13 +7,15 @@ export interface SupportOmissions {
    */
   ambiguous?: number
   /**
-   * Terms whose definition has a direct refutation or an unresolved authority. Only the count is
+   * Terms whose definition was refuted or has unresolved authority, a claim or lineage. Only the count is
    * exposed, never the definition or its ID. Present only when positive.
    */
   withheld?: number
 }
 
 export interface Omitted {
+  /** Matching glossary entries suppressed because their authority is in doubt. */
+  withheldTerms?: number
   inactive: number
   budget: number
   limit: number
