@@ -34,6 +34,8 @@ export interface SituationReading {
   downloads: string[]
   /** Steps or expected elements that did not work. */
   falhas: string[]
+  /** What a person should know about how this situation was read. */
+  avisos?: string[]
   print: Buffer
 }
 

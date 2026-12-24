@@ -33,6 +33,7 @@ export interface CauseInput {
   shifts?: readonly ShiftCause[] | undefined
 }
 
+/** Bytes written as whole kilobytes. */
 export const kb = (bytes: number) => `${Math.round(bytes / 1024)} KB`
 
 /** Last part of the address, which is how a person finds a published file. */

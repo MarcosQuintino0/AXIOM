@@ -5,6 +5,7 @@ import { CHANNELS, launchDebuggable } from '../devtools.js'
 import { type Guard, readOnly } from '../guard.js'
 import type { Targets } from '../origins.js'
 import { expandScript, type Step } from '../script.js'
+import type { Place } from './reread.js'
 import { QUIET_SCRIPT, settle } from './settle.js'
 import { type Situation, situationsOf, WINDOWS } from './situations.js'
 import { takeSnapshot } from './snapshot.js'
@@ -147,15 +148,20 @@ async function readSituation(
 }
 
 /**
- * Read every situation of the script, in both windows, from one version that is already up. The
- * two windows are read side by side, each in its own clean profile.
+ * Read every situation of the script, or only the ones asked, in both windows, from one version
+ * that is already up. The two windows are read side by side, each in its own clean profile.
  */
-export async function readVersion(input: ReadInput): Promise<ScreenReading> {
+export async function readVersion(
+  input: ReadInput,
+  only?: readonly Place[],
+): Promise<ScreenReading> {
   const own = { ...input, secrets: [...input.secrets] }
   const chrome = await launchDebuggable(CHANNELS, input.environment.local)
   const readWindow = async (janela: Janela) => {
     const readings: SituationReading[] = []
-    for (const situation of situationsOf(input.script))
+    const wanted = (nome: string) =>
+      !only || only.some((place) => place.janela === janela && place.situacao === nome)
+    for (const situation of situationsOf(input.script).filter((item) => wanted(item.nome)))
       readings.push(await readSituation(chrome.browser, own, situation, janela))
     return readings
   }

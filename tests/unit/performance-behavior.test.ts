@@ -3,6 +3,11 @@ import { test } from 'node:test'
 
 import { compareReadings } from '../../src/modules/performance/screen/behavior/compare.js'
 import { decodePng, encodePng } from '../../src/modules/performance/screen/behavior/png.js'
+import {
+  readChanged,
+  type Reader,
+  readOriginals,
+} from '../../src/modules/performance/screen/behavior/reread.js'
 import type { SituationReading } from '../../src/modules/performance/screen/behavior/types.js'
 import { parseMeasureScript } from '../../src/modules/performance/screen/script.js'
 
@@ -113,10 +118,26 @@ test('a declared change of calls is accepted only when it matches exactly', () =
   assert.match(run([rule], base.chamadas).reprovam[0]!.alterada, /não aconteceu/)
 })
 
-test('order and parallelism flag the calls without refusing', () => {
-  const result = compare({ chamadas: [...base.chamadas].reverse(), simultaneas: 3 })
-  assert.deepEqual(result.reprovam, [])
-  assert.equal(result.chamadas_mudaram, true)
+test('more calls at once flag the calls without refusing; order alone does not', () => {
+  const faster = compare({ simultaneas: 3 })
+  assert.deepEqual(faster.reprovam, [])
+  assert.equal(faster.chamadas_mudaram, true)
+  assert.equal(compare({ chamadas: [...base.chamadas].reverse() }).chamadas_mudaram, false)
+  assert.equal(compare({ simultaneas: 3 }, { simultaneas: 3 }).chamadas_mudaram, false)
+  assert.equal(compare({ simultaneas: 2 }, { simultaneas: 3 }).chamadas_mudaram, false)
+})
+
+// The dashboard of the lab: the same seven calls, in the order each run happened to start them.
+test('the dashboard with its empty text removed does not say that the calls changed', () => {
+  const orders = (status: string) => `GET /api/v1/orders?size=1&status=${status}`
+  const stock = 'GET /api/v1/reports/low-stock?threshold=50'
+  const commissions = 'GET /api/v1/reports/commissions?from=2025-01-01&to=2025-12-31'
+  const rest = [orders('APPROVED'), orders('PROCESSING'), commissions]
+  const usual = [orders('SUBMITTED'), stock, stock, ...rest, 'GET /avisos.json']
+  const late = [orders('SUBMITTED'), stock, rest[0]!, stock, ...rest.slice(1), 'GET /avisos.json']
+  const run = (chamadas: string[]) => reading({ chamadas, simultaneas: 3 })
+  const result = compareReadings(run(usual), run(usual), run(late))
+  assert.equal(result.chamadas_mudaram, false)
 })
 
 test('a failed step, lost focus and a lost download are refused', () => {
@@ -183,4 +204,51 @@ test('states only intercept reads and declared calls need two different counts',
     (error: Error) =>
       /estados\[0\]\.api/.test(error.message) && /chamadas_esperadas\[0\]/.test(error.message),
   )
+})
+
+/** A reader that hands out the given readings in order and remembers what was asked. */
+function scripted(...changes: Partial<SituationReading>[]) {
+  const asked: (number | undefined)[] = []
+  const read: Reader = (only) => {
+    asked.push(only?.length)
+    return Promise.resolve(reading(changes[asked.length - 1]))
+  }
+  return { read, asked }
+}
+
+const failed = { falhas: ['o passo 1 não funcionou'] }
+
+test('originals that disagree on a step are read a third time and the agreeing two count', async () => {
+  for (const order of [
+    [failed, {}, {}],
+    [{}, failed, {}],
+  ]) {
+    const { read, asked } = scripted(...order)
+    const [first, second] = await readOriginals(read)
+    const result = compareReadings(first, second, reading())
+    assert.deepEqual(asked, [undefined, undefined, 1])
+    assert.equal(result.leitura_confiavel, true)
+    assert.match(result.instaveis[0]!, /uma das três leituras da original/)
+  }
+  const agreeing = scripted({}, {})
+  await readOriginals(agreeing.read)
+  assert.equal(agreeing.asked.length, 2)
+  const hopeless = scripted(failed, {}, { falhas: ['outra falha'] })
+  const [first, second] = await readOriginals(hopeless.read)
+  assert.equal(compareReadings(first, second, reading()).leitura_confiavel, false)
+})
+
+test('a changed version that fails is read once more and only passes if that one works', async () => {
+  const originals = await readOriginals(scripted({}, {}).read)
+  const broken = scripted(failed, failed)
+  const refused = compareReadings(...originals, await readChanged(broken.read, originals))
+  assert.equal(refused.reprovam.length, 1)
+  assert.deepEqual(broken.asked, [undefined, 1])
+  const flaky = scripted(failed, {})
+  const passed = compareReadings(...originals, await readChanged(flaky.read, originals))
+  assert.deepEqual(passed.reprovam, [])
+  assert.match(passed.instaveis[0]!, /falhou uma vez e funcionou na releitura/)
+  const noisy = scripted({ ...failed, console: ['erro da página: x'] }, {})
+  const kept = compareReadings(...originals, await readChanged(noisy.read, originals))
+  assert.equal(kept.reprovam[0]!.tipo, 'console')
 })

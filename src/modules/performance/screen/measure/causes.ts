@@ -1,6 +1,6 @@
 import { queued, repeated } from './chain-leads.js'
 import { type CauseInput, fileName, kb, type Lead } from './lead.js'
-import { type Audit, rows } from './metrics.js'
+import { rows } from './metrics.js'
 import { longTasks, shifts } from './page-leads.js'
 import { importersOf, sourceParts, type TreeNode } from './sources.js'
 
@@ -28,8 +28,7 @@ export const MAX_LEADS = 8
 const transfer = (bytes: number, kbps: number) => Math.round((bytes * 8) / kbps)
 
 const nodes = (input: CauseInput) =>
-  (input.report.audits['script-treemap-data'] as Audit | undefined)?.details as
-    { nodes?: TreeNode[] } | undefined
+  input.report.audits['script-treemap-data']?.details as { nodes?: TreeNode[] } | undefined
 
 /** Libraries and product files that weigh in a script, with who imports each library. */
 function heavySources(input: CauseInput): Lead[] {

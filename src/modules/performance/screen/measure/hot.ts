@@ -47,6 +47,16 @@ interface Origin {
   name: string
 }
 
+/** Name of the function at a mapped position, read from the original source when the map has it. */
+function nameAt(
+  artifact: SourceMapArtifact,
+  entry: { originalSource: string; originalLine: number; name?: string },
+): string {
+  const index = artifact.map?.sources?.findIndex((item) => item === entry.originalSource) ?? -1
+  const content = artifact.map?.sourcesContent?.[index] ?? ''
+  return enclosingName(content, entry.originalLine) ?? entry.name ?? 'função sem nome'
+}
+
 /** Original function of a frame, or null when it is a library or has no map. */
 function originOf(
   frame: ProfileNode['callFrame'],
@@ -58,11 +68,7 @@ function originOf(
   // A frame the map does not cover comes back with no source at all.
   if (!('originalSource' in entry) || !entry.originalSource) return null
   if (libraryOf(entry.originalSource) !== null) return null
-  const source = entry.originalSource
-  const index = found.artifact.map?.sources?.findIndex((item) => item === source) ?? -1
-  const content = found.artifact.map?.sourcesContent?.[index] ?? ''
-  const name = enclosingName(content, entry.originalLine) ?? (entry as { name?: string }).name
-  return { file: cleanSource(source), name: name ?? 'função sem nome' }
+  return { file: cleanSource(entry.originalSource), name: nameAt(found.artifact, entry) }
 }
 
 function decoders(maps: readonly SourceMapArtifact[]) {

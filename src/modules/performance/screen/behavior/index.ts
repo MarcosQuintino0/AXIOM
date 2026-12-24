@@ -6,10 +6,12 @@ import type { ChamadaEsperada } from '../script-extras.js'
 import { compareReadings, pictureName, trios } from './compare.js'
 import { comparePictures } from './pixels.js'
 import { readVersion } from './read.js'
+import { readChanged, type Reader, readOriginals } from './reread.js'
 import type { ReadInput, ScreenReading } from './types.js'
 
 export { compareReadings } from './compare.js'
 export { readVersion } from './read.js'
+export { type Place, readChanged, type Reader, readOriginals } from './reread.js'
 export type { ReadInput, ScreenReading, SituationReading } from './types.js'
 
 /** Start one version, run the reading while it is up and stop it. */
@@ -46,14 +48,15 @@ export function saveDifferenceImages(
   }
 }
 
-/** Read the original twice and the changed version once, compare and save the pictures. */
+/**
+ * Read the original twice and the changed version once, repeating a situation where a step failed
+ * unevenly, then compare and save the pictures.
+ */
 export async function compareBehavior(input: BehaviorInput): Promise<ComportamentoDeTela> {
-  const read = () => readVersion(input)
-  const [first, second] = await input.serve(
-    'original',
-    async (): Promise<[ScreenReading, ScreenReading]> => [await read(), await read()],
-  )
-  const changed = await input.serve('alterada', read)
+  const read: Reader = (only) => readVersion(input, only)
+  const originals = await input.serve('original', () => readOriginals(read))
+  const changed = await input.serve('alterada', () => readChanged(read, originals))
+  const [first, second] = originals
   const readings = { first, second, changed }
   const declared = input.declared ?? input.script.chamadas_esperadas ?? []
   const behaviour = compareReadings(readings.first, readings.second, changed, declared)

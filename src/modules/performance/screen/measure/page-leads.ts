@@ -1,7 +1,7 @@
 import type { ChamadaDaTela } from '../../../../contracts/screen-measure.js'
 import { type HotFunction, hotFunctions } from './hot.js'
 import { type CauseInput, fileName, type Lead } from './lead.js'
-import { type Audit, rows } from './metrics.js'
+import { rows } from './metrics.js'
 
 /** A long task blocks only past this; less than it in one file is noise. */
 const BLOCKING_LIMIT_MS = 50
@@ -34,7 +34,7 @@ interface Breakdown {
 
 /** Start times of the tasks that are mostly the browser calculating layout and painting. */
 function drawingTasks(input: CauseInput): Set<number> {
-  const details = (input.report.audits['long-tasks'] as Audit | undefined)?.details as
+  const details = input.report.audits['long-tasks']?.details as
     { debugData?: { tasks?: Breakdown[] } } | undefined
   const drawing = (details?.debugData?.tasks ?? []).filter(
     (task) =>

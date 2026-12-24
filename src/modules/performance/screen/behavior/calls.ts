@@ -1,5 +1,4 @@
 import type { ChamadaEsperada } from '../script-extras.js'
-import { sameLines } from './lines.js'
 import type { SituationReading } from './types.js'
 
 type Text = { original: string; alterada: string }
@@ -7,7 +6,7 @@ type Text = { original: string; alterada: string }
 export interface CallComparison {
   refused?: Text
   declared?: Text
-  /** How many, which, in which order or how many at once. */
+  /** How many or which calls changed, or more of them now run at once. */
   changed: boolean
   unstable: string[]
   /** Declarations that happened exactly here. */
@@ -87,15 +86,14 @@ function classify(
   }
 }
 
-/** Order and simultaneity only count when the two readings of the original agree on them. */
-function shapeChanged(first: Shape, second: Shape, changed: Shape): boolean {
-  return (
-    (sameLines(first.chamadas, second.chamadas) && !sameLines(first.chamadas, changed.chamadas)) ||
-    (first.simultaneas === second.simultaneas && first.simultaneas !== changed.simultaneas)
-  )
-}
-
 type Shape = Pick<SituationReading, 'chamadas' | 'simultaneas'>
+
+/**
+ * More calls at once than either reading of the original had. Order is not looked at: calls made
+ * side by side start in any order.
+ */
+const busier = (first: Shape, second: Shape, changed: Shape): boolean =>
+  changed.simultaneas > Math.max(first.simultaneas, second.simultaneas)
 
 /** Compare the data calls of one situation. */
 export function compareCalls(
@@ -111,7 +109,7 @@ export function compareCalls(
   const different = differing(a, b, c)
   return {
     ...classify(different, { original: a, changed: c }, declared),
-    changed: different.length > 0 || shapeChanged(first, second, changed),
+    changed: different.length > 0 || busier(first, second, changed),
     unstable: [...loose],
   }
 }

@@ -173,6 +173,14 @@ function pictures(all: Trio[]): ComportamentoDeTela['imagens'] {
   })
 }
 
+/** Readings that had to be repeated come first in the list, so they are never cut off. */
+const notes = (all: Trio[]) =>
+  all.flatMap((trio) =>
+    [trio.first, trio.second, trio.changed].flatMap((reading) =>
+      (reading.avisos ?? []).map((note) => `${placeOf(trio)}: ${note}`),
+    ),
+  )
+
 /** The larger of the two readings of the original, so that noise never looks like an increase. */
 const callCounts = (all: Trio[]): ComportamentoDeTela['chamadas_por_situacao'] =>
   all.map(({ first, second, changed }) => ({
@@ -242,7 +250,7 @@ export function compareReadings(
     reprovam: capped(found.refused),
     declaradas: capped(found.declared),
     imagens: pictures(all),
-    instaveis: [...found.unstable].slice(0, MAX_UNSTABLE_LISTED),
+    instaveis: [...notes(all), ...found.unstable].slice(0, MAX_UNSTABLE_LISTED),
     chamadas_mudaram: found.callsChanged,
     chamadas_por_situacao: callCounts(all),
   }

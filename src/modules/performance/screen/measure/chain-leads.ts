@@ -67,6 +67,7 @@ export function queued(input: CauseInput): Lead[] {
   })
 }
 
+/** Leads for the same call made more than once in one opening. */
 export function repeated(input: CauseInput): Lead[] {
   const groups = new Map<string, ChamadaDaTela[]>()
   for (const call of input.calls.filter((item) => item.tipo === 'dados' && item.vezes > 1))

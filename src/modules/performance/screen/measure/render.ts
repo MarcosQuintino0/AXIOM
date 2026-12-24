@@ -5,9 +5,11 @@ import type {
 } from '../../../../contracts/screen-measure.js'
 import { kb, type Lead, MAX_LEADS } from './causes.js'
 
+/** A time with its unit, or that it was not measured. */
 export const ms = (value: number | null) =>
   value === null ? 'não medido' : `${value.toLocaleString('pt-BR')} ms`
 
+/** The layout shift score, or that it was not measured. */
 export const shift = (value: number | null) =>
   value === null ? 'não medido' : value.toLocaleString('pt-BR', { maximumFractionDigits: 3 })
 
