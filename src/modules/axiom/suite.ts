@@ -64,7 +64,9 @@ function play(request: SuiteRequest, command: Command, args: string[], more: Nod
 const checked = (request: SuiteRequest, command: Command) =>
   withArea(async (area) => {
     const { script, output } = await planFiles(area)
-    await play(request, command, ['--list', '--reporter=' + script], { AXIOM_PLAN_FILE: output })
+    await play(request, command, ['--list', '--retries=0', '--reporter=' + script], {
+      AXIOM_PLAN_FILE: output,
+    })
     return refusal(output, request.tests, request.base)
   })
 /** A retry would hide a failure, so each round has a single attempt. */

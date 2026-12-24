@@ -36,6 +36,7 @@ interface Call {
 interface Listed {
   name: string
   base: string
+  retries?: number
 }
 /** By default the plan lists what the first report has. */
 const names = (report = '', address = ''): Listed[] =>
@@ -179,6 +180,7 @@ test('nothing runs outside the approved address or the approved tests', async ()
       ],
       /fora do plano: t e apagar/,
     ],
+    [[{ name: 't', base, retries: 2 }], /repete sozinho quando falha/],
     [[], /Nenhum teste da pasta local tem o nome/],
   ]
   for (const [listed, reason] of cases) {

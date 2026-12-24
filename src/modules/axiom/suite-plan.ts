@@ -10,6 +10,7 @@ const reporter = `module.exports = class {
     const tests = suite.allTests().map((test) => ({
       name: test.titlePath().slice(3).join('${separator}'),
       base: String(test.parent.project()?.use.baseURL ?? ''),
+      retries: test.retries,
     }))
     require('node:fs').writeFileSync(process.env.AXIOM_PLAN_FILE, JSON.stringify(tests))
   }
@@ -45,6 +46,9 @@ export async function refusal(output: string, names: string[], base: string) {
   if (!tests.length) return 'Nenhum teste da pasta local tem o nome que está no plano.'
   const extra = tests.find((item) => !names.includes(String(item.name)))
   if (extra) return `A seleção alcança um teste fora do plano: ${String(extra.name).slice(0, 200)}.`
+  const again = tests.find((item) => Number(item.retries) > 0)
+  if (again)
+    return `O teste ${String(again.name).slice(0, 200)} repete sozinho quando falha, o que esconde falha intermitente.`
   const away = tests.find((item) => originOf(String(item.base)) !== new URL(base).origin)
   if (!away) return ''
   const found = originOf(String(away.base)) || 'nenhum endereço'
