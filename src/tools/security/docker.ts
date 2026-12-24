@@ -115,7 +115,7 @@ export function dockerArgs(plan: ToolPlan, name: string): string[] {
     '--security-opt',
     'no-new-privileges',
     '--memory',
-    '2g',
+    plan.memory ?? '2g',
     '--cpus',
     '2',
     '--pids-limit',

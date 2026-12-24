@@ -36,8 +36,18 @@ export interface K6Run {
   summaryFile: string
 }
 
+/**
+ * On Linux the container shares the network of the machine, the only way to reach a backend that
+ * listens just on 127.0.0.1. Docker Desktop reaches it through a special name instead.
+ */
+const sharesNetwork = (platform: NodeJS.Platform) => platform === 'linux'
+
+/** At the rates a mission allows k6 stays far below this. */
+const K6_MEMORY = '1g'
+
 /** Address of the backend as seen from inside the k6 container. */
-export function containerAddress(address: string): string {
+export function containerAddress(address: string, platform = process.platform): string {
+  if (sharesNetwork(platform)) return new URL(address).toString().replace(/\/$/, '')
   const url = new URL(address)
   if (/^(localhost|.*\.localhost|127(\.\d+){3}|\[::1\])$/.test(url.hostname))
     url.hostname = 'host.docker.internal'
@@ -106,7 +116,7 @@ function publicBlocks(start: number, bits: number): string[] {
 export const BLOCKED_RANGES: readonly string[] = [...publicBlocks(0, 0), '2000::/3', '64:ff9b::/96']
 
 /** Docker arguments. Secrets are passed by name only, so their values never reach the command. */
-export function k6Args(input: K6Input, name: string): string[] {
+export function k6Args(input: K6Input, name: string, platform = process.platform): string[] {
   const args = dockerArgs(
     {
       tool: 'k6',
@@ -126,10 +136,11 @@ export function k6Args(input: K6Input, name: string): string[] {
       ],
       output: 'resumo.json',
       timeoutS: input.timeoutMs / 1000,
-      hostGateway: true,
+      ...(sharesNetwork(platform) ? { network: 'host' } : { hostGateway: true }),
+      memory: K6_MEMORY,
       env: {
         ...input.env,
-        ENDERECO_API: containerAddress(input.address),
+        ENDERECO_API: containerAddress(input.address, platform),
         ARQUIVO_RESUMO: '/saida/resumo.json',
       },
     },
