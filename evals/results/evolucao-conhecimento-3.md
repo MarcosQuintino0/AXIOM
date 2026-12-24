@@ -89,7 +89,8 @@ presença de segunda consulta coincidiram nas 240 perguntas de cada grupo.
 A V10 passou nos 240 pacotes. Dos 264 pacotes da candidata, 21 indicaram
 uma citação relacionada por meio de um campo experimental de apoio à
 leitura que o contrato da V10 não reconhece. O novo verificador recusou
-os 21. Destes, 18 pertenciam a respostas com prova completa. Se exigirmos
+os 21. Dezoito atingiram perguntas distintas com prova completa.
+Só a primeira entrega usa essa relação experimental. Se exigirmos
 também esse contrato, restam **69/200**, abaixo dos 73/200 da V10.
 O problema é de representação do vínculo. As linhas foram conferidas
 contra o texto original. Manter as duas leituras e bloquear a promoção.

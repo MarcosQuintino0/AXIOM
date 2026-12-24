@@ -1,8 +1,8 @@
 import type { KnowledgeRecord, KnowledgeView } from '../../src/context/knowledge/index.js'
 import { valid } from '../../src/context/knowledge/merge.js'
 import { isRecord, requireThat } from '../../src/core/shared/assertions.js'
-import { supportFor, type SupportAnchor } from '../../src/modules/knowledge/support.js'
 import { glossaryEntry } from '../../src/modules/knowledge/language.js'
+import { type SupportAnchor, supportFor } from '../../src/modules/knowledge/support.js'
 
 /** The budget of the frozen V10 study. */
 export const bounds = { limit: 5, maxChars: 6000 } as const
