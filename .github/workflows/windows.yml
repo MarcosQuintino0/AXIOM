@@ -1,19 +1,18 @@
 name: Qualidade Windows
-# Runs before integration (label pronto-para-integrar), on changes that need both systems
-# and after every merge into develop.
+# Runs before integration (label pronto-para-integrar) and on changes that need both systems.
+# There is no run after the merge: scripts/integrar.ts requires the branch to contain develop, so
+# the squashed tree is the one already tested here. The push on develop repeats Linux only.
 on:
   pull_request:
     branches: [develop, main]
     types: [opened, synchronize, reopened, ready_for_review, labeled]
-  push:
-    branches: [develop]
 permissions:
   contents: read
 concurrency:
-  group: windows-${{ github.event.pull_request.number || github.sha }}
+  group: windows-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 env:
-  QA_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+  QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
 jobs:
   plan:
     name: Plano Windows
@@ -49,14 +48,8 @@ jobs:
           if [ "$QA_EVENT" = pull_request ] && git show "$QA_BASE_SHA:scripts/ci/plan.ts" > "$RUNNER_TEMP/plan.mts" 2>/dev/null; then
             node "$RUNNER_TEMP/plan.mts"
           else
-            # Push to develop or a base without the planner: run everything.
-            {
-              echo 'plan={"mode":"completo","windows":true,"tests":"all","shards":[1,2,3,4,5,6]}'
-              echo 'mode=completo'
-              echo 'windows=true'
-              echo 'shards=[1,2,3,4,5,6]'
-              echo "started=$(date +%s)000"
-            } >> "$GITHUB_OUTPUT"
+            # A push, or a base without the planner: any event but a PR runs everything.
+            QA_EVENT=push node scripts/ci/plan.ts
           fi
 
   static:

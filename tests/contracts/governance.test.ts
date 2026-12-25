@@ -165,6 +165,17 @@ test('rejects another source, main, a draft, pending checks or ambiguous validat
   }
 })
 
+test('asks GitHub whether the head contains the develop branch of now', () => {
+  const { run } = mock()
+  const compared: string[] = []
+  integrate(['12', sha, '--integrar'], (...args) => {
+    if (args[1]?.includes('/compare/')) compared.push(args[1])
+    return run(...args)
+  })
+  const path = 'repos/MarcosQuintino0/QA-inteligence/compare/develop...' + sha
+  assert.deepEqual(compared, [path, path])
+})
+
 test('stops if the base advances or the reviewed commit changes before integration', () => {
   for (const args of [
     [{}, 'diverged'],

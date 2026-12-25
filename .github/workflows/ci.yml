@@ -46,14 +46,8 @@ jobs:
           if [ "$QA_EVENT" = pull_request ] && git show "$QA_BASE_SHA:scripts/ci/plan.ts" > "$RUNNER_TEMP/plan.mts" 2>/dev/null; then
             node "$RUNNER_TEMP/plan.mts"
           else
-            # Push to develop or a base without the planner: run everything.
-            {
-              echo 'plan={"mode":"completo","windows":true,"tests":"all","shards":[1,2,3,4,5,6]}'
-              echo 'mode=completo'
-              echo 'windows=true'
-              echo 'shards=[1,2,3,4,5,6]'
-              echo "started=$(date +%s)000"
-            } >> "$GITHUB_OUTPUT"
+            # A push, or a base without the planner: any event but a PR runs everything.
+            QA_EVENT=push node scripts/ci/plan.ts
           fi
 
   static:

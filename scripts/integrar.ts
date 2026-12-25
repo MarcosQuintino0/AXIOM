@@ -233,14 +233,17 @@ export function integrate(args: string[], run = gh) {
     validate(pr, id, sha, workflowFiles(run, sha))
     return pr
   }
+  // Compared with the branch itself, not with the base recorded in the PR: only a head that
+  // contains develop squashes into the tree that the CI tested.
+  const upToDate = () => {
+    const path = 'repos/' + repo + '/compare/develop...' + sha
+    requireThat(
+      run('api', path, '--jq', '.status') === 'ahead',
+      'Atualize a branch com develop e valide novamente',
+    )
+  }
   const first = review()
-  const comparison = run(
-    'api',
-    'repos/' + repo + '/compare/' + first.baseRefOid + '...' + sha,
-    '--jq',
-    '.status',
-  )
-  requireThat(comparison === 'ahead', 'Atualize a branch com develop e valide novamente')
+  upToDate()
   const gates = changedGates(run, id)
   requireThat(
     confirmed || !gates.length,
@@ -252,6 +255,7 @@ export function integrate(args: string[], run = gh) {
     current.baseRefOid === first.baseRefOid && current.headRefName === first.headRefName,
     'A base ou a origem mudou. Reavalie o PR',
   )
+  upToDate()
   run('pr', 'merge', id, '--repo', repo, '--squash', '--match-head-commit', sha)
   const merged = read()
   requireThat(
