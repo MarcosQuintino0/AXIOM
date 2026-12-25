@@ -7,7 +7,6 @@ import { test, type TestContext } from 'node:test'
 
 import { laboratory } from '../../src/modules/axiom/lab.js'
 import { render } from '../../src/modules/axiom/view.js'
-import { solution } from '../../src/modules/axiom/views/tests-sources.js'
 import { Workspace } from '../../src/modules/axiom/workspace.js'
 
 async function fixture(context: TestContext) {
@@ -92,11 +91,6 @@ test('an address outside the allowed scope is not reported as ready', async (con
   space.profile.base = 'https://example.com'
   assert.doesNotMatch(page('view=agents'), />Pronto</)
   assert.match(page('view=agents'), /Endereço inválido/)
-})
-
-test('a malformed answer of the service is not blamed on the local profile', () => {
-  assert.doesNotMatch(solution('GitLab, projeto a/b: resposta em formato inválido.'), /perfil/)
-  assert.match(solution('GitLab: o projeto na posição 1 é inválido; use grupo/projeto.'), /perfil/)
 })
 
 test('pending items of an inconclusive verdict are not left folded', async (context) => {

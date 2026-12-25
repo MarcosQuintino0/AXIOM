@@ -153,6 +153,7 @@ test('writes cannot overwrite declared files, generated scripts or code', () => 
 
 test('false refusals the Aurora and Boreal runs hit are gone', () => {
   assert.equal(proofProblems(['echo "custo $5 e total $"']), '')
+  assert.equal(proofProblems(['ID=$(curl -s $BASE/a | head -c 3); curl -s $BASE/b/$ID']), '')
   assert.equal(proofProblems(['curl -s -G --data-urlencode q=a $BASE/s']), '')
   const prep = {
     variaveis: [

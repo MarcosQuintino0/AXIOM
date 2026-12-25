@@ -95,12 +95,18 @@ test('counts only proven improvements in the headline, in singular and plural', 
 })
 
 test('says how much faster without overstating small or worse results', () => {
+  for (const [before, after, text] of [
+    [92.3, 30.7, '3 vezes mais rápida'],
+    [120, 100, '16,7% mais rápida'],
+    [104, 100, '3,85% mais rápida'],
+    [100, 100, 'Sem diferença'],
+    [100, 100.001, 'Sem diferença'],
+    [100, 104, '4% mais lenta'],
+    [100, 130, '30% mais lenta'],
+    [0, 10, 'não medido'],
+  ] as const)
+    assert.equal(speedText(before, after, 'a'), text, `${before} para ${after}`)
   assert.equal(speedText(162.6, 32.9, 'o'), '4,9 vezes mais rápido')
-  assert.equal(speedText(92.3, 30.7, 'a'), '3 vezes mais rápida')
-  assert.equal(speedText(120, 100, 'a'), '16,7% mais rápida')
-  assert.equal(speedText(100, 100, 'a'), 'Sem diferença')
-  assert.equal(speedText(100, 130, 'a'), '30% mais lenta')
-  assert.equal(speedText(0, 10, 'a'), 'não medido')
 })
 
 test('refuses a whole-system comparison that is missing, unsafe or altered', async (t) => {

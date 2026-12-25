@@ -6,7 +6,7 @@
 | Correção | Reprodução anterior, teste direcionado, suíte completa e revisão independente. |
 | Skill | Validação do contrato, pedido que deve ativá-la e outro que não deve, simulação funcional e revisão independente. |
 | Arquitetura ou processo | Cenário válido e tentativas inválidas, compatibilidade, comparação anterior, suíte completa e revisão independente. |
-| Descoberta de defeitos | Acrescente [experimento controlado](experimentos.md) quando o comportamento de descoberta mudar. |
+| Descoberta de defeitos | Acrescente [experimento controlado](experimentos.md) quando o comportamento de descoberta mudar, mesmo em correção. |
 
 ## Como a CI decide o que rodar
 
@@ -16,7 +16,7 @@ O trabalho Plano lê os arquivos alterados e usa a versão do script da base do 
 | --- | --- | --- |
 | Só `.md` | Verificadores de documentos e os testes que leem documentos | Aprovado sem suíte |
 | Código em rascunho | Estática e testes ligados à mudança (todos, se não der para saber) | Não roda |
-| Código pronto | Suíte completa em até 6 partes, com cobertura | Só com o rótulo `pronto-para-integrar` |
+| Código pronto | Suíte completa em 6 a 8 partes, com cobertura | Só com o rótulo `pronto-para-integrar` |
 | Configuração, pacotes, CI, scripts, `src/core`, `src/contracts`, `tests/support`, caminho desconhecido ou PR para main | Completo | Completo |
 | Depois de cada merge na develop | Completo | Não roda |
 

@@ -8,6 +8,8 @@ import type { RunDetail } from '../../src/modules/axiom/github.js'
 import type { TestResult } from '../../src/modules/axiom/junit.js'
 import { examples, laboratory } from '../../src/modules/axiom/lab.js'
 import type { Pipeline } from '../../src/modules/axiom/sources.js'
+import { connections } from '../../src/modules/axiom/views/connections.js'
+import { repos } from '../../src/modules/axiom/views/repos.js'
 import { run } from '../../src/modules/axiom/views/run.js'
 import { runs } from '../../src/modules/axiom/views/runs.js'
 import { suite } from '../../src/modules/axiom/views/suite.js'
@@ -73,6 +75,11 @@ test('the automations table opens the automation and each bar opens its run', as
   assert.match(html, /href="\?view=run&amp;project=demo%2Fapi&amp;id=4582"/)
   assert.match(html, /aria-label="Execução 4582, branch main, [^"]+: Falhou"/)
   assert.match(html, /Mais antiga à esquerda/)
+  // The failure comes first, then the project without a reading, never passed off as fine.
+  assert.ok(html.indexOf('demo/api') < html.indexOf('demo/confiabilidade'))
+  assert.ok(html.indexOf('demo/confiabilidade') < html.indexOf('demo/web'))
+  assert.match(html, /Confiabilidade está sem leitura\./)
+  assert.doesNotMatch(html, /Outra situação/)
 })
 
 test('an automation shows its last failures, its runs and when it broke', async (t) => {
@@ -215,6 +222,7 @@ test('hostile names from the report and the service are escaped', async (t) => {
     pipelines: snapshot.pipelines.map((item) => ({
       ...item,
       ref: hostile,
+      sha: '<i>y</i>',
       title: hostile,
       url: 'javascript:alert(1)',
     })),
@@ -222,10 +230,14 @@ test('hostile names from the report and the service are escaped', async (t) => {
   const text = { message: hostile, detail: hostile, expected: hostile, file: hostile }
   const job = { id: 1, name: hostile, status: 'failed', started: '', ended: '', steps: [] }
   answer(space, () => ({ jobs: [job], tests: [result(hostile, text)], gap: '' }))
+  space.snapshot.gaps = ['GitLab, projeto <img>: erro HTTP 500.']
   const query = `${api}&id=4582&test=${encodeURIComponent(hostile)}`
   const html = run(props(query)) + suite(props(api)) + suites(props()) + runs(props())
   assert.doesNotMatch(html, /<img|javascript:/)
+  assert.doesNotMatch(html, /<i>y</)
   assert.match(html, /&lt;img src=x/)
+  const others = repos(props()) + connections(props('project=<img>')) + runs(props('project=<img>'))
+  assert.doesNotMatch(others, /<i>y<|<img/)
 })
 
 test('a run that was not read has a way back', async (t) => {

@@ -11,6 +11,7 @@ const files: Record<string, string> = {
   'src/app.ts': 'export const size = 1\n',
   'src/build/plan.ts': 'export const plan = 1\n',
   'src/coverage/policy.ts': 'export const policy = 1\n',
+  'src/data/rates.ts': 'export const rate = 1\n',
   '.angular/cache/x/chunk.js': 'var a = 1\n',
   '.vite/deps/lib.js': 'var a = 1\n',
   '.next/cache/page.js': 'var a = 1\n',
@@ -18,6 +19,12 @@ const files: Record<string, string> = {
   'coverage/report.js': 'var a = 1\n',
   'build/main.js': 'var a = 1\n',
   '.eslintcache': '[]\n',
+  // A build folder is one at the root of a project, never a route of the pages.
+  'app/build/page.tsx': 'export const page = 1\n',
+  'public/build/app.js': 'var a = 1\n',
+  'static/js/dist/app.js': 'var a = 1\n',
+  'web/package.json': '{ "v": 1 }\n',
+  'web/out/page.js': 'var a = 1\n',
 }
 
 function write(folder: string, content: (name: string) => string): void {
@@ -44,8 +51,16 @@ test('caches and build outputs stay out of the diff, and source folders stay in'
   )
   assert.deepEqual(
     [...text.matchAll(/^diff --git a\/(\S+)/gm)].map((match) => match[1]),
-    ['src/app.ts', 'src/build/plan.ts', 'src/coverage/policy.ts'],
+    [
+      'app/build/page.tsx',
+      'src/app.ts',
+      'src/build/plan.ts',
+      'src/coverage/policy.ts',
+      'src/data/rates.ts',
+      'web/package.json',
+    ],
   )
+  assert.match(withoutGenerated(text), /app\/build\/page\.tsx/)
   assert.deepEqual(leftOut, [])
 })
 

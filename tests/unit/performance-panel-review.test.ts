@@ -11,7 +11,6 @@ import { renderPanel } from '../../src/modules/performance/report/panel.js'
 import { renderSummary } from '../../src/modules/performance/report/summary.js'
 import { buildTicket } from '../../src/modules/performance/report/ticket.js'
 import { renderMarkdown } from '../../src/modules/performance/report/ticket-markdown.js'
-import { speedText } from '../../src/modules/performance/report/words.js'
 import {
   diffOf,
   fictitiousFindings,
@@ -178,12 +177,6 @@ test('tells where a p99 gain is without hiding that the p95 got worse', async (t
     renderMarkdown(buildTicket(proven, proven.comparacao!)),
     /No p95 piorou: de 300 ms para 330 ms/,
   )
-})
-
-test('uses a percentage below one and a half times, also for a worse time', () => {
-  assert.equal(speedText(100, 104, 'a'), '4% mais lenta')
-  assert.equal(speedText(104, 100, 'a'), '3,85% mais rápida')
-  assert.equal(speedText(100, 100.001, 'a'), 'Sem diferença')
 })
 
 test('keeps the ids of the views apart from any finding id', async (t) => {

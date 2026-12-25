@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 
 import { ESLint, Linter } from 'eslint'
 
-import { runGate } from '../../scripts/gates/execute.js'
+import { queues, runGate, runGates } from '../../scripts/gates/execute.js'
 import { approved, plan, type Result } from '../../scripts/gates/policy.js'
 import { summary } from '../../scripts/gates/report.js'
 
@@ -16,7 +19,7 @@ const passed: Result[] = rules.map((rule) => ({
   warnings: [],
 }))
 
-test('a release needs every required result once, with a successful exit', () => {
+test('a release needs every required result once, with a successful exit', async () => {
   assert.equal(approved(rules, passed), true)
   assert.equal(approved([], []), false)
   assert.equal(approved(rules, passed.slice(1)), false)
@@ -28,7 +31,7 @@ test('a release needs every required result once, with a successful exit', () =>
       row.command === rule.command ? { ...row, exitCode: 1 } : row,
     )
     assert.equal(approved(rules, changed), false)
-    const unavailable = runGate(rule, process.execPath, new Set())
+    const unavailable = await runGate(rule, process.execPath, new Set())
     assert.equal(unavailable.status, 'unavailable')
     const forged = changed.map((row) =>
       row.command === rule.command
@@ -37,6 +40,30 @@ test('a release needs every required result once, with a successful exit', () =>
     )
     assert.equal(approved(rules, forged), false)
   }
+})
+
+test('simultaneous checks run each rule once, keep the order and report a failure', async (context) => {
+  const checks = plan('static')
+  assert.deepEqual(queues(checks, false), [checks])
+  const together = queues(checks, true)
+  assert.ok(together.length > 1)
+  assert.deepEqual(new Set(together.flat()), new Set(checks))
+  assert.equal(together.flat().length, checks.length)
+  const folder = mkdtempSync(join(tmpdir(), 'qa-gates-'))
+  context.after(() => rmSync(folder, { recursive: true, force: true }))
+  const npm = join(folder, 'npm.mjs')
+  writeFileSync(npm, "process.exitCode = process.argv[3] === 'format:check' ? 1 : 0")
+  const some = checks.filter((rule) => ['lint', 'format:check', 'typecheck'].includes(rule.command))
+  const results = await runGates(some, npm, new Set(some.map((rule) => rule.command)), true)
+  assert.deepEqual(
+    results.map((row) => [row.command, row.status]),
+    [
+      ['typecheck', 'passed'],
+      ['lint', 'passed'],
+      ['format:check', 'failed'],
+    ],
+  )
+  assert.equal(approved(some, results), false)
 })
 
 test('a reviewed integrity change with a successful exit can include informational notes', () => {

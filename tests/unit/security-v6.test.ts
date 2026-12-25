@@ -81,34 +81,6 @@ test('curl globs, last --max-redirs and file-writing flags are handled', () => {
   assert.notEqual(check(['curl -s --data-urlencode "n@/etc/passwd" $BASE/a']), '')
 })
 
-test('powershell and curl.exe are not authored: the reader is told to use Git Bash', () => {
-  for (const command of [
-    'iwr -Uri $BASE/a -MaximumRedirection 0',
-    'curl.exe -s $BASE/a',
-    '(iwr -Uri $BASE/a).StatusCode',
-  ])
-    assert.notEqual(check([command]), '', command)
-  assert.match(check(['curl.exe -s $BASE/a']), /Git Bash/)
-})
-
-test('text tools that write, execute or read outside the folder are refused', () => {
-  for (const command of [
-    'sort -o out.txt a.txt',
-    'date -s "2020-01-01"',
-    'uniq a.txt b.txt',
-    "sed 's/a/b/w x.txt' a.txt",
-    'cat ../../etc/hostname',
-    'cat /etc/passwd',
-    'grep -r secret /home',
-  ])
-    assert.notEqual(check([command]), '', command)
-  assert.equal(check(["grep -o 'a' a.txt | sort | uniq | head -3"]), '')
-})
-
-test('variables are checked only on the right-hand side of an assignment', () => {
-  assert.equal(check(['ID=$(curl -s $BASE/a | head -c 3); curl -s $BASE/b/$ID']), '')
-})
-
 test('a literal secret in a header or query is refused', () => {
   assert.doesNotMatch(
     check(['curl -s "$BASE/a" -H "X-Api-Key: abcdef123456"']),

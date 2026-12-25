@@ -1,0 +1,1 @@
+A CI usa os quatro núcleos de cada máquina, e um teste novo divide a máquina com os outros por padrão. As exceções ficam em uma [lista com o motivo](quality/serial-files.json), e o número de partes acompanha o tamanho da suíte. Impacto PATCH.

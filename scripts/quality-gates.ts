@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 import { isRecord } from '../src/contracts/record.js'
-import { runGate } from './gates/execute.js'
+import { runGates } from './gates/execute.js'
 import { plan } from './gates/policy.js'
 import { summary } from './gates/report.js'
 import { currentRevision } from './observatory/report.js'
@@ -21,7 +21,9 @@ const commands = new Set(
     .filter(([, cmd]) => typeof cmd === 'string' && cmd.trim())
     .map(([name]) => name),
 )
-const results = expected.map((rule) => runGate(rule, process.env.npm_execpath ?? '', commands))
+// Only the CI has memory for simultaneous checks. The computer of a developer keeps the queue.
+const together = process.env.CI === 'true' && profile === 'static'
+const results = await runGates(expected, process.env.npm_execpath ?? '', commands, together)
 if (currentRevision(process.cwd()) !== revision)
   throw new Error('Revision changed during quality checks')
 const { html, data } = summary(profile, expected, results)

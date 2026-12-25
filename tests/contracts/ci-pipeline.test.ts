@@ -174,14 +174,21 @@ test('the local check runs only the changed tests after a broad change', (t) => 
 function part(
   t: TestContext,
   files: Record<string, string>,
-  { shard = '1', tests = Object.keys(files) } = {},
+  { shard = '1', tests = Object.keys(files), silence = '300000' } = {},
 ) {
   const { root, write, node } = project(t)
   for (const [file, text] of Object.entries(files)) write(file, text)
   const temp = join(root, 'temp')
   mkdirSync(temp)
   const plan = JSON.stringify({ mode: 'rascunho', windows: false, tests, shards: [1] })
-  const env = { PLAN: plan, SHARD: shard, TMPDIR: temp, TMP: temp, TEMP: temp }
+  const env = {
+    PLAN: plan,
+    SHARD: shard,
+    TMPDIR: temp,
+    TMP: temp,
+    TEMP: temp,
+    QA_SILENCE_MS: silence,
+  }
   const result = node('shard.ts', env)
   return { ...result, manifest: existsSync(join(root, 'artifacts/ci')) }
 }
@@ -196,6 +203,16 @@ test('a part whose results cannot be attributed fails instead of being recorded'
   const unknown = part(t, files, { shard: '2' })
   assert.match(unknown.stderr, /Unknown part: 2/)
   assert.equal(unknown.manifest, false)
+})
+
+test('a file that never ends fails the part with its name in the log', (t) => {
+  // Ends by itself later, so that no process is left on the computer.
+  const open = passing + 'setTimeout(() => {}, 15_000)\n'
+  const files = { 'tests/unit/a.test.ts': passing, 'tests/unit/open.test.ts': open }
+  const stuck = part(t, files, { silence: '4000' })
+  assert.equal(stuck.status, 1, stuck.stderr)
+  assert.match(stuck.stderr, /Parado há 4 s: tests\/unit\/open\.test\.ts/)
+  assert.doesNotMatch(stuck.stdout, /Parte 1:/)
 })
 
 test('a cleanup failure after complete results does not fail the part', (t) => {
