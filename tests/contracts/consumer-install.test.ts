@@ -15,7 +15,8 @@ const execute = promisify(execFile)
 const checkout = fileURLToPath(new URL('../..', import.meta.url))
 const packageName = 'qa-intelligence'
 const flags = ['--offline', '--ignore-scripts', '--no-audit', '--no-fund']
-const options = { encoding: 'utf8', timeout: 60_000, windowsHide: true } as const
+// Installing the browser measurement packages takes over a minute on the Windows runner.
+const options = { encoding: 'utf8', timeout: 180_000, windowsHide: true } as const
 
 interface PackageMetadata {
   name: string

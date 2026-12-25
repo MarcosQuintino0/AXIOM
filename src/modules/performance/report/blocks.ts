@@ -22,8 +22,21 @@ export function list(items: readonly string[], ordered = false): string {
   return `<${tag}>${items.map((item) => `<li>${esc(item)}</li>`).join('')}</${tag}>`
 }
 
+/** Pairs of a quick proof, told by the typical time. */
+function quickPairsTable({ pares }: Comparacao): string {
+  const rows = pares.map(({ original, alterada }, index) => [
+    `Par ${index + 1}`,
+    ms(original.mediana_ms),
+    ms(alterada.mediana_ms),
+    `${num(original.respostas)} / ${num(alterada.respostas)}`,
+  ])
+  const head = ['Par', 'Tempo típico antes', 'Tempo típico depois', 'Respostas antes / depois']
+  return table(head, rows, [1, 2, 3])
+}
+
 /** Every pair of rounds with the numbers behind the chart. */
 export function pairsTable(comparison: Comparacao): string {
+  if (comparison.medida_principal === 'mediana') return quickPairsTable(comparison)
   const rows = comparison.pares.map((pair, index) => [
     `Par ${index + 1}`,
     ms(pair.original.p99_ms),

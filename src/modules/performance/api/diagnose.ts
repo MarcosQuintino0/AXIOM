@@ -2,6 +2,7 @@ import type { Consulta } from '../../../contracts/performance.js'
 import {
   type DatabaseTarget,
   explain,
+  nextTransaction,
   type Plan,
   readStatements,
   resetStatements,
@@ -9,7 +10,7 @@ import {
 } from '../../../tools/performance/postgres.js'
 import { round2 } from '../shared/statistics.js'
 import { loginUsers, send } from './equivalence.js'
-import type { ProbeFile, ProbeRequest } from './requests.js'
+import { isRead, type ProbeFile, type ProbeRequest } from './requests.js'
 import { cacheHides } from './statistics.js'
 
 const DEFAULT_REPETITIONS = 10
@@ -21,6 +22,8 @@ export interface RequestDiagnosis {
   consultas_por_requisicao: number
   /** Absent for a write, which is not repeated just to be counted. */
   consultas_na_primeira_chamada?: number
+  /** A call declared as a read, during which the database wrote nothing. */
+  sem_gravacao?: true
   tempo_sql_por_requisicao_ms: number
   consultas: Consulta[]
   planos: (Plan & { sql: string })[]
@@ -42,7 +45,7 @@ export const totalQueries = (consultas: readonly Consulta[]): number =>
 
 /** A case of invalid input, refused on purpose. A refused login or a server error is not one. */
 const refusedCase = (item: ProbeRequest, status: number) =>
-  item.metodo === 'GET' && status >= 400 && status < 500 && status !== 401 && status !== 403
+  isRead(item) && status >= 400 && status < 500 && status !== 401 && status !== 403
 
 async function call(item: ProbeRequest, base: string, tokens: ReadonlyMap<string, string>) {
   const { status } = await send(item, base, tokens)
@@ -60,6 +63,24 @@ export function describeDiagnosis(item: RequestDiagnosis): string {
     : line
 }
 
+/**
+ * Run calls of one request and refuse a declared read that writes: its effect would not be compared.
+ * `transaction` reads the next transaction number, which only a write advances.
+ */
+export async function refusingWrites<T>(
+  item: ProbeRequest,
+  transaction: () => string,
+  calls: () => Promise<T>,
+): Promise<T> {
+  if (item.metodo === 'GET' || !item.leitura) return calls()
+  const before = transaction()
+  const result = await calls()
+  if (transaction() === before) return result
+  throw new Error(
+    `${item.metodo} ${item.caminho} está marcada como "leitura", mas o banco gravou ou travou registros durante a chamada. Se outra tarefa usava o banco, pare-a e repita. Se é a própria API que grava, tire a marca: a mudança não pode ser comprovada.`,
+  )
+}
+
 /** Status and queries of one call. The first one of an address finds the caches empty. */
 export async function countCall(
   input: Pick<DiagnoseInput, 'base' | 'database'>,
@@ -67,7 +88,11 @@ export async function countCall(
   tokens: ReadonlyMap<string, string>,
 ): Promise<{ status: number; consultas: number }> {
   resetStatements(input.database)
-  const { status } = await send(item, input.base, tokens)
+  const { status } = await refusingWrites(
+    item,
+    () => nextTransaction(input.database),
+    () => send(item, input.base, tokens),
+  )
   return { status, consultas: totalQueries(perRequest(readStatements(input.database), 1)) }
 }
 
@@ -78,6 +103,8 @@ export interface DiagnoseInput {
   database: DatabaseTarget
   env: NodeJS.ProcessEnv
   repetitions?: number
+  /** Reads whose first call was already counted, so they are not called once more for it. */
+  first?: ReadonlyMap<ProbeRequest, number>
   /** Told about each GET that answers 4xx, which has no queries worth counting. */
   onRefused?: (request: string, status: number) => void
 }
@@ -89,7 +116,13 @@ async function diagnoseOne(
 ): Promise<RequestDiagnosis> {
   const calls = input.repetitions ?? DEFAULT_REPETITIONS
   resetStatements(input.database)
-  for (let index = 0; index < calls; index++) await call(item, input.base, tokens)
+  await refusingWrites(
+    item,
+    () => nextTransaction(input.database),
+    async () => {
+      for (let index = 0; index < calls; index++) await call(item, input.base, tokens)
+    },
+  )
   const rows = readStatements(input.database)
   const consultas = perRequest(rows, calls)
   const slowest = rows.filter((row) => /^\s*select/i.test(row.query)).slice(0, EXPLAINED)
@@ -97,6 +130,7 @@ async function diagnoseOne(
     requisicao: `${item.metodo} ${item.caminho}`,
     chamadas: calls,
     consultas_por_requisicao: totalQueries(consultas),
+    ...(item.metodo !== 'GET' && item.leitura ? { sem_gravacao: true as const } : {}),
     tempo_sql_por_requisicao_ms: round2(rows.reduce((sum, row) => sum + row.total_ms, 0) / calls),
     consultas,
     planos: slowest.flatMap((row) => {
@@ -111,6 +145,10 @@ export async function diagnoseRunning(input: DiagnoseInput): Promise<RequestDiag
   const tokens = await loginUsers(input.file, input.base, input.env)
   const results: RequestDiagnosis[] = []
   for (const item of input.requests) {
+    if (input.first?.has(item)) {
+      results.push(await diagnoseOne(input, item, tokens))
+      continue
+    }
     // Counted apart: the first call may run metadata queries only once, or fill a cache.
     const { status, consultas } = await countCall(input, item, tokens)
     if (input.onRefused && refusedCase(item, status))
@@ -118,7 +156,7 @@ export async function diagnoseRunning(input: DiagnoseInput): Promise<RequestDiag
     else
       results.push({
         ...(await diagnoseOne(input, item, tokens)),
-        ...(item.metodo === 'GET' ? { consultas_na_primeira_chamada: consultas } : {}),
+        ...(isRead(item) ? { consultas_na_primeira_chamada: consultas } : {}),
       })
   }
   if (!results.length) throw new Error('Nenhuma requisição respondeu com sucesso para diagnosticar')

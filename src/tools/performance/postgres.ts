@@ -95,6 +95,13 @@ export interface StatementRow {
   rows: number
 }
 
+/**
+ * Next transaction number. PostgreSQL gives a number only to a transaction that writes or locks
+ * rows, even inside a function, so an equal value before and after means that nothing was written.
+ */
+export const nextTransaction = (target: DatabaseTarget): string =>
+  psql(target, 'SELECT txid_snapshot_xmax(txid_current_snapshot());').trim()
+
 const NOT_COUNTED =
   /^\s*(begin|commit|rollback|set|reset|show|savepoint|release|discard|deallocate)\b/i
 const OWN_QUERY = /pg_stat_statements/i
@@ -136,6 +143,19 @@ export function explain(target: DatabaseTarget, query: string): Plan | undefined
   const script = `BEGIN READ ONLY;\nEXPLAIN (${options}) ${sql};\nROLLBACK;`
   try {
     return { tipo: generic ? 'generico' : 'executado', plano: psql(target, script).trim() }
+  } catch {
+    return generic ? preparedPlan(target, sql) : undefined
+  }
+}
+
+/** Same plan on PostgreSQL 15 and older, which do not know GENERIC_PLAN. Nothing is executed. */
+function preparedPlan(target: DatabaseTarget, sql: string): Plan | undefined {
+  const total = Math.max(0, ...[...sql.matchAll(/\$(\d+)/g)].map((match) => Number(match[1])))
+  if (!total) return undefined
+  const values = Array.from({ length: total }, () => 'NULL').join(', ')
+  const script = `SET plan_cache_mode = force_generic_plan;\nPREPARE qa_plan AS ${sql};\nEXPLAIN EXECUTE qa_plan(${values});`
+  try {
+    return { tipo: 'generico', plano: psql(target, script).trim() }
   } catch {
     return undefined // Some generated statements cannot be planned without real parameter types.
   }

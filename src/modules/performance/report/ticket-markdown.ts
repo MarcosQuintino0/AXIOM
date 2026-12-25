@@ -31,6 +31,7 @@ function inlineCode(content: string): string {
 
 function span(part: Span): string {
   if (typeof part === 'string') return escapeText(part)
+  if (part.tipo === 'link') return `[${escapeText(part.texto)}](${encodeURI(part.arquivo)})`
   return part.tipo === 'codigo' ? inlineCode(part.texto) : `**${escapeText(part.texto)}**`
 }
 

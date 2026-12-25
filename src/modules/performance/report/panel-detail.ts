@@ -7,6 +7,7 @@ import {
   across,
   databaseMs,
   firstCallCounts,
+  measureName,
   measurePair,
   queriesVary,
   queryCounts,
@@ -76,9 +77,9 @@ function lines(comparison: Comparacao): Line[] {
       name: measure('Tempo típico', 'metade das chamadas'),
       ...across(comparison, 'mediana_ms'),
       unit: ms,
+      ...(main === 'mediana' && own ? { difference: own } : {}),
     },
-    time('p95', 'p95', '95'),
-    time('p99', 'p99', '99'),
+    ...(main === 'mediana' ? [] : [time('p95', 'p95', '95'), time('p99', 'p99', '99')]),
     ...(first
       ? [{ name: measure('Consultas ao banco', 'na primeira chamada'), ...first, unit: upTo(true) }]
       : []),
@@ -140,7 +141,12 @@ function riskCell(risk: Risco, evidences: readonly Evidencia[]): string {
   return `${esc(riskText(risk))}${proof}`
 }
 
-function risks({ achado }: ReportFinding): string {
+/** Risks of a finding, what asks for attention first. */
+export function risksBlock({
+  achado,
+}: {
+  achado: Pick<ReportFinding['achado'], 'riscos' | 'evidencias'>
+}): string {
   const sorted = [...achado.riscos].sort(
     (left, right) => riskOrder(left.situacao) - riskOrder(right.situacao),
   )
@@ -164,7 +170,12 @@ function risks({ achado }: ReportFinding): string {
   return block('Riscos para o dev avaliar', `${first}A decisão final é do dev.`, table)
 }
 
-function codePlaces({ achado }: ReportFinding): string {
+/** Files and lines of the cause. */
+export function codePlaces({
+  achado,
+}: {
+  achado: Pick<ReportFinding['achado'], 'causa' | 'evidencias'>
+}): string {
   const places = achado.causa.evidencias.flatMap((id) => {
     const item = achado.evidencias.find((evidence) => evidence.id === id)
     if (!item) return []
@@ -195,7 +206,7 @@ function trustRows(finding: ReportFinding, comparison: Comparacao): string[][] {
         : notMeasured,
     ],
     ['Oscilação da máquina', esc(noiseSentence(comparison))],
-    ['Medida que decide', comparison.medida_principal],
+    ['Medida que decide', measureName(comparison.medida_principal)],
     ['Condições do teste', esc(finding.achado.condicoes)],
     ['Prints da tela', prints],
   ]
@@ -265,7 +276,7 @@ export function detailView(finding: ReportFinding): string {
   return `<article class="vista detalhe" id="${esc(anchor(finding.achado.id))}">
 ${header(finding)}
 ${summary(finding)}
-${risks(finding)}
+${risksBlock(finding)}
 ${codePlaces(finding)}
 ${trust(finding)}
 </article>`

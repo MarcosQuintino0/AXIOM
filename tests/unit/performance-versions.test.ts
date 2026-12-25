@@ -58,7 +58,9 @@ test('the data is restored before the version starts and the version stops after
   })
   assert.equal(seen, 'segredo-de-teste')
   assert.equal(await responds(endereco), false)
-  assert.doesNotMatch(readFileSync(log, 'utf8'), /segredo-de-teste/)
+  const written = readFileSync(log, 'utf8')
+  assert.match(written, /chave \*\*\*/)
+  assert.doesNotMatch(written, /segredo-de-teste/)
 })
 
 test('the version also stops when the task fails', async (t) => {

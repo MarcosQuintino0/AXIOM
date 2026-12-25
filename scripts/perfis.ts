@@ -38,6 +38,7 @@ export const ENGINEERING_SKILLS = [
 export const RESTRICTED_SKILLS = [
   'qa-performance',
   'qa-performance-api',
+  'qa-performance-tela',
   'qa-seguranca',
   'qa-seguranca-codigo',
   'qa-seguranca-relatorio',

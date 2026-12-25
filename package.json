@@ -70,6 +70,7 @@
     "gates:test": "tsx scripts/quality-gates.ts test",
     "lint:unused": "knip --no-progress --exclude exports,types",
     "lint:integrity": "tsx scripts/check-integrity.ts",
+    "registros": "tsx scripts/check-records.ts",
     "inspect:maintainability": "tsx scripts/inspect-maintainability.ts",
     "create:skill": "tsx scripts/create-component.ts skill",
     "create:tool": "tsx scripts/create-component.ts tool",
@@ -91,7 +92,9 @@
     "axiom": "node dist/cli/axiom.js"
   },
   "dependencies": {
-    "playwright": "1.66.0"
+    "lighthouse": "13.9.1",
+    "playwright": "1.66.0",
+    "puppeteer-core": "26.3.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

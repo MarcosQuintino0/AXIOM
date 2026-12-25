@@ -2,6 +2,8 @@
 
 Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes de propor outra solução, procure a decisão vigente.
 
+A tabela guarda os registros numerados e não recebe linhas novas. Os registros novos têm data no nome e aparecem na [pasta](.), em ordem.
+
 | Registro | Pergunta |
 | --- | --- |
 | [0001 · Integração pelo agente](0001-integracao.md) | Quem pode integrar e publicar? |
@@ -54,7 +56,8 @@ Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes 
 | [0054 · Valor da investigação](0054-valor-investigacao.md) | Como medir dez entregas sem compensar perdas de qualidade com economia? |
 | [0068 · AXIOM](0068-axiom.md) | Como centralizar chamados, pipelines e verificações sem autorizar mudanças no produto? |
 | [0069 · Design system](0069-design-system.md) | Como manter o visual da AXIOM consistente quando novas telas surgirem? |
-| [0071 · Automação de tela provada por sabotagem](0071-automacao-tela.md) | Como impedir que um teste de tela congele um defeito ou passe com o sistema quebrado? |
+| [0070 · Performance de tela](0070-tela-local.md) | Como medir e provar uma melhoria de tela sem escrever no produto nem sair do ambiente local? |
+| [0071 · Produtos e permissões](0071-axiom-produtos.md) | Como atender vários produtos e travar commit e push sem conta extra? |
 | [0067 · Cópia descartável](0067-copia-descartavel.md) | Como medir uma melhoria de performance sem alterar o produto original? |
 | [0064 · Mapa e manutenção da automação de API](0064-manutencao-suite-api.md) | Como mudar uma suíte sem perder prova e mostrar o que falta em cada operação? |
 | [0066 · Planejamento e portabilidade da automação de APIs](0066-plano-api.md) | Como distinguir condições descobertas, regras confirmadas, custos e efeitos comprovados? |
@@ -80,14 +83,14 @@ Registre uma decisão que muda limites entre módulos, contrato público, persis
 
 ## Como escrever sem abrir outra fila de revisão
 
-1. Use o próximo número livre no diretório, com quatro dígitos, e um nome curto em minúsculas. Antes do merge, confira colisões e renumere somente o registro ainda em revisão.
-2. Copie o modelo abaixo para o novo arquivo, inclua o link na tabela e cite-o no PR da mudança. O mesmo revisor confere o código e a decisão. O merge torna efetivo o estado proposto no diff.
+1. Nomeie o arquivo com a data e o assunto em minúsculas, `AAAA-MM-DD-assunto.md`. Não use número e não acrescente linha na tabela. O título começa com o nome do arquivo sem `.md`.
+2. Copie o modelo abaixo para o novo arquivo e cite-o no PR da mudança. O mesmo revisor confere o código e a decisão. O merge torna efetivo o estado proposto no diff.
 3. Para trocar uma decisão aceita, escreva outra. Marque a anterior como `Substituída` e ligue as duas nas duas direções. Preserve o motivo original. Estados válidos são `Proposta`, `Aceita`, `Rejeitada` e `Substituída`. A data identifica a decisão. Acompanhe as revisões pelo Git.
 
 ## Modelo para copiar
 
 ```md
-# 0008 · Título da escolha
+# AAAA-MM-DD-assunto · Título da escolha
 
 Estado · Proposta · AAAA-MM-DD
 

@@ -10,7 +10,12 @@ export interface PerformanceMission {
   fontes: string[]
   openapi?: string
   automacao?: string
-  api: { endereco: string; saude: string }
+  api: {
+    endereco: string
+    saude: string
+    /** Status that also means healthy, for a system without a public route, such as 401. */
+    saude_status?: number
+  }
   /** Non-secret variables handed to k6. */
   ambiente_k6?: Record<string, string>
   /** Names of environment variables whose values are read from the process and never written. */
@@ -25,6 +30,27 @@ export interface PerformanceMission {
    * Only single, read-only visits: load never leaves the local address of `api`.
    */
   telas?: Record<string, AmbienteDeTela>
+  /** Frontend versions that `medir-tela` starts. */
+  frontend?: BlocoDeFrontend
+}
+
+export interface BlocoDeFrontend {
+  /** Name of a local entry of `telas`: where the screen is served and what it may write. */
+  ambiente: string
+  versoes: Record<string, PerformanceVersion>
+}
+
+/**
+ * What the screen commands need from the same mission file. The API blocks are only required
+ * when a backend version is started with the screen.
+ */
+export interface MissaoDeTela extends Pick<
+  PerformanceMission,
+  'produto' | 'autorizacao' | 'fontes' | 'telas' | 'restaurar' | 'segredos_k6' | 'banco'
+> {
+  frontend: BlocoDeFrontend
+  api?: PerformanceMission['api']
+  versoes: Record<string, PerformanceVersion>
 }
 
 export interface AmbienteDeTela {
@@ -84,6 +110,8 @@ export interface Rodada {
   erros_percentual: number
   conferencias_percentual: number | null
   descartadas: number
+  /** Time of the warm-up call of a quick proof, which shows whether only the repetition got faster. */
+  primeira_ms?: number
   mediana_ms: number
   p95_ms: number
   p99_ms: number
@@ -99,7 +127,8 @@ export interface Par {
   alterada: Rodada
 }
 
-export const medidas = ['p99', 'p95'] as const
+/** `mediana` decides only the quick proof, whose few calls say nothing about the slowest ones. */
+export const medidas = ['p99', 'p95', 'mediana'] as const
 export type Medida = (typeof medidas)[number]
 
 export const situacoes = ['comprovado', 'promissor', 'inconclusivo', 'descartado'] as const
@@ -155,6 +184,8 @@ export interface Comparacao {
   consultas_na_primeira_chamada?: { original: number; alterada: number }
   /** Database time per call of the request that costs the original the most in the database. */
   tempo_no_banco?: { requisicao: string; original_ms: number; alterada_ms: number }
+  /** A POST, PUT, PATCH or DELETE declared as a read, whose statements wrote nothing. */
+  leitura_conferida?: boolean
   /** Every original round missed a latency target of k6 and every changed round met them. */
   meta_alcancada?: boolean
   /**

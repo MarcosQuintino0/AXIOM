@@ -1,7 +1,16 @@
 import { ms, notMeasured, upTo } from './format.js'
+import { jointSection } from './joint-words.js'
 import type { ReportFinding, ReportModel } from './model.js'
-import { measurePair, queriesVary, queryCounts } from './numbers.js'
+import {
+  measureName,
+  measurePair,
+  queriesVary,
+  queryCounts,
+  toldMeasure,
+  toldPair,
+} from './numbers.js'
 import { othersSummary } from './others.js'
+import { screenOnlySummary, screenSection } from './screen-summary.js'
 import { conclusion, nextActions, resultSentence, statusNames, wholeVerdict } from './words.js'
 
 /** Keep text from breaking Markdown tables or injecting markup. */
@@ -19,7 +28,9 @@ function row(finding: ReportFinding): string {
   const pair = comparacao && measurePair(comparacao, measure)
   const queries = queryCounts(comparacao)
   const total = upTo(!!comparacao && queriesVary(comparacao))
-  const times = pair ? `${measure} ${ms(pair.before)} para ${ms(pair.after)}` : notMeasured
+  const times = pair
+    ? `${measureName(measure)} ${ms(pair.before)} para ${ms(pair.after)}`
+    : notMeasured
   const calls = queries ? `${total(queries.before)} para ${total(queries.after)}` : notMeasured
   return `| ${plain(achado.api)} | ${statusNames[situacao]} | ${times} | ${calls} | ${nextActions[situacao]} |`
 }
@@ -41,16 +52,19 @@ function item(finding: ReportFinding): string {
 /** The changes measured together, when that comparison was cited. */
 function wholeSystem({ conjunto }: ReportModel): string[] {
   if (!conjunto) return []
-  const { before, after } = measurePair(conjunto, 'p95')
+  const { before, after } = toldPair(conjunto)
   const verdict = wholeVerdict(conjunto).replace(/^[SG]/, (letter) => letter.toLowerCase())
   return [
     '',
-    `**Sistema inteiro, com as mudanças juntas:** p95 ${ms(before)} para ${ms(after)}, ${verdict}.`,
+    `**Sistema inteiro, com as mudanças juntas, no teste de ${plain(conjunto.api)}:** ${measureName(toldMeasure(conjunto))} ${ms(before)} para ${ms(after)}, ${verdict}.`,
   ]
 }
 
 /** One page of Markdown that starts with the conclusion. */
 export function renderSummary(model: ReportModel): string {
+  const { telas } = model
+  if (telas && !model.achados.length && !model.sem_recomendacao.length)
+    return screenOnlySummary(model, telas)
   const skipped = model.sem_recomendacao.map(
     (entry) => `- ${plain(entry.api)}: ${plain(entry.motivo)}`,
   )
@@ -64,13 +78,15 @@ export function renderSummary(model: ReportModel): string {
     '|---|---|---|---|---|',
     ...model.achados.map(row),
     '',
-    'p99: 99 de cada 100 chamadas terminaram em até este tempo. p95: o mesmo para 95 de cada 100.',
+    'p99: 99 de cada 100 chamadas terminaram em até este tempo. p95: o mesmo para 95 de cada 100. Tempo típico: metade das chamadas terminou em até este tempo.',
     '',
     '## Achados',
     '',
     ...model.achados.map(item),
     ...(skipped.length ? ['', '## Sem recomendação', '', ...skipped] : []),
     ...othersSummary(model.outras, plain),
+    ...(telas ? ['', ...screenSection(telas)] : []),
+    ...jointSection(model.conjuntos),
     '',
     '## Limites',
     '',

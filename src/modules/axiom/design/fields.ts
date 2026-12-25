@@ -32,9 +32,15 @@ export function textArea(props: {
   rows: number
   maxLength: number
   help?: string
+  /** Needed when a copy button points to this field. */
+  id?: string
+  /** Fields are required unless this is false. */
+  required?: boolean
 }) {
+  const id = props.id ? ` id="${esc(props.id)}"` : ''
+  const required = props.required === false ? '' : ' required'
   const help = props.help ? `<small>${esc(props.help)}</small>` : ''
-  return `<label class="field"><span>${esc(props.label)}</span><textarea aria-label="${esc(props.label)}" name="${esc(props.name)}" rows="${props.rows}" maxlength="${props.maxLength}" required>${esc(props.value)}</textarea>${help}</label>`
+  return `<label class="field"><span>${esc(props.label)}</span><textarea${id} aria-label="${esc(props.label)}" name="${esc(props.name)}" rows="${props.rows}" maxlength="${props.maxLength}"${required}>${esc(props.value)}</textarea>${help}</label>`
 }
 
 const emphasis: readonly (readonly [string, string])[] = [

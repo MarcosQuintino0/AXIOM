@@ -1,6 +1,6 @@
-# 0071 · Automação de tela provada por sabotagem
+# 2026-12-25-automacao-tela · Automação de tela provada por sabotagem
 
-Estado · Proposta · 2026-12-24
+Estado · Aceita · 2026-12-25
 
 ## Contexto
 

@@ -11,6 +11,8 @@
         "local scope",
         "configured ticket IDs",
         "GitLab projects",
+        "GitHub Actions runs",
+        "product registry",
         "authorized lab checks"
       ],
       "outputs": [

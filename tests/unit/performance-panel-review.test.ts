@@ -128,6 +128,16 @@ test('a p95 that barely moved is not called faster when p99 decided', async (t) 
   )
 })
 
+test('the whole system tells which API was measured', async (t) => {
+  const model = await joint(t).model()
+  const { api } = model.conjunto!
+  assert.ok(renderSummary(model).includes(`com as mudanças juntas, no teste de ${api}:**`))
+  assert.match(
+    view(renderPanel(model), 'vista-geral'),
+    /A chamada típica foi de[^<]* Medido no teste de [^<]+\./,
+  )
+})
+
 test('refuses a whole system without a recorded diff to check', async (t) => {
   const { loaded, model } = joint(t)
   const file = path.join(loaded.dir, 'comparacoes/mudancas-juntas.json')
