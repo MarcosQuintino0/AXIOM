@@ -1,0 +1,118 @@
+import type { Local } from './local.js'
+import { type Ask, ask, type Host, type Lease, release, renew } from './rules.js'
+
+export interface Queue {
+  server: Host | null
+  pc: Local
+  log: (message: string) => void
+  pause: (ms: number, signal?: AbortSignal) => Promise<unknown>
+}
+export interface Slot {
+  host: Host
+  lease: Lease
+}
+
+async function fromServer(queue: Queue, wanted: Ask) {
+  const server = queue.server
+  if (!server) return { slot: null, reason: '' }
+  try {
+    const answer = await server.transact((snapshot) => ask(snapshot, wanted, server))
+    return { slot: answer.lease && { host: server, lease: answer.lease }, reason: answer.reason }
+  } catch (error) {
+    return { slot: null, reason: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+async function fromPc(queue: Queue, wanted: Ask) {
+  // A timing measurement never changes machine.
+  if (wanted.kind === 'medicao' && queue.server) return { slot: null, reason: '' }
+  const pc = queue.pc
+  try {
+    await pc.prepare(wanted)
+    const answer = await pc.transact((snapshot) => ask(snapshot, wanted, pc))
+    // Do not keep a Docker we opened and could not use.
+    if (!answer.lease) await pc.tidy()
+    return { slot: answer.lease && { host: pc, lease: answer.lease }, reason: answer.reason }
+  } catch (error) {
+    return { slot: null, reason: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+/** Leave both lines; a slot already taken is untouched. */
+async function leave(queue: Queue, id: string, hosts: (Host | null)[]) {
+  for (const host of hosts) {
+    if (!host) continue
+    try {
+      await host.transact((snapshot) => {
+        const waiting = snapshot.state.waiting.filter((waiter) => waiter.id !== id)
+        return { change: { state: { ...snapshot.state, waiting } }, result: null }
+      })
+    } catch {
+      queue.log('Não saí da fila agora; o pedido vence sozinho em um minuto.')
+    }
+  }
+}
+
+async function attempt(queue: Queue, wanted: Ask) {
+  const server = await fromServer(queue, wanted)
+  if (server.slot) {
+    await leave(queue, wanted.id, [queue.pc])
+    await queue.pc.tidy()
+    return { slot: server.slot, reason: '' }
+  }
+  const pc = await fromPc(queue, wanted)
+  if (pc.slot) await leave(queue, wanted.id, [queue.server])
+  const reasons = [server.reason && 'servidor: ' + server.reason, pc.reason && 'PC: ' + pc.reason]
+  return { slot: pc.slot, reason: reasons.filter(Boolean).join('; ') }
+}
+
+/** Wait in line until the server, or this computer, has room. */
+export async function acquire(
+  queue: Queue,
+  wanted: Ask,
+  { waitMs, signal }: { waitMs: number; signal?: AbortSignal },
+): Promise<Slot> {
+  const limit = Date.now() + waitMs
+  let told = ''
+  try {
+    for (;;) {
+      signal?.throwIfAborted()
+      const { slot, reason } = await attempt(queue, wanted)
+      if (slot) return slot
+      if (reason !== told) queue.log('Na fila. ' + reason)
+      told = reason
+      if (Date.now() >= limit) throw new Error('Não houve vaga no tempo de espera. ' + reason)
+      await queue.pause(5000, signal)
+    }
+  } catch (error) {
+    await leave(queue, wanted.id, [queue.server, queue.pc])
+    await queue.pc.tidy()
+    throw error
+  }
+}
+
+/** Stop the containers of the slot, confirm it and report the free memory. */
+export async function giveBack(queue: Queue, host: Host, id: string) {
+  const lease = await host.transact((snapshot) => release(snapshot, id))
+  if (!lease) return false
+  const after = await host.transact((snapshot) => ({
+    result: {
+      left: snapshot.containers.filter((item) => item.project === lease.project),
+      free: snapshot.free,
+    },
+  }))
+  if (after.left.length)
+    throw new Error('Continuam ligados: ' + after.left.map((item) => item.name).join(', '))
+  if (host.label === 'pc') await queue.pc.tidy()
+  queue.log(
+    `Vaga devolvida (${host.label}). Contêineres de ${lease.project} parados. ` +
+      `Memória livre: ${after.free} MB.`,
+  )
+  return true
+}
+
+/** Sign of life of a slot. Returns why the work must stop, or an empty string. */
+export async function heartbeat(host: Host, id: string) {
+  const { problem } = await host.transact((snapshot) => renew(snapshot, id))
+  return problem
+}

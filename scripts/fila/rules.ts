@@ -1,0 +1,257 @@
+/** Pure rules of the laboratory queue: who gets a slot, who waits and what must stop. */
+export type Kind = 'leve' | 'navegador' | 'medicao'
+export type Machine = 'servidor' | 'pc'
+
+export const SLOTS: Record<Kind, number> = { leve: 1, navegador: 2, medicao: 3 }
+export const LIMITS = {
+  slots: 3,
+  serverMemory: 4096,
+  serverReserve: 512,
+  pcReserve: 2560,
+  pcMemory: 3072,
+  /** Extra room required to open Docker on this computer. */
+  dockerCost: 1024,
+  /** Assumed for a container started outside the queue without a memory limit. */
+  unknownMemory: 512,
+  /** Seconds a slot survives without a sign of life, and a waiter without asking again. */
+  beat: 90,
+  waiter: 60,
+}
+
+export interface Ask {
+  id: string
+  kind: Kind
+  project: string
+  memory: number
+  cpus: number
+  since: number
+  minutes: number
+  /** Taken by `pedir`: nobody renews it, so it lasts until the deadline. */
+  held: boolean
+}
+export type Lease = Ask & { deadline: number }
+export type Waiter = Ask & { seen: number }
+export interface State {
+  active: Lease[]
+  waiting: Waiter[]
+  openedDocker?: boolean
+}
+export interface Container {
+  name: string
+  image: string
+  project: string
+  memory: number
+  cpus: number
+}
+export interface Snapshot {
+  now: number
+  free: number
+  containers: Container[]
+  beats: Record<string, number>
+  state: State
+  /** Docker is not answering on this machine, so nothing can start there. */
+  closed?: boolean
+}
+export interface Change {
+  state: State
+  stop?: string[]
+  beats?: Record<string, number>
+  drop?: string[]
+  watch?: Lease[]
+}
+export interface Decision<Result> {
+  change?: Change
+  result: Result
+}
+/** One machine. `transact` reads and writes under an exclusive lock on that machine. */
+export interface Host {
+  label: Machine
+  ignore: string[]
+  transact<Result>(apply: (snapshot: Snapshot) => Decision<Result>): Promise<Result>
+}
+
+const inspectFields = [
+  '{{.Name}}',
+  '{{.Config.Image}}',
+  '{{index .Config.Labels "com.docker.compose.project"}}',
+  '{{.HostConfig.Memory}}',
+  '{{.HostConfig.NanoCpus}}',
+]
+export const INSPECT_FORMAT = inspectFields.join('|')
+
+/** Read one line produced by `docker inspect` with `INSPECT_FORMAT`. */
+export function parseContainer(line: string): Container {
+  const [name = '', image = '', project = '', memory = '0', cpus = '0'] = line.split('|')
+  return {
+    name: name.replace(/^\//, ''),
+    image,
+    project: project === '<no value>' ? '' : project,
+    memory: Math.ceil(Number(memory) / 1024 / 1024),
+    cpus: Number(cpus) / 1e9,
+  }
+}
+
+/** Match a container or project name against the configured services of the house. */
+export function ignored(patterns: string[], ...names: string[]) {
+  return patterns.some((pattern) =>
+    names.some((name) =>
+      pattern.endsWith('*') ? name.startsWith(pattern.slice(0, -1)) : name === pattern,
+    ),
+  )
+}
+
+/** Laboratories started by someone who does not use the queue, grouped by project. */
+export function outsiders(snapshot: Snapshot, patterns: string[]) {
+  const leased = new Set(snapshot.state.active.map((lease) => lease.project))
+  const groups = new Map<string, { slots: number; memory: number }>()
+  for (const item of snapshot.containers) {
+    if (leased.has(item.project) || ignored(patterns, item.name, item.project)) continue
+    const key = item.project || item.name
+    const group = groups.get(key) ?? { slots: 1, memory: 0 }
+    if (/playwright|chrom|browser|naveg/i.test(item.image + ' ' + key)) group.slots = 2
+    group.memory += item.memory || LIMITS.unknownMemory
+    groups.set(key, group)
+  }
+  return groups
+}
+
+/** Drop dead slots and waiters. A slot whose beat file is gone was already stopped. */
+export function sweep(snapshot: Snapshot): Required<Omit<Change, 'beats' | 'watch'>> {
+  const { now, beats, state } = snapshot
+  const alive = state.active.filter((lease) => (beats[lease.id] ?? 0) > now && lease.deadline > now)
+  const dead = state.active.filter((lease) => !alive.includes(lease))
+  const inUse = new Set(alive.map((lease) => lease.project))
+  return {
+    state: {
+      ...state,
+      active: alive,
+      waiting: state.waiting.filter((waiter) => now - waiter.seen <= LIMITS.waiter),
+    },
+    drop: dead.map((lease) => lease.id),
+    stop: dead
+      .filter((lease) => lease.id in beats && !inUse.has(lease.project))
+      .map((lease) => lease.project),
+  }
+}
+
+function serverRefusal(snapshot: Snapshot, ask: Ask, patterns: string[]) {
+  const others = [...outsiders(snapshot, patterns).values()]
+  const leases = snapshot.state.active
+  const slots =
+    others.reduce((total, group) => total + group.slots, 0) +
+    leases.reduce((total, lease) => total + SLOTS[lease.kind], 0)
+  const memory = [...others, ...leases].reduce((total, item) => total + item.memory, 0)
+  if (slots + SLOTS[ask.kind] > LIMITS.slots) return `sem vaga (${slots} de 3 ocupadas)`
+  if (memory + ask.memory > LIMITS.serverMemory) return 'a soma de memória passaria de 4 GB'
+  if (snapshot.free - ask.memory < LIMITS.serverReserve) return 'pouca memória livre'
+  return null
+}
+
+function pcRefusal(snapshot: Snapshot, ask: Ask, patterns: string[]) {
+  if (snapshot.closed) return 'o Docker está fechado'
+  if (snapshot.state.active.length || outsiders(snapshot, patterns).size)
+    return 'já há um laboratório ligado'
+  if (ask.memory > LIMITS.pcMemory) return 'o laboratório passa de 3 GB'
+  if (snapshot.free - ask.memory < LIMITS.pcReserve)
+    return `não sobrariam 2,5 GB livres (há ${snapshot.free} MB)`
+  return null
+}
+
+function refusal(snapshot: Snapshot, ask: Ask, host: Pick<Host, 'label' | 'ignore'>) {
+  if (snapshot.state.active.some((lease) => lease.project === ask.project))
+    return 'o projeto já está em uma vaga'
+  if (snapshot.containers.some((item) => item.project === ask.project))
+    return 'o projeto já tem contêineres ligados por fora da fila'
+  const rule = host.label === 'servidor' ? serverRefusal : pcRefusal
+  return rule(snapshot, ask, host.ignore)
+}
+
+/** Next expiry written on the machine that holds the slot. */
+export function nextBeat(lease: Lease, now: number) {
+  return lease.held ? lease.deadline : Math.min(now + LIMITS.beat, lease.deadline)
+}
+
+/** Grant the slot when it is this request's turn and it fits; otherwise keep it in line. */
+export function ask(
+  snapshot: Snapshot,
+  wanted: Ask,
+  host: Pick<Host, 'label' | 'ignore'>,
+): Decision<{ lease: Lease | null; reason: string }> {
+  const clean = sweep(snapshot)
+  // Projects about to be stopped, in this same transaction, no longer occupy anything.
+  const containers = snapshot.containers.filter((item) => !clean.stop.includes(item.project))
+  const view = { ...snapshot, containers, state: clean.state }
+  const line = [
+    ...clean.state.waiting.filter((waiter) => waiter.id !== wanted.id),
+    { ...wanted, seen: snapshot.now },
+  ].sort((left, right) => left.since - right.since || left.id.localeCompare(right.id))
+  const ahead = line.slice(
+    0,
+    line.findIndex((waiter) => waiter.id === wanted.id),
+  )
+  // The server is strictly first come, first served, so a measurement never starves.
+  // On the PC an earlier request that does not fit there does not hold the others back.
+  const blocked =
+    host.label === 'servidor'
+      ? ahead.length > 0
+      : ahead.some((waiter) => !refusal(view, waiter, host))
+  const reason = blocked ? 'há pedidos na frente' : refusal(view, wanted, host)
+  if (reason)
+    return {
+      change: { ...clean, state: { ...clean.state, waiting: line } },
+      result: { lease: null, reason },
+    }
+  const lease: Lease = { ...wanted, deadline: snapshot.now + wanted.minutes * 60 }
+  return {
+    change: {
+      ...clean,
+      state: {
+        ...clean.state,
+        active: [...clean.state.active, lease],
+        waiting: line.filter((waiter) => waiter.id !== wanted.id),
+      },
+      beats: { [lease.id]: nextBeat(lease, snapshot.now) },
+      watch: [lease],
+    },
+    result: { lease, reason: '' },
+  }
+}
+
+function limitProblem(lease: Lease, containers: Container[]) {
+  const own = containers.filter((item) => item.project === lease.project)
+  if (own.some((item) => !item.memory || !item.cpus))
+    return 'há contêiner sem limite de memória ou de processador'
+  if (own.reduce((total, item) => total + item.memory, 0) > lease.memory)
+    return `os contêineres somam mais que ${lease.memory} MB`
+  if (own.reduce((total, item) => total + item.cpus, 0) > lease.cpus + 0.001)
+    return `os contêineres somam mais que ${lease.cpus} de processador`
+  return ''
+}
+
+/** Sign of life. Also reports a slot that was lost or a laboratory above its limits. */
+export function renew(snapshot: Snapshot, id: string) {
+  const clean = sweep(snapshot)
+  const lease = clean.state.active.find((item) => item.id === id)
+  return {
+    change: { ...clean, beats: lease ? { [id]: nextBeat(lease, snapshot.now) } : {} },
+    result: {
+      problem: lease ? limitProblem(lease, snapshot.containers) : 'a vaga venceu',
+    },
+  }
+}
+
+/** Give the slot back, stopping only the containers of its own project. */
+export function release(snapshot: Snapshot, id: string) {
+  const clean = sweep(snapshot)
+  const lease = clean.state.active.find((item) => item.id === id)
+  const active = clean.state.active.filter((item) => item.id !== id)
+  const waiting = clean.state.waiting.filter((item) => item.id !== id)
+  return {
+    change: {
+      state: { ...clean.state, active, waiting },
+      stop: lease ? [...clean.stop, lease.project] : clean.stop,
+      drop: lease ? [...clean.drop, id] : clean.drop,
+    },
+    result: snapshot.state.active.find((item) => item.id === id) ?? null,
+  }
+}
