@@ -24,3 +24,8 @@ jobs:
         env:
           QA_SUITE_WORKERS: '2'
           QA_BASE_SHA: 0e1cba7ac55013b6fb44b477fbe23649d64d84a0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-coverage
+          path: coverage/coverage-final.json

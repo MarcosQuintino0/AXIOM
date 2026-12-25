@@ -161,6 +161,11 @@ jobs:
           npm run coverage:diff -- --strict
       - name: Link architecture measurements to fresh coverage
         run: npm run inspect:architecture
+      - uses: actions/upload-artifact@v4
+        with:
+          name: full-coverage
+          path: coverage/coverage-final.json
+          overwrite: true
       - name: Preserve quality reports
         if: always()
         uses: actions/upload-artifact@v4
