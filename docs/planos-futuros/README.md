@@ -1,6 +1,6 @@
 # Planos futuros · banco de ideias
 
-O QA Intelligence deve conseguir atender produtos diferentes, acumular conhecimento confiável sobre cada um e oferecer ferramentas reutilizáveis a qualquer skill. A pergunta que liga essas ideias é simples. **Que informação ou capacidade permitiria ao agente tomar uma decisão melhor?**
+A AXIOM deve conseguir atender produtos diferentes, acumular conhecimento confiável sobre cada um e oferecer ferramentas reutilizáveis a qualquer skill. A pergunta que liga essas ideias é simples. **Que informação ou capacidade permitiria ao agente tomar uma decisão melhor?**
 
 Esta pasta registra a conversa de 13/12/2026. As propostas originais ficaram abertas até a priorização posterior. O registro abaixo identifica o escopo autorizado. Os nomes ilustram ideias. O [roadmap vigente](../../ROADMAP.md) e as [regras do projeto](../../AGENTS.md) permanecem como estão.
 

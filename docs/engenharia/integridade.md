@@ -1,6 +1,6 @@
 # Integridade de testes e componentes
 
-Execute `npm run lint:integrity` na raiz do QA Intelligence. O comando lê os arquivos de trabalho, inclusive arquivos novos, e grava `artifacts/engineering/integrity.json`. O relatório contém a base Git usada em `base`, a classificação da mudança em `fix`, bloqueios em `errors` e avisos em `warnings`. Um bloqueio encerra o comando com código 1.
+Execute `npm run lint:integrity` na raiz da AXIOM. O comando lê os arquivos de trabalho, inclusive arquivos novos, e grava `artifacts/engineering/integrity.json`. O relatório contém a base Git usada em `base`, a classificação da mudança em `fix`, bloqueios em `errors` e avisos em `warnings`. Um bloqueio encerra o comando com código 1.
 
 ## O que impede a integração
 

@@ -131,7 +131,7 @@ function mapLayer(
   const explanation =
     methodology + (revisions ? `<p>Revisões dos componentes · ${revisions}</p>` : '')
   return `<div class="view ${name}${initial ? ' initial' : ''}" id="${name}" tabindex="-1">
-    <header><div class="wrap"><div class="brandline"><div class="brand">${logo}QA Intelligence</div>
+    <header><div class="wrap"><div class="brandline"><div class="brand">${logo}AXIOM</div>
     <span class="product">${escapeHtml(product)}</span></div>${layerNavigation(name, modules)}</div></header>
     <main class="wrap"><div class="start"><h1>Cobertura por módulo</h1><div class="scope">${escapeHtml(scope)}${notice}</div>
     <span class="print-product">${escapeHtml(product)}</span></div>
@@ -158,7 +158,7 @@ export function renderProductMap(report: ProductReport, layer: Layer): string {
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-  <title>QA Intelligence | Cobertura · ${labels[layer].name}</title>
+  <title>AXIOM | Cobertura · ${labels[layer].name}</title>
   <style>${stylesheet}\n@media screen{${navigationRules([...frontend, ...backend])}}</style></head>
   <body>${mapLayer(report.frontend, frontend, context, layer === 'frontend')}
   ${mapLayer(report.backend, backend, context, layer === 'backend')}</body></html>`

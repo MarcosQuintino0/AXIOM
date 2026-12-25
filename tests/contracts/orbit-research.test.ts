@@ -133,6 +133,14 @@ test('a chronology containing multiple alternatives never compares unmatched alt
   assert.doesNotMatch(evolution(data), /44,44%/)
 })
 
+test('evidence links PRs recorded under the current and the former repository name', () => {
+  for (const name of ['AXIOM', 'QA-inteligence']) {
+    const url = 'https://github.com/MarcosQuintino0/' + name + '/pull/12'
+    assert.match(evidence(url, version), new RegExp('href="' + url + '"', 'u'))
+  }
+  assert.doesNotMatch(evidence('https://github.com/MarcosQuintino0/OUTRO/pull/12', version), /href/)
+})
+
 test('source links stay on the repository allowlist and observation text stays inert', () => {
   const input = '<script>private()</script>'
   const data = fixture([{ ...baseline, metric: input, note: input, source: 'javascript:alert(1)' }])

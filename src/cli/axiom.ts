@@ -1,6 +1,6 @@
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 
+import { dataHome } from '../core/shared/data-home.js'
 import { Center, productSpace } from '../modules/axiom/center.js'
 import { loadProfile } from '../modules/axiom/config.js'
 import { laboratory } from '../modules/axiom/lab.js'
@@ -23,7 +23,7 @@ function centerOf(own: Workspace | undefined, demo: Workspace | undefined) {
 
 /** Start an isolated lab unless the operator explicitly supplies a private profile. */
 export async function startPanel(env: NodeJS.ProcessEnv) {
-  const folder = env.AXIOM_HOME || join(homedir(), '.qa-intelligence', 'axiom')
+  const folder = env.AXIOM_HOME || join(dataHome(), 'axiom')
   const options = { folder, allowAssistant: env.AXIOM_AGENTS === '1', delay: 800 }
   const own = ownSpace(env, options)
   const sample = env.AXIOM_PROFILE ? undefined : await laboratory()

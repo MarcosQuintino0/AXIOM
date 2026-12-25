@@ -31,14 +31,14 @@ function codes(report: Awaited<ReturnType<typeof standardsCommand>>, severity: s
 test('accepts the actual generated Playwright browser, Playwright API and Cypress specs for static checks', async (context) => {
   const { base, save } = setup(context)
   const workspace = join(base, 'automation')
-  const root = join(base, 'qa-intelligence')
+  const root = join(base, 'axiom')
   mkdirSync(root)
   projectCommand(root, ['init', workspace])
   const profiles = ['playwright', 'cypress', 'api'] as const
   for (const profile of profiles) {
     const api = profile === 'api'
     const facts = save(
-      'qa-intelligence/facts.json',
+      'axiom/facts.json',
       JSON.stringify({
         id: 'SHIP-01',
         product: 'store',
@@ -62,7 +62,7 @@ test('accepts the actual generated Playwright browser, Playwright API and Cypres
       }),
     )
     const script = save(
-      'qa-intelligence/script.json',
+      'axiom/script.json',
       JSON.stringify({
         domain: 'checkout',
         behavior: 'free-shipping',

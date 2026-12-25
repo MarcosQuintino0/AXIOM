@@ -194,7 +194,7 @@ function listen(server: Server) {
 }
 
 before(async () => {
-  folder = await mkdtemp(join(tmpdir(), 'qa-intelligence-browser-test-'))
+  folder = await mkdtemp(join(tmpdir(), 'axiom-browser-test-'))
   sibling = createServer((_request, response) => {
     siblingRequests++
     response.end('outside')

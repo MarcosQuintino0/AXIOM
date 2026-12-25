@@ -1,4 +1,4 @@
-# Como evoluir o QA Intelligence com agentes
+# Como evoluir a AXIOM com agentes
 
 Este guia orienta decisões de manutenção. Os [padrões](padroes.md), os
 [controles](controles.md) e a [política de integração](../governanca/qualidade.md)

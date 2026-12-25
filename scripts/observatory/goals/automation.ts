@@ -90,7 +90,7 @@ export const automation: GoalAreaDefinition = {
       },
       sources: [mutationResult, mutationDesign],
       blockers: [
-        'Piloto em dois módulos do QA Intelligence. O ensaio periódico usa 80% no total e 90% no arquivo crítico. A meta de 85% é uma proposta para um escopo mais amplo.',
+        'Piloto em dois módulos da AXIOM. O ensaio periódico usa 80% no total e 90% no arquivo crítico. A meta de 85% é uma proposta para um escopo mais amplo.',
       ],
     },
     {

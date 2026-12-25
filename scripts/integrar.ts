@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { isRecord } from '../src/contracts/record.js'
 import { executionPaths } from './gates/protection.js'
 
-const repo = 'MarcosQuintino0/QA-inteligence'
+const repo = 'MarcosQuintino0/AXIOM'
 // Each workflow ends in one approval that fails when any job required by its plan did not pass.
 const required = [
   ['Qualidade', 'Aprovação', '.github/workflows/ci.yml'],

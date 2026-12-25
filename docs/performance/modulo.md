@@ -227,7 +227,7 @@ Um `POST` que só consulta pode ser comprovado nas duas formas, com `"leitura": 
 
 Tentar uma melhoria e não comprovar é um resultado útil. Ao fim de `comparar`, de `comparar-tela`, do ensaio que não valeu a pena e de `comparar-conjunto`, a CLI guarda a hipótese (a `descricao` da versão alterada), os arquivos mudados, o diff, os números e o motivo. `qa performance hipoteses` mostra a lista, e o agente a consulta antes de tentar algo novo.
 
-O registro fica fora de qualquer repositório, em `~/.qa-intelligence/performance/<produto>/hipoteses/`. A variável `QA_PERFORMANCE_HOME` troca a pasta. Uma avaliação cega aponta essa variável para uma pasta vazia. Quando a mesma mudança é comprovada depois, ela sai da lista. A decisão está no [ADR da prova rápida](../arquitetura/decisoes/2026-12-25-prova-rapida.md).
+O registro fica fora de qualquer repositório, em `~/.axiom/performance/<produto>/hipoteses/`. A variável `QA_PERFORMANCE_HOME` troca a pasta. Uma avaliação cega aponta essa variável para uma pasta vazia. Quando a mesma mudança é comprovada depois, ela sai da lista. A decisão está no [ADR da prova rápida](../arquitetura/decisoes/2026-12-25-prova-rapida.md).
 
 ## Quais tempos mostrar
 

@@ -144,6 +144,17 @@ test('the queue refuses to run on the server itself', (t) => {
   assert.equal(run.status, 1)
 })
 
+test('without a variable the queue lives in the private data folder of the user', (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'qa-fila-casa-'))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  mkdirSync(join(home, '.qa-intelligence'))
+  const env = { ...process.env, HOME: home, USERPROFILE: home, QA_LAB_HOME: '' }
+  const code = "console.log((await import('./scripts/fila/config.ts')).labHome())"
+  const args = ['--import', 'tsx', '--input-type=module', '-e', code]
+  const run = spawnSync(process.execPath, args, { env, encoding: 'utf8' })
+  assert.equal(run.stdout.trim(), join(home, '.qa-intelligence'), run.stderr)
+})
+
 test('a measurement above the server limit is told both reasons', async (t) => {
   const queue = queueOf(fakeServer().host, fakePc(t).host)
   const request = wanted('grande', { kind: 'medicao', memory: 5000 })

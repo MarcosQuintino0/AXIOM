@@ -1,6 +1,6 @@
-# QA Intelligence
+# AXIOM
 
-[AXIOM · Central local de QA](docs/axiom.md) reúne atividades, automações e investigações. Após instalar, execute `npm run axiom` para abrir um laboratório sintético.
+O [painel AXIOM](docs/axiom.md), a central local de QA, reúne atividades, automações e investigações. Após instalar, execute `npm run axiom` para abrir um laboratório sintético.
 
 **[Mapa de funcionalidades](#mapa-de-funcionalidades)** · Execute `npm run funcionalidades` e abra `artifacts/observatory/funcionalidades.html` para escolher uma tarefa e acompanhar o que cada skill entrega.
 
@@ -14,7 +14,7 @@ Para cadastrar um produto e consultar referências por tarefa, comece pelo [pilo
 
 **0.1.0-dev.1** em desenvolvimento · [Versões](docs/governanca/versionamento.md) · [Decisões de arquitetura](docs/arquitetura/decisoes/README.md) · [Ciclo de investigação](docs/plataforma.md) · [Equipe e central de qualidade](docs/equipe.md)
 
-O QA Intelligence investiga defeitos funcionais e regressões em aplicações locais autorizadas. A partir de um chamado, de uma alteração ou de exploração aberta, a IA do cliente propõe hipóteses e escolhe os testes. Node e Playwright executam os passos e guardam as evidências para revisão.
+A AXIOM investiga defeitos funcionais e regressões em aplicações locais autorizadas. A partir de um chamado, de uma alteração ou de exploração aberta, a IA do cliente propõe hipóteses e escolhe os testes. Node e Playwright executam os passos e guardam as evidências para revisão.
 
 Por exemplo, ao cancelar uma reserva, o cliente consegue usar de novo todo o saldo liberado? O teste pode comparar o saldo exibido com a quantidade aceita no próximo pedido. Esse é o escopo da investigação funcional. Produção fica sempre fora dele. Testes de segurança são uma frente separada, limitada pelas [regras de engajamento](docs/seguranca/escopo.md).
 
@@ -30,7 +30,7 @@ Por exemplo, ao cancelar uma reserva, o cliente consegue usar de novo todo o sal
 | Testar a segurança em um alvo autorizado | [Módulo de segurança](docs/seguranca/modulo.md), [regras de engajamento](docs/seguranca/escopo.md) e [laboratório Aurora](docs/seguranca/laboratorio.md) |
 | Medir a performance de um backend ou de uma tela local e comprovar uma melhoria | [Módulo de performance](docs/performance/modulo.md), [limites](docs/performance/escopo.md) e [skill](skills/qa-performance/SKILL.md) |
 | Comparar versões da skill e interpretar os resultados | [Critérios de excelência](docs/criterios-excelencia.md) |
-| Desenvolver o QA Intelligence ou criar uma skill | [qa-desenvolver](engineering-skills/qa-desenvolver/SKILL.md) e [fluxo de contribuição](CONTRIBUTING.md) |
+| Desenvolver a AXIOM ou criar uma skill | [qa-desenvolver](engineering-skills/qa-desenvolver/SKILL.md) e [fluxo de contribuição](CONTRIBUTING.md) |
 | Avaliar decisões das skills | [Laboratório](docs/engenharia/laboratorio-skills.md), [orçamento](docs/engenharia/medicoes.md) e [três rodadas de mesa](evals/results/mesa-skills.md) |
 | Consultar os comandos | [Referência da CLI](docs/engenharia/referencia-cli.md) e [catálogo de ferramentas](docs/engenharia/ferramentas.md) |
 | Reproduzir falhas de infraestrutura | [Recuperação](docs/engenharia/recuperacao.md), [estabilidade](docs/engenharia/estabilidade.md) e [mutação](docs/engenharia/mutacao.md) |
@@ -117,7 +117,7 @@ node src/cli.mjs --root $pasta context "termos de negócio" 6000
 node src/cli.mjs --root $pasta status
 ```
 
-Para investigar com IA, abra o terminal na raiz do QA Intelligence e forneça a [skill](skills/qa-investigar/SKILL.md) e o comando da sessão ao agente. Adapte o pedido abaixo à pasta da missão.
+Para investigar com IA, abra o terminal na raiz da AXIOM e forneça a [skill](skills/qa-investigar/SKILL.md) e o comando da sessão ao agente. Adapte o pedido abaixo à pasta da missão.
 
 > Use a skill em `skills/qa-investigar/SKILL.md` para investigar a missão funcional no laboratório local. Comece com `node src/cli.mjs --root C:\QA-sessoes\exemplo orient`. Use apenas os dados sintéticos e as interfaces autorizadas. Confira a regra, varie uma condição relevante e verifique o efeito. Feche o relatório com as evidências e as limitações.
 

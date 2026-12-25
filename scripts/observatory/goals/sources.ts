@@ -50,7 +50,7 @@ const reviewed = new Map([
   ],
   [
     'docs/automacao-criterios.md',
-    '45392056513f701dfd8b6a033d036d3c4915fd1567d77da935475033f8944267',
+    '1288215df55930d87099b300ff8d96adb36d028be7b59bb752fbc6dbfd5fc7c9',
   ],
   [
     'docs/criterios-excelencia.md',
@@ -60,7 +60,7 @@ const reviewed = new Map([
     'docs/engenharia/mutacao.md',
     '4902ee2298543d8eec9fa76dfc49c35649d97183b2530944a33b8f40002b92d5',
   ],
-  ['docs/seguranca/escopo.md', '88fa7ad6730c16fdea94f6de971728198b972dfd3cd1dfaef12d0fbd6587d63c'],
+  ['docs/seguranca/escopo.md', 'fa26c546e6d64802a6cf7a9e705237cd51d6754b8096a392bcf6c77541fdca3a'],
   ['docs/validacao-v9.md', 'f75a2e9b5b0cf2a83749de9dd0f5222adeff9a557d342d2e88aac35edba24817'],
   [
     'evals/experiments/EXP-0009.md',

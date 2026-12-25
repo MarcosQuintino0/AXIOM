@@ -1,0 +1,1 @@
+O pacote passa a se chamar `axiom-qa`, e os dados privados ficam em `~/.axiom`. Regressões aprovadas e projetos instalados com `qa-intelligence` continuam funcionando, e quem só tem a pasta `~/.qa-intelligence` continua nela. Impacto MINOR.

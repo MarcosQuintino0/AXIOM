@@ -18,7 +18,7 @@ function git(root: string, ...args: string[]) {
 }
 
 async function fixture(t: TestContext) {
-  const parent = await mkdtemp(path.join(tmpdir(), 'qa-intelligence-'))
+  const parent = await mkdtemp(path.join(tmpdir(), 'axiom-intelligence-'))
   const configured = process.env.QA_MEMORY_DIR
   process.env.QA_MEMORY_DIR = path.join(parent, 'library')
   t.after(async () => {

@@ -117,8 +117,8 @@ function pageHeader(finding: GuideFinding): string {
   return `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>${html(finding.id)} · ${html(finding.title)} | QA Intelligence</title><style>${css}</style></head>
-<body><header><div class="wrap line"><strong class="brand">${icon('logo')} QA Intelligence</strong>
+<title>${html(finding.id)} · ${html(finding.title)} | AXIOM</title><style>${css}</style></head>
+<body><header><div class="wrap line"><strong class="brand">${icon('logo')} AXIOM</strong>
 <div class="line tools"><a href="#prova">${icon('file')} Evidências</a><button id="print">${icon('print')} Imprimir / PDF</button></div></div></header>
 <main class="wrap" data-finding="${html(finding.id)}">
 <div class="tags"><b>${html(finding.id)}</b><span>${html(guide.channel)} · ${html(finding.run)}</span>
@@ -169,7 +169,7 @@ ${['Reproduzi o bug', 'Não reproduzi', 'Resultado diferente', 'Regra a esclarec
 <label for="notes">Ambiente, versão e resultado observado</label>
 <textarea id="notes" maxlength="2000" placeholder="Use apenas informações sintéticas e necessárias."></textarea>
 <button class="primary">Baixar validação em texto</button></form><p class="paper plain" id="saved"></p></section>
-<footer>QA Intelligence · Guia local de reprodução · ${html(report.closed)}</footer></main>
+<footer>AXIOM · Guia local de reprodução · ${html(report.closed)}</footer></main>
 <dialog><div class="line"><b>Tela ilustrativa</b><button id="dismiss">Fechar</button></div><div id="large"></div></dialog>
 <script type="module">${client}</script></body></html>`
 }

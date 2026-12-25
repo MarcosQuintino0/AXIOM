@@ -1,14 +1,14 @@
 {
   "name": "qa-desenvolver",
   "category": "Engenharia",
-  "purpose": "Conduzir alterações do próprio QA Intelligence com isolamento, validação e revisão da referência exata.",
+  "purpose": "Conduzir alterações da própria AXIOM com isolamento, validação e revisão da referência exata.",
   "tools": [
     "git",
     "npm",
     "gh"
   ],
   "limits": [
-    "Alterações de engenharia pertencem ao QA Intelligence. A investigação de um produto preserva seus fontes.",
+    "Alterações de engenharia pertencem à AXIOM. A investigação de um produto preserva seus fontes.",
     "Exija autorização explícita para cada operação de Git, repositório e branch.",
     "Preserve trabalho alheio. Publicação na main exige autorização explícita para a revisão em questão."
   ],

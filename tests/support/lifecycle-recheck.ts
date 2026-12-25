@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
-import { cpSync, existsSync, readFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { TestContext } from 'node:test'
+import { fileURLToPath } from 'node:url'
 
 import type { AnalysisSnapshot } from '../../src/contracts/evidence.js'
 import { digest, now, read, save } from '../../src/core/store.js'
@@ -40,7 +41,7 @@ export const confirmation = {
 }
 
 /** Input for the permanent automation command; a published automation is returned as is. */
-const automationInput = {
+export const automationInput = {
   title: 'Mostra o estado salvo ao reabrir',
   reviewer: 'Revisora sintética',
   rationale: 'A comparação mede o estado do mesmo registro depois de preparar a massa',
@@ -141,12 +142,20 @@ async function investigate(ctx: RunContext, pair: boolean) {
   return { setup: setup.id, original: original.id }
 }
 
+/** Link this checkout into a QA project under a package name, as npm does for a local folder. */
+function installPackage(root: string, name: string) {
+  mkdirSync(join(root, 'node_modules'))
+  const checkout = fileURLToPath(new URL('../../', import.meta.url))
+  symlinkSync(checkout, join(root, 'node_modules', name), 'junction')
+}
+
 /** Seal a synthetic finding with an approved retest and a validated automation. */
-export async function fixedProject(t: TestContext, pair = false) {
+export async function fixedProject(t: TestContext, pair = false, installed?: string) {
   const broken = await syntheticApp(t, 'Pendente')
   const fixed = await syntheticApp(t, 'Salvo')
   const root = await mkdtemp(join(tmpdir(), 'qa-recheck-'))
   t.after(() => rm(root, { recursive: true, force: true }))
+  if (installed) installPackage(root, installed)
   const ctx = runFixture({
     root,
     dir: join(root, '.qa'),

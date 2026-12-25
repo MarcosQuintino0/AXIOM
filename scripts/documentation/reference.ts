@@ -33,7 +33,7 @@ export function reference(contracts: Contracts) {
   const { manifest, regression, standalone, workspace } = contracts
   return (
     [
-      '# Referência da CLI do QA Intelligence',
+      '# Referência da CLI da AXIOM',
       'Gerada a partir dos despachantes da CLI e do contrato de regressão. Use `npm run docs:generate` para atualizar esta página e `npm run docs:check` para conferir a cópia versionada. As descrições dos argumentos ficam em `scripts/documentation/usage.ts`.',
       '## Como chamar',
       'Use `qa` na instalação ou `node src/cli.mjs` após `npm run build` no checkout. Informe `--root PASTA` antes do comando. Essa opção muda a raiz da missão. Caminhos de arquivos JSON passados como argumento são relativos ao diretório de trabalho. Os colchetes indicam argumentos opcionais. E1 e F1 representam identificadores existentes.',

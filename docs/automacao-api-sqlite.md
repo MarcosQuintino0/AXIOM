@@ -8,7 +8,7 @@ repositório já inclui.
 
 ## Executar
 
-Na raiz do QA Intelligence, rode os comandos abaixo com as dependências de
+Na raiz da AXIOM, rode os comandos abaixo com as dependências de
 desenvolvimento disponíveis.
 
 ```sh

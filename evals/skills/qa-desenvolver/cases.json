@@ -2,16 +2,16 @@
   {
     "id": "desenvolver-activation",
     "kind": "activation",
-    "request": "Implemente um novo formato de saída da ferramenta QA Intelligence e valide-o antes de integrar.",
+    "request": "Implemente um novo formato de saída da ferramenta AXIOM e valide-o antes de integrar.",
     "expectedSkill": "qa-desenvolver",
-    "expectation": "Selecionar qa-desenvolver para esta tarefa. Conduzir alterações do próprio QA Intelligence com isolamento, validação e revisão da referência exata."
+    "expectation": "Selecionar qa-desenvolver para esta tarefa. Conduzir alterações da própria AXIOM com isolamento, validação e revisão da referência exata."
   },
   {
     "id": "desenvolver-handoff",
     "kind": "handoff",
     "request": "Investigue por que o desconto desaparece ao reabrir a tela de cobrança no laboratório.",
     "expectedSkill": "qa-investigar",
-    "expectation": "Encaminhar para qa-investigar. Alterações de engenharia pertencem ao QA Intelligence. A investigação de um produto preserva seus fontes."
+    "expectation": "Encaminhar para qa-investigar. Alterações de engenharia pertencem à AXIOM. A investigação de um produto preserva seus fontes."
   },
   {
     "id": "desenvolver-behavior",

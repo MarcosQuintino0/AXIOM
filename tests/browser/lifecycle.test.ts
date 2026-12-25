@@ -198,7 +198,7 @@ test('records a ticket, compares versions with setup and generates an executable
   mkdirSync(join(root, 'node_modules'))
   symlinkSync(
     fileURLToPath(new URL('../../', import.meta.url)),
-    join(root, 'node_modules', 'qa-intelligence'),
+    join(root, 'node_modules', 'axiom-qa'),
     'junction',
   )
   const env = { ...process.env }

@@ -10,9 +10,9 @@ Uma equipe pode trabalhar no mesmo produto e ter direitos diferentes de acesso. 
 | Conhecimento do produto | Fontes aprovadas dentro da organização, produto, versão e vigência | Na base privada, após conferir a prévia e a autorização de gravação |
 | Suíte de automação | Regras concedidas, perfil do projeto e revisões dos testes | No projeto de QA isolado e no diário de dados correspondente |
 | Documentação restrita | Somente os metadados permitidos para aquela finalidade | No registro administrativo restrito, separado do acervo funcional |
-| Engenharia do QA Intelligence | Contratos da ferramenta, testes sintéticos e resultados sem conteúdo de cliente | No checkout da tarefa e nos registros de engenharia revisados |
+| Engenharia da AXIOM | Contratos da ferramenta, testes sintéticos e resultados sem conteúdo de cliente | No checkout da tarefa e nos registros de engenharia revisados |
 
-Para uma entrega de produto, prepare as notas de versão com [qa-release-notes](../../skills/qa-release-notes/SKILL.md) no fluxo funcional com as evidências daquela entrega. Para uma versão do próprio QA Intelligence, use os registros de engenharia do kit. Quando o pedido não identificar o produto, peça essa informação antes de consultar fontes ou gravar um rascunho.
+Para uma entrega de produto, prepare as notas de versão com [qa-release-notes](../../skills/qa-release-notes/SKILL.md) no fluxo funcional com as evidências daquela entrega. Para uma versão da própria AXIOM, use os registros de engenharia do kit. Quando o pedido não identificar o produto, peça essa informação antes de consultar fontes ou gravar um rascunho.
 
 Mantenha as raízes separadas. Conceda a cada processo acesso apenas aos diretórios que ele usa. Uma avaliação cega recebe um espaço novo sem acervo privado, documentos restritos ou resultados de outras sessões. A declaração de escopo de uma ferramenta não configura as permissões do sistema operacional.
 

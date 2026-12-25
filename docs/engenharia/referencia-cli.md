@@ -1,4 +1,4 @@
-# Referência da CLI do QA Intelligence
+# Referência da CLI da AXIOM
 
 Gerada a partir dos despachantes da CLI e do contrato de regressão. Use `npm run docs:generate` para atualizar esta página e `npm run docs:check` para conferir a cópia versionada. As descrições dos argumentos ficam em `scripts/documentation/usage.ts`.
 
@@ -77,7 +77,7 @@ Use uma [missão local autorizada](../laboratorio.md) com dados sintéticos e á
 
 ## Contrato público de regressão
 
-A exportação `qa-intelligence/regression` expõe `runRegression`. A entrada `RegressionInput` tem estes campos.
+A exportação `axiom-qa/regression` expõe `runRegression`. A entrada `RegressionInput` tem estes campos.
 
 - `baseUrl: string`
 - `steps: readonly Record<string, unknown>[]`

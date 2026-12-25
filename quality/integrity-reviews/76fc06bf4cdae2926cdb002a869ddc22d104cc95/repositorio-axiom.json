@@ -1,0 +1,9 @@
+[
+  {
+    "id": "f2e3ba9c27c2ecdebdaf1c4570f394a2e6ff2a2605843dc3fb8908a815307a26",
+    "reason": "O repositório mudou de nome. A asserção é a mesma e passa a esperar MarcosQuintino0/AXIOM no comando de integração.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/149",
+    "replacement": "tests/contracts/governance.test.ts",
+    "replacementHash": "a2b71af8e512b96d0d7c9455490d8c681fbccb12ecd227762c8416de5e028b18"
+  }
+]

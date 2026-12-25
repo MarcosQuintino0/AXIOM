@@ -1,4 +1,4 @@
-# Como alterar o QA Intelligence
+# Como alterar a AXIOM
 
 A [política de autorização](AGENTS.md) distingue o desenvolvimento do projeto de uma missão sobre outro sistema. Use a skill interna [qa-desenvolver](engineering-skills/qa-desenvolver/SKILL.md) para conduzir o trabalho. Em uma análise solicitada sem implementação, entregue apenas o diagnóstico.
 
@@ -26,4 +26,4 @@ Ao concluir, cite no PR as observações reutilizadas ou novas e as limitações
 4. Siga o [procedimento de PR e integração](docs/governanca/desenvolvimento.md). A automação de verificação é somente leitura. O agente conduz o merge após a revisão.
 5. Consulte [versionamento e entregas](docs/governanca/versionamento.md) antes de propor uma publicação.
 
-Para o próprio QA Intelligence, faça commit e push na branch da tarefa sem nova autorização. Nos demais projetos, exija autorização explícita para cada operação. Use `npm run entrega` após atualizar as referências, no início e no fechamento. Registre [decisões duradouras](docs/arquitetura/decisoes/README.md) no mesmo PR. Mudanças rotineiras seguem o ADR vigente. O [roadmap](ROADMAP.md) separa entregas de hipóteses futuras.
+Para a própria AXIOM, faça commit e push na branch da tarefa sem nova autorização. Nos demais projetos, exija autorização explícita para cada operação. Use `npm run entrega` após atualizar as referências, no início e no fechamento. Registre [decisões duradouras](docs/arquitetura/decisoes/README.md) no mesmo PR. Mudanças rotineiras seguem o ADR vigente. O [roadmap](ROADMAP.md) separa entregas de hipóteses futuras.

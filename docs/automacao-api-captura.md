@@ -1,6 +1,6 @@
 # Captura em specs de autoria direta
 
-A fixture de API do QA Intelligence associa comparações escalares executadas
+A fixture de API da AXIOM associa comparações escalares executadas
 pelo Playwright ao caso, à tentativa e ao critério de negócio. Use-a em
 suítes de QA com dados sintéticos e uma origem autorizada. A validação das
 evidências de autoria direta exige revisão manual.

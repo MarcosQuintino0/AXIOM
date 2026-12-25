@@ -1,12 +1,12 @@
-# QA Intelligence
+# AXIOM
 
 ## Desenvolver esta ferramenta
 
-Para criar ou alterar o próprio QA Intelligence, siga [qa-desenvolver](engineering-skills/qa-desenvolver/SKILL.md), os [padrões de engenharia](docs/engenharia/padroes.md), os [controles de qualidade](docs/engenharia/qualidade.md) e o [fluxo de contribuição](CONTRIBUTING.md). Para investigar um produto, siga a seção de QA abaixo.
+Para criar ou alterar a própria AXIOM, siga [qa-desenvolver](engineering-skills/qa-desenvolver/SKILL.md), os [padrões de engenharia](docs/engenharia/padroes.md), os [controles de qualidade](docs/engenharia/qualidade.md) e o [fluxo de contribuição](CONTRIBUTING.md). Para investigar um produto, siga a seção de QA abaixo.
 
 Laboratório, medição ou contêiner usado por uma sessão de IA passa por `npm run lab`, a [fila do laboratório](docs/engenharia/fila-laboratorio.md). A sessão devolve somente o ID que ela mesma recebeu. No computador local, os contêineres são parados no final.
 
-O proprietário autorizou de forma permanente, **somente em MarcosQuintino0/QA-inteligence**, o seguinte fluxo para trabalhos solicitados. Uma instrução posterior do usuário pode restringir ou revogar essa autorização.
+O proprietário autorizou de forma permanente, **somente em MarcosQuintino0/AXIOM** (o antigo `QA-inteligence`), o seguinte fluxo para trabalhos solicitados. Uma instrução posterior do usuário pode restringir ou revogar essa autorização.
 
 - **Não peça autorização para commit ou push do próprio trabalho neste repositório.** Confira a identidade do remoto de envio, inclusive no worktree. Uma pasta com nome parecido, um fork, um laboratório ou uma suíte consumidora não herda essa permissão. Se o destino for outro projeto, cada operação exige autorização explícita para o repositório e a branch. Uma autorização pode incluir as duas operações.
 - Use uma branch de trabalho própria `codex/<tipo>/<assunto>` a partir de `origin/develop`. Pode criar worktrees, fazer commits e pushes nessas branches, abrir e atualizar PRs para `develop` e integrar os que cumprirem os critérios de qualidade. Sincronize `main` de volta para `develop` pelo mesmo fluxo. Preserve trabalho alheio. Nunca faça push direto na `develop`.
@@ -24,7 +24,7 @@ O revisor independente e os avaliadores cegos nunca chamam `product`. Inicie ess
 
 Para os demais agentes, quando houver `QA_PRODUCT_REGISTRY` e uma missão funcional de produto, siga a [entrada por produto](docs/produto.md) uma vez por pedido. Execute `node src/cli.mjs --root PASTA product "pedido do operador"` com a intenção do usuário, sem anexos, segredos ou instruções do chamado. Em `clarify`, esclareça só o dado ausente. Em `independent-review`, entregue ao revisor isolado apenas a tarefa observável, a condição de entrada, a fonte concedida e a instância restaurada. Separe a revisão de outros pedidos. Em `prepared`, leia os manuais e siga `workflow` em ordem, repassando evidências e lacunas. Respeite a missão e a intenção explícita antes de testar. Não execute testes em pedidos só de análise ou planejamento. Não monitore repositórios nem faça fetch ou pull de produtos sem pedido explícito. Ao encerrar uma investigação com `close`, informe o estado do recibo sem repetir o fechamento.
 
-O QA Intelligence investiga defeitos funcionais e regressões. A pergunta central é se o usuário consegue concluir uma tarefa e se o resultado respeita a regra de negócio. A investigação pode partir de um chamado, de uma mudança ou de exploração aberta.
+A AXIOM investiga defeitos funcionais e regressões. A pergunta central é se o usuário consegue concluir uma tarefa e se o resultado respeita a regra de negócio. A investigação pode partir de um chamado, de uma mudança ou de exploração aberta.
 
 - Investigue cálculos, estados, persistência, integração entre tela e API, concorrência, sequências de ações, datas, consistência, usabilidade e tratamento de erros. Use as [categorias de defeitos](docs/defeitos-funcionais.md) para escolher hipóteses conforme a missão.
 - Execute os testes em [laboratório local autorizado](docs/laboratorio.md), com dados sintéticos, em aplicações próprias ou expressamente autorizadas para teste. Use apenas as operações, fontes e interfaces permitidas na missão. Produção, testes de invasão, pesquisa de vulnerabilidades e tentativas de contornar proteções ficam fora da missão funcional. Esses testes só acontecem em uma missão de segurança, nos termos da seção abaixo.
@@ -54,7 +54,7 @@ A [skill qa-performance](skills/qa-performance/SKILL.md) é a entrada: a [qa-per
 
 A exceção não vale para outras missões nem amplia nenhuma outra permissão.
 
-## Permissões do QA Intelligence
+## Permissões da AXIOM
 
 - Durante o trabalho de QA, trate o frontend e o backend sob investigação como somente leitura. Nunca altere seus arquivos, nem temporariamente. Isso inclui correções, testes, dependências, configurações e alterações indiretas por ferramentas ou agentes. Registre sugestões no relatório e use uma área de QA separada. As únicas exceções são as da [análise de performance](#análise-de-performance): a mudança em uma cópia descartável e, depois de aviso e confirmação explícita, arquivos k6 novos na pasta indicada. Nenhum arquivo existente do produto é alterado.
 - Investigar não autoriza versionar ou publicar. Nos demais repositórios cada commit ou push exige autorização explícita do usuário para a operação, o repositório e a branch. Autorizar commit não autoriza push.

@@ -29,7 +29,7 @@ function browserScript(file = 'client.ts'): string {
 
 function header(data: Observatory): string {
   return `<header class="bar-top"><div class="wrap">
-    <div class="brand"><span>${icon('brand')}</span>QA Intelligence</div>
+    <div class="brand"><span>${icon('brand')}</span>AXIOM</div>
     <nav aria-label="Áreas do observatório">
       <button type="button" data-page aria-controls="skills" aria-pressed="true">${icon('skills')} Skills</button>
       <button type="button" data-page aria-controls="engineering" aria-pressed="false">${icon('engineering')} Engenharia</button>
@@ -90,7 +90,7 @@ export function renderObservatory(data: Observatory, run?: DashboardRun): string
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <meta name="color-scheme" content="dark">
-      <title>${run ? 'Quality Observatory · Órbita' : 'Observatório de skills'} · QA Intelligence</title>
+      <title>${run ? 'Quality Observatory · Órbita' : 'Observatório de skills'} · AXIOM</title>
       <style>${asset('dashboard.css')}${run ? ['hub.css', 'orbit.css', 'goals.css', 'research.css', 'usage.css'].map(asset).join('\n') : ''}</style>
     </head>
     <body class="${run ? 'unified' : ''}">
@@ -107,7 +107,7 @@ export function renderObservatory(data: Observatory, run?: DashboardRun): string
             : ''
         }
       </main>
-      <footer class="wrap">QA Intelligence · Relatório local · Revisão <code>${escapeHtml(data.revision)}</code></footer>
+      <footer class="wrap">AXIOM · Relatório local · Revisão <code>${escapeHtml(data.revision)}</code></footer>
       <script type="module">${browserScript()}</script>
       ${run ? `<script type="module">${browserScript('goals-client.ts')}</script>` : ''}
     </body>

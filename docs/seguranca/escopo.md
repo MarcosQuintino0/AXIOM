@@ -1,6 +1,6 @@
 # Regras de engajamento dos testes de segurança
 
-Estas regras dizem onde, como e com qual intensidade o QA Intelligence pode testar a segurança de um sistema. Elas valem para pessoas, agentes e subagentes. A [política do projeto](../../AGENTS.md) remete a este documento.
+Estas regras dizem onde, como e com qual intensidade a AXIOM pode testar a segurança de um sistema. Elas valem para pessoas, agentes e subagentes. A [política do projeto](../../AGENTS.md) remete a este documento.
 
 ## Por que existem
 

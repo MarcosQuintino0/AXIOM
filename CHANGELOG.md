@@ -1,4 +1,6 @@
-# Histórico do QA Intelligence
+# Histórico da AXIOM
+
+Até 25/12/2026 o projeto se chamava QA Intelligence. As entradas antigas conservam o nome da época.
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 

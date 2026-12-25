@@ -69,13 +69,19 @@ node src/cli.mjs automate F1
 
 Um reteste vigente aprovado libera a validação. Mantenha as duas versões disponíveis em origens locais distintas e restaure a massa de cada uma. Por padrão são usadas as instâncias da investigação e do reteste. Informe `baseline` ou `fixed` com `{ "url": "...", "version": "..." }` para apontar à instância correspondente em outra porta. Use caminhos relativos à origem nos passos, como `/registros/17`. O validador executa a regressão nas duas versões e gera o teste quando a asserção central reproduz a falha original, inclusive seus valores, e o cenário passa na corrigida. Uma validação rejeitada registra os resultados para revisão.
 
-O teste padrão fica em `qa-regressions/f1.test.mjs` na raiz da missão de QA. O campo `output` aceita apenas arquivos `.test.mjs` dentro de `qa-regressions/`, inclusive subpastas sem links. A restrição também se aplica à restauração de testes gerados. Para testes antigos fora dessa pasta, preserve o registro original e faça uma nova validação na área de QA. O registro local contém os hashes dos passos e do teste gerado. O teste usa `node:test`, recebe `QA_BASE_URL` e executa os passos pelo pacote `qa-intelligence/regression`. Instale dependências somente no projeto de automação autorizado e separado dos fontes do produto.
+O teste padrão fica em `qa-regressions/f1.test.mjs` na raiz da missão de QA. O campo `output` aceita apenas arquivos `.test.mjs` dentro de `qa-regressions/`, inclusive subpastas sem links. A restrição também se aplica à restauração de testes gerados. Para testes antigos fora dessa pasta, preserve o registro original e faça uma nova validação na área de QA. O registro local contém os hashes dos passos e do teste gerado. O teste usa `node:test`, recebe `QA_BASE_URL` e executa os passos pelo pacote `axiom-qa/regression`. Instale dependências somente no projeto de automação autorizado e separado dos fontes do produto.
 
 ```powershell
 npm install --save-dev C:\QA-inteligence
 npx playwright install chromium
 $env:QA_BASE_URL = 'http://127.0.0.1:3002/'
 node --test qa-regressions/f1.test.mjs
+```
+
+Testes gerados antes da mudança de nome importam `qa-intelligence/regression` e continuam válidos. Um projeto que já tem esse pacote não precisa mudar nada. Em uma instalação nova que também roda testes antigos, instale o mesmo pacote com os dois nomes:
+
+```powershell
+npm install --save-dev qa-intelligence@file:C:\QA-inteligence
 ```
 
 Use massa sintética também no ambiente. O pacote rejeita padrões reconhecíveis de dados pessoais e segredos nos passos e no texto da regressão. Capturas, traces e resultados gravados em `.qa/` podem conter o estado completo da aplicação e ficam na pasta local de evidências.

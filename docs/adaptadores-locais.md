@@ -1,6 +1,6 @@
 # Adaptadores locais
 
-Os adaptadores convertem dados já carregados localmente nos contratos do QA Intelligence. Eles não acessam a rede, não leem anexos em disco e não executam testes. A decisão está registrada no [ADR 0033](arquitetura/decisoes/0033-adaptadores.md). Os exemplos usam apenas dados sintéticos.
+Os adaptadores convertem dados já carregados localmente nos contratos da AXIOM. Eles não acessam a rede, não leem anexos em disco e não executam testes. A decisão está registrada no [ADR 0033](arquitetura/decisoes/0033-adaptadores.md). Os exemplos usam apenas dados sintéticos.
 
 ## Playwright → Forensics
 

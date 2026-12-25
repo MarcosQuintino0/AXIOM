@@ -29,7 +29,7 @@ const engineering = closed({
   version: textValue,
   source: {
     type: 'string',
-    pattern: '^https://github[.]com/MarcosQuintino0/QA-inteligence/pull/[1-9][0-9]*$',
+    pattern: '^https://github[.]com/MarcosQuintino0/(?:AXIOM|QA-inteligence)/pull/[1-9][0-9]*$',
   },
   tests: count,
   unsafe: count,

@@ -101,7 +101,7 @@ const FORBIDDEN_GRANTS: readonly RegExp[] = [
 /** Maintenance guidance that must not appear in the sources of the usage package. */
 const USAGE_LEAKS: readonly RegExp[] = [
   new RegExp(String.raw`\b(?:${[...ENGINEERING_SKILLS, ...RESTRICTED_SKILLS].join('|')})\b`, 'u'),
-  /desenvolver o (?:próprio QA Intelligence|núcleo)/iu,
+  /desenvolver (?:a própria AXIOM|o próprio QA Intelligence|o núcleo)/iu,
   /(?:política|permissões) do projeto/iu,
   /\bAGENTS\.md\b|\bCONTRIBUTING\.md\b|engineering-skills/u,
 ]
@@ -361,7 +361,7 @@ export function generateProfile(root: string, profile: ProfileName, output: stri
 function readme(profile: ProfileName, skills: readonly string[]): string {
   const purpose =
     profile === 'uso'
-      ? 'Skills operacionais de QA funcional. Este pacote não altera o QA Intelligence.'
+      ? 'Skills operacionais de QA funcional. Este pacote não altera a AXIOM.'
       : 'Skills para desenvolver e avaliar o próprio kit. As regras de integração do repositório de origem não acompanham o pacote.'
   return [
     `# Perfil ${profile}`,

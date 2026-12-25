@@ -180,10 +180,10 @@ function renderJournal(runs: readonly RunRecord[]): string {
 
 /** Render the Portuguese investigation summary as a self-contained HTML document. */
 export function html(report: ReportView): string {
-  return `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QA Intelligence • Investigação</title>
+  return `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AXIOM • Investigação</title>
   <style>body{color:#edf2fb;background:#09131e;font:16px/1.55 system-ui;margin:auto;padding:5%;max-width:920px;overflow-wrap:anywhere}small,a,summary{color:#64dfcb}section,details{padding:1.2em;background:#112231;margin:12px 0;border-radius:12px}h2{line-height:1.3}dt{font-weight:bold;color:#a2c9f5}dd{margin:0 0 1em;white-space:pre-wrap}summary{cursor:pointer}</style>
   <style>:root{color-scheme:dark;print-color-adjust:exact;-webkit-print-color-adjust:exact}.guide{display:inline-block;text-decoration:none;padding:10px 16px;border-radius:9px;background:#5644bd;color:white;font-weight:650}</style>
-  <small>QA INTELLIGENCE / INVESTIGAÇÃO LOCAL</small><h1>${escape(report.mission)}</h1>
+  <small>AXIOM / INVESTIGAÇÃO LOCAL</small><h1>${escape(report.mission)}</h1>
   <p>${escape(report.version)} · ${report.executions} execuções · ${report.findings.length} divergências para revisão</p><p style="white-space:pre-wrap">${escape(report.summary)}</p>
   ${report.findings.map(renderFinding).join('')}
   ${renderPortfolio(report.portfolio)}

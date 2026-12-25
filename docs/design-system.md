@@ -1,6 +1,6 @@
-# Design system da AXIOM
+# Design system do painel AXIOM
 
-Este documento diz como a AXIOM deve parecer, como cada peça funciona e quando usar cada uma. Vale para o [painel local](axiom.md) e para qualquer tela nova dele. Leia antes de criar ou alterar uma tela.
+Este documento diz como o painel AXIOM deve parecer, como cada peça funciona e quando usar cada uma. Vale para o [painel local](axiom.md) e para qualquer tela nova dele. Leia antes de criar ou alterar uma tela.
 
 - **Valores:** ficam em `src/modules/axiom/design/tokens.ts`. As tabelas daqui repetem esses valores e um teste reprova diferenças.
 - **Peças:** ficam em `src/modules/axiom/design/components.ts`. As telas usam as peças e não criam estilo próprio.

@@ -23,7 +23,7 @@ const templates = [
   new URL('./runner/api-capture-reporter.ts', import.meta.url),
 ]
 
-/** Distribute repository-checked TypeScript without embedding the QA Intelligence CLI. */
+/** Distribute repository-checked TypeScript without embedding the AXIOM CLI. */
 export function apiCaptureFiles(): Record<string, string> {
   return Object.fromEntries(
     templates.map((file) => {
