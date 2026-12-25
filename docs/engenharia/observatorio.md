@@ -52,7 +52,7 @@ e o protocolo antes de interpretar qualquer resultado como desempenho geral.
 
 Execute `npm ci` em um checkout do repositório e depois `npm run skills:dashboard`.
 Abra `artifacts/observatory/index.html` no navegador. O HTML escuro funciona
-offline e pode ser lido sem servidor. No GitHub Actions, o trabalho Skills
+offline e pode ser lido sem servidor. No GitHub Actions, o trabalho Estática Linux
 anexa `qa-observatory` aos PRs por 30 dias. O JSON desse diretório traz a
 projeção usada no relatório e os exemplos sintéticos. Revise o conteúdo antes
 de compartilhar. Os registros duráveis estão em `evals/observatory/` no Git.

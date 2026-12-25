@@ -1,0 +1,27 @@
+# Como criar ou mudar um teste
+
+Vale para pessoas e para IA. Antes de escrever, leia um teste pronto do mesmo assunto e siga o mesmo desenho.
+
+## Passo a passo
+
+1. Ache a regra em [docs/regras.md](docs/regras.md). Se ela não existe em documento, pergunte e registre em [docs/perguntas-e-respostas.md](docs/perguntas-e-respostas.md). O que a tela faz hoje não é regra.
+2. Registre o caso em `tools/plano.json`, com um código novo.
+3. Use as ações que já existem em `telas/` e os dados de `dados/`. Falta uma? Crie lá, não no teste.
+4. Escreva o teste em `tests/TELA/assunto.spec.ts`.
+5. Rode `npm run formatar`, `npm run conferir` e `npm run testar`.
+
+## Como um teste é escrito
+
+- `describe`: o caminho até o assunto, como `Painel > Produtos > Cadastro`.
+- Título: começa com "deve" ou "não deve" e diz a condição, como `deve recusar o cadastro quando o SKU já existe`.
+- Código do caso na etiqueta: `{ tag: '@CAD-10' }`.
+- Três partes, sempre com o comentário: `// Preparação`, `// Ação` e `// Validação`.
+- Cada teste cria os próprios dados e registra a limpeza. Nunca usa registro fixo nem depende de outro teste.
+- Nomes completos, do negócio. Nada de letra solta ou abreviação.
+- Comentário explica o motivo, não repete a linha de baixo.
+
+## Não faça
+
+- Mudar o resultado esperado para o teste passar. Defeito conhecido fica vermelho, em `defeitos` do plano.
+- Usar `skip`, `fixme`, `fail` ou espera por tempo fixo.
+- Alterar `tools/prova/`, que é o mecanismo da prova, ou `docs/regras.md`, que é gerado.

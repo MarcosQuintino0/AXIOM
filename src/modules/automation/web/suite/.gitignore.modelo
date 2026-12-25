@@ -1,0 +1,7 @@
+node_modules/
+tools/resultados/
+test-results/
+playwright-report/
+.auth/
+.prova-tmp/
+.env

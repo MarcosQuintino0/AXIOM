@@ -41,6 +41,6 @@ antes do planejamento, mesmo quando a regra por chave está confirmada.
 
 Impacto MINOR pela interface opcional. Sem mudança de formato do banco.
 Manter a expansão desligada por padrão até obter evidência independente
-em missões maiores. Ver [protocolo](../../../evals/experiments/EXP-0067.md),
+em missões maiores. Ver [protocolo](../../../evals/experiments/2026-12-24-evolucao-conhecimento.md),
 [resultados](../../../evals/results/evolucao-conhecimento.md) e
 [operação](../../engenharia/medicao-conhecimento.md).

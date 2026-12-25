@@ -1,0 +1,21 @@
+import { test as base } from '@playwright/test'
+
+import { anexarChamadas } from '../tools/prova/chamadas.ts'
+import { mecanismoDaProva } from '../tools/prova/sabotagem.ts'
+import { type Limpeza, limparNoFim } from '../tools/limpeza.ts'
+
+interface Apoios {
+  limpeza: Limpeza
+  provaDeRede: void
+  chamadasNaFalha: void
+}
+
+/** O `test` desta suíte. Entrega ao teste as telas e os dados prontos e limpa tudo no fim. */
+export const test = base.extend<Apoios>({
+  ...mecanismoDaProva,
+  chamadasNaFalha: [anexarChamadas, { auto: true }],
+  // Prazo próprio: um teste lento não pode deixar dados para trás.
+  limpeza: [limparNoFim, { timeout: 60_000 }],
+})
+
+export { expect } from '@playwright/test'

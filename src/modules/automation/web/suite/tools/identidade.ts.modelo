@@ -1,0 +1,25 @@
+import { randomInt } from 'node:crypto'
+
+const LETRAS = 'abcdefghijklmnopqrstuvwxyz'
+/** Sem 0, O, 1, I e L, que se confundem na leitura. */
+const SEM_CONFUSAO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+
+function sortear(alfabeto: string, tamanho: number): string {
+  return Array.from({ length: tamanho }, () => alfabeto[randomInt(alfabeto.length)]).join('')
+}
+
+/** Valores únicos para um teste não enxergar o dado de outro, mesmo em paralelo ou repetido. */
+export function identidade(prefixo = 'qa') {
+  const unico = `${Date.now().toString(36)}${sortear(LETRAS, 6)}`
+  return {
+    /** Código curto para um nome legível: `Camiseta Azul ${codigo()}` vira "Camiseta Azul 7K2PQX". */
+    codigo: (tamanho = 6): string => sortear(SEM_CONFUSAO, tamanho),
+    /** Texto livre, com prefixo legível. */
+    texto: (maximo = 60): string => `${prefixo}-${unico}`.slice(-maximo),
+    /** Só letras, para campos que recusam número e símbolo. */
+    letras: (maximo = 20): string => `Qa${sortear(LETRAS, Math.max(maximo - 2, 1))}`.slice(0, maximo),
+    /** Só dígitos, sem zero à esquerda. */
+    numero: (digitos = 9): string =>
+      sortear('123456789', 1) + sortear('0123456789', Math.max(digitos - 1, 0)),
+  }
+}

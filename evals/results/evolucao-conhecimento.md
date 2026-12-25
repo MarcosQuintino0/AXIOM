@@ -1,6 +1,6 @@
 # Evolução do Knowledge Core
 
-[EXP-0067](../experiments/EXP-0067.md) · Desenvolvimento aberto · 24/12/2026
+[EXP-0067 do Knowledge Core](../experiments/2026-12-24-evolucao-conhecimento.md) · Desenvolvimento aberto · 24/12/2026
 
 ## O que o Core encontrou
 

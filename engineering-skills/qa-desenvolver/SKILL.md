@@ -42,6 +42,15 @@ e declare o comportamento com dados reais como sem medição. Consulte o
 [mapa de cobertura](../../docs/mapa-cobertura.md) e o
 [risco planejado](../../docs/risco-planejado.md) ao alterar esses fluxos.
 
+## Laboratório fora do computador
+
+Antes de subir sistema, banco, navegador ou teste pesado, peça a vaga pela
+[fila do laboratório](../../docs/engenharia/fila-laboratorio.md), com
+`npm run lab`. Ela escolhe entre o servidor do operador e o computador e para os
+contêineres no fim. Informe o que vai subir e quanto usa. Para montar no
+servidor, siga o
+[laboratório em outra máquina](../../docs/engenharia/laboratorio-remoto.md).
+
 ## Código e verificação
 
 - Use TypeScript estrito e siga os

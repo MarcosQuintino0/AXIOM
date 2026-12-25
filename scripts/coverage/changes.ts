@@ -98,6 +98,7 @@ const tracked = [
   'scripts/engineering',
   'scripts/generators',
   'scripts/observatory',
+  'scripts/ci',
   'scripts/integrar.ts',
 ]
 

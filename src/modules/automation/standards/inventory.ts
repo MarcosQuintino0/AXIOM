@@ -69,7 +69,7 @@ export function inventoryCases(cwd: string, options: Parameters<typeof selectPro
   const sources = inspectSources(selection, problems)
   const parse = specParser(selection.project, selection.profile, selection.specRoot)
   const cases = sources.flatMap((source) => {
-    const parsed = parse(source)
+    const parsed = { ...parse(source), caseTags: selection.caseTags }
     const problem = syntaxProblem(parsed)
     if (!problem) return declaredCases(parsed, selection.profile, problems)
     problems.push(problem)

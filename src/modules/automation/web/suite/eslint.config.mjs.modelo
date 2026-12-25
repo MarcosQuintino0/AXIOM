@@ -1,0 +1,98 @@
+import playwright from 'eslint-plugin-playwright'
+import tseslint from 'typescript-eslint'
+
+const LINHAS_POR_TESTE = 40
+
+// Limite só para o corpo de cada teste: o bloco describe pode ser maior.
+const testeCurto = {
+  meta: { type: 'suggestion', schema: [] },
+  create(contexto) {
+    return {
+      'CallExpression[callee.name="test"] > :function'(no) {
+        const linhas = no.loc.end.line - no.loc.start.line - 1
+        if (linhas > LINHAS_POR_TESTE)
+          contexto.report({ node: no, message: `Teste com ${linhas} linhas. Divida (máximo 40).` })
+      },
+    }
+  },
+}
+
+const semConversaoForcada = {
+  selector: 'TSAsExpression > :matches(TSNeverKeyword, TSAsExpression)',
+  message: 'Conversão forçada esconde erro de tipo. Declare o tipo certo ou monte o objeto inteiro.',
+}
+
+const erro = (regras) => Object.fromEntries(regras.map((regra) => [`playwright/${regra}`, 'error']))
+
+export default [
+  { ignores: ['node_modules/**', 'test-results/**', 'playwright-report/**', 'tools/resultados/**'] },
+  { linterOptions: { noInlineConfig: true } },
+  ...tseslint.configs.recommendedTypeChecked.map((item) => ({ ...item, files: ['**/*.ts'] })),
+  {
+    files: ['**/*.ts'],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: { '@typescript-eslint/no-floating-promises': 'error' },
+  },
+  {
+    files: ['dados/**/*.ts'],
+    rules: { 'no-restricted-syntax': ['error', semConversaoForcada] },
+  },
+  {
+    files: ['telas/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        semConversaoForcada,
+        {
+          selector: 'MemberExpression[property.name=/^(boundingBox|mouse)$/]',
+          message: 'Clique por coordenada quebra com o layout. Use o localizador ou afirme que está desabilitado.',
+        },
+      ],
+    },
+  },
+  {
+    files: ['tests/**/*.ts'],
+    plugins: { playwright, limites: { rules: { 'teste-curto': testeCurto } } },
+    rules: {
+      ...erro([
+        'no-wait-for-timeout',
+        'no-force-option',
+        'no-networkidle',
+        'no-page-pause',
+        'no-focused-test',
+        'no-conditional-expect',
+        'no-conditional-in-test',
+        'missing-playwright-await',
+        'prefer-web-first-assertions',
+        'no-raw-locators',
+        'no-nth-methods',
+        'no-identical-title',
+        'valid-expect',
+      ]),
+      'playwright/no-skipped-test': ['error', { disallowFixme: true }],
+      'playwright/expect-expect': ['error', { assertFunctionPatterns: ['^conferir'] }],
+      'limites/teste-curto': 'error',
+      'max-lines': ['error', { max: 300, skipBlankLines: true, skipComments: true }],
+      'no-restricted-syntax': [
+        'error',
+        semConversaoForcada,
+        {
+          selector:
+            'CallExpression[callee.property.name="toThrow"][arguments.length=0][callee.object.property.name!="not"]',
+          message: 'Um erro 500 passaria por recusa. Use toThrow(/respondeu 4\\d\\d/) ou o código que a fonte diz.',
+        },
+        {
+          selector:
+            'CallExpression[callee.object.name="page"][callee.property.name=/^(getBy|locator$|goto$|route$|on$|waitFor)/]',
+          message: 'Rota, localizador e espera ficam em telas/. Resposta simulada, em suporte/respostas.ts.',
+        },
+        {
+          selector: 'CallExpression[callee.object.name="test"][callee.property.name=/^(fail|fixme)$/]',
+          message: 'Defeito conhecido vai em "defeitos" de tools/plano.json. O teste fica vermelho.',
+        },
+      ],
+    },
+  },
+]
