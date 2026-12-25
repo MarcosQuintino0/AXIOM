@@ -4,7 +4,7 @@
     "reason": "O mesmo teste tem outro nome e a medida de trabalho por máquina mudou para quatro processos. Um teste novo confere o crescimento e o teto das partes.",
     "reference": "#144",
     "replacement": "tests/contracts/ci-plan.test.ts",
-    "replacementHash": "1e9618d1736a7baa0ff9c5703aaa55324e83ad05b281c6d3b9ae6108fefb0f57"
+    "replacementHash": "44367c97af323c38a6a2e8decfa966a31ea4d9416869500b4de3786a4bbbae41"
   },
   {
     "id": "14b51facf5db4c4ce396f3b0809268960b38eb4e93643a259f2a84c69d92bf50",
@@ -19,5 +19,12 @@
     "reference": "#144",
     "replacement": "tests/unit/engineering-feedback.test.ts",
     "replacementHash": "847d196a73cdde30c4ce6044f22408db14cd21022d524633af30d2f3a5285ce5"
+  },
+  {
+    "id": "74d95162a7dae897e2c5561cc5c618cf069083efb14ef55d998577a6ef3f1e13",
+    "reason": "A mesma divisão é conferida arquivo por arquivo. Só mudou a ordem esperada dentro da parte: o mais demorado começa primeiro, em vez da ordem alfabética.",
+    "reference": "#144",
+    "replacement": "tests/contracts/ci-plan.test.ts",
+    "replacementHash": "44367c97af323c38a6a2e8decfa966a31ea4d9416869500b4de3786a4bbbae41"
   }
 ]

@@ -13,5 +13,6 @@ export function split(files: string[], times: Record<string, number>, shards: nu
     part.total += weight
     part.files.push(file)
   }
-  return parts.map((part) => part.files.sort())
+  // Longest first, so that a long file does not start when the others are ending.
+  return parts.map((part) => part.files)
 }

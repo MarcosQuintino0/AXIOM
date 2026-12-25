@@ -2,7 +2,7 @@
 
 Estado · Substituída · 2026-12-17
 
-Substituída por [CI em partes conforme a mudança](2026-12-25-ci-em-partes.md).
+Substituída por [CI em partes conforme a mudança](2026-12-25-ci-em-partes.md) e [Testes simultâneos por padrão](2026-12-25-testes-simultaneos.md). O texto abaixo é histórico.
 
 ## Contexto
 

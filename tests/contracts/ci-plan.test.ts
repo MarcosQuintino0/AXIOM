@@ -56,6 +56,13 @@ test('the suite gets more machines as it grows, up to a limit that spares the qu
     return decide(change, { ...repository, times }).shards.length
   }
   assert.deepEqual([parts(1000), parts(2_900_000), parts(90_000_000)], [6, 7, 8])
+  // type rationale: a hand-edited file may carry any value.
+  for (const bad of ['abc', {}, NaN, -5, 0] as unknown[] as number[]) {
+    assert.equal(parts(bad), 6)
+    const times = { 'tests/unit/docs.test.ts': bad }
+    const text = decide({ ...pr, files: ['a.md'] }, { ...repository, times })
+    assert.deepEqual(text.shards, [1])
+  }
 })
 
 test('shared, unknown, main or unclear changes run complete on both systems', () => {
@@ -100,7 +107,7 @@ test('parts are deterministic, balanced by duration and keep every file', () => 
   assert.deepEqual(parts, split(['a', 'b', 'c', 'd', 'new'], times, 2))
   assert.deepEqual(parts, [
     ['a', 'c'],
-    ['b', 'd', 'new'],
+    ['b', 'new', 'd'],
   ])
 })
 
@@ -147,6 +154,7 @@ test('approves only when every required job passed and every test file ran once'
     { manifests: [first, part(2, row('two', { tests: 0 }))] },
     { manifests: [first, { ...second, platform: 'windows' as const }] },
     { textTests: [] },
+    { plan: { ...good.plan, shards: [] }, platform: 'windows' as const, manifests: [] },
   ]) {
     const errors = verify({ ...good, ...change })
     assert.notDeepEqual(errors, [], JSON.stringify(change))

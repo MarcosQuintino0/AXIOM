@@ -43,8 +43,12 @@ const UNMEASURED_MS = 3_000
 const count = (length: number, most = SHARDS) =>
   Array.from({ length: Math.min(most, length) }, (_, index) => index + 1)
 
+/** The file is edited by hand and by tools: anything but a positive number is not a time. */
+const measured = (ms: unknown) =>
+  typeof ms === 'number' && Number.isFinite(ms) && ms > 0 ? ms : UNMEASURED_MS
+
 const workOf = (tests: string[], times: Repository['times']) =>
-  tests.reduce((total, file) => total + (times[file] ?? UNMEASURED_MS), 0)
+  tests.reduce((total, file) => total + measured(times[file]), 0)
 
 /** Parts of the whole suite, from the versioned durations. */
 function suiteParts({ tests, times }: Pick<Repository, 'tests' | 'times'>) {

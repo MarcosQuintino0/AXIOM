@@ -76,6 +76,8 @@ export function verify(evidence: Evidence) {
   const errors = requiredJobs(evidence)
     .filter((job) => evidence.needs[job]?.result !== 'success')
     .map((job) => 'Trabalho exigido sem sucesso: ' + job)
+  if (!evidence.plan.shards.length && evidence.plan.tests.length)
+    errors.push('O plano tem testes e nenhuma parte para rodar')
   if (
     evidence.plan.shards.length &&
     !(evidence.platform === 'windows' && evidence.plan.mode === 'texto')
