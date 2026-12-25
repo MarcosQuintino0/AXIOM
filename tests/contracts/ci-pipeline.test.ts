@@ -63,6 +63,14 @@ test('plan, parts and approval agree on a project, and a broken part is refused'
   assert.match(planned.stdout, /Plano: texto, 1 testes/)
   assert.match(readFileSync(output, 'utf8'), /mode=texto/)
 
+  // A revision Git does not know, or no list of document tests, runs everything.
+  const event = { QA_EVENT: 'pull_request', QA_TARGET: 'develop', QA_HEAD_SHA: head }
+  const unknown = node('plan.ts', { ...event, QA_BASE_SHA: '0'.repeat(40) })
+  assert.match(unknown.stdout, /Plano: completo/)
+  rmSync(join(root, 'quality/text-tests.json'))
+  assert.match(node('plan.ts', { ...event, QA_BASE_SHA: base }).stdout, /Plano: completo/)
+  write('quality/text-tests.json', '["tests/unit/a.test.ts"]')
+
   const plan = JSON.stringify({ mode: 'completo', windows: true, tests: 'all', shards: [1] })
   const part = node('shard.ts', { PLAN: plan, SHARD: '1', QA_COVERAGE: 'false' })
   assert.equal(part.status, 0, part.stderr)
@@ -76,6 +84,9 @@ test('plan, parts and approval agree on a project, and a broken part is refused'
   const approved = node('verify.ts', env)
   assert.equal(approved.status, 0, approved.stdout + approved.stderr)
 
+  const late = node('verify.ts', { ...env, STARTED: '1' })
+  assert.match(late.stdout, /::warning::/)
+  rmSync(join(root, 'quality/test-times.json'))
   assert.equal(node('times.ts', {}, 'artifacts').status, 0)
   assert.match(readFileSync(join(root, 'quality/test-times.json'), 'utf8'), /tests\/unit\/b/)
 
@@ -86,9 +97,13 @@ test('plan, parts and approval agree on a project, and a broken part is refused'
 
   write('tests/unit/c.test.ts', "import test from 'node:test'\ntest('no', () => { throw 1 })\n")
   write('tests/unit/d.test.ts', "import test from 'node:test'\ntest.skip('later')\n")
+  write('tests/unit/e.test.ts', 'export const nothing = 1\n')
   const failed = node('shard.ts', { PLAN: plan, SHARD: '1', QA_COVERAGE: 'false' })
   assert.equal(failed.status, 1)
-  assert.match(failed.stderr, /Problema em tests\/unit\/c[\s\S]*Problema em tests\/unit\/d/)
+  assert.match(
+    failed.stderr,
+    /Problema em tests\/unit\/c[\s\S]*Problema em tests\/unit\/d[\s\S]*tests\/unit\/e/,
+  )
 })
 
 test('the local check stops on a failing verifier and otherwise runs the linked tests', (t) => {
