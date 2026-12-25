@@ -32,13 +32,13 @@ test('a text-only change runs only the tests that read documents', () => {
   })
 })
 
-test('a selection gets one machine for each minute of measured work', () => {
+test('a selection gets more machines only when it has more measured work', () => {
   const textTests = ['tests/unit/docs.test.ts', 'tests/unit/price.test.ts']
   const parts = (ms: number) => {
     const times = { 'tests/unit/docs.test.ts': ms, 'tests/unit/price.test.ts': ms }
     return decide({ ...pr, files: ['a.md'] }, { ...repository, textTests, times }).shards
   }
-  assert.deepEqual([parts(1000), parts(45_000)], [[1], [1, 2]])
+  assert.deepEqual([parts(1000), parts(150_000)], [[1], [1, 2]])
 })
 
 test('ready code runs every test on Linux, and a text file does not soften it', () => {
@@ -47,6 +47,15 @@ test('ready code runs every test on Linux, and a text file does not soften it', 
     [ready.mode, ready.windows, ready.tests, ready.shards.length],
     ['codigo', false, 'all', 6],
   )
+})
+
+test('the suite gets more machines as it grows, up to a limit that spares the queue', () => {
+  const parts = (ms: number) => {
+    const times = Object.fromEntries(tests.map((file) => [file, ms / tests.length]))
+    const change = { ...pr, files: ['package.json'] }
+    return decide(change, { ...repository, times }).shards.length
+  }
+  assert.deepEqual([parts(1000), parts(2_900_000), parts(90_000_000)], [6, 7, 8])
 })
 
 test('shared, unknown, main or unclear changes run complete on both systems', () => {

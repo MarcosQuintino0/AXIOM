@@ -1,5 +1,6 @@
 /** Run one part of the planned tests and record what really ran in a manifest. */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import { relative, resolve } from 'node:path'
 import { finished } from 'node:stream/promises'
 import { run } from 'node:test'
@@ -15,17 +16,18 @@ import { split } from './split.js'
 import type { FileRun, Manifest } from './verify.js'
 
 type Platform = Manifest['platform']
+// The machines of public repositories have four cores on both systems.
+const WORKERS = 4
 const posix = (file: string) => relative('.', resolve(file)).replaceAll('\\', '/')
 
 /** Weights of one system, borrowing the other while a system has no measurements. */
-export function weights(files: string[], platform: Platform, saved: unknown) {
+export function weights(files: string[], platform: Platform, saved: unknown, workers = WORKERS) {
   // type rationale: versioned file under review; a missing system falls back below.
   const table = saved as Partial<Record<Platform, Record<string, number>>>
   const times = table[platform] ?? table.linux ?? {}
-  if (platform === 'windows') return times
   const concurrent = new Set(suiteLanes(files).parallel)
   return Object.fromEntries(
-    Object.entries(times).map(([file, ms]) => [file, concurrent.has(file) ? ms / 2 : ms]),
+    Object.entries(times).map(([file, ms]) => [file, concurrent.has(file) ? ms / workers : ms]),
   )
 }
 
@@ -73,7 +75,7 @@ function summarize(files: string[], result: Awaited<ReturnType<typeof observe>>)
   return [...rows.values()]
 }
 
-/** Run the serial files first and then the reviewed ones, as the audited runner does. */
+/** Run the exclusive files first, one at a time, and then the others together. */
 export async function execute(files: string[], workers: number) {
   const lanes = workers === 1 ? [files] : Object.values(suiteLanes(files)).reverse()
   const rows: FileRun[] = []
@@ -116,7 +118,7 @@ async function measured(files: string[], platform: Platform, covered: boolean, f
   const traced = resolve(folder, 'trace.txt')
   if (platform === 'linux') trace(traced)
   if (covered) process.env.NODE_V8_COVERAGE = resolve('coverage/tmp')
-  const rows = await execute(files, platform === 'windows' ? 1 : 2)
+  const rows = await execute(files, Math.min(WORKERS, availableParallelism()))
   delete process.env.NODE_V8_COVERAGE
   const readers = new Set(existsSync(traced) ? readFileSync(traced, 'utf8').split('\n') : [])
   for (const row of rows) row.text = readers.has(row.file)

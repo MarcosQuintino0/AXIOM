@@ -8,7 +8,10 @@ import { appendFileSync, globSync, readFileSync } from 'node:fs'
 import { posix } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+// The suite gets more machines as it grows. The ceiling leaves room for another PR in the queue.
 const SHARDS = 6
+const MOST_SHARDS = 8
+const SHARD_MS = 420_000
 
 export interface Plan {
   mode: 'texto' | 'rascunho' | 'codigo' | 'completo'
@@ -33,27 +36,34 @@ const importPattern = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"](\.{1,2}\/[
 // Tests that start the built CLI reach the whole source tree without importing it.
 const startsBuild = /\bdist\b|src\/cli|cli\.(?:mjs|js)\b/
 
-// A selection of tests gets one machine for each minute of measured work, to spare the queue.
-const PART_MS = 60_000
+// A selection gets one machine for each 200 s of measured work, which four processes share.
+const PART_MS = 200_000
 const UNMEASURED_MS = 3_000
 
-const count = (length: number) =>
-  Array.from({ length: Math.min(SHARDS, length) }, (_, index) => index + 1)
+const count = (length: number, most = SHARDS) =>
+  Array.from({ length: Math.min(most, length) }, (_, index) => index + 1)
+
+const workOf = (tests: string[], times: Repository['times']) =>
+  tests.reduce((total, file) => total + (times[file] ?? UNMEASURED_MS), 0)
+
+/** Parts of the whole suite, from the versioned durations. */
+function suiteParts({ tests, times }: Pick<Repository, 'tests' | 'times'>) {
+  return count(Math.max(SHARDS, Math.ceil(workOf(tests, times) / SHARD_MS)), MOST_SHARDS)
+}
 
 /** Every test on both systems: the answer whenever there is doubt. */
-const complete = (): Plan => ({
+const complete = (shards = count(SHARDS)): Plan => ({
   mode: 'completo',
   windows: true,
   tests: 'all',
-  shards: count(SHARDS),
+  shards,
 })
 
-function sized(mode: Plan['mode'], tests: Plan['tests'], times: Repository['times']): Plan {
-  const work =
+function sized(mode: Plan['mode'], tests: Plan['tests'], repository: Repository): Plan {
+  const shards =
     tests === 'all'
-      ? SHARDS * PART_MS
-      : tests.reduce((total, file) => total + (times[file] ?? UNMEASURED_MS), 0)
-  const shards = count(Math.ceil(work / PART_MS))
+      ? suiteParts(repository)
+      : count(Math.ceil(workOf(tests, repository.times) / PART_MS))
   return { mode, windows: false, tests, shards }
 }
 
@@ -106,16 +116,17 @@ interface Repository {
 /** Pure decision, so that each rule can be exercised without Git. */
 export function decide(change: Change, repository: Repository): Plan {
   const { event, target: branch, draft, files } = change
-  if (event !== 'pull_request' || branch !== 'develop' || !files.length) return complete()
+  const everything = () => complete(suiteParts(repository))
+  if (event !== 'pull_request' || branch !== 'develop' || !files.length) return everything()
   const code = files.filter((file) => !file.endsWith('.md'))
   const text = repository.textTests.filter((test) => repository.tests.includes(test))
-  if (!code.length) return text.length ? sized('texto', text, repository.times) : complete()
-  if (code.some((file) => !ordinary.test(file))) return complete()
-  if (!draft) return sized('codigo', 'all', repository.times)
+  if (!code.length) return text.length ? sized('texto', text, repository) : everything()
+  if (code.some((file) => !ordinary.test(file))) return everything()
+  if (!draft) return sized('codigo', 'all', repository)
   const linked = related(code, repository.tests, repository.read)
-  if (linked === 'all') return sized('rascunho', 'all', repository.times)
+  if (linked === 'all') return sized('rascunho', 'all', repository)
   const withText = code.length < files.length ? [...linked, ...text] : linked
-  return sized('rascunho', [...new Set(withText)].sort(), repository.times)
+  return sized('rascunho', [...new Set(withText)].sort(), repository)
 }
 
 /** Test files, the document readers list and a cached reader of the checkout. */
