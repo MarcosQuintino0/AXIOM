@@ -44,11 +44,12 @@ e declare o comportamento com dados reais como sem medição. Consulte o
 
 ## Laboratório fora do computador
 
-Antes de subir sistema, banco, navegador ou teste pesado, veja se o operador
-indicou um servidor de laboratório. Se indicou, siga o
-[laboratório em outra máquina](../../docs/engenharia/laboratorio-remoto.md):
-confira a memória, informe o que vai subir e quanto usa, rode um por vez e
-pare ao terminar. Sem conexão, avise em vez de subir no computador.
+Antes de subir sistema, banco, navegador ou teste pesado, peça a vaga pela
+[fila do laboratório](../../docs/engenharia/fila-laboratorio.md), com
+`npm run lab`. Ela escolhe entre o servidor do operador e o computador e para os
+contêineres no fim. Informe o que vai subir e quanto usa. Para montar no
+servidor, siga o
+[laboratório em outra máquina](../../docs/engenharia/laboratorio-remoto.md).
 
 ## Código e verificação
 

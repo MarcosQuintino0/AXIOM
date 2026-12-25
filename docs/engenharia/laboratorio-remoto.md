@@ -2,11 +2,13 @@
 
 Subir sistemas, bancos e navegadores no computador de quem desenvolve já esgotou a memória e reiniciou a máquina. Quando o operador tem um servidor próprio para isso, o laboratório roda lá. No computador ficam o código, os agentes e o comando dos testes.
 
-O endereço, o usuário e os serviços do servidor são dados do operador. Ficam na configuração SSH e na memória local dele, nunca neste repositório. Se a conexão falhar, avise. Não troque chaves nem configuração de rede e não volte a subir o laboratório no computador por conta própria.
+O endereço, o usuário e os serviços do servidor são dados do operador. Ficam na configuração SSH e na memória local dele, nunca neste repositório. Se a conexão falhar, avise. Não troque chaves nem configuração de rede.
+
+Uma sessão de IA pede a vaga pela [fila do laboratório](fila-laboratorio.md), com `npm run lab`. É a fila que decide entre o servidor e o computador: com o servidor lotado ou fora do ar, ela usa o computador local só se sobrar memória e para os contêineres no fim. Não suba nada no computador por fora dela.
 
 ## Antes de subir
 
-1. Veja a memória livre e o que está ligado. Não toque no que não é deste laboratório.
+1. Peça a vaga. `npm run lab -- estado` mostra a memória livre e o que está ligado. Não toque no que não é deste laboratório.
 2. Diga ao operador, em poucas linhas, o que vai subir e a soma dos limites de memória. Se passar do teto combinado, pare e avise.
 3. Envie só o necessário, sem `node_modules`, `.git` ou builds, para uma pasta própria do projeto.
 
@@ -18,8 +20,8 @@ O endereço, o usuário e os serviços do servidor são dados do operador. Ficam
 | Memória | `mem_limit` em todo contêiner. A soma respeita o teto do operador |
 | Porta | Publicada só em `127.0.0.1` do servidor e aberta no computador por túnel SSH |
 | Reinício | `restart: "no"`. Nada liga sozinho |
-| Quantidade | Um laboratório por vez, com testes em paralelo conforme os núcleos |
-| Fim | `stop`, fechar o túnel e conferir que parou. `pause` continua ocupando memória |
+| Quantidade | O que a vaga da fila permitir, com testes em paralelo conforme os núcleos |
+| Fim | Devolver a vaga, que para os contêineres, fechar o túnel e conferir que parou. `pause` continua ocupando memória |
 
 Apagar volume, limpar o Docker, reiniciar o servidor ou mudar rede exige autorização específica.
 
