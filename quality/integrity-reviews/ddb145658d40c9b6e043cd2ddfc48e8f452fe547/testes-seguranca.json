@@ -1,0 +1,93 @@
+[
+  {
+    "id": "ba5e00b64f1af1cfc8161149a120cec01288226a7ac833c3a913128ea007ee3a",
+    "reason": "Os dois casos de solution() entraram na tabela única de próximos passos por tipo de falha.",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/tree/codex/improvement/testes-seguranca",
+    "replacement": "tests/unit/axiom-views-setup.test.ts",
+    "replacementHash": "18bcfa2db9630b34f6e53610dd690899a2456b895b70de67c4081c3201bcdd56"
+  },
+  {
+    "id": "e7f469833918007f03e2a3d16652098c7724936246cad25d47449e2a9164ae99",
+    "reason": "Teste renomeado: as cinco asserções continuam na tabela única de próximos passos.",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/tree/codex/improvement/testes-seguranca",
+    "replacement": "tests/unit/axiom-views-setup.test.ts",
+    "replacementHash": "18bcfa2db9630b34f6e53610dd690899a2456b895b70de67c4081c3201bcdd56"
+  },
+  {
+    "id": "bebdf2f1a289c2f304ab7e3bc50b5774045790fd12b3c96e6cd6b114703e1bd8",
+    "reason": "Os quatro casos de solution() entraram na tabela única de próximos passos por tipo de falha.",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/tree/codex/improvement/testes-seguranca",
+    "replacement": "tests/unit/axiom-views-setup.test.ts",
+    "replacementHash": "18bcfa2db9630b34f6e53610dd690899a2456b895b70de67c4081c3201bcdd56"
+  },
+  {
+    "id": "77f131fef09acf2850e5e98399726bb0ec48f1c3fa9390fa96e7cd4a2bee1ec4",
+    "reason": "A ordem das automações e o aviso de projeto sem leitura são conferidos no teste da mesma tabela.",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/tree/codex/improvement/testes-seguranca",
+    "replacement": "tests/unit/axiom-views-runs.test.ts",
+    "replacementHash": "0530715a2a72914c96f0a478efff646ac966546b68d4540bca507381e8f24bc4"
+  },
+  {
+    "id": "00aa6fc0b8550731c047566250dca9c4015a5277d0d0a1c89baa33912b7adb37",
+    "reason": "Repositórios, integrações e execuções entraram no teste de escape de texto externo, com branch, commit e falha hostis.",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/tree/codex/improvement/testes-seguranca",
+    "replacement": "tests/unit/axiom-views-runs.test.ts",
+    "replacementHash": "0530715a2a72914c96f0a478efff646ac966546b68d4540bca507381e8f24bc4"
+  },
+  {
+    "id": "19276eef436b29cd88d69a3f99e970d64b6746c286837f1e91c9afcc2c787579",
+    "reason": "As asserções da caixa de preparação estão no teste que já gera o mesmo relatório.",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/tree/codex/improvement/testes-seguranca",
+    "replacement": "tests/unit/security-report.test.ts",
+    "replacementHash": "7c55dab274d610f435db3b1dacfa502fd4102aad868e24d7f593c67ddf4f1c1e"
+  },
+  {
+    "id": "909c5260b3b443282ba09a0e06166a4dc4dbc0da798e27c98d13971040418b72",
+    "reason": "Os mesmos nomes e cabeçalhos sensíveis entraram no único teste do filtro de saída do provas.sh, com a contagem de máscaras.",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/tree/codex/improvement/testes-seguranca",
+    "replacement": "tests/unit/security-v12.test.ts",
+    "replacementHash": "1209e9897de2282e498f9d1cc992be553075a5fccdda2105e46098ab04ca79b6"
+  },
+  {
+    "id": "36b2e4004f6648555816b93c007fa60f51a32d41dde66f55afc01ec23bf0d14c",
+    "reason": "Os quatro termos de JWT e protótipo entraram na tabela do teste do glossário.",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/tree/codex/improvement/testes-seguranca",
+    "replacement": "tests/unit/security-v12.test.ts",
+    "replacementHash": "1209e9897de2282e498f9d1cc992be553075a5fccdda2105e46098ab04ca79b6"
+  },
+  {
+    "id": "613b4656bb2dda4d2353bdbe8339f9119eedcf2ede5adcf84befcee6daa8af4c",
+    "reason": "A mesma asserção de nomes distintos está no teste das duas rajadas por achado.",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/tree/codex/improvement/testes-seguranca",
+    "replacement": "tests/unit/security-v10.test.ts",
+    "replacementHash": "9869bd3b7eaca740f0be0a1f43b30fcf5b65c6042958f5bd2d957c144a26917a"
+  },
+  {
+    "id": "ef2009062886a2e8f0b9501e78e40e5ef55541d08d4e89c9f8a0d3680ef0657d",
+    "reason": "Os sete comandos entraram no corpus do teste de forma canônica estável, com as mesmas três asserções.",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/tree/codex/improvement/testes-seguranca",
+    "replacement": "tests/unit/security-v10.test.ts",
+    "replacementHash": "9869bd3b7eaca740f0be0a1f43b30fcf5b65c6042958f5bd2d957c144a26917a"
+  },
+  {
+    "id": "e656b800d7d4d8b1545cca7f5ef86ec7291bd7ec839607b4976323244da32026",
+    "reason": "Os comandos de PowerShell e a indicação do Git Bash entraram no teste que já recusa PowerShell.",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/tree/codex/improvement/testes-seguranca",
+    "replacement": "tests/unit/security-v8.test.ts",
+    "replacementHash": "ff69703fa5e76d2520e7c11bbcd66f042d8771a6310ea4237fed8fb30d3a055b"
+  },
+  {
+    "id": "aaa8d5207b13c2485701c6d7820ca4d7b10d62f275002e15c8ec7124ed99717a",
+    "reason": "Os comandos de escrita e de leitura fora da pasta entraram no teste das ferramentas de texto.",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/tree/codex/improvement/testes-seguranca",
+    "replacement": "tests/unit/security-v10.test.ts",
+    "replacementHash": "9869bd3b7eaca740f0be0a1f43b30fcf5b65c6042958f5bd2d957c144a26917a"
+  },
+  {
+    "id": "8f551257efec6d44092615c809281eafec5984d51744c86586064f987c161149",
+    "reason": "A mesma atribuição aceita está no teste de falsas recusas.",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/tree/codex/improvement/testes-seguranca",
+    "replacement": "tests/unit/security-v9.test.ts",
+    "replacementHash": "da70dbe259e6726db75ed8b8338b8df642995a56e87e4e3f21e6432de20d43ee"
+  }
+]

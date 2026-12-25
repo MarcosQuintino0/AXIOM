@@ -18,7 +18,6 @@ import { maskSecrets } from '../../src/modules/security/mask.js'
 import { pocProblems } from '../../src/modules/security/poc.js'
 import { burstFileName } from '../../src/modules/security/report/burst-script.js'
 import { CALC_SCRIPT } from '../../src/modules/security/report/calc-script.js'
-import { termsIn } from '../../src/modules/security/report/glossary.js'
 import { proofScript } from '../../src/modules/security/report/proofs.js'
 import { renderReport } from '../../src/modules/security/report/render.js'
 import { canonicalCommand } from '../../src/modules/security/shell-grammar.js'
@@ -48,6 +47,13 @@ test('the canonical form is a fixed point: re-parsing it changes nothing', () =>
     `echo $(grep -o "'x'" a.txt) | cut -d"'" -f2`,
     `echo !x "a!b" 'a!b'`,
     `curl -s -H "X-Q: it's" $BASE/a`,
+    'for i in $(seq 1 3); do echo $i; done',
+    'if true; then echo a; else echo b; fi',
+    'x=$((1+2)); echo $x',
+    'grep -c a <<< "a b"',
+    'cat <<EOF\numa linha $BASE\nEOF',
+    "cat <<'EOF'\nsem $expansao\nEOF",
+    '# nota\necho ok',
   ]
   for (const command of corpus) {
     const first = canonical(command)
@@ -138,6 +144,15 @@ test('text tools refuse only the options that write or execute', () => {
     'tee out.txt',
   ]
   for (const command of bad) assert.notEqual(proofErrors([command], { files }), '', command)
+  // Reading outside the folder is reported even when it is not a hard error.
+  for (const command of [
+    "sed 's/a/b/w x.txt' a.txt",
+    'cat ../../etc/hostname',
+    'cat /etc/passwd',
+    'grep -r secret /home',
+  ])
+    assert.notEqual(proofProblems([command]), '', command)
+  assert.equal(proofErrors(["grep -o 'a' a.txt | sort | uniq | head -3"], { files }), '')
 })
 
 test('sleep is capped per call and per finding', () => {
@@ -304,19 +319,6 @@ test('printing a secret file or quoting a secret in the expected result is refus
   assert.equal(proofProblems(['grep -rn "process.env" "$FONTES/src"']), '')
 })
 
-test('the provas.sh output filter masks every secret-looking name', () => {
-  if (!hasBash) return
-  const names = ['password', 'passwd', 'api_key', 'apikey', 'token', 'secret', 'senha']
-  const more = ['authorization', 'cookie', 'set-cookie', 'Authorization', 'TOKEN', 'Api_Key']
-  const steps = [...names, ...more].flatMap((name, index) => [
-    `echo "${name}=valorsecreto${index}abcdef"`,
-    `echo "${name}: valorsecreto${index}ghijkl"`,
-  ])
-  const { output } = runWithSources(steps)
-  assert.doesNotMatch(output, /valorsecreto/)
-  assert.equal((output.match(/\*\*\*\*/g) ?? []).length, steps.length)
-})
-
 test('two burst scripts in one finding get distinct file names, equal in HTML and provas.sh', () => {
   const mission = baseMission({ intensidade: 'ativo', permite_ativo: true, rajada_max: 5 })
   const request = JSON.stringify({ method: 'GET', url: '$BASE/a', n: 2 })
@@ -340,17 +342,7 @@ test('two burst scripts in one finding get distinct file names, equal in HTML an
     assert.ok(script.includes(`node ${name}`), `${name} in provas.sh`)
   }
   assert.doesNotMatch(html, /simultâneos/)
-})
-
-test('the glossary explains JWT algorithms, JWKS, algorithm confusion and prototype pollution', () => {
-  const names = termsIn(
-    'JWT HS256 RS256 JWKS em /.well-known; confusão de algoritmo; prototype pollution via defaultsDeep',
-  ).map((term) => term.name)
-  for (const part of ['HS256', 'JWKS', 'Confusão de algoritmo', 'Poluição de protótipo'])
-    assert.ok(
-      names.some((name) => name.includes(part)),
-      part,
-    )
+  assert.notEqual(burstFileName('F1', 2), burstFileName('F1-2', 1))
 })
 
 test('a browser-only finding needs an HTTP proof; the visual step becomes optional', () => {
@@ -402,8 +394,4 @@ test('a long expected result shows a short marker to look for', () => {
   step.procure = 'marcador-curto'
   assert.match(renderReport(file), /Procure por: <code>marcador-curto<\/code>/)
   assert.match(proofScript(file, baseMission(), '.'), /procure por: marcador-curto/)
-})
-
-test('burst file names cannot collide between a second burst and a finding id', () => {
-  assert.notEqual(burstFileName('F1', 2), burstFileName('F1-2', 1))
 })
