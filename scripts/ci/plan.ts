@@ -33,6 +33,9 @@ const importPattern = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"](\.{1,2}\/[
 // Tests that start the built CLI reach the whole source tree without importing it.
 const startsBuild = /\bdist\b|src\/cli|cli\.(?:mjs|js)\b/
 
+// Small parts for a selection of tests, so that the few slow files do not queue behind each other.
+const PER_SHARD = 10
+
 const count = (length: number) =>
   Array.from({ length: Math.min(SHARDS, length) }, (_, index) => index + 1)
 
@@ -45,7 +48,7 @@ const complete = (): Plan => ({
 })
 
 function sized(mode: Plan['mode'], tests: Plan['tests']): Plan {
-  const shards = count(tests === 'all' ? SHARDS : Math.ceil(tests.length / 40))
+  const shards = count(tests === 'all' ? SHARDS : Math.ceil(tests.length / PER_SHARD))
   return { mode, windows: false, tests, shards }
 }
 

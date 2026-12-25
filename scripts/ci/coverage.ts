@@ -1,9 +1,19 @@
 /** Shrink raw V8 coverage of one part to a single file that c8 can merge with the others. */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { mergeProcessCovs, type ProcessCov } from '@bcoe/v8-coverage'
+interface ProcessCov {
+  result: { scriptId: string; url: string; functions: unknown[] }[]
+}
+
+// The same merge that c8 applies, loaded from c8's own dependencies. It ships without types.
+const fromC8 = createRequire(createRequire(import.meta.url).resolve('c8/package.json'))
+// type rationale: only this one function of the library is used, with the shape Node writes.
+const { mergeProcessCovs } = fromC8('@bcoe/v8-coverage') as {
+  mergeProcessCovs: (covs: ProcessCov[]) => ProcessCov
+}
 
 function measured(root: string, url: string) {
   if (!url.startsWith('file:')) return false

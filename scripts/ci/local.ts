@@ -73,7 +73,7 @@ function main() {
   if (run.files.length)
     step('testes ligados (' + run.files.length + ')', [
       '--import',
-      'tsx',
+      import.meta.resolve('tsx'),
       '--test',
       '--test-concurrency=1',
       ...run.files,

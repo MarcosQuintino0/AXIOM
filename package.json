@@ -45,7 +45,7 @@
     "test": "npm run build && npm run test:all",
     "test:parallel": "npm run build && npm run engineering -- arm 2",
     "test:all": "node --import tsx scripts/engineering/launch.ts --test \"tests/**/*.test.ts\"",
-    "coverage": "npm run build && c8 --all --src src --src scripts --include \"src/**/*.ts\" --include \"src/**/*.mjs\" --include \"scripts/{gates,coverage,engineering,generators,observatory}/**/*.ts\" --include \"scripts/ci/**/*.ts\" --include \"scripts/integrar.ts\" --exclude-after-remap --reporter=json --reporter=html --reporter=text-summary npm run test:all && npm run coverage:diff",
+    "coverage": "npm run build && c8 --all --src src --src scripts --include \"src/**/*.ts\" --include \"src/**/*.mjs\" --include \"scripts/{gates,coverage,engineering,generators,observatory}/**/*.ts\" --include \"scripts/ci/**/*.ts\" --include \"scripts/ci/**/*.mjs\" --include \"scripts/integrar.ts\" --exclude-after-remap --reporter=json --reporter=html --reporter=text-summary npm run test:all && npm run coverage:diff",
     "qa": "node src/cli.mjs",
     "example": "tsx examples/validated-cycle.ts",
     "validar:skills": "tsx scripts/validar-skills.ts",
@@ -91,7 +91,7 @@
     "axiom": "node dist/cli/axiom.js",
     "antes-de-enviar": "tsx scripts/ci/local.ts",
     "ci:tempos": "tsx scripts/ci/times.ts",
-    "coverage:report": "c8 report --temp-directory=coverage/raw --all --src src --src scripts --include \"src/**/*.ts\" --include \"src/**/*.mjs\" --include \"scripts/{gates,coverage,engineering,generators,observatory}/**/*.ts\" --include \"scripts/ci/**/*.ts\" --include \"scripts/integrar.ts\" --exclude-after-remap --reporter=json --reporter=html --reporter=text-summary && npm run coverage:diff"
+    "coverage:report": "c8 report --temp-directory=coverage/raw --all --src src --src scripts --include \"src/**/*.ts\" --include \"src/**/*.mjs\" --include \"scripts/{gates,coverage,engineering,generators,observatory}/**/*.ts\" --include \"scripts/ci/**/*.ts\" --include \"scripts/ci/**/*.mjs\" --include \"scripts/integrar.ts\" --exclude-after-remap --reporter=json --reporter=html --reporter=text-summary && npm run coverage:diff"
   },
   "dependencies": {
     "lighthouse": "13.9.1",
@@ -99,7 +99,6 @@
     "puppeteer-core": "26.3.0"
   },
   "devDependencies": {
-    "@bcoe/v8-coverage": "^1.0.2",
     "@eslint/js": "^10.0.1",
     "@stryker-mutator/core": "10.1.1",
     "@types/node": "^24.19.5",

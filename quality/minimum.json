@@ -54,6 +54,7 @@
       "npm run test:all",
       "scripts/{gates,coverage,engineering,generators,observatory}/**/*.ts",
       "scripts/ci/**/*.ts",
+      "scripts/ci/**/*.mjs",
       "scripts/integrar.ts",
       "src/**/*.ts",
       "src/**/*.mjs"
@@ -146,6 +147,7 @@
       "--src scripts",
       "scripts/{gates,coverage,engineering,generators,observatory}/**/*.ts",
       "scripts/ci/**/*.ts",
+      "scripts/ci/**/*.mjs",
       "scripts/integrar.ts",
       "src/**/*.ts",
       "src/**/*.mjs",

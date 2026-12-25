@@ -32,7 +32,12 @@ export function weights(files: string[], platform: Platform, saved: unknown) {
 async function observe(files: string[], concurrency: number) {
   const rows = manifest(files)
   const durations = new Map<string, number>()
-  const stream = run({ files, concurrency, isolation: 'process', execArgv: ['--import', 'tsx'] })
+  const stream = run({
+    files,
+    concurrency,
+    isolation: 'process',
+    execArgv: ['--import', import.meta.resolve('tsx')],
+  })
   stream.on('test:start', rows.start)
   stream.on('test:pass', (entry) => rows.record(entry, false))
   stream.on('test:fail', (entry) => {
@@ -72,13 +77,22 @@ function summarize(files: string[], result: Awaited<ReturnType<typeof observe>>)
 export async function execute(files: string[], workers: number) {
   const lanes = workers === 1 ? [files] : Object.values(suiteLanes(files)).reverse()
   const rows: FileRun[] = []
-  await withSuiteTemp(async () => {
-    for (const lane of lanes) {
-      if (!lane.length) continue
-      const concurrency = lane === lanes[0] ? 1 : workers
-      rows.push(...summarize(lane, await observe(lane, concurrency)))
-    }
-  })
+  let ran = false
+  try {
+    await withSuiteTemp(async () => {
+      for (const lane of lanes) {
+        if (!lane.length) continue
+        const concurrency = lane === lanes[0] ? 1 : workers
+        rows.push(...summarize(lane, await observe(lane, concurrency)))
+      }
+      ran = true
+    })
+  } catch (error) {
+    // A browser may still hold a file on Windows. The results are complete and the runner is
+    // discarded, so only the cleanup is reported.
+    if (!ran) throw error
+    console.warn('Temporary folder left behind.', error)
+  }
   return rows
 }
 
