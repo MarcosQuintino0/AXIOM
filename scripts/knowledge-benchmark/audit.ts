@@ -60,8 +60,8 @@ function parsePairs(value: unknown): PairCounts {
   requireThat(isCount(both) && isCount(onlyControl), 'Invalid audit pairs')
   requireThat(isCount(onlyCandidate) && isCount(neither), 'Invalid audit pairs')
   const pairs = { both, onlyControl, onlyCandidate, neither }
-  const n = total(pairs)
-  requireThat(n > 0 && n <= maxTotal, 'Invalid audit total')
+  const familyCount = total(pairs)
+  requireThat(familyCount > 0 && familyCount <= maxTotal, 'Invalid audit total')
   return pairs
 }
 
@@ -75,10 +75,11 @@ function parseAudit(input: unknown): AuditInput {
 }
 
 /** One-sided 95% Wilson bound, clamped so rounding cannot push it below the estimate or above 1. */
-function wilsonUpper(rate: number, n: number) {
+function wilsonUpper(rate: number, familyCount: number) {
   const z2 = zUpper ** 2
-  const spread = zUpper * Math.sqrt((rate * (1 - rate)) / n + z2 / (4 * n * n))
-  const upper = (rate + z2 / (2 * n) + spread) / (1 + z2 / n)
+  const spread =
+    zUpper * Math.sqrt((rate * (1 - rate)) / familyCount + z2 / (4 * familyCount * familyCount))
+  const upper = (rate + z2 / (2 * familyCount) + spread) / (1 + z2 / familyCount)
   return Math.min(1, Math.max(rate, upper))
 }
 
@@ -92,12 +93,12 @@ function requiredFamilies(discordance: number, effect: number) {
 
 /** Add integers first and divide once, so 1/20 is the same double as the literal 0.05. */
 function estimate({ pairs, effect }: AuditInput): Estimates {
-  const n = total(pairs)
-  const discordance = (pairs.onlyControl + pairs.onlyCandidate) / n
-  const discordanceUpper = wilsonUpper(discordance, n)
+  const familyCount = total(pairs)
+  const discordance = (pairs.onlyControl + pairs.onlyCandidate) / familyCount
+  const discordanceUpper = wilsonUpper(discordance, familyCount)
   return {
-    n,
-    headroom: (pairs.onlyCandidate + pairs.neither) / n,
+    n: familyCount,
+    headroom: (pairs.onlyCandidate + pairs.neither) / familyCount,
     discordance,
     discordanceUpper,
     requiredObserved: requiredFamilies(discordance, effect),

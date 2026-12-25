@@ -24,16 +24,23 @@ const options = {
   seal: flag,
 }
 
+const measurements = ['parity', 'seal', 'audit'] as const
+
+async function measureInput(mode: (typeof measurements)[number]) {
+  const input = decodeParity(await readParity(process.stdin))
+  if (mode === 'parity') return compareParity(input)
+  if (mode === 'seal') return sealBatch(input)
+  const result = auditPilot(input)
+  if (result.vetoes.length) process.exitCode = 2
+  return result
+}
+
 async function run() {
   const { values } = parseArgs({ options })
-  if (values.parity || values.audit || values.seal) {
+  const mode = measurements.find((key) => values[key])
+  if (mode) {
     requireThat(Object.values(values).filter(Boolean).length === 1, 'Use one measurement at a time')
-    const input = decodeParity(await readParity(process.stdin))
-    if (values.parity) return compareParity(input)
-    if (values.seal) return sealBatch(input)
-    const result = auditPilot(input)
-    if (result.vetoes.length) process.exitCode = 2
-    return result
+    return measureInput(mode)
   }
   requireThat(!values.external || values.study, 'Use --external only with --study')
   requireThat(!values.diagnose || values.external, 'Diagnosis requires external study cases')
