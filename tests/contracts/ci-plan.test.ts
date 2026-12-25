@@ -178,6 +178,16 @@ test('approves only when every required job passed and every planned file ran on
   }
 })
 
+test('on Windows the static checks may be skipped only by a chosen run', () => {
+  const windows = good.manifests.map((part) => ({ ...part, platform: 'windows' as const }))
+  const evidence = { ...good, platform: 'windows' as const, manifests: windows }
+  const skipped = { plan: success, static: { result: 'skipped' }, test: success }
+  assert.deepEqual(verify({ ...evidence, needs: skipped }), [])
+  const full = { ...good.plan, mode: 'completo' as const }
+  assert.notDeepEqual(verify({ ...evidence, needs: skipped, plan: full }), [])
+  assert.notDeepEqual(verify({ ...evidence, needs: { ...skipped, test: skipped.static } }), [])
+})
+
 test('durations follow the latest manifests', () => {
   const next = refresh(good.manifests, ['one', 'two', 'three'], { linux: { one: 1, gone: 5 } })
   assert.deepEqual(next, { linux: { one: 10, two: 10 } })

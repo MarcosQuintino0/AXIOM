@@ -1,52 +1,10 @@
 import assert from 'node:assert/strict'
-import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
-import { pathToFileURL } from 'node:url'
 
-import { readMap, unpack } from '../../scripts/ci/plan.js'
-
-const scripts = resolve('scripts/ci')
-const tsx = pathToFileURL(resolve('node_modules/tsx/dist/loader.mjs')).href
-const passing = "import test from 'node:test'\ntest('ok', () => {})\n"
-
-function project(t: TestContext) {
-  const root = mkdtempSync(join(tmpdir(), 'qa-ci-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
-  const write = (file: string, text: string) => {
-    mkdirSync(dirname(join(root, file)), { recursive: true })
-    writeFileSync(join(root, file), text)
-  }
-  const git = (...args: string[]) =>
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.test', ...args], {
-      cwd: root,
-      encoding: 'utf8',
-    }).trim()
-  const node = (script: string, env: Record<string, string> = {}, ...args: string[]) => {
-    const inherited = { ...process.env }
-    delete inherited.NODE_TEST_CONTEXT
-    delete inherited.GITHUB_OUTPUT
-    delete inherited.GITHUB_STEP_SUMMARY
-    return spawnSync(process.execPath, ['--import', tsx, join(scripts, script), ...args], {
-      cwd: root,
-      encoding: 'utf8',
-      env: { ...inherited, ...env },
-    })
-  }
-  const commit = () => {
-    git('add', '-A')
-    git('commit', '-qm', 'step')
-    return git('rev-parse', 'HEAD')
-  }
-  git('init', '-q')
-  write('package.json', '{"type":"module"}')
-  write('tests/unit/a.test.ts', passing)
-  write('tests/unit/b.test.ts', passing)
-  write('quality/test-times.json', '{}')
-  return { root, write, git, node, commit }
-}
+import { unpack } from '../../scripts/ci/plan.js'
+import { passing, project } from '../support/ci-project.js'
 
 /** A project whose first test reads src/a.ts, lists docs and runs the built copy of src/b.ts. */
 function recorded(t: TestContext) {
@@ -110,50 +68,6 @@ test('a recorded run becomes the map that chooses the tests of the next change',
   }
   git('mv', 'docs/one.md', 'one.txt')
   assert.deepEqual(chosen().tests, [a, b])
-})
-
-/** One test file for each way of starting something, and whether the map must mistrust it. */
-const starts: [string, boolean, string][] = [
-  ['git-outside', false, "execFileSync('git', ['init', '-q'], { cwd: tmpdir() })"],
-  ['git-history', false, "execFileSync('git', ['rev-parse', 'HEAD'])"],
-  ['git-inside', true, "execFileSync('git', ['status', '--porcelain'])"],
-  ['git-pointed', true, "execFileSync('git', ['-C', process.cwd(), 'status'], { cwd: tmpdir() })"],
-  ['node-traced', false, "execFileSync(process.execPath, ['-e', '1'])"],
-  ['node-bare', true, "execFileSync(process.execPath, ['-e', '1'], { env: {} })"],
-  ['worker-text', true, "new Worker('1', { eval: true })"],
-  ['shell', true, "execSync('git --version')"],
-  [
-    'link',
-    true,
-    "symlinkSync(resolve('quality'), join(mkdtempSync(tmpdir() + '/l'), 'x'), 'junction')",
-  ],
-]
-
-test('only what the recorder cannot follow marks a test to run always', (t) => {
-  const { root, write, node, commit } = project(t)
-  for (const [name, , call] of starts)
-    write(
-      `tests/unit/${name}.test.ts`,
-      `import { execFileSync, execSync } from 'node:child_process'
-import { mkdtempSync, symlinkSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
-import test from 'node:test'
-import { Worker } from 'node:worker_threads'
-test('starts', () => {
-  ${call}
-})
-`,
-    )
-  const base = commit()
-  const plan = JSON.stringify({ mode: 'completo', windows: true, tests: 'all', shards: [1] })
-  const part = node('shard.ts', { PLAN: plan, SHARD: '1', QA_COVERAGE: 'false' })
-  assert.equal(part.status, 0, part.stdout + part.stderr)
-  const joined = node('mapa.ts', { GITHUB_SHA: base }, 'artifacts', 'map.json')
-  assert.equal(joined.status, 0, joined.stderr)
-  const { tests } = readMap(join(root, 'map.json'))
-  for (const [name, marked] of starts)
-    assert.equal(Boolean(tests[`tests/unit/${name}.test.ts`]?.X), marked, name)
 })
 
 test('without a usable map everything runs', (t) => {

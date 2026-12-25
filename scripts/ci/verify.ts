@@ -29,9 +29,10 @@ export interface Evidence {
   tests: string[]
 }
 
-function requiredJobs({ platform }: Evidence) {
-  const coverage = platform === 'linux' ? ['coverage'] : []
-  return ['plan', 'static', 'test', ...coverage]
+/** On Windows the static checks only repeat Linux, so a chosen run leaves them out. */
+function requiredJobs({ plan, platform }: Evidence) {
+  if (platform === 'linux') return ['plan', 'static', 'test', 'coverage']
+  return plan.mode === 'mudanca' ? ['plan', 'test'] : ['plan', 'static', 'test']
 }
 
 function parts({ plan, platform, manifests }: Evidence) {

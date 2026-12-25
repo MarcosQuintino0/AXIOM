@@ -69,7 +69,8 @@ jobs:
   static:
     name: Estática Windows
     needs: plan
-    if: needs.plan.outputs.required == 'true'
+    # A chosen run would only repeat the Linux checks, and take longer than the chosen tests.
+    if: needs.plan.outputs.required == 'true' && needs.plan.outputs.mode == 'completo'
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
