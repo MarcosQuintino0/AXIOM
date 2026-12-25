@@ -14,7 +14,9 @@ const workflows: string[] = required.map(([workflow]) => workflow)
 // A change to what checks or integrates a PR is only integrated when it is named on purpose.
 const gatePaths = [...executionPaths.map((path) => path + '/'), '.github/', 'quality/']
 const gateFiles =
-  /^(?:scripts\/(?:gates|coverage)\/|scripts\/(?:integrar|quality-gates|check-[^/]+)\.ts$|eslint[^/]*\.mjs$|package\.json$)/
+  /^(?:scripts\/(?:gates|coverage)\/|scripts\/(?:integrar|quality-|check-|inspect-|architecture|records|tools|validar-)[^/]*$|tests\/contracts\/(?:governance|ci-)[^/]*$|[^/]+\.(?:json|jsonc|mjs)$|\.[^/]+$)/
+// Refreshed by a command from measured runs: a wrong value only makes a part slower.
+const measured = 'quality/test-times.json'
 const confirmGates = '--confirmar-gates'
 const draftApproval = 'Aprovação de rascunho'
 const readyLabel = 'pronto-para-integrar'
@@ -199,7 +201,17 @@ function changedGates(run: typeof gh, id: string) {
   const query = '.[] | .filename, (.previous_filename // empty)'
   return run('api', path, '--paginate', '--jq', query)
     .split('\n')
+    .filter((file) => file !== measured)
     .filter((file) => gatePaths.some((dir) => file.startsWith(dir)) || gateFiles.test(file))
+}
+
+/** Another session may integrate in the seconds between the last check and the merge. */
+function testedTree(run: typeof gh, id: string, sha: string) {
+  const merge = run('pr', 'view', id, '--repo', repo, '--json', 'mergeCommit', '--jq', '.[].oid')
+  const [tested, integrated] = [sha, merge].map((commit) =>
+    run('api', 'repos/' + repo + '/commits/' + commit, '--jq', '.commit.tree.sha'),
+  )
+  return tested === integrated
 }
 
 function parse(args: string[]) {
@@ -263,7 +275,9 @@ export function integrate(args: string[], run = gh) {
     merged.state === 'MERGED' && merged.baseRefName === 'develop' && merged.headRefOid === sha,
     'Integração não confirmada. Confira o estado remoto antes de repetir',
   )
-  return 'Integrado em develop · ' + merged.url
+  const done = 'Integrado em develop · ' + merged.url
+  if (testedTree(run, id, sha)) return done
+  return done + '\nATENÇÃO: a develop avançou durante a integração e este conjunto não foi testado.'
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

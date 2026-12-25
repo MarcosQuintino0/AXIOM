@@ -176,6 +176,16 @@ test('asks GitHub whether the head contains the develop branch of now', () => {
   assert.deepEqual(compared, [path, path])
 })
 
+test('warns when develop advanced between the last check and the merge', () => {
+  const { run, merges } = mock()
+  const report = integrate(['12', sha, '--integrar'], (...args) =>
+    args[1]?.includes('/commits/') ? args[1] : run(...args),
+  )
+  assert.equal(merges.length, 1)
+  assert.match(report, /ATENÇÃO/)
+  assert.doesNotMatch(integrate(['12', sha, '--integrar'], mock().run), /ATENÇÃO/)
+})
+
 test('stops if the base advances or the reviewed commit changes before integration', () => {
   for (const args of [
     [{}, 'diverged'],
@@ -217,4 +227,7 @@ test('a PR that changes what checks it needs an explicit confirmation naming the
   assert.equal(merges.length, 0)
   integrate(['12', sha, '--integrar', '--confirmar-gates'], run)
   assert.equal(merges.length, 1)
+  for (const file of ['tsconfig.json', '.prettierignore', 'scripts/validar-skills.ts'])
+    assert.throws(() => integrate(['12', sha], mock({}, 'ahead', {}, file).run), /confirmar-gates/)
+  integrate(['12', sha], mock({}, 'ahead', {}, 'quality/test-times.json').run)
 })
