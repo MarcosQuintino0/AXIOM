@@ -1,1 +1,1 @@
-O projeto passa a se chamar AXIOM em telas, relatórios, mensagens, skills e documentos. O pacote npm `qa-intelligence`, a pasta `~/.qa-intelligence`, os comandos, as variáveis e o endereço do repositório não mudam, por isso suítes geradas e dados gravados continuam funcionando. Impacto PATCH.
+O projeto passa a se chamar AXIOM em telas, relatórios, mensagens, skills e documentos. Comandos e variáveis não mudam. Impacto PATCH.

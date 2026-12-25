@@ -14,8 +14,8 @@ O nome antigo permanece apenas nestes casos:
 
 | Onde | Motivo |
 | --- | --- |
-| Pacote npm `qa-intelligence` | Suítes já geradas importam `qa-intelligence/regression` e `qa-intelligence/cleanup-summary`. |
-| Pasta `~/.qa-intelligence` | Guarda a fila do laboratório, o histórico do painel e as hipóteses de performance. Duas pastas dividiriam a fila entre sessões. |
+| Pacote npm `qa-intelligence` | Substituído pela [decisão do pacote e da pasta](2026-12-25-pacote-e-pasta.md), que mantém a leitura do nome antigo. |
+| Pasta `~/.qa-intelligence` | Substituída pela mesma decisão. |
 | Repositório `MarcosQuintino0/QA-inteligence` | Substituído pela [decisão do repositório](2026-12-25-repositorio-axiom.md). |
 | Verificação dos perfis portáteis | Recusa a orientação de manutenção escrita com o nome novo ou com o antigo. |
 | Histórico: entradas antigas do `CHANGELOG.md`, ADRs numerados, os resultados e experimentos em `evals/`, `quality/integrity-reviews/` e o prompt da fase 3.4 | Registram o que foi feito e medido na época. |

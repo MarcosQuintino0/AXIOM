@@ -15,7 +15,7 @@ A [prontidão do cliente](prontidao.md) pertence à engenharia do observatório.
 A CLI recebe a missão e despacha comandos para coleta, investigação e
 acompanhamento. O código TypeScript fica em `src/` e o build gera JavaScript e
 declarações em `dist/`. O lançador `src/cli.mjs` encaminha para `dist/cli.js`.
-O pacote também expõe `qa-intelligence/regression` para testes de regressão.
+O pacote também expõe `axiom-qa/regression` para testes de regressão.
 
 ```mermaid
 flowchart LR

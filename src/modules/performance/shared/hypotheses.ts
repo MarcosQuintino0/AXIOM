@@ -1,5 +1,4 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import type { Comparacao, Situacao } from '../../../contracts/performance.js'
@@ -9,6 +8,7 @@ import type {
   ComparacaoConjuntaDependente,
 } from '../../../contracts/screen-joint.js'
 import { read, save } from '../../../core/persistence/json.js'
+import { dataHome } from '../../../core/shared/data-home.js'
 import { digest } from '../../../core/shared/hash.js'
 import { slug } from './mission.js'
 
@@ -154,7 +154,7 @@ const results: Record<Exclude<Outcome['situacao'], 'comprovado'>, Result> = {
 
 /** Private folder of the product. A blind evaluation points the variable to an empty folder. */
 function knowledgeFolder(product: string, env: NodeJS.ProcessEnv): string {
-  const home = env.QA_PERFORMANCE_HOME || join(homedir(), '.qa-intelligence', 'performance')
+  const home = env.QA_PERFORMANCE_HOME || join(dataHome(), 'performance')
   return join(home, slug(product), 'hipoteses')
 }
 

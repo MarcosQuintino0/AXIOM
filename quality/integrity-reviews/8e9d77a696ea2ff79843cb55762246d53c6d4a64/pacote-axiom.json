@@ -1,0 +1,9 @@
+[
+  {
+    "id": "fc0f746360bad43659172147cadba1071148a9e7ac8cf448f04ff51c8f4078cb",
+    "reason": "O pacote mudou de nome. A mesma asserção passa a exigir axiom-qa/regression na referência publicada.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/150",
+    "replacement": "tests/contracts/documentation.test.ts",
+    "replacementHash": "0c73802fbee6d455524096cb534dc7c25f11e54b2d89118cf7e745e27888bce7"
+  }
+]

@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 import { isRecord, requireThat } from '../../src/core/shared/assertions.js'
+import { dataHome } from '../../src/core/shared/data-home.js'
 
 export interface ServerConfig {
   ssh: string
@@ -17,7 +18,7 @@ export interface Config {
 
 /** Folder of the private configuration and of the queue of this computer. */
 export function labHome() {
-  return process.env.QA_LAB_HOME || join(homedir(), '.qa-intelligence')
+  return process.env.QA_LAB_HOME || dataHome()
 }
 
 function names(value: unknown) {

@@ -24,7 +24,7 @@ test('the published reference agrees with both dispatchers and the exported regr
   assert.ok(contracts.workspace.includes('dispatch'))
   assert.ok(contracts.standalone.includes('--version'))
   assert.ok(contracts.regression.includes('baseUrl: string'))
-  assert.match(expected, /qa-intelligence\/regression/)
+  assert.match(expected, /axiom-qa\/regression/)
   assert.match(expected, /## Escopo experimental/)
   verifyReference(root, expected)
   assert.deepEqual(checkPages(root, contracts).issues, [])

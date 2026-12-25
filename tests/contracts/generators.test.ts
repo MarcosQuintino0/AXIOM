@@ -28,10 +28,7 @@ const marker = ['QA', 'SCAFFOLD', 'INCOMPLETE'].join('_')
 function workspace(context: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'qa-generator-'))
   context.after(() => rmSync(root, { recursive: true, force: true }))
-  writeFileSync(
-    join(root, 'package.json'),
-    JSON.stringify({ name: 'qa-intelligence', type: 'module' }),
-  )
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'axiom-qa', type: 'module' }))
   return root
 }
 

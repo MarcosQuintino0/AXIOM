@@ -31,7 +31,7 @@ function verifyWorkspace(root: string) {
     !metadata ||
     typeof metadata !== 'object' ||
     !('name' in metadata) ||
-    metadata.name !== 'qa-intelligence'
+    metadata.name !== 'axiom-qa'
   ) {
     throw new Error('Run from the root of AXIOM')
   }
