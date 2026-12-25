@@ -13,11 +13,20 @@ export function descendants(root: ts.Node): ts.Node[] {
   return found
 }
 
+/** Without the functions given as arguments: what they read stays inside them. */
+function ownNodes(root: ts.Node): ts.Node[] {
+  const found: ts.Node[] = [root]
+  ts.forEachChild(root, (child) => {
+    if (!ts.isFunctionLike(child)) found.push(...ownNodes(child))
+  })
+  return found
+}
+
 function readsState(node: ts.Node): boolean {
-  return descendants(node).some(
+  return ownNodes(node).some(
     (item) =>
       ts.isAwaitExpression(item) &&
-      descendants(item.expression).some(
+      ownNodes(item.expression).some(
         (part) =>
           ts.isCallExpression(part) &&
           ts.isPropertyAccessExpression(part.expression) &&

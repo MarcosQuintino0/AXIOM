@@ -121,6 +121,7 @@ test('a GraphQL query reads; a mutation and a field named query write', async (c
   assert.equal(writes([{ query: '{ a }' }, { query: 'mutation { b }' }]), true)
   assert.equal(writes({ query: 'caneca', nome: 'x' }), true)
   assert.equal(ehEscrita({ method: () => 'POST', postData: () => null }), true)
+  assert.equal(writes([]), true)
   assert.deepEqual(['secretaria', 'client_secret', 'senha'].map(nomeSecreto), [false, true, true])
 })
 

@@ -4,7 +4,7 @@ import { blocker, type Issue } from './model.js'
 /** The verb itself, or its passive form after "ser": "pode ser cancelado". */
 function action(verb: string, participle: string) {
   return new RegExp(
-    `(?<!\\p{L})(?:${verb}|(?:ser|sejam?|for|forem)\\s+(?:${participle}))(?!\\p{L})`,
+    `(?<!\\p{L})(?:${verb}|(?:ser|é|são|sejam?|for|forem)\\s+(?:${participle}))(?!\\p{L})`,
     'iu',
   )
 }

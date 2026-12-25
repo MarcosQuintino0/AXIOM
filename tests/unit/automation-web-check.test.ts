@@ -409,6 +409,9 @@ test('a step cannot depend on what the screen happens to show', () => {
   assert.equal(found('return campo.count()'), 0)
   assert.equal(found('if (await campo.count()) return', 'suporte/acesso.ts'), 0)
   assert.equal(found('if (await campo.isVisible().catch(() => false)) await campo.click()'), 1)
+  const step =
+    "const item = await test.step('cria', async () => ler(await campo.count()))\nif (item.obs) return"
+  assert.equal(found(step), 0)
   const other = '\n}\nasync function somar(total) {\nif (total) await campo.click()'
   assert.equal(found('const total = await campo.count()\nreturn total' + other), 0)
 })
@@ -441,6 +444,7 @@ test('a rule that names an action needs a case, a question or a reason', () => {
   assert.equal(asks('Só o gerente pode excluir ou alterar'), 'IT-R1: editar,IT-R1: excluir')
   assert.equal(asks('O pedido pago não pode ser cancelado'), 'IT-R1: cancelar')
   assert.equal(asks('O desconto exclusivo aparece ao alternar entre as abas da editora'), '')
+  assert.equal(asks('Quando o pedido é cancelado, o estoque volta'), 'IT-R1: cancelar')
   assert.equal(asks('Pedidos cancelados não entram no total'), '')
   assert.deepEqual(codesOf({ rules: [RULE] }, 'Criar mostra o item'), [])
   const skipped = [{ regra: 'IT-R1', motivo: 'A edição fica na suíte de API' }]
@@ -575,4 +579,7 @@ test('an invented message is refused as a pattern or a constant too', (context) 
   assert.equal(refused('', '/\\S/'), false)
   const typed = "const cor = 'azul'\nawait page.getByLabel('Cor').fill(cor)\n"
   assert.equal(refused(typed, 'cor'), false)
+  assert.equal(refused(typed, '/cor azul/'), false)
+  assert.equal(refused('', '/status: Gravado/'), true)
+  assert.equal(refused('', '/\\d+/gim'), false)
 })

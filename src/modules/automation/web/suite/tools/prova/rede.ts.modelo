@@ -48,7 +48,8 @@ export function ehEscrita(pedido: Pick<Request, 'method' | 'postData'>): boolean
   if (['GET', 'HEAD', 'OPTIONS'].includes(pedido.method())) return false
   // Consulta GraphQL usa POST, mas não grava.
   const operacoes = [lerJson(pedido.postData() ?? '')].flat().map(operacaoGraphql)
-  return operacoes.some((texto) => texto === undefined || /(?:^|\})\s*mutation\b/.test(texto))
+  // Uma lista vazia também grava: pode ser "remover todos os itens".
+  return !operacoes.length || operacoes.some((texto) => texto === undefined || /(?:^|\})\s*mutation\b/.test(texto))
 }
 
 function acrescentar(enviado: Enviado, nome: string, valor: Campo): void {

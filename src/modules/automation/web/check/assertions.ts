@@ -184,7 +184,7 @@ function labelIssues(source: ts.SourceFile) {
 /** Words of an expected text, also when it is a regular expression or a constant. */
 function literalText(node: ts.Expression): string | undefined {
   if (ts.isRegularExpressionLiteral(node))
-    return /\p{L}{3,}/u.exec(node.text) ? node.text : undefined
+    return /\p{L}{3,}.*\//u.test(node.text) ? node.text : undefined
   if (ts.isIdentifier(node)) return constantText(node)
   if (ts.isStringLiteralLike(node)) return node.text
   return ts.isNumericLiteral(node) && !['0', '1'].includes(node.text) ? node.text : undefined
@@ -212,6 +212,16 @@ function invariantTest(node: ts.Node, invariant: Set<string>) {
 function inventedExpectations(source: ts.SourceFile, invariant: Set<string>) {
   const literals = [...nodes(source)].filter(ts.isLiteralExpression).map((node) => node.text)
   const occurrences = (text: string) => literals.filter((item) => item === text).length
+  const typed = [...nodes(source)]
+    .filter(ts.isStringLiteralLike)
+    .filter(
+      ({ parent }) =>
+        !(ts.isCallExpression(parent) && /\.getBy\w+$/.test(parent.expression.getText())),
+    )
+    .map(({ text }) => text)
+  // A pattern around a value that the test informed, such as /Caneca Azul/, invents nothing.
+  const informed = (text: string) =>
+    text.startsWith('/') && typed.some((item) => /^[^/]{3,}$/.test(item) && text.includes(item))
   const tests = [...nodes(source)].filter((node) => invariantTest(node, invariant))
   return tests
     .flatMap((test) => [...nodes(test)])
@@ -222,7 +232,7 @@ function inventedExpectations(source: ts.SourceFile, invariant: Set<string>) {
       if (/\.not\.|\.status\(\)/.test(found.call.expression.getText())) return []
       const invented = found.args.some((arg) => {
         const text = literalText(arg)
-        return text !== undefined && occurrences(text) === 1
+        return text !== undefined && occurrences(text) === 1 && !informed(text)
       })
       return invented
         ? [
