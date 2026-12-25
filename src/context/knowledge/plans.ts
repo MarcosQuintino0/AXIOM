@@ -1,5 +1,6 @@
 import { requireThat as check } from '../../core/shared/assertions.js'
 import { digest } from '../../core/shared/hash.js'
+import { hiddenBlockOf, refutationsOf, supportedReview } from './authority.js'
 import { storeLocation } from './paths.js'
 import {
   ensurePlanTable,
@@ -152,26 +153,14 @@ function isCurrent(
   return record?.kind === kind && !record.stale && record.digest === hash
 }
 
-function confirms(records: Map<string, KnowledgeRecord>, decision: KnowledgeRecord, rule: string) {
-  const { review, derivedFrom } = decision
-  if (review?.verdict !== 'confirmed' || !derivedFrom?.includes(rule)) return false
-  return review.references.every(({ id, digest: hash }) => {
-    const cited = records.get(id)
-    return cited !== undefined && cited.digest === hash && !cited.stale
-  })
-}
-
+/** The decision is checked too, because it can rest on a challenged ground that the rule lacks. */
 function disputed(view: KnowledgeView, rule: KnowledgeRecord, decision: KnowledgeRecord) {
   const cited = decision.review?.references.map(({ id }) => id) ?? []
   const affected = new Set([rule.id, decision.id, ...cited])
   if (view.conflicts.some(({ ids }) => ids.some((id) => affected.has(id)))) return true
-  return view.items.some(
-    (item) =>
-      item.kind === 'decision' &&
-      !item.stale &&
-      item.review?.verdict === 'refuted' &&
-      item.review.references.some(({ id, digest: hash }) => id === rule.id && hash === rule.digest),
-  )
+  const hidden = hiddenBlockOf(view)
+  const refutations = refutationsOf(view)
+  return [rule, decision].some((item) => hidden(item) || refutations(item).direct.length > 0)
 }
 
 /** Fail closed unless the target is the exact, current, confirmed and undisputed decision. */
@@ -186,10 +175,10 @@ function requireApproval(view: KnowledgeView, target: PlanTarget) {
       isCurrent(decision, 'decision', target.decisionDigest),
     'Plan target is not a current approved decision',
   )
-  const cited = decision.review?.references.some(
-    ({ id, digest: hash }) => id === rule.id && hash === rule.digest,
+  check(
+    supportedReview(records, decision, rule)?.verdict === 'confirmed',
+    'Decision does not confirm the rule',
   )
-  check(cited && confirms(records, decision, rule.id), 'Decision does not confirm the rule')
   check(!disputed(view, rule, decision), 'Plan target is disputed')
 }
 

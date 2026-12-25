@@ -6,7 +6,10 @@ import {
 import { scopedPath } from '../../context/safety.js'
 import type { Criterion, Delivery, ProductInput } from '../../contracts/product-map.js'
 import { requireThat as check } from '../../core/shared/assertions.js'
-import { knowledgeAuthority, type KnowledgeAuthorityReference } from './evidence/knowledge.js'
+import {
+  type KnowledgeAuthorityReference,
+  prepareKnowledgeAuthority,
+} from './evidence/knowledge.js'
 import { readSessionEvidence } from './evidence/session.js'
 import { relativeSource } from './files.js'
 import {
@@ -62,6 +65,24 @@ export function readKnowledgeReferences(root: string, input: ProductInput, value
   return { view: readKnowledge(root, scope), references, scope }
 }
 
+/**
+ * Prepare one view to authorize several criteria of the same delivery. Each result equals the one
+ * of `authorizedCriterion`. Use it within a single operation and never keep it across reads.
+ */
+export function prepareAuthorizedCriterion(
+  view: KnowledgeView,
+  delivery: Delivery,
+): (ref: KnowledgeAuthorityReference, row: Criterion) => Criterion | null {
+  const authorityOf = prepareKnowledgeAuthority(view, delivery)
+  return (ref, row) => {
+    const decision = authorityOf(ref, row.expected)
+    if (!decision) return null
+    const next = { ...row }
+    delete next.reviewer
+    return { ...next, ...decision }
+  }
+}
+
 /** Replace the declared authority with the reviewed decision, or withhold an unavailable rule. */
 export function authorizedCriterion(
   view: KnowledgeView,
@@ -69,21 +90,18 @@ export function authorizedCriterion(
   ref: KnowledgeAuthorityReference,
   row: Criterion,
 ): Criterion | null {
-  const decision = knowledgeAuthority(view, delivery, ref, row.expected)
-  if (!decision) return null
-  const next = { ...row }
-  delete next.reviewer
-  return { ...next, ...decision }
+  return prepareAuthorizedCriterion(view, delivery)(ref, row)
 }
 
 /** Missing authorized records and their dependent tests never enter the exported projection. */
 export function applyKnowledge(root: string, input: ProductInput, value: unknown) {
   if (value === undefined) return input
   const { view, references } = readKnowledgeReferences(root, input, value)
+  const authorize = prepareAuthorizedCriterion(view, input.delivery)
   const criteria = input.criteria.flatMap((row) => {
     const ref = references.get(row.id)
     if (!ref) return [row]
-    const authorized = authorizedCriterion(view, input.delivery, ref, row)
+    const authorized = authorize(ref, row)
     return authorized ? [authorized] : []
   })
   return restrictCriteria(input, criteria)

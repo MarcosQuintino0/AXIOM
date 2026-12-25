@@ -168,8 +168,8 @@ export function slug(text: string): string {
   return name || 'produto'
 }
 
-/** Load, validate and authorize a mission. Nothing runs when this throws. */
-export function loadPerformanceMission(
+/** Load, validate and authorize a mission without writing anything. */
+export function inspectPerformanceMission(
   path: string,
   cwd = process.cwd(),
   now = new Date(),
@@ -200,6 +200,16 @@ export function loadPerformanceMission(
     ...k6FolderProblems(loaded),
   ]
   if (reasons.length) throw new PerformanceMissionError(reasons)
+  return loaded
+}
+
+/** Inspect a mission and create its results folder. Nothing runs when this throws. */
+export function loadPerformanceMission(
+  path: string,
+  cwd = process.cwd(),
+  now = new Date(),
+): LoadedPerformanceMission {
+  const loaded = inspectPerformanceMission(path, cwd, now)
   mkdirSync(loaded.dir, { recursive: true })
   return loaded
 }

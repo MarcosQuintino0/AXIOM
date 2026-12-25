@@ -56,7 +56,7 @@ A chave reservada `term:` permite reconhecer a expressão completa nas duas
 direções. O glossário fornece a origem da associação e não ocupa um lugar
 entre as evidências da regra. Um chamado ou uma semelhança entre produtos
 não define sinônimos. Quando a mesma expressão tem significados incompatíveis,
-a busca suspende a expansão e mostra o conflito pertinente. Não há expansão
+a busca suspende a expansão e mostra o conflito pertinente. Por padrão, não há expansão
 transitiva, embeddings ou serviço de linguagem.
 
 ## Como os resultados são ordenados
@@ -106,3 +106,58 @@ Uma consulta vazia não prova ausência de regra. Procure um termo do manual,
 verifique as lacunas ou peça a fonte aplicável. Confira a [comparação
 sintética](../../evals/results/consulta-hibrida.md) antes de aumentar o
 contexto disponível.
+
+## Exceções e pareceres
+
+Com `--continuation` em `query` ou `context`, a busca usa o saldo depois
+dos resultados principais para anexar a próxima linha da mesma fonte
+gerenciada, de mesma espécie, origem, versão e vigência. Apenas regras
+e documentos diretos ou equivalentes podem iniciar a expansão. A linha
+deve começar por “exceto”, “salvo” ou “a menos que”, com conteúdo.
+Listas com marcador, linhas em branco entre trechos, afirmações estruturadas
+e condições com outra redação podem ficar de fora. Não há encadeamento.
+`omitted.continuation` conta apenas candidatas sem espaço. Zero não
+significa que a regra esteja completa.
+
+Confira `disputedBy` para contestação bloqueante, `disputedDerivatives`
+para ressalvas sobre derivações e `authorityIncomplete` quando a avaliação
+estiver incompleta. Os sinais ficam dentro de `context`. A consulta por tarefa
+traz também `alerts` fora desse orçamento com até cinco IDs por grupo e a
+contagem total. O campo `rule` identifica o registro afetado, inclusive
+documento ou parecer. Leia o texto original e confira as
+[regras de revisão](parecer-conhecimento.md) antes de decidir.
+Veja a [medição local](medicao-conhecimento.md).
+
+## Piloto de busca e transporte
+
+Em `query` e `context`, escolha as opções necessárias. Com um acervo
+de laboratório já preparado, execute na raiz da ferramenta.
+
+```sh
+npm run --silent knowledge:local -- context ./qa scope.json catalog.json investigate "prazo de retirada" --continuation --definitions --reviews --terminology --compact
+```
+
+- `--definitions` procura uma explicação explícita do termo usado, como
+  “Dia útil significa ...”, na mesma fonte, origem, versão e vigência.
+  Uma simples propriedade não basta. Definições distintas geram um aviso.
+- `--reviews` tenta incluir a refutação ligada ao alvo, inclusive a de um
+  resumo que distorceu uma regra. Verifique o alvo antes de decidir.
+- `--terminology` considera plurais com singular comprovado e equivalências
+  locais, como `@claim term:estorno=devolução`. Uma cadeia aceita até duas
+  ligações com prova. Na pergunta “nota fiscal”, a expressão declarada
+  protege contra a expansão isolada de “nota”. Se a pergunta mencionar
+  “nota” separadamente, as duas podem valer. Trechos de documentos ainda
+  podem conter uma palavra com outro sentido. Confira a frase original.
+- `--compact` vem por último. O marcador `transport` indica
+  `format=knowledge-compact` e `version=1`. A resposta omite a cópia
+  serializada `context`. Permanecem o escopo, os trechos, os diagnósticos e
+  o tamanho original em `usedChars`. Veja a [reconstrução](../../src/modules/knowledge/transport.ts).
+
+No modo híbrido, os pareceres entram antes das definições, depois da
+seleção e das continuações. Cada apoio ocupa uma posição e respeita o
+saldo de caracteres. Não há expansão recursiva dos apoios. Consulte
+`omitted.support` para falta de espaço, limite, ambiguidade ou retenção.
+Uma declaração de glossário refutada ou de autoridade incerta perde a
+função de equivalência também sem opções. `omitted.withheldTerms` conta
+correspondências literais bloqueadas quando houver. O campo não cobre
+todas as variações de plural nem todos os elos indiretos.

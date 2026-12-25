@@ -39,10 +39,16 @@ import {
   UnstableEnvironment,
   withServer,
 } from '../modules/performance/index.js'
+import {
+  describeIdentity,
+  linkedProbeFile,
+  previewEquivalence,
+  suggestExclusions,
+} from './performance-equivalence.js'
 import { triedHypotheses, withRecord } from './performance-hypotheses.js'
 
 const USAGE = `Uso: qa performance ETAPA --missao missao.json
-Etapas: conferir [--rapido] | mapear | hipoteses | esqueleto-k6 [--pasta DIR] | medir --teste arquivo --versao nome [--id nome] | diagnosticar --versao nome --requisicoes arquivo.json [--id nome] | comparar --teste arquivo --api "GET /x" --original a --alterada b [--pares 5] [--equivalencia requisicoes.json] [--estabilidade 2] [--id nome] | comparar --rapido --api "GET /x" --equivalencia requisicoes.json --original a --alterada b [--restaurar-uma-vez] [--id nome] | tela --roteiro tela.json --ambiente nome [--versao nome] --id nome | medir-tela --roteiro tela.json --versao nome [--versao-api original] [--visitas 5] [--id nome] | comparar-tela --roteiro tela.json --original a --alterada b --medida dados-prontos|conteudo-principal|tela-travada|tela-pulando --id nome [--visita primeira|retorno] [--pares 5] [--visitas 5] [--versao-api original] [--ensaio] | comparar-conjunto --roteiro tela.json --api-alterada a --tela-alterada t --medida dados-prontos --id nome [--api-original original] [--tela-original original] [--visita primeira|retorno] [--pares 5] [--visitas 5] [--tela-depende-da-api] | ponte --medida-tela id | relatorio --achados achados.json`
+Etapas: conferir [--rapido] | mapear | hipoteses | esqueleto-k6 [--pasta DIR] | medir --teste arquivo --versao nome [--id nome] | diagnosticar --versao nome --requisicoes arquivo.json [--id nome] | comparar --teste arquivo --api "GET /x" --original a --alterada b [--pares 5] [--equivalencia requisicoes.json [--vinculo link.json]] [--estabilidade 2] [--id nome] | comparar --rapido --api "GET /x" --equivalencia requisicoes.json --original a --alterada b [--vinculo link.json] [--restaurar-uma-vez] [--id nome] | identidade | conferir-equivalencia --api "GET /x" --equivalencia requisicoes.json --vinculo link.json | sugerir-exclusoes --api "GET /x" --equivalencia requisicoes.json --vinculo link.json | tela --roteiro tela.json --ambiente nome [--versao nome] --id nome | medir-tela --roteiro tela.json --versao nome [--versao-api original] [--visitas 5] [--id nome] | comparar-tela --roteiro tela.json --original a --alterada b --medida dados-prontos|conteudo-principal|tela-travada|tela-pulando --id nome [--visita primeira|retorno] [--pares 5] [--visitas 5] [--versao-api original] [--ensaio] | comparar-conjunto --roteiro tela.json --api-alterada a --tela-alterada t --medida dados-prontos --id nome [--api-original original] [--tela-original original] [--visita primeira|retorno] [--pares 5] [--visitas 5] [--tela-depende-da-api] | ponte --medida-tela id | relatorio --achados achados.json`
 
 function parse(args: string[]) {
   return parseArgs({
@@ -60,6 +66,7 @@ function parse(args: string[]) {
       pares: { type: 'string' },
       estabilidade: { type: 'string' },
       equivalencia: { type: 'string' },
+      vinculo: { type: 'string' },
       achados: { type: 'string' },
       roteiro: { type: 'string' },
       ambiente: { type: 'string' },
@@ -198,7 +205,22 @@ function describe(result: Comparacao): string {
 /** Options that only the load test has, so a quick proof does not ignore them in silence. */
 const LOAD_ONLY = ['teste', 'pares', 'estabilidade'] as const
 
-function measureComparison(
+const linkFiles = (values: Values) => ({
+  api: need(values, 'api'),
+  equivalencia: need(values, 'equivalencia'),
+  vinculo: need(values, 'vinculo'),
+})
+
+/** Requests of a comparison. With a link, the instance that was checked is the one returned. */
+async function comparedRequests(
+  loaded: LoadedPerformanceMission,
+  values: Values,
+): Promise<ReturnType<typeof probeFile>> {
+  if (values.vinculo === undefined) return probeFile(loaded, need(values, 'equivalencia'))
+  return linkedProbeFile(loaded, { ...linkFiles(values), original: need(values, 'original') })
+}
+
+async function measureComparison(
   loaded: LoadedPerformanceMission,
   values: Parsed,
   shared: Pick<Parameters<typeof proveQuickly>[1], 'id' | 'api' | 'original' | 'alterada'>,
@@ -207,18 +229,19 @@ function measureComparison(
   if (values.rapido) {
     const extra = LOAD_ONLY.find((name) => values[name] !== undefined)
     if (extra) throw new Error(`--${extra} não se usa com --rapido`)
-    const requisicoes = probeFile(loaded, need(values, 'equivalencia'))
+    const requisicoes = await comparedRequests(loaded, values)
     const restaurarUmaVez = values['restaurar-uma-vez'] === true
     return proveQuickly(loaded, { ...shared, requisicoes, restaurarUmaVez, progress })
   }
   if (values['restaurar-uma-vez']) throw new Error('--restaurar-uma-vez só vale com --rapido')
-  const path = values.equivalencia
+  // A link without requests has nothing to check, so it is refused instead of ignored.
+  const compared = Boolean(values.equivalencia) || values.vinculo !== undefined
   return compareVersions(loaded, {
     ...shared,
     teste: need(values, 'teste'),
     pares: Number(values.pares ?? DEFAULT_PAIRS),
     estabilidade: Number(values.estabilidade ?? DEFAULT_STABILITY_ROUNDS),
-    ...(path ? { requisicoes: probeFile(loaded, path) } : {}),
+    ...(compared ? { requisicoes: await comparedRequests(loaded, values) } : {}),
     progress,
   })
 }
@@ -348,10 +371,35 @@ const STAGES: Record<string, Stage> = {
   tela: screen,
 }
 
+/** The read-only stages of a link refuse any other option instead of ignoring it. */
+function onlyOptions(values: Values, allowed: readonly (keyof Values)[]): void {
+  const extra = Object.keys(values).find((name) => !allowed.some((item) => item === name))
+  if (extra) throw new Error(`--${extra} não se usa nesta etapa`)
+}
+
+function identityStage(values: Values, cwd: string): string {
+  onlyOptions(values, ['missao'])
+  return describeIdentity(need(values, 'missao'), cwd)
+}
+
+/** Stages that only read the link and the requests take the same arguments. */
+const linkStage =
+  (run: typeof previewEquivalence) =>
+  async (values: Values, cwd: string): Promise<string> => {
+    onlyOptions(values, ['missao', 'api', 'equivalencia', 'vinculo'])
+    return run(need(values, 'missao'), cwd, linkFiles(values))
+  }
+
+/** Stages that check a knowledge link. Elsewhere the option would be ignored in silence. */
+const LINKED_STAGES = ['comparar', 'conferir-equivalencia', 'sugerir-exclusoes']
+
 /** Commands that need only part of the mission, so each one loads it on its own. */
 const COMMANDS: Record<string, (values: Values, cwd: string) => string | Promise<string>> = {
   'esqueleto-k6': skeleton,
   hipoteses: (values, cwd) => triedHypotheses(need(values, 'missao'), cwd),
+  identidade: identityStage,
+  'conferir-equivalencia': linkStage(previewEquivalence),
+  'sugerir-exclusoes': linkStage(suggestExclusions),
   'medir-tela': measureTela,
   'comparar-tela': compareTela,
   'comparar-conjunto': compareBoth,
@@ -368,6 +416,8 @@ export async function performanceCommand(args: string[], cwd: string): Promise<s
   const { values, positionals } = parse(args)
   if (values.help) return USAGE
   const [name = ''] = positionals
+  if (values.vinculo !== undefined && !LINKED_STAGES.includes(name))
+    throw new Error('--vinculo só vale em comparar, conferir-equivalencia e sugerir-exclusoes')
   const answer = name === 'conferir' && screenOnlyCheck(values, cwd)
   if (answer) return answer
   const command = entry(COMMANDS, name)

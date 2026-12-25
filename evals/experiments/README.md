@@ -92,3 +92,6 @@ Crie `AAAA-MM-DD-assunto.md` antes da avaliação, como pede o [protocolo](../..
 - [Cenários por regra e fonte](EXP-0003.md)
 - [Compartilhar um caso de referência](EXP-0004.md)
 - [Conferência de fronteiras em planos de teste](EXP-0007.md)
+- [Prova completa em casos novos e custo do operador](EXP-0068.md)
+- [Entrega e decisão com orçamento no Knowledge Core](EXP-0069.md)
+- [Etapas da busca e orientação de consulta](EXP-0070.md)

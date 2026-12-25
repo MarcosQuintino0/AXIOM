@@ -1,4 +1,5 @@
 import { requireThat as check } from '../../core/shared/assertions.js'
+import { hiddenBlockOf, refutationsOf, supportedReview } from './authority.js'
 import { amendKnowledge } from './index.js'
 import { fingerprint } from './merge.js'
 import { readLocal } from './paths.js'
@@ -7,7 +8,6 @@ import type {
   KnowledgeGap,
   KnowledgeItem,
   KnowledgeRecord,
-  KnowledgeReview,
   KnowledgeScope,
   KnowledgeView,
 } from './types.js'
@@ -250,35 +250,7 @@ export function syncTickets(root: string, scope: KnowledgeScope, source: string,
   return importTickets(root, scope, source, value)
 }
 
-function reviewedAs(
-  view: KnowledgeView,
-  rule: KnowledgeRecord,
-  verdict: KnowledgeReview['verdict'],
-) {
-  if (verdict === 'refuted')
-    return view.items.some(
-      (item) =>
-        item.kind === 'decision' &&
-        !item.stale &&
-        item.review?.verdict === 'refuted' &&
-        item.review.references.some((ref) => ref.id === rule.id && ref.digest === rule.digest),
-    )
-  const records = new Map(view.items.map((item) => [item.id, item]))
-  return view.items.some(
-    (item) =>
-      item.kind === 'decision' &&
-      !item.stale &&
-      item.review?.verdict === verdict &&
-      item.derivedFrom?.includes(rule.id) &&
-      item.review.references.some((ref) => ref.id === rule.id) &&
-      item.review.references.every((ref) => {
-        const cited = records.get(ref.id)
-        return cited !== undefined && !cited.stale && cited.digest === ref.digest
-      }),
-  )
-}
-
-/** Any refutation, or rival rule values next to a confirmation, leaves no current rule. */
+/** Any direct refutation, or rival rule values next to a confirmation, leaves no current rule. */
 function stateOf(
   rules: KnowledgeRecord[],
   refuted: string[],
@@ -293,15 +265,26 @@ function stateOf(
 /**
  * Separate confirmed, disputed and unreviewed rules from ticket proposals for one claim key.
  * Stale rules and the key's conflicts are returned explicitly, never folded into the state.
+ * A confirmation whose own grounds are challenged does not count, but the rule is not disputed.
  */
 export function ruleStatus(view: KnowledgeView, key: string): RuleStatus {
   const claims = view.items.filter((item) => item.claim?.key === key)
   const fresh = claims.filter((item) => !item.stale)
   const rules = fresh.filter((item) => item.kind === 'rule')
   const proposals = fresh.filter((item) => item.kind === 'ticket').map((item) => item.id)
-  const refuted = rules.filter((item) => reviewedAs(view, item, 'refuted')).map((item) => item.id)
-  const confirmed = rules.filter((item) => reviewedAs(view, item, 'confirmed'))
-  const ruled = stateOf(rules, refuted, confirmed)
+  const refutations = refutationsOf(view)
+  const hidden = hiddenBlockOf(view)
+  const refuted = rules.filter((item) => refutations(item).direct.length).map((item) => item.id)
+  const records = new Map(view.items.map((item) => [item.id, item]))
+  const confirmed = rules.filter((rule) =>
+    view.items.some(
+      (item) =>
+        supportedReview(records, item, rule)?.verdict === 'confirmed' &&
+        !hidden(item) &&
+        !refutations(item).direct.length,
+    ),
+  )
+  const ruled = rules.some(hidden) ? 'disputed' : stateOf(rules, refuted, confirmed)
   const state = ruled === 'absent' && proposals.length ? 'proposed' : ruled
   const current = state === 'confirmed' ? confirmed[0] : undefined
   return {

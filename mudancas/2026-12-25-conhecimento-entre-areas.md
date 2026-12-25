@@ -1,0 +1,1 @@
+Os novos pareceres da automação distinguem a divergência julgada da regra que a fundamenta. Mapa, planos, chamados e automação reavaliam o apoio de decisões contestadas. Em performance, um vínculo opcional impede que uma comparação de API ignore o campo de uma regra aprovada. Atualize leitores estritos antes de publicar pareceres com `review.target`. Impacto MINOR.

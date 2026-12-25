@@ -17,7 +17,9 @@ export {
 } from './api/compare.js'
 export { describeDiagnosis, diagnoseRunning } from './api/diagnose.js'
 export { buildMap, renderMap } from './api/map.js'
-export { parseProbeFile } from './api/requests.js'
+export { bindObservedFields } from './api/observed-fields.js'
+export { parseProbeFile, type ProbeFile } from './api/requests.js'
+export { callsLiteralRead, checkRequiredFields } from './api/required-field.js'
 export { runRound } from './api/rounds.js'
 export { assertSafeToLoad, loadProblems } from './api/safety.js'
 export { createK6Skeleton } from './api/skeleton.js'
@@ -41,8 +43,14 @@ export {
   rehearsalOutcome,
   screenOutcome,
 } from './shared/hypotheses.js'
-export { k6FolderProblems } from './shared/mission.js'
-export { type LoadedPerformanceMission, loadPerformanceMission } from './shared/mission.js'
+export { missionIdentity } from './shared/identity.js'
+export {
+  BASELINE_VERSION,
+  inspectPerformanceMission,
+  k6FolderProblems,
+  type LoadedPerformanceMission,
+  loadPerformanceMission,
+} from './shared/mission.js'
 export { loadScreenMission } from './shared/screen-mission.js'
 export { withServer } from './shared/versions.js'
 

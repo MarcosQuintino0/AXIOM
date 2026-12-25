@@ -42,6 +42,7 @@ function payload(view: KnowledgeView) {
     'verdict',
     'reviewedOn',
     'reviewer',
+    'target',
     'value',
     'derivedFrom',
     'stale',

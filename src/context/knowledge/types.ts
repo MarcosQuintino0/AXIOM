@@ -32,6 +32,8 @@ export interface KnowledgeReview {
   verdict: 'confirmed' | 'refuted'
   reason: string
   references: { id: string; digest: string }[]
+  /** Cited direct parent that the verdict judges. Without it, the verdict judges every parent. */
+  target?: string
 }
 
 /** One cited observation. Derived records depend on item IDs in the same version. */

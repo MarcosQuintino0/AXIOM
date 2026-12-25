@@ -115,6 +115,13 @@ const ANALYSIS_ONLY =
 const LABEL = /^(pedido|tarefa|solicitacao|instrucao|instrucoes|objetivo|missao)$/
 const CLAUSE = /[,;.!?\n]+|\s(?:e|mas|depois|ent[aã]o|por[eé]m|tamb[eé]m)\s|(?=\bsem\b)/
 
+const GENERIC_RESUME = /^(retome|retomar|continue|continuar) a investigacao ?[.,;!?]*$/
+
+/** True only when the whole request asks to resume the investigation and names nothing else. */
+export function isGenericResume(request: string): boolean {
+  return GENERIC_RESUME.test(plain(request).toLowerCase().trim())
+}
+
 interface Scan {
   skills: Set<string>
   runAsked: boolean

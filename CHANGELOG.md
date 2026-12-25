@@ -4,6 +4,14 @@ Até 25/12/2026 o projeto se chamava QA Intelligence. As entradas antigas conser
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- O [medidor do Knowledge Core](docs/engenharia/medicao-conhecimento.md) separa candidatas e provas entregues, verifica vínculos com a consulta e confere o saldo de duas entregas. Impacto MINOR ([ADR 0075](docs/arquitetura/decisoes/0075-etapas-conhecimento.md)).
+
+- O [estudo do Knowledge Core](docs/engenharia/medicao-conhecimento.md) ganhou diagnóstico da prova recebida e agregação anônima de decisões, incluindo tentativas que atingem o orçamento. A busca operacional permanece a mesma. Impacto MINOR ([ADR 0074](docs/arquitetura/decisoes/0074-prova-entregue.md)).
+
+- O [piloto do Knowledge Core](docs/engenharia/medicao-conhecimento.md) acrescenta definições, pareceres, variações de termos, medição de entrega e resposta compacta sob opção. A busca híbrida passa a rejeitar equivalências refutadas ou de autoridade incerta mesmo fora do piloto. Impacto MINOR ([ADR 0073](docs/arquitetura/decisoes/0073-piloto-conhecimento.md)).
+
+- O [Knowledge Core](docs/engenharia/medicao-conhecimento.md) diferencia a contestação de um resumo da contestação da regra original. A consulta avisa mesmo quando o parecer não cabe. A expansão de exceções e a medição local são opcionais. Impacto MINOR pela interface adicional ([ADR 0072](docs/arquitetura/decisoes/0072-evolucao-conhecimento.md)).
+
 - A [AXIOM](docs/axiom.md) passa a atender vários produtos, cadastrados pela tela e sem misturar dados. Lê GitHub Actions pelo GitHub CLI, com jobs, log e cada teste que falhou. Permite simular a chegada de um chamado, aprovar o plano e rodar os testes locais. Cada repositório pode ter commit e push travados. Minhas atividades virou Chamados, Investigações e Relatórios viraram Pareceres, e Agentes entrou em Conexões. Os endereços antigos continuam abrindo. Impacto MINOR compatível ([ADR 0071](docs/arquitetura/decisoes/0071-axiom-produtos.md)).
 
 - Na performance, o diff passa a ignorar caches e saídas de compilação; o chamado de tela pode trazer também a mudança do servidor, com a ordem de publicação; o relatório apaga só o que ele escreveu; medida secundária sem confirmação não aparece como ganho ou perda; `substituidas` vale para tela e conjunto; `chamadas_esperadas` aceita `{id}`; a espera pelo backend aceita `api.saude_status` e diz o status recebido. Depois de revisão independente: o servidor só entra no chamado com medição conjunta comprovada, que pode ser a única prova; o teste de carga precisa estar completo e sem erros; partes que mudam sozinhas e parâmetros variáveis são ignorados só onde variam; `esqueleto-k6` pede a missão. Impacto PATCH sobre a análise ainda não publicada.

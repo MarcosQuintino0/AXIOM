@@ -39,23 +39,25 @@ function draft(context: ExchangeContext, candidate: Candidate): DecisionDraft[] 
   const { view, request } = context
   const { organization, product, version, revision } = view
   const derivedFrom = [...new Set([previous.record, ruleRecord])].sort(compareText)
-  const references = closure(derivedFrom, new Map(view.items.map((item) => [item.id, item])))
+  const records = new Map(view.items.map((item) => [item.id, item]))
+  const references = closure(derivedFrom, records)
   if (!references) return []
   const { requirement, tag } = match
+  const { rule, revision: ruleRevision, operation, subject } = requirement
   const text =
-    'Examinar se há divergência com a regra ' +
-    requirement.rule +
-    ' revisão ' +
-    requirement.revision +
-    ' na operação ' +
-    requirement.operation +
-    ', campo ' +
-    requirement.subject.field +
-    '.'
-  // Another citation graph is another review, published next to the earlier one.
-  const graph = digest(JSON.stringify([derivedFrom, references])).slice(0, 12)
+    `Examinar se há divergência com a regra ${rule} revisão ${ruleRevision} ` +
+    `na operação ${operation}, campo ${subject.field}.`
+  const target = previous.record
+  // Another citation graph or target is another review, published next to the earlier one.
+  const graph = JSON.stringify([derivedFrom, references, target])
+  const prefix = 'parecer-' + tag.effect + '-' + tag.revision + '-'
+  let id = prefix + digest(graph).slice(0, 12)
+  // A fresh opinion must not replace the disputed one or invalidate its refutation.
+  for (let attempt = 1; records.has(id); attempt++) {
+    id = prefix + digest(graph + ':' + attempt).slice(0, 12)
+  }
   const item: DecisionDraft['item'] = {
-    id: 'parecer-' + tag.effect + '-' + tag.revision + '-' + graph,
+    id,
     source: null,
     kind: 'decision',
     origin: null,
@@ -75,6 +77,7 @@ function draft(context: ExchangeContext, candidate: Candidate): DecisionDraft[] 
       verdict: null,
       reason: null,
       references,
+      target,
     },
   }
   return [{ item, reviewer: request.reviewer, nextStep: NEXT_STEP }]

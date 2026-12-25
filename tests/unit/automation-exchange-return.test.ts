@@ -384,7 +384,7 @@ test('A decision that cites unrelated records suggests nothing', async (t) => {
   const context = lab.publish({
     ...decision,
     derivedFrom: ['rule-1'],
-    review: { ...decision.review, references: [reference] },
+    review: { ...decision.review, target: 'rule-1', references: [reference] },
   })
 
   assert.deepEqual(suggestions(context), [])

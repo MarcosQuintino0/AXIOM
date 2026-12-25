@@ -84,6 +84,14 @@ pasta de QA e use `npm run --silent knowledge -- sync ./qa scope.json review.jso
   ou extras. A visão anterior e a nova devem conter esses mesmos registros
   ativos e autorizados. Não se pode importar uma nova evidência e aprovar
   um parecer sobre ela no mesmo lote.
+- Se o parecer julga apenas uma das origens, informe o ID em `review.target`.
+  Por exemplo, para julgar a divergência `check` usando também `rate` como
+  fundamento direto, declare `derivedFrom: ['check', 'rate']` e
+  `target: 'check'` dentro de `review`. Mantenha as duas referências.
+  Sem alvo, o veredito vale para todas as origens diretas, inclusive nos
+  pareceres antigos. Atualize todos os leitores antes de usar o campo.
+  Se um fundamento de uma confirmação for refutado, essa confirmação
+  perde a força. Outra aprovação independente pode continuar válida.
 - A vigência inclui os dois dias indicados e não pode começar antes da revisão.
   As fontes também precisam estar vigentes. Alterar ou remover uma origem
   retira o parecer da revisão atual. Uma indisponibilidade temporária marca
@@ -103,3 +111,30 @@ origens indiretas, indisponibilidade, expiração e revogação.
 ```sh
 node --import tsx --test --test-concurrency=1 tests/unit/knowledge-review.test.ts
 ```
+
+## Quando uma revisão deixa de valer
+
+Uma refutação direta vigente bloqueia a regra e o que depende dela.
+Refutar apenas o resumo deixa a regra original intacta. Refutar uma
+confirmação alcança o que ela confirmou. Um terceiro parecer contra a
+refutação não cancela sua validade. Para alterar o veredito, substitua
+a decisão pela via de republicação acima.
+
+Uma contestação decisiva indisponível suspende a aprovação.
+Se uma mudança em outra fonte invalidar a contestação que também atingia
+uma regra preservada, as confirmações afetadas podem sair da revisão
+atual. Confira a fonte de novo antes de emitir outro parecer.
+A [decisão 0072](../arquitetura/decisoes/0072-evolucao-conhecimento.md)
+explica os limites.
+
+A mesma proteção vale quando vence ou é revogada uma dependência de uma
+contestação ainda vigente. Na leitura, só entram nessa análise as fontes
+e dependências concedidas. A expiração da própria contestação segue sua
+vigência. Uma revogação elimina os dados afetados também do histórico.
+Uma nova revisão pode restaurar a confirmação após a perda da evidência.
+
+Ao perder uma dependência de uma contestação já agendada, a coleta
+suspende as confirmações afetadas desde a atualização. Isso pode antecipar
+a necessidade de revisão. Uma contestação já vencida na coleta não recebe
+esse tratamento. Na revogação de acesso, cada revisão histórica usa a
+própria data para decidir o que precisa retirar.

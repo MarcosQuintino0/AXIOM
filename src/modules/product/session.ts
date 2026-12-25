@@ -1,8 +1,10 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 
 import { loadMission } from '../../core/session/mission.js'
 import { loadRunState } from '../../core/session/state.js'
+import { requireThat as check } from '../../core/shared/assertions.js'
 import { digest } from '../../core/shared/hash.js'
 import type { Mission, RunState } from '../../core/types.js'
 import { allRuns, remaining } from '../planning.js'
@@ -165,35 +167,47 @@ function receiptOf(product: ResolvedProduct, state: RunState): boolean | 'disabl
   return hasReceipt(product, state)
 }
 
+/** Only an interrupted session of the same mission, unlocked and within budget, can continue. */
+export function canContinue({ phase, pending }: SessionView): boolean {
+  return phase === 'interrupted' && pending[0]?.next === 'continue'
+}
+
+/** Session facts on disk, before the outcome of the knowledge lookup is known. */
+type StoredSession = Omit<SessionFacts, 'knowledge'>
+
 /** Read the mission folder's session, if any, without creating `.qa` or taking the lock. */
-export function readSession(
-  product: ResolvedProduct,
-  knowledge: SessionFacts['knowledge'],
-): SessionView {
+function readFacts(product: ResolvedProduct): StoredSession {
   const { root } = product
   const dir = join(root, '.qa')
   const { mission, hash } = loadMission(join(root, 'mission.json'))
-  const base = { mission, missionHash: hash, knowledge }
+  check(isDeepStrictEqual(mission, product.mission), 'Mission changed during resume')
+  const base = { mission, missionHash: hash }
+  const absent = { ...base, state: null, locked: false, report: 'none', receipt: null } as const
   const file = join(dir, 'state.json')
-  if (!existsSync(file)) {
-    const facts = { ...base, state: null, locked: false, report: 'none', receipt: null } as const
-    return describeSession(facts, root)
-  }
+  if (!existsSync(file)) return absent
   let state: RunState
   try {
     state = loadRunState(file, hash)
   } catch {
-    const facts = { ...base, state: null, unreadable: true, locked: false } as const
-    return describeSession({ ...facts, report: 'none', receipt: null }, root)
+    return { ...absent, unreadable: true }
   }
-  return describeSession(
-    {
-      ...base,
-      state,
-      locked: existsSync(join(dir, 'lock')),
-      report: reportStatus(dir, state),
-      receipt: receiptOf(product, state),
-    },
-    root,
-  )
+  return {
+    ...base,
+    state,
+    locked: existsSync(join(dir, 'lock')),
+    report: reportStatus(dir, state),
+    receipt: receiptOf(product, state),
+  }
+}
+
+/** Freeze the budget at the same instant for the query and the operator's next step. */
+export function readSession(product: ResolvedProduct): SessionView {
+  return describeSession({ ...readFacts(product), knowledge: 'available' }, product.root)
+}
+
+/** Report a failed lookup without re-reading state or counting a second interval of time. */
+export function unavailableKnowledge(view: SessionView): SessionView {
+  if (view.session === null || view.budget.unavailable) return view
+  if (view.pending.some(({ kind }) => kind === 'knowledge-unavailable')) return view
+  return { ...view, pending: [...view.pending, { kind: 'knowledge-unavailable', next: 'none' }] }
 }

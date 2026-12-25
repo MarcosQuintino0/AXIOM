@@ -9,21 +9,24 @@ import type { RunContext } from '../../core/types.js'
 import { taskContext } from '../../modules/knowledge/task.js'
 import { describePlan } from '../../modules/product/capabilities.js'
 import { recentMissions, recordMission } from '../../modules/product/journal.js'
-import { readSession } from '../../modules/product/session.js'
+import { canContinue, readSession, unavailableKnowledge } from '../../modules/product/session.js'
 import type { ResolvedProduct } from '../../modules/product/types.js'
 import { AmbiguousProduct, resolveProduct } from './profile.js'
+import { missionQuery, resumeQuery } from './query.js'
 import { routeRequest } from './route.js'
+import { type KnowledgeLookup, observeLookup, pilotOptions } from './usage.js'
 
 type Route = ReturnType<typeof routeRequest>
 
 /** Retain the exact source grant. A stale catalog never falls back to unscoped search. */
-function references(product: ResolvedProduct, route: Route, text: string) {
+function references(product: ResolvedProduct, route: Route, text: string): KnowledgeLookup {
   if (!route.context.length) return { status: 'not-requested' }
   if (!existsSync(join(product.home, 'catalog.json'))) return { status: 'not-configured' }
   const view = readCollection(product.home, product.scope, 'catalog.json')
+  const query = { text, ...pilotOptions() }
   return {
     status: 'consulted',
-    results: route.context.map((task) => taskContext(view, task, { text })),
+    results: route.context.map((task) => taskContext(view, task, query)),
   }
 }
 
@@ -60,7 +63,7 @@ function resolveForEntry(cwd: string): ResolvedProduct | 'ambiguous' | undefined
   }
 }
 
-function safeReferences(product: ResolvedProduct, route: Route, text: string) {
+function safeReferences(product: ResolvedProduct, route: Route, text: string): KnowledgeLookup {
   try {
     return references(product, route, text)
   } catch {
@@ -73,14 +76,16 @@ function safeReferences(product: ResolvedProduct, route: Route, text: string) {
  * no new run and no second close. Without evidence on disk there is nothing to resume.
  */
 function resume(product: ResolvedProduct, route: Route, request: string) {
-  const knowledge = safeReferences(product, route, request)
-  const session = readSession(
-    product,
-    knowledge.status === 'unavailable' ? 'unavailable' : 'available',
+  const stored = readSession(product)
+  const { text, resume } = resumeQuery(product, stored, request)
+  const observed = observeLookup({ route: 'resume', requested: route.context.length, resume }, () =>
+    safeReferences(product, route, text),
   )
+  const session =
+    observed.knowledge.status === 'unavailable' ? unavailableKnowledge(stored) : stored
   if (session.phase === 'prepared' && session.pending.length === 0)
     return { status: 'clarify', reason: 'no-session' }
-  const open = session.phase === 'interrupted' && session.pending[0]?.next === 'continue'
+  const open = canContinue(session)
   return {
     status: 'resume',
     product: product.profile.id,
@@ -90,7 +95,7 @@ function resume(product: ResolvedProduct, route: Route, request: string) {
     plan: describePlan(open ? route.skills : [], open && route.execute),
     executionRequested: open && route.execute,
     executionStarted: false,
-    knowledge,
+    ...observed,
   }
 }
 
@@ -114,11 +119,10 @@ export async function productCommand(cwd: string, args: string[]) {
     }
   }
   const { root, mission, profile } = product
-  const text = [request, mission.ticket?.title, mission.prompt]
-    .filter(Boolean)
-    .join(' ')
-    .slice(0, 2000)
-  const knowledge = references(product, route, text)
+  const text = missionQuery(request, mission)
+  const observed = observeLookup({ route: 'prepared', requested: route.context.length }, () =>
+    references(product, route, text),
+  )
   const local = await buildContext({ root, mission, query: text, limit: 6000 })
   return {
     status: 'prepared',
@@ -129,7 +133,7 @@ export async function productCommand(cwd: string, args: string[]) {
     plan: describePlan(route.skills, route.execute),
     executionRequested: route.execute,
     executionStarted: false,
-    knowledge,
+    ...observed,
     local,
     ...(route.impact ? { impact: await changes(product, text) } : {}),
     observations: recentMissions(product),

@@ -1,0 +1,1 @@
+O comando de engenharia `knowledge:benchmark` ganhou `--seal` para conferir a entrega das duas tentativas de cada par e `--audit` para verificar se a amostra comporta o ganho estudado. Ambos usam entrada padrão, sem perguntas ou respostas. A busca operacional permanece igual. Impacto MINOR.

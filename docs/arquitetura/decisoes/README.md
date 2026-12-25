@@ -58,6 +58,10 @@ A tabela guarda os registros numerados e não recebe linhas novas. Os registros 
 | [0069 · Design system](0069-design-system.md) | Como manter o visual da AXIOM consistente quando novas telas surgirem? |
 | [0070 · Performance de tela](0070-tela-local.md) | Como medir e provar uma melhoria de tela sem escrever no produto nem sair do ambiente local? |
 | [0071 · Produtos e permissões](0071-axiom-produtos.md) | Como atender vários produtos e travar commit e push sem conta extra? |
+| [0072 · Evolução do conhecimento](0072-evolucao-conhecimento.md) | Como distinguir uma regra contestada de uma síntese incorreta e medir o uso? |
+| [0073 · Piloto do conhecimento](0073-piloto-conhecimento.md) | Como ampliar a busca e medir o que chega sem registrar o conteúdo da missão? |
+| [0074 · Prova entregue](0074-prova-entregue.md) | Como conferir a entrega e medir decisões sem guardar conteúdo das missões? |
+| [0075 · Etapas da prova](0075-etapas-conhecimento.md) | Como distinguir a lista de candidatas da evidência entregue? |
 | [0067 · Cópia descartável](0067-copia-descartavel.md) | Como medir uma melhoria de performance sem alterar o produto original? |
 | [0064 · Mapa e manutenção da automação de API](0064-manutencao-suite-api.md) | Como mudar uma suíte sem perder prova e mostrar o que falta em cada operação? |
 | [0066 · Planejamento e portabilidade da automação de APIs](0066-plano-api.md) | Como distinguir condições descobertas, regras confirmadas, custos e efeitos comprovados? |

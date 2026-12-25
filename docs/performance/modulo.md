@@ -107,6 +107,110 @@ Mudança em `POST`, `PUT`, `PATCH` ou `DELETE` não chega a `comprovado`: a CLI 
 
 A medida principal é o p99, o tempo dentro do qual terminam 99 de cada 100 chamadas. Cada rodada precisa de pelo menos 1.000 respostas válidas. Com menos, usa-se o p95 e o chamado informa a troca.
 
+## Campo obrigatório na comparação
+
+Se houver uma regra aprovada que obrigue a comparar um campo da resposta,
+o responsável pode vincular o critério à missão. Exemplo sintético para
+`GET /orders` e a regra com `claim.key` igual a
+`response-field:GET /orders#items[].total` e `claim.value` igual a
+`required`. O revisor confere a operação de backend, a versão e os
+componentes da entrega. Uma observação, um texto parecido ou a indicação
+manual de aprovação no mapa não substituem a regra revisada.
+
+1. Com a missão de API já conferida, obtenha as duas identificações com
+   `qa performance identidade --missao missao.json`. O comando usa a
+   missão validada e a mesma identificação de arquivos da versão original
+   usada pelo módulo. Não edite o original.
+2. Na área de QA, prepare o arquivo abaixo com as identificações reais,
+   a entrega integral do mapa e os caminhos relativos à área de QA.
+   O pedido identifica o critério, a revisão e o arquivo de concessão
+   do mapa. Os dois devem apontar para a mesma entrega. Use somente
+   concessão autorizada para o dia atual em UTC, em missão não cega.
+3. Confira antes de iniciar serviços ou medir. Na comparação rápida ou
+   completa, mantenha os mesmos argumentos de operação e equivalência,
+   inclua `--vinculo vinculo.json` e use `--original original`.
+   A comparação confere o vínculo outra vez.
+
+```json
+{
+  "schema": 1,
+  "blind": false,
+  "missionDigest": "<missionDigest>",
+  "originalDigest": "<originalDigest>",
+  "delivery": {
+    "organization": "north",
+    "product": "orders-lab",
+    "version": "3.1",
+    "environment": "lab",
+    "profile": "synthetic",
+    "components": { "api": "api-7" }
+  },
+  "map": "map.json",
+  "request": "request.json",
+  "api": "GET /orders"
+}
+```
+
+```sh
+qa performance conferir-equivalencia --missao missao.json --api "GET /orders" --equivalencia requisicoes.json --vinculo vinculo.json
+```
+
+A proteção cobre um campo de uma operação GET de caminho fixo. Neste
+exemplo, retire de `ignorar` o campo, `items[]`, `items` ou a raiz
+vazia. Um campo volátil vizinho pode continuar excluído. Não misture
+outras rotas que terminem no mesmo caminho. Se o vínculo estiver inválido,
+revise a concessão e a entrega com o responsável. Um veto sinaliza um
+problema de configuração. Passar nessa etapa não demonstra presença do
+campo nem equivalência das respostas. Confira os resultados reais.
+Sem vínculo, permanece o comportamento anterior.
+
+### Descobrir os campos da operação
+
+Use o vínculo de `schema: 2` quando o responsável autorizar a conferência
+de todas as regras de campo visíveis para uma ou mais operações. A
+concessão permite saber quais exclusões entram em conflito. Quem pode
+consultar apenas um critério continua usando o vínculo de versão 1.
+
+No exemplo acima, preserve as duas identificações, a entrega completa,
+`map` e `blind: false`. Troque `schema` para 2. Substitua `request` e
+`api` por `"scopeFile": "grant.json"` e
+`"operations": ["GET /orders", "GET /invoices"]`. O arquivo de escopo
+deve ser o mesmo do mapa. Cada execução recebe uma das operações em
+`--api`. Não há ID de critério, lista de campos ou palavras de busca no
+vínculo. O mapa continua precisando de cada critério e de suas referências
+revisadas. O comando não deduz uma regra pela aparência da resposta.
+
+Se a conferência recusar uma exclusão, obtenha as posições com o comando
+abaixo. Use a mesma versão do arquivo de requisições nas duas etapas.
+
+```sh
+qa performance sugerir-exclusoes --missao missao.json --api "GET /orders" --equivalencia requisicoes.json --vinculo vinculo.json
+```
+
+Por exemplo, se `ignorar` contém `["updatedAt", "items", "items[].total"]`
+e o total é exigido, a sugestão é `{"schema":1,"remover":[2,3]}`. A
+numeração começa em 1 na lista original. Preserve `updatedAt`. O comando
+não altera o arquivo. Confira o efeito de liberar um grupo inteiro e
+repita a validação. Não invente novas exclusões. Se o arquivo mudou,
+refaça a consulta antes de usar as posições.
+
+O vínculo vale para GET de caminho fixo. Use uma concessão compatível
+com a variante solicitada. A busca não conhece informações fora do
+escopo, fontes nunca cadastradas ou regras descritas só em texto. A
+falta de aprovação para uma regra visível de campo obrigatório suspende
+a conferência. Corrija a origem ou o vínculo com o responsável, sem
+retirar uma regra para conseguir aprovação.
+
+Ao comparar com vínculo de versão 2, use um identificador novo. Em
+respostas iguais, a operação precisa fornecer ao menos um par de sucesso.
+Cada sucesso deve ser HTTP 200 e mostrar todos os campos nas duas versões.
+`null` final conta como presente. Uma coleção vazia sozinha não comprova
+um campo de seus itens. Uma projeção parcial ou um HTTP 202 pode ser
+legítimo e ainda assim deixar a cobertura inconclusiva. Revise a massa e
+a operação. Uma diferença observada continua sendo reportada. A
+conferência não compara cada chamada do teste de carga nem garante
+correção da regra de negócio.
+
 ## Prova rápida
 
 `comparar --rapido` responde à pergunta "ficou mais rápido para uma pessoa?" em poucos minutos e sem k6. As versões alternam nos mesmos cinco pares. Em cada rodada há uma chamada de aquecimento e pelo menos seis chamadas cronometradas, uma por vez, durante cinco segundos ou mais. Em uma API muito lenta bastam três chamadas, depois de 15 segundos. O que decide é o tempo típico, porque poucas chamadas não dizem nada sobre as mais lentas.
@@ -154,4 +258,4 @@ Entre 10% e 20% há mais um cuidado: o tempo típico também precisa melhorar pe
 
 A regra foi calibrada no laboratório em 22/12/2026. A proposta inicial era parar com mais de 5% de diferença. Em duas execuções, com 1.200 respostas por rodada, a mesma versão variou 9,3% e 18% no p99, enquanto a mediana quase não mudou. O p99 de 1.200 respostas depende das 12 mais lentas. Um corte fixo reprovava a máquina ao acaso, sem proteger melhor a conclusão. Rodadas mais longas reduzem o ruído e permitem provar ganhos menores.
 
-A comparação pode ser retomada com o mesmo `--id`. Mudança em script, carga, comando ou arquivo executado exige outro `--id`.
+Sem vínculo ou com vínculo de versão 1, a comparação pode ser retomada com o mesmo `--id`. Com vínculo de versão 2, use sempre outro `--id` após interrupção. Mudança em script, carga, comando ou arquivo executado exige outro `--id`.

@@ -396,6 +396,10 @@ test('a mixed view cannot ignore a visible refutation of the exact rule', (t) =>
   const modified = ingestKnowledge(root, grant, { items: [{ ...other, text: 'changed' }] })
   // Refresh drops the dependent review. A previously assembled view may still contain it.
   assert.ok(!modified.items.some((item) => item.id === 'no'))
+  // Refresh is not an adjudication. The unchanged rule now needs a fresh confirmation.
+  assert.equal(ruleStatus(modified, key).current, undefined)
+  assert.equal(ruleStatus(readKnowledge(root, grant), key).current, undefined)
+  assert.ok(!modified.items.some((item) => item.id === 'yes'))
   const prior = disputed.items.find((item) => item.id === 'no')
   assert.ok(prior)
   const mixed = { ...modified, items: [...modified.items, prior] }
