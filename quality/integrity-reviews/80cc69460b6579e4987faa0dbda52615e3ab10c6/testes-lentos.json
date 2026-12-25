@@ -1,0 +1,23 @@
+[
+  {
+    "id": "c54700a20b58068f09c21be07a6bf95a157956cc33df4a748d0ab144f76d84a8",
+    "reason": "A preparação da prova foi para tests/support/web-suite-prove.ts, usada pelos dois arquivos, com a mesma asserção de que nenhum arquivo temporário sobra.",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/pull/146",
+    "replacement": "tests/integration/automation-web-prove.test.ts",
+    "replacementHash": "44763f508b95efdc575e86889770a3e06ebeb746c1d02790968f9d319936d5e6"
+  },
+  {
+    "id": "9841dd97ea54dc4afe860bff1696875edd49aefd566e3fb876c66364390ad3ab",
+    "reason": "Este teste e o da segunda prova faziam a mesma primeira prova. Viraram um só, com todas as asserções dos dois sobre o mesmo resultado.",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/pull/146",
+    "replacement": "tests/integration/automation-web-prove.test.ts",
+    "replacementHash": "44763f508b95efdc575e86889770a3e06ebeb746c1d02790968f9d319936d5e6"
+  },
+  {
+    "id": "e5076bc5ac4dc137151ad63164d17bf5618bce87177e1db4dd8cd6e951312aa5",
+    "reason": "As asserções da segunda prova continuam no teste unido, logo depois das asserções da primeira, na mesma suíte sintética.",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/pull/146",
+    "replacement": "tests/integration/automation-web-prove.test.ts",
+    "replacementHash": "44763f508b95efdc575e86889770a3e06ebeb746c1d02790968f9d319936d5e6"
+  }
+]
