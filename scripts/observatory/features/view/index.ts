@@ -12,7 +12,7 @@ import { featureGroups } from './tree-layout.js'
 function header(fingerprint: string): string {
   return `<header class="topbar">
     <div class="wrap">
-      <div class="brand">${brandMark()}<span>QA <b>Intelligence</b></span></div>
+      <div class="brand">${brandMark()}<span><b>AXIOM</b></span></div>
       <div class="catalog-ref">${featureIcon('revision')}<span>Catálogo</span><code>${escapeHtml(fingerprint.slice(0, 8))}</code></div>
     </div>
   </header>`
