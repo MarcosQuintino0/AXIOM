@@ -2,11 +2,13 @@ import { readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 
 import { requireThat } from '../../src/core/shared/assertions.js'
+import { auditPilot } from './audit.js'
 import { exercises } from './cases.js'
 import { parseChallenge } from './challenge.js'
 import { diagnose } from './diagnose.js'
 import { measure } from './measure.js'
 import { compareParity, decodeParity, readParity } from './parity.js'
+import { sealBatch } from './seal.js'
 import { summarizeStages } from './stages.js'
 import { compareSuite } from './study.js'
 
@@ -18,14 +20,20 @@ const options = {
   diagnose: flag,
   stages: flag,
   parity: flag,
+  audit: flag,
+  seal: flag,
 }
 
 async function run() {
   const { values } = parseArgs({ options })
-  if (values.parity) {
-    requireThat(Object.values(values).filter(Boolean).length === 1, 'Use --parity alone')
-    const raw = await readParity(process.stdin)
-    return compareParity(decodeParity(raw))
+  if (values.parity || values.audit || values.seal) {
+    requireThat(Object.values(values).filter(Boolean).length === 1, 'Use one measurement at a time')
+    const input = decodeParity(await readParity(process.stdin))
+    if (values.parity) return compareParity(input)
+    if (values.seal) return sealBatch(input)
+    const result = auditPilot(input)
+    if (result.vetoes.length) process.exitCode = 2
+    return result
   }
   requireThat(!values.external || values.study, 'Use --external only with --study')
   requireThat(!values.diagnose || values.external, 'Diagnosis requires external study cases')

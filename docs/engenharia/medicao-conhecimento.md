@@ -267,3 +267,80 @@ medição válida. Dados inválidos encerram o comando com erro. A comparação
 confere formato e coerência básica e compara o conteúdo, inclusive a ordem
 das listas. Não comprova a origem das capturas nem a independência dos
 ambientes. Ver [experimento](../../evals/experiments/2026-12-25-paridade-conhecimento.md).
+
+## Fechar tentativas e verificar a margem do piloto
+
+Use estes dois modos separadamente, com JSON UTF-8 pela entrada padrão,
+até 16.000.000 bytes. Ambos recusam combinações de opções e formato
+inválido com código 1. Não envie conteúdo de missão, resposta, caminho
+de arquivo ou chave. Guarde as entradas, identificadores e resultados
+detalhados no laboratório, fora do projeto.
+
+### Antes de liberar a correção
+
+`npm run --silent knowledge:benchmark -- --seal` recebe um objeto com as
+listas `assignments` e `receipts`. O coletor externo gera identificadores
+opacos por tentativa e família. Para os resumos, use SHA-256 em hexadecimal
+minúsculo, com uma representação estável dos mesmos campos nos dois lados.
+Não aplique um hash a um rótulo de resposta curto ou a dado de cliente.
+Uma lista de poucos valores conhecidos pode revelar o original.
+
+| Lista | Campos de cada registro |
+| --- | --- |
+| `assignments` | `pair`, `side`, `attempt`, `scenario` |
+| `receipts` | `attempt`, `scenario`, `delivery`, `status` |
+
+Cada `pair` tem os lados `control` e `candidate`, tentativas únicas e o
+mesmo `scenario`. O cenário deve vincular o pedido, instância, data e
+conteúdo autorizado. Se o teste fixa as provas, inclua também o pacote
+recebido. `delivery` representa a entrega fechada com sua trilha. Uma
+tentativa com falha requer recibo com `status` igual a `failed`. As
+demais usam `completed`. Todos os campos exceto `side` e `status` usam
+64 dígitos hexadecimais. Limite de 1 a 1.000 pares.
+
+A saída `knowledge-seal/1` informa pares, sessões, entregas concluídas,
+falhas e um resumo determinístico. A ordem de chegada não altera o
+resumo. Uma falha continua no denominador. Saída 0 significa recibos
+estruturalmente completos. O coletor ainda precisa conferir o manifesto
+fixado antes da execução, a origem dos dados e a ausência de acesso ao
+corretor. Quem puder substituir o manifesto e os recibos juntos também
+pode recalcular o resumo. Nenhum modo autoriza a abertura da reserva.
+
+### Depois da correção independente
+
+`npm run --silent knowledge:benchmark -- --audit` recebe contagens
+pareadas de decisões comprovadas, uma observação por família.
+O exemplo é o primeiro piloto.
+
+```json
+{
+  "pairs": { "both": 29, "onlyControl": 0, "onlyCandidate": 0, "neither": 1 },
+  "minGain": 0.05,
+  "effect": 0.1,
+  "maxFamilies": 240
+}
+```
+
+As quatro contagens são obrigatórias, inteiras não negativas e somam
+entre 1 e 1.000.000. Os três parâmetros de planejamento são opcionais,
+com os padrões acima. As proporções ficam entre 0,001 e 1. A margem
+mínima não pode superar o efeito. O teto deve ser inteiro positivo seguro.
+
+A saída `knowledge-audit/1` separa a folga máxima sobre a referência
+(`headroom`), a proporção em que só um lado acertou (`discordance`) e
+seu limite superior unilateral de Wilson a 95% (`discordanceUpper`).
+Um efeito líquido maior que a discordância é impossível nesse cenário.
+A necessidade de famílias correspondente fica `null`, inclusive no
+cenário superior quando ele também é inviável. Nos demais cenários, a
+aproximação de planejamento usa, para discordância p e efeito d,
+`ceil((1.959964 √p + 0.841621 √(p − d²))² / d²)`. Mostra sensibilidade
+à discordância mantendo o efeito fixo. Não modela dependência entre
+famílias, nem garante poder ou ganho futuro.
+
+O exemplo retorna código 2 e explica os vetos, inclusive folga de apenas
+1/30 e discordância zero. O comando também veta falta de acertos nos dois
+lados e tamanho acima do teto em qualquer um dos cenários. Se não houver
+vetos numéricos, retorna 0. Inspecione também a dificuldade das tarefas,
+o custo, os controles e o isolamento. O resultado não é um teste de
+equivalência, uma aprovação do método ou uma decisão sobre o produto.
+Ver [segundo ciclo](../../evals/experiments/2026-12-25-afericao-conhecimento.md).
