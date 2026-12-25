@@ -3,6 +3,7 @@ import { isRecord } from '../../src/contracts/record.js'
 
 /** Reserved for the queue: it only ever stops Compose projects with this prefix. */
 export const PREFIX = 'fila-'
+/** Whether the queue may stop this Compose project. */
 export const owned = (project: string) => project.startsWith(PREFIX)
 
 export type Kind = 'leve' | 'navegador' | 'medicao'

@@ -143,9 +143,14 @@ function ledger(folder: string) {
 }
 
 // Open Docker only for the request that would get the slot once it is open.
-async function open(command: Docker, disk: Disk, wanted: Ask, free: number, ignore: string[]) {
-  const now = Math.floor(Date.now() / 1000)
-  const later = { ...disk, now, free: free - LIMITS.dockerCost, containers: [] }
+async function open(
+  command: Docker,
+  disk: Disk,
+  wanted: Ask,
+  { free, ignore }: { free: number; ignore: string[] },
+) {
+  const snapshot = { ...disk, now: Math.floor(Date.now() / 1000), free, containers: [] }
+  const later = { ...snapshot, free: free - LIMITS.dockerCost }
   const turn = ask(later, wanted, { label: 'pc', ignore })
   if (!turn.result.lease || (await running(command))) return null
   if ((await desktop(command)) !== null) return null
@@ -202,7 +207,8 @@ export function localHost(options: LocalOptions): Local {
     prepare: (wanted) =>
       exclusive(async () => {
         const disk = load()
-        const opened = await open(command, disk, wanted, free(), options.ignore)
+        const room = { free: free(), ignore: options.ignore }
+        const opened = await open(command, disk, wanted, room)
         if (opened) save({ ...disk, state: { ...disk.state, openedDocker: opened } })
       }),
     tidy: () =>
