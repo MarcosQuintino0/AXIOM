@@ -31,10 +31,19 @@ async function fromPc(queue: Queue, wanted: Ask) {
     await pc.prepare(wanted)
     const answer = await pc.transact((snapshot) => ask(snapshot, wanted, pc))
     // Do not keep a Docker we opened and could not use.
-    if (!answer.lease) await pc.tidy()
+    if (!answer.lease) await tidy(queue)
     return { slot: answer.lease && { host: pc, lease: answer.lease }, reason: answer.reason }
   } catch (error) {
     return { slot: null, reason: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+// Closing Docker is housekeeping: failing at it must not lose or misreport a slot.
+async function tidy(queue: Queue) {
+  try {
+    await queue.pc.tidy()
+  } catch {
+    queue.log('Não consegui fechar o Docker Desktop; feche quando quiser.')
   }
 }
 
@@ -57,7 +66,7 @@ async function attempt(queue: Queue, wanted: Ask) {
   const server = await fromServer(queue, wanted)
   if (server.slot) {
     await leave(queue, wanted.id, [queue.pc])
-    await queue.pc.tidy()
+    await tidy(queue)
     return { slot: server.slot, reason: '' }
   }
   const pc = await fromPc(queue, wanted)
@@ -86,7 +95,7 @@ export async function acquire(
     }
   } catch (error) {
     await leave(queue, wanted.id, [queue.server, queue.pc])
-    await queue.pc.tidy()
+    await tidy(queue)
     throw error
   }
 }
@@ -103,7 +112,7 @@ export async function giveBack(queue: Queue, host: Host, id: string) {
   }))
   if (after.left.length)
     throw new Error('Continuam ligados: ' + after.left.map((item) => item.name).join(', '))
-  if (host.label === 'pc') await queue.pc.tidy()
+  if (host.label === 'pc') await tidy(queue)
   queue.log(
     `Vaga devolvida (${host.label}). Contêineres de ${lease.project} parados. ` +
       `Memória livre: ${after.free} MB.`,
