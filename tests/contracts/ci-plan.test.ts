@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 import { localTests, lockMatches } from '../../scripts/ci/local.js'
@@ -6,6 +7,7 @@ import { decide, related } from '../../scripts/ci/plan.js'
 import { split } from '../../scripts/ci/split.js'
 import { refresh } from '../../scripts/ci/times.js'
 import { type Evidence, type FileRun, summary, verify } from '../../scripts/ci/verify.js'
+import { plan as gates } from '../../scripts/gates/policy.js'
 
 const tree: Record<string, string> = {
   'src/modules/price.ts': '',
@@ -174,4 +176,18 @@ test('the local check compares the lockfile and stays small', () => {
     files: ['tests/unit/price.test.ts'],
     partial: true,
   })
+})
+
+test('a text-only change keeps every static check that can read a document', () => {
+  // These read only TypeScript and JavaScript; the profiles run as their own step.
+  const skipped = ['typecheck', 'lint', 'lint:unused', 'inspect:maintainability', 'lint:policy']
+  const workflow = readFileSync('.github/workflows/ci.yml', 'utf8')
+  const step = workflow.slice(workflow.indexOf('Document verifiers for a text-only change'))
+  const run = step.slice(0, step.indexOf('npm run skills:dashboard'))
+  const kept = [...run.matchAll(/npm run (\S+)$/gm)].map((match) => match[1])
+  const expected = gates('static').map((rule) => rule.command)
+  assert.deepEqual(
+    expected.filter((command) => !kept.includes(command)).toSorted(),
+    skipped.toSorted(),
+  )
 })

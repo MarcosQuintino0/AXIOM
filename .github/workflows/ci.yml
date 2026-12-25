@@ -70,9 +70,12 @@ jobs:
       - name: Code and document verifiers
         if: needs.plan.outputs.mode != 'texto'
         run: npm run quality
+      # Every step of `npm run quality` except the ones that only read TypeScript and JavaScript.
       - name: Document verifiers for a text-only change
         if: needs.plan.outputs.mode == 'texto'
         run: |
+          npm run format:check
+          npm run lint:duplicates
           npm run lint:docs
           npm run validar:skills
           npm run tools:check
