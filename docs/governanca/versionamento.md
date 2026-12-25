@@ -1,6 +1,6 @@
 # Versões e entregas
 
-Separe três identificadores. O pacote segue MAJOR.MINOR.PATCH. A revisão de uma estratégia como 43.1 identifica a skill em uma avaliação. Um código EXP-0042 identifica um experimento. Os dois últimos não alteram a versão do pacote.
+Separe três identificadores. O pacote segue MAJOR.MINOR.PATCH. A revisão de uma estratégia como 43.1 identifica a skill em uma avaliação. Um nome como EXP-0042 ou 2026-12-25-assunto identifica um experimento. Os dois últimos não alteram a versão do pacote.
 
 Para uma correção compatível, incremente PATCH. Para uma capacidade compatível, incremente MINOR. A fase 0.x é de desenvolvimento inicial. Documente incompatibilidades e instruções de migração. Depois de 1.0.0, alterações incompatíveis incrementam MAJOR. Uma promoção da develop nunca cria uma versão automaticamente.
 
@@ -26,7 +26,7 @@ Em um checkout limpo, use `npm version 0.1.0-rc.1 --no-git-tag-version --ignore-
 ## Preparar sem publicar
 
 1. Confira a última tag, `origin/main`, `origin/develop` e o [histórico](../../CHANGELOG.md). Compare o intervalo completo e teste o conjunto. Não inclua experimentos ainda inconclusivos.
-2. Prepare os metadados da candidata em branch de release. Mantenha package.json e package-lock.json consistentes, sem criar tag. Integre ajustes na develop pelo fluxo normal e congele o SHA final em uma branch de release própria se a develop continuar avançando.
+2. Prepare os metadados da candidata em branch de release. Antes de trocar o título da seção em desenvolvimento, reúna as [mudanças pendentes](../../mudancas/README.md) com `npm run registros -- --reunir`. Mantenha package.json e package-lock.json consistentes, sem criar tag. Integre ajustes na develop pelo fluxo normal e congele o SHA final em uma branch de release própria se a develop continuar avançando.
 3. Gere o [relatório HTML escuro](../releases/modelo.html) com os resultados reais. Inclua PRs, diferenças, testes, perdas, diagramas, limitações e plano de reversão. A recomendação precisa identificar o SHA exato. Candidata com novos commits exige nova avaliação.
 
 ## Publicar com autorização

@@ -27,7 +27,10 @@ function evidence(root: string, lines: string[]) {
 
 function lesson(root: string, file: string) {
   const path = join(root, 'evals/aprendizados', file)
-  check(/^APR-\d{4}\.md$/.test(file) && lstatSync(path).isFile(), 'Invalid lesson file')
+  check(
+    /^(APR-\d{4}|\d{4}-\d{2}-\d{2}-[a-z0-9-]+)\.md$/.test(file) && lstatSync(path).isFile(),
+    'Invalid lesson file',
+  )
   const lines = readFileSync(path, 'utf8').split(/\r?\n/).filter(Boolean)
   const id = file.slice(0, -3)
   const prefix = '# ' + id + ' · '
