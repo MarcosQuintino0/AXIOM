@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type TestContext, test } from 'node:test'
+import { test,type TestContext } from 'node:test'
 
 import { startPanel } from '../../src/cli/axiom.js'
 import { listHypotheses, recordOutcome } from '../../src/modules/performance/shared/hypotheses.js'
