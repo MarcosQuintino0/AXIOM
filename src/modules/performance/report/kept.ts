@@ -1,4 +1,5 @@
 import type { AchadosFile, Comparacao, Rodada } from '../../../contracts/performance.js'
+import { QUICK_TEST } from '../api/statistics.js'
 import { BASELINE_VERSION } from '../shared/mission.js'
 import { insideFile } from './files.js'
 import { checkIntegrity, checkRound, type IntegrityContext, readRecord } from './integrity.js'
@@ -75,6 +76,8 @@ async function roundTime(cited: Cited, id: string): Promise<number | null> {
   // type rationale: checkRound compares every number read here with the k6 summary.
   const round = saved as unknown as Rodada
   await checkRound(context, where(cited), round)
+  // A quick round has too few calls to tell the p95 shown for a kept API.
+  if (round.teste === QUICK_TEST) return null
   return withinErrors(cited, round.erros_percentual) ? round.p95_ms : null
 }
 
@@ -94,7 +97,7 @@ async function comparisonTime(cited: Cited, id: string): Promise<number | null> 
   const comparison = await checkedComparison(cited, id)
   if (!comparison || !sameApi(cited, comparison.api)) return null
   if (comparison.original !== BASELINE_VERSION) return changedCode(cited, comparison.original)
-  if (!comparison.pares.length) return null
+  if (!comparison.pares.length || comparison.medida_principal === 'mediana') return null
   const errors = Math.max(...comparison.pares.map((pair) => pair.original.erros_percentual))
   return withinErrors(cited, errors) ? measurePair(comparison, 'p95').before : null
 }

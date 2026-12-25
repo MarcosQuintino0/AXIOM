@@ -1,7 +1,7 @@
 import type { Comparacao } from '../../../contracts/performance.js'
 import { ms } from './format.js'
 import type { ReportFinding } from './model.js'
-import { measurePair } from './numbers.js'
+import { measureName, measurePair } from './numbers.js'
 import { type Block, code, paragraph, type Picture, title } from './ticket-blocks.js'
 import { resultSection } from './ticket-result.js'
 import { riskSection } from './ticket-risks.js'
@@ -24,13 +24,13 @@ function heading({ achado, telas }: ReportFinding): Block[] {
 function summarySection(finding: ReportFinding, comparison: Comparacao): Block[] {
   const measure = comparison.medida_principal
   const { before } = measurePair(comparison, measure)
-  const share = measure === 'p99' ? '99' : '95'
+  const share = { p99: '99 de cada 100', p95: '95 de cada 100', mediana: 'metade das' }[measure]
   return [
     title(2, 'Resumo'),
     paragraph(
       'Testamos a API ',
       code(finding.achado.api),
-      ` em uma cópia do sistema. Hoje ela responde em até ${ms(before)} em ${share} de cada 100 chamadas (${measure}).`,
+      ` em uma cópia do sistema. Hoje ela responde em até ${ms(before)} em ${share} chamadas (${measureName(measure)}).`,
     ),
     paragraph(finding.achado.explicacao),
     ...screenSummary(finding),

@@ -9,6 +9,7 @@ import { secretValues } from '../../../tools/performance/server.js'
 import type { LoadedPerformanceMission } from '../shared/mission.js'
 import { checkId, withServer } from '../shared/versions.js'
 import { roundFingerprint } from './fingerprint.js'
+import { type QuickCalls, runQuick } from './quick.js'
 import { K6_IMAGE } from './safety.js'
 
 /** Folder of one round inside the mission. */
@@ -19,6 +20,8 @@ export interface RoundInput {
   id: string
   versao: string
   teste: string
+  /** Present in a quick round: the calls sent by the CLI itself, without k6. */
+  chamadas?: QuickCalls
 }
 
 /** The rate the scripts plan must be a real number inside the authorized limit. */
@@ -92,12 +95,21 @@ export async function runRound(
 ): Promise<Rodada> {
   const dir = roundDir(loaded, checkId(input.id))
   const saved = join(dir, 'rodada.json')
-  const impressao = roundFingerprint(loaded, input.versao, input.teste)
+  const impressao = roundFingerprint(loaded, input.versao, input.teste, input.chamadas)
   if (existsSync(saved)) return savedRound(dir, input, impressao)
   mkdirSync(dir, { recursive: true })
   const inicio = now()
-  const measured = await withServer(loaded, input.versao, join(dir, 'servidor.log'), () =>
-    runK6(k6Input(loaded, input, dir)),
+  const measured = await withServer(loaded, input.versao, join(dir, 'servidor.log'), (env) =>
+    input.chamadas
+      ? runQuick({
+          calls: input.chamadas,
+          base: loaded.mission.api.endereco,
+          env,
+          dir,
+          rps: loaded.mission.limites.requisicoes_por_segundo,
+          timeoutMs: loaded.mission.limites.minutos * 60_000,
+        })
+      : runK6(k6Input(loaded, input, dir)),
   )
   const path = (file: string) => relative(loaded.dir, file).replaceAll('\\', '/')
   const round: Rodada = {

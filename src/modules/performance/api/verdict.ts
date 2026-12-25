@@ -1,6 +1,6 @@
 import type { Comparacao, Par, Rodada, Situacao } from '../../../contracts/performance.js'
 import { gainPercent, median } from '../shared/statistics.js'
-import { chooseMeasure, pairGain, STABILITY_LIMIT_PERCENT, summarizePairs } from './statistics.js'
+import { chooseMeasure, pairGain, stabilityLimit, summarizePairs } from './statistics.js'
 
 export const MIN_GAIN_PERCENT = 10
 /** Below this the tail alone could move by luck, so the typical time must improve too. */
@@ -26,6 +26,8 @@ export interface VerdictInput {
   estabilidade: Comparacao['estabilidade']
   equivalencia: Comparacao['equivalencia']
   consultas: QueryCounts | null
+  /** Queries of the heaviest first call, before any cache is filled. */
+  primeira?: Comparacao['consultas_na_primeira_chamada']
   tempoNoBanco?: Comparacao['tempo_no_banco']
   /** HTTP method of the API under test. A write is never proven by timing and responses. */
   metodo?: string
@@ -138,6 +140,33 @@ function typicalGain(pares: readonly Par[]): number {
   return gainPercent(middle('original'), middle('alterada'))
 }
 
+/** Least part of the gain that the first call of each round must also show. */
+const FIRST_CALL_SHARE = 0.5
+const CACHE_ADVICE = 'pode ser um cache. Use o teste de carga com chamadas variadas'
+
+/**
+ * A quick proof repeats the same call, so a cache added by the change looks like a gain that a
+ * person who opens the page once never sees. The first call after starting tells them apart.
+ */
+function onlyRepeated({ pares, consultas, primeira }: VerdictInput): string | undefined {
+  const rounds = pares.flatMap((pair) => [pair.original, pair.alterada])
+  if (chooseMeasure(rounds) !== 'mediana') return undefined
+  if (rounds.some((round) => round.primeira_ms === undefined))
+    return 'o tempo da primeira chamada não foi gravado'
+  // The count does not oscillate like the first call, whose time includes the start of the backend.
+  if (primeira && consultas?.original.length) {
+    const fewer = Math.max(...consultas.alterada) < Math.max(...consultas.original)
+    if (fewer && primeira.alterada >= primeira.original)
+      return `a primeira chamada faz as mesmas consultas (${primeira.original} e ${primeira.alterada}), só a repetição faz menos: ${CACHE_ADVICE}`
+  }
+  const saved = (time: (round: Rodada) => number) =>
+    median(pares.map((pair) => time(pair.original))) -
+    median(pares.map((pair) => time(pair.alterada)))
+  const first = saved((round) => round.primeira_ms!)
+  if (first >= saved((round) => round.mediana_ms) * FIRST_CALL_SHARE) return undefined
+  return `o ganho não apareceu na primeira chamada (diferença de ${format(first)} ms), só ao repetir a mesma: ${CACHE_ADVICE}`
+}
+
 /** Reasons why a repeated and relevant gain still does not prove the change. */
 function missingProof(input: VerdictInput, gain: ReturnType<typeof gains>): string | undefined {
   const { pares, equivalencia, metodo = 'GET' } = input
@@ -154,7 +183,7 @@ function missingProof(input: VerdictInput, gain: ReturnType<typeof gains>): stri
     return 'as respostas das duas versões não foram comparadas'
   if (!equivalencia.da_api)
     return 'nenhuma resposta com sucesso da API medida foi comparada entre as versões'
-  return undefined
+  return onlyRepeated(input)
 }
 
 function judgeSpeed(input: VerdictInput): Verdict {
@@ -200,10 +229,10 @@ export function judge(input: VerdictInput): Verdict {
 }
 
 /** The stored flag is only believed while the stored difference is within the limit. */
-const storedStability = (stability: Comparacao['estabilidade']) =>
+const storedStability = (stability: Comparacao['estabilidade'], limit: number) =>
   stability && {
     ...stability,
-    estavel: stability.estavel && stability.diferenca_percentual <= STABILITY_LIMIT_PERCENT,
+    estavel: stability.estavel && stability.diferenca_percentual <= limit,
   }
 
 /**
@@ -216,15 +245,16 @@ export function verdictOf(
   options: { erroMaximoPercentual: number; metaAlcancada?: boolean },
 ): Verdict {
   const { pares, equivalencia, consultas_totais: counts } = comparacao
-  const rounds = pares.flatMap((pair) => [pair.original, pair.alterada])
+  const measure = chooseMeasure(pares.flatMap((pair) => [pair.original, pair.alterada]))
   return judge({
     pares,
-    resumo: pares.length ? summarizePairs(pares, chooseMeasure(rounds)) : comparacao.resumo,
-    estabilidade: storedStability(comparacao.estabilidade),
+    resumo: pares.length ? summarizePairs(pares, measure) : comparacao.resumo,
+    estabilidade: storedStability(comparacao.estabilidade, stabilityLimit(measure)),
     equivalencia,
     consultas: counts ?? null,
+    primeira: comparacao.consultas_na_primeira_chamada,
     tempoNoBanco: comparacao.tempo_no_banco,
-    metodo: comparacao.api.trim().split(/\s+/)[0] ?? '',
+    metodo: comparacao.leitura_conferida ? 'GET' : (comparacao.api.trim().split(/\s+/)[0] ?? ''),
     erroMaximoPercentual: options.erroMaximoPercentual,
     metaAlcancada: options.metaAlcancada ?? comparacao.meta_alcancada ?? false,
   })

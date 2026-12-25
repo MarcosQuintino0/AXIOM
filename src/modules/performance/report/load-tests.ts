@@ -40,7 +40,11 @@ const MIN_PAIRS = 5
 const MIN_CHECKS_PERCENT = 99
 
 /** Why a comparison does not show that the server takes the new number of calls; null when it does. */
-function weakness({ pares, veredito }: Comparacao, limit: number): string | null {
+function weakness(
+  { pares, veredito, medida_principal: measure }: Comparacao,
+  limit: number,
+): string | null {
+  if (measure === 'mediana') return 'é uma prova rápida, que não mede carga'
   if (veredito.situacao === 'descartado') return 'foi descartada'
   if (pares.length < MIN_PAIRS)
     return `está incompleta: ${pares.length} par(es) de ${MIN_PAIRS}; rode de novo até o fim`

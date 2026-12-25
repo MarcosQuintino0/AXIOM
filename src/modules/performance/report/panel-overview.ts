@@ -2,7 +2,7 @@ import type { Comparacao } from '../../../contracts/performance.js'
 import { esc, ms, notMeasured } from './format.js'
 import type { KeptApi } from './kept.js'
 import type { ReportFinding, ReportModel, Status } from './model.js'
-import { across, measurePair } from './numbers.js'
+import { across, measureName, toldMeasure, toldPair } from './numbers.js'
 import { anchor, apiTotal, block, grid, inWords, nameOf, ranked } from './panel-parts.js'
 import { fasterAtP95, provenText, speedText, wholeVerdict } from './words.js'
 
@@ -29,12 +29,13 @@ const figure = (label: string, value: string, tone = '') =>
   `<div><span class="suave">${label}</span><strong class="${tone}">${esc(value)}</strong></div>`
 
 function wholeResult(comparison: Comparacao): string {
-  const { before, after } = measurePair(comparison, 'p95')
+  const { before, after } = toldPair(comparison)
+  const name = measureName(toldMeasure(comparison))
   const proven = comparison.veredito.situacao === 'comprovado'
   const shown = fasterAtP95(comparison)
   const gain = proven && shown ? 'ganho' : ''
   const tone = proven && !shown ? 'frase' : gain
-  return `<div class="numeros">${figure('Antes (p95)', ms(before), 'suave')}${figure('Depois (p95)', ms(after), gain)}${figure('Resultado', wholeVerdict(comparison), tone)}</div>`
+  return `<div class="numeros">${figure(`Antes (${name})`, ms(before), 'suave')}${figure(`Depois (${name})`, ms(after), gain)}${figure('Resultado', wholeVerdict(comparison), tone)}</div>`
 }
 
 const provenChanges = ({ achados }: ReportModel) =>
@@ -79,7 +80,7 @@ function findingRow(finding: ReportFinding): string[] {
   const { achado, comparacao } = finding
   const name = `<a href="#${esc(anchor(achado.id))}">${esc(nameOf(achado))}</a>`
   if (!comparacao) return [name, quiet(notMeasured), quiet(notMeasured), verdictText(finding, 0, 0)]
-  const { before, after } = measurePair(comparacao, 'p95')
+  const { before, after } = toldPair(comparacao)
   return [
     name,
     time(ms(before), 'suave'),
@@ -121,10 +122,24 @@ function eachApi(model: ReportModel): string {
   return block('Cada API', hints.filter(Boolean).join(' '), table)
 }
 
+/** What the times of this view mean, which depends on how each API was measured. */
+function timesLegend(model: ReportModel): string {
+  const measured = [...model.achados.map((item) => item.comparacao), model.conjunto].filter(
+    (item) => !!item,
+  )
+  const quick = measured.filter((item) => toldMeasure(item) === 'mediana').length
+  const share = 'Cada tempo mostra em até quanto 95 de cada 100 chamadas terminam.'
+  if (!quick) return share
+  const typical = 'mostra o tempo típico: metade das chamadas termina em até ele.'
+  return quick === measured.length
+    ? `Cada tempo ${typical}`
+    : `${share} Nas provas rápidas, o número ${typical}`
+}
+
 /** First view: how many APIs got faster, the whole system and each API. */
 export function overviewView(model: ReportModel): string {
   return `<div class="vista" id="vista-geral"><header><h1>${esc(headline(model))}</h1>
-<p class="chamada">Resultado na cópia de teste. Cada tempo mostra em até quanto 95 de cada 100 chamadas terminam.</p></header>
+<p class="chamada">Resultado na cópia de teste. ${timesLegend(model)}</p></header>
 ${wholeSystem(model)}
 ${eachApi(model)}</div>`
 }

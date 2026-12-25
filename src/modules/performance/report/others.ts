@@ -3,6 +3,7 @@ import path from 'node:path'
 
 import type { AchadosFile, Comparacao } from '../../../contracts/performance.js'
 import { ms, percent } from './format.js'
+import { measureName } from './numbers.js'
 import type { Problems } from './shape.js'
 import { statusNames } from './words.js'
 
@@ -58,7 +59,7 @@ function measuredRow({ id, comparacao }: OtherComparison): OtherRow {
     api,
     situacao: statusNames[veredito.situacao],
     resultado: pares.length
-      ? `${measure} ${ms(resumo.original_ms)} para ${ms(resumo.alterada_ms)} (${speed})`
+      ? `${measureName(measure)} ${ms(resumo.original_ms)} para ${ms(resumo.alterada_ms)} (${speed})`
       : 'nenhum par medido',
     motivos: veredito.motivos.join('; '),
   }

@@ -2,7 +2,7 @@ import type { Equivalencia } from '../../../contracts/performance.js'
 import { isRecord } from '../../../contracts/record.js'
 import { type HttpResult, request } from '../../../tools/performance/http.js'
 import { expandVariables } from '../shared/variables.js'
-import { callHeaders, matchesApi, type ProbeFile, type ProbeRequest } from './requests.js'
+import { callHeaders, isRead, matchesApi, type ProbeFile, type ProbeRequest } from './requests.js'
 
 const MAX_DIFFERENCES = 20
 
@@ -46,6 +46,9 @@ export async function loginUsers(
   return tokens
 }
 
+/** The APIs worth analysing are the slow ones, so a call may take long. */
+const CALL_TIMEOUT_MS = 120_000
+
 /** Send one declared request with the token of its user. */
 export function send(
   item: ProbeRequest,
@@ -56,6 +59,7 @@ export function send(
   return request({
     url: targetUrl(base, item.caminho),
     method: item.metodo,
+    timeoutMs: CALL_TIMEOUT_MS,
     headers: callHeaders(item),
     ...(token ? { token } : {}),
     ...(item.corpo === undefined ? {} : { body: item.corpo }),
@@ -101,12 +105,12 @@ export function refusalDetails(
     ]
   })
   if (!lines.length) return ''
-  return `${lines.slice(0, 5).join('; ')}. Se a API exige um passo anterior (como abrir um período ou aceitar um termo), deixe esse estado pronto na massa, pelo comando "restaurar": a comparação de respostas só envia GET.`
+  return `${lines.slice(0, 5).join('; ')}. Se a API exige um passo anterior (como abrir um período ou aceitar um termo), deixe esse estado pronto na massa, pelo comando "restaurar": a comparação de respostas só envia leituras.`
 }
 
 /** Calls of the file that the response comparison never sends. */
 export const skippedWrites = ({ requisicoes }: ProbeFile): number =>
-  requisicoes.filter((item) => item.metodo !== 'GET').length
+  requisicoes.filter((item) => !isRead(item)).length
 
 /** Requests of the measured API that succeeded in both versions. */
 export function apiSupport(
@@ -120,7 +124,7 @@ export function apiSupport(
   }).length
 }
 
-/** Responses of the GET requests of one version. */
+/** Responses of the reads of one version. */
 export async function collectResponses(
   file: ProbeFile,
   base: string,
@@ -128,10 +132,10 @@ export async function collectResponses(
 ): Promise<Collected[]> {
   const tokens = await loginUsers(file, base, env)
   const collected = []
-  for (const item of file.requisicoes.filter((entry) => entry.metodo === 'GET'))
+  for (const item of file.requisicoes.filter(isRead))
     collected.push({
       item,
-      requisicao: `GET ${item.caminho}${item.usuario ? ` (${item.usuario})` : ''}`,
+      requisicao: `${item.metodo} ${item.caminho}${item.usuario ? ` (${item.usuario})` : ''}`,
       resposta: await send(item, base, tokens),
     })
   return collected
