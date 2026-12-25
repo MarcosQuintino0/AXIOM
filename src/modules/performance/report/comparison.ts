@@ -11,6 +11,7 @@ import { Fields, type Problems } from './shape.js'
 function rodada(fields: Fields): Rodada {
   return {
     id: fields.text('id'),
+    ...(fields.has('teste') ? { teste: fields.text('teste') } : {}),
     versao: fields.text('versao'),
     inicio: fields.text('inicio'),
     respostas: fields.number('respostas'),
@@ -20,6 +21,7 @@ function rodada(fields: Fields): Rodada {
       ? fields.number('conferencias_percentual')
       : null,
     descartadas: fields.number('descartadas'),
+    ...(fields.has('primeira_ms') ? { primeira_ms: fields.number('primeira_ms') } : {}),
     mediana_ms: fields.number('mediana_ms'),
     p95_ms: fields.number('p95_ms'),
     p99_ms: fields.number('p99_ms'),
@@ -100,6 +102,7 @@ function extras(
   | 'consultas_na_primeira_chamada'
   | 'tempo_no_banco'
   | 'meta_alcancada'
+  | 'leitura_conferida'
   | 'mudanca'
 > {
   const time = fields.has('tempo_no_banco') ? fields.child('tempo_no_banco') : null
@@ -129,6 +132,9 @@ function extras(
         }
       : {}),
     ...(fields.has('meta_alcancada') ? { meta_alcancada: fields.flag('meta_alcancada') } : {}),
+    ...(fields.has('leitura_conferida')
+      ? { leitura_conferida: fields.flag('leitura_conferida') }
+      : {}),
     ...(change
       ? { mudanca: { arquivo: change.text('arquivo'), sha256: change.text('sha256') } }
       : {}),

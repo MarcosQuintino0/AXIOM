@@ -110,6 +110,8 @@ export interface Rodada {
   erros_percentual: number
   conferencias_percentual: number | null
   descartadas: number
+  /** Time of the warm-up call of a quick proof, which shows whether only the repetition got faster. */
+  primeira_ms?: number
   mediana_ms: number
   p95_ms: number
   p99_ms: number
@@ -125,7 +127,8 @@ export interface Par {
   alterada: Rodada
 }
 
-export const medidas = ['p99', 'p95'] as const
+/** `mediana` decides only the quick proof, whose few calls say nothing about the slowest ones. */
+export const medidas = ['p99', 'p95', 'mediana'] as const
 export type Medida = (typeof medidas)[number]
 
 export const situacoes = ['comprovado', 'promissor', 'inconclusivo', 'descartado'] as const
@@ -181,6 +184,8 @@ export interface Comparacao {
   consultas_na_primeira_chamada?: { original: number; alterada: number }
   /** Database time per call of the request that costs the original the most in the database. */
   tempo_no_banco?: { requisicao: string; original_ms: number; alterada_ms: number }
+  /** A POST, PUT, PATCH or DELETE declared as a read, whose statements wrote nothing. */
+  leitura_conferida?: boolean
   /** Every original round missed a latency target of k6 and every changed round met them. */
   meta_alcancada?: boolean
   /**

@@ -5,6 +5,7 @@ import type { ReportFinding } from './model.js'
 import {
   across,
   firstCallCounts,
+  measureName,
   measurePair,
   type Pairwise,
   queriesVary,
@@ -24,6 +25,12 @@ function cells({ name, values, unit }: Line): Rich[] {
   return [[name], [unit(values.before)], [unit(values.after)], [difference]]
 }
 
+/** Difference of the main measure, as the summary of the comparison gives it. */
+function mainGain({ resumo: { ganho_percentual: gain } }: Comparacao): Rich {
+  if (!gain) return ['igual']
+  return [`${percent(Math.abs(gain))} ${gain < 0 ? 'maior' : 'menor'}`]
+}
+
 /** The main measure repeats the gain of the summary, never a second calculation. */
 function percentileCells(comparison: Comparacao, measure: 'p95' | 'p99'): Rich[] {
   const row = cells({
@@ -31,9 +38,16 @@ function percentileCells(comparison: Comparacao, measure: 'p95' | 'p99'): Rich[]
     values: measurePair(comparison, measure),
     unit: ms,
   })
-  const gain = comparison.resumo.ganho_percentual
-  if (measure !== comparison.medida_principal || !gain) return row
-  return [...row.slice(0, 3), [`${percent(Math.abs(gain))} ${gain < 0 ? 'maior' : 'menor'}`]]
+  if (measure !== comparison.medida_principal || !comparison.resumo.ganho_percentual) return row
+  return [...row.slice(0, 3), mainGain(comparison)]
+}
+
+/** In a quick proof the typical time is the main measure, so it repeats the gain of the summary. */
+function typicalCells(comparison: Comparacao, line: Line): Rich[] {
+  const row = cells(line)
+  return comparison.medida_principal === 'mediana'
+    ? [...row.slice(0, 3), mainGain(comparison)]
+    : row
 }
 
 /** When a cache hides the queries of a repeated call, the first call comes before it. */
@@ -52,6 +66,7 @@ function queryRows(comparison: Comparacao): Rich[][] {
 
 /** Before and after of the numbers a developer asks about. */
 function comparisonTable(comparison: Comparacao): Block {
+  const quick = comparison.medida_principal === 'mediana'
   const typical: Line = {
     name: 'Metade das chamadas (mediana)',
     values: across(comparison, 'mediana_ms'),
@@ -63,8 +78,8 @@ function comparisonTable(comparison: Comparacao): Block {
     unit: percent,
   }
   const rows = [
-    cells(typical),
-    percentileCells(comparison, 'p95'),
+    typicalCells(comparison, typical),
+    ...(quick ? [] : [percentileCells(comparison, 'p95')]),
     ...(comparison.medida_principal === 'p99' ? [percentileCells(comparison, 'p99')] : []),
     ...queryRows(comparison),
     cells(errors),
@@ -82,6 +97,8 @@ function repeated({ pares, resumo }: Comparacao): string {
 /** With few responses the p99 rests on a handful of calls, so it is not shown at all. */
 function measureNote({ medida_principal: measure, pares }: Comparacao): string {
   if (measure === 'p99') return ''
+  if (measure === 'mediana')
+    return ' Cada versão recebeu poucas chamadas, uma por vez. O tempo com muitas pessoas ao mesmo tempo não foi medido.'
   const fewest = Math.min(
     ...pares.flatMap(({ original, alterada }) => [original.respostas, alterada.respostas]),
   )
@@ -95,7 +112,7 @@ function measureNote({ medida_principal: measure, pares }: Comparacao): string {
 /** A gain that is only in the slower calls says what happened to the others. */
 function slowerP95(comparison: Comparacao): Block[] {
   const { before, after } = measurePair(comparison, 'p95')
-  if (comparison.medida_principal === 'p95' || after <= before) return []
+  if (comparison.medida_principal !== 'p99' || after <= before) return []
   const text = `O ganho está nas chamadas mais lentas (p99). No p95 piorou: de ${ms(before)} para ${ms(after)}.`
   return [paragraph(text)]
 }
@@ -110,7 +127,7 @@ export function resultSection(finding: ReportFinding, comparison: Comparacao): B
     paragraph(
       'Com a ajuda de agentes de IA, estudamos o código e testamos uma mudança na cópia. A API ficou ',
       bold(`${percent(Math.abs(gain))} mais ${gain < 0 ? 'lenta' : 'rápida'}`),
-      `: de ${ms(before)} para ${ms(after)} (${measure}).`,
+      `: de ${ms(before)} para ${ms(after)} (${measureName(measure)}).`,
     ),
     comparisonTable(comparison),
     ...slowerP95(comparison),

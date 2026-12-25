@@ -5,7 +5,13 @@ import type { Comparacao, Rodada } from '../../../contracts/performance.js'
 import { isRecord } from '../../../contracts/record.js'
 import { digest } from '../../../core/shared/hash.js'
 import { parseSummary } from '../../../tools/performance/k6.js'
-import { chooseMeasure, stabilityOf, summarizePairs } from '../api/statistics.js'
+import {
+  chooseMeasure,
+  pairStability,
+  QUICK_TEST,
+  stabilityOf,
+  summarizePairs,
+} from '../api/statistics.js'
 import { verdictOf } from '../api/verdict.js'
 import { withoutGenerated } from '../shared/diff.js'
 import { insideFile } from './files.js'
@@ -85,6 +91,12 @@ async function checkSummary(
   }
   const found = Object.fromEntries(metrics.map((name) => [name, round[name]]))
   sameFields(context, where, { found, original: measured, source: file })
+  if (round.primeira_ms !== undefined)
+    sameFields(context, where, {
+      found: { primeira_ms: round.primeira_ms },
+      original: value ?? {},
+      source: file,
+    })
 }
 
 /** A round of a comparison must be the one recorded on disk, with the numbers k6 wrote. */
@@ -97,7 +109,7 @@ export async function checkRound(
   const saved = await readRecord(context, file)
   if (!saved) context.problems.add(where, `"${file}" não existe ou não pôde ser lido`)
   else sameFields(context, where, { found: round, original: saved, source: file })
-  const log = `rodadas/${round.id}/k6.log`
+  const log = `rodadas/${round.id}/${round.teste === QUICK_TEST ? 'chamadas' : 'k6'}.log`
   if (round.log !== log) context.problems.add(where, `"log" deveria ser ${log}`)
   await checkSummary(context, where, round)
 }
@@ -168,6 +180,11 @@ async function checkStability(context: IntegrityContext, comparison: Comparacao)
   const stored = comparison.estabilidade
   if (!stored) return
   const where = `comparacoes/${comparison.id}.json`
+  if (comparison.medida_principal === 'mediana') {
+    const original = { ...pairStability(comparison.pares) }
+    sameFields(context, `${where} estabilidade`, { found: stored, original, source: 'pares' })
+    return
+  }
   const names = await stabilityRounds(context.folder, comparison.id)
   const load = async (ids: string[]) => {
     const rounds = await Promise.all(
@@ -187,6 +204,23 @@ async function checkStability(context: IntegrityContext, comparison: Comparacao)
     original: { ...measured },
     source: 'rodadas de estabilidade',
   })
+}
+
+/** A write is only proven when the diagnosis shows that it was a read after all. */
+async function checkDeclaredRead(context: IntegrityContext, comparison: Comparacao): Promise<void> {
+  if (!comparison.leitura_conferida) return
+  for (const version of [comparison.original, comparison.alterada]) {
+    const file = `diagnosticos/${comparison.id}-${version}.json`
+    const saved = (await readRecord(context, file))?.requisicoes
+    const declared = (Array.isArray(saved) ? saved.filter(isRecord) : []).filter(
+      (item) => !String(item.requisicao).startsWith('GET '),
+    )
+    if (declared.length && declared.every((item) => item.sem_gravacao === true)) continue
+    context.problems.add(
+      `comparacoes/${comparison.id}.json`,
+      `"leitura_conferida" não é o que ${file} registra`,
+    )
+  }
 }
 
 interface SqlTime {
@@ -235,17 +269,20 @@ async function firstCalls(context: IntegrityContext, file: string): Promise<[str
 /** Counts shown to the developer: the largest among the reads both versions answered. */
 async function checkFirstCalls(context: IntegrityContext, comparison: Comparacao): Promise<void> {
   const first = comparison.consultas_na_primeira_chamada
-  if (!first) return
+  const quick = comparison.medida_principal === 'mediana'
+  if (!first && !quick) return
   const file = (version: string) => `diagnosticos/${comparison.id}-${version}.json`
   const original = await firstCalls(context, file(comparison.original))
   const changed = await firstCalls(context, file(comparison.alterada))
+  // A quick proof is judged by this count, so it cannot be quietly left out.
+  if (!first && !(original.length && changed.length)) return
   const largest = (calls: [string, number][], other: [string, number][]) =>
     Math.max(
       ...calls.filter(([name]) => other.some(([same]) => same === name)).map(([, count]) => count),
     )
   if (
-    largest(original, changed) === first.original &&
-    largest(changed, original) === first.alterada
+    largest(original, changed) === first?.original &&
+    largest(changed, original) === first?.alterada
   )
     return
   context.problems.add(
@@ -307,6 +344,7 @@ export async function checkIntegrity(
   await checkStability(context, comparison)
   await checkDatabaseTime(context, comparison)
   await checkFirstCalls(context, comparison)
+  await checkDeclaredRead(context, comparison)
   try {
     checkResults(context, comparison, await targetReached(context, comparison))
   } catch (error) {

@@ -2,7 +2,7 @@ import type { Comparacao, Impacto, Risco } from '../../../contracts/performance.
 import { MIN_GAIN_PERCENT, requiredGain } from '../api/verdict.js'
 import { count, ms, notMeasured, percent } from './format.js'
 import type { ReportFinding, ReportModel, Status } from './model.js'
-import { measurePair } from './numbers.js'
+import { measureName, measurePair, toldMeasure, toldPair } from './numbers.js'
 
 export const priorityNames = { alta: 'alta', media: 'média', baixa: 'baixa' } as const
 
@@ -56,9 +56,9 @@ export function speedText(before: number, after: number, gender: 'a' | 'o'): str
  * smallest accepted gain may be noise and is not called faster.
  */
 export function fasterAtP95(comparison: Comparacao): boolean {
-  const { before, after } = measurePair(comparison, 'p95')
+  const { before, after } = toldPair(comparison)
   if (!(after > 0 && before > after)) return false
-  const least = comparison.medida_principal === 'p95' ? 0 : MIN_GAIN_PERCENT
+  const least = comparison.medida_principal === toldMeasure(comparison) ? 0 : MIN_GAIN_PERCENT
   return ((before - after) / before) * 100 >= least
 }
 
@@ -74,7 +74,7 @@ function p95Aside(before: number, after: number): string {
  * only in the slower calls, it says so and what happened to p95.
  */
 export function provenText(comparison: Comparacao, gender: 'a' | 'o'): string {
-  const p95 = measurePair(comparison, 'p95')
+  const p95 = toldPair(comparison)
   if (fasterAtP95(comparison)) return speedText(p95.before, p95.after, gender)
   const p99 = measurePair(comparison, 'p99')
   return `Ganho comprovado nas chamadas mais lentas (p99): de ${ms(p99.before)} para ${ms(p99.after)}. No p95 ${p95Aside(p95.before, p95.after)}`
@@ -84,7 +84,7 @@ export function provenText(comparison: Comparacao, gender: 'a' | 'o'): string {
 export function wholeVerdict(comparison: Comparacao): string {
   const status = comparison.veredito.situacao
   if (status === 'comprovado') return provenText(comparison, 'o')
-  const { before, after } = measurePair(comparison, 'p95')
+  const { before, after } = toldPair(comparison)
   const slower = after > before ? `, ${speedText(before, after, 'o')}` : ''
   return `Sem ganho comprovado (${statusNames[status].toLowerCase()})${slower}`
 }
@@ -105,7 +105,7 @@ export function resultSentence(finding: ReportFinding): string {
   const { before, after } = measurePair(comparacao, measure)
   const gain = comparacao.resumo.ganho_percentual
   const verb = gain >= 0 ? 'melhorou' : 'piorou'
-  const moved = `o ${measure} ${verb} ${percent(Math.abs(gain))} (de ${ms(before)} para ${ms(after)})`
+  const moved = `o ${measureName(measure)} ${verb} ${percent(Math.abs(gain))} (de ${ms(before)} para ${ms(after)})`
   if (situacao === 'comprovado') return `Neste cenário, ${moved}.`
   if (situacao === 'promissor')
     return `Neste cenário, ${moved}, mas ainda não o bastante para abrir chamado.`

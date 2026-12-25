@@ -35,6 +35,18 @@ export function measurePair(comparison: Comparacao, measure: Medida): Pairwise {
   return { before: comparison.resumo.original_ms, after: comparison.resumo.alterada_ms }
 }
 
+/** The dashboard tells p95, except in a quick proof, whose few calls only support the typical time. */
+export const toldMeasure = ({ medida_principal: main }: Comparacao): Medida =>
+  main === 'mediana' ? 'mediana' : 'p95'
+
+/** Before and after in the measure that the dashboard tells. */
+export const toldPair = (comparison: Comparacao): Pairwise =>
+  measurePair(comparison, toldMeasure(comparison))
+
+/** Name of a measure for a person. */
+export const measureName = (measure: Medida): string =>
+  measure === 'mediana' ? 'tempo típico' : measure
+
 /** Database calls made by one request. */
 function queryCount(queries: readonly Consulta[]): number {
   return queries.reduce((total, query) => total + query.chamadas_por_requisicao, 0)

@@ -8,7 +8,13 @@ export interface ProbeRequest {
   corpo?: unknown
   /** Extra headers. `{{unico}}` becomes a new identifier in each call. */
   cabecalhos?: Record<string, string>
+  /** A call that only reads although it is not a GET, such as a report sent by POST. */
+  leitura?: boolean
 }
+
+/** True for a call that may be repeated and compared: a GET, or one declared as a read. */
+export const isRead = ({ metodo, leitura }: Pick<ProbeRequest, 'metodo' | 'leitura'>): boolean =>
+  metodo === 'GET' || leitura === true
 
 interface ProbeLogin {
   caminho: string
@@ -52,6 +58,12 @@ function headersOf(value: unknown, at: string, problems: string[]): Record<strin
   return Object.fromEntries(entries.map(([name, item]) => [name, String(item)]))
 }
 
+function declaredRead(value: unknown, at: string, problems: string[]): { leitura?: true } {
+  if (value !== undefined && typeof value !== 'boolean')
+    problems.push(at + '.leitura precisa ser true ou false')
+  return value === true ? { leitura: true } : {}
+}
+
 function requestOf(value: unknown, index: number, users: Data, problems: string[]): ProbeRequest {
   const data = isData(value) ? value : {}
   const at = `requisicoes[${index}]`
@@ -64,6 +76,7 @@ function requestOf(value: unknown, index: number, users: Data, problems: string[
     metodo,
     caminho: String(data.caminho),
     ...(usuario ? { usuario } : {}),
+    ...declaredRead(data.leitura, at, problems),
     ...(data.corpo === undefined ? {} : { corpo: data.corpo }),
     ...(data.cabecalhos === undefined
       ? {}
