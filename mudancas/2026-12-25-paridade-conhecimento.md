@@ -1,0 +1,1 @@
+O modo opcional `npm run knowledge:benchmark -- --parity` compara consultas sintéticas do AXIOM e do laboratório. Informa quantas divergem sem imprimir os pedidos nem as respostas. A busca operacional permanece igual. Impacto MINOR.

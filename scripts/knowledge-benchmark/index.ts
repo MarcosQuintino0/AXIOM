@@ -6,14 +6,27 @@ import { exercises } from './cases.js'
 import { parseChallenge } from './challenge.js'
 import { diagnose } from './diagnose.js'
 import { measure } from './measure.js'
+import { compareParity, decodeParity, readParity } from './parity.js'
 import { summarizeStages } from './stages.js'
 import { compareSuite } from './study.js'
 
-function run() {
-  const flag = { type: 'boolean', default: false } as const
-  const { values } = parseArgs({
-    options: { continuation: flag, study: flag, external: flag, diagnose: flag, stages: flag },
-  })
+const flag = { type: 'boolean', default: false } as const
+const options = {
+  continuation: flag,
+  study: flag,
+  external: flag,
+  diagnose: flag,
+  stages: flag,
+  parity: flag,
+}
+
+async function run() {
+  const { values } = parseArgs({ options })
+  if (values.parity) {
+    requireThat(Object.values(values).filter(Boolean).length === 1, 'Use --parity alone')
+    const raw = await readParity(process.stdin)
+    return compareParity(decodeParity(raw))
+  }
   requireThat(!values.external || values.study, 'Use --external only with --study')
   requireThat(!values.diagnose || values.external, 'Diagnosis requires external study cases')
   requireThat(!values.stages || values.external, 'Stages require external study cases')
@@ -40,13 +53,18 @@ function run() {
     }
   return compareSuite(challenges)
 }
-try {
-  console.log(JSON.stringify(run(), null, 2))
-} catch (error) {
-  const position = error instanceof Error && /^Exercise [0-9]+:/.exec(error.message)?.[0]
-  console.error(
-    position || 'Could not run synthetic benchmark.',
-    'Check input, options and study constraints.',
-  )
-  process.exitCode = 1
+
+async function main() {
+  try {
+    console.log(JSON.stringify(await run(), null, 2))
+  } catch (error) {
+    const position = error instanceof Error && /^Exercise [0-9]+:/.exec(error.message)?.[0]
+    console.error(
+      position || 'Could not run synthetic benchmark.',
+      'Check input, options and study constraints.',
+    )
+    process.exitCode = 1
+  }
 }
+
+void main()

@@ -230,3 +230,40 @@ só pode conferir coerência local. A validação cobre os trechos, as citaçõe
 os vínculos e o orçamento do contexto. Não atesta a relevância, a magnitude
 do escore, a leitura humana ou todos os campos auxiliares do envelope.
 Os comandos não persistem as entradas. Ver [EXP-0070](../../evals/experiments/EXP-0070.md).
+
+## Comparar chamadas abertas antes de medir agentes
+
+Use `npm run --silent knowledge:benchmark -- --parity` com JSON UTF-8 pela
+entrada padrão. Limites de 16.000.000 bytes e 1 a 256 pares. Não misture
+opções. Use apenas capturas sintéticas de desenvolvimento. Fora do comando,
+fixe revisão, relógio, permissões e acervo. Execute as rotas em separado.
+Registre a tentativa mesmo quando ela não chega à busca.
+
+Exemplo mínimo de uma negativa esperada nos dois caminhos.
+
+```json
+{
+  "pairs": [
+    {
+      "native": { "route": "independent-review", "status": "blocked", "calls": [] },
+      "lab": { "route": "independent-review", "status": "blocked", "calls": [] }
+    }
+  ]
+}
+```
+
+Cada lado tem `route`, `status` e `calls`. Só `prepared` e `resume` admitem
+`consulted`. Nesse estado inclua a sequência de chamadas com `task`
+(`plan` ou `investigate`), `text` (consulta gerada, até 2.000 caracteres)
+e `result` (a resposta serializada de `taskContext`). Uma consulta vazia
+de resultados ainda conta como chamada. As outras rotas são `blocked`,
+`independent-review` e `clarify`. Sem consulta, envie uma lista vazia e
+`blocked`, `unavailable`, `not-requested` ou `not-configured`, conforme o caso.
+
+No exemplo, `equal` vale 1 e `bothConsulted` vale 0. Na saída
+`knowledge-parity/1`, confira também `pairs` e `drift`. Os contadores de
+rota, estado, consulta e resposta podem se sobrepor. Diferenças são uma
+medição válida. Dados inválidos encerram o comando com erro. A comparação
+confere formato e coerência básica e compara o conteúdo, inclusive a ordem
+das listas. Não comprova a origem das capturas nem a independência dos
+ambientes. Ver [experimento](../../evals/experiments/2026-12-25-paridade-conhecimento.md).
