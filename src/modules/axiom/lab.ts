@@ -1,7 +1,9 @@
 import { createServer } from 'node:http'
 
 import type { Profile } from './config.js'
-import type { syncSources } from './sources.js'
+import type { DetailSource } from './details.js'
+import type { RunDetail } from './github.js'
+import type { Pipeline, syncSources } from './sources.js'
 
 export type Snapshot = Awaited<ReturnType<typeof syncSources>>
 const checks = [
@@ -183,4 +185,49 @@ export function examples(): Snapshot {
     pipelines: series.flatMap(pipelines),
     gaps: ['GitLab, projeto demo/confiabilidade: acesso recusado (HTTP 403).'],
   }
+}
+
+const exampleTest = (name: string, failed: boolean) => ({
+  name,
+  file: 'exemplo',
+  status: failed ? ('failed' as const) : ('passed' as const),
+  seconds: 0.4,
+  message: failed ? 'O teto de R$ 50 não foi respeitado' : '',
+  expected: failed ? '150' : '',
+  received: failed ? '140' : '',
+  detail: failed ? 'Expected: 150\nReceived: 140' : '',
+})
+/** Jobs and tests of a synthetic pipeline. */
+function exampleDetail(run: Pipeline): RunDetail {
+  const failed = run.status === 'failed'
+  const job = (id: number, name: string, status: string) => ({
+    id,
+    name,
+    status,
+    started: run.updated,
+    ended: status === 'running' ? '' : run.updated,
+    steps: [{ name: 'Rodar os testes', status }],
+  })
+  return {
+    jobs: [job(run.id * 10, 'Preparar', 'success'), job(run.id * 10 + 1, 'Testes', run.status)],
+    tests:
+      run.status === 'running'
+        ? undefined
+        : [
+            exampleTest('Benefícios com teto', failed),
+            exampleTest('Convênio de 20% sobre R$ 200', false),
+          ],
+    gap: '',
+  }
+}
+
+/** Answers like GitHub for the synthetic pipelines, without any network. */
+export const exampleSource: DetailSource = {
+  detail(project, id) {
+    const run = examples().pipelines.find((item) => item.project === project && item.id === id)
+    return Promise.resolve(
+      run ? exampleDetail(run) : { jobs: [], tests: undefined, gap: 'execução desconhecida' },
+    )
+  },
+  log: () => Promise.resolve('Log de exemplo. Nenhum pipeline real rodou.'),
 }

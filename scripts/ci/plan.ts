@@ -33,8 +33,9 @@ const importPattern = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"](\.{1,2}\/[
 // Tests that start the built CLI reach the whole source tree without importing it.
 const startsBuild = /\bdist\b|src\/cli|cli\.(?:mjs|js)\b/
 
-// Small parts for a selection of tests, so that the few slow files do not queue behind each other.
-const PER_SHARD = 10
+// A selection of tests gets one machine for each minute of measured work, to spare the queue.
+const PART_MS = 60_000
+const UNMEASURED_MS = 3_000
 
 const count = (length: number) =>
   Array.from({ length: Math.min(SHARDS, length) }, (_, index) => index + 1)
@@ -47,8 +48,12 @@ const complete = (): Plan => ({
   shards: count(SHARDS),
 })
 
-function sized(mode: Plan['mode'], tests: Plan['tests']): Plan {
-  const shards = count(tests === 'all' ? SHARDS : Math.ceil(tests.length / PER_SHARD))
+function sized(mode: Plan['mode'], tests: Plan['tests'], times: Repository['times']): Plan {
+  const work =
+    tests === 'all'
+      ? SHARDS * PART_MS
+      : tests.reduce((total, file) => total + (times[file] ?? UNMEASURED_MS), 0)
+  const shards = count(Math.ceil(work / PART_MS))
   return { mode, windows: false, tests, shards }
 }
 
@@ -94,6 +99,7 @@ export function related(files: string[], tests: string[], read: Read): Plan['tes
 interface Repository {
   tests: string[]
   textTests: string[]
+  times: Record<string, number>
   read: Read
 }
 
@@ -103,13 +109,13 @@ export function decide(change: Change, repository: Repository): Plan {
   if (event !== 'pull_request' || branch !== 'develop' || !files.length) return complete()
   const code = files.filter((file) => !file.endsWith('.md'))
   const text = repository.textTests.filter((test) => repository.tests.includes(test))
-  if (!code.length) return text.length ? sized('texto', text) : complete()
+  if (!code.length) return text.length ? sized('texto', text, repository.times) : complete()
   if (code.some((file) => !ordinary.test(file))) return complete()
-  if (!draft) return sized('codigo', 'all')
+  if (!draft) return sized('codigo', 'all', repository.times)
   const linked = related(code, repository.tests, repository.read)
-  if (linked === 'all') return sized('rascunho', 'all')
+  if (linked === 'all') return sized('rascunho', 'all', repository.times)
   const withText = code.length < files.length ? [...linked, ...text] : linked
-  return sized('rascunho', [...new Set(withText)].sort())
+  return sized('rascunho', [...new Set(withText)].sort(), repository.times)
 }
 
 /** Test files, the document readers list and a cached reader of the checkout. */
@@ -130,7 +136,11 @@ export function repository(): Repository {
     .sort()
   const listed: unknown = JSON.parse(read('quality/text-tests.json') ?? '[]')
   const textTests = Array.isArray(listed) ? listed.filter((item) => typeof item === 'string') : []
-  return { tests, textTests, read }
+  // type rationale: versioned file under review; without it every file counts the same.
+  const saved = JSON.parse(read('quality/test-times.json') ?? '{}') as {
+    linux?: Record<string, number>
+  }
+  return { tests, textTests, times: saved.linux ?? {}, read }
 }
 
 /** Files changed by the PR since it left the base. */

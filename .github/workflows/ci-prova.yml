@@ -23,4 +23,4 @@ jobs:
       - run: npm run coverage
         env:
           QA_SUITE_WORKERS: '2'
-          QA_BASE_SHA: eb14b9acffeb6afd254839f04a8ebef48c508643
+          QA_BASE_SHA: 0e1cba7ac55013b6fb44b477fbe23649d64d84a0

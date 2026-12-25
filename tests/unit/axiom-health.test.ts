@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { automations, bySeverity, type Pipeline } from '../../src/modules/axiom/health.js'
+import {
+  automations,
+  bySeverity,
+  lastResult,
+  type Pipeline,
+  runDate,
+  runNumber,
+  streakAt,
+  testTrail,
+} from '../../src/modules/axiom/health.js'
+import type { TestResult } from '../../src/modules/axiom/junit.js'
 import type { Workspace } from '../../src/modules/axiom/workspace.js'
 
 /** Pipelines of one project from statuses given newest first. */
@@ -113,4 +123,43 @@ test('a success on another branch does not clear the failures of a branch', () =
   assert.equal(item?.failures, 1)
   assert.equal(item?.lastPassed?.id, 98)
   assert.equal(bySeverity([one('running'), item]).at(0), item)
+})
+
+test('the number and date shown come from the service when it tells them', () => {
+  const [plain] = runs('demo/api', 'success')
+  assert.ok(plain)
+  assert.equal(runNumber(plain), 100)
+  assert.equal(runNumber({ ...plain, number: 7 }), 7)
+  assert.equal(runDate(plain), plain.updated)
+  assert.equal(runDate({ ...plain, started: '2026-01-01T00:00:00Z' }), '2026-01-01T00:00:00Z')
+  assert.equal(lastResult(runs('demo/api', 'running', 'canceled', 'failed', 'success'))?.id, 98)
+  assert.equal(lastResult(runs('demo/api', 'running')), undefined)
+})
+
+test('the past of a test follows only the runs whose report lists it', () => {
+  const list = runs('demo/api', 'failed', 'failed', 'success', 'failed', 'success')
+  const statuses: (TestResult['status'] | undefined)[] = [
+    'failed',
+    'skipped',
+    undefined,
+    'failed',
+    'passed',
+  ]
+  const tests = (run: Pipeline) => {
+    const status = statuses[100 - run.id]
+    return status ? [{ name: 'a', file: 'f', status } as TestResult] : undefined
+  }
+  const trail = testTrail(list, tests, { name: 'a', file: 'f' })
+  assert.deepEqual(
+    trail.map((point) => point.run.id),
+    [100, 99, 97, 96],
+  )
+  const newest = list[0]
+  assert.ok(newest)
+  const streak = streakAt(trail, newest)
+  assert.equal(streak.failures, 2)
+  assert.equal(streak.first?.id, 97)
+  assert.equal(streak.lastPassed?.id, 96)
+  assert.equal(testTrail(list, tests, { name: 'a', file: 'other' }).length, 0)
+  assert.equal(streakAt([], newest).first, undefined)
 })

@@ -1,10 +1,10 @@
+/** The assistants section of Conexões: who can run the flow and what none of them may do. */
 import {
   badge,
   entry,
   esc,
   href,
   linkButton,
-  pageHeader,
   panel,
   split,
   stack,
@@ -13,8 +13,7 @@ import {
 import { when } from '../format.js'
 import { authorizedOrigin } from '../probes.js'
 import type { Workspace } from '../workspace.js'
-import type { Props } from './props.js'
-import { sheet } from './tests-parts.js'
+import { mark } from './setup-parts.js'
 
 const clients: Record<string, string> = {
   local: 'Verificações locais',
@@ -24,10 +23,11 @@ const clients: Record<string, string> = {
 
 /** The local checks need an address that the panel is allowed to read. */
 function local(base: string) {
+  if (!base) return mark('warn', 'warn', 'Sem endereço')
   try {
-    return authorizedOrigin(base) && 'ready'
+    return badge('source', authorizedOrigin(base) && 'ready')
   } catch {
-    return 'Endereço inválido'
+    return badge('source', 'Endereço inválido')
   }
 }
 
@@ -44,7 +44,7 @@ function executors({ options, profile }: Workspace) {
       'Verificações locais',
       `Consulta ${lab} e compara os valores.`,
       'Nada sai do computador',
-      badge('source', local(profile.base)),
+      local(profile.base),
     ],
     assistant('Claude Code'),
     assistant('Codex'),
@@ -55,7 +55,7 @@ function executors({ options, profile }: Workspace) {
     { label: 'O que recebe', optional: true },
     { label: 'Situação' },
   ]
-  return sheet(table({ label: 'Executores', columns, rowsHtml }))
+  return table({ label: 'Executores', columns, rowsHtml })
 }
 
 type Run = ReturnType<Workspace['journal']['recent']>[number]
@@ -80,7 +80,7 @@ function current(space: Workspace) {
   const [last] = records
   return stack(
     '<p>Nenhuma agora. Escolha um chamado para começar.</p>',
-    `<div>${linkButton({ href: href('activities'), label: 'Ver minhas atividades', kind: 'primary' })}</div>`,
+    `<div>${linkButton({ href: href('activities'), label: 'Ver chamados' })}</div>`,
     last && '<h3>Última execução</h3>' + record(space, last),
   )
 }
@@ -91,15 +91,17 @@ const limits = [
   'Publicar comentários no Zoho.',
 ]
 
-/** Agentes. */
-export function agents({ space }: Props) {
+/** Executors, current run and limits. */
+export function assistantsSection(space: Workspace) {
   const off = space.options.allowAssistant ? '' : ' IA desativada neste painel.'
   return (
-    pageHeader({
-      title: 'Agentes',
-      subtitle: 'Quem pode executar o fluxo. Uma execução por vez.' + off,
-    }) +
-    executors(space) +
+    panel(
+      'Assistentes de IA',
+      stack(
+        `<p>Claude Code e Codex usam o seu próprio acesso neste computador. Os tokens das integrações nunca são repassados. Uma execução por vez.${off}</p>`,
+        executors(space),
+      ),
+    ) +
     split(
       panel('Execução em curso', current(space)),
       panel(

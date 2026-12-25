@@ -1,14 +1,20 @@
+import type { Center } from './center.js'
+import { isOpen } from './details.js'
 import { shell } from './shell.js'
 import { activities } from './views/activities.js'
-import { agents } from './views/agents.js'
 import { connections } from './views/connections.js'
 import { flow } from './views/flow.js'
 import { home } from './views/home.js'
-import { investigations } from './views/investigations.js'
+import { permissions } from './views/permissions.js'
+import { productNew } from './views/product-new.js'
+import { products } from './views/products.js'
 import type { View } from './views/props.js'
 import { reports } from './views/reports.js'
 import { repos } from './views/repos.js'
+import { run } from './views/run.js'
 import { runs } from './views/runs.js'
+import { simulate } from './views/simulate.js'
+import { suite } from './views/suite.js'
 import { suites } from './views/suites.js'
 import { ticket } from './views/ticket.js'
 import type { Workspace } from './workspace.js'
@@ -16,34 +22,71 @@ import type { Workspace } from './workspace.js'
 const screens: ReadonlyMap<string, View> = new Map([
   ['home', home],
   ['activities', activities],
+  ['simulate', simulate],
   ['ticket', ticket],
   ['flow', flow],
-  ['investigations', investigations],
+  // The address used before both lists became one screen.
+  ['investigations', reports],
   ['reports', reports],
   ['suites', suites],
+  ['suite', suite],
   ['runs', runs],
+  ['run', run],
+  ['products', products],
+  ['product-new', productNew],
   ['repos', repos],
-  ['agents', agents],
+  ['permissions', permissions],
+  ['agents', connections],
   ['connections', connections],
 ])
 const parents = new Map([
   ['ticket', 'activities'],
-  ['flow', 'investigations'],
+  ['simulate', 'activities'],
+  ['flow', 'reports'],
+  ['investigations', 'reports'],
+  ['suite', 'suites'],
+  ['run', 'runs'],
+  ['product-new', 'products'],
+  ['permissions', 'repos'],
+  ['agents', 'connections'],
 ])
+const following = new Set(['home', 'suites', 'suite', 'runs', 'run'])
+const staleAfter = 30 * 60_000
+
+/** Whether the page keeps itself current: a running flow, or a pipeline that can still change. */
+function isLive(space: Workspace, view: string, params: URLSearchParams) {
+  if (view === 'flow')
+    return !params.has('step') && space.active?.id === params.get('id') && !space.active?.paused
+  return following.has(view) && (space.details.loading || space.snapshot.pipelines.some(isOpen))
+}
+
+/** Tickets that were received and never ran. */
+function untouched(space: Workspace) {
+  const seen = new Set(space.journal.recent().map((record) => record.item))
+  return space.arrivals().filter((item) => !item.closed && !seen.has(item.id)).length
+}
 
 /** Render one server-side page. External fields are text only. */
-export function render(space: Workspace, params: URLSearchParams, key: string) {
+export function render(space: Workspace, params: URLSearchParams, key: string, center?: Center) {
   const view = params.get('view') ?? 'home'
   const id = params.get('id') ?? ''
   const screen = screens.get(view) ?? home
-  const following = view === 'flow' && !params.has('step') && space.active?.id === id
+  const products = center?.entries() ?? []
   return shell({
     product: space.profile.product,
+    products: products.map((item) => ({
+      name: item.name,
+      address: item.address,
+      current: item.space === space,
+    })),
     demo: space.options.demo,
-    updated: space.updated,
+    updated: space.readAt ? new Date(space.readAt).toISOString() : space.updated,
+    stale: !!space.readAt && Date.now() - space.readAt > staleAfter,
+    waiting: untouched(space),
+    message: center?.notice(params.get('notice')),
     current: parents.get(view) ?? view,
-    live: following && !space.active?.paused,
+    live: isLive(space, view, params),
     nonce: key,
-    contentHtml: screen({ space, params, key, view, id }),
+    contentHtml: screen({ space, params, key, view, id, center }),
   })
 }
