@@ -1,0 +1,19 @@
+import type { Page } from '@playwright/test'
+
+/**
+ * Faz a ação e espera o servidor responder à chamada que ela provoca. Sem isso, o teste poderia
+ * conferir a lista ou o formulário de antes do clique.
+ */
+export async function esperarResposta(
+  page: Page,
+  metodo: string,
+  rota: string | RegExp,
+  acao: () => Promise<unknown>,
+): Promise<void> {
+  const resposta = page.waitForResponse((recebida) => {
+    const { pathname } = new URL(recebida.url())
+    const daRota = typeof rota === 'string' ? pathname === rota : rota.test(pathname)
+    return daRota && recebida.request().method() === metodo
+  })
+  await Promise.all([resposta.then((recebida) => recebida.finished()), acao()])
+}

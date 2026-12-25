@@ -1,0 +1,28 @@
+import type { APIRequestContext } from '@playwright/test'
+
+type Metodo = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+
+interface Opcoes {
+  dados?: object
+  cabecalhos?: Record<string, string>
+}
+
+/**
+ * Chamada de API para preparar, reler e limpar. Só transporte: rotas e formatos ficam em `dados/`,
+ * um arquivo por assunto. Falha do preparo aparece com a rota e o status, e não como erro do teste.
+ */
+export function clienteApi(request: APIRequestContext, padrao: Record<string, string> = {}) {
+  return async function chamar<T>(metodo: Metodo, rota: string, opcoes: Opcoes = {}): Promise<T> {
+    const resposta = await request.fetch(rota, {
+      method: metodo,
+      headers: { ...padrao, ...opcoes.cabecalhos },
+      ...(opcoes.dados && { data: opcoes.dados }),
+    })
+    const texto = await resposta.text()
+    if (!resposta.ok())
+      throw new Error(`${metodo} ${rota} respondeu ${resposta.status()}: ${texto.slice(0, 300)}`)
+    return (texto ? JSON.parse(texto) : undefined) as T
+  }
+}
+
+export type ChamarApi = ReturnType<typeof clienteApi>

@@ -1,0 +1,98 @@
+import type { Request } from '@playwright/test'
+
+// Mecanismo da prova. Não altere: a conferência recusa a suíte se este arquivo mudar.
+
+export type Escalar = string | number | boolean
+export type Campo = Escalar | Escalar[]
+export interface Enviado {
+  formato: 'json' | 'form' | 'multipart' | 'nenhum'
+  campos: Record<string, Campo>
+  secretos: string[]
+}
+
+const SEGREDO = /senha|password|passwd|\bpwd\b|secret(?!ar)|token|csrf|xsrf|authorization|cookie|api.?key/i
+
+export const nomeSecreto = (nome: string): boolean => SEGREDO.test(nome)
+
+/** Caminho sem consulta, com identificadores trocados por `:id`. */
+export function normalizarCaminho(endereco: string): string {
+  const { pathname } = new URL(endereco)
+  return pathname
+    .split('/')
+    .map((parte) => (/^(\d+|[0-9a-f]{8}-[0-9a-f-]{27,}|[0-9a-f]{16,})$/i.test(parte) ? ':id' : parte))
+    .join('/')
+}
+
+export const ehEscalar = (valor: unknown): valor is Escalar =>
+  ['string', 'number', 'boolean'].includes(typeof valor)
+
+export const ehObjeto = (valor: unknown): valor is Record<string, unknown> =>
+  typeof valor === 'object' && valor !== null && !Array.isArray(valor)
+
+export function lerJson(texto: string): unknown {
+  try {
+    return JSON.parse(texto) as unknown
+  } catch {
+    return undefined
+  }
+}
+
+/** O texto de uma operação GraphQL, sem comentários. Um campo comum chamado "query" não é uma. */
+function operacaoGraphql(item: unknown): string | undefined {
+  if (!ehObjeto(item) || typeof item.query !== 'string') return undefined
+  const texto = item.query.replace(/#.*$/gm, '').trim()
+  return /^(?:\{|(?:query|mutation|subscription|fragment)\b[^{]*\{)/.test(texto) ? texto : undefined
+}
+
+export function ehEscrita(pedido: Pick<Request, 'method' | 'postData'>): boolean {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(pedido.method())) return false
+  // Consulta GraphQL usa POST, mas não grava.
+  const operacoes = [lerJson(pedido.postData() ?? '')].flat().map(operacaoGraphql)
+  // Uma lista vazia também grava: pode ser "remover todos os itens".
+  return !operacoes.length || operacoes.some((texto) => texto === undefined || /(?:^|\})\s*mutation\b/.test(texto))
+}
+
+function acrescentar(enviado: Enviado, nome: string, valor: Campo): void {
+  if (nomeSecreto(nome)) {
+    if (!enviado.secretos.includes(nome)) enviado.secretos.push(nome)
+    return
+  }
+  const anterior = enviado.campos[nome]
+  if (anterior === undefined) enviado.campos[nome] = valor
+  else enviado.campos[nome] = [anterior, valor].flat()
+}
+
+function achatar(enviado: Enviado, valor: unknown, caminho: string): void {
+  if (ehEscalar(valor)) acrescentar(enviado, caminho, valor)
+  else if (Array.isArray(valor)) {
+    const escalares = valor.filter(ehEscalar)
+    if (escalares.length === valor.length) acrescentar(enviado, caminho, escalares)
+    else acrescentar(enviado, caminho, valor.map((item) => JSON.stringify(item)))
+  } else if (ehObjeto(valor)) {
+    for (const [nome, item] of Object.entries(valor))
+      achatar(enviado, item, caminho ? `${caminho}.${nome}` : nome)
+  }
+}
+
+export const PARTE = /name="([^"]*)"\r\n\r\n([\s\S]*?)\r\n--/g
+
+/** Campos que a tela enviou. Segredos ficam só pelo nome. */
+export function lerEnviado(pedido: Request): Enviado {
+  const enviado: Enviado = { formato: 'nenhum', campos: {}, secretos: [] }
+  const corpo = pedido.postData()
+  if (!corpo) return enviado
+  const tipo = pedido.headers()['content-type'] ?? ''
+  if (tipo.includes('multipart/')) {
+    enviado.formato = 'multipart'
+    for (const [, nome, valor] of corpo.matchAll(PARTE)) acrescentar(enviado, nome ?? '', valor ?? '')
+  } else if (tipo.includes('x-www-form-urlencoded')) {
+    enviado.formato = 'form'
+    for (const [nome, valor] of new URLSearchParams(corpo)) acrescentar(enviado, nome, valor)
+  } else {
+    const json = lerJson(corpo)
+    if (json === undefined) return enviado
+    enviado.formato = 'json'
+    achatar(enviado, json, '')
+  }
+  return enviado
+}

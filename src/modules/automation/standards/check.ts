@@ -108,7 +108,9 @@ export function checkStandards(selection: Selection) {
     )
   }
   const parse = specParser(selection.project, selection.profile, selection.specRoot)
-  const inspected = sources.map((source) => checkSpec(parse(source), selection, findings, cases))
+  const inspected = sources.map((source) =>
+    checkSpec({ ...parse(source), caseTags: selection.caseTags }, selection, findings, cases),
+  )
   checkDuplicates(cases, findings)
   checkDocumentation(selection.project, findings)
   checkResidue(selection, findings)

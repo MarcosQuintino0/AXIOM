@@ -1,0 +1,12 @@
+{
+  "name": "qa-automatizar-tela",
+  "category": "Automação",
+  "purpose": "Criar testes funcionais de tela em suíte isolada, com esperado vindo da regra e força comprovada.",
+  "tools": ["automation"],
+  "limits": [
+    "Apenas laboratório local ou ambiente de teste autorizado, com dados sintéticos.",
+    "Não alterar o produto nem usar a tela ou o código como regra."
+  ],
+  "missingInput": "Registrar a regra ausente como pergunta e automatizar somente o que tem fonte.",
+  "metric": "Defeitos automatizados, falsos positivos e mutações acusadas em avaliação cega."
+}

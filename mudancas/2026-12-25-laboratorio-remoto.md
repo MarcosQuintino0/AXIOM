@@ -1,0 +1,1 @@
+O laboratório de desenvolvimento pode rodar em [outra máquina do operador](docs/engenharia/laboratorio-remoto.md), inclusive os navegadores do Playwright. A `qa-desenvolver` passa a conferir isso antes de subir algo pesado. Impacto PATCH.

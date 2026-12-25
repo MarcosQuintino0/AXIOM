@@ -42,6 +42,14 @@ e declare o comportamento com dados reais como sem medição. Consulte o
 [mapa de cobertura](../../docs/mapa-cobertura.md) e o
 [risco planejado](../../docs/risco-planejado.md) ao alterar esses fluxos.
 
+## Laboratório fora do computador
+
+Antes de subir sistema, banco, navegador ou teste pesado, veja se o operador
+indicou um servidor de laboratório. Se indicou, siga o
+[laboratório em outra máquina](../../docs/engenharia/laboratorio-remoto.md):
+confira a memória, informe o que vai subir e quanto usa, rode um por vez e
+pare ao terminar. Sem conexão, avise em vez de subir no computador.
+
 ## Código e verificação
 
 - Use TypeScript estrito e siga os

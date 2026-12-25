@@ -1,0 +1,42 @@
+import type { Page } from '@playwright/test'
+
+// Mecanismo da prova. Não altere: a conferência recusa a suíte se este arquivo mudar.
+
+interface Simulada {
+  metodo: string
+  rota: string
+}
+
+const estado = { desligada: false, pedidas: [] as Simulada[] }
+
+/** Começa um teste sem nenhuma falha pedida. Desligada, a falha pedida pelo teste não acontece. */
+export function prepararFalhas(desligada: boolean): Simulada[] {
+  estado.desligada = desligada
+  estado.pedidas = []
+  return estado.pedidas
+}
+
+/**
+ * Faz o servidor responder 500 às chamadas da tela com este método e esta rota. As demais seguem.
+ * `rota` é o caminho inteiro (`/api/pedidos`) ou uma expressão que o reconhece.
+ */
+export async function falharChamada(page: Page, metodo: string, rota: string | RegExp): Promise<void> {
+  estado.pedidas.push({ metodo, rota: String(rota) })
+  if (estado.desligada) return
+  const daRota = ({ pathname }: URL) =>
+    typeof rota === 'string' ? pathname === rota : pathname.search(rota) >= 0
+  await page.route(daRota, async (chamada) => {
+    const pedido = chamada.request()
+    if (pedido.method() !== metodo) return chamada.fallback()
+    const pagina = pedido.resourceType() === 'document'
+    await chamada.fulfill({
+      status: 500,
+      headers: {
+        'access-control-allow-origin': pedido.headers()['origin'] ?? '*',
+        'access-control-allow-credentials': 'true',
+        'content-type': pagina ? 'text/html' : 'application/json',
+      },
+      body: pagina ? '<h1>500 Internal Server Error</h1>' : '{"message":"Internal Server Error"}',
+    })
+  })
+}

@@ -13,7 +13,7 @@ Durante o QA, mantenha o Git somente leitura. Nos projetos investigados, cada op
 
 ## Encaminhar por camada
 
-Para criar ou ampliar testes de API, use [qa-automatizar-api](../qa-automatizar-api/SKILL.md). Em pedidos mistos, separe os efeitos por camada. Mantenha o fluxo de tela atual em suíte própria. Compartilhe a revisão da regra, sem transferir o crédito de cobertura entre camadas. Aplique as decisões abaixo também nas chamadas diretas da especialista.
+Para criar ou ampliar testes de API, use [qa-automatizar-api](../qa-automatizar-api/SKILL.md). Para criar ou ampliar testes de tela, use [qa-automatizar-tela](../qa-automatizar-tela/SKILL.md). Em pedidos mistos, separe os efeitos por camada, cada uma em sua suíte. Compartilhe a revisão da regra, sem transferir o crédito de cobertura entre camadas. Aplique as decisões abaixo também nas chamadas diretas da especialista.
 
 ## Receber o critério sem alterar a base
 
