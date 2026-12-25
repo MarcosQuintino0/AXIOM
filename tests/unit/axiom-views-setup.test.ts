@@ -227,11 +227,17 @@ test('connections of a registered product show only what it uses', async (t) => 
   assert.match(connections(props(space)), /<h2>Assistentes de IA</)
 })
 
-test('each GitHub gap has its own next step', () => {
+test('each kind of gap has its own next step', () => {
   const gap = (reason: string) => solution(`GitHub, acme/api: ${reason}.`)
   assert.match(gap('o GitHub CLI não está conectado'), /gh auth login/)
   assert.match(gap('o GitHub CLI (gh) não respondeu ou não está instalado'), /Instale o GitHub/)
   assert.match(gap('repositório não encontrado ou sem acesso (HTTP 404)'), /nome do repositório/)
   assert.match(gap('acesso recusado pelo GitHub'), /gh auth status/)
   assert.match(gap('nenhum pipeline retornado'), /Rode um pipeline/)
+  assert.match(solution('GitLab: GITLAB_TOKEN ausente ou inválido.'), /variável de ambiente/)
+  assert.match(solution('GitLab, projeto a/b: acesso recusado (HTTP 403).'), /acesso do token/)
+  assert.match(solution('Zoho: limite de 20 excedido; 1 item(ns).'), /Reduza a lista/)
+  assert.match(solution('GitLab, projeto a/b: tempo limite excedido.'), /Confira a rede/)
+  assert.doesNotMatch(solution('GitLab, projeto a/b: resposta em formato inválido.'), /perfil/)
+  assert.match(solution('GitLab: o projeto na posição 1 é inválido; use grupo/projeto.'), /perfil/)
 })
