@@ -12,7 +12,7 @@ import { featureGroups } from './tree-layout.js'
 function header(fingerprint: string): string {
   return `<header class="topbar">
     <div class="wrap">
-      <div class="brand">${brandMark()}<span>QA <b>Intelligence</b></span></div>
+      <div class="brand">${brandMark()}<span><b>AXIOM</b></span></div>
       <div class="catalog-ref">${featureIcon('revision')}<span>Catálogo</span><code>${escapeHtml(fingerprint.slice(0, 8))}</code></div>
     </div>
   </header>`
@@ -65,7 +65,7 @@ export function renderFeatures(model: FeatureMap): string {
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <meta name="color-scheme" content="dark">
       <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-      <title>Mapa de funcionalidades · QA Intelligence</title>
+      <title>Mapa de funcionalidades · AXIOM</title>
       <style>${styles(model)}</style>
     </head>
     <body>

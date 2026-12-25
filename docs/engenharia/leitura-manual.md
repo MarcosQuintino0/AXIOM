@@ -1,6 +1,6 @@
 # Conferência de uma leitura manual
 
-Use este protocolo para um guia HTML emitido pelo QA Intelligence em uma
+Use este protocolo para um guia HTML emitido pela AXIOM em uma
 missão local autorizada, já encerrada e com dados sintéticos. O comando lê
 arquivos e compara registros. **Nenhum site é aberto e nenhum HTML é
 executado pelo comando.** A pessoa responsável acompanha a execução no

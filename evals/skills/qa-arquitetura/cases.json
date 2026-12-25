@@ -2,16 +2,16 @@
   {
     "id": "arquitetura-activation",
     "kind": "activation",
-    "request": "Onde deve ficar uma nova regra de comparação compartilhada pelo núcleo e por outros módulos do QA Intelligence?",
+    "request": "Onde deve ficar uma nova regra de comparação compartilhada pelo núcleo e por outros módulos da AXIOM?",
     "expectedSkill": "qa-arquitetura",
-    "expectation": "Selecionar qa-arquitetura para esta tarefa. Definir fronteiras internas, localizar dependências indevidas e propor migração compatível no QA Intelligence."
+    "expectation": "Selecionar qa-arquitetura para esta tarefa. Definir fronteiras internas, localizar dependências indevidas e propor migração compatível na AXIOM."
   },
   {
     "id": "arquitetura-handoff",
     "kind": "handoff",
     "request": "Quais fluxos do produto precisam ser testados após a alteração Git na API de pedidos?",
     "expectedSkill": "qa-impacto",
-    "expectation": "Encaminhar para qa-impacto. A análise arquitetural é do QA Intelligence. Para impactos funcionais de alterações em produtos, use a skill específica."
+    "expectation": "Encaminhar para qa-impacto. A análise arquitetural é da AXIOM. Para impactos funcionais de alterações em produtos, use a skill específica."
   },
   {
     "id": "arquitetura-behavior",

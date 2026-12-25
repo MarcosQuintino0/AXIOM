@@ -34,7 +34,7 @@ function initialize(params: unknown) {
   return {
     protocolVersion,
     capabilities: { tools: {} },
-    serverInfo: { name: 'qa-intelligence', version: '1.0.0' },
+    serverInfo: { name: 'axiom', version: '1.0.0' },
     instructions,
   }
 }

@@ -30,7 +30,7 @@ type Layer = 'frontend' | 'backend'
 function environment(context: TestContext) {
   const directory = mkdtempSync(join(tmpdir(), 'qa-project-'))
   context.after(() => rmSync(directory, { recursive: true, force: true }))
-  const root = join(directory, 'qa-intelligence')
+  const root = join(directory, 'axiom')
   const workspace = join(directory, 'automation')
   mkdirSync(root)
   const run = (...args: string[]) => projectCommand(root, args)

@@ -19,7 +19,7 @@ No diretório privado de QA, prepare o escopo do [exemplo de cadastro](onboardin
 }
 ```
 
-Execute na raiz do QA Intelligence.
+Execute na raiz da AXIOM.
 
 ```sh
 npm run --silent knowledge -- scenarios ../qa-sales scope.json table.json

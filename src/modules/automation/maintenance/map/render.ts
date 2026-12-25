@@ -68,7 +68,7 @@ function themes() {
 
 function topbar() {
   return (
-    `<header class="topbar"><div class="wrap"><p class="brand">${LOGO}QA Intelligence</p>` +
+    `<header class="topbar"><div class="wrap"><p class="brand">${LOGO}AXIOM</p>` +
     `<nav aria-label="Principal"><ul class="tabs">${links(TABS)}</ul></nav>${themes()}</div></header>`
   )
 }
@@ -89,7 +89,7 @@ function footer(map: ApiMap) {
   const place = inventory ? ` / ${inventory.product} / ${inventory.environment}` : ''
   return (
     '<footer class="foot"><p>Página local, sem scripts nem chamadas externas. <a href="#visao-geral">Voltar ao início</a></p>' +
-    `<p class="mono">${esc(`QA Intelligence / ${shortName(map)}${place}`)}</p></footer>`
+    `<p class="mono">${esc(`AXIOM / ${shortName(map)}${place}`)}</p></footer>`
   )
 }
 

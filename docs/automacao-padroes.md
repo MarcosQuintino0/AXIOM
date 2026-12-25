@@ -1,7 +1,7 @@
 # Padrões de automação
 
 A checagem estática lê specs de tela Playwright ou Cypress e specs de API
-Playwright. Use Node.js 24 e faça a instalação completa do QA Intelligence com
+Playwright. Use Node.js 24 e faça a instalação completa da AXIOM com
 `npm ci`. O analisador usa o TypeScript dessa instalação. A leitura dispensa
 as dependências da suíte analisada, navegador, servidor e instalação do
 produto.

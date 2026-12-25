@@ -7,7 +7,7 @@ do relatório. Se faltar o resultado original, comece por ele.
 
 ## Como usar
 
-Na raiz do QA Intelligence, indique a pasta da sessão de QA com `mission.json`
+Na raiz da AXIOM, indique a pasta da sessão de QA com `mission.json`
 e `.qa/state.json`. Use uma missão de laboratório local autorizada e aguarde
 o término de qualquer comando que esteja escrevendo na sessão.
 

@@ -1,6 +1,6 @@
 # Guia modular
 
-Esta página reúne o mapa global do QA Intelligence, os limites de dependência
+Esta página reúne o mapa global da AXIOM, os limites de dependência
 e o caminho para estender uma capacidade sem alterar o coordenador. O
 [roteiro de extensão](../extensao.md) mostra o passo a passo e o
 [ADR 0035](../../arquitetura/decisoes/0035-capacidades.md) registra a decisão.
@@ -14,7 +14,7 @@ produto. O laboratório autorizado é o único alvo de execução. Nenhum dado d
 
 ```mermaid
 flowchart LR
-  subgraph Dev["Checkout do QA Intelligence"]
+  subgraph Dev["Checkout da AXIOM"]
     Code["src · runtime"] --- Gates["scripts · controles e medição"]
     Code --- Tests["tests · casos sintéticos"]
     Gates --> Index["quality/capabilities.json"]

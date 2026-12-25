@@ -81,7 +81,7 @@ export function codeFiles(kind: SourceKind, name: string): Files {
     ['docs/engenharia/componentes/' + kind + '/' + name + '.md']: `
 # ${name}
 
-Rascunho interno do QA Intelligence. ${responsibilities[kind]}
+Rascunho interno da AXIOM. ${responsibilities[kind]}
 
 ## Contrato inicial
 

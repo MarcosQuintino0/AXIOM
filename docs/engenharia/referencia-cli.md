@@ -1,4 +1,4 @@
-# Referência da CLI do QA Intelligence
+# Referência da CLI da AXIOM
 
 Gerada a partir dos despachantes da CLI e do contrato de regressão. Use `npm run docs:generate` para atualizar esta página e `npm run docs:check` para conferir a cópia versionada. As descrições dos argumentos ficam em `scripts/documentation/usage.ts`.
 

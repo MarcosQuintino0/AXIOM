@@ -68,7 +68,7 @@ Nenhum valor garante mais falhas encontradas nem roteiros menores. O resultado d
 
 ### Demonstração local: descoberta com `maxShrinkRuns: 0`
 
-[`examples/exploration-discovery.json`](../examples/exploration-discovery.json) é uma campanha de loja sintética com duas regras independentes, cada uma com controle saudável e uma verificação: o carrinho deve registrar a quantidade pedida e pedidos a partir de R$ 200 têm frete grátis. A campanha usa `maxShrinkRuns: 0`. Para ver a competição pela cota, rode no checkout do QA Intelligence:
+[`examples/exploration-discovery.json`](../examples/exploration-discovery.json) é uma campanha de loja sintética com duas regras independentes, cada uma com controle saudável e uma verificação: o carrinho deve registrar a quantidade pedida e pedidos a partir de R$ 200 têm frete grátis. A campanha usa `maxShrinkRuns: 0`. Para ver a competição pela cota, rode no checkout da AXIOM:
 
 ```sh
 node --import tsx --test tests/browser/exploration-discovery.test.ts

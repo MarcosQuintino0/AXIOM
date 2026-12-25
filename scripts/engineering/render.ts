@@ -75,7 +75,7 @@ function overview(data: DependencyMap, nodes: FileSummary[], refs: References) {
   )
   const edges = nodes.reduce((total, node) => total + node.runtime, 0)
   const limits = nodes.reduce((total, node) => total + Object.keys(node.debt).length, 0)
-  return `<header><div><strong class="tag">QA Intelligence / Engenharia</strong>
+  return `<header><div><strong class="tag">AXIOM / Engenharia</strong>
   <h1>Mapa de dependências</h1></div><code>${escape(data.revision)}</code></header>
   <div class="stats"><div><small>Arquivos</small><b>${nodes.length}</b></div>
   <div><small>Relações de execução</small><b>${edges}</b></div>
@@ -98,7 +98,7 @@ export function renderMap(data: DependencyMap) {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
   }).outputText
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1"><title>QA Intelligence · Arquitetura</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1"><title>AXIOM · Arquitetura</title>
     <style>${asset('panel.css')}</style></head><body>${overview(data, nodes, refs)}
     <main class="layout">${directory(nodes, refs)}<article><strong class="tag">Detalhes do arquivo</strong>
     <h2 id="active" aria-live="polite">${escape(nodes[0]?.path)}</h2>

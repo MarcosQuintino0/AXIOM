@@ -108,7 +108,7 @@ export function overviewSection(
   const progress = (used: number, max: number) =>
     `<progress value="${used}" max="${max}"></progress>`
   return [
-    `<header>QA Intelligence <span>${phase}${live ? ' · atualização a cada 8 s' : ''}</span></header>`,
+    `<header>AXIOM <span>${phase}${live ? ' · atualização a cada 8 s' : ''}</span></header>`,
     `<main><h1>${html(mission.prompt)}</h1><p>${html(mission.version)} · ${duration} · ${mode}</p>`,
     '<section class="grid">',
     counter(total, 'Experimentos'),

@@ -246,7 +246,7 @@ Qualquer recusa devolve uma mensagem genérica, sem caminho nem motivo
 detalhado. O ensaio recusa o mesmo banco ou um nome alternativo para ele, a
 falta de algum dos bancos, diário pendente, identidade ou versão divergente,
 banco corrompido ou incompleto, resumo diferente do informado e campos
-inválidos ou extras. Versões anteriores do QA Intelligence não conhecem o
+inválidos ou extras. Versões anteriores da AXIOM não conhecem o
 comando. Não abra a cópia com leitores antigos ou ferramentas SQLite genéricas,
 porque eles não aplicam as revogações atuais e podem gravar no diário.
 

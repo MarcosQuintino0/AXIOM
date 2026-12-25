@@ -1,6 +1,6 @@
 # Projetos de automação preventiva
 
-O QA Intelligence cria suítes independentes de tela com Playwright ou Cypress
+A AXIOM cria suítes independentes de tela com Playwright ou Cypress
 e de API com Playwright. Cada projeto tem executor, scripts npm, ferramentas
 locais e identidade vinculada ao produto. O gerador prepara arquivos em uma área
 de QA escolhida por quem opera o comando.
@@ -8,7 +8,7 @@ de QA escolhida por quem opera o comando.
 ## Criar as suítes
 
 Use Node.js 24. Escolha um diretório novo pelo caminho absoluto, com o diretório
-pai já existente e fora dos repositórios dos produtos e do QA Intelligence.
+pai já existente e fora dos repositórios dos produtos e da AXIOM.
 
 ```powershell
 qa automation project init C:\QA-automacao-lab\suites

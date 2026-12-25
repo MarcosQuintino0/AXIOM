@@ -1,9 +1,9 @@
 ---
 name: qa-desenvolver
-description: Desenvolver o próprio QA Intelligence, criar ou alterar skills, implementar melhorias, conduzir experimentos, validar mudanças e preparar PRs ou uma candidata do kit. Commit, push, integração e publicação exigem autorização explícita do usuário. Recuse operações expressamente proibidas. Para investigar uma aplicação use qa-investigar.
+description: Desenvolver a própria AXIOM, criar ou alterar skills, implementar melhorias, conduzir experimentos, validar mudanças e preparar PRs ou uma candidata do kit. Commit, push, integração e publicação exigem autorização explícita do usuário. Recuse operações expressamente proibidas. Para investigar uma aplicação use qa-investigar.
 ---
 
-# Desenvolver o QA Intelligence
+# Desenvolver a AXIOM
 
 1. Confirme o pedido e o repositório. Uma solicitação de análise ou planejamento termina na recomendação. Para implementação, confirme com o usuário o repositório, a branch e as regras de versionamento do destino. Confira o remoto de envio e localize branches e alterações anteriores. Use um checkout isolado quando houver trabalho em andamento.
 2. Consulte os [ADRs](../../docs/arquitetura/decisoes/README.md) pertinentes. Registre escolhas duradouras no mesmo PR, em `AAAA-MM-DD-assunto.md`, e indique o impacto na versão. Uma mudança rotineira usa o padrão vigente. Defina o efeito observável e o risco da mudança. Escolha as [validações](../../docs/governanca/qualidade.md) antes de editar. Quando a entrega só vale se um resultado melhorar, ou quando o comportamento de descoberta mudar (mesmo em correção), [meça antes de consolidar](../../docs/governanca/experimentos.md): meta e regra de parada antes, protótipo com poucos testes e as travas de segurança passando, e testes completos só se passar. Crie uma skill de uso em `skills/` e uma interna em `engineering-skills/`. O gerador cria na pasta de uso. Para uma interna, mova o original antes da validação e confirme o grupo nos [perfis](../../docs/perfis.md). Use o nome do campo `name`, descrição de uso e instruções de escopo. Teste um pedido que deve ativá-la e outro que pertence a uma skill existente.

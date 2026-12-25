@@ -1,4 +1,4 @@
-# Metas de excelência · Automação e ferramentas do QA Intelligence
+# Metas de excelência · Automação e ferramentas da AXIOM
 
 **Protocolo v1 · metas internas para a avaliação final.** Os números são critérios internos de decisão. As metas não foram calibradas em produtos reais. A nota de código não representa probabilidade de ausência de erros.
 

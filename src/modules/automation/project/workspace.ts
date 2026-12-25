@@ -31,10 +31,7 @@ function absoluteWorkspace(root: string, input: string) {
   const drivePath = process.platform !== 'win32' || /^[A-Za-z]:[\\/]/.test(input)
   check(isAbsolute(input) && drivePath, 'Use an absolute local automation workspace path')
   const path = resolve(input)
-  check(
-    !within(resolve(root), path),
-    'Use an automation workspace outside the QA Intelligence root',
-  )
+  check(!within(resolve(root), path), 'Use an automation workspace outside the AXIOM root')
   outsideRepositories(path)
   return path
 }

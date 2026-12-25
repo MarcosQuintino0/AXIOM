@@ -18,7 +18,7 @@ export function startDashboard(root: string) {
   mkdirSync(join(root, 'artifacts', 'dashboard'), { recursive: true })
   writeFileSync(
     reportFile(root),
-    '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>QA Intelligence</title><h1>Validação incompleta</h1><p>Aguarde a conclusão do comando. Se ele terminou com erro, consulte o terminal e execute npm run dashboard novamente.</p></html>',
+    '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>AXIOM</title><h1>Validação incompleta</h1><p>Aguarde a conclusão do comando. Se ele terminou com erro, consulte o terminal e execute npm run dashboard novamente.</p></html>',
   )
   return currentRevision(root)
 }

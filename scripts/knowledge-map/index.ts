@@ -55,7 +55,7 @@ function payload(view: KnowledgeView) {
 
 function header(view: KnowledgeView) {
   const stale = view.items.filter((item) => item.stale).length
-  return `<header><div class="wrap bar"><strong>${icon('skills')} QA Intelligence</strong>
+  return `<header><div class="wrap bar"><strong>${icon('skills')} AXIOM</strong>
     <span>Mapa do produto</span></div></header>
     <main class="wrap"><section class="overview">
       <div><span class="eyebrow">${escapeHtml(view.organization)}</span><h1>${escapeHtml(view.product)}</h1></div>
@@ -85,7 +85,7 @@ export function renderKnowledgeMap(view: KnowledgeView): string {
         <span id="page"></span><button id="next">Próxima</button></div>
     </section>
     <article class="panel" id="detail" aria-label="Detalhes" tabindex="-1"></article></div>
-    <footer>QA Intelligence · Visão autorizada desta versão · Uso local</footer></main>
+    <footer>AXIOM · Visão autorizada desta versão · Uso local</footer></main>
     <script type="application/json" id="payload">${payload(view)}</script>
     <script type="module">const view = JSON.parse(document.getElementById('payload').textContent)
     ${client()}</script></body></html>`

@@ -50,7 +50,7 @@ async function loaded<T>(load: () => Promise<T>) {
       error.message.startsWith("Cannot find package 'typescript'")
     ) {
       throw new Error(
-        'Standards checking requires TypeScript in the QA Intelligence installation. Install its development dependencies with npm ci.',
+        'Standards checking requires TypeScript in the AXIOM installation. Install its development dependencies with npm ci.',
         { cause: error },
       )
     }

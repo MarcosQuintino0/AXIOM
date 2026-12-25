@@ -1,4 +1,4 @@
-# Roadmap do QA Intelligence
+# Roadmap da AXIOM
 
 [Visão](VISION.md) · [Estratégia](STRATEGY.md) · [Backlog](BACKLOG.md)
 

@@ -95,7 +95,7 @@ function desktopBranch(branch: Branch): string {
 // For extended labels, let the browser lay out both words and unbroken identifiers.
 function flowingTree(groups: FeatureGroup[]) {
   return `<div class="desktop-tree flowing-tree">
-    <p class="flow-root">${brandMark()} QA Intelligence</p>
+    <p class="flow-root">${brandMark()} AXIOM</p>
     ${groups
       .map(
         (group) => `<section style="--c:${group.color}">
@@ -120,13 +120,13 @@ function desktopGraph(groups: FeatureGroup[]): string {
     <svg class="tree-lines" aria-hidden="true" viewBox="0 0 1000 ${height}" preserveAspectRatio="none">
       ${branches.map((branch) => paths(branch, height / 2)).join('')}
     </svg>
-    <div class="tree-core">${brandMark()}<b>QA Intelligence</b></div>
+    <div class="tree-core">${brandMark()}<b>AXIOM</b></div>
     ${branches.map(desktopBranch).join('')}</div>`
 }
 
 function compactGraph(groups: FeatureGroup[]): string {
   return `<div class="compact-tree">
-    <p class="compact-root">${brandMark()}<strong>QA Intelligence</strong></p>
+    <p class="compact-root">${brandMark()}<strong>AXIOM</strong></p>
     ${groups
       .map(
         (

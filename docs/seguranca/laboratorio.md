@@ -1,6 +1,6 @@
 # Laboratório Aurora
 
-O Aurora é uma loja virtual com várias empresas clientes, construída com falhas de segurança de propósito. Ele serve para desenvolver e avaliar o módulo de segurança do QA Intelligence em condições conhecidas. O código do laboratório não faz parte deste repositório. Ele fica na pasta do operador, fora do projeto, junto com o guia para subir, restaurar e usar o sistema (`README.md`) e o teste que confere o isolamento de rede (`tests/isolamento.test.ts`, rodado com `node --test`). O módulo de segurança só o conhece pelo endereço escrito na missão.
+O Aurora é uma loja virtual com várias empresas clientes, construída com falhas de segurança de propósito. Ele serve para desenvolver e avaliar o módulo de segurança da AXIOM em condições conhecidas. O código do laboratório não faz parte deste repositório. Ele fica na pasta do operador, fora do projeto, junto com o guia para subir, restaurar e usar o sistema (`README.md`) e o teste que confere o isolamento de rede (`tests/isolamento.test.ts`, rodado com `node --test`). O módulo de segurança só o conhece pelo endereço escrito na missão.
 
 > O código do Aurora é inseguro de propósito. Nunca o exponha fora da máquina local nem reaproveite seus trechos em outro projeto.
 

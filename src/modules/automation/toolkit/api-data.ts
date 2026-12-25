@@ -14,7 +14,7 @@ function legacyJournal(text: string) {
 
 export const DATA_INDEX = dataPath('index.ts')
 
-/** Keep the distributed suite independent from the CLI and the QA Intelligence source tree. */
+/** Keep the distributed suite independent from the CLI and the AXIOM source tree. */
 export function dataSources(legacy = false) {
   const source = new URL('../api/data/', import.meta.url)
   const names = [
