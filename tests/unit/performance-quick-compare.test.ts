@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire, syncBuiltinESMExports } from 'node:module'
+import { type AddressInfo, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
@@ -62,10 +63,19 @@ interface Lab {
   comparison: (id: string) => Comparacao
 }
 
-function lab(t: TestContext): Lab {
+/** A port the system says is free now. */
+async function freePort(): Promise<number> {
+  const server = createServer()
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  const { port } = server.address() as AddressInfo
+  await new Promise((done) => server.close(done))
+  return port
+}
+
+async function lab(t: TestContext): Promise<Lab> {
   const root = mkdtempSync(join(tmpdir(), 'qa-perf-quick-e2e-'))
   t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }))
-  const port = 20000 + Math.floor(Math.random() * 20000)
+  const port = await freePort()
   const transactions = join(root, 'transacoes')
   const version = (name: string, delay: number, extra: Record<string, string> = {}) => {
     mkdirSync(join(root, name))
@@ -91,17 +101,22 @@ function lab(t: TestContext): Lab {
     fontes: ['original'],
     api: { endereco: `http://127.0.0.1:${port}`, saude: '/health' },
     banco: { tipo: 'postgresql', conteiner: 'loja-db', base: 'loja', usuario: 'qa' },
+    restaurar: [process.execPath, 'restaurar.cjs'],
     versoes: {
-      original: version('original', 60),
-      rapida: version('rapida', 15),
-      lenta: version('lenta', 90),
-      grava: version('grava', 15, { WRITES: '1' }),
+      original: version('original', 200),
+      rapida: version('rapida', 40),
+      lenta: version('lenta', 320),
+      grava: version('grava', 40, { WRITES: '1' }),
     },
     limites: { requisicoes_por_segundo: 100, minutos: 5, erro_maximo_percentual: 1 },
   }
   writeFileSync(join(root, 'missao.json'), JSON.stringify(mission))
   const report = { metodo: 'POST', caminho: '/reports', corpo: { mes: 1 }, leitura: true }
   writeFileSync(join(root, 'requisicoes.json'), JSON.stringify({ requisicoes: [report] }))
+  writeFileSync(
+    join(root, 'restaurar.cjs'),
+    `require('node:fs').appendFileSync(require('node:path').join(__dirname, 'restauradas'), 'x')`,
+  )
   fakeWorld(t, root, transactions)
   const run = (id: string, changed: string, ...extra: string[]) =>
     performanceCommand(
@@ -115,6 +130,9 @@ function lab(t: TestContext): Lab {
     JSON.parse(readFileSync(join(dir(), `comparacoes/${id}.json`), 'utf8')) as Comparacao
   return { root, run, comparison }
 }
+
+/** How many times the restore command of the mission ran. */
+const restored = (root: string): number => readFileSync(join(root, 'restauradas')).length
 
 /** Docker answered here, a clock twenty times faster and a knowledge folder of the test. */
 function fakeWorld(t: TestContext, root: string, transactions: string): void {
@@ -144,8 +162,9 @@ function fakeWorld(t: TestContext, root: string, transactions: string): void {
 }
 
 test('a report sent by POST is proven, and the report accepts its files', async (t) => {
-  const { root, run, comparison } = lab(t)
+  const { root, run, comparison } = await lab(t)
   const text = await run('c1', 'rapida', '--restaurar-uma-vez')
+  assert.equal(restored(root), 1)
   assert.match(text, /Comparação c1: COMPROVADO\ntempo típico: /)
   const saved = comparison('c1')
   assert.equal(saved.medida_principal, 'mediana')
@@ -163,20 +182,24 @@ test('a report sent by POST is proven, and the report accepts its files', async 
 })
 
 test('a change that made it slower is refused and kept in the knowledge base', async (t) => {
-  const { root, run } = lab(t)
+  const { root, run } = await lab(t)
   assert.match(await run('c2', 'lenta'), /DESCARTADO[\s\S]*Hipótese registrada/)
+  // Twice in the check of the answers and once for each of the ten rounds.
+  assert.equal(restored(root), 12)
   const list = await performanceCommand(['hipoteses', '--missao', 'missao.json'], root)
   assert.match(list, /POST \/reports · Hipótese lenta/)
   assert.match(list, /Arquivos: server\.cjs/)
 })
 
 test('a declared read that writes stops the proof before any pair', async (t) => {
-  const { run } = lab(t)
+  const { root, run } = await lab(t)
   await assert.rejects(run('c3', 'grava'), /marcada como "leitura", mas o banco gravou/)
+  const { dir } = loadPerformanceMission('missao.json', root)
+  assert.equal(existsSync(join(dir, 'rodadas/c3-p1-original')), false)
 })
 
 test('the check of a quick proof does not ask for k6', async (t) => {
-  const { root } = lab(t)
+  const { root } = await lab(t)
   const text = await performanceCommand(['conferir', '--rapido', '--missao', 'missao.json'], root)
   assert.match(text, /Prova rápida liberada em http:\/\/127\.0\.0\.1/)
 })
