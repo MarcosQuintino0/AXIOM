@@ -1,0 +1,23 @@
+[
+  {
+    "id": "7e1a714cb6e3e60602e25febdbb186b761805c3be0aa5ee1d40aa047551c34e4",
+    "reason": "O mesmo teste tem outro nome e a medida de trabalho por máquina mudou para quatro processos. Um teste novo confere o crescimento e o teto das partes.",
+    "reference": "#144",
+    "replacement": "tests/contracts/ci-plan.test.ts",
+    "replacementHash": "1e9618d1736a7baa0ff9c5703aaa55324e83ad05b281c6d3b9ae6108fefb0f57"
+  },
+  {
+    "id": "14b51facf5db4c4ce396f3b0809268960b38eb4e93643a259f2a84c69d92bf50",
+    "reason": "Os pesos agora dividem por quatro nos dois sistemas. O teste confere arquivo sozinho, arquivo simultâneo e sistema sem medição.",
+    "reference": "#144",
+    "replacement": "tests/contracts/ci-shard.test.ts",
+    "replacementHash": "36765f8720a3ce66fef1944a7282df214cc3f218a0d73f36dc737ee6de0befea"
+  },
+  {
+    "id": "a50273dca246697313e0245632e723a953c8fe0c0337e0bf48ef46f8402256a9",
+    "reason": "A regra foi invertida por decisão registrada: arquivo desconhecido divide a máquina e só a lista de exceções roda sozinha. O teste confere as duas partes e a validação da lista.",
+    "reference": "#144",
+    "replacement": "tests/unit/engineering-feedback.test.ts",
+    "replacementHash": "847d196a73cdde30c4ce6044f22408db14cd21022d524633af30d2f3a5285ce5"
+  }
+]
