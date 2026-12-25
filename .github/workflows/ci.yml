@@ -1,7 +1,7 @@
 name: Qualidade
 on:
   pull_request:
-    branches: [develop, main]
+    branches: [develop, main, codex/experiment/ci-prova-base]
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [develop]
@@ -39,7 +39,7 @@ jobs:
         shell: bash
         env:
           QA_EVENT: ${{ github.event_name }}
-          QA_TARGET: ${{ github.base_ref }}
+          QA_TARGET: ${{ github.base_ref == 'codex/experiment/ci-prova-base' && 'develop' || github.base_ref }}
           QA_DRAFT: ${{ github.event.pull_request.draft }}
           QA_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
