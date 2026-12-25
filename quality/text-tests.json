@@ -19,6 +19,7 @@
   "tests/contracts/orbit-research.test.ts",
   "tests/contracts/orbit-usage-study.test.ts",
   "tests/contracts/product-map-effects.test.ts",
+  "tests/contracts/records.test.ts",
   "tests/contracts/skill-artifacts.test.ts",
   "tests/contracts/skill-exercise.test.ts",
   "tests/contracts/skill-product-map.test.ts",

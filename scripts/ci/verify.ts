@@ -68,7 +68,7 @@ function documents({ plan, platform, manifests, textTests }: Evidence) {
   return manifests
     .flatMap((part) => part.files)
     .filter((row) => row.text && !listed.has(row.file))
-    .map((row) => 'Lê documentos e falta em quality/text-tests.json: ' + row.file)
+    .map((row) => 'Lê documentos. Adicione a quality/text-tests.json: ' + row.file)
 }
 
 /** Problems that block the approval. An empty list approves. */
