@@ -1,0 +1,36 @@
+name: Termômetro
+# Warns, never blocks: it measures each delivery already merged into develop.
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  thermometer:
+    name: Termômetro
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Check out the previous delivery
+        continue-on-error: true
+        run: |
+          previous="$BEFORE"
+          git cat-file -e "$previous^{commit}" 2>/dev/null || previous=HEAD^1
+          git worktree add --detach artifacts/previous "$previous"
+        env:
+          BEFORE: ${{ github.event.before }}
+      - name: Measure and compare
+        run: |
+          base=()
+          [ -d artifacts/previous ] && base=(--base artifacts/previous)
+          npm run --silent termometro -- "${base[@]}"

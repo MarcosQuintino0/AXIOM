@@ -1,0 +1,1 @@
+Entregas guiadas por resultado passam a ser medidas antes de receber acabamento, e o `npm run termometro` avisa, depois de cada merge na develop, quais casos sintéticos melhoraram ou pioraram, como explica [experimentos](docs/governanca/experimentos.md). Impacto MINOR.
