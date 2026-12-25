@@ -91,6 +91,12 @@ async function checkSummary(
   }
   const found = Object.fromEntries(metrics.map((name) => [name, round[name]]))
   sameFields(context, where, { found, original: measured, source: file })
+  if (round.primeira_ms !== undefined)
+    sameFields(context, where, {
+      found: { primeira_ms: round.primeira_ms },
+      original: value ?? {},
+      source: file,
+    })
 }
 
 /** A round of a comparison must be the one recorded on disk, with the numbers k6 wrote. */

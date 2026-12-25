@@ -117,7 +117,7 @@ Os dados são restaurados a cada rodada. Se isso demora e o sistema só lê, sem
 
 O painel e o chamado dizem que o tempo com muitas pessoas ao mesmo tempo não foi medido. Para isso existe o teste de carga.
 
-Um `POST` que só consulta pode ser comprovado nas duas formas, com `"leitura": true` no [arquivo de requisições](../../skills/qa-performance-api/references/requisicoes.md). A CLI recusa a chamada que gravou ou travou registros no banco.
+Um `POST` que só consulta pode ser comprovado nas duas formas, com `"leitura": true` no [arquivo de requisições](../../skills/qa-performance-api/references/requisicoes.md). A CLI recusa a chamada que gravou ou travou registros no banco. Ela não vê gravação fora dele nem a que acontece depois da resposta.
 
 ## Hipóteses que o teste não comprovou
 

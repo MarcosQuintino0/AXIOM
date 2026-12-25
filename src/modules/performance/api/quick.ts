@@ -76,7 +76,9 @@ export async function runQuick(input: QuickInput): Promise<K6Run> {
   const { calls, base, env, dir, rps, timeoutMs } = input
   const tokens = await loginUsers(calls.file, base, env)
   const start = performance.now()
-  await send(calls.request, base, tokens)
+  const opening = await send(calls.request, base, tokens)
+  if (!succeeded(opening))
+    throw new Error(`A primeira chamada da rodada respondeu ${opening.status}`)
   const first = round2(performance.now() - start)
   const times: number[] = []
   const lines = [`primeira chamada: ${first} ms`]

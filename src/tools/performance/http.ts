@@ -16,7 +16,13 @@ export interface HttpRequest {
 
 /** One request with a hard timeout. Network failures throw with the URL path only. */
 export async function request(input: HttpRequest): Promise<HttpResult> {
-  const headers: Record<string, string> = { accept: 'application/json', ...input.headers }
+  // Reading plans pauses this process for seconds, and the backend closes the idle connection: the
+  // next call would fail on it. A new connection for each call avoids that.
+  const headers: Record<string, string> = {
+    accept: 'application/json',
+    ...input.headers,
+    connection: 'close',
+  }
   if (input.token) headers.authorization = `Bearer ${input.token}`
   if (input.body !== undefined) headers['content-type'] = 'application/json'
   try {

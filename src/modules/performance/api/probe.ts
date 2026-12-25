@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import type { Comparacao, Equivalencia } from '../../../contracts/performance.js'
 import { save } from '../../../core/persistence/json.js'
-import { nextTransaction } from '../../../tools/performance/postgres.js'
+import { nextTransaction, resetStatements } from '../../../tools/performance/postgres.js'
 import { healthUrl, type LoadedPerformanceMission } from '../shared/mission.js'
 import { withServer } from '../shared/versions.js'
 import type { CompareOptions } from './compare.js'
@@ -113,6 +113,8 @@ async function probeOne(
   const log = join(loaded.dir, 'diagnosticos', id + '.servidor.log')
   const base = loaded.mission.api.endereco
   return withServer(loaded, version, log, async (env) => {
+    // Creates the extension after a restore, which would look like a write of the version.
+    resetStatements(loaded.mission.banco!)
     const transaction = nextTransaction(loaded.mission.banco!)
     const first = await firstCalls(loaded, file, options.api, env)
     const responses = await collectResponses(file, base, env)

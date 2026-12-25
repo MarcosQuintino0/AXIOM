@@ -7,13 +7,13 @@ import test from 'node:test'
 
 import type { Par, Rodada } from '../../src/contracts/performance.js'
 import { refusingWrites } from '../../src/modules/performance/api/diagnose.js'
+import { declaredRead } from '../../src/modules/performance/api/probe.js'
 import {
   enoughCalls,
   metricsOf,
   runQuick,
   timedRequest,
 } from '../../src/modules/performance/api/quick.js'
-import { declaredRead } from '../../src/modules/performance/api/probe.js'
 import { parseProbeFile } from '../../src/modules/performance/api/requests.js'
 import {
   chooseMeasure,
@@ -22,6 +22,7 @@ import {
   summarizePairs,
 } from '../../src/modules/performance/api/statistics.js'
 import { verdictOf } from '../../src/modules/performance/api/verdict.js'
+import { request } from '../../src/tools/performance/http.js'
 import { parseSummary } from '../../src/tools/performance/k6.js'
 
 const round = (typical: number): Rodada => ({
@@ -61,7 +62,7 @@ const steady: [number, number][] = [
 const judged = (values: readonly [number, number][], api: string, read?: boolean) =>
   judgedPairs(pairs(values), api, read)
 
-function judgedPairs(pares: Par[], api: string, read?: boolean) {
+function judgedPairs(pares: Par[], api: string, read?: boolean, counts: object = {}) {
   return verdictOf(
     {
       api,
@@ -70,6 +71,7 @@ function judgedPairs(pares: Par[], api: string, read?: boolean) {
       estabilidade: pairStability(pares),
       equivalencia: { comparadas: 10, iguais: 10, diferencas: [], da_api: 10 },
       consultas: null,
+      ...counts,
       ...(read === undefined ? {} : { leitura_conferida: read }),
     } as unknown as Parameters<typeof verdictOf>[0],
     { erroMaximoPercentual: 1 },
@@ -120,6 +122,19 @@ test('a gain that only the repeated call shows is not proven', () => {
   assert.ok(first)
   const missing = pairs(steady).map((pair) => ({ ...pair, alterada: unknown }))
   assert.match(judgedPairs(missing, 'GET /x').motivos[0]!, /não foi gravado/)
+})
+
+test('a cache is found by the queries even when the first call was faster by luck', () => {
+  const pares = pairs(steady)
+  const counts = {
+    consultas_totais: { original: [1], alterada: [0] },
+    consultas_na_primeira_chamada: { original: 1, alterada: 1 },
+  }
+  const verdict = judgedPairs(pares, 'GET /x', undefined, counts)
+  assert.equal(verdict.situacao, 'inconclusivo')
+  assert.match(verdict.motivos[0]!, /só a repetição faz menos/)
+  const real = { ...counts, consultas_na_primeira_chamada: { original: 1, alterada: 0 } }
+  assert.equal(judgedPairs(pares, 'GET /x', undefined, real).situacao, 'comprovado')
 })
 
 test('a declared read that writes is refused, and only it is watched', async () => {
@@ -209,4 +224,21 @@ test('a round leaves out the first call and writes the summary the report reads'
     metrics.mediana_ms,
   )
   await assert.rejects(runQuick({ ...input, timeoutMs: -1 }), /limite de minutos/)
+})
+
+test('a call works after a pause longer than the backend keeps a connection', async (t) => {
+  const server = createServer((_, reply) => reply.end('{}'))
+  server.keepAliveTimeout = 50
+  let connections = 0
+  server.on('connection', () => connections++)
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  t.after(() => server.close())
+  const address = server.address()
+  assert.ok(address && typeof address === 'object')
+  const url = `http://127.0.0.1:${address.port}/x`
+  assert.equal((await request({ url })).status, 200)
+  // Blocks the event loop, as reading a plan does, so the closed connection is not noticed.
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500)
+  assert.equal((await request({ url })).status, 200)
+  assert.equal(connections, 2)
 })
