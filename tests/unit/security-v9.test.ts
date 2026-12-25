@@ -116,16 +116,19 @@ test('differential: every program bash runs is a program the checker approved', 
     script.push(`builtin printf '%s\\n' '#${runs.length - 1}' >> "$QA_LOG"`, parsed.text)
   }
   assert.ok(runs.length > 20, `only ${runs.length} commands were accepted`)
-  spawnSync('bash', ['-c', script.join('\n')], {
+  // Through the standard input: bash on Windows silently cuts a long argument.
+  spawnSync('bash', [], {
     cwd: dir,
     encoding: 'utf8',
-    input: '',
+    input: script.join('\n') + '\n',
     timeout: 60_000,
     env: { ...process.env, QA_LOG: log },
   })
   const lines = readFileSync(log, 'utf8').split('\n').filter(Boolean)
-  // Without this, a log that stayed empty would approve anything.
-  assert.ok(lines.filter((line) => !line.startsWith('#')).length >= runs.length, 'bash ran little')
+  // Without this, a log that stayed empty or stopped halfway would approve the rest.
+  const reached = lines.filter((line) => line.startsWith('#')).length
+  assert.equal(reached, runs.length, 'bash did not reach every command')
+  assert.ok(lines.length >= 2 * runs.length, 'bash ran little')
   let current = -1
   for (const line of lines) {
     if (line.startsWith('#')) {

@@ -1,1 +1,1 @@
-Os comandos de conhecimento (`npm run knowledge`) começam cerca de um segundo mais rápido: o compilador usado pelo mapa só é carregado no comando `map`. O teste diferencial das provas de segurança, que não conferia nada, voltou a conferir, e os testes mais lentos ficaram mais curtos. Impacto PATCH.
+Os comandos de conhecimento (`npm run knowledge`) começam mais rápido: o compilador usado pelo mapa só é carregado no comando `map`. O teste diferencial das provas de segurança, que não conferia nada, voltou a conferir, e os testes mais lentos ficaram mais curtos. Impacto PATCH.
