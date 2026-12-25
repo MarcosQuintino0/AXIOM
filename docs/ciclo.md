@@ -78,6 +78,12 @@ $env:QA_BASE_URL = 'http://127.0.0.1:3002/'
 node --test qa-regressions/f1.test.mjs
 ```
 
+Testes gerados antes da mudança de nome importam `qa-intelligence/regression` e continuam válidos. Um projeto que já tem esse pacote não precisa mudar nada. Em uma instalação nova que também roda testes antigos, instale o mesmo pacote com os dois nomes:
+
+```powershell
+npm install --save-dev qa-intelligence@file:C:\QA-inteligence
+```
+
 Use massa sintética também no ambiente. O pacote rejeita padrões reconhecíveis de dados pessoais e segredos nos passos e no texto da regressão. Capturas, traces e resultados gravados em `.qa/` podem conter o estado completo da aplicação e ficam na pasta local de evidências.
 
 ## Integridade e seleção
