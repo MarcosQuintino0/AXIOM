@@ -8,6 +8,7 @@
     "GitLab projects",
     "GitHub Actions runs",
     "product registry",
+    "operator-linked knowledge base",
     "authorized lab checks"
   ],
   "outputs": ["audit trail", "repeated observations", "draft verdict"],

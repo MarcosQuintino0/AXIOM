@@ -135,6 +135,16 @@ test('every component escapes external text', () => {
     ui.choices({ name: hostile, legend: hostile, options: [choice], selected: hostile }),
     ui.textArea({ name: hostile, label: hostile, value: hostile, rows: 2, maxLength: 9 }),
     ui.prose([hostile]),
+    ui.table({ label: '', columns: [{ label: hostile, quiet: true }], rowsHtml: [] }),
+    ui.asset(ui.tile('api', 'run'), '', hostile),
+    ui.tabs(hostile, [{ label: hostile, href: hostile, current: true, count: 1 }]),
+    ui.searchForm({
+      label: hostile,
+      placeholder: hostile,
+      value: hostile,
+      keep: { [hostile]: hostile },
+    }),
+    ui.statement('warn', 'lock', hostile, hostile),
   ]
   for (const html of markup) assert.doesNotMatch(html, /<img/, html)
 })

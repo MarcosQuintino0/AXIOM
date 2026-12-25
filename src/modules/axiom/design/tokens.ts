@@ -84,6 +84,8 @@ export const textPairs: readonly (readonly [ColorToken, ColorToken])[] = [
   ['text', 'raised'],
   ['text', 'fail-surface'],
   ['text', 'warn-surface'],
+  ['text', 'pass-surface'],
+  ['text', 'run-surface'],
   ['text-muted', 'canvas'],
   ['text-muted', 'rail'],
   ['text-muted', 'panel'],
