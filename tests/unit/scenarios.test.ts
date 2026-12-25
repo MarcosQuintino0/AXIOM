@@ -222,3 +222,5 @@ test('a stronger neighbor can replace an earlier choice on a shared axis', () =>
   assert.equal(plan.contrasts[0]?.right.values.x, 'high')
   assert.equal(plan.contrasts.length, 2)
 })
+
+test('proof: this failure must turn the approval red', () => assert.fail('proof'))
