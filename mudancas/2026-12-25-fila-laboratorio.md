@@ -1,0 +1,1 @@
+A [fila do laboratório](docs/engenharia/fila-laboratorio.md) (`npm run lab`) divide um servidor próprio entre várias sessões, usa o computador local quando ele lota e para os contêineres no fim, também quando a sessão trava. Impacto MINOR.

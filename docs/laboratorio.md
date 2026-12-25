@@ -22,6 +22,8 @@ Use uma pasta de missão separada dos fontes. Copie o [modelo de missão](../exa
 
 ## 2. Prepare e restaure os dados
 
+Se uma sessão de IA for subir contêineres ou medir tempo, peça a vaga pela [fila do laboratório](engenharia/fila-laboratorio.md) com `npm run lab`.
+
 1. Crie dados fictícios na área do laboratório por uma rotina de preparo autorizada ou pela interface de teste. Reserve uma massa por sessão quando ações de um investigador puderem alterar o resultado de outro.
 2. Registre uma leitura inicial verificável. Por exemplo, o item de teste possui cinco unidades disponíveis, sem reservas ativas.
 3. Execute o controle e a variação em condições comparáveis. Preserve a sequência quando o histórico de ações for parte da hipótese.

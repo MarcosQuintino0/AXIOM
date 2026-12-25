@@ -50,6 +50,7 @@ Preserve os testes negativos. Registre falhas de infraestrutura separadamente. A
 | `npm run lint:prune` | Registrar reduções após simplificar funções antigas |
 | `npm run format` | Aplicar o Prettier ao código e à configuração |
 | `npm run validar:skills` | Conferir metadados das skills e links locais cobertos pelo validador |
+| `npm run lab` | Dividir o servidor de laboratório entre sessões, pela [fila do laboratório](fila-laboratorio.md) |
 | `npm test` | Recompilar e rodar a suíte completa, incluindo integração com Chromium |
 | `npm run coverage` | Gerar relatório local em `coverage/index.html` |
 | `npm run antes-de-enviar` | Conferir em poucos minutos antes do push, com pouca memória |
