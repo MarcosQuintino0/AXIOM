@@ -107,8 +107,9 @@ function serverErrors(result: Record<string, unknown>) {
 
 function testResult(spec: Record<string, unknown>): TestResult {
   const title = String(spec.title)
-  const results = list(spec.tests).flatMap((item) => list(record(item).results).map(record))
-  const last = results.at(-1) ?? {}
+  // One entry for each configured browser: a failure in any of them is the result of the case.
+  const results = list(spec.tests).map((item) => record(list(record(item).results).at(-1)))
+  const last = results.find(({ status }) => status !== 'passed') ?? results[0] ?? {}
   const errors = list(last.errors).map(message)
   return {
     // The report lists tags without the "@".

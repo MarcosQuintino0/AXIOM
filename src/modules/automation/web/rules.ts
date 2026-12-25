@@ -29,9 +29,14 @@ function ruleSection(
 ) {
   const file = plan.fontes.find((source) => source.id === fonte)?.arquivo ?? fonte
   const skipped = plan.semTeste.filter(({ regra }) => regra === id)
+  const covered = testLines(plan, tests, id)
+  const open = plan.perguntas.filter(({ regra }) => regra === id).map((item) => item.id)
   const lines = [
-    ...testLines(plan, tests, id),
+    ...covered,
     ...skipped.map(({ motivo }) => `- Sem teste: ${motivo}`),
+    ...(covered.length || skipped.length
+      ? []
+      : [`- Sem teste: há pergunta em aberto${open.length ? ` (${open.join(', ')})` : ''}`]),
   ]
   return [`## ${texto}`, `> ${trecho}`, `Regra \`${id}\`, em \`${file}\`.`, lines.join('\n')]
 }

@@ -4,6 +4,7 @@ import { blocker, type Issue } from './model.js'
 
 const STATE = /^(?:count|is(?:Visible|Hidden|Enabled|Disabled|Checked|Editable))$/
 
+/** Every node of a syntax tree, the root included. */
 export function descendants(root: ts.Node): ts.Node[] {
   const found: ts.Node[] = [root]
   ts.forEachChild(root, (child) => {
@@ -16,9 +17,12 @@ function readsState(node: ts.Node): boolean {
   return descendants(node).some(
     (item) =>
       ts.isAwaitExpression(item) &&
-      ts.isCallExpression(item.expression) &&
-      ts.isPropertyAccessExpression(item.expression.expression) &&
-      STATE.test(item.expression.expression.name.text),
+      descendants(item.expression).some(
+        (part) =>
+          ts.isCallExpression(part) &&
+          ts.isPropertyAccessExpression(part.expression) &&
+          STATE.test(part.expression.name.text),
+      ),
   )
 }
 
@@ -49,15 +53,23 @@ function endsLoop(node: ts.Node): boolean {
   return false
 }
 
-function stateNames(nodes: ts.Node[]) {
-  return new Set(
-    nodes
-      .filter(ts.isVariableDeclaration)
-      .filter(
-        ({ name, initializer }) => ts.isIdentifier(name) && initializer && readsState(initializer),
-      )
-      .map(({ name }) => name.getText()),
-  )
+function enclosingFunction(node: ts.Node): ts.Node {
+  let parent = node.parent
+  while (!ts.isFunctionLike(parent) && !ts.isSourceFile(parent)) parent = parent.parent
+  return parent
+}
+
+/** Whether a name holds what the screen showed, in the nearest function that declares it. */
+function holdsState(name: ts.Identifier): boolean {
+  for (let scope = enclosingFunction(name); ; scope = enclosingFunction(scope)) {
+    const declared = descendants(scope)
+      .filter((item) => ts.isVariableDeclaration(item) || ts.isParameter(item))
+      .filter((item) => (ts.isParameter(item) ? item.parent : enclosingFunction(item)) === scope)
+      .filter((item) => ts.isIdentifier(item.name) && item.name.text === name.text)
+    if (declared.length)
+      return declared.some(({ initializer }) => !!initializer && readsState(initializer))
+    if (ts.isSourceFile(scope)) return false
+  }
 }
 
 /** A step that runs only when the screen allows it lets the test pass without exercising the rule. */
@@ -65,13 +77,10 @@ export function checkConditions(file: string, text: string): Issue[] {
   if (!/^(?:tests|telas)\//.test(file)) return []
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
   const nodes = descendants(source)
-  const names = stateNames(nodes)
   return nodes.flatMap((node) => {
     const condition = decision(node)
     if (!condition || endsLoop(node)) return []
-    const named = descendants(condition).some(
-      (item) => ts.isIdentifier(item) && names.has(item.text),
-    )
+    const named = descendants(condition).some((item) => ts.isIdentifier(item) && holdsState(item))
     if (!named && !readsState(condition)) return []
     const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1
     return [

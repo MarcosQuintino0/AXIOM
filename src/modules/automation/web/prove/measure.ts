@@ -44,6 +44,7 @@ export interface Measured {
   reasons: Reason[]
 }
 
+/** A reason about the run as a whole, without a case to blame. */
 export const stopped = (codigo: string, correcao: string, detalhe?: string): Reason => ({
   codigo,
   casos: [],

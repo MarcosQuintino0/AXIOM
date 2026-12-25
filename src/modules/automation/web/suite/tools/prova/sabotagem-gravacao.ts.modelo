@@ -70,7 +70,7 @@ function observarCampos(): void {
     if (!enviar) return
     // Campo com nome de segredo nunca é lido, mesmo sem ser do tipo senha.
     const nome = campo instanceof Element ? `${campo.getAttribute('name') ?? ''} ${campo.id}` : ''
-    if (/senha|password|passwd|secret|token|csrf|api.?key/i.test(nome)) return
+    if (/senha|password|passwd|secret(?!ar)|token|csrf|api.?key/i.test(nome)) return
     if (campo instanceof HTMLSelectElement)
       enviar({ valor: campo.value, opcoes: [...campo.options].map((opcao) => opcao.value) })
     else if (campo instanceof HTMLTextAreaElement) enviar({ valor: campo.value, opcoes: [] })

@@ -87,6 +87,42 @@ describe('web suite proof', { concurrency: 2 }, () => {
     assert.match(readFileSync(join(suite, 'docs/regras.md'), 'utf8'), /`IT-01` deve mostrar/)
   })
 
+  it('a kept proof is judged again when the plan stops accepting its gaps', async (context) => {
+    const cases = [CASE, { ...CASE, id: 'IT-02', risco: 'comum' }]
+    const nothing = testOf(
+      'mostrar o título [IT-02]',
+      `    const titulo = 'Itens'`,
+      opening.split('\n').at(-1) ?? '',
+      `    await expect(page.getByRole('heading', { name: titulo })).toBeVisible()`,
+    ).replace(
+      `const titulo = 'Itens'`,
+      `const titulo = 'Itens'\n${opening.split('\n').slice(0, -1).join('\n')}`,
+    )
+    const names = [
+      'nao-grava',
+      'campo:name',
+      'campo:quantity',
+      'campo:category',
+      'sucesso-vira-erro',
+    ]
+    const accepted = [{ casos: ['IT-02'], sabotagens: names, motivo: 'só o título' }]
+    const first = await prove(context, `${strong}\n${nothing}`, { cases, accepted })
+    assert.equal(first.result.veredito, 'pronto', JSON.stringify(first.result))
+    put(first.suite, 'tools/plano.json', planText({ cases }))
+    const again = await proveSuite(first.suite, FULL)
+    assert.equal(again.provadosAgora, 0)
+    assert.deepEqual(reasons(again), ['teste-nao-acusa'], JSON.stringify(again))
+  })
+
+  it('a suite still being written can prove the case that is ready', async (context) => {
+    const cases = [CASE, { ...CASE, id: 'IT-02' }]
+    const only = { only: ['IT-01'], rounds: 1 }
+    const { result, suite } = await prove(context, strong, { cases }, undefined, only)
+    assert.equal(result.veredito, 'parcial', JSON.stringify(result))
+    const missing = await proveSuite(suite, { ...FULL, only: ['IT-02'] })
+    assert.deepEqual(reasons(missing), ['caso-sem-teste'])
+  })
+
   it('a suite that trusts the success message is rejected', async (context) => {
     const weak = testOf('Salvar avisa que gravou [IT-01]', opening, status)
     const { result } = await prove(context, weak)

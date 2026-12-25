@@ -5,6 +5,8 @@ import type { Call, Field, Recording } from './recording.js'
 // Whole path segments only: a domain list such as /sessions must still be sabotaged.
 const AUTH =
   /(?:^|\/)(?:login|logon|logout|signin|sign-in|authenticate|auth|session|oauth2?|token|entrar|j_security_check)(?:\.\w+)?(?:\/|$)/i
+const PASSWORD = /senha|password|passwd|\bpwd\b/i
+const REMEMBER = /remember|lembrar|manter|keep/i
 const LOCAL = /^(?:localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/
 
 interface Target {
@@ -41,14 +43,22 @@ export interface Sabotage {
 export const sabotageKey = ({ name, endpoint }: Pick<Sabotage, 'name' | 'endpoint'>) =>
   `${name} ${endpoint}`
 
+/**
+ * A login at an unusual address: one password and who is entering. A form token is not a password,
+ * and a sign-up or a change of password sends more than that and is a write to be proved.
+ */
+function looksLikeLogin({ enviado }: Call) {
+  const passwords = enviado.secretos.filter((name) => PASSWORD.test(name))
+  const others = Object.keys(enviado.campos).filter((name) => !REMEMBER.test(name))
+  return passwords.length === 1 && others.length <= 1
+}
+
 /** Calls to local addresses and hosts the suite authorizes, without authentication. */
 function ownCalls(recording: Recording) {
   return recording.chamadas.filter((call) => {
     const { hostname } = new URL(call.origem)
     if (!LOCAL.test(hostname) && !recording.autorizados.includes(hostname)) return false
-    const credentials =
-      call.enviado.secretos.length > 0 && Object.keys(call.enviado.campos).length <= 3
-    return !(call.escrita && (AUTH.test(call.caminho) || credentials))
+    return !(call.escrita && (AUTH.test(call.caminho) || looksLikeLogin(call)))
   })
 }
 

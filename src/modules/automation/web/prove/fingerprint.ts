@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { parseEnv } from 'node:util'
 
 import ts from 'typescript'
 
@@ -10,6 +11,9 @@ import { MECHANISM, SELECTION, sharedFiles } from '../files.js'
 
 /** Files whose change can alter every test. */
 const GLOBAL = ['package.json', 'package-lock.json', 'playwright.config.ts', ...MECHANISM]
+
+/** Which system the suite tests. A proof of one environment says nothing about another. */
+const ENVIRONMENT = ['QA_BASE_URL', 'QA_HOSTS_DE_TESTE']
 
 /** A named piece of shared code. `always` marks what runs without being called by name. */
 interface Piece {
@@ -51,11 +55,35 @@ function classPieces(node: ts.ClassDeclaration): Piece[] {
 function fixturePieces(value: ts.Expression | undefined): Piece[] | undefined {
   if (!value || !ts.isCallExpression(value)) return undefined
   const [fixtures] = value.arguments
-  if (!/\.extend$/.test(value.expression.getText())) return undefined
+  const callee = value.expression
+  if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== 'extend') return undefined
   if (!fixtures || !ts.isObjectLiteralExpression(fixtures)) return undefined
-  return fixtures.properties.map((item) => {
+  const own = fixtures.properties.map((item) => {
     const automatic = !item.name || /\bauto:\s*true\b/.test(item.getText())
     return piece(item.name?.getText() ?? '', item, automatic)
+  })
+  // `base.extend({ ... }).extend({ ... })`: what comes before is read too, or kept whole.
+  const before = fixturePieces(callee.expression) ?? [piece('', callee.expression, true)]
+  return [...before, ...own]
+}
+
+const alias = (name: string, original: string): Piece => ({
+  name,
+  text: '',
+  uses: new Set([original]),
+  always: false,
+})
+
+/** `import { criar as criarCliente }`: the new name leads to the piece with the original one. */
+function aliases(source: ts.SourceFile): Piece[] {
+  return descendants(source).flatMap((node) => {
+    if (ts.isImportSpecifier(node) || ts.isExportSpecifier(node))
+      return node.propertyName ? [alias(node.name.text, node.propertyName.text)] : []
+    if (ts.isImportClause(node) && node.name) return [alias(node.name.text, 'default')]
+    const main =
+      (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) &&
+      node.modifiers?.some(({ kind }) => kind === ts.SyntaxKind.DefaultKeyword)
+    return main && node.name ? [alias('default', node.name.text)] : []
   })
 }
 
@@ -97,8 +125,19 @@ function ownText(source: ts.SourceFile, start: number, starts: Set<number>) {
   let text = source.text
   for (const [from, to] of others) text = text.slice(0, from) + 'null' + text.slice(to)
   const own = piece('', parse(source.fileName, text), true)
+  // Importing is not using: each case reaches only the names that its own code mentions.
+  const mentioned = parse(source.fileName, text)
+    .statements.filter((node) => !ts.isImportDeclaration(node))
+    .flatMap((node) => [...piece('', node).uses])
   // The emptied calls leave no trace, so that adding or removing a neighbor changes nothing.
-  return { ...own, text: own.text.replace(/^\s*null;\r?\n?/gm, '') }
+  return { uses: new Set(mentioned), text: own.text.replace(/^\s*null;\r?\n?/gm, '') }
+}
+
+/** The address in use, as the suite reads it: the process first and then the `.env` file. */
+function environment(suite: string) {
+  const file = join(suite, '.env')
+  const written = existsSync(file) ? parseEnv(readFileSync(file, 'utf8')) : {}
+  return ENVIRONMENT.map((name) => process.env[name] ?? written[name] ?? '')
 }
 
 /**
@@ -110,10 +149,17 @@ export function fingerprints(suite: string): Map<string, string> {
   const shared = sharedFiles(suite)
   const code = shared.filter((file) => file.endsWith('.ts') && !MECHANISM.includes(file))
   const whole = [...GLOBAL, ...shared.filter((file) => !file.endsWith('.ts'))]
-  const base = whole.map((file) => (existsSync(join(suite, file)) ? digest(read(file)) : ''))
-  const pieces = code.flatMap((file) => parse(file, read(file)).statements.flatMap(statementPieces))
+  const base = [
+    ...whole.map((file) => (existsSync(join(suite, file)) ? digest(read(file)) : '')),
+    ...environment(suite),
+  ]
+  const parsed = code.map((file) => parse(file, read(file)))
   const { cases } = inventoryCases(suite, SELECTION)
   const sources = new Map(cases.map(({ file }) => [file, parse(file, read(file))]))
+  const pieces = [
+    ...parsed.flatMap(({ statements }) => statements.flatMap(statementPieces)),
+    ...[...parsed, ...sources.values()].flatMap(aliases),
+  ]
   const positions = cases.flatMap(({ id, file, line = 1, column = 1 }) => {
     const source = sources.get(file)
     if (!source) return []

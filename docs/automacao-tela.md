@@ -18,11 +18,12 @@ Um teste verde que congela um defeito é pior do que não ter teste. Por isso, o
 qa automation web create ./suite-loja loja --endereco http://127.0.0.1:3000
 cd suite-loja
 npm install
+npx playwright install chromium
 qa automation web check .
 qa automation web prove .
 ```
 
-`create` recusa pasta ocupada. `--endereco` grava o endereço local padrão, para a suíte rodar sem variáveis. Ambiente de teste em outro host vai no `.env`, em `QA_BASE_URL` e `QA_HOSTS_DE_TESTE`. Com `--com-banco`, inclui o apoio para PostgreSQL. A suíte criada não depende do kit para rodar: o script `testar` dela basta.
+`create` recusa pasta que não esteja vazia. Crie a suíte fora do produto. `--endereco` grava o endereço local padrão, para a suíte rodar sem variáveis. Ambiente de teste em outro host vai no `.env`, em `QA_BASE_URL` e `QA_HOSTS_DE_TESTE`. Com `--com-banco`, inclui o apoio para PostgreSQL. A suíte criada não depende do kit para rodar: o script `testar` dela basta.
 
 ## Como a suíte é organizada
 
@@ -52,7 +53,7 @@ O título de um teste começa com "deve" e o código do caso fica na etiqueta, `
 2. **Três rodadas**, com a ordem embaralhada nas duas últimas. Os resultados precisam ser iguais. Vermelho só é aceito em caso ligado a um defeito declarado.
 3. **Sabotagem.** O comando grava as chamadas de cada teste e repete o teste com um erro simulado: a gravação não acontece, um campo volta trocado, uma falha aparece como sucesso, a lista vem vazia, a falha simulada pelo teste não ocorre. O teste precisa acusar. Depois que um teste acusa um erro, a prova só insiste nos pontos essenciais dos casos críticos que ninguém acusou ainda.
 
-A sabotagem acontece no navegador da suíte e só alcança endereços locais e os hosts de `QA_HOSTS_DE_TESTE`. O código do sistema não muda, mas um campo trocado é gravado de verdade no ambiente de teste, no registro que o teste criou. Por isso a limpeza usa o ID, e não o nome digitado.
+A sabotagem acontece no navegador da suíte e só alcança endereços locais e os hosts de `QA_HOSTS_DE_TESTE`. O código do sistema não muda, mas um campo trocado é gravado de verdade no ambiente de teste, no registro que o teste criou. Por isso a limpeza usa o ID, e não o nome digitado. O login fica de fora: é reconhecido pelo endereço ou por enviar só uma senha e quem entra. Um cadastro que envie apenas esses dois campos também fica de fora.
 
 | Veredito | Significado |
 |---|---|
@@ -63,7 +64,7 @@ A sabotagem acontece no navegador da suíte e só alcança endereços locais e o
 
 A prova repetida mede só os casos novos, os que falharam e aqueles em que mudou o teste ou o código que ele usa. Se todos passam, a suíte inteira roda mais uma vez, para garantir que os testes também passam juntos. Os outros conservam a prova anterior. Comentário, documento e anotação em `sabotagemAceita` não refazem a prova de nenhum teste. Quando muda uma configuração, tudo é medido de novo. `--do-zero` ignora as provas guardadas: use depois de mudar o sistema testado.
 
-O resumo fica em `tools/resultados/prova.json`. `--casos ID,ID` e `--so rodadas` servem para iterar e devolvem `parcial`. O resumo também mostra o erro visto em cada defeito declarado e toda sabotagem que o autor aceitou, com o motivo.
+O resumo fica em `tools/resultados/prova.json`. `--casos ID,ID` e `--so rodadas` servem para iterar e devolvem `parcial`. Com `--casos`, os outros casos do plano ainda podem estar sem teste. O resumo também mostra o erro visto em cada defeito declarado e toda sabotagem que o autor aceitou, com o motivo.
 
 Caso crítico que nenhuma sabotagem alcança reprova a prova, até que o plano explique por quê.
 

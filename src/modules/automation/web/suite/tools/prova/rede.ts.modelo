@@ -10,7 +10,7 @@ export interface Enviado {
   secretos: string[]
 }
 
-const SEGREDO = /senha|password|passwd|\bpwd\b|secret|token|csrf|xsrf|authorization|cookie|api.?key/i
+const SEGREDO = /senha|password|passwd|\bpwd\b|secret(?!ar)|token|csrf|xsrf|authorization|cookie|api.?key/i
 
 export const nomeSecreto = (nome: string): boolean => SEGREDO.test(nome)
 
@@ -21,13 +21,6 @@ export function normalizarCaminho(endereco: string): string {
     .split('/')
     .map((parte) => (/^(\d+|[0-9a-f]{8}-[0-9a-f-]{27,}|[0-9a-f]{16,})$/i.test(parte) ? ':id' : parte))
     .join('/')
-}
-
-export function ehEscrita(pedido: Request): boolean {
-  if (['GET', 'HEAD', 'OPTIONS'].includes(pedido.method())) return false
-  // Consulta GraphQL usa POST, mas não grava.
-  const corpo = pedido.postData() ?? ''
-  return !(corpo.includes('"query"') && !/"query"\s*:\s*"\s*mutation/.test(corpo))
 }
 
 export const ehEscalar = (valor: unknown): valor is Escalar =>
@@ -42,6 +35,20 @@ export function lerJson(texto: string): unknown {
   } catch {
     return undefined
   }
+}
+
+/** O texto de uma operação GraphQL, sem comentários. Um campo comum chamado "query" não é uma. */
+function operacaoGraphql(item: unknown): string | undefined {
+  if (!ehObjeto(item) || typeof item.query !== 'string') return undefined
+  const texto = item.query.replace(/#.*$/gm, '').trim()
+  return /^(?:\{|(?:query|mutation|subscription|fragment)\b[^{]*\{)/.test(texto) ? texto : undefined
+}
+
+export function ehEscrita(pedido: Pick<Request, 'method' | 'postData'>): boolean {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(pedido.method())) return false
+  // Consulta GraphQL usa POST, mas não grava.
+  const operacoes = [lerJson(pedido.postData() ?? '')].flat().map(operacaoGraphql)
+  return operacoes.some((texto) => texto === undefined || /(?:^|\})\s*mutation\b/.test(texto))
 }
 
 function acrescentar(enviado: Enviado, nome: string, valor: Campo): void {

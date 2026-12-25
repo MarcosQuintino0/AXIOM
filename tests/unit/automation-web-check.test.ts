@@ -15,6 +15,7 @@ import { createSuite } from '../../src/modules/automation/web/create.js'
 import { suiteHash } from '../../src/modules/automation/web/files.js'
 import { INVARIANTS } from '../../src/modules/automation/web/invariants.js'
 import { type Plan, readPlan } from '../../src/modules/automation/web/plan.js'
+import { writeRules } from '../../src/modules/automation/web/rules.js'
 import {
   CASE,
   type PlanParts,
@@ -258,7 +259,7 @@ test('a changed mechanism, a stale proof and standards blockers are reported', (
 
 test('create never overwrites and adds the database helper only on request', (context) => {
   const { workspace, suite } = webSuite(context)
-  assert.throws(() => createSuite(suite, 'demo'), /already has suite files/)
+  assert.throws(() => createSuite(suite, 'demo'), /not empty/)
   assert.throws(() => createSuite(join(workspace, 'x'), 'Nome Ruim'), /kebab-case/)
   assert.throws(() => readFileSync(join(suite, 'tools/banco.ts')), /ENOENT/)
   const other = join(workspace, 'com-banco')
@@ -407,6 +408,9 @@ test('a step cannot depend on what the screen happens to show', () => {
   assert.equal(found('if (quantidade) await campo.fill(quantidade)'), 0)
   assert.equal(found('return campo.count()'), 0)
   assert.equal(found('if (await campo.count()) return', 'suporte/acesso.ts'), 0)
+  assert.equal(found('if (await campo.isVisible().catch(() => false)) await campo.click()'), 1)
+  const other = '\n}\nasync function somar(total) {\nif (total) await campo.click()'
+  assert.equal(found('const total = await campo.count()\nreturn total' + other), 0)
 })
 
 test('a locator cannot stop at the label of a value', () => {
@@ -432,6 +436,12 @@ test('a rule that names an action needs a case, a question or a reason', () => {
   }
   assert.deepEqual(codesOf({}, 'Criar mostra o item'), ['IT-R1: editar'])
   assert.deepEqual(codesOf({}, 'Alterar o nome mostra o item'), [])
+  const asks = (trecho: string) =>
+    codesOf({ rules: [{ ...RULE, trecho }] }, 'Criar mostra o item').join()
+  assert.equal(asks('Só o gerente pode excluir ou alterar'), 'IT-R1: editar,IT-R1: excluir')
+  assert.equal(asks('O pedido pago não pode ser cancelado'), 'IT-R1: cancelar')
+  assert.equal(asks('O desconto exclusivo aparece ao alternar entre as abas da editora'), '')
+  assert.equal(asks('Pedidos cancelados não entram no total'), '')
   assert.deepEqual(codesOf({ rules: [RULE] }, 'Criar mostra o item'), [])
   const skipped = [{ regra: 'IT-R1', motivo: 'A edição fica na suíte de API' }]
   assert.deepEqual(codesOf({ skipped }, 'Criar mostra o item'), [])
@@ -496,12 +506,13 @@ test('a note for people does not ask for a new proof', (context) => {
 
 test('a permission is checked on the screen, not only through the API', (context) => {
   const { suite } = valid(context)
-  const found = (needs: string, tipo = 'permissao') => {
+  const found = (needs: string, tipo = 'permissao', action = '') => {
     const second = { ...CASE, id: 'IT-02', tipo }
     put(suite, 'tools/plano.json', planText({ cases: [CASE, second] }))
     const body = `const nome = 'fixo'
     // Preparação
     // Ação
+    ${action}
     // Validação
     expect(nome).toBe('fixo')`
     const other = `  test('não deve deixar a leitura criar', { tag: '@IT-02' }, async (${needs}) => {\n${body}\n  })`
@@ -516,7 +527,9 @@ test('a permission is checked on the screen, not only through the API', (context
     )
   assert.deepEqual(found('{ request, limpeza }'), ['permissao-sem-tela'])
   assert.deepEqual(found('{ request }', 'negativo'), ['teste-sem-tela'])
-  assert.deepEqual(found('{ page }'), [])
+  assert.deepEqual(found('{ page }', 'permissao', "await page.goto('/')"), [])
+  const api = "await page.request.delete('/api/itens/1')"
+  assert.deepEqual(found('{ page }', 'permissao', api), ['permissao-sem-tela'])
   fixtures(`itens: async ({ request }, usar) => usar(request),
   gravados: [async ({ itens }, usar) => usar(itens), { timeout: 1 }],
   lista: ({ page }, usar) => usar(page),
@@ -526,4 +539,40 @@ test('a permission is checked on the screen, not only through the API', (context
   assert.deepEqual(found('{ gravados, cadastro: tela }'), [])
   // What cannot be read here is left to the reviewer.
   assert.deepEqual(found('{ deFora }'), [])
+})
+
+test('what the suite says about itself is not a source, and a rule without a test says so', (context) => {
+  const { suite } = valid(context)
+  const from = (arquivo: string) => {
+    put(suite, arquivo, `Ao salvar, ${RULE.trecho}.\n`)
+    const sources = [{ id: 'F1', tipo: 'documento', arquivo }]
+    put(suite, 'tools/plano.json', planText({ sources }))
+    return codes(suite).includes('fonte-e-codigo')
+  }
+  assert.equal(from('docs/sistema.md'), true)
+  assert.equal(from('docs/regras.md'), true)
+  assert.equal(from('docs/fontes/pedido.md'), false)
+  const open = { id: 'P1', duvida: 'E o limite?', impacto: 'a', casosQueMudam: [], regra: 'IT-R2' }
+  const rules = [RULE, { ...RULE, id: 'IT-R2', texto: 'Outra' }]
+  const plan = JSON.parse(planText({ rules, questions: [open] })) as Plan
+  writeRules(suite, plan, new Map())
+  const text = readFileSync(join(suite, 'docs/regras.md'), 'utf8')
+  assert.match(text, /Regra `IT-R2`[^]*Sem teste: há pergunta em aberto \(P1\)/)
+})
+
+test('an invented message is refused as a pattern or a constant too', (context) => {
+  const { suite } = valid(context)
+  const cases = [{ ...CASE, regra: 'INV-GRAVA' }]
+  put(suite, 'tools/plano.json', planText({ rules: [], cases }))
+  const refused = (setup: string, expected: string) => {
+    const last = `await expect(page.getByRole('status')).toHaveText(${expected})\n  })`
+    const body = passing.replace(/await expect[^]*$/, last)
+    put(suite, 'tests/itens/salvar.spec.ts', specText(body.replace('// Ação', setup + '// Ação')))
+    return codes(suite).includes('invariante-insuficiente')
+  }
+  assert.equal(refused('', '/Gravado com sucesso/'), true)
+  assert.equal(refused("const aviso = 'Gravado com sucesso'\n", 'aviso'), true)
+  assert.equal(refused('', '/\\S/'), false)
+  const typed = "const cor = 'azul'\nawait page.getByLabel('Cor').fill(cor)\n"
+  assert.equal(refused(typed, 'cor'), false)
 })

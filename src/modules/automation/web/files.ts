@@ -60,12 +60,14 @@ export function sameAsTemplate(suite: string, path: string) {
   )
 }
 
+const SHARED = /^(?:telas|dados|suporte|tools)\/|^tests\/(?!.*\.spec\.ts$)/
+
 /** Code and data that tests share, outside the spec files and the kit's own output. */
 export const sharedFiles = (suite: string) =>
   snapshot(suite)
     .filter(({ path, kind }) => kind === 'file' && !GENERATED.test(path))
     .map(({ path }) => path)
-    .filter((path) => /^(?:telas|dados|suporte|tools)\//.test(path) && path !== PLAN_FILE)
+    .filter((path) => SHARED.test(path) && path !== PLAN_FILE)
 
 /** Identity of everything that can change a proof result. Notes for people cannot. */
 export function suiteHash(suite: string) {

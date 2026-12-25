@@ -9,6 +9,8 @@ const MANIFESTS =
   /^(?:package\.json|pom\.xml|build\.gradle(?:\.kts)?|.+\.csproj|.+\.sln|requirements\.txt|pyproject\.toml|composer\.json|Gemfile|go\.mod|Cargo\.toml)$/
 const FROM_SCREEN = 'Isto é o que a tela FAZ hoje'
 const MIN_QUOTE = 12
+/** Written by the kit or from what was observed: they describe the suite, not the product rule. */
+const OWN_NOTES = new Set(['docs/sistema.md', 'docs/regras.md', 'README.md', 'AGENTS.md'])
 
 /** Plain words of a text: markup, list markers and line breaks do not change a quotation. */
 function normalizeQuote(text: string) {
@@ -50,6 +52,8 @@ function refusal(suite: string, file: string, source: PlanSource) {
     return 'A fonte precisa ser um documento de texto (.md ou .txt). Código, HTML, teste, captura e resposta de API nunca são regra.'
   if (!existsSync(file) || !statSync(file).isFile())
     return `O arquivo não existe: ${source.arquivo}. Use um caminho relativo à pasta da suíte.`
+  if (OWN_NOTES.has(relative(suite, file).replaceAll('\\', '/')))
+    return 'Este arquivo descreve a suíte ou o que foi observado. Cite o documento original da regra.'
   if (insideProduct(suite, file))
     return 'A fonte está dentro do produto. Guarde o documento, chamado, pedido ou resposta fora dele.'
   if (looksObserved(readFileSync(file, 'utf8')))

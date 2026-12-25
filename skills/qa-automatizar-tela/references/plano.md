@@ -7,7 +7,7 @@ Tudo de que você precisa para preencher `tools/plano.json` está aqui. Não lei
   "schema": 1,
   "sistema": "pousada",
   "fontes": [{ "id": "F1", "tipo": "documento", "arquivo": "docs/fontes/reservas.md" }],
-  "regras": [{ "id": "RES-R4", "texto": "Cancelar exige motivo com 10 letras ou mais", "fonte": "F1", "trecho": "o motivo do cancelamento deve ter no mínimo 10 letras" }],
+  "regras": [{ "id": "RES-R4", "texto": "Cancelar exige motivo com 10 letras ou mais", "fonte": "F1", "trecho": "O motivo do cancelamento deve ter no mínimo 10 letras." }],
   "casos": [{ "id": "RES-07", "regra": "RES-R4", "tipo": "limite", "risco": "critico" }],
   "perguntas": [{ "id": "P1", "duvida": "O hóspede pode cancelar no dia da chegada?", "impacto": "Sem resposta não há teste para o dia da chegada", "casosQueMudam": [], "regra": "RES-R4" }],
   "defeitos": [{ "id": "D1", "casos": ["RES-07"], "esperado": "Motivo com 9 letras é recusado", "observado": "A reserva foi cancelada" }],

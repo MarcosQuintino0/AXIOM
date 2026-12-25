@@ -22,11 +22,22 @@ const FORBIDDEN_HELP =
 const API_HELP =
   'O teste não abre nenhuma tela. Faça pela tela o que a pessoa faria ou leve o caso à suíte de API, com o motivo em "semTeste".'
 
+/** `page.request` is the API again: a test that asks for `page` only for it opens no screen. */
+function onlyCallsApi(callback: ts.SignatureDeclaration, item: ts.BindingElement) {
+  if ((item.propertyName ?? item.name).getText() !== 'page') return false
+  return descendants(callback)
+    .filter((node) => ts.isIdentifier(node) && node.text === item.name.getText())
+    .filter((node) => node.parent !== item)
+    .every(({ parent }) => ts.isPropertyAccessExpression(parent) && parent.name.text === 'request')
+}
+
 /** Names that a test or a fixture asks for in `({ page, limpeza }) =>`. */
 function requested(callback: ts.SignatureDeclaration) {
   const name = callback.parameters[0]?.name
   if (!name || !ts.isObjectBindingPattern(name)) return []
-  return name.elements.map((item) => (item.propertyName ?? item.name).getText())
+  return name.elements
+    .filter((item) => !onlyCallsApi(callback, item))
+    .map((item) => (item.propertyName ?? item.name).getText())
 }
 
 /** The function of `nome: async ({ page }, usar) => …`, alone or in `[função, { auto: true }]`. */

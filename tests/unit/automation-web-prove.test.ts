@@ -94,6 +94,36 @@ test('authentication and third-party calls are never sabotaged', () => {
   assert.deepEqual(names([login, credentials, analytics]), [])
 })
 
+test('a form token or a new password does not hide a write from the proof', () => {
+  const write = (campos: Call['enviado']['campos'], secretos: string[]) =>
+    names([call({ enviado: { formato: 'form', campos, secretos } })])[0]
+  assert.deepEqual(write({ name: 'Ana' }, ['csrfmiddlewaretoken']), ['nao-grava', true])
+  assert.deepEqual(write({ name: 'Ana', email: 'a@b' }, ['senha']), ['nao-grava', true])
+  assert.deepEqual(write({ user: 'a' }, ['senhaAtual', 'novaSenha']), ['nao-grava', true])
+  assert.equal(write({ user: 'a', remember: 'on' }, ['csrf', 'password']), undefined)
+})
+
+test('a GraphQL query reads; a mutation and a field named query write', async (context) => {
+  const file = join(webSuite(context).suite, 'tools/prova/rede.ts')
+  const { ehEscrita, nomeSecreto } = (await import(pathToFileURL(file).href)) as {
+    ehEscrita: (pedido: { method: () => string; postData: () => string | null }) => boolean
+    nomeSecreto: (nome: string) => boolean
+  }
+  const writes = (body: unknown) =>
+    ehEscrita({ method: () => 'POST', postData: () => JSON.stringify(body) })
+  assert.equal(writes({ query: '\n  query Itens { itens { id } }' }), false)
+  assert.equal(writes({ query: '{ itens { id } }' }), false)
+  assert.equal(writes({ query: '\n  mutation Criar { criar { id } }' }), true)
+  assert.equal(
+    writes({ query: '# nota\nfragment F on Item { id }\nmutation { criar { ...F } }' }),
+    true,
+  )
+  assert.equal(writes([{ query: '{ a }' }, { query: 'mutation { b }' }]), true)
+  assert.equal(writes({ query: 'caneca', nome: 'x' }), true)
+  assert.equal(ehEscrita({ method: () => 'POST', postData: () => null }), true)
+  assert.deepEqual(['secretaria', 'client_secret', 'senha'].map(nomeSecreto), [false, true, true])
+})
+
 test('a read-only test is attacked on its lists and on the values shown', () => {
   const read = call({
     metodo: 'GET',

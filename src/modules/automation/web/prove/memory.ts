@@ -13,6 +13,8 @@ const FILE = 'provas-por-caso.json'
 /** What the last proof of one case showed. Without `proof`, no sabotage reached the case. */
 export interface Evidence {
   hash: string
+  /** How many sabotages the run allowed for each case. */
+  limit: number
   proof?: CaseProof
 }
 
@@ -38,6 +40,7 @@ export function caseHashes(suite: string, plan: Plan) {
 const isEvidence = (value: unknown): value is Evidence =>
   isRecord(value) &&
   typeof value.hash === 'string' &&
+  typeof value.limit === 'number' &&
   (value.proof === undefined || (isRecord(value.proof) && Array.isArray(value.proof.attacks)))
 
 function readAll(suite: string) {
@@ -47,16 +50,32 @@ function readAll(suite: string) {
   return new Map(entries.flatMap(([id, item]) => (isEvidence(item) ? [[id, item] as const] : [])))
 }
 
-/** Evidence that still holds: neither the test nor what it uses changed. */
-export function recall(suite: string, hashes: Map<string, string>) {
-  return new Map([...readAll(suite)].filter(([id, { hash }]) => hash === hashes.get(id)))
+function writeAll(suite: string, all: Map<string, Evidence>) {
+  mkdirSync(join(suite, RESULTS), { recursive: true })
+  const text = JSON.stringify(Object.fromEntries(all), null, 1) + '\n'
+  writeFileSync(join(suite, RESULTS, FILE), text)
+}
+
+/** Evidence that still holds: neither the test nor what it uses changed, and no point was left out. */
+export function recall(suite: string, hashes: Map<string, string>, limit: number) {
+  const holds = ([id, kept]: [string, Evidence]) =>
+    kept.hash === hashes.get(id) && !(kept.proof?.omitted.length && limit > kept.limit)
+  return new Map([...readAll(suite)].filter(holds))
+}
+
+/** Drop what was known about some cases, so that the next proof measures them again. */
+export function forget(suite: string, ids: string[]) {
+  if (!ids.length) return
+  const all = readAll(suite)
+  for (const id of ids) all.delete(id)
+  writeAll(suite, all)
 }
 
 /** Keep the evidence of the healthy cases of a run and forget the others. */
 export function remember(
   suite: string,
   hashes: Map<string, string>,
-  run: { ids: string[]; proofs: CaseProof[]; reasons: Reason[] },
+  run: { ids: string[]; proofs: CaseProof[]; reasons: Reason[]; limit: number },
 ) {
   // A run that broke as a whole says nothing about any case.
   if (run.reasons.some(({ casos }) => !casos.length)) return
@@ -67,11 +86,9 @@ export function remember(
     const hash = hashes.get(id)
     const proof = proofs.get(id)
     if (failed.has(id) || !hash) all.delete(id)
-    else all.set(id, { hash, ...(proof && { proof: withoutPayload(proof) }) })
+    else all.set(id, { hash, limit: run.limit, ...(proof && { proof: withoutPayload(proof) }) })
   }
-  mkdirSync(join(suite, RESULTS), { recursive: true })
-  const text = JSON.stringify(Object.fromEntries(all), null, 1) + '\n'
-  writeFileSync(join(suite, RESULTS, FILE), text)
+  writeAll(suite, all)
 }
 
 /** The recorded answers of the server are not needed to judge and could be large. */

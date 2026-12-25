@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 
 import { isRecord, requireThat as check } from '../../../core/shared/assertions.js'
@@ -27,7 +27,7 @@ function named(path: string, text: string, name: string, { database, address }: 
   return JSON.stringify(manifest, null, 2) + '\n'
 }
 
-/** Copy the suite model into a folder. Nothing existing is ever overwritten. */
+/** Copy the suite model into an empty folder: a wrong path must not write inside a product. */
 export function createSuite(directory: string, name: string, options: Options = {}) {
   check(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name), 'Use a kebab-case name for the suite')
   const { address, database } = options
@@ -45,8 +45,8 @@ export function createSuite(directory: string, name: string, options: Options = 
       text: readFileSync(join(templateRoot('modelos'), 'banco-postgres.ts.modelo'), 'utf8'),
     })
   const root = resolve(directory)
-  const occupied = files.filter(({ path }) => existsSync(join(root, path))).map(({ path }) => path)
-  check(!occupied.length, 'The folder already has suite files: ' + occupied.slice(0, 5).join(', '))
+  const occupied = existsSync(root) ? readdirSync(root).filter((name) => name !== '.git') : []
+  check(!occupied.length, 'The folder is not empty: ' + occupied.slice(0, 5).join(', '))
   for (const { path, text } of files) {
     mkdirSync(dirname(join(root, path)), { recursive: true })
     writeFileSync(join(root, path), text, { flag: 'wx' })

@@ -181,9 +181,25 @@ function labelIssues(source: ts.SourceFile) {
   })
 }
 
-function literalText(node: ts.Expression) {
+/** Words of an expected text, also when it is a regular expression or a constant. */
+function literalText(node: ts.Expression): string | undefined {
+  if (ts.isRegularExpressionLiteral(node))
+    return /\p{L}{3,}/u.exec(node.text) ? node.text : undefined
+  if (ts.isIdentifier(node)) return constantText(node)
   if (ts.isStringLiteralLike(node)) return node.text
   return ts.isNumericLiteral(node) && !['0', '1'].includes(node.text) ? node.text : undefined
+}
+
+/** The literal of a constant that only the assertion uses: typed on the screen, it is not invented. */
+function constantText(name: ts.Identifier) {
+  const uses = [...nodes(name.getSourceFile())].filter(
+    (node): node is ts.Identifier => ts.isIdentifier(node) && node.text === name.text,
+  )
+  const [declared] = uses.flatMap(({ parent }) =>
+    ts.isVariableDeclaration(parent) ? [parent] : [],
+  )
+  if (uses.length !== 2 || !declared?.initializer) return undefined
+  return ts.isStringLiteralLike(declared.initializer) ? declared.initializer.text : undefined
 }
 
 function invariantTest(node: ts.Node, invariant: Set<string>) {
