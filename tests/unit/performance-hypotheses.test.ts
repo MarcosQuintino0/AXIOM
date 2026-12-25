@@ -7,13 +7,16 @@ import test, { type TestContext } from 'node:test'
 import { performanceCommand } from '../../src/cli/performance.js'
 import { withRecord } from '../../src/cli/performance-hypotheses.js'
 import type { Comparacao } from '../../src/contracts/performance.js'
-import type { EnsaioDeTela } from '../../src/contracts/screen-compare.js'
+import type { ComparacaoDeTela, EnsaioDeTela } from '../../src/contracts/screen-compare.js'
+import type { ComparacaoConjunta } from '../../src/contracts/screen-joint.js'
 import {
   apiOutcome,
+  jointOutcome,
   listHypotheses,
   type Outcome,
   recordOutcome,
   rehearsalOutcome,
+  screenOutcome,
 } from '../../src/modules/performance/shared/hypotheses.js'
 
 const product = 'Loja Exemplo'
@@ -169,4 +172,47 @@ test('the quick proof refuses the options of the load test, and the load test th
   await assert.rejects(compare('--rapido', '--pares', '3'), /--pares não se usa com --rapido/)
   await assert.rejects(compare('--rapido'), /Informe --equivalencia/)
   await assert.rejects(compare('--restaurar-uma-vez'), /só vale com --rapido/)
+})
+
+test('a screen tells the measure that decided, and an unstable machine is not a failure', () => {
+  const comparison = (change: object) =>
+    ({
+      id: 't1',
+      nome: 'Pedidos',
+      alterada: 'leve',
+      medida_principal: 'dados-prontos',
+      estabilidade: { estavel: true },
+      pares: [{}],
+      resumo: { original: 2000, alterada: 1900, ganho_percentual: 5 },
+      mudanca: { arquivo: 'comparacoes-de-tela/t1.diff' },
+      veredito: { situacao: 'promissor', motivos: ['pouco'] },
+      ...change,
+    }) as unknown as ComparacaoDeTela
+  const versions = { leve: { descricao: 'Carregar o gráfico depois' } }
+  const found = screenOutcome(comparison({}), versions)
+  assert.equal(found.alvo, 'Tela Pedidos')
+  assert.equal(found.medido, 'dados na tela: 2000 ms para 1900 ms (ganho de 5%)')
+  assert.equal(found.situacao, 'promissor')
+  const unstable = { estabilidade: { estavel: false }, pares: [] }
+  assert.equal(screenOutcome(comparison(unstable), versions).situacao, 'nao-medido')
+  const refused = { ...unstable, comportamento: { reprovam: [{}] } }
+  assert.equal(screenOutcome(comparison(refused), versions).situacao, 'promissor')
+})
+
+test('both changes together are told by the original against the two', () => {
+  const comparison = {
+    id: 'j1',
+    nome: 'Pedidos',
+    versoes: { api: { alterada: 'lote' }, tela: { alterada: 'leve' } },
+    medida_principal: 'tela-pulando',
+    blocos: [{}],
+    resumo: { A: 0.3, D: 0.29, juntas: { ganho_percentual: 3 } },
+    mudancas: { api: { arquivo: 'a.diff' }, tela: { arquivo: 't.diff' } },
+    veredito: { situacao: 'inconclusivo', motivos: ['oscilou'] },
+  } as unknown as ComparacaoConjunta
+  const versions = { api: { lote: { descricao: 'Buscar em lote.' } }, tela: {} }
+  const found = jointOutcome(comparison, versions)
+  assert.equal(found.hipotese, 'Buscar em lote. Junto com: leve')
+  assert.equal(found.medido, 'tela pulando: 0.3 para 0.29 (ganho de 3%)')
+  assert.deepEqual(found.diffs, ['a.diff', 't.diff'])
 })
