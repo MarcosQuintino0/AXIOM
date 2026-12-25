@@ -1,97 +1,113 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
-import { localTests, lockMatches } from '../../scripts/ci/local.js'
-import { decide, related } from '../../scripts/ci/plan.js'
+import { imports, localTests, lockMatches } from '../../scripts/ci/local.js'
+import { join, origins } from '../../scripts/ci/mapa.js'
+import { decide, type Delta, pack, type Plan, type TestMap, unpack } from '../../scripts/ci/plan.js'
 import { split } from '../../scripts/ci/split.js'
 import { refresh } from '../../scripts/ci/times.js'
 import { type Evidence, type FileRun, summary, verify } from '../../scripts/ci/verify.js'
-import { plan as gates } from '../../scripts/gates/policy.js'
 
-const tree: Record<string, string> = {
-  'src/modules/price.ts': '',
-  'src/modules/orphan.ts': '',
-  'tests/unit/price.test.ts': "import { price } from '../../src/modules/price.js'",
-  'tests/unit/docs.test.ts': "readFileSync('README.md')",
-  'tests/contracts/cli.test.ts': "run('dist/cli.js')",
+const [price, list, git] = ['price', 'list', 'git'].map((name) => `tests/unit/${name}.test.ts`)
+assert.ok(price && list && git)
+const tests = [price, list, git]
+const repository = { tests, times: {} }
+const map: TestMap = {
+  sha: 'a'.repeat(40),
+  tests: {
+    [price]: { L: [price, 'src/price.ts', 'src/missing.ts', 'docs/rule.md'], D: [], R: [] },
+    [list]: { L: [list], D: ['evals/cases'], R: ['skills'] },
+    [git]: { L: [git], D: [], R: [], X: 'git' },
+  },
 }
-const tests = Object.keys(tree).filter((file) => file.startsWith('tests/'))
-const textTests = ['tests/unit/docs.test.ts']
-const repository = { tests, textTests, times: {}, read: (file: string) => tree[file] }
-const pr = { event: 'pull_request', target: 'develop', draft: false }
-const plan = (files: string[], change: object = {}) =>
-  decide({ ...pr, files, ...change }, repository)
+const pr = { event: 'pull_request', target: 'develop' }
+const delta = (files: string[], entries: string[] = []): Delta => ({ files, entries })
+const chosen = (change: Delta, from = map) => {
+  const plan = decide(pr, repository, [{ map: from, delta: change }])
+  return plan.tests === 'all' ? 'all' : plan.tests
+}
 
-test('a text-only change runs only the tests that read documents', () => {
-  assert.deepEqual(plan(['README.md', 'skills/a/SKILL.md']), {
-    mode: 'texto',
-    windows: false,
-    tests: textTests,
-    shards: [1],
-  })
+test('runs what used a changed file, listed a changed folder or cannot be seen', () => {
+  assert.deepEqual(chosen(delta(['src/price.ts'])), [price, git])
+  assert.deepEqual(chosen(delta(['docs/rule.md'])), [price, git])
+  assert.deepEqual(chosen(delta(['SRC/Price.ts'])), [price, git])
+  // A file that a test looked for and did not find.
+  assert.deepEqual(chosen(delta(['src/missing.ts'], ['src/missing.ts'])), [price, git])
+  // Creating or removing matters to who lists the folder; editing does not.
+  assert.deepEqual(chosen(delta(['evals/cases/a.json'], ['evals/cases/a.json'])), [list, git])
+  assert.deepEqual(chosen(delta(['evals/cases/a.json'])), [git])
+  assert.deepEqual(chosen(delta([], ['evals/cases/old/a.json'])), [git])
+  assert.deepEqual(chosen(delta([], ['skills/a/b/c.md'])), [list, git])
+  // A record only reaches who reads it.
+  assert.deepEqual(chosen(delta(['mudancas/x.md'], ['mudancas/x.md'])), [git])
 })
 
-test('a selection gets more machines only when it has more measured work', () => {
-  const textTests = ['tests/unit/docs.test.ts', 'tests/unit/price.test.ts']
-  const parts = (ms: number) => {
-    const times = { 'tests/unit/docs.test.ts': ms, 'tests/unit/price.test.ts': ms }
-    return decide({ ...pr, files: ['a.md'] }, { ...repository, textTests, times }).shards
-  }
-  assert.deepEqual([parts(1000), parts(150_000)], [[1], [1, 2]])
+test('a test that is new or unknown to any of the maps runs', () => {
+  const partial = { ...map, tests: { ...map.tests } }
+  delete partial.tests[list]
+  assert.deepEqual(chosen(delta(['src/other.ts']), partial), [list, git])
+  const both = decide(pr, repository, [
+    { map, delta: delta(['src/other.ts']) },
+    { map: partial, delta: delta(['src/price.ts']) },
+  ])
+  assert.deepEqual(both.tests, tests)
 })
 
-test('ready code runs every test on Linux, and a text file does not soften it', () => {
-  const ready = plan(['src/modules/price.ts', 'README.md'])
-  assert.deepEqual(
-    [ready.mode, ready.windows, ready.tests, ready.shards.length],
-    ['codigo', false, 'all', 6],
-  )
+test('what installs, builds or runs the tests, the main branch and every doubt run all', () => {
+  for (const file of [
+    'package.json',
+    'package-lock.json',
+    'tsconfig.build.json',
+    '.github/workflows/ci.yml',
+    'scripts/ci/plan.ts',
+    'scripts/engineering/cases.ts',
+    'scripts/copy-assets.ts',
+    'scripts/clean-build.ts',
+    'quality/serial-files.json',
+    '.gitattributes',
+  ])
+    assert.equal(chosen(delta([file, 'src/price.ts'])), 'all', file)
+  assert.notEqual(chosen(delta(['scripts/engineering/map.ts'])), 'all')
+  const change = [{ map, delta: delta(['src/price.ts']) }]
+  for (const other of [{ target: 'main' }, { event: 'push' }])
+    assert.equal(decide({ ...pr, ...other }, repository, change).mode, 'completo')
+  assert.equal(decide(pr, repository, []).mode, 'completo')
+  // A choice that would run nothing is doubt too.
+  const quiet = { ...map, tests: { ...map.tests, [git]: { L: [], D: [], R: [] } } }
+  assert.equal(chosen(delta(['src/other.ts']), quiet), 'all')
 })
 
-test('the suite gets more machines as it grows, up to a limit that spares the queue', () => {
+test('a complete plan gets more machines as the suite grows, up to a limit', () => {
   const parts = (ms: number) => {
     const times = Object.fromEntries(tests.map((file) => [file, ms / tests.length]))
-    const change = { ...pr, files: ['package.json'] }
-    return decide(change, { ...repository, times }).shards.length
+    return decide({ ...pr, event: 'push' }, { tests, times }, []).shards.length
   }
   assert.deepEqual([parts(1000), parts(2_900_000), parts(90_000_000)], [6, 7, 8])
 })
 
-test('shared, unknown, main or unclear changes run complete on both systems', () => {
-  for (const file of [
-    'package.json',
-    'package-lock.json',
-    'tsconfig.json',
-    'eslint.quality.mjs',
-    'quality/minimum.json',
-    '.github/workflows/ci.yml',
-    'scripts/ci/plan.ts',
-    'src/core/policy.ts',
-    'src/contracts/record.ts',
-    'tests/support/fixtures.ts',
-    'something-new.txt',
-  ])
-    assert.equal(plan(['README.md', file], { draft: true }).mode, 'completo', file)
-  for (const change of [{ target: 'main' }, { event: 'push' }])
-    assert.equal(plan(['README.md'], change).mode, 'completo')
-  assert.equal(plan([]).mode, 'completo')
-  assert.equal(
-    decide({ ...pr, files: ['a.md'] }, { ...repository, textTests: [] }).mode,
-    'completo',
-  )
+test('the chosen list survives the trip between jobs', () => {
+  const plan: Plan = { mode: 'mudanca', windows: false, tests, shards: [1] }
+  assert.deepEqual(unpack(pack(plan)), plan)
+  assert.deepEqual(unpack(JSON.stringify(plan)), plan)
+  assert.equal(unpack(pack({ ...plan, tests: 'all' })).tests, 'all')
 })
 
-test('a draft runs the linked tests, or everything when the link is unknown', () => {
-  const draft = plan(['src/modules/price.ts', 'README.md'], { draft: true })
-  assert.equal(draft.mode, 'rascunho')
-  assert.deepEqual(draft.tests, tests.toSorted())
-  assert.deepEqual(related(['src/modules/price.ts'], tests, repository.read), [
-    'tests/contracts/cli.test.ts',
-    'tests/unit/price.test.ts',
-  ])
-  for (const file of ['src/modules/orphan.ts', 'src/modules/gone.ts', 'examples/a.html'])
-    assert.equal(plan([file], { draft: true }).tests, 'all', file)
+test('the map joins the parts and trades built files for their origin', () => {
+  assert.deepEqual(origins('dist/modules/a.js'), ['src/modules/a.js', 'src/modules/a.ts'])
+  assert.deepEqual(origins('dist/modules/guide.css'), ['src/modules/guide.css'])
+  assert.deepEqual(origins('distribution.md'), ['distribution.md'])
+  const joined = join(
+    [`${price}\tM\tdist/a.js\n${price}\tD\tdist\n`, `${price}\tX\tgit\n`],
+    'b'.repeat(40),
+  )
+  assert.deepEqual(joined.tests[price], {
+    L: ['src/a.js', 'src/a.ts'],
+    D: ['src'],
+    R: [],
+    X: 'git',
+  })
+  for (const record of ['', 'broken line', `${price}\tZ\ta`, `${price}\tL\ta\tb`])
+    assert.throws(() => join([record], 'b'.repeat(40)), record)
 })
 
 test('parts are deterministic, balanced by duration and keep every file', () => {
@@ -110,7 +126,6 @@ const row = (file: string, change: Partial<FileRun> = {}): FileRun => ({
   tests: 1,
   failed: 0,
   disabled: 0,
-  text: false,
   ...change,
 })
 const part = (shard: number, ...files: FileRun[]) => ({
@@ -121,32 +136,32 @@ const part = (shard: number, ...files: FileRun[]) => ({
 })
 const success = { result: 'success' }
 const good: Evidence = {
-  plan: { mode: 'codigo', windows: false, tests: 'all', shards: [1, 2] },
+  plan: { mode: 'mudanca', windows: false, tests: ['one', 'two'], shards: [1, 2] },
   platform: 'linux',
   needs: { plan: success, static: success, test: success, coverage: success },
-  manifests: [part(1, row('one')), part(2, row('two', { text: true }))],
-  tests: ['one', 'two'],
-  textTests: ['two'],
+  manifests: [part(1, row('one')), part(2, row('two'))],
+  tests: ['one', 'two', 'left out'],
 }
 
-test('approves only when every required job passed and every test file ran once', () => {
+test('approves only when every required job passed and every planned file ran once', () => {
   assert.deepEqual(verify(good), [])
   const [first, second] = good.manifests
   assert.ok(first && second)
   for (const change of [
     { needs: { ...good.needs, static: { result: 'skipped' } } },
     { needs: { ...good.needs, test: { result: 'failure' } } },
-    { needs: { ...good.needs, coverage: { result: 'cancelled' } } },
+    { needs: { ...good.needs, coverage: { result: 'skipped' } } },
     { needs: {} },
+    { plan: { ...good.plan, shards: [] }, manifests: [] },
+    { plan: { ...good.plan, tests: 'all' as const } },
     { manifests: [first] },
     { manifests: [first, second, second] },
     { manifests: [first, part(2, row('one'))] },
-    { manifests: [first, part(2, row('two'), row('three'))] },
+    { manifests: [first, part(2, row('two'), row('left out'))] },
     { manifests: [first, part(2, row('two', { failed: 1 }))] },
     { manifests: [first, part(2, row('two', { disabled: 1 }))] },
     { manifests: [first, part(2, row('two', { tests: 0 }))] },
     { manifests: [first, { ...second, platform: 'windows' as const }] },
-    { textTests: [] },
   ]) {
     const errors = verify({ ...good, ...change })
     assert.notDeepEqual(errors, [], JSON.stringify(change))
@@ -154,20 +169,10 @@ test('approves only when every required job passed and every test file ran once'
   }
 })
 
-test('a text-only change on Windows is approved without running the suite', () => {
-  const text = { mode: 'texto' as const, windows: false, tests: ['one'], shards: [1] }
-  const evidence = { ...good, plan: text, platform: 'windows' as const, manifests: [] }
-  assert.deepEqual(verify({ ...evidence, needs: { plan: success } }), [])
-})
-
-test('durations and document readers follow the latest manifests', () => {
-  const previous = {
-    times: { linux: { one: 1, gone: 5 } },
-    text: ['one', 'gone'],
-  }
-  const next = refresh(good.manifests, ['one', 'two', 'three'], previous)
-  assert.deepEqual(next, { times: { linux: { one: 10, two: 10 } }, text: ['two'] })
-  assert.throws(() => refresh([], [], previous))
+test('durations follow the latest manifests', () => {
+  const next = refresh(good.manifests, ['one', 'two', 'three'], { linux: { one: 1, gone: 5 } })
+  assert.deepEqual(next, { linux: { one: 10, two: 10 } })
+  assert.throws(() => refresh([], [], {}))
 })
 
 test('the local check compares the lockfile and stays small', () => {
@@ -176,27 +181,20 @@ test('the local check compares the lockfile and stays small', () => {
   assert.equal(lockMatches(pkg, { packages: { '': {} } }), false)
   for (const lock of [null, {}, { packages: [] }]) assert.equal(lockMatches(pkg, lock), false)
   assert.equal(lockMatches(undefined, { packages: { '': pkg } }), false)
-  const files = ['src/modules/price.ts', 'tests/unit/price.test.ts']
-  assert.deepEqual(localTests(files, ['tests/unit/price.test.ts'], []), {
-    files: ['tests/unit/price.test.ts'],
-    partial: false,
-  })
-  assert.deepEqual(localTests(files, 'all', ['x']), {
-    files: ['tests/unit/price.test.ts'],
+  const tree: Record<string, string> = {
+    'tests/a.test.ts': "import '../src/a.js'",
+    'src/a.ts': "import './b.js'",
+    'src/b.ts': "import './a.js'",
+  }
+  const read = (file: string) => tree[file]
+  assert.equal(imports('tests/a.test.ts', new Set(['src/b.ts']), read), true)
+  assert.equal(imports('tests/a.test.ts', new Set(['src/gone.ts']), read), false)
+  const linked = localTests(['src/b.ts'], ['tests/a.test.ts'], read)
+  assert.deepEqual(linked, { files: ['tests/a.test.ts'], partial: false })
+  const many = Array.from({ length: 41 }, (_, index) => `tests/${index}.test.ts`)
+  const all = (file: string) => (file.startsWith('tests/') ? "import '../src/a.js'" : '')
+  assert.deepEqual(localTests(['src/a.ts', 'tests/3.test.ts'], many, all), {
+    files: ['tests/3.test.ts'],
     partial: true,
   })
-})
-
-test('a text-only change keeps every static check that can read a document', () => {
-  // These read only TypeScript and JavaScript; the profiles run as their own step.
-  const skipped = ['typecheck', 'lint', 'lint:unused', 'inspect:maintainability', 'lint:policy']
-  const workflow = readFileSync('.github/workflows/ci.yml', 'utf8')
-  const step = workflow.slice(workflow.indexOf('Document verifiers for a text-only change'))
-  const run = step.slice(0, step.indexOf('npm run skills:dashboard'))
-  const kept = [...run.matchAll(/npm run (\S+)$/gm)].map((match) => match[1])
-  const expected = gates('static').map((rule) => rule.command)
-  assert.deepEqual(
-    expected.filter((command) => !kept.includes(command)).toSorted(),
-    skipped.toSorted(),
-  )
 })

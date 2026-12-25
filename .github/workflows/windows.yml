@@ -1,18 +1,20 @@
 name: Qualidade Windows
-# Runs before integration (label pronto-para-integrar) and on changes that need both systems.
-# There is no run after the merge: scripts/integrar.ts requires the branch to contain develop, so
-# the squashed tree is the one already tested here. The push on develop repeats Linux only.
+# Runs before integration (label pronto-para-integrar), on changes that need both systems and,
+# complete, after every merge into develop, where it records the Windows map of the tests.
 on:
   pull_request:
     branches: [develop, main]
     types: [opened, synchronize, reopened, ready_for_review, labeled]
+  push:
+    branches: [develop]
 permissions:
   contents: read
+# See the Linux workflow: a running complete run of develop is never cancelled.
 concurrency:
-  group: windows-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: windows-${{ github.event.pull_request.number || 'develop' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
-  QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  QA_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
 jobs:
   plan:
     name: Plano Windows
@@ -24,7 +26,7 @@ jobs:
       shards: ${{ steps.plan.outputs.shards }}
       started: ${{ steps.plan.outputs.started }}
       # A draft never runs here for the label: it waits until the PR is ready.
-      required: ${{ steps.plan.outputs.windows == 'true' || steps.plan.outputs.mode == 'texto' || (steps.plan.outputs.mode == 'codigo' && contains(github.event.pull_request.labels.*.name, 'pronto-para-integrar')) }}
+      required: ${{ steps.plan.outputs.windows == 'true' || (!github.event.pull_request.draft && contains(github.event.pull_request.labels.*.name, 'pronto-para-integrar')) }}
     steps:
       - &checkout
         uses: actions/checkout@v4
@@ -36,14 +38,26 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Restore the Linux map saved by develop
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v4
+        with:
+          path: artifacts/mapa/linux.json
+          key: mapa-linux-
+          restore-keys: mapa-linux-
+      - name: Restore the Windows map saved by develop
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v4
+        with:
+          path: artifacts/mapa/windows.json
+          key: mapa-windows-
+          restore-keys: mapa-windows-
       - name: Decide what has to run (script taken from the PR base)
         id: plan
         shell: bash
         env:
           QA_EVENT: ${{ github.event_name }}
           QA_TARGET: ${{ github.base_ref }}
-          QA_DRAFT: ${{ github.event.pull_request.draft }}
-          QA_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ "$QA_EVENT" = pull_request ] && git show "$QA_BASE_SHA:scripts/ci/plan.ts" > "$RUNNER_TEMP/plan.mts" 2>/dev/null; then
             node "$RUNNER_TEMP/plan.mts"
@@ -55,7 +69,7 @@ jobs:
   static:
     name: Estática Windows
     needs: plan
-    if: needs.plan.outputs.required == 'true' && needs.plan.outputs.mode != 'texto'
+    if: needs.plan.outputs.required == 'true'
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
@@ -78,11 +92,13 @@ jobs:
   test:
     name: Testes Windows (${{ matrix.shard }})
     needs: plan
-    if: needs.plan.outputs.required == 'true' && needs.plan.outputs.mode != 'texto' && needs.plan.outputs.shards != '[]'
+    if: needs.plan.outputs.required == 'true'
     runs-on: windows-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
+      # After the merge nobody waits for this run, which leaves machines for the PRs.
+      max-parallel: ${{ github.event_name == 'push' && 4 || 8 }}
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
@@ -144,3 +160,27 @@ jobs:
           if-no-files-found: ignore
           overwrite: true
           retention-days: 30
+
+  map:
+    name: Mapa dos testes Windows
+    needs: approval
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.approval.result == 'success' }}
+    # Saved from Linux: the plan jobs, which restore it, also run there.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: windows-part-*
+          path: artifacts/ci/
+      - run: node scripts/ci/mapa.ts artifacts/ci artifacts/mapa/windows.json
+      - uses: actions/cache/save@v4
+        with:
+          path: artifacts/mapa/windows.json
+          key: mapa-windows-${{ github.sha }}
