@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path'
 import test, { type TestContext } from 'node:test'
 
 import { readReviews } from '../../scripts/gates/integrity-reviews.js'
-import { checkRecords, gatherChanges } from '../../scripts/records.js'
+import { checkRecords, gatherChanges, recordFolders } from '../../scripts/records.js'
 
 const tsx = import.meta.resolve('tsx')
 const integrity = resolve('scripts/check-integrity.ts')
@@ -127,7 +127,7 @@ test('two branches that only add records merge cleanly and pass the verifiers', 
   assert.equal(gatherChanges(root), 2)
   assert.match(
     readFileSync(join(root, 'CHANGELOG.md'), 'utf8'),
-    /## 1\.0\.0 · Em desenvolvimento\n\n- Entrega second\. Impacto PATCH\.\n- Entrega first\. Impacto PATCH\.\n\n- Anterior\./,
+    /## 1\.0\.0 · Em desenvolvimento\n\n- Entrega second\. Impacto PATCH\.\n- Entrega first\. Impacto PATCH\.\n- Anterior\./,
   )
   assert.ok(!existsSync(join(root, 'mudancas/2026-01-02-first.md')))
 })
@@ -168,9 +168,23 @@ test('invalid changes and records are refused', (context) => {
   refused(change, 'Texto.\n\nImpacto PATCH.', /parágrafo/)
   refused(change, 'Texto sem impacto.', /Impacto/)
   refused(change, '[Guia](docs/missing.md). Impacto PATCH.', /link/)
-  refused('docs/arquitetura/decisoes/0073-next.md', '# 0073 · Next\n', /AAAA-MM-DD/)
-  refused('evals/experiments/EXP-0070.md', '# Next\n', /AAAA-MM-DD/)
-  refused('evals/aprendizados/APR-0059.md', '# APR-0059 · Next\n', /AAAA-MM-DD/)
+  refused(change, '[Outra](./mudancas/2026-01-02-other.md). Impacto PATCH.', /outra mudança/)
+  const [decision, experiment, lesson] = recordFolders.map(({ last }) =>
+    String(last + 1).padStart(4, '0'),
+  )
+  refused(`docs/arquitetura/decisoes/${decision}-next.md`, '# Next\n', /AAAA-MM-DD/)
+  refused(`evals/experiments/EXP-${experiment}.md`, '# Next\n', /AAAA-MM-DD/)
+  refused(`evals/aprendizados/APR-${lesson}.md`, '# Next\n', /AAAA-MM-DD/)
   write(root, 'evals/experiments/README.md', '[Listed](2026-01-02-sample.md)\n')
   refused('evals/experiments/2026-01-02-sample.md', '# Listed\n', /índice/)
+})
+
+test('changes are only gathered into the section in development', (context) => {
+  const { root } = sandbox(context)
+  const released = '# Mudanças\n\n## 1.0.0 · 2026-01-01\n\n- Anterior.\n'
+  write(root, 'CHANGELOG.md', released)
+  write(root, 'mudancas/2026-01-02-sample.md', 'Texto. Impacto PATCH.\n')
+  assert.throws(() => gatherChanges(root), /desenvolvimento/)
+  assert.equal(readFileSync(join(root, 'CHANGELOG.md'), 'utf8'), released)
+  assert.ok(existsSync(join(root, 'mudancas/2026-01-02-sample.md')))
 })

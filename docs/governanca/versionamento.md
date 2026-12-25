@@ -26,7 +26,7 @@ Em um checkout limpo, use `npm version 0.1.0-rc.1 --no-git-tag-version --ignore-
 ## Preparar sem publicar
 
 1. Confira a última tag, `origin/main`, `origin/develop` e o [histórico](../../CHANGELOG.md). Compare o intervalo completo e teste o conjunto. Não inclua experimentos ainda inconclusivos.
-2. Prepare os metadados da candidata em branch de release. Reúna as [mudanças pendentes](../../mudancas/README.md) com `npm run registros -- --reunir`. Mantenha package.json e package-lock.json consistentes, sem criar tag. Integre ajustes na develop pelo fluxo normal e congele o SHA final em uma branch de release própria se a develop continuar avançando.
+2. Prepare os metadados da candidata em branch de release. Antes de trocar o título da seção em desenvolvimento, reúna as [mudanças pendentes](../../mudancas/README.md) com `npm run registros -- --reunir`. Mantenha package.json e package-lock.json consistentes, sem criar tag. Integre ajustes na develop pelo fluxo normal e congele o SHA final em uma branch de release própria se a develop continuar avançando.
 3. Gere o [relatório HTML escuro](../releases/modelo.html) com os resultados reais. Inclua PRs, diferenças, testes, perdas, diagramas, limitações e plano de reversão. A recomendação precisa identificar o SHA exato. Candidata com novos commits exige nova avaliação.
 
 ## Publicar com autorização

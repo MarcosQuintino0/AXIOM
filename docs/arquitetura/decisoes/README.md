@@ -6,7 +6,6 @@ A tabela guarda os registros numerados e não recebe linhas novas. Os registros 
 
 | Registro | Pergunta |
 | --- | --- |
-| [0070 · Performance de tela](0070-tela-local.md) | Como medir e provar uma melhoria de tela sem escrever no produto nem sair do ambiente local? |
 | [0001 · Integração pelo agente](0001-integracao.md) | Quem pode integrar e publicar? |
 | [0002 · Entrega verificável](0002-entrega.md) | Como saber se o trabalho saiu do worktree? |
 | [0003 · Identidade de uma entrega](0003-versoes.md) | Como separar código em desenvolvimento e versão publicada? |

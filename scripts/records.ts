@@ -4,18 +4,18 @@
  * the same line or take the same number.
  */
 import { existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, posix } from 'node:path'
 
 import { requireThat as check } from '../src/core/shared/assertions.js'
 import { catalog } from './engineering/lessons.js'
 
 const changes = 'mudancas'
 const dated = /^\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/
-// Numbered names are history. The limits also cover the branches that were open when dates began.
-const folders = [
-  { folder: 'docs/arquitetura/decisoes', numbered: /^(\d{4})-[a-z0-9-]+\.md$/, last: 72 },
-  { folder: 'evals/experiments', numbered: /^EXP-(\d{4})\.md$/, last: 69 },
-  { folder: 'evals/aprendizados', numbered: /^APR-(\d{4})\.md$/, last: 58 },
+/** Numbered names are history. The limits leave room for the branches open when dates began. */
+export const recordFolders = [
+  { folder: 'docs/arquitetura/decisoes', numbered: /^(\d{4})-[a-z0-9-]+\.md$/, last: 80 },
+  { folder: 'evals/experiments', numbered: /^EXP-(\d{4})\.md$/, last: 75 },
+  { folder: 'evals/aprendizados', numbered: /^APR-(\d{4})\.md$/, last: 65 },
 ]
 
 function entries(root: string, folder: string) {
@@ -36,8 +36,12 @@ function read(root: string, file: string) {
 function checkLinks(root: string, file: string, text: string) {
   for (const [, link = ''] of text.matchAll(/\]\(([^)\s]+)\)/g)) {
     if (/^https?:/.test(link)) continue
-    const target = link.split('#')[0] ?? ''
-    check(target && existsSync(join(root, target)), file + ': link não encontrado: ' + link)
+    const target = posix.normalize(link.split('#')[0] ?? '')
+    check(
+      !target.startsWith(changes + '/') || target === changes + '/README.md',
+      file + ': não aponte para outra mudança, ela será apagada: ' + link,
+    )
+    check(target !== '.' && existsSync(join(root, target)), file + ': link não encontrado: ' + link)
   }
 }
 
@@ -62,7 +66,7 @@ function readChanges(root: string) {
   return entries(root, changes).map((name) => change(root, name))
 }
 
-function checkRecord(root: string, rule: (typeof folders)[number], name: string) {
+function checkRecord(root: string, rule: (typeof recordFolders)[number], name: string) {
   const file = rule.folder + '/' + name
   if (dated.test(name)) {
     const index = rule.folder + '/README.md'
@@ -80,7 +84,7 @@ function checkRecord(root: string, rule: (typeof folders)[number], name: string)
 /** Fail on the first invalid record. */
 export function checkRecords(root: string) {
   const pending = readChanges(root)
-  for (const rule of folders)
+  for (const rule of recordFolders)
     for (const name of entries(root, rule.folder)) checkRecord(root, rule, name)
   if (existsSync(join(root, 'evals/aprendizados'))) catalog(root)
   return pending.length
@@ -92,9 +96,16 @@ export function gatherChanges(root: string) {
   if (!pending.length) return 0
   const lines = read(root, 'CHANGELOG.md').split('\n')
   const section = lines.findIndex((line) => line.startsWith('## '))
-  check(section >= 0, 'CHANGELOG.md sem seção de versão')
+  check(
+    /em desenvolvimento/i.test(lines[section] ?? ''),
+    'CHANGELOG.md: a primeira seção precisa ser a que está em desenvolvimento',
+  )
+  let next = section + 1
+  while (lines[next] === '') next++
   const bullets = pending.map(({ text }) => '- ' + text).reverse()
-  lines.splice(section + 1, 0, '', ...bullets)
+  // Keep one list: a blank line only separates the items from something that is not an item.
+  if (!lines[next]?.startsWith('- ')) bullets.push('')
+  lines.splice(section + 1, next - section - 1, '', ...bullets)
   writeFileSync(join(root, 'CHANGELOG.md'), lines.join('\n'))
   for (const { file } of pending) unlinkSync(join(root, file))
   return pending.length
