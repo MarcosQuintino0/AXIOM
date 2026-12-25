@@ -9,7 +9,6 @@ import type { Profile } from '../../src/modules/axiom/config.js'
 import type { Observation } from '../../src/modules/axiom/probes.js'
 import { flow } from '../../src/modules/axiom/views/flow.js'
 import { sentence } from '../../src/modules/axiom/views/flow-record.js'
-import { investigations } from '../../src/modules/axiom/views/investigations.js'
 import { reports } from '../../src/modules/axiom/views/reports.js'
 import { Workspace } from '../../src/modules/axiom/workspace.js'
 
@@ -102,10 +101,11 @@ test('an execution that did not conclude is never shown as a verdict', (context)
     const id = record(space, analysis([observation('140', 'failed')]), state)
     const html = flow(props(space, id))
     assert.match(html, expected)
-    assert.match(html, /Executar novamente/)
+    assert.match(html, /Voltar ao chamado para testar de novo/)
     assert.doesNotMatch(html, /class="banner|class="verdict"|<textarea/)
     assert.match(flow(props(space, id, 'step=7')), /não vale como parecer/)
-    assert.doesNotMatch(reports(props(space)), /class="entry"/)
+    assert.doesNotMatch(reports(props(space, '', 'show=done')), /view=flow/)
+    assert.doesNotMatch(reports(props(space)), />(Aprovado|Reprovado|Inconclusivo)</)
   }
 })
 
@@ -144,7 +144,7 @@ test('recorded text is escaped on every screen and in selected steps', (context)
     flow(props(space, id)),
     flow(props(space, id, 'step=4')),
     flow(props(space, id, 'step=5')),
-    investigations(props(space)),
+    reports(props(space, '', 'show=open')),
     reports(props(space)),
   ]
   for (const html of screens) assert.doesNotMatch(html, /<script>|<img>|<i> once|Total <b>/)
@@ -158,15 +158,14 @@ test('attempts are numbered and counted, with a notice for interrupted ones', (c
   const second = record(space, analysis([]), 'interrupted', 3)
   assert.match(flow(props(space, first)), /1ª tentativa · Verificações locais · versão lab-1/)
   assert.match(flow(props(space, second)), /Ver parecer da 1ª tentativa/)
-  const list = investigations(props(space))
+  const list = reports(props(space))
   assert.match(list, /3 de 8/)
   assert.match(list, /Uma tentativa interrompida não vira parecer/)
 })
 
 test('empty lists offer the next step', (context) => {
   const space = workspace(context)
-  for (const html of [investigations(props(space)), reports(props(space))]) {
-    assert.match(html, /class="empty"/)
-    assert.match(html, /href="\?view=activities"/)
-  }
+  const html = reports(props(space))
+  assert.match(html, /class="empty"/)
+  assert.match(html, /href="\?view=activities"/)
 })

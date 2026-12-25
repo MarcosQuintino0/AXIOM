@@ -3,7 +3,6 @@ import {
   empty,
   entry,
   esc,
-  history,
   href,
   icon,
   linkButton,
@@ -15,26 +14,27 @@ import {
   textLink,
   twoLines,
 } from '../design/components.js'
-import { plural, when } from '../format.js'
+import { plural } from '../format.js'
 import { type Automation, automations, bySeverity } from '../health.js'
 import type { Workspace } from '../workspace.js'
 import type { Props } from './props.js'
 import { syncForm } from './shared.js'
+import { runBars } from './suites.js'
+import { displayName, withKind } from './tests-parts.js'
 import { type Need, needs } from './work-needs.js'
-import { queuePanel, sourcesPanel } from './work-side.js'
-import { overview } from './work-summary.js'
+import { running } from './work-running.js'
+import { sourcesPanel } from './work-side.js'
+import { ticketCounts } from './work-summary.js'
 import { ticketRows } from './work-tickets.js'
 
-function needEntry(need: Need, position: number) {
+function needEntry(need: Need) {
   return entry({
+    href: need.href,
     title: need.title,
     detail: need.detail,
+    className: 'need',
     leadHtml: `<span class="work-lead">${need.badgeHtml}</span>`,
-    asideHtml: linkButton({
-      href: need.href,
-      label: need.action,
-      kind: position ? 'secondary' : 'primary',
-    }),
+    asideHtml: need.markHtml + icon('arrow'),
   })
 }
 
@@ -51,18 +51,18 @@ function calm(space: Workspace, items: Automation[]) {
     title: 'Nada precisa da sua decisão agora.',
     text: limits.length
       ? `Isso vale só para o que foi lido: ${limits.join(' e ')}.`
-      : 'Nenhum chamado reprovado ou inconclusivo e nenhuma automação com falha.',
+      : 'Nenhum chamado esperando você e nenhuma automação com falha.',
     icon: limits.length ? 'warn' : 'check',
   })
 }
 
-function automationRow({ project, kind, runs, latest, status }: Automation) {
-  const link = `<a href="${esc(href('runs', { project }))}">${esc(kind.label)}</a>`
+function automationRow(item: Automation, all: Automation[]) {
+  const address = href('suite', { project: item.project })
+  const link = `<a href="${esc(address)}">${esc(displayName(item, all))}</a>`
   return [
-    `<span class="work-automation">${icon(kind.icon)}${twoLines(link, project)}</span>`,
-    badge('pipeline', status),
-    history(runs.toReversed().map((run) => run.status)),
-    latest ? esc(when(latest.updated)) : 'Nenhuma',
+    withKind(item, twoLines(link, item.project)),
+    badge('pipeline', item.status),
+    runBars(item.runs),
   ]
 }
 
@@ -73,10 +73,9 @@ function healthPanel(items: Automation[]) {
         columns: [
           { label: 'Automação' },
           { label: 'Resultado' },
-          { label: 'Últimas 10 execuções' },
-          { label: 'Última' },
+          { label: 'Últimas 10 execuções', optional: true },
         ],
-        rowsHtml: bySeverity(items).map(automationRow),
+        rowsHtml: bySeverity(items).map((item) => automationRow(item, items)),
       })
     : empty({ title: 'Nenhum registro disponível.' })
   const all = textLink({ href: href('suites'), label: 'Todas', icon: 'arrow' })
@@ -92,7 +91,20 @@ function gapNotice(space: Workspace) {
   return notice('warn', 'Uma ou mais fontes não responderam.', { actionHtml: more })
 }
 
-/** Panorama: what needs a decision, then the health of everything read. */
+/** A product without repositories has nothing to read yet. */
+function firstStep({ product }: Workspace) {
+  if (!product || product.repositories.length) return ''
+  const open = linkButton({ href: href('repos'), label: 'Ligar repositórios', kind: 'primary' })
+  const body = empty({
+    title: 'Ligue os repositórios deste produto.',
+    text: 'Sem eles não há automações para acompanhar nem testes para rodar.',
+    icon: 'branch',
+    actionHtml: open,
+  })
+  return panel('Primeiro passo', body)
+}
+
+/** Panorama: what runs now, what waits for the person, then the health of everything read. */
 export function home(props: Props) {
   const { space } = props
   const items = automations(space)
@@ -101,15 +113,20 @@ export function home(props: Props) {
   const list = pending.length
     ? `<div class="work-needs">${pending.map(needEntry).join('')}</div>`
     : calm(space, items)
+  const count = pending.length
+    ? `<small>${plural(pending.length, 'item', 'itens')}</small>`
+    : undefined
   return (
     pageHeader({
       title: 'Panorama',
       subtitle: `Automações e chamados de ${space.profile.product}`,
       actionsHtml: syncForm(props),
     }) +
+    firstStep(space) +
     gapNotice(space) +
-    overview(space, rows, items) +
-    panel('Precisa de você', list) +
-    split(healthPanel(items), queuePanel(rows) + sourcesPanel(space, items))
+    running(space, items) +
+    panel('Precisa de você', list, count) +
+    healthPanel(items) +
+    split(ticketCounts(space, rows), sourcesPanel(space, items))
   )
 }

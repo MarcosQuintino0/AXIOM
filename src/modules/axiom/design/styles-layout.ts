@@ -5,8 +5,6 @@ export const layout = `
 .skip:focus{top:var(--space-8)}
 .rail{position:fixed;inset:0 auto 0 0;width:240px;overflow:auto;display:flex;flex-direction:column;gap:var(--space-24);padding:var(--space-24) var(--space-12);background:var(--rail);border-right:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:var(--space-12);min-height:44px;padding:0 var(--space-12)}
-.product{display:flex;align-items:center;gap:var(--space-12);padding:var(--space-12);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-panel)}
-.product strong{display:block}
 .avatar{flex:none;width:32px;height:32px;display:grid;place-items:center;background:var(--raised);border-radius:var(--radius-control);font:var(--weight-bold) var(--type-label)}
 .rail nav{display:flex;flex-direction:column;gap:var(--space-20)}
 .group{display:flex;flex-direction:column;gap:var(--space-4)}

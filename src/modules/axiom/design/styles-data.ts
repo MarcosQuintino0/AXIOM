@@ -22,6 +22,7 @@ a.entry:hover b{color:var(--action)}
 .history i{flex:1;border-radius:var(--radius-mark);background:var(--tone-fill)}
 .history .full{height:28px}.history .half{height:14px}.history .absent{height:4px;background:var(--line)}
 .summary{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:var(--space-12)}
+.panel>.summary{flex:none}
 .summary h2{font:var(--weight-medium) var(--type-body);color:var(--text-muted)}
 .summary ul{display:flex;gap:var(--space-8);margin:0;padding:0;list-style:none}
 .summary li{flex:1 1 0;min-width:72px;margin:0;display:flex;flex-direction:column;gap:var(--space-4)}
