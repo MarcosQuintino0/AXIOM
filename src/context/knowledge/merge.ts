@@ -1,5 +1,6 @@
 import { requireThat as check } from '../../core/shared/assertions.js'
 import { digest } from '../../core/shared/hash.js'
+import { judgedParents, overturnedParents, upheldParents } from './review-target.js'
 import type { KnowledgeBatch, KnowledgeItem, KnowledgeScope, Snapshot } from './types.js'
 import { identifiers } from './validation.js'
 
@@ -61,22 +62,24 @@ function byId(items: KnowledgeItem[]): Index {
   return new Map(items.map((item) => [item.id, item]))
 }
 
-/** Collect the parents of an item, continuing only through the records that `follows` accepts. */
-function lineage(index: Index, item: KnowledgeItem, follows: Condition) {
-  const ids = new Set(item.derivedFrom)
+type Parents = (item: KnowledgeItem) => readonly string[]
+const allParents: Parents = ({ derivedFrom = [] }) => derivedFrom
+
+/** Collect the given ancestors, continuing only through the parents that `parentsOf` selects. */
+function lineage(index: Index, start: readonly string[], parentsOf: Parents) {
+  const ids = new Set(start)
   // Iterating the growing set visits each ancestor once.
   for (const id of ids) {
     const parent = index.get(id)
-    if (!parent || !follows(parent)) continue
-    for (const ancestor of parent.derivedFrom ?? []) ids.add(ancestor)
+    for (const ancestor of parent ? parentsOf(parent) : []) ids.add(ancestor)
   }
   return ids
 }
 
-/** Last day on which every dependency of a refutation was still valid. */
+/** Last day on which every dependency of a refutation, target or ground, was still valid. */
 function supportedUntil(prior: Index, refutation: KnowledgeItem) {
   let last = lastDay
-  for (const id of lineage(prior, refutation, () => true)) {
+  for (const id of lineage(prior, allParents(refutation), allParents)) {
     const end = prior.get(id)?.validTo ?? lastDay
     if (end < last) last = end
   }
@@ -85,13 +88,14 @@ function supportedUntil(prior: Index, refutation: KnowledgeItem) {
 
 /**
  * Map each record opposed by a lost refutation to the last day of that opposition. Refuting a
- * confirmation reaches what it confirmed. Documents and other refutations never extend it.
+ * confirmation reaches what it confirmed. Documents and other refutations never extend it, and
+ * the grounds of a targeted refutation were never opposed.
  */
 function opposition(prior: Index, lost: KnowledgeItem[]) {
   const opposed = new Map<string, string>()
   for (const refutation of lost) {
     const end = supportedUntil(prior, refutation)
-    for (const id of lineage(prior, refutation, confirms))
+    for (const id of lineage(prior, judgedParents(refutation), overturnedParents))
       if ((opposed.get(id) ?? '') < end) opposed.set(id, end)
   }
   return opposed
@@ -108,7 +112,7 @@ function withdraw(prior: Index, items: KnowledgeItem[], refutations: KnowledgeIt
     if (!review || !confirms(item) || !known) return true
     // A confirmation reviewed again in this batch is new evidence, not a carried approval.
     if (fingerprint(known) !== fingerprint(item)) return true
-    const parents = lineage(index, item, (parent) => !refutes(parent))
+    const parents = lineage(index, allParents(item), upheldParents)
     return [...parents].every((id) => (opposed.get(id) ?? '') < review.reviewedOn)
   })
 }

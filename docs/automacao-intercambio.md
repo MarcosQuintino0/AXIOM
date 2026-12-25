@@ -145,7 +145,13 @@ o registro da divergência e o registro da regra ligado agora, e
 citada apenas como origem indireta, ou se a relação da regra passou para outro
 registro, o resultado é `repeat-review` e `decisions` traz um novo rascunho.
 
-O ID do rascunho varia com os registros citados. Assim, o parecer novo pode
+O rascunho indica a divergência em `review.target`. Confirmá-la ou
+refutá-la não decide se a regra está correta. Preserve esse alvo na
+revisão. Pareceres sem alvo julgam todas as origens diretas. Se a regra
+for refutada, a automação suspende a sugestão baseada nela e pede nova
+revisão. Uma contestação do parecer também exige reavaliação.
+
+O ID do rascunho varia com o alvo e os registros citados. Assim, o parecer novo pode
 conviver com o antigo na mesma fonte `stored`. Depois que existe um parecer
 válido, o antigo deixa de pedir a repetição. O revisor mantém o `id`,
 `derivedFrom` e `review.references` como vieram no rascunho.

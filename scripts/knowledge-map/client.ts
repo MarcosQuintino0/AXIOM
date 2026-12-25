@@ -119,9 +119,10 @@ function citation(item: KnowledgeRecord) {
     fact('Vigência final', dateLabel(item.validTo)),
   )
   if (item.review) {
-    const { verdict, reviewer, reviewedOn, reason } = item.review
+    const { verdict, reviewer, reviewedOn, reason, target } = item.review
     facts.append(
       fact('Parecer', verdict === 'confirmed' ? 'Confirmado' : 'Refutado'),
+      ...(target === undefined ? [] : [fact('Alvo do parecer', target)]),
       fact('Revisão', reviewer + ' · ' + dateLabel(reviewedOn)),
       fact('Motivo', reason),
     )

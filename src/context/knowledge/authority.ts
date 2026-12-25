@@ -1,3 +1,4 @@
+import { judgedParents, overturnedParents, upheldParents } from './review-target.js'
 import type { KnowledgeRecord, KnowledgeReview, KnowledgeView } from './types.js'
 
 type Index = ReadonlyMap<string, KnowledgeRecord>
@@ -15,14 +16,17 @@ function cites(item: KnowledgeRecord, rule: RuleVersion) {
   )
 }
 
-/** Return the review only when it targets this exact rule and its whole citation graph is current. */
+/**
+ * Return the review only when it judges this exact rule and its whole citation graph is current.
+ * A rule that only grounds the verdict on another record is not reviewed by it.
+ */
 export function supportedReview(
   records: Index,
   item: KnowledgeRecord | undefined,
   rule: RuleVersion,
 ): KnowledgeReview | undefined {
   if (item?.kind !== 'decision' || item.stale) return undefined
-  if (!item.derivedFrom?.includes(rule.id) || !cites(item, rule)) return undefined
+  if (!judgedParents(item).includes(rule.id) || !cites(item, rule)) return undefined
   const supported = item.review?.references.every(({ id, digest }) => {
     const cited = records.get(id)
     return cited?.digest === digest && !cited.stale
@@ -48,32 +52,21 @@ function refutes(view: KnowledgeView, { kind, review }: KnowledgeRecord) {
   )
 }
 
-/** Follow parents from the given IDs through the records that `expands` accepts. */
+/** Follow the parents that `parentsOf` selects, starting from the given IDs. */
 function reach(
   records: Index,
   start: readonly string[],
-  expands: (item: KnowledgeRecord) => boolean,
+  parentsOf: (item: KnowledgeRecord) => readonly string[],
 ) {
   const ids = new Set(start)
   let resolved = true
   // Iterating the growing set visits each record once, even in a damaged view.
   for (const id of ids) {
     const item = records.get(id)
-    if (!item) resolved = false
-    if (!item || !expands(item)) continue
-    for (const parent of item.derivedFrom ?? []) ids.add(parent)
+    if (!item || (item.kind === 'decision' && !judgedParents(item).length)) resolved = false
+    for (const parent of item ? parentsOf(item) : []) ids.add(parent)
   }
   return { ids, resolved }
-}
-
-/** Challenging or relying on a refutation does not extend to the record that it rejected. */
-function upholdsParents({ kind, review }: KnowledgeRecord) {
-  return kind !== 'decision' || review?.verdict !== 'refuted'
-}
-
-/** Refuting a confirmation reaches what it confirmed. Refuting any other record stops there. */
-function transfersRefutation(item: KnowledgeRecord) {
-  return item.kind === 'decision' && upholdsParents(item)
 }
 
 function versionKey({ id, digest }: RuleVersion) {
@@ -81,15 +74,16 @@ function versionKey({ id, digest }: RuleVersion) {
 }
 
 /**
- * Index refutations by each exact version they cite. Targets are explicit in `derivedFrom`, while
- * `references` also lists ancestors. Absent or unresolved targets make every citation direct, so
- * an ambiguous refutation never restores an approval.
+ * Index refutations by each exact version they cite. `review.target` names the judged parent and,
+ * without it, all of `derivedFrom` is judged, while `references` also lists grounds and ancestors.
+ * Absent or unresolved targets make every citation direct, so an ambiguous refutation never
+ * restores an approval.
  */
 function indexRefutations(view: KnowledgeView, records: Index, stale: boolean) {
   const index = new Map<string, Refutations>()
   for (const item of view.items) {
     if (!inForce(view, item, stale) || !refutes(view, item)) continue
-    const { ids, resolved } = reach(records, item.derivedFrom ?? [], transfersRefutation)
+    const { ids, resolved } = reach(records, judgedParents(item), overturnedParents)
     const ambiguous = !resolved || !ids.size
     for (const ref of item.review?.references ?? []) {
       const key = versionKey(ref)
@@ -101,9 +95,9 @@ function indexRefutations(view: KnowledgeView, records: Index, stale: boolean) {
   return index
 }
 
-/** Collect the direct refutations of a rule and of everything that it is derived from. */
+/** Collect the direct refutations of a rule and of everything that it relies on. */
 function challenges(records: Index, index: ReadonlyMap<string, Refutations>, rule: RuleVersion) {
-  const { ids, resolved } = reach(records, [rule.id], upholdsParents)
+  const { ids, resolved } = reach(records, [rule.id], upheldParents)
   const direct = new Set(index.get(versionKey(rule))?.direct)
   ids.delete(rule.id)
   for (const id of ids) {

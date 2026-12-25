@@ -84,6 +84,14 @@ pasta de QA e use `npm run --silent knowledge -- sync ./qa scope.json review.jso
   ou extras. A visão anterior e a nova devem conter esses mesmos registros
   ativos e autorizados. Não se pode importar uma nova evidência e aprovar
   um parecer sobre ela no mesmo lote.
+- Se o parecer julga apenas uma das origens, informe o ID em `review.target`.
+  Por exemplo, para julgar a divergência `check` usando também `rate` como
+  fundamento direto, declare `derivedFrom: ['check', 'rate']` e
+  `target: 'check'` dentro de `review`. Mantenha as duas referências.
+  Sem alvo, o veredito vale para todas as origens diretas, inclusive nos
+  pareceres antigos. Atualize todos os leitores antes de usar o campo.
+  Se um fundamento de uma confirmação for refutado, essa confirmação
+  perde a força. Outra aprovação independente pode continuar válida.
 - A vigência inclui os dois dias indicados e não pode começar antes da revisão.
   As fontes também precisam estar vigentes. Alterar ou remover uma origem
   retira o parecer da revisão atual. Uma indisponibilidade temporária marca

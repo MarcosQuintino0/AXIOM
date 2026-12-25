@@ -44,9 +44,14 @@ function reviewAuthority(
   if (blockedByConflict(view, affected)) return { authority: 'conflict' }
   if (decision?.stale || !decision) return { authority: 'stale' }
   if (!review) return { authority: 'candidate' }
-  if (hiddenBlockOf(view)(rule)) return { authority: 'stale' }
-  if (review.verdict === 'refuted' || refutationsOf(view)(rule).direct.length)
-    return { authority: 'conflict' }
+  const hidden = hiddenBlockOf(view)
+  const refutations = refutationsOf(view)
+  // The rule comes first. A challenge to another ground of the review blocks only this decision.
+  for (const record of [rule, decision]) {
+    if (hidden(record)) return { authority: 'stale' }
+    if (refutations(record).direct.length) return { authority: 'conflict' }
+  }
+  if (review.verdict === 'refuted') return { authority: 'conflict' }
   return { authority: 'approved', reviewer: review.reviewer }
 }
 

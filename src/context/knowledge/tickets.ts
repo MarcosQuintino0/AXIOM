@@ -265,6 +265,7 @@ function stateOf(
 /**
  * Separate confirmed, disputed and unreviewed rules from ticket proposals for one claim key.
  * Stale rules and the key's conflicts are returned explicitly, never folded into the state.
+ * A confirmation whose own grounds are challenged does not count, but the rule is not disputed.
  */
 export function ruleStatus(view: KnowledgeView, key: string): RuleStatus {
   const claims = view.items.filter((item) => item.claim?.key === key)
@@ -272,12 +273,18 @@ export function ruleStatus(view: KnowledgeView, key: string): RuleStatus {
   const rules = fresh.filter((item) => item.kind === 'rule')
   const proposals = fresh.filter((item) => item.kind === 'ticket').map((item) => item.id)
   const refutations = refutationsOf(view)
+  const hidden = hiddenBlockOf(view)
   const refuted = rules.filter((item) => refutations(item).direct.length).map((item) => item.id)
   const records = new Map(view.items.map((item) => [item.id, item]))
   const confirmed = rules.filter((rule) =>
-    view.items.some((item) => supportedReview(records, item, rule)?.verdict === 'confirmed'),
+    view.items.some(
+      (item) =>
+        supportedReview(records, item, rule)?.verdict === 'confirmed' &&
+        !hidden(item) &&
+        !refutations(item).direct.length,
+    ),
   )
-  const ruled = rules.some(hiddenBlockOf(view)) ? 'disputed' : stateOf(rules, refuted, confirmed)
+  const ruled = rules.some(hidden) ? 'disputed' : stateOf(rules, refuted, confirmed)
   const state = ruled === 'absent' && proposals.length ? 'proposed' : ruled
   const current = state === 'confirmed' ? confirmed[0] : undefined
   return {

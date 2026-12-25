@@ -153,6 +153,8 @@ export interface DecisionDraft {
       verdict: null
       reason: null
       references: { id: string; digest: string }[]
+      /** Divergence record under judgment. The rule among the parents only grounds the verdict. */
+      target: string
     }
   }
   reviewer: string

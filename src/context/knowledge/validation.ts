@@ -121,6 +121,16 @@ function citations(input: unknown) {
   return entries.sort((left, right) => (left.id < right.id ? -1 : 1))
 }
 
+/** An absent target stays absent, so the fingerprint of an earlier review never changes. */
+function reviewTarget(value: unknown, references: KnowledgeReview['references']) {
+  if (value === undefined) return {}
+  check(
+    identifier(value) && references.some(({ id }) => id === value),
+    'Review target must be a cited record',
+  )
+  return { target: value }
+}
+
 function parseReview(input: unknown): KnowledgeReview {
   const raw = object(input, [
     'organization',
@@ -132,6 +142,7 @@ function parseReview(input: unknown): KnowledgeReview {
     'verdict',
     'reason',
     'references',
+    'target',
   ])
   const { organization, product, revision, author, reviewer, verdict } = raw
   check(identifier(organization) && identifier(product), 'Expected product identity')
@@ -146,6 +157,7 @@ function parseReview(input: unknown): KnowledgeReview {
     'Expected an independent reviewer',
   )
   check(verdict === 'confirmed' || verdict === 'refuted', 'Expected an explicit verdict')
+  const references = citations(raw.references)
   return {
     organization,
     product,
@@ -155,7 +167,8 @@ function parseReview(input: unknown): KnowledgeReview {
     reviewer,
     verdict,
     reason: text(raw.reason, 4000).trim(),
-    references: citations(raw.references),
+    references,
+    ...reviewTarget(raw.target, references),
   }
 }
 
@@ -169,6 +182,10 @@ function assessment(raw: Record<string, unknown>, parents: string[]) {
     'Decisions require dependencies and cannot assert claims',
   )
   const review = parseReview(raw.review)
+  check(
+    review.target === undefined || parents.includes(review.target),
+    'Review target must be a direct dependency',
+  )
   check(
     day(raw.validFrom) >= review.reviewedOn && day(raw.validTo) >= review.reviewedOn,
     'Decision validity cannot precede its review',
