@@ -14,7 +14,7 @@ const workflows: string[] = required.map(([workflow]) => workflow)
 // A change to what checks or integrates a PR is only integrated when it is named on purpose.
 const gatePaths = [...executionPaths.map((path) => path + '/'), '.github/', 'quality/']
 const gateFiles =
-  /^(?:scripts\/(?:gates|coverage)\/|scripts\/(?:integrar|quality-|check-|inspect-|architecture|records|tools|validar-)[^/]*$|tests\/contracts\/(?:governance|ci-)[^/]*$|[^/]+\.(?:json|jsonc|mjs)$|\.[^/]+$)/
+  /^(?:scripts\/(?:gates|coverage|documentation|tool-catalog)\/|scripts\/(?:integrar|quality-|check-|inspect-|architecture|records|tools|validar-)[^/]*$|tests\/contracts\/(?:governance|ci-)[^/]*$|[^/]+\.(?:json|jsonc|mjs)$|\.(?:prettier|markdownlint)[^/]*$)/
 // Refreshed by a command from measured runs: a wrong value only makes a part slower.
 const measured = 'quality/test-times.json'
 const confirmGates = '--confirmar-gates'
@@ -206,12 +206,22 @@ function changedGates(run: typeof gh, id: string) {
 }
 
 /** Another session may integrate in the seconds between the last check and the merge. */
-function testedTree(run: typeof gh, id: string, sha: string) {
+function sameTree(run: typeof gh, id: string, sha: string) {
   const merge = run('pr', 'view', id, '--repo', repo, '--json', 'mergeCommit', '--jq', '.[].oid')
   const [tested, integrated] = [sha, merge].map((commit) =>
     run('api', 'repos/' + repo + '/commits/' + commit, '--jq', '.commit.tree.sha'),
   )
   return tested === integrated
+}
+
+/** The merge already happened: a failed query is reported and never looks like a failed merge. */
+function treeNotice(run: typeof gh, id: string, sha: string) {
+  try {
+    if (sameTree(run, id, sha)) return ''
+    return '\nATENÇÃO: a develop avançou durante a integração e este conjunto não foi testado.'
+  } catch {
+    return '\nA integração foi feita, mas não consegui conferir se a develop avançou durante ela.'
+  }
 }
 
 function parse(args: string[]) {
@@ -275,9 +285,7 @@ export function integrate(args: string[], run = gh) {
     merged.state === 'MERGED' && merged.baseRefName === 'develop' && merged.headRefOid === sha,
     'Integração não confirmada. Confira o estado remoto antes de repetir',
   )
-  const done = 'Integrado em develop · ' + merged.url
-  if (testedTree(run, id, sha)) return done
-  return done + '\nATENÇÃO: a develop avançou durante a integração e este conjunto não foi testado.'
+  return 'Integrado em develop · ' + merged.url + treeNotice(run, id, sha)
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
