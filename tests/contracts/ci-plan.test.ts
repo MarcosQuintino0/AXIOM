@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { localTests,lockMatches } from '../../scripts/ci/local.js'
+import { localTests, lockMatches } from '../../scripts/ci/local.js'
 import { decide, related } from '../../scripts/ci/plan.js'
 import { split } from '../../scripts/ci/split.js'
 import { refresh } from '../../scripts/ci/times.js'
