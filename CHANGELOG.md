@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev.1 · Em desenvolvimento
 
+- O [medidor do Knowledge Core](docs/engenharia/medicao-conhecimento.md) separa candidatas e provas entregues, verifica vínculos com a consulta e confere o saldo de duas entregas. Impacto MINOR ([ADR 0073](docs/arquitetura/decisoes/0073-etapas-conhecimento.md)).
+
 - O [estudo do Knowledge Core](docs/engenharia/medicao-conhecimento.md) ganhou diagnóstico da prova recebida e agregação anônima de decisões, incluindo tentativas que atingem o orçamento. A busca operacional permanece a mesma. Impacto MINOR ([ADR 0072](docs/arquitetura/decisoes/0072-prova-entregue.md)).
 
 - O [piloto do Knowledge Core](docs/engenharia/medicao-conhecimento.md) acrescenta definições, pareceres, variações de termos, medição de entrega e resposta compacta sob opção. A busca híbrida passa a rejeitar equivalências refutadas ou de autoridade incerta mesmo fora do piloto. Impacto MINOR ([ADR 0071](docs/arquitetura/decisoes/0071-piloto-conhecimento.md)).

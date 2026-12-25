@@ -196,3 +196,37 @@ Use um objeto JSON com até 10 mil posições. Campos extras são recusados.
 Os comandos não chamam modelos nem criam uma série histórica.
 
 [Protocolo e limites do EXP-0069](../../evals/experiments/EXP-0069.md).
+
+## Presença da prova por etapa
+
+No laboratório, use o mesmo formato sintético do diagnóstico.
+
+```powershell
+Get-Content -Raw -Encoding utf8 .\casos.json | npm.cmd run --silent knowledge:benchmark -- --study --external --stages
+```
+
+Escolha apenas um entre `--stages` e `--diagnose`. Em `--stages`, um
+exercício distribuído exige pelo menos uma linha de cada fonte. O protocolo
+`knowledge-stages/1` devolve uma linha por exercício, na ordem de entrada,
+sem perguntas, referências, classes ou gabaritos. Guarde o resultado em
+área restrita, pois a ordem permite recombinação com a entrada.
+
+- `candidates` separa resultados diretos e ligados. `offered` conta
+  continuações e apoios oferecidos para os resultados escolhidos.
+- `complete.rankedPoolWithoutSupports` cobre a lista classificada antes dos
+  apoios. `leadingCandidates` verifica as cinco primeiras antes de aplicar o
+  limite de caracteres. `verifiedPacket` inclui continuações e apoios no
+  pacote validado. Um apoio pode completar uma prova ausente da lista.
+  Os três campos valem `null` quando o exercício não exige trechos.
+- `positions`, `evidenceLines`, `chars` e `wireBytes` distinguem vagas,
+  linhas de evidência, caracteres do contexto e bytes transmitidos.
+  O [recibo de série](../../scripts/knowledge-benchmark/sequence.ts)
+  aceita até duas entregas contra a mesma visão. Uma repetição custa
+  novamente, embora conte uma única vez em `distinct`.
+
+O diagnóstico e a medição por etapa usam a consulta original na conferência
+de palavras e equivalências. Sem consulta independente, o recibo interno
+só pode conferir coerência local. A validação cobre os trechos, as citações,
+os vínculos e o orçamento do contexto. Não atesta a relevância, a magnitude
+do escore, a leitura humana ou todos os campos auxiliares do envelope.
+Os comandos não persistem as entradas. Ver [EXP-0070](../../evals/experiments/EXP-0070.md).

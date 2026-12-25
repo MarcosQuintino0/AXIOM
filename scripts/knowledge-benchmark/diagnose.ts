@@ -111,7 +111,7 @@ function inspect(view: KnowledgeView, exercise: Challenge, alternatives: number[
   const text = exercise.query
   const result = taskContext(view, 'investigate', { text, ...bounds, ...pilots })
   const wire = JSON.stringify(compactContext(result))
-  const { groups, chars } = receive(wire, result.context, view)
+  const { groups, chars } = receive(wire, result.context, view, text)
   const records = groups.flat()
   const target = (line: number) => locate(view, exercise, line)
   const delivered = new Set(records.map(({ id }) => id))

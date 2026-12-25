@@ -95,3 +95,4 @@ Crie EXP-NNNN.md antes da avaliação. Registre objetivo, commits da referência
 - [Prova completa e decisões no Knowledge Core](EXP-0067.md)
 - [Prova completa em casos novos e custo do operador](EXP-0068.md)
 - [Entrega e decisão com orçamento no Knowledge Core](EXP-0069.md)
+- [Etapas da busca e orientação de consulta](EXP-0070.md)

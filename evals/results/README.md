@@ -80,3 +80,4 @@ O diretório é específico das avaliações. A pasta results de uma execução 
 - [Evolução do Knowledge Core](evolucao-conhecimento.md)
 - [Knowledge Core da V5 à V10](evolucao-conhecimento-2.md)
 - [Knowledge Core da V11 à V18](evolucao-conhecimento-3.md)
+- [Knowledge Core da V19 à V26](evolucao-conhecimento-4.md)

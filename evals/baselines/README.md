@@ -178,3 +178,5 @@ O [histórico em JSON](knowledge-open-1.json) separa métricas de consulta e de 
 [Conhecimento V5 a V10](../results/evolucao-conhecimento-2.md) · `9a553cc` com continuação, 53 provas completas em 90 perguntas respondíveis, dez lacunas separadas.
 
 [Conhecimento V11 a V18](../results/evolucao-conhecimento-3.md) · V10 em `1370698`, 73 provas completas em 200 perguntas inéditas, mais 40 lacunas. Não comparar diretamente com lotes de outra composição.
+
+[Conhecimento V19 a V26](../results/evolucao-conhecimento-4.md) · V10 em `651139a`, 115 provas completas em 150 perguntas de desenvolvimento, 30 lacunas à parte. Manual com V10 em 16 famílias curtas, 16 decisões com prova e 46.940 tokens.

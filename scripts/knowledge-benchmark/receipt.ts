@@ -1,27 +1,15 @@
 import type { KnowledgeRecord, KnowledgeView } from '../../src/context/knowledge/index.js'
 import { valid } from '../../src/context/knowledge/merge.js'
 import { isRecord, requireThat } from '../../src/core/shared/assertions.js'
+import { followingException } from '../../src/modules/knowledge/continuation.js'
 import { glossaryEntry } from '../../src/modules/knowledge/language.js'
 import { type SupportAnchor, supportFor } from '../../src/modules/knowledge/support.js'
+import { citedFields, evidenceFields, indirect, verifyClaims } from './hit-claims.js'
 
 /** The budget of the frozen V10 study. */
 export const bounds = { limit: 5, maxChars: 6000 } as const
 
 const scopeFields = ['organization', 'product', 'version', 'revision', 'asOf'] as const
-const citedFields = [
-  'id',
-  'kind',
-  'source',
-  'origin',
-  'line',
-  'digest',
-  'version',
-  'validFrom',
-  'validTo',
-  'claim',
-  'review',
-] as const
-const evidenceFields = [...citedFields, 'text'] as const
 
 /** Records proven to be in the packet. Each group is one hit followed by its continuation. */
 export interface Receipt {
@@ -69,12 +57,21 @@ function evidence(view: KnowledgeView, item: unknown) {
   return record
 }
 
-function continuation(view: KnowledgeView, item: unknown, anchor: KnowledgeRecord) {
+/** Restate a delivered record in the shape from which the producer attaches other records. */
+function anchorOf(record: KnowledgeRecord, hit: Record<string, unknown>): SupportAnchor {
+  const { validFrom, validTo } = record
+  return {
+    ...record,
+    validFrom,
+    validTo,
+    ...(indirect(hit) && { via: { relation: 'referencedBy' } }),
+  }
+}
+
+function continuation(view: KnowledgeView, item: unknown, anchor: SupportAnchor) {
   const record = evidence(view, item)
-  requireThat(
-    record.source === anchor.source && record.line === anchor.line + 1,
-    'Detached continuation',
-  )
+  const next = followingException(view.items, [anchor])(anchor)
+  requireThat(record.id === next?.id, 'Detached continuation')
   return record
 }
 
@@ -84,11 +81,7 @@ function group(view: KnowledgeView, hit: unknown) {
   if (hit.via !== undefined) resolve(view, hit.via, citedFields)
   if (hit.terms !== undefined) for (const term of list(hit.terms)) resolve(view, term, citedFields)
   if (hit.continuation === undefined) return [anchor]
-  return [anchor, continuation(view, hit.continuation, anchor)]
-}
-
-function indirect(hit: Record<string, unknown>) {
-  return isRecord(hit.via) && hit.via.relation !== 'equivalent'
+  return [anchor, continuation(view, hit.continuation, anchorOf(anchor, hit))]
 }
 
 function expectedRole(hit: Record<string, unknown>) {
@@ -104,14 +97,7 @@ function eligible(groups: KnowledgeRecord[][], hits: unknown[]) {
     if (!isRecord(hit) || hit.support !== undefined) continue
     const [record, continuation] = groups[index] ?? []
     requireThat(record, 'Missing primary record')
-    const { validFrom, validTo } = record
-    anchors.push({
-      ...record,
-      validFrom,
-      validTo,
-      ...(continuation && { continuation }),
-      ...(indirect(hit) && { via: { relation: 'referencedBy' } }),
-    })
+    anchors.push({ ...anchorOf(record, hit), ...(continuation && { continuation }) })
   }
   return anchors
 }
@@ -168,9 +154,15 @@ function rebuild(packet: Record<string, unknown>, hits: unknown[]) {
 
 /**
  * Validate one serialized compact packet against the exact context it replaced and the authorized
- * view it came from. Failures use fixed messages and never quote the packet.
+ * view it came from. Supply the original `query` of a search with terminology rules to also verify
+ * its matches and glossary paths. Failures use fixed messages and never quote the packet or query.
  */
-export function receive(wire: string, context: string, view: KnowledgeView): Receipt {
+export function receive(
+  wire: string,
+  context: string,
+  view: KnowledgeView,
+  query?: string,
+): Receipt {
   const packet = parse(wire)
   requireThat(isRecord(packet), 'Malformed packet')
   const { transport } = packet
@@ -193,6 +185,7 @@ export function receive(wire: string, context: string, view: KnowledgeView): Rec
   )
   const groups = hits.map((hit) => group(view, hit))
   verifySupports(view, hits, groups)
+  verifyClaims(view, hits, groups, query)
   verifyLinks(packet, hits, groups)
   return { groups, chars: context.length }
 }
