@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 import { compareBehavior } from '../../src/modules/performance/screen/behavior/index.js'
+import { readVersion } from '../../src/modules/performance/screen/behavior/read.js'
 import { parseMeasureScript } from '../../src/modules/performance/screen/script.js'
 import { requireBrowser } from '../support/performance-screen.js'
 
@@ -89,26 +90,28 @@ test('a page made by the server needs no "estados" and an ambiguous click is exp
     rmSync(dir, { recursive: true, force: true })
   })
   const origem = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
-  const run = (clicar: string) =>
-    compareBehavior({
-      environment: { nome: 'local', origem, local: true, permitir: [] },
-      script: parseMeasureScript({
-        nome: 'Lista',
-        caminho: '/',
-        pronto: 'li',
-        conferir: [{ nome: 'abrir', passos: [{ clicar }] }],
-      }),
-      steps: [],
-      secrets: [],
-      evidenceDir: dir,
-      timeoutMs: 10_000,
-      serve: (_versao, read) => read(),
-    })
+  const input = (clicar: string) => ({
+    environment: { nome: 'local', origem, local: true, permitir: [] },
+    script: parseMeasureScript({
+      nome: 'Lista',
+      caminho: '/',
+      pronto: 'li',
+      conferir: [{ nome: 'abrir', passos: [{ clicar }] }],
+    }),
+    steps: [],
+    secrets: [],
+    timeoutMs: 10_000,
+  })
 
-  const ambiguous = await run('li')
-  assert.equal(ambiguous.leitura_confiavel, false)
-  assert.match(ambiguous.problemas.join(), /aponta 2 elementos.*nth=0/)
-  const exact = await run('li >> nth=0')
+  // One reading names the failing step; what a failure does to the verdict is compared elsewhere.
+  const ambiguous = await readVersion(input('li'))
+  const failures = ambiguous.situacoes.flatMap((item) => item.falhas)
+  assert.match(failures.join(), /aponta 2 elementos.*nth=0/)
+  const exact = await compareBehavior({
+    ...input('li >> nth=0'),
+    evidenceDir: dir,
+    serve: (_versao, read) => read(),
+  })
   assert.equal(exact.leitura_confiavel, true)
   assert.equal(exact.roteiro_completo, true)
   assert.equal(exact.sem_chamadas_de_dados, true)

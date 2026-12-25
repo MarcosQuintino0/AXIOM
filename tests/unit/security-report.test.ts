@@ -116,6 +116,9 @@ test('the report escapes every dynamic value, masks secrets and uses no external
   assert.match(html, /Glossário/)
   assert.match(html, /Git Bash/)
   assert.match(html, /<svg role="img"/)
+  assert.match(html, /Antes de começar/)
+  assert.match(html, /TOKEN_A/)
+  assert.doesNotMatch(html, /ConvertFrom-Json/)
 })
 
 test('an empty report says that nothing was confirmed without claiming safety', () => {
@@ -199,12 +202,4 @@ test('CVSS scores are computed and a contradicting severity needs a reason', () 
   first['justificativa_gravidade'] = 'Atinge todas as lojas.'
   assert.deepEqual(severityProblems(complete(input).achados), [])
   assert.match(renderReport(complete(input)), /CVSS 3\.1/)
-})
-
-test('the report shows the preparation box with the Git Bash note', () => {
-  const html = renderReport(complete(compact()))
-  assert.match(html, /Antes de começar/)
-  assert.match(html, /TOKEN_A/)
-  assert.match(html, /Git Bash/)
-  assert.doesNotMatch(html, /ConvertFrom-Json/)
 })

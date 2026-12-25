@@ -1,0 +1,86 @@
+[
+  {
+    "id": "a5c48a7f4ec3018ba2f3bb9abe23bcd8fbcfaaa68b8f8b511ce2ac1a68bc0a49",
+    "reason": "Os testes da arte do mapa viraram um só, com as mesmas verificações. Defeitos plantados nos ícones e nas ondas continuam pegos.",
+    "reference": "#117",
+    "replacement": "tests/unit/automation-maintenance-map-art.test.ts",
+    "replacementHash": "ef642a34578f92f530d879e840d68bc1729fc060c89434f6d545b3c3bb9bce9f"
+  },
+  {
+    "id": "45e8407ff1a123e7da372a528dbf14519b805723750814d3d0d42d1968951972",
+    "reason": "Os testes da arte do mapa viraram um só, com as mesmas verificações. Defeitos plantados nos ícones e nas ondas continuam pegos.",
+    "reference": "#117",
+    "replacement": "tests/unit/automation-maintenance-map-art.test.ts",
+    "replacementHash": "ef642a34578f92f530d879e840d68bc1729fc060c89434f6d545b3c3bb9bce9f"
+  },
+  {
+    "id": "b605743350ba860fd963ca0fb8f84a0dcbacea6497ed729d7c34ae58db01e863",
+    "reason": "Os testes da arte do mapa viraram um só, com as mesmas verificações. Defeitos plantados nos ícones e nas ondas continuam pegos.",
+    "reference": "#117",
+    "replacement": "tests/unit/automation-maintenance-map-art.test.ts",
+    "replacementHash": "ef642a34578f92f530d879e840d68bc1729fc060c89434f6d545b3c3bb9bce9f"
+  },
+  {
+    "id": "2a565fe3d61ed05ee18e7c492605d451ee85b8e4a4b20b8fe688e3add01d93c2",
+    "reason": "Os testes da arte do mapa viraram um só, com as mesmas verificações. Defeitos plantados nos ícones e nas ondas continuam pegos.",
+    "reference": "#117",
+    "replacement": "tests/unit/automation-maintenance-map-art.test.ts",
+    "replacementHash": "ef642a34578f92f530d879e840d68bc1729fc060c89434f6d545b3c3bb9bce9f"
+  },
+  {
+    "id": "89e7ef08b267ef7b7b79c71b00deb7753a812cd03007020775fb24d774cbfdfc",
+    "reason": "Os testes da arte do mapa viraram um só, com as mesmas verificações. Defeitos plantados nos ícones e nas ondas continuam pegos.",
+    "reference": "#117",
+    "replacement": "tests/unit/automation-maintenance-map-art.test.ts",
+    "replacementHash": "ef642a34578f92f530d879e840d68bc1729fc060c89434f6d545b3c3bb9bce9f"
+  },
+  {
+    "id": "8f852ba76c458a0c21e4d55e13d8a8ec554e28bfcdec1f76d04daff3ab3de4eb",
+    "reason": "Os casos em inglês e em português viraram um teste com tabela, que confere os dois. Defeitos plantados nos dois geradores continuam pegos.",
+    "reference": "#113",
+    "replacement": "tests/unit/automation-project.test.ts",
+    "replacementHash": "15b2eec7b8da56cefccc221f0970b4b35b84ef353cb07dd76a1f499a82745891"
+  },
+  {
+    "id": "fe0cf43cb2cdf784d68d39328927ec3f25523b4bdb55e3926566cecbdf108905",
+    "reason": "Os casos em inglês e em português viraram um teste com tabela, que confere os dois. Defeitos plantados nos dois geradores continuam pegos.",
+    "reference": "#113",
+    "replacement": "tests/unit/automation-project.test.ts",
+    "replacementHash": "15b2eec7b8da56cefccc221f0970b4b35b84ef353cb07dd76a1f499a82745891"
+  },
+  {
+    "id": "f7a200fe95e659c39ea76013d827dc560985043ebf152027f66b7b4f45c79b72",
+    "reason": "Os casos em inglês e em português viraram um teste com tabela, que confere os dois. Defeitos plantados nos dois geradores continuam pegos.",
+    "reference": "#113",
+    "replacement": "tests/unit/automation-project.test.ts",
+    "replacementHash": "15b2eec7b8da56cefccc221f0970b4b35b84ef353cb07dd76a1f499a82745891"
+  },
+  {
+    "id": "cca7d1964e38b0bb94fdd5e157b905ab64d16665080e004128ddf9c5cbbdb3b5",
+    "reason": "Os casos em inglês e em português viraram um teste com tabela, que confere os dois. Defeitos plantados nos dois geradores continuam pegos.",
+    "reference": "#113",
+    "replacement": "tests/unit/automation-project.test.ts",
+    "replacementHash": "15b2eec7b8da56cefccc221f0970b4b35b84ef353cb07dd76a1f499a82745891"
+  },
+  {
+    "id": "9adf49d88d98d37125e65c215f399917751596fd48aea8a598875a97f2e4e47c",
+    "reason": "Os casos em inglês e em português viraram um teste com tabela, que confere os dois. Defeitos plantados nos dois geradores continuam pegos.",
+    "reference": "#113",
+    "replacement": "tests/unit/automation-project.test.ts",
+    "replacementHash": "15b2eec7b8da56cefccc221f0970b4b35b84ef353cb07dd76a1f499a82745891"
+  },
+  {
+    "id": "f1b5347885fe2487db013e49fc7296cb7d4e999a4c754a260f24f62142512ce3",
+    "reason": "Os casos em inglês e em português viraram um teste com tabela, que confere os dois. Defeitos plantados nos dois geradores continuam pegos.",
+    "reference": "#113",
+    "replacement": "tests/unit/automation-project.test.ts",
+    "replacementHash": "15b2eec7b8da56cefccc221f0970b4b35b84ef353cb07dd76a1f499a82745891"
+  },
+  {
+    "id": "687af2fd596f11d4d6b12dd8340bb3cba3eeabc852932f9d6800149d73d7eb04",
+    "reason": "O teste repetia um bloqueio já conferido. A conferência de que a rodada verde também bloqueia passou para o teste da troca de esperados, no mesmo arquivo. Dois defeitos plantados continuam pegos.",
+    "reference": "#116",
+    "replacement": "tests/unit/automation-maintenance-critical.test.ts",
+    "replacementHash": "d36b4ad97bed09cae9cc74bddf9a78233ac1cd726ff10fb392b3a1539d868572"
+  }
+]
