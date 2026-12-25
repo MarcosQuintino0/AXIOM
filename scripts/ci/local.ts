@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 
-import { requireThat as check } from '../../src/core/shared/assertions.js'
+import { isRecord, requireThat as check } from '../../src/core/shared/assertions.js'
 import { git } from '../engineering/base.js'
 import { type Plan, related, repository } from './plan.js'
 
@@ -24,14 +24,11 @@ export const checks = [
 
 /** The lockfile repeats the declared dependencies of the package. */
 export function lockMatches(pkg: unknown, lock: unknown) {
-  const root = (lock as { packages?: Record<string, unknown> }).packages?.['']
+  const packages = isRecord(lock) ? lock.packages : undefined
+  const root = isRecord(packages) ? packages[''] : undefined
+  if (!isRecord(pkg) || !isRecord(root)) return false
   const fields = ['dependencies', 'devDependencies', 'engines']
-  return fields.every((field) =>
-    isDeepStrictEqual(
-      (pkg as Record<string, unknown>)[field],
-      (root as Record<string, unknown> | undefined)?.[field],
-    ),
-  )
+  return fields.every((field) => isDeepStrictEqual(pkg[field], root[field]))
 }
 
 /** Keep the local run small. The CI covers whatever does not fit here. */

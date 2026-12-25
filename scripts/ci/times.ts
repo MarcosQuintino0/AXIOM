@@ -46,7 +46,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   check(folder, 'Uso: npm run ci:tempos -- PASTA_DOS_MANIFESTOS')
   const tests = globSync('tests/**/*.test.ts').map((file) => file.replaceAll('\\', '/'))
   const next = refresh(manifestsIn(folder), tests, {
+    // type rationale: versioned files written by this command.
     times: read('quality/test-times.json', {}) as Times,
+    // type rationale: versioned files written by this command.
     text: read('quality/text-tests.json', []) as string[],
   })
   writeFileSync('quality/test-times.json', JSON.stringify(next.times, null, 2) + '\n')

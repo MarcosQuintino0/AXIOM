@@ -87,6 +87,7 @@ export function verify(evidence: Evidence) {
 /** Manifests of every part found under a download folder. */
 export function manifestsIn(folder: string): Manifest[] {
   return globSync(folder.replaceAll('\\', '/') + '/**/manifest-*.json').map(
+    // type rationale: manifests of shard.ts in this run; verify() checks their content.
     (file) => JSON.parse(readFileSync(file, 'utf8')) as Manifest,
   )
 }
@@ -114,11 +115,14 @@ export function summary(evidence: Evidence, errors: string[], minutes: number) {
 function main(env: NodeJS.ProcessEnv) {
   const all = globSync('tests/**/*.test.ts').map((file) => file.replaceAll('\\', '/'))
   const evidence: Evidence = {
+    // type rationale: output of the plan job of this run.
     plan: JSON.parse(env.PLAN || '{"mode":"completo","tests":"all","shards":[]}') as Plan,
     platform: env.QA_PLATFORM === 'windows' ? 'windows' : 'linux',
+    // type rationale: the needs context that GitHub serializes.
     needs: JSON.parse(env.NEEDS ?? '{}') as Evidence['needs'],
     manifests: manifestsIn('artifacts/ci'),
     tests: all,
+    // type rationale: versioned list under review.
     textTests: JSON.parse(readFileSync('quality/text-tests.json', 'utf8')) as string[],
   }
   const errors = verify(evidence)

@@ -81,7 +81,7 @@ Referências órfãs ou fontes exigidas ausentes interrompem a geração.
 Revise o significado das etapas e dos [pareceres](scripts/observatory/features/decisions.ts)
 ao mudar uma regra. Os testes verificam referências e exemplos, mas a revisão
 humana ainda precisa conferir se o texto representa a regra atual.
-`npm run check` exercita a geração e a navegação. O trabalho Skills da CI
+`npm run check` exercita a geração e a navegação. O trabalho Estática Linux da CI
 também gera o HTML com `npm run skills:dashboard` e o inclui no artefato
 `qa-observatory` do PR.
 

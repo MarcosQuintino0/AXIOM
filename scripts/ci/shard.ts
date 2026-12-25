@@ -19,6 +19,7 @@ const posix = (file: string) => relative('.', resolve(file)).replaceAll('\\', '/
 
 /** Weights of one system, borrowing the other while a system has no measurements. */
 export function weights(files: string[], platform: Platform, saved: unknown) {
+  // type rationale: versioned file under review; a missing system falls back below.
   const table = saved as Partial<Record<Platform, Record<string, number>>>
   const times = table[platform] ?? table.linux ?? {}
   if (platform === 'windows') return times
@@ -56,7 +57,8 @@ function summarize(files: string[], result: Awaited<ReturnType<typeof observe>>)
     const empty = id.endsWith(' (no cases)')
     const file = empty
       ? posix(id.slice(0, -' (no cases)'.length))
-      : String((JSON.parse(id) as unknown[])[0])
+      : // type rationale: the case key is the array that manifest() serialized.
+        String((JSON.parse(id) as unknown[])[0])
     const row = rows.get(file)
     check(row, 'Result for a file outside this part: ' + file)
     if (!empty) row.tests++
@@ -116,6 +118,7 @@ function conclude(rows: FileRun[], shard: number) {
 }
 
 async function main(env: NodeJS.ProcessEnv) {
+  // type rationale: the plan job output; the part number is validated right below.
   const plan = JSON.parse(env.PLAN ?? '') as Plan
   const shard = Number(env.SHARD)
   const platform: Platform = process.platform === 'win32' ? 'windows' : 'linux'

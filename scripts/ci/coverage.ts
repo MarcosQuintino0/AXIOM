@@ -21,6 +21,7 @@ export function compact(root: string, input: string, output: string, name: strin
     pending = []
   }
   for (const name of readdirSync(input).sort()) {
+    // type rationale: raw coverage written by Node itself, read only for these two fields.
     const data = JSON.parse(readFileSync(join(input, name), 'utf8')) as ProcessCov & {
       'source-map-cache'?: Record<string, unknown>
     }

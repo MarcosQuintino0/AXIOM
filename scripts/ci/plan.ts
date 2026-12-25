@@ -8,7 +8,7 @@ import { appendFileSync, globSync, readFileSync } from 'node:fs'
 import { posix } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-export const SHARDS = 6
+const SHARDS = 6
 
 export interface Plan {
   mode: 'texto' | 'rascunho' | 'codigo' | 'completo'
@@ -37,7 +37,7 @@ const count = (length: number) =>
   Array.from({ length: Math.min(SHARDS, length) }, (_, index) => index + 1)
 
 /** Every test on both systems: the answer whenever there is doubt. */
-export const complete = (): Plan => ({
+const complete = (): Plan => ({
   mode: 'completo',
   windows: true,
   tests: 'all',
@@ -131,7 +131,7 @@ export function repository(): Repository {
 }
 
 /** Files changed by the PR since it left the base. */
-export function changedFiles(base: string, head: string) {
+function changedFiles(base: string, head: string) {
   if (![base, head].every((sha) => /^[a-f0-9]{40}$/.test(sha))) return []
   const args = ['diff', '--name-only', '--no-renames', '-z', base + '...' + head, '--']
   return execFileSync('git', args, { encoding: 'utf8' }).split('\0').filter(Boolean)
