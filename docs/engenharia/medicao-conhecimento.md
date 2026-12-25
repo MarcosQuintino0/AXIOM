@@ -2,7 +2,7 @@
 
 ## Rodada aberta local
 
-Com Node e dependências instaladas, execute na raiz do QA Intelligence.
+Com Node e dependências instaladas, execute na raiz da AXIOM.
 
 ```sh
 npm run --silent knowledge:benchmark
