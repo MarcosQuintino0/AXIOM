@@ -6,7 +6,7 @@ import { requireThat } from '../../src/core/shared/assertions.js'
 import { labHome, loadConfig } from './config.js'
 import { localHost } from './local.js'
 import { acquire, giveBack, type Queue } from './queue.js'
-import { type Ask, type Kind, LIMITS, outsiders, SLOTS, sweep } from './rules.js'
+import { type Ask, type Host, type Kind, LIMITS, outsiders, SLOTS, sweep } from './rules.js'
 import { serverHost } from './server.js'
 import { use } from './use.js'
 
@@ -25,6 +25,10 @@ function open(): Queue {
     log: (message) => console.error('[lab] ' + message),
     pause: (ms, signal) => pause(ms, undefined, signal ? { signal } : {}),
   }
+}
+
+function isKind(value: string): value is Kind {
+  return Object.hasOwn(SLOTS, value)
 }
 
 function positive(value: string | undefined, fallback: number, name: string) {
@@ -46,8 +50,8 @@ function request(args: string[], held: boolean) {
       esperar: text,
     },
   })
-  const kind = (values.tipo ?? 'leve') as Kind
-  requireThat(Object.hasOwn(SLOTS, kind), '--tipo deve ser leve, navegador ou medicao')
+  const kind = values.tipo ?? 'leve'
+  requireThat(isKind(kind), '--tipo deve ser leve, navegador ou medicao')
   const project = values.projeto ?? ''
   requireThat(
     /^[a-z0-9][a-z0-9_-]*$/.test(project),
@@ -68,21 +72,27 @@ function request(args: string[], held: boolean) {
   return { wanted, waitMs: positive(values.esperar, 60, 'esperar') * 60_000 }
 }
 
+async function describe(host: Host) {
+  const view = await host.transact((snapshot) => {
+    const clean = sweep(snapshot)
+    const others = outsiders({ ...snapshot, state: clean.state }, host.ignore)
+    return { result: { ...clean.state, others: [...others.keys()], free: snapshot.free } }
+  })
+  return [
+    `${host.label}: ${view.free} MB livres`,
+    ...view.active.map(
+      (lease) => `  em uso  ${lease.id} ${lease.project} (${lease.kind}, ${lease.memory} MB)`,
+    ),
+    ...view.waiting.map((waiter) => `  na fila ${waiter.id} ${waiter.project} (${waiter.kind})`),
+    ...view.others.map((name) => '  por fora da fila: ' + name),
+  ].join('\n')
+}
+
 async function status(queue: Queue) {
   for (const host of [queue.server, queue.pc]) {
     if (!host) continue
     try {
-      const view = await host.transact((snapshot) => {
-        const clean = sweep(snapshot)
-        const others = outsiders({ ...snapshot, state: clean.state }, host.ignore)
-        return { result: { ...clean.state, others: [...others.keys()], free: snapshot.free } }
-      })
-      console.log(`${host.label}: ${view.free} MB livres`)
-      for (const lease of view.active)
-        console.log(`  em uso  ${lease.id} ${lease.project} (${lease.kind}, ${lease.memory} MB)`)
-      for (const waiter of view.waiting)
-        console.log(`  na fila ${waiter.id} ${waiter.project} (${waiter.kind})`)
-      for (const name of view.others) console.log('  por fora da fila: ' + name)
+      console.log(await describe(host))
     } catch (error) {
       console.log(`${host.label}: ${error instanceof Error ? error.message : String(error)}`)
     }
@@ -120,22 +130,14 @@ async function guard(queue: Queue, id: string) {
   }
 }
 
-async function main(argv: string[]) {
-  const [command = '', ...rest] = argv
-  const split = rest.indexOf('--')
-  const options = split < 0 ? rest : rest.slice(0, split)
-  if (command === 'estado') return status(open())
-  if (command === 'devolver') return giveBackById(open(), options[0] ?? '')
-  if (command === 'vigiar') return guard(open(), options[0] ?? '')
-  if (command === 'pedir') {
-    const { wanted, waitMs } = request(options, true)
-    const { host, lease } = await acquire(open(), wanted, { waitMs })
-    console.log(`Vaga ${lease.id} no ${host.label}, por ${lease.minutes} min.`)
-    console.log('Ao terminar: npm run lab -- devolver ' + lease.id)
-    return
-  }
-  if (command !== 'usar') return console.log(help)
-  const work = split < 0 ? [] : rest.slice(split + 1)
+async function hold(options: string[]) {
+  const { wanted, waitMs } = request(options, true)
+  const { host, lease } = await acquire(open(), wanted, { waitMs })
+  console.log(`Vaga ${lease.id} no ${host.label}, por ${lease.minutes} min.`)
+  console.log('Ao terminar: npm run lab -- devolver ' + lease.id)
+}
+
+async function wrap(options: string[], work: string[]) {
   requireThat(work.length, 'Informe o comando depois de --')
   const { wanted, waitMs } = request(options, false)
   const config = loadConfig().server
@@ -144,6 +146,22 @@ async function main(argv: string[]) {
     waitMs,
     remote: config ? { ssh: config.ssh, docker: config.docker } : null,
   })
+}
+
+async function main(argv: string[]) {
+  const [command = '', ...rest] = argv
+  const split = rest.indexOf('--')
+  const options = split < 0 ? rest : rest.slice(0, split)
+  const commands: Record<string, () => Promise<void>> = {
+    usar: () => wrap(options, split < 0 ? [] : rest.slice(split + 1)),
+    pedir: () => hold(options),
+    devolver: () => giveBackById(open(), options[0] ?? ''),
+    estado: () => status(open()),
+    vigiar: () => guard(open(), options[0] ?? ''),
+  }
+  const action = Object.hasOwn(commands, command) ? commands[command] : undefined
+  if (action) await action()
+  else console.log(help)
 }
 
 try {

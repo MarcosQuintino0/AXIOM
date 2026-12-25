@@ -8,18 +8,20 @@ import { setTimeout as pause } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
+import { isRecord, requireThat } from '../../src/core/shared/assertions.js'
 import {
   type Ask,
   type Change,
   type Container,
   type Host,
   INSPECT_FORMAT,
+  isState,
   LIMITS,
   parseContainer,
   type Snapshot,
 } from './rules.js'
 
-export type Docker = (...args: string[]) => Promise<string>
+type Docker = (...args: string[]) => Promise<string>
 export interface Local extends Host {
   /** Open Docker when this request could run here. */
   prepare(ask: Ask): Promise<void>
@@ -92,14 +94,22 @@ async function stop(command: Docker, project: string) {
   if (ids.length) await command('stop', ...ids)
 }
 
+function isDisk(value: unknown): value is Disk {
+  return isRecord(value) && isState(value.state) && isRecord(value.beats)
+}
+
+function read(file: string): Disk {
+  if (!existsSync(file)) return { state: { active: [], waiting: [] }, beats: {} }
+  const disk: unknown = JSON.parse(readFileSync(file, 'utf8'))
+  requireThat(isDisk(disk), 'A fila deste computador está ilegível: ' + file)
+  return disk
+}
+
 /** Files of the queue of this computer and the lock that protects them. */
 function ledger(folder: string) {
   const file = join(folder, 'fila-pc.json')
   return {
-    load: (): Disk =>
-      existsSync(file)
-        ? (JSON.parse(readFileSync(file, 'utf8')) as Disk)
-        : { state: { active: [], waiting: [] }, beats: {} },
+    load: () => read(file),
     save(disk: Disk) {
       writeFileSync(file + '.tmp', JSON.stringify(disk))
       renameSync(file + '.tmp', file)

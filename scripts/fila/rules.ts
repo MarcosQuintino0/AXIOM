@@ -1,6 +1,8 @@
 /** Pure rules of the laboratory queue: who gets a slot, who waits and what must stop. */
+import { isRecord } from '../../src/contracts/record.js'
+
 export type Kind = 'leve' | 'navegador' | 'medicao'
-export type Machine = 'servidor' | 'pc'
+type Machine = 'servidor' | 'pc'
 
 export const SLOTS: Record<Kind, number> = { leve: 1, navegador: 2, medicao: 3 }
 export const LIMITS = {
@@ -30,8 +32,8 @@ export interface Ask {
   held: boolean
 }
 export type Lease = Ask & { deadline: number }
-export type Waiter = Ask & { seen: number }
-export interface State {
+type Waiter = Ask & { seen: number }
+interface State {
   active: Lease[]
   waiting: Waiter[]
   openedDocker?: boolean
@@ -63,6 +65,11 @@ export interface Decision<Result> {
   change?: Change
   result: Result
 }
+/** Check a state read back from disk or from the server. */
+export function isState(value: unknown): value is State {
+  return isRecord(value) && Array.isArray(value.active) && Array.isArray(value.waiting)
+}
+
 /** One machine. `transact` reads and writes under an exclusive lock on that machine. */
 export interface Host {
   label: Machine
@@ -92,7 +99,7 @@ export function parseContainer(line: string): Container {
 }
 
 /** Match a container or project name against the configured services of the house. */
-export function ignored(patterns: string[], ...names: string[]) {
+function ignored(patterns: string[], ...names: string[]) {
   return patterns.some((pattern) =>
     names.some((name) =>
       pattern.endsWith('*') ? name.startsWith(pattern.slice(0, -1)) : name === pattern,
@@ -167,7 +174,7 @@ function refusal(snapshot: Snapshot, ask: Ask, host: Pick<Host, 'label' | 'ignor
 }
 
 /** Next expiry written on the machine that holds the slot. */
-export function nextBeat(lease: Lease, now: number) {
+function nextBeat(lease: Lease, now: number) {
   return lease.held ? lease.deadline : Math.min(now + LIMITS.beat, lease.deadline)
 }
 

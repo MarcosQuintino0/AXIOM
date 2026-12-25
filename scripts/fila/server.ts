@@ -10,6 +10,7 @@ import {
   type Decision,
   type Host,
   INSPECT_FORMAT,
+  isState,
   parseContainer,
   type Snapshot,
 } from './rules.js'
@@ -19,7 +20,7 @@ const missingScript = 42
 const timeoutMs = 90_000
 
 /** The server did not answer: it is off, unreachable or its queue failed. */
-export class Unreachable extends Error {}
+class Unreachable extends Error {}
 
 function sshTo(target: string): Remote {
   const options = ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8']
@@ -36,7 +37,11 @@ function read(snapshot: Snapshot, line: string) {
     const [id = '', expires] = rest.split(' ')
     snapshot.beats[id] = Number(expires)
   }
-  if (verb === 'state') snapshot.state = JSON.parse(rest) as Snapshot['state']
+  if (verb === 'state') {
+    const state: unknown = JSON.parse(rest)
+    requireThat(isState(state), 'A fila do servidor está ilegível')
+    snapshot.state = state
+  }
 }
 
 function reply(change: Change) {
