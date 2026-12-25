@@ -122,6 +122,8 @@ async function provePending(run: Run, hashes: Map<string, string>, fresh: boolea
     if (measured.reasons.length) break
     ids = orphans(proofs).filter((id) => !ran.has(id))
   }
+  // The report follows the plan, whatever was measured now or before.
+  proofs.sort((left, right) => run.ids.indexOf(left.id) - run.ids.indexOf(right.id))
   return { measured, proofs, ran: [...ran], together: together && batches === 1 }
 }
 
