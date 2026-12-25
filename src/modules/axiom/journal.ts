@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 import type { Stage } from './analysis.js'
+import { statusOf } from './design/status.js'
 
 export interface RecordView {
   id: string
@@ -100,22 +101,86 @@ export class Journal {
   }
 }
 
-/** Plain text Markdown for the operator. Keep external strings inside an indented block. */
+const executors = new Map([
+  ['local', 'Verificações locais'],
+  ['claude', 'Claude Code'],
+  ['codex', 'Codex'],
+])
+
+/** Who ran the attempt, as recorded. */
+export const executor = (client: string) => executors.get(client) ?? client
+
+/** External text on one line, unable to open headings, links, emphasis or HTML. */
+const inline = (text: string) =>
+  text
+    .replaceAll(/\s+/g, ' ')
+    .trim()
+    .replaceAll(/[\\`*_[\]<>#|&~]/g, String.raw`\$&`)
+
+/**
+ * External text as an indented code block: nothing inside it is read as Markdown. Continuation
+ * lines of one entry are indented further, so they cannot pose as a new recorded line.
+ */
+const quoted = (entries: string[]) =>
+  entries
+    .flatMap((entry) =>
+      entry
+        .split(/\r\n|\r|\n/)
+        .join('\n  ')
+        .split('\n'),
+    )
+    .map((line) => '    ' + line)
+    .join('\n')
+
+const two = (value: number) => String(value).padStart(2, '0')
+
+/** Full local date: a file is read on other days, so "today" would be wrong. */
+function dated(iso: string) {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return 'Horário desconhecido'
+  const day = `${two(date.getDate())}/${two(date.getMonth() + 1)}/${date.getFullYear()}`
+  return `${day} ${two(date.getHours())}:${two(date.getMinutes())}`
+}
+
+function result(state: string) {
+  const { label } = statusOf('run', state)
+  const verdict = ['passed', 'failed', 'unknown'].includes(state)
+  return verdict ? label : `Sem parecer (${inline(label)})`
+}
+
+function identity(record: RecordView, product: string) {
+  const oneLine = (text: string) => text.replaceAll(/\s+/g, ' ').trim()
+  const fields = [
+    `Produto: ${oneLine(product)}`,
+    `Chamado: ${oneLine(record.item)}`,
+    `Título: ${oneLine(record.title)}`,
+    `Registro: ${oneLine(record.id)}`,
+  ]
+  return quoted(fields)
+}
+
+/** Markdown for the operator. Headings are ours; every external string is quoted or escaped. */
 export function report(record: RecordView, product: string) {
+  const simulated = record.item.startsWith('SIM-')
   const sections = record.stages.map(
-    (stage) => '## ' + stage.title + '\n\n' + stage.lines.join('\n'),
+    (stage) => `## ${inline(stage.title)}\n\n${quoted(stage.lines)}`,
   )
-  const body = [
-    product,
-    record.item,
-    record.title,
-    record.id,
-    record.time,
-    record.client,
-    record.state,
+  const facts = [
+    `- Data: ${dated(record.time)}`,
+    `- Quem executou: ${inline(executor(record.client))}`,
+    `- Resultado: ${result(record.state)}`,
+  ]
+  return [
+    '# AXIOM: parecer de QA',
+    ...(simulated ? ['**Chamado simulado.** Não veio do Zoho.'] : []),
+    // A heading must precede each quoted block: after a list it would be read as Markdown.
+    '## Identificação',
+    identity(record, product),
+    '## Resultado',
+    facts.join('\n'),
     ...sections,
-    'Comentário local',
-    record.note,
+    '## Comentário local',
+    record.note ? quoted([record.note]) : 'Nenhum comentário salvo.',
+    '',
   ].join('\n\n')
-  return '# AXIOM\n\n' + body.replace(/^/gm, '    ')
 }

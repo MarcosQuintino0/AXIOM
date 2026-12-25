@@ -1,14 +1,18 @@
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-import type { LoadedPerformanceMission } from '../shared/mission.js'
 import { markScreens } from './annotate.js'
+import { recordGenerated, removeGenerated } from './generated.js'
+import { jointSentences } from './joint-words.js'
+import type { ReportMission } from './mission.js'
 import { loadModel, type ReportModel } from './model.js'
 import { renderPanel } from './panel.js'
 import { buildResult } from './result.js'
+import { relatedBlocks, relationsOf } from './screen-related.js'
+import { buildScreenTicket } from './screen-ticket.js'
 import { renderSummary } from './summary.js'
 import { buildTicket, ticketPictures } from './ticket.js'
-import type { Block } from './ticket-blocks.js'
+import { type Block, paragraph } from './ticket-blocks.js'
 import { renderMarkdown } from './ticket-markdown.js'
 
 export interface ReportFiles {
@@ -37,33 +41,76 @@ export function nameWarnings({
 }
 
 /** The images of the Markdown file, written next to it. */
-async function writePictures(blocks: readonly Block[], folder: string): Promise<void> {
+async function writePictures(blocks: readonly Block[], folder: string): Promise<string[]> {
   const pictures = ticketPictures(blocks)
-  if (!pictures.length) return
+  if (!pictures.length) return []
   await mkdir(path.join(folder, 'imagens'), { recursive: true })
+  const written: string[] = []
   for (const { original, ...marked } of pictures) {
     for (const { arquivo, dados } of original ? [marked, original] : [marked]) {
       const data = dados.slice(dados.indexOf(',') + 1)
+      written.push(path.join(folder, arquivo))
       await writeFile(path.join(folder, arquivo), Buffer.from(data, 'base64'))
     }
   }
+  return written
 }
 
-async function writeTickets(model: ReportModel, folder: string): Promise<string[]> {
-  // The folder only holds generated files; tickets of an earlier run must not survive.
-  await rm(folder, { recursive: true, force: true })
-  const files: string[] = []
-  for (const finding of model.achados) {
+/** What publishing with the other side gives, right after the result of the ticket. */
+function withSentences(blocks: Block[], model: ReportModel, id: string): Block[] {
+  const sentences = jointSentences(model.conjuntos ?? [], id)
+  if (!sentences.length) return blocks
+  const at = blocks.findIndex((block) => block.tipo === 'titulo' && block.texto === 'Resultado')
+  const added = sentences.map((text) => paragraph(text))
+  return at < 0 ? [...blocks, ...added] : blocks.toSpliced(at + 2, 0, ...added)
+}
+
+/** Blocks of every ticket, by finding ID: one per proven correction, of the API or the screen. */
+export function ticketBlocks(model: ReportModel): [string, Block[]][] {
+  const api = model.achados.flatMap((finding): [string, Block[]][] => {
     const { achado, chamado, comparacao } = finding
-    if (!chamado || !comparacao) continue
-    const blocks = buildTicket(finding, comparacao)
-    const file = path.join(folder, `${achado.id}.md`)
+    if (!chamado || !comparacao) return []
+    const links = relatedBlocks(relationsOf(model, achado.id))
+    const ticket = withSentences(buildTicket(finding, comparacao), model, achado.id)
+    return [[achado.id, [...ticket, ...links]]]
+  })
+  const screen = (model.telas?.achados ?? [])
+    .filter((finding) => finding.chamado)
+    .map((finding): [string, Block[]] => {
+      const ticket = buildScreenTicket(finding, relationsOf(model, finding.achado.id))
+      return [finding.achado.id, withSentences(ticket, model, finding.achado.id)]
+    })
+  return [...api, ...screen]
+}
+
+/** Complete server diffs, which a ticket cites when it cuts them. */
+async function writeServerDiffs(model: ReportModel, evidence: string): Promise<string[]> {
+  const written: string[] = []
+  for (const { chamado, servidor } of model.telas?.achados ?? []) {
+    if (!chamado || !servidor) continue
+    const file = path.join(evidence, servidor.arquivo)
+    await mkdir(path.dirname(file), { recursive: true })
+    await writeFile(file, servidor.diff)
+    written.push(file)
+  }
+  return written
+}
+
+/** Tickets of an earlier run must not survive; files the report did not write stay. */
+async function writeTickets(model: ReportModel, evidence: string): Promise<string[]> {
+  await removeGenerated(evidence)
+  const folder = path.join(evidence, 'chamados')
+  const tickets: string[] = []
+  const written = await writeServerDiffs(model, evidence)
+  for (const [id, blocks] of ticketBlocks(model)) {
+    const file = path.join(folder, `${id}.md`)
     await mkdir(folder, { recursive: true })
     await writeFile(file, renderMarkdown(blocks))
-    await writePictures(blocks, folder)
-    files.push(file)
+    written.push(file, ...(await writePictures(blocks, folder)))
+    tickets.push(file)
   }
-  return files
+  await recordGenerated(evidence, written)
+  return tickets
 }
 
 /**
@@ -72,13 +119,13 @@ async function writeTickets(model: ReportModel, folder: string): Promise<string[
  * Throws `ReportError` with every problem, before writing anything.
  */
 export async function renderReports(
-  loaded: LoadedPerformanceMission,
+  loaded: ReportMission,
   achadosPath: string,
 ): Promise<ReportFiles> {
   const model = await loadModel(loaded, achadosPath)
   const avisos = [...nameWarnings(model), ...(await markScreens(model))]
   const output = (name: string) => path.join(loaded.dir, name)
-  const chamados = await writeTickets(model, output('chamados'))
+  const chamados = await writeTickets(model, loaded.dir)
   const files = {
     resultado: output('resultado.json'),
     resumo: output('resumo.md'),

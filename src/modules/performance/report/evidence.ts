@@ -82,7 +82,10 @@ async function resolves(
 /** Check that every cited evidence exists and says what the finding claims. */
 export async function checkEvidence(
   roots: EvidenceRoots,
-  findings: AchadosFile,
+  findings: {
+    achados: readonly { id: string; evidencias: readonly Evidencia[] }[]
+    sem_recomendacao: AchadosFile['sem_recomendacao']
+  },
   problems: Problems,
 ): Promise<void> {
   const ids = new Set<string>()

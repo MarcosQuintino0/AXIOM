@@ -17,23 +17,26 @@ import {
   textLink,
 } from '../design/components.js'
 import { type Check, checks } from '../evidence.js'
-import { plural } from '../format.js'
 import type { RecordView } from '../journal.js'
-import { coverage, sentence, type Verdict, version } from './flow-record.js'
+import { readyComment } from './flow-comment.js'
+import { consistency, coverage, passingTest, scope, sentence, type Verdict } from './flow-record.js'
 import type { Props } from './props.js'
 
-function draft({ key }: Props, run: RecordView) {
-  const lines = run.stages[7]?.lines ?? []
+const commentId = 'comment'
+
+/** The saved draft, or a ready text built from the record. AI suggestions never enter it. */
+function draft({ key }: Props, run: RecordView, verdict: Verdict) {
   const field = textArea({
     name: 'note',
     label: 'Comentário',
-    value: run.note || lines.slice(0, -1).join('\n').slice(0, 4000),
+    value: run.note || readyComment(run, verdict),
     rows: 12,
     maxLength: 4000,
     help: 'O texto fica neste computador. Revise antes de compartilhar.',
+    id: commentId,
   })
   return panel(
-    'Comentário para o Zoho',
+    'Comentário para o chamado',
     form({
       csrf: key,
       id: run.id,
@@ -42,7 +45,9 @@ function draft({ key }: Props, run: RecordView) {
       kind: 'primary',
       full: true,
       bodyHtml: field,
-    }) + (run.note ? '<small>Rascunho salvo</small>' : ''),
+    }) +
+      `<button type="button" class="btn btn-secondary btn-full" data-copy="${commentId}">Copiar comentário</button>` +
+      (run.note ? '<small>Rascunho salvo</small>' : ''),
   )
 }
 
@@ -75,14 +80,20 @@ function finding(run: RecordView, check: Check) {
   )
 }
 
-function passedLine(check: Check) {
+function passedDetail({ expected, actual, repeat }: Check) {
+  if (expected === passingTest && actual === expected && repeat === expected)
+    return 'O teste passou nas duas rodadas'
   const read =
-    check.actual === check.repeat
-      ? `observado ${check.actual} nas duas leituras`
-      : `observado ${check.actual}, repetição ${check.repeat}`
+    actual === repeat
+      ? `observado ${actual} nas duas leituras`
+      : `observado ${actual}, repetição ${repeat}`
+  return `Esperado ${expected}, ${read}`
+}
+
+function passedLine(check: Check) {
   return entry({
     title: check.name,
-    detail: `Esperado ${check.expected}, ${read}`,
+    detail: passedDetail(check),
     asideHtml: badge('check', check.status),
   })
 }
@@ -120,30 +131,11 @@ function evidence(run: RecordView) {
   )
 }
 
-function consistency(run: RecordView) {
-  const lines = run.stages[6]?.lines ?? []
-  if (lines[0] !== 'Conferência determinística de consistência dos registros:')
-    return 'Ver registro'
-  if (lines[1] === 'Nenhuma inconsistência encontrada.') return 'Sem falhas'
-  return plural(lines.length - 1, 'pendência', 'pendências')
-}
-
 function advice(run: RecordView) {
   const prefix = 'Sugestão de IA (não é evidência): '
   const line = run.stages[7]?.lines.find((text) => text.startsWith(prefix))
   if (!line) return 'Ver registro'
   return line === prefix + 'nenhuma sugestão registrada.' ? 'Nenhuma' : 'Registrada, não é prova'
-}
-
-function scope(run: RecordView) {
-  const value = version(run)
-  const named = value && value !== 'não informada'
-  const total = checks(run)?.length
-  const what = total
-    ? plural(total, 'verificação executada', 'verificações executadas')
-    : 'o que está no registro'
-  const where = named ? `a versão ${value} e para ${what}` : `${what}, sem versão informada`
-  return `Vale para ${where}. Não comprova os demais comportamentos do produto.`
 }
 
 function limits(run: RecordView) {
@@ -170,7 +162,10 @@ export function verdictScreen(props: Props, run: RecordView, verdict: Verdict) {
   return (
     banner(tone, label, text, { icon }) +
     `<div class="panel">${bar}</div>` +
-    split(evidence(run), (run.stages.length === 8 ? draft(props, run) : '') + limits(run)) +
+    split(
+      evidence(run),
+      (run.stages.length === 8 ? draft(props, run, verdict) : '') + limits(run),
+    ) +
     record(run)
   )
 }

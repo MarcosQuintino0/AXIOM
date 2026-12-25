@@ -93,7 +93,9 @@
     "axiom": "node dist/cli/axiom.js"
   },
   "dependencies": {
-    "playwright": "1.66.0"
+    "lighthouse": "13.9.1",
+    "playwright": "1.66.0",
+    "puppeteer-core": "26.3.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

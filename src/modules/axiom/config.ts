@@ -10,6 +10,8 @@ export interface Scope {
   changes: string[]
   coverage: string[]
   probes: Probe[]
+  /** Automated tests chosen for a simulated ticket. They run from the local clone. */
+  tests?: string[]
 }
 export interface Profile {
   product: string

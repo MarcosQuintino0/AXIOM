@@ -60,7 +60,7 @@ function captureInput(
 }
 
 /** Restoring data under a running measurement would corrupt it, so this comes before anything. */
-async function assertIdle(api: LoadedPerformanceMission['mission']['api']): Promise<void> {
+export async function assertIdle(api: LoadedPerformanceMission['mission']['api']): Promise<void> {
   for (const url of [api.endereco, healthUrl(api)])
     if (await responds(url))
       throw new Error(
@@ -75,7 +75,10 @@ const timedOut = (error: unknown) =>
  * A call that did not go straight to the API address went through a proxy. With the version
  * stopped, the same call must fail; an answer means another backend is behind it.
  */
-async function assertSameBackend(input: CaptureInput, taken: Capture): Promise<void> {
+export async function assertSameBackend(
+  input: Pick<CaptureInput, 'api' | 'environment'> & { script: { caminho: string } },
+  taken: { visitas: readonly { endereco: string }[] },
+): Promise<void> {
   const api = new URL(input.api!).origin
   const addresses = new Set(taken.visitas.map((visit) => visit.endereco))
   for (const address of [...addresses].filter((item) => new URL(item).origin !== api)) {

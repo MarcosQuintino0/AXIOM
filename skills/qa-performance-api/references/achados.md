@@ -161,7 +161,7 @@ Você escreve texto e referências. Os tempos, porcentagens e contagens vêm das
 ## O que o painel usa
 
 - `nome`, em `achados` e em `sem_recomendacao`: o nome que uma pessoa reconhece, como "Relatório de comissões". Preencha sempre; sem ele o painel mostra o texto da API.
-- `conjunto`, no topo: o `--id` da comparação em que a cópia com **todas** as mudanças comprovadas juntas foi medida contra o original. É o "Sistema inteiro" do painel e só existe com **duas ou mais mudanças comprovadas**: com uma só, omita (o bloco some); com duas ou mais e sem ele, o painel diz que o conjunto não foi medido. Só aparece como ganho quando o veredito é comprovado.
+- `conjunto`, no topo: o `--id` da comparação em que a cópia com **todas** as mudanças comprovadas juntas foi medida contra o original. Use um teste k6 que chame todas as APIs alteradas: o painel mostra o nome da API declarada nele. É o "Sistema inteiro" do painel e só existe com **duas ou mais mudanças comprovadas**: com uma só, omita (o bloco some); com duas ou mais e sem ele, o painel diz que o conjunto não foi medido. Só aparece como ganho quando o veredito é comprovado.
 - O relatório recusa o `conjunto` quando:
   - é a mesma comparação de um achado: meça todas as mudanças juntas em outra comparação;
   - parte de uma versão original diferente da dos achados: compare com a mesma;
@@ -207,3 +207,5 @@ Todo risco cita evidência. A CLI recusa o que o dev não consegue usar:
 São recusados "não foi medido" (ou testado) e tarefas como "conferir em homologação", no risco, na evidência dele e em `passos`. O primeiro se responde pelo código, e o segundo é trabalho do QA: leve para `nao_verificado`, que vai para o painel. A recusa olha as frases comuns, não o sentido: a regra vale mesmo quando o texto passa. Se ela recusar uma frase legítima, reescreva-a. Se uma fonte não foi entregue, como o frontend, isso também é um limite do teste, e não uma pergunta ao dev.
 
 Um achado sem `comparacao` fica como hipótese e não vira chamado. `sem_recomendacao` aceita o ID de uma evidência, um arquivo da pasta de evidências ou `fonte:linha`.
+
+`substituidas` também aceita o `--id` de comparações de tela e de tela e API juntas. A tentativa antiga aparece como "Substituída, não aplicar".

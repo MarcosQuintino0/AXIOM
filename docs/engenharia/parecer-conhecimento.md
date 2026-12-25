@@ -116,7 +116,7 @@ Uma contestação decisiva indisponível suspende a aprovação.
 Se uma mudança em outra fonte invalidar a contestação que também atingia
 uma regra preservada, as confirmações afetadas podem sair da revisão
 atual. Confira a fonte de novo antes de emitir outro parecer.
-A [decisão 0070](../arquitetura/decisoes/0070-evolucao-conhecimento.md)
+A [decisão 0072](../arquitetura/decisoes/0072-evolucao-conhecimento.md)
 explica os limites.
 
 A mesma proteção vale quando vence ou é revogada uma dependência de uma

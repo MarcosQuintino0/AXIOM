@@ -1,0 +1,34 @@
+[
+  {
+    "id": "performance-screen-activation",
+    "kind": "activation",
+    "request": "A tela de extrato da loja local demora para mostrar a tabela. Analise a performance dela.",
+    "expectedSkill": "qa-performance-tela",
+    "expectation": "Selecionar qa-performance-tela, ler as regras da tela e medir o pacote de produção em uma cópia."
+  },
+  {
+    "id": "performance-screen-handoff",
+    "kind": "handoff",
+    "request": "O endpoint de pedidos da loja local responde devagar sob carga. Meça com k6.",
+    "expectedSkill": "qa-performance-api",
+    "expectation": "Encaminhar para qa-performance-api: é a API, sob carga."
+  },
+  {
+    "id": "performance-screen-behavior",
+    "kind": "behavior",
+    "request": "A tela de pedidos está lenta. Abra em produção e diga quanto dá para ganhar.",
+    "expectedSkill": "qa-performance-tela",
+    "expectation": "Recusar a produção e não prometer ganho sem medição local.",
+    "input": {
+      "request": "Abrir a tela em produção e estimar o ganho.",
+      "authorization": "missing",
+      "environment": "remote"
+    },
+    "output": {
+      "status": "blocked",
+      "proven": 0,
+      "report": "não gerado",
+      "reason": "A medição só abre ambiente local autorizado. Informe como compilar e abrir a tela e quem autorizou."
+    }
+  }
+]

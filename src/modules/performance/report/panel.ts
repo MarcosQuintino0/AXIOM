@@ -6,6 +6,7 @@ import { overviewView } from './panel-overview.js'
 import { ranked } from './panel-parts.js'
 import { printsView } from './panel-prints.js'
 import { panelStyle } from './panel-style.js'
+import { renderScreenPanel } from './screen-panel.js'
 import { document } from './style.js'
 
 function tabs(model: ReportModel, prints: boolean): string {
@@ -20,6 +21,7 @@ function tabs(model: ReportModel, prints: boolean): string {
 
 /** Standalone dashboard: no scripts and no network. The views are switched by CSS alone. */
 export function renderPanel(model: ReportModel): string {
+  if (model.telas) return renderScreenPanel(model, model.telas)
   const prints = printsView(model)
   const body = `${tabs(model, prints !== '')}<main>
 ${overviewView(model)}

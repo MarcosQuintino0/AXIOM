@@ -33,6 +33,8 @@ export interface ToolPlan {
   cacheVolume?: { name: string; target: string }
   /** Set when the container must reach a service published on the host. */
   hostGateway?: boolean
+  /** Memory limit of the container; 2g when absent. */
+  memory?: string
   /** Command output to keep as the result when the tool prints instead of writing a file. */
   captureStdout?: boolean
 }
