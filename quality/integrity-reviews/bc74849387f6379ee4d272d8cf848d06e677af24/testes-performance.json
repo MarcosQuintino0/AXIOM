@@ -2,42 +2,42 @@
   {
     "id": "f207b3170cd111d3df4f1b4c017d5b59462ddf22143e4fa3d0e42f831c680dda",
     "reason": "O clique ambíguo agora é lido uma vez, sem comparar três leituras: a mensagem com 2 elementos e nth=0 continua conferida. O efeito de um passo que falha no veredito é coberto em tests/unit/performance-behavior.test.ts.",
-    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/tree/codex/improvement/testes-performance",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/pull/141",
     "replacement": "tests/browser/performance-behavior.test.ts",
     "replacementHash": "bc181e71492410e78904e594b7154bccd2f4fc4d9ee8126ed5c4b0e6495b6531"
   },
   {
     "id": "f2e8853218f7a6529efde016c241e3f83c5185c1d64874e324199aff35e9fbdd",
     "reason": "A lista esperada cresceu com os casos de pastas geradas trazidos do outro arquivo; os três caminhos de antes continuam na lista.",
-    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/tree/codex/improvement/testes-performance",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/pull/141",
     "replacement": "tests/unit/performance-ignored-files.test.ts",
     "replacementHash": "77c9ba746ee2bb0eb5e971842aa5490f9767daaf30cc9ccee572d935cb178184"
   },
   {
     "id": "9f79db6aef4a07de7ef55ee89c65a8a775bf1ac3b040b496bc7a69c32b89f51a",
     "reason": "Os três exemplos de porcentagem de speedText entraram na tabela do teste que já cobria a mesma função.",
-    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/tree/codex/improvement/testes-performance",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/pull/141",
     "replacement": "tests/unit/performance-panel.test.ts",
     "replacementHash": "47a991687635683d492f4607a84274dae439570784522bd3f1463c1480d2eb58"
   },
   {
     "id": "579dde245eeba4c9975311dbfcc7244e87fc9c3046ad94ccb6249821568ffc51",
     "reason": "As mesmas chamadas de speedText viraram linhas de uma tabela, com os mesmos valores esperados.",
-    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/tree/codex/improvement/testes-performance",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/pull/141",
     "replacement": "tests/unit/performance-panel.test.ts",
     "replacementHash": "47a991687635683d492f4607a84274dae439570784522bd3f1463c1480d2eb58"
   },
   {
     "id": "75bd747f0c6b900171eed62ce8240e4dbddd3295dfb4717ccca43100754a5ed8",
     "reason": "Os arquivos de build na raiz, em pasta pública e a rota app/build entraram no teste de pastas ignoradas do diff, com a mesma conferência de withoutGenerated.",
-    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/tree/codex/improvement/testes-performance",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/pull/141",
     "replacement": "tests/unit/performance-ignored-files.test.ts",
     "replacementHash": "77c9ba746ee2bb0eb5e971842aa5490f9767daaf30cc9ccee572d935cb178184"
   },
   {
     "id": "3adb272e0288fe30e609c1af143f322fe12c2cc035dafd9277740751d594f07a",
     "reason": "O teste de chamadas a mais sem teste de carga já montava o mesmo caso; recebeu o aviso no chamado e no painel.",
-    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/tree/codex/improvement/testes-performance",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/pull/141",
     "replacement": "tests/unit/performance-report-screen.test.ts",
     "replacementHash": "b5ed158ac6dec46a2a046f60447900846412bec809408cc271fcf0c8f2836ad6"
   }
