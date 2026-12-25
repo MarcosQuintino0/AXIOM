@@ -18,6 +18,8 @@ import type { FileRun, Manifest } from './verify.js'
 type Platform = Manifest['platform']
 // The machines of public repositories have four cores on both systems.
 const WORKERS = 4
+// The slowest file takes under three minutes. Longer silence means that a file is stuck.
+const SILENCE_MS = 300_000
 const posix = (file: string) => relative('.', resolve(file)).replaceAll('\\', '/')
 
 /** Weights of one system, borrowing the other while a system has no measurements. */
@@ -31,9 +33,27 @@ export function weights(files: string[], platform: Platform, saved: unknown, wor
   )
 }
 
+/** The timeout of node:test does not end a file that keeps a server or process open. */
+function watchdog(limit: number) {
+  const running = new Set<string>()
+  const timer = setTimeout(() => {
+    console.error('Parado há ' + limit / 1000 + ' s:', [...running].join(', '))
+    process.stderr.write('', () => process.exit(1))
+  }, limit)
+  return {
+    start: (file: string) => running.add(file),
+    end: (file: string) => {
+      running.delete(file)
+      timer.refresh()
+    },
+    stop: () => clearTimeout(timer),
+  }
+}
+
 async function observe(files: string[], concurrency: number) {
   const rows = manifest(files)
   const durations = new Map<string, number>()
+  const watch = watchdog(Number(process.env.QA_SILENCE_MS ?? SILENCE_MS))
   const stream = run({
     files,
     concurrency,
@@ -46,13 +66,20 @@ async function observe(files: string[], concurrency: number) {
     rows.record(entry, true)
     console.error('FALHOU', entry.file, entry.name, entry.details.error)
   })
+  const names = new Set(files)
+  stream.on('test:dequeue', (entry) => {
+    const file = posix(entry.name)
+    if (names.has(file)) watch.start(file)
+  })
   stream.on('test:complete', (entry) => {
     const path = resolve(entry.file ?? '.')
-    if (entry.line === 1 && entry.column === 1 && resolve(entry.name) === path)
-      durations.set(posix(path), Math.round(entry.details.duration_ms))
+    if (entry.line !== 1 || entry.column !== 1 || resolve(entry.name) !== path) return
+    durations.set(posix(path), Math.round(entry.details.duration_ms))
+    watch.end(posix(path))
   })
   stream.resume()
   await finished(stream)
+  watch.stop()
   return { cases: rows.results(), durations }
 }
 
@@ -153,4 +180,6 @@ async function main(env: NodeJS.ProcessEnv) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   await main(process.env)
+  // The report is written. A process left open by a test must not hold the machine.
+  process.stdout.write('', () => process.exit())
 }
