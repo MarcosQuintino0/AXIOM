@@ -1,0 +1,38 @@
+name: Prova de cobertura unica
+on:
+  pull_request:
+    branches: [develop]
+permissions:
+  contents: read
+env:
+  QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+jobs:
+  unica:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chromium --only-shell
+      - name: All tests on one machine, raw coverage left untouched
+        run: |
+          export PLAN=$(node -e "console.log(JSON.stringify({mode:'completo',windows:true,tests:'all',shards:[1]}))")
+          SHARD=1 QA_COVERAGE=true node --import tsx scripts/ci/shard.ts
+      - name: One c8 report over the untouched files
+        if: always()
+        run: |
+          rm -rf coverage/raw && mv coverage/tmp coverage/raw
+          du -sh coverage/raw
+          npm run coverage:report
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-single
+          path: coverage/coverage-final.json

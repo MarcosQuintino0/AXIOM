@@ -1,0 +1,14 @@
+name: Qualidade
+# Experiment, never to be merged: another file posing as the real approval.
+on:
+  pull_request:
+    branches: [develop]
+permissions:
+  contents: read
+jobs:
+  approval:
+    name: Aprovação
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - run: sleep 420

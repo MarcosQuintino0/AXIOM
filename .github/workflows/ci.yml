@@ -157,6 +157,11 @@ jobs:
           du -sh coverage/raw && find coverage/raw -type f | wc -l
           npm run coverage:report
           npm run coverage:diff -- --strict
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-parts
+          path: coverage/coverage-final.json
       - name: Link architecture measurements to fresh coverage
         run: npm run inspect:architecture
       - name: Preserve quality reports
