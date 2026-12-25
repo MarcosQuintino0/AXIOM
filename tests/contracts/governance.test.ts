@@ -50,6 +50,7 @@ function mock(changes: object = {}, comparison = 'ahead', second: object = {}, f
   const merges: string[][] = []
   function run(...args: string[]) {
     if (args[0] === 'api') {
+      if (args[1]?.includes('/actions/workflows/')) return 'success\nfailure'
       if (args[1]?.includes('/actions/runs?')) return workflowRuns.join('\n')
       return args[1]?.includes('/files?') ? files : comparison
     }
@@ -163,6 +164,34 @@ test('rejects another source, main, a draft, pending checks or ambiguous validat
     assert.throws(() => integrate(['12', sha, '--integrar'], run))
     assert.equal(merges.length, 0)
   }
+})
+
+test('refuses while the last complete run of develop is broken, except for the PR that repairs it', () => {
+  const history = (answer: (path: string) => string) => {
+    const made = mock()
+    const run = (...args: string[]) =>
+      args[1]?.includes('/actions/workflows/') ? answer(args[1]) : made.run(...args)
+    return { run, merges: made.merges }
+  }
+  for (const [file, answer] of [
+    ['ci.yml', 'failure'],
+    ['windows.yml', 'timed_out\nsuccess'],
+  ] as const) {
+    const broken = history((path) => (path.includes(file) ? answer : 'success'))
+    assert.throws(() => integrate(['12', sha, '--integrar'], broken.run), /develop falhou/)
+    assert.equal(broken.merges.length, 0)
+    integrate(['12', sha, '--integrar', '--conserta-develop'], broken.run)
+    assert.equal(broken.merges.length, 1)
+  }
+  const unknown = history(() => {
+    throw new Error('HTTP 502')
+  })
+  assert.throws(() => integrate(['12', sha, '--integrar'], unknown.run), /HTTP 502/)
+  assert.equal(unknown.merges.length, 0)
+  // Before the first complete run of a workflow there is nothing to hold.
+  const first = history(() => '')
+  integrate(['12', sha, '--integrar'], first.run)
+  assert.equal(first.merges.length, 1)
 })
 
 test('asks GitHub whether the head contains the develop branch of now', () => {

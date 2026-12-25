@@ -103,8 +103,8 @@ test('publishes the plan for the other jobs and weighs files by system', (t) => 
   const root = mkdtempSync(join(tmpdir(), 'qa-ci-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const output = join(root, 'output')
-  publish({ mode: 'texto', windows: false, tests: ['a'], shards: [1] }, output, 5)
-  assert.match(readFileSync(output, 'utf8'), /mode=texto\nwindows=false\nshards=\[1\]\nstarted=5/)
+  publish({ mode: 'mudanca', windows: false, tests: 'all', shards: [1] }, output, 5)
+  assert.match(readFileSync(output, 'utf8'), /mode=mudanca\nwindows=false\nshards=\[1\]\nstarted=5/)
   const alone = 'tests/contracts/consumer-install.test.ts'
   const saved = { linux: { [alone]: 8, b: 8 }, windows: { [alone]: 4, b: 4 } }
   assert.deepEqual(weights([alone, 'b'], 'linux', saved), { [alone]: 8, b: 2 })

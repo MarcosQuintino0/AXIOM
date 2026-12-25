@@ -95,7 +95,7 @@ test('differential: every program bash runs is a program the checker approved', 
   const runs: { command: string; approved: Set<string> }[] = []
   const script = [
     ...['echo', 'grep', 'cut', 'head', 'printf', 'curl'].map(
-      (name) => `${name}() { printf '%s %s\\n' ${name} "$*" >> "$QA_LOG"; }`,
+      (name) => `${name}() { builtin printf '%s %s\\n' ${name} "$*" >> "$QA_LOG"; }`,
     ),
     'export BASE=http://127.0.0.1:8088',
   ]
@@ -113,18 +113,24 @@ test('differential: every program bash runs is a program the checker approved', 
         if (word.t === 'sub') for (const inner of word.line.items) approved.add(programOf(inner))
     }
     runs.push({ command, approved })
-    script.push(`printf '%s\\n' '#${runs.length - 1}' >> "$QA_LOG"`, parsed.text)
+    script.push(`builtin printf '%s\\n' '#${runs.length - 1}' >> "$QA_LOG"`, parsed.text)
   }
   assert.ok(runs.length > 20, `only ${runs.length} commands were accepted`)
-  spawnSync('bash', ['-c', script.join('\n')], {
+  // Through the standard input: bash on Windows silently cuts a long argument.
+  spawnSync('bash', [], {
     cwd: dir,
     encoding: 'utf8',
-    input: '',
+    input: script.join('\n') + '\n',
     timeout: 60_000,
     env: { ...process.env, QA_LOG: log },
   })
+  const lines = readFileSync(log, 'utf8').split('\n').filter(Boolean)
+  // Without this, a log that stayed empty or stopped halfway would approve the rest.
+  const reached = lines.filter((line) => line.startsWith('#')).length
+  assert.equal(reached, runs.length, 'bash did not reach every command')
+  assert.ok(lines.length >= 2 * runs.length, 'bash ran little')
   let current = -1
-  for (const line of readFileSync(log, 'utf8').split('\n').filter(Boolean)) {
+  for (const line of lines) {
     if (line.startsWith('#')) {
       current = Number(line.slice(1))
       continue

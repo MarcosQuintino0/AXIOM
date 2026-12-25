@@ -4,13 +4,14 @@ import { pathToFileURL } from 'node:url'
 
 import type { Plan } from './plan.ts'
 
+type Plans = typeof import('./plan.ts')
+
 export interface FileRun {
   file: string
   ms: number
   tests: number
   failed: number
   disabled: number
-  text: boolean
 }
 
 export interface Manifest {
@@ -26,14 +27,12 @@ export interface Evidence {
   needs: Record<string, { result?: string } | undefined>
   manifests: Manifest[]
   tests: string[]
-  textTests: string[]
 }
 
+/** On Windows the static checks only repeat Linux, so a chosen run leaves them out. */
 function requiredJobs({ plan, platform }: Evidence) {
-  const suite = plan.shards.length ? ['test'] : []
-  if (platform === 'windows') return plan.mode === 'texto' ? ['plan'] : ['plan', 'static', ...suite]
-  const coverage = plan.mode === 'codigo' || plan.mode === 'completo' ? ['coverage'] : []
-  return ['plan', 'static', ...suite, ...coverage]
+  if (platform === 'linux') return ['plan', 'static', 'test', 'coverage']
+  return plan.mode === 'mudanca' ? ['plan', 'test'] : ['plan', 'static', 'test']
 }
 
 function parts({ plan, platform, manifests }: Evidence) {
@@ -62,27 +61,13 @@ function files({ plan, manifests, tests }: Evidence) {
   return errors
 }
 
-function documents({ plan, platform, manifests, textTests }: Evidence) {
-  if (platform !== 'linux' || plan.tests !== 'all') return []
-  const listed = new Set(textTests)
-  return manifests
-    .flatMap((part) => part.files)
-    .filter((row) => row.text && !listed.has(row.file))
-    .map((row) => 'Lê documentos. Adicione a quality/text-tests.json: ' + row.file)
-}
-
 /** Problems that block the approval. An empty list approves. */
 export function verify(evidence: Evidence) {
   const errors = requiredJobs(evidence)
     .filter((job) => evidence.needs[job]?.result !== 'success')
     .map((job) => 'Trabalho exigido sem sucesso: ' + job)
-  if (!evidence.plan.shards.length && evidence.plan.tests.length)
-    errors.push('O plano tem testes e nenhuma parte para rodar')
-  if (
-    evidence.plan.shards.length &&
-    !(evidence.platform === 'windows' && evidence.plan.mode === 'texto')
-  )
-    errors.push(...parts(evidence), ...files(evidence), ...documents(evidence))
+  if (!evidence.plan.shards.length) errors.push('Plano sem partes')
+  errors.push(...parts(evidence), ...files(evidence))
   return errors
 }
 
@@ -114,18 +99,18 @@ export function summary(evidence: Evidence, errors: string[], minutes: number) {
   ].join('\n')
 }
 
-function main(env: NodeJS.ProcessEnv) {
+async function main(env: NodeJS.ProcessEnv) {
+  // Node runs this file without the compiler, so the sibling is loaded by its real name.
+  // type rationale: the same module that the other scripts import.
+  const plans = (await import(String(new URL('./plan.ts', import.meta.url)))) as Plans
   const all = globSync('tests/**/*.test.ts').map((file) => file.replaceAll('\\', '/'))
   const evidence: Evidence = {
-    // type rationale: output of the plan job of this run.
-    plan: JSON.parse(env.PLAN || '{"mode":"completo","tests":"all","shards":[]}') as Plan,
+    plan: plans.unpack(env.PLAN || '{"mode":"completo","tests":"all","shards":[]}'),
     platform: env.QA_PLATFORM === 'windows' ? 'windows' : 'linux',
     // type rationale: the needs context that GitHub serializes.
     needs: JSON.parse(env.NEEDS ?? '{}') as Evidence['needs'],
     manifests: manifestsIn('artifacts/ci'),
     tests: all,
-    // type rationale: versioned list under review.
-    textTests: JSON.parse(readFileSync('quality/text-tests.json', 'utf8')) as string[],
   }
   const errors = verify(evidence)
   const minutes = (Date.now() - Number(env.STARTED || Date.now())) / 60_000
@@ -136,4 +121,5 @@ function main(env: NodeJS.ProcessEnv) {
   if (errors.length) process.exitCode = 1
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.env)
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  await main(process.env)
