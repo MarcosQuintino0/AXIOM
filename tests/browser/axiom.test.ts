@@ -46,7 +46,12 @@ test('manual QA can inspect completed steps and keep a local comment on desktop 
       await click('Parecer')
       assert.match(await page.getByRole('textbox').inputValue(), /Parecer: Reprovado/)
       await page.getByRole('textbox').fill('Revisar <script> em nova entrega')
+      // Saving posts a form and loads the page again. Reloading before that load ends races the
+      // save, so wait for it and for the confirmation on screen.
+      const saved = page.waitForEvent('load')
       await click('Salvar rascunho local')
+      await saved
+      await page.getByText('Rascunho salvo').waitFor()
       await page.reload()
       assert.equal(await page.getByRole('textbox').inputValue(), 'Revisar <script> em nova entrega')
       await click('Tema claro')
