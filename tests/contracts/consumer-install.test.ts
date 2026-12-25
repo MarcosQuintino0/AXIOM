@@ -13,7 +13,7 @@ import { port, present } from '../support/fixtures.js'
 
 const execute = promisify(execFile)
 const checkout = fileURLToPath(new URL('../..', import.meta.url))
-const packageName = 'qa-intelligence'
+const packageName = 'axiom-qa'
 const flags = ['--offline', '--ignore-scripts', '--no-audit', '--no-fund']
 // Installing the browser measurement packages takes over a minute on the Windows runner.
 const options = { encoding: 'utf8', timeout: 180_000, windowsHide: true } as const
@@ -154,7 +154,7 @@ function stockSteps(expected: string) {
 async function checkRegression(dir: string, baseUrl: string) {
   const input = JSON.stringify({ baseUrl, steps: stockSteps('5') })
   const source = [
-    "import { runRegression } from 'qa-intelligence/regression'",
+    "import { runRegression } from 'axiom-qa/regression'",
     'const result=await runRegression(JSON.parse(process.argv[1]))',
     'console.log(JSON.stringify(result))',
   ].join('\n')
@@ -228,7 +228,7 @@ async function checkReport(dir: string, installed: string, url: string) {
 
 async function checkAvailableSummary(dir: string) {
   const source = [
-    "import { summarizeCleanup } from 'qa-intelligence/cleanup-summary'",
+    "import { summarizeCleanup } from 'axiom-qa/cleanup-summary'",
     "const reservation = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e'",
     "const identity = {mission:'example', suite:'read', worker:'local', case:'saved', attempt:'one'}",
     "const resources = [{key:'first', id:'fixture', stage:'undone', reference:'private'}]",
@@ -263,7 +263,7 @@ test('a clean offline consumer runs the packaged CLI, regression, dashboard and 
   )
   await t.test('the public cleanup summary withholds missing proof', async () => {
     const source = [
-      "import { summarizeCleanup } from 'qa-intelligence/cleanup-summary'",
+      "import { summarizeCleanup } from 'axiom-qa/cleanup-summary'",
       'const journal = { history: () => [], receipt: () => undefined }',
       "const result = summarizeCleanup(journal, '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e', 1000)",
       'console.log(JSON.stringify(result))',

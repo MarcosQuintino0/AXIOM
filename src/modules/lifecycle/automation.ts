@@ -1,4 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 
@@ -34,11 +35,28 @@ import { beginAttempt, optionalStat, readReceipt, textRequired, versionTarget } 
 type Confirmed = ReturnType<typeof confirmed>
 type VerifiedRetest = ReturnType<typeof recheckedRetest>
 
+// Tests approved before the project was renamed import the former package and never change.
+const packages = ['axiom-qa', 'qa-intelligence'] as const
+type Package = (typeof packages)[number]
+
+/** Import name that the QA project can load: one installed under the former name keeps it. */
+function installedPackage(root: string): Package {
+  const { resolve } = createRequire(join(root, 'package.json'))
+  const loads = (name: Package) => {
+    try {
+      return !!resolve(name + '/regression')
+    } catch {
+      return false
+    }
+  }
+  return packages.find(loads) ?? packages[0]
+}
+
 /** Emit a standalone ESM test that invokes the public regression runner. */
-function testSource(title: string, steps: readonly ExperimentStepInput[]) {
+function testSource(title: string, steps: readonly ExperimentStepInput[], from: Package) {
   validateFixture(title)
   validateSteps(steps)
-  return `import test from 'node:test'\nimport assert from 'node:assert/strict'\nimport { runRegression } from 'qa-intelligence/regression'\n\nconst steps = ${JSON.stringify(steps, null, 2)}\n\ntest(${JSON.stringify(title)}, async () => {\n  const result = await runRegression({ baseUrl: process.env.QA_BASE_URL, steps })\n  assert.equal(result.status, 'passed',\n    \`Regressão: \${result.status} na etapa \${result.error?.step ?? '?'} (\${result.error?.action ?? '?'})\`)\n})\n`
+  return `import test from 'node:test'\nimport assert from 'node:assert/strict'\nimport { runRegression } from '${from}/regression'\n\nconst steps = ${JSON.stringify(steps, null, 2)}\n\ntest(${JSON.stringify(title)}, async () => {\n  const result = await runRegression({ baseUrl: process.env.QA_BASE_URL, steps })\n  assert.equal(result.status, 'passed',\n    \`Regressão: \${result.status} na etapa \${result.error?.step ?? '?'} (\${result.error?.action ?? '?'})\`)\n})\n`
 }
 
 function prepareOutput(root: string, output: unknown, finding: string) {
@@ -97,9 +115,11 @@ export function validatedAutomation(
     purpose === 'suite' ? 'Plano da regressão alterado' : 'Passos da regressão alterados',
   )
   validateSteps(steps)
-  const source = testSource(title, steps)
+  const source = packages
+    .map((name) => testSource(title, steps, name))
+    .find((text) => digest(text) === testHash)
   check(
-    digest(source) === testHash,
+    source,
     purpose === 'suite' ? 'Teste gerado alterado' : 'O teste não corresponde à automação validada',
   )
   return { title, test, testHash, steps, source }
@@ -277,7 +297,7 @@ export async function automate(
   if (!proof.proven) return session.finish('validation-failed', { validation, ...proof.rejection })
 
   availableOutput(ctx.root, output.relative, bug.finding)
-  const source = testSource(title, steps)
+  const source = testSource(title, steps, installedPackage(ctx.root))
   const completed = session.finish('validated', {
     validation,
     guards: proof.guards,

@@ -89,7 +89,7 @@ A fila organiza quem combina de usá-la. Ela não impede que alguém ligue cont�
 
 ## Configuração
 
-O endereço do servidor é um dado privado. Ele fica em `~/.qa-intelligence/laboratorio.json`, fora do repositório. Exemplo com dados fictícios:
+O endereço do servidor é um dado privado. Ele fica em `~/.axiom/laboratorio.json`, fora do repositório. Exemplo com dados fictícios:
 
 ```json
 {

@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { runRegression } from 'qa-intelligence/regression'
+import { runRegression } from 'axiom-qa/regression'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const legacy = join(root, 'src/cli.mjs')

@@ -58,7 +58,7 @@ Um valor diferente do esperado nas duas rodadas reprova. Queda de conexão, prod
 
 ## Perfil de um produto por arquivo
 
-Use apenas dados sintéticos e alvos de laboratório explicitamente autorizados. Guarde o perfil e o histórico em diretório privado fora da árvore Git e da reserva cega. Aponte AXIOM_PROFILE para um arquivo JSON local. Escolha uma pasta exclusiva em AXIOM_HOME ou use a pasta padrão `.qa-intelligence/axiom` do usuário. O arquivo axiom.db guarda dados em texto simples. Restrinja o acesso pelo sistema operacional. Não configure dados pessoais, tokens nos campos de negócio ou campos sensíveis. O serviço não tem autenticação multiusuário. Não publique a porta nem a encaminhe.
+Use apenas dados sintéticos e alvos de laboratório explicitamente autorizados. Guarde o perfil e o histórico em diretório privado fora da árvore Git e da reserva cega. Aponte AXIOM_PROFILE para um arquivo JSON local. Escolha uma pasta exclusiva em AXIOM_HOME ou use a pasta padrão `.axiom/axiom` do usuário. O arquivo axiom.db guarda dados em texto simples. Restrinja o acesso pelo sistema operacional. Não configure dados pessoais, tokens nos campos de negócio ou campos sensíveis. O serviço não tem autenticação multiusuário. Não publique a porta nem a encaminhe.
 
 Exemplo fictício de perfil com IDs numéricos internos do Zoho. Substitua os identificadores antes de usar. A versão deve identificar os componentes efetivamente servidos ao laboratório.
 

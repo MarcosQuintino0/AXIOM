@@ -165,7 +165,7 @@ Se o observador encontrar resíduo, a tentativa volta para recuperação e conse
 O supervisor que já tem acesso ao diário pode consultar o resultado para um relatório autorizado. Defina o prazo em milissegundos pela política de divulgação do produto. Use um inteiro positivo seguro. Guarde o diário, o identificador e o prazo no supervisor.
 
 ```js
-import { summarizeCleanup } from 'qa-intelligence/cleanup-summary'
+import { summarizeCleanup } from 'axiom-qa/cleanup-summary'
 
 const resumo = summarizeCleanup(journal, reservation, maxAgeMs)
 ```

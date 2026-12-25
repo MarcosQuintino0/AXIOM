@@ -30,7 +30,7 @@ function workspace(context: TestContext) {
   context.after(() => rmSync(root, { recursive: true, force: true }))
   writeFileSync(
     join(root, 'package.json'),
-    JSON.stringify({ name: 'qa-intelligence', type: 'module' }),
+    JSON.stringify({ name: 'axiom-qa', type: 'module' }),
   )
   return root
 }
