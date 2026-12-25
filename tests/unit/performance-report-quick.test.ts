@@ -126,3 +126,21 @@ test('a quick proof never stands for a load test', async (t) => {
   assert.deepEqual(untested, ['GET /orders'])
   assert.match(problems.list.join(), /prova rápida, que não mede carga/)
 })
+
+test('the queries of the first call cannot be left out of a quick proof', async (t) => {
+  const { load, dir } = quickMission(t)
+  for (const version of ['original', 'alterada'])
+    writeFileSync(
+      path.join(dir, `diagnosticos/listar-pedidos-${version}.json`),
+      JSON.stringify({
+        requisicoes: [
+          {
+            requisicao: 'GET /orders',
+            consultas_na_primeira_chamada: 1,
+            tempo_sql_por_requisicao_ms: 1,
+          },
+        ],
+      }),
+    )
+  await assert.rejects(load(), /"consultas_na_primeira_chamada" não é o que/)
+})

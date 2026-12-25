@@ -269,17 +269,20 @@ async function firstCalls(context: IntegrityContext, file: string): Promise<[str
 /** Counts shown to the developer: the largest among the reads both versions answered. */
 async function checkFirstCalls(context: IntegrityContext, comparison: Comparacao): Promise<void> {
   const first = comparison.consultas_na_primeira_chamada
-  if (!first) return
+  const quick = comparison.medida_principal === 'mediana'
+  if (!first && !quick) return
   const file = (version: string) => `diagnosticos/${comparison.id}-${version}.json`
   const original = await firstCalls(context, file(comparison.original))
   const changed = await firstCalls(context, file(comparison.alterada))
+  // A quick proof is judged by this count, so it cannot be quietly left out.
+  if (!first && !(original.length && changed.length)) return
   const largest = (calls: [string, number][], other: [string, number][]) =>
     Math.max(
       ...calls.filter(([name]) => other.some(([same]) => same === name)).map(([, count]) => count),
     )
   if (
-    largest(original, changed) === first.original &&
-    largest(changed, original) === first.alterada
+    largest(original, changed) === first?.original &&
+    largest(changed, original) === first?.alterada
   )
     return
   context.problems.add(

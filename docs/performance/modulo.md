@@ -111,7 +111,7 @@ A medida principal é o p99, o tempo dentro do qual terminam 99 de cada 100 cham
 
 `comparar --rapido` responde à pergunta "ficou mais rápido para uma pessoa?" em poucos minutos e sem k6. As versões alternam nos mesmos cinco pares. Em cada rodada há uma chamada de aquecimento e pelo menos seis chamadas cronometradas, uma por vez, durante cinco segundos ou mais. Em uma API muito lenta bastam três chamadas, depois de 15 segundos. O que decide é o tempo típico, porque poucas chamadas não dizem nada sobre as mais lentas.
 
-As exigências são as mesmas: respostas iguais, ganho a favor nos cinco pares, pelo menos 10% ou o dobro do ruído e relevância prática. O ruído sai das próprias rodadas do original, as ímpares contra as pares, com limite de 40%. A primeira chamada de cada rodada também precisa melhorar pelo menos metade do ganho. Sem isso, a mudança pode ser só um cache, que não ajuda quem abre a página uma vez.
+As exigências são as mesmas: respostas iguais, ganho a favor nos cinco pares, pelo menos 10% ou o dobro do ruído e relevância prática. O ruído sai das próprias rodadas do original, as ímpares contra as pares, com limite de 40%. A primeira chamada de cada rodada também precisa melhorar pelo menos metade do ganho. Sem isso, a mudança pode ser só um cache, que não ajuda quem abre a página uma vez. A contagem de consultas da primeira chamada confirma isso. Um cache que não envolve o banco depende só do tempo e, em uma API rápida com partida lenta, ainda pode passar: confira no diff.
 
 Os dados são restaurados a cada rodada. Se isso demora e o sistema só lê, sem cache externo, `--restaurar-uma-vez` restaura só no início, e a CLI recusa a opção se algo gravar no banco durante a conferência.
 

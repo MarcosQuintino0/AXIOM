@@ -227,10 +227,12 @@ test('a round leaves out the first call and writes the summary the report reads'
 })
 
 test('a call works after a pause longer than the backend keeps a connection', async (t) => {
-  const server = createServer((_, reply) => reply.end('{}'))
+  const headers: (string | undefined)[] = []
+  const server = createServer((received, reply) => {
+    headers.push(received.headers.connection)
+    reply.end('{}')
+  })
   server.keepAliveTimeout = 50
-  let connections = 0
-  server.on('connection', () => connections++)
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
   t.after(() => server.close())
   const address = server.address()
@@ -240,5 +242,5 @@ test('a call works after a pause longer than the backend keeps a connection', as
   // Blocks the event loop, as reading a plan does, so the closed connection is not noticed.
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500)
   assert.equal((await request({ url })).status, 200)
-  assert.equal(connections, 2)
+  assert.deepEqual(headers, ['close', 'close'])
 })
