@@ -5,6 +5,7 @@ results/
 *.zip
 .env*
 !.env.example
+!.env.exemplo.modelo
 *.log
 **/storageState.json
 /coverage/

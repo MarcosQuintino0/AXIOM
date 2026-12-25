@@ -1,0 +1,133 @@
+import { type Campo, ehEscalar, ehObjeto, type Escalar, lerJson, PARTE } from './rede.ts'
+
+// Mecanismo da prova. Não altere: a conferência recusa a suíte se este arquivo mudar.
+
+const UM_DIA = 86_400_000
+
+function outroDia(ano: number, mes: number, dia: number): Date {
+  return new Date(Date.UTC(ano, mes - 1, dia) + UM_DIA)
+}
+
+const dois = (numero: number) => String(numero).padStart(2, '0')
+
+function alterarTexto(texto: string): string {
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(.*)$/.exec(texto)
+  if (iso) {
+    const nova = outroDia(Number(iso[1]), Number(iso[2]), Number(iso[3]))
+    return nova.toISOString().slice(0, 10) + (iso[4] ?? '')
+  }
+  const br = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(texto)
+  if (br) {
+    const nova = outroDia(Number(br[3]), Number(br[2]), Number(br[1]))
+    return `${dois(nova.getUTCDate())}/${dois(nova.getUTCMonth() + 1)}/${nova.getUTCFullYear()}`
+  }
+  if (/^\d{1,15}$/.test(texto)) return String(Number(texto) + 1).padStart(texto.length, '0')
+  const decimal = /^\d+([.,])(\d+)$/.exec(texto)
+  if (decimal) {
+    const casas = decimal[2]?.length ?? 2
+    const somado = (Number(texto.replace(',', '.')) + 1).toFixed(casas)
+    return somado.replace('.', decimal[1] ?? '.')
+  }
+  if (texto === 'true' || texto === 'false') return texto === 'true' ? 'false' : 'true'
+  // Troca o último caractere: o tamanho fica igual e o limite do campo continua respeitado.
+  return texto.slice(0, -1) + (texto.endsWith('x') ? 'y' : 'x')
+}
+
+/** Um valor plausível e diferente. Em lista de opções, usa outra opção que a tela oferece. */
+export function alterar(valor: Escalar, opcoes: string[] = []): Escalar {
+  if (opcoes.includes(String(valor))) {
+    const outra = opcoes.find((opcao) => opcao !== '' && opcao !== String(valor))
+    if (outra !== undefined) return typeof valor === 'number' ? Number(outra) : outra
+  }
+  if (typeof valor === 'number') return valor + 1
+  return typeof valor === 'boolean' ? !valor : alterarTexto(valor)
+}
+
+/** Aplica a mudança em todo ponto do JSON cujo caminho (sem índices) é o do campo. */
+export function mudarJson(valor: unknown, campo: string, opcoes: string[], caminho = ''): unknown {
+  if (caminho === campo) {
+    if (ehEscalar(valor)) return alterar(valor, opcoes)
+    if (Array.isArray(valor)) return valor.slice(0, -1) as unknown[]
+  }
+  if (Array.isArray(valor)) return valor.map((item) => mudarJson(item, campo, opcoes, `${caminho}[]`))
+  if (!ehObjeto(valor)) return valor
+  return Object.fromEntries(
+    Object.entries(valor).map(([nome, item]) => [
+      nome,
+      mudarJson(item, campo, opcoes, caminho ? `${caminho}.${nome}` : nome),
+    ]),
+  )
+}
+
+function mudarFormulario(corpo: string, campo: string, opcoes: string[]): string {
+  const dados = new URLSearchParams(corpo)
+  const valores = dados.getAll(campo)
+  dados.delete(campo)
+  if (valores.length > 1) valores.slice(0, -1).forEach((valor) => dados.append(campo, valor))
+  else if (valores[0] !== undefined && valores[0] !== 'on')
+    dados.append(campo, String(alterar(valores[0], opcoes)))
+  return dados.toString()
+}
+
+/** Altera um campo do corpo enviado, no mesmo formato em que ele saiu da tela. */
+export function mudarCorpo(corpo: string, tipo: string, campo: string, opcoes: string[]): string {
+  if (tipo.includes('x-www-form-urlencoded')) return mudarFormulario(corpo, campo, opcoes)
+  if (tipo.includes('multipart/'))
+    return corpo.replace(PARTE, (parte: string, nome: string, valor: string) =>
+      nome === campo ? parte.replace(`\r\n\r\n${valor}`, () => `\r\n\r\n${alterar(valor, opcoes)}`) : parte,
+    )
+  return JSON.stringify(mudarJson(lerJson(corpo), campo, opcoes))
+}
+
+function trocarEscalares(valor: unknown, trocas: Map<Escalar, Escalar>): unknown {
+  if (ehEscalar(valor)) return trocas.get(valor) ?? valor
+  if (Array.isArray(valor)) return valor.map((item) => trocarEscalares(item, trocas))
+  if (!ehObjeto(valor)) return valor
+  return Object.fromEntries(
+    Object.entries(valor).map(([nome, item]) => [nome, trocarEscalares(item, trocas)]),
+  )
+}
+
+/**
+ * A resposta gravada cita os valores daquela rodada. Troca pelos valores enviados agora, para um
+ * teste não "acusar" a sabotagem só porque o nome único mudou.
+ */
+export function adaptarResposta(
+  corpo: string,
+  gravados: Record<string, Campo>,
+  atuais: Record<string, Campo>,
+): string {
+  const trocas = new Map<Escalar, Escalar>()
+  for (const [nome, antes] of Object.entries(gravados)) {
+    const agora = atuais[nome]
+    if (ehEscalar(antes) && ehEscalar(agora) && antes !== agora) trocas.set(antes, agora)
+  }
+  const json = lerJson(corpo)
+  if (json !== undefined) return JSON.stringify(trocarEscalares(json, trocas))
+  let texto = corpo
+  for (const [antes, agora] of trocas)
+    if (String(antes).length >= 4) texto = texto.replaceAll(String(antes), () => String(agora))
+  return texto
+}
+
+function mudarListas(valor: unknown, mudar: (lista: unknown[]) => unknown[]): unknown {
+  if (Array.isArray(valor)) return mudar(valor.map((item) => mudarListas(item, mudar)))
+  if (!ehObjeto(valor)) return valor
+  return Object.fromEntries(
+    Object.entries(valor).map(([nome, item]) => [nome, mudarListas(item, mudar)]),
+  )
+}
+
+/** Esvazia as listas ou repete o primeiro item, em JSON ou nas linhas de tabela de uma página. */
+export function mudarLista(corpo: string, tipo: 'lista-vazia' | 'item-a-mais'): string {
+  const vazia = tipo === 'lista-vazia'
+  const json = lerJson(corpo)
+  if (json !== undefined)
+    return JSON.stringify(
+      mudarListas(json, (lista) => (vazia ? [] : [...lista, ...lista.slice(0, 1)])),
+    )
+  return corpo.replace(/(<tbody[^>]*>)([\s\S]*?)(<\/tbody>)/gi, (_tudo, abre: string, meio: string, fecha: string) => {
+    const linha = /<tr[\s\S]*?<\/tr>/i.exec(meio)?.[0] ?? ''
+    return abre + (vazia ? '' : meio + linha) + fecha
+  })
+}

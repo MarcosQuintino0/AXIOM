@@ -1,7 +1,8 @@
+import { execFileSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 
 import { version } from '../../src/cli/documentation.js'
-import { requireThat } from '../../src/core/shared/assertions.js'
+import { isRecord, requireThat } from '../../src/core/shared/assertions.js'
 import { git } from './base.js'
 
 const base = 'refs/remotes/origin/develop'
@@ -56,8 +57,39 @@ export function worktrees(raw: string, inspect = status) {
     })
 }
 
-/** Report local evidence only. Squashed heads need PR verification before any cleanup. */
-export function delivery(root: string, args: string[]) {
+function gh(root: string, args: string[]) {
+  return execFileSync('gh', args, {
+    cwd: root,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+    timeout: 20_000,
+  })
+}
+
+function runsOf(text: string) {
+  const rows: unknown = JSON.parse(text)
+  requireThat(Array.isArray(rows) && rows.every(isRecord), 'Unexpected run list')
+  return rows
+}
+
+/** What the push on develop says about a merge, as it is now. Never waits and never fails. */
+function developRun(root: string, sha: string, run: typeof gh) {
+  const query = ['run', 'list', '--commit', sha, '--branch', 'develop', '--event', 'push']
+  try {
+    const rows = runsOf(run(root, [...query, '--json', 'status,conclusion,url']))
+    const done = rows.filter((row) => row.status === 'completed')
+    const red = done.find((row) => !['success', 'skipped'].includes(String(row.conclusion)))
+    if (red) return { state: 'vermelha', link: String(red.url) }
+    const open = rows.find((row) => row.status !== 'completed')
+    if (open) return { state: 'em andamento', link: String(open.url) }
+    return { state: rows.length ? 'verde' : 'sem execução para este commit' }
+  } catch {
+    return { state: 'não consultada: confira na aba Actions' }
+  }
+}
+
+/** Report evidence without changing anything. Squashed heads need PR verification before cleanup. */
+export function delivery(root: string, args: string[], run = gh) {
   const develop = git(root, 'rev-parse', '--verify', base)
   const confirmed = confirm(root, args, develop)
   const head = git(root, 'rev-parse', 'HEAD')
@@ -79,6 +111,7 @@ export function delivery(root: string, args: string[]) {
     head,
     develop,
     confirmed,
+    developRun: confirmed ? developRun(root, confirmed, run) : null,
     branches,
     stash,
     worktrees: trees,

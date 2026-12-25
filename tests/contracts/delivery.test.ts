@@ -63,8 +63,28 @@ test('local delivery checks ancestry separately from the worktree and never publ
   commit('later')
   run('update-ref', 'refs/remotes/origin/develop', 'HEAD')
   writeFileSync(join(root, 'private.txt'), 'confidential')
-  const checked = delivery(root, ['--confirmar', merged])
+  const answer = (rows: object[]) => () => JSON.stringify(rows)
+  const checked = delivery(root, ['--confirmar', merged], answer([]))
   assert.equal(checked.confirmed, merged)
+  assert.deepEqual(checked.developRun, { state: 'sem execução para este commit' })
+  const green = { status: 'completed', conclusion: 'success', url: 'https://example.test/1' }
+  const red = { status: 'completed', conclusion: 'failure', url: 'https://example.test/2' }
+  const open = { status: 'in_progress', conclusion: '', url: 'https://example.test/3' }
+  for (const [rows, expected] of [
+    [[green], { state: 'verde' }],
+    [[green, red, open], { state: 'vermelha', link: red.url }],
+    [[green, open], { state: 'em andamento', link: open.url }],
+  ] as const)
+    assert.deepEqual(
+      delivery(root, ['--confirmar', merged], answer([...rows])).developRun,
+      expected,
+    )
+  const offline = () => {
+    throw new Error('offline')
+  }
+  const unknown = delivery(root, ['--confirmar', merged], offline).developRun
+  assert.match(unknown?.state ?? '', /não consultada/)
+  assert.equal(report.developRun, null)
   assert.notEqual(checked.develop, merged)
   assert.equal(checked.worktrees[0]?.state, 'dirty')
   assert.doesNotMatch(JSON.stringify(checked), /private|confidential/)

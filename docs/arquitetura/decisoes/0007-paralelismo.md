@@ -1,6 +1,8 @@
 # 0007 · Execução em paralelo sem reduzir a suíte
 
-Estado · Aceita · 2026-12-17
+Estado · Substituída · 2026-12-17
+
+Substituída por [CI em partes conforme a mudança](2026-12-25-ci-em-partes.md).
 
 ## Contexto
 

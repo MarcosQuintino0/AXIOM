@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, readdirSync } from 'node:fs'
+import { copyFileSync, cpSync, mkdirSync, readdirSync } from 'node:fs'
 
 copyFileSync(
   new URL('../src/modules/guide/guide.css', import.meta.url),
@@ -22,4 +22,12 @@ for (const location of ['data', 'capture/runner', 'authoring/suite']) {
   const target = new URL('../dist/modules/axiom/design/fonts/', import.meta.url)
   mkdirSync(target, { recursive: true })
   for (const file of readdirSync(source)) copyFileSync(new URL(file, source), new URL(file, target))
+}
+
+// Web suite model and optional models, stored with a suffix so that this repository ignores them.
+for (const location of ['suite', 'modelos']) {
+  const path = 'modules/automation/web/' + location + '/'
+  cpSync(new URL('../src/' + path, import.meta.url), new URL('../dist/' + path, import.meta.url), {
+    recursive: true,
+  })
 }

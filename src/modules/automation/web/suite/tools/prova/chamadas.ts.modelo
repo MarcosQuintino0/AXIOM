@@ -1,0 +1,26 @@
+import type { BrowserContext, Request, TestInfo } from '@playwright/test'
+
+import { normalizarCaminho } from './rede.ts'
+
+const LIMITE = 200
+
+/** Anexa, só na falha, o que a tela chamou: método, caminho, status e duração. Nada de conteúdo. */
+export async function anexarChamadas(
+  { context }: { context: BrowserContext },
+  usar: () => Promise<void>,
+  info: TestInfo,
+): Promise<void> {
+  const linhas: string[] = []
+  const inicios = new Map<Request, number>()
+  context.on('request', (pedido) => inicios.set(pedido, Date.now()))
+  context.on('response', (resposta) => {
+    const pedido = resposta.request()
+    if (!['fetch', 'xhr', 'document'].includes(pedido.resourceType()) || linhas.length >= LIMITE) return
+    const duracao = Date.now() - (inicios.get(pedido) ?? Date.now())
+    const caminho = normalizarCaminho(pedido.url())
+    linhas.push(`${pedido.method()} ${caminho} ${resposta.status()} ${duracao}ms`)
+  })
+  await usar()
+  if (info.status !== info.expectedStatus)
+    await info.attach('chamadas-da-tela', { body: linhas.join('\n'), contentType: 'text/plain' })
+}

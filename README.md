@@ -23,6 +23,7 @@ Por exemplo, ao cancelar uma reserva, o cliente consegue usar de novo todo o sal
 | Quero | Por onde começar |
 |---|---|
 | Descobrir cenários e escrever testes HTTP com massa isolada | [Automação de API](docs/automacao-api.md) · [Skill](skills/qa-automatizar-api/SKILL.md) |
+| Automatizar uma tela em Playwright a partir de regra citada, com prova por sabotagem | [Automação de tela](docs/automacao-tela.md) · [Skill](skills/qa-automatizar-tela/SKILL.md) |
 | Ver cobertura por módulo, tela, operação e teste | [Mapa de cobertura](docs/mapa-cobertura.md) |
 | Preparar uma missão e restaurar os dados entre testes | [Guia do laboratório](docs/laboratorio.md) |
 | Escolher o que testar e qual efeito verificar | [Categorias de defeitos funcionais](docs/defeitos-funcionais.md) |
@@ -81,7 +82,7 @@ Referências órfãs ou fontes exigidas ausentes interrompem a geração.
 Revise o significado das etapas e dos [pareceres](scripts/observatory/features/decisions.ts)
 ao mudar uma regra. Os testes verificam referências e exemplos, mas a revisão
 humana ainda precisa conferir se o texto representa a regra atual.
-`npm run check` exercita a geração e a navegação. O trabalho Skills da CI
+`npm run check` exercita a geração e a navegação. O trabalho Estática Linux da CI
 também gera o HTML com `npm run skills:dashboard` e o inclui no artefato
 `qa-observatory` do PR.
 

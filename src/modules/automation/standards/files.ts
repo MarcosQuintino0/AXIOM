@@ -37,7 +37,7 @@ function selectedProfile(declared: Profile | undefined, input: string | undefine
 /** Use the scaffold's verified profile, or an explicit profile for an existing suite. */
 export function selectProject(
   cwd: string,
-  options: { path: string; profile?: string; specRoot?: string },
+  options: { path: string; profile?: string; specRoot?: string; caseTags?: boolean },
 ): Selection {
   const project = explicitDirectory(cwd, options.path)
   const marker = safeEntry(project, PROJECT)
@@ -52,6 +52,7 @@ export function selectProject(
     specRoot: normalizedScope(configuredRoot ?? fallback),
     generated: !!declared && !adoption,
     explicitSpecRoot: configuredRoot !== undefined,
+    ...(options.caseTags && { caseTags: true }),
   }
 }
 

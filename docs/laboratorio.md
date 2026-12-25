@@ -20,7 +20,11 @@ Use uma pasta de missão separada dos fontes. Copie o [modelo de missão](../exa
 
 **O que cabe ao operador.** Confira a autorização real, a origem dos dados e o isolamento da instância. Um serviço local pode enviar e-mails, acionar integrações ou gerar cobranças reais. Use uma instância de teste com esses efeitos desativados ou simulados. Se faltar uma condição, registre o bloqueio e prossiga com verificações independentes que estejam autorizadas. Veja os [limites da arquitetura](architecture.md).
 
+Para não sobrecarregar o computador, o laboratório pode rodar em [outra máquina do operador](engenharia/laboratorio-remoto.md). O túnel mantém o endereço em `127.0.0.1`.
+
 ## 2. Prepare e restaure os dados
+
+Se uma sessão de IA for subir contêineres ou medir tempo, peça a vaga pela [fila do laboratório](engenharia/fila-laboratorio.md) com `npm run lab`.
 
 1. Crie dados fictícios na área do laboratório por uma rotina de preparo autorizada ou pela interface de teste. Reserve uma massa por sessão quando ações de um investigador puderem alterar o resultado de outro.
 2. Registre uma leitura inicial verificável. Por exemplo, o item de teste possui cinco unidades disponíveis, sem reservas ativas.

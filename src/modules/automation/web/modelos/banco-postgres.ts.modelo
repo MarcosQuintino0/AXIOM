@@ -1,0 +1,67 @@
+import pg from 'pg'
+
+import './ambiente.ts'
+
+export type Consulta = Pick<pg.ClientBase, 'query'>
+
+let conexoes: pg.Pool | undefined
+
+function banco(): pg.Pool {
+  const url = process.env.QA_DB_URL
+  if (!url) throw new Error('Defina QA_DB_URL com o banco do ambiente de teste')
+  const { hostname } = new URL(url)
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(hostname))
+    throw new Error('QA_DB_URL precisa apontar para um banco local de teste')
+  conexoes ??= new pg.Pool({
+    connectionString: url,
+    max: 1, // uma conexão por processo de teste
+    statement_timeout: 2_000,
+    options: '-c lock_timeout=1000',
+  })
+  return conexoes
+}
+
+/** Várias instruções num texto só escapariam da transação somente leitura. */
+function exigirUmaInstrucao(sql: string): void {
+  if (/;\s*\S/.test(sql)) throw new Error('Uma instrução por chamada, com os valores em parâmetros')
+}
+
+async function transacao<T>(inicio: string, acao: (consulta: Consulta) => Promise<T>): Promise<T> {
+  const conexao = await banco().connect()
+  try {
+    await conexao.query(inicio)
+    const resultado = await acao(conexao)
+    await conexao.query('COMMIT')
+    return resultado
+  } catch (erro) {
+    await conexao.query('ROLLBACK')
+    throw erro
+  } finally {
+    conexao.release()
+  }
+}
+
+/** Só leitura: o próprio banco recusa uma escrita feita por aqui. Use sempre parâmetros. */
+export async function ler<T extends pg.QueryResultRow>(
+  sql: string,
+  parametros: unknown[] = [],
+): Promise<T[]> {
+  exigirUmaInstrucao(sql)
+  return transacao('BEGIN READ ONLY', async (consulta) => (await consulta.query<T>(sql, parametros)).rows)
+}
+
+/** Grava tudo ou nada. Se a quantidade de linhas não for a esperada, desfaz. */
+export async function gravar(sql: string, parametros: unknown[], linhasEsperadas: number): Promise<void> {
+  exigirUmaInstrucao(sql)
+  if (/^\s*(update|delete)\b/i.test(sql) && !/\bwhere\b/i.test(sql))
+    throw new Error('UPDATE e DELETE precisam de WHERE')
+  if (parametros.length === 0)
+    throw new Error('Passe os valores como parâmetros ($1, $2), nunca no texto do SQL')
+  return transacao('BEGIN', async (consulta) => {
+    const { rowCount } = await consulta.query(sql, parametros)
+    if (rowCount !== linhasEsperadas)
+      throw new Error(`Esperava ${linhasEsperadas} linha(s) e seriam ${rowCount}. Nada foi alterado.`)
+  })
+}
+
+export const fecharBanco = () => conexoes?.end()

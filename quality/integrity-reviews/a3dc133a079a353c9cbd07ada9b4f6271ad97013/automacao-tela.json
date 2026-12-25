@@ -1,0 +1,9 @@
+[
+  {
+    "id": "b709a18f6c25727980808fa04bb9ba95260373324ad623af5b44086c3cc6a33c",
+    "reason": "O catálogo passou de 32 para 33 skills com a entrada de qa-automatizar-tela. A asserção foi mantida com o novo total no mesmo teste, que continua exigindo cada skill em exatamente um grupo.",
+    "reference": "#125",
+    "replacement": "tests/unit/perfis.test.ts",
+    "replacementHash": "e9bf3519e6eef5f9a69f4c7510ffdd0fff394b1322ee3dbb28701b7d4b7243e2"
+  }
+]

@@ -2,7 +2,7 @@
 
 O relatório separa as linhas e decisões alteradas em `src/` das alterações
 em `scripts/gates`, `coverage`, `engineering`, `generators`, `observatory` e
-`scripts/integrar.ts`. A raiz dos cinco diretórios de engenharia é `scripts/`.
+`scripts/integrar.ts`, além de `scripts/ci`. A raiz dos cinco diretórios de engenharia é `scripts/`.
 O campo `engineering` tem totais próprios. A decisão geral exige aprovação dos
 dois conjuntos aplicáveis, sem compensação de um pelo outro. A lista `review`
 sinaliza arquivos com menos de 70% dos ramos alterados exercitados e destaca
@@ -24,6 +24,8 @@ A [integridade das asserções](integridade-testes.md) e o [piloto de mutação]
 avaliam aspectos diferentes dos testes.
 
 ## Como medir
+
+Na CI cada parte reúne a cobertura bruta do V8 dos próprios processos em um arquivo, com a mesma fusão usada pelo c8. O trabalho Cobertura junta as partes e converte uma única vez (`npm run coverage:report`).
 
 Use o mesmo checkout para compilar, executar e medir. Instale as dependências e
 o Chromium conforme os [padrões de engenharia](padroes.md). Em um PR, defina
