@@ -2,21 +2,21 @@
   {
     "id": "7a91bdd20d4c728398945c0b997c88b23a20b54762592a449c7cb1272c711c9d",
     "reason": "A mensagem de erro passou a citar AXIOM, o nome atual do projeto. A mesma asserção confere o texto novo.",
-    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/pull/147",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/pull/148",
     "replacement": "tests/contracts/generators.test.ts",
     "replacementHash": "eca9704b2cf9c96f61c769062a9f9ad1b7bab345c30d6442f9ec3e186194086d"
   },
   {
     "id": "09d96f49b8ba38eb2df4eb0142f253ae5d601e05b694824e52c3b57f927d2c4b",
     "reason": "As asserções continuam no mesmo teste e procuram AXIOM, o nome atual do projeto, no lugar de QA Intelligence.",
-    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/pull/147",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/pull/148",
     "replacement": "tests/unit/perfis.test.ts",
     "replacementHash": "e604843de92b1562723c111d316477e1f24a3d07045e2b89f32b8b4ad8190fed"
   },
   {
     "id": "f3ead64e9722e7eef4ef12069144f9abd35ab9d88583e24f365deee9809bf3f2",
     "reason": "As asserções continuam no mesmo teste e procuram AXIOM, o nome atual do projeto, no lugar de QA Intelligence.",
-    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/pull/147",
+    "reference": "https://github.com/MarcosQuintino0/QA-inteligence/pull/148",
     "replacement": "tests/unit/perfis.test.ts",
     "replacementHash": "e604843de92b1562723c111d316477e1f24a3d07045e2b89f32b8b4ad8190fed"
   }
