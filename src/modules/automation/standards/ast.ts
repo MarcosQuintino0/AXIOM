@@ -46,7 +46,23 @@ export function syntax({ file, text }: Source): Syntax {
 export interface Syntax extends ParsedSource {
   fixtures: Fixtures
   data: DataModules | undefined
+  /** The suite writes the case ID as a runner tag, `{ tag: '@BUS-01' }`, and not in the title. */
+  caseTags?: boolean | undefined
 }
+
+/** The `tag` option of a runner declaration, when the call has one. */
+export function tagOf(call: ts.CallExpression): ts.Expression | undefined {
+  const options = call.arguments[1]
+  if (!options || !ts.isObjectLiteralExpression(options)) return undefined
+  const tag = options.properties.find(
+    (item): item is ts.PropertyAssignment =>
+      ts.isPropertyAssignment(item) && item.name.getText() === 'tag',
+  )
+  return tag?.initializer
+}
+
+/** Give a tagged case the form every rule already reads: the behavior and then the ID. */
+export const withCaseTag = (title: string, tag: string) => `${title} [${tag.replace(/^@/, '')}]`
 
 /** Share parse failures between the standards report and the case inventory. */
 export function syntaxProblem(parsed: Syntax) {

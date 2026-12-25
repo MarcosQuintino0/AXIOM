@@ -1,0 +1,202 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import type { BrowserContext, Request, Route, TestInfo } from '@playwright/test'
+
+import { prepararFalhas } from './falha.ts'
+import { type Campo, ehEscrita, lerEnviado, lerJson, normalizarCaminho } from './rede.ts'
+import { adaptarResposta, mudarCorpo, mudarJson, mudarLista } from './sabotagem-alteracao.ts'
+import { gravar } from './sabotagem-gravacao.ts'
+
+// Mecanismo da prova. Não altere: a conferência recusa a suíte se este arquivo mudar.
+
+interface Gravada {
+  status: number
+  cabecalhos: Record<string, string>
+  corpo: string
+  campos: Record<string, Campo>
+}
+
+/** Uma sabotagem de um teste, decidida pela prova a partir do que foi gravado. */
+export interface Sabotagem {
+  tipo:
+    | 'nao-grava'
+    | 'campo'
+    | 'erro-vira-sucesso'
+    | 'sucesso-vira-erro'
+    | 'lista-vazia'
+    | 'item-a-mais'
+    | 'valor'
+    | 'falha-nao-acontece'
+  alvos: { origem: string; metodo: string; caminho: string }[]
+  campo?: string
+  opcoes?: string[]
+  gravadas?: Gravada[]
+}
+
+interface Registro {
+  aplicada: boolean
+  recusada: boolean
+  falhaDoMecanismo?: string
+}
+
+/** O código do caso fica na etiqueta do teste: `{ tag: '@BUS-01' }`. */
+const casoDe = (info: TestInfo): string =>
+  info.tags.find((etiqueta) => /^@[A-Z][\w-]*-\d+$/.test(etiqueta))?.slice(1) ?? info.title
+
+function salvar(pasta: string, info: TestInfo, conteudo: unknown): void {
+  mkdirSync(pasta, { recursive: true })
+  writeFileSync(join(pasta, `${encodeURIComponent(casoDe(info))}.json`), JSON.stringify(conteudo))
+}
+
+const doAlvo = (pedido: Request, plano: Sabotagem) =>
+  plano.alvos.some(
+    ({ origem, metodo, caminho }) =>
+      pedido.method() === metodo &&
+      new URL(pedido.url()).origin === origem &&
+      normalizarCaminho(pedido.url()) === caminho,
+  )
+
+async function falharEscrita(rota: Route, plano: Sabotagem): Promise<void> {
+  const pagina = rota.request().resourceType() === 'document'
+  const cors = Object.fromEntries(
+    Object.entries(plano.gravadas?.[0]?.cabecalhos ?? {}).filter(([nome]) =>
+      nome.startsWith('access-control-'),
+    ),
+  )
+  await rota.fulfill({
+    status: 500,
+    headers: { ...cors, 'content-type': pagina ? 'text/html' : 'application/json' },
+    body: pagina ? '<h1>500 Internal Server Error</h1>' : '{"message":"Internal Server Error"}',
+  })
+}
+
+/** Responde com sucesso sem deixar a escrita chegar ao servidor. */
+async function fingirSucesso(rota: Route, plano: Sabotagem, vez: number): Promise<void> {
+  const pedido = rota.request()
+  const gravada = plano.gravadas?.[Math.min(vez, (plano.gravadas?.length ?? 1) - 1)]
+  const enviado = lerEnviado(pedido)
+  if (gravada) {
+    await rota.fulfill({
+      status: gravada.status,
+      headers: gravada.cabecalhos,
+      body: adaptarResposta(gravada.corpo, gravada.campos, enviado.campos),
+    })
+  } else if (pedido.resourceType() === 'document') {
+    await rota.fulfill({ status: 303, headers: { location: pedido.headers()['referer'] ?? '/' } })
+  } else {
+    const corpo = lerJson(pedido.postData() ?? '')
+    await rota.fulfill({
+      status: 200,
+      headers: { 'access-control-allow-origin': '*' },
+      json: { id: 1, ...(typeof corpo === 'object' ? corpo : {}) },
+    })
+  }
+}
+
+async function mudarLeitura(rota: Route, plano: Sabotagem): Promise<boolean> {
+  const resposta = await rota.fetch()
+  const corpo = await resposta.text()
+  let novo = corpo
+  if (plano.tipo === 'valor') {
+    const json = lerJson(corpo)
+    if (json !== undefined)
+      novo = JSON.stringify(mudarJson(json, plano.campo ?? '', plano.opcoes ?? []))
+  } else if (plano.tipo === 'lista-vazia' || plano.tipo === 'item-a-mais') {
+    novo = mudarLista(corpo, plano.tipo)
+  }
+  await rota.fulfill({ response: resposta, body: novo })
+  // Só conta como aplicada quando algo realmente mudou.
+  return JSON.stringify(lerJson(novo) ?? novo) !== JSON.stringify(lerJson(corpo) ?? corpo)
+}
+
+/**
+ * Opções que a lista da tela oferece agora para o valor enviado. As que já existiam na gravação vêm
+ * primeiro: as demais podem ser dados de outro teste, prestes a sumir.
+ */
+async function opcoesDaTela(pedido: Request, plano: Sabotagem): Promise<string[]> {
+  const gravadas = plano.opcoes ?? []
+  const enviado = lerEnviado(pedido).campos[plano.campo ?? '']
+  if (pedido.resourceType() === 'document' || enviado === undefined) return gravadas
+  const listas = await pedido
+    .frame()
+    .locator('select')
+    .evaluateAll((todas) =>
+      todas.map((lista) => [...(lista as HTMLSelectElement).options].map(({ value }) => value)),
+    )
+    .catch(() => [])
+  const atuais = listas.find((lista) => lista.includes(String(enviado)))
+  return atuais ? [...gravadas.filter((opcao) => atuais.includes(opcao)), ...atuais] : gravadas
+}
+
+async function agir(rota: Route, plano: Sabotagem, vez: number): Promise<boolean> {
+  const pedido = rota.request()
+  if (plano.tipo === 'campo') {
+    const corpo = pedido.postData() ?? ''
+    const tipo = pedido.headers()['content-type'] ?? ''
+    const opcoes = await opcoesDaTela(pedido, plano)
+    const novo = mudarCorpo(corpo, tipo, plano.campo ?? '', opcoes)
+    await rota.continue({ postData: novo })
+    return novo !== corpo
+  }
+  if (plano.tipo === 'sucesso-vira-erro') await falharEscrita(rota, plano)
+  else if (plano.tipo === 'nao-grava' || plano.tipo === 'erro-vira-sucesso')
+    await fingirSucesso(rota, plano, vez)
+  else return mudarLeitura(rota, plano)
+  return true
+}
+
+async function sabotar(contexto: BrowserContext, plano: Sabotagem): Promise<Registro> {
+  const registro: Registro = { aplicada: false, recusada: false }
+  const escrita = !['lista-vazia', 'item-a-mais', 'valor'].includes(plano.tipo)
+  const tocadas = new Set<Request>()
+  await contexto.route('**/*', async (rota) => {
+    const pedido = rota.request()
+    if (!doAlvo(pedido, plano) || ehEscrita(pedido) !== escrita) return rota.fallback()
+    const vez = tocadas.size
+    tocadas.add(pedido)
+    try {
+      if (await agir(rota, plano, vez)) registro.aplicada = true
+    } catch (erro) {
+      registro.falhaDoMecanismo = erro instanceof Error ? erro.message : String(erro)
+      await rota.abort().catch(() => undefined)
+    }
+  })
+  contexto.on('response', (resposta) => {
+    // O servidor recusou o valor alterado: isso não prova que o teste confere o campo.
+    if (plano.tipo === 'campo' && tocadas.has(resposta.request()) && resposta.status() >= 400)
+      registro.recusada = true
+  })
+  return registro
+}
+
+/** Grava as chamadas da tela ou aplica a sabotagem do teste, conforme a prova pedir. */
+async function provaDeRede(
+  { context }: { context: BrowserContext },
+  usar: () => Promise<void>,
+  info: TestInfo,
+): Promise<void> {
+  const { QA_PROVA_GRAVAR, QA_PROVA_PLANO, QA_PROVA_REGISTRO } = process.env
+  const simuladas = prepararFalhas(false)
+  if (QA_PROVA_GRAVAR) {
+    const encerrar = await gravar(context)
+    await usar()
+    salvar(QA_PROVA_GRAVAR, info, { ...(await encerrar()), simuladas })
+  } else if (QA_PROVA_PLANO && QA_PROVA_REGISTRO) {
+    const planos = JSON.parse(readFileSync(QA_PROVA_PLANO, 'utf8')) as Record<string, Sabotagem>
+    const plano = planos[casoDe(info)]
+    if (plano?.tipo === 'falha-nao-acontece') {
+      const evitadas = prepararFalhas(true)
+      await usar()
+      salvar(QA_PROVA_REGISTRO, info, { aplicada: evitadas.length > 0, recusada: false })
+      return
+    }
+    const registro = plano ? await sabotar(context, plano) : { aplicada: false, recusada: false }
+    await usar()
+    salvar(QA_PROVA_REGISTRO, info, registro)
+  } else await usar()
+}
+
+export const mecanismoDaProva = {
+  provaDeRede: [provaDeRede, { auto: true }] as [typeof provaDeRede, { auto: true }],
+}

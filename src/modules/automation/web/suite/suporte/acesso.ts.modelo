@@ -1,0 +1,12 @@
+import type { Page } from '@playwright/test'
+
+/**
+ * Entra no sistema com o perfil pedido. Preencha com a tela de acesso real e use `senha()` de
+ * `tools/ambiente.ts`. O mapa da tela e os testes usam esta mesma função.
+ */
+export function entrar(page: Page, perfil: string): Promise<void> {
+  void page
+  return Promise.reject(
+    new Error(`Preencha entrar() em suporte/acesso.ts antes de usar o perfil "${perfil}"`),
+  )
+}

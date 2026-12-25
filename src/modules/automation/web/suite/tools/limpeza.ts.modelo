@@ -1,0 +1,61 @@
+import type { Page } from '@playwright/test'
+
+export interface Limpeza {
+  /**
+   * Guarda como desfazer o que o teste criou. Roda em ordem inversa, mesmo se o teste falhar.
+   * O nome começa pelo tipo (`produto 123`): vizinhos do mesmo tipo saem juntos, cinco por vez.
+   */
+  registrar: (nome: string, desfazer: () => Promise<unknown>) => void
+}
+
+type Acao = { nome: string; desfazer: () => Promise<unknown> }
+
+const JUNTAS = 5
+
+const tipo = ({ nome }: Acao): string => nome.split(' ')[0] ?? ''
+
+/** Lotes de vizinhos do mesmo tipo, que não dependem um do outro. A ordem entre tipos continua. */
+function emLotes(acoes: Acao[]): Acao[][] {
+  const lotes: Acao[][] = []
+  for (const acao of acoes) {
+    const ultimo = lotes.at(-1)
+    if (ultimo?.[0] && tipo(ultimo[0]) === tipo(acao) && ultimo.length < JUNTAS) ultimo.push(acao)
+    else lotes.push([acao])
+  }
+  return lotes
+}
+
+/** Desfaz lote a lote e devolve as que falharam, com o erro. */
+async function desfazer(lotes: Acao[][]) {
+  const falhas: { acao: Acao; erro: string }[] = []
+  for (const lote of lotes) {
+    const resultados = await Promise.allSettled(lote.map((acao) => acao.desfazer()))
+    for (const [indice, acao] of lote.entries()) {
+      const resultado = resultados[indice]
+      if (resultado?.status !== 'rejected') continue
+      const motivo: unknown = resultado.reason
+      falhas.push({ acao, erro: motivo instanceof Error ? motivo.message : String(motivo) })
+    }
+  }
+  return falhas
+}
+
+/** Ordem inversa da criação. O que falhar ganha uma segunda chance no fim, uma por vez. */
+async function desfazerTudo(acoes: Acao[]) {
+  const primeira = await desfazer(emLotes(acoes.reverse()))
+  const falhas = await desfazer(primeira.map(({ acao }) => [acao]))
+  if (!falhas.length) return
+  const lista = falhas.map(({ acao, erro }) => `${acao.nome}: ${erro}`).join(' | ')
+  throw new Error(`Falha na limpeza. Dados podem ter sobrado. ${lista}`)
+}
+
+/** Fixture `limpeza`. Depende da página para rodar enquanto o navegador ainda está aberto. */
+export async function limparNoFim(
+  { page }: { page: Page },
+  usar: (limpeza: Limpeza) => Promise<void>,
+): Promise<void> {
+  void page
+  const acoes: Acao[] = []
+  await usar({ registrar: (nome, acao) => acoes.push({ nome, desfazer: acao }) })
+  await desfazerTudo(acoes)
+}

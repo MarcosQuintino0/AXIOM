@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "sistema": "suite-web",
+  "fontes": [],
+  "regras": [],
+  "casos": [],
+  "perguntas": [],
+  "defeitos": [],
+  "semTeste": [],
+  "sabotagemAceita": []
+}

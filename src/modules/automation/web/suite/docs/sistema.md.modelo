@@ -1,0 +1,38 @@
+# Perfil do sistema
+
+Preencha antes de escrever o primeiro teste. Descreva o que foi observado, sem inventar regra.
+Regra de negócio vem de documento, chamado, pedido ou resposta, registrada em `tools/plano.json`.
+
+## Endereço
+
+## Acesso
+
+Perfis, como entrar e quais variáveis de ambiente guardam as senhas.
+
+## Tela pronta
+
+O sinal que mostra que a tela terminou de carregar.
+
+## Localizar
+
+Como achar os elementos (papel e nome acessível). Registre o que não tem nome.
+
+## Preparar dados
+
+Como criar os dados de cada teste (API, tela ou banco).
+
+## Conferir
+
+Onde ler o resultado depois de salvar.
+
+## Isolar
+
+O que torna os dados de um teste exclusivos.
+
+## Limpar
+
+Como apagar o que foi criado e o que não pode ser apagado.
+
+## Não tocar
+
+Dados, telas e operações que a suíte nunca altera.

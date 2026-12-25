@@ -1,7 +1,7 @@
 import ts from 'typescript'
 
 import type { Profile } from '../project/input.js'
-import { at, literal, type Syntax, unwrapped } from './ast.js'
+import { at, literal, type Syntax, tagOf, unwrapped } from './ast.js'
 import { caseArray, LIST_HINT, type Problem } from './case-data.js'
 import type { Location } from './model.js'
 import { runnerControl } from './runner.js'
@@ -65,6 +65,17 @@ function titleParts(node: ts.Expression, checker: ts.TypeChecker): Part[] | unde
     parts.push(item, span.literal.text)
   }
   return parts
+}
+
+/** Title and tag of a tagged case, in the form of a title that ends with its ID. */
+function taggedParts(call: ts.CallExpression, checker: ts.TypeChecker): Part[] | undefined {
+  const partsOf = (node: ts.Expression | undefined) => {
+    const text = literal(node)
+    if (text !== undefined) return [text]
+    return node && titleParts(node, checker)
+  }
+  const [title, tag] = [partsOf(call.arguments[0]), partsOf(tagOf(call))]
+  return title && tag ? [...title, ' [', ...tag, ']'] : undefined
 }
 
 function exitsEarly(node: ts.Node): boolean {
@@ -145,7 +156,10 @@ function titleOf(element: ts.Expression, parts: Part[], source: ts.SourceFile) {
   if (texts.some((text) => text === undefined)) return undefined
   const first = parts.find((part) => typeof part !== 'string')
   const node = (first && propertyValue(item, first.property)) ?? item
-  return { title: texts.join('').trim(), location: at(source, node.getStart(source)) }
+  return {
+    title: texts.join('').trim().replace(' [@', ' ['),
+    location: at(source, node.getStart(source)),
+  }
 }
 
 function rows(list: ts.Identifier, parts: Part[], parsed: Syntax): Expansion {
@@ -192,7 +206,9 @@ export function expandTitle(
   profile: Profile,
 ): Expansion | undefined {
   const [node] = call.arguments
-  const parts = node && titleParts(node, parsed.checker)
+  const parts = parsed.caseTags
+    ? taggedParts(call, parsed.checker)
+    : node && titleParts(node, parsed.checker)
   const references = parts?.filter((part): part is Reference => typeof part !== 'string') ?? []
   const [first] = references
   if (!parts || !first) return undefined

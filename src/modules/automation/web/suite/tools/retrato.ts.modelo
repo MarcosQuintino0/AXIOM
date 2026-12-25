@@ -1,0 +1,122 @@
+import type { Page } from '@playwright/test'
+
+interface Elemento {
+  papel: string
+  nome: string
+  detalhes: string
+}
+
+interface Retrato {
+  titulo: string
+  cabecalhos: string[]
+  campos: Elemento[]
+  botoes: string[]
+  links: string[]
+  tabelas: string[]
+  mensagens: string[]
+  semNome: number
+}
+
+/** Roda dentro da página. Nome acessível aproximado: confira com o papel antes de confiar. */
+function coletar(): Retrato {
+  const limpo = (texto: string | null | undefined) => (texto ?? '').replace(/\s+/g, ' ').trim().slice(0, 60)
+  const visivel = (no: Element) => no.getClientRects().length > 0 && getComputedStyle(no).visibility !== 'hidden'
+  const todos = (seletor: string) => [...document.querySelectorAll(seletor)].filter(visivel)
+  // O texto do rótulo sem o conteúdo do próprio controle (opções de uma lista, por exemplo).
+  const textoDoRotulo = (rotulo: Element) => {
+    const copia = rotulo.cloneNode(true) as Element
+    copia.querySelectorAll('select,textarea,input').forEach((controle) => controle.remove())
+    return copia.textContent
+  }
+  const nomeDe = (no: Element) => {
+    const porId = (no.getAttribute('aria-labelledby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent ?? '')
+      .join(' ')
+    const rotulos = 'labels' in no ? [...((no as HTMLInputElement).labels ?? [])] : []
+    return limpo(
+      no.getAttribute('aria-label') ||
+        porId.trim() ||
+        rotulos.map(textoDoRotulo).join(' ') ||
+        no.getAttribute('placeholder') ||
+        no.getAttribute('title'),
+    )
+  }
+  const texto = (no: Element) =>
+    limpo(no.getAttribute('aria-label') || (no as HTMLInputElement).value || (no as HTMLElement).innerText)
+  const papelDe = (campo: HTMLInputElement) => {
+    if (campo.tagName === 'SELECT') return 'combobox'
+    const papeis: Record<string, string> = { checkbox: 'checkbox', radio: 'radio', number: 'spinbutton', search: 'searchbox' }
+    return campo.getAttribute('role') ?? papeis[campo.type] ?? 'textbox'
+  }
+  const detalhes = (campo: HTMLInputElement) => {
+    const partes = [campo.tagName === 'INPUT' ? campo.type : campo.tagName.toLowerCase()]
+    if (campo.required || campo.getAttribute('aria-required') === 'true') partes.push('obrigatório')
+    for (const limite of ['maxlength', 'minlength', 'min', 'max', 'step', 'pattern']) {
+      const valor = campo.getAttribute(limite)
+      if (valor) partes.push(`${limite}=${valor}`)
+    }
+    if (campo instanceof HTMLSelectElement) {
+      const opcoes = [...(campo as HTMLSelectElement).options].map((opcao) => limpo(opcao.text))
+      partes.push(`opções: ${opcoes.slice(0, 8).join('|')}${opcoes.length > 8 ? ` (+${opcoes.length - 8})` : ''}`)
+    }
+    return partes.join(', ')
+  }
+  const campos = todos('input:not([type=hidden]):not([type=submit]):not([type=button]),select,textarea').map(
+    (no) => ({ papel: papelDe(no as HTMLInputElement), nome: nomeDe(no), detalhes: detalhes(no as HTMLInputElement) }),
+  )
+  const botoes = todos('button,input[type=submit],input[type=button],[role=button]').map(texto)
+  const links = todos('a[href]').map(texto)
+  return {
+    titulo: document.title,
+    cabecalhos: todos('h1,h2,h3,[role=dialog] [class*=title]').map(texto).slice(0, 10),
+    campos: campos.slice(0, 25),
+    botoes: botoes.slice(0, 20),
+    links: [...new Set(links.filter(Boolean))].slice(0, 15),
+    tabelas: todos('table,[role=grid]').slice(0, 5).map((tabela) => {
+      const colunas = [...tabela.querySelectorAll('th,[role=columnheader]')].map(texto)
+      const linhas = tabela.querySelectorAll('tbody tr').length
+      return `${colunas.join(' | ') || 'sem cabeçalho'} (${linhas} linhas)`
+    }),
+    mensagens: todos('[role=alert],[role=status],[role=dialog],.alert,.error,.invalid-feedback,[class*=error],[class*=toast]')
+      .map(texto)
+      .filter(Boolean)
+      .slice(0, 8),
+    semNome: campos.filter((campo) => !campo.nome).length + [...botoes, ...links].filter((item) => !item).length,
+  }
+}
+
+const aspas = (texto: string) => `'${texto.replaceAll("'", "\\'")}'`
+
+function linhaDeCampo({ papel, nome, detalhes }: Elemento): string {
+  const localizador = nome
+    ? `getByRole('${papel}', { name: ${aspas(nome)} })`
+    : 'SEM NOME ACESSÍVEL'
+  return `  ${localizador} — ${detalhes}`
+}
+
+function repetidos(nomes: string[]): string[] {
+  return [...new Set(nomes.filter((nome, indice) => nome && nomes.indexOf(nome) !== indice))]
+}
+
+const bloco = (titulo: string, linhas: string[]) =>
+  linhas.length ? [`${titulo}:`, ...linhas] : []
+
+/** Texto compacto da tela, com o localizador recomendado de cada elemento. */
+export async function retratar(page: Page): Promise<string> {
+  const tela = await page.evaluate(coletar)
+  const porPapel = (papel: string, nomes: string[]) =>
+    nomes.filter(Boolean).map((nome) => `  getByRole('${papel}', { name: ${aspas(nome)} })`)
+  const duplicados = repetidos([...tela.campos.map((campo) => campo.nome), ...tela.botoes])
+  return [
+    `Título: ${tela.titulo}`,
+    ...bloco('Cabeçalhos', tela.cabecalhos.map((item) => `  ${item}`)),
+    ...bloco('Campos', tela.campos.map(linhaDeCampo)),
+    ...bloco('Botões', porPapel('button', [...new Set(tela.botoes)])),
+    ...bloco('Links', porPapel('link', tela.links)),
+    ...bloco('Tabelas', tela.tabelas.map((item) => `  ${item}`)),
+    ...bloco('Mensagens visíveis', tela.mensagens.map((item) => `  ${item}`)),
+    ...(tela.semNome ? [`Aviso: ${tela.semNome} elemento(s) sem nome acessível.`] : []),
+    ...(duplicados.length ? [`Aviso: nomes repetidos: ${duplicados.join(', ')}.`] : []),
+  ].join('\n')
+}
