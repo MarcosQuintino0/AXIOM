@@ -53,6 +53,7 @@
       "--src scripts",
       "npm run test:all",
       "scripts/{gates,coverage,engineering,generators,observatory}/**/*.ts",
+      "scripts/ci/**/*.ts",
       "scripts/integrar.ts",
       "src/**/*.ts",
       "src/**/*.mjs"
@@ -137,6 +138,24 @@
     ],
     "test:mutation": [
       "tsx scripts/mutation/run.ts"
+    ],
+    "coverage:report": [
+      "c8 report",
+      "--all",
+      "--src src",
+      "--src scripts",
+      "scripts/{gates,coverage,engineering,generators,observatory}/**/*.ts",
+      "scripts/ci/**/*.ts",
+      "scripts/integrar.ts",
+      "src/**/*.ts",
+      "src/**/*.mjs",
+      "npm run coverage:diff"
+    ],
+    "antes-de-enviar": [
+      "tsx scripts/ci/local.ts"
+    ],
+    "ci:tempos": [
+      "tsx scripts/ci/times.ts"
     ]
   }
 }

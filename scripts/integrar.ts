@@ -4,13 +4,14 @@ import { pathToFileURL } from 'node:url'
 import { isRecord } from '../src/contracts/record.js'
 
 const repo = 'MarcosQuintino0/QA-inteligence'
+// Each workflow ends in one approval that fails when any job required by its plan did not pass.
 const required = [
-  ['Qualidade', 'Testes'],
-  ['Qualidade', 'Windows'],
-  ['Qualidade', 'Estática Linux'],
-  ['Qualidade', 'Estática Windows'],
-  ['Contrato das skills', 'Skills'],
-]
+  ['Qualidade', 'Aprovação'],
+  ['Qualidade Windows', 'Aprovação Windows'],
+] as const
+const workflows: string[] = required.map(([workflow]) => workflow)
+const draftApprovals = ['Aprovação de rascunho', 'Aprovação Windows de rascunho']
+const readyLabel = 'pronto-para-integrar'
 const branch = /^codex\/(feature|improvement|fix|experiment|refactor|docs|release)\/[\w./-]+$/
 
 interface PullRequest {
@@ -25,11 +26,13 @@ interface PullRequest {
   reviewDecision?: string
   headRefOid: string
   baseRefOid: string
+  labels: { name: string }[]
   statusCheckRollup: {
     workflowName?: string
     name?: string
     status?: string
     conclusion?: string
+    startedAt?: string
     __typename: string
     state?: string
   }[]
@@ -58,10 +61,39 @@ export function validate(pr: PullRequest, id: string, sha: string) {
     'Revisão pendente ou com objeções',
   )
   requireThat(pr.headRefOid === sha, 'O commit mudou. Revise novamente')
+  requireThat(
+    pr.labels.some((label) => label.name === readyLabel),
+    'Falta o rótulo ' + readyLabel,
+  )
   validateChecks(pr.statusCheckRollup)
 }
 
-function validateChecks(checks: PullRequest['statusCheckRollup']) {
+type Check = PullRequest['statusCheckRollup'][number]
+
+/**
+ * A label or a draft promotion runs a workflow again for the same commit. Only the latest run of
+ * each job counts, and runs that cannot be ordered remain duplicated.
+ */
+function latest(checks: Check[]) {
+  const newer = (a: Check, b: Check) =>
+    a.__typename === 'CheckRun' &&
+    a.workflowName === b.workflowName &&
+    a.name === b.name &&
+    (a.startedAt ?? '') > (b.startedAt ?? '')
+  return checks.filter((check) => !checks.some((other) => newer(other, check)))
+}
+
+function passed(check: Check) {
+  if (check.__typename !== 'CheckRun') return check.state === 'SUCCESS'
+  if (check.status !== 'COMPLETED') return false
+  if (check.conclusion === 'SUCCESS') return true
+  // The approvals already failed for any job that the plan required and did not run.
+  if (!workflows.includes(check.workflowName ?? '')) return false
+  return check.conclusion === 'SKIPPED' || draftApprovals.includes(check.name ?? '')
+}
+
+function validateChecks(all: Check[]) {
+  const checks = latest(all)
   for (const [workflow, job] of required) {
     const match = checks.filter((c) => c.workflowName === workflow && c.name === job)
     requireThat(
@@ -69,22 +101,22 @@ function validateChecks(checks: PullRequest['statusCheckRollup']) {
       job + ' sem aprovação inequívoca para esta revisão',
     )
   }
-  for (const check of checks) {
-    requireThat(
-      check.__typename === 'CheckRun'
-        ? check.status === 'COMPLETED' && check.conclusion === 'SUCCESS'
-        : check.state === 'SUCCESS',
-      'Há verificações adicionais sem sucesso',
-    )
-  }
+  requireThat(checks.every(passed), 'Há verificações adicionais sem sucesso')
 }
 
 function isCheck(value: unknown): value is PullRequest['statusCheckRollup'][number] {
-  const fields = ['workflowName', 'name', 'status', 'conclusion', 'state']
+  const fields = ['workflowName', 'name', 'status', 'conclusion', 'startedAt', 'state']
   return (
     isRecord(value) &&
     typeof value.__typename === 'string' &&
     fields.every((field) => value[field] === undefined || typeof value[field] === 'string')
+  )
+}
+
+function isLabelList(value: unknown) {
+  return (
+    Array.isArray(value) &&
+    value.every((label) => isRecord(label) && typeof label.name === 'string')
   )
 }
 
@@ -107,6 +139,7 @@ function isPullRequest(value: unknown): value is PullRequest {
     typeof value.isDraft === 'boolean' &&
     typeof value.isCrossRepository === 'boolean' &&
     (value.reviewDecision === undefined || typeof value.reviewDecision === 'string') &&
+    isLabelList(value.labels) &&
     Array.isArray(value.statusCheckRollup) &&
     value.statusCheckRollup.every(isCheck)
   )
@@ -126,7 +159,7 @@ export function integrate(args: string[], run = gh) {
     'Uso: npm run integrar -- NUMERO SHA_COMPLETO [--integrar]',
   )
   const fields =
-    'number,url,state,isDraft,headRefName,headRefOid,baseRefName,baseRefOid,isCrossRepository,mergeable,reviewDecision,statusCheckRollup'
+    'number,url,state,isDraft,headRefName,headRefOid,baseRefName,baseRefOid,isCrossRepository,mergeable,reviewDecision,labels,statusCheckRollup'
   const read = () => {
     const value: unknown = JSON.parse(run('pr', 'view', id, '--repo', repo, '--json', fields))
     requireThat(isPullRequest(value), 'Resposta de revisão inválida')

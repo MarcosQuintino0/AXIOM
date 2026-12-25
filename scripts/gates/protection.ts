@@ -10,7 +10,7 @@ interface Configuration {
 }
 
 /** Git pathspecs for suite dispatch, worker isolation and experiment inputs. */
-export const executionPaths = ['scripts/engineering', 'scripts/stability']
+export const executionPaths = ['scripts/engineering', 'scripts/stability', 'scripts/ci']
 
 function names(input: unknown): string[] {
   requireThat(
