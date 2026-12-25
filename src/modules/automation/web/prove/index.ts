@@ -1,61 +1,23 @@
-import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { checkSuite } from '../check/index.js'
 import { suiteHash } from '../files.js'
 import { type Plan, readPlan } from '../plan.js'
-import { attack } from './batches.js'
-import { pilotCases, pilotReasons, rememberCases } from './pilot.js'
-import { readRecordings } from './recording.js'
-import { type Proof, report } from './report.js'
-import { lintSuite, type Round, runTests } from './runner.js'
-import { deriveSabotages, type Sabotage, successesOf } from './sabotage.js'
+import { writeRules } from '../rules.js'
 import {
-  acceptedBy,
-  type CaseProof,
-  defectsSeen,
-  judgeRounds,
-  judgeSabotage,
-  judgeUnreachable,
-  type Reason,
-} from './verdict.js'
+  measureCleanly,
+  type Measured,
+  type ProveOptions,
+  type Run,
+  stopped,
+  unreachableIn,
+} from './measure.js'
+import { caseHashes, type Evidence, recall, remember } from './memory.js'
+import { type Proof, report } from './report.js'
+import { lintSuite } from './runner.js'
+import { acceptedBy, accusedIn, type CaseProof, judgeSuite, type Reason } from './verdict.js'
 
-export interface ProveOptions {
-  rounds: number
-  workers: number
-  limit: number
-  phases: Set<string>
-  only: string[] | undefined
-}
-
-interface Run {
-  suite: string
-  folder: string
-  plan: Plan
-  options: ProveOptions
-  ids: string[]
-}
-
-interface Measured {
-  proofs: CaseProof[]
-  unreachable: string[]
-  suiteTime: number
-  defects: string[]
-}
-
-const nothingMeasured = (suiteTime = 0): Measured => ({
-  proofs: [],
-  unreachable: [],
-  suiteTime,
-  defects: [],
-})
-
-const stopped = (codigo: string, correcao: string, detalhe?: string): Reason => ({
-  codigo,
-  casos: [],
-  correcao,
-  ...(detalhe && { detalhe }),
-})
+export type { ProveOptions } from './measure.js'
 
 async function gate(suite: string, selected: boolean) {
   const nothing: { alerts: string[]; reasons: Reason[] } = { alerts: [], reasons: [] }
@@ -82,98 +44,6 @@ async function gate(suite: string, selected: boolean) {
   return { alerts, reasons }
 }
 
-async function runRounds(run: Run) {
-  const rounds: Round[] = []
-  const total = run.options.phases.has('rodadas') ? run.options.rounds : 1
-  const started = Date.now()
-  let suiteTime = 0
-  for (let index = 0; index < total; index++) {
-    const round = await runTests({
-      suite: run.suite,
-      folder: join(run.folder, 'rodada-' + index),
-      workers: run.options.workers,
-      ids: run.ids,
-      ...(index === 0
-        ? { env: { QA_PROVA_GRAVAR: join(run.folder, 'gravacao') } }
-        : { seed: index * 7919 }),
-    })
-    if (!index) suiteTime = Date.now() - started
-    rounds.push(round)
-  }
-  return { rounds, suiteTime }
-}
-
-function executionProblems(run: Run, rounds: Round[]) {
-  const problem = rounds.flatMap((round) => round.problems)[0]
-  const missing = run.ids.filter((id) => !rounds[0]?.tests.has(id))
-  if (!problem && !missing.length && run.ids.length) return []
-  return [
-    stopped(
-      'execucao-falhou',
-      'A suíte não rodou por inteiro. Confira o ambiente e rode npm run testar.',
-      problem ?? 'sem resultado: ' + missing.join(', '),
-    ),
-  ]
-}
-
-/** Every sabotage that the recording of each green test supports, most telling first. */
-function queuesFor(run: Run, green: string[]) {
-  const recordings = readRecordings(join(run.folder, 'gravacao'))
-  const successes = successesOf(recordings.values())
-  const queues = new Map<string, Sabotage[]>()
-  for (const id of green) {
-    const recording = recordings.get(id)
-    if (recording) queues.set(id, deriveSabotages(recording, successes))
-  }
-  return { queues, unrecorded: green.filter((id) => !recordings.has(id)) }
-}
-
-const measurable = ({ attacks }: CaseProof) =>
-  attacks.some(({ outcome }) => outcome.verdict !== 'sem-efeito')
-
-async function sabotage(run: Run, green: string[], slowest: number) {
-  const { suite, folder, plan, options } = run
-  const { queues, unrecorded } = queuesFor(run, green)
-  const critical = new Set(
-    plan.casos.filter(({ risco }) => risco === 'critico').map(({ id }) => id),
-  )
-  // Twice the slowest healthy test, within bounds, so that a slow screen is not read as detection.
-  const timeout = Math.min(Math.max(2 * slowest, 3_000), 10_000)
-  const { workers, limit } = options
-  const { proofs, control } = await attack(
-    { suite, folder, workers, limit, timeout },
-    queues,
-    critical,
-  )
-  const untouched = [...queues].filter(([, queue]) => !queue.length).map(([id]) => id)
-  const ineffective = proofs.filter((proof) => !measurable(proof)).map(({ id }) => id)
-  const unreachable = [...untouched, ...ineffective]
-  const reasons = [
-    ...unrecorded.map((id) => ({
-      ...stopped('teste-sem-mecanismo', 'Importe `test` de src/suporte/teste.ts.'),
-      casos: [id],
-    })),
-    ...judgeSabotage(plan, proofs, control),
-    ...judgeUnreachable(plan, unreachable),
-  ]
-  return { proofs, reasons, unreachable }
-}
-
-async function measure(run: Run) {
-  const { rounds, suiteTime } = await runRounds(run)
-  const broken = executionProblems(run, rounds)
-  const defects = defectsSeen(run.plan, rounds[0], run.ids)
-  const empty = { ...nothingMeasured(suiteTime), defects }
-  if (broken.length) return { ...empty, reasons: broken }
-  const judged = judgeRounds(run.plan, rounds, run.ids)
-  if (!run.options.phases.has('sabotagem')) return { ...empty, reasons: judged.reasons }
-  // Failing tests spend their whole deadline: only healthy ones say how slow the screen is.
-  const healthy = [...(rounds[0]?.tests.values() ?? [])].filter((item) => item.passed)
-  const slowest = Math.max(0, ...healthy.map((item) => item.duration))
-  const attacked = await sabotage(run, judged.green, slowest)
-  return { ...attacked, suiteTime, defects, reasons: [...judged.reasons, ...attacked.reasons] }
-}
-
 function verdictOf(reasons: Reason[], defects: string[], complete: boolean): Proof['veredito'] {
   if (reasons.length) return 'reprovado'
   if (!complete) return 'parcial'
@@ -190,36 +60,116 @@ function selectedCases(plan: Plan, only: string[] | undefined) {
 const isComplete = ({ only, phases, rounds }: ProveOptions) =>
   !only && phases.size === 3 && rounds >= 3
 
-/** Measure in an empty folder that never outlives the run. */
-async function measureCleanly(run: Run) {
-  rmSync(run.folder, { recursive: true, force: true })
-  try {
-    const measured = await measure(run)
-    rememberCases(run.suite, run.ids, measured.reasons)
-    return measured
-  } finally {
-    rmSync(run.folder, { recursive: true, force: true })
+const proofsOf = (evidence: Map<string, Evidence>) =>
+  [...evidence.values()].flatMap(({ proof }) => proof ?? [])
+
+/** Measure some cases now and keep what they showed. */
+async function measureNow(run: Run, hashes: Map<string, string>, known: CaseProof[]) {
+  const measured = await measureCleanly(run, known)
+  const { phases, rounds } = run.options
+  // Fewer rounds or no sabotage serve to iterate, never as evidence for a delivery.
+  if (phases.has('rodadas') && phases.has('sabotagem') && rounds >= 3)
+    remember(run.suite, hashes, { ...measured, ids: run.ids })
+  return measured
+}
+
+/** Critical cases that trusted another test to accuse a point that nobody accuses anymore. */
+function orphans(proofs: CaseProof[]) {
+  const accused = accusedIn(proofs)
+  return proofs.filter(({ relies }) => relies.some((key) => !accused.has(key))).map(({ id }) => id)
+}
+
+interface Outcome {
+  measured: Measured
+  /** Every valid proof, new or kept. */
+  proofs: CaseProof[]
+  unreachable: string[]
+  ran: string[]
+  /** The whole suite was judged. */
+  whole: boolean
+}
+
+/** Cases without valid evidence go first. While one of them is wrong, the rest would run in vain. */
+async function provePending(run: Run, hashes: Map<string, string>, fresh: boolean) {
+  const kept = fresh ? new Map<string, Evidence>() : recall(run.suite, hashes)
+  let ids = run.ids.filter((id) => !kept.has(id))
+  let measured: Measured | undefined
+  let proofs = proofsOf(kept)
+  const ran = new Set<string>()
+  while (ids.length) {
+    measured = await measureNow({ ...run, ids }, hashes, proofs)
+    for (const id of ids) ran.add(id)
+    proofs = [...proofs.filter(({ id }) => !ran.has(id)), ...measured.proofs]
+    if (measured.reasons.length) break
+    ids = orphans(proofs).filter((id) => !ran.has(id))
   }
+  return { measured, proofs, ran: [...ran] }
 }
 
 /**
- * A full proof starts with the cases that failed or changed. When one of them is still wrong the
- * rest would be measured in vain; when all pass, everything runs, including them.
+ * A delivery proves what changed and then runs the whole suite once, because the tests must also
+ * pass together. Evidence of an unchanged test is kept.
  */
-async function measureInOrder(run: Run) {
-  const pilot = isComplete(run.options) ? pilotCases(run.suite, run.ids) : []
-  if (pilot.length) {
-    const options = { ...run.options, rounds: 1 }
-    const trial = await measureCleanly({ ...run, options, ids: pilot })
-    const reasons = pilotReasons(trial.reasons)
-    if (reasons.length) return { ...trial, reasons, ids: pilot, pilot: true }
-  }
-  const measured = await measureCleanly(run)
-  const reasons = run.options.only ? pilotReasons(measured.reasons) : measured.reasons
-  return { ...measured, reasons, ids: run.ids, pilot: false }
+async function proveDelivery(
+  run: Run,
+  hashes: Map<string, string>,
+  fresh: boolean,
+): Promise<Outcome> {
+  const { measured, proofs, ran } = await provePending(run, hashes, fresh)
+  const all = ran.length === run.ids.length
+  if (measured?.reasons.length && !all)
+    return { measured, proofs: measured.proofs, unreachable: [], ran, whole: false }
+  const together =
+    measured && all
+      ? measured
+      : await measureCleanly(
+          { ...run, options: { ...run.options, rounds: 1, phases: new Set(['rodadas']) } },
+          [],
+        )
+  const unreachable = unreachableIn(together.green, proofs)
+  // Gaps of the suite only matter once every test is right by itself.
+  const reasons = together.reasons.length
+    ? together.reasons
+    : judgeSuite(run.plan, proofs, unreachable)
+  return { measured: { ...together, reasons }, proofs, unreachable, ran, whole: true }
 }
 
-const PILOT_ONLY = 'prova-interrompida: rodaram só os casos que mudaram ou falharam'
+/** A chosen part of the suite, to iterate. Points that depend on the other tests are left out. */
+async function provePart(run: Run, hashes: Map<string, string>): Promise<Outcome> {
+  const kept = proofsOf(recall(run.suite, hashes)).filter(({ id }) => !run.ids.includes(id))
+  const measured = await measureNow(run, hashes, kept)
+  const sabotaged = run.options.phases.has('sabotagem')
+  return {
+    measured,
+    proofs: measured.proofs,
+    unreachable: sabotaged ? unreachableIn(measured.green, measured.proofs) : [],
+    ran: run.ids,
+    whole: false,
+  }
+}
+
+const PENDING_ONLY = 'prova-interrompida: rodaram só os casos novos, alterados ou que falharam'
+
+function summary(outcome: Outcome | undefined, plan: Plan | undefined) {
+  if (!outcome || !plan)
+    return {
+      casos: [],
+      medidos: [],
+      semSabotagem: [],
+      defeitos: [],
+      aceites: [],
+      tempoDaSuiteMs: 0,
+    }
+  const { measured, proofs, unreachable, ran, whole } = outcome
+  return {
+    casos: proofs,
+    medidos: ran,
+    semSabotagem: unreachable,
+    defeitos: measured.defects,
+    aceites: acceptedBy(plan, whole ? plan.casos.map(({ id }) => id) : ran),
+    tempoDaSuiteMs: measured.suiteTime,
+  }
+}
 
 /** Run the proof in order: static review, stability rounds and network sabotage. */
 export async function proveSuite(suite: string, options: ProveOptions) {
@@ -227,33 +177,29 @@ export async function proveSuite(suite: string, options: ProveOptions) {
   const hash = suiteHash(suite)
   const { alerts, reasons } = await gate(suite, options.phases.has('check'))
   const executes = options.phases.has('rodadas') || options.phases.has('sabotagem')
-  let measured = nothingMeasured()
-  let accepted: string[] = []
-  let complete = isComplete(options)
+  const complete = isComplete(options)
+  let outcome: Outcome | undefined
+  let plan: Plan | undefined
   if (!reasons.length && executes) {
-    const plan = readPlan(suite)
+    plan = readPlan(suite)
     const ids = selectedCases(plan, options.only)
-    const folder = join(suite, '.prova-tmp')
-    const result = await measureInOrder({ suite, folder, plan, options, ids })
-    reasons.push(...result.reasons)
-    measured = result
-    accepted = acceptedBy(plan, result.ids)
-    if (result.pilot) {
-      complete = false
-      alerts.push(`${PILOT_ONLY} (${result.ids.join(', ')})`)
-    }
+    const run = { suite, folder: join(suite, '.prova-tmp'), plan, options, ids }
+    const hashes = caseHashes(suite, plan)
+    outcome = complete
+      ? await proveDelivery(run, hashes, options.fresh === true)
+      : await provePart(run, hashes)
+    reasons.push(...outcome.measured.reasons)
+    if (complete && !outcome.whole) alerts.push(`${PENDING_ONLY} (${outcome.ran.join(', ')})`)
+    if (outcome.whole) writeRules(suite, plan, outcome.measured.tests)
   }
+  const delivery = complete && outcome?.whole !== false
   return report(suite, {
-    veredito: verdictOf(reasons, measured.defects, complete),
-    entrega: complete,
+    veredito: verdictOf(reasons, outcome?.measured.defects ?? [], delivery),
+    entrega: delivery,
     hash,
     motivos: reasons,
-    casos: measured.proofs,
-    semSabotagem: measured.unreachable,
-    defeitos: measured.defects,
-    aceites: accepted,
+    ...summary(outcome, plan),
     alertas: alerts,
-    tempoDaSuiteMs: measured.suiteTime,
     tempoTotalMs: Date.now() - started,
   })
 }

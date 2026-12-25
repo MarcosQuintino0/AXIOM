@@ -85,7 +85,18 @@ export interface CaseProof {
   id: string
   attacks: Attack[]
   omitted: string[]
+  /** Essential sabotages not tried here because another test accused them. */
+  relies: string[]
 }
+
+/** Every sabotage of every call that some test accused. */
+export const accusedIn = (proofs: CaseProof[]) =>
+  new Set(
+    proofs
+      .flatMap(({ attacks }) => attacks)
+      .filter(({ outcome }) => outcome.verdict === 'acusada')
+      .map(({ sabotage }) => sabotageKey(sabotage)),
+  )
 
 function accepted(plan: Plan, id: string, name: string) {
   return plan.sabotagemAceita.some(
@@ -107,7 +118,7 @@ function weakTest(plan: Plan, proof: CaseProof): Reason | undefined {
     return reason(
       'sabotagem-inconclusiva',
       [id],
-      'Nenhuma sabotagem pôde ser medida. Veja evidencias/prova.json.',
+      'Nenhuma sabotagem pôde ser medida. Veja tools/resultados/prova.json.',
       open[0]?.outcome.detail,
     )
   return reason(
@@ -120,12 +131,7 @@ function weakTest(plan: Plan, proof: CaseProof): Reason | undefined {
 
 /** For critical cases, the write and every filled field must be accused by some test. */
 function criticalGaps(plan: Plan, proofs: CaseProof[]) {
-  const accused = new Set(
-    proofs
-      .flatMap(({ attacks }) => attacks)
-      .filter(({ outcome }) => outcome.verdict === 'acusada')
-      .map(({ sabotage }) => sabotageKey(sabotage)),
-  )
+  const accused = accusedIn(proofs)
   const critical = new Set(
     plan.casos.filter((item) => item.risco === 'critico').map(({ id }) => id),
   )
@@ -154,7 +160,7 @@ function criticalGaps(plan: Plan, proofs: CaseProof[]) {
 const NONE = 'nenhuma'
 
 /** A critical case that no sabotage could reach is not proved: only a written reason lets it pass. */
-export function judgeUnreachable(plan: Plan, ids: string[]) {
+function judgeUnreachable(plan: Plan, ids: string[]) {
   const critical = new Set(
     plan.casos.filter(({ risco }) => risco === 'critico').map(({ id }) => id),
   )
@@ -184,22 +190,23 @@ export const defectsSeen = (plan: Plan, first: Round | undefined, ids: string[])
       .map((item) => `${id} ${item}: ${explain(first?.tests.get(item)) || 'sem erro'}`),
   )
 
-/** Judge the sabotage results of all passing tests together. */
-export function judgeSabotage(
-  plan: Plan,
-  proofs: CaseProof[],
-  unreliable: Map<string, TestResult | undefined>,
-) {
-  return [
-    ...[...unreliable].map(([id, result]) =>
-      reason(
-        'falha-no-controle',
-        [id],
-        'O teste falha sem sabotagem quando repetido com prazo curto. Estabilize-o.',
-        explain(result),
-      ),
+/** A test that fails under the short deadline, without sabotage, proves nothing. */
+export const judgeControl = (unreliable: Map<string, TestResult | undefined>) =>
+  [...unreliable].map(([id, result]) =>
+    reason(
+      'falha-no-controle',
+      [id],
+      'O teste falha sem sabotagem quando repetido com prazo curto. Estabilize-o.',
+      explain(result),
     ),
-    ...proofs.flatMap((proof) => weakTest(plan, proof) ?? []),
-    ...criticalGaps(plan, proofs),
-  ]
-}
+  )
+
+/** Judge each test by its own sabotages. */
+export const judgeTests = (plan: Plan, proofs: CaseProof[]) =>
+  proofs.flatMap((proof) => weakTest(plan, proof) ?? [])
+
+/** Judge what only the whole suite can answer: critical points that no test accused. */
+export const judgeSuite = (plan: Plan, proofs: CaseProof[], unreachable: string[]) => [
+  ...criticalGaps(plan, proofs),
+  ...judgeUnreachable(plan, unreachable),
+]

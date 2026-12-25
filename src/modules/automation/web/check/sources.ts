@@ -49,7 +49,7 @@ function refusal(suite: string, file: string, source: PlanSource) {
   if (!TEXT_SOURCES.has(extname(file).toLowerCase()) || /\.(?:spec|test)\./i.test(file))
     return 'A fonte precisa ser um documento de texto (.md ou .txt). Código, HTML, teste, captura e resposta de API nunca são regra.'
   if (!existsSync(file) || !statSync(file).isFile())
-    return `O arquivo não existe: ${source.arquivo}. Use um caminho relativo ao plano.json.`
+    return `O arquivo não existe: ${source.arquivo}. Use um caminho relativo à pasta da suíte.`
   if (insideProduct(suite, file))
     return 'A fonte está dentro do produto. Guarde o documento, chamado, pedido ou resposta fora dele.'
   if (looksObserved(readFileSync(file, 'utf8')))
@@ -90,9 +90,27 @@ function cutIssue(rule: Plan['regras'][number], text: string) {
   )
 }
 
+const QUESTIONS = 'docs/perguntas-e-respostas.md'
+
+/** An open question is also written where the people who can answer it will look. */
+function questionIssues(suite: string, { perguntas }: Plan) {
+  const file = join(suite, QUESTIONS)
+  const text = existsSync(file) ? readFileSync(file, 'utf8') : ''
+  const written = new Set(text.split(/[^\p{L}\p{N}_-]+/u))
+  return perguntas
+    .filter(({ id }) => !written.has(id))
+    .map(({ id }) =>
+      blocker(
+        'pergunta-sem-registro',
+        id,
+        `Escreva a pergunta em ${QUESTIONS}, com exemplo e recomendação, usando o mesmo ID.`,
+      ),
+    )
+}
+
 /** Every rule must quote, word for word, a document that is neither code nor the screen. */
 export function checkSources(suite: string, plan: Plan): Issue[] {
-  const issues: Issue[] = []
+  const issues: Issue[] = questionIssues(suite, plan)
   const texts = new Map<string, string | undefined>()
   for (const source of plan.fontes) {
     const file = resolve(join(suite, '.'), source.arquivo)

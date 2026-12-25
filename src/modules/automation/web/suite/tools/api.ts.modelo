@@ -8,7 +8,7 @@ interface Opcoes {
 }
 
 /**
- * Chamada de API para preparar, reler e limpar. Só transporte: rotas e formatos ficam em `src/massa`,
+ * Chamada de API para preparar, reler e limpar. Só transporte: rotas e formatos ficam em `dados/`,
  * um arquivo por assunto. Falha do preparo aparece com a rota e o status, e não como erro do teste.
  */
 export function clienteApi(request: APIRequestContext, padrao: Record<string, string> = {}) {

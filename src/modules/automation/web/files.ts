@@ -7,7 +7,16 @@ import { snapshot } from '../toolkit/files.js'
 
 const TEMPLATE_SUFFIX = '.modelo'
 const GENERATED =
-  /^(?:evidencias|test-results|playwright-report|\.auth|\.prova-tmp|node_modules)(?:\/|$)|^\.env$/
+  /^(?:tools\/resultados|test-results|playwright-report|\.auth|\.prova-tmp|node_modules)(?:\/|$)|^\.env$/
+
+/** Where the kit writes what only it reads. */
+export const RESULTS = 'tools/resultados'
+
+/** The plan is written for the kit, so it lives with the tools and not beside the tests. */
+export const PLAN_FILE = 'tools/plano.json'
+
+/** How the standards read a web suite: screen tests whose case ID is a tag. */
+export const SELECTION = { path: '.', profile: 'playwright', caseTags: true }
 
 /** Folder of the template or optional models shipped beside this module. */
 export function templateRoot(name: 'suite' | 'modelos') {
@@ -31,12 +40,12 @@ export function templateFiles(folder = ''): { path: string; text: () => string }
 
 /** Template files that implement the proof inside a suite. A changed copy would void the proof. */
 export const MECHANISM = [
-  'ferramentas/prova/chamadas.ts',
-  'ferramentas/prova/falha.ts',
-  'ferramentas/prova/rede.ts',
-  'ferramentas/prova/sabotagem.ts',
-  'ferramentas/prova/sabotagem-alteracao.ts',
-  'ferramentas/prova/sabotagem-gravacao.ts',
+  'tools/prova/chamadas.ts',
+  'tools/prova/falha.ts',
+  'tools/prova/rede.ts',
+  'tools/prova/sabotagem.ts',
+  'tools/prova/sabotagem-alteracao.ts',
+  'tools/prova/sabotagem-gravacao.ts',
 ]
 
 /** Compare ignoring line endings, which Git may rewrite on checkout. */
@@ -51,10 +60,17 @@ export function sameAsTemplate(suite: string, path: string) {
   )
 }
 
-/** Identity of everything that can change a proof result. */
+/** Code and data that tests share, outside the spec files and the kit's own output. */
+export const sharedFiles = (suite: string) =>
+  snapshot(suite)
+    .filter(({ path, kind }) => kind === 'file' && !GENERATED.test(path))
+    .map(({ path }) => path)
+    .filter((path) => /^(?:telas|dados|suporte|tools)\//.test(path) && path !== PLAN_FILE)
+
+/** Identity of everything that can change a proof result. Notes for people cannot. */
 export function suiteHash(suite: string) {
   const entries = snapshot(suite).filter(
-    ({ path, kind }) => kind === 'file' && !GENERATED.test(path),
+    ({ path, kind }) => kind === 'file' && !GENERATED.test(path) && !path.endsWith('.md'),
   )
   return digest(JSON.stringify(entries.map(({ path, hash }) => [path, hash])))
 }

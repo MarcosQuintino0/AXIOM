@@ -7,9 +7,10 @@ import { classify, type Outcome } from '../../src/modules/automation/web/prove/c
 import type { Call, Recording } from '../../src/modules/automation/web/prove/recording.js'
 import { deriveSabotages } from '../../src/modules/automation/web/prove/sabotage.js'
 import {
+  judgeControl,
   judgeRounds,
-  judgeSabotage,
-  judgeUnreachable,
+  judgeSuite,
+  judgeTests,
 } from '../../src/modules/automation/web/prove/verdict.js'
 import { CASE, planText, webSuite } from '../support/web-suite.js'
 
@@ -112,6 +113,7 @@ test('any failure caused by the sabotage counts as detection, except of the envi
   const applied = { aplicada: true, recusada: false }
   const failed = (error: string) => ({
     id: 'A',
+    title: 'A',
     passed: false,
     errors: [error],
     duration: 1,
@@ -144,6 +146,7 @@ test('an unstable result shows the error and the server failure behind it', () =
         CASE.id,
         {
           id: CASE.id,
+          title: 'x',
           passed,
           errors: ['Error: login\n\nExpected: 200\nReceived: 502'],
           duration: 1,
@@ -163,15 +166,15 @@ test('an unstable result shows the error and the server failure behind it', () =
 })
 
 test('a failure in the control batch says why', () => {
-  const plan: Parameters<typeof judgeSabotage>[0] = JSON.parse(planText({ cases: [CASE] }))
   const result = {
     id: CASE.id,
+    title: 'x',
     passed: false,
     errors: ['Error: late'],
     duration: 1,
     serverErrors: [],
   }
-  const [reason] = judgeSabotage(plan, [], new Map([[CASE.id, result]]))
+  const [reason] = judgeControl(new Map([[CASE.id, result]]))
   assert.equal(reason?.codigo, 'falha-no-controle')
   assert.equal(reason?.detalhe, 'Error: late')
 })
@@ -180,13 +183,13 @@ test('weak, unmeasured and accepted sabotages lead to different verdicts', () =>
   const [sabotage] = deriveSabotages(recording([call({})]), new Map())
   assert.ok(sabotage)
   const proof = (verdict: Outcome['verdict'], omitted: string[] = []) => [
-    { id: 'IT-01', omitted, attacks: [{ sabotage, outcome: { verdict } }] },
+    { id: 'IT-01', omitted, relies: [], attacks: [{ sabotage, outcome: { verdict } }] },
   ]
   const codes = (proofs: ReturnType<typeof proof>, accepted: object[] = []) => {
-    const plan: Parameters<typeof judgeSabotage>[0] = JSON.parse(
-      planText({ cases: [CASE], accepted }),
+    const plan: Parameters<typeof judgeSuite>[0] = JSON.parse(planText({ cases: [CASE], accepted }))
+    return [...judgeTests(plan, proofs), ...judgeSuite(plan, proofs, [])].map(
+      ({ codigo }) => codigo,
     )
-    return judgeSabotage(plan, proofs, new Map()).map(({ codigo }) => codigo)
   }
   assert.deepEqual(codes(proof('acusada')), [])
   assert.deepEqual(codes(proof('sobreviveu')), ['teste-nao-acusa', 'critico-sem-deteccao'])
@@ -199,10 +202,10 @@ test('weak, unmeasured and accepted sabotages lead to different verdicts', () =>
 
 test('a critical case that no sabotage reaches needs a written reason', () => {
   const codes = (risco: string, accepted: object[] = []) => {
-    const plan: Parameters<typeof judgeUnreachable>[0] = JSON.parse(
+    const plan: Parameters<typeof judgeSuite>[0] = JSON.parse(
       planText({ cases: [{ ...CASE, risco }], accepted }),
     )
-    return judgeUnreachable(plan, [CASE.id]).map(({ codigo }) => codigo)
+    return judgeSuite(plan, [], [CASE.id]).map(({ codigo }) => codigo)
   }
   assert.deepEqual(codes('critico'), ['critico-sem-prova'])
   assert.deepEqual(codes('comum'), [])
@@ -221,7 +224,7 @@ interface Alteration {
 test('the suite mechanism alters values within their format and limits', async (context) => {
   const { suite } = webSuite(context)
   const module = (await import(
-    pathToFileURL(join(suite, 'ferramentas/prova/sabotagem-alteracao.ts')).href
+    pathToFileURL(join(suite, 'tools/prova/sabotagem-alteracao.ts')).href
   )) as Alteration
   assert.equal(module.alterar(7), 8)
   assert.equal(module.alterar('2026-12-31'), '2027-01-01')

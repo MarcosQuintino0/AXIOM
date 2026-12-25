@@ -29,19 +29,29 @@ O esperado só pode vir de documento do produto, chamado, pedido ou resposta do 
 
 1. **Receber.** Leia o pedido inteiro e os documentos indicados. Procure na base do produto só o que trata desta tela, com busca por termo antes de abrir arquivos longos. Diga em uma frase para que a tela serve e quem a usa. Se faltar endereço, acesso ou autorização de ambiente, pergunte uma vez.
 2. **Criar a suíte.** `qa automation web create PASTA NOME --endereco http://127.0.0.1:PORTA` e `npm install`. Se já existe uma suíte, use a dela e siga o padrão que ela tem.
-3. **Escrever as regras, antes de abrir a tela ou o código.** Em `plano.json`, registre fontes, regras com o `trecho` copiado da fonte e perguntas. O [formato](references/plano.md) traz tudo o que o arquivo aceita e o que a prova cobra. Copie o pedido para `docs/fontes/` sem mudar as palavras. Rode `qa automation web check PASTA` já aqui.
-4. **Olhar a tela.** Preencha `src/suporte/acesso.ts` e rode `node ferramentas/mapa.ts pedidos/novo --perfil NOME` (rota sem a barra inicial). Use `--passos` para ver diálogos e erros. Abra o código-fonte só para dúvida pontual de localização, preparo ou limpeza. Anote em `docs/sistema.md` o que a próxima pessoa vai precisar. Cada diferença entre regra e tela segue a tabela acima.
-5. **Escolher os casos.** Cubra cada valor que a regra cita, com um teste curto por comportamento. Veja [escolher e escrever](references/escrever.md). O que a tela não decide sozinha fica na camada de API: registre em `semTeste` com o motivo.
-6. **Escrever.** Um comportamento por teste, dados próprios, conferência do resultado que importa para o usuário e do que ficou gravado. Rode o script `formatar` da suíte, `qa automation web check PASTA` e uma rodada curta: `qa automation web prove PASTA --casos ID,ID --rodadas 1`. Teste vermelho: siga [quando um teste falha](references/quando-falha.md). Nunca mude o esperado para ficar verde.
+3. **Escrever as regras, antes de abrir a tela ou o código.** Em `tools/plano.json`, registre fontes, regras com o `trecho` copiado da fonte e perguntas. O [formato](references/plano.md) traz tudo o que o arquivo aceita e o que a prova cobra. Copie o pedido para `docs/fontes/` sem mudar as palavras. Rode `qa automation web check PASTA` já aqui.
+4. **Olhar a tela.** Preencha `suporte/acesso.ts` e rode `node tools/mapa.ts pedidos/novo --perfil NOME` (rota sem a barra inicial). Use `--passos` para ver diálogos e erros. Abra o código-fonte só para dúvida pontual de localização, preparo ou limpeza. Anote em `docs/sistema.md` o que a próxima pessoa vai precisar. Cada diferença entre regra e tela segue a tabela acima.
+5. **Escolher os casos.** Entregue todos os casos do que foi pedido: cada valor que a regra cita, com um teste curto por comportamento, sem dois testes que acusem o mesmo erro. Veja [escolher e escrever](references/escrever.md). O que a tela não decide sozinha fica na camada de API: registre em `semTeste` com o motivo.
+6. **Escrever.** Siga o [exemplo completo](references/escrever.md#exemplo-completo): o teste conta uma história em preparação, ação e validação, com nomes que qualquer pessoa entende. Escreva um arquivo, rode o script `formatar` da suíte, `qa automation web check PASTA` e uma rodada curta (`qa automation web prove PASTA --casos ID,ID --rodadas 1`), e só então escreva os outros no mesmo desenho. Teste vermelho: siga [quando um teste falha](references/quando-falha.md). Nunca mude o esperado para ficar verde.
 7. **Revisar, antes da prova completa.** Releia cada spec uma vez: título, `expect` e passos repetidos. Depois, uma vez por entrega, chame um subagente só de leitura com o texto de [revisor](references/revisor.md). Quem corrige é você: confira cada achado na fonte ou no código e descarte o que não se sustenta. Omissão confirmada vira caso, pergunta ou `semTeste` no plano: nota em outro documento não conta. Achado de código nunca muda o esperado.
-8. **Provar.** `qa automation web prove PASTA`. Ele roda três vezes, embaralha a ordem e simula defeitos na rede para ver se os testes acusam. Na repetição, ele começa pelos casos que falharam ou mudaram e para ali se algum continuar errado. Depois da última prova, não mude mais nada na suíte: qualquer mudança pede outra prova completa.
-9. **Entregar.** Resposta curta: veredito da prova, casos por regra, defeitos com esperado e observado, perguntas abertas e o que ficou sem teste. Só diga pronto com `pronto` ou `pronto-com-defeitos` e `entrega: true`.
+8. **Provar.** `qa automation web prove PASTA`. Ele roda três vezes, embaralha a ordem e simula defeitos na rede para ver se os testes acusam. Leia todos os motivos e corrija todos de uma vez antes de repetir. A repetição prova só os testes que mudaram ou falharam e depois roda a suíte inteira uma vez. Anotação em `sabotagemAceita` e texto em `docs/` não refazem a prova de nenhum teste. O comando também gera `docs/regras.md`.
+9. **Entregar.** Resposta curta: veredito da prova, casos por regra, defeitos com esperado e observado, o que ficou sem teste e as [perguntas](#perguntas-para-quem-conhece-a-regra) abertas. Só diga pronto com `pronto` ou `pronto-com-defeitos` e `entrega: true`.
+
+## Perguntas para quem conhece a regra
+
+Pergunte na conversa, em linguagem simples, para quem não leu o código. Cada pergunta traz um exemplo concreto e a sua recomendação com o motivo, quando houver base para uma:
+
+> **Um produto inativo aparece na busca do painel?** A documentação só diz que ele some da vitrine.
+> Exemplo: "Caneca Azul" foi desativada e alguém busca "caneca" no painel.
+> Recomendo que apareça, porque é no painel que ela seria reativada. Hoje nenhum teste cobre isso.
+
+Grave a mesma pergunta em `docs/perguntas-e-respostas.md` da suíte, com o ID do plano ([modelo](references/plano.md#perguntas-e-respostas)). Quando vier a resposta, registre quem respondeu e a data. Ela vira fonte do tipo `resposta`, a regra ganha teste e a pergunta sai de `perguntas`. A sua recomendação nunca é resposta.
 
 Sem ninguém para responder, entregue o que tem regra, deixe as perguntas registradas e não preencha a lacuna por conta própria.
 
 ## Gastar pouco sem perder força
 
-- As referências desta skill bastam: não abra o código do kit nem a pasta `ferramentas/` da suíte.
+- As referências desta skill bastam: não abra o código do kit nem `tools/prova/` da suíte.
 - O mapa substitui abrir HTML, capturas e componentes inteiros. O detalhe da prova fica em arquivo: leia só o trecho do caso que falhou.
 - Não crie relatórios extras e não narre cada passo.
 - Economia nunca justifica pular a prova, a revisão ou uma conferência de gravação.

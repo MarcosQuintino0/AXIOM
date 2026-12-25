@@ -7,7 +7,7 @@ import { runTests, type TestResult } from './runner.js'
 import { type Sabotage, sabotageKey } from './sabotage.js'
 
 export interface Attack {
-  sabotage: Sabotage
+  sabotage: Pick<Sabotage, 'name' | 'endpoint' | 'essential'>
   outcome: Outcome
 }
 
@@ -73,8 +73,7 @@ function nextBatch(subjects: Subject[], accused: Set<string>, limit: number) {
 }
 
 /** Run batches until every test has accused something and every essential sabotage is settled. */
-async function attackAll(options: BatchOptions, subjects: Subject[]) {
-  const accused = new Set<string>()
+async function attackAll(options: BatchOptions, subjects: Subject[], accused: Set<string>) {
   let batch = nextBatch(subjects, accused, options.limit)
   for (let index = 0; batch.size; index++) {
     const { round, applications } = await runBatch(options, 'lote-' + index, batch)
@@ -87,17 +86,17 @@ async function attackAll(options: BatchOptions, subjects: Subject[]) {
     }
     batch = nextBatch(subjects, accused, options.limit)
   }
-  return accused
 }
 
 /**
  * Sabotage every test. A control batch without sabotage runs first: a test that fails there, under
- * the same short deadline, proves nothing.
+ * the same short deadline, proves nothing. `known` holds what cases outside this run already accused.
  */
 export async function attack(
   options: BatchOptions,
   queues: Map<string, Sabotage[]>,
   critical: Set<string>,
+  known: Set<string>,
 ) {
   const reachable = [...queues].filter(([, queue]) => queue.length).map(([id]) => id)
   if (!reachable.length) return { proofs: [], control: new Map<string, TestResult | undefined>() }
@@ -112,11 +111,15 @@ export async function attack(
     .map((id): Subject => {
       return { id, critical: critical.has(id), waiting: queues.get(id) ?? [], attacks: [] }
     })
-  const accused = await attackAll(options, subjects)
+  const accused = new Set(known)
+  await attackAll(options, subjects, accused)
   const proofs = subjects.map((subject) => ({
     id: subject.id,
     attacks: subject.attacks,
     omitted: unproven(subject, accused).map(({ name }) => name),
+    relies: unproven(subject, new Set())
+      .map(sabotageKey)
+      .filter((key) => accused.has(key)),
   }))
   return { proofs, control: unreliable }
 }

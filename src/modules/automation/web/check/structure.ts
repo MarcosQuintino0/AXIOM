@@ -1,6 +1,6 @@
 import ts from 'typescript'
 
-import { alert, blocker, type Issue } from './model.js'
+import { alert, blocker, caseOf, type Issue } from './model.js'
 
 const SAME_SHAPE = 3
 /** Two copies already cost when they are long. In shorter pairs a table may hide the scenario. */
@@ -29,9 +29,8 @@ function descendants(root: ts.Node): ts.Node[] {
 function writtenTests(source: ts.SourceFile): WrittenTest[] {
   return descendants(source).flatMap((node) => {
     if (!ts.isCallExpression(node) || node.expression.getText() !== 'test') return []
-    const [title, body] = [node.arguments[0], node.arguments.at(-1)]
-    if (!title || !body || !ts.isStringLiteralLike(title) || !ts.isFunctionLike(body)) return []
-    const id = /\[([^\]]+)\]\s*$/.exec(title.text)?.[1] ?? title.text
+    const [id, body] = [caseOf(node), node.arguments.at(-1)]
+    if (!id || !body || !ts.isFunctionLike(body)) return []
     const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1
     return [{ id, line, body }]
   })
@@ -72,7 +71,7 @@ function copiedTests(file: string, tests: WrittenTest[], invariant: Set<string>)
     return report(
       'testes-iguais',
       `${file}:${first.line}`,
-      `Só o dado muda entre ${same.map(({ id }) => id).join(', ')}. Use uma tabela de valores.`,
+      `Só o dado muda entre ${same.map(({ id }) => id).join(', ')}. Se muda só um valor simples, use uma lista; senão, leve os passos repetidos a telas/ ou dados/.`,
     )
   })
 }
@@ -96,7 +95,7 @@ function repeatedLocators(specs: { file: string; tests: WrittenTest[] }[]): Issu
       blocker(
         'localizador-repetido',
         same[0]?.where ?? '',
-        `${same[0]?.text ?? ''} aparece em ${same.length} testes. Ponha em src/telas.`,
+        `${same[0]?.text ?? ''} aparece em ${same.length} testes. Ponha em telas/.`,
       ),
     )
 }

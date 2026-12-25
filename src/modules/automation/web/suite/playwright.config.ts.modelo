@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 
-import { enderecoBase } from './src/suporte/ambiente.ts'
+import { enderecoBase } from './tools/ambiente.ts'
 
 // A prova reduz os prazos durante a sabotagem para terminar rápido.
 const prazo = Number(process.env.QA_PROVA_PRAZO_MS) || undefined
@@ -15,7 +15,7 @@ export default defineConfig({
   expect: { timeout: prazo ?? 5_000 },
   reporter: [
     ['list'],
-    ['json', { outputFile: 'test-results/resultado.json' }],
+    ['json', { outputFile: 'tools/resultados/ultima-rodada.json' }],
     ['html', { open: 'never' }],
   ],
   use: {

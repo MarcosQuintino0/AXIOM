@@ -5,6 +5,7 @@ import type { TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { createSuite } from '../../src/modules/automation/web/create.js'
+import { PLAN_FILE } from '../../src/modules/automation/web/files.js'
 
 const playwright = fileURLToPath(new URL('../../node_modules/playwright', import.meta.url))
 
@@ -22,6 +23,8 @@ export interface PlanParts {
   accepted?: object[]
   sources?: object[]
 }
+
+const QUESTIONS_FILE = 'docs/perguntas-e-respostas.md'
 
 const RULE_TEXT = 'o item aparece na lista com o nome e a quantidade informados'
 
@@ -43,8 +46,8 @@ export function planText(parts: PlanParts = {}) {
 }
 
 export function specText(tests: string) {
-  return `import { identidade } from '../../src/suporte/identidade.ts'
-import { expect, test } from '../../src/suporte/teste.ts'
+  return `import { identidade } from '../../tools/identidade.ts'
+import { expect, test } from '../../suporte/teste.ts'
 
 test.describe('Itens', () => {
 ${tests}
@@ -59,7 +62,8 @@ export function webSuite(context: TestContext) {
   const suite = join(workspace, 'suite')
   createSuite(suite, 'demo')
   put(workspace, 'docs/regra.md', `# Itens\n\n- Ao salvar, **${RULE_TEXT}**.\n`)
-  put(suite, 'plano.json', planText())
+  put(suite, PLAN_FILE, planText())
+  put(suite, QUESTIONS_FILE, '# Perguntas\n\n## P1\n')
   return { workspace, suite }
 }
 

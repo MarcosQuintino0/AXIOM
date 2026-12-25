@@ -20,16 +20,21 @@ export const opening = `${named}
 export const status = `    await expect(aviso(page)).toHaveText('Item ' + nome + ' salvo')`
 export const row = `    await expect(linha(page, nome + ' 7 geral')).toBeVisible()`
 
-export const testOf = (title: string, ...lines: string[]) =>
-  `  test('${title}', async ({ page, request, limpeza }) => {\n${lines.join('\n')}\n  })`
+/** A test from "title [ID]" and its lines: the last one validates, the one before acts. */
+export function testOf(title: string, ...lines: string[]) {
+  const [, name, id] = /^(.*) \[(.*)\]$/.exec(title) ?? []
+  const parts = ['// Preparação', ...lines.slice(0, -2), '// Ação', ...lines.slice(-2, -1)]
+  const body = [...parts, '// Validação', ...lines.slice(-1)].join('\n')
+  return `  test('deve ${name}', { tag: '@${id}' }, async ({ page, request, limpeza }) => {\n${body}\n  })`
+}
 
-export const strong = testOf('Salvar mostra o item informado [IT-01]', opening, status, row)
+export const strong = testOf('mostrar ao salvar o item informado [IT-01]', opening, status, row)
 
 export const classic = testOf(
-  'Gravar pelo formulário clássico mostra o item [IT-02]',
+  'mostrar pelo formulário clássico o item [IT-02]',
   named,
-  `    await salvar(page, '/classic', 'Gravar', nome, '3')
-    await expect(linha(page, nome + ' 3')).toBeVisible()`,
+  `    await salvar(page, '/classic', 'Gravar', nome, '3')`,
+  `    await expect(linha(page, nome + ' 3')).toBeVisible()`,
 )
 
 export const FULL: ProveOptions = {

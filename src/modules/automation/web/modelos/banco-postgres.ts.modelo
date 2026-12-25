@@ -1,6 +1,6 @@
 import pg from 'pg'
 
-import '../suporte/ambiente.ts'
+import './ambiente.ts'
 
 export type Consulta = Pick<pg.ClientBase, 'query'>
 

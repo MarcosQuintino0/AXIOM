@@ -2,4 +2,4 @@
  * Respostas simuladas da suíte. `falharChamada` cobre a falha do servidor, e a prova confere se o
  * teste percebe quando ela não acontece. Acrescente aqui só atraso ou dado que o sistema não deixa criar.
  */
-export { falharChamada } from '../../ferramentas/prova/falha.ts'
+export { falharChamada } from '../tools/prova/falha.ts'

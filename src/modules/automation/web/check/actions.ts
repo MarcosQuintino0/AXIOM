@@ -8,8 +8,8 @@ const ACTIONS = [
   { name: 'cancelar', words: /(?<!\p{L})cancel/iu },
 ]
 
-/** Text literals that end with a case ID: the title of a test or of a table row. */
-const TITLE = /(['"`])((?:(?!\1).)*\[[A-Z][\w-]*-\d+\])\1/g
+/** The first argument of each `test(...)`: what the reader sees as the title. */
+const TITLE = /\btest\(\s*(['"`])((?:(?!\1).)*)\1/g
 
 /** A rule that says "criar ou editar" is only half covered when no test edits. */
 export function checkActions(plan: Plan, specs: { text: string }[]): Issue[] {

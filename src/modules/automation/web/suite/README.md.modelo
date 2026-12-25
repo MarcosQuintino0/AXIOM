@@ -1,38 +1,37 @@
-# Suíte web
+# Testes de tela
 
-Testes de tela com Playwright. O plano (`plano.json`) liga cada teste a uma regra com fonte.
+Testes de tela com Playwright. Cada teste protege uma regra escrita, listada em [docs/regras.md](docs/regras.md).
 
 ## Preparar
 
 1. `npm install` e `npx playwright install chromium`.
 2. Senha ou endereço fora do padrão local vai em `.env`, no formato de `.env.exemplo`.
 
-Como o sistema funciona, o que limpar e o que não tocar: [docs/sistema.md](docs/sistema.md).
+## Rodar
 
-## Usar
-
-- Ver uma tela: `npm run mapa -- /rota --perfil NOME`.
-- Arrumar a formatação: `npm run formatar`.
-- Conferir tipos, lint e formatação: `npm run conferir`.
-- Rodar: `npm run testar`.
-- Provar a entrega (a partir do QA Intelligence): `qa automation web prove PASTA`.
+| Para | Comando |
+| --- | --- |
+| Rodar tudo | `npm run testar` |
+| Rodar um caso | `npm run testar -- --grep @BUS-01` |
+| Ver o relatório com os passos | `npx playwright show-report` |
+| Conferir tipos, lint e formatação | `npm run conferir` |
 
 ## Onde fica cada coisa
 
-| Pasta | Conteúdo | Não entra |
+| Pasta | O que tem | O que não entra |
 | --- | --- | --- |
-| `tests/ASSUNTO/` | Um arquivo por assunto: condição, ação e conferência | Rota, localizador, resposta simulada, montagem de dados |
-| `src/telas/` | Uma tela por arquivo: localizadores e ações com nome do negócio | `expect` de regra |
-| `src/massa/` | Um arquivo por assunto: criar, reler e limpar dados | Localizador, conferência |
-| `src/suporte/` | Acesso, ambiente, API e as fixtures em `teste.ts` | Regra do produto |
-| `ferramentas/` | Mapa da tela e mecanismo da prova, iguais em toda suíte | Código desta suíte |
-| `docs/` | Fontes, perfil do sistema e [garantias gerais](docs/garantias.md) | |
+| `tests/TELA/` | Os testes, uma pasta por tela e um arquivo por assunto | Localizador, rota, montagem de dados |
+| `telas/` | O que a pessoa vê e faz em cada tela, uma classe por arquivo | Validação de regra |
+| `dados/` | Cria e consulta os dados de cada teste | Localizador, validação |
+| `suporte/` | Login, falhas simuladas e o `test` da suíte | Regra do produto |
+| `docs/` | Regras, funcionamento do sistema, perguntas e respostas | |
+| `tools/` | Ferramenta que cria e prova a suíte. Não precisa abrir para entender um teste | Código desta suíte |
 
-Um passo usado em dois testes vira ação da tela, massa ou fixture. Falha do servidor é simulada com `falharChamada`, de `src/suporte/respostas.ts`.
+## Documentos
 
-## Regras da suíte
+- [Regras protegidas](docs/regras.md) e quais testes cuidam de cada uma.
+- [Como o sistema funciona](docs/sistema.md): acesso, dados, limpeza e o que não tocar.
+- [Perguntas e respostas](docs/perguntas-e-respostas.md): decisões que a documentação não trazia.
+- [Garantias gerais](docs/garantias.md), que valem em qualquer sistema.
 
-- Título do teste: `Condição e efeito [ID]`, com o ID do `plano.json`.
-- Um defeito conhecido fica vermelho e registrado em `defeitos`. Não use `skip`, `fixme` ou `fail`.
-- Registre a limpeza com `limpeza.registrar(nome, fn)` logo depois de criar o dado.
-- `ferramentas/prova/` é o mecanismo da prova. Não o altere.
+Para criar ou mudar um teste, siga [AGENTS.md](AGENTS.md). Vale para pessoas e para IA.

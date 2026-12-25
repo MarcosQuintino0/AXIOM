@@ -3,10 +3,11 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { requireThat as check } from '../../../core/shared/assertions.js'
+import { PLAN_FILE } from './files.js'
 
 const USAGE =
   'Expected web create DIRECTORY NAME [--endereco http://127.0.0.1:PORT] [--com-banco] | web check SUITE | web prove SUITE' +
-  ' [--rodadas 3] [--processos 4] [--sabotagens 8] [--so check,rodadas,sabotagem] [--casos ID,ID]'
+  ' [--rodadas 3] [--processos 4] [--sabotagens 8] [--so check,rodadas,sabotagem] [--casos ID,ID] [--do-zero]'
 
 const PHASES = ['check', 'rodadas', 'sabotagem'] as const
 
@@ -28,7 +29,7 @@ function phases(value: string | undefined) {
 function suiteDirectory(root: string, path: string | undefined) {
   check(path, USAGE)
   const suite = resolve(root, path)
-  check(existsSync(join(suite, 'plano.json')), 'Not a web suite (plano.json is missing): ' + suite)
+  check(existsSync(join(suite, PLAN_FILE)), `Not a web suite (${PLAN_FILE} is missing): ${suite}`)
   return suite
 }
 
@@ -42,6 +43,7 @@ async function proveCommand(root: string, args: string[]) {
       sabotagens: { type: 'string' },
       so: { type: 'string' },
       casos: { type: 'string' },
+      'do-zero': { type: 'boolean' },
     },
   })
   check(positionals.length === 1, USAGE)
@@ -52,6 +54,7 @@ async function proveCommand(root: string, args: string[]) {
     limit: count(values.sabotagens, 8, 'sabotagens'),
     phases: phases(values.so),
     only: values.casos?.split(','),
+    fresh: values['do-zero'] === true,
   })
   if (result.veredito === 'reprovado') process.exitCode = 1
   return JSON.stringify(result, null, 1)

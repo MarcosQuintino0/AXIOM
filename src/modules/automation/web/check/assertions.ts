@@ -1,6 +1,6 @@
 import ts from 'typescript'
 
-import { alert, blocker, type Issue } from './model.js'
+import { alert, blocker, caseOf, type Issue } from './model.js'
 
 const SCREEN_READS = new Set([
   'textContent',
@@ -188,9 +188,8 @@ function literalText(node: ts.Expression) {
 
 function invariantTest(node: ts.Node, invariant: Set<string>) {
   if (!ts.isCallExpression(node) || !ts.isIdentifier(node.expression)) return false
-  const [title] = node.arguments
-  if (node.expression.text !== 'test' || !title || !ts.isStringLiteralLike(title)) return false
-  return invariant.has(/\[([^\]]+)\]\s*$/.exec(title.text)?.[1] ?? '')
+  if (node.expression.text !== 'test') return false
+  return invariant.has(caseOf(node) ?? '')
 }
 
 /** In a test justified only by an invariant, an expected literal must be a value it informed. */

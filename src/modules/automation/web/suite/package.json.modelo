@@ -5,9 +5,9 @@
   "engines": { "node": ">=24" },
   "scripts": {
     "testar": "playwright test",
-    "formatar": "prettier --write src tests",
-    "conferir": "tsc --noEmit && eslint . && prettier --check src tests",
-    "mapa": "node ferramentas/mapa.ts"
+    "formatar": "prettier --write tests telas dados suporte",
+    "conferir": "tsc --noEmit && eslint . && prettier --check tests telas dados suporte",
+    "mapa": "node tools/mapa.ts"
   },
   "prettier": { "printWidth": 110, "semi": false, "singleQuote": true, "endOfLine": "auto" },
   "devDependencies": {

@@ -1,5 +1,5 @@
 node_modules/
-evidencias/
+tools/resultados/
 test-results/
 playwright-report/
 .auth/

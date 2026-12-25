@@ -21,6 +21,8 @@ export interface Selection {
   specRoot: string
   explicitSpecRoot?: boolean
   generated: boolean
+  /** Case IDs come from runner tags instead of the end of the title. */
+  caseTags?: boolean
 }
 
 export interface Source extends Location {

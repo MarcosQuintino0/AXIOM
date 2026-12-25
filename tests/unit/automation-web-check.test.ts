@@ -10,6 +10,7 @@ import { checkSuite } from '../../src/modules/automation/web/check/index.js'
 import { checkLocators } from '../../src/modules/automation/web/check/locators.js'
 import { checkSources } from '../../src/modules/automation/web/check/sources.js'
 import { checkStructure } from '../../src/modules/automation/web/check/structure.js'
+import { checkWriting } from '../../src/modules/automation/web/check/writing.js'
 import { createSuite } from '../../src/modules/automation/web/create.js'
 import { suiteHash } from '../../src/modules/automation/web/files.js'
 import { INVARIANTS } from '../../src/modules/automation/web/invariants.js'
@@ -24,11 +25,16 @@ import {
   webSuite,
 } from '../support/web-suite.js'
 
-const TITLE = 'Salvar mostra o item [IT-01]'
-const passing = `  test('${TITLE}', async ({ page }) => {
+const TITLE = 'deve mostrar o item salvo'
+const passing = `  test('${TITLE}', { tag: '@IT-01' }, async ({ page }) => {
+    // Preparação
     const nome = identidade().letras(8)
     await page.goto('/')
+
+    // Ação
     await page.getByRole('textbox', { name: 'Nome' }).fill(nome)
+
+    // Validação
     await expect(page.getByRole('cell', { name: nome })).toBeVisible()
   })`
 
@@ -127,9 +133,9 @@ const planCases: [string, PlanParts, PlanParts][] = [
 for (const [code, broken, neighbor] of planCases) {
   test(`the plan check reports ${code} and accepts the neighbor`, (context) => {
     const { suite } = valid(context)
-    put(suite, 'plano.json', planText(broken))
+    put(suite, 'tools/plano.json', planText(broken))
     assert.ok(codes(suite).includes(code), codes(suite).join())
-    put(suite, 'plano.json', planText(neighbor))
+    put(suite, 'tools/plano.json', planText(neighbor))
     assert.ok(!codes(suite).includes(code), codes(suite).join())
   })
 }
@@ -137,7 +143,11 @@ for (const [code, broken, neighbor] of planCases) {
 test('code, screen output, API answers and files inside a product are never a source', (context) => {
   const { workspace, suite } = valid(context)
   const use = (arquivo: string) => {
-    put(suite, 'plano.json', planText({ sources: [{ id: 'F1', tipo: 'documento', arquivo }] }))
+    put(
+      suite,
+      'tools/plano.json',
+      planText({ sources: [{ id: 'F1', tipo: 'documento', arquivo }] }),
+    )
     return codes(suite).includes('fonte-e-codigo')
   }
   const quote = readFileSync(join(workspace, 'docs/regra.md'), 'utf8')
@@ -156,7 +166,7 @@ test('code, screen output, API answers and files inside a product are never a so
 const specCases: [string, string][] = [
   ['teste-ignorado', passing.replace('test(', 'test.skip(')],
   ['teste-ignorado', passing.replace('test(', 'test.fail(')],
-  ['id-repetido', passing + '\n' + passing.replace('mostra o', 'exibe o')],
+  ['id-repetido', passing + '\n' + passing.replace('mostrar', 'exibir')],
   [
     'valor-preso-ao-rotulo',
     passing.replace(
@@ -214,7 +224,7 @@ const accepted: [string, string][] = [
 for (const [code, line] of accepted) {
   test(`${code} does not refuse a sound assertion: ${line}`, (context) => {
     const { suite } = valid(context)
-    put(suite, 'plano.json', planText({ rules: [], cases: [{ ...CASE, regra: 'INV-ERRO' }] }))
+    put(suite, 'tools/plano.json', planText({ rules: [], cases: [{ ...CASE, regra: 'INV-ERRO' }] }))
     const spec = passing.replace('await expect(', `${line}\n    await expect(`)
     put(suite, 'tests/itens/salvar.spec.ts', specText(spec))
     assert.ok(!codes(suite).includes(code), codes(suite).join())
@@ -223,7 +233,7 @@ for (const [code, line] of accepted) {
 
 test('an invariant does not justify a literal message', (context) => {
   const { suite } = valid(context)
-  put(suite, 'plano.json', planText({ rules: [], cases: [{ ...CASE, regra: 'INV-GRAVA' }] }))
+  put(suite, 'tools/plano.json', planText({ rules: [], cases: [{ ...CASE, regra: 'INV-GRAVA' }] }))
   const invented = passing.replace(
     'toBeVisible()',
     "toBeVisible()\n    await expect(page.getByRole('status')).toHaveText('Gravado com sucesso')",
@@ -236,10 +246,10 @@ test('an invariant does not justify a literal message', (context) => {
 
 test('a changed mechanism, a stale proof and standards blockers are reported', (context) => {
   const { suite } = valid(context)
-  put(suite, 'evidencias/prova.json', JSON.stringify({ hash: suiteHash(suite) }))
+  put(suite, 'tools/resultados/prova.json', JSON.stringify({ hash: suiteHash(suite) }))
   assert.deepEqual(codes(suite), ['sem-caso-de-falha'])
-  const mechanism = join(suite, 'ferramentas/prova/sabotagem.ts')
-  put(suite, 'ferramentas/prova/sabotagem.ts', readFileSync(mechanism, 'utf8') + '// changed\n')
+  const mechanism = join(suite, 'tools/prova/sabotagem.ts')
+  put(suite, 'tools/prova/sabotagem.ts', readFileSync(mechanism, 'utf8') + '// changed\n')
   assert.deepEqual(codes(suite).sort(), ['mecanismo-alterado', 'prova-velha', 'sem-caso-de-falha'])
   rmSync(join(suite, 'tests/itens/salvar.spec.ts'))
   put(suite, 'tests/Itens.spec.ts', specText(passing))
@@ -250,14 +260,14 @@ test('create never overwrites and adds the database helper only on request', (co
   const { workspace, suite } = webSuite(context)
   assert.throws(() => createSuite(suite, 'demo'), /already has suite files/)
   assert.throws(() => createSuite(join(workspace, 'x'), 'Nome Ruim'), /kebab-case/)
-  assert.throws(() => readFileSync(join(suite, 'src/suporte/banco.ts')), /ENOENT/)
+  assert.throws(() => readFileSync(join(suite, 'tools/banco.ts')), /ENOENT/)
   const other = join(workspace, 'com-banco')
   createSuite(other, 'demo', { database: true })
-  assert.match(readFileSync(join(other, 'src/suporte/banco.ts'), 'utf8'), /BEGIN READ ONLY/)
+  assert.match(readFileSync(join(other, 'tools/banco.ts'), 'utf8'), /BEGIN READ ONLY/)
   assert.match(readFileSync(join(other, 'package.json'), 'utf8'), /"pg": "8\.23\.1"/)
   const local = join(workspace, 'com-endereco')
   createSuite(local, 'demo', { address: 'http://127.0.0.1:4100' })
-  const settings = readFileSync(join(local, 'src/suporte/ambiente.ts'), 'utf8')
+  const settings = readFileSync(join(local, 'tools/ambiente.ts'), 'utf8')
   assert.match(settings, /ENDERECO_PADRAO = 'http:\/\/127\.0\.0\.1:4100'/)
   const production = { address: 'https://loja.example.com' }
   assert.throws(
@@ -271,26 +281,30 @@ test('create never overwrites and adds the database helper only on request', (co
 })
 
 const TABLE = `  const VALORES = [
-    { titulo: '${TITLE}', nome: 'a' },
-    { titulo: 'Salvar mostra o nome longo [IT-02]', nome: 'b' },
+    { codigo: '@IT-01', nome: 'curto' },
+    { codigo: '@IT-02', nome: 'comprido' },
   ]
-  for (const { titulo, nome } of VALORES) {
-    test(titulo, async ({ page }) => {
+  for (const { codigo, nome } of VALORES) {
+    test(\`deve mostrar o item de nome \${nome}\`, { tag: codigo }, async ({ page }) => {
+      // Preparação
+      await page.goto('/')
+      // Ação
       await page.getByRole('textbox', { name: 'Nome' }).fill(nome)
+      // Validação
       await expect(page.getByRole('cell', { name: nome })).toBeVisible()
     })
   }`
 
 test('a table of values links each row to its own case', (context) => {
   const { suite } = valid(context)
-  put(suite, 'plano.json', planText({ cases: [CASE, second] }))
+  put(suite, 'tools/plano.json', planText({ cases: [CASE, second] }))
   put(suite, 'tests/itens/salvar.spec.ts', specText(TABLE))
   assert.deepEqual(codes(suite), ['sem-caso-de-falha'])
 })
 
 test('a table cannot carry invariant cases or hide its rows', (context) => {
   const { suite } = valid(context)
-  put(suite, 'plano.json', planText({ cases: [CASE, { ...second, regra: 'INV-GRAVA' }] }))
+  put(suite, 'tools/plano.json', planText({ cases: [CASE, { ...second, regra: 'INV-GRAVA' }] }))
   put(suite, 'tests/itens/salvar.spec.ts', specText(TABLE))
   assert.ok(codes(suite).includes('invariante-em-tabela'))
   const filtered = TABLE.replace('of VALORES)', 'of VALORES.slice(1))')
@@ -302,7 +316,7 @@ const refusal = (
   id: string,
   value: string,
   extra = '',
-) => `  test('Nome ${value} é recusado [${id}]', async ({ tela }) => {
+) => `  test('deve recusar o nome ${value}', { tag: '@${id}' }, async ({ tela }) => {
     await tela.salvar('${value}')
     await expect(tela.aviso).toBeVisible()${extra}
   })`
@@ -312,7 +326,8 @@ test('a long pair of equal tests is refused, a medium one is noted and a short o
   const found = (steps: number) => {
     const body = "    await tela.salvar('x')\n".repeat(steps)
     const tests = ['IT-01', 'IT-02'].map(
-      (id) => `  test('Perfil ${id} salva [${id}]', async ({ tela }) => {\n${body}  })`,
+      (id) =>
+        `  test('deve salvar com o perfil ${id}', { tag: '@${id}' }, async ({ tela }) => {\n${body}  })`,
     )
     return checkStructure([{ file, text: specText(tests.join('\n')) }], new Set()).map(
       ({ codigo, nivel }) => [codigo, nivel],
@@ -337,7 +352,7 @@ e estar ativos. O limite é 1.000. O total usa duas casas.
   put(suite, 'docs/fontes/regra.md', document)
   const cut = (trecho: string) => {
     const sources = [{ id: 'F1', tipo: 'documento', arquivo: 'docs/fontes/regra.md' }]
-    put(suite, 'plano.json', planText({ sources, rules: [{ ...RULE, trecho }] }))
+    put(suite, 'tools/plano.json', planText({ sources, rules: [{ ...RULE, trecho }] }))
     return checkSources(suite, readPlan(suite)).map(({ codigo, nivel, mensagem }) => {
       assert.match(mensagem, /O cliente e os produtos informados/)
       return [codigo, nivel]
@@ -368,7 +383,7 @@ test('three tests that differ only in data must become a table', () => {
 test('a page locator written in two tests belongs to the page object', () => {
   const uses = (id: string, name: string) => ({
     file: `tests/itens/${id}.spec.ts`,
-    text: specText(`  test('Abre [${id}]', async ({ page }) => {
+    text: specText(`  test('deve abrir', { tag: '@${id}' }, async ({ page }) => {
     await expect(page.getByRole('cell', { name: '${name}' })).toBeVisible()
   })`),
   })
@@ -381,7 +396,7 @@ test('a page locator written in two tests belongs to the page object', () => {
 })
 
 test('a step cannot depend on what the screen happens to show', () => {
-  const found = (body: string, file = 'src/telas/item.ts') =>
+  const found = (body: string, file = 'telas/item.ts') =>
     checkConditions(file, `async function escolher(campo) {\n${body}\n}`).length
   assert.equal(found('if (await campo.count()) await campo.click()'), 1)
   assert.equal(found('const ha = await campo.isVisible()\nif (!ha) return'), 1)
@@ -391,11 +406,11 @@ test('a step cannot depend on what the screen happens to show', () => {
   assert.equal(found('for (;;) {\nif (await campo.count()) await campo.click()\n}'), 1)
   assert.equal(found('if (quantidade) await campo.fill(quantidade)'), 0)
   assert.equal(found('return campo.count()'), 0)
-  assert.equal(found('if (await campo.count()) return', 'src/suporte/acesso.ts'), 0)
+  assert.equal(found('if (await campo.count()) return', 'suporte/acesso.ts'), 0)
 })
 
 test('a locator cannot stop at the label of a value', () => {
-  const found = (locator: string, file = 'src/telas/item.ts') =>
+  const found = (locator: string, file = 'telas/item.ts') =>
     checkLocators(file, `const total = page.${locator}`).length
   assert.equal(found('getByText(/^Total geral:/)'), 1)
   assert.equal(found("getByText('Total geral: ')"), 1)
@@ -404,14 +419,14 @@ test('a locator cannot stop at the label of a value', () => {
   assert.equal(found('getByText(`Total: ${valor}`)'), 0)
   assert.equal(found('getByText(/^Total: R\\$ \\d+/)'), 0)
   assert.equal(found("getByRole('group', { name: 'Total:' })"), 0)
-  assert.equal(found("getByText('Total:')", 'src/suporte/acesso.ts'), 0)
+  assert.equal(found("getByText('Total:')", 'suporte/acesso.ts'), 0)
 })
 
 test('a rule that names an action needs a case, a question or a reason', () => {
   const rule = { ...RULE, trecho: 'Depois de criar ou editar, a pessoa vê o item' }
   const codesOf = (parts: PlanParts, title: string) => {
     const plan = JSON.parse(planText({ rules: [rule], ...parts })) as Plan
-    return checkActions(plan, [{ text: `test('${title} [IT-01]', f) // editar` }]).map(
+    return checkActions(plan, [{ text: `test('${title}', { tag: '@IT-01' }, f) // editar` }]).map(
       ({ onde }) => onde,
     )
   }
@@ -437,4 +452,44 @@ test('the written guarantees match the catalogue', (context) => {
     Object.fromEntries(rows.map(([, id, rule, limit]) => [id, { text: rule, limit }])),
     INVARIANTS,
   )
+})
+
+test('the way a test is written is checked, with the way out', () => {
+  const file = 'tests/itens/salvar.spec.ts'
+  const found = (text: string, where = file) =>
+    checkWriting(where, text).map(({ codigo }) => codigo)
+  assert.deepEqual(found(specText(passing)), [])
+  assert.deepEqual(found(specText(TABLE)), [])
+  assert.deepEqual(found(specText(passing.replace('deve mostrar', 'mostra'))), ['titulo-do-teste'])
+  assert.deepEqual(found(specText(passing.replace('// Ação\n', '\n'))), ['tres-partes'])
+  const swapped = passing.replace('// Ação', '// X').replace('// Validação', '// Ação')
+  assert.deepEqual(found(specText(swapped.replace('// X', '// Validação'))), ['tres-partes'])
+  const list = "const casos = [{ termo: (m: string) => m.toUpperCase() }, { termo: 'fixo' }]"
+  assert.deepEqual(found(list), ['funcao-na-lista', 'nome-curto'])
+  assert.deepEqual(found("const casos = [{ termo: 'fixo' }]"), [])
+  assert.deepEqual(found('const x = 1', 'dados/item.ts'), ['nome-curto'])
+  assert.deepEqual(found('const id = 1', 'dados/item.ts'), [])
+})
+
+test('an open question must be written for the people who answer it', (context) => {
+  const { suite } = valid(context)
+  const asked = (id: string) => ({
+    id,
+    duvida: 'E o inativo?',
+    impacto: 'nenhum',
+    casosQueMudam: [],
+  })
+  put(suite, 'tools/plano.json', planText({ questions: [asked('P2')] }))
+  assert.ok(codes(suite).includes('pergunta-sem-registro'))
+  put(suite, 'tools/plano.json', planText({ questions: [asked('P1')] }))
+  assert.ok(!codes(suite).includes('pergunta-sem-registro'))
+})
+
+test('a note for people does not ask for a new proof', (context) => {
+  const { suite } = valid(context)
+  const before = suiteHash(suite)
+  put(suite, 'docs/sistema.md', '# Outro texto\n')
+  assert.equal(suiteHash(suite), before)
+  put(suite, 'dados/item.ts', 'export const item = 1\n')
+  assert.notEqual(suiteHash(suite), before)
 })

@@ -7,12 +7,14 @@ import { stripVTControlCharacters } from 'node:util'
 import { isRecord } from '../../../../contracts/record.js'
 
 const PROCESS_LIMIT_MS = 15 * 60_000
+const CASE_TAG = /^[A-Z][\w-]*-\d+$/
 const RUNNER_PACKAGE = '@playwright/test'
-/** Written by src/suporte/chamadas.ts of the suite when a test fails. */
+/** Written by tools/prova/chamadas.ts of the suite when a test fails. */
 const CALLS_ATTACHMENT = 'chamadas-da-tela'
 
 export interface TestResult {
   id: string
+  title: string
   passed: boolean
   errors: string[]
   duration: number
@@ -109,7 +111,12 @@ function testResult(spec: Record<string, unknown>): TestResult {
   const last = results.at(-1) ?? {}
   const errors = list(last.errors).map(message)
   return {
-    id: /\[([^\]]+)\]\s*$/.exec(title)?.[1] ?? title,
+    // The report lists tags without the "@".
+    id:
+      list(spec.tags)
+        .map(String)
+        .find((tag) => CASE_TAG.test(tag)) ?? title,
+    title,
     passed: last.status === 'passed',
     errors: errors.length || last.status === 'passed' ? errors : [String(last.status)],
     duration: Number(last.duration ?? 0),
@@ -147,7 +154,7 @@ function runnerArguments(options: RunOptions, cli: string) {
   if (options.seed !== undefined) args.push(`--shuffle=${options.seed}`)
   if (options.ids) {
     const ids = options.ids.map((id) => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-    args.push(`--grep=\\[(?:${ids.join('|')})\\](?:\\s|$)`)
+    args.push(`--grep=@(?:${ids.join('|')})(?![\\w-])`)
   }
   return args
 }

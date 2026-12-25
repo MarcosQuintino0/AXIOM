@@ -16,5 +16,12 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["playwright.config.ts", "src/**/*.ts", "tests/**/*.ts", "ferramentas/**/*.ts"]
+  "include": [
+    "playwright.config.ts",
+    "tests/**/*.ts",
+    "telas/**/*.ts",
+    "dados/**/*.ts",
+    "suporte/**/*.ts",
+    "tools/**/*.ts"
+  ]
 }

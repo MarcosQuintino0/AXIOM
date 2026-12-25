@@ -28,18 +28,21 @@ qa automation web prove .
 
 | Caminho | Conteúdo |
 |---|---|
-| `plano.json` | Fontes, regras com trecho literal, casos, perguntas, defeitos e o que ficou sem teste |
-| `docs/fontes/` | Cópia fiel dos documentos e do pedido que sustentam as regras |
-| `docs/sistema.md` | O que é preciso saber para rodar e manter |
-| `tests/` | Um assunto por arquivo, com condição, efeito e ID no título |
-| `src/telas/` | Localizadores e ações. A conferência fica no teste |
-| `src/massa/` | Criação e limpeza dos dados de cada teste |
-| `src/suporte/` | Acesso, ambiente, registro das chamadas e mecanismo da prova |
-| `ferramentas/mapa.ts` | Mostra papéis, nomes e chamadas de uma tela sem abrir o HTML inteiro |
+| `tests/TELA/` | Uma pasta por tela e um assunto por arquivo. Cada teste tem preparação, ação e validação |
+| `telas/` | Uma classe por tela: o que a pessoa vê, o que ela faz e o apoio. A validação fica no teste |
+| `dados/` | Criação, leitura e limpeza dos dados de cada teste, com os nomes do negócio |
+| `suporte/` | Login, falhas simuladas e o `test` que entrega telas e dados prontos |
+| `docs/regras.md` | Cada regra protegida e os testes dela, gerado pela prova |
+| `docs/perguntas-e-respostas.md` | O que a documentação não dizia e o que foi decidido, por quem e quando |
+| `docs/sistema.md`, `docs/fontes/` | Como o sistema funciona e a cópia fiel dos documentos |
+| `AGENTS.md` | Passo a passo curto para criar ou mudar um teste, para pessoas e IA |
+| `tools/` | A parte do kit: plano, prova, mapa da tela e apoio técnico. Não é preciso abrir para entender um teste |
+
+O título de um teste começa com "deve" e o código do caso fica na etiqueta, `{ tag: '@CAD-10' }`. Os passos de cada tela aparecem com nome no relatório do Playwright.
 
 ## Conferir
 
-`qa automation web check` lê a suíte sem executá-la. Ele bloqueia, entre outros pontos, trecho que não está na fonte, código ou tela usados como fonte, caso sem teste, teste sem caso, teste pulado ou focado, espera por tempo fixo e conferência que não compara nada. Avisa quando o trecho corta a frase da fonte ou quando dois testes médios são iguais. O lint da suíte, que roda na prova, recusa também clique forçado, conversão forçada de tipo e recusa que aceitaria um erro 500.
+`qa automation web check` lê a suíte sem executá-la. Ele bloqueia, entre outros pontos, trecho que não está na fonte, código ou tela usados como fonte, caso sem teste, teste sem caso, teste pulado ou focado, espera por tempo fixo e conferência que não compara nada. Avisa quando o trecho corta a frase da fonte ou quando dois testes médios são iguais. Também recusa teste sem as três partes, título que não começa com "deve", nome de uma letra, função dentro de lista de casos e pergunta que não está em `docs/perguntas-e-respostas.md`. O lint da suíte, que roda na prova, recusa também clique forçado, conversão forçada de tipo e recusa que aceitaria um erro 500.
 
 ## Provar
 
@@ -58,9 +61,9 @@ A sabotagem acontece no navegador da suíte e só alcança endereços locais e o
 | `parcial` | Nada de errado em uma execução incompleta. Não vale como entrega |
 | `reprovado` | Há motivo a resolver, listado com o caso e a correção |
 
-A prova repetida começa pelos casos que falharam ou mudaram e para ali se algum continuar errado. A entrega sempre exige a prova completa.
+A prova repetida mede só os casos novos, os que falharam e aqueles em que mudou o teste ou o código que ele usa. Se todos passam, a suíte inteira roda mais uma vez, para garantir que os testes também passam juntos. Os outros conservam a prova anterior. Comentário, documento e anotação em `sabotagemAceita` não refazem a prova de nenhum teste. Quando muda uma configuração, tudo é medido de novo. `--do-zero` ignora as provas guardadas: use depois de mudar o sistema testado.
 
-O resumo fica em `evidencias/prova.json`. `--casos ID,ID` e `--so rodadas` servem para iterar e devolvem `parcial`. O resumo também mostra o erro visto em cada defeito declarado e toda sabotagem que o autor aceitou, com o motivo.
+O resumo fica em `tools/resultados/prova.json`. `--casos ID,ID` e `--so rodadas` servem para iterar e devolvem `parcial`. O resumo também mostra o erro visto em cada defeito declarado e toda sabotagem que o autor aceitou, com o motivo.
 
 Caso crítico que nenhuma sabotagem alcança reprova a prova, até que o plano explique por quê.
 

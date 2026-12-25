@@ -4,8 +4,8 @@ import { parseArgs } from 'node:util'
 
 import { chromium, type Page, type Response } from '@playwright/test'
 
-import { entrar } from '../src/suporte/acesso.ts'
-import { enderecoBase, enderecoPermitido } from '../src/suporte/ambiente.ts'
+import { entrar } from '../suporte/acesso.ts'
+import { enderecoBase, enderecoPermitido } from './ambiente.ts'
 import { normalizarCaminho } from './prova/rede.ts'
 import { retratar } from './retrato.ts'
 
@@ -25,7 +25,7 @@ async function principal(): Promise<void> {
     options: { perfil: { type: 'string' }, passos: { type: 'string' } },
   })
   const [rota] = positionals
-  if (!rota) throw new Error('Uso: node ferramentas/mapa.ts ROTA [--perfil NOME] [--passos arquivo.ts]')
+  if (!rota) throw new Error('Uso: node tools/mapa.ts ROTA [--perfil NOME] [--passos arquivo.ts]')
   if (/^[a-z]:/i.test(rota))
     throw new Error(`A rota virou o caminho "${rota}". No Git Bash, escreva sem a barra inicial: pedidos/novo`)
   const navegador = await chromium.launch()

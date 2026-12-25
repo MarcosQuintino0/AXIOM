@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, before, describe, it, type TestContext } from 'node:test'
 
@@ -42,7 +42,7 @@ async function prove(
   const { suite } = webSuite(context)
   makeRunnable(suite, app.url)
   put(suite, 'tests/itens/salvar.spec.ts', spec)
-  put(suite, 'plano.json', planText(plan))
+  put(suite, 'tools/plano.json', planText(plan))
   const started = Date.now()
   const result = await proveSuite(suite, { ...FULL, ...options })
   context.diagnostic(`${result.veredito} em ${Date.now() - started} ms`)
@@ -63,7 +63,28 @@ describe('web suite proof', { concurrency: 2 }, () => {
     assert.equal(result.entrega, true)
     assert.match(result.matriz.join('\n'), /IT-01: 3\/3 acusadas/)
     assert.match(result.matriz.join('\n'), /IT-02: 3\/3 acusadas/)
-    assert.ok(existsSync(join(suite, 'evidencias/prova.json')))
+    assert.ok(existsSync(join(suite, 'tools/resultados/prova.json')))
+  })
+
+  it('a second proof measures only what changed and runs the suite once', async (context) => {
+    const cases = [CASE, { ...CASE, id: 'IT-02' }]
+    const { result, suite } = await prove(context, `${strong}\n${classic}`, { cases })
+    assert.equal(result.provadosAgora, 2)
+    const accepted = [{ casos: ['IT-01'], sabotagens: ['campo:x'], motivo: 'anotação' }]
+    put(suite, 'tools/plano.json', planText({ cases, accepted }))
+    const noted = await proveSuite(suite, FULL)
+    assert.equal(noted.veredito, 'pronto', JSON.stringify(noted))
+    assert.deepEqual([noted.provadosAgora, noted.provaMantida], [0, 2])
+    const weak = classic.replace(
+      /\/\/ Validação\n.*/,
+      `// Validação\n    await expect(page.getByRole('textbox', { name: 'Nome' })).toHaveValue('')`,
+    )
+    put(suite, 'tests/itens/salvar.spec.ts', specText(`${helpers}\n${strong}\n${weak}`))
+    const worse = await proveSuite(suite, FULL)
+    assert.equal(worse.veredito, 'reprovado')
+    assert.equal(worse.provadosAgora, 1, JSON.stringify(worse))
+    assert.deepEqual(reasons(worse), ['critico-sem-deteccao'])
+    assert.match(readFileSync(join(suite, 'docs/regras.md'), 'utf8'), /`IT-01` deve mostrar/)
   })
 
   it('a suite that trusts the success message is rejected', async (context) => {
@@ -87,8 +108,11 @@ describe('web suite proof', { concurrency: 2 }, () => {
   })
 
   it('a test that leaves the proof mechanism out is not accepted', async (context) => {
-    const outside = `  raw('Abre a lista [IT-01]', async ({ page }) => {
+    const outside = `  raw('deve abrir a lista', { tag: '@IT-01' }, async ({ page }) => {
+    // Preparação
+    // Ação
     await page.goto('/')
+    // Validação
     await expect(page.getByRole('heading', { name: 'Itens' })).toBeVisible()
   })`
     const spec = `import { test as raw } from '@playwright/test'\n` + specText(outside)
@@ -115,7 +139,7 @@ describe('web suite proof', { concurrency: 2 }, () => {
     )
     const title = `  const titulo = (page) => page.getByRole('heading', { name: 'Itens' })`
     const spec =
-      `import { falharChamada } from '../../src/suporte/respostas.ts'\n` +
+      `import { falharChamada } from '../../suporte/respostas.ts'\n` +
       specText(`${helpers}\n${title}\n${notices}\n${blind}`)
     const cases = { cases: [CASE, { ...CASE, id: 'IT-02' }] }
     const { result } = await prove(context, '', cases, spec, { rounds: 1 })
@@ -127,7 +151,7 @@ describe('web suite proof', { concurrency: 2 }, () => {
   })
 
   it('a declared defect that stays red is delivered with the defect', async (context) => {
-    const second = strong.replace('[IT-01]', '[IT-02]').replace('mostra o', 'lista o')
+    const second = strong.replace('@IT-01', '@IT-02').replace('mostrar', 'listar')
     const { result } = await prove(context, `${wrong}\n${second}`, {
       cases: [CASE, { ...CASE, id: 'IT-02' }],
       defects: [{ id: 'D1', casos: ['IT-01'], esperado: 'maiúsculas', observado: 'como digitado' }],
@@ -137,10 +161,13 @@ describe('web suite proof', { concurrency: 2 }, () => {
   })
 
   it('a result that changes between rounds is unstable', async (context) => {
-    const flaky = `  test('Alterna a cada execução [IT-01]', async ({ page }) => {
+    const flaky = `  test('deve alternar a cada execução', { tag: '@IT-01' }, async ({ page }) => {
+    // Preparação
     const { appendFileSync, readFileSync } = await import('node:fs')
     appendFileSync('vezes.log', 'x')
+    // Ação
     await page.goto('/')
+    // Validação
     expect(readFileSync('vezes.log', 'utf8').length % 2).toBe(1)
   })`
     const { result } = await prove(context, flaky)
@@ -160,6 +187,6 @@ describe('web suite proof', { concurrency: 2 }, () => {
     })
     assert.equal(result.veredito, 'parcial', JSON.stringify(result))
     assert.equal(result.entrega, false)
-    assert.ok(!existsSync(join(suite, 'evidencias/prova.json')))
+    assert.ok(!existsSync(join(suite, 'tools/resultados/prova.json')))
   })
 })

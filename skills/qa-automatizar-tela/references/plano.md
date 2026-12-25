@@ -1,6 +1,6 @@
 # Formato do plano e o que a prova cobra
 
-Tudo de que você precisa para preencher `plano.json` está aqui. Não leia o código do kit.
+Tudo de que você precisa para preencher `tools/plano.json` está aqui. Não leia o código do kit.
 
 ```json
 {
@@ -16,12 +16,38 @@ Tudo de que você precisa para preencher `plano.json` está aqui. Não leia o c�
 }
 ```
 
-- `fontes.tipo`: `documento`, `chamado`, `pedido` ou `resposta`. O arquivo é um texto fora do produto. Prefira uma cópia em `docs/fontes/`.
+- `fontes.tipo`: `documento`, `chamado`, `pedido` ou `resposta`. O arquivo é um texto fora do produto. Prefira uma cópia em `docs/fontes/`. O caminho parte da pasta da suíte.
 - `casos.tipo`: `positivo`, `negativo`, `limite`, `permissao`, `erro`, `estado` ou `consistencia`. `risco`: `critico` ou `comum`.
 - `trecho`: cópia literal da frase inteira que decide o esperado. Pedaço de frase esconde quando ela diz outra coisa. Uma frase pode servir a duas regras. `perguntas.regra` é opcional. Não há outros campos.
 - `perguntas.casosQueMudam`: imagine cada resposta possível e liste os casos que ficariam vermelhos com alguma delas. A entrega exige lista vazia: use dados que a dúvida não alcança ou apague o caso. Exemplo: se não se sabe se a lista mostra inativos, o teste de ordem usa só ativos.
-- Cada regra precisa de caso, de motivo em `semTeste` ou de pergunta. Cada caso tem um teste com o ID no fim do título, em `tests/ASSUNTO/nome.spec.ts`.
-- O teste usa o `test` exportado por `src/suporte/teste.ts`. Ponha ali as fixtures da suíte. Título e ID escritos por extenso, no teste ou em cada linha de uma [tabela de valores](escrever.md#tabela-de-valores).
+- Cada regra precisa de caso, de motivo em `semTeste` ou de pergunta. Cada caso tem um teste com o ID na etiqueta, `{ tag: '@RES-07' }`, em `tests/TELA/assunto.spec.ts`.
+- O teste usa o `test` exportado por `suporte/teste.ts`. Ponha ali as telas e os dados que os testes recebem prontos. A etiqueta fica escrita por extenso, no teste ou em cada linha de uma [lista de valores](escrever.md#lista-de-valores).
+- O plano é da ferramenta. Quem mantém a suíte lê `docs/regras.md`, que a prova gera a partir dele: escreva `regras.texto` como uma frase que uma pessoa entenda.
+
+## Perguntas e respostas
+
+Toda pergunta de `perguntas` também fica em `docs/perguntas-e-respostas.md`, com o mesmo ID. As sem resposta vêm primeiro.
+
+```md
+## Sem resposta
+
+### P1. O hóspede pode cancelar no dia da chegada?
+
+- **O que falta:** o documento fala do motivo, não do prazo.
+- **Exemplo:** a reserva começa hoje às 14h e o hóspede cancela às 9h.
+- **Recomendação:** permitir até o check-in, como nas outras telas.
+- **Enquanto isso:** nenhum teste cobre o dia da chegada.
+
+## Respondidas
+
+### P2. Reserva cancelada pode voltar?
+
+- **Resposta:** Reserva cancelada não volta. O hóspede faz outra.
+- **Quem e quando:** Ana, do atendimento, em 12/03/2027.
+- **Virou regra:** RES-R12, no teste RES-31.
+```
+
+A resposta vira regra: fonte do tipo `resposta` com `arquivo` `docs/perguntas-e-respostas.md` e `trecho` copiado da linha da resposta.
 
 ## Regras que valem em qualquer sistema
 

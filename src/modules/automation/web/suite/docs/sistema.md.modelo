@@ -1,7 +1,7 @@
 # Perfil do sistema
 
 Preencha antes de escrever o primeiro teste. Descreva o que foi observado, sem inventar regra.
-Regra de negócio vem de documento, chamado, pedido ou resposta, registrada no `plano.json`.
+Regra de negócio vem de documento, chamado, pedido ou resposta, registrada em `tools/plano.json`.
 
 ## Endereço
 
@@ -17,7 +17,7 @@ O sinal que mostra que a tela terminou de carregar.
 
 Como achar os elementos (papel e nome acessível). Registre o que não tem nome.
 
-## Preparar massa
+## Preparar dados
 
 Como criar os dados de cada teste (API, tela ou banco).
 

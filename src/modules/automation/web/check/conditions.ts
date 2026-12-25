@@ -62,7 +62,7 @@ function stateNames(nodes: ts.Node[]) {
 
 /** A step that runs only when the screen allows it lets the test pass without exercising the rule. */
 export function checkConditions(file: string, text: string): Issue[] {
-  if (!/^(?:tests|src\/telas)\//.test(file)) return []
+  if (!/^(?:tests|telas)\//.test(file)) return []
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
   const nodes = descendants(source)
   const names = stateNames(nodes)

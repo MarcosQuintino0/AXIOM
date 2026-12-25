@@ -38,7 +38,8 @@ export interface Sabotage {
 }
 
 /** The same sabotage of the same call, whichever test received it. */
-export const sabotageKey = ({ name, endpoint }: Sabotage) => `${name} ${endpoint}`
+export const sabotageKey = ({ name, endpoint }: Pick<Sabotage, 'name' | 'endpoint'>) =>
+  `${name} ${endpoint}`
 
 /** Calls to local addresses and hosts the suite authorizes, without authentication. */
 function ownCalls(recording: Recording) {

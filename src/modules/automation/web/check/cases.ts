@@ -3,8 +3,8 @@ import type { Plan } from '../plan.js'
 import { alert, blocker, type Issue } from './model.js'
 
 const UNSEEN_TEST =
-  'Nenhum teste reconhecido. Ele fica em tests/ASSUNTO/nome.spec.ts, usa o "test" exportado por ' +
-  'src/suporte/teste.ts e tem o título "Condição e efeito [ID]" escrito por extenso, no teste ou em cada linha da tabela.'
+  'Nenhum teste reconhecido. Ele fica em tests/TELA/assunto.spec.ts, usa o "test" exportado por ' +
+  "suporte/teste.ts e tem o ID na etiqueta escrita por extenso, { tag: '@BUS-01' }, no teste ou em cada linha da lista."
 
 export interface DeclaredTest {
   id: string
@@ -131,7 +131,7 @@ function failureIssues(plan: Plan) {
   return [
     alert(
       'sem-caso-de-falha',
-      'plano.json',
+      'tools/plano.json',
       'Nenhum caso confere a tela quando o servidor falha ao carregar ou gravar (INV-ERRO).',
     ),
   ]
@@ -154,7 +154,7 @@ export function checkCases(plan: Plan, tests: DeclaredTest[]): Issue[] {
       : [
           blocker(
             'caso-critico-ausente',
-            'plano.json',
+            'tools/plano.json',
             'Marque como "critico" o que não pode falhar.',
           ),
         ]),

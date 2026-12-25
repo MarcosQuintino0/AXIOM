@@ -1,7 +1,7 @@
 import ts from 'typescript'
 
 import { CASE_ID, FINAL_CASE_BRACKETS } from '../case-id.js'
-import { at, literal, type Syntax } from './ast.js'
+import { at, literal, type Syntax, tagOf, withCaseTag } from './ast.js'
 import type { Finding, Location, Selection, TestCase } from './model.js'
 import { finding } from './model.js'
 import { expandTitle, type Expansion } from './parameters.js'
@@ -283,6 +283,15 @@ function expandedCases(
   })
 }
 
+/** The title followed by the ID of its tag. Without a readable tag the case has no identity. */
+function taggedTitle(call: ts.CallExpression, title: string, location: Location, notes: Finding[]) {
+  const tag = literal(tagOf(call))
+  if (tag?.startsWith('@')) return withCaseTag(title, tag)
+  const message = "Write the case ID as a literal tag after the title: { tag: '@BUS-01' }"
+  notes.push(finding({ rule: 'QA-04', code: 'case-id', severity: 'blocker', message }, location))
+  return undefined
+}
+
 function checkTitle(
   call: ts.CallExpression,
   kind: 'suite' | 'case',
@@ -296,7 +305,8 @@ function checkTitle(
     return {}
   }
   const expansion = literal(node) === undefined ? expandTitle(call, parsed, profile) : undefined
-  const title = expansion ? undefined : staticTitle(node, kind, location, notes)
+  const written = expansion ? undefined : staticTitle(node, kind, location, notes)
+  const title = parsed.caseTags && written ? taggedTitle(call, written, location, notes) : written
   const suite = suitePath(call, parsed, profile)
   checkSuite(suite, location, notes)
   if (expansion) return { expanded: expandedCases(expansion, { location, suite }, notes) }

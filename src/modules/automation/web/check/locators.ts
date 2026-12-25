@@ -12,7 +12,7 @@ function stopsAtLabel(node: ts.Expression | undefined) {
 
 /** Finding "Total:" alone breaks as soon as the value moves to an element of its own. */
 export function checkLocators(file: string, text: string): Issue[] {
-  if (!/^(?:tests|src\/telas)\//.test(file)) return []
+  if (!/^(?:tests|telas)\//.test(file)) return []
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
   return descendants(source)
     .filter(ts.isCallExpression)

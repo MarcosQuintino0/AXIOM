@@ -40,7 +40,9 @@ interface Registro {
   falhaDoMecanismo?: string
 }
 
-const casoDe = (info: TestInfo): string => /\[([^\]]+)\]\s*$/.exec(info.title)?.[1] ?? info.title
+/** O código do caso fica na etiqueta do teste: `{ tag: '@BUS-01' }`. */
+const casoDe = (info: TestInfo): string =>
+  info.tags.find((etiqueta) => /^@[A-Z][\w-]*-\d+$/.test(etiqueta))?.slice(1) ?? info.title
 
 function salvar(pasta: string, info: TestInfo, conteudo: unknown): void {
   mkdirSync(pasta, { recursive: true })

@@ -2,9 +2,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 
 import { isRecord, requireThat as check } from '../../../core/shared/assertions.js'
-import { templateFiles, templateRoot } from './files.js'
+import { PLAN_FILE, templateFiles, templateRoot } from './files.js'
 
-const DATABASE = 'src/suporte/banco.ts'
+const DATABASE = 'tools/banco.ts'
 const LOCAL_ADDRESS =
   /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]|[a-z0-9-]+\.localhost)(?::\d+)?$/
 const DATABASE_PACKAGES = { '@types/pg': '8.23.1', pg: '8.23.1' }
@@ -16,9 +16,9 @@ interface Options {
 }
 
 function named(path: string, text: string, name: string, { database, address }: Options) {
-  if (path === 'src/suporte/ambiente.ts' && address)
+  if (path === 'tools/ambiente.ts' && address)
     return text.replace("ENDERECO_PADRAO = ''", `ENDERECO_PADRAO = '${address}'`)
-  if (path === 'plano.json') return text.replace('"suite-web"', JSON.stringify(name))
+  if (path === PLAN_FILE) return text.replace('"suite-web"', JSON.stringify(name))
   if (path !== 'package.json') return text
   const manifest: unknown = JSON.parse(text)
   check(isRecord(manifest) && isRecord(manifest.devDependencies), 'Invalid suite model manifest')

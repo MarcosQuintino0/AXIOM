@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { RESULTS } from '../files.js'
 import type { CaseProof, Reason } from './verdict.js'
 
 const SHOWN = 12
@@ -13,6 +14,8 @@ export interface Proof {
   hash: string
   motivos: Reason[]
   casos: CaseProof[]
+  /** Cases measured now. The others kept the evidence of an earlier proof. */
+  medidos: string[]
   semSabotagem: string[]
   defeitos: string[]
   /** Sabotages that the author accepted, with the reason. */
@@ -36,13 +39,13 @@ function line({ attacks, omitted }: CaseProof) {
 
 function limited<T>(items: T[]) {
   return items.length > SHOWN
-    ? [...items.slice(0, SHOWN), `+${items.length - SHOWN} em evidencias/prova.json`]
+    ? [...items.slice(0, SHOWN), `+${items.length - SHOWN} em ${RESULTS}/prova.json`]
     : items
 }
 
 /** Write the full proof into the suite and return the short summary. */
 export function report(suite: string, proof: Proof) {
-  const folder = join(suite, 'evidencias')
+  const folder = join(suite, RESULTS)
   mkdirSync(folder, { recursive: true })
   const complete = {
     ...proof,
@@ -65,6 +68,8 @@ export function report(suite: string, proof: Proof) {
     veredito: proof.veredito,
     entrega: proof.entrega,
     motivos: limited(proof.motivos),
+    provadosAgora: proof.medidos.length,
+    provaMantida: proof.casos.filter(({ id }) => !proof.medidos.includes(id)).length,
     matriz: limited(matrix),
     ...(proof.semSabotagem.length && { semSabotagemPossivel: limited(proof.semSabotagem) }),
     ...(proof.defeitos.length && { defeitos: proof.defeitos }),
@@ -72,6 +77,6 @@ export function report(suite: string, proof: Proof) {
     ...(proof.alertas.length && { alertas: limited(proof.alertas) }),
     tempoDaSuiteMs: proof.tempoDaSuiteMs,
     tempoTotalMs: proof.tempoTotalMs,
-    detalhe: 'evidencias/' + file,
+    detalhe: RESULTS + '/' + file,
   }
 }

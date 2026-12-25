@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { isRecord } from '../../../contracts/record.js'
 import { requireThat as check } from '../../../core/shared/assertions.js'
 import { strictJson } from '../json.js'
+import { PLAN_FILE } from './files.js'
 
 const CASE_KINDS = [
   'positivo',
@@ -119,9 +120,9 @@ function isPlan(value: unknown): value is Plan {
   return true
 }
 
-/** Read `plano.json` and reject anything outside its closed shape. */
+/** Read the plan and reject anything outside its closed shape. */
 export function readPlan(suite: string): Plan {
-  const value = strictJson(readFileSync(join(suite, 'plano.json'), 'utf8'))
+  const value = strictJson(readFileSync(join(suite, PLAN_FILE), 'utf8'))
   check(isPlan(value), 'Invalid plan')
   return value
 }
