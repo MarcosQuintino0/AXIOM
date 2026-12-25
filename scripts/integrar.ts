@@ -2,14 +2,20 @@ import { execFileSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 
 import { isRecord } from '../src/contracts/record.js'
+import { executionPaths } from './gates/protection.js'
 
 const repo = 'MarcosQuintino0/QA-inteligence'
 // Each workflow ends in one approval that fails when any job required by its plan did not pass.
 const required = [
-  ['Qualidade', 'Aprovação'],
-  ['Qualidade Windows', 'Aprovação Windows'],
+  ['Qualidade', 'Aprovação', '.github/workflows/ci.yml'],
+  ['Qualidade Windows', 'Aprovação Windows', '.github/workflows/windows.yml'],
 ] as const
 const workflows: string[] = required.map(([workflow]) => workflow)
+// A change to what checks or integrates a PR is only integrated when it is named on purpose.
+const gatePaths = [...executionPaths.map((path) => path + '/'), '.github/', 'quality/']
+const gateFiles =
+  /^(?:scripts\/(?:gates|coverage)\/|scripts\/(?:integrar|quality-gates|check-[^/]+)\.ts$|eslint[^/]*\.mjs$|package\.json$)/
+const confirmGates = '--confirmar-gates'
 const draftApproval = 'Aprovação de rascunho'
 const readyLabel = 'pronto-para-integrar'
 const branch = /^codex\/(feature|improvement|fix|experiment|refactor|docs|release)\/[\w./-]+$/
@@ -35,6 +41,7 @@ interface PullRequest {
     startedAt?: string
     __typename: string
     state?: string
+    detailsUrl?: string
   }[]
 }
 
@@ -43,7 +50,7 @@ function requireThat(condition: unknown, message: string): asserts condition {
 }
 
 /** Check the reviewed head, target, status and CI evidence before integration. */
-export function validate(pr: PullRequest, id: string, sha: string) {
+export function validate(pr: PullRequest, id: string, sha: string, files: WorkflowFiles) {
   requireThat(
     pr.number === Number(id) &&
       pr.url === 'https://github.com/' + repo + '/pull/' + id &&
@@ -65,19 +72,41 @@ export function validate(pr: PullRequest, id: string, sha: string) {
     pr.labels.some((label) => label.name === readyLabel),
     'Falta o rótulo ' + readyLabel,
   )
-  validateChecks(pr.statusCheckRollup)
+  validateChecks(pr.statusCheckRollup, files)
 }
 
 type Check = PullRequest['statusCheckRollup'][number]
+/** Workflow file of each Actions run of the reviewed commit, by run number. */
+type WorkflowFiles = Map<string, string>
+
+function fileOf(check: Check, files: WorkflowFiles) {
+  return files.get(/\/actions\/runs\/(\d+)\//.exec(check.detailsUrl ?? '')?.[1] ?? '')
+}
+
+/** Two files may declare the same workflow name, and one would pose as the other. */
+function refuseSharedNames(checks: Check[], files: WorkflowFiles) {
+  const seen = new Map<string, string>()
+  for (const check of checks) {
+    const file = fileOf(check, files)
+    if (!check.workflowName || !file) continue
+    const first = seen.get(check.workflowName) ?? file
+    requireThat(
+      first === file,
+      'Workflow "' + check.workflowName + '" repetido em ' + first + ' e ' + file,
+    )
+    seen.set(check.workflowName, file)
+  }
+}
 
 /**
  * A label or a draft promotion runs a workflow again for the same commit. Only the latest run of
- * each job counts, and runs that cannot be ordered remain duplicated.
+ * each job of the same workflow file counts, and runs that cannot be ordered remain duplicated.
  */
-function latest(checks: Check[]) {
+function latest(checks: Check[], files: WorkflowFiles) {
   const newer = (a: Check, b: Check) =>
     a.__typename === 'CheckRun' &&
-    a.workflowName === b.workflowName &&
+    fileOf(a, files) !== undefined &&
+    fileOf(a, files) === fileOf(b, files) &&
     a.name === b.name &&
     (a.startedAt ?? '') > (b.startedAt ?? '')
   return checks.filter((check) => !checks.some((other) => newer(other, check)))
@@ -94,12 +123,16 @@ function passed(check: Check) {
   return dispensed || check.name === draftApproval
 }
 
-function validateChecks(all: Check[]) {
-  const checks = latest(all)
-  for (const [workflow, job] of required) {
+function validateChecks(all: Check[], files: WorkflowFiles) {
+  refuseSharedNames(all, files)
+  const checks = latest(all, files)
+  for (const [workflow, job, file] of required) {
     const match = checks.filter((c) => c.workflowName === workflow && c.name === job)
     requireThat(
-      match.length === 1 && match[0]?.status === 'COMPLETED' && match[0]?.conclusion === 'SUCCESS',
+      match.length === 1 &&
+        fileOf(match[0] ?? { __typename: '' }, files) === file &&
+        match[0]?.status === 'COMPLETED' &&
+        match[0]?.conclusion === 'SUCCESS',
       job + ' sem aprovação inequívoca para esta revisão',
     )
   }
@@ -107,7 +140,8 @@ function validateChecks(all: Check[]) {
 }
 
 function isCheck(value: unknown): value is PullRequest['statusCheckRollup'][number] {
-  const fields = ['workflowName', 'name', 'status', 'conclusion', 'startedAt', 'state']
+  const texts = ['workflowName', 'name', 'status', 'conclusion', 'startedAt', 'state']
+  const fields = [...texts, 'detailsUrl']
   return (
     isRecord(value) &&
     typeof value.__typename === 'string' &&
@@ -151,15 +185,42 @@ function gh(...args: string[]) {
   return execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim()
 }
 
-/** Recheck the GitHub head immediately before requesting a squash merge. Dry run by default. */
-export function integrate(args: string[], run = gh) {
-  const [id = '', sha = '', option] = args
+function workflowFiles(run: typeof gh, sha: string): WorkflowFiles {
+  const path = 'repos/' + repo + '/actions/runs?head_sha=' + sha + '&per_page=100'
+  const query = '.workflow_runs[] | "\\(.id) \\(.path)"'
+  const rows = run('api', path, '--paginate', '--jq', query).split('\n').filter(Boolean)
+  // The path may carry the revision of a reusable workflow after an at sign.
+  return new Map(rows.map((row) => row.split(/[ @]/) as [string, string]))
+}
+
+function changedGates(run: typeof gh, id: string) {
+  const path = 'repos/' + repo + '/pulls/' + id + '/files?per_page=100'
+  const query = '.[] | .filename, (.previous_filename // empty)'
+  return run('api', path, '--paginate', '--jq', query)
+    .split('\n')
+    .filter((file) => gatePaths.some((dir) => file.startsWith(dir)) || gateFiles.test(file))
+}
+
+function parse(args: string[]) {
+  const [id = '', sha = '', ...options] = args
   requireThat(
     /^[1-9]\d*$/.test(id) &&
       /^[a-f0-9]{40}$/.test(sha) &&
-      (args.length === 2 || (args.length === 3 && option === '--integrar')),
-    'Uso: npm run integrar -- NUMERO SHA_COMPLETO [--integrar]',
+      new Set(options).size === options.length &&
+      options.every((option) => option === '--integrar' || option === confirmGates),
+    'Uso: npm run integrar -- NUMERO SHA_COMPLETO [--integrar] [' + confirmGates + ']',
   )
+  return {
+    id,
+    sha,
+    merge: options.includes('--integrar'),
+    confirmed: options.includes(confirmGates),
+  }
+}
+
+/** Recheck the GitHub head immediately before requesting a squash merge. Dry run by default. */
+export function integrate(args: string[], run = gh) {
+  const { id, sha, merge, confirmed } = parse(args)
   const fields =
     'number,url,state,isDraft,headRefName,headRefOid,baseRefName,baseRefOid,isCrossRepository,mergeable,reviewDecision,labels,statusCheckRollup'
   const read = () => {
@@ -167,8 +228,12 @@ export function integrate(args: string[], run = gh) {
     requireThat(isPullRequest(value), 'Resposta de revisão inválida')
     return value
   }
-  const first = read()
-  validate(first, id, sha)
+  const review = () => {
+    const pr = read()
+    validate(pr, id, sha, workflowFiles(run, sha))
+    return pr
+  }
+  const first = review()
   const comparison = run(
     'api',
     'repos/' + repo + '/compare/' + first.baseRefOid + '...' + sha,
@@ -176,9 +241,13 @@ export function integrate(args: string[], run = gh) {
     '.status',
   )
   requireThat(comparison === 'ahead', 'Atualize a branch com develop e valide novamente')
-  if (!option) return 'Verificações aprovadas. Nenhuma alteração efetuada.'
-  const current = read()
-  validate(current, id, sha)
+  const gates = changedGates(run, id)
+  requireThat(
+    confirmed || !gates.length,
+    'O PR muda o que o verifica. Revise e repita com ' + confirmGates + ': ' + gates.join(', '),
+  )
+  if (!merge) return 'Verificações aprovadas. Nenhuma alteração efetuada.'
+  const current = review()
   requireThat(
     current.baseRefOid === first.baseRefOid && current.headRefName === first.headRefName,
     'A base ou a origem mudou. Reavalie o PR',

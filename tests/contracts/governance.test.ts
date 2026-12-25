@@ -4,7 +4,17 @@ import test from 'node:test'
 import { integrate } from '../../scripts/integrar.js'
 
 const sha = 'a'.repeat(40)
-const ok = (workflowName: string, name: string) => ({
+const runs = { Qualidade: 1, 'Qualidade Windows': 2, Other: 3, X: 4 }
+const workflowRuns = [
+  '1 .github/workflows/ci.yml',
+  '2 .github/workflows/windows.yml',
+  '3 .github/workflows/other.yml',
+  '4 .github/workflows/x.yml',
+  '9 .github/workflows/impostor.yml',
+]
+const from = (run: number) => `https://github.com/o/r/actions/runs/${String(run)}/job/1`
+const ok = (workflowName: keyof typeof runs, name: string) => ({
+  detailsUrl: from(runs[workflowName]),
   __typename: 'CheckRun',
   workflowName,
   name,
@@ -35,11 +45,14 @@ const pr = {
   statusCheckRollup: required,
 }
 
-function mock(changes: object = {}, comparison = 'ahead', second: object = {}) {
+function mock(changes: object = {}, comparison = 'ahead', second: object = {}, files = 'a.md') {
   let views = 0
   const merges: string[][] = []
   function run(...args: string[]) {
-    if (args[0] === 'api') return comparison
+    if (args[0] === 'api') {
+      if (args[1]?.includes('/actions/runs?')) return workflowRuns.join('\n')
+      return args[1]?.includes('/files?') ? files : comparison
+    }
     if (args[1] === 'view')
       return JSON.stringify({
         ...pr,
@@ -164,4 +177,33 @@ test('stops if the base advances or the reviewed commit changes before integrati
     assert.throws(() => integrate(['12', sha, '--integrar'], run))
     assert.equal(merges.length, 0)
   }
+})
+
+test('a later success of another workflow file never replaces a failure', () => {
+  const impostor = { ...linux, detailsUrl: from(9) }
+  for (const checks of [
+    [
+      at(linux, '2026-01-01T10:00:00Z', { conclusion: 'FAILURE' }),
+      at(impostor, '2026-01-02T10:00:00Z'),
+      windows,
+    ],
+    [at(impostor, '2026-01-02T10:00:00Z'), windows],
+    [{ ...linux, detailsUrl: undefined }, windows],
+  ]) {
+    const { run, merges } = mock({ statusCheckRollup: checks })
+    assert.throws(() => integrate(['12', sha, '--integrar'], run), /repetido|sem aprovação/)
+    assert.equal(merges.length, 0)
+  }
+})
+
+test('a PR that changes what checks it needs an explicit confirmation naming the files', () => {
+  const files = 'src/cli.ts\nscripts/ci/plan.ts\n.github/workflows/ci.yml'
+  const { run, merges } = mock({}, 'ahead', {}, files)
+  assert.throws(
+    () => integrate(['12', sha, '--integrar'], run),
+    /--confirmar-gates: scripts\/ci\/plan.ts, .github\/workflows\/ci.yml$/,
+  )
+  assert.equal(merges.length, 0)
+  integrate(['12', sha, '--integrar', '--confirmar-gates'], run)
+  assert.equal(merges.length, 1)
 })
