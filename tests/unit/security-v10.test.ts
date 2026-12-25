@@ -152,7 +152,8 @@ test('text tools refuse only the options that write or execute', () => {
     'grep -r secret /home',
   ])
     assert.notEqual(proofProblems([command]), '', command)
-  assert.equal(proofErrors(["grep -o 'a' a.txt | sort | uniq | head -3"], { files }), '')
+  // No warning either: this pipeline only reads.
+  assert.equal(proofProblems(["grep -o 'a' a.txt | sort | uniq | head -3"]), '')
 })
 
 test('sleep is capped per call and per finding', () => {

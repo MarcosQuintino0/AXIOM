@@ -11,6 +11,7 @@ const files: Record<string, string> = {
   'src/app.ts': 'export const size = 1\n',
   'src/build/plan.ts': 'export const plan = 1\n',
   'src/coverage/policy.ts': 'export const policy = 1\n',
+  'src/data/rates.ts': 'export const rate = 1\n',
   '.angular/cache/x/chunk.js': 'var a = 1\n',
   '.vite/deps/lib.js': 'var a = 1\n',
   '.next/cache/page.js': 'var a = 1\n',
@@ -55,6 +56,7 @@ test('caches and build outputs stay out of the diff, and source folders stay in'
       'src/app.ts',
       'src/build/plan.ts',
       'src/coverage/policy.ts',
+      'src/data/rates.ts',
       'web/package.json',
     ],
   )

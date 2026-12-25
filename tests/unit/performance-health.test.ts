@@ -17,6 +17,8 @@ const api = { endereco: 'http://127.0.0.1:8080', saude: '/health' }
 
 test('gives up early on a refusal that repeats, telling the address and the status', () => {
   const health = healthCheck(api)
+  // Few enough to answer long before the time limit of a health check.
+  assert.equal(STABLE_REFUSALS, 20)
   for (let probe = 1; probe < STABLE_REFUSALS; probe++) assert.equal(health.check(401), false)
   assert.throws(
     () => health.check(401),
