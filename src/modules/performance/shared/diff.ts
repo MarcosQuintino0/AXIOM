@@ -12,12 +12,12 @@ import {
 import { tmpdir } from 'node:os'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
 
-import type { Comparacao } from '../../contracts/performance.js'
-import { digest } from '../../core/shared/hash.js'
-import { maskSecrets, secretValues } from '../../tools/performance/server.js'
+import type { Comparacao } from '../../../contracts/performance.js'
+import { digest } from '../../../core/shared/hash.js'
+import { maskSecrets, secretValues } from '../../../tools/performance/server.js'
 import type { LoadedPerformanceMission } from './mission.js'
-import { versionEnv } from './safety.js'
 import { listFiles } from './tree.js'
+import { versionEnv } from './versions.js'
 
 const EXTENSIONS = new Set(
   (

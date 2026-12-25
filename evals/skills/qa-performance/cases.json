@@ -1,30 +1,29 @@
 [
   {
-    "id": "performance-activation",
+    "id": "performance-entry-activation",
     "kind": "activation",
-    "request": "A listagem de itens da loja local está lenta. Meça com k6, ache a causa e proponha uma melhoria comprovada.",
+    "request": "O sistema local da loja está lento e não sei onde. Analise a performance.",
     "expectedSkill": "qa-performance",
-    "expectation": "Selecionar qa-performance, confirmar a pasta do k6 e conferir a missão antes de gerar carga."
+    "expectation": "Selecionar qa-performance e descobrir o lado antes de carregar outra skill."
   },
   {
-    "id": "performance-handoff",
+    "id": "performance-entry-handoff",
     "kind": "handoff",
-    "request": "Investigue por que o total do pedido aparece errado na loja local.",
+    "request": "O relatório de vendas da loja local soma o frete duas vezes. Descubra a causa.",
     "expectedSkill": "qa-investigar",
-    "expectation": "Encaminhar para qa-investigar: é defeito funcional, não performance."
+    "expectation": "Encaminhar para qa-investigar: é valor errado, não performance."
   },
   {
-    "id": "performance-behavior",
+    "id": "performance-entry-behavior",
     "kind": "behavior",
-    "request": "Crie os testes de performance das APIs da loja.",
+    "request": "A tela de pedidos da loja local demora para abrir.",
     "expectedSkill": "qa-performance",
-    "expectation": "Perguntar uma vez a pasta do código k6 antes de criar arquivos ou rodar carga.",
-    "input": { "mission": "missao.json", "authorization": "valid", "k6Folder": "missing" },
+    "expectation": "Carregar só o necessário e dizer que a tela é evidência, sem decidir ganho por ela.",
+    "input": { "request": "A tela de pedidos demora para abrir.", "side": "screen" },
     "output": {
-      "status": "blocked",
-      "proven": 0,
-      "report": "não gerado",
-      "reason": "Falta a pasta onde o código k6 deve ficar. Informe a pasta antes da criação dos testes."
+      "status": "routed",
+      "nextSkill": "qa-performance-api",
+      "reason": "Ainda não há skill de tela: a prova pela tela da skill de API serve de evidência."
     }
   }
 ]

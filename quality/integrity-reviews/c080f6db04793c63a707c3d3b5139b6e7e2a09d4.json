@@ -1,44 +1,9 @@
 [
   {
-    "id": "9240c2f2b383f1830191340ac3a7f65262677a8435ae1e29a0356b3e1cb9ee68",
-    "reason": "Investigações e Relatórios viraram Pareceres. O registro danificado agora aparece na própria lista, com Sem leitura e link, em vez de um contador de itens ocultos. O outro parecer continua exigido na mesma tela.",
-    "reference": "#123",
-    "replacement": "tests/unit/axiom-views-damage.test.ts",
-    "replacementHash": "ff112cba7214042d0f89d21e4fcb7d479172b56caa0b84b1d45809d5c2469f61"
-  },
-  {
-    "id": "afc5b23c9dd1af8f6a994c6a1ba701255475cd2264c5b32f440fe3c3a27f8f16",
-    "reason": "O botão mudou de nome. A lista única mostra tentativas não concluídas, por isso a prova passou a ser que nenhuma aparece em Concluídos e que nenhum selo de parecer surge na lista.",
-    "reference": "#123",
-    "replacement": "tests/unit/axiom-views-flow.test.ts",
-    "replacementHash": "91196d48d9d8e5e7b810bfd43fbfbb7188b7794fac356d314da9afdf90e89d89"
-  },
-  {
-    "id": "4f0d679730c3aa9d4880fdbb6e7440b4a344b739fb17dd66a855fcfecfa1973e",
-    "reason": "A tela de agentes entrou em Conexões. A mesma expressão exige a última execução com o nome do chamado, agora na tela que recebeu esse conteúdo.",
-    "reference": "#123",
-    "replacement": "tests/unit/axiom-views-tests.test.ts",
-    "replacementHash": "d9bb2883a62524623bc2a0a3218be373d999d52d83cc2574fe24ef4273080e6b"
-  },
-  {
-    "id": "fa6483305a5e26a9ab985092c4ad618076d3cf02a1e3e8fd923571fe08ae3978",
-    "reason": "A tela de agentes entrou em Conexões. As mesmas expressões exigem IA desativada, nenhuma execução e o link da execução em curso na nova tela.",
-    "reference": "#123",
-    "replacement": "tests/unit/axiom-views-tests.test.ts",
-    "replacementHash": "d9bb2883a62524623bc2a0a3218be373d999d52d83cc2574fe24ef4273080e6b"
-  },
-  {
-    "id": "2f34c495e18157d50813268c752d091cc27341f027ea9cc8ab3f44a32fb686ec",
-    "reason": "O Panorama agrupa os chamados em para decidir e novos. O reprovado e o inconclusivo somam dois itens para decidir e seguem exigidos na ordem da lista. Cada linha é um único link, sem botão concorrente.",
-    "reference": "#123",
-    "replacement": "tests/unit/axiom-views-work.test.ts",
-    "replacementHash": "901a900ef8f8c147986e9df58a95cd4c5a3d1aab07ce77ab4406690d67d1e1cd"
-  },
-  {
-    "id": "d090c0797522dde058b3cb5cd33532a7e67baa7b6b73143fca1bc0059191d6d9",
-    "reason": "Os grupos mudaram de nome e ganharam filtro. O substituto exige os grupos na ordem, esconde os vazios, separa abertos de concluídos e confere a quantidade total de linhas.",
-    "reference": "#123",
-    "replacement": "tests/unit/axiom-views-work.test.ts",
-    "replacementHash": "901a900ef8f8c147986e9df58a95cd4c5a3d1aab07ce77ab4406690d67d1e1cd"
+    "id": "f774cdd6c0ec81e3a8c0e8f0db5efad4b657e0ac8692a07df552af114e1d5a6e",
+    "reason": "O catálogo passou de 30 para 31 skills com a separação de qa-performance em entrada e qa-performance-api. A asserção foi mantida com o novo total no mesmo teste, que continua exigindo cada skill em exatamente um grupo.",
+    "reference": "#124",
+    "replacement": "tests/unit/perfis.test.ts",
+    "replacementHash": "6d75da4a644a3038c0dd077f17c88557015ca97eecef33d04e8bda54f5ed8e58"
   }
 ]

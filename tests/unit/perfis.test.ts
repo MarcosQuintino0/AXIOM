@@ -79,7 +79,7 @@ describe('portable profiles: catalog', () => {
     assert.deepEqual(internal.sort(), [...ENGINEERING_SKILLS].sort())
     const catalog = [...operational, ...internal]
     assert.deepEqual(Object.keys(map).sort(), catalog.sort())
-    assert.equal(catalog.length, 30)
+    assert.equal(catalog.length, 31)
   })
 
   it('rejects orphan and duplicated skills in a synthetic catalog', () => {

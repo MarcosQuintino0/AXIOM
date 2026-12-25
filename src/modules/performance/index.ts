@@ -1,8 +1,30 @@
-export { compareVersions, DEFAULT_PAIRS, DEFAULT_STABILITY_ROUNDS } from './compare.js'
-export { describeDiagnosis, diagnoseRunning } from './diagnose.js'
-export { buildMap, renderMap } from './map.js'
-export { type LoadedPerformanceMission, loadPerformanceMission } from './mission.js'
-export { parseProbeFile } from './requests.js'
-export { runRound, withServer } from './rounds.js'
-export { assertSafeToLoad, loadProblems } from './safety.js'
-export { describeScreen, runScreen } from './screen/index.js'
+import { assertSafeToLoad } from './api/safety.js'
+import {
+  runScreen as runScreenWith,
+  SCREEN_STEPS,
+  type ScreenDeps,
+  type ScreenRequest,
+  type ScreenResult,
+} from './screen/index.js'
+import type { LoadedPerformanceMission } from './shared/mission.js'
+
+export { compareVersions, DEFAULT_PAIRS, DEFAULT_STABILITY_ROUNDS } from './api/compare.js'
+export { describeDiagnosis, diagnoseRunning } from './api/diagnose.js'
+export { buildMap, renderMap } from './api/map.js'
+export { parseProbeFile } from './api/requests.js'
+export { runRound } from './api/rounds.js'
+export { assertSafeToLoad, loadProblems } from './api/safety.js'
+export { describeScreen } from './screen/index.js'
+export { type LoadedPerformanceMission, loadPerformanceMission } from './shared/mission.js'
+export { withServer } from './shared/versions.js'
+
+const SCREEN_DEPS: ScreenDeps = { ...SCREEN_STEPS, assertSafe: assertSafeToLoad }
+
+/** Record a screen, starting local versions only after the load safety check passes. */
+export function runScreen(
+  loaded: LoadedPerformanceMission,
+  request: ScreenRequest,
+  deps: ScreenDeps = SCREEN_DEPS,
+): Promise<ScreenResult> {
+  return runScreenWith(loaded, request, deps)
+}

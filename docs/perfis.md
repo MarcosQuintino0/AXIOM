@@ -6,7 +6,7 @@ Os perfis empacotam as skills para uso fora deste checkout, sem duplicar a fonte
 | --- | --- | --- | --- |
 | `uso` | `skills/` | 21 operacionais | Investigar, planejar, automatizar e reportar QA funcional |
 | `engenharia` | `engineering-skills/` | `qa-arquitetura`, `qa-avaliar-skill`, `qa-desenvolver`, `qa-evoluir`, `qa-qualidade` | Desenvolver e avaliar o próprio kit |
-| restrito | `skills/` | `qa-performance`, `qa-seguranca`, `qa-seguranca-codigo`, `qa-seguranca-relatorio` | Fora dos dois pacotes |
+| restrito | `skills/` | `qa-performance`, `qa-performance-api`, `qa-seguranca`, `qa-seguranca-codigo`, `qa-seguranca-relatorio` | Fora dos dois pacotes |
 
 Cada skill tem um único original. As duas pastas têm a mesma profundidade, então os links relativos de um manual funcionam nas duas e no pacote. Nos pacotes, toda skill fica em `skills/<nome>/SKILL.md`, o caminho que os clientes descobrem.
 

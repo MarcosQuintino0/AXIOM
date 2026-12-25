@@ -1,4 +1,4 @@
-import { isRecord } from '../../contracts/record.js'
+import { isRecord } from '../../../contracts/record.js'
 
 export interface ApiOperation {
   metodo: string

@@ -1,19 +1,17 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-import { dockerIsLocal, inspectContainer } from '../../tools/performance/postgres.js'
-import { dockerAvailable, imagePresent } from '../../tools/security/docker.js'
-import { isLoopback, type LoadedPerformanceMission, PerformanceMissionError } from './mission.js'
+import { dockerIsLocal, inspectContainer } from '../../../tools/performance/postgres.js'
+import { dockerAvailable, imagePresent } from '../../../tools/security/docker.js'
+import {
+  isLoopback,
+  type LoadedPerformanceMission,
+  PerformanceMissionError,
+} from '../shared/mission.js'
+import { versionEnv } from '../shared/versions.js'
 
 export const K6_IMAGE = process.env.QA_PERF_K6_IMAGE ?? 'grafana/k6:latest'
 const READ_ONLY = 'Sem banco local identificável, só a leitura de código é possível.'
-
-/** Environment a version starts with. */
-export function versionEnv(loaded: LoadedPerformanceMission, name: string): NodeJS.ProcessEnv {
-  const version = loaded.mission.versoes[name]
-  if (!version) throw new Error(`Versão não declarada na missão: ${name}`)
-  return { ...process.env, ...version.ambiente }
-}
 
 // Commas stay inside the address: PostgreSQL accepts several hosts separated by them.
 const JDBC = /jdbc:[^\s"';]+/g

@@ -4,6 +4,8 @@
 
 - A [AXIOM](docs/axiom.md) passa a atender vários produtos, cadastrados pela tela e sem misturar dados. Lê GitHub Actions pelo GitHub CLI, com jobs, log e cada teste que falhou. Permite simular a chegada de um chamado, aprovar o plano e rodar os testes locais. Cada repositório pode ter commit e push travados. Minhas atividades virou Chamados, Investigações e Relatórios viraram Pareceres, e Agentes entrou em Conexões. Os endereços antigos continuam abrindo. Impacto MINOR compatível ([ADR 0070](docs/arquitetura/decisoes/0070-axiom-produtos.md)).
 
+- A skill [`qa-performance`](skills/qa-performance/SKILL.md) passa a ser uma entrada curta que escolhe o lado da análise; o método de API vai para [`qa-performance-api`](skills/qa-performance-api/SKILL.md), sem mudança de conteúdo nos comandos. As duas ficam fora dos pacotes portáteis. Impacto PATCH.
+
 - O painel [AXIOM](docs/axiom.md) ganhou logo, tipografia, componentes e telas novas, em tema escuro e claro. O [design system](docs/design-system.md) define quando usar cada cor, tamanho e peça, e um teste compara o documento com os valores do código. Os dados de exemplo passam a ter seis automações, com uma sem leitura. Endereços, operações, perfil e histórico não mudam. Impacto MINOR compatível ([ADR 0069](docs/arquitetura/decisoes/0069-design-system.md)).
 
 - O [chamado de performance](docs/performance/padrao-chamado.md) passa a ser um `.md` curto: resumo, resultado, solução e riscos. O PDF e o HTML saem. Cada risco traz uma conclusão com prova ou uma pergunta para o dev, e o relatório recusa "não foi medido" e tarefas do QA nesse lugar. Em `achados.json`, `reproduzir` e `criterios_de_aceite` deixam de existir, e `riscos` ganha `conclusao` e `pergunta`. O módulo ainda não teve versão publicada.

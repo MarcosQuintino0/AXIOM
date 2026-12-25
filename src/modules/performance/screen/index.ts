@@ -5,9 +5,8 @@ import type { Tela } from '../../../contracts/performance.js'
 import { save } from '../../../core/persistence/json.js'
 import { now } from '../../../core/shared/clock.js'
 import { request as get, responds } from '../../../tools/performance/http.js'
-import { healthUrl, type LoadedPerformanceMission } from '../mission.js'
-import { checkId, withServer } from '../rounds.js'
-import { assertSafeToLoad } from '../safety.js'
+import { healthUrl, type LoadedPerformanceMission } from '../shared/mission.js'
+import { checkId, withServer } from '../shared/versions.js'
 import { type Capture, type CaptureInput, captureScreen } from './capture.js'
 import { REMOTE_GAP_MS, REMOTE_MAX_VISITS, screenEnvironment } from './environment.js'
 import { maskText } from './privacy.js'
@@ -22,12 +21,17 @@ export interface ScreenRequest {
 
 /** Steps that touch containers, processes and browsers, replaceable in tests. */
 export interface ScreenDeps {
-  assertSafe: typeof assertSafeToLoad
+  /** Refuses to start a version that is not safe to load; the caller owns that rule. */
+  assertSafe: (loaded: LoadedPerformanceMission, versions: readonly string[]) => void
   serve: typeof withServer
   capture: (input: CaptureInput) => Promise<Capture>
 }
 
-const DEPS: ScreenDeps = { assertSafe: assertSafeToLoad, serve: withServer, capture: captureScreen }
+/** Real server and browser steps; the safety check comes from the module entry point. */
+export const SCREEN_STEPS: Omit<ScreenDeps, 'assertSafe'> = {
+  serve: withServer,
+  capture: captureScreen,
+}
 
 export interface ScreenResult {
   tela: Tela
@@ -140,7 +144,7 @@ function record(request: ScreenRequest, input: CaptureInput, taken: Capture, ini
 export async function runScreen(
   loaded: LoadedPerformanceMission,
   request: ScreenRequest,
-  deps: ScreenDeps = DEPS,
+  deps: ScreenDeps,
 ): Promise<ScreenResult> {
   const parent = join(loaded.dir, 'telas')
   const pasta = join(parent, checkId(request.id))

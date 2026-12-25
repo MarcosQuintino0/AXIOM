@@ -1,4 +1,4 @@
-import type { Consulta } from '../../contracts/performance.js'
+import type { Consulta } from '../../../contracts/performance.js'
 import {
   type DatabaseTarget,
   explain,
@@ -6,10 +6,11 @@ import {
   readStatements,
   resetStatements,
   type StatementRow,
-} from '../../tools/performance/postgres.js'
+} from '../../../tools/performance/postgres.js'
+import { round2 } from '../shared/statistics.js'
 import { loginUsers, send } from './equivalence.js'
 import type { ProbeFile, ProbeRequest } from './requests.js'
-import { cacheHides, round2 } from './statistics.js'
+import { cacheHides } from './statistics.js'
 
 const DEFAULT_REPETITIONS = 10
 const EXPLAINED = 3
