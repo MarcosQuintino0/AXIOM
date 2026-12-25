@@ -27,11 +27,13 @@ test('decision records have unique IDs, a lifecycle, a rationale and a discovera
   const seen = new Set<string>()
   for (const file of files) {
     assert.match(file, /^\d{4}-[a-z0-9-]+\.md$/)
-    const id = file.slice(0, 4)
+    const numbered = !/^\d{4}-\d{2}-\d{2}-/.test(file)
+    const id = numbered ? file.slice(0, 4) : file.slice(0, -3)
     assert.ok(!seen.has(id), 'Duplicate ADR ' + id)
     seen.add(id)
     const body = read(dir + file)
-    assert.ok(index.includes('](' + file + ')'), file)
+    // Dated records stay out of the index, so two branches never edit the same table.
+    if (numbered) assert.ok(index.includes('](' + file + ')'), file)
     assert.ok(body.startsWith('# ' + id + ' · '), file)
     assert.match(body, /^Estado · (Proposta|Aceita|Rejeitada|Substituída) · \d{4}-\d{2}-\d{2}$/m)
     for (const section of ['Contexto', 'Decisão', 'Consequências']) {

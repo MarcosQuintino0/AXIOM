@@ -1,5 +1,7 @@
 # Referências
 
+Esta lista é histórica e não recebe linhas novas: os arquivos novos aparecem na [pasta](.).
+
 - [Cinco prioridades da investigação](cinco-prioridades.md)
 - [Leitura conjunta de fontes curtas](leitura-conjunta.md)
 - [Relevância e sequências de investigação](relevancia-descoberta.md)

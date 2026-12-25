@@ -53,9 +53,13 @@ O aviso de queda de contagem no arquivo antigo permanece para conferência.
 
 Primeiro restaure toda verificação perdida por engano. Se a refatoração
 alterou a forma da verificação, mostre como o substituto rejeita o mesmo
-contraexemplo. Para cada perda intencional, inclua no PR uma entrada no arquivo
-`quality/integrity-reviews/<SHA-base>.json`. Use o valor completo de `base`
-no nome do arquivo. O conteúdo é uma lista JSON com estes campos em cada objeto.
+contraexemplo. Para cada perda intencional, inclua no PR uma entrada em um
+arquivo próprio da entrega, `quality/integrity-reviews/<SHA-base>/<assunto>.json`.
+Use o valor completo de `base` no nome da pasta e um assunto curto em minúsculas,
+com hifens. Assim duas entregas na mesma base não editam o mesmo arquivo. O
+verificador soma todos os arquivos da pasta. O formato anterior,
+`quality/integrity-reviews/<SHA-base>.json`, continua sendo lido. O conteúdo é uma
+lista JSON com estes campos em cada objeto.
 
 | Campo | O que preencher |
 | --- | --- |
@@ -66,7 +70,8 @@ no nome do arquivo. O conteúdo é uma lista JSON com estes campos em cada objet
 | `replacementHash` | Hash correspondente ao caminho em `replacements`. O cálculo normaliza finais de linha. |
 
 Execute o controle outra vez. Uma mudança no substituto invalida o hash.
-IDs duplicados ou desconhecidos bloqueiam. Uma nova base requer nova análise.
+IDs duplicados ou desconhecidos bloqueiam, também entre arquivos diferentes. Um
+arquivo inválido ou estranho na pasta da base bloqueia. Uma nova base requer nova análise.
 A justificativa trata somente a perda indicada. Continuam valendo as barreiras
 de testes desativados, rascunhos e regressão obrigatória em correções.
 
