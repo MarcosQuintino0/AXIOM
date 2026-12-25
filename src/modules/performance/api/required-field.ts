@@ -36,15 +36,35 @@ function coveringPaths(field: string): string[] {
   return paths
 }
 
-/**
- * Tell whether `ignorar` takes a field, such as "items[].total", out of the comparison. It judges
- * only exclusions of the field and of what contains it: not whether a response has the field, nor
- * exclusions of something inside it. An entry with a literal index never excludes anything.
- */
-export function checkRequiredField({ ignorar }: ProbeFile, field: string): FieldCheck {
+function isCheckable(field: string): boolean {
   // A numeric name could be an array position, which has to be written as "[]".
   const numeric = field.split(/[.[\]]+/).some((name) => /^\d+$/.test(name))
-  if (!FIELD.test(field) || numeric) return 'unsupported'
-  const covering = new Set(coveringPaths(field))
-  return ignorar.some((path) => covering.has(path)) ? 'hidden' : 'compared'
+  return FIELD.test(field) && !numeric
+}
+
+/** `hiding`: positions in `ignorar`, counted from 1, that take a required field out. */
+export type FieldSetCheck = { status: 'checked'; hiding: number[] } | { status: 'unsupported' }
+
+/**
+ * Find every entry of `ignorar` that takes one of the fields, such as "items[].total", out of the
+ * comparison. Repeated entries count one by one. It judges only exclusions of a field and of what
+ * contains it: not whether a response has the field, nor exclusions of something inside it. An
+ * entry with a literal index never excludes anything. An empty set or a single field that cannot
+ * be checked leaves the whole set without an answer.
+ */
+export function checkRequiredFields(
+  { ignorar }: ProbeFile,
+  fields: readonly string[],
+): FieldSetCheck {
+  if (!fields.length || !fields.every(isCheckable)) return { status: 'unsupported' }
+  const covering = new Set(fields.flatMap(coveringPaths))
+  const hiding = ignorar.flatMap((path, index) => (covering.has(path) ? [index + 1] : []))
+  return { status: 'checked', hiding }
+}
+
+/** The same check for a single field. */
+export function checkRequiredField(file: ProbeFile, field: string): FieldCheck {
+  const result = checkRequiredFields(file, [field])
+  if (result.status === 'unsupported') return 'unsupported'
+  return result.hiding.length ? 'hidden' : 'compared'
 }

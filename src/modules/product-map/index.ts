@@ -16,7 +16,7 @@ import {
 import { printProductMap, renderProductMap } from './ui/index.js'
 import { catalogFields, fields, parseCatalog } from './validation.js'
 
-export { requiredResponseField } from './equivalence.js'
+export { requiredResponseField, requiredResponseFields } from './equivalence.js'
 
 function serialize(value: unknown) {
   return JSON.stringify(value, null, 2) + '\n'

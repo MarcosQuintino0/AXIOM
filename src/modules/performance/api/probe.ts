@@ -19,6 +19,7 @@ import {
   skippedWrites,
   succeeded,
 } from './equivalence.js'
+import { assertObservedFields } from './observed-fields.js'
 import { isRead, matchesApi, type ProbeFile, type ProbeRequest } from './requests.js'
 import type { QueryCounts } from './verdict.js'
 
@@ -231,6 +232,9 @@ export async function probeVersions(
       `Nenhuma requisição de --api "${options.api}" respondeu com sucesso (2xx) nas duas versões. Confira o caminho, o usuário e a massa. ${refusalDetails(original.responses, changed.responses, options.api)}`,
     )
   const compared = compareResponses(original.responses, changed.responses, file.ignorar)
+  // A real difference is reported as it is. Only equal answers can hide a field that both lack.
+  if (compared.iguais === compared.comparadas)
+    assertObservedFields(file, options.api, original.responses, changed.responses)
   return {
     equivalencia: { ...compared, da_api: support },
     leitura: declaredRead(file, options.api),

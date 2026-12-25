@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { cpus, platform, release, totalmem } from 'node:os'
 import { join } from 'node:path'
 
@@ -10,6 +10,7 @@ import { saveDiff, staleBinaryWarnings, versionDiff } from '../shared/diff.js'
 import type { LoadedPerformanceMission } from '../shared/mission.js'
 import { checkId } from '../shared/versions.js'
 import { fingerprint } from './fingerprint.js'
+import { hasObservedFields } from './observed-fields.js'
 import { type ProbeResult, probeVersions, withoutRestore } from './probe.js'
 import { type QuickCalls, timedRequest } from './quick.js'
 import { type ProbeFile, requireApiRequest } from './requests.js'
@@ -63,6 +64,14 @@ interface Marker {
   tentativas?: Attempt[]
 }
 
+const markerFile = (loaded: LoadedPerformanceMission, id: string) =>
+  join(loaded.dir, 'rodadas', id + '.impressao.json')
+
+function saveMarker(loaded: LoadedPerformanceMission, id: string, marker: Marker): void {
+  mkdirSync(join(loaded.dir, 'rodadas'), { recursive: true })
+  save(markerFile(loaded, id), marker)
+}
+
 /** Refuses rounds of other code and records what each attempt compared. Returns the earlier ones. */
 export function checkResume(
   loaded: LoadedPerformanceMission,
@@ -70,26 +79,76 @@ export function checkResume(
   print: string,
   attempt: Attempt,
 ): Attempt[] {
-  const marker = join(loaded.dir, 'rodadas', id + '.impressao.json')
+  const marker = markerFile(loaded, id)
   const known = existsSync(marker) ? read<Marker>(marker) : null
   if (known && known.impressao !== print)
     throw new Error(`A comparação "${id}" já tem rodadas de outro teste ou versão. Use outro --id.`)
-  mkdirSync(join(loaded.dir, 'rodadas'), { recursive: true })
   const tentativas = [...(known?.tentativas ?? [])]
   if (JSON.stringify(tentativas.at(-1)) !== JSON.stringify(attempt)) tentativas.push(attempt)
-  save(marker, { impressao: print, tentativas } satisfies Marker)
+  saveMarker(loaded, id, { impressao: print, tentativas })
   return tentativas.slice(0, -1)
 }
 
-const ignoredFields = (options: CompareOptions) =>
-  options.requisicoes?.ignorar.join(', ') || 'nenhum'
+type Compared = Pick<CompareOptions, 'requisicoes'>
 
-const attemptOf = (options: CompareOptions): Attempt => ({
+const ignoredFields = (options: Compared) => options.requisicoes?.ignorar.join(', ') || 'nenhum'
+
+const attemptOf = (options: Compared): Attempt => ({
   ignorados: ignoredFields(options),
   requisicoes: (options.requisicoes?.requisicoes ?? []).map(
     ({ metodo, caminho, usuario }) => `${metodo} ${caminho}${usuario ? ` (${usuario})` : ''}`,
   ),
 })
+
+type Identified = Compared & Pick<CompareOptions, 'id'>
+
+/** Never equal to the print of an ordinary comparison, so `checkResume` refuses the ID later. */
+const OBSERVED_PRINT = 'campos-observados-v1:'
+
+/**
+ * A comparison that also requires observed fields never reuses an ID. If it failed, the result of
+ * an earlier run would stay in the usual path and look like its own.
+ */
+function hasExistingRounds(loaded: LoadedPerformanceMission, id: string): boolean {
+  const folder = join(loaded.dir, 'rodadas')
+  if (!existsSync(folder)) return false
+  const prefix = id.toLowerCase() + '-'
+  return readdirSync(folder).some((entry) => {
+    const name = entry.toLowerCase()
+    return (
+      name.startsWith(prefix) &&
+      /^(?:p\d+-(?:original|alterada)|estab-\d+[ab])$/.test(name.slice(prefix.length))
+    )
+  })
+}
+
+function refuseObservedReuse(loaded: LoadedPerformanceMission, options: Identified): void {
+  if (!hasObservedFields(options.requisicoes)) return
+  if (
+    existsSync(markerFile(loaded, options.id)) ||
+    existsSync(file(loaded, options.id)) ||
+    hasExistingRounds(loaded, options.id)
+  )
+    throw new Error(
+      `A comparação "${options.id}" já foi usada. A conferência dos campos exigidos precisa de um ID novo. Use outro --id.`,
+    )
+}
+
+/**
+ * Take the ID of a comparison and return its earlier attempts. With observed fields the marker
+ * holds only the print: no field, request or rule.
+ */
+export function registerAttempt(
+  loaded: LoadedPerformanceMission,
+  options: Identified,
+  print: string,
+): Attempt[] {
+  if (!hasObservedFields(options.requisicoes))
+    return checkResume(loaded, options.id, print, attemptOf(options))
+  refuseObservedReuse(loaded, options)
+  saveMarker(loaded, options.id, { impressao: OBSERVED_PRINT + print })
+  return []
+}
 
 /** Ignored fields that changed and requests that were taken out since an earlier attempt. */
 export function earlierAttempts(
@@ -290,6 +349,7 @@ async function measurePairs(
 /** Everything that can refuse a comparison without starting a backend. */
 function prepare(loaded: LoadedPerformanceMission, options: CompareOptions) {
   checkId(options.id)
+  refuseObservedReuse(loaded, options)
   if (!Number.isInteger(options.pares) || options.pares < 1)
     throw new Error('--pares precisa ser um número inteiro maior que zero')
   if (options.original === options.alterada)
@@ -303,7 +363,7 @@ function prepare(loaded: LoadedPerformanceMission, options: CompareOptions) {
   )
   const chamadas = options.rapida ? options.requisicoes : undefined
   const print = `${fingerprint(loaded, { ...options, chamadas })}-${digest(diff)}`
-  const anteriores = checkResume(loaded, options.id, print, attemptOf(options))
+  const anteriores = registerAttempt(loaded, options, print)
   for (const version of [options.original, options.alterada])
     staleBinaryWarnings(loaded, version).forEach((warning) => options.progress?.(warning))
   return { mudanca: saveDiff(loaded, options.id, diff), anteriores }
