@@ -79,6 +79,7 @@ jobs:
           name: static-Windows
           path: artifacts/engineering/
           if-no-files-found: error
+          overwrite: true
           retention-days: 30
 
   test:
@@ -111,6 +112,7 @@ jobs:
           name: windows-part-${{ matrix.shard }}
           path: artifacts/ci/
           if-no-files-found: error
+          overwrite: true
           retention-days: 7
 
   approval:
@@ -142,4 +144,5 @@ jobs:
           name: quality-Windows
           path: artifacts/ci/
           if-no-files-found: ignore
+          overwrite: true
           retention-days: 30
