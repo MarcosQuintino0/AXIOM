@@ -4,6 +4,7 @@ import { relative, sep } from 'node:path'
 
 import { inspectIntegrity, isFix } from './gates/integrity.js'
 import { enforceIntegrity } from './gates/integrity-loss.js'
+import { readReviews } from './gates/integrity-reviews.js'
 
 function git(...args: string[]) {
   return execFileSync('git', args, {
@@ -69,12 +70,7 @@ function check() {
   const current = readWorkingTree()
   const base = sha ? baseTests(sha, current) : undefined
   const report = inspectIntegrity(current, base, fix)
-  const reviewFile = 'quality/integrity-reviews/' + sha + '.json'
-  const input: unknown =
-    sha && existsSync(reviewFile)
-      ? JSON.parse(readFileSync(reviewFile, 'utf8').replace(/^\uFEFF/, ''))
-      : []
-  const reviewed = enforceIntegrity(report, input)
+  const reviewed = enforceIntegrity(report, readReviews('.', sha))
   return { ...report, reviewed, base: sha || null, fix }
 }
 

@@ -1,0 +1,1 @@
+Duas entregas que só registram coisas novas passam a juntar sem conflito. A mudança pendente vira um arquivo em `mudancas/`, a [revisão de integridade](docs/engenharia/integridade-testes.md) aceita um arquivo por entrega e decisões, experimentos e aprendizados novos usam data e assunto no nome. Impacto PATCH.
