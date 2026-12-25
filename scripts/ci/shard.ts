@@ -8,13 +8,18 @@ import { pathToFileURL } from 'node:url'
 import { requireThat as check } from '../../src/core/shared/assertions.js'
 import { manifest } from '../engineering/cases.js'
 import { withSuiteTemp } from '../engineering/suite-temp.js'
-import { suiteLanes } from '../engineering/test-plan.js'
 import { compact } from './coverage.js'
 import { type Plan, repository } from './plan.js'
 import { split } from './split.js'
 import type { FileRun, Manifest } from './verify.js'
 
 type Platform = Manifest['platform']
+// Experiment: only files that measure time run alone.
+const timed = /^tests\/browser\/performance-/
+const suiteLanes = (files: string[]) => ({
+  parallel: files.filter((file) => !timed.test(file)),
+  serial: files.filter((file) => timed.test(file)),
+})
 const posix = (file: string) => relative('.', resolve(file)).replaceAll('\\', '/')
 
 /** Weights of one system, borrowing the other while a system has no measurements. */
@@ -22,10 +27,9 @@ export function weights(files: string[], platform: Platform, saved: unknown) {
   // type rationale: versioned file under review; a missing system falls back below.
   const table = saved as Partial<Record<Platform, Record<string, number>>>
   const times = table[platform] ?? table.linux ?? {}
-  if (platform === 'windows') return times
   const concurrent = new Set(suiteLanes(files).parallel)
   return Object.fromEntries(
-    Object.entries(times).map(([file, ms]) => [file, concurrent.has(file) ? ms / 2 : ms]),
+    Object.entries(times).map(([file, ms]) => [file, concurrent.has(file) ? ms / 4 : ms]),
   )
 }
 
@@ -116,7 +120,7 @@ async function measured(files: string[], platform: Platform, covered: boolean, f
   const traced = resolve(folder, 'trace.txt')
   if (platform === 'linux') trace(traced)
   if (covered) process.env.NODE_V8_COVERAGE = resolve('coverage/tmp')
-  const rows = await execute(files, platform === 'windows' ? 1 : 2)
+  const rows = await execute(files, 4)
   delete process.env.NODE_V8_COVERAGE
   const readers = new Set(existsSync(traced) ? readFileSync(traced, 'utf8').split('\n') : [])
   for (const row of rows) row.text = readers.has(row.file)
