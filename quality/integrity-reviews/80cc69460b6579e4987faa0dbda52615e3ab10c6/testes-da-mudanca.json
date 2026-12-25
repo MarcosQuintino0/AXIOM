@@ -4,14 +4,14 @@
     "reason": "O modo só de texto foi removido. Revisão desconhecida e mapa inválido, que rodam tudo, agora são conferidos no teste sem mapa utilizável.",
     "reference": "#145",
     "replacement": "tests/contracts/ci-pipeline.test.ts",
-    "replacementHash": "857159976ffd08f5a55adb3c3e27bc8fb1e13f440134782d34908cc2f4cf36a2"
+    "replacementHash": "f917cb7e0abbc1cfd577c5d1b8fc46d3c0c4366ef0f7c8fc07d361938f104e40"
   },
   {
     "id": "3cd46f1b5852ae2d80469002f16b8b4c0d2c244c5903c8f495a5261e96a69be2",
     "reason": "Não há mais escolha por tipo de arquivo. O teste do mapa gravado confere que renomear, criar ou alterar um arquivo usado escolhe quem o usa.",
     "reference": "#145",
     "replacement": "tests/contracts/ci-pipeline.test.ts",
-    "replacementHash": "857159976ffd08f5a55adb3c3e27bc8fb1e13f440134782d34908cc2f4cf36a2"
+    "replacementHash": "f917cb7e0abbc1cfd577c5d1b8fc46d3c0c4366ef0f7c8fc07d361938f104e40"
   },
   {
     "id": "e1221e65b28d8892fdacc3208162e4d88382c4a7dbe77b6a5aca70948b123701",
@@ -25,7 +25,7 @@
     "reason": "A mesma exigência: código 1, nome do arquivo parado e nenhum resumo. A expressão aceita o nome em qualquer posição, porque em máquina lenta o outro arquivo também aparece.",
     "reference": "#145",
     "replacement": "tests/contracts/ci-pipeline.test.ts",
-    "replacementHash": "857159976ffd08f5a55adb3c3e27bc8fb1e13f440134782d34908cc2f4cf36a2"
+    "replacementHash": "f917cb7e0abbc1cfd577c5d1b8fc46d3c0c4366ef0f7c8fc07d361938f104e40"
   },
   {
     "id": "1c5d39b7e329e71cb362af3667b29bbc3ef836cea6db1c490092bf2ca25b79e9",

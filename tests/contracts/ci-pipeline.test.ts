@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { pathToFileURL } from 'node:url'
 
-import { unpack } from '../../scripts/ci/plan.js'
+import { readMap, unpack } from '../../scripts/ci/plan.js'
 
 const scripts = resolve('scripts/ci')
 const tsx = pathToFileURL(resolve('node_modules/tsx/dist/loader.mjs')).href
@@ -110,6 +110,50 @@ test('a recorded run becomes the map that chooses the tests of the next change',
   }
   git('mv', 'docs/one.md', 'one.txt')
   assert.deepEqual(chosen().tests, [a, b])
+})
+
+/** One test file for each way of starting something, and whether the map must mistrust it. */
+const starts: [string, boolean, string][] = [
+  ['git-outside', false, "execFileSync('git', ['init', '-q'], { cwd: tmpdir() })"],
+  ['git-history', false, "execFileSync('git', ['rev-parse', 'HEAD'])"],
+  ['git-inside', true, "execFileSync('git', ['status', '--porcelain'])"],
+  ['git-pointed', true, "execFileSync('git', ['-C', process.cwd(), 'status'], { cwd: tmpdir() })"],
+  ['node-traced', false, "execFileSync(process.execPath, ['-e', '1'])"],
+  ['node-bare', true, "execFileSync(process.execPath, ['-e', '1'], { env: {} })"],
+  ['worker-text', true, "new Worker('1', { eval: true })"],
+  ['shell', true, "execSync('git --version')"],
+  [
+    'link',
+    true,
+    "symlinkSync(resolve('quality'), join(mkdtempSync(tmpdir() + '/l'), 'x'), 'junction')",
+  ],
+]
+
+test('only what the recorder cannot follow marks a test to run always', (t) => {
+  const { root, write, node, commit } = project(t)
+  for (const [name, , call] of starts)
+    write(
+      `tests/unit/${name}.test.ts`,
+      `import { execFileSync, execSync } from 'node:child_process'
+import { mkdtempSync, symlinkSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import test from 'node:test'
+import { Worker } from 'node:worker_threads'
+test('starts', () => {
+  ${call}
+})
+`,
+    )
+  const base = commit()
+  const plan = JSON.stringify({ mode: 'completo', windows: true, tests: 'all', shards: [1] })
+  const part = node('shard.ts', { PLAN: plan, SHARD: '1', QA_COVERAGE: 'false' })
+  assert.equal(part.status, 0, part.stdout + part.stderr)
+  const joined = node('mapa.ts', { GITHUB_SHA: base }, 'artifacts', 'map.json')
+  assert.equal(joined.status, 0, joined.stderr)
+  const { tests } = readMap(join(root, 'map.json'))
+  for (const [name, marked] of starts)
+    assert.equal(Boolean(tests[`tests/unit/${name}.test.ts`]?.X), marked, name)
 })
 
 test('without a usable map everything runs', (t) => {

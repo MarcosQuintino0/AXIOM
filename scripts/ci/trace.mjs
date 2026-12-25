@@ -109,10 +109,14 @@ function wrap(owner, name, observe) {
 const browsers =
   /^(?:chrome|chromium|headless_shell|chrome-headless-shell|msedge|firefox)(?:\.exe)?$/i
 
-// tsx sends each source it already read to this service. Code of the repository that calls
-// esbuild itself could make it read files, and is marked when it imports it.
-const transformer = (name, args) =>
-  /^esbuild(?:\.exe)?$/.test(name) && args.some((arg) => arg.startsWith('--service'))
+// Programs that may work inside the repository without depending on its files. tsx sends each
+// source it already read to the esbuild service (repository code that imports esbuild is marked).
+// Ending a process reads nothing, and these two Git commands only read the history.
+function harmless(name, args) {
+  if (/^esbuild(?:\.exe)?$/.test(name)) return args.some((arg) => arg.startsWith('--service'))
+  if (/^taskkill(?:\.exe)?$/i.test(name)) return true
+  return /^git(?:\.exe)?$/.test(name) && ['rev-parse', 'log'].includes(args[0])
+}
 
 /** Whether a command line, or its working folder, can reach files of the repository. */
 function reaches(args, cwd, env) {
@@ -136,8 +140,8 @@ function spawned(file, args, cwd, env) {
   const name = basename(String(file))
   if (/^node(?:\.exe)?$/i.test(name) || file === process.execPath) {
     if (!follows(args, env)) write('X', 'node')
-  } else if (!browsers.test(name) && !transformer(name, args) && reaches(args, cwd, env))
-    write('X', name.replace(/[\t\n]/g, ' '))
+  } else if (!browsers.test(name) && !harmless(name, args) && reaches(args, cwd, env))
+    write('X', [name, ...args.slice(0, 3)].join(' ').replace(/\s+/g, ' '))
 }
 
 function watchProcesses() {
