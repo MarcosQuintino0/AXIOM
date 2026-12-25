@@ -105,3 +105,15 @@ test('detects read-modify-write without a lock and recognises protective control
   assert.ok(map.sinks.some((sink) => sink.kind === 'race' && sink.file.endsWith('redeem.js')))
   assert.ok(Object.keys(map.controls).length >= 1)
 })
+
+test('flags text written into the page as HTML, not as plain text', (t) => {
+  const map = surfaceOf(
+    {
+      'unsafe.js': 'box.innerHTML = data.comment\n',
+      'safe.js': 'box.textContent = data.comment\n',
+    },
+    t,
+  )
+  const pages = map.sinks.filter((sink) => sink.kind === 'xss').map((sink) => sink.file)
+  assert.deepEqual(pages, ['unsafe.js'])
+})

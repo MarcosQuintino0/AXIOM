@@ -184,6 +184,12 @@ test('warns when develop advanced between the last check and the merge', () => {
   assert.equal(merges.length, 1)
   assert.match(report, /ATENÇÃO/)
   assert.doesNotMatch(integrate(['12', sha, '--integrar'], mock().run), /ATENÇÃO/)
+  const offline = mock()
+  const unknown = integrate(['12', sha, '--integrar'], (...args) => {
+    if (args[1]?.includes('/commits/')) throw new Error('HTTP 502')
+    return offline.run(...args)
+  })
+  assert.match(unknown, /Integrado em develop[^]*não consegui conferir/)
 })
 
 test('stops if the base advances or the reviewed commit changes before integration', () => {
@@ -229,5 +235,6 @@ test('a PR that changes what checks it needs an explicit confirmation naming the
   assert.equal(merges.length, 1)
   for (const file of ['tsconfig.json', '.prettierignore', 'scripts/validar-skills.ts'])
     assert.throws(() => integrate(['12', sha], mock({}, 'ahead', {}, file).run), /confirmar-gates/)
-  integrate(['12', sha], mock({}, 'ahead', {}, 'quality/test-times.json').run)
+  for (const file of ['quality/test-times.json', '.gitignore'])
+    integrate(['12', sha], mock({}, 'ahead', {}, file).run)
 })

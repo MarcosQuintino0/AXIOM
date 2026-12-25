@@ -1,0 +1,1 @@
+Entregas que dependem de resultado, ou que mudam o comportamento de descoberta, passam a ser medidas antes de receber acabamento, como explica [experimentos](docs/governanca/experimentos.md). Impacto PATCH.
