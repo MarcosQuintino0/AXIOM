@@ -57,8 +57,8 @@ function change(root: string, name: string) {
   return { file, text: text.replace(/\s*\n\s*/g, ' ') }
 }
 
-/** Validate every pending change. An absent folder means there is nothing to publish. */
-export function readChanges(root: string) {
+// An absent folder means there is nothing to publish.
+function readChanges(root: string) {
   return entries(root, changes).map((name) => change(root, name))
 }
 
