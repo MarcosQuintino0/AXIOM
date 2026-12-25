@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import type { Comparacao, Equivalencia } from '../../../contracts/performance.js'
 import { save } from '../../../core/persistence/json.js'
-import { databaseState, writesData } from '../../../tools/performance/postgres.js'
+import { nextTransaction } from '../../../tools/performance/postgres.js'
 import { healthUrl, type LoadedPerformanceMission } from '../shared/mission.js'
 import { withServer } from '../shared/versions.js'
 import type { CompareOptions } from './compare.js'
@@ -31,8 +31,6 @@ export interface ProbeResult {
   notes: Record<string, string>
   /** The API under test is not a GET, was declared as a read and wrote nothing. */
   leitura?: boolean
-  /** Both versions left the database in the same state, so the data need not be restored again. */
-  mesmoBanco?: boolean
 }
 
 export type Diagnoses = Map<ProbeRequest, RequestDiagnosis>
@@ -79,19 +77,30 @@ export function withFirstCalls(
 }
 
 interface Probed {
+  /** Next transaction when the version was up and nothing had been called. */
+  transaction: string
   responses: Collected[]
   diagnosis: Diagnoses
 }
 
-/** A call declared as a read must not write: repeating it would change what is compared. */
-function refuseWrites(diagnosis: Diagnoses, version: string): void {
-  for (const [item, { requisicao, consultas }] of diagnosis) {
-    const write = isRead(item) && consultas.find(({ sql }) => writesData(sql))
-    if (item.metodo !== 'GET' && write)
-      throw new Error(
-        `Na versão "${version}", ${requisicao} está marcada como "leitura", mas gravou no banco: ${write.sql.slice(0, 160)}`,
-      )
-  }
+/** Same mission without returning the data to the starting state. */
+export const withoutRestore = (loaded: LoadedPerformanceMission): LoadedPerformanceMission => ({
+  ...loaded,
+  mission: { ...loaded.mission, restaurar: [] },
+})
+
+/** Data restored only once must stay as they were, or the second version would find other data. */
+function refuseKeptWrites(loaded: LoadedPerformanceMission, before: string): void {
+  if (nextTransaction(loaded.mission.banco!) !== before)
+    throw new Error(
+      'Algo gravou no banco durante a conferência (a API, o login ou a subida de uma versão). Rode sem --restaurar-uma-vez.',
+    )
+}
+
+/** True when the measured API is not a GET and every call to it is declared as a read. */
+export function declaredRead(file: ProbeFile, api: string): boolean {
+  const others = file.requisicoes.filter((item) => matchesApi(item, api) && item.metodo !== 'GET')
+  return others.length > 0 && others.every(isRead)
 }
 
 async function probeOne(
@@ -104,6 +113,7 @@ async function probeOne(
   const log = join(loaded.dir, 'diagnosticos', id + '.servidor.log')
   const base = loaded.mission.api.endereco
   return withServer(loaded, version, log, async (env) => {
+    const transaction = nextTransaction(loaded.mission.banco!)
     const first = await firstCalls(loaded, file, options.api, env)
     const responses = await collectResponses(file, base, env)
     rejectBrokenResponses(responses, options.api, version)
@@ -121,7 +131,6 @@ async function probeOne(
         })
       : []
     const diagnosis = withFirstCalls(requests, found, first)
-    refuseWrites(diagnosis, version)
     mkdirSync(join(loaded.dir, 'diagnosticos'), { recursive: true })
     save(join(loaded.dir, 'diagnosticos', id + '.json'), {
       id,
@@ -129,7 +138,7 @@ async function probeOne(
       saude: healthUrl(loaded.mission.api),
       requisicoes: [...diagnosis.values()],
     })
-    return { responses, diagnosis }
+    return { transaction, responses, diagnosis }
   })
 }
 
@@ -204,11 +213,14 @@ export async function probeVersions(
     options.progress?.(
       `atenção: ${writes} chamada(s) que gravam ficam fora da comparação de respostas e não preparam dados para as outras`,
     )
-  const state = () => (options.rapida ? databaseState(loaded.mission.banco!) : '')
   const original = await probeOne(loaded, options, file, options.original)
-  const originalState = state()
-  const changed = await probeOne(loaded, options, file, options.alterada)
-  const mesmoBanco = originalState === state()
+  const changed = await probeOne(
+    options.restaurarUmaVez ? withoutRestore(loaded) : loaded,
+    options,
+    file,
+    options.alterada,
+  )
+  if (options.restaurarUmaVez) refuseKeptWrites(loaded, original.transaction)
   const support = apiSupport(original.responses, changed.responses, options.api)
   const reads = file.requisicoes.filter((item) => matchesApi(item, options.api) && isRead(item))
   // Only reads are compared by response; a write is never proven, so it needs no support.
@@ -219,8 +231,7 @@ export async function probeVersions(
   const compared = compareResponses(original.responses, changed.responses, file.ignorar)
   return {
     equivalencia: { ...compared, da_api: support },
-    leitura: reads.some((item) => item.metodo !== 'GET'),
-    mesmoBanco,
+    leitura: declaredRead(file, options.api),
     ...queries(original.diagnosis, changed.diagnosis),
   }
 }

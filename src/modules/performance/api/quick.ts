@@ -77,8 +77,9 @@ export async function runQuick(input: QuickInput): Promise<K6Run> {
   const tokens = await loginUsers(calls.file, base, env)
   const start = performance.now()
   await send(calls.request, base, tokens)
+  const first = round2(performance.now() - start)
   const times: number[] = []
-  const lines: string[] = []
+  const lines = [`primeira chamada: ${first} ms`]
   let failures = 0
   const measured = performance.now()
   const elapsed = () => performance.now() - measured
@@ -93,7 +94,7 @@ export async function runQuick(input: QuickInput): Promise<K6Run> {
     lines.push(`chamada ${times.length}: ${response.status} em ${round2(time)} ms`)
     await pause(Math.max(0, 1000 / rps - time))
   }
-  const metrics = metricsOf(times, failures, elapsed())
+  const metrics = { ...metricsOf(times, failures, elapsed()), primeira_ms: first }
   mkdirSync(dir, { recursive: true })
   const summaryFile = join(dir, 'resumo.json')
   const logFile = join(dir, 'chamadas.log')

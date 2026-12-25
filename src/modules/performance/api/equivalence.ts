@@ -46,6 +46,9 @@ export async function loginUsers(
   return tokens
 }
 
+/** The APIs worth analysing are the slow ones, so a call may take long. */
+const CALL_TIMEOUT_MS = 120_000
+
 /** Send one declared request with the token of its user. */
 export function send(
   item: ProbeRequest,
@@ -56,6 +59,7 @@ export function send(
   return request({
     url: targetUrl(base, item.caminho),
     method: item.metodo,
+    timeoutMs: CALL_TIMEOUT_MS,
     headers: callHeaders(item),
     ...(token ? { token } : {}),
     ...(item.corpo === undefined ? {} : { body: item.corpo }),

@@ -21,6 +21,7 @@ function rodada(fields: Fields): Rodada {
       ? fields.number('conferencias_percentual')
       : null,
     descartadas: fields.number('descartadas'),
+    ...(fields.has('primeira_ms') ? { primeira_ms: fields.number('primeira_ms') } : {}),
     mediana_ms: fields.number('mediana_ms'),
     p95_ms: fields.number('p95_ms'),
     p99_ms: fields.number('p99_ms'),

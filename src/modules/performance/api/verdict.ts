@@ -138,6 +138,26 @@ function typicalGain(pares: readonly Par[]): number {
   return gainPercent(middle('original'), middle('alterada'))
 }
 
+/** Least part of the gain that the first call of each round must also show. */
+const FIRST_CALL_SHARE = 0.5
+
+/**
+ * A quick proof repeats the same call, so a cache added by the change looks like a gain that a
+ * person who opens the page once never sees. The first call after starting tells them apart.
+ */
+function onlyRepeated(pares: readonly Par[]): string | undefined {
+  const rounds = pares.flatMap((pair) => [pair.original, pair.alterada])
+  if (chooseMeasure(rounds) !== 'mediana') return undefined
+  if (rounds.some((round) => round.primeira_ms === undefined))
+    return 'o tempo da primeira chamada não foi gravado'
+  const saved = (time: (round: Rodada) => number) =>
+    median(pares.map((pair) => time(pair.original))) -
+    median(pares.map((pair) => time(pair.alterada)))
+  const first = saved((round) => round.primeira_ms!)
+  if (first >= saved((round) => round.mediana_ms) * FIRST_CALL_SHARE) return undefined
+  return `o ganho não apareceu na primeira chamada (diferença de ${format(first)} ms), só ao repetir a mesma: pode ser um cache. Use o teste de carga com chamadas variadas`
+}
+
 /** Reasons why a repeated and relevant gain still does not prove the change. */
 function missingProof(input: VerdictInput, gain: ReturnType<typeof gains>): string | undefined {
   const { pares, equivalencia, metodo = 'GET' } = input
@@ -154,7 +174,7 @@ function missingProof(input: VerdictInput, gain: ReturnType<typeof gains>): stri
     return 'as respostas das duas versões não foram comparadas'
   if (!equivalencia.da_api)
     return 'nenhuma resposta com sucesso da API medida foi comparada entre as versões'
-  return undefined
+  return onlyRepeated(pares)
 }
 
 function judgeSpeed(input: VerdictInput): Verdict {

@@ -6,12 +6,14 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 import type { Par, Rodada } from '../../src/contracts/performance.js'
+import { refusingWrites } from '../../src/modules/performance/api/diagnose.js'
 import {
   enoughCalls,
   metricsOf,
   runQuick,
   timedRequest,
 } from '../../src/modules/performance/api/quick.js'
+import { declaredRead } from '../../src/modules/performance/api/probe.js'
 import { parseProbeFile } from '../../src/modules/performance/api/requests.js'
 import {
   chooseMeasure,
@@ -21,7 +23,6 @@ import {
 } from '../../src/modules/performance/api/statistics.js'
 import { verdictOf } from '../../src/modules/performance/api/verdict.js'
 import { parseSummary } from '../../src/tools/performance/k6.js'
-import { writesData } from '../../src/tools/performance/postgres.js'
 
 const round = (typical: number): Rodada => ({
   id: 'r',
@@ -33,6 +34,7 @@ const round = (typical: number): Rodada => ({
   erros_percentual: 0,
   conferencias_percentual: 100,
   descartadas: 0,
+  primeira_ms: typical * 1.5,
   mediana_ms: typical,
   p95_ms: typical * 3,
   p99_ms: typical * 4,
@@ -56,8 +58,10 @@ const steady: [number, number][] = [
   [1710, 835],
 ]
 
-function judged(values: readonly [number, number][], api: string, read?: boolean) {
-  const pares = pairs(values)
+const judged = (values: readonly [number, number][], api: string, read?: boolean) =>
+  judgedPairs(pairs(values), api, read)
+
+function judgedPairs(pares: Par[], api: string, read?: boolean) {
   return verdictOf(
     {
       api,
@@ -104,21 +108,41 @@ test('a POST is proven only when it was checked to be a read', () => {
   assert.equal(judged(steady, 'POST /reports', true).situacao, 'comprovado')
 })
 
-test('a write is found wherever it is in the statement', () => {
-  for (const sql of [
-    'insert into a values ($1)',
-    'WITH x AS (DELETE FROM a RETURNING *) SELECT * FROM x',
-    'update "public"."a" as t set b = $1',
-    'UPDATE a SET b = $1',
-    'truncate a',
-  ])
-    assert.equal(writesData(sql), true, sql)
-  for (const sql of [
-    'select updated_at from a',
-    'select * from a for update',
-    'select insert_date',
-  ])
-    assert.equal(writesData(sql), false, sql)
+test('a gain that only the repeated call shows is not proven', () => {
+  const pares = pairs(steady).map((pair) => ({
+    ...pair,
+    alterada: { ...round(4), primeira_ms: 2600 },
+  }))
+  const verdict = judgedPairs(pares, 'GET /x')
+  assert.equal(verdict.situacao, 'inconclusivo')
+  assert.match(verdict.motivos[0]!, /primeira chamada.*pode ser um cache/)
+  const { primeira_ms: first, ...unknown } = round(830)
+  assert.ok(first)
+  const missing = pairs(steady).map((pair) => ({ ...pair, alterada: unknown }))
+  assert.match(judgedPairs(missing, 'GET /x').motivos[0]!, /não foi gravado/)
+})
+
+test('a declared read that writes is refused, and only it is watched', async () => {
+  let transaction = 7
+  const read = () => String(transaction)
+  const writes = () => Promise.resolve(++transaction)
+  const report = { metodo: 'POST', caminho: '/reports', leitura: true }
+  await assert.rejects(refusingWrites(report, read, writes), /gravou ou travou registros/)
+  assert.equal(await refusingWrites(report, read, () => Promise.resolve('ok')), 'ok')
+  await refusingWrites({ metodo: 'POST', caminho: '/orders' }, read, writes)
+})
+
+test('an API with one call that writes is not a declared read', () => {
+  const file = (second: object) =>
+    parseProbeFile({
+      requisicoes: [
+        { metodo: 'POST', caminho: '/reports', leitura: true },
+        { metodo: 'POST', caminho: '/reports', ...second },
+      ],
+    })
+  assert.equal(declaredRead(file({ leitura: true }), 'POST /reports'), true)
+  assert.equal(declaredRead(file({}), 'POST /reports'), false)
+  assert.equal(declaredRead(parseProbeFile({ requisicoes: [{ caminho: '/x' }] }), 'GET /x'), false)
 })
 
 test('the timed call is the first read of the measured API', () => {
@@ -179,6 +203,7 @@ test('a round leaves out the first call and writes the summary the report reads'
   assert.equal(metrics.respostas, calls - 1)
   assert.ok(metrics.respostas >= 6)
   assert.ok(metrics.maximo_ms < 1000)
+  assert.ok(metrics.primeira_ms! >= 1400)
   assert.equal(
     parseSummary(JSON.parse(readFileSync(summaryFile, 'utf8'))).mediana_ms,
     metrics.mediana_ms,

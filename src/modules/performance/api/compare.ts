@@ -10,7 +10,7 @@ import { saveDiff, staleBinaryWarnings, versionDiff } from '../shared/diff.js'
 import type { LoadedPerformanceMission } from '../shared/mission.js'
 import { checkId } from '../shared/versions.js'
 import { fingerprint } from './fingerprint.js'
-import { type ProbeResult, probeVersions } from './probe.js'
+import { type ProbeResult, probeVersions, withoutRestore } from './probe.js'
 import { type QuickCalls, timedRequest } from './quick.js'
 import { type ProbeFile, requireApiRequest } from './requests.js'
 import { checkPlannedRate, roundDir, runRound, thresholdsMet } from './rounds.js'
@@ -39,6 +39,8 @@ export interface CompareOptions {
   requisicoes?: ProbeFile
   /** Quick proof: a few calls sent by the CLI, without k6. Needs `requisicoes`. */
   rapida?: boolean
+  /** Restore only before the first version. Refused when something writes to the database. */
+  restaurarUmaVez?: boolean
   progress?: (message: string) => void
 }
 
@@ -147,12 +149,6 @@ function quickCalls({ rapida, requisicoes, api }: CompareOptions): QuickCalls | 
   if (!requisicoes) throw new Error('A prova rápida precisa do arquivo de requisições')
   return { file: requisicoes, request: timedRequest(requisicoes, api) }
 }
-
-/** Restoring the data can take longer than measuring, so it is skipped when nothing would change. */
-const withoutRestore = (loaded: LoadedPerformanceMission): LoadedPerformanceMission => ({
-  ...loaded,
-  mission: { ...loaded.mission, restaurar: [] },
-})
 
 async function runPair(
   loaded: LoadedPerformanceMission,
@@ -274,8 +270,11 @@ async function measurePairs(
 ): Promise<Comparacao> {
   let result: Comparacao | undefined
   for (let index = 0; index < options.pares; index++) {
-    const same = index > 0 && options.rapida && state.probe.mesmoBanco
-    const pair = await runPair(same ? withoutRestore(loaded) : loaded, options, index)
+    const pair = await runPair(
+      options.restaurarUmaVez ? withoutRestore(loaded) : loaded,
+      options,
+      index,
+    )
     state.pares.push(pair)
     result = assemble(loaded, options, state)
     mkdirSync(join(loaded.dir, 'comparacoes'), { recursive: true })
@@ -341,7 +340,10 @@ export async function compareVersions(
 /** Quick before and after: the CLI times a few calls of each version, without load. */
 export const proveQuickly = (
   loaded: LoadedPerformanceMission,
-  options: Pick<CompareOptions, 'id' | 'api' | 'original' | 'alterada' | 'progress'> & {
+  options: Pick<
+    CompareOptions,
+    'id' | 'api' | 'original' | 'alterada' | 'progress' | 'restaurarUmaVez'
+  > & {
     requisicoes: ProbeFile
   },
 ): Promise<Comparacao> =>

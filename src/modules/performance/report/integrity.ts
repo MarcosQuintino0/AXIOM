@@ -5,7 +5,6 @@ import type { Comparacao, Rodada } from '../../../contracts/performance.js'
 import { isRecord } from '../../../contracts/record.js'
 import { digest } from '../../../core/shared/hash.js'
 import { parseSummary } from '../../../tools/performance/k6.js'
-import { writesData } from '../../../tools/performance/postgres.js'
 import {
   chooseMeasure,
   pairStability,
@@ -207,10 +206,10 @@ async function checkDeclaredRead(context: IntegrityContext, comparison: Comparac
   for (const version of [comparison.original, comparison.alterada]) {
     const file = `diagnosticos/${comparison.id}-${version}.json`
     const saved = (await readRecord(context, file))?.requisicoes
-    const queries = (Array.isArray(saved) ? saved.filter(isRecord) : []).flatMap((item) =>
-      Array.isArray(item.consultas) ? item.consultas.filter(isRecord) : [],
+    const declared = (Array.isArray(saved) ? saved.filter(isRecord) : []).filter(
+      (item) => !String(item.requisicao).startsWith('GET '),
     )
-    if (queries.length && !queries.some((query) => writesData(String(query.sql)))) continue
+    if (declared.length && declared.every((item) => item.sem_gravacao === true)) continue
     context.problems.add(
       `comparacoes/${comparison.id}.json`,
       `"leitura_conferida" não é o que ${file} registra`,

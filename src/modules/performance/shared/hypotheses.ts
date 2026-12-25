@@ -80,13 +80,16 @@ const between = (name: string, unit: string, values: readonly [number, number, n
 export function apiOutcome(result: Comparacao, versions: Versions): Outcome {
   const { resumo, medida_principal: measure } = result
   const name = measure === 'mediana' ? 'tempo típico' : measure
+  // A change refused for its behaviour stays refused, whatever the machine did.
+  const unstable =
+    result.estabilidade?.estavel === false && result.veredito.situacao === 'inconclusivo'
   const values = [resumo.original_ms, resumo.alterada_ms, resumo.ganho_percentual] as const
   return {
     id: result.id,
     alvo: result.api,
     hipotese: told(versions, result.alterada),
     diffs: result.mudanca ? [result.mudanca.arquivo] : [],
-    situacao: result.veredito.situacao,
+    situacao: unstable ? 'nao-medido' : result.veredito.situacao,
     ...(result.pares.length ? { medido: between(name, ' ms', values) } : {}),
     motivos: result.veredito.motivos,
   }
@@ -155,11 +158,24 @@ function knowledgeFolder(product: string, env: NodeJS.ProcessEnv): string {
   return join(home, slug(product), 'hipoteses')
 }
 
+/** A damaged record is left out instead of hiding all the others. */
+function readRecord(file: string): Hypothesis | undefined {
+  try {
+    return read<Hypothesis>(file)
+  } catch {
+    return undefined
+  }
+}
+
 function saved(folder: string): { file: string; item: Hypothesis }[] {
   if (!existsSync(folder)) return []
   return readdirSync(folder)
     .filter((name) => name.endsWith('.json'))
-    .map((name) => ({ file: join(folder, name), item: read<Hypothesis>(join(folder, name)) }))
+    .flatMap((name) => {
+      const file = join(folder, name)
+      const item = readRecord(file)
+      return item ? [{ file, item }] : []
+    })
 }
 
 /** Files named by the headers of a diff. */
@@ -213,7 +229,10 @@ export function recordOutcome(
     evidencia: loaded.dir,
     mudanca: change,
   }
-  save(join(folder, name + '.json'), item)
+  const file = join(folder, name + '.json')
+  const proof = saved(folder).find((entry) => entry.file === file && entry.item.mudanca === change)
+    ?.item.comprovada_depois
+  save(file, { ...item, ...(proof ? { comprovada_depois: proof } : {}) })
   return `Hipótese registrada na base de conhecimento: ${resultText[item.resultado]}. Veja todas com "qa performance hipoteses".`
 }
 

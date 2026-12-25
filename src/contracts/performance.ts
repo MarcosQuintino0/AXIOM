@@ -110,6 +110,8 @@ export interface Rodada {
   erros_percentual: number
   conferencias_percentual: number | null
   descartadas: number
+  /** Time of the warm-up call of a quick proof, which shows whether only the repetition got faster. */
+  primeira_ms?: number
   mediana_ms: number
   p95_ms: number
   p99_ms: number

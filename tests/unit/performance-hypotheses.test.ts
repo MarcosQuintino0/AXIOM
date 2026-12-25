@@ -6,8 +6,10 @@ import test, { type TestContext } from 'node:test'
 
 import { performanceCommand } from '../../src/cli/performance.js'
 import { withRecord } from '../../src/cli/performance-hypotheses.js'
+import type { Comparacao } from '../../src/contracts/performance.js'
 import type { EnsaioDeTela } from '../../src/contracts/screen-compare.js'
 import {
+  apiOutcome,
   listHypotheses,
   type Outcome,
   recordOutcome,
@@ -75,6 +77,8 @@ test('a later proof of the same change on the same API closes the attempt', (t) 
   assert.match(listHypotheses(product, env), /^1 hipótese/)
   recordOutcome(loaded, outcome(proof), env)
   assert.match(listHypotheses(product, env), /Nenhuma hipótese/)
+  recordOutcome(loaded, outcome(), env)
+  assert.match(listHypotheses(product, env), /Nenhuma hipótese/)
 })
 
 test('a machine that oscillated leaves the attempt open to be tried again', (t) => {
@@ -112,4 +116,57 @@ test('the command lists by product even when the record folder cannot be written
   writeFileSync(join(root, 'arquivo'), '')
   process.env.QA_PERFORMANCE_HOME = join(root, 'arquivo')
   assert.match(withRecord(loaded, outcome(), 'Comparação c1'), /não foi possível registrar/)
+})
+
+test('a quick proof on an unstable machine is not a failed idea', () => {
+  const comparison = (situacao: string, estavel: boolean) =>
+    ({
+      id: 'c1',
+      api: 'GET /itens',
+      medida_principal: 'mediana',
+      alterada: 'lote',
+      pares: [],
+      resumo: {},
+      estabilidade: { diferenca_percentual: 60, limite_percentual: 40, estavel },
+      veredito: { situacao, motivos: [] },
+    }) as unknown as Comparacao
+  assert.equal(apiOutcome(comparison('inconclusivo', false), {}).situacao, 'nao-medido')
+  assert.equal(apiOutcome(comparison('inconclusivo', true), {}).situacao, 'inconclusivo')
+  assert.equal(apiOutcome(comparison('descartado', false), {}).situacao, 'descartado')
+})
+
+test('a damaged record does not hide the others', (t) => {
+  const { env, loaded } = setup(t)
+  recordOutcome(loaded, outcome(), env)
+  const [folder] = readdirSync(env.QA_PERFORMANCE_HOME)
+  writeFileSync(join(env.QA_PERFORMANCE_HOME, folder!, 'hipoteses', 'ruim.json'), '{')
+  assert.match(listHypotheses(product, env), /^1 hipótese/)
+})
+
+test('the quick proof refuses the options of the load test, and the load test the quick one', async (t) => {
+  const { root } = setup(t)
+  for (const name of ['fontes', 'k6', 'copia']) mkdirSync(join(root, name))
+  const version = (pasta: string) => ({ descricao: 'x', pasta, comando: ['node'] })
+  const now = Date.now()
+  const day = (offset: number) => new Date(now + offset * 86_400_000).toISOString()
+  const mission = {
+    produto: product,
+    autorizacao: { responsavel: 'Teste', inicio: day(-1), fim: day(1) },
+    pasta_k6: 'k6',
+    fontes: ['fontes'],
+    api: { endereco: 'http://127.0.0.1:18999', saude: '/health' },
+    versoes: { original: version('fontes'), lote: version('copia') },
+    limites: { requisicoes_por_segundo: 5, minutos: 1, erro_maximo_percentual: 1 },
+  }
+  writeFileSync(join(root, 'missao.json'), JSON.stringify(mission))
+  const compare = (...extra: string[]) =>
+    performanceCommand(
+      ['comparar', '--missao', 'missao.json', '--api', 'GET /x', '--original', 'original']
+        .concat(['--alterada', 'lote'])
+        .concat(extra),
+      root,
+    )
+  await assert.rejects(compare('--rapido', '--pares', '3'), /--pares não se usa com --rapido/)
+  await assert.rejects(compare('--rapido'), /Informe --equivalencia/)
+  await assert.rejects(compare('--restaurar-uma-vez'), /só vale com --rapido/)
 })

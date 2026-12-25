@@ -11,8 +11,10 @@ import {
   summarizePairs,
 } from '../../src/modules/performance/api/statistics.js'
 import { verdictOf } from '../../src/modules/performance/api/verdict.js'
+import { coverageOf } from '../../src/modules/performance/report/load-tests.js'
 import { loadModel } from '../../src/modules/performance/report/model.js'
 import { renderPanel } from '../../src/modules/performance/report/panel.js'
+import { Problems } from '../../src/modules/performance/report/shape.js'
 import { renderSummary } from '../../src/modules/performance/report/summary.js'
 import { buildTicket } from '../../src/modules/performance/report/ticket.js'
 import { renderMarkdown } from '../../src/modules/performance/report/ticket-markdown.js'
@@ -31,6 +33,7 @@ function quickMission(t: TestContext, change: (data: Comparacao) => void = () =>
       ...round,
       teste: QUICK_TEST,
       respostas: 6,
+      primeira_ms: round.mediana_ms * 2,
       log: `rodadas/${round.id}/chamadas.log`,
     }
     const folder = path.join(dir, 'rodadas', round.id)
@@ -53,7 +56,7 @@ function quickMission(t: TestContext, change: (data: Comparacao) => void = () =>
   data.veredito = verdictOf(data, { erroMaximoPercentual: 1 })
   change(data)
   writeFileSync(file, JSON.stringify(data))
-  return { load: () => loadModel(built.loaded, built.findings) }
+  return { dir, load: () => loadModel(built.loaded, built.findings) }
 }
 
 test('the ticket of a quick proof tells the typical time and what was not measured', async (t) => {
@@ -92,4 +95,34 @@ test('a read declared for a POST needs the diagnosis that shows it', async (t) =
     data.leitura_conferida = true
   })
   await assert.rejects(load(), /"leitura_conferida" não é o que diagnosticos/)
+})
+
+test('a read confirmed by the diagnosis of both versions is accepted', async (t) => {
+  const { load, dir } = quickMission(t, (data) => {
+    data.leitura_conferida = true
+  })
+  const file = (version: string) => path.join(dir, `diagnosticos/listar-pedidos-${version}.json`)
+  const item = { requisicao: 'POST /reports', tempo_sql_por_requisicao_ms: 1, consultas: [] }
+  const write = (version: string, extra: object) =>
+    writeFileSync(file(version), JSON.stringify({ requisicoes: [{ ...item, ...extra }] }))
+  write('original', { sem_gravacao: true })
+  write('alterada', {})
+  await assert.rejects(load(), /"leitura_conferida" não é o que diagnosticos.*alterada/)
+  write('alterada', { sem_gravacao: true })
+  await load()
+})
+
+test('a quick proof never stands for a load test', async (t) => {
+  const model = await quickMission(t).load()
+  const comparison = model.achados[0]!.comparacao!
+  const problems = new Problems()
+  const demand = { achado: 'TELA-001', rotas: ['GET /orders'], cited: [comparison.id] }
+  const { tests, untested } = coverageOf(
+    { ...demand, erroMaximoPercentual: 1 },
+    new Map([[comparison.id, comparison]]),
+    problems,
+  )
+  assert.deepEqual(tests, [])
+  assert.deepEqual(untested, ['GET /orders'])
+  assert.match(problems.list.join(), /prova rápida, que não mede carga/)
 })

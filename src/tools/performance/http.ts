@@ -33,7 +33,9 @@ export async function request(input: HttpRequest): Promise<HttpResult> {
       contentType: response.headers.get('content-type') ?? '',
     }
   } catch (error) {
-    throw new Error('Falha ao chamar ' + new URL(input.url).pathname, { cause: error })
+    const late = error instanceof Error && error.name === 'TimeoutError'
+    const reason = late ? `: sem resposta em ${(input.timeoutMs ?? 30_000) / 1000} segundos` : ''
+    throw new Error(`Falha ao chamar ${new URL(input.url).pathname}${reason}`, { cause: error })
   }
 }
 
