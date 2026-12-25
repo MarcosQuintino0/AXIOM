@@ -344,3 +344,23 @@ vetos numéricos, retorna 0. Inspecione também a dificuldade das tarefas,
 o custo, os controles e o isolamento. O resultado não é um teste de
 equivalência, uma aprovação do método ou uma decisão sobre o produto.
 Ver [segundo ciclo](../../evals/experiments/2026-12-25-afericao-conhecimento.md).
+
+## Assunto na retomada da investigação
+
+Em `product`, habilite `QA_KNOWLEDGE_RESUME=1` para testar o uso do
+assunto validado. A opção é independente de `QA_KNOWLEDGE_PILOT`.
+Somente com `QA_KNOWLEDGE_USAGE=1` e o piloto de retomada ativo,
+a resposta de retomada inclui `knowledgeUsage.resume`.
+
+| request | subject | Leitura |
+| --- | --- | --- |
+| generic | used | O assunto entrou na consulta de até 2.000 caracteres. |
+| generic | blocked | A sessão ou o espaço disponível impediu incluir o assunto. |
+| specific | not-requested | O pedido ficou fora da lista de frases genéricas. |
+
+Cruze o rótulo com `outcome` e `counts.hits`. Mesmo com `used`, o acervo
+pode estar ausente ou indisponível. Os rótulos não contêm texto, fontes,
+pastas ou identificadores. Conte apenas retomadas observáveis, separando
+as demais rotas e as execuções sem medição. A CLI não persiste o resumo.
+O uso das referências na decisão requer avaliação separada. Consulte a
+[decisão do piloto](../arquitetura/decisoes/2026-12-25-retomada-conhecimento.md).

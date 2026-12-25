@@ -15,14 +15,28 @@ export interface DeliveredKnowledge {
   results?: (TaskContext | ReturnType<typeof compactContext>)[]
 }
 
+/**
+ * How the resume pilot built the query. `used` means that the mission subject entered the query.
+ * The `outcome` label tells whether the lookup itself worked.
+ */
+export type ResumeUsage =
+  | { request: 'specific'; subject: 'not-requested' }
+  | { request: 'generic'; subject: 'used' | 'blocked' }
+
 export interface LookupRequest {
   route: 'prepared' | 'resume'
   /** Number of task contexts that the route asks for. */
   requested: number
+  resume?: ResumeUsage | undefined
 }
 
 function enabled() {
   return process.env.QA_KNOWLEDGE_USAGE === '1'
+}
+
+/** Independent of the search pilots and of the usage summary. Only the exact value 1 opts in. */
+export function resumePilot() {
+  return process.env.QA_KNOWLEDGE_RESUME === '1'
 }
 
 /** Only the exact values opt in. Anything else keeps the normal behavior. */
@@ -77,7 +91,7 @@ function countLookup(requested: number, { status, results = [] }: KnowledgeLooku
  * Counts and duration describe the original results, before the compact pilot reshapes them.
  */
 export function observeLookup(
-  { route, requested }: LookupRequest,
+  { route, requested, resume }: LookupRequest,
   lookup: () => KnowledgeLookup,
   clock = () => performance.now(),
 ) {
@@ -94,6 +108,7 @@ export function observeLookup(
       measures: 'delivery',
       reading: 'not-observable',
       route,
+      ...(resume && { resume }),
       outcome: knowledge.status,
       counts: countLookup(requested, knowledge),
       durationMs,

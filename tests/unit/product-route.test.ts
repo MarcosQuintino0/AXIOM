@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { routeRequest } from '../../src/cli/product/route.js'
+import { isGenericResume, routeRequest } from '../../src/cli/product/route.js'
 
 const none = {
   skills: [],
@@ -209,6 +209,34 @@ for (const [request, expected] of regressionRequests) {
     assert.deepEqual(routeRequest(request), expected)
   })
 }
+
+test('only a closed list of whole requests counts as a generic resume', () => {
+  for (const request of [
+    'retome a investigação',
+    'Retomar a investigação.',
+    'continue a investigacao',
+    'continuar a investigação!',
+    ' RETOME A INVESTIGAÇÃO ... ',
+    'retome a investigação'.normalize('NFD'),
+  ]) {
+    assert.equal(isGenericResume(request), true, request)
+    assert.deepEqual(routeRequest(request), { ...investigate, resume: true }, request)
+  }
+  for (const request of [
+    '',
+    'retome a missão',
+    'retome a investigação do prazo',
+    'retome a investigação interrompida',
+    'retome a investigação #42',
+    'retome a investigação: prazo',
+    'retome a investigação, prazo',
+    'retome a investigação e execute os testes',
+    'não retome a investigação',
+    '"retome a investigação"',
+    'procure bugs',
+  ])
+    assert.equal(isGenericResume(request), false, request)
+})
 
 test('a search target cannot request a test run or schedule a suite', () => {
   for (const request of [

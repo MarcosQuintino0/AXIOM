@@ -9,9 +9,10 @@ import type { RunContext } from '../../core/types.js'
 import { taskContext } from '../../modules/knowledge/task.js'
 import { describePlan } from '../../modules/product/capabilities.js'
 import { recentMissions, recordMission } from '../../modules/product/journal.js'
-import { readSession } from '../../modules/product/session.js'
+import { canContinue, readSession, unavailableKnowledge } from '../../modules/product/session.js'
 import type { ResolvedProduct } from '../../modules/product/types.js'
 import { AmbiguousProduct, resolveProduct } from './profile.js'
+import { missionQuery, resumeQuery } from './query.js'
 import { routeRequest } from './route.js'
 import { type KnowledgeLookup, observeLookup, pilotOptions } from './usage.js'
 
@@ -75,16 +76,16 @@ function safeReferences(product: ResolvedProduct, route: Route, text: string): K
  * no new run and no second close. Without evidence on disk there is nothing to resume.
  */
 function resume(product: ResolvedProduct, route: Route, request: string) {
-  const observed = observeLookup({ route: 'resume', requested: route.context.length }, () =>
-    safeReferences(product, route, request),
+  const stored = readSession(product)
+  const { text, resume } = resumeQuery(product, stored, request)
+  const observed = observeLookup({ route: 'resume', requested: route.context.length, resume }, () =>
+    safeReferences(product, route, text),
   )
-  const session = readSession(
-    product,
-    observed.knowledge.status === 'unavailable' ? 'unavailable' : 'available',
-  )
+  const session =
+    observed.knowledge.status === 'unavailable' ? unavailableKnowledge(stored) : stored
   if (session.phase === 'prepared' && session.pending.length === 0)
     return { status: 'clarify', reason: 'no-session' }
-  const open = session.phase === 'interrupted' && session.pending[0]?.next === 'continue'
+  const open = canContinue(session)
   return {
     status: 'resume',
     product: product.profile.id,
@@ -118,10 +119,7 @@ export async function productCommand(cwd: string, args: string[]) {
     }
   }
   const { root, mission, profile } = product
-  const text = [request, mission.ticket?.title, mission.prompt]
-    .filter(Boolean)
-    .join(' ')
-    .slice(0, 2000)
+  const text = missionQuery(request, mission)
   const observed = observeLookup({ route: 'prepared', requested: route.context.length }, () =>
     references(product, route, text),
   )
