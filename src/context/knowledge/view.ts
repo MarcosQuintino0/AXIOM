@@ -54,8 +54,10 @@ function markUnavailableItems(
 ) {
   const available = new Set(items.map((item) => item.id))
   for (const item of all) {
-    if (!available.has(item.id))
-      reasons.set(item.source, valid(item, date) ? 'dependency' : 'outside-validity')
+    if (available.has(item.id)) continue
+    // A missing dependency of a current item takes precedence over unrelated expired items.
+    if (valid(item, date)) reasons.set(item.source, 'dependency')
+    else if (!reasons.has(item.source)) reasons.set(item.source, 'outside-validity')
   }
 }
 

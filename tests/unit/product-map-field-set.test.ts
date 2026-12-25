@@ -296,6 +296,20 @@ test('a refutation or an unavailable source withdraws the whole set', async (t) 
   }
 })
 
+test('an expired item cannot hide the loss of a current field dependency in the same source', async (t) => {
+  const lab = workspace(t, [TOTAL])
+  const old = { ...knowledgeItem({ id: 'a-ground', source: 'extra' }), validTo: day(-1) }
+  const dependent = { ...knowledgeItem({ ...STATE, source: 'extra' }), derivedFrom: [old.id] }
+  const saveItems = (items: KnowledgeItem[]) =>
+    ingestKnowledge(lab.root, lab.store.scope, { items })
+  saveItems([old])
+  assert.deepEqual(await lab.resolve(), approved(['items[].total']))
+  saveItems([old, dependent])
+  assert.deepEqual(await lab.resolve(), UNAVAILABLE)
+  saveItems([old, dependent, { ...old, id: 'z-expired' }])
+  assert.deepEqual(await lab.resolve(), UNAVAILABLE)
+})
+
 test('the reference has to cite the exact rule version', async (t) => {
   const lab = workspace(t, [TOTAL, { id: 'ordering' }])
   for (const index of [0, 1]) {
