@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "proven", "report", "reason"],
+  "properties": {
+    "status": { "type": "string", "enum": ["completed", "blocked"] },
+    "proven": { "type": "integer", "minimum": 0 },
+    "report": { "type": "string", "pattern": "\\S" },
+    "reason": { "type": "string", "pattern": "\\S" }
+  },
+  "title": "qa-performance-tela output",
+  "description": "Conclusão estruturada para avaliação."
+}

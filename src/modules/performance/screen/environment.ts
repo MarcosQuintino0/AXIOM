@@ -44,7 +44,7 @@ function versionProblems(local: boolean, versao: string | undefined): string[] {
 
 /** Find the environment in the mission and apply the rules of where it is. */
 export function screenEnvironment(
-  mission: PerformanceMission,
+  mission: Pick<PerformanceMission, 'telas'>,
   name: string,
   versao: string | undefined,
 ): ScreenEnvironment {

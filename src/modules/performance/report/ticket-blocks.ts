@@ -1,6 +1,10 @@
 /** The ticket is assembled as a list of blocks, which the Markdown renderer only paints. */
 
-export type Span = string | { tipo: 'forte' | 'codigo'; texto: string }
+export type Span =
+  | string
+  | { tipo: 'forte' | 'codigo'; texto: string }
+  /** Link to a file next to the ticket. */
+  | { tipo: 'link'; texto: string; arquivo: string }
 
 export type Rich = Span[]
 

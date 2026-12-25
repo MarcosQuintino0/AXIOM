@@ -2,18 +2,30 @@ import path from 'node:path'
 
 import type { Achado, AchadosFile, Comparacao, Situacao } from '../../../contracts/performance.js'
 import { isRecord } from '../../../contracts/record.js'
+import type { AchadoDeTela, TelaInteira } from '../../../contracts/screen-finding.js'
 import { maskSecrets } from '../../security/mask.js'
-import type { LoadedPerformanceMission } from '../shared/mission.js'
 import { type Attachment, loadAttachment, loadLog } from './attachments.js'
 import { checkClaims } from './claims.js'
 import { checkEvidence } from './evidence.js'
 import { insideFile } from './files.js'
 import { parseFindings } from './findings.js'
 import { checkIntegrity, loadChange } from './integrity.js'
+import { demandedRoutes, joinFindings, loadWholeScreens, type WholeScreen } from './joint-model.js'
 import { type KeptApi, loadKept } from './kept.js'
-import { markReplaced, type OtherComparison, uncitedComparisons } from './others.js'
+import type { ReportMission } from './mission.js'
+import {
+  markReplaced,
+  type OtherComparison,
+  replacedReasons,
+  uncitedComparisons,
+  uncitedScreenComparisons,
+} from './others.js'
 import { readComparison, readJson } from './read.js'
+import { parseScreenFindings, parseWholeScreens } from './screen-findings.js'
+import { loadScreenReport, type ScreenReport } from './screen-model.js'
+import { checkRelated } from './screen-related.js'
 import { loadScreens, type Screens, screenSlots } from './screens.js'
+import { serverSource } from './server-change.js'
 import { Problems, ReportError } from './shape.js'
 import { checkWhole } from './whole.js'
 
@@ -45,6 +57,10 @@ export interface ReportModel {
   limites: string[]
   /** Masked excerpt of each round log, by log path. */
   logs: ReadonlyMap<string, string>
+  /** Screen findings and attempts; absent when the mission has none. */
+  telas?: ScreenReport
+  /** Measurements of the screen and the API together; absent when none is cited. */
+  conjuntos?: WholeScreen[]
 }
 
 /** `where` names who cites the comparison, for the problem list. */
@@ -75,15 +91,15 @@ async function loadComparisons(folder: string, findings: AchadosFile, problems: 
   return { cited, whole }
 }
 
-const integrityContext = (loaded: LoadedPerformanceMission, problems: Problems) => ({
+const integrityContext = (loaded: ReportMission, problems: Problems) => ({
   folder: loaded.dir,
-  erroMaximoPercentual: loaded.mission.limites.erro_maximo_percentual,
+  erroMaximoPercentual: loaded.mission.limites?.erro_maximo_percentual ?? 0,
   problems,
 })
 
 /** Check every comparison against its rounds and read the diffs, by comparison ID. */
 async function verifyComparisons(
-  loaded: LoadedPerformanceMission,
+  loaded: ReportMission,
   comparisons: Iterable<Comparacao>,
   problems: Problems,
 ): Promise<Map<string, string>> {
@@ -99,7 +115,7 @@ async function verifyComparisons(
 
 /** A leftover that fails the check is listed without numbers, instead of blocking the report. */
 async function loadOthers(
-  loaded: LoadedPerformanceMission,
+  loaded: ReportMission,
   cited: ReadonlySet<string>,
 ): Promise<OtherComparison[]> {
   const others: OtherComparison[] = []
@@ -156,7 +172,7 @@ function maskScreens(screens: Screens, mask: <Value>(value: Value) => Value): Sc
 }
 
 /** Mask secrets in every text shown to people, keeping the paths used to open files. */
-function masker(loaded: LoadedPerformanceMission): <Value>(value: Value) => Value {
+function masker(loaded: ReportMission): <Value>(value: Value) => Value {
   const secrets = (loaded.mission.segredos_k6 ?? [])
     .map((name) => process.env[name] ?? '')
     .filter((value) => value.length >= 4)
@@ -206,7 +222,7 @@ async function reportFinding(
 }
 
 async function assemble(
-  loaded: LoadedPerformanceMission,
+  loaded: ReportMission,
   findings: AchadosFile,
   files: Loaded,
 ): Promise<ReportModel> {
@@ -230,20 +246,91 @@ async function assemble(
   }
 }
 
-/** Load and validate everything the reports use; throws with the complete problem list. */
-export async function loadModel(
-  loaded: LoadedPerformanceMission,
-  findingsPath: string,
-): Promise<ReportModel> {
-  const problems = new Problems()
+/** The findings file, with the shape checked: later checks read the files it names. */
+async function readFindings(loaded: ReportMission, findingsPath: string, problems: Problems) {
   const file = path.resolve(loaded.cwd, findingsPath)
   const value = await readJson(file, 'achados.json', problems)
   if (value === undefined) throw new ReportError(problems.list)
   const findings = parseFindings(value, problems)
-  // Later checks read files named by the findings, so the shape must be right first.
+  const screens = parseScreenFindings(value, problems)
+  const wholes = parseWholeScreens(value, problems)
+  const ids = [...findings.achados, ...screens].map((item) => item.id.toLowerCase())
+  if (screens.length && new Set(ids).size !== ids.length)
+    problems.add('achados.json', 'há achados com o mesmo id')
+  if (!loaded.mission.limites && findings.achados.length + findings.sem_recomendacao.length)
+    problems.add('achados.json', 'achados de API exigem a missão com o bloco da API')
   if (problems.list.length) throw new ReportError(problems.list)
+  return { findings, screens, wholes }
+}
+
+/** What the mission says each frontend version is. */
+function descriptions({ mission }: ReportMission): Map<string, string> {
+  return new Map(
+    Object.entries(mission.frontend?.versoes ?? {}).flatMap(([name, version]) =>
+      isRecord(version) && typeof version.descricao === 'string'
+        ? [[name, version.descricao] as const]
+        : [],
+    ),
+  )
+}
+
+/** API comparisons cited as load tests of the changed screens, checked like the others. */
+async function loadTestComparisons(
+  loaded: ReportMission,
+  screens: readonly AchadoDeTela[],
+  problems: Problems,
+): Promise<Map<string, Comparacao>> {
+  const found = new Map<string, Comparacao>()
+  for (const achado of screens)
+    for (const id of achado.comparacao_api ?? []) {
+      const comparison = await loadCited(loaded.dir, achado.id, id, problems)
+      if (comparison) found.set(id, comparison)
+    }
+  await verifyComparisons(loaded, found.values(), problems)
+  return found
+}
+
+/** Measurements of screen and API together that the findings file cites. */
+function wholeMeasurements(
+  loaded: ReportMission,
+  entries: readonly TelaInteira[],
+  problems: Problems,
+) {
+  return loadWholeScreens(
+    {
+      folder: loaded.dir,
+      screens: new Set(Object.keys(loaded.mission.frontend?.versoes ?? {})),
+      apis: new Set(Object.keys(loaded.mission.versoes)),
+      problems,
+    },
+    entries,
+  )
+}
+
+/** Add the screen side to the model and connect the measurements of both sides to it. */
+function withScreenSide(
+  model: ReportModel,
+  telas: ScreenReport,
+  wholes: Awaited<ReturnType<typeof wholeMeasurements>>,
+  problems: Problems,
+): ReportModel {
+  checkRelated(model, telas, problems)
+  const conjuntos = joinFindings(wholes, { telas: telas.achados, achados: model.achados }, problems)
+  if (problems.list.length) throw new ReportError(problems.list)
+  return { ...model, telas, ...(conjuntos.length ? { conjuntos } : {}) }
+}
+
+/** Load and validate everything the reports use; throws with the complete problem list. */
+export async function loadModel(loaded: ReportMission, findingsPath: string): Promise<ReportModel> {
+  const problems = new Problems()
+  const {
+    findings,
+    screens: screenFindings,
+    wholes,
+  } = await readFindings(loaded, findingsPath, problems)
   const { cited: comparisons, whole } = await loadComparisons(loaded.dir, findings, problems)
-  await checkEvidence({ sources: loaded.sources, folder: loaded.dir }, findings, problems)
+  const cited = { ...findings, achados: [...findings.achados, ...screenFindings] }
+  await checkEvidence({ sources: loaded.sources, folder: loaded.dir }, cited, problems)
   if (problems.list.length) throw new ReportError(problems.list)
   const measured = whole ? new Map(comparisons).set(whole.id, whole) : comparisons
   const diffs = await verifyComparisons(loaded, measured.values(), problems)
@@ -251,10 +338,35 @@ export async function loadModel(
   const kept = await loadKept(integrityContext(loaded, problems), findings.sem_recomendacao)
   const logs = await loadLogs(loaded.dir, measured.values(), problems)
   const screens = await loadAllScreens(loaded.dir, findings, comparisons, problems)
-  const uncited = await loadOthers(loaded, new Set(comparisons.keys()))
-  const others = markReplaced(uncited, findings.substituidas, findings.conjunto, problems)
+  const loadTests = await loadTestComparisons(loaded, screenFindings, problems)
+  const measurements = await wholeMeasurements(loaded, wholes, problems)
+  const used = new Set([...comparisons.keys(), ...loadTests.keys()])
+  const uncited = await loadOthers(loaded, used)
+  const onScreen = new Set([...screenFindings, ...wholes].map((item) => item.comparacao))
+  const elsewhere = await uncitedScreenComparisons(loaded.dir, onScreen)
+  const others = markReplaced(uncited, findings, elsewhere, problems)
   checkClaims(findings, { cited: comparisons, others }, screens, problems)
+  const telas = await loadScreenReport({
+    folder: loaded.dir,
+    versions: new Set(Object.keys(loaded.mission.frontend?.versoes ?? {})),
+    findings: screenFindings,
+    descricoes: descriptions(loaded),
+    k6: loaded.mission.limites !== undefined,
+    comparisons: loadTests,
+    demanded: demandedRoutes(measurements),
+    replaced: replacedReasons(findings.substituidas),
+    server: serverSource(loaded, problems),
+    wholes: measurements,
+    apis: new Set(Object.keys(loaded.mission.versoes)),
+    erroMaximoPercentual: loaded.mission.limites?.erro_maximo_percentual ?? 0,
+    problems,
+    mask: masker(loaded),
+  })
   if (problems.list.length) throw new ReportError(problems.list)
   const files = { comparisons, whole, logs, diffs, screens, others, kept }
-  return assemble(loaded, findings, files)
+  const model = await assemble(loaded, findings, files)
+  if (telas) return withScreenSide(model, telas, measurements, problems)
+  if (measurements.length)
+    throw new ReportError(['telas_inteiras: exige o achado de tela citado em "achados_de_tela"'])
+  return model
 }

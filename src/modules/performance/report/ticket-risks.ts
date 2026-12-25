@@ -13,8 +13,14 @@ function testRun(total: string): string {
   return `${num(run)} testes do projeto, ${num(failures + errors)} falhas${left}`
 }
 
+/** What the risks of a ticket need from a finding of the screen or of the API. */
+export interface RiskSource {
+  achado: { riscos: Risco[]; evidencias: Evidencia[] }
+  anexos: ReportFinding['anexos']
+}
+
 /** Where a proof is, short enough to sit inside the sentence it supports. */
-function proof(finding: ReportFinding, evidence: Evidencia): Rich {
+function proof(finding: RiskSource, evidence: Evidencia): Rich {
   if (evidence.tipo === 'codigo') return [code(`${evidence.arquivo}:${evidence.linha}`)]
   if (evidence.tipo === 'busca')
     return ['busca por ', code(evidence.texto), `: ${num(evidence.ocorrencias.length)} no código`]
@@ -23,13 +29,13 @@ function proof(finding: ReportFinding, evidence: Evidencia): Rich {
   return [evidence.mostra.trim().replace(/\.$/, '')]
 }
 
-function proofs(finding: ReportFinding, risk: Risco): Rich {
+function proofs(finding: RiskSource, risk: Risco): Rich {
   const cited = finding.achado.evidencias.filter((item) => risk.evidencias.includes(item.id))
   const parts = cited.flatMap((item, index) => [...(index ? ['; '] : []), ...proof(finding, item)])
   return parts.length ? [' (', ...parts, ')'] : []
 }
 
-function riskItem(finding: ReportFinding, risk: Risco): Rich {
+function riskItem(finding: RiskSource, risk: Risco): Rich {
   const head = risk.conclusao ? `${risk.alvo}: ${ended(risk.conclusao)}` : `${risk.alvo}:`
   const why = [risk.descricao, risk.motivo ?? ''].filter(Boolean).map(ended).join(' ')
   const question = risk.pergunta ? [' ', bold(risk.pergunta)] : []
@@ -54,18 +60,27 @@ function answers({ equivalencia: same, ambiente }: Comparacao): Rich[] {
 }
 
 /** What needs a decision comes first; what the analysis already answered comes with its proof. */
-export function riskSection(finding: ReportFinding, comparison: Comparacao): Block[] {
+export function riskBlocks(
+  finding: RiskSource,
+  measured: Rich[] = [],
+  asked: Rich[] = [],
+): Block[] {
   const { riscos } = finding.achado
   const open = riscos.filter((risk) => isOpen(risk.situacao))
   const closed = riscos.filter((risk) => !isOpen(risk.situacao))
   const items = (risks: Risco[]) => risks.map((risk) => riskItem(finding, risk))
-  const analysed = [...answers(comparison), ...items(closed)]
+  const analysed = [...measured, ...items(closed)]
   return [
     title(2, 'Riscos'),
     title(3, 'Dev precisa avaliar'),
-    open.length
-      ? bullets(items(open))
+    asked.length + open.length
+      ? bullets([...asked, ...items(open)])
       : paragraph('Nenhum ponto em aberto nesta análise. A decisão final é do dev.'),
     ...(analysed.length ? [title(3, 'O que já analisamos'), bullets(analysed)] : []),
   ]
+}
+
+/** Risks of an API ticket, with the measured comparison of the answers. */
+export function riskSection(finding: ReportFinding, comparison: Comparacao): Block[] {
+  return riskBlocks(finding, answers(comparison))
 }

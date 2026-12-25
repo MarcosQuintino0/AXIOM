@@ -1,7 +1,7 @@
 {
   "name": "qa-performance",
   "category": "Performance",
-  "purpose": "Escolher o lado da análise de performance e carregar somente a skill necessária.",
+  "purpose": "Escolher API, tela ou os dois e carregar somente o necessário.",
   "tools": ["performance"],
   "limits": [
     "Fontes originais somente leitura; mudanças apenas em cópia descartável sem remoto.",

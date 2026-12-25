@@ -26,17 +26,19 @@ function isDocumentNumber(digits: string): boolean {
 const BARE_DOCUMENT = /(?<!\d)(?:\d{14}|\d{11})(?!\d)/g
 const hasBareDocument = (text: string) => (text.match(BARE_DOCUMENT) ?? []).some(isDocumentNumber)
 
-/** "clienteCpf", "user_email" and "e-mail" are recognised by their words. */
-function sensitiveName(name: string): boolean {
-  const words = name
+const wordsOf = (name: string) =>
+  name
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .toLowerCase()
     .split(/[^a-z0-9]+/)
+
+/** "clienteCpf", "user_email" and "e-mail" are recognised by their words. */
+function sensitiveName(name: string): boolean {
   return (
     CREDENTIAL.test(name) ||
     CREDENTIAL_NAME.test(name) ||
     /^documento$/i.test(name) ||
-    words.some((word) => PERSONAL.has(word))
+    wordsOf(name).some((word) => PERSONAL.has(word))
   )
 }
 
@@ -58,9 +60,29 @@ export function assertCleanAddress(address: string, secrets: readonly string[]):
     )
 }
 
+const PARAMETER = /([?&])([^=&#\s"]+)=([^&#\s"]+)/g
+const CREDENTIAL_WORDS = new Set(
+  'token secret signature apikey jsessionid senha password passwd pwd jwt credential credentials authorization bearer'.split(
+    ' ',
+  ),
+)
+/** Also glued to another word: "accesstoken", "x-api-key", "clientSecret", "PHPSESSID". */
+const CREDENTIAL_END =
+  /(?:token|secret|password|senha|(?:api|access|private)[-_]?key|sess(?:ion)?[-_]?id)$/i
+
+/** By whole words: "authorId" and "sessionType" are ordinary filters and must stay comparable. */
+const isCredential = (name: string) =>
+  CREDENTIAL_NAME.test(name) ||
+  /^(?:session|sid)$/i.test(name) ||
+  CREDENTIAL_END.test(name) ||
+  wordsOf(name).some((word) => CREDENTIAL_WORDS.has(word))
+
 /** Text safe to write in tela.json or to show. */
 export function maskText(text: string, secrets: readonly string[]): string {
   return maskSecrets(text, forms(secrets))
+    .replace(PARAMETER, (whole, start: string, name: string) =>
+      isCredential(name) ? `${start}${name}=***` : whole,
+    )
     .replaceAll('%40', '@')
     .replace(PERSONAL_VALUE, '***')
     .replace(BARE_DOCUMENT, (digits) => (isDocumentNumber(digits) ? '***' : digits))

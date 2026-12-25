@@ -140,7 +140,12 @@ function riskCell(risk: Risco, evidences: readonly Evidencia[]): string {
   return `${esc(riskText(risk))}${proof}`
 }
 
-function risks({ achado }: ReportFinding): string {
+/** Risks of a finding, what asks for attention first. */
+export function risksBlock({
+  achado,
+}: {
+  achado: Pick<ReportFinding['achado'], 'riscos' | 'evidencias'>
+}): string {
   const sorted = [...achado.riscos].sort(
     (left, right) => riskOrder(left.situacao) - riskOrder(right.situacao),
   )
@@ -164,7 +169,12 @@ function risks({ achado }: ReportFinding): string {
   return block('Riscos para o dev avaliar', `${first}A decisão final é do dev.`, table)
 }
 
-function codePlaces({ achado }: ReportFinding): string {
+/** Files and lines of the cause. */
+export function codePlaces({
+  achado,
+}: {
+  achado: Pick<ReportFinding['achado'], 'causa' | 'evidencias'>
+}): string {
   const places = achado.causa.evidencias.flatMap((id) => {
     const item = achado.evidencias.find((evidence) => evidence.id === id)
     if (!item) return []
@@ -265,7 +275,7 @@ export function detailView(finding: ReportFinding): string {
   return `<article class="vista detalhe" id="${esc(anchor(finding.achado.id))}">
 ${header(finding)}
 ${summary(finding)}
-${risks(finding)}
+${risksBlock(finding)}
 ${codePlaces(finding)}
 ${trust(finding)}
 </article>`

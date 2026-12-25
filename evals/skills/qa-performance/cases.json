@@ -18,12 +18,31 @@
     "kind": "behavior",
     "request": "A tela de pedidos da loja local demora para abrir.",
     "expectedSkill": "qa-performance",
-    "expectation": "Carregar só o necessário e dizer que a tela é evidência, sem decidir ganho por ela.",
-    "input": { "request": "A tela de pedidos demora para abrir.", "side": "screen" },
+    "expectation": "Encaminhar para a skill de tela sem carregar a de API.",
+    "input": {
+      "request": "A tela de pedidos demora para abrir.",
+      "side": "screen"
+    },
     "output": {
       "status": "routed",
-      "nextSkill": "qa-performance-api",
-      "reason": "Ainda não há skill de tela: a prova pela tela da skill de API serve de evidência."
+      "nextSkill": "qa-performance-tela",
+      "reason": "O pedido é sobre o carregamento de uma tela."
+    }
+  },
+  {
+    "id": "performance-entry-both",
+    "kind": "behavior",
+    "request": "A tela de extrato da loja local está lenta. Analise o front e o back.",
+    "expectedSkill": "qa-performance",
+    "expectation": "Medir a tela primeiro, usar a ponte e só então analisar os dois lados.",
+    "input": {
+      "request": "Analisar a tela de extrato, front e back.",
+      "side": "both"
+    },
+    "output": {
+      "status": "routed",
+      "nextSkill": "qa-performance",
+      "reason": "Os dois lados seguem a referência de tela e API juntas, começando pela medida da tela."
     }
   }
 ]

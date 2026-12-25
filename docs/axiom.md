@@ -102,7 +102,7 @@ A sugestão de riscos aparece em Impacto e Parecer. A IA não recebe permissão 
 
 O servidor escuta em 127.0.0.1 em porta livre ou na AXIOM_PORT. Uma instância por pasta. Os registros são separados por produto e quadro. Para retirar o acesso a históricos antigos, troque também a pasta de dados. A lista mostra as 100 tentativas mais recentes. Se o processo cair, a tentativa permanece interrompida. Confira o histórico e inicie uma nova execução após revisar versão e dados. Em um perfil por arquivo, as fontes e verificações só mudam no arquivo e exigem reinício. Use uma pasta nova para cada laboratório com permissões diferentes.
 
-O suporte atual cobre consultas ao Zoho, GitLab.com e GitHub Actions, dados de impacto e cobertura declarados, verificações HTTP locais e sugestões dos clientes. A execução de pipelines remotos, edição do produto, publicação de comentários, mutações de teste, alterações de estado e propostas remotas de código ficam fora desse fluxo. Consulte os ADRs [0068](arquitetura/decisoes/0068-axiom.md) e [0070](arquitetura/decisoes/0070-axiom-produtos.md).
+O suporte atual cobre consultas ao Zoho, GitLab.com e GitHub Actions, dados de impacto e cobertura declarados, verificações HTTP locais e sugestões dos clientes. A execução de pipelines remotos, edição do produto, publicação de comentários, mutações de teste, alterações de estado e propostas remotas de código ficam fora desse fluxo. Consulte os ADRs [0068](arquitetura/decisoes/0068-axiom.md) e [0071](arquitetura/decisoes/0071-axiom-produtos.md).
 
 ## Verificar em desenvolvimento
 

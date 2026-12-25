@@ -24,11 +24,17 @@ function folderDigests(folder: string, builder: boolean): string[] {
     .map((path) => path + ':' + digest(readFileSync(join(folder, path))))
 }
 
+/** A mission with declared versions, backend or frontend. */
+export interface Versioned {
+  cwd: string
+  mission: Pick<LoadedPerformanceMission['mission'], 'versoes'>
+}
+
 /**
  * Declaration of a version plus what its command runs: the files it names, such as a jar, or the
  * whole folder when no packaged file identifies the code.
  */
-export function versionDigest(loaded: LoadedPerformanceMission, name: string): unknown[] {
+export function versionDigest(loaded: Versioned, name: string): unknown[] {
   const version = loaded.mission.versoes[name]
   if (!version) throw new Error('Versão não declarada na missão: ' + name)
   const folder = resolve(loaded.cwd, version.pasta)
