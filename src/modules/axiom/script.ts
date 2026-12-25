@@ -18,7 +18,7 @@ function expand(open){
 }
 menu.onclick=()=>expand(!side.classList.contains('open'))
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&side.classList.contains('open')){expand(false);menu.focus()}})
-document.querySelector('input[type=search]')?.addEventListener('input',event=>{
+document.querySelector('input[type=search]:not([name])')?.addEventListener('input',event=>{
  let found=0
  const wanted=event.target.value.toLowerCase().trim().replace(/^#/,'')
  for(const ticket of document.querySelectorAll('.ticket')){

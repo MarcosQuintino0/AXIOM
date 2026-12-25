@@ -16,12 +16,13 @@ const groups: readonly (readonly [string, readonly Page[]])[] = [
       ['home', 'Panorama', 'grid'],
       ['activities', 'Chamados', 'list'],
       ['reports', 'Pareceres', 'doc'],
+      ['knowledge', 'Knowledge Core', 'layers'],
     ],
   ],
   [
     'Testes',
     [
-      ['suites', 'Automações', 'layers'],
+      ['suites', 'Automações', 'term'],
       ['runs', 'Execuções', 'clock'],
     ],
   ],
@@ -54,6 +55,8 @@ export interface ShellProps {
   updated: string
   /** Menu entry to mark as current. */
   current: string
+  /** Name of a page inside the current menu entry. It never comes from the address. */
+  leaf?: string | undefined
   live: boolean
   nonce: string
   contentHtml: string
@@ -91,8 +94,20 @@ function rail(props: ShellProps, profile: string) {
   return `<aside id="side" class="rail"><a href="./" class="brand" aria-label="AXIOM, ir ao Panorama">${mark(30)}${wordmark(17)}</a>${switcher(props, profile)}${navigation(props)}</aside>`
 }
 
+/** Where the page is: product, menu entry and inner page. The Panorama is the product itself. */
+function crumbs({ product, current, leaf }: ShellProps) {
+  const top = `<a href="./" class="top-product">${esc(product)}</a>`
+  const entry = groups.flatMap(([, pages]) => pages).find(([view]) => view === current)
+  if (!entry || current === 'home') return top
+  const [view, label] = entry
+  const here = `<span aria-current="page">${esc(leaf ?? label)}</span>`
+  const above = leaf ? [top, `<a href="${esc(href(view))}">${esc(label)}</a>`] : [top]
+  const path = [...above, here].join('<span aria-hidden="true">/</span>')
+  return `<nav class="crumbs" aria-label="Caminho">${path}</nav>`
+}
+
 function topbar(props: ShellProps, profile: string) {
-  return `<div class="topbar"><button type="button" id="menu" class="btn btn-quiet" aria-label="Menu" aria-expanded="false" aria-controls="side">${icon('menu')}</button><a href="./" class="top-brand" aria-label="AXIOM, ir ao Panorama">${mark(24)}${wordmark(14)}</a><a href="./" class="top-product">${esc(props.product)}</a><span class="env">${profile}</span><span class="read${props.stale ? ' stale' : ''}">${props.stale ? 'Leitura antiga' : 'Última leitura'}: ${when(props.updated)}</span><button type="button" id="theme" class="btn btn-quiet">${icon('sun')}${icon('moon')}<span>Tema claro</span></button></div>`
+  return `<div class="topbar"><button type="button" id="menu" class="btn btn-quiet" aria-label="Menu" aria-expanded="false" aria-controls="side">${icon('menu')}</button><a href="./" class="top-brand" aria-label="AXIOM, ir ao Panorama">${mark(24)}${wordmark(14)}</a>${crumbs(props)}<span class="env">${profile}</span><span class="read${props.stale ? ' stale' : ''}">${props.stale ? 'Leitura antiga' : 'Última leitura'}: ${when(props.updated)}</span><button type="button" id="theme" class="btn btn-quiet">${icon('sun')}${icon('moon')}<span>Tema claro</span></button></div>`
 }
 
 /** The page frame shared by every screen: menu, top line, content and scripts. */

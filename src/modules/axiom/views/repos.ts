@@ -1,64 +1,68 @@
-import { badge, code, esc, notice, pageHeader, table } from '../design/components.js'
-import { type Automation, automations } from '../health.js'
+import { empty, href, linkButton, notice, pageHeader, textLink } from '../design/components.js'
+import { automations } from '../health.js'
 import type { Product } from '../products.js'
 import type { Props } from './props.js'
-import { repositoryForm, repositoryGroups } from './setup-repos.js'
+import { repoNew } from './repo-new.js'
+import { typed } from './setup-parts.js'
+import { performanceLab, profileTable, repositoryTable } from './setup-repos.js'
 import { syncForm } from './shared.js'
-import { noProjects, sheet, withKind } from './tests-parts.js'
+import { noProjects, sheet } from './tests-parts.js'
 
-const columns = [
-  { label: 'Projeto' },
-  { label: 'Tipo de teste', optional: true },
-  { label: 'Branch', optional: true },
-  { label: 'Commit da última execução', optional: true },
-  { label: 'Leitura' },
-]
+const addLink = () =>
+  linkButton({ href: href('repo-new'), label: 'Adicionar repositório', kind: 'primary' })
 
-function cells(item: Automation) {
-  const { latest } = item
-  return [
-    code(item.project),
-    withKind(item, `<span>${esc(item.kind.label)}</span>`),
-    latest ? esc(latest.ref) : 'Desconhecida',
-    latest ? code(latest.sha.slice(0, 8)) : 'Desconhecido',
-    badge('source', latest ? 'read' : 'none'),
-  ]
-}
+const afterList = () =>
+  performanceLab() +
+  `<div>${textLink({ href: href('knowledge'), label: 'Abrir Knowledge Core', icon: 'arrow' })}</div>`
 
-function projects(items: Automation[]) {
-  return (
-    sheet(table({ label: 'Repositórios', columns, rowsHtml: items.map(cells) })) +
-    notice('idle', 'A AXIOM só lê estes projetos. Ela não dispara pipelines nem altera código.')
-  )
+/** A missing role stays visible even though both share one table. */
+function missingRole({ repositories }: Product) {
+  if (!repositories.length) return ''
+  const has = (role: string) => repositories.some((item) => item.role === role)
+  if (!has('product')) return notice('idle', 'Falta um repositório com o código do produto.')
+  return has('tests') ? '' : notice('idle', 'Falta um repositório de testes.')
 }
 
 /** A registered product is managed here; its history does not change. */
 function registered(props: Props, product: Product) {
+  const body = product.repositories.length
+    ? repositoryTable(props.space, product.repositories)
+    : empty({ title: 'Nenhum repositório neste produto.', icon: 'branch', actionHtml: addLink() })
   return (
     pageHeader({
       title: 'Repositórios',
-      subtitle: `Só os de ${product.name}. O que a AXIOM pode fazer em cada um.`,
-      actionsHtml: syncForm(props),
+      subtitle:
+        'Agentes só podem ler os originais. Commit e push são proibidos mesmo com o Git liberado.',
+      actionsHtml: syncForm(props) + addLink(),
     }) +
-    repositoryGroups(props.space, product) +
-    repositoryForm(props, product)
+    sheet(body) +
+    missingRole(product) +
+    afterList()
   )
 }
 
 /** The demo and the local profile are only shown: their projects come from outside the panel. */
 function readOnly(props: Props) {
-  const items = automations(props.space)
+  const projects = automations(props.space).map((item) => item.project)
   return (
     pageHeader({
       title: 'Repositórios',
-      subtitle: 'De onde vêm as automações. Leitura de até 12 projetos do GitLab.',
+      subtitle: `De onde vêm as automações de ${props.space.profile.product}. Só leitura.`,
       actionsHtml: syncForm(props),
-    }) + (items.length ? projects(items) : noProjects())
+    }) +
+    (projects.length ? sheet(profileTable(props.space, projects)) : noProjects()) +
+    afterList()
   )
 }
+
+/** Older addresses and a refused save both come to this view and expect the form. */
+const wantsForm = (props: Props, { repositories }: Product) =>
+  !!typed(props, 'repo-connect') ||
+  repositories.some((item) => item.name === props.params.get('edit'))
 
 /** Repositórios. */
 export function repos(props: Props) {
   const { product } = props.space
-  return product ? registered(props, product) : readOnly(props)
+  if (!product) return readOnly(props)
+  return wantsForm(props, product) ? repoNew(props) : registered(props, product)
 }

@@ -160,7 +160,7 @@ A página nunca rola para o lado. Botão, campo e item de menu têm no mínimo 4
 
 Linha de 1,7 px, pontas redondas, grade de 24 px e cor herdada do texto. Use 18 px ao lado de texto, 15 px em etiqueta e 28 px em estado vazio. O ícone é decorativo quando há texto ao lado. Um botão só com ícone precisa de nome acessível.
 
-Um ícone tem um único significado. `check` é resultado confirmado. `x` é falha. `ask` é inconclusivo. `sync` é leitura ou execução. `clock` é pendente. `lock` é limite de permissão. Não use emoji nem outra coleção de ícones.
+Um ícone tem um único significado. `check` é resultado confirmado. `x` é falha. `ask` é inconclusivo ou hipótese. `sync` é leitura ou execução. `clock` é pendente. `lock` é limite de permissão. `term` é automação. `layers` é o Knowledge Core. Não use emoji nem outra coleção de ícones.
 
 ## Componentes
 
@@ -203,6 +203,20 @@ A etiqueta recebe o domínio: `pipeline`, `run` (parecer e fluxo), `check` (veri
 
 Passou e falhou são de automação. Aprovado e reprovado são de parecer. Não misture. Uma situação desconhecida aparece com o texto recebido, em tom `idle`.
 
+Regras do Knowledge Core e permissões não são pipeline, parecer, verificação nem fonte. Elas usam a mesma forma, com estas palavras:
+
+| Situação | Tom | Ícone | Origem |
+| --- | --- | --- | --- |
+| Aprovada | pass | check | Regra com revisão confirmada e atual |
+| Hipótese | run | ask | Regra sem aprovação |
+| Divergência | warn | warn | Regra contestada ou em conflito |
+| Proibido | idle | lock | Regra da AXIOM para os agentes |
+| Bloqueado | idle | lock | Trava lida no Git de um clone |
+| Permitido | warn | warn | Git de um clone sem trava |
+| Não comprovada | warn | clock | Condição de isolamento sem prova |
+
+Proibido e Bloqueado não são sinônimos. Proibido é uma regra que o agente deve seguir. Bloqueado é o que o Git recusa. Nunca use um para sugerir o outro.
+
 ### Resumo proporcional
 
 Barra dividida pela quantidade de cada situação, com número e palavra embaixo. Aparece só no Panorama. A ordem é a do princípio 2. Situação com zero itens não aparece.
@@ -229,6 +243,8 @@ Quando a primeira célula tem um link, a linha inteira abre esse item. Links e b
 
 Marque como `optional` a coluna que pode sair no celular. A identificação e o resultado sempre ficam. Um painel que contém só uma tabela pode dispensar o título quando o título da página já diz o mesmo.
 
+Em listas de coisas cadastradas, como repositórios e fontes, a primeira célula tem um bloco colorido com o ícone do tipo (`tile`), o nome e uma linha de apoio (`asset`). O tipo também aparece escrito. A última coluna leva uma seta (`rowArrow`) e um título só para leitor de tela (`quiet`).
+
 ### Pares de nome e valor
 
 Nome em `text-muted` à esquerda e valor com peso 600 à direita. Use para até seis dados curtos. Acima disso, use tabela.
@@ -240,6 +256,12 @@ O nome fica acima do campo. A ajuda fica abaixo. O erro troca a ajuda, usa `fail
 ### Filtro
 
 Links em sequência, com nome e quantidade. O filtro atual tem borda em `action` e fundo `selected`. O filtro fica no endereço da página, por isso sobrevive a sincronizar e a voltar. Use quando a lista tem situações que a pessoa quer isolar.
+
+### Abas e busca
+
+As abas separam duas visões do mesmo assunto, como Regras e Fontes. Cada uma tem endereço próprio e mostra a quantidade total, que não muda com a busca. Não use abas para etapas nem para filtrar situações.
+
+Há duas buscas. `searchBox` esconde itens que já estão na página. `searchForm` envia o texto ao painel, funciona sem JavaScript e fica no endereço. Use a segunda quando a lista pode ser longa ou quando o resultado precisa de endereço próprio.
 
 ### Log e progresso
 
@@ -256,11 +278,14 @@ Todo chamado criado pela simulação leva a etiqueta Simulado, com ícone, na li
 | Painel | Agrupar um assunto que tem título |
 | Aviso | Uma informação que muda como ler a tela. Fica junto do que explica e pode ter um link para resolver |
 | Faixa | O resultado principal da tela, uma vez, no topo |
+| Declaração | Como interpretar o item aberto, em um título e uma frase. É mais discreta que a faixa e as duas não aparecem juntas |
 | Texto recolhido | O registro completo de algo que a tela já resume. Nunca esconda nele uma pendência ou um erro |
 
 ### Menu
 
 Três grupos: Trabalho, Testes e Configurar. O seletor de produto fica acima deles. Trocar de produto troca o endereço, os repositórios, os chamados e o histórico de uma vez. O item atual tem fundo `selected`, texto em `action`, peso 600 e `aria-current`. Uma página nova entra em um grupo existente. Um quarto grupo exige revisão deste documento.
+
+Acima de 1020 px, a linha do topo mostra o caminho: produto, item do menu e página interna. Os nomes vêm do painel, nunca do endereço. No Panorama aparece só o produto.
 
 ### Vazio, carregando e erro
 
@@ -316,8 +341,12 @@ O movimento só informa mudança de estado. Transições têm de 150 a 200 ms. O
 | Execuções | O que está rodando e o que quebrou? | Lista por dia, com filtro |
 | Execução | O que falhou e por quê? | Comparação de valores, testes, jobs e log |
 | Produtos | Em que produto estou? | Lista de produtos |
-| Repositórios | De onde vêm os testes e o que está travado? | Tabela de repositórios |
-| Permissões | O que é permitido nesta pasta? | Escolha por ação |
+| Knowledge Core | Que regras existem e de onde vêm? | Abas Regras e Fontes, com busca |
+| Regra | Posso usar esta regra como resultado esperado? | Declaração, regra e comportamento observado |
+| Repositórios | O que os agentes podem fazer em cada um e o que está travado? | Tabela de repositórios |
+| Adicionar repositório | Como ligo um repositório a este produto? | Formulário |
+| Permissões | Quais são as regras e a trava deste repositório? | Tabela por ambiente e escolha por ação |
+| Isolamento | O que falta para editar a cópia de performance? | Declaração e condições |
 | Conexões | O que a AXIOM consegue ler e quem ajuda? | Painel por fonte |
 
 Duas telas não respondem à mesma pergunta. Se isso acontecer, junte as duas.

@@ -21,16 +21,53 @@ Em um checkout com Node 24, execute `npm ci` para instalar e compilar. Inicie co
 ## Cadastrar um produto e seus repositórios
 
 1. Abra Produtos e escolha Cadastrar produto. Informe o nome e, se houver, o endereço do laboratório, como `http://127.0.0.1:9966`. Cada produto ganha um endereço próprio no painel e não divide nada com os outros.
-2. Em Repositórios, conecte cada um como `dono/nome`. Diga se é código do produto ou testes. A pasta local é opcional. Ela permite usar a trava e rodar os testes no seu computador.
+2. Em Repositórios, escolha Adicionar repositório e informe `dono/nome`. Diga se é código do produto ou testes. A pasta local é opcional. Ela permite usar a trava e rodar os testes no seu computador.
 3. Para ler o GitHub, a AXIOM usa o GitHub CLI já conectado neste computador. Se faltar, rode `gh auth login` no terminal. A AXIOM só faz leituras e não vê o token.
 
 Para ver cada teste na tela, o pipeline precisa publicar o relatório JUnit em um artefato com `junit` no nome. No Playwright, use o reporter `junit` e a ação `upload-artifact`. Sem o relatório, a tela mostra os jobs e avisa que os testes não foram lidos. Com um pipeline rodando, a página se atualiza sozinha.
+
+## Regras dos agentes em cada repositório
+
+A lista de Repositórios mostra duas coisas diferentes:
+
+- **Proibido** é uma regra da AXIOM para os agentes. O original é somente leitura. Só a análise de performance pode editar uma cópia temporária, e só a automação escreve na área de QA separada. Commit e push são proibidos nos dois ambientes. A regra orienta os agentes. Ela não impede tecnicamente outro programa.
+- **Bloqueado** é a trava do Git, lida de verdade no clone local. Ela só existe se você a ligar.
+
+A tela Isolamento lista o que precisa estar comprovado antes de editar a cópia de performance: original protegido, cópia sem Git nem credenciais, ações restritas e rede limitada ao laboratório. O painel não faz essa verificação e não executa a análise. Por isso todas as condições aparecem como não comprovadas e a edição fica negada. As regras completas estão nos [limites do módulo de performance](performance/escopo.md).
 
 ## Permitir ou travar commit e push
 
 Abra o repositório em Repositórios e escolha o que é permitido. A trava fica na configuração do Git daquela pasta e recusa commit e push, inclusive com `--no-verify`. Baixar atualizações, trocar de branch e guardar mudanças continuam funcionando. Um pull que precise criar um commit, por ter mudanças dos dois lados, é recusado. Se isso parar um rebase no meio, use `git rebase --abort`. Ela vale para você e para qualquer IA. Para trabalhar na pasta, libere na mesma tela e trave de novo depois.
 
 A trava evita um envio sem permissão. Ela não segura quem altera a configuração do Git de propósito, usa outro clone ou envia pelo site do GitHub. A edição de arquivos por outros programas também fica fora do controle da AXIOM. Retirar o repositório do cadastro não retira a trava.
+
+## Consultar o Knowledge Core
+
+A tela Knowledge Core, em Trabalho, mostra as regras do produto e as fontes de cada uma. Ela só lê. Para registrar ou revisar uma regra, use os comandos do [conhecimento por produto](engenharia/conhecimento-produtos.md).
+
+Uma regra aparece como Aprovada quando tem uma revisão confirmada, atual e sem contestação. Sem isso ela é Hipótese. Se foi contestada ou há valores em conflito, é Divergência. A tela conserva a aprovação anterior como histórico e mostra que o uso pelos agentes fica suspenso até revisão. Uma observação da mesma chave aparece mesmo quando foi registrada de forma independente. O comportamento observado nunca vira o resultado esperado. A Clínica Demo traz regras de exemplo, marcadas como sintéticas. Os outros produtos só mostram o que estiver na própria base.
+
+Para ligar a base de um produto cadastrado, crie `knowledge.json` na pasta da AXIOM, a mesma do `products.json`:
+
+```json
+{
+  "schema": 1,
+  "products": [
+    {
+      "id": "loja",
+      "home": "C:/qa-privado/loja",
+      "organization": "acme",
+      "product": "loja"
+    }
+  ]
+}
+```
+
+- `id` é o nome do produto no endereço do painel, como em `/p/loja/`.
+- `home` é o caminho completo da pasta privada de QA, que contém o `scope.json` e a base. Ela não pode ser um atalho nem ficar dentro de um repositório cadastrado.
+- `organization` e `product` precisam ser iguais aos do `scope.json`. Dois produtos não dividem a mesma base.
+
+O painel lê apenas a versão, a data e as fontes liberadas no `scope.json`. Esse vínculo não pode ser criado nem mudado pela tela. Se algo não conferir, a tela diz que não leu a base e não mostra nenhuma regra. O motivo da escolha está na [decisão](arquitetura/decisoes/2026-12-25-painel-conhecimento.md).
 
 ## Simular a chegada de um chamado
 
@@ -106,4 +143,4 @@ O suporte atual cobre consultas ao Zoho, GitLab.com e GitHub Actions, dados de i
 
 ## Verificar em desenvolvimento
 
-Execute `npm run check`. Para a rodada focada após compilar, use `node --import tsx --test "tests/unit/axiom-*.test.ts" tests/integration/axiom.test.ts tests/browser/axiom.test.ts`. Os testes dos conectores substituem a rede externa. O navegador usa um servidor de laboratório efêmero. Esses controles não comprovam homologação no quadro de uma equipe.
+Execute `npm run check`. Para a rodada focada após compilar, use `node --import tsx --test "tests/unit/axiom-*.test.ts" "tests/integration/axiom*.test.ts" "tests/browser/axiom*.test.ts"`. Os testes dos conectores substituem a rede externa. O navegador usa um servidor de laboratório efêmero. Esses controles não comprovam homologação no quadro de uma equipe.

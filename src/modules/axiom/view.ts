@@ -5,10 +5,14 @@ import { activities } from './views/activities.js'
 import { connections } from './views/connections.js'
 import { flow } from './views/flow.js'
 import { home } from './views/home.js'
+import { isolation } from './views/isolation.js'
+import { knowledge } from './views/knowledge.js'
+import { rule } from './views/knowledge-rule.js'
 import { permissions } from './views/permissions.js'
 import { productNew } from './views/product-new.js'
 import { products } from './views/products.js'
 import type { View } from './views/props.js'
+import { repoNew } from './views/repo-new.js'
 import { reports } from './views/reports.js'
 import { repos } from './views/repos.js'
 import { run } from './views/run.js'
@@ -35,7 +39,11 @@ const screens: ReadonlyMap<string, View> = new Map([
   ['products', products],
   ['product-new', productNew],
   ['repos', repos],
+  ['repo-new', repoNew],
   ['permissions', permissions],
+  ['isolation', isolation],
+  ['knowledge', knowledge],
+  ['rule', rule],
   ['agents', connections],
   ['connections', connections],
 ])
@@ -47,8 +55,24 @@ const parents = new Map([
   ['suite', 'suites'],
   ['run', 'runs'],
   ['product-new', 'products'],
+  ['repo-new', 'repos'],
   ['permissions', 'repos'],
+  ['isolation', 'repos'],
+  ['rule', 'knowledge'],
   ['agents', 'connections'],
+])
+/** Inner pages named in the path at the top. Addresses never provide this text. */
+const leaves = new Map([
+  ['ticket', 'Chamado'],
+  ['simulate', 'Simular chamado'],
+  ['flow', 'Fluxo'],
+  ['suite', 'Automação'],
+  ['run', 'Execução'],
+  ['product-new', 'Cadastrar'],
+  ['repo-new', 'Dados do repositório'],
+  ['permissions', 'Permissões'],
+  ['isolation', 'Isolamento'],
+  ['rule', 'Regra'],
 ])
 const following = new Set(['home', 'suites', 'suite', 'runs', 'run'])
 const staleAfter = 30 * 60_000
@@ -85,6 +109,7 @@ export function render(space: Workspace, params: URLSearchParams, key: string, c
     waiting: untouched(space),
     message: center?.notice(params.get('notice')),
     current: parents.get(view) ?? view,
+    leaf: leaves.get(view),
     live: isLive(space, view, params),
     nonce: key,
     contentHtml: screen({ space, params, key, view, id, center }),
