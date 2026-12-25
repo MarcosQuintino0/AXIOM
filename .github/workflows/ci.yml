@@ -2,110 +2,192 @@ name: Qualidade
 on:
   pull_request:
     branches: [develop, main]
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [develop]
 permissions:
   contents: read
 concurrency:
-  group: testes-${{ github.event.pull_request.number }}
+  group: testes-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
+env:
+  QA_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
 jobs:
-  static:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            job: Estática Linux
-          - os: windows-latest
-            job: Estática Windows
-    name: ${{ matrix.job }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+  plan:
+    name: Plano
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+      mode: ${{ steps.plan.outputs.mode }}
+      shards: ${{ steps.plan.outputs.shards }}
+      started: ${{ steps.plan.outputs.started }}
     steps:
-      - uses: actions/checkout@v4
+      - &checkout
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - &node
+        uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
+      - &decide
+        name: Decide what has to run (script taken from the PR base)
+        id: plan
+        shell: bash
+        env:
+          QA_EVENT: ${{ github.event_name }}
+          QA_TARGET: ${{ github.base_ref }}
+          QA_DRAFT: ${{ github.event.pull_request.draft }}
+          QA_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$QA_EVENT" = pull_request ] && git show "$QA_BASE_SHA:scripts/ci/plan.ts" > "$RUNNER_TEMP/plan.mts" 2>/dev/null; then
+            node "$RUNNER_TEMP/plan.mts"
+          else
+            # A push, or a base without the planner: any event but a PR runs everything.
+            QA_EVENT=push node scripts/ci/plan.ts
+          fi
+
+  static:
+    name: Estática Linux
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *node
       - run: npm ci
       - name: Verify required profiles independently of npm script wiring
         run: node --import tsx scripts/check-protection.ts
-        env:
-          QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      - run: npm run quality
-        env:
-          QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      - name: Code and document verifiers
+        if: needs.plan.outputs.mode != 'texto'
+        run: npm run quality
+      # Every step of `npm run quality` except the ones that only read TypeScript and JavaScript.
+      - name: Document verifiers for a text-only change
+        if: needs.plan.outputs.mode == 'texto'
+        run: |
+          npm run format:check
+          npm run lint:duplicates
+          npm run lint:docs
+          npm run validar:skills
+          npm run tools:check
+          npm run docs:check
+          npm run lint:architecture
+          npm run lint:integrity
+          npm run inspect:architecture
+      - run: npm run skills:dashboard
+      - name: Record test impact
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: npm run engineering -- shadow
       - name: Preserve static reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: static-${{ runner.os }}
+          name: static-Linux
           path: artifacts/engineering/
           if-no-files-found: error
+          overwrite: true
           retention-days: 30
+      - name: Preserve the observatory
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-observatory
+          path: |
+            artifacts/observatory/
+            artifacts/engineering/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
   test:
+    name: Testes Linux (${{ matrix.shard }})
+    needs: plan
+    if: needs.plan.outputs.shards != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            job: Testes
-          - os: windows-latest
-            job: Windows
-    name: ${{ matrix.job }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
+      - *checkout
+      - *node
       - run: npm ci
-      - name: Verify required profiles independently of npm script wiring
-        run: node --import tsx scripts/check-protection.ts
+      - run: npx playwright install chromium --only-shell
+      - name: Run this part of the tests
+        run: node --import tsx scripts/ci/shard.ts
         env:
-          QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      - name: Record test impact before the full run
-        continue-on-error: true
-        run: npm run engineering -- shadow
-        env:
-          QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      - name: Install Chromium with Linux libraries
-        if: runner.os == 'Linux'
-        run: npx playwright install --with-deps chromium --only-shell
-      - name: Install Chromium on Windows
-        if: runner.os == 'Windows'
-        run: npx playwright install chromium --only-shell
-      - name: Run tests and collect changed-line coverage on Linux
-        if: runner.os == 'Linux'
-        run: |
-          npm run coverage
-          npm run coverage:diff -- --strict
-        env:
-          QA_SUITE_WORKERS: '2'
-          QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      - name: Link architecture measurements to fresh coverage
-        if: runner.os == 'Linux'
-        run: npm run inspect:architecture
-        env:
-          QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      - name: Run tests on Windows
-        if: runner.os == 'Windows'
-        run: npm run gates:test
+          PLAN: ${{ needs.plan.outputs.plan }}
+          SHARD: ${{ matrix.shard }}
+          QA_COVERAGE: ${{ needs.plan.outputs.mode == 'codigo' || needs.plan.outputs.mode == 'completo' }}
       - name: Legacy example command
+        if: matrix.shard == 1 && (needs.plan.outputs.mode == 'codigo' || needs.plan.outputs.mode == 'completo')
         run: node examples/validated-cycle.mjs
+      - name: Preserve the manifest of this part
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-part-${{ matrix.shard }}
+          path: artifacts/ci/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  coverage:
+    name: Cobertura
+    needs: [plan, test]
+    if: needs.plan.outputs.mode == 'codigo' || needs.plan.outputs.mode == 'completo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *node
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: linux-part-*
+          path: artifacts/ci/
+      - name: Join the coverage of all parts
+        run: |
+          mkdir -p coverage/raw
+          find artifacts/ci/linux-part-*/coverage -name '*.json' -exec cp -t coverage/raw {} +
+          du -sh coverage/raw && find coverage/raw -type f | wc -l
+          npm run coverage:report
+          npm run coverage:diff -- --strict
+      - name: Link architecture measurements to fresh coverage
+        run: npm run inspect:architecture
       - name: Preserve quality reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: quality-${{ matrix.job }}
+          name: quality-Testes
           path: artifacts/engineering/
           if-no-files-found: error
+          overwrite: true
           retention-days: 30
+
+  approval:
+    # A draft run never produces the name required by the integration command.
+    name: ${{ needs.plan.outputs.mode == 'rascunho' && 'Aprovação de rascunho' || 'Aprovação' }}
+    needs: [plan, static, test, coverage]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - *checkout
+      - *node
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: linux-part-*
+          path: artifacts/ci/
+      - name: Every required job passed and every test ran once
+        run: node scripts/ci/verify.ts
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+          NEEDS: ${{ toJSON(needs) }}
+          STARTED: ${{ needs.plan.outputs.started }}
+          QA_PLATFORM: linux

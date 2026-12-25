@@ -1,0 +1,1 @@
+O guia do [laboratório em outra máquina](docs/engenharia/laboratorio-remoto.md) e a `qa-desenvolver` passam a pedir a vaga pela fila (`npm run lab`), que decide entre o servidor e o computador. Impacto PATCH.

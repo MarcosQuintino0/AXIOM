@@ -1,0 +1,141 @@
+name: Qualidade Windows
+# Runs before integration (label pronto-para-integrar) and on changes that need both systems.
+# There is no run after the merge: scripts/integrar.ts requires the branch to contain develop, so
+# the squashed tree is the one already tested here. The push on develop repeats Linux only.
+on:
+  pull_request:
+    branches: [develop, main]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+env:
+  QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+jobs:
+  plan:
+    name: Plano Windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+      mode: ${{ steps.plan.outputs.mode }}
+      shards: ${{ steps.plan.outputs.shards }}
+      started: ${{ steps.plan.outputs.started }}
+      # A draft never runs here for the label: it waits until the PR is ready.
+      required: ${{ steps.plan.outputs.windows == 'true' || steps.plan.outputs.mode == 'texto' || (steps.plan.outputs.mode == 'codigo' && contains(github.event.pull_request.labels.*.name, 'pronto-para-integrar')) }}
+    steps:
+      - &checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - &node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Decide what has to run (script taken from the PR base)
+        id: plan
+        shell: bash
+        env:
+          QA_EVENT: ${{ github.event_name }}
+          QA_TARGET: ${{ github.base_ref }}
+          QA_DRAFT: ${{ github.event.pull_request.draft }}
+          QA_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$QA_EVENT" = pull_request ] && git show "$QA_BASE_SHA:scripts/ci/plan.ts" > "$RUNNER_TEMP/plan.mts" 2>/dev/null; then
+            node "$RUNNER_TEMP/plan.mts"
+          else
+            # A push, or a base without the planner: any event but a PR runs everything.
+            QA_EVENT=push node scripts/ci/plan.ts
+          fi
+
+  static:
+    name: Estática Windows
+    needs: plan
+    if: needs.plan.outputs.required == 'true' && needs.plan.outputs.mode != 'texto'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *node
+      - run: npm ci
+      - name: Verify required profiles independently of npm script wiring
+        run: node --import tsx scripts/check-protection.ts
+      - run: npm run quality
+      - name: Preserve static reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: static-Windows
+          path: artifacts/engineering/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
+  test:
+    name: Testes Windows (${{ matrix.shard }})
+    needs: plan
+    if: needs.plan.outputs.required == 'true' && needs.plan.outputs.mode != 'texto' && needs.plan.outputs.shards != '[]'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - *checkout
+      - *node
+      - run: npm ci
+      - run: npx playwright install chromium --only-shell
+      - name: Run this part of the tests
+        run: node --import tsx scripts/ci/shard.ts
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+          SHARD: ${{ matrix.shard }}
+      - name: Legacy example command
+        if: matrix.shard == 1
+        run: node examples/validated-cycle.mjs
+      - name: Preserve the manifest of this part
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-part-${{ matrix.shard }}
+          path: artifacts/ci/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  approval:
+    name: Aprovação Windows
+    needs: [plan, static, test]
+    # Without the label, or on a draft, this stays skipped, which the integration command does not accept.
+    if: always() && (needs.plan.result != 'success' || needs.plan.outputs.required == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - *checkout
+      - *node
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: windows-part-*
+          path: artifacts/ci/
+      - name: Every required job passed and every test ran once
+        run: node scripts/ci/verify.ts
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+          NEEDS: ${{ toJSON(needs) }}
+          STARTED: ${{ needs.plan.outputs.started }}
+          QA_PLATFORM: windows
+      - name: Preserve quality reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-Windows
+          path: artifacts/ci/
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 30
