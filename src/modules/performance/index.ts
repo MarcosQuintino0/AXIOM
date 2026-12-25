@@ -8,7 +8,13 @@ import {
 } from './screen/index.js'
 import type { LoadedPerformanceMission } from './shared/mission.js'
 
-export { compareVersions, DEFAULT_PAIRS, DEFAULT_STABILITY_ROUNDS } from './api/compare.js'
+export {
+  compareVersions,
+  DEFAULT_PAIRS,
+  DEFAULT_STABILITY_ROUNDS,
+  proveQuickly,
+  UnstableEnvironment,
+} from './api/compare.js'
 export { describeDiagnosis, diagnoseRunning } from './api/diagnose.js'
 export { buildMap, renderMap } from './api/map.js'
 export { parseProbeFile } from './api/requests.js'
@@ -26,6 +32,15 @@ export {
 export { describeScreen } from './screen/index.js'
 export { type MeasureRequest, measureScreen } from './screen/measure/index.js'
 export { healthNotice } from './shared/health.js'
+export {
+  apiOutcome,
+  jointOutcome,
+  listHypotheses,
+  type Outcome,
+  recordOutcome,
+  rehearsalOutcome,
+  screenOutcome,
+} from './shared/hypotheses.js'
 export { k6FolderProblems } from './shared/mission.js'
 export { type LoadedPerformanceMission, loadPerformanceMission } from './shared/mission.js'
 export { loadScreenMission } from './shared/screen-mission.js'

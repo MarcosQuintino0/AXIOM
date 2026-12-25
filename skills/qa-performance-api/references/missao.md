@@ -51,7 +51,7 @@ Comece só com `original`. Declare cada cópia alterada quando ela existir.
 - `segredos_k6` tem somente nomes de variáveis de ambiente. Os valores são lidos do processo e nunca gravados.
 - A CLI entrega ao k6 `ENDERECO_API` e `ARQUIVO_RESUMO`; não os declare.
 - `banco` hoje aceita PostgreSQL em contêiner. Sem banco identificado, a carga é recusada.
-- `restaurar` recria a base inteira, com esquema, índices e histórico de migrações, e roda antes de cada rodada. Ele precisa desfazer o que uma cópia alterada criar. Se o sistema usa um cache externo, como o Redis, limpe-o aqui também: senão a segunda versão medida encontra o cache cheio e parece mais rápida.
+- `restaurar` recria a base inteira, com esquema, índices e histórico de migrações, e roda antes de cada rodada. Ele precisa desfazer o que uma cópia alterada criar. Se o sistema usa um cache externo, como o Redis, limpe-o aqui também: senão a segunda versão medida encontra o cache cheio e parece mais rápida. Se a restauração demora e o sistema só lê, sem cache externo, a prova rápida aceita `--restaurar-uma-vez`. A CLI recusa essa opção quando algo grava no banco.
 
 ## O que o ambiente precisa ter
 
