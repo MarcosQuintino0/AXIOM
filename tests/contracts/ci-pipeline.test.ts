@@ -1,78 +1,97 @@
 import assert from 'node:assert/strict'
-import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
-import { pathToFileURL } from 'node:url'
 
-const scripts = resolve('scripts/ci')
-const tsx = pathToFileURL(resolve('node_modules/tsx/dist/loader.mjs')).href
-const passing = "import test from 'node:test'\ntest('ok', () => {})\n"
+import { unpack } from '../../scripts/ci/plan.js'
+import { passing, project } from '../support/ci-project.js'
 
-function project(t: TestContext) {
-  const root = mkdtempSync(join(tmpdir(), 'qa-ci-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
-  const write = (file: string, text: string) => {
-    mkdirSync(dirname(join(root, file)), { recursive: true })
-    writeFileSync(join(root, file), text)
+/** A project whose first test reads src/a.ts, lists docs and runs the built copy of src/b.ts. */
+function recorded(t: TestContext) {
+  const made = project(t)
+  const { root, write, node, commit, git } = made
+  write('.gitignore', 'artifacts/\ndist/\noutputs\n')
+  write('src/a.ts', 'export const a = 1\n')
+  write('dist/b.js', 'export const b = 1\n')
+  write('src/b.ts', 'export const b = 1\n')
+  write('docs/one.md', 'one')
+  write(
+    'tests/unit/a.test.ts',
+    `import { execFileSync } from 'node:child_process'
+import { existsSync, readdirSync } from 'node:fs'
+import test from 'node:test'
+test('uses', () => {
+  existsSync('src/later.ts')
+  readdirSync('docs')
+  execFileSync(process.execPath, ['-e', "import('./src/a.ts')"])
+  execFileSync(process.execPath, ['--input-type=module', '-e', "await import('./dist/b.js')"])
+})
+`,
+  )
+  const base = commit()
+  const plan = JSON.stringify({ mode: 'completo', windows: true, tests: 'all', shards: [1] })
+  const part = node('shard.ts', { PLAN: plan, SHARD: '1', QA_COVERAGE: 'false' })
+  assert.equal(part.status, 0, part.stdout + part.stderr)
+  const system = process.platform === 'win32' ? 'windows' : 'linux'
+  for (const name of ['linux', 'windows']) {
+    const joined = node('mapa.ts', { GITHUB_SHA: base }, 'artifacts', `artifacts/mapa/${name}.json`)
+    assert.equal(joined.status, 0, joined.stderr)
   }
-  const git = (...args: string[]) =>
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.test', ...args], {
-      cwd: root,
-      encoding: 'utf8',
-    }).trim()
-  const node = (script: string, env: Record<string, string> = {}, ...args: string[]) => {
-    const inherited = { ...process.env }
-    delete inherited.NODE_TEST_CONTEXT
-    delete inherited.GITHUB_OUTPUT
-    delete inherited.GITHUB_STEP_SUMMARY
-    return spawnSync(process.execPath, ['--import', tsx, join(scripts, script), ...args], {
-      cwd: root,
-      encoding: 'utf8',
-      env: { ...inherited, ...env },
-    })
-  }
-  const commit = () => {
+  const chosen = () => {
     git('add', '-A')
-    git('commit', '-qm', 'step')
-    return git('rev-parse', 'HEAD')
+    git('commit', '-q', '--allow-empty', '-m', 'change')
+    const output = join(root, 'outputs')
+    rmSync(output, { force: true })
+    const event = { QA_EVENT: 'pull_request', QA_TARGET: 'develop', QA_BASE_SHA: base }
+    const result = node('plan.ts', { ...event, GITHUB_OUTPUT: output })
+    const line = /^plan=(.*)$/m.exec(readFileSync(output, 'utf8'))?.[1] ?? ''
+    return { tests: unpack(line).tests, log: result.stdout + result.stderr }
   }
-  git('init', '-q')
-  write('package.json', '{"type":"module"}')
-  write('tests/unit/a.test.ts', passing)
-  write('tests/unit/b.test.ts', passing)
-  write('quality/test-times.json', '{}')
-  write('quality/text-tests.json', '["tests/unit/a.test.ts"]')
-  return { root, write, git, node, commit }
+  return { ...made, base, system, chosen }
 }
+
+test('a recorded run becomes the map that chooses the tests of the next change', (t) => {
+  const { write, git, chosen } = recorded(t)
+  const [a, b] = ['tests/unit/a.test.ts', 'tests/unit/b.test.ts']
+  write('tests/unit/b.test.ts', passing + '// changed\n')
+  assert.deepEqual(chosen().tests, [b])
+  for (const [file, text] of [
+    ['src/a.ts', 'export const a = 2\n'],
+    ['src/b.ts', 'export const b = 2\n'],
+    ['src/later.ts', 'export const later = 1\n'],
+    ['docs/two.md', 'two'],
+  ] as const) {
+    write(file, text)
+    assert.deepEqual(chosen().tests, [a, b], file)
+    git('reset', '-q', '--hard', 'HEAD~1')
+    write('tests/unit/b.test.ts', passing + '// changed\n')
+  }
+  git('mv', 'docs/one.md', 'one.txt')
+  assert.deepEqual(chosen().tests, [a, b])
+})
+
+test('without a usable map everything runs', (t) => {
+  const { write, chosen, node, base } = recorded(t)
+  write('src/unused.ts', 'export {}\n')
+  write('tests/unit/b.test.ts', passing + '// changed\n')
+  assert.deepEqual(chosen().tests, ['tests/unit/b.test.ts'])
+  for (const broken of [
+    'not json',
+    '{}',
+    `{"sha":"${base}","tests":{}}`,
+    `{"sha":"${base}","tests":{"x":{"L":1}}}`,
+    `{"sha":"${'0'.repeat(40)}","tests":{"x":{"L":[],"D":[],"R":[]}}}`,
+  ]) {
+    write('artifacts/mapa/windows.json', broken)
+    assert.equal(chosen().tests, 'all', broken)
+  }
+  const event = { QA_EVENT: 'pull_request', QA_TARGET: 'develop' }
+  assert.match(node('plan.ts', event).stderr, /Sem mapa utilizável/)
+})
 
 test('plan, parts and approval agree on a project, and a broken part is refused', (t) => {
   const { root, write, node, commit } = project(t)
-  const base = commit()
-  write('README.md', 'text')
-  const head = commit()
-  const output = join(root, 'outputs')
-  const planned = node('plan.ts', {
-    QA_EVENT: 'pull_request',
-    QA_TARGET: 'develop',
-    QA_BASE_SHA: base,
-    QA_HEAD_SHA: head,
-    GITHUB_OUTPUT: output,
-  })
-  assert.match(planned.stdout, /Plano: texto, 1 testes/)
-  assert.match(readFileSync(output, 'utf8'), /mode=texto/)
-
-  // A revision Git does not know, or no list of document tests, runs everything.
-  const event = { QA_EVENT: 'pull_request', QA_TARGET: 'develop', QA_HEAD_SHA: head }
-  const unknown = node('plan.ts', { ...event, QA_BASE_SHA: '0'.repeat(40) })
-  assert.match(unknown.stdout, /Plano: completo/)
-  rmSync(join(root, 'quality/text-tests.json'))
-  assert.match(node('plan.ts', { ...event, QA_BASE_SHA: base }).stdout, /Plano: completo/)
-  write('quality/text-tests.json', '{}')
-  assert.match(node('plan.ts', { ...event, QA_BASE_SHA: base }).stdout, /Plano: completo/)
-  write('quality/text-tests.json', '["tests/unit/a.test.ts"]')
-
+  commit()
   const plan = JSON.stringify({ mode: 'completo', windows: true, tests: 'all', shards: [1] })
   const part = node('shard.ts', { PLAN: plan, SHARD: '1', QA_COVERAGE: 'false' })
   assert.equal(part.status, 0, part.stderr)
@@ -113,7 +132,7 @@ test('the local check stops on a failing verifier and otherwise runs the linked 
   write('package-lock.json', '{"packages":{"":{}}}')
   write('npm.mjs', 'if (process.argv.includes(process.env.FAIL)) process.exit(1)\n')
   git('update-ref', 'refs/remotes/origin/develop', commit())
-  write('README.md', 'text')
+  write('tests/unit/a.test.ts', passing + '// changed\n')
   const env = { npm_execpath: join(root, 'npm.mjs') }
   const ready = node('local.ts', env)
   assert.equal(ready.status, 0, ready.stderr)
@@ -125,46 +144,18 @@ test('the local check stops on a failing verifier and otherwise runs the linked 
   assert.match(node('local.ts', env).stderr, /fora de sincronia/)
 })
 
-function planned(t: TestContext) {
-  const made = project(t)
-  const { write, node, commit } = made
-  write('src/modules/a.ts', "import './b.js'\nexport const a = 1\n")
-  write('src/modules/b.ts', "import './a.js'\nexport const b = 1\n")
-  write('tests/unit/a.test.ts', "import '../../src/modules/a.js'\n" + passing)
-  const base = commit()
-  const plan = (draft = 'false') =>
-    node('plan.ts', {
-      QA_EVENT: 'pull_request',
-      QA_TARGET: 'develop',
-      QA_DRAFT: draft,
-      QA_BASE_SHA: base,
-      QA_HEAD_SHA: commit(),
-    }).stdout
-  return { ...made, plan }
-}
-
-test('a deleted or renamed source file is never treated as a text change', (t) => {
-  const { root, git, plan } = planned(t)
-  git('mv', 'src/modules/b.ts', 'src/modules/b.md')
-  assert.match(plan(), /Plano: codigo, todos os/)
-  git('mv', 'src/modules/b.md', 'src/modules/b.ts')
-  rmSync(join(root, 'src/modules/a.ts'))
-  // The test still imports the deleted file by name, so nothing can be skipped.
-  assert.match(plan('true'), /Plano: rascunho, todos os/)
-})
-
-test('a draft follows cyclic imports to the linked test', (t) => {
-  const { write, plan } = planned(t)
-  write('src/modules/b.ts', "import './a.js'\nexport const b = 2\n")
-  assert.match(plan('true'), /Plano: rascunho, 1 testes/)
-})
-
 test('the local check runs only the changed tests after a broad change', (t) => {
   const { write, git, node, commit } = project(t)
   write('package-lock.json', '{"packages":{"":{}}}')
   write('npm.mjs', '')
   git('update-ref', 'refs/remotes/origin/develop', commit())
   write('src/core/rule.ts', 'export const rule = 1\n')
+  for (let index = 0; index < 41; index++)
+    write(`tests/unit/r${index}.test.ts`, "import '../../src/core/rule.js'\n" + passing)
+  git('add', 'tests/unit')
+  git('-c', 'user.name=t', 'commit', '-qm', 'tests')
+  git('update-ref', 'refs/remotes/origin/develop', 'HEAD')
+  write('src/core/rule.ts', 'export const rule = 2\n')
   write('tests/unit/b.test.ts', passing + '// changed\n')
   const broad = node('local.ts', { npm_execpath: 'npm.mjs' })
   assert.equal(broad.status, 0, broad.stderr)
@@ -180,7 +171,7 @@ function part(
   for (const [file, text] of Object.entries(files)) write(file, text)
   const temp = join(root, 'temp')
   mkdirSync(temp)
-  const plan = JSON.stringify({ mode: 'rascunho', windows: false, tests, shards: [1] })
+  const plan = JSON.stringify({ mode: 'mudanca', windows: false, tests, shards: [1] })
   const env = {
     PLAN: plan,
     SHARD: shard,
@@ -211,7 +202,8 @@ test('a file that never ends fails the part with its name in the log', (t) => {
   const files = { 'tests/unit/a.test.ts': passing, 'tests/unit/open.test.ts': open }
   const stuck = part(t, files, { silence: '4000' })
   assert.equal(stuck.status, 1, stuck.stderr)
-  assert.match(stuck.stderr, /Parado há 4 s: tests\/unit\/open\.test\.ts/)
+  // A slow machine may still be running the other file, which is then listed too.
+  assert.match(stuck.stderr, /Parado há 4 s: .*tests\/unit\/open\.test\.ts/)
   assert.doesNotMatch(stuck.stdout, /Parte 1:/)
 })
 
@@ -229,8 +221,7 @@ test('removes the temporary folder', () => rmSync(tmpdir(), { recursive: true, f
 })
 
 test('an approval without its plan or results is refused', (t) => {
-  const { write, node } = project(t)
-  write('quality/text-tests.json', '[]')
+  const { node } = project(t)
   const empty = node('verify.ts', { QA_PLATFORM: 'linux' })
   assert.equal(empty.status, 1)
   assert.match(empty.stdout, /Trabalho exigido sem sucesso: plan/)

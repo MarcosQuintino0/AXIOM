@@ -18,7 +18,7 @@ const gateFiles =
 // Refreshed by a command from measured runs: a wrong value only makes a part slower.
 const measured = 'quality/test-times.json'
 const confirmGates = '--confirmar-gates'
-const draftApproval = 'Aprovação de rascunho'
+const repairs = '--conserta-develop'
 const readyLabel = 'pronto-para-integrar'
 const branch = /^codex\/(feature|improvement|fix|experiment|refactor|docs|release)\/[\w./-]+$/
 
@@ -121,8 +121,7 @@ function passed(check: Check) {
   // The approvals already failed for any job that the plan required and did not run. A run
   // replaced by a newer one also leaves cancelled jobs behind, under names never repeated.
   if (!workflows.includes(check.workflowName ?? '')) return false
-  const dispensed = ['SKIPPED', 'CANCELLED'].includes(check.conclusion ?? '')
-  return dispensed || check.name === draftApproval
+  return ['SKIPPED', 'CANCELLED'].includes(check.conclusion ?? '')
 }
 
 function validateChecks(all: Check[], files: WorkflowFiles) {
@@ -224,26 +223,49 @@ function treeNotice(run: typeof gh, id: string, sha: string) {
   }
 }
 
+/** A merge on top of a broken develop hides which change broke it. A failed query also refuses. */
+function healthyDevelop(run: typeof gh) {
+  for (const [workflow, , file] of required) {
+    const name = file.slice(file.lastIndexOf('/') + 1)
+    const path = 'repos/' + repo + '/actions/workflows/' + name + '/runs'
+    const query = '?branch=develop&event=push&status=completed&per_page=100'
+    // A run replaced while waiting is cancelled and says nothing about the branch.
+    const select = '.workflow_runs[] | select(.conclusion != "cancelled") | .conclusion'
+    const [last] = run('api', path + query, '--jq', select).split('\n')
+    requireThat(
+      !last || last === 'success',
+      'A última execução completa de "' +
+        workflow +
+        '" na develop falhou. Conserte antes ou, ' +
+        'no PR que conserta, use ' +
+        repairs,
+    )
+  }
+}
+
 function parse(args: string[]) {
   const [id = '', sha = '', ...options] = args
   requireThat(
     /^[1-9]\d*$/.test(id) &&
       /^[a-f0-9]{40}$/.test(sha) &&
       new Set(options).size === options.length &&
-      options.every((option) => option === '--integrar' || option === confirmGates),
-    'Uso: npm run integrar -- NUMERO SHA_COMPLETO [--integrar] [' + confirmGates + ']',
+      options.every((option) => ['--integrar', confirmGates, repairs].includes(option)),
+    'Uso: npm run integrar -- NUMERO SHA_COMPLETO [--integrar] [' +
+      [confirmGates, repairs].join('] [') +
+      ']',
   )
   return {
     id,
     sha,
     merge: options.includes('--integrar'),
     confirmed: options.includes(confirmGates),
+    repair: options.includes(repairs),
   }
 }
 
 /** Recheck the GitHub head immediately before requesting a squash merge. Dry run by default. */
 export function integrate(args: string[], run = gh) {
-  const { id, sha, merge, confirmed } = parse(args)
+  const { id, sha, merge, confirmed, repair } = parse(args)
   const fields =
     'number,url,state,isDraft,headRefName,headRefOid,baseRefName,baseRefOid,isCrossRepository,mergeable,reviewDecision,labels,statusCheckRollup'
   const read = () => {
@@ -254,6 +276,7 @@ export function integrate(args: string[], run = gh) {
   const review = () => {
     const pr = read()
     validate(pr, id, sha, workflowFiles(run, sha))
+    if (!repair) healthyDevelop(run)
     return pr
   }
   // Compared with the branch itself, not with the base recorded in the PR: only a head that

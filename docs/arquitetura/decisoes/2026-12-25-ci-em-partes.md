@@ -1,6 +1,8 @@
 # 2026-12-25-ci-em-partes · CI em partes conforme a mudança
 
-Estado · Aceita · 2026-12-25
+Estado · Substituída · 2026-12-25
+
+Substituída por [Cada PR roda os testes ligados à mudança](2026-12-25-ci-testes-da-mudanca.md), que mantém as partes, a cobertura e a aprovação única. O texto abaixo é histórico.
 
 Substitui o [ADR 0007](0007-paralelismo.md).
 

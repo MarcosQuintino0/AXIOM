@@ -452,7 +452,8 @@ function crashWorker(point: string) {
   const path = join(directory, 'resource.json')
   async function stopAtCrashPoint() {
     process.send({ reservation: session.id, leaseUntil: started + 500 })
-    await new Promise(() => { setInterval(() => {}, 1000) })
+    // The timer holds the promise. Unreachable, it was collected with the session and its lock.
+    await new Promise((resume) => { setInterval(() => process.connected || resume(), 1000) })
   }
   const adapter = {
     id: ${JSON.stringify(policy.adapter)}, target: ${JSON.stringify(target)},

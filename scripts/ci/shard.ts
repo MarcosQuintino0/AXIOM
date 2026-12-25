@@ -1,5 +1,5 @@
 /** Run one part of the planned tests and record what really ran in a manifest. */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { relative, resolve } from 'node:path'
 import { finished } from 'node:stream/promises'
@@ -11,7 +11,7 @@ import { manifest } from '../engineering/cases.js'
 import { withSuiteTemp } from '../engineering/suite-temp.js'
 import { suiteLanes } from '../engineering/test-plan.js'
 import { compact } from './coverage.js'
-import { type Plan, repository } from './plan.js'
+import { type Plan, repository, unpack } from './plan.js'
 import { split } from './split.js'
 import type { FileRun, Manifest } from './verify.js'
 
@@ -85,7 +85,7 @@ async function observe(files: string[], concurrency: number) {
 
 function summarize(files: string[], result: Awaited<ReturnType<typeof observe>>): FileRun[] {
   const rows = new Map(
-    files.map((file) => [file, { file, ms: 0, tests: 0, failed: 0, disabled: 0, text: false }]),
+    files.map((file) => [file, { file, ms: 0, tests: 0, failed: 0, disabled: 0 }]),
   )
   for (const [id, verdict] of result.cases) {
     const empty = id.endsWith(' (no cases)')
@@ -125,7 +125,12 @@ export async function execute(files: string[], workers: number) {
   return rows
 }
 
+/** A complete run also records what each test file used. */
 function trace(output: string) {
+  // A test that runs this script on the repository itself is already being recorded. One that
+  // runs it on a folder of its own records that folder.
+  const { QA_TRACE_TEST: test, QA_TRACE_ROOT: root } = process.env
+  if (test && root === process.cwd()) return
   const preload = new URL('./trace.mjs', import.meta.url).href
   process.env.QA_TRACE_ROOT = process.cwd()
   process.env.QA_TRACE_FILE = output
@@ -140,15 +145,11 @@ function selected(plan: Plan, shard: number, platform: Platform) {
   return split(all, weights(all, platform, saved), plan.shards.length)[shard - 1] ?? []
 }
 
-/** Trace document readers on Linux and keep raw coverage apart from the one of the runner. */
-async function measured(files: string[], platform: Platform, covered: boolean, folder: string) {
-  const traced = resolve(folder, 'trace.txt')
-  if (platform === 'linux') trace(traced)
+/** Keep the raw coverage of the tests apart from the one of this runner. */
+async function measured(files: string[], covered: boolean) {
   if (covered) process.env.NODE_V8_COVERAGE = resolve('coverage/tmp')
   const rows = await execute(files, Math.min(WORKERS, availableParallelism()))
   delete process.env.NODE_V8_COVERAGE
-  const readers = new Set(existsSync(traced) ? readFileSync(traced, 'utf8').split('\n') : [])
-  for (const row of rows) row.text = readers.has(row.file)
   return rows
 }
 
@@ -161,8 +162,7 @@ function conclude(rows: FileRun[], shard: number) {
 }
 
 async function main(env: NodeJS.ProcessEnv) {
-  // type rationale: the plan job output; the part number is validated right below.
-  const plan = JSON.parse(env.PLAN ?? '') as Plan
+  const plan = unpack(env.PLAN ?? '')
   const shard = Number(env.SHARD)
   const platform: Platform = process.platform === 'win32' ? 'windows' : 'linux'
   check(plan.shards.includes(shard), 'Unknown part: ' + env.SHARD)
@@ -170,9 +170,10 @@ async function main(env: NodeJS.ProcessEnv) {
   mkdirSync(folder, { recursive: true })
   const covered = env.QA_COVERAGE === 'true'
   const files = selected(plan, shard, platform)
-  const rows = await measured(files, platform, covered, folder)
-  const report: Manifest = { platform, shard, of: plan.shards.length, files: rows }
   const name = platform + '-' + shard
+  if (plan.tests === 'all') trace(resolve(folder, 'uso-' + name + '.tsv'))
+  const rows = await measured(files, covered)
+  const report: Manifest = { platform, shard, of: plan.shards.length, files: rows }
   writeFileSync(resolve(folder, 'manifest-' + name + '.json'), JSON.stringify(report) + '\n')
   if (covered) compact(process.cwd(), resolve('coverage/tmp'), resolve(folder, 'coverage'), name)
   conclude(rows, shard)

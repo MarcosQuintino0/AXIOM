@@ -1,0 +1,114 @@
+[
+  {
+    "id": "35f67bc2da8be788187780044fc9da93ef1439e107f591fa3433df3ebe44d5ab",
+    "reason": "O modo só de texto foi removido. Revisão desconhecida e mapa inválido, que rodam tudo, agora são conferidos no teste sem mapa utilizável.",
+    "reference": "#145",
+    "replacement": "tests/contracts/ci-pipeline.test.ts",
+    "replacementHash": "d7177cbeba039fcc90c80e4a3f431e37a6e4d725d02307e2cbe45a4f0595344a"
+  },
+  {
+    "id": "3cd46f1b5852ae2d80469002f16b8b4c0d2c244c5903c8f495a5261e96a69be2",
+    "reason": "Não há mais escolha por tipo de arquivo. O teste do mapa gravado confere que renomear, criar ou alterar um arquivo usado escolhe quem o usa.",
+    "reference": "#145",
+    "replacement": "tests/contracts/ci-pipeline.test.ts",
+    "replacementHash": "d7177cbeba039fcc90c80e4a3f431e37a6e4d725d02307e2cbe45a4f0595344a"
+  },
+  {
+    "id": "e1221e65b28d8892fdacc3208162e4d88382c4a7dbe77b6a5aca70948b123701",
+    "reason": "A CI não segue mais imports. O alcance por imports ficou só na conferência local, e o ciclo é exercitado no teste dela.",
+    "reference": "#145",
+    "replacement": "tests/contracts/ci-plan.test.ts",
+    "replacementHash": "8aa5378b459beb484427b8b9983ef573ac18d41cc490a23b364e66815cafe39a"
+  },
+  {
+    "id": "82b7523b282b11f03b09911cff3a39e2dc92853bfc8885c31be42e346b9cc531",
+    "reason": "A mesma exigência: código 1, nome do arquivo parado e nenhum resumo. A expressão aceita o nome em qualquer posição, porque em máquina lenta o outro arquivo também aparece.",
+    "reference": "#145",
+    "replacement": "tests/contracts/ci-pipeline.test.ts",
+    "replacementHash": "d7177cbeba039fcc90c80e4a3f431e37a6e4d725d02307e2cbe45a4f0595344a"
+  },
+  {
+    "id": "1c5d39b7e329e71cb362af3667b29bbc3ef836cea6db1c490092bf2ca25b79e9",
+    "reason": "O modo só de texto foi removido: um documento alterado escolhe quem o leu, conferido no primeiro teste da decisão.",
+    "reference": "#145",
+    "replacement": "tests/contracts/ci-plan.test.ts",
+    "replacementHash": "8aa5378b459beb484427b8b9983ef573ac18d41cc490a23b364e66815cafe39a"
+  },
+  {
+    "id": "4a1acd505019c199c799d1a365d5ae521313014497130c45eaed8adeb0bf59c8",
+    "reason": "A divisão da escolha por tempo medido continua conferida, inclusive com tempo inválido, no teste de máquinas da suíte.",
+    "reference": "#145",
+    "replacement": "tests/contracts/ci-plan.test.ts",
+    "replacementHash": "8aa5378b459beb484427b8b9983ef573ac18d41cc490a23b364e66815cafe39a"
+  },
+  {
+    "id": "130bbfa923651de7c5189f1e9c094a2cede2980aa10dd7a90088fb13d43367a2",
+    "reason": "Decisão registrada: código pronto deixa de rodar a suíte inteira no PR. Os testes da decisão conferem a nova escolha.",
+    "reference": "#145",
+    "replacement": "tests/contracts/ci-plan.test.ts",
+    "replacementHash": "8aa5378b459beb484427b8b9983ef573ac18d41cc490a23b364e66815cafe39a"
+  },
+  {
+    "id": "134df558c1a80394aa4eb178b8d3d7de87bfc756701b94e9494b2adb4a4cd8cb",
+    "reason": "O mesmo crescimento, teto e tempos inválidos são conferidos no teste do plano completo.",
+    "reference": "#145",
+    "replacement": "tests/contracts/ci-plan.test.ts",
+    "replacementHash": "8aa5378b459beb484427b8b9983ef573ac18d41cc490a23b364e66815cafe39a"
+  },
+  {
+    "id": "5310a6360ec9a38848a4fb7b06682e2bad679c67c8491ef8b0b3a7ffd3eefb90",
+    "reason": "A lista do que sempre roda tudo, o PR para a main, o push e a falta de mapa são conferidos um a um no teste novo de dúvida.",
+    "reference": "#145",
+    "replacement": "tests/contracts/ci-plan.test.ts",
+    "replacementHash": "8aa5378b459beb484427b8b9983ef573ac18d41cc490a23b364e66815cafe39a"
+  },
+  {
+    "id": "9348e42e6ed2a0357c274a38382a27594b39fc6821dc2299a23492136d524e82",
+    "reason": "Rascunho e pronto escolhem igual agora. A escolha pelo mapa é conferida nos testes da decisão e no teste com gravação real.",
+    "reference": "#145",
+    "replacement": "tests/contracts/ci-plan.test.ts",
+    "replacementHash": "8aa5378b459beb484427b8b9983ef573ac18d41cc490a23b364e66815cafe39a"
+  },
+  {
+    "id": "bf4c5914cf3ba9a95de577ac8c2aede26989609caa8d8ab5756e282cd239a154",
+    "reason": "A mesma tabela de recusas, sem a lista de documentos, que deixou de existir, e com o plano sem partes.",
+    "reference": "#145",
+    "replacement": "tests/contracts/ci-plan.test.ts",
+    "replacementHash": "8aa5378b459beb484427b8b9983ef573ac18d41cc490a23b364e66815cafe39a"
+  },
+  {
+    "id": "ff975136da295519af434bafca57df8f7ff0d02e00e68d8753a36eb32ff5990c",
+    "reason": "O modo só de texto foi removido, então o Windows não tem mais aprovação sem suíte.",
+    "reference": "#145",
+    "replacement": "tests/contracts/ci-plan.test.ts",
+    "replacementHash": "8aa5378b459beb484427b8b9983ef573ac18d41cc490a23b364e66815cafe39a"
+  },
+  {
+    "id": "8c46600403ec2d52ad84ae8b2586a93d8191ae501a5b5333ed1c221b6e370388",
+    "reason": "A lista de testes de documentos deixou de existir. A atualização dos tempos continua conferida.",
+    "reference": "#145",
+    "replacement": "tests/contracts/ci-plan.test.ts",
+    "replacementHash": "8aa5378b459beb484427b8b9983ef573ac18d41cc490a23b364e66815cafe39a"
+  },
+  {
+    "id": "3cfa937bcdbe73b3fed59f6387e53a6315065d2a9e19b4661000129ee01ede1f",
+    "reason": "A escolha local passou a seguir só os imports. O lockfile e o limite de tamanho continuam conferidos.",
+    "reference": "#145",
+    "replacement": "tests/contracts/ci-plan.test.ts",
+    "replacementHash": "8aa5378b459beb484427b8b9983ef573ac18d41cc490a23b364e66815cafe39a"
+  },
+  {
+    "id": "5610a785c552fd79048afd0bd93533a2a01c5e7a98fd17015e1f7fc6a3da9b97",
+    "reason": "O modo só de texto foi removido: a CI sempre roda o conjunto completo de verificadores, sem lista paralela.",
+    "reference": "#145",
+    "replacement": "tests/contracts/ci-plan.test.ts",
+    "replacementHash": "8aa5378b459beb484427b8b9983ef573ac18d41cc490a23b364e66815cafe39a"
+  },
+  {
+    "id": "22de6b4334f2c8314ecb6a74ff6c7ddfc1797452baef27b41e0b2c379e344cd8",
+    "reason": "O nome do modo mudou. A saída publicada continua conferida linha a linha.",
+    "reference": "#145",
+    "replacement": "tests/contracts/ci-shard.test.ts",
+    "replacementHash": "96ba26a94ad1f9bc9aaef96e9269bb5c2d0c402e0c320b93db195de34faa23dc"
+  }
+]
