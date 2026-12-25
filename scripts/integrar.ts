@@ -87,9 +87,11 @@ function passed(check: Check) {
   if (check.__typename !== 'CheckRun') return check.state === 'SUCCESS'
   if (check.status !== 'COMPLETED') return false
   if (check.conclusion === 'SUCCESS') return true
-  // The approvals already failed for any job that the plan required and did not run.
+  // The approvals already failed for any job that the plan required and did not run. A run
+  // replaced by a newer one also leaves cancelled jobs behind, under names never repeated.
   if (!workflows.includes(check.workflowName ?? '')) return false
-  return check.conclusion === 'SKIPPED' || check.name === draftApproval
+  const dispensed = ['SKIPPED', 'CANCELLED'].includes(check.conclusion ?? '')
+  return dispensed || check.name === draftApproval
 }
 
 function validateChecks(all: Check[]) {

@@ -100,6 +100,7 @@ test('each platform must provide one complete suite and one independent static c
 test('accepts jobs dispensed by the plan and only the latest run of each job', () => {
   for (const checks of [
     [...required, skipped, ok('Qualidade', 'Aprovação de rascunho')],
+    [...required, { ...ok('Qualidade', 'Testes Linux (matrix)'), conclusion: 'CANCELLED' }],
     [
       at(linux, '2026-01-01T10:00:00Z', { conclusion: 'FAILURE' }),
       at(linux, '2026-01-02T10:00:00Z'),
@@ -132,6 +133,10 @@ test('rejects another source, main, a draft, pending checks or ambiguous validat
     { statusCheckRollup: [...required, { ...skipped, conclusion: 'FAILURE' }] },
     { statusCheckRollup: [...required, { ...skipped, status: 'IN_PROGRESS', conclusion: '' }] },
     { statusCheckRollup: [...required, { ...skipped, workflowName: 'Other' }] },
+    {
+      statusCheckRollup: [...required, { ...skipped, workflowName: 'X', conclusion: 'CANCELLED' }],
+    },
+    { statusCheckRollup: [linux, { ...windows, conclusion: 'CANCELLED' }] },
     { statusCheckRollup: [...required, { __typename: 'StatusContext', state: 'PENDING' }] },
     {
       statusCheckRollup: [
