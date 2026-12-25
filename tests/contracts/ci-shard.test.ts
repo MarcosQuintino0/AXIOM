@@ -105,9 +105,10 @@ test('publishes the plan for the other jobs and weighs files by system', (t) => 
   const output = join(root, 'output')
   publish({ mode: 'texto', windows: false, tests: ['a'], shards: [1] }, output, 5)
   assert.match(readFileSync(output, 'utf8'), /mode=texto\nwindows=false\nshards=\[1\]\nstarted=5/)
-  const reviewed = 'tests/unit/scenarios.test.ts'
-  const saved = { linux: { [reviewed]: 10, b: 10 } }
-  assert.deepEqual(weights([reviewed, 'b'], 'linux', saved), { [reviewed]: 5, b: 10 })
-  assert.deepEqual(weights([reviewed, 'b'], 'windows', saved), saved.linux)
+  const alone = 'tests/contracts/consumer-install.test.ts'
+  const saved = { linux: { [alone]: 8, b: 8 }, windows: { [alone]: 4, b: 4 } }
+  assert.deepEqual(weights([alone, 'b'], 'linux', saved), { [alone]: 8, b: 2 })
+  assert.deepEqual(weights([alone, 'b'], 'windows', saved), { [alone]: 4, b: 1 })
+  assert.deepEqual(weights(['b'], 'windows', { linux: { b: 8 } }), { b: 2 })
   assert.deepEqual(weights(['b'], 'linux', {}), {})
 })
