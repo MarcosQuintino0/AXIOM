@@ -51,7 +51,7 @@ function project(t: TestContext) {
 /** A project whose first test reads src/a.ts, lists docs and runs the built copy of src/b.ts. */
 function recorded(t: TestContext) {
   const made = project(t)
-  const { root, write, node, commit } = made
+  const { root, write, node, commit, git } = made
   write('.gitignore', 'artifacts/\ndist/\noutputs\n')
   write('src/a.ts', 'export const a = 1\n')
   write('dist/b.js', 'export const b = 1\n')
@@ -80,7 +80,8 @@ test('uses', () => {
     assert.equal(joined.status, 0, joined.stderr)
   }
   const chosen = () => {
-    commit()
+    git('add', '-A')
+    git('commit', '-q', '--allow-empty', '-m', 'change')
     const output = join(root, 'outputs')
     rmSync(output, { force: true })
     const event = { QA_EVENT: 'pull_request', QA_TARGET: 'develop', QA_BASE_SHA: base }
@@ -206,14 +207,21 @@ test('the local check runs only the changed tests after a broad change', (t) => 
 function part(
   t: TestContext,
   files: Record<string, string>,
-  { shard = '1', tests = Object.keys(files) } = {},
+  { shard = '1', tests = Object.keys(files), silence = '300000' } = {},
 ) {
   const { root, write, node } = project(t)
   for (const [file, text] of Object.entries(files)) write(file, text)
   const temp = join(root, 'temp')
   mkdirSync(temp)
   const plan = JSON.stringify({ mode: 'mudanca', windows: false, tests, shards: [1] })
-  const env = { PLAN: plan, SHARD: shard, TMPDIR: temp, TMP: temp, TEMP: temp }
+  const env = {
+    PLAN: plan,
+    SHARD: shard,
+    TMPDIR: temp,
+    TMP: temp,
+    TEMP: temp,
+    QA_SILENCE_MS: silence,
+  }
   const result = node('shard.ts', env)
   return { ...result, manifest: existsSync(join(root, 'artifacts/ci')) }
 }
@@ -230,6 +238,17 @@ test('a part whose results cannot be attributed fails instead of being recorded'
   assert.equal(unknown.manifest, false)
 })
 
+test('a file that never ends fails the part with its name in the log', (t) => {
+  // Ends by itself later, so that no process is left on the computer.
+  const open = passing + 'setTimeout(() => {}, 15_000)\n'
+  const files = { 'tests/unit/a.test.ts': passing, 'tests/unit/open.test.ts': open }
+  const stuck = part(t, files, { silence: '4000' })
+  assert.equal(stuck.status, 1, stuck.stderr)
+  // A slow machine may still be running the other file, which is then listed too.
+  assert.match(stuck.stderr, /Parado há 4 s: .*tests\/unit\/open\.test\.ts/)
+  assert.doesNotMatch(stuck.stdout, /Parte 1:/)
+})
+
 test('a cleanup failure after complete results does not fail the part', (t) => {
   const locked = part(t, {
     'tests/unit/removes.test.ts': `import { rmSync } from 'node:fs'
@@ -244,7 +263,7 @@ test('removes the temporary folder', () => rmSync(tmpdir(), { recursive: true, f
 })
 
 test('an approval without its plan or results is refused', (t) => {
-  const { write, node } = project(t)
+  const { node } = project(t)
   const empty = node('verify.ts', { QA_PLATFORM: 'linux' })
   assert.equal(empty.status, 1)
   assert.match(empty.stdout, /Trabalho exigido sem sucesso: plan/)

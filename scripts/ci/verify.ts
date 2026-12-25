@@ -2,7 +2,9 @@
 import { appendFileSync, globSync, readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
-import { type Plan, unpack } from './plan.ts'
+import type { Plan } from './plan.ts'
+
+type Plans = typeof import('./plan.ts')
 
 export interface FileRun {
   file: string
@@ -96,10 +98,13 @@ export function summary(evidence: Evidence, errors: string[], minutes: number) {
   ].join('\n')
 }
 
-function main(env: NodeJS.ProcessEnv) {
+async function main(env: NodeJS.ProcessEnv) {
+  // Node runs this file without the compiler, so the sibling is loaded by its real name.
+  // type rationale: the same module that the other scripts import.
+  const plans = (await import(String(new URL('./plan.ts', import.meta.url)))) as Plans
   const all = globSync('tests/**/*.test.ts').map((file) => file.replaceAll('\\', '/'))
   const evidence: Evidence = {
-    plan: unpack(env.PLAN || '{"mode":"completo","tests":"all","shards":[]}'),
+    plan: plans.unpack(env.PLAN || '{"mode":"completo","tests":"all","shards":[]}'),
     platform: env.QA_PLATFORM === 'windows' ? 'windows' : 'linux',
     // type rationale: the needs context that GitHub serializes.
     needs: JSON.parse(env.NEEDS ?? '{}') as Evidence['needs'],
@@ -115,4 +120,5 @@ function main(env: NodeJS.ProcessEnv) {
   if (errors.length) process.exitCode = 1
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.env)
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  await main(process.env)

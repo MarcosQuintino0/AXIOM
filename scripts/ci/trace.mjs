@@ -30,7 +30,7 @@ function write(kind, value) {
 
 /** Repository path of a target, '.' for the root, or nothing when it is outside. */
 function inside(target) {
-  if (typeof target !== 'string' && !(target instanceof URL)) return
+  if (typeof target !== 'string' && !(target instanceof url.URL)) return
   let path
   try {
     path = String(target).startsWith('file:') ? url.fileURLToPath(target) : String(target)
@@ -69,7 +69,7 @@ function copied(source) {
 /** A pattern lists the folder before its first wildcard, with subfolders when it goes deeper. */
 function globbed(patterns, options) {
   const base = options?.cwd ?? '.'
-  const cwd = base instanceof URL ? url.fileURLToPath(base) : String(base)
+  const cwd = base instanceof url.URL ? url.fileURLToPath(base) : String(base)
   for (const pattern of [patterns].flat()) {
     const parts = String(pattern).replaceAll('\\', '/').split('/')
     const wild = parts.findIndex((part) => /[*?[{]/.test(part))
@@ -171,7 +171,9 @@ function watchWorkers() {
     constructor(script, options) {
       const apart = options?.env && options.env !== workers.SHARE_ENV
       const text = options?.eval || String(script).startsWith('data:')
-      if (text || apart || options?.execArgv) write('X', 'worker')
+      // esbuild, which tsx calls for each source, only transforms what it receives.
+      const service = new Error().stack.includes('startWorkerThreadService')
+      if (!service && (text || apart || options?.execArgv)) write('X', 'worker')
       super(script, options)
     }
   }

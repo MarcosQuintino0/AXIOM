@@ -83,6 +83,14 @@ test('a complete plan gets more machines as the suite grows, up to a limit', () 
     return decide({ ...pr, event: 'push' }, { tests, times }, []).shards.length
   }
   assert.deepEqual([parts(1000), parts(2_900_000), parts(90_000_000)], [6, 7, 8])
+  // type rationale: a hand-edited file may carry any value.
+  for (const bad of ['abc', {}, NaN, -5, 0] as unknown[] as number[]) {
+    assert.equal(parts(bad), 6)
+    const chosen = decide(pr, { tests, times: { [price]: bad, [git]: bad } }, [
+      { map, delta: delta(['src/price.ts']) },
+    ])
+    assert.deepEqual(chosen.shards, [1])
+  }
 })
 
 test('the chosen list survives the trip between jobs', () => {
@@ -116,7 +124,7 @@ test('parts are deterministic, balanced by duration and keep every file', () => 
   assert.deepEqual(parts, split(['a', 'b', 'c', 'd', 'new'], times, 2))
   assert.deepEqual(parts, [
     ['a', 'c'],
-    ['b', 'd', 'new'],
+    ['b', 'new', 'd'],
   ])
 })
 
@@ -162,6 +170,7 @@ test('approves only when every required job passed and every planned file ran on
     { manifests: [first, part(2, row('two', { disabled: 1 }))] },
     { manifests: [first, part(2, row('two', { tests: 0 }))] },
     { manifests: [first, { ...second, platform: 'windows' as const }] },
+    { plan: { ...good.plan, shards: [] }, platform: 'windows' as const, manifests: [] },
   ]) {
     const errors = verify({ ...good, ...change })
     assert.notDeepEqual(errors, [], JSON.stringify(change))

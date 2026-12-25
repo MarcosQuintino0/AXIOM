@@ -62,8 +62,12 @@ export interface Repository {
 const count = (length: number, most = SHARDS) =>
   Array.from({ length: Math.min(most, length) }, (_, index) => index + 1)
 
+/** The file is edited by hand and by tools: anything but a positive number is not a time. */
+const measured = (ms: unknown) =>
+  typeof ms === 'number' && Number.isFinite(ms) && ms > 0 ? ms : UNMEASURED_MS
+
 const workOf = (tests: string[], times: Repository['times']) =>
-  tests.reduce((total, file) => total + (times[file] ?? UNMEASURED_MS), 0)
+  tests.reduce((total, file) => total + measured(times[file]), 0)
 
 /** Every test on both systems: the answer whenever there is doubt. */
 export function complete({ tests, times }: Repository): Plan {
@@ -205,6 +209,7 @@ export function pack(plan: Plan) {
   return JSON.stringify({ ...plan, tests })
 }
 
+/** Read a plan whose list may be compressed. */
 export function unpack(text: string): Plan {
   // type rationale: output of the plan job of this run, written by pack().
   const plan = JSON.parse(text) as Plan | (Omit<Plan, 'tests'> & { tests: string })
