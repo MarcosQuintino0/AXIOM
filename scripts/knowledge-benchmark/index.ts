@@ -7,6 +7,7 @@ import { exercises } from './cases.js'
 import { parseChallenge } from './challenge.js'
 import { diagnose } from './diagnose.js'
 import { measure } from './measure.js'
+import { summarizeOutcomes } from './outcomes.js'
 import { compareParity, decodeParity, readParity } from './parity.js'
 import { sealBatch } from './seal.js'
 import { summarizeStages } from './stages.js'
@@ -22,14 +23,20 @@ const options = {
   parity: flag,
   audit: flag,
   seal: flag,
+  outcomes: flag,
 }
 
-const measurements = ['parity', 'seal', 'audit'] as const
+const measurements = ['parity', 'seal', 'audit', 'outcomes'] as const
 
 async function measureInput(mode: (typeof measurements)[number]) {
   const input = decodeParity(await readParity(process.stdin))
   if (mode === 'parity') return compareParity(input)
   if (mode === 'seal') return sealBatch(input)
+  if (mode === 'outcomes') {
+    const summary = summarizeOutcomes(input)
+    if (summary.signals.length) process.exitCode = 2
+    return summary
+  }
   const result = auditPilot(input)
   if (result.vetoes.length) process.exitCode = 2
   return result

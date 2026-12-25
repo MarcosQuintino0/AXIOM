@@ -270,10 +270,10 @@ ambientes. Ver [experimento](../../evals/experiments/2026-12-25-paridade-conheci
 
 ## Fechar tentativas e verificar a margem do piloto
 
-Use estes dois modos separadamente, com JSON UTF-8 pela entrada padrão,
-até 16.000.000 bytes. Ambos recusam combinações de opções e formato
+Use estes três modos separadamente, com JSON UTF-8 pela entrada padrão,
+até 16.000.000 bytes. Os três recusam combinações de opções e formato
 inválido com código 1. Não envie conteúdo de missão, resposta, caminho
-de arquivo ou chave. Guarde as entradas, identificadores e resultados
+de arquivo ou gabarito detalhado. Guarde as entradas, identificadores e resultados
 detalhados no laboratório, fora do projeto.
 
 ### Antes de liberar a correção
@@ -344,6 +344,56 @@ vetos numéricos, retorna 0. Inspecione também a dificuldade das tarefas,
 o custo, os controles e o isolamento. O resultado não é um teste de
 equivalência, uma aprovação do método ou uma decisão sobre o produto.
 Ver [segundo ciclo](../../evals/experiments/2026-12-25-afericao-conhecimento.md).
+
+### Detectar perdas que se compensam no total
+
+Somente no ambiente de correção, depois de conferir a entrega, execute
+`npm run --silent knowledge:benchmark -- --outcomes` com um único objeto
+JSON pela entrada padrão. Não encaminhe o objeto ao operador nem registre
+as avaliações individuais no Git. Não use junto com outros modos.
+
+| Campo | Conteúdo |
+| --- | --- |
+| `batch` | Objeto original enviado a `--seal`, com atribuições e recibos. |
+| `digest` | Valor devolvido por `--seal`, guardado separadamente antes da correção. |
+| `judgments` | Uma avaliação por tentativa, inclusive falhas. |
+
+Cada avaliação tem os nove campos abaixo. Os cinco últimos são booleanos.
+
+| Campo | Significado |
+| --- | --- |
+| `attempt`, `delivery` | Mesmos valores do recibo. |
+| `target` | Resultado esperado da tarefa, igual no par, entre `correct`, `defect`, `missing` e `conflict`. |
+| `decision` | Decisão entregue, do mesmo vocabulário. Use `none` somente para recibo `failed`. |
+| `action` | Executou a operação correta conforme o pedido. |
+| `initial` | Tinha uma rota completa de evidência na primeira entrega de fontes. |
+| `final` | Recebeu uma rota completa em algum momento, incluindo a primeira entrega. |
+| `cited` | As citações recebidas atendem à regra de correção para o caso. |
+| `reason` | A justificativa está correta e fiel ao observado. |
+
+Para lacuna ou conflito sem solução, marque `initial` e `final` como
+`false`. Verifique se as citações justificam a abstenção, aceitando
+ausência de fonte quando a rubrica permitir. Em uma falha de entrega,
+preserve a operação e as evidências observadas, mas marque `cited` e
+`reason` como `false`. Cada decisão sem prova entra em uma única etapa
+de falha. A ordem de prioridade é entrega, ação, recuperação, decisão,
+citação e justificativa. É uma classificação para triagem. Não determina
+a causa do erro.
+
+O relatório `knowledge-outcomes/1` contém somente contagens e sinais.
+Aponte como falso alarme qualquer acusação sem defeito esperado, mesmo
+sem comprovação. Se o controle comprovou três defeitos e a candidata
+trocou um por outro, o relatório mostra uma perda e um ganho.
+
+- Código 1 indica entrada inválida, inclusive lacre divergente.
+- Código 2 sinaliza defeito perdido (`LOST_DEFECT`), novo falso alarme
+  (`NEW_FALSE_ALARM`) ou tentativa sem entrega (`INCOMPLETE_DELIVERY`).
+- Código 0 indica apenas ausência desses sinais.
+
+O [registro da decisão](../arquitetura/decisoes/2026-12-25-desfechos-conhecimento.md)
+detalha os limites. Só use `pairs` na análise de tamanho de amostra
+quando cada par representar uma família independente. Não transforme
+repetições da mesma tarefa em famílias adicionais.
 
 ## Assunto na retomada da investigação
 

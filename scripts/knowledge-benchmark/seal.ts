@@ -132,7 +132,7 @@ function digestLines(lines: string[]) {
  * Check that a paired batch is closed: every assigned attempt has exactly one opaque receipt.
  * This does not certify isolation, authorship, independence between families or any gain.
  */
-export function sealBatch(input: unknown): Seal {
+export function checkedBatch(input: unknown) {
   const fields = readFields(input, inputKeys, 'Invalid seal input')
   const assignments = readList(fields.assignments, 'Invalid seal assignments').map(parseAssignment)
   const receipts = readList(fields.receipts, 'Invalid seal receipts').map(parseReceipt)
@@ -140,7 +140,7 @@ export function sealBatch(input: unknown): Seal {
   const pairs = countPairs(assignments)
   const lines = matchReceipts(assignments, receipts)
   const completed = receipts.filter(({ status }) => status === 'completed').length
-  return {
+  const seal: Seal = {
     protocol,
     pairs,
     sessions: assignments.length,
@@ -148,4 +148,10 @@ export function sealBatch(input: unknown): Seal {
     failed: receipts.length - completed,
     digest: digestLines(lines),
   }
+  return { assignments, receipts, seal }
+}
+
+/** Only aggregates may leave the evaluator. */
+export function sealBatch(input: unknown): Seal {
+  return checkedBatch(input).seal
 }

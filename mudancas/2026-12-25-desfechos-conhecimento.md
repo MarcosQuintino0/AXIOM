@@ -1,0 +1,1 @@
+O benchmark do Knowledge Core ganhou `--outcomes`. O corretor consegue identificar um defeito perdido mesmo que outro compense o total, separar falsos alarmes novos e contar as tentativas sem entrega. O comando usa o lote já lacrado e devolve apenas totais. A busca operacional permanece igual. Impacto MINOR.
