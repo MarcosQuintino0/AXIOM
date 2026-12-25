@@ -493,3 +493,37 @@ test('a note for people does not ask for a new proof', (context) => {
   put(suite, 'dados/item.ts', 'export const item = 1\n')
   assert.notEqual(suiteHash(suite), before)
 })
+
+test('a permission is checked on the screen, not only through the API', (context) => {
+  const { suite } = valid(context)
+  const found = (needs: string, tipo = 'permissao') => {
+    const second = { ...CASE, id: 'IT-02', tipo }
+    put(suite, 'tools/plano.json', planText({ cases: [CASE, second] }))
+    const body = `const nome = 'fixo'
+    // Preparação
+    // Ação
+    // Validação
+    expect(nome).toBe('fixo')`
+    const other = `  test('não deve deixar a leitura criar', { tag: '@IT-02' }, async (${needs}) => {\n${body}\n  })`
+    put(suite, 'tests/itens/salvar.spec.ts', specText(`${passing}\n${other}`))
+    return codes(suite).filter((code) => code.endsWith('-sem-tela'))
+  }
+  const fixtures = (text: string) =>
+    put(
+      suite,
+      'suporte/teste.ts',
+      `import { test as base } from '@playwright/test'\nexport const test = base.extend({\n${text}\n})\nexport { expect } from '@playwright/test'\n`,
+    )
+  assert.deepEqual(found('{ request, limpeza }'), ['permissao-sem-tela'])
+  assert.deepEqual(found('{ request }', 'negativo'), ['teste-sem-tela'])
+  assert.deepEqual(found('{ page }'), [])
+  fixtures(`itens: async ({ request }, usar) => usar(request),
+  gravados: [async ({ itens }, usar) => usar(itens), { timeout: 1 }],
+  lista: ({ page }, usar) => usar(page),
+  cadastro: ({ lista }, usar) => usar(lista),
+  deFora: importado,`)
+  assert.deepEqual(found('{ gravados }'), ['permissao-sem-tela'])
+  assert.deepEqual(found('{ gravados, cadastro: tela }'), [])
+  // What cannot be read here is left to the reviewer.
+  assert.deepEqual(found('{ deFora }'), [])
+})

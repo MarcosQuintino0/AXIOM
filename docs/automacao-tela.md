@@ -42,7 +42,7 @@ O título de um teste começa com "deve" e o código do caso fica na etiqueta, `
 
 ## Conferir
 
-`qa automation web check` lê a suíte sem executá-la. Ele bloqueia, entre outros pontos, trecho que não está na fonte, código ou tela usados como fonte, caso sem teste, teste sem caso, teste pulado ou focado, espera por tempo fixo e conferência que não compara nada. Avisa quando o trecho corta a frase da fonte ou quando dois testes médios são iguais. Também recusa teste sem as três partes, título que não começa com "deve", nome de uma letra, função dentro de lista de casos e pergunta que não está em `docs/perguntas-e-respostas.md`. O lint da suíte, que roda na prova, recusa também clique forçado, conversão forçada de tipo e recusa que aceitaria um erro 500.
+`qa automation web check` lê a suíte sem executá-la. Ele bloqueia, entre outros pontos, trecho que não está na fonte, código ou tela usados como fonte, caso sem teste, teste sem caso, teste pulado ou focado, espera por tempo fixo e conferência que não compara nada. Avisa quando o trecho corta a frase da fonte ou quando dois testes médios são iguais. Também recusa teste sem as três partes, título que não começa com "deve", nome de uma letra, função dentro de lista de casos e pergunta que não está em `docs/perguntas-e-respostas.md`. Caso de permissão que não abre a tela é recusado, e outro teste que só usa a API gera um aviso. O lint da suíte, que roda na prova, recusa também clique forçado, conversão forçada de tipo e recusa que aceitaria um erro 500.
 
 ## Provar
 

@@ -11,10 +11,11 @@ import { INVARIANTS } from '../invariants.js'
 import { type Plan, readPlan } from '../plan.js'
 import { checkActions } from './actions.js'
 import { checkCode } from './assertions.js'
-import { checkCases } from './cases.js'
+import { checkCases, type DeclaredTest } from './cases.js'
 import { checkConditions } from './conditions.js'
 import { checkLocators } from './locators.js'
 import { alert, blocker, type Issue } from './model.js'
+import { checkScreen } from './screen.js'
 import { checkSources } from './sources.js'
 import { checkStructure } from './structure.js'
 import { checkWriting } from './writing.js'
@@ -38,7 +39,7 @@ function codeFiles(suite: string, folder: string): string[] {
   })
 }
 
-function codeIssues(suite: string, plan: Plan) {
+function codeIssues(suite: string, plan: Plan, tests: DeclaredTest[]) {
   const invariant = new Set(
     plan.casos.filter(({ regra }) => Object.hasOwn(INVARIANTS, regra)).map(({ id }) => id),
   )
@@ -55,6 +56,7 @@ function codeIssues(suite: string, plan: Plan) {
     ...files.flatMap(({ file, text }) => checkConditions(file, text)),
     ...files.flatMap(({ file, text }) => checkLocators(file, text)),
     ...checkActions(plan, specs),
+    ...checkScreen(plan, tests, files),
     ...checkStructure(specs, invariant),
     ...files.flatMap(({ file, text }) => checkWriting(file, text)),
   ]
@@ -116,7 +118,7 @@ function planIssues(suite: string): Issue[] {
     ...inventory.problems
       .filter(({ code }) => PARAMETER_CODES.has(code))
       .map(({ file, line }) => blocker('tabela-ilegivel', `${file}:${line ?? 1}`, TABLE)),
-    ...codeIssues(suite, plan),
+    ...codeIssues(suite, plan, inventory.cases),
   ]
 }
 

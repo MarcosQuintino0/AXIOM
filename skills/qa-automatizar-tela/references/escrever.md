@@ -19,7 +19,8 @@ Depois percorra a lista e use o que se aplica:
 - **Caminho principal** até o efeito final, relido depois de recarregar ou por outra via.
 - **Limites**: o último valor aceito e o primeiro recusado, dos dois lados. Texto com espaços nas pontas quando a regra fala em tamanho.
 - **Recusas**: nada foi gravado e a tela não anuncia sucesso.
-- **Permissão e estado**: quem pode e quem não pode; ação indisponível fora do estado certo.
+- **Permissão**: quem pode e quem não pode, sempre pela tela. Entre com o perfil proibido e abra o lugar onde a ação fica. Se a fonte diz o que ele vê ali, confira isso. Se ela só diz quem pode, confira que nada foi gravado e leve a dúvida à conversa: "a tela pode oferecer a ação e recusar só no fim?". No mesmo teste, a chamada direta com esse perfil mostra que o servidor também recusa. O `check` barra o caso `permissao` que não abre a tela.
+- **Estado**: ação indisponível fora do estado certo.
 - **Cálculo**: valores desiguais e quantidades maiores que 1, com o esperado calculado por você a partir da regra. Dados redondos ou iguais escondem erro.
 - **Listas**: filtro com itens que entram e itens que ficam de fora, ordem com três valores distintos, borda de data. Troca de página com três páginas, a última com um item: com duas, um salto errado cai na última e passa despercebido.
 - **Limite que não dá para criar**, como um registro às 23:59 de ontem: confira o que a tela pede ao servidor, quando a fonte define esse limite, ou simule a resposta. Só diga que ficou sem proteção depois de tentar os dois.
