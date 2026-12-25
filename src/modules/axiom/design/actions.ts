@@ -46,5 +46,5 @@ export interface FormProps extends ButtonProps {
 export function form({ id, ...props }: FormProps) {
   const hidden = (name: string, value: string) =>
     `<input type="hidden" name="${name}" value="${esc(value)}">`
-  return `<form method="post" action="/">${hidden('csrf', props.csrf)}${hidden('id', id)}${hidden('op', props.op)}${props.bodyHtml ?? ''}${button(props)}</form>`
+  return `<form method="post" action="./">${hidden('csrf', props.csrf)}${hidden('id', id)}${hidden('op', props.op)}${props.bodyHtml ?? ''}${button(props)}</form>`
 }

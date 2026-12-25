@@ -131,7 +131,7 @@ test('cancellation, absent version, healthy checks and safe error states', async
   const ticket = space.snapshot.tickets.find((entry) => entry.id === '1843')
   const scope = space.profile.scopes.find((entry) => entry.id === '1843')
   assert.ok(ticket && scope)
-  const queue = () => read('activities')
+  const queue = () => read('activities&show=all')
   assert.match(await queue(), />Aprovado</)
   scope.version = 'lab-2'
   assert.doesNotMatch(await queue(), />Aprovado</)

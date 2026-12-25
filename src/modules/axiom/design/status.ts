@@ -38,6 +38,7 @@ const table: Record<Domain, Record<string, Status>> = {
     failed: make('Reprovado', 'fail', 'x'),
     unknown: inconclusive,
     running,
+    waiting: make('Aguarda aprovação', 'warn', 'ask'),
     paused: make('Em pausa', 'warn', 'pause'),
     interrupted: make('Interrompido', 'warn', 'pause'),
     error: make('Erro', 'fail', 'warn'),
