@@ -364,6 +364,9 @@ test('blocks exchanged expected values between two critical requirements', async
       'RES-01-A:changed:expected-changed',
       'RES-01-B:changed:expected-changed',
     ])
+    // Every comparison still runs green, and the exchange blocks anyway.
+    assert.equal(result.report.summary.proven, 2)
+    assert.equal(result.report.status, 'blocked')
     assert.deepEqual(result.guarded.sort(), ['RES-01-A', 'RES-01-B'])
   }
 })

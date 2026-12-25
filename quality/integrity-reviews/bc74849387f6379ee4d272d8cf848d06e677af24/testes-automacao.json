@@ -75,5 +75,12 @@
     "reference": "#113",
     "replacement": "tests/unit/automation-project.test.ts",
     "replacementHash": "15b2eec7b8da56cefccc221f0970b4b35b84ef353cb07dd76a1f499a82745891"
+  },
+  {
+    "id": "687af2fd596f11d4d6b12dd8340bb3cba3eeabc852932f9d6800149d73d7eb04",
+    "reason": "O teste repetia um bloqueio já conferido. A conferência de que a rodada verde também bloqueia passou para o teste da troca de esperados, no mesmo arquivo. Dois defeitos plantados continuam pegos.",
+    "reference": "#116",
+    "replacement": "tests/unit/automation-maintenance-critical.test.ts",
+    "replacementHash": "d36b4ad97bed09cae9cc74bddf9a78233ac1cd726ff10fb392b3a1539d868572"
   }
 ]
