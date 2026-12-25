@@ -246,3 +246,37 @@ test('portfolio distinguishes empty, blank and nonempty inputs and credits the f
   assert.equal(operation.onlyBoolean, undefined)
   assert.deepEqual(operation.check, { run: 'E4', step: 2, source: 1, outcome: 'failed' })
 })
+
+test('the next sample of a small space observes the most values not yet tried', () => {
+  const two = [1, 2]
+  const combined = {
+    ...scenario,
+    parameters: { plan: two, channel: two, region: two },
+    steps: [
+      {
+        action: 'api',
+        url: '/fee',
+        query: {
+          plan: { $param: 'plan' },
+          channel: { $param: 'channel' },
+          region: { $param: 'region' },
+        },
+        saveAs: 'fee',
+      },
+    ],
+  }
+  const tried: ExplorationAttempt = {
+    number: 1,
+    scenario: 'fees',
+    phase: 'case',
+    variant: { indices: [0, 0, 0], removed: [] },
+    outcome: 'passed',
+    run: 'E1',
+  }
+  const budget = { runs: 8, steps: 20, stop: false }
+  for (const seed of ['one', 'two', 'three', 'four', 'five']) {
+    const spec = explorationSpec(runFixture({}), { seed, scenarios: [combined] }, 8)
+    const next = present(selectWork(spec, [tried], budget).selected)
+    assert.deepEqual(next.variant.indices, [1, 1, 1], seed)
+  }
+})

@@ -81,3 +81,31 @@ test('reads OpenAPI in JSON and ignores non-operations', () => {
   assert.deepEqual(openApiOperations(json), [{ metodo: 'GET', caminho: '/a' }])
   assert.deepEqual(openApiOperations('info:\n  title: x\n'), [])
 })
+
+test('points at a query inside a for loop and at an eager relationship', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'qa-perf-clues-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const code = [
+    'public class CartService {',
+    '    private final ItemRepository items;',
+    '    @OneToMany(fetch = FetchType.EAGER)',
+    '    private List<Item> lines;',
+    '    @OneToMany(fetch = FetchType.LAZY)',
+    '    private List<Item> history;',
+    '    public void load(List<UUID> ids) {',
+    '        for (UUID id : ids) {',
+    '            items.findById(id);',
+    '        }',
+    '        for (UUID id : ids) {',
+    '            total += 1;',
+    '        }',
+    '    }',
+    '}',
+  ]
+  writeFileSync(join(root, 'CartService.java'), code.join('\n'))
+  const clues = buildMap(['.'], undefined, root).sinais.map((item) => [item.tipo, item.linha])
+  assert.deepEqual(clues, [
+    ['eager', 3],
+    ['consulta-em-loop', 9],
+  ])
+})

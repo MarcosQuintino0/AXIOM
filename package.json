@@ -88,7 +88,6 @@
     "skills:lab": "tsx scripts/skills-lab.ts",
     "guide:study": "tsx scripts/guide-study.ts",
     "evidence:trace": "tsx scripts/evidence-trace.ts",
-    "termometro": "tsx scripts/thermometer/run.ts",
     "lint:policy": "tsx scripts/check-protection.ts",
     "axiom": "node dist/cli/axiom.js"
   },
