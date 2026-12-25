@@ -21,7 +21,6 @@ import { searchKnowledge } from '../src/modules/knowledge/index.js'
 import { taskContext } from '../src/modules/knowledge/task.js'
 import { scenarioPlan } from '../src/modules/scenarios/index.js'
 import { continuityCommand } from './knowledge-continuity.js'
-import { renderKnowledgeMap } from './knowledge-map/index.js'
 
 const usage =
   'Expected sync|view|history|map|query|inventory|preview|apply|context|scenarios|rehearse QA_ROOT SCOPE.json [arguments]'
@@ -68,7 +67,7 @@ function catalogAction(root: string, scope: ReturnType<typeof readKnowledgeScope
   return action === 'inventory' ? inventory(root, scope, argument) : preview(root, scope, argument)
 }
 
-function run([action, directory, file, argument, ...options]: string[]) {
+async function run([action, directory, file, argument, ...options]: string[]) {
   requireThat(directory && file && action, usage)
   const root = resolve(directory)
   const scope = readKnowledgeScope(root, file)
@@ -107,8 +106,11 @@ function run([action, directory, file, argument, ...options]: string[]) {
       return readKnowledge(root, scope)
     case 'history':
       return knowledgeHistory(root, scope)
-    case 'map':
+    case 'map': {
+      // Loaded on demand: the map compiles its browser script and needs the TypeScript compiler.
+      const { renderKnowledgeMap } = await import('./knowledge-map/index.js')
       return renderKnowledgeMap(readKnowledge(root, scope))
+    }
     default:
       throw new Error(usage)
   }
@@ -121,7 +123,7 @@ try {
       ? continuityCommand(args.slice(1))
       : args[0] === 'rehearse'
         ? rehearse(args.slice(1))
-        : run(args)
+        : await run(args)
   process.stdout.write(
     (typeof result === 'string' ? result : JSON.stringify(result, null, 2)) + '\n',
   )
