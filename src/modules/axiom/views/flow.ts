@@ -10,6 +10,7 @@ import {
   panel,
   prose,
   row,
+  simulated,
   split,
   stageNames,
   statusOf,
@@ -19,10 +20,10 @@ import {
 } from '../design/components.js'
 import { type Check, checks } from '../evidence.js'
 import { when } from '../format.js'
-import type { RecordView } from '../journal.js'
+import { executor, type RecordView } from '../journal.js'
 import {
   attempt,
-  executor,
+  automated,
   readable,
   stageDetail,
   unreadable,
@@ -30,6 +31,7 @@ import {
   version,
 } from './flow-record.js'
 import { verdictScreen } from './flow-verdict.js'
+import { waitingScreen } from './flow-waiting.js'
 import type { Props } from './props.js'
 
 const doing = [
@@ -44,11 +46,13 @@ const doing = [
 ]
 
 function controls({ space, key }: Props, run: RecordView) {
+  // The waiting screen asks for the decision itself; pausing a stopped plan means nothing.
+  if (space.status(run.id, run.state) === 'waiting') return ''
   if (space.active?.id !== run.id) {
     const again = linkButton({
       href: href('ticket', { id: run.item }),
-      label: 'Executar novamente',
-      icon: 'play',
+      label: 'Voltar ao chamado para testar de novo',
+      icon: 'back',
       kind: verdictOf(run.state) ? 'secondary' : 'primary',
     })
     const download = href('download', { id: run.id })
@@ -81,7 +85,7 @@ function header(props: Props, run: RecordView) {
     icon: 'back',
   })
   return (
-    `<div>${back}</div>` +
+    row(back, run.item.startsWith('SIM-') && simulated()) +
     pageHeader({
       title: run.title,
       subtitle: context.filter(Boolean).join(' · '),
@@ -99,26 +103,27 @@ const stageText = (run: RecordView, position: number, title?: string) => {
     : panel('Preparando verificação', '<p>Aguardando registros.</p>')
 }
 
-function reading(check: Check, value: string) {
+function value(check: Check, value: string) {
   const diverged = check.status === 'failed' && value !== check.expected
   return diverged ? `<b class="flow-diverged">${esc(value)}</b>` : esc(value)
 }
 
 function checkTable(list: Check[]) {
+  const reading = automated(list) ? 'rodada' : 'leitura'
   const content = table({
     label: 'Verificações',
     columns: [
       { label: 'Verificação' },
       { label: 'Esperado', align: 'end' },
-      { label: '1ª leitura', align: 'end' },
-      { label: '2ª leitura', align: 'end', optional: true },
+      { label: '1ª ' + reading, align: 'end' },
+      { label: '2ª ' + reading, align: 'end', optional: true },
       { label: 'Resultado' },
     ],
     rowsHtml: list.map((check) => [
       esc(check.name),
       esc(check.expected),
-      reading(check, check.actual),
-      reading(check, check.repeat),
+      value(check, check.actual),
+      value(check, check.repeat),
       badge('check', check.status),
     ]),
   })
@@ -200,7 +205,7 @@ function ended(props: Props, run: RecordView) {
 /** One completed stage, exactly as recorded. */
 function selected(props: Props, run: RecordView, index: number) {
   const state = props.space.status(run.id, run.state)
-  const active = state === 'running' || state === 'paused'
+  const active = ['running', 'paused', 'waiting'].includes(state)
   const link = (step: number, label: string) => textLink({ href: stepHref(run)(step), label })
   const previous = index ? link(index - 1, '← Anterior') : ''
   const next = index < run.stages.length - 1 ? link(index + 1, 'Próxima →') : ''
@@ -234,6 +239,7 @@ function content(props: Props, run: RecordView) {
   if (step !== null && run.stages[index] && !(verdict && index === 7))
     return selected(props, run, index)
   if (verdict) return verdictScreen(props, run, verdict)
+  if (state === 'waiting') return waitingScreen(props, run)
   return state === 'running' || state === 'paused' ? running(props, run, state) : ended(props, run)
 }
 
@@ -243,7 +249,7 @@ export function flow(props: Props) {
   const run = readable(journal, props.id)
   if (!run) {
     const damaged = journal.recent().some((record) => record.id === props.id)
-    const back = { href: href('investigations'), label: 'Registro indisponível · Voltar' }
+    const back = { href: href('reports'), label: 'Registro indisponível · Voltar' }
     return (
       pageHeader({ title: 'Registro indisponível' }) +
       notice('warn', damaged ? unreadable : 'Nenhum registro com este endereço.', {

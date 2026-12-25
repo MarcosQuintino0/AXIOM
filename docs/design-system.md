@@ -209,7 +209,7 @@ Barra dividida pela quantidade de cada situação, com número e palavra embaixo
 
 ### Histórico de execuções
 
-Dez barras, da mais antiga à mais recente. Falha ocupa a altura toda, 28 px. Passou e em execução ocupam metade. Ausência de execução é um traço de 4 px. O componente tem um texto equivalente para leitor de tela. Use para comparar automações. Para valores contínuos, como tempo, use um gráfico. A legenda aparece só em Automações.
+Dez barras, da mais antiga à mais recente. Falha ocupa a altura toda, 28 px. Passou e em execução ocupam metade. Ausência de execução é um traço de 4 px. O componente tem um texto equivalente para leitor de tela. Use para comparar automações. Quando as execuções têm data, cada barra abre a sua execução, mostra data e resultado ao passar o mouse ou focar, e as datas das pontas ficam embaixo. Para valores contínuos, como tempo, use um gráfico. A legenda aparece só em Automações.
 
 Execução sem resultado, como pendente ou cancelada, não apaga uma falha anterior e não conta como falha. A ordem vem do número da execução, porque repetir uma execução antiga muda a data dela. A falha é contada por branch e a tela diz qual é.
 
@@ -225,6 +225,8 @@ As oito etapas em ordem. Concluída tem `check`. Atual tem número e contorno em
 
 Use quando há duas ou mais colunas comparáveis. A primeira coluna identifica o item e tem peso 600. O cabeçalho usa `label`. A linha separa os itens e não há fundo alternado. Para uma lista de itens com ação, use lista com botão à direita.
 
+Quando a primeira célula tem um link, a linha inteira abre esse item. Links e botões das outras células continuam com a própria ação. Uma linha que não abre nada não muda de cor ao passar o mouse.
+
 Marque como `optional` a coluna que pode sair no celular. A identificação e o resultado sempre ficam. Um painel que contém só uma tabela pode dispensar o título quando o título da página já diz o mesmo.
 
 ### Pares de nome e valor
@@ -234,6 +236,18 @@ Nome em `text-muted` à esquerda e valor com peso 600 à direita. Use para até 
 ### Campo e opção
 
 O nome fica acima do campo. A ajuda fica abaixo. O erro troca a ajuda, usa `fail-text` e diz como corrigir. O texto dentro do campo vazio é só um exemplo e não substitui o nome. Opções exclusivas aparecem em lista, com título e consequência de cada uma, quando a escolha muda custo, privacidade ou resultado.
+
+### Filtro
+
+Links em sequência, com nome e quantidade. O filtro atual tem borda em `action` e fundo `selected`. O filtro fica no endereço da página, por isso sobrevive a sincronizar e a voltar. Use quando a lista tem situações que a pessoa quer isolar.
+
+### Log e progresso
+
+O log mostra texto escrito por uma máquina, em fonte de código e rolagem própria. O progresso mostra quantas partes terminaram de algo em execução, sempre junto do número em palavras. Não use progresso para estimar tempo.
+
+### Marca de simulado
+
+Todo chamado criado pela simulação leva a etiqueta Simulado, com ícone, na lista, no chamado, no fluxo e no parecer.
 
 ### Painel, aviso e faixa
 
@@ -246,7 +260,7 @@ O nome fica acima do campo. A ajuda fica abaixo. O erro troca a ajuda, usa `fail
 
 ### Menu
 
-Três grupos: Trabalho, Testes e Sistema. O item atual tem fundo `selected`, texto em `action`, peso 600 e `aria-current`. Uma página nova entra em um grupo existente. Um quarto grupo exige revisão deste documento.
+Três grupos: Trabalho, Testes e Configurar. O seletor de produto fica acima deles. Trocar de produto troca o endereço, os repositórios, os chamados e o histórico de uma vez. O item atual tem fundo `selected`, texto em `action`, peso 600 e `aria-current`. Uma página nova entra em um grupo existente. Um quarto grupo exige revisão deste documento.
 
 ### Vazio, carregando e erro
 
@@ -291,17 +305,20 @@ O movimento só informa mudança de estado. Transições têm de 150 a 200 ms. O
 | Tela | Pergunta que responde | Peça principal |
 | --- | --- | --- |
 | Panorama | O que precisa de mim agora? | Resumo proporcional e lista de pendências |
-| Minhas atividades | Em que chamado trabalho? | Tabelas por situação |
+| Chamados | Em que chamado trabalho? | Tabelas por situação |
+| Simular chamado | Como ensaio a chegada de um chamado? | Cenários e formulário |
 | Chamado | O que foi pedido e o que será verificado? | Verificações e início do fluxo |
 | Fluxo | Em que etapa está? | Etapas e verificações |
 | Parecer | Posso aprovar? | Faixa e comparação de valores |
-| Investigações | O que já foi tentado? | Tabela com todas as tentativas |
-| Relatórios | Que pareceres estão prontos? | Lista com exportação |
+| Pareceres | O que já foi testado e com que resultado? | Tabela por dia, com filtro |
 | Automações | Quais testes estão saudáveis? | Histórico de execuções |
-| Execuções | Quando quebrou? | Faixa com a quebra e tabela da mais nova à mais antiga |
-| Repositórios | De onde vêm os testes? | Tabela de projetos |
-| Agentes | Quem pode executar e com que limite? | Tabela de executores |
-| Integrações | O que a AXIOM consegue ler? | Painel por fonte |
+| Automação | Desde quando este teste falha? | Histórico com datas |
+| Execuções | O que está rodando e o que quebrou? | Lista por dia, com filtro |
+| Execução | O que falhou e por quê? | Comparação de valores, testes, jobs e log |
+| Produtos | Em que produto estou? | Lista de produtos |
+| Repositórios | De onde vêm os testes e o que está travado? | Tabela de repositórios |
+| Permissões | O que é permitido nesta pasta? | Escolha por ação |
+| Conexões | O que a AXIOM consegue ler e quem ajuda? | Painel por fonte |
 
 Duas telas não respondem à mesma pergunta. Se isso acontecer, junte as duas.
 

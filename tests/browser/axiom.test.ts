@@ -51,7 +51,7 @@ test('manual QA can inspect completed steps and keep a local comment on desktop 
       assert.equal(await page.getByRole('textbox').inputValue(), 'Revisar <script> em nova entrega')
       await click('Tema claro')
       if (width === 390) await page.getByRole('button', { name: 'Menu', exact: true }).click()
-      await click('Relatórios')
+      await click('Pareceres')
       const download = page.waitForEvent('download')
       await page.locator('main a.entry').first().click()
       await click('Exportar registro')

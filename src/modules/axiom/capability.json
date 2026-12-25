@@ -2,7 +2,14 @@
   "id": "axiom",
   "version": "1.0.0",
   "purpose": "Monitor scoped CI pipelines and investigate selected tickets in a local QA workspace.",
-  "inputs": ["local scope", "configured ticket IDs", "GitLab projects", "authorized lab checks"],
+  "inputs": [
+    "local scope",
+    "configured ticket IDs",
+    "GitLab projects",
+    "GitHub Actions runs",
+    "product registry",
+    "authorized lab checks"
+  ],
   "outputs": ["audit trail", "repeated observations", "draft verdict"],
   "uses": ["modules", "context", "contracts"],
   "dependsOn": [],

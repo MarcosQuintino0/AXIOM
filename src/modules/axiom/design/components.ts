@@ -2,6 +2,7 @@
 export * from './actions.js'
 export * from './data.js'
 export * from './evidence-view.js'
+export * from './evolution.js'
 export * from './feedback.js'
 export * from './fields.js'
 export * from './html.js'
