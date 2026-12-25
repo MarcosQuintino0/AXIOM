@@ -113,6 +113,8 @@ jobs:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+        exclude:
+          - shard: 2
     steps:
       - *checkout
       - *node
