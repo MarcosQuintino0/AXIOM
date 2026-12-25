@@ -145,8 +145,7 @@ async function main(env: NodeJS.ProcessEnv) {
   const report: Manifest = { platform, shard, of: plan.shards.length, files: rows }
   const name = platform + '-' + shard
   writeFileSync(resolve(folder, 'manifest-' + name + '.json'), JSON.stringify(report) + '\n')
-  if (covered)
-    compact(process.cwd(), resolve('coverage/tmp'), resolve(folder, 'coverage'), name)
+  if (covered) compact(process.cwd(), resolve('coverage/tmp'), resolve(folder, 'coverage'), name)
   conclude(rows, shard)
 }
 
