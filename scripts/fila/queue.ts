@@ -3,14 +3,17 @@ import type { Local } from './local.js'
 import {
   type Ask,
   ask,
+  type Decision,
   type Host,
   ignored,
   type Lease,
   LIMITS,
+  lost,
   owned,
   PREFIX,
   release,
   renew,
+  type Snapshot,
 } from './rules.js'
 
 export interface Queue {
@@ -24,11 +27,27 @@ export interface Slot {
   lease: Lease
 }
 
+/** Read the machine of `host`, telling the person when its queue was tampered with. */
+export function transact<Result>(
+  queue: Queue,
+  host: Host,
+  apply: (snapshot: Snapshot) => Decision<Result>,
+) {
+  return host.transact((snapshot) => {
+    if (lost(snapshot))
+      queue.log(
+        `${host.label}: há sinal de vida sem vaga (o estado da fila foi apagado?). ` +
+          'Não vou parar sobras agora.',
+      )
+    return apply(snapshot)
+  })
+}
+
 async function fromServer(queue: Queue, wanted: Ask) {
   const server = queue.server
   if (!server) return { slot: null, reason: '' }
   try {
-    const answer = await server.transact((snapshot) => ask(snapshot, wanted, server))
+    const answer = await transact(queue, server, (snapshot) => ask(snapshot, wanted, server))
     return { slot: answer.lease && { host: server, lease: answer.lease }, reason: answer.reason }
   } catch (error) {
     return { slot: null, reason: error instanceof Error ? error.message : String(error) }
@@ -51,9 +70,10 @@ function admit(queue: Queue, wanted: Ask): Ask {
   requireThat(!owned(project), `O prefixo ${PREFIX} é da fila: informe o projeto sem ele`)
   const house = [...(queue.server?.ignore ?? []), ...queue.pc.ignore]
   requireThat(!ignored(house, project), project + ' é um serviço da casa')
-  const onServer = queue.server && memory <= LIMITS.serverMemory
+  const tooBig = memory > LIMITS.serverMemory
   const why = neverOnPc(queue, wanted)
-  requireThat(onServer || !why, 'Este pedido nunca vai caber: ' + why)
+  const server = queue.server && tooBig ? 'o servidor aceita no máximo 4 GB e ' : ''
+  requireThat((queue.server && !tooBig) || !why, 'Este pedido nunca vai caber: ' + server + why)
   return { ...wanted, project: PREFIX + project }
 }
 
@@ -62,7 +82,7 @@ async function fromPc(queue: Queue, wanted: Ask) {
   const pc = queue.pc
   try {
     await pc.prepare(wanted)
-    const answer = await pc.transact((snapshot) => ask(snapshot, wanted, pc))
+    const answer = await transact(queue, pc, (snapshot) => ask(snapshot, wanted, pc))
     // Do not keep a Docker we opened and could not use.
     if (!answer.lease) await tidy(queue)
     return { slot: answer.lease && { host: pc, lease: answer.lease }, reason: answer.reason }
@@ -136,7 +156,7 @@ export async function acquire(
 
 /** Stop the containers of the slot, confirm it and report the free memory. */
 export async function giveBack(queue: Queue, host: Host, id: string) {
-  const lease = await host.transact((snapshot) => release(snapshot, id))
+  const lease = await transact(queue, host, (snapshot) => release(snapshot, id))
   if (!lease) return false
   const after = await host.transact((snapshot) => ({
     result: {

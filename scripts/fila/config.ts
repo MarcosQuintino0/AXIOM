@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 import { isRecord, requireThat } from '../../src/core/shared/assertions.js'
 
@@ -56,4 +56,16 @@ export function loadConfig(path = join(labHome(), 'laboratorio.json')): Config {
   requireThat(isRecord(data), 'laboratorio.json: esperado um objeto')
   const pc = isRecord(data.pc) ? data.pc : {}
   return { server: server(data.servidor), pcIgnore: names(pc.ignorar) }
+}
+
+/**
+ * The server keeps its queue in this user's folder. The queue of "this computer" run there would
+ * not know those slots and would stop their laboratories as leftovers.
+ */
+export function refuseOnServer(config: Config) {
+  const folders = ['laboratorio/fila', config.server?.folder ?? 'laboratorio/fila']
+  requireThat(
+    !folders.some((folder) => existsSync(resolve(homedir(), folder, 'lock'))),
+    'Esta máquina é o servidor da fila. Rode npm run lab no seu computador, não aqui.',
+  )
 }

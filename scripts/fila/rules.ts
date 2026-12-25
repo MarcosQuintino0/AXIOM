@@ -136,6 +136,13 @@ function orphans(containers: Container[], slots: Lease[]) {
   )
 }
 
+/** A live sign of life with no slot in the state: somebody erased the queue by hand. */
+export function lost({ now, beats, state }: Snapshot) {
+  return Object.entries(beats).some(
+    ([id, expires]) => expires > now && !state.active.some((lease) => lease.id === id),
+  )
+}
+
 /** Drop dead slots and waiters, and stop what is left running without a slot. */
 export function sweep(snapshot: Snapshot): Required<Omit<Change, 'beats' | 'watch'>> {
   const { now, beats, state } = snapshot
@@ -147,7 +154,8 @@ export function sweep(snapshot: Snapshot): Required<Omit<Change, 'beats' | 'watc
       waiting: state.waiting.filter((waiter) => now - waiter.seen <= LIMITS.waiter),
     },
     drop: state.active.filter((lease) => !alive.includes(lease)).map((lease) => lease.id),
-    stop: orphans(snapshot.containers, alive),
+    // Without the whole state, what looks like a leftover may be somebody's laboratory.
+    stop: lost(snapshot) ? [] : orphans(snapshot.containers, alive),
   }
 }
 
@@ -278,9 +286,12 @@ export function release(snapshot: Snapshot, id: string) {
     change: {
       state: { ...clean.state, active, waiting },
       // The project of the slot is stopped even if no container of it was seen.
-      stop: [...new Set([...orphans(snapshot.containers, active), lease?.project ?? ''])].filter(
-        owned,
-      ),
+      stop: [
+        ...new Set([
+          ...(lost(snapshot) ? [] : orphans(snapshot.containers, active)),
+          lease?.project ?? '',
+        ]),
+      ].filter(owned),
       drop: lease ? [...clean.drop, id] : clean.drop,
     },
     result: snapshot.state.active.find((item) => item.id === id) ?? null,

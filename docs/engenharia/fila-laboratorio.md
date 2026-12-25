@@ -81,7 +81,9 @@ Todo contêiner precisa do rótulo do projeto (o Compose já coloca; no `docker 
 - Contêiner de projeto `fila-` ligado sem vaga é sobra da própria fila. O próximo uso da fila (inclusive `estado`) o para.
 - A fila só executa `stop`, e só em projetos `fila-`. Não apaga contêiner, volume ou dado.
 - A fila só fecha o Docker Desktop se foi ela que abriu aquela mesma sessão dele e nada está ligado. Na dúvida, deixa aberto.
-- Use uma única fila por máquina. Duas pastas de fila no mesmo Docker tratariam os contêineres uma da outra como sobra.
+- Use uma única fila por máquina. Um `QA_LAB_HOME` diferente conta como outra fila, e duas filas no mesmo Docker tratariam os contêineres uma da outra como sobra.
+- Não rode `npm run lab` no próprio servidor. A fila recusa quando encontra a trava do servidor em `~/laboratorio/fila`.
+- Se o estado da fila for apagado à mão, ela avisa e deixa de parar sobras enquanto houver sinal de vida sem vaga.
 
 A fila organiza quem combina de usá-la. Ela não impede que alguém ligue contêineres direto.
 
@@ -109,5 +111,5 @@ No servidor, a fila precisa de Linux com `flock` e Docker. O próprio comando en
 | Situação | O que fazer |
 | --- | --- |
 | "Não consegui devolver" | Espere o vigia ou rode `devolver ID` quando a conexão voltar |
-| Vaga presa no `pedir` | `estado` mostra o ID; `devolver ID` libera |
+| Vaga presa no `pedir` | Rode `devolver` com o ID que a sua sessão recebeu. Vaga de outra sessão vence sozinha no prazo |
 | Pedido parado na fila | A mensagem diz o motivo; `estado` mostra quem está na frente |

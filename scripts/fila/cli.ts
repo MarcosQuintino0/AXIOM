@@ -3,9 +3,9 @@ import { setTimeout as pause } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 
 import { requireThat } from '../../src/core/shared/assertions.js'
-import { labHome, loadConfig } from './config.js'
+import { labHome, loadConfig, refuseOnServer } from './config.js'
 import { localHost } from './local.js'
-import { acquire, giveBack, type Queue } from './queue.js'
+import { acquire, giveBack, type Queue, transact } from './queue.js'
 import { type Ask, type Host, type Kind, outsiders, SLOTS, sweep } from './rules.js'
 import { serverHost } from './server.js'
 import { use, variables } from './use.js'
@@ -20,6 +20,7 @@ Opções: --tipo leve|navegador|medicao (leve), --cpus N, --prazo MIN (30), --es
 
 function open(): Queue {
   const config = loadConfig()
+  refuseOnServer(config)
   return {
     server: config.server && serverHost(config.server),
     pc: localHost({ folder: labHome() + '/fila', ignore: config.pcIgnore }),
@@ -73,8 +74,8 @@ function request(args: string[], held: boolean) {
   return { wanted, waitMs: positive(values.esperar, 60, 'esperar', 240) * 60_000 }
 }
 
-async function describe(host: Host) {
-  const view = await host.transact((snapshot) => {
+async function describe(queue: Queue, host: Host) {
+  const view = await transact(queue, host, (snapshot) => {
     // Looking at the queue also cleans it.
     const clean = sweep(snapshot)
     const containers = snapshot.containers.filter((item) => !clean.stop.includes(item.project))
@@ -96,7 +97,7 @@ async function status(queue: Queue) {
   for (const host of [queue.server, queue.pc]) {
     if (!host) continue
     try {
-      console.log(await describe(host))
+      console.log(await describe(queue, host))
     } catch (error) {
       console.log(`${host.label}: ${error instanceof Error ? error.message : String(error)}`)
     }

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 import { setTimeout as pause } from 'node:timers/promises'
 
@@ -99,4 +102,50 @@ test('Docker reopened by someone else is left open', async (t) => {
   pc.world.session += 1
   await giveBack(queue, slot.host, slot.lease.id)
   assert.equal(pc.world.open, true)
+})
+
+test('a sign of life without its slot keeps leftovers running and says so', async (t) => {
+  const server = fakeServer()
+  const messages: string[] = []
+  const queue = {
+    ...queueOf(server.host, fakePc(t).host),
+    log: (text: string) => messages.push(text),
+  }
+  server.world.beats = { apagada1: server.world.now + 60 }
+  server.world.containers = [lab('fila-de-alguem')]
+  await acquire(queue, wanted('nova'), now)
+  assert.deepEqual(names(server.world.containers), ['fila-de-alguem-app-1'])
+  assert.match(messages.join(' '), /sinal de vida sem vaga/)
+})
+
+test('a started container does not release the memory its slot may still grow into', async (t) => {
+  const server = fakeServer()
+  server.world.free = 2200
+  const queue = queueOf(server.host, fakePc(t, { free: 100 }).host)
+  await acquire(queue, wanted('um', { memory: 1500 }), now)
+  server.world.containers = [lab('fila-um', { memory: 1500 })]
+  await assert.rejects(acquire(queue, wanted('dois', { memory: 500 }), now), /pouca memória/)
+})
+
+test('the queue refuses to run on the server itself', (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'qa-fila-casa-'))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  mkdirSync(join(home, 'laboratorio', 'fila'), { recursive: true })
+  writeFileSync(join(home, 'laboratorio', 'fila', 'lock'), '')
+  // No PATH: the command must refuse before it could ever reach a real Docker.
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => name.toUpperCase() !== 'PATH'),
+  )
+  const run = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/fila/cli.ts', 'estado'], {
+    env: { ...env, HOME: home, USERPROFILE: home, QA_LAB_HOME: home },
+    encoding: 'utf8',
+  })
+  assert.match(run.stderr, /Esta máquina é o servidor da fila/)
+  assert.equal(run.status, 1)
+})
+
+test('a measurement above the server limit is told both reasons', async (t) => {
+  const queue = queueOf(fakeServer().host, fakePc(t).host)
+  const request = wanted('grande', { kind: 'medicao', memory: 5000 })
+  await assert.rejects(acquire(queue, request, now), /4 GB e uma medição/)
 })
