@@ -156,7 +156,8 @@ jobs:
       - name: Join the coverage of all parts
         run: |
           mkdir -p coverage/raw
-          cp artifacts/ci/linux-part-*/coverage/*.json coverage/raw/
+          find artifacts/ci/linux-part-*/coverage -name '*.json' -exec cp -t coverage/raw {} +
+          du -sh coverage/raw && find coverage/raw -type f | wc -l
           npm run coverage:report
           npm run coverage:diff -- --strict
       - name: Link architecture measurements to fresh coverage
