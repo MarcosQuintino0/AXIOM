@@ -119,7 +119,7 @@ jobs:
       - *checkout
       - *node
       - run: npm ci
-      - run: npx playwright install --with-deps chromium --only-shell
+      - run: npx playwright install chromium --only-shell
       - name: Run this part of the tests
         run: node --import tsx scripts/ci/shard.ts
         env:
