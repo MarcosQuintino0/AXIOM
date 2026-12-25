@@ -27,6 +27,7 @@ test('joins the raw coverage of a part and keeps only measured sources', (t) => 
   const input = join(root, 'raw')
   mkdirSync(input)
   const url = (path: string) => pathToFileURL(join(root, path)).href
+  writeFileSync(join(input, 'c.json'), '{"result":[{"url":"node:fs"}]}')
   for (const name of ['a.json', 'b.json'])
     writeFileSync(
       join(input, name),

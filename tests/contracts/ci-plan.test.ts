@@ -163,6 +163,8 @@ test('the local check compares the lockfile and stays small', () => {
   const pkg = { dependencies: { a: '1' } }
   assert.equal(lockMatches(pkg, { packages: { '': pkg } }), true)
   assert.equal(lockMatches(pkg, { packages: { '': {} } }), false)
+  for (const lock of [null, {}, { packages: [] }]) assert.equal(lockMatches(pkg, lock), false)
+  assert.equal(lockMatches(undefined, { packages: { '': pkg } }), false)
   const files = ['src/modules/price.ts', 'tests/unit/price.test.ts']
   assert.deepEqual(localTests(files, ['tests/unit/price.test.ts'], []), {
     files: ['tests/unit/price.test.ts'],
