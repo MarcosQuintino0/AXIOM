@@ -185,6 +185,8 @@ test('the diff is generated from the measured folders', (t) => {
   assert.match(saved.sha256, /^[0-9a-f]{64}$/)
   write('b/src/main/java/x/build/Item.java', 'class Item { int old; }\n')
   rmSync(join(root, 'b/src/New.java'))
+  assert.throws(() => versionDiff(loaded, 'original', 'lote'), /não compara: app\.jar/)
+  rmSync(join(root, 'b/app.jar'))
   assert.throws(() => versionDiff(loaded, 'original', 'lote'), /Não há diferença/)
 })
 
@@ -319,4 +321,54 @@ class ${name} {
   })
   const found = buildMap(['.'], undefined, root).endpoints.map((item) => item.caminho)
   assert.deepEqual(found.sort(), ['/Build', '/Out'])
+})
+
+test('page templates are part of the diff, in any web stack', (t) => {
+  const pages = [
+    'views/a.ejs',
+    'b.vue',
+    'c.svelte',
+    'd.JSP',
+    'e.blade.php',
+    'f.html.erb',
+    'g.cshtml',
+  ]
+  const files = Object.fromEntries(
+    pages.flatMap((page): [string, string][] => [
+      [`a/${page}`, 'old'],
+      [`b/${page}`, 'new'],
+    ]),
+  )
+  const { root } = workspace(t, files)
+  const text = versionDiff(loadedWith(root), 'original', 'lote', () => assert.fail('no warning'))
+  for (const page of pages) assert.ok(text.includes(`+++ b/${page}`), page)
+})
+
+test('files that differ outside the diff are named, five at most', (t) => {
+  const { root, write } = workspace(t, {
+    'a/src/A.java': '1',
+    'b/src/A.java': '1',
+    'b/.env': 'TOKEN=abc',
+    'b/1.bin': 'x',
+    'b/2.bin': 'x',
+    'b/3.bin': 'x',
+    'b/4.bin': 'x',
+    'b/5.bin': 'x',
+    'a/trace.log': '1',
+    'b/trace.log': '2',
+  })
+  const loaded = loadedWith(root)
+  assert.throws(
+    () => versionDiff(loaded, 'original', 'lote'),
+    (error: Error) => {
+      assert.match(error.message, /não compara: \.env, 1\.bin, 2\.bin, 3\.bin, 4\.bin e mais 1\./)
+      assert.doesNotMatch(error.message, /Não há diferença|trace\.log|abc/)
+      return true
+    },
+  )
+  write('b/src/A.java', '2')
+  const heard: string[] = []
+  const text = versionDiff(loaded, 'original', 'lote', (message) => heard.push(message))
+  assert.doesNotMatch(text, /abc/)
+  assert.match(heard.join(), /não entram no diff: \.env/)
 })

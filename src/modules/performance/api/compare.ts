@@ -265,7 +265,9 @@ function prepare(loaded: LoadedPerformanceMission, options: CompareOptions) {
   assertSafeToLoad(loaded, [options.original, options.alterada])
   checkPlannedRate(loaded)
   if (options.requisicoes) requireApiRequest(options.requisicoes, options.api)
-  const diff = versionDiff(loaded, options.original, options.alterada)
+  const diff = versionDiff(loaded, options.original, options.alterada, (message) =>
+    options.progress?.('atenção: ' + message),
+  )
   const print = `${fingerprint(loaded, options)}-${digest(diff)}`
   const anteriores = checkResume(loaded, options.id, print, attemptOf(options))
   for (const version of [options.original, options.alterada])

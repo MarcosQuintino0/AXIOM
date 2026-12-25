@@ -4,7 +4,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { containerAddress, k6Args, parseSummary, testPath } from '../../src/tools/performance/k6.js'
+import {
+  containerAddress,
+  k6Args,
+  parseSummary,
+  sharesNetwork,
+  testPath,
+} from '../../src/tools/performance/k6.js'
 import { applicationStatements, parseContainerState } from '../../src/tools/performance/postgres.js'
 import { maskSecrets, secretValues } from '../../src/tools/performance/server.js'
 
@@ -34,27 +40,33 @@ test('a missing metric is an error, never zero', () => {
 test('secrets travel by name and the test stays inside the project', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'qa-perf-k6-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
-  const args = k6Args(
-    {
-      image: 'grafana/k6:latest',
-      scripts: root,
-      test: 'testes/a.teste.ts',
-      output: join(root, 'out'),
-      rps: 20,
-      address: 'http://localhost:18080',
-      env: { USUARIO: 'alpha' },
-      secretNames: ['SENHA_API'],
-      secrets: ['segredo-muito-grande'],
-      timeoutMs: 1000,
-    },
-    'x',
-  )
+  const input = {
+    image: 'grafana/k6:latest',
+    scripts: root,
+    test: 'testes/a.teste.ts',
+    output: join(root, 'out'),
+    rps: 20,
+    address: 'http://localhost:18080',
+    env: { USUARIO: 'alpha' },
+    secretNames: ['SENHA_API'],
+    secrets: ['segredo-muito-grande'],
+    timeoutMs: 1000,
+  }
+  const args = k6Args(input, 'x')
   const at = args.indexOf('SENHA_API')
   assert.equal(args[at - 1], '-e')
   assert.ok(at < args.indexOf('grafana/k6:latest'))
   assert.ok(!args.join(' ').includes('segredo'))
   assert.ok(args.includes('ENDERECO_API=http://host.docker.internal:18080'))
   assert.ok(args.some((item) => item.endsWith('target=/k6,readonly')))
+  assert.ok(!args.includes('--network'))
+  const linux = k6Args(input, 'x', true)
+  assert.equal(linux[linux.indexOf('--network') + 1], 'host')
+  assert.ok(linux.includes('ENDERECO_API=http://localhost:18080'))
+  assert.ok(!linux.includes('--add-host'))
+  assert.ok(sharesNetwork('Debian GNU/Linux 13', 'linux'))
+  assert.ok(!sharesNetwork('Docker Desktop', 'linux'))
+  assert.ok(!sharesNetwork('', 'linux') && !sharesNetwork('Docker Desktop', 'win32'))
   assert.throws(() => testPath(root, '../fora.ts'), /dentro da pasta_k6/)
   assert.throws(() => testPath(root, 'dados.json'), /dentro da pasta_k6/)
   assert.equal(containerAddress('http://10.0.0.1:80/x'), 'http://10.0.0.1/x')

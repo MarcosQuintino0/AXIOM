@@ -71,7 +71,10 @@ async function runStep(page: Page, step: Step, origem: string): Promise<boolean>
 }
 
 /** Sign in once. Errors name the step only, never the typed value. */
-async function enter(page: Page, input: CaptureInput): Promise<void> {
+export async function enter(
+  page: Page,
+  input: Pick<CaptureInput, 'environment' | 'steps'>,
+): Promise<void> {
   const { origem } = input.environment
   for (const [index, step] of input.steps.entries()) {
     const action = Object.keys(step)[0]

@@ -13,7 +13,9 @@ import {
   collectResponses,
   compareResponses,
   loginUsers,
+  refusalDetails,
   rejectBrokenResponses,
+  skippedWrites,
   succeeded,
 } from './equivalence.js'
 import { matchesApi, type ProbeFile, type ProbeRequest } from './requests.js'
@@ -167,13 +169,18 @@ export async function probeVersions(
 ): Promise<ProbeResult> {
   const file = options.requisicoes
   if (!file) return { equivalencia: null, consultas: null, counts: null, notes: {} }
+  const writes = skippedWrites(file)
+  if (writes)
+    options.progress?.(
+      `atenção: ${writes} chamada(s) que não são GET ficam fora da comparação de respostas e não preparam dados para as outras`,
+    )
   const original = await probeOne(loaded, options, file, options.original)
   const changed = await probeOne(loaded, options, file, options.alterada)
   const support = apiSupport(original.responses, changed.responses, options.api)
   // Only reads are compared by response; a write is never proven, so it needs no support.
   if (!support && /^\s*GET\s/i.test(options.api))
     throw new Error(
-      `Nenhuma requisição de --api "${options.api}" respondeu com sucesso (2xx) nas duas versões. Confira o caminho, o usuário e a massa.`,
+      `Nenhuma requisição de --api "${options.api}" respondeu com sucesso (2xx) nas duas versões. Confira o caminho, o usuário e a massa. ${refusalDetails(original.responses, changed.responses, options.api)}`,
     )
   const compared = compareResponses(original.responses, changed.responses, file.ignorar)
   return {

@@ -1,13 +1,14 @@
 # Limites da análise de performance
 
-A análise de performance mede e compara um backend local autorizado. A decisão que permite a cópia descartável está no [ADR 0067](../arquitetura/decisoes/0067-copia-descartavel.md).
+A análise de performance mede e compara um backend e um frontend locais autorizados. A decisão que permite a cópia descartável está no [ADR 0067](../arquitetura/decisoes/0067-copia-descartavel.md), e a da tela, no [ADR 0070](../arquitetura/decisoes/0070-tela-local.md).
 
 ## O que é permitido
 
 - Ler o código, o OpenAPI, a automação de API e os relatórios autorizados.
 - Criar o projeto k6 na pasta que o usuário indicar.
 - Gerar dados sintéticos e carga em endereço local, com banco local.
-- Alterar somente uma cópia descartável do código.
+- Alterar somente uma cópia descartável do código, do backend ou do frontend, nos mesmos termos.
+- Medir e comparar telas em endereço local, sem carga, com as escritas bloqueadas salvo as que a missão lista.
 - Abrir a tela que usa a API, como um usuário, para registrar o tempo no navegador.
 
 ## Tela em ambiente compartilhado
@@ -41,5 +42,7 @@ A missão registra responsável, período, endereço local e limites de taxa, du
 A análise segue somente por leitura. As melhorias saem como hipóteses, sem número de ganho e sem chamado.
 
 ## O que a medição não prova
+
+Na tela, rede e processador são reduzidos pelo navegador e não reproduzem o aparelho do usuário. O que salva dados não é conferido na tela.
 
 A máquina local não reproduz a produção. O relatório registra o ambiente, a massa e o que não foi testado, como banco remoto, volume real e dependências externas.

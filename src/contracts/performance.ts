@@ -10,7 +10,12 @@ export interface PerformanceMission {
   fontes: string[]
   openapi?: string
   automacao?: string
-  api: { endereco: string; saude: string }
+  api: {
+    endereco: string
+    saude: string
+    /** Status that also means healthy, for a system without a public route, such as 401. */
+    saude_status?: number
+  }
   /** Non-secret variables handed to k6. */
   ambiente_k6?: Record<string, string>
   /** Names of environment variables whose values are read from the process and never written. */
@@ -25,6 +30,27 @@ export interface PerformanceMission {
    * Only single, read-only visits: load never leaves the local address of `api`.
    */
   telas?: Record<string, AmbienteDeTela>
+  /** Frontend versions that `medir-tela` starts. */
+  frontend?: BlocoDeFrontend
+}
+
+export interface BlocoDeFrontend {
+  /** Name of a local entry of `telas`: where the screen is served and what it may write. */
+  ambiente: string
+  versoes: Record<string, PerformanceVersion>
+}
+
+/**
+ * What the screen commands need from the same mission file. The API blocks are only required
+ * when a backend version is started with the screen.
+ */
+export interface MissaoDeTela extends Pick<
+  PerformanceMission,
+  'produto' | 'autorizacao' | 'fontes' | 'telas' | 'restaurar' | 'segredos_k6' | 'banco'
+> {
+  frontend: BlocoDeFrontend
+  api?: PerformanceMission['api']
+  versoes: Record<string, PerformanceVersion>
 }
 
 export interface AmbienteDeTela {

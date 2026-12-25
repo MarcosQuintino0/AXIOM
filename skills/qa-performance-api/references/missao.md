@@ -39,11 +39,12 @@ Comece só com `original`. Declare cada cópia alterada quando ela existir.
 }
 ```
 
+- `api.saude` é um endereço que responde 2xx quando o sistema está pronto. Sem rota pública, declare `api.saude_status` com o status esperado (como `401`), em vez de mudar a cópia. Um 401, 403 ou 404 repetido por 10 segundos encerra a espera com o endereço e o status.
 - `produto`, `autorizacao`, `pasta_k6`, `fontes`, `api`, `versoes` e `limites` são obrigatórios.
 - `original` é a referência. Aponte-a para uma cópia sem alterações, feita fora do produto, porque compilar e rodar grava arquivos na pasta.
 - As outras versões são cópias iguais à original mais uma única mudança. Copie sem `.git`, `target`, `build` e `node_modules`; um `git clone` traz o remoto e a CLI recusa. Compile cada cópia antes de medir.
 - `comando` é uma lista de argumentos, sem shell. Use os mesmos limites de memória e CPU nas duas versões. Inicie o programa direto (`java -jar`), não por `mvn` ou `gradle`, que podem deixar o backend vivo.
-- `ambiente` declara a URL JDBC local de cada versão, na variável que o sistema usa. Sem ela a CLI não sabe em que banco a carga cairia e recusa.
+- `ambiente` declara o endereço completo do banco local de cada versão, na variável que o sistema usa: `jdbc:postgresql://...` ou `postgres://...`. Sem ela a CLI não sabe em que banco a carga cairia e recusa.
 - `telas` é opcional e lista onde o frontend pode ser aberto ([prova pela tela](tela.md)). Inclua a pasta do frontend em `fontes`.
 - `limites.minutos` vale por rodada.
 - `limites.requisicoes_por_segundo` é um teto aplicado pelo k6 a todas as chamadas, inclusive ao login. Deixe a taxa planejada um pouco abaixo dele, senão pode haver requisição descartada.
