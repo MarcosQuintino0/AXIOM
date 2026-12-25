@@ -2,8 +2,11 @@
 
 Um ADR registra uma escolha duradoura e o motivo pelo qual ela foi feita. Antes de propor outra solução, procure a decisão vigente.
 
+A tabela guarda os registros numerados e não recebe linhas novas. Os registros novos têm data no nome e aparecem na [pasta](.), em ordem.
+
 | Registro | Pergunta |
 | --- | --- |
+| [0070 · Performance de tela](0070-tela-local.md) | Como medir e provar uma melhoria de tela sem escrever no produto nem sair do ambiente local? |
 | [0001 · Integração pelo agente](0001-integracao.md) | Quem pode integrar e publicar? |
 | [0002 · Entrega verificável](0002-entrega.md) | Como saber se o trabalho saiu do worktree? |
 | [0003 · Identidade de uma entrega](0003-versoes.md) | Como separar código em desenvolvimento e versão publicada? |
@@ -81,14 +84,14 @@ Registre uma decisão que muda limites entre módulos, contrato público, persis
 
 ## Como escrever sem abrir outra fila de revisão
 
-1. Use o próximo número livre no diretório, com quatro dígitos, e um nome curto em minúsculas. Antes do merge, confira colisões e renumere somente o registro ainda em revisão.
-2. Copie o modelo abaixo para o novo arquivo, inclua o link na tabela e cite-o no PR da mudança. O mesmo revisor confere o código e a decisão. O merge torna efetivo o estado proposto no diff.
+1. Nomeie o arquivo com a data e o assunto em minúsculas, `AAAA-MM-DD-assunto.md`. Não use número e não acrescente linha na tabela. O título começa com o nome do arquivo sem `.md`.
+2. Copie o modelo abaixo para o novo arquivo e cite-o no PR da mudança. O mesmo revisor confere o código e a decisão. O merge torna efetivo o estado proposto no diff.
 3. Para trocar uma decisão aceita, escreva outra. Marque a anterior como `Substituída` e ligue as duas nas duas direções. Preserve o motivo original. Estados válidos são `Proposta`, `Aceita`, `Rejeitada` e `Substituída`. A data identifica a decisão. Acompanhe as revisões pelo Git.
 
 ## Modelo para copiar
 
 ```md
-# 0008 · Título da escolha
+# AAAA-MM-DD-assunto · Título da escolha
 
 Estado · Proposta · AAAA-MM-DD
 

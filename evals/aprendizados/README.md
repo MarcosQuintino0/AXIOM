@@ -4,7 +4,7 @@ Uma nota responde a uma pergunta de desenvolvimento. Ela pode registrar uma perd
 
 ## Como contribuir
 
-Copie [APR-0001](APR-0001.md) para o próximo APR-NNNN.md, sem reaproveitar o identificador. Mantenha os onze campos, um por linha. Declare apenas skills existentes separadas por espaço. Cite um trecho literal de pelo menos 16 caracteres do relatório sanitizado em evals/results. O título e o trecho podem ser verificados automaticamente. O revisor independente verifica a interpretação, pertinência, privacidade e limites e registra o parecer no PR. Antes disso, a nota é uma proposta local.
+Copie [APR-0001](APR-0001.md) para `AAAA-MM-DD-assunto.md` e use esse nome, sem `.md`, como identificador no título. Mantenha os onze campos, um por linha. Declare apenas skills existentes separadas por espaço. Cite um trecho literal de pelo menos 16 caracteres do relatório sanitizado em evals/results. O título e o trecho podem ser verificados automaticamente. O revisor independente verifica a interpretação, pertinência, privacidade e limites e registra o parecer no PR. Antes disso, a nota é uma proposta local.
 
 Use estado `observação` ou `suspensa` e visibilidade `interna`. Em contradição, suspenda e registre o motivo na revisão. Pare se houver conteúdo privado, mesmo que marcado como interno. Remova o conteúdo antes de versionar. Não inclua respostas de reserva ou dados de clientes.
 
