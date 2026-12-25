@@ -43,16 +43,10 @@ function draft(context: ExchangeContext, candidate: Candidate): DecisionDraft[] 
   const references = closure(derivedFrom, records)
   if (!references) return []
   const { requirement, tag } = match
+  const { rule, revision: ruleRevision, operation, subject } = requirement
   const text =
-    'Examinar se há divergência com a regra ' +
-    requirement.rule +
-    ' revisão ' +
-    requirement.revision +
-    ' na operação ' +
-    requirement.operation +
-    ', campo ' +
-    requirement.subject.field +
-    '.'
+    `Examinar se há divergência com a regra ${rule} revisão ${ruleRevision} ` +
+    `na operação ${operation}, campo ${subject.field}.`
   const target = previous.record
   // Another citation graph or target is another review, published next to the earlier one.
   const graph = JSON.stringify([derivedFrom, references, target])
