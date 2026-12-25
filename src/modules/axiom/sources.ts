@@ -1,11 +1,14 @@
 import type { TicketEvidence } from '../../context/evidence-types.js'
 import { isRecord, safeLabel } from '../../context/safety.js'
 import { readZohoTicket, type ZohoConfig } from '../../context/zoho.js'
+import { GitHub } from './github.js'
 
 export interface Sources {
   zoho: ZohoConfig
   ids: string[]
   projects: string[]
+  /** Projects of the list above that live on GitHub. The others are read from GitLab. */
+  github?: string[]
 }
 
 export interface Pipeline {
@@ -15,6 +18,11 @@ export interface Pipeline {
   ref: string
   sha: string
   updated: string
+  /** Number shown by GitHub. GitLab uses the id. */
+  number?: number
+  started?: string
+  title?: string
+  url?: string
 }
 
 interface PipelineRead {
@@ -211,14 +219,17 @@ async function readPipelines(projects: string[]): Promise<PipelineRead> {
 /** Read the configured tickets and pipelines, reporting every unavailable source as a gap. */
 export async function syncSources(
   input: Sources,
+  github: GitHub = new GitHub(),
 ): Promise<{ tickets: TicketEvidence[]; pipelines: Pipeline[]; gaps: string[] }> {
-  const [zoho, gitlab] = await Promise.all([
+  const onGitHub = input.github ?? []
+  const [zoho, gitlab, ...reads] = await Promise.all([
     readTickets(input.zoho, input.ids),
-    readPipelines(input.projects),
+    readPipelines(input.projects.filter((project) => !onGitHub.includes(project))),
+    ...onGitHub.map((project) => github.runs(project)),
   ])
   return {
     tickets: zoho.tickets,
-    pipelines: gitlab.pipelines,
-    gaps: [...zoho.gaps, ...gitlab.gaps],
+    pipelines: [...gitlab.pipelines, ...reads.flatMap((read) => read.pipelines)],
+    gaps: [...zoho.gaps, ...gitlab.gaps, ...reads.flatMap((read) => read.gaps)],
   }
 }

@@ -27,6 +27,16 @@ document.querySelector('input[type=search]')?.addEventListener('input',event=>{
  }
  document.querySelector('#missing').hidden=!!found
 })
+let dirty=false
+document.addEventListener('input',event=>{if(event.target.matches('textarea,.input'))dirty=true})
+document.addEventListener('submit',()=>{dirty=false})
+addEventListener('beforeunload',event=>{if(dirty)event.preventDefault()})
+document.addEventListener('click',async event=>{
+ const button=event.target.closest('[data-copy]')
+ if(!button)return
+ const source=document.getElementById(button.dataset.copy)
+ try{await navigator.clipboard.writeText(source.value??source.textContent);button.textContent='Copiado'}catch{button.textContent='Não foi possível copiar'}
+})
 async function follow(){
  const main=document.querySelector('main')
  if(main.dataset.live!=='true')return

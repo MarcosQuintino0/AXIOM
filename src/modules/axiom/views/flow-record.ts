@@ -21,15 +21,6 @@ export function readable(journal: Journal, id: string): RecordView | undefined {
   }
 }
 
-const executors = new Map([
-  ['local', 'Verificações locais'],
-  ['claude', 'Claude Code'],
-  ['codex', 'Codex'],
-])
-
-/** Who ran the attempt, as recorded. */
-export const executor = (client: string) => executors.get(client) ?? client
-
 const versionPrefix = 'Versão: '
 
 /** The version written in the first stage, or undefined when the record does not say. */
@@ -50,19 +41,38 @@ export function attempt(records: { id: string; item: string }[], run: RecordView
 const count = (list: Check[], status: Check['status']) =>
   list.filter((check) => check.status === status).length
 
-const checked = (total: number) => plural(total, 'verificação', 'verificações')
+/** Expected value that the suite writes for a test that has to pass. */
+export const passingTest = 'Teste aprovado'
+
+/** Whether the checks are automated tests run twice, instead of two readings of a value. */
+export const automated = (list: Check[]) =>
+  list.every(
+    ({ expected, steps }) =>
+      expected === passingTest || steps.some((step) => /^\dª rodada: /.test(step)),
+  )
+
+function words(list: Check[]) {
+  return automated(list)
+    ? { one: 'teste', many: 'testes', twice: 'nas duas rodadas' }
+    : { one: 'verificação', many: 'verificações', twice: 'nas duas leituras' }
+}
+
+const checked = (list: Check[]) => {
+  const { one, many } = words(list)
+  return plural(list.length, one, many)
+}
 
 function failedSentence(list: Check[]) {
   const diverged = count(list, 'failed')
   if (!diverged) return 'O parecer registrado é reprovado. Confira o registro.'
   const verb = diverged === 1 ? 'deu' : 'deram'
-  return `${diverged} de ${checked(list.length)} ${verb} um valor diferente do esperado, nas duas leituras.`
+  return `${diverged} de ${checked(list)} ${verb} um valor diferente do esperado, ${words(list).twice}.`
 }
 
 function unknownSentence(list: Check[]) {
   const open = count(list, 'unknown')
   if (!open) return 'As leituras foram feitas, mas há pendências nos registros.'
-  return `${open} de ${checked(list.length)} sem resultado confiável. Não é possível aprovar nem reprovar.`
+  return `${open} de ${checked(list)} sem resultado confiável. Não é possível aprovar nem reprovar.`
 }
 
 function unreadSentence(run: RecordView, verdict: Verdict) {
@@ -74,19 +84,47 @@ function unreadSentence(run: RecordView, verdict: Verdict) {
   return 'Este registro não permite resumir as verificações. Leia o texto registrado.'
 }
 
+function passedSentence(list: Check[]) {
+  const proven = list.every(
+    ({ status, expected, actual, repeat }) =>
+      status === 'passed' && actual === expected && repeat === expected,
+  )
+  if (!proven)
+    return 'O parecer registrado é aprovado, mas as verificações não confirmam isso. Confira o registro.'
+  if (!automated(list)) return `${checked(list)}, com o valor esperado nas duas leituras.`
+  return `${checked(list)} ${list.length === 1 ? 'passou' : 'passaram'} nas duas rodadas.`
+}
+
 /** One sentence about a recorded verdict. The verdict itself is never recalculated. */
 export function sentence(run: RecordView, verdict: Verdict) {
   const list = checks(run)
   if (!list) return unreadSentence(run, verdict)
   if (verdict === 'failed') return failedSentence(list)
-  if (verdict === 'unknown') return unknownSentence(list)
-  const proven = list.every(
-    ({ status, expected, actual, repeat }) =>
-      status === 'passed' && actual === expected && repeat === expected,
-  )
-  return proven
-    ? `${checked(list.length)}, com o valor esperado nas duas leituras.`
-    : 'O parecer registrado é aprovado, mas as verificações não confirmam isso. Confira o registro.'
+  return verdict === 'unknown' ? unknownSentence(list) : passedSentence(list)
+}
+
+/** Result of the deterministic review of the records. */
+export function consistency(run: RecordView) {
+  const lines = run.stages[6]?.lines ?? []
+  if (lines[0] !== 'Conferência determinística de consistência dos registros:')
+    return 'Ver registro'
+  if (lines[1] === 'Nenhuma inconsistência encontrada.') return 'Sem falhas'
+  return plural(lines.length - 1, 'pendência', 'pendências')
+}
+
+/** What the recorded verdict is worth and what it leaves out. A check without reading did not run. */
+export function scope(run: RecordView) {
+  const value = version(run)
+  const named = value && value !== 'não informada'
+  const list = checks(run) ?? []
+  const read = list.filter(({ actual }) => actual !== 'não informado')
+  const { one, many } = words(list)
+  const [done, dones] = automated(list) ? ['executado', 'executados'] : ['executada', 'executadas']
+  const what = read.length
+    ? plural(read.length, `${one} ${done}`, `${many} ${dones}`)
+    : 'o que está no registro'
+  const where = named ? `a versão ${value} e para ${what}` : `${what}, sem versão informada`
+  return `Vale para ${where}. Não comprova os demais comportamentos do produto.`
 }
 
 /** What an approval covers. Required next to every approved verdict. */
