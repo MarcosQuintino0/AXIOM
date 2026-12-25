@@ -72,6 +72,14 @@ test('a real backend that only answers 401 starts when declared and is refused q
   t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }))
   const port = 20000 + Math.floor(Math.random() * 20000)
   const code = `require('node:http').createServer((q,r)=>{r.statusCode=401;r.end()}).listen(${port},'127.0.0.1')`
+  // Each real answer counts as many probes: the rule under test does not need ten seconds.
+  const repeating = (rule: ReturnType<typeof healthCheck>) => ({
+    ...rule,
+    check: (status: number) => {
+      for (let probe = 1; probe < STABLE_REFUSALS; probe++) if (rule.check(status)) return true
+      return rule.check(status)
+    },
+  })
   const start = (declared: object) => {
     const backend = { endereco: `http://127.0.0.1:${port}`, saude: '/', ...declared }
     return startServer({
@@ -79,7 +87,7 @@ test('a real backend that only answers 401 starts when declared and is refused q
       command: [process.execPath, '-e', code],
       env: process.env,
       healthUrl: backend.endereco + backend.saude,
-      health: healthCheck(backend),
+      health: repeating(healthCheck(backend)),
       logFile: path.join(root, 'server.log'),
       secrets: [],
       timeoutMs: 60_000,
