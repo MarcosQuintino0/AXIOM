@@ -133,6 +133,7 @@ function execute(
 function explore(product: Product, seed: string) {
   const mission = { url: 'http://127.0.0.1:1/' }
   const campaign = product.spec.explorationSpec(
+    // type rationale: the campaign only reads the candidates and the mission address.
     { state: { candidates: [] }, mission } as never,
     { seed, scenarios: JOURNEYS.map(scenario) },
     RUNS,

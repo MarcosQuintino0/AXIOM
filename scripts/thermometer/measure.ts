@@ -6,7 +6,7 @@ import { performanceVerdict } from './areas/performance-verdict.js'
 import type { Reading } from './report.js'
 import type { Area, Case } from './types.js'
 
-export const AREAS: readonly Area[] = [
+const AREAS: readonly Area[] = [
   exploration,
   codeSecurity,
   performanceClues,

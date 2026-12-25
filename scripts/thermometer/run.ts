@@ -23,6 +23,7 @@ if (current.skipped.length)
 const after = answers(current.readings)
 
 if (values.gravar) writeFileSync(file, JSON.stringify(after, null, 2) + '\n')
+// type rationale: this command writes the reference and its changes are reviewed in the PR.
 const reference = compare(JSON.parse(readFileSync(file, 'utf8')) as Answers, after)
 
 let previous,
