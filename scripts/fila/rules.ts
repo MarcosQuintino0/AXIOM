@@ -1,6 +1,10 @@
 /** Pure rules of the laboratory queue: who gets a slot, who waits and what must stop. */
 import { isRecord } from '../../src/contracts/record.js'
 
+/** Reserved for the queue: it only ever stops Compose projects with this prefix. */
+export const PREFIX = 'fila-'
+export const owned = (project: string) => project.startsWith(PREFIX)
+
 export type Kind = 'leve' | 'navegador' | 'medicao'
 type Machine = 'servidor' | 'pc'
 
@@ -36,7 +40,8 @@ type Waiter = Ask & { seen: number }
 interface State {
   active: Lease[]
   waiting: Waiter[]
-  openedDocker?: boolean
+  /** Docker Desktop session the queue itself opened, and so may close. */
+  openedDocker?: string
 }
 export interface Container {
   name: string
@@ -99,7 +104,7 @@ export function parseContainer(line: string): Container {
 }
 
 /** Match a container or project name against the configured services of the house. */
-function ignored(patterns: string[], ...names: string[]) {
+export function ignored(patterns: string[], ...names: string[]) {
   return patterns.some((pattern) =>
     names.some((name) =>
       pattern.endsWith('*') ? name.startsWith(pattern.slice(0, -1)) : name === pattern,
@@ -122,23 +127,33 @@ export function outsiders(snapshot: Snapshot, patterns: string[]) {
   return groups
 }
 
-/** Drop dead slots and waiters. A slot whose beat file is gone was already stopped. */
+// Projects of the queue that are running without a slot: the queue's own orphans.
+function orphans(containers: Container[], slots: Lease[]) {
+  const inUse = new Set(slots.map((lease) => lease.project))
+  return [...new Set(containers.map((item) => item.project))].filter(
+    (project) => owned(project) && !inUse.has(project),
+  )
+}
+
+/** Drop dead slots and waiters, and stop what is left running without a slot. */
 export function sweep(snapshot: Snapshot): Required<Omit<Change, 'beats' | 'watch'>> {
   const { now, beats, state } = snapshot
   const alive = state.active.filter((lease) => (beats[lease.id] ?? 0) > now && lease.deadline > now)
-  const dead = state.active.filter((lease) => !alive.includes(lease))
-  const inUse = new Set(alive.map((lease) => lease.project))
   return {
     state: {
       ...state,
       active: alive,
       waiting: state.waiting.filter((waiter) => now - waiter.seen <= LIMITS.waiter),
     },
-    drop: dead.map((lease) => lease.id),
-    stop: dead
-      .filter((lease) => lease.id in beats && !inUse.has(lease.project))
-      .map((lease) => lease.project),
+    drop: state.active.filter((lease) => !alive.includes(lease)).map((lease) => lease.id),
+    stop: orphans(snapshot.containers, alive),
   }
+}
+
+// Only a lack of room holds the line; a busy project is the problem of that request alone.
+interface Refusal {
+  reason: string
+  holds: boolean
 }
 
 function serverRefusal(snapshot: Snapshot, ask: Ask, patterns: string[]) {
@@ -147,10 +162,12 @@ function serverRefusal(snapshot: Snapshot, ask: Ask, patterns: string[]) {
   const slots =
     others.reduce((total, group) => total + group.slots, 0) +
     leases.reduce((total, lease) => total + SLOTS[lease.kind], 0)
-  const memory = [...others, ...leases].reduce((total, item) => total + item.memory, 0)
+  const promised = leases.reduce((total, lease) => total + lease.memory, 0)
+  const memory = others.reduce((total, group) => total + group.memory, promised)
   if (slots + SLOTS[ask.kind] > LIMITS.slots) return `sem vaga (${slots} de 3 ocupadas)`
   if (memory + ask.memory > LIMITS.serverMemory) return 'a soma de memória passaria de 4 GB'
-  if (snapshot.free - ask.memory < LIMITS.serverReserve) return 'pouca memória livre'
+  // Deliberately pessimistic: a slot keeps all it declared, even what it already uses.
+  if (snapshot.free - promised - ask.memory < LIMITS.serverReserve) return 'pouca memória livre'
   return null
 }
 
@@ -164,13 +181,16 @@ function pcRefusal(snapshot: Snapshot, ask: Ask, patterns: string[]) {
   return null
 }
 
-function refusal(snapshot: Snapshot, ask: Ask, host: Pick<Host, 'label' | 'ignore'>) {
+function refusal(
+  snapshot: Snapshot,
+  ask: Ask,
+  host: Pick<Host, 'label' | 'ignore'>,
+): Refusal | null {
   if (snapshot.state.active.some((lease) => lease.project === ask.project))
-    return 'o projeto já está em uma vaga'
-  if (snapshot.containers.some((item) => item.project === ask.project))
-    return 'o projeto já tem contêineres ligados por fora da fila'
+    return { reason: 'o projeto já está em uma vaga', holds: false }
   const rule = host.label === 'servidor' ? serverRefusal : pcRefusal
-  return rule(snapshot, ask, host.ignore)
+  const reason = rule(snapshot, ask, host.ignore)
+  return reason ? { reason, holds: true } : null
 }
 
 /** Next expiry written on the machine that holds the slot. */
@@ -196,13 +216,13 @@ export function ask(
     0,
     line.findIndex((waiter) => waiter.id === wanted.id),
   )
-  // The server is strictly first come, first served, so a measurement never starves.
+  // The server is first come, first served for room, so a measurement never starves.
   // On the PC an earlier request that does not fit there does not hold the others back.
-  const blocked =
-    host.label === 'servidor'
-      ? ahead.length > 0
-      : ahead.some((waiter) => !refusal(view, waiter, host))
-  const reason = blocked ? 'há pedidos na frente' : refusal(view, wanted, host)
+  const blocked = ahead.some((waiter) => {
+    const refused = refusal(view, waiter, host)
+    return host.label === 'servidor' ? (refused?.holds ?? true) : !refused
+  })
+  const reason = blocked ? 'há pedidos na frente' : refusal(view, wanted, host)?.reason
   if (reason)
     return {
       change: { ...clean, state: { ...clean.state, waiting: line } },
@@ -256,7 +276,10 @@ export function release(snapshot: Snapshot, id: string) {
   return {
     change: {
       state: { ...clean.state, active, waiting },
-      stop: lease ? [...clean.stop, lease.project] : clean.stop,
+      // The project of the slot is stopped even if no container of it was seen.
+      stop: [...new Set([...orphans(snapshot.containers, active), lease?.project ?? ''])].filter(
+        owned,
+      ),
       drop: lease ? [...clean.drop, id] : clean.drop,
     },
     result: snapshot.state.active.find((item) => item.id === id) ?? null,

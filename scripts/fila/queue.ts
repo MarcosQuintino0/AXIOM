@@ -1,5 +1,17 @@
+import { requireThat } from '../../src/core/shared/assertions.js'
 import type { Local } from './local.js'
-import { type Ask, ask, type Host, type Lease, release, renew } from './rules.js'
+import {
+  type Ask,
+  ask,
+  type Host,
+  ignored,
+  type Lease,
+  LIMITS,
+  owned,
+  PREFIX,
+  release,
+  renew,
+} from './rules.js'
 
 export interface Queue {
   server: Host | null
@@ -23,9 +35,30 @@ async function fromServer(queue: Queue, wanted: Ask) {
   }
 }
 
+// Why this computer can never take the request, or an empty string.
+function neverOnPc(queue: Queue, wanted: Ask) {
+  // Only `usar` watches the limits of what it starts, so `pedir` stays off this computer.
+  if (wanted.held) return 'no computador só o usar pega vaga'
+  if (wanted.kind === 'medicao' && queue.server) return 'uma medição nunca muda de máquina'
+  if (wanted.memory > LIMITS.pcMemory) return 'no computador o teto é 3 GB'
+  if (wanted.memory > queue.pc.room) return 'o computador não tem memória para isso'
+  return ''
+}
+
+// Check what was asked and give it the name the queue is allowed to stop.
+function admit(queue: Queue, wanted: Ask): Ask {
+  const { project, memory } = wanted
+  requireThat(!owned(project), `O prefixo ${PREFIX} é da fila: informe o projeto sem ele`)
+  const house = [...(queue.server?.ignore ?? []), ...queue.pc.ignore]
+  requireThat(!ignored(house, project), project + ' é um serviço da casa')
+  const onServer = queue.server && memory <= LIMITS.serverMemory
+  const why = neverOnPc(queue, wanted)
+  requireThat(onServer || !why, 'Este pedido nunca vai caber: ' + why)
+  return { ...wanted, project: PREFIX + project }
+}
+
 async function fromPc(queue: Queue, wanted: Ask) {
-  // A timing measurement never changes machine.
-  if (wanted.kind === 'medicao' && queue.server) return { slot: null, reason: '' }
+  if (neverOnPc(queue, wanted)) return { slot: null, reason: '' }
   const pc = queue.pc
   try {
     await pc.prepare(wanted)
@@ -78,9 +111,10 @@ async function attempt(queue: Queue, wanted: Ask) {
 /** Wait in line until the server, or this computer, has room. */
 export async function acquire(
   queue: Queue,
-  wanted: Ask,
+  request: Ask,
   { waitMs, signal }: { waitMs: number; signal?: AbortSignal },
 ): Promise<Slot> {
+  const wanted = admit(queue, request)
   const limit = Date.now() + waitMs
   let told = ''
   try {

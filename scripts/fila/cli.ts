@@ -6,16 +6,17 @@ import { requireThat } from '../../src/core/shared/assertions.js'
 import { labHome, loadConfig } from './config.js'
 import { localHost } from './local.js'
 import { acquire, giveBack, type Queue } from './queue.js'
-import { type Ask, type Host, type Kind, LIMITS, outsiders, SLOTS, sweep } from './rules.js'
+import { type Ask, type Host, type Kind, outsiders, SLOTS, sweep } from './rules.js'
 import { serverHost } from './server.js'
-import { use } from './use.js'
+import { use, variables } from './use.js'
 
 const help = `Uso: npm run lab -- <comando>
   usar     --projeto NOME --memoria MB [opções] -- comando    pede, roda e devolve
   pedir    --projeto NOME --memoria MB [opções]               pede e fica com a vaga
   devolver ID                                                 para os contêineres e libera
   estado                                                      quem usa e quem espera
-Opções: --tipo leve|navegador|medicao (leve), --cpus N, --prazo MIN (30), --esperar MIN (60)`
+Opções: --tipo leve|navegador|medicao (leve), --cpus N, --prazo MIN (30), --esperar MIN (60)
+--prazo e --esperar vão até 240. O pedir só funciona no servidor.`
 
 function open(): Queue {
   const config = loadConfig()
@@ -31,9 +32,10 @@ function isKind(value: string): value is Kind {
   return Object.hasOwn(SLOTS, value)
 }
 
-function positive(value: string | undefined, fallback: number, name: string) {
+function positive(value: string | undefined, fallback: number, name: string, max = Infinity) {
   const amount = value === undefined ? fallback : Number(value)
   requireThat(Number.isFinite(amount) && amount > 0, 'Valor inválido em --' + name)
+  requireThat(amount <= max, `O máximo de --${name} é ${max}`)
   return amount
 }
 
@@ -65,18 +67,20 @@ function request(args: string[], held: boolean) {
     memory: positive(values.memoria, 0, 'memoria'),
     cpus: positive(values.cpus, { leve: 1, navegador: 2, medicao: 4 }[kind], 'cpus'),
     since: Date.now(),
-    minutes: positive(values.prazo, 30, 'prazo'),
+    minutes: positive(values.prazo, 30, 'prazo', 240),
     held,
   }
-  requireThat(wanted.memory <= LIMITS.serverMemory, 'Um laboratório tem no máximo 4096 MB')
-  return { wanted, waitMs: positive(values.esperar, 60, 'esperar') * 60_000 }
+  return { wanted, waitMs: positive(values.esperar, 60, 'esperar', 240) * 60_000 }
 }
 
 async function describe(host: Host) {
   const view = await host.transact((snapshot) => {
+    // Looking at the queue also cleans it.
     const clean = sweep(snapshot)
-    const others = outsiders({ ...snapshot, state: clean.state }, host.ignore)
-    return { result: { ...clean.state, others: [...others.keys()], free: snapshot.free } }
+    const containers = snapshot.containers.filter((item) => !clean.stop.includes(item.project))
+    const others = outsiders({ ...snapshot, containers, state: clean.state }, host.ignore)
+    const view = { ...clean.state, others: [...others.keys()], free: snapshot.free }
+    return { change: clean, result: view }
   })
   return [
     `${host.label}: ${view.free} MB livres`,
@@ -130,22 +134,25 @@ async function guard(queue: Queue, id: string) {
   }
 }
 
+function remoteOf() {
+  const config = loadConfig().server
+  return config && { ssh: config.ssh, docker: config.docker }
+}
+
 async function hold(options: string[]) {
   const { wanted, waitMs } = request(options, true)
-  const { host, lease } = await acquire(open(), wanted, { waitMs })
+  const slot = await acquire(open(), wanted, { waitMs })
+  const { host, lease } = slot
   console.log(`Vaga ${lease.id} no ${host.label}, por ${lease.minutes} min.`)
+  for (const [name, value] of Object.entries(variables(slot, remoteOf())))
+    console.log(`${name}=${value}`)
   console.log('Ao terminar: npm run lab -- devolver ' + lease.id)
 }
 
 async function wrap(options: string[], work: string[]) {
   requireThat(work.length, 'Informe o comando depois de --')
   const { wanted, waitMs } = request(options, false)
-  const config = loadConfig().server
-  process.exitCode = await use(open(), wanted, {
-    command: work,
-    waitMs,
-    remote: config ? { ssh: config.ssh, docker: config.docker } : null,
-  })
+  process.exitCode = await use(open(), wanted, { command: work, waitMs, remote: remoteOf() })
 }
 
 async function main(argv: string[]) {

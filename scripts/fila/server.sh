@@ -10,7 +10,9 @@ mkdir -p beats
 mode=$1
 docker=$2
 
+# The queue only ever stops its own projects.
 stop_project() {
+  case $1 in fila-*) ;; *) return 0 ;; esac
   running=$($docker ps -q --filter "label=com.docker.compose.project=$1")
   [ -z "$running" ] || $docker stop $running >/dev/null
 }
@@ -42,7 +44,8 @@ tx)
   done
   [ ! -s state.json ] || echo "state $(cat state.json)"
   echo ready
-  cat >reply.tmp
+  # A client that vanished must not keep the lock.
+  timeout 30 cat >reply.tmp || exit 0
   # An interrupted connection must not apply half a decision.
   [ "$(tail -n 1 reply.tmp)" = commit ] || exit 0
   watched=""

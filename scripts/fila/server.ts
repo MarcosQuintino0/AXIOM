@@ -95,6 +95,8 @@ async function session<Result>(
     return { code, errors, decision, applied }
   } finally {
     clearTimeout(timer)
+    // A connection left open would keep holding the lock on the server.
+    if (child.exitCode === null) child.kill()
   }
 }
 
@@ -109,12 +111,16 @@ export function serverHost(config: ServerConfig, remote = sshTo(config.ssh)): Ho
 
   async function send() {
     const temporary = `${script}.$$`
+    // A connection that drops halfway must not install half a script.
     const child = remote(
-      `mkdir -p ${config.folder} && cat >${temporary} && mv ${temporary} ${script}`,
+      `mkdir -p ${config.folder} && timeout 30 cat >${temporary} && ` +
+        `[ "$(sha256sum <${temporary} | cut -c1-8)" = ${hash} ] && mv ${temporary} ${script}`,
     )
     const end = finished(child)
+    const timer = setTimeout(() => child.kill(), timeoutMs)
     child.stdin.end(source)
     const { code, errors } = await end
+    clearTimeout(timer)
     if (code !== 0) throw new Unreachable('Não foi possível enviar a fila ao servidor. ' + errors)
   }
 

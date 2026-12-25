@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { setTimeout as pause } from 'node:timers/promises'
 import test from 'node:test'
+import { setTimeout as pause } from 'node:timers/promises'
 
 import { acquire, giveBack, heartbeat } from '../../scripts/fila/queue.js'
 import { serverHost } from '../../scripts/fila/server.js'

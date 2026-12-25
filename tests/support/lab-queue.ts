@@ -2,8 +2,8 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { setTimeout as pause } from 'node:timers/promises'
 import type { TestContext } from 'node:test'
+import { setTimeout as pause } from 'node:timers/promises'
 
 import { localHost } from '../../scripts/fila/local.js'
 import type { Queue } from '../../scripts/fila/queue.js'
@@ -117,4 +117,3 @@ export function wanted(project: string, extra: Partial<Ask> = {}): Ask {
   }
 }
 export const now = { waitMs: 0 }
-

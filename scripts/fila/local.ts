@@ -2,7 +2,7 @@ import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:net'
-import { freemem } from 'node:os'
+import { freemem, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
@@ -11,18 +11,22 @@ import { promisify } from 'node:util'
 import { isRecord, requireThat } from '../../src/core/shared/assertions.js'
 import {
   type Ask,
+  ask,
   type Change,
   type Container,
   type Host,
   INSPECT_FORMAT,
   isState,
   LIMITS,
+  owned,
   parseContainer,
   type Snapshot,
 } from './rules.js'
 
 type Docker = (...args: string[]) => Promise<string>
 export interface Local extends Host {
+  /** Largest laboratory this computer could ever hold, in MB. */
+  room: number
   /** Open Docker when this request could run here. */
   prepare(ask: Ask): Promise<void>
   /** Close Docker if the queue opened it and nothing is left running. */
@@ -33,6 +37,7 @@ export interface LocalOptions {
   ignore: string[]
   docker?: Docker
   free?: () => number
+  total?: () => number
   watch?: (id: string) => void
 }
 interface Disk {
@@ -43,6 +48,16 @@ interface Disk {
 const run = promisify(execFile)
 const docker: Docker = async (...args) =>
   (await run('docker', args, { windowsHide: true, timeout: 240_000 })).stdout
+
+// The session of the running Docker Desktop, or null when it cannot be told that it runs.
+async function desktop(command: Docker) {
+  try {
+    const status = await command('desktop', 'status')
+    return /Status\s+running/.test(status) ? (/SessionID\s+(\S+)/.exec(status)?.[1] ?? '') : null
+  } catch {
+    return null
+  }
+}
 
 // A listening pipe or socket is exclusive and the system frees it if the process dies.
 function lockAddress(folder: string) {
@@ -89,6 +104,7 @@ async function running(command: Docker): Promise<Container[] | null> {
 }
 
 async function stop(command: Docker, project: string) {
+  if (!owned(project)) return
   const filter = 'label=com.docker.compose.project=' + project
   const ids = (await command('ps', '-q', '--filter', filter)).split(/\s+/).filter(Boolean)
   if (ids.length) await command('stop', ...ids)
@@ -126,10 +142,32 @@ function ledger(folder: string) {
   }
 }
 
+// Open Docker only for the request that would get the slot once it is open.
+async function open(command: Docker, disk: Disk, wanted: Ask, free: number, ignore: string[]) {
+  const now = Math.floor(Date.now() / 1000)
+  const later = { ...disk, now, free: free - LIMITS.dockerCost, containers: [] }
+  const turn = ask(later, wanted, { label: 'pc', ignore })
+  if (!turn.result.lease || (await running(command))) return null
+  if ((await desktop(command)) !== null) return null
+  await command('desktop', 'start')
+  return desktop(command)
+}
+
+// Close only the very Docker the queue opened, with nothing running. In doubt, leave it.
+async function close(command: Docker, disk: Disk) {
+  const { openedDocker, active } = disk.state
+  if (!openedDocker || active.length) return false
+  const containers = await running(command)
+  if (containers?.length !== 0 || (await desktop(command)) !== openedDocker) return false
+  await command('desktop', 'stop')
+  return true
+}
+
 /** The queue of this computer, where only one process decides at a time. */
 export function localHost(options: LocalOptions): Local {
   const command = options.docker ?? docker
   const free = options.free ?? (() => Math.floor(freemem() / 1024 / 1024))
+  const total = options.total ?? (() => Math.floor(totalmem() / 1024 / 1024))
   const watch = options.watch ?? watchdog
   const { load, save, exclusive } = ledger(options.folder)
 
@@ -144,6 +182,7 @@ export function localHost(options: LocalOptions): Local {
   return {
     label: 'pc',
     ignore: options.ignore,
+    room: Math.min(LIMITS.pcMemory, total() - LIMITS.pcReserve),
     transact: (apply) =>
       exclusive(async () => {
         const disk = load()
@@ -155,25 +194,23 @@ export function localHost(options: LocalOptions): Local {
           containers: containers ?? [],
           closed: !containers,
         })
+        // Docker found closed: whoever opens it next, it was not the queue.
+        if (decision.change && !containers) delete decision.change.state.openedDocker
         if (decision.change) await commit(disk, decision.change)
         return decision.result
       }),
-    prepare: (ask) =>
+    prepare: (wanted) =>
       exclusive(async () => {
-        const needed = ask.memory + LIMITS.pcReserve + LIMITS.dockerCost
-        if (ask.memory > LIMITS.pcMemory || free() < needed || (await running(command))) return
         const disk = load()
-        await command('desktop', 'start')
-        save({ ...disk, state: { ...disk.state, openedDocker: true } })
+        const opened = await open(command, disk, wanted, free(), options.ignore)
+        if (opened) save({ ...disk, state: { ...disk.state, openedDocker: opened } })
       }),
     tidy: () =>
       exclusive(async () => {
         const disk = load()
-        if (!disk.state.openedDocker || disk.state.active.length) return
-        const containers = await running(command)
-        if (containers?.length) return
-        if (containers) await command('desktop', 'stop')
-        save({ ...disk, state: { ...disk.state, openedDocker: false } })
+        if (!(await close(command, disk))) return
+        delete disk.state.openedDocker
+        save(disk)
       }),
   }
 }

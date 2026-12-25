@@ -12,10 +12,10 @@ export interface UseOptions {
 const signals = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK'] as const
 const graceMs = 10_000
 
-function environment({ host, lease }: Slot, remote: UseOptions['remote']) {
+/** What a laboratory needs to know about its slot. */
+export function variables({ host, lease }: Slot, remote: UseOptions['remote']) {
   const server = host.label === 'servidor' ? remote : null
   return {
-    ...process.env,
     LAB_ONDE: host.label,
     LAB_SSH: server?.ssh ?? '',
     LAB_DOCKER: server?.docker ?? 'docker',
@@ -63,7 +63,7 @@ async function execute(queue: Queue, slot: Slot, options: UseOptions, signal: Ab
   if (signal.aborted) return 130
   const child = spawn(program, args, {
     stdio: 'inherit',
-    env: environment(slot, options.remote),
+    env: { ...process.env, ...variables(slot, options.remote) },
   })
   let failed = false
   let grace: NodeJS.Timeout | undefined
