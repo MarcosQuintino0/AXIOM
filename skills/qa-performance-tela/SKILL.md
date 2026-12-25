@@ -13,7 +13,7 @@ Sem como compilar e abrir a tela, ou sem autorização: leia o código, entregue
 
 ## Gasto de leitura
 
-Leia só o resumo que a CLI imprime e o `causas.md`. **Não leia** `medida.json`, `visitas.json`, `bruto-*.json.gz`, o JSON das comparações, `painel.html`, `resultado.json`, `dist/`, `node_modules/` nem arquivo compilado. Log só quando um comando falhar, e só o fim. Print só quando o resumo disser que a aparência mudou.
+Leia só o resumo que a CLI imprime e o `causas.md`. **Não leia** `medida.json`, `visitas.json`, `bruto-*.json.gz`, o JSON das comparações, `painel.html`, `resultado.json`, `dist/`, `node_modules/` nem arquivo compilado. Log só quando um comando falhar, e só o fim. Print só se a aparência mudou.
 
 ## Etapas
 
@@ -23,7 +23,7 @@ Rode tudo em uma pasta de trabalho do QA, fora do produto. Os números saem da C
 2. **Copiar.** Faça a cópia `original` fora do produto, sem `.git`, porque compilar grava na pasta. Cada mudança vai em outra cópia, feita a partir dela.
 3. **Missão e roteiro**, pelo [modelo e regras do bom roteiro](references/roteiro.md). Sem `conferir` e `estados`, nenhuma mudança chega a comprovada (`estados` só é dispensado em tela sem chamada de dados). Olhe no código se a tela grava algo ao abrir.
 4. **Medir:** `qa performance medir-tela --missao missao.json --roteiro tela.json --versao original --id TELA-antes`. Se os dados não aparecerem, corrija o roteiro antes de concluir algo.
-5. **Hipóteses.** Antes, rode `qa performance hipoteses --missao missao.json`: não repita o que já foi tentado sem sucesso, salvo se o código ou os dados mudaram. Siga a ordem da divisão do tempo: se a maior parte é espera do servidor, mexer no JavaScript não muda o que o usuário sente. Mude o servidor e comprove pela API, com a [prova rápida](../qa-performance-api/SKILL.md), que leva poucos minutos. Use a [tabela de pistas e armadilhas](references/pistas.md). Pista só vira causa depois de confirmada no código. Fila de chamadas por linha, tela que pula e custo a cada digitação têm [regras próprias](references/pistas.md#casos-que-enganam).
+5. **Hipóteses.** Rode `qa performance hipoteses --missao missao.json` e só repita o que já falhou se o código ou os dados mudaram. Se a maior parte do tempo é espera do servidor, mude o servidor e comprove pela [prova rápida da API](../qa-performance-api/SKILL.md). Use a [tabela de pistas e armadilhas](references/pistas.md). Pista só vira causa depois de confirmada no código. Fila de chamadas por linha, tela que pula e custo a cada digitação têm [regras próprias](references/pistas.md#casos-que-enganam).
 6. **Mudar uma coisa por vez**, em uma cópia. Compile, rode os testes do próprio projeto e declare a versão na missão. Teste que falha descarta a mudança. Para descartar ideias em poucos minutos, use `comparar-tela` com `--ensaio`: não é prova.
 7. **Escolher a medida que decide antes de medir**, limpar a cópia do que não é a mudança e comparar: `qa performance comparar-tela --missao missao.json --roteiro tela.json --original original --alterada NOME --medida dados-prontos --id TELA-NOME`. Leva de 15 a 30 minutos: rode em segundo plano, um por vez, sem outro trabalho pesado, e aguarde o aviso de término, sem laço de consulta. Interrompeu, repita o mesmo comando.
 8. **Agir pelo resultado** (abaixo).
@@ -48,7 +48,7 @@ Mudança que só ajuda quem volta à tela (guarda no navegador) usa também `--v
 | `inconclusivo` | Diga o que faltou. Repita **no máximo uma vez**, com outro `--id` e um motivo concreto (máquina ocupada). |
 | `descartado`   | A mudança não serve: não melhorou, piorou outra medida ou mudou a tela. Só refaça com uma correção real.  |
 
-A CLI registra sozinha, na base de conhecimento privada do produto, cada mudança que o teste não comprovou, com a `descricao` da versão. Escreva nela o que a mudança faz e por que ajudaria.
+A CLI registra o que não foi comprovado com a `descricao` da versão: diga nela o que muda e por quê.
 
 Nunca repita até dar certo, apague uma tentativa, troque a medida depois de ver o número ou edite o roteiro para esconder uma diferença. Se a mudança tira ou acrescenta chamadas de propósito, declare antes em `chamadas_esperadas`. Se a tela passa a chamar mais a API, o chamado exige um teste de carga dela ([qa-performance-api](../qa-performance-api/SKILL.md)); missão só de tela não tem carga e o chamado só avisa o dev.
 

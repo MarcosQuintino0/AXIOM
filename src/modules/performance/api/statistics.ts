@@ -25,7 +25,7 @@ export function chooseMeasure(rounds: readonly Rodada[]): Medida {
 }
 
 /** Above this difference between two arms of the same version no useful gain can be proven. */
-export const STABILITY_LIMIT_PERCENT = 25
+const STABILITY_LIMIT_PERCENT = 25
 /** The quick proof keeps judging a busy machine, because the required gain is twice the noise. */
 const QUICK_STABILITY_LIMIT_PERCENT = 40
 
