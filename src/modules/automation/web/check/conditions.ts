@@ -4,7 +4,7 @@ import { blocker, type Issue } from './model.js'
 
 const STATE = /^(?:count|is(?:Visible|Hidden|Enabled|Disabled|Checked|Editable))$/
 
-function descendants(root: ts.Node): ts.Node[] {
+export function descendants(root: ts.Node): ts.Node[] {
   const found: ts.Node[] = [root]
   ts.forEachChild(root, (child) => {
     found.push(...descendants(child))

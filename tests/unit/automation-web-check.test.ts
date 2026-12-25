@@ -4,14 +4,16 @@ import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
+import { checkActions } from '../../src/modules/automation/web/check/actions.js'
 import { checkConditions } from '../../src/modules/automation/web/check/conditions.js'
 import { checkSuite } from '../../src/modules/automation/web/check/index.js'
+import { checkLocators } from '../../src/modules/automation/web/check/locators.js'
 import { checkSources } from '../../src/modules/automation/web/check/sources.js'
 import { checkStructure } from '../../src/modules/automation/web/check/structure.js'
 import { createSuite } from '../../src/modules/automation/web/create.js'
 import { suiteHash } from '../../src/modules/automation/web/files.js'
 import { INVARIANTS } from '../../src/modules/automation/web/invariants.js'
-import { readPlan } from '../../src/modules/automation/web/plan.js'
+import { type Plan, readPlan } from '../../src/modules/automation/web/plan.js'
 import {
   CASE,
   type PlanParts,
@@ -390,6 +392,34 @@ test('a step cannot depend on what the screen happens to show', () => {
   assert.equal(found('if (quantidade) await campo.fill(quantidade)'), 0)
   assert.equal(found('return campo.count()'), 0)
   assert.equal(found('if (await campo.count()) return', 'src/suporte/acesso.ts'), 0)
+})
+
+test('a locator cannot stop at the label of a value', () => {
+  const found = (locator: string, file = 'src/telas/item.ts') =>
+    checkLocators(file, `const total = page.${locator}`).length
+  assert.equal(found('getByText(/^Total geral:/)'), 1)
+  assert.equal(found("getByText('Total geral: ')"), 1)
+  assert.equal(found('getByText(/Total:\\s*$/i)'), 0)
+  assert.equal(found('getByText(/Total:\\s*/i)'), 1)
+  assert.equal(found('getByText(`Total: ${valor}`)'), 0)
+  assert.equal(found('getByText(/^Total: R\\$ \\d+/)'), 0)
+  assert.equal(found("getByRole('group', { name: 'Total:' })"), 0)
+  assert.equal(found("getByText('Total:')", 'src/suporte/acesso.ts'), 0)
+})
+
+test('a rule that names an action needs a case, a question or a reason', () => {
+  const rule = { ...RULE, trecho: 'Depois de criar ou editar, a pessoa vê o item' }
+  const codesOf = (parts: PlanParts, title: string) => {
+    const plan = JSON.parse(planText({ rules: [rule], ...parts })) as Plan
+    return checkActions(plan, [{ text: `test('${title} [IT-01]', f) // editar` }]).map(
+      ({ onde }) => onde,
+    )
+  }
+  assert.deepEqual(codesOf({}, 'Criar mostra o item'), ['IT-R1: editar'])
+  assert.deepEqual(codesOf({}, 'Alterar o nome mostra o item'), [])
+  assert.deepEqual(codesOf({ rules: [RULE] }, 'Criar mostra o item'), [])
+  const skipped = [{ regra: 'IT-R1', motivo: 'A edição fica na suíte de API' }]
+  assert.deepEqual(codesOf({ skipped }, 'Criar mostra o item'), [])
 })
 
 test('a scratch script left in the suite root stops the delivery', (context) => {

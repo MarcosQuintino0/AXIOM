@@ -9,9 +9,11 @@ import { PARAMETER_CODES } from '../../standards/parameters.js'
 import { MECHANISM, sameAsTemplate, suiteHash } from '../files.js'
 import { INVARIANTS } from '../invariants.js'
 import { type Plan, readPlan } from '../plan.js'
+import { checkActions } from './actions.js'
 import { checkCode } from './assertions.js'
 import { checkCases } from './cases.js'
 import { checkConditions } from './conditions.js'
+import { checkLocators } from './locators.js'
 import { alert, blocker, type Issue } from './model.js'
 import { checkSources } from './sources.js'
 import { checkStructure } from './structure.js'
@@ -44,6 +46,8 @@ function codeIssues(suite: string, plan: Plan) {
   return [
     ...files.flatMap(({ file, text }) => checkCode(file, text, invariant)),
     ...files.flatMap(({ file, text }) => checkConditions(file, text)),
+    ...files.flatMap(({ file, text }) => checkLocators(file, text)),
+    ...checkActions(plan, specs),
     ...checkStructure(specs, invariant),
   ]
 }
