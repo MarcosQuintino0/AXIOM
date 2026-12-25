@@ -56,3 +56,5 @@ Preserve os testes negativos. Registre falhas de infraestrutura separadamente. A
 | `npm run check` | Rodar tipos, lint, formatação, documentação, skills e testes antes do PR |
 
 Para rodar por grupo, use `npm run test:unit`, `npm run test:integration`, `npm run test:browser`, `npm run test:contracts`. Para rodar apenas um arquivo, compile e use `node --import tsx --test tests/unit/form-signals.test.ts`. Para decidir a integração, siga os [critérios de qualidade](../governanca/qualidade.md). Atualize os exemplos, o mapa e o histórico quando a mudança afetar quem usa ou mantém o projeto.
+
+Uma linha de teste para a prova de mudança só de texto.
