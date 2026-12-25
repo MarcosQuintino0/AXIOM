@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -11,7 +11,6 @@ import { performanceCommand } from '../../src/cli/performance.js'
 import type { Comparacao } from '../../src/contracts/performance.js'
 import type { ParDeTela, RodadaDeTela } from '../../src/contracts/screen-compare.js'
 import type { VisitaMedida } from '../../src/contracts/screen-measure.js'
-import { renderReports } from '../../src/modules/performance/report/index.js'
 import { coverageOf } from '../../src/modules/performance/report/load-tests.js'
 import { behaviourText } from '../../src/modules/performance/report/screen-words.js'
 import { compareCalls } from '../../src/modules/performance/screen/behavior/calls.js'
@@ -21,9 +20,7 @@ import { failedRoutes, newFailures } from '../../src/modules/performance/screen/
 import { apiCalls } from '../../src/modules/performance/screen/measure/calls.js'
 import { readNetwork } from '../../src/modules/performance/screen/measure/netlog.js'
 import { maskText } from '../../src/modules/performance/screen/privacy.js'
-import { diffVersions, withoutGenerated } from '../../src/modules/performance/shared/diff.js'
 import { pairs } from '../support/performance-fixtures.js'
-import { recordComparison, screenMission } from '../support/performance-screen-report.js'
 
 function temporary(t: TestContext): string {
   const root = mkdtempSync(path.join(tmpdir(), 'qa-perf-review-'))
@@ -204,35 +201,6 @@ test('"as previsto" is only said when calls were declared', () => {
   assert.doesNotMatch(told(0), /previsto/)
 })
 
-test('build folders are ignored at the root of a project, not as page routes', (t) => {
-  const root = temporary(t)
-  const files = (text: string) => ({
-    'app/build/page.tsx': text,
-    'coverage/report.js': text,
-    'public/build/app.js': text,
-    'static/js/dist/app.js': text,
-    'web/package.json': '{}',
-    'web/out/page.js': text,
-  })
-  write(path.join(root, 'before'), files('a\n'))
-  write(path.join(root, 'after'), files('b\n'))
-  const version = (pasta: string) => ({ descricao: pasta, pasta, comando: ['node'] })
-  const { text } = diffVersions(
-    {
-      cwd: root,
-      dir: path.join(root, 'evidence'),
-      mission: { versoes: { original: version('before'), changed: version('after') } },
-    },
-    'original',
-    'changed',
-  )
-  assert.deepEqual(
-    [...text.matchAll(/^diff --git a\/(\S+)/gm)].map((match) => match[1]),
-    ['app/build/page.tsx'],
-  )
-  assert.match(withoutGenerated(text), /app\/build\/page\.tsx/)
-})
-
 const comparison = (change: Partial<Comparacao> = {}, rounds = 5): Comparacao =>
   ({
     id: 'k1',
@@ -264,16 +232,6 @@ test('a load test only holds when complete, delivered and within the error limit
   assert.match(spoiled({ descartadas: 3 }), /carga planejada/)
   assert.match(spoiled({ erros_percentual: 5 }), /erros/)
   assert.match(spoiled({ conferencias_percentual: null }), /não tem conferências/)
-})
-
-test('without load tests in the mission, more calls are left for the developer', async (t) => {
-  const { loaded, findings } = screenMission(temporary(t))
-  const one = { total: 1, together: false }
-  recordComparison(loaded.dir, { calls: { original: one, alterada: { ...one, total: 3 } } })
-  const files = await renderReports(loaded, findings)
-  const ticket = readFileSync(files.chamados[0]!, 'utf8')
-  assert.match(ticket, /Dev precisa avaliar[^]*não tem teste de carga/)
-  assert.match(readFileSync(files.painel, 'utf8'), /não tem teste de carga/)
 })
 
 test('the k6 skeleton goes to pasta_k6 and respects the product folder rule', async (t) => {

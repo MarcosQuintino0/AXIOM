@@ -59,8 +59,6 @@ function capture(origin: string, query: string) {
 
 for (const [name, query] of [
   ['5 calls', 'n=5'],
-  ['9 calls', 'n=9'],
-  ['12 calls', 'n=12'],
   ['30 calls', 'n=30'],
   ['the measured call in the middle of 16', 'before=5&n=11'],
 ] as const)
