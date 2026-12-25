@@ -70,6 +70,7 @@
     "gates:test": "tsx scripts/quality-gates.ts test",
     "lint:unused": "knip --no-progress --exclude exports,types",
     "lint:integrity": "tsx scripts/check-integrity.ts",
+    "registros": "tsx scripts/check-records.ts",
     "inspect:maintainability": "tsx scripts/inspect-maintainability.ts",
     "create:skill": "tsx scripts/create-component.ts skill",
     "create:tool": "tsx scripts/create-component.ts tool",

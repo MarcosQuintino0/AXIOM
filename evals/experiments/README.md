@@ -84,7 +84,7 @@
 
 - [Tempo, preservação de casos e transferência](EXP-0005.md)
 
-Crie EXP-NNNN.md antes da avaliação. Registre objetivo, commits da referência e da candidata, casos de desenvolvimento, separação da reserva, métricas, limites de perdas, orçamento e critério de parada. Siga o [protocolo](../../docs/governanca/experimentos.md).
+Crie `AAAA-MM-DD-assunto.md` antes da avaliação. Não o acrescente a esta lista, que é histórica: os novos aparecem na [pasta](.). Registre objetivo, commits da referência e da candidata, casos de desenvolvimento, separação da reserva, métricas, limites de perdas, orçamento e critério de parada. Siga o [protocolo](../../docs/governanca/experimentos.md).
 
 - [14/12/2026 · Registro retrospectivo das duas comparações de desenvolvimento](../results/investigacao-20261214.md)
 - [Mapa de cobertura do produto](EXP-0001.md)
