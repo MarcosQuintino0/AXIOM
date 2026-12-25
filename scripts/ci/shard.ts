@@ -125,9 +125,12 @@ export async function execute(files: string[], workers: number) {
   return rows
 }
 
-/** A complete run also records what each test file used, unless a test is already recording. */
+/** A complete run also records what each test file used. */
 function trace(output: string) {
-  if (process.env.QA_TRACE_TEST) return
+  // A test that runs this script on the repository itself is already being recorded. One that
+  // runs it on a folder of its own records that folder.
+  const { QA_TRACE_TEST: test, QA_TRACE_ROOT: root } = process.env
+  if (test && root === process.cwd()) return
   const preload = new URL('./trace.mjs', import.meta.url).href
   process.env.QA_TRACE_ROOT = process.cwd()
   process.env.QA_TRACE_FILE = output
