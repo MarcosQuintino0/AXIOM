@@ -2,6 +2,7 @@ import { globSync, readFileSync } from 'node:fs'
 
 import ts from 'typescript'
 
+import { isRecord } from '../../src/contracts/record.js'
 import { requireThat as check } from '../../src/core/shared/assertions.js'
 import { dependencies } from '../architecture.js'
 
@@ -26,11 +27,13 @@ const reviewed = new Set(
   ].map((name) => 'tests/unit/' + name + '.test.ts'),
 )
 
-/** Validate reviewed paths without letting the list define the test universe. */
-export function reviewedFiles(value: unknown) {
-  check(Array.isArray(value) && value.length > 0, 'Missing suite review')
+/** Validate the exceptions: each one needs a path and a reason to run alone. */
+export function exclusiveFiles(value: unknown) {
+  check(Array.isArray(value) && value.length > 0, 'Missing list of exclusive files')
   const paths = new Set<string>()
-  for (const item of value) {
+  for (const row of value) {
+    check(isRecord(row) && typeof row.motivo === 'string' && row.motivo.length >= 20, 'No reason')
+    const item = row.arquivo
     check(
       typeof item === 'string' &&
         /^tests\/(unit|contracts|integration|browser)\/[a-z0-9-]+\.test\.ts$/.test(item) &&
@@ -42,13 +45,13 @@ export function reviewedFiles(value: unknown) {
   return paths
 }
 
-const eligible = reviewedFiles(
-  JSON.parse(readFileSync(new URL('../../quality/parallel-files.json', import.meta.url), 'utf8')),
+const exclusive = exclusiveFiles(
+  JSON.parse(readFileSync(new URL('../../quality/serial-files.json', import.meta.url), 'utf8')),
 )
 
-/** Keep the original pilot and impact analysis separate from scheduling. */
+/** A test file shares the machine unless the versioned list says why it cannot. */
 export function suiteLanes(files: string[]) {
-  return partition(files, eligible)
+  return partition(files, new Set(files.filter((file) => !exclusive.has(file))))
 }
 
 /** The fixed pilot remains the only group considered for impact selection. */

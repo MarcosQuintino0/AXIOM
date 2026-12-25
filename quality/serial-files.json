@@ -1,0 +1,42 @@
+[
+  {
+    "arquivo": "tests/browser/performance-behavior-loading.test.ts",
+    "motivo": "Mede tempo de tela. Outro teste ao mesmo tempo mudaria a medida."
+  },
+  {
+    "arquivo": "tests/browser/performance-behavior.test.ts",
+    "motivo": "Mede tempo de tela. Outro teste ao mesmo tempo mudaria a medida."
+  },
+  {
+    "arquivo": "tests/browser/performance-list.test.ts",
+    "motivo": "Mede tempo de tela. Outro teste ao mesmo tempo mudaria a medida."
+  },
+  {
+    "arquivo": "tests/browser/performance-mark.test.ts",
+    "motivo": "Mede tempo de tela. Outro teste ao mesmo tempo mudaria a medida."
+  },
+  {
+    "arquivo": "tests/browser/performance-measure.test.ts",
+    "motivo": "Mede tempo de tela. Outro teste ao mesmo tempo mudaria a medida."
+  },
+  {
+    "arquivo": "tests/browser/performance-report.test.ts",
+    "motivo": "Mede tempo de tela. Outro teste ao mesmo tempo mudaria a medida."
+  },
+  {
+    "arquivo": "tests/browser/performance-screen-guard.test.ts",
+    "motivo": "Mede tempo de tela. Outro teste ao mesmo tempo mudaria a medida."
+  },
+  {
+    "arquivo": "tests/browser/performance-screen.test.ts",
+    "motivo": "Mede tempo de tela. Outro teste ao mesmo tempo mudaria a medida."
+  },
+  {
+    "arquivo": "tests/contracts/consumer-install.test.ts",
+    "motivo": "Empacota e instala o projeto de verdade, com disco e rede só para ele."
+  },
+  {
+    "arquivo": "tests/integration/parallel-read.test.ts",
+    "motivo": "Confere disputa entre processos e depende da ordem em que eles terminam."
+  }
+]
