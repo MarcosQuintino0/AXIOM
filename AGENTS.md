@@ -6,7 +6,7 @@ Para criar ou alterar a própria AXIOM, siga [qa-desenvolver](engineering-skills
 
 Laboratório, medição ou contêiner usado por uma sessão de IA passa por `npm run lab`, a [fila do laboratório](docs/engenharia/fila-laboratorio.md). A sessão devolve somente o ID que ela mesma recebeu. No computador local, os contêineres são parados no final.
 
-O proprietário autorizou de forma permanente, **somente em MarcosQuintino0/QA-inteligence**, o seguinte fluxo para trabalhos solicitados. Uma instrução posterior do usuário pode restringir ou revogar essa autorização.
+O proprietário autorizou de forma permanente, **somente em MarcosQuintino0/AXIOM** (o antigo `QA-inteligence`), o seguinte fluxo para trabalhos solicitados. Uma instrução posterior do usuário pode restringir ou revogar essa autorização.
 
 - **Não peça autorização para commit ou push do próprio trabalho neste repositório.** Confira a identidade do remoto de envio, inclusive no worktree. Uma pasta com nome parecido, um fork, um laboratório ou uma suíte consumidora não herda essa permissão. Se o destino for outro projeto, cada operação exige autorização explícita para o repositório e a branch. Uma autorização pode incluir as duas operações.
 - Use uma branch de trabalho própria `codex/<tipo>/<assunto>` a partir de `origin/develop`. Pode criar worktrees, fazer commits e pushes nessas branches, abrir e atualizar PRs para `develop` e integrar os que cumprirem os critérios de qualidade. Sincronize `main` de volta para `develop` pelo mesmo fluxo. Preserve trabalho alheio. Nunca faça push direto na `develop`.

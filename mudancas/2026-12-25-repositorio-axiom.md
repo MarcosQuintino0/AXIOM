@@ -1,0 +1,1 @@
+O repositório passa a se chamar `MarcosQuintino0/AXIOM`. O endereço antigo é redirecionado pelo GitHub, e o painel aceita os dois. Branches antigas precisam trazer a develop para usar `npm run integrar`. Impacto PATCH.
