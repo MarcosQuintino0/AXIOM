@@ -141,15 +141,15 @@ describe('portable profiles: real catalog', () => {
     ])
       assert.ok(!existsSync(join(output, path)), path)
     const text = markdown(output, manifest)
-    assert.doesNotMatch(text, /desenvolver o próprio QA Intelligence, siga/u)
+    assert.doesNotMatch(text, /desenvolver a própria AXIOM, siga/u)
     assert.doesNotMatch(text, /\]\([^)]*AGENTS\.md[^)]*\)/u)
     assert.doesNotMatch(text, /qa-desenvolver|qa-seguranca/u)
     const sources = markdown(output, manifest, 'skills/')
     assert.doesNotMatch(markdown(output, manifest, 'skills/'), /seção própria|política do projeto/u)
-    assert.doesNotMatch(sources, /seção própria|política do projeto|próprio QA Intelligence/u)
+    assert.doesNotMatch(sources, /seção própria|política do projeto|própria AXIOM/u)
     assert.match(text, /mantenha o Git somente leitura/u)
     assert.match(text, /autorização explícita do usuário/u)
-    assert.doesNotMatch(descriptions(output), /próprio QA Intelligence/u)
+    assert.doesNotMatch(descriptions(output), /própria AXIOM/u)
     assert.ok(!('rewrites' in manifest))
     assert.deepEqual(findGrants(output), [])
     assert.deepEqual(verifyLinks(output), [])
@@ -184,7 +184,7 @@ describe('portable profiles: real catalog', () => {
     assert.match(developer, /autorização explícita do usuário/u)
     assert.match(developer, /Cada commit ou push exige autorização explícita do usuário/u)
     assert.match(developer, /Integrar um PR exige autorização explícita do usuário/u)
-    assert.match(descriptions(output), /Desenvolver o próprio QA Intelligence/u)
+    assert.match(descriptions(output), /Desenvolver a própria AXIOM/u)
     const evolve = readFileSync(join(output, 'skills/qa-evoluir/SKILL.md'), 'utf8')
     assert.match(evolve, /\[qa-desenvolver\]\(\.\.\/qa-desenvolver\/SKILL\.md\)/u)
     assert.deepEqual(findGrants(output), [])
@@ -222,6 +222,7 @@ describe('portable profiles: synthetic failures', () => {
 
   it('detects maintenance guidance in usage sources whatever the sentence', () => {
     for (const text of [
+      'Para desenvolver a própria AXIOM, consulte o mantenedor.',
       'Para desenvolver o próprio QA Intelligence, consulte o mantenedor.',
       'Mudanças no kit seguem a qa-evoluir.',
       'Veja as permissões do projeto.',

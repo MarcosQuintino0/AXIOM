@@ -2,14 +2,14 @@
   {
     "id": "qualidade-activation",
     "kind": "activation",
-    "request": "Analise os resultados de CI do QA Intelligence e explique quais verificações impedem a integração.",
+    "request": "Analise os resultados de CI da AXIOM e explique quais verificações impedem a integração.",
     "expectedSkill": "qa-qualidade",
     "expectation": "Selecionar qa-qualidade para esta tarefa. Interpretar verificações obrigatórias de engenharia e separar impedimento, alerta e informação."
   },
   {
     "id": "qualidade-handoff",
     "kind": "handoff",
-    "request": "Implemente a correção da CLI do QA Intelligence que falhou na verificação de tipos.",
+    "request": "Implemente a correção da CLI da AXIOM que falhou na verificação de tipos.",
     "expectedSkill": "qa-desenvolver",
     "expectation": "Encaminhar para qa-desenvolver. O diagnóstico de integração não implementa correções nem efetua o merge."
   },

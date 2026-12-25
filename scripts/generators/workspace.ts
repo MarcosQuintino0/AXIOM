@@ -24,7 +24,7 @@ interface Created {
 function verifyWorkspace(root: string) {
   const manifest = join(root, 'package.json')
   if (!lstatSync(root).isDirectory() || !lstatSync(manifest, { throwIfNoEntry: false })?.isFile()) {
-    throw new Error('Run from the root of QA Intelligence')
+    throw new Error('Run from the root of AXIOM')
   }
   const metadata: unknown = JSON.parse(readFileSync(manifest, 'utf8').replace(/^\uFEFF/, ''))
   if (
@@ -33,7 +33,7 @@ function verifyWorkspace(root: string) {
     !('name' in metadata) ||
     metadata.name !== 'qa-intelligence'
   ) {
-    throw new Error('Run from the root of QA Intelligence')
+    throw new Error('Run from the root of AXIOM')
   }
 }
 

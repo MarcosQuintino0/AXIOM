@@ -10,7 +10,7 @@ próprios.
 
 | Local na suíte | Responsabilidade |
 | --- | --- |
-| `tools/core/api-data-index.ts` | Entrada do núcleo distribuído pelo QA Intelligence. |
+| `tools/core/api-data-index.ts` | Entrada do núcleo distribuído pela AXIOM. |
 | `tools/config/api-data.ts` | Política revisada, origem local, autorização, adaptador, observador e versões das rotinas permitidas. Nome sugerido. |
 | `tools/custom/api-data-adapter.ts` | Rotinas do projeto, cliente de laboratório, consultas de identidade e inversas. Nome sugerido. |
 | `tools/custom/api-data-observer.ts` | Leitura independente de dados de controle e confirmação de abandono. Nome sugerido. |
@@ -151,8 +151,7 @@ Preserve todos os registros de tentativas e os arquivos de trava no diretório
 do supervisor. O diário usa transações locais e a trava por reserva impede dois
 processos de atuar na mesma tentativa. Serviços de laboratório ainda precisam
 comprovar que requisições deixadas por um processo morto foram drenadas.
-Valide o adaptador por sistema, dialeto e revisão. A suíte de unidade do QA
-Intelligence usa dados sintéticos para testar a estrutura da recuperação,
+Valide o adaptador por sistema, dialeto e revisão. A suíte de unidade da AXIOM usa dados sintéticos para testar a estrutura da recuperação,
 incluindo quedas antes de receber o ID e após excluir sem emitir o recibo.
 
 

@@ -1,4 +1,4 @@
-# Inspecionar as dependências do QA Intelligence
+# Inspecionar as dependências da AXIOM
 
 Com Node 24 e as dependências instaladas, rode `npm run inspect:architecture`
 e abra `artifacts/engineering/architecture.html`. A versão JSON fica no mesmo

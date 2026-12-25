@@ -58,4 +58,4 @@ Os nomes abaixo são referências para retomar a ideia. O agrupamento em skills 
 
 ## Decisão de escopo preservada
 
-**Descartada a proposta de `qa-code-review`.** A revisão da implementação dos desenvolvedores é responsabilidade do desenvolvimento. O QA pode consultar fontes permitidas em somente leitura para entender as regras, rastrear impactos e selecionar verificações funcionais. A revisão independente de um achado de QA e a revisão de mudanças no próprio QA Intelligence continuam com seus papéis atuais.
+**Descartada a proposta de `qa-code-review`.** A revisão da implementação dos desenvolvedores é responsabilidade do desenvolvimento. O QA pode consultar fontes permitidas em somente leitura para entender as regras, rastrear impactos e selecionar verificações funcionais. A revisão independente de um achado de QA e a revisão de mudanças na própria AXIOM continuam com seus papéis atuais.

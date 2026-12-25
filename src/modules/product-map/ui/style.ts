@@ -236,10 +236,10 @@ summary > .ic { color: var(--fade); }
   @top-right { content: counter(page) ' / ' counter(pages); color: #bcbdcc; font: 14px 'Segoe UI', sans-serif; }
 }
 @page frontend {
-  @top-left { content: 'QA Intelligence / Frontend'; color: #c1acff; font: 650 16px 'Segoe UI', sans-serif; }
+  @top-left { content: 'AXIOM / Frontend'; color: #c1acff; font: 650 16px 'Segoe UI', sans-serif; }
 }
 @page backend {
-  @top-left { content: 'QA Intelligence / Backend'; color: #74dfcf; font: 650 16px 'Segoe UI', sans-serif; }
+  @top-left { content: 'AXIOM / Backend'; color: #74dfcf; font: 650 16px 'Segoe UI', sans-serif; }
 }
 @media print {
   * { print-color-adjust: exact; }

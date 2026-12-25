@@ -7,7 +7,7 @@ a `npm run knowledge`. O comando de sessão `qa knowledge` tem outro contrato.
 O fluxo continua disponível para lotes JSON preparados à mão. O piloto
 também aceita arquivos de texto revisados, sem exigir um JSON por trecho.
 
-Para estender o próprio QA Intelligence com uma nova capacidade, comece pelo
+Para estender a própria AXIOM com uma nova capacidade, comece pelo
 [guia modular](modulos/README.md) e pelo [roteiro de extensão](extensao.md),
 ligados à skill [qa-desenvolver](../../engineering-skills/qa-desenvolver/SKILL.md).
 
@@ -63,7 +63,7 @@ O cancelamento após o fechamento compensa a comissão no período seguinte.
 @claim comissao.padrao = 5%
 ```
 
-No checkout do QA Intelligence, após `npm ci`, execute em PowerShell 7.
+No checkout da AXIOM, após `npm ci`, execute em PowerShell 7.
 
 ```powershell
 npm run --silent knowledge -- inventory ../qa-sales scope.json catalog.json

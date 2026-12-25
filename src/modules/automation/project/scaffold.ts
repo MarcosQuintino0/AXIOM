@@ -174,7 +174,7 @@ Em uma cópia de ensaio de atualização, use \`QA_REHEARSAL=1\` antes de execut
 \`npm run check\` sem captura. Os resultados ficam em \`tools/.qa-toolkit/test-results/\` e
 não alteram o inventário. Não use essa opção para uma execução normal.
 
-Para adicionar cenários, gere e revise cada spec pelo QA Intelligence.
+Para adicionar cenários, gere e revise cada spec pela AXIOM.
 Edite configurações e extensões locais em \`tools/config/\` e \`tools/custom/\`.
 A origem e a revisão dos arquivos oficiais ficam em \`tools/manifest.json\`.
 `

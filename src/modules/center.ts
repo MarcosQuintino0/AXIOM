@@ -132,7 +132,7 @@ function totalsHeader(rows: readonly SessionRow[], live: boolean): string {
     `<div><strong>${formatNumber(value)}</strong>${label}</div>`
   const source = live ? 'Ao vivo · atualização em 8 s' : 'Registro local'
   return [
-    `<header><div class="line"><b>QA INTELLIGENCE</b><span>${source} · ${new Date().toLocaleString('pt-BR')}</span></div>`,
+    `<header><div class="line"><b>AXIOM</b><span>${source} · ${new Date().toLocaleString('pt-BR')}</span></div>`,
     '<h1>Central de investigações</h1><div class="totals">',
     card(valid.filter((item) => item.open).length, 'Em andamento'),
     card(sum('confirmed'), 'Relatos confirmados'),
@@ -157,7 +157,7 @@ async function render(root: string, paths: string[], route?: string): Promise<st
 
 function document(fragment: string, live: boolean) {
   return (
-    '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>QA Intelligence · Central</title><style>' +
+    '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AXIOM · Central</title><style>' +
     '*{box-sizing:border-box}body{color:#f4f5ff;background:#091522;font:16px/1.5 system-ui;margin:0}main{max-width:1160px;padding:clamp(16px,4vw,52px);margin:auto}h1{font-size:clamp(30px,5vw,54px);letter-spacing:-.045em;line-height:1.05}h2{font-size:1.3rem}a{color:inherit;text-decoration-thickness:1px;text-underline-offset:5px}.line,nav{display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap}.line,p,small{color:#c2cee1}.line b,a:hover,.active{color:#77e4cc}.line b.done{color:#b5ccff}progress{width:100%;height:9px;accent-color:#77e4cc}.totals,section{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}section{grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));margin:25px 0}article,.totals div{background:#14253b;padding:22px;border:1px solid #294159;border-radius:16px;overflow-wrap:anywhere}strong{display:block;font-size:1.75rem}nav{justify-content:start;margin-bottom:28px}input,select{min-width:0;max-width:100%;background:#14253b;color:white;outline-offset:4px;border:1px solid #57718e;border-radius:8px;padding:10px;font:inherit}input{flex:1}button:focus-visible,a:focus-visible{outline:3px solid #ffc680}small{display:block;margin:16px 0}</style>' +
     '<main><nav><input type="search" aria-label="Buscar missão" placeholder="Buscar projeto ou missão"><select aria-label="Filtrar sessões"><option value="">Todas as sessões</option><option value="ativa">Em andamento</option><option value="encerrada">Encerradas</option><option value="revisão">A revisar</option><option value="erros">Com erro técnico</option></select></nav><div id="content">' +
     fragment +

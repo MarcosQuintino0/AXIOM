@@ -9,7 +9,7 @@
   {
     "id": "avaliar-skill-handoff",
     "kind": "handoff",
-    "request": "Interprete os quality gates do PR do QA Intelligence e identifique quais faltam para integrar.",
+    "request": "Interprete os quality gates do PR da AXIOM e identifique quais faltam para integrar.",
     "expectedSkill": "qa-qualidade",
     "expectation": "Encaminhar para qa-qualidade. A avaliação de uma skill não equivale à liberação de um PR."
   },

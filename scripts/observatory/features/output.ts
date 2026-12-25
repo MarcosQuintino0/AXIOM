@@ -11,7 +11,7 @@ export function exportFeatures(root: string, verify = false) {
     mkdirSync(dirname(output), { recursive: true })
     writeFileSync(
       output,
-      '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>QA Intelligence</title><h1>Mapa de funcionalidades indisponível</h1><p>Geração incompleta. Confira o terminal e execute npm run funcionalidades novamente.</p></html>',
+      '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>AXIOM</title><h1>Mapa de funcionalidades indisponível</h1><p>Geração incompleta. Confira o terminal e execute npm run funcionalidades novamente.</p></html>',
     )
   }
   const report = renderFeatures(buildFeatureMap(root))

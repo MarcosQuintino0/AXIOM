@@ -26,4 +26,4 @@ Neste exemplo a recomendação seria solicitar ajuste em F1 e esclarecer o ratei
 
 Em outros casos a conclusão poderia ser aprovar, aprovar com ressalvas ou declarar evidência insuficiente. Uma nota média pode esconder um erro financeiro grave. A justificativa deve deixar visíveis impacto, alcance, incerteza e o que não foi testado.
 
-O relatório de uma tarefa do produto investigado é distinto do [modelo de release do próprio QA Intelligence](../releases/modelo.html). Nenhuma recomendação de QA autoriza publicação.
+O relatório de uma tarefa do produto investigado é distinto do [modelo de release da própria AXIOM](../releases/modelo.html). Nenhuma recomendação de QA autoriza publicação.

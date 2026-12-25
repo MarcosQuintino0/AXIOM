@@ -41,7 +41,7 @@ O pacote npm privado conserva as duas pastas e as instruções do checkout. Para
 - Os pacotes não incluem `AGENTS.md`, `CONTRIBUTING.md`, `engineering-skills/`, `docs/governanca`, `docs/seguranca` nem `docs/arquitetura/decisoes`. O perfil de uso também omite `docs/engenharia` e `docs/arquitetura`.
 - Um link para conteúdo excluído vira o rótulo seguido de “(não incluído neste pacote)”.
 - O gerador recusa o pacote e apaga a saída parcial quando encontra:
-  - nas fontes de uso, inclusive referências e contratos, o nome de uma skill interna ou restrita, “desenvolver o próprio QA Intelligence” ou “o núcleo”, “política do projeto”, “permissões do projeto”, `AGENTS.md`, `CONTRIBUTING.md` ou `engineering-skills`;
+  - nas fontes de uso, inclusive referências e contratos, o nome de uma skill interna ou restrita, “desenvolver a própria AXIOM” (também com o nome antigo) ou “o núcleo”, “política do projeto”, “permissões do projeto”, `AGENTS.md`, `CONTRIBUTING.md` ou `engineering-skills`;
   - em qualquer skill, um link para `AGENTS.md` ou `CONTRIBUTING.md`;
   - em qualquer arquivo do pacote, uma concessão de permissão do autor, inclusive variantes que dispensariam consentimento para operações de Git (lista `FORBIDDEN_GRANTS`);
   - link local quebrado, link em estilo de referência ou HTML, skill sem perfil, skill na pasta errada, skill com dois originais, saída dentro do checkout (inclusive por junção ou link simbólico) ou saída com conteúdo.

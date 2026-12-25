@@ -1,4 +1,4 @@
-# Visão do QA Intelligence
+# Visão da AXIOM
 
 Ajudar profissionais de QA a encontrar e reproduzir defeitos relevantes que passariam despercebidos com o mesmo modelo, tempo e fontes disponíveis. Quando a descoberta empatar, buscamos reduzir o trabalho necessário sem perder qualidade.
 

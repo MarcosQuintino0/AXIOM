@@ -73,7 +73,7 @@ async function fixture(t: TestContext) {
   }
   const execution = { ...common, version: 'v7', steps, validation: 'validacao-F2.txt' }
   const download =
-    '\ufeffF2 · Saldo disponível | QA Intelligence\n' +
+    '\ufeffF2 · Saldo disponível | AXIOM\n' +
     id +
     ' · E1 · divergência observada\nReproduzi o bug\nLaboratório v7 • 4'
   json('answer.json', answer)

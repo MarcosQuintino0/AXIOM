@@ -64,7 +64,7 @@ async function jsonBody(request: IncomingMessage): Promise<unknown> {
 }
 
 before(async () => {
-  folder = await mkdtemp(join(tmpdir(), 'qa-intelligence-advanced-'))
+  folder = await mkdtemp(join(tmpdir(), 'axiom-advanced-'))
   otherServer = createServer((_request, response) => {
     otherRequests++
     response.end('outside')

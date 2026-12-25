@@ -1,4 +1,4 @@
-# Excelência do QA Intelligence
+# Excelência da AXIOM
 
 Escopo aprovado em 14/12/2026. Este registro complementa as propostas anteriores.
 Marcar a entrega após integração na develop com PR e evidência. Uma parte pronta

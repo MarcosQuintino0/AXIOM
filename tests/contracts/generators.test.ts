@@ -212,7 +212,7 @@ test('an invalid workspace or a path outside the generator plan never changes th
   writeFileSync(join(root, 'package.json'), '{"name":"example-product"}')
   const result = run(root, entry, 'module', 'knowledge')
   assert.equal(result.status, 1)
-  assert.match(result.stderr, /root of QA Intelligence/)
+  assert.match(result.stderr, /root of AXIOM/)
   assert.deepEqual(readdirSync(root), ['package.json'])
 })
 

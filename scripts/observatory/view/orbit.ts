@@ -71,7 +71,7 @@ export function orbitHeader(data: Observatory, run: DashboardRun) {
  <button id="orbit-toggle" aria-label="Recolher menu" aria-controls="orbit-nav" aria-expanded="true">«</button></div>
  <nav id="orbit-nav" aria-label="Áreas do observatório">${menu(run)}</nav></aside>
  <div class="orbit-top">
- <div><b>QA Intelligence</b><span aria-hidden="true"> / </span><span id="orbit-location">Visão geral</span></div>
+ <div><b>AXIOM</b><span aria-hidden="true"> / </span><span id="orbit-location">Visão geral</span></div>
  <div><time datetime="${escape(data.generatedAt)}">${icon('calendar')} Gerado em ${day(data.generatedAt)} · UTC</time>
  <button type="button" data-jump="goals">${icon('scope')} Explorar metas</button></div></div>`
 }

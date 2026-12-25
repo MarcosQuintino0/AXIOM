@@ -52,7 +52,7 @@ function examples(name: string, topic: string) {
     {
       id: name + '-handoff',
       kind: 'handoff',
-      request: 'Implemente a habilidade de ' + topic + ' no QA Intelligence.',
+      request: 'Implemente a habilidade de ' + topic + ' na AXIOM.',
       expectedSkill: 'qa-desenvolver',
       expectation: 'Encaminhar a implementação para o desenvolvimento do projeto.',
     },

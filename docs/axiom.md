@@ -1,6 +1,6 @@
 # AXIOM · Central local de QA
 
-O painel reúne chamados do Zoho Sprints, pipelines do GitHub Actions e do GitLab.com e verificações de um laboratório HTTP local. Uma instância atende uma pessoa e um ou mais produtos, sempre separados. O pacote continua com o nome QA Intelligence.
+O painel reúne chamados do Zoho Sprints, pipelines do GitHub Actions e do GitLab.com e verificações de um laboratório HTTP local. Uma instância atende uma pessoa e um ou mais produtos, sempre separados. AXIOM é também o nome do projeto inteiro, antes chamado QA Intelligence. Este guia trata só do painel. O pacote npm e a pasta padrão de dados conservam o identificador `qa-intelligence` ([decisão](arquitetura/decisoes/2026-12-25-nome-axiom.md)).
 
 ## Aparência e telas
 

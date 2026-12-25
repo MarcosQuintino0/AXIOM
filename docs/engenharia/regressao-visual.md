@@ -30,8 +30,7 @@ das amostras podem passar despercebidas.
 
 ## Como validar uma mudança
 
-Com as dependências e o Chromium do projeto preparados, execute na raiz do
-QA Intelligence.
+Com as dependências e o Chromium do projeto preparados, execute na raiz da AXIOM.
 
 ```sh
 npm run build

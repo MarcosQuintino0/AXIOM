@@ -4,7 +4,7 @@ Estado · Aceita · 2026-12-22
 
 ## Contexto
 
-A [regra de QA](../../../AGENTS.md#permissões-do-qa-intelligence) proíbe alterar o produto investigado, mesmo temporariamente. Uma análise de performance precisa comparar o sistema original com o sistema já modificado. Sem essa comparação, a sugestão de melhoria é só uma hipótese.
+A [regra de QA](../../../AGENTS.md#permissões-da-axiom) proíbe alterar o produto investigado, mesmo temporariamente. Uma análise de performance precisa comparar o sistema original com o sistema já modificado. Sem essa comparação, a sugestão de melhoria é só uma hipótese.
 
 Alternativas descartadas:
 

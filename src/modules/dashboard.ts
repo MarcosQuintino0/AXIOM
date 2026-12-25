@@ -40,7 +40,7 @@ export function dashboard(context: RunContext, live = false): string {
   const stats = cost(context)
   const board = pulse(context)
   return [
-    '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QA Intelligence · Painel local</title>',
+    '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AXIOM · Painel local</title>',
     live ? '<meta http-equiv="refresh" content="8">' : '',
     dashboardStyles,
     overview,

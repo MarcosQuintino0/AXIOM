@@ -65,7 +65,7 @@ export function renderFeatures(model: FeatureMap): string {
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <meta name="color-scheme" content="dark">
       <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-      <title>Mapa de funcionalidades · QA Intelligence</title>
+      <title>Mapa de funcionalidades · AXIOM</title>
       <style>${styles(model)}</style>
     </head>
     <body>
