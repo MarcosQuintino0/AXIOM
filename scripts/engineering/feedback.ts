@@ -56,7 +56,7 @@ function shadow(saveReport: typeof save) {
 
 function attempt(id: string, number: string, saveReport: typeof save) {
   check(/^\d+$/.test(id) && /^\d+$/.test(number), 'Expected run and attempt numbers')
-  const url = 'repos/MarcosQuintino0/QA-inteligence/actions/runs/' + id + '/attempts/' + number
+  const url = 'repos/MarcosQuintino0/AXIOM/actions/runs/' + id + '/attempts/' + number
   const load = (part: string): unknown =>
     JSON.parse(execFileSync('gh', ['api', url + part], { encoding: 'utf8' }))
   const report = telemetry(load(''), load('/jobs?per_page=100'))

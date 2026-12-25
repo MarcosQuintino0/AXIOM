@@ -24,7 +24,7 @@ Para trazer uma alteração já publicada em main, use uma branch de sincroniza�
 
 | Destino do envio | Quem autoriza |
 | --- | --- |
-| Branch temporária própria em `MarcosQuintino0/QA-inteligence` | O agente faz commit e push do trabalho solicitado sem pedir permissão. Confira `git remote get-url --push --all origin` antes do envio. |
+| Branch temporária própria em `MarcosQuintino0/AXIOM` | O agente faz commit e push do trabalho solicitado sem pedir permissão. Confira `git remote get-url --push --all origin` antes do envio. |
 | Integração em develop | O agente conclui o PR revisado e aprovado pelos controles. |
 | Main, tag, release, histórico reescrito ou administração | Aplique os limites de [AGENTS.md](../../AGENTS.md). |
 | Outro projeto, inclusive fork, laboratório ou suíte de cliente | Autorização explícita para a operação, o repositório e a branch. Permitir commit não autoriza push. Durante uma investigação, os fontes do produto continuam somente leitura. |

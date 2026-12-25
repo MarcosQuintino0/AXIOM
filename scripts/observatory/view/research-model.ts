@@ -2,13 +2,14 @@ import type { Measurement, Observatory, Series } from '../types.js'
 import { day, escapeHtml, numberLabel } from './format.js'
 import { availableSeries, routing } from './trend.js'
 
-const repository = 'https://github.com/MarcosQuintino0/QA-inteligence'
+const repository = 'https://github.com/MarcosQuintino0/AXIOM'
 const publicPath = /^(?:docs|evals\/(?:results|experiments|baselines))\/[a-zA-Z0-9_/-]+\.md$/u
 
 /** Link only tracked evidence paths at the report revision and known repository PRs. */
 export function evidence(source: string, revision: string, label = source): string {
   const ref = /^[0-9a-f]{7,40}$/u.test(revision) ? revision : 'develop'
-  const pr = /^https:\/\/github\.com\/MarcosQuintino0\/QA-inteligence\/pull\/[1-9][0-9]*$/u
+  const pr =
+    /^https:\/\/github\.com\/MarcosQuintino0\/(?:AXIOM|QA-inteligence)\/pull\/[1-9][0-9]*$/u
   const href = pr.test(source)
     ? source
     : publicPath.test(source)

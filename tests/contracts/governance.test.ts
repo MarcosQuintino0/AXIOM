@@ -32,7 +32,7 @@ const at = (check: object, startedAt: string, change: object = {}) => ({
 })
 const pr = {
   number: 12,
-  url: 'https://github.com/MarcosQuintino0/QA-inteligence/pull/12',
+  url: 'https://github.com/MarcosQuintino0/AXIOM/pull/12',
   headRefName: 'codex/feature/exemplo',
   headRefOid: sha,
   baseRefName: 'develop',
@@ -81,7 +81,7 @@ test('defaults to a dry run and pins the reviewed commit when integrating into d
       'merge',
       '12',
       '--repo',
-      'MarcosQuintino0/QA-inteligence',
+      'MarcosQuintino0/AXIOM',
       '--squash',
       '--match-head-commit',
       sha,
@@ -201,7 +201,7 @@ test('asks GitHub whether the head contains the develop branch of now', () => {
     if (args[1]?.includes('/compare/')) compared.push(args[1])
     return run(...args)
   })
-  const path = 'repos/MarcosQuintino0/QA-inteligence/compare/develop...' + sha
+  const path = 'repos/MarcosQuintino0/AXIOM/compare/develop...' + sha
   assert.deepEqual(compared, [path, path])
 })
 
