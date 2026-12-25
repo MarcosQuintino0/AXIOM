@@ -1,117 +1,15 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import test, { type TestContext } from 'node:test'
 import { setTimeout as pause } from 'node:timers/promises'
+import test from 'node:test'
 
 import { loadConfig } from '../../scripts/fila/config.js'
-import { localHost } from '../../scripts/fila/local.js'
-import { acquire, giveBack, type Queue } from '../../scripts/fila/queue.js'
-import type { Ask, Container, Host, Snapshot } from '../../scripts/fila/rules.js'
+import { acquire, giveBack } from '../../scripts/fila/queue.js'
 import { serverHost } from '../../scripts/fila/server.js'
 import { use } from '../../scripts/fila/use.js'
-
-const lab = (project: string, extra: Partial<Container> = {}): Container => ({
-  name: project + '-app-1',
-  image: 'alpine',
-  project,
-  memory: 32,
-  cpus: 0.1,
-  ...extra,
-})
-
-/** A server in memory, with its own lock, containers and clock. */
-function fakeServer() {
-  const world = {
-    now: 1000,
-    free: 6000,
-    down: false,
-    stopFails: false,
-    containers: [] as Container[],
-    beats: {} as Record<string, number>,
-    state: { active: [], waiting: [] } as Snapshot['state'],
-  }
-  let turn: Promise<unknown> = Promise.resolve()
-  const host: Host = {
-    label: 'servidor',
-    ignore: ['monitoramento'],
-    transact(apply) {
-      const next = turn.then(async () => {
-        if (world.down) throw new Error('Servidor sem resposta')
-        await pause(1)
-        const { change, result } = apply(structuredClone(world))
-        if (!change) return result
-        if (change.stop?.length && world.stopFails) throw new Error('docker stop falhou')
-        const stopped = new Set(change.stop)
-        world.containers = world.containers.filter((item) => !stopped.has(item.project))
-        for (const id of change.drop ?? []) delete world.beats[id]
-        Object.assign(world.beats, change.beats)
-        world.state = change.state
-        return result
-      })
-      turn = next.catch(() => null)
-      return next
-    },
-  }
-  return { world, host }
-}
-
-/** The real queue of this computer over a simulated Docker. */
-function fakePc(t: TestContext, { free = 6000, open = true } = {}) {
-  const folder = mkdtempSync(join(tmpdir(), 'qa-fila-'))
-  t.after(() => rmSync(folder, { recursive: true, force: true }))
-  const world = { open, containers: [] as Container[], calls: [] as string[] }
-  const docker = async (...args: string[]) => {
-    const [verb = '', ...rest] = args
-    if (verb === 'desktop') {
-      world.calls.push('desktop ' + rest[0])
-      world.open = rest[0] === 'start'
-      return ''
-    }
-    if (!world.open) throw new Error('Docker fechado')
-    const project = rest.join(' ').split('project=')[1]
-    if (verb === 'ps')
-      return world.containers
-        .filter((item) => !project || item.project === project)
-        .map((item) => item.name)
-        .join('\n')
-    if (verb === 'stop') {
-      world.calls.push('stop ' + rest.join(' '))
-      world.containers = world.containers.filter((item) => !rest.includes(item.name))
-      return ''
-    }
-    return world.containers
-      .map((item) =>
-        [item.name, item.image, item.project, item.memory * 1048576, item.cpus * 1e9].join('|'),
-      )
-      .join('\n')
-  }
-  const host = localHost({ folder, ignore: [], docker, free: () => free, watch: () => undefined })
-  return { world, host }
-}
-
-function queueOf(server: Host | null, pc: Queue['pc']): Queue {
-  return { server, pc, log: () => undefined, pause: () => pause(5) }
-}
-
-let order = 0
-function wanted(project: string, extra: Partial<Ask> = {}): Ask {
-  order += 1
-  return {
-    id: order.toString(16).padStart(8, '0'),
-    kind: 'leve',
-    project,
-    memory: 256,
-    cpus: 1,
-    since: order,
-    minutes: 30,
-    held: false,
-    ...extra,
-  }
-}
-const now = { waitMs: 0 }
+import { fakePc, fakeServer, lab, now, queueOf, wanted } from '../support/lab-queue.js'
 
 test('four simultaneous requests fill three server slots and the fourth uses this computer', async (t) => {
   const server = fakeServer()
@@ -156,7 +54,7 @@ test('an expired slot returns and only the containers of its project stop', asyn
   const server = fakeServer()
   const queue = queueOf(server.host, fakePc(t).host)
   await acquire(queue, wanted('travada', { kind: 'navegador' }), now)
-  server.world.containers = [lab('travada'), lab('vizinha')]
+  server.world.containers = [lab('fila-travada'), lab('vizinha')]
   server.world.now += 91
   const next = await acquire(queue, wanted('nova', { kind: 'navegador' }), now)
   assert.equal(next.host.label, 'servidor')
@@ -203,7 +101,7 @@ test('Docker is closed again only when the queue opened it', async (t) => {
     const pc = fakePc(t, { open })
     const queue = queueOf(null, pc.host)
     const slot = await acquire(queue, wanted('lab-' + open), now)
-    pc.world.containers = [lab('lab-' + open)]
+    pc.world.containers = [lab('fila-lab-' + open)]
     await giveBack(queue, slot.host, slot.lease.id)
     assert.equal(pc.world.containers.length, 0)
     assert.equal(pc.world.open, open)
@@ -244,7 +142,7 @@ test('a laboratory without resource limits stops the command and returns the slo
     beatMs: 20,
   })
   await pause(50)
-  server.world.containers = [lab('solto', { memory: 0 })]
+  server.world.containers = [lab('fila-solto', { memory: 0 })]
   assert.equal(await running, 1)
   assert.equal(server.world.containers.length, 0)
 })
