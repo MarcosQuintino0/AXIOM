@@ -348,3 +348,17 @@ test('omits the rerun command when a spec path is not safe for a shell', async (
     cypress.steps.some(({ command }) => command === 'npx cypress run --spec "' + SPEC + '"'),
   )
 })
+
+test('shows in the sheet a blocker that only names a file of the item', async (t) => {
+  const work = workspace(t)
+  const broken = 'tests/reservas/quebrado.spec.ts'
+  work.save('suite/' + broken, "test('quebrado', (\n")
+  const sheet = await sheetOf(work, { changedFiles: [broken] }, 'file:' + broken)
+  assert.deepEqual(
+    sheet.blockers.map(({ file }) => file),
+    [broken],
+  )
+  const index = await reportTasks(await load(work, { changedFiles: [broken] }))
+  assert.ok('unassignedBlockers' in index)
+  assert.deepEqual(index.unassignedBlockers, [])
+})

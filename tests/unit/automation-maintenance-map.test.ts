@@ -402,3 +402,18 @@ test('contradictory trials prevent an optimistic requirement card regardless of 
     assert.equal(requirementNode(index, item).efficacy?.state, 'false-positive')
   }
 })
+
+test('lists the declared gap only for the rule that has one', async (t) => {
+  const gapsOf = async (extra: object) => {
+    const { map } = await mapOf(t, ({ save }) => {
+      save('suite/docs/regras.json', catalog([rule(extra)]))
+      return {}
+    })
+    const notes = map.operations[0]?.pendencies.filter(({ code }) => code === 'rule-gap')
+    return notes?.map(({ detail }) => detail)
+  }
+  assert.deepEqual(await gapsOf({ gap: 'Falta o caso de limite' }), [
+    'RES-01: Falta o caso de limite',
+  ])
+  assert.deepEqual(await gapsOf({}), [])
+})
