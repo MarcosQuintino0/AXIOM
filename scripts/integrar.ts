@@ -190,6 +190,7 @@ function workflowFiles(run: typeof gh, sha: string): WorkflowFiles {
   const query = '.workflow_runs[] | "\\(.id) \\(.path)"'
   const rows = run('api', path, '--paginate', '--jq', query).split('\n').filter(Boolean)
   // The path may carry the revision of a reusable workflow after an at sign.
+  // type rationale: each row is the run number and the file, as asked from the API above.
   return new Map(rows.map((row) => row.split(/[ @]/) as [string, string]))
 }
 
