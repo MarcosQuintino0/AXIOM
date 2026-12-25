@@ -1,12 +1,13 @@
 /** Quick local check before pushing: dependencies, build, verifiers and linked tests. */
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { posix } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 
 import { isRecord, requireThat as check } from '../../src/core/shared/assertions.js'
 import { git } from '../engineering/base.js'
-import { type Plan, related, repository } from './plan.js'
+import { repository } from './plan.js'
 
 const LIMIT = 40
 export const checks = [
@@ -31,14 +32,40 @@ export function lockMatches(pkg: unknown, lock: unknown) {
   return fields.every((field) => isDeepStrictEqual(pkg[field], root[field]))
 }
 
-/** Keep the local run small. The CI covers whatever does not fit here. */
-export function localTests(files: string[], tests: Plan['tests'], text: string[]) {
+const importPattern = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"](\.{1,2}\/[^'"]+)['"]/g
+
+function source(file: string) {
+  try {
+    return readFileSync(file, 'utf8')
+  } catch {
+    return undefined
+  }
+}
+
+/** Whether a test reaches one of the files through its static imports. */
+export function imports(test: string, files: Set<string>, read = source) {
+  const seen = new Set<string>()
+  const pending = [test]
+  for (let file = pending.pop(); file; file = pending.pop()) {
+    if (files.has(file)) return true
+    if (seen.has(file)) continue
+    seen.add(file)
+    for (const [, specifier = ''] of (read(file) ?? '').matchAll(importPattern)) {
+      const path = posix.join(posix.dirname(file), specifier)
+      const options = [path.replace(/\.js$/, '.ts'), path, path + '.ts', path + '/index.ts']
+      const next = options.find((option) => files.has(option) || read(option) !== undefined)
+      if (next) pending.push(next)
+    }
+  }
+  return false
+}
+
+/** Keep the local run small. The CI, which has the map, covers whatever does not fit here. */
+export function localTests(files: string[], tests: string[], read = source) {
   const changed = new Set(files)
-  const linked = [...(tests === 'all' ? [] : tests), ...text]
-  if (tests !== 'all' && new Set(linked).size <= LIMIT)
-    return { files: [...new Set(linked)].sort(), partial: false }
-  const own = files.filter((file) => /^tests\/.+\.test\.ts$/.test(file) && changed.has(file))
-  return { files: own, partial: true }
+  const linked = tests.filter((test) => imports(test, changed, read))
+  if (linked.length <= LIMIT) return { files: linked, partial: false }
+  return { files: tests.filter((test) => changed.has(test)), partial: true }
 }
 
 function changed() {
@@ -63,12 +90,7 @@ function main() {
   const npm = process.env.npm_execpath
   check(npm, 'Rode com npm run antes-de-enviar')
   for (const name of checks) step(name, [npm, 'run', '--silent', name])
-  const files = changed()
-  const all = repository()
-  const code = files.filter((file) => !file.endsWith('.md'))
-  const linked = code.length ? related(code, all.tests, all.read) : []
-  const text = code.length < files.length ? all.textTests : []
-  const run = localTests(files, linked, text)
+  const run = localTests(changed(), repository().tests)
   if (run.partial) console.log('\nMudança ampla: aqui só os testes alterados. A CI roda o resto.')
   if (run.files.length)
     step('testes ligados (' + run.files.length + ')', [

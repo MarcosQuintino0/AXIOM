@@ -7,9 +7,11 @@ on:
     branches: [develop]
 permissions:
   contents: read
+# After the merge the running complete run is never cancelled: its result and its map would be
+# lost. Only a waiting one is replaced by a newer merge, which contains it.
 concurrency:
-  group: testes-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
+  group: testes-${{ github.event.pull_request.number || 'develop' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
   QA_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
 jobs:
@@ -33,15 +35,26 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - &decide
-        name: Decide what has to run (script taken from the PR base)
+      - name: Restore the Linux map saved by develop
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v4
+        with:
+          path: artifacts/mapa/linux.json
+          key: mapa-linux-
+          restore-keys: mapa-linux-
+      - name: Restore the Windows map saved by develop
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v4
+        with:
+          path: artifacts/mapa/windows.json
+          key: mapa-windows-
+          restore-keys: mapa-windows-
+      - name: Decide what has to run (script taken from the PR base)
         id: plan
         shell: bash
         env:
           QA_EVENT: ${{ github.event_name }}
           QA_TARGET: ${{ github.base_ref }}
-          QA_DRAFT: ${{ github.event.pull_request.draft }}
-          QA_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ "$QA_EVENT" = pull_request ] && git show "$QA_BASE_SHA:scripts/ci/plan.ts" > "$RUNNER_TEMP/plan.mts" 2>/dev/null; then
             node "$RUNNER_TEMP/plan.mts"
@@ -61,22 +74,7 @@ jobs:
       - run: npm ci
       - name: Verify required profiles independently of npm script wiring
         run: node --import tsx scripts/check-protection.ts
-      - name: Code and document verifiers
-        if: needs.plan.outputs.mode != 'texto'
-        run: npm run quality
-      # Every step of `npm run quality` except the ones that only read TypeScript and JavaScript.
-      - name: Document verifiers for a text-only change
-        if: needs.plan.outputs.mode == 'texto'
-        run: |
-          npm run format:check
-          npm run lint:duplicates
-          npm run lint:docs
-          npm run validar:skills
-          npm run tools:check
-          npm run docs:check
-          npm run lint:architecture
-          npm run lint:integrity
-          npm run inspect:architecture
+      - run: npm run quality
       - run: npm run skills:dashboard
       - name: Record test impact
         if: github.event_name == 'pull_request'
@@ -105,7 +103,6 @@ jobs:
   test:
     name: Testes Linux (${{ matrix.shard }})
     needs: plan
-    if: needs.plan.outputs.shards != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -122,9 +119,9 @@ jobs:
         env:
           PLAN: ${{ needs.plan.outputs.plan }}
           SHARD: ${{ matrix.shard }}
-          QA_COVERAGE: ${{ needs.plan.outputs.mode == 'codigo' || needs.plan.outputs.mode == 'completo' }}
+          QA_COVERAGE: 'true'
       - name: Legacy example command
-        if: matrix.shard == 1 && (needs.plan.outputs.mode == 'codigo' || needs.plan.outputs.mode == 'completo')
+        if: matrix.shard == 1
         run: node examples/validated-cycle.mjs
       - name: Preserve the manifest of this part
         if: always()
@@ -139,7 +136,6 @@ jobs:
   coverage:
     name: Cobertura
     needs: [plan, test]
-    if: needs.plan.outputs.mode == 'codigo' || needs.plan.outputs.mode == 'completo'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -170,8 +166,7 @@ jobs:
           retention-days: 30
 
   approval:
-    # A draft run never produces the name required by the integration command.
-    name: ${{ needs.plan.outputs.mode == 'rascunho' && 'Aprovação de rascunho' || 'Aprovação' }}
+    name: Aprovação
     needs: [plan, static, test, coverage]
     if: always()
     runs-on: ubuntu-latest
@@ -196,3 +191,27 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
           STARTED: ${{ needs.plan.outputs.started }}
           QA_PLATFORM: linux
+
+  map:
+    name: Mapa dos testes
+    needs: approval
+    # Only an approved complete run of develop may say what each test uses.
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.approval.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: linux-part-*
+          path: artifacts/ci/
+      - run: node scripts/ci/mapa.ts artifacts/ci artifacts/mapa/linux.json
+      - uses: actions/cache/save@v4
+        with:
+          path: artifacts/mapa/linux.json
+          key: mapa-linux-${{ github.sha }}
