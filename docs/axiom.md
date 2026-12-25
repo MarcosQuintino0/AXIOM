@@ -1,6 +1,6 @@
 # AXIOM · Central local de QA
 
-O painel reúne chamados do Zoho Sprints, pipelines do GitHub Actions e do GitLab.com e verificações de um laboratório HTTP local. Uma instância atende uma pessoa e um ou mais produtos, sempre separados. AXIOM é também o nome do projeto inteiro, antes chamado QA Intelligence. Este guia trata só do painel. O pacote npm e a pasta padrão de dados conservam o identificador `qa-intelligence` ([decisão](arquitetura/decisoes/2026-12-25-nome-axiom.md)).
+O painel reúne chamados do Zoho Sprints, pipelines do GitHub Actions e do GitLab.com e verificações de um laboratório HTTP local. Uma instância atende uma pessoa e um ou mais produtos, sempre separados. AXIOM é também o nome do projeto inteiro, antes chamado QA Intelligence. Este guia trata só do painel. O pacote npm se chama `axiom-qa` ([decisão](arquitetura/decisoes/2026-12-25-pacote-e-pasta.md)).
 
 ## Aparência e telas
 
@@ -58,7 +58,7 @@ Um valor diferente do esperado nas duas rodadas reprova. Queda de conexão, prod
 
 ## Perfil de um produto por arquivo
 
-Use apenas dados sintéticos e alvos de laboratório explicitamente autorizados. Guarde o perfil e o histórico em diretório privado fora da árvore Git e da reserva cega. Aponte AXIOM_PROFILE para um arquivo JSON local. Escolha uma pasta exclusiva em AXIOM_HOME ou use a pasta padrão `.axiom/axiom` do usuário. O arquivo axiom.db guarda dados em texto simples. Restrinja o acesso pelo sistema operacional. Não configure dados pessoais, tokens nos campos de negócio ou campos sensíveis. O serviço não tem autenticação multiusuário. Não publique a porta nem a encaminhe.
+Use apenas dados sintéticos e alvos de laboratório explicitamente autorizados. Guarde o perfil e o histórico em diretório privado fora da árvore Git e da reserva cega. Aponte AXIOM_PROFILE para um arquivo JSON local. Escolha uma pasta exclusiva em AXIOM_HOME ou use a pasta padrão `.axiom/axiom` do usuário. Quem já tem dados em `.qa-intelligence` continua nela. Para mudar, feche o painel, renomeie a pasta e deixe o nome antigo como atalho. Sem o atalho, os bloqueios de commit dos clones deixam de valer sem aviso. O arquivo axiom.db guarda dados em texto simples. Restrinja o acesso pelo sistema operacional. Não configure dados pessoais, tokens nos campos de negócio ou campos sensíveis. O serviço não tem autenticação multiusuário. Não publique a porta nem a encaminhe.
 
 Exemplo fictício de perfil com IDs numéricos internos do Zoho. Substitua os identificadores antes de usar. A versão deve identificar os componentes efetivamente servidos ao laboratório.
 

@@ -1,5 +1,4 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 
@@ -28,29 +27,13 @@ import {
 } from './evidence.js'
 import type { GuardMatch, SealedVerification } from './guards.js'
 import { guardCoverage, refreshGuards } from './guards.js'
+import { installedPackage, type Package, packages } from './package-name.js'
 import { recheckedRetest } from './recheck.js'
 import type { ActiveBug, CycleReceipt, VersionTarget } from './records.js'
 import { beginAttempt, optionalStat, readReceipt, textRequired, versionTarget } from './records.js'
 
 type Confirmed = ReturnType<typeof confirmed>
 type VerifiedRetest = ReturnType<typeof recheckedRetest>
-
-// Tests approved before the project was renamed import the former package and never change.
-const packages = ['axiom-qa', 'qa-intelligence'] as const
-type Package = (typeof packages)[number]
-
-/** Import name that the QA project can load: one installed under the former name keeps it. */
-function installedPackage(root: string): Package {
-  const { resolve } = createRequire(join(root, 'package.json'))
-  const loads = (name: Package) => {
-    try {
-      return !!resolve(name + '/regression')
-    } catch {
-      return false
-    }
-  }
-  return packages.find(loads) ?? packages[0]
-}
 
 /** Emit a standalone ESM test that invokes the public regression runner. */
 function testSource(title: string, steps: readonly ExperimentStepInput[], from: Package) {
