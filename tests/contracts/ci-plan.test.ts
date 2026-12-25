@@ -16,7 +16,7 @@ const tree: Record<string, string> = {
 }
 const tests = Object.keys(tree).filter((file) => file.startsWith('tests/'))
 const textTests = ['tests/unit/docs.test.ts']
-const repository = { tests, textTests, read: (file: string) => tree[file] }
+const repository = { tests, textTests, times: {}, read: (file: string) => tree[file] }
 const pr = { event: 'pull_request', target: 'develop', draft: false }
 const plan = (files: string[], change: object = {}) =>
   decide({ ...pr, files, ...change }, repository)
@@ -28,6 +28,15 @@ test('a text-only change runs only the tests that read documents', () => {
     tests: textTests,
     shards: [1],
   })
+})
+
+test('a selection gets one machine for each minute of measured work', () => {
+  const textTests = ['tests/unit/docs.test.ts', 'tests/unit/price.test.ts']
+  const parts = (ms: number) => {
+    const times = { 'tests/unit/docs.test.ts': ms, 'tests/unit/price.test.ts': ms }
+    return decide({ ...pr, files: ['a.md'] }, { ...repository, textTests, times }).shards
+  }
+  assert.deepEqual([parts(1000), parts(45_000)], [[1], [1, 2]])
 })
 
 test('ready code runs every test on Linux, and a text file does not soften it', () => {

@@ -10,7 +10,7 @@ const required = [
   ['Qualidade Windows', 'Aprovação Windows'],
 ] as const
 const workflows: string[] = required.map(([workflow]) => workflow)
-const draftApprovals = ['Aprovação de rascunho', 'Aprovação Windows de rascunho']
+const draftApproval = 'Aprovação de rascunho'
 const readyLabel = 'pronto-para-integrar'
 const branch = /^codex\/(feature|improvement|fix|experiment|refactor|docs|release)\/[\w./-]+$/
 
@@ -89,7 +89,7 @@ function passed(check: Check) {
   if (check.conclusion === 'SUCCESS') return true
   // The approvals already failed for any job that the plan required and did not run.
   if (!workflows.includes(check.workflowName ?? '')) return false
-  return check.conclusion === 'SKIPPED' || draftApprovals.includes(check.name ?? '')
+  return check.conclusion === 'SKIPPED' || check.name === draftApproval
 }
 
 function validateChecks(all: Check[]) {

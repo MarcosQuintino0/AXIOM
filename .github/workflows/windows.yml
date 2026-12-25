@@ -24,7 +24,8 @@ jobs:
       mode: ${{ steps.plan.outputs.mode }}
       shards: ${{ steps.plan.outputs.shards }}
       started: ${{ steps.plan.outputs.started }}
-      required: ${{ steps.plan.outputs.windows == 'true' || steps.plan.outputs.mode == 'texto' || contains(github.event.pull_request.labels.*.name, 'pronto-para-integrar') }}
+      # A draft never runs here for the label: it waits until the PR is ready.
+      required: ${{ steps.plan.outputs.windows == 'true' || steps.plan.outputs.mode == 'texto' || (steps.plan.outputs.mode == 'codigo' && contains(github.event.pull_request.labels.*.name, 'pronto-para-integrar')) }}
     steps:
       - &checkout
         uses: actions/checkout@v4
@@ -101,7 +102,7 @@ jobs:
           PLAN: ${{ needs.plan.outputs.plan }}
           SHARD: ${{ matrix.shard }}
       - name: Legacy example command
-        if: matrix.shard == 1 && needs.plan.outputs.mode != 'rascunho'
+        if: matrix.shard == 1
         run: node examples/validated-cycle.mjs
       - name: Preserve the manifest of this part
         if: always()
@@ -113,9 +114,9 @@ jobs:
           retention-days: 7
 
   approval:
-    name: ${{ needs.plan.outputs.mode == 'rascunho' && 'Aprovação Windows de rascunho' || 'Aprovação Windows' }}
+    name: Aprovação Windows
     needs: [plan, static, test]
-    # Without the label this stays skipped, which the integration command does not accept.
+    # Without the label, or on a draft, this stays skipped, which the integration command does not accept.
     if: always() && (needs.plan.result != 'success' || needs.plan.outputs.required == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 5
