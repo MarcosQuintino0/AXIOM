@@ -213,6 +213,7 @@ export function pack(plan: Plan) {
 export function unpack(text: string): Plan {
   // type rationale: output of the plan job of this run, written by pack().
   const plan = JSON.parse(text) as Plan | (Omit<Plan, 'tests'> & { tests: string })
+  // type rationale: here the list arrived as written, or as the word for all of them.
   if (typeof plan.tests !== 'string' || plan.tests === 'all') return plan as Plan
   const tests = gunzipSync(Buffer.from(plan.tests, 'base64')).toString().split('\n')
   return { ...plan, tests }
