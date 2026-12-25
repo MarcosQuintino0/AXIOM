@@ -7,7 +7,7 @@
     "replacementHash": "bc181e71492410e78904e594b7154bccd2f4fc4d9ee8126ed5c4b0e6495b6531"
   },
   {
-    "id": "f2e8853218f7a6529efde016c241e3f83c5185c1d64874e324199aff35e9fbdd",
+    "id": "8b3efbb5babc08563fa37e5a50a670e5b795ce711e97cf814ba23ca1efc4dd09",
     "reason": "A lista esperada cresceu com os casos de pastas geradas trazidos do outro arquivo; os três caminhos de antes continuam na lista.",
     "reference": "https://github.com/MarcosQuintino0/QA-inteligence/pull/141",
     "replacement": "tests/unit/performance-ignored-files.test.ts",
