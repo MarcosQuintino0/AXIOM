@@ -2,7 +2,7 @@
 
 ## Hipótese e meta
 
-Casos sintéticos fixos, sem modelo de IA, mostrariam qual entrega piorou o que a ferramenta acerta, além do que a suíte já responde. Ele só ficaria se acusasse pioras que a suíte deixa passar, sem acusar mudanças neutras. O código avaliado está no commit `1d2e1fc` (101 casos: busca guiada, fraquezas no código, pistas de lentidão, veredito de desempenho e travas de segurança).
+Casos sintéticos fixos, sem modelo de IA, mostrariam qual entrega piorou o que a ferramenta acerta, além do que a suíte já responde. Ele só ficaria se acusasse pioras que a suíte deixa passar, sem acusar mudanças neutras. O código avaliado está no commit `1d2e1fc`, do PR 135 (83 casos: busca guiada, fraquezas no código, pistas de lentidão, veredito de desempenho e travas de segurança).
 
 ## Números do autor
 

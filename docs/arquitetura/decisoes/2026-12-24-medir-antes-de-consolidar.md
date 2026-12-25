@@ -10,7 +10,7 @@ Foi medida e descartada uma alternativa complementar, um termômetro determinís
 
 ## Decisão
 
-Uma entrega que depende de resultado, ou que muda o comportamento de descoberta, segue o [protocolo de experimentos](../../governanca/experimentos.md): meta e regra de parada antes, protótipo pequeno com as travas de segurança passando, medição e só depois a consolidação. O que não passa sai da branch e deixa um registro curto.
+Uma entrega que depende de resultado, ou que muda o comportamento de descoberta, segue o [protocolo de experimentos](../../governanca/experimentos.md): meta e regra de parada antes, protótipo pequeno com as travas de segurança passando, medição e só depois a consolidação. A branch do que não passa não é integrada: entra na develop só um registro curto e, quando houver, o teste de uma lacuna real que a medição revelou.
 
 ## Consequências
 
