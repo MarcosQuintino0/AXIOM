@@ -15,7 +15,9 @@ flowchart LR
   A -->|Ainda não| R
 ```
 
-Durante a iteração use testes direcionados e o [ciclo de medição](docs/engenharia/feedback.md). Ao concluir, cite no PR as observações reutilizadas ou novas e as limitações. Uma nota só é necessária quando houver aprendizado reutilizável.
+Durante a iteração use testes direcionados e o [ciclo de medição](docs/engenharia/feedback.md). Laboratório, medição ou contêiner usado por uma sessão de IA passa pela [fila do laboratório](docs/engenharia/fila-laboratorio.md).
+
+Ao concluir, cite no PR as observações reutilizadas ou novas e as limitações. Uma nota só é necessária quando houver aprendizado reutilizável.
 
 1. Confira [branches e isolamento](docs/governanca/branches.md). Comece com a develop remota atualizada.
 2. Defina os [critérios de qualidade](docs/governanca/qualidade.md). Para hipóteses experimentais, registre [referência e orçamento](docs/governanca/experimentos.md).

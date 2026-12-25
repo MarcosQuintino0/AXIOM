@@ -89,7 +89,8 @@
     "guide:study": "tsx scripts/guide-study.ts",
     "evidence:trace": "tsx scripts/evidence-trace.ts",
     "lint:policy": "tsx scripts/check-protection.ts",
-    "axiom": "node dist/cli/axiom.js"
+    "axiom": "node dist/cli/axiom.js",
+    "lab": "tsx scripts/fila/cli.ts"
   },
   "dependencies": {
     "lighthouse": "13.9.1",

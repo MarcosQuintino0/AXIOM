@@ -4,6 +4,8 @@
 
 Para criar ou alterar o próprio QA Intelligence, siga [qa-desenvolver](engineering-skills/qa-desenvolver/SKILL.md), os [padrões de engenharia](docs/engenharia/padroes.md), os [controles de qualidade](docs/engenharia/qualidade.md) e o [fluxo de contribuição](CONTRIBUTING.md). Para investigar um produto, siga a seção de QA abaixo.
 
+Laboratório, medição ou contêiner usado por uma sessão de IA passa por `npm run lab`, a [fila do laboratório](docs/engenharia/fila-laboratorio.md). A sessão devolve somente o ID que ela mesma recebeu. No computador local, os contêineres são parados no final.
+
 O proprietário autorizou de forma permanente, **somente em MarcosQuintino0/QA-inteligence**, o seguinte fluxo para trabalhos solicitados. Uma instrução posterior do usuário pode restringir ou revogar essa autorização.
 
 - **Não peça autorização para commit ou push do próprio trabalho neste repositório.** Confira a identidade do remoto de envio, inclusive no worktree. Uma pasta com nome parecido, um fork, um laboratório ou uma suíte consumidora não herda essa permissão. Se o destino for outro projeto, cada operação exige autorização explícita para o repositório e a branch. Uma autorização pode incluir as duas operações.
