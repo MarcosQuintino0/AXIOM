@@ -1,6 +1,9 @@
 import type { Medida, Par, Rodada } from '../../../contracts/performance.js'
 import { gainPercent, median, round2 } from '../shared/statistics.js'
 
+/** Name of the test in the rounds of a quick proof, which has no k6 script. */
+export const QUICK_TEST = 'prova-rapida'
+
 /** Below this number of responses the p99 rests on too few calls. */
 export const MIN_RESPONSES_P99 = 1000
 
@@ -13,16 +16,22 @@ export const cacheHides = (first: number, repeated: number): boolean =>
   first >= repeated * CACHE_FACTOR && first - repeated >= CACHE_MIN_QUERIES
 
 /** Time of a round in the chosen measure. */
-const valueOf = (round: Rodada, medida: Medida): number =>
-  medida === 'p99' ? round.p99_ms : round.p95_ms
+const valueOf = (round: Rodada, medida: Medida): number => round[`${medida}_ms`]
 
-/** p99 only when every round has enough responses, otherwise p95. */
+/** The typical time in a quick proof; else p99 when every round has enough responses, or p95. */
 export function chooseMeasure(rounds: readonly Rodada[]): Medida {
+  if (rounds.length && rounds.every((round) => round.teste === QUICK_TEST)) return 'mediana'
   return rounds.every((round) => round.respostas >= MIN_RESPONSES_P99) ? 'p99' : 'p95'
 }
 
 /** Above this difference between two arms of the same version no useful gain can be proven. */
-export const STABILITY_LIMIT_PERCENT = 25
+const STABILITY_LIMIT_PERCENT = 25
+/** The quick proof keeps judging a busy machine, because the required gain is twice the noise. */
+const QUICK_STABILITY_LIMIT_PERCENT = 40
+
+/** Largest noise that still lets a comparison be judged. */
+export const stabilityLimit = (medida: Medida): number =>
+  medida === 'mediana' ? QUICK_STABILITY_LIMIT_PERCENT : STABILITY_LIMIT_PERCENT
 
 export interface PairSummary {
   original_ms: number
@@ -69,7 +78,7 @@ export function stabilityOf(
   armA: readonly Rodada[],
   armB: readonly Rodada[],
   medida: Medida,
-  limit = STABILITY_LIMIT_PERCENT,
+  limit = stabilityLimit(medida),
 ): Stability {
   const first = median(armA.map((round) => valueOf(round, medida)))
   const second = median(armB.map((round) => valueOf(round, medida)))
@@ -79,4 +88,15 @@ export function stabilityOf(
     limite_percentual: limit,
     estavel: difference <= limit,
   }
+}
+
+/**
+ * Noise of a quick proof: the original rounds of the odd pairs against those of the even ones. It
+ * spares separate rounds, and every pair must still favour the change.
+ */
+export function pairStability(pairs: readonly Par[]): Stability | null {
+  const arm = (rest: number) =>
+    pairs.filter((_, index) => index % 2 === rest).map((pair) => pair.original)
+  const [odd, even] = [arm(0), arm(1)]
+  return odd.length && even.length ? stabilityOf(odd, even, 'mediana') : null
 }

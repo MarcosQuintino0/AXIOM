@@ -97,14 +97,15 @@ function toolProblems(loaded: LoadedPerformanceMission): string[] {
   return problems
 }
 
-/** Everything that must hold before any load. */
+/** Everything that must hold before any load. A quick proof does not need `k6`. */
 export function loadProblems(
   loaded: LoadedPerformanceMission,
   versions: readonly string[] = Object.keys(loaded.mission.versoes),
+  k6 = true,
 ): string[] {
   const missing = (loaded.mission.segredos_k6 ?? []).filter((name) => !process.env[name])
   return [
-    ...toolProblems(loaded),
+    ...(k6 ? toolProblems(loaded) : []),
     ...databaseProblems(loaded, versions),
     ...missing.map((name) => 'variável secreta não definida: ' + name),
   ]
@@ -114,7 +115,8 @@ export function loadProblems(
 export function assertSafeToLoad(
   loaded: LoadedPerformanceMission,
   versions: readonly string[],
+  k6 = true,
 ): void {
-  const problems = loadProblems(loaded, versions)
+  const problems = loadProblems(loaded, versions, k6)
   if (problems.length) throw new PerformanceMissionError(problems)
 }
