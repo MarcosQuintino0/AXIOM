@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util'
 import type { Comparacao } from '../contracts/performance.js'
 import { read, save } from '../core/persistence/json.js'
 import {
+  apiOutcome,
   assertSafeToLoad,
   bridge,
   buildMap,
@@ -20,6 +21,7 @@ import {
   describeScreen,
   diagnoseRunning,
   healthNotice,
+  jointOutcome,
   k6FolderProblems,
   type LoadedPerformanceMission,
   loadPerformanceMission,
@@ -27,15 +29,20 @@ import {
   loadScreenMission,
   measureScreen,
   parseProbeFile,
+  proveQuickly,
+  rehearsalOutcome,
   rehearseScreens,
   renderMap,
   runRound,
   runScreen,
+  screenOutcome,
+  UnstableEnvironment,
   withServer,
 } from '../modules/performance/index.js'
+import { triedHypotheses, withRecord } from './performance-hypotheses.js'
 
 const USAGE = `Uso: qa performance ETAPA --missao missao.json
-Etapas: conferir | mapear | esqueleto-k6 [--pasta DIR] | medir --teste arquivo --versao nome [--id nome] | diagnosticar --versao nome --requisicoes arquivo.json [--id nome] | comparar --teste arquivo --api "GET /x" --original a --alterada b [--pares 5] [--equivalencia requisicoes.json] [--estabilidade 2] [--id nome] | tela --roteiro tela.json --ambiente nome [--versao nome] --id nome | medir-tela --roteiro tela.json --versao nome [--versao-api original] [--visitas 5] [--id nome] | comparar-tela --roteiro tela.json --original a --alterada b --medida dados-prontos|conteudo-principal|tela-travada|tela-pulando --id nome [--visita primeira|retorno] [--pares 5] [--visitas 5] [--versao-api original] [--ensaio] | comparar-conjunto --roteiro tela.json --api-alterada a --tela-alterada t --medida dados-prontos --id nome [--api-original original] [--tela-original original] [--visita primeira|retorno] [--pares 5] [--visitas 5] [--tela-depende-da-api] | ponte --medida-tela id | relatorio --achados achados.json`
+Etapas: conferir | mapear | hipoteses | esqueleto-k6 [--pasta DIR] | medir --teste arquivo --versao nome [--id nome] | diagnosticar --versao nome --requisicoes arquivo.json [--id nome] | comparar --teste arquivo --api "GET /x" --original a --alterada b [--pares 5] [--equivalencia requisicoes.json] [--estabilidade 2] [--id nome] | comparar --rapido --api "GET /x" --equivalencia requisicoes.json --original a --alterada b [--id nome] | tela --roteiro tela.json --ambiente nome [--versao nome] --id nome | medir-tela --roteiro tela.json --versao nome [--versao-api original] [--visitas 5] [--id nome] | comparar-tela --roteiro tela.json --original a --alterada b --medida dados-prontos|conteudo-principal|tela-travada|tela-pulando --id nome [--visita primeira|retorno] [--pares 5] [--visitas 5] [--versao-api original] [--ensaio] | comparar-conjunto --roteiro tela.json --api-alterada a --tela-alterada t --medida dados-prontos --id nome [--api-original original] [--tela-original original] [--visita primeira|retorno] [--pares 5] [--visitas 5] [--tela-depende-da-api] | ponte --medida-tela id | relatorio --achados achados.json`
 
 function parse(args: string[]) {
   return parseArgs({
@@ -66,6 +73,7 @@ function parse(args: string[]) {
       medida: { type: 'string' },
       visita: { type: 'string' },
       ensaio: { type: 'boolean' },
+      rapido: { type: 'boolean' },
       'tela-depende-da-api': { type: 'boolean' },
       id: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
@@ -74,8 +82,8 @@ function parse(args: string[]) {
 }
 
 type Parsed = ReturnType<typeof parse>['values']
-type Values = Omit<Parsed, 'help' | 'ensaio' | 'tela-depende-da-api'>
-type Stage = (loaded: LoadedPerformanceMission, values: Values) => Promise<string> | string
+type Values = Omit<Parsed, 'help' | 'ensaio' | 'rapido' | 'tela-depende-da-api'>
+type Stage = (loaded: LoadedPerformanceMission, values: Parsed) => Promise<string> | string
 
 function need(values: Values, name: keyof Values): string {
   const value = values[name]
@@ -177,27 +185,62 @@ function describe(result: Comparacao): string {
   const { resumo, veredito } = result
   return [
     `Comparação ${result.id}: ${veredito.situacao.toUpperCase()}`,
-    `${result.medida_principal}: ${resumo.original_ms} ms para ${resumo.alterada_ms} ms (ganho ${resumo.ganho_percentual}%), ${resumo.pares_favoraveis}/${result.pares.length} pares a favor.`,
+    `${result.medida_principal === 'mediana' ? 'tempo típico' : result.medida_principal}: ${resumo.original_ms} ms para ${resumo.alterada_ms} ms (ganho ${resumo.ganho_percentual}%), ${resumo.pares_favoraveis}/${result.pares.length} pares a favor.`,
     ...veredito.motivos.map((reason) => '- ' + reason),
     ...(result.mudanca ? ['Diff do que foi medido: ' + result.mudanca.arquivo] : []),
   ].join('\n')
 }
 
-async function compare(loaded: LoadedPerformanceMission, values: Values): Promise<string> {
-  const alterada = need(values, 'alterada')
+/** Options that only the load test has, so a quick proof does not ignore them in silence. */
+const LOAD_ONLY = ['teste', 'pares', 'estabilidade'] as const
+
+function measureComparison(
+  loaded: LoadedPerformanceMission,
+  values: Parsed,
+  shared: Pick<Parameters<typeof proveQuickly>[1], 'id' | 'api' | 'original' | 'alterada'>,
+): Promise<Comparacao> {
+  const progress = (message: string) => process.stderr.write(`[performance] ${message}\n`)
+  if (values.rapido) {
+    const extra = LOAD_ONLY.find((name) => values[name] !== undefined)
+    if (extra) throw new Error(`--${extra} não se usa com --rapido`)
+    const requisicoes = probeFile(loaded, need(values, 'equivalencia'))
+    return proveQuickly(loaded, { ...shared, requisicoes, progress })
+  }
   const path = values.equivalencia
-  const result = await compareVersions(loaded, {
-    id: values.id ?? `cmp-${alterada}-${stamp()}`,
+  return compareVersions(loaded, {
+    ...shared,
     teste: need(values, 'teste'),
-    api: need(values, 'api'),
-    original: need(values, 'original'),
-    alterada,
     pares: Number(values.pares ?? DEFAULT_PAIRS),
     estabilidade: Number(values.estabilidade ?? DEFAULT_STABILITY_ROUNDS),
     ...(path ? { requisicoes: probeFile(loaded, path) } : {}),
-    progress: (message) => process.stderr.write(`[performance] ${message}\n`),
+    progress,
   })
-  return describe(result)
+}
+
+async function compare(loaded: LoadedPerformanceMission, values: Parsed): Promise<string> {
+  const alterada = need(values, 'alterada')
+  const shared = {
+    id: values.id ?? `cmp-${alterada}-${stamp()}`,
+    api: need(values, 'api'),
+    original: need(values, 'original'),
+    alterada,
+  }
+  const { versoes } = loaded.mission
+  try {
+    const result = await measureComparison(loaded, values, shared)
+    return withRecord(loaded, apiOutcome(result, versoes), describe(result))
+  } catch (error) {
+    if (!(error instanceof UnstableEnvironment)) throw error
+    const outcome = {
+      id: shared.id,
+      alvo: shared.api,
+      hipotese: versoes[alterada]?.descricao ?? alterada,
+      diffs: [`comparacoes/${shared.id}.diff`],
+      situacao: 'nao-medido' as const,
+      motivos: ['o computador oscilou demais durante o teste'],
+    }
+    throw new Error(withRecord(loaded, outcome, error.message), { cause: error })
+  }
 }
 
 async function screen(loaded: LoadedPerformanceMission, values: Values): Promise<string> {
@@ -235,8 +278,13 @@ async function compareTela(values: Parsed, cwd: string): Promise<string> {
     ...(values.pares ? { pares: Number(values.pares) } : {}),
     ...(values.visitas ? { visits: Number(values.visitas) } : {}),
   }
-  const run = values.ensaio ? rehearseScreens : compareScreens
-  return (await run(loaded, request, screenDeps())).text
+  const { versoes } = loaded.mission.frontend
+  if (values.ensaio) {
+    const { rehearsal, text } = await rehearseScreens(loaded, request, screenDeps())
+    return withRecord(loaded, rehearsalOutcome(rehearsal, versoes), text)
+  }
+  const { comparison, text } = await compareScreens(loaded, request, screenDeps())
+  return withRecord(loaded, screenOutcome(comparison, versoes), text)
 }
 
 const screenDeps = () => ({
@@ -259,7 +307,9 @@ async function compareBoth(values: Parsed, cwd: string): Promise<string> {
     ...(values.pares ? { pares: Number(values.pares) } : {}),
     ...(values.visitas ? { visits: Number(values.visitas) } : {}),
   }
-  return (await run(loaded, request, screenDeps())).text
+  const { comparison, text } = await run(loaded, request, screenDeps())
+  const versions = { api: loaded.mission.versoes, tela: loaded.mission.frontend.versoes }
+  return withRecord(loaded, jointOutcome(comparison, versions), text)
 }
 
 function bridgeStage(values: Values, cwd: string): string {
@@ -295,6 +345,7 @@ const STAGES: Record<string, Stage> = {
 /** Commands that need only part of the mission, so each one loads it on its own. */
 const COMMANDS: Record<string, (values: Values, cwd: string) => string | Promise<string>> = {
   'esqueleto-k6': skeleton,
+  hipoteses: (values, cwd) => triedHypotheses(need(values, 'missao'), cwd),
   'medir-tela': measureTela,
   'comparar-tela': compareTela,
   'comparar-conjunto': compareBoth,

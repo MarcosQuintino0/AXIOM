@@ -28,12 +28,17 @@ function queries(comparison: Comparacao): string {
 function row(name: string, comparison: Comparacao): string[] {
   const same = comparison.equivalencia
   const measured = comparison.pares.length > 0
+  // Few calls say nothing about the slowest ones.
+  const tail = (measure: 'p95' | 'p99') =>
+    comparison.medida_principal === 'mediana'
+      ? 'prova rápida'
+      : times(measurePair(comparison, measure))
   const cell = (content: () => string) => (measured ? content() : 'nenhum par medido')
   return [
     name,
     cell(() => times(across(comparison, 'mediana_ms'))),
-    cell(() => times(measurePair(comparison, 'p95'))),
-    cell(() => times(measurePair(comparison, 'p99'))),
+    cell(() => tail('p95')),
+    cell(() => tail('p99')),
     queries(comparison),
     same ? `${num(same.iguais)} de ${num(same.comparadas)}` : notMeasured,
     mark(...results[comparison.veredito.situacao]),

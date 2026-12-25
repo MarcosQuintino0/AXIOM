@@ -7,6 +7,7 @@ import {
   across,
   databaseMs,
   firstCallCounts,
+  measureName,
   measurePair,
   queriesVary,
   queryCounts,
@@ -76,9 +77,9 @@ function lines(comparison: Comparacao): Line[] {
       name: measure('Tempo típico', 'metade das chamadas'),
       ...across(comparison, 'mediana_ms'),
       unit: ms,
+      ...(main === 'mediana' && own ? { difference: own } : {}),
     },
-    time('p95', 'p95', '95'),
-    time('p99', 'p99', '99'),
+    ...(main === 'mediana' ? [] : [time('p95', 'p95', '95'), time('p99', 'p99', '99')]),
     ...(first
       ? [{ name: measure('Consultas ao banco', 'na primeira chamada'), ...first, unit: upTo(true) }]
       : []),
@@ -205,7 +206,7 @@ function trustRows(finding: ReportFinding, comparison: Comparacao): string[][] {
         : notMeasured,
     ],
     ['Oscilação da máquina', esc(noiseSentence(comparison))],
-    ['Medida que decide', comparison.medida_principal],
+    ['Medida que decide', measureName(comparison.medida_principal)],
     ['Condições do teste', esc(finding.achado.condicoes)],
     ['Prints da tela', prints],
   ]

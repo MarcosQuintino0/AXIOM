@@ -95,6 +95,36 @@ export interface StatementRow {
   rows: number
 }
 
+const SCHEMA_STATE = `
+SELECT md5(coalesce(string_agg(item, '|' ORDER BY item), '')) FROM (
+  SELECT indexdef AS item FROM pg_indexes WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
+  UNION ALL
+  SELECT concat_ws(':', table_schema, table_name, column_name, data_type, column_default, is_nullable)
+  FROM information_schema.columns WHERE table_schema NOT IN ('pg_catalog', 'information_schema')
+  UNION ALL
+  SELECT concat_ws(':', c.relname, c.relkind, array_to_string(c.reloptions, ',')) FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_t%'
+  UNION ALL
+  SELECT pg_get_triggerdef(oid) FROM pg_trigger WHERE NOT tgisinternal
+  UNION ALL
+  SELECT md5(prosrc) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+) AS items;
+SELECT coalesce(sum(n_tup_ins + n_tup_upd + n_tup_del), 0) FROM pg_stat_user_tables;`
+
+/**
+ * Schema and number of rows written since the data was restored. Two versions that leave the same
+ * state did not change the database differently, for example with a migration or an index.
+ */
+export const databaseState = (target: DatabaseTarget): string => psql(target, SCHEMA_STATE).trim()
+
+/** True when a statement changes data, wherever the change is written in it. */
+export const writesData = (sql: string): boolean =>
+  /\b(insert\s+into|delete\s+from|merge\s+into|truncate|update\s+(only\s+)?[\w".]+(\s+(as\s+)?\w+)?\s+set)\b/i.test(
+    sql,
+  )
+
 const NOT_COUNTED =
   /^\s*(begin|commit|rollback|set|reset|show|savepoint|release|discard|deallocate)\b/i
 const OWN_QUERY = /pg_stat_statements/i
@@ -136,6 +166,19 @@ export function explain(target: DatabaseTarget, query: string): Plan | undefined
   const script = `BEGIN READ ONLY;\nEXPLAIN (${options}) ${sql};\nROLLBACK;`
   try {
     return { tipo: generic ? 'generico' : 'executado', plano: psql(target, script).trim() }
+  } catch {
+    return generic ? preparedPlan(target, sql) : undefined
+  }
+}
+
+/** Same plan on PostgreSQL 15 and older, which do not know GENERIC_PLAN. Nothing is executed. */
+function preparedPlan(target: DatabaseTarget, sql: string): Plan | undefined {
+  const total = Math.max(0, ...[...sql.matchAll(/\$(\d+)/g)].map((match) => Number(match[1])))
+  if (!total) return undefined
+  const values = Array.from({ length: total }, () => 'NULL').join(', ')
+  const script = `SET plan_cache_mode = force_generic_plan;\nPREPARE qa_plan AS ${sql};\nEXPLAIN EXECUTE qa_plan(${values});`
+  try {
+    return { tipo: 'generico', plano: psql(target, script).trim() }
   } catch {
     return undefined // Some generated statements cannot be planned without real parameter types.
   }

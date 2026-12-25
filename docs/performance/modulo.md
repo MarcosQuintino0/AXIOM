@@ -15,6 +15,7 @@ Leia também os [limites](escopo.md), o [padrão do código k6](padrao-k6.md), o
 | "Leia estes relatórios e o código"             | Somente leitura. As melhorias saem como hipóteses                       |
 | "Quantos usuários este endpoint aguenta aqui?" | Repete `medir` com cargas crescentes dentro do limite, sem mudar código |
 | "Ficou mais lento que a versão anterior?"      | Compara duas versões                                                    |
+| "O que já tentamos aqui?"                      | Lista as hipóteses que o teste não comprovou                            |
 | "Vale a pena criar este índice?"               | Vai direto ao antes e depois e mede também a escrita                    |
 
 ## Comandos
@@ -25,6 +26,8 @@ qa performance mapear --missao missao.json
 qa performance medir --missao missao.json --teste testes/listar.teste.ts --versao original
 qa performance diagnosticar --missao missao.json --versao original --requisicoes requisicoes.json
 qa performance comparar --missao missao.json --teste testes/listar.teste.ts --api "GET /itens" --original original --alterada lote --pares 5 --equivalencia requisicoes.json
+qa performance comparar --rapido --missao missao.json --api "GET /itens" --original original --alterada lote --equivalencia requisicoes.json
+qa performance hipoteses --missao missao.json
 qa performance relatorio --missao missao.json --achados achados.json
 ```
 
@@ -35,6 +38,7 @@ qa performance relatorio --missao missao.json --achados achados.json
 | `medir`        | Executa uma rodada de um teste contra uma versão.                                                 |
 | `diagnosticar` | Conta as consultas por requisição, com a primeira chamada à parte, e guarda o plano dos `SELECT`. |
 | `comparar`     | Testa a estabilidade, alterna pares de rodadas, compara as respostas e dá o veredito.             |
+| `hipoteses`    | Lista o que já foi tentado no produto e o teste não comprovou.                                    |
 | `relatorio`    | Valida os achados e gera o resultado, o resumo, o painel e os chamados.                           |
 
 ## Tela
@@ -57,7 +61,7 @@ A missão da tela acrescenta o bloco `frontend`. Veja o [modelo e o roteiro](../
 
 ## O painel
 
-`painel.html` é um arquivo só, sem scripts e sem rede. Ele tem as abas **Visão geral** (quantas APIs ficaram mais rápidas, o sistema inteiro e cada API, sempre pelo p95), **Análise** (o que foi encontrado, os testes de antes e depois, o que o dev precisa conferir e os limites) e **Prints**, quando há telas. Cada achado tem uma página de detalhe. Ao imprimir, todas as partes aparecem.
+`painel.html` é um arquivo só, sem scripts e sem rede. Ele tem as abas **Visão geral** (quantas APIs ficaram mais rápidas, o sistema inteiro e cada API, pelo p95 ou, na prova rápida, pelo tempo típico), **Análise** (o que foi encontrado, os testes de antes e depois, o que o dev precisa conferir e os limites) e **Prints**, quando há telas. Cada achado tem uma página de detalhe. Ao imprimir, todas as partes aparecem.
 
 Três campos de `achados.json` alimentam o painel: `nome` (o nome que uma pessoa reconhece, em cada achado e API mantida), `conjunto` (a comparação com todas as mudanças juntas, só com duas ou mais comprovadas) e a rodada ou comparação do código original citada em cada API mantida, de onde vem o tempo mostrado. Veja o [formato](../../skills/qa-performance-api/references/achados.md).
 
@@ -99,9 +103,25 @@ O teste de carga citado no achado só vale completo, com a carga entregue e erro
 
 O ganho exibido é a diferença entre a mediana das rodadas do original e a da alterada, para o leitor poder refazer a conta. A mediana dos ganhos por par também precisa atingir o mínimo.
 
-Mudança em `POST`, `PUT`, `PATCH` ou `DELETE` não chega a `comprovado`: a CLI não compara o efeito da escrita no banco. O resultado sai como observação, com essa pendência.
+Mudança em `POST`, `PUT`, `PATCH` ou `DELETE` não chega a `comprovado`: a CLI não compara o efeito da escrita no banco. A exceção é a chamada que só consulta, descrita na prova rápida. O resultado sai como observação, com essa pendência.
 
 A medida principal é o p99, o tempo dentro do qual terminam 99 de cada 100 chamadas. Cada rodada precisa de pelo menos 1.000 respostas válidas. Com menos, usa-se o p95 e o chamado informa a troca.
+
+## Prova rápida
+
+`comparar --rapido` responde à pergunta "ficou mais rápido para uma pessoa?" em poucos minutos e sem k6. As versões alternam nos mesmos cinco pares. Em cada rodada há uma chamada de aquecimento e pelo menos seis chamadas cronometradas, uma por vez, durante cinco segundos ou mais. Em uma API muito lenta bastam três chamadas, depois de 15 segundos. O que decide é o tempo típico, porque poucas chamadas não dizem nada sobre as mais lentas.
+
+As exigências são as mesmas: respostas iguais, ganho a favor nos cinco pares, pelo menos 10% ou o dobro do ruído e relevância prática. O ruído sai das próprias rodadas do original, as ímpares contra as pares, com limite de 40%. Quando as duas versões deixam o banco no mesmo estado, os dados são restaurados uma vez, e não a cada rodada.
+
+O painel e o chamado dizem que o tempo com muitas pessoas ao mesmo tempo não foi medido. Para isso existe o teste de carga.
+
+Um `POST` que só consulta pode ser comprovado nas duas formas, com `"leitura": true` no [arquivo de requisições](../../skills/qa-performance-api/references/requisicoes.md). A CLI recusa a chamada que gravou no banco.
+
+## Hipóteses que o teste não comprovou
+
+Tentar uma melhoria e não comprovar é um resultado útil. Ao fim de `comparar`, de `comparar-tela`, do ensaio que não valeu a pena e de `comparar-conjunto`, a CLI guarda a hipótese (a `descricao` da versão alterada), os arquivos mudados, o diff, os números e o motivo. `qa performance hipoteses` mostra a lista, e o agente a consulta antes de tentar algo novo.
+
+O registro fica fora de qualquer repositório, em `~/.qa-intelligence/performance/<produto>/hipoteses/`. A variável `QA_PERFORMANCE_HOME` troca a pasta. Uma avaliação cega aponta essa variável para uma pasta vazia. Quando a mesma mudança é comprovada depois, ela sai da lista. A decisão está no [ADR da prova rápida](../arquitetura/decisoes/2026-12-25-prova-rapida.md).
 
 ## Quais tempos mostrar
 

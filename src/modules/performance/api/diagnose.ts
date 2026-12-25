@@ -9,7 +9,7 @@ import {
 } from '../../../tools/performance/postgres.js'
 import { round2 } from '../shared/statistics.js'
 import { loginUsers, send } from './equivalence.js'
-import type { ProbeFile, ProbeRequest } from './requests.js'
+import { isRead, type ProbeFile, type ProbeRequest } from './requests.js'
 import { cacheHides } from './statistics.js'
 
 const DEFAULT_REPETITIONS = 10
@@ -42,7 +42,7 @@ export const totalQueries = (consultas: readonly Consulta[]): number =>
 
 /** A case of invalid input, refused on purpose. A refused login or a server error is not one. */
 const refusedCase = (item: ProbeRequest, status: number) =>
-  item.metodo === 'GET' && status >= 400 && status < 500 && status !== 401 && status !== 403
+  isRead(item) && status >= 400 && status < 500 && status !== 401 && status !== 403
 
 async function call(item: ProbeRequest, base: string, tokens: ReadonlyMap<string, string>) {
   const { status } = await send(item, base, tokens)
@@ -78,6 +78,8 @@ export interface DiagnoseInput {
   database: DatabaseTarget
   env: NodeJS.ProcessEnv
   repetitions?: number
+  /** Reads whose first call was already counted, so they are not called once more for it. */
+  first?: ReadonlyMap<ProbeRequest, number>
   /** Told about each GET that answers 4xx, which has no queries worth counting. */
   onRefused?: (request: string, status: number) => void
 }
@@ -111,6 +113,10 @@ export async function diagnoseRunning(input: DiagnoseInput): Promise<RequestDiag
   const tokens = await loginUsers(input.file, input.base, input.env)
   const results: RequestDiagnosis[] = []
   for (const item of input.requests) {
+    if (input.first?.has(item)) {
+      results.push(await diagnoseOne(input, item, tokens))
+      continue
+    }
     // Counted apart: the first call may run metadata queries only once, or fill a cache.
     const { status, consultas } = await countCall(input, item, tokens)
     if (input.onRefused && refusedCase(item, status))
@@ -118,7 +124,7 @@ export async function diagnoseRunning(input: DiagnoseInput): Promise<RequestDiag
     else
       results.push({
         ...(await diagnoseOne(input, item, tokens)),
-        ...(item.metodo === 'GET' ? { consultas_na_primeira_chamada: consultas } : {}),
+        ...(isRead(item) ? { consultas_na_primeira_chamada: consultas } : {}),
       })
   }
   if (!results.length) throw new Error('Nenhuma requisição respondeu com sucesso para diagnosticar')

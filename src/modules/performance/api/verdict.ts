@@ -1,6 +1,6 @@
 import type { Comparacao, Par, Rodada, Situacao } from '../../../contracts/performance.js'
 import { gainPercent, median } from '../shared/statistics.js'
-import { chooseMeasure, pairGain, STABILITY_LIMIT_PERCENT, summarizePairs } from './statistics.js'
+import { chooseMeasure, pairGain, stabilityLimit, summarizePairs } from './statistics.js'
 
 export const MIN_GAIN_PERCENT = 10
 /** Below this the tail alone could move by luck, so the typical time must improve too. */
@@ -200,10 +200,10 @@ export function judge(input: VerdictInput): Verdict {
 }
 
 /** The stored flag is only believed while the stored difference is within the limit. */
-const storedStability = (stability: Comparacao['estabilidade']) =>
+const storedStability = (stability: Comparacao['estabilidade'], limit: number) =>
   stability && {
     ...stability,
-    estavel: stability.estavel && stability.diferenca_percentual <= STABILITY_LIMIT_PERCENT,
+    estavel: stability.estavel && stability.diferenca_percentual <= limit,
   }
 
 /**
@@ -216,15 +216,15 @@ export function verdictOf(
   options: { erroMaximoPercentual: number; metaAlcancada?: boolean },
 ): Verdict {
   const { pares, equivalencia, consultas_totais: counts } = comparacao
-  const rounds = pares.flatMap((pair) => [pair.original, pair.alterada])
+  const measure = chooseMeasure(pares.flatMap((pair) => [pair.original, pair.alterada]))
   return judge({
     pares,
-    resumo: pares.length ? summarizePairs(pares, chooseMeasure(rounds)) : comparacao.resumo,
-    estabilidade: storedStability(comparacao.estabilidade),
+    resumo: pares.length ? summarizePairs(pares, measure) : comparacao.resumo,
+    estabilidade: storedStability(comparacao.estabilidade, stabilityLimit(measure)),
     equivalencia,
     consultas: counts ?? null,
     tempoNoBanco: comparacao.tempo_no_banco,
-    metodo: comparacao.api.trim().split(/\s+/)[0] ?? '',
+    metodo: comparacao.leitura_conferida ? 'GET' : (comparacao.api.trim().split(/\s+/)[0] ?? ''),
     erroMaximoPercentual: options.erroMaximoPercentual,
     metaAlcancada: options.metaAlcancada ?? comparacao.meta_alcancada ?? false,
   })

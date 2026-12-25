@@ -11,10 +11,17 @@ import type { LoadedPerformanceMission } from '../shared/mission.js'
 import { checkId } from '../shared/versions.js'
 import { fingerprint } from './fingerprint.js'
 import { type ProbeResult, probeVersions } from './probe.js'
+import { type QuickCalls, timedRequest } from './quick.js'
 import { type ProbeFile, requireApiRequest } from './requests.js'
 import { checkPlannedRate, roundDir, runRound, thresholdsMet } from './rounds.js'
 import { assertSafeToLoad, K6_IMAGE } from './safety.js'
-import { chooseMeasure, stabilityOf, summarizePairs } from './statistics.js'
+import {
+  chooseMeasure,
+  pairStability,
+  QUICK_TEST,
+  stabilityOf,
+  summarizePairs,
+} from './statistics.js'
 import { type QueryCounts, verdictOf } from './verdict.js'
 
 export const DEFAULT_PAIRS = 5
@@ -30,6 +37,8 @@ export interface CompareOptions {
   /** Rounds of the original in each arm of the stability check; 0 skips it. */
   estabilidade: number
   requisicoes?: ProbeFile
+  /** Quick proof: a few calls sent by the CLI, without k6. Needs `requisicoes`. */
+  rapida?: boolean
   progress?: (message: string) => void
 }
 
@@ -132,11 +141,25 @@ async function stability(loaded: LoadedPerformanceMission, options: CompareOptio
   return { arms, result }
 }
 
+/** Calls of a quick proof; undefined when k6 measures. */
+function quickCalls({ rapida, requisicoes, api }: CompareOptions): QuickCalls | undefined {
+  if (!rapida) return undefined
+  if (!requisicoes) throw new Error('A prova rápida precisa do arquivo de requisições')
+  return { file: requisicoes, request: timedRequest(requisicoes, api) }
+}
+
+/** Restoring the data can take longer than measuring, so it is skipped when nothing would change. */
+const withoutRestore = (loaded: LoadedPerformanceMission): LoadedPerformanceMission => ({
+  ...loaded,
+  mission: { ...loaded.mission, restaurar: [] },
+})
+
 async function runPair(
   loaded: LoadedPerformanceMission,
   options: CompareOptions,
   index: number,
 ): Promise<Par> {
+  const chamadas = quickCalls(options)
   const names = { a: options.original, b: options.alterada }
   const rounds: Record<string, Rodada> = {}
   for (const arm of armOrder(index)) {
@@ -145,6 +168,7 @@ async function runPair(
       id: `${options.id}-p${index + 1}-${arm === 'a' ? 'original' : 'alterada'}`,
       versao: names[arm],
       teste: options.teste,
+      ...(chamadas ? { chamadas } : {}),
     })
   }
   return {
@@ -154,13 +178,19 @@ async function runPair(
   }
 }
 
+function measuredWith(options: CompareOptions): Record<string, string> {
+  const request = quickCalls(options)?.request
+  if (!request) return { k6: k6Image(K6_IMAGE) }
+  return { chamada_cronometrada: `${request.metodo} ${request.caminho}, uma por vez, sem carga` }
+}
+
 function environment(state: State, options: CompareOptions): Record<string, string> {
   const { probe } = state
   return {
     sistema: `${platform()} ${release()}`,
     processador: `${cpus()[0]?.model ?? 'desconhecido'} (${cpus().length} núcleos)`,
     memoria_gb: String(Math.round(totalmem() / 2 ** 30)),
-    k6: k6Image(K6_IMAGE),
+    ...measuredWith(options),
     campos_ignorados: ignoredFields(options),
     ...earlierAttempts(state.anteriores, attemptOf(options)),
     ...probe.notes,
@@ -202,7 +232,8 @@ function assemble(
   options: CompareOptions,
   state: State,
 ): Comparacao {
-  const { pares, probe, estabilidade, mudanca } = state
+  const { pares, probe, mudanca } = state
+  const estabilidade = options.rapida ? pairStability(pares) : state.estabilidade
   const rounds = pares.flatMap((pair) => [pair.original, pair.alterada])
   const medida = chooseMeasure(rounds)
   const result: Comparacao = {
@@ -219,6 +250,7 @@ function assemble(
     equivalencia: probe.equivalencia,
     consultas: probe.consultas,
     veredito: { situacao: 'inconclusivo', motivos: [] },
+    ...(probe.leitura ? { leitura_conferida: true } : {}),
     ...(probe.counts ? { consultas_totais: totals(probe.counts) } : {}),
     ...(probe.tempo ? { tempo_no_banco: probe.tempo } : {}),
     ...(probe.primeira ? { consultas_na_primeira_chamada: probe.primeira } : {}),
@@ -242,7 +274,8 @@ async function measurePairs(
 ): Promise<Comparacao> {
   let result: Comparacao | undefined
   for (let index = 0; index < options.pares; index++) {
-    const pair = await runPair(loaded, options, index)
+    const same = index > 0 && options.rapida && state.probe.mesmoBanco
+    const pair = await runPair(same ? withoutRestore(loaded) : loaded, options, index)
     state.pares.push(pair)
     result = assemble(loaded, options, state)
     mkdirSync(join(loaded.dir, 'comparacoes'), { recursive: true })
@@ -262,18 +295,23 @@ function prepare(loaded: LoadedPerformanceMission, options: CompareOptions) {
     throw new Error('--pares precisa ser um número inteiro maior que zero')
   if (options.original === options.alterada)
     throw new Error('A versão original e a alterada precisam ser diferentes')
-  assertSafeToLoad(loaded, [options.original, options.alterada])
+  if (options.rapida) quickCalls(options)
+  assertSafeToLoad(loaded, [options.original, options.alterada], !options.rapida)
   checkPlannedRate(loaded)
   if (options.requisicoes) requireApiRequest(options.requisicoes, options.api)
   const diff = versionDiff(loaded, options.original, options.alterada, (message) =>
     options.progress?.('atenção: ' + message),
   )
-  const print = `${fingerprint(loaded, options)}-${digest(diff)}`
+  const chamadas = options.rapida ? options.requisicoes : undefined
+  const print = `${fingerprint(loaded, { ...options, chamadas })}-${digest(diff)}`
   const anteriores = checkResume(loaded, options.id, print, attemptOf(options))
   for (const version of [options.original, options.alterada])
     staleBinaryWarnings(loaded, version).forEach((warning) => options.progress?.(warning))
   return { mudanca: saveDiff(loaded, options.id, diff), anteriores }
 }
+
+/** The machine oscillated too much to say anything about the change. */
+export class UnstableEnvironment extends Error {}
 
 async function checkStability(loaded: LoadedPerformanceMission, options: CompareOptions) {
   const check = await stability(loaded, options)
@@ -281,7 +319,7 @@ async function checkStability(loaded: LoadedPerformanceMission, options: Compare
     const detail = join(roundDir(loaded, options.id + '-estabilidade'), 'estabilidade.json')
     mkdirSync(join(detail, '..'), { recursive: true })
     save(detail, { ...check.result, rodadas: [...check.arms.a, ...check.arms.b] })
-    throw new Error(
+    throw new UnstableEnvironment(
       `Ambiente instável: a versão original variou ${check.result.diferenca_percentual}% contra ela mesma (limite ${check.result.limite_percentual}%). A comparação parou. Feche outros programas e use outro --id. Detalhes: ${detail}`,
     )
   }
@@ -296,6 +334,21 @@ export async function compareVersions(
   const prepared = prepare(loaded, options)
   options.progress?.('conferindo respostas e consultas')
   const probe = await probeVersions(loaded, options)
-  const estabilidade = await checkStability(loaded, options)
+  const estabilidade = options.rapida ? null : await checkStability(loaded, options)
   return measurePairs(loaded, options, { ...prepared, estabilidade, probe, pares: [] })
 }
+
+/** Quick before and after: the CLI times a few calls of each version, without load. */
+export const proveQuickly = (
+  loaded: LoadedPerformanceMission,
+  options: Pick<CompareOptions, 'id' | 'api' | 'original' | 'alterada' | 'progress'> & {
+    requisicoes: ProbeFile
+  },
+): Promise<Comparacao> =>
+  compareVersions(loaded, {
+    ...options,
+    teste: QUICK_TEST,
+    pares: DEFAULT_PAIRS,
+    estabilidade: 0,
+    rapida: true,
+  })
