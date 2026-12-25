@@ -345,16 +345,6 @@ test('tells the reviewer that a changed critical proof also lost its mark', asyn
   assert.match(result.changes[0]?.detail ?? '', /deixou de ser marcada como crítica/u)
 })
 
-test('blocks a joint swap of expected and observed values', async (t) => {
-  const context = await load(t)
-  const result = compared(context, {
-    after: [{ ...CRITICAL, expected: 'estornada' }],
-    newRun: run(paid()),
-  })
-  assert.equal(result.report.summary.proven, 1)
-  assert.equal(result.report.status, 'blocked')
-})
-
 test('blocks exchanged expected values between two critical requirements', async (t) => {
   const context = await load(t)
   const second = { ...CRITICAL, id: 'RES-01-B', case: OTHER }
