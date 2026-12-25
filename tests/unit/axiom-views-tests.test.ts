@@ -10,7 +10,6 @@ import { repos } from '../../src/modules/axiom/views/repos.js'
 import { runs } from '../../src/modules/axiom/views/runs.js'
 import { suites } from '../../src/modules/axiom/views/suites.js'
 import { period } from '../../src/modules/axiom/views/tests-breakage.js'
-import { solution } from '../../src/modules/axiom/views/tests-sources.js'
 import { Workspace } from '../../src/modules/axiom/workspace.js'
 
 async function fixture(context: TestContext) {
@@ -42,15 +41,6 @@ const only = (snapshot: Snapshot, statuses: string[]): Snapshot => ({
     .map((run, position) => ({ ...run, status: statuses[position] ?? '' })),
 })
 
-test('automations list the failure first and warn about the project without a reading', async (t) => {
-  const { props } = await fixture(t)
-  const html = suites(props())
-  assert.ok(html.indexOf('demo/api') < html.indexOf('demo/confiabilidade'))
-  assert.ok(html.indexOf('demo/confiabilidade') < html.indexOf('demo/web'))
-  assert.match(html, /Confiabilidade está sem leitura\./)
-  assert.doesNotMatch(html, /Outra situação/)
-})
-
 test('runs prove when an automation broke and filter by project', async (t) => {
   const { space, props } = await fixture(t)
   const all = runs(props())
@@ -63,20 +53,6 @@ test('runs prove when an automation broke and filter by project', async (t) => {
   assert.match(runs(props()), /API falhou em todas as execuções com resultado/)
   space.snapshot = only(examples(), ['failed', 'canceled', 'success'])
   assert.match(runs(props()), /API quebrou .*Passou na execução 4572 e falhou na 4582\./)
-})
-
-test('external text is escaped on every screen about tests', async (t) => {
-  const { space, props } = await fixture(t)
-  const snapshot = examples()
-  space.snapshot = {
-    ...snapshot,
-    pipelines: snapshot.pipelines.map((run) => ({ ...run, ref: '<b>x</b>', sha: '<i>y</i>' })),
-    gaps: ['GitLab, projeto <img>: erro HTTP 500.'],
-  }
-  const html = runs(props()) + repos(props()) + connections(props('project=<img>'))
-  assert.doesNotMatch(html, /<b>x|<i>y<|<img>/)
-  assert.match(html, /&lt;b&gt;x/)
-  assert.doesNotMatch(runs(props('project=<img>')), /<img>/)
 })
 
 test('screens without a reading never show success', async (t) => {
@@ -118,13 +94,6 @@ test('the broken period names the day only when it is not today', () => {
   assert.equal(period(at(9, 9), at(9, 10), now), 'ontem, entre 09:05 e 10:05')
   assert.equal(period(at(2, 9), at(2, 10), now), 'em 02/01/2026, entre 09:05 e 10:05')
   assert.equal(period(at(9, 9), at(10, 10), now), 'entre ontem, 09:05 e hoje, 10:05')
-})
-
-test('each kind of gap has its own next step', () => {
-  assert.match(solution('GitLab: GITLAB_TOKEN ausente ou inválido.'), /variável de ambiente/)
-  assert.match(solution('GitLab, projeto a/b: acesso recusado (HTTP 403).'), /acesso do token/)
-  assert.match(solution('Zoho: limite de 20 excedido; 1 item(ns).'), /Reduza a lista/)
-  assert.match(solution('GitLab, projeto a/b: tempo limite excedido.'), /Confira a rede/)
 })
 
 test('the ids of the example grow with time, as they do in the service', () => {

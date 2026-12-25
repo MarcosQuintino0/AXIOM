@@ -137,8 +137,11 @@ test('awk and sed only keep their read-only forms, and PowerShell is not authore
     'unset PATH',
     'curl.exe -s $BASE/a',
     'iwr $BASE/a',
+    'iwr -Uri $BASE/a -MaximumRedirection 0',
+    '(iwr -Uri $BASE/a).StatusCode',
   ])
     assert.notEqual(proofProblems([command]), '', command)
+  assert.match(proofProblems(['curl.exe -s $BASE/a']), /Git Bash/)
   for (const command of ["sed -n '2p' a.txt", "sed -E 's/a+/b/g' a.txt", "sed -e 's/a/b/' a.txt"])
     assert.equal(
       proofProblems([command], { files: [{ nome: 'a.txt', conteudo: 'x' }] }),
