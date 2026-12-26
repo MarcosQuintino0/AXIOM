@@ -1,25 +1,26 @@
-/** Evidence: the gallery of an investigation and the page of one execution. */
+/** Evidence: the page of one execution of one case. */
 import {
   backLink,
   blank,
+  blockTitle,
   crumbLink,
   esc,
   href,
   lucide,
   notice,
   pageTitle,
-  sideBySide,
   trail,
   v2Link,
 } from '../design/components.js'
-import { gallery } from '../design/proof.js'
 import { block, line } from '../design/v2-detail.js'
-import { plural, when } from '../format.js'
+import { when } from '../format.js'
 import type { AttemptView, CaseView } from '../missions/model.js'
 import type { Proof } from '../proofs/model.js'
-import { caseMark } from './mission-plan.js'
-import { baseName, isOpen, missionHref, type MissionProps, unavailable } from './mission-shared.js'
-import { executionName, identityNotice, salesOf } from './proof-identity.js'
+import { findingOf } from './case-findings.js'
+import { caseMark } from './case-shared.js'
+import { readingsTable } from './case-sheet.js'
+import { isOpen, missionHref, type MissionProps, unavailable } from './mission-shared.js'
+import { executionName, identityNotice } from './proof-identity.js'
 import {
   aboutBlock,
   comparisonBlock,
@@ -32,101 +33,21 @@ import {
 import {
   deliveryHref,
   everyCase,
-  lastImage,
   mainProof,
-  mediaHref,
   proofHref,
   proofMark,
-  recorded,
   vaultOf,
-  visuals,
 } from './proof-shared.js'
 
-function card(attempt: AttemptView, item: CaseView, proof: Proof, proofs: Proof[]) {
-  const image = lastImage(proof)
-  const runs = proofs.filter((entry) => entry.caseId === item.spec.id).length
-  return {
-    href: proofHref(attempt.id, item.spec.id),
-    title: `${item.spec.id} · ${item.spec.title}`,
-    detail: `${recorded(proof)} · ${plural(runs, 'execução', 'execuções')}`,
-    image: image && mediaHref(attempt.id, image.id),
-    video: visuals(proof).some((entry) => entry.kind === 'video'),
-    markHtml: caseMark(item.status, isOpen(attempt)),
-  }
-}
-
-const whyMissing = (item: CaseView) =>
-  item.results.length
-    ? 'O teste rodou, mas a execução não foi gravada.'
-    : item.note || 'Não foi executado.'
-
-/** The scenarios that have nothing to show, with the recorded reason and the way to the plan. */
-function withoutProof(attempt: AttemptView, cases: CaseView[], total: number) {
-  if (!cases.length) return ''
-  const lines = cases.map((item) =>
-    line({
-      title: `${item.spec.id} · ${item.spec.title}`,
-      lines: [{ text: whyMissing(item) }],
-      markHtml: caseMark(item.status, false),
-      href: missionHref(attempt.id, item.spec.id),
-    }),
-  )
-  const plan = v2Link({
-    href: '#plan',
-    label: 'Ver plano de testes',
-    icon: 'list-checks',
-    kind: 'link',
-  })
-  return `<h3>Sem evidência</h3><p>${plural(cases.length, 'cenário ficou', 'cenários ficaram')} sem evidência, de ${total} no plano.</p>${lines.join('')}<div class="v2-actions">${plan}</div>`
-}
-
-/** A shortcut for each recorded case, then what has no evidence. Empty when it is turned off. */
-export function proofsBlock(props: MissionProps, attempt: AttemptView) {
-  const vault = vaultOf(props)
-  const cases = everyCase(attempt)
-  if (!vault || !cases.some((item) => item.results.length)) return ''
-  const proofs = vault.of(attempt.id)
-  const failed = cases.filter((item) => item.status === 'failed')
-  const ordered = [...failed, ...cases.filter((item) => item.status !== 'failed')]
-  const cards = ordered.flatMap((item) => {
-    const proof = mainProof(item, proofs)
-    return proof ? [card(attempt, item, proof, proofs)] : []
-  })
-  // While it runs, the other scenarios may still be executed.
-  const missing = isOpen(attempt) ? [] : ordered.filter((item) => !mainProof(item, proofs))
-  if (!cards.length && !missing.length) return ''
-  const review = isOpen(attempt)
-    ? ''
-    : v2Link({
-        href: deliveryHref(attempt.id),
-        label: 'Revisar entrega',
-        icon: 'clipboard-check',
-        kind: 'soft',
-      })
-  return block(
-    { id: 'proofs', icon: 'files', title: 'Evidências', asideHtml: review },
-    cards.length ? gallery(cards) : '',
-    withoutProof(attempt, missing, cases.length),
-  )
-}
-
-/** Shortcut to the evidence of one case, beside its result. */
-export function proofLink(props: MissionProps, attempt: AttemptView, item: CaseView) {
-  const proof = mainProof(item, vaultOf(props)?.of(attempt.id) ?? [])
-  if (!proof) return ''
-  const link = v2Link({
-    href: proofHref(attempt.id, item.spec.id),
-    label: `Ver evidência · ${recorded(proof)}`,
-    icon: 'circle-play',
-    name: `Ver evidência de ${item.spec.id}, ${recorded(proof)}`,
-  })
-  return `<div class="v2-actions">${link}</div>`
-}
-
-function rounds(proofs: Proof[], current: Proof, status: CaseView['status']) {
+function rounds(
+  proofs: Proof[],
+  current: Proof,
+  status: CaseView['status'],
+  params: URLSearchParams,
+) {
   if (proofs.length < 2) return ''
   const item = (proof: Proof) =>
-    `<a href="${esc(proofHref(proof.attempt, proof.caseId, { proof: proof.id }))}"${proof === current ? ' aria-current="true"' : ''}>${lucide(proof.reproduces ? 'rotate-ccw' : 'play', 15)}${esc(executionName(proof, status))}</a>`
+    `<a href="${esc(proofHref(proof.attempt, proof.caseId, { proof: proof.id }, params))}"${proof === current ? ' aria-current="true"' : ''}>${lucide(proof.reproduces ? 'rotate-ccw' : 'play', 15)}${esc(executionName(proof, status))}</a>`
   return `<nav class="v2-rounds" aria-label="Execuções deste caso">${proofs.map(item).join('')}</nav>`
 }
 
@@ -147,25 +68,25 @@ function warnings(proof: Proof, own: Proof[], status: CaseView['status'], damage
   return items.length ? `<div class="v2-notices">${items.join('')}</div>` : ''
 }
 
-function others(attempt: AttemptView, current: CaseView, proofs: Proof[]) {
+function others(attempt: AttemptView, current: CaseView, proofs: Proof[], params: URLSearchParams) {
   const rest = everyCase(attempt).filter((item) => item !== current && mainProof(item, proofs))
   if (!rest.length) return ''
   return block(
     { id: 'others', icon: 'list', title: 'Outros casos' },
     ...rest.map((item) =>
       line({
-        title: `${item.spec.id} · ${item.spec.title}`,
+        title: item.spec.title,
         lines: [],
         markHtml: caseMark(item.status, isOpen(attempt)),
-        href: proofHref(attempt.id, item.spec.id),
+        href: proofHref(attempt.id, item.spec.id, {}, params),
       }),
     ),
   )
 }
 
-const links = (attempt: AttemptView) =>
+const links = (attempt: AttemptView, params: URLSearchParams) =>
   trail(
-    backLink(missionHref(attempt.id), 'Investigação'),
+    backLink(missionHref(attempt.id, undefined, params), 'Investigação'),
     crumbLink(
       href('ticket', { id: attempt.ticket }),
       `Chamado ${attempt.ticketNumber}`,
@@ -177,33 +98,44 @@ const links = (attempt: AttemptView) =>
   )
 
 /** A case that ran without a recording still has its result in the investigation. */
-function unrecorded(attempt: AttemptView, item: CaseView) {
+function unrecorded(attempt: AttemptView, item: CaseView, params: URLSearchParams) {
   const text = item.results.length
     ? 'O resultado e a sequência observada continuam na investigação.'
     : item.note || 'O caso não foi executado.'
-  return `<div class="v2-proof">${links(attempt)}${pageTitle({ title: item.spec.title, subtitle: item.spec.id })}${blank(
+  return `<div class="v2-proof">${links(attempt, params)}${pageTitle({ title: item.spec.title, subtitle: item.spec.id })}${blank(
     {
       icon: 'eye-off',
       title: 'Este caso não tem gravação.',
       text,
       actionHtml: v2Link({
-        href: missionHref(attempt.id, item.spec.id),
+        href: missionHref(attempt.id, item.spec.id, params),
         label: 'Ver resultado do caso',
       }),
     },
   )}</div>`
 }
 
-function subtitle(attempt: AttemptView, proof: Proof) {
+/** What tells this execution apart. The identifiers are in the block about the proof. */
+function subtitle(attempt: AttemptView, item: CaseView, proof: Proof) {
   return [
-    proof.caseId,
-    ...[salesOf(proof)].filter(Boolean),
+    executionName(proof, item.status),
     `Versão ${proof.version}`,
-    baseName(proof.base),
-    proof.agent,
     when(proof.started),
     ...(attempt.kind === 'retest' ? ['Reteste'] : []),
   ].join(' · ')
+}
+
+/** The difference in one sentence, then every check of this execution. */
+function compared(item: CaseView, proof: Proof) {
+  const { subject, expected, observed } = proof
+  const differs = proof.status === 'failed'
+  const evidence = { subject, expected, observed, matches: !differs }
+  const finding =
+    differs && item.status === 'failed'
+      ? findingOf({ spec: item.spec, evidence, proof })
+      : undefined
+  const checks = item.spec.program
+  return `<section class="v2-block v2-compared">${blockTitle('list-checks', 'Esperado e obtido')}${finding ? `<p class="v2-finding">${finding.detailHtml}</p>` : ''}${readingsTable(evidence, differs && item.status !== 'unknown', checks)}</section>`
 }
 
 /** The case of the address. Without one, the first failure or the first execution. */
@@ -227,22 +159,17 @@ export function missionProof(props: MissionProps) {
     return unavailable('Evidência indisponível', 'missions', 'Investigações')
   const all = vault.of(attempt.id)
   const own = all.filter((proof) => proof.caseId === item.spec.id)
-  if (!own.length) return unrecorded(attempt, item)
+  if (!own.length) return unrecorded(attempt, item, params)
   const asked = params.get('proof')
   const proof = asked === null ? mainProof(item, own) : own.find((entry) => entry.id === asked)
   if (!proof) return unavailable('Evidência indisponível', 'missions', 'Investigações')
   const current = onStage(proof, params.get('shot'))
   const title = pageTitle({
     title: item.spec.title,
-    subtitle: subtitle(attempt, proof),
+    subtitle: subtitle(attempt, item, proof),
     actionsHtml: proofMark(proof, item.status),
   })
   const damaged = vault.damaged(attempt.id).includes(item.spec.id)
-  const compared = sideBySide(
-    proof.expected,
-    proof.observed,
-    item.status !== 'unknown' && proof.status === 'failed',
-  )
   const limit =
     item.status === 'unknown' && item.note
       ? notice('warn', item.note, { lead: 'Caso sem conclusão.' })
@@ -252,7 +179,7 @@ export function missionProof(props: MissionProps) {
     dataBlock(proof),
     requestsBlock(proof),
     aboutBlock(props, proof, item),
-    others(attempt, item, all),
+    others(attempt, item, all, params),
   ]
-  return `<div class="v2-proof">${links(attempt)}${title}${rounds(own, proof, item.status)}${limit}${compared}${warnings(proof, own, item.status, damaged)}<div class="v2-theatre"><div>${theatre(proof, current)}</div>${stepsBlock(proof, current)}</div><div class="v2-stream">${detail.join('')}</div></div>`
+  return `<div class="v2-proof">${links(attempt, params)}${title}${rounds(own, proof, item.status, params)}${limit}${compared(item, proof)}${warnings(proof, own, item.status, damaged)}<div class="v2-theatre"><div>${theatre(proof, current, params)}</div>${stepsBlock(proof, current)}</div><div class="v2-stream">${detail.join('')}</div></div>`
 }

@@ -173,7 +173,8 @@ export function deskItems(desk: MissionReads): LibraryItem[] {
   ]
 }
 
-const fold = (text: string) =>
+/** Text without accents or capitals, for searches. */
+export const fold = (text: string) =>
   text
     .normalize('NFD')
     .replaceAll(/\p{Mn}/gu, '')

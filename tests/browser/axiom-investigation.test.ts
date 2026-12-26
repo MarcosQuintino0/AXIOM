@@ -80,12 +80,25 @@ for (const width of [1440, 390])
       assert.equal(await page.locator('#note').inputValue(), draft)
 
       await page.locator('#v2-ready a').click()
-      await page.getByRole('heading', { name: 'Defeito do produto' }).waitFor()
-      const conclusion = page.locator('#result .v2-literal').first()
-      assert.equal(await conclusion.textContent(), 'A evidência sustenta o resultado.')
+      await page
+        .locator('#result')
+        .getByRole('heading', { name: 'A venda gerou 2 solicitações de estorno' })
+        .waitFor()
+      await page.getByText('Confirmada pelo revisor').first().waitFor()
+      await fits(page)
+      // The words of the agents stay whole, closed at the end of the page.
+      const opinion = 'A evidência sustenta o resultado.'
+      assert.equal(await page.locator('#result').getByText(opinion).count(), 0)
+      assert.equal(await page.locator('#agents').isVisible(), false)
+      await page.getByRole('link', { name: 'Agentes e histórico' }).click()
+      await page.locator('#agents').getByText(opinion, { exact: true }).waitFor()
       const texts = await page.locator('#agents .v2-literal').allTextContents()
       assert.equal(texts.filter((text) => text === written).length, 2, 'analysis and reading')
-      await page.getByText('Confirmada pelo revisor').first().waitFor()
+      await fits(page)
+
+      await page.getByRole('navigation', { name: 'Filtrar casos' }).getByText('Do revisor').click()
+      await page.waitForURL(/cases=review/)
+      assert.equal(await page.locator('.v2-case').count(), 1)
       await fits(page)
 
       await button(page, 'Marcar como revisado').click()

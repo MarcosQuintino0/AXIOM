@@ -1,26 +1,14 @@
-/** One scenario: how it was tested, what was expected, what was obtained and every execution. */
-import {
-  backLink,
-  badge,
-  blank,
-  code,
-  crumbLink,
-  esc,
-  href,
-  notice,
-  pageTitle,
-  table,
-  trail,
-} from '../design/components.js'
-import { block, line, part, records } from '../design/v2-detail.js'
-import type { AttemptView, CaseResult, CaseView } from '../missions/model.js'
-import { caseMark, comparison, decisive, originLines } from './mission-plan.js'
-import { programText } from './mission-program.js'
-import { clock, isOpen, isReal, missionHref } from './mission-shared.js'
+/** The page of one case, with the same content that the list opens in place. */
+import { backLink, blank, crumbLink, esc, href, pageTitle, trail } from '../design/components.js'
+import { block, line, part } from '../design/v2-detail.js'
+import type { AttemptView, CaseView } from '../missions/model.js'
+import { caseMark, everyCase } from './case-shared.js'
+import { caseBody } from './case-sheet.js'
+import { extrasFor } from './mission-cases.js'
+import { isOpen, missionHref, type MissionProps } from './mission-shared.js'
+import { vaultOf } from './proof-shared.js'
 
-const everyCase = (attempt: AttemptView) => [...attempt.cases, ...(attempt.reviewCases ?? [])]
-
-/** The asked scenario, otherwise the one that needs attention first. */
+/** The asked case, otherwise the one that needs attention first. */
 function chosen(attempt: AttemptView, asked: string | null) {
   const cases = everyCase(attempt)
   return (
@@ -31,105 +19,27 @@ function chosen(attempt: AttemptView, asked: string | null) {
   )
 }
 
-const list = (items: string[], tag: 'ol' | 'ul') =>
-  `<${tag}>${items.map((item) => `<li>${esc(item)}</li>`).join('')}</${tag}>`
-
-function design({ spec }: CaseView) {
-  const program = spec.program && programText(spec.program)
-  const origin = originLines(spec)
-    .map(({ text }) => `<p class="v2-literal">${esc(text)}</p>`)
-    .join('')
-  const steps = program
-    ? `<h3>Passos</h3>${list(program.steps, 'ol')}<h3>Verificações</h3>${list(program.checks, 'ul')}`
-    : ''
-  return block(
-    { id: 'design', icon: 'list-checks', title: 'Como foi pensado' },
-    origin,
-    `<p class="v2-quiet">Regra ${esc(spec.rule)}</p>`,
-    steps,
-  )
-}
-
-function executions(results: CaseResult[], real: boolean) {
-  const columns = [
-    { label: 'Agente' },
-    { label: 'Rodada' },
-    { label: 'Resultado' },
-    { label: 'Obtido', optional: true },
-    { label: 'Registro', optional: true },
-  ]
-  const rowsHtml = results.map((result) => [
-    `${esc(result.agent)}${real ? '' : ' simulado'}`,
-    String(result.round),
-    badge('case', result.status),
-    `${esc(result.evidence.subject)}: ${esc(result.evidence.observed)}`,
-    `${code(result.digest.slice(0, 12))} <small>${esc(clock(result.time))}</small>`,
-  ])
-  return block(
-    { id: 'executions', icon: 'flask-conical', title: 'Execuções no laboratório' },
-    table({ label: 'Execuções', columns, rowsHtml }),
-  )
-}
-
-const eventTime = (time: string) => (/^\d{4}-/.test(time) ? clock(time) : time)
-
-function proof(attempt: AttemptView, current: CaseView, linkHtml: string) {
-  const result = decisive(current)
-  if (!result)
-    return blank({
-      icon: 'clock',
-      title: 'Sem evidência ainda',
-      text: current.note || 'O cenário não foi executado.',
-    })
-  const { evidence } = result
-  const warnings = [
-    evidence.inconclusive && notice('warn', evidence.inconclusive, { lead: 'Sem conclusão.' }),
-    evidence.caution && notice('warn', evidence.caution, { lead: 'O que a evidência não prova.' }),
-  ]
-  const timeline = evidence.timeline.map((item) => ({ ...item, time: eventTime(item.time) }))
-  return (
-    block(
-      {
-        id: 'evidence',
-        icon: 'file-search',
-        title: 'Esperado e obtido',
-        asideHtml: caseMark(current.status, isOpen(attempt)),
-      },
-      `<p>${esc(evidence.subject)}</p>`,
-      comparison(current),
-      linkHtml,
-      ...warnings.map((item) => item || ''),
-      '<h3>Sequência observada</h3>',
-      records(timeline),
-    ) + executions(current.results, isReal(attempt))
-  )
-}
-
-function others(attempt: AttemptView, current: CaseView) {
+function others(attempt: AttemptView, current: CaseView, params: URLSearchParams) {
   const rest = everyCase(attempt).filter((item) => item !== current)
   if (!rest.length) return ''
   return block(
-    { id: 'others', icon: 'list', title: 'Outros cenários' },
+    { id: 'others', icon: 'list', title: 'Outros casos' },
     ...rest.map((item) =>
       line({
-        title: `${item.spec.id} · ${item.spec.title}`,
+        title: item.spec.title,
         lines: [],
         markHtml: caseMark(item.status, isOpen(attempt)),
-        href: missionHref(attempt.id, item.spec.id),
+        href: missionHref(attempt.id, item.spec.id, params),
       }),
     ),
   )
 }
 
-/** The page of one scenario, chosen in the address, with the link to its recording. */
-export function scenarioPage(
-  attempt: AttemptView,
-  asked: string | null,
-  recording: (item: CaseView) => string,
-) {
-  const current = chosen(attempt, asked)
+/** The page of one case, chosen in the address. */
+export function scenarioPage(props: MissionProps, attempt: AttemptView) {
+  const current = chosen(attempt, props.params.get('case'))
   const links = trail(
-    backLink(missionHref(attempt.id), 'Investigação'),
+    backLink(missionHref(attempt.id, undefined, props.params), 'Investigação'),
     crumbLink(
       href('ticket', { id: attempt.ticket }),
       `Chamado ${attempt.ticketNumber}`,
@@ -137,12 +47,26 @@ export function scenarioPage(
     ),
   )
   if (!current)
-    return `<div class="v2-reader">${links}${pageTitle({ title: 'Evidências' })}${blank({ icon: 'clock', title: 'Nenhum cenário registrado' })}</div>`
-  const title = pageTitle({
-    title: current.spec.title,
-    subtitle: `${current.spec.id} · ${attempt.title}`,
-  })
-  const note = current.note ? `<div class="v2-notices">${notice('idle', current.note)}</div>` : ''
-  const body = `${note}<div class="v2-stream">${proof(attempt, current, recording(current))}${design(current)}${others(attempt, current)}</div>`
-  return `<div class="v2-reader">${links}${title}${isOpen(attempt) ? part('scenario', body) : body}</div>`
+    return `<div class="v2-result">${links}${pageTitle({ title: 'Casos de teste' })}${blank({ icon: 'clock', title: 'Nenhum caso registrado' })}</div>`
+  const { spec, status } = current
+  const extras = extrasFor(
+    props.desk,
+    attempt,
+    current,
+    vaultOf(props)?.of(attempt.id),
+    props.params,
+  )
+  const isReviewer = (attempt.reviewCases ?? []).includes(current)
+  const main = block(
+    {
+      id: 'evidence',
+      icon: 'list-checks',
+      title: isReviewer ? 'Caso do revisor' : 'Caso de teste',
+      asideHtml: caseMark(status, isOpen(attempt)),
+    },
+    `<div class="v2-case-body" id="${esc(`caso-${spec.id}`)}">${caseBody(attempt, current, extras, true)}</div>`,
+  )
+  const body = `<div class="v2-stream">${main}${others(attempt, current, props.params)}</div>`
+  const title = pageTitle({ title: spec.title, subtitle: attempt.title })
+  return `<div class="v2-result">${links}${title}${isOpen(attempt) ? part('scenario', body) : body}</div>`
 }

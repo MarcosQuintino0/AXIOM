@@ -1,0 +1,1 @@
+Investigações separa chamados de falhas de automação. O histórico reúne as tentativas de cada chamado. O resultado destaca as diferenças e agrupa as evidências por caso de teste. A área Release Notes recebe pedidos opcionais por chamado, com os tipos BUG, Melhoria e Atendimento legal. Os modelos ficam em definição. O reteste deixa de criar notas no painel. Impacto MINOR.

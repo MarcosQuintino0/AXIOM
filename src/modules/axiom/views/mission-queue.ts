@@ -1,30 +1,33 @@
-/** Investigações: what waits for the person, what is running and what already ended. */
+/** Investigações: tickets and automated tests apart, each one by what it needs now. */
 import {
   blank,
   blockTitle,
+  esc,
   href,
+  icon,
+  lucide,
   type LucideName,
-  mark,
-  sheet,
+  sectionTitle,
   sheetEntry,
   v2Link,
 } from '../design/components.js'
-import { causeLabels } from '../failure-lab/conclude.js'
-import type { InvestigationView } from '../failure-lab/model.js'
-import type { AttemptSummary } from '../missions/model.js'
-import { causeMarks, failureOpen, failureStage, stoppedMarks } from './mission-failure.js'
-import { failureWaits, type Need, needs } from './mission-needs.js'
-import { effortNames, isActive, isReal, missionHref, type MissionProps } from './mission-shared.js'
-import { stageName } from './mission-stages.js'
-import { outcomes } from './mission-verdict.js'
-
-type Group = 'waiting' | 'running' | 'done' | 'cancelled'
-interface Item {
-  group: Group
-  /** Orders attempts and failures together, newest first. */
-  created: string
-  html: string
-}
+import { part } from '../design/v2-detail.js'
+import {
+  type Group,
+  listAddress,
+  type Origin,
+  type Place,
+  placeOf,
+  withPlace,
+} from '../list-place.js'
+import {
+  failureRows,
+  type InboxLink,
+  type InboxRow,
+  searchRows,
+  ticketRows,
+} from './mission-inbox.js'
+import type { MissionProps } from './mission-shared.js'
 
 const groups: [Group, LucideName, string][] = [
   ['waiting', 'user-round-check', 'Esperam você'],
@@ -32,102 +35,119 @@ const groups: [Group, LucideName, string][] = [
   ['done', 'check-check', 'Concluídas'],
   ['cancelled', 'circle-stop', 'Canceladas'],
 ]
+const origins: [Origin, LucideName, string][] = [
+  ['tickets', 'clipboard-list', 'Chamados'],
+  ['automations', 'workflow', 'Automações'],
+]
+const everything: Place = { state: '', words: '' }
+const count = (total: number) => `<span class="v2-count">${total}</span>`
 
-function groupOf(attempt: AttemptSummary, need: Need | undefined): Group {
-  if (need) return 'waiting'
-  if (isActive(attempt)) return 'running'
-  return attempt.status === 'cancelled' ? 'cancelled' : 'done'
+const entryOf = (item: InboxLink & { icon?: LucideName }, place: Place) =>
+  sheetEntry({
+    href: withPlace(item.href, place),
+    title: item.title,
+    detail: item.detail,
+    asideHtml: item.markHtml,
+    ...(item.icon && { icon: item.icon }),
+  })
+
+/** One attempt has no history: the row already opens it. */
+function historyOf({ key, history, historyLabel }: InboxRow, place: Place) {
+  if (history.length < 2) return ''
+  const items = history.map((entry) => `<li>${entryOf(entry, place)}</li>`).join('')
+  return `<details class="v2-inbox-history" id="history-${esc(key)}"><summary>${esc(historyLabel)}</summary><ul>${items}</ul></details>`
 }
 
-/** The result once it exists, otherwise the need or the current stage. */
-function situation(attempt: AttemptSummary, need: Need | undefined) {
-  if (attempt.status === 'cancelled') return mark('idle', 'circle-stop', 'Cancelada')
-  if (attempt.status === 'error') return mark('fail', 'triangle-alert', 'A execução falhou')
-  if (attempt.outcome) {
-    const { tone, icon, title } = outcomes[attempt.outcome]
-    return mark(tone, icon, title)
+function rowOf(row: InboxRow, place: Place) {
+  const pending = row.pending.map((item) => {
+    const link = v2Link({
+      href: withPlace(item.href, place),
+      label: item.label,
+      icon: 'arrow-right',
+      kind: 'link',
+      name: `${item.label} · ${row.title}`,
+    })
+    return `<p class="v2-inbox-pending"><span>${esc(item.text)}</span>${link}</p>`
+  })
+  return `<li class="v2-inbox-row">${entryOf(row, place)}${pending.join('')}${historyOf(row, place)}</li>`
+}
+
+function section(rows: InboxRow[], place: Place, [group, symbol, title]: (typeof groups)[number]) {
+  const own = rows.filter((row) => row.group === group)
+  if (!own.length || (place.state && place.state !== group)) return ''
+  const items = own.map((row) => rowOf(row, place)).join('')
+  return `<section class="v2-doc-group" aria-label="${title}">${blockTitle(symbol, title, count(own.length))}<ul class="v2-inbox">${items}</ul></section>`
+}
+
+/** A situation without rows is not offered, unless it is the one being shown. */
+function filters(rows: InboxRow[], origin: Origin, place: Place) {
+  const option = (state: Place['state'], label: string, total: number) => {
+    const chosen = state === place.state
+    if (!total && !chosen) return ''
+    const address = esc(listAddress(origin, { ...place, state }))
+    return `<a class="v2-toggle" href="${address}"${chosen ? ' aria-current="true"' : ''}>${label} ${count(total)}</a>`
   }
-  if (need) return mark('warn', attempt.status === 'paused' ? 'pause' : 'circle-help', need.title)
-  if (attempt.status === 'queued') return mark('idle', 'clock', 'Na fila')
-  return mark('run', 'loader-circle', stageName(attempt))
+  const options = groups.map(([group, , title]) =>
+    option(group, title, rows.filter((row) => row.group === group).length),
+  )
+  return `<nav class="v2-inbox-filters" aria-label="Situação">${option('', 'Todas', rows.length)}${options.join('')}</nav>`
 }
 
-function detail(attempt: AttemptSummary, need: Need | undefined) {
-  const { ticketNumber, version, number, kind, team } = attempt
-  return [
-    `Chamado ${ticketNumber}`,
-    `Versão ${version}`,
-    isReal(attempt) ? 'Claude' : 'Simulação sem IA',
-    effortNames[team.effort],
-    ...(kind === 'retest' ? ['Reteste'] : number > 1 ? [`Tentativa ${number}`] : []),
-    ...(need && attempt.outcome ? [need.title] : []),
-  ].join(' · ')
+function searchBar(origin: Origin, { state, words }: Place) {
+  const kept = Object.entries({ view: 'missions', origin, ...(state && { state }) })
+    .map(([name, value]) => `<input type="hidden" name="${name}" value="${esc(value)}">`)
+    .join('')
+  return `<form class="v2-find" method="get" action="./" role="search">${kept}<label class="search">${icon('search')}<span class="sr">Buscar nas investigações</span><input type="search" name="q" value="${esc(words)}" placeholder="Buscar por número, título ou versão" maxlength="100"></label><button type="submit" class="v2-btn v2-outline">Buscar</button></form>`
 }
 
-function attemptItem(attempt: AttemptSummary, need: Need | undefined): Item {
-  return {
-    group: groupOf(attempt, need),
-    created: attempt.created,
-    html: sheetEntry({
-      href: missionHref(attempt.id),
-      title: attempt.title,
-      detail: detail(attempt, need),
-      icon: 'clipboard-list',
-      asideHtml: situation(attempt, need),
-    }),
-  }
-}
-
-function failureMark(view: InvestigationView) {
-  const { status, conclusion } = view
-  if (status === 'queued') return mark('idle', 'clock', 'Na fila')
-  if (status === 'running') return mark('run', 'loader-circle', failureStage(view))
-  if (status !== 'done') return mark(...stoppedMarks[status])
-  const cause = conclusion?.cause ?? 'inconclusive'
-  return mark(...causeMarks[cause], causeLabels[cause])
-}
-
-function failureGroup(view: InvestigationView): Group {
-  if (failureOpen(view)) return 'running'
-  if (failureWaits(view)) return 'waiting'
-  return view.status === 'cancelled' ? 'cancelled' : 'done'
-}
-
-function failureItem(view: InvestigationView): Item {
-  const { failure } = view
-  return {
-    group: failureGroup(view),
-    created: view.created,
-    html: sheetEntry({
-      href: href('failure', { id: view.id }),
-      title: failure.spec.title,
-      detail: `${failure.project} · Pipeline ${failure.pipeline} · Claude`,
-      icon: 'workflow',
-      asideHtml: failureMark(view),
-    }),
-  }
-}
-
-function section(items: Item[], [group, icon, title]: (typeof groups)[number]) {
-  const own = items.filter((item) => item.group === group)
-  if (!own.length) return ''
-  const count = `<span class="v2-count">${own.length}</span>`
-  return `<section class="v2-group">${blockTitle(icon, title, count)}${sheet(own.map((item) => item.html))}</section>`
-}
-
-/** The list of investigations of tickets and of failed automated tests. */
-export function missionQueue({ desk, space }: MissionProps) {
-  const waiting = new Map(needs(desk).map((need) => [need.attempt.id, need]))
-  const items = [
-    ...desk.attempts().map((attempt) => attemptItem(attempt, waiting.get(attempt.id))),
-    ...(space.options.failures?.investigations() ?? []).map(failureItem),
-  ].toSorted((one, other) => other.created.localeCompare(one.created))
-  const none = blank({
+/** Nothing matches the filters, or nothing was investigated yet. They are not the same. */
+function nothing(origin: Origin, place: Place) {
+  if (place.state || place.words)
+    return blank({
+      icon: 'search',
+      title: 'Nenhuma investigação com estes filtros',
+      actionHtml: v2Link({
+        href: listAddress(origin, everything),
+        label: 'Limpar filtros',
+        icon: 'x',
+        kind: 'link',
+      }),
+    })
+  const tickets = origin === 'tickets'
+  return blank({
     icon: 'scan-search',
-    title: 'Nenhuma investigação.',
-    text: 'Comece por um chamado ou um teste com falha.',
+    title: tickets ? 'Nenhum chamado investigado' : 'Nenhuma automação investigada',
+    text: tickets ? 'Comece por um chamado.' : 'Comece por um teste com falha.',
     actionHtml: v2Link({ href: href('home'), label: 'Ir ao painel', kind: 'primary' }),
   })
-  const body = groups.map((group) => section(items, group)).join('')
-  return `<div class="v2-wide"><h1 class="sr">Investigações</h1><div class="v2-groups">${body || none}</div></div>`
+}
+
+/** Origin of the address. Without one, automations open only when there is no ticket. */
+function originOf(params: URLSearchParams, rows: Record<Origin, InboxRow[]>): Origin {
+  const asked = origins.find(([origin]) => origin === params.get('origin'))
+  if (asked) return asked[0]
+  return !rows.tickets.length && rows.automations.length ? 'automations' : 'tickets'
+}
+
+function originsNav(rows: Record<Origin, InboxRow[]>, current: Origin) {
+  const links = origins.map(([origin, symbol, title]) => {
+    const here = origin === current ? ' aria-current="page"' : ''
+    const address = esc(listAddress(origin, everything))
+    return `<a class="v2-module" href="${address}"${here}>${lucide(symbol, 17)}${title}${count(rows[origin].length)}</a>`
+  })
+  return `<nav aria-label="Origem"><strong>Origem</strong>${links.join('')}</nav>`
+}
+
+/** The list of investigations. The search stays outside of the region that refreshes. */
+export function missionQueue({ desk, space, params }: MissionProps) {
+  const rows = { tickets: ticketRows(desk), automations: failureRows(space.options.failures) }
+  const origin = originOf(params, rows)
+  const place = placeOf(params)
+  const found = searchRows(rows[origin], place.words)
+  const title = origins.find(([name]) => name === origin)?.[2] ?? ''
+  const choose = rows[origin].length ? filters(found, origin, place) : ''
+  const body = groups.map((group) => section(found, place, group)).join('')
+  const shelf = `<section class="v2-shelf" aria-label="${title}">${sectionTitle(title, undefined)}${choose}${body || nothing(origin, place)}</section>`
+  const list = `<div class="v2-library v2-inbox-page">${originsNav(rows, origin)}${shelf}</div>`
+  return `<div class="v2-wide"><h1 class="sr">Investigações</h1>${searchBar(origin, place)}${part('list', list)}</div>`
 }

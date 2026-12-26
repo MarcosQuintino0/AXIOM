@@ -163,7 +163,6 @@ const catalog: Catalog = {
   plans: () => [],
   scenario: () => undefined,
   suggestion: () => '',
-  releaseText: () => '',
 }
 
 interface Fake {
@@ -225,7 +224,6 @@ const addresses: [string, Record<string, string>][] = [
   ['reports', {}],
   ['mission-report', { id: 'a1' }],
   ['mission-retest', { id: 'a2' }],
-  ['mission-note', { id: 'a2' }],
   ['knowledge', {}],
   ['rule', { id: 'FIN-047' }],
 ]

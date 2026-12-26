@@ -1,10 +1,14 @@
 /** Addresses, names and choices shared by the evidence pages of Mercado Demo. */
 import { href, mark } from '../design/components.js'
 import { plural } from '../format.js'
+import { placedHref } from '../list-place.js'
 import type { AttemptView, CaseView } from '../missions/model.js'
+import { matches } from '../proofs/delivery/material.js'
 import type { Proof, ProofMedia } from '../proofs/model.js'
-import { caseMark, decisive } from './mission-plan.js'
+import { caseMark, decisive } from './case-shared.js'
 import type { Props } from './props.js'
+
+export { everyCase } from './case-shared.js'
 
 /** The evidence of this product. Undefined while the operator did not turn it on. */
 export const vaultOf = ({ space }: Pick<Props, 'space'>) => space.options.desk?.proofs
@@ -16,16 +20,11 @@ export const proofHref = (
   id: string,
   caseId: string,
   query: { proof?: string; shot?: string } = {},
-) => href('mission-proof', { id, case: caseId, ...query })
+  params = new URLSearchParams(),
+) => placedHref(params, 'mission-proof', { id, case: caseId, ...query })
 /** Bytes of one file. The server only looks inside the attempt of the address. */
 export const mediaHref = (id: string, media: string, download = false) =>
   href('proof-media', { id, media, ...(download ? { download: 1 } : {}) })
-
-/** Include the cases the reviewer proposed independently. */
-export const everyCase = (attempt: AttemptView) => [
-  ...attempt.cases,
-  ...(attempt.reviewCases ?? []),
-]
 
 const isReady = ({ state }: ProofMedia) => state === 'available'
 /** The recording first, then the images in the order of the steps. */
@@ -39,6 +38,12 @@ export function visuals({ media }: Proof) {
 /** The image that shows how the execution ended. */
 export const lastImage = (proof: Proof) =>
   visuals(proof).findLast((item) => item.kind === 'screenshot')
+
+/** A finding may only use the recording of the exact execution that supplied the values. */
+export function matchingProof(attempt: AttemptView, item: CaseView, proofs: Proof[]) {
+  const result = decisive(item)
+  return result && proofs.find((proof) => matches(attempt, result, proof))
+}
 
 /** The proof of the execution that explains the result of the case, or the newest complete one. */
 export function mainProof(item: CaseView, proofs: Proof[]) {

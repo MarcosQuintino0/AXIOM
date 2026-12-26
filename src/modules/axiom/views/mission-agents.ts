@@ -59,6 +59,7 @@ function turnText(turn: AgentTurn): AgentText {
     about: `${taskNames[turn.task]}${again} · ${meta}`,
     problem: turn.failure,
     texts: [...texts, turn.remark].filter(Boolean),
+    formatted: true,
     raw: turn.text,
   }
 }
@@ -114,6 +115,7 @@ function simulatedAgent(attempt: AttemptView, role: Role) {
       id: `advice-${role.kind}-${role.number}-${index}`,
       about: `Sugestão · ${phaseNames[item.phase]}`,
       texts: item.text ? [item.text] : [],
+      formatted: true,
     })),
   })
 }
@@ -130,7 +132,7 @@ function simulationNote(attempt: AttemptView) {
 export function agentsBlock(attempt: AttemptView) {
   const real = isReal(attempt)
   const note = real
-    ? 'Textos originais dos agentes, sem edição. O laboratório executa os testes e registra o que foi obtido.'
+    ? 'O texto original de cada agente está em “Resposta integral”. O laboratório executa os testes e registra o que foi obtido.'
     : simulationNote(attempt)
   const cards = attempt.team.roles.map((role) =>
     real ? realAgent(attempt, role) : simulatedAgent(attempt, role),

@@ -52,8 +52,9 @@ test('a person finds what matters without scrolling through every file', async (
   const files = deliveryView(desk, id)?.attachments ?? []
   const [first, second] = completeOf(desk, id, failed)
   assert.ok(first && second)
-  const saleOf = (proof: typeof first) => proof.steps.at(-1)?.after[0]?.id ?? ''
-  assert.notEqual(saleOf(first), saleOf(second))
+  const saleName = (proof: typeof first) =>
+    (proof.steps.at(-1)?.after[0]?.id ?? '').replace('V-', 'nº ')
+  assert.notEqual(saleName(first), saleName(second))
 
   await t.test('only the failures are marked, counted by type and saved', async () => {
     const page = await open(browser, delivery)
@@ -88,10 +89,10 @@ test('a person finds what matters without scrolling through every file', async (
     const groups = page.locator('#files details')
     assert.equal(await groups.count(), new Set(desk.proofs?.of(id).map((item) => item.id)).size)
     assert.equal(await page.locator('#files details[open]').count(), 1)
-    const repeated = groups.filter({ hasText: `Reprodução · venda ${saleOf(second)}` })
+    const repeated = groups.filter({ hasText: `Reprodução · venda ${saleName(second)}` })
     await repeated.locator('summary').press('Enter')
     await page
-      .getByRole('group', { name: `Reprodução · venda ${saleOf(second)}` })
+      .getByRole('group', { name: `Reprodução · venda ${saleName(second)}` })
       .getByRole('checkbox')
       .first()
       .waitFor()
@@ -113,27 +114,51 @@ test('a person finds what matters without scrolling through every file', async (
     await page.close()
   })
 
-  await t.test('the scenario without evidence is named and leads to the open plan', async () => {
+  await t.test('the case without evidence is named and its link opens it in place', async () => {
     const page = await open(browser, `${address}mission&id=${id}`)
     const proofs = page.locator('#proofs')
-    assert.equal(await proofs.locator('.v2-gallery li').count(), 5)
-    await proofs.getByText('1 cenário ficou sem evidência, de 6 no plano.').waitFor()
-    await proofs.getByRole('link', { name: `${absent.id} · ${absent.title}` }).waitFor()
+    await proofs.getByText('1 caso ficou sem evidência, de 6').waitFor()
     await page.getByText('ela não comprova o sintoma relatado no chamado').waitFor()
-    assert.equal(await page.locator('#plan').isVisible(), false)
-    await proofs.getByRole('link', { name: 'Ver plano de testes' }).click()
-    await page.locator('#plan').getByText(absent.title).waitFor()
+    // Every other case has its images inside it, and nothing opens before it is asked.
+    assert.equal(await page.locator('#plan .v2-case:has(.v2-film)').count(), 5)
+    assert.equal(await page.locator('#plan .v2-case[open]').count(), 0)
+    await proofs.getByRole('link', { name: absent.title }).click()
+    const opened = page.locator(`#case-${absent.id}[open]`)
+    await opened.getByText('O que este teste confere').waitFor()
+    assert.equal(await opened.locator('.v2-film').count(), 0)
+    await page.close()
+  })
+
+  await t.test('a failed case shows its images and both executions, by keyboard', async () => {
+    const page = await open(browser, `${address}mission&id=${id}`, 390)
+    const item = page.locator(`#case-${failed}`)
+    await item.locator('summary').first().press('Enter')
+    const table = item.locator('.v2-readings').first()
+    await table.getByRole('row', { name: /Diferente/ }).waitFor()
+    await item
+      .getByRole('link', { name: `Abrir Execução original · venda ${saleName(first)}` })
+      .waitFor()
+    await item.getByRole('link', { name: `Abrir Reprodução · venda ${saleName(second)}` }).waitFor()
+    const picture = item.locator('.v2-film img').first()
+    await picture.scrollIntoViewIfNeeded()
+    assert.ok(await picture.evaluate((image: HTMLImageElement) => image.decode().then(() => true)))
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
+    assert.equal(wide, false)
+    await item.locator('.v2-film a').first().click()
+    await page.locator('#stage').waitFor()
     await page.close()
   })
 
   await t.test('the original and the repetition say which sale the video shows', async () => {
     const address1 = `${address}mission-proof&id=${id}&case=${failed}&proof=`
     const page = await open(browser, address1 + first.id)
-    await page.getByText(`Dados usados: venda ${saleOf(first)}.`).waitFor()
+    await page.getByText(`Dados usados: venda ${saleName(first)}.`).waitFor()
     await page.getByText('O vídeo e as imagens abaixo são só desta execução.').waitFor()
-    await page.getByRole('link', { name: `Reprodução · venda ${saleOf(second)}` }).click()
+    await page.getByRole('link', { name: `Reprodução · venda ${saleName(second)}` }).click()
     await page
-      .getByText(`Execução original: venda ${saleOf(first)}. Repetição: venda ${saleOf(second)}.`)
+      .getByText(
+        `Execução original: venda ${saleName(first)}. Repetição: venda ${saleName(second)}.`,
+      )
       .waitFor()
     await page.getByText('O vídeo e as imagens abaixo são só da repetição.').waitFor()
     await page.close()

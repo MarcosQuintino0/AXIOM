@@ -75,11 +75,11 @@ const result = (page: Page, title: string) =>
   page.locator('#result').getByRole('heading', { name: title }).waitFor()
 
 for (const width of [1440, 390])
-  test(`a person goes from the ticket to the release note at ${width} px`, async (context) => {
+  test(`a person goes from the ticket to the verified correction at ${width} px`, async (context) => {
     await visit(context, { width, delay: 20 }, async (current) => {
       const { page, press } = current
       await begin(current)
-      await result(page, 'Defeito do produto')
+      await result(page, 'A venda gerou 2 solicitações de estorno')
       await page
         .getByText(/Não há prova de crédito em dobro/)
         .first()
@@ -96,11 +96,7 @@ for (const width of [1440, 390])
       await press('Comparar com a tentativa original')
       await page.getByText('Correção verificada').waitFor()
       await fits(page)
-      await press('Revisar RN')
-      await heading(page, 'Prévia da Release Note')
-      await press('Aprovar a RN na simulação')
-      await heading(page, 'Release Note aprovada na simulação')
-      await fits(page)
+      assert.equal(await page.locator('main').getByRole('link', { name: 'Revisar RN' }).count(), 0)
     })
   })
 
@@ -135,7 +131,7 @@ test('reading, writing and pausing never lose the place of the person', async (c
     await press('Pausar')
     await press('Retomar')
     await market.desk.idle()
-    await result(page, 'Defeito do produto')
+    await result(page, 'A venda gerou 2 solicitações de estorno')
     assert.equal(market.desk.attempt(attempt.id)?.outcome, 'failed')
   })
 })
@@ -152,7 +148,7 @@ test('the effort is chosen with the keyboard and reaches the choice of agents', 
     const options = page.getByRole('combobox', { name: 'Revisor' }).locator('option:disabled')
     assert.equal(await options.count(), 2, 'real clients stay off by default')
     await press('Investigar com esta equipe')
-    await result(page, 'Defeito do produto')
+    await result(page, 'A venda gerou 2 solicitações de estorno')
     await page.getByText('Confirmada pelo revisor').first().waitFor()
   })
 })

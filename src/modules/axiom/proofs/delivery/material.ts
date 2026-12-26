@@ -38,7 +38,7 @@ export interface Material {
 const outcomes = ['passed', 'failed'] as const
 
 /** Executions of different attempts never mix, even with the same case and round. */
-function matches(attempt: AttemptView, result: CaseResult, proof: Proof): boolean {
+export function matches(attempt: AttemptView, result: CaseResult, proof: Proof): boolean {
   return (
     proof.state === 'complete' &&
     proof.attempt === attempt.id &&
@@ -125,7 +125,15 @@ export function vaultOf(desk: DeliveryDesk): Vault {
 export function materialOf(desk: DeliveryDesk, id: string): Material | undefined {
   const attempt = desk.attempt(id)
   if (!attempt || !desk.proofs) return undefined
-  const records = { proofs: desk.proofs.of(id), broken: brokenCases(desk.proofs, attempt) }
+  return recordedMaterial(attempt, desk.proofs)
+}
+
+/** Apply the same checks to a screen and a delivery, even without a recording. */
+export function recordedMaterial(attempt: AttemptView, vault?: Vault): Material {
+  const records = {
+    proofs: vault?.of(attempt.id) ?? [],
+    broken: vault ? brokenCases(vault, attempt) : new Set<string>(),
+  }
   return {
     attempt,
     cases: [

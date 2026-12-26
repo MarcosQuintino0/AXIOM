@@ -2,16 +2,17 @@
 import { notice } from '../design/components.js'
 import type { CaseView } from '../missions/model.js'
 import type { Proof } from '../proofs/model.js'
+import { saleText } from './case-readings.js'
 import { roundName, visuals } from './proof-shared.js'
 
-/** Such as `venda V-104`. Empty when the records of the execution do not have a sale. */
-export function salesOf({ steps }: Proof) {
+/** Such as `venda nº 104`. Empty when the records of the execution do not have a sale. */
+function salesOf({ steps }: Proof) {
   const written = steps.filter((step) => step.origin !== 'read').flatMap((step) => step.after)
   const ids = [...new Set(written.map((sale) => sale.id))]
-  return ids.length ? `${ids.length === 1 ? 'venda' : 'vendas'} ${ids.join(', ')}` : ''
+  return saleText(ids.length ? `${ids.length === 1 ? 'venda' : 'vendas'} ${ids.join(', ')}` : '')
 }
 
-/** Such as `Reprodução · venda V-105`. */
+/** Such as `Reprodução · venda nº 105`. */
 export const executionName = (proof: Proof, status: CaseView['status'] | undefined) =>
   [roundName(proof, status), salesOf(proof)].filter(Boolean).join(' · ')
 

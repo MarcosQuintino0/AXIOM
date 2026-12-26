@@ -1,14 +1,16 @@
 /** An open investigation: what happens now, who does it, and the place to guide the agents. */
-import { href, lucide, v2Form, v2Link } from '../design/components.js'
+import { lucide, v2Form, v2Link } from '../design/components.js'
 import { band, disclosure, part, phases } from '../design/v2-detail.js'
+import { placedHref } from '../list-place.js'
 import type { AttemptView } from '../missions/model.js'
 import { agentsBlock } from './mission-agents.js'
+import { casesBlock } from './mission-cases.js'
 import { frame, notices } from './mission-frame.js'
-import { impactBlock, planBlock, understoodBlock } from './mission-plan.js'
+import { impactBlock } from './mission-impact.js'
+import { understoodBlock } from './mission-plan.js'
 import { canRaise, duration, isActive, type MissionProps } from './mission-shared.js'
 import { nowText, progressOf, stageCount, stageLinks } from './mission-stages.js'
 import { guidanceList, historyBlock } from './mission-step.js'
-import { proofsBlock } from './proof.js'
 import { sourcesBlock } from './proof-impact.js'
 
 const reviewNames = {
@@ -59,7 +61,7 @@ function guide({ key }: MissionProps, attempt: AttemptView) {
   return `<section class="v2-block v2-guide" id="guide">${form}${part('guidance', guidanceList(attempt))}</section>`
 }
 
-function foot({ key, desk }: MissionProps, attempt: AttemptView) {
+function foot({ key, desk, params }: MissionProps, attempt: AttemptView) {
   const cancel =
     attempt.wish === 'cancel'
       ? ''
@@ -75,7 +77,7 @@ function foot({ key, desk }: MissionProps, attempt: AttemptView) {
         )
   const raise = canRaise(desk, attempt)
     ? v2Link({
-        href: href('mission-raise', { id: attempt.id }),
+        href: placedHref(params, 'mission-raise', { id: attempt.id }),
         label: 'Adicionar um revisor',
         kind: 'link',
       })
@@ -87,12 +89,11 @@ function foot({ key, desk }: MissionProps, attempt: AttemptView) {
 export function runPage(props: MissionProps, attempt: AttemptView) {
   const side = `<div class="v2-side">${part('phases', phases(stageLinks(attempt)))}${guide(props, attempt)}${foot(props, attempt)}</div>`
   const stream = [
-    part('plan', planBlock(attempt)),
-    part('proofs', proofsBlock(props, attempt)),
+    part('plan', casesBlock(props, attempt)),
     part('agents', agentsBlock(attempt)),
     part('impact', impactBlock(props, attempt) + sourcesBlock(props, attempt)),
     part('understood', understoodBlock(props, attempt)),
     part('history', historyBlock(props, attempt)),
   ]
-  return `<div class="v2-wide">${frame(attempt, attempt.title)}${part('notices', notices(attempt))}${part('now', progress(props, attempt))}<div class="v2-cols">${side}<div class="v2-stream">${stream.join('')}</div></div></div>`
+  return `<div class="v2-wide">${frame(attempt, attempt.title, '', props)}${part('notices', notices(attempt, props.params))}${part('now', progress(props, attempt))}<div class="v2-cols">${side}<div class="v2-stream">${stream.join('')}</div></div></div>`
 }

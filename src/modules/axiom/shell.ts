@@ -39,6 +39,7 @@ export interface ShellProps {
 const titles: ReadonlyMap<string, string> = new Map([
   ['home', 'Painel'],
   ['missions', 'Investigações'],
+  ['release-notes', 'Release Notes'],
   ['knowledge', 'Biblioteca'],
   ['repos', 'Repositórios'],
   ['settings', 'Configurações'],
@@ -57,6 +58,7 @@ function navigation(props: ShellProps) {
   const entries = [
     item(props, 'home', 'layout-dashboard'),
     item(props, 'missions', 'scan-search', props.missions ?? href('reports')),
+    item(props, 'release-notes', 'scroll-text'),
     item(props, 'knowledge', 'library-big'),
     item(props, 'repos', 'git-branch'),
   ]

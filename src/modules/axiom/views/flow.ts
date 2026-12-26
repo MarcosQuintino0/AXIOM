@@ -32,6 +32,7 @@ import {
 } from './flow-record.js'
 import { verdictScreen } from './flow-verdict.js'
 import { waitingScreen } from './flow-waiting.js'
+import { profileLinks } from './profile-links.js'
 import type { Props } from './props.js'
 
 const doing = [
@@ -89,7 +90,7 @@ function header(props: Props, run: RecordView) {
     pageHeader({
       title: run.title,
       subtitle: context.filter(Boolean).join(' · '),
-      actionsHtml: controls(props, run),
+      actionsHtml: controls(props, run) + profileLinks(props.space, run.item),
     })
   )
 }

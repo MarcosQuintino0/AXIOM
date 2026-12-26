@@ -2,52 +2,70 @@
 import type { CaseProgram, ProgramCheck, ProgramStep } from '../missions/agent-model.js'
 import { money } from '../missions/money.js'
 
-function stepText(step: ProgramStep) {
+/** How the page calls a sale that the program names, such as `a venda nº 104`. */
+export type SaleNames = (alias: string) => string
+
+const day = (date: string) => date.split('-').reverse().join('/')
+
+function stepText(step: ProgramStep, nameOf: SaleNames) {
+  const sale = nameOf(step.sale)
   switch (step.action) {
     case 'create-sale':
-      return `Criar ${step.sale} de ${money(step.cents)} em ${step.installments}x, com data ${step.date}`
+      return `Criar ${sale} de ${money(step.cents)} em ${step.installments}x, com data ${day(step.date)}`
     case 'cancel-sale':
       return step.simultaneous > 1
-        ? `Cancelar ${step.sale} com ${step.simultaneous} pedidos ao mesmo tempo`
-        : `Cancelar ${step.sale}`
+        ? `Cancelar ${sale} com ${step.simultaneous} pedidos ao mesmo tempo`
+        : `Cancelar ${sale}`
     case 'edit-note':
-      return `Mudar a observação de ${step.sale} para “${step.note}”`
+      return `Mudar a observação para “${step.note}” em ${sale}`
     case 'send-receipt':
-      return `Enviar o comprovante de ${step.sale}`
+      return `Pedir o envio do comprovante para ${sale}`
   }
 }
 
 const yes = (value: boolean) => (value ? 'sim' : 'não')
 
-function checkText(item: ProgramCheck) {
+/** Name of a check and the value that the rule asks for. */
+export interface Planned {
+  sale: string
+  label: string
+  expected: string
+}
+
+function plannedOf(item: ProgramCheck): [label: string, expected: string] {
   switch (item.check) {
     case 'refund-count':
-      return `Solicitações de estorno de ${item.sale}: ${item.expected}`
+      return ['Solicitações de estorno', String(item.expected)]
     case 'refund-total':
-      return `Total solicitado em estorno de ${item.sale}: ${money(item.expected)}`
+      return ['Valor total solicitado em estornos', money(item.expected)]
     case 'credit-count':
-      return `Créditos de ${item.sale}: ${item.expected}`
+      return ['Créditos no saldo', String(item.expected)]
     case 'balance':
-      return `Saldo de ${item.sale}: ${money(item.expected)}`
+      return ['Saldo', money(item.expected)]
     case 'receipt-count':
-      return `Comprovantes de ${item.sale}: ${item.expected}`
+      return ['Comprovantes registrados', String(item.expected)]
     case 'sale-state':
-      return `Situação de ${item.sale}: ${item.expected === 'paid' ? 'paga' : 'cancelada'}`
+      return ['Situação', item.expected === 'paid' ? 'paga' : 'cancelada']
     case 'note':
-      return `Observação de ${item.sale}: “${item.expected}”`
+      return ['Observação', `“${item.expected}”`]
     case 'installments':
-      return `Parcelas de ${item.sale}: ${item.expected.map(money).join(', ')}`
+      return ['Parcelas em ordem', item.expected.map(money).join(', ')]
     case 'history-contains':
-      return `Histórico de ${item.sale} contém “${item.text}”: ${yes(item.expected)}`
+      return [`Histórico contém “${item.text}”`, yes(item.expected)]
     case 'found-by-search':
-      return `Busca por “${item.text}” encontra ${item.sale}: ${yes(item.expected)}`
+      return [`Encontrada pela busca “${item.text}”`, yes(item.expected)]
     case 'in-period':
-      return `${item.sale} aparece no período de ${item.from} a ${item.to}: ${yes(item.expected)}`
+      return [`Aparece no período de ${day(item.from)} a ${day(item.to)}`, yes(item.expected)]
   }
 }
 
-/** The program of a case, one sentence for each step and check. */
-export const programText = ({ steps, checks }: CaseProgram) => ({
-  steps: steps.map(stepText),
-  checks: checks.map(checkText),
-})
+/** The checks of a case before it runs. Afterwards the page shows what was recorded. */
+export const plannedChecks = ({ checks }: CaseProgram): Planned[] =>
+  checks.map((item) => {
+    const [label, expected] = plannedOf(item)
+    return { sale: item.sale, label, expected }
+  })
+
+/** One sentence for each step of a case. */
+export const programSteps = ({ steps }: CaseProgram, nameOf: SaleNames) =>
+  steps.map((step) => stepText(step, nameOf))

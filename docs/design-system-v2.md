@@ -301,12 +301,13 @@ A investigação em andamento é larga porque a pessoa acompanha várias coisas.
 
 ### Menu
 
-Quatro itens, nesta ordem: Painel, Investigações, Biblioteca e Repositórios. Configurações fica no rodapé. Pareceres e Automações não aparecem no menu. Os endereços antigos continuam abrindo.
+O menu reúne Painel, Investigações, Release Notes, Biblioteca e Repositórios, nessa ordem. Configurações fica no rodapé. Pareceres e Automações não aparecem no menu. Os endereços antigos continuam abrindo.
 
 | Página aberta | Item marcado |
 | --- | --- |
 | Execução, dia, automação, chamado e escolha de agentes | Painel |
 | Investigação, falha de automação, fluxo e pareceres | Investigações |
+| Lista de notas e solicitação por chamado | Release Notes |
 | Regra e documento | Biblioteca |
 | Permissões, isolamento e novo repositório | Repositórios |
 | Produtos, Conexões e Simular chamado | Configurações |
@@ -631,18 +632,20 @@ A pessoa vê cinco etapas. O motor registra sete fases:
 
 ### Resultado
 
-**Código:** `resolution`, `reasoning` e classes `.v2-verdict`, `.v2-finding` e `.v2-end`.
+**Código** em `views/mission-verdict.ts`, `views/mission-failure.ts` e `views/mission-frame.ts`.
 
-A ordem é fixa:
+A primeira leitura deve responder o que aconteceu, até onde a prova vale e qual decisão está pendente.
 
-1. **Conclusão**, com ícone e situação da revisão: Para revisar ou Revisado.
-2. **O que foi encontrado.** Com agentes reais, é o texto deles, seguido de quem escreveu: “Texto do Executor 1, sem edição.” Depois vem a contagem feita pelo motor.
-3. **Esperado e obtido** de cada falha.
-4. **Próximo passo:** rascunho do relato para um defeito do produto, ou correção sugerida para uma falha da automação.
-5. **Como a conclusão foi obtida:** fatos na ordem do registro, com link para a regra.
-6. **O que ficou de fora**, quando houver limite.
-7. **Decisão:** Marcar como revisado e Voltar às investigações.
-8. **Plano, impacto e histórico**, recolhidos. O bloco Agentes de uma investigação real fica aberto, para a pessoa avaliar os textos.
+1. **Contexto.** Mostre o chamado, sua origem, a versão e a tentativa. Mantenha o caminho de volta. Identifique a simulação pelo nome.
+2. **Conclusão.** Use uma frase curta e destaque os valores que explicam a diferença. Distinga o relato original do que se conseguiu reproduzir. Uma falha em três cenários pode ser o mesmo defeito.
+3. **Alcance.** Separe as hipóteses de impacto das verificações realizadas. Ler o código da tela não comprova que alguém testou os cliques.
+4. **Casos.** Mostre primeiro os problemas. Reúna objetivo, preparação, passos, conferências e acesso às evidências por caso. Ao comparar valores, use uma linha por verificação e nomeie a venda uma vez. Preserve o registro completo quando uma separação for ambígua.
+5. **Decisão.** Mostre as limitações e divergências relevantes junto ao resultado. Deixe visível a próxima ação possível.
+6. **Detalhes.** Guarde histórico, identificadores internos, custos e respostas originais para consulta. Preserve o conteúdo das respostas sem executar marcação fornecida pelos agentes.
+
+O vínculo entre um teste e um critério é uma escolha do agente. Mostre o resultado dos **casos vinculados** sem deduzir que o critério foi comprovado ou refutado. Um teste pode falhar em outra verificação. Se a leitura tiver ressalvas, preserve a dúvida junto dos valores. Um registro que perdeu integridade não sustenta a conclusão.
+
+A gravação que acompanha o resumo precisa ser da mesma execução que forneceu os valores. Se ela estiver ausente, deixe as demais acessíveis no caso com o nome de cada rodada. Ao encerrar uma investigação, tire da fila os casos que não chegaram a terminar e omita os atalhos para seções vazias.
 
 | Conclusão | Ícone | Tom |
 | --- | --- | --- |
@@ -654,7 +657,7 @@ A ordem é fixa:
 | “A execução falhou” em um chamado, ou “Sem conclusão” em uma falha de automação | `triangle-alert` | `fail` |
 
 - “Correção validada na cópia” só aparece quando a cópia foi executada e passou. Os outros títulos são “Correção não comprovada” e “Correção recusada”.
-- Os rascunhos se chamam “Rascunho para o chamado” e “Nota da versão”.
+- O relato para desenvolvimento reúne provas do teste. A Release Note começa por uma escolha manual em outra página.
 - Uma investigação que falhou, foi interrompida ou parou no limite não tem conclusão. Mostre o motivo e as provas que ficaram.
 - Copiar um relato não envia nada. Diga “Copiado”, e não “Enviado”.
 
@@ -663,15 +666,15 @@ A ordem é fixa:
 **Código:** `disclosure` e `records`.
 
 - Use para o registro completo de algo que a página já resume.
-- O texto do link diz o que há dentro: “Ver plano de testes, impacto e histórico”.
+- O texto do link diz o que há dentro, por exemplo “Tentativas deste chamado”.
 - Não esconda uma falha, uma dúvida ou uma ação pendente.
 - Cada trecho tem `id`. É assim que ele continua aberto depois de uma atualização.
 
 ### Evidência de um caso
 
-**Código:** `gallery`, `stage`, `film`, `moments`, `changes` e `exchange`, em `design/proof.ts`. O estilo fica em `design/styles-proof.ts`.
+**Código:** `stage`, `film`, `moments`, `changes` e `exchange`, em `design/proof.ts`. O estilo fica em `design/styles-proof.ts`.
 
-- **Galeria:** uma imagem por caso, no resultado. O cartão inteiro é o link. Falhas vêm primeiro.
+- **Evidências por caso.** Abra o caso para encontrar as imagens, os vídeos e os dados de cada execução. Identifique a repetição que sustenta a conclusão e mantenha o acesso às anteriores.
 - **Página da prova:** usa `.v2-proof`, com até 1240 px. A ordem é esperado e obtido, avisos, vídeo ou imagem com os passos ao lado, dados, requisições, comparação e origem.
 - **Palco:** mostra uma mídia por vez. As miniaturas são links e funcionam sem JavaScript.
 - **Passos:** com o vídeo no palco, cada passo leva ao momento dele. Com uma imagem, a hora não aparece.
@@ -797,11 +800,13 @@ Cada passo precisa funcionar com um clique óbvio. Se a pessoa precisa conhecer 
 
 ### A lista
 
-Os grupos aparecem nesta ordem, e um grupo vazio não aparece:
+Primeiro, separe **Chamados** e **Automações** com o seletor de origem e a contagem de cada lista. Use uma entrada por chamado. Preserve o acesso às tentativas anteriores e às decisões que ainda exigem atenção. A busca e o filtro atuam dentro da origem escolhida.
+
+Os grupos aparecem nesta ordem. Omita grupos vazios.
 
 | Grupo | Ícone | O que entra |
 | --- | --- | --- |
-| Esperam você | `user-round-check` | Resultado, relato ou RN para revisar, envio sem confirmação, reteste disponível, pausa e dúvida sobre a regra |
+| Esperam você | `user-round-check` | Resultado ou relato para revisar, envio sem confirmação, reteste disponível, pausa e dúvida sobre a regra |
 | Em andamento | `activity` | Na fila, executando e recuperando |
 | Concluídas | `check-check` | Resultado já revisado |
 | Canceladas | `circle-stop` | Trabalho interrompido pela pessoa |
@@ -823,11 +828,17 @@ Durante a execução, a página segue essa ordem. O plano e os agentes vêm ante
 
 ### Falha de automação
 
-Uma falha de pipeline também pode ser investigada. Ela entra na mesma lista, com o ícone `workflow`, e tem página própria (`?view=failure&id=...`). As etapas são seis: Ler a falha, Levantar hipóteses, Executar verificações, Diagnosticar, Testar a correção e Concluir. O desenho é o mesmo, com três cuidados:
+Uma falha de pipeline entra em **Automações**, com o ícone `workflow`, e tem página própria (`?view=failure&id=...`). A conclusão deve dizer por que o teste quebrou, quando houver prova. Na apresentação, observe três cuidados.
 
 - **Falha original** mostra a especificação que rodou, o passo em que parou e a imagem da tela, quando existir.
 - **Verificações** separa o que o laboratório executou (“Certo”, “Diferente”, “Verificado”) do que o agente só sugeriu (“Só sugestão”).
 - **Causa apontada pelo agente** leva o nome dele: “Falha da automação, segundo o Claude”. Se os registros disserem outra coisa, a página mostra a conclusão dos registros e avisa a diferença.
+
+### Release Notes
+
+A entrada no menu abre a lista de chamados. **Criar Release Note** abre a página do chamado selecionado sem registrar um pedido. Só o envio do formulário guarda a solicitação. As três escolhas são mutuamente exclusivas e começam sem seleção em um pedido novo. Use **BUG**, **Melhoria** e **Atendimento legal**. Cada modelo fica marcado como **Em breve**.
+
+Mostre a origem e o pedido do chamado. Preserve a distinção entre solicitar, alterar o tipo, retirar a solicitação e publicar. Não use selo de publicação, texto fictício, anexo de teste ou aprovação automática. O formulário deve funcionar por teclado e permanecer legível em uma coluna.
 
 ### Permissões
 
@@ -862,7 +873,7 @@ A lista de Repositórios marca cada um como “Somente leitura” e mostra a tra
 | Tempo simulado e botão 4× | Trabalho registrado, sem estimativa | Progresso precisa ser verdadeiro |
 | Painel lateral para detalhes | Páginas com endereço próprio | Funciona sem JavaScript, com voltar e com link |
 | Dados guardados no navegador | Dados do servidor | Uma só fonte de verdade |
-| Textos prontos do agente | Texto recebido, sem edição | Avaliar o que o agente escreve |
+| Textos prontos do agente | Conclusão baseada nos registros e originais em detalhes | Entender o resultado e auditar cada contribuição |
 | Título da barra como `h1` | `h1` só na página | Um título principal por tela |
 
 Outra diferença só entra aqui depois de aprovada. Uma diferença por engano é defeito.

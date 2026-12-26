@@ -6,6 +6,7 @@ import { test, type TestContext } from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
 
 import { Center } from '../../src/modules/axiom/center.js'
+import { loadProfile } from '../../src/modules/axiom/config.js'
 import { laboratory } from '../../src/modules/axiom/lab.js'
 import { operate } from '../../src/modules/axiom/operations.js'
 import type { Product } from '../../src/modules/axiom/products.js'
@@ -51,6 +52,40 @@ function shop(context: TestContext, repositories = true) {
   const page = (query: string) => main(render(space, new URLSearchParams(query), 'key', center))
   return { space, page, clone, center }
 }
+
+test('only the configured Sprints permalink can open the source from a received ticket', (t) => {
+  const { space, page, clone } = shop(t, false)
+  const path = join(clone, 'profile.json')
+  const zohoUrl = 'https://sprints.zoho.com/team/example#item/128'
+  const item = { id: '128', version: 'v1', changes: [], coverage: [], probes: [] }
+  const base = { product: 'Shop', base: space.profile.base, projects: [], zoho: {} }
+  const configure = (url?: string) => {
+    const items = [{ ...item, zohoUrl: url }]
+    writeFileSync(path, JSON.stringify({ ...base, items }))
+    space.profile = loadProfile(path)
+    return page('view=ticket&id=128')
+  }
+  const received = { id: '128', title: 'Example', description: zohoUrl, acceptanceCriteria: [] }
+  space.snapshot.tickets = [received]
+  assert.doesNotMatch(configure(), /Abrir no Zoho/)
+  const signature = space.signature(received)
+  const ticket = configure(zohoUrl)
+  assert.ok(ticket.includes('href="' + zohoUrl + '"'))
+  assert.match(ticket, /Abrir no Zoho/)
+  assert.match(ticket, /Criar Release Note/)
+  assert.equal(space.signature(received), signature)
+  const run = space.journal.start('128', received.title, 'none', signature)
+  assert.match(page('view=flow&id=' + run), /Abrir no Zoho/)
+  for (const url of [
+    undefined,
+    'http://sprints.zoho.com/',
+    'https://sprints.zoho.com.example.org/',
+    'https://user@sprints.zoho.com/',
+    'bad',
+  ]) {
+    assert.doesNotMatch(configure(url), /Abrir no Zoho/)
+  }
+})
 
 const pipeline = (id: number, status: string) => ({
   project,

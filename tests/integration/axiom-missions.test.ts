@@ -31,7 +31,7 @@ const caseOf = (attempt: AttemptView, id: string) => {
 async function approve(
   market: Market,
   attempt: string,
-  kind: 'report' | 'note',
+  kind: 'report',
   extra: Record<string, string> = {},
 ) {
   const draft = market.desk.publication(attempt, kind)
@@ -63,14 +63,15 @@ test('one click goes from the ticket to a failure proved by the laboratory recor
     }
     assert.equal(caseOf(attempt, 'CT-05').status, 'unknown')
     const verdict = await market.get('?view=mission-verdict&id=' + attempt.id)
-    assert.match(verdict, /Defeito do produto/)
+    assert.match(verdict, /<h2>.*A venda gerou 2 solicitações de estorno\. O esperado era 1\./)
+    assert.doesNotMatch(verdict, /Defeito do produto/, 'the page tells what happened')
     assert.match(verdict, /Não há prova de crédito em dobro/)
   } finally {
     await market.close()
   }
 })
 
-test('the full cycle ends in a release note with its own approval', async (context) => {
+test('the full cycle ends in the proof of the correction, without a release note', async (context) => {
   const market = await openMarket(marketFolder(context))
   const { desk, go, get } = market
   try {
@@ -96,16 +97,9 @@ test('the full cycle ends in a release note with its own approval', async (conte
     assert.equal(retest.outcome, 'passed')
     assert.equal(caseOf(retest, 'CT-06').results.length, 2)
     assert.match(await get('?view=mission-retest&id=' + second), /4\.18\.2[\s\S]*4\.18\.3/)
-    assert.equal(
-      desk.publication(second, 'note')?.state,
-      'draft',
-      'the report approved nothing else',
-    )
-    await approve(market, second, 'note')
-    const note = desk.publication(second, 'note')
-    assert.equal(note?.state, 'confirmed')
-    assert.equal(note?.version, '4.18.3')
-    assert.ok((await get('?view=mission-note&id=' + second)).includes(note?.receipt ?? '?'))
+    assert.equal(desk.publication(second, 'note'), undefined)
+    assert.equal(market.space.notes.list().length, 0, 'only a person asks for a release note')
+    assert.doesNotMatch(await get('?view=missions'), /Revisar RN|RN para aprovar/)
     assert.equal(read(market, attempt.id).outcome, 'failed', 'the first result is kept')
   } finally {
     await market.close()
@@ -138,7 +132,7 @@ test('an inconclusive retest can be repeated on the same installation after clar
     assert.notEqual(next, second)
     await answer(next)
     assert.equal(read(market, next).outcome, 'passed')
-    assert.equal(desk.publication(next, 'note')?.state, 'draft')
+    assert.match(await get('?view=mission-retest&id=' + next), /Correção verificada/)
   } finally {
     await market.close()
   }
@@ -192,11 +186,9 @@ test('a correction that does not fix the defect never reaches a release note', a
     await desk.idle()
     assert.equal(read(market, second).outcome, 'failed')
     assert.equal(desk.publication(second, 'note'), undefined)
-    assert.match(
-      await market.get('?view=mission-note&id=' + second),
-      /<h1>/,
-      'the page exists without a text to approve',
-    )
+    const page = await market.get('?view=mission-note&id=' + second)
+    assert.match(page, /<h1>Release Note: /, 'an older address opens the ticket')
+    assert.doesNotMatch(page, /4\.18\.3|mission-approve/)
   } finally {
     await market.close()
   }
@@ -410,6 +402,7 @@ test('every screen opens in every situation and keeps one main title', async (co
   }
   const views = ['home', 'activities', 'missions', 'reports', 'knowledge', 'rule', 'suites']
   views.push('runs', 'products', 'repos', 'connections', 'simulate', 'flow', 'unknown')
+  views.push('release-notes')
   const inner = ['ticket', 'mission-team', 'mission', 'mission-guide', 'mission-question']
   inner.push('mission-raise', 'mission-verdict', 'mission-report', 'mission-retest', 'mission-note')
   try {

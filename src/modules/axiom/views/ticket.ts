@@ -1,5 +1,6 @@
 import { badge, href, pageHeader, simulated, split, textLink } from '../design/components.js'
 import { when } from '../format.js'
+import { profileLinks } from './profile-links.js'
 import type { Props } from './props.js'
 import { evidence } from './work-ticket-evidence.js'
 import { flowPanel, ticketPath } from './work-ticket-flow.js'
@@ -34,7 +35,7 @@ export function ticket(props: Props) {
     pageHeader({
       title: row.ticket.title,
       subtitle: origin(row),
-      actionsHtml: previous(row),
+      actionsHtml: previous(row) + profileLinks(space, id),
     }) +
     ticketPath(space, row) +
     split(

@@ -49,7 +49,7 @@ import {
   patchAttempt,
 } from './store-attempts.js'
 import { interruptAdvice, recordedDigest } from './store-records.js'
-import { attemptView, summaryOf, ticketView } from './views.js'
+import { attemptView, summaryOf, ticketSpec, ticketView } from './views.js'
 import { applyWish, log, type Ports } from './worker-context.js'
 
 export interface MissionOptions {
@@ -233,6 +233,22 @@ export class Missions implements MissionReads {
     return newestArrivals(this.ports.store).map((arrival) => ticketView(this.ports, arrival))
   }
 
+  /** The received text only. Even legacy note links never need to load an investigation. */
+  originalTicket(id: string) {
+    const { store } = this.ports
+    const source = store.get('SELECT ticket FROM attempts WHERE id=?', id)
+    const arrival = findArrival(store, source ? String(source.ticket) : id)
+    return arrival && { id: arrival.id, spec: ticketSpec(this.ports, arrival.number) }
+  }
+
+  /** Editorial work starts from the source, independently of test history. */
+  originals() {
+    return newestArrivals(this.ports.store).map(({ id, number }) => ({
+      id,
+      spec: ticketSpec(this.ports, number),
+    }))
+  }
+
   ticket(id: string): TicketView | undefined {
     const arrival = findArrival(this.ports.store, id)
     return arrival && ticketView(this.ports, arrival)
@@ -241,7 +257,6 @@ export class Missions implements MissionReads {
   attempts(): AttemptSummary[] {
     return allAttempts(this.ports.store)
       .reverse()
-      .slice(0, 100)
       .map((attempt) => summaryOf(this.ports, attempt))
   }
 

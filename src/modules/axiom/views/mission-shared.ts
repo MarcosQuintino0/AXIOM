@@ -10,6 +10,7 @@ import {
   textLink,
 } from '../design/components.js'
 import { when } from '../format.js'
+import { placedHref } from '../list-place.js'
 import type {
   AgentClient,
   AttemptSummary,
@@ -48,8 +49,12 @@ export const effortNames: Record<Effort, string> = {
 export const isReal = ({ team }: AttemptSummary) => team.mode === 'agents'
 
 /** Address of one investigation, or of one scenario in it. */
-export const missionHref = (id: string, scenario?: string) =>
-  href('mission', scenario === undefined ? { id } : { id, tab: 'evidence', case: scenario })
+export const missionHref = (id: string, scenario?: string, params = new URLSearchParams()) =>
+  placedHref(
+    params,
+    'mission',
+    scenario === undefined ? { id } : { id, tab: 'evidence', case: scenario },
+  )
 export const phaseNames: Record<Phase, string> = {
   ticket: 'Leitura do chamado',
   sources: 'Git e Knowledge Core',
@@ -96,9 +101,7 @@ export const isActive = ({ status }: AttemptSummary) =>
 export const isOpen = (attempt: AttemptSummary) => isActive(attempt) || attempt.status === 'paused'
 
 const wasSent = (desk: MissionReads, id: string) =>
-  (['report', 'note'] as const).some(
-    (kind) => (desk.publication(id, kind)?.state ?? 'draft') !== 'draft',
-  )
+  (desk.publication(id, 'report')?.state ?? 'draft') !== 'draft'
 /** A light attempt accepts a reviewer while open, or after its conclusion if nothing changed. */
 export function canRaise(desk: MissionReads, attempt: AttemptSummary) {
   if (attempt.team.effort !== 'light') return false
