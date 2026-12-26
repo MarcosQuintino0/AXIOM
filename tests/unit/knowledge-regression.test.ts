@@ -20,9 +20,15 @@ const input = { protocol, baseline: run, candidate: { ...run, revision: 'd'.repe
 
 test('the CLI separates preserved results, individual losses and malformed evidence', () => {
   const execute = (data: string, ...flags: string[]) =>
-    spawnSync(process.execPath, ['--import', 'tsx', 'scripts/knowledge-benchmark/index.ts', ...flags], {
-      input: data, encoding: 'utf8', timeout: 30000,
-    })
+    spawnSync(
+      process.execPath,
+      ['--import', 'tsx', 'scripts/knowledge-benchmark/index.ts', ...flags],
+      {
+        input: data,
+        encoding: 'utf8',
+        timeout: 30000,
+      },
+    )
   const payload = JSON.stringify(input)
   const same = execute(payload, '--regression')
   assert.equal(same.status, 0, same.stderr)

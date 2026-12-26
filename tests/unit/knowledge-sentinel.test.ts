@@ -105,9 +105,33 @@ test('a changed citation, a promoted observation and a hidden omission are rejec
     for (const citation of promoted.citations) citation.role = 'reference'
     assert.equal(meets(fourSources, opened, promoted), false)
 
+    const demoted = run()
+    for (const citation of demoted.citations) citation.role = 'observation'
+    assert.equal(meets(fourSources, opened, demoted), false)
+
+    const repeated = run()
+    const first = repeated.citations[0]
+    assert.ok(first)
+    repeated.citations[1] = first
+    assert.equal(meets(fourSources, opened, repeated), false)
+
     const incomplete = run()
     incomplete.omitted.limit = 1
     assert.equal(meets(fourSources, opened, incomplete), false)
+  })
+})
+
+test('the request sets the budget even when the response reports a different ceiling', () => {
+  const entry = retrievalCases.find((row) => row.options?.maxChars === 1200)
+  assert.ok(entry)
+  inWorkspace((root) => {
+    const opened = openCase(root, entry)
+    const result = taskContext(opened.view, 'investigate', {
+      text: entry.queries[0],
+      ...entry.options,
+    })
+    assert.equal(meets(entry, opened, result), true)
+    assert.equal(meets(entry, opened, { ...result, maxChars: 6000 }), false)
   })
 })
 

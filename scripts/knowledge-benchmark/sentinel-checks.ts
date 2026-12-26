@@ -116,21 +116,30 @@ function citedBy(hits: Hit[]) {
 /** Compare each citation with its authored line and its stored digest. Repetition also fails. */
 function faithful({ view, texts }: Opened, hits: Hit[]) {
   const cited = citedBy(hits)
-  const digests = new Map(view.items.map((item) => [item.id, item.digest]))
-  const exact = cited.every(
-    (item) => texts.get(reference(item)) === item.text && digests.get(item.id) === item.digest,
-  )
+  const originals = new Map(view.items.map((item) => [item.id, item]))
+  const exact = cited.every((item) => {
+    const original = originals.get(item.id)
+    return (
+      original !== undefined &&
+      texts.get(reference(item)) === item.text &&
+      reference(original) === reference(item) &&
+      original.digest === item.digest &&
+      original.kind === item.kind
+    )
+  })
   return exact && new Set(cited.map(reference)).size === cited.length
 }
 
 /** Only a rule or document can state an expectation. Code and tickets remain observations. */
 function keepsRoles({ hits, citations }: Context) {
-  const kinds = new Map(hits.map(({ id, kind }) => [id, kind]))
+  const roles = new Map(citations.map(({ id, role }) => [id, role]))
   return (
     citations.length === hits.length &&
-    citations.every(({ id, role }) => {
-      const kind = kinds.get(id)
-      return role !== 'reference' || kind === 'rule' || kind === 'document'
+    roles.size === hits.length &&
+    hits.every(({ id, kind, support, via }) => {
+      if (support || (via && via.relation !== 'equivalent')) return roles.get(id) === 'related'
+      const expected = kind === 'rule' || kind === 'document' ? 'reference' : 'observation'
+      return roles.get(id) === expected
     })
   )
 }
@@ -149,6 +158,8 @@ export function meets(entry: SentinelCase, opened: Opened, result: Context) {
     keepsRoles(result),
     hits.some((hit) => hit.via?.relation === 'equivalent') === declared,
     omits ? skipped > 0 : skipped === 0,
+    maxChars === (entry.options?.maxChars ?? 6000),
+    hits.length <= (entry.options?.limit ?? 5),
     usedChars === context.length && usedChars <= maxChars,
   ]
   return expectations.every(Boolean)

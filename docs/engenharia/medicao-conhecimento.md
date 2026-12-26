@@ -1,4 +1,6 @@
-# Como medir o Knowledge Core
+# Como medir o Acervo (Knowledge Core)
+
+Para repetir a prova de uma versão anterior e verificar cada perda, siga o [guia de regressão do Acervo](regressao-acervo.md). A rodada aberta abaixo também continua disponível.
 
 ## Rodada aberta local
 

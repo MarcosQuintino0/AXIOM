@@ -1,4 +1,4 @@
-import { isDeepStrictEqual } from 'node:util'
+import { isDeepStrictEqual, types } from 'node:util'
 
 import { requireThat } from '../../src/core/shared/assertions.js'
 import { digest } from '../../src/core/shared/hash.js'
@@ -11,6 +11,8 @@ const studyProtocol = 'knowledge-comparison/1'
 const maxCases = 300
 const maxHits = 5
 const maxChars = 6000
+/** Nested containers from the envelope down to one row. */
+const maxDepth = 7
 const labelPattern = /^[\w-]{1,64}$/
 
 /** Profiles of the study protocol, in report order. Only the last one is compared. */
@@ -45,13 +47,25 @@ interface Case {
   rows: Row[]
 }
 
-/** Drop proxies, getters and custom prototypes, so later checks only read plain JSON data. */
-function toPlainData(input: unknown): unknown {
-  try {
-    return JSON.parse(JSON.stringify(input))
-  } catch {
-    throw new Error('Invalid history input')
-  }
+/** An ordinary array without holes or extra properties owns only its items and its length. */
+function isPlainList(list: unknown[]) {
+  return (
+    Object.getPrototypeOf(list) === Array.prototype &&
+    Reflect.ownKeys(list).length === list.length + 1
+  )
+}
+
+/**
+ * Accept only JSON data, without converting it or running foreign code. An accessor has no
+ * descriptor value, so it is refused like any other undefined field.
+ */
+function isPlainData(value: unknown, depth: number): boolean {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return true
+  if (typeof value === 'number') return Number.isFinite(value)
+  if (typeof value !== 'object' || depth === 0 || types.isProxy(value)) return false
+  const isPlain = Array.isArray(value) ? isPlainList(value) : exactRecord(value, Object.keys(value))
+  const descriptors = Object.values(Object.getOwnPropertyDescriptors(value))
+  return isPlain && descriptors.every(({ value: field }) => isPlainData(field, depth - 1))
 }
 
 function isLabel(value: unknown): value is string {
@@ -102,6 +116,32 @@ function hasCoherentCoverage({ hit1, hit5, complete3, complete5, lines, outside 
   )
 }
 
+/** Short lists and a single required line leave only one possible value for the earlier cuts. */
+function hasCoherentPositions(row: Row) {
+  const { hit1, hit5, complete3, complete5, lines, attached, outside } = row
+  const hits = lines - attached
+  const needsOneLine = complete5 === true && lines - outside === 1
+  return (
+    ((hits > 1 && outside > 0) || hit1 === hit5) &&
+    (hits > 3 || complete3 === complete5) &&
+    (!needsOneLine || !hit1 || complete3 === true)
+  )
+}
+
+/**
+ * Citations are unique, so every complete row of one exercise returns the same number of required
+ * lines and an incomplete row returns fewer. Without a complete row that number stays unknown.
+ */
+function hasSameRequirement(rows: Row[]) {
+  const countRequired = ({ lines, outside }: Row) => lines - outside
+  const complete = rows.find(({ complete5 }) => complete5)
+  if (!complete) return true
+  const required = countRequired(complete)
+  return rows.every((row) =>
+    row.complete5 ? countRequired(row) === required : countRequired(row) < required,
+  )
+}
+
 /** Observation and transport change only these measurements, never the underlying response. */
 function hasSameResponse(rows: Row[]) {
   const [first, ...others] = rows.map(({ variant, observed, bytes, ms, ...response }) => response)
@@ -116,7 +156,7 @@ function isCase(value: unknown): value is Case {
   return (
     isLabel(value.id) &&
     isLabel(value.category) &&
-    rows.every((row) => fitsBudget(row) && hasCoherentCoverage(row)) &&
+    rows.every((row) => fitsBudget(row) && hasCoherentCoverage(row) && hasCoherentPositions(row)) &&
     new Set(rows.map(({ hit5 }) => hit5 === null)).size === 1 &&
     hasSameResponse(rows.slice(variants.indexOf('V8')))
   )
@@ -174,6 +214,7 @@ function parseSnapshot(value: unknown) {
     return { id, category, passed }
   })
   return {
+    cases,
     population: graded.map(({ id, category, passed }) => [id, category, passed !== null]),
     run: {
       revision: value.revision,
@@ -198,11 +239,11 @@ function parseSnapshot(value: unknown) {
  */
 export function compareHistory(input: unknown) {
   const message = 'Invalid history input'
-  const fields = toPlainData(input)
-  requireThat(exactRecord(fields, ['protocol', 'baseline', 'candidate']), message)
-  requireThat(fields.protocol === protocol, message)
-  const baseline = parseSnapshot(fields.baseline)
-  const candidate = parseSnapshot(fields.candidate)
+  requireThat(isPlainData(input, maxDepth), message)
+  requireThat(exactRecord(input, ['protocol', 'baseline', 'candidate']), message)
+  requireThat(input.protocol === protocol, message)
+  const baseline = parseSnapshot(input.baseline)
+  const candidate = parseSnapshot(input.candidate)
   requireThat(
     isDeepStrictEqual(baseline.population, candidate.population),
     'Mismatched history population',
@@ -213,6 +254,12 @@ export function compareHistory(input: unknown) {
     baseline: baseline.run,
     candidate: candidate.run,
   })
-  const cases = baseline.population.length
+  requireThat(
+    baseline.cases.every(({ rows }, index) =>
+      hasSameRequirement([...rows, ...(candidate.cases[index]?.rows ?? [])]),
+    ),
+    'Mismatched history evidence',
+  )
+  const cases = baseline.cases.length
   return { ...comparison, protocol, cases, gaps: cases - comparison.total }
 }
