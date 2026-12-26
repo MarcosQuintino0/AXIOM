@@ -2,14 +2,18 @@ import { readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 
 import { requireThat } from '../../src/core/shared/assertions.js'
+import { strictJson } from '../../src/modules/automation/json.js'
 import { auditPilot } from './audit.js'
 import { exercises } from './cases.js'
 import { parseChallenge } from './challenge.js'
 import { diagnose } from './diagnose.js'
+import { compareHistory } from './history.js'
 import { measure } from './measure.js'
 import { summarizeOutcomes } from './outcomes.js'
 import { compareParity, decodeParity, readParity } from './parity.js'
+import { compareRegression } from './regression.js'
 import { sealBatch } from './seal.js'
+import { runSentinel } from './sentinel.js'
 import { summarizeStages } from './stages.js'
 import { compareSuite } from './study.js'
 
@@ -24,12 +28,23 @@ const options = {
   audit: flag,
   seal: flag,
   outcomes: flag,
+  regression: flag,
+  history: flag,
+  sentinel: flag,
 }
 
-const measurements = ['parity', 'seal', 'audit', 'outcomes'] as const
+const measurements = ['parity', 'seal', 'audit', 'outcomes', 'regression', 'history'] as const
 
 async function measureInput(mode: (typeof measurements)[number]) {
-  const input = decodeParity(await readParity(process.stdin))
+  const bytes = await readParity(process.stdin)
+  if (mode === 'regression' || mode === 'history') {
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    const compare = mode === 'history' ? compareHistory : compareRegression
+    const result = compare(strictJson(text))
+    if (result.regressed) process.exitCode = 2
+    return result
+  }
+  const input = decodeParity(bytes)
   if (mode === 'parity') return compareParity(input)
   if (mode === 'seal') return sealBatch(input)
   if (mode === 'outcomes') {
@@ -45,9 +60,12 @@ async function measureInput(mode: (typeof measurements)[number]) {
 async function run() {
   const { values } = parseArgs({ options })
   const mode = measurements.find((key) => values[key])
-  if (mode) {
+  if (mode || values.sentinel) {
     requireThat(Object.values(values).filter(Boolean).length === 1, 'Use one measurement at a time')
-    return measureInput(mode)
+    if (mode) return measureInput(mode)
+    const result = runSentinel()
+    if (result.totals.failed) process.exitCode = 2
+    return result
   }
   requireThat(!values.external || values.study, 'Use --external only with --study')
   requireThat(!values.diagnose || values.external, 'Diagnosis requires external study cases')
