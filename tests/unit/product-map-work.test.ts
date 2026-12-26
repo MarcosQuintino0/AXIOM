@@ -336,6 +336,33 @@ test('a manual result does not prove that the reviewed automation ran', async (t
   assert.deepEqual(row.executionFrom, ['manual-external'])
 })
 
+test('an associated row never displaces its approved anchor at the limit', async (t) => {
+  const criteria = [
+    criterion('a', { operation: 'save', authority: 'stale' }),
+    criterion('b', { operation: 'save' }),
+    criterion('c', { layer: 'frontend' }),
+  ]
+  const rule: [string, string] = ['rule', 'v1']
+  const { query } = resolvedWorkspace(t, { criteria, rules: { a: rule, b: rule, c: rule } })
+  for (const limit of [2, 3]) {
+    const ids = ['a', 'b', 'c'].slice(0, limit)
+    const { rows } = await query({ limit })
+    assert.deepEqual(
+      rows.map((row) => row.id),
+      ids,
+    )
+    const table = present((await query({ limit, brief: true })).brief)
+    assert.deepEqual(
+      table.rows.map((row) => row[table.columns.indexOf('id')]),
+      ids,
+    )
+    if (limit === 3) {
+      assert.ok(rows[2]?.match === 'associated' && rows[2].via === 'b')
+      assert.equal(table.rows[2]?.[table.columns.indexOf('via')], 'b')
+    }
+  }
+})
+
 test('one part of a compound cannot anchor a relation', async (t) => {
   const criteria = [criterion('first', { operation: 'reserve' }), criterion('other')]
   const rules: Catalog['rules'] = { first: ['one', 'v1'], other: ['one', 'v1'] }

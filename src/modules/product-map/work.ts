@@ -115,7 +115,11 @@ function associatedRows(
 /** Keep one criterion of a layer without direct matches next to its source; the rest go last. */
 function arrange(direct: readonly SearchHit<LinkedRow>[], associated: readonly RelevantRow[]) {
   const layerKey = ({ rule, row }: LinkedRow) => JSON.stringify([rule, row.layer])
-  const represented = new Set(direct.map(({ value }) => layerKey(value)))
+  const represented = new Set(
+    direct
+      .filter(({ value }) => hasApprovedAuthority(value.row))
+      .map(({ value }) => layerKey(value)),
+  )
   const beside = new Map<string, RelevantRow>()
   const remaining: RelevantRow[] = []
   for (const item of associated) {
@@ -125,15 +129,14 @@ function arrange(direct: readonly SearchHit<LinkedRow>[], associated: readonly R
       continue
     }
     represented.add(key)
-    beside.set(item.entry.rule, item)
+    if (item.relation.match === 'associated') beside.set(item.relation.via, item)
   }
   const leading = direct.flatMap(({ value, matched }): RelevantRow[] => {
     const own: RelevantRow = {
       entry: value,
       relation: { match: 'direct', matchedTerms: matched },
     }
-    const other = beside.get(value.rule)
-    beside.delete(value.rule)
+    const other = beside.get(value.row.id)
     return other ? [own, other] : [own]
   })
   return [...leading, ...remaining]
