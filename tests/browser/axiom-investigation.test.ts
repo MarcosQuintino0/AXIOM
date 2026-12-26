@@ -69,7 +69,13 @@ for (const width of [1440, 390])
 
       const draft = 'Confira também a venda com parcelas já liquidadas.'
       await page.locator('#note').fill(draft)
+      const attempt = new URL(page.url()).searchParams.get('id')
+      assert.ok(attempt)
       provider.release()
+      // The banner follows a finished mission. Its UI deadline starts after the worker finishes.
+      await market.desk.idle()
+      assert.equal(market.desk.attempt(attempt)?.status, 'ended')
+      assert.equal(market.desk.attempt(attempt)?.outcome, 'failed')
       await page.locator('#v2-ready').waitFor()
       assert.equal(await page.locator('#note').inputValue(), draft)
 

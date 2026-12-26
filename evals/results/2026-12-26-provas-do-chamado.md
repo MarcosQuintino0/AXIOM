@@ -45,3 +45,9 @@ A proposta de teste permanente do CT-06, executada em laboratório temporário, 
 ## Limites de interpretação
 
 Os valores são estimativas das chamadas das investigações. Não incluem desenvolvimento, ferramentas de revisão nem todos os recursos de máquina. A execução com gravação, os testes simultâneos na máquina e a fila pesam no tempo. Os roteiros de interface foram supervisionados. Não medimos economia de tempo humano. O mesmo laboratório e defeitos conhecidos foram usados nas rodadas. Esses números validam o percurso e os vínculos de evidência nesse ambiente. Não estimam a capacidade de descobrir defeitos desconhecidos nem o ganho de usar mais agentes. Uma comparação de eficácia exigiria outros sistemas, avaliação cega e contabilização das tentativas inconclusivas.
+
+## Falhas de gravação no reteste
+
+A inspeção das 60 execuções das duas versões encontrou 3 gravações interrompidas entre as 22 do reteste. Em CT-08, CT-11 (segunda execução) e RV-01, o laboratório conservou o resultado mesmo sem todos os cliques. A tela identifica a interrupção. O roteiro original de vídeo de CT-11 teve 141 de 142 verificações porque exigia atalho para um clique não gravado. Uma segunda conferência dirigida verificou que a própria venda V-171 exibe os dois efeitos sem clique, sem salto indevido no vídeo e com o aviso de interrupção. Foram 145 de 145. A entrega do reteste passou em 47 verificações.
+
+Os três programas rodaram separadamente na 4.18.3 em bases novas com uma venda nova por laboratório. Os resultados coincidiram, descontados os identificadores. Os três vídeos complementares têm 27 imagens e foram validados no Chromium. Em CT-08 as telas idênticas de cancelamento repetido exigiram conferir a sequência dos quadros, porque procurar apenas a maior semelhança sem respeitar a ordem escolhia o quadro do passo anterior. As filmagens complementares documentam novas execuções. Elas não recuperam os trechos perdidos nem determinam a causa das interrupções.
