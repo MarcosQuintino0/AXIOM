@@ -33,7 +33,7 @@ function grantedFolders(value: unknown): string[] {
     // Naming a folder must not open what the walk itself would refuse to enter.
     requireThat(
       !folder.split('/').some(folderOmission),
-      'Pasta oculta, gerada ou de dependências não pode ser autorizada: ' + folder,
+      'Pasta oculta, gerada ou de dependências ou avaliação não pode ser autorizada: ' + folder,
     )
     return folder
   })

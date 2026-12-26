@@ -77,6 +77,8 @@ Se houver lacuna registrada, fonte excluída, decisão, conflito, material desat
 
 ## Alcance
 
+A coleta deixa de fora pastas chamadas `evals` ou `benchmarks`, inclusive ao pedir diretamente uma subpasta delas. Revise omissões na prévia. Para documentação legítima guardada nesses locais use o cadastro revisado de fontes individuais. Essa precaução por nome não reconhece respostas copiadas em outros locais. No laboratório mantenha o material de correção fora das raízes acessíveis ao operador e entregue somente os arquivos previstos para cada missão.
+
 Textos locais UTF-8 em formatos suportados incluem Markdown, texto simples e arquivos de linguagens reconhecidas. PDFs, CSVs e fontes não reconhecidas ficam fora. Arquivos com declaração `@claim` exigem revisão manual antes de poder afetar regras ou vocabulário. Não trate uma pasta ignorada como se seus arquivos tivessem sido analisados.
 
 A varredura aceita até 20.000 entradas, 2.000 arquivos candidatos e 64 MiB de leitura por passagem, inclusive o conteúdo descartado após a leitura. A seleção usa arquivos inteiros. Respeita os [limites da coleção](onboarding.md), inclusive 80 fontes por entrega, 256 KiB por arquivo e 10.000 registros por revisão. Uma varredura interrompida não serve para deduzir remoções. Revogação de acesso também exige descartar cópias antigas conforme a política do produto. Guarde manifestos e saídas na área privada.

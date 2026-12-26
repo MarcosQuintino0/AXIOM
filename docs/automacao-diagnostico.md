@@ -218,7 +218,7 @@ e os marcadores de ausência e tipo descritos acima. A conversão de relatórios
 rede em eventos requer um exportador compatível e conferência dos artefatos
 originais. O SHA-256 vincula a análise ao texto lido. A origem da captura,
 a independência da referência e a correspondência entre o manifesto e o
-executor continuam sujeitas a revisão. Os [ensaios de M06, M08 e M11](../evals/results/automacao-20261215.md)
+executor continuam sujeitas a revisão. Os ensaios de M06, M08 e M11
 cobrem cenários sintéticos com as limitações de cada rodada.
 
 ## Quando só a entrega com defeito passa

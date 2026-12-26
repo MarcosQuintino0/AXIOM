@@ -57,6 +57,7 @@ function fileOmission(entry: Dirent) {
 /** Explain why a folder name is never entered, whether found by the walk or granted by name. */
 export function folderOmission(name: string) {
   if (name.startsWith('.')) return 'pasta oculta'
+  if (/^(?:evals|benchmarks)$/i.test(name)) return 'pasta de avaliação'
   return generated.has(name.toLowerCase()) ? 'pasta gerada ou de dependências' : null
 }
 

@@ -2,7 +2,7 @@
 
 Abra o frontend para consultar telas ou o backend para consultar operações. Selecione o módulo e abra a linha desejada. O ícone de informação mostra a fonte, o que o teste compara, o resultado e as pendências. No celular, use **Módulos** para voltar. A navegação usa âncoras, CSS com `:has()` e controles nativos, sem scripts ou conexão. Use o PDF se o visualizador limitar a navegação.
 
-Consulte os [resultados e limites da avaliação](../evals/results/mapa-cobertura.md) para entender o que foi testado.
+O inventário pode omitir telas dinâmicas. Confira os critérios e as comparações na entrega atual. Em avaliação cega não consulte mapas, históricos nem resultados de outras rodadas.
 
 ## Experimente com dados sintéticos
 
