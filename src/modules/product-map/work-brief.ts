@@ -27,7 +27,7 @@ const legend = {
   weak: 'clue for review: few terms in common, or only the module and area of via',
   coverage: 'origin of the reviewed automation of this criterion; none = not covered',
   executionFrom: 'origin of the execution state; none = never run',
-  rule: 'zero-based position in rules, listed as [item, decision]',
+  rule: 'zero-based position in rules, listed as [item, decision]; null if not approved',
   next: 'query-criterion: run product-map criterion with id and revision; review-*: review first',
 }
 
@@ -51,7 +51,7 @@ function origins(values: readonly string[]) {
   return values.join('+') || 'none'
 }
 
-function cellsOf(row: WorkRow, rule: number): Cell[] {
+function cellsOf(row: WorkRow, rule: number | null): Cell[] {
   const cells: Record<(typeof columns)[number], Cell> = {
     id: row.id,
     revision: row.revision,
@@ -77,6 +77,7 @@ export function briefTable(detailed: readonly WorkRow[]): BriefTable {
   const positions = new Map<string, number>()
   const rules: BriefTable['rules'] = []
   const rows = detailed.map((row) => {
+    if (!row.knowledge) return cellsOf(row, null)
     const { item, decision, digest } = row.knowledge
     const key = JSON.stringify([item, decision, digest])
     const position = positions.get(key) ?? rules.length

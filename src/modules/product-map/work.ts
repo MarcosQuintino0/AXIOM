@@ -46,7 +46,10 @@ interface ResolvedCatalog {
   withheld: number
 }
 
-/** Injected so that this query shares the map's resolution without importing its entry point. */
+/**
+ * Injected so that this query shares the map's resolution without importing its entry point. The
+ * resolver must withhold criteria without an authorized reference before it reads any session.
+ */
 export type ResolveCatalog = (
   root: string,
   value: unknown,
@@ -94,16 +97,17 @@ function associatedRows(
   linked: readonly LinkedRow[],
   direct: readonly SearchHit<LinkedRow>[],
 ): RelevantRow[] {
-  const current = new Set(
-    linked.filter(({ row }) => hasApprovedAuthority(row)).map(({ rule }) => rule),
-  )
   const matched = new Set(direct.map(({ value }) => value.row.id))
   const strongest = new Map(
-    direct.toReversed().map(({ value }) => [value.rule, value.row.id] as const),
+    direct
+      .toReversed()
+      .filter(({ value }) => hasApprovedAuthority(value.row))
+      .map(({ value }) => [value.rule, value.row.id] as const),
   )
   return linked.flatMap((entry) => {
     const via = strongest.get(entry.rule)
-    if (via === undefined || matched.has(entry.row.id) || !current.has(entry.rule)) return []
+    if (via === undefined || matched.has(entry.row.id) || !hasApprovedAuthority(entry.row))
+      return []
     return [{ entry, relation: { match: 'associated' as const, via } }]
   })
 }
@@ -166,10 +170,14 @@ export async function queryWork(
     ? reviewCandidates({ topic, documents, strong, weak, relevant })
     : []
   const clues = candidates.slice(0, limit - shown.length)
-  const sessionBindings = new Set(
-    input.bindings.filter(({ sessionStep }) => sessionStep !== undefined).map(({ id }) => id),
+  const bindings = new Map(
+    input.bindings.map(({ id, sessionStep, kind }) => {
+      const method = kind === 'manual' ? 'manual-' : ''
+      const origin = sessionStep === undefined ? 'external' : 'session'
+      return [id, `${method}${origin}`] as const
+    }),
   )
-  const rows = [...shown, ...clues].map((item) => workRow(item, sessionBindings))
+  const rows = [...shown, ...clues].map((item) => workRow(item, bindings))
   return {
     schema: 1,
     status: relevant.length > 0 ? 'found' : 'unknown',
@@ -187,6 +195,7 @@ export async function queryWork(
       weak: request.expand
         ? candidates.length - clues.length
         : weak.filter(({ value }) => !recovered.has(value.row.id)).length,
+      // Criteria withheld by the resolver are absent from the input, so none is counted twice.
       outsideGrant: withheld + input.criteria.length - linked.length,
     },
     ...(request.expand && { expansion: expansionOf(candidates, clues.length) }),

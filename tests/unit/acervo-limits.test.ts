@@ -49,7 +49,7 @@ function fixture(t: TestContext) {
 }
 
 test('an assessment tree cannot join a collection through discovery or a nested grant', async (t) => {
-  const { original, save } = fixture(t)
+  const { original, save, qaRoot } = fixture(t)
   save('handbook/intro.md', 'Public reference')
   save('docs/Evals/results/report.md', 'Withheld assessment material')
   save('docs/benchmarks/answers.txt', 'Private control')
@@ -60,6 +60,8 @@ test('an assessment tree cannot join a collection through discovery or a nested 
   assert.ok(result.omissions.every((entry) => entry.reason === 'pasta de avaliação'))
   for (const folder of ['docs/Evals/results', 'docs/benchmarks']) {
     assert.throws(() => parseConfig({ ...config, folders: [folder] }))
+    const qa = qaRoot(folder.split('/').at(-1) ?? 'target')
+    await assert.rejects(previewPreparation(qa, join(original, folder), 'config.json'), /avaliação/)
   }
 })
 

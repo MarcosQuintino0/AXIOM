@@ -5,7 +5,7 @@ import test, { type TestContext } from 'node:test'
 import { ingestKnowledge } from '../../src/context/knowledge/index.js'
 import type { Binding, Criterion, Observation } from '../../src/contracts/product-map.js'
 import { save } from '../../src/core/persistence/json.js'
-import { productMapCommand } from '../../src/modules/product-map/index.js'
+import { productMapCommand, resolveProductCatalog } from '../../src/modules/product-map/index.js'
 import { queryWork, type ResolveCatalog } from '../../src/modules/product-map/work.js'
 import { present } from '../support/fixtures.js'
 import { criterionWorkspace } from '../support/product-map-criterion.js'
@@ -79,7 +79,7 @@ function resolvedWorkspace(t: TestContext, catalog: Catalog) {
 async function sharedRuleWorkspace(t: TestContext) {
   const workspace = await criterionWorkspace(t)
   const { root, map, criterion: saved, knowledge } = workspace
-  const { scope, ref } = await workspace.record(totalResult(18))
+  const { scope, ref, binding } = await workspace.record(totalResult(18))
   workspace.grant(scope, [ref])
   map.criteria.push(
     { ...saved, id: 'shown-total', layer: 'frontend', area: 'Summary' },
@@ -97,8 +97,38 @@ async function sharedRuleWorkspace(t: TestContext) {
     save(join(root, 'request.json'), { ...request, ...change })
     return productMapCommand(root, ['work', 'map.json', 'request.json'])
   }
-  return { root, query }
+  /** Declare a second session, whose folder does not exist, for the given bindings. */
+  const addMissingSession = (bindings: string[]) => {
+    const links = bindings.map((id) => ({ ...ref, binding: id }))
+    map.sessions.push({ path: 'missing', session: 'other', missionHash: 'other', links })
+  }
+  return { root, map, binding, query, addMissingSession }
 }
+
+test('a session used only by a criterion without a reference is never read', async (t) => {
+  const { root, map, binding, query, addMissingSession } = await sharedRuleWorkspace(t)
+  map.bindings.push({ ...binding, id: 'unlinked-check', criterion: 'unlinked' })
+  const before = await query()
+  addMissingSession(['unlinked-check'])
+
+  assert.deepEqual(await query(), before)
+  assert.equal(before.omitted.outsideGrant, 1)
+  // Map exports keep unreferenced criteria, so they still need every declared session.
+  await assert.rejects(resolveProductCatalog(root, map, new Map()), { code: 'ENOENT' })
+
+  addMissingSession(['unregistered'])
+  await assert.rejects(query(), /Duplicate session ID/)
+  map.sessions.splice(1, 1)
+  await assert.rejects(query(), /Expected registered session bindings/)
+})
+
+test('an unavailable session of a referenced criterion is reported, even when shared', async (t) => {
+  const { map, binding, query, addMissingSession } = await sharedRuleWorkspace(t)
+  map.bindings.push({ ...binding, id: 'unlinked-check', criterion: 'unlinked' })
+  addMissingSession(['unlinked-check', binding.id])
+
+  await assert.rejects(query(), { code: 'ENOENT' })
+})
 
 test('an API match brings the screen criterion of the same rule without lending it coverage', async (t) => {
   const { root, query } = await sharedRuleWorkspace(t)
@@ -210,6 +240,10 @@ test('unapproved statements are not searched, related by an outdated digest or o
 
   assert.equal((await query({ text: 'waitlist' })).status, 'unknown')
   const { rows } = await query({ text: 'reservation' })
+  assert.equal(rows[0]?.knowledge, null)
+  const compact = await query({ text: 'reservation', brief: true })
+  assert.deepEqual(compact.brief?.rules, [])
+  assert.ok(!JSON.stringify(compact).includes('review-rule'))
   assert.deepEqual(
     rows.map((row) => [row.id, row.authority, row.covered, row.next]),
     [['pending', 'candidate', false, 'review-authority']],
@@ -285,6 +319,32 @@ function passingCheck(target: string, change: Partial<Binding> = {}) {
   }
   return { binding, observation }
 }
+
+test('a manual result does not prove that the reviewed automation ran', async (t) => {
+  const criteria = [criterion('item', { operation: 'save' })]
+  const automatic = passingCheck('item')
+  const manual = passingCheck('item', { id: 'manual', kind: 'manual' })
+  const { query } = resolvedWorkspace(t, {
+    criteria,
+    bindings: [automatic.binding, manual.binding],
+    observations: [manual.observation],
+    rules: separateRules(criteria),
+  })
+  const row = present((await query()).rows[0])
+  assert.deepEqual(row.coverageFrom, ['external'])
+  assert.equal(row.execution, 'passed')
+  assert.deepEqual(row.executionFrom, ['manual-external'])
+})
+
+test('one part of a compound cannot anchor a relation', async (t) => {
+  const criteria = [criterion('first', { operation: 'reserve' }), criterion('other')]
+  const rules: Catalog['rules'] = { first: ['one', 'v1'], other: ['one', 'v1'] }
+  const { query } = resolvedWorkspace(t, { criteria, rules })
+  const result = await query({ text: 'reserve_ticket', expand: true })
+  assert.equal(result.status, 'unknown')
+  assert.deepEqual(result.rows, [])
+  assert.equal((await query({ text: 'reserve' })).rows.length, 2)
+})
 
 function deskCriteria() {
   const returns = { module: 'Desk', area: 'Returns' }
@@ -425,7 +485,7 @@ test('a brief answer states the same facts as the detailed one in less space', a
   const decoded = table.rows.map((cells) => {
     assert.equal(cells.length, table.columns.length)
     const row = Object.fromEntries(table.columns.map((column, index) => [column, cells[index]]))
-    return { ...row, rule: table.rules[Number(row.rule)] }
+    return { ...row, rule: row.rule === null ? null : table.rules[Number(row.rule)] }
   })
   assert.deepEqual(
     decoded,
@@ -444,7 +504,7 @@ test('a brief answer states the same facts as the detailed one in less space', a
       coverage: row.covered ? row.coverageFrom.join('+') : 'none',
       execution: row.execution,
       executionFrom: row.executionFrom.join('+') || 'none',
-      rule: [row.knowledge.item, row.knowledge.decision],
+      rule: row.knowledge ? [row.knowledge.item, row.knowledge.decision] : null,
       next: row.next,
     })),
   )

@@ -104,6 +104,7 @@ function conceptScore(
 ) {
   if (tokens.has(whole)) return weight(whole)
   const found = parts.filter((part) => tokens.has(part))
+  if (found.length !== parts.length) return 0
   return found.reduce((sum, part) => sum + weight(part), 0) / parts.length
 }
 

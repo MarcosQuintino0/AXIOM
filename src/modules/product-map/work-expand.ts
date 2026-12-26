@@ -72,6 +72,7 @@ export function reviewCandidates({ topic, documents, strong, weak, relevant }: S
   )
 }
 
+/** Count optional clues separately from direct and associated results. */
 export function expansionOf(candidates: readonly WeakRow[], shown: number): WorkExpansion {
   const terms = candidates.filter(({ relation }) => relation.matchedTerms > 0).length
   return { terms, feature: candidates.length - terms, shown }

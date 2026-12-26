@@ -5,7 +5,7 @@ import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { identifier, object, parseScope, text } from '../../src/context/knowledge/validation.js'
 import { safeRelative } from '../../src/context/safety.js'
 import { requireThat } from '../../src/core/shared/assertions.js'
-import { folderOmission } from './discovery.js'
+import { folderOmission, isAssessmentFolder } from './discovery.js'
 
 const fields = [
   'organization',
@@ -92,6 +92,7 @@ async function realDirectory(folder: string) {
 export async function separateRoots(qaRoot: string, originalRoot: string) {
   const qa = await realDirectory(qaRoot)
   const original = await realDirectory(originalRoot)
+  requireThat(!original.split(sep).some(isAssessmentFolder), 'Raiz em pasta de avaliação.')
   requireThat(
     !contains(original, qa) && !contains(qa, original),
     'QA_ROOT e ORIGINAL_ROOT devem ser pastas separadas, uma fora da outra.',

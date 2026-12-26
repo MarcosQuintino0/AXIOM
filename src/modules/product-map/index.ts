@@ -2,7 +2,7 @@ import type { MapLayer, ProductInput, ReportScope } from '../../contracts/produc
 import { requireThat as check } from '../../core/shared/assertions.js'
 import { digest } from '../../core/shared/hash.js'
 import { refreshCatalog, scanProduct } from './catalog.js'
-import { appendSessions, applyKnowledge } from './connections.js'
+import { appendSessions, applyKnowledge, applyReferencedKnowledge } from './connections.js'
 import { buildProductReport } from './engine/index.js'
 import { manifestBytes, publishMap, readMapJson, relativeSource, sourceRoots } from './files.js'
 import { isPlanMode, planCommand } from './handoff/index.js'
@@ -80,15 +80,16 @@ async function draftCatalog(root: string, file: string, roots: Map<string, strin
   }
 }
 
-/** Resolve the same authority, recorded sessions and inventory for the map and its consumers. */
-export async function resolveProductCatalog(
+/** Validate the whole catalog, then import sessions only for the criteria kept by `authorize`. */
+async function resolveCatalog(
   root: string,
   value: unknown,
   roots: Map<string, string>,
+  authorize: typeof applyKnowledge,
 ) {
   const raw = fields(value, catalogFields)
   const catalog = parseCatalog(raw)
-  const authorized = applyKnowledge(root, catalog, raw.knowledge)
+  const authorized = authorize(root, catalog, raw.knowledge)
   const scoped = await appendSessions(root, authorized, raw.sessions, catalog)
   const { input, changes, scope } = await refreshCatalog(root, roots, scoped, raw.inventory)
   const withheld = catalog.criteria.length - scoped.criteria.length
@@ -96,6 +97,16 @@ export async function resolveProductCatalog(
     ? raw.observations.length - catalog.observations.length
     : 0
   return { input, changes, scope, withheld, duplicateCount }
+}
+
+/** Resolve the same authority, recorded sessions and inventory for the map and its consumers. */
+export function resolveProductCatalog(root: string, value: unknown, roots: Map<string, string>) {
+  return resolveCatalog(root, value, roots, applyKnowledge)
+}
+
+/** Resolve only criteria with an authorized reference; `withheld` counts all the others. */
+function resolveWorkCatalog(root: string, value: unknown, roots: Map<string, string>) {
+  return resolveCatalog(root, value, roots, applyReferencedKnowledge)
 }
 
 /** Read-only query of one reviewed criterion; it never exports a report or writes state. */
@@ -116,7 +127,7 @@ async function workCommand(root: string, [map, request, ...grants]: string[]) {
     request: relativeSource(request),
     roots: sourceRoots(grants),
   }
-  return queryWork(files, resolveProductCatalog)
+  return queryWork(files, resolveWorkCatalog)
 }
 
 /** Export modes write only new, isolated QA snapshots. */

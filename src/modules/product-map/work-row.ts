@@ -3,7 +3,7 @@ import { hasApprovedAuthority } from './engine/verification.js'
 import type { KnowledgeAuthorityReference } from './evidence/knowledge.js'
 
 /** A sealed QA session step, or a reviewed binding whose result came from an external report. */
-type EvidenceOrigin = 'session' | 'external'
+type EvidenceOrigin = 'session' | 'external' | 'manual-session' | 'manual-external'
 
 /**
  * A clue below the relevance cutoff. `matchedTerms` counts request terms found literally, even as
@@ -38,7 +38,7 @@ export type WorkRow = WorkMatch & {
   coverageFrom: EvidenceOrigin[]
   /** Origins of the bindings that determine `execution`; empty when never run. */
   executionFrom: EvidenceOrigin[]
-  knowledge: KnowledgeAuthorityReference
+  knowledge: KnowledgeAuthorityReference | null
   /**
    * Confirm approved work with `product-map criterion`. Any other authority needs review first. A
    * weak match must first be judged relevant to the request, whatever its authority.
@@ -58,10 +58,8 @@ export interface RelevantRow {
   relation: WorkMatch
 }
 
-function originsOf(tests: readonly MapTest[], sessionBindings: ReadonlySet<string>) {
-  const origins = tests.map(({ id }): EvidenceOrigin =>
-    sessionBindings.has(id) ? 'session' : 'external',
-  )
+function originsOf(tests: readonly MapTest[], bindings: ReadonlyMap<string, EvidenceOrigin>) {
+  const origins = tests.map(({ id }) => bindings.get(id) ?? 'external')
   return [...new Set(origins)].sort()
 }
 
@@ -78,7 +76,7 @@ function nextStep({ entry, relation }: RelevantRow): WorkRow['next'] {
 }
 
 /** Select every public field by name; statements, sources, reviewers and tests stay private. */
-export function workRow(item: RelevantRow, sessionBindings: ReadonlySet<string>): WorkRow {
+export function workRow(item: RelevantRow, bindings: ReadonlyMap<string, EvidenceOrigin>): WorkRow {
   const { row, knowledge } = item.entry
   return {
     id: row.id,
@@ -94,10 +92,10 @@ export function workRow(item: RelevantRow, sessionBindings: ReadonlySet<string>)
     execution: row.execution,
     coverageFrom: originsOf(
       row.tests.filter(({ credited }) => credited),
-      sessionBindings,
+      bindings,
     ),
-    executionFrom: originsOf(decisiveTests(row), sessionBindings),
-    knowledge,
+    executionFrom: originsOf(decisiveTests(row), bindings),
+    knowledge: hasApprovedAuthority(row) ? knowledge : null,
     next: nextStep(item),
   }
 }

@@ -93,9 +93,8 @@ export function authorizedCriterion(
   return prepareAuthorizedCriterion(view, delivery)(ref, row)
 }
 
-/** Missing authorized records and their dependent tests never enter the exported projection. */
-export function applyKnowledge(root: string, input: ProductInput, value: unknown) {
-  if (value === undefined) return input
+/** Withhold every unavailable rule. Criteria without a reference are returned unchanged. */
+function availableCriteria(root: string, input: ProductInput, value: unknown) {
   const { view, references } = readKnowledgeReferences(root, input, value)
   const authorize = prepareAuthorizedCriterion(view, input.delivery)
   const criteria = input.criteria.flatMap((row) => {
@@ -104,7 +103,25 @@ export function applyKnowledge(root: string, input: ProductInput, value: unknown
     const authorized = authorize(ref, row)
     return authorized ? [authorized] : []
   })
-  return restrictCriteria(input, criteria)
+  return { criteria, references }
+}
+
+/** Missing authorized records and their dependent tests never enter the exported projection. */
+export function applyKnowledge(root: string, input: ProductInput, value: unknown) {
+  if (value === undefined) return input
+  return restrictCriteria(input, availableCriteria(root, input, value).criteria)
+}
+
+/**
+ * Also withhold criteria without a knowledge reference. Call it before importing sessions, so that
+ * a session used only by withheld criteria is never read.
+ */
+export function applyReferencedKnowledge(root: string, input: ProductInput, value: unknown) {
+  const { criteria, references } = availableCriteria(root, input, value)
+  return restrictCriteria(
+    input,
+    criteria.filter(({ id }) => references.has(id)),
+  )
 }
 
 function assertionReference(value: unknown) {
