@@ -106,6 +106,24 @@ test('unsafe sources are withheld with an explicit reason', async (t) => {
   assert.doesNotMatch(JSON.stringify(proposal), /exemplo-sintetico/)
 })
 
+test('a provisional inventory can show code without a manual but cannot authorize a copy', async (t) => {
+  const { qa, save, configure, propose, apply } = fixture(t)
+  save('src/cart.ts', 'export const limit = 3')
+  const confirmed = await propose()
+  assert.ok(confirmed.token)
+  configure({ version: null })
+  const draft = await propose()
+  assert.equal(draft.provisional, true)
+  assert.equal(draft.identity.version, null)
+  assert.equal(draft.sources[0]?.kind, 'code')
+  assert.equal(draft.token, null)
+  assert.equal(draft.destination, null)
+  await assert.rejects(apply(confirmed.token), /alterada/)
+  assert.deepEqual(readdirSync(qa), ['config.json'])
+  configure({ version: undefined })
+  await assert.rejects(propose())
+})
+
 test('a changed original or identity invalidates the token without writing', async (t) => {
   const { qa, save, configure, propose, apply } = fixture(t)
   save('docs/prazo.md', 'Prazo de 7 dias')

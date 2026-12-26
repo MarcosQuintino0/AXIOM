@@ -44,12 +44,22 @@ function grantedFolders(value: unknown): string[] {
 export function parseConfig(input: unknown) {
   const raw = object(input, fields)
   const { organization, product, version, asOf, blind, component, revision } = raw
-  const scope = parseScope({ organization, product, version, asOf, blind, sources: [] })
+  // A missing property is still a configuration error. Only an explicit null requests a draft.
+  const draft = version === null
+  const scope = parseScope({
+    organization,
+    product,
+    version: draft ? 'provisoria' : version,
+    asOf,
+    blind,
+    sources: [],
+  })
   requireThat(
     identifier(component) && identifier(revision),
     'Informe "component" e "revision" válidos.',
   )
   return {
+    ...(draft ? { provisional: true } : {}),
     scope,
     component,
     revision,

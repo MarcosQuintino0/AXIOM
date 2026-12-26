@@ -80,7 +80,8 @@ async function build(qaRoot: string, originalRoot: string, configFile: string) {
   const files = knowledgeFiles(config, selected)
   const chosen = new Set(selected.map(({ id }) => id))
   const report = {
-    identity: files.scope,
+    ...(config.provisional ? { provisional: true } : {}),
+    identity: config.provisional ? { ...files.scope, version: null } : files.scope,
     authorization: {
       original,
       folders: config.folders.includes('.') ? 'all' : config.folders,
@@ -96,9 +97,11 @@ async function build(qaRoot: string, originalRoot: string, configFile: string) {
     signals: findSignals(selected),
     outsideSample: outside.map(({ path }) => path).sort(),
     omissions: groupOmissions(omissions),
-    summary: summarize(selected.length, outside.length, omissions.length, blockers.length),
+    summary: config.provisional
+      ? 'Rascunho sem versão. Confirme a versão e repita a prévia antes de copiar ou sincronizar.'
+      : summarize(selected.length, outside.length, omissions.length, blockers.length),
   }
-  const ready = blockers.length === 0 && selected.length > 0
+  const ready = !config.provisional && blockers.length === 0 && selected.length > 0
   const inventory = sources.map(({ path, hash }) => [path, hash])
   // Both roots take part, so a reviewed token cannot be replayed into another QA folder.
   const token = ready ? digest(JSON.stringify({ qa, original, config, inventory, report })) : null

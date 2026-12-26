@@ -21,7 +21,8 @@ try {
   } else {
     const result = await run(process.argv.slice(2))
     process.stdout.write(JSON.stringify(result, null, 2) + '\n')
-    if (!('imported' in result) && !result.token) process.exitCode = 1
+    if (!('imported' in result) && !result.token && (!result.provisional || result.blockers.length))
+      process.exitCode = 1
   }
 } catch (error) {
   console.error(error instanceof Error ? error.message : 'Não foi possível preparar o Acervo')

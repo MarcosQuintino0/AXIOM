@@ -141,6 +141,17 @@ function prepare(
   }
 }
 
+async function candidate(
+  root: string,
+  path: string,
+  config: PreparationConfig,
+  budget: { remaining: number },
+) {
+  const original = await readOriginal(root, path, budget)
+  if (!original || 'reason' in original) return original
+  return prepare(path, original.content, config)
+}
+
 /** Withhold each unsafe file with its reason. A failed read blocks the whole preparation. */
 export async function readSources(
   root: string,
@@ -161,14 +172,13 @@ export async function readSources(
     }
     names.add(name)
     try {
-      const original = await readOriginal(root, path, budget)
-      if (!original) {
+      const result = await candidate(root, path, config, budget)
+      if (!result) {
         blockers.push(
           'Volume acima do limite de leitura. Restrinja "folders" a uma parte do produto.',
         )
         break
       }
-      const result = 'reason' in original ? original : prepare(path, original.content, config)
       if ('reason' in result) omissions.push({ path, reason: result.reason })
       else sources.push(result)
     } catch {

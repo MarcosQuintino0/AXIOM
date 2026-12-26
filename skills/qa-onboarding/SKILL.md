@@ -11,13 +11,13 @@ Durante o QA, mantenha o Git somente leitura. Nos projetos investigados, cada op
 
 ## Primeiro uso
 
-Ao receber “conheça este produto”, peça juntos apenas os dados ausentes. Confirme organização, produto, entrega, data, componente, revisão local, pasta privada de QA e pastas de leitura permitidas. Não exija catálogo pronto. Se ainda não souber a versão, ajude a identificá-la antes de atribuir regras. Sem autorização ou em avaliação cega, pare antes da leitura.
+Ao receber “conheça este produto”, peça juntos apenas os dados ausentes. Confirme organização, produto, entrega, data, componente, revisão local, pasta privada de QA e pastas de leitura permitidas. Não exija catálogo pronto. Sem autorização ou em avaliação cega, pare antes da leitura. Se faltar apenas a versão comercial, use `"version": null` para levantar um rascunho. Pare antes da cópia até confirmar a versão e repetir a prévia.
 
 Para uma raiz local nova, prepare o arquivo de configuração em QA conforme [primeira leitura](../../docs/engenharia/acervo.md). Comece por `npm run --silent acervo -- preview`. Explique a cobertura, os itens omitidos, os limites e até três jornadas sugeridas. Nomes de pastas e títulos são pistas. Ofereça restringir a prévia a uma jornada. Se o pedido for só de levantamento, encerre sem aplicar.
 
 Com autorização para copiar as fontes, use a mesma configuração e o token da prévia com `acervo -- apply`. A pasta resultante contém material privado. Essa operação não cadastra regras nem atualiza o banco. Use a pasta retornada nas etapas abaixo. Para uma coleção existente, siga a atualização assistida, sem criar outro Acervo por engano.
 
-Se a coleção anterior existir, compare origens, revisões, omissões e permissões antes de considerar uma troca. Preserve os pareceres anteriores. Nunca interprete uma omissão como remoção.
+Antes de sincronizar a cópia, repita a prévia do original e confira os dois tokens conforme o guia. Interrompa se a origem ou a cópia tiver mudado. Se a coleção anterior existir, compare origens, revisões, omissões e permissões antes de considerar uma troca. Preserve os pareceres anteriores. Nunca interprete uma omissão como remoção.
 
 ## Conferência e sincronização
 

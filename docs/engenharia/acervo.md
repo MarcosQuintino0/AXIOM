@@ -24,7 +24,9 @@ A skill pode preparar `primeira.json` na área de QA com estas informações. Pa
 }
 ```
 
-As pastas são relativas à raiz original. Só use `"folders": "all"` quando a leitura da raiz inteira estiver autorizada. Em avaliações cegas a preparação é recusada. Com a AXIOM instalada para desenvolvimento, na raiz da ferramenta, rode em PowerShell:
+As pastas são relativas à raiz original. Só use `"folders": "all"` quando a leitura da raiz inteira estiver autorizada. Em avaliações cegas a preparação é recusada. Se a revisão local for conhecida e a versão comercial ainda estiver pendente, informe `"version": null`. O rascunho mostra as jornadas e omissões, com `provisional: true`, sem token ou destino. Confirme a versão e refaça a prévia antes de copiar.
+
+Com a AXIOM instalada para desenvolvimento, na raiz da ferramenta, rode em PowerShell:
 
 ```powershell
 $qa = "../qa-vendas"
@@ -46,10 +48,15 @@ $revisao = npm run --silent knowledge -- preview $pasta scope.json catalog.json 
 $revisao | ConvertTo-Json -Depth 12
 ```
 
-Até aqui nenhuma regra foi aprovada. Confira a cópia, as linhas e a revisão dos arquivos originais. Se a entrega mudou depois da cópia, volte ao primeiro passo. A sincronização abaixo verifica as cópias, não reabre o produto. Só prossiga com autorização de escrita na coleção privada e uma prévia íntegra.
+Até aqui nenhuma regra foi aprovada. Confira a cópia, as linhas e a revisão dos arquivos originais. Se a entrega mudou depois da cópia, volte ao primeiro passo. O comando de sincronização verifica as cópias. Por isso o exemplo repete a prévia no original imediatamente antes de sincronizar. Só prossiga com autorização de escrita na coleção privada e uma prévia íntegra.
 
 ```powershell
+$atual = npm run --silent acervo -- preview $qa $origem primeira.json | ConvertFrom-Json
+if (!$atual.token -or $atual.token -cne $previa.token -or !$revisao.token -or $revisao.token -cne $copia.knowledgeToken) {
+  throw "Origem ou cópia alterada. Revise novamente antes de importar."
+}
 npm run --silent knowledge -- apply $pasta scope.json catalog.json $revisao.token
+if ($LASTEXITCODE -ne 0) { throw "Sincronização recusada." }
 npm run --silent knowledge -- context $pasta scope.json catalog.json investigate "devolução de pagamentos"
 ```
 
