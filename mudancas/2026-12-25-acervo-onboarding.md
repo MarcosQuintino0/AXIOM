@@ -1,0 +1,1 @@
+A qa-onboarding prepara o Acervo de um produto com documentos, código e testes locais autorizados. O operador confere os arquivos e as omissões antes de copiar e importar. A leitura opcional reúne até dez referências em formato curto por padrão para coleções simples. Os comandos knowledge continuam disponíveis. Impacto MINOR.

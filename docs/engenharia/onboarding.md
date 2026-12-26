@@ -1,5 +1,8 @@
 # Conhecer um produto com fontes locais
 
+Para começar sem catálogo, consulte [a primeira leitura do Acervo](acervo.md).
+O processo a seguir também atende coleções que já existem.
+
 Use [qa-onboarding](../../skills/qa-onboarding/SKILL.md) para preparar uma
 coleção. Os comandos usam a [base por produto](conhecimento-produtos.md).
 O catálogo compartilhado identifica o script como `knowledge:local`, equivalente
@@ -39,20 +42,24 @@ organização, produto e versão deve aparecer uma única vez.
 
 ```json
 {
-  "products": [{
-    "organization": "north",
-    "product": "sales",
-    "name": "Vendas",
-    "version": "2",
-    "sources": [{
-      "id": "manual",
-      "component": "billing",
-      "revision": "r3",
-      "kind": "rule",
-      "path": "inputs/sales/manual.md",
-      "validFrom": "2026-10-01"
-    }]
-  }]
+  "products": [
+    {
+      "organization": "north",
+      "product": "sales",
+      "name": "Vendas",
+      "version": "2",
+      "sources": [
+        {
+          "id": "manual",
+          "component": "billing",
+          "revision": "r3",
+          "kind": "rule",
+          "path": "inputs/sales/manual.md",
+          "validFrom": "2026-10-01"
+        }
+      ]
+    }
+  ]
 }
 ```
 
