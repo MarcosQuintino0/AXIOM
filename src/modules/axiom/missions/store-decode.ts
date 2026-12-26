@@ -1,3 +1,4 @@
+import { isRecord } from '../../../contracts/record.js'
 import type { CaseSpec, Evidence, Impact, LabReceipt, Plan, Team } from './model.js'
 
 type Fields = Record<string, unknown>
@@ -5,8 +6,8 @@ type Fields = Record<string, unknown>
 const invalid = () => new Error('Invalid stored record')
 
 function record(value: unknown): Fields {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw invalid()
-  return value as Fields
+  if (!isRecord(value)) throw invalid()
+  return value
 }
 function text(value: unknown): string {
   if (typeof value !== 'string') throw invalid()

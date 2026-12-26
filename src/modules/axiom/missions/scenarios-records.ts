@@ -139,7 +139,10 @@ export const recordCases: ReadonlyMap<string, readonly CaseDefinition[]> = new M
     '4527',
     [
       {
-        spec: spec('CT-01', 'Busca pelo texto igual', 'BUS-001', acceptance, 'normal'),
+        spec: {
+          ...spec('CT-01', 'Busca pelo texto igual', 'BUS-001', acceptance),
+          priority: 'normal',
+        },
         run: (tools: CaseTools) => searchNote(tools, 'Pedido da Loja Norte', 'Loja Norte'),
       },
       {

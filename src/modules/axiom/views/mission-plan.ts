@@ -25,7 +25,7 @@ import { mark } from './setup-parts.js'
 
 const reachNames = { direct: 'Direto', indirect: 'Indireto', outside: 'Fora do plano' } as const
 /** Priority of a scenario or of the impact, in words. */
-export const priorityNames = { critical: 'Crítica', high: 'Alta', normal: 'Normal' } as const
+const priorityNames = { critical: 'Crítica', high: 'Alta', normal: 'Normal' } as const
 
 const tabLink = (attempt: AttemptView, tab: string, label: string) =>
   linkButton({

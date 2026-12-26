@@ -1,4 +1,4 @@
-import { type AdvisorClient, createAdvisor } from '../advisor.js'
+import { createAdvisor } from '../advisor.js'
 import type { Role, RoleKind } from './model.js'
 import { type Attempt, loadAttempt } from './store-attempts.js'
 import { addAdvice, adviceOf, closeAdvice, guidanceOf, plansOf } from './store-records.js'
@@ -37,13 +37,9 @@ function contextOf(ports: Ports, attempt: Attempt, role: Role): string {
   })
 }
 
-async function ask(
-  ports: Ports,
-  job: Job,
-  attempt: Attempt,
-  role: Role,
-  client: AdvisorClient,
-): Promise<void> {
+async function ask(ports: Ports, job: Job, attempt: Attempt, role: Role): Promise<void> {
+  const client = role.client
+  if (client === 'simulated') return
   const { store } = ports
   let state: 'received' | 'failed' = 'received'
   let text: string
@@ -58,7 +54,7 @@ async function ask(
   if (job.halted()) throw new Halt()
   store.owned(job.id, attempt.session, () => {
     const cancelled = loadAttempt(store, job.id).wish === 'cancel' && state === 'failed'
-    closeAdvice(store, job.id, role, cancelled ? 'interrupted' : state, text)
+    closeAdvice(store, job.id, role, { state: cancelled ? 'interrupted' : state, text })
     if (state === 'failed') log(ports, attempt, agentName(role), `Conselho não recebido: ${text}`)
   })
 }
@@ -67,7 +63,7 @@ async function ask(
  * Ask one agent for advice once per attempt. The request of a real client is recorded before
  * the call, so it is never repeated. The text changes neither the plan nor any result.
  */
-export async function consult(ports: Ports, job: Job, attempt: Attempt, role: Role): Promise<void> {
+async function consult(ports: Ports, job: Job, attempt: Attempt, role: Role): Promise<void> {
   const asked = adviceOf(ports.store, attempt.id).some(
     (entry) => entry.role.kind === role.kind && entry.role.number === role.number,
   )
@@ -88,7 +84,7 @@ export async function consult(ports: Ports, job: Job, attempt: Attempt, role: Ro
     const state = client === 'simulated' ? 'simulated' : 'requested'
     addAdvice(ports.store, attempt.id, { ...base, state, text })
   })
-  if (client !== 'simulated') await ask(ports, job, attempt, role, client)
+  await ask(ports, job, attempt, role)
 }
 
 /** Ask every agent of one kind. */

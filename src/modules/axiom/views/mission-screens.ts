@@ -14,7 +14,7 @@ import { isActive, type MissionProps, type MissionView, unavailable } from './mi
 import { missionTeam, missionTicket } from './mission-ticket.js'
 import { missionVerdict } from './mission-verdict.js'
 
-export type { MissionProps, MissionView } from './mission-shared.js'
+export type { MissionView } from './mission-shared.js'
 
 const tabViews = {
   run: runTab,

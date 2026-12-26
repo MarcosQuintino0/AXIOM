@@ -6,13 +6,13 @@ export interface CaseDefinition extends Scenario {
 }
 
 /** Build the specification of a scenario. */
-export const spec = (
-  id: string,
-  title: string,
-  rule: string,
-  origin: string,
-  priority: CaseSpec['priority'] = 'high',
-): CaseSpec => ({ id, title, rule, origin, priority })
+export const spec = (id: string, title: string, rule: string, origin: string): CaseSpec => ({
+  id,
+  title,
+  rule,
+  origin,
+  priority: 'high',
+})
 
 interface NewSale {
   cents?: number

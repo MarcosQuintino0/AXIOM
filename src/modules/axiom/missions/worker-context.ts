@@ -1,5 +1,5 @@
 import type { Advisor } from '../advisor.js'
-import type { Catalog, Destination, Laboratory, Phase } from './model.js'
+import type { Catalog, Destination, Laboratory } from './model.js'
 import { Interruption, type Store } from './store.js'
 import { type Attempt, patchAttempt } from './store-attempts.js'
 import { addEvent, questionState, release, saveQuestion } from './store-records.js'
@@ -40,9 +40,8 @@ export function log(
   attempt: Pick<Attempt, 'id' | 'phase'>,
   source: string,
   text: string,
-  phase: Phase = attempt.phase,
 ): void {
-  addEvent(ports.store, attempt.id, { time: now(ports), phase, source, text })
+  addEvent(ports.store, attempt.id, { time: now(ports), phase: attempt.phase, source, text })
 }
 
 /** Whether the base still has the version and generation pinned by the attempt. */

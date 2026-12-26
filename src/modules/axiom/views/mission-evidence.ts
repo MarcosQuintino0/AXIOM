@@ -24,7 +24,7 @@ function chosen(attempt: AttemptView, asked: string | null) {
 }
 
 /** The agent of a result, saying when it is simulated. */
-export function resultAgent(attempt: AttemptView, result: CaseResult) {
+function resultAgent(attempt: AttemptView, result: CaseResult) {
   const number = Number(/\d+$/.exec(result.agent)?.[0] ?? 1)
   const role = attempt.team.roles.find(
     (item) => item.kind === result.role && item.number === number,

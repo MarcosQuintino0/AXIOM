@@ -191,7 +191,7 @@ export interface Laboratory {
 }
 
 /** An operation without its key: the engine creates it from the attempt, case and round. */
-export type Keyless<T> = T extends unknown ? Omit<T, 'key'> : never
+type Keyless<T> = T extends unknown ? Omit<T, 'key'> : never
 export type LabRequest = Keyless<LabOperation>
 
 /** What a scenario may do. The engine records the intention before each write. */
@@ -236,7 +236,7 @@ export type AttemptStatus =
 export type Outcome = 'passed' | 'failed' | 'unknown'
 export type Phase = 'ticket' | 'sources' | 'impact' | 'plan' | 'run' | 'review' | 'verdict'
 /** Why an attempt ended without a complete conclusion. Empty when it reached the verdict. */
-export type EndReason = '' | 'environment-changed' | 'time-limit' | 'cancelled' | 'error'
+type EndReason = '' | 'environment-changed' | 'time-limit' | 'cancelled' | 'error'
 
 export interface CaseResult {
   caseId: string
@@ -353,7 +353,7 @@ export interface TicketView {
 }
 
 export type PublicationKind = 'report' | 'note'
-export type PublicationState = 'draft' | 'sending' | 'uncertain' | 'confirmed'
+type PublicationState = 'draft' | 'sending' | 'uncertain' | 'confirmed'
 /** Text for the fictional Zoho or for the local version portal. */
 export interface Publication {
   id: string

@@ -39,9 +39,7 @@ export async function execute(
   ports: Ports,
   job: Job,
   attempt: Attempt,
-  row: CaseRow,
-  role: 'executor' | 'reviewer',
-  round: number,
+  { row, role, round }: { row: CaseRow; role: 'executor' | 'reviewer'; round: number },
 ): Promise<Execution> {
   const scenario = ports.catalog.scenario(attempt.ticketNumber, row.caseId)
   if (!scenario) return { note: 'Não há cenário executável para este caso.' }
@@ -125,7 +123,7 @@ async function runExecutor(
     (result) => result.caseId === row.caseId && result.role === 'executor',
   )
   const round = earlier.length + 1
-  const execution = await execute(ports, job, attempt, row, 'executor', round)
+  const execution = await execute(ports, job, attempt, { row, role: 'executor', round })
   const executors = attempt.team.roles.filter((role) => role.kind === 'executor').length
   const agent = `Executor ${(row.position % Math.max(executors, 1)) + 1}`
   return () => {

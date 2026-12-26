@@ -32,7 +32,7 @@ const links: readonly Link[] = [
 ]
 
 /** Declared facts about a ticket. */
-export interface Risk {
+interface Risk {
   modules: string[]
   valueAtRisk: boolean
   earlierFailure: boolean

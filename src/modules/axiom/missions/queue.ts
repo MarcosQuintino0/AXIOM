@@ -39,13 +39,17 @@ export class Queue {
     for (const attempt of allAttempts(this.ports.store)) {
       const waiting = attempt.status === 'queued' || attempt.status === 'recovering'
       if (!waiting || this.running.has(attempt.id)) continue
-      const holder = holderOf(this.ports.store, resourceOf(attempt))
-      const blocked = needsBase(attempt.phase) && holder !== undefined && holder !== attempt.id
-      if (this.running.size >= WORKERS) this.wait(attempt, blocked ? 'base' : 'slot')
+      if (this.running.size >= WORKERS) this.wait(attempt, this.reason(attempt))
       else if (needsBase(attempt.phase) && !reserve(this.ports.store, attempt))
         this.wait(attempt, 'base')
       else this.launch(attempt)
     }
+  }
+
+  private reason(attempt: Attempt) {
+    const holder = holderOf(this.ports.store, resourceOf(attempt))
+    const blocked = needsBase(attempt.phase) && holder !== undefined && holder !== attempt.id
+    return blocked ? 'base' : 'slot'
   }
 
   private wait(attempt: Attempt, waitingFor: 'slot' | 'base'): void {

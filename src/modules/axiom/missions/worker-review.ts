@@ -37,7 +37,7 @@ function closeReview(ports: Ports, attempt: Attempt): Commit {
 }
 
 async function reviewCase(ports: Ports, job: Job, attempt: Attempt, row: CaseRow): Promise<Commit> {
-  const execution = await execute(ports, job, attempt, row, 'reviewer', 1)
+  const execution = await execute(ports, job, attempt, { row, role: 'reviewer', round: 1 })
   return () => {
     const about = { caseId: row.caseId, role: 'reviewer' as const, agent: 'Revisor', round: 1 }
     const status = recordResult(ports, attempt, execution, about)

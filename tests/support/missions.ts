@@ -151,7 +151,7 @@ function scenario(lab: FakeLab, base: BaseName, entry: FakeCase, spec: CaseSpec)
 }
 
 /** Catalog with three tickets and the scripted cases. */
-export function fakeCatalog(lab: FakeLab, cases: FakeCase[]): Catalog {
+function fakeCatalog(lab: FakeLab, cases: FakeCase[]): Catalog {
   const tickets = [ticket('4521', 'A'), ticket('4522', 'A'), ticket('4523', 'B')]
   const specs = cases.map((entry): CaseSpec => ({
     id: entry.id,
@@ -204,7 +204,7 @@ export function fakeCatalog(lab: FakeLab, cases: FakeCase[]): Catalog {
 }
 
 /** Destination that counts deliveries. */
-export class FakeDestination implements Destination {
+class FakeDestination implements Destination {
   readonly posts = new Map<string, { receipt: string; digest: string }>()
   deliveries = 0
   deliver(operation: string, publication: Publication) {

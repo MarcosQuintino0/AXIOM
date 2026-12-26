@@ -226,8 +226,7 @@ export function closeAdvice(
   store: Store,
   attempt: string,
   role: { kind: RoleKind; number: number },
-  state: AdviceView['state'],
-  text: string,
+  { state, text }: Pick<AdviceView, 'state' | 'text'>,
 ): void {
   store.run(
     "UPDATE advice SET state=?, text=? WHERE attempt=? AND kind=? AND number=? AND state='requested'",

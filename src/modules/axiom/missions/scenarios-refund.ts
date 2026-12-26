@@ -161,11 +161,17 @@ async function concurrent(tools: CaseTools): Promise<Evidence> {
 /** Scenarios of ticket 4521, in the order of plan 1 followed by the hazard scenario. */
 export const refundCases: readonly CaseDefinition[] = [
   {
-    spec: spec('CT-01', 'Estorno integral de R$ 150', 'FIN-018', 'Aceite do chamado', 'critical'),
+    spec: {
+      ...spec('CT-01', 'Estorno integral de R$ 150', 'FIN-018', 'Aceite do chamado'),
+      priority: 'critical',
+    },
     run: fullRefund,
   },
   {
-    spec: spec('CT-02', 'Saldo após cancelamento', 'FIN-024', 'Regra FIN-024', 'critical'),
+    spec: {
+      ...spec('CT-02', 'Saldo após cancelamento', 'FIN-024', 'Regra FIN-024'),
+      priority: 'critical',
+    },
     run: balanceAfter,
   },
   {
@@ -184,7 +190,10 @@ export const refundCases: readonly CaseDefinition[] = [
     run: deadline,
   },
   {
-    spec: spec('CT-06', 'Cancelamento simultâneo', 'FIN-018', 'Tentativa automática', 'critical'),
+    spec: {
+      ...spec('CT-06', 'Cancelamento simultâneo', 'FIN-018', 'Tentativa automática'),
+      priority: 'critical',
+    },
     hazard: 'retry',
     run: concurrent,
   },
