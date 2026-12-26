@@ -25,6 +25,8 @@ O esperado só pode vir de documento do produto, chamado, pedido ou resposta do 
 
 ## Etapas
 
+Para localizar uma comparação da API relacionada à tela, o [mapa por assunto](../../docs/mapa-cobertura.md#localizar-trabalho-por-assunto) é opcional. Use `product-map work` só em pedido direto assistido com entrega exata, catálogo, base, inventário e sessões concedidos. Em avaliação cega ou delegação, pule essa consulta. Confirme o enunciado na fonte revisada e a prova por camada com `product-map criterion`. Uma pista, uma execução manual ou um teste de outra camada não comprovam a automação procurada.
+
 `qa` abaixo é a CLI do kit. Siga a ordem: ela existe para você não se deixar levar pelo código.
 
 1. **Receber.** Leia o pedido inteiro e os documentos concedidos. Em avaliação cega, não consulte nem alimente o Acervo, mapas, histórico ou resultados de avaliações. Na delegação, use somente o critério citado e a revisão recebida, sem nova consulta. Em pedido direto com autorização para o produto e a entrega, procure na base só o que trata desta tela. Diga em uma frase para que a tela serve e quem a usa. Se faltar endereço, acesso ou autorização de ambiente, pergunte uma vez.

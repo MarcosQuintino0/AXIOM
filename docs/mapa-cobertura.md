@@ -75,6 +75,30 @@ Para ganhar crédito em uma camada, compare um valor observado nela. Uma leitura
 
 A ponte relê o plano e o resultado em modo de leitura. Referência ausente, tentativa de salvar uma ação sem resultado ou valor esperado capturado da aplicação impedem o crédito. Procurar texto vazio em uma string também não comprova comportamento. A busca por um elemento vazio é válida para uma captura de lista ou uma leitura de tela com `texts`. Para confirmar uma execução de `texts`, o resultado registrado deve ser uma lista de textos. Esta ponte é conservadora e exige esperado literal. Um erro técnico de execução deixa a prova inconclusiva, inclusive quando a falha ocorre depois do passo, conforme o mapa de missão. Interrupção de uma comparação válida permanece inconclusiva. Hash adulterado interrompe a geração. Missões cegas não alimentam o mapa. Os [testes de missão](../tests/integration/product-map-evidence-session.test.ts) e os [testes de pareceres](../tests/integration/product-map-evidence-knowledge.test.ts) mostram os dois fluxos.
 
+## Localizar trabalho por assunto
+
+Em pedido direto e assistido, use esta leitura experimental se o operador concedeu o catálogo revisado, o inventário, as sessões, a base e as raízes necessárias para a entrega. A consulta resolve o inventário autorizado. Não a use em delegações com critério fechado ou em avaliação cega. O arquivo de pedido não concede acesso.
+
+```sh
+node src/cli.mjs --root C:/qa product-map work catalogo.json busca.json web=C:/apps/web
+```
+
+Exemplo de `busca.json` na pasta de QA. Copie a entrega inteira do catálogo e use seu mesmo `knowledge.scopeFile`, com data, fontes e acesso assistido. Descreva o efeito com as palavras do pedido.
+
+```json
+{
+  "schema": 1,
+  "blind": false,
+  "scopeFile": "scope.json",
+  "delivery": { "organization": "acme", "product": "loja", "version": "2.4.0", "environment": "lab", "profile": "padrao", "components": { "web": "a1b2c3d", "api": "e4f5a6b" } },
+  "text": "total exibido após salvar o pedido"
+}
+```
+
+O assunto aceita até 500 caracteres. `limit` aceita de 1 a 30 e começa em 10. `direct` indica termos em comum. `associated` indica o mesmo item e conteúdo revisado, com origem em `via`. Com `expand: true`, linhas `weak` são pistas para conferir se sobrar espaço. `brief: true` move as linhas para a tabela `brief.rows` e usa a ordem de `brief.columns`. Ambos começam desligados. `unknown`, cortes ou inventário incompleto deixam dúvidas em aberto.
+
+Esta consulta serve para localizar critérios. Abra o enunciado revisado na fonte vigente e consulte cada critério relevante pelo ID e revisão antes de decidir. A origem da cobertura pode ser diferente da origem da execução. Um resultado manual (`manual-session` ou `manual-external`) não prova que a automação rodou. Uma comparação de API não cobre a tela. Uma linha sem autoridade aprovada não traz a decisão. A ausência de resultado não justifica refazer ou descartar testes.
+
 ## Consultar um critério
 
 Opcional. Use quando um plano, uma investigação ou uma revisão precisar saber se um critério já tem automação revisada e prova atual na entrega. A consulta só lê. Ela não gera relatório, não grava arquivos e não substitui a investigação. Três fontes respondem perguntas diferentes:

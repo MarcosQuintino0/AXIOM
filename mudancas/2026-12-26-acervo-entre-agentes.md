@@ -1,0 +1,1 @@
+Impacto MINOR. O mapa de cobertura permite localizar trabalho revisado por assunto e distinguir cobertura de execução por camada. O Acervo oferece pistas opcionais entre documentos e exclui pastas de avaliação na preparação de novas coleções. Consultas existentes continuam disponíveis.

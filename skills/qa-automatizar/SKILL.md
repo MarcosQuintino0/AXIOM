@@ -17,6 +17,8 @@ Para criar ou ampliar testes de API, use [qa-automatizar-api](../qa-automatizar-
 
 ## Receber o critério sem alterar a base
 
+Para descobrir comparações existentes antes de distribuir o trabalho, o [mapa por assunto](../../docs/mapa-cobertura.md#localizar-trabalho-por-assunto) é opcional. Use `product-map work` só em pedido direto assistido com entrega exata, catálogo, base, inventário e sessões concedidos. Em avaliação cega ou delegação, pule essa consulta. Confirme o enunciado na fonte revisada e a prova por camada com `product-map criterion`. Uma pista, uma execução manual ou um teste de outra camada não comprovam a automação procurada.
+
 Na decisão direta ou delegada, o critério chega por uma de duas vias. Com fonte e recorte autorizados, consulte somente leitura com `npm run --silent knowledge:local -- context PASTA scope.json catalog.json plan "efeito"` e confira as citações e a revisão de cada critério na fonte vigente. Sem essa autorização, use apenas o critério citado no pedido, com fonte e revisão. Na delegação, repasse o mesmo contexto citado e sua revisão, sem consultar de novo nem ampliar o recorte. Esta skill não grava no acervo nem no mapa. Propostas de regra seguem para a qa-onboarding e vínculos para o responsável pelo mapa. Critério sem revisão aprovada não gera teste permanente: use `clarify`. Ao receber o retorno, confirme que cada teste cita o mesmo critério e revisão. Em avaliação cega, não consulte a base.
 
 ## Decidir por efeito, produto e camada
