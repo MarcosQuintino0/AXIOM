@@ -35,16 +35,19 @@ function identifierKey(value: string) {
     .replace(/(?<=\p{L})[_-](?=\p{L})/gu, '')
 }
 
+function addWords(terms: Map<string, TermKind>, words: readonly string[]) {
+  for (const [index, word] of words.entries()) {
+    if (letters(word, 5)) terms.set(word, 'word')
+    const next = words[index + 1]
+    if (next && joins(word, next)) terms.set(`${word} ${next}`, 'phrase')
+  }
+}
+
 /** List the terms of a text that could name the same subject in another document. */
 export function termsOf(text: string, fold: Fold): Map<string, TermKind> {
   const terms = new Map<string, TermKind>()
   for (const clause of text.split(boundary)) {
-    const words = contentWords(fold(normalize(clause)))
-    for (const [index, word] of words.entries()) {
-      if (letters(word, 5)) terms.set(word, 'word')
-      const next = words[index + 1]
-      if (next && joins(word, next)) terms.set(`${word} ${next}`, 'phrase')
-    }
+    addWords(terms, contentWords(fold(normalize(clause))))
   }
   for (const value of text.match(token) ?? [])
     if (identifies(value)) terms.set(identifierKey(value), 'identifier')

@@ -8,6 +8,11 @@ import { taskContext } from '../../src/modules/knowledge/task.js'
 import { discriminative, type Fold, noveltyOf, type TermKind, termsOf } from './trails-terms.js'
 
 type Collection = KnowledgeView & { excluded?: string[] }
+interface TrailLimits {
+  primaryLimit?: number
+  maxChars?: number
+  totalLimit?: number
+}
 type Hit = ReturnType<typeof taskContext>['hits'][number]
 interface SharedTerm {
   key: string
@@ -172,9 +177,7 @@ function present({ item, anchor, shared }: Link) {
 export function trails(
   view: Collection,
   text: string,
-  primaryLimit = 5,
-  maxChars = 6000,
-  totalLimit = 10,
+  { primaryLimit = 5, maxChars = 6000, totalLimit = 10 }: TrailLimits = {},
 ) {
   const primary = taskContext(view, 'investigate', {
     text,

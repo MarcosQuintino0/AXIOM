@@ -60,7 +60,10 @@ test('a shared phrase or identifier leads to a second source labeled as a clue',
   const coded = [line('manual', 'Checkout sets orderStatus'), line('api', 'Reads order_status')]
   const [identified] = trails(collection(coded), 'checkout').extras
   assert.equal(identified?.source, 'api')
-  assert.deepEqual(trails(collection(coded), 'checkout order status', 1).extras, [])
+  assert.deepEqual(
+    trails(collection(coded), 'checkout order status', { primaryLimit: 1 }).extras,
+    [],
+  )
 })
 
 test('question terms, dates and a single rare word do not open a trail', () => {
@@ -68,7 +71,7 @@ test('question terms, dates and a single rare word do not open a trail', () => {
     line('manual', 'Refund window opens 2026-12-25'),
     line('api', 'Refund window ends 2026-12-25'),
   ]
-  assert.deepEqual(trails(collection(repeated), 'refund window', 1).extras, [])
+  assert.deepEqual(trails(collection(repeated), 'refund window', { primaryLimit: 1 }).extras, [])
 
   const words = [
     line('manual', 'Checkout needs zebrawood, cabinets, lacquer'),
@@ -167,22 +170,23 @@ test('clues alternate sources and respect the shared budget and the total limit'
   assert.deepEqual(sources.slice(2), ['api'])
   assert.equal(full.usedChars, full.primary.usedChars + JSON.stringify(full.extras).length)
 
-  assert.deepEqual(trails(view, text, 5, full.usedChars).extras, full.extras)
-  const tight = trails(view, text, 5, full.usedChars - 1)
+  assert.deepEqual(trails(view, text, { maxChars: full.usedChars }).extras, full.extras)
+  const tight = trails(view, text, { maxChars: full.usedChars - 1 })
   assert.ok(tight.extras.length < full.extras.length && tight.usedChars < full.usedChars)
-  const bare = trails(view, text, 5, full.primary.usedChars)
+  const bare = trails(view, text, { maxChars: full.primary.usedChars })
   assert.deepEqual([bare.extras, bare.usedChars], [[], full.primary.usedChars])
 
-  assert.equal(trails(view, text, 1, 6000, 2).extras.length, 1)
-  assert.deepEqual(trails(view, text, 1, 6000, 1).extras, [])
+  assert.equal(trails(view, text, { primaryLimit: 1, totalLimit: 2 }).extras.length, 1)
+  assert.deepEqual(trails(view, text, { primaryLimit: 1, totalLimit: 1 }).extras, [])
 })
 
 test('invalid text and limits are rejected', () => {
   const view = collection([line('manual', start)])
   assert.throws(() => trails(view, ' '), /1 to 2000 characters/)
-  for (const limit of [0, 1.5, 101]) assert.throws(() => trails(view, 'checkout', limit), /limit/)
+  for (const primaryLimit of [0, 1.5, 101])
+    assert.throws(() => trails(view, 'checkout', { primaryLimit }), /limit/)
   for (const chars of [0, 1.5, 100001])
-    assert.throws(() => trails(view, 'checkout', 5, chars), /character budget/)
+    assert.throws(() => trails(view, 'checkout', { maxChars: chars }), /character budget/)
   for (const total of [4, 5.5, 101, Number.NaN])
-    assert.throws(() => trails(view, 'checkout', 5, 6000, total), /total limit/)
+    assert.throws(() => trails(view, 'checkout', { totalLimit: total }), /total limit/)
 })

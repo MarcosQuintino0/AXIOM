@@ -20,7 +20,11 @@ function consult(qaRoot: string, scopeFile: string, catalogFile: string, questio
   const root = resolve(qaRoot)
   // The scope is read first, so a blind mission is refused before the catalog or the collection.
   const view = readCollection(root, readKnowledgeScope(root, scopeFile), catalogFile)
-  const { primary, extras, usedChars } = trails(view, question, limit, maxChars, limit)
+  const { primary, extras, usedChars } = trails(view, question, {
+    primaryLimit: limit,
+    maxChars,
+    totalLimit: limit,
+  })
   return {
     format: 'acervo-trails/1',
     notice,

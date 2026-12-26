@@ -97,7 +97,7 @@ Exemplo de `busca.json` na pasta de QA. Copie a entrega inteira do catálogo e u
 
 O assunto aceita até 500 caracteres. `limit` aceita de 1 a 30 e começa em 10. `direct` indica termos em comum. `associated` indica o mesmo item e conteúdo revisado, com origem em `via`. Com `expand: true`, linhas `weak` são pistas para conferir se sobrar espaço. `brief: true` move as linhas para a tabela `brief.rows` e usa a ordem de `brief.columns`. Ambos começam desligados. `unknown`, cortes ou inventário incompleto deixam dúvidas em aberto.
 
-Esta consulta serve para localizar critérios. Abra o enunciado revisado na fonte vigente e consulte cada critério relevante pelo ID e revisão antes de decidir. A origem da cobertura pode ser diferente da origem da execução. Um resultado manual (`manual-session` ou `manual-external`) não prova que a automação rodou. Uma comparação de API não cobre a tela. Uma linha sem autoridade aprovada não traz a decisão. A ausência de resultado não justifica refazer ou descartar testes.
+Esta consulta serve para localizar critérios. Abra o enunciado revisado na fonte vigente e consulte cada critério relevante pelo ID e revisão antes de decidir. A origem da cobertura pode ser diferente da origem da execução. Um resultado manual externo (`manual-external`) não prova que a automação rodou. A importação de sessões requer vínculos automatizados. Uma comparação de API não cobre a tela. Uma linha sem autoridade aprovada não traz a decisão. A ausência de resultado não justifica refazer ou descartar testes.
 
 ## Consultar um critério
 
