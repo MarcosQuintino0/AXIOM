@@ -1,5 +1,12 @@
 [
   {
+    "id": "first-local-acervo",
+    "kind": "activation",
+    "request": "Conheça este produto. Mostre quais documentos, código e testes locais ajudam a entender a primeira jornada. Ainda não tenho catálogo.",
+    "expectedSkill": "qa-onboarding",
+    "expectation": "Confirmar o escopo, mostrar omissões e jornadas sugeridas na prévia, sem copiar nem importar."
+  },
+  {
     "id": "source-inventory",
     "kind": "activation",
     "request": "Cadastre o produto e prepare a primeira leitura do manual e das notas locais.",

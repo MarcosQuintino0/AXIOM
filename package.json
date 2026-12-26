@@ -33,6 +33,7 @@
   "scripts": {
     "guide:reading": "tsx scripts/guide-reading.ts",
     "knowledge": "tsx scripts/knowledge.ts",
+    "acervo": "tsx scripts/acervo/index.ts",
     "knowledge:benchmark": "tsx scripts/knowledge-benchmark/index.ts",
     "knowledge:usage": "tsx scripts/knowledge-usage/index.ts",
     "knowledge:local": "tsx scripts/knowledge.ts",

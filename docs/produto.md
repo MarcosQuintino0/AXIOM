@@ -2,6 +2,10 @@
 
 Uma pasta de QA identifica o produto. A missão define o que pode ser consultado e testado. O agente lê as instruções deste projeto e chama `product` uma vez com a intenção do operador. Em outro cliente, configure a pasta da missão, o comando de consulta e as permissões nas instruções do agente. Restrinja a investigação ao laboratório autorizado, com dados sintéticos e produtos em modo de leitura. Uma conversa sem acesso à pasta ou a essas instruções não ativa o fluxo.
 
+## Conhecer um produto antes do cadastro
+
+Para organizar material local antes da primeira missão, peça “Conheça este produto” à [qa-onboarding](../skills/qa-onboarding/SKILL.md). O [Acervo](engenharia/acervo.md), também chamado de Knowledge Core, reúne as fontes autorizadas. A prévia independe do cadastro da missão. Até confirmar a versão, mantenha um rascunho sem cópia. Preparar o Acervo não altera o registro de produtos nem concede permissão de teste.
+
 ## Configuração inicial
 
 Depois de `npm ci` e `npm run build` no kit, mantenha um arquivo privado fora dos repositórios e das missões. Exemplo de `C:\QA-privado\registry.json` no Windows, com dados fictícios.

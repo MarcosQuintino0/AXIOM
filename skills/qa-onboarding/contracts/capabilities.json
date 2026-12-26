@@ -3,10 +3,11 @@
   "category": "Conhecimento",
   "purpose": "Preparar uma coleção local rastreável por produto e versão.",
   "tools": [
+    "acervo",
     "knowledge:local"
   ],
   "limits": [
-    "Somente fontes autorizadas na pasta privada de QA.",
+    "Leitura de pastas locais autorizadas e cópia somente na área privada de QA, separada do produto.",
     "Sem acesso em avaliação cega e sem escrita na base por mera prévia."
   ],
   "missingInput": "Solicitar o escopo e as revisões ausentes antes da leitura.",

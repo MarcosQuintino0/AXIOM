@@ -367,6 +367,18 @@
       "example": "npm run inspect:architecture"
     },
     {
+      "id": "acervo",
+      "kind": "script",
+      "version": 1,
+      "capabilities": ["context", "knowledge"],
+      "determinism": "stateful",
+      "resources": ["node", "sources"],
+      "effects": ["artifacts"],
+      "input": "Separate QA and product folders with an explicit local grant, or a synchronized collection",
+      "output": "Proposed inventory, verified private copy or compact citations for investigation",
+      "example": "npm run acervo -- preview ./qa ./product primeira.json"
+    },
+    {
       "id": "knowledge:local",
       "kind": "script",
       "version": 1,
