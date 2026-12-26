@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
 import { Gate } from './guard.js'
-import { type Product, Registry } from './products.js'
+import { marketId, type Product, Registry } from './products.js'
 import { type Options, Workspace } from './workspace.js'
 
 /** Message shown once after an operation, with what the person had typed. */
@@ -39,10 +39,13 @@ export class Center {
   constructor(
     readonly root: Workspace,
     readonly demo?: Workspace,
+    /** The simulation of investigations, with its own address and data. */
+    readonly market?: Workspace,
   ) {
     this.registry = new Registry(root.options.folder)
     this.gate = new Gate(root.options.folder)
     if (demo) this.spaces.set('demo', demo)
+    if (market) this.spaces.set(marketId, market)
     for (const product of this.registry.list()) this.open(product)
   }
   private open(product: Product) {
@@ -65,6 +68,14 @@ export class Center {
       entry(this.root, this.root.product ? `/p/${this.root.product.id}/` : '/'),
       ...[...this.spaces].map(([id, space]) => entry(space, `/p/${id}/`)),
     ]
+  }
+  /**
+   * Address of the investigations, offered only by the fictional products. A registered product
+   * never links to simulated data, except through the product switcher.
+   */
+  missionsOf(space: Workspace) {
+    if (!space.options.demo || !this.market) return
+    return (space === this.market ? '' : this.addressOf(this.market)) + '?view=missions'
   }
   addressOf(space: Workspace) {
     return this.entries().find((item) => item.space === space)?.address ?? '/'

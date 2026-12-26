@@ -14,7 +14,7 @@ tr:hover .asset a{color:var(--action)}
 .row-arrow{display:inline-flex;color:var(--action)}
 .tabs-bar{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--space-12) var(--space-24);border-bottom:1px solid var(--line)}
 .tabs-bar .search{flex:0 1 340px;margin-bottom:var(--space-12)}
-.tabs{display:flex;gap:var(--space-24)}
+.tabs{display:flex;flex-wrap:wrap;gap:var(--space-4) var(--space-24)}
 .tabs a{display:inline-flex;align-items:center;gap:var(--space-8);min-height:44px;padding:0 var(--space-4);margin-bottom:-1px;border-bottom:2px solid transparent;color:var(--text-muted);font-weight:var(--weight-medium);text-decoration:none}
 .tabs a:hover{color:var(--text)}
 .tabs a[aria-current]{border-color:var(--action);color:var(--action)}

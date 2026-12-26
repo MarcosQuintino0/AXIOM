@@ -145,6 +145,24 @@ test('every component escapes external text', () => {
       keep: { [hostile]: hostile },
     }),
     ui.statement('warn', 'lock', hostile, hostile),
+    ui.contextHeader({ title: hostile, partsHtml: [] }),
+    ui.figures([{ name: hostile, value: hostile }]),
+    ui.readout([{ name: hostile, text: hostile }]),
+    ui.effortCards({
+      legend: hostile,
+      cards: [{ value: hostile, title: hostile, text: hostile, level: 1 }],
+      selected: hostile,
+    }),
+    ui.effortNote({ value: hostile, title: hostile, text: hostile, aside: hostile }),
+    ui.selectField({
+      name: hostile,
+      label: hostile,
+      options: [{ value: hostile, label: hostile }],
+      selected: hostile,
+    }),
+    ui.segments(1, 2, hostile),
+    ui.phaseList([{ label: hostile, state: 'done', href: hostile }]),
+    ui.expectation(hostile, hostile, false),
   ]
   for (const html of markup) assert.doesNotMatch(html, /<img/, html)
 })

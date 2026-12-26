@@ -203,6 +203,30 @@ A etiqueta recebe o domínio: `pipeline`, `run` (parecer e fluxo), `check` (veri
 
 Passou e falhou são de automação. Aprovado e reprovado são de parecer. Não misture. Uma situação desconhecida aparece com o texto recebido, em tom `idle`.
 
+As investigações da simulação têm três domínios próprios. `mission` diz como está a execução, `case` diz como está um cenário e `advice` diz o que aconteceu com uma sugestão de agente. O resultado de QA continua no domínio `run` e aparece separado do andamento.
+
+| Situação | Tom | Ícone | Origem |
+| --- | --- | --- | --- |
+| Na fila | idle | clock | Investigação |
+| Executando | run | sync | Investigação |
+| Recuperando | warn | sync | Investigação |
+| Em pausa | warn | pause | Investigação |
+| Encerrada | idle | dash | Investigação |
+| Cancelada | idle | dash | Investigação |
+| Erro | fail | warn | Investigação |
+| Pendente | idle | clock | Cenário |
+| Em execução | run | sync | Cenário |
+| Falha em análise | warn | warn | Cenário que falhou uma vez e aguarda reprodução |
+| Aguarda regra | warn | ask | Cenário |
+| Passou | pass | check | Cenário |
+| Falhou | fail | x | Cenário |
+| Inconclusivo | warn | ask | Cenário |
+| Simulada | idle | dash | Sugestão |
+| Pedida | run | sync | Sugestão |
+| Recebida | idle | doc | Sugestão |
+| Falhou | fail | x | Sugestão |
+| Interrompida | warn | pause | Sugestão com resposta perdida |
+
 Regras do Knowledge Core e permissões não são pipeline, parecer, verificação nem fonte. Elas usam a mesma forma, com estas palavras:
 
 | Situação | Tom | Ícone | Origem |
@@ -271,6 +295,22 @@ O log mostra texto escrito por uma máquina, em fonte de código e rolagem próp
 
 Todo chamado criado pela simulação leva a etiqueta Simulado, com ícone, na lista, no chamado, no fluxo e no parecer.
 
+### Peças das investigações
+
+| Peça | Quando usar |
+| --- | --- |
+| Cabeçalho com contexto (`contextHeader`) | A linha abaixo do título leva a outra tela, como o chamado |
+| Valores lado a lado (`figures`) | Poucos dados curtos, com o nome em cima |
+| Leitura (`readout`) | Parágrafos com nome que a pessoa lê antes de decidir |
+| Cartões de esforço (`effortCards` e `effortNote`) | Escolha que muda tempo e equipe. Usa opção nativa e funciona sem JavaScript |
+| Lista de opções (`selectField`) | Escolha entre poucos clientes. A opção indisponível aparece com o motivo na tela |
+| Partes concluídas (`segments`) | Cenários concluídos, sempre com o número escrito |
+| Etapas em coluna (`phaseList`) | As fases de uma investigação. Só a concluída é link |
+| Esperado e observado (`expectation`) | Frases de evidência. Só a divergência fica em `fail-surface` |
+| Decisão (`decision`) | Fim de um painel, com a saída à esquerda e as ações à direita |
+
+Telas que se atualizam sozinhas não têm campo de texto nem texto recolhido. A etapa, a aba e o cenário consultados ficam no endereço. Agente simulado é sempre escrito como simulado.
+
 ### Painel, aviso e faixa
 
 | Peça | Quando usar |
@@ -283,7 +323,7 @@ Todo chamado criado pela simulação leva a etiqueta Simulado, com ícone, na li
 
 ### Menu
 
-Três grupos: Trabalho, Testes e Configurar. O seletor de produto fica acima deles. Trocar de produto troca o endereço, os repositórios, os chamados e o histórico de uma vez. O item atual tem fundo `selected`, texto em `action`, peso 600 e `aria-current`. Uma página nova entra em um grupo existente. Um quarto grupo exige revisão deste documento.
+Três grupos: Trabalho, Testes e Configurar. No Mercado Demo, o grupo Trabalho tem também Investigações. O seletor de produto fica acima deles. Trocar de produto troca o endereço, os repositórios, os chamados e o histórico de uma vez. O item atual tem fundo `selected`, texto em `action`, peso 600 e `aria-current`. Uma página nova entra em um grupo existente. Um quarto grupo exige revisão deste documento.
 
 Acima de 1020 px, a linha do topo mostra o caminho: produto, item do menu e página interna. Os nomes vêm do painel, nunca do endereço. No Panorama aparece só o produto.
 
@@ -348,6 +388,17 @@ O movimento só informa mudança de estado. Transições têm de 150 a 200 ms. O
 | Permissões | Quais são as regras e a trava deste repositório? | Tabela por ambiente e escolha por ação |
 | Isolamento | O que falta para editar a cópia de performance? | Declaração e condições |
 | Conexões | O que a AXIOM consegue ler e quem ajuda? | Painel por fonte |
+| Personalizar agentes | Quem vai investigar este chamado? | Cartões de esforço e listas de opções |
+| Investigações | O que está rodando e o que espera? | Tabela com andamento e resultado separados |
+| Investigação | Em que etapa está e o que já se sabe? | Abas, etapas e evidência |
+| Orientar o agente | O que o agente ainda deve conferir? | Campo de texto |
+| Dúvida sobre a regra | Que expectativa vale nesta investigação? | Leitura das fontes e decisão |
+| Adicionar revisão | Vale gastar uma segunda conferência? | Leitura e decisão |
+| Relato e Release Note | O que será publicado e foi confirmado? | Prévia, aprovação e comprovante |
+| Reteste | A correção foi verificada? | Faixa e comparação entre tentativas |
+| Fontes do Mercado Demo | Que mudanças e regras foram consultadas? | Listas de commits e regras |
+
+No Mercado Demo, Panorama, Chamados, Chamado, Parecer, Pareceres, Knowledge Core e Regra usam as mesmas perguntas com os dados da simulação.
 
 Duas telas não respondem à mesma pergunta. Se isso acontecer, junte as duas.
 

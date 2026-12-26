@@ -93,6 +93,36 @@ Cada código em `testes` corresponde ao teste que tem `[VIS-02]` no título. O f
 
 Um valor diferente do esperado nas duas rodadas reprova. Queda de conexão, produto parado ou resultado diferente entre as rodadas fica inconclusivo. O chamado aparece como simulado em todas as telas e no relatório. Nada é enviado ao Zoho.
 
+## Simular uma investigação completa
+
+A central de Investigações mostra o ciclo inteiro, da chegada do chamado à nota da versão. Ela existe só no Mercado Demo, um produto fictício. O Zoho, o Git, o laboratório e o portal de versões são simulados neste computador. Nada é enviado para fora no modo padrão.
+
+1. Inicie o painel sem AXIOM_PROFILE. Escolha Investigações no menu da Clínica Demo, ou Mercado Demo no seletor de produto.
+2. Receba o chamado #4521. Na página dele, o esforço Leve já vem marcado. Escolha Investigar. Você pode sair da página ou fechar a aba.
+3. Acompanhe por Execução, Impacto, Plano de testes, Evidências e Atividade técnica. O plano começa com cinco cenários e ganha o sexto quando a leitura do Git mostra uma nova tentativa de estorno.
+4. Responda à dúvida do prazo, se quiser. Sem resposta, só o cenário do prazo fica inconclusivo.
+5. No parecer, confira os dois pedidos de estorno para o mesmo pagamento e o único crédito. Revise o relato, ajuste o texto e aprove. O destino é fictício.
+6. Disponibilize a versão 4.18.3 no laboratório e reteste. Se a correção for comprovada, a prévia da nota da versão aparece para uma nova aprovação.
+
+Para repetir, receba o chamado outra vez. O laboratório volta para a 4.18.2 e o histórico anterior continua disponível. O lote de dez mostra a fila: duas investigações por vez e uma escrita por base de dados. Ele inclui casos aprovados, um reprovado que a 4.18.3 não corrige, um inconclusivo por falta de regra e um com resposta perdida, que o motor confere sem repetir a ação.
+
+| Esforço | Agentes | Limite |
+| --- | --- | --- |
+| Leve | 1 executor | 20 minutos |
+| Moderado | Executor e revisor em sessão separada | 35 minutos |
+| Alto | Coordenação, 2 executores e revisor | 50 minutos |
+| Máximo | Coordenação, 3 executores e revisor | 80 minutos |
+
+O esforço não aumenta permissões. Uma investigação Leve pode receber uma revisão sem perder as provas. Os executores dividem os cenários e rodam um por vez na mesma base.
+
+**Pausar, cancelar e retomar.** A pausa e o cancelamento valem no fim da etapa atual. Se o painel fechar, a investigação continua na próxima abertura. Antes de repetir uma ação, o motor confere no laboratório se ela já aconteceu. O tempo parado e o tempo na fila não contam no limite.
+
+**Quando o ambiente muda.** Instalar outra versão no laboratório encerra sem conclusão as investigações ativas naquela base. As provas anteriores continuam disponíveis, mas não valem para a versão nova.
+
+**Claude ou Codex.** O padrão é o agente simulado, sem IA, sem custo e com resultado repetível. Com AXIOM_AGENTS=1, Personalizar agentes permite escolher um cliente por função. Ele recebe o chamado sintético, as regras e a sua orientação, e isso vai ao fornecedor. Não escreva dados reais na orientação. O cliente só sugere: os testes, as provas e o parecer vêm do motor. Se ele falhar, a tela mostra a falha. O custo não é informado pelo cliente e aparece como indisponível. No Claude, o painel pede o Opus 5.6 para a coordenação e o Sonnet 5.6 para as outras funções. O Codex usa o modelo padrão do cliente.
+
+Os dados ficam em `mercado-demo`, dentro da pasta da AXIOM. Só um painel por vez usa essa pasta. Um segundo painel abre sem o Mercado Demo e mostra o motivo no terminal. Para recomeçar do zero, feche o painel e apague só essa pasta. O motivo do desenho está na [decisão](arquitetura/decisoes/2026-12-25-central-investigacoes.md).
+
 ## Perfil de um produto por arquivo
 
 Use apenas dados sintéticos e alvos de laboratório explicitamente autorizados. Guarde o perfil e o histórico em diretório privado fora da árvore Git e da reserva cega. Aponte AXIOM_PROFILE para um arquivo JSON local. Escolha uma pasta exclusiva em AXIOM_HOME ou use a pasta padrão `.axiom/axiom` do usuário. Quem já tem dados em `.qa-intelligence` continua nela. Para mudar, feche o painel, renomeie a pasta e deixe o nome antigo como atalho. Sem o atalho, os bloqueios de commit dos clones deixam de valer sem aviso. O arquivo axiom.db guarda dados em texto simples. Restrinja o acesso pelo sistema operacional. Não configure dados pessoais, tokens nos campos de negócio ou campos sensíveis. O serviço não tem autenticação multiusuário. Não publique a porta nem a encaminhe.

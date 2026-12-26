@@ -2,7 +2,7 @@ import { esc } from './html.js'
 import { icon, type IconName } from './icons.js'
 
 export type Tone = 'pass' | 'fail' | 'warn' | 'run' | 'idle'
-export type Domain = 'pipeline' | 'run' | 'check' | 'source'
+export type Domain = 'pipeline' | 'run' | 'check' | 'source' | 'mission' | 'case' | 'advice'
 
 export interface Status {
   label: string
@@ -61,6 +61,31 @@ const table: Record<Domain, Record<string, Status>> = {
     disabled: make('Desativado', 'idle', 'dash'),
     partial: make('Parcial', 'warn', 'warn'),
     none: unread,
+  },
+  mission: {
+    queued: make('Na fila', 'idle', 'clock'),
+    running: make('Executando', 'run', 'sync'),
+    recovering: make('Recuperando', 'warn', 'sync'),
+    paused: make('Em pausa', 'warn', 'pause'),
+    ended: make('Encerrada', 'idle', 'dash'),
+    cancelled: make('Cancelada', 'idle', 'dash'),
+    error: make('Erro', 'fail', 'warn'),
+  },
+  case: {
+    pending,
+    running,
+    analysis: make('Falha em análise', 'warn', 'warn'),
+    waiting: make('Aguarda regra', 'warn', 'ask'),
+    passed: make('Passou', 'pass', 'check'),
+    failed: make('Falhou', 'fail', 'x'),
+    unknown: inconclusive,
+  },
+  advice: {
+    simulated: make('Simulada', 'idle', 'dash'),
+    requested: make('Pedida', 'run', 'sync'),
+    received: make('Recebida', 'idle', 'doc'),
+    failed: make('Falhou', 'fail', 'x'),
+    interrupted: make('Interrompida', 'warn', 'pause'),
   },
 }
 

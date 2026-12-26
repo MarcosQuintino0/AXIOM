@@ -4,7 +4,8 @@ import { dataHome } from '../core/shared/data-home.js'
 import { Center, productSpace } from '../modules/axiom/center.js'
 import { loadProfile } from '../modules/axiom/config.js'
 import { laboratory } from '../modules/axiom/lab.js'
-import { Registry } from '../modules/axiom/products.js'
+import { marketSpace } from '../modules/axiom/market.js'
+import { marketId, Registry } from '../modules/axiom/products.js'
 import { serve } from '../modules/axiom/server.js'
 import { type Options, Workspace } from '../modules/axiom/workspace.js'
 
@@ -15,9 +16,27 @@ function ownSpace(env: NodeJS.ProcessEnv, options: Omit<Options, 'demo'>) {
   const [first] = new Registry(options.folder).list()
   return first && productSpace(first, options)
 }
-function centerOf(own: Workspace | undefined, demo: Workspace | undefined) {
-  if (own) return new Center(own, demo)
-  if (demo) return new Center(demo)
+/**
+ * A product registered before the simulation existed keeps its address. A simulation that cannot
+ * open, such as when another panel uses its folder, never stops the products of the person.
+ */
+function simulation(options: Omit<Options, 'demo'>) {
+  if (new Registry(options.folder).find(marketId)) return
+  try {
+    return marketSpace(options)
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error)
+    console.error('AXIOM · Mercado Demo indisponível. ' + reason)
+    return
+  }
+}
+function centerOf(
+  own: Workspace | undefined,
+  demo: Workspace | undefined,
+  market: Workspace | undefined,
+) {
+  if (own) return new Center(own, demo, market)
+  if (demo) return new Center(demo, undefined, market)
   throw new Error('No product configured')
 }
 
@@ -28,7 +47,9 @@ export async function startPanel(env: NodeJS.ProcessEnv) {
   const own = ownSpace(env, options)
   const sample = env.AXIOM_PROFILE ? undefined : await laboratory()
   const demo = sample && new Workspace(sample.profile, { ...options, demo: true })
-  const center = centerOf(own, demo)
+  // Like the clinic, the simulation never starts next to a private profile.
+  const market = demo && simulation(options)
+  const center = centerOf(own, demo, market)
   try {
     const panel = await serve(center, Number(env.AXIOM_PORT || 0))
     return {

@@ -15,6 +15,7 @@ const groups: readonly (readonly [string, readonly Page[]])[] = [
     [
       ['home', 'Panorama', 'grid'],
       ['activities', 'Chamados', 'list'],
+      ['missions', 'Investigações', 'jobs'],
       ['reports', 'Pareceres', 'doc'],
       ['knowledge', 'Knowledge Core', 'layers'],
     ],
@@ -50,6 +51,8 @@ export interface ShellProps {
   /** Tickets that nobody has analysed yet. */
   waiting: number
   message?: Notice | undefined
+  /** Address of the simulated investigations. Without it the menu has no such entry. */
+  missions?: string | undefined
   product: string
   demo: boolean
   updated: string
@@ -62,13 +65,17 @@ export interface ShellProps {
   contentHtml: string
 }
 
-function navigation({ current, waiting }: ShellProps) {
+function navigation({ current, waiting, missions }: ShellProps) {
+  const address = (view: string) => (view === 'missions' ? missions : href(view))
   const count = (view: string) =>
     view === 'activities' && waiting
       ? `<span class="count">${waiting}<span class="sr"> para analisar</span></span>`
       : ''
-  const item = ([view, label, symbol]: Page) =>
-    `<a href="${esc(href(view))}"${view === current ? ' aria-current="page"' : ''}>${icon(symbol)}${label}${count(view)}</a>`
+  const item = ([view, label, symbol]: Page) => {
+    const target = address(view)
+    if (!target) return ''
+    return `<a href="${esc(target)}"${view === current ? ' aria-current="page"' : ''}>${icon(symbol)}${label}${count(view)}</a>`
+  }
   const group = ([name, pages]: (typeof groups)[number]) =>
     `<div class="group"><p>${name}</p>${pages.map(item).join('')}</div>`
   return `<nav aria-label="Principal">${groups.map(group).join('')}</nav>`

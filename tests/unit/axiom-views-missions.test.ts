@@ -1,0 +1,370 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import type {
+  AttemptView,
+  CaseResult,
+  Catalog,
+  MissionReads,
+  Publication,
+  PublicationKind,
+  TicketSpec,
+  TicketView,
+} from '../../src/modules/axiom/missions/model.js'
+import { teamOf } from '../../src/modules/axiom/missions/team.js'
+import { missionLive, missionScreens } from '../../src/modules/axiom/views/mission-screens.js'
+import type { Workspace } from '../../src/modules/axiom/workspace.js'
+
+const hostile = '"><img src=x onerror=alert(1)>'
+const stamp = '2026-12-25T12:00:00.000Z'
+
+const spec: TicketSpec = {
+  number: '4521',
+  title: hostile,
+  summary: hostile,
+  description: hostile,
+  area: hostile,
+  kind: hostile,
+  priority: 'high',
+  base: 'A',
+  version: '4.18.2',
+  criteria: [hostile],
+}
+
+const caseSpec = {
+  id: 'CT-06',
+  title: hostile,
+  origin: hostile,
+  priority: 'critical' as const,
+  rule: 'FIN-018',
+}
+
+const result: CaseResult = {
+  caseId: 'CT-06',
+  role: 'executor',
+  agent: 'Executor 1',
+  round: 1,
+  status: 'failed',
+  digest: 'abcdef0123456789',
+  time: stamp,
+  evidence: {
+    subject: hostile,
+    expected: hostile,
+    observed: hostile,
+    matches: false,
+    timeline: [{ time: stamp, source: hostile, text: hostile }],
+    caution: hostile,
+  },
+}
+
+function attemptOf(changes: Partial<AttemptView> = {}): AttemptView {
+  return {
+    id: 'a1',
+    ticket: '4521-1',
+    number: 1,
+    kind: 'investigation',
+    origin: '',
+    title: hostile,
+    ticketNumber: '4521',
+    version: '4.18.2',
+    base: 'A',
+    generation: 1,
+    team: teamOf('light'),
+    status: 'running',
+    wish: '',
+    phase: 'run',
+    outcome: undefined,
+    reason: '',
+    waitingFor: '',
+    usedMs: 65_000,
+    created: stamp,
+    ended: '',
+    review: 'none',
+    counts: { passed: 0, failed: 1, unknown: 0, total: 1 },
+    questionOpen: true,
+    cases: [{ spec: caseSpec, status: 'failed', results: [result], note: hostile }],
+    plans: [
+      { version: 1, reason: hostile, cases: [] },
+      { version: 2, reason: hostile, cases: [caseSpec] },
+    ],
+    events: [{ seq: 1, time: stamp, phase: 'ticket', source: hostile, text: hostile }],
+    guidance: [{ text: hostile, sent: stamp, received: '', phase: '' }],
+    question: {
+      spec: {
+        id: 'Q1',
+        caseId: 'CT-06',
+        title: hostile,
+        sources: [{ name: hostile, text: hostile }],
+        decision: hostile,
+      },
+      state: 'open',
+      answered: '',
+    },
+    advice: [
+      {
+        role: { kind: 'executor', number: 1, client: 'simulated' },
+        phase: 'run',
+        state: 'interrupted',
+        text: hostile,
+        time: stamp,
+      },
+    ],
+    impact: {
+      items: [{ from: hostile, to: hostile, reason: hostile, reach: 'direct' }],
+      factors: [{ label: hostile, points: 4 }],
+      score: 8,
+      priority: 'high',
+    },
+    done: ['ticket', 'sources', 'impact', 'plan'],
+    limits: [hostile],
+    ...changes,
+  }
+}
+
+const ended = (changes: Partial<AttemptView> = {}) =>
+  attemptOf({
+    status: 'ended',
+    outcome: 'failed',
+    ended: stamp,
+    phase: 'verdict',
+    questionOpen: false,
+    ...changes,
+  })
+
+const publicationOf = (changes: Partial<Publication> = {}): Publication => ({
+  id: 'p1',
+  kind: 'report',
+  attempt: 'a1',
+  ticketNumber: '4521',
+  version: '4.18.2',
+  target: hostile,
+  text: hostile,
+  attachments: [hostile],
+  digest: 'digest-of-preview',
+  state: 'draft',
+  approved: '',
+  receipt: hostile,
+  ...changes,
+})
+
+const catalog: Catalog = {
+  tickets: [spec],
+  fixedVersion: '4.18.3',
+  manifest: (version) => ({
+    version,
+    commits: [{ sha: hostile, repository: hostile, module: hostile, summary: hostile }],
+  }),
+  rules: () => [
+    { id: 'FIN-047', title: hostile, text: hostile, state: 'divergent', source: hostile },
+  ],
+  question: () => undefined,
+  impact: () => ({ items: [], factors: [], score: 0, priority: 'normal' }),
+  plans: () => [],
+  scenario: () => undefined,
+  suggestion: () => '',
+  releaseText: () => '',
+}
+
+interface Fake {
+  attempts?: AttemptView[]
+  publications?: Publication[]
+  installed?: string
+  allowAssistant?: boolean
+}
+
+function deskOf({ attempts = [attemptOf()], publications = [], ...rest }: Fake = {}): MissionReads {
+  const ticket: TicketView = { id: '4521-1', sequence: 1, received: stamp, spec, attempts }
+  return {
+    tickets: () => [ticket],
+    ticket: (id) => (id === ticket.id ? ticket : undefined),
+    attempts: () => attempts,
+    attempt: (id) => attempts.find((item) => item.id === id),
+    publication: (attempt, kind: PublicationKind) =>
+      publications.find((item) => item.attempt === attempt && item.kind === kind),
+    installation: (base) => ({ base, version: rest.installed ?? '4.18.2', generation: 1 }),
+    busy: () => attempts.some((item) => item.status === 'running'),
+    catalog,
+    allowAssistant: rest.allowAssistant ?? false,
+  }
+}
+
+function render(view: string, desk: MissionReads, query: Record<string, string> = {}) {
+  const params = new URLSearchParams({ view, ...query })
+  const screen = missionScreens.get(view)
+  assert.ok(screen, view)
+  const props = { space: {} as Workspace, key: 'csrf', view, id: query['id'] ?? '', params, desk }
+  return screen(props)
+}
+
+const retest = ended({ id: 'a2', number: 2, kind: 'retest', origin: 'a1', version: '4.18.3' })
+const full = () =>
+  deskOf({
+    attempts: [retest, ended()],
+    publications: [publicationOf(), publicationOf({ id: 'p2', kind: 'note', attempt: 'a2' })],
+  })
+
+const addresses: [string, Record<string, string>][] = [
+  ['home', {}],
+  ['activities', {}],
+  ['ticket', { id: '4521-1' }],
+  ['mission-team', { id: '4521-1' }],
+  ['missions', {}],
+  ['mission', { id: 'a1' }],
+  ['mission', { id: 'a1', step: 'ticket' }],
+  ['mission', { id: 'a1', tab: 'impact' }],
+  ['mission', { id: 'a1', tab: 'plan' }],
+  ['mission', { id: 'a1', tab: 'plan', compare: '1' }],
+  ['mission', { id: 'a1', tab: 'evidence', case: 'CT-06' }],
+  ['mission', { id: 'a1', tab: 'log' }],
+  ['mission-guide', { id: 'a1' }],
+  ['mission-question', { id: 'a1' }],
+  ['mission-raise', { id: 'a1' }],
+  ['mission-verdict', { id: 'a1' }],
+  ['reports', {}],
+  ['mission-report', { id: 'a1' }],
+  ['mission-retest', { id: 'a2' }],
+  ['mission-note', { id: 'a2' }],
+  ['knowledge', {}],
+  ['rule', { id: 'FIN-047' }],
+]
+
+function checkScreen(html: string, label: string) {
+  assert.equal(html.match(/<h1>/g)?.length, 1, label)
+  assert.doesNotMatch(html, /<img/, label)
+}
+
+test('every screen has one h1 and escapes external text, open or ended', () => {
+  for (const desk of [deskOf(), full()])
+    for (const [view, query] of addresses)
+      checkScreen(render(view, desk, query), `${view} ${JSON.stringify(query)}`)
+})
+
+test('unknown items show an unavailable screen with a way back', () => {
+  const views = addresses.filter(([, query]) => query['id'])
+  for (const [view] of views) {
+    const html = render(view, deskOf(), { id: 'nothing' })
+    checkScreen(html, view)
+    assert.match(html, /indisponível<\/h1>.*class="link"/, view)
+  }
+})
+
+test('the ticket starts light by default with the expected attempt number', () => {
+  const html = render('ticket', deskOf({ attempts: [ended()] }), { id: '4521-1' })
+  assert.match(html, /value="light" checked/)
+  assert.match(html, /name="expected" value="2"/)
+  assert.match(html, /Executor simulado · sem IA/)
+  assert.match(html, /Custo zero na simulação/)
+  assert.doesNotMatch(html, /Sonnet/)
+})
+
+test('an open attempt replaces the start form on its ticket', () => {
+  const html = render('ticket', deskOf(), { id: '4521-1' })
+  assert.match(html, />Acompanhar investigação</)
+  assert.doesNotMatch(html, /mission-start/)
+})
+
+test('real clients are disabled until the operator enables them', () => {
+  const blocked = render('mission-team', deskOf(), { id: '4521-1' })
+  assert.equal(blocked.match(/value="(claude|codex)" disabled/g)?.length, 6)
+  assert.match(blocked, /AXIOM_AGENTS=1/)
+  const allowed = render('mission-team', deskOf({ allowAssistant: true }), { id: '4521-1' })
+  assert.doesNotMatch(allowed, /disabled/)
+  assert.match(allowed, /o custo é desconhecido/)
+})
+
+test('the approval carries the digest of the preview shown', () => {
+  const desk = deskOf({ attempts: [ended()], publications: [publicationOf()] })
+  const html = render('mission-report', desk, { id: 'a1' })
+  assert.equal(html.match(/name="digest" value="digest-of-preview"/g)?.length, 2)
+  assert.equal(html.match(/name="lose" value="1"/g)?.length, 1)
+  assert.match(html, />Aprovar e enviar na simulação</)
+})
+
+test('an uncertain sending only offers to check the destination', () => {
+  const publications = [publicationOf({ state: 'uncertain' })]
+  const html = render('mission-report', deskOf({ attempts: [ended()], publications }), { id: 'a1' })
+  assert.match(html, />Conferir no destino</)
+  assert.doesNotMatch(html, /mission-approve|mission-edit/)
+})
+
+test('a confirmed report first installs the fix and then offers the retest', () => {
+  const publications = [publicationOf({ state: 'confirmed' })]
+  const before = render('mission-report', deskOf({ attempts: [ended()], publications }), {
+    id: 'a1',
+  })
+  assert.match(before, />Disponibilizar versão 4\.18\.3 no laboratório</)
+  const desk = deskOf({ attempts: [ended()], publications, installed: '4.18.3' })
+  const after = render('mission-report', desk, { id: 'a1' })
+  assert.match(after, />Retestar correção</)
+  assert.match(after, /name="expected" value="2"/)
+})
+
+test('how the execution ended stays apart from the QA result', () => {
+  const desk = deskOf({ attempts: [ended()] })
+  const html = render('missions', desk)
+  assert.match(html, />Encerrada</)
+  assert.match(html, />Reprovado</)
+  assert.match(render('missions', deskOf()), /Sem resultado/)
+})
+
+test('a failed retest says the correction was not verified', () => {
+  assert.match(render('mission-retest', full(), { id: 'a2' }), /Correção não verificada/)
+})
+
+test('a failed retest asks for its own report on the first screen', () => {
+  const publications = [
+    publicationOf({ state: 'confirmed' }),
+    publicationOf({ id: 'p2', attempt: 'a2' }),
+  ]
+  const desk = deskOf({ attempts: [retest, ended()], publications, installed: '4.18.3' })
+  const html = render('home', desk)
+  assert.match(html, /view=mission-report&amp;id=a2/)
+  assert.doesNotMatch(html, />Retestar correção</)
+})
+
+test('a cancelled retest does not hide that the correction still needs one', () => {
+  const cancelled = { ...retest, status: 'cancelled' as const, outcome: undefined }
+  const publications = [publicationOf({ state: 'confirmed' })]
+  const desk = deskOf({ attempts: [cancelled, ended()], publications, installed: '4.18.3' })
+  assert.match(render('home', desk), />Retestar correção</)
+})
+
+test('a concluded light attempt accepts a reviewer until its report is sent', () => {
+  const offer = (fake: Fake) => {
+    const desk = deskOf({ attempts: [ended()], ...fake })
+    const verdict = render('mission-verdict', desk, { id: 'a1' }).includes('view=mission-raise')
+    const page = render('mission-raise', desk, { id: 'a1' }).includes('value="mission-raise"')
+    assert.equal(verdict, page)
+    return page
+  }
+  assert.equal(offer({ publications: [publicationOf()] }), true)
+  assert.equal(offer({ publications: [publicationOf({ state: 'confirmed' })] }), false)
+  assert.equal(offer({ installed: '4.18.3' }), false)
+})
+
+test('only queue screens and an active investigation refresh alone', () => {
+  const live = (desk: MissionReads, view: string) =>
+    missionLive(desk, view, new URLSearchParams({ id: 'a1' }))
+  assert.equal(live(deskOf(), 'mission'), true)
+  assert.equal(live(deskOf(), 'missions'), true)
+  assert.equal(live(deskOf({ attempts: [ended()] }), 'mission'), false)
+  assert.equal(live(deskOf({ attempts: [ended()] }), 'missions'), false)
+  for (const view of ['ticket', 'mission-guide', 'mission-question', 'mission-raise'])
+    assert.equal(live(deskOf(), view), false, view)
+})
+
+test('live screens have no text fields and keep the step and tab in links', () => {
+  const run = render('mission', deskOf(), { id: 'a1' })
+  assert.doesNotMatch(run, /<textarea|<details|type="text"/)
+  assert.match(run, /view=mission&amp;id=a1&amp;step=ticket/)
+  assert.match(run, /view=mission&amp;id=a1&amp;tab=evidence/)
+  const evidence = render('mission', deskOf(), { id: 'a1', tab: 'evidence' })
+  assert.match(evidence, /tab=evidence&amp;case=CT-06/)
+  assert.match(evidence, /abcdef012345</)
+})
+
+test('a simulated agent is named as such and a lost suggestion stays visible', () => {
+  const html = render('mission', deskOf(), { id: 'a1' })
+  assert.match(html, /Executor simulado/)
+  assert.match(html, /Sugestão<\/b><span class="badge tone-warn">.*Interrompida/)
+})
