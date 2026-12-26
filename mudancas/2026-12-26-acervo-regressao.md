@@ -1,0 +1,1 @@
+A verificação do Acervo compara duas versões por pergunta, registra perdas mesmo quando o total melhora e inclui uma bateria aberta na suíte. Os modos anteriores de knowledge:benchmark continuam disponíveis. Impacto MINOR.
