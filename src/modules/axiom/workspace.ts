@@ -10,6 +10,7 @@ import type { Gate, Guard } from './guard.js'
 import { Inbox, scopeOf, ticketOf } from './inbox.js'
 import { Journal } from './journal.js'
 import { examples, exampleSource, type Snapshot } from './lab.js'
+import type { Missions } from './missions/engine.js'
 import { verify } from './probes.js'
 import type { Product } from './products.js'
 import { type Pipeline, syncSources } from './sources.js'
@@ -29,7 +30,10 @@ export interface Options {
   delay: number
   advisor?: typeof advise
   github?: GitHub
+  /** Only the fictional Mercado Demo has missions. The workspace closes them. */
+  desk?: Missions
 }
+const nothing: Snapshot = { tickets: [], pipelines: [], gaps: [] }
 
 function annotations(index: number, data: Analysis) {
   if (index === 1 && data.advice) return ['Sugestão de IA · ' + data.advice]
@@ -104,14 +108,17 @@ export class Workspace {
   }
   private async load(): Promise<void> {
     const { generation } = this
-    const read = this.options.demo
-      ? examples()
-      : await syncSources(this.profile.sources, this.github)
+    const read = await this.sources()
     if (generation !== this.generation) return this.load()
     const arrivals = this.arrivals()
     this.snapshot = { ...read, tickets: [...arrivals.map(ticketOf), ...read.tickets] }
     this.updated = new Date().toISOString()
     this.readAt = this.triedAt = Date.now()
+  }
+  /** The simulation has no connector: neither the examples of the clinic nor a real source. */
+  private async sources(): Promise<Snapshot> {
+    if (this.options.desk) return nothing
+    return this.options.demo ? examples() : syncSources(this.profile.sources, this.github)
   }
   /** Read only the pipelines again, in the background, while someone looks at the panel. */
   refresh() {
@@ -260,6 +267,7 @@ export class Workspace {
   async close() {
     this.active?.controller.abort()
     await this.task
+    await this.options.desk?.close()
     this.inbox.dispose()
     this.journal.close()
   }

@@ -135,6 +135,34 @@ test('every component escapes external text', () => {
     ui.choices({ name: hostile, legend: hostile, options: [choice], selected: hostile }),
     ui.textArea({ name: hostile, label: hostile, value: hostile, rows: 2, maxLength: 9 }),
     ui.prose([hostile]),
+    ui.table({ label: '', columns: [{ label: hostile, quiet: true }], rowsHtml: [] }),
+    ui.asset(ui.tile('api', 'run'), '', hostile),
+    ui.tabs(hostile, [{ label: hostile, href: hostile, current: true, count: 1 }]),
+    ui.searchForm({
+      label: hostile,
+      placeholder: hostile,
+      value: hostile,
+      keep: { [hostile]: hostile },
+    }),
+    ui.statement('warn', 'lock', hostile, hostile),
+    ui.contextHeader({ title: hostile, partsHtml: [] }),
+    ui.figures([{ name: hostile, value: hostile }]),
+    ui.readout([{ name: hostile, text: hostile }]),
+    ui.effortCards({
+      legend: hostile,
+      cards: [{ value: hostile, title: hostile, text: hostile, level: 1 }],
+      selected: hostile,
+    }),
+    ui.effortNote({ value: hostile, title: hostile, text: hostile, aside: hostile }),
+    ui.selectField({
+      name: hostile,
+      label: hostile,
+      options: [{ value: hostile, label: hostile }],
+      selected: hostile,
+    }),
+    ui.segments(1, 2, hostile),
+    ui.phaseList([{ label: hostile, state: 'done', href: hostile }]),
+    ui.expectation(hostile, hostile, false),
   ]
   for (const html of markup) assert.doesNotMatch(html, /<img/, html)
 })

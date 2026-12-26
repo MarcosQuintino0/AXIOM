@@ -21,16 +21,53 @@ Em um checkout com Node 24, execute `npm ci` para instalar e compilar. Inicie co
 ## Cadastrar um produto e seus repositórios
 
 1. Abra Produtos e escolha Cadastrar produto. Informe o nome e, se houver, o endereço do laboratório, como `http://127.0.0.1:9966`. Cada produto ganha um endereço próprio no painel e não divide nada com os outros.
-2. Em Repositórios, conecte cada um como `dono/nome`. Diga se é código do produto ou testes. A pasta local é opcional. Ela permite usar a trava e rodar os testes no seu computador.
+2. Em Repositórios, escolha Adicionar repositório e informe `dono/nome`. Diga se é código do produto ou testes. A pasta local é opcional. Ela permite usar a trava e rodar os testes no seu computador.
 3. Para ler o GitHub, a AXIOM usa o GitHub CLI já conectado neste computador. Se faltar, rode `gh auth login` no terminal. A AXIOM só faz leituras e não vê o token.
 
 Para ver cada teste na tela, o pipeline precisa publicar o relatório JUnit em um artefato com `junit` no nome. No Playwright, use o reporter `junit` e a ação `upload-artifact`. Sem o relatório, a tela mostra os jobs e avisa que os testes não foram lidos. Com um pipeline rodando, a página se atualiza sozinha.
+
+## Regras dos agentes em cada repositório
+
+A lista de Repositórios mostra duas coisas diferentes:
+
+- **Proibido** é uma regra da AXIOM para os agentes. O original é somente leitura. Só a análise de performance pode editar uma cópia temporária, e só a automação escreve na área de QA separada. Commit e push são proibidos nos dois ambientes. A regra orienta os agentes. Ela não impede tecnicamente outro programa.
+- **Bloqueado** é a trava do Git, lida de verdade no clone local. Ela só existe se você a ligar.
+
+A tela Isolamento lista o que precisa estar comprovado antes de editar a cópia de performance: original protegido, cópia sem Git nem credenciais, ações restritas e rede limitada ao laboratório. O painel não faz essa verificação e não executa a análise. Por isso todas as condições aparecem como não comprovadas e a edição fica negada. As regras completas estão nos [limites do módulo de performance](performance/escopo.md).
 
 ## Permitir ou travar commit e push
 
 Abra o repositório em Repositórios e escolha o que é permitido. A trava fica na configuração do Git daquela pasta e recusa commit e push, inclusive com `--no-verify`. Baixar atualizações, trocar de branch e guardar mudanças continuam funcionando. Um pull que precise criar um commit, por ter mudanças dos dois lados, é recusado. Se isso parar um rebase no meio, use `git rebase --abort`. Ela vale para você e para qualquer IA. Para trabalhar na pasta, libere na mesma tela e trave de novo depois.
 
 A trava evita um envio sem permissão. Ela não segura quem altera a configuração do Git de propósito, usa outro clone ou envia pelo site do GitHub. A edição de arquivos por outros programas também fica fora do controle da AXIOM. Retirar o repositório do cadastro não retira a trava.
+
+## Consultar o Knowledge Core
+
+A tela Knowledge Core, em Trabalho, mostra as regras do produto e as fontes de cada uma. Ela só lê. Para registrar ou revisar uma regra, use os comandos do [conhecimento por produto](engenharia/conhecimento-produtos.md).
+
+Uma regra aparece como Aprovada quando tem uma revisão confirmada, atual e sem contestação. Sem isso ela é Hipótese. Se foi contestada ou há valores em conflito, é Divergência. A tela conserva a aprovação anterior como histórico e mostra que o uso pelos agentes fica suspenso até revisão. Uma observação da mesma chave aparece mesmo quando foi registrada de forma independente. O comportamento observado nunca vira o resultado esperado. A Clínica Demo traz regras de exemplo, marcadas como sintéticas. Os outros produtos só mostram o que estiver na própria base.
+
+Para ligar a base de um produto cadastrado, crie `knowledge.json` na pasta da AXIOM, a mesma do `products.json`:
+
+```json
+{
+  "schema": 1,
+  "products": [
+    {
+      "id": "loja",
+      "home": "C:/qa-privado/loja",
+      "organization": "acme",
+      "product": "loja"
+    }
+  ]
+}
+```
+
+- `id` é o nome do produto no endereço do painel, como em `/p/loja/`.
+- `home` é o caminho completo da pasta privada de QA, que contém o `scope.json` e a base. Ela não pode ser um atalho nem ficar dentro de um repositório cadastrado.
+- `organization` e `product` precisam ser iguais aos do `scope.json`. Dois produtos não dividem a mesma base.
+
+O painel lê apenas a versão, a data e as fontes liberadas no `scope.json`. Esse vínculo não pode ser criado nem mudado pela tela. Se algo não conferir, a tela diz que não leu a base e não mostra nenhuma regra. O motivo da escolha está na [decisão](arquitetura/decisoes/2026-12-25-painel-conhecimento.md).
 
 ## Simular a chegada de um chamado
 
@@ -55,6 +92,36 @@ Em Chamados, escolha Simular chamado. Você pode escrever o seu ou usar um cená
 Cada código em `testes` corresponde ao teste que tem `[VIS-02]` no título. O fluxo analisa o chamado e para no plano. Depois da sua aprovação, roda os testes escolhidos duas vezes na pasta local, contra o endereço do laboratório. Os testes precisam estar instalados com `npm ci` e usar Playwright. Antes de rodar, a AXIOM pede a lista ao Playwright, sem executar nada. Se a seleção alcançar um teste fora do plano, ou se o `baseURL` for outro, nada roda e o resultado fica inconclusivo. O endereço do laboratório também vai na variável `BASE_URL`. A conferência cobre o `baseURL` da configuração. Um endereço escrito dentro do próprio teste, em `test.use` ou no `globalSetup` não é visto, então confira isso ao cadastrar a pasta. A AXIOM desliga as novas tentativas automáticas. Um teste que as liga no próprio arquivo não roda, para não esconder falha intermitente. Uma suíte com projeto de preparação em `dependencies`, comum para login, também não roda por enquanto, porque a preparação fica fora do plano. Rodar executa o código daquele repositório, por isso cadastre só pastas em que você confia.
 
 Um valor diferente do esperado nas duas rodadas reprova. Queda de conexão, produto parado ou resultado diferente entre as rodadas fica inconclusivo. O chamado aparece como simulado em todas as telas e no relatório. Nada é enviado ao Zoho.
+
+## Simular uma investigação completa
+
+A central de Investigações mostra o ciclo inteiro, da chegada do chamado à nota da versão. Ela existe só no Mercado Demo, um produto fictício. O Zoho, o Git, o laboratório e o portal de versões são simulados neste computador. Nada é enviado para fora no modo padrão.
+
+1. Inicie o painel sem AXIOM_PROFILE. Escolha Investigações no menu da Clínica Demo, ou Mercado Demo no seletor de produto.
+2. Receba o chamado #4521. Na página dele, o esforço Leve já vem marcado. Escolha Investigar. Você pode sair da página ou fechar a aba.
+3. Acompanhe por Execução, Impacto, Plano de testes, Evidências e Atividade técnica. O plano começa com cinco cenários e ganha o sexto quando a leitura do Git mostra uma nova tentativa de estorno.
+4. Responda à dúvida do prazo, se quiser. Sem resposta, só o cenário do prazo fica inconclusivo.
+5. No parecer, confira os dois pedidos de estorno para o mesmo pagamento e o único crédito. Revise o relato, ajuste o texto e aprove. O destino é fictício.
+6. Disponibilize a versão 4.18.3 no laboratório e reteste. Se a correção for comprovada, a prévia da nota da versão aparece para uma nova aprovação.
+
+Para repetir, receba o chamado outra vez. O laboratório volta para a 4.18.2 e o histórico anterior continua disponível. O lote de dez mostra a fila: duas investigações por vez e uma escrita por base de dados. Ele inclui casos aprovados, um reprovado que a 4.18.3 não corrige, um inconclusivo por falta de regra e um com resposta perdida, que o motor confere sem repetir a ação.
+
+| Esforço | Agentes | Limite |
+| --- | --- | --- |
+| Leve | 1 executor | 20 minutos |
+| Moderado | Executor e revisor em sessão separada | 35 minutos |
+| Alto | Coordenação, 2 executores e revisor | 50 minutos |
+| Máximo | Coordenação, 3 executores e revisor | 80 minutos |
+
+O esforço não aumenta permissões. Uma investigação Leve pode receber uma revisão sem perder as provas. Os executores dividem os cenários e rodam um por vez na mesma base.
+
+**Pausar, cancelar e retomar.** A pausa e o cancelamento valem no fim da etapa atual. Se o painel fechar, a investigação continua na próxima abertura. Antes de repetir uma ação, o motor confere no laboratório se ela já aconteceu. O tempo parado e o tempo na fila não contam no limite.
+
+**Quando o ambiente muda.** Instalar outra versão no laboratório encerra sem conclusão as investigações ativas naquela base. As provas anteriores continuam disponíveis, mas não valem para a versão nova.
+
+**Claude ou Codex.** O padrão é o agente simulado, sem IA, sem custo e com resultado repetível. Com AXIOM_AGENTS=1, Personalizar agentes permite escolher um cliente por função. Ele recebe o chamado sintético, as regras e a sua orientação, e isso vai ao fornecedor. Não escreva dados reais na orientação. O cliente só sugere: os testes, as provas e o parecer vêm do motor. Se ele falhar, a tela mostra a falha. O custo não é informado pelo cliente e aparece como indisponível. No Claude, o painel pede o Opus 5.6 para a coordenação e o Sonnet 5.6 para as outras funções. O Codex usa o modelo padrão do cliente.
+
+Os dados ficam em `mercado-demo`, dentro da pasta da AXIOM. Só um painel por vez usa essa pasta. Um segundo painel abre sem o Mercado Demo e mostra o motivo no terminal. Para recomeçar do zero, feche o painel e apague só essa pasta. O motivo do desenho está na [decisão](arquitetura/decisoes/2026-12-25-central-investigacoes.md).
 
 ## Perfil de um produto por arquivo
 
@@ -106,4 +173,4 @@ O suporte atual cobre consultas ao Zoho, GitLab.com e GitHub Actions, dados de i
 
 ## Verificar em desenvolvimento
 
-Execute `npm run check`. Para a rodada focada após compilar, use `node --import tsx --test "tests/unit/axiom-*.test.ts" tests/integration/axiom.test.ts tests/browser/axiom.test.ts`. Os testes dos conectores substituem a rede externa. O navegador usa um servidor de laboratório efêmero. Esses controles não comprovam homologação no quadro de uma equipe.
+Execute `npm run check`. Para a rodada focada após compilar, use `node --import tsx --test "tests/unit/axiom-*.test.ts" "tests/integration/axiom*.test.ts" "tests/browser/axiom*.test.ts"`. Os testes dos conectores substituem a rede externa. O navegador usa um servidor de laboratório efêmero. Esses controles não comprovam homologação no quadro de uma equipe.

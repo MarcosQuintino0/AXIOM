@@ -1,5 +1,7 @@
 import type { Center } from './center.js'
 import { draftFrom } from './inbox.js'
+import { operateMission } from './mission-operations.js'
+import { Refusal } from './missions/model.js'
 import type { Workspace } from './workspace.js'
 
 export interface Request {
@@ -99,15 +101,24 @@ const operations: ReadonlyMap<string, Operation> = new Map<string, Operation>([
   ['guard', guard],
 ])
 const explained = new Set(['arrive', 'product-add', 'repo-connect', 'repo-disconnect', 'guard'])
+/** Besides its own operations, the simulation only accepts what does not belong to a product. */
+const common = new Set(['sync', 'product-add'])
+
+function apply(request: Request, op: string) {
+  const { desk } = request.space.options
+  if (op.startsWith('mission-')) return desk && operateMission(desk, request.form)
+  return desk && !common.has(op) ? undefined : operations.get(op)?.(request)
+}
 
 /** Address to open after the operation, or undefined when it is not available. */
 export async function operate(request: Request) {
   const { center, form, back } = request
   const op = field(form, 'op')
   try {
-    return await operations.get(op)?.(request)
+    return await apply(request, op)
   } catch (error) {
-    if (!explained.has(op) || !(error instanceof Error)) throw error
+    const known = error instanceof Refusal || (error instanceof Error && explained.has(op))
+    if (!known) throw error
     return withNotice(back, center.tell('warn', error.message, form))
   }
 }

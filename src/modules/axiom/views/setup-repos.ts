@@ -1,131 +1,120 @@
-/** Repositories of one registered product: the list by role and the form. */
+/** The list of repositories: one comparable row for each, with the real lock of its clone. */
+import { automationKind } from '../automation.js'
 import {
-  choices,
+  asset,
   code,
-  empty,
   esc,
-  form,
   href,
-  panel,
+  icon,
+  type IconName,
+  rowArrow,
   table,
-  textField,
   textLink,
-  twoLines,
+  tile,
+  type Tone,
 } from '../design/components.js'
 import type { Guard } from '../guard.js'
-import type { Product, Repository, Role } from '../products.js'
+import type { Repository, Role } from '../products.js'
 import type { Workspace } from '../workspace.js'
-import type { Props } from './props.js'
-import { hidden, mark, typed } from './setup-parts.js'
+import { mark } from './setup-parts.js'
 
 export const hosts = { github: 'GitHub', gitlab: 'GitLab' } as const
 export const roles: Record<Role, string> = { product: 'Código do produto', tests: 'Testes' }
 
+/** The role decides between code and tests. The name only suggests backend or frontend. */
+function kindTile(name: string, role: Role) {
+  const suggested = automationKind(name).icon
+  const product: IconName = suggested === 'web' || suggested === 'api' ? suggested : 'branch'
+  const symbol: IconName = role === 'tests' ? 'term' : product
+  const tones: Partial<Record<IconName, Tone>> = { term: 'warn', web: 'pass', api: 'run' }
+  return tile(symbol, tones[symbol] ?? 'idle')
+}
+
+const lockMark = (label: string, state: Guard[keyof Guard]) =>
+  `<span><small>${label}</small>${
+    state === 'blocked' ? mark('idle', 'lock', 'Bloqueado') : mark('warn', 'warn', 'Permitido')
+  }</span>`
+
 /** An unread lock is never shown as blocked. */
-function lockState(repository: Repository, guard: Guard | string | undefined, key: keyof Guard) {
-  if (!repository.folder) return mark('idle', 'dash', 'Sem pasta local')
-  if (typeof guard !== 'object') return mark('warn', 'warn', 'Sem leitura')
-  return guard[key] === 'blocked'
-    ? mark('idle', 'lock', 'Bloqueado')
-    : mark('warn', 'warn', 'Permitido')
+function lockState({ folder }: Repository, guard: Guard | string | undefined) {
+  if (!folder) return mark('idle', 'dash', 'Sem pasta local')
+  if (typeof guard !== 'object') {
+    const reason = guard ? `<small>${esc(guard)}</small>` : ''
+    return mark('warn', 'warn', 'Sem leitura') + reason
+  }
+  return `<span class="repo-lock">${lockMark('Commit', guard.commit)}${lockMark('Push', guard.push)}</span>`
 }
 
 const columns = [
   { label: 'Repositório' },
-  { label: 'Serviço', optional: true },
-  { label: 'Pasta local', optional: true },
-  { label: 'Commit' },
-  { label: 'Push' },
-  { label: 'Cadastro', optional: true },
+  { label: 'Edição pelos agentes', optional: true },
+  { label: 'Commit e push pelos agentes', optional: true },
+  { label: 'Trava no Git' },
+  { label: 'Abrir', quiet: true },
 ]
 
-const cells = (space: Workspace) => (repository: Repository) => {
-  const { name, host, folder } = repository
-  const guard = space.guards.get(name)
+interface Listed {
+  name: string
+  role: Role
+  host: Repository['host']
+  lockHtml: string
+}
+
+function cells({ name, role, host, lockHtml }: Listed) {
   const link = `<a href="${esc(href('permissions', { name }))}">${esc(name).replace('/', '/<wbr>')}</a>`
   return [
-    typeof guard === 'string' ? twoLines(link, guard) : link,
-    hosts[host],
-    folder ? code(folder) : 'Sem pasta local',
-    lockState(repository, guard, 'commit'),
-    lockState(repository, guard, 'push'),
-    textLink({ href: href('repos', { edit: name }), label: 'Alterar' }),
+    asset(kindTile(name, role), link, `${roles[role]} · ${hosts[host]}`),
+    mark('idle', 'lock', 'Somente leitura'),
+    mark('idle', 'lock', 'Proibidos'),
+    lockHtml,
+    rowArrow(),
   ]
 }
 
-function group(space: Workspace, product: Product, role: Role) {
-  const items = product.repositories.filter((item) => item.role === role)
-  const body = items.length
-    ? table({ label: roles[role], columns, rowsHtml: items.map(cells(space)) })
-    : empty({ title: 'Nenhum repositório com este papel.', icon: 'branch' })
-  return panel(roles[role], body)
-}
+const list = (items: Listed[]) =>
+  table({ label: 'Repositórios', columns, rowsHtml: items.map(cells) })
 
-/** Both roles, always, so that a missing one is visible. */
-export const repositoryGroups = (space: Workspace, product: Product) =>
-  group(space, product, 'product') + group(space, product, 'tests')
-
-const hostChoices = [
-  { value: 'github', title: 'GitHub', text: 'Lido pelo GitHub CLI deste computador.' },
-  { value: 'gitlab', title: 'GitLab', text: 'Lido com a variável GITLAB_TOKEN.' },
-]
-const roleChoices = [
-  { value: 'product', title: roles.product, text: 'O que será testado.' },
-  { value: 'tests', title: roles.tests, text: 'A AXIOM lê as execuções deste repositório.' },
-]
-
-/** The name and the service identify a saved repository, so editing keeps both. */
-function identity(existing: Repository | undefined, value: (name: keyof Repository) => string) {
-  if (existing) return hidden('name', existing.name) + hidden('host', existing.host)
-  return (
-    textField({
-      name: 'name',
-      label: 'Repositório',
-      value: value('name'),
-      help: 'Como dono/nome ou o endereço completo.',
-      required: true,
-      mono: true,
-    }) +
-    choices({
-      name: 'host',
-      legend: 'Serviço',
-      options: hostChoices,
-      selected: value('host') || 'github',
-    })
+/** Product code before tests, each with the lock read from its clone. */
+export function repositoryTable(space: Workspace, repositories: Repository[]) {
+  const ordered = repositories.toSorted(
+    (a, b) => Number(a.role === 'tests') - Number(b.role === 'tests'),
+  )
+  return list(
+    ordered.map((repository) => ({
+      ...repository,
+      lockHtml: lockState(repository, space.guards.get(repository.name)),
+    })),
   )
 }
 
-function fields(existing: Repository | undefined, values: URLSearchParams | undefined) {
-  const value = (name: keyof Repository) => values?.get(name) ?? existing?.[name] ?? ''
-  return (
-    identity(existing, value) +
-    choices({
-      name: 'role',
-      legend: 'Papel',
-      options: roleChoices,
-      selected: value('role') || 'product',
-    }) +
-    textField({
-      name: 'folder',
-      label: 'Pasta local (opcional)',
-      value: value('folder'),
-      help: 'Caminho completo da cópia neste computador. Com ela, a AXIOM pode travar commit e push. Em um repositório de testes, também roda os testes.',
-      mono: true,
-    })
-  )
-}
+/** Service of a project that comes from the profile. */
+export const profileHost = (space: Workspace, project: string): Repository['host'] =>
+  space.profile.sources.github?.includes(project) ? 'github' : 'gitlab'
 
-/** Add a repository, or change the one named by `edit`. */
-export function repositoryForm(props: Props, product: Product) {
-  const existing = product.repositories.find((item) => item.name === props.params.get('edit'))
-  const body = form({
-    csrf: props.key,
-    id: '',
-    op: 'repo-connect',
-    label: existing ? 'Salvar repositório' : 'Adicionar repositório',
-    kind: 'primary',
-    bodyHtml: fields(existing, typed(props, 'repo-connect')),
+/** Projects that come from the profile. There is no clone, so there is no lock to read. */
+export function profileTable(space: Workspace, projects: string[]) {
+  const lockHtml = mark('idle', 'dash', 'Sem clone') + '<small>Não há trava para ler.</small>'
+  const listed = (name: string): Listed => ({
+    name,
+    role: 'tests',
+    host: profileHost(space, name),
+    lockHtml,
   })
-  const cancel = existing ? textLink({ href: href('repos'), label: 'Adicionar outro' }) : ''
-  return panel(existing ? 'Alterar ' + existing.name : 'Adicionar repositório', body, cancel)
+  return list(projects.map(listed))
 }
+
+const steps: readonly (readonly [IconName, string])[] = [
+  ['branch', 'Original só para leitura'],
+  ['flask', 'Cópia sem commit ou push'],
+  ['doc', 'Relatório com alterações'],
+]
+
+/** The only exception to read-only access, and the way to what it still requires. */
+export function performanceLab() {
+  const step = ([symbol, text]: (typeof steps)[number], position: number) =>
+    `<li>${position ? icon('arrow', 15) : ''}${icon(symbol)}<span>${esc(text)}</span></li>`
+  return `<section class="panel"><div class="repo-lab">${tile('perf', 'run')}<div><h2>Laboratório de performance</h2><p>Apenas a análise de performance pode editar uma cópia temporária.</p></div>${textLink({ href: href('isolation'), label: 'Ver isolamento', icon: 'arrow' })}</div><ol class="repo-flow">${steps.map(step).join('')}</ol></section>`
+}
+
+/** Text of a folder as it was typed, or what is missing. */
+export const folderValue = (folder: string) => (folder ? code(folder) : 'Sem pasta local')

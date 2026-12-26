@@ -18,7 +18,7 @@ function expand(open){
 }
 menu.onclick=()=>expand(!side.classList.contains('open'))
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&side.classList.contains('open')){expand(false);menu.focus()}})
-document.querySelector('input[type=search]')?.addEventListener('input',event=>{
+document.querySelector('input[type=search]:not([name])')?.addEventListener('input',event=>{
  let found=0
  const wanted=event.target.value.toLowerCase().trim().replace(/^#/,'')
  for(const ticket of document.querySelectorAll('.ticket')){
@@ -28,6 +28,15 @@ document.querySelector('input[type=search]')?.addEventListener('input',event=>{
  document.querySelector('#missing').hidden=!!found
 })
 let dirty=false
+document.addEventListener('change',event=>{
+ if(!event.target.matches('input[name=effort]'))return
+ const link=document.querySelector('a[href*="view=mission-team"]')
+ if(link){
+ const url=new URL(link.href)
+ url.searchParams.set('effort',event.target.value)
+ link.href=url.href
+ }
+})
 document.addEventListener('input',event=>{if(event.target.matches('textarea,.input'))dirty=true})
 document.addEventListener('submit',()=>{dirty=false})
 addEventListener('beforeunload',event=>{if(dirty)event.preventDefault()})
@@ -45,13 +54,14 @@ async function follow(){
  const next=new DOMParser().parseFromString(await response.text(),'text/html').querySelector('main')
  if(next&&next.innerHTML!==main.innerHTML){
  const active=document.activeElement
- const op=active?.form?.elements.op?.value,address=main.contains(active)&&active.getAttribute('href')
+ const sent=form=>[form.elements.op?.value,form.elements.id?.value].join()
+ const op=active?.form?.elements.op&&sent(active.form),address=main.contains(active)&&active.getAttribute('href')
  const same=part=>[...part.querySelectorAll('a')].filter(link=>link.getAttribute('href')===address)
  const position=address?same(main).indexOf(active):-1
  const draft=next.querySelector('textarea')
  if(draft)draft.value=draft.textContent
  main.replaceWith(next)
- if(op)for(const form of next.querySelectorAll('form'))if(form.elements.op.value===op)form.querySelector('button').focus({preventScroll:true})
+ if(op)for(const form of next.querySelectorAll('form'))if(form.elements.op&&sent(form)===op)form.querySelector('button').focus({preventScroll:true})
  if(address)same(next)[position]?.focus({preventScroll:true})
  }
  }catch{main.dataset.live='false';const hint=document.createElement('p');hint.innerText='Atualização pausada. Recarregue a página para retomar.';main.prepend(hint)}finally{setTimeout(follow,650)}
