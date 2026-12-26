@@ -57,15 +57,18 @@ async function measureInput(mode: (typeof measurements)[number]) {
   return result
 }
 
+function measureSentinel() {
+  const result = runSentinel()
+  if (result.totals.failed) process.exitCode = 2
+  return result
+}
+
 async function run() {
   const { values } = parseArgs({ options })
   const mode = measurements.find((key) => values[key])
   if (mode || values.sentinel) {
     requireThat(Object.values(values).filter(Boolean).length === 1, 'Use one measurement at a time')
-    if (mode) return measureInput(mode)
-    const result = runSentinel()
-    if (result.totals.failed) process.exitCode = 2
-    return result
+    return mode ? measureInput(mode) : measureSentinel()
   }
   requireThat(!values.external || values.study, 'Use --external only with --study')
   requireThat(!values.diagnose || values.external, 'Diagnosis requires external study cases')
