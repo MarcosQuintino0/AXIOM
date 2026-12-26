@@ -2,7 +2,7 @@
 
 ## O que mudou
 
-A V40.1 mede regressões. Mantém a busca da V40. Com as mesmas fontes, parâmetros e perguntas, não houve perda individual de cobertura entre V36 e V40 nas comparações corrigidas abaixo. Também não houve ganho. Há uma perda conhecida ao mudar a coleção, mesmo com saldo positivo. Não há prova de que os agentes encontrem mais defeitos.
+A V40.1 mede regressões. Mantém a busca da V40. Com as mesmas fontes, parâmetros e perguntas, não houve perda individual de cobertura entre V36 e V40 nas comparações corrigidas abaixo. Também não houve ganho. Ao mudar a coleção houve uma perda com cinco posições e outra com dez, mesmo com saldo positivo. Não há prova de que os agentes encontrem mais defeitos.
 
 Usamos os [dois commits e critérios registrados](../experiments/2026-12-26-acervo-regressao.md) antes da coleta. V36 corresponde a 998822c34eb4ea32bf3dc9ebd76d1de180decc64 e V40 a c5af57b40d82da7a6c56c40f25e5743ea9ad7046. Não há diferenças em `src` nem no medidor original entre esses dois pontos. Repetimos tarefas antigas em duas revisões, sem reconstruir cada versão intermediária.
 
@@ -39,7 +39,7 @@ A [segunda passagem](../experiments/2026-12-26-acervo-dez.md) manteve 6.000 cara
 
 Nenhuma perda de acerto ao abrir mais vagas nesses pares. Na consulta comum da V18 as linhas fora da resposta esperada passaram de 563 para 922. Esse volume não mede falsos alarmes. Na V21, entre as 30 lacunas, três pacotes da consulta comum ficaram vazios com cinco ou dez posições. Com expansões e dez posições, apenas um ficou vazio. Receber texto não garante que o agente vá reconhecer a falta de resposta.
 
-Na V18 o perfil histórico reuniu todas as linhas entre as candidatas em 123/200. Em 37 das 40 perguntas distribuídas, já faltava evidência antes do corte. Na V21 o conjunto inicial estava completo em 117/150 e em 12/30 das distribuídas. Primeiro medir como recuperar a parte ausente sem inundar o agente com linhas extras. Preservar o padrão atual.
+Na V18 o perfil histórico reuniu todas as linhas entre as candidatas em 123/200. Em 37 das 40 perguntas distribuídas, já faltava evidência antes do corte. Na V21 o conjunto inicial estava completo em 117/150 e em 12/30 das distribuídas. Cruzamos as perguntas pela ordem congelada e identidade de cada entrada, conferindo os registros originais da lista de candidatas. Nas duas revisões, as três perguntas distribuídas acertadas com dez na V18 são exatamente as três que já tinham todas as candidatas. Na V21 as doze com todas as candidatas também são as doze acertadas com dez. Primeiro medir como recuperar a parte ausente sem inundar o agente com linhas extras. Preservar o padrão atual.
 
 ## A mudança de fontes tem um custo
 
@@ -51,7 +51,9 @@ Repetimos 90 perguntas, incluindo 18 lacunas, com duas coleções e três limite
 | Inicial, dez posições | 39/72 | 46/72 | 8 | 1 |
 | Ampliado, dez posições | 46/72 | 46/72 | 0 | 0 |
 
-Com dez dos dois lados, um trecho de CSV saiu dos resultados no segundo grupo de produtos. A troca de catálogo pode deslocar provas anteriores. Os 21/24 em duas fontes com R10, contra 12/24 na base de cinco, descrevem seis produtos sintéticos diferentes do lote difícil da V18.
+O ganho de 14 combina catálogo e vagas. Isolando apenas a troca de catálogo, em ambas as revisões, houve cinco ganhos e uma perda com cinco posições e oito ganhos e uma perda com dez. Cruzamos os identificadores e confirmamos perdas em duas perguntas distintas, ambas não críticas, no segundo grupo de produtos. Com cinco a prova ainda estava disponível. Com dez faltava um trecho de CSV. Abrir cinco vagas adicionais no catálogo ampliado trouxe dez ganhos sem perdas. O formato curto preservou o resultado.
+
+Os 21/24 em duas fontes com R10, contra 12/24 na base de cinco, descrevem seis produtos sintéticos diferentes do lote difícil da V18. A consulta comum nesses produtos não usa expansões e aceita rotas alternativas de prova na correção.
 
 ## Calibração, regras e decisões
 

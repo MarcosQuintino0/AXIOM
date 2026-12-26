@@ -25,12 +25,13 @@ Para a [prova externa](medicao-conhecimento.md#comparação-v5-a-v10), acrescent
 No checkout que contém a V40.1, forneça os dois relatórios inteiros por entrada padrão. Exemplo em PowerShell 7 com os SHAs e caminhos já definidos pelo responsável pela avaliação.
 
 ```powershell
-$par = @{
-  protocol = 'knowledge-history/1'
-  baseline = @{revision=$shaAntes; study=(Get-Content -LiteralPath $antes -Raw | ConvertFrom-Json)}
-  candidate = @{revision=$shaDepois; study=(Get-Content -LiteralPath $depois -Raw | ConvertFrom-Json)}
-}
-$par | ConvertTo-Json -Depth 32 -Compress | npm run --silent knowledge:benchmark -- --history
+if ($shaAntes -cnotmatch '^[0-9a-f]{40}$' -or $shaDepois -cnotmatch '^[0-9a-f]{40}$') { throw "SHA inválido." }
+$par = @"
+{"protocol":"knowledge-history/1",
+ "baseline":{"revision":"$shaAntes","study":$(Get-Content -LiteralPath $antes -Raw -Encoding utf8)},
+ "candidate":{"revision":"$shaDepois","study":$(Get-Content -LiteralPath $depois -Raw -Encoding utf8)}}
+"@
+$par | npm run --silent knowledge:benchmark -- --history
 if ($LASTEXITCODE -ne 0) { throw "Conferir regressão ou falha de medição." }
 ```
 
