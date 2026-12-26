@@ -12,8 +12,10 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 
+import { parseConfig } from '../../scripts/acervo/config.js'
 import { discover } from '../../scripts/acervo/discovery.js'
 import { applyPreparation, previewPreparation } from '../../scripts/acervo/preparation.js'
+import { readSources } from '../../scripts/acervo/sources.js'
 import { publish } from '../../scripts/acervo/staging.js'
 
 const config = {
@@ -45,6 +47,25 @@ function fixture(t: TestContext) {
   }
   return { base, original, save, qaRoot }
 }
+
+test('the read budget also pays for binary and undecodable files before the next file', async (t) => {
+  const { original, save } = fixture(t)
+  save('a.txt', 'a\0')
+  writeFileSync(join(original, 'b.md'), Buffer.from([0xff]))
+  save('c.txt', 'ok')
+  const files = await discover(original, ['.'])
+  const load = (limit: number) => readSources(original, files, parseConfig(config), limit)
+  const short = await load(4)
+  assert.equal(short.omissions.length, 2)
+  assert.equal(short.sources.length, 0)
+  assert.match(short.blockers.join(), /Volume/)
+  const exact = await load(5)
+  assert.deepEqual(exact.blockers, [])
+  assert.deepEqual(
+    exact.sources.map(({ path }) => path),
+    ['c.txt'],
+  )
+})
 
 test('blank lines count toward the raw batch limit and the copy passes the core preview', async (t) => {
   const { original, save, qaRoot } = fixture(t)

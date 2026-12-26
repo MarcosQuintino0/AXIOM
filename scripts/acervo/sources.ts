@@ -57,13 +57,20 @@ async function requireUnchanged(root: string, path: string, before: BigIntStats)
   )
 }
 
-async function readOriginal(root: string, path: string): Promise<Withheld | { content: string }> {
+async function readOriginal(
+  root: string,
+  path: string,
+  budget: { remaining: number },
+): Promise<Withheld | { content: string } | null> {
   const { file, entry } = await locate(root, path)
   const size = Number(entry.size)
   if (entry.nlink !== 1n) return { reason: 'arquivo com mais de um link' }
   if (size > maxFileBytes) return { reason: 'arquivo acima de 256 KB' }
+  if (size > budget.remaining) return null
+  // Decoding can fail after reading every byte. Charge the file before opening it.
+  budget.remaining -= size
   try {
-    const content = originalContent(await boundedText(file, maxFileBytes), size)
+    const content = originalContent(await boundedText(file, size), size)
     await requireUnchanged(root, path, entry)
     return { content }
   } catch (error) {
@@ -135,12 +142,17 @@ function prepare(
 }
 
 /** Withhold each unsafe file with its reason. A failed read blocks the whole preparation. */
-export async function readSources(root: string, found: Discovery, config: PreparationConfig) {
+export async function readSources(
+  root: string,
+  found: Discovery,
+  config: PreparationConfig,
+  limit = maxReadBytes,
+) {
   const sources: PreparedSource[] = []
   const omissions = [...found.omissions]
   const blockers = [...found.blockers]
   const names = new Set<string>()
-  let bytes = 0
+  const budget = { remaining: Math.min(limit, maxReadBytes) }
   for (const path of blockers.length ? [] : found.files) {
     const name = path.normalize('NFC').toLowerCase()
     if (names.has(name)) {
@@ -149,17 +161,19 @@ export async function readSources(root: string, found: Discovery, config: Prepar
     }
     names.add(name)
     try {
-      const original = await readOriginal(root, path)
+      const original = await readOriginal(root, path, budget)
+      if (!original) {
+        blockers.push(
+          'Volume acima do limite de leitura. Restrinja "folders" a uma parte do produto.',
+        )
+        break
+      }
       const result = 'reason' in original ? original : prepare(path, original.content, config)
       if ('reason' in result) omissions.push({ path, reason: result.reason })
       else sources.push(result)
-      if ('content' in original) bytes += Buffer.byteLength(original.content)
     } catch {
       blockers.push('Arquivo ilegível ou alterado durante a leitura: ' + path)
     }
-    if (bytes <= maxReadBytes) continue
-    blockers.push('Volume acima de 64 MB. Restrinja "folders" a uma parte do produto.')
-    break
   }
   return { sources, omissions, blockers }
 }

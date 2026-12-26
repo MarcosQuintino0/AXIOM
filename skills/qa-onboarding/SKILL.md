@@ -31,4 +31,4 @@ Quando a conferência exigir várias fontes, ofereça a [leitura com dez referê
 
 Para uma suíte de API autorizada, use o [intercâmbio](../../docs/automacao-intercambio.md) para propor evidências. Confira vínculos, escopo e a prévia antes de aplicar. Uma divergência não confirma a regra. Em avaliação cega, não faça intercâmbio.
 
-O [perfil](contracts/capabilities.json), a [entrada](contracts/input.schema.json) e a [saída](contracts/output.schema.json) descrevem a decisão da skill sobre a coleta.
+O [perfil](contracts/capabilities.json) identifica as ferramentas. A [entrada](contracts/input.schema.json) e a [saída](contracts/output.schema.json) descrevem a decisão sobre a sincronização após a preparação. Copiar arquivos ainda não grava na base.
