@@ -48,6 +48,23 @@ function fixture(t: TestContext) {
   return { base, original, save, qaRoot }
 }
 
+test('an assessment tree cannot join a collection through discovery or a nested grant', async (t) => {
+  const { original, save, qaRoot } = fixture(t)
+  save('handbook/intro.md', 'Public reference')
+  save('docs/Evals/results/report.md', 'Withheld assessment material')
+  save('docs/benchmarks/answers.txt', 'Private control')
+  save('docs/performance-benchmarks.md', 'Public metric definitions')
+  const result = await discover(original, ['.'])
+  assert.deepEqual(result.files, ['docs/performance-benchmarks.md', 'handbook/intro.md'])
+  assert.equal(result.omissions.length, 2)
+  assert.ok(result.omissions.every((entry) => entry.reason === 'pasta de avaliação'))
+  for (const folder of ['docs/Evals/results', 'docs/benchmarks']) {
+    assert.throws(() => parseConfig({ ...config, folders: [folder] }))
+    const qa = qaRoot(folder.split('/').at(-1) ?? 'target')
+    await assert.rejects(previewPreparation(qa, join(original, folder), 'config.json'), /avaliação/)
+  }
+})
+
 test('the read budget also pays for binary and undecodable files before the next file', async (t) => {
   const { original, save } = fixture(t)
   save('a.txt', 'a\0')

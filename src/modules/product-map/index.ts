@@ -2,7 +2,7 @@ import type { MapLayer, ProductInput, ReportScope } from '../../contracts/produc
 import { requireThat as check } from '../../core/shared/assertions.js'
 import { digest } from '../../core/shared/hash.js'
 import { refreshCatalog, scanProduct } from './catalog.js'
-import { appendSessions, applyKnowledge } from './connections.js'
+import { appendSessions, applyKnowledge, applyReferencedKnowledge } from './connections.js'
 import { buildProductReport } from './engine/index.js'
 import { manifestBytes, publishMap, readMapJson, relativeSource, sourceRoots } from './files.js'
 import { isPlanMode, planCommand } from './handoff/index.js'
@@ -15,6 +15,7 @@ import {
 } from './routing/index.js'
 import { printProductMap, renderProductMap } from './ui/index.js'
 import { catalogFields, fields, parseCatalog } from './validation.js'
+import { queryWork, type WorkAnswer } from './work.js'
 
 export { requiredResponseField, requiredResponseFields } from './equivalence.js'
 
@@ -79,15 +80,16 @@ async function draftCatalog(root: string, file: string, roots: Map<string, strin
   }
 }
 
-/** Resolve the same authority, recorded sessions and inventory for the map and its consumers. */
-export async function resolveProductCatalog(
+/** Validate the whole catalog, then import sessions only for the criteria kept by `authorize`. */
+async function resolveCatalog(
   root: string,
   value: unknown,
   roots: Map<string, string>,
+  authorize: typeof applyKnowledge,
 ) {
   const raw = fields(value, catalogFields)
   const catalog = parseCatalog(raw)
-  const authorized = applyKnowledge(root, catalog, raw.knowledge)
+  const authorized = authorize(root, catalog, raw.knowledge)
   const scoped = await appendSessions(root, authorized, raw.sessions, catalog)
   const { input, changes, scope } = await refreshCatalog(root, roots, scoped, raw.inventory)
   const withheld = catalog.criteria.length - scoped.criteria.length
@@ -97,6 +99,16 @@ export async function resolveProductCatalog(
   return { input, changes, scope, withheld, duplicateCount }
 }
 
+/** Resolve the same authority, recorded sessions and inventory for the map and its consumers. */
+export function resolveProductCatalog(root: string, value: unknown, roots: Map<string, string>) {
+  return resolveCatalog(root, value, roots, applyKnowledge)
+}
+
+/** Resolve only criteria with an authorized reference; `withheld` counts all the others. */
+function resolveWorkCatalog(root: string, value: unknown, roots: Map<string, string>) {
+  return resolveCatalog(root, value, roots, applyReferencedKnowledge)
+}
+
 /** Read-only query of one reviewed criterion; it never exports a report or writes state. */
 async function criterionCommand(root: string, [map, request, ...grants]: string[]) {
   check(
@@ -104,6 +116,18 @@ async function criterionCommand(root: string, [map, request, ...grants]: string[
     'Expected product-map criterion MAP.json REQUEST.json [alias=directory ...]',
   )
   return queryCriterion(root, relativeSource(map), relativeSource(request), sourceRoots(grants))
+}
+
+/** Read-only search for existing work about a topic, without knowing criterion IDs. */
+async function workCommand(root: string, [map, request, ...grants]: string[]) {
+  check(map && request, 'Expected product-map work MAP.json REQUEST.json [alias=directory ...]')
+  const files = {
+    root,
+    map: relativeSource(map),
+    request: relativeSource(request),
+    roots: sourceRoots(grants),
+  }
+  return queryWork(files, resolveWorkCatalog)
 }
 
 /** Export modes write only new, isolated QA snapshots. */
@@ -132,12 +156,22 @@ async function exportCommand(root: string, [mode, path, ...grants]: string[]) {
 type CriterionResult = Awaited<ReturnType<typeof queryCriterion>>
 type ExportResult = Awaited<ReturnType<typeof exportCommand>>
 type PlanResult = Awaited<ReturnType<typeof planCommand>>
+type CommandResult =
+  | ExportResult
+  | CriterionResult
+  | WorkAnswer
+  | PlanResult
+  | LookupResult
+  | RebuildResult
+  | RecoveryResult
 
 /** Read-only query of one reviewed criterion. */
 export function productMapCommand(
   root: string,
   args: ['criterion', ...string[]],
 ): Promise<CriterionResult>
+/** Read-only search for existing work about a topic of the exact delivery. */
+export function productMapCommand(root: string, args: ['work', ...string[]]): Promise<WorkAnswer>
 /** Opt-in handoff of one planned risk; only plan-record writes, and only to the plan store. */
 export function productMapCommand(
   root: string,
@@ -164,20 +198,11 @@ export function productMapCommand(
   args: ['scan' | 'render' | 'pdf', ...string[]],
 ): Promise<ExportResult>
 /** Standalone workspace command dispatched from untyped CLI arguments. */
-export function productMapCommand(
-  root: string,
-  args: string[],
-): Promise<
-  ExportResult | CriterionResult | PlanResult | LookupResult | RebuildResult | RecoveryResult
->
-export function productMapCommand(
-  root: string,
-  args: string[],
-): Promise<
-  ExportResult | CriterionResult | PlanResult | LookupResult | RebuildResult | RecoveryResult
-> {
+export function productMapCommand(root: string, args: string[]): Promise<CommandResult>
+export function productMapCommand(root: string, args: string[]): Promise<CommandResult> {
   const [mode, ...rest] = args
   if (mode === 'criterion') return criterionCommand(root, rest)
+  if (mode === 'work') return workCommand(root, rest)
   if (mode === 'index-rebuild' || mode === 'index-recover' || mode === 'lookup')
     return routingCommand(root, mode, rest)
   if (isPlanMode(mode)) return planCommand(root, mode, rest)

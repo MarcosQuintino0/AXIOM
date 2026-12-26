@@ -5,6 +5,8 @@ description: Montar mapas de cobertura de automação por produto, consultar con
 
 # Inteligência de QA
 
+Para localizar trabalho já feito por assunto, o [mapa por assunto](../../docs/mapa-cobertura.md#localizar-trabalho-por-assunto) é opcional. Use `product-map work` só em pedido direto assistido com entrega exata, catálogo, base, inventário e sessões concedidos. Em avaliação cega ou delegação, pule essa consulta. Confirme o enunciado na fonte revisada e a prova por camada com `product-map criterion`. Uma pista, uma execução manual ou um teste de outra camada não comprovam a automação procurada.
+
 **Limites de QA.** Frontend e backend são somente leitura. Nunca crie, edite, mova ou exclua arquivos do produto, nem temporariamente, por scripts, ferramentas ou subagentes. Descreva a correção no relatório. Grave artefatos apenas no espaço de QA autorizado, separado dos fontes. Repasse estes limites a cada subagente.
 
 Durante o QA, mantenha o Git somente leitura. Nos projetos investigados, cada operação de versionamento exige autorização explícita do usuário por repositório e branch. Autorizar commit não autoriza push.

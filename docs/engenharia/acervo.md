@@ -75,7 +75,21 @@ Prefira a primeira para preservar os diagnósticos completos. A segunda é uma o
 
 Se houver lacuna registrada, fonte excluída, decisão, conflito, material desatualizado, derivado ou estruturado, ou se a leitura não couber, volte à primeira opção. `incomplete` indica cortes da consulta. Confira também `partial` em `preparation.json` para saber se a coleta deixou material de fora. Uma citação pode ter palavras em comum com a pergunta e ainda faltar a prova. Declare a lacuna. Não use uma coleção parcial para substituir a vigente.
 
+## Pistas experimentais entre documentos
+
+Para procurar uma segunda fonte em coleção simples autorizada, use o recorte assistido da leitura anterior. A pergunta deve vir da tarefa.
+
+```powershell
+npm run --silent acervo -- trails $pasta scope.json catalog.json "devolução de pagamentos"
+```
+
+O campo `primary` conserva a busca de investigação com limite de 15 resultados. `extras` usa apenas as vagas livres até 15 e o saldo dos 6.000 caracteres do contexto e das pistas. Continuações pertencem ao resultado original. A mensagem e o envelope do comando ficam fora desse orçamento. Termos raros em comum sugerem outras fontes. Confira a origem e a vigência antes de citar. Pode haver pistas irrelevantes. Uma lista vazia deixa a questão em aberto. A leitura usual continua igual.
+
+A preparação ignora diretórios chamados `evals` e `benchmarks` e recusa uma raiz dentro deles. Isso não identifica respostas misturadas a documentos comuns nem remove cópias antigas. Mantenha o material de correção fora das fontes e sem acesso pelo executor. Para localizar verificações em outra camada, consulte o [mapa por assunto](../mapa-cobertura.md#localizar-trabalho-por-assunto).
+
 ## Alcance
+
+A coleta deixa de fora pastas chamadas `evals` ou `benchmarks`, inclusive ao pedir diretamente uma subpasta delas. Revise omissões na prévia. Para documentação legítima guardada nesses locais use o cadastro revisado de fontes individuais. Essa precaução por nome não reconhece respostas copiadas em outros locais. No laboratório mantenha o material de correção fora das raízes acessíveis ao operador e entregue somente os arquivos previstos para cada missão.
 
 Textos locais UTF-8 em formatos suportados incluem Markdown, texto simples e arquivos de linguagens reconhecidas. PDFs, CSVs e fontes não reconhecidas ficam fora. Arquivos com declaração `@claim` exigem revisão manual antes de poder afetar regras ou vocabulário. Não trate uma pasta ignorada como se seus arquivos tivessem sido analisados.
 

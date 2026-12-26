@@ -2,7 +2,7 @@
 
 Abra o frontend para consultar telas ou o backend para consultar operações. Selecione o módulo e abra a linha desejada. O ícone de informação mostra a fonte, o que o teste compara, o resultado e as pendências. No celular, use **Módulos** para voltar. A navegação usa âncoras, CSS com `:has()` e controles nativos, sem scripts ou conexão. Use o PDF se o visualizador limitar a navegação.
 
-Consulte os [resultados e limites da avaliação](../evals/results/mapa-cobertura.md) para entender o que foi testado.
+O inventário pode omitir telas dinâmicas. Confira os critérios e as comparações na entrega atual. Em avaliação cega não consulte mapas, históricos nem resultados de outras rodadas.
 
 ## Experimente com dados sintéticos
 
@@ -74,6 +74,30 @@ Copie os hashes dos artefatos registrados e fixe no vínculo o hash do plano com
 Para ganhar crédito em uma camada, compare um valor observado nela. Uma leitura do DOM ou outra captura de interface comprova a tela. Uma leitura de API ou banco comprova o backend. Em uma espera de rede, apenas o campo de status da resposta pode identificar o backend. O estado do controlador e arquivos baixados não identificam a camada. Se reutilizar um nome de captura, vale a última anterior à comparação. Quando uma missão mede as duas camadas, indique um passo de comparação para cada uma. Um vínculo incompatível fica sem crédito e não invalida outro correto. Veja a [decisão sobre a origem da prova](arquitetura/decisoes/0013-origem-da-prova.md).
 
 A ponte relê o plano e o resultado em modo de leitura. Referência ausente, tentativa de salvar uma ação sem resultado ou valor esperado capturado da aplicação impedem o crédito. Procurar texto vazio em uma string também não comprova comportamento. A busca por um elemento vazio é válida para uma captura de lista ou uma leitura de tela com `texts`. Para confirmar uma execução de `texts`, o resultado registrado deve ser uma lista de textos. Esta ponte é conservadora e exige esperado literal. Um erro técnico de execução deixa a prova inconclusiva, inclusive quando a falha ocorre depois do passo, conforme o mapa de missão. Interrupção de uma comparação válida permanece inconclusiva. Hash adulterado interrompe a geração. Missões cegas não alimentam o mapa. Os [testes de missão](../tests/integration/product-map-evidence-session.test.ts) e os [testes de pareceres](../tests/integration/product-map-evidence-knowledge.test.ts) mostram os dois fluxos.
+
+## Localizar trabalho por assunto
+
+Em pedido direto e assistido, use esta leitura experimental se o operador concedeu o catálogo revisado, o inventário, as sessões, a base e as raízes necessárias para a entrega. A consulta resolve o inventário autorizado. Não a use em delegações com critério fechado ou em avaliação cega. O arquivo de pedido não concede acesso.
+
+```sh
+node src/cli.mjs --root C:/qa product-map work catalogo.json busca.json web=C:/apps/web
+```
+
+Exemplo de `busca.json` na pasta de QA. Copie a entrega inteira do catálogo e use seu mesmo `knowledge.scopeFile`, com data, fontes e acesso assistido. Descreva o efeito com as palavras do pedido.
+
+```json
+{
+  "schema": 1,
+  "blind": false,
+  "scopeFile": "scope.json",
+  "delivery": { "organization": "acme", "product": "loja", "version": "2.4.0", "environment": "lab", "profile": "padrao", "components": { "web": "a1b2c3d", "api": "e4f5a6b" } },
+  "text": "total exibido após salvar o pedido"
+}
+```
+
+O assunto aceita até 500 caracteres. `limit` aceita de 1 a 30 e começa em 10. `direct` indica termos em comum. `associated` indica o mesmo item e conteúdo revisado, com origem em `via`. Com `expand: true`, linhas `weak` são pistas para conferir se sobrar espaço. `brief: true` move as linhas para a tabela `brief.rows` e usa a ordem de `brief.columns`. Ambos começam desligados. `unknown`, cortes ou inventário incompleto deixam dúvidas em aberto.
+
+Esta consulta serve para localizar critérios. Abra o enunciado revisado na fonte vigente e consulte cada critério relevante pelo ID e revisão antes de decidir. A origem da cobertura pode ser diferente da origem da execução. Um resultado manual externo (`manual-external`) não prova que a automação rodou. A importação de sessões requer vínculos automatizados. Uma comparação de API não cobre a tela. Uma linha sem autoridade aprovada não traz a decisão. A ausência de resultado não justifica refazer ou descartar testes.
 
 ## Consultar um critério
 

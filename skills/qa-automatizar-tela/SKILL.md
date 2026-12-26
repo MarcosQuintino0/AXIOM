@@ -25,9 +25,11 @@ O esperado só pode vir de documento do produto, chamado, pedido ou resposta do 
 
 ## Etapas
 
+Para localizar uma comparação da API relacionada à tela, o [mapa por assunto](../../docs/mapa-cobertura.md#localizar-trabalho-por-assunto) é opcional. Use `product-map work` só em pedido direto assistido com entrega exata, catálogo, base, inventário e sessões concedidos. Em avaliação cega ou delegação, pule essa consulta. Confirme o enunciado na fonte revisada e a prova por camada com `product-map criterion`. Uma pista, uma execução manual ou um teste de outra camada não comprovam a automação procurada.
+
 `qa` abaixo é a CLI do kit. Siga a ordem: ela existe para você não se deixar levar pelo código.
 
-1. **Receber.** Leia o pedido inteiro e os documentos indicados. Procure na base do produto só o que trata desta tela, com busca por termo antes de abrir arquivos longos. Diga em uma frase para que a tela serve e quem a usa. Se faltar endereço, acesso ou autorização de ambiente, pergunte uma vez.
+1. **Receber.** Leia o pedido inteiro e os documentos concedidos. Em avaliação cega, não consulte nem alimente o Acervo, mapas, histórico ou resultados de avaliações. Na delegação, use somente o critério citado e a revisão recebida, sem nova consulta. Em pedido direto com autorização para o produto e a entrega, procure na base só o que trata desta tela. Diga em uma frase para que a tela serve e quem a usa. Se faltar endereço, acesso ou autorização de ambiente, pergunte uma vez.
 2. **Criar a suíte.** `qa automation web create PASTA NOME --endereco http://127.0.0.1:PORTA`, em pasta vazia e fora do produto. Dentro dela, `npm install` e `npx playwright install chromium`. Se já existe uma suíte, use a dela e siga o padrão que ela tem.
 3. **Escrever as regras, antes de abrir a tela ou o código.** Em `tools/plano.json`, registre fontes, regras com o `trecho` copiado da fonte e perguntas. O [formato](references/plano.md) traz tudo o que o arquivo aceita e o que a prova cobra. Copie o pedido para `docs/fontes/` sem mudar as palavras. Rode `qa automation web check PASTA` já aqui.
 4. **Olhar a tela.** Preencha `suporte/acesso.ts` e rode `node tools/mapa.ts pedidos/novo --perfil NOME` (rota sem a barra inicial). Use `--passos` para ver diálogos e erros. Abra o código-fonte só para dúvida pontual de localização, preparo ou limpeza. Anote em `docs/sistema.md` o que a próxima pessoa vai precisar. Cada diferença entre regra e tela segue a tabela acima.

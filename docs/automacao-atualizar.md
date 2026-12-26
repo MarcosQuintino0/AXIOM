@@ -204,5 +204,5 @@ evitar copiar caminhos externos.
 O núcleo inclui seu próprio `tools/core/package.json` privado para carregar
 o relatório como módulo ES mesmo em uma suíte CommonJS. O arquivo fica
 local, sem publicação no npm nem mudança no tipo de módulo da suíte.
-Consulte os [resultados de atualização](../evals/results/automacao-20261215.md)
-para o teste em cópias de quatro repositórios públicos e os limites da medição.
+O ensaio de atualização usou cópias de quatro repositórios públicos.
+Verifique a compatibilidade na suíte autorizada antes de concluir a atualização.

@@ -54,9 +54,15 @@ function fileOmission(entry: Dirent) {
   return documents.has(extension) || programs.has(extension) ? null : 'formato não suportado'
 }
 
+/** Treat assessment directories consistently at the root and inside the collection. */
+export function isAssessmentFolder(name: string) {
+  return /^(?:evals|benchmarks)$/i.test(name)
+}
+
 /** Explain why a folder name is never entered, whether found by the walk or granted by name. */
 export function folderOmission(name: string) {
   if (name.startsWith('.')) return 'pasta oculta'
+  if (isAssessmentFolder(name)) return 'pasta de avaliação'
   return generated.has(name.toLowerCase()) ? 'pasta gerada ou de dependências' : null
 }
 
