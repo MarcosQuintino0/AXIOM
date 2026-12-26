@@ -15,6 +15,7 @@ import {
 } from './routing/index.js'
 import { printProductMap, renderProductMap } from './ui/index.js'
 import { catalogFields, fields, parseCatalog } from './validation.js'
+import { queryWork, type WorkAnswer } from './work.js'
 
 export { requiredResponseField, requiredResponseFields } from './equivalence.js'
 
@@ -106,6 +107,18 @@ async function criterionCommand(root: string, [map, request, ...grants]: string[
   return queryCriterion(root, relativeSource(map), relativeSource(request), sourceRoots(grants))
 }
 
+/** Read-only search for existing work about a topic, without knowing criterion IDs. */
+async function workCommand(root: string, [map, request, ...grants]: string[]) {
+  check(map && request, 'Expected product-map work MAP.json REQUEST.json [alias=directory ...]')
+  const files = {
+    root,
+    map: relativeSource(map),
+    request: relativeSource(request),
+    roots: sourceRoots(grants),
+  }
+  return queryWork(files, resolveProductCatalog)
+}
+
 /** Export modes write only new, isolated QA snapshots. */
 async function exportCommand(root: string, [mode, path, ...grants]: string[]) {
   check(
@@ -132,12 +145,22 @@ async function exportCommand(root: string, [mode, path, ...grants]: string[]) {
 type CriterionResult = Awaited<ReturnType<typeof queryCriterion>>
 type ExportResult = Awaited<ReturnType<typeof exportCommand>>
 type PlanResult = Awaited<ReturnType<typeof planCommand>>
+type CommandResult =
+  | ExportResult
+  | CriterionResult
+  | WorkAnswer
+  | PlanResult
+  | LookupResult
+  | RebuildResult
+  | RecoveryResult
 
 /** Read-only query of one reviewed criterion. */
 export function productMapCommand(
   root: string,
   args: ['criterion', ...string[]],
 ): Promise<CriterionResult>
+/** Read-only search for existing work about a topic of the exact delivery. */
+export function productMapCommand(root: string, args: ['work', ...string[]]): Promise<WorkAnswer>
 /** Opt-in handoff of one planned risk; only plan-record writes, and only to the plan store. */
 export function productMapCommand(
   root: string,
@@ -164,20 +187,11 @@ export function productMapCommand(
   args: ['scan' | 'render' | 'pdf', ...string[]],
 ): Promise<ExportResult>
 /** Standalone workspace command dispatched from untyped CLI arguments. */
-export function productMapCommand(
-  root: string,
-  args: string[],
-): Promise<
-  ExportResult | CriterionResult | PlanResult | LookupResult | RebuildResult | RecoveryResult
->
-export function productMapCommand(
-  root: string,
-  args: string[],
-): Promise<
-  ExportResult | CriterionResult | PlanResult | LookupResult | RebuildResult | RecoveryResult
-> {
+export function productMapCommand(root: string, args: string[]): Promise<CommandResult>
+export function productMapCommand(root: string, args: string[]): Promise<CommandResult> {
   const [mode, ...rest] = args
   if (mode === 'criterion') return criterionCommand(root, rest)
+  if (mode === 'work') return workCommand(root, rest)
   if (mode === 'index-rebuild' || mode === 'index-recover' || mode === 'lookup')
     return routingCommand(root, mode, rest)
   if (isPlanMode(mode)) return planCommand(root, mode, rest)
