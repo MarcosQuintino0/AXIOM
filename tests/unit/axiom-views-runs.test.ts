@@ -133,7 +133,10 @@ test('a failed run compares the values and tells the past of the test', async (t
   await read()
   const html = run(props(api + '&id=4582'))
   assert.match(html, /<h1>API, execução 4582<\/h1>/)
-  assert.match(html, /Esperado: 150[\s\S]*class="value diverged"[\s\S]*Retornou: 140/)
+  assert.match(
+    html,
+    /<div><small>Esperado<\/small><strong>150<\/strong><\/div><div class="v2-off"><small>Obtido<\/small><strong>140<\/strong>/,
+  )
   assert.match(html, /Pode ser defeito ou teste desatualizado/)
   assert.match(html, /Histórico deste teste/)
   assert.match(html, /Falhas seguidas<\/dt><dd>2</)
@@ -151,7 +154,9 @@ test('the chosen test, list and log stay in the links of the page', async (t) =>
   const html = run(props(`${api}&id=4582&test=${name}&show=all&job=45821`))
   assert.match(html, /Este teste passou nesta execução/)
   assert.match(html, /show=all&amp;job=45821/)
-  assert.match(html, /Log: Testes[\s\S]*linha &lt;script&gt;/)
+  assert.match(html, /<details[^>]* open><summary>Ver registro do job[\s\S]*linha &lt;script&gt;/)
+  // The log says which job it belongs to.
+  assert.match(html, /<pre [^>]*aria-label="Log do job Testes">linha &lt;script&gt;<\/pre>/)
   space.details.log = () => undefined
   assert.match(run(props(api + '&id=4582&job=45821')), /O log deste job não está disponível/)
   assert.match(run(props(api + '&id=4582&test=sumiu')), /“sumiu” não está no relatório/)

@@ -96,6 +96,36 @@ async function fails(behaviour: Behaviour, message: RegExp, settings: AdvisorSet
   return calls
 }
 
+test('mission roles select the restricted client and task outside untrusted ticket text', async () => {
+  const { launcher, calls } = fake((child) => child.exit(claudeJson()))
+  const context = JSON.stringify({ role: 'coordinator', title: '--model other' })
+  for (const assignment of ['executor', 'reviewer', 'coordinator'] as const) {
+    const consult = createAdvisor({ assignment, launcher })
+    assert.equal(await consult('claude', context, live()), 'Riscos.')
+  }
+  assert.equal(calls.length, 3)
+  for (const [index, call] of calls.entries()) {
+    const { args } = call.request
+    assert.deepEqual(args.slice(-2), [
+      '--model',
+      index === 2 ? 'claude-opus-5-6' : 'claude-sonnet-5-6',
+    ])
+    assert.equal(args[args.indexOf('--tools') + 1], '')
+    assert.ok(args.includes('--restricted') && args.includes('--strict-mcp-config'))
+    assert.ok(!args.join(' ').includes('other'))
+    assert.ok(call.input.includes(context))
+  }
+  assert.match(calls[0]?.input ?? '', /verificações reproduzíveis/)
+  assert.match(calls[1]?.input ?? '', /revisão independente/)
+  assert.match(calls[2]?.input ?? '', /impactos diretos e indiretos/)
+  const codex = fake(codexWrites('Sugestão'))
+  const review = createAdvisor({ assignment: 'reviewer', launcher: codex.launcher })
+  await review('codex', context, live())
+  assert.match(codex.calls[0]?.input ?? '', /revisão independente/)
+  assert.ok(codex.calls[0]?.request.args.includes('read-only'))
+  assert.ok(!codex.calls[0]?.request.args.includes('--model'))
+})
+
 test('claude receives fixed arguments and the delimited context over stdin', async () => {
   const { launcher, calls } = fake((child) => child.exit(claudeJson()))
   assert.equal(await advise('claude', CONTEXT, live(), launcher), 'Riscos.')

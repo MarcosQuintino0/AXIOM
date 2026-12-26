@@ -5,6 +5,7 @@ import {
   type Automation,
   lastResult,
   type Pipeline,
+  recentRuns,
   runDate,
   runNumber,
   severalBranches,
@@ -65,10 +66,10 @@ export function lastFailures(space: Workspace, item: Automation) {
   )
 }
 
-/** Every run that was read, from the newest. */
+/** The newest runs. The calendar of the main page opens the older ones. */
 export function runTable(space: Workspace, item: Automation) {
   const several = severalBranches(item)
-  const rowsHtml = item.runs.map((run) => [
+  const rowsHtml = recentRuns(item.runs).map((run) => [
     runLink(run),
     fixed(when(runDate(run))),
     badge('pipeline', run.status),

@@ -1,9 +1,35 @@
-import { dark, families, light, radii, spacing, typeScale, weights } from './tokens.js'
+import {
+  dark,
+  families,
+  light,
+  paletteChanges,
+  radii,
+  spacing,
+  typeScale,
+  weights,
+} from './tokens.js'
 
 const variables = (values: Record<string, string>) =>
   Object.entries(values)
     .map(([name, value]) => `--${name}:${value}`)
     .join(';')
+
+/** The page follows its own palette, and each sample of the settings shows another one. */
+const palette = (name: string, inDark: Record<string, string>, inLight: Record<string, string>) => `
+:root[data-palette=${name}],.v2-sample[data-palette=${name}]{${variables(inDark)}}
+:root.light[data-palette=${name}],:root.light .v2-sample[data-palette=${name}]{${variables(inLight)}}`
+
+const palettes =
+  palette('azul', dark, light) +
+  Object.entries(paletteChanges)
+    .map(([name, change]) =>
+      palette(name, { ...dark, ...change.dark }, { ...light, ...change.light }),
+    )
+    .join('')
+
+/** Second names of the same colours, by the use they have in the calendar and under the mouse. */
+const aliases =
+  '--hover:var(--raised);--bar-pass:var(--pass-fill);--bar-fail:var(--fail-fill);--bar-run:var(--run-fill)'
 
 const scale = [
   ...Object.entries(typeScale).map(
@@ -21,9 +47,9 @@ const face = (family: string, file: string, weight: string) =>
 export const base = `
 ${face('Hanken Grotesk', 'hanken-grotesk', '100 900')}
 ${face('JetBrains Mono', 'jetbrains-mono', '500')}
-:root{color-scheme:dark;${variables(dark)};--ui:${families.ui};--mono:${families.code};${scale}}
-:root.light{color-scheme:light;${variables(light)}}
-*{box-sizing:border-box}
+:root{color-scheme:dark;${variables(dark)};${aliases};--ui:${families.ui};--mono:${families.code};${scale}}
+:root.light{color-scheme:light;${variables(light)}}${palettes}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
 body{margin:0;background:var(--canvas);color:var(--text);font:var(--weight-regular) var(--type-body);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 h1,h2,h3,p,ol,ul,dl,dd,figure{margin:0}
 h1{font:var(--weight-bold) var(--type-title);letter-spacing:-.02em;text-wrap:balance}

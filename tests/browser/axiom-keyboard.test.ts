@@ -33,7 +33,7 @@ test('the phone menu takes the focus and gives it back, and search accepts a lea
   try {
     await page.goto(url)
     await page.locator('#menu').press('Enter')
-    assert.equal(await page.locator('aside nav a:focus').innerText(), 'Panorama')
+    assert.equal(await page.locator('aside nav a:focus').innerText(), 'Painel')
     await page.keyboard.press('Escape')
     assert.equal(await page.locator('#menu:focus').getAttribute('aria-expanded'), 'false')
     await page.goto(url + '?view=activities')

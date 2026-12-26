@@ -52,7 +52,7 @@ async function finish(space: Workspace) {
 }
 test('dashboard routes, controlled live flow, export, local note and scoped history', async (context) => {
   const { space, read, post, home, options } = await fixture(context)
-  assert.match(home, /Saúde das automações/)
+  assert.match(home, /aria-label="Chamados"[\s\S]*Últimos 30 dias/)
   for (const view of [
     'activities',
     'agents',
@@ -217,8 +217,11 @@ test('read-only profiles do not fall back to fixtures on connector gaps', async 
     await panel.close()
   }
   const local = await startPanel({ AXIOM_HOME: folder })
-  assert.match(await (await fetch(local.url)).text(), /Laboratório sintético/)
-  await local.close()
+  try {
+    assert.match(await (await fetch(local.url)).text(), /<span class="env">Demonstração</)
+  } finally {
+    await local.close()
+  }
   await assert.rejects(startPanel({ AXIOM_HOME: folder, AXIOM_PORT: '-1' }))
 })
 test('panel serves only its own fonts and icon, under a same-origin policy', async (context) => {

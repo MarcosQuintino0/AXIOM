@@ -5,6 +5,7 @@ Este documento diz como o painel AXIOM deve parecer, como cada peça funciona e 
 - **Valores:** ficam em `src/modules/axiom/design/tokens.ts`. As tabelas daqui repetem esses valores e um teste reprova diferenças.
 - **Peças:** ficam em `src/modules/axiom/design/components.ts`. As telas usam as peças e não criam estilo próprio.
 - **Decisão:** o motivo desta organização está no [ADR 0069](arquitetura/decisoes/0069-design-system.md).
+- **Segunda versão:** as quatro paletas e as peças com prefixo `v2-` estão no [guia visual da V2](design-system-v2.md). As tabelas de cor daqui são da paleta Azul, a padrão.
 
 ## Princípios
 
@@ -42,22 +43,28 @@ Use o nome do papel, nunca o código da cor. No CSS, cada papel é uma variável
 
 | Papel | Escuro | Claro | Quando usar |
 | --- | --- | --- | --- |
-| `canvas` | #0C1315 | #F2F5F4 | Fundo da página e dos campos de texto |
-| `rail` | #090F11 | #E8EEEC | Fundo do menu lateral |
-| `panel` | #121C1F | #FFFFFF | Fundo dos painéis de conteúdo |
-| `raised` | #1A272B | #EDF2F0 | Área interna de um painel, avisos neutros e linha sob o mouse |
-| `line` | #24343A | #D5DFDC | Separação entre linhas e borda de painel. É decorativa |
-| `control` | #5F787F | #768A87 | Borda de botão secundário, campo e opção |
-| `text` | #EAF2F1 | #10211F | Texto principal |
-| `text-muted` | #9FB2B5 | #4D6360 | Datas, códigos e texto de apoio |
+| `canvas` | #13151F | #F6F7FB | Fundo da página e dos campos de texto |
+| `rail` | #1C1F2D | #FFFFFF | Fundo do menu lateral |
+| `panel` | #1C1F2D | #FFFFFF | Fundo dos painéis de conteúdo |
+| `raised` | #252A3D | #F4F4FC | Área interna de um painel, avisos neutros e linha sob o mouse |
+| `line` | #33394C | #E1E4ED | Separação entre linhas e borda de painel. É decorativa |
+| `line-strong` | #505977 | #C7CCDC | Borda do botão secundário da V2, do cartão sob o mouse e do dia sem leitura |
+| `control` | #676D7E | #838B9C | Borda de botão secundário, campo e opção |
+| `text` | #F1F1FA | #1C2035 | Texto principal |
+| `text-sub` | #C6CCDF | #465167 | Resumo do chamado, item do menu e texto entre o principal e o de apoio |
+| `text-muted` | #B2BACF | #576279 | Datas, códigos e texto de apoio |
 
 ### Marca e ação
 
 | Papel | Escuro | Claro | Quando usar |
 | --- | --- | --- | --- |
-| `action` | #6FE7C6 | #006B56 | Botão principal, link, foco do teclado e perna esquerda da logo |
-| `on-action` | #06231C | #FFFFFF | Texto sobre `action` |
-| `selected` | #17302C | #D3E8E1 | Item atual do menu e opção marcada |
+| `action` | #B6B2FF | #5544D4 | Botão principal, link, foco do teclado e perna esquerda da logo |
+| `on-action` | #1C1F2D | #FFFFFF | Texto sobre `action` |
+| `accent` | #9993FF | #6254E5 | Contorno de foco dos blocos de uma investigação |
+| `progress` | #9993FF | #6254E5 | Barra e ícone de andamento. No Âmbar escuro é azul, para não parecer seleção |
+| `selected` | #342F5B | #EFEDFF | Item atual do menu e opção marcada |
+| `tint` | #303455 | #EEF0FC | Fundo do ícone de uma automação |
+| `dim` | #3D435B | #E1E6EE | Trilho de barra, contador e dia sem execução no calendário |
 
 `action` nunca significa “passou”. Ele diz “você pode clicar aqui”.
 
@@ -67,20 +74,20 @@ Cada resultado tem até quatro papéis. `fill` pinta barras. `text` escreve. `su
 
 | Papel | Escuro | Claro | Quando usar |
 | --- | --- | --- | --- |
-| `pass-fill` | #2F7564 | #86C4B3 | Barra de execução que passou |
-| `pass-text` | #86D3BD | #1B6B56 | Texto e ícone de passou e aprovado |
-| `pass-surface` | #15302A | #E1F1EC | Fundo da etiqueta de passou |
-| `fail-fill` | #F2705F | #D2442F | Barra de execução que falhou |
-| `fail-text` | #FF8A7A | #B02F1F | Texto de falha, valor divergente e erro de campo |
-| `fail-surface` | #3A1F1D | #FCEAE6 | Fundo de falha e da faixa de reprovação |
-| `fail-line` | #6B3530 | #EDB9AF | Borda da faixa de reprovação |
-| `warn-fill` | #F2C166 | #D79A1E | Barra de inconclusivo ou sem leitura |
-| `warn-text` | #F2C166 | #7A5007 | Texto de inconclusivo, sem leitura e interrompido |
-| `warn-surface` | #33291A | #FAEFD8 | Fundo de atenção |
-| `run-fill` | #8CC4FF | #1B5A9C | Barra em execução |
-| `run-text` | #8CC4FF | #1B5A9C | Texto e etapa em execução |
-| `run-surface` | #17293B | #E4EEF9 | Fundo de em execução |
-| `idle-fill` | #5F787F | #768A87 | Barra de pendente ou cancelado |
+| `pass-fill` | #3CA887 | #4CB996 | Barra de execução que passou |
+| `pass-text` | #72DBAF | #117856 | Texto e ícone de passou e aprovado |
+| `pass-surface` | #27373E | #E7F2EE | Fundo da etiqueta de passou |
+| `fail-fill` | #FF8697 | #E75365 | Barra de execução que falhou |
+| `fail-text` | #FF91A1 | #BA3246 | Texto de falha, valor divergente e erro de campo |
+| `fail-surface` | #3A2E3C | #F8EBED | Fundo de falha e da faixa de reprovação |
+| `fail-line` | #6B4756 | #E7B7BE | Borda da faixa de reprovação |
+| `warn-fill` | #F5C670 | #986009 | Barra de inconclusivo ou sem leitura |
+| `warn-text` | #F5C670 | #986009 | Texto de inconclusivo, sem leitura e interrompido |
+| `warn-surface` | #383536 | #F5EFE6 | Fundo de atenção |
+| `run-fill` | #5C88ED | #5C88ED | Barra em execução |
+| `run-text` | #93BAFF | #245DB6 | Texto e etapa em execução |
+| `run-surface` | #2B3348 | #E9EFF8 | Fundo de em execução |
+| `idle-fill` | #676D7E | #838B9C | Barra de pendente ou cancelado |
 
 ### Regras de cor
 
@@ -91,7 +98,7 @@ Cada resultado tem até quatro papéis. `fill` pinta barras. `text` escreve. `su
 | Use texto em `text` dentro de faixas coloridas longas | Escrever parágrafos em vermelho ou amarelo |
 | Mantenha número e palavra junto das barras | Deixar `pass-fill` ou `warn-fill` como única informação |
 
-Texto precisa de contraste mínimo de 4,5 para 1. Bordas de controles e barras de falha, execução e pendência precisam de 3 para 1. Os pares permitidos estão em `textPairs` e `shapePairs` e são medidos por teste nos dois temas. `pass-fill` e `warn-fill` ficam abaixo de 3 no tema claro e por isso sempre acompanham um texto.
+Texto precisa de contraste mínimo de 4,5 para 1. Bordas de controles e barras de falha, execução e pendência precisam de 3 para 1. Os pares permitidos estão em `textPairs` e `shapePairs` e são medidos por teste nas quatro paletas, nos modos claro e escuro. `pass-fill` e `warn-fill` ficam abaixo de 3 no tema claro e por isso sempre acompanham um texto.
 
 ## Tipografia
 
@@ -145,13 +152,13 @@ Não há sombras. A profundidade vem da diferença entre `canvas`, `panel` e `ra
 
 | Parte | Medida |
 | --- | --- |
-| Menu lateral | 240 px |
+| Menu lateral | 222 px, e 202 px até 1250 px de largura |
 | Conteúdo | Até 1520 px |
 | Coluna de apoio | De 300 a 340 px, à direita |
 | Coluna principal | O restante, com no mínimo 520 px |
 
-- **Acima de 1020 px:** menu fixo à esquerda e duas colunas quando houver apoio.
-- **De 741 a 1020 px:** menu recolhido em um botão. A coluna de apoio desce.
+- **Acima de 1050 px:** menu fixo à esquerda e duas colunas quando houver apoio.
+- **De 741 a 1050 px:** menu recolhido em um botão. A coluna de apoio desce.
 - **Até 740 px:** uma coluna, borda lateral de 16 px e tabelas que rolam dentro do painel. A coluna do resultado fica visível sem rolar.
 
 A página nunca rola para o lado. Botão, campo e item de menu têm no mínimo 44 px de altura. Link dentro de tabela tem no mínimo 24 px.
@@ -160,7 +167,7 @@ A página nunca rola para o lado. Botão, campo e item de menu têm no mínimo 4
 
 Linha de 1,7 px, pontas redondas, grade de 24 px e cor herdada do texto. Use 18 px ao lado de texto, 15 px em etiqueta e 28 px em estado vazio. O ícone é decorativo quando há texto ao lado. Um botão só com ícone precisa de nome acessível.
 
-Um ícone tem um único significado. `check` é resultado confirmado. `x` é falha. `ask` é inconclusivo. `sync` é leitura ou execução. `clock` é pendente. `lock` é limite de permissão. Não use emoji nem outra coleção de ícones.
+Um ícone tem um único significado. `check` é resultado confirmado. `x` é falha. `ask` é inconclusivo ou hipótese. `sync` é leitura ou execução. `clock` é pendente. `lock` é limite de permissão. `term` é automação. `layers` é o Knowledge Core. As telas da V2 usam ícones da coleção Lucide, copiados para `design/lucide.ts` com a licença ao lado. Não use emoji nem uma terceira coleção.
 
 ## Componentes
 
@@ -203,9 +210,47 @@ A etiqueta recebe o domínio: `pipeline`, `run` (parecer e fluxo), `check` (veri
 
 Passou e falhou são de automação. Aprovado e reprovado são de parecer. Não misture. Uma situação desconhecida aparece com o texto recebido, em tom `idle`.
 
+As investigações da simulação têm três domínios próprios. `mission` diz como está a execução, `case` diz como está um cenário e `advice` diz o que aconteceu com uma sugestão de agente. O resultado de QA continua no domínio `run` e aparece separado do andamento.
+
+| Situação | Tom | Ícone | Origem |
+| --- | --- | --- | --- |
+| Na fila | idle | clock | Investigação |
+| Executando | run | sync | Investigação |
+| Recuperando | warn | sync | Investigação |
+| Em pausa | warn | pause | Investigação |
+| Encerrada | idle | dash | Investigação |
+| Cancelada | idle | dash | Investigação |
+| Erro | fail | warn | Investigação |
+| Pendente | idle | clock | Cenário |
+| Em execução | run | sync | Cenário |
+| Falha em análise | warn | warn | Cenário que falhou uma vez e aguarda reprodução |
+| Aguarda regra | warn | ask | Cenário |
+| Passou | pass | check | Cenário |
+| Falhou | fail | x | Cenário |
+| Inconclusivo | warn | ask | Cenário |
+| Simulada | idle | dash | Sugestão |
+| Pedida | run | sync | Sugestão |
+| Recebida | idle | doc | Sugestão |
+| Falhou | fail | x | Sugestão |
+| Interrompida | warn | pause | Sugestão com resposta perdida |
+
+Regras do Knowledge Core e permissões não são pipeline, parecer, verificação nem fonte. Elas usam a mesma forma, com estas palavras:
+
+| Situação | Tom | Ícone | Origem |
+| --- | --- | --- | --- |
+| Aprovada | pass | check | Regra com revisão confirmada e atual |
+| Hipótese | run | ask | Regra sem aprovação |
+| Divergência | warn | warn | Regra contestada ou em conflito |
+| Proibido | idle | lock | Regra da AXIOM para os agentes |
+| Bloqueado | idle | lock | Trava lida no Git de um clone |
+| Permitido | warn | warn | Git de um clone sem trava |
+| Não comprovada | warn | clock | Condição de isolamento sem prova |
+
+Proibido e Bloqueado não são sinônimos. Proibido é uma regra que o agente deve seguir. Bloqueado é o que o Git recusa. Nunca use um para sugerir o outro.
+
 ### Resumo proporcional
 
-Barra dividida pela quantidade de cada situação, com número e palavra embaixo. Aparece só no Panorama. A ordem é a do princípio 2. Situação com zero itens não aparece.
+Barra dividida pela quantidade de cada situação, com número e palavra embaixo. Aparece só em Investigações de um produto, na contagem de chamados. A ordem é a do princípio 2. Situação com zero itens não aparece.
 
 ### Histórico de execuções
 
@@ -229,6 +274,8 @@ Quando a primeira célula tem um link, a linha inteira abre esse item. Links e b
 
 Marque como `optional` a coluna que pode sair no celular. A identificação e o resultado sempre ficam. Um painel que contém só uma tabela pode dispensar o título quando o título da página já diz o mesmo.
 
+Em listas de coisas cadastradas, como repositórios e fontes, a primeira célula tem um bloco colorido com o ícone do tipo (`tile`), o nome e uma linha de apoio (`asset`). O tipo também aparece escrito. A última coluna leva uma seta (`rowArrow`) e um título só para leitor de tela (`quiet`).
+
 ### Pares de nome e valor
 
 Nome em `text-muted` à esquerda e valor com peso 600 à direita. Use para até seis dados curtos. Acima disso, use tabela.
@@ -241,6 +288,12 @@ O nome fica acima do campo. A ajuda fica abaixo. O erro troca a ajuda, usa `fail
 
 Links em sequência, com nome e quantidade. O filtro atual tem borda em `action` e fundo `selected`. O filtro fica no endereço da página, por isso sobrevive a sincronizar e a voltar. Use quando a lista tem situações que a pessoa quer isolar.
 
+### Abas e busca
+
+As abas separam duas visões do mesmo assunto, como Regras e Fontes. Cada uma tem endereço próprio e mostra a quantidade total, que não muda com a busca. Não use abas para etapas nem para filtrar situações.
+
+Há duas buscas. `searchBox` esconde itens que já estão na página. `searchForm` envia o texto ao painel, funciona sem JavaScript e fica no endereço. Use a segunda quando a lista pode ser longa ou quando o resultado precisa de endereço próprio.
+
 ### Log e progresso
 
 O log mostra texto escrito por uma máquina, em fonte de código e rolagem própria. O progresso mostra quantas partes terminaram de algo em execução, sempre junto do número em palavras. Não use progresso para estimar tempo.
@@ -249,6 +302,22 @@ O log mostra texto escrito por uma máquina, em fonte de código e rolagem próp
 
 Todo chamado criado pela simulação leva a etiqueta Simulado, com ícone, na lista, no chamado, no fluxo e no parecer.
 
+### Peças das investigações
+
+| Peça | Quando usar |
+| --- | --- |
+| Cabeçalho com contexto (`contextHeader`) | A linha abaixo do título leva a outra tela, como o chamado |
+| Valores lado a lado (`figures`) | Poucos dados curtos, com o nome em cima |
+| Leitura (`readout`) | Parágrafos com nome que a pessoa lê antes de decidir |
+| Cartões de esforço (`effortCards` e `effortNote`) | Escolha que muda tempo e equipe. Usa opção nativa e funciona sem JavaScript |
+| Lista de opções (`selectField`) | Escolha entre poucos clientes. A opção indisponível aparece com o motivo na tela |
+| Partes concluídas (`segments`) | Cenários concluídos, sempre com o número escrito |
+| Etapas em coluna (`phaseList`) | As fases de uma investigação. Só a concluída é link |
+| Esperado e observado (`expectation`) | Frases de evidência. Só a divergência fica em `fail-surface` |
+| Decisão (`decision`) | Fim de um painel, com a saída à esquerda e as ações à direita |
+
+Telas que se atualizam sozinhas não têm campo de texto nem texto recolhido. A etapa, a aba e o cenário consultados ficam no endereço. Agente simulado é sempre escrito como simulado.
+
 ### Painel, aviso e faixa
 
 | Peça | Quando usar |
@@ -256,11 +325,20 @@ Todo chamado criado pela simulação leva a etiqueta Simulado, com ícone, na li
 | Painel | Agrupar um assunto que tem título |
 | Aviso | Uma informação que muda como ler a tela. Fica junto do que explica e pode ter um link para resolver |
 | Faixa | O resultado principal da tela, uma vez, no topo |
+| Declaração | Como interpretar o item aberto, em um título e uma frase. É mais discreta que a faixa e as duas não aparecem juntas |
 | Texto recolhido | O registro completo de algo que a tela já resume. Nunca esconda nele uma pendência ou um erro |
 
 ### Menu
 
-Três grupos: Trabalho, Testes e Configurar. O seletor de produto fica acima deles. Trocar de produto troca o endereço, os repositórios, os chamados e o histórico de uma vez. O item atual tem fundo `selected`, texto em `action`, peso 600 e `aria-current`. Uma página nova entra em um grupo existente. Um quarto grupo exige revisão deste documento.
+Quatro itens: Painel, Investigações, Biblioteca e Repositórios. Configurações fica no rodapé, com a engrenagem. O seletor de produto fica acima deles. Trocar de produto troca o endereço, os repositórios, os chamados e o histórico de uma vez. O item atual tem fundo `selected`, texto em `action`, peso 700 e `aria-current`. Uma página nova entra em um item existente. Um quinto item exige revisão deste documento.
+
+Chamados, Automações, Execuções e Pareceres não têm item próprio. Eles abrem pelo Painel, por Investigações ou por Configurações, em Registros completos. O número ao lado de Investigações conta o que espera uma decisão.
+
+A linha do topo mostra o nome da seção, o botão de modo claro ou escuro e, no Painel, a hora da última leitura. A paleta fica só em Configurações. Uma página interna traz no conteúdo o link de volta para a página acima.
+
+### Calendário de automações
+
+Uma linha por automação e um quadrado por dia, nos últimos 30 dias. O quadrado mostra o resultado da execução mais recente do dia. Dia sem execução e dia que não foi lido têm aparência e nome diferentes. O dia com uma execução abre a execução. O dia com várias abre a lista delas. O Tab para uma vez em cada automação e as setas percorrem os dias.
 
 ### Vazio, carregando e erro
 
@@ -304,21 +382,39 @@ O movimento só informa mudança de estado. Transições têm de 150 a 200 ms. O
 
 | Tela | Pergunta que responde | Peça principal |
 | --- | --- | --- |
-| Panorama | O que precisa de mim agora? | Resumo proporcional e lista de pendências |
+| Painel | O que chegou e como estão as automações? | Cartões de chamado e calendário de 30 dias |
 | Chamados | Em que chamado trabalho? | Tabelas por situação |
 | Simular chamado | Como ensaio a chegada de um chamado? | Cenários e formulário |
 | Chamado | O que foi pedido e o que será verificado? | Verificações e início do fluxo |
 | Fluxo | Em que etapa está? | Etapas e verificações |
 | Parecer | Posso aprovar? | Faixa e comparação de valores |
-| Pareceres | O que já foi testado e com que resultado? | Tabela por dia, com filtro |
+| Investigações de um produto | O que precisa de mim e o que já foi testado? | Lista de pendências e resultados por dia, com filtro |
 | Automações | Quais testes estão saudáveis? | Histórico de execuções |
 | Automação | Desde quando este teste falha? | Histórico com datas |
 | Execuções | O que está rodando e o que quebrou? | Lista por dia, com filtro |
 | Execução | O que falhou e por quê? | Comparação de valores, testes, jobs e log |
+| Dia de uma automação | O que rodou neste dia? | Lista de execuções e troca de dia |
+| Configurações | Como ajusto o painel? | Paletas, modo e atalhos |
 | Produtos | Em que produto estou? | Lista de produtos |
-| Repositórios | De onde vêm os testes e o que está travado? | Tabela de repositórios |
-| Permissões | O que é permitido nesta pasta? | Escolha por ação |
+| Biblioteca | O que se sabe sobre cada módulo? | Módulos com resumo que abre no lugar, e busca |
+| Lista de regras | Que regras existem e de onde vêm? | Abas Regras e Fontes, com busca |
+| Regra | Posso usar esta regra como resultado esperado? | Declaração, regra e comportamento observado |
+| Repositórios | O que os agentes podem fazer em cada um e o que está travado? | Lista de repositórios |
+| Adicionar repositório | Como ligo um repositório a este produto? | Formulário |
+| Permissões | Quais são as regras e a trava deste repositório? | Tabela por ambiente e escolha por ação |
+| Isolamento | O que falta para editar a cópia de performance? | Declaração e condições |
 | Conexões | O que a AXIOM consegue ler e quem ajuda? | Painel por fonte |
+| Personalizar agentes | Quem vai investigar este chamado? | Cartões de esforço e listas de opções |
+| Investigações | O que está rodando e o que espera? | Tabela com andamento e resultado separados |
+| Investigação | Em que etapa está e o que já se sabe? | Abas, etapas e evidência |
+| Orientar o agente | O que o agente ainda deve conferir? | Campo de texto |
+| Dúvida sobre a regra | Que expectativa vale nesta investigação? | Leitura das fontes e decisão |
+| Adicionar revisão | Vale gastar uma segunda conferência? | Leitura e decisão |
+| Relato e Release Note | O que será publicado e foi confirmado? | Prévia, aprovação e comprovante |
+| Reteste | A correção foi verificada? | Faixa e comparação entre tentativas |
+| Fontes do Mercado Demo | Que mudanças e regras foram consultadas? | Listas de commits e regras |
+
+No Mercado Demo, Painel, Chamados, Chamado, Investigações, Biblioteca e Regra usam as mesmas perguntas com os dados da simulação.
 
 Duas telas não respondem à mesma pergunta. Se isso acontecer, junte as duas.
 

@@ -9,6 +9,7 @@ import * as ui from '../../src/modules/axiom/design/components.js'
 import {
   dark,
   light,
+  paletteChanges,
   radii,
   shapePairs,
   spacing,
@@ -65,14 +66,26 @@ function contrast(first: string, second: string) {
   return (high + 0.05) / (low + 0.05)
 }
 
-test('allowed colour pairs keep their minimum contrast in both themes', () => {
-  for (const theme of [dark, light]) {
+const themes: [string, Record<keyof typeof dark, string>][] = [
+  ['azul dark', dark],
+  ['azul light', light],
+  ...Object.entries(paletteChanges).flatMap(
+    ([name, change]): [string, Record<keyof typeof dark, string>][] => [
+      [name + ' dark', { ...dark, ...change.dark }],
+      [name + ' light', { ...light, ...change.light }],
+    ],
+  ),
+]
+
+test('allowed colour pairs keep their minimum contrast in every palette and mode', () => {
+  assert.equal(themes.length, 8)
+  for (const [name, theme] of themes) {
     for (const [pairs, minimum] of [
       [textPairs, 4.5],
       [shapePairs, 3],
     ] as const)
       for (const [front, back] of pairs)
-        assert.ok(contrast(theme[front], theme[back]) >= minimum, `${front} on ${back}`)
+        assert.ok(contrast(theme[front], theme[back]) >= minimum, `${name}: ${front} on ${back}`)
   }
 })
 
@@ -135,6 +148,55 @@ test('every component escapes external text', () => {
     ui.choices({ name: hostile, legend: hostile, options: [choice], selected: hostile }),
     ui.textArea({ name: hostile, label: hostile, value: hostile, rows: 2, maxLength: 9 }),
     ui.prose([hostile]),
+    ui.table({ label: '', columns: [{ label: hostile, quiet: true }], rowsHtml: [] }),
+    ui.asset(ui.tile('api', 'run'), '', hostile),
+    ui.tabs(hostile, [{ label: hostile, href: hostile, current: true, count: 1 }]),
+    ui.searchForm({
+      label: hostile,
+      placeholder: hostile,
+      value: hostile,
+      keep: { [hostile]: hostile },
+    }),
+    ui.statement('warn', 'lock', hostile, hostile),
+    ui.contextHeader({ title: hostile, partsHtml: [] }),
+    ui.figures([{ name: hostile, value: hostile }]),
+    ui.readout([{ name: hostile, text: hostile }]),
+    ui.effortCards({
+      legend: hostile,
+      cards: [{ value: hostile, title: hostile, text: hostile, level: 1 }],
+      selected: hostile,
+    }),
+    ui.effortNote({ value: hostile, title: hostile, text: hostile, aside: hostile }),
+    ui.selectField({
+      name: hostile,
+      label: hostile,
+      options: [{ value: hostile, label: hostile }],
+      selected: hostile,
+    }),
+    ui.segments(1, 2, hostile),
+    ui.phaseList([{ label: hostile, state: 'done', href: hostile }]),
+    ui.expectation(hostile, hostile, false),
+    ui.backLink(hostile, hostile),
+    ui.crumbLink(hostile, hostile),
+    ui.pageTitle({ title: hostile, subtitle: hostile }),
+    ui.blockTitle('list', hostile),
+    ui.sectionTitle(hostile, 1),
+    ui.surface('', hostile),
+    ui.mark('idle', 'minus', hostile),
+    ui.statusMark({ tone: 'idle', label: hostile }),
+    ui.sheetEntry({ href: hostile, title: hostile, detail: hostile }),
+    ui.sideBySide(hostile, hostile, true),
+    ui.blank({ icon: 'inbox', title: hostile, text: hostile }),
+    ui.v2Link({ href: hostile, label: hostile, name: hostile }),
+    ui.v2Form({
+      csrf: hostile,
+      op: hostile,
+      id: hostile,
+      label: hostile,
+      name: hostile,
+      fields: { [hostile]: hostile },
+    }),
+    ui.splitAction('', { href: hostile, name: hostile }),
   ]
   for (const html of markup) assert.doesNotMatch(html, /<img/, html)
 })

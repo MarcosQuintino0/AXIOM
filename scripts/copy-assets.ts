@@ -16,6 +16,12 @@ for (const location of ['data', 'capture/runner', 'authoring/suite']) {
   }
 }
 
+// The icons of the AXIOM panel are inside its code, so the package also carries their licence.
+copyFileSync(
+  new URL('../src/modules/axiom/design/lucide-license.txt', import.meta.url),
+  new URL('../dist/modules/axiom/design/lucide-license.txt', import.meta.url),
+)
+
 // The AXIOM panel serves its own fonts, together with their licences.
 {
   const source = new URL('../src/modules/axiom/design/fonts/', import.meta.url)

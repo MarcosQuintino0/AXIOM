@@ -12,6 +12,14 @@ export function when(iso: string, now = new Date()) {
   return `${two(date.getDate())}/${two(date.getMonth() + 1)}/${date.getFullYear()}, ${time}`
 }
 
+/** Age of something recent, such as "há 18 min". After a day it is the date itself. */
+export function ago(iso: string, now = new Date()) {
+  const minutes = Math.floor((now.getTime() - Date.parse(iso)) / 60_000)
+  if (!(minutes >= 0) || minutes >= 24 * 60) return when(iso, now)
+  if (minutes < 1) return 'agora'
+  return minutes < 60 ? `há ${minutes} min` : `há ${Math.floor(minutes / 60)} h`
+}
+
 /** Quantity that agrees with its number, such as "1 critério" and "3 critérios". */
 export function plural(count: number, one: string, many: string) {
   return `${count} ${count === 1 ? one : many}`

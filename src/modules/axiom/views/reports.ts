@@ -17,6 +17,7 @@ import type { RecordView } from '../journal.js'
 import { readable, sentence, verdictOf } from './flow-record.js'
 import type { Props } from './props.js'
 import { clock, dayName } from './reports-days.js'
+import { coverage, waitingPanel } from './work-overview.js'
 
 type Show = 'done' | 'open' | 'all'
 
@@ -101,6 +102,10 @@ const choices: readonly (readonly [Show, string])[] = [
 const matches = (show: Show) => (found: Item) =>
   show === 'all' || (show === 'done') === !!verdictOf(found.state)
 
+/** The recorded results, between what asks for a decision and what the reading covers. */
+const around = ({ space }: Props, bodyHtml: string) =>
+  waitingPanel(space) + bodyHtml + coverage(space)
+
 function toolbar(items: Item[], current: Show) {
   const options = choices.map(([show, label]) => ({
     label,
@@ -147,15 +152,16 @@ const nothing = () =>
     }),
   )
 
-/** Pareceres: every attempt of every ticket, from the finished ones to the stopped ones. */
+/** Investigações of a product: what waits, then every attempt of every ticket, from the finished ones to the stopped ones. */
 export function reports(props: Props) {
   const items = attempts(props)
   const wanted = props.params.get('show')
   const show: Show = wanted === 'done' || wanted === 'open' ? wanted : 'all'
   const header = pageHeader({
-    title: 'Pareceres',
+    title: 'Investigações',
     subtitle: 'Cada teste de chamado, do que terminou ao que parou no meio',
   })
-  if (!items.length) return header + nothing()
-  return header + toolbar(items, show) + results(items.filter(matches(show)))
+  if (!items.length) return header + around(props, nothing())
+  const list = toolbar(items, show) + results(items.filter(matches(show)))
+  return header + around(props, list)
 }

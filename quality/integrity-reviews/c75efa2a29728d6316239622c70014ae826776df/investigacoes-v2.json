@@ -1,0 +1,100 @@
+[
+  {
+    "id": "8522b8a65c0056655c4bc6a431739394418d4b9d77f0eda7a6a92be45b5c0d55",
+    "reason": "O primeiro item do menu passou de Panorama para Painel. O teste no navegador exige o foco nesse item ao abrir o menu e a volta do foco ao botão com Esc. Rejeita um menu que abre sem receber o foco. O PR citado é referência por assunto e não contém esta mudança.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/152",
+    "replacement": "tests/browser/axiom-keyboard.test.ts",
+    "replacementHash": "920e8b4d7d29b3f2e10e312951ad30cdbae606598c698f603171e2f5fe21e55d"
+  },
+  {
+    "id": "797d0474c915ecdb37306549f755a61299fc43deb71f28322ba0f760645cca23",
+    "reason": "A seção Saúde das automações virou o calendário. O teste exige a seção Chamados seguida dos últimos 30 dias na página inicial servida e rejeita um Painel sem um dos dois. O PR citado é referência por assunto e não contém esta mudança.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/152",
+    "replacement": "tests/integration/axiom.test.ts",
+    "replacementHash": "411b0037a51887b4b35347459ed4464fa9a0b2767045f6f4e32315a6a3de1e81"
+  },
+  {
+    "id": "ed2f03a08e9a22d6800a10b9c65a92d0cae90eb3d8b64d656f785d5360f3dd9f",
+    "reason": "A marca Demonstração na barra substitui o texto Laboratório sintético. O teste a exige sem perfil próprio e rejeita dados fictícios apresentados sem identificação. O PR citado é referência por assunto e não contém esta mudança.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/152",
+    "replacement": "tests/integration/axiom.test.ts",
+    "replacementHash": "411b0037a51887b4b35347459ed4464fa9a0b2767045f6f4e32315a6a3de1e81"
+  },
+  {
+    "id": "8d3dedd15893cb9d506ed2ad63b81ceafab0ee0581c6ac77b45b7bae73b2593e",
+    "reason": "O teste de contraste foi renomeado e passou de dois temas para as oito combinações de paleta e modo, com os mesmos limites de 4,5 e 3. Rejeita um par ilegível em qualquer paleta e uma paleta fora da conta. O PR citado é referência por assunto e não contém esta mudança.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/152",
+    "replacement": "tests/unit/axiom-design.test.ts",
+    "replacementHash": "0368a77954be328769591471e0f851c3ad92dc9b79691eeff9718d68879f0ffa"
+  },
+  {
+    "id": "bec276ceae142d91472648158bc3eb0685273c2a011753f7a69865da2c8dae52",
+    "reason": "O aviso de registro danificado mudou do Painel para Investigações. A mesma expressão é exigida em view=reports e rejeita esconder o chamado 1842 cujo registro não pode ser lido. O PR citado é referência por assunto e não contém esta mudança.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/152",
+    "replacement": "tests/unit/axiom-views-damage.test.ts",
+    "replacementHash": "927ea28a4c5dba88df158934c4aa1525866c9fd68cc833202ca013d1e1309222"
+  },
+  {
+    "id": "e509b392eade9e6d10dc7b1de1a10f6586fb7e6372c794b7d4b3291be72064d4",
+    "reason": "O teste exige as duas caixas vizinhas, com 150 em Esperado e 140 em Obtido, e a marca de divergência só na segunda. Rejeita valores trocados e marca no valor esperado. O PR citado é referência por assunto e não contém esta mudança.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/152",
+    "replacement": "tests/unit/axiom-views-runs.test.ts",
+    "replacementHash": "b02fadb73a62b5120f1fa8a035de668eeda1117abcbbe9b5faac24032ae6fe5c"
+  },
+  {
+    "id": "208f4a0d5551a58810d9ca3b9e7747aae12fb79448ca6a8e3b805899d8d1aeea",
+    "reason": "O registro do job fica em um bloco aberto. O teste exige o nome do job no mesmo elemento que traz o texto do log e rejeita log sem dono, log de outro job e texto externo sem escape. O PR citado é referência por assunto e não contém esta mudança.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/152",
+    "replacement": "tests/unit/axiom-views-runs.test.ts",
+    "replacementHash": "b02fadb73a62b5120f1fa8a035de668eeda1117abcbbe9b5faac24032ae6fe5c"
+  },
+  {
+    "id": "2a82efa2dd77c3cb96095c0dd8d5e544a942a54baf943da90043912a23981a81",
+    "reason": "O Painel ainda exige o primeiro passo com o link e rejeita qualquer sinal de sucesso. A falta de leitura e as fontes desligadas são exigidas, com as mesmas expressões, em Investigações. O PR citado é referência por assunto e não contém esta mudança.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/152",
+    "replacement": "tests/unit/axiom-views-tickets.test.ts",
+    "replacementHash": "91147c8f7b107c5458db386d434065464a6db4e94f1125f09cef907575c1ba38"
+  },
+  {
+    "id": "03cf6972f0d8e34fde0912c710d46d109df57694158271818141882bc231811c",
+    "reason": "O item da execução com falha é exigido em Investigações, com o mesmo endereço, e a linha do tempo em Automações. O teste rejeita perder o acesso à execução que falhou. O PR citado é referência por assunto e não contém esta mudança.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/152",
+    "replacement": "tests/unit/axiom-views-tickets.test.ts",
+    "replacementHash": "91147c8f7b107c5458db386d434065464a6db4e94f1125f09cef907575c1ba38"
+  },
+  {
+    "id": "02c0223796e1c771b90b15474f69c2703761ca611749a587c1ec38bcd88d2739",
+    "reason": "O item pendente é exigido em Investigações e o cartão simulado no Painel. O teste rejeita chamado sem a marca Simulado, marcação externa sem escape e chamado encerrado ainda visível nas duas telas. O PR citado é referência por assunto e não contém esta mudança.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/152",
+    "replacement": "tests/unit/axiom-views-tickets.test.ts",
+    "replacementHash": "91147c8f7b107c5458db386d434065464a6db4e94f1125f09cef907575c1ba38"
+  },
+  {
+    "id": "0ff6cea83c47e6579fdee9b5cd22b1895ccfa61d2cc238992a3f4aa44c65cb0b",
+    "reason": "O Painel exige a situação e a ação de acompanhar, e Investigações exige as frases originais. O teste rejeita um plano à espera de aprovação ou um resultado inconclusivo sem aviso. O PR citado é referência por assunto e não contém esta mudança.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/152",
+    "replacement": "tests/unit/axiom-views-tickets.test.ts",
+    "replacementHash": "91147c8f7b107c5458db386d434065464a6db4e94f1125f09cef907575c1ba38"
+  },
+  {
+    "id": "8873769279f793104711f3a94d694e5d404fecd739b57c4a3ff4211aa7bef1f3",
+    "reason": "Os fatos sobre a automação quebrada passaram do Painel para Investigações. As mesmas expressões são exigidas em view=reports e rejeitam dizer que algo passou sem execução que comprove. O PR citado é referência por assunto e não contém esta mudança.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/152",
+    "replacement": "tests/unit/axiom-views-work.test.ts",
+    "replacementHash": "4b2026563139b521bf7c202baf290ad12f1b0ea9533ea9620a82053d53321e20"
+  },
+  {
+    "id": "73bc47409e5ef4d91310180046ae2c37c691165f7b15a77fc5d4575cc19812c8",
+    "reason": "O aviso de fontes indisponíveis continua exigido no Painel, agora junto de Chamados sem leitura. O teste também rejeita dia com cor de sucesso ou falha no calendário sem leitura. O PR citado é referência por assunto e não contém esta mudança.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/152",
+    "replacement": "tests/unit/axiom-views-work.test.ts",
+    "replacementHash": "4b2026563139b521bf7c202baf290ad12f1b0ea9533ea9620a82053d53321e20"
+  },
+  {
+    "id": "101ae84454dff5ec02485e59c5cbf1933defbccea140fc646569a3fd085128e8",
+    "reason": "As duas frases por branch mudaram para Investigações. As mesmas expressões são exigidas em view=reports e rejeitam atribuir à automação toda a falha de uma só branch. O PR citado é referência por assunto e não contém esta mudança.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/152",
+    "replacement": "tests/unit/axiom-views-work.test.ts",
+    "replacementHash": "4b2026563139b521bf7c202baf290ad12f1b0ea9533ea9620a82053d53321e20"
+  }
+]

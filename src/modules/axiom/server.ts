@@ -1,21 +1,29 @@
 import { randomUUID } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 
+import { dayKey } from './calendar.js'
 import { Center } from './center.js'
 import { assets } from './design/assets.js'
 import { isOpen } from './details.js'
+import { automations, branchWindow, recentRuns, runDate } from './health.js'
 import { report } from './journal.js'
 import { operate } from './operations.js'
+import { sendDelivery, sendMedia } from './proof-files.js'
 import { testsClone } from './samples.js'
 import type { Pipeline } from './sources.js'
 import { render } from './view.js'
+import { deliveryPage } from './views/delivery.js'
+import { chosenJob } from './views/run-state.js'
 import type { Workspace } from './workspace.js'
 
-async function fields(request: IncomingMessage) {
+/** Bytes of a form. Only a product with evidence has room for a long text and its attachments. */
+const bodyLimit = ({ options }: Workspace) => (options.desk?.proofs ? 192 * 1024 : 32_768)
+
+async function fields(request: IncomingMessage, limit: number) {
   const chunks: Buffer[] = []
   let size = 0
   for await (const piece of request) {
-    if (!Buffer.isBuffer(piece) || (size += piece.length) > 32768)
+    if (!Buffer.isBuffer(piece) || (size += piece.length) > limit)
       throw new Error('Invalid request')
     chunks.push(piece)
   }
@@ -24,13 +32,18 @@ async function fields(request: IncomingMessage) {
 function send(response: ServerResponse, status: number, body = '', mime = 'text/plain') {
   response.writeHead(status, { 'content-type': mime + '; charset=utf-8' }).end(body)
 }
-/** What the page needs from GitHub. Only the run on screen makes the person wait. */
 /** The test names offered to a simulated ticket come from the newest finished run. */
 async function prepareTests(space: Workspace, runs: Pipeline[]) {
   const suite = testsClone(space.product?.repositories ?? [])?.name
   const finished = runs.find((run) => run.project === suite && !isOpen(run))
   if (finished) await space.details.read(finished)
 }
+/** The newest runs and the failure that each automation still has, even when it is older. */
+function listed(space: Workspace, chosen: Pipeline[]) {
+  const broken = automations(space).flatMap((item) => item.finished.slice(0, item.failures && 1))
+  return [...new Set([...recentRuns(chosen), ...broken.filter((run) => chosen.includes(run))])]
+}
+/** What the page needs from GitHub. Only the run on screen makes the person wait. */
 async function prepare(space: Workspace, params: URLSearchParams) {
   space.refresh()
   const { pipelines } = space.snapshot
@@ -38,24 +51,55 @@ async function prepare(space: Workspace, params: URLSearchParams) {
   const project = params.get('project')
   const readable = pipelines.filter((run) => space.detailed(run))
   const chosen = readable.filter((run) => !project || run.project === project)
-  if (['runs', 'suite'].includes(view)) space.details.request(chosen)
+  if (['runs', 'suite'].includes(view)) space.details.request(listed(space, chosen))
+  if (view === 'history')
+    space.details.request(
+      recentRuns(chosen.filter((run) => dayKey(runDate(run)) === params.get('day'))),
+    )
   if (view === 'simulate') await prepareTests(space, readable)
   if (view !== 'run') return
   const run = chosen.find((item) => String(item.id) === params.get('id'))
   if (!run) return
   await space.details.read(run)
-  space.details.request(chosen.filter((item) => item.ref === run.ref))
-  const job = space.details.get(run)?.jobs.find((item) => String(item.id) === params.get('job'))
-  if (job?.ended) await space.details.readLog(run.project, job.id)
+  space.details.request(branchWindow(chosen, run))
+  const job = chosenJob({ detail: space.details.get(run), params })
+  if (job?.ended && (params.has('job') || job.status === 'failed'))
+    await space.details.readLog(run.project, job.id)
 }
-async function page(place: Place, response: ServerResponse, params: URLSearchParams, key: string) {
+/** Screenshot recorded by the failure laboratory. It is an image or nothing. */
+function evidence(space: Workspace, response: ServerResponse, id: string) {
+  const found = space.options.failures?.evidence(id)
+  if (!found || !/^image\/(?:png|jpeg|webp)$/.test(found.mime)) return send(response, 404)
+  response.writeHead(200, { 'content-type': found.mime }).end(found.body)
+}
+interface Call {
+  params: URLSearchParams
+  key: string
+  range: string | undefined
+}
+const proofFiles = new Set(['proof-media', 'delivery-file'])
+/** Files of the evidence. Only the product that owns the investigation has them. */
+async function proofFile(place: Place, response: ServerResponse, { params, range }: Call) {
+  const { desk } = place.space.options
+  if (!desk) return send(response, 404)
+  if (params.get('view') === 'proof-media') return sendMedia(desk, response, { params, range })
+  const problem = await sendDelivery(desk, response, params)
+  if (problem === undefined) return
+  const target = deliveryPage(params.get('id') ?? '', '')
+  const notice = place.center.tell('warn', problem)
+  response.writeHead(303, { location: `${place.prefix}${target}&notice=${notice}` }).end()
+}
+async function page(place: Place, response: ServerResponse, call: Call) {
   const { space, center } = place
+  const { params, key } = call
+  if (proofFiles.has(params.get('view') ?? '')) return proofFile(place, response, call)
   if (params.get('view') === 'download') {
     const record = space.journal.read(params.get('id') ?? '')
     if (!record) return send(response, 404)
     response.setHeader('content-disposition', 'attachment; filename="AXIOM-' + record.item + '.md"')
     return send(response, 200, report(record, space.profile.product), 'text/markdown')
   }
+  if (params.get('view') === 'evidence') return evidence(space, response, params.get('id') ?? '')
   await prepare(space, params)
   const guards = params.get('view') === 'permissions' || params.get('view') === 'repos'
   if (guards) await space.readGuards(center.gate)
@@ -78,7 +122,8 @@ function returning(request: IncomingMessage, origin: string, prefix: string) {
   if (!referer || !URL.canParse(referer)) return ''
   const url = new URL(referer)
   if (url.origin !== origin || url.pathname !== prefix) return ''
-  url.searchParams.delete('notice')
+  // A refused form returns to its page, without its last message or download.
+  for (const name of ['notice', 'file']) url.searchParams.delete(name)
   return url.searchParams.toString()
 }
 
@@ -89,6 +134,13 @@ function asset(request: IncomingMessage, response: ServerResponse, path: string)
   // Read first: a failure must still be able to answer with an error status.
   const body = file.read()
   response.writeHead(200, { 'content-type': file.type, 'cache-control': file.cache }).end(body)
+}
+
+/** Video only plays in the product that has evidence. */
+function allowMedia({ options }: Workspace, response: ServerResponse) {
+  const name = 'content-security-policy'
+  if (options.desk?.proofs)
+    response.setHeader(name, `${response.getHeader(name)}; media-src 'self'`)
 }
 
 function handler(center: Center, key: string) {
@@ -107,9 +159,11 @@ function handler(center: Center, key: string) {
     if (url.origin !== origin) return send(response, 404)
     const place = locate(center, url.pathname)
     if (!place) return asset(request, response, url.pathname)
-    if (request.method === 'GET') return page(place, response, url.searchParams, key)
+    allowMedia(place.space, response)
+    if (request.method === 'GET')
+      return page(place, response, { params: url.searchParams, key, range: request.headers.range })
     if (request.method !== 'POST' || request.headers.origin !== origin) return send(response, 403)
-    const form = await fields(request)
+    const form = await fields(request, bodyLimit(place.space))
     if (form.get('csrf') !== key) return send(response, 403)
     const back = returning(request, origin, place.prefix)
     const target = await operate({ center, space: place.space, form, back })

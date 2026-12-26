@@ -1,0 +1,23 @@
+[
+  {
+    "id": "54db062808e7fbca92c57cbf2b8c6f7567aaa0696d22bdd1c0e563bdec2483d7",
+    "reason": "A tabela virou uma lista de linhas com link. O teste lê cada linha sozinha e exige nome, papel, travas e destino do próprio repositório. Rejeita papel ou trava de um vizinho, trava sem leitura dita bloqueada e marcação externa. O PR citado é referência por assunto e não contém esta mudança.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/123",
+    "replacement": "tests/unit/axiom-views-setup.test.ts",
+    "replacementHash": "2335c0c3b7806d96fdeb860eea41e7c4ccf9f475a09f870ce791bc2ee7bb5406"
+  },
+  {
+    "id": "d6014365fe81c532b854709d2d543220a8c79f7dd809d82f50123831abb4e981",
+    "reason": "A lista única substitui os dois vazios por papel. O teste rejeita uma lista vazia sem a mensagem do produto ou sem o link para vincular um repositório. O PR citado é referência por assunto e não contém esta mudança.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/123",
+    "replacement": "tests/unit/axiom-views-setup.test.ts",
+    "replacementHash": "2335c0c3b7806d96fdeb860eea41e7c4ccf9f475a09f870ce791bc2ee7bb5406"
+  },
+  {
+    "id": "baf830043000953f3dd78dd895abcc4b5a4bc8d10b6413e565d40f1ea7d4bbcc",
+    "reason": "O detalhe agora pode ser consultado. O teste exige o nome dentro do link com o destino exato e rejeita qualquer formulário ou comando de alteração, na lista e no detalhe. O PR citado é referência por assunto e não contém esta mudança.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/123",
+    "replacement": "tests/unit/axiom-views-setup.test.ts",
+    "replacementHash": "2335c0c3b7806d96fdeb860eea41e7c4ccf9f475a09f870ce791bc2ee7bb5406"
+  }
+]

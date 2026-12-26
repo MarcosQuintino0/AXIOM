@@ -58,8 +58,9 @@ test('panorama lists rejected, broken and inconclusive work in this order', asyn
   const { space, page, run } = await fixture(context)
   await run('1844')
   await run('1842')
-  const html = page('view=home')
-  const needs = html.slice(html.indexOf('Precisa de você'), html.indexOf('Saúde das automações'))
+  const html = page('view=reports')
+  const start = html.indexOf('Precisa de você')
+  const needs = html.slice(start, html.indexOf('</section>', start))
   inOrder(needs, ['Chamado 1842.', 'A automação de API falhou', 'Chamado 1844.'])
   assert.match(needs, /2 verificações deram valor diferente do esperado, nas duas leituras/)
   assert.match(needs, /Falta informar a versão, por isso nenhum teste rodou/)
@@ -69,35 +70,49 @@ test('panorama lists rejected, broken and inconclusive work in this order', asyn
   assert.match(html, /2<\/b> <span>para decidir<\/span>/)
   const waiting = space.snapshot.tickets.length - 2
   assert.ok(html.includes(`${waiting}</b> <span>novos</span>`))
+  const home = page('view=home')
+  assert.equal(home.match(/<article class="v2-ticket">/g)?.length, space.snapshot.tickets.length)
+  assert.match(home, /#1842[\s\S]*?>Reprovado<[\s\S]*?href="\?view=flow&amp;id=/)
+  assert.match(home, /aria-label="Ver resultado do chamado 1844"/)
+  assert.doesNotMatch(home, /Investigar chamado 184[24]"/)
 })
 
 test('broken automation facts never claim more than the history shows', async (context) => {
   const { space, page } = await fixture(context)
   space.snapshot.pipelines = [pipeline(2, 'failed', 12), pipeline(1, 'success', 11)]
-  assert.match(page(''), /falhou na última execução.*Última execução que passou: 01\/01\/2020/)
+  assert.match(
+    page('view=reports'),
+    /falhou na última execução.*Última execução que passou: 01\/01\/2020/,
+  )
   space.snapshot.pipelines = [pipeline(2, 'failed', 12), pipeline(1, 'failed', 11)]
-  const never = page('')
+  const never = page('view=reports')
   assert.match(never, /Nenhuma das 2 execuções concluídas que foram lidas passou/)
   assert.doesNotMatch(never, /que passou:|quebrou/)
   space.snapshot.pipelines = [pipeline(2, 'failed', 12), pipeline(1, 'canceled', 11)]
-  assert.match(page(''), /A única execução concluída que foi lida falhou/)
-  assert.doesNotMatch(page(''), /que passou|Nenhuma das/)
+  const single = page('view=reports')
+  assert.match(single, /A única execução concluída que foi lida falhou/)
+  assert.doesNotMatch(single, /que passou|Nenhuma das/)
   space.snapshot.pipelines = [pipeline(2, 'running', 12), pipeline(1, 'failed', 11)]
-  assert.match(page(''), /falhou na última execução concluída/)
+  assert.match(page('view=reports'), /falhou na última execução concluída/)
 })
 
 test('a missing reading is never presented as calm success', async (context) => {
   const { space, page } = await fixture(context)
   space.snapshot.pipelines = []
-  const unread = page('')
+  const unread = page('view=reports')
   const projects = space.profile.sources.projects.length
   assert.ok(unread.includes(`só para o que foi lido: ${projects} automações sem leitura`))
   assert.ok(unread.includes(`0 de ${projects} projetos lidos`))
+  const calendar = page('')
+  assert.equal(calendar.match(/<i class="v2-cell unread"><\/i><\/a>/g)?.length, projects * 30)
+  assert.doesNotMatch(calendar, /<i class="v2-cell (?:pass|fail)"><\/i><\/a>/)
+  assert.equal(calendar.match(/>Sem leitura<\/a>/g)?.length, projects)
   space.snapshot = { tickets: [], pipelines: [], gaps: ['Zoho: <down>'] }
-  const nothing = page('')
+  const nothing = page('view=reports')
   assert.match(nothing, /Ainda não há leitura para avaliar/)
   assert.ok(nothing.includes(`0 de ${space.profile.sources.ids.length} chamados lidos`))
-  assert.match(nothing, /Fontes indisponíveis/)
+  assert.match(page(''), /Fontes indisponíveis[\s\S]*Chamados sem leitura/)
+  assert.match(page(''), /Isso não quer dizer que não há chamados/)
   const activities = page('view=activities')
   assert.match(activities, /Nenhum chamado disponível/)
   assert.match(activities, /Zoho: &lt;down&gt;/)
@@ -155,8 +170,8 @@ test('sentences about one branch never speak for the whole automation', async (c
   const feature = { ...pipeline(4, 'failed', 13), ref: 'feature/x' }
   space.snapshot.pipelines = [feature, pipeline(2, 'success', 12)]
   assert.match(page('view=runs'), /execuções com resultado da branch feature\/x</)
-  assert.match(page(''), /A única execução concluída que foi lida dessa branch falhou/)
+  assert.match(page('view=reports'), /A única execução concluída que foi lida dessa branch falhou/)
   space.snapshot.pipelines = [feature, pipeline(2, 'failed', 12), pipeline(1, 'success', 11)]
   assert.match(page('view=runs'), /Também falhando na automação: main\./)
-  assert.match(page(''), /Também falhando: main\./)
+  assert.match(page('view=reports'), /Também falhando: main\./)
 })

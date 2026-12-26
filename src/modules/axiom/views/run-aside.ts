@@ -3,6 +3,7 @@ import { code, facts, notice, panel, textLink, timeline } from '../design/compon
 import { isOpen } from '../details.js'
 import { plural, when } from '../format.js'
 import {
+  branchWindow,
   type Pipeline,
   runDate,
   runNumber,
@@ -56,9 +57,7 @@ function streakFacts(points: TrailPoint[], at: Pipeline, test: string, unread: n
 /** This test in the other runs of the same branch whose reports were read. */
 export function testHistory(page: RunPage, test: TestResult) {
   const { run, space } = page
-  const branch = space.snapshot.pipelines.filter(
-    (item) => item.project === run.project && item.ref === run.ref,
-  )
+  const branch = branchWindow(space.snapshot.pipelines, run)
   const points = testTrail(branch, (item) => space.details.get(item)?.tests, test)
   const unread = branch.filter(
     (item) => item.id < run.id && !isOpen(item) && !space.details.get(item)?.tests,

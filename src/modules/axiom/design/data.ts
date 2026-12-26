@@ -6,7 +6,12 @@ export interface Column {
   align?: 'end'
   /** Leave the column out on phones, so the result stays visible without scrolling. */
   optional?: boolean
+  /** Name the column only for screen readers, when its cells already explain themselves. */
+  quiet?: boolean
 }
+
+const headText = ({ label, quiet }: Column) =>
+  quiet ? `<span class="sr">${esc(label)}</span>` : esc(label)
 
 const cellClass = (column: Column | undefined) => {
   const names = [column?.align === 'end' && 'end', column?.optional && 'optional'].filter(Boolean)
@@ -16,7 +21,7 @@ const cellClass = (column: Column | undefined) => {
 /** Comparable columns. The first cell of each row identifies the item. Cells are markup. */
 export function table(props: { label: string; columns: Column[]; rowsHtml: string[][] }) {
   const head = props.columns
-    .map((column) => `<th scope="col"${cellClass(column)}>${esc(column.label)}</th>`)
+    .map((column) => `<th scope="col"${cellClass(column)}>${headText(column)}</th>`)
     .join('')
   const cell = (html: string, position: number) => {
     const attributes = cellClass(props.columns[position])

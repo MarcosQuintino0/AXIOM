@@ -1,5 +1,5 @@
-/** The chosen test of a finished run and the list of its tests. */
-import { badge, esc, filters, log, notice, panel, table, twoLines } from '../design/components.js'
+/** The list of the tests of a finished run and what the report does not prove. */
+import { badge, esc, filters, notice, panel, table, twoLines } from '../design/components.js'
 import type { TestResult } from '../junit.js'
 import { missing, pageHref, type RunPage } from './run-state.js'
 import { fixed } from './tests-parts.js'
@@ -8,34 +8,6 @@ const statusOfTest = { passed: 'success', failed: 'failed', skipped: 'skipped' }
 
 /** A test result shown with the same words and icons as a run. */
 const testBadge = (status: TestResult['status']) => badge('pipeline', statusOfTest[status])
-
-function box(name: string, text: string, diverged: boolean) {
-  const shown = text || 'Não informado'
-  return `<div class="value${diverged ? ' diverged' : ''}"><span class="sr">${esc(`${name}: ${shown}`)}</span><span aria-hidden="true">${name}</span><b aria-hidden="true">${esc(shown)}</b></div>`
-}
-
-/** Expected and returned values side by side, when the report tells them. */
-function values({ expected, received }: TestResult) {
-  if (!expected && !received) return ''
-  return `<div class="compare">${box('Esperado', expected, false)}${box('Retornou', received, expected !== received)}</div>`
-}
-
-function failureText(test: TestResult) {
-  if (test.status !== 'failed')
-    return notice(
-      test.status === 'passed' ? 'pass' : 'idle',
-      test.status === 'passed'
-        ? 'Este teste passou nesta execução.'
-        : 'Este teste foi ignorado nesta execução.',
-    )
-  const message = test.message ? `<h3>Mensagem do teste</h3><p>${esc(test.message)}</p>` : ''
-  const detail = test.detail ? log('Detalhe da falha', test.detail) : ''
-  const none = message || detail ? '' : '<p>O relatório não traz a mensagem da falha.</p>'
-  return values(test) + message + detail + none
-}
-
-const openTest = (test: TestResult) =>
-  panel(test.name, `<p>${esc(test.file)}</p>` + failureText(test), testBadge(test.status))
 
 const views = [
   { id: 'failed', label: 'Falharam' },
@@ -56,7 +28,8 @@ function testRows(page: RunPage, tests: TestResult[], open: TestResult | undefin
   })
 }
 
-function testList(page: RunPage, tests: TestResult[], open: TestResult | undefined) {
+/** Every test of the run, with the failed ones first on screen. */
+export function testList(page: RunPage, tests: TestResult[], open: TestResult | undefined) {
   const failed = tests.some((test) => test.status === 'failed')
   const asked = views.find((view) => view.id === page.params.get('show'))?.id
   const shown = asked ?? (failed ? 'failed' : 'all')
@@ -96,14 +69,8 @@ function notListed(page: RunPage, tests: TestResult[]) {
   return notice('warn', `O teste “${asked}” não está no relatório desta execução.`)
 }
 
-/** Tests of a finished run, or why they cannot be shown. */
-export function report(page: RunPage, open: TestResult | undefined) {
+/** Warnings that change how to read the tests of this run, or why there are none. */
+export function reportNotes(page: RunPage) {
   const tests = page.detail?.tests
-  if (!tests) return missing(page, 'testes')
-  return (
-    notListed(page, tests) +
-    verdict(page, tests) +
-    (open ? openTest(open) : '') +
-    (tests.length ? testList(page, tests, open) : '')
-  )
+  return tests ? notListed(page, tests) + verdict(page, tests) : missing(page, 'testes')
 }

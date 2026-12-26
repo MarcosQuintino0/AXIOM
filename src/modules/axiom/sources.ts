@@ -9,7 +9,11 @@ export interface Sources {
   projects: string[]
   /** Projects of the list above that live on GitHub. The others are read from GitLab. */
   github?: string[]
+  /** How many runs to read from each project. */
+  limit?: number
 }
+/** Runs read from each project by a full reading. A refresh reads only the newest ones. */
+export const fullReading = 100
 
 export interface Pipeline {
   project: string
@@ -32,7 +36,7 @@ interface PipelineRead {
 
 const maxIds = 20
 const maxProjects = 12
-const pageSize = 10
+const shortReading = 10
 const maxResponseBytes = 256 * 1024
 const timeoutMs = 5000
 const ticketId = /^\d{1,32}$/
@@ -155,8 +159,8 @@ function parsePipeline(entry: unknown, project: string, token: string): Pipeline
   return { project, id, status, ref: label, sha, updated }
 }
 
-function parsePipelines(payload: unknown, project: string, token: string) {
-  if (!Array.isArray(payload) || payload.length > pageSize) return undefined
+function parsePipelines(payload: unknown, project: string, token: string, limit: number) {
+  if (!Array.isArray(payload) || payload.length > limit) return undefined
   const entries: unknown[] = payload
   const pipelines: Pipeline[] = []
   for (const entry of entries) {
@@ -171,8 +175,8 @@ function unavailable(project: string, reason: string): PipelineRead {
   return { pipelines: [], gaps: [`GitLab, projeto ${project}: ${reason}.`] }
 }
 
-async function readProject(project: string, token: string): Promise<PipelineRead> {
-  const url = `https://gitlab.com/api/v4/projects/${encodeURIComponent(project)}/pipelines?per_page=${pageSize}`
+async function readProject(project: string, token: string, limit: number): Promise<PipelineRead> {
+  const url = `https://gitlab.com/api/v4/projects/${encodeURIComponent(project)}/pipelines?per_page=${limit}`
   try {
     const response = await fetch(url, {
       method: 'GET',
@@ -186,7 +190,7 @@ async function readProject(project: string, token: string): Promise<PipelineRead
     }
     const body = await boundedBody(response)
     if (body === undefined) return unavailable(project, 'resposta maior que o limite permitido')
-    const pipelines = parsePipelines(JSON.parse(body), project, token)
+    const pipelines = parsePipelines(JSON.parse(body), project, token, limit)
     if (!pipelines) return unavailable(project, 'resposta não reconhecida ou de outro projeto')
     if (!pipelines.length) return unavailable(project, 'nenhum pipeline retornado')
     return { pipelines, gaps: [] }
@@ -195,7 +199,7 @@ async function readProject(project: string, token: string): Promise<PipelineRead
   }
 }
 
-async function readPipelines(projects: string[]): Promise<PipelineRead> {
+async function readPipelines(projects: string[], limit: number): Promise<PipelineRead> {
   const gaps: string[] = []
   const selected = bounded(projects, maxProjects, 'GitLab', gaps)
   const valid = selected.filter((project, index) => {
@@ -209,7 +213,7 @@ async function readPipelines(projects: string[]): Promise<PipelineRead> {
     gaps.push('GitLab: GITLAB_TOKEN ausente ou inválido; os pipelines não foram consultados.')
     return { pipelines: [], gaps }
   }
-  const reads = await Promise.all(valid.map((project) => readProject(project, token)))
+  const reads = await Promise.all(valid.map((project) => readProject(project, token, limit)))
   return {
     pipelines: reads.flatMap((read) => read.pipelines),
     gaps: [...gaps, ...reads.flatMap((read) => read.gaps)],
@@ -222,10 +226,12 @@ export async function syncSources(
   github: GitHub = new GitHub(),
 ): Promise<{ tickets: TicketEvidence[]; pipelines: Pipeline[]; gaps: string[] }> {
   const onGitHub = input.github ?? []
+  const limit = input.limit ?? shortReading
+  const onGitLab = input.projects.filter((project) => !onGitHub.includes(project))
   const [zoho, gitlab, ...reads] = await Promise.all([
     readTickets(input.zoho, input.ids),
-    readPipelines(input.projects.filter((project) => !onGitHub.includes(project))),
-    ...onGitHub.map((project) => github.runs(project)),
+    readPipelines(onGitLab, limit),
+    ...onGitHub.map((project) => github.runs(project, limit)),
   ])
   return {
     tickets: zoho.tickets,

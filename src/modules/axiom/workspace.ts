@@ -5,14 +5,16 @@ import { advise } from './advisor.js'
 import { type Analysis, analyze, verdict } from './analysis.js'
 import type { Profile, Scope } from './config.js'
 import { Details, isOpen } from './details.js'
+import type { FailureLab } from './failure-lab/lab.js'
 import { GitHub } from './github.js'
 import type { Gate, Guard } from './guard.js'
 import { Inbox, scopeOf, ticketOf } from './inbox.js'
 import { Journal } from './journal.js'
 import { examples, exampleSource, type Snapshot } from './lab.js'
+import type { Missions } from './missions/engine.js'
 import { verify } from './probes.js'
 import type { Product } from './products.js'
-import { type Pipeline, syncSources } from './sources.js'
+import { fullReading, type Pipeline, syncSources } from './sources.js'
 import { runSuite } from './suite.js'
 
 interface Session {
@@ -29,7 +31,24 @@ export interface Options {
   delay: number
   advisor?: typeof advise
   github?: GitHub
+  /** Only the fictional Mercado Demo has missions. The workspace closes them. */
+  desk?: Missions
+  /** Real runs of the synthetic automation of Mercado Demo. The workspace closes them. */
+  failures?: FailureLab
 }
+
+const sameRun = (a: Pipeline) => (b: Pipeline) => a.project === b.project && a.id === b.id
+/** A short reading only replaces the runs that it brought. The older ones stay known. */
+const merged = (known: Pipeline[], read: Pipeline[]) => [
+  ...read,
+  ...known.filter((run) => !read.some(sameRun(run))),
+]
+/** The short reading of a project no longer touches what was known, so runs are missing. */
+const skipped = (known: Pipeline[], read: Pipeline[]) =>
+  [...new Set(read.map((run) => run.project))].some((project) => {
+    const before = known.filter((run) => run.project === project)
+    return before.length > 0 && !before.some((run) => read.some(sameRun(run)))
+  })
 
 function annotations(index: number, data: Analysis) {
   if (index === 1 && data.advice) return ['Sugestão de IA · ' + data.advice]
@@ -84,7 +103,8 @@ export class Workspace {
     this.journal = new Journal(options.folder, partition)
     this.inbox = new Inbox(options.folder, partition)
     this.github = options.github ?? new GitHub()
-    this.details = new Details(options.demo ? exampleSource : this.github)
+    const example = options.demo ? exampleSource : this.github
+    this.details = new Details(options.failures?.source ?? example)
   }
   /** Registered data changed. The history and the simulated tickets stay. */
   configure(product: Product, profile: Profile) {
@@ -104,17 +124,23 @@ export class Workspace {
   }
   private async load(): Promise<void> {
     const { generation } = this
-    const read = this.options.demo
-      ? examples()
-      : await syncSources(this.profile.sources, this.github)
+    const read = await this.sources()
     if (generation !== this.generation) return this.load()
     const arrivals = this.arrivals()
     this.snapshot = { ...read, tickets: [...arrivals.map(ticketOf), ...read.tickets] }
     this.updated = new Date().toISOString()
     this.readAt = this.triedAt = Date.now()
   }
+  /** The simulation has no connector. Its only pipelines are the ones that it really ran. */
+  private async sources(): Promise<Snapshot> {
+    const { desk, demo, failures } = this.options
+    if (desk) return { tickets: [], pipelines: failures?.pipelines() ?? [], gaps: [] }
+    const input = { ...this.profile.sources, limit: fullReading }
+    return demo ? examples() : syncSources(input, this.github)
+  }
   /** Read only the pipelines again, in the background, while someone looks at the panel. */
   refresh() {
+    if (this.options.failures) return this.readFailures(this.options.failures)
     const wait = this.snapshot.pipelines.some(isOpen) ? 10_000 : 60_000
     const { github, projects } = this.profile.sources
     if (!github?.length || this.refreshing || Date.now() - this.triedAt < wait) return
@@ -125,14 +151,19 @@ export class Workspace {
       .then(({ pipelines, gaps }) => {
         if (generation !== this.generation) return
         // A failed reading keeps what was known; the age shown on screen tells the truth.
-        const known = new Set(pipelines.map((run) => run.project))
-        const kept = this.snapshot.pipelines.filter((run) => !known.has(run.project))
-        this.snapshot = { ...this.snapshot, pipelines: [...pipelines, ...kept] }
+        const known = this.snapshot.pipelines
+        this.snapshot = { ...this.snapshot, pipelines: merged(known, pipelines) }
+        if (skipped(known, pipelines)) void this.sync()
         if (!gaps.length) this.readAt = Date.now()
       })
       .finally(() => {
         this.refreshing = false
       })
+  }
+  /** Local records, so every page reads them again. */
+  private readFailures(failures: FailureLab) {
+    this.snapshot = { ...this.snapshot, pipelines: failures.pipelines() }
+    this.readAt = Date.now()
   }
   /** Current state of the lock in each local clone. A folder that cannot be read has a reason. */
   async readGuards(gate: Gate) {
@@ -260,6 +291,8 @@ export class Workspace {
   async close() {
     this.active?.controller.abort()
     await this.task
+    await this.options.desk?.close()
+    await this.options.failures?.close()
     this.inbox.dispose()
     this.journal.close()
   }

@@ -106,9 +106,9 @@ function newestReports(items: unknown[]) {
 export class GitHub {
   constructor(private readonly command: Command = run) {}
 
-  async runs(project: string): Promise<{ pipelines: Pipeline[]; gaps: string[] }> {
+  async runs(project: string, limit = 10): Promise<{ pipelines: Pipeline[]; gaps: string[] }> {
     try {
-      const data = await this.json(`repos/${project}/actions/runs?per_page=10`)
+      const data = await this.json(`repos/${project}/actions/runs?per_page=${limit}`)
       const entries = isRecord(data) && Array.isArray(data.workflow_runs) ? data.workflow_runs : []
       const pipelines = entries.flatMap((entry) => pipeline(entry, project) ?? [])
       const gaps = pipelines.length ? [] : [`GitHub, ${project}: nenhum pipeline retornado.`]

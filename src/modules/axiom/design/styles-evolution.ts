@@ -4,7 +4,7 @@ tbody tr:has(th a){position:relative}
 tbody th a::after{content:'';position:absolute;inset:0}
 tbody td a,tbody td form{position:relative;z-index:1}
 tbody tr:not(:has(a,button)):hover{background:transparent}
-.switcher{position:relative}
+.switcher{position:relative;margin-bottom:27px}
 .switcher summary{width:100%;min-height:58px;padding:var(--space-12);gap:var(--space-12);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-panel);color:var(--text)}
 .switcher summary::before{order:3;margin-left:auto;transform:rotate(45deg)}
 .switcher[open]>summary::before{transform:rotate(-135deg)}

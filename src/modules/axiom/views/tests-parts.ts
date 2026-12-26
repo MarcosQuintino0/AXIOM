@@ -36,8 +36,10 @@ export const noProjects = () =>
   )
 
 /** Address of one run, keeping what was chosen on its page. */
-export const runHref = (run: Pipeline, chosen: Record<string, string> = {}) =>
-  href('run', { project: run.project, id: run.id, ...chosen })
+export const runHref = (
+  run: Pick<Pipeline, 'project' | 'id'>,
+  chosen: Record<string, string> = {},
+) => href('run', { project: run.project, id: run.id, ...chosen })
 
 /** Link to the run page, named by its number. */
 export const runLink = (run: Pipeline, label = `Execução ${runNumber(run)}`) =>

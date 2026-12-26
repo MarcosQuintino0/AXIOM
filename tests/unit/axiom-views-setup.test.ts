@@ -125,20 +125,45 @@ test('repositories show their role and the real state of each lock', async (t) =
   await connect(space, { name: 'acme/api-tests' })
   space.guards = new Map([['acme/api', { commit: 'blocked', push: 'allowed' }]])
   const html = repos(props(space)).replaceAll('<wbr>', '')
-  assert.match(html, /Código do produto[\s\S]*acme\/api[\s\S]*Testes[\s\S]*acme\/api-tests/)
-  assert.match(html, /Bloqueado[\s\S]*Permitido/)
+  assert.match(
+    html,
+    />acme\/api<\/strong>[\s\S]*Código do produto · GitHub[\s\S]*>acme\/api-tests<\/strong>[\s\S]*Testes · GitHub/,
+  )
+  assert.match(html, /Commit bloqueado[\s\S]*Push permitido/)
   assert.match(html, /Sem pasta local/)
-  assert.match(html, /<th scope="row"><a href="\?view=permissions&amp;name=acme%2Fapi">/)
+  // The whole row is one link to the detail, and it holds the name.
+  assert.match(
+    html,
+    /<a class="v2-entry" href="\?view=permissions&amp;name=acme%2Fapi">(?:(?!<\/a>)[\s\S])*<strong>acme\/api<\/strong>/,
+  )
+  // Each row is read alone, so the facts of a neighbor never stand in for its own.
+  const rows = html.match(/<a class="v2-entry" [\s\S]*?<\/a>/g) ?? []
+  const row = (name: string) => {
+    const found = rows.filter((entry) => entry.includes(`<strong>${name}</strong>`))
+    assert.equal(found.length, 1, name)
+    return found[0] ?? ''
+  }
+  const code = row('acme/api')
+  assert.match(code, /Código do produto · GitHub/)
+  assert.match(code, /Commit bloqueado[\s\S]*Push permitido/)
+  assert.doesNotMatch(code, /Testes · |Sem pasta local/)
+  const suite = row('acme/api-tests')
+  assert.match(suite, /href="\?view=permissions&amp;name=acme%2Fapi-tests"/)
+  assert.match(suite, /Testes · GitHub/)
+  assert.match(suite, /Sem pasta local/)
+  assert.doesNotMatch(suite, /Código do produto|(?:Commit|Push) (?:bloqueado|permitido)/)
   space.guards = new Map([['acme/api', hostile]])
   const unread = repos(props(space))
-  assert.match(unread, /Sem leitura/)
-  assert.doesNotMatch(unread, /<img|>Bloqueado</)
+  assert.match(unread, /Trava sem leitura/)
+  assert.doesNotMatch(unread, /<img|(?:Commit|Push) bloqueado/)
 })
 
 test('the repository form fills for editing and refills after an error', async (t) => {
   const { folder, props, product, connect } = await fixture(t)
   const space = await product()
-  assert.match(repos(props(space)), /Nenhum repositório com este papel/)
+  const none = repos(props(space))
+  assert.match(none, /Nenhum repositório neste produto/)
+  assert.match(none, /href="\?view=repo-new"/)
   const path = join(folder, '<img>')
   await connect(space, { name: 'acme/api', folder: path })
   const editing = repos(props(space, 'edit=acme%2Fapi'))
@@ -158,8 +183,15 @@ test('the repository form fills for editing and refills after an error', async (
 test('products that cannot be changed keep the read-only table', async (t) => {
   const { root, props } = await fixture(t)
   const html = repos(props(root))
-  assert.match(html, /demo\/api/)
-  assert.doesNotMatch(html, /repo-connect|view=permissions/)
+  assert.match(
+    html.replaceAll('<wbr>', ''),
+    /href="\?view=permissions&amp;name=demo%2Fapi">(?:(?!<\/a>)[\s\S])*<strong>demo\/api<\/strong>/,
+  )
+  const detail = permissions(props(root, 'name=demo%2Fapi'))
+  assert.match(detail, /Sem clone[\s\S]*não há trava para ler/)
+  // Reading again is an action of the top line, so nothing here sends a form.
+  assert.doesNotMatch(html + detail, /<form/)
+  assert.doesNotMatch(html + detail, /repo-connect|repo-disconnect|value="guard"|view=repo-new/)
 })
 
 test('permissions apply the lock in the clone and show what Git says', async (t) => {

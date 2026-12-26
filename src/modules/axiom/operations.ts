@@ -1,5 +1,9 @@
 import type { Center } from './center.js'
+import type { FailureLab } from './failure-lab/lab.js'
 import { draftFrom } from './inbox.js'
+import { operateMission } from './mission-operations.js'
+import { Refusal } from './missions/model.js'
+import { isProofOperation, operateProof } from './proof-operations.js'
 import type { Workspace } from './workspace.js'
 
 export interface Request {
@@ -68,6 +72,34 @@ const guard: Operation = async ({ center, space, form }) => {
   return withNotice(back, center.tell('pass', 'Permissões aplicadas e conferidas no Git.'))
 }
 
+type FailureOperation = (lab: FailureLab, id: string) => string
+const failure = (id: string) => '?view=failure&id=' + encodeURIComponent(id)
+/** Runs and investigations of the synthetic automation. A refusal becomes a notice. */
+const failureOperations: ReadonlyMap<string, FailureOperation> = new Map<string, FailureOperation>([
+  [
+    'failure-run',
+    (lab) => {
+      lab.execute()
+      return '?view=home'
+    },
+  ],
+  ['failure-investigate', (lab, id) => failure(lab.investigate(id))],
+  [
+    'failure-reviewed',
+    (lab, id) => {
+      lab.review(id)
+      return failure(id)
+    },
+  ],
+  [
+    'failure-cancel',
+    (lab, id) => {
+      lab.cancel(id)
+      return failure(id)
+    },
+  ],
+])
+
 const operations: ReadonlyMap<string, Operation> = new Map<string, Operation>([
   [
     'sync',
@@ -99,15 +131,27 @@ const operations: ReadonlyMap<string, Operation> = new Map<string, Operation>([
   ['guard', guard],
 ])
 const explained = new Set(['arrive', 'product-add', 'repo-connect', 'repo-disconnect', 'guard'])
+/** Besides its own operations, the simulation only accepts what does not belong to a product. */
+const common = new Set(['sync', 'product-add'])
+
+function apply(request: Request, op: string) {
+  const { desk, failures } = request.space.options
+  if (isProofOperation(op)) return desk && operateProof(desk, request.form)
+  if (op.startsWith('mission-')) return desk && operateMission(desk, request.form)
+  if (op.startsWith('failure-'))
+    return failures && failureOperations.get(op)?.(failures, field(request.form, 'id'))
+  return desk && !common.has(op) ? undefined : operations.get(op)?.(request)
+}
 
 /** Address to open after the operation, or undefined when it is not available. */
 export async function operate(request: Request) {
   const { center, form, back } = request
   const op = field(form, 'op')
   try {
-    return await operations.get(op)?.(request)
+    return await apply(request, op)
   } catch (error) {
-    if (!explained.has(op) || !(error instanceof Error)) throw error
+    const known = error instanceof Refusal || (error instanceof Error && explained.has(op))
+    if (!known) throw error
     return withNotice(back, center.tell('warn', error.message, form))
   }
 }

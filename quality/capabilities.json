@@ -3,7 +3,7 @@
   "capabilities": [
     {
       "id": "axiom",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "owner": "modules/axiom",
       "purpose": "Monitor scoped CI pipelines and investigate selected tickets in a local QA workspace.",
       "cost": "high",
@@ -13,17 +13,23 @@
         "GitLab projects",
         "GitHub Actions runs",
         "product registry",
-        "authorized lab checks"
+        "operator-linked knowledge base",
+        "authorized lab checks",
+        "synthetic tickets of the investigation simulation",
+        "authorized local comparison of synthetic sources"
       ],
       "outputs": [
         "audit trail",
         "repeated observations",
-        "draft verdict"
+        "draft verdict",
+        "simulated report and release note",
+        "case evidence, reviewed exports and supervised proposals"
       ],
       "uses": [
         "modules",
         "context",
-        "contracts"
+        "contracts",
+        "core"
       ],
       "dependsOn": [],
       "permissions": [

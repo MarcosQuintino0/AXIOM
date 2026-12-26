@@ -1,0 +1,23 @@
+[
+  {
+    "id": "00e4f46a3c4ace5d6be893aea771f10491d3fa3afc515c2fa600e2344d5d0a6e",
+    "reason": "O papel agora fica abaixo do nome na linha. A verificação exige a ordem produto antes de testes, os dois nomes com os papéis e o destino de permissões no cabeçalho da linha, mesmo com o ícone antes do link.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/123",
+    "replacement": "tests/unit/axiom-views-setup.test.ts",
+    "replacementHash": "fda692f9bcb112f63cbd9af72581d9ca0c0af2390521f283c9e44d24e8eefcb1"
+  },
+  {
+    "id": "8e7b96a0c1a348ad96efd2f162bac27a3b69ddccfc951182ab7abac39e8c1138",
+    "reason": "A lista única substitui os dois estados vazios por papel. O teste rejeita uma lista vazia sem orientação de cadastro, exige a mensagem do produto e o link para cadastrar. Mantém a verificação de edição e de erro.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/123",
+    "replacement": "tests/unit/axiom-views-setup.test.ts",
+    "replacementHash": "fda692f9bcb112f63cbd9af72581d9ca0c0af2390521f283c9e44d24e8eefcb1"
+  },
+  {
+    "id": "8e6192e08471b47865efe198b7c1d71e2e7efb46ee1e691987e5cecff5e4594a",
+    "reason": "O perfil de leitura ganhou detalhe consultivo. O teste exige o nome e o destino exatos apesar da quebra de linha, só permite o formulário de sincronização na lista e rejeita qualquer formulário no detalhe, inclusive comandos de alteração.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/123",
+    "replacement": "tests/unit/axiom-views-setup.test.ts",
+    "replacementHash": "fda692f9bcb112f63cbd9af72581d9ca0c0af2390521f283c9e44d24e8eefcb1"
+  }
+]

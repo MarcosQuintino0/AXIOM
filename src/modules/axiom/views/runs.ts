@@ -16,7 +16,14 @@ import {
 } from '../design/components.js'
 import { isOpen } from '../details.js'
 import { when } from '../format.js'
-import { type Automation, automations, type Pipeline, runDate, runNumber } from '../health.js'
+import {
+  type Automation,
+  automations,
+  type Pipeline,
+  recentRuns,
+  runDate,
+  runNumber,
+} from '../health.js'
 import type { Workspace } from '../workspace.js'
 import type { Props } from './props.js'
 import { syncForm } from './shared.js'
@@ -139,7 +146,7 @@ export function runs(props: Props) {
   const state = states.find((item) => item.id === params.get('status')) ?? every
   const all = automations(space)
   const matches = (name: string) => !project || project === name
-  const read = space.snapshot.pipelines.filter((run) => matches(run.project))
+  const read = recentRuns(space.snapshot.pipelines.filter((run) => matches(run.project)))
   const back = project ? textLink({ href: address('', state.id), label: 'Ver todas' }) : ''
   return (
     pageHeader({

@@ -43,6 +43,26 @@ export const lastResult = (runs: Pipeline[]) =>
 /** Runs in the order in which they were created, newest first. */
 const newestFirst = (runs: Pipeline[]) => runs.toSorted((a, b) => b.id - a.id)
 
+const windowSize = 10
+/** The newest runs of each project. Only these have their jobs and tests read for a list. */
+export function recentRuns(runs: Pipeline[]) {
+  const counted = new Map<string, number>()
+  return newestFirst(runs).filter((run) => {
+    const count = (counted.get(run.project) ?? 0) + 1
+    counted.set(run.project, count)
+    return count <= windowSize
+  })
+}
+/** Up to ten runs of the same branch around one run, ending in it when there are older ones. */
+export function branchWindow(runs: Pipeline[], run: Pipeline) {
+  const branch = newestFirst(
+    runs.filter((item) => item.project === run.project && item.ref === run.ref),
+  )
+  const position = branch.findIndex((item) => item.id === run.id)
+  const start = Math.max(0, Math.min(position, branch.length - windowSize))
+  return branch.slice(start, start + windowSize)
+}
+
 /** A run without a result neither confirms nor clears an earlier failure. */
 function breakage(runs: Pipeline[]) {
   const results = runs.filter((run) => ['pass', 'fail'].includes(tone(run.status)))
@@ -73,10 +93,14 @@ function describe(project: string, pipelines: Pipeline[]): Automation {
   }
 }
 
-/** Every configured project, in the configured order. A project without a reading is kept. */
+/**
+ * Every configured project, in the configured order. A project without a reading is kept. The
+ * laboratory of the fictional product configures none: its project comes with its first run.
+ */
 export function automations(space: Workspace): Automation[] {
   const { pipelines } = space.snapshot
-  return space.profile.sources.projects
+  const seen = pipelines.map((run) => run.project)
+  return [...new Set([...space.profile.sources.projects, ...seen])]
     .filter(validProject)
     .map((project) => describe(project, pipelines))
 }

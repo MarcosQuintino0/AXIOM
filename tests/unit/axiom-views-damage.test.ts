@@ -59,7 +59,7 @@ test('one damaged record does not hide the other attempts and verdicts', async (
     done,
     /Consulta do valor líquido[\s\S]*8 de 8|8 de 8[\s\S]*Consulta do valor líquido/,
   )
-  assert.match(page('view=home'), /Chamado 1842\. O registro está danificado/)
+  assert.match(page('view=reports'), /Chamado 1842\. O registro está danificado/)
   assert.match(page('view=flow&id=' + damaged), /O registro está danificado[\s\S]*Voltar/)
 })
 

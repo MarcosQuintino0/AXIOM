@@ -1,6 +1,6 @@
 /** What the page of one run is showing: the run, what was read and what the person chose. */
 import { notice } from '../design/components.js'
-import type { RunDetail } from '../github.js'
+import type { Job, RunDetail } from '../github.js'
 import type { Pipeline } from '../health.js'
 import type { TestResult } from '../junit.js'
 import type { Workspace } from '../workspace.js'
@@ -29,6 +29,13 @@ export function chosenTest(page: RunPage): TestResult | undefined {
   const named = tests.filter((test) => test.name === page.params.get('test'))
   const failed = (list: TestResult[]) => list.find((test) => test.status === 'failed')
   return failed(named) ?? named[0] ?? failed(tests)
+}
+
+/** The job asked for in the address, otherwise the first failed one, otherwise the last. */
+export function chosenJob({ detail, params }: Pick<RunPage, 'detail' | 'params'>): Job | undefined {
+  const jobs = detail?.jobs ?? []
+  const asked = jobs.find((job) => String(job.id) === params.get('job'))
+  return asked ?? jobs.find((job) => job.status === 'failed') ?? jobs.at(-1)
 }
 
 /** Why jobs or tests are missing. A missing reading is never a success. */

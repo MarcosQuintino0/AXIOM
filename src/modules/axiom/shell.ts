@@ -2,38 +2,11 @@ import type { Notice } from './center.js'
 import { mark, wordmark } from './design/brand.js'
 import { notice } from './design/feedback.js'
 import { esc, href } from './design/html.js'
-import { icon, type IconName } from './design/icons.js'
+import { lucide, type LucideName } from './design/lucide.js'
 import { styles } from './design/styles.js'
+import { v2Form } from './design/v2.js'
 import { when } from './format.js'
 import { script, themeScript } from './script.js'
-
-type Page = readonly [view: string, label: string, symbol: IconName]
-
-const groups: readonly (readonly [string, readonly Page[]])[] = [
-  [
-    'Trabalho',
-    [
-      ['home', 'Panorama', 'grid'],
-      ['activities', 'Chamados', 'list'],
-      ['reports', 'Pareceres', 'doc'],
-    ],
-  ],
-  [
-    'Testes',
-    [
-      ['suites', 'Automações', 'layers'],
-      ['runs', 'Execuções', 'clock'],
-    ],
-  ],
-  [
-    'Configurar',
-    [
-      ['products', 'Produtos', 'grid'],
-      ['repos', 'Repositórios', 'branch'],
-      ['connections', 'Conexões', 'plug'],
-    ],
-  ],
-]
 
 interface ProductLink {
   name: string
@@ -46,29 +19,48 @@ export interface ShellProps {
   products: ProductLink[]
   /** The last reading is old enough to deserve a warning. */
   stale: boolean
-  /** Tickets that nobody has analysed yet. */
+  /** Investigations that wait for the person. */
   waiting: number
   message?: Notice | undefined
+  /** Address of the simulated investigations. Without it the menu opens the recorded ones. */
+  missions?: string | undefined
   product: string
   demo: boolean
   updated: string
   /** Menu entry to mark as current. */
   current: string
+  /** Address of the page above, for a page that does not bring its own way back. */
+  above?: { view: string; label: string } | undefined
   live: boolean
   nonce: string
   contentHtml: string
 }
 
-function navigation({ current, waiting }: ShellProps) {
-  const count = (view: string) =>
-    view === 'activities' && waiting
-      ? `<span class="count">${waiting}<span class="sr"> para analisar</span></span>`
+const titles: ReadonlyMap<string, string> = new Map([
+  ['home', 'Painel'],
+  ['missions', 'Investigações'],
+  ['knowledge', 'Biblioteca'],
+  ['repos', 'Repositórios'],
+  ['settings', 'Configurações'],
+])
+
+function item(props: ShellProps, view: string, symbol: LucideName, address = href(view)) {
+  const current = props.current === view ? ' aria-current="page"' : ''
+  const count =
+    view === 'missions' && props.waiting
+      ? `<span class="count">${props.waiting}<span class="sr"> esperando você</span></span>`
       : ''
-  const item = ([view, label, symbol]: Page) =>
-    `<a href="${esc(href(view))}"${view === current ? ' aria-current="page"' : ''}>${icon(symbol)}${label}${count(view)}</a>`
-  const group = ([name, pages]: (typeof groups)[number]) =>
-    `<div class="group"><p>${name}</p>${pages.map(item).join('')}</div>`
-  return `<nav aria-label="Principal">${groups.map(group).join('')}</nav>`
+  return `<a href="${esc(address)}"${current}>${lucide(symbol, 19)}${titles.get(view)}${count}</a>`
+}
+
+function navigation(props: ShellProps) {
+  const entries = [
+    item(props, 'home', 'layout-dashboard'),
+    item(props, 'missions', 'scan-search', props.missions ?? href('reports')),
+    item(props, 'knowledge', 'library-big'),
+    item(props, 'repos', 'git-branch'),
+  ]
+  return `<nav aria-label="Principal">${entries.join('')}</nav><div class="rail-foot">${item(props, 'settings', 'settings')}</div>`
 }
 
 const initials = (name: string) =>
@@ -80,25 +72,48 @@ const initials = (name: string) =>
     .toUpperCase()
 
 /** Products never share a screen: each link goes to the address of one product. */
-function switcher(props: ShellProps, profile: string) {
-  const item = ({ name, address, current }: ProductLink) =>
+function switcher(props: ShellProps) {
+  const entry = ({ name, address, current }: ProductLink) =>
     `<li><a href="${esc(address)}"${current ? ' aria-current="true"' : ''}>${esc(name)}</a></li>`
   const add = `<li><a href="${esc(href('product-new'))}">Cadastrar produto</a></li>`
-  return `<details class="switcher"><summary><span class="avatar" aria-hidden="true">${esc(initials(props.product))}</span><span><strong>${esc(props.product)}</strong><small>${profile}</small></span></summary><ul>${props.products.map(item).join('')}${add}</ul></details>`
+  return `<details class="switcher"><summary><span class="avatar" aria-hidden="true">${esc(initials(props.product))}</span><span><strong>${esc(props.product)}</strong><small>Produto atual</small></span></summary><ul>${props.products.map(entry).join('')}${add}</ul></details>`
 }
 
-function rail(props: ShellProps, profile: string) {
-  return `<aside id="side" class="rail"><a href="./" class="brand" aria-label="AXIOM, ir ao Panorama">${mark(30)}${wordmark(17)}</a>${switcher(props, profile)}${navigation(props)}</aside>`
+const rail = (props: ShellProps) =>
+  `<aside id="side" class="rail"><a href="./" class="brand" aria-label="AXIOM, ir ao Painel">${mark(29)}${wordmark(17)}</a>${switcher(props)}${navigation(props)}</aside>`
+
+/** When the pipelines were last read, and the way to read them again. */
+function reading(props: ShellProps) {
+  if (props.current !== 'home') return ''
+  const lead = props.stale ? 'Leitura antiga' : 'Última leitura'
+  const refresh = v2Form({
+    csrf: props.nonce,
+    op: 'sync',
+    id: '',
+    label: 'Atualizar',
+    icon: 'refresh-cw',
+    kind: 'link',
+  })
+  return `<span class="read${props.stale ? ' stale' : ''}">${lead}: ${when(props.updated)}</span>${refresh}`
 }
 
-function topbar(props: ShellProps, profile: string) {
-  return `<div class="topbar"><button type="button" id="menu" class="btn btn-quiet" aria-label="Menu" aria-expanded="false" aria-controls="side">${icon('menu')}</button><a href="./" class="top-brand" aria-label="AXIOM, ir ao Panorama">${mark(24)}${wordmark(14)}</a><a href="./" class="top-product">${esc(props.product)}</a><span class="env">${profile}</span><span class="read${props.stale ? ' stale' : ''}">${props.stale ? 'Leitura antiga' : 'Última leitura'}: ${when(props.updated)}</span><button type="button" id="theme" class="btn btn-quiet">${icon('sun')}${icon('moon')}<span>Tema claro</span></button></div>`
+/** The section only becomes the title of the page when the content does not bring one. */
+function topbar(props: ShellProps) {
+  const name = titles.get(props.current) ?? 'Painel'
+  const title = /<h1[\s>]/.test(props.contentHtml) ? `<p>${name}</p>` : `<h1>${name}</h1>`
+  const env = props.demo ? '<span class="env">Demonstração</span>' : ''
+  return `<header class="topbar"><div><button type="button" id="menu" class="icon-btn" aria-label="Menu" aria-expanded="false" aria-controls="side">${lucide('menu')}</button>${title}${env}</div><div>${reading(props)}<button type="button" id="theme" class="icon-btn" aria-label="Tema claro" title="Tema claro">${lucide('sun')}${lucide('moon')}</button></div></header>`
+}
+
+function above({ above: page }: ShellProps) {
+  if (!page) return ''
+  return `<nav class="v2-above" aria-label="Página anterior"><a class="v2-link v2-back" href="${esc(href(page.view))}">${lucide('arrow-left', 16)}${esc(page.label)}</a></nav>`
 }
 
 /** The page frame shared by every screen: menu, top line, content and scripts. */
 export function shell(props: ShellProps) {
-  const profile = props.demo ? 'Laboratório sintético' : 'Produto de laboratório'
   const nonce = esc(props.nonce)
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AXIOM · ${esc(props.product)}</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><style>${styles}</style><script nonce="${nonce}">${themeScript}</script></head>
-<body><a class="skip" href="#content">Ir para o conteúdo</a><div class="app">${rail(props, profile)}${topbar(props, profile)}<main id="content" tabindex="-1" data-live="${props.live}">${props.message ? notice(props.message.tone, props.message.text) : ''}${props.contentHtml}</main></div><script nonce="${nonce}">${script}</script></body></html>`
+  const message = props.message ? notice(props.message.tone, props.message.text) : ''
+  return `<!doctype html><html lang="pt-BR" data-palette="azul"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AXIOM · ${esc(props.product)}</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><style>${styles}</style><script nonce="${nonce}">${themeScript}</script></head>
+<body><a class="skip" href="#content">Ir para o conteúdo</a>${rail(props)}<div id="shade"></div><div class="app">${topbar(props)}<main id="content" tabindex="-1" data-live="${props.live}">${message}${above(props)}${props.contentHtml}</main></div><script nonce="${nonce}">${script}</script></body></html>`
 }

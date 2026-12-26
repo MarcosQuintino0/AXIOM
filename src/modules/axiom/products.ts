@@ -25,6 +25,9 @@ export interface Product {
   repositories: Repository[]
 }
 
+/** Address of the simulated investigations. No registered product can take it. */
+export const marketId = 'mercado-demo'
+const reserved = new Set(['demo', marketId])
 const maxRepositories = 12
 const text = (value: unknown, max: number) => {
   if (typeof value !== 'string' || value.length > max || /\p{Cc}/u.test(value))
@@ -94,7 +97,7 @@ export class Registry {
     const name = text(input.name, 80)
     const id = slug(name)
     if (!id) throw new Error('Escreva o nome do produto.')
-    if (id === 'demo' || this.find(id)) throw new Error('Já existe um produto com esse nome.')
+    if (reserved.has(id) || this.find(id)) throw new Error('Já existe um produto com esse nome.')
     const product: Product = { id, name, base: checkBase(input.base), repositories: [] }
     this.save([...this.items, product])
     return product
