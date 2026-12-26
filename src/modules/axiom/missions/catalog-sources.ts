@@ -188,14 +188,3 @@ const advice: Record<RoleKind, string> = {
 /** Hypothesis of the simulated agent. It never says that something was executed. */
 export const suggestion = (ticket: string, role: RoleKind): string =>
   `${advice[role]} ${hypotheses.get(ticket) ?? 'não há hipótese para este chamado'}.`
-
-const releases = new Map([
-  [
-    '4521',
-    'Corrigimos uma falha que podia gerar mais de uma solicitação de estorno quando a mesma venda era cancelada simultaneamente.',
-  ],
-])
-
-/** Text of the release note of a ticket. */
-export const releaseText = (ticket: string): string =>
-  releases.get(ticket) ?? `Fizemos uma correção verificada no chamado #${ticket}.`

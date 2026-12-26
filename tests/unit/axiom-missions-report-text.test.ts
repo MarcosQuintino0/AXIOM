@@ -212,7 +212,7 @@ test('a finding of the reviewer that was corrected is closed by the same test', 
   assert.equal(retest.review, 'confirmed')
   assert.equal(retest.outcome, 'passed')
   assert.doesNotMatch(retest.limits.join(' '), /continua em aberto/)
-  assert.ok(note)
+  assert.equal(note, undefined)
   // The engine repeats the finding. No other call to an agent is needed.
   assert.deepEqual(
     calls.map((call) => call.task),
@@ -227,7 +227,7 @@ test('an exact copy of a planned case adds nothing to the retest', async (t) => 
     ['CT-02', 'CT-01'],
   )
   assert.equal(retest.outcome, 'passed')
-  assert.ok(note)
+  assert.equal(note, undefined)
 })
 
 test('private data of the inputs, titles and checks never reaches the report', async (t) => {

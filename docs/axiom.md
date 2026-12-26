@@ -103,14 +103,14 @@ Um valor diferente do esperado nas duas rodadas reprova. Queda de conexão, prod
 
 ## Simular uma investigação completa
 
-A central de Investigações mostra o ciclo inteiro, da chegada do chamado à nota da versão. Ela existe só no Mercado Demo, um produto fictício. O Zoho, o Git, o laboratório e o portal de versões são simulados neste computador. Nada é enviado para fora no modo padrão.
+A central de Investigações separa chamados e falhas de automação. No Mercado Demo, o Zoho, o Git e o produto são simulados neste computador. Nada é enviado para fora no modo padrão.
 
 1. Inicie o painel sem AXIOM_PROFILE. Escolha Mercado Demo no seletor de produto e abra Configurações para receber os chamados simulados.
 2. Receba o chamado #4521. Na página dele, o esforço Leve já vem marcado. Escolha Investigar. Você pode sair da página ou fechar a aba.
 3. Acompanhe por Execução, Impacto, Plano de testes, Evidências e Atividade técnica. O plano começa com cinco cenários e ganha o sexto quando a leitura do Git mostra uma nova tentativa de estorno.
 4. Responda à dúvida do prazo, se quiser. Sem resposta, só o cenário do prazo fica inconclusivo.
 5. No parecer, confira os dois pedidos de estorno para o mesmo pagamento e o único crédito. Revise o relato, ajuste o texto e aprove. O destino é fictício.
-6. Disponibilize a versão 4.18.3 no laboratório e reteste. Se a correção for comprovada, a prévia da nota da versão aparece para uma nova aprovação.
+6. Disponibilize a versão 4.18.3 no laboratório e reteste. Confira o que mudou no histórico do mesmo chamado. A correção pode ser revisada sem pedir uma Release Note.
 
 Para repetir, receba o chamado outra vez. O laboratório volta para a 4.18.2 e o histórico anterior continua disponível. O lote de dez mostra a fila: duas investigações por vez e uma escrita por base de dados. Ele inclui casos aprovados, um reprovado que a 4.18.3 não corrige, um inconclusivo por falta de regra e um com resposta perdida, que o motor confere sem repetir a ação.
 
@@ -164,7 +164,13 @@ No Mercado Demo, defina `$env:AXIOM_PROOFS = '1'` antes de iniciar o painel. É 
 2. Em **Evidências**, abra um caso. Compare esperado e obtido e siga os passos até a resposta da API e o estado da venda. Confira a rodada selecionada. Uma reprodução usa novos dados. Para documentar o primeiro evento, escolha a execução original. O vídeo mostra a página do laboratório e indica quais ações foram executadas ou recuperadas.
 3. Leia os limites junto com a conclusão. Por exemplo, dois pedidos de estorno e uma única baixa no saldo da venda não demonstram dois créditos no cartão do cliente.
 4. Em **Revisar entrega**, confira o texto, escolha os anexos e baixe o material necessário. O texto revisado e as anotações ficam separados da execução. Guarde a cópia baixada em um local apropriado. A expiração no painel não alcança essa cópia.
-5. Quando houver uma correção, confira a versão e o reteste. As propostas de regressão e de atualização da Biblioteca dependem de revisão. O envio do relato ao simulador e a aprovação da nota de versão continuam em ações próprias.
+5. Quando houver uma correção, confira a versão e o reteste. As propostas de regressão e de atualização da Biblioteca dependem de revisão. O envio do relato ao simulador continua em uma ação própria.
+
+### Solicitar uma Release Note
+
+Use **Release Notes** e escolha um chamado recebido. Você pode fazer isso antes da investigação. Escolha **BUG**, **Melhoria** ou **Atendimento legal** e confirme a solicitação. Se o chamado não exigir uma nota, basta seguir o trabalho sem solicitar. Você pode mudar o tipo ou retirar o pedido.
+
+A fonte é o chamado original, simulado no Mercado Demo. Resultados de testes e relatos técnicos ficam na investigação. Por exemplo, se o pedido descreve falta de estorno e o teste encontra duas solicitações de devolução, o pedido de nota mantém o assunto original. **Em breve** significa que o modelo ainda será definido. Salvar registra sua escolha neste computador. Nenhum texto é gerado ou enviado.
 
 
 Os guias de [uso no painel](axiom-provas-painel.md), [impacto](axiom-provas-impacto.md) e [conclusão](axiom-provas-conclusao.md) detalham o que o agente recebe e o que o laboratório comprova. Consulte também [gravação](axiom-provas-captura.md), [armazenamento e recuperação](axiom-provas-nucleo.md) e [relatórios e propostas](axiom-provas-entregas.md).
@@ -203,6 +209,8 @@ Exemplo fictício de perfil com IDs numéricos internos do Zoho. Substitua os id
   ]
 }
 ```
+
+Se tiver o link permanente do chamado, inclua o campo opcional `zohoUrl` no item correspondente. Copie o endereço HTTPS da página do chamado no Zoho Sprints, sem credenciais ou tokens. O painel aceita links para `sprints.zoho.com`, `.eu`, `.in`, `.com.au` e `.jp`. O botão **Abrir no Zoho** usa o link fornecido no perfil local. O número do chamado e o texto da descrição não geram um endereço. A demonstração mantém o acesso ao chamado simulado.
 
 O operador fornece ZOHO_SPRINTS_ACCESS_TOKEN e GITLAB_TOKEN ao processo, com acesso de leitura aos itens e projetos autorizados. O perfil não deve conter as credenciais. A aplicação usa o adaptador existente do Zoho para consultar até 20 IDs, respeitando os limites de texto e critérios desse adaptador. A fila é o recorte explícito do perfil. O GitLab.com fornece até dez [pipelines por projeto](https://docs.gitlab.com/api/pipelines/) em até 12 projetos. A leitura ocorre ao iniciar e pelo botão Sincronizar. Confira Conexões se um token expirar ou uma fonte estiver indisponível. Uma lacuna não ativa dados de exemplo. O SHA da suíte não confirma a versão implantada.
 

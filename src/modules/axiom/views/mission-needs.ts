@@ -1,4 +1,4 @@
-/** What waits for the person, read from the attempts and their publications. */
+/** What waits for the person, read from the attempts and their reports. */
 import { href } from '../design/components.js'
 import type { FailureLab } from '../failure-lab/lab.js'
 import type { InvestigationView } from '../failure-lab/model.js'
@@ -21,14 +21,11 @@ const need = (attempt: AttemptSummary, title: string, action: string, view: stri
 })
 
 /** A draft asks for attention until the person marks the result as read. */
-function publicationNeed(attempt: AttemptSummary, publication: Publication) {
-  const view = publication.kind === 'report' ? 'mission-report' : 'mission-note'
-  if (publication.state === 'uncertain')
-    return need(attempt, 'Envio sem confirmação', 'Conferir envio', view)
-  if (publication.state !== 'draft' || attempt.readAt) return undefined
-  return publication.kind === 'report'
-    ? need(attempt, 'Relato para revisar', 'Revisar relato', view)
-    : need(attempt, 'RN para aprovar', 'Revisar RN', view)
+function reportNeed(attempt: AttemptSummary, report: Publication) {
+  if (report.state === 'uncertain')
+    return need(attempt, 'Envio sem confirmação', 'Conferir envio', 'mission-report')
+  if (report.state !== 'draft' || attempt.readAt) return undefined
+  return need(attempt, 'Relato para revisar', 'Revisar relato', 'mission-report')
 }
 
 /** A confirmed report of a failure whose base already runs another version. */
@@ -48,9 +45,9 @@ function needsOf(desk: MissionReads, attempt: AttemptSummary, all: AttemptSummar
   if (attempt.status === 'paused')
     return [need(attempt, 'Investigação em pausa', 'Abrir investigação', 'mission')]
   if (attempt.status !== 'ended') return []
-  // A failed retest prepares another report. A passed one prepares the note.
-  const publication = desk.publication(attempt.id, 'report') ?? desk.publication(attempt.id, 'note')
-  const found = publication && publicationNeed(attempt, publication)
+  // A failed retest prepares another report. A passed one only has its result to read.
+  const report = desk.publication(attempt.id, 'report')
+  const found = report && reportNeed(attempt, report)
   const retest = retestNeed(desk, attempt, all)
   const asked = [found, retest].filter((item) => item !== undefined)
   if (asked.length || attempt.readAt) return asked
@@ -65,13 +62,18 @@ export const failureWaits = ({ status, readAt }: InvestigationView) =>
 export const failuresToReview = (failures: Pick<FailureLab, 'investigations'> | undefined) =>
   (failures?.investigations() ?? []).filter(failureWaits)
 
-/** Only the newest attempt of each arrival and kind asks for something. */
+/** A newer attempt supersedes ordinary prompts but cannot resolve an earlier uncertain send. */
 export function needs(desk: MissionReads): Need[] {
   const all = desk.attempts()
   const seen = new Set<string>()
   return all.flatMap((attempt) => {
     const group = attempt.ticket + ' ' + attempt.kind
-    if (seen.has(group)) return []
+    if (seen.has(group)) {
+      const report = desk.publication(attempt.id, 'report')
+      return report?.state === 'uncertain'
+        ? [need(attempt, 'Envio sem confirmação', 'Conferir envio', 'mission-report')]
+        : []
+    }
     seen.add(group)
     return needsOf(desk, attempt, all)
   })

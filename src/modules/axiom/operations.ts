@@ -1,9 +1,11 @@
 import type { Center } from './center.js'
 import type { FailureLab } from './failure-lab/lab.js'
 import { draftFrom } from './inbox.js'
+import { returnedTo } from './list-place.js'
 import { operateMission } from './mission-operations.js'
 import { Refusal } from './missions/model.js'
 import { isProofOperation, operateProof } from './proof-operations.js'
+import { requestNote, undoNote } from './release-notes.js'
 import type { Workspace } from './workspace.js'
 
 export interface Request {
@@ -129,10 +131,15 @@ const operations: ReadonlyMap<string, Operation> = new Map<string, Operation>([
   ['repo-connect', connect],
   ['repo-disconnect', disconnect],
   ['guard', guard],
+  [
+    'release-request',
+    ({ space, form }) => requestNote(space, field(form, 'id'), field(form, 'kind')),
+  ],
+  ['release-undo', ({ space, form }) => undoNote(space, field(form, 'id'))],
 ])
 const explained = new Set(['arrive', 'product-add', 'repo-connect', 'repo-disconnect', 'guard'])
-/** Besides its own operations, the simulation only accepts what does not belong to a product. */
-const common = new Set(['sync', 'product-add'])
+/** What the simulation also accepts: it belongs to no product, or only keeps a local request. */
+const common = new Set(['sync', 'product-add', 'release-request', 'release-undo'])
 
 function apply(request: Request, op: string) {
   const { desk, failures } = request.space.options
@@ -148,7 +155,8 @@ export async function operate(request: Request) {
   const { center, form, back } = request
   const op = field(form, 'op')
   try {
-    return await apply(request, op)
+    const target = await apply(request, op)
+    return target && returnedTo(target, back)
   } catch (error) {
     const known = error instanceof Refusal || (error instanceof Error && explained.has(op))
     if (!known) throw error

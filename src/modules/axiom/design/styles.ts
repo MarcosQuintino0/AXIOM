@@ -4,11 +4,14 @@ import { controls } from './styles-controls.js'
 import { data } from './styles-data.js'
 import { evolution } from './styles-evolution.js'
 import { flowStyles } from './styles-flow.js'
+import { inboxStyles } from './styles-inbox.js'
 import { knowledgeStyles } from './styles-knowledge.js'
 import { layout } from './styles-layout.js'
 import { missionStyles } from './styles-missions.js'
+import { notesStyles } from './styles-notes.js'
 import { proofStyles } from './styles-proof.js'
 import { repoStyles } from './styles-repos.js'
+import { resultsStyles } from './styles-results.js'
 import { testsStyles } from './styles-tests.js'
 import { v2Styles } from './styles-v2.js'
 import { v2PageStyles } from './styles-v2-pages.js'
@@ -22,4 +25,14 @@ const catalogs = catalogStyles + repoStyles + knowledgeStyles + missionStyles
 
 /** The whole stylesheet of the panel, generated from the tokens. */
 export const styles =
-  shared + screens + catalogs + v2Styles + v2PanelStyles + v2PageStyles + detailStyles + proofStyles
+  shared +
+  screens +
+  catalogs +
+  v2Styles +
+  v2PanelStyles +
+  v2PageStyles +
+  detailStyles +
+  proofStyles +
+  inboxStyles +
+  notesStyles +
+  resultsStyles

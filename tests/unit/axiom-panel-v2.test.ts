@@ -41,16 +41,17 @@ async function demo(context: TestContext, failures?: Partial<FailureLab>) {
   return { center, root, market, show, send }
 }
 
-test('the menu has five places and no copy of the settings', async (t) => {
+test('the menu has six places and no copy of the settings', async (t) => {
   const { root, market, show } = await demo(t)
   for (const space of [root, market]) {
     const html = show(space, 'view=home')
     const names = [...menuOf(html).matchAll(/<\/svg>([A-ZÀ-Ú][^<]+)<\/?[a-z]/g)].map(
       ([, name]) => name,
     )
-    assert.deepEqual(names.slice(-5), [
+    assert.deepEqual(names.slice(-6), [
       'Painel',
       'Investigações',
+      'Release Notes',
       'Biblioteca',
       'Repositórios',
       'Configurações',

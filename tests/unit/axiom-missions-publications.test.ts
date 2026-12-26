@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { test, type TestContext } from 'node:test'
 
 import { Refusal } from '../../src/modules/axiom/missions/model.js'
+import { needs } from '../../src/modules/axiom/views/mission-needs.js'
 import { begin, bench, type BenchOptions, view } from '../support/missions.js'
 
 async function reported(t: TestContext, options: BenchOptions = {}) {
@@ -15,22 +16,50 @@ async function reported(t: TestContext, options: BenchOptions = {}) {
   return { ...context, id, report }
 }
 
-test('an approved note survives a request for more effort, even with no receipt', async (t) => {
-  const { missions, id, report, destination } = await reported(t)
+/** A correction that passed the retest, with the note that an older version had prepared. */
+async function olderNote(t: TestContext, state: string) {
+  const context = await reported(t)
+  const { missions, folder, id, report } = context
   missions.approve(report.id, report.digest, false)
   missions.install(id)
   const retest = missions.retest(id, 2)
   await missions.idle()
+  const db = new DatabaseSync(join(folder, 'missions.db'))
+  db.prepare('INSERT INTO publications VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(
+    ...[`${retest}-note`, 'note', retest, '4521', '1.0.1', 'Portal', 'Texto antigo', '[]'],
+    ...['resumo', state, '', ''],
+  )
+  db.close()
   const note = missions.publication(retest, 'note')
   assert.ok(note)
-  const uncertain = missions.approve(note.id, note.digest, true)
-  assert.throws(() => missions.raise(retest, 'simulated'), /RN já foi aprovada/)
-  assert.deepEqual(missions.publication(retest, 'note'), uncertain)
-  const confirmed = missions.check(note.id)
-  assert.ok(confirmed.receipt)
-  assert.throws(() => missions.raise(retest, 'simulated'), /RN já foi aprovada/)
-  assert.deepEqual(missions.publication(retest, 'note'), confirmed)
-  assert.equal(destination.deliveries, 2)
+  return { ...context, retest, note }
+}
+
+for (const state of ['draft', 'uncertain', 'confirmed'])
+  test(`an older ${state} note is kept, and nobody edits, approves or sends it`, async (t) => {
+    const { missions, retest, note, destination } = await olderNote(t, state)
+    const sent = destination.deliveries
+    const refused = /criada a partir do chamado/
+    assert.throws(() => missions.edit(note.id, 'Outro texto'), refused)
+    assert.throws(() => missions.approve(note.id, note.digest, false), refused)
+    assert.throws(() => missions.check(note.id), refused)
+    assert.equal(destination.deliveries, sent)
+    // A note of the old flow does not block a new review, which also leaves it alone.
+    missions.raise(retest, 'simulated')
+    await missions.idle()
+    assert.equal(view(missions, retest).outcome, 'passed')
+    assert.deepEqual(missions.publication(retest, 'note'), note)
+  })
+
+test('an older note asks for nothing: only the result of the retest waits', async (t) => {
+  const { missions, retest } = await olderNote(t, 'uncertain')
+  const own = () => needs(missions).filter((need) => need.attempt.id === retest)
+  assert.deepEqual(
+    own().map((need) => need.title),
+    ['Resultado para revisar'],
+  )
+  missions.read(retest)
+  assert.deepEqual(own(), [])
 })
 
 test('a changed evidence record blocks approval of a prepared report', async (t) => {
@@ -112,7 +141,7 @@ test('a retest needs a confirmed report and a corrected version', async (t) => {
   assert.equal(missions.install(id).generation, installed.generation)
 })
 
-test('a passing retest prepares the release note', async (t) => {
+test('a passing retest prepares no text at all', async (t) => {
   const { missions, id, report } = await reported(t)
   missions.approve(report.id, report.digest, false)
   missions.install(id)
@@ -125,7 +154,9 @@ test('a passing retest prepares the release note', async (t) => {
   assert.equal(attempt.origin, id)
   assert.equal(attempt.outcome, 'passed')
   assert.equal(attempt.cases[0]?.results.length, 2)
-  assert.equal(missions.publication(retest, 'note')?.version, '1.0.1')
+  assert.equal(attempt.version, '1.0.1')
+  assert.equal(missions.publication(retest, 'note'), undefined)
+  assert.equal(missions.publication(retest, 'report'), undefined)
 })
 
 test('a failing retest prepares no release note', async (t) => {

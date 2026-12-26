@@ -53,9 +53,6 @@ test('every evidence piece escapes external text', () => {
     pieces.stage({ media: { ...media, poster: hostile }, download: hostile, next: hostile }),
     pieces.stage({ media: { ...media, kind: 'image' }, download: hostile, previous: hostile }),
     pieces.film([{ href: hostile, label: hostile, image: hostile, current: true }]),
-    pieces.gallery([
-      { href: hostile, title: hostile, detail: hostile, image: hostile, video: true, markHtml: '' },
-    ]),
     pieces.moments([{ label: hostile, notes: [hostile], at: 1000 }]),
     pieces.changes(hostile, [{ name: hostile, before: hostile, after: hostile }], hostile),
     pieces.exchange({

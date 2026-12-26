@@ -111,7 +111,7 @@ function listPaths() {
     path(
       'doc',
       'pass',
-      ['Da correção à RN', 'Veja o que foi retestado e o que precisa de aprovação.'],
+      ['Da correção à Release Note', 'Veja o que foi retestado e o que precisa de aprovação.'],
       href('reports'),
     ),
     path(

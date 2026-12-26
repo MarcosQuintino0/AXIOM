@@ -1,15 +1,7 @@
 /** Reteste: the fix compared with the attempt that failed. */
-import {
-  banner,
-  entry,
-  href,
-  linkButton,
-  notice,
-  panel,
-  textLink,
-  tile,
-} from '../design/components.js'
+import { banner, entry, linkButton, notice, panel, textLink, tile } from '../design/components.js'
 import { plural } from '../format.js'
+import { placedHref } from '../list-place.js'
 import type { AttemptView, CaseView } from '../missions/model.js'
 import { stepPage } from './mission-frame.js'
 import { isOpen, type MissionProps, unavailable } from './mission-shared.js'
@@ -60,15 +52,15 @@ const observed = (cases: CaseView[]) =>
     .map((item) => `${item.spec.id}: ${item.results.at(-1)?.evidence.observed ?? 'sem execução'}`)
     .join(' · ') || 'Sem cenários correspondentes.'
 
-const attemptEntry = (attempt: AttemptView, cases: CaseView[]) =>
+const attemptEntry = ({ params }: MissionProps, attempt: AttemptView, cases: CaseView[]) =>
   entry({
     title: `${attempt.version} · Tentativa ${attempt.number}`,
     detail: observed(cases),
-    href: href('mission', { id: attempt.id }),
+    href: placedHref(params, 'mission', { id: attempt.id }),
     leadHtml: tile('doc', 'idle'),
   })
 
-function changes(origin: AttemptView, retest: AttemptView) {
+function changes(props: MissionProps, origin: AttemptView, retest: AttemptView) {
   const { targets, others } = split(origin, retest)
   const broken = origin.cases.filter((item) => item.status === 'failed')
   const passed = others.filter((item) => item.status === 'passed').length
@@ -79,8 +71,8 @@ function changes(origin: AttemptView, retest: AttemptView) {
   ]
   return panel(
     'O que mudou entre as entregas',
-    attemptEntry(origin, broken) +
-      attemptEntry(retest, targets) +
+    attemptEntry(props, origin, broken) +
+      attemptEntry(props, retest, targets) +
       entry({
         title: `Regressão focal · ${passed} de ${others.length} passaram`,
         detail: others.map((item) => `${item.spec.id} ${item.spec.title}`).join(', '),
@@ -110,36 +102,30 @@ function suggestions(props: MissionProps, origin: AttemptView) {
   return notice('idle', items.join(' '), { lead: 'Sugestões para revisão.', icon: 'list' })
 }
 
-/** Reteste of a correction, with the Release Note when the evidence supports one. */
+/** Reteste of a correction, with its own report when the failure is still there. */
 export function missionRetest(props: MissionProps) {
   const retest = props.desk.attempt(props.id)
   const origin = retest?.kind === 'retest' ? props.desk.attempt(retest.origin) : undefined
   if (!retest || !origin) return unavailable('Reteste indisponível', 'missions', 'Investigações')
-  const note = props.desk.publication(retest.id, 'note')
   const report = props.desk.publication(retest.id, 'report')
-  const action = note
+  const action = report
     ? linkButton({
-        href: href('mission-note', { id: retest.id }),
-        label: 'Revisar RN',
+        href: placedHref(props.params, 'mission-report', { id: retest.id }),
+        label: 'Revisar reabertura',
         kind: 'primary',
       })
-    : report
-      ? linkButton({
-          href: href('mission-report', { id: retest.id }),
-          label: 'Revisar reabertura',
-          kind: 'primary',
-        })
-      : ''
+    : ''
   const follow = isOpen(retest)
-    ? `<div>${textLink({ href: href('mission', { id: retest.id }), label: 'Acompanhar investigação', icon: 'arrow' })}</div>`
+    ? `<div>${textLink({ href: placedHref(props.params, 'mission', { id: retest.id }), label: 'Acompanhar investigação', icon: 'arrow' })}</div>`
     : ''
   const subtitle = `Versão ${retest.version} · Nova tentativa vinculada`
   return stepPage(
+    props,
     retest,
     { title: 'Reteste da correção', subtitle },
     correction(retest, split(origin, retest).targets, origin.counts.failed) +
       follow +
-      changes(origin, retest) +
+      changes(props, origin, retest) +
       suggestions(props, origin) +
       (action && `<div class="v2-end">${action}</div>`),
   )

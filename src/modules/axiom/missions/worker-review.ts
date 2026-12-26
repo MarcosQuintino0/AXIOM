@@ -1,7 +1,7 @@
 import { lowerCases, unsupportedCases, unverifiedCases } from './agent-support.js'
 import type { Outcome, ReviewState } from './model.js'
 import { pendingFindings } from './pending-findings.js'
-import { draftPublications } from './publications.js'
+import { draftReport } from './publications.js'
 import { type Attempt, loadAttempt, patchAttempt } from './store-attempts.js'
 import { adviceOf, type CaseRow, casesOf, saveCase } from './store-records.js'
 import { consultAll } from './worker-advice.js'
@@ -113,6 +113,6 @@ export function verdictStep(ports: Ports, attempt: Attempt): Commit {
       reason: '',
     })
     log(ports, attempt, 'Motor', 'Parecer registrado.')
-    draftPublications(ports, attempt.id)
+    draftReport(ports, attempt.id)
   }
 }

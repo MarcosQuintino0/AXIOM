@@ -13,8 +13,7 @@ type Operation = (call: Call) => string
 const field = (form: URLSearchParams, name: string) => form.get(name) ?? ''
 const text = (form: URLSearchParams) => field(form, 'text').replaceAll('\r\n', '\n')
 const attemptPage = (id: string, tab = 'run') => href('mission', { id, tab })
-const publicationPage = ({ kind, attempt }: Publication) =>
-  href(kind === 'note' ? 'mission-note' : 'mission-report', { id: attempt })
+const publicationPage = ({ attempt }: Publication) => href('mission-report', { id: attempt })
 
 function expected(form: URLSearchParams) {
   const number = Number(field(form, 'expected'))

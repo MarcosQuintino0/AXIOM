@@ -8,8 +8,9 @@ import { failureOpen, missionFailure } from './mission-failure.js'
 import { missionActivities, missionHome } from './mission-home.js'
 import { missionKnowledge, missionRule } from './mission-knowledge.js'
 import { comparePlans } from './mission-plan.js'
-import { missionNote, missionReport } from './mission-publish.js'
+import { missionReport } from './mission-publish.js'
 import { missionQueue } from './mission-queue.js'
+import { readableAttempt } from './mission-records.js'
 import { missionRetest } from './mission-retest.js'
 import { runPage } from './mission-run.js'
 import {
@@ -21,17 +22,19 @@ import {
 } from './mission-shared.js'
 import { missionTeam, missionTicket } from './mission-ticket.js'
 import { resultPage } from './mission-verdict.js'
-import { missionProof, proofLink } from './proof.js'
+import { missionProof } from './proof.js'
 
 export type { MissionView } from './mission-shared.js'
 
 /** One page for the whole investigation. Older addresses with another tab open it too. */
 function mission(props: MissionProps) {
   const { params } = props
-  const attempt = props.desk.attempt(props.id)
-  if (!attempt) return unavailable('Investigação indisponível', 'missions', 'Investigações')
-  if (params.get('tab') === 'evidence')
-    return scenarioPage(attempt, params.get('case'), (item) => proofLink(props, attempt, item))
+  const current = props.desk.attempt(props.id)
+  if (!current) return unavailable('Investigação indisponível', 'missions', 'Investigações')
+  const attempt = isOpen(current)
+    ? current
+    : readableAttempt(current, props.space.options.desk?.proofs)
+  if (params.get('tab') === 'evidence') return scenarioPage(props, attempt)
   const first = attempt.plans[0]
   const last = attempt.plans.at(-1)
   if (params.get('compare') === '1' && first && last && first !== last)
@@ -57,7 +60,6 @@ export const missionScreens: ReadonlyMap<string, MissionView> = new Map([
   ['reports', missionQueue],
   ['mission-report', missionReport],
   ['mission-retest', missionRetest],
-  ['mission-note', missionNote],
   ['knowledge', missionKnowledge],
   ['rule', missionRule],
 ])

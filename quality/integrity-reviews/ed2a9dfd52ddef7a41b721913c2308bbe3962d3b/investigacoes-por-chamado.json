@@ -1,0 +1,114 @@
+[
+  {
+    "id": "72fd38555a376948ffd26cbf5530c80022f0a05f26c7e4f11d946f21abd29b9a",
+    "reason": "Exige a conclusão específica de dois pedidos de estorno e a confirmação do revisor. O texto integral deve estar no histórico e falha se ocupar o lugar da conclusão.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Finvestigacoes-por-chamado",
+    "replacement": "tests/browser/axiom-investigation.test.ts",
+    "replacementHash": "583b28206814f37b359b61e88da0b8364bf10db2c5057f5c9c33096eb5f09b0e"
+  },
+  {
+    "id": "6949ac730f0b9dd70408bdc85bea3314fcc6ddd0e8d971a6c920795c32144aaf",
+    "reason": "Percorre o chamado e o reteste em duas larguras. Uma nota ou aprovação automática no fim do reteste agora é uma regressão. A solicitação manual tem percurso de navegador próprio.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Finvestigacoes-por-chamado",
+    "replacement": "tests/browser/axiom-missions.test.ts",
+    "replacementHash": "f8c74acc7bc718ef9bdb8b79744934ef98ecb2a68ceffc4b417a2232705692d1"
+  },
+  {
+    "id": "ac5e36789f78ee1b20eaa50baf011433d40882e309249fd76e401519c6054a42",
+    "reason": "O acesso às provas passa para dentro do caso. O teste abre o caso pelo teclado, confere as duas execuções e decodifica a imagem antes de seguir para o vídeo.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Finvestigacoes-por-chamado",
+    "replacement": "tests/browser/axiom-proofs-clareza.test.ts",
+    "replacementHash": "9f187f7f1bb8b61f73e0e9fafaf5d57f92fa708c80f5ca515d18db13e28e9431"
+  },
+  {
+    "id": "ceb9f55ce2dfe677ab3783037eb9924deb82b148c7c303142ccc8911b2adaa94",
+    "reason": "Um cenário sem evidência continua localizável no plano. Ao abri-lo exige a explicação do teste e rejeita uma miniatura de outra execução.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Finvestigacoes-por-chamado",
+    "replacement": "tests/browser/axiom-proofs-clareza.test.ts",
+    "replacementHash": "9f187f7f1bb8b61f73e0e9fafaf5d57f92fa708c80f5ca515d18db13e28e9431"
+  },
+  {
+    "id": "1fcde152ea7b7a03429ca978d0da0ec3c43f1bc87c190a6b9b8cf5c98bbb45fe",
+    "reason": "Uma repetição sem referência não prova uma diferença. Verifica a ausência de marca na tabela nova e usa um caso com falha como controle positivo.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Finvestigacoes-por-chamado",
+    "replacement": "tests/browser/axiom-proofs-revisaoui.test.ts",
+    "replacementHash": "d5b0a3e3b1c97880da1e22d6cedfb059a6f6f6f3228ec0aadb97d1c724486f5e"
+  },
+  {
+    "id": "ccbd42d6db1bf82ed19d2e443ac3b80a8cd9b24e55dc03f67ef2e2d59b2590fc",
+    "reason": "O título genérico de defeito não identifica a falha. Agora exige dois estornos no lugar de um no próprio título gerado pelo laboratório.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Finvestigacoes-por-chamado",
+    "replacement": "tests/integration/axiom-missions.test.ts",
+    "replacementHash": "a34e1efcbede0101a734ee0e9a0a1845067275e56912b15af94b590598ee89fe"
+  },
+  {
+    "id": "ea26903ba4c7198325342ea382d42ca5b37752f6bbae9f7556a70ca42c4f2ad4",
+    "reason": "O término da correção mantém a prova e rejeita rascunho, pedido e aprovação automáticos. A aprovação do relato não autoriza solicitar uma nota.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Finvestigacoes-por-chamado",
+    "replacement": "tests/integration/axiom-missions.test.ts",
+    "replacementHash": "a34e1efcbede0101a734ee0e9a0a1845067275e56912b15af94b590598ee89fe"
+  },
+  {
+    "id": "1adc0e619f67fb7b29ec8dafb222d1127735c0c2d30b357feca84d7e95b12641",
+    "reason": "Depois de esclarecer o prazo e repetir, exige a confirmação da correção no próprio reteste. O rascunho automático antigo violaria a nova regra.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Finvestigacoes-por-chamado",
+    "replacement": "tests/integration/axiom-missions.test.ts",
+    "replacementHash": "a34e1efcbede0101a734ee0e9a0a1845067275e56912b15af94b590598ee89fe"
+  },
+  {
+    "id": "74e8d6cf052fe87430286140761aefff3b7bff6468c250c1eec1873bf97fbf1a",
+    "reason": "O endereço antigo deve resolver o chamado sem gerar aprovação ou importar a versão dos testes que ainda falham. Uma tela genérica deixa de passar.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Finvestigacoes-por-chamado",
+    "replacement": "tests/integration/axiom-missions.test.ts",
+    "replacementHash": "a34e1efcbede0101a734ee0e9a0a1845067275e56912b15af94b590598ee89fe"
+  },
+  {
+    "id": "5b301b68a1d39e12e52e2f9c83a13c3e1069266ef44e6e57c1cffab076c0b664",
+    "reason": "Repete os mesmos casos na versão corrigida com agentes, mas falha se o reteste produzir nota por conta própria.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Finvestigacoes-por-chamado",
+    "replacement": "tests/unit/axiom-missions-agents.test.ts",
+    "replacementHash": "9f172310153a1df8c2f8fc769eedd65e7fd5e80f8e7a4fe0365ca9ccd7924ab3"
+  },
+  {
+    "id": "2181d03b2476875c8eb059ac1af43de097350902de39dd8c4113910a11faf4e8",
+    "reason": "A origem editorial passa a ser o chamado original. Os testes rejeitam dados das provas e do reteste na solicitação e substituem a frase fixa do catálogo de demonstração.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Finvestigacoes-por-chamado",
+    "replacement": "tests/unit/axiom-release-notes.test.ts",
+    "replacementHash": "19851de28a7fbd696e0731eed52ce130ab27e025787f66df102d0ae091e739ba"
+  },
+  {
+    "id": "c2b8ab2956d24f3ecb9de210b38a0cf30d98a0c9e4a94e88f61ce4110e5debbf",
+    "reason": "As notas históricas ficam preservadas sem virar pendências de aprovação em outra investigação. O reteste ainda precisa da revisão do resultado.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Finvestigacoes-por-chamado",
+    "replacement": "tests/unit/axiom-missions-publications.test.ts",
+    "replacementHash": "4a2af57469f95331ee86eb83f2bb432b2633a679b258b2a7aab7a523dcbccf46"
+  },
+  {
+    "id": "b908fed02fb1f44a902b3f982fb76c823c42a860f9ca8602db141a1e7f8912e8",
+    "reason": "Um reteste aprovado não deve montar texto nem publicar uma nota. O teste inverte a expectativa antiga e rejeita a preparação automática.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Finvestigacoes-por-chamado",
+    "replacement": "tests/unit/axiom-missions-publications.test.ts",
+    "replacementHash": "4a2af57469f95331ee86eb83f2bb432b2633a679b258b2a7aab7a523dcbccf46"
+  },
+  {
+    "id": "e0dbef3f0fc7cf9b70aa239cae80410fd14555bb30750cadeaa3384a088b7096",
+    "reason": "A descoberta do revisor continua sendo encerrada pelo mesmo teste. O encerramento não pode gerar a nota antes do pedido humano.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Finvestigacoes-por-chamado",
+    "replacement": "tests/unit/axiom-missions-report-text.test.ts",
+    "replacementHash": "99019ea6cf101eac1faea3122ef6f8834f899d0c15478a1e270b24e17f5e838d"
+  },
+  {
+    "id": "a7a02def23ad94407da9227a65a37efb3079ee4958024f320d2e47060197aa86",
+    "reason": "A cópia do caso continua sem duplicar o trabalho no reteste. A conclusão tampouco pode criar uma nota sem solicitação.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Finvestigacoes-por-chamado",
+    "replacement": "tests/unit/axiom-missions-report-text.test.ts",
+    "replacementHash": "99019ea6cf101eac1faea3122ef6f8834f899d0c15478a1e270b24e17f5e838d"
+  },
+  {
+    "id": "867901764976784bb0e866b43e65942ead2b63dba3b7c73861104143e3fbc6ec",
+    "reason": "O novo destino exclusivo para notas aumenta a navegação em uma entrada. O teste confere a ordem, a contagem e a ausência de configurações duplicadas.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Finvestigacoes-por-chamado",
+    "replacement": "tests/unit/axiom-panel-v2.test.ts",
+    "replacementHash": "5143833fcde3d05fe10fe9d682d00a9b37c442c89fb94a078d927ae7fc6fd260"
+  }
+]

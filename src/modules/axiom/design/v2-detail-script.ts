@@ -5,8 +5,9 @@
  * the page has no regions, and then the caller replaces the whole content. The guidance form is
  * outside every region, so its draft is never touched.
  *
- * `keepPlace` holds the first text on the screen that survives the change. The browser does it
- * alone only when that text was not replaced, so its own adjustment is off during the change.
+ * `keepPlace` holds an open answer near the top, then the first text that survives the change.
+ * An agent's task list above its answer can grow even when the agent's name stays the same.
+ * The browser only follows text that was not replaced, so its own adjustment is off during the change.
  */
 export const detailScript = `
 function partsOf(root){return new Map([...root.querySelectorAll('[data-part]')].map(part=>[part.dataset.part,part]))}
@@ -26,6 +27,8 @@ function placesOf(main){
  const box=item.getBoundingClientRect(),region=item.closest('[data-part]')
  if(region&&box.height&&box.bottom>0&&box.top<innerHeight)places.push({item,region,top:box.top,index:twinsOf(region,item).indexOf(item)})
  }
+ const reading=places.findIndex(({item,top})=>top<innerHeight/3&&item.matches('details[id][open] pre'))
+ if(reading>0)places.unshift(...places.splice(reading,1))
  return places
 }
 function keepPlace(main,change){

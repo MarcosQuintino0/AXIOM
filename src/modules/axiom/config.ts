@@ -18,6 +18,8 @@ export interface Profile {
   base: string
   scopes: Scope[]
   sources: Sources
+  /** Optional web links supplied by the operator. They are not part of the test scope. */
+  ticketUrls?: ReadonlyMap<string, string>
 }
 
 function text(value: unknown) {
@@ -53,6 +55,16 @@ function scope(value: unknown): Scope {
     probes,
   }
 }
+
+function ticketLinks(items: unknown[]) {
+  const ticketUrls = new Map<string, string>()
+  for (const item of items) {
+    if (isRecord(item) && item.zohoUrl !== undefined)
+      ticketUrls.set(text(item.id), text(item.zohoUrl))
+  }
+  return ticketUrls.size ? { ticketUrls } : {}
+}
+
 /** Accept only explicit read scopes from a local, operator-controlled file. */
 export function loadProfile(path: string): Profile {
   const data: unknown = JSON.parse(readFileSync(path, 'utf8'))
@@ -69,6 +81,7 @@ export function loadProfile(path: string): Profile {
     product,
     base,
     scopes,
+    ...ticketLinks(data.items),
     sources: {
       zoho: {
         enabled: true,

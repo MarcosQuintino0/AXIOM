@@ -99,12 +99,10 @@ function reopen(desk: Desk, attempt: Attempt): void {
   const report = findPublication(ports, attempt.id, 'report')
   if (report && report.state !== 'draft')
     throw new Refusal('O relato já foi aprovado. Abra outra tentativa.')
-  const note = findPublication(ports, attempt.id, 'note')
-  if (note && note.state !== 'draft')
-    throw new Refusal('A RN já foi aprovada. Abra outra tentativa.')
   if (!sameEnvironment(ports, attempt))
     throw new Refusal('O laboratório mudou desde esta tentativa. Abra outra.')
-  ports.store.run('DELETE FROM publications WHERE attempt=?', attempt.id)
+  // An older note has nothing to do with the new review, so it is kept.
+  ports.store.run("DELETE FROM publications WHERE attempt=? AND kind='report'", attempt.id)
   ports.store.run('DELETE FROM readings WHERE attempt=?', attempt.id)
   patchAttempt(ports.store, attempt.id, {
     status: 'queued',

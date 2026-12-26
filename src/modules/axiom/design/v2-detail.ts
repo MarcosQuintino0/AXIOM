@@ -95,6 +95,17 @@ export function line({ title, lines, markHtml, current = false, href }: LineProp
 /** Text written by an agent, exactly as received. Only markup characters are escaped. */
 const literal = (text: string) => `<p class="v2-literal">${esc(text)}</p>`
 
+/** The same text with its bold marks and headings as formatting. No word is added or removed. */
+export function prose(text: string) {
+  const html = esc(text)
+    .replace(
+      /^#{1,6} +(.+)$/gm,
+      (_line, title: string) => `<strong>${title.replaceAll('**', '')}</strong>`,
+    )
+    .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+  return `<p class="v2-literal">${html}</p>`
+}
+
 export interface AgentProps {
   name: string
   /** Client and model. */
@@ -111,16 +122,18 @@ export interface AgentText {
   /** Why the engine did not use the answer. */
   problem?: string
   texts: string[]
+  /** Show bold marks and headings as formatting. The whole answer keeps the original. */
+  formatted?: boolean
   /** The whole answer as it arrived. */
   raw?: string
 }
 
-function said({ id, about, problem, texts, raw }: AgentText) {
+function said({ id, about, problem, texts, raw, formatted }: AgentText) {
   const why = problem ? `<small class="v2-off">${esc(problem)}</small>` : ''
   const whole = raw
     ? disclosure({ id, label: 'Resposta integral', kind: 'raw' }, `<pre>${esc(raw)}</pre>`)
     : ''
-  return `<div class="v2-answer"><small>${esc(about)}</small>${why}${texts.map(literal).join('')}${whole}</div>`
+  return `<div class="v2-answer"><small>${esc(about)}</small>${why}${texts.map(formatted ? prose : literal).join('')}${whole}</div>`
 }
 
 /** One agent: who it is, what it did and the text it wrote. */

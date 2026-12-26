@@ -1,4 +1,4 @@
-import { manifest, question, releaseText, rules, suggestion } from './catalog-sources.js'
+import { manifest, question, rules, suggestion } from './catalog-sources.js'
 import { tickets } from './catalog-tickets.js'
 import { impactOf } from './impact.js'
 import type { Catalog, Commit, Plan, TicketSpec } from './model.js'
@@ -54,5 +54,4 @@ export const catalog: Catalog = {
   plans,
   scenario: (ticket, caseId) => casesOf(ticket).find((item) => item.spec.id === caseId),
   suggestion,
-  releaseText,
 }

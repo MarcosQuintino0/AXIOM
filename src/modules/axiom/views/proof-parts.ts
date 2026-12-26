@@ -8,6 +8,8 @@ import { money } from '../missions/money.js'
 import { sameTest } from '../missions/pending-findings.js'
 import type { Proof, ProofMedia, ProofStep, SaleState } from '../proofs/model.js'
 import { stepFacts } from '../proofs/steps.js'
+import { saleName, saleText } from './case-readings.js'
+import { readingsTable, stepLabel } from './case-sheet.js'
 import { baseName, type MissionProps } from './mission-shared.js'
 import {
   everyCase,
@@ -45,14 +47,33 @@ export function onStage(proof: Proof, asked: string | null) {
   return items.find((item) => item.id === asked) ?? items[0]
 }
 
+/** Address of one image or video on the stage of its own execution. */
+const shotHref = (proof: Proof, item: ProofMedia, params?: URLSearchParams) =>
+  proofHref(proof.attempt, proof.caseId, { proof: proof.id, shot: item.id }, params) + '#stage'
+
+/** Everything that was recorded in one execution, as links to the stage. */
+export function mediaStrip(proof: Proof, current?: ProofMedia, params?: URLSearchParams) {
+  const last = lastImage(proof)
+  const frames = visuals(proof).map((item) => {
+    const image = item.kind === 'video' ? last : item
+    return {
+      href: shotHref(proof, item, params),
+      label: item.label,
+      video: item.kind === 'video',
+      image: image && mediaHref(proof.attempt, image.id),
+      current: item === current,
+    }
+  })
+  return frames.length ? film(frames) : ''
+}
+
 /** The player or image, with the way to every other one. */
-export function theatre(proof: Proof, current: ProofMedia | undefined) {
+export function theatre(proof: Proof, current: ProofMedia | undefined, params?: URLSearchParams) {
   if (!current) return absence(proof)
   const items = visuals(proof)
-  const open = (item: ProofMedia | undefined) =>
-    item && proofHref(proof.attempt, proof.caseId, { proof: proof.id, shot: item.id }) + '#stage'
-  const bytes = (item: ProofMedia | undefined) => item && mediaHref(proof.attempt, item.id)
-  const poster = bytes(lastImage(proof))
+  const open = (item: ProofMedia | undefined) => item && shotHref(proof, item, params)
+  const image = lastImage(proof)
+  const poster = image && mediaHref(proof.attempt, image.id)
   const at = items.indexOf(current)
   const picture = stage({
     media: {
@@ -67,14 +88,7 @@ export function theatre(proof: Proof, current: ProofMedia | undefined) {
     next: open(items[at + 1]),
     download: mediaHref(proof.attempt, current.id, true),
   })
-  const frames = items.map((item) => ({
-    href: open(item) ?? '',
-    label: item.label,
-    video: item.kind === 'video',
-    image: item.kind === 'video' ? poster : bytes(item),
-    current: item === current,
-  }))
-  return picture + (frames.length > 1 ? film(frames) : '')
+  return picture + (items.length > 1 ? mediaStrip(proof, current, params) : '')
 }
 
 function stepNotes({ origin, shown }: ProofStep) {
@@ -83,19 +97,26 @@ function stepNotes({ origin, shown }: ProofStep) {
   return origin === 'performed' && !shown ? ['Executado pelo laboratório, sem clique na tela.'] : []
 }
 
+/** Only the balance starts with a sale. A text of the test is never changed. */
+const factText = (text: string) => text.replace(/^Saldo de V-(\d+)/, 'Saldo da venda nº $1')
+
 /** What had to exist before, and every step. The times only work while the video is on stage. */
 export function stepsBlock(proof: Proof, current: ProofMedia | undefined) {
   const timed = current?.kind === 'video'
   const items = proof.steps.map((step) => ({
-    label: step.label,
-    notes: [...stepFacts(step), ...stepNotes(step)],
+    label: stepLabel(step),
+    notes: [...stepFacts(step).map(factText), ...stepNotes(step)],
     at: timed ? step.videoMs : undefined,
   }))
-  const before = proof.preparation.map((text) => `<li>${esc(text)}</li>`).join('')
+  const before = proof.preparation.map((text) => `<li>${esc(saleText(text))}</li>`).join('')
+  // The recording has the approximate start of each step, and never the moment of a failure.
+  const times = items.some(({ at }) => at !== undefined)
+    ? '<p class="v2-quiet">Os tempos são aproximados. Eles marcam os passos, não o instante da falha.</p>'
+    : ''
   return block(
     { id: 'steps', icon: 'list-checks', title: 'Passos' },
     before && `<h3>Antes de começar</h3><ul>${before}</ul><h3>O que foi feito</h3>`,
-    items.length ? moments(items) : '<p>Nenhum passo registrado.</p>',
+    items.length ? moments(items) + times : '<p>Nenhum passo registrado.</p>',
   )
 }
 
@@ -125,7 +146,7 @@ function saleChanges(before: SaleState | undefined, after: SaleState) {
   }))
   const same = items.filter((item) => item.before === item.after)
   return changes(
-    `Venda ${after.id}`,
+    saleName(after.id),
     items.filter((item) => item.before !== item.after),
     same.map(({ name, after: value }) => `${name.toLowerCase()} ${value}`).join(', '),
   )
@@ -176,7 +197,7 @@ export function requestsBlock({ steps }: Proof) {
         request: call.request,
         response: call.response,
       })
-      return at ? item : `<h3>${esc(label)}</h3>${item}`
+      return at ? item : `<h3>${esc(stepLabel({ label }))}</h3>${item}`
     }),
   )
   return block(
@@ -254,7 +275,14 @@ function side(props: MissionProps, title: string, proof: Proof, here: Proof) {
           icon: 'arrow-right',
           kind: 'link',
         })
-  return `<div><h3>${esc(title)} · versão ${esc(proof.version)}</h3>${proofMark(proof, found?.status)}${picture}<p class="v2-literal">${esc(proof.observed)}</p>${link}</div>`
+  const status = found?.status
+  const colored = status !== 'unknown' && proof.status === 'failed'
+  const table = readingsTable(
+    { ...proof, matches: proof.status !== 'failed' },
+    colored,
+    found?.spec.program,
+  )
+  return `<div><h3>${esc(title)} · versão ${esc(proof.version)}</h3>${proofMark(proof, status)}${picture}${table}${link}</div>`
 }
 
 /** Before and after the correction, side by side. */
@@ -282,6 +310,7 @@ export function comparisonBlock(props: MissionProps, attempt: AttemptView, proof
 /** Where it came from, how long it stays and what is never recorded. */
 export function aboutBlock({ key }: MissionProps, proof: Proof, { spec, status }: CaseView) {
   const facts: [string, string][] = [
+    ['Caso', esc(proof.caseId)],
     ['Versão', esc(proof.version)],
     ['Ambiente', esc(`${baseName(proof.base)}, instalação ${proof.generation}`)],
     ['Quem executou', esc(proof.agent)],

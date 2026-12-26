@@ -1,6 +1,7 @@
 /** One ticket of Mercado Demo and the choice of the team that investigates it. */
 import {
   backLink,
+  blockTitle,
   choices,
   crumbLink,
   esc,
@@ -26,6 +27,7 @@ import type {
   TicketView,
 } from '../missions/model.js'
 import { teamOf } from '../missions/team.js'
+import { attemptName } from './mission-attempts.js'
 import { dollars, modeName } from './mission-mode.js'
 import {
   agentDetail,
@@ -39,6 +41,7 @@ import {
   situation,
   unavailable,
 } from './mission-shared.js'
+import { noteLink, sourceLink } from './ticket-source.js'
 
 /** Efforts offered to the person. Older attempts may show another one. */
 const offered: readonly Effort[] = ['light', 'moderate', 'high']
@@ -140,8 +143,8 @@ function requestBlock({ desk }: MissionProps, { spec }: TicketView) {
 
 const attemptEntry = (attempt: AttemptSummary) =>
   sheetEntry({
-    title: `Tentativa ${attempt.number}${attempt.kind === 'retest' ? ' · Reteste' : ''}`,
-    detail: `${attempt.version} · ${modeName(attempt)} · ${when(attempt.created)}`,
+    title: attemptName(attempt, [attempt]),
+    detail: `Versão ${attempt.version} · ${modeName(attempt)} · ${when(attempt.created)}`,
     href: missionHref(attempt.id),
     asideHtml: situation(attempt),
   })
@@ -166,9 +169,13 @@ export function missionTicket(props: MissionProps) {
         kind: 'primary',
       })
     : ''
-  const earlier = attempts.length ? sheet(attempts.map(attemptEntry)) : ''
+  const earlier = attempts.length
+    ? `<section class="v2-group">${blockTitle('history', 'Tentativas e resultados')}${sheet(attempts.map(attemptEntry))}</section>`
+    : ''
   const content = [requestBlock(props, ticket), open ? '' : startBlock(props, ticket), earlier]
-  return `<div class="v2-reader">${top(ticket, spec.title, `Zoho simulado · ${spec.area}`, follow)}<div class="v2-stream">${content.join('')}</div></div>`
+  const about = `${ticket.source ? 'Zoho' : 'Zoho simulado'} · Versão ${spec.version} · ${spec.area}`
+  const actions = `<div class="v2-row">${sourceLink(ticket.source)}${noteLink(ticket.id)}${follow}</div>`
+  return `<div class="v2-reader">${top(ticket, spec.title, about, actions)}<div class="v2-stream">${content.join('')}</div></div>`
 }
 
 function clientField(desk: MissionReads, kind: RoleKind) {

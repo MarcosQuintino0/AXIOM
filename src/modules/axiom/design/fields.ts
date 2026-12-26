@@ -18,9 +18,12 @@ export function choices(props: {
   legend: string
   options: Choice[]
   selected: string
+  /** The browser asks for a choice when nothing starts selected. */
+  required?: boolean
 }) {
+  const required = props.required ? ' required' : ''
   const option = (choice: Choice) =>
-    `<label class="choice"><input type="radio" name="${esc(props.name)}" value="${esc(choice.value)}"${choice.value === props.selected ? ' checked' : ''}><span><b>${esc(choice.title)}</b><small>${esc(choice.text)}</small></span></label>`
+    `<label class="choice"><input type="radio" name="${esc(props.name)}" value="${esc(choice.value)}"${choice.value === props.selected ? ' checked' : ''}${required}><span><b>${esc(choice.title)}</b><small>${esc(choice.text)}</small></span></label>`
   return `<fieldset class="choices"><legend>${esc(props.legend)}</legend>${props.options.map(option).join('')}</fieldset>`
 }
 

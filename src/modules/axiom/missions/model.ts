@@ -236,8 +236,6 @@ export interface Catalog {
   scenario(ticket: string, caseId: string): Scenario | undefined
   /** Hypothesis of the simulated agent. It is always shown as a suggestion. */
   suggestion(ticket: string, role: RoleKind): string
-  /** Text of the release note, used only after the correction is proved. */
-  releaseText(ticket: string): string
 }
 
 /* ------------------------------------------------------------------- missions */
@@ -371,16 +369,26 @@ export interface AttemptView extends AttemptSummary {
   spentUsd?: number
 }
 
+/** Where a real ticket lives. Absent in the simulation, whose tickets exist only here. */
+export interface TicketSource {
+  /** Address given by the source itself. It is never guessed from the number. */
+  url: string
+  /** Origins that the configuration allows, such as `https://sprints.zoho.com`. */
+  origins: readonly string[]
+}
+
 export interface TicketView {
   /** Arrival, such as `4521-1`. Receiving the ticket again creates another one. */
   id: string
   sequence: number
   received: string
   spec: TicketSpec
+  source?: TicketSource
   /** Newest first. */
   attempts: AttemptSummary[]
 }
 
+/** `note` only exists in older records. A release note now belongs to its ticket. */
 export type PublicationKind = 'report' | 'note'
 type PublicationState = 'draft' | 'sending' | 'uncertain' | 'confirmed'
 /** Text for the fictional Zoho or for the local version portal. */

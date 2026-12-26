@@ -258,7 +258,7 @@ test('a repeated difference is only a failure when the case ended as one', async
     await page.getByText('Isso não confirma uma falha.').waitFor()
     await page.getByText('Caso sem conclusão.').waitFor()
     assert.equal(await page.getByText(/Reprodução|falha apareceu/).count(), 0)
-    assert.equal(await page.locator('.v2-compare .v2-off').count(), 0)
+    assert.equal(await page.locator('.v2-readings .v2-off').count(), 0)
   })
 
   await t.test('a case that the reviewer refused is a repetition in every list', async (t) => {
@@ -287,6 +287,7 @@ test('a repeated difference is only a failure when the case ended as one', async
     const { page, status } = await visit(t, {}, 'CT-02')
     assert.equal(status, 'failed')
     await page.getByText('Reprodução da falha.').waitFor()
+    assert.ok((await page.locator('.v2-readings .v2-off').count()) > 0)
     await page.getByRole('link', { name: 'Reprodução' }).waitFor()
   })
 })

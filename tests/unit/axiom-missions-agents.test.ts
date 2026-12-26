@@ -426,7 +426,7 @@ test('the retest repeats the same cases on the corrected version', async (t) => 
   assert.equal(attempt.version, '4.18.3')
   assert.equal(attempt.outcome, 'passed')
   assert.equal(attempt.review, 'confirmed')
-  assert.ok(missions.publication(again, 'note'))
+  assert.equal(missions.publication(again, 'note'), undefined)
 })
 
 test('a light investigation may receive a real reviewer afterwards', async (t) => {

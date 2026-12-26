@@ -46,7 +46,7 @@ Tocar no assunto da regra não basta. Buscar "Loja Sul" quando a observação di
 ## Quando o revisor discorda
 
 - A discordância sobre qualquer caso, do executor (CT) ou do próprio revisor (RV), deixa a revisão como "O revisor discordou". O motivo aparece no histórico e em "O que ficou de fora".
-- A tentativa não é aprovada e o reteste não prepara a nota da versão.
+- A tentativa fica sem aprovação. A decisão sobre a Release Note é independente da revisão dos testes.
 - Uma falha comprovada, com a qual o revisor concordou, continua como falha mesmo que ele discorde de outro caso.
 - Uma falha que só o revisor reproduziu, com apoio das regras, nunca é descartada por opinião. Ela continua como falha e impede a aprovação.
 - Se o caso do revisor falhou na comparação sem apoio das regras, ele fica sem conclusão. O texto diz "falhou na comparação, mas ficou sem conclusão" e traz o motivo. Não é defeito nem achado adicional. Mesmo assim, se nenhum caso do executor comprovou uma falha, a revisão fica divergente. A aprovação nunca sai.
@@ -60,7 +60,7 @@ Quando um caso do revisor (RV) comprova uma falha, o reteste repete esse mesmo c
 - Se o plano já tem um caso idêntico, nada é duplicado. O caso existente ganha a prioridade.
 - Primeiro roda o que falhou, com os achados do revisor. Depois roda o que passou.
 - Cada um desses casos roda duas vezes no laboratório e uma vez na revisão.
-- O achado só se encerra quando o mesmo teste passa. Um RV novo com o mesmo número não encerra o anterior, e a nota da versão continua bloqueada.
+- O achado só se encerra quando o mesmo teste passa. Um caso novo do revisor com o mesmo número não encerra o anterior.
 
 A repetição é feita pelo motor e não gera outra chamada de IA. O teto de custo aceito não muda, mas a leitura do revisor recebe mais casos e pode custar um pouco mais.
 

@@ -6,7 +6,7 @@ import { chromium } from 'playwright'
 import { beginCapture } from '../../src/modules/axiom/proofs/capture.js'
 import { hiddenText, outsideGap } from '../../src/modules/axiom/proofs/capture/records.js'
 import type { BeginCapture } from '../../src/modules/axiom/proofs/recorder.js'
-import { assertOnly, plantOthers, salesOf } from '../support/axiom-isolation.js'
+import { assertOnly, isolationRecord, plantOthers, salesOf } from '../support/axiom-isolation.js'
 import { completeOf, investigate, investigateAgain, openProofs } from '../support/axiom-proofs.js'
 import { until } from '../support/missions.js'
 
@@ -47,17 +47,25 @@ type Desk = ReturnType<typeof openProofs>['desk']
 /** Proofs of an attempt with the text of every trace, as the vault gives them to a person. */
 function keptOf(desk: Desk, id: string): string {
   const proofs = desk.proofs?.of(id) ?? []
-  const traces = proofs.flatMap((proof) =>
-    proof.media
-      .filter((media) => media.kind === 'trace')
-      .map((media) => {
-        const opened = desk.proofs?.open(id, media.id)
-        assert.ok(opened?.state === 'available')
-        return opened.body.toString('utf8')
-      }),
-  )
+  const traces: string[] = []
+  const records = proofs.map((proof) => {
+    const sizes = new Map<string, number>()
+    const files: string[] = []
+    for (const media of proof.media) {
+      const opened = desk.proofs?.open(id, media.id)
+      assert.ok(opened?.state === 'available')
+      sizes.set(media.sha256, opened.body.byteLength)
+      if (media.kind === 'trace') files.push(opened.body.toString('utf8'))
+    }
+    for (const file of files) {
+      const trace: unknown = JSON.parse(file)
+      assert.equal(JSON.stringify(trace, null, 2), file, 'all fields of the trace were read')
+      traces.push(isolationRecord(trace, sizes))
+    }
+    return isolationRecord(proof, sizes)
+  })
   assert.ok(traces.length > 0)
-  return JSON.stringify([proofs, traces])
+  return JSON.stringify([records, traces])
 }
 
 test('the pages of two investigations of one base show only their own sales', async (t) => {

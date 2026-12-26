@@ -16,6 +16,7 @@ import { permissions } from './views/permissions.js'
 import { productNew } from './views/product-new.js'
 import { products } from './views/products.js'
 import type { Props, View } from './views/props.js'
+import { releaseNote, releaseNotes } from './views/release-notes.js'
 import { repoNew } from './views/repo-new.js'
 import { reports } from './views/reports.js'
 import { repos } from './views/repos.js'
@@ -52,6 +53,8 @@ const screens: ReadonlyMap<string, View> = new Map([
   ['knowledge', productLibrary],
   ['rule', rule],
   ['document', documentPage],
+  ['release-notes', releaseNotes],
+  ['mission-note', releaseNote],
   ['settings', settings],
   ['agents', connections],
   ['connections', connections],
@@ -70,6 +73,8 @@ const sections = new Map([
     (view) => [view, 'home'] as const,
   ),
   ...['reports', 'investigations', 'flow', 'failure'].map((view) => [view, 'missions'] as const),
+  ['mission-note', 'release-notes'],
+  ['mission-team', 'home'],
   ...['rule', 'document'].map((view) => [view, 'knowledge'] as const),
   ...['repo-new', 'permissions', 'isolation'].map((view) => [view, 'repos'] as const),
   ...['products', 'product-new', 'connections', 'agents', 'simulate'].map(
@@ -77,7 +82,7 @@ const sections = new Map([
   ),
 ])
 const sectionOf = (view: string) =>
-  view.startsWith('mission') ? (view === 'mission-team' ? 'home' : 'missions') : sections.get(view)
+  sections.get(view) ?? (view.startsWith('mission') ? 'missions' : undefined)
 
 const toPanel = { view: 'home', label: 'Painel' }
 const toSettings = { view: 'settings', label: 'Configurações' }
@@ -137,7 +142,9 @@ function pageOf(props: Props) {
   const own = deskScreens.get(name) ?? missionScreens.get(name)
   const known = own || screens.has(name) ? name : 'home'
   return {
-    waiting: missionNeeds(desk).length + failuresToReview(failures).length,
+    waiting:
+      new Set(missionNeeds(desk).map(({ attempt }) => attempt.ticketNumber)).size +
+      new Set(failuresToReview(failures).map(({ failure }) => failure.id)).size,
     current: sectionOf(known) ?? known,
     above: above.get(known),
     live: isWorking(space, known) || missionLive(desk, known, params, failures),

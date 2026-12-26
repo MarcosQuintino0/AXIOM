@@ -13,7 +13,13 @@ import {
 } from '../../src/modules/axiom/proofs/capture/records.js'
 import { accessHeader, ProductServer } from '../../src/modules/axiom/proofs/capture/server.js'
 import { protect } from '../../src/modules/axiom/proofs/protect.js'
-import { assertOnly, plantOthers, salesOf, sentinel } from '../support/axiom-isolation.js'
+import {
+  assertOnly,
+  isolationRecord,
+  plantOthers,
+  salesOf,
+  sentinel,
+} from '../support/axiom-isolation.js'
 import { completeOf, investigate, investigateAgain, openProofs } from '../support/axiom-proofs.js'
 import { until } from '../support/missions.js'
 
@@ -59,6 +65,26 @@ async function openPages(t: TestContext) {
   assert.equal(others.length, 3)
   return { get, sale, others }
 }
+
+test('a media size equal to an outside sale is not a leak, but its value anywhere else is', () => {
+  const owned = new Set(['V-1'])
+  const media = [{ bytes: 98765, sha256: 'file', kind: 'video' }]
+  const sizes = new Map([['file', 98765]])
+  const check = (extra: object) =>
+    assertOnly(owned, isolationRecord({ media, ...extra }, sizes), 'record')
+  check({ cents: 15000 })
+  for (const field of [
+    { cents: 98765 },
+    { label: 'R$ 987,65' },
+    { note: sentinel },
+    { sale: 'V-2' },
+    { response: { bytes: 98765 } },
+    { media: [{ ...media[0], label: 'R$ 987,65' }] },
+    { media: [{ bytes: 98765, sha256: 'unverified' }] },
+  ])
+    assert.throws(() => check(field), assert.AssertionError)
+  assert.throws(() => check({ media: [{ bytes: 100, sha256: 'file' }] }), assert.AssertionError)
+})
 
 test('the first page is empty, and the page of a foreign sale does not exist', async (t) => {
   const { get, sale, others } = await openPages(t)

@@ -14,6 +14,7 @@ import { examples, exampleSource, type Snapshot } from './lab.js'
 import type { Missions } from './missions/engine.js'
 import { verify } from './probes.js'
 import type { Product } from './products.js'
+import { ReleaseNoteStore } from './release-note-store.js'
 import { fullReading, type Pipeline, syncSources } from './sources.js'
 import { runSuite } from './suite.js'
 
@@ -84,6 +85,8 @@ export class Workspace {
   /** Changes with the registration, so that a reading of the previous one is thrown away. */
   private generation = 0
   private readonly inbox: Inbox
+  /** Release notes that a person asked for, one for each ticket of this product. */
+  readonly notes: ReleaseNoteStore
   readonly details: Details
   private readonly github: GitHub
   /** When the pipelines were last read. It changes more often than `updated`. */
@@ -102,6 +105,17 @@ export class Workspace {
       : JSON.stringify([options.demo, profile.product, teamId, projectId, sprintId, host])
     this.journal = new Journal(options.folder, partition)
     this.inbox = new Inbox(options.folder, partition)
+    // A Zoho item can move to a new sprint. Local SIM identifiers restart in each inbox.
+    const noteScope = product
+      ? partition
+      : JSON.stringify([
+          options.demo,
+          profile.product,
+          teamId,
+          projectId,
+          host ?? 'sprintsapi.zoho.com',
+        ])
+    this.notes = new ReleaseNoteStore(options.folder, noteScope, partition)
     this.github = options.github ?? new GitHub()
     const example = options.demo ? exampleSource : this.github
     this.details = new Details(options.failures?.source ?? example)
@@ -294,6 +308,7 @@ export class Workspace {
     await this.options.desk?.close()
     await this.options.failures?.close()
     this.inbox.dispose()
+    this.notes.dispose()
     this.journal.close()
   }
 }

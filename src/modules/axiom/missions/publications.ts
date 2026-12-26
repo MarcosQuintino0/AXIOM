@@ -46,10 +46,14 @@ export function findPublication(
   return row && decode(row)
 }
 
-function load(ports: Ports, id: string): Publication {
+/** Older notes stay readable, but they can no longer be edited, approved or sent. */
+function loadReport(ports: Ports, id: string): Publication {
   const row = ports.store.get('SELECT * FROM publications WHERE id=?', id)
   if (!row) throw new Refusal('Não encontrei esse texto.')
-  return decode(row)
+  const entry = decode(row)
+  if (entry.kind === 'note')
+    throw new Refusal('A Release Note agora é criada a partir do chamado, em Release Notes.')
+  return entry
 }
 
 function save(ports: Ports, entry: Publication): Publication {
@@ -134,33 +138,36 @@ function reportText(ports: Ports, attempt: Attempt): string {
     .slice(0, LIMIT)
 }
 
-function attachmentsOf(ports: Ports, id: string, kind: PublicationKind): string[] {
-  const failedOnly = kind === 'report'
+/** The executions of the cases that failed, which are what a report tells. */
+function attachmentsOf(ports: Ports, id: string): string[] {
   const failed = new Set(
     casesOf(ports.store, id)
       .filter((row) => row.status === 'failed')
       .map((row) => row.caseId),
   )
   return resultsOf(ports.store, id)
-    .filter((result) => !failedOnly || failed.has(result.caseId))
+    .filter((result) => failed.has(result.caseId))
     .map((result) => `${result.caseId} ${result.agent} ${result.round}: ${result.evidence.subject}`)
 }
 
-function draft(ports: Ports, attempt: Attempt, kind: PublicationKind): void {
-  const failedOnly = kind === 'report'
-  const attachments = attachmentsOf(ports, attempt.id, kind)
+/** Prepare the report of a failure. A correction that passed prepares no text. */
+export function draftReport(ports: Ports, id: string): void {
+  const attempt = loadAttempt(ports.store, id)
+  if (attempt.outcome !== 'failed') return
+  if (tamperedCases(ports.store, id).length > 0) {
+    log(ports, attempt, 'Motor', 'A evidência não confere com o registro. Nenhum texto preparado.')
+    return
+  }
   const content = {
-    target: failedOnly
-      ? `Zoho Sprints / Mercado Demo / #${attempt.ticketNumber}`
-      : 'Portal de versões do Mercado Demo',
+    target: `Zoho Sprints / Mercado Demo / #${attempt.ticketNumber}`,
     version: attempt.version,
-    text: failedOnly ? reportText(ports, attempt) : ports.catalog.releaseText(attempt.ticketNumber),
-    attachments,
+    text: reportText(ports, attempt),
+    attachments: attachmentsOf(ports, id),
   }
   save(ports, {
-    id: `${attempt.id}-${kind}`,
-    kind,
-    attempt: attempt.id,
+    id: `${id}-report`,
+    kind: 'report',
+    attempt: id,
     ticketNumber: attempt.ticketNumber,
     ...content,
     digest: digestOf(content),
@@ -170,22 +177,10 @@ function draft(ports: Ports, attempt: Attempt, kind: PublicationKind): void {
   })
 }
 
-/** Prepare the report of a failure, or the note of a proved correction. */
-export function draftPublications(ports: Ports, id: string): void {
-  const attempt = loadAttempt(ports.store, id)
-  const proved = attempt.kind === 'retest' && attempt.outcome === 'passed'
-  if (attempt.outcome !== 'failed' && !proved) return
-  if (tamperedCases(ports.store, id).length > 0) {
-    log(ports, attempt, 'Motor', 'A evidência não confere com o registro. Nenhum texto preparado.')
-    return
-  }
-  draft(ports, attempt, proved ? 'note' : 'report')
-}
-
 /** Change the text of a draft. The approval is bound to the new content. */
 export function editPublication(ports: Ports, id: string, text: string): Publication {
   return ports.store.transaction(() => {
-    const entry = load(ports, id)
+    const entry = loadReport(ports, id)
     const trimmed = text.trim()
     if (entry.state !== 'draft') throw new Refusal('Só um rascunho pode ser editado.')
     if (trimmed.length === 0 || trimmed.length > LIMIT)
@@ -204,13 +199,13 @@ export function approvePublication(
   digest: string,
   loseAnswer: boolean,
 ): Publication {
-  const current = load(ports, id)
+  const current = loadReport(ports, id)
   if (current.digest !== digest || current.digest !== digestOf(current))
     throw new Refusal('O texto mudou desde a sua leitura. Revise e aprove de novo.')
   if (current.state === 'confirmed' || current.state === 'sending') return current
   if (current.state === 'uncertain')
     throw new Refusal('O envio ficou sem resposta. Confira o destino antes de reenviar.')
-  const attachments = attachmentsOf(ports, current.attempt, current.kind)
+  const attachments = attachmentsOf(ports, current.attempt)
   if (
     !attachments.length ||
     digestOf({ ...current, attachments }) !== digest ||
@@ -230,7 +225,7 @@ export function approvePublication(
 
 /** Look at the destination for the receipt of a send without answer. */
 export function checkPublication(ports: Ports, id: string): Publication {
-  const entry = load(ports, id)
+  const entry = loadReport(ports, id)
   if (entry.state !== 'uncertain') return entry
   const found = ports.destination.find(operationOf(entry))
   if (!found) return save(ports, { ...entry, state: 'draft', approved: '' })

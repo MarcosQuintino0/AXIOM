@@ -99,7 +99,6 @@ test('the retry commit adds a sixth scenario in a second plan', () => {
 test('sources are synthetic and consistent with the tickets', () => {
   assert.equal(catalog.tickets.length, 10)
   assert.deepEqual(catalog.manifest('1.0.0').commits, [])
-  assert.match(catalog.releaseText('4521'), /mais de uma solicitação de estorno/)
   assert.equal(catalog.question('4526')?.id, 'ramal')
   for (const { number } of catalog.tickets) {
     const known = new Set(catalog.rules(number).map((rule) => rule.id))

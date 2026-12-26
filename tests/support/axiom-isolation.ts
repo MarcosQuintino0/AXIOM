@@ -1,10 +1,25 @@
 import assert from 'node:assert/strict'
 
+import { isRecord } from '../../src/contracts/record.js'
 import type { Missions } from '../../src/modules/axiom/missions/engine.js'
 import type { BaseName, LabOperation, Laboratory } from '../../src/modules/axiom/missions/model.js'
 
 /** Text that belongs to a sale of somebody else and must never be recorded. */
 export const sentinel = 'SENTINELA-ALHEIA'
+
+/** Check sizes against the opened files. Only those sizes are not business data. */
+export function isolationRecord(record: unknown, sizes: ReadonlyMap<string, number>) {
+  assert.ok(isRecord(record))
+  assert.ok(Array.isArray(record.media))
+  const media = record.media.map((entry: unknown) => {
+    assert.ok(isRecord(entry))
+    const { bytes, ...metadata } = entry
+    if (typeof entry.sha256 !== 'string' || !sizes.has(entry.sha256)) return entry
+    assert.equal(bytes, sizes.get(entry.sha256))
+    return metadata
+  })
+  return JSON.stringify({ ...record, media })
+}
 
 /** Sales of another person in both bases, which the searches and periods of the tickets find. */
 export async function plantOthers(lab: Laboratory): Promise<void> {

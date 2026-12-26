@@ -199,7 +199,6 @@ function fakeCatalog(lab: FakeLab, cases: FakeCase[]): Catalog {
       return entry && spec ? scenario(lab, base, entry, spec) : undefined
     },
     suggestion: (_number, role) => `Sugestão para ${role}`,
-    releaseText: () => 'Correção do estorno duplicado.',
   }
 }
 

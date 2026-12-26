@@ -2,7 +2,6 @@
 import {
   decision,
   form,
-  href,
   notice,
   panel,
   readout,
@@ -10,6 +9,7 @@ import {
   textArea,
   textLink,
 } from '../design/components.js'
+import { placedHref } from '../list-place.js'
 import type { AttemptView, QuestionView } from '../missions/model.js'
 import { teamOf } from '../missions/team.js'
 import { stepPage } from './mission-frame.js'
@@ -27,14 +27,16 @@ import {
 } from './mission-shared.js'
 import { hidden } from './setup-parts.js'
 
-const back = (attempt: AttemptView, label: string) =>
-  textLink({ href: href('mission', { id: attempt.id }), label, icon: 'back' })
+const back = ({ params }: MissionProps, { id }: AttemptView, label: string) =>
+  textLink({ href: placedHref(params, 'mission', { id }), label, icon: 'back' })
 
-const page = (attempt: AttemptView, title: string, subtitle: string, bodyHtml: string) =>
-  stepPage(attempt, { title, subtitle }, bodyHtml)
-
-const closed = (attempt: AttemptView, title: string) =>
-  page(attempt, title, 'Esta investigação já terminou.', `<div>${back(attempt, 'Voltar')}</div>`)
+const closed = (props: MissionProps, attempt: AttemptView, title: string) =>
+  stepPage(
+    props,
+    attempt,
+    { title, subtitle: 'Esta investigação já terminou.' },
+    `<div>${back(props, attempt, 'Voltar')}</div>`,
+  )
 
 const missing = () => unavailable('Investigação indisponível', 'missions', 'Investigações')
 
@@ -42,7 +44,7 @@ const missing = () => unavailable('Investigação indisponível', 'missions', 'I
 export function missionGuide(props: MissionProps) {
   const attempt = props.desk.attempt(props.id)
   if (!attempt) return missing()
-  if (!isOpen(attempt)) return closed(attempt, 'Orientar o agente')
+  if (!isOpen(attempt)) return closed(props, attempt, 'Orientar o agente')
   const send = form({
     csrf: props.key,
     op: 'mission-guide',
@@ -58,10 +60,10 @@ export function missionGuide(props: MissionProps) {
       help: 'Exemplo: confira também a venda com parcelas já liquidadas.',
     }),
   })
-  return page(
+  return stepPage(
+    props,
     attempt,
-    'Orientar o agente',
-    'O trabalho continua enquanto você escreve.',
+    { title: 'Orientar o agente', subtitle: 'O trabalho continua enquanto você escreve.' },
     panel(
       'Incluir uma verificação',
       readout([
@@ -75,7 +77,7 @@ export function missionGuide(props: MissionProps) {
         },
       ]) +
         send +
-        decision(back(attempt, 'Voltar sem alterar')),
+        decision(back(props, attempt, 'Voltar sem alterar')),
     ),
   )
 }
@@ -92,7 +94,7 @@ function answered(question: QuestionView) {
 
 function choices(props: MissionProps, attempt: AttemptView, question: QuestionView) {
   if (question.state !== 'open' || !isOpen(attempt))
-    return answered(question) + decision(back(attempt, 'Voltar'))
+    return answered(question) + decision(back(props, attempt, 'Voltar'))
   const answer = (value: string, label: string, kind: 'primary' | 'secondary') =>
     act(props, {
       op: 'mission-answer',
@@ -102,7 +104,7 @@ function choices(props: MissionProps, attempt: AttemptView, question: QuestionVi
       fields: { decision: value },
     })
   return decision(
-    back(attempt, 'Voltar sem decidir'),
+    back(props, attempt, 'Voltar sem decidir'),
     answer('decide', 'Decidir só nesta investigação', 'secondary'),
     answer('keep', 'Manter inconclusivo', 'primary'),
   )
@@ -113,12 +115,12 @@ export function missionQuestion(props: MissionProps) {
   const attempt = props.desk.attempt(props.id)
   const question = attempt?.question
   if (!attempt) return missing()
-  if (!question) return closed(attempt, 'Sem dúvida aberta')
+  if (!question) return closed(props, attempt, 'Sem dúvida aberta')
   const { spec } = question
-  return page(
+  return stepPage(
+    props,
     attempt,
-    'Dúvida sobre a regra',
-    `Só o ${spec.caseId} aguarda uma definição.`,
+    { title: 'Dúvida sobre a regra', subtitle: `Só o ${spec.caseId} aguarda uma definição.` },
     panel(
       spec.title,
       readout([
@@ -212,7 +214,7 @@ function raisePanel(props: MissionProps, attempt: AttemptView) {
       },
     ]) +
       review.html +
-      decision(back(attempt, `Manter ${effortNames[effort]}`)),
+      decision(back(props, attempt, `Manter ${effortNames[effort]}`)),
   )
 }
 
@@ -221,15 +223,16 @@ export function missionRaise(props: MissionProps) {
   const attempt = props.desk.attempt(props.id)
   if (!attempt) return missing()
   if (attempt.team.roles.some((role) => role.kind === 'reviewer'))
-    return page(
+    return stepPage(
+      props,
       attempt,
-      'Adicionar uma revisão',
-      'Esta investigação já tem revisor.',
-      `<div>${back(attempt, 'Voltar')}</div>`,
+      { title: 'Adicionar uma revisão', subtitle: 'Esta investigação já tem revisor.' },
+      `<div>${back(props, attempt, 'Voltar')}</div>`,
     )
-  if (!canRaise(props.desk, attempt)) return closed(attempt, 'Adicionar uma revisão')
-  const text = isOpen(attempt)
+  if (!canRaise(props.desk, attempt)) return closed(props, attempt, 'Adicionar uma revisão')
+  const subtitle = isOpen(attempt)
     ? 'O executor continua trabalhando.'
     : 'A investigação reabre só para a revisão. O resultado e o texto são refeitos.'
-  return page(attempt, 'Adicionar uma revisão?', text, raisePanel(props, attempt))
+  const title = 'Adicionar uma revisão?'
+  return stepPage(props, attempt, { title, subtitle }, raisePanel(props, attempt))
 }

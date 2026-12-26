@@ -67,28 +67,6 @@ export function film(frames: Frame[]) {
   return `<ol class="v2-film" aria-label="Gravação e imagens das etapas">${frames.map(item).join('')}</ol>`
 }
 
-export interface CaseCard {
-  href: string
-  title: string
-  detail: string
-  /** Last image of the execution. */
-  image?: string | undefined
-  video: boolean
-  markHtml: string
-}
-
-/** One picture for each case. The whole card is the link to its evidence. */
-export function gallery(cards: CaseCard[]) {
-  const card = ({ href, title, detail, image, video, markHtml }: CaseCard) => {
-    const picture = image
-      ? `<img src="${esc(image)}" alt="" loading="lazy">`
-      : lucide('eye-off', 25)
-    const sign = video ? `<span class="v2-film-play">${lucide('play', 18)}</span>` : ''
-    return `<li><a href="${esc(href)}"><span class="v2-film-image">${picture}${sign}</span><strong>${esc(title)}</strong><small>${esc(detail)}</small>${markHtml}</a></li>`
-  }
-  return `<ul class="v2-gallery">${cards.map(card).join('')}</ul>`
-}
-
 export interface Moment {
   label: string
   /** What is special about how it was done. */

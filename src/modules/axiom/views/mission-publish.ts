@@ -1,8 +1,7 @@
-/** Relato and Release Note: preview, approval, uncertain sending and receipt. */
+/** Relato: preview, approval, uncertain sending and receipt. */
 import {
   decision,
   form,
-  href,
   linkButton,
   notice,
   panel,
@@ -10,7 +9,8 @@ import {
   textArea,
   textLink,
 } from '../design/components.js'
-import type { AttemptSummary, Publication, PublicationKind } from '../missions/model.js'
+import { placedHref } from '../list-place.js'
+import type { AttemptSummary, Publication } from '../missions/model.js'
 import { reusableRetest } from '../missions/retest.js'
 import { usesRealClient } from '../missions/team.js'
 import { stepPage } from './mission-frame.js'
@@ -28,35 +28,24 @@ import {
 } from './mission-shared.js'
 
 const words = {
-  report: {
-    missing: 'Relato indisponível',
-    draft: 'Aprovar o relato?',
-    confirmed: 'Relato enviado na simulação',
-    text: 'Comentário',
-    approve: 'Aprovar e enviar na simulação',
-    scope: 'Somente este texto e estes anexos no chamado indicado. A aprovação não publica uma RN.',
-  },
-  note: {
-    missing: 'RN indisponível',
-    draft: 'Prévia da Release Note',
-    confirmed: 'Release Note aprovada na simulação',
-    text: 'Notas da versão',
-    approve: 'Aprovar a RN na simulação',
-    scope: 'Aprovação separada do relato. Mudar texto, versão ou destino exige nova aprovação.',
-  },
-} as const
+  missing: 'Relato indisponível',
+  draft: 'Aprovar o relato?',
+  confirmed: 'Relato enviado na simulação',
+  text: 'Comentário',
+  approve: 'Aprovar e enviar na simulação',
+  scope: 'Somente este texto e estes anexos no chamado indicado.',
+}
 
-function title(publication: Publication) {
-  const { state, kind } = publication
-  if (state === 'draft') return words[kind].draft
-  if (state === 'confirmed') return words[kind].confirmed
+function title({ state }: Publication) {
+  if (state === 'draft') return words.draft
+  if (state === 'confirmed') return words.confirmed
   return state === 'uncertain' ? 'Envio a conferir' : 'Envio em andamento'
 }
 
-const back = (attempt: AttemptSummary) => {
-  const retest = attempt.kind === 'retest'
+const back = ({ params }: MissionProps, { id, kind }: AttemptSummary) => {
+  const retest = kind === 'retest'
   return textLink({
-    href: href(retest ? 'mission-retest' : 'mission', { id: attempt.id }),
+    href: placedHref(params, retest ? 'mission-retest' : 'mission', { id }),
     label: retest ? 'Voltar ao reteste' : 'Voltar à investigação',
     icon: 'back',
   })
@@ -71,10 +60,7 @@ function approval(props: MissionProps, publication: Publication) {
       kind: lose ? 'quiet' : 'primary',
       fields: { digest: publication.digest, ...(lose ? { lose: '1' } : {}) },
     })
-  return [
-    approve('Aprovar e simular perda da resposta', true),
-    approve(words[publication.kind].approve, false),
-  ]
+  return [approve('Aprovar e simular perda da resposta', true), approve(words.approve, false)]
 }
 
 function editor(props: MissionProps, publication: Publication) {
@@ -98,13 +84,15 @@ function editor(props: MissionProps, publication: Publication) {
 function draft(props: MissionProps, attempt: AttemptSummary, publication: Publication) {
   const preview = readout([
     { name: 'Versão', text: publication.version },
-    { name: words[publication.kind].text, text: publication.text },
+    { name: words.text, text: publication.text },
     { name: 'Anexos', text: publication.attachments.join('\n') || 'Nenhum anexo' },
-    { name: 'Alcance da aprovação', text: words[publication.kind].scope },
+    { name: 'Alcance da aprovação', text: words.scope },
   ])
   return (
-    panel(publication.target, preview + decision(back(attempt), ...approval(props, publication))) +
-    editor(props, publication)
+    panel(
+      publication.target,
+      preview + decision(back(props, attempt), ...approval(props, publication)),
+    ) + editor(props, publication)
   )
 }
 
@@ -126,7 +114,7 @@ function uncertain(props: MissionProps, attempt: AttemptSummary, publication: Pu
         name: 'Como recuperar',
         text: 'Consultar o destino e comparar a operação com o conteúdo aprovado. Sem prova, o envio continua pendente.',
       },
-    ]) + decision(back(attempt), check),
+    ]) + decision(back(props, attempt), check),
   )
 }
 
@@ -143,7 +131,7 @@ function install(props: MissionProps, attempt: AttemptSummary) {
       'warn',
       `Outras investigações ativas no ${baseName(attempt.base)} terminam sem conclusão.`,
       { lead: 'Antes de instalar.' },
-    ) + decision(back(attempt), button)
+    ) + decision(back(props, attempt), button)
   )
 }
 
@@ -199,14 +187,17 @@ function retest(props: MissionProps, attempt: AttemptSummary) {
     .ticket(attempt.ticket)
     ?.attempts.find((item) => reusableRetest(item, attempt.id, installation))
   if (done) {
-    const link = { href: href('mission-retest', { id: done.id }), label: 'Ver reteste' }
-    return decision(back(attempt), linkButton({ ...link, kind: 'primary' }))
+    const address = placedHref(props.params, 'mission-retest', { id: done.id })
+    const link = { href: address, label: 'Ver reteste' }
+    return decision(back(props, attempt), linkButton({ ...link, kind: 'primary' }))
   }
   const blocked = retestBlocked(props, attempt)
   if (blocked) {
     const lead = 'O reteste repete a equipe original, que usa IA real.'
     return (
-      readout([retestTeam(attempt)]) + notice('idle', blocked, { lead }) + decision(back(attempt))
+      readout([retestTeam(attempt)]) +
+      notice('idle', blocked, { lead }) +
+      decision(back(props, attempt))
     )
   }
   const start = act(props, {
@@ -216,43 +207,20 @@ function retest(props: MissionProps, attempt: AttemptSummary) {
     kind: 'primary',
     fields: { expected: nextNumber(props.desk, attempt.ticket) },
   })
-  return retestCost(props, attempt) + decision(back(attempt), start)
+  return retestCost(props, attempt) + decision(back(props, attempt), start)
 }
 
 /** After a confirmed report of a failure: install the fix, then retest it. */
 function followUp(props: MissionProps, attempt: AttemptSummary) {
-  if (attempt.outcome !== 'failed' || attempt.kind === 'retest') return decision(back(attempt))
+  if (attempt.outcome !== 'failed' || attempt.kind === 'retest')
+    return decision(back(props, attempt))
   const installed = props.desk.installation(attempt.base).version
-  if (attempt.version === props.desk.catalog.fixedVersion) return decision(back(attempt))
+  if (attempt.version === props.desk.catalog.fixedVersion) return decision(back(props, attempt))
   if (installed === props.desk.catalog.fixedVersion) return retest(props, attempt)
   return install(props, attempt)
 }
 
-function history(props: MissionProps, attempt: AttemptSummary) {
-  const links = [
-    textLink({ href: href('ticket', { id: attempt.ticket }), label: 'Chamado', icon: 'arrow' }),
-    attempt.origin
-      ? textLink({
-          href: href('mission', { id: attempt.origin }),
-          label: 'Investigação original',
-          icon: 'arrow',
-        })
-      : '',
-    textLink({
-      href: href(attempt.kind === 'retest' ? 'mission-retest' : 'mission', {
-        id: attempt.id,
-      }),
-      label: attempt.kind === 'retest' ? 'Reteste' : 'Investigação',
-      icon: 'arrow',
-    }),
-  ]
-  return props.desk.attempt(attempt.id)
-    ? panel('Histórico', `<div class="row">${links.join('')}</div>`)
-    : ''
-}
-
 function confirmed(props: MissionProps, attempt: AttemptSummary, publication: Publication) {
-  const isNote = publication.kind === 'note'
   const proof = readout([
     {
       name: 'Comprovante',
@@ -260,11 +228,7 @@ function confirmed(props: MissionProps, attempt: AttemptSummary, publication: Pu
     },
     { name: 'Texto aprovado', text: publication.text },
   ])
-  const next = isNote ? decision(back(attempt)) : followUp(props, attempt)
-  return (
-    panel('Envio confirmado pelo destino fictício', proof + next) +
-    (isNote ? history(props, attempt) : '')
-  )
+  return panel('Envio confirmado pelo destino fictício', proof + followUp(props, attempt))
 }
 
 function body(props: MissionProps, attempt: AttemptSummary, publication: Publication) {
@@ -272,23 +236,21 @@ function body(props: MissionProps, attempt: AttemptSummary, publication: Publica
   if (publication.state === 'uncertain') return uncertain(props, attempt, publication)
   if (publication.state === 'confirmed') return confirmed(props, attempt, publication)
   const reload = linkButton({
-    href: href(publication.kind === 'note' ? 'mission-note' : 'mission-report', { id: attempt.id }),
+    href: placedHref(props.params, 'mission-report', { id: attempt.id }),
     label: 'Atualizar situação',
   })
-  return panel('Aguardando o destino', `<div class="row">${reload}</div>` + decision(back(attempt)))
-}
-
-function publicationScreen(props: MissionProps, kind: PublicationKind) {
-  const attempt = props.desk.attempt(props.id)
-  const publication = attempt && props.desk.publication(attempt.id, kind)
-  if (!attempt || !publication) return unavailable(words[kind].missing, 'missions', 'Investigações')
-  const subtitle = `Versão ${publication.version} · Publicação só na simulação`
-  const content = body(props, attempt, publication)
-  return stepPage(attempt, { title: title(publication), subtitle }, content)
+  return panel(
+    'Aguardando o destino',
+    `<div class="row">${reload}</div>` + decision(back(props, attempt)),
+  )
 }
 
 /** Relato to the fictional Zoho. */
-export const missionReport = (props: MissionProps) => publicationScreen(props, 'report')
-
-/** Release Note of the local version portal, approved on its own. */
-export const missionNote = (props: MissionProps) => publicationScreen(props, 'note')
+export function missionReport(props: MissionProps) {
+  const attempt = props.desk.attempt(props.id)
+  const publication = attempt && props.desk.publication(attempt.id, 'report')
+  if (!attempt || !publication) return unavailable(words.missing, 'missions', 'Investigações')
+  const subtitle = `Versão ${publication.version} · Publicação só na simulação`
+  const content = body(props, attempt, publication)
+  return stepPage(props, attempt, { title: title(publication), subtitle }, content)
+}

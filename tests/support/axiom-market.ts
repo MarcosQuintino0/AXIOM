@@ -40,6 +40,8 @@ export async function openMarket(folder: string, extra: Partial<MarketOptions> =
     })
   return {
     desk,
+    /** Workspace of the simulation, beside the clinic in `root`. */
+    space: market,
     root,
     url: panel.url,
     address,
