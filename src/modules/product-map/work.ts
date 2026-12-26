@@ -142,6 +142,16 @@ function arrange(direct: readonly SearchHit<LinkedRow>[], associated: readonly R
   return [...leading, ...remaining]
 }
 
+function evidenceOrigins(input: ProductInput) {
+  return new Map(
+    input.bindings.map(({ id, sessionStep, kind }) => {
+      const method = kind === 'manual' ? 'manual-' : ''
+      const origin = sessionStep === undefined ? 'external' : 'session'
+      return [id, `${method}${origin}`] as const
+    }),
+  )
+}
+
 function layerCounts(rows: readonly RelevantRow[]): Record<Layer, number> {
   const frontend = rows.filter(({ entry }) => entry.row.layer === 'frontend').length
   return { frontend, backend: rows.length - frontend }
@@ -173,13 +183,7 @@ export async function queryWork(
     ? reviewCandidates({ topic, documents, strong, weak, relevant })
     : []
   const clues = candidates.slice(0, limit - shown.length)
-  const bindings = new Map(
-    input.bindings.map(({ id, sessionStep, kind }) => {
-      const method = kind === 'manual' ? 'manual-' : ''
-      const origin = sessionStep === undefined ? 'external' : 'session'
-      return [id, `${method}${origin}`] as const
-    }),
-  )
+  const bindings = evidenceOrigins(input)
   const rows = [...shown, ...clues].map((item) => workRow(item, bindings))
   return {
     schema: 1,
