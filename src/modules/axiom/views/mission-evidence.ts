@@ -49,13 +49,7 @@ export function scenarioPage(props: MissionProps, attempt: AttemptView) {
   if (!current)
     return `<div class="v2-result">${links}${pageTitle({ title: 'Casos de teste' })}${blank({ icon: 'clock', title: 'Nenhum caso registrado' })}</div>`
   const { spec, status } = current
-  const extras = extrasFor(
-    props.desk,
-    attempt,
-    current,
-    vaultOf(props)?.of(attempt.id),
-    props.params,
-  )
+  const extras = extrasFor(props, attempt, current, vaultOf(props)?.of(attempt.id))
   const isReviewer = (attempt.reviewCases ?? []).includes(current)
   const main = block(
     {

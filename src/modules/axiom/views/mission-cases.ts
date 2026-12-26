@@ -107,7 +107,7 @@ function tools(attempt: AttemptView, proofs: Proof[], params: URLSearchParams) {
 
 /** Every case with what proves it. `id="proofs"` keeps the older links to the evidence. */
 export function casesBlock(props: MissionProps, attempt: AttemptView) {
-  const { desk, params } = props
+  const { params } = props
   const vault = vaultOf(props)
   const proofs = vault?.of(attempt.id) ?? []
   const wasRun = everyCase(attempt).some((item) => item.results.length)
@@ -115,17 +115,16 @@ export function casesBlock(props: MissionProps, attempt: AttemptView) {
     filter: params.get('cases'),
     place: placeOf(params),
     toolsHtml: vault && wasRun ? tools(attempt, proofs, params) : '',
-    extrasOf: (item) => extrasFor(desk, attempt, item, vault && proofs, params),
+    extrasOf: (item) => extrasFor(props, attempt, item, vault && proofs),
   })
 }
 
 /** What the page knows about one case. Without the evidence turned on, nothing says it is lost. */
 export function extrasFor(
-  desk: MissionReads,
+  { desk, params }: MissionProps,
   attempt: AttemptView,
   item: CaseView,
   proofs: Proof[] | undefined,
-  params = new URLSearchParams(),
 ): CaseExtras {
   const basis = basisOf(desk, attempt, item)
   const link = basis?.rule
