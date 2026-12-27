@@ -83,9 +83,14 @@ function scenarios(props: Props) {
 }
 
 type Destination = readonly [view: string, title: string, detail: string, icon: LucideName]
+const products: Destination = ['products', 'Produtos', 'Cadastrar e trocar de produto', 'package']
 const product: readonly Destination[] = [
-  ['products', 'Produtos', 'Cadastrar e trocar de produto', 'package'],
+  products,
   ['connections', 'Conexões', 'Fontes, acessos e assistentes de IA', 'link'],
+]
+const integrations: readonly Destination[] = [
+  products,
+  ['connections', 'Integrações', 'Zoho Sprints e outras fontes deste produto', 'link'],
 ]
 const records: readonly Destination[] = [
   ['activities', 'Chamados', 'Todos os chamados, com filtros e busca', 'list'],
@@ -105,4 +110,4 @@ const list = (icon: LucideName, title: string, items: readonly Destination[]) =>
 
 /** Configurações. */
 export const settings = (props: Props) =>
-  `<div class="v2-reader v2-settings">${appearance()}${proofSettings(props)}${scenarios(props)}${list('settings', 'Produto e conexões', product)}${list('archive', 'Registros completos', records)}</div>`
+  `<div class="v2-reader v2-settings">${appearance()}${proofSettings(props)}${scenarios(props)}${list('settings', 'Produto e conexões', props.space.product ? integrations : product)}${list('archive', 'Registros completos', records)}</div>`

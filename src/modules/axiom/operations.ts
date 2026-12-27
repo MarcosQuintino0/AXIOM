@@ -7,6 +7,7 @@ import { Refusal } from './missions/model.js'
 import { isProofOperation, operateProof } from './proof-operations.js'
 import { requestNote, undoNote } from './release-notes.js'
 import type { Workspace } from './workspace.js'
+import { operateZoho } from './zoho-operations.js'
 
 export interface Request {
   center: Center
@@ -143,6 +144,7 @@ const common = new Set(['sync', 'product-add', 'release-request', 'release-undo'
 
 function apply(request: Request, op: string) {
   const { desk, failures } = request.space.options
+  if (op.startsWith('zoho-')) return operateZoho(request, op)
   if (isProofOperation(op)) return desk && operateProof(desk, request.form)
   if (op.startsWith('mission-')) return desk && operateMission(desk, request.form)
   if (op.startsWith('failure-'))

@@ -176,13 +176,19 @@ function handler(center: Center, key: string) {
 }
 
 /** Serve this single-user workspace on IPv4 loopback only. */
-export async function serve(from: Workspace | Center, port = 0) {
+export async function serve(from: Workspace | Center, port = 0, initial: 'all' | 'root' = 'all') {
   const center = from instanceof Center ? from : new Center(from)
   const route = handler(center, randomUUID())
   const server = createServer((request, response) => {
     void route(request, response).catch(() => send(response, 400, 'Pedido inválido.'))
   })
-  await Promise.all(center.entries().map((item) => item.space.sync()))
+  await Promise.all(
+    center.entries().map(({ space }) => {
+      if (initial === 'all' || space === center.root) return space.sync()
+      space.zohoPending = Boolean(space.zoho)
+      return undefined
+    }),
+  )
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)
     server.listen(port, '127.0.0.1', resolve)

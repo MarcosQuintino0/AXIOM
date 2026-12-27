@@ -1,0 +1,1 @@
+Produtos cadastrados no Windows podem testar e manter uma conexão de leitura ao Zoho Sprints em zoho.com. A AXIOM protege os dados de renovação por produto na conta do Windows. Em Configurações, abra Integrações para verificar o acesso às equipes ou desconectar. Nenhum chamado é importado nesta etapa. Impacto MINOR.
