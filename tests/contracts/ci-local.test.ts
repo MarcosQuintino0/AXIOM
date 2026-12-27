@@ -1,14 +1,5 @@
 import assert from 'node:assert/strict'
-import {
-  cpSync,
-  globSync,
-  mkdtempSync,
-  readdirSync,
-  rmSync,
-  symlinkSync,
-  unlinkSync,
-  writeFileSync,
-} from 'node:fs'
+import { globSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, posix, resolve } from 'node:path'
 import test, { type TestContext } from 'node:test'
@@ -165,28 +156,57 @@ const commit = [
 ]
 const failing = ['tests/contracts/records.test.ts', 'tests/contracts/decision-records.test.ts']
 
-function copy(t: TestContext) {
+const validRecords = 'the records of this checkout are valid'
+const validDecisions =
+  'decision records have unique IDs, a lifecycle, a rationale and a discoverable link'
+const name = '2026-12-26-validacao-local-seletiva'
+const change = 'mudancas/' + name + '.md'
+const decision = 'docs/arquitetura/decisoes/' + name + '.md'
+
+function record(id: string) {
+  const sections = ['Contexto', 'Decisão', 'Consequências']
+  const body = sections.map((section) => '\n## ' + section + '\n\nTexto.\n').join('')
+  return '# ' + id + ' · Registro\n\nEstado · Aceita · 2026-12-26\n' + body
+}
+
+// Only the records that the two contracts read, so nothing of the checkout is copied.
+function recordsRoot(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'qa-local-check-'))
-  // The copy borrows the installed packages; the junction goes first so nothing is followed.
-  const packages = join(root, 'node_modules')
-  t.after(() => {
-    unlinkSync(packages)
-    rmSync(root, { recursive: true, force: true, maxRetries: 3 })
-  })
-  symlinkSync(resolve('node_modules'), packages, 'junction')
-  // Records link to any file of the checkout, so every entry but the generated ones is copied.
-  const generated = new Set(['.git', 'node_modules', 'dist', 'artifacts', 'coverage'])
-  for (const entry of readdirSync('.'))
-    if (!generated.has(entry)) cpSync(entry, join(root, entry), { recursive: true })
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 3 }))
+  mkdirSync(join(root, 'docs/arquitetura/decisoes'), { recursive: true })
+  mkdirSync(join(root, 'mudancas'))
+  writeFileSync(join(root, 'docs/arquitetura/decisoes/README.md'), '[0001](0001-integracao.md)\n')
+  writeFileSync(join(root, 'docs/arquitetura/decisoes/0001-integracao.md'), record('0001'))
   return root
 }
 
-function repositoryContracts(cwd: string) {
-  const [step] = testSteps('contratos', failing, new Set(), tsx)
+// The two real test files of the checkout run against the records of the given folder.
+async function repositoryContracts(cwd: string, changeText: string, decisionText: string) {
+  writeFileSync(join(cwd, change), changeText)
+  writeFileSync(join(cwd, decision), decisionText)
+  const files = failing.map((file) => resolve(file))
+  const [step] = testSteps('contratos', files, new Set(), tsx)
   assert.ok(step)
   const pattern = '--test-name-pattern=records of this checkout|decision records have'
-  step.args.splice(3, 0, pattern)
-  return [{ ...step, cwd }]
+  step.args.splice(3, 0, '--test-reporter=tap', pattern)
+  const printed: string[] = []
+  const done: Result[] = []
+  const run = stages([[{ ...step, cwd }]], done, (text: string) => printed.push(text))
+  const error = await run.then(
+    () => '',
+    (reason: Error) => reason.message,
+  )
+  const output = printed.join('\n')
+  // A pattern that matches nothing ends green, so each test has to be seen by name.
+  const status = (title: string) =>
+    new RegExp('^(ok|not ok) \\d+ - ' + title + '$', 'm').exec(output)?.[1]
+  return {
+    error,
+    ok: done[0]?.ok,
+    records: status(validRecords),
+    decisions: status(validDecisions),
+    output,
+  }
 }
 
 test('the two failures of 0dc6021b are selected and rejected before the push', async (t) => {
@@ -194,17 +214,31 @@ test('the two failures of 0dc6021b are selected and rejected before the push', a
   for (const file of failing) assert.ok(chosen.contracts.includes(file), file)
   // No import leads to them, which is why the check passed before.
   assert.deepEqual(localTests(commit, tests).files, [])
-  const root = copy(t)
-  await stages([repositoryContracts(root)], [], quiet)
-  const name = '2026-12-26-validacao-local-seletiva'
-  writeFileSync(join(root, 'mudancas', name + '.md'), 'Texto. Impacto interno.\n')
-  writeFileSync(
-    join(root, 'docs/arquitetura/decisoes', name + '.md'),
-    '# 2026-12-26 · Validação local seletiva\n\nEstado · Aceita · 2026-12-26\n',
-  )
-  const done: Result[] = []
-  await assert.rejects(stages([repositoryContracts(root)], done, quiet), /Falhou: contratos \(2\)/)
-  assert.equal(done[0]?.ok, false)
+  const root = recordsRoot(t)
+  const goodChange = 'Texto. Impacto PATCH.\n'
+  const badChange = 'Texto. Impacto interno, sem mudança de versão.\n'
+  const goodDecision = record(name)
+  // As in the commit, the decision is complete and only the ID of its title is cut to the date.
+  const badDecision = record('2026-12-26')
+  const noImpact = change + ': informe Impacto MAJOR, MINOR ou PATCH'
+  // The message of the ID check is the bare file name; a missing section appends to it.
+  const wrongId = new RegExp("^\\s*error: '" + name + "\\.md'$", 'm')
+  const cases = [
+    [goodChange, goodDecision, 'ok', 'ok'],
+    [badChange, goodDecision, 'not ok', 'ok'],
+    [goodChange, badDecision, 'ok', 'not ok'],
+    [badChange, badDecision, 'not ok', 'not ok'],
+  ] as const
+  for (const [changeText, decisionText, records, decisions] of cases) {
+    const run = await repositoryContracts(root, changeText, decisionText)
+    const passes = records === 'ok' && decisions === 'ok'
+    assert.deepEqual([run.records, run.decisions], [records, decisions], run.output)
+    assert.equal(run.error, passes ? '' : 'Falhou: contratos (2)', run.output)
+    assert.equal(run.ok, passes)
+    assert.equal(run.output.includes(noImpact), records !== 'ok', run.output)
+    assert.equal(wrongId.test(run.output), decisions !== 'ok', run.output)
+    assert.ok(!run.output.includes(name + '.md / '), run.output)
+  }
 })
 
 test('a failed step fails the check by name, beside steps that pass, and stops later stages', async () => {

@@ -1,1 +1,1 @@
-O `npm run antes-de-enviar` ficou mais rápido e passa a rodar os contratos de documentação e skills que a mudança alcança, além de conferir os registros. Ele roda verificadores lado a lado quando há memória e mostra o tempo de cada passo. Impacto PATCH.
+O `npm run antes-de-enviar` ficou mais rápido e passa a rodar os contratos de documentação e skills que a mudança alcança, além de conferir os registros e de incluir quatro controles estáticos que só a CI rodava. Ele roda verificadores lado a lado quando há memória e mostra o tempo de cada passo. Impacto PATCH.

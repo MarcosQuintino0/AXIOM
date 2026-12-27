@@ -6,7 +6,7 @@ export interface Step {
   name: string
   /** Arguments of the Node process. */
   args: string[]
-  /** Memory the step was measured to use, in MB. */
+  /** Estimate of the memory the step uses, in MB. */
   mb: number
   cwd?: string
 }
@@ -24,7 +24,7 @@ const MARGIN_MB = 512
 export const seconds = (ms: number) => (ms / 1000).toFixed(1) + ' s'
 
 /** Output is held until the step ends when other steps share the terminal. */
-export function execute(step: Step, alone: boolean, print = console.log): Promise<Result> {
+function execute(step: Step, alone: boolean, print = console.log): Promise<Result> {
   const start = performance.now()
   const stdio = alone ? 'inherit' : 'pipe'
   if (alone) print('\n== ' + step.name)
@@ -51,7 +51,10 @@ export function execute(step: Step, alone: boolean, print = console.log): Promis
   })
 }
 
-/** Start every step, never more than the budget at once. All of them run even if one fails. */
+/**
+ * Start every step, never more than the budget at once. All of them run even if one fails, and the
+ * results keep the order of the steps, not the order they ended in.
+ */
 export async function together(
   steps: Step[],
   budget = freemem() / 2 ** 20 - MARGIN_MB,
@@ -60,22 +63,22 @@ export async function together(
   // A step only takes over the terminal when nothing else is printing to it.
   const alone = steps.length === 1 && print === console.log
   const results: Result[] = []
-  const waiting = [...steps]
+  const waiting = steps.map((step, order) => ({ step, order }))
   const running = new Map<Promise<void>, number>()
   const used = () => [...running.values()].reduce((total, mb) => total + mb, 0)
-  const fits = (step: Step) => !running.size || used() + step.mb <= budget
+  const fits = ({ step }: { step: Step }) => !running.size || used() + step.mb <= budget
   while (waiting.length || running.size) {
     const index = running.size < MOST_AT_ONCE ? waiting.findIndex(fits) : -1
-    const [step] = index < 0 ? [] : waiting.splice(index, 1)
-    if (!step) {
+    const [next] = index < 0 ? [] : waiting.splice(index, 1)
+    if (!next) {
       await Promise.race(running.keys())
       continue
     }
-    const job: Promise<void> = execute(step, alone, print).then((result) => {
-      results.push(result)
+    const job: Promise<void> = execute(next.step, alone, print).then((result) => {
+      results[next.order] = result
       running.delete(job)
     })
-    running.set(job, step.mb)
+    running.set(job, next.step.mb)
   }
   return results
 }
@@ -86,8 +89,8 @@ export function testSteps(
   files: string[],
   serial: Set<string>,
   tsx: string,
-  workers = Math.min(4, Math.max(1, Math.floor(freemem() / (700 * 2 ** 20)))),
 ): Step[] {
+  const workers = Math.min(4, Math.max(1, Math.floor(freemem() / (700 * 2 ** 20))))
   const groups = [
     { files: files.filter((file) => !serial.has(file)), workers, suffix: '' },
     { files: files.filter((file) => serial.has(file)), workers: 1, suffix: ', um por vez' },

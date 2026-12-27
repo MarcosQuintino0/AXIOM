@@ -6,11 +6,15 @@ Estado · Aceita · 2026-12-27
 
 A espera de um PR é a do Windows. Em cinco execuções completas da develop, entre ed2a9dfd e ec978c83, a soma dos testes ficou entre 2.564 e 3.298 s no Linux e entre 7.850 e 8.806 s no Windows. Antes de ed2a9dfd, o Windows somava de 2.200 a 2.600 s. Em ec978c83, os 68 arquivos com mais de 10 s e mais de três vezes mais lentos no Windows somaram 5.388 s, contra 405 s no Linux. Os demais somaram menos no Windows do que no Linux. O arquivo mais longo levou de 362 a 523 s, mais que a soma dividida pelos 28 processos das sete partes (280 a 314 s). Em três das cinco execuções, a parte mais longa terminou até 2 s depois desse único arquivo.
 
-`tests/unit/axiom-missions-report-text.test.ts` levou 426 s na CI do Windows, 10 s na CI do Linux e 17,8 s sozinho em um computador com Windows. Dos 68 arquivos, 50 são dos módulos da AXIOM, que gravam bancos SQLite em pastas temporárias. O temporário padrão do executor Windows fica no disco `C:` e o checkout em `D:`. A causa provável é o custo de gravação nesse disco. Ela não foi medida.
+`tests/unit/axiom-missions-report-text.test.ts` levou 426 s na CI do Windows, 10 s na CI do Linux e 17,8 s sozinho em um computador com Windows. Dos 68 arquivos, 50 são dos módulos da AXIOM, que gravam bancos SQLite em pastas temporárias. O temporário padrão do executor Windows fica no disco `C:` e o checkout em `D:`. A causa provável é o custo de gravação nesse disco.
 
 ## Decisão
 
-**Temporário no disco de trabalho.** A etapa que roda os testes no Windows define `TEMP` e `TMP` como `runner.temp`. É uma hipótese, confirmada ou descartada pela execução completa do próprio PR, que usa o workflow do PR. Ela fica se todos os testes passarem, a soma dos arquivos ficar abaixo de 6.000 s e o mais longo abaixo de 300 s. Caso contrário, as duas variáveis saem antes da integração.
+**Temporário no disco de trabalho.** A etapa que roda os testes no Windows define `TEMP` e `TMP` como `runner.temp`. Ela só é integrada se, na execução completa do próprio PR, que usa o workflow do PR, todos os testes passarem, a soma dos arquivos ficar abaixo de 6.000 s e o mais longo abaixo de 300 s. Caso contrário, as duas variáveis saem antes da integração.
+
+Na primeira execução completa (52058569869), a soma foi de 5.218 s, contra 7.850 e 8.806 s nas duas anteriores, e o arquivo mais longo levou 180 s, contra 426 e 487 s. Os arquivos `axiom-*` caíram de 5.539 para 3.114 s e os demais ficaram iguais (2.085 e 2.088 s), comparando com o menor tempo anterior de cada um. Dos 57 arquivos que passavam de 30 s, 49 ficaram mais rápidos. Oito arquivos da suíte ficaram mais de 10 s e 30% mais lentos, o maior deles `axiom-inbox`, de 62 para 174 s. Uma execução não separa o efeito do disco da variação entre máquinas.
+
+Essa execução reprovou dois testes. Um falhava também no Linux, por ordem de término no executor local. O outro terminou as verificações e falhou ao apagar a própria pasta temporária (`EPERM`), logo depois de um caso que interrompe um processo. A limpeza do projeto sintético passa a repetir a remoção por até 5,5 s e ainda falha se a pasta continuar presa. Não está comprovado que a troca de disco tenha causado essa falha. O resultado da execução seguinte fica no PR.
 
 **Tempos atualizados.** A tabela vem da execução completa de c5876c36, a de soma mediana no Linux, com o comando existente. Calibrar com a última execução rendeu o mesmo que a mediana de várias.
 

@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import type { TestContext } from 'node:test'
@@ -12,7 +13,9 @@ export const passing = "import test from 'node:test'\ntest('ok', () => {})\n"
 /** A small repository with two tests, and ways of writing, committing and running the CI on it. */
 export function project(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'qa-ci-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
+  // Windows keeps the working folder of a process that is still ending, as after a stopped part.
+  // The removal waits between a few retries, and it still fails if the folder stays held.
+  t.after(() => rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
   const write = (file: string, text: string) => {
     mkdirSync(dirname(join(root, file)), { recursive: true })
     writeFileSync(join(root, file), text)

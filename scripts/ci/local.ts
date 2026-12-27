@@ -12,8 +12,9 @@ import { repository } from './plan.js'
 
 const LIMIT = 40
 
-// Names of package scripts, in the order of the stages, with the memory each one was measured
-// to use. The first stage answers in seconds, the second builds what the tests load.
+// Names of package scripts, in the order of the stages, with an estimate in MB of the memory each
+// one uses, which only limits how many run at once. The first stage answers in seconds, the second
+// builds what the tests load.
 const quick = { registros: 200, 'validar:skills': 200, 'lint:docs': 300 }
 // docs:check also compiles the distribution.
 const build = { 'docs:check': 1100 }
@@ -24,6 +25,10 @@ const verifiers = {
   'tools:check': 200,
   'lint:policy': 400,
   'lint:integrity': 400,
+  'lint:architecture': 400,
+  'lint:duplicates': 400,
+  'lint:unused': 500,
+  'inspect:maintainability': 900,
 }
 export const checks = [quick, build, verifiers].flatMap((stage) => Object.keys(stage))
 
