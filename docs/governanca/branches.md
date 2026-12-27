@@ -53,6 +53,8 @@ npm run --silent entrega -- --confirmar SHA_DO_MERGE
 
 Confira no GitHub `MERGED`, o destino `develop` e a igualdade entre `headRefOid` e o SHA revisado. O comando local confere apenas se o commit indicado pertence ao histórico de `origin/develop`. Uma referência antiga pode enganar. Se o fetch falhar, mantenha a entrega pendente. Em squash, use o commit de integração. Uma reversão posterior requer verificar também o conteúdo atual.
 
+Informe o estado de `developRun` retornado nessa conferência. A suíte completa roda na CI após o merge. Prossiga com a limpeza sem aguardar o fim da execução. Informe falhas observadas e diferencie uma execução pendente de uma aprovada.
+
 O inventário usa as referências deste clone. Mostra as branches locais e remotas de trabalho, os SHAs de stash e cada pasta com caminho, revisão, branch e estado. `cleanDetached` conta pastas limpas sem branch. Confira também seus commits em `worktrees`, pois uma pasta limpa pode conter um commit sem outra referência. A lista não lê arquivos ignorados nem outros clones. Mantenha os caminhos locais fora do PR.
 
 Uma branch listada pode já ter sido integrada. Confirme o PR e o estado da pasta novamente antes de limpar. Preserve alterações posteriores, verifique o SHA atual no remoto e encerre apenas as referências próprias da tarefa. Em dúvida, identifique a pendência. Uma tarefa paralela de outra pessoa não bloqueia a entrega atual.

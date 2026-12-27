@@ -51,9 +51,8 @@ Preserve os testes negativos. Registre falhas de infraestrutura separadamente. A
 | `npm run format` | Aplicar o Prettier ao código e à configuração |
 | `npm run validar:skills` | Conferir metadados das skills e links locais cobertos pelo validador |
 | `npm run lab` | Dividir o servidor de laboratório entre sessões, pela [fila do laboratório](fila-laboratorio.md) |
-| `npm test` | Recompilar e rodar a suíte completa, incluindo integração com Chromium |
-| `npm run coverage` | Gerar relatório local em `coverage/index.html` |
-| `npm run antes-de-enviar` | Conferir em poucos minutos antes do push, com pouca memória |
-| `npm run check` | Rodar tipos, lint, formatação, documentação, skills e testes antes do PR |
+| `npm run antes-de-enviar` | Compilar, conferir o código e a documentação e rodar os testes selecionados antes do push |
+
+Não execute a suíte completa da AXIOM localmente. Confira a cobertura e os testes na CI do PR. Após o merge, confirme o commit e informe o estado da CI da develop sem esperar a execução completa.
 
 Para rodar por grupo, use `npm run test:unit`, `npm run test:integration`, `npm run test:browser`, `npm run test:contracts`. Para rodar apenas um arquivo, compile e use `node --import tsx --test tests/unit/form-signals.test.ts`. Para decidir a integração, siga os [critérios de qualidade](../governanca/qualidade.md). Atualize os exemplos, o mapa e o histórico quando a mudança afetar quem usa ou mantém o projeto.

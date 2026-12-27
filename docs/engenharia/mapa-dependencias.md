@@ -5,17 +5,16 @@ e abra `artifacts/engineering/architecture.html`. A versão JSON fica no mesmo
 diretório. O painel funciona offline. Os dois arquivos registram os bloqueios
 encontrados no grafo e nas decisões, e o comando termina com erro nesse caso.
 
-Para medir a mudança desde a base do PR e incluir cobertura atual, use um
+Para medir a mudança desde a base do PR, use um
 checkout limpo, com o histórico da base disponível. Em PowerShell, por exemplo,
 
 ```powershell
 $env:QA_BASE_SHA = git merge-base HEAD origin/develop
 npm run lint:architecture
-npm run coverage
 npm run inspect:architecture
 ```
 
-Use o SHA completo de 40 dígitos hexadecimais. Uma base informada e inválida
+Consulte a cobertura na CI do PR para a mesma revisão. Use o SHA completo de 40 dígitos hexadecimais. Uma base informada e inválida
 interrompe a análise. Sem a variável, o painel indica a falta de comparação.
 Para examinar mudanças locais, lembre que o grafo inclui arquivos ainda sem
 commit. A revisão e a frequência de alteração vêm do histórico Git.

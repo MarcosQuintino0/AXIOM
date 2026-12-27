@@ -230,4 +230,4 @@ O suporte atual cobre consultas ao Zoho, GitLab.com e GitHub Actions, dados de i
 
 ## Verificar em desenvolvimento
 
-Execute `npm run check`. Para a rodada focada após compilar, use `node --import tsx --test "tests/unit/axiom-*.test.ts" "tests/integration/axiom*.test.ts" "tests/browser/axiom*.test.ts"`. Os testes dos conectores substituem a rede externa. O navegador usa um servidor de laboratório efêmero. Esses controles não comprovam homologação no quadro de uma equipe.
+Rode os testes afetados e `npm run antes-de-enviar` antes do push. Para conferir o painel após compilar, use `node --import tsx --test "tests/unit/axiom-*.test.ts" "tests/integration/axiom*.test.ts" "tests/browser/axiom*.test.ts"`. Os testes dos conectores substituem a rede externa. O navegador usa um servidor de laboratório efêmero. Esses controles não comprovam homologação no quadro de uma equipe.

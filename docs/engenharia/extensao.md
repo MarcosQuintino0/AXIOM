@@ -71,8 +71,8 @@ publicado.
 | `npm run lint:architecture` | `Source architecture verified. Capabilities: N declared.` | Cada linha traz arquivo e código. Use a tabela de códigos do [guia modular](modulos/README.md). |
 | `npm run architecture:index` | A mesma mensagem e `quality/capabilities.json` atualizado. | O índice só é gravado sem pendências. Corrija primeiro as declarações. |
 | `npm run inspect:architecture` | `Architecture: F files, N capabilities, 0 blockers, ...` e `artifacts/engineering/capabilities.json`. | Bloqueios seguem os mesmos códigos. |
-| `npm run engineering -- quick 2` | Medição rápida dos arquivos do plano local. | Itere localmente. Não substitui a validação integral. |
-| `npm run check` e `npm test` | Validação integral antes da integração. | Siga os [controles de qualidade](qualidade.md). |
+| `npm run engineering -- quick 2` | Medição rápida dos arquivos do plano local. | Itere localmente. A CI do PR continua obrigatória. |
+| `npm run antes-de-enviar` | Validação local antes do push. Aguarde a CI do PR antes da integração. | Siga os [controles de qualidade](qualidade.md). |
 
 Para rodar só o teste focal, execute `npm run build` e depois
 `node --import tsx --test tests/contracts/capabilities.test.ts`.

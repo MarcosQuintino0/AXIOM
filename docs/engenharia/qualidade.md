@@ -1,8 +1,10 @@
 # Como manter o código organizado
 
-Comece pelo [mapa de módulos](arquitetura.md). Antes de abrir o PR, rode
-`npm run check`. Para iterar durante a mudança, `npm run quality` executa as
-verificações estáticas, sem abrir o navegador.
+Comece pelo [mapa de módulos](arquitetura.md). Rode os testes afetados
+e `npm run antes-de-enviar` antes do push. Para conferir os controles estáticos,
+use `npm run quality`. Não execute a suíte completa da AXIOM localmente.
+Aguarde a CI do PR. Após o merge, [confirme o commit](../governanca/desenvolvimento.md)
+sem esperar a execução completa da develop.
 
 ## O que impede a integração
 

@@ -3,10 +3,16 @@
 | Mudança | Evidência antes de integrar |
 |---|---|
 | Texto isolado | Conferência das instruções e links. O próprio autor pode revisar. |
-| Correção | Reprodução anterior, teste direcionado, suíte completa e revisão independente. |
+| Correção | Reprodução anterior, teste direcionado, CI obrigatória do PR e revisão independente. |
 | Skill | Validação do contrato, pedido que deve ativá-la e outro que não deve, simulação funcional e revisão independente. |
-| Arquitetura ou processo | Cenário válido e tentativas inválidas, compatibilidade, comparação anterior, suíte completa e revisão independente. |
+| Arquitetura ou processo | Cenário válido e tentativas inválidas, compatibilidade, comparação anterior, CI obrigatória do PR e revisão independente. |
 | Descoberta de defeitos | Acrescente [experimento controlado](experimentos.md) quando o comportamento de descoberta mudar, mesmo em correção. |
+
+## Validação local e fechamento
+
+No desenvolvimento da AXIOM, execute os testes afetados e rode `npm run antes-de-enviar` antes do push. Não execute a suíte completa localmente. Isso inclui `npm run check`, `npm test`, `npm run test:all`, `npm run test:parallel`, `npm run gates:test`, `npm run gates:release` e outros comandos que rodam todos os testes, como `npm run coverage`. A regra se aplica à própria ferramenta. Preserve as provas de aceitação dos produtos e as avaliações específicas de cada mudança.
+
+Aguarde os controles obrigatórios do PR e a revisão do SHA atual antes de integrar. Após o merge, siga a [conferência de entrega](branches.md#conferência-de-entrega) e registre o estado observado, inclusive falhas ou ausência de informação. Encerre sem esperar o fim da suíte completa da develop. O comando de integração continua verificando a última execução completa concluída antes de aceitar outro PR.
 
 ## Como a CI decide o que rodar
 
@@ -20,7 +26,7 @@ Cada PR roda os testes ligados à mudança. A suíte completa roda depois de cad
 
 Um teste entra na escolha quando usou um arquivo alterado, listou uma pasta onde algo apareceu ou sumiu, é novo ou inicia um processo que a gravação não acompanha. Na dúvida, roda tudo. A [decisão](../arquitetura/decisoes/2026-12-25-ci-testes-da-mudanca.md) explica a gravação e os limites.
 
-Cada workflow termina em uma aprovação, `Aprovação` e `Aprovação Windows`. O Windows só exige a análise estática no modo completo. Ela falha se um trabalho exigido falhar, for cancelado, pulado ou não existir, ou se algum arquivo de teste do plano não rodar exatamente uma vez, sem testes pulados. Se a última execução completa da develop falhou, `npm run integrar` recusa novos merges até o conserto. Antes de integrar, coloque o rótulo `pronto-para-integrar` no PR. A execução no Linux mede a [cobertura das mudanças](../engenharia/cobertura.md). O comando local `npm run check` reúne os controles estáticos e a suíte. O perfil `npm run gates:release` acrescenta o exemplo. Confira o [relatório de verificações](../engenharia/controles.md). Em texto isolado é dispensável repetir a suíte completa localmente. O validador das skills confere nomes, descrições em uma linha, corpos e links locais das entradas e da governança. O conteúdo funcional precisa ser exercitado.
+Cada workflow termina em uma aprovação, `Aprovação` e `Aprovação Windows`. O Windows só exige a análise estática no modo completo. Ela falha se um trabalho exigido falhar, for cancelado, pulado ou não existir, ou se algum arquivo de teste do plano não rodar exatamente uma vez, sem testes pulados. Se a última execução completa da develop falhou, `npm run integrar` recusa novos merges até o conserto. Antes de integrar, coloque o rótulo `pronto-para-integrar` no PR. A execução no Linux mede a [cobertura das mudanças](../engenharia/cobertura.md). Confira o [relatório de verificações](../engenharia/controles.md). O validador das skills confere nomes, descrições em uma linha, corpos e links locais das entradas e da governança. O conteúdo funcional precisa ser exercitado.
 
 Revise os [limites de engenharia](../engenharia/qualidade.md) e as responsabilidades de cada arquivo. Confira se a alteração preserva a força dos testes, das validações de entrada e do fluxo de CI. O registro de dívida só pode diminuir após sua adoção.
 

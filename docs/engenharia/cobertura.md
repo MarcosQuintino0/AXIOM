@@ -38,11 +38,11 @@ abaixo após atualizar a referência da develop.
 | PowerShell | `$env:QA_BASE_SHA = git merge-base HEAD origin/develop` |
 | Bash | `export QA_BASE_SHA="$(git merge-base HEAD origin/develop)"` |
 
-Na raiz do repositório, execute cada etapa depois que a anterior passar.
+Para investigar uma lacuna local, meça somente o teste afetado. Substitua o arquivo do exemplo pelo caso que está verificando. A decisão de integração usa a cobertura da CI do PR.
 
 ```sh
 npm run build
-npx c8 --all --src src --include "src/**/*.ts" --include "src/**/*.mjs" --exclude-after-remap --reporter=json --reporter=text-summary npm run test:all
+npx c8 --all --src src --include "src/**/*.ts" --include "src/**/*.mjs" --exclude-after-remap --reporter=json --reporter=text-summary node --import tsx --test tests/unit/form-signals.test.ts
 node --import tsx scripts/check-coverage.ts
 ```
 
@@ -52,7 +52,7 @@ os mapas de origem. Assim, a execução de `dist/cli.js` também pode contar par
 `src/cli.ts`. O resumo do c8 considera todo o código selecionado. A última
 etapa calcula a cobertura das mudanças.
 
-Para exigir as metas sobre o mesmo resultado, rode
+Para conferir as metas sobre a coleta da CI do PR, rode
 `node --import tsx scripts/check-coverage.ts --strict`. A entrada padrão é
 `coverage/coverage-final.json`. Use `--input caminho/coverage-final.json`
 para outra execução. Cada verificação substitui

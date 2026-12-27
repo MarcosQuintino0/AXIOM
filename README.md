@@ -82,8 +82,7 @@ Referências órfãs ou fontes exigidas ausentes interrompem a geração.
 Revise o significado das etapas e dos [pareceres](scripts/observatory/features/decisions.ts)
 ao mudar uma regra. Os testes verificam referências e exemplos, mas a revisão
 humana ainda precisa conferir se o texto representa a regra atual.
-`npm run check` exercita a geração e a navegação. O trabalho Estática Linux da CI
-também gera o HTML com `npm run skills:dashboard` e o inclui no artefato
+O trabalho Estática Linux da CI gera o HTML com `npm run skills:dashboard` e o inclui no artefato
 `qa-observatory` do PR.
 
 ## Permissões das skills
@@ -96,14 +95,13 @@ Para impor o limite também fora da CLI, disponibilize os fontes ao investigador
 
 ## Início rápido
 
-O `npm ci` já compila o projeto. Em um checkout limpo, inclua as dependências de desenvolvimento para o build. Para distribuir apenas o runtime, use `npm pack` após a instalação e instale o pacote gerado no projeto de automação. Ao editar o código, execute `npm run build` antes de usar a CLI compilada. O comando `npm run check` reúne as verificações estáticas e os testes. Consulte os [padrões de engenharia](docs/engenharia/padroes.md), o [mapa da arquitetura](docs/engenharia/arquitetura.md) e os [controles de qualidade](docs/engenharia/qualidade.md).
+O `npm ci` já compila o projeto. Em um checkout limpo, inclua as dependências de desenvolvimento para o build. Para distribuir apenas o runtime, use `npm pack` após a instalação e instale o pacote gerado no projeto de automação. Ao editar o código, execute `npm run build` antes de usar a CLI compilada. Ao desenvolver a AXIOM, rode os testes afetados e `npm run antes-de-enviar`. Não rode a suíte completa localmente. Aguarde a CI do PR antes de integrar. Após o merge, confirme o commit sem esperar a suíte completa da develop. Consulte os [padrões de engenharia](docs/engenharia/padroes.md), o [mapa da arquitetura](docs/engenharia/arquitetura.md) e os [controles de qualidade](docs/engenharia/qualidade.md).
 
 Requer Node 24 e o Chromium correspondente à versão fixada no lockfile.
 
 ```powershell
 npm ci
 npx playwright install chromium --only-shell
-npm test
 node src/cli.mjs skill
 ```
 
