@@ -1,4 +1,4 @@
-# 2026-12-26 · Validação local seletiva da AXIOM
+# 2026-12-26-validacao-local-seletiva · Validação local seletiva da AXIOM
 
 Estado · Aceita · 2026-12-26
 
@@ -16,4 +16,4 @@ Após o merge, confirme o commit em `origin/develop`, informe o estado disponív
 
 A CI da develop mantém a cobertura integral e atualiza o mapa em segundo plano. Uma regressão fora da seleção pode aparecer após a entrega. A última execução completa concluída continua protegendo a próxima integração. Permanecem as avaliações específicas de produto, as regras de publicação e os controles do PR.
 
-Impacto interno, sem mudança de versão, de comandos ou de workflows.
+Impacto PATCH no processo de desenvolvimento. Os comandos, os workflows e o número da versão atual permanecem iguais.
