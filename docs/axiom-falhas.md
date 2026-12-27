@@ -8,7 +8,7 @@ O Mercado Demo tem um laboratório próprio de falhas. Uma suíte de testes de t
 2. Clique em **Rodar testes**. Na primeira vez a suíte roda na tela 41 e depois na tela 42, para formar um histórico real.
 3. Clique em **Investigar falha**. A investigação continua se você sair da página.
 
-Cada investigação faz duas chamadas ao Claude, com teto de US$ 0,75 cada, e consome cota. Sem `AXIOM_AGENTS=1`, os testes rodam, mas a investigação não é oferecida. Não há resposta simulada no lugar.
+Cada investigação faz duas chamadas ao Claude e pode consumir cota ou gerar cobrança. A AXIOM não impõe prazo nem orçamento a essas chamadas. Você pode cancelar a investigação. Sem `AXIOM_AGENTS=1`, os testes rodam, mas a investigação não é oferecida. Não há resposta simulada no lugar.
 
 ## O que falha de verdade
 

@@ -114,16 +114,16 @@ A central de Investigações separa chamados e falhas de automação. No Mercado
 
 Para repetir, receba o chamado outra vez. O laboratório volta para a 4.18.2 e o histórico anterior continua disponível. O lote de dez mostra a fila: duas investigações por vez e uma escrita por base de dados. Ele inclui casos aprovados, um reprovado que a 4.18.3 não corrige, um inconclusivo por falta de regra e um com resposta perdida, que o motor confere sem repetir a ação.
 
-| Esforço | Agentes | Limite |
-| --- | --- | --- |
-| Leve | 1 executor | 20 minutos |
-| Moderado | Executor e revisor em sessão separada | 35 minutos |
-| Pesado | Coordenação, 2 executores e revisor | 50 minutos |
-| Máximo (histórico) | Coordenação, 3 executores e revisor | 80 minutos |
+| Esforço | Equipe |
+| --- | --- |
+| Leve | 1 executor |
+| Moderado | 1 executor e 1 revisor |
+| Pesado | 1 coordenador, 2 executores e 1 revisor |
+| Máximo (histórico) | 1 coordenador, 3 executores e 1 revisor |
 
-O esforço não aumenta permissões. Uma investigação Leve pode receber uma revisão sem perder as provas. Os executores dividem os cenários e rodam um por vez na mesma base.
+O esforço define a equipe. A AXIOM não interrompe uma investigação nem uma resposta da IA por tempo ou custo. As permissões continuam as mesmas. Uma investigação Leve pode receber uma revisão sem perder as provas. Os executores dividem os cenários e rodam um por vez na mesma base.
 
-**Pausar, cancelar e retomar.** A pausa e o cancelamento valem no fim da etapa atual. Se o painel fechar, a investigação continua na próxima abertura. Antes de repetir uma ação, o motor confere no laboratório se ela já aconteceu. O tempo parado e o tempo na fila não contam no limite.
+**Pausar, cancelar e retomar.** A pausa e o cancelamento valem no fim da etapa atual. Se o painel fechar, a investigação continua na próxima abertura. Antes de repetir uma ação, o motor confere no laboratório se ela já aconteceu. O tempo ativo exclui pausas e espera na fila.
 
 **Quando o ambiente muda.** Instalar outra versão no laboratório encerra sem conclusão as investigações ativas naquela base. As provas anteriores continuam disponíveis, mas não valem para a versão nova.
 
@@ -143,7 +143,7 @@ $env:AXIOM_REAL_MISSIONS = '1'
 npm run axiom
 ```
 
-Cada investigação envia ao provedor o chamado sintético, as regras, as orientações e as observações do laboratório. Isso consome cota ou gera custo. Não escreva dados reais na orientação. O teto por investigação é de 2 dólares no Leve, 4 no Moderado, 7 no Pesado e 10 no Máximo (esforço de versões anteriores). Para usar um só teto em todos, defina `AXIOM_MISSION_MAX_USD` entre 0.1 e 20. O valor gasto é a estimativa do próprio cliente.
+Cada investigação envia ao provedor o chamado sintético, as regras, as orientações e as observações do laboratório. Isso consome cota ou gera custo. Não escreva dados reais na orientação. Quando o cliente informa o custo, o painel mostra a estimativa. O provedor pode cobrar pelo uso e aplicar suas próprias cotas.
 
 | Etapa | Quem responde | O que é executado |
 | --- | --- | --- |
@@ -154,7 +154,7 @@ Cada investigação envia ao provedor o chamado sintético, as regras, as orient
 
 O valor observado sempre vem dos registros do laboratório. Um agente pode deixar um resultado sem conclusão, mas não aprova nem reprova. Regra com fontes divergentes não sustenta resultado esperado, então neste modo não há pergunta sobre o prazo.
 
-A resposta de cada agente fica guardada por inteiro, mesmo quando o motor a recusa. Uma resposta recusada pode ser corrigida uma vez. Se o agente falhar ou o teto acabar, a investigação termina sem conclusão e mantém as provas. A simulação nunca entra no lugar dele. O motivo do desenho está na [decisão](arquitetura/decisoes/2026-12-25-investigacoes-reais.md).
+A resposta de cada agente fica guardada por inteiro, mesmo quando o motor a recusa. Uma resposta recusada pode ser corrigida uma vez. Se o agente falhar, a investigação termina sem conclusão e mantém as provas. A simulação nunca entra no lugar dele. O motivo do desenho está na [decisão](arquitetura/decisoes/2026-12-25-investigacoes-reais.md).
 
 ## Conferir as evidências de um chamado
 
@@ -175,7 +175,7 @@ A fonte é o chamado original, simulado no Mercado Demo. Resultados de testes e 
 
 Os guias de [uso no painel](axiom-provas-painel.md), [impacto](axiom-provas-impacto.md) e [conclusão](axiom-provas-conclusao.md) detalham o que o agente recebe e o que o laboratório comprova. Consulte também [gravação](axiom-provas-captura.md), [armazenamento e recuperação](axiom-provas-nucleo.md) e [relatórios e propostas](axiom-provas-entregas.md).
 
-A autorização de gasto acompanha a tentativa e o esforço. Se o painel reiniciar com um limite menor, o menor valor prevalece. Um limite maior não aumenta uma autorização anterior. A elevação de Leve para Moderado exige a escolha de um revisor compatível e registra o novo limite. Em registros antigos sem esse valor, a retomada usa só o que o histórico de chamadas comprova. Pode ser preciso abrir outra tentativa.
+A configuração antiga `AXIOM_MISSION_MAX_USD` deixou de ser usada. Investigações retomadas, revisões e retestes seguem a [mesma regra de esforço](arquitetura/decisoes/2026-12-26-esforco-sem-tetos.md). Para adicionar uma revisão, confirme quem fará a análise.
 
 
 ## Perfil de um produto por arquivo

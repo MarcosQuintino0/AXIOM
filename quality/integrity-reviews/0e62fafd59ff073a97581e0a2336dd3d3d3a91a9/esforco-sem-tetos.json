@@ -1,0 +1,114 @@
+[
+  {
+    "id": "b87df1136bc09e2e71e33bd64a00a6e40e9f1803f35f5e2b5cf5894e0a4a7400",
+    "reason": "Confere a resposta, os dados da chamada e o isolamento do cliente. Falha se a AXIOM enviar --max-budget-usd ao Claude.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Fesforco-sem-tetos",
+    "replacement": "tests/unit/axiom-advisor.test.ts",
+    "replacementHash": "f9a175082d18836816dad9b03b46c19a524843492baea5b1db78e6d7a0df968c"
+  },
+  {
+    "id": "768ee2d6f0a8ff44420574142813b834add24ef95d06948dc54027a72d79a63d",
+    "reason": "Em todos os esforços, o motor completa o plano mesmo com custo alto e tempo longo. Uma interrupção antes da chamada seguinte falha no teste.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Fesforco-sem-tetos",
+    "replacement": "tests/unit/axiom-missions-agents.test.ts",
+    "replacementHash": "5abf47fd23a9feafa006f661b2a3a47782df967c92484fecb7b2f8e4a60a73d1"
+  },
+  {
+    "id": "50067d8b4ad65ea310aeabc6647f6769707a0fff122200204cd0c660dbe5dbd0",
+    "reason": "Mantém as duas autorizações obrigatórias. Até valores inválidos da configuração antiga devem deixar o cliente disponível sem criar um teto.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Fesforco-sem-tetos",
+    "replacement": "tests/unit/axiom-missions-agents.test.ts",
+    "replacementHash": "5abf47fd23a9feafa006f661b2a3a47782df967c92484fecb7b2f8e4a60a73d1"
+  },
+  {
+    "id": "363905403b9171d7d3cd64b4986170e7ab2616f4c0efcce19f62b19d20455529",
+    "reason": "Avança o relógio durante a tentativa, exige que o plano termine e confere as provas. O antigo desfecho por tempo falha.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Fesforco-sem-tetos",
+    "replacement": "tests/unit/axiom-missions-engine.test.ts",
+    "replacementHash": "e05f1353603589ac27f6e6decb536317feb49554fe3c2116ed06c3fab22d2ffe"
+  },
+  {
+    "id": "dca0d40b9ec1ed0250e48cb315c7fa06f5a7f59d2dfbd51bff7ef50b7e047c40",
+    "reason": "O reteste ainda exige autorização e aviso sobre consumo. A mera leitura não chama ninguém e a execução falha no teste se enviar orçamento.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Fesforco-sem-tetos",
+    "replacement": "tests/unit/axiom-proofs-escolha-reteste.test.ts",
+    "replacementHash": "71e5de617a7451b863aee09f4d53bb26da2d3addf28d872c0e485f23d78e336c"
+  },
+  {
+    "id": "298692d2b1d641bfda0dab023de908a4e6410cdc8ae8e7783869aed6ab0021db",
+    "reason": "O revisor ainda precisa ser o Claude e exige confirmação. Confere ausência de teto na tela e nas novas chamadas, além do aumento do custo observado.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Fesforco-sem-tetos",
+    "replacement": "tests/unit/axiom-proofs-escolha.test.ts",
+    "replacementHash": "eee303024c178513c4ed151e037a8afa913dec81d4c310ee882a6511cf4c12c7"
+  },
+  {
+    "id": "a45c763f401915ae63af6e104fd32f4d48127922ac5a65b4cb74a771362787c2",
+    "reason": "Ao reabrir, exige a ação de autorizar revisão e rejeita qualquer valor ou prazo reapresentado para o esforço.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Fesforco-sem-tetos",
+    "replacement": "tests/unit/axiom-proofs-escolha.test.ts",
+    "replacementHash": "eee303024c178513c4ed151e037a8afa913dec81d4c310ee882a6511cf4c12c7"
+  },
+  {
+    "id": "d81d777a6055f70d5f28ef25123ec991ec7d858c158224bb2dd2b5c07ed65dd3",
+    "reason": "Confere a identificação dos consultores e a simulação, rejeitando a antiga promessa de um limite por esforço.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Fesforco-sem-tetos",
+    "replacement": "tests/unit/axiom-proofs-escolha.test.ts",
+    "replacementHash": "eee303024c178513c4ed151e037a8afa913dec81d4c310ee882a6511cf4c12c7"
+  },
+  {
+    "id": "e630804ab5e6e72cb936ff8fab4c694420a8556597ae6f690daf90e202f52d6e",
+    "reason": "Ao retomar com custo acima do teto gravado, o motor precisa chamar o agente e preservar o histórico, sem gravar outro orçamento.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Fesforco-sem-tetos",
+    "replacement": "tests/unit/axiom-proofs-retomada-teto.test.ts",
+    "replacementHash": "6779c12e39483b23bb3d9f630521c0e9efbd10df7af926143f517a112a89b045"
+  },
+  {
+    "id": "5989b4fe8a43ff344588b42078542ba0977ee21226763edda1c9713c12bd907d",
+    "reason": "Ao retomar antes da primeira chamada, a tentativa pausada continua mesmo com tempo e teto históricos excedidos. A pausa em si não gera chamadas.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Fesforco-sem-tetos",
+    "replacement": "tests/unit/axiom-proofs-retomada-teto.test.ts",
+    "replacementHash": "6779c12e39483b23bb3d9f630521c0e9efbd10df7af926143f517a112a89b045"
+  },
+  {
+    "id": "1b01614cd3dd5f4b0cd0179f76774e8b46d6837da3c53e0e8d59f73deb3f3460",
+    "reason": "A configuração de gasto saiu do painel. Após reabrir uma tentativa com teto de 0,10, o teste exige registrar 15 dólares sem interrupção.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Fesforco-sem-tetos",
+    "replacement": "tests/unit/axiom-proofs-retomada-teto.test.ts",
+    "replacementHash": "6779c12e39483b23bb3d9f630521c0e9efbd10df7af926143f517a112a89b045"
+  },
+  {
+    "id": "fba40c1fea4c7baa354c78c407853b64f7a00df0e1fbacf632604e31724cec00",
+    "reason": "Ao promover a investigação, o revisor precisa trabalhar sem reservar novo gasto e sem reescrever o registro legado.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Fesforco-sem-tetos",
+    "replacement": "tests/unit/axiom-proofs-retomada-teto.test.ts",
+    "replacementHash": "6779c12e39483b23bb3d9f630521c0e9efbd10df7af926143f517a112a89b045"
+  },
+  {
+    "id": "e10499a6fbcbd9cc2ff797e45c922b5c4edcb063e0381a816cf8bddc72dfd8ba",
+    "reason": "A retomada não estima mais tetos históricos. Confere que o motor não interrompe chamadas por gasto e ainda rejeita respostas inválidas repetidas.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Fesforco-sem-tetos",
+    "replacement": "tests/unit/axiom-proofs-retomada-teto.test.ts",
+    "replacementHash": "6779c12e39483b23bb3d9f630521c0e9efbd10df7af926143f517a112a89b045"
+  },
+  {
+    "id": "77c3186f1e073c274ca58f1594486ac81323945ef37863db0f741d506b9887cf",
+    "reason": "Tentativas antigas prosseguem com uso acumulado, sem consultar um orçamento. Um reteste cria uma nova equipe sem prazo e preserva as chamadas antigas.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Fesforco-sem-tetos",
+    "replacement": "tests/unit/axiom-proofs-retomada-teto.test.ts",
+    "replacementHash": "6779c12e39483b23bb3d9f630521c0e9efbd10df7af926143f517a112a89b045"
+  },
+  {
+    "id": "833327a5aa15e3cdae0d9ff24fe18c192be99794f820a78cb998110e3bfec870",
+    "reason": "A promoção não pode mais gravar teto novo nem passá-lo ao revisor. O teste detecta inclusive uma reserva gravada antes da primeira chamada.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Fesforco-sem-tetos",
+    "replacement": "tests/unit/axiom-proofs-retomada-teto.test.ts",
+    "replacementHash": "6779c12e39483b23bb3d9f630521c0e9efbd10df7af926143f517a112a89b045"
+  },
+  {
+    "id": "6ff43a918465be2679f4c14f11a2ed9a661662838bd297ccf1f0a98c8835527d",
+    "reason": "Mantém escolha explícita e distinção da simulação. Exige a composição da equipe e detecta limites nas telas do chamado e da personalização.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pulls?q=is%3Apr+head%3Acodex%2Ffeature%2Fesforco-sem-tetos",
+    "replacement": "tests/unit/axiom-views-missions.test.ts",
+    "replacementHash": "d9d1914573912f74f81ea612bf75c93b582c56413b0e3537d7ce6e16a66abdaf"
+  }
+]

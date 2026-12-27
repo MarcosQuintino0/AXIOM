@@ -1,5 +1,5 @@
 import { reviewCasesOf } from './agent-cases.js'
-import { turnsOf } from './agent-store.js'
+import { spentUsdOf, turnsOf } from './agent-store.js'
 import {
   type AttemptSummary,
   type AttemptView,
@@ -95,10 +95,11 @@ function caseViews(ports: Ports, attempt: Attempt, current: string): CaseView[] 
 function agentRecords(ports: Ports, attempt: Attempt) {
   if (attempt.team.mode !== 'agents') return {}
   const turns = turnsOf(ports.store, attempt.id)
+  const spentUsd = spentUsdOf(turns)
   return {
     turns,
     reviewCases: reviewCasesOf(ports.store, attempt.id),
-    spentUsd: turns.reduce((sum, turn) => sum + (turn.costUsd ?? 0), 0),
+    ...(spentUsd === undefined ? {} : { spentUsd }),
   }
 }
 

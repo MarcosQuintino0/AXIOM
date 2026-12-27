@@ -52,6 +52,5 @@ export function scriptedAgent() {
     else await gate
     return replyOf(answer(call))
   }
-  const limitUsd = { light: 2, moderate: 2, high: 2, maximum: 2 }
-  return { agents: { ask, limitUsd }, release: () => release() }
+  return { agents: { ask }, release: () => release() }
 }

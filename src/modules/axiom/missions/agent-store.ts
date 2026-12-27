@@ -74,16 +74,16 @@ function decode(row: Row): AgentTurn {
 export const turnsOf = (store: Store, attempt: string): AgentTurn[] =>
   store.all('SELECT * FROM turns WHERE attempt=? ORDER BY seq', attempt).map(decode)
 
-/** Record a call before it starts, with the budget that it may use. */
+/** Record a call before it starts. */
 export function addTurn(
   store: Store,
   key: TurnKey,
-  about: { phase: Attempt['phase']; budgetUsd: number; started: string },
+  about: { phase: Attempt['phase']; started: string },
 ): void {
   store.run(
     `INSERT INTO turns(attempt,kind,number,client,task,round,phase,state,text,remark,failure,
-     digest,model,session,durationMs,costUsd,budgetUsd,started,ended)
-     VALUES(?,?,?,?,?,?,?,'requested','','','','','','',0,NULL,?,?,'')`,
+     digest,model,session,durationMs,costUsd,started,ended)
+     VALUES(?,?,?,?,?,?,?,'requested','','','','','','',0,NULL,?,'')`,
     key.attempt,
     key.role.kind,
     key.role.number,
@@ -91,7 +91,6 @@ export function addTurn(
     key.task,
     key.round,
     about.phase,
-    about.budgetUsd,
     about.started,
   )
 }
@@ -134,25 +133,15 @@ export function closeTurn(store: Store, key: TurnKey, end: TurnEnd): void {
 }
 
 /**
- * Lowest limit that explains the calls of an attempt. Each budget was reserved over what was
- * already committed, so the limit accepted at that time was never below their sum.
+ * Dollars spent by the calls that ended. One call without a known cost makes the total unknown,
+ * because a partial sum would look like the whole cost.
  */
-export const provenUsd = (store: Store, attempt: string): number =>
-  Number(
-    store.get(
-      `SELECT MAX(budgetUsd+earlier) AS proven FROM (SELECT budgetUsd,
-       COALESCE(SUM(MIN(COALESCE(costUsd,budgetUsd),budgetUsd)) OVER
-       (ORDER BY seq ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING),0) AS earlier
-       FROM turns WHERE attempt=?)`,
-      attempt,
-    )?.proven ?? 0,
-  )
-
-/** Dollars already committed. A call without a known cost counts as its whole budget. */
-export const committedUsd = (store: Store, attempt: string): number =>
-  Number(
-    store.get(
-      'SELECT SUM(COALESCE(costUsd,budgetUsd)) AS total FROM turns WHERE attempt=?',
-      attempt,
-    )?.total ?? 0,
-  )
+export function spentUsdOf(turns: readonly AgentTurn[]): number | undefined {
+  let total = 0
+  for (const { state, costUsd } of turns) {
+    if (state === 'requested') continue
+    if (costUsd === undefined) return undefined
+    total += costUsd
+  }
+  return total
+}

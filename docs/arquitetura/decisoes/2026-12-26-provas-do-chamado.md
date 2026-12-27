@@ -16,7 +16,7 @@ A pessoa revisa o texto e escolhe os anexos. As anotações, as propostas de reg
 
 Uma divergência entre dois valores não prova que o produto falhou. A conclusão do Mercado Demo verifica se os passos sustentam o esperado segundo as regras do cenário e se os casos exercitam o que citam. Essa referência pertence ao laboratório. O modelo continua livre para propor os casos. A revisão considera também discordâncias sobre os casos do próprio revisor. Uma conclusão sem apoio não autoriza atestar a correção nem preparar a nota como verificada.
 
-O teto das chamadas acompanha cada tentativa e esforço no armazenamento da missão. Uma retomada pode reduzir esse limite, nunca aumentá-lo automaticamente. Uma troca explícita de esforço registra outra autorização. A captura dos casos e o histórico do laboratório de falhas usam a identidade da execução para evitar repetir efeitos. A paginação do histórico não limita a recuperação das investigações em andamento.
+O [esforço agora define a equipe](2026-12-26-esforco-sem-tetos.md). Os tetos antes associados à tentativa permanecem apenas nos registros antigos. A captura dos casos e o histórico do laboratório de falhas usam a identidade da execução para evitar repetir efeitos. A paginação do histórico não limita a recuperação das investigações em andamento.
 
 
 O motor prepara o relato de forma determinística com as regras citadas, os passos, as observações e os limites registrados. As opiniões dos agentes ficam identificadas na investigação. A revisão do texto exportado não apaga esse histórico. O reteste deve repetir também as falhas comprovadas pelo revisor. A igualdade do número de caso entre duas tentativas não comprova que se trata do mesmo teste.

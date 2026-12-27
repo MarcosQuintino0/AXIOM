@@ -3,7 +3,7 @@
  * closed list of actions and checks. Only the engine runs them in the laboratory.
  */
 import type { Agent } from '../claude-agent.js'
-import type { CaseSpec, Effort, ImpactItem, Outcome, Phase, Role } from './model.js'
+import type { CaseSpec, ImpactItem, Outcome, Phase, Role } from './model.js'
 
 /** `sale` is a name given by the agent, such as `venda1`. The laboratory creates the real one. */
 export type ProgramStep =
@@ -97,6 +97,4 @@ export interface AgentTurn {
 /** Real agents, given only when the operator accepted the cost. */
 export interface MissionAgents {
   ask: Agent
-  /** Limit of one investigation, by effort. */
-  limitUsd: Readonly<Record<Effort, number>>
 }

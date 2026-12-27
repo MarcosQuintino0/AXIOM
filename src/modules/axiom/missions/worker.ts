@@ -22,16 +22,9 @@ import { reviewStep, verdictStep } from './worker-review.js'
 import { runStep } from './worker-run.js'
 import { type Commit, readingStep } from './worker-steps.js'
 
-function overTime(attempt: Attempt): boolean {
-  return attempt.phase !== 'verdict' && attempt.usedMs >= attempt.team.limitMinutes * 60_000
-}
-
-function endEarly(ports: Ports, attempt: Attempt, reason: 'time-limit' | 'environment-changed') {
-  const text =
-    reason === 'time-limit'
-      ? 'O tempo da tentativa acabou. A evidência foi mantida, sem conclusão.'
-      : 'A versão ou a geração do laboratório mudou. A tentativa parou sem conclusão.'
-  finish(ports, attempt, { status: 'ended', outcome: 'unknown', reason })
+function endChanged(ports: Ports, attempt: Attempt): void {
+  const text = 'A versão ou a geração do laboratório mudou. A tentativa parou sem conclusão.'
+  finish(ports, attempt, { status: 'ended', outcome: 'unknown', reason: 'environment-changed' })
   log(ports, attempt, 'Motor', text)
 }
 
@@ -41,8 +34,7 @@ function boundary(ports: Ports, id: string, session: number): Attempt | undefine
     const attempt = loadAttempt(ports.store, id)
     if (attempt.status !== 'running' && attempt.status !== 'recovering') return undefined
     if (attempt.wish !== '') applyWish(ports, attempt, attempt.wish)
-    else if (overTime(attempt)) endEarly(ports, attempt, 'time-limit')
-    else if (!sameEnvironment(ports, attempt)) endEarly(ports, attempt, 'environment-changed')
+    else if (!sameEnvironment(ports, attempt)) endChanged(ports, attempt)
     else if (needsBase(attempt.phase) && !reserve(ports.store, attempt))
       patchAttempt(ports.store, id, { status: 'queued', waitingFor: 'base' })
     else {
@@ -84,7 +76,7 @@ function settle(ports: Ports, attempt: Attempt, commit: Commit, elapsed: number)
       status: 'running',
     })
     if (sameEnvironment(ports, fresh)) commit()
-    else endEarly(ports, fresh, 'environment-changed')
+    else endChanged(ports, fresh)
   })
 }
 
@@ -103,7 +95,7 @@ function recover(
     // The boundary applies what stopped the step: a pause, a cancellation or another version.
     if (error instanceof CallStopped || error instanceof EnvironmentChanged) return session
     if (error instanceof AgentStop) {
-      finish(ports, attempt, { status: 'ended', outcome: 'unknown', reason: error.reason })
+      finish(ports, attempt, { status: 'ended', outcome: 'unknown', reason: 'agent-failed' })
       log(ports, attempt, 'Motor', `${error.message} A evidência foi mantida, sem conclusão.`)
       return undefined
     }

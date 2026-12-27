@@ -13,6 +13,10 @@ export class StaleSession extends Interruption {}
 /** SHA-256 in hexadecimal. */
 export const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
 
+/*
+ * `turns.budgetUsd` is only filled in older records. Their files may also have a `ceilings` table.
+ * Both are kept as history and never limit a call.
+ */
 const schema = `
 CREATE TABLE IF NOT EXISTS tickets(id TEXT PRIMARY KEY, number TEXT, sequence INTEGER,
  received TEXT, UNIQUE(number, sequence));
@@ -46,8 +50,6 @@ CREATE TABLE IF NOT EXISTS turns(seq INTEGER PRIMARY KEY AUTOINCREMENT, attempt 
  remark TEXT, failure TEXT, digest TEXT, model TEXT, session TEXT, durationMs INTEGER,
  costUsd REAL, budgetUsd REAL, started TEXT, ended TEXT,
  UNIQUE(attempt, task, kind, number, round));
-CREATE TABLE IF NOT EXISTS ceilings(attempt TEXT, effort TEXT, usd REAL, accepted TEXT,
- PRIMARY KEY(attempt, effort));
 CREATE TABLE IF NOT EXISTS readings(attempt TEXT PRIMARY KEY, time TEXT);`
 
 /** The durable state of the missions, one SQLite file in the folder of the panel. */

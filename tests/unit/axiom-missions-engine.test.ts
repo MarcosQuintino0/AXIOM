@@ -121,21 +121,26 @@ test('a changed environment ends without conclusion and drops the step', async (
   assert.equal(attempt.cases[0]?.results.length, 0)
 })
 
-test('the time limit ends the attempt and keeps the evidence', async (t) => {
-  let time = Date.parse('2026-01-01T00:00:00Z')
-  const { missions, lab } = await bench(t, { clock: () => time })
-  lab.onExecute = () => {
-    lab.onExecute = undefined
-    time += 21 * 60_000
-  }
-  const id = begin(missions)
-  await missions.idle()
+for (const effort of ['light', 'moderate', 'high', 'maximum'] as const) {
+  test(`no time ends a simulated attempt and its real duration is kept: ${effort}`, async (t) => {
+    const day = 24 * 60 * 60_000
+    let time = Date.parse('2026-01-01T00:00:00Z')
+    const { missions, lab } = await bench(t, { clock: () => time })
+    lab.onExecute = () => {
+      time += day
+    }
+    const id = begin(missions, teamOf(effort))
+    await missions.idle()
 
-  const attempt = view(missions, id)
-  assert.equal(attempt.reason, 'time-limit')
-  assert.equal(attempt.outcome, 'unknown')
-  assert.equal(attempt.cases[0]?.results.length, 1)
-})
+    const attempt = view(missions, id)
+    assert.equal(attempt.status, 'ended')
+    assert.equal(attempt.reason, '')
+    assert.equal(attempt.outcome, 'failed')
+    assert.deepEqual(attempt.counts, { passed: 1, failed: 1, unknown: 0, total: 2 })
+    assert.equal(attempt.usedMs, lab.executed.length * day)
+    assert.ok(!('limitMinutes' in attempt.team))
+  })
+}
 
 for (const [decision, status] of [
   ['keep', 'unknown'],

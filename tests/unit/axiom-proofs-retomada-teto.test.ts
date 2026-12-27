@@ -3,12 +3,11 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 
-import type { Missions } from '../../src/modules/axiom/missions/engine.js'
-import { agentBench, investigate } from '../support/agents.js'
-import { until, view } from '../support/missions.js'
+import { agentBench, type Asked, investigate } from '../support/agents.js'
+import { begin, bench, until, view } from '../support/missions.js'
 
+const DAY_MS = 24 * 60 * 60_000
 const never = () => new Promise(() => {})
-const lastEvent = (missions: Missions, id: string) => view(missions, id).events.at(-1)?.text ?? ''
 
 /** Read or change the closed database, as another version of the panel would have left it. */
 function database<T>(folder: string, work: (db: DatabaseSync) => T): T {
@@ -26,126 +25,158 @@ const ceilings = (folder: string) =>
       .all()
       .map((row) => [row.effort, row.usd]),
   )
-
-test('a restart with a higher limit keeps the one accepted at the start', async (t) => {
-  const { missions, open, folder, calls } = await agentBench(t, { analyze: never }, { limit: 0.1 })
-  const id = investigate(missions, 'light')
-  await until(() => calls.length === 1)
-  await missions.close()
-
-  const restarted = open(true, 2)
-  await restarted.idle()
-  assert.deepEqual(
-    calls.map((call) => call.budgetUsd),
-    [0.1],
-    'the call with an unknown cost used the whole limit',
+const budgets = (folder: string) =>
+  database(folder, (db) =>
+    db
+      .prepare('SELECT budgetUsd FROM turns ORDER BY seq')
+      .all()
+      .map((row) => row.budgetUsd),
   )
-  assert.equal(view(restarted, id).reason, 'budget')
-  assert.match(lastEvent(restarted, id), /teto aceito nesta tentativa, de US\$ 0,10/)
+
+/** Leave the records as a version with limits did, with both limits already exceeded. */
+const age = (folder: string) =>
+  database(folder, (db) => {
+    db.exec(`CREATE TABLE ceilings(attempt TEXT, effort TEXT, usd REAL, accepted TEXT,
+      PRIMARY KEY(attempt, effort))`)
+    db.exec("INSERT INTO ceilings SELECT id,'light',0.1,created FROM attempts")
+    db.exec('UPDATE turns SET budgetUsd=0.1')
+    db.prepare("UPDATE attempts SET team=json_set(team,'$.limitMinutes',20),usedMs=?").run(DAY_MS)
+  })
+const withoutBudget = (calls: Asked[]) => {
+  for (const call of calls) assert.ok(!('budgetUsd' in call))
+}
+
+test('a restart ignores the limits accepted at the start and keeps their record', async (t) => {
+  let lost = true
+  const { missions, open, folder, calls, tasks } = await agentBench(
+    t,
+    {
+      plan: () => {
+        if (lost) return never()
+        return { cases: [], summary: '' }
+      },
+    },
+    { costUsd: 5 },
+  )
+  const id = investigate(missions, 'light')
+  await until(() => tasks().includes('plan'))
+  await missions.close()
+  age(folder)
+  lost = false
+
+  const restarted = open()
+  await restarted.idle()
+  // The plan is asked again. Only the functional limit of refused answers ends the attempt.
+  assert.deepEqual(tasks(), ['analyze', 'plan', 'plan', 'plan'])
+  withoutBudget(calls)
+  assert.equal(view(restarted, id).reason, 'agent-failed')
   await restarted.close()
   assert.deepEqual(ceilings(folder), [['light', 0.1]])
+  assert.deepEqual(budgets(folder), [0.1, 0.1, null, null])
 })
 
-test('the limit is accepted at the start, even without a call before the restart', async (t) => {
-  const { missions, open, calls } = await agentBench(t, {}, { limit: 0.1, costUsd: 0.08 })
+test('a paused attempt continues over its old limits, even without a call before', async (t) => {
+  const { missions, open, folder, calls } = await agentBench(t, {}, { costUsd: 5 })
   const id = investigate(missions, 'light')
   missions.pause(id)
   await missions.idle()
   await missions.close()
   assert.equal(calls.length, 0)
+  age(folder)
 
-  const restarted = open(true, 2)
+  const restarted = open()
+  assert.equal(view(restarted, id).status, 'paused')
   restarted.resume(id)
   await restarted.idle()
-  assert.deepEqual(
-    calls.map((call) => call.budgetUsd),
-    [0.1],
-  )
-  assert.equal(view(restarted, id).reason, 'budget')
+  withoutBudget(calls)
+  const attempt = view(restarted, id)
+  assert.equal(calls.length, 3)
+  assert.equal(attempt.reason, '')
+  assert.equal(attempt.outcome, 'failed')
+  assert.equal(attempt.spentUsd, 15)
+  assert.ok(attempt.usedMs >= DAY_MS, 'the time already used is kept')
 })
 
-test('a lower limit of the panel holds after a restart', async (t) => {
-  const { missions, open, calls } = await agentBench(t, { analyze: never })
-  const id = investigate(missions, 'light')
-  await until(() => calls.length === 1)
+test('a simulated attempt continues over its old time limit', async (t) => {
+  const { missions, open, folder } = await bench(t)
+  const id = begin(missions)
+  missions.pause(id)
+  await missions.idle()
   await missions.close()
+  age(folder)
 
-  const restarted = open(true, 0.5)
+  const restarted = open()
+  restarted.resume(id)
   await restarted.idle()
-  assert.equal(calls.length, 1)
-  assert.equal(view(restarted, id).reason, 'budget')
-  assert.doesNotMatch(lastEvent(restarted, id), /teto aceito/)
+  assert.equal(view(restarted, id).reason, '')
+  assert.equal(view(restarted, id).outcome, 'failed')
 })
 
-test('raising the effort accepts its own limit and keeps the first one', async (t) => {
-  const { missions, open, folder, tasks } = await agentBench(t, {}, { limit: 1 })
+test('raising the effort of an older attempt accepts no limit', async (t) => {
+  const { missions, open, folder, calls, tasks } = await agentBench(t, {}, { costUsd: 5 })
   const id = investigate(missions, 'light')
   await missions.idle()
   await missions.close()
+  age(folder)
 
-  const raised = open(true, 3)
+  const raised = open()
   raised.raise(id, 'claude')
   await raised.idle()
-  assert.ok(tasks().includes('judge'))
+  assert.deepEqual(tasks().slice(-2), ['challenge', 'judge'])
+  withoutBudget(calls)
+  const attempt = view(raised, id)
+  assert.equal(attempt.reason, '')
+  assert.equal(attempt.review, 'confirmed')
+  assert.ok(!('limitMinutes' in attempt.team))
   await raised.close()
-  await open(true, 5).close()
-  assert.deepEqual(ceilings(folder), [
-    ['light', 1],
-    ['moderate', 3],
-  ])
+  assert.deepEqual(ceilings(folder), [['light', 0.1]])
 })
 
-test('an attempt older than the records never goes over what its calls prove', async (t) => {
-  const { missions, open, folder, calls } = await agentBench(t, { analyze: never }, { limit: 0.1 })
-  const id = investigate(missions, 'light')
-  await until(() => calls.length === 1)
-  await missions.close()
-  database(folder, (db) => db.exec('DROP TABLE ceilings'))
-
-  const restarted = open(true, 2)
-  await restarted.idle()
-  assert.equal(calls.length, 1)
-  assert.equal(view(restarted, id).reason, 'budget')
-  assert.match(lastEvent(restarted, id), /não gravava o teto aceito.*abra outra tentativa/)
-})
-
-test('an older attempt continues inside the limit that its calls prove', async (t) => {
-  const { missions, open, folder, calls, tasks } = await agentBench(t, {}, { costUsd: 0.2 })
-  const id = investigate(missions, 'light')
+test('the retest of an older attempt has no limit', async (t) => {
+  const { missions, open, folder, calls } = await agentBench(t, {}, { costUsd: 5 })
+  const id = investigate(missions, 'moderate')
   await missions.idle()
   await missions.close()
-  // The last reading is asked again, as if the panel had closed before it.
-  database(folder, (db) => {
-    db.exec("DROP TABLE ceilings; DELETE FROM turns WHERE task='assess'")
-    db.exec("UPDATE attempts SET status='queued',phase='run',outcome='',ended='',done=''")
-  })
+  age(folder)
 
-  const restarted = open(true, 5)
+  const restarted = open()
+  const report = restarted.publication(id, 'report')
+  assert.ok(report)
+  restarted.approve(report.id, report.digest, false)
+  restarted.install(id)
+  calls.length = 0
+  const again = restarted.retest(id, 2)
   await restarted.idle()
-  assert.equal(tasks().at(-1), 'assess')
-  assert.equal(calls.length, 4)
-  // Two calls cost 0.2 each and the second one had 1 dollar, so 1.2 is proven and 0.8 is left.
-  assert.ok(Math.abs((calls.at(-1)?.budgetUsd ?? 0) - 0.8) < 0.011)
-  assert.equal(view(restarted, id).reason, '')
-})
-
-test('raising the effort records the limit even before the first review call', async (t) => {
-  const { missions, open, folder } = await agentBench(t, {}, { limit: 1 })
-  const id = investigate(missions, 'light')
-  await missions.idle()
-  await missions.close()
-
-  const raised = open(true, 0.1)
-  raised.raise(id, 'claude')
-  await raised.close()
-  const expected = [
-    ['moderate', 0.1],
-    ['light', 1],
-  ]
-  assert.deepEqual(ceilings(folder), expected)
-
-  const restarted = open(true, 2)
-  await restarted.idle()
+  assert.equal(calls.length, 3)
+  withoutBudget(calls)
+  const attempt = view(restarted, again)
+  assert.equal(attempt.outcome, 'passed')
+  assert.ok(!('limitMinutes' in attempt.team))
   await restarted.close()
-  assert.deepEqual(ceilings(folder), expected)
+  assert.deepEqual(ceilings(folder), [['light', 0.1]])
 })
+
+for (const reason of ['time-limit', 'budget']) {
+  test(`an attempt that an older version ended stays readable: ${reason}`, async (t) => {
+    const { missions, open, folder, calls } = await agentBench(t)
+    const id = investigate(missions, 'light')
+    await missions.idle()
+    await missions.close()
+    age(folder)
+    database(folder, (db) =>
+      db.prepare("UPDATE attempts SET reason=?,outcome='unknown'").run(reason),
+    )
+    calls.length = 0
+
+    const restarted = open()
+    await restarted.idle()
+    const attempt = view(restarted, id)
+    assert.equal(attempt.status, 'ended')
+    assert.equal(attempt.reason, reason)
+    assert.equal(attempt.outcome, 'unknown')
+    assert.equal(attempt.usedMs, DAY_MS)
+    assert.equal(attempt.turns?.length, 3)
+    assert.equal(attempt.spentUsd?.toFixed(2), '0.03')
+    assert.equal(calls.length, 0, 'nothing starts again without a person')
+  })
+}

@@ -16,6 +16,7 @@ import {
   launchProcess,
   type LaunchRequest,
 } from '../../src/modules/axiom/advisor.js'
+import { createClaudeAgent } from '../../src/modules/axiom/claude-agent.js'
 
 const CONTEXT = 'contexto sintético-7f3a'
 const SECRET = 'segredo-sintético-91bc'
@@ -332,5 +333,42 @@ test('executable resolution rejects script shims and missing or relative entries
     await rejectsSafely(windows('claude', CONTEXT, live()), /Não foi possível executar/)
   } finally {
     await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('a mission client can finish hours later and is still cancellable', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const elapsed = () => t.mock.timers.tick(4 * 60 * 60 * 1000)
+  const answer = fake((child) => {
+    elapsed()
+    child.exit(claudeJson({ structured_output: { ok: true }, total_cost_usd: 42 }))
+  })
+  const agent = createClaudeAgent({ launcher: answer.launcher })
+  const reply = await agent(
+    { role: 'executor', system: 'System', context: CONTEXT, schema: {} },
+    live(),
+  )
+  assert.equal(reply.costUsd, 42)
+  assert.deepEqual(answer.calls[0]?.child.signals, [])
+  assert.ok(!answer.calls[0]?.request.args.includes('--max-budget-usd'))
+
+  const suggestion = fake((child) => {
+    elapsed()
+    child.exit(claudeJson())
+  })
+  const adviseWithoutRole = createAdvisor({ launcher: suggestion.launcher })
+  assert.equal(await adviseWithoutRole('claude', CONTEXT, live()), 'Riscos.')
+  for (const client of ['claude', 'codex'] as const) {
+    const controller = new AbortController()
+    const slow = fake(() => {
+      elapsed()
+      controller.abort()
+    })
+    const consult = createAdvisor({ assignment: 'reviewer', launcher: slow.launcher })
+    await assert.rejects(
+      consult(client, CONTEXT, controller.signal),
+      /cancelada|interrompida|cancelado/,
+    )
+    assert.deepEqual(slow.calls[0]?.child.signals, ['SIGKILL'])
   }
 })

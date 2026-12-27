@@ -374,17 +374,63 @@ test('cancelling stops the call and nothing else is asked', async (t) => {
   assert.deepEqual(tasks(), ['analyze'])
 })
 
-test('the cost limit ends the attempt before another call', async (t) => {
-  const { missions, calls } = await agentBench(t, {}, { limit: 0.5, costUsd: 0.23 })
-  const id = investigate(missions, 'light')
+for (const effort of ['light', 'moderate', 'high', 'maximum'] as const) {
+  test(`no cost or time ends a real investigation: ${effort}`, async (t) => {
+    const day = 24 * 60 * 60_000
+    let time = Date.parse('2026-01-01T00:00:00Z')
+    const clock = () => time
+    const { missions, calls } = await agentBench(
+      t,
+      {
+        analyze: ({ data }) => {
+          time += day
+          const executors = Array.from({ length: Number(data['executores']) }, (_, index) => index)
+          return {
+            analysis: 'Uma análise longa.',
+            impact: [{ from: 'A', to: 'B', reason: 'C', reach: 'direct' }],
+            assignments: executors.map((index) => ({ executor: index + 1, focus: `F${index}` })),
+          }
+        },
+      },
+      { costUsd: 100, clock },
+    )
+    const id = investigate(missions, effort)
+    await missions.idle()
+
+    const attempt = view(missions, id)
+    assert.equal(attempt.reason, '')
+    assert.equal(attempt.outcome, 'failed')
+    assert.ok(calls.length >= 3)
+    for (const call of calls) assert.ok(!('budgetUsd' in call))
+    assert.equal(attempt.spentUsd, calls.length * 100)
+    assert.ok(attempt.usedMs >= day)
+  })
+}
+
+test('a call without an informed cost makes the total unknown and stops nothing', async (t) => {
+  const { missions, calls } = await agentBench(t, {}, { costUsd: 'unknown' })
+  const id = investigate(missions, 'moderate')
   await missions.idle()
 
-  assert.deepEqual(
-    calls.map((call) => call.budgetUsd),
-    [0.5, 0.27],
-  )
-  assert.equal(view(missions, id).reason, 'budget')
-  assert.equal(view(missions, id).cases[1]?.results.length, 2)
+  const attempt = view(missions, id)
+  assert.equal(calls.length, 5)
+  assert.equal(attempt.reason, '')
+  assert.ok(attempt.turns?.every((turn) => turn.costUsd === undefined))
+  assert.ok(!('spentUsd' in attempt))
+})
+
+test('one unknown cost is never summed as zero', async (t) => {
+  const { missions } = await agentBench(t, {
+    judge: () => {
+      throw new AgentFailure('Tempo esgotado.')
+    },
+  })
+  const id = investigate(missions, 'moderate')
+  await missions.idle()
+
+  const attempt = view(missions, id)
+  assert.equal(attempt.turns?.[0]?.costUsd, 0.01)
+  assert.ok(!('spentUsd' in attempt))
 })
 
 test('a changed answer in the database is never used', async (t) => {
@@ -456,13 +502,15 @@ test('real agents need both switches of the operator', async (t) => {
   assert.equal(agentsFrom({ AXIOM_AGENTS: '1' }), undefined)
   assert.equal(agentsFrom({ AXIOM_REAL_MISSIONS: '1' }), undefined)
   const both = { AXIOM_AGENTS: '1', AXIOM_REAL_MISSIONS: '1' }
-  assert.equal(agentsFrom(both)?.limitUsd.light, 2)
-  assert.equal(agentsFrom({ ...both, AXIOM_MISSION_MAX_USD: '1.5' })?.limitUsd.high, 1.5)
-  for (const value of ['0', '21', 'muito'])
-    assert.throws(() => agentsFrom({ ...both, AXIOM_MISSION_MAX_USD: value }), /MAX_USD/)
+  assert.deepEqual(Object.keys(agentsFrom(both) ?? {}), ['ask'])
+  // The limit of older versions has no effect, whatever its value.
+  for (const value of ['1.5', '0', '21', 'muito']) {
+    const agents = agentsFrom({ ...both, AXIOM_MISSION_MAX_USD: value })
+    assert.deepEqual(Object.keys(agents ?? {}), ['ask'])
+  }
 
   const { missions, open } = await agentBench(t)
-  assert.ok(missions.realAgents)
+  assert.equal(missions.realAgents, true)
   await missions.close()
   const disabled = open(false)
   assert.equal(disabled.realAgents, undefined)

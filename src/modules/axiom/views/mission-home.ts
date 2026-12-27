@@ -18,7 +18,6 @@ import type { IconName } from '../design/icons.js'
 import type { Tone } from '../design/status.js'
 import { plural } from '../format.js'
 import type { AttemptSummary, TicketView } from '../missions/model.js'
-import { teamOf } from '../missions/team.js'
 import { type Need, needs } from './mission-needs.js'
 import { act, baseName, isActive, type MissionProps, situation } from './mission-shared.js'
 
@@ -202,11 +201,10 @@ export function missionActivities(props: MissionProps) {
       })
     )
   const idle = tickets.filter((item) => !item.attempts.length).length
-  const minutes = teamOf('light').limitMinutes
   return (
     pageHeader({
       title: 'Chamados do Zoho',
-      subtitle: `${plural(idle, 'chamado sem investigação', 'chamados sem investigação')} · Perfil Leve · Até ${minutes} minutos por investigação`,
+      subtitle: `${plural(idle, 'chamado sem investigação', 'chamados sem investigação')} · Perfil Leve`,
       actionsHtml: startAll(props, idle),
     }) +
     ticketTable(tickets) +

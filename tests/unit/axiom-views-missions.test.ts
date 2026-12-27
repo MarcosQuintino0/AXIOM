@@ -302,12 +302,12 @@ test('the ticket starts light by default with the expected attempt number', () =
   assert.doesNotMatch(html, /US\$|consome cota/, 'a simulation never announces a cost')
 })
 
-test('real agents are offered with their limit only when the operator enabled them', () => {
-  const limitUsd = { light: 2, moderate: 4, high: 8, maximum: 12 }
-  const desk = { ...deskOf({ attempts: [] }), realAgents: { limitUsd } }
+test('real agents show only the team for each effort when enabled', () => {
+  const desk = { ...deskOf({ attempts: [] }), realAgents: true }
   const ticket = render('ticket', desk, { id: '4521-1' })
   assert.match(ticket, /name="mode" value="agents" checked/)
-  assert.match(ticket, /limite de US\$ 8,00/)
+  assert.doesNotMatch(ticket, /limite de US\$|até \d+ min/i)
+  assert.match(ticket, /1 coordenador, 2 executores e 1 revisor/)
   const option = (value: string) =>
     new RegExp(`<label[^>]*><input[^>]*name="mode" value="${value}"[\\s\\S]*?</label>`).exec(
       ticket,
@@ -316,6 +316,7 @@ test('real agents are offered with their limit only when the operator enabled th
   assert.match(option(''), /Simulação sem IA.*sem custo/)
   const team = render('mission-team', desk, { id: '4521-1', effort: 'moderate' })
   assert.match(team, /type="hidden" name="mode" value="agents"/)
+  assert.doesNotMatch(team, /limite de US\$|até \d+ min/i)
   assert.match(team, /Investigar com esta equipe/, 'the simulation stays available')
   assert.equal(team.match(/value="moderate" checked/g)?.length, 2)
 })

@@ -37,6 +37,7 @@ export interface AdvisorSettings {
   assignment?: 'coordinator' | 'executor' | 'reviewer'
   environment?: Readonly<Record<string, string | undefined>>
   platform?: NodeJS.Platform
+  /** Optional deadline for injected test clients. Panel calls wait for completion or cancellation. */
   timeoutMs?: number
   killGraceMs?: number
 }
@@ -51,7 +52,6 @@ export type Advisor = (
 const MAX_CONTEXT_BYTES = 120_000
 const MAX_STDOUT_BYTES = 1_048_576
 const MAX_ANSWER_BYTES = 262_144
-const TIMEOUT_MS = 180_000
 const KILL_GRACE_MS = 2_000
 
 const MESSAGES = {
@@ -224,7 +224,7 @@ export function createProcessLauncher(platform: NodeJS.Platform = process.platfo
 export const launchProcess: Launcher = createProcessLauncher()
 
 interface Limits {
-  timeoutMs: number
+  timeoutMs: number | undefined
   killGraceMs: number
   /** Keep the output of a client that reports its own failure with an exit code. */
   keepFailure: boolean
@@ -247,7 +247,11 @@ class Supervision {
   run(input: string): Promise<Buffer> {
     return new Promise((resolve, reject) => {
       const onAbort = () => this.stop(MESSAGES.aborted, finish)
-      const timer = setTimeout(() => this.stop(MESSAGES.timeout, finish), this.limits.timeoutMs)
+      const { timeoutMs } = this.limits
+      const timer =
+        timeoutMs === undefined
+          ? undefined
+          : setTimeout(() => this.stop(MESSAGES.timeout, finish), timeoutMs)
       const finish = (code: number | null) => {
         if (this.done) return
         this.done = true
@@ -381,7 +385,7 @@ export async function runClient<T>(
       env: childEnvironment(settings.environment ?? process.env, platform),
     })
     const supervision = new Supervision(child, signal, {
-      timeoutMs: settings.timeoutMs ?? TIMEOUT_MS,
+      timeoutMs: settings.timeoutMs,
       killGraceMs: settings.killGraceMs ?? KILL_GRACE_MS,
       keepFailure: run.keepFailure ?? false,
     })

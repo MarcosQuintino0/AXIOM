@@ -9,7 +9,7 @@ Na [central de investigações](2026-12-25-central-investigacoes.md), o plano e 
 ## Decisão
 
 - **Modo separado.** A equipe ganha `mode: 'agents'`, fixado na tentativa. Sem ele, a simulação não muda. Um modo nunca substitui o outro: sem resposta válida, a tentativa termina sem conclusão e mostra o motivo.
-- **Duas autorizações locais.** São necessárias `AXIOM_AGENTS=1` e `AXIOM_REAL_MISSIONS=1`, além da escolha em cada investigação. Há teto por chamada e por investigação. Uma chamada sem custo conhecido conta pelo teto dela.
+- **Duas autorizações locais.** São necessárias `AXIOM_AGENTS=1` e `AXIOM_REAL_MISSIONS=1`, além da escolha em cada investigação. Os tetos originais por chamada e por investigação foram [retirados](2026-12-26-esforco-sem-tetos.md).
 - **Linguagem fechada.** O agente descreve cada caso com quatro ações e onze verificações do laboratório sintético. O motor valida, executa, repete a falha com dados novos e lê o valor observado nos registros. O agente escreve apenas o valor esperado, apoiado em regra aprovada ou critério de aceite.
 - **O agente só rebaixa.** Executor e revisor podem levar um resultado a "sem conclusão". Nenhum deles transforma algo em aprovado ou reprovado.
 - **Revisão em duas chamadas.** Na primeira, o revisor recebe só as fontes e escreve casos próprios. O motor executa esses casos e repete os escolhidos. Na segunda, ele lê os registros, sem a opinião dos executores. Uma falha que só ele encontrou impede a aprovação.
