@@ -43,5 +43,6 @@ export function project(t: TestContext) {
   write('tests/unit/a.test.ts', passing)
   write('tests/unit/b.test.ts', passing)
   write('quality/test-times.json', '{}')
+  write('quality/serial-files.json', '[]')
   return { root, write, git, node, commit }
 }
