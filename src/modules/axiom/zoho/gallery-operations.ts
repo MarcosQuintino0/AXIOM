@@ -36,6 +36,19 @@ function readingOf(space: Workspace, id: string, op: string) {
   return source.pictures.length || source.checkVersion ? current : undefined
 }
 
+async function loadCurrent(
+  current: NonNullable<ReturnType<typeof currentGallery>>,
+  login: boolean,
+) {
+  try {
+    await current.gallery.load(current.source, login)
+  } catch (error) {
+    if (!(error instanceof Error && error.message === 'busy'))
+      delete current.details.confirmedReleases
+    throw error
+  }
+}
+
 /** Load the selected ticket or forget the local web session on explicit request. */
 export async function operateGallery({ space, form, center }: Request, op: string) {
   const id = form.get('ticket') ?? ''
@@ -48,7 +61,7 @@ export async function operateGallery({ space, form, center }: Request, op: strin
     const current = readingOf(space, id, op)
     if (!current) return
     const { gallery, source } = current
-    await gallery.load(source, op === 'zoho-media-login')
+    await loadCurrent(current, op === 'zoho-media-login')
     if (current.details !== space.queue?.detail(id).details)
       return back(center.tell('warn', 'O chamado mudou durante a leitura. Atualize o conteúdo.'))
     current.details.confirmedReleases = gallery.versions(source)

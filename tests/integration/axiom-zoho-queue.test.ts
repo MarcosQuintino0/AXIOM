@@ -329,6 +329,26 @@ async function queueWith(t: TestContext, service: ReturnType<typeof fakeSprints>
   return { clock, link, folder, queue: new QaQueue(link, boardStore(folder, 'alpha'), now) }
 }
 
+test('a newer board invalidates a changed ticket before its detail expires', async (t) => {
+  const service = fakeSprints(tickets())
+  const { queue, clock } = await queueWith(t, service)
+  await queue.refresh()
+  await queue.open('2010')
+  await queue.open('2020')
+  const row = service.items.find((item) => item.id === '2010')
+  assert.ok(row)
+  assert.equal(queue.detail(row.id).details?.type, 'Bug')
+  row.type = 'Atendimento legal'
+  row.title = 'Nova regra'
+  clock.now += 6 * 60_000
+  await queue.refresh()
+  assert.equal(queue.detail(row.id).details, undefined)
+  assert.equal(queue.detail('2020').details?.title, 'Espera 202')
+  await queue.open(row.id)
+  assert.equal(queue.detail(row.id).details?.type, row.type)
+  assert.equal(queue.detail(row.id).details?.title, row.title)
+})
+
 test('the queue reads every page, keeps old data after a failure and rests', async (t) => {
   const service = fakeSprints(tickets(), 4)
   const { queue, clock } = await queueWith(t, service)
@@ -464,6 +484,11 @@ test('the media form resolves the item on the server and discards local URLs on 
     await get('p/alpha/?view=ticket-context&id=3010'),
     /imagesReadLocally[\s\S]+photo.png/,
   )
+  mode = 'login'
+  assert.match(await submit('zoho-media-load', item), /Entre no Zoho/)
+  assert.doesNotMatch(await get('p/alpha/?view=ticket-context&id=3010'), /4\.3\.0/)
+  assert.doesNotMatch(await page('?view=mission-note&id=3010'), /4\.3\.0/)
+  await submit('zoho-media-login', item)
   await submit('zoho-media-forget', item)
   assert.equal(await get('p/alpha/' + address), '')
 })

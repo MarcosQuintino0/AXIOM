@@ -14,6 +14,9 @@ export interface Collection extends Visit {
 
 const declaredLength = (headers: Record<string, string>) => Number(headers['content-length'] ?? 0)
 
+const requiresLogin = (status: number, location?: string) =>
+  status === 401 || Boolean(location?.startsWith('https://accounts.zoho.com/'))
+
 /** Repeat a check until it passes or the page has had time to settle. */
 async function settle(
   { limits, signal }: Collection,
@@ -47,9 +50,7 @@ async function download(run: Collection, id: string, link: string) {
     headers: { referer: 'https://sprints.zoho.com/' },
   })
   try {
-    const redirect = response.headers().location ?? ''
-    if (response.status() === 401 || redirect.startsWith('https://accounts.zoho.com/'))
-      throw new LoginRequired()
+    if (requiresLogin(response.status(), response.headers().location)) throw new LoginRequired()
     if (response.status() !== 200 || !run.basket.fits(declaredLength(response.headers()))) return
     run.basket.add('attachment', id, await response.body())
   } finally {
@@ -80,9 +81,12 @@ export async function collectInline(run: Collection): Promise<void> {
   const wanted = run.basket.missing('inline')
   if (!wanted.size) return
   const seen = new Set<string>()
+  let signedOut = false
   const receive = async (response: Response) => {
     const id = mediaId(response.url())
-    if (!id || !wanted.has(id) || response.status() !== 200) return
+    if (!id || !wanted.has(id)) return
+    if (requiresLogin(response.status(), response.headers().location)) signedOut = true
+    if (response.status() !== 200) return
     if (run.basket.fits(declaredLength(response.headers())))
       run.basket.add('inline', id, await response.body())
     seen.add(id)
@@ -91,6 +95,7 @@ export async function collectInline(run: Collection): Promise<void> {
     // An unreadable body leaves the image missing; the page may still request it again.
     page.on('response', (response) => void receive(response).catch(() => undefined))
     await openItem(page, 'description', run)
-    await settle(run, () => seen.size === wanted.size)
+    await settle(run, () => signedOut || seen.size === wanted.size)
+    if (signedOut) throw new LoginRequired()
   })
 }

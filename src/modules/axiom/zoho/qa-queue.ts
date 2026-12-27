@@ -209,6 +209,13 @@ export class QaQueue {
   }
 
   #accept(reading: Preview['reading']) {
+    // A changed card supersedes cached details, even if the detail request is still in flight.
+    for (const ticket of reading.tickets) {
+      const cached = this.#details.get(ticket.id)
+      if (!cached) continue
+      const previous = cached.details ?? this.ticket(ticket.id)
+      if (!previous || changedTicket(previous, ticket)) this.#details.delete(ticket.id)
+    }
     this.#reading = reading
     this.#problem = ''
   }
@@ -252,4 +259,14 @@ export class QaQueue {
     this.#setup = next
     return true
   }
+}
+
+function changedTicket(previous: TicketDetails | BoardTicket, card: BoardTicket) {
+  return (
+    previous.title !== card.title ||
+    (card.type !== '' && previous.type !== card.type) ||
+    previous.status.id !== card.status.id ||
+    previous.parent !== card.parent ||
+    JSON.stringify(previous.owners) !== JSON.stringify(card.owners)
+  )
 }

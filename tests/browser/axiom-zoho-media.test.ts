@@ -109,6 +109,24 @@ test('today’s release comes only from visible release links of this item and p
   assert.deepEqual(await (await offline(t, screen('', ''))).versions(), [])
 })
 
+test('only a requested inline image that requires authentication asks for login', async (t) => {
+  const answers = {
+    [pasted('redirect')]: {
+      status: 302,
+      headers: { location: 'https://accounts.zoho.com/signin' },
+    },
+    [pasted('denied')]: { status: 401 },
+    [pasted('gone')]: { status: 404 },
+  }
+  const tags = Object.keys(answers)
+    .map((url) => '<img src="' + url + '">')
+    .join('')
+  const zoho = await offline(t, screen('', tags), answers)
+  for (const id of ['denied', 'redirect'])
+    await assert.rejects(zoho.read([ref('inline', pasted(id))]), { message: 'login' })
+  assert.deepEqual(await zoho.read([ref('inline', pasted('gone'))]), [])
+})
+
 test('reads authorized attachments and pasted images with the session saved at login', async (t) => {
   const thumb = `${pasted('one')}&x-cli-msg=thumbnail`
   const outside = 'https://tracker.example.test/pixel.png'
