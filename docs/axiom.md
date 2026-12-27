@@ -34,6 +34,18 @@ Em um checkout com Node 24, execute `npm ci` para instalar e compilar. Inicie co
 
 Para ver cada teste na tela, o pipeline precisa publicar o relatório JUnit em um artefato com `junit` no nome. No Playwright, use o reporter `junit` e a ação `upload-artifact`. Sem o relatório, a tela mostra os jobs e avisa que os testes não foram lidos. Com um pipeline rodando, a página se atualiza sozinha.
 
+## Conectar o Zoho Sprints a um produto
+
+Em um produto cadastrado, abra **Configurações → Integrações → Zoho Sprints**. Este fluxo atende contas em zoho.com no Windows. Você pode cadastrar um produto sem adicionar repositórios.
+
+1. No [console do Zoho](https://api-console.zoho.com/), abra o Self Client. Copie o Client ID e o Client Secret da aba Client Secret para os campos protegidos do painel. Não envie esses dados ao chat.
+2. Em Generate Code, informe somente `ZohoSprints.teams.READ`. Gere um código de uso único para a conta desejada. Os minutos escolhidos valem só para usar esse código.
+3. Cole o código na AXIOM e clique em **Conectar ao Zoho**. Não passe pelo Postman antes. O painel troca o código e verifica o acesso às equipes. Só confirma a conexão após salvar os dados de renovação protegidos pelo Windows.
+4. **Testar conexão** pede um novo acesso e confirma a leitura das equipes. **Sincronizar** reutiliza o acesso atual enquanto for válido. O painel também verifica a conexão na abertura. A renovação ocorre quando o serviço precisa consultar o Zoho. Não há consultas periódicas.
+5. Em **Desconectar deste produto**, confirme **Desconectar** para apagar o vínculo local. Para retirar a autorização no próprio Zoho, use sua conta no provedor. Se o código expirou ou já foi usado, gere outro. Se o vínculo foi revogado, use **Conectar novamente**.
+
+A tela informa se o acesso funciona e quando foi verificado. O painel não guarda a lista de equipes, não seleciona um projeto e não importa chamados nesta etapa. O perfil por arquivo descrito abaixo continua independente. A proteção das credenciais depende do usuário atual do Windows. Não compartilhe a pasta do painel com outros programas ou pessoas.
+
 ## Regras dos agentes em cada repositório
 
 A lista de Repositórios mostra duas coisas diferentes:
