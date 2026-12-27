@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { ChildProcess } from 'node:child_process'
+import { subscribe, unsubscribe } from 'node:diagnostics_channel'
 import { globSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, posix, resolve } from 'node:path'
@@ -92,6 +94,41 @@ test('forty linked tests run and one more leaves only the changed ones', () => {
   assert.equal(localTests(files, many(40), all).files.length, 40)
   assert.equal(localTests(files, many(40), all).partial, false)
   assert.deepEqual(localTests(files, many(41), all), { files: ['tests/3.test.ts'], partial: true })
+})
+
+const decisionContract = 'tests/contracts/decision-records.test.ts'
+
+test('a selected contract never takes a place among the forty linked tests', () => {
+  const many = (count: number) => Array.from({ length: count }, (_, i) => `tests/unit/${i}.test.ts`)
+  const read: Read = (file) => (file.startsWith('tests/') ? "import '../../src/a.js'" : '')
+  const edited = 'tests/unit/3.test.ts'
+  const files = ['src/a.ts', edited, decisionContract, 'README.md']
+  assert.deepEqual(select(files, [...many(40), decisionContract], read), {
+    contracts: [decisionContract],
+    linked: many(40),
+    partial: false,
+  })
+  assert.deepEqual(select(files, [...many(41), decisionContract], read), {
+    contracts: [decisionContract],
+    linked: [edited],
+    partial: true,
+  })
+})
+
+test('a test that imports a changed file through a selected contract stays linked', () => {
+  const common = 'tests/unit/through.test.ts'
+  const sources: Record<string, string> = {
+    [common]: "import '../contracts/decision-records.test.js'",
+    [decisionContract]: "import '../../src/middle.js'",
+    'src/middle.ts': "import './a.js'",
+    'src/a.ts': '',
+  }
+  const read: Read = (file) => sources[file]
+  assert.deepEqual(select(['src/a.ts', 'README.md'], [common, decisionContract], read), {
+    contracts: [decisionContract],
+    linked: [common],
+    partial: false,
+  })
 })
 
 test('the index agrees with the walk on the files of this checkout', () => {
@@ -256,9 +293,37 @@ test('a failed step fails the check by name, beside steps that pass, and stops l
   assert.ok(!done.some((result) => result.name === 'later'))
 })
 
-test('a step larger than the budget still runs, alone', async () => {
+// The channel publishes each child as the parent creates it, so the order needs no clock.
+function lifecycle(t: TestContext) {
+  const events: string[] = []
+  const observe = (message: unknown) => {
+    assert.ok(message && typeof message === 'object' && 'process' in message)
+    const child = message.process
+    assert.ok(child instanceof ChildProcess)
+    events.push('start')
+    // Added at creation, so it runs before the listener that lets the next step start.
+    child.once('close', () => events.push('end'))
+  }
+  subscribe('child_process', observe)
+  t.after(() => unsubscribe('child_process', observe))
+  return events
+}
+
+test('a step larger than the budget still runs, alone', async (t) => {
   const steps = ['a', 'b'].map((name) => ({ name, args: ['-e', ''], mb: 5000 }))
-  assert.equal((await together(steps, 10, quiet)).filter((result) => result.ok).length, 2)
+  const events = lifecycle(t)
+  const run = async (budget: number) => {
+    events.length = 0
+    const results = await together(steps, budget, quiet)
+    assert.deepEqual(
+      results.map((result) => result.ok),
+      [true, true],
+    )
+    return [...events]
+  }
+  assert.deepEqual(await run(10), ['start', 'end', 'start', 'end'])
+  // Control: with room for both, the observer does see the overlap.
+  assert.deepEqual(await run(10000), ['start', 'start', 'end', 'end'])
 })
 
 test('no verification of the previous list was dropped', () => {

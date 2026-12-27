@@ -59,13 +59,10 @@ export function localTests(files: string[], tests: string[], read: Read = source
 export function select(files: string[], tests: string[], read: Read = source) {
   const cached = once(read)
   const contracts = contractTests(files, tests, cached)
-  const linked = localTests(files, tests, cached)
-  const already = new Set(contracts)
-  return {
-    contracts,
-    linked: linked.files.filter((test) => !already.has(test)),
-    partial: linked.partial,
-  }
+  const chosen = new Set(contracts)
+  const others = tests.filter((test) => !chosen.has(test))
+  const linked = localTests(files, others, cached)
+  return { contracts, linked: linked.files, partial: linked.partial }
 }
 
 function changed() {
