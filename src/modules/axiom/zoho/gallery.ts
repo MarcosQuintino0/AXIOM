@@ -36,11 +36,12 @@ type Collection = {
 }
 
 function scopeOf({ target, pictures, revision }: GallerySource) {
-  const { workspace, projectNo, itemNo } = target
+  const { workspace, projectNo, itemNo, itemId } = target
   return JSON.stringify([
     workspace,
     projectNo,
     itemNo,
+    itemId,
     revision,
     pictures.map((p) => [p.kind, p.id, p.size]),
   ])
@@ -95,10 +96,8 @@ export class Gallery {
     const images = await client.readMedia(
       folder,
       product,
-      target,
-      pictures,
+      { target, refs: pictures, releases: source.checkVersion ? versions : undefined },
       signal,
-      source.checkVersion ? versions : undefined,
     )
     signal.throwIfAborted()
     const rows: Thumbnail[] = []

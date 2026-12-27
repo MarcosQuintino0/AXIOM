@@ -63,11 +63,13 @@ test('media identifiers come only from full images at authorized addresses', () 
 })
 
 test('products, items and references are checked before use', () => {
-  const target = { workspace: 'team-one', projectNo: '12', itemNo: '34' }
+  const target = { workspace: 'team-one', projectNo: '12', itemNo: '34', itemId: '123456' }
   assert.doesNotThrow(() => checkTarget(target))
   assert.throws(() => checkTarget({ ...target, workspace: '../team' }))
   assert.throws(() => checkTarget({ ...target, projectNo: 'P12' }))
   assert.throws(() => checkTarget({ ...target, itemNo: '3"]' }))
+  for (const itemId of ['', '1"]', 'I1', '1'.repeat(31)])
+    assert.throws(() => checkTarget({ ...target, itemId }))
   assert.doesNotThrow(() => checkProduct('alpha-1'))
   for (const product of ['', '../a', 'A', 'a'.repeat(41)])
     assert.throws(() => checkProduct(product))
@@ -100,10 +102,12 @@ test('a PNG needs a sane header, intact chunks, pixels and a clean end', () => {
 
 test('a JPEG needs a sane frame before the scan and an end marker', () => {
   assert.equal(imageMime(jpeg(`ffe00004aaaaff${frame}${scan}00ffd9`)), 'image/jpeg')
+  assert.equal(imageMime(jpeg(`ffff${frame}ff${scan}00ffd9`)), 'image/jpeg')
   for (const [reason, hex] of Object.entries({
     'without end': `${frame}${scan}0000`,
     'without frame': `${scan}00ffd9`,
     'without size': `ffc0000b080000000301011100${scan}00ffd9`,
+    'fill after a broken marker': `00ffff${frame}${scan}ffd9`,
     'broken marker': `00${frame}${scan}ffd9`,
     'broken length': `ffe00001${frame}${scan}ffd9`,
     'without scan': `${frame}ffd9`,

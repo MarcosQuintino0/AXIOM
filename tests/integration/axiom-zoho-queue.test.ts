@@ -131,12 +131,18 @@ async function panel(t: TestContext) {
       await submit('zoho-board-project', { project: ids.project, item: 'DEMO-I201' })
       const chosen = { backlog: ids.backlog, active: ids.active, workspace: 'equipedemo' }
       const preview = await submit('zoho-board-columns', chosen)
-      await submit('zoho-board-save')
+      await submit('zoho-board-save', confirmed(preview))
       return preview
     }
     return { space, get, page, send, submit, configure }
   }
   return { ...(await open()), open, service, folder, vault }
+}
+
+function confirmed(html: string) {
+  const confirmation = /name="confirmation" value="([^"]+)"/.exec(html)?.[1]
+  assert.ok(confirmation)
+  return { confirmation }
 }
 
 const cards = (html: string) =>
@@ -181,7 +187,7 @@ test('a person chooses the board, sees a preview and only then has a queue', asy
   assert.equal(existsSync(file), false)
 
   const before = service.calls.length
-  assert.match(await submit('zoho-board-save'), /Fila de QA configurada/)
+  assert.match(await submit('zoho-board-save', confirmed(preview)), /Fila de QA configurada/)
   assert.equal(service.calls.length, before, 'saving reuses the preview')
   assert.doesNotMatch(readFileSync(file, 'utf8'), /Espera|carrinho|synthetic/)
 })
@@ -408,14 +414,14 @@ test('the media form resolves the item on the server and discards local URLs on 
     forgetMedia: async () => {
       mode = 'login'
     },
-    readMedia: async (_, product, target, refs, signal, versions) => {
+    readMedia: async (_, product, { target, refs, releases }, signal) => {
       assert.equal(product, 'alpha')
       assert.equal(target.itemNo, '301')
       assert.equal(refs.length, 1)
       assert.equal(signal.aborted, false)
       if (mode === 'empty') return []
       if (mode !== 'ok') throw new Error(mode)
-      versions?.push('4.3.0')
+      releases?.push('4.3.0')
       return refs.map(({ id }) => ({ id, mime: 'image/png', body: Buffer.from('fake image') }))
     },
   })
@@ -480,4 +486,61 @@ test('the backlog follows board sequence, ignores another sprint and recognizes 
   ])
   assert.doesNotMatch(home, /Unassigned|Espera 204/)
   assert.match(home, /Sem responsável/)
+})
+
+async function pendingPreview(t: TestContext) {
+  const state = await panel(t)
+  await state.submit('zoho-board-start')
+  await state.submit('zoho-board-project', { project: ids.project, item: '201' })
+  const choice = { backlog: ids.backlog, active: ids.active, workspace: 'equipedemo' }
+  const old = confirmed(await state.submit('zoho-board-columns', choice))
+  return { ...state, old, choice }
+}
+
+test('saving from a stale tab cannot accept the preview in another tab', async (t) => {
+  const { old, space, send, submit, choice, service } = await pendingPreview(t)
+  service.expectedColumns.reverse()
+  const next = confirmed(
+    await submit('zoho-board-columns', {
+      ...choice,
+      backlog: choice.active,
+      active: choice.backlog,
+    }),
+  )
+  assert.notEqual(old.confirmation, next.confirmation)
+  assert.equal((await send('zoho-board-save', old)).status, 409)
+  assert.equal(space.queue?.reading, undefined)
+  await submit('zoho-board-save', next)
+  assert.equal(space.queue?.board?.backlog.id, choice.active)
+  assert.equal((await send('zoho-board-save', next)).status, 409)
+})
+
+test('revocation blocks saving and a new account never inherits a pending preview', async (t) => {
+  const { old, space, send, service, submit } = await pendingPreview(t)
+  service.broken.set('/teams/', () => new Response('', { status: 401 }))
+  await submit('zoho-test')
+  assert.equal(space.zoho?.status().state, 'error')
+  assert.equal((await send('zoho-board-save', old)).status, 409)
+  service.broken.clear()
+  await submit('zoho-connect', {
+    clientId: 'new-client',
+    clientSecret: 'new-value',
+    code: 'new-code',
+  })
+  assert.equal(space.zoho?.status().state, 'connected')
+  assert.equal(space.queue?.setup, undefined)
+  assert.equal((await send('zoho-board-save', old)).status, 409)
+})
+
+test('release note metadata follows the newer item details', async (t) => {
+  const { service, configure, page } = await panel(t)
+  await configure()
+  const row = service.items.find((i) => i.number === 201)
+  assert.ok(row)
+  row.type = 'Atendimento legal'
+  row.title = 'Regra atualizada'
+  const html = await page('?view=mission-note&id=2010')
+  assert.match(html, /Regra atualizada/)
+  assert.match(html, /value="legal" checked/)
+  assert.doesNotMatch(html, /Espera 201/)
 })

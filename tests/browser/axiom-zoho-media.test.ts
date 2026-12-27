@@ -11,7 +11,7 @@ import { mediaId, type MediaRef } from '../../src/modules/axiom/zoho/media/index
 import { defaultLimits, itemPath } from '../../src/modules/axiom/zoho/media/model.js'
 import type { Cipher } from '../../src/modules/axiom/zoho/vault-store.js'
 
-const target = { workspace: 'team-one', projectNo: '12', itemNo: '34' }
+const target = { workspace: 'team-one', projectNo: '12', itemNo: '34', itemId: '123456' }
 const limits = { ...defaultLimits, pageMs: 10_000, settleMs: 1_500, pollMs: 20 }
 const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -87,20 +87,25 @@ async function offline(t: TestContext, html: string, answers: Record<string, Ans
   const signal = new AbortController().signal
   await client.loginMedia(folder, 'alpha', target, signal)
   const read = (refs: MediaRef[], abort = signal) =>
-    client.readMedia(folder, 'alpha', target, refs, abort)
+    client.readMedia(folder, 'alpha', { target, refs }, abort)
   const versions = async () => {
     const values: string[] = []
-    await client.readMedia(folder, 'alpha', target, [], signal, values)
+    await client.readMedia(folder, 'alpha', { target, refs: [], releases: values }, signal)
     return values
   }
   return { read, requested, downloads, agents, cookies, versions }
 }
 
-test('today’s release comes only from visible release links of this project', async (t) => {
-  const link = (project: string) =>
-    `<a class="dtlLBoxData" data-zsqa-id="itemdetails_1_leftpanel_releaselink" href="#P${project}/releasedetails/100">Version ${project}</a>`
-  const html = `${screen('', '')}<div class="dtlLBdy"><span class="dtlLBoxFldData">${link('12')}${link('23')}</span></div>${link('other')}`
+test('today’s release comes only from visible release links of this item and project', async (t) => {
+  const link = (project: string, itemId = target.itemId, label = `Version ${project}`) =>
+    `<a class="dtlLBoxData" data-zsqa-id="itemdetails_${itemId}_leftpanel_releaselink" href="#P${project}/releasedetails/100">${label}</a>`
+  const column = (links: string) =>
+    `${screen('', '')}<div class="dtlLBdy"><span class="dtlLBoxFldData">${links}</span></div>`
+  const others = ['654321', '1234567', '9123456', '34'].map((id) => link('12', id, `Item ${id}`))
+  const html = `${column([link('12'), link('23'), ...others].join(''))}${link('other')}`
   assert.deepEqual(await (await offline(t, html)).versions(), ['Version 12'])
+  // Another workspace may show the same local project and item numbers for a different item.
+  assert.deepEqual(await (await offline(t, column(others.join('')))).versions(), [])
   assert.deepEqual(await (await offline(t, screen('', ''))).versions(), [])
 })
 

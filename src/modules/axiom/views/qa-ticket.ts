@@ -84,7 +84,7 @@ function childItem(child: ItemRecord) {
 }
 
 /** Open nonconformities first, then the closed ones, then the other subitems. */
-export function orderedChildren(children: readonly ItemRecord[]) {
+function orderedChildren(children: readonly ItemRecord[]) {
   const rank = (child: ItemRecord) => {
     if (!isNonconformity(child)) return looksEnded(child) ? 3 : 2
     return looksEnded(child) ? 1 : 0
@@ -183,8 +183,7 @@ const originOf = (url: string) =>
 /** Way back, marks, title and what the person must know before reading. */
 function heading(
   { key, id }: Props,
-  product: string,
-  listed: boolean,
+  { product, listed }: { product: string; listed: boolean },
   view: DetailView,
   ticket: QueueTicket,
 ) {
@@ -219,5 +218,5 @@ export function qaTicket(props: Props): string | undefined {
   if (!ticket) return undefined
   const versions = details?.confirmedReleases ?? []
   const main = details ? content(details, zohoGallery(props)) : pending(busy, problem)
-  return `<div class="v2-qa-page">${heading(props, product.id, listed !== undefined, view, ticket)}${facts(ticket, details, versions)}<div class="v2-qa-cols"><div class="v2-stream">${main}</div><aside class="v2-stream" aria-label="Contexto do investigador">${details ? investigatorContext(details) : ''}${preparation(space, ticket, details)}</aside></div></div>`
+  return `<div class="v2-qa-page">${heading(props, { product: product.id, listed: listed !== undefined }, view, ticket)}${facts(ticket, details, versions)}<div class="v2-qa-cols"><div class="v2-stream">${main}</div><aside class="v2-stream" aria-label="Contexto do investigador">${details ? investigatorContext(details) : ''}${preparation(space, ticket, details)}</aside></div></div>`
 }

@@ -10,7 +10,7 @@ import { checkProduct, checkTarget, LoginRequired, type MediaTarget, zohoHost } 
 
 type StoredState = Exclude<BrowserContextOptions['storageState'], string | undefined>
 /** Cookie in the format that a new browser context accepts. */
-export type SessionCookie = StoredState['cookies'][number]
+type SessionCookie = StoredState['cookies'][number]
 
 /** What the browser needs to repeat the session that the user opened. */
 export interface MediaSession {

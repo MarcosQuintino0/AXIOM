@@ -9,7 +9,7 @@ import type { BoardTicket } from './zoho/board-model.js'
 export interface NoteTicket {
   id: string
   /** Code that a person recognises. It is the identifier when the source has no other. */
-  code: string
+  code?: string
   title: string
   source: string
   summary: string
@@ -18,31 +18,27 @@ export interface NoteTicket {
   /** Page of the original ticket. */
   href: string
   /** Kind of the item in the source, or empty. */
-  type: string
+  type?: string
   /** Type of note that the kind of the item suggests. The person still confirms it. */
-  suggestion: NoteKind | undefined
+  suggestion?: NoteKind | undefined
   /** The description was not read yet, which is different from not having one. */
-  unread: boolean
+  unread?: boolean
 }
 
 const fromMission = ({ id, spec }: Pick<TicketView, 'id' | 'spec'>): NoteTicket => ({
   id: spec.number,
-  code: spec.number,
   title: spec.title,
   source: `Zoho simulado · ${spec.area}`,
   summary: spec.summary,
   description: spec.description,
   criteria: spec.criteria,
   href: href('ticket', { id }),
-  type: '',
-  suggestion: undefined,
-  unread: false,
 })
 
 /** Only the ticket itself. Its comments, subitems and tests never reach a note. */
 function fromQueue({ queue }: Workspace, ticket: BoardTicket): NoteTicket {
-  const { id, code, title, type } = ticket
-  const details = queue?.detail(id).details
+  const details = queue?.detail(ticket.id).details
+  const { id, code, title, type } = details ?? ticket
   return {
     id,
     code,

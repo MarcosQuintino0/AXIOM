@@ -15,14 +15,14 @@ import { test, type TestContext } from 'node:test'
 
 import type { Browser, LaunchOptions } from 'playwright'
 
-import { mediaClient } from '../../src/modules/axiom/zoho/media/client.js'
+import { mediaClient, type MediaRequest } from '../../src/modules/axiom/zoho/media/client.js'
 import * as media from '../../src/modules/axiom/zoho/media/index.js'
 import { defaultLimits, itemUrl } from '../../src/modules/axiom/zoho/media/model.js'
 import { type MediaSession, sessionStore } from '../../src/modules/axiom/zoho/media/session.js'
 import { dpapi } from '../../src/modules/axiom/zoho/vault-dpapi.js'
 import type { Cipher } from '../../src/modules/axiom/zoho/vault-store.js'
 
-const target = { workspace: 'team-one', projectNo: '12', itemNo: '34' }
+const target = { workspace: 'team-one', projectNo: '12', itemNo: '34', itemId: '123456' }
 const refs: media.MediaRef[] = [{ kind: 'attachment', id: 'a'.repeat(64) }]
 const limits = { ...defaultLimits, pageMs: 60, settleMs: 20, pollMs: 1 }
 const loginError = { message: 'login' }
@@ -184,7 +184,7 @@ test('cancelling closes the browser in every phase', async (t) => {
   const unused = browserDouble({ urls: [details] })
   const idle = mediaClient({ launch: unused.launch, cipher, limits })
   await assert.rejects(
-    idle.readMedia(folder, 'alpha', target, refs, AbortSignal.abort()),
+    idle.readMedia(folder, 'alpha', { target, refs }, AbortSignal.abort()),
     cancelled,
   )
   assert.equal(unused.launches.length, 0)
@@ -197,11 +197,11 @@ test('cancelling closes the browser in every phase', async (t) => {
 test('reading reports a signed-out session, a missing item and a failed navigation', async (t) => {
   const folder = folderFor(t)
   await sessionStore(folder, 'alpha', target, cipher).save(session, live())
-  const read = async (script: Script) => {
+  const read = async (script: Script, request: MediaRequest = { target, refs }) => {
     const double = browserDouble(script)
     const client = mediaClient({ launch: double.launch, cipher, limits })
     try {
-      return await client.readMedia(folder, 'alpha', target, refs, live())
+      return await client.readMedia(folder, 'alpha', request, live())
     } finally {
       assert.equal(double.state.closed, 1)
       assert.equal(double.launches[0]?.headless, true)
@@ -213,7 +213,10 @@ test('reading reports a signed-out session, a missing item and a failed navigati
       })
     }
   }
-  await assert.rejects(read({ urls: ['https://accounts.zoho.com/signin'] }), loginError)
+  const signedOut = { urls: ['https://accounts.zoho.com/signin'] }
+  await assert.rejects(read(signedOut), loginError)
+  // Without images, only the release reading can notice that the session has ended.
+  await assert.rejects(read(signedOut, { target, refs: [], releases: [] }), loginError)
   await assert.rejects(read({ urls: [itemUrl(target, 'attachments')], links: 0 }), readError)
   await assert.rejects(
     read({
@@ -228,10 +231,10 @@ test('invalid requests and empty lists never start a browser', async (t) => {
   const folder = folderFor(t)
   const double = browserDouble({ urls: [details] })
   const client = mediaClient({ launch: double.launch, cipher, limits })
-  assert.deepEqual(await client.readMedia(folder, 'alpha', target, [], live()), [])
-  await assert.rejects(client.readMedia('relative', 'alpha', target, refs, live()), readError)
-  await assert.rejects(client.readMedia(folder, '../a', target, refs, live()), readError)
-  await assert.rejects(client.readMedia(folder, 'alpha', target, refs, live()), loginError)
+  assert.deepEqual(await client.readMedia(folder, 'alpha', { target, refs: [] }, live()), [])
+  await assert.rejects(client.readMedia('relative', 'alpha', { target, refs }, live()), readError)
+  await assert.rejects(client.readMedia(folder, '../a', { target, refs }, live()), readError)
+  await assert.rejects(client.readMedia(folder, 'alpha', { target, refs }, live()), loginError)
   await assert.rejects(client.hasMediaSession(folder, '../a'), /consultar/)
   await assert.rejects(client.forgetMedia(folder, '../a'), /remover/)
   assert.equal(double.launches.length, 0)
@@ -310,19 +313,20 @@ test('forgetting removes the session and its drafts, and nothing else', async (t
 test('the public entry needs a login first and rejects a cancelled one', async (t) => {
   const folder = folderFor(t)
   assert.equal(await media.hasMediaSession(folder, 'alpha'), false)
-  await assert.rejects(media.readMedia(folder, 'alpha', target, refs, live()), loginError)
+  await assert.rejects(media.readMedia(folder, 'alpha', { target, refs }, live()), loginError)
   await assert.rejects(media.loginMedia(folder, 'alpha', target, AbortSignal.abort()), cancelled)
 })
 
-test(
-  'Windows protects a synthetic session for the current user',
-  { skip: process.platform !== 'win32' },
-  async (t) => {
-    const folder = folderFor(t)
-    const store = sessionStore(folder, 'alpha', target, dpapi())
-    await store.save(session, live())
-    assert.deepEqual(await store.read(), session)
-    const other = sessionStore(folder, 'alpha', { ...target, projectNo: '13' }, dpapi())
-    await assert.rejects(other.read(), loginError)
-  },
-)
+test('protects a synthetic session on Windows and refuses to save elsewhere', async (t) => {
+  const folder = folderFor(t)
+  const store = sessionStore(folder, 'alpha', target, dpapi())
+  if (process.platform !== 'win32') {
+    await assert.rejects(store.save(session, live()), { name: 'VaultError' })
+    assert.deepEqual(readdirSync(folder), [])
+    return
+  }
+  await store.save(session, live())
+  assert.deepEqual(await store.read(), session)
+  const other = sessionStore(folder, 'alpha', { ...target, projectNo: '13' }, dpapi())
+  await assert.rejects(other.read(), loginError)
+})

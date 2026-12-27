@@ -1,4 +1,6 @@
 /** Steps that choose the board of a product. Every choice must be one that Zoho just offered. */
+import { randomUUID } from 'node:crypto'
+
 import type { Board, BoardReading, BoardStatus, Project, Team } from './board-model.js'
 import { plainName } from './board-model.js'
 import { isWorkspace } from './board-store.js'
@@ -15,6 +17,7 @@ import {
 } from './sprints-reader.js'
 
 export interface Preview {
+  confirmation: string
   board: Board
   reading: BoardReading & { people: ReadonlyMap<string, string> }
 }
@@ -100,6 +103,6 @@ export async function previewColumns(
     team: board.team,
     backlog: backlog.id,
     active: active.id,
-    preview: { board, reading },
+    preview: { board, reading, confirmation: randomUUID() },
   }
 }

@@ -9,6 +9,7 @@ function thumb(id: string, image: Thumbnail) {
   return `<a href="${url}" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="${url}" alt=""><span>${label}</span></a>`
 }
 
+/** Gallery controls and local thumbnails of the currently displayed item. */
 export function zohoGallery({ space, id, key }: Props) {
   const current = currentGallery(space, id)
   if (!current || !space.product) return ''

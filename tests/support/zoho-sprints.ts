@@ -140,10 +140,11 @@ export function fakeSprints(items: FakeItem[], pageLimit = 50) {
       next: false,
     }
   }
+  const expectedColumns = [ids.backlog, ids.active]
   function boardPage(url: URL) {
     const filter: unknown = JSON.parse(url.searchParams.get('filter') ?? '')
     assert.deepEqual(filter, {
-      'I-status': [ids.backlog, ids.active],
+      'I-status': expectedColumns,
       queryType: 1,
       jsontmpl: 'item_default',
     })
@@ -193,5 +194,5 @@ export function fakeSprints(items: FakeItem[], pageLimit = 50) {
     assert.equal(init.method, 'GET')
     return read(url)
   }
-  return { fetch: fetcher, calls, kinds, events, files, broken, items }
+  return { fetch: fetcher, calls, kinds, events, files, broken, items, expectedColumns }
 }

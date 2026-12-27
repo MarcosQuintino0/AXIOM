@@ -162,9 +162,10 @@ export class QaQueue {
     return this.#advance((setup) => setup && previewColumns(this.#link, setup, choice, this.#clock))
   }
   /** Keep the previewed board. Its reading becomes the queue, with no new request. */
-  save(): boolean {
+  save(confirmation: string): boolean {
     const setup = this.#setup
-    if (setup?.step !== 'columns' || !setup.preview) return false
+    if (setup?.step !== 'columns' || !setup.preview || setup.preview.confirmation !== confirmation)
+      return false
     const { board, reading } = setup.preview
     this.#store.save(board)
     this.#invalidate()

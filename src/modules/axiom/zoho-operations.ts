@@ -27,9 +27,9 @@ const connect: Action = async ({ link, queue, form }) => {
     clientSecret: field('clientSecret'),
     code: field('code'),
   })
+  queue?.renew()
   if (!queue?.board)
     return 'Zoho Sprints conectado. A consulta às equipes funcionou. Agora escolha o quadro da Fila de QA.'
-  queue.renew()
   return 'Zoho Sprints conectado. A Fila de QA será lida de novo.'
 }
 
@@ -45,7 +45,7 @@ const disconnect: Action = async ({ link, queue, gallery }) => {
 
 const step = (work: (queue: QaQueue, form: URLSearchParams) => Promise<boolean>, text: string) =>
   (async ({ link, queue, form }) => {
-    if (!queue || link.status().state === 'off') return undefined
+    if (!queue || !['connected', 'unverified'].includes(link.status().state)) return undefined
     return (await work(queue, form)) ? text : undefined
   }) satisfies Action
 
@@ -84,7 +84,10 @@ const actions: ReadonlyMap<string, Action> = new Map<string, Action>([
   ],
   [
     'zoho-board-save',
-    step(async (queue) => queue.save(), 'Fila de QA configurada. Ela já aparece no Painel.'),
+    step(
+      async (queue, form) => queue.save(fieldOf(form)('confirmation')),
+      'Fila de QA configurada. Ela já aparece no Painel.',
+    ),
   ],
   [
     'zoho-board-cancel',

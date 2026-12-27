@@ -40,7 +40,13 @@ interface Place {
   folder: string
   product: string
   target: MediaTarget
-  releases?: string[]
+}
+
+/** What to read from one item. A `releases` list asks for the current releases and receives them. */
+export interface MediaRequest {
+  target: MediaTarget
+  refs: readonly MediaRef[]
+  releases?: string[] | undefined
 }
 
 async function login(host: MediaHost, place: Place, signal: AbortSignal) {
@@ -61,13 +67,13 @@ async function login(host: MediaHost, place: Place, signal: AbortSignal) {
   await store.save(session, signal)
 }
 
-async function read(host: MediaHost, place: Place, refs: readonly MediaRef[], signal: AbortSignal) {
+async function read(host: MediaHost, place: Place & MediaRequest, signal: AbortSignal) {
   const { cipher, launch, limits } = host
-  const { folder, product, target } = place
+  const { folder, product, target, refs, releases } = place
   const store = sessionStore(folder, product, target, cipher)
   checkRefs(refs, limits)
   signal.throwIfAborted()
-  if (!refs.length && !place.releases) return []
+  if (!refs.length && !releases) return []
   const session = await store.read()
   return withBrowser(launch, true, signal, async (browser) => {
     const basket = new Basket(refs, limits)
@@ -75,7 +81,7 @@ async function read(host: MediaHost, place: Place, refs: readonly MediaRef[], si
     const run = { context, target, basket, limits, signal }
     await collectAttachments(run)
     await collectInline(run)
-    if (place.releases) place.releases.push(...(await readReleases(run)))
+    if (releases) releases.push(...(await readReleases(run)))
     return basket.list()
   })
 }
@@ -101,18 +107,15 @@ export function mediaClient(host: MediaHost) {
     readMedia: (
       folder: string,
       product: string,
-      target: MediaTarget,
-      refs: readonly MediaRef[],
+      request: MediaRequest,
       signal: AbortSignal,
-      releases?: string[],
     ): Promise<MediaImage[]> =>
       guarded(
         'Não foi possível ler as imagens do Zoho.',
         () =>
           read(
             host,
-            { folder, product, target, ...(releases && { releases }) },
-            [...refs],
+            { ...request, refs: [...request.refs], folder, product },
             bounded(signal, limits.readMs),
           ),
         signal,

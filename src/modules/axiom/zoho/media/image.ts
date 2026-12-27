@@ -9,21 +9,27 @@ const maxPixels = 50_000_000
 const validSize = (width: number, height: number) =>
   width > 0 && height > 0 && width <= maxSide && height <= maxSide && width * height <= maxPixels
 
-/** Walk every PNG chunk, checking its length and checksum, up to the final one. */
+/** Read one PNG chunk, checking its length and checksum. */
+function readChunk(body: Buffer, offset: number) {
+  if (offset + 12 > body.length) return undefined
+  const end = offset + 12 + body.readUInt32BE(offset)
+  if (end > body.length) return undefined
+  if (crc32(body.subarray(offset + 4, end - 4)) !== body.readUInt32BE(end - 4)) return undefined
+  return { type: body.toString('latin1', offset + 4, offset + 8), end }
+}
+
+/** Walk every PNG chunk, from a sane header up to the final one. */
 function validPng(body: Buffer) {
-  let offset = pngSignature.length
+  const start = pngSignature.length
+  const header = readChunk(body, start)
+  if (!header || !validHeader(body, header.type, header.end - start)) return false
   let pixels = false
-  while (offset + 12 <= body.length) {
-    const end = offset + 12 + body.readUInt32BE(offset)
-    if (end > body.length) return false
-    const type = body.toString('latin1', offset + 4, offset + 8)
-    if (crc32(body.subarray(offset + 4, end - 4)) !== body.readUInt32BE(end - 4)) return false
-    if (offset === pngSignature.length && !validHeader(body, type, end - offset)) return false
-    if (type === 'IDAT') pixels = true
-    if (type === 'IEND') return pixels && end === body.length
-    offset = end
+  let chunk = readChunk(body, header.end)
+  while (chunk && chunk.type !== 'IEND') {
+    if (chunk.type === 'IDAT') pixels = true
+    chunk = readChunk(body, chunk.end)
   }
-  return false
+  return pixels && chunk?.end === body.length
 }
 
 const validHeader = (body: Buffer, type: string, length: number) =>
@@ -32,27 +38,29 @@ const validHeader = (body: Buffer, type: string, length: number) =>
 const frameMarker = (marker: number) =>
   marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)
 
+/** Read the JPEG segment at an offset, after any fill bytes. */
+function readSegment(body: Buffer, start: number) {
+  let offset = start
+  while (body[offset] === 0xff && body[offset + 1] === 0xff) offset += 1
+  if (offset + 9 > body.length || body[offset] !== 0xff) return undefined
+  return { offset, marker: body.readUInt8(offset + 1), length: body.readUInt16BE(offset + 2) }
+}
+
 /** Walk the JPEG segments up to the scan, which must follow a frame and reach an end marker. */
 function validJpeg(body: Buffer) {
-  let offset = 2
   let framed = false
-  while (offset + 9 <= body.length) {
-    if (body[offset] !== 0xff) return false
-    const marker = body.readUInt8(offset + 1)
-    if (marker === 0xff) {
-      offset += 1
-      continue
-    }
-    if (marker === 0xda) return framed && body.lastIndexOf('ffd9', undefined, 'hex') > offset
+  let segment = readSegment(body, 2)
+  while (segment && segment.marker !== 0xda) {
+    const { offset, marker, length } = segment
+    if (length < 2) return false
     if (frameMarker(marker)) {
       if (!validSize(body.readUInt16BE(offset + 7), body.readUInt16BE(offset + 5))) return false
       framed = true
     }
-    const length = body.readUInt16BE(offset + 2)
-    if (length < 2) return false
-    offset += 2 + length
+    segment = readSegment(body, offset + 2 + length)
   }
-  return false
+  if (!framed || !segment) return false
+  return body.lastIndexOf('ffd9', undefined, 'hex') > segment.offset
 }
 
 /** Recognize a structurally complete PNG or JPEG from its bytes, never from a declared type. */

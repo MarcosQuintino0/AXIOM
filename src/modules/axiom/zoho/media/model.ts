@@ -1,10 +1,14 @@
 import { createHash } from 'node:crypto'
 
-/** One Sprints item: the workspace slug and the decimal numbers without their P and I prefixes. */
+/**
+ * One Sprints item: the workspace slug, the decimal numbers without their P and I prefixes, and the
+ * internal identifier that the API gives to the item. Local numbers may repeat, the identifier not.
+ */
 export interface MediaTarget {
   workspace: string
   projectNo: string
   itemNo: string
+  itemId: string
 }
 
 /** Image that the caller already found through the API. `id` is a SHA-256 in hexadecimal. */
@@ -54,6 +58,7 @@ export class LoginRequired extends Error {
 
 const slugPattern = /^[a-z0-9][a-z0-9_-]{0,99}$/i
 const numberPattern = /^\d{1,12}$/
+const itemIdPattern = /^\d{1,30}$/
 const productPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const hashPattern = /^[0-9a-f]{64}$/
 const resourcePattern = /^[\w-]{1,200}$/
@@ -70,7 +75,8 @@ export function checkTarget(target: MediaTarget): void {
   const valid =
     slugPattern.test(target.workspace) &&
     numberPattern.test(target.projectNo) &&
-    numberPattern.test(target.itemNo)
+    numberPattern.test(target.itemNo) &&
+    itemIdPattern.test(target.itemId)
   if (!valid) throw new Error('Invalid item.')
 }
 

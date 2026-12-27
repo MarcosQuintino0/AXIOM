@@ -148,8 +148,7 @@ async function readChild(
 /** The history may name an item that moved elsewhere, so each one must still point to the parent. */
 async function readChildren(
   link: ZohoLink,
-  board: Board,
-  parent: string,
+  { board, parent }: { board: Board; parent: string },
   listed: number[],
   gaps: string[],
 ) {
@@ -224,7 +223,7 @@ export async function readDetails(
   const people = new Map([...wanted.people, ...peopleOf(payload)])
   const listed = [...new Set([...wanted.children, ...history.children])]
   const children = await optional(
-    readChildren(link, board, id, listed, gaps),
+    readChildren(link, { board, parent: id }, listed, gaps),
     [],
     'Os subitens não foram lidos.',
     gaps,

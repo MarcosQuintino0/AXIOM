@@ -12,7 +12,7 @@ const board = {
 }
 const hash = (s: string) => createHash('sha256').update(s).digest('hex')
 const source: GallerySource = {
-  target: { workspace: 'example', projectNo: '2', itemNo: '101' },
+  target: { workspace: 'example', projectNo: '2', itemNo: '101', itemId: '31' },
   pictures: [
     { kind: 'inline', id: hash('first'), label: 'First' },
     { kind: 'attachment', id: hash('second'), label: 'Second' },
@@ -40,7 +40,8 @@ test('a gallery accepts only supported pictures of this item and discards addres
     { ...one, EXTENSION: 'svg' },
   ]
   const attachments = attachmentsOf({ itemAttachments: { one: files } }, '31')
-  const found = gallerySource(board, { number: 101, images, attachments })
+  const found = gallerySource(board, { id: '31', number: 101, images, attachments })
+  assert.equal(found.target.itemId, '31')
   assert.equal(found.pictures.length, 2)
   assert.deepEqual(
     found.pictures.map((p) => p.id),
@@ -52,7 +53,10 @@ test('a gallery accepts only supported pictures of this item and discards addres
     /download-accl|event-id|first_detail|second/,
   )
   rememberDescription([], null)
-  assert.deepEqual(gallerySource(board, { number: 101, images: [], attachments: [] }).pictures, [])
+  assert.deepEqual(
+    gallerySource(board, { id: '31', number: 101, images: [], attachments: [] }).pictures,
+    [],
+  )
 })
 
 test('a local image key belongs to one reading of one product and item', async () => {
@@ -61,7 +65,7 @@ test('a local image key belongs to one reading of one product and item', async (
     loginMedia: async (_, id) => {
       events.push('login ' + id)
     },
-    readMedia: async (_, id, target) => {
+    readMedia: async (_, id, { target }) => {
       events.push('read ' + id + target.itemNo)
       return [{ id: hash('second'), mime: 'image/jpeg', body: Buffer.from('photo') }]
     },
@@ -79,6 +83,9 @@ test('a local image key belongs to one reading of one product and item', async (
   const other = { ...source, target: { ...source.target, itemNo: '13' } }
   assert.deepEqual(gallery.rows(other), [])
   assert.equal(gallery.get(other, row.key), undefined)
+  const twin = { ...source, target: { ...source.target, itemId: '32' } }
+  assert.deepEqual(gallery.rows(twin), [])
+  assert.equal(gallery.get(twin, row.key), undefined)
   assert.equal(gallery.get({ ...source, pictures: [] }, row.key), undefined)
   await gallery.load(source, false)
   assert.equal(gallery.get(source, row.key), undefined)
@@ -91,7 +98,7 @@ test('forgetting cancels the read, rejects races and discards late images', asyn
   const ready = Promise.withResolvers<void>()
   const gallery = new Gallery('test', 'alpha', {
     ...emptyDriver,
-    readMedia: async (_, __, ___, ____, signal) => {
+    readMedia: async (_, __, ___, signal) => {
       ready.resolve()
       await new Promise<void>((resolve) =>
         signal.addEventListener('abort', () => resolve(), { once: true }),

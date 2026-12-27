@@ -15,6 +15,13 @@ import type { MediaSession } from './session.js'
 /** Start a browser. Tests replace it. */
 export type Launch = (options: LaunchOptions) => Promise<Browser>
 
+/** Item being read, with the bounds and the cancellation of the operation. */
+export interface Visit {
+  target: MediaTarget
+  limits: Limits
+  signal: AbortSignal
+}
+
 // A valid session may pass briefly through the sign-in host before returning to the item.
 const signedOutPolls = 8
 
@@ -89,10 +96,8 @@ export async function openSession(
 /** Open one tab of the item and confirm it, or report that the session has ended. */
 export async function openItem(
   page: Page,
-  target: MediaTarget,
   tab: 'attachments' | 'description' | 'details',
-  limits: Limits,
-  signal: AbortSignal,
+  { target, limits, signal }: Visit,
 ): Promise<void> {
   const url = itemUrl(target, tab)
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: limits.pageMs })

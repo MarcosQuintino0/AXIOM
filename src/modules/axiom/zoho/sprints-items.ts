@@ -14,11 +14,11 @@ export interface Names {
 export type Place = Pick<Board, 'team' | 'project' | 'prefix'>
 
 /** Code of an item for a person. The prefix belongs to the project. */
-export const codeOf = ({ prefix }: Pick<Place, 'prefix'>, number: number) =>
+const codeOf = ({ prefix }: Pick<Place, 'prefix'>, number: number) =>
   (prefix ? `${prefix}-` : '') + `I${number}`
 
 /** Address that opens an item in Zoho. It is built only from checked parts. */
-export function itemAddress({ team, project }: Place, number: number) {
+function itemAddress({ team, project }: Place, number: number) {
   if (!team.workspace || !project.number) return ''
   return `https://sprints.zoho.com/workspace/${encodeURIComponent(team.workspace)}#P${project.number}/itemdetails/I${number}/details`
 }

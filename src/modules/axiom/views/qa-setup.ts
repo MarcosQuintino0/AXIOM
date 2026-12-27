@@ -62,7 +62,7 @@ const projectStep = (place: Place, { team, projects }: Step<'project'>) =>
       }),
   )
 
-function preview(place: Place, { board, reading }: Preview) {
+function preview(place: Place, { board, reading, confirmation }: Preview) {
   const row = (name: string, column: 'backlog' | 'active') => {
     const tickets = reading.tickets.filter((ticket) => ticket.column === column)
     const sample = tickets
@@ -75,6 +75,7 @@ function preview(place: Place, { board, reading }: Preview) {
   const save = v2Form({
     ...place,
     op: 'zoho-board-save',
+    fields: { confirmation },
     label: 'Salvar Fila de QA',
     icon: 'check',
     kind: 'primary',

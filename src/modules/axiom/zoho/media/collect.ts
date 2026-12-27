@@ -2,17 +2,14 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 import type { BrowserContext, Page, Response } from 'playwright'
 
-import { openItem } from './browser.js'
+import { openItem, type Visit } from './browser.js'
 import type { Basket } from './image.js'
-import { type Limits, LoginRequired, mediaId, type MediaTarget } from './model.js'
+import { LoginRequired, mediaId } from './model.js'
 
 /** Shared inputs of both collection paths. */
-export interface Collection {
+export interface Collection extends Visit {
   context: BrowserContext
-  target: MediaTarget
   basket: Basket
-  limits: Limits
-  signal: AbortSignal
 }
 
 const declaredLength = (headers: Record<string, string>) => Number(headers['content-length'] ?? 0)
@@ -39,7 +36,9 @@ async function withPage(context: BrowserContext, task: (page: Page) => Promise<v
 const readLinks = (page: Page) =>
   page
     .locator('a[href]')
-    .evaluateAll((nodes) => nodes.map((node) => String((node as HTMLAnchorElement).href)))
+    .evaluateAll((nodes) =>
+      nodes.flatMap((node) => (node instanceof HTMLAnchorElement ? [node.href] : [])),
+    )
 
 async function download(run: Collection, id: string, link: string) {
   const response = await run.context.request.get(link, {
@@ -63,7 +62,7 @@ export async function collectAttachments(run: Collection): Promise<void> {
   const wanted = run.basket.missing('attachment')
   if (!wanted.size) return
   await withPage(run.context, async (page) => {
-    await openItem(page, run.target, 'attachments', run.limits, run.signal)
+    await openItem(page, 'attachments', run)
     const links = new Map<string, string>()
     await settle(run, async () => {
       for (const link of await readLinks(page)) {
@@ -91,7 +90,7 @@ export async function collectInline(run: Collection): Promise<void> {
   await withPage(run.context, async (page) => {
     // An unreadable body leaves the image missing; the page may still request it again.
     page.on('response', (response) => void receive(response).catch(() => undefined))
-    await openItem(page, run.target, 'description', run.limits, run.signal)
+    await openItem(page, 'description', run)
     await settle(run, () => seen.size === wanted.size)
   })
 }

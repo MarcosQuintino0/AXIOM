@@ -15,6 +15,7 @@ export function currentGallery({ queue, gallery, zoho }: Workspace, id: string) 
   return { gallery, source, details }
 }
 
+/** Resolve an opaque local key only within the current ticket and product. */
 export function pictureOf(space: Workspace, query: URLSearchParams) {
   const current = currentGallery(space, query.get('id') ?? '')
   return current?.gallery.get(current.source, query.get('key') ?? '')
@@ -28,6 +29,14 @@ const problem = (error: unknown) => {
   return 'Não foi possível concluir a operação. Confira o acesso ao Zoho e o Chromium do Playwright.'
 }
 
+function readingOf(space: Workspace, id: string, op: string) {
+  const current = currentGallery(space, id)
+  if (!current || !['zoho-media-login', 'zoho-media-load'].includes(op)) return
+  const { source } = current
+  return source.pictures.length || source.checkVersion ? current : undefined
+}
+
+/** Load the selected ticket or forget the local web session on explicit request. */
 export async function operateGallery({ space, form, center }: Request, op: string) {
   const id = form.get('ticket') ?? ''
   const back = (notice: string) => href(id ? 'ticket' : 'connections', { id, notice })
@@ -36,10 +45,9 @@ export async function operateGallery({ space, form, center }: Request, op: strin
       await space.gallery.forget()
       return back(center.tell('pass', 'Sessão web e imagens locais removidas deste produto.'))
     }
-    const current = currentGallery(space, id)
-    if (!current || !['zoho-media-login', 'zoho-media-load'].includes(op)) return
+    const current = readingOf(space, id, op)
+    if (!current) return
     const { gallery, source } = current
-    if (!source.pictures.length && !source.checkVersion) return
     await gallery.load(source, op === 'zoho-media-login')
     if (current.details !== space.queue?.detail(id).details)
       return back(center.tell('warn', 'O chamado mudou durante a leitura. Atualize o conteúdo.'))

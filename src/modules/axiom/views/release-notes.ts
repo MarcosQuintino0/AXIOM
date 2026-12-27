@@ -40,9 +40,9 @@ function row(ticket: RowTicket, request?: NoteRequest) {
     href: noteHref(ticket.id),
     label,
     kind: request ? 'outline' : 'soft',
-    name: `${label} do chamado ${ticket.code}`,
+    name: `${label} do chamado ${ticket.code ?? ticket.id}`,
   })
-  return `<li class="ticket v2-note"><div class="v2-note-text"><strong>${esc(ticket.title)}</strong><small>Chamado ${esc(ticket.code)} · ${esc(ticket.source)}</small></div><div class="v2-row">${request ? requested(request) : ''}${open}</div></li>`
+  return `<li class="ticket v2-note"><div class="v2-note-text"><strong>${esc(ticket.title)}</strong><small>Chamado ${esc(ticket.code ?? ticket.id)} · ${esc(ticket.source)}</small></div><div class="v2-row">${request ? requested(request) : ''}${open}</div></li>`
 }
 
 function group(title: string, rowsHtml: string[]) {
@@ -194,11 +194,11 @@ export function releaseNote(props: Props) {
   if (ticket) {
     const links = trail(
       toList(),
-      crumbLink(ticket.href, `Chamado ${ticket.code}`, 'clipboard-list'),
+      crumbLink(ticket.href, `Chamado ${ticket.code ?? ticket.id}`, 'clipboard-list'),
     )
     const title = pageTitle({
       title: `Release Note: ${ticket.title}`,
-      subtitle: `Chamado ${ticket.code} · ${ticket.source}`,
+      subtitle: `Chamado ${ticket.code ?? ticket.id} · ${ticket.source}`,
     })
     return reader(links + title, ticketBlock(ticket) + requestBlock(props, ticket, request))
   }

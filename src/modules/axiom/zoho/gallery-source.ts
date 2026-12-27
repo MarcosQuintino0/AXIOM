@@ -8,6 +8,7 @@ import { defaultLimits, mediaId } from './media/model.js'
 const embedded = new WeakMap<string[], Picture[]>()
 const attached = new WeakMap<Attachment, Picture>()
 
+/** Keep fingerprints of embedded pictures alongside the exact description that supplied them. */
 export function rememberDescription(labels: string[], raw: unknown) {
   if (!labels.length || typeof raw !== 'string') return
   const pictures: Picture[] = []
@@ -21,6 +22,7 @@ export function rememberDescription(labels: string[], raw: unknown) {
   embedded.set(labels, pictures)
 }
 
+/** Only a supported attachment belonging to this item may become a gallery picture. */
 export function rememberAttachment(file: Attachment, raw: Record<string, unknown>, item: string) {
   if (raw.TASK_ID !== item || !/^(?:png|jpe?g)$/.test(file.extension)) return
   const resource = raw.RESOURCE_ID
@@ -31,12 +33,18 @@ export function rememberAttachment(file: Attachment, raw: Record<string, unknown
   attached.set(file, { kind: 'attachment', label: file.name, size, id })
 }
 
+/** Resolve the current ticket into browser inputs without retaining a signed link. */
 export function gallerySource(
   board: Pick<Board, 'team' | 'project'>,
-  item: Pick<ItemRecord, 'number' | 'images' | 'attachments'>,
+  item: Pick<ItemRecord, 'id' | 'number' | 'images' | 'attachments'>,
 ): GallerySource {
   const workspace = board.team.workspace
-  const target = { workspace, projectNo: String(board.project.number), itemNo: String(item.number) }
+  const target = {
+    workspace,
+    projectNo: String(board.project.number),
+    itemNo: String(item.number),
+    itemId: item.id,
+  }
   const pictures = [...(embedded.get(item.images) ?? [])]
   for (const file of item.attachments) {
     const picture = attached.get(file)
