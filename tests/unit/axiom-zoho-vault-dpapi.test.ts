@@ -40,7 +40,7 @@ function fake(body: string, overrides: Partial<Host> = {}) {
 }
 
 const collect = (then: string) =>
-  `const all = []; process.stdin.on('data', (part) => all.push(part)); process.stdin.on('end', () => { const input = Buffer.concat(all); ${then} })`
+  `const all = []; process.stdin.on('data', (part) => all.push(part)); process.stdin.on('end', () => { const frame = Buffer.concat(all); if(frame.readUInt32LE(0) !== frame.length - 36) process.exit(2); const input = frame.subarray(4); ${then} })`
 const echo = collect(
   `process.stdout.write(Buffer.concat([Buffer.from('${prefix}', 'hex'), input]))`,
 )
@@ -57,6 +57,7 @@ test('private data travels only through standard input and output', async () => 
     call.args[4] ?? '',
     /ProtectedData\]::Protect\(.*CurrentUser|CurrentUser.*::Protect\(/,
   )
+  assert.match(call.args[4] ?? '', /ReadUInt32.*ReadBytes\(32\).*ReadBytes\(\$length\)/)
   assert.deepEqual(call.options, {
     cwd: 'C:\\Windows\\System32',
     env: { SystemRoot: 'C:\\Windows', windir: 'C:\\Windows', Path: 'C:\\Windows\\System32' },
@@ -104,11 +105,15 @@ test('launch failures do not expose the original error', async () => {
     },
   })
   await assert.rejects(thrown.cipher.protect(plain, scope), failed)
-  const absent = fake('', {
+  // The Node executable is a file, so the child cannot use it as its working directory.
+  const invalidDirectory = fake('', {
     launch: (_executable, _args, options) =>
-      spawn('axiom-program-that-does-not-exist', [], { stdio: options.stdio ?? 'pipe' }),
+      spawn(process.execPath, ['--version'], {
+        cwd: process.execPath,
+        stdio: options.stdio ?? 'pipe',
+      }),
   })
-  await assert.rejects(absent.cipher.protect(plain, scope), failed)
+  await assert.rejects(invalidDirectory.cipher.protect(plain, scope), failed)
 })
 
 test('other systems and untrusted Windows folders never start a process', async () => {

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import {
   existsSync,
   linkSync,
@@ -16,6 +17,7 @@ import { test, type TestContext } from 'node:test'
 
 import type { Secrets } from '../../src/modules/axiom/zoho/link.js'
 import { zohoVault } from '../../src/modules/axiom/zoho/vault.js'
+import { dpapi } from '../../src/modules/axiom/zoho/vault-dpapi.js'
 import {
   type Cipher,
   protectedVault,
@@ -240,10 +242,23 @@ async function verifyUnsupportedHost(folder: string) {
 test('native vault protects and reopens only on Windows and rejects unprotected storage elsewhere', async (t) => {
   const folder = area(t)
   if (!windows) return verifyUnsupportedHost(folder)
+  // Simulate an inherited pipe handle. Protection must finish even without EOF.
+  const openPipe = dpapi({
+    launch: (exe, args, options) => {
+      const child = spawn(exe, args, options)
+      const input = child.stdin
+      assert.ok(input)
+      t.mock.method(input, 'end', (data: Buffer) => {
+        input.write(data)
+        return input
+      })
+      return child
+    },
+  })
   const file = join(folder, 'zoho-shop.vault')
   const vault = zohoVault(folder, 'shop')
   assert.equal(await vault.read(), undefined)
-  await vault.save(secrets)
+  await protectedVault(folder, 'shop', openPipe).save(secrets)
   assert.deepEqual(await vault.read(), secrets)
   const sealed = readFileSync(file)
   for (const value of Object.values(secrets)) {

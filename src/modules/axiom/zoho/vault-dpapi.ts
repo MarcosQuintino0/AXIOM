@@ -20,8 +20,9 @@ const scopeBytes = 32
 const blobPrefix = Buffer.from('01000000d08c9ddf0115d1118c7a00c04fc297eb', 'hex')
 
 /**
- * The script is constant. Standard input carries 32 bytes of scope followed by the data, and
- * standard output carries only the result. The strong name loads the .NET library from the
+ * The script is constant. Standard input carries the data length, 32 bytes of scope and the data.
+ * Reading exactly one message avoids waiting for other pipe handles to close.
+ * Standard output carries only the result. The strong name loads the .NET library from the
  * system cache, without modules or files on disk.
  */
 const script = (operation: Operation) =>
@@ -29,13 +30,12 @@ const script = (operation: Operation) =>
     `$ErrorActionPreference = 'Stop';`,
     `try {`,
     `[void][Reflection.Assembly]::Load('System.Security, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a');`,
-    `$memory = New-Object IO.MemoryStream;`,
-    `[Console]::OpenStandardInput().CopyTo($memory);`,
-    `$all = $memory.ToArray();`,
-    `$scope = New-Object byte[] ${scopeBytes};`,
-    `$data = New-Object byte[] ($all.Length - ${scopeBytes});`,
-    `[Array]::Copy($all, 0, $scope, 0, ${scopeBytes});`,
-    `[Array]::Copy($all, ${scopeBytes}, $data, 0, $data.Length);`,
+    `$reader = [IO.BinaryReader]::new([Console]::OpenStandardInput());`,
+    `$length = $reader.ReadUInt32();`,
+    `if ($length -lt 1 -or $length -gt ${maxBytes}) { exit 1 };`,
+    `$scope = $reader.ReadBytes(${scopeBytes});`,
+    `$data = $reader.ReadBytes($length);`,
+    `if ($scope.Length -ne ${scopeBytes} -or $data.Length -ne $length) { exit 1 };`,
     `$user = [Security.Cryptography.DataProtectionScope]::CurrentUser;`,
     `$result = [Security.Cryptography.ProtectedData]::${operation}($data, $scope, $user);`,
     `$output = [Console]::OpenStandardOutput();`,
@@ -95,7 +95,8 @@ function start(host: Host, operation: Operation) {
 async function run(host: Host, operation: Operation, data: Buffer, scope: Buffer) {
   if (scope.length !== scopeBytes || !data.length || data.length > maxBytes) throw failure()
   const child = start(host, operation)
-  const input = Buffer.concat([scope, data])
+  const input = Buffer.concat([Buffer.alloc(4), scope, data])
+  input.writeUInt32LE(data.length, 0)
   try {
     return await exchange(child, input, host.timeoutMs)
   } finally {
