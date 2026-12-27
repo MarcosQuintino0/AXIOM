@@ -18,8 +18,23 @@ import { pathToFileURL } from 'node:url'
 import { compact } from '../../scripts/ci/coverage.js'
 import { publish } from '../../scripts/ci/plan.js'
 import { weights } from '../../scripts/ci/shard.js'
+import { split } from '../../scripts/ci/split.js'
 
 const c8 = createRequire(import.meta.url).resolve('c8/bin/c8.js')
+
+test('every file lands in exactly one part even with missing or unusable durations', () => {
+  const alone = 'tests/contracts/consumer-install.test.ts'
+  const files = [alone, 'b', 'c', 'd', 'e', 'new']
+  for (const bad of ['abc', {}, null, -5, 0, Number.NaN]) {
+    const saved = { linux: { [alone]: bad, b: bad, c: 9, d: bad } }
+    for (const platform of ['linux', 'windows'] as const)
+      for (const parts of [1, 2, 8]) {
+        const found = split(files, weights(files, platform, saved), parts)
+        assert.equal(found.length, parts)
+        assert.deepEqual(found.flat().sort(), [...files].sort(), String(bad))
+      }
+  }
+})
 
 test('joins the raw coverage of a part and keeps only measured sources', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'qa-ci-'))

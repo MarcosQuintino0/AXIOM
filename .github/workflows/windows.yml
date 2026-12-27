@@ -112,6 +112,10 @@ jobs:
         env:
           PLAN: ${{ needs.plan.outputs.plan }}
           SHARD: ${{ matrix.shard }}
+          # The temporary files of the tests stay on the work disk of the runner, which holds the
+          # checkout, instead of the system disk.
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
       - name: Legacy example command
         if: matrix.shard == 1
         run: node examples/validated-cycle.mjs

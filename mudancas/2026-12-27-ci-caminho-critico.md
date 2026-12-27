@@ -1,0 +1,1 @@
+A CI equilibra as partes com tempos medidos mais recentes e, no Windows, grava os arquivos temporários dos testes no disco de trabalho do executor, para encurtar a espera dos PRs sem mudar quais testes rodam. Impacto PATCH.
