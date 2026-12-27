@@ -1,3 +1,5 @@
+import type { SprintsRoute } from './sprints-routes.js'
+
 export interface Secrets {
   clientId: string
   clientSecret: string
@@ -32,6 +34,11 @@ export interface ZohoLink {
   test(): Promise<void>
   /** Reads the vault and checks the link when there is one. Never rejects. */
   sync(): Promise<void>
+  /**
+   * Reads one of the known addresses, renewing the access when needed. Rejects with a message that
+   * can be shown. The answer is external data: it must be validated and never shown as it came.
+   */
+  read(route: SprintsRoute): Promise<unknown>
   /** Interrupts what is running and forgets the link here. Nothing is revoked at Zoho. */
   disconnect(): Promise<void>
 }

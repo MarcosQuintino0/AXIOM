@@ -2,6 +2,7 @@ import { badge, href, pageHeader, simulated, split, textLink } from '../design/c
 import { when } from '../format.js'
 import { profileLinks } from './profile-links.js'
 import type { Props } from './props.js'
+import { qaTicket } from './qa-ticket.js'
 import { evidence } from './work-ticket-evidence.js'
 import { flowPanel, ticketPath } from './work-ticket-flow.js'
 import { type TicketRow, ticketRows } from './work-tickets.js'
@@ -28,6 +29,8 @@ const back = () =>
 /** Chamado. */
 export function ticket(props: Props) {
   const { space, id } = props
+  const queued = qaTicket(props)
+  if (queued !== undefined) return queued
   const row = ticketRows(space).find((item) => item.ticket.id === id)
   if (!row?.scope) return pageHeader({ title: 'Chamado indisponível' }) + back()
   return (

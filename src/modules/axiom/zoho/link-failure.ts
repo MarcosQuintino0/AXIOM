@@ -41,6 +41,33 @@ const reasons = {
     'error',
     'A conexão não tem permissão para consultar as equipes do Zoho Sprints. Gere um código com os escopos do guia.',
   ],
+  readScope: [
+    'untouched',
+    'A conexão não tem permissão para ler projetos e chamados. Desconecte, gere um código com todas as permissões indicadas e conecte de novo.',
+  ],
+  notFound: [
+    'untouched',
+    'O Zoho não encontrou este registro. Ele pode ter sido movido ou apagado.',
+  ],
+  readRefused: ['untouched', 'O Zoho recusou esta leitura.'],
+  noTeams: ['untouched', 'O Zoho não informou nenhuma equipe para esta conta.'],
+  noProjects: ['untouched', 'O Zoho não informou nenhum projeto nesta equipe.'],
+  itemNumber: ['untouched', 'Escreva o número de um chamado do quadro, como 128 ou I128.'],
+  itemOutside: [
+    'untouched',
+    'Não encontrei esse chamado em um quadro deste projeto. Use o número de um chamado que esteja no quadro.',
+  ],
+  sameColumn: ['untouched', 'Escolha duas colunas diferentes.'],
+  workspace: [
+    'untouched',
+    'Copie só o nome que aparece no endereço do Zoho depois de /workspace/, ou deixe em branco.',
+  ],
+  boardSave: ['untouched', 'Não foi possível guardar a Fila de QA neste computador.'],
+  boardRead: [
+    'untouched',
+    'A configuração da Fila de QA guardada neste computador está ilegível. Configure de novo.',
+  ],
+  boardClear: ['untouched', 'Não foi possível remover a configuração da Fila de QA.'],
   refused: ['error', 'O Zoho recusou o acesso. Confira os dados do guia e conecte novamente.'],
   limited: [
     'unverified',

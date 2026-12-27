@@ -7,6 +7,7 @@ import type { MissionProps } from './mission-shared.js'
 import { automationsSection } from './panel-calendar.js'
 import { missionTickets, productTickets } from './panel-tickets.js'
 import type { Props } from './props.js'
+import { qaQueue } from './qa-queue.js'
 import { running } from './work-running.js'
 
 function gapNotice(space: Workspace) {
@@ -32,11 +33,15 @@ function firstStep({ product }: Workspace) {
 /** Painel of a registered product, of a local profile or of the clinic. */
 export function home(props: Props) {
   const { space } = props
+  const queued = space.queue?.board !== undefined
+  // With a queue, the other section only holds the simulated tickets of this product.
+  const others = queued && !space.snapshot.tickets.length ? '' : productTickets(props)
   return (
-    firstStep(space) +
+    (queued ? '' : firstStep(space)) +
     gapNotice(space) +
     running(space, automations(space)) +
-    productTickets(props) +
+    qaQueue(props) +
+    others +
     automationsSection(props)
   )
 }

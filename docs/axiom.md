@@ -39,12 +39,29 @@ Para ver cada teste na tela, o pipeline precisa publicar o relatório JUnit em u
 Em um produto cadastrado, abra **Configurações → Integrações → Zoho Sprints**. Este fluxo atende contas em zoho.com no Windows. Você pode cadastrar um produto sem adicionar repositórios.
 
 1. No [console do Zoho](https://api-console.zoho.com/), abra o Self Client. Copie o Client ID e o Client Secret da aba Client Secret para os campos protegidos do painel. Não envie esses dados ao chat.
-2. Em Generate Code, informe somente `ZohoSprints.teams.READ`. Gere um código de uso único para a conta desejada. Os minutos escolhidos valem só para usar esse código.
+2. Em Generate Code, `ZohoSprints.teams.READ` permite testar as equipes. Para ler a fila, inclua também `ZohoSprints.projects.READ`, `ZohoSprints.projectsettings.READ`, `ZohoSprints.sprints.READ` e `ZohoSprints.items.READ`. Se a conexão existente já tem essas permissões, comece pela prévia. Gere um código de uso único para a conta desejada. Os minutos escolhidos valem só para usar esse código.
 3. Cole o código na AXIOM e clique em **Conectar ao Zoho**. Não passe pelo Postman antes. O painel troca o código e verifica o acesso às equipes. Só confirma a conexão após salvar os dados de renovação protegidos pelo Windows.
 4. **Testar conexão** pede um novo acesso e confirma a leitura das equipes. **Sincronizar** reutiliza o acesso atual enquanto for válido. O painel também verifica a conexão na abertura. A renovação ocorre quando o serviço precisa consultar o Zoho. Não há consultas periódicas.
 5. Em **Desconectar deste produto**, confirme **Desconectar** para apagar o vínculo local. Para retirar a autorização no próprio Zoho, use sua conta no provedor. Se o código expirou ou já foi usado, gere outro. Se o vínculo foi revogado, use **Conectar novamente**.
 
-A tela informa se o acesso funciona e quando foi verificado. O painel não guarda a lista de equipes, não seleciona um projeto e não importa chamados nesta etapa. O perfil por arquivo descrito abaixo continua independente. A proteção das credenciais depende do usuário atual do Windows. Não compartilhe a pasta do painel com outros programas ou pessoas.
+O perfil por arquivo descrito abaixo continua independente. A proteção das credenciais depende do usuário atual do Windows. Não compartilhe a pasta do painel com outros programas ou pessoas.
+
+### Escolher a Fila de QA
+
+1. Na mesma página, clique em **Configurar a fila**. Escolha a equipe se houver mais de uma e selecione o projeto. Digite o número de um chamado que esteja no quadro Kanban. Esse exemplo localiza o quadro, sem limitar a fila ao chamado informado.
+2. Confira as duas colunas. A AXIOM procura **Backlog homologação** e **Em Homologação** pelo nome. Confira também o nome do espaço na URL do Zoho. Se faltar esse dado, o painel não oferece o link direto nem a sessão web.
+3. Clique em **Ver prévia** e confira os títulos e totais antes de **Salvar Fila de QA**. O cadastro é local e separado por produto. A consulta inclui quem ainda está sem responsável. Para rever a seleção, clique no nome do quadro no Painel.
+4. No Painel, quatro cartões aparecem primeiro. Use **Mostrar mais** para ver os demais. O código abre a página original. O título abre os detalhes na AXIOM. Uma falha de leitura mantém a indicação do último acesso e pode deixar a lista desatualizada. **Atualizar chamado** relê os detalhes.
+
+Um subitem pode ter saído da coluna do chamado principal. A AXIOM confere se ele ainda pertence ao chamado antes de incluí-lo. A marca `[NC]` identifica uma não conformidade em um subitem. `[QUALITY]` indica uma descoberta independente de QA. O tipo do item vem de outro campo. Comentários e vínculos recuperados pelo histórico podem estar incompletos. Um nome antigo de liberação não confirma a versão de teste.
+
+### Imagens, versão e contexto
+
+Em um chamado com imagens compatíveis ou liberação associada, abra **Sessão do Zoho** e escolha **Entrar no Zoho e carregar** na primeira vez. É necessário o Chromium do Playwright instalado no mesmo computador. Entre no Zoho na janela separada com a conta desse projeto. Aguarde o chamado aparecer. A janela fecha sozinha. A sessão web fica protegida pelo Windows neste produto. Enquanto for válida, **Carregar imagens** ou **Conferir versão** reutiliza a sessão em segundo plano. Ela pode expirar antes da conexão da API. Use **Esquecer sessão web** para remover a cópia local ou encerre a sessão na conta Zoho para invalidá-la no provedor.
+
+O leitor procura imagens PNG e JPEG nos anexos e na descrição do chamado principal. Confira no Zoho os demais formatos, imagens dos comentários e arquivos dos subitens. Uma leitura aceita até 20 imagens, 10 MiB por arquivo e 40 MiB no total. A galeria mantém em memória as imagens de um chamado por produto. Clique na miniatura para ampliar. O nome da liberação vem dos links visíveis nos detalhes do chamado. Quando a página não permite confirmar esse dado, o histórico continua identificado como tal.
+
+**Investigar** abre a preparação do contexto. **Baixar contexto** gera um arquivo JSON local com os textos lidos, referências de imagens e lacunas, sem os arquivos de imagem, credenciais ou links de download temporários. Esse arquivo pode conter dados privados. A consulta de um quadro não dispara testes, não envia dados a um modelo e não escreve no Zoho. **Criar Release Note** parte apenas do chamado original e sugere o modelo quando o tipo permite. A escolha é manual.
 
 ## Regras dos agentes em cada repositório
 

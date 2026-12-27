@@ -1,5 +1,6 @@
 import { notice, pageHeader } from '../design/components.js'
 import type { Props } from './props.js'
+import { queuePanel } from './qa-setup.js'
 import { assistantsSection } from './setup-assistants.js'
 import { syncForm } from './shared.js'
 import { solution, sourcePanels } from './tests-sources.js'
@@ -20,6 +21,7 @@ export function connections(props: Props) {
       actionsHtml: syncForm(props),
     }) +
     zohoPanel(props) +
+    queuePanel(props) +
     missing(space.snapshot.gaps) +
     sourcePanels(space) +
     assistantsSection(space)

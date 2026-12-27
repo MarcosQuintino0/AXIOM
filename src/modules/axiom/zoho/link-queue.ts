@@ -9,6 +9,11 @@ export class LinkQueue {
   #tail: Promise<void> = Promise.resolve()
   #last: { key: string; result: Promise<void> } | undefined
 
+  /** Aborted by the next interruption. For work that runs beside the queue. */
+  get cancelled(): AbortSignal {
+    return this.#cancel.signal
+  }
+
   /** Joins the newest operation when it has the same key, so that the order is never changed. */
   add(key: string, work: Work): Promise<void> {
     return this.#join(key) ?? this.#append(key, work, this.#cancel.signal)

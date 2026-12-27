@@ -19,6 +19,19 @@ export interface NoteRequest {
 export const readNoteKind = (value: unknown): NoteKind | undefined =>
   noteKinds.find((kind) => kind === value)
 
+const words = (type: string) =>
+  type
+    .normalize('NFD')
+    .replaceAll(/\p{Mn}/gu, '')
+    .toLowerCase()
+
+/** Type suggested by the kind of the original ticket. Anything unclear stays for the person. */
+export function suggestNoteKind(type: string): NoteKind | undefined {
+  const name = words(type)
+  if (/\b(?:bug|erro|defeito|falha)\b/.test(name)) return 'bug'
+  return /\b(?:legal|lei|legislacao)\b/.test(name) ? 'legal' : undefined
+}
+
 function decode(row: Record<string, SQLOutputValue>): NoteRequest[] {
   const kind = readNoteKind(row.kind)
   if (!kind) return []

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { setTimeout as wait } from 'node:timers/promises'
 
 import { dayKey } from './calendar.js'
 import { Center } from './center.js'
@@ -15,6 +16,8 @@ import { render } from './view.js'
 import { deliveryPage } from './views/delivery.js'
 import { chosenJob } from './views/run-state.js'
 import type { Workspace } from './workspace.js'
+import { pictureOf } from './zoho/gallery-operations.js'
+import { ticketContext } from './zoho/ticket-context.js'
 
 /** Bytes of a form. Only a product with evidence has room for a long text and its attachments. */
 const bodyLimit = ({ options }: Workspace) => (options.desk?.proofs ? 192 * 1024 : 32_768)
@@ -43,11 +46,23 @@ function listed(space: Workspace, chosen: Pipeline[]) {
   const broken = automations(space).flatMap((item) => item.finished.slice(0, item.failures && 1))
   return [...new Set([...recentRuns(chosen), ...broken.filter((run) => chosen.includes(run))])]
 }
+const ticketPages = new Set(['ticket', 'ticket-context', 'mission-note'])
+const ticketPatience = 2500
+/** What the page needs from Zoho. A slow ticket goes on being read while its page is open. */
+async function prepareQueue({ queue }: Workspace, view: string, id: string) {
+  if (!queue) return
+  if (view === 'home' || view === 'release-notes') queue.auto()
+  if (!ticketPages.has(view)) return
+  const reading = queue.open(id)
+  // A page can say that the reading goes on. A file cannot, so it waits for the end.
+  await (view === 'ticket-context' ? reading : Promise.race([reading, wait(ticketPatience)]))
+}
 /** What the page needs from GitHub. Only the run on screen makes the person wait. */
 async function prepare(space: Workspace, params: URLSearchParams) {
   space.refresh()
   const { pipelines } = space.snapshot
   const view = params.get('view') ?? 'home'
+  await prepareQueue(space, view, params.get('id') ?? '')
   const project = params.get('project')
   const readable = pipelines.filter((run) => space.detailed(run))
   const chosen = readable.filter((run) => !project || run.project === project)
@@ -72,6 +87,17 @@ function evidence(space: Workspace, response: ServerResponse, id: string) {
   if (!found || !/^image\/(?:png|jpeg|webp)$/.test(found.mime)) return send(response, 404)
   response.writeHead(200, { 'content-type': found.mime }).end(found.body)
 }
+/** Local file with everything read about one ticket. Nothing is sent to a model. */
+async function contextFile(space: Workspace, response: ServerResponse, id: string) {
+  await prepareQueue(space, 'ticket-context', id)
+  const context = ticketContext(space, id)
+  if (!context) return send(response, 404, 'Este chamado não tem uma leitura completa.')
+  response.setHeader(
+    'content-disposition',
+    `attachment; filename="AXIOM-contexto-${context.ticket.number}.json"`,
+  )
+  return send(response, 200, JSON.stringify(context, undefined, 2), 'application/json')
+}
 interface Call {
   params: URLSearchParams
   key: string
@@ -89,19 +115,43 @@ async function proofFile(place: Place, response: ServerResponse, { params, range
   const notice = place.center.tell('warn', problem)
   response.writeHead(303, { location: `${place.prefix}${target}&notice=${notice}` }).end()
 }
+function download(space: Workspace, response: ServerResponse, id: string) {
+  const record = space.journal.read(id)
+  if (!record) return send(response, 404)
+  response.setHeader('content-disposition', 'attachment; filename="AXIOM-' + record.item + '.md"')
+  return send(response, 200, report(record, space.profile.product), 'text/markdown')
+}
+function picture(space: Workspace, response: ServerResponse, params: URLSearchParams) {
+  const image = pictureOf(space, params)
+  if (!image) return send(response, 404)
+  response
+    .writeHead(200, { 'content-type': image.mime, 'cross-origin-resource-policy': 'same-origin' })
+    .end(image.body)
+}
+type FileView = (
+  space: Workspace,
+  response: ServerResponse,
+  params: URLSearchParams,
+) => Promise<void> | void
+/** Addresses that answer with one file instead of a page. */
+const fileViews: ReadonlyMap<string, FileView> = new Map<string, FileView>([
+  ['download', (space, response, params) => download(space, response, params.get('id') ?? '')],
+  ['evidence', (space, response, params) => evidence(space, response, params.get('id') ?? '')],
+  ['zoho-picture', picture],
+  [
+    'ticket-context',
+    (space, response, params) => contextFile(space, response, params.get('id') ?? ''),
+  ],
+])
 async function page(place: Place, response: ServerResponse, call: Call) {
   const { space, center } = place
   const { params, key } = call
-  if (proofFiles.has(params.get('view') ?? '')) return proofFile(place, response, call)
-  if (params.get('view') === 'download') {
-    const record = space.journal.read(params.get('id') ?? '')
-    if (!record) return send(response, 404)
-    response.setHeader('content-disposition', 'attachment; filename="AXIOM-' + record.item + '.md"')
-    return send(response, 200, report(record, space.profile.product), 'text/markdown')
-  }
-  if (params.get('view') === 'evidence') return evidence(space, response, params.get('id') ?? '')
+  const view = params.get('view') ?? ''
+  if (proofFiles.has(view)) return proofFile(place, response, call)
+  const file = fileViews.get(view)
+  if (file) return file(space, response, params)
   await prepare(space, params)
-  const guards = params.get('view') === 'permissions' || params.get('view') === 'repos'
+  const guards = view === 'permissions' || view === 'repos'
   if (guards) await space.readGuards(center.gate)
   return send(response, 200, render(space, params, key, center), 'text/html')
 }

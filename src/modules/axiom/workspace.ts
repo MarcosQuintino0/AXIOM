@@ -18,7 +18,10 @@ import type { Product } from './products.js'
 import { ReleaseNoteStore } from './release-note-store.js'
 import { fullReading, type Pipeline, syncSources } from './sources.js'
 import { runSuite } from './suite.js'
+import { boardStore } from './zoho/board-store.js'
+import { Gallery } from './zoho/gallery.js'
 import { type ZohoLink, zohoLink } from './zoho/link.js'
+import { QaQueue } from './zoho/qa-queue.js'
 import { zohoVault } from './zoho/vault.js'
 
 interface Session {
@@ -102,6 +105,9 @@ export class Workspace {
   readonly details: Details
   private readonly github: GitHub
   readonly zoho: ZohoLink | undefined
+  /** Tickets of the Zoho board chosen for this product. It exists together with the link. */
+  readonly queue: QaQueue | undefined
+  readonly gallery: Gallery | undefined
   /** No startup query for other registered products in single-product mode. */
   zohoPending = false
   /** When the pipelines were last read. It changes more often than `updated`. */
@@ -115,6 +121,10 @@ export class Workspace {
     public product?: Product,
   ) {
     this.zoho = connection(options, product)
+    if (this.zoho && product) {
+      this.queue = new QaQueue(this.zoho, boardStore(resolve(options.folder), product.id))
+      this.gallery = new Gallery(resolve(options.folder), product.id)
+    }
     const { teamId, projectId, sprintId, host } = profile.sources.zoho
     const partition = product
       ? JSON.stringify(['product', product.id])
@@ -154,13 +164,18 @@ export class Workspace {
   }
   private async load(): Promise<void> {
     const { generation } = this
-    const [read] = await Promise.all([this.sources(), this.zoho?.sync()])
+    const [read] = await Promise.all([this.sources(), this.readZoho()])
     if (generation !== this.generation) return this.load()
     const arrivals = this.arrivals()
     this.snapshot = { ...read, tickets: [...arrivals.map(ticketOf), ...read.tickets] }
     this.zohoPending = false
     this.updated = new Date().toISOString()
     this.readAt = this.triedAt = Date.now()
+  }
+  /** The link is checked first, because the queue only reads through a valid one. */
+  private async readZoho() {
+    await this.zoho?.sync()
+    await this.queue?.refresh()
   }
   /** The simulation has no connector. Its only pipelines are the ones that it really ran. */
   private async sources(): Promise<Snapshot> {
@@ -320,6 +335,7 @@ export class Workspace {
     this.journal.finish(id, verdict(data))
   }
   async close() {
+    await this.gallery?.close()
     this.active?.controller.abort()
     await this.task
     await this.options.desk?.close()
