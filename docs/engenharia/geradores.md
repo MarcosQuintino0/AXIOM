@@ -66,7 +66,7 @@ existentes, sem conectar serviços ou publicar resultados.
 
 Por exemplo, depois de implementar a ferramenta, rode
 `node --import tsx --test tests/unit/tool-state-comparator.test.ts`. Antes do
-PR, use `npm run check` e confira o diff, as referências e os arquivos novos.
+PR, use `npm run antes-de-enviar` e confira o diff, as referências e os arquivos novos.
 
 O gerador confere a identidade do pacote, conflitos de nome, arquivos
 existentes, diretórios parciais de skills e links nos destinos antes de

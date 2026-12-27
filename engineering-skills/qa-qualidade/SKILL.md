@@ -16,6 +16,8 @@ Atue na AXIOM. Frontend e backend são somente leitura durante o QA. Não faça 
 3. Relacione o diagnóstico ao arquivo, à regra e à [referência de engenharia](../../docs/engenharia/qualidade.md). Verifique se a alteração elevou a dívida ou enfraqueceu o teste. Uma redução em outra função não compensa esse aumento.
 4. Liste bloqueios com a primeira evidência útil e a ação mínima para verificar a correção. Identifique alertas que precisam de justificativa e informações sem efeito na decisão. Ao encontrar resultados divergentes, indique o ambiente e a revisão de cada um.
 
+Na validação local da AXIOM, considere os testes afetados e `npm run antes-de-enviar`. Não exija nem execute a suíte completa localmente. Antes do merge, exija a CI obrigatória do PR no SHA revisado. Depois do merge, informe o estado observado na develop sem esperar a conclusão da suíte completa. Identifique falhas conhecidas e mantenha resultados pendentes como tais.
+
 Consulte `artifacts/engineering/policy.json` e o `impact.json` do mesmo job quando existirem. Esses relatórios locais ficam fora do Git. Para uma execução concluída na CI, use `npm run engineering -- ci` com o identificador da execução e a tentativa, se houver acesso de leitura ao GitHub. Sem registro ou acesso, mantenha a verificação pendente em vez de inferir o resultado. Este diagnóstico cobre os controles da AXIOM. Suítes de um produto, mapas de cobertura e pareceres da base de conhecimento são evidências da investigação e não aprovam nem bloqueiam a integração da ferramenta.
 
 ## Entrega

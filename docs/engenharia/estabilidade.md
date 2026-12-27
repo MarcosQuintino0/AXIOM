@@ -1,8 +1,8 @@
 # Estabilidade e verificações periódicas
 
-Rode `npm run test:stability` com Chromium instalado para executar duas vezes
-a mesma lista de testes. Cada arquivo usa um processo separado. Para limitar
-o ensaio aos unitários, rode `npm run test:stability -- --unit`.
+O workflow de manutenção executa `npm run test:stability` com Chromium para
+rodar duas vezes a mesma lista de testes. Cada arquivo usa um processo separado.
+Localmente, reproduza apenas os casos afetados, sem repetir a suíte completa.
 
 O relatório fica em `artifacts/engineering/stability.json` ou
 `artifacts/engineering/stability-unit.json`. Uma falha seguida por sucesso

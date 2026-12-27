@@ -83,7 +83,7 @@ comum, conferido por `npm run lint:architecture`. A decisão está no
    `run`, por exemplo, confirme a validação do plano, a observação retornada e
    o resultado persistido. Use `npm run example` para verificar o ciclo
    integrado em laboratório.
-3. Execute `npm run check` e siga os [padrões de engenharia](padroes.md).
+3. Execute `npm run antes-de-enviar` e siga os [padrões de engenharia](padroes.md).
    Atualize as instruções que o operador usa quando mudar um comando ou
    contrato.
 

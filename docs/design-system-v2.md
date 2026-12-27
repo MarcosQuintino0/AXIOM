@@ -938,7 +938,7 @@ node --import tsx --test tests/unit/axiom-design.test.ts tests/unit/axiom-design
 
 O primeiro compara a tabela do [design system](design-system.md) com os tokens, procura cor fora de `tokens.ts` e confere se as peças escapam texto externo. Inclua ali cada peça nova que recebe texto. O segundo confere as tabelas deste guia e o [contraste das oito combinações](#teste-das-oito-combinações).
 
-Antes de entregar, siga também as verificações do projeto, com `npm run check`.
+Antes do push, teste as telas afetadas e rode `npm run antes-de-enviar`.
 
 ### Paridade com a referência
 

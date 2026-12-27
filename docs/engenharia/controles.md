@@ -6,10 +6,12 @@ Use Node 24 e `npm ci`. A suíte requer Chromium. Confira a
 | Momento | Comando | O que verifica |
 | --- | --- | --- |
 | Durante a edição | `npm run typecheck` e `npm run lint:integrity` | Tipos, rascunhos e integridade básica dos testes |
-| Antes do commit | `npm run quality` | Perfil `static` com todos os controles estáticos e catálogo |
-| Antes do PR | `npm run check` | Perfil `check` com verificações estáticas, build e suíte |
-| Repetição da suíte | `npm run gates:test` | Perfil `test` com build e suíte |
-| Candidata | `npm run gates:release` | Perfil `release` com todos os controles anteriores e o exemplo |
+| Durante a edição, se necessário | `npm run quality` | Perfil `static` com controles estáticos e catálogo |
+| Antes do push | `npm run antes-de-enviar` | Compilação, verificadores e testes ligados à mudança |
+| Antes do merge | `gh pr checks NUMERO --watch` | Controles obrigatórios da CI do PR no SHA revisado |
+| Após o merge | Conferência de entrega do projeto | Commit em `origin/develop` e estado atual da CI, sem esperar a suíte completa |
+
+Não rode a suíte completa localmente. Para o fechamento, atualize as referências antes da [conferência de entrega](../governanca/branches.md#conferência-de-entrega).
 
 Abra `artifacts/engineering/gates-static.html` ou troque `static` pelo nome
 do perfil. O JSON de mesmo nome contém hora UTC, comando, duração, código
@@ -19,8 +21,8 @@ integrar, confira também a [política de revisão](../governanca/qualidade.md).
 
 ## Como ler o resultado
 
-- **Obrigatório**. Corrija a primeira falha, rode de novo o comando da linha
-  e depois o perfil completo. Uma verificação ausente ou duplicada bloqueia
+- **Obrigatório**. Corrija a primeira falha, repita a verificação afetada
+  e confira a nova CI do PR. Uma verificação ausente ou duplicada bloqueia
   a decisão. O [teste de integridade](integridade.md) recusa rascunhos e
   testes desativados. A [instalação do pacote](../../tests/contracts/consumer-install.test.ts)
   usa um consumidor temporário e o cache do npm após `npm ci`.
@@ -57,7 +59,7 @@ conversão. O controle detecta a presença do texto. A revisão avalia se faz
 sentido. Blocos `catch` vazios em `src` e `scripts` bloqueiam a mudança.
 
 Em PRs o trabalho Linux fornece a [cobertura diferencial](cobertura.md)
-com `npm run coverage` e aplica `npm run coverage:diff -- --strict`.
+a partir das partes do plano e aplica `npm run coverage:diff -- --strict`.
 Confira as linhas descobertas e as lacunas de medição.
 Os relatórios de engenharia ficam nos artefatos da CI por 30 dias. A criação
 de uma candidata local não autoriza publicar a versão na main.

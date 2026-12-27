@@ -34,4 +34,4 @@ Uma renomeação, uma mudança de arquivo ou a extração de um auxiliar pode ge
 
 A análise estática não executa testes. Uma asserção diferente pode cobrir outro comportamento. Parâmetros de uma função auxiliar, imports dinâmicos, reexportações, propriedades computadas dinamicamente e funções de teste referenciadas pelo nome podem escapar da análise. A contagem também pode agrupar vários casos com o mesmo título. Mudar uma expectativa de negócio para outra com a mesma estrutura exige revisão humana.
 
-Use `node --import tsx --test tests/contracts/integrity.test.ts` para verificar o controle com entradas sintéticas. Mantenha a suíte completa e a revisão independente previstas nos [padrões de engenharia](padroes.md).
+Use `node --import tsx --test tests/contracts/integrity.test.ts` para verificar o controle com entradas sintéticas. Mantenha a revisão independente e confira a CI do PR conforme os [padrões de engenharia](padroes.md).

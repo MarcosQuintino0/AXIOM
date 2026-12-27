@@ -1,0 +1,1 @@
+Claude e Codex passam a usar testes direcionados e `npm run antes-de-enviar` no desenvolvimento da AXIOM. Após aprovação do PR e confirmação do merge, a suíte completa da develop continua em segundo plano. Impacto PATCH.
