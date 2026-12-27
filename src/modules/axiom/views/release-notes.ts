@@ -31,7 +31,7 @@ const kinds: Record<NoteKind, { title: string; text: string }> = {
 const requested = ({ kind }: NoteRequest) =>
   mark('run', 'bookmark', `Solicitada · ${kinds[kind].title}`)
 
-type RowTicket = Pick<NoteTicket, 'id' | 'title' | 'source'>
+type RowTicket = Pick<NoteTicket, 'id' | 'code' | 'title' | 'source'>
 
 /** The class `ticket` is what the search of the page filters. */
 function row(ticket: RowTicket, request?: NoteRequest) {
@@ -40,9 +40,9 @@ function row(ticket: RowTicket, request?: NoteRequest) {
     href: noteHref(ticket.id),
     label,
     kind: request ? 'outline' : 'soft',
-    name: `${label} do chamado ${ticket.id}`,
+    name: `${label} do chamado ${ticket.code}`,
   })
-  return `<li class="ticket v2-note"><div class="v2-note-text"><strong>${esc(ticket.title)}</strong><small>Chamado ${esc(ticket.id)} · ${esc(ticket.source)}</small></div><div class="v2-row">${request ? requested(request) : ''}${open}</div></li>`
+  return `<li class="ticket v2-note"><div class="v2-note-text"><strong>${esc(ticket.title)}</strong><small>Chamado ${esc(ticket.code)} · ${esc(ticket.source)}</small></div><div class="v2-row">${request ? requested(request) : ''}${open}</div></li>`
 }
 
 function group(title: string, rowsHtml: string[]) {
@@ -80,7 +80,10 @@ export function releaseNotes(props: Props) {
   const requests = space.notes.list()
   const taken = new Set(requests.map((request) => request.ticket))
   const saved = requests.map((request) =>
-    row(known.get(request.ticket) ?? { id: request.ticket, ...missing }, request),
+    row(
+      known.get(request.ticket) ?? { id: request.ticket, code: request.ticket, ...missing },
+      request,
+    ),
   )
   const free = tickets.filter((ticket) => !taken.has(ticket.id)).map((ticket) => row(ticket))
   const list = saved.length + free.length
@@ -112,6 +115,15 @@ const undo = ({ key }: Props, id: string) =>
     kind: 'link',
   })
 
+/** Says where the marked choice came from, so that nobody takes it for a decision. */
+function hint({ type, suggestion }: NoteTicket) {
+  if (!type) return ''
+  const text = suggestion
+    ? `O item é do tipo ${type}, por isso ${kinds[suggestion].title} já vem marcado. Confira antes de solicitar.`
+    : `O item é do tipo ${type}, que não indica um modelo. Escolha o que combina.`
+  return `<p class="v2-fine">${esc(text)}</p>`
+}
+
 function requestBlock(props: Props, ticket: NoteTicket, request: NoteRequest | undefined) {
   const form = v2Form({
     csrf: props.key,
@@ -123,7 +135,7 @@ function requestBlock(props: Props, ticket: NoteTicket, request: NoteRequest | u
     bodyHtml: choices({
       name: 'kind',
       legend: 'Tipo da Release Note',
-      selected: request?.kind ?? '',
+      selected: request?.kind ?? ticket.suggestion ?? '',
       required: true,
       options: noteKinds.map((kind) => ({ value: kind, ...kinds[kind] })),
     }),
@@ -137,20 +149,23 @@ function requestBlock(props: Props, ticket: NoteTicket, request: NoteRequest | u
       title: request ? 'Sua solicitação' : 'Escolha o tipo',
       asideHtml: mark('idle', 'clock', 'Modelos em breve'),
     },
-    request ? state(request) : intro,
+    request ? state(request) : intro + hint(ticket),
     `<div class="v2-start">${form}</div>`,
     request ? undo(props, ticket.id) : '',
   )
 }
 
-function ticketBlock({ summary, description, criteria }: NoteTicket) {
+function ticketBlock({ summary, description, criteria, unread }: NoteTicket) {
   const items = criteria.map((item) => `<li>${esc(item)}</li>`).join('')
   const told = summary || description
+  const none = unread
+    ? 'A descrição ainda não foi lida no Zoho. Atualize a página em alguns instantes.'
+    : 'O chamado não trouxe descrição.'
   return block(
     { id: 'source', icon: 'clipboard-list', title: 'O que o chamado pede' },
     summary && `<p>${esc(summary)}</p>`,
     description && `<p class="v2-literal">${esc(description)}</p>`,
-    told ? '' : '<p>O chamado não trouxe descrição.</p>',
+    told ? '' : `<p>${none}</p>`,
     items && `<h3>Critérios de aceite</h3><ul>${items}</ul>`,
   )
 }
@@ -177,10 +192,13 @@ export function releaseNote(props: Props) {
   const ticket = findNoteTicket(space, id)
   const request = space.notes.find(ticket?.id ?? id)
   if (ticket) {
-    const links = trail(toList(), crumbLink(ticket.href, `Chamado ${ticket.id}`, 'clipboard-list'))
+    const links = trail(
+      toList(),
+      crumbLink(ticket.href, `Chamado ${ticket.code}`, 'clipboard-list'),
+    )
     const title = pageTitle({
       title: `Release Note: ${ticket.title}`,
-      subtitle: `Chamado ${ticket.id} · ${ticket.source}`,
+      subtitle: `Chamado ${ticket.code} · ${ticket.source}`,
     })
     return reader(links + title, ticketBlock(ticket) + requestBlock(props, ticket, request))
   }

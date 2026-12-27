@@ -153,13 +153,17 @@ test('the ticket is the only content, before and after an investigation', async 
   assert.equal(show(market, 'view=mission-note&id=' + ticket.id), before)
   assert.doesNotMatch(before, /4\.18\.|Laboratório|CT-0|Defeito do produto|Executor/)
   assert.deepEqual(Object.keys(present(findNoteTicket(market, attempt.id))).toSorted(), [
+    'code',
     'criteria',
     'description',
     'href',
     'id',
     'source',
+    'suggestion',
     'summary',
     'title',
+    'type',
+    'unread',
   ])
   await ask(market, attempt.id, 'bug')
   assert.deepEqual(

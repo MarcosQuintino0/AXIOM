@@ -4,12 +4,14 @@ import { controls } from './styles-controls.js'
 import { data } from './styles-data.js'
 import { evolution } from './styles-evolution.js'
 import { flowStyles } from './styles-flow.js'
+import { galleryStyles } from './styles-gallery.js'
 import { inboxStyles } from './styles-inbox.js'
 import { knowledgeStyles } from './styles-knowledge.js'
 import { layout } from './styles-layout.js'
 import { missionStyles } from './styles-missions.js'
 import { notesStyles } from './styles-notes.js'
 import { proofStyles } from './styles-proof.js'
+import { qaQueueStyles } from './styles-qa-queue.js'
 import { repoStyles } from './styles-repos.js'
 import { resultsStyles } from './styles-results.js'
 import { testsStyles } from './styles-tests.js'
@@ -32,7 +34,9 @@ export const styles =
   v2PanelStyles +
   v2PageStyles +
   detailStyles +
+  galleryStyles +
   proofStyles +
   inboxStyles +
   notesStyles +
+  qaQueueStyles +
   resultsStyles

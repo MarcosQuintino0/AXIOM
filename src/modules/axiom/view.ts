@@ -108,11 +108,19 @@ const missionAliases = new Map([
 const following = new Set(['home', 'suites', 'suite', 'runs', 'run', 'history'])
 const staleAfter = 30 * 60_000
 
+/** Whether the Zoho data of this page is still being read. */
+function isReading({ queue }: Workspace, view: string, id: string) {
+  if (view === 'ticket') return !!queue?.detail(id).busy
+  return view === 'home' && !!queue?.busy
+}
 /** Whether the page keeps itself current: a running flow, or a pipeline that can still change. */
 function isLive(space: Workspace, view: string, params: URLSearchParams) {
   if (view === 'flow')
     return !params.has('step') && space.active?.id === params.get('id') && !space.active?.paused
-  return following.has(view) && (space.details.loading || space.snapshot.pipelines.some(isOpen))
+  return (
+    isReading(space, view, params.get('id') ?? '') ||
+    (following.has(view) && (space.details.loading || space.snapshot.pipelines.some(isOpen)))
+  )
 }
 
 /** What changes between the screens of a product and those of the simulated investigations. */

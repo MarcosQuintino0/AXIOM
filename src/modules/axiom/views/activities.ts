@@ -123,6 +123,16 @@ function queue(space: Workspace, show: Show) {
   )
 }
 
+/** The board of Zoho has its own place in the main page, with the current columns. */
+const queued = ({ queue: board }: Workspace) =>
+  board?.reading
+    ? notice(
+        'run',
+        `${plural(board.reading.tickets.length, 'chamado', 'chamados')} do Zoho na Fila de QA.`,
+        { actionHtml: linkButton({ href: href('home') + '#fila-qa', label: 'Abrir Fila de QA' }) },
+      )
+    : ''
+
 /** Chamados. */
 export function activities(props: Props) {
   const { space, params } = props
@@ -139,6 +149,7 @@ export function activities(props: Props) {
       .filter((gap) => gap.startsWith('Zoho'))
       .map((gap) => notice('warn', gap))
       .join('') +
+    queued(space) +
     queue(space, show)
   )
 }

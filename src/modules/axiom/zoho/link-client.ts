@@ -2,13 +2,15 @@ import { isRecord } from '../../../contracts/record.js'
 import { failure, type LinkFailure } from './link-failure.js'
 import type { Credentials, Secrets } from './link-model.js'
 import { type Answer, send } from './link-transport.js'
+import { routeUrl, type SprintsRoute } from './sprints-routes.js'
 
 const tokenUrl = 'https://accounts.zoho.com/oauth/v2/token'
-const teamsUrl = 'https://sprintsapi.zoho.com/zsapi/teams/'
 /** Registered for the Self Client in the guide. Nothing listens on it. */
 const redirectUri = 'https://localhost.com'
 const maxTokenBytes = 16 * 1024
 const maxTeamsBytes = 1024 * 1024
+/** A description may carry its images inside the text. */
+const maxReadBytes = 8 * 1024 * 1024
 const maxLifetimeSeconds = 3600
 
 export interface Access {
@@ -60,7 +62,27 @@ function reasonText(payload: unknown): string {
     .join(' ')
 }
 
-/** The only two addresses used by the link, with one attempt per call. */
+const reading = (route: SprintsRoute, token: string) => ({
+  url: routeUrl(route),
+  method: 'GET' as const,
+  headers: { accept: 'application/json', authorization: `Zoho-oauthtoken ${token}` },
+})
+
+/** An access that ended. Zoho uses its own code under HTTP 400, besides HTTP 401. */
+const expired = ({ status, payload }: Answer) =>
+  status === 401 || (status === 400 && isRecord(payload) && String(payload.code) === '7700')
+
+/** Failures that end a reading and say nothing about the link itself. */
+function readFailure(answer: Answer): LinkFailure {
+  const { status, payload } = answer
+  const unavailable = serviceFailure(answer)
+  if (unavailable) return unavailable
+  if (status === 403 || /scope/i.test(reasonText(payload))) return failure('readScope')
+  if (status === 404) return failure('notFound')
+  return failure(status >= 400 ? 'readRefused' : 'unrecognized')
+}
+
+/** The token address and the fixed reading routes, with one attempt per call. */
 export class ZohoClient {
   readonly #fetch: typeof fetch
   readonly #now: () => number
@@ -105,9 +127,7 @@ export class ZohoClient {
     const answer = await send(
       this.#fetch,
       {
-        url: teamsUrl,
-        method: 'GET',
-        headers: { accept: 'application/json', authorization: `Zoho-oauthtoken ${token}` },
+        ...reading({ kind: 'teams' }, token),
         maxBytes: maxTeamsBytes,
       },
       cancelled,
@@ -118,9 +138,22 @@ export class ZohoClient {
     if (unavailable) throw unavailable
     // The scope comes first: Zoho may report it under HTTP 401, and renewing would not fix it.
     if (status === 403 || /scope/i.test(reasonText(payload))) throw failure('scope')
-    if (status === 401) return false
-    if (status === 400 && isRecord(payload) && String(payload.code) === '7700') return false
+    if (expired(answer)) return false
     throw failure(status >= 400 ? 'refused' : 'unrecognized')
+  }
+
+  /** Reads one route. Returns undefined only when the access token expired. */
+  async read(route: SprintsRoute, { token }: Access, cancelled: AbortSignal) {
+    const answer = await send(
+      this.#fetch,
+      { ...reading(route, token), maxBytes: maxReadBytes },
+      cancelled,
+    )
+    const { ok, payload } = answer
+    const accepted = isRecord(payload) && [undefined, 'success'].some((it) => it === payload.status)
+    if (ok && accepted) return payload
+    if (expired(answer) && !/scope/i.test(reasonText(payload))) return undefined
+    throw readFailure(answer)
   }
 
   async #token(fields: Record<string, string>, cancelled: AbortSignal) {
