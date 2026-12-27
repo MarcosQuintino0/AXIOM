@@ -6,7 +6,6 @@ import { automations } from '../health.js'
 import { authorizedOrigin } from '../probes.js'
 import type { Workspace } from '../workspace.js'
 import { readable } from './flow-record.js'
-import { mark } from './setup-parts.js'
 
 const solutions: readonly (readonly [RegExp, string])[] = [
   [
@@ -59,19 +58,8 @@ const origin = (demo: boolean): Fact[] =>
   demo ? [{ name: 'Origem', value: 'Exemplo sintético, sem conexão' }] : []
 const readOnly: Fact = { name: 'Permissão', value: 'Somente leitura' }
 
-/** A registered product only has simulated tickets. That is a choice, not a failure. */
-const zohoOff = () =>
-  panel(
-    'Zoho Sprints',
-    stack(
-      '<p>Os chamados deste produto são simulados.</p>',
-      facts([{ name: 'Chamados', value: 'Simulados' }]),
-    ),
-    mark('idle', 'dash', 'Desligado'),
-  )
-
 function zoho({ profile, snapshot, options, product }: Workspace) {
-  if (product) return zohoOff()
+  if (product) return ''
   const { ids } = profile.sources
   const read = snapshot.tickets.filter((ticket) => ids.includes(ticket.id)).length
   return source(

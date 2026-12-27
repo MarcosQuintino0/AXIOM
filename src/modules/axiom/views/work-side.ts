@@ -3,6 +3,7 @@ import { plural } from '../format.js'
 import type { Automation } from '../health.js'
 import { authorizedOrigin } from '../probes.js'
 import type { Workspace } from '../workspace.js'
+import { linkLabel } from './zoho.js'
 
 /** The configured lab address, or why it cannot be used. */
 export function target(space: Workspace) {
@@ -14,9 +15,9 @@ export function target(space: Workspace) {
   }
 }
 
-/** A registered product has no Zoho connection yet. */
+/** A verified connection does not mean any tickets were read. */
 function ticketFact(space: Workspace) {
-  if (space.product) return 'Desligado'
+  if (space.product) return linkLabel(space.zohoPending ? 'unverified' : space.zoho?.status().state)
   const simulatedIds = new Set(space.arrivals().map((item) => item.id))
   const read = space.snapshot.tickets.filter((item) => !simulatedIds.has(item.id)).length
   const configured = space.profile.sources.ids.length

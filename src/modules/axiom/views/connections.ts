@@ -3,6 +3,7 @@ import type { Props } from './props.js'
 import { assistantsSection } from './setup-assistants.js'
 import { syncForm } from './shared.js'
 import { solution, sourcePanels } from './tests-sources.js'
+import { zohoPanel } from './zoho.js'
 
 /** Each gap says what was not read and what to do about it. */
 function missing(gaps: string[]) {
@@ -14,10 +15,11 @@ export function connections(props: Props) {
   const { space } = props
   return (
     pageHeader({
-      title: 'Conexões',
+      title: space.product ? 'Integrações' : 'Conexões',
       subtitle: 'De onde a AXIOM lê e com qual acesso',
       actionsHtml: syncForm(props),
     }) +
+    zohoPanel(props) +
     missing(space.snapshot.gaps) +
     sourcePanels(space) +
     assistantsSection(space)

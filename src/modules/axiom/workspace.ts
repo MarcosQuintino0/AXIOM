@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 
 import type { TicketEvidence } from '../../context/evidence-types.js'
@@ -17,6 +18,8 @@ import type { Product } from './products.js'
 import { ReleaseNoteStore } from './release-note-store.js'
 import { fullReading, type Pipeline, syncSources } from './sources.js'
 import { runSuite } from './suite.js'
+import { type ZohoLink, zohoLink } from './zoho/link.js'
+import { zohoVault } from './zoho/vault.js'
 
 interface Session {
   id: string
@@ -32,6 +35,8 @@ export interface Options {
   delay: number
   advisor?: typeof advise
   github?: GitHub
+  /** One link per registered product. Tests inject a synthetic service. */
+  linkFor?: (productId: string) => ZohoLink
   /** Only the fictional Mercado Demo has missions. The workspace closes them. */
   desk?: Missions
   /** Real runs of the synthetic automation of Mercado Demo. The workspace closes them. */
@@ -50,6 +55,13 @@ const skipped = (known: Pipeline[], read: Pipeline[]) =>
     const before = known.filter((run) => run.project === project)
     return before.length > 0 && !before.some((run) => read.some(sameRun(run)))
   })
+
+function connection(options: Options, product?: Product) {
+  if (!product || options.demo) return undefined
+  if (options.linkFor) return options.linkFor(product.id)
+  if (process.platform !== 'win32') return undefined
+  return zohoLink(zohoVault(resolve(options.folder), product.id))
+}
 
 function annotations(index: number, data: Analysis) {
   if (index === 1 && data.advice) return ['Sugestão de IA · ' + data.advice]
@@ -89,6 +101,9 @@ export class Workspace {
   readonly notes: ReleaseNoteStore
   readonly details: Details
   private readonly github: GitHub
+  readonly zoho: ZohoLink | undefined
+  /** No startup query for other registered products in single-product mode. */
+  zohoPending = false
   /** When the pipelines were last read. It changes more often than `updated`. */
   readAt = 0
   private triedAt = 0
@@ -99,6 +114,7 @@ export class Workspace {
     readonly options: Options,
     public product?: Product,
   ) {
+    this.zoho = connection(options, product)
     const { teamId, projectId, sprintId, host } = profile.sources.zoho
     const partition = product
       ? JSON.stringify(['product', product.id])
@@ -138,10 +154,11 @@ export class Workspace {
   }
   private async load(): Promise<void> {
     const { generation } = this
-    const read = await this.sources()
+    const [read] = await Promise.all([this.sources(), this.zoho?.sync()])
     if (generation !== this.generation) return this.load()
     const arrivals = this.arrivals()
     this.snapshot = { ...read, tickets: [...arrivals.map(ticketOf), ...read.tickets] }
+    this.zohoPending = false
     this.updated = new Date().toISOString()
     this.readAt = this.triedAt = Date.now()
   }
