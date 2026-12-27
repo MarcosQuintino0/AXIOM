@@ -28,7 +28,7 @@ import type {
 } from '../missions/model.js'
 import { teamOf } from '../missions/team.js'
 import { attemptName } from './mission-attempts.js'
-import { dollars, modeName } from './mission-mode.js'
+import { modeName } from './mission-mode.js'
 import {
   agentDetail,
   baseName,
@@ -53,15 +53,15 @@ const roleWords: [RoleKind, string, string][] = [
 ]
 const joined = new Intl.ListFormat('pt-BR')
 function teamText(effort: Effort) {
-  const { roles, limitMinutes } = teamOf(effort)
+  const { roles } = teamOf(effort)
   const parts = roleWords.flatMap(([kind, one, many]) => {
     const total = roles.filter((role) => role.kind === kind).length
     return total ? [plural(total, one, many)] : []
   })
-  return `${joined.format(parts)} · até ${limitMinutes} min`
+  return joined.format(parts)
 }
 
-function effortChoice(selected: Effort, limits?: Readonly<Record<Effort, number>>) {
+function effortChoice(selected: Effort) {
   return choices({
     name: 'effort',
     legend: 'Esforço',
@@ -69,8 +69,7 @@ function effortChoice(selected: Effort, limits?: Readonly<Record<Effort, number>
     options: offered.map((effort) => ({
       value: effort,
       title: effortNames[effort],
-      text:
-        teamText(effort) + (limits ? ` · limite de ${dollars(limits[effort])} com o Claude` : ''),
+      text: teamText(effort),
     })),
   })
 }
@@ -108,7 +107,7 @@ function startBlock(props: MissionProps, ticket: TicketView) {
     icon: 'scan-search',
     kind: 'primary',
     fields: { expected: nextNumber(desk, ticket.id) },
-    bodyHtml: modeChoice(desk) + effortChoice('light', desk.realAgents?.limitUsd),
+    bodyHtml: modeChoice(desk) + effortChoice('light'),
   })
   const custom = v2Link({
     href: href('mission-team', { id: ticket.id }),
@@ -217,7 +216,7 @@ function realTeam({ desk, key }: MissionProps, ticket: TicketView, selected: Eff
     icon: 'scan-search',
     kind: 'primary',
     fields: { expected: nextNumber(desk, ticket.id), mode: 'agents' },
-    bodyHtml: effortChoice(selected, desk.realAgents?.limitUsd),
+    bodyHtml: effortChoice(selected),
   })
   return block(
     { id: 'real', icon: 'users', title: 'Agentes do Claude' },

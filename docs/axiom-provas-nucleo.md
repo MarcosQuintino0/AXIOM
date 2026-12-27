@@ -4,7 +4,7 @@ O motor de investigações pode guardar uma prova de cada teste que executa. A p
 
 ## Ligar
 
-Abra o painel com `AXIOM_PROOFS=1`. Sem essa variável, nenhum navegador abre e nada é gravado. Cada execução gravada abre um navegador por alguns segundos, por isso a investigação demora mais. O tempo da gravação conta no limite de tempo da tentativa.
+Abra o painel com `AXIOM_PROOFS=1`. Sem essa variável, nenhum navegador abre e nada é gravado. Cada execução gravada abre um navegador por alguns segundos, por isso a investigação demora mais. A duração da gravação entra no tempo ativo exibido.
 
 ## O que é guardado
 

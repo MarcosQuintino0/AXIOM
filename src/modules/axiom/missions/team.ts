@@ -11,13 +11,13 @@ interface Profile {
   executors: number
   coordinator: boolean
   reviewer: boolean
-  minutes: number
 }
+/** An effort chooses who takes part. It never limits time or cost. */
 const profiles: Readonly<Record<Effort, Profile>> = {
-  light: { executors: 1, coordinator: false, reviewer: false, minutes: 20 },
-  moderate: { executors: 1, coordinator: false, reviewer: true, minutes: 35 },
-  high: { executors: 2, coordinator: true, reviewer: true, minutes: 50 },
-  maximum: { executors: 3, coordinator: true, reviewer: true, minutes: 80 },
+  light: { executors: 1, coordinator: false, reviewer: false },
+  moderate: { executors: 1, coordinator: false, reviewer: true },
+  high: { executors: 2, coordinator: true, reviewer: true },
+  maximum: { executors: 3, coordinator: true, reviewer: true },
 }
 const isEffort = (value: string): value is Effort => Object.hasOwn(profiles, value)
 
@@ -35,7 +35,7 @@ export function readClient(value: string): AgentClient {
 
 /** Build the team of an effort. A kind that is not informed uses the simulated agent. */
 export function teamOf(effort: Effort, clients: Partial<Record<RoleKind, AgentClient>> = {}): Team {
-  const { executors, coordinator, reviewer, minutes } = profiles[effort]
+  const { executors, coordinator, reviewer } = profiles[effort]
   const role = (kind: RoleKind, number = 1): Role => ({
     kind,
     number,
@@ -43,7 +43,6 @@ export function teamOf(effort: Effort, clients: Partial<Record<RoleKind, AgentCl
   })
   return {
     effort,
-    limitMinutes: minutes,
     roles: [
       ...(coordinator ? [role('coordinator')] : []),
       ...Array.from({ length: executors }, (_, index) => role('executor', index + 1)),

@@ -19,7 +19,6 @@ export interface Role {
 export interface Team {
   effort: Effort
   roles: Role[]
-  limitMinutes: number
   /** Real agents plan and review. Absent in the simulation, which uses the catalog. */
   mode?: 'agents'
 }
@@ -249,12 +248,12 @@ export type Phase = 'ticket' | 'sources' | 'impact' | 'plan' | 'run' | 'review' 
 type EndReason =
   | ''
   | 'environment-changed'
-  | 'time-limit'
   | 'cancelled'
   | 'error'
   /** A real agent gave no usable answer. */
   | 'agent-failed'
-  /** The cost limit of the investigation was reached. */
+  /** Only in older records, whose efforts had limits of time and cost. */
+  | 'time-limit'
   | 'budget'
 
 export interface CaseResult {
@@ -365,7 +364,7 @@ export interface AttemptView extends AttemptSummary {
   turns?: AgentTurn[]
   /** Cases that the real reviewer wrote and the laboratory executed. */
   reviewCases?: CaseView[]
-  /** Sum of the costs that the client informed, in dollars. */
+  /** Cost of the calls that ended, in dollars. Absent when the client did not inform one of them. */
   spentUsd?: number
 }
 
@@ -435,7 +434,7 @@ export interface MissionReads {
   /** Real clients may be chosen, because the operator enabled them. */
   readonly allowAssistant: boolean
   /** Real investigations may be started. Absent when the operator did not accept the cost. */
-  readonly realAgents?: { limitUsd: Readonly<Record<Effort, number>> }
+  readonly realAgents?: boolean
 }
 
 /** A refused action, with a sentence for the person. */

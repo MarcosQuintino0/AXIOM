@@ -14,8 +14,6 @@ export interface AgentCall {
   context: string
   /** JSON Schema of the answer. The caller still validates what arrives. */
   schema: object
-  /** Limit that the client applies to this call, in dollars. */
-  budgetUsd: number
 }
 export interface AgentReply {
   /** Structured answer, not validated. */
@@ -42,7 +40,6 @@ export class AgentFailure extends Error {
   }
 }
 
-const TIMEOUT_MS = 300_000
 const MAX_CONTEXT_BYTES = 200_000
 
 const messages = {
@@ -79,8 +76,6 @@ function argumentsOf(call: AgentCall): string[] {
     models[call.role],
     '--effort',
     'medium',
-    '--max-budget-usd',
-    call.budgetUsd.toFixed(2),
     '--system-prompt',
     call.system,
     '--json-schema',
@@ -162,7 +157,7 @@ export function createClaudeAgent(settings: RunSettings = {}): Agent {
         keepFailure: true,
         read: (stdout: Buffer) => replyOf(stdout, models[call.role]),
       }
-      return await runClient(run, { timeoutMs: TIMEOUT_MS, ...settings }, signal)
+      return await runClient(run, settings, signal)
     } catch (error) {
       // Raw errors may carry paths or output, so no cause is attached.
       throw error instanceof AgentFailure ? error : new AgentFailure(failureText(error))

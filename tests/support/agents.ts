@@ -117,10 +117,11 @@ export async function agentBench(
   t: TestContext,
   script: Script = {},
   options: {
-    limit?: number
-    costUsd?: number
+    /** `unknown` is a client that does not inform the cost. */
+    costUsd?: number | 'unknown'
     refuse?: string | undefined
     proofs?: ProofOptions
+    clock?: () => number
   } = {},
 ) {
   const folder = await mkdtemp(join(tmpdir(), 'axiom-agents-'))
@@ -133,10 +134,13 @@ export async function agentBench(
       signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true })
     })
     const answer = Promise.resolve().then(() => (script[asked.task] ?? standard[asked.task])(asked))
-    return replyOf(await Promise.race([answer, aborted]), options.costUsd)
+    const { costUsd } = options
+    const reply = replyOf(await Promise.race([answer, aborted]))
+    if (costUsd === undefined) return reply
+    return { ...reply, costUsd: costUsd === 'unknown' ? undefined : costUsd }
   }
   const opened: Missions[] = []
-  const open = (enabled = true, limit = options.limit ?? 5) => {
+  const open = (enabled = true) => {
     const missions = new Missions({
       folder,
       catalog,
@@ -145,12 +149,8 @@ export async function agentBench(
       allowAssistant: true,
       delay: 0,
       ...(options.proofs && { proofs: options.proofs }),
-      ...(enabled && {
-        agents: {
-          ask,
-          limitUsd: { light: limit, moderate: limit, high: limit, maximum: limit },
-        },
-      }),
+      ...(options.clock && { clock: options.clock }),
+      ...(enabled && { agents: { ask } }),
     })
     opened.push(missions)
     return missions

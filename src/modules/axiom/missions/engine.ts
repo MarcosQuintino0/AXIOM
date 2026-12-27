@@ -113,7 +113,7 @@ function recover(ports: Ports): void {
 export class Missions implements MissionReads {
   readonly catalog: Catalog
   readonly allowAssistant: boolean
-  readonly realAgents?: Pick<MissionAgents, 'limitUsd'>
+  readonly realAgents?: boolean
   private readonly ports: Ports
   private readonly queue: Queue
   private readonly desk: Desk
@@ -123,7 +123,7 @@ export class Missions implements MissionReads {
     this.catalog = options.catalog
     this.allowAssistant = options.allowAssistant
     const agents = options.allowAssistant ? options.agents : undefined
-    if (agents) this.realAgents = { limitUsd: agents.limitUsd }
+    if (agents) this.realAgents = true
     this.ports = {
       store: new Store(options.folder),
       catalog: options.catalog,

@@ -19,7 +19,6 @@ const call: AgentCall = {
   system: 'Instrução fixa.',
   context: 'contexto-sintético --model outro',
   schema: { type: 'object' },
-  budgetUsd: 0.5,
 }
 const live = () => new AbortController().signal
 
@@ -69,7 +68,7 @@ test('a structured answer keeps its words, its remark and its metadata', async (
   assert.equal(request.command, 'claude')
   assert.equal(after('--tools'), '')
   assert.equal(after('--effort'), 'medium')
-  assert.equal(after('--max-budget-usd'), '0.50')
+  assert.ok(!request.args.includes('--max-budget-usd'))
   assert.equal(after('--model'), 'claude-sonnet-5-6')
   for (const flag of ['--restricted', '--safe-mode', '--strict-mcp-config'])
     assert.ok(request.args.includes(flag), flag)

@@ -3,6 +3,7 @@ import { esc } from '../design/components.js'
 import { disclosure, records } from '../design/v2-detail.js'
 import { when } from '../format.js'
 import type { AttemptView } from '../missions/model.js'
+import { usesRealClient } from '../missions/team.js'
 import { spent } from './mission-agents.js'
 import {
   act,
@@ -17,15 +18,16 @@ import {
 
 /** Name, effort, active time and cost, from the records of the attempt. */
 function summary(attempt: AttemptView) {
-  const { roles, effort, limitMinutes } = attempt.team
+  const { roles, effort } = attempt.team
   const team = roles.map((role) => agentName(role, role.kind === 'executor')).join(', ')
+  const simulationCost = usesRealClient(attempt.team) ? 'custo desconhecido' : 'sem custo'
   const cost = isReal(attempt)
     ? spent(
         (attempt.turns ?? []).reduce((total, turn) => total + turn.durationMs, 0),
         attempt.spentUsd,
       )
-    : 'sem custo'
-  return `<p class="v2-quiet">${esc(effortNames[effort])} · ${esc(team)}</p><p class="v2-quiet">Tempo ativo ${duration(attempt.usedMs)} de ${limitMinutes} min · Agentes: ${esc(cost)}</p>`
+    : simulationCost
+  return `<p class="v2-quiet">${esc(effortNames[effort])} · ${esc(team)}</p><p class="v2-quiet">Tempo ativo ${duration(attempt.usedMs)} · Agentes: ${esc(cost)}</p>`
 }
 
 /** Messages of the person and the phase in which the agents received each one. */

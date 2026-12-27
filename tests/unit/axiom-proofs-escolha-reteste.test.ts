@@ -9,9 +9,6 @@ import { scriptedAgent } from '../support/scripted-agent.js'
 type Market = Awaited<ReturnType<typeof openMarket>>
 type Advisor = NonNullable<MarketOptions['advisor']>
 
-/** Below the limit of one call, so the first budget shows which limit is in force. */
-const limits = (usd: number) => ({ light: usd, moderate: usd, high: usd, maximum: usd })
-
 /** Opens one panel at a time over the same folder and closes the last one before removing it. */
 function panels(context: TestContext) {
   let current: Market | undefined
@@ -30,12 +27,11 @@ function panels(context: TestContext) {
 }
 
 /** Scripted provider that records each call. No real client is ever called. */
-function provider(usd: number) {
+function provider() {
   const scripted = scriptedAgent()
   scripted.release()
   const calls: AgentCall[] = []
   const agents: NonNullable<MarketOptions['agents']> = {
-    limitUsd: limits(usd),
     ask: (call, signal) => {
       calls.push(call)
       return scripted.agents.ask(call, signal)
@@ -71,27 +67,28 @@ function before(html: string, ...words: RegExp[]) {
   for (const word of words) assert.match(text, word)
 }
 
-test('the retest of real agents announces the limit that the engine applies', async (context) => {
+test('the retest warns of actual usage but does not impose a new ceiling', async (context) => {
   const open = panels(context)
-  const id = await corrected(await open({ agents: provider(0.9).agents }), { mode: 'agents' })
+  const id = await corrected(await open({ agents: provider().agents }), { mode: 'agents' })
 
-  const { agents, calls } = provider(0.6)
+  const { agents, calls } = provider()
   const market = await open({ agents })
   const html = await page(market, id)
   before(
     html,
     /Leve · Executor Claude 1 \(Sonnet/,
-    /Até US\$ 0,60\. É um teto novo/,
+    /pode consumir cota ou gerar cobrança/,
     /O reteste usa IA real: Claude\./,
     /observações do laboratório vão para o provedor e consomem cota/,
     /Publicação só na simulação/,
   )
-  assert.doesNotMatch(html, /US\$ 0,90|sem teto|Nenhum acesso externo/)
+  assert.doesNotMatch(html, /US\$|teto de custo|Nenhum acesso externo/i)
   assert.equal(calls.length, 0, 'reading the page calls nobody')
 
   const retest = idIn(await market.go({ op: 'mission-retest', id, expected: '2' }))
   await market.desk.idle()
-  assert.equal(calls[0]?.budgetUsd, 0.6)
+  assert.ok(calls.length > 0)
+  assert.ok(calls.every((call) => !('budgetUsd' in call)))
   const after = await page(market, id)
   assert.match(after, />Ver reteste</)
   assert.doesNotMatch(after, /O reteste usa IA real|US\$/)
@@ -100,7 +97,7 @@ test('the retest of real agents announces the limit that the engine applies', as
 
 test('a retest of real agents is not offered without the permission for them', async (context) => {
   const open = panels(context)
-  const id = await corrected(await open({ agents: provider(0.9).agents }), { mode: 'agents' })
+  const id = await corrected(await open({ agents: provider().agents }), { mode: 'agents' })
   for (const allowAssistant of [true, false]) {
     const market = await open({ allowAssistant })
     const html = await page(market, id)
@@ -120,7 +117,7 @@ test('the retest of a simulation with real advisors never promises a limit', asy
     return 'Sugestão do dublê.'
   }
   const open = panels(context)
-  const first = await open({ advisor, agents: provider(0.9).agents })
+  const first = await open({ advisor, agents: provider().agents })
   const id = await corrected(first, { executor: 'codex' })
   assert.match(
     await first.get(`?view=mission&id=${id}`),

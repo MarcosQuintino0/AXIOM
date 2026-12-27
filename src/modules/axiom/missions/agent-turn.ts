@@ -1,41 +1,22 @@
 import { AgentFailure, type AgentReply } from '../claude-agent.js'
 import { readAnswer, schemaOf, type Scope } from './agent-answers.js'
-import { ceilingOf } from './agent-ceiling.js'
 import type { AgentAnswers, AgentTask, AgentTurn } from './agent-model.js'
 import { systemOf } from './agent-prompts.js'
 import { InvalidAnswer } from './agent-reader.js'
-import {
-  addTurn,
-  closeTurn,
-  committedUsd,
-  type TurnEnd,
-  type TurnKey,
-  turnsOf,
-} from './agent-store.js'
+import { addTurn, closeTurn, type TurnEnd, type TurnKey, turnsOf } from './agent-store.js'
 import type { Role } from './model.js'
 import { Interruption } from './store.js'
 import type { Attempt } from './store-attempts.js'
 import { agentName } from './worker-advice.js'
 import { Halt, type Job, log, now, type Ports } from './worker-context.js'
 
-/** Most that one call may cost, in dollars. */
-const CALL_USD = 1
-/** Below this a call would only be cut in the middle. */
-const FLOOR_USD = 0.05
 /** One refused answer may be corrected once. */
 const REFUSALS = 2
 /** Interruptions by the person or by a restart never repeat a call without end. */
 const ROUNDS = 4
 
 /** A real agent cannot go on. Nothing takes its place. */
-export class AgentStop extends Interruption {
-  constructor(
-    readonly reason: 'agent-failed' | 'budget',
-    message: string,
-  ) {
-    super(message)
-  }
-}
+export class AgentStop extends Interruption {}
 /** The person stopped the call. The next safe point decides what happens. */
 export class CallStopped extends Interruption {}
 
@@ -65,30 +46,22 @@ function refuseRepetition(earlier: AgentTurn[], who: string): void {
   const last = earlier.at(-1)
   const refusals = earlier.filter((turn) => turn.state === 'rejected').length
   if (last && (last.state === 'failed' || refusals >= REFUSALS || earlier.length >= ROUNDS))
-    throw new AgentStop('agent-failed', `${who} não entregou uma resposta válida. ${last.failure}`)
+    throw new AgentStop(`${who} não entregou uma resposta válida. ${last.failure}`)
 }
 
-/** Reserve the budget and record the call before anything is sent. */
+/** Record the call before anything is sent. */
 function open(desk: Desk, question: Question<AgentTask>, round: number) {
   const { ports, attempt } = desk
   const { store, agents } = ports
   if (!agents) {
     const text = 'Investigações reais estão desabilitadas neste painel. Nenhuma chamada foi feita.'
-    throw new AgentStop('agent-failed', text)
+    throw new AgentStop(text)
   }
   const key: TurnKey = { attempt: attempt.id, role: question.role, task: question.task, round }
-  const budgetUsd = store.owned(attempt.id, attempt.session, () => {
-    const ceiling = ceilingOf(ports, attempt, agents.limitUsd[attempt.team.effort])
-    const left = ceiling.usd - committedUsd(store, attempt.id)
-    const budget = Math.floor(Math.min(CALL_USD, left) * 100) / 100
-    if (budget < FLOOR_USD) {
-      const text = `O teto de custo desta investigação foi atingido.${ceiling.note}`
-      throw new AgentStop('budget', text)
-    }
-    addTurn(store, key, { phase: attempt.phase, budgetUsd: budget, started: now(ports) })
-    return budget
+  store.owned(attempt.id, attempt.session, () => {
+    addTurn(store, key, { phase: attempt.phase, started: now(ports) })
   })
-  return { key, budgetUsd, ask: agents.ask }
+  return { key, ask: agents.ask }
 }
 
 function close(desk: Desk, key: TurnKey, end: Omit<TurnEnd, 'ended'>): void {
@@ -102,7 +75,7 @@ function close(desk: Desk, key: TurnKey, end: Omit<TurnEnd, 'ended'>): void {
 }
 
 async function call(desk: Desk, question: Question<AgentTask>, round: number, context: string) {
-  const { key, budgetUsd, ask } = open(desk, question, round)
+  const { key, ask } = open(desk, question, round)
   const { role, task, scope } = question
   try {
     const request = {
@@ -110,7 +83,6 @@ async function call(desk: Desk, question: Question<AgentTask>, round: number, co
       system: systemOf(role, task),
       context,
       schema: schemaOf(task, scope),
-      budgetUsd,
     }
     return { key, reply: await ask(request, desk.job.signal) }
   } catch (error) {
@@ -120,7 +92,7 @@ async function call(desk: Desk, question: Question<AgentTask>, round: number, co
     const state = stopped ? 'interrupted' : 'failed'
     close(desk, key, { state, failure, costUsd: known ? error.costUsd : undefined })
     if (stopped) throw new CallStopped()
-    throw new AgentStop('agent-failed', `${agentName(role)} não respondeu. ${failure}`)
+    throw new AgentStop(`${agentName(role)} não respondeu. ${failure}`)
   }
 }
 
@@ -166,7 +138,7 @@ export async function askAgent<Task extends AgentTask>(
     const earlier = earlierTurns(desk, question)
     const received = earlier.find((turn) => turn.state === 'received')
     if (received && !received.answer)
-      throw new AgentStop('agent-failed', `A resposta gravada de ${who} mudou e não será usada.`)
+      throw new AgentStop(`A resposta gravada de ${who} mudou e não será usada.`)
     if (received) return readAnswer(question.task, JSON.parse(received.text), question.scope)
     refuseRepetition(earlier, who)
     const context = contextOf(question, earlier.at(-1))

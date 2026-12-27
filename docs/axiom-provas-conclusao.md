@@ -62,7 +62,7 @@ Quando um caso do revisor (RV) comprova uma falha, o reteste repete esse mesmo c
 - Cada um desses casos roda duas vezes no laboratório e uma vez na revisão.
 - O achado só se encerra quando o mesmo teste passa. Um caso novo do revisor com o mesmo número não encerra o anterior.
 
-A repetição é feita pelo motor e não gera outra chamada de IA. O teto de custo aceito não muda, mas a leitura do revisor recebe mais casos e pode custar um pouco mais.
+A repetição é feita pelo motor e não gera outra chamada de IA. O revisor recebe mais casos para ler, o que pode aumentar o custo.
 
 ## Limites
 
@@ -70,7 +70,7 @@ Se apenas o revisor encontra uma diferença e nenhum caso do plano comprova uma 
 
 - A repetição do achado comprova só os mesmos passos e valores. Ela não procura variações da falha.
 - O executor não interpreta o caso herdado do revisor, porque só lê os casos que escreveu. Quem lê o resultado é o revisor, que também escreveu esse caso.
-- Se o teto de custo, o tempo ou uma interrupção encerrar o reteste antes, o achado continua em aberto.
+- Se o reteste for interrompido antes de terminar, o achado continua em aberto.
 - Um reteste iniciado antes desta mudança mantém o plano já gravado.
 
 - A referência cobre as ações e verificações do Mercado Demo. Outro produto precisa da sua própria referência.

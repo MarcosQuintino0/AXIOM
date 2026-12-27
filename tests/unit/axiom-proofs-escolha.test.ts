@@ -7,9 +7,6 @@ import { type AgentClient, Refusal } from '../../src/modules/axiom/missions/mode
 import { idIn, marketFolder, openMarket } from '../support/axiom-market.js'
 import { scriptedAgent } from '../support/scripted-agent.js'
 
-/** Below the limit of one call, so the budget of each call shows which limit is in force. */
-const limitUsd = { light: 0.5, moderate: 0.9, high: 0.9, maximum: 0.9 }
-
 type Market = Awaited<ReturnType<typeof openMarket>>
 
 /** Hooks run in order, so the panels must be closed by one registered before the folder. */
@@ -49,7 +46,6 @@ async function real(context: TestContext) {
   scripted.release()
   const calls: AgentCall[] = []
   const agents: NonNullable<MarketOptions['agents']> = {
-    limitUsd,
     ask: (call, signal) => {
       calls.push(call)
       return scripted.agents.ask(call, signal)
@@ -87,10 +83,10 @@ test('a real investigation refuses any reviewer but Claude before it changes', a
   assert.equal(calls.length, asked)
 })
 
-test('the page fixes Claude and the engine applies the limit that it announced', async (context) => {
+test('the page fixes Claude and review is independent of money or time spent', async (context) => {
   const { market, id, calls } = await real(context)
   const html = await market.get(`?view=mission-raise&id=${id}`)
-  assert.match(html, /investigação inteira pode custar até US\$ 0,90\./)
+  assert.doesNotMatch(html, /teto de custo|pode custar até|limite passa|US\$/i)
   assert.match(html, /Claude, Sonnet/)
   assert.match(html, /chama o Claude real.*consome cota/)
   assert.match(html, /type="hidden" name="reviewer" value="claude"/)
@@ -105,24 +101,23 @@ test('the page fixes Claude and the engine applies the limit that it announced',
   const added = calls.slice(asked)
   assert.ok(added.length > 0)
   assert.ok(added.every((call) => call.role === 'reviewer'))
-  const budget = added[0]?.budgetUsd ?? 0
-  assert.ok(budget > limitUsd.light && budget <= limitUsd.moderate - spent, String(budget))
+  assert.ok(added.every((call) => !('budgetUsd' in call)))
+  assert.ok((market.desk.attempt(id)?.spentUsd ?? 0) > spent)
   assert.equal(market.desk.attempt(id)?.review, 'confirmed')
 })
 
-test('a panel opened again announces the limit that is in force now', async (context) => {
+test('a panel opened again offers review without a new ceiling', async (context) => {
   const panel = panels(context)
   const scripted = scriptedAgent()
   scripted.release()
-  const first = await panel.open({ agents: { ...scripted.agents, limitUsd } })
+  const first = await panel.open({ agents: scripted.agents })
   const { id } = await finished(first, { mode: 'agents' })
   await panel.close(first)
 
-  const changed = { light: 0.7, moderate: 0.7, high: 0.7, maximum: 0.7 }
-  const market = await panel.open({ agents: { ...scripted.agents, limitUsd: changed } })
+  const market = await panel.open({ agents: scripted.agents })
   const html = await market.get(`?view=mission-raise&id=${id}`)
-  assert.match(html, /pode custar até US\$ 0,70\./)
-  assert.doesNotMatch(html, /US\$ 0,[59]0/)
+  assert.match(html, /Autorizar revisão com o Claude/)
+  assert.doesNotMatch(html, /US\$|minutos|teto de custo/i)
 })
 
 test('a real investigation offers no review when the panel lost its permission', async (context) => {
@@ -156,6 +151,8 @@ test('a simulation advised by a real client is never called free of AI', async (
   const agents = await market.get(`?view=mission&id=${id}&tab=run`)
   assert.match(agents, /Simulação com sugestões de Codex\. As sugestões não mudam o resultado\./)
   assert.match(agents, /pode consumir cota, com custo desconhecido/)
+  assert.match(agents, /Agentes: custo desconhecido/)
+  assert.doesNotMatch(agents, /Agentes: sem custo/)
 
   await market.go({ op: 'mission-raise', id, reviewer: 'claude' })
   await market.desk.idle()
@@ -173,6 +170,7 @@ test('a simulation without AI keeps its name, its choice and no cost', async (co
   const run = await market.get(`?view=mission&id=${id}&tab=run`)
   assert.match(run, /Simulação sem IA\. As sugestões não mudam o resultado\./)
   assert.doesNotMatch(run, /consumir cota/)
+  assert.match(run, /Agentes: sem custo/)
   const raise = await market.get(`?view=mission-raise&id=${id}`)
   assert.match(raise, /value="simulated" selected/)
   assert.match(raise, /não há teto/)
@@ -185,10 +183,10 @@ test('a simulation without AI keeps its name, its choice and no cost', async (co
 
 test('the team page does not hide real advisors behind a promise of no AI', async (context) => {
   const scripted = scriptedAgent()
-  const market = await opened(context, { agents: { ...scripted.agents, limitUsd } })
+  const market = await opened(context, { agents: scripted.agents })
   const ticket = idIn(await market.go({ op: 'mission-receive', id: 'one' }))
   const team = await market.get(`?view=mission-team&id=${ticket}`)
   assert.match(team, /Usar a simulação</)
-  assert.match(team, /limite de US\$ 0,90 com o Claude/)
+  assert.doesNotMatch(team, /limite de US\$|até \d+ min/i)
   assert.match(team, /não há teto e o agente só sugere/)
 })

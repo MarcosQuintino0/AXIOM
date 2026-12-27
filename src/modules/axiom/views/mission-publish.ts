@@ -14,7 +14,7 @@ import type { AttemptSummary, Publication } from '../missions/model.js'
 import { reusableRetest } from '../missions/retest.js'
 import { usesRealClient } from '../missions/team.js'
 import { stepPage } from './mission-frame.js'
-import { dollars, modeName } from './mission-mode.js'
+import { modeName } from './mission-mode.js'
 import {
   act,
   agentDetail,
@@ -145,21 +145,16 @@ function retestTeam({ team }: AttemptSummary) {
 }
 
 /** What the retest sends and may cost. The simulated publication never reaches a provider. */
-function retestCost({ desk }: MissionProps, attempt: AttemptSummary) {
+function retestCost(attempt: AttemptSummary) {
   const team = retestTeam(attempt)
   if (!usesRealClient(attempt.team))
     return readout([team, { name: 'Custo', text: 'Simulação sem IA. Nada vai para um provedor.' }])
-  const limit = desk.realAgents?.limitUsd[attempt.team.effort]
-  const cost =
-    isReal(attempt) && limit !== undefined
-      ? {
-          name: 'Teto de custo do reteste',
-          text: `Até ${dollars(limit)}. É um teto novo, separado do que a investigação original gastou.`,
-        }
-      : {
-          name: 'Custo',
-          text: 'Desconhecido e sem teto. Os agentes reais só dão sugestões, e o roteiro não muda.',
-        }
+  const cost = isReal(attempt)
+    ? { name: 'Custo', text: 'O Claude pode consumir cota ou gerar cobrança.' }
+    : {
+        name: 'Custo',
+        text: 'Desconhecido e sem teto. Os agentes reais só dão sugestões, e o roteiro não muda.',
+      }
   const sent = isReal(attempt)
     ? 'O chamado fictício, as regras, os cenários e as observações do laboratório vão para o provedor e consomem cota.'
     : 'O chamado fictício, as regras e os títulos dos cenários vão para o provedor e podem consumir cota.'
@@ -207,7 +202,7 @@ function retest(props: MissionProps, attempt: AttemptSummary) {
     kind: 'primary',
     fields: { expected: nextNumber(props.desk, attempt.ticket) },
   })
-  return retestCost(props, attempt) + decision(back(props, attempt), start)
+  return retestCost(attempt) + decision(back(props, attempt), start)
 }
 
 /** After a confirmed report of a failure: install the fix, then retest it. */

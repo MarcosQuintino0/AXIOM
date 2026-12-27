@@ -42,12 +42,11 @@ export function oneOf<T extends string>(value: unknown, allowed: readonly T[]): 
 /** Read a stored list of strings. */
 export const readStrings = (body: string): string[] => list(JSON.parse(body), text)
 
-/** Read the team pinned by an attempt. */
+/** Read the team pinned by an attempt. The time limit of an older record is ignored. */
 export function readTeam(body: string): Team {
   const team = record(JSON.parse(body))
   return {
     effort: oneOf(team.effort, ['light', 'moderate', 'high', 'maximum']),
-    limitMinutes: amount(team.limitMinutes),
     roles: list(team.roles, (entry) => {
       const role = record(entry)
       return {

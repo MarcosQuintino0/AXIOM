@@ -11,9 +11,7 @@ import {
 } from '../design/components.js'
 import { placedHref } from '../list-place.js'
 import type { AttemptView, QuestionView } from '../missions/model.js'
-import { teamOf } from '../missions/team.js'
 import { stepPage } from './mission-frame.js'
-import { dollars } from './mission-mode.js'
 import {
   act,
   agentDetail,
@@ -140,8 +138,7 @@ const authorize = (props: MissionProps, attempt: AttemptView, label: string, bod
 
 /** What a reviewer changes in a real investigation. Only Claude works in it. */
 function realReview(props: MissionProps, attempt: AttemptView) {
-  const limits = props.desk.realAgents?.limitUsd
-  if (!limits)
+  if (!props.desk.realAgents)
     return {
       items: [],
       html: notice(
@@ -150,13 +147,7 @@ function realReview(props: MissionProps, attempt: AttemptView) {
       ),
     }
   return {
-    items: [
-      { name: kindNames.reviewer, text: `Claude, ${agentDetail('claude', 'reviewer')}` },
-      {
-        name: 'Novo teto de custo',
-        text: `Com o revisor, a investigação inteira pode custar até ${dollars(limits.moderate)}. O que já foi gasto entra na conta.`,
-      },
-    ],
+    items: [{ name: kindNames.reviewer, text: `Claude, ${agentDetail('claude', 'reviewer')}` }],
     html:
       notice(
         'warn',
@@ -193,8 +184,7 @@ function simulatedReview(props: MissionProps, attempt: AttemptView) {
 }
 
 function raisePanel(props: MissionProps, attempt: AttemptView) {
-  const { effort, limitMinutes } = attempt.team
-  const minutes = teamOf('moderate').limitMinutes
+  const { effort } = attempt.team
   const why = attempt.counts.failed
     ? 'Há falha registrada e ainda não há conferência independente.'
     : 'Um segundo agente confere o resultado sem ler a conclusão inicial.'
@@ -205,7 +195,7 @@ function raisePanel(props: MissionProps, attempt: AttemptView) {
       { name: 'Motivo', text: why },
       {
         name: `${effortNames[effort]} para Moderado`,
-        text: `O executor não muda. O revisor trabalha em sessão separada. O limite passa de ${limitMinutes} para ${minutes} minutos.`,
+        text: 'O executor continua o mesmo. O revisor trabalha em uma sessão separada.',
       },
       ...review.items,
       {

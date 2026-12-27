@@ -24,9 +24,6 @@ import type {
 import type { RunRequest } from './runner.js'
 import { changedCopy, digestOf, specLines, withoutTrigger } from './specs.js'
 
-/** Limit of each call, in dollars. An investigation makes two calls. */
-const callBudget = 0.75
-
 export interface InvestigationPorts {
   agent: Agent
   /** Run one test in the browser with restored data. */
@@ -86,7 +83,7 @@ async function consult<T>(
   const started = performance.now()
   try {
     const call = { role: 'executor' as const, system: systems[task], schema: schemas[task] }
-    const reply = await ports.agent({ ...call, context, budgetUsd: callBudget }, ports.signal)
+    const reply = await ports.agent({ ...call, context }, ports.signal)
     fill(answer, reply)
     const value = read(reply.answer)
     answer.state = 'received'

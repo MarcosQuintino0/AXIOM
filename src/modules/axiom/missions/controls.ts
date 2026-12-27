@@ -1,4 +1,3 @@
-import { acceptCeiling } from './agent-ceiling.js'
 import { checkTeam } from './commands.js'
 import { type AgentClient, Refusal, type Team } from './model.js'
 import { findPublication } from './publications.js'
@@ -137,7 +136,6 @@ export function raiseEffort(desk: Desk, id: string, client: AgentClient): void {
     if (concluded) reopen(desk, attempt)
     else if (attempt.phase === 'verdict') patchAttempt(store, id, { phase: 'review' })
     patchAttempt(store, id, { team, review: 'pending' })
-    acceptCeiling(desk.ports, id, team)
     log(desk.ports, attempt, 'Motor', 'Esforço elevado para Moderado, com revisor independente.')
   })
 }
