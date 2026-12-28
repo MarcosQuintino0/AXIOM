@@ -92,6 +92,12 @@ const integrations: readonly Destination[] = [
   products,
   ['connections', 'Integrações', 'Zoho Sprints e outras fontes deste produto', 'link'],
 ]
+const mapNotices: Destination = [
+  'coverage-watch',
+  'Avisos do mapa de cobertura',
+  'O que avisar quando uma fonte mudar',
+  'bell',
+]
 const records: readonly Destination[] = [
   ['activities', 'Chamados', 'Todos os chamados, com filtros e busca', 'list'],
   ['suites', 'Automações', 'Resultado e tendência de cada automação', 'layers'],
@@ -108,6 +114,11 @@ const list = (icon: LucideName, title: string, items: readonly Destination[]) =>
       ),
   )
 
+function productLinks({ space }: Props) {
+  if (!space.product) return product
+  return space.coverage?.map ? [...integrations, mapNotices] : integrations
+}
+
 /** Configurações. */
 export const settings = (props: Props) =>
-  `<div class="v2-reader v2-settings">${appearance()}${proofSettings(props)}${scenarios(props)}${list('settings', 'Produto e conexões', props.space.product ? integrations : product)}${list('archive', 'Registros completos', records)}</div>`
+  `<div class="v2-reader v2-settings">${appearance()}${proofSettings(props)}${scenarios(props)}${list('settings', 'Produto e conexões', productLinks(props))}${list('archive', 'Registros completos', records)}</div>`

@@ -1,4 +1,5 @@
 import type { Center } from './center.js'
+import { operateCoverage } from './coverage-operations.js'
 import type { FailureLab } from './failure-lab/lab.js'
 import { draftFrom } from './inbox.js'
 import { returnedTo } from './list-place.js'
@@ -142,9 +143,14 @@ const explained = new Set(['arrive', 'product-add', 'repo-connect', 'repo-discon
 /** What the simulation also accepts: it belongs to no product, or only keeps a local request. */
 const common = new Set(['sync', 'product-add', 'release-request', 'release-undo'])
 
+/** Operations that live in their own file, by the start of their name. */
+const families = new Map([
+  ['zoho-', operateZoho],
+  ['coverage-', operateCoverage],
+])
+
 function apply(request: Request, op: string) {
   const { desk, failures } = request.space.options
-  if (op.startsWith('zoho-')) return operateZoho(request, op)
   if (isProofOperation(op)) return desk && operateProof(desk, request.form)
   if (op.startsWith('mission-')) return desk && operateMission(desk, request.form)
   if (op.startsWith('failure-'))
@@ -152,12 +158,17 @@ function apply(request: Request, op: string) {
   return desk && !common.has(op) ? undefined : operations.get(op)?.(request)
 }
 
+function run(request: Request, op: string) {
+  const own = [...families].find(([prefix]) => op.startsWith(prefix))?.[1]
+  return own ? own(request, op) : apply(request, op)
+}
+
 /** Address to open after the operation, or undefined when it is not available. */
 export async function operate(request: Request) {
   const { center, form, back } = request
   const op = field(form, 'op')
   try {
-    const target = await apply(request, op)
+    const target = await run(request, op)
     return target && returnedTo(target, back)
   } catch (error) {
     const known = error instanceof Refusal || (error instanceof Error && explained.has(op))

@@ -1,3 +1,4 @@
+import { coverageScript } from './design/coverage-script.js'
 import { proofScript } from './design/proof-script.js'
 import { detailScript } from './design/v2-detail-script.js'
 
@@ -129,8 +130,16 @@ async function follow(){
  const response=await fetch(location.href)
  const page=new DOMParser().parseFromString(await response.text(),'text/html'),next=page.querySelector('main')
  followMenu(page)
+ // A choice may have drawn a newer page while this answer was on its way.
+ if(!main.isConnected)return
+ covBell(page)
  if(next&&followParts(main,next))return
- if(next&&next.innerHTML!==main.innerHTML){
+ // A field of the map in use keeps its text. The next round brings the news.
+ if(document.activeElement?.matches('.v2-cov input:not([type=checkbox]),.v2-cov select,.v2-cov textarea'))return
+ // The end of the work can leave the same content, and then there is nothing else to follow.
+ const unchanged=next&&covSame(main,next)
+ if(unchanged)main.dataset.live=next.dataset.live
+ if(next&&!unchanged){
  const active=document.activeElement
  const sent=form=>[form.elements.op?.value,form.elements.id?.value].join()
  const op=active?.form?.elements.op&&sent(active.form),address=main.contains(active)&&active.getAttribute('href')
@@ -139,8 +148,8 @@ async function follow(){
  const opened=[...main.querySelectorAll('details[id][open]')].map(item=>item.id)
  const draft=next.querySelector('textarea')
  if(draft)draft.value=draft.textContent
- main.replaceWith(next)
- document.getElementById('v2-ready')?.remove()
+ // A held page still follows the work, and stops with it.
+ if(!covReplace(main,next)){main.dataset.live=next.dataset.live;return}
  hint()
  for(const id of opened){const item=document.getElementById(id);if(item)item.open=true}
  if(op)for(const form of next.querySelectorAll('form'))if(form.elements.op&&sent(form)===op)form.querySelector('button').focus({preventScroll:true})
@@ -153,4 +162,4 @@ setTimeout(follow,650)
 
 /** Progressive enhancement: preferences, menu, calendar, filters and following what is running. */
 export const script =
-  preferences + drawer + calendar + forms + detailScript + proofScript + following
+  preferences + drawer + calendar + forms + detailScript + proofScript + coverageScript + following

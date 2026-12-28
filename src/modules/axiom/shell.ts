@@ -32,6 +32,10 @@ export interface ShellProps {
   /** Address of the page above, for a page that does not bring its own way back. */
   above?: { view: string; label: string } | undefined
   live: boolean
+  /** Whether the top line shows the reading of the pipelines. */
+  reading?: boolean
+  /** Change in the coverage map that waits for the person. */
+  alertHtml?: string
   nonce: string
   contentHtml: string
 }
@@ -86,7 +90,7 @@ const rail = (props: ShellProps) =>
 
 /** When the pipelines were last read, and the way to read them again. */
 function reading(props: ShellProps) {
-  if (props.current !== 'home') return ''
+  if (props.current !== 'home' || props.reading === false) return ''
   const lead = props.stale ? 'Leitura antiga' : 'Última leitura'
   const refresh = v2Form({
     csrf: props.nonce,
@@ -104,7 +108,7 @@ function topbar(props: ShellProps) {
   const name = titles.get(props.current) ?? 'Painel'
   const title = /<h1[\s>]/.test(props.contentHtml) ? `<p>${name}</p>` : `<h1>${name}</h1>`
   const env = props.demo ? '<span class="env">Demonstração</span>' : ''
-  return `<header class="topbar"><div><button type="button" id="menu" class="icon-btn" aria-label="Menu" aria-expanded="false" aria-controls="side">${lucide('menu')}</button>${title}${env}</div><div>${reading(props)}<button type="button" id="theme" class="icon-btn" aria-label="Tema claro" title="Tema claro">${lucide('sun')}${lucide('moon')}</button></div></header>`
+  return `<header class="topbar"><div><button type="button" id="menu" class="icon-btn" aria-label="Menu" aria-expanded="false" aria-controls="side">${lucide('menu')}</button>${title}${env}</div><div>${props.alertHtml ?? ''}${reading(props)}<button type="button" id="theme" class="icon-btn" aria-label="Tema claro" title="Tema claro">${lucide('sun')}${lucide('moon')}</button></div></header>`
 }
 
 function above({ above: page }: ShellProps) {

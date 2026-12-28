@@ -2,6 +2,7 @@
 import { blank, href, notice, textLink, v2Link } from '../design/components.js'
 import { automations } from '../health.js'
 import type { Workspace } from '../workspace.js'
+import { coverageSection } from './coverage-screens.js'
 import { failuresSection, runSuiteAction } from './failures.js'
 import type { MissionProps } from './mission-shared.js'
 import { automationsSection } from './panel-calendar.js'
@@ -42,6 +43,7 @@ export function home(props: Props) {
     running(space, automations(space)) +
     qaQueue(props) +
     others +
+    coverageSection(props) +
     automationsSection(props)
   )
 }

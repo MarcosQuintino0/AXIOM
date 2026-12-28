@@ -5,6 +5,7 @@ import type { TicketEvidence } from '../../context/evidence-types.js'
 import { advise } from './advisor.js'
 import { type Analysis, analyze, verdict } from './analysis.js'
 import type { Profile, Scope } from './config.js'
+import { Coverage, type CoverageOptions } from './coverage/engine.js'
 import { Details, isOpen } from './details.js'
 import type { FailureLab } from './failure-lab/lab.js'
 import { GitHub } from './github.js'
@@ -42,6 +43,8 @@ export interface Options {
   linkFor?: (productId: string) => ZohoLink
   /** Only the fictional Mercado Demo has missions. The workspace closes them. */
   desk?: Missions
+  /** Agents, browser and pace of the coverage map. Production uses the defaults. */
+  coverage?: CoverageOptions
   /** Real runs of the synthetic automation of Mercado Demo. The workspace closes them. */
   failures?: FailureLab
 }
@@ -108,6 +111,8 @@ export class Workspace {
   /** Tickets of the Zoho board chosen for this product. It exists together with the link. */
   readonly queue: QaQueue | undefined
   readonly gallery: Gallery | undefined
+  /** Coverage map. Only a registered product has sources to read. */
+  readonly coverage: Coverage | undefined
   /** No startup query for other registered products in single-product mode. */
   zohoPending = false
   /** When the pipelines were last read. It changes more often than `updated`. */
@@ -142,6 +147,8 @@ export class Workspace {
           host ?? 'sprintsapi.zoho.com',
         ])
     this.notes = new ReleaseNoteStore(options.folder, noteScope, partition)
+    if (product && !options.demo)
+      this.coverage = new Coverage(this, resolve(options.folder), product.id, options.coverage)
     this.github = options.github ?? new GitHub()
     const example = options.demo ? exampleSource : this.github
     this.details = new Details(options.failures?.source ?? example)
@@ -336,6 +343,7 @@ export class Workspace {
   }
   async close() {
     await this.gallery?.close()
+    await this.coverage?.close()
     this.active?.controller.abort()
     await this.task
     await this.options.desk?.close()

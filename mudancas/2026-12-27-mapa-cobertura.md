@@ -1,0 +1,1 @@
+O painel ganha o [mapa de cobertura](docs/axiom-mapa-cobertura.md), que mostra telas, operações da API e casos com regra, quanto já tem automação e o que falta. Ele pode começar sem testes, tira fotos das telas no endereço local, avisa quando as fontes mudam e cria pedidos de automação. A leitura é calculada e a IA só atualiza o mapa por clique. Impacto MINOR.

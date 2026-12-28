@@ -3,6 +3,7 @@ import { isOpen } from './details.js'
 import { shell } from './shell.js'
 import { activities } from './views/activities.js'
 import { connections } from './views/connections.js'
+import { coverageAlert, coverageScreens, isCoverageView } from './views/coverage-screens.js'
 import { flow } from './views/flow.js'
 import { history } from './views/history.js'
 import { deskHome, home } from './views/home.js'
@@ -58,6 +59,7 @@ const screens: ReadonlyMap<string, View> = new Map([
   ['settings', settings],
   ['agents', connections],
   ['connections', connections],
+  ...coverageScreens,
 ])
 /** Screens of the fictional product that belong to the panel. The others are its missions. */
 const deskScreens: ReadonlyMap<string, MissionView> = new Map([
@@ -75,6 +77,7 @@ const sections = new Map([
   ...['reports', 'investigations', 'flow', 'failure'].map((view) => [view, 'missions'] as const),
   ['mission-note', 'release-notes'],
   ['mission-team', 'home'],
+  ...[...coverageScreens.keys()].map((view) => [view, 'home'] as const),
   ...['rule', 'document'].map((view) => [view, 'knowledge'] as const),
   ...['repo-new', 'permissions', 'isolation'].map((view) => [view, 'repos'] as const),
   ...['products', 'product-new', 'connections', 'agents', 'simulate'].map(
@@ -108,15 +111,20 @@ const missionAliases = new Map([
 const following = new Set(['home', 'suites', 'suite', 'runs', 'run', 'history'])
 const staleAfter = 30 * 60_000
 
-/** Whether the Zoho data of this page is still being read. */
-function isReading({ queue }: Workspace, view: string, id: string) {
+/** Whether the coverage map is being updated or its screens are being photographed. */
+const isMapping = ({ coverage }: Workspace) => !!coverage?.live
+
+/** Whether the Zoho data or the map of this page is still being read. */
+function isReading(space: Workspace, view: string, id: string) {
+  const { queue } = space
   if (view === 'ticket') return !!queue?.detail(id).busy
-  return view === 'home' && !!queue?.busy
+  return view === 'home' && (!!queue?.busy || isMapping(space))
 }
 /** Whether the page keeps itself current: a running flow, or a pipeline that can still change. */
 function isLive(space: Workspace, view: string, params: URLSearchParams) {
   if (view === 'flow')
     return !params.has('step') && space.active?.id === params.get('id') && !space.active?.paused
+  if (isCoverageView(view)) return isMapping(space)
   return (
     isReading(space, view, params.get('id') ?? '') ||
     (following.has(view) && (space.details.loading || space.snapshot.pipelines.some(isOpen)))
@@ -134,6 +142,9 @@ function standardPage(props: Props) {
     live: isLive(space, known, params),
     updated: space.readAt ? new Date(space.readAt).toISOString() : space.updated,
     stale: !!space.readAt && Date.now() - space.readAt > staleAfter,
+    // The pages of the map have their own reading of the sources.
+    reading: !isCoverageView(known),
+    alertHtml: coverageAlert(space),
     contentHtml: (screens.get(known) ?? home)(props),
   }
 }
