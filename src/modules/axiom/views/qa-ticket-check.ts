@@ -3,17 +3,25 @@ import { esc, href, notice, statusMark, statusOf, v2Form, v2Link } from '../desi
 import { toggle } from '../design/proof.js'
 import { disclosure } from '../design/v2-detail.js'
 import { plural, when } from '../format.js'
+import { consentOf } from '../zoho/queue-consent.js'
 import { type CheckPlan, planOf, type Readiness } from '../zoho/queue-plan.js'
 import type { Props } from './props.js'
 
 const list = (items: readonly string[]) =>
   `<ul>${items.map((text) => `<li>${esc(text)}</li>`).join('')}</ul>`
 
+/** Whether a run answers the plan as it is now, in either of the two ways to run it. */
+function isCurrent(space: Props['space'], run: string, plan: CheckPlan) {
+  if (space.journal.matches(run, plan.confirmation)) return true
+  const consent = consentOf(space, plan)
+  return consent.state === 'ready' && space.journal.matches(run, consent.confirmation)
+}
+
 /** Newest run of this ticket. A result of another plan never stands for the current one. */
 function latest({ space, id }: Props, ready: Readiness) {
   const run = space.journal.recent().find((record) => record.item === id)
   if (!run) return ''
-  const current = ready.state === 'ready' && space.journal.matches(run.id, ready.plan.confirmation)
+  const current = ready.state === 'ready' && isCurrent(space, run.id, ready.plan)
   const status = statusMark(statusOf('run', space.status(run.id, run.state)))
   const old = current
     ? ''
@@ -59,6 +67,38 @@ function confirmation({ space, key, id }: Props, plan: CheckPlan) {
   })
 }
 
+/** Separate way to run the plan, with everything that would leave this computer. */
+function assistance({ space, key, id }: Props, plan: CheckPlan) {
+  const consent = consentOf(space, plan)
+  if (consent.state === 'absent') return ''
+  if (consent.state === 'blocked')
+    return notice('warn', consent.reason, { lead: 'Investigação com IA indisponível.' })
+  const { request, limit } = consent.assistant
+  const total = plural(plan.grant.checks.length, 'verificação', 'verificações')
+  const sent = [
+    `Pedido: ${request}`,
+    'Critérios declarados acima',
+    `Nome e valor esperado de ${total} do plano`,
+    'Valores lidos no laboratório e o resultado de cada leitura escolhida',
+  ]
+  const form = v2Form({
+    csrf: key,
+    op: 'zoho-investigate',
+    id: space.product?.id ?? '',
+    fields: { ticket: id, confirmation: consent.confirmation },
+    bodyHtml: toggle({
+      name: 'sending',
+      label: 'Autorizo enviar estes dados ao Claude',
+      text: 'Confirmo que são sintéticos e sem dados de cliente. O envio vai à Anthropic pelo Claude Code e pode consumir cota ou gerar custo.',
+      on: false,
+    }),
+    label: 'Investigar com IA',
+    icon: 'bot',
+    kind: 'outline',
+  })
+  return `<h3>Investigar com IA</h3><p>O Claude escolhe até ${limit} de ${total} e explica o resultado. A AXIOM faz as leituras.</p><h4>O que será enviado</h4>${list(sent)}<p class="v2-fine">Não são enviados: textos e código do Zoho, imagens, endereço, caminhos, campos técnicos e versão do laboratório.</p>${form}`
+}
+
 /** What can be run now, or exactly why nothing can. */
 function action(props: Props, ready: Readiness) {
   if (ready.state === 'blocked') {
@@ -70,8 +110,9 @@ function action(props: Props, ready: Readiness) {
       : ''
     return notice('warn', ready.reason, { lead: 'Verificação indisponível.' }) + sample
   }
+  const { plan } = ready
   const { active } = props.space
-  if (!active) return planDetails(ready.plan) + confirmation(props, ready.plan)
+  if (!active) return planDetails(plan) + confirmation(props, plan) + assistance(props, plan)
   const follow = { href: href('flow', { id: active.id }), label: 'Acompanhar execução em curso' }
   return planDetails(ready.plan) + v2Link({ ...follow, icon: 'loader-circle', kind: 'outline' })
 }

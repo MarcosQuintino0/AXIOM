@@ -139,14 +139,59 @@ test('a pass without support becomes inconclusive', async (t) => {
   }
 })
 
-test('a further reading may close a planned critical gap', async () => {
-  const { agent } = scripted(
-    planOf([0], [0], [{ text: 'Falta o desconto.', critical: true }]),
-    judged('unknown', { 0: 'decides' }, { more: [3] }),
-    judged('passed', { 0: 'decides', 3: 'decides' }),
-  )
-  const report = await investigateTicket(input, agent, laboratory().read, live())
-  assert.equal(report.verdict, 'passed')
+test('a further reading never closes a critical gap by itself', async (t) => {
+  const gap = { text: 'Falta provar o registro no histórico.', critical: true }
+  const cases: [string, object[], object[], number, string][] = [
+    ['planned, then an unrelated reading', [gap], [], 2, 'unrelated'],
+    ['planned, then a reading said to decide', [gap], [], 1, 'decides'],
+    ['first judgement, then an unrelated reading', [], [gap], 2, 'unrelated'],
+    ['repeated by the first judgement', [gap], [gap], 2, 'unrelated'],
+  ]
+  for (const [title, planned, found, extra, relation] of cases) {
+    await t.test(title, async () => {
+      const { agent, calls } = scripted(
+        planOf([0], [0], planned),
+        judged('unknown', { 0: 'decides' }, { gaps: found, more: [extra] }),
+        judged('passed', { 0: 'decides', [extra]: relation }),
+      )
+      const report = await investigateTicket(input, agent, laboratory().read, live())
+      assert.equal(report.verdict, 'unknown')
+      assert.equal(report.summary.match(/Lacuna crítica: Falta provar o registro/g)?.length, 1)
+      assert.ok(report.limitations.includes(`Sem prova: ${gap.text}`))
+      assert.ok(calls[2]?.context.includes(gap.text))
+    })
+  }
+})
+
+test('a critical gap stays visible in a failure and when the analysis ends early', async () => {
+  const gap = { text: 'Falta o histórico.', critical: true }
+  const first = judged('unknown', { 0: 'decides' }, { gaps: [gap], more: [3] })
+  const last = [judged('failed', { 0: 'decides', 3: 'related' }), new AgentFailure('Falha.')]
+  for (const [at, verdict] of ['failed', 'unknown'].entries()) {
+    const { agent } = scripted(planOf([0]), first, last[at])
+    const { read } = laboratory({ 0: ['100', '100'] })
+    const report = await investigateTicket(input, agent, read, live())
+    assert.equal(report.verdict, verdict)
+    assert.ok(report.limitations.includes('Sem prova: Falta o histórico.'))
+  }
+})
+
+test('a pass after further readings needs them confirmed, and ordinary gaps may close', async () => {
+  const gaps = [{ text: 'Falta o desconto.', critical: false }]
+  for (const [repeat, verdict] of [
+    ['10', 'passed'],
+    ['11', 'unknown'],
+  ] as const) {
+    const { agent } = scripted(
+      planOf([0], [0], gaps),
+      judged('unknown', { 0: 'decides' }, { gaps, more: [3] }),
+      judged('passed', { 0: 'decides', 3: 'related' }),
+    )
+    const { read } = laboratory({ 3: ['10', repeat] })
+    const report = await investigateTicket(input, agent, read, live())
+    assert.equal(report.verdict, verdict)
+    assert.equal(report.limitations.includes('Sem prova: Falta o desconto.'), false)
+  }
 })
 
 test('an unrelated divergence does not fail the request and stays visible', async () => {

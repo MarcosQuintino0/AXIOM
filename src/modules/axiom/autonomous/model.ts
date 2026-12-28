@@ -32,6 +32,7 @@ export interface Plan {
   goal: string
   /** An essential check must be confirmed before a pass. It is declared before any result is known. */
   selected: { id: number; essential: boolean; reason: string }[]
+  /** Gaps declared before the last reading, including those of a judgement that asked for more. */
   gaps: Gap[]
 }
 

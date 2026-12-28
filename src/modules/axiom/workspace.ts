@@ -4,6 +4,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import type { TicketEvidence } from '../../context/evidence-types.js'
 import { advise } from './advisor.js'
 import { type Analysis, analyze, type Stage, verdict } from './analysis.js'
+import type { Agent } from './claude-agent.js'
 import type { Profile, Scope } from './config.js'
 import { Coverage, type CoverageOptions } from './coverage/engine.js'
 import { Details, isOpen } from './details.js'
@@ -41,6 +42,8 @@ export interface Job {
   signature: string
   /** Replaces the standard reading of the lab. */
   observe?: (signal: AbortSignal) => Promise<Observation[]>
+  /** The run may read only part of the catalog, so its review covers what was read. */
+  sampled?: boolean
   /** Last change of a stage before it is recorded. */
   complete?: (stage: Stage, index: number) => Stage
   /** State recorded for a verdict, when it is not the verdict itself. */
@@ -52,6 +55,8 @@ export interface Options {
   allowAssistant: boolean
   delay: number
   advisor?: typeof advise
+  /** Agent of the investigations of real tickets. Production uses the restricted Claude Code. */
+  agent?: Agent
   github?: GitHub
   /** One link per registered product. Tests inject a synthetic service. */
   linkFor?: (productId: string) => ZohoLink
@@ -338,11 +343,14 @@ export class Workspace {
   /** The two stages that bring something from outside: the suggestion and the observations. */
   private async gather(job: Job, data: Analysis, index: number, signal: AbortSignal) {
     const { client, scope } = job
-    if (index === 1 && client !== 'local') {
+    // A job with its own reading also decides what an agent receives. Its ticket is never sent.
+    if (index === 1 && client !== 'local' && !job.observe) {
       data.advice = await this.inspect(client, data, signal)
     }
     if (index === 4 && scope.version) {
       data.observations = await (job.observe?.(signal) ?? this.observe(scope, signal))
+      if (job.sampled && data.observations.length)
+        data.scenarios = data.observations.map(({ name }) => name)
     }
   }
   private async execute(session: Session, job: Job) {

@@ -88,6 +88,7 @@ async function judge(file: CaseFile, calls: Calls, read: ReadChecks, signal: Abo
   const ask = () => calls.ask((refusal) => judgeQuestion(file, calls.another, refusal), 0)
   const judgement = await ask()
   if (!judgement.more.length) return concludedReport(file, judgement)
+  file.plan.gaps.push(...judgement.gaps)
   const extra = await collect(file.input, judgement.more, read, signal)
   if (!extra.length) return unfinishedReport(file, lostReading)
   file.readings.push(...extra)
@@ -98,9 +99,10 @@ async function judge(file: CaseFile, calls: Calls, read: ReadChecks, signal: Abo
  * Investigates one request with up to three agent calls: plan, judge and, when the first judgement
  * asks for more readings, judge again.
  *
- * The verdict covers only what was read. Code refuses a pass with an essential check unconfirmed, a
- * related divergence or a critical gap, and refuses a failure without a repeated divergence that
- * answers the request. A refused verdict becomes `unknown`.
+ * The verdict covers only what was read. Code refuses a pass with an essential or further check
+ * unconfirmed, a related divergence or a critical gap, and refuses a failure without a repeated
+ * divergence that answers the request. A refused verdict becomes `unknown`. A critical gap, once
+ * declared, stays open until a person reviews it, even after further readings.
  *
  * @param input Request, criteria and checks authorized by the operator.
  * @param agent Answers structured questions. Its answers are validated here.

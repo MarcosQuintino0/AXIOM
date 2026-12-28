@@ -31,6 +31,15 @@ export interface CheckGrant {
   /** What the operator knows that no check answers. */
   uncovered: string[]
   checks: Probe[]
+  /** Present only when the operator also allows an investigation with AI. */
+  assistant?: AssistantGrant
+}
+/** What may leave the computer, together with the criteria, the checks and the values read. */
+export interface AssistantGrant {
+  /** The request in the words of the operator, without anything copied from Zoho. */
+  request: string
+  /** Most checks that the agent may choose. */
+  limit: number
 }
 export type GrantReading =
   { state: 'ready'; grant: CheckGrant } | { state: 'missing' } | { state: 'damaged' }
@@ -55,9 +64,19 @@ function probe(value: unknown): Probe {
   return { name: line(name), path: line(path), field: line(field), expected: line(expected) }
 }
 
+/** The operator declares that the lab only has synthetic data. Without it nothing is allowed. */
+function assistantOf(value: unknown, checks: number): AssistantGrant {
+  const { request, limit, synthetic } = object(value, ['request', 'limit', 'synthetic'])
+  demand(synthetic === true)
+  demand(typeof limit === 'number' && Number.isSafeInteger(limit) && limit > 0 && limit <= checks)
+  return { request: line(request), limit }
+}
+
+const ticketFields = 'item number version criteria uncovered checks assistant'.split(' ')
+
 function ticket(value: unknown): Omit<CheckGrant, 'project' | 'base'> {
-  const raw = object(value, ['item', 'number', 'version', 'criteria', 'uncovered', 'checks'])
-  const { item, number, uncovered = [] } = raw
+  const raw = object(value, ticketFields)
+  const { item, number, uncovered = [], assistant } = raw
   demand(isId(item) && typeof number === 'number' && Number.isSafeInteger(number) && number > 0)
   const { path, field, expected } = object(raw.version, ['path', 'field', 'expected'])
   const version = { path: line(path), field: line(field), expected: line(expected) }
@@ -67,7 +86,10 @@ function ticket(value: unknown): Omit<CheckGrant, 'project' | 'base'> {
   demand(unique(checks.map(({ name }) => name)))
   const criteria = lines(raw.criteria)
   demand(criteria.length > 0)
-  return { item, number, version, criteria, uncovered: lines(uncovered), checks }
+  const known = { item, number, version, criteria, uncovered: lines(uncovered), checks }
+  // Without the option the grant stays as before, and so does the confirmation made from it.
+  if (assistant === undefined) return known
+  return { ...known, assistant: assistantOf(assistant, checks.length) }
 }
 
 function product(value: unknown) {

@@ -1,0 +1,1 @@
+No [painel](docs/axiom.md), um chamado real da Fila de QA pode ser investigado com IA quando o operador autoriza no arquivo local, no início do painel e na tela. O Claude escolhe entre as verificações autorizadas, a AXIOM faz as leituras e o parecer mostra as lacunas. Os textos do Zoho não são enviados. Impacto MINOR.

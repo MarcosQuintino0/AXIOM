@@ -31,7 +31,7 @@ export function investigatorContext(details: TicketDetails) {
 const line = (ready: boolean, text: string) =>
   `<li class="tone-${ready ? 'pass' : 'warn'}">${lucide(ready ? 'circle-check' : 'circle-help', 17)}<span>${esc(text)}</span></li>`
 
-/** Says exactly what exists. No model is called and no result is made up here. */
+/** Says exactly what exists. Drawing it calls no model and makes up no result. */
 export function preparation(props: Props, { id }: QueueTicket, details: TicketDetails | undefined) {
   const { product } = props.space
   const suites = product?.repositories.filter((item) => item.role === 'tests' && item.folder) ?? []
@@ -66,7 +66,7 @@ export function preparation(props: Props, { id }: QueueTicket, details: TicketDe
     { id: 'investigar', icon: 'scan-search', title: 'Investigar' },
     `<ul class="v2-qa-ready">${lines.join('')}</ul>`,
     ticketCheck(props),
-    '<p class="v2-fine">O arquivo de contexto fica neste computador e traz os textos completos do Zoho. Nada foi enviado a um modelo.</p>',
+    '<p class="v2-fine">O arquivo de contexto fica neste computador e traz os textos completos do Zoho. Ele não é enviado a um modelo.</p>',
     download,
   )
 }

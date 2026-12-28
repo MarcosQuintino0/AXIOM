@@ -108,6 +108,33 @@ Antes da primeira leitura do laboratório, a AXIOM confere outra vez o plano e a
 
 **Sem divergência** quer dizer que as verificações autorizadas passaram. Isso não aprova o chamado. O registro traz as lacunas, entre elas as não conformidades que parecem abertas. Ele guarda o código e o título do chamado, sem a descrição e os comentários, e continua no histórico depois de desconectar o Zoho. O motivo do desenho está na [decisão](arquitetura/decisoes/2026-12-28-verificacao-chamado-fila.md).
 
+### Investigar um chamado da fila com IA
+
+Nesta opção o Claude escolhe quais verificações autorizadas ler e explica o resultado. A AXIOM faz as leituras no laboratório. A verificação local acima continua igual e não usa IA.
+
+1. Confira se o laboratório tem só dados sintéticos. No chamado, em `verifications.json`, acrescente `assistant` ao lado de `checks`:
+
+   ```json
+   {
+     "assistant": {
+       "request": "Conferir se a cobrança respeita o teto combinado",
+       "limit": 1,
+       "synthetic": true
+     }
+   }
+   ```
+
+2. Inicie o painel com `AXIOM_AGENTS=1` e o Claude Code autenticado. Sem essa variável ou sem `assistant`, nada é enviado.
+3. Em **Investigar com IA**, confira a lista do que será enviado, marque a autorização e execute. Essa confirmação não serve para a verificação local, nem o contrário.
+
+- `request` é o pedido com as suas palavras. `limit` vai de 1 ao número de verificações. `synthetic` precisa ser `true` e é a sua declaração sobre os dados.
+- Vão à Anthropic o pedido, os critérios, o nome e o valor esperado de todas as verificações, e os valores lidos das escolhidas. Textos e código do Zoho, imagens, endereço, caminhos, campos técnicos e versão ficam no computador.
+- A tela recusa textos de envio com endereço, caminho, e-mail ou trecho copiado do chamado. Esse filtro não reconhece todo dado de cliente. Revise antes de autorizar.
+
+A autorização é conferida de novo antes de cada envio e de cada leitura. Se a leitura do Zoho passar de 2 minutos durante a análise, a AXIOM consulta o Zoho outra vez. A versão do laboratório é lida no começo e no fim.
+
+O parecer só conclui quando a IA e as leituras concordam. Caso contrário, fica Inconclusivo e a divergência lida continua visível. O registro mostra o que não foi verificado, as consultas e o custo estimado, quando informado. Nada é publicado nem aprova o chamado. O motivo do desenho está na [decisão](arquitetura/decisoes/2026-12-28-investigacao-ia-fila.md).
+
 ## Regras dos agentes em cada repositório
 
 A lista de Repositórios mostra duas coisas diferentes:
