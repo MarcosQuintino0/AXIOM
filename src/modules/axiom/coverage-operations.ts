@@ -11,6 +11,7 @@ import {
 } from './coverage/choices.js'
 import type { Coverage } from './coverage/engine.js'
 import { idOf, sourceGroups, watchGroups } from './coverage/model.js'
+import { linkStamp, planStamp } from './coverage/stamps.js'
 import { href } from './design/html.js'
 import { Refusal } from './missions/model.js'
 import type { Request } from './operations.js'
@@ -36,6 +37,24 @@ type Action = (call: Call) => Promise<Outcome | undefined> | Outcome | undefined
 const texts = {
   stale: (version: string | undefined) =>
     `Nada foi alterado: a página era de outra versão do mapa ou estava desatualizada. ${version === undefined ? 'Ela foi recarregada.' : `Ela foi recarregada na versão ${version}.`} Confira antes de repetir. As outras versões estão em Fontes do mapa.`,
+  link: 'Nada foi alterado: o caso ou o teste mudou depois que a página foi aberta. Confira o resultado esperado e o teste antes de repetir.',
+  plan: 'Nada foi alterado: a seleção mudou depois que a página foi aberta. Confira os casos antes de repetir.',
+}
+
+/** A link is about the case and the test on screen. One that is gone has its own message. */
+function requireSameLink({ coverage, id, field }: Call) {
+  const map = coverage.need()
+  const item = coverage.caseOf(id)
+  const test = map.tests.findLast(
+    ({ file, title }) => file === field('file') && title === field('title'),
+  )
+  if (item && test && field('seen') !== linkStamp(map, item, test)) throw new Refusal(texts.link)
+}
+/** An empty selection has its own message, and there is nothing to lose in it. */
+function requireSamePlan({ coverage, field }: Call) {
+  const map = coverage.need()
+  if (map.plan.length && field('seen') !== planStamp(map, coverage.tests))
+    throw new Refusal(texts.plan)
 }
 
 const start: Action = async ({ coverage, field, form }) => {
@@ -133,7 +152,10 @@ const actions: ReadonlyMap<string, Action> = new Map<string, Action>([
   ['coverage-drop', drop],
   [
     'coverage-clear',
-    ({ coverage }) => {
+    (call) => {
+      const { coverage, form } = call
+      // The bar of the map only has a count, so its form does not say which cases were there.
+      if (form.has('seen')) requireSamePlan(call)
       clearPlan(coverage)
       return { text: 'Seleção limpa.' }
     },
@@ -164,7 +186,9 @@ const actions: ReadonlyMap<string, Action> = new Map<string, Action>([
   ],
   [
     'coverage-link',
-    ({ coverage, id, field }) => {
+    (call) => {
+      const { coverage, id, field } = call
+      requireSameLink(call)
       const accepted = field('accepted') === '1'
       linkTest(coverage, { id, file: field('file'), title: field('title'), accepted })
       return { text: accepted ? 'Vínculo confirmado.' : 'Marcado: este teste não confere o caso.' }
@@ -172,8 +196,9 @@ const actions: ReadonlyMap<string, Action> = new Map<string, Action>([
   ],
   [
     'coverage-request',
-    ({ coverage }) => {
-      requestAutomation(coverage)
+    (call) => {
+      requireSamePlan(call)
+      requestAutomation(call.coverage)
       const text = 'Pedido criado. Copie o texto ou baixe o arquivo.'
       return { text, view: 'coverage-selection' }
     },

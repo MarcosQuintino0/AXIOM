@@ -2,6 +2,7 @@
 import { briefOf, requestedCases } from '../coverage/brief.js'
 import type { AutomationRequest, Case } from '../coverage/model.js'
 import { automated, selectable } from '../coverage/numbers.js'
+import { planStamp } from '../coverage/stamps.js'
 import { backLink, esc, href, lucide, v2Link } from '../design/components.js'
 import { plural, when } from '../format.js'
 import {
@@ -58,12 +59,13 @@ function selection(props: CoverageProps, chosen: Case[]) {
         html: `<b>${plural(blocked, 'caso ficará', 'casos ficarão')} fora do pedido.</b> A regra está em revisão ou o caso já tem um teste.`,
       })
     : ''
+  const fields = { seen: planStamp(props.map, props.coverage.tests) }
   const ask = mapForm(props, {
     ...{ op: 'coverage-request', id: '', icon: 'play', kind: 'primary' },
-    label: 'Criar pedido de automação',
+    ...{ label: 'Criar pedido de automação', fields },
   })
   const clear = softForm(props, {
-    ...{ op: 'coverage-clear', id: '', label: 'Limpar seleção', kind: 'link' },
+    ...{ op: 'coverage-clear', id: '', label: 'Limpar seleção', kind: 'link', fields },
   })
   return `${lists.join('')}${note}<div class="v2-cov-actions">${ask}${clear}</div><p class="v2-fine">O pedido fica gravado neste computador. Nada é enviado, e nenhum arquivo do produto ou dos testes é alterado.</p>`
 }

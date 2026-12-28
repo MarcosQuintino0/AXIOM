@@ -1,5 +1,6 @@
 /** Tests that a person can tie to a case: the ones with a similar name and a search in all others. */
 import { type Case, type CoverageMap, fold, type KnownTest } from '../coverage/model.js'
+import { linkStamp } from '../coverage/stamps.js'
 import { type CaseTest, credits, type Hint, hintsOf } from '../coverage/tests.js'
 import { esc, lucide } from '../design/components.js'
 import { plural } from '../format.js'
@@ -26,7 +27,10 @@ function linkForm(
   const { label, accepted, kind, compact = true } = look
   return softForm(props, {
     ...{ op: 'coverage-link', id: item.id, label, kind, compact },
-    fields: { file: test.file, title: test.title, accepted: accepted ? '1' : '' },
+    fields: {
+      ...{ file: test.file, title: test.title, accepted: accepted ? '1' : '' },
+      seen: linkStamp(props.map, item, test),
+    },
     name: `${label}: ${test.title}`,
   })
 }

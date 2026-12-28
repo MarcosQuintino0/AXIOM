@@ -32,6 +32,17 @@ export const decoded = (text: string) =>
     .replaceAll('&#39;', "'")
     .replaceAll('&amp;', '&')
 
+/** What the real form of these fields says that it was showing. A page without it has nothing. */
+const seenIn = (html: string, sent: URLSearchParams) => {
+  const form = (html.match(/<form [^]*?<\/form>/g) ?? []).find((entry) =>
+    ['op', 'id', 'file', 'title', 'accepted'].every((name) => {
+      const own = new RegExp(`name="${name}" value="([^"]*)"`).exec(entry)?.[1]
+      return decoded(own ?? '') === (sent.get(name) ?? '')
+    }),
+  )
+  return /name="seen" value="([^"]*)"/.exec(form ?? '')?.[1]
+}
+
 /** Version that the form of an operation carries in a page, read from its real markup. */
 const shownIn = (html: string, op = '') => {
   const forms = (html.match(/<form [^]*?<\/form>/g) ?? []).map((form) => ({
@@ -71,6 +82,8 @@ export async function coveragePanel(
     // A page without the form still has the version in the form of the sources.
     const shown = shownIn(page, op) ?? shownIn(await get('view=coverage-setup'), op)
     assert.ok(shown !== undefined, `${op}: the form does not carry the version`)
+    const seen = seenIn(page, sent)
+    if (seen !== undefined && !sent.has('seen')) sent.set('seen', seen)
     const response = await fetch(panel.url, {
       method: 'POST',
       headers: { origin: new URL(panel.url).origin, referer: `${panel.url}?${from}` },

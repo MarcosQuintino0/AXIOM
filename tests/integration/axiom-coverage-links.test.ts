@@ -6,6 +6,7 @@ import { test, type TestContext } from 'node:test'
 import { type BrowserContextOptions, chromium, type Page } from 'playwright'
 
 import { markerOf } from '../../src/modules/axiom/coverage/model.js'
+import { linkStamp } from '../../src/modules/axiom/coverage/stamps.js'
 import { credits } from '../../src/modules/axiom/coverage/tests.js'
 import { type CoveragePanel, coveragePanel, startFields } from '../support/coverage-panel.js'
 import { nav, type Sandbox } from '../support/coverage-product.js'
@@ -88,9 +89,18 @@ test('tests that cannot count are explained, and a forged form gives no credit',
 
   const { tests } = panel.map.need()
   for (const title of ['cenário 09 desligado', 'cenário 10 só abre']) {
-    const file = tests.find((entry) => entry.title === title)?.file ?? ''
-    assert.ok(file, title)
-    const answer = { op: 'coverage-link', id: item.id, file, title, accepted: '1' }
+    const known = tests.find((entry) => entry.title === title)
+    assert.ok(known, title)
+    // The page has no form for it, so this one is forged with everything else right.
+    const seen = linkStamp(panel.map.need(), item, known)
+    const answer = {
+      op: 'coverage-link',
+      id: item.id,
+      file: known.file,
+      title,
+      accepted: '1',
+      seen,
+    }
     const forced = await panel.post(answer, query)
     assert.match(forced.html, /não conta como automação/, title)
     assert.equal(covered(panel, item.id), false, title)

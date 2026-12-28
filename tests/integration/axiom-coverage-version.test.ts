@@ -313,6 +313,134 @@ test('the file of a request is only sent while its version is open', async (t) =
   assert.equal((await read(link)).status, 200)
 })
 
+const ledger = 'specs/teto.spec.ts'
+const spec = (amount: number) =>
+  `test('cenário 07 fecha com valor alto', () => { expect(total()).toBe(${amount}) })`
+/** One version, with a test whose name says nothing about the limit of R$ 50,00. */
+async function oneVersion(t: TestContext) {
+  const panel = await coveragePanel(t, {}, (box) => box.write('qa', ledger, spec(50)))
+  const { box, map, post } = panel
+  await post(startFields(old), 'view=coverage-setup')
+  const { id } = limitOf(map.need())
+  const refresh = () => post({ op: 'coverage-refresh', id: '' }, 'view=coverage-changes')
+  /** Another tab reads the new sentence and accepts it. The version and the case are the same. */
+  const accept80 = async () => {
+    box.write('web', 'docs/manual.md', manual.replace('R$ 50,00', 'R$ 80,00'))
+    await refresh()
+    assert.ok(map.pending.length)
+    for (const item of map.pending)
+      await post({ op: 'coverage-decide', id: item.id, accepted: '1' }, 'view=coverage-changes')
+    assert.equal(map.need().version, old)
+    assert.match(map.caseOf(id)?.expected ?? '', /80,00/)
+  }
+  const other = map.need().cases.find((item) => item.state === 'defined' && item.id !== id)
+  assert.ok(other)
+  return { panel, id, other: other.id, refresh, accept80, query: `view=coverage-case&id=${id}` }
+}
+const moved = /Nada foi alterado: o caso ou o teste mudou/
+const reselected = /Nada foi alterado: a seleção mudou/
+
+test('a link of the previous rule is refused in the same version, and the new page works', async (t) => {
+  const { panel, id, accept80, query } = await oneVersion(t)
+  const { map } = panel
+  const first = await tab(panel, query)
+  const link = first.form('coverage-link', id)
+  assert.match(first.html, /50,00/)
+  await accept80()
+  const { seen: _seen, ...without } = link
+  for (const fields of [link, without, { ...link, seen: '' }, { ...link, accepted: '' }]) {
+    const refused = await send(panel, query, fields)
+    assert.equal(refused.status, 200)
+    assert.match(refused.html, moved)
+    assert.match(refused.html, /80,00/, 'the page shows the rule of now')
+    assert.deepEqual(map.need().links, [])
+    assert.deepEqual(map.tests.get(id), [], 'the case has no credit')
+  }
+  const fresh = (await tab(panel, query)).form('coverage-link', id)
+  assert.match((await send(panel, query, fresh)).html, /Vínculo confirmado/)
+  assert.equal(map.tests.get(id)?.length, 1)
+})
+
+test('a link is refused when its test changed, but not when something else did', async (t) => {
+  const { panel, id, other, refresh, query } = await oneVersion(t)
+  const { box, map, post } = panel
+  const first = (await tab(panel, query)).form('coverage-link', id)
+  box.write('qa', ledger, spec(70))
+  await refresh()
+  assert.match((await send(panel, query, first)).html, moved)
+  assert.deepEqual(map.need().links, [])
+
+  const second = (await tab(panel, query)).form('coverage-link', id)
+  box.write('qa', 'specs/outro.spec.ts', "test('sem relação', () => { expect(1).toBe(1) })")
+  await refresh()
+  await post({ op: 'coverage-add', id: other })
+  assert.match((await send(panel, query, second)).html, /Vínculo confirmado/)
+
+  const undo = (await tab(panel, query)).form('coverage-link', id)
+  assert.equal(undo.accepted, '')
+  box.write('qa', ledger, spec(90))
+  await refresh()
+  assert.match((await send(panel, query, undo)).html, moved)
+  assert.equal(map.need().links[0]?.status, 'reviewed')
+  const fresh = (await tab(panel, query)).form('coverage-link', id)
+  await send(panel, query, fresh)
+  assert.equal(map.need().links[0]?.status, 'rejected')
+})
+
+test('a selection that changed in another tab is neither cleared nor requested', async (t) => {
+  const { panel, id, other } = await oneVersion(t)
+  const { map, post } = panel
+  const query = 'view=coverage-selection'
+  await post({ op: 'coverage-add', id })
+  const first = await tab(panel, query)
+  const old = ['coverage-clear', 'coverage-request'].map((op) => first.form(op))
+  await post({ op: 'coverage-add', id: other })
+  for (const form of old) {
+    const { seen: _seen, ...without } = form
+    // Without the field, clearing is the bar of the map, which does not list the cases.
+    const attempts =
+      form.op === 'coverage-request' ? [form, without] : [form, { ...form, seen: '' }]
+    for (const fields of attempts) {
+      const refused = await send(panel, query, fields)
+      assert.match(refused.html, reselected, form.op)
+      assert.deepEqual(map.need().plan, [id, other])
+      assert.deepEqual(map.need().requests, [])
+    }
+  }
+  const [clear, request] = old
+  assert.ok(clear && request)
+  await post({ op: 'coverage-drop', id: other })
+  assert.match((await send(panel, query, clear)).html, /Seleção limpa/, 'the same selection again')
+  assert.match((await send(panel, query, request)).html, /Selecione pelo menos um caso/)
+  await post({ op: 'coverage-add', id })
+  assert.match((await send(panel, query, request)).html, /Pedido criado/)
+  assert.deepEqual(map.need().requests[0]?.cases, [id])
+})
+
+test('a request is refused when a selected case has another rule now', async (t) => {
+  const { panel, id, accept80 } = await oneVersion(t)
+  const { map, post } = panel
+  const query = 'view=coverage-selection'
+  await post({ op: 'coverage-add', id })
+  const first = await tab(panel, query)
+  await accept80()
+  assert.deepEqual(map.need().plan, [id], 'the selection has the same case')
+  assert.match((await send(panel, query, first.form('coverage-request'))).html, reselected)
+  assert.deepEqual(map.need().requests, [])
+  const fresh = (await tab(panel, query)).form('coverage-request')
+  assert.match((await send(panel, query, fresh)).html, /Pedido criado/)
+  assert.match(map.need().requests[0]?.text ?? '', /80,00/)
+})
+
+test('the bar of the map still clears the selection', async (t) => {
+  const { panel, id } = await oneVersion(t)
+  await panel.post({ op: 'coverage-add', id })
+  const area = panel.map.caseOf(id)?.area ?? ''
+  const { query, form } = await tab(panel, `view=coverage-area&id=${area}`)
+  assert.match((await send(panel, query, form('coverage-clear'))).html, /Seleção limpa/)
+  assert.deepEqual(panel.map.need().plan, [])
+})
+
 test('in the browser, the old tab is told, redrawn and never mixes two versions', async (t) => {
   const { panel, open, state } = await twoVersions(t)
   const browser = await chromium.launch()
