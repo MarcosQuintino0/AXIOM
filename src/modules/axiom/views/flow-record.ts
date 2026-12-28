@@ -1,6 +1,6 @@
 import { type Check, checks } from '../evidence.js'
 import { plural } from '../format.js'
-import type { Journal, RecordView } from '../journal.js'
+import { gapPrefix, type Journal, matchedState, type RecordView } from '../journal.js'
 
 /** Stored states that are verdicts. Every other state is an execution that did not conclude. */
 const verdicts = ['failed', 'passed', 'unknown'] as const
@@ -8,7 +8,17 @@ export type Verdict = (typeof verdicts)[number]
 
 /** The verdict a stored state stands for, if it is one. */
 export const verdictOf = (state: string): Verdict | undefined =>
-  verdicts.find((verdict) => verdict === state)
+  state === matchedState ? 'passed' : verdicts.find((verdict) => verdict === state)
+
+/** Status that names the result. Passing checks of a real ticket are never called an approval. */
+export const resultState = ({ state }: Pick<RecordView, 'state'>, verdict: Verdict) =>
+  state === matchedState ? matchedState : verdict
+
+/** What the record says that its checks do not answer. Only a real ticket has these lines. */
+export const gapsIn = (run: Pick<RecordView, 'stages'>) =>
+  (run.stages[7]?.lines ?? [])
+    .filter((text) => text.startsWith(gapPrefix))
+    .map((text) => text.slice(gapPrefix.length))
 
 export const unreadable = 'O registro está danificado e não pode ser lido.'
 
@@ -131,11 +141,13 @@ export function scope(run: RecordView) {
 export function coverage(run: RecordView) {
   const value = version(run)
   const where = value ? 'na versão ' + value : 'na versão informada, que não está no registro'
+  if (run.state === matchedState)
+    return `Isso vale só para as verificações executadas, ${where}, e não aprova o chamado.`
   return `A aprovação cobre somente as verificações executadas, ${where}.`
 }
 
 const listed: readonly (readonly [one: string, many: string])[] = [
-  ['critério lido do chamado.', 'critérios lidos do chamado.'],
+  ['critério declarado.', 'critérios declarados.'],
   ['alteração declarada.', 'alterações declaradas.'],
   ['cobertura declarada.', 'coberturas declaradas.'],
   ['verificação planejada.', 'verificações planejadas.'],

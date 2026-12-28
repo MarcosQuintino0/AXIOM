@@ -73,7 +73,8 @@ function targetUrl(origin: string, path: string): URL {
   return url
 }
 
-function checkedProbes(probes: readonly Probe[]): Probe[] {
+/** Copy of the probes with only their known fields. Throws when one of them is not safe. */
+export function checkedProbes(probes: readonly Probe[]): Probe[] {
   if (!Array.isArray(probes) || probes.length > MAX_PROBES) {
     throw new Error(`Configuração inválida: informe no máximo ${MAX_PROBES} verificações.`)
   }

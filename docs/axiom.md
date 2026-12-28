@@ -61,7 +61,52 @@ Em um chamado com imagens compatíveis ou liberação associada, abra **Sessão 
 
 O leitor procura imagens PNG e JPEG nos anexos e na descrição do chamado principal. Confira no Zoho os demais formatos, imagens dos comentários e arquivos dos subitens. Uma leitura aceita até 20 imagens, 10 MiB por arquivo e 40 MiB no total. A galeria mantém em memória as imagens de um chamado por produto. Clique na miniatura para ampliar. O nome da liberação vem dos links visíveis nos detalhes do chamado. Quando a página não permite confirmar esse dado, o histórico continua identificado como tal.
 
-**Investigar** abre a preparação do contexto. **Baixar contexto** gera um arquivo JSON local com os textos lidos, referências de imagens e lacunas, sem os arquivos de imagem, credenciais ou links de download temporários. Esse arquivo pode conter dados privados. A consulta de um quadro não dispara testes, não envia dados a um modelo e não escreve no Zoho. **Criar Release Note** parte apenas do chamado original e sugere o modelo quando o tipo permite. A escolha é manual.
+**Investigar** abre a preparação do contexto. **Baixar contexto** gera um arquivo JSON local com os textos lidos, referências de imagens e lacunas, sem os arquivos de imagem, credenciais ou links de download temporários. Esse arquivo pode conter dados privados. A consulta de um quadro não dispara testes, não envia dados a um modelo e não escreve no Zoho. Para testar, [autorize e confirme uma verificação](#verificar-um-chamado-da-fila-no-laboratório). **Criar Release Note** parte apenas do chamado original e sugere o modelo quando o tipo permite. A escolha é manual.
+
+### Verificar um chamado da fila no laboratório
+
+A tela do chamado pode rodar verificações repetíveis no laboratório local do produto. São leituras GET de um campo da resposta. O texto do Zoho não escolhe o endereço, o teste nem o valor esperado.
+
+1. Cadastre o produto com o endereço do laboratório e use só dados sintéticos.
+2. Abra o chamado. Em **Investigar**, copie o **Modelo da autorização** para `verifications.json` na pasta da AXIOM, a mesma do `products.json`. Se o arquivo já existe, acrescente apenas o chamado. A tela não cria nem altera esse arquivo.
+3. Preencha os textos vazios, como no exemplo fictício abaixo.
+4. Atualize a página. Confira o plano e o que fica sem resposta, marque a confirmação e execute.
+5. Leia o parecer, revise o rascunho e exporte o registro. Compartilhar é uma ação sua, fora do painel.
+
+```json
+{
+  "schema": 1,
+  "products": [
+    {
+      "id": "loja",
+      "project": "8001",
+      "base": "http://127.0.0.1:9966",
+      "tickets": [
+        {
+          "item": "3010",
+          "number": 301,
+          "version": { "path": "/version", "field": "version", "expected": "api-15" },
+          "criteria": ["O total respeita o teto"],
+          "uncovered": ["Arredondamento na tela"],
+          "checks": [
+            { "name": "Total com teto", "path": "/total", "field": "total", "expected": "150" }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+- `version` é obrigatório. O laboratório precisa informar a própria versão em um campo de primeiro nível. Ela é lida antes e depois. Se for outra, o resultado é Inconclusivo, nunca Reprovado.
+- `criteria` diz o que as verificações respondem. `uncovered`, opcional, diz o que você sabe que falta.
+- Cada chamado aceita até 12 verificações, com as [mesmas regras do perfil por arquivo](#perfil-de-um-produto-por-arquivo). Um erro em qualquer parte recusa o arquivo inteiro.
+
+Na confirmação, o servidor consulta o Zoho de novo e compara chamado, projeto, laboratório, versão, verificações, lacunas e não conformidades com o plano que você viu. Uma mudança ou uma leitura que falhou impede a execução. Entre duas consultas passam ao menos 10 segundos. Se você confirmar antes disso, nada roda e a tela pede para aguardar.
+
+Antes da primeira leitura do laboratório, a AXIOM confere outra vez o plano e a idade da leitura do Zoho. Se ela tiver mais de 2 minutos, por exemplo depois de uma pausa, nada roda e é preciso confirmar de novo. A consulta ao Zoho é só de leitura e o resultado fica neste computador. Reler o chamado descarta as imagens e a liberação carregadas, como em **Atualizar chamado**.
+
+**Sem divergência** quer dizer que as verificações autorizadas passaram. Isso não aprova o chamado. O registro traz as lacunas, entre elas as não conformidades que parecem abertas. Ele guarda o código e o título do chamado, sem a descrição e os comentários, e continua no histórico depois de desconectar o Zoho. O motivo do desenho está na [decisão](arquitetura/decisoes/2026-12-28-verificacao-chamado-fila.md).
 
 ## Regras dos agentes em cada repositório
 

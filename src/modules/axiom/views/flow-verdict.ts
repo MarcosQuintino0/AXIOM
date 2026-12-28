@@ -19,7 +19,16 @@ import {
 import { type Check, checks } from '../evidence.js'
 import type { RecordView } from '../journal.js'
 import { readyComment } from './flow-comment.js'
-import { consistency, coverage, passingTest, scope, sentence, type Verdict } from './flow-record.js'
+import {
+  consistency,
+  coverage,
+  gapsIn,
+  passingTest,
+  resultState,
+  scope,
+  sentence,
+  type Verdict,
+} from './flow-record.js'
 import type { Props } from './props.js'
 
 const commentId = 'comment'
@@ -138,10 +147,16 @@ function advice(run: RecordView) {
   return line === prefix + 'nenhuma sugestão registrada.' ? 'Nenhuma' : 'Registrada, não é prova'
 }
 
+function gaps(run: RecordView) {
+  const items = gapsIn(run).map((text) => `<li>${esc(text)}</li>`)
+  return items.length ? `<h3>O que ficou sem resposta</h3><ul>${items.join('')}</ul>` : ''
+}
+
 function limits(run: RecordView) {
   return panel(
     'Limites deste parecer',
     `<p>${esc(scope(run))}</p>` +
+      gaps(run) +
       facts([
         { name: 'Registros', value: consistency(run) },
         { name: 'Sugestão de IA', value: advice(run) },
@@ -152,7 +167,7 @@ function limits(run: RecordView) {
 
 /** The finished flow: result first, evidence next, draft and limits aside. */
 export function verdictScreen(props: Props, run: RecordView, verdict: Verdict) {
-  const { label, tone, icon } = statusOf('run', verdict)
+  const { label, tone, icon } = statusOf('run', resultState(run, verdict))
   const text = sentence(run, verdict) + (verdict === 'passed' ? ' ' + coverage(run) : '')
   const bar = steps({
     done: run.stages.length,

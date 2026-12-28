@@ -1,9 +1,10 @@
 /** Side of a ticket: what an investigator would receive and what is still missing to run one. */
 import { esc, href, lucide, mark, v2Link } from '../design/components.js'
 import { block } from '../design/v2-detail.js'
-import type { Workspace } from '../workspace.js'
 import type { QueueTicket, TicketDetails } from '../zoho/board-model.js'
 import { countsOf, gapsOf } from '../zoho/ticket-context.js'
+import type { Props } from './props.js'
+import { ticketCheck } from './qa-ticket-check.js'
 
 /** Quantities of the ticket beside those of its subitems, so that nobody adds them by mistake. */
 export function investigatorContext(details: TicketDetails) {
@@ -31,11 +32,8 @@ const line = (ready: boolean, text: string) =>
   `<li class="tone-${ready ? 'pass' : 'warn'}">${lucide(ready ? 'circle-check' : 'circle-help', 17)}<span>${esc(text)}</span></li>`
 
 /** Says exactly what exists. No model is called and no result is made up here. */
-export function preparation(
-  { product }: Workspace,
-  { id }: QueueTicket,
-  details: TicketDetails | undefined,
-) {
+export function preparation(props: Props, { id }: QueueTicket, details: TicketDetails | undefined) {
+  const { product } = props.space
   const suites = product?.repositories.filter((item) => item.role === 'tests' && item.folder) ?? []
   const complete = details && !gapsOf(details).length
   const lines = [
@@ -67,8 +65,8 @@ export function preparation(
   return block(
     { id: 'investigar', icon: 'scan-search', title: 'Investigar' },
     `<ul class="v2-qa-ready">${lines.join('')}</ul>`,
-    '<p>A AXIOM prepara o contexto deste chamado, mas ainda não executa a investigação de chamados reais por esta tela. Nenhum teste foi feito.</p>',
-    '<p class="v2-fine">O arquivo fica neste computador e traz os textos completos do Zoho. Nada foi enviado a um modelo.</p>',
+    ticketCheck(props),
+    '<p class="v2-fine">O arquivo de contexto fica neste computador e traz os textos completos do Zoho. Nada foi enviado a um modelo.</p>',
     download,
   )
 }
