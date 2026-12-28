@@ -142,12 +142,14 @@ async function covFind(form){
  try{
  const {page}=await covPage(address)
  const old=document.getElementById(form.dataset.find),next=page.getElementById(form.dataset.find)
- if(mine!==covAsked)return
- if(page.querySelector('form[data-find]')?.dataset.shown!==form.dataset.shown){
+ if(mine!==covAsked||!form.isConnected)return
+ const found=page.querySelector('form[data-find]')?.dataset
+ const versionChanged=found?.shown!==form.dataset.shown
+ if(versionChanged||found?.case!==form.dataset.case){
  if(!covSwap(page,{}))return
  history.replaceState(null,'',address)
  document.querySelector('form[data-find] input[type=search]')?.focus({preventScroll:true})
- return covToast('Outra versão do mapa foi aberta. A página foi recarregada nela.',true)
+ return covToast(versionChanged?'Outra versão do mapa foi aberta. A página foi recarregada nela.':'O caso mudou. Confira a regra atual antes de vincular o teste.',true)
  }
  if(!old||!next)return
  old.replaceWith(next);history.replaceState(null,'',address)

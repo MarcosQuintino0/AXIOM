@@ -9,6 +9,7 @@ import {
   selectable,
   statusOf,
 } from '../coverage/numbers.js'
+import { planStamp } from '../coverage/stamps.js'
 import { updateSteps } from '../coverage/update-job.js'
 import {
   esc,
@@ -181,6 +182,7 @@ export function dock(props: CoverageProps) {
   const { length } = props.map.plan
   if (!length) return ''
   const clear = softForm(props, {
+    fields: { seen: planStamp(props.map, props.coverage.tests) },
     ...{ op: 'coverage-clear', id: '', label: 'Limpar seleção', kind: 'link' },
   })
   const go = v2Link({

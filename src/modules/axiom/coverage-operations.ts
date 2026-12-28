@@ -153,10 +153,8 @@ const actions: ReadonlyMap<string, Action> = new Map<string, Action>([
   [
     'coverage-clear',
     (call) => {
-      const { coverage, form } = call
-      // The bar of the map only has a count, so its form does not say which cases were there.
-      if (form.has('seen')) requireSamePlan(call)
-      clearPlan(coverage)
+      requireSamePlan(call)
+      clearPlan(call.coverage)
       return { text: 'Seleção limpa.' }
     },
   ],

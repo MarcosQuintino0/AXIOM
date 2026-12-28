@@ -10,6 +10,9 @@ function contentOf(map: CoverageMap, item: Case) {
   return JSON.stringify([id, state, rule, title, input, steps, expected])
 }
 
+/** Identify the expectation next to a partial search result. */
+export const caseStamp = (map: CoverageMap, item: Case) => idOf('case', contentOf(map, item))
+
 /** One case beside one test, both as they are now. */
 export const linkStamp = (map: CoverageMap, item: Case, test: KnownTest) =>
   idOf('seen', contentOf(map, item), test.file, test.title, test.digest)
