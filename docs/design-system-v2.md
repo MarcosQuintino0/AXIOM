@@ -28,6 +28,7 @@ O protótipo tinha dados inventados, temporizador e estado no navegador. Nada di
 | Peças gerais da V2 | `design/v2.ts` e `design/styles-v2.ts` |
 | Chamados, calendário e página de execução | `design/styles-v2-panel.ts` |
 | Biblioteca e Configurações | `design/styles-v2-pages.ts` |
+| Mapa de cobertura | `views/coverage-*.ts`, `design/styles-coverage.ts` e `design/coverage-script.ts` |
 | Investigação e resultado | `design/v2-detail.ts` e `design/v2-detail-styles.ts` |
 | Atualização da investigação sem perder o foco | `design/v2-detail-script.ts` |
 | Ícones e licença | `design/lucide.ts` e `design/lucide-license.txt` |
@@ -182,7 +183,10 @@ Texto, com mínimo de 4,5 para 1:
 | Texto | Fundo | Onde |
 | --- | --- | --- |
 | `text-sub` | `canvas`, `panel` e `dim` | Caixa de regra, cartão de chamado e contador |
+| `text-sub` | `warn-surface` | Aviso do mapa de cobertura |
 | `action` | `raised` | Item sob o mouse |
+| `action` | `tint` | Caso selecionado no mapa |
+| `text` e `text-muted` | `tint` | Caso selecionado no mapa |
 | `pass-text`, `warn-text` e `run-text` | `panel` e `canvas` | Situação em linha e no título da página |
 | `pass-text`, `fail-text`, `warn-text` e `run-text` | `selected` | Situação dentro da linha atual |
 | `text-muted` | `selected` | Origem ou esperado dentro da linha atual |
@@ -532,7 +536,23 @@ Mostra trinta dias por automação. Responde a duas perguntas: “está quebrado
 - **Teclado:** cada linha é uma parada do Tab. As setas mudam o dia. Home e End vão às pontas.
 - **Dica:** aparece com mouse e com foco, some com Escape e não cobre a barra.
 - **Filtro “Última com falha”:** fica no endereço e marca o estado com `aria-current` e fundo `selected`.
+- **Nome da automação:** em API e Front-end, abre o mapa de cobertura na camada certa. Dias, última execução, total e seta continuam levando às execuções.
 - **Evite** usar o calendário para tempo, cobertura ou porcentagem.
+
+### Mapa de cobertura
+
+**Código:** classes `.v2-cov*`. As peças ficam em `views/coverage-parts.ts`.
+
+- **Lugar:** seção do Painel e páginas próprias, sempre com Painel marcado no menu. Não há item novo no menu.
+- **Medida:** nome, porcentagem, barra e a conta por extenso, como “11 de 14 casos com automação”. Nunca mostre só a porcentagem. Sem casos, escreva Sem base.
+- **Mapa:** escolha entre Telas e API, módulos à esquerda, busca e filtro. O endereço guarda a escolha.
+- **Caso:** por que testar, como testar e resultado esperado, com a foto e a regra ao lado. No celular, a foto vem primeiro.
+- **Caso da API:** tabela com verificação, entrada, esperado e situação.
+- **Seleção:** a caixa grava na hora. A faixa com a quantidade acompanha a página.
+- **Dúvida:** fica em grupo separado e não tem caixa de seleção.
+- **Decisão:** regra vigente à esquerda e nova proposta à direita. As duas ações dizem o efeito.
+- **Foto:** sempre com versão, endereço e data. Sem foto, explique o motivo e ofereça a ação. Nunca use uma imagem de exemplo.
+- **Evite** contar uma sugestão, um pedido ou um teste parecido como automação.
 
 ### Página da execução
 

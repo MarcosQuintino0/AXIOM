@@ -105,7 +105,13 @@ function foot({ params, space }: Props, model: KnowledgeModel) {
         kind: 'link',
       })
     : ''
-  return `<p class="v2-fine">${esc(base)}</p><div class="v2-row">${lists}${link}</div>`
+  const map = space.coverage?.map
+    ? v2Link({
+        ...{ href: href('coverage-library'), label: 'Regras do mapa de cobertura' },
+        ...{ icon: 'list-tree', kind: 'link' },
+      })
+    : ''
+  return `<p class="v2-fine">${esc(base)}</p><div class="v2-row">${lists}${map}${link}</div>`
 }
 
 /** Biblioteca of a product. The plain lists keep their own addresses. */

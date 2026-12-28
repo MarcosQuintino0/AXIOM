@@ -6,7 +6,7 @@ O painel reúne chamados do Zoho Sprints, pipelines do GitHub Actions e do GitLa
 
 O menu tem Painel, Investigações, Biblioteca e Repositórios. Configurações fica no rodapé.
 
-- **Painel:** os chamados para investigar e os últimos 30 dias de cada automação. Clique em um dia para ver a execução, os jobs e o que o teste esperava e obteve.
+- **Painel:** os chamados para investigar e os últimos 30 dias de cada automação. Clique em um dia para ver a execução, os jobs e o que o teste esperava e obteve. Nos produtos cadastrados, o [mapa de cobertura](axiom-mapa-cobertura.md) mostra o que já tem teste e o que falta.
 - **Investigações:** no Mercado Demo, as investigações com agentes. Nos outros produtos, o que precisa de decisão e todos os pareceres.
 - **Biblioteca:** documentos, regras, chamados e código, por módulo.
 - **Repositórios:** o que está vinculado ao produto e o que os agentes podem fazer em cada um.

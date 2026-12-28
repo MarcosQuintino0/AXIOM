@@ -1,3 +1,4 @@
+import { coverageScript } from './design/coverage-script.js'
 import { proofScript } from './design/proof-script.js'
 import { detailScript } from './design/v2-detail-script.js'
 
@@ -130,6 +131,10 @@ async function follow(){
  const page=new DOMParser().parseFromString(await response.text(),'text/html'),next=page.querySelector('main')
  followMenu(page)
  if(next&&followParts(main,next))return
+ // A field of the map in use keeps its text. The next round brings the news.
+ if(document.activeElement?.matches('.v2-cov input:not([type=checkbox]),.v2-cov select,.v2-cov textarea'))return
+ // The end of the work can leave the same content, and then there is nothing else to follow.
+ if(next&&next.innerHTML===main.innerHTML)main.dataset.live=next.dataset.live
  if(next&&next.innerHTML!==main.innerHTML){
  const active=document.activeElement
  const sent=form=>[form.elements.op?.value,form.elements.id?.value].join()
@@ -153,4 +158,4 @@ setTimeout(follow,650)
 
 /** Progressive enhancement: preferences, menu, calendar, filters and following what is running. */
 export const script =
-  preferences + drawer + calendar + forms + detailScript + proofScript + following
+  preferences + drawer + calendar + forms + detailScript + proofScript + coverageScript + following

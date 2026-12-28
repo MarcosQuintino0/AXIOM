@@ -9,6 +9,7 @@ import {
   textLink,
 } from '../design/components.js'
 import { type Automation, automations, severalBranches } from '../health.js'
+import { coverageEntry } from './panel-calendar.js'
 import type { Props } from './props.js'
 import { syncForm } from './shared.js'
 import { lastFailures, runTable, whenBroke } from './suite-parts.js'
@@ -34,11 +35,14 @@ function header(props: Props, item: Automation, all: Automation[]) {
   const open = failure
     ? linkButton({ href: runHref(failure), label: 'Abrir última falha', kind: 'primary' })
     : ''
+  // Only a test type with its own layer has the button, so that no other opens the wrong one.
+  const entry = props.space.coverage?.map && coverageEntry(props.space, item)
+  const map = entry ? linkButton({ href: entry.href, label: 'Mapa de cobertura' }) : ''
   const branch = item.latest && !severalBranches(item) ? `, branch ${item.latest.ref}` : ''
   return pageHeader({
     title: displayName(item, all),
     subtitle: item.project + branch,
-    actionsHtml: badge('pipeline', item.status) + open + syncForm(props),
+    actionsHtml: badge('pipeline', item.status) + open + map + syncForm(props),
   })
 }
 

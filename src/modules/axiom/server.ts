@@ -4,6 +4,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 
 import { dayKey } from './calendar.js'
 import { Center } from './center.js'
+import { requestFile, screenPicture } from './coverage-files.js'
 import { assets } from './design/assets.js'
 import { isOpen } from './details.js'
 import { automations, branchWindow, recentRuns, runDate } from './health.js'
@@ -13,6 +14,7 @@ import { sendDelivery, sendMedia } from './proof-files.js'
 import { testsClone } from './samples.js'
 import type { Pipeline } from './sources.js'
 import { render } from './view.js'
+import { isCoverageView } from './views/coverage-screens.js'
 import { deliveryPage } from './views/delivery.js'
 import { chosenJob } from './views/run-state.js'
 import type { Workspace } from './workspace.js'
@@ -56,6 +58,14 @@ async function prepareQueue({ queue }: Workspace, view: string, id: string) {
   const reading = queue.open(id)
   // A page can say that the reading goes on. A file cannot, so it waits for the end.
   await (view === 'ticket-context' ? reading : Promise.race([reading, wait(ticketPatience)]))
+}
+/** The sources are compared again on each visit, without an agent. */
+async function prepareCoverage({ space, center }: Place, view: string) {
+  const { coverage } = space
+  if (!coverage || (view !== 'home' && !isCoverageView(view))) return
+  await coverage.visit(center.registry.list())
+  const setup = view === 'coverage-setup' || (!coverage.map && view !== 'home')
+  if (setup && coverage.readable) await coverage.suggestedVersion()
 }
 /** What the page needs from GitHub. Only the run on screen makes the person wait. */
 async function prepare(space: Workspace, params: URLSearchParams) {
@@ -138,6 +148,8 @@ const fileViews: ReadonlyMap<string, FileView> = new Map<string, FileView>([
   ['download', (space, response, params) => download(space, response, params.get('id') ?? '')],
   ['evidence', (space, response, params) => evidence(space, response, params.get('id') ?? '')],
   ['zoho-picture', picture],
+  ['coverage-photo', screenPicture],
+  ['coverage-request', requestFile],
   [
     'ticket-context',
     (space, response, params) => contextFile(space, response, params.get('id') ?? ''),
@@ -151,6 +163,7 @@ async function page(place: Place, response: ServerResponse, call: Call) {
   const file = fileViews.get(view)
   if (file) return file(space, response, params)
   await prepare(space, params)
+  await prepareCoverage(place, view || 'home')
   const guards = view === 'permissions' || view === 'repos'
   if (guards) await space.readGuards(center.gate)
   return send(response, 200, render(space, params, key, center), 'text/html')

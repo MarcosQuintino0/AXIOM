@@ -100,7 +100,8 @@ const DISABLED_CODEX_FEATURES = [
 /** An error whose message is fixed text, safe to show to the user. */
 class AdvisorError extends Error {}
 
-function codexArgs(output: string): string[] {
+/** Arguments of one isolated Codex run. The optional file holds the JSON Schema of the answer. */
+export function codexArgs(output: string, schema?: string): string[] {
   return [
     'exec',
     '--skip-git-repo-check',
@@ -111,6 +112,7 @@ function codexArgs(output: string): string[] {
     ...DISABLED_CODEX_FEATURES.flatMap((feature) => ['--disable', feature]),
     '-c',
     'web_search="disabled"',
+    ...(schema ? ['--output-schema', schema] : []),
     '-o',
     output,
     '-',
@@ -329,7 +331,8 @@ function claudeAnswer(stdout: Buffer): string {
   return value.result
 }
 
-async function codexAnswer(path: string): Promise<string> {
+/** Read the final message that Codex wrote. */
+export async function codexAnswer(path: string): Promise<string> {
   const info = await lstat(path).catch(() => undefined)
   if (!info?.isFile()) throw new AdvisorError(MESSAGES.invalid)
   if (info.size > MAX_ANSWER_BYTES) throw new AdvisorError(MESSAGES.size)

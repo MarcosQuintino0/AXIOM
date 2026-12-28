@@ -15,6 +15,8 @@ import {
 import { plural, when } from '../format.js'
 import { type Automation, automations, bySeverity, runDate } from '../health.js'
 import { fullReading } from '../sources.js'
+import type { Workspace } from '../workspace.js'
+import { mapHref } from './coverage-parts.js'
 import type { Props } from './props.js'
 import { displayName, runHref } from './tests-parts.js'
 
@@ -25,6 +27,24 @@ const symbols: Partial<Record<string, readonly [LucideName, number]>> = {
   Performance: ['gauge', 3],
   Acessibilidade: ['eye', 1],
   Confiabilidade: ['shield-check', 3],
+}
+
+const mapped: Partial<Record<string, readonly [Parameters<typeof mapHref>[0], string]>> = {
+  API: ['backend', 'da API'],
+  'Front-end': ['frontend', 'do frontend'],
+}
+
+/**
+ * Way from an automation to its layer of the coverage map, or to the first step without a map.
+ * Undefined for the other test types and for a product without registered sources.
+ */
+export function coverageEntry({ coverage, product }: Workspace, { kind }: Automation) {
+  const target = mapped[kind.label]
+  if (!target || !coverage || !product?.repositories.length) return
+  const [layer, words] = target
+  return coverage.map
+    ? { href: mapHref(layer), label: `Abrir mapa de cobertura ${words}` }
+    : { href: href('coverage-setup'), label: 'Configurar mapa de cobertura' }
 }
 
 /** Address of a day: the run itself when there is only one, otherwise the runs of that day. */
@@ -57,16 +77,30 @@ function latest({ latest: run, status }: Automation) {
   return `<a class="v2-latest${failed}" href="${esc(runHref(run))}">${state}<small>${esc(when(runDate(run)))}</small></a>`
 }
 
-function row(item: Automation, all: Automation[]) {
+/** The name opens the map when its test type has one. The arrow always opens the runs. */
+function entrances(space: Workspace, item: Automation, name: string) {
+  const suite = `href="${esc(href('suite', { project: item.project }))}"`
+  const map = coverageEntry(space, item)
+  if (!map) return { suite, named: suite, arrow: `Abrir ${name}` }
+  // The label starts with the visible text, so that voice control finds the link by its name.
+  const label = `${name} ${item.project}: ${map.label}`
+  return {
+    suite,
+    named: `href="${esc(map.href)}" title="${esc(map.label)}" aria-label="${esc(label)}"`,
+    arrow: `Abrir execuções de ${name}`,
+  }
+}
+
+function row(space: Workspace, item: Automation, all: Automation[]) {
   const name = displayName(item, all)
   const days = daysOf(item)
   const [icon, look] = symbols[item.kind.label] ?? ['layers', 0]
-  const address = esc(href('suite', { project: item.project }))
+  const { suite, named, arrow } = entrances(space, item, name)
   const total = days.reduce((sum, day) => sum + day.runs.length, 0)
   const partial = item.runs.length >= fullReading ? 'Só as 100 mais recentes foram lidas' : ''
   const words = `<span> ${total === 1 ? 'execução' : 'execuções'}</span>`
   const count = item.latest ? total + words : 'Sem leitura'
-  return `<div class="v2-suite v2-suite-row"><a class="v2-suite-name" href="${address}">${symbol(icon, look)}<span><strong>${esc(name)}</strong><small>${esc(item.project)}</small></span></a>${latest(item)}<div class="v2-days" role="group" aria-label="Últimos ${calendarDays} dias de ${esc(name)}">${cells(item, days)}</div><a class="v2-total" href="${address}"${partial && ` title="${partial}"`}>${count}</a><a class="v2-link v2-expand" href="${address}" aria-label="Abrir ${esc(name)}">${lucide('chevron-right')}</a></div>`
+  return `<div class="v2-suite v2-suite-row"><a class="v2-suite-name" ${named}>${symbol(icon, look)}<span><strong>${esc(name)}</strong><small>${esc(item.project)}</small></span></a>${latest(item)}<div class="v2-days" role="group" aria-label="Últimos ${calendarDays} dias de ${esc(name)}">${cells(item, days)}</div><a class="v2-total" ${suite}${partial && ` title="${partial}"`}>${count}</a><a class="v2-link v2-expand" ${suite} aria-label="${esc(arrow)}">${lucide('chevron-right')}</a></div>`
 }
 
 /** One mark for each week, over its first day. */
@@ -149,7 +183,9 @@ export function automationsSection(props: Props, asideHtml = '') {
     text: 'Vale só para as automações que foram lidas.',
     actionHtml: v2Link({ href: href('home'), label: 'Ver todas' }),
   })
-  const rows = listed.length ? heading() + listed.map((item) => row(item, items)).join('') : empty
+  const rows = listed.length
+    ? heading() + listed.map((item) => row(props.space, item, items)).join('')
+    : empty
   const body = items.length ? tools(props, items) + rows + legend() : none(props)
   const count = plural(items.length, 'automação', 'automações')
   return `<section class="v2-section" aria-label="Automações, ${count}">${sectionTitle('Automações', items.length, asideHtml)}<div class="v2-history">${body}</div></section>`

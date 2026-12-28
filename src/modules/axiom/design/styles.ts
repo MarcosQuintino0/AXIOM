@@ -1,6 +1,7 @@
 import { base } from './styles-base.js'
 import { catalogStyles } from './styles-catalog.js'
 import { controls } from './styles-controls.js'
+import { coverageStyles } from './styles-coverage.js'
 import { data } from './styles-data.js'
 import { evolution } from './styles-evolution.js'
 import { flowStyles } from './styles-flow.js'
@@ -39,4 +40,5 @@ export const styles =
   inboxStyles +
   notesStyles +
   qaQueueStyles +
+  coverageStyles +
   resultsStyles
