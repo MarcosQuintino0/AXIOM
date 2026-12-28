@@ -18,6 +18,12 @@ O proprietário autorizou de forma permanente, **somente em MarcosQuintino0/AXIO
 
 Ao desenvolver skills e ferramentas, siga o [ciclo de medição](docs/engenharia/feedback.md). Registre conclusões reutilizáveis com evidência e limites. Proteja a reserva cega e o conhecimento privado de produto. A amostra rápida serve para iterar localmente. Preserve as avaliações específicas da mudança.
 
+### Memória dos experimentos
+
+Somente quem planeja ou documenta pesquisa de engenharia consulta o [índice privado do AXIOM-Lab](https://github.com/MarcosQuintino0/AXIOM-Lab/blob/main/research/README.md). Antes de propor ou repetir uma campanha, procure estudos anteriores no índice e em `evals/`, cite os IDs pertinentes e explique o que mudou ou qual confirmação falta. Siga a [política de experimentos](docs/governanca/experimentos.md). Registre o plano antes de medir. Ao encerrar, inclusive sem ganho ou com interrupção, registre resultados agregados, limites, decisão e próxima pergunta. Atualize o índice e as hipóteses do laboratório sob as permissões do destino. Se o acesso faltar, registre a pendência no relatório sanitizado da AXIOM.
+
+Não consulte esse histórico em missões de produto nem em sessões cegas. Separe quem planeja de quem investiga ou avalia. Inicie participantes em ambientes limpos sem acesso aos repositórios de pesquisa, conversas, resultados, reservas ou gabaritos. Entregue apenas as entradas previstas para cada papel pelo protocolo. Nunca inclua a pesquisa no Acervo de um produto. Guarde os dados individuais fora do Git.
+
 ### Validação da própria AXIOM no Claude e no Codex
 
 - Durante a edição, rode os testes afetados. Antes do push, use `npm run antes-de-enviar` e confira o diff. Não execute a suíte completa da AXIOM localmente, nem por atalhos de cobertura, estabilidade ou release. Aplique a mesma regra ao delegar trabalho.
