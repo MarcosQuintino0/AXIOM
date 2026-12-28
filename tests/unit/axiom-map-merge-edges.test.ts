@@ -942,7 +942,7 @@ test('a field that became required takes the credit of the request without it', 
   assert.equal(get('type')?.outdated, undefined)
 })
 
-test('a question that was answered by a new screen leaves at once', () => {
+test('rereading the same sources after a conflict keeps every case ID', () => {
   const { map, read, accept } = mapOf(said(old, [clients]))
   read([doubted(old, 'conflict', carriers)])
   accept()
@@ -954,6 +954,37 @@ test('a question that was answered by a new screen leaves at once', () => {
   const first = state()
   read([said(old, [suppliers])])
   assert.deepEqual(state(), first)
+  sound(map)
+})
+
+test('a question that was answered by a new screen leaves at once', () => {
+  const asked = said(old, [clients])
+  asked.cases.push(...doubted(old, 'mention', carriers).cases)
+  const { map, read, only } = mapOf(asked)
+  assert.equal(caseIn(map, carriers).kind, 'mention')
+  read([said(other, [clients]), said(old, [suppliers])])
+  assert.ok(!map.cases.some(({ kind }) => kind === 'mention'))
+  assert.deepEqual(confirmed(map), [`clientes: ${old}`, `fornecedores: ${old}`])
+  assert.equal(only().proposal, other)
+  sound(map)
+})
+
+test('what a contract gives and takes at once is one decision', () => {
+  const { map, read, only, accept } = mapOf()
+  const entry = (...kinds: string[]): Entry => {
+    const base = { text: 'n: inteiro', file, title: 'o.json', line: 1, section: 'n' } as const
+    const statement = { ...base, key: 'op#body:n', origin: 'contract' } as const
+    const rule = ruleOf(statement)
+    return { rule, cases: kinds.map((kind) => definedCase(clients, rule, statement, kind)) }
+  }
+  const kindsOf = (cases: Case[]) =>
+    cases.flatMap(({ rule, kind }) => (rule ? [kind] : [])).toSorted()
+  read([entry('absent', 'type')])
+  read([entry('null', 'type')])
+  assert.deepEqual(kindsOf(only().cases), ['null', 'type'])
+  assert.deepEqual(kindsOf(map.cases), ['absent', 'type'], 'the new case waits too')
+  accept()
+  assert.deepEqual(kindsOf(map.cases), ['null', 'type'])
   sound(map)
 })
 
