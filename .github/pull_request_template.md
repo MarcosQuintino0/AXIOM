@@ -2,6 +2,8 @@
 
 Descreva a tarefa do usuário, o comportamento anterior e o resultado esperado.
 
+Para evolução de produto, qual dificuldade do QA diminui, que entrega ele poderá conferir e como foram avaliados o benefício, o retrabalho e os riscos de regressão?
+
 - ID do requisito:
 - Hipótese:
 - Decisão (ADR, quando houver):

@@ -1,0 +1,1 @@
+No [painel](docs/axiom.md), um chamado real da Fila de QA pode rodar verificações locais autorizadas pelo operador, depois de uma confirmação ligada ao plano. O parecer mostra as lacunas e não aprova o chamado. Impacto MINOR.

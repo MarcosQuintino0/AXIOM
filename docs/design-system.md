@@ -193,6 +193,7 @@ Mostra o estado de um item. Não é clicável.
 | Passou | pass | check | Pipeline |
 | Falhou | fail | x | Pipeline |
 | Aprovado | pass | check | Parecer |
+| Sem divergência | pass | check | Verificações autorizadas de um chamado real. Não aprova o chamado |
 | Reprovado | fail | x | Parecer |
 | Diverge | fail | x | Verificação |
 | Inconclusivo | warn | ask | Parecer e verificação |

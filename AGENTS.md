@@ -1,5 +1,11 @@
 # AXIOM
 
+## Propósito do produto
+
+A AXIOM amplia a capacidade de quem trabalha com engenharia de qualidade. De um pedido, deve chegar a uma entrega que o QA consiga conferir, usar e, quando fizer sentido, repetir. Isso inclui investigar, construir automações, medir desempenho, avaliar segurança autorizada e preservar conhecimento válido de cada produto.
+
+Ao desenvolver a plataforma, consulte a [visão do produto](docs/visao-do-produto.md). Identifique a tarefa do QA, a dificuldade observada, a entrega esperada e como verificar o benefício e as perdas. Uma prioridade temporária de pesquisa não restringe as demais especialidades. Não leve o histórico de engenharia às sessões cegas.
+
 ## Desenvolver esta ferramenta
 
 Para criar ou alterar a própria AXIOM, siga [qa-desenvolver](engineering-skills/qa-desenvolver/SKILL.md), os [padrões de engenharia](docs/engenharia/padroes.md), os [controles de qualidade](docs/engenharia/qualidade.md) e o [fluxo de contribuição](CONTRIBUTING.md). Para investigar um produto, siga a seção de QA abaixo.

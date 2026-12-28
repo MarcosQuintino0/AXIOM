@@ -1,5 +1,7 @@
 # AXIOM
 
+A AXIOM transforma pedidos de engenharia de qualidade em trabalho verificável com agentes de IA. O QA pode pedir uma investigação, uma suíte automatizada ou uma medição de desempenho e conferir o que foi entregue, quais limites permanecem e como repetir o trabalho. Veja a [visão do produto](docs/visao-do-produto.md).
+
 O [painel AXIOM](docs/axiom.md), a central local de QA, reúne atividades, automações e investigações. Após instalar, execute `npm run axiom` para abrir um laboratório sintético.
 
 **[Mapa de funcionalidades](#mapa-de-funcionalidades)** · Execute `npm run funcionalidades` e abra `artifacts/observatory/funcionalidades.html` para escolher uma tarefa e acompanhar o que cada skill entrega.

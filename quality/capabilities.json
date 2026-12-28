@@ -3,7 +3,7 @@
   "capabilities": [
     {
       "id": "axiom",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "owner": "modules/axiom",
       "purpose": "Monitor scoped CI pipelines and investigate selected tickets in a local QA workspace.",
       "cost": "high",
@@ -15,6 +15,7 @@
         "product registry",
         "operator-linked knowledge base",
         "authorized lab checks",
+        "operator grants for a specific QA queue ticket and local lab version",
         "synthetic tickets of the investigation simulation",
         "authorized local comparison of synthetic sources",
         "linked local product and test folders"
@@ -22,6 +23,7 @@
       "outputs": [
         "audit trail",
         "repeated observations",
+        "local ticket verification record with evidence and coverage gaps",
         "draft verdict",
         "simulated report and release note",
         "case evidence, reviewed exports and supervised proposals",
