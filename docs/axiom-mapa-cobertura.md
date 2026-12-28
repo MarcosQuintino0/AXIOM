@@ -65,7 +65,7 @@ Ao abrir o Painel ou o mapa, o AXIOM compara os arquivos com a última leitura. 
 | **Atualizar sem IA** | Lê tudo de novo e recalcula |
 | **Atualizar mapa com IA** | Faz o mesmo e pede a um agente a leitura do que mudou |
 
-Uma regra confirmada não muda sozinha. Se a fonte disser outra coisa, a tela mostra a regra vigente ao lado da proposta e espera a sua decisão. Ao aceitar a nova regra, os testes antigos deixam de contar até o arquivo deles mudar. A alteração do arquivo permite reconhecer novamente o vínculo. Confira se a verificação acompanha a regra, pois o AXIOM não consegue provar isso só pela edição. O histórico guarda o que foi lido, o efeito e a decisão.
+Uma regra confirmada não muda sozinha. Se a fonte disser outra coisa, a tela mostra a regra vigente ao lado da proposta e espera a sua decisão. Ao aceitar a nova regra, os testes dos casos que mudaram deixam de contar até o arquivo deles mudar. Em um contrato da API, um caso com a mesma entrada e o mesmo resultado mantém o seu teste. A alteração do arquivo permite reconhecer novamente o vínculo. Confira se a verificação acompanha a regra, pois o AXIOM não consegue provar isso só pela edição. O histórico guarda o que foi lido, o efeito e a decisão.
 
 ## Usar a IA
 
