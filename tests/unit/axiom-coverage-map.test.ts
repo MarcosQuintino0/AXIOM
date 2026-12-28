@@ -412,6 +412,7 @@ test('failures, bad answers and cancelling keep the previous map', async (t) => 
     assert.match(update.problem, /preservado/)
     assert.ok(!update.problem.includes('segredo'))
     assert.equal(JSON.stringify(map.need().cases), cases)
+    assert.equal(map.need().history[0]?.summary, update.problem)
   }
   await run('fail', 'failed')
   await run('answer', 'failed')

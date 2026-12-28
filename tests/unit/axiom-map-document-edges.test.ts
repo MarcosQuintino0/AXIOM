@@ -278,6 +278,37 @@ test('each example of a scenario outline gives its own values', () => {
   ])
 })
 
+test('a mark above a table of examples makes only the rows of that table provisional', () => {
+  const steps = 'Esquema do Cenário: Cupom\nDado um total de <total>\nEntão pago <final>\n'
+  const table = (total: number, final: number, tag = '', name = 'Exemplos') =>
+    `${tag}\n${name}:\n| total | final |\n| ${total} | ${final} |\n`
+  const published = table(100, 90)
+  for (const tag of ['@wip', '@draft', '@revogada', '@smoke @wip', '@wip\n\n# nota\n@smoke']) {
+    const alone = feature(steps + table(100, 90, tag))
+    assert.deepEqual([expected(alone), kinds(alone)], [[], ['tentative']], tag)
+    assert.match(ruled(alone)[0]?.missing ?? '', /exemplos estão marcados como provisórios/)
+    const last = feature(steps + published + table(200, 180, tag))
+    assert.deepEqual([expected(last), kinds(last)], [['pago 90'], ['tentative']], tag)
+    // The mark does not reach the next table.
+    const first = feature(steps + table(200, 180, tag, 'Examples') + published)
+    assert.deepEqual([expected(first), kinds(first)], [['pago 90'], ['tentative']], tag)
+  }
+  const next = 'Cenário: Sair\nQuando saio\nEntão volto para a loja\n'
+  const after = feature(steps + table(100, 90, '@wip') + next)
+  assert.deepEqual([expected(after), kinds(after)], [['volto para a loja'], ['tentative']])
+  // Another mark says nothing about the state, and the mark of the scenario reaches every table.
+  assert.deepEqual(expected(feature(steps + table(100, 90, '@smoke'))), ['pago 90'])
+  const whole = feature(`@wip\n${steps}${published}${table(200, 180, '@smoke')}`)
+  assert.deepEqual([expected(whole), kinds(whole)], [[], ['tentative', 'tentative']])
+})
+
+test('a scenario with only provisional tables without rows is not a confirmed rule', () => {
+  const steps = 'Esquema do Cenário: Cupom\nQuando aplico\nEntão pago menos\n'
+  const empty = 'Exemplos:\n| total |\n'
+  assert.deepEqual(kinds(feature(`${steps}@wip\n${empty}`)), ['tentative'])
+  assert.deepEqual(expected(feature(`${steps}@wip\n${empty}${empty}`)), ['pago menos'])
+})
+
 test('a scenario keeps its background, tables, texts and results in the middle', () => {
   const draft = feature(`Contexto:
     Dado um cliente ouro

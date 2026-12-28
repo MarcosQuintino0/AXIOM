@@ -37,6 +37,7 @@ export const requestedCases = (map: CoverageMap, request: AutomationRequest) =>
 
 /** Text of one request, with everything an automation session needs to start. */
 export function briefOf(product: string, map: CoverageMap, request: AutomationRequest) {
+  if (request.text !== undefined) return request.text
   const cases = requestedCases(map, request)
   const layers = new Set(
     cases.map((item) => map.areas.find((entry) => entry.id === item.area)?.layer),

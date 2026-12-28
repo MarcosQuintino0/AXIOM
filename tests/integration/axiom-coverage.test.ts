@@ -96,7 +96,7 @@ test('cases are chosen, postponed and requested, and the product stays untouched
   assert.match(asked.html, /Pedido criado/)
   const [request] = map.need().requests
   assert.ok(request)
-  const file = await fetch(`${url}?view=coverage-request&id=${request.id}`)
+  const file = await fetch(`${url}?view=coverage-request&id=${request.id}&version=2.4.0`)
   assert.match(
     file.headers.get('content-disposition') ?? '',
     /^attachment; filename="AXIOM-pedido-/,
@@ -263,9 +263,9 @@ test('pictures and requests answer only for what is in the map', async (t) => {
   const { url, post, map } = await coveragePanel(t)
   await post(startFields(), 'view=coverage-setup')
   for (const query of [
-    'view=coverage-photo&id=../axiom.db',
-    'view=coverage-photo&id=',
-    'view=coverage-request&id=none',
+    'view=coverage-photo&version=2.4.0&id=../axiom.db',
+    'view=coverage-photo&version=2.4.0&id=',
+    'view=coverage-request&version=2.4.0&id=none',
   ])
     assert.equal((await fetch(`${url}?${query}`)).status, 404, query)
   const refused = await fetch(url, {

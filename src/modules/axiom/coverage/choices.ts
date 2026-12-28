@@ -1,5 +1,6 @@
 /** What the person decides about the cases of the map. Every choice is recorded at once. */
 import { Refusal } from '../missions/model.js'
+import { briefOf } from './brief.js'
 import { guideFor } from './case-guide.js'
 import type { Coverage } from './engine.js'
 import { acceptRule, keepRule } from './merge.js'
@@ -129,7 +130,8 @@ export function requestAutomation(owner: Coverage) {
   if (!cases.length) throw new Refusal(texts.empty)
   const created = new Date().toISOString()
   const id = idOf('pedido', created, ...cases)
-  map.requests = [{ id, created, cases }, ...map.requests].slice(0, 50)
+  const text = briefOf(owner.productName, map, { id, created, cases })
+  map.requests = [{ id, created, cases, text }, ...map.requests].slice(0, 50)
   map.plan = map.plan.filter((entry) => !cases.includes(entry))
   owner.save()
   return id

@@ -6,6 +6,7 @@
 import { redact } from '../../../context/safety.js'
 import { isRecord } from '../../../contracts/record.js'
 import type { AgentCall } from '../claude-agent.js'
+import { mayRead, sharedAreas, sharedCases } from './consent.js'
 import { casesOf, isDefined, isSuperseded, readingMark } from './match-rules.js'
 import {
   alike,
@@ -22,7 +23,6 @@ import {
 } from './match-text.js'
 import { type Area, type Case, type CoverageMap, fold, idOf, type Rule } from './model.js'
 import { doubtCase, plain, ruleOf } from './rule-cases.js'
-import { isScreenSource } from './screen-source.js'
 import type { SourceFile } from './sources.js'
 import { shorten } from './words.js'
 
@@ -64,14 +64,10 @@ const schema = {
   },
 }
 
-/** Whether an agent may read this source. The contract is calculated and never needs one. */
-const readable = (file: SourceFile) =>
-  file.kind === 'document' || file.kind === 'frontend' || isScreenSource(file)
-
-/** Sources that changed after the last analysis. */
+/** Sources that an agent may read and that changed after the last analysis. */
 export const unanalysed = (map: CoverageMap, files: readonly SourceFile[]) =>
   files.filter(
-    (file) => readable(file) && map.files[file.key] && map.analysed[file.key] !== file.digest,
+    (file) => map.files[file.key] && map.analysed[file.key] !== file.digest && mayRead(map, file),
   )
 
 export interface Question {
@@ -83,7 +79,8 @@ export interface Question {
 
 /** Prepare one question with the changed sources that fit. Nothing else of the product is sent. */
 export function questionFor(map: CoverageMap, changed: readonly SourceFile[]): Question {
-  const ordered = changed.toSorted(
+  const allowed = changed.filter((file) => mayRead(map, file))
+  const ordered = allowed.toSorted(
     (a, b) => Number(b.kind === 'document') - Number(a.kind === 'document'),
   )
   const sent: SourceFile[] = []
@@ -100,24 +97,34 @@ export function questionFor(map: CoverageMap, changed: readonly SourceFile[]): Q
       kind: file.kind === 'document' ? 'document' : 'code',
       text: redact(file.content),
     })),
-    areas: map.areas
-      .filter((area) => area.path)
+    areas: sharedAreas(map)
       .slice(0, limits.areas)
-      .map(({ id, name, module, detail }) => ({ id, name, module, detail })),
-    known: map.cases
-      .filter((item) => item.origin !== 'person' && !fromPrivate(map, item))
+      .map(({ id, name, module, detail }) => ({
+        ...{ id, name: redact(name), module: redact(module), detail: redact(detail) },
+      })),
+    known: sharedCases(map)
       .slice(0, limits.cases)
-      .map(({ id, area, title, expected }) => ({ id, area, title, expected })),
-    tests: map.tests.slice(0, limits.tests).map(({ file, title }) => ({ file, title })),
+      .map(({ id, area, title, expected }) => ({
+        ...{ id, area, title: redact(title), expected: redact(expected) },
+      })),
+    tests: map.tests
+      .slice(0, limits.tests)
+      .map(({ file, title }) => ({ file, title: redact(title) })),
   }
+  // Both adapters accept 200,000 bytes including JSON escaping. Keep sources ahead of hints.
+  let remaining = 199_900
+  for (const rows of [context.sources, context.areas, context.known, context.tests]) {
+    const cut = rows.findIndex((row) => {
+      const bytes = Buffer.byteLength(JSON.stringify(row)) + 1
+      if (bytes > remaining) return true
+      remaining -= bytes
+      return false
+    })
+    if (cut >= 0) rows.length = cut
+  }
+  sent.length = context.sources.length
   const call: AgentCall = { role: 'coordinator', system, context: JSON.stringify(context), schema }
-  return { call, sent, waiting: changed.length - sent.length }
-}
-
-/** Rules of the knowledge base and of tickets never go to an agent from here. */
-function fromPrivate(map: CoverageMap, item: Case) {
-  const origin = map.rules.find((rule) => rule.id === item.rule)?.origin
-  return origin === 'knowledge' || origin === 'ticket' || origin === 'person'
+  return { call, sent, waiting: allowed.length - sent.length }
 }
 
 const words = (value: unknown, max: number) =>
@@ -133,7 +140,7 @@ const unreadable = (answer: Record<string, unknown>, name: string) => {
 }
 
 /** Whether the document has this sentence, ignoring accents, marks and spaces. */
-export const quotes = (file: SourceFile | undefined, quote: string) =>
+const quotes = (file: SourceFile | undefined, quote: string) =>
   !!file && fold(quote).length >= 12 && fold(plain(file.content)).includes(fold(plain(quote)))
 
 export interface Applied {
@@ -311,8 +318,12 @@ function suggest(work: Work, value: Record<string, unknown>) {
 /** A link from an agent is only a hint, until a person confirms it. */
 function hint({ map, done }: Work, value: Record<string, unknown>) {
   const item = map.cases.find((entry) => entry.id === value.case && isDefined(entry))
-  const test = map.tests.find((entry) => entry.file === value.file && entry.title === value.title)
-  if (!item || !test) return void done.refused++
+  // The agent only saw the title without credentials, so two tests can look the same to it.
+  const named = map.tests.filter(
+    (entry) => entry.file === value.file && redact(entry.title) === value.title,
+  )
+  const [test] = named
+  if (!item || !test || named.some(({ title }) => title !== test.title)) return void done.refused++
   const known = map.links.some(
     (link) => link.case === item.id && link.file === test.file && link.title === test.title,
   )

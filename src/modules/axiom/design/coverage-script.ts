@@ -3,8 +3,11 @@
  *
  * - `form[data-soft]` posts and swaps `main`, keeping the scroll, the focus and the open details.
  * - `[data-pick]` sends the choice of one case. The requests go one at a time, in order.
- * - `form[data-find]` replaces only its results while the person types.
+ * - `form[data-find]` replaces only its results while the person types. When another tab opened
+ *   another version, the whole page is replaced, so that two versions are never mixed.
  * - `[data-dialog]` and `[data-zoom]` open the page or the picture in a dialog.
+ * - What the person changed goes to the same form of the new page. The hidden fields tell the
+ *   forms apart, so nothing goes to another case or version.
  */
 export const coverageScript = `
 const covPage=async(address,init)=>{
@@ -20,7 +23,7 @@ function covToast(text,warn){
  box.id='v2-cov-toast';box.setAttribute('role','status');if(warn)box.className='warn'
  document.body.append(box)
  box.textContent=text
- setTimeout(()=>box.remove(),4500)
+ setTimeout(()=>box.remove(),warn?12000:4500)
 }
 function covPlace(form){
  const active=document.activeElement
@@ -43,15 +46,80 @@ function covFocus(main,place){
  (id&&forms[0]?.querySelector('button'))||main
  target.focus({preventScroll:true})
 }
+function covChanged(field){
+ if(field.matches('[type=hidden],[data-pick]'))return false
+ if(field.type==='checkbox')return field.checked!==field.defaultChecked
+ if(!field.options)return field.value!==field.defaultValue
+ const first=[...field.options].find(option=>option.defaultSelected)??field.options[0]
+ return !!first&&!first.selected
+}
+function covForms(main){return [...main.querySelectorAll('.v2-cov form')]}
+function covFields(form){return [...form.querySelectorAll('input,select,textarea')]}
+function covKey(form){
+ const hidden=covFields(form).filter(({type,name})=>type==='hidden'&&name!=='csrf').map(({name,value})=>[name,value])
+ return JSON.stringify([form.dataset.shown,hidden])
+}
+function covTwin(next,form,field){
+ const own=covForms(next).find(other=>covKey(other)===covKey(form))
+ return own&&covFields(own).find(other=>other.name===field.name&&other.type===field.type&&(field.type!=='checkbox'||other.value===field.value))
+}
+// Opening a detail is not a change of the map, so it does not count.
+function covSame(main,next){
+ const plain=part=>{
+ const copy=part.cloneNode(true)
+ for(const item of copy.querySelectorAll('.v2-cov details[id]'))item.removeAttribute('open')
+ return copy.innerHTML
+ }
+ return plain(main)===plain(next)
+}
+function covHold(){
+ if(document.getElementById('v2-ready'))return
+ const box=document.createElement('div'),link=document.createElement('a')
+ box.id='v2-ready';box.setAttribute('role','status')
+ box.append('O mapa mudou. O seu texto continua nesta página. ')
+ link.href=location.href;link.textContent='Atualizar página';box.append(link)
+ document.body.append(box)
+}
+// Draws the new page with what the person changed. A text without a place holds the page as it is.
+function covReplace(main,next){
+ const drafts=covForms(main).flatMap(form=>covFields(form).filter(covChanged).map(field=>({form,field,twin:covTwin(next,form,field)})))
+ if(drafts.some(({field,twin})=>!twin&&field.matches('textarea,.input'))){covHold();return false}
+ main.replaceWith(next)
+ for(const {form,field,twin} of drafts){
+ if(!twin)continue
+ if(field.type==='checkbox')twin.checked=field.checked
+ else if(!twin.options||[...twin.options].some(option=>option.value===field.value))twin.value=field.value
+ if(unsaved.has(form))unsaved.add(twin.form)
+ if(sending===form)sending=twin.form
+ }
+ // A form that left the page must not ask for confirmation later.
+ for(const form of covForms(main))unsaved.delete(form)
+ document.getElementById('v2-ready')?.remove()
+ return true
+}
+// The alert is in the top line, outside main.
+function covBell(page){
+ const old=document.querySelector('.topbar .v2-cov-bell'),fresh=page.querySelector('.topbar .v2-cov-bell')
+ if(old?.outerHTML===fresh?.outerHTML)return
+ const focused=!!old&&old===document.activeElement
+ old?.remove()
+ if(fresh)theme.parentElement.prepend(fresh)
+ if(focused)(fresh??theme).focus({preventScroll:true})
+}
 function covSwap(page,place){
+ covBell(page)
  const main=document.querySelector('main'),next=page.querySelector('main')
  const box=next.querySelector('.notice'),opened=[...main.querySelectorAll('details[id][open]')].map(item=>item.id)
- if(box){covToast(box.innerText||box.textContent,box.matches('.tone-warn,.warn'));box.remove()}
- const top=scrollY
- main.replaceWith(next)
+ const top=scrollY,text=box?.textContent,warn=box?.matches('.tone-warn,.warn')
+ box?.remove()
+ const drawn=covReplace(main,next)
+ // The rest of a refusal talks about a page that was drawn again.
+ if(text)covToast(drawn?text:text.split('. ')[0],warn)
+ if(!drawn)return false
  for(const id of opened){const item=document.getElementById(id);if(item)item.open=true}
  scrollTo({top,behavior:'instant'})
  covFocus(next,place)
+ return true
 }
 document.addEventListener('submit',event=>{
  const form=event.target
@@ -74,7 +142,14 @@ async function covFind(form){
  try{
  const {page}=await covPage(address)
  const old=document.getElementById(form.dataset.find),next=page.getElementById(form.dataset.find)
- if(mine!==covAsked||!old||!next)return
+ if(mine!==covAsked)return
+ if(page.querySelector('form[data-find]')?.dataset.shown!==form.dataset.shown){
+ if(!covSwap(page,{}))return
+ history.replaceState(null,'',address)
+ document.querySelector('form[data-find] input[type=search]')?.focus({preventScroll:true})
+ return covToast('Outra versão do mapa foi aberta. A página foi recarregada nela.',true)
+ }
+ if(!old||!next)return
  old.replaceWith(next);history.replaceState(null,'',address)
  }catch{covToast('A busca não respondeu. Tente de novo.',true)}
 }

@@ -23,6 +23,25 @@ export interface CoveragePanel {
 /** The page without its stylesheet, so that a failed assertion can be read. */
 const readable = (html: string) => html.replace(/<style>[^]*?<\/style>/, '')
 
+/** Text of an attribute as the browser reads it. */
+export const decoded = (text: string) =>
+  text
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&quot;', '"')
+    .replaceAll('&#39;', "'")
+    .replaceAll('&amp;', '&')
+
+/** Version that the form of an operation carries in a page, read from its real markup. */
+const shownIn = (html: string, op = '') => {
+  const forms = (html.match(/<form [^]*?<\/form>/g) ?? []).map((form) => ({
+    own: form.includes(`name="op" value="${op}"`),
+    shown: /name="shown" value="([^"]*)"/.exec(form)?.[1],
+  }))
+  const found = forms.find(({ own }) => own) ?? forms.find(({ shown }) => shown !== undefined)
+  return found?.shown === undefined ? undefined : decoded(found.shown)
+}
+
 /** Serve the panel until the test ends. Nothing reaches the network. */
 export async function coveragePanel(
   context: TestContext,
@@ -47,10 +66,15 @@ export async function coveragePanel(
   const post: CoveragePanel['post'] = async (fields, from = 'view=coverage') => {
     const page = await get(from)
     const key = /<script nonce="([^"]+)"/.exec(page)?.[1] ?? ''
+    const sent = new URLSearchParams(fields)
+    const op = sent.get('op') ?? undefined
+    // A page without the form still has the version in the form of the sources.
+    const shown = shownIn(page, op) ?? shownIn(await get('view=coverage-setup'), op)
+    assert.ok(shown !== undefined, `${op}: the form does not carry the version`)
     const response = await fetch(panel.url, {
       method: 'POST',
       headers: { origin: new URL(panel.url).origin, referer: `${panel.url}?${from}` },
-      body: new URLSearchParams([['csrf', key], ...new URLSearchParams(fields)]),
+      body: new URLSearchParams([['csrf', key], ['shown', shown], ...sent]),
     })
     assert.equal(response.status, 200, JSON.stringify(fields))
     return { html: readable(await response.text()), query: new URL(response.url).searchParams }

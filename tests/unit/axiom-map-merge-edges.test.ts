@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { test, type TestContext } from 'node:test'
 
 import type { AgentCall } from '../../src/modules/axiom/claude-agent.js'
 import { applyAnswer, questionFor } from '../../src/modules/axiom/coverage/analysis.js'
 import { deriveDraft, type Draft, type Material } from '../../src/modules/axiom/coverage/derive.js'
 import { readingMark } from '../../src/modules/axiom/coverage/match-rules.js'
 import { evidenceOf, readingOf, stillStates } from '../../src/modules/axiom/coverage/match-text.js'
+import { distrustVersions } from '../../src/modules/axiom/coverage/match-versions.js'
 import { acceptRule, keepRule, mergeDraft } from '../../src/modules/axiom/coverage/merge.js'
 import {
   type Area,
@@ -23,6 +26,7 @@ import {
   unplacedArea,
 } from '../../src/modules/axiom/coverage/rule-cases.js'
 import type { SourceFile } from '../../src/modules/axiom/coverage/sources.js'
+import { credits } from '../../src/modules/axiom/coverage/tests.js'
 import { findingBlock } from '../../src/modules/axiom/views/coverage-changes.js'
 import { manual as shopManual, openShop, sandbox } from '../support/coverage-product.js'
 
@@ -106,6 +110,8 @@ function sound(map: CoverageMap) {
   assert.equal(new Set(map.rules.map(({ id }) => id)).size, map.rules.length)
   const rules = new Set(map.rules.map(({ id }) => id))
   assert.ok(map.cases.every(({ rule }) => !rule || rules.has(rule)))
+  const areas = new Set(map.areas.map(({ id }) => id))
+  for (const { area, title } of map.cases) assert.ok(areas.has(area), `no area: ${title}`)
 }
 
 const old = 'O nome deve ter no máximo 50 letras.'
@@ -803,4 +809,293 @@ test('private rules do not go to the agent', () => {
   assert.ok(questionFor(map, []).call.context.includes(old))
   rule.origin = 'knowledge'
   assert.ok(!questionFor(map, []).call.context.includes(old))
+})
+
+// Contracts and versions.
+
+/** A contract with one operation, `POST /x`, whose body has this schema. */
+const apiOf = (schema: object, responses: object = { 200: {}, 400: {} }) =>
+  JSON.stringify({
+    ...{ openapi: '3.0.3', info: { title: 'x', version: '1' } },
+    paths: {
+      '/x': { post: { requestBody: { content: { 'application/json': { schema } } }, responses } },
+    },
+  })
+const fieldOf = (field: object) => ({ properties: { n: field } })
+const limited = (maximum: number) => apiOf(fieldOf({ type: 'integer', maximum }))
+const optional = fieldOf({ type: 'integer' })
+const demanding = { ...optional, oneOf: [{ required: ['n'] }] }
+
+/** A map read from a contract, with the test of each kind of case in a file of its own. */
+function contractMap(first: string) {
+  const map = emptyMap('1', ['contract'], 't0')
+  let clock = 0
+  const read = (content: string) => {
+    const base = { key: 'd:o.json', path: 'o.json', digest: content, content } as const
+    const files: SourceFile[] = [{ ...base, kind: 'contract', changed: 0 }]
+    const material: Material = { files, gaps: [], unread: [], knowledge: [], tickets: [] }
+    mergeDraft(map, deriveDraft(material, ['contract']), () => false, `t${++clock}`)
+    sound(map)
+  }
+  read(first)
+  const kindsOf = () =>
+    map.cases.flatMap(({ kind, rule }) => (rule && kind !== 'valid' ? [kind] : [])).toSorted()
+  const get = (kind: string) => map.cases.find((item) => item.kind === kind)
+  const pending = () => map.decisions.filter(({ status }) => status === 'pending')
+  const decide = (accept: boolean) => {
+    const [decision, ...rest] = pending()
+    assert.ok(decision)
+    assert.deepEqual(rest, [])
+    if (accept) acceptRule(map, decision, `t${++clock}`, () => [])
+    else keepRule(map, decision, `t${++clock}`)
+    sound(map)
+  }
+  map.tests = map.cases.map(({ id, kind }) => ({ ...testOf(markerOf(id)), file: `qa:${kind}` }))
+  return { map, read, kindsOf, get, pending, decide }
+}
+
+test('a case that the contract stopped giving waits for a decision', () => {
+  const { map, read, kindsOf, get, pending, decide } = contractMap(apiOf(optional))
+  const absent = get('absent')
+  const kinds = kindsOf()
+  assert.equal(absent?.expected, 'Aceitar · 200')
+  read(apiOf(demanding))
+  const [decision] = pending()
+  assert.equal(decision?.current, decision?.proposal, 'the text of the field is the same')
+  assert.match(decision?.finding ?? '', /não confirma mais: n · Campo opcional ausente\. /)
+  assert.equal(get('absent'), absent, 'the confirmed case stays until the person decides')
+  assert.ok(map.cases.some(({ kind }) => kind === 'unread-body'))
+  read(apiOf(demanding))
+  assert.equal(pending()[0]?.id, decision?.id)
+
+  decide(true)
+  const after = kinds.filter((kind) => kind !== 'absent')
+  assert.deepEqual(kindsOf(), after)
+  for (const kind of after) assert.equal(get(kind)?.outdated, undefined, `${kind} is the same`)
+  read(apiOf(demanding))
+  assert.deepEqual([pending(), kindsOf()], [[], after], 'the next reading agrees')
+
+  read(apiOf(optional))
+  assert.deepEqual([get('absent')?.id, pending()], [absent.id, []])
+  assert.deepEqual(get('absent')?.outdated, { 'qa:absent': 'd1' }, 'the old test does not count')
+})
+
+test('a case that the person kept is not asked about again', () => {
+  const { read, get, pending, decide } = contractMap(apiOf(optional))
+  read(apiOf(demanding))
+  decide(false)
+  read(apiOf(demanding))
+  assert.deepEqual(pending(), [])
+  assert.equal(get('absent')?.state, 'defined')
+})
+
+test('a decision goes away when the contract gives the case again', () => {
+  const { read, get, pending } = contractMap(apiOf(optional))
+  const absent = get('absent')
+  read(apiOf(demanding))
+  assert.equal(pending().length, 1)
+  read(apiOf(optional))
+  assert.deepEqual([pending(), get('absent')], [[], absent])
+})
+
+test('a field can lose every case and keep its text', () => {
+  const accepted = { 200: {} }
+  const { read, kindsOf, pending, decide } = contractMap(apiOf(optional, accepted))
+  assert.deepEqual(kindsOf(), ['absent'])
+  read(apiOf(demanding, accepted))
+  assert.equal(pending()[0]?.kind, 'changed')
+  decide(true)
+  assert.deepEqual(kindsOf(), [])
+  read(apiOf(demanding, accepted))
+  assert.deepEqual([pending(), kindsOf()], [[], []])
+})
+
+test('a new limit only takes the credit of the cases that it changed', () => {
+  const { read, get, decide, map } = contractMap(limited(10))
+  read(limited(20))
+  decide(true)
+  assert.equal(get('max')?.input, '20')
+  const lost = map.cases.flatMap(({ kind, outdated }) => (outdated ? [kind] : []))
+  assert.deepEqual(lost.toSorted(), ['above-max', 'max'])
+})
+
+test('a longer list takes the credit of the value outside it', () => {
+  const list = (...values: string[]) => apiOf(fieldOf({ type: 'string', enum: values }))
+  const { read, get, decide } = contractMap(list('A', 'B'))
+  const before = get('outside-list')
+  read(list('A', 'B', 'C'))
+  decide(true)
+  const after = get('outside-list')
+  assert.deepEqual([after?.id, after?.input], [before?.id, before?.input])
+  assert.deepEqual(after?.outdated, { 'qa:outside-list': 'd1' })
+  assert.equal(get('absent')?.outdated, undefined)
+})
+
+test('a request is a record that no reading or decision changes', () => {
+  const { map, read, accept } = mapOf(said(old, [clients]))
+  const request = { id: 'pedido', created: 't0', cases: [caseIn(map, clients).id, 'c-gone'] }
+  map.requests = [structuredClone(request)]
+  map.plan = [...request.cases]
+  read([])
+  accept()
+  assert.deepEqual([map.requests, map.plan], [[request], []])
+})
+
+test('an accepted rule never points to a screen that left the map', () => {
+  const { map, read, accept } = mapOf(said(old, [clients]))
+  read([said(other, [suppliers, carriers], 'Clientes')])
+  // The document could not be read, and meanwhile both screens left the product.
+  read([], { areas: [clients], unread: [file] })
+  accept()
+  assert.deepEqual(confirmed(map), [])
+  const waiting = map.cases.flatMap(({ rule, kind, area }) => (rule ? [[kind, area]] : []))
+  assert.deepEqual(waiting, [['place', unplacedArea.id]])
+  sound(map)
+  read([said(other, [clients])], { areas: [clients] })
+  assert.ok(!map.areas.some(({ id }) => id === unplacedArea.id), 'the empty area leaves again')
+  assert.deepEqual(confirmed(map), [`clientes: ${other}`])
+})
+
+/** The map of one version, with a test that carries the mark of its only case. */
+function versionOf(entry: Entry, outdated?: string) {
+  const { map } = mapOf(entry)
+  const item = caseIn(map, clients)
+  map.tests = [testOf(markerOf(item.id))]
+  if (outdated) item.outdated = { 'qa:a.spec.ts': outdated }
+  return map
+}
+/** A rule of the private library. Its name does not depend on its text. */
+function approved(text: string, input = ''): Entry {
+  const base = { text, file, title: 'x', line: 1, section: 'x', key: 'k' } as const
+  const statement = { ...base, origin: 'knowledge' } as const
+  const rule = ruleOf(statement)
+  return { rule, cases: [{ ...definedCase(clients, rule, statement), input }] }
+}
+/** Version of the test that loses credit in a new map, after a look at the other ones. */
+function lostIn(entry: Entry, maps: CoverageMap[], damaged = false) {
+  const next = versionOf(entry)
+  distrustVersions(next, new Set(), () => ({ maps, damaged }))
+  return caseIn(next, clients).outdated?.['qa:a.spec.ts']
+}
+
+test('a test only counts in another version when it checks the same there', () => {
+  const next = approved(other)
+  const same = versionOf(approved(other))
+  const different = versionOf(approved(old))
+  assert.equal(lostIn(next, []), undefined, 'there is nothing to compare')
+  assert.equal(lostIn(next, [same]), undefined)
+  assert.equal(lostIn(next, [different]), 'd1')
+  assert.equal(lostIn(next, [versionOf(approved(other, '51'))]), 'd1', 'another input')
+  assert.equal(lostIn(next, [same, different]), 'd1', 'it already checked another rule')
+  assert.equal(lostIn(next, [different, same]), 'd1', 'the order does not decide')
+  assert.equal(lostIn(next, [same, versionOf(approved(old), 'd1')]), undefined)
+  assert.equal(lostIn(next, [versionOf(approved(other), 'd1')]), 'd1', 'it had no credit there')
+  assert.equal(lostIn(next, [versionOf(approved(other), 'd0')]), undefined, 'it changed there')
+})
+
+test('a damaged map of another version leaves the doubt in the credit', () => {
+  assert.equal(lostIn(approved(other), [], true), 'd1')
+  assert.equal(lostIn(approved(other), [versionOf(approved(other))], true), undefined)
+})
+
+test('a rule that another version left is compared too', () => {
+  const past = versionOf(approved(old))
+  mergeDraft(past, draftOf([]), () => false, 't2')
+  const [decision] = past.decisions
+  assert.ok(decision)
+  acceptRule(past, decision, 't3', () => [])
+  assert.deepEqual(confirmed(past), [])
+  assert.equal(lostIn(approved(other), [past]), 'd1')
+})
+
+test('only new cases with tests open the other versions', () => {
+  const never = () => assert.fail('no other map is needed')
+  const map = versionOf(said(old, [clients]))
+  distrustVersions(map, new Set(map.cases.map(({ id }) => id)), never)
+  map.tests = []
+  distrustVersions(map, new Set(), never)
+  assert.equal(caseIn(map, clients).outdated, undefined)
+})
+
+/** The real flow with versions of one contract, whose tests are written from the open map. */
+function versionedShop(t: TestContext) {
+  const box = sandbox()
+  const publish = (maximum: number) => box.write('web', 'docs/openapi.json', limited(maximum))
+  publish(10)
+  const space = openShop(box)
+  t.after(async () => {
+    await space.close()
+    box.dispose()
+  })
+  const { coverage } = space
+  assert.ok(coverage)
+  const get = (kind: string) => {
+    const item = coverage.need().cases.find((entry) => entry.kind === kind)
+    assert.ok(item, kind)
+    return item
+  }
+  const kinds = ['max', 'above-max', 'absent']
+  const automate = (note: string) => {
+    const lines = kinds.map((kind) => {
+      const title = markerOf(get(kind).id)
+      return `test('${title}', () => { expect(1).toBe(1) }) // ${note}`
+    })
+    box.write('qa', 'specs/n.spec.ts', lines.join('\n'))
+  }
+  const start = (version: string) => coverage.start({ version, picked: ['contract'] })
+  /** Whether the test of each kind counts as automation. */
+  const counts = () => kinds.map((kind) => (coverage.tests.get(get(kind).id) ?? []).some(credits))
+  return { box, publish, coverage, get, automate, start, counts }
+}
+
+test('a new version does not take the credit of a test for another limit', async (t) => {
+  const { publish, coverage, get, automate, start, counts } = versionedShop(t)
+  await start('1')
+  automate('ten')
+  await coverage.refresh()
+  assert.deepEqual(counts(), [true, true, true])
+  const first = coverage.need()
+  const [known] = first.tests
+  assert.ok(known)
+  first.plan = [get('max').id]
+  first.later = [get('absent').id]
+  first.links = [{ case: get('type').id, file: known.file, title: known.title, status: 'reviewed' }]
+  coverage.save()
+  const saved = JSON.stringify(first)
+
+  publish(20)
+  await start('2')
+  assert.equal(get('max').input, '20')
+  assert.deepEqual(counts(), [false, false, true])
+  const { plan, later, links, decisions } = coverage.need()
+  assert.deepEqual([plan, later, links, decisions], [[], [], [], []], 'nothing is inherited')
+  await coverage.refresh()
+  assert.deepEqual(counts(), [false, false, true], 'another reading does not bring it back')
+  automate('twenty')
+  await coverage.refresh()
+  assert.deepEqual(counts(), [true, true, true], 'the test changed')
+  coverage.open('1')
+  assert.equal(JSON.stringify(coverage.need()), saved, 'the first version is untouched')
+
+  publish(10)
+  await start('3')
+  assert.deepEqual(counts(), [false, false, true], 'the test now checks the limit of 20')
+  publish(20)
+  await start('4')
+  assert.deepEqual(counts(), [true, true, true])
+})
+
+test('a version that cannot be read does not stop the next one, and gives no credit', async (t) => {
+  const { box, coverage, automate, start, counts } = versionedShop(t)
+  await start('1')
+  automate('ten')
+  await coverage.refresh()
+  const db = new DatabaseSync(join(box.folder, 'home', 'axiom.db'))
+  db.exec("UPDATE coverage_maps SET body='{}'")
+  db.close()
+  await start('2')
+  assert.deepEqual(counts(), [false, false, false])
+  automate('checked again')
+  await coverage.refresh()
+  assert.deepEqual(counts(), [true, true, true])
 })

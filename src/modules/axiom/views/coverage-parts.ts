@@ -147,17 +147,30 @@ export const text = (value: string) => `<p>${esc(value)}</p>`
 export const more = (id: string, icon: LucideName, label: string, html: string) =>
   `<details class="v2-cov-more" id="${esc(id)}"><summary>${lucide(icon, 18)}<span>${esc(label)}</span>${lucide('chevron-down', 18)}</summary>${html}</details>`
 
-/** A form that changes the map without losing the place on the page. */
-export function softForm({ key }: Props, form: Omit<Parameters<typeof v2Form>[0], 'csrf'>): string {
-  return v2Form({ csrf: key, ...form }).replace('<form ', '<form data-soft ')
-}
+type MapForm = Omit<Parameters<typeof v2Form>[0], 'csrf'>
+type Shown = Pick<CoverageProps, 'key' | 'coverage'>
+/** Version on screen, sent back by every form. It is empty before the first map. */
+const versionShown = ({ coverage }: Shown) => coverage.map?.version ?? ''
+
+/** A form of the map. The server refuses it when another version was opened meanwhile. */
+export const mapForm = (props: Shown, form: MapForm) =>
+  v2Form({ csrf: props.key, ...form, fields: { ...form.fields, shown: versionShown(props) } })
+/** The same, changing the map without losing the place on the page. */
+export const softForm = (props: Shown, form: MapForm) =>
+  mapForm(props, form).replace('<form ', '<form data-soft ')
+/** Attributes of a search that replaces only its results, while they are of the same version. */
+export const findIn = (id: string, { map }: CoverageProps) =>
+  `data-find="${esc(id)}" data-shown="${esc(map.version)}"`
 
 /** Checkbox of a case. Without scripts, the button beside it sends the choice. */
 export function pick(props: CoverageProps, item: Case) {
   const status = statusIn(props, item)
   if (!selectable(status)) return ''
   const on = status === 'selected'
-  const hidden = Object.entries({ csrf: props.key, op: 'coverage-pick', id: item.id })
+  const hidden = Object.entries({
+    ...{ csrf: props.key, op: 'coverage-pick', id: item.id },
+    shown: versionShown(props),
+  })
     .map(([name, value]) => `<input type="hidden" name="${name}" value="${esc(value)}">`)
     .join('')
   return `<form method="post" action="./" class="v2-cov-pick" data-soft>${hidden}<label><input type="checkbox" name="on" value="1" data-pick="${esc(item.id)}"${on ? ' checked' : ''} aria-label="Selecionar ${esc(item.title)}"></label><noscript><button type="submit" class="v2-link">Salvar</button></noscript></form>`
@@ -190,15 +203,15 @@ export function caseList(props: CoverageProps, cases: readonly Case[], from: str
 }
 
 /** The buttons that update the map. Only the person starts an agent. */
-export function updateActions(props: CoverageProps) {
+function updateActions(props: CoverageProps) {
   const { coverage } = props
   const plain = softForm(props, {
     ...{ op: 'coverage-refresh', id: '', label: 'Atualizar sem IA', icon: 'refresh-cw' },
     kind: coverage.allowed ? 'link' : 'primary',
   }).replace(' data-soft', '')
   if (!coverage.allowed) return plain
-  const agent = v2Form({
-    ...{ csrf: props.key, op: 'coverage-update', id: 'claude', icon: 'bot', kind: 'primary' },
+  const agent = mapForm(props, {
+    ...{ op: 'coverage-update', id: 'claude', icon: 'bot', kind: 'primary' },
     label: 'Atualizar mapa com IA',
   })
   return `<div class="v2-cov-update">${agent}${plain}</div>`
@@ -210,7 +223,7 @@ const signals = {
   removed: (name: string) => `${name} saiu das fontes.`,
 }
 /** The first change in one sentence, and how many others there are. */
-export function changeTitle({ coverage }: CoverageProps) {
+function changeTitle({ coverage }: CoverageProps) {
   const { changes } = coverage.check
   const first = coverage.announced[0] ?? changes[0]
   if (!first) return ''
@@ -256,7 +269,9 @@ function changeBanner(props: CoverageProps) {
   })
   return `<section class="v2-cov-change" aria-label="Mudança nas fontes"><div>${lucide('git-compare', 22)}<div><h2>${esc(changeTitle(props))}</h2><p>Conferência automática, sem IA. O mapa ainda mostra a leitura anterior.</p>${see}</div></div>${updateActions(props)}</section>`
 }
-function versionBanner({ coverage, map }: CoverageProps) {
+/** Warn before refreshing a map with sources from another version. */
+export function versionBanner({ coverage, map }: CoverageProps) {
+  if (!coverage.check.version) return ''
   const { version } = coverage.check
   return callout({
     icon: 'git-compare',
@@ -273,10 +288,11 @@ export function attention(props: CoverageProps, announcedOnly = false) {
   const { coverage } = props
   if (coverage.problem) return problemBanner(props)
   if (coverage.update.running) return runningBanner(props)
-  if (coverage.pending.length) return decisionBanner(props)
+  const version = versionBanner(props)
+  if (coverage.pending.length) return version + decisionBanner(props)
   if (announcedOnly ? coverage.announced.length : coverage.check.changes.length)
-    return changeBanner(props)
-  return coverage.check.version ? versionBanner(props) : undefined
+    return version + changeBanner(props)
+  return version || undefined
 }
 
 /** The same, and a quiet line when there is nothing to do. */

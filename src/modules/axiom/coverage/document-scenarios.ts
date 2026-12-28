@@ -10,6 +10,17 @@ interface Step {
   /** "E" and "Mas" repeat the part of the step before them. */
   part: 'given' | 'when' | 'then'
 }
+interface ExampleTable {
+  /** A mark above the table is only for its rows. */
+  tentative: boolean
+  /** The first row has the names. */
+  rows: string[][]
+}
+/** Values that fill a scenario once. */
+interface Example {
+  tentative: boolean
+  values: ReadonlyMap<string, string>
+}
 interface Scenario {
   title: string
   line: number
@@ -17,8 +28,7 @@ interface Scenario {
   tentative: boolean
   background: Step[]
   steps: Step[]
-  /** Tables of examples. The first row of each one has the names. */
-  examples: string[][][]
+  examples: ExampleTable[]
 }
 
 const headers = [
@@ -83,7 +93,7 @@ class ScenarioReader {
       this.inRule = true
       this.background.rule = []
       this.tentative.rule = tentative
-    } else if (kind === 'examples') this.list.at(-1)?.examples.push([])
+    } else if (kind === 'examples') this.list.at(-1)?.examples.push({ tentative, rows: [] })
     else if (kind !== 'background') this.begin(title, line, tentative)
   }
 
@@ -98,7 +108,7 @@ class ScenarioReader {
       .replaceAll(/^\||\|$/g, '')
       .split('|')
       .map((cell) => cell.trim())
-    if (this.mode === 'examples') this.list.at(-1)?.examples.at(-1)?.push(cells)
+    if (this.mode === 'examples') this.list.at(-1)?.examples.at(-1)?.rows.push(cells)
     else this.extend(`| ${cells.join(' | ')} |`)
   }
 
@@ -134,11 +144,17 @@ class ScenarioReader {
   }
 }
 
-function doubtOf(scenario: Scenario, text: string, expected: string): Doubt | undefined {
+function doubtOf(
+  scenario: Scenario,
+  example: Example,
+  text: string,
+  expected: string,
+): Doubt | undefined {
   const { title, tentative, outline, examples } = scenario
   const open = (outline || examples.length > 0) && /<[^<>\s][^<>]*>/.test(text)
   const checks: readonly (readonly [string, boolean, string])[] = [
     ['tentative', tentative, 'O cenário está marcado como provisório.'],
+    ['tentative', example.tentative, 'Os exemplos estão marcados como provisórios.'],
     ['no-result', !expected, 'O cenário não diz qual resultado esperar.'],
     ['incomplete', open, 'O cenário usa um valor que os exemplos não informam.'],
     [
@@ -158,21 +174,26 @@ function doubtOf(scenario: Scenario, text: string, expected: string): Doubt | un
 }
 
 /** Values of each example, or one empty set when the scenario has no examples. */
-function valuesOf({ examples }: Scenario): ReadonlyMap<string, string>[] {
-  const sets = examples.flatMap(([names = [], ...rows]) =>
-    rows.map((row) => new Map(row.map((value, index) => [names[index] ?? '', value]))),
+function examplesOf({ examples }: Scenario): Example[] {
+  const filled = examples.flatMap(({ tentative, rows: [names = [], ...rows] }) =>
+    rows.map((row) => ({
+      tentative,
+      values: new Map(row.map((value, index) => [names[index] ?? '', value])),
+    })),
   )
-  return sets.length ? sets : [new Map()]
+  if (filled.length) return filled
+  const tentative = examples.length > 0 && examples.every((table) => table.tentative)
+  return [{ tentative, values: new Map() }]
 }
 
 function statementOf(
   file: SourceFile,
   feature: string,
   scenario: Scenario,
-  values: ReadonlyMap<string, string>,
+  example: Example,
 ): Statement {
   const fill = (text: string) =>
-    text.replaceAll(/<([^<>]+)>/g, (mark, name: string) => values.get(name.trim()) ?? mark)
+    text.replaceAll(/<([^<>]+)>/g, (mark, name: string) => example.values.get(name.trim()) ?? mark)
   const title = fill(scenario.title)
   const steps = scenario.steps.map(({ text, part }) => ({ text: fill(text), part }))
   const results = steps.filter(({ part }) => part === 'then')
@@ -183,7 +204,7 @@ function statementOf(
   actions.push(...steps.slice(0, end).map(({ text }) => text))
   // The steps are part of the rule: another condition with the same result is another rule.
   const text = [`${title}: ${expected}`, ...actions].join(' · ')
-  const doubt = doubtOf(scenario, text, expected)
+  const doubt = doubtOf(scenario, example, text, expected)
   const action = steps.filter(({ part }) => part === 'when').map((step) => step.text)
   return {
     ...{ text: text.slice(0, maxText), line: scenario.line, steps: actions, expected },
@@ -203,7 +224,7 @@ export function scenarioRules(
   const reader = new ScenarioReader()
   for (const [index, line] of lines.entries()) reader.read(line, first + index)
   const statements = reader.list.flatMap((scenario) =>
-    valuesOf(scenario).map((values) => statementOf(file, reader.feature, scenario, values)),
+    examplesOf(scenario).map((example) => statementOf(file, reader.feature, scenario, example)),
   )
   const empty = !statements.length && lines.some((line) => line.trim())
   const gap = `${file.path} não tem cenários que o mapa reconheça em português ou inglês.`

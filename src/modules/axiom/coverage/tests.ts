@@ -10,9 +10,11 @@ import type { Pipeline } from '../sources.js'
 import type { Workspace } from '../workspace.js'
 import { type Case, type CoverageMap, fold, type KnownTest, markerOf } from './model.js'
 import type { SourceFile } from './sources.js'
+import { comparisonsIn } from './test-comparisons.js'
+import { type Assigned, assignResults, repositoryOf } from './test-results.js'
 import { similarity } from './words.js'
 
-export interface CaseResult {
+interface CaseResult {
   status: TestResult['status']
   message: string
   expected: string
@@ -32,6 +34,8 @@ export interface CaseTest {
 }
 
 interface ResultSource {
+  /** Repository that ran the tests. Another one can have tests with the same title. */
+  repository: string
   results: TestResult[]
   at: string
   run?: Pipeline
@@ -44,11 +48,7 @@ export function findTests(files: readonly SourceFile[]): KnownTest[] {
   const { items } = discoverInventory(
     [...byKey.values()].map(({ key, content, path }) => ({ id: key, kind: 'test', content, path })),
   )
-  const comparing = new Set(
-    items.flatMap((item) =>
-      item.kind === 'test-signal' && item.signal === 'assertion' ? [item.sourceId] : [],
-    ),
-  )
+  const compares = comparisonsIn([...byKey.values()])
   return items.flatMap((item) => {
     const file = byKey.get(item.sourceId)
     if (item.kind !== 'test' || !file) return []
@@ -57,7 +57,7 @@ export function findTests(files: readonly SourceFile[]): KnownTest[] {
         ...{ file: file.key, path: file.path, digest: file.digest },
         ...{ title: item.title, line: item.line },
         skipped: item.mode === 'disabled',
-        compares: comparing.has(file.key),
+        compares: compares(file.key, item.line, item.title),
       },
     ]
   })
@@ -65,10 +65,11 @@ export function findTests(files: readonly SourceFile[]): KnownTest[] {
 
 /** Results of the newest finished run of each automation. Reading them never waits for GitHub. */
 function runResults(space: Workspace): ResultSource[] {
-  return automations(space).flatMap(({ runs }) => {
+  return automations(space).flatMap(({ project, runs }) => {
     const run = runs.find((item) => !isOpen(item) && space.details.get(item)?.tests?.length)
     const results = run && space.details.get(run)?.tests
-    return run && results ? [{ results, at: runDate(run), run }] : []
+    const repository = project.toLowerCase()
+    return run && results ? [{ repository, results, at: runDate(run), run }] : []
   })
 }
 
@@ -77,7 +78,8 @@ function localResults(files: readonly SourceFile[]): ResultSource[] {
     if (file.kind !== 'junit') return []
     try {
       const at = new Date(file.changed).toISOString()
-      return [{ results: readReport(file.content), at, report: file.path }]
+      const repository = repositoryOf(file.key, file.path)
+      return [{ repository, results: readReport(file.content), at, report: file.path }]
     } catch {
       return []
     }
@@ -89,23 +91,18 @@ export function resultSources(space: Workspace, files: readonly SourceFile[]): R
   return [...runResults(space), ...localResults(files)].toSorted((a, b) => b.at.localeCompare(a.at))
 }
 
-const separators = /\s*(?:›|»|>|::)\s*/
-
-/** Reporters put the group before the title of the test. */
-function sameTest(result: TestResult, test: KnownTest) {
-  if (result.name === test.title) return true
-  const last = result.name.split(separators).at(-1) ?? ''
-  const file = `${result.file} ${result.name}`
-  const name = test.path.split('/').at(-1) ?? ''
-  return last === test.title && (!/\.[jt]sx?|\.py/.test(file) || file.includes(name))
+interface Report extends ResultSource {
+  assigned: Assigned
 }
 
-function resultOf(test: KnownTest, sources: readonly ResultSource[]): CaseResult | undefined {
-  for (const { results, at, run, report } of sources) {
-    const found = results.filter((result) => sameTest(result, test))
+/** The newest report with the test decides. An unclear one never gives way to an older result. */
+function resultOf(test: KnownTest, reports: readonly Report[]): CaseResult | undefined {
+  for (const { assigned, at, run, report } of reports) {
+    if (!assigned.has(test)) continue
+    const found = assigned.get(test)
     // Retries and several browsers repeat the name. One failure is enough to look at it.
-    const result = found.find((item) => item.status === 'failed') ?? found[0]
-    if (!result) continue
+    const result = found?.find((item) => item.status === 'failed') ?? found?.[0]
+    if (!result) return undefined
     const { status, message, expected, received } = result
     return {
       status,
@@ -131,6 +128,10 @@ export function indexTests(map: CoverageMap, sources: readonly ResultSource[]): 
     (link) => link.case,
   )
   const { tests } = map
+  const reports = sources.map((source) => ({
+    ...source,
+    assigned: assignResults(tests, source.results, source.repository),
+  }))
   const byTitle = new Map(tests.map((test) => [titleKey(test.file, test.title), test]))
   const marked = tests.filter((test) => /\[AX-[0-9a-f]{10}\]/i.test(test.title))
   const testsOf = (item: Case): CaseTest[] => {
@@ -140,7 +141,7 @@ export function indexTests(map: CoverageMap, sources: readonly ResultSource[]): 
       (link) => byTitle.get(titleKey(link.file, link.title)) ?? [],
     )
     return [...new Set([...own, ...chosen])].map((test) => {
-      const result = resultOf(test, sources)
+      const result = resultOf(test, reports)
       return {
         test,
         by: own.includes(test) ? 'mark' : 'person',

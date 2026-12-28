@@ -2,7 +2,7 @@
 import { briefOf, requestedCases } from '../coverage/brief.js'
 import type { AutomationRequest, Case } from '../coverage/model.js'
 import { automated, selectable } from '../coverage/numbers.js'
-import { backLink, esc, href, lucide, v2Form, v2Link } from '../design/components.js'
+import { backLink, esc, href, lucide, v2Link } from '../design/components.js'
 import { plural, when } from '../format.js'
 import {
   areaOf,
@@ -15,6 +15,7 @@ import {
   group,
   heading,
   list,
+  mapForm,
   more,
   softForm,
   statusIn,
@@ -57,8 +58,8 @@ function selection(props: CoverageProps, chosen: Case[]) {
         html: `<b>${plural(blocked, 'caso ficará', 'casos ficarão')} fora do pedido.</b> A regra está em revisão ou o caso já tem um teste.`,
       })
     : ''
-  const ask = v2Form({
-    ...{ csrf: props.key, op: 'coverage-request', id: '', icon: 'play', kind: 'primary' },
+  const ask = mapForm(props, {
+    ...{ op: 'coverage-request', id: '', icon: 'play', kind: 'primary' },
     label: 'Criar pedido de automação',
   })
   const clear = softForm(props, {
@@ -91,7 +92,7 @@ function requestCard(props: CoverageProps, item: AutomationRequest) {
   const label = `${plural(item.cases.length, 'caso', 'casos')} · ${when(item.created)} · ${done} de ${cases.length} com teste`
   const copy = `<button type="button" class="v2-btn v2-primary" data-copy="${esc(brief)}">${lucide('copy', 16)}Copiar pedido</button>`
   const file = v2Link({
-    href: href('coverage-request', { id: item.id }),
+    href: href('coverage-request', { id: item.id, version: props.map.version }),
     ...{ label: 'Baixar arquivo', icon: 'file-text' },
   })
   return more(
@@ -106,7 +107,7 @@ function requests(props: CoverageProps) {
   const { requests: made } = props.map
   if (!made.length) return ''
   const how =
-    '<p>Leve o texto do pedido para a sessão que cria os testes. Cada caso tem uma marca, como <code>[AX-0000000000]</code>. Com a marca no título do teste, o mapa reconhece a automação na próxima leitura.</p>'
+    '<p>O texto original fica guardado. A lista mostra como estão os casos hoje. Leve o texto do pedido para a sessão que cria os testes. Cada caso tem uma marca, como <code>[AX-0000000000]</code>. Com a marca no título do teste, o mapa reconhece a automação na próxima leitura.</p>'
   const cards = made.map((item) => requestCard(props, item)).join('')
   return group(
     'Pedidos de automação',

@@ -7,6 +7,7 @@ import {
   casesOf,
   type Found,
   isDefined,
+  isEquivalent,
   isSentence,
   isSuperseded,
   type Match,
@@ -15,8 +16,10 @@ import {
   proposalKey,
   reasonOf,
   slotOf,
+  type Stated,
   testFiles,
   wasDecided,
+  withdrawn,
 } from './match-rules.js'
 import { type Area, type Case, type CoverageMap, type Decision, idOf, type Rule } from './model.js'
 import { definedCase, doubtCase } from './rule-cases.js'
@@ -123,7 +126,10 @@ function keep(work: Work, rule: Rule, before: readonly Case[], { twin, cases }: 
   )
   work.cases.push(
     ...kept,
-    ...fresh.filter((item) => !known.has(slotOf(item)) && !work.answered.has(item.id)),
+    ...fresh
+      .filter((item) => !known.has(slotOf(item)) && !work.answered.has(item.id))
+      // A case that the person let go can come back, but not with its old tests.
+      .map((item) => (isDefined(item) && wasDecided(map, rule.id) ? distrust(map, item) : item)),
   )
 }
 
@@ -178,16 +184,17 @@ function divide(work: Work, rule: Rule, before: readonly Case[], match: Match) {
   raise(work, { ...rule, id }, cases, next)
 }
 
+function retain(work: Work, rule: Rule, before: Case[]) {
+  work.rules.push(rule)
+  work.cases.push(...before)
+  // The source went back to the confirmed text, so there is nothing left to decide.
+  if (!work.draft.unread.includes(rule.file)) clearPending(work, rule)
+}
+
 function settle(work: Work, rule: Rule) {
-  const { map, draft, held, matches } = work
+  const { map, held, matches } = work
   const before = casesOf(map.cases, rule.id)
-  if (held(rule)) {
-    work.rules.push(rule)
-    work.cases.push(...before)
-    // The source went back to the confirmed text, so there is nothing left to decide.
-    if (!draft.unread.includes(rule.file)) clearPending(work, rule)
-    return
-  }
+  if (held(rule)) return retain(work, rule, before)
   const match = matches.known.get(rule.id)
   const confirmed = before.some(isDefined)
   if (!match) {
@@ -203,7 +210,9 @@ function settle(work: Work, rule: Rule) {
     return
   }
   const doubtful = !cases.some(isDefined) && cases.some((item) => item.kind !== 'place')
-  if (!same || (doubtful && !lost.length)) return raise(work, rule, before, { rule: twin, cases })
+  const gone = withdrawn(rule, before, cases).length > 0
+  if (!same || gone || (doubtful && !lost.length))
+    return raise(work, rule, before, { rule: twin, cases })
   if (lost.length) return divide(work, rule, before, match)
   clearPending(work, rule)
   keep(work, rule, before, match)
@@ -242,7 +251,7 @@ function mergeAreas({ map, draft, cases }: Work) {
   return [...areas, ...lost]
 }
 
-/** Lists of the person only keep cases that still exist. */
+/** Lists of the person only keep cases that still exist. A request is a record and never changes. */
 function cleanLists(map: CoverageMap) {
   const ids = new Set(map.cases.map((item) => item.id))
   const has = (id: string) => ids.has(id)
@@ -250,7 +259,6 @@ function cleanLists(map: CoverageMap) {
   map.later = map.later.filter(has)
   map.asked = map.asked.filter(has)
   map.links = map.links.filter((link) => has(link.case))
-  map.requests = map.requests.map((item) => ({ ...item, cases: item.cases.filter(has) }))
   const areas = new Set(map.areas.map((area) => area.id))
   map.photos = Object.fromEntries(Object.entries(map.photos).filter(([id]) => areas.has(id)))
 }
@@ -347,8 +355,17 @@ function toReview(area: Area, rule: Rule, old: Case): Case {
 
 type TestsOf = (id: string) => string[]
 
-/** Put a new case in the name of the confirmed one, without the credit of its old tests. */
-function renamed(map: CoverageMap, item: Case, old: Case, testsOf: TestsOf): Case {
+/**
+ * Put a new case in the name of the confirmed one. Its old tests lose credit, except when the case
+ * of a contract still sends and expects the same.
+ */
+function renamed(map: CoverageMap, { item, rule: next }: Stated, old: Case, testsOf: TestsOf) {
+  const before = map.rules.find((entry) => entry.id === old.rule)
+  if (
+    next?.origin === 'contract' &&
+    isEquivalent({ item: old, rule: before }, { item, rule: next })
+  )
+    return { ...item, id: old.id, ...(old.outdated && { outdated: old.outdated }) }
   const digests = new Map(map.tests.map((test) => [test.file, test.digest]))
   const files = testsOf(old.id).flatMap((file) => {
     const digest = digests.get(file) ?? map.files[file]?.digest
@@ -373,13 +390,32 @@ function acceptedCases(map: CoverageMap, decision: Decision, rule: Rule, testsOf
     const old = confirmed.find((entry) => slotOf(entry) === slotOf(wanted)) ?? moved
     if (!old) return distrust(map, adopt(map, wanted, rule.id))
     used.add(old.id)
-    return renamed(map, wanted, old, testsOf)
+    return renamed(map, { item: wanted, rule }, old, testsOf)
   })
   const review = confirmed.flatMap((old) => {
     const area = map.areas.find((entry) => entry.id === old.area)
     return old.origin === 'agent' && !used.has(old.id) && area ? [toReview(area, rule, old)] : []
   })
   return [...next, ...review]
+}
+
+/** Every accepted case needs an area in the map. The proposal can bring one that is not there. */
+function housed(map: CoverageMap, rule: Rule, cases: readonly Case[]): Case[] {
+  const known = new Set([...map.areas.map((area) => area.id), unplacedArea.id])
+  const list = cases.map((item) =>
+    known.has(item.area)
+      ? item
+      : doubtCase(unplacedArea, rule, {
+          kind: 'place',
+          title: item.title,
+          missing: 'A tela ou operação desta regra não está mais no mapa.',
+          next: 'Diga na documentação em qual tela a regra vale e atualize o mapa.',
+        }),
+  )
+  const unplaced = list.some((item) => item.area === unplacedArea.id)
+  if (unplaced && !map.areas.some((area) => area.id === unplacedArea.id))
+    map.areas = [...map.areas, unplacedArea]
+  return [...new Map(list.map((item) => [item.id, item])).values()]
 }
 
 /**
@@ -398,7 +434,8 @@ export function acceptRule(
   const cases = [...decision.cases, ...casesOf(map.cases, decision.rule).filter(isDefined)]
   if (old && decision.proposal) {
     const rule = { ...old, text: decision.proposal, line: decision.line }
-    map.cases = [...others, ...acceptedCases(map, decision, rule, testsOf)]
+    const accepted = acceptedCases(map, decision, rule, testsOf)
+    map.cases = [...others, ...housed(map, rule, accepted)]
     map.rules = map.rules.map((item) => (item === old ? rule : item))
   } else {
     map.cases = others

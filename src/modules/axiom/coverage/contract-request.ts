@@ -124,6 +124,12 @@ function parameterOf(entry: unknown): Parameter | undefined {
   return typeof entry.in === 'string' ? { name: entry.name, place: entry.in, entry } : undefined
 }
 
+function parameterKey({ name, place }: Parameter) {
+  // Names of headers ignore case, and a request has only one body.
+  const known = place === 'header' ? name.toLowerCase() : name
+  return JSON.stringify([place, place === 'body' ? '' : known])
+}
+
 /** Parameters in force. One of the operation replaces the same one of the address. */
 function parametersOf(lists: readonly unknown[], read: Reader) {
   const found = new Map<string, Parameter>()
@@ -136,10 +142,7 @@ function parametersOf(lists: readonly unknown[], read: Reader) {
         unread += 1
         continue
       }
-      const { name, place } = parameter
-      // Names of headers ignore case, and a request has only one body.
-      const known = place === 'header' ? name.toLowerCase() : name
-      found.set(JSON.stringify([place, place === 'body' ? '' : known]), parameter)
+      found.set(parameterKey(parameter), parameter)
     }
   }
   return { parameters: [...found.values()], unread }

@@ -10,8 +10,9 @@ import {
   requestAutomation,
 } from './coverage/choices.js'
 import type { Coverage } from './coverage/engine.js'
-import { sourceGroups, watchGroups } from './coverage/model.js'
+import { idOf, sourceGroups, watchGroups } from './coverage/model.js'
 import { href } from './design/html.js'
+import { Refusal } from './missions/model.js'
 import type { Request } from './operations.js'
 import type { Product } from './products.js'
 
@@ -31,6 +32,11 @@ interface Outcome {
   query?: Record<string, string>
 }
 type Action = (call: Call) => Promise<Outcome | undefined> | Outcome | undefined
+
+const texts = {
+  stale: (version: string | undefined) =>
+    `Nada foi alterado: a página era de outra versão do mapa ou estava desatualizada. ${version === undefined ? 'Ela foi recarregada.' : `Ela foi recarregada na versão ${version}.`} Confira antes de repetir. As outras versões estão em Fontes do mapa.`,
+}
 
 const start: Action = async ({ coverage, field, form }) => {
   const wanted = form.getAll('picked')
@@ -52,6 +58,13 @@ const update: Action = ({ coverage, field }) => {
 
 const decision: Action = ({ coverage, id, field }) => {
   const ids = id === 'all' ? coverage.pending.map((item) => item.id) : [id]
+  if (id === 'all' && field('batch') !== idOf('batch', ...ids)) {
+    return {
+      text: 'As propostas mudaram. Confira a lista antes de decidir.',
+      tone: 'warn',
+      view: 'coverage-changes',
+    }
+  }
   const accepted = field('accepted') === '1'
   decide(coverage, ids, accepted)
   const text = accepted ? 'Nova regra em uso.' : 'Regra vigente mantida.'
@@ -154,7 +167,7 @@ const actions: ReadonlyMap<string, Action> = new Map<string, Action>([
     ({ coverage, id, field }) => {
       const accepted = field('accepted') === '1'
       linkTest(coverage, { id, file: field('file'), title: field('title'), accepted })
-      return { text: accepted ? 'Vínculo confirmado.' : 'Teste retirado das sugestões.' }
+      return { text: accepted ? 'Vínculo confirmado.' : 'Marcado: este teste não confere o caso.' }
     },
   ],
   [
@@ -172,6 +185,22 @@ const actions: ReadonlyMap<string, Action> = new Map<string, Action>([
   ],
 ])
 
+/** Only the page of the open version may change it. A page from before the first map says so. */
+function requireShown({ map }: Coverage, form: URLSearchParams) {
+  if (form.get('shown') !== (map?.version ?? '')) throw new Refusal(texts.stale(map?.version))
+}
+
+const turns = new WeakMap<Coverage, Promise<unknown>>()
+/** One operation at a time, so that no other tab changes the version in the middle of one. */
+function inTurn<Result>(coverage: Coverage, work: () => Promise<Result>): Promise<Result> {
+  const turn = (turns.get(coverage) ?? Promise.resolve()).then(work)
+  turns.set(
+    coverage,
+    turn.catch(() => undefined),
+  )
+  return turn
+}
+
 /** Address to open after an operation of the map, or undefined when it is not available. */
 export async function operateCoverage(
   { center, space, form, back }: Request,
@@ -181,9 +210,10 @@ export async function operateCoverage(
   const action = actions.get(op)
   if (!coverage || !action) return undefined
   const field = (name: string) => form.get(name)?.trim() ?? ''
-  const outcome = await action({
-    ...{ coverage, id: field('id'), field, form },
-    products: center.registry.list(),
+  const outcome = await inTurn(coverage, async () => {
+    requireShown(coverage, form)
+    const products = center.registry.list()
+    return action({ coverage, id: field('id'), field, form, products })
   })
   if (!outcome) return undefined
   const { text, tone = 'pass', view, query } = outcome

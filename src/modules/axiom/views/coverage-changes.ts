@@ -1,8 +1,8 @@
 /** Atualizações do mapa: what changed, the update in progress, the open decisions and the history. */
 import { readingMark } from '../coverage/match-rules.js'
-import type { Decision, Entry } from '../coverage/model.js'
+import { type Decision, type Entry, idOf } from '../coverage/model.js'
 import { updateSteps } from '../coverage/update-job.js'
-import { backLink, esc, href, lucide, mark, v2Form, v2Link } from '../design/components.js'
+import { backLink, esc, href, lucide, mark, v2Link } from '../design/components.js'
 import { plural, when } from '../format.js'
 import {
   callout,
@@ -13,14 +13,16 @@ import {
   group,
   heading,
   list,
+  mapForm,
   more,
   text,
+  versionBanner,
 } from './coverage-parts.js'
 
 const form = (
-  { key }: CoverageProps,
-  props: Omit<Parameters<typeof v2Form>[0], 'csrf' | 'id'> & { id?: string },
-) => v2Form({ csrf: key, id: '', ...props })
+  props: CoverageProps,
+  look: Omit<Parameters<typeof mapForm>[1], 'id'> & { id?: string },
+) => mapForm(props, { id: '', ...look })
 
 const kinds = {
   rules: 'Regra ou documento',
@@ -134,9 +136,10 @@ function decisionCard(props: CoverageProps, item: Decision) {
 function decisions(props: CoverageProps) {
   const { pending } = props.coverage
   if (!pending.length) return ''
+  const batch = idOf('batch', ...pending.map((item) => item.id))
   const both = (label: string, accepted: string) =>
     form(props, {
-      ...{ op: 'coverage-decide', id: 'all', label, kind: 'link', fields: { accepted } },
+      ...{ op: 'coverage-decide', id: 'all', label, kind: 'link', fields: { accepted, batch } },
     })
   const all =
     pending.length > 1
@@ -226,5 +229,5 @@ export function coverageChanges(props: CoverageProps) {
       quiet(props) +
       actions(props) +
       whatHappens(props)
-  return `<div class="v2-cov v2-cov-reader">${head}${body}${history}</div>`
+  return `<div class="v2-cov v2-cov-reader">${head}${versionBanner(props)}${body}${history}</div>`
 }

@@ -12,6 +12,7 @@ import { unanalysed } from './analysis.js'
 import { type Check, compareSources } from './check.js'
 import { deriveDraft, type Material } from './derive.js'
 import { type Reading as DocumentText, readingOf, stillStates } from './match-text.js'
+import { distrustVersions, type OtherVersions } from './match-versions.js'
 import { mergeDraft, type MergeResult } from './merge.js'
 import {
   type Case,
@@ -23,7 +24,14 @@ import {
 } from './model.js'
 import { reportOf } from './numbers.js'
 import { PhotoJob } from './photo-job.js'
-import { declaredVersion, type FileCache, readFiles, SourceFailure } from './sources.js'
+import {
+  declaredVersion,
+  type FileCache,
+  kindsFor,
+  readFiles,
+  readPackages,
+  SourceFailure,
+} from './sources.js'
 import { CoverageStore, DamagedMap } from './store.js'
 import { findTests, indexTests, resultSources, type TestIndex } from './tests.js'
 import { UpdateJob } from './update-job.js'
@@ -39,11 +47,15 @@ export interface CoverageOptions {
 const texts = {
   missing: 'Mapeie o produto antes de usar esta ação.',
   running: 'Espere a atualização do mapa terminar, ou cancele antes.',
+  reading: 'Espere a leitura das fontes terminar e tente de novo.',
   sources: 'Selecione o código do frontend ou o contrato da API para iniciar o mapa.',
   empty:
     'Nenhuma tela ou operação foi localizada nas pastas locais vinculadas. Confira os repositórios do produto.',
   version: 'Escreva a versão do produto que este mapa representa.',
 }
+
+/** What decides the sources of one reading. */
+type Selection = Pick<CoverageMap, 'picked' | 'files'>
 
 const nothing: Check = { changes: [], version: '' }
 
@@ -65,8 +77,12 @@ export class Coverage {
   private index: TestIndex = new Map()
   private checkedAt = 0
   private visiting: Promise<void> | undefined
+  /** An action is reading the sources to change the map. No other one can start meanwhile. */
+  private reserved = false
+  /** Grows when another map or another reading takes the screen. Older comparisons are dropped. */
+  private generation = 0
   private products: readonly Product[] = []
-  /** Last complete reading of the sources of this product. */
+  /** Reading behind the map on screen. Before the first map it only has the declared version. */
   material: Material | undefined
   check: Check = nothing
   /** Why the sources or the saved map could not be read. The last map stays on screen. */
@@ -170,24 +186,28 @@ export class Coverage {
     this.store.saveWatch(watch)
   }
 
-  /** Read the sources. Private records that fail to open keep their last reading. */
-  async read(): Promise<Material> {
+  /**
+   * Read only the sources selected for one map. Private records that fail to open keep their last
+   * reading. The caller decides whether the result still belongs to the map on screen.
+   */
+  async read({ picked, files }: Selection = this.need()): Promise<Material> {
     const { product } = this.space
     if (!product) throw new Refusal(texts.missing)
-    const reading = await readFiles(product, this.cache)
-    const known = readProductKnowledge(this.space, this.products)
-    const held = Object.keys(this.loaded?.files ?? {}).filter((key) =>
-      key.startsWith('biblioteca:'),
-    )
-    const failed = known.state === 'failed'
+    const known = Object.keys(files)
+    const kinds = kindsFor(picked)
+    const reading = await readFiles(product, { cache: this.cache, kinds, known })
+    const library = picked.includes('documents')
+      ? readProductKnowledge(this.space, this.products)
+      : undefined
+    const failed = library?.state === 'failed'
     if (failed) reading.gaps.push('A Biblioteca não pôde ser lida agora.')
-    this.material = {
+    const held = failed ? known.filter((key) => key.startsWith('biblioteca:')) : []
+    return {
       ...reading,
-      unread: failed ? [...reading.unread, ...held] : reading.unread,
-      knowledge: known.state === 'ready' ? known.model.rules : [],
-      tickets: this.space.arrivals().map(ticketOf),
+      unread: [...reading.unread, ...held],
+      knowledge: library?.state === 'ready' ? library.model.rules : [],
+      tickets: picked.includes('tickets') ? this.space.arrivals().map(ticketOf) : [],
     }
-    return this.material
   }
 
   /** Compare the sources again when someone opens the map or the main page. */
@@ -203,15 +223,21 @@ export class Coverage {
     })
     return this.visiting
   }
-  private async compare() {
-    try {
-      const material = await this.read()
-      this.problem = ''
-      if (this.loaded) this.check = compareSources(this.loaded, material)
-    } catch (error) {
-      if (!(error instanceof SourceFailure)) throw error
-      this.problem = error.message
+  private async compare(): Promise<void> {
+    const { generation } = this
+    const reading = await this.read().catch((error: unknown) => {
+      if (error instanceof SourceFailure) return error
+      throw error
+    })
+    // This reading was for a map that already left the screen, so the current one is compared.
+    if (generation !== this.generation) return this.update.running ? undefined : this.compare()
+    if (reading instanceof SourceFailure) {
+      this.problem = reading.message
       this.check = nothing
+    } else {
+      this.problem = ''
+      this.material = reading
+      this.check = compareSources(this.need(), reading)
     }
     this.checkedAt = Date.now()
     this.reindex()
@@ -226,16 +252,20 @@ export class Coverage {
     this.checkedAt = 0
   }
 
-  /** Version suggested to the person before the first map. */
+  /** Version suggested to the person. It opens nothing besides the `package.json` files. */
   async suggestedVersion() {
-    const material = await this.read().catch(() => undefined)
-    return material ? declaredVersion(material.files) : ''
+    const { product } = this.space
+    const files = product ? await readPackages(product) : []
+    if (!this.loaded) this.material = { files, gaps: [], unread: [], knowledge: [], tickets: [] }
+    return declaredVersion(files)
   }
 
   /** Join a reading to a copy of the map. The caller decides when the copy becomes the map. */
   join(map: CoverageMap, material: Material, now: string): MergeResult {
     const draft = deriveDraft(material, map.picked)
-    map.tests = findTests(material.files).slice(0, 5000)
+    const unread = new Set(material.unread)
+    const held = map.tests.filter((test) => unread.has(test.file))
+    map.tests = [...held, ...findTests(material.files)].slice(0, 5000)
     const contents = new Map(material.files.map((file) => [file.key, file]))
     const readings = new Map<string, DocumentText>()
     // A part of a longer sentence is not the rule that was confirmed.
@@ -246,20 +276,40 @@ export class Coverage {
       readings.set(key, reading)
       return stillStates(reading, text)
     }
-    return mergeDraft(map, draft, holds, now)
+    const before = new Set(map.cases.map((item) => item.id))
+    const result = mergeDraft(map, draft, holds, now)
+    distrustVersions(map, before, () => this.otherVersions(map.version))
+    return result
+  }
+  /** Saved maps of the other versions, only to compare what their tests checked. */
+  private otherVersions(version: string): OtherVersions {
+    const others = this.store.versions().filter((name) => name !== version)
+    const maps = others.flatMap((name) => {
+      try {
+        return this.store.read(name) ?? []
+      } catch (error) {
+        if (error instanceof DamagedMap) return []
+        throw error
+      }
+    })
+    return { maps, damaged: maps.length < others.length }
   }
 
   /** Start the map of one version, or change the sources of a version that already has one. */
-  async start(input: { version: string; picked: SourceGroup[] }) {
-    this.requireIdle()
+  start(input: { version: string; picked: SourceGroup[] }) {
+    return this.alone(() => this.startAlone(input))
+  }
+  private async startAlone(input: { version: string; picked: SourceGroup[] }) {
     const { picked } = input
     const version = input.version.trim().slice(0, 60)
     if (!version || /\p{Cc}/u.test(version)) throw new Refusal(texts.version)
     if (!picked.includes('frontend') && !picked.includes('contract'))
       throw new Refusal(texts.sources)
     const now = new Date().toISOString()
+    const files = this.savedVersion(version)?.files ?? {}
+    const material = await this.readOrRefuse({ picked, files })
+    // The person can still choose cases during the reading, so the map is taken after it.
     const known = this.savedVersion(version)
-    const material = await this.readOrRefuse()
     const map = known ? { ...structuredClone(known), picked } : emptyMap(version, picked, now)
     const result = this.join(map, material, now)
     if (!map.areas.some((area) => area.path)) throw new Refusal(texts.empty)
@@ -271,7 +321,7 @@ export class Coverage {
     })
     this.replace(map)
     this.store.choose(version)
-    this.settled()
+    this.settled(material)
     return map
   }
   private savedVersion(version: string) {
@@ -281,9 +331,9 @@ export class Coverage {
       throw new Refusal(error instanceof Error ? error.message : texts.missing)
     }
   }
-  private async readOrRefuse() {
+  private async readOrRefuse(selection: Selection) {
     try {
-      return await this.read()
+      return await this.read(selection)
     } catch (error) {
       if (error instanceof SourceFailure) throw new Refusal(error.message)
       throw error
@@ -297,11 +347,16 @@ export class Coverage {
     this.store.choose(version)
     this.loaded = map
     this.damaged = false
+    this.generation++
+    // The other version can have other sources, and the next visit reads them.
+    this.material = undefined
     this.check = nothing
     this.recheck()
     this.reindex()
   }
-  private settled() {
+  private settled(material: Material) {
+    this.generation++
+    this.material = material
     this.check = nothing
     this.problem = ''
     this.damaged = false
@@ -310,10 +365,11 @@ export class Coverage {
   }
 
   /** Bring the map to the current sources with calculation only. */
-  async refresh() {
-    this.requireIdle()
-    this.need()
-    const material = await this.readOrRefuse()
+  refresh() {
+    return this.alone(() => this.refreshAlone())
+  }
+  private async refreshAlone() {
+    const material = await this.readOrRefuse(this.need())
     const map = structuredClone(this.need())
     const { changes } = compareSources(map, material)
     const now = new Date().toISOString()
@@ -331,13 +387,13 @@ export class Coverage {
       impact: impactOf(result),
     })
     this.replace(map)
-    this.settled()
+    this.settled(material)
     return result
   }
-  /** Called by the job with a finished copy of the map. */
-  finish(map: CoverageMap) {
+  /** Called by the job with a finished copy of the map and the reading that made it. */
+  finish(map: CoverageMap, material: Material) {
     this.replace(map)
-    this.settled()
+    this.settled(material)
   }
   record(map: CoverageMap, entry: Entry) {
     map.history.unshift(entry)
@@ -345,6 +401,17 @@ export class Coverage {
   }
   requireIdle() {
     if (this.update.running) throw new Refusal(texts.running)
+    if (this.reserved) throw new Refusal(texts.reading)
+  }
+  /** Take the only place of an action that changes the map, before its first wait. */
+  private async alone<T>(work: () => Promise<T>): Promise<T> {
+    this.requireIdle()
+    this.reserved = true
+    try {
+      return await work()
+    } finally {
+      this.reserved = false
+    }
   }
 
   caseOf(id: string): Case | undefined {

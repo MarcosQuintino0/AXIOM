@@ -4,7 +4,7 @@ import { marksOf, type Material } from './derive.js'
 import type { CoverageMap, WatchGroup } from './model.js'
 import { declaredVersion, type SourceFile } from './sources.js'
 
-export interface Change {
+interface Change {
   key: string
   title: string
   group: WatchGroup

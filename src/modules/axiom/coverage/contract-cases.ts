@@ -11,7 +11,7 @@ import {
 import { type Area, type Case, idOf, type Rule } from './model.js'
 import type { SourceFile } from './sources.js'
 
-export { attemptsOf, type Field }
+export { attemptsOf }
 
 interface Answers {
   accept: string

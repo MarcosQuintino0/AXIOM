@@ -17,7 +17,7 @@ export interface FoundRoute {
   /** Identifier of the route, which is weaker than a label. */
   name: string
 }
-export interface RouteDoubt {
+interface RouteDoubt {
   /** `parent`: nobody says where the address starts. `pattern`: calculated or not supported. */
   kind: 'parent' | 'pattern'
   shown: string

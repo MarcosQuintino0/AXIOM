@@ -19,6 +19,7 @@ const texts = {
   none: 'Nenhuma tela pode ser fotografada sem um código na barra de endereço. Abra a tela e informe o endereço.',
   path: 'Escreva um endereço desta tela, começando com barra e sem parâmetros.',
   unknown: 'Não foi possível fotografar a tela.',
+  changed: 'A tela mudou no mapa durante a foto. Fotografe de novo.',
 }
 const maxScreens = 60
 
@@ -29,11 +30,21 @@ export interface PhotoProgress {
   problems: Record<string, string>
 }
 
+/** What one run started with. Its result only belongs to the same version and address. */
+interface Run {
+  version: string
+  base: string
+  signal: AbortSignal
+  progress: PhotoProgress
+}
+
+const noProgress = (): PhotoProgress => ({ done: 0, total: 0, problems: {} })
+
 export class PhotoJob {
   private controller: AbortController | undefined
   private task: Promise<void> | undefined
   private readonly folder: string
-  progress: PhotoProgress = { done: 0, total: 0, problems: {} }
+  private last: Run | undefined
 
   constructor(
     private readonly owner: Coverage,
@@ -45,6 +56,13 @@ export class PhotoJob {
 
   get running() {
     return !!this.controller
+  }
+
+  /** Progress of the last run, only while the version it belongs to is on screen. */
+  get progress(): PhotoProgress {
+    return this.last && this.last.version === this.owner.map?.version
+      ? this.last.progress
+      : noProgress()
   }
 
   /** Address that opens a screen, or undefined when a part of it is still unknown. */
@@ -76,47 +94,60 @@ export class PhotoJob {
   }
 
   private start(areas: Area[]) {
-    if (!this.owner.base) throw new Refusal(texts.base)
+    const { base } = this.owner
+    if (!base) throw new Refusal(texts.base)
     if (this.running) throw new Refusal(texts.running)
     const controller = new AbortController()
     this.controller = controller
-    this.progress = { done: 0, total: areas.length, problems: {} }
-    this.task = this.run(areas, controller.signal)
+    const progress = { ...noProgress(), total: areas.length }
+    const { version } = this.owner.need()
+    const run = { version, base, signal: controller.signal, progress }
+    this.last = run
+    this.task = this.run(areas, run)
       .catch((error: unknown) => {
         const text = error instanceof Error && /navegador/.test(error.message) ? error.message : ''
-        for (const area of areas) this.progress.problems[area.id] ??= text || texts.unknown
+        for (const area of areas) progress.problems[area.id] ??= text || texts.unknown
       })
       .finally(() => {
         this.controller = undefined
       })
   }
 
-  private async run(areas: Area[], signal: AbortSignal) {
-    const version = this.owner.need().version
+  /** Whether the results of a run still belong to the map on screen. */
+  private current({ version, base, signal }: Run) {
+    return !signal.aborted && this.owner.map?.version === version && this.owner.base === base
+  }
+
+  private async run(areas: Area[], run: Run) {
     const { files } = this.owner.material ?? (await this.owner.read())
     const browser = await (this.owner.options.browser ?? openBrowser)()
     try {
       for (const area of areas) {
-        if (signal.aborted || this.owner.map?.version !== version) return
-        await this.shoot(browser, area, codeDigest(files)).catch((error: unknown) => {
-          this.progress.problems[area.id] =
+        if (!this.current(run)) return
+        await this.shoot(browser, area, run, codeDigest(files)).catch((error: unknown) => {
+          run.progress.problems[area.id] =
             error instanceof PhotoFailure ? error.message : texts.unknown
         })
-        this.progress.done++
+        if (!this.current(run)) return
+        run.progress.done++
       }
     } finally {
       await browser.close()
     }
   }
 
-  private async shoot(browser: Browser, area: Area, code: string) {
+  private async shoot(browser: Browser, area: Area, run: Run, code: string) {
     const path = this.addressOf(area) ?? area.path
-    const { body, width, height, boxes } = await photograph(browser, this.owner.base, path)
+    const { body, width, height, boxes } = await photograph(browser, run.base, path)
     if (imageMime(body) !== 'image/png') throw new PhotoFailure(texts.unknown)
+    // The map may have changed during the picture. Nothing below waits, so this stays true.
+    if (!this.current(run)) return
+    const map = this.owner.need()
+    const kept = map.areas.find((item) => item.id === area.id)
+    if (!kept || (this.addressOf(kept) ?? kept.path) !== path) throw new PhotoFailure(texts.changed)
     const id = randomUUID()
     mkdirSync(this.folder, { recursive: true, mode: 0o700 })
     writeFileSync(this.fileOf(id), body, { flag: 'wx', mode: 0o600 })
-    const map = this.owner.need()
     const before = map.photos[area.id]
     const at = new Date().toISOString()
     map.photos[area.id] = { id, at, path, width, height, boxes, code }

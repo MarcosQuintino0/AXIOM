@@ -150,7 +150,7 @@ const groups: Partial<Record<FileKind, SourceGroup>> = {
 }
 
 /** Whether the person let the map use this file. Tests are always read. */
-export function isPicked(file: SourceFile, picked: readonly SourceGroup[]) {
+function isPicked(file: SourceFile, picked: readonly SourceGroup[]) {
   if (file.kind === 'script') return picked.includes('frontend') || picked.includes('contract')
   const group = groups[file.kind]
   return !group || picked.includes(group)
@@ -162,11 +162,15 @@ const knownParts = ({ state, stale, blocked, approved, hypothesis, observed }: K
   observed.map(({ text }) => text),
 ]
 
+function watchedFile(file: SourceFile, picked: readonly SourceGroup[]) {
+  return file.kind !== 'package' && file.kind !== 'junit' && isPicked(file, picked)
+}
+
 /** Marks that tell later whether a source changed. Results and the version are read apart. */
 export function marksOf({ files, knowledge, tickets }: Material, picked: readonly SourceGroup[]) {
   const marks: Record<string, FileMark> = {}
   for (const file of files)
-    if (file.kind !== 'package' && file.kind !== 'junit' && isPicked(file, picked))
+    if (watchedFile(file, picked))
       marks[file.key] = { digest: file.digest, group: watchOf(file.kind), title: file.path }
   if (picked.includes('documents'))
     for (const rule of knowledge)

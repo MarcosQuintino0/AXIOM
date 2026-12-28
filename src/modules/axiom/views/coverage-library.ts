@@ -14,6 +14,7 @@ import {
   type CoverageProps,
   covRow,
   factBlock,
+  findIn,
   group,
   heading,
   list,
@@ -68,7 +69,7 @@ function results({ map }: CoverageProps, words: string) {
 /** Biblioteca do mapa. */
 export function coverageLibrary(props: CoverageProps) {
   const words = (props.params.get('q') ?? '').slice(0, 100)
-  const search = `<form class="v2-cov-tools" method="get" action="./" role="search" data-find="v2-cov-results"><input type="hidden" name="view" value="coverage-library"><label class="v2-cov-query">${lucide('search', 18)}<input type="search" name="q" maxlength="100" value="${esc(words)}" aria-label="Buscar nas regras do mapa" placeholder="Buscar regra ou documento"></label><noscript><button class="v2-btn v2-outline" type="submit">Buscar</button></noscript></form>`
+  const search = `<form class="v2-cov-tools" method="get" action="./" role="search" ${findIn('v2-cov-results', props)}><input type="hidden" name="view" value="coverage-library"><label class="v2-cov-query">${lucide('search', 18)}<input type="search" name="q" maxlength="100" value="${esc(words)}" aria-label="Buscar nas regras do mapa" placeholder="Buscar regra ou documento"></label><noscript><button class="v2-btn v2-outline" type="submit">Buscar</button></noscript></form>`
   const full = v2Link({
     ...{ href: href('knowledge'), label: 'Biblioteca do produto', icon: 'library-big' },
   })

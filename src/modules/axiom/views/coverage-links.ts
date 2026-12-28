@@ -3,7 +3,7 @@ import { type Case, type CoverageMap, fold, type KnownTest } from '../coverage/m
 import { type CaseTest, credits, type Hint, hintsOf } from '../coverage/tests.js'
 import { esc, lucide } from '../design/components.js'
 import { plural } from '../format.js'
-import { type CoverageProps, factBlock, more, softForm } from './coverage-parts.js'
+import { type CoverageProps, factBlock, findIn, more, softForm } from './coverage-parts.js'
 
 interface Shown {
   props: CoverageProps
@@ -143,7 +143,7 @@ export function otherTests(shown: Shown) {
   const hidden = Object.entries({ view: 'coverage-case', id: item.id, ...(from && { from }) })
     .map(([name, value]) => `<input type="hidden" name="${name}" value="${esc(value)}">`)
     .join('')
-  const form = `<form class="v2-cov-tools" method="get" action="./" role="search" data-find="v2-cov-tests">${hidden}<label class="v2-cov-query">${lucide('search', 18)}<input type="search" name="q" maxlength="100" value="${esc(words)}" aria-label="Buscar teste por nome ou arquivo" placeholder="Nome do teste ou arquivo"></label><noscript><button class="v2-btn v2-outline" type="submit">Buscar</button></noscript></form>`
+  const form = `<form class="v2-cov-tools" method="get" action="./" role="search" ${findIn('v2-cov-tests', props)}>${hidden}<label class="v2-cov-query">${lucide('search', 18)}<input type="search" name="q" maxlength="100" value="${esc(words)}" aria-label="Buscar teste por nome ou arquivo" placeholder="Nome do teste ou arquivo"></label><noscript><button class="v2-btn v2-outline" type="submit">Buscar</button></noscript></form>`
   const intro =
     '<p class="v2-fine">Abra o teste e confirme que ele verifica o resultado esperado antes de vincular.</p>'
   const html = `<div>${intro}${form}<div id="v2-cov-tests">${results(shown, words)}</div></div>`

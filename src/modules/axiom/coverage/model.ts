@@ -70,7 +70,7 @@ export interface Case {
 }
 
 /** A test that a person tied to a case, or that an agent suggested. */
-export interface TestLink {
+interface TestLink {
   case: string
   file: string
   title: string
@@ -125,7 +125,7 @@ export interface Entry {
   decisions: string[]
 }
 
-export interface Update {
+interface Update {
   started: string
   client: 'claude' | 'codex'
   step: number
@@ -151,6 +151,8 @@ export interface Photo {
 }
 
 export interface AutomationRequest {
+  /** Frozen at creation. Older local records may have only the case ids. */
+  text?: string
   id: string
   created: string
   cases: string[]

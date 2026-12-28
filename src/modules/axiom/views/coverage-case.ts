@@ -2,16 +2,7 @@
 import { type Area, type Case, pendingOf, type Rule } from '../coverage/model.js'
 import { automated, selectable } from '../coverage/numbers.js'
 import { type CaseTest, credits } from '../coverage/tests.js'
-import {
-  backLink,
-  esc,
-  href,
-  lucide,
-  sideBySide,
-  textArea,
-  v2Form,
-  v2Link,
-} from '../design/components.js'
+import { backLink, esc, href, lucide, sideBySide, textArea, v2Link } from '../design/components.js'
 import { when } from '../format.js'
 import { missingItem } from './coverage-area.js'
 import { otherTests, similarTests, unlink } from './coverage-links.js'
@@ -24,6 +15,7 @@ import {
   factBlock,
   heading,
   layerParam,
+  mapForm,
   more,
   softForm,
   statusIn,
@@ -63,10 +55,11 @@ function origin({ item, rule }: Shown) {
           text('Nenhuma regra foi encontrada nas fontes selecionadas.'),
         )
       : ''
-  const names = { contract: 'Regra do contrato', person: 'Regra confirmada por você' }
-  const title = question
-    ? 'O que sabemos'
-    : ((names as Partial<Record<Rule['origin'], string>>)[rule.origin] ?? 'Regra documentada')
+  const names: Partial<Record<Rule['origin'], string>> = {
+    contract: 'Regra do contrato',
+    person: 'Regra confirmada por você',
+  }
+  const title = question ? 'O que sabemos' : (names[rule.origin] ?? 'Regra documentada')
   const link = v2Link({
     href: href('coverage-rule', { id: rule.id }),
     ...{ label: lineText(rule), icon: 'book-open', kind: 'link' },
@@ -95,7 +88,7 @@ function execution(shown: Shown, entry: CaseTest) {
   const reasons = [
     entry.outdated && 'A regra mudou depois deste teste. Ele volta a contar quando for alterado.',
     test.skipped && 'O teste está desligado e não conta como automação.',
-    !test.compares && 'O arquivo não tem uma comparação reconhecida e não conta como automação.',
+    !test.compares && 'O teste não tem uma comparação reconhecida e não conta como automação.',
   ].filter((reason): reason is string => !!reason)
   const notes = reasons.map((reason) => `<p class="v2-cov-warntext">${esc(reason)}</p>`).join('')
   const undo = unlink(shown, entry)
@@ -191,22 +184,42 @@ function actions(shown: Shown) {
   return `<div class="v2-cov-actions">${buttons.join('')}${others}</div>`
 }
 
+/** What a refused confirmation had typed, so that nothing has to be written again. */
+function typed({ center, params, id }: CoverageProps) {
+  const values = center?.notice(params.get('notice'))?.values
+  if (values?.get('op') !== 'coverage-confirm' || values.get('id') !== id) return undefined
+  return { expected: values.get('expected') ?? '', source: values.get('source') ?? '' }
+}
+/** The version on screen may not have the question that the person was answering. */
+function unsent(props: CoverageProps) {
+  const sent = typed(props)
+  if (!sent) return ''
+  return callout({
+    ...{ icon: 'file-text', warn: true },
+    html: `<b>O que você escreveu não foi registrado.</b>${text(sent.expected)}${text(sent.source)}`,
+  })
+}
+
 /** The person may already know the rule. The answer keeps who confirmed it. */
 function confirmation({ props, item }: Shown) {
+  const sent = typed(props)
   const bodyHtml =
     textArea({
       name: 'expected',
       label: 'Resultado esperado',
-      value: '',
+      value: sent?.expected ?? '',
       rows: 3,
       maxLength: 600,
     }) +
-    '<label class="v2-cov-field"><span>De onde veio a confirmação</span><input class="input" name="source" maxlength="200" required placeholder="Pessoa, reunião ou documento"></label>'
-  const form = v2Form({
-    ...{ csrf: props.key, op: 'coverage-confirm', id: item.id, bodyHtml },
+    `<label class="v2-cov-field"><span>De onde veio a confirmação</span><input class="input" name="source" maxlength="200" required value="${esc(sent?.source ?? '')}" placeholder="Pessoa, reunião ou documento"></label>`
+  const form = mapForm(props, {
+    ...{ op: 'coverage-confirm', id: item.id, bodyHtml },
     ...{ label: 'Registrar regra', icon: 'check' },
   })
-  return more('coverage-confirm', 'badge-check', 'Já confirmou a regra com o produto?', form)
+  const block = more(
+    ...(['coverage-confirm', 'badge-check', 'Já confirmou a regra com o produto?', form] as const),
+  )
+  return sent ? block.replace('<details ', '<details open ') : block
 }
 
 function questionBody(shown: Shown) {
@@ -243,7 +256,7 @@ function questionBody(shown: Shown) {
 export function coverageCase(props: CoverageProps) {
   const item = props.coverage.caseOf(props.id)
   const area = item && areaOf(props, item)
-  if (!item || !area) return missingItem()
+  if (!item || !area) return unsent(props) + missingItem()
   const shown = { props, item, area, rule: props.map.rules.find((rule) => rule.id === item.rule) }
   const decision = pendingOf(props.map, item)
   const review = decision
@@ -255,6 +268,6 @@ export function coverageCase(props: CoverageProps) {
     : ''
   const location = area.layer === 'backend' ? area.detail : area.name
   const place = location === area.module ? `Tela de ${location}` : `${area.module} · ${location}`
-  const body = item.state === 'question' ? questionBody(shown) : definedBody(shown)
+  const body = item.state === 'question' ? questionBody(shown) : unsent(props) + definedBody(shown)
   return `<div class="v2-cov v2-cov-case">${wayBack(shown)}${heading(item.title, place, caseTag(props, item))}${review}${body}</div>`
 }

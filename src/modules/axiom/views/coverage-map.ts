@@ -17,6 +17,7 @@ import {
   counts,
   type CoverageProps,
   covRow,
+  findIn,
   hasLayer,
   heading,
   layerIcon,
@@ -60,14 +61,16 @@ const filters = [
   ['tested', 'Com testes'],
 ] as const
 
-function tools(layer: Layer, module: string, words: string, show: string) {
+function tools(props: CoverageProps, layer: Layer, module: string) {
+  const words = (props.params.get('q') ?? '').slice(0, 100)
+  const show = props.params.get('show') ?? ''
   const all = layer === 'backend' ? 'Todas as operações' : 'Todas as telas'
   const option = ([value, label]: (typeof filters)[number]) =>
     `<option value="${value}"${value === show ? ' selected' : ''}>${label || all}</option>`
   const hidden = Object.entries({ view: 'coverage', layer: layerParam(layer), module })
     .map(([name, value]) => `<input type="hidden" name="${name}" value="${esc(value)}">`)
     .join('')
-  return `<form class="v2-cov-tools" method="get" action="./" role="search" data-find="v2-cov-results">${hidden}<label class="v2-cov-query">${lucide('search', 18)}<input type="search" name="q" maxlength="100" value="${esc(words)}" aria-label="Buscar no mapa" placeholder="Buscar em todos os módulos"></label><select name="show" aria-label="Filtrar" data-go>${filters.map(option).join('')}</select><noscript><button class="v2-btn v2-outline" type="submit">Buscar</button></noscript></form>`
+  return `<form class="v2-cov-tools" method="get" action="./" role="search" ${findIn('v2-cov-results', props)}>${hidden}<label class="v2-cov-query">${lucide('search', 18)}<input type="search" name="q" maxlength="100" value="${esc(words)}" aria-label="Buscar no mapa" placeholder="Buscar em todos os módulos"></label><select name="show" aria-label="Filtrar" data-go>${filters.map(option).join('')}</select><noscript><button class="v2-btn v2-outline" type="submit">Buscar</button></noscript></form>`
 }
 
 type Counts = ReturnType<typeof counts>
@@ -159,12 +162,19 @@ function moduleHead(props: CoverageProps, layer: Layer, module: string) {
 }
 
 function foot({ map }: CoverageProps) {
-  const chosen = map.plan.length
-    ? v2Link({
-        href: href('coverage-selection'),
-        ...{ label: `Ver seleção (${map.plan.length})`, icon: 'list-checks', kind: 'link' },
-      })
-    : ''
+  const chosen =
+    map.plan.length || map.requests.length
+      ? v2Link({
+          href: href('coverage-selection'),
+          ...{
+            label: map.plan.length
+              ? `Ver seleção (${map.plan.length})`
+              : 'Ver pedidos de automação',
+            icon: 'list-checks',
+            kind: 'link',
+          },
+        })
+      : ''
   const gaps = map.gaps.length
     ? `<details class="v2-cov-more" id="coverage-gaps"><summary>${lucide('file-question', 18)}<span>${plural(map.gaps.length, 'aviso', 'avisos')} sobre a leitura das fontes</span>${lucide('chevron-down', 18)}</summary><ul>${map.gaps.map((gap) => `<li>${esc(gap)}</li>`).join('')}</ul></details>`
     : ''
@@ -198,7 +208,7 @@ function summary({ coverage, map }: CoverageProps, layer: Layer, module: string)
 /** Mapa de cobertura. */
 export function coverageMap(props: CoverageProps) {
   const { map, params } = props
-  const layer = layerOf(params)
+  const layer = !params.has('layer') && !hasLayer(map, 'frontend') ? 'backend' : layerOf(params)
   const names = modulesOf(props, layer)
   const asked = params.get('module') ?? ''
   const module = names.find((name) => name === asked) ?? names[0] ?? ''
@@ -222,7 +232,6 @@ export function coverageMap(props: CoverageProps) {
     const html = `<b>${missing}</b>`
     return `<div class="v2-cov">${head}${callout({ icon: 'file-question', html, actionHtml: setup })}</div>`
   }
-  const words = (params.get('q') ?? '').slice(0, 100)
-  const body = `<div class="v2-cov-body">${moduleHead(props, layer, module)}${tools(layer, module, words, params.get('show') ?? '')}<div id="v2-cov-results">${results(props, layer, module)}</div>${foot(props)}</div>`
+  const body = `<div class="v2-cov-body">${moduleHead(props, layer, module)}${tools(props, layer, module)}<div id="v2-cov-results">${results(props, layer, module)}</div>${foot(props)}</div>`
   return `<div class="v2-cov">${head}${banner(props)}${summary(props, layer, module)}<div class="v2-cov-layout">${moduleLinks(props, layer, module)}${body}</div></div>`
 }

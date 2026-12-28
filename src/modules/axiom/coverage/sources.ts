@@ -10,7 +10,7 @@ import { boundedText, redact, safeRelative } from '../../../context/safety.js'
 import { isRecord } from '../../../contracts/record.js'
 import { digest } from '../../../core/shared/hash.js'
 import type { Product, Repository } from '../products.js'
-import type { WatchGroup } from './model.js'
+import { type SourceGroup, sourceGroups, type WatchGroup } from './model.js'
 
 export type FileKind =
   'frontend' | 'script' | 'contract' | 'document' | 'test' | 'junit' | 'package'
@@ -73,6 +73,18 @@ export function watchOf(kind: FileKind): WatchGroup {
   return kind === 'document' || kind === 'contract' ? 'rules' : 'code'
 }
 
+const needed: Record<SourceGroup, readonly FileKind[]> = {
+  frontend: ['frontend', 'script'],
+  documents: ['document'],
+  // Scripts also reveal operations that the contract does not describe.
+  contract: ['contract', 'script'],
+  tickets: [],
+}
+
+/** Kinds that the choices of the person allow. Tests, results and the version are always read. */
+export const kindsFor = (picked: readonly SourceGroup[]): ReadonlySet<FileKind> =>
+  new Set<FileKind>(['test', 'junit', 'package', ...picked.flatMap((group) => needed[group])])
+
 /** Line endings and spaces at the end of a line are not a change. */
 const contentDigest = (content: string) =>
   digest(content.replaceAll(/[ \t]*\r?\n/g, '\n').trimEnd())
@@ -84,6 +96,7 @@ interface Candidate {
   kind: FileKind
 }
 interface Walk {
+  kinds: ReadonlySet<FileKind>
   found: Candidate[]
   gaps: string[]
   entries: number
@@ -108,10 +121,11 @@ function closed({ name }: Repository, path: string, state: Walk) {
 }
 
 function consider(repository: Repository, path: string, state: Walk) {
-  if (repository.role === 'product' && contractYaml.test(path))
+  const yaml = repository.role === 'product' && contractYaml.test(path)
+  if (yaml && state.kinds.has('contract'))
     state.gaps.push(`${shownName(path)} está em YAML. O mapa lê o contrato somente em JSON.`)
   const kind = kindOf(path, repository.role)
-  if (!kind) return
+  if (!kind || !state.kinds.has(kind)) return
   if (!safeRelative(path)) return closed(repository, path, state)
   const file = join(repository.folder, path)
   state.found.push({ key: `${repository.name}:${path}`, path, file, kind })
@@ -150,34 +164,59 @@ async function walk(repository: Repository, folder: string, state: Walk): Promis
 /** Files already read, so that a visit without changes only looks at names and dates. */
 export type FileCache = Map<string, SourceFile & { stamp: string }>
 
-async function load(candidate: Candidate, cache: FileCache): Promise<SourceFile> {
+interface Loaded {
+  file: SourceFile
+  /** Size on disk, which is what the limit of the reading counts. */
+  bytes: number
+}
+
+/** The next file does not fit in what is left of the reading, and it was not opened. */
+class TooMuch extends Error {}
+
+async function load(candidate: Candidate, cache: FileCache, room: number): Promise<Loaded> {
   const { key, path, file, kind } = candidate
   const info = await lstat(file)
+  if (info.size > limits.file) throw new Error('unsupported-file')
+  if (info.size > room) throw new TooMuch()
   const stamp = `${info.size}:${info.mtimeMs}:${info.ino}`
   const known = cache.get(key)
-  if (known?.stamp === stamp && known.kind === kind) return known
-  const content = await boundedText(file, limits.file)
+  if (known?.stamp === stamp && known.kind === kind) return { file: known, bytes: info.size }
+  // The file can grow after its size was seen, so the room also limits what is read.
+  const content = await boundedText(file, Math.min(limits.file, room))
   const read = { key, path, kind, content, digest: contentDigest(content), changed: info.mtimeMs }
   cache.set(key, { ...read, stamp })
-  return read
+  return { file: read, bytes: Math.max(info.size, Buffer.byteLength(content)) }
 }
 
 /** A folder that cannot be opened is a failure: an empty reading would erase the map. */
 export class SourceFailure extends Error {}
 
-async function candidatesOf(repository: Repository, gaps: string[]) {
-  const state: Walk = { found: [], gaps, entries: 0, full: false }
+async function requireFolder({ folder }: Repository) {
+  const info = await lstat(folder)
+  if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('not-a-folder')
+}
+
+async function listFiles(repository: Repository, state: Walk) {
   try {
-    const info = await lstat(repository.folder)
-    if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('not-a-folder')
+    await requireFolder(repository)
     await walk(repository, '', state)
   } catch (error) {
     throw new SourceFailure(`Não foi possível ler a pasta de ${repository.name}.`, { cause: error })
   }
   // The first notices are never cut from a long list.
   if (state.full)
-    gaps.unshift(`${repository.name} tem arquivos demais. Parte ficou fora da leitura.`)
-  return state.found
+    state.gaps.unshift(`${repository.name} tem arquivos demais. Parte ficou fora da leitura.`)
+}
+
+/** Known files that an incomplete list did not reach. Nobody can say that they were removed. */
+function unreached({ name, role }: Repository, known: readonly string[], state: Walk) {
+  if (!state.full) return []
+  const found = new Set(state.found.map((candidate) => candidate.key))
+  return known.filter((key) => {
+    if (!key.startsWith(`${name}:`) || found.has(key)) return false
+    const kind = kindOf(key.slice(name.length + 1), role)
+    return !!kind && state.kinds.has(kind)
+  })
 }
 
 function forget(cache: FileCache, files: readonly SourceFile[]) {
@@ -192,31 +231,81 @@ const shortList = (gaps: string[]) =>
     ? [...gaps.slice(0, maxGaps - 1), `Há mais ${gaps.length - maxGaps + 1} avisos de leitura.`]
     : gaps
 
-/** Read every known file of the registered local folders. */
-export async function readFiles(product: Product, cache: FileCache = new Map()): Promise<Reading> {
-  const gaps: string[] = []
+/** Open the files in order. The first one that does not fit ends the reading. */
+async function loadAll(candidates: readonly Candidate[], cache: FileCache, gaps: string[]) {
   const files: SourceFile[] = []
   const unread: string[] = []
-  let total = 0
-  for (const repository of product.repositories) {
-    if (!repository.folder) {
-      gaps.push(`${repository.name} não tem pasta local vinculada.`)
-      continue
-    }
-    for (const candidate of await candidatesOf(repository, gaps)) {
-      const file = await load(candidate, cache).catch(() => undefined)
-      total += file?.content.length ?? 0
-      if (file && total <= limits.total) {
-        files.push(file)
-        continue
+  let room = limits.total
+  for (const [index, candidate] of candidates.entries()) {
+    try {
+      const { file, bytes } = await load(candidate, cache, room)
+      room -= bytes
+      files.push(file)
+    } catch (error) {
+      if (error instanceof TooMuch) {
+        const rest = candidates.slice(index).map(({ key }) => key)
+        const count = rest.length === 1 ? '1 arquivo ficou' : `${rest.length} arquivos ficaram`
+        gaps.unshift(`As fontes passam de 32 MB. ${count} fora da leitura.`)
+        return { files, unread: [...unread, ...rest] }
       }
       unread.push(candidate.key)
       gaps.push(`${candidate.path} não pôde ser lido por tamanho ou formato.`)
     }
   }
+  return { files, unread }
+}
+
+export interface ReadingOptions {
+  /** Files read before, so that a repeated reading only opens what changed. */
+  cache?: FileCache
+  /** Kinds that may be opened. Every known kind by default. */
+  kinds?: ReadonlySet<FileKind>
+  /** Files that the map already has. */
+  known?: readonly string[]
+}
+
+/** Read the allowed files of the registered local folders. */
+export async function readFiles(
+  product: Product,
+  { cache = new Map(), kinds = kindsFor(sourceGroups), known = [] }: ReadingOptions = {},
+): Promise<Reading> {
+  const gaps: string[] = []
+  const candidates: Candidate[] = []
+  const missed: string[] = []
+  for (const repository of product.repositories) {
+    if (!repository.folder) {
+      gaps.push(`${repository.name} não tem pasta local vinculada.`)
+      continue
+    }
+    const state: Walk = { kinds, found: [], gaps, entries: 0, full: false }
+    await listFiles(repository, state)
+    candidates.push(...state.found)
+    missed.push(...unreached(repository, known, state))
+  }
+  const { files, unread } = await loadAll(candidates, cache, gaps)
   forget(cache, files)
   gaps.push(...versionGap(files))
-  return { files, gaps: shortList(gaps), unread }
+  return { files, gaps: shortList(gaps), unread: [...unread, ...missed] }
+}
+
+/** Only the `package.json` in the root of each repository. Nothing else is listed or opened. */
+export async function readPackages({ repositories }: Product): Promise<SourceFile[]> {
+  const files: SourceFile[] = []
+  for (const repository of repositories) {
+    const { name, folder, role } = repository
+    if (!folder || role !== 'product') continue
+    const path = 'package.json'
+    const file = join(folder, path)
+    try {
+      await requireFolder(repository)
+      const candidate = { key: `${name}:${path}`, path, file, kind: 'package' } as const
+      files.push((await load(candidate, new Map(), limits.file)).file)
+    } catch {
+      // Without a readable package the person types the version.
+      continue
+    }
+  }
+  return files
 }
 
 /** Version in the root of one `package.json`. The same name inside another object is not it. */

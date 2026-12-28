@@ -1,9 +1,11 @@
 /** Update of the map with a real agent. It only starts when the person asks for it. */
+import { isRecord } from '../../../contracts/record.js'
 import type { AdvisorClient } from '../advisor.js'
 import { AgentFailure, createClaudeAgent } from '../claude-agent.js'
 import { createCodexAgent } from '../codex-agent.js'
 import { Refusal } from '../missions/model.js'
 import { type Applied, applyAnswer, questionFor, unanalysed } from './analysis.js'
+import type { Material } from './derive.js'
 import type { Coverage } from './engine.js'
 import type { MergeResult } from './merge.js'
 import type { CoverageMap } from './model.js'
@@ -48,6 +50,11 @@ function impactOf(merged: MergeResult, applied: Applied | undefined, waiting: nu
   return parts.length ? parts.join(', ') + '.' : 'Os casos continuam os mesmos.'
 }
 
+const parts = ['cases', 'questions', 'links', 'findings']
+/** Whether the answer has every agreed list. An incomplete one is never applied in part. */
+const isAnswer = (answer: unknown) =>
+  isRecord(answer) && parts.every((name) => Array.isArray(answer[name]))
+
 export class UpdateJob {
   private controller: AbortController | undefined
   private task: Promise<void> | undefined
@@ -62,6 +69,7 @@ export class UpdateJob {
   start(client: AdvisorClient) {
     if (!this.owner.allowed) throw new Refusal(texts.off)
     if (this.running) throw new Refusal(texts.running)
+    this.owner.requireIdle()
     const map = this.owner.need()
     const controller = new AbortController()
     this.controller = controller
@@ -89,9 +97,16 @@ export class UpdateJob {
     if (!map.update) return
     const known = error instanceof AgentFailure || error instanceof SourceFailure
     const problem = known ? `${error.message} O mapa anterior foi preservado.` : texts.unknown
+    const { client } = map.update
     map.update = cancelled
       ? { ...map.update, status: 'cancelled', problem: texts.cancelled }
       : { ...map.update, status: 'failed', problem }
+    this.owner.record(map, {
+      ...{ at: new Date().toISOString(), by: clientNames[client], decisions: [] },
+      title: cancelled ? 'Atualização com IA cancelada' : 'Atualização com IA não concluída',
+      summary: map.update.problem,
+      impact: 'Nenhum caso mudou.',
+    })
     this.owner.save()
   }
 
@@ -107,6 +122,7 @@ export class UpdateJob {
     const agent = this.owner.options.agents?.[client] ?? makers[client]()
     const reply = sent.length ? await agent(call, signal) : undefined
     signal.throwIfAborted()
+    if (reply && !isAnswer(reply.answer)) throw new AgentFailure(texts.answer)
     this.step(2)
     // The person may have changed the selection meanwhile, so the map is copied again.
     const map = structuredClone(this.owner.need())
@@ -114,7 +130,8 @@ export class UpdateJob {
     const merged = this.owner.join(map, material, now)
     const applied = reply && applyAnswer(map, reply.answer, sent)
     if (reply && !applied) throw new AgentFailure(texts.answer)
-    this.close(map, { client, now, merged, applied, waiting, read: sent.map((file) => file.path) })
+    const read = sent.map((file) => file.path)
+    this.close(map, { client, now, material, merged, applied, waiting, read })
   }
 
   private close(
@@ -122,13 +139,14 @@ export class UpdateJob {
     result: {
       client: AdvisorClient
       now: string
+      material: Material
       merged: MergeResult
       applied: Applied | undefined
       waiting: number
       read: string[]
     },
   ) {
-    const { client, now, merged, applied, waiting, read } = result
+    const { client, now, material, merged, applied, waiting, read } = result
     if (map.update) map.update = { ...map.update, step: 2, status: 'done', problem: '' }
     this.owner.record(map, {
       at: now,
@@ -140,7 +158,7 @@ export class UpdateJob {
       by: applied ? clientNames[client] : 'Leitura das fontes, sem IA',
       decisions: merged.decisions,
     })
-    this.owner.finish(map)
+    this.owner.finish(map, material)
   }
 
   cancel() {

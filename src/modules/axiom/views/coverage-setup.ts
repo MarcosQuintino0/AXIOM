@@ -2,8 +2,8 @@
 import type { Coverage } from '../coverage/engine.js'
 import type { CoverageMap, SourceGroup, WatchGroup } from '../coverage/model.js'
 import { declaredVersion } from '../coverage/sources.js'
-import { backLink, esc, href, v2Form, v2Link } from '../design/components.js'
-import { callout, type CoverageProps, group, heading, list } from './coverage-parts.js'
+import { backLink, esc, href, v2Link } from '../design/components.js'
+import { callout, type CoverageProps, group, heading, list, mapForm } from './coverage-parts.js'
 import type { Props } from './props.js'
 
 type Option<Value extends string> = readonly [Value, string, string]
@@ -32,12 +32,13 @@ const firstReading = () =>
     html: '<b>Como o mapa começa</b><p>O AXIOM lê as pastas locais vinculadas a este produto, sem alterar nada e sem IA. Cada caso mostra a regra de origem. O que não tem regra vira dúvida e fica fora da conta. O produto pode começar sem nenhum teste.</p>',
   })
 
-function versions({ coverage, key }: Props & { coverage: Coverage }) {
+function versions(props: Props & { coverage: Coverage }) {
+  const { coverage } = props
   const others = coverage.versions.filter((version) => version !== coverage.map?.version)
   if (!others.length) return ''
   const rows = others.map(
     (version) =>
-      `<div class="v2-cov-row"><span class="v2-cov-grow"><strong>Versão ${esc(version)}</strong><small>Seleção, decisões e fotos próprias</small></span>${v2Form({ csrf: key, op: 'coverage-open', id: version, label: 'Abrir', name: `Abrir versão ${version}` })}</div>`,
+      `<div class="v2-cov-row"><span class="v2-cov-grow"><strong>Versão ${esc(version)}</strong><small>Seleção, decisões e fotos próprias</small></span>${mapForm(props, { op: 'coverage-open', id: version, label: 'Abrir', name: `Abrir versão ${version}` })}</div>`,
   )
   return group('Outras versões mapeadas', list(rows))
 }
@@ -56,7 +57,7 @@ function pickedOf(sent: URLSearchParams | undefined, map: CoverageMap | undefine
 }
 
 function setupForm(props: Props & { coverage: Coverage }) {
-  const { coverage, key, params } = props
+  const { coverage, params } = props
   const { map, material } = coverage
   const sent = refused(props)
   const suggested = declaredVersion(material?.files ?? [])
@@ -68,8 +69,8 @@ function setupForm(props: Props & { coverage: Coverage }) {
     : 'O produto não informa a versão. Escreva a que está em teste.'
   const picks = sources.map(option('picked', pickedOf(sent, map))).join('')
   const bodyHtml = `<label class="v2-cov-field"><span>Versão do produto</span><input class="input" name="version" maxlength="60" required value="${esc(version ?? '')}"><small>${esc(help)} Cada versão tem o seu mapa.</small></label><fieldset class="v2-cov-options"><legend>Fontes para ler</legend>${picks}</fieldset>`
-  return v2Form({
-    ...{ csrf: key, op: 'coverage-start', id: '', bodyHtml, icon: 'scan-search', kind: 'primary' },
+  return mapForm(props, {
+    ...{ op: 'coverage-start', id: '', bodyHtml, icon: 'scan-search', kind: 'primary' },
     label: 'Mapear fontes selecionadas',
   })
 }
@@ -101,10 +102,10 @@ export function coverageSetup(props: Props & { coverage: Coverage }) {
 
 /** Avisos do mapa. */
 export function coverageWatch(props: CoverageProps) {
-  const { coverage, key } = props
+  const { coverage } = props
   const bodyHtml = `<fieldset class="v2-cov-options"><legend>Avisar quando houver mudanças em</legend>${notices.map(option('watch', coverage.watch)).join('')}</fieldset>`
-  const form = v2Form({
-    ...{ csrf: key, op: 'coverage-watch', id: '', bodyHtml },
+  const form = mapForm(props, {
+    ...{ op: 'coverage-watch', id: '', bodyHtml },
     ...{ label: 'Salvar avisos', icon: 'check', kind: 'primary' },
   })
   const note =

@@ -25,6 +25,7 @@ export interface Evidence {
   doubt: string
 }
 
+/** Read the sentences and the outline of one document. */
 export const readingOf = (file: SourceFile): Reading => ({
   file,
   statements: documentStatements([file]),
@@ -146,7 +147,7 @@ const limits = new Set(
 const changes = (word: string) => denials.has(word) || limits.has(word)
 
 /** Every word and sign that can change the meaning. Only articles are left out. */
-export const tokensOf = (text: string) =>
+const tokensOf = (text: string) =>
   // Without its accent, the verb "é" would look like the word "e".
   [
     ...fold(text.replaceAll(/(?<!\p{L})é(?!\p{L})/giu, 'verbo_ser')).matchAll(

@@ -38,9 +38,9 @@ Sem nenhum caso com regra, a tela mostra Sem base. Isso é diferente de 0%. A po
 ## Vincular um teste a um caso
 
 - **Pela marca:** escreva a marca do caso no título do teste, como `[AX-1e0d2f5c2c]`. O pedido de automação traz a marca de cada caso.
-- **Pela pessoa:** abra o caso e confirme o vínculo com um teste que já existe.
+- **Pela pessoa:** abra o caso, confirme uma sugestão ou busque o teste em **Vincular outro teste**. **Desfazer vínculo** retira um engano.
 
-Um nome parecido é só uma pista. Teste desligado ou em arquivo sem nenhuma verificação não conta. O resultado vem da última execução lida no GitHub Actions ou de um relatório JUnit na pasta dos testes. A versão do produto usada nessa execução não é conhecida.
+Um nome parecido é só uma pista. O teste só conta se estiver ativo e tiver uma verificação reconhecida no próprio corpo. Uma verificação escondida numa função auxiliar pode passar despercebida. Se o relatório não distinguir entre dois testes com o mesmo nome, o resultado fica desconhecido. O resultado vem da última execução lida no GitHub Actions ou de um relatório JUnit na pasta dos testes. A versão do produto usada nessa execução não é conhecida.
 
 ## Escolher casos e pedir automação
 
@@ -48,7 +48,7 @@ Um nome parecido é só uma pista. Teste desligado ou em arquivo sem nenhuma ver
 2. Em **Automatizar**, confira a lista e clique em **Criar pedido de automação**.
 3. Baixe o pedido e leve ao repositório de testes. Ele traz regra, passos, entrada, resultado esperado e marca.
 
-O pedido fica neste computador. Ele não escreve testes, não altera o produto e não muda a porcentagem. **Revisar depois** guarda o caso para outra hora. Uma dúvida não pode ser selecionada. Para usá-la, confirme a regra e informe de onde ela veio.
+O pedido fica neste computador. Em **Ver pedidos de automação**, o texto original continua disponível mesmo depois que a regra muda ou sai do mapa. A lista de casos ao lado mostra a situação atual. Ele não escreve testes, não altera o produto e não muda a porcentagem. **Revisar depois** guarda o caso para outra hora. Uma dúvida não pode ser selecionada. Para usá-la, confirme a regra e informe de onde ela veio.
 
 ## Fotos das telas
 
@@ -65,16 +65,16 @@ Ao abrir o Painel ou o mapa, o AXIOM compara os arquivos com a última leitura. 
 | **Atualizar sem IA** | Lê tudo de novo e recalcula |
 | **Atualizar mapa com IA** | Faz o mesmo e pede a um agente a leitura do que mudou |
 
-Uma regra confirmada não muda sozinha. Se a fonte disser outra coisa, a tela mostra a regra vigente ao lado da proposta e espera a sua decisão. Ao aceitar a nova regra, os testes antigos deixam de contar até o arquivo deles mudar. O histórico guarda o que foi lido, o efeito e a decisão.
+Uma regra confirmada não muda sozinha. Se a fonte disser outra coisa, a tela mostra a regra vigente ao lado da proposta e espera a sua decisão. Ao aceitar a nova regra, os testes antigos deixam de contar até o arquivo deles mudar. A alteração do arquivo permite reconhecer novamente o vínculo. Confira se a verificação acompanha a regra, pois o AXIOM não consegue provar isso só pela edição. O histórico guarda o que foi lido, o efeito e a decisão.
 
 ## Usar a IA
 
 O botão só aparece com `AXIOM_AGENTS=1` e com o Claude Code ou o Codex instalado e conectado. A IA só trabalha depois do clique, consome cota ou gera custo e envia dados ao fornecedor. Confirme que esse uso é permitido para o produto.
 
-- **Vai:** documentos e código de tela que mudaram, com segredos conhecidos ocultados, nomes das telas, casos conhecidos e títulos dos testes.
-- **Não vai:** contrato da API, Biblioteca, chamados e fotos.
+- **Vai:** documentos e código de tela que mudaram, com segredos conhecidos ocultados, nomes das telas, títulos dos testes e casos conhecidos que vieram dos documentos.
+- **Não vai:** contrato da API e casos calculados dele, Biblioteca, chamados, respostas de uma pessoa e fotos.
 
-Uma sugestão só vira caso quando cita uma frase que existe no documento. As outras viram dúvida ou são descartadas. O agente não executa testes nem decide uma regra. Se ele falhar, for cancelado ou responder fora do formato, o mapa anterior continua valendo e a tela mostra a falha.
+Uma sugestão só vira caso quando cita uma frase que existe no documento. As outras viram dúvida ou são descartadas. O agente não executa testes nem decide uma regra. Se ele falhar, for cancelado ou responder fora do formato, o mapa anterior continua valendo. A tela e o histórico mostram a falha.
 
 ## Limites
 

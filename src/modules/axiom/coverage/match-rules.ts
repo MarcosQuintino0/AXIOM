@@ -28,14 +28,50 @@ export interface Matches {
 
 const likeness = 0.4
 
+/** Cases of one rule, in the order of the map. */
 export const casesOf = (cases: readonly Case[], rule: string) =>
   cases.filter((item) => item.rule === rule)
+/** Whether a source or a person confirms the result of the case. */
 export const isDefined = (item: Case) => item.state === 'defined'
 
 /** What a case checks inside its rule. The case of a sentence is the screen where it is checked. */
 export const slotOf = (item: Case) =>
   isDefined(item) && /^(?:rule(?::|$)|place$)/.test(item.kind) ? `rule:${item.area}` : item.kind
+/** Whether the case checks a whole sentence in one screen. */
 export const isSentence = (item: Case) => slotOf(item).startsWith('rule:')
+
+/** A case with the text of its rule. */
+export interface Stated {
+  item: Case
+  rule: Rule | undefined
+}
+/**
+ * Whether two cases send the same thing and expect the same result, so that one test checks both.
+ * A contract repeats all the limits in the text of a field, and each case only checks one of them.
+ */
+export function isEquivalent(old: Stated, next: Stated) {
+  const [a, b] = [old.item, next.item]
+  const same =
+    isDefined(a) &&
+    isDefined(b) &&
+    [a.kind === b.kind, a.area === b.area, a.input === b.input, a.expected === b.expected].every(
+      Boolean,
+    )
+  // The input outside a list does not say the list. Only the text of the rule does.
+  const precise = next.rule?.origin === 'contract' && b.kind !== 'outside-list'
+  return same && (precise || old.rule?.text === next.rule?.text)
+}
+
+/** Confirmed cases that the contract no longer gives, although it describes the field as before. */
+export function withdrawn(rule: Rule, before: readonly Case[], cases: readonly Case[]) {
+  if (rule.origin !== 'contract') return []
+  return before.filter(
+    (old) =>
+      isDefined(old) &&
+      old.origin === 'derived' &&
+      !cases.some((item) => isEquivalent({ item: old, rule }, { item, rule })),
+  )
+}
 
 /** Only a document changes the name of a rule together with its text. */
 const hasStableKey = (rule: Rule) => !!rule.key && rule.origin !== 'document'
@@ -46,7 +82,7 @@ const sameRule = (rule: Rule, item: Rule) =>
 
 /** Give each case to the rule that already has it. The others stay in `free`. */
 function share(map: CoverageMap, found: Found, owners: readonly Rule[]) {
-  const claims = new Map(owners.map((rule) => [rule.id, [] as Case[]]))
+  const claims = new Map<string, Case[]>(owners.map((rule) => [rule.id, []]))
   const free: Case[] = []
   for (const item of found.cases) {
     const owner = owners.find((rule) =>
@@ -65,6 +101,13 @@ function lostOf(map: CoverageMap, rule: Rule, claimed: readonly Case[]) {
   )
 }
 
+/**
+ * A doubt about the sentence is about every place where it was confirmed, and the cases of a
+ * contract are decided together.
+ */
+const isWhole = ({ rule, cases }: Found, owner: Rule) =>
+  !cases.some(isDefined) || rule.origin === 'contract' || owner.text !== rule.text
+
 function matchOne(map: CoverageMap, found: Found, result: Matches) {
   const owners = map.rules
     .filter((rule) => sameRule(rule, found.rule))
@@ -72,8 +115,7 @@ function matchOne(map: CoverageMap, found: Found, result: Matches) {
   const [first] = owners
   if (!first) return void result.left.push({ ...found, owner: undefined })
   const twin = found.rule
-  // A doubt about the sentence is about every place where it was confirmed.
-  if (!found.cases.some(isDefined) || first.text !== twin.text) {
+  if (isWhole(found, first)) {
     for (const { id } of owners) result.known.set(id, { twin, cases: found.cases, lost: [] })
     return
   }
@@ -155,7 +197,12 @@ export function isSuperseded(map: CoverageMap, rule: Rule, area?: string) {
 /** Name of a proposal. The same text needs the reason, because it can come back for another one. */
 export function proposalKey(rule: Rule, next: Found | undefined) {
   const same = next?.rule.text === rule.text
-  const reason = same ? next.cases.map((item) => `${item.kind}@${item.area}`).toSorted() : []
+  const nameOf = (item: Case) =>
+    [
+      `${item.kind}@${item.area}`,
+      ...(rule.origin === 'contract' && isDefined(item) ? [item.input, item.expected] : []),
+    ].join('\n')
+  const reason = same ? next.cases.map(nameOf).toSorted() : []
   return idOf('k', rule.id, next?.rule.text ?? '', ...reason)
 }
 
@@ -167,6 +214,9 @@ export function reasonOf(map: CoverageMap, draft: Draft, rule: Rule, next: Found
   if (!next && casesOf(map.cases, rule.id).some((item) => item.origin === 'agent'))
     return `${readingMark}a frase citada pela IA saiu do documento, mudou ou ganhou uma dúvida. Confira o texto atual.`
   if (next?.rule.text !== rule.text) return ''
+  const gone = withdrawn(rule, casesOf(map.cases, rule.id), next.cases)
+  if (gone.length)
+    return `${readingMark}a descrição é a mesma, mas o contrato não confirma mais: ${gone.map(({ title }) => title).join('; ')}. Se aceitar, o que não vale mais sai do mapa.`
   const doubt = next.cases.find((item) => !isDefined(item) && item.kind !== 'mention')
   if (doubt && !next.cases.some(isDefined))
     return `${readingMark}a frase é a mesma, mas não confirma mais o resultado. ${doubt.missing}`

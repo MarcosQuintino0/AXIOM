@@ -29,7 +29,7 @@ import {
 import { photoForm, photoOrigin, thumbnail } from './coverage-photo.js'
 
 /** Way to the rules used by the map. */
-export const libraryButton = () =>
+const libraryButton = () =>
   v2Link({ href: href('coverage-library'), label: 'Biblioteca', icon: 'library-big' })
 
 /** Page for an item that left the map after the link was opened. */

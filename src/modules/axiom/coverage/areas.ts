@@ -122,6 +122,13 @@ function declaredScreens(files: readonly SourceFile[], reading: Reading) {
   }
 }
 
+function pageLink(file: SourceFile, target: string, linked: Seen[], left: string[]) {
+  const address = linkAddress(file, target)
+  const path = screenPath(address)
+  if (path) linked.push({ path, file, scope: scopeOf(file) })
+  else if (isReserved(addressOf(address))) left.push(`${addressOf(address)} (${file.key})`)
+}
+
 /** Screens of complete HTML pages and of the links between them. */
 function pageScreens({ items }: InventoryReport, byKey: FileIndex, reading: Reading) {
   const left: string[] = []
@@ -138,10 +145,7 @@ function pageScreens({ items }: InventoryReport, byKey: FileIndex, reading: Read
       reading.labels.add(scope, comparablePath(path), name)
     }
     if (item.kind !== 'route' || item.syntax === 'html-form') continue
-    const address = linkAddress(file, item.path)
-    const path = screenPath(address)
-    if (path) linked.push({ path, file, scope })
-    else if (isReserved(addressOf(address))) left.push(`${addressOf(address)} (${file.key})`)
+    pageLink(file, item.path, linked, left)
   }
   reading.screens.push(...linked)
   if (left.length)
