@@ -1,0 +1,7 @@
+# Reuso de processo dentro de uma missão de laboratório
+
+Hipótese de engenharia definida após a telemetria da primeira matriz. Nas 24 sessões integradas com consulta inicial, run e replay somaram 366,732 segundos em 726,396 segundos de relógio. Há tempo suficiente nessas operações para justificar um teste de custo de inicialização. Essa decomposição não mede a economia possível.
+
+Manter produto sintético, motor, passos, controle de autorização, registro e replay. Comparar um processo por comando com um processo por missão, sem reaproveitamento entre missões. O segundo processo chama o despachante do mesmo CLI. Não há chamada de modelo. Este ensaio mede tempo do operador no computador local com TypeScript carregado por tsx. Não mede tempo de decisão, servidor remoto ou uma instalação compilada da plataforma.
+
+Fazer um par de aquecimento excluído, depois dez pares alternando ordem com três sequências em cada missão. Incluir início e encerramento. Recusar o ensaio se observações, replay, fluxo ou recibos não se sustentarem. Comparar medianas, redução sobre a soma, número de vitórias e direção em cada ordem. Considerar a alternativa promissora para protótipo se economizar pelo menos 15% no total, ganhar ao menos nove pares e reduzir o tempo somado nas duas ordens. Não promover sem testes de cancelamento, isolamento, falha parcial, concorrência e repetição em ambiente representativo.
