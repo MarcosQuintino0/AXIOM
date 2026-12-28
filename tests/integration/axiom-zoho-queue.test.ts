@@ -236,6 +236,8 @@ test('the ticket page brings its texts, subitems and gaps without private addres
   assert.ok(html.indexOf('Já resolvida') < html.indexOf('Outro subitem'))
   assert.doesNotMatch(html, /Foi para outro chamado|files\.zoho|<b>errado/)
   assert.match(html, /ainda não executa a investigação de chamados reais/)
+  assert.match(html, /Verificação indisponível\.[\s\S]*não tem laboratório local cadastrado/)
+  assert.doesNotMatch(html, /value="zoho-verify"/)
 
   const before = service.calls.length
   assert.match(await page('?view=home'), /3 subitens/)

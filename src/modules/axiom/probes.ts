@@ -73,7 +73,8 @@ function targetUrl(origin: string, path: string): URL {
   return url
 }
 
-function checkedProbes(probes: readonly Probe[]): Probe[] {
+/** Copy of the probes with only their known fields. Throws when one of them is not safe. */
+export function checkedProbes(probes: readonly Probe[]): Probe[] {
   if (!Array.isArray(probes) || probes.length > MAX_PROBES) {
     throw new Error(`Configuração inválida: informe no máximo ${MAX_PROBES} verificações.`)
   }
@@ -139,7 +140,15 @@ async function responseReading(response: Response, field: string): Promise<Readi
   return fieldReading(text, field)
 }
 
-async function readOnce(url: URL, field: string, signal: AbortSignal): Promise<Reading> {
+type Permit = () => Promise<boolean>
+
+async function readOnce(
+  url: URL,
+  field: string,
+  signal: AbortSignal,
+  permit?: Permit,
+): Promise<Reading> {
+  if (permit && !(await permit())) return { problem: 'a autorização deixou de valer' }
   if (signal.aborted) return { problem: 'não iniciada, pois a verificação foi cancelada' }
   const timeout = AbortSignal.timeout(TIMEOUT_MS)
   try {
@@ -170,9 +179,14 @@ function describeRead(order: number, url: URL, field: string, reading: Reading):
   return `${order}ª leitura (GET ${url.href}, sem credenciais nem redirecionamentos): ${outcome}.`
 }
 
-async function observe(url: URL, probe: Probe, signal: AbortSignal): Promise<Observation> {
-  const first = await readOnce(url, probe.field, signal)
-  const second = await readOnce(url, probe.field, signal)
+async function observe(
+  url: URL,
+  probe: Probe,
+  signal: AbortSignal,
+  permit?: Permit,
+): Promise<Observation> {
+  const first = await readOnce(url, probe.field, signal, permit)
+  const second = await readOnce(url, probe.field, signal, permit)
   const status = classify(probe.expected, first, second)
   return {
     name: probe.name,
@@ -203,12 +217,14 @@ async function observe(url: URL, probe: Probe, signal: AbortSignal): Promise<Obs
  * @param base Exactly `http://127.0.0.1:<port>`, without a trailing slash.
  * @param probes Up to 12 operator-configured probes.
  * @param signal Cancels the verification.
+ * @param permit Optional authorization checked immediately before each GET.
  * @returns One observation per probe, in the given order.
  */
 export async function verify(
   base: string,
   probes: Probe[],
   signal: AbortSignal,
+  permit?: Permit,
 ): Promise<Observation[]> {
   const origin = authorizedOrigin(base)
   const targets = checkedProbes(probes).map((probe) => ({
@@ -217,7 +233,7 @@ export async function verify(
   }))
   const observations: Observation[] = []
   for (const { probe, url } of targets) {
-    observations.push(await observe(url, probe, signal))
+    observations.push(await observe(url, probe, signal, permit))
   }
   return observations
 }

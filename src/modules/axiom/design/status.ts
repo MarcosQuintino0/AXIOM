@@ -35,6 +35,8 @@ const table: Record<Domain, Record<string, Status>> = {
   },
   run: {
     passed: make('Aprovado', 'pass', 'check'),
+    // The authorized checks of a real ticket passed, which does not approve the ticket.
+    matched: make('Sem divergência', 'pass', 'check'),
     failed: make('Reprovado', 'fail', 'x'),
     unknown: inconclusive,
     running,

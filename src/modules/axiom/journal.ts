@@ -6,6 +6,11 @@ import { DatabaseSync } from 'node:sqlite'
 import type { Stage } from './analysis.js'
 import { statusOf } from './design/status.js'
 
+/** Every authorized check of a real ticket passed. It is not the approval of that ticket. */
+export const matchedState = 'matched'
+/** Start of each recorded line that says what the checks of a real ticket do not answer. */
+export const gapPrefix = 'Lacuna: '
+
 export interface RecordView {
   id: string
   item: string
@@ -144,7 +149,7 @@ function dated(iso: string) {
 
 function result(state: string) {
   const { label } = statusOf('run', state)
-  const verdict = ['passed', 'failed', 'unknown'].includes(state)
+  const verdict = ['passed', 'failed', 'unknown', matchedState].includes(state)
   return verdict ? label : `Sem parecer (${inline(label)})`
 }
 

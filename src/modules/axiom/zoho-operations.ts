@@ -5,6 +5,7 @@ import { operateGallery } from './zoho/gallery-operations.js'
 import type { ZohoLink } from './zoho/link.js'
 import { safeFailure } from './zoho/link-failure.js'
 import type { QaQueue } from './zoho/qa-queue.js'
+import { investigateQueueTicket, verifyTicket } from './zoho/queue-run.js'
 
 interface Call {
   link: ZohoLink
@@ -116,6 +117,8 @@ export async function operateZoho(request: Request, op: string) {
   const { queue } = space
   if (op.startsWith('zoho-media-')) return operateGallery(request, op)
   if (op === 'zoho-ticket') return refreshTicket(queue, form.get('ticket') ?? '')
+  if (op === 'zoho-verify') return verifyTicket(request)
+  if (op === 'zoho-investigate') return investigateQueueTicket(request)
   return change(request, link, op)
 }
 

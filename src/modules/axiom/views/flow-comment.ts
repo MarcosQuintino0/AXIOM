@@ -2,7 +2,16 @@ import { statusOf } from '../design/status.js'
 import { type Check, checks } from '../evidence.js'
 import { plural } from '../format.js'
 import type { RecordView } from '../journal.js'
-import { consistency, passingTest, scope, sentence, type Verdict, version } from './flow-record.js'
+import {
+  consistency,
+  gapsIn,
+  passingTest,
+  resultState,
+  scope,
+  sentence,
+  type Verdict,
+  version,
+} from './flow-record.js'
 
 /** Below the field limit of 4000, because the browser sends each line break as two characters. */
 const limit = 3800
@@ -47,7 +56,7 @@ function head(run: RecordView, verdict: Verdict) {
     `Teste de QA: ${flat(run.title).slice(0, 300)}`,
     `${kind} ${flat(run.item)}`,
     `Versão: ${version(run) ?? 'não informada'}`,
-    `Parecer: ${statusOf('run', verdict).label}`,
+    `Parecer: ${statusOf('run', resultState(run, verdict)).label}`,
     sentence(run, verdict),
   ]
 }
@@ -55,7 +64,11 @@ function head(run: RecordView, verdict: Verdict) {
 function limits(run: RecordView) {
   const review = consistency(run)
   const pending = review === 'Sem falhas' ? [] : [`Revisão dos registros: ${flat(review)}.`]
-  return ['', ...pending, `Limites: ${scope(run)}`]
+  const gaps = gapsIn(run).length
+  const open = gaps
+    ? [`Este resultado não aprova o chamado. Lacunas no registro completo: ${gaps}.`]
+    : []
+  return ['', ...pending, `Limites: ${scope(run)}`, ...open]
 }
 
 /** Comment ready to paste in the ticket, built only from the recorded evidence. */

@@ -3,7 +3,8 @@ import { setTimeout as wait } from 'node:timers/promises'
 
 import type { TicketEvidence } from '../../context/evidence-types.js'
 import { advise } from './advisor.js'
-import { type Analysis, analyze, verdict } from './analysis.js'
+import { type Analysis, analyze, type Stage, verdict } from './analysis.js'
+import type { Agent } from './claude-agent.js'
 import type { Profile, Scope } from './config.js'
 import { Coverage, type CoverageOptions } from './coverage/engine.js'
 import { Details, isOpen } from './details.js'
@@ -14,7 +15,7 @@ import { Inbox, scopeOf, ticketOf } from './inbox.js'
 import { Journal } from './journal.js'
 import { examples, exampleSource, type Snapshot } from './lab.js'
 import type { Missions } from './missions/engine.js'
-import { verify } from './probes.js'
+import { type Observation, verify } from './probes.js'
 import type { Product } from './products.js'
 import { ReleaseNoteStore } from './release-note-store.js'
 import { fullReading, type Pipeline, syncSources } from './sources.js'
@@ -32,12 +33,30 @@ interface Session {
   waiting: boolean
   controller: AbortController
 }
+/** One run. The optional parts belong to the checks of a real ticket of the queue. */
+export interface Job {
+  ticket: TicketEvidence
+  scope: Scope
+  client: 'local' | 'claude' | 'codex'
+  /** Identifies the input, so that a later change does not inherit this result. */
+  signature: string
+  /** Replaces the standard reading of the lab. */
+  observe?: (signal: AbortSignal) => Promise<Observation[]>
+  /** The run may read only part of the catalog, so its review covers what was read. */
+  sampled?: boolean
+  /** Last change of a stage before it is recorded. */
+  complete?: (stage: Stage, index: number) => Stage
+  /** State recorded for a verdict, when it is not the verdict itself. */
+  outcome?: (result: Observation['status']) => string
+}
 export interface Options {
   folder: string
   demo: boolean
   allowAssistant: boolean
   delay: number
   advisor?: typeof advise
+  /** Agent of the investigations of real tickets. Production uses the restricted Claude Code. */
+  agent?: Agent
   github?: GitHub
   /** One link per registered product. Tests inject a synthetic service. */
   linkFor?: (productId: string) => ZohoLink
@@ -278,7 +297,6 @@ export class Workspace {
     return true
   }
   launch(item: string, client: string) {
-    if (this.active || this.syncing) return
     const ticket = this.snapshot.tickets.find((entry) => entry.id === item)
     const scope = this.scope(item)
     if (!ticket || !scope) return
@@ -287,10 +305,16 @@ export class Workspace {
       (!this.options.allowAssistant || (client !== 'codex' && client !== 'claude'))
     )
       return
-    const id = this.journal.start(item, ticket.title, client, this.signature(ticket))
+    return this.begin({ ticket, scope, client, signature: this.signature(ticket) })
+  }
+  /** Start one run. There is only one at a time, and never during a reading of the sources. */
+  begin(job: Job) {
+    if (this.active || this.syncing) return
+    const { ticket, client, signature } = job
+    const id = this.journal.start(ticket.id, ticket.title, client, signature)
     const session = { id, paused: false, waiting: false, controller: new AbortController() }
     this.active = session
-    this.task = this.execute(session, analysis(ticket, scope), scope, client)
+    this.task = this.execute(session, job)
       .catch(() =>
         this.journal.finish(id, session.controller.signal.aborted ? 'cancelled' : 'error'),
       )
@@ -316,30 +340,36 @@ export class Workspace {
     const folder = repository?.folder ?? ''
     return runSuite({ folder, base: this.profile.base, tests, signal })
   }
-  private async execute(
-    session: Session,
-    data: Analysis,
-    scope: Scope,
-    client: 'local' | 'claude' | 'codex',
-  ) {
+  /** The two stages that bring something from outside: the suggestion and the observations. */
+  private async gather(job: Job, data: Analysis, index: number, signal: AbortSignal) {
+    const { client, scope } = job
+    // A job with its own reading also decides what an agent receives. Its ticket is never sent.
+    if (index === 1 && client !== 'local' && !job.observe) {
+      data.advice = await this.inspect(client, data, signal)
+    }
+    if (index === 4 && scope.version) {
+      data.observations = await (job.observe?.(signal) ?? this.observe(scope, signal))
+      if (job.sampled && data.observations.length)
+        data.scenarios = data.observations.map(({ name }) => name)
+    }
+  }
+  private async execute(session: Session, job: Job) {
     const { id, controller } = session
     const { signal } = controller
+    const { scope } = job
+    const data = analysis(job.ticket, scope)
     for (let index = 0; index < 8; index++) {
       if (index === 4 && scope.tests?.length && scope.version) session.waiting = true
       await checkpoint(session, this.options.delay)
-      if (index === 1 && client !== 'local') {
-        data.advice = await this.inspect(client, data, signal)
-      }
-      if (index === 4 && scope.version) {
-        data.observations = await this.observe(scope, signal)
-      }
+      await this.gather(job, data, index, signal)
       signal.throwIfAborted()
       const stage = analyze(data)[index]
       if (!stage) throw new Error('Missing analysis stage')
       stage.lines.push(...annotations(index, data))
-      this.journal.append(id, stage, index)
+      this.journal.append(id, job.complete?.(stage, index) ?? stage, index)
     }
-    this.journal.finish(id, verdict(data))
+    const result = verdict(data)
+    this.journal.finish(id, job.outcome?.(result) ?? result)
   }
   async close() {
     await this.gallery?.close()
