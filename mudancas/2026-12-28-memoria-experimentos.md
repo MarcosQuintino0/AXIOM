@@ -1,0 +1,1 @@
+A equipe de engenharia consulta o histórico de experimentos antes de repetir campanhas e registra resultados, limites e pendências no encerramento. As sessões de avaliação ficam isoladas desse histórico. Consulte a [decisão sobre memória de pesquisa](docs/arquitetura/decisoes/2026-12-28-memoria-experimentos.md). Impacto interno.
