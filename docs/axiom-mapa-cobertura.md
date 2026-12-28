@@ -6,7 +6,7 @@ O mapa mostra o que o produto tem, o que já tem teste automatizado e o que falt
 
 1. Em **Repositórios**, vincule o código do produto com a pasta local. Se já existirem testes, vincule também o repositório deles.
 2. No Painel, na seção Mapa de cobertura, clique em **Mapear produto**.
-3. Confira a versão. Quando o `package.json` informa uma, ela já vem preenchida. Cada versão tem o seu mapa.
+3. Confira a versão. Quando o `package.json` informa uma, ela já vem preenchida. Cada versão tem o seu mapa. Uma aba aberta em outra versão não altera o mapa atual. O painel recusa a ação e explica o motivo.
 4. Escolha as fontes e clique em **Mapear fontes selecionadas**.
 
 | Fonte | O que traz |
@@ -69,16 +69,17 @@ Uma regra confirmada não muda sozinha. Se a fonte disser outra coisa, a tela mo
 
 ## Usar a IA
 
-O botão só aparece com `AXIOM_AGENTS=1` e com o Claude Code ou o Codex instalado e conectado. A IA só trabalha depois do clique, consome cota ou gera custo e envia dados ao fornecedor. Confirme que esse uso é permitido para o produto.
+O botão só aparece com `AXIOM_AGENTS=1` e com o Claude Code ou o Codex instalado e conectado. A IA só trabalha depois do clique, consome cota ou gera custo e envia dados ao fornecedor. Confirme que esse uso é permitido para o produto. A seleção limita quais documentos e telas podem ser enviados. Sem o frontend, o agente não recebe as telas para relacionar às regras.
 
-- **Vai:** documentos e código de tela que mudaram, com segredos conhecidos ocultados, nomes das telas, títulos dos testes e casos conhecidos que vieram dos documentos.
-- **Não vai:** contrato da API e casos calculados dele, Biblioteca, chamados, respostas de uma pessoa e fotos.
+- O agente recebe documentos e código de tela alterados das fontes selecionadas, nomes das telas, caminhos e títulos dos testes e contexto dos casos permitidos. O painel oculta segredos que reconhece.
+- Ficam de fora o contrato da API e seus casos calculados, rotas de servidor reconhecidas, Biblioteca, chamados, respostas de uma pessoa e fotos. Um documento selecionado pode conter texto sobre a API ou outros dados internos. Confira o conteúdo antes de autorizar o envio.
 
 Uma sugestão só vira caso quando cita uma frase que existe no documento. As outras viram dúvida ou são descartadas. O agente não executa testes nem decide uma regra. Se ele falhar, for cancelado ou responder fora do formato, o mapa anterior continua valendo. A tela e o histórico mostram a falha.
 
 ## Limites
 
 - Contratos em YAML não são lidos. O mapa avisa.
+- A leitura considera até 2.000 arquivos por repositório e até 32 MiB no conjunto. O que ficou de fora é avisado, e os casos já conhecidos continuam no mapa.
 - Telas criadas só pela organização de pastas, sem uma rota escrita no código, não são encontradas.
 - A leitura de documentos reconhece frases que afirmam uma regra. Texto ambíguo vira dúvida ou fica de fora. Confira as fontes na Biblioteca do mapa.
 - O catálogo revisado do `product-map` não é importado. O mapa usa o mesmo leitor de testes.

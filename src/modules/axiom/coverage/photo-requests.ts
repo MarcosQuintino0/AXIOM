@@ -63,8 +63,10 @@ async function visit(route: Route, { origin, timeout }: Fence, detour: Detour) {
   if (!target) return route.fulfill({ response })
   if (target.origin === origin) detour.next = target.href
   else detour.outside = true
+  // The navigation can reject and install the next callback before abort resolves.
+  const turn = detour.turn
   await route.abort('aborted')
-  detour.turn?.()
+  turn?.()
 }
 
 /** Keep every request of the context inside one origin and limited to reading. */

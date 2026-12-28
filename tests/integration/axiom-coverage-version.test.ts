@@ -216,12 +216,13 @@ test('operations sent together never cross from one version to the other', async
   const { panel, state } = await twoVersions(t)
   const setup = await tab(panel, 'view=coverage-setup')
   const refresh = { ...setup.form('coverage-start'), op: 'coverage-refresh', id: '' }
+  const clear = (await tab(panel, 'view=coverage-selection')).form('coverage-clear')
   const [before] = await state()
   // The refresh reads the sources for a while, and the other tab opens a version meanwhile.
   const [updated, opened, cleared] = await Promise.all([
     send(panel, 'view=coverage-changes', refresh),
     send(panel, setup.query, setup.form('coverage-open', recent)),
-    send(panel, 'view=coverage', { ...refresh, op: 'coverage-clear' }),
+    send(panel, 'view=coverage', clear),
   ])
   const answers = [updated, opened, cleared].map(({ html }) => stale.test(html))
   const [first, second] = await state()
@@ -397,10 +398,7 @@ test('a selection that changed in another tab is neither cleared nor requested',
   await post({ op: 'coverage-add', id: other })
   for (const form of old) {
     const { seen: _seen, ...without } = form
-    // Without the field, clearing is the bar of the map, which does not list the cases.
-    const attempts =
-      form.op === 'coverage-request' ? [form, without] : [form, { ...form, seen: '' }]
-    for (const fields of attempts) {
+    for (const fields of [form, without, { ...form, seen: '' }]) {
       const refused = await send(panel, query, fields)
       assert.match(refused.html, reselected, form.op)
       assert.deepEqual(map.need().plan, [id, other])

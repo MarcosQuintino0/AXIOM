@@ -11,11 +11,11 @@ O painel mostra se as automações passaram, mas não o que falta automatizar. U
 O [mapa](../../axiom-mapa-cobertura.md) nasce de uma leitura calculada, sem IA, das pastas locais vinculadas ao produto, da Biblioteca e dos chamados já lidos. O painel existente ganha as páginas. O menu continua igual.
 
 - **Caso.** Só entra na conta um caso com regra definida e origem. Casos de API saem dos limites escritos no contrato. Código, chamado e comportamento observado viram dúvida, que fica fora da conta e não pode ser automatizada antes de uma pessoa confirmar a regra.
-- **Vínculo.** Um teste conta quando traz a marca do caso no título ou quando uma pessoa confirma. Semelhança é só pista. Falhar não retira a automação da conta. Sem casos, o resultado é Sem base e não 0%.
+- **Vínculo.** Um teste conta quando traz a marca do caso no título ou quando uma pessoa confirma, desde que tenha uma verificação reconhecida no próprio corpo. Semelhança é só pista. Falhar não retira a automação da conta. Sem casos, o resultado é Sem base e não 0%.
 - **Mudança.** A visita compara resumos dos arquivos e avisa só quando algo mudou. Uma regra confirmada só troca por decisão de uma pessoa. Ao aceitar a troca, o teste antigo perde o crédito até ser alterado.
-- **IA.** Só roda por clique, com `AXIOM_AGENTS=1`, pelos clientes Claude ou Codex já usados no painel. Recebe apenas documentos e código de tela que mudaram. Precisa citar o trecho do documento para sugerir um caso. A falha preserva o mapa anterior e nunca vira uma resposta simulada.
-- **Foto.** Só o endereço local cadastrado é aberto. Pedidos que alteram dados e outras origens são bloqueados. O servidor entrega apenas imagens que constam no mapa.
-- **Registro.** Cada produto e versão tem uma linha em `axiom.db`. Um registro danificado é avisado e nunca trocado por um vazio.
+- **IA.** Só roda por clique, com `AXIOM_AGENTS=1`, pelos clientes Claude ou Codex já usados no painel. Recebe documentos e código de tela que mudaram entre as fontes escolhidas, com nomes de telas, referências de testes e contexto dos casos permitidos. Precisa citar o trecho do documento para sugerir um caso. A falha preserva o mapa anterior e nunca vira uma resposta simulada.
+- **Foto.** Só o endereço local cadastrado é aberto. Pedidos que alteram dados e outras origens são bloqueados, inclusive em redirecionamentos. O servidor entrega apenas imagens que constam no mapa.
+- **Registro.** Cada produto e versão tem uma linha em `axiom.db`. Um registro danificado é avisado e nunca trocado por um vazio. Toda ação leva a versão exibida e é recusada quando outra está aberta.
 
 O pedido de automação é um arquivo local. Quem escreve os testes é a sessão de automação, no repositório próprio.
 

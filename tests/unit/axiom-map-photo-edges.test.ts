@@ -6,10 +6,11 @@ import { join } from 'node:path'
 import { after, before, test, type TestContext } from 'node:test'
 import { gzipSync } from 'node:zlib'
 
-import { type Browser, chromium } from 'playwright'
+import { type Browser, type BrowserContext, chromium, type Page, type Route } from 'playwright'
 
 import type { CoverageOptions } from '../../src/modules/axiom/coverage/engine.js'
 import { PhotoFailure, photograph } from '../../src/modules/axiom/coverage/photo.js'
+import { fenceRequests } from '../../src/modules/axiom/coverage/photo-requests.js'
 import { openShop, sandbox } from '../support/coverage-product.js'
 
 let browser: Browser
@@ -118,6 +119,37 @@ test('a script that opens a redirect inside the product is followed without wait
   const started = Date.now()
   assert.deepEqual(labels(await photograph(browser, base, '/tela')), ['Pronto'])
   assert.ok(Date.now() - started < 10_000, 'the time limit of the page was not spent')
+})
+
+test('an abort that finishes late cannot interrupt the next navigation', async () => {
+  const origin = 'http://127.0.0.1'
+  let visit!: (route: Route) => Promise<void>
+  const context = {
+    route: (_pattern: string, handler: typeof visit) => {
+      visit = handler
+    },
+    routeWebSocket: () => {},
+  } as unknown as BrowserContext
+  const frame = {}
+  const page = { mainFrame: () => frame } as unknown as Page
+  const detour = await fenceRequests(context, page, { origin, timeout: 2000 })
+  const turns: number[] = []
+  detour.turn = () => turns.push(1)
+  await visit({
+    request: () => ({
+      url: () => origin,
+      method: () => 'GET',
+      isNavigationRequest: () => true,
+      frame: () => frame,
+    }),
+    fetch: async () => ({ status: () => 302, headers: () => ({ location: '/volta' }) }),
+    abort: async () => {
+      // Chromium can reject goto before Playwright acknowledges abort.
+      detour.turn = () => turns.push(2)
+    },
+  } as unknown as Route)
+  assert.equal(detour.next, origin + '/volta')
+  assert.deepEqual(turns, [1])
 })
 
 test('a login, an error, a loop and a stopped product keep their own explanation', async (t) => {
