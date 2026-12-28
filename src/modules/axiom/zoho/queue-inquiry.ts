@@ -140,6 +140,18 @@ export class Inquiry {
     return now.plan.ticket
   }
 
+  /** A refusal stops all subsequent GETs, including the second read of a field. */
+  async permitted(signal: AbortSignal) {
+    try {
+      await this.#authorize(signal)
+      return true
+    } catch {
+      signal.throwIfAborted()
+      this.#problem ||= 'Não foi possível confirmar a autorização.'
+      return false
+    }
+  }
+
   /** The only way out to the agent. Nothing may wait between the last check and the call. */
   async #ask(call: Parameters<Agent>[0], signal: AbortSignal) {
     const ticket = await this.#authorize(signal)
@@ -161,9 +173,8 @@ export class Inquiry {
     if (!valid || this.#taken.size + fresh.length > this.assistant.limit)
       throw this.#refusal('A IA pediu uma leitura fora do catálogo ou do limite autorizado.')
     for (const id of fresh) this.#taken.add(id)
-    await this.#authorize(signal)
     const chosen = fresh.flatMap((id) => checks[id] ?? [])
-    const observations = await verify(base, chosen, signal)
+    const observations = await verify(base, chosen, signal, () => this.permitted(signal))
     signal.throwIfAborted()
     for (const [at, observation] of observations.entries()) {
       const id = fresh[at]

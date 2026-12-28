@@ -36,8 +36,20 @@ async function observe({ space, plan, trail, inquiry }: Run, signal: AbortSignal
     return []
   }
   const { base, version, checks } = plan.grant
+  let denied = false
+  const permit = async () => {
+    denied ||= inquiry
+      ? !(await inquiry.permitted(signal))
+      : Boolean(await interruption(space, plan))
+    return !denied
+  }
   const identified = async (moment: string) => {
-    const [read] = await verify(base, [{ name: 'Versão do laboratório', ...version }], signal)
+    const [read] = await verify(
+      base,
+      [{ name: 'Versão do laboratório', ...version }],
+      signal,
+      permit,
+    )
     trail.push(`Versão do laboratório ${moment} das verificações:`, ...(read?.steps ?? []))
     return read?.status === 'passed'
   }
@@ -45,7 +57,7 @@ async function observe({ space, plan, trail, inquiry }: Run, signal: AbortSignal
     trail.push('O laboratório não confirmou a versão autorizada. Nenhuma verificação rodou.')
     return []
   }
-  const observations = await (inquiry?.collect(signal) ?? verify(base, checks, signal))
+  const observations = await (inquiry?.collect(signal) ?? verify(base, checks, signal, permit))
   const stopped = inquiry ? await interruption(space, plan) : ''
   if (stopped) trail.push(stopped)
   else if (await identified('depois')) return observations

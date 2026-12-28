@@ -36,7 +36,7 @@ export interface Plan {
   gaps: Gap[]
 }
 
-export type Relation = 'decides' | 'related' | 'unrelated'
+type Relation = 'decides' | 'related' | 'unrelated'
 
 export interface Judgement {
   verdict: Verdict

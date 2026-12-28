@@ -7,7 +7,7 @@ import { test, type TestContext } from 'node:test'
 import type { Agent, AgentCall } from '../../src/modules/axiom/claude-agent.js'
 import type { Workspace } from '../../src/modules/axiom/workspace.js'
 import type { Board, ItemRecord, TicketDetails } from '../../src/modules/axiom/zoho/board-model.js'
-import { consentOf } from '../../src/modules/axiom/zoho/queue-consent.js'
+import { consentOf, mustStayLocal } from '../../src/modules/axiom/zoho/queue-consent.js'
 import { Inquiry } from '../../src/modules/axiom/zoho/queue-inquiry.js'
 import { planOf } from '../../src/modules/axiom/zoho/queue-plan.js'
 
@@ -144,6 +144,23 @@ function assertInconclusive({ inquiry, record }: Result, reason: RegExp) {
   assert.match(record, /^Parecer: Inconclusivo\nMotivo: /)
   assert.match(record, reason)
 }
+test('revoking consent during the first GET prevents its repeat', async (t) => {
+  const bench = panel(t)
+  const result = await investigate(t, bench, {
+    reading: () => {
+      Object.assign(bench.space.options, { allowAssistant: false })
+    },
+  })
+  assert.deepEqual(result.requests, ['/total'])
+  assert.equal(result.calls.length, 1)
+  assertInconclusive(result, /desligada/)
+})
+
+test('a partial comment is withheld even with unrelated words at both ends', (t) => {
+  const ticket = panel(t).plan().ticket
+  assert.equal(mustStayLocal(['Outro comentário sintético do teste'], ticket), true)
+})
+
 const repeated = /repete um texto ou código do Zoho/
 const withheld = /Um valor lido no laboratório tem endereço/
 
@@ -177,7 +194,7 @@ test('a comment that changes while the lab answers stops the second send', async
   const result = await investigate(t, bench, { reading })
   assertInconclusive(result, repeated)
   assert.equal(result.calls.length, 1)
-  assert.deepEqual(result.requests, ['/total', '/total'])
+  assert.deepEqual(result.requests, ['/total'])
   assert.equal(result.observations[0]?.actual, '90')
 })
 

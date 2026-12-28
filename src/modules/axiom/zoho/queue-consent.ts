@@ -48,9 +48,11 @@ function repeatsZoho(texts: string[], details: TicketDetails) {
     .filter((source) => source.length >= minimum)
   return texts.map(plainName).some((text) => {
     if (codes.some((code) => text.includes(code))) return true
-    return sources.some(
-      (source) => text.includes(source) || (text.length >= minimum && source.includes(text)),
-    )
+    for (let end = minimum; end <= text.length; end++) {
+      const fragment = text.slice(end - minimum, end)
+      if (sources.some((source) => source.includes(fragment))) return true
+    }
+    return false
   })
 }
 
