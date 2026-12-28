@@ -15,6 +15,7 @@ import {
   type Case,
   type CoverageMap,
   emptyMap,
+  idOf,
   type KnownTest,
   markerOf,
   type Rule,
@@ -931,6 +932,51 @@ test('a longer list takes the credit of the value outside it', () => {
   assert.equal(get('absent')?.outdated, undefined)
 })
 
+test('a field that became required takes the credit of the request without it', () => {
+  const { read, get, decide } = contractMap(apiOf(optional))
+  read(apiOf({ ...optional, required: ['n'] }))
+  decide(true)
+  const absent = get('absent')
+  assert.deepEqual([absent?.expected, absent?.input], ['Recusar · 400', 'Campo ausente'])
+  assert.deepEqual(absent?.outdated, { 'qa:absent': 'd1' })
+  assert.equal(get('type')?.outdated, undefined)
+})
+
+test('a question that was answered by a new screen leaves at once', () => {
+  const { map, read, accept } = mapOf(said(old, [clients]))
+  read([doubted(old, 'conflict', carriers)])
+  accept()
+  read([said(old, [clients])], { unread: [file] })
+  assert.equal(caseIn(map, carriers).kind, 'conflict')
+  read([said(old, [clients])])
+  read([said(old, [suppliers])])
+  const state = () => map.cases.map(({ id }) => id).toSorted()
+  const first = state()
+  read([said(old, [suppliers])])
+  assert.deepEqual(state(), first)
+  sound(map)
+})
+
+test('the same screen can leave a sentence twice', () => {
+  const both = [clients, suppliers]
+  const { map, read } = mapOf(said(old, both))
+  const lost = caseIn(map, clients).id
+  const first = map.rules[0]
+  assert.ok(first)
+  // The rule that was divided the first time is still here, with another text.
+  const apart: Rule = { ...first, id: idOf('r', first.id, lost), text: other }
+  map.rules.push(apart)
+  map.cases.push({ ...caseIn(map, clients), id: 'c-apart', rule: apart.id, expected: other })
+  read([said(old, [suppliers]), said(other, [clients])])
+  assert.equal(map.rules.filter(({ text }) => text === old).length, 2)
+  assert.deepEqual(confirmed(map), [
+    `clientes: ${old}`,
+    `clientes: ${other}`,
+    `fornecedores: ${old}`,
+  ])
+  sound(map)
+})
+
 test('a request is a record that no reading or decision changes', () => {
   const { map, read, accept } = mapOf(said(old, [clients]))
   const request = { id: 'pedido', created: 't0', cases: [caseIn(map, clients).id, 'c-gone'] }
@@ -996,6 +1042,13 @@ test('a test only counts in another version when it checks the same there', () =
 test('a damaged map of another version leaves the doubt in the credit', () => {
   assert.equal(lostIn(approved(other), [], true), 'd1')
   assert.equal(lostIn(approved(other), [versionOf(approved(other))], true), undefined)
+})
+
+test('a version that read the test knows more than one that only has the case', () => {
+  const unread = versionOf(approved(other))
+  unread.tests = []
+  assert.equal(lostIn(approved(other), [unread]), undefined, 'nobody read it elsewhere')
+  assert.equal(lostIn(approved(other), [unread, versionOf(approved(old), 'd1')]), 'd1')
 })
 
 test('a rule that another version left is compared too', () => {
@@ -1098,4 +1151,23 @@ test('a version that cannot be read does not stop the next one, and gives no cre
   automate('checked again')
   await coverage.refresh()
   assert.deepEqual(counts(), [true, true, true])
+})
+
+test('a test arriving after version creation must still match its rule', async (t) => {
+  const { box, publish, coverage, automate, start, counts } = versionedShop(t)
+  await start('1')
+  automate('ten')
+  await coverage.refresh()
+  box.remove('qa', 'specs/n.spec.ts')
+  publish(20)
+  await start('2')
+  automate('ten')
+  await coverage.refresh()
+  assert.deepEqual(counts(), [false, false, true])
+  automate('twenty')
+  await coverage.refresh()
+  assert.deepEqual(counts(), [true, true, true])
+  automate('ten')
+  await coverage.refresh()
+  assert.deepEqual(counts(), [false, false, true])
 })

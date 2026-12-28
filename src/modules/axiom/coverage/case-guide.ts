@@ -284,9 +284,32 @@ function closing(area: Area | undefined) {
   return `${action} e compare com o resultado esperado. O código de sucesso, sozinho, não basta.`
 }
 
+/** A combined filter needs two controls: one row for each partially matching selection. */
+function filterGuide(area: Area | undefined, text: string): Guide | undefined {
+  if (!area?.path || area.layer !== 'frontend') return
+  const pair =
+    /^Ao filtrar por ([\p{L}\d -]{1,36}) e ([\p{L}\d -]{1,36}), .+ (?:só|apenas|somente) (?:dessa|desta) seleção[.!]?$/iu.exec(
+      text,
+    )
+  if (!pair) return
+  const [, first, second] = pair
+  return {
+    why: `Se um dos filtros for ignorado, a tela pode misturar resultados de outra seleção. Conferir só o primeiro registro não revela essa mistura.`,
+    steps: [
+      opening(area),
+      `Escolha uma combinação de ${first} e ${second} com resultado conhecido. Anote o que deve aparecer.`,
+      `Separe mais dois registros. No primeiro, mude apenas o campo ${first}. No segundo, mude apenas o campo ${second}.`,
+      'Aplique os dois filtros juntos. Confira o resultado anotado e veja se os dois registros que combinam com apenas um filtro ficaram de fora.',
+      'Altere um filtro por vez e confira se a lista acompanha cada nova seleção.',
+    ],
+  }
+}
+
 /** Why a rule matters and how to check it by hand, in the kind of area where it happens. */
 export function guideFor(area: Area | undefined, rule: string): Guide {
   const text = rule.normalize('NFC').replaceAll(/\s+/g, ' ').trim()
+  const filter = filterGuide(area, text)
+  if (filter) return filter
   const act = area?.layer === 'backend' ? 'Envie o pedido' : 'Faça a ação'
   const topics = topicsOf({ text, act })
   const [except] = exception.exec(text) ?? []

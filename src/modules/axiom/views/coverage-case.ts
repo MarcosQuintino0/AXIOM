@@ -269,5 +269,5 @@ export function coverageCase(props: CoverageProps) {
   const location = area.layer === 'backend' ? area.detail : area.name
   const place = location === area.module ? `Tela de ${location}` : `${area.module} · ${location}`
   const body = item.state === 'question' ? questionBody(shown) : unsent(props) + definedBody(shown)
-  return `<div class="v2-cov v2-cov-case">${wayBack(shown)}${heading(item.title, place, caseTag(props, item))}${review}${body}</div>`
+  return `<div class="v2-cov v2-cov-case">${wayBack(shown)}${heading(item.origin === 'person' && item.title.endsWith('…') ? item.expected : item.title, place, caseTag(props, item))}${review}${body}</div>`
 }

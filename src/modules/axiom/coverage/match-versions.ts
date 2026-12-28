@@ -31,23 +31,35 @@ function namesake(map: CoverageMap, id: string): Stated | undefined {
 }
 
 /** Whether a test, as it is now, is known to check this case. */
-function isTrusted(next: Stated, [file, digest]: readonly [string, string], others: OtherVersions) {
+function isTrusted(
+  next: Stated,
+  [file, digest]: readonly [string, string],
+  others: OtherVersions,
+  existing: boolean,
+) {
   const { id } = next.item
   const known = others.maps.flatMap((map) => {
     const old = namesake(map, id)
     if (!old) return []
-    const credited = old.item.outdated?.[file] !== digest
-    return [{ map, credited, same: isEquivalent(old, next) }]
+    return [
+      {
+        same: isEquivalent(old, next),
+        credited: old.item.outdated?.[file] !== digest,
+        seen: testFiles(map, id).some(([name, value]) => name === file && value === digest),
+      },
+    ]
   })
   // Without another version to compare, the mark in the title is the only sign there is.
-  if (!known.length) return !others.damaged
-  const checksOther = known.some(
-    ({ map, credited, same }) =>
-      !same &&
-      credited &&
-      testFiles(map, id).some(([name, value]) => name === file && value === digest),
-  )
-  return !checksOther && known.some(({ credited, same }) => same && credited)
+  if (!known.length)
+    return (
+      !others.damaged ||
+      (existing && !!next.item.outdated?.[file] && next.item.outdated[file] !== digest)
+    )
+  // A version that read this same file knows more than one that only has the case.
+  const seen = known.filter((entry) => entry.seen)
+  if (existing && !seen.length) return true
+  if (seen.some(({ same, credited }) => credited && !same)) return false
+  return (seen.length ? seen : known).some(({ same, credited }) => credited && same)
 }
 
 /**
@@ -58,9 +70,13 @@ export function distrustVersions(
   map: CoverageMap,
   before: ReadonlySet<string>,
   read: () => OtherVersions,
+  previous?: ReadonlyMap<string, string>,
 ) {
   const found = map.cases.flatMap((item) => {
-    const files = before.has(item.id) || !isDefined(item) ? [] : testFiles(map, item.id)
+    if (!isDefined(item)) return []
+    const files = testFiles(map, item.id).filter(
+      ([file, digest]) => !before.has(item.id) || (previous && previous.get(file) !== digest),
+    )
     return files.length ? [{ item, files }] : []
   })
   if (!found.length) return
@@ -68,7 +84,10 @@ export function distrustVersions(
   const lost = new Map(
     found.map(({ item, files }) => {
       const next = stated(map, item)
-      return [item.id, files.filter((entry) => !isTrusted(next, entry, others))]
+      return [
+        item.id,
+        files.filter((entry) => !isTrusted(next, entry, others, before.has(item.id))),
+      ]
     }),
   )
   map.cases = map.cases.map((item) => {

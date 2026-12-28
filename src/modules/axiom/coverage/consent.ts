@@ -14,8 +14,10 @@ const screenScripts = new WeakMap<SourceFile, boolean>()
 
 /** A script with a route of the server is server code, even when it also has a screen or a cookie. */
 function declaresOnlyScreens(file: SourceFile) {
-  if (/\.(?:py|java)$/i.test(file.path) || !isScreenSource(file)) return false
-  if (!readRoutes(file.content, file.path).routes.length) return false
+  if (file.kind === 'script') {
+    if (/\.(?:py|java)$/i.test(file.path) || !isScreenSource(file)) return false
+    if (!readRoutes(file.content, file.path).routes.some((route) => route.drawn)) return false
+  }
   const { items } = discoverInventory([
     { id: 'server', kind: 'backend', content: file.content, path: file.path },
   ])
@@ -34,12 +36,14 @@ function isScreenScript(file: SourceFile) {
 export function mayRead({ picked }: Picked, file: SourceFile) {
   if (file.kind === 'document') return picked.includes('documents')
   if (!picked.includes('frontend')) return false
-  return file.kind === 'frontend' || (file.kind === 'script' && isScreenScript(file))
+  return (file.kind === 'frontend' || file.kind === 'script') && isScreenScript(file)
 }
 
 /** Screens that an agent may know. Operations come from the contract or from the server code. */
 export const sharedAreas = ({ picked, areas }: CoverageMap): Area[] =>
-  picked.includes('frontend') ? areas.filter((area) => area.path && area.layer === 'frontend') : []
+  picked.includes('frontend')
+    ? areas.filter((area) => !area.gone && area.path && area.layer === 'frontend')
+    : []
 
 /**
  * Cases that an agent may know. Only the documents give rules to it. A question without a rule is

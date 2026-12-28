@@ -67,7 +67,8 @@ export class PhotoJob {
 
   /** Address that opens a screen, or undefined when a part of it is still unknown. */
   addressOf(area: Area) {
-    const path = this.owner.map?.paths[area.id] ?? area.path
+    if (area.gone || !this.owner.map?.picked.includes('frontend')) return undefined
+    const path = this.owner.map.paths[area.id] ?? area.path
     return area.layer === 'frontend' && path && !isOpenPath(path) ? path : undefined
   }
 
@@ -75,7 +76,7 @@ export class PhotoJob {
   startOne(id: string, typed: string) {
     const map = this.owner.need()
     const area = map.areas.find((item) => item.id === id && item.layer === 'frontend' && item.path)
-    if (!area) return false
+    if (!area || area.gone || !map.picked.includes('frontend')) return false
     const path = typed.trim()
     if (path && !fitsScreen(area.path, path)) throw new Refusal(texts.path)
     if (path) {
@@ -137,14 +138,16 @@ export class PhotoJob {
   }
 
   private async shoot(browser: Browser, area: Area, run: Run, code: string) {
-    const path = this.addressOf(area) ?? area.path
+    const current = this.owner.need().areas.find((item) => item.id === area.id)
+    const path = current && this.addressOf(current)
+    if (!path) throw new PhotoFailure(texts.changed)
     const { body, width, height, boxes } = await photograph(browser, run.base, path)
     if (imageMime(body) !== 'image/png') throw new PhotoFailure(texts.unknown)
     // The map may have changed during the picture. Nothing below waits, so this stays true.
     if (!this.current(run)) return
     const map = this.owner.need()
     const kept = map.areas.find((item) => item.id === area.id)
-    if (!kept || (this.addressOf(kept) ?? kept.path) !== path) throw new PhotoFailure(texts.changed)
+    if (!kept || this.addressOf(kept) !== path) throw new PhotoFailure(texts.changed)
     const id = randomUUID()
     mkdirSync(this.folder, { recursive: true, mode: 0o700 })
     writeFileSync(this.fileOf(id), body, { flag: 'wx', mode: 0o600 })

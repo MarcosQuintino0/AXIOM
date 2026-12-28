@@ -197,12 +197,7 @@ export function isSuperseded(map: CoverageMap, rule: Rule, area?: string) {
 /** Name of a proposal. The same text needs the reason, because it can come back for another one. */
 export function proposalKey(rule: Rule, next: Found | undefined) {
   const same = next?.rule.text === rule.text
-  const nameOf = (item: Case) =>
-    [
-      `${item.kind}@${item.area}`,
-      ...(rule.origin === 'contract' && isDefined(item) ? [item.input, item.expected] : []),
-    ].join('\n')
-  const reason = same ? next.cases.map(nameOf).toSorted() : []
+  const reason = same ? next.cases.map((item) => `${item.kind}@${item.area}`).toSorted() : []
   return idOf('k', rule.id, next?.rule.text ?? '', ...reason)
 }
 

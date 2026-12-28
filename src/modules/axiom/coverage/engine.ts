@@ -154,7 +154,7 @@ export class Coverage {
     return this.store.watch()
   }
   /** Changes of the kinds that the person asked to know about. */
-  get announced() {
+  get announced(): Check['changes'] {
     return this.check.changes.filter((change) => this.watch.includes(change.group))
   }
   get pending() {
@@ -264,6 +264,7 @@ export class Coverage {
   join(map: CoverageMap, material: Material, now: string): MergeResult {
     const draft = deriveDraft(material, map.picked)
     const unread = new Set(material.unread)
+    const previous = new Map(map.tests.map(({ file, digest }) => [file, digest]))
     const held = map.tests.filter((test) => unread.has(test.file))
     map.tests = [...held, ...findTests(material.files)].slice(0, 5000)
     const contents = new Map(material.files.map((file) => [file.key, file]))
@@ -278,7 +279,7 @@ export class Coverage {
     }
     const before = new Set(map.cases.map((item) => item.id))
     const result = mergeDraft(map, draft, holds, now)
-    distrustVersions(map, before, () => this.otherVersions(map.version))
+    distrustVersions(map, before, () => this.otherVersions(map.version), previous)
     return result
   }
   /** Saved maps of the other versions, only to compare what their tests checked. */

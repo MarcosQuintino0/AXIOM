@@ -275,6 +275,9 @@ test('each kind of file needs its own source, even when it is given directly', (
 test('server scripts that look like a screen stay on this computer', () => {
   const map = mapWith([...sourceGroups])
   const servers = [
+    file('middleware.ts', 'script', "res.cookie('s', id, { path: '/' })"),
+    file('mixed.tsx', 'frontend', "app.get('/x', h)\nexport const App = () => <div/>"),
+    file('mixed.jsx', 'frontend', "app.post('/save', h)\nexport const App = () => <div/>"),
     file('cookie.ts', 'script', "app.get('/x', h); res.cookie('s', v, { path: '/' })"),
     file('options.ts', 'script', "const c = { path: '/', httpOnly: true }"),
     file('hapi.ts', 'script', "server.route({ path: '/x', method: 'GET', handler: h })"),

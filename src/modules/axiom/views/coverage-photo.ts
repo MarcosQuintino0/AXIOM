@@ -6,25 +6,30 @@ import { esc, href, lucide, v2Link } from '../design/components.js'
 import { when } from '../format.js'
 import { type CoverageProps, mapForm } from './coverage-parts.js'
 
-/** The field named by the rule. Several labels may fit, and the longest one says more. */
+/** Highlight at most two distinct controls to keep the picture legible. */
 function highlighted(photo: Photo, text: string) {
   return photo.boxes
     .filter((item) => mentions(text, item.label) === 1)
-    .toSorted((a, b) => b.label.length - a.label.length)[0]
+    .toSorted((a, b) => b.label.length - a.label.length)
+    .filter((item, index, rows) => rows.findIndex((row) => row.label === item.label) === index)
+    .slice(0, 2)
 }
 
 const percent = (value: number) => `${(value * 100).toFixed(2)}%`
 
 function picture({ map }: CoverageProps, photo: Photo, area: Area, text: string) {
-  const field = highlighted(photo, text)
-  const [left, top, width, height] = field?.box ?? [0, 0, 0, 0]
-  const spot = field
-    ? `<i class="v2-cov-spot" style="left:${percent(left)};top:${percent(top)};width:${percent(width)};height:${percent(height)}"></i>`
-    : ''
+  const fields = highlighted(photo, text)
+  const field = fields.map((item) => item.label).join(' e ')
+  const spot = fields
+    .map(
+      ({ box: [left, top, width, height] }) =>
+        `<i class="v2-cov-spot" style="left:${percent(left)};top:${percent(top)};width:${percent(width)};height:${percent(height)}"></i>`,
+    )
+    .join('')
   const address = href('coverage-photo', { id: photo.id, version: map.version })
-  const alt = `Tela ${area.name}${field ? `, com destaque em ${field.label}` : ''}`
+  const alt = `Tela ${area.name}${field ? `, com destaque em ${field}` : ''}`
   const html = `<a class="v2-cov-shot" href="${esc(address)}" data-zoom="${esc(area.name)}" aria-label="Ampliar ${esc(alt)}"><span class="v2-cov-frame"><img src="${esc(address)}" width="${photo.width}" height="${photo.height}" alt="${esc(alt)}">${spot}</span><span class="v2-cov-zoom">${lucide('zoom-in', 17)}Ampliar</span></a>`
-  return { html, field: field?.label }
+  return { html, field }
 }
 
 /** Where and when the picture was taken, and whether the code changed after it. */

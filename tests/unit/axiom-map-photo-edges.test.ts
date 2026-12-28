@@ -209,6 +209,23 @@ async function mapped(t: TestContext, options: CoverageOptions = {}) {
   }
 }
 
+test('turning off screens while a picture is pending discards it and prevents more visits', async (t) => {
+  const { coverage, area, files, hold, seen } = await mapped(t)
+  const finish = await hold(() => coverage.photos.startAll())
+  const map = coverage.need()
+  map.picked = ['contract']
+  const visits = seen.length
+  await finish()
+  assert.equal(seen.length, visits)
+  assert.deepEqual(files(), [])
+  assert.equal(coverage.photos.startOne(area.id, ''), false)
+  assert.throws(() => coverage.photos.startAll())
+  map.picked = ['frontend']
+  area.gone = true
+  assert.equal(coverage.photos.addressOf(area), undefined)
+  assert.equal(coverage.photos.startOne(area.id, ''), false)
+})
+
 test('a new picture replaces the previous one of the same version', async (t) => {
   const { coverage, photo, files, shoot } = await mapped(t)
   await shoot()

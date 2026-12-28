@@ -173,13 +173,18 @@ function raise(work: Work, rule: Rule, before: readonly Case[], next: Found | un
 function divide(work: Work, rule: Rule, before: readonly Case[], match: Match) {
   const next = work.matches.next.get(rule.id)
   const lost = new Set(match.lost)
-  const others = before.filter((item) => !lost.has(item))
+  // The sentence is confirmed now, so only its new reading says which questions are left.
+  const others = before.filter(
+    (item) => !lost.has(item) && (isDefined(item) || item.origin !== 'derived'),
+  )
   // A new screen of the same sentence also needs the rule, so it cannot wait with the lost ones.
   const stays = others.some(isDefined) || work.matches.left.some(({ owner }) => owner === rule.id)
   if (!stays) return raise(work, rule, before, next)
   clearPending(work, rule)
   keep(work, rule, others, match)
-  const id = idOf('r', rule.id, ...match.lost.map((item) => item.id))
+  // The same screen can leave more than once, and the rule of the first time can still be here.
+  const name = idOf('r', rule.id, ...match.lost.map((item) => item.id))
+  const id = freeName([...work.map.rules, ...work.rules], name, rule.text)
   const cases = match.lost.map((item) => ({ ...item, rule: id }))
   raise(work, { ...rule, id }, cases, next)
 }
@@ -218,12 +223,17 @@ function settle(work: Work, rule: Rule) {
   keep(work, rule, before, match)
 }
 
-/** Rules that the map did not have. A name that is already used belongs to another text now. */
+/** A name that is already used belongs to another text now, and so can the next one. */
+function freeName(rules: readonly Rule[], id: string, text: string): string {
+  const used = rules.some((item) => item.id === id)
+  return used ? freeName(rules, idOf('r', id, text), text) : id
+}
+
+/** Rules that the map did not have. */
 function enter(work: Work) {
   const { map, matches, rules, answered } = work
   for (const { rule, cases, owner } of matches.left) {
-    const used = rules.some((item) => item.id === rule.id)
-    const id = owner ?? (used ? idOf('r', rule.id, rule.text) : rule.id)
+    const id = owner ?? freeName(rules, rule.id, rule.text)
     const next = { ...rule, id }
     if (!owner) rules.push(next)
     const adopted = cases.map((item) => adopt(map, item, id))

@@ -148,3 +148,12 @@ test('a scenario keeps its steps and the expected result is still the rule', () 
     ...scenario.steps,
   ])
 })
+
+test('a pair of filters gets a control for each partial match', () => {
+  const rule = 'Ao filtrar por Turma e Turno, a tela mostra as vagas só dessa seleção.'
+  const steps = stepsOf(rule)
+  assert.match(steps, /apenas o campo Turma/)
+  assert.match(steps, /apenas o campo Turno/)
+  assert.match(steps, /dois filtros juntos/)
+  assert.doesNotMatch(stepsOf(rule, post), /campo Turma/)
+})
