@@ -1,7 +1,7 @@
 /** The list of the tests of a finished run and what the report does not prove. */
 import { badge, esc, filters, notice, panel, table, twoLines } from '../design/components.js'
 import type { TestResult } from '../junit.js'
-import { missing, pageHref, type RunPage } from './run-state.js'
+import { chosenTest, missing, pageHref, type RunPage, snapshotOf, testChoice } from './run-state.js'
 import { fixed } from './tests-parts.js'
 
 const statusOfTest = { passed: 'success', failed: 'failed', skipped: 'skipped' } as const
@@ -22,7 +22,7 @@ const inView = (tests: TestResult[], id: string) =>
 function testRows(page: RunPage, tests: TestResult[], open: TestResult | undefined) {
   return tests.slice(0, maxRows).map((test) => {
     const current = test === open ? ' aria-current="true"' : ''
-    const link = `<a href="${esc(pageHref(page, { test: test.name }))}"${current}>${esc(test.name)}</a>`
+    const link = `<a href="${esc(pageHref(page, testChoice(page.run, test)))}"${current}>${esc(test.name)}</a>`
     const file = test === open ? `${test.file}, aberto acima` : test.file
     return [twoLines(link, file), testBadge(test.status), fixed(`${test.seconds.toFixed(1)} s`)]
   })
@@ -65,7 +65,23 @@ function verdict(page: RunPage, tests: TestResult[]) {
 /** A test asked for in the address that the report does not have. */
 function notListed(page: RunPage, tests: TestResult[]) {
   const asked = page.params.get('test')
-  if (!asked || tests.some((test) => test.name === asked)) return ''
+  if (page.params.has('summary') && asked === null)
+    return notice(
+      'warn',
+      'Resultado agregado. Selecione um teste para conferir as evidências disponíveis.',
+    )
+  if (chosenTest(page)) return ''
+  if (page.params.has('seen') && page.params.get('seen') !== snapshotOf(page.run))
+    return notice(
+      'warn',
+      'Inconclusivo. A execução foi atualizada. Selecione o teste no relatório atual.',
+    )
+  if (asked === null && !tests.some((test) => test.status === 'failed')) return ''
+  if (asked === null || tests.some((test) => test.name === asked))
+    return notice(
+      'warn',
+      'Inconclusivo. O nome e o arquivo não identificam uma única tentativa. Confira os registros na lista de testes.',
+    )
   return notice('warn', `O teste “${asked}” não está no relatório desta execução.`)
 }
 

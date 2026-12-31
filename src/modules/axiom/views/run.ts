@@ -33,14 +33,22 @@ import type { Props } from './props.js'
 import { clues, testHistory } from './run-aside.js'
 import { jobSteps, jobTime, running } from './run-jobs.js'
 import { reportNotes, testList } from './run-report.js'
-import { chosenJob, chosenTest, missing, pageHref, type RunPage } from './run-state.js'
+import {
+  chosenJob,
+  chosenTest,
+  missing,
+  pageHref,
+  type RunPage,
+  selectedRun,
+  testChoice,
+} from './run-state.js'
 import { displayName, duration, external } from './tests-parts.js'
 
 const unknown = () =>
   `<div class="v2-wide">${trail(backLink(href('home'), 'Painel'))}${pageTitle({ title: 'Execução não encontrada' })}${blank(
     {
       icon: 'file-question',
-      title: 'Essa execução não está entre as que foram lidas.',
+      title: 'Não foi possível identificar uma única execução entre as que foram lidas.',
       text: 'A AXIOM lê só as execuções mais recentes. Volte ao Painel ou atualize a leitura.',
       actionHtml: v2Link({ href: href('runs'), label: 'Ver execuções' }),
     },
@@ -139,18 +147,32 @@ function otherFailures(page: RunPage, open: TestResult | undefined) {
   const rows = others
     .map(
       (test) =>
-        `<a class="v2-entry" href="${esc(pageHref(page, { test: test.name }))}#job">${lucide('circle-x', 17)}<span class="v2-entry-text"><strong>${esc(test.name)}</strong></span>${lucide('chevron-right', 16)}</a>`,
+        `<a class="v2-entry" href="${esc(pageHref(page, testChoice(page.run, test)))}#job">${lucide('circle-x', 17)}<span class="v2-entry-text"><strong>${esc(test.name)}</strong><small>${esc(test.file)}</small></span>${lucide('chevron-right', 16)}</a>`,
     )
     .join('')
   return `<div class="v2-other-tests"><h3>Outros testes com falha</h3>${rows}</div>`
 }
 
+/** Keep workflow metadata separate from the verdict and the version of the product. */
+function provenance(page: RunPage, test: TestResult) {
+  const { run } = page
+  if (!page.space.profile.sources.github?.includes(run.project)) return ''
+  const attempt = run.attempt
+    ? 'Tentativa do fluxo ' + String(run.attempt)
+    : 'Tentativa do fluxo desconhecida'
+  const artifact = test.artifact
+    ? 'Artefato JUnit ' + String(test.artifact)
+    : 'Artefato desconhecido'
+  return notice(
+    'idle',
+    [run.project, attempt, artifact, 'Versão do produto não confirmada'].join(' · '),
+  )
+}
+
 /** The report belongs to the run. It does not tell which job ran each test. */
 function origin(page: RunPage) {
-  const failed = page.detail?.jobs.filter((job) => job.status === 'failed') ?? []
-  return failed.length > 1 && failedTests(page).length
-    ? '<p class="v2-fine">O relatório é da execução inteira. Ele não diz em qual job cada teste rodou.</p>'
-    : ''
+  if (!page.detail?.jobs.length) return ''
+  return '<p class="v2-fine">O relatório é da execução inteira. O vínculo entre teste e job é inconclusivo. Consulte o log do job separadamente.</p>'
 }
 
 /** The chosen job, with the failed test when that is what the person came to see. */
@@ -162,11 +184,20 @@ function content(props: Props, page: RunPage, job: Job | undefined, test: TestRe
     shown && failed
       ? `<span class="v2-failed-count">${plural(failed, 'teste com falha', 'testes com falha')}</span>`
       : ''
-  const title = blockTitle('flask-conical', job?.name ?? 'Testes', aside)
+  const title = blockTitle(
+    'flask-conical',
+    shown ? 'Teste da execução' : (job?.name ?? 'Testes'),
+    aside,
+  )
   const steps = job && !shown ? `<p>${esc(jobTime(job))}</p>${jobSteps(job)}` : ''
   const body =
-    (shown ? evidence(props, page, shown) + otherFailures(page, shown) + origin(page) : steps) +
-    (job ? jobLog(page, job) : '')
+    (shown
+      ? provenance(page, shown) +
+        evidence(props, page, shown) +
+        otherFailures(page, shown) +
+        origin(page)
+      : steps) +
+    (job && (page.params.has('job') || !page.detail?.tests?.length) ? jobLog(page, job) : '')
   return `<section class="v2-surface" id="job">${title}${reportNotes(page)}${body}</section>`
 }
 
@@ -194,10 +225,7 @@ function live(page: RunPage) {
 /** Execução: jobs, the failed test and everything else that was read about it. */
 export function run(props: Props) {
   const { space, params } = props
-  const project = params.get('project')
-  const found = space.snapshot.pipelines.find(
-    (item) => String(item.id) === params.get('id') && (!project || item.project === project),
-  )
+  const found = selectedRun(space.snapshot.pipelines, params)
   if (!found) return unknown()
   const page: RunPage = { space, params, run: found, detail: space.details.get(found) }
   const body = isOpen(found) ? live(page) : finished(props, page)

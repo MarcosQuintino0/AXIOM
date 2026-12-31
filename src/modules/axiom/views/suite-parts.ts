@@ -14,6 +14,7 @@ import {
 } from '../health.js'
 import type { TestResult } from '../junit.js'
 import type { Workspace } from '../workspace.js'
+import { testChoice } from './run-state.js'
 import { duration, fixed, readsDetails, runHref, runLink, testSummary } from './tests-parts.js'
 
 const text = (content: string) => notice('idle', content, { icon: 'list' })
@@ -26,7 +27,7 @@ function failedRow(space: Workspace, item: Automation, run: Pipeline, test: Test
   return entry({
     title: test.name,
     detail: test.file + row,
-    href: runHref(run, { test: test.name }),
+    href: runHref(run, testChoice(run, test)),
     asideHtml: badge('pipeline', 'failed'),
   })
 }

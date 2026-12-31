@@ -22,6 +22,7 @@ import {
   text,
 } from './coverage-parts.js'
 import { casePhoto } from './coverage-photo.js'
+import { testChoice } from './run-state.js'
 import { runHref } from './tests-parts.js'
 
 interface Shown {
@@ -79,6 +80,13 @@ function howTo({ item }: Shown) {
   return how + factBlock('circle-check', 'Resultado esperado', input + expected, 'v2-cov-expected')
 }
 
+/** Keep the case selected or open the report list if there are multiple observations. */
+function caseAddress(result: CaseTest['result']) {
+  if (!result?.run) return undefined
+  const { run, observation } = result
+  return runHref(run, observation ? testChoice(run, observation) : { show: 'all', summary: '1' })
+}
+
 /** Last known run of one linked test. Without a result nothing is concluded. */
 function execution(shown: Shown, entry: CaseTest) {
   const { item } = shown
@@ -93,17 +101,20 @@ function execution(shown: Shown, entry: CaseTest) {
   const notes = reasons.map((reason) => `<p class="v2-cov-warntext">${esc(reason)}</p>`).join('')
   const undo = unlink(shown, entry)
   if (!result) return name + about + notes + text('Nenhuma execução deste teste foi lida.') + undo
-  const open = result.run
+  const address = caseAddress(result)
+  const open = address
     ? v2Link({
-        href: runHref(result.run),
+        href: address,
         ...{ label: 'Ver execução', icon: 'history', kind: 'link' },
       })
     : `<span class="v2-fine">Relatório ${esc(result.report ?? '')}</span>`
   const words = { failed: 'Falhou', passed: 'Passou', skipped: 'Não rodou' }
   const failed = result.status === 'failed'
-  const compared = failed
-    ? sideBySide(result.expected || item.expected, result.received || result.message, true)
-    : ''
+  const compared = !result.observation
+    ? text('Resultado agregado. Há mais de um registro e a tentativa individual é inconclusiva.')
+    : failed
+      ? sideBySide(result.expected || item.expected, result.received || result.message, true)
+      : ''
   return `${name}${about}${notes}<p>${words[result.status]} · ${esc(when(result.at))}. A versão testada não é informada pelo relatório.</p>${compared}${open}${undo}`
 }
 
@@ -157,10 +168,10 @@ function actions(shown: Shown) {
       }),
     )
   if (automated(status)) {
-    const run = props.coverage.tests.get(item.id)?.find(credits)?.result?.run
-    if (run)
+    const address = caseAddress(props.coverage.tests.get(item.id)?.find(credits)?.result)
+    if (address)
       buttons.push(
-        v2Link({ href: runHref(run), label: 'Ver execução', icon: 'activity', kind: 'primary' }),
+        v2Link({ href: address, label: 'Ver execução', icon: 'activity', kind: 'primary' }),
       )
   }
   if (selectable(status)) {

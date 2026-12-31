@@ -258,3 +258,23 @@ test('an artifact without any report says why there are no tests', async () => {
   assert.equal(detail.tests, undefined)
   assert.notEqual(detail.gap, '')
 })
+
+test('a workflow retry and report archive retain distinct identities', async () => {
+  const { api } = github({
+    '/runs?': ok({ workflow_runs: [entry({ run_attempt: 2 })] }),
+    '/jobs?': jobs,
+    '/artifacts?': artifacts(junit(40), junit(45)),
+    '/artifacts/40/zip': ok(zip([['sales.xml', failing]])),
+    '/artifacts/45/zip': ok(zip([['stock.xml', passing]])),
+  })
+  const data = await api.runs('owner/repo')
+  assert.equal(data.pipelines[0]?.attempt, 2)
+  const detail = await api.detail('owner/repo', 10, true)
+  assert.deepEqual(
+    detail.tests?.map((test) => [test.name, test.artifact]),
+    [
+      ['b', 40],
+      ['a', 45],
+    ],
+  )
+})

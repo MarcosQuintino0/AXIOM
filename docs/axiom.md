@@ -16,6 +16,12 @@ A paleta e o modo ficam guardados no navegador. O modo também muda pelo botão 
 
 O tipo de cada automação, como API ou Front-end, é deduzido do nome do repositório. Um nome não reconhecido aparece como está. Isso só muda o rótulo e o ícone, nunca o resultado. Um projeto sem leitura aparece como Sem leitura e não conta como aprovado.
 
+## Conferir uma falha de automação
+
+Abra a suíte e a execução. No GitHub, confira o arquivo e o nome do teste. Se houver mais de um resultado para o mesmo caso, confira os registros antes de concluir. Um link de teste desatualizado pede uma nova seleção. O resumo de um caso com resultados diferentes destaca a falha, depois a ausência de execução, depois o sucesso. Essa ordem não indica qual foi a última tentativa.
+
+Quando houver testes, selecione um job para abrir seu registro separadamente. O arquivo JUnit pode reunir vários jobs e tentativas. O log escolhido não comprova a origem da falha. O commit exibido pertence ao repositório da automação. Confirme a versão do produto por uma fonte própria.
+
 ## Experimentar sem credenciais
 
 Em um checkout com Node 24, execute `npm ci` para instalar e compilar. Inicie com `npm run axiom`. Abra o endereço de loopback impresso. Encerre o processo com Ctrl+C. Em caso de alteração dos fontes, execute `npm run build` antes de reiniciar.

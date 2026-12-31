@@ -12,19 +12,19 @@ import {
   type TrailPoint,
 } from '../health.js'
 import type { TestResult } from '../junit.js'
-import type { RunPage } from './run-state.js'
+import { type RunPage, testChoice } from './run-state.js'
 import { runHref } from './tests-parts.js'
 
 const words = { passed: 'Passou', failed: 'Falhou', skipped: 'Ignorado' } as const
 const statuses = { passed: 'success', failed: 'failed', skipped: 'skipped' } as const
 
-function bars(points: TrailPoint[], name: string) {
+function bars(points: TrailPoint[], test: TestResult) {
   const recent = points.slice(0, 10).toReversed()
   const [first, last] = [recent[0], recent.at(-1)]
   return timeline({
     bars: recent.map(({ run, status }) => ({
       status: statuses[status],
-      href: runHref(run, { test: name }),
+      href: runHref(run, testChoice(run, test)),
       label: `Execução ${runNumber(run)}, ${when(runDate(run))}: ${words[status]}`,
     })),
     first: first ? (when(runDate(first.run)).split(', ')[0] ?? '') : '',
@@ -32,15 +32,15 @@ function bars(points: TrailPoint[], name: string) {
   })
 }
 
-function runFact(name: string, run: Pipeline, test: string) {
+function runFact(name: string, run: Pipeline, test: TestResult) {
   const link = textLink({
-    href: runHref(run, { test }),
+    href: runHref(run, testChoice(run, test)),
     label: `Execução ${runNumber(run)}, ${when(runDate(run))}`,
   })
   return { name, valueHtml: link }
 }
 
-function streakFacts(points: TrailPoint[], at: Pipeline, test: string, unread: number) {
+function streakFacts(points: TrailPoint[], at: Pipeline, test: TestResult, unread: number) {
   const { failures, first, lastPassed } = streakAt(points, at)
   if (!first) return ''
   const complete = lastPassed && !unread
@@ -71,8 +71,8 @@ export function testHistory(page: RunPage, test: TestResult) {
   return panel(
     'Histórico deste teste',
     `<p>Branch ${code(run.ref)}. Mais antiga à esquerda.</p>` +
-      bars(points, test.name) +
-      streakFacts(points, run, test.name, unread) +
+      bars(points, test) +
+      streakFacts(points, run, test, unread) +
       missingText,
   )
 }

@@ -16,26 +16,52 @@ export interface RunPage {
 
 /** Address of this page with a new choice, keeping the earlier ones. */
 export function pageHref(page: RunPage, change: Record<string, string> = {}) {
-  const kept = ['test', 'show', 'job'].flatMap((name) => {
+  const kept = ['test', 'file', 'seen', 'summary', 'show', 'job'].flatMap((name) => {
     const value = page.params.get(name)
-    return value ? [[name, value] as const] : []
+    return value !== null ? [[name, value] as const] : []
   })
   return runHref(page.run, { ...Object.fromEntries(kept), ...change })
 }
 
-/** The test asked for in the address, otherwise the first failed one. */
+/** A legacy URL without the repository is only safe for a unique run. */
+export function selectedRun(pipelines: readonly Pipeline[], params: URLSearchParams) {
+  const project = params.get('project')
+  const matches = pipelines.filter(
+    (run) => String(run.id) === params.get('id') && (project === null || run.project === project),
+  )
+  return matches.length === 1 ? matches[0] : undefined
+}
+
+/** Detect stale links after a refresh or a workflow retry. */
+export const snapshotOf = (run: Pipeline) =>
+  JSON.stringify([run.project, run.id, run.sha, run.updated, run.attempt])
+
+/** Link one reported case to the snapshot the operator saw. Never guess a retry number. */
+export function testChoice(run: Pipeline, test: Pick<TestResult, 'name' | 'file'>) {
+  return { test: test.name, file: test.file, seen: snapshotOf(run) }
+}
+
+/** A legacy name-only link is valid only when it identifies exactly one row. */
 export function chosenTest(page: RunPage): TestResult | undefined {
   const tests = page.detail?.tests ?? []
-  const named = tests.filter((test) => test.name === page.params.get('test'))
-  const failed = (list: TestResult[]) => list.find((test) => test.status === 'failed')
-  return failed(named) ?? named[0] ?? failed(tests)
+  const { params, run } = page
+  if (params.has('seen') && params.get('seen') !== snapshotOf(run)) return undefined
+  if (params.has('summary') && !params.has('test')) return undefined
+  const first = tests.find((item) => item.status === 'failed')
+  const name = params.get('test') ?? first?.name
+  const file = params.has('test') ? params.get('file') : first?.file
+  const matches = tests.filter(
+    (item) => item.name === name && (file === null || file === undefined || file === item.file),
+  )
+  return matches.length === 1 ? matches[0] : undefined
 }
 
 /** The job asked for in the address, otherwise the first failed one, otherwise the last. */
 export function chosenJob({ detail, params }: Pick<RunPage, 'detail' | 'params'>): Job | undefined {
   const jobs = detail?.jobs ?? []
   const asked = jobs.find((job) => String(job.id) === params.get('job'))
-  return asked ?? jobs.find((job) => job.status === 'failed') ?? jobs.at(-1)
+  if (params.has('job')) return asked
+  return jobs.find((job) => job.status === 'failed') ?? jobs.at(-1)
 }
 
 /** Why jobs or tests are missing. A missing reading is never a success. */

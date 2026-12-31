@@ -55,6 +55,7 @@ function pipeline(entry: unknown, project: string): Pipeline | undefined {
     project,
     id,
     number: entry.run_number,
+    ...(whole(entry.run_attempt) && { attempt: entry.run_attempt }),
     status: statusOfRun(entry.status, entry.conclusion),
     ref: safeLabel(ref, 255),
     sha,
@@ -149,13 +150,19 @@ export class GitHub {
       if (!found.length)
         return { tests: undefined, gap: 'o pipeline não publicou um artefato com "junit" no nome' }
       // Every report counts: a failure in the second one must never disappear.
-      const zips = await Promise.all(
-        found.map((id) => this.get(`repos/${project}/actions/artifacts/${id}/zip`)),
+      const groups = await Promise.all(
+        found.map(async (artifact) => {
+          const zip = await this.get(`repos/${project}/actions/artifacts/${artifact}/zip`)
+          return readZipped(zip, '.xml').map((xml) => ({ artifact, xml }))
+        }),
       )
-      const reports = zips.flatMap((zip) => readZipped(zip, '.xml'))
+      const reports = groups.flat()
       if (!reports.length)
         return { tests: undefined, gap: 'o artefato "junit" não tem um relatório XML' }
-      return { tests: reports.flatMap(readReport), gap: '' }
+      const tests = reports.flatMap(({ artifact, xml }) =>
+        readReport(xml).map((test) => ({ ...test, artifact })),
+      )
+      return { tests, gap: '' }
     } catch (error) {
       return { tests: undefined, gap: message(error) }
     }

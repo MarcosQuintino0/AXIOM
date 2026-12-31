@@ -4,7 +4,7 @@
  */
 import { discoverInventory } from '../../product-map/inventory/index.js'
 import { isOpen } from '../details.js'
-import { automations, runDate } from '../health.js'
+import { automations, runDate, summaryStatus } from '../health.js'
 import { readReport, type TestResult } from '../junit.js'
 import type { Pipeline } from '../sources.js'
 import type { Workspace } from '../workspace.js'
@@ -15,6 +15,8 @@ import { type Assigned, assignResults, repositoryOf } from './test-results.js'
 import { similarity } from './words.js'
 
 interface CaseResult {
+  /** Only a unique observation can supply individual evidence. */
+  observation?: Pick<TestResult, 'name' | 'file'>
   status: TestResult['status']
   message: string
   expected: string
@@ -101,14 +103,14 @@ function resultOf(test: KnownTest, reports: readonly Report[]): CaseResult | und
     if (!assigned.has(test)) continue
     const found = assigned.get(test)
     // Retries and several browsers repeat the name. One failure is enough to look at it.
-    const result = found?.find((item) => item.status === 'failed') ?? found?.[0]
-    if (!result) return undefined
-    const { status, message, expected, received } = result
+    if (!found?.length) return undefined
+    const one = found.length === 1 ? found[0] : undefined
     return {
-      status,
-      message,
-      expected,
-      received,
+      status: summaryStatus(found),
+      ...(one && { observation: { name: one.name, file: one.file } }),
+      message: one?.message ?? '',
+      expected: one?.expected ?? '',
+      received: one?.received ?? '',
       at,
       ...(run && { run }),
       ...(report && { report }),

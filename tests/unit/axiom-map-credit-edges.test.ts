@@ -261,3 +261,14 @@ test('an unclear new report never shows an older result', () => {
   assert.deepEqual(statuses(tests, old, unclear), [undefined, undefined])
   assert.deepEqual(statuses(tests, old, absent), ['passed', undefined])
 })
+
+test('retries flag a failure in either order without selecting individual evidence', () => {
+  const records = [ran('a.spec.ts', 'saves'), ran('a.spec.ts', 'saves', true)]
+  for (const rows of [records, records.toReversed()]) {
+    const map = mapOf([known('a.spec.ts')])
+    const item = indexTests(map, resultSources(space, [report(rows)])).get('c-0')?.[0]
+    assert.equal(item?.result?.status, 'failed')
+    assert.equal(item?.result?.observation, undefined)
+    assert.equal(item?.result?.message, '')
+  }
+})

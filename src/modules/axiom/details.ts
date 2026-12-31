@@ -4,7 +4,8 @@ import type { Pipeline } from './sources.js'
 const fresh = 8000
 const parallel = 6
 const ended = new Set(['success', 'failed', 'canceled', 'skipped', 'manual'])
-const keyOf = (run: Pipeline) => `${run.project}#${run.id}#${run.updated}`
+const keyOf = (run: Pipeline) =>
+  `${run.project}#${run.id}#${run.updated}#${run.attempt ?? ''}#${run.sha}`
 
 /** Whether the pipeline can still change. */
 export const isOpen = (run: Pipeline) => !ended.has(run.status)

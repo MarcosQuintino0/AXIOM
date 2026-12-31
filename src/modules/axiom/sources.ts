@@ -24,6 +24,8 @@ export interface Pipeline {
   updated: string
   /** Number shown by GitHub. GitLab uses the id. */
   number?: number
+  /** GitHub workflow attempt, separate from a test retry within a report. */
+  attempt?: number
   started?: string
   title?: string
   url?: string
