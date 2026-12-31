@@ -1,0 +1,1 @@
+A [fila do laboratório](docs/engenharia/fila-laboratorio.md) passa a usar mais de um servidor, cada um com os próprios limites, começando pelo preferido e seguindo para o próximo se ele lotar ou estiver fora do ar. `--servidor` fixa a máquina, e a configuração com um só servidor continua valendo. Impacto MINOR.

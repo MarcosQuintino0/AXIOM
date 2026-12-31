@@ -11,6 +11,7 @@ import {
   type Host,
   INSPECT_FORMAT,
   isState,
+  Offline,
   parseContainer,
   type Snapshot,
 } from './rules.js'
@@ -19,8 +20,11 @@ export type Remote = (command: string) => ChildProcessWithoutNullStreams
 const missingScript = 42
 const timeoutMs = 90_000
 
-/** The server did not answer: it is off, unreachable or its queue failed. */
-class Unreachable extends Error {}
+// `ssh` uses 255 for its own failures. Without a decision, the queue there was never touched.
+const noConnection = 255
+function failure(message: string, code: number | null, decided = false) {
+  return code === noConnection && !decided ? new Offline(message) : new Error(message)
+}
 
 function sshTo(target: string): Remote {
   const options = ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8']
@@ -121,12 +125,15 @@ export function serverHost(config: ServerConfig, remote = sshTo(config.ssh)): Ho
     child.stdin.end(source)
     const { code, errors } = await end
     clearTimeout(timer)
-    if (code !== 0) throw new Unreachable('Não foi possível enviar a fila ao servidor. ' + errors)
+    if (code !== 0) throw failure('Não foi possível enviar a fila ao servidor. ' + errors, code)
   }
 
   return {
     label: 'servidor',
+    name: config.name,
     ignore: config.ignore,
+    limits: config.limits,
+    remote: { ssh: config.ssh, docker: config.docker },
     async transact(apply) {
       let outcome = await session(remote(run), apply)
       if (outcome.code === missingScript) {
@@ -135,7 +142,7 @@ export function serverHost(config: ServerConfig, remote = sshTo(config.ssh)): Ho
       }
       const { code, errors, decision, applied } = outcome
       if (code !== 0 || !decision || (decision.change && !applied))
-        throw new Unreachable(`Servidor sem resposta (código ${code}). ${errors.trim()}`)
+        throw failure(`Servidor sem resposta (código ${code}). ${errors.trim()}`, code, !!decision)
       requireThat(decision, 'Servidor sem resposta')
       return decision.result
     },

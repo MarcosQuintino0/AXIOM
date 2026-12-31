@@ -7,6 +7,7 @@ import { setTimeout as pause } from 'node:timers/promises'
 
 import { loadConfig } from '../../scripts/fila/config.js'
 import { acquire, giveBack } from '../../scripts/fila/queue.js'
+import { SERVER_LIMITS } from '../../scripts/fila/rules.js'
 import { serverHost } from '../../scripts/fila/server.js'
 import { use } from '../../scripts/fila/use.js'
 import { fakePc, fakeServer, lab, now, queueOf, wanted } from '../support/lab-queue.js'
@@ -126,7 +127,6 @@ test('the slot is given back when the command fails', async (t) => {
   const code = await use(queueOf(server.host, fakePc(t).host), wanted('falha'), {
     command: [process.execPath, '-e', 'process.exit(process.env.LAB_ONDE === "servidor" ? 7 : 1)'],
     waitMs: 0,
-    remote: { ssh: 'meu-servidor', docker: 'sudo docker' },
   })
   assert.equal(code, 7)
   assert.equal(server.world.state.active.length, 0)
@@ -138,7 +138,6 @@ test('a laboratory without resource limits stops the command and returns the slo
   const running = use(queueOf(server.host, fakePc(t).host), request, {
     command: [process.execPath, '-e', 'setTimeout(() => {}, 30000)'],
     waitMs: 0,
-    remote: null,
     beatMs: 20,
   })
   await pause(50)
@@ -159,7 +158,14 @@ test('the server host sends its script once and applies the decision it sends ba
       console.log('done')
     })`
   const host = serverHost(
-    { ssh: 'meu-servidor', docker: 'docker', folder: 'fila', ignore: [] },
+    {
+      name: 'servidor',
+      ssh: 'meu-servidor',
+      docker: 'docker',
+      folder: 'fila',
+      ignore: [],
+      limits: SERVER_LIMITS,
+    },
     (command) => {
       sent.push(command)
       const script = command.startsWith('mkdir')
@@ -184,7 +190,7 @@ test('the server host sends its script once and applies the decision it sends ba
 
 test('without a configuration file only this computer is used', () => {
   assert.deepEqual(loadConfig(join(tmpdir(), 'ausente', 'laboratorio.json')), {
-    server: null,
+    servers: [],
     pcIgnore: [],
   })
 })

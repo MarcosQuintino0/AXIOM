@@ -186,6 +186,7 @@ export function localHost(options: LocalOptions): Local {
 
   return {
     label: 'pc',
+    name: 'pc',
     ignore: options.ignore,
     room: Math.min(LIMITS.pcMemory, total() - LIMITS.pcReserve),
     transact: (apply) =>
