@@ -10,7 +10,7 @@ import type {
 } from '../../../contracts/product-map.js'
 import { buildProductReport } from '../../product-map/engine/index.js'
 import { type Case, type CoverageMap, type Layer, pendingOf } from './model.js'
-import { credits, type TestIndex } from './tests.js'
+import { type CaseTest, credits, type TestIndex } from './tests.js'
 
 export interface Measure {
   covered: number
@@ -125,7 +125,7 @@ export type CaseStatus =
 const isAutomated = (index: TestIndex, id: string) => !!index.get(id)?.some(credits)
 
 /** A shortcut is only safe if exactly one credited result explains the displayed state. */
-export function caseEvidence(index: TestIndex, id: string, status: CaseStatus) {
+export function caseEvidence(index: TestIndex, id: string, status: CaseStatus): CaseTest['result'] {
   const matches = index
     .get(id)
     ?.filter((entry) => credits(entry) && entry.result?.status === status)
