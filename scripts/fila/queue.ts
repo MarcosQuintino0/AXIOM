@@ -135,9 +135,9 @@ async function leaveOne(queue: Queue, id: string, host: Host) {
   try {
     await host.transact((snapshot) => release(snapshot, id))
   } catch {
+    // The same ID may be a slot in use on another machine, so no command is suggested here.
     queue.log(
-      `${host.name}: não confirmei a saída da fila. Se o estado ainda mostrar ${id} lá, ` +
-        `rode: npm run lab -- devolver ${id}`,
+      `${host.name}: não confirmei a saída da fila. O que sobrou de ${id} lá vence sozinho.`,
     )
   }
 }

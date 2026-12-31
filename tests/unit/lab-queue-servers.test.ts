@@ -8,7 +8,7 @@ import { setTimeout as pause } from 'node:timers/promises'
 
 import { loadConfig } from '../../scripts/fila/config.js'
 import { acquire, giveBack, giveBackAnywhere, heartbeat } from '../../scripts/fila/queue.js'
-import { Offline, parseContainer, SERVER_LIMITS } from '../../scripts/fila/rules.js'
+import { Offline, parseContainer, SERVER_LIMITS, type Snapshot } from '../../scripts/fila/rules.js'
 import { serverHost } from '../../scripts/fila/server.js'
 import { use } from '../../scripts/fila/use.js'
 import { fakePc, fakeServer, lab, now, queueOf, wanted } from '../support/lab-queue.js'
@@ -142,6 +142,17 @@ test('a slot whose answer was lost is released when another server takes the req
   assert.match(messages.join(' '), /Usando fraco\. forte: Resposta perdida/)
 })
 
+test('a slot whose answer was lost is recognised on the next contact with the same server', async (t) => {
+  const { strong, queue } = twoServers(t)
+  strong.world.fault = 'lost'
+  const request = wanted('tempo', { kind: 'medicao' })
+  const waiting = acquire(queue, request, { waitMs: 5000 })
+  await pause(20)
+  strong.world.fault = ''
+  const { host, lease } = await waiting
+  assert.deepEqual([host.name, lease.id, kept(strong)], ['forte', request.id, [1, 0]])
+})
+
 test('giving back by ID clears every server that kept the slot', async (t) => {
   const { strong, weak, queue } = twoServers(t)
   const request = wanted('api')
@@ -180,7 +191,7 @@ test('a server that hangs does not hold the slot already granted by another', as
   const started = performance.now()
   assert.equal((await acquire(queue, wanted('leve'), now)).host.name, 'fraco')
   // Twenty seconds of the real queue, against ninety of the first sign of life.
-  assert.ok(performance.now() - started < 380)
+  assert.ok(performance.now() - started < 1200)
 })
 
 test('both servers full send the request to this computer and leave no line behind', async (t) => {
@@ -207,11 +218,19 @@ test('only a failed connection counts as a server that is off', async () => {
     ignore: [],
     limits: SERVER_LIMITS,
   }
-  const failing = (code: number) =>
-    serverHost(config, () => spawn(process.execPath, ['-e', `process.exit(${code})`]))
-  const ask = () => ({ result: null })
+  const failing = (code: number, before = '') =>
+    serverHost(config, () =>
+      spawn(process.execPath, ['-e', `${before};process.exitCode = ${code}`]),
+    )
+  const ask = ({ state }: Snapshot) => ({ change: { state }, result: null })
   await assert.rejects(failing(255).transact(ask), Offline)
-  await assert.rejects(failing(1).transact(ask), (error) => !(error instanceof Offline))
+  const on = (error: unknown) => error instanceof Error && !(error instanceof Offline)
+  await assert.rejects(failing(1).transact(ask), on)
+  // Dropped after the decision was sent: the slot may already be recorded there.
+  await assert.rejects(
+    failing(255, "console.log('ready');process.stdin.resume()").transact(ask),
+    on,
+  )
 })
 
 test('a request that names its server never changes machine', async (t) => {

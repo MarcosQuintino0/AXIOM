@@ -55,7 +55,7 @@ export function fakeServer({
       const next = turn.then(async () => {
         if (world.down) throw new Offline('Servidor sem resposta')
         if (world.fault === 'busy') throw new Error('Trava ocupada')
-        if (world.fault === 'hung') await pause(400)
+        if (world.fault === 'hung') await pause(1500)
         await pause(1)
         const { change, result } = apply(structuredClone(world))
         if (!change) return result

@@ -86,7 +86,7 @@ Se todos os contêineres do projeto usam o mesmo `--cpuset-cpus`, vale o menor n
 - Contêiner de projeto `fila-` ligado sem vaga é sobra da própria fila. O próximo uso da fila (inclusive `estado`) o para.
 - A fila só executa `stop`, e só em projetos `fila-`. Não apaga contêiner, volume ou dado.
 - A fila só fecha o Docker Desktop se foi ela que abriu aquela mesma sessão dele e nada está ligado. Na dúvida, deixa aberto.
-- Use uma única fila por máquina. Um `QA_LAB_HOME` diferente conta como outra fila, e duas filas no mesmo Docker tratariam os contêineres uma da outra como sobra.
+- Use uma única fila por máquina e não liste a mesma máquina duas vezes em `servidores`. Um `QA_LAB_HOME` diferente conta como outra fila, e duas filas no mesmo Docker tratariam os contêineres uma da outra como sobra.
 - Não rode `npm run lab` no próprio servidor. A fila recusa quando encontra a trava do servidor em `~/laboratorio/fila`.
 - Se o estado da fila for apagado à mão, ela avisa e deixa de parar sobras enquanto houver sinal de vida sem vaga.
 
@@ -151,9 +151,9 @@ No servidor, a fila precisa de Linux com `flock` e Docker. O próprio comando en
 
 ## Se algo der errado
 
-| Situação                        | O que fazer                                                                                                     |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| "Não consegui devolver"         | Espere o vigia ou rode `devolver ID` quando a conexão voltar                                                    |
-| Vaga presa no `pedir`           | Rode `devolver` com o ID que a sua sessão recebeu. Vaga de outra sessão vence sozinha no prazo                  |
-| "Não confirmei a saída da fila" | A vaga pode ter ficado também naquele servidor. Rode o `devolver ID` mostrado, que procura em todas as máquinas |
-| Pedido parado na fila           | A mensagem diz o motivo; `estado` mostra quem está na frente                                                    |
+| Situação                        | O que fazer                                                                                                                                                                                                           |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Não consegui devolver"         | Espere o vigia ou rode `devolver ID` quando a conexão voltar                                                                                                                                                          |
+| Vaga presa no `pedir`           | Rode `devolver` com o ID que a sua sessão recebeu. Vaga de outra sessão vence sozinha no prazo                                                                                                                        |
+| "Não confirmei a saída da fila" | Não precisa fazer nada. No `usar`, a sobra naquele servidor vence em até 90 segundos. No `pedir`, o `devolver` do final limpa todas as máquinas. Não rode `devolver` antes de terminar: o ID é o mesmo da vaga em uso |
+| Pedido parado na fila           | A mensagem diz o motivo; `estado` mostra quem está na frente                                                                                                                                                          |
