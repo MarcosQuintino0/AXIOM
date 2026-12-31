@@ -121,6 +121,12 @@ export interface TrailPoint {
   status: TestResult['status']
 }
 
+/** A summary may flag a failure, but never attributes its details to a specific retry. */
+export function summaryStatus(results: readonly TestResult[]): TestResult['status'] {
+  if (results.some((item) => item.status === 'failed')) return 'failed'
+  return results.some((item) => item.status === 'skipped') ? 'skipped' : 'passed'
+}
+
 /** One test in every run whose report was read and lists it, newest first. */
 export function testTrail(
   runs: Pipeline[],
@@ -128,8 +134,8 @@ export function testTrail(
   test: Pick<TestResult, 'name' | 'file'>,
 ): TrailPoint[] {
   return newestFirst(runs).flatMap((run) => {
-    const found = testsOf(run)?.find((item) => item.name === test.name && item.file === test.file)
-    return found ? [{ run, status: found.status }] : []
+    const found = testsOf(run)?.filter((item) => item.name === test.name && item.file === test.file)
+    return found?.length ? [{ run, status: summaryStatus(found) }] : []
   })
 }
 

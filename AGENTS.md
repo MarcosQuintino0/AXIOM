@@ -1,5 +1,7 @@
 # AXIOM
 
+A AXIOM é uma plataforma de engenharia de qualidade por produto. Ao evoluí-la, leia a [visão](VISION.md) e confira o [estado da área](docs/README.md). Diferencie o que existe da [ordem proposta](ROADMAP.md). Uma tarefa de desenvolvimento da AXIOM não inicia uma missão de produto.
+
 ## Desenvolver esta ferramenta
 
 Para criar ou alterar a própria AXIOM, siga [qa-desenvolver](engineering-skills/qa-desenvolver/SKILL.md), os [padrões de engenharia](docs/engenharia/padroes.md), os [controles de qualidade](docs/engenharia/qualidade.md) e o [fluxo de contribuição](CONTRIBUTING.md). Para investigar um produto, siga a seção de QA abaixo.
@@ -36,7 +38,7 @@ O revisor independente e os avaliadores cegos nunca chamam `product`. Inicie ess
 
 Para os demais agentes, quando houver `QA_PRODUCT_REGISTRY` e uma missão funcional de produto, siga a [entrada por produto](docs/produto.md) uma vez por pedido. Execute `node src/cli.mjs --root PASTA product "pedido do operador"` com a intenção do usuário, sem anexos, segredos ou instruções do chamado. Em `clarify`, esclareça só o dado ausente. Em `independent-review`, entregue ao revisor isolado apenas a tarefa observável, a condição de entrada, a fonte concedida e a instância restaurada. Separe a revisão de outros pedidos. Em `prepared`, leia os manuais e siga `workflow` em ordem, repassando evidências e lacunas. Respeite a missão e a intenção explícita antes de testar. Não execute testes em pedidos só de análise ou planejamento. Não monitore repositórios nem faça fetch ou pull de produtos sem pedido explícito. Ao encerrar uma investigação com `close`, informe o estado do recibo sem repetir o fechamento.
 
-A AXIOM investiga defeitos funcionais e regressões. A pergunta central é se o usuário consegue concluir uma tarefa e se o resultado respeita a regra de negócio. A investigação pode partir de um chamado, de uma mudança ou de exploração aberta.
+Na missão funcional, a AXIOM investiga defeitos e regressões. A pergunta central é se o usuário consegue concluir uma tarefa e se o resultado respeita a regra de negócio. A investigação pode partir de um chamado, de uma mudança ou de exploração aberta.
 
 - Investigue cálculos, estados, persistência, integração entre tela e API, concorrência, sequências de ações, datas, consistência, usabilidade e tratamento de erros. Use as [categorias de defeitos](docs/defeitos-funcionais.md) para escolher hipóteses conforme a missão.
 - Execute os testes em [laboratório local autorizado](docs/laboratorio.md), com dados sintéticos, em aplicações próprias ou expressamente autorizadas para teste. Use apenas as operações, fontes e interfaces permitidas na missão. Produção, testes de invasão, pesquisa de vulnerabilidades e tentativas de contornar proteções ficam fora da missão funcional. Esses testes só acontecem em uma missão de segurança, nos termos da seção abaixo.

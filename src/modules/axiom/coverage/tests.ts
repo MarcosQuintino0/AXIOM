@@ -4,7 +4,7 @@
  */
 import { discoverInventory } from '../../product-map/inventory/index.js'
 import { isOpen } from '../details.js'
-import { automations, runDate } from '../health.js'
+import { automations, runDate, summaryStatus } from '../health.js'
 import { readReport, type TestResult } from '../junit.js'
 import type { Pipeline } from '../sources.js'
 import type { Workspace } from '../workspace.js'
@@ -15,6 +15,9 @@ import { type Assigned, assignResults, repositoryOf } from './test-results.js'
 import { similarity } from './words.js'
 
 interface CaseResult {
+  /** Repeated observations can share a case without identifying a single attempt. */
+  group?: Pick<TestResult, 'name' | 'file'>
+  observation?: Pick<TestResult, 'name' | 'file'>
   status: TestResult['status']
   message: string
   expected: string
@@ -95,20 +98,29 @@ interface Report extends ResultSource {
   assigned: Assigned
 }
 
+/** A repeated case can open the group, but has no individual message or comparison. */
+function evidenceOf(first: TestResult, rows: readonly TestResult[]) {
+  const { name, file, message, expected, received } = first
+  if (rows.length === 1) return { observation: { name, file }, message, expected, received }
+  const same = rows.every((row) => row.name === name && row.file === file)
+  return {
+    ...(same && { group: { name, file } }),
+    message: '',
+    expected: '',
+    received: '',
+  }
+}
+
 /** The newest report with the test decides. An unclear one never gives way to an older result. */
 function resultOf(test: KnownTest, reports: readonly Report[]): CaseResult | undefined {
   for (const { assigned, at, run, report } of reports) {
     if (!assigned.has(test)) continue
     const found = assigned.get(test)
     // Retries and several browsers repeat the name. One failure is enough to look at it.
-    const result = found?.find((item) => item.status === 'failed') ?? found?.[0]
-    if (!result) return undefined
-    const { status, message, expected, received } = result
+    if (!found?.[0]) return undefined
     return {
-      status,
-      message,
-      expected,
-      received,
+      status: summaryStatus(found),
+      ...evidenceOf(found[0], found),
       at,
       ...(run && { run }),
       ...(report && { report }),

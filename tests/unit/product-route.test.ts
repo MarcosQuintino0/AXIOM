@@ -295,3 +295,66 @@ test('a separate direct order can precede a regression search and remains subjec
     clarify: true,
   })
 })
+
+test('running existing automated tests must not request authoring', () => {
+  for (const request of [
+    'Execute os testes automatizados',
+    'rode testes automatizados de API',
+    'executa os testes automatizados',
+    'dispara a suíte',
+    'roda a regressão',
+    'execute o teste automatizado',
+    'execute os testes de API automatizados',
+  ]) {
+    assert.deepEqual(routeRequest(request), suite, request)
+  }
+  assert.deepEqual(routeRequest('investigue falhas nos testes automatizados'), investigate)
+  assert.deepEqual(routeRequest('planeje testes automatizados').skills, ['qa-planejar'])
+  assert.deepEqual(routeRequest('crie testes automatizados de API').skills, ['qa-automatizar'])
+  assert.deepEqual(routeRequest('corrija os testes automatizados').skills, ['qa-automatizar'])
+  assert.deepEqual(routeRequest('automatize a busca e rode os testes automatizados').skills, [
+    'qa-regressao',
+    'qa-automatizar',
+  ])
+  assert.deepEqual(routeRequest('não execute testes automatizados'), none)
+})
+
+test('execution as a noun or a plan never requests a run', () => {
+  for (const request of [
+    'planeje a execução dos testes automatizados',
+    'analise a execução dos testes automatizados',
+    'planeje como executar testes automatizados',
+    'planeje como preparar e executar os testes automatizados',
+    'monte um plano para criar a massa e rodar a suíte',
+    'avalie testes executados ontem',
+    'o serviço executa os testes automatizados',
+    'o serviço prepara a massa e executa os testes automatizados',
+    'explique como o job prepara o banco e roda a suíte',
+  ]) {
+    const route = routeRequest(request)
+    assert.equal(route.execute, false, request)
+    assert.ok(!route.skills.includes('qa-regressao'), request)
+  }
+  assert.ok(
+    !routeRequest('gere o relatório dos testes automatizados').skills.includes('qa-automatizar'),
+  )
+  assert.ok(routeRequest('planeje a execução e depois execute os testes automatizados').execute)
+  for (const request of [
+    'gere testes automatizados',
+    'melhore os testes automatizados',
+    'atualize testes automatizados',
+    'adicione novos testes automatizados',
+    'crie uma suíte automatizada',
+    'crie uma suíte de testes automatizados',
+    'atualize a suíte de testes automatizados',
+    'faça testes automatizados',
+    'desenvolva testes automatizados',
+    'corrige os testes automatizados',
+    'escreve testes automatizados',
+    'incluir testes automatizados',
+    'implemente testes automatizados',
+    'crie testes de API automatizados',
+  ]) {
+    assert.deepEqual(routeRequest(request).skills, ['qa-automatizar'])
+  }
+})

@@ -2,6 +2,8 @@ import { redact } from '../../context/safety.js'
 
 /** Result of one automated test, read from a JUnit report. */
 export interface TestResult {
+  /** Source archive, when read from a GitHub run. Does not identify a job. */
+  artifact?: number
   name: string
   file: string
   status: 'passed' | 'failed' | 'skipped'

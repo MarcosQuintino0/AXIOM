@@ -1,22 +1,24 @@
 # Visão da AXIOM
 
-Ajudar profissionais de QA a encontrar e reproduzir defeitos relevantes que passariam despercebidos com o mesmo modelo, tempo e fontes disponíveis. Quando a descoberta empatar, buscamos reduzir o trabalho necessário sem perder qualidade.
+A AXIOM é a plataforma de trabalho de quem faz engenharia de qualidade. Em um só lugar, o QA acompanha e gerencia as automações de cada produto, investiga chamados e falhas, avalia riscos e reúne evidências para decidir o que fazer em seguida.
 
-## O que muda para quem testa
+A partir de uma falha ou de um chamado, o QA deve poder iniciar uma investigação com um clique, dentro do escopo autorizado. A AXIOM reúne o contexto disponível, mostra o que falta e permite acompanhar o trabalho dos agentes. O QA mantém o controle sobre as permissões, a conclusão e o que será publicado.
 
-O [Investigation Intelligence](docs/investigation-intelligence.md) acompanha a investigação desde a escolha de um caminho até a reprodução e a próxima entrega do produto. O valor acumulado aparece quando a equipe precisa repetir menos trabalho e continua encontrando os problemas importantes.
+## O que queremos tornar possível
 
-Ao investigar um cancelamento, o QA precisa saber qual consequência verificar, por que ela importa e como comprová-la. Uma confirmação na tela pode coexistir com uma cobrança posterior incorreta. O resultado útil identifica a regra aplicável, registra o estado observado depois da operação e permite que outra pessoa reproduza o efeito. Se faltar evidência, o relatório explicita a dúvida.
+- **Gerenciar automações.** Saber quais suítes existem, o que cobrem, onde rodaram, quem acompanha a falha e se o reteste resolveu o problema. Criar ou melhorar um teste é uma decisão separada de rodar uma suíte existente.
+- **Entender uma falha.** Abrir a tentativa correta com a versão testada, o resultado esperado, o observado e as evidências disponíveis. A IA pode ajudar a distinguir problemas do produto, do teste, dos dados ou do ambiente. Sem prova suficiente, a conclusão fica em aberto.
+- **Investigar um chamado.** Partir do Zoho, identificar a regra de negócio e o impacto, definir como reproduzir, verificar o efeito e revisar um parecer antes de responder. Manter o vínculo com o reteste.
+- **Prevenir recorrências.** Relacionar riscos, cobertura, regras e evidências do produto. Reaproveitar conhecimento autorizado e escolher quando aprofundar a análise funcional, de desempenho ou de segurança, respeitando o escopo de cada missão.
 
-| Capacidade desejada | Evidência de valor |
-| --- | --- |
-| Conhecer o produto | Uma regra autorizada muda uma decisão e ajuda a comprovar um defeito. |
-| Escolher o teste | Com o mesmo orçamento, a investigação cobre um caminho relevante antes omitido. |
-| Verificar o efeito | Uma segunda execução independente reproduz o resultado e descarta uma explicação alternativa. |
-| Aprender entre missões | Uma lição ajuda em famílias inéditas sem transportar dados privados entre produtos. |
+Por exemplo, um cancelamento pode aparecer como concluído e ainda gerar cobrança. O QA precisa conferir o efeito na cobrança, saber em qual versão ele ocorreu e decidir se abre um defeito, corrige a automação ou pede mais dados.
 
-## Como saber se avançamos
+## O que significa um clique
 
-Acompanhar alvos distintos comprovados, perdas críticas, precisão e reprodução. Medir tokens, tempo de investigação e, quando instrumentado, tempo humano. Registrar ausências de medição. A seleção de uma skill serve para diagnóstico.
+Com escopo e destino já autorizados, a ação inicia o trabalho permitido. Se faltar acesso, versão, evidência ou permissão para enviar dados, a AXIOM explica a lacuna. Logs, imagens, código e chamados só entram quando pertinentes e autorizados. Investigar não autoriza alterar o produto ou publicar uma resposta.
 
-O foco atual é investigação funcional em laboratório sintético. A [estratégia](STRATEGY.md) orienta decisões, o [roadmap](ROADMAP.md) define a sequência e o [backlog](BACKLOG.md) preserva alternativas. As [permissões do projeto](AGENTS.md) prevalecem em todas as etapas.
+## Como reconhecer progresso
+
+O QA precisa explicar menos vezes o produto e gastar menos tempo para chegar a uma decisão que outra pessoa consiga conferir. Ganhos de tempo só contam com qualidade preservada, erros expostos e casos inconclusivos visíveis.
+
+Esta é a direção do produto. Consulte o [mapa do que funciona hoje](docs/README.md), a [estratégia](STRATEGY.md) e a [ordem proposta de entrega](ROADMAP.md). As [permissões](AGENTS.md) continuam valendo.

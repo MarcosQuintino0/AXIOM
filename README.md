@@ -1,5 +1,7 @@
 # AXIOM
 
+A AXIOM reúne a gestão de automações e a investigação de qualidade por produto. Comece pela [visão](VISION.md), confira [o que funciona hoje](docs/README.md) e consulte as [próximas entregas propostas](ROADMAP.md).
+
 O [painel AXIOM](docs/axiom.md), a central local de QA, reúne atividades, automações e investigações. Após instalar, execute `npm run axiom` para abrir um laboratório sintético.
 
 **[Mapa de funcionalidades](#mapa-de-funcionalidades)** · Execute `npm run funcionalidades` e abra `artifacts/observatory/funcionalidades.html` para escolher uma tarefa e acompanhar o que cada skill entrega.
@@ -10,7 +12,7 @@ Para identificar o produto pela pasta, encadear skills e registrar o histórico 
 
 Para cadastrar um produto e consultar referências por tarefa, comece pelo [piloto de conhecimento local](docs/engenharia/onboarding.md).
 
-[Órbita · Painel de qualidade](docs/engenharia/observatorio.md) · Execute `npm run dashboard` e abra `artifacts/dashboard/index.html` para consultar metas, evidências, evolução, skills e verificações locais.
+[Órbita · Painel de qualidade](docs/engenharia/observatorio.md) · Consulte o artefato completo já gerado. Para ver as skills localmente, use `npm run skills:dashboard`. Agentes não executam o perfil completo na máquina local.
 
 **0.1.0-dev.1** em desenvolvimento · [Versões](docs/governanca/versionamento.md) · [Decisões de arquitetura](docs/arquitetura/decisoes/README.md) · [Ciclo de investigação](docs/plataforma.md) · [Equipe e central de qualidade](docs/equipe.md)
 
@@ -165,4 +167,4 @@ O comando `npm run example` (também disponível como `node examples/validated-c
 - [Linguagem dos experimentos](docs/experiments.md)
 - [Git local, indexação e adaptador Zoho Sprints](docs/context.md)
 
-Os laboratórios de QA funcional, os gabaritos, os dados de produto e as campanhas ficam em diretórios independentes. O [laboratório de segurança](docs/seguranca/laboratorio.md) e o gabarito dele também ficam fora do repositório, na pasta do operador. Os testes deste repositório usam somente exemplos genéricos. Chamados e notas de versão ficam locais. A integração completa com o Zoho foi adiada.
+Os laboratórios de QA funcional, os gabaritos, os dados de produto e as campanhas ficam em diretórios independentes. O [laboratório de segurança](docs/seguranca/laboratorio.md) e o gabarito dele também ficam fora do repositório, na pasta do operador. Os testes deste repositório usam somente exemplos genéricos. Chamados e notas de versão ficam locais. A [fila do Zoho](docs/axiom.md) prepara o contexto. A investigação integral com revisão e reteste está no [roadmap](ROADMAP.md).

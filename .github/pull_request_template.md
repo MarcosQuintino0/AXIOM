@@ -24,6 +24,8 @@ Em mudanças nas regras, confira a lista de arquivos para revisão em `artifacts
 
 Identifique o responsável pela revisão independente, a revisão do código avaliada, os problemas encontrados, as correções e as pendências. Em documentação isolada, indique a revisão pelo autor.
 
+Para retomar a tarefa, registre a próxima ação, quem pode assumi-la e qualquer dependência de outro PR. Diferencie o que funciona no produto, o que foi demonstrado em laboratório e o que segue proposto. Atualize o parecer após mudanças no SHA revisado.
+
 ## Riscos e reversão
 
 Explique limitações, possível impacto e como desfazer por novo PR.

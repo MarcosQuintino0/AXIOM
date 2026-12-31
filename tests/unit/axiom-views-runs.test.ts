@@ -296,3 +296,105 @@ test('counts agree with their numbers and days are named', () => {
   assert.equal(dayLabel(at(2025, 2), now), '2 de dezembro de 2025')
   assert.equal(dayLabel('x', now), 'Data desconhecida')
 })
+
+test('the chosen file survives namesakes, reordered reports and a missing case', async (t) => {
+  const { space, props } = await fixture(t)
+  const first = result('Cancelar', { file: 'a.ts', message: 'Wrong evidence' })
+  const second = result('Cancelar', { file: 'b.ts', message: 'Correct evidence' })
+  for (const tests of [
+    [first, second],
+    [second, first],
+  ]) {
+    answer(space, () => ({ jobs: [], tests, gap: '' }))
+    const page = api + '&id=4582'
+    const html = run(props(page + '&test=Cancelar&file=b.ts'))
+    assert.match(html, /Correct evidence/)
+    assert.doesNotMatch(html, /Wrong evidence/)
+    assert.match(html, /test=Cancelar&amp;file=b.ts/)
+    assert.match(suite(props(api)), /test=Cancelar&amp;file=b.ts/)
+    for (const query of ['&test=Cancelar', '&test=Cancelar&file=c.ts']) {
+      const uncertain = run(props(page + query))
+      assert.match(uncertain, /Inconclusivo/)
+      assert.doesNotMatch(uncertain, /v2-evidence/)
+      if (query.includes('file=')) assert.doesNotMatch(uncertain, /Wrong evidence|Correct evidence/)
+      else {
+        assert.match(uncertain, /Wrong evidence/)
+        assert.match(uncertain, /Correct evidence/)
+      }
+    }
+  }
+})
+
+test('repeated results never identify an individual attempt by position', async (t) => {
+  const { space, props } = await fixture(t)
+  const one = result('Retry', { status: 'passed' })
+  const two = result('Retry', { message: 'Ambiguous evidence' })
+  for (const tests of [
+    [one, two],
+    [two, one],
+  ]) {
+    answer(space, () => ({ jobs: [], tests, gap: '' }))
+    const html = run(props(api + '&id=4582&test=Retry&file=visitas'))
+    assert.match(html, /Inconclusivo/)
+    assert.match(html, /Ambiguous evidence/)
+    assert.doesNotMatch(html, /v2-evidence|Este teste passou nesta execução/)
+    answer(space, () => ({
+      jobs: [],
+      tests: [...tests, result('Unique', { message: 'only certain failure' })],
+      gap: '',
+    }))
+    assert.match(run(props(api + '&id=4582')), /only certain failure/)
+  }
+})
+
+test('a workflow retry invalidates the link and a job log is not test evidence', async (t) => {
+  const { space, props, read } = await fixture(t)
+  await read()
+  const address = api + '&id=4582'
+  const detail = space.snapshot.pipelines.find((item) => item.id === 4582)
+  assert.ok(detail)
+  space.profile.sources.github = [detail.project]
+  space.details.log = () => 'unrelated log'
+  const data = space.details.get(detail)
+  assert.ok(data)
+  const job = data.jobs[0]
+  assert.ok(job)
+  answer(space, () => ({
+    jobs: [job, { ...job, id: 23 }],
+    tests: [result('stock', { artifact: 18, message: 'stock message' })],
+    gap: '',
+  }))
+  const html = suite(props(api))
+  const link = /href="([^"]*test=stock[^"]*)"/.exec(html)?.[1]
+  assert.ok(link)
+  const query = link.split('?')[1]?.replaceAll('&amp;', '&')
+  assert.ok(query)
+  const shown = run(props(query))
+  assert.match(shown, /stock message/)
+  assert.match(shown, /Artefato JUnit 18/)
+  assert.match(shown, /vínculo entre teste e job é inconclusivo/)
+  assert.doesNotMatch(shown, /unrelated log/)
+  assert.doesNotMatch(run(props(address + '&job=9999')), /unrelated log/)
+  const byJob = run(props(address + '&job=' + String(job.id)))
+  assert.match(byJob, /unrelated log/)
+  assert.doesNotMatch(byJob, /stock message|test=stock[^"]*job=/)
+  assert.doesNotMatch(shown, /test=stock[^"]*job=/)
+  detail.attempt = 2
+  const changed = run(props(query))
+  assert.match(changed, /execução foi atualizada/)
+  assert.doesNotMatch(changed, /stock message/)
+  const summary = run(props(address + '&summary=1'))
+  assert.match(summary, /Resultado agregado/)
+  assert.match(summary, /summary=1&amp;show=all/)
+  assert.match(run(props(address + '&test=stock')), /Tentativa do fluxo 2/)
+  answer(space, () => ({
+    jobs: [{ ...job, status: 'failed' }],
+    tests: [result('ok', { status: 'passed' })],
+    gap: '',
+  }))
+  assert.match(run(props(address)), /unrelated log/)
+  assert.doesNotMatch(run(props(address + '&test=ok')), /unrelated log/)
+  space.snapshot.pipelines.push({ ...detail, project: 'other/repo' })
+  assert.match(run(props('id=4582')), /Execução não encontrada/)
+  assert.match(run(props(address)), /unrelated log/)
+})

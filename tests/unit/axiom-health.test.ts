@@ -9,6 +9,7 @@ import {
   runDate,
   runNumber,
   streakAt,
+  summaryStatus,
   testTrail,
 } from '../../src/modules/axiom/health.js'
 import type { TestResult } from '../../src/modules/axiom/junit.js'
@@ -162,4 +163,20 @@ test('the past of a test follows only the runs whose report lists it', () => {
   assert.equal(streak.lastPassed?.id, 96)
   assert.equal(testTrail(list, tests, { name: 'a', file: 'other' }).length, 0)
   assert.equal(streakAt([], newest).first, undefined)
+})
+
+test('skipped and passing observations preserve the gap regardless of order', () => {
+  const row: TestResult = {
+    file: 'sales.ts',
+    name: 'saves',
+    status: 'passed',
+    seconds: 1,
+    expected: '',
+    received: '',
+    message: '',
+    detail: '',
+  }
+  const rows: TestResult[] = [row, { ...row, status: 'skipped' }]
+  assert.equal(summaryStatus(rows), 'skipped')
+  assert.equal(summaryStatus(rows.toReversed()), 'skipped')
 })

@@ -8,7 +8,7 @@ web
 Profissional de QA que recebe chamados, acompanha automações de um produto e precisa mostrar ao desenvolvimento o que aconteceu.
 
 ## Product Purpose
-Permitir delegar uma investigação, acompanhá-la sem interromper o agente e decidir o que pode ser comunicado. Preservar a relação entre regra, versão, ação, efeito e evidência.
+Seguir a [visão da AXIOM](VISION.md). Permitir gerenciar as automações por produto, analisar falhas, delegar uma investigação, acompanhá-la sem interromper o agente e decidir o que pode ser comunicado. Preservar a relação entre regra, versão, ação, efeito e evidência.
 
 ## Positioning
 Ambiente local de trabalho do QA. O operador pode voltar à investigação, conferir o caso, baixar o material e revisar a conclusão.

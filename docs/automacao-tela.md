@@ -2,6 +2,8 @@
 
 Cria testes de tela em Playwright para qualquer sistema web, a partir de um chamado, de uma tela, de uma mudança ou de uma regra. A [skill qa-automatizar-tela](../skills/qa-automatizar-tela/SKILL.md) conduz o trabalho e o comando `qa automation web` cria, confere e prova a suíte. Testes de API seguem na [automação de API](automacao-api.md).
 
+Para uma missão funcional da AXIOM, execute apenas em laboratório local autorizado, com dados sintéticos. A configuração de hosts da ferramenta não concede permissão para testar outro ambiente.
+
 ## A regra vem antes da tela
 
 Um teste verde que congela um defeito é pior do que não ter teste. Por isso, o que a tela ou o código fazem hoje serve para localizar campos e preparar dados, mas nunca para decidir o resultado esperado. O esperado vem de um documento, chamado, pedido ou resposta, com o trecho copiado da fonte.
