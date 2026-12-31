@@ -1,0 +1,9 @@
+[
+  {
+    "id": "e34913250528298d499ea2b86411bbf180cbe8031307ef037842c44e30bd6546",
+    "reason": "A configuração passou de um servidor para uma lista. O mesmo teste confere que, sem arquivo, a lista fica vazia e só o computador local é usado.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/168",
+    "replacement": "tests/unit/lab-queue.test.ts",
+    "replacementHash": "987744debf13887197f3e7e0d1b22529505815d178167d1f85f3b01099fe0ec0"
+  }
+]
