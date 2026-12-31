@@ -126,7 +126,10 @@ export function serverHost(config: ServerConfig, remote = sshTo(config.ssh)): Ho
 
   return {
     label: 'servidor',
+    name: config.name,
     ignore: config.ignore,
+    limits: config.limits,
+    remote: { ssh: config.ssh, docker: config.docker },
     async transact(apply) {
       let outcome = await session(remote(run), apply)
       if (outcome.code === missingScript) {

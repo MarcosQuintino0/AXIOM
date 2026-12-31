@@ -7,7 +7,14 @@ import { setTimeout as pause } from 'node:timers/promises'
 
 import { localHost } from '../../scripts/fila/local.js'
 import type { Queue } from '../../scripts/fila/queue.js'
-import type { Ask, Container, Host, Snapshot } from '../../scripts/fila/rules.js'
+import {
+  type Ask,
+  type Container,
+  type Host,
+  type Limits,
+  SERVER_LIMITS,
+  type Snapshot,
+} from '../../scripts/fila/rules.js'
 
 export const lab = (project: string, extra: Partial<Container> = {}): Container => ({
   name: project + '-app-1',
@@ -19,11 +26,15 @@ export const lab = (project: string, extra: Partial<Container> = {}): Container 
 })
 
 /** A server in memory, with its own lock, containers and clock. */
-export function fakeServer() {
+export function fakeServer({
+  name = 'servidor',
+  ...limits
+}: Partial<Limits & { name: string }> = {}) {
   const world = {
     now: 1000,
     free: 6000,
     down: false,
+    calls: 0,
     stopFails: false,
     containers: [] as Container[],
     beats: {} as Record<string, number>,
@@ -32,8 +43,12 @@ export function fakeServer() {
   let turn: Promise<unknown> = Promise.resolve()
   const host: Host = {
     label: 'servidor',
+    name,
     ignore: ['monitoramento'],
+    limits: { ...SERVER_LIMITS, ...limits },
+    remote: { ssh: name + '-ssh', docker: 'sudo docker' },
     transact(apply) {
+      world.calls += 1
       const next = turn.then(async () => {
         if (world.down) throw new Error('Servidor sem resposta')
         await pause(1)
@@ -97,8 +112,8 @@ export function fakePc(t: TestContext, { free = 6000, open = true } = {}) {
   return { world, host }
 }
 
-export function queueOf(server: Host | null, pc: Queue['pc']): Queue {
-  return { server, pc, log: () => undefined, pause: () => pause(5) }
+export function queueOf(server: Host | Host[] | null, pc: Queue['pc']): Queue {
+  return { servers: server ? [server].flat() : [], pc, log: () => undefined, pause: () => pause(5) }
 }
 
 let order = 0

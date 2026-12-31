@@ -6,7 +6,7 @@ import { requireThat } from '../../src/core/shared/assertions.js'
 import { labHome, loadConfig, refuseOnServer } from './config.js'
 import { localHost } from './local.js'
 import { acquire, giveBack, type Queue, transact } from './queue.js'
-import { type Ask, type Host, type Kind, outsiders, SLOTS, sweep } from './rules.js'
+import { type Ask, type Host, type Kind, KINDS, outsiders, sweep } from './rules.js'
 import { serverHost } from './server.js'
 import { use, variables } from './use.js'
 
@@ -16,13 +16,14 @@ const help = `Uso: npm run lab -- <comando>
   devolver ID                                                 para os contêineres e libera
   estado                                                      quem usa e quem espera
 Opções: --tipo leve|navegador|medicao (leve), --cpus N, --prazo MIN (30), --esperar MIN (60)
+--servidor NOME: aceita só esse servidor da configuração, sem trocar de máquina
 --prazo e --esperar vão até 240. O pedir só funciona no servidor.`
 
 function open(): Queue {
   const config = loadConfig()
   refuseOnServer(config)
   return {
-    server: config.server && serverHost(config.server),
+    servers: config.servers.map((server) => serverHost(server)),
     pc: localHost({ folder: labHome() + '/fila', ignore: config.pcIgnore }),
     log: (message) => console.error('[lab] ' + message),
     pause: (ms, signal) => pause(ms, undefined, signal ? { signal } : {}),
@@ -30,7 +31,7 @@ function open(): Queue {
 }
 
 function isKind(value: string): value is Kind {
-  return Object.hasOwn(SLOTS, value)
+  return Object.hasOwn(KINDS, value)
 }
 
 function positive(value: string | undefined, fallback: number, name: string, max = Infinity) {
@@ -51,6 +52,7 @@ function request(args: string[], held: boolean) {
       cpus: text,
       prazo: text,
       esperar: text,
+      servidor: text,
     },
   })
   const kind = values.tipo ?? 'leve'
@@ -71,7 +73,8 @@ function request(args: string[], held: boolean) {
     minutes: positive(values.prazo, 30, 'prazo', 240),
     held,
   }
-  return { wanted, waitMs: positive(values.esperar, 60, 'esperar', 240) * 60_000 }
+  const waitMs = positive(values.esperar, 60, 'esperar', 240) * 60_000
+  return { wanted, waitMs, only: values.servidor }
 }
 
 async function describe(queue: Queue, host: Host) {
@@ -84,7 +87,7 @@ async function describe(queue: Queue, host: Host) {
     return { change: clean, result: view }
   })
   return [
-    `${host.label}: ${view.free} MB livres`,
+    `${host.name}: ${view.free} MB livres`,
     ...view.active.map(
       (lease) => `  em uso  ${lease.id} ${lease.project} (${lease.kind}, ${lease.memory} MB)`,
     ),
@@ -94,12 +97,11 @@ async function describe(queue: Queue, host: Host) {
 }
 
 async function status(queue: Queue) {
-  for (const host of [queue.server, queue.pc]) {
-    if (!host) continue
+  for (const host of [...queue.servers, queue.pc]) {
     try {
       console.log(await describe(queue, host))
     } catch (error) {
-      console.log(`${host.label}: ${error instanceof Error ? error.message : String(error)}`)
+      console.log(`${host.name}: ${error instanceof Error ? error.message : String(error)}`)
     }
   }
 }
@@ -107,8 +109,7 @@ async function status(queue: Queue) {
 async function giveBackById(queue: Queue, id: string) {
   requireThat(/^[a-f0-9]{8}$/.test(id), 'Informe o ID mostrado por pedir ou estado')
   let failure: unknown
-  for (const host of [queue.pc, queue.server]) {
-    if (!host) continue
+  for (const host of [queue.pc, ...queue.servers]) {
     try {
       if (await giveBack(queue, host, id)) return
     } catch (error) {
@@ -135,25 +136,19 @@ async function guard(queue: Queue, id: string) {
   }
 }
 
-function remoteOf() {
-  const config = loadConfig().server
-  return config && { ssh: config.ssh, docker: config.docker }
-}
-
 async function hold(options: string[]) {
-  const { wanted, waitMs } = request(options, true)
-  const slot = await acquire(open(), wanted, { waitMs })
+  const { wanted, waitMs, only } = request(options, true)
+  const slot = await acquire(open(), wanted, { waitMs, only })
   const { host, lease } = slot
-  console.log(`Vaga ${lease.id} no ${host.label}, por ${lease.minutes} min.`)
-  for (const [name, value] of Object.entries(variables(slot, remoteOf())))
-    console.log(`${name}=${value}`)
+  console.log(`Vaga ${lease.id} no ${host.name}, por ${lease.minutes} min.`)
+  for (const [name, value] of Object.entries(variables(slot))) console.log(`${name}=${value}`)
   console.log('Ao terminar: npm run lab -- devolver ' + lease.id)
 }
 
 async function wrap(options: string[], work: string[]) {
   requireThat(work.length, 'Informe o comando depois de --')
-  const { wanted, waitMs } = request(options, false)
-  process.exitCode = await use(open(), wanted, { command: work, waitMs, remote: remoteOf() })
+  const { wanted, waitMs, only } = request(options, false)
+  process.exitCode = await use(open(), wanted, { command: work, waitMs, only })
 }
 
 async function main(argv: string[]) {

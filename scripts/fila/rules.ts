@@ -9,11 +9,19 @@ export const owned = (project: string) => project.startsWith(PREFIX)
 export type Kind = 'leve' | 'navegador' | 'medicao'
 type Machine = 'servidor' | 'pc'
 
-export const SLOTS: Record<Kind, number> = { leve: 1, navegador: 2, medicao: 3 }
+export const KINDS: Record<Kind, number> = { leve: 1, navegador: 2, medicao: 0 }
+/** What one server offers to the laboratories, in MB and processors. */
+export interface Limits {
+  slots: number
+  memory: number
+  /** Free memory that must remain after every promise is kept. */
+  reserve: number
+  /** Sum of the processors promised at once. Infinity when nobody configured it. */
+  cpus: number
+}
+/** A server that only has an address in the configuration, as in the first format. */
+export const SERVER_LIMITS: Limits = { slots: 3, memory: 4096, reserve: 512, cpus: Infinity }
 export const LIMITS = {
-  slots: 3,
-  serverMemory: 4096,
-  serverReserve: 512,
   pcReserve: 2560,
   pcMemory: 3072,
   /** Extra room required to open Docker on this computer. */
@@ -50,6 +58,8 @@ export interface Container {
   project: string
   memory: number
   cpus: number
+  /** Processors the container is pinned to, as Docker writes them (`0-7`). */
+  cpuset?: string
 }
 export interface Snapshot {
   now: number
@@ -79,7 +89,13 @@ export function isState(value: unknown): value is State {
 /** One machine. `transact` reads and writes under an exclusive lock on that machine. */
 export interface Host {
   label: Machine
+  /** How the person calls this machine in the configuration. */
+  name: string
   ignore: string[]
+  /** Only for a server. This computer has its own rule. */
+  limits?: Limits
+  /** How a command reaches this machine. Absent on this computer. */
+  remote?: { ssh: string; docker: string }
   transact<Result>(apply: (snapshot: Snapshot) => Decision<Result>): Promise<Result>
 }
 
@@ -89,18 +105,32 @@ const inspectFields = [
   '{{index .Config.Labels "com.docker.compose.project"}}',
   '{{.HostConfig.Memory}}',
   '{{.HostConfig.NanoCpus}}',
+  '{{.HostConfig.CpusetCpus}}',
 ]
 export const INSPECT_FORMAT = inspectFields.join('|')
 
+/** Count the processors of a list such as `0-3,8`. */
+function pinned(cpuset: string) {
+  return cpuset
+    .split(',')
+    .filter(Boolean)
+    .reduce((total, range) => {
+      const [first = 0, last = first] = range.split('-').map(Number)
+      return total + last - first + 1
+    }, 0)
+}
+
 /** Read one line produced by `docker inspect` with `INSPECT_FORMAT`. */
 export function parseContainer(line: string): Container {
-  const [name = '', image = '', project = '', memory = '0', cpus = '0'] = line.split('|')
+  const [name = '', image = '', project = '', memory = '0', cpus = '0', cpuset = ''] =
+    line.split('|')
   return {
     name: name.replace(/^\//, ''),
     image,
     project: project === '<no value>' ? '' : project,
     memory: Math.ceil(Number(memory) / 1024 / 1024),
     cpus: Number(cpus) / 1e9,
+    ...(cpuset && { cpuset }),
   }
 }
 
@@ -159,30 +189,52 @@ export function sweep(snapshot: Snapshot): Required<Omit<Change, 'beats' | 'watc
   }
 }
 
+/** The part of a machine the rules need. */
+type RuleHost = Pick<Host, 'label' | 'ignore' | 'limits'>
+
 // Only a lack of room holds the line; a busy project is the problem of that request alone.
 interface Refusal {
   reason: string
   holds: boolean
 }
 
-function serverRefusal(snapshot: Snapshot, ask: Ask, patterns: string[]) {
-  const others = [...outsiders(snapshot, patterns).values()]
+const gb = (memory: number) => `${Math.round((memory / 1024) * 10) / 10} GB`.replace('.', ',')
+
+/** A measurement takes the whole server, however many slots it has. */
+const slotsOf = (kind: Kind, limits: Limits) => KINDS[kind] || limits.slots
+
+/** Why this server can never take the request, or an empty string. */
+export function neverOnServer(wanted: Ask, { slots, memory, cpus }: Limits) {
+  if (wanted.memory > memory) return `aceita no máximo ${gb(memory)}`
+  if (wanted.cpus > cpus) return `aceita no máximo ${cpus} de processador`
+  if (slotsOf(wanted.kind, { slots, memory, cpus, reserve: 0 }) > slots)
+    return `tem só ${slots} ${slots === 1 ? 'vaga' : 'vagas'}`
+  return ''
+}
+
+function serverRefusal(snapshot: Snapshot, ask: Ask, host: RuleHost) {
+  const limits = host.limits ?? SERVER_LIMITS
+  const others = [...outsiders(snapshot, host.ignore).values()]
   const leases = snapshot.state.active
   const slots =
     others.reduce((total, group) => total + group.slots, 0) +
-    leases.reduce((total, lease) => total + SLOTS[lease.kind], 0)
+    leases.reduce((total, lease) => total + slotsOf(lease.kind, limits), 0)
   const promised = leases.reduce((total, lease) => total + lease.memory, 0)
   const memory = others.reduce((total, group) => total + group.memory, promised)
-  if (slots + SLOTS[ask.kind] > LIMITS.slots) return `sem vaga (${slots} de 3 ocupadas)`
-  if (memory + ask.memory > LIMITS.serverMemory) return 'a soma de memória passaria de 4 GB'
+  const cpus = leases.reduce((total, lease) => total + lease.cpus, ask.cpus)
+  if (slots + slotsOf(ask.kind, limits) > limits.slots)
+    return `sem vaga (${slots} de ${limits.slots} ocupadas)`
+  if (memory + ask.memory > limits.memory)
+    return `a soma de memória passaria de ${gb(limits.memory)}`
+  if (cpus > limits.cpus) return `a soma de processador passaria de ${limits.cpus}`
   // Deliberately pessimistic: a slot keeps all it declared, even what it already uses.
-  if (snapshot.free - promised - ask.memory < LIMITS.serverReserve) return 'pouca memória livre'
+  if (snapshot.free - promised - ask.memory < limits.reserve) return 'pouca memória livre'
   return null
 }
 
-function pcRefusal(snapshot: Snapshot, ask: Ask, patterns: string[]) {
+function pcRefusal(snapshot: Snapshot, ask: Ask, host: RuleHost) {
   if (snapshot.closed) return 'o Docker está fechado'
-  if (snapshot.state.active.length || outsiders(snapshot, patterns).size)
+  if (snapshot.state.active.length || outsiders(snapshot, host.ignore).size)
     return 'já há um laboratório ligado'
   if (ask.memory > LIMITS.pcMemory) return 'o laboratório passa de 3 GB'
   if (snapshot.free - ask.memory < LIMITS.pcReserve)
@@ -190,15 +242,11 @@ function pcRefusal(snapshot: Snapshot, ask: Ask, patterns: string[]) {
   return null
 }
 
-function refusal(
-  snapshot: Snapshot,
-  ask: Ask,
-  host: Pick<Host, 'label' | 'ignore'>,
-): Refusal | null {
+function refusal(snapshot: Snapshot, ask: Ask, host: RuleHost): Refusal | null {
   if (snapshot.state.active.some((lease) => lease.project === ask.project))
     return { reason: 'o projeto já está em uma vaga', holds: false }
   const rule = host.label === 'servidor' ? serverRefusal : pcRefusal
-  const reason = rule(snapshot, ask, host.ignore)
+  const reason = rule(snapshot, ask, host)
   return reason ? { reason, holds: true } : null
 }
 
@@ -211,7 +259,7 @@ function nextBeat(lease: Lease, now: number) {
 export function ask(
   snapshot: Snapshot,
   wanted: Ask,
-  host: Pick<Host, 'label' | 'ignore'>,
+  host: RuleHost,
 ): Decision<{ lease: Lease | null; reason: string }> {
   const clean = sweep(snapshot)
   // Projects about to be stopped, in this same transaction, no longer occupy anything.
@@ -253,13 +301,21 @@ export function ask(
   }
 }
 
+// Containers pinned to the same processors cannot use more than those, whatever each one may ask.
+function processors(own: Container[]) {
+  const total = own.reduce((sum, item) => sum + item.cpus, 0)
+  const cpuset = own[0]?.cpuset ?? ''
+  const together = cpuset && own.every((item) => item.cpuset === cpuset)
+  return together ? Math.min(total, pinned(cpuset)) : total
+}
+
 function limitProblem(lease: Lease, containers: Container[]) {
   const own = containers.filter((item) => item.project === lease.project)
   if (own.some((item) => !item.memory || !item.cpus))
     return 'há contêiner sem limite de memória ou de processador'
   if (own.reduce((total, item) => total + item.memory, 0) > lease.memory)
     return `os contêineres somam mais que ${lease.memory} MB`
-  if (own.reduce((total, item) => total + item.cpus, 0) > lease.cpus + 0.001)
+  if (processors(own) > lease.cpus + 0.001)
     return `os contêineres somam mais que ${lease.cpus} de processador`
   return ''
 }

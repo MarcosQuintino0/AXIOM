@@ -9,15 +9,18 @@ import {
   type Lease,
   LIMITS,
   lost,
+  neverOnServer,
   owned,
   PREFIX,
   release,
   renew,
+  SERVER_LIMITS,
   type Snapshot,
 } from './rules.js'
 
 export interface Queue {
-  server: Host | null
+  /** In order of preference. */
+  servers: Host[]
   pc: Local
   log: (message: string) => void
   pause: (ms: number, signal?: AbortSignal) => Promise<unknown>
@@ -36,58 +39,82 @@ export function transact<Result>(
   return host.transact((snapshot) => {
     if (lost(snapshot))
       queue.log(
-        `${host.label}: há sinal de vida sem vaga (o estado da fila foi apagado?). ` +
+        `${host.name}: há sinal de vida sem vaga (o estado da fila foi apagado?). ` +
           'Não vou parar sobras agora.',
       )
     return apply(snapshot)
   })
 }
 
-async function fromServer(queue: Queue, wanted: Ask) {
-  const server = queue.server
-  if (!server) return { slot: null, reason: '' }
+/** What a machine answered. Without `up` it could not be reached. */
+interface Answer {
+  slot: Slot | null
+  reason: string
+  up: boolean
+}
+
+async function fromServer(queue: Queue, server: Host, wanted: Ask): Promise<Answer> {
   try {
     const answer = await transact(queue, server, (snapshot) => ask(snapshot, wanted, server))
-    return { slot: answer.lease && { host: server, lease: answer.lease }, reason: answer.reason }
+    const slot = answer.lease && { host: server, lease: answer.lease }
+    return { slot, reason: answer.reason, up: true }
   } catch (error) {
-    return { slot: null, reason: error instanceof Error ? error.message : String(error) }
+    return { slot: null, reason: error instanceof Error ? error.message : String(error), up: false }
   }
 }
 
 // Why this computer can never take the request, or an empty string.
-function neverOnPc(queue: Queue, wanted: Ask) {
+function neverOnPc(queue: Queue, wanted: Ask, only?: string) {
+  if (only) return 'o pedido escolheu o servidor'
   // Only `usar` watches the limits of what it starts, so `pedir` stays off this computer.
   if (wanted.held) return 'no computador só o usar pega vaga'
-  if (wanted.kind === 'medicao' && queue.server) return 'uma medição nunca muda de máquina'
+  if (wanted.kind === 'medicao' && queue.servers.length)
+    return 'uma medição nunca vai para o computador'
   if (wanted.memory > LIMITS.pcMemory) return 'no computador o teto é 3 GB'
   if (wanted.memory > queue.pc.room) return 'o computador não tem memória para isso'
   return ''
 }
 
+const unfit = (server: Host, wanted: Ask) => neverOnServer(wanted, server.limits ?? SERVER_LIMITS)
+
+/** Servers that could take the request one day, in order of preference. */
+function candidates(queue: Queue, wanted: Ask, only?: string) {
+  return queue.servers.filter((server) => (!only || server.name === only) && !unfit(server, wanted))
+}
+
 // Check what was asked and give it the name the queue is allowed to stop.
-function admit(queue: Queue, wanted: Ask): Ask {
-  const { project, memory } = wanted
+function admit(queue: Queue, wanted: Ask, only?: string): Ask {
+  const { project } = wanted
   requireThat(!owned(project), `O prefixo ${PREFIX} é da fila: informe o projeto sem ele`)
-  const house = [...(queue.server?.ignore ?? []), ...queue.pc.ignore]
+  const house = [...queue.servers, queue.pc].flatMap((host) => host.ignore)
   requireThat(!ignored(house, project), project + ' é um serviço da casa')
-  const tooBig = memory > LIMITS.serverMemory
-  const why = neverOnPc(queue, wanted)
-  const server = queue.server && tooBig ? 'o servidor aceita no máximo 4 GB e ' : ''
-  requireThat((queue.server && !tooBig) || !why, 'Este pedido nunca vai caber: ' + server + why)
+  const names = queue.servers.map((server) => server.name)
+  requireThat(
+    !only || names.includes(only),
+    `Não há servidor "${only}" na configuração. Há: ${names.join(', ') || 'nenhum'}`,
+  )
+  const why = neverOnPc(queue, wanted, only)
+  const servers = queue.servers
+    .filter((server) => !only || server.name === only)
+    .map((server) => `${server.name} ${unfit(server, wanted)}`)
+  requireThat(
+    candidates(queue, wanted, only).length || !why,
+    'Este pedido nunca vai caber: ' + [...servers, why].join(' e '),
+  )
   return { ...wanted, project: PREFIX + project }
 }
 
-async function fromPc(queue: Queue, wanted: Ask) {
-  if (neverOnPc(queue, wanted)) return { slot: null, reason: '' }
+async function fromPc(queue: Queue, wanted: Ask): Promise<Answer> {
   const pc = queue.pc
   try {
     await pc.prepare(wanted)
     const answer = await transact(queue, pc, (snapshot) => ask(snapshot, wanted, pc))
     // Do not keep a Docker we opened and could not use.
     if (!answer.lease) await tidy(queue)
-    return { slot: answer.lease && { host: pc, lease: answer.lease }, reason: answer.reason }
+    const slot = answer.lease && { host: pc, lease: answer.lease }
+    return { slot, reason: answer.reason, up: true }
   } catch (error) {
-    return { slot: null, reason: error instanceof Error ? error.message : String(error) }
+    return { slot: null, reason: error instanceof Error ? error.message : String(error), up: false }
   }
 }
 
@@ -100,10 +127,9 @@ async function tidy(queue: Queue) {
   }
 }
 
-/** Leave both lines; a slot already taken is untouched. */
-async function leave(queue: Queue, id: string, hosts: (Host | null)[]) {
-  for (const host of hosts) {
-    if (!host) continue
+/** Leave the lines this request is standing in; a slot already taken is untouched. */
+async function leave(queue: Queue, id: string, lines: Set<Host>) {
+  for (const host of lines) {
     try {
       await host.transact((snapshot) => {
         const waiting = snapshot.state.waiting.filter((waiter) => waiter.id !== id)
@@ -113,34 +139,66 @@ async function leave(queue: Queue, id: string, hosts: (Host | null)[]) {
       queue.log('Não saí da fila agora; o pedido vence sozinho em um minuto.')
     }
   }
+  lines.clear()
 }
 
-async function attempt(queue: Queue, wanted: Ask) {
-  const server = await fromServer(queue, wanted)
-  if (server.slot) {
-    await leave(queue, wanted.id, [queue.pc])
-    await tidy(queue)
-    return { slot: server.slot, reason: '' }
+interface Choice {
+  /** Name of the only server accepted. */
+  only: string | undefined
+  /** Machines where the request is already in line. */
+  lines: Set<Host>
+}
+
+/** Machines that could take the request one day, from the preferred server to this computer. */
+function machines(queue: Queue, wanted: Ask, only?: string): Host[] {
+  const servers = candidates(queue, wanted, only)
+  return neverOnPc(queue, wanted, only) ? servers : [...servers, queue.pc]
+}
+
+// One machine granted the slot: the request leaves the other lines.
+async function settle(queue: Queue, slot: Slot, lines: Set<Host>) {
+  lines.delete(slot.host)
+  await leave(queue, slot.lease.id, lines)
+  if (slot.host !== queue.pc) await tidy(queue)
+  return { slot, reason: '' }
+}
+
+// Ask each machine in turn.
+async function attempt(queue: Queue, wanted: Ask, { only, lines }: Choice) {
+  const reasons: string[] = []
+  for (const host of machines(queue, wanted, only)) {
+    const local = host === queue.pc
+    const answer = local ? await fromPc(queue, wanted) : await fromServer(queue, host, wanted)
+    if (answer.slot) return settle(queue, answer.slot, lines)
+    if (answer.up) lines.add(host)
+    reasons.push(`${local ? 'PC' : host.name}: ${answer.reason}`)
+    // Times of two machines do not compare: a measurement only leaves a server that is off.
+    if (answer.up && wanted.kind === 'medicao') break
   }
-  const pc = await fromPc(queue, wanted)
-  if (pc.slot) await leave(queue, wanted.id, [queue.server])
-  const reasons = [server.reason && 'servidor: ' + server.reason, pc.reason && 'PC: ' + pc.reason]
-  return { slot: pc.slot, reason: reasons.filter(Boolean).join('; ') }
+  return { slot: null, reason: reasons.join('; ') }
 }
 
-/** Wait in line until the server, or this computer, has room. */
+export interface AcquireOptions {
+  waitMs: number
+  signal?: AbortSignal
+  /** Accept only the server with this name, and never this computer. */
+  only?: string | undefined
+}
+
+/** Wait in line until a server, or this computer, has room. */
 export async function acquire(
   queue: Queue,
   request: Ask,
-  { waitMs, signal }: { waitMs: number; signal?: AbortSignal },
+  { waitMs, signal, only }: AcquireOptions,
 ): Promise<Slot> {
-  const wanted = admit(queue, request)
+  const wanted = admit(queue, request, only)
   const limit = Date.now() + waitMs
+  const lines = new Set<Host>()
   let told = ''
   try {
     for (;;) {
       signal?.throwIfAborted()
-      const { slot, reason } = await attempt(queue, wanted)
+      const { slot, reason } = await attempt(queue, wanted, { only, lines })
       if (slot) return slot
       if (reason !== told) queue.log('Na fila. ' + reason)
       told = reason
@@ -148,7 +206,7 @@ export async function acquire(
       await queue.pause(5000, signal)
     }
   } catch (error) {
-    await leave(queue, wanted.id, [queue.server, queue.pc])
+    await leave(queue, wanted.id, lines)
     await tidy(queue)
     throw error
   }
@@ -168,7 +226,7 @@ export async function giveBack(queue: Queue, host: Host, id: string) {
     throw new Error('Continuam ligados: ' + after.left.map((item) => item.name).join(', '))
   if (host.label === 'pc') await tidy(queue)
   queue.log(
-    `Vaga devolvida (${host.label}). Contêineres de ${lease.project} parados. ` +
+    `Vaga devolvida (${host.name}). Contêineres de ${lease.project} parados. ` +
       `Memória livre: ${after.free} MB.`,
   )
   return true

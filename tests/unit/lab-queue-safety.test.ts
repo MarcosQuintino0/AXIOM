@@ -8,6 +8,7 @@ import test from 'node:test'
 import { setTimeout as pause } from 'node:timers/promises'
 
 import { acquire, giveBack, heartbeat } from '../../scripts/fila/queue.js'
+import { SERVER_LIMITS } from '../../scripts/fila/rules.js'
 import { serverHost } from '../../scripts/fila/server.js'
 import { fakePc, fakeServer, lab, now, queueOf, wanted } from '../support/lab-queue.js'
 
@@ -43,7 +44,14 @@ test('a failed transaction does not leave the connection holding the server lock
   const script = `process.stdout.write('now 1\\nstate {quebrado\\nready\\n'); setInterval(() => {}, 1000)`
   const child = spawn(process.execPath, ['-e', script])
   const host = serverHost(
-    { ssh: 'meu-servidor', docker: 'docker', folder: 'fila', ignore: [] },
+    {
+      name: 'servidor',
+      ssh: 'meu-servidor',
+      docker: 'docker',
+      folder: 'fila',
+      ignore: [],
+      limits: SERVER_LIMITS,
+    },
     () => child,
   )
   const closed = once(child, 'close')

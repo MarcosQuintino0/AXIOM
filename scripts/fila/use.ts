@@ -6,19 +6,19 @@ import { type Ask, LIMITS } from './rules.js'
 export interface UseOptions {
   command: string[]
   waitMs: number
-  remote: { ssh: string; docker: string } | null
+  only?: string | undefined
   beatMs?: number
 }
 const signals = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK'] as const
 const graceMs = 10_000
 
 /** What a laboratory needs to know about its slot. */
-export function variables({ host, lease }: Slot, remote: UseOptions['remote']) {
-  const server = host.label === 'servidor' ? remote : null
+export function variables({ host, lease }: Slot) {
   return {
     LAB_ONDE: host.label,
-    LAB_SSH: server?.ssh ?? '',
-    LAB_DOCKER: server?.docker ?? 'docker',
+    LAB_SERVIDOR: host.remote ? host.name : '',
+    LAB_SSH: host.remote?.ssh ?? '',
+    LAB_DOCKER: host.remote?.docker ?? 'docker',
     LAB_VAGA: lease.id,
     LAB_PROJETO: lease.project,
     LAB_MEMORIA: String(lease.memory),
@@ -63,7 +63,7 @@ async function execute(queue: Queue, slot: Slot, options: UseOptions, signal: Ab
   if (signal.aborted) return 130
   const child = spawn(program, args, {
     stdio: 'inherit',
-    env: { ...process.env, ...variables(slot, options.remote) },
+    env: { ...process.env, ...variables(slot) },
   })
   let failed = false
   let grace: NodeJS.Timeout | undefined
@@ -97,8 +97,9 @@ export async function use(queue: Queue, wanted: Ask, options: UseOptions) {
   const interrupt = () => abort.abort(new Error('Interrompido'))
   for (const name of signals) process.on(name, interrupt)
   try {
-    const slot = await acquire(queue, wanted, { waitMs: options.waitMs, signal: abort.signal })
-    queue.log(`Vaga ${slot.lease.id} no ${slot.host.label}.`)
+    const { waitMs, only } = options
+    const slot = await acquire(queue, wanted, { waitMs, only, signal: abort.signal })
+    queue.log(`Vaga ${slot.lease.id} no ${slot.host.name}.`)
     let code = 1
     try {
       code = await execute(queue, slot, options, abort.signal)
