@@ -86,6 +86,9 @@ export function isState(value: unknown): value is State {
   return isRecord(value) && Array.isArray(value.active) && Array.isArray(value.waiting)
 }
 
+/** The machine could not even be reached, so nothing was recorded there. */
+export class Offline extends Error {}
+
 /** One machine. `transact` reads and writes under an exclusive lock on that machine. */
 export interface Host {
   label: Machine
@@ -226,7 +229,7 @@ function serverRefusal(snapshot: Snapshot, ask: Ask, host: RuleHost) {
     return `sem vaga (${slots} de ${limits.slots} ocupadas)`
   if (memory + ask.memory > limits.memory)
     return `a soma de memória passaria de ${gb(limits.memory)}`
-  if (cpus > limits.cpus) return `a soma de processador passaria de ${limits.cpus}`
+  if (cpus > limits.cpus + 0.001) return `a soma de processador passaria de ${limits.cpus}`
   // Deliberately pessimistic: a slot keeps all it declared, even what it already uses.
   if (snapshot.free - promised - ask.memory < limits.reserve) return 'pouca memória livre'
   return null

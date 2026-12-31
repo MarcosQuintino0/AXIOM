@@ -5,7 +5,7 @@ import { parseArgs } from 'node:util'
 import { requireThat } from '../../src/core/shared/assertions.js'
 import { labHome, loadConfig, refuseOnServer } from './config.js'
 import { localHost } from './local.js'
-import { acquire, giveBack, type Queue, transact } from './queue.js'
+import { acquire, giveBackAnywhere, type Queue, transact } from './queue.js'
 import { type Ask, type Host, type Kind, KINDS, outsiders, sweep } from './rules.js'
 import { serverHost } from './server.js'
 import { use, variables } from './use.js'
@@ -73,6 +73,7 @@ function request(args: string[], held: boolean) {
     minutes: positive(values.prazo, 30, 'prazo', 240),
     held,
   }
+  requireThat(values.servidor !== '', 'Informe o nome do servidor em --servidor')
   const waitMs = positive(values.esperar, 60, 'esperar', 240) * 60_000
   return { wanted, waitMs, only: values.servidor }
 }
@@ -104,20 +105,6 @@ async function status(queue: Queue) {
       console.log(`${host.name}: ${error instanceof Error ? error.message : String(error)}`)
     }
   }
-}
-
-async function giveBackById(queue: Queue, id: string) {
-  requireThat(/^[a-f0-9]{8}$/.test(id), 'Informe o ID mostrado por pedir ou estado')
-  let failure: unknown
-  for (const host of [queue.pc, ...queue.servers]) {
-    try {
-      if (await giveBack(queue, host, id)) return
-    } catch (error) {
-      failure = error
-    }
-  }
-  if (failure) throw failure
-  queue.log('Não há vaga com esse ID: já foi devolvida ou venceu.')
 }
 
 // Detached guard of a slot on this computer, for when the session that took it hangs.
@@ -158,7 +145,7 @@ async function main(argv: string[]) {
   const commands: Record<string, () => Promise<void>> = {
     usar: () => wrap(options, split < 0 ? [] : rest.slice(split + 1)),
     pedir: () => hold(options),
-    devolver: () => giveBackById(open(), options[0] ?? ''),
+    devolver: () => giveBackAnywhere(open(), options[0] ?? ''),
     estado: () => status(open()),
     vigiar: () => guard(open(), options[0] ?? ''),
   }

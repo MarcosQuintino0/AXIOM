@@ -12,6 +12,7 @@ import {
   type Container,
   type Host,
   type Limits,
+  Offline,
   SERVER_LIMITS,
   type Snapshot,
 } from '../../scripts/fila/rules.js'
@@ -34,6 +35,8 @@ export function fakeServer({
     now: 1000,
     free: 6000,
     down: false,
+    /** `busy` fails before recording anything; `lost` records and loses the answer. */
+    fault: '' as '' | 'busy' | 'lost' | 'hung',
     calls: 0,
     stopFails: false,
     containers: [] as Container[],
@@ -50,7 +53,9 @@ export function fakeServer({
     transact(apply) {
       world.calls += 1
       const next = turn.then(async () => {
-        if (world.down) throw new Error('Servidor sem resposta')
+        if (world.down) throw new Offline('Servidor sem resposta')
+        if (world.fault === 'busy') throw new Error('Trava ocupada')
+        if (world.fault === 'hung') await pause(400)
         await pause(1)
         const { change, result } = apply(structuredClone(world))
         if (!change) return result
@@ -60,6 +65,7 @@ export function fakeServer({
         for (const id of change.drop ?? []) delete world.beats[id]
         Object.assign(world.beats, change.beats)
         world.state = change.state
+        if (world.fault === 'lost') throw new Error('Resposta perdida')
         return result
       })
       turn = next.catch(() => null)
@@ -112,8 +118,14 @@ export function fakePc(t: TestContext, { free = 6000, open = true } = {}) {
   return { world, host }
 }
 
+/** Waits run a hundred times faster than in the real queue. */
 export function queueOf(server: Host | Host[] | null, pc: Queue['pc']): Queue {
-  return { servers: server ? [server].flat() : [], pc, log: () => undefined, pause: () => pause(5) }
+  return {
+    servers: server ? [server].flat() : [],
+    pc,
+    log: () => undefined,
+    pause: (ms, signal) => pause(ms / 100, undefined, signal ? { signal } : {}),
+  }
 }
 
 let order = 0

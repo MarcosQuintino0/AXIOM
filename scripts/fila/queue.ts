@@ -10,6 +10,7 @@ import {
   LIMITS,
   lost,
   neverOnServer,
+  Offline,
   owned,
   PREFIX,
   release,
@@ -46,20 +47,21 @@ export function transact<Result>(
   })
 }
 
-/** What a machine answered. Without `up` it could not be reached. */
+/** What a machine answered. `off` means that the request left no trace there. */
 interface Answer {
   slot: Slot | null
   reason: string
-  up: boolean
+  off: boolean
 }
 
 async function fromServer(queue: Queue, server: Host, wanted: Ask): Promise<Answer> {
   try {
     const answer = await transact(queue, server, (snapshot) => ask(snapshot, wanted, server))
     const slot = answer.lease && { host: server, lease: answer.lease }
-    return { slot, reason: answer.reason, up: true }
+    return { slot, reason: answer.reason, off: false }
   } catch (error) {
-    return { slot: null, reason: error instanceof Error ? error.message : String(error), up: false }
+    const reason = error instanceof Error ? error.message : String(error)
+    return { slot: null, reason, off: error instanceof Offline }
   }
 }
 
@@ -112,9 +114,9 @@ async function fromPc(queue: Queue, wanted: Ask): Promise<Answer> {
     // Do not keep a Docker we opened and could not use.
     if (!answer.lease) await tidy(queue)
     const slot = answer.lease && { host: pc, lease: answer.lease }
-    return { slot, reason: answer.reason, up: true }
+    return { slot, reason: answer.reason, off: false }
   } catch (error) {
-    return { slot: null, reason: error instanceof Error ? error.message : String(error), up: false }
+    return { slot: null, reason: error instanceof Error ? error.message : String(error), off: true }
   }
 }
 
@@ -127,25 +129,30 @@ async function tidy(queue: Queue) {
   }
 }
 
-/** Leave the lines this request is standing in; a slot already taken is untouched. */
-async function leave(queue: Queue, id: string, lines: Set<Host>) {
-  for (const host of lines) {
-    try {
-      await host.transact((snapshot) => {
-        const waiting = snapshot.state.waiting.filter((waiter) => waiter.id !== id)
-        return { change: { state: { ...snapshot.state, waiting } }, result: null }
-      })
-    } catch {
-      queue.log('Não saí da fila agora; o pedido vence sozinho em um minuto.')
-    }
+// An answer lost on the way may hide a slot already granted, so the request is released, not only
+// taken out of the line.
+async function leaveOne(queue: Queue, id: string, host: Host) {
+  try {
+    await host.transact((snapshot) => release(snapshot, id))
+  } catch {
+    queue.log(
+      `${host.name}: não confirmei a saída da fila. Se o estado ainda mostrar ${id} lá, ` +
+        `rode: npm run lab -- devolver ${id}`,
+    )
   }
+}
+
+/** Leave the lines this request is standing in, all at once. */
+async function leave(queue: Queue, id: string, lines: Set<Host>) {
+  const hosts = [...lines]
   lines.clear()
+  await Promise.all(hosts.map((host) => leaveOne(queue, id, host)))
 }
 
 interface Choice {
   /** Name of the only server accepted. */
   only: string | undefined
-  /** Machines where the request is already in line. */
+  /** Machines where the request is, or may be, already in line. */
   lines: Set<Host>
 }
 
@@ -155,10 +162,19 @@ function machines(queue: Queue, wanted: Ask, only?: string): Host[] {
   return neverOnPc(queue, wanted, only) ? servers : [...servers, queue.pc]
 }
 
+// Well below `LIMITS.beat`: the slot needs its first sign of life before it expires.
+const leaveMs = 20_000
+
 // One machine granted the slot: the request leaves the other lines.
-async function settle(queue: Queue, slot: Slot, lines: Set<Host>) {
+async function settle(queue: Queue, slot: Slot, lines: Set<Host>, reasons: string[]) {
   lines.delete(slot.host)
-  await leave(queue, slot.lease.id, lines)
+  if (reasons.length) queue.log(`Usando ${slot.host.name}. ${reasons.join('; ')}`)
+  const left = new AbortController()
+  // A machine that hangs keeps being left in the background, without holding this slot.
+  await Promise.race([
+    leave(queue, slot.lease.id, lines).finally(() => left.abort()),
+    queue.pause(leaveMs, left.signal).catch(() => undefined),
+  ])
   if (slot.host !== queue.pc) await tidy(queue)
   return { slot, reason: '' }
 }
@@ -169,11 +185,16 @@ async function attempt(queue: Queue, wanted: Ask, { only, lines }: Choice) {
   for (const host of machines(queue, wanted, only)) {
     const local = host === queue.pc
     const answer = local ? await fromPc(queue, wanted) : await fromServer(queue, host, wanted)
-    if (answer.slot) return settle(queue, answer.slot, lines)
-    if (answer.up) lines.add(host)
+    if (answer.slot) return settle(queue, answer.slot, lines, reasons)
+    if (!answer.off) lines.add(host)
     reasons.push(`${local ? 'PC' : host.name}: ${answer.reason}`)
-    // Times of two machines do not compare: a measurement only leaves a server that is off.
-    if (answer.up && wanted.kind === 'medicao') break
+    // Times of two machines do not compare: a measurement stays with the first server that
+    // answered it, even if a later contact fails.
+    if (wanted.kind === 'medicao' && lines.delete(host)) {
+      await leave(queue, wanted.id, lines)
+      lines.add(host)
+      break
+    }
   }
   return { slot: null, reason: reasons.join('; ') }
 }
@@ -236,4 +257,25 @@ export async function giveBack(queue: Queue, host: Host, id: string) {
 export async function heartbeat(host: Host, id: string) {
   const { problem } = await host.transact((snapshot) => renew(snapshot, id))
   return problem
+}
+
+/** Give back a slot known only by its ID, wherever it is. A lost answer may have left it twice. */
+export async function giveBackAnywhere(queue: Queue, id: string) {
+  requireThat(/^[a-f0-9]{8}$/.test(id), 'Informe o ID mostrado por pedir ou estado')
+  const failures: unknown[] = []
+  const search = async (host: Host) => {
+    try {
+      return await giveBack(queue, host, id)
+    } catch (error) {
+      failures.push(error)
+      queue.log(`${host.name}: ${error instanceof Error ? error.message : String(error)}`)
+      return false
+    }
+  }
+  const answers = await Promise.all([queue.pc, ...queue.servers].map(search))
+  const found = answers.some(Boolean)
+  // Once found, only a server that is off may stay unchecked: anything else is a failed return.
+  const serious = failures.filter((error) => !found || !(error instanceof Offline))
+  if (serious.length) throw serious[0]
+  if (!found) queue.log('Não há vaga com esse ID: já foi devolvida ou venceu.')
 }

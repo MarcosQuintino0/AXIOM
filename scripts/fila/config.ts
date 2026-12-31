@@ -45,12 +45,12 @@ function word(value: unknown, fallback: string, field: string) {
 }
 
 function amount(value: unknown, fallback: number, field: string) {
-  const number = value ?? fallback
+  if (value === undefined || value === null) return fallback
   requireThat(
-    typeof number === 'number' && number > 0,
+    typeof value === 'number' && Number.isFinite(value) && value > 0,
     'laboratorio.json: "' + field + '" deve ser um número maior que zero',
   )
-  return number
+  return value
 }
 
 function limits(value: Record<string, unknown>): Limits {
@@ -77,13 +77,29 @@ function server(value: unknown, index: number): ServerConfig {
   }
 }
 
+const fields = 'nome ssh docker pasta ignorar vagas memoria reserva processadores'.split(' ')
+
+// A misspelled limit would silently leave the machine without it. The first format always ignored
+// what it did not know, so only the list is checked.
+function refuseUnknown(servers: unknown[]) {
+  const strange = servers
+    .flatMap((value) => (isRecord(value) ? Object.keys(value) : []))
+    .filter((field) => !fields.includes(field))
+  requireThat(
+    !strange.length,
+    `laboratorio.json: campo desconhecido em um servidor: ${strange.join(', ')}. Use ${fields.join(', ')}`,
+  )
+}
+
 // `servidor` is the first format, with a single machine. `servidores` wins when both are there,
 // so an older checkout keeps reading the same file.
 function servers(data: Record<string, unknown>) {
   const { servidores, servidor } = data
-  if (servidores === undefined) return isRecord(servidor) ? [server(servidor, 0)] : []
-  requireThat(Array.isArray(servidores), 'laboratorio.json: "servidores" deve ser uma lista')
-  const found = servidores.map(server)
+  const first = isRecord(servidor) ? [servidor] : []
+  const list: unknown = servidores ?? first
+  requireThat(Array.isArray(list), 'laboratorio.json: "servidores" deve ser uma lista')
+  if (list !== first) refuseUnknown(list)
+  const found = list.map(server)
   for (const field of ['name', 'ssh'] as const)
     requireThat(
       new Set(found.map((item) => item[field])).size === found.length,
