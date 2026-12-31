@@ -98,23 +98,29 @@ interface Report extends ResultSource {
   assigned: Assigned
 }
 
+/** A repeated case can open the group, but has no individual message or comparison. */
+function evidenceOf(first: TestResult, rows: readonly TestResult[]) {
+  const { name, file, message, expected, received } = first
+  if (rows.length === 1) return { observation: { name, file }, message, expected, received }
+  const same = rows.every((row) => row.name === name && row.file === file)
+  return {
+    ...(same && { group: { name, file } }),
+    message: '',
+    expected: '',
+    received: '',
+  }
+}
+
 /** The newest report with the test decides. An unclear one never gives way to an older result. */
 function resultOf(test: KnownTest, reports: readonly Report[]): CaseResult | undefined {
   for (const { assigned, at, run, report } of reports) {
     if (!assigned.has(test)) continue
     const found = assigned.get(test)
     // Retries and several browsers repeat the name. One failure is enough to look at it.
-    if (!found?.length) return undefined
-    const one = found.length === 1 ? found[0] : undefined
-    const first = found[0]
-    const same = first && found.every((row) => row.name === first.name && row.file === first.file)
+    if (!found?.[0]) return undefined
     return {
-      ...(!one && first && same && { group: { name: first.name, file: first.file } }),
       status: summaryStatus(found),
-      ...(one && { observation: { name: one.name, file: one.file } }),
-      message: one?.message ?? '',
-      expected: one?.expected ?? '',
-      received: one?.received ?? '',
+      ...evidenceOf(found[0], found),
       at,
       ...(run && { run }),
       ...(report && { report }),

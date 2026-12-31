@@ -63,6 +63,7 @@ export function candidates({ detail, params, run }: RunPage): TestResult[] {
   return first ? (groups.get(key(first)) ?? []) : []
 }
 
+/** Select evidence only when a single observation matches the requested case. */
 export function chosenTest(page: RunPage): TestResult | undefined {
   const matches = candidates(page)
   return matches.length === 1 ? matches[0] : undefined
@@ -80,6 +81,11 @@ export function chosenJob({ detail, params }: Pick<RunPage, 'detail' | 'params'>
   )
     return undefined
   return jobs.find((job) => job.status === 'failed') ?? jobs.at(-1)
+}
+
+/** Fetch and show logs under the same condition, independently of test selection. */
+export function showLog(params: URLSearchParams, job: Job) {
+  return params.has('job') || job.status === 'failed'
 }
 
 /** Why jobs or tests are missing. A missing reading is never a success. */

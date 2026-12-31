@@ -40,6 +40,7 @@ import {
   pageHref,
   type RunPage,
   selectedRun,
+  showLog,
   testChoice,
 } from './run-state.js'
 import { displayName, duration, external } from './tests-parts.js'
@@ -182,9 +183,7 @@ function origin(page: RunPage) {
 }
 
 /** The chosen job, with the failed test when that is what the person came to see. */
-function content(props: Props, page: RunPage, job: Job | undefined, test: TestResult | undefined) {
-  const picked = page.params.has('test') || !job || job.status === 'failed'
-  const shown = picked ? test : undefined
+function content(props: Props, page: RunPage, job: Job | undefined, shown: TestResult | undefined) {
   const failed = failedTests(page).length
   const aside =
     shown && failed
@@ -202,8 +201,7 @@ function content(props: Props, page: RunPage, job: Job | undefined, test: TestRe
         evidence(props, page, shown) +
         otherFailures(page, shown) +
         origin(page)
-      : steps) +
-    (job && (page.params.has('job') || job.status === 'failed') ? jobLog(page, job) : '')
+      : steps) + (job && showLog(page.params, job) ? jobLog(page, job) : '')
   return `<section class="v2-surface" id="job">${title}${reportNotes(page)}${body}</section>`
 }
 

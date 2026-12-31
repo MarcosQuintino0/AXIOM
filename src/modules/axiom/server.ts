@@ -16,7 +16,7 @@ import type { Pipeline } from './sources.js'
 import { render } from './view.js'
 import { isCoverageView } from './views/coverage-screens.js'
 import { deliveryPage } from './views/delivery.js'
-import { chosenJob, selectedRun } from './views/run-state.js'
+import { chosenJob, selectedRun, showLog } from './views/run-state.js'
 import type { Workspace } from './workspace.js'
 import { pictureOf } from './zoho/gallery-operations.js'
 import { ticketContext } from './zoho/ticket-context.js'
@@ -88,8 +88,7 @@ async function prepare(space: Workspace, params: URLSearchParams) {
   await space.details.read(run)
   space.details.request(branchWindow(chosen, run))
   const job = chosenJob({ detail: space.details.get(run), params })
-  if (job?.ended && (params.has('job') || job.status === 'failed'))
-    await space.details.readLog(run.project, job.id)
+  if (job?.ended && showLog(params, job)) await space.details.readLog(run.project, job.id)
 }
 /** Screenshot recorded by the failure laboratory. It is an image or nothing. */
 function evidence(space: Workspace, response: ServerResponse, id: string) {
