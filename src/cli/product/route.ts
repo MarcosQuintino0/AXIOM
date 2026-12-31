@@ -32,9 +32,10 @@ const REGRESSION_SEARCH = new RegExp(
 )
 
 const AUTHOR =
-  '((ger|implement|cri|ajust|ampli|melhor|atualiz|adicion|alter|modific|inclu)(a|e|ar|em)|escrev(a|er|am)|corr(ija|igir|ijam))'
+  '((ger|implement|cri|ajust|ampli|melhor|atualiz|adicion|alter|modific)(a|e|ar|em)|inclu(a|ir|am)|(escrev|desenvolv)(a|e|er|am)|corr(ija|ige|igir|ijam)|fac(a|am)|fazer)'
 const TEST_QUALIFIERS = String.raw`((os?|as?|um|uns|umas?|nov[oa]s?|mais|meus?|ess[ea]s?|est[ea]s?|\d+) ){0,3}`
-const AUTOMATED = String.raw`(testes?|suites?) (de (api|tela|interface) )?automatizad[oa]s?\b`
+const AUTOMATED_TEST = String.raw`testes? (de (api|tela|interface) )?automatizados?\b`
+const AUTOMATED = String.raw`((suites? de )?${AUTOMATED_TEST}|suites? automatizadas?\b)`
 
 const INTENTS: readonly Intent[] = [
   {
@@ -90,7 +91,9 @@ const INTENTS: readonly Intent[] = [
     context: 'investigate',
     run: 'explicit',
     cues: [
-      /\b(rod|execut|dispar)(a|e|em|ar|ando) (\w+ ){0,3}(regress\w*|suites?|testes automatizados)\b/,
+      new RegExp(
+        String.raw`\b(rod|execut|dispar)(a|e|em|ar|ando) (\w+ ){0,3}(regress\w*|suites?|${AUTOMATED_TEST})\b`,
+      ),
     ],
   },
   {
@@ -117,8 +120,10 @@ const INTENTS: readonly Intent[] = [
 ]
 
 const RUN = [/\b(execut|rod|dispar)(a|e|ar|em|ando)\b/] as const
+// After "e", "executa" can just describe what a service does.
+const COLLOQUIAL_RUN = /^\s*(por favor\s+)?(executa|roda|dispara)\b/
 const DIRECT_RUN =
-  /^\s*((por favor|quero que|agora|tambem|depois|entao|em seguida|por fim)\s+)?((execut|rod|dispar)(a|e|em)|(pode|e para) (execut|rod|dispar)ar)\b/
+  /^\s*((por favor|quero que|agora|tambem|depois|entao|em seguida|por fim)\s+)?((execut|rod|dispar)(e|em)|(pode|e para) (execut|rod|dispar)ar)\b/
 const RESUME: readonly RegExp[] = [
   /\b(retom|prossig|reabr)\w* (\w+ ){0,2}(missao|investigacao|sessao|execucao|testes?)\b/,
   /\bcontinu(e|ar|em|ando) (\w+ ){0,2}(missao|investigacao|sessao|execucao|testes?)\b/,
@@ -191,8 +196,7 @@ function instructionText(request: string): string {
 const DESCRIPTIVE =
   /\b((planej|analis|avali|investig|revis|estud|expliqu|descrev)\w*|planos?|como|quando|antes|apos|para|ao)\b/
 
-function scanClause(clause: string, scan: Scan, requireOrder: boolean): void {
-  const allowRunRequest = !requireOrder || DIRECT_RUN.test(clause)
+function scanClause(clause: string, scan: Scan, allowRunRequest: boolean): void {
   for (const intent of INTENTS) {
     if (!allowRunRequest && intent.skill === 'qa-regressao') continue
     if (polarity(clause, intent.cues) === 'yes') scan.skills.add(intent.skill)
@@ -237,12 +241,12 @@ export function routeRequest(request: string): RequestRoute {
   const clauses = instructionText(request).split(CLAUSE).map(plain)
   const regressionSearch = clauses.some((clause) => REGRESSION_SEARCH.test(clause))
   let requireOrder = regressionSearch
-  for (const clause of clauses) {
+  for (const [index, clause] of clauses.entries()) {
     const at = clause.search(RUN[0])
-    requireOrder ||=
-      DESCRIPTIVE.test(at < 0 ? clause : clause.slice(0, at)) ||
-      /\b(executa|roda|dispara)\b/.test(clause)
-    scanClause(clause, scan, requireOrder)
+    requireOrder ||= DESCRIPTIVE.test(at < 0 ? clause : clause.slice(0, at))
+    const colloquial = /\b(executa|roda|dispara)\b/.test(clause)
+    const direct = DIRECT_RUN.test(clause) || (index === 0 && COLLOQUIAL_RUN.test(clause))
+    scanClause(clause, scan, direct || (!requireOrder && !colloquial))
   }
   return decide(scan)
 }

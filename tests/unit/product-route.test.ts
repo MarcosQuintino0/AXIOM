@@ -303,6 +303,8 @@ test('running existing automated tests must not request authoring', () => {
     'executa os testes automatizados',
     'dispara a suíte',
     'roda a regressão',
+    'execute o teste automatizado',
+    'execute os testes de API automatizados',
   ]) {
     assert.deepEqual(routeRequest(request), suite, request)
   }
@@ -326,6 +328,8 @@ test('execution as a noun or a plan never requests a run', () => {
     'monte um plano para criar a massa e rodar a suíte',
     'avalie testes executados ontem',
     'o serviço executa os testes automatizados',
+    'o serviço prepara a massa e executa os testes automatizados',
+    'explique como o job prepara o banco e roda a suíte',
   ]) {
     const route = routeRequest(request)
     assert.equal(route.execute, false, request)
@@ -341,6 +345,13 @@ test('execution as a noun or a plan never requests a run', () => {
     'atualize testes automatizados',
     'adicione novos testes automatizados',
     'crie uma suíte automatizada',
+    'crie uma suíte de testes automatizados',
+    'atualize a suíte de testes automatizados',
+    'faça testes automatizados',
+    'desenvolva testes automatizados',
+    'corrige os testes automatizados',
+    'escreve testes automatizados',
+    'incluir testes automatizados',
     'implemente testes automatizados',
     'crie testes de API automatizados',
   ]) {
