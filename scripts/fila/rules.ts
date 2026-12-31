@@ -267,11 +267,14 @@ export function ask(
   const clean = sweep(snapshot)
   // Granted before, but the answer was lost on the way: it is still the slot of this request.
   const own = clean.state.active.find((lease) => lease.id === wanted.id)
-  if (own)
+  if (own) {
+    // Its time only starts now, when the session learns that it has the slot.
+    own.deadline = snapshot.now + wanted.minutes * 60
     return {
-      change: { ...clean, beats: { [own.id]: nextBeat(own, snapshot.now) } },
+      change: { ...clean, beats: { [own.id]: nextBeat(own, snapshot.now) }, watch: [own] },
       result: { lease: own, reason: '' },
     }
+  }
   // Projects about to be stopped, in this same transaction, no longer occupy anything.
   const containers = snapshot.containers.filter((item) => !clean.stop.includes(item.project))
   const view = { ...snapshot, containers, state: clean.state }

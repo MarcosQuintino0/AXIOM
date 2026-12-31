@@ -148,9 +148,12 @@ test('a slot whose answer was lost is recognised on the next contact with the sa
   const request = wanted('tempo', { kind: 'medicao' })
   const waiting = acquire(queue, request, { waitMs: 5000 })
   await pause(20)
+  strong.world.now += 60
   strong.world.fault = ''
   const { host, lease } = await waiting
   assert.deepEqual([host.name, lease.id, kept(strong)], ['forte', request.id, [1, 0]])
+  // The time asked for counts from the moment the session learns about the slot.
+  assert.equal(lease.deadline, strong.world.now + request.minutes * 60)
 })
 
 test('giving back by ID clears every server that kept the slot', async (t) => {
