@@ -20,7 +20,7 @@ O tipo de cada automação, como API ou Front-end, é deduzido do nome do reposi
 
 Abra a suíte e a execução. No GitHub, confira o arquivo e o nome do teste. Se houver mais de um resultado para o mesmo caso, confira os registros antes de concluir. Um link de teste desatualizado pede uma nova seleção. O resumo de um caso com resultados diferentes destaca a falha, depois a ausência de execução, depois o sucesso. Essa ordem não indica qual foi a última tentativa.
 
-Quando houver testes, selecione um job para abrir seu registro separadamente. O arquivo JUnit pode reunir vários jobs e tentativas. O log escolhido não comprova a origem da falha. O commit exibido pertence ao repositório da automação. Confirme a versão do produto por uma fonte própria.
+Quando houver testes com falha, selecione um job para abrir seu registro separadamente. Se o job falhar sem teste com falha, o log fica disponível na própria execução. Em uma reexecução do GitHub, a AXIOM suspende a leitura dos resultados JUnit quando não consegue identificar a tentativa de origem. O arquivo JUnit pode reunir vários jobs e tentativas. O log escolhido não comprova a origem da falha. O commit exibido pertence ao repositório da automação. Confirme a versão do produto por uma fonte própria.
 
 ## Experimentar sem credenciais
 

@@ -1,7 +1,7 @@
 /** One case: why it matters, how to check it, what to expect and what the last run showed. */
 import { type Area, type Case, pendingOf, type Rule } from '../coverage/model.js'
-import { automated, selectable } from '../coverage/numbers.js'
-import { type CaseTest, credits } from '../coverage/tests.js'
+import { automated, caseEvidence, selectable } from '../coverage/numbers.js'
+import type { CaseTest } from '../coverage/tests.js'
 import { backLink, esc, href, lucide, sideBySide, textArea, v2Link } from '../design/components.js'
 import { when } from '../format.js'
 import { missingItem } from './coverage-area.js'
@@ -83,7 +83,7 @@ function howTo({ item }: Shown) {
 /** Keep the case selected or open the report list if there are multiple observations. */
 function caseAddress(result: CaseTest['result']) {
   if (!result?.run) return undefined
-  const { run, observation } = result
+  const { run, observation = result.group } = result
   return runHref(run, observation ? testChoice(run, observation) : { show: 'all', summary: '1' })
 }
 
@@ -168,7 +168,7 @@ function actions(shown: Shown) {
       }),
     )
   if (automated(status)) {
-    const address = caseAddress(props.coverage.tests.get(item.id)?.find(credits)?.result)
+    const address = caseAddress(caseEvidence(props.coverage.tests, item.id, status))
     if (address)
       buttons.push(
         v2Link({ href: address, label: 'Ver execução', icon: 'activity', kind: 'primary' }),

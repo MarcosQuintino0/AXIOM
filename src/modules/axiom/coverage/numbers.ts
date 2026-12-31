@@ -124,6 +124,14 @@ export type CaseStatus =
 
 const isAutomated = (index: TestIndex, id: string) => !!index.get(id)?.some(credits)
 
+/** A shortcut is only safe if exactly one credited result explains the displayed state. */
+export function caseEvidence(index: TestIndex, id: string, status: CaseStatus) {
+  const matches = index
+    .get(id)
+    ?.filter((entry) => credits(entry) && entry.result?.status === status)
+  return matches?.length === 1 ? matches[0]?.result : undefined
+}
+
 /** The one state that a list shows for a case. */
 export function statusOf(map: CoverageMap, index: TestIndex, item: Case): CaseStatus {
   if (item.state === 'question') return 'question'

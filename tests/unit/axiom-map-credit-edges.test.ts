@@ -7,6 +7,7 @@ import {
   emptyMap,
   type KnownTest,
 } from '../../src/modules/axiom/coverage/model.js'
+import { caseEvidence, statusOf } from '../../src/modules/axiom/coverage/numbers.js'
 import type { SourceFile } from '../../src/modules/axiom/coverage/sources.js'
 import { findTests, indexTests, resultSources } from '../../src/modules/axiom/coverage/tests.js'
 import type { TestResult } from '../../src/modules/axiom/junit.js'
@@ -270,5 +271,25 @@ test('retries flag a failure in either order without selecting individual eviden
     assert.equal(item?.result?.status, 'failed')
     assert.equal(item?.result?.observation, undefined)
     assert.equal(item?.result?.message, '')
+    assert.deepEqual(item?.result?.group, { name: 'saves', file: 'a.spec.ts' })
   }
+})
+
+test('a case opens only the observation supporting the displayed result', () => {
+  const map = mapOf([known('a.spec.ts'), known('b.spec.ts')])
+  for (const link of map.links) link.case = 'c-0'
+  const item = map.cases[0]
+  assert.ok(item)
+  const rows = [ran('a.spec.ts', 'saves'), ran('b.spec.ts', 'saves', true)]
+  for (const tests of [map.tests, map.tests.toReversed()]) {
+    const index = indexTests({ ...map, tests }, resultSources(space, [report(rows)]))
+    const state = statusOf(map, index, item)
+    assert.equal(state, 'failed')
+    assert.equal(caseEvidence(index, item.id, state)?.observation?.file, 'b.spec.ts')
+  }
+  const same = indexTests(
+    map,
+    resultSources(space, [report([ran('a.spec.ts', 'saves'), ran('b.spec.ts', 'saves')])]),
+  )
+  assert.equal(caseEvidence(same, item.id, 'passed'), undefined)
 })

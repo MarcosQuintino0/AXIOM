@@ -88,10 +88,7 @@ async function prepare(space: Workspace, params: URLSearchParams) {
   await space.details.read(run)
   space.details.request(branchWindow(chosen, run))
   const job = chosenJob({ detail: space.details.get(run), params })
-  if (
-    job?.ended &&
-    (params.has('job') || (!space.details.get(run)?.tests?.length && job.status === 'failed'))
-  )
+  if (job?.ended && (params.has('job') || job.status === 'failed'))
     await space.details.readLog(run.project, job.id)
 }
 /** Screenshot recorded by the failure laboratory. It is an image or nothing. */

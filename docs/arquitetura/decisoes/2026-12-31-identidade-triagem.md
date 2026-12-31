@@ -10,7 +10,7 @@ Uma execução do GitHub pode reunir testes homônimos, novas tentativas e relat
 
 Separar a chave do caso (arquivo e nome dentro da suíte) da leitura de uma execução (projeto, identificador, SHA da suíte, atualização e tentativa quando informada). Conservar o identificador do artefato disponível. Ele identifica a fonte, sem provar a relação com um job ou uma tentativa do teste. Uma linha única permite consultar o relato. Atribuir a causa exige evidência adicional.
 
-Links antigos por nome precisam de uma correspondência única. Em caso de repetição ou leitura desatualizada, manter a lista e explicar a lacuna. O operador pode consultar um job separadamente. Resumir resultados repetidos pela ordem falha, ignorado, passou, sem deduzir cronologia ou multiplicar o crédito de cobertura.
+Links antigos por nome precisam de uma correspondência única. Em caso de repetição ou leitura desatualizada, manter a lista e explicar a lacuna. Numa reexecução conhecida do GitHub, suspender o uso do JUnit sem vínculo comprovado com a tentativa. Em uma leitura com resultados repetidos, mostrar os registros possíveis sem escolher um deles. O operador pode consultar um job separadamente. Resumir resultados repetidos pela ordem falha, ignorado, passou, sem deduzir cronologia ou multiplicar o crédito de cobertura.
 
 ## Consequências
 

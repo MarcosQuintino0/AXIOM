@@ -15,7 +15,8 @@ import { type Assigned, assignResults, repositoryOf } from './test-results.js'
 import { similarity } from './words.js'
 
 interface CaseResult {
-  /** Only a unique observation can supply individual evidence. */
+  /** Repeated observations can share a case without identifying a single attempt. */
+  group?: Pick<TestResult, 'name' | 'file'>
   observation?: Pick<TestResult, 'name' | 'file'>
   status: TestResult['status']
   message: string
@@ -105,7 +106,10 @@ function resultOf(test: KnownTest, reports: readonly Report[]): CaseResult | und
     // Retries and several browsers repeat the name. One failure is enough to look at it.
     if (!found?.length) return undefined
     const one = found.length === 1 ? found[0] : undefined
+    const first = found[0]
+    const same = first && found.every((row) => row.name === first.name && row.file === first.file)
     return {
+      ...(!one && first && same && { group: { name: first.name, file: first.file } }),
       status: summaryStatus(found),
       ...(one && { observation: { name: one.name, file: one.file } }),
       message: one?.message ?? '',

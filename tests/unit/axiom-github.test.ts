@@ -263,7 +263,7 @@ test('a workflow retry and report archive retain distinct identities', async () 
   const { api } = github({
     '/runs?': ok({ workflow_runs: [entry({ run_attempt: 2 })] }),
     '/jobs?': jobs,
-    '/artifacts?': artifacts(junit(40), junit(45)),
+    '/artifacts?': artifacts(junit(40), junit(45, { name: 'junit-40' })),
     '/artifacts/40/zip': ok(zip([['sales.xml', failing]])),
     '/artifacts/45/zip': ok(zip([['stock.xml', passing]])),
   })
@@ -277,4 +277,16 @@ test('a workflow retry and report archive retain distinct identities', async () 
       ['a', 45],
     ],
   )
+})
+
+test('a workflow retry with only an older JUnit archive supplies no current test result', async () => {
+  const { api, calls } = github({
+    '/jobs?': jobs,
+    '/artifacts?': artifacts(junit(1)),
+    '/zip': ok(zip([['old.xml', passing]])),
+  })
+  const detail = await api.detail('owner/repo', 10, true, 2)
+  assert.equal(detail.tests, undefined)
+  assert.match(detail.gap, /tentativa de origem dos artefatos é desconhecida/)
+  assert.equal(calls.length, 1)
 })

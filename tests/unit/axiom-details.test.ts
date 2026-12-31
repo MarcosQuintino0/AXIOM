@@ -169,3 +169,18 @@ test('the demonstration never reaches the injected GitHub client', async (contex
   await visit(runs)
   assert.deepEqual(calls, [])
 })
+
+test('a workflow retry without attributable artifacts cannot inherit old results', async () => {
+  const store = new Details({
+    detail: async (_project, _id, _finished, attempt) =>
+      attempt === 2 ? { ...good, tests: undefined, gap: 'retry' } : good,
+    log: async () => '',
+  })
+  const original = { ...run(1), attempt: 1 }
+  const retry = { ...original, attempt: 2 }
+  await store.read(original)
+  assert.equal(store.get(retry), undefined)
+  await store.read(retry)
+  assert.equal(store.get(retry)?.gap, 'retry')
+  assert.equal(store.get(original), good)
+})

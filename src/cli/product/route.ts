@@ -84,7 +84,9 @@ const INTENTS: readonly Intent[] = [
     skill: 'qa-regressao',
     context: 'investigate',
     run: 'explicit',
-    cues: [/\b(rod|execut|dispar)\w* (\w+ ){0,3}(regress\w*|suites?|testes automatizados)\b/],
+    cues: [
+      /\b(rod|execut|dispar)(e|em|ar|ando) (\w+ ){0,3}(regress\w*|suites?|testes automatizados)\b/,
+    ],
   },
   {
     skill: 'qa-automatizar',
@@ -93,7 +95,7 @@ const INTENTS: readonly Intent[] = [
     // "Automatizados" describes existing tests. Only an authoring request adds this step.
     cues: [
       /\bautomatiz(?!ad[oa]s?\b)\w*/,
-      /\b(cri(?:e|ar|em)|escrev(?:a|er|am)|corr(?:ija|igir|ijam)|ajust(?:e|ar|em)|ampli(?:e|ar|em)) (\w+ ){0,3}testes? automatizados?\b/,
+      /\b(ger(?:e|ar|em)|implement(?:e|ar|em)|cri(?:e|ar|em)|escrev(?:a|er|am)|corr(?:ija|igir|ijam)|ajust(?:e|ar|em)|ampli(?:e|ar|em)) (\w+ ){0,3}testes? (?:de (?:api|tela|interface) )?automatizados?\b/,
     ],
   },
   {
@@ -109,7 +111,7 @@ const INTENTS: readonly Intent[] = [
   },
 ]
 
-const RUN: readonly RegExp[] = [/\b(execut\w*|rod(e|ar|em|ando)|dispar\w*)\b/]
+const RUN = [/\b(execut|rod|dispar)(e|ar|em|ando)\b/] as const
 const DIRECT_RUN =
   /^\s*((por favor|quero que|agora|tambem|depois|entao|em seguida|por fim)\s+)?((execut|rod|dispar)(e|em)|pode (execut|rod|dispar)ar)\b/
 const RESUME: readonly RegExp[] = [
@@ -182,7 +184,12 @@ function instructionText(request: string): string {
 
 function scanClause(clause: string, scan: Scan, regressionSearch: boolean): void {
   // Search targets can span clauses ("planejados e executados"). Only a direct order can run.
-  const allowRunRequest = !regressionSearch || DIRECT_RUN.test(clause)
+  const beforeRun = clause.slice(0, clause.search(RUN[0]))
+  const descriptive =
+    /\b((planej|analis|avali|investig|revis|estud)\w*|como|quando|antes|apos|para|ao)\b/.test(
+      beforeRun,
+    )
+  const allowRunRequest = (!regressionSearch && !descriptive) || DIRECT_RUN.test(clause)
   for (const intent of INTENTS) {
     if (!allowRunRequest && intent.skill === 'qa-regressao') continue
     if (polarity(clause, intent.cues) === 'yes') scan.skills.add(intent.skill)

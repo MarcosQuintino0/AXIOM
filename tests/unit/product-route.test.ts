@@ -310,3 +310,24 @@ test('running existing automated tests must not request authoring', () => {
   ])
   assert.deepEqual(routeRequest('não execute testes automatizados'), none)
 })
+
+test('execution as a noun or a plan never requests a run', () => {
+  for (const request of [
+    'planeje a execução dos testes automatizados',
+    'analise a execução dos testes automatizados',
+    'planeje como executar testes automatizados',
+    'avalie testes executados ontem',
+  ]) {
+    const route = routeRequest(request)
+    assert.equal(route.execute, false, request)
+    assert.ok(!route.skills.includes('qa-regressao'), request)
+  }
+  assert.ok(routeRequest('planeje a execução e depois execute os testes automatizados').execute)
+  for (const request of [
+    'gere testes automatizados',
+    'implemente testes automatizados',
+    'crie testes de API automatizados',
+  ]) {
+    assert.deepEqual(routeRequest(request).skills, ['qa-automatizar'])
+  }
+})

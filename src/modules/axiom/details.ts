@@ -45,7 +45,7 @@ export class Details {
     await reading.finally(() => this.reading.delete(key))
   }
   private async load(key: string, run: Pipeline) {
-    this.kept.set(key, await this.source.detail(run.project, run.id, !isOpen(run)))
+    this.kept.set(key, await this.source.detail(run.project, run.id, !isOpen(run), run.attempt))
     this.times.set(key, Date.now())
   }
   async readLog(project: string, job: number) {

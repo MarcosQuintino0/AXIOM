@@ -2,7 +2,7 @@
 
 Este registro preserva a visão, os critérios, as fases e as hipóteses da pesquisa antes da reorganização. O foco e a pausa dos painéis abaixo valem apenas para esses estudos. Para a direção da plataforma, consulte a [visão atual](../../VISION.md) e o [roadmap](../../ROADMAP.md).
 
-## Visão da AXIOM
+## Objetivo da pesquisa
 
 Ajudar profissionais de QA a encontrar e reproduzir defeitos relevantes que passariam despercebidos com o mesmo modelo, tempo e fontes disponíveis. Quando a descoberta empatar, buscamos reduzir o trabalho necessário sem perder qualidade.
 
@@ -23,11 +23,11 @@ Ao investigar um cancelamento, o QA precisa saber qual consequência verificar, 
 
 Acompanhar alvos distintos comprovados, perdas críticas, precisão e reprodução. Medir tokens, tempo de investigação e, quando instrumentado, tempo humano. Registrar ausências de medição. A seleção de uma skill serve para diagnóstico.
 
-O foco atual é investigação funcional em laboratório sintético. A [estratégia](../../STRATEGY.md) orienta decisões, o [roadmap](../../ROADMAP.md) define a sequência e o [backlog](../../BACKLOG.md) preserva alternativas. As [permissões do projeto](../../AGENTS.md) prevalecem em todas as etapas.
+O foco deste estudo é investigação funcional em laboratório sintético. A [estratégia](#estratégia-de-investigação-funcional) orienta decisões, o [roadmap](#fases-da-pesquisa) define a sequência e o [backlog](#hipóteses-de-pesquisa) preserva alternativas. As [permissões do projeto](../../AGENTS.md) prevalecem em todas as etapas.
 
 ## Estratégia de investigação funcional
 
-[Visão](../../VISION.md) · [Objetivo permanente da investigação](../investigation-intelligence.md#objetivo-permanente) · [Prioridades](../../ROADMAP.md) · [Hipóteses](../../BACKLOG.md)
+[Objetivo](#objetivo-da-pesquisa) · [Objetivo permanente da investigação](../investigation-intelligence.md#objetivo-permanente) · [Prioridades](#fases-da-pesquisa) · [Hipóteses](#hipóteses-de-pesquisa)
 
 ### Uma pergunta por rodada
 
@@ -35,7 +35,7 @@ O foco atual é investigação funcional em laboratório sintético. A [estraté
 2. Escolher a menor comparação capaz de refutar a hipótese. Fixar referência, mudança, casos, orçamento, métricas, danos inaceitáveis e condição de parada antes da execução.
 3. Executar em pares equivalentes. Preservar tentativas negativas. Separar falha técnica, entrega de instruções, decisão e efeito funcional.
 4. O avaliador julga sem conhecer os grupos. O responsável pela campanha consolida a evidência e recomenda confirmar, manter a referência ou encerrar. O proprietário prioriza a próxima hipótese.
-5. Registrar resultado e limitações nos [experimentos](../governanca/experimentos.md). Atualizar o [roadmap](../../ROADMAP.md) e o item correspondente do backlog com a decisão e um link para a prova.
+5. Registrar resultado e limitações nos [experimentos](../governanca/experimentos.md). Atualizar o [roadmap](#fases-da-pesquisa) e a [hipótese correspondente](#hipóteses-de-pesquisa) com a decisão e um link para a prova.
 
 ### Ordem das decisões
 
@@ -55,9 +55,9 @@ Manter uma hipótese funcional ativa por vez. Corrigir o mínimo para medir com 
 
 A comparação do pacote completo mede seu efeito conjunto. Atribuir ganho a um componente requer outra comparação variando apenas esse componente. A [fase 3.4](../engenharia/fase-3-4.md) testa o pacote atual. A entrega antecipada de regras permanece fora dela.
 
-## Roadmap da AXIOM
+## Fases da pesquisa
 
-[Visão](../../VISION.md) · [Estratégia](../../STRATEGY.md) · [Backlog](../../BACKLOG.md)
+[Objetivo](#objetivo-da-pesquisa) · [Estratégia](#estratégia-de-investigação-funcional) · [Backlog](#hipóteses-de-pesquisa)
 
 **Próxima decisão** — definir como validar o encerramento do supervisor antes de outra comparação. O [preparo da 3.4](../../evals/results/pacote-f34.md) foi interrompido. A pergunta sobre benefício funcional continua aberta. A [fase 3.3](../../evals/results/recepcao-f33.md) comprovou recebimento em quatro sessões por produto. Só uma das duas execuções fechou. Os seis pares ficaram pendentes.
 
@@ -96,9 +96,9 @@ Escolher pelo impacto das perdas observadas, pela recorrência em famílias dist
 
 As propostas futuras dependem da priorização do proprietário. A investigação 43.1 permanece referência histórica. Uma nova campanha de otimização depende de nova hipótese e orçamento.
 
-## Hipóteses de evolução
+## Hipóteses de pesquisa
 
-[Roadmap](../../ROADMAP.md) · [Critérios de decisão](../../STRATEGY.md) · [Banco de ideias](../planos-futuros/README.md)
+[Roadmap](#fases-da-pesquisa) · [Critérios de decisão](#estratégia-de-investigação-funcional) · [Banco de ideias](../planos-futuros/README.md)
 
 A coordenação registra evidências e o proprietário escolhe a próxima prioridade. Os números identificam hipóteses, sem compromisso de implementar todas.
 

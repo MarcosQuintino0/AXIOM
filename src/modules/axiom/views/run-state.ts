@@ -16,7 +16,11 @@ export interface RunPage {
 
 /** Address of this page with a new choice, keeping the earlier ones. */
 export function pageHref(page: RunPage, change: Record<string, string> = {}) {
-  const kept = ['test', 'file', 'seen', 'summary', 'show', 'job'].flatMap((name) => {
+  const keys =
+    change.test !== undefined || change.job !== undefined
+      ? ['show']
+      : ['test', 'file', 'seen', 'summary', 'show', 'job']
+  const kept = keys.flatMap((name) => {
     const value = page.params.get(name)
     return value !== null ? [[name, value] as const] : []
   })
@@ -41,18 +45,26 @@ export function testChoice(run: Pipeline, test: Pick<TestResult, 'name' | 'file'
   return { test: test.name, file: test.file, seen: snapshotOf(run) }
 }
 
-/** A legacy name-only link is valid only when it identifies exactly one row. */
+/** Keep every candidate visible. A name-only link may refer to several files. */
+export function candidates({ detail, params, run }: RunPage): TestResult[] {
+  const tests = detail?.tests ?? []
+  if (params.has('seen') && params.get('seen') !== snapshotOf(run)) return []
+  const name = params.get('test')
+  const file = params.get('file')
+  if (name !== null)
+    return tests.filter((item) => item.name === name && (file === null || file === item.file))
+  if (params.has('summary') || params.has('job')) return []
+  const key = (test: TestResult) => JSON.stringify([test.file, test.name])
+  const groups = Map.groupBy(tests, key)
+  const failures = tests
+    .filter((item) => item.status === 'failed')
+    .sort((a, b) => key(a).localeCompare(key(b)))
+  const first = failures.find((item) => groups.get(key(item))?.length === 1) ?? failures[0]
+  return first ? (groups.get(key(first)) ?? []) : []
+}
+
 export function chosenTest(page: RunPage): TestResult | undefined {
-  const tests = page.detail?.tests ?? []
-  const { params, run } = page
-  if (params.has('seen') && params.get('seen') !== snapshotOf(run)) return undefined
-  if (params.has('summary') && !params.has('test')) return undefined
-  const first = tests.find((item) => item.status === 'failed')
-  const name = params.get('test') ?? first?.name
-  const file = params.has('test') ? params.get('file') : first?.file
-  const matches = tests.filter(
-    (item) => item.name === name && (file === null || file === undefined || file === item.file),
-  )
+  const matches = candidates(page)
   return matches.length === 1 ? matches[0] : undefined
 }
 
@@ -61,6 +73,12 @@ export function chosenJob({ detail, params }: Pick<RunPage, 'detail' | 'params'>
   const jobs = detail?.jobs ?? []
   const asked = jobs.find((job) => String(job.id) === params.get('job'))
   if (params.has('job')) return asked
+  if (
+    params.has('test') ||
+    params.has('summary') ||
+    detail?.tests?.some((test) => test.status === 'failed')
+  )
+    return undefined
   return jobs.find((job) => job.status === 'failed') ?? jobs.at(-1)
 }
 

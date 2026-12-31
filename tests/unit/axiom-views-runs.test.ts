@@ -315,7 +315,12 @@ test('the chosen file survives namesakes, reordered reports and a missing case',
     for (const query of ['&test=Cancelar', '&test=Cancelar&file=c.ts']) {
       const uncertain = run(props(page + query))
       assert.match(uncertain, /Inconclusivo/)
-      assert.doesNotMatch(uncertain, /Wrong evidence|Correct evidence/)
+      assert.doesNotMatch(uncertain, /v2-evidence/)
+      if (query.includes('file=')) assert.doesNotMatch(uncertain, /Wrong evidence|Correct evidence/)
+      else {
+        assert.match(uncertain, /Wrong evidence/)
+        assert.match(uncertain, /Correct evidence/)
+      }
     }
   }
 })
@@ -331,7 +336,14 @@ test('repeated results never identify an individual attempt by position', async 
     answer(space, () => ({ jobs: [], tests, gap: '' }))
     const html = run(props(api + '&id=4582&test=Retry&file=visitas'))
     assert.match(html, /Inconclusivo/)
-    assert.doesNotMatch(html, /Ambiguous evidence|Este teste passou nesta execução/)
+    assert.match(html, /Ambiguous evidence/)
+    assert.doesNotMatch(html, /v2-evidence|Este teste passou nesta execução/)
+    answer(space, () => ({
+      jobs: [],
+      tests: [...tests, result('Unique', { message: 'only certain failure' })],
+      gap: '',
+    }))
+    assert.match(run(props(api + '&id=4582')), /only certain failure/)
   }
 })
 
@@ -363,6 +375,10 @@ test('a workflow retry invalidates the link and a job log is not test evidence',
   assert.match(shown, /vínculo entre teste e job é inconclusivo/)
   assert.doesNotMatch(shown, /unrelated log/)
   assert.doesNotMatch(run(props(address + '&job=9999')), /unrelated log/)
+  const byJob = run(props(address + '&job=' + String(job.id)))
+  assert.match(byJob, /unrelated log/)
+  assert.doesNotMatch(byJob, /stock message|test=stock[^"]*job=/)
+  assert.doesNotMatch(shown, /test=stock[^"]*job=/)
   detail.attempt = 2
   const changed = run(props(query))
   assert.match(changed, /execução foi atualizada/)
@@ -371,7 +387,14 @@ test('a workflow retry invalidates the link and a job log is not test evidence',
   assert.match(summary, /Resultado agregado/)
   assert.match(summary, /summary=1&amp;show=all/)
   assert.match(run(props(address + '&test=stock')), /Tentativa do fluxo 2/)
+  answer(space, () => ({
+    jobs: [{ ...job, status: 'failed' }],
+    tests: [result('ok', { status: 'passed' })],
+    gap: '',
+  }))
+  assert.match(run(props(address)), /unrelated log/)
+  assert.doesNotMatch(run(props(address + '&test=ok')), /unrelated log/)
   space.snapshot.pipelines.push({ ...detail, project: 'other/repo' })
   assert.match(run(props('id=4582')), /Execução não encontrada/)
-  assert.match(run(props(address)), /stock message/)
+  assert.match(run(props(address)), /unrelated log/)
 })

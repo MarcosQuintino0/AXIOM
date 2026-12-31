@@ -165,7 +165,13 @@ function provenance(page: RunPage, test: TestResult) {
     : 'Artefato desconhecido'
   return notice(
     'idle',
-    [run.project, attempt, artifact, 'Versão do produto não confirmada'].join(' · '),
+    [
+      run.project,
+      attempt,
+      artifact,
+      'Vínculo entre artefato e tentativa não confirmado',
+      'Versão do produto não confirmada',
+    ].join(' · '),
   )
 }
 
@@ -197,7 +203,7 @@ function content(props: Props, page: RunPage, job: Job | undefined, test: TestRe
         otherFailures(page, shown) +
         origin(page)
       : steps) +
-    (job && (page.params.has('job') || !page.detail?.tests?.length) ? jobLog(page, job) : '')
+    (job && (page.params.has('job') || job.status === 'failed') ? jobLog(page, job) : '')
   return `<section class="v2-surface" id="job">${title}${reportNotes(page)}${body}</section>`
 }
 

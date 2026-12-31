@@ -92,15 +92,14 @@ const tooMany = 'a execução tem mais jobs ou artefatos do que a AXIOM lê'
 const truncated = (data: unknown, items: unknown[]) =>
   isRecord(data) && Number(data.total_count) > items.length
 
-/** Running again publishes the same name twice. Only the newest report describes the run. */
-function newestReports(items: unknown[]) {
-  const newest = new Map<string, number>()
+/** Distinct archives can share a name. An id does not establish their chronology. */
+function reportIds(items: unknown[]) {
+  const ids = new Set<number>()
   for (const item of items.filter(isRecord)) {
-    const name = String(item.name)
-    if (!name.includes('junit') || item.expired !== false || !whole(item.id)) continue
-    newest.set(name, Math.max(item.id, newest.get(name) ?? 0))
+    if (String(item.name).includes('junit') && item.expired === false && whole(item.id))
+      ids.add(item.id)
   }
-  return [...newest.values()]
+  return [...ids]
 }
 
 /** Reads GitHub Actions through the GitHub CLI. AXIOM never sees or stores the token. */
@@ -118,7 +117,12 @@ export class GitHub {
       return { pipelines: [], gaps: [`GitHub, ${project}: ${message(error)}.`] }
     }
   }
-  async detail(project: string, id: number, finished: boolean): Promise<RunDetail> {
+  async detail(
+    project: string,
+    id: number,
+    finished: boolean,
+    attempt?: number,
+  ): Promise<RunDetail> {
     const base = `repos/${project}/actions/runs/${id}`
     try {
       const data = await this.json(base + '/jobs?per_page=100')
@@ -126,6 +130,16 @@ export class GitHub {
       const jobs = entries.flatMap((entry) => job(entry) ?? [])
       if (truncated(data, entries)) return { jobs, tests: undefined, gap: tooMany }
       if (!finished) return { jobs, tests: undefined, gap: '' }
+      // Artifacts are listed for the whole run. A retry might have published none.
+      if (attempt && attempt > 1)
+        return {
+          jobs,
+          tests: undefined,
+          gap:
+            'Tentativa do fluxo ' +
+            String(attempt) +
+            '. A tentativa de origem dos artefatos é desconhecida',
+        }
       return { jobs, ...(await this.report(project, base)) }
     } catch (error) {
       return { jobs: [], tests: undefined, gap: message(error) }
@@ -146,7 +160,7 @@ export class GitHub {
       const data = await this.json(base + '/artifacts?per_page=100')
       const items = isRecord(data) && Array.isArray(data.artifacts) ? data.artifacts : []
       if (truncated(data, items)) return { tests: undefined, gap: tooMany }
-      const found = newestReports(items)
+      const found = reportIds(items)
       if (!found.length)
         return { tests: undefined, gap: 'o pipeline não publicou um artefato com "junit" no nome' }
       // Every report counts: a failure in the second one must never disappear.
