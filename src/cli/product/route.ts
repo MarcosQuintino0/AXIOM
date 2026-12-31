@@ -86,7 +86,16 @@ const INTENTS: readonly Intent[] = [
     run: 'explicit',
     cues: [/\b(rod|execut|dispar)\w* (\w+ ){0,3}(regress\w*|suites?|testes automatizados)\b/],
   },
-  { skill: 'qa-automatizar', context: 'plan', run: 'explicit', cues: [/\bautomatiz\w*/] },
+  {
+    skill: 'qa-automatizar',
+    context: 'plan',
+    run: 'explicit',
+    // "Automatizados" describes existing tests. Only an authoring request adds this step.
+    cues: [
+      /\bautomatiz(?!ad[oa]s?\b)\w*/,
+      /\b(cri(?:e|ar|em)|escrev(?:a|er|am)|corr(?:ija|igir|ijam)|ajust(?:e|ar|em)|ampli(?:e|ar|em)) (\w+ ){0,3}testes? automatizados?\b/,
+    ],
+  },
   {
     skill: 'qa-revisar',
     context: 'investigate',

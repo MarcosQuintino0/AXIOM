@@ -295,3 +295,18 @@ test('a separate direct order can precede a regression search and remains subjec
     clarify: true,
   })
 })
+
+test('running existing automated tests must not request authoring', () => {
+  for (const request of ['Execute os testes automatizados', 'rode testes automatizados de API']) {
+    assert.deepEqual(routeRequest(request), suite, request)
+  }
+  assert.deepEqual(routeRequest('investigue falhas nos testes automatizados'), investigate)
+  assert.deepEqual(routeRequest('planeje testes automatizados').skills, ['qa-planejar'])
+  assert.deepEqual(routeRequest('crie testes automatizados de API').skills, ['qa-automatizar'])
+  assert.deepEqual(routeRequest('corrija os testes automatizados').skills, ['qa-automatizar'])
+  assert.deepEqual(routeRequest('automatize a busca e rode os testes automatizados').skills, [
+    'qa-regressao',
+    'qa-automatizar',
+  ])
+  assert.deepEqual(routeRequest('não execute testes automatizados'), none)
+})

@@ -8,9 +8,10 @@ As jornadas e os pareceres são ilustrativos e independem do histórico de medi�
 
 ## Painel completo
 
-Com Node 24, `npm ci` e [Chromium instalado](padroes.md), execute
-`npm run dashboard` e abra `artifacts/dashboard/index.html`. O comando
-executa o perfil completo de candidata e inclui os resultados dessa execução.
+Abra o artefato `artifacts/dashboard/index.html` já gerado. O comando
+`npm run dashboard` executa o perfil completo de candidata com Node 24 e
+[Chromium](padroes.md). Agentes não podem rodá-lo localmente. Para consultar
+somente as skills, siga o [procedimento local](#somente-skills-e-histórico).
 O arquivo é autônomo, funciona offline e pode ser aberto no celular.
 
 Comece em **Metas de excelência**. Escolha a área e leia a pergunta de cada ficha.
