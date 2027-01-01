@@ -11,35 +11,35 @@ Não há mais nenhum passo até o parecer. O painel roda uma investigação por 
 
 ## O que acontece
 
-| Passo | O que acontece |
-| --- | --- |
-| Entender | A IA lê o pedido, as imagens, o código, o Acervo e os chamados antigos e acha a entrega no Git |
-| Subir as versões | A AXIOM sobe a entregue e a anterior em cópias descartáveis, com os mesmos dados, enquanto a IA lê |
-| Investigar | A IA testa o que quiser, do jeito que quiser, e anota todo problema que achar, novo ou antigo. Cada teste roda nas duas versões, do estado inicial, e a AXIOM mostra tudo o que mudou |
-| Ver o que faltou | Só depois do primeiro parecer, a AXIOM roda sozinha os testes guardados de outras investigações e mostra o que deu diferente, as regras que a IA não citou e os casos que costumam quebrar. A IA testa mais se fizer sentido |
-| Conferir as provas | A AXIOM recusa o que os testes não sustentam e pede explicação do que sumiu de uma versão para a outra |
+| Passo              | O que acontece                                                                                                                                                                                                                                                                                              |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Entender           | A IA lê o pedido, as imagens, o código, o Acervo e os chamados antigos e acha a entrega no Git                                                                                                                                                                                                              |
+| Subir as versões   | A AXIOM sobe a entregue e a anterior em cópias descartáveis, com os mesmos dados, enquanto a IA lê                                                                                                                                                                                                          |
+| Investigar         | A IA testa o que quiser, do jeito que quiser, e anota todo problema que achar, novo ou antigo. Cada teste roda nas duas versões, do estado inicial, e a AXIOM mostra tudo o que mudou                                                                                                                       |
+| Ver o que faltou   | Só depois do primeiro parecer, a AXIOM roda sozinha os testes guardados de outras investigações e mostra o que deu diferente, falhou ou não rodou, e as regras que a IA não citou. Em uma busca, lembra também onde telas costumam quebrar. Sem novidade, não mostra nada. A IA testa mais se fizer sentido |
+| Conferir as provas | A AXIOM recusa o que os testes não sustentam e pede explicação do que sumiu de uma versão para a outra                                                                                                                                                                                                      |
 
 Há quatro tipos de pedido. A IA reconhece o tipo pelo texto:
 
-| Pedido | O parecer responde |
-| --- | --- |
-| Chamado | Atendeu? Quebrou algo? |
-| Liberação | Dá para liberar? |
-| Tela ou área | O que está quebrado? |
-| Pergunta | É regra ou defeito? |
+| Pedido       | O parecer responde     |
+| ------------ | ---------------------- |
+| Chamado      | Atendeu? Quebrou algo? |
+| Liberação    | Dá para liberar?       |
+| Tela ou área | O que está quebrado?   |
+| Pergunta     | É regra ou defeito?    |
 
 O código original só é lido. O teste não sai deste computador, e o sistema sob teste recebe uma rede que recusa a internet.
 
 ## Ler o parecer
 
-| Resultado | Quando |
-| --- | --- |
-| Aprovado | O pedido foi provado e nada novo quebrou |
-| Aprovado com ressalva | Há uma perda que a documentação, o Acervo aprovado ou um texto do próprio produto já avisava antes da entrega, algo que já estava errado antes passou a falhar de outro jeito, uma parte do pedido não funciona e já não funcionava, ou um teste que passava antes foi descartado. Uma pessoa decide |
-| Aprovado sem comparar com a versão anterior | O pedido foi provado, mas só a versão entregue rodou. Uma regressão pode ter passado |
-| Reprovado | O pedido não foi atendido, ou a entrega criou um defeito. Em "dá para liberar?", só defeito novo reprova, e o que já existia aparece à parte. Um defeito antigo que passou a acontecer onde antes funcionava é novo |
-| Inconclusivo | Faltou prova. O parecer diz qual |
-| Defeitos encontrados, Nenhum defeito encontrado ou Respondido | Busca e pergunta, que não têm entrega para aprovar |
+| Resultado                                                     | Quando                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Aprovado                                                      | O pedido foi provado e nada novo quebrou                                                                                                                                                                                                                                                             |
+| Aprovado com ressalva                                         | Há uma perda que a documentação, o Acervo aprovado ou um texto do próprio produto já avisava antes da entrega, algo que já estava errado antes passou a falhar de outro jeito, uma parte do pedido não funciona e já não funcionava, ou um teste que passava antes foi descartado. Uma pessoa decide |
+| Aprovado sem comparar com a versão anterior                   | O pedido foi provado, mas só a versão entregue rodou. Uma regressão pode ter passado                                                                                                                                                                                                                 |
+| Reprovado                                                     | O pedido não foi atendido, ou a entrega criou um defeito. Em "dá para liberar?", só defeito novo reprova, e o que já existia aparece à parte. Um defeito antigo que passou a acontecer onde antes funcionava é novo                                                                                  |
+| Inconclusivo                                                  | Faltou prova. O parecer diz qual                                                                                                                                                                                                                                                                     |
+| Defeitos encontrados, Nenhum defeito encontrado ou Respondido | Busca e pergunta, que não têm entrega para aprovar                                                                                                                                                                                                                                                   |
 
 Cada defeito traz os passos, o esperado, o obtido e o valor na versão anterior. Defeito de tela traz também o print com o lugar circulado e o vídeo. O parecer separa quatro coisas: o defeito novo, o que já existia, a suspeita que nenhum teste provou e o que ficou sem testar. Ele também lista os testes descartados, com o motivo, e diz quais vieram de outras investigações.
 
@@ -51,7 +51,7 @@ A receita é feita uma vez por produto, e a IA pode escrevê-la: numa sessão do
 
 `receita.json` diz como compilar e subir:
 
-~~~json
+```json
 {
   "descricao": "O que a IA precisa saber para usar o sistema: rotas, pessoas, dados que já existem.",
   "servicos": [
@@ -69,10 +69,12 @@ A receita é feita uma vez por produto, e a IA pode escrevê-la: numa sessão do
   "guardar": [],
   "repor": [],
   "juntos": 2,
-  "configuracoes": { "estoque": { "descricao": "controle de estoque ligado", "ambiente": { "ESTOQUE": "1" } } },
+  "configuracoes": {
+    "estoque": { "descricao": "controle de estoque ligado", "ambiente": { "ESTOQUE": "1" } }
+  },
   "desligado": ["envio de e-mail"]
 }
-~~~
+```
 
 - `{copia}` é a pasta com o código daquela versão, `{dados}` é a pasta de dados, `{porta}` é uma porta livre, `{receita}` é a pasta da receita, `{versao}` é `anterior` ou `entregue`, e `{url:api}` é o endereço de outro serviço.
 - `repositorio` é o nome cadastrado em **Repositórios**.
@@ -86,23 +88,25 @@ A receita é feita uma vez por produto, e a IA pode escrevê-la: numa sessão do
 
 `apoio.mjs` cria os dados iniciais e diz como cada pessoa entra:
 
-~~~js
+```js
 export async function semear({ pedir }) {
   await pedir('POST /cadastro', { corpo: { usuario: 'ana', senha: 'senha-de-teste' } })
 }
 export async function entrar({ pedir }, pessoa) {
-  const { corpo } = await pedir('POST /entrar', { corpo: { usuario: pessoa, senha: 'senha-de-teste' } })
+  const { corpo } = await pedir('POST /entrar', {
+    corpo: { usuario: pessoa, senha: 'senha-de-teste' },
+  })
   return { Authorization: `Bearer ${corpo.token}` }
 }
-~~~
+```
 
 Se o produto tem telas, acrescente `entrarNaTela({ pagina, pedir, url }, pessoa)`, que preenche a tela de entrada com o [Playwright](https://playwright.dev/docs/locators). Nos cabeçalhos da resposta, `set-cookie` traz um cookie por linha.
 
 Prove a receita antes de usar. O comando sobe as duas versões, confere que `privado` recusa quem não entrou, entra com cada pessoa repete tudo a partir do estado inicial e passa uma vez por cada configuração:
 
-~~~bash
+```bash
 npm run axiom:receita -- PRODUTO
-~~~
+```
 
 Use apenas contas e dados sintéticos. Um serviço que envia mensagens ou cobra precisa ser desligado na receita. A compilação roda com a rede do computador, porque pode instalar dependências.
 

@@ -5,7 +5,7 @@ import test from 'node:test'
 import { readDiff } from '../../src/modules/axiom/investigate/changes.js'
 import { judges } from '../../src/modules/axiom/investigate/opinion.js'
 import { filledBy, reachOf } from '../../src/modules/axiom/investigate/reach.js'
-import { reminders } from '../../src/modules/axiom/investigate/second-look.js'
+import { secondLook } from '../../src/modules/axiom/investigate/second-look.js'
 
 const panel = `class Panel
 {
@@ -100,7 +100,7 @@ void test('each language fills a name in its own way', () => {
     assert.deepEqual(filledBy(other), [])
 })
 
-void test('the plan of a ticket asks for what receives the new value', () => {
+void test('a change tells its new lines, and only a search gets the usual weak points', () => {
   const diff = `diff --git a/src/painel.php b/src/painel.php
 --- a/src/painel.php
 +++ b/src/painel.php
@@ -112,12 +112,9 @@ void test('the plan of a ticket asks for what receives the new value', () => {
 +two
 `
   assert.deepEqual(readDiff(diff)[0]?.lines, [6, 21, 22])
-  const reaches = [{ file: 'src/painel.php', names: ['$today'] }]
-  const lines = reminders('chamado', reaches)
-  assert.match(lines.at(-1) ?? '', /\$today em painel\.php/)
-  assert.equal(reminders('liberacao', []).length, lines.length - 1)
-  assert.match(reminders('busca', reaches)[0] ?? '', /texto difícil/)
-  assert.deepEqual(reminders('pergunta', reaches), [])
   const kinds = ['chamado', 'liberacao', 'busca', 'pergunta'] as const
   assert.deepEqual(kinds.map(judges), [true, true, false, false])
+  const shown = kinds.map((kind) => secondLook({ kind, saved: [], rules: [], others: 0 }))
+  assert.deepEqual(shown.map(Boolean), [false, false, true, false])
+  assert.match(shown[2] ?? '', /texto difícil/)
 })

@@ -3,17 +3,10 @@
  * comes before the investigation narrows it. Nothing here is an obligation: the review has its own.
  */
 import { resultText } from './answer.js'
-import { judges, type Opinion } from './opinion.js'
-import type { Reach } from './reach.js'
+import type { Opinion } from './opinion.js'
 import { failures, regressions, type TestResult } from './review.js'
 import type { Rule } from './rules.js'
 
-/** A new option is usually tested alone, and it breaks together with what was already there. */
-const ofDeliveries = [
-  'o que é novo junto com os outros campos que a mesma ação já aceitava, em cada caso ou destino que o pedido cita',
-  'o que é novo em um dado fora do estado comum: já concluído, vazio, repetido ou sem o padrão',
-  'o que é novo em outra ordem, duas vezes seguidas ou com vários itens de uma vez',
-]
 /** A search has no change to follow, so these say where a screen that looks fine usually breaks. */
 const ofSearches = [
   'cada campo com texto difícil, relido depois de salvar: acento, aspas, < e &, só espaços, muito longo e vazio',
@@ -23,27 +16,6 @@ const ofSearches = [
   'as bordas: começo e fim exatos, zero, máximo, virada do dia e do mês',
   'quem pode e quem não pode fazer cada ação, pela tela e pelo serviço',
 ]
-const shownPlaces = 8
-
-/** Questions that are worth asking of any request of this kind. */
-export function reminders(
-  kind: Opinion['kind'],
-  reaches: readonly Pick<Reach, 'file' | 'names'>[],
-): string[] {
-  if (kind === 'busca') return ofSearches
-  if (!judges(kind)) return []
-  const places = reaches
-    .slice(0, shownPlaces)
-    .map(({ file, names }) => `${names.join(', ')} em ${file.split('/').at(-1)}`)
-  const more = reaches.length - places.length
-  if (more > 0) places.push(`e mais ${more} arquivos da lista do ambiente`)
-  return places.length
-    ? [
-        ...ofDeliveries,
-        `o que não mudou no código e recebe um valor calculado de outro jeito, no caso em que o antigo e o novo mais se afastam: ${places.join('; ')}`,
-      ]
-    : ofDeliveries
-}
 
 const listed = (title: string, lines: readonly string[]) =>
   lines.length ? [`${title}\n${lines.map((line) => `- ${line}`).join('\n')}`] : []
@@ -60,12 +32,13 @@ const isNews = (result: TestResult) => {
 
 /** Only what came out different, what fails in both versions and what could not run. */
 function savedText(results: readonly TestResult[]) {
-  if (!results.length) return []
   const news = results.filter(isNews)
   const others = results.filter((it) => !news.includes(it))
   const stopped = others.filter(({ after }) => after.error)
   const old = others.filter((it) => !it.after.error && failures(it).length)
   const calm = others.length - stopped.length - old.length
+  // Nothing new is worth a turn of the investigator. The report tells how many ran.
+  if (calm === results.length) return []
   return [
     `A AXIOM rodou nas duas versões os testes guardados de outras investigações que passam por aqui. Total: ${results.length}. Passaram e responderam igual: ${calm}.`,
     ...(news.length
@@ -88,27 +61,18 @@ function savedText(results: readonly TestResult[]) {
 }
 
 export interface Missing {
-  opinion: Opinion
+  kind: Opinion['kind']
   /** Tests of other investigations that AXIOM ran now. */
   saved: readonly TestResult[]
   rules: readonly Rule[]
   /** How many other rules are also near. */
   others: number
-  reaches: readonly Reach[]
 }
 
 /** The whole text, or empty when there is nothing to show. */
-export function secondLook({ opinion, saved, rules, others, reaches }: Missing) {
-  const open = [
-    ...opinion.untested,
-    ...opinion.suspicions.map(({ title, why }) => `suspeita: ${title}${why && `. ${why}`}`),
-  ]
+export function secondLook({ kind, saved, rules, others }: Missing) {
   const more = others ? [`e mais ${others} trechos parecidos na documentação`] : []
   const parts = [
-    ...listed(
-      'Você deixou isto em aberto. O que dá para testar aqui, teste agora. Se é um problema que você viu, ele é defeito com prova ou suspeita, e não "não testado":',
-      open,
-    ),
     ...savedText(saved),
     ...listed(
       'Regras ligadas a este caso que você não citou. Confira as que puderem estar quebradas:',
@@ -121,7 +85,7 @@ export function secondLook({ opinion, saved, rules, others, reaches }: Missing) 
     ),
     ...listed(
       'Onde casos parecidos costumam quebrar. Teste o que existe aqui e você ainda não testou:',
-      reminders(opinion.kind, reaches),
+      kind === 'busca' ? ofSearches : [],
     ),
   ]
   return parts.join('\n\n')

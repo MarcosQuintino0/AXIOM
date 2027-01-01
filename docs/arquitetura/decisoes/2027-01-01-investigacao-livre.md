@@ -15,13 +15,14 @@ A leitura das conversas mostrou três causas:
 Alternativas descartadas:
 
 - Acrescentar uma pergunta fixa para cada defeito perdido. Cada uma custa em todos os pedidos e só serve para o caso que a criou.
+- Manter as perguntas fixas das entregas e a lista do que ficou em aberto depois do parecer. Em nove chamados, elas custaram uma rodada a mais e não trouxeram nenhum defeito.
 - Mostrar a memória e as regras no começo. Nas medições, a IA passou a consultar em vez de testar e levou o dobro do tempo.
 
 ## Decisão
 
 - **Sem plano.** A instrução diz qual pergunta cada tipo de pedido responde, como investigar e quando parar. Os comandos são `git`, `ambiente`, `testar` e `conferir`.
 - **Quatro tipos de pedido:** chamado, liberação, tela ou área e pergunta. Os dois primeiros são aprovados ou reprovados.
-- **O programa fala depois.** No primeiro `conferir`, uma vez só, a AXIOM devolve o que a IA deixou em aberto, roda os testes guardados nas duas versões, mostra o que deu diferente, as regras que ela não citou e os casos que costumam quebrar. Nada disso é obrigação.
+- **O programa fala depois.** No primeiro `conferir`, uma vez só, a AXIOM roda os testes guardados nas duas versões e mostra só o que deu diferente, falhou ou não rodou, com as regras que a IA não citou. Em uma busca, lembra também onde telas costumam quebrar. Sem novidade, o parecer segue direto. Nada disso é obrigação.
 - **Explicação só do que sumiu, falhou ou virou acusação.** O que apenas mudou de valor aparece na resposta do teste e não volta como cobrança. A mesma perda em vários passos é uma linha só.
 - **Problema notado tem lugar.** O parecer separa defeito novo, defeito que já existia e suspeita sem prova.
 - **A origem do defeito vem da comparação.** Um resultado vazio nas duas versões não prova que o defeito é antigo quando o teste usa algo que a entrega criou.

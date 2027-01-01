@@ -81,7 +81,6 @@ void test('a delivery is compared with the place where it began, and its proof k
   })
   // What may be missing comes once, after the opinion, and asks for nothing when all is proved.
   const first = await room.command('conferir', ['trabalho/parecer.json'])
-  assert.match(first, /Você deixou isto em aberto[^]*Dois itens iguais/)
   assert.match(first, /Regras ligadas[^]*observação de cada item precisa aparecer/)
   assert.doesNotMatch(first, /Ainda falta|frete/)
   assert.equal(

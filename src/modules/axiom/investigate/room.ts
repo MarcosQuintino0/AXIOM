@@ -15,7 +15,7 @@ import { readGit } from './git-reader.js'
 import { judges, type Opinion, readOpinion } from './opinion.js'
 import { aFewAtOnce, Pair } from './pair.js'
 import { PastRuns } from './past-runs.js'
-import { type Reach, reachesOf, reachText } from './reach.js'
+import { reachesOf, reachText } from './reach.js'
 import { type Recipe, setupOf } from './recipe.js'
 import { Repeats } from './repeats.js'
 import { goneFrom, review, type TestResult } from './review.js'
@@ -61,7 +61,6 @@ const titleOf = (source: string, file: string) =>
 export class Room {
   deliveries: Delivery[] = []
   changes: Change[] = []
-  private reaches: Reach[] = []
   opinion: Opinion | undefined
   readonly results = new Map<string, TestResult>()
   /** Every run, including the ones that a correction replaced. */
@@ -179,7 +178,6 @@ export class Room {
     this.pending = [unchecked]
     this.deliveries = found.map(({ repository, before, after }) => ({ repository, before, after }))
     this.changes = []
-    this.reaches = []
     const lists: string[] = []
     for (const { repository, before, after, note } of found) {
       if (!before) continue
@@ -188,7 +186,6 @@ export class Room {
       this.changes.push(...changes)
       const list = changesText(changes, await usesOf(code, after, changes))
       const reaches = await reachesOf(code, after, changes)
-      this.reaches.push(...reaches)
       lists.push(
         `Mudanças em ${this.shortName(repository)} (${before.slice(0, 9)}..${after.slice(0, 9)}):${note}\n${list}${reaches.length ? `\n\nO valor novo também entra em linhas que não mudaram:\n${reachText(reaches)}` : ''}`,
       )
@@ -339,7 +336,7 @@ export class Room {
     )
     const saved = await this.remember(changes, subject)
     const near = missingRules(documentation, changes, subject)
-    return secondLook({ opinion, saved, ...near, reaches: this.reaches })
+    return secondLook({ kind: opinion.kind, saved, ...near })
   }
 
   /** Run again, in both versions, the tests of other investigations that go through the same place. */

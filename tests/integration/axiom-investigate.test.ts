@@ -64,9 +64,8 @@ void test('one click finds the lost field, proves it and keeps the test for the 
   assert.match(environment, /servidor\.mjs/)
   assert.match(environment, /somar/)
   // Before the opinion, nothing says what to test.
-  assert.doesNotMatch(environment + tested, /observação de cada item|outros campos/)
+  assert.doesNotMatch(environment + tested, /observação de cada item/)
   assert.match(refused, /observação de cada item/)
-  assert.match(refused, /o que é novo junto com os outros campos/)
   assert.doesNotMatch(refused, /frete/)
   assert.match(tested, /obs sumiu/)
   assert.doesNotMatch(tested, /hora/)
