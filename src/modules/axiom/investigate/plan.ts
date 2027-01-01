@@ -65,7 +65,7 @@ export const judges = (kind: Kind | undefined) => kind === 'chamado' || kind ===
 
 /** A new option is usually tested alone, and it breaks together with what was already there. */
 const ofDeliveries = [
-  'O que é novo junto com os outros campos que a mesma ação já aceitava, no mesmo pedido: todos são gravados e voltam na leitura',
+  'O que é novo junto com os outros campos que a mesma ação já aceitava, no mesmo pedido, em cada caso ou destino que o pedido cita e não só no mais simples: todos são gravados e voltam na leitura',
   'O que é novo em um dado que não está no estado comum: já concluído, vazio, repetido ou sem o padrão',
   'O que é novo em outra ordem, duas vezes seguidas ou com vários itens de uma vez',
 ]
