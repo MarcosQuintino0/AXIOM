@@ -19,6 +19,8 @@ export interface TestResult {
   differences: Difference[]
   /** It came from another investigation, so only what it shows as new asks for an answer. */
   saved?: boolean
+  /** Checks that change from one run to the next, and whether the previous version also failed. */
+  unsteady?: ReadonlyMap<string, boolean>
 }
 export type Results = ReadonlyMap<string, TestResult>
 /** Born in this delivery, older than it, or without a previous version to tell. */
@@ -77,6 +79,9 @@ const meetsNew = (result: TestResult) =>
   result.after.checks.some((check) => fixed(result, check) && isAbsent(twin(result, check)!))
 
 function checkOrigin(result: TestResult, now: Check): Origin {
+  const failedBefore = result.unsteady?.get(now.name)
+  // What only happens sometimes may have passed by luck, so one pass proves no regression.
+  if (failedBefore !== undefined) return failedBefore ? 'antes' : 'indeterminada'
   const old = twin(result, now)
   if (!old) return 'indeterminada'
   if (old.passed) return 'entrega'

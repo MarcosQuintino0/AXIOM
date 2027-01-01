@@ -84,7 +84,7 @@ export class Repeats {
   /** A defect only counts when both versions behave the same way again from the initial data. */
   async confirm(
     pair: Runner,
-    { defects }: Pick<Opinion, 'defects'>,
+    { defects, explanations }: Pick<Opinion, 'defects' | 'explanations'>,
     results: Results,
     { fileOf, onProgress }: { fileOf: (id: string) => string; onProgress: (text: string) => void },
   ): Promise<string[]> {
@@ -111,10 +111,17 @@ export class Repeats {
         then.map((ran) => passedIn(ran, name)),
       )
     })
-    const texts = other.map(
-      ({ title, name }) =>
-        `"${title}": na repetição, "${name}" deu outro resultado. Ele não é estável: ache a condição que o causa`,
-    )
+    for (const { result, name } of other) {
+      const [, oldAgain] = this.seconds.get(fileOf(result.id)) ?? []
+      const failed = [result.before, oldAgain].some((ran) => passedIn(ran, name)?.includes(false))
+      result.unsteady = new Map([...(result.unsteady ?? []), [name, failed]])
+    }
+    const texts = other
+      .filter(({ result }) => !explanations[`instavel ${result.id}`])
+      .map(
+        ({ title, name, result: { id } }) =>
+          `"${title}": na repetição, "${name}" deu outro resultado. Ache a condição que o causa. Se o defeito só acontece às vezes, como em ações ao mesmo tempo, diga quando em "explicacoes", na chave "instavel ${id}"`,
+      )
     return [...new Set(texts)]
   }
 }
