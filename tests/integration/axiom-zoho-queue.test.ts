@@ -316,6 +316,50 @@ test('one click sends the whole ticket to the investigation and keeps it beside 
   assert.equal(received.length, 1, 'a ticket that was not read is never investigated')
 })
 
+test('pictures already read on this computer go to the investigation, and nothing else is read', async (t) => {
+  const received: Parameters<Investigate>[0][] = []
+  const investigate: Investigate = async (request) => {
+    received.push(request)
+    return deliver(request, sampleReport())
+  }
+  const { space, service, configure, page, submit, folder } = await panel(t, {
+    allowAssistant: true,
+    investigate: { investigate },
+  })
+  const { Gallery } = await import('../../src/modules/axiom/zoho/gallery.js')
+  let reads = 0
+  const gallery = new Gallery('test', 'alpha', {
+    loginMedia: async () => {},
+    forgetMedia: async () => {},
+    readMedia: async (_, __, { refs }) => {
+      reads++
+      return refs.map(({ id }) => ({ id, mime: 'image/png', body: Buffer.from('fake image') }))
+    },
+  })
+  Object.defineProperty(space, 'gallery', { value: gallery })
+  const file = { TASK_ID: '3010', RESOURCE_ID: 'resource-private', SIZE: 10 }
+  service.files.set('3010', [{ ...file, FILENAME: 'Total errado.png', EXTENSION: 'png' }])
+  prepared(space, folder)
+  await configure()
+  await page('?view=ticket&id=3010')
+  const finished = async () => {
+    while (space.investigations?.working()) await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+  await submit('investigate-ticket', { id: '3010' })
+  await finished()
+  assert.equal(reads, 0, 'the click never opens Zoho to get a picture')
+  await submit('zoho-media-load', { ticket: '3010' })
+  await submit('investigate-ticket', { id: '3010' })
+  await finished()
+  const [closed, open] = received
+  assert.equal(closed?.pictures, undefined)
+  assert.match(closed?.request ?? '', /que não foram abertos:\n- Total errado\.png/)
+  assert.match(open?.request ?? '', /na pasta `imagens\/`:\n- Total errado\.png/)
+  const picture = join(open?.pictures ?? '', '1-Total-errado.png')
+  assert.equal(readFileSync(picture, 'utf8'), 'fake image')
+  assert.equal(reads, 1)
+})
+
 test('a part that Zoho does not give becomes a gap and never an empty answer', async (t) => {
   const { page, configure, service, folder, space } = await panel(t, { allowAssistant: true })
   prepared(space, folder)
