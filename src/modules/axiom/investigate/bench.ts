@@ -62,6 +62,10 @@ const systemFacts =
 /** Folder that Node must read so that the runner finds the browser client. */
 const program = () => fileURLToPath(new URL('../../../../', import.meta.url))
 
+/** What a test may read, as Node asks for it. */
+const readable = (folders: string[]) =>
+  [program(), ...folders, ...systemFacts].map((path) => `--allow-fs-read=${path}`)
+
 async function answers(address: string) {
   try {
     const signal = AbortSignal.timeout(3000)
@@ -270,20 +274,13 @@ export class Instance {
     }
     const file = join(folder, 'tarefa.json')
     writeFileSync(file, JSON.stringify(job))
-    const readable = [
-      program(),
-      folder,
-      recipe.folder,
-      ...(test ? [dirname(test)] : []),
-      ...systemFacts,
-    ]
     const running = this.launch({
       command: [
         process.execPath,
         '--permission',
         // Newer versions of Node also close the network, and the runner has its own rule for it.
         ...(process.allowedNodeEnvironmentFlags.has('--allow-net') ? ['--allow-net'] : []),
-        ...readable.map((path) => `--allow-fs-read=${path}`),
+        ...readable([folder, recipe.folder, ...(test ? [dirname(test)] : [])]),
         `--allow-fs-write=${folder}`,
         '--disable-warning=ExperimentalWarning',
         '--disable-warning=SecurityWarning',
