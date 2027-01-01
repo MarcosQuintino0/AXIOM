@@ -19,5 +19,12 @@
     "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/170",
     "replacement": "tests/unit/axiom-views-runs.test.ts",
     "replacementHash": "1524171e028bfd82963af5b25639f3db9dc14175cc86a06dee468af1f78714bc"
+  },
+  {
+    "id": "78920f769b4d26bf468253529a516daff8e79dacd55b258bf6bd8179dfa6ed92",
+    "reason": "O menu \"Investigações\" de um produto cadastrado agora abre a página nova. O mesmo teste continua conferindo que ele existe, aponta para o próprio produto e nunca leva às missões da demonstração.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/170",
+    "replacement": "tests/integration/axiom-missions.test.ts",
+    "replacementHash": "97d436e9eb7d77bd8c4011f96339e47c63f13ac14c16ed29713fa7db4350f3e9"
   }
 ]

@@ -128,6 +128,7 @@ export const scriptedAgent =
     const stdout = new PassThrough()
     const stderr = new PassThrough()
     const closed: ((code: number | null) => void)[] = []
+    let dead = false
     const run = (...args: string[]) =>
       new Promise<string>((done) => {
         const child = spawn(process.execPath, ['axiom.mjs', ...args], { cwd })
@@ -139,6 +140,7 @@ export const scriptedAgent =
       // type rationale: the client under test writes this message.
       const { message } = JSON.parse(line) as { message: { content: string } }
       await say(message.content, run)
+      if (dead) return
       const result = { type: 'result', subtype: 'success', num_turns: 2, total_cost_usd: 0.1 }
       stdout.write(JSON.stringify({ ...result, ...outcome }) + '\n')
     }
@@ -154,6 +156,7 @@ export const scriptedAgent =
       stderr,
       // A dead client answers nothing, even when a command of the room is still running.
       kill: () => {
+        dead = true
         closed.forEach((listener) => listener(null))
         return true
       },

@@ -52,6 +52,13 @@ const runner = () => {
   return fileURLToPath(new URL(typed ? './kit.ts' : './kit.js', import.meta.url))
 }
 
+/**
+ * The browser client asks Linux whether it runs inside Windows, and stops when it may not ask. Both
+ * files only tell that.
+ */
+const systemFacts =
+  process.platform === 'linux' ? ['/proc/sys/fs/binfmt_misc/WSLInterop', '/run/WSL'] : []
+
 /** Folder that Node must read so that the runner finds the browser client. */
 const program = () => fileURLToPath(new URL('../../../../', import.meta.url))
 
@@ -263,7 +270,13 @@ export class Instance {
     }
     const file = join(folder, 'tarefa.json')
     writeFileSync(file, JSON.stringify(job))
-    const readable = [program(), folder, recipe.folder, ...(test ? [dirname(test)] : [])]
+    const readable = [
+      program(),
+      folder,
+      recipe.folder,
+      ...(test ? [dirname(test)] : []),
+      ...systemFacts,
+    ]
     const running = this.launch({
       command: [
         process.execPath,
