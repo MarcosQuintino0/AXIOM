@@ -232,7 +232,7 @@ const reduced = (it: Accusation, { opinion, results }: Room) =>
   originOf(it, results) === 'antes' &&
   it.proofs.some(({ test }) => opinion?.doubts[`piorou ${test}`])
 
-/** Changes of value shown with a defect. What left is always shown. */
+/** Lines shown with a defect before the less important ones become a count. */
 const mostChanges = 5
 
 /** One test may show two things at once, and the title of the defect may tell only one of them. */
@@ -243,12 +243,14 @@ function blamed({ proofs }: Accusation, { opinion, results }: Room) {
     .filter(({ id, step }) => isBlamed(opinion?.differences[`${id}#${step}`]))
   const named = (id: string) => (line: string) =>
     tests.length > 1 ? `${results.get(id)?.title ?? id}: ${line}` : line
-  // What left comes first and always in full. A cut never happens in silence.
+  // What left and the first change of each step, which tells a refusal, are never cut.
   const lost = all.flatMap((it) => it.lost.map(named(it.id)))
-  const changed = all.flatMap((it) => it.changed.map(named(it.id)))
-  const shown = changed.slice(0, Math.max(0, mostChanges - lost.length))
-  const rest = changed.length - shown.length
-  return [...lost, ...shown, ...(rest ? [`e mais ${rest} que só mudaram de valor`] : [])]
+  const first = all.flatMap((it) => it.changed.slice(0, 1).map(named(it.id)))
+  const others = all.flatMap((it) => it.changed.slice(1).map(named(it.id)))
+  const shown = others.slice(0, Math.max(0, mostChanges - lost.length - first.length))
+  const rest = others.length - shown.length
+  const more = rest > 1 ? [`e mais ${rest} mudanças nos mesmos passos`] : others.slice(shown.length)
+  return [...lost, ...first, ...shown, ...more]
 }
 
 /** What the investigator concluded, with the evidence of each accusation. */

@@ -169,13 +169,24 @@ void test('an old defect that reaches a case that used to work is a new one ther
     { step: '1', label: 'GET /painel', lost: [], changed: values },
     { step: '5', label: 'tela painel', lost: ['mostrava: Reserva de sábado'], changed: [] },
     { step: '6', label: 'GET /total', lost: [], changed: ['total: 3 → 4'] },
+    {
+      step: '7',
+      label: 'GET /senha',
+      lost: [],
+      changed: ['era recusado (403) e passou a ser aceito (200)'],
+    },
   ]
   room.results.set('a', resultOf(same, same, many))
-  const marks = { 'a#1': 'defeito', 'a#5': 'defeito', 'a#6': 'defeito corrigido: o total' }
+  const marks = {
+    'a#1': 'defeito',
+    'a#5': 'defeito',
+    'a#6': 'defeito corrigido: o total',
+    'a#7': 'defeito corrigido só em parte',
+  }
   Object.assign(room, written('conferencia', { ...told, diferencas: marks }))
   const cut = reportText(reportOf({ ...ending, room, spent, untouched: true }))
   const listed =
-    /testado:\n\n- mostrava: Reserva de sábado\n- valor 0[\s\S]*- valor 3.*\n- e mais 3 que/
+    /testado:\n\n- mostrava: Reserva de sábado\n- valor 0.*\n- era recusado.*\n- valor 1.*\n- valor 2.*\n- e mais 4 mudanças/
   assert.match(cut, listed)
   assert.match(cut, /defeito corrigido: o total/)
 })

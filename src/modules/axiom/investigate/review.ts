@@ -261,7 +261,7 @@ function differenceProblems({ results, opinion }: Case) {
 
 /** Whether the investigator says that a difference is the defect itself. */
 export const isBlamed = (why = '') =>
-  /^defeito\b(?! (?:antigo )?(?:corrigido|resolvido))/i.test(why)
+  /^defeito\b(?! (?:antigo )?(?:corrigido|resolvido)(?!.*\bparte\b))/i.test(why)
 
 /** What the previous version showed, or what was explained as a defect, in one test. */
 function losses(id: string, { results, opinion }: Case) {
