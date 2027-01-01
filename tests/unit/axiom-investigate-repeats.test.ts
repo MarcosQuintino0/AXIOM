@@ -134,6 +134,12 @@ void test('a test that stopped in both versions is corrected, and not repeated',
   assert.match(text, /A tela onde parou:\n.*Referência/)
   assert.match(text, /Parou no mesmo lugar nas duas versões, então nada foi comparado/)
   assert.equal(text.match(/A tela onde parou/g)?.length, 1)
+  assert.doesNotMatch(text, /Cada corrida levou/)
+  const slow = { ...result, after: { ...after, started: 0, ended: 118_600 } }
+  assert.match(
+    answerText([slow], () => undefined),
+    /Cada corrida levou 119 s/,
+  )
   // Two stops in different places are a difference, and the product may be the cause of one.
   const apart = product(stopped('B', 'Erro interno'), stopped('A'))
   const found = await repeats.compare(apart, 'b.mjs', await apart.run())

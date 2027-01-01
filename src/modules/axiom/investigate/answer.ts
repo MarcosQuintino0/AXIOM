@@ -59,6 +59,15 @@ function comparisonText({ id, before, after, differences: found }: Omit<TestResu
     : '  As duas versões responderam igual em todos os passos.'
 }
 
+/** A volume test that is being corrected takes the same minutes each time, and the investigator has no clock. */
+function slowText({ started, ended }: Ran) {
+  const seconds = Math.round((ended - started) / 1000)
+  if (seconds < 30) return []
+  return [
+    `  Cada corrida levou ${seconds} s. Se for mudar este teste, acerte-o primeiro com poucos dados e deixe o tamanho que prova o caso para a última corrida.`,
+  ]
+}
+
 /** What one test showed, as the investigator reads it. */
 function resultText({ id, title, before, after, differences: found }: TestResult) {
   const shown = after.steps
@@ -71,6 +80,7 @@ function resultText({ id, title, before, after, differences: found }: TestResult
       ? [runText('anterior', stoppedAlike(after, before) ? { ...before, steps: [] } : before)]
       : []),
     runText('entregue', after),
+    ...slowText(after),
     ...shown,
     comparisonText({ id, before, after, differences: found }),
   ].join('\n')
