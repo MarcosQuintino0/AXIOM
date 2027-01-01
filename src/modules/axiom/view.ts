@@ -1,4 +1,5 @@
 import type { Center } from './center.js'
+import { href } from './design/html.js'
 import { isOpen } from './details.js'
 import { shell } from './shell.js'
 import { activities } from './views/activities.js'
@@ -7,6 +8,8 @@ import { coverageAlert, coverageScreens, isCoverageView } from './views/coverage
 import { flow } from './views/flow.js'
 import { history } from './views/history.js'
 import { deskHome, home } from './views/home.js'
+import { investigations } from './views/investigate.js'
+import { investigationRun } from './views/investigate-run.js'
 import { isolation } from './views/isolation.js'
 import { rule } from './views/knowledge-rule.js'
 import { deskLibrary, productLibrary } from './views/library.js'
@@ -37,6 +40,8 @@ const screens: ReadonlyMap<string, View> = new Map([
   ['simulate', simulate],
   ['ticket', ticket],
   ['flow', flow],
+  ['investigate', investigations],
+  ['investigate-run', investigationRun],
   // The address used before both lists became one screen.
   ['investigations', reports],
   ['reports', reports],
@@ -74,7 +79,9 @@ const sections = new Map([
   ...['activities', 'ticket', 'suites', 'suite', 'runs', 'run', 'history'].map(
     (view) => [view, 'home'] as const,
   ),
-  ...['reports', 'investigations', 'flow', 'failure'].map((view) => [view, 'missions'] as const),
+  ...['reports', 'investigations', 'flow', 'failure', 'investigate', 'investigate-run'].map(
+    (view) => [view, 'missions'] as const,
+  ),
   ['mission-note', 'release-notes'],
   ['mission-team', 'home'],
   ...[...coverageScreens.keys()].map((view) => [view, 'home'] as const),
@@ -107,6 +114,8 @@ const missionAliases = new Map([
   ['simulate', 'settings'],
   ['flow', 'missions'],
   ['investigations', 'missions'],
+  ['investigate', 'missions'],
+  ['investigate-run', 'missions'],
 ])
 const following = new Set(['home', 'suites', 'suite', 'runs', 'run', 'history'])
 const staleAfter = 30 * 60_000
@@ -120,11 +129,15 @@ function isReading(space: Workspace, view: string, id: string) {
   if (view === 'ticket') return !!queue?.detail(id).busy
   return view === 'home' && (!!queue?.busy || isMapping(space))
 }
+/** The list follows any investigation. The page of one of them follows only that one. */
+const isInvestigating = ({ investigations }: Workspace, id: string | null) =>
+  !!investigations?.working(id)
 /** Whether the page keeps itself current: a running flow, or a pipeline that can still change. */
 function isLive(space: Workspace, view: string, params: URLSearchParams) {
   if (view === 'flow')
     return !params.has('step') && space.active?.id === params.get('id') && !space.active?.paused
   if (isCoverageView(view)) return isMapping(space)
+  if (view.startsWith('investigate')) return isInvestigating(space, params.get('id'))
   return (
     isReading(space, view, params.get('id') ?? '') ||
     (following.has(view) && (space.details.loading || space.snapshot.pipelines.some(isOpen)))
@@ -183,12 +196,14 @@ export function render(space: Workspace, params: URLSearchParams, key: string, c
   const products = center?.entries() ?? []
   const page = pageOf({ space, params, key, view, id, center })
   const missions = center?.missionsOf(space)
+  // A registered product opens its own investigations. The fictional ones belong to the simulation.
+  const own = space.investigations ? href('investigate') : undefined
   return shell({
     ...page,
     // The menu of the clinic opens another product, whose counter does not belong here.
     waiting: missions && !space.options.desk ? 0 : page.waiting,
     product: space.profile.product,
-    missions,
+    missions: missions ?? own,
     products: products.map((item) => ({
       name: item.name,
       address: item.address,

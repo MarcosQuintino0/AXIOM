@@ -9,7 +9,6 @@ import {
   notice,
   pageTitle,
   trail,
-  v2Link,
 } from '../design/components.js'
 import { block, disclosure } from '../design/v2-detail.js'
 import { plural, when } from '../format.js'
@@ -25,7 +24,7 @@ import type { DetailView } from '../zoho/qa-queue.js'
 import type { Props } from './props.js'
 import { codeLink, owner, titleTags, typeTag } from './qa-parts.js'
 import { rereadTicket } from './qa-queue.js'
-import { investigatorContext, preparation } from './qa-ticket-context.js'
+import { investigateAction, investigatorContext, preparation } from './qa-ticket-context.js'
 import { sourceLink } from './ticket-source.js'
 import { zohoGallery } from './zoho-gallery.js'
 
@@ -182,11 +181,12 @@ const originOf = (url: string) =>
 
 /** Way back, marks, title and what the person must know before reading. */
 function heading(
-  { key, id }: Props,
+  props: Props,
   { product, listed }: { product: string; listed: boolean },
   view: DetailView,
   ticket: QueueTicket,
 ) {
+  const { key, id } = props
   const { details, problem } = view
   const top = trail(
     backLink(href('home') + '#fila-qa', 'Fila de QA'),
@@ -196,7 +196,7 @@ function heading(
   const title = pageTitle({
     title: ticket.title,
     subtitle: details ? `Lido: ${when(details.readAt)}` : 'Leitura em andamento',
-    actionsHtml: `<div class="v2-row">${originOf(ticket.url)}${v2Link({ href: '#investigar', label: 'Investigar', icon: 'scan-search', kind: 'primary', compact: true })}</div>`,
+    actionsHtml: `<div class="v2-row">${originOf(ticket.url)}${investigateAction(props)}</div>`,
   })
   const gone = listed
     ? ''
@@ -218,5 +218,5 @@ export function qaTicket(props: Props): string | undefined {
   if (!ticket) return undefined
   const versions = details?.confirmedReleases ?? []
   const main = details ? content(details, zohoGallery(props)) : pending(busy, problem)
-  return `<div class="v2-qa-page">${heading(props, { product: product.id, listed: listed !== undefined }, view, ticket)}${facts(ticket, details, versions)}<div class="v2-qa-cols"><div class="v2-stream">${main}</div><aside class="v2-stream" aria-label="Contexto do investigador">${details ? investigatorContext(details) : ''}${preparation(space, ticket, details)}</aside></div></div>`
+  return `<div class="v2-qa-page">${heading(props, { product: product.id, listed: listed !== undefined }, view, ticket)}${facts(ticket, details, versions)}<div class="v2-qa-cols"><div class="v2-stream">${main}</div><aside class="v2-stream" aria-label="Contexto do investigador">${details ? investigatorContext(details) : ''}${preparation(props, details)}</aside></div></div>`
 }

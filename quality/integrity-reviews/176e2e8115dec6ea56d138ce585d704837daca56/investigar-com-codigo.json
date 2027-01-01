@@ -1,0 +1,30 @@
+[
+  {
+    "id": "9e5eefe5f581e9a262dcc00ed51998575bb8d5ed6c7e92b6eb19fad14ed43cc3",
+    "reason": "A página do chamado avisava que a AXIOM não investigava chamados reais, o que deixou de ser verdade. O mesmo teste agora confere que, sem receita, a página diz o que falta e deixa o botão desligado.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/170",
+    "replacement": "tests/integration/axiom-zoho-queue.test.ts",
+    "replacementHash": "f4c38a0593919f1c12b8201f17ae64029aa568cbd240fb8815563039b70d118d"
+  },
+  {
+    "id": "fd8b5cf1f77a670353add7097cab1de892b8453a30d23c4bc116ea89f292d72d",
+    "reason": "O aviso \"Contexto preparado, com lacunas\" virou \"O chamado foi lido com lacunas, que vão junto no pedido\", porque o próximo passo agora é investigar. O mesmo teste continua conferindo a lista de lacunas e o novo aviso.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/170",
+    "replacement": "tests/integration/axiom-zoho-queue.test.ts",
+    "replacementHash": "f4c38a0593919f1c12b8201f17ae64029aa568cbd240fb8815563039b70d118d"
+  },
+  {
+    "id": "7710a881b7e9614061446e3c90a5f7896f0cb1b1a88c593d8debc39ec8dc5f9c",
+    "reason": "A página acrescenta o ano à data quando ela é de outro ano, então a verificação antiga falhava a partir de janeiro. A nova aceita a data com ou sem o ano e fixa também o dia.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/170",
+    "replacement": "tests/unit/axiom-views-runs.test.ts",
+    "replacementHash": "1524171e028bfd82963af5b25639f3db9dc14175cc86a06dee468af1f78714bc"
+  },
+  {
+    "id": "78920f769b4d26bf468253529a516daff8e79dacd55b258bf6bd8179dfa6ed92",
+    "reason": "O menu \"Investigações\" de um produto cadastrado agora abre a página nova. O mesmo teste continua conferindo que ele existe, aponta para o próprio produto e nunca leva às missões da demonstração.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/170",
+    "replacement": "tests/integration/axiom-missions.test.ts",
+    "replacementHash": "97d436e9eb7d77bd8c4011f96339e47c63f13ac14c16ed29713fa7db4350f3e9"
+  }
+]

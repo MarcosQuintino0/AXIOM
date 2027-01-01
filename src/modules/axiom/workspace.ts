@@ -11,6 +11,7 @@ import type { FailureLab } from './failure-lab/lab.js'
 import { GitHub } from './github.js'
 import type { Gate, Guard } from './guard.js'
 import { Inbox, scopeOf, ticketOf } from './inbox.js'
+import { type DeskOptions, Investigations } from './investigate/desk.js'
 import { Journal } from './journal.js'
 import { examples, exampleSource, type Snapshot } from './lab.js'
 import type { Missions } from './missions/engine.js'
@@ -45,6 +46,8 @@ export interface Options {
   desk?: Missions
   /** Agents, browser and pace of the coverage map. Production uses the defaults. */
   coverage?: CoverageOptions
+  /** How the registered products are investigated. Production uses the defaults. */
+  investigate?: DeskOptions
   /** Real runs of the synthetic automation of Mercado Demo. The workspace closes them. */
   failures?: FailureLab
 }
@@ -113,6 +116,8 @@ export class Workspace {
   readonly gallery: Gallery | undefined
   /** Coverage map. Only a registered product has sources to read. */
   readonly coverage: Coverage | undefined
+  /** Investigations of a registered product, with its code and its running system. */
+  readonly investigations: Investigations | undefined
   /** No startup query for other registered products in single-product mode. */
   zohoPending = false
   /** When the pipelines were last read. It changes more often than `updated`. */
@@ -147,8 +152,11 @@ export class Workspace {
           host ?? 'sprintsapi.zoho.com',
         ])
     this.notes = new ReleaseNoteStore(options.folder, noteScope, partition)
-    if (product && !options.demo)
-      this.coverage = new Coverage(this, resolve(options.folder), product.id, options.coverage)
+    if (product && !options.demo) {
+      const folder = resolve(options.folder)
+      this.coverage = new Coverage(this, folder, product.id, options.coverage)
+      this.investigations = new Investigations(this, folder, product.id, options.investigate)
+    }
     this.github = options.github ?? new GitHub()
     const example = options.demo ? exampleSource : this.github
     this.details = new Details(options.failures?.source ?? example)
@@ -344,6 +352,7 @@ export class Workspace {
   async close() {
     await this.gallery?.close()
     await this.coverage?.close()
+    await this.investigations?.close()
     this.active?.controller.abort()
     await this.task
     await this.options.desk?.close()

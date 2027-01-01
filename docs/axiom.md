@@ -7,7 +7,7 @@ O painel reúne chamados do Zoho Sprints, pipelines do GitHub Actions e do GitLa
 O menu tem Painel, Investigações, Biblioteca e Repositórios. Configurações fica no rodapé.
 
 - **Painel:** os chamados para investigar e os últimos 30 dias de cada automação. Clique em um dia para ver a execução, os jobs e o que o teste esperava e obteve. Nos produtos cadastrados, o [mapa de cobertura](axiom-mapa-cobertura.md) mostra o que já tem teste e o que falta.
-- **Investigações:** no Mercado Demo, as investigações com agentes. Nos outros produtos, o que precisa de decisão e todos os pareceres.
+- **Investigações:** no Mercado Demo, as investigações com agentes. Nos outros produtos, o pedido de uma nova [investigação](axiom-investigar.md), o que precisa de decisão e todos os pareceres.
 - **Biblioteca:** documentos, regras, chamados e código, por módulo.
 - **Repositórios:** o que está vinculado ao produto e o que os agentes podem fazer em cada um.
 - **Configurações:** quatro paletas, modo claro ou escuro, produtos, conexões e registros completos. Os cenários de laboratório aparecem só nas demonstrações.
@@ -61,7 +61,7 @@ Em um chamado com imagens compatíveis ou liberação associada, abra **Sessão 
 
 O leitor procura imagens PNG e JPEG nos anexos e na descrição do chamado principal. Confira no Zoho os demais formatos, imagens dos comentários e arquivos dos subitens. Uma leitura aceita até 20 imagens, 10 MiB por arquivo e 40 MiB no total. A galeria mantém em memória as imagens de um chamado por produto. Clique na miniatura para ampliar. O nome da liberação vem dos links visíveis nos detalhes do chamado. Quando a página não permite confirmar esse dado, o histórico continua identificado como tal.
 
-**Investigar** abre a preparação do contexto. **Baixar contexto** gera um arquivo JSON local com os textos lidos, referências de imagens e lacunas, sem os arquivos de imagem, credenciais ou links de download temporários. Esse arquivo pode conter dados privados. A consulta de um quadro não dispara testes, não envia dados a um modelo e não escreve no Zoho. **Criar Release Note** parte apenas do chamado original e sugere o modelo quando o tipo permite. A escolha é manual.
+**Investigar** envia o texto completo do chamado para uma [investigação](axiom-investigar.md) neste computador. A conversa com a IA usa a conta do Claude Code instalado. **Baixar contexto** gera um arquivo JSON local com os textos lidos, referências de imagens e lacunas, sem os arquivos de imagem, credenciais ou links de download temporários. Esse arquivo pode conter dados privados. A consulta de um quadro não dispara testes, não envia dados a um modelo e não escreve no Zoho. **Criar Release Note** parte apenas do chamado original e sugere o modelo quando o tipo permite. A escolha é manual.
 
 ## Regras dos agentes em cada repositório
 

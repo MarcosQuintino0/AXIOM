@@ -40,7 +40,7 @@ const ticket = `
 .v2-qa-long .v2-more>.v2-literal{margin-top:12px}
 .v2-qa-long>.v2-more[open]{margin-top:0}
 .v2-qa-cols aside .v2-block>p{margin-top:12px}
-.v2-qa-comments,.v2-qa-files,.v2-qa-ready{margin:0;padding:0;list-style:none}
+.v2-qa-comments,.v2-qa-files{margin:0;padding:0;list-style:none}
 .v2-qa-comments li,.v2-qa-files li{margin:0;padding:13px 0;border-top:1px solid var(--line)}
 .v2-qa-comments li:first-child,.v2-qa-files li:first-child{border-top:0;padding-top:0}
 .v2-qa-comments li>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:6px}
@@ -58,8 +58,6 @@ const ticket = `
 .v2-qa-counts th[scope=row]{text-align:left;font-weight:520}
 .v2-qa-counts thead td{border-bottom:1px solid var(--line)}
 .v2-qa-counts thead th{color:var(--text-muted);font-size:.8rem}
-.v2-qa-ready li{display:flex;align-items:flex-start;gap:9px;margin:0;padding:6px 0}
-.v2-qa-ready svg{flex:none;margin-top:3px;color:var(--tone-text)}
 .v2-qa-cols aside .v2-btn{margin-top:14px}
 .v2-qa-preview{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .v2-qa-preview>div{min-width:0;padding:14px 16px;border-radius:10px;background:var(--canvas);overflow-wrap:anywhere}

@@ -27,6 +27,7 @@ export interface BandProps {
   working: boolean
   icon: LucideName
   done: number
+  /** Zero when nobody knows how much is left. Then there is no bar. */
   total: number
   actionsHtml?: string
 }
@@ -35,7 +36,10 @@ export interface BandProps {
 export function band(props: BandProps) {
   const { position, text, working, icon, done, total, actionsHtml = '' } = props
   const now = `<div class="v2-band-now${working ? ' working' : ''}">${lucide(icon, 25)}<div><small>${esc(position)}</small><h2>${esc(text)}</h2></div></div>`
-  return `<section class="v2-block v2-band" id="now" aria-label="Andamento" tabindex="-1"><div class="v2-band-row">${now}${actionsHtml}</div><progress aria-label="Trabalho registrado" max="${total}" value="${done}"></progress></section>`
+  const bar = total
+    ? `<progress aria-label="Trabalho registrado" max="${total}" value="${done}"></progress>`
+    : ''
+  return `<section class="v2-block v2-band" id="now" aria-label="Andamento" tabindex="-1"><div class="v2-band-row">${now}${actionsHtml}</div>${bar}</section>`
 }
 
 export interface PhaseLink {

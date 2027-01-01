@@ -117,7 +117,7 @@ test('runs are grouped by day, filtered by status and keep the automation', asyn
   const { props } = await fixture(t)
   const all = runs(props())
   assert.match(all, /<h2>Rodando agora<\/h2>/)
-  assert.match(all, /de dezembro<\/h2>/)
+  assert.match(all, /<h2>23 de dezembro( de 2026)?<\/h2>/)
   assert.match(all, />Rodando <span>1<\/span>/)
   const failed = runs(props(api + '&status=failed'))
   assert.match(failed, />Falharam <span>2<\/span>/)

@@ -7,6 +7,7 @@ import { evolution } from './styles-evolution.js'
 import { flowStyles } from './styles-flow.js'
 import { galleryStyles } from './styles-gallery.js'
 import { inboxStyles } from './styles-inbox.js'
+import { investigateStyles } from './styles-investigate.js'
 import { knowledgeStyles } from './styles-knowledge.js'
 import { layout } from './styles-layout.js'
 import { missionStyles } from './styles-missions.js'
@@ -41,4 +42,5 @@ export const styles =
   notesStyles +
   qaQueueStyles +
   coverageStyles +
-  resultsStyles
+  resultsStyles +
+  investigateStyles

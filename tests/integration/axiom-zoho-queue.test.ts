@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -7,10 +7,16 @@ import { test, type TestContext } from 'node:test'
 import { Center, productSpace } from '../../src/modules/axiom/center.js'
 import { Registry } from '../../src/modules/axiom/products.js'
 import { serve } from '../../src/modules/axiom/server.js'
-import type { Workspace } from '../../src/modules/axiom/workspace.js'
+import type { Options, Workspace } from '../../src/modules/axiom/workspace.js'
 import { boardStore } from '../../src/modules/axiom/zoho/board-store.js'
 import { type Secrets, zohoLink } from '../../src/modules/axiom/zoho/link.js'
 import { QaQueue } from '../../src/modules/axiom/zoho/qa-queue.js'
+import {
+  deliver,
+  type Investigate,
+  sampleReport,
+  writeRecipe,
+} from '../support/investigate-desk.js'
 import {
   childEvent,
   comment,
@@ -70,7 +76,7 @@ function sprints() {
   return service
 }
 
-async function panel(t: TestContext) {
+async function panel(t: TestContext, more: Partial<Options> = {}) {
   const folder = mkdtempSync(join(tmpdir(), 'axiom-queue-'))
   const service = sprints()
   const vault = new Map([['alpha', secrets]])
@@ -98,6 +104,7 @@ async function panel(t: TestContext) {
       allowAssistant: false,
       delay: 0,
       linkFor,
+      ...more,
     })
     server = await serve(new Center(space), 0, 'root')
     const { url } = server
@@ -235,7 +242,8 @@ test('the ticket page brings its texts, subitems and gaps without private addres
   assert.ok(html.indexOf('Arredonda para baixo') < html.indexOf('Já resolvida'))
   assert.ok(html.indexOf('Já resolvida') < html.indexOf('Outro subitem'))
   assert.doesNotMatch(html, /Foi para outro chamado|files\.zoho|<b>errado/)
-  assert.match(html, /ainda não executa a investigação de chamados reais/)
+  assert.match(html, /O que falta para investigar[\s\S]*Falta a receita/)
+  assert.match(html, /<fieldset class="v2-guarded" disabled[\s\S]*value="investigate-ticket"/)
 
   const before = service.calls.length
   assert.match(await page('?view=home'), /3 subitens/)
@@ -249,14 +257,74 @@ test('the ticket page brings its texts, subitems and gaps without private addres
   assert.equal(file.children.find((it: FakeItem) => it.number === 312).nonconformity, true)
 })
 
+/** The product gets its code and its recipe, as a person would have left them. */
+function prepared(space: Workspace, folder: string) {
+  writeRecipe(folder, 'alpha')
+  const code = join(folder, 'codigo')
+  mkdirSync(code)
+  const repository = { name: 'loja/product', host: 'github', role: 'product', folder: code }
+  space.product = new Registry(folder).connect('alpha', repository)
+}
+
+test('one click sends the whole ticket to the investigation and keeps it beside the ticket', async (t) => {
+  const received: Parameters<Investigate>[0][] = []
+  let finish = () => {}
+  const investigate: Investigate = async (request, settings) => {
+    received.push(request)
+    await new Promise<void>((resolve) => {
+      finish = resolve
+      settings?.signal?.addEventListener('abort', () => resolve(), { once: true })
+    })
+    return deliver(request, sampleReport())
+  }
+  const { page, submit, send, configure, folder, space, service } = await panel(t, {
+    allowAssistant: true,
+    investigate: { investigate },
+  })
+  prepared(space, folder)
+  await configure()
+  await page('?view=ticket&id=2010')
+  assert.doesNotMatch(await page('?view=ticket&id=3010'), /O que falta| disabled/)
+  const running = await submit('investigate-ticket', { id: '3010' })
+  assert.match(running, /DEMO-I301 · \[QUALITY\] Total errado no carrinho/)
+  const [request] = received
+  assert.ok(request)
+  const wanted = [
+    'Total errado no carrinho',
+    'FIM-DO-TEXTO',
+    'favor validar',
+    'Falta um centavo',
+    'três',
+  ]
+  for (const text of [...wanted, 'evidencia.png', 'DEMO-I312'])
+    assert.ok(request.request.includes(text), text)
+  assert.doesNotMatch(request.request, hidden)
+  assert.deepEqual(
+    request.tickets.map((ticket) => ticket.code),
+    ['DEMO-I201'],
+    'the other tickets already read go along, and never the same one',
+  )
+  assert.match(await page('?view=ticket&id=3010'), /Ver andamento/)
+  finish()
+  while (space.investigations?.working()) await new Promise((resolve) => setTimeout(resolve, 5))
+  const after = await page('?view=ticket&id=3010')
+  assert.match(after, /Investigações deste chamado[\s\S]*Reprovado/)
+  assert.match(after, /value="investigate-ticket"/)
+
+  service.broken.set('2020/?action=details', () => new Response('', { status: 500 }))
+  await send('investigate-ticket', { id: '2020' })
+  assert.equal(received.length, 1, 'a ticket that was not read is never investigated')
+})
+
 test('a part that Zoho does not give becomes a gap and never an empty answer', async (t) => {
-  const { page, configure, service } = await panel(t)
+  const { page, configure, service, folder, space } = await panel(t, { allowAssistant: true })
+  prepared(space, folder)
   await configure()
   service.broken.set('3010/attachments', () => new Response('', { status: 404 }))
   const html = await page('?view=ticket&id=3010')
   assert.match(html, /FIM-DO-TEXTO/)
   assert.match(html, /Lacunas[\s\S]*Os anexos não foram lidos/)
-  assert.match(html, /Contexto preparado, com lacunas/)
+  assert.match(html, /O chamado foi lido com lacunas, que vão junto no pedido/)
   service.broken.set('2010/?action=details', () => new Response('private body', { status: 500 }))
   const failed = await page('?view=ticket&id=2010')
   assert.match(failed, /Chamado sem leitura completa[\s\S]*Não foi possível falar com o Zoho/)
