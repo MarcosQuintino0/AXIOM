@@ -16,9 +16,9 @@ Veja qual é o pedido e responda à pergunta dele:
 Como investigar:
 
 1. Leia inteiro o código do que o pedido toca, de quem usa e de quem depende. Procure no Acervo e nos chamados antigos com as palavras do pedido e com os nomes do código. Chamado antigo é pista, não regra.
-2. Teste cedo, olhe a resposta inteira e siga o que ela mostrar. Não feche uma lista antes de testar: a cada resposta, pense no que mais pode estar errado ali.
+2. Teste cedo, olhe a resposta inteira e siga o que ela mostrar. Não feche uma lista antes de testar: a cada resposta, pense no que mais pode estar errado ali. De cada mudança no código, ache o caso em que o antigo e o novo respondem diferente, e teste nele.
 3. Use como as pessoas usam de verdade: dado vazio, repetido, muito grande ou fora do estado comum (passe bem do limite, e não pare na beira), o novo junto com o antigo, outra ordem, duas vezes, ao mesmo tempo, voltar atrás, outra pessoa, outra permissão e os outros caminhos para a mesma ação.
-4. Anote todo problema que aparecer, novo ou antigo, dentro do pedido ou ao lado dele. Com prova, é defeito. Sem prova, é suspeita. Nunca o deixe só em "não testado" nem diga que está certo sem uma regra que mande.
+4. Anote todo problema que aparecer, novo ou antigo, dentro do pedido ou ao lado dele. Com prova, é defeito. Sem prova, é suspeita. Se dá para testar aqui, teste antes de deixar como suspeita. Nunca o deixe só em "não testado" nem diga que está certo sem uma regra que mande.
 5. Pare quando souber responder e os testes novos só repetirem o que você já viu.
 
 Um caso que funcionava e parou é defeito novo, mesmo que um caso parecido já falhasse antes.
