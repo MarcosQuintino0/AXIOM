@@ -59,7 +59,9 @@ async function visits(room: Room, recipe: Recipe, folder: string) {
     texts.push(`${turn}:\n${text}`)
     const result = room.results.get('receita')
     const runs = [result?.before, result?.after]
-    const good = runs.every((ran) => ran && !ran.error && ran.checks.every((it) => it.passed))
+    // A setup that does not come up leaves the record of the turn before it.
+    const ran = !text.startsWith('NÃO FUNCIONOU')
+    const good = ran && runs.every((it) => it && !it.error && it.checks.every((ok) => ok.passed))
     if (!good) return { works: false, text: texts.join('\n\n') }
   }
   return { works: true, text: texts.join('\n\n') }

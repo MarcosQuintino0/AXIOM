@@ -54,12 +54,12 @@ Tela: \`const pagina = await tela('/caminho', { como: 'ana' })\` devolve uma pá
 - tipo: \`chamado\`, \`liberacao\`, \`busca\` (tela ou área) ou \`pergunta\`. entendi: uma frase com o que foi pedido.
 - veredito: em chamado, \`aprovar\` ou \`reprovar\` (pedido não atendido ou defeito novo). Em liberação, os mesmos dois, e só defeito novo reprova. Em busca e pergunta, \`responder\`. Em qualquer um, \`inconclusivo\` se faltou prova.
 - resumo: a conclusão para quem vai decidir, em até três frases e sem termo técnico. Do mais grave ao menos grave.
-- pedido: cada coisa que o chamado pede, ou que a entrega promete na liberação, com as provas. Falha em algo daqui reprova. O que só já existia fica fora. Em busca e pergunta é opcional.
+- pedido: cada coisa que o chamado pede, ou que a entrega promete na liberação, com as provas. Sem ele não há como aprovar, e falha em algo daqui reprova. O que só já existia fica fora. Em busca e pergunta é opcional.
 - provas: o nome do teste vale pelo teste inteiro, e \`teste: verificação\` vale por uma só. O programa lê se passou ou falhou.
 - defeitos: um por causa, novo ou antigo, do mais grave ao menos grave. O programa diz se é novo. A primeira prova é \`teste: verificação\`. Tudo o que falhou na entregue precisa estar nas provas de algum defeito.
 - atencao: mesmo formato, com \`arquivo\` e a frase exata em \`regra\`, para a perda que a documentação, o Acervo ou um texto do produto já avisava antes da entrega. Comentário do código não serve. Não reprova: uma pessoa decide.
 - suspeitas: problema que você viu ou leu no código e não conseguiu provar.
-- explicacoes: por que está certo algo que SUMIU de uma versão para a outra, pela chave do passo. Uma chave serve para todos os passos com o mesmo motivo. O que só mudou não precisa de explicação.
+- explicacoes: por que está certo algo que SUMIU de uma versão para a outra, pela chave do passo. Uma chave serve para todos os passos com o mesmo motivo. Se é efeito de um defeito já acusado, diga \`defeito:\` e qual. O que só mudou não precisa de explicação.
 - descartados: \`{"c":"motivo"}\` para um teste que não prova nada.
 
 O terminal já está nesta pasta: use caminhos relativos, sem \`cd\`. Ele só aceita leitura e \`node axiom.mjs\`, sem \`sleep\` e sem gravar arquivo. Para escrever, use Write e Edit.`

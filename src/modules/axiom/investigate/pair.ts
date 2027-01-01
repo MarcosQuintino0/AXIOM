@@ -54,6 +54,7 @@ export class Pair {
   private readonly usual: Raised
   /** Other setups of the recipe, each one opened by the first test that asks for it. */
   private readonly others = new Map<string, Raised>()
+  private closed = false
 
   constructor(
     after: Instance,
@@ -93,13 +94,21 @@ export class Pair {
 
   /** Run one test in both versions, from the initial data and in the setup that it asks for. */
   async run(file: string, folder: string): Promise<[Ran, Ran | undefined]> {
+    this.stillOpen()
     const { versions, ready } = this.inSetup(setupOf(readFileSync(file, 'utf8')))
     await ready
+    this.stillOpen()
     const [after, before] = versions
     return Promise.all([after.run(file, folder), before?.run(file, folder)])
   }
 
+  /** Who was waiting to run must not open anything after the end. */
+  private stillOpen() {
+    if (this.closed) throw new Error('A investigação foi encerrada.')
+  }
+
   async close() {
+    this.closed = true
     const all = [this.usual, ...this.others.values()]
     await Promise.all(all.flatMap(({ versions }) => present(versions).map((it) => it.close())))
     await Promise.allSettled(all.map(({ ready }) => ready))

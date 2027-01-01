@@ -1,20 +1,40 @@
 /** What runs a second time in both versions, and only when the first run is not enough to tell. */
 import { dirname, join } from 'node:path'
-import { isDeepStrictEqual } from 'node:util'
 
 import type { Ran } from './bench.js'
 import { codesOf, type Difference, differences, noiseOf } from './compare.js'
+import type { Check } from './kit.js'
 import type { Opinion } from './opinion.js'
 import { aFewAtOnce, type Pair } from './pair.js'
-import { failedIn, type Results, type TestResult } from './review.js'
+import { failedIn, named, type Origin, type Results, type TestResult } from './review.js'
 
 /** What happened each time that the test looked at one thing. */
 const passedIn = (ran: Ran | undefined, check: string) =>
-  ran?.checks.filter(({ name }) => name === check).map(({ passed }) => passed)
+  ran?.checks.filter(({ name }) => name === check).map(({ passed }) => passed) ?? []
 
 /** One run of the delivered version and one of the previous version. */
 type Runs = readonly [after: Ran, before: Ran | undefined]
 type Runner = Pick<Pair, 'run'>
+
+/**
+ * What the repetition says of one failure, or nothing when it is the same in all the runs. What only
+ * happens sometimes may have passed by luck, so one pass proves no regression, and a loop of tries
+ * that also fails before is not called new by the tries that happened to pass there.
+ */
+function repeatedOrigin(
+  check: Check,
+  [now, old]: Runs,
+  [again, oldAgain]: Runs,
+): Origin | undefined {
+  const at = named(now, check.name).indexOf(check)
+  const look = (ran: Ran | undefined) => passedIn(ran, check.name)
+  const [second, before, beforeAgain] = [look(again), look(old), look(oldAgain)]
+  const failedBefore = [...before, ...beforeAgain].includes(false)
+  if (second[at] !== false) return failedBefore ? 'antes' : 'indeterminada'
+  const varies = look(now).some((good, index) => good !== second[index])
+  const onlyByChance = varies && failedBefore && before[at]
+  return before[at] !== beforeAgain[at] || onlyByChance ? 'mudou' : undefined
+}
 
 /** The same stop in both versions is a mistake of the test, which is going to be corrected and run again. */
 export const stoppedAlike = (after: Ran, before: Ran) =>
@@ -92,7 +112,7 @@ export class Repeats {
       failedIn({ proofs }, results).map(({ result, check }) => ({
         title,
         result,
-        name: check.name,
+        check,
       })),
     )
     const repeat = async (result: TestResult) => {
@@ -103,25 +123,16 @@ export class Repeats {
     }
     const used = [...new Set(shown.map(({ result }) => result))]
     await aFewAtOnce(used, this.together, repeat)
-    const other = shown.filter(({ result, name }) => {
-      const again = this.seconds.get(fileOf(result.id)) ?? []
-      const then = [result.after, result.before]
-      return !isDeepStrictEqual(
-        [...again].map((ran) => passedIn(ran, name)),
-        then.map((ran) => passedIn(ran, name)),
-      )
+    const texts = shown.flatMap(({ title, result, check }) => {
+      const { id, after, before } = result
+      const runs = this.seconds.get(fileOf(id))
+      const origin = runs && repeatedOrigin(check, [after, before], runs)
+      if (!origin) return []
+      result.unsteady ??= new Map()
+      result.unsteady.set(check, origin)
+      if (explanations[`instavel ${id}`]) return []
+      return `"${title}": na repetição, "${check.name}" deu outro resultado. Ache a condição que o causa. Se o defeito só acontece às vezes, como em ações ao mesmo tempo, diga quando em "explicacoes", na chave "instavel ${id}"`
     })
-    for (const { result, name } of other) {
-      const [, oldAgain] = this.seconds.get(fileOf(result.id)) ?? []
-      const failed = [result.before, oldAgain].some((ran) => passedIn(ran, name)?.includes(false))
-      result.unsteady = new Map([...(result.unsteady ?? []), [name, failed]])
-    }
-    const texts = other
-      .filter(({ result }) => !explanations[`instavel ${result.id}`])
-      .map(
-        ({ title, name, result: { id } }) =>
-          `"${title}": na repetição, "${name}" deu outro resultado. Ache a condição que o causa. Se o defeito só acontece às vezes, como em ações ao mesmo tempo, diga quando em "explicacoes", na chave "instavel ${id}"`,
-      )
     return [...new Set(texts)]
   }
 }

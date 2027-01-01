@@ -12,7 +12,10 @@ import { ticketText } from './zoho/ticket-text.js'
  * Pictures that somebody already opened in the panel. Nothing is asked from Zoho here. The name of
  * the file keeps the label of the ticket, without what a folder does not accept.
  */
-function picturesOf(space: Workspace, id: string): (TicketPicture & { label: string })[] {
+function picturesOf(
+  space: Workspace,
+  id: string,
+): (TicketPicture & { id: string; label: string })[] {
   const current = currentGallery(space, id)
   if (!current) return []
   const { gallery, source } = current
@@ -25,13 +28,15 @@ function picturesOf(space: Workspace, id: string): (TicketPicture & { label: str
       .replaceAll(/\p{M}/gu, '')
     const safe = plain.replaceAll(/[^\w-]+/g, '-').slice(0, 60)
     const extension = picture.mime === 'image/png' ? 'png' : 'jpg'
-    return { label, name: `${index + 1}-${safe}.${extension}`, body: picture.body }
+    return { id: picture.id, label, name: `${index + 1}-${safe}.${extension}`, body: picture.body }
   })
 }
 
 /** The whole ticket, read again when the last reading is old. */
 async function ofTicket(space: Workspace, id: string): Promise<Order> {
   const { queue } = space
+  // Another reading of the ticket closes the gallery, and who clicked has already opened it.
+  const pictures = picturesOf(space, id)
   await queue?.open(id)
   const details = queue?.detail(id).details
   if (!details)
@@ -39,9 +44,7 @@ async function ofTicket(space: Workspace, id: string): Promise<Order> {
       'O chamado ainda não foi lido por inteiro no Zoho. Atualize o chamado e tente de novo.',
     )
   const { code, title } = details
-  const pictures = picturesOf(space, id)
-  const seen = pictures.map(({ label }) => label)
-  return { request: ticketText(details, seen), ticket: { id, code, title }, pictures }
+  return { request: ticketText(details, pictures), ticket: { id, code, title }, pictures }
 }
 
 /** The same request of a recorded investigation. One that came from a ticket reads it again. */

@@ -267,6 +267,16 @@ void test('a saved test returns by changed file and has no field for a result', 
   saved.keep(source, 'Total do carrinho', ran([step(1, {})], [check('total', true)]), other)
   for (const file of ['src/total.ts', 'src/frete.ts'])
     assert.equal(saved.related([change(file, [])], 'outro assunto').length, 1, file)
+  // The product draws another identifier each time, and a test of the memory is not kept twice.
+  const ids = ['3f2b8c1a-9d4e-4f6a-8b2c-1d3e5f7a9b0c', 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d']
+  const drawn = ids.map((it) => {
+    const one = ran([step(1, {}, 200, `GET /pedidos/${it}`)], [check('pedido', true)])
+    return saved.keep(source, 'Pedido', one, [])
+  })
+  assert.equal(new Set(drawn).size, 1)
+  saved.share(drawn[0]!, [change('src/pedido.ts', [])])
+  assert.equal(saved.list().length, 2)
+  assert.equal(saved.related([change('src/pedido.ts', [])], 'nada').length, 1)
   assert.deepEqual(Object.keys(saved.list()[0]!).toSorted(), [
     'files',
     'id',

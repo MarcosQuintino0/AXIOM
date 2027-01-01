@@ -114,7 +114,8 @@ void test('a change tells its new lines, and only a search gets the usual weak p
   assert.deepEqual(readDiff(diff)[0]?.lines, [6, 21, 22])
   const kinds = ['chamado', 'liberacao', 'busca', 'pergunta'] as const
   assert.deepEqual(kinds.map(judges), [true, true, false, false])
-  const shown = kinds.map((kind) => secondLook({ kind, saved: [], rules: [], others: 0 }))
+  const nothing = { saved: [], rules: [], others: 0, keep: () => undefined }
+  const shown = kinds.map((kind) => secondLook({ kind, ...nothing }))
   assert.deepEqual(shown.map(Boolean), [false, false, true, false])
   assert.match(shown[2] ?? '', /texto difícil/)
 })

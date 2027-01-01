@@ -136,6 +136,12 @@ void test('a recipe is proved without any agent, and a wrong one says what stopp
     assert.equal(bad.works, false)
     assert.match(bad.text, why)
   }
+  // A setup of its own that does not come up is a mistake of the recipe as well.
+  const more = '"configuracoes":{"quebrada":{"descricao":"x","ambiente":{"PORTA":"x"}},'
+  writeFileSync(file, original.replace('"configuracoes":{', more))
+  const setup = await proveRecipe({ recipe: wrong, sources })
+  assert.equal(setup.works, false)
+  assert.match(setup.text, /Configuração quebrada:\nNÃO FUNCIONOU/)
   assert.equal((await proveRecipe({ recipe: root, sources })).works, false)
   assert.throws(() => checkRecipe({ restaurar: [] }, recipe), /"restaurar" não é um campo/)
 })

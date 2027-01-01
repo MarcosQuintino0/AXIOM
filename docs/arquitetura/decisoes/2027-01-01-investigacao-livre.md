@@ -25,7 +25,8 @@ Alternativas descartadas:
 - **O programa fala depois.** No primeiro `conferir`, uma vez só, a AXIOM roda os testes guardados nas duas versões e mostra só o que deu diferente, falhou ou não rodou, com as regras que a IA não citou. Em uma busca, lembra também onde telas costumam quebrar. Sem novidade, o parecer segue direto. Nada disso é obrigação.
 - **Explicação só do que sumiu, falhou ou virou acusação.** O que apenas mudou de valor aparece na resposta do teste e não volta como cobrança. A mesma perda em vários passos é uma linha só.
 - **Problema notado tem lugar.** O parecer separa defeito novo, defeito que já existia e suspeita sem prova.
-- **A origem do defeito vem da comparação.** Um resultado vazio nas duas versões não prova que o defeito é antigo quando o teste usa algo que a entrega criou.
+- **Aprovar exige prova própria.** Chamado e liberação só são aprovados com o que a entrega promete provado por um teste desta investigação. Um teste da memória ajuda, mas sozinho não aprova. Um defeito novo provado reprova, e o parecer não pode fechar como inconclusivo.
+- **A origem do defeito vem da comparação.** Um resultado vazio nas duas versões não prova que o defeito é antigo quando o teste usa algo que a entrega criou, ou uma ação que a versão anterior recusava.
 - **Defeito que só acontece às vezes também vale.** A AXIOM repete a prova. Se o resultado muda, a IA diz em que condição ele aparece, como duas ações ao mesmo tempo. Ele só é chamado de antigo se também falhou na versão anterior, e nunca é chamado de novo por uma passagem isolada.
 - **Outras configurações na receita.** Um teste escolhe uma delas, sem compilar de novo e com dados próprios.
 - **Imagens do chamado.** As que uma pessoa já abriu no Painel vão para a sala. A investigação não entra no Zoho.

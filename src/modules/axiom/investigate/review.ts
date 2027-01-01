@@ -6,7 +6,7 @@
 import { isDeepStrictEqual } from 'node:util'
 
 import type { Ran } from './bench.js'
-import type { Difference } from './compare.js'
+import { type Difference, withoutIds } from './compare.js'
 import type { Check } from './kit.js'
 import { type Accusation, type Demand, judges, type Opinion, type Proof } from './opinion.js'
 
@@ -19,8 +19,8 @@ export interface TestResult {
   differences: Difference[]
   /** It came from another investigation, so only what it shows as new asks for an answer. */
   saved?: boolean
-  /** Checks that change from one run to the next, and whether the previous version also failed. */
-  unsteady?: ReadonlyMap<string, boolean>
+  /** Failures that change from one run to the next, with what the repetition says of their origin. */
+  unsteady?: Map<Check, Origin>
 }
 export type Results = ReadonlyMap<string, TestResult>
 /** Born in this delivery, older than it, or without a previous version to tell. */
@@ -78,13 +78,20 @@ const isAbsent = ({ got }: Check) => got === null || got === undefined
 const meetsNew = (result: TestResult) =>
   result.after.checks.some((check) => fixed(result, check) && isAbsent(twin(result, check)!))
 
+/** The action or the screen that a check was looking at. */
+const lookedAt = (ran: Ran | undefined, { after }: Check) =>
+  ran?.steps.findLast(({ n, kind }) => n <= after && kind !== 'valor')
+const wasRefused = (ran: Ran | undefined, check: Check) =>
+  (lookedAt(ran, check)?.status ?? 0) >= 400
+
 function checkOrigin(result: TestResult, now: Check): Origin {
-  const failedBefore = result.unsteady?.get(now.name)
-  // What only happens sometimes may have passed by luck, so one pass proves no regression.
-  if (failedBefore !== undefined) return failedBefore ? 'antes' : 'indeterminada'
+  const repeated = result.unsteady?.get(now)
+  if (repeated) return repeated
   const old = twin(result, now)
   if (!old) return 'indeterminada'
   if (old.passed) return 'entrega'
+  // The previous version refused the action itself, so it never showed this defect.
+  if (wasRefused(result.before, old) && !wasRefused(result.after, now)) return 'indeterminada'
   const same = isDeepStrictEqual(old.got, now.got)
   // Nothing in the previous version may only mean that what is tested did not exist there.
   if (isAbsent(old) && (!same || meetsNew(result))) return 'indeterminada'
@@ -109,12 +116,13 @@ export const reproduced = (results: Results) =>
     (result) => !result.saved && result.after.checks.some((check) => fixed(result, check)),
   )
 
-/** It works now, and nothing shows that it did not work before. */
-export const alreadyWorked = ({ proofs }: Demand, results: Results) =>
-  proofs.some(({ test }) => results.get(test)?.before) &&
-  !proofs.some((proof) =>
-    matched(proof, results).some((check) => fixed(results.get(proof.test)!, check)),
+/** Everything that proves it also ran and passed in the previous version. */
+export function alreadyWorked({ proofs }: Demand, results: Results) {
+  const old = proofs.flatMap((proof) =>
+    matched(proof, results).map((check) => twin(results.get(proof.test)!, check)),
   )
+  return old.length > 0 && old.every((check) => check?.passed)
+}
 
 /** Whether the defect is a failure of what the ticket asks for or of what the delivery promises. */
 export function isAsked(
@@ -140,9 +148,11 @@ function unfit({ test, check }: Proof, { results, opinion }: Case) {
 }
 
 function demandProblems(work: Case) {
-  const { kind, demands } = work.opinion
+  const { kind, verdict, demands } = work.opinion
   if (kind === 'chamado' && !demands.length)
     return ['Falta "pedido": uma linha para cada coisa que o chamado pede, com as provas']
+  if (kind === 'liberacao' && verdict === 'aprovar' && !demands.length)
+    return ['Falta "pedido": uma linha para cada coisa que a entrega promete, com as provas']
   return demands.flatMap((demand) => {
     const { text, proofs, note } = demand
     if (!proofs.length)
@@ -236,14 +246,10 @@ const unstableProblems = ({ unstable, opinion }: Case) =>
 export const isBlamed = (why = '') =>
   /^defeito\b(?! (?:antigo )?(?:corrigido|resolvido)(?!.*\bparte\b))/i.test(why)
 
-/** Tests whose loss is already told by an accusation that is not older than the delivery. */
-export function toldTests({ opinion, results }: Pick<Case, 'opinion' | 'results'>) {
-  const fresh = accused(opinion).filter((it) => originOf(it, results) !== 'antes')
-  return new Set(fresh.flatMap(({ proofs }) => proofs.map(({ test }) => test)))
-}
-
 /** What left, without the place in the answer, so that one reason serves every screen that shows it. */
-function lossKind(lost: readonly string[]) {
+function lossKind({ label, lost }: Pick<Difference, 'label' | 'lost'>) {
+  // Two actions that are refused now are two losses, even with the same message.
+  if (lost[0]?.startsWith('era aceito')) return `${withoutIds(label)} ${lost.join()}`
   const sizes = / tinha \d+ e ficou com \d+/
   const items = lost.filter((line) => !sizes.test(line))
   return (items.length ? items : lost)
@@ -255,32 +261,74 @@ function lossKind(lost: readonly string[]) {
     .join('; ')
 }
 
+/**
+ * What an accusation that is not older than the delivery already tells: the loss in the answer that
+ * its failed check was looking at, wherever the same loss appears. Another loss of the same test is
+ * still asked for, and there the investigator may say that it comes from the defect.
+ */
+function toldLosses({ opinion, results }: Case) {
+  const shown = accused(opinion)
+    .filter((it) => originOf(it, results) !== 'antes')
+    .flatMap((it) => failedIn(it, results))
+  const kinds = shown.flatMap(({ result, check }) => {
+    const step = String(lookedAt(result.after, check)?.n)
+    return result.differences.filter((it) => it.step === step && it.lost.length).map(lossKind)
+  })
+  return { tests: new Set(shown.map(({ result }) => result.id)), kinds: new Set(kinds) }
+}
+
 /** `a#3,5 b#2`, in the same way that the opinion may name many steps. */
 function keysText(keys: readonly (readonly [string, string])[]) {
   const byTest = Map.groupBy(keys, ([id]) => id)
   return [...byTest].map(([id, all]) => `${id}#${all.map(([, step]) => step).join(',')}`).join(' ')
 }
 
+/** The same loss in one or more steps, with every place where it appears. */
+interface Loss {
+  keys: [string, string][]
+  labels: Map<string, string>
+  paths: Set<string>
+  text: string
+}
+const clipped = (text: string) => (text.length > 600 ? `${text.slice(0, 600)}…` : text)
+
+function lossText({ keys, labels, paths, text }: Loss) {
+  const [, ...others] = paths
+  const also = others.length ? ` (também em ${others.join(', ')})` : ''
+  return `  "${keysText(keys)}" ${[...labels.values()].join(', ')}: ${clipped(text)}${also}`
+}
+
+/** One more step with a loss that may be known. */
+function addLoss(found: Map<string, Loss>, id: string, { step, label, lost }: Difference) {
+  const kind = lossKind({ label, lost })
+  const text = lost.join('; ')
+  const same: Loss = found.get(kind) ?? { keys: [], labels: new Map(), paths: new Set(), text }
+  same.keys.push([id, step])
+  const action = withoutIds(label)
+  if (!same.labels.has(action)) same.labels.set(action, label)
+  for (const line of lost) {
+    const path = /^\S*/.exec(line)?.[0].replaceAll(/\[\d+\]/g, '[]') ?? ''
+    if (/[.\w]$/.test(path)) same.paths.add(path)
+  }
+  found.set(kind, same)
+}
+
 /** Something that the previous version had and this one does not have. Equal losses are one line. */
 function lossProblems(work: Case) {
   const { results, opinion } = work
-  const told = toldTests(work)
-  const found = new Map<string, { text: string; keys: [string, string][] }>()
+  const told = toldLosses(work)
+  const found = new Map<string, Loss>()
   for (const { id, differences } of results.values()) {
-    if (opinion.discarded[id] || told.has(id)) continue
-    for (const { step, label, lost } of differences) {
-      const why = opinion.explanations[`${id}#${step}`]
-      if (!lost.length || (why && !isBlamed(why))) continue
-      const kind = lossKind(lost)
-      const same = found.get(kind) ?? { text: `${label}: ${lost.join('; ')}`, keys: [] }
-      same.keys.push([id, step])
-      found.set(kind, same)
+    if (opinion.discarded[id]) continue
+    for (const difference of differences.filter(({ lost }) => lost.length)) {
+      const why = opinion.explanations[`${id}#${difference.step}`]
+      const answered = why && (!isBlamed(why) || told.tests.has(id))
+      if (!answered && !told.kinds.has(lossKind(difference))) addLoss(found, id, difference)
     }
   }
   if (!found.size) return []
-  const lines = [...found.values()].map(({ text, keys }) => `  "${keysText(keys)}" ${text}`)
   return [
-    `A versão anterior tinha isto e a entregue não tem. Se quem usa perdeu algo que funcionava, é defeito novo, mesmo que um caso parecido já falhasse: acuse com a prova desse teste e com o valor que mudou. Se o pedido ou uma regra manda, diga qual em "explicacoes", com a chave entre aspas:\n${lines.join('\n')}`,
+    `A versão anterior tinha isto e a entregue não tem. Se quem usa perdeu algo que funcionava, é defeito novo, mesmo que um caso parecido já falhasse: acuse com a prova desse teste e com o valor que mudou. Se o pedido ou uma regra manda, diga qual em "explicacoes", com a chave entre aspas. Se é efeito de um defeito que você já acusou com esse teste, diga "defeito: " e qual:\n${[...found.values()].map(lossText).join('\n')}`,
   ]
 }
 
@@ -296,21 +344,29 @@ const approvalProblems = ({ results, opinion: { demands } }: Case) =>
 
 /** What the evidence supports, when it is not what the opinion says. */
 function verdictProblems(work: Case) {
-  const { kind, verdict, discarded } = work.opinion
-  if (verdict === 'inconclusivo') return []
+  const { kind, verdict } = work.opinion
   if (judges(kind))
     return verdict === 'responder'
       ? ['Em chamado e liberação, o veredito é aprovar, reprovar ou inconclusivo']
       : deliveryProblems(work)
-  if (verdict !== 'responder')
-    return ['Busca e pergunta não têm entrega para aprovar ou reprovar: o veredito é responder']
-  const tested = [...work.results.values()].some(
+  if (verdict === 'inconclusivo') return []
+  return verdict === 'responder'
+    ? idleProblems(work)
+    : ['Busca e pergunta não têm entrega para aprovar ou reprovar: o veredito é responder']
+}
+
+/** An answer needs a test of this investigation that checked something. */
+function idleProblems({ results, opinion: { discarded } }: Case) {
+  const tested = [...results.values()].some(
     ({ id, after, saved }) => !saved && !discarded[id] && !after.error && after.checks.length,
   )
   return tested
     ? []
     : ['Nenhum teste seu verificou nada com `ver`, então o veredito é inconclusivo']
 }
+
+/** An old failure inside what proves the request usually is another part of the same test. */
+const narrower = ' Se só parte do teste prova o pedido, cite "teste: verificação" em "pedido"'
 
 /** A delivery is refused by a new defect or by something asked that it does not do. */
 function deliveryProblems(work: Case) {
@@ -327,7 +383,7 @@ function deliveryProblems(work: Case) {
   const changed = origins.some(({ origin }) => origin === 'mudou')
   if (verdict !== 'reprovar' && sure)
     return [
-      `"${sure.title}" tem prova de algo novo ou do próprio pedido, então o veredito é reprovar. Se as provas misturam uma causa antiga com uma nova, separe em dois defeitos`,
+      `"${sure.title}" tem prova de algo novo ou do próprio pedido, então o veredito é reprovar. Se as provas misturam uma causa antiga com uma nova, separe em dois defeitos.${sure.origin === 'antes' ? narrower : ''}`,
     ]
   if (verdict === 'reprovar' && !sure && !unknown && !changed)
     return [
@@ -338,7 +394,7 @@ function deliveryProblems(work: Case) {
     return [
       `"${unknown.title}" não tem com o que comparar na anterior, porque o que o teste usa pode nem existir lá. Aprovar não se sustenta. Se o defeito é antigo, mostre em um teste que só use o que já existia`,
     ]
-  return approvalProblems(work)
+  return [...idleProblems(work), ...approvalProblems(work)]
 }
 
 function reproductionDoubts({ results, opinion }: Case) {

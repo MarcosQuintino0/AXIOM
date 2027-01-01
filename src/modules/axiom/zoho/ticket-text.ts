@@ -1,5 +1,7 @@
 /** The whole ticket as one text, in the order that a person would read it. */
 import type { ItemRecord, TicketDetails } from './board-model.js'
+import type { Picture } from './gallery.js'
+import { unopened } from './gallery-source.js'
 import { gapsOf } from './ticket-context.js'
 
 const listed = (title: string, items: readonly string[]) =>
@@ -13,21 +15,21 @@ const comments = ({ comments: items }: ItemRecord) =>
       .map(({ author, date, text }) => `${author}${date && `, ${date.slice(0, 10)}`}: ${text}`),
   )
 
-/** Names of the files. The ones in `seen` go together with the text, by the label of the gallery. */
-function files({ attachments, images }: ItemRecord, seen: readonly string[]) {
-  const names = new Set(attachments.map(({ name }) => name))
-  const inText = seen.filter((label) => !names.has(label)).length
-  const closed = attachments.filter(({ name }) => !seen.includes(name)).map(({ name }) => name)
-  return [
-    listed('Imagens deste chamado, na pasta `imagens/`', seen),
-    listed('Anexos e imagens, que não foram abertos', [
-      ...closed,
-      ...(inText < images.length ? images : []),
-    ]),
-  ]
-}
+type Seen = readonly Pick<Picture, 'id' | 'label'>[]
 
-function itemText(item: ItemRecord, mark: string, seen: readonly string[] = []) {
+/** Names of the files. The pictures in `seen` go together with the text. */
+const files = (item: ItemRecord, seen: Seen) => [
+  listed(
+    'Imagens deste chamado, na pasta `imagens/`',
+    seen.map(({ label }) => label),
+  ),
+  listed(
+    'Anexos e imagens, que não foram abertos',
+    unopened(item, new Set(seen.map(({ id }) => id))),
+  ),
+]
+
+function itemText(item: ItemRecord, mark: string, seen: Seen = []) {
   const { code, title, type, status, description } = item
   return [
     `${mark} ${code} · ${title}`,
@@ -39,7 +41,7 @@ function itemText(item: ItemRecord, mark: string, seen: readonly string[] = []) 
 }
 
 /** Title, description, comments and subitems, with what could not be read or opened. */
-export function ticketText(details: TicketDetails, seen: readonly string[] = []) {
+export function ticketText(details: TicketDetails, seen: Seen = []) {
   const versions = details.confirmedReleases ?? []
   return [
     ...itemText(details, '#', seen),

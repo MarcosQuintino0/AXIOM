@@ -110,20 +110,22 @@ export function resultText(
   ].join('\n')
 }
 
+/** Receives the whole text of a test that did not fit. */
+export type Keep = (id: string, text: string) => void
+
 /**
- * The answer of one command. The client cuts a long one without saying what is missing, so here each
+ * Many tests in one answer. The client cuts a long one without saying what is missing, so here each
  * test keeps its part and `keep` receives the whole text.
  */
-export function answerText(
-  results: readonly TestResult[],
-  keep: (id: string, text: string) => void,
-  goneOf: (result: TestResult) => readonly Check[] = () => [],
+export function fitTexts(
+  texts: readonly { id: string; text: string }[],
+  keep: Keep,
+  room: number = longest,
 ) {
-  const texts = results.map((it) => ({ id: it.id, text: resultText(it, goneOf(it)) }))
   const total = texts.reduce((sum, { text }) => sum + text.length, 0)
-  const share = Math.floor(longest / texts.length)
+  const share = Math.floor(room / texts.length)
   const fitted = ({ id, text }: { id: string; text: string }) => {
-    if (total <= longest || text.length <= share) return text
+    if (total <= room || text.length <= share) return text
     keep(id, text)
     const shown = text.slice(0, text.lastIndexOf('\n', share))
     const left = text.slice(shown.length + 1).split('\n').length
@@ -131,3 +133,14 @@ export function answerText(
   }
   return texts.map(fitted).join('\n\n')
 }
+
+/** The answer of one command. */
+export const answerText = (
+  results: readonly TestResult[],
+  keep: Keep,
+  goneOf: (result: TestResult) => readonly Check[] = () => [],
+) =>
+  fitTexts(
+    results.map((it) => ({ id: it.id, text: resultText(it, goneOf(it)) })),
+    keep,
+  )

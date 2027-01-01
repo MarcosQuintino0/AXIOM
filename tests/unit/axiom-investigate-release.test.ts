@@ -64,9 +64,11 @@ void test('what was already wrong does not stop a release, unless the delivery p
       defeitos: names.map((name) => ({ titulo: name, provas: [`a: ${name}`] })),
     })
   const names = ['sala bloqueada', 'sala livre']
-  const before = { ...result, after: side(old), before: side(old) }
+  const fine = { ...old, name: 'sala certa', got: false, passed: true }
+  const before = { ...result, after: side(old, fine), before: side(old, fine) }
+  const proved = { pedido: demand('sala certa') }
   const one = [{ titulo: 'sala bloqueada', provas: ['a: sala bloqueada'] }]
-  assert.equal(asked(before, 'liberacao', { defeitos: one }), '')
+  assert.equal(asked(before, 'liberacao', { ...proved, defeitos: one }), '')
   assert.match(
     asked(before, 'liberacao', { defeitos: one, veredito: 'reprovar' }),
     /reprovar não se sustenta/,
@@ -104,8 +106,9 @@ void test('something new that is lost beside an old field is never called old', 
     assert.equal(asked(lost, kind, { ...found, veredito: 'reprovar' }), '')
   }
   // The same absence without anything new in the test is an old defect.
-  const alone = resultOf([both[1]!], [both[1]!])
-  const older = { ...found, pedido: [] }
+  const same = look('outra', 1, 1)
+  const alone = resultOf([both[1]!, same], [both[1]!, same])
+  const older = { ...found, pedido: demand('outra') }
   assert.equal(asked(alone, 'liberacao', older), '')
   assert.match(asked(alone, 'liberacao', { ...older, veredito: 'reprovar' }), /não se sustenta/)
 })
@@ -162,11 +165,9 @@ void test('the title never says only approved when the request failed or a good 
     const report = sampleReport({ verdict: 'aprovar', kind: 'liberacao', deliveries, ...change })
     return verdictName({ ...report, defects: [] })
   }
-  const item = { text: 'O cupom dá 10%', already: false, note: '' }
-  assert.equal(named({ items: [{ ...item, situation: 'provado' }] }), 'Aprovado')
-  assert.equal(named({ items: [{ ...item, situation: 'falhou' }] }), 'Aprovado com ressalva')
+  assert.equal(named({}), 'Aprovado')
   const thrown = { id: 'a', title: 'A', why: 'x', broke: true }
-  assert.equal(named({ items: [], discarded: [thrown] }), 'Aprovado com ressalva')
+  assert.equal(named({ discarded: [thrown] }), 'Aprovado com ressalva')
   assert.equal(pendingOf({ ...sampleReport(), verdict: 'reprovar', discarded: [thrown] }), 0)
   const text = reportText(sampleReport({ kind: 'liberacao' }))
   assert.match(text, /Olhado para liberar/)

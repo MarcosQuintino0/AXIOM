@@ -37,6 +37,19 @@ function prepareWith({ recipe }: Product, code: string) {
   writeFileSync(file, JSON.stringify({ ...data, servicos }))
 }
 
+/** What the delivery of the synthetic product changes, so that its old tests come back. */
+const touched = [
+  {
+    file: 'servidor.mjs',
+    functions: [],
+    lines: [],
+    added: 1,
+    removed: 1,
+    test: false,
+    generated: false,
+  },
+]
+
 const helper = `export const comprar = (pedir) =>
   pedir('POST /itens', { como: 'ana', corpo: { nome: 'A', preco: 10, quantidade: 2, obs: 'frágil' } })
 `
@@ -102,10 +115,8 @@ void test('the memory runs only after the opinion, and shows what this investiga
     // Only the words and the files matter here, and the memory has no place for a result.
     const step = { n: 1, kind: 'pedido' as const, label, who: 'ana', body: {} }
     const nothing = { error: '', videos: [], born: 0, seeded: 0, started: 0, ended: 0, folder: '' }
-    const change = { file: 'servidor.mjs', functions: [], lines: [], added: 1, removed: 1 }
     const title = /\/\/ (.*)/.exec(code)?.[1] ?? name
-    const changes = [{ ...change, test: false, generated: false }]
-    return tests.keep(join(old, name), title, { steps: [step], checks: [], ...nothing }, changes)
+    return tests.keep(join(old, name), title, { steps: [step], checks: [], ...nothing }, touched)
   }
   writeFileSync(join(old, 'apoio.mjs'), helper)
   const lost = keep('obs.mjs', 'GET /itens', withHelper)
@@ -176,6 +187,118 @@ export default async ({ pedir, ver }) => {
   const unknown = await room.command('testar', ['trabalho/outra.mjs'])
   assert.match(unknown, /não tem a configuração "tarde"\. Existem: noite/)
 })
+
+/** A setup that never answers, because the service cannot even open. */
+function brokenSetup({ recipe }: Product) {
+  const file = join(recipe, 'receita.json')
+  // type rationale: the synthetic recipe is written by the support of this test.
+  const data = JSON.parse(readFileSync(file, 'utf8')) as { configuracoes: object }
+  const quebrada = { descricao: 'não abre', ambiente: { PORTA: 'x' } }
+  const configuracoes = { ...data.configuracoes, quebrada }
+  writeFileSync(file, JSON.stringify({ ...data, configuracoes }))
+}
+
+void test('an old test that cannot run stops nobody, and the memory waits for the first test', async (context) => {
+  const product = syntheticProduct(context)
+  brokenSetup(product)
+  const ready = (title: string, setup: string) => `// ${title}
+export const configuracao = '${setup}'
+export default async ({ pedir, ver }) => ver('${title}', (await pedir('GET /pronto')).status, 200)
+`
+  const old = join(product.root, 'antigo')
+  mkdirSync(old)
+  const moments = { videos: [], born: 0, seeded: 0, started: 0, ended: 0, folder: '', error: '' }
+  for (const [title, setup] of [
+    ['loja pronta no estoque', 'estoque'],
+    ['loja pronta quebrada', 'quebrada'],
+    ['loja pronta de noite', 'noite'],
+  ] as const) {
+    const file = join(old, `${setup}.mjs`)
+    writeFileSync(file, ready(title, setup))
+    const step = { n: 1, kind: 'pedido' as const, label: `GET /pronto ${setup}`, who: '', body: {} }
+    const ran = { steps: [step], checks: [], ...moments }
+    new SavedTests(product.saved).keep(file, title, ran, touched)
+  }
+  // A note that was cut in the middle is not a test.
+  mkdirSync(join(product.saved, 'cortada'))
+  writeFileSync(join(product.saved, 'cortada', 'nota.json'), '{"id":"cortada","title":"lo')
+  const { room, write } = await roomOf(product)
+  await room.command('ambiente', [])
+  write('parecer.json', {
+    tipo: 'liberacao',
+    entendi: 'Ver se a loja pronta abre.',
+    veredito: 'aprovar',
+    resumo: 'Certo.',
+    pedido: [{ exige: 'loja pronta', provas: ['pronta'] }],
+  })
+  const early = await room.command('conferir', ['trabalho/parecer.json'])
+  assert.match(early, /o teste pronta não rodou/)
+  assert.doesNotMatch(early, /guardados|uma vez só/)
+  write('pronta.mjs', ready('loja pronta', 'noite'))
+  write('loja pronta.mjs', ready('loja pronta', 'noite'))
+  assert.match(await room.command('testar', ['trabalho/loja pronta.mjs']), /só letras, números/)
+  await room.command('testar', ['trabalho/pronta.mjs'])
+  const shown = await room.command('conferir', ['trabalho/parecer.json'])
+  assert.match(shown, /Total: 3\. Passaram e responderam igual: 1\./)
+  assert.match(shown, /não chegaram ao fim[^]*não tem a configuração "estoque"/)
+  assert.match(shown, /loja pronta quebrada: O serviço loja não subiu/)
+  assert.match(await room.command('conferir', ['trabalho/parecer.json']), /Parecer aceito/)
+  // The one that ran again is the same test, and what never ran stays as it was.
+  room.keepTests()
+  assert.equal(new SavedTests(product.saved).list().length, 4)
+})
+
+void test('without a previous version nothing is compared, and another delivery starts again', async (context) => {
+  const product = syntheticProduct(context)
+  const { room, write, output } = await roomOf(product)
+  write(
+    'pronta.mjs',
+    "export default async ({ pedir, ver }) => ver('pronta', (await pedir('GET /pronto')).status, 200)\n",
+  )
+  assert.match(await room.command('ambiente', ['HEAD', '--sem-anterior']), /Só a versão entregue/)
+  const alone = await room.command('testar', ['trabalho/pronta.mjs'])
+  assert.match(alone, /Sem versão anterior para comparar/)
+  assert.equal(room.results.get('pronta')?.before, undefined)
+  assert.deepEqual(
+    room.deliveries.map(({ before }) => before),
+    [undefined],
+  )
+  const first = readdirSync(join(output, 'bancada'))
+  assert.match(await room.command('ambiente', [product.after]), /As duas versões estão subindo/)
+  assert.equal(room.results.size, 0)
+  assert.match(await room.command('testar', ['trabalho/pronta.mjs']), /responderam igual/)
+  assert.equal(readdirSync(join(output, 'bancada')).length, first.length + 2)
+})
+
+void test('closing with another setup on the way opens nothing else', async (context) => {
+  const product = syntheticProduct(context)
+  const { room, output, write, close } = await roomOf(product)
+  await room.command('ambiente', [])
+  write(
+    'sem-fim.mjs',
+    `export default async ({ pedir }) => {
+  await pedir('GET /pronto')
+  await new Promise((done) => setTimeout(done, 120000))
+}
+`,
+  )
+  write(
+    'noite.mjs',
+    "export const configuracao = 'noite'\nexport default async ({ pedir }) => void (await pedir('GET /pronto'))\n",
+  )
+  const running = room.command('testar', ['trabalho/sem-fim.mjs', 'trabalho/noite.mjs'])
+  const provas = join(output, 'provas')
+  while (!existsSync(provas) || !readdirSync(provas, { recursive: true }).some(isTask))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.deepEqual(await close(), [])
+  assert.match(await running, /A investigação foi encerrada/)
+  assert.deepEqual(readdirSync(output), ['provas'])
+  assert.deepEqual(
+    readdirSync(provas).filter((name) => name.includes('noite')),
+    [],
+  )
+})
+const isTask = (path: string | Buffer) => String(path).endsWith('tarefa.json')
 
 void test('a version that does not build stops the other one and leaves nothing behind', async (context) => {
   const product = syntheticProduct(context)

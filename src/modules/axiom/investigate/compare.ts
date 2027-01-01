@@ -43,6 +43,8 @@ const short = (value: unknown) => {
   return text.length > 90 ? `${text.slice(0, 90)}…` : text
 }
 const family = (path: string) => path.replaceAll(/\[\d+\]/g, '[]')
+/** Nothing for who reads it. A field that was filled and comes like this lost its content. */
+const isEmpty = (value: unknown) => value === null || value === '' || value === '{}'
 const refused = (step: Step) => (step.status ?? 0) >= 400
 
 /** One line for each kind of field, so that a list of a hundred items does not repeat itself. */
@@ -130,12 +132,21 @@ const altered = (before: Flat, after: Flat, quiet: Quiet, sides: Sides) =>
     return same || isSame(field, quiet, sides) ? [] : [field]
   })
 
+/** What a field that both sides have lost, or nothing when it only has another value. */
+function lossOf({ path, old, now }: Altered) {
+  if (path.endsWith('[]') && Number(now) < Number(old))
+    return `${path} tinha ${short(old)} e ficou com ${short(now)}`
+  const emptied = isEmpty(now) && !isEmpty(old) && old !== false
+  return emptied ? `${path || 'resposta'} ficou vazio (era ${short(old)})` : ''
+}
+
 function values(before: Flat, after: Flat, quiet: Quiet, sides: Sides) {
   const lost = new Lines()
   const changed = new Lines()
-  for (const { path, old, now } of altered(before, after, quiet, sides)) {
-    const shrank = path.endsWith('[]') && Number(now) < Number(old)
-    if (shrank) lost.add(family(path), `${path} tinha ${short(old)} e ficou com ${short(now)}`)
+  for (const field of altered(before, after, quiet, sides)) {
+    const { path, old, now } = field
+    const gone = lossOf(field)
+    if (gone) lost.add(family(path), gone)
     else changed.add(family(path), `${path || 'resposta'}: ${short(old)} → ${short(now)}`)
   }
   for (const [top, fields] of onlyIn(before, after))
@@ -189,7 +200,8 @@ function matchBy(key: (step: Step) => string, before: readonly Step[], after: re
   return { both, alone: [...waiting.values()].flat() }
 }
 const exact = ({ kind, label, who }: Step) => `${kind} ${label} ${who}`
-const withoutIds = (address: string) =>
+/** An address without the identifiers that the product draws. */
+export const withoutIds = (address: string) =>
   address.replaceAll(
     /(?<=[/=])(?:\d+|[\da-f]{8}-[\da-f-]{27}|[\w-]*\d[\w-]{11,})(?=[/?&\s]|$)/gi,
     '#',
@@ -263,7 +275,7 @@ const quietRuns: Quieter = { before: new Map(), after: new Map() }
 
 /** What happened to a field, without its name: `1 → 2`, `sumiu (era 1)`. */
 const event = (line: string) =>
-  /(?:: | (?=sumiu \(|tinha |apareceu: ))(.*)$/s.exec(line)?.[1] ?? line
+  /(?:: | (?=sumiu \(|ficou vazio \(|tinha |apareceu: ))(.*)$/s.exec(line)?.[1] ?? line
 
 /** Two fields may go from `false` to `true` without being the same news. */
 const common = /^(?:true|false|null) → (?:true|false|null)$/

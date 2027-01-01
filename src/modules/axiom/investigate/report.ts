@@ -327,22 +327,17 @@ const isUncompared = ({ verdict, deliveries }: Pick<Report, 'verdict' | 'deliver
   verdict === 'aprovar' && !deliveries.some(({ before }) => before)
 /** How many things a person still has to decide before trusting an approval. */
 export function pendingOf(report: Omit<Named, 'kind'>) {
-  const { verdict, cautions, defects, items, discarded } = report
+  const { verdict, cautions, defects, discarded } = report
   if (verdict !== 'aprovar') return cautions.length
   const open = [
     // It was already wrong and is wrong in another way. Whether it became worse is for a person.
     ...defects.filter(({ origin, reduced: less }) => origin === 'mudou' || less),
-    // The delivery does not make it worse, and it also does not do what it says.
-    ...items.filter(({ situation }) => situation === 'falhou'),
     ...discarded.filter(({ broke }) => broke),
   ]
   return cautions.length + Number(isUncompared(report)) + open.length
 }
 
-type Named = Pick<
-  Report,
-  'kind' | 'verdict' | 'cautions' | 'defects' | 'deliveries' | 'items' | 'discarded'
->
+type Named = Pick<Report, 'kind' | 'verdict' | 'cautions' | 'defects' | 'deliveries' | 'discarded'>
 
 /** Title of the opinion. An approval with something for a person to decide says so. */
 export function verdictName(report: Named) {
