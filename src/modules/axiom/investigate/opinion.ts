@@ -110,15 +110,20 @@ const stepsIn = (part: string) => {
   return Array.from({ length: Math.max(0, to - from + 1) }, (_, index) => String(from + index))
 }
 
-/** `a#3`, `a#3,5` and `a#3-9` explain steps of the test `a`. A key without steps stays as it is. */
+/** `a#3`, `a#3-9` and `a#3,5 b#2` explain steps of those tests. Any other key stays as it is. */
 function explanations(value: unknown) {
-  const all = Object.entries(reasons(value)).flatMap(([key, why]) => {
-    const [test = '', steps] = key.split('#')
-    if (steps === undefined) return [[key, why] as const]
-    return steps
-      .split(',')
-      .flatMap((part) => stepsIn(part.trim()).map((step) => [`${test}#${step}`, why] as const))
-  })
+  const all: [string, string][] = []
+  for (const [key, why] of Object.entries(reasons(value))) {
+    if (!key.includes('#')) all.push([key, why])
+    else {
+      let test = ''
+      for (const part of key.split(/[;,\s]+/).filter(Boolean)) {
+        if (part.includes('#')) test = part.split('#')[0] ?? ''
+        const steps = part.slice(part.indexOf('#') + 1)
+        all.push(...stepsIn(steps).map((step): [string, string] => [`${test}#${step}`, why]))
+      }
+    }
+  }
   return Object.fromEntries(all)
 }
 

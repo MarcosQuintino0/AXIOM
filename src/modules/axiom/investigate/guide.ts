@@ -50,7 +50,7 @@ export default async ({ pedir, ver, mostrar }) => {
 Tela: \`const pagina = await tela('/caminho', { como: 'ana' })\` devolve uma página do Playwright, e \`await foto(pagina, 'nome', { marcar: pagina.getByText('...') })\` guarda a tela inteira e circula o lugar. Ao provar um defeito na tela, tire a foto com \`marcar\`.
 
 \`node axiom.mjs conferir trabalho/parecer.json\` confronta o parecer com o que rodou:
-\`{"tipo":"","entendi":"","veredito":"","resumo":"","pedido":[{"exige":"","provas":["a"],"nota":""}],"defeitos":[{"titulo":"","efeito":"","regra":"","provas":["b: nome usado em ver","c"]}],"atencao":[],"suspeitas":[{"titulo":"","motivo":""}],"explicacoes":{"a#3-7,9":""},"descartados":{},"nao_testado":[]}\`
+\`{"tipo":"","entendi":"","veredito":"","resumo":"","pedido":[{"exige":"","provas":["a"],"nota":""}],"defeitos":[{"titulo":"","efeito":"","regra":"","provas":["b: nome usado em ver","c"]}],"atencao":[],"suspeitas":[{"titulo":"","motivo":""}],"explicacoes":{"a#3-7,9 b#2":""},"descartados":{},"nao_testado":[]}\`
 - tipo: \`chamado\`, \`liberacao\`, \`busca\` (tela ou área) ou \`pergunta\`. entendi: uma frase com o que foi pedido.
 - veredito: em chamado, \`aprovar\` ou \`reprovar\` (pedido não atendido ou defeito novo). Em liberação, os mesmos dois, e só defeito novo reprova. Em busca e pergunta, \`responder\`. Em qualquer um, \`inconclusivo\` se faltou prova.
 - resumo: a conclusão para quem vai decidir, em até três frases e sem termo técnico. Do mais grave ao menos grave.
@@ -59,7 +59,7 @@ Tela: \`const pagina = await tela('/caminho', { como: 'ana' })\` devolve uma pá
 - defeitos: um por causa, novo ou antigo, do mais grave ao menos grave. O programa diz se é novo. A primeira prova é \`teste: verificação\`. Tudo o que falhou na entregue precisa estar nas provas de algum defeito.
 - atencao: mesmo formato, com \`arquivo\` e a frase exata em \`regra\`, para a perda que a documentação, o Acervo ou um texto do produto já avisava antes da entrega. Comentário do código não serve. Não reprova: uma pessoa decide.
 - suspeitas: problema que você viu ou leu no código e não conseguiu provar.
-- explicacoes: por que está certo algo que SUMIU de uma versão para a outra, pela chave do passo. O que só mudou não precisa de explicação.
+- explicacoes: por que está certo algo que SUMIU de uma versão para a outra, pela chave do passo. Uma chave serve para todos os passos com o mesmo motivo. O que só mudou não precisa de explicação.
 - descartados: \`{"c":"motivo"}\` para um teste que não prova nada.
 
 O terminal já está nesta pasta: use caminhos relativos, sem \`cd\`. Ele só aceita leitura e \`node axiom.mjs\`, sem \`sleep\` e sem gravar arquivo. Para escrever, use Write e Edit.`

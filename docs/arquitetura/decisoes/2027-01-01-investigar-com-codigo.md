@@ -1,6 +1,6 @@
 # 2027-01-01-investigar-com-codigo · O botão Investigar usa terminal e uma cópia descartável
 
-Estado · Aceita · 2027-01-01
+Estado · Aceita · 2027-01-01 · Ajustada no mesmo dia por [Investigação livre](2027-01-01-investigacao-livre.md), que retira o comando `plano` e as perguntas obrigatórias
 
 ## Contexto
 

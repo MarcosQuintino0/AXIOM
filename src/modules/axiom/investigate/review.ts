@@ -237,25 +237,45 @@ export function toldTests({ opinion, results }: Pick<Case, 'opinion' | 'results'
   return new Set(fresh.flatMap(({ proofs }) => proofs.map(({ test }) => test)))
 }
 
+/** What left, without the place in the answer, so that one reason serves every screen that shows it. */
+function lossKind(lost: readonly string[]) {
+  const sizes = / tinha \d+ e ficou com \d+/
+  const items = lost.filter((line) => !sizes.test(line))
+  return (items.length ? items : lost)
+    .map((line) => {
+      const [, path = '', rest = ''] =
+        /^(\S*)(.*?)(?: \(e mais \d+ do mesmo tipo\))?$/s.exec(line) ?? []
+      return (path.endsWith(']') ? '' : (path.split('.').at(-1) ?? '')) + rest
+    })
+    .join('; ')
+}
+
+/** `a#3,5 b#2`, in the same way that the opinion may name many steps. */
+function keysText(keys: readonly (readonly [string, string])[]) {
+  const byTest = Map.groupBy(keys, ([id]) => id)
+  return [...byTest].map(([id, all]) => `${id}#${all.map(([, step]) => step).join(',')}`).join(' ')
+}
+
 /** Something that the previous version had and this one does not have. Equal losses are one line. */
 function lossProblems(work: Case) {
   const { results, opinion } = work
   const told = toldTests(work)
-  const found = new Map<string, string[]>()
+  const found = new Map<string, { text: string; keys: [string, string][] }>()
   for (const { id, differences } of results.values()) {
     if (opinion.discarded[id] || told.has(id)) continue
     for (const { step, label, lost } of differences) {
-      const key = `${id}#${step}`
-      const why = opinion.explanations[key]
+      const why = opinion.explanations[`${id}#${step}`]
       if (!lost.length || (why && !isBlamed(why))) continue
-      const text = `${label}: ${lost.join('; ')}`
-      found.set(text, [...(found.get(text) ?? []), key])
+      const kind = lossKind(lost)
+      const same = found.get(kind) ?? { text: `${label}: ${lost.join('; ')}`, keys: [] }
+      same.keys.push([id, step])
+      found.set(kind, same)
     }
   }
   if (!found.size) return []
-  const lines = [...found].map(([text, keys]) => `  ${keys.join(', ')} ${text}`)
+  const lines = [...found.values()].map(({ text, keys }) => `  "${keysText(keys)}" ${text}`)
   return [
-    `A versão anterior tinha isto e a entregue não tem. Se quem usa perdeu algo que funcionava, é defeito novo, mesmo que um caso parecido já falhasse: acuse com a prova desse teste e com o valor que mudou. Se o pedido ou uma regra manda, diga qual em "explicacoes", na chave do passo:\n${lines.join('\n')}`,
+    `A versão anterior tinha isto e a entregue não tem. Se quem usa perdeu algo que funcionava, é defeito novo, mesmo que um caso parecido já falhasse: acuse com a prova desse teste e com o valor que mudou. Se o pedido ou uma regra manda, diga qual em "explicacoes", com a chave entre aspas:\n${lines.join('\n')}`,
   ]
 }
 

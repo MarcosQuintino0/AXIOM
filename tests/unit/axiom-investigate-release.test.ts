@@ -121,7 +121,7 @@ void test('an old defect that reaches a case that used to work is a new one ther
     defeitos: [{ titulo: 'Painel sem o sábado', provas: ['a: o sábado aparece'] }],
   }
   const text = asked(gone, 'liberacao', accused)
-  assert.match(text, /a#5 tela painel: mostrava: Reserva de sábado/)
+  assert.match(text, /"a#5" tela painel: mostrava: Reserva de sábado/)
   assert.doesNotMatch(text, /3 → 4/)
   const told = { ...accused, explicacoes: { 'a#5': 'a lista só vai até sexta' } }
   assert.equal(asked(gone, 'liberacao', told), '')

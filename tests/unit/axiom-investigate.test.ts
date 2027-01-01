@@ -116,6 +116,16 @@ void test('an accepted action that is refused now counts as lost', () => {
   assert.match(only?.lost[0] ?? '', /era aceito \(200\) e passou a ser recusado \(400\)/)
 })
 
+void test('an answer without content, or that says nothing changed, is not a loss', () => {
+  const [filled] = differences(ran([step(1, null, 304)]), ran([step(1, { t: 1 })]))
+  assert.deepEqual([filled?.lost, filled?.changed[0]], [[], 'status 304 → 200'])
+  const [same] = differences(ran([step(1, { t: 1 })]), ran([step(1, null, 304)]))
+  assert.deepEqual([same?.lost, same?.changed], [[], ['status 200 → 304']])
+  // An empty answer in the place of the content is still a loss.
+  const [gone] = differences(ran([step(1, { t: 1 })]), ran([step(1, null, 204)]))
+  assert.match(gone?.lost.join() ?? '', /t sumiu/)
+})
+
 void test('a value that changes by itself is noise, but a missing field never is', () => {
   const first = ran([step(1, { hora: 1, obs: 'x' })])
   const noisy = noiseOf(first, ran([step(1, { hora: 2, obs: 'y' })]))
@@ -308,7 +318,7 @@ void test('a demand without proof, a test that never ran and a silent loss are r
   assert.match(found, /"somar": o teste outro não rodou/)
   assert.match(found, /"listar" está sem prova/)
   // The same loss in many steps is one line, and what only changed is not in it.
-  assert.match(found, /a#1, a#2 GET \/itens: obs sumiu \(era x\)/)
+  assert.match(found, /"a#1,2" GET \/itens: obs sumiu \(era x\)/)
   assert.doesNotMatch(found, /t: 1 → 2/)
   assert.match(reviewed(gone, opinionOf({ pedido: [] })), /Falta "pedido"/)
   const noted = {
@@ -321,6 +331,32 @@ void test('a demand without proof, a test that never ran and a silent loss are r
   assert.equal(reviewed(gone, explained('o pedido manda esconder')), '')
   assert.match(reviewed(gone, explained('defeito: sumiu')), /a versão anterior tinha isto/i)
   assert.match(reviewed(fixed, opinionOf(noted)), /Aprovar exige "b" provado/)
+})
+
+void test('one reason serves the same item that left many screens, with the key as it was shown', () => {
+  const item = (id: number) => ({ id, title: `item ${id}` })
+  const board = (...ids: number[]) => [{ name: 'Red', tasks: ids.map(item) }]
+  const list = (...ids: number[]) => ids.map(item)
+  const both = (id: string) => ({
+    ...result(
+      ran([step(1, board(1, 2)), step(2, list(1, 2)), step(3, { obs: 'x' })], [good]),
+      ran([step(1, board(1)), step(2, list(1)), step(3, {})], [good]),
+    ),
+    id,
+  })
+  const results = new Map(['a', 'b'].map((id) => [id, both(id)]))
+  const asked = (explicacoes: object) =>
+    review({
+      results,
+      opinion: opinionOf({ tipo: 'busca', veredito: 'responder', pedido: [], explicacoes }),
+      failed: new Map(),
+      unstable: new Map(),
+      written: () => false,
+    }).join('\n')
+  const keys = [...asked({}).matchAll(/"(\S+#[^"]*)"/g)].map(([, key]) => key ?? '')
+  assert.deepEqual(keys, ['a#1,2 b#1,2', 'a#3 b#3'])
+  assert.equal(asked(Object.fromEntries(keys.map((key) => [key, 'o pedido manda']))), '')
+  assert.match(asked({ [keys[0]!]: 'o pedido manda' }), /"a#3 b#3" GET \/itens: obs sumiu/)
 })
 
 void test('a test that only prints proves nothing', () => {

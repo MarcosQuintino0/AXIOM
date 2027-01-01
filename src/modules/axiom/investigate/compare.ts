@@ -147,9 +147,11 @@ function values(before: Flat, after: Flat, quiet: Quiet, sides: Sides) {
 
 const headersOf = ({ headers }: Step): Flat =>
   new Map(Object.entries(headers ?? {}).map(([name, value]) => [`cabeçalho ${name}`, value]))
-/** A text is compared by its lines, so here it only has the headers. */
+/** A text is compared by its lines, so here it only has the headers. An empty answer has no field. */
 const valuesOf = (step: Step): Flat =>
-  isText(step) ? headersOf(step) : new Map([...flatten(step.body), ...headersOf(step)])
+  isText(step) || step.body === null || step.body === undefined
+    ? headersOf(step)
+    : new Map([...flatten(step.body), ...headersOf(step)])
 
 function between(before: Step, after: Step, quiet: Quiet, sides: Sides) {
   if (refused(before) !== refused(after))
@@ -168,6 +170,8 @@ function between(before: Step, after: Step, quiet: Quiet, sides: Sides) {
   const texts = [before, after].filter(isText).length
   const shown = texts ? textChanges(before, after, quiet, sides) : { lost: [], changed: [] }
   const found = values(valuesOf(before), valuesOf(after), quiet, sides)
+  // "Nothing changed" comes without a body on purpose: whoever asked already has the content.
+  if (after.status === 304) return { lost: [], changed: [...status, ...found.changed] }
   return {
     lost: [...shown.lost, ...found.lost],
     changed: [...status, ...shown.changed, ...found.changed],

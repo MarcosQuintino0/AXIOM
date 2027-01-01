@@ -1,0 +1,38 @@
+# 2027-01-01-investigacao-livre · A IA investiga livre, e o programa só fala depois
+
+Estado · Aceita · 2027-01-01
+
+## Contexto
+
+A primeira versão do botão [Investigar](2027-01-01-investigar-com-codigo.md) pedia um plano antes dos testes. Depois dele, cobrava perguntas fixas, regras ligadas ao código e uma explicação para cada diferença entre as versões. Em dez chamados do laboratório, ela acertou mais vereditos e gastou metade do tempo de uma IA sozinha com o mesmo código, mas achou menos defeitos: 18 contra 32.
+
+A leitura das conversas mostrou três causas:
+
+- metade dos defeitos perdidos estava fora da lista do plano, e a IA parava quando a lista acabava;
+- outros a IA notou e deixou em "não testado" ou em "está correto", porque só havia lugar para defeito provado;
+- alguns só aparecem em outra configuração do produto, e a receita só subia uma.
+
+Alternativas descartadas:
+
+- Acrescentar uma pergunta fixa para cada defeito perdido. Cada uma custa em todos os pedidos e só serve para o caso que a criou.
+- Mostrar a memória e as regras no começo. Nas medições, a IA passou a consultar em vez de testar e levou o dobro do tempo.
+
+## Decisão
+
+- **Sem plano.** A instrução diz qual pergunta cada tipo de pedido responde, como investigar e quando parar. Os comandos são `git`, `ambiente`, `testar` e `conferir`.
+- **Quatro tipos de pedido:** chamado, liberação, tela ou área e pergunta. Os dois primeiros são aprovados ou reprovados.
+- **O programa fala depois.** No primeiro `conferir`, uma vez só, a AXIOM devolve o que a IA deixou em aberto, roda os testes guardados nas duas versões, mostra o que deu diferente, as regras que ela não citou e os casos que costumam quebrar. Nada disso é obrigação.
+- **Explicação só do que sumiu, falhou ou virou acusação.** O que apenas mudou de valor aparece na resposta do teste e não volta como cobrança. A mesma perda em vários passos é uma linha só.
+- **Problema notado tem lugar.** O parecer separa defeito novo, defeito que já existia e suspeita sem prova.
+- **A origem do defeito vem da comparação.** Um resultado vazio nas duas versões não prova que o defeito é antigo quando o teste usa algo que a entrega criou.
+- **Outras configurações na receita.** Um teste escolhe uma delas, sem compilar de novo e com dados próprios.
+- **Imagens do chamado.** As que uma pessoa já abriu no Painel vão para a sala. A investigação não entra no Zoho.
+- **A memória guarda passos, nunca resultados.** Todo teste de um parecer aceito fica guardado. Ele só acrescenta verificação.
+
+Continuam valendo as demais regras da decisão anterior: registro feito pela AXIOM, comparação com o ponto de onde a entrega saiu, terminal limitado, internet desligada, receita por produto e nenhum teto de tempo, custo ou ações.
+
+## Consequências
+
+Impacto MINOR. Receitas e testes guardados continuam valendo sem mudança. Um parecer gravado pela versão anterior tem outro formato e aparece no painel como arquivo que não pôde ser lido.
+
+A IA pode ignorar o que a AXIOM mostra no final, e isso fica registrado na conversa. A qualidade depende mais da IA e menos do roteiro, então a comparação com uma IA sozinha precisa ser refeita a cada troca de modelo.
