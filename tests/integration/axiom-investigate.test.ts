@@ -35,6 +35,9 @@ const opinion = (changes: object) => ({
   itens: {
     E1: { provas: ['total: total'] },
     Q1: { provas: ['total'] },
+    J1: { provas: ['total'] },
+    J2: { situacao: 'nao-se-aplica', nota: 'o item só tem um estado' },
+    J3: { provas: ['total'] },
     R1: { provas: ['total'] },
   },
   defeitos: [lost],
@@ -74,6 +77,10 @@ void test('one click finds the lost field, proves it and keeps the test for the 
   const [environment = '', planned = '', tested = '', refused = '', accepted = ''] = answers
   assert.match(environment, /servidor\.mjs/)
   assert.match(environment, /somar/)
+  assert.match(
+    planned,
+    /Perguntas de todo chamado[\s\S]*J1 o que é novo junto com os outros campos/,
+  )
   assert.match(planned, /R1/)
   assert.match(planned, /observação de cada item/)
   assert.doesNotMatch(planned, /frete/)

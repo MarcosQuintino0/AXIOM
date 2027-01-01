@@ -79,6 +79,14 @@ void test('the time of the initial data inside a sentence is not a change', () =
   )
 })
 
+void test('in an agenda the time is the order', () => {
+  const agenda = (...times: string[]) => ran({ kind: 'tela', body: times })
+  const old = agenda('09:00', '10:30', '11:00')
+  assert.deepEqual(told(old, agenda('11:00', '10:30', '09:00')), [
+    'as mesmas linhas vieram em outra ordem',
+  ])
+})
+
 void test('thousands of lines that vary are compared in a moment', () => {
   const sheet = (drawn: string) =>
     ran({
@@ -131,6 +139,11 @@ void test('a failure that comes and goes is never approved in silence', () => {
     /"total" falhou na entregue e depois passou, sem o arquivo mudar/,
   )
   assert.equal(reviewed(past, result(true), { 'instavel a': 'O sistema ainda subia.' }), '')
+  const stopped = new PastRuns()
+  const broken = result(false)
+  stopped.add({ ...broken, after: { ...broken.after, checks: [], error: 'ECONNRESET' } }, 'teste')
+  stopped.add(result(true), 'teste')
+  assert.match(reviewed(stopped, result(true)), /o teste parou \(ECONNRESET\) na entregue e depois/)
   // A test that was wrong and was corrected asks for nothing.
   const corrected = new PastRuns()
   corrected.add(result(false), 'teste')
@@ -145,6 +158,42 @@ void test('starting the versions again does not erase what failed in the same de
   assert.match(reviewed(past, undefined), /não rodou de novo depois do último `ambiente`/)
   past.restart(false)
   assert.doesNotMatch(reviewed(past, undefined), /falhou na entregue/)
+})
+
+void test('a yes or no that fails in both versions does not hide that it got worse', () => {
+  const sides = (total: number, passed = false) => ({
+    ...ran({ body: { total } }),
+    checks: [{ name: 'total certo', got: passed, wanted: true, passed, rule: '', after: 1 }],
+  })
+  const both = (now: Ran): TestResult => {
+    return {
+      id: 'a',
+      title: 'A',
+      before: sides(19),
+      after: now,
+      differences: differences(sides(19), now),
+    }
+  }
+  const check = (defects: object[], why: string) =>
+    review({
+      plan,
+      results: new Map([['a', both(sides(0))]]),
+      opinion: readOpinion({
+        veredito: 'responder',
+        resumo: 'Um defeito antigo.',
+        itens: { E1: { provas: ['a'] } },
+        defeitos: defects,
+        diferencas: { 'a#1': why },
+      }),
+      changes: [],
+      failed: new Map(),
+      unstable: new Map(),
+      withdrawn: [],
+      written: () => false,
+    }).join('\n')
+  const old = [{ titulo: 'Total', provas: ['a: total certo'] }]
+  assert.match(check(old, 'defeito'), /a#1: a diferença está explicada como defeito, mas nenhum/)
+  assert.equal(check(old, 'o preço do exemplo mudou'), '')
 })
 
 void test('a warning of the product counts in any kind of file, and a comment in none', (context) => {
@@ -187,6 +236,8 @@ void test('data kept elsewhere needs the way back', (context) => {
     () => checkRecipe({ ...recipe, guardar: step }, path),
     /"guardar" precisa de "repor"/,
   )
+  assert.throws(() => checkRecipe({ ...recipe, guardar: step, repor: [] }, path), /precisa de/)
+  assert.ok(checkRecipe({ ...recipe, guardar: [] }, path))
   assert.ok(checkRecipe({ ...recipe, guardar: step, repor: step }, path))
 })
 

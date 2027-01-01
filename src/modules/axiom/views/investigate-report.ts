@@ -185,7 +185,7 @@ export function opinion(id: string, report: Report) {
     ),
     closed(
       'regras',
-      'Regras que não se aplicam a este pedido',
+      'O que não se aplica a este pedido',
       apart.map(({ text, note }) => explained(text, note)),
     ),
     verdict === 'inconclusivo'

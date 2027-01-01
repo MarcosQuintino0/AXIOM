@@ -97,7 +97,9 @@ export function checkRecipe(value: unknown, folder: string): Recipe {
   onlyKnown(value, known)
   const services = Array.isArray(value.servicos) ? value.servicos.map(service) : []
   if (!services.length) throw new Error('Receita: falta ao menos um serviço.')
-  if (value.guardar !== undefined && value.repor === undefined)
+  const save = preparations(value.guardar, 'guardar')
+  const restore = preparations(value.repor, 'repor')
+  if (save.length && !restore.length)
     throw new Error(
       'Receita: "guardar" precisa de "repor", senão os dados de um teste passam para o seguinte.',
     )
@@ -106,8 +108,8 @@ export function checkRecipe(value: unknown, folder: string): Recipe {
     description: text(value.descricao, 'descricao'),
     services,
     people: table(value.pessoas, 'pessoas'),
-    save: preparations(value.guardar, 'guardar'),
-    restore: preparations(value.repor, 'repor'),
+    save,
+    restore,
     restricted: value.privado === undefined ? '' : text(value.privado, 'privado'),
     turnedOff: value.desligado === undefined ? [] : texts(value.desligado, 'desligado'),
     folder,

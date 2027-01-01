@@ -54,7 +54,7 @@ Tela: \`const pagina = await tela('/caminho', { como: 'ana' })\` devolve uma pá
 - veredito: em chamado, \`aprovar\` ou \`reprovar\` (pedido não atendido ou defeito novo). O que já estava errado antes de outro jeito vira ressalva no título e só reprova se o dano ficou maior. Em busca e pergunta, \`responder\`. Em qualquer um, \`inconclusivo\` se faltou prova.
 - resumo: a conclusão para quem vai decidir, em até três frases e sem termo técnico. Do mais grave ao menos grave.
 - provas: o nome do teste vale pelo teste inteiro, e \`teste: verificação\` vale por uma só. O programa lê se passou ou falhou.
-- itens: um para cada item do plano, inclusive os que o programa acrescentou. Sem prova: \`{"situacao":"nao-testado","nota":"motivo"}\` ou, só nas regras, \`nao-se-aplica\`.
+- itens: um para cada item do plano, inclusive os que o programa acrescentou. Sem prova: \`{"situacao":"nao-testado","nota":"motivo"}\` ou, só nos itens J e R, \`nao-se-aplica\`.
 - defeitos: um por causa, novo ou antigo. O programa diz se é novo. A primeira prova é \`teste: verificação\`. Tudo o que falhou na entregue precisa estar nas provas de algum defeito.
 - atencao: mesmo formato, com \`arquivo\` e a frase exata em \`regra\`, para a perda que a documentação, o Acervo ou um texto do produto já avisava antes da entrega. Comentário do código não serve. Não reprova: uma pessoa decide.
 - diferencas: uma chave por passo ou intervalo. Quando a diferença é o próprio defeito, escreva \`defeito\`.

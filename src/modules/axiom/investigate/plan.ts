@@ -2,7 +2,10 @@
 import { isRecord } from '../../../contracts/record.js'
 
 export interface PlanItem {
-  /** `E1` is asked by the request, `Q1` may have been broken, `R1` came from a rule and `G1` from a saved test. */
+  /**
+   * `E1` is asked by the request and `Q1` may have been broken. AXIOM adds `J1`, which is asked of every
+   * ticket, `R1`, which came from a rule, and `G1`, which came from a saved test.
+   */
   id: string
   text: string
 }
@@ -52,6 +55,16 @@ export interface Opinion {
   discarded: Record<string, string>
   untested: string[]
 }
+
+/**
+ * A new option is usually tested alone, and it breaks together with what was already there. Left to
+ * memory, the investigator asks this in some tickets and forgets it in others.
+ */
+export const together: readonly PlanItem[] = [
+  'o que é novo junto com os outros campos que a mesma ação já aceitava, no mesmo pedido: todos são gravados e voltam na leitura',
+  'o que é novo em um dado que não está no estado comum: já concluído, vazio, repetido ou sem o padrão',
+  'o que é novo em outra ordem, duas vezes seguidas ou com vários itens de uma vez',
+].map((text, index) => ({ id: `J${index + 1}`, text }))
 
 const kinds: ReadonlySet<string> = new Set(['chamado', 'busca', 'pergunta'])
 const verdicts: ReadonlySet<string> = new Set(['aprovar', 'reprovar', 'responder', 'inconclusivo'])

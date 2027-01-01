@@ -26,6 +26,9 @@ export const git = (folder: string, ...args: string[]) =>
 const server = (delivered: boolean) => `import { createServer } from 'node:http'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 const file = process.env.DADOS + '/itens.json'
+// A product writes its first records when it opens for the first time.
+const first = process.env.DADOS + '/inicio.json'
+if (!existsSync(first)) writeFileSync(first, JSON.stringify({ criadoEm: new Date().toISOString() }))
 const itens = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : []
 export function somar(lista) {
   ${delivered ? 'return lista.reduce((soma, item) => soma + item.preco * item.quantidade, 0)' : 'return lista.reduce((soma, item) => soma + item.preco, 0)'}
@@ -36,6 +39,7 @@ export function listar(lista) {
 createServer(async (request, response) => {
   const reply = (status, body) => response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
   if (request.url === '/pronto') return reply(200, { ok: true })
+  if (request.url === '/inicio') return reply(200, JSON.parse(readFileSync(first, 'utf8')))
   if (request.url === '/') return response.writeHead(200, { 'content-type': 'text/html' }).end('<h1>Carrinho</h1><p>Total: ' + somar(itens) + '</p>')
   if (!request.headers.authorization) return reply(401, { erro: 'entre' })
   if (request.method === 'GET') return reply(200, listar(itens))

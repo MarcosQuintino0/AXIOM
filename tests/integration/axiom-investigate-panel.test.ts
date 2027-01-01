@@ -93,7 +93,7 @@ test('one field starts an investigation and its page ends with the opinion', asy
   assert.match(html, /Na versão anterior estava certo: 20\./)
   assert.match(html, /POST \/itens como ana, 3 vezes → 201 \(3\)/)
   assert.match(html, /O que mudou e por que está certo \(1\)[\s\S]*iguais \(passos 2, 4\)/)
-  assert.match(html, /Regras que não se aplicam a este pedido \(1\)/)
+  assert.match(html, /O que não se aplica a este pedido \(1\)/)
   assert.match(html, /US\$ 0,62 estimados/)
   assert.match(html, /Testando: &lt;i&gt;carrinho/)
   assert.doesNotMatch(html, /<b>|<i>carrinho/)

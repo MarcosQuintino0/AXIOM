@@ -1,6 +1,6 @@
 /** The commands of the room with a real product and without any agent. */
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 
@@ -23,7 +23,17 @@ async function roomOf(product: Product) {
       join(folder, 'trabalho', name),
       typeof value === 'string' ? value : JSON.stringify(value),
     )
-  return { room, output, write }
+  return { room, output, write, close }
+}
+
+/** Change each service of the recipe of this test. */
+function prepareWith({ recipe }: Product, code: string) {
+  const file = join(recipe, 'receita.json')
+  // type rationale: the synthetic recipe is written by the support of this test.
+  const data = JSON.parse(readFileSync(file, 'utf8')) as { servicos: object[] }
+  const preparar = [{ comando: [process.execPath, '-e', code, '{versao}'] }]
+  const servicos = data.servicos.map((service) => ({ ...service, preparar }))
+  writeFileSync(file, JSON.stringify({ ...data, servicos }))
 }
 
 const helper = `export const comprar = (pedir) =>
@@ -85,18 +95,28 @@ void test('a delivery is compared with the place where it began, and its proof k
 
 void test('a version that does not build stops the other one and leaves nothing behind', async (context) => {
   const product = syntheticProduct(context)
-  const file = join(product.recipe, 'receita.json')
-  // type rationale: the synthetic recipe is written by the support of this test.
-  const recipe = JSON.parse(readFileSync(file, 'utf8')) as { servicos: object[] }
-  const slow = "process.argv[1] === 'entregue' ? process.exit(3) : setTimeout(() => {}, 60000)"
-  const preparar = [{ comando: [process.execPath, '-e', slow, '{versao}'] }]
-  const servicos = recipe.servicos.map((service) => ({ ...service, preparar }))
-  writeFileSync(file, JSON.stringify({ ...recipe, servicos }))
-  const { room, output } = await roomOf(product)
+  prepareWith(
+    product,
+    "process.argv[1] === 'entregue' ? process.exit(3) : setTimeout(() => {}, 60000)",
+  )
+  const { room, output, close } = await roomOf(product)
   const began = Date.now()
   assert.match(await room.command('ambiente', []), /NÃO FUNCIONOU.*na entregue/s)
   assert.ok(Date.now() - began < 30_000)
-  assert.equal(existsSync(join(output, 'bancada', 'anterior')), false)
+  assert.deepEqual(await close(), [])
+  assert.deepEqual(readdirSync(output), [])
+})
+
+void test('a date of the first start is the same in both versions, even when one builds slower', async (context) => {
+  const product = syntheticProduct(context)
+  prepareWith(product, "setTimeout(() => {}, process.argv[1] === 'anterior' ? 4000 : 0)")
+  const { room, write } = await roomOf(product)
+  await room.command('ambiente', [])
+  write('inicio.mjs', "export default async ({ pedir }) => { await pedir('GET /inicio') }\n")
+  await room.command('testar', ['trabalho/inicio.mjs'])
+  const result = room.results.get('inicio')
+  assert.match(JSON.stringify(result?.after.steps[0]?.body), /criadoEm/)
+  assert.deepEqual(result?.differences, [])
 })
 
 void test('cancelling ends a test in the middle at once', async (context) => {

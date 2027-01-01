@@ -20,7 +20,15 @@ export default async ({ pedir, tela, foto, ver, mostrar }) => {
 const opinion = {
   veredito: 'aprovar',
   resumo: 'A tela mostra o total certo.',
-  itens: { E1: { provas: ['tela'] }, R1: { situacao: 'nao-se-aplica', nota: 'não é da tela' } },
+  itens: {
+    E1: { provas: ['tela'] },
+    ...Object.fromEntries(
+      ['J1', 'J2', 'J3', 'R1'].map((id) => [
+        id,
+        { situacao: 'nao-se-aplica', nota: 'não é da tela' },
+      ]),
+    ),
+  },
   diferencas: { 'tela#2': 'foi pedida' },
   mudancas: { 'servidor.mjs': 'tela' },
 }

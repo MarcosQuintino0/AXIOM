@@ -69,7 +69,7 @@ type Names = Record<string, string>
 const filledIn = (env: Names, values: Names): Names =>
   Object.fromEntries(Object.entries(env).map(([name, value]) => [name, fill(value, values)]))
 
-/** Build servers that stay open after the build would hold the folder of the copy. */
+/** Build servers that stay open after their command would hold the folder of the copy. */
 const alone = {
   GRADLE_OPTS: '-Dorg.gradle.daemon=false',
   MSBUILDDISABLENODEREUSE: '1',
@@ -135,21 +135,21 @@ export class Instance {
       throw new Error(`${command.join(' ')} não funcionou na ${this.version}:\n${running.tail()}`)
   }
 
-  /** Build the copies and open the product for the first time, still without data. */
+  /** Build the copies. */
   async build() {
     for (const service of this.place.recipe.services) {
       const copia = this.copyOf(service)
       for (const step of service.prepare) await this.once(step, copia, this.values({ copia }))
     }
-    this.life = this.open(this.newData(false))
-    await this.life
   }
 
-  /** Create the initial data. Both versions do it together, so that its dates are also the same. */
+  /**
+   * Open the product for the first time and create the initial data. Both versions do it together,
+   * so that the dates are also the same, and the product may already write some when it opens.
+   */
   async fill() {
-    const life = await this.ready()
-    this.life = undefined
     this.born = Date.now()
+    const life = await this.open(this.newData(false))
     const created = await this.seed(life).finally(() => close(life))
     this.seeded = Date.now()
     if (created) this.checkSeed(life.data)
@@ -216,7 +216,7 @@ export class Instance {
     const running = this.launch({
       command: service.start.map((part) => fill(part, values)),
       cwd: copia,
-      env: { ...this.place.env, ...this.place.offline, ...own },
+      env: { ...this.place.env, ...alone, ...this.place.offline, ...own },
       log: join(this.folder, `${service.name}.log`),
     })
     life.running.push(running)

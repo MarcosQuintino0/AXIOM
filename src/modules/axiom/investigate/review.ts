@@ -27,8 +27,8 @@ export interface Case {
   changes: readonly Change[]
   /** Checks that already failed in the delivered version, in each earlier run of a test. */
   failed: ReadonlyMap<string, readonly Check[]>
-  /** Checks that failed and then passed with the same file. */
-  unstable: ReadonlyMap<string, readonly Check[]>
+  /** What failed or stopped and then passed with the same file. */
+  unstable: ReadonlyMap<string, readonly string[]>
   /** Demands that were in an earlier plan and are not in this one. */
   withdrawn: readonly string[]
   /** Whether a sentence was already written in this file before the delivery. */
@@ -123,7 +123,7 @@ function unfit({ test, check }: Proof, { results, opinion }: Case) {
 
 function skippedProblems(id: string, { skipped, note }: Answer) {
   if (!note) return [`${id} está como ${skipped}, sem dizer o motivo em "nota"`]
-  if (skipped === 'nao-testado' || id.startsWith('R')) return []
+  if (skipped === 'nao-testado' || /^[RJ]/.test(id)) return []
   return [
     `${id} está no plano, então rode um teste que passe por ali. Se aqui não há como rodar, use nao-testado`,
   ]
@@ -214,10 +214,10 @@ const droppedFailures = ({ failed, opinion, results }: Case) =>
 
 /** The same file that failed and then passed met something that does not always happen. */
 const unstableProblems = ({ unstable, opinion }: Case) =>
-  [...unstable].flatMap(([id, checks]) => {
+  [...unstable].flatMap(([id, events]) => {
     if (opinion.discarded[id] || opinion.doubts[`instavel ${id}`]) return []
     return [
-      `Em ${id}, ${quoted(checks)} falhou na entregue e depois passou, sem o arquivo mudar. Pode ser um defeito que só aparece às vezes: ache a condição que o causa, ou diga por quê em "duvidas", na chave "instavel ${id}"`,
+      `Em ${id}, ${events.join(' e ')} na entregue e depois passou, sem o arquivo mudar. Pode ser um defeito que só aparece às vezes: ache a condição que o causa, ou diga por quê em "duvidas", na chave "instavel ${id}"`,
     ]
   })
 
@@ -245,6 +245,19 @@ function differenceProblems({ results, opinion }: Case) {
   if (!lines.length) return []
   return [
     `Falta explicar em "diferencas" por que cada mudança está certa. Só está certa se o pedido ou uma regra manda. Se quem usa perdeu algo e ninguém pediu, é defeito:\n${lines.join('\n')}`,
+  ]
+}
+
+/** A check that only says yes or no fails in the same way in both versions, also when it got worse. */
+function hiddenWorsening({ results, opinion }: Case) {
+  const accused = [...opinion.defects, ...opinion.cautions]
+  if (accused.some((it) => originOf(it, results) !== 'antes')) return []
+  const open = Object.entries(opinion.differences)
+    .filter(([key, why]) => /^defeito\b/i.test(why) && results.has(key.split('#')[0]!))
+    .map(([key]) => key)
+  if (!open.length) return []
+  return [
+    `${open.join(', ')}: a diferença está explicada como defeito, mas nenhum defeito do parecer mudou de uma versão para a outra. Se algo piorou, prove com o valor que mudou, e não com sim ou não. Se não, explique a diferença`,
   ]
 }
 
@@ -362,6 +375,7 @@ export function review(work: Case): string[] {
     ...unstableProblems(work),
     ...withdrawnProblems(work),
     ...differenceProblems(work),
+    ...hiddenWorsening(work),
     ...changeProblems(work),
     ...verdictProblems(work),
     ...refusedDoubts(work),

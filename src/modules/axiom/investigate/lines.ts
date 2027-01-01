@@ -107,13 +107,14 @@ export function textChanges(
   const [old, now] = [read(before, quiet.before), read(after, quiet.after)]
   const key = ({ mask }: { mask: string }) => mask
   const gained = without(now, old, key)
-  const left = pairOff(without(old, now, key), gained, (one, other) =>
-    sameButClock(one.mask, other.mask, sides),
-  )
+  const gone = without(old, now, key)
+  const left = pairOff(gone, gained, (one, other) => sameButClock(one.mask, other.mask, sides))
   const lost = left.map(({ line }) => `mostrava: ${short(line)}`)
   const changed = gained.map(({ line }) => `passou a mostrar: ${short(line)}`)
+  // Only the lines that differ by their own time are read without it. In an agenda the time is the order.
+  const own = gone.length > 0
   const sorted = (list: typeof old) =>
-    list.map((it) => key(it).replaceAll(/\d+:\d\d\S*/g, '')).join('\n')
+    list.map((it) => (own ? key(it).replaceAll(/\d+:\d\d\S*/g, '') : key(it))).join('\n')
   const moved = !lost.length && !changed.length && sorted(old) !== sorted(now)
   if (moved && !quiet.before.unordered && !quiet.after.unordered)
     changed.push('as mesmas linhas vieram em outra ordem')
