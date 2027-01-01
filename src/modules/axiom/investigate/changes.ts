@@ -20,10 +20,12 @@ export interface Use {
   files: string[]
 }
 
+/** A folder of tests or the ending that each language gives to their files. */
 const testFile =
-  /(?:^|[/._-])(?:tests?|specs?|__tests__|e2e|fixtures?|mocks?)(?:[/._-]|$)|_test\.\w+$/i
+  /(?:^|\/)(?:tests?|__tests__|__mocks__|e2e|fixtures?|mocks?|testdata)\/|[._-](?:tests?|specs?|e2e|cy)\.\w+$|(?:^|\/)(?:test_[^/]*|conftest)\.py$|(?<=[a-z\d])(?:Tests?|IT)\.(?:java|kt|cs|php|scala)$/
+/** A `vendor` inside the code of the product is a subject, such as who sells something. */
 const generatedFile =
-  /(?:^|\/)(?:dist|vendor|node_modules|build)\/|(?:lock|\.min\.\w+|\.snap|\.map|-lock\.\w+|\.sum|\.lockb?)$/i
+  /(?:^|\/)node_modules\/|^(?!(?:.*\/)?(?:src|app|lib|internal)\/)(?:.*\/)?(?:dist|vendor|build)\/|(?:\.lock|\.lockb|-lock\.\w+|\.min\.\w+|\.snap|\.map|\.sum)$/i
 /** Languages that Git knows how to read, so that each change says in which function it is. */
 const languages: Readonly<Record<string, string>> = {
   go: 'golang',

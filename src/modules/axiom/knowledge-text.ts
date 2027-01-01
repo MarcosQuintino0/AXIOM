@@ -1,10 +1,13 @@
 /** The knowledge of one product as a document, in the words that the Biblioteca already shows. */
 import type { KnowledgeModel, Rule } from './knowledge-rules.js'
 
+/** Written beside everything that nobody approved yet. */
+const worthless = 'Não vale como resultado esperado.'
+
 const states: Readonly<Record<Rule['state'], string>> = {
   approved: 'Regra aprovada.',
-  hypothesis: 'Ainda não aprovada. Não vale como resultado esperado.',
-  divergence: 'Em disputa. Não vale como resultado esperado.',
+  hypothesis: `Ainda não aprovada. ${worthless}`,
+  divergence: `Em disputa. ${worthless}`,
 }
 
 function ruleText({ title, state, approved, hypothesis, observed, contests }: Rule) {
@@ -28,3 +31,10 @@ function ruleText({ title, state, approved, hypothesis, observed, contests }: Ru
 /** Rules of the product, saying which ones a person approved. A stale one is left out. */
 export const knowledgeText = ({ rules }: KnowledgeModel) =>
   ['# Regras do produto', ...rules.filter(({ stale }) => !stale).map(ruleText)].join('\n\n') + '\n'
+
+/** The same document without the rules that nobody approved. The line of each rule stays. */
+export const approvedOnly = (text: string) =>
+  text
+    .split(/^(?=## )/m)
+    .map((rule) => (rule.includes(worthless) ? rule.replaceAll(/[^\n]/g, '') : rule))
+    .join('')

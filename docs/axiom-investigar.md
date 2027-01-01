@@ -7,7 +7,7 @@ O botão **Investigar** recebe um chamado, uma busca ou uma pergunta e devolve u
 - **Chamado da fila:** abra o chamado no Painel e clique em **Investigar**. O texto completo vai junto.
 - **Texto livre:** em **Investigações**, escreva o pedido. Exemplos: "procure bugs na tela de pedidos", "está certo que quem só lê consiga comentar?".
 
-Não há mais nenhum passo até o parecer. Uma investigação roda por vez neste computador, e as outras esperam na fila. Não há limite de tempo, custo ou ações. **Cancelar** encerra o sistema que subiu e apaga as cópias.
+Não há mais nenhum passo até o parecer. O painel roda uma investigação por vez, e as outras esperam na fila. Não há limite de tempo, custo ou ações. **Cancelar** encerra na hora o sistema que subiu e apaga as cópias.
 
 ## O que acontece
 
@@ -26,12 +26,13 @@ O código original só é lido. O teste não sai deste computador, e o sistema s
 | Resultado | Quando |
 | --- | --- |
 | Aprovado | O pedido foi provado e nada novo quebrou |
-| Aprovado com ressalva | Há uma perda que uma regra anterior à entrega já avisava. Uma pessoa decide |
+| Aprovado com ressalva | Há uma perda que a documentação, o Acervo aprovado ou um texto do próprio produto já avisava antes da entrega. Uma pessoa decide |
+| Aprovado sem comparar com a versão anterior | O pedido foi provado, mas só a versão entregue rodou. Uma regressão pode ter passado |
 | Reprovado | O pedido não foi atendido, ou a entrega criou um defeito |
 | Inconclusivo | Faltou prova. O parecer diz qual |
 | Defeitos encontrados, Nenhum defeito encontrado ou Respondido | Busca e pergunta, que não têm entrega para aprovar |
 
-Cada defeito traz os passos, o esperado, o obtido e o valor na versão anterior. Defeito de tela traz também o print com o lugar circulado e o vídeo. O parecer separa o defeito novo do que já existia e lista os testes descartados, o motivo e o que ficou sem testar.
+Cada defeito traz os passos, o esperado, o obtido e o valor na versão anterior. Defeito de tela traz também o print com o lugar circulado e o vídeo. O parecer separa o defeito novo do que já existia e lista os testes descartados, o motivo, as dúvidas que a AXIOM levantou e o que ficou sem testar.
 
 "Nenhum defeito encontrado" quer dizer que os testes daquela investigação não acharam nada. Não prova que a tela não tem defeito.
 
@@ -55,6 +56,8 @@ A receita é feita uma vez por produto, e a IA pode escrevê-la: numa sessão do
     }
   ],
   "pessoas": { "ana": "solicitante", "bruno": "gestor" },
+  "privado": "/api/meus-pedidos",
+  "guardar": [],
   "repor": [],
   "desligado": ["envio de e-mail"]
 }
@@ -63,7 +66,8 @@ A receita é feita uma vez por produto, e a IA pode escrevê-la: numa sessão do
 - `{copia}` é a pasta com o código daquela versão, `{dados}` é a pasta de dados, `{porta}` é uma porta livre, `{receita}` é a pasta da receita, `{versao}` é `anterior` ou `entregue`, e `{url:api}` é o endereço de outro serviço.
 - `repositorio` é o nome cadastrado em **Repositórios**.
 - `pronto` é um endereço que responde quando o serviço terminou de subir.
-- `repor` só é preciso quando os dados não ficam em arquivos de `{dados}`. São comandos que devolvem o banco ao estado inicial. Use `{versao}` no nome do banco, porque as duas versões rodam ao mesmo tempo.
+- `privado` é um endereço que só responde a quem entrou. Com ele, a prova da receita mostra que o login funciona.
+- `guardar` e `repor` só são precisos quando os dados não ficam em arquivos de `{dados}`, como num banco externo. `guardar` roda uma vez, depois que os dados iniciais foram criados, e copia o banco para `{dados}`. `repor` roda antes de cada partida e devolve o banco ao que está em `{dados}`. Na primeira partida a pasta está vazia, então ele só limpa o banco. Use `{versao}` no nome do banco, porque as duas versões rodam ao mesmo tempo.
 - `desligado` lista o que a receita desligou. O parecer avisa.
 
 `apoio.mjs` cria os dados iniciais e diz como cada pessoa entra:
@@ -78,9 +82,9 @@ export async function entrar({ pedir }, pessoa) {
 }
 ~~~
 
-Se o produto tem telas, acrescente `entrarNaTela({ pagina, pedir, url }, pessoa)`, que preenche a tela de entrada com o [Playwright](https://playwright.dev/docs/locators).
+Se o produto tem telas, acrescente `entrarNaTela({ pagina, pedir, url }, pessoa)`, que preenche a tela de entrada com o [Playwright](https://playwright.dev/docs/locators). Nos cabeçalhos da resposta, `set-cookie` traz um cookie por linha.
 
-Prove a receita antes de usar. O comando sobe as duas versões, entra com cada pessoa e repete tudo a partir do estado inicial:
+Prove a receita antes de usar. O comando sobe as duas versões, confere que `privado` recusa quem não entrou, entra com cada pessoa e repete tudo a partir do estado inicial:
 
 ~~~bash
 npm run axiom:receita -- PRODUTO
@@ -96,7 +100,7 @@ Um teste que provou algo também fica em `testes-guardados/PRODUTO`, sem o resul
 
 ## Limites
 
-- O terminal da IA é limitado por regras de comando do Claude Code e não substitui uma máquina isolada.
+- O terminal da IA é limitado por regras de comando do Claude Code e não substitui uma máquina isolada. O Git passa pela AXIOM, que só deixa ler.
 - Um defeito que só aparece ao migrar dados antigos fica de fora, porque os dados nascem em cada versão.
 - Sem a versão anterior, o parecer não diz se o defeito é novo.
 - É preciso ter o Claude Code instalado e abrir o painel com `AXIOM_AGENTS=1`.

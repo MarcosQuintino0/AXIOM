@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
+import { folderName } from './copies.js'
 import type { Recipe } from './recipe.js'
 
 export interface Guide {
@@ -28,11 +29,13 @@ export const limits = `Você trabalha sozinho, sem ninguém para responder pergu
 
 const commands = `## Comandos
 
+\`node axiom.mjs git REPOSITORIO comando\` lê o histórico e o código de qualquer versão: \`log\`, \`show\`, \`diff\`, \`grep\`, \`blame\` e outros de leitura, com as opções de sempre. Exemplo: \`node axiom.mjs git web log --oneline -20 -S "palavra"\`. O \`git\` direto é negado.
+
 \`node axiom.mjs ambiente COMMIT\` sobe a entrega e a versão anterior a ela e lista o que mudou. Entrega com vários commits: \`ambiente ANTERIOR..ENTREGUE\`. Sem versão anterior para comparar: \`ambiente COMMIT --sem-anterior\`. Com mais de um repositório, ponha o nome antes: \`ambiente web:COMMIT api:COMMIT\`.
 
 \`node axiom.mjs plano trabalho/plano.json\` registra o plano: \`{"tipo":"chamado","entendi":"","exige":["uma frase por item"],"pode_quebrar":["uma frase por item"]}\`. tipo: \`chamado\` (algo foi entregue e alguém vai aprovar), \`busca\` (procurar defeitos) ou \`pergunta\`. Se tirou um item de uma regra, copie a frase dela.
 
-\`node axiom.mjs testar trabalho/a.mjs trabalho/b.mjs\` roda cada arquivo nas duas versões, sempre do estado inicial, e compara tudo o que o produto respondeu. Um assunto por arquivo:
+\`node axiom.mjs testar trabalho/a.mjs trabalho/b.mjs\` roda cada arquivo nas duas versões, sempre do estado inicial, e compara tudo o que o produto respondeu. Um assunto por arquivo. Funções repetidas podem ficar em outro .mjs da mesma pasta:
 ~~~js
 // Editar só a prioridade mantém o resto da tarefa
 export default async ({ pedir, ver, mostrar }) => {
@@ -53,7 +56,7 @@ Tela: \`const pagina = await tela('/caminho', { como: 'ana' })\` devolve uma pá
 - provas: o nome do teste vale pelo teste inteiro, e \`teste: verificação\` vale por uma só. O programa lê se passou ou falhou.
 - itens: um para cada item do plano, inclusive os que o programa acrescentou. Sem prova: \`{"situacao":"nao-testado","nota":"motivo"}\` ou, só nas regras, \`nao-se-aplica\`.
 - defeitos: um por causa, novo ou antigo. O programa diz se é novo. A primeira prova é \`teste: verificação\`. Tudo o que falhou na entregue precisa estar nas provas de algum defeito.
-- atencao: mesmo formato, com \`arquivo\` e a frase exata em \`regra\`, para a perda que uma regra escrita antes da entrega já avisa. Não reprova: uma pessoa decide.
+- atencao: mesmo formato, com \`arquivo\` e a frase exata em \`regra\`, para a perda que a documentação, o Acervo ou um texto do produto já avisava antes da entrega. Comentário do código não serve. Não reprova: uma pessoa decide.
 - diferencas: uma chave por passo ou intervalo. Quando a diferença é o próprio defeito, escreva \`defeito\`.
 - mudancas: para aprovar, qual teste passa por cada arquivo ou pasta que mudou, ou por que nenhum passa.
 - descartados: \`{"c":"motivo"}\` para um teste que não prova nada.
@@ -65,7 +68,7 @@ function places({ repositories, recipe, knowledge, tickets }: Guide) {
   return [
     '## Nesta pasta',
     '',
-    `- \`codigo/\`: ${repositories.map((name) => `\`codigo/${name.split('/').at(-1)}\``).join(', ')}, com o histórico inteiro do Git. Use \`git -C codigo/NOME log\`, \`show\`, \`diff\` e \`grep\`.`,
+    `- \`codigo/\`: ${repositories.map((name) => `\`codigo/${folderName(name, repositories)}\``).join(', ')}, com o histórico inteiro do Git.`,
     '- `anterior/` e `entregue/`: o código das duas versões, depois do `ambiente`.',
     knowledge
       ? '- `acervo/`: o que a equipe sabe do produto.'

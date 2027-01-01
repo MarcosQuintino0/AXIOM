@@ -2,10 +2,11 @@
  * Proof of one recipe, without any agent: both versions come up, every person signs in and the
  * initial data comes back. Whoever writes a recipe runs this until it passes.
  */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { remove } from './copies.js'
 import { equip, type EquipmentSettings } from './equipment.js'
 import type { Recipe } from './recipe.js'
 import type { Room, Source } from './room.js'
@@ -22,14 +23,25 @@ interface Proving {
   delivery?: string | undefined
 }
 
-const visit = ({ services: [main], people }: Recipe) => `// Cada pessoa entra e o sistema responde
+/** The restricted address must refuse a stranger, or else a wrong sign-in would also pass. */
+const visit = ({
+  services: [main],
+  people,
+  restricted,
+}: Recipe) => `// Cada pessoa entra e o sistema responde
 export default async ({ pedir, ver }) => {
-  for (const como of ${JSON.stringify([undefined, ...Object.keys(people)])}) {
-    const { status } = await pedir(${JSON.stringify(`GET ${main?.ready ?? '/'}`)}, { como })
-    ver((como ?? 'sem entrar') + ' recebe resposta', status < 400, true)
+  const aberto = await pedir(${JSON.stringify(`GET ${main?.ready ?? '/'}`)})
+  ver('o sistema responde', aberto.status < 400, true)
+  const privado = ${JSON.stringify(restricted && `GET ${restricted}`)}
+  if (privado) ver('sem entrar, a rota privada recusa', (await pedir(privado)).status >= 300, true)
+  for (const como of ${JSON.stringify(Object.keys(people))}) {
+    const { status } = await pedir(privado, { como })
+    ver(como + ' entra e recebe resposta', status < 300, true)
   }
 }
 `
+const unproved =
+  'A receita tem pessoas, mas não diz em "privado" um endereço que só responde a quem entrou. Sem ele não dá para provar que o login funciona.'
 
 /** The same visit from two clean starts. */
 async function visits(room: Room, recipe: Recipe, folder: string) {
@@ -58,6 +70,8 @@ export async function proveRecipe(
     try {
       const { room } = equipment
       if (!equipment.recipe) return { works: false, text: `Não há receita.json em ${recipe}.` }
+      const { people, restricted } = equipment.recipe
+      if (Object.keys(people).length && !restricted) return { works: false, text: unproved }
       await room.open()
       const up = await room.command('ambiente', delivery ? [delivery] : [])
       if (up.startsWith('NÃO FUNCIONOU')) return { works: false, text: up }
@@ -67,6 +81,6 @@ export async function proveRecipe(
       await equipment.close()
     }
   } finally {
-    rmSync(output, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+    await remove(output)
   }
 }

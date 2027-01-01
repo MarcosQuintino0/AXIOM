@@ -12,7 +12,13 @@ import {
 } from '../design/components.js'
 import { disclosure, line } from '../design/v2-detail.js'
 import { plural } from '../format.js'
-import { byReason, type Defect, type Report, verdictName } from '../investigate/report.js'
+import {
+  byReason,
+  type Defect,
+  pendingOf,
+  type Report,
+  verdictName,
+} from '../investigate/report.js'
 import { defectBlock, recordedMedia } from './investigate-evidence.js'
 import { verdictTone } from './investigate-parts.js'
 import { duration } from './mission-shared.js'
@@ -22,8 +28,8 @@ const costOf = ({ costUsd }: Report['spent']) =>
 
 /** The verdict as large as the page allows, with what was understood and what it cost. */
 function verdictHtml(report: Report) {
-  const { verdict, written, summary, understood, defects, cautions, spent, tests, notes } = report
-  const tone = verdictTone(verdict, cautions.length, defects.length)
+  const { verdict, written, summary, understood, defects, spent, tests, notes } = report
+  const tone = verdictTone(verdict, pendingOf(report), defects.length)
   const open = verdict === 'inconclusivo'
   const doubt = written
     ? notice(
@@ -171,6 +177,11 @@ export function opinion(id: string, report: Report) {
       'diferencas',
       'O que mudou e por que está certo',
       byReason(differences).map(({ why, keys }) => explained(why, placesOf(tests, keys))),
+    ),
+    closed(
+      'duvidas',
+      'Dúvidas que a AXIOM levantou e a resposta da IA',
+      report.doubts.map((text) => explained(text, '')),
     ),
     closed(
       'regras',

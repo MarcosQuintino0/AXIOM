@@ -15,7 +15,7 @@ import { ticketText } from '../zoho/ticket-text.js'
 import { DeskFiles, type DeskRecord, type DeskState, type DeskTicket } from './desk-files.js'
 import { investigate, type OldTicket } from './investigate.js'
 import { loadRecipe, recipeFolder } from './recipe.js'
-import { type Report, verdictName } from './report.js'
+import { pendingOf, type Report, verdictName } from './report.js'
 
 export interface DeskOptions {
   /** The real investigation by default. Tests inject one that follows a script. */
@@ -65,6 +65,7 @@ export class Investigations {
   private readonly run: typeof investigate
   private readonly live = new Map<string, Job>()
   private closing = false
+  private tidying = Promise.resolve()
 
   constructor(
     private readonly space: Workspace,
@@ -145,10 +146,20 @@ export class Investigations {
   }
   /** A whole copy of the product may be left behind by an AXIOM that died in the middle. */
   private tidy() {
-    for (const record of this.files.list()) {
-      if (!unfinished.has(record.state) || this.live.has(record.id) || elsewhere(record)) continue
-      this.files.tidy(record.id)
+    const left = this.files
+      .list()
+      .filter((it) => unfinished.has(it.state) && !this.live.has(it.id) && !elsewhere(it))
+    this.tidying = this.tidying.then(async () => {
+      for (const record of left) await this.leave(record)
+    })
+  }
+  /** A file that another program still holds waits for the next time. It never stops a new one. */
+  private async leave(record: DeskRecord) {
+    try {
+      await this.files.tidy(record.id)
       this.files.save({ ...record, state: 'interrupted' })
+    } catch (error) {
+      console.error('AXIOM · Sobrou a cópia de uma investigação interrompida. ' + reasonOf(error))
     }
   }
   private bringKnowledge(id: string, products: readonly Product[]) {
@@ -199,7 +210,7 @@ export class Investigations {
         state: this.closing ? 'interrupted' : 'cancelled',
         endedAt: now(),
       })
-    const { verdict, summary, defects, cautions } = report
+    const { verdict, summary, defects } = report
     return this.change(job, {
       state: 'done',
       endedAt: now(),
@@ -208,7 +219,7 @@ export class Investigations {
         name: verdictName(report),
         summary,
         defects: defects.length,
-        cautions: cautions.length,
+        cautions: pendingOf(report),
       },
     })
   }
@@ -258,6 +269,6 @@ export class Investigations {
     this.closing = true
     const jobs = [...this.live.entries()]
     for (const [id] of jobs) this.cancel(id)
-    await Promise.all(jobs.map(([, { done }]) => done))
+    await Promise.all([this.tidying, ...jobs.map(([, { done }]) => done)])
   }
 }

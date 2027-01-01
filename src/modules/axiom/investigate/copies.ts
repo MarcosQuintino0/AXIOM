@@ -2,7 +2,8 @@
  * Disposable copies of the product. The original is only read: each copy borrows its objects and
  * has no remote, so nothing that happens in the room can reach it.
  */
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { isAbsolute, join, relative, sep } from 'node:path'
 
 import { run } from '../command.js'
@@ -16,12 +17,16 @@ const quiet = {
   GIT_TERMINAL_PROMPT: '0',
 }
 
-/** Output of one Git command, exactly as it was written. */
-export async function gitText(folder: string, ...args: string[]) {
+/** One Git command as it ended. Names with accents come as they are. */
+export function gitResult(folder: string, ...args: string[]) {
   const inherited = Object.entries(process.env).filter(([name]) => !/^GIT_/i.test(name))
   const env = { ...Object.fromEntries(inherited), ...quiet }
   const settings = { env, timeout: 0, maxBuffer: 256 * 1024 * 1024 }
-  const result = await run('git', ['-C', folder, ...args], settings)
+  return run('git', ['-C', folder, '-c', 'core.quotePath=false', ...args], settings)
+}
+/** Output of one Git command, exactly as it was written. */
+export async function gitText(folder: string, ...args: string[]) {
+  const result = await gitResult(folder, ...args)
   if (result.code !== 0)
     throw new Error(`git ${args[0]} não funcionou: ${result.stderr.trim().slice(0, 300)}`)
   return result.stdout.toString('utf8')
@@ -29,6 +34,13 @@ export async function gitText(folder: string, ...args: string[]) {
 /** Output of one Git command, without the spaces around it. */
 export const git = async (folder: string, ...args: string[]) =>
   (await gitText(folder, ...args)).trim()
+
+/** Name of the folder of each repository. Two owners may have repositories with the same name. */
+export function folderName(name: string, all: readonly string[]) {
+  const short = (it: string) => it.split('/').at(-1)!
+  const alone = all.filter((it) => short(it) === short(name)).length < 2
+  return alone ? short(name) : name.replaceAll('/', '-')
+}
 
 /** Whether the second path is the first one or is inside it. */
 export function contains(parent: string, child: string) {
@@ -92,8 +104,11 @@ export function readText(path: string) {
   }
 }
 
+/** Remove one folder. Windows refuses while a program that used it is still closing, so it insists. */
+export const remove = (path: string) =>
+  rm(path, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+
 /** Remove the disposable folders. The opinion, the tests, the pictures and the session stay. */
-export function clean(output: string) {
-  for (const name of ['sala', 'bancada'])
-    rmSync(join(output, name), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+export async function clean(output: string) {
+  await Promise.all(['sala', 'bancada'].map((name) => remove(join(output, name))))
 }

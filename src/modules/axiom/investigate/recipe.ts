@@ -25,8 +25,12 @@ export interface Recipe {
   services: Service[]
   /** Test people and what each one is for. */
   people: Record<string, string>
-  /** Commands that restore the data when they are not files of the data folder. */
+  /** Commands that keep the initial data in the data folder, when the product keeps it elsewhere. */
+  save: Preparation[]
+  /** Commands that bring that data back before each start. */
   restore: Preparation[]
+  /** Address that only answers to who signed in. The proof of the recipe uses it. */
+  restricted: string
   /** What the recipe turned off, such as the sending of mail. */
   turnedOff: string[]
   /** Folder of the recipe, with `receita.json` and `apoio.mjs`. */
@@ -44,9 +48,19 @@ const texts = (value: unknown, name: string) => {
 function table(value: unknown, name: string): Record<string, string> {
   if (value === undefined) return {}
   if (!isRecord(value)) throw new Error(`Receita: ${name} inválido.`)
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [key, typeof item === 'string' ? item : '']),
-  )
+  const simple = (item: unknown, key: string) => {
+    if (typeof item === 'string') return item
+    if (typeof item === 'number' || typeof item === 'boolean') return String(item)
+    throw new Error(`Receita: ${name}.${key} precisa ser um texto.`)
+  }
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, simple(item, key)]))
+}
+
+/** A misspelled field would be ignored in silence, and the product would run in another way. */
+function onlyKnown(value: Record<string, unknown>, known: readonly string[], place = '') {
+  const strange = Object.keys(value).find((key) => !known.includes(key))
+  if (strange)
+    throw new Error(`Receita: "${place}${strange}" não é um campo. Use ${known.join(', ')}.`)
 }
 
 function preparations(value: unknown, name: string): Preparation[] {
@@ -54,12 +68,15 @@ function preparations(value: unknown, name: string): Preparation[] {
   if (!Array.isArray(value)) throw new Error(`Receita: ${name} precisa ser uma lista.`)
   return value.map((item: unknown) => {
     if (!isRecord(item)) throw new Error(`Receita: ${name} inválido.`)
+    onlyKnown(item, ['comando', 'ambiente'], `${name}.`)
     return { command: texts(item.comando, `${name}.comando`), env: table(item.ambiente, name) }
   })
 }
 
 function service(value: unknown): Service {
   if (!isRecord(value)) throw new Error('Receita: serviço inválido.')
+  const fields = ['nome', 'repositorio', 'preparar', 'subir', 'pronto', 'ambiente']
+  onlyKnown(value, fields, 'servicos.')
   const name = text(value.nome, 'servicos.nome')
   if (!/^[a-z][a-z0-9-]*$/.test(name)) throw new Error('Receita: nome de serviço inválido.')
   return {
@@ -72,20 +89,12 @@ function service(value: unknown): Service {
   }
 }
 
-const known: ReadonlySet<string> = new Set([
-  'descricao',
-  'servicos',
-  'pessoas',
-  'repor',
-  'desligado',
-])
+const known = ['descricao', 'servicos', 'pessoas', 'privado', 'guardar', 'repor', 'desligado']
 
 /** Validate one recipe. The message says what is missing, for whoever writes it. */
 export function checkRecipe(value: unknown, folder: string): Recipe {
   if (!isRecord(value)) throw new Error('Receita inválida.')
-  const strange = Object.keys(value).find((key) => !known.has(key))
-  if (strange)
-    throw new Error(`Receita: "${strange}" não é um campo. Use ${[...known].join(', ')}.`)
+  onlyKnown(value, known)
   const services = Array.isArray(value.servicos) ? value.servicos.map(service) : []
   if (!services.length) throw new Error('Receita: falta ao menos um serviço.')
   if (!existsSync(join(folder, 'apoio.mjs'))) throw new Error('Receita: falta o arquivo apoio.mjs.')
@@ -93,7 +102,9 @@ export function checkRecipe(value: unknown, folder: string): Recipe {
     description: text(value.descricao, 'descricao'),
     services,
     people: table(value.pessoas, 'pessoas'),
+    save: preparations(value.guardar, 'guardar'),
     restore: preparations(value.repor, 'repor'),
+    restricted: value.privado === undefined ? '' : text(value.privado, 'privado'),
     turnedOff: value.desligado === undefined ? [] : texts(value.desligado, 'desligado'),
     folder,
   }

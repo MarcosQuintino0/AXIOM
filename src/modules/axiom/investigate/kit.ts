@@ -26,8 +26,9 @@ export interface Job {
   folder: string
   /** Address of the browser that AXIOM opened. */
   browser: string
-  /** When the initial data of this version began to be created, in milliseconds. */
+  /** When the initial data of this version began and ended being created, in milliseconds. */
   born: number
+  seeded: number
 }
 /** One thing that the test did and everything that the product answered. */
 export interface Step {
@@ -57,9 +58,11 @@ export interface Transcript {
   /** Why the test stopped before its end, or empty. */
   error: string
   videos: string[]
-  /** When the initial data began and when this test began. Dates between them are of the data. */
+  /** When the initial data and this test began and ended, to know what each date means. */
   born: number
+  seeded: number
   started: number
+  ended: number
 }
 
 interface Request {
@@ -80,17 +83,26 @@ const loopback = /^(?:localhost|127\.\d+\.\d+\.\d+|::1|\[::1\]|::ffff:127\.\d+\.
 
 const outside = (host: string) => new Error(`Endereço fora do laboratório: ${host}`)
 
+type Call = (...args: unknown[]) => unknown
+
 /** Names and datagrams leave the computer without a connection, so a test has neither. */
 function closeNames() {
   dgram.createSocket = () => {
     throw outside('UDP')
   }
-  for (const target of [dns, dns.promises] as unknown as Record<string, unknown>[])
+  for (const target of [dns, dns.promises] as unknown as Record<string, Call>[]) {
     for (const name of Object.keys(target))
-      if (/^(?:resolve|reverse|lookupService)/.test(name) && typeof target[name] === 'function')
-        target[name] = () => {
+      if (/^(?:resolve|reverse|lookupService)/i.test(name) && typeof target[name] === 'function')
+        // A class is also replaced, so this one can be called with `new`.
+        target[name] = function () {
           throw outside('DNS')
         }
+    const { lookup } = target
+    target.lookup = (host, ...rest) => {
+      if (!loopback.test(String(host))) throw outside(String(host))
+      return lookup?.(host, ...rest)
+    }
+  }
   syncBuiltinESMExports()
 }
 
@@ -109,8 +121,9 @@ export function closeNetwork(addresses: readonly string[]) {
     }
     const host = options.host ?? (typeof args[1] === 'string' ? args[1] : 'localhost')
     const port = String(options.port ?? args[0])
-    if (!options.path && !(loopback.test(host) && ports.has(port))) {
-      this.destroy(outside(loopback.test(host) ? `${host}:${port}` : host))
+    // A path is a pipe to another program of this computer, such as the one of Docker.
+    if (options.path || !loopback.test(host) || !ports.has(port)) {
+      this.destroy(outside(options.path ?? (loopback.test(host) ? `${host}:${port}` : host)))
       return this
     }
     Reflect.apply(original, this, args)
@@ -150,11 +163,14 @@ class Session {
   private readonly main: string
   /** Each person signs in once, because many products refuse a sequence of sign-ins. */
   private readonly people = new Map<string, Promise<HeaderList>>()
+  private asked = 0
 
   constructor(job: Job, support: Support) {
     this.job = job
-    const { born } = job
-    this.record = { steps: [], checks: [], error: '', videos: [], born, started: Date.now() }
+    const { born, seeded } = job
+    const started = Date.now()
+    const moments = { born, seeded, started, ended: started }
+    this.record = { steps: [], checks: [], error: '', videos: [], ...moments }
     this.support = support
     this.main = Object.values(job.services)[0] ?? ''
   }
@@ -186,38 +202,39 @@ class Session {
   }
 
   private async send(address: string, options: Request, headers: HeaderList) {
-    const [method = 'GET', path = '/'] = address.trim().split(/\s+/, 2)
+    const [, method = 'GET', path = '/'] = /^(\S+)\s+(.+)$/s.exec(address.trim()) ?? []
     const base = options.em ? this.job.services[options.em] : this.main
     if (!base) throw new Error(`A receita não tem o serviço ${options.em}.`)
-    const { corpo } = options
-    const raw = typeof corpo === 'string' || corpo instanceof FormData || corpo === undefined
+    const { body, json } = encoded(options.corpo)
     // The name of a header ignores capital letters, so the last one replaces the others.
-    const all = new Headers(raw ? {} : { 'content-type': 'application/json' })
+    const all = new Headers(json ? { 'content-type': 'application/json' } : {})
     for (const [name, value] of Object.entries({ ...headers, ...options.cabecalhos }))
       all.set(name, value)
     const answer = await fetch(new URL(path, base), {
       method: method.toUpperCase(),
       headers: all,
       redirect: 'manual',
-      ...(corpo === undefined ? {} : { body: raw ? (corpo as string) : JSON.stringify(corpo) }),
+      ...(body !== undefined && { body }),
     })
     const text = await answer.text()
-    return { answer, text, label: `${method.toUpperCase()} ${path}` }
+    const result = { status: answer.status, corpo: read(text), cabecalhos: headersIn(answer) }
+    return { answer, text, result, label: `${method.toUpperCase()} ${path}` }
   }
 
   /** Same as `pedir`, without a record. The recipe uses it to sign a person in. */
   private readonly quiet = async (address: string, options: Request = {}) => {
-    const { answer, text } = await this.send(address, options, {})
-    return {
-      status: answer.status,
-      corpo: read(text),
-      cabecalhos: Object.fromEntries(answer.headers),
-    }
+    const { result } = await this.send(address, options, {})
+    this.asked++
+    return result
   }
 
   /** One request. A refusal of the product is an answer, never an exception. */
   readonly pedir = async (address: string, options: Request = {}) => {
-    const sent = options.corpo instanceof FormData ? '[formulário]' : plain(options.corpo)
+    const { corpo } = options
+    const sent =
+      corpo instanceof FormData
+        ? '[formulário]'
+        : plain(corpo instanceof URLSearchParams ? String(corpo) : corpo)
     const step = this.add({
       kind: 'pedido',
       label: address.trim().replace(/\s+/, ' '),
@@ -226,7 +243,7 @@ class Session {
       body: null,
     })
     const headers = await this.headersOf(options.como ?? '')
-    const { answer, text, label } = await this.send(address, options, headers)
+    const { answer, text, label, result } = await this.send(address, options, headers)
     step.label = label
     step.status = answer.status
     step.headers = Object.fromEntries(
@@ -235,11 +252,7 @@ class Session {
         .map(([name, value]) => [name, this.neutral(value)]),
     )
     step.body = read(this.neutral(text))
-    return {
-      status: answer.status,
-      corpo: read(text),
-      cabecalhos: Object.fromEntries(answer.headers),
-    }
+    return result
   }
 
   /** Compare what was read with what the rule asks for. The test goes on after a refusal. */
@@ -302,6 +315,7 @@ class Session {
 
   async seed() {
     await this.support.semear?.({ pedir: this.quiet, url: this.main, servicos: this.job.services })
+    if (this.asked) this.mostrar('pedidos para criar os dados iniciais', this.asked)
   }
 
   async run() {
@@ -337,6 +351,20 @@ class Session {
   }
 }
 
+/** What goes in the request. Anything that is not already a body goes as JSON. */
+function encoded(value: unknown) {
+  const ready =
+    typeof value === 'string' || value instanceof FormData || value instanceof URLSearchParams
+  if (ready || value === undefined) return { body: value, json: false }
+  return { body: JSON.stringify(value), json: true }
+}
+
+/** Two cookies use the same header, and an object would only keep the last one. One in each line. */
+function headersIn({ headers }: Response) {
+  const cookies = headers.getSetCookie().join('\n')
+  return { ...Object.fromEntries(headers), ...(cookies && { 'set-cookie': cookies }) }
+}
+
 function read(text: string): unknown {
   try {
     return text === '' ? null : JSON.parse(text)
@@ -364,6 +392,7 @@ export async function main(jobFile: string) {
   const session = new Session(job, support)
   if (job.test) await session.run()
   else await session.seed()
+  session.record.ended = Date.now()
   const draft = join(job.folder, 'registro.tmp')
   writeFileSync(draft, JSON.stringify(session.record))
   // AXIOM trusts the record only when it is whole.

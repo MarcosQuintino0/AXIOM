@@ -5,6 +5,7 @@
 import { readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
+import { approvedOnly } from '../knowledge-text.js'
 import type { Change } from './changes.js'
 import { readText } from './copies.js'
 import { rank, roots } from './words.js'
@@ -16,7 +17,8 @@ export interface Rule {
   text: string
 }
 
-const document = /\.(?:md|mdx|rst|adoc|txt|feature)$/i
+/** Files that explain the product to a person. */
+export const document = /\.(?:md|mdx|rst|adoc|txt|feature)$/i
 const notRule =
   /(?:^|\/)(?:changelog|license|licence|code_of_conduct|contributing|security|authors|notice|third[-_]party|agents|claude|gemini|skill)[^/]*$/i
 const ignored = new Set(['node_modules', 'vendor', 'dist', 'build', 'target'])
@@ -66,7 +68,10 @@ export const readRules = (repositories: readonly string[], knowledge: readonly s
       .map((path) => ({ path, name: relative(folder, path).replaceAll('\\', '/') }))
       .filter(({ name }) => !notRule.test(name))
       .filter(({ name }) => knowledge.includes(folder) || documented.test(name))
-      .flatMap(({ path, name }) => paragraphs(readText(path), name)),
+      .flatMap(({ path, name }) => {
+        const text = readText(path)
+        return paragraphs(knowledge.includes(folder) ? approvedOnly(text) : text, name)
+      }),
   )
 
 /** Only the words, so that a quote matches through line breaks and punctuation. */

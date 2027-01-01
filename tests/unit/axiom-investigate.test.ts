@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -44,7 +44,9 @@ const ran = (steps: Step[], checks: Check[] = [], error = ''): Ran => ({
   error,
   videos: [],
   born: Date.parse('2027-01-01T10:00:00Z'),
+  seeded: Date.parse('2027-01-01T10:00:30Z'),
   started: Date.parse('2027-01-01T10:05:00Z'),
+  ended: Date.parse('2027-01-01T10:05:10Z'),
   folder: '/provas/a',
 })
 const result = (before: Ran | undefined, after: Ran, id = 'a'): TestResult => ({
@@ -230,7 +232,8 @@ void test('a saved test returns by changed file and has no field for a result', 
   const folder = mkdtempSync(join(tmpdir(), 'axiom-guardados-'))
   context.after(() => rmSync(folder, { recursive: true, force: true }))
   const saved = new SavedTests(folder)
-  const source = '// Total do carrinho\nexport default async () => {}\n'
+  const source = join(folder, 'total.mjs')
+  writeFileSync(source, '// Total do carrinho\nexport default async () => {}\n')
   const changes = [change('src/total.ts', ['somar'])]
   const id = saved.keep(
     source,
@@ -282,7 +285,8 @@ const reviewed = (only: TestResult, opinion: Opinion, more: Partial<Case> = {}) 
     results: new Map([[only.id, only]]),
     opinion,
     changes: [],
-    dropped: new Map(),
+    failed: new Map(),
+    withdrawn: [],
     written: () => false,
     ...more,
   }).join('\n')
@@ -359,7 +363,7 @@ void test('a search is answered with its defects, and only a ticket is approved 
   const refused = { ...found, verdict: 'reprovar' as const }
   assert.match(reviewed(broke, refused, { plan: search }), /o veredito é responder/)
   assert.match(reviewed(broke, found), /Em chamado, o veredito é aprovar, reprovar/)
-  const named = { kind: search.kind, verdict: found.verdict, cautions: [] }
+  const named = { kind: search.kind, verdict: found.verdict, cautions: [], deliveries: [] }
   const one = {
     ...found.defects[0]!,
     asked: false,
@@ -385,13 +389,20 @@ void test('the same step many times is one line with its answers', () => {
 
 void test('a failed check cannot hide, inside the file or after it was removed', () => {
   assert.match(reviewed(broke, opinionOf({ itens: items })), /"obs"\. Se o teste está errado/)
-  const dropped = new Map([['a', new Set(['outra'])]])
-  assert.match(
-    reviewed(fixed, opinionOf(), { dropped }),
-    /"outra" falhou na entregue e depois saiu/,
-  )
   const why = { duvidas: { 'sumiu a': 'o corpo estava errado' } }
-  assert.equal(reviewed(fixed, opinionOf(why), { dropped }), '')
+  const earlier = [check('outra', false), { ...check('total', false), wanted: 2 }]
+  for (const old of earlier) {
+    const failed = new Map([['a', [old]]])
+    assert.match(
+      reviewed(fixed, opinionOf(), { failed }),
+      new RegExp(`"${old.name}" falhou na entregue e depois saiu do arquivo ou mudou`),
+    )
+    assert.equal(reviewed(fixed, opinionOf(why), { failed }), '')
+  }
+  assert.equal(
+    reviewed(fixed, opinionOf(), { failed: new Map([['a', [check('total', false)]]]) }),
+    '',
+  )
 })
 
 void test('an approval says which test goes through each changed file', () => {

@@ -3,12 +3,13 @@
  * for a result, because a test that passed once must never excuse anyone from running it again.
  */
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { isRecord } from '../../../contracts/record.js'
 import type { Change } from './changes.js'
 import type { Transcript } from './kit.js'
+import { copyTest } from './test-files.js'
 import { rank, roots } from './words.js'
 
 export interface SavedTest {
@@ -56,7 +57,7 @@ export class SavedTests {
   }
 
   /** Keep what ran. The same steps and checks replace the older note. */
-  keep(source: string, title: string, ran: Transcript, changes: readonly Change[]) {
+  keep(file: string, title: string, ran: Transcript, changes: readonly Change[]) {
     const steps = [...new Set(ran.steps.map(({ label }) => label.replaceAll(/\d+/g, 'N')))]
     const watch = [
       ...new Set(ran.checks.map(({ name, rule }) => (rule ? `${name} (regra: ${rule})` : name))),
@@ -65,8 +66,7 @@ export class SavedTests {
     const id = createHash('sha256').update(key).digest('hex').slice(0, 10)
     const files = changes.filter((it) => !it.test && !it.generated).map(({ file }) => file)
     const note: SavedTest = { id, title, files, steps, watch, savedAt: new Date().toISOString() }
-    mkdirSync(join(this.folder, id), { recursive: true })
-    writeFileSync(this.fileOf(id), source)
+    copyTest(file, join(this.folder, id), 'teste.mjs')
     writeFileSync(join(this.folder, id, 'nota.json'), JSON.stringify(note, undefined, 2))
     return id
   }

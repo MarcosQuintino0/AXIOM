@@ -63,7 +63,7 @@ void test('a screen leaves its picture, its video and no way out of the computer
   assert.match(checked, /Parecer aceito/)
   assert.equal(report.verdict, 'aprovar')
   const [line] = report.tests
-  assert.equal(line?.after, '1 passaram')
+  assert.equal(line?.after, '1 passou')
   for (const kind of ['entregue', 'anterior'])
     for (const type of ['.png', '.webm']) {
       const file = line.files.find((it) => it.includes(`-${kind}-`) && it.endsWith(type))

@@ -1,6 +1,8 @@
 /** What changed between the two versions in everything that a test received, and not only in what it checked. */
 import { isRecord } from '../../../contracts/record.js'
 import type { Step, Transcript } from './kit.js'
+import { blur, isText, learn, type Noise, silence, textChanges } from './lines.js'
+import { sameMoment, type Sides } from './moments.js'
 
 export interface Difference {
   /** Number of the step in the delivered version, or in the previous one when it only exists there. */
@@ -48,70 +50,17 @@ class Lines {
   }
 }
 
-/** Lines of the first list that the second one does not have, counting the repeated ones. */
-function without(items: readonly string[], others: readonly string[]) {
-  const left = new Map<string, number>()
-  for (const line of others) left.set(line, (left.get(line) ?? 0) + 1)
-  return items.filter((line) => {
-    const count = left.get(line) ?? 0
-    left.set(line, count - 1)
-    return count <= 0
-  })
-}
-/** A screen, a page or a spreadsheet, and not an answer with fields. */
-const isText = ({ kind, body }: Step) =>
-  kind === 'tela' || (typeof body === 'string' && body.includes('\n'))
-const linesOf = ({ body }: Step) => {
-  const lines: unknown[] =
-    typeof body === 'string' ? body.split('\n') : Array.isArray(body) ? body : []
-  return lines.map((line) => String(line).trim()).filter(Boolean)
-}
-
-/** Values that changed by themselves in two runs of one version. */
-type Loose = ReadonlySet<string>
 interface Quiet {
-  before: Loose
-  after: Loose
+  before: Noise
+  after: Noise
 }
 
-/** A screen is compared by its lines, in any position. */
-function screens(before: Step, after: Step, quiet: Quiet) {
-  const [old, now] = [linesOf(before), linesOf(after)]
-  const missing = without(old, now).filter((line) => !quiet.before.has(line))
-  const added = without(now, old).filter((line) => !quiet.after.has(line))
-  return {
-    lost: missing.map((line) => `mostrava: ${short(line)}`),
-    changed: added.map((line) => `passou a mostrar: ${short(line)}`),
-  }
+/** Whether only the part that changes by itself is different. */
+function isNoise(path: string, { before, after }: Quiet) {
+  const mask = before.masks.get(path)
+  // What only the delivered version fixed in place is a change, and never noise.
+  return mask !== undefined && mask === after.masks.get(path)
 }
-
-type Ran = Pick<Transcript, 'born' | 'started'>
-
-const dated = /^\d{4}-\d\d-\d\d[T ]\d\d:\d\d/
-
-/** Whether a date was written with the initial data or during the test. Any other date is a value. */
-function phase(value: unknown, { born, started }: Ran) {
-  if (typeof value !== 'string' || !dated.test(value)) return undefined
-  // A date without a zone may be local or universal. Products cut the fraction of the second.
-  for (const time of [Date.parse(value), Date.parse(`${value.replace(' ', 'T')}Z`)]) {
-    if (time >= born - 1000 && time <= started - 1000) return 'data'
-    if (time > started - 1000 && time <= started + 10 * 60_000) return 'test'
-  }
-  return undefined
-}
-
-interface Sides {
-  before: Ran
-  after: Ran
-}
-/** The two versions are not created in the same second, but each date must be of the same phase. */
-function sameMoment(old: unknown, now: unknown, sides: Sides) {
-  const found = phase(old, sides.before)
-  return found !== undefined && found === phase(now, sides.after)
-}
-
-/** What only the delivered version fixed in place is a change, and never noise. */
-const isNoise = (path: string, { before, after }: Quiet) => before.has(path) && after.has(path)
 
 /** `a`, `a.b` and `a.b[2]` of `a.b[2].c`, from the outside in. */
 const ancestors = (path: string) =>
@@ -151,7 +100,7 @@ const altered = (before: Flat, after: Flat, quiet: Quiet, sides: Sides) =>
   [...before].flatMap(([path, old]) => {
     const now = after.get(path)
     const same = !after.has(path) || now === old
-    return same || isNoise(path, quiet) || sameMoment(old, now, sides) ? [] : [{ path, old, now }]
+    return same || (sameMoment(old, now, sides) ?? isNoise(path, quiet)) ? [] : [{ path, old, now }]
   })
 
 function values(before: Flat, after: Flat, quiet: Quiet, sides: Sides) {
@@ -169,11 +118,11 @@ function values(before: Flat, after: Flat, quiet: Quiet, sides: Sides) {
   return { lost: lost.list(), changed: changed.list() }
 }
 
-function valuesOf({ body, headers }: Step) {
-  const all = flatten(body)
-  for (const [name, value] of Object.entries(headers ?? {})) all.set(`cabeçalho ${name}`, value)
-  return all
-}
+const headersOf = ({ headers }: Step): Flat =>
+  new Map(Object.entries(headers ?? {}).map(([name, value]) => [`cabeçalho ${name}`, value]))
+/** A text is compared by its lines, so here it only has the headers. */
+const valuesOf = (step: Step): Flat =>
+  isText(step) ? headersOf(step) : new Map([...flatten(step.body), ...headersOf(step)])
 
 function between(before: Step, after: Step, quiet: Quiet, sides: Sides) {
   if (refused(before) !== refused(after))
@@ -189,12 +138,13 @@ function between(before: Step, after: Step, quiet: Quiet, sides: Sides) {
           changed: [`era recusado (${before.status}) e passou a ser aceito (${after.status})`],
         }
   const status = before.status === after.status ? [] : [`status ${before.status} → ${after.status}`]
-  if (isText(before) && isText(after)) {
-    const { lost, changed } = screens(before, after, quiet)
-    return { lost, changed: [...status, ...changed] }
-  }
+  const texts = [before, after].filter(isText).length
+  const shown = texts ? textChanges(before, after, quiet) : { lost: [], changed: [] }
   const found = values(valuesOf(before), valuesOf(after), quiet, sides)
-  return { lost: found.lost, changed: [...status, ...found.changed] }
+  return {
+    lost: [...shown.lost, ...found.lost],
+    changed: [...status, ...shown.changed, ...found.changed],
+  }
 }
 
 interface Pair {
@@ -225,26 +175,41 @@ function pairs(before: readonly Step[], after: readonly Step[]) {
   return { both, alone: second.alone }
 }
 
-type Noise = ReadonlyMap<number, Loose>
+/** What changes by itself, by the number of the step. */
+type Noises = ReadonlyMap<number, Noise>
 
 /** Values that change by themselves, learned from two runs of the same version. */
-export function noiseOf(first: Transcript, second: Transcript): Noise {
-  const noisy = new Map<number, Loose>()
-  for (const { after, before } of pairs(first.steps, second.steps).both) {
-    if (!before) continue
-    if (isText(before) && isText(after)) {
-      const [one, two] = [linesOf(before), linesOf(after)]
-      noisy.set(before.n, new Set([...without(one, two), ...without(two, one)]))
-      continue
-    }
-    const [one, two] = [valuesOf(before), valuesOf(after)]
-    noisy.set(before.n, new Set([...one.keys()].filter((path) => two.get(path) !== one.get(path))))
+export function noiseOf(first: Transcript, second: Transcript): Noises {
+  const noisy = new Map<number, Noise>()
+  // The first list of a pair is the one that the comparison between versions will read.
+  for (const { after: again, before: step } of pairs(first.steps, second.steps).both) {
+    if (!step) continue
+    const { masks, unordered } = isText(step) && isText(again) ? learn(step, again) : silence
+    const [one, two] = [valuesOf(step), valuesOf(again)]
+    const varied = [...one]
+      .filter(([path, value]) => two.get(path) !== value)
+      .map(([path, value]): [string, string] => {
+        const other = two.get(path)
+        const texts = typeof value === 'string' && typeof other === 'string'
+        return [path, texts ? blur(value, other).text : '…']
+      })
+    noisy.set(step.n, { masks: new Map([...masks, ...varied]), unordered })
   }
   return noisy
 }
 
-const none: Loose = new Set()
-const quietRuns: { before: Noise; after: Noise } = { before: new Map(), after: new Map() }
+const quietRuns: { before: Noises; after: Noises } = { before: new Map(), after: new Map() }
+
+/** What happened to a field, without its name: `1 → 2`, `sumiu (era 1)`. */
+const event = (line: string) =>
+  /(?:: | (?=sumiu \(|tinha |apareceu: ))(.*)$/s.exec(line)?.[1] ?? line
+
+/** A value that the test printed usually repeats an answer, and the same news is told once. */
+function withoutEchoes(all: readonly (Difference & Pick<Step, 'kind'>)[]) {
+  const news = ({ lost, changed }: Difference) => [...lost, ...changed].map(event)
+  const told = new Set(all.filter(({ kind }) => kind !== 'valor').flatMap(news))
+  return all.filter((it) => it.kind !== 'valor' || news(it).some((line) => !told.has(line)))
+}
 
 /** Everything that differs, with what is gone first. */
 export function differences(
@@ -259,8 +224,8 @@ export function differences(
     if (!pair.before)
       return { step, kind, label, lost: [], changed: ['só aconteceu na versão entregue'] }
     const quiet = {
-      before: noise.before.get(pair.before.n) ?? none,
-      after: noise.after.get(step) ?? none,
+      before: noise.before.get(pair.before.n) ?? silence,
+      after: noise.after.get(step) ?? silence,
     }
     return { step, kind, label, ...between(pair.before, pair.after, quiet, { before, after }) }
   })
@@ -268,9 +233,7 @@ export function differences(
     return { step, kind, label, lost: ['só aconteceu na versão anterior'], changed: [] }
   })
   const all = [...found, ...gone].filter(({ lost, changed }) => lost.length + changed.length)
-  // A value that the test printed repeats an answer that is already in the list.
-  const direct = all.filter(({ kind }) => kind !== 'valor')
-  return (direct.length ? direct : all)
+  return withoutEchoes(all)
     .map(({ step, label, lost, changed }) => ({ step, label, lost, changed }))
     .toSorted((one, two) => Number(two.lost.length > 0) - Number(one.lost.length > 0))
 }

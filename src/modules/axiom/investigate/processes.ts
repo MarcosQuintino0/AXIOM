@@ -68,7 +68,16 @@ export function start({ command, cwd, env, log }: Start): Running {
       keep(`\n[não abriu: ${error.message}]`)
       done(null)
     })
+    // A program left in the background keeps the output open. It must not hold who started it.
+    let release: NodeJS.Timeout | undefined
+    child.on('exit', () => {
+      release = setTimeout(() => {
+        child.stdout.destroy()
+        child.stderr.destroy()
+      }, 1000)
+    })
     child.on('close', (code) => {
+      clearTimeout(release)
       output.end()
       done(code)
     })

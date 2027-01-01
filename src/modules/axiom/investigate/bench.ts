@@ -2,11 +2,12 @@
  * The bench holds the two versions of the product. AXIOM owns it: it builds, starts, restores the
  * initial data and runs each test, so that no result exists without a real run.
  */
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
+import { remove } from './copies.js'
 import type { Job, Transcript } from './kit.js'
 import { freePort, type Running, start } from './processes.js'
 import { fill, type Preparation, type Recipe, type Service } from './recipe.js'
@@ -47,7 +48,8 @@ const program = () => fileURLToPath(new URL('../../../../', import.meta.url))
 
 async function answers(address: string) {
   try {
-    const { status } = await fetch(address, { signal: AbortSignal.timeout(3000) })
+    const signal = AbortSignal.timeout(3000)
+    const { status } = await fetch(address, { signal, redirect: 'manual' })
     return status < 400
   } catch {
     return false
@@ -64,6 +66,9 @@ export class Instance {
   private turn = 0
   private runs = 0
   private born = Date.now()
+  private seeded = Date.now()
+  private closed = false
+  private readonly working = new Set<Running>()
   private readonly folder: string
   private readonly initial: string
 
@@ -76,6 +81,15 @@ export class Instance {
     this.folder = join(place.folder, 'bancada', version)
     this.initial = join(this.folder, 'inicial')
     mkdirSync(this.folder, { recursive: true })
+  }
+
+  /** Every program goes through here, so that closing ends all of them, also in the middle. */
+  private launch(what: Parameters<typeof start>[0]): Running {
+    if (this.closed) throw new Error('A investigação foi encerrada.')
+    const running = start(what)
+    this.working.add(running)
+    void running.ended.then(() => this.working.delete(running))
+    return running
   }
 
   private copyOf({ repository }: Service) {
@@ -91,7 +105,7 @@ export class Instance {
   private async once({ command, env }: Preparation, cwd: string, values: Record<string, string>) {
     const filled = filledIn(env, values)
     const log = join(this.folder, 'preparar.log')
-    const running = start({
+    const running = this.launch({
       command: command.map((part) => fill(part, values)),
       cwd,
       env: { ...this.place.env, ...filled },
@@ -111,16 +125,31 @@ export class Instance {
     const data = this.newData(false)
     const life = await this.open(data)
     this.born = Date.now()
-    try {
-      await this.child(life, { test: '', folder: join(this.folder, 'semente') })
-    } finally {
-      await close(life)
-    }
+    const created = await this.seed(life).finally(() => close(life))
+    this.seeded = Date.now()
+    if (created) this.checkSeed(data)
     cpSync(data, this.initial, { recursive: true })
     this.warm()
   }
 
+  /** Create the initial data through the product. Returns whether the recipe asked for any. */
+  private async seed(life: Life) {
+    const { steps } = await this.child(life, { test: '', folder: join(this.folder, 'semente') })
+    const { save, folder } = this.place.recipe
+    for (const step of save) await this.once(step, folder, this.values({ dados: life.data }))
+    return steps.length > 0
+  }
+
+  /** Data kept elsewhere would mix one test with the next one, and nobody would notice. */
+  private checkSeed(data: string) {
+    if (this.place.recipe.restore.length || readdirSync(data).length) return
+    throw new Error(
+      'Receita: `semear` criou dados, mas nada ficou na pasta {dados}. Faça o produto gravar nela, ou use "guardar" e "repor".',
+    )
+  }
+
   private newData(filled: boolean) {
+    if (this.closed) throw new Error('A investigação foi encerrada.')
     const data = join(this.folder, `dados-${++this.turn}`)
     if (filled) cpSync(this.initial, data, { recursive: true })
     else mkdirSync(data, { recursive: true })
@@ -159,7 +188,7 @@ export class Instance {
       ...urls,
     })
     const own = filledIn(service.env, values)
-    const running = start({
+    const running = this.launch({
       command: service.start.map((part) => fill(part, values)),
       cwd: copia,
       env: { ...this.place.env, ...this.place.offline, ...own },
@@ -180,6 +209,7 @@ export class Instance {
 
   /** Have the next clean start ready while the investigator thinks. */
   private warm() {
+    if (this.closed) return
     this.life = this.open(this.newData(true))
     // Whoever asks for it receives the failure. Nobody may ask.
     this.life.catch(() => undefined)
@@ -188,7 +218,7 @@ export class Instance {
   /** Another program may take the port before the service does, so a new start has a second chance. */
   private ready(): Promise<Life> {
     if (!this.life) this.warm()
-    return this.life!.catch(() => this.open(this.newData(true)))
+    return this.life?.catch(() => this.open(this.newData(true))) ?? this.open(this.newData(true))
   }
 
   private async child(life: Life, { test, folder }: Pick<Job, 'test' | 'folder'>) {
@@ -204,14 +234,17 @@ export class Instance {
       folder,
       browser,
       born: this.born,
+      seeded: this.seeded,
     }
     const file = join(folder, 'tarefa.json')
     writeFileSync(file, JSON.stringify(job))
     const readable = [program(), folder, recipe.folder, ...(test ? [dirname(test)] : [])]
-    const running = start({
+    const running = this.launch({
       command: [
         process.execPath,
         '--permission',
+        // Newer versions of Node also close the network, and the runner has its own rule for it.
+        ...(process.allowedNodeEnvironmentFlags.has('--allow-net') ? ['--allow-net'] : []),
         ...readable.map((path) => `--allow-fs-read=${path}`),
         `--allow-fs-write=${folder}`,
         '--disable-warning=ExperimentalWarning',
@@ -234,7 +267,8 @@ export class Instance {
     const why = code === null ? 'parou sem nenhum passo novo por cinco minutos' : 'não terminou'
     const stopped = `O teste ${why}. ${running.tail().slice(-800)}`
     if (!test) throw new Error(`Os dados iniciais não foram criados na ${this.version}. ${stopped}`)
-    return { steps: [], checks: [], error: stopped, videos: [], born: this.born, started: last }
+    const moments = { born: this.born, seeded: this.seeded, started: last, ended: last }
+    return { steps: [], checks: [], error: stopped, videos: [], ...moments }
   }
 
   /** Run one test from the initial data and leave another clean start on the way. */
@@ -250,15 +284,18 @@ export class Instance {
       return { ...record, folder: own }
     } finally {
       await close(life)
-      rmSync(life.data, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+      await remove(life.data)
       this.warm()
     }
   }
 
+  /** End everything at once, also a build or a test in the middle. */
   async close() {
+    this.closed = true
+    await Promise.all([...this.working].map((running) => running.stop()))
     const life = await this.life?.catch(() => undefined)
     if (life) await close(life)
-    rmSync(this.folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+    await remove(this.folder)
   }
 }
 

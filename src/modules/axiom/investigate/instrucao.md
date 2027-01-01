@@ -19,6 +19,7 @@ Chamado antigo é pista, não regra.
 
 Entregue o `plano` com duas listas: o que o pedido exige e o que a mudança pode quebrar.
 Função usada em muitos lugares: agrupe os usos parecidos e teste um de cada grupo.
+Em cada ação que mudou, junte o que é novo com o que ela já fazia: outros campos no mesmo pedido, outro estado, outra ordem.
 Use o que o programa acrescentar ao plano.
 
 Toda prova passa por `testar`. Explique cada diferença entre as versões, e o que sumiu primeiro.

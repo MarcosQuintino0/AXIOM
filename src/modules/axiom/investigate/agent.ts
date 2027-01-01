@@ -11,8 +11,6 @@ import { limits } from './guide.js'
 
 export interface Conversation {
   room: string
-  /** Name of the folder of each repository inside `codigo`. */
-  repositories: readonly string[]
   /** Folder for the whole session, outside of the room. */
   log: string
   model: string
@@ -34,36 +32,21 @@ export interface Spent {
   problem: string
 }
 
-const readingGit =
-  'log show status diff grep blame ls-files ls-tree cat-file rev-parse rev-list merge-base describe shortlog'
-
 /**
  * What the agent may do besides reading the room, which the client allows by itself. Nobody
- * answers, so anything else is refused. Git only reads the copies, never the original.
+ * answers, so anything else is refused. Git goes through AXIOM, because its options also write
+ * files, run programs and read outside of the room.
  */
-const allowed = (repositories: readonly string[]) => [
-  'Bash(node axiom.mjs *)',
-  ...repositories.flatMap((name) =>
-    ['codigo', 'anterior', 'entregue'].flatMap((folder) =>
-      readingGit
-        .split(' ')
-        .flatMap((it) => ['', ' *'].map((rest) => `Bash(git -C ${folder}/${name} ${it}${rest})`)),
-    ),
-  ),
-  'Edit(./trabalho/**)',
-]
-/** Options that write, run a program or leave the folder. */
+const allowed = ['Bash(node axiom.mjs *)', 'Edit(./trabalho/**)']
 const refused = [
-  ...['--output', '--ext', '--textc', '--no-ind', '--open-files-in-pager', '--contents', '-O'].map(
-    (option) => `Bash(git *${option}*)`,
-  ),
+  'Bash(git *)',
   ...['codigo', 'anterior', 'entregue', 'chamados', 'acervo', 'guardados'].map(
     (folder) => `Edit(./${folder}/**)`,
   ),
   'Edit(./axiom.mjs)',
 ]
 
-const argumentsOf = ({ model, effort, repositories }: Conversation) => [
+const argumentsOf = ({ model, effort }: Conversation) => [
   '-p',
   '--input-format',
   'stream-json',
@@ -86,7 +69,7 @@ const argumentsOf = ({ model, effort, repositories }: Conversation) => [
   '--tools',
   'Bash,Read,Grep,Glob,Write,Edit',
   '--allowedTools',
-  ...allowed(repositories),
+  ...allowed,
   '--disallowedTools',
   ...refused,
 ]
@@ -166,6 +149,7 @@ export function converse(
 ): Promise<Spent> {
   const { room, log, first, next, signal } = conversation
   const spent = nothing()
+  if (signal.aborted) return Promise.resolve({ ...spent, problem: 'A investigação foi cancelada.' })
   const started = Date.now()
   const args = argumentsOf(conversation)
   const child = launcher({ command: 'claude', args, cwd: room, env: environmentOf(environment) })

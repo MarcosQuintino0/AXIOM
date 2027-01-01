@@ -7,6 +7,8 @@ import type { Check, Step } from './kit.js'
 import type { Accusation, Kind, PlanItem, Verdict } from './plan.js'
 import {
   explained,
+  failedIn,
+  failures,
   isAsked,
   type Origin,
   originOf,
@@ -15,6 +17,7 @@ import {
   type Situation,
   situationOf,
   type TestResult,
+  twin,
 } from './review.js'
 import type { Delivery, Room } from './room.js'
 
@@ -61,6 +64,8 @@ export interface Report {
   /** Tests that the investigator refused, with the reason. */
   discarded: { id: string; title: string; why: string }[]
   differences: { key: string; why: string }[]
+  /** What AXIOM doubted along the way and how the investigator answered. */
+  doubts: string[]
   tests: TestLine[]
   changes: number
   /** Changed files that no test goes through. */
@@ -89,17 +94,16 @@ const filesOf = ({ before, after }: TestResult, root: string) =>
     ),
   )
 
-function evidenceOf(
-  { proofs: [{ test, check }] }: Accusation,
-  results: Results,
-  root: string,
-): Evidence | undefined {
-  const result = results.get(test)
-  const after = result?.after.checks.findLast(({ name }) => name === check)
-  if (!result || !after) return undefined
-  const before = result.before?.checks.findLast(({ name }) => name === check)
+/** The first thing that failed, and something new before something old. */
+function evidenceOf(accusation: Accusation, results: Results, root: string): Evidence | undefined {
+  const shown = failedIn(accusation, results)
+  const isNew = ({ result, check }: (typeof shown)[number]) => twin(result, check)?.passed
+  const found = shown.find(isNew) ?? shown[0]
+  if (!found) return undefined
+  const { result, check: after } = found
+  const before = twin(result, after)
   return {
-    test,
+    test: result.id,
     title: result.title,
     steps: result.after.steps
       .filter(({ n, kind }) => n <= after.after && kind === 'pedido')
@@ -158,10 +162,38 @@ function notesOf({ room, spent, untouched }: Ending) {
   return [
     ...room.pending.map((it) => `Ficou sem resolver: ${it}`),
     ...notes.filter(([holds]) => holds).map(([, text]) => text),
+    ...suspicious(room),
   ]
 }
 
-const mentions = (text: string, id: string) => text.split(/[^\w-]+/).includes(id)
+const mentions = (text: string, id: string) => text.split(/[^\p{L}\p{N}_-]+/u).includes(id)
+
+/** A test that was good before and is bad now deserves a second look before it is thrown away. */
+const suspicious = ({ opinion, results }: Room) =>
+  Object.entries(opinion?.discarded ?? {}).flatMap(([id, why]) => {
+    const result = results.get(id)
+    const broke = result && failures(result).some((check) => twin(result, check)?.passed)
+    return broke
+      ? [
+          `O teste "${result.title}" passava na anterior, falhou na entregue e foi descartado: ${why}`,
+        ]
+      : []
+  })
+
+/** The answers to the doubts of AXIOM, in words for a person. */
+function doubtTexts({ opinion, results }: Room) {
+  const titleOf = (id: string) => results.get(id)?.title ?? id
+  const about: Readonly<Record<string, (id: string) => string>> = {
+    sumiu: (id) => `Uma verificação de "${titleOf(id)}" falhou e depois foi trocada`,
+    recusa: (id) => `Em "${titleOf(id)}", o sistema recusou um passo antes da falha`,
+    plano: () => 'Uma exigência saiu do plano',
+    reproducao: () => 'O problema do pedido não apareceu na versão anterior',
+  }
+  return Object.entries(opinion?.doubts ?? {}).map(([key, why]) => {
+    const [kind = '', id = ''] = key.split(/ (.*)/s)
+    return `${about[kind]?.(id) ?? key}: ${why}`
+  })
+}
 
 /** What the investigator concluded, with the evidence of each accusation. */
 function conclusions({ opinion, plan, results }: Room, root: string) {
@@ -219,6 +251,7 @@ export function reportOf(ending: Ending): Report {
     ...answerOf(room),
     deliveries,
     ...conclusions(room, root),
+    doubts: doubtTexts(room),
     tests: [...results.values()].map((it) => line(it, ending)),
     changes: real.length,
     unexercised: unexercised(real, room),
@@ -244,10 +277,19 @@ export const originText: Readonly<Record<Origin, string>> = {
   mudou: 'antes também estava errado, com outro resultado',
   indeterminada: 'não deu para comparar com a versão anterior',
 }
-type Named = Pick<Report, 'kind' | 'verdict' | 'cautions' | 'defects'>
+/** An approval that only saw the delivered version cannot say that nothing broke. */
+const isUncompared = ({ verdict, deliveries }: Pick<Report, 'verdict' | 'deliveries'>) =>
+  verdict === 'aprovar' && !deliveries.some(({ before }) => before)
+/** How many things a person still has to decide before trusting an approval. */
+export const pendingOf = (report: Pick<Report, 'verdict' | 'deliveries' | 'cautions'>) =>
+  report.cautions.length + Number(isUncompared(report))
+
+type Named = Pick<Report, 'kind' | 'verdict' | 'cautions' | 'defects' | 'deliveries'>
 
 /** Title of the opinion. An approval with something for a person to decide says so. */
-export function verdictName({ kind, verdict, cautions, defects }: Named) {
+export function verdictName(report: Named) {
+  const { kind, verdict, cautions, defects } = report
+  if (isUncompared(report)) return 'Aprovado sem comparar com a versão anterior'
   if (verdict === 'aprovar' && cautions.length) return 'Aprovado com ressalva'
   if (verdict !== 'responder' || kind !== 'busca') return verdictText[verdict]
   if (!defects.length) return 'Nenhum defeito encontrado'
@@ -349,6 +391,10 @@ export function reportText(report: Report) {
         ? [`- O produto tentou acessar a internet e foi barrado: ${refused.join(', ')}`]
         : []),
     ]),
+    ...section(
+      'Dúvidas que a AXIOM levantou',
+      report.doubts.map((text) => `- ${text}`),
+    ),
     ...section(
       'Atenção',
       notes.map((note) => `- ${note}`),

@@ -2,19 +2,24 @@
  * The room of one investigation: the code, the request, the bench and the four commands. The
  * investigator asks, and AXIOM does and records. Nothing here interprets the words of the request.
  */
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 
 import { answerText } from './answer.js'
 import { type BenchPlace, Instance, type Ran } from './bench.js'
 import { type Change, changesBetween, changesText, usesOf } from './changes.js'
 import { differences, noiseOf } from './compare.js'
-import { contains, copyRepository, git, readText } from './copies.js'
+import { contains, copyRepository, folderName, git, remove } from './copies.js'
+import { readGit } from './git-reader.js'
+import type { Check } from './kit.js'
 import { type Opinion, type Plan, readOpinion, readPlan } from './plan.js'
 import type { Recipe } from './recipe.js'
-import { failures, review, type TestResult } from './review.js'
+import { failedIn, failures, review, type TestResult } from './review.js'
 import { flat, missingRules, readRules } from './rules.js'
 import type { SavedTests } from './saved.js'
+import { copyTest } from './test-files.js'
+import { wasWritten } from './written.js'
 
 export interface Source {
   /** `owner/name` of the registration. */
@@ -41,12 +46,12 @@ export interface Delivery {
 }
 
 const unchecked = 'Falta rodar `conferir` com o parecer.'
-const shortName = (name: string) => name.split('/').at(-1)!
 const titleOf = (source: string, file: string) =>
   source.match(/^\s*\/\/\s*(.+)$/m)?.[1]?.trim() ?? file
 
+/** What happened each time that the test looked at one thing. */
 const passedIn = (ran: Ran | undefined, check: string) =>
-  ran?.checks.findLast(({ name }) => name === check)?.passed
+  ran?.checks.filter(({ name }) => name === check).map(({ passed }) => passed)
 
 /** State and commands of one investigation. */
 export class Room {
@@ -59,15 +64,24 @@ export class Room {
   readonly history: { id: string; title: string; at: string; folder: string }[] = []
   /** What the last check of the opinion still asked for. Any new run asks for another check. */
   pending: string[] = [unchecked]
-  private readonly dropped = new Map<string, Set<string>>()
+  private readonly failed = new Map<string, Check[]>()
+  private withdrawn: string[] = []
+  private closed = false
   private after: Instance | undefined
   private before: Instance | undefined
   private turn: Promise<unknown> = Promise.resolve()
 
   constructor(private readonly settings: RoomSettings) {}
 
+  /** Folder of one repository inside `codigo`, `anterior` and `entregue`. */
+  shortName(name: string) {
+    return folderName(
+      name,
+      this.settings.sources.map((it) => it.name),
+    )
+  }
   codeOf(name: string) {
-    return join(this.settings.folder, 'codigo', shortName(name))
+    return join(this.settings.folder, 'codigo', this.shortName(name))
   }
 
   /** Copy the code with its history. */
@@ -76,43 +90,56 @@ export class Room {
       await copyRepository(folder, this.codeOf(name))
   }
 
-  /** The commands share the product, so they run one after the other. */
+  /** The commands share the product, so they run one after the other. Git only reads the copies. */
   command(name: string, args: readonly string[]): Promise<string> {
-    const next = this.turn
-      .then(() => this.dispatch(name, args))
-      .catch(
-        (error: unknown) =>
-          `NÃO FUNCIONOU: ${error instanceof Error ? error.message : String(error)}`,
-      )
+    const failed = (error: unknown) =>
+      `NÃO FUNCIONOU: ${error instanceof Error ? error.message : String(error)}`
+    if (name === 'git') return this.reading(args).catch(failed)
+    const next = this.turn.then(() => this.dispatch(name, args)).catch(failed)
     this.turn = next
     return next
   }
 
+  private async reading([first = '', ...args]: readonly string[]) {
+    const names = this.settings.sources.map((it) => it.name)
+    const source = names.find((name) => this.shortName(name) === first)
+    if (source) return readGit(this.codeOf(source), args)
+    const known = names.map((name) => this.shortName(name)).join(', ')
+    throw new Error(`Use "git REPOSITORIO comando". Repositórios: ${known}.`)
+  }
+
   private dispatch(name: string, args: readonly string[]): Promise<string> {
+    if (this.closed) throw new Error('A investigação foi encerrada.')
     if (name === 'ambiente') return this.environment(args)
     if (name === 'plano') return this.planning(args)
     if (name === 'testar') return this.testing(args)
     if (name === 'conferir') return this.checking(args)
-    return Promise.resolve('Comandos: ambiente, plano, testar e conferir.')
+    return Promise.resolve('Comandos: git, ambiente, plano, testar e conferir.')
   }
 
   // ------------------------------------------------------------------ ambiente
 
-  private async delivery(text: string): Promise<Delivery> {
+  private async delivery(text: string): Promise<Delivery & { note: string }> {
     const { sources } = this.settings
     const [first = '', rest] = text.split(/:(.+)/)
-    const named = rest ? sources.find(({ name }) => shortName(name) === first) : sources[0]
+    const named = rest ? sources.find(({ name }) => this.shortName(name) === first) : sources[0]
     if (!named)
-      throw new Error(`Repositórios: ${sources.map((it) => shortName(it.name)).join(', ')}.`)
+      throw new Error(`Repositórios: ${sources.map((it) => this.shortName(it.name)).join(', ')}.`)
     const [left = '', right] = (rest ?? first).split('..')
     const code = this.codeOf(named.name)
     const idOf = (it: string) =>
       git(code, 'rev-parse', '--verify', '--end-of-options', `${it}^{commit}`)
     const after = await idOf(right ?? left)
-    const before = await idOf(right === undefined ? `${after}^` : left)
-    if ((await git(code, 'rev-list', '--count', `${before}..${after}`)) === '0')
+    const asked = await idOf(right === undefined ? `${after}^` : left)
+    if ((await git(code, 'rev-list', '--count', `${asked}..${after}`)) === '0')
       throw new Error('A versão anterior já contém a entrega. Confira a ordem dos commits.')
-    return { repository: named.name, before, after }
+    // What others delivered meanwhile would look like something that this delivery removed.
+    const before = await git(code, 'merge-base', asked, after)
+    const note =
+      before === asked
+        ? ''
+        : `\nA versão ${asked.slice(0, 9)} tem mudanças que não estão na entrega. Por isso a anterior é ${before.slice(0, 9)}, de onde a entrega saiu.`
+    return { repository: named.name, before, after, note }
   }
 
   private async copyVersions(version: 'anterior' | 'entregue') {
@@ -121,8 +148,10 @@ export class Room {
     for (const { name, folder: original } of sources) {
       const own = this.deliveries.find((it) => it.repository === name)
       const commit = version === 'entregue' ? own?.after : own?.before
-      const copy = join(folder, version, shortName(name))
+      const copy = join(folder, version, this.shortName(name))
       const at = commit ?? (await git(this.codeOf(name), 'rev-parse', 'HEAD'))
+      // What the last build or run left behind must not reach another version.
+      await remove(copy)
       await copyRepository(original, copy, at)
       copies[name] = copy
     }
@@ -134,21 +163,24 @@ export class Room {
     const wanted = args.filter((arg) => !arg.startsWith('--'))
     await this.closeBench()
     this.results.clear()
-    this.dropped.clear()
+    this.failed.clear()
     this.pending = [unchecked]
     const chosen = wanted.length ? wanted : ['HEAD']
     const found = await Promise.all(chosen.map((text) => this.delivery(text)))
-    this.deliveries = alone ? found.map((it) => ({ ...it, before: undefined })) : found
+    this.deliveries = found.map(({ repository, before, after }) => {
+      return { repository, before: alone ? undefined : before, after }
+    })
     this.changes = []
     const lists: string[] = []
-    for (const { repository, before, after } of this.deliveries) {
+    for (const { repository, before, after, note } of found) {
+      if (alone) break
       if (!before) continue
       const code = this.codeOf(repository)
       const changes = await changesBetween(code, before, after)
       this.changes.push(...changes)
       const list = changesText(changes, await usesOf(code, after, changes))
       lists.push(
-        `Mudanças em ${shortName(repository)} (${before.slice(0, 9)}..${after.slice(0, 9)}):\n${list}`,
+        `Mudanças em ${this.shortName(repository)} (${before.slice(0, 9)}..${after.slice(0, 9)}):${note}\n${list}`,
       )
     }
     return [await this.raise(alone), ...lists].join('\n\n')
@@ -161,12 +193,18 @@ export class Room {
     const place: BenchPlace = { ...bench, recipe, folder: join(folder, '..') }
     this.settings.onProgress('Subindo as versões do produto')
     const started = Date.now()
-    this.after = new Instance(place, 'entregue', await this.copyVersions('entregue'))
-    if (!alone) this.before = new Instance(place, 'anterior', await this.copyVersions('anterior'))
+    const delivered = await this.copyVersions('entregue')
+    const previous = alone ? undefined : await this.copyVersions('anterior')
+    if (this.closed) throw new Error('A investigação foi encerrada.')
+    this.after = new Instance(place, 'entregue', delivered)
+    if (previous) this.before = new Instance(place, 'anterior', previous)
+    const builds = [this.after.build(), this.before?.build()]
     try {
-      await Promise.all([this.after.build(), this.before?.build()])
+      await Promise.all(builds)
     } catch (error) {
+      // The other version may still be building, and closing makes it stop.
       await this.closeBench()
+      await Promise.allSettled(builds)
       throw error
     }
     const seconds = Math.round((Date.now() - started) / 1000)
@@ -196,6 +234,12 @@ export class Room {
   private async planning([name]: readonly string[]) {
     const plan = readPlan(this.json(name))
     const said = JSON.stringify(plan)
+    this.pending = [unchecked]
+    const old = [...(this.plan?.items ?? []).filter(({ id }) => id.startsWith('E'))]
+    const texts = new Set(plan.items.map(({ text }) => flat(text)))
+    this.withdrawn = [...this.withdrawn, ...old.map(({ text }) => text)].filter(
+      (text) => !texts.has(flat(text)),
+    )
     const code = this.settings.sources.map((it) => this.codeOf(it.name))
     const documentation = readRules(code, this.settings.knowledge)
     const { rules, others } = missingRules(documentation, this.changes, said)
@@ -205,11 +249,11 @@ export class Room {
       text: `${rule.file}:${rule.line} ${rule.title} · ${rule.text.replaceAll(/\s+/g, ' ').slice(0, 500)}`,
     }))
     const kept = saved.map((test, index) => ({ id: `G${index + 1}`, text: test.title, test }))
-    mkdirSync(join(this.settings.folder, 'guardados'), { recursive: true })
     for (const { test } of kept)
-      copyFileSync(
+      copyTest(
         this.settings.saved.fileOf(test.id),
-        join(this.settings.folder, 'guardados', `guardado-${test.id}.mjs`),
+        join(this.settings.folder, 'guardados', test.id),
+        `guardado-${test.id}.mjs`,
       )
     const extra = kept.map(({ id, text }) => ({ id, text }))
     this.plan = { ...plan, items: [...plan.items, ...added, ...extra] }
@@ -220,7 +264,7 @@ export class Room {
           ? `\nRegras ligadas ao código que mudou e que o seu plano não cita. Teste a que fizer sentido. Às outras responda nao-se-aplica, com o motivo:\n${added.map((it) => `${it.id} ${it.text}`).join('\n')}${others ? `\nHá mais ${others} trechos parecidos na documentação.` : ''}`
           : '\nNenhuma regra nova na documentação.',
         kept.length
-          ? `\nTestes guardados de outras investigações que passam por aqui. Rode todos:\n${kept.map(({ id, text, test }) => `${id} guardados/guardado-${test.id}.mjs · ${text} · olhar: ${test.watch.join('; ')}`).join('\n')}`
+          ? `\nTestes guardados de outras investigações que passam por aqui. Rode todos:\n${kept.map(({ id, text, test }) => `${id} guardados/${test.id}/guardado-${test.id}.mjs · ${text} · olhar: ${test.watch.join('; ')}`).join('\n')}`
           : '',
       ].join('\n'),
     )
@@ -252,22 +296,18 @@ export class Room {
       'provas',
       `${String(turn).padStart(3, '0')}-${id}`,
     )
-    mkdirSync(folder, { recursive: true })
-    copyFileSync(file, join(folder, basename(file)))
-    const [after, before] = await Promise.all([
-      this.after!.run(file, folder),
-      this.before?.run(file, folder),
-    ])
+    // What runs is the copy, so the evidence and the repetition are always of the same file.
+    const copy = copyTest(file, folder)
+    const [after, before] = await this.both(copy, folder)
     const result: TestResult = {
       id,
       title,
       before,
       after,
-      differences: before ? await this.compare(file, folder, before, after) : [],
+      differences: before ? await this.compare(copy, folder, before, after) : [],
     }
     const earlier = this.results.get(id)
-    if (earlier)
-      this.dropped.set(id, new Set([...(this.dropped.get(id) ?? []), ...failures(earlier)]))
+    if (earlier) this.failed.set(id, [...(this.failed.get(id) ?? []), ...failures(earlier)])
     this.results.set(id, result)
     this.pending = [unchecked]
     this.history.push({ id, title, at: new Date().toISOString(), folder })
@@ -275,15 +315,16 @@ export class Room {
     return result
   }
 
+  private both(file: string, folder: string) {
+    return Promise.all([this.after!.run(file, folder), this.before?.run(file, folder)])
+  }
+
   /** Both versions run again, because a value that changes by itself is not a difference. */
   private async compare(file: string, folder: string, before: Ran, after: Ran) {
     if (!differences(before, after).length) return []
-    const [oldAgain, newAgain] = await Promise.all([
-      this.before!.run(file, folder),
-      this.after!.run(file, folder),
-    ])
+    const [newAgain, oldAgain] = await this.both(file, folder)
     return differences(before, after, {
-      before: noiseOf(before, oldAgain),
+      before: noiseOf(before, oldAgain!),
       after: noiseOf(after, newAgain),
     })
   }
@@ -297,8 +338,9 @@ export class Room {
       results: this.results,
       opinion,
       changes: this.changes,
-      dropped: this.dropped,
-      written: (source, sentence) => this.written(source, sentence),
+      failed: this.failed,
+      withdrawn: this.withdrawn,
+      written: (source, sentence) => wasWritten(this.settings.folder, source, sentence),
     })
     this.pending = problems.length ? problems : await this.repeat(opinion)
     this.opinion = opinion
@@ -306,46 +348,25 @@ export class Room {
     return `Ainda falta:\n${this.pending.map((it) => `- ${it}`).join('\n')}\nResolva e rode \`conferir\` de novo.`
   }
 
-  /** The sentence of a rule, in the previous version of the code or in the Acervo. */
-  private written(source: string, sentence: string) {
-    const said = flat(sentence)
-    const name = source.replace(/^\/?(?:codigo|anterior|entregue)\//, '').replace(/:\d+$/, '')
-    const copies = this.settings.sources.map((it) => shortName(it.name))
-    const places = [name, `anterior/${name}`, ...copies.map((copy) => `anterior/${copy}/${name}`)]
-    return (
-      said.split(' ').length >= 4 &&
-      places
-        .map((place) => resolve(this.settings.folder, place))
-        .filter((path) => this.ruleFile(path))
-        .some((path) => flat(readText(path)).includes(said))
-    )
-  }
-  private ruleFile(path: string) {
-    const { folder } = this.settings
-    const known = [join(folder, 'anterior'), join(folder, 'acervo')]
-    return known.some((it) => contains(it, path)) && existsSync(path) && statSync(path).isFile()
-  }
-
   /** A defect only counts when both versions behave the same way again from the initial data. */
   private async repeat({ defects }: Opinion) {
     const unstable: string[] = []
-    const main = defects.map(({ title, proofs: [{ test, check }] }) => ({ title, test, check }))
-    for (const test of new Set(main.map((it) => it.test))) {
-      const last = this.history.findLast(({ id }) => id === test)!
-      const file = join(last.folder, `${test}.mjs`)
-      this.settings.onProgress(`Repetindo a prova: ${last.title}`)
-      const folder = join(last.folder, 'repeticao')
-      const [after, before] = await Promise.all([
-        this.after!.run(file, folder),
-        this.before?.run(file, folder),
-      ])
-      const first = this.results.get(test)!
-      for (const { title, check } of main.filter((it) => it.test === test)) {
-        const again = [after, before].map((ran) => passedIn(ran, check))
-        const then = [first.after, first.before].map((ran) => passedIn(ran, check))
-        if (again.join() !== then.join())
+    const shown = defects.flatMap((it) =>
+      failedIn(it, this.results).map(({ result, check }) => ({ title: it.title, result, check })),
+    )
+    for (const result of new Set(shown.map((it) => it.result))) {
+      const { id, title } = result
+      const { folder } = this.history.findLast((it) => it.id === id)!
+      this.settings.onProgress(`Repetindo a prova: ${title}`)
+      const [after, before] = await this.both(join(folder, `${id}.mjs`), join(folder, 'repeticao'))
+      const names = (it: (typeof shown)[number]) => JSON.stringify([it.title, it.check.name])
+      const mine = new Map(shown.filter((it) => it.result === result).map((it) => [names(it), it]))
+      for (const { title: defect, check } of mine.values()) {
+        const again = [after, before].map((ran) => passedIn(ran, check.name))
+        const then = [result.after, result.before].map((ran) => passedIn(ran, check.name))
+        if (!isDeepStrictEqual(again, then))
           unstable.push(
-            `"${title}": na repetição, "${check}" deu outro resultado. Ele não é estável: ache a condição que o causa`,
+            `"${defect}": na repetição, "${check.name}" deu outro resultado. Ele não é estável: ache a condição que o causa`,
           )
       }
     }
@@ -364,8 +385,8 @@ export class Room {
       const result = this.results.get(id)
       const last = this.history.findLast((it) => it.id === id)
       if (!result || !last || result.after.error || !result.after.checks.length) return []
-      const source = readFileSync(join(last.folder, `${id}.mjs`), 'utf8')
-      return [this.settings.saved.keep(source, result.title, result.after, this.changes)]
+      const file = join(last.folder, `${id}.mjs`)
+      return [this.settings.saved.keep(file, result.title, result.after, this.changes)]
     })
   }
 
@@ -373,7 +394,10 @@ export class Room {
     await Promise.all([this.after?.close(), this.before?.close()])
     this.after = this.before = undefined
   }
+  /** End everything, also a build or a test in the middle, and wait for it. */
   async close() {
+    this.closed = true
+    await this.closeBench()
     await this.turn
     await this.closeBench()
   }

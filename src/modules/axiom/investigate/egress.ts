@@ -49,6 +49,8 @@ export async function closeEgress(): Promise<Egress> {
   })
   server.on('connect', (request, socket) => {
     seen.add(request.url ?? 'desconhecido')
+    // Whoever asked may hang up before the answer, and nobody else would handle it.
+    socket.on('error', () => undefined)
     socket.end('HTTP/1.1 403 Forbidden\r\n\r\n')
   })
   const port = await listen(server)

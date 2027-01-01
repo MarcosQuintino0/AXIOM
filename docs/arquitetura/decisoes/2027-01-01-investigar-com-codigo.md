@@ -18,7 +18,7 @@ Alternativas descartadas:
 
 O proprietário autorizou, para a investigação de produtos cadastrados, duas exceções às regras anteriores:
 
-- a IA usa um terminal limitado a ler a sala, escrever na pasta `trabalho` e chamar os comandos da AXIOM;
+- a IA usa um terminal limitado a ler a sala, escrever na pasta `trabalho` e chamar os comandos da AXIOM. O Git também é um comando da AXIOM, porque o programa original tem opções que executam outros programas e leem fora do repositório;
 - as duas versões do produto rodam em uma cópia descartável, sem remoto Git. O original continua somente leitura, e a AXIOM compara o estado dele antes e depois.
 
 O fluxo tem um agente, um texto curto de instrução e quatro comandos:
@@ -30,13 +30,15 @@ O fluxo tem um agente, um texto curto de instrução e quatro comandos:
 | `testar` | Roda cada teste nas duas versões, do estado inicial, e compara tudo o que o produto respondeu |
 | `conferir` | Confronta o parecer com o que rodou e devolve o que falta |
 
+A versão anterior é o ponto de onde a entrega saiu. Comparar com a ponta de outro ramo faria o trabalho dos outros parecer algo que a entrega tirou.
+
 Regras que valem para todos:
 
-- **A AXIOM é dona do registro.** Um item só aparece como provado se o teste rodou. Um parecer que o registro não sustenta vira inconclusivo. Quem diz se o defeito é novo é a comparação entre as duas versões, e não a IA.
-- **Chamado, busca e pergunta terminam de formas diferentes.** Só o chamado é aprovado ou reprovado. Uma perda que uma regra anterior à entrega já avisava vira ressalva, e uma pessoa decide.
+- **A AXIOM é dona do registro.** Um item só aparece como provado se o teste rodou. Um parecer que o registro não sustenta vira inconclusivo. Quem diz se o defeito é novo é a comparação entre as duas versões, e não a IA. Uma falha nova entre as provas basta. Falha que sai do teste, valor esperado que muda depois da falha e exigência que sai do plano pedem uma explicação, que aparece no parecer.
+- **Chamado, busca e pergunta terminam de formas diferentes.** Só o chamado é aprovado ou reprovado. Uma perda que a documentação, o Acervo aprovado ou um texto do produto já avisava antes da entrega vira ressalva, e uma pessoa decide. Comentário do código não conta como regra. Aprovar sem rodar a versão anterior aparece no título do parecer.
 - **Cada produto tem uma receita.** Ela fica na área privada da AXIOM e diz como compilar, subir, criar os dados e entrar. Sem receita, nada roda e nada é dado como provado.
 - **Internet desligada.** O teste só fala com este computador e não grava fora da pasta de provas. O produto e o navegador recebem um proxy que recusa tudo, e o que o produto tentou acessar aparece no parecer. Envios que não passam por proxy, como SMTP, precisam ser desligados na receita. O parecer lista o que ela desligou.
-- **A receita é provada sem IA.** `npm run axiom:receita` sobe as duas versões, entra com cada pessoa e repete a partir do estado inicial.
+- **A receita é provada sem IA.** `npm run axiom:receita` sobe as duas versões, mostra que um endereço privado recusa quem não entrou, entra com cada pessoa e repete a partir do estado inicial. Dados criados fora da pasta de dados são recusados, porque um teste mudaria o seguinte.
 - **Teste guardado não tem resultado.** Ele guarda passos, o que observar e a regra. Volta em investigações futuras para ser rodado de novo e nunca dispensa teste.
 - **Sem limite de custo, tempo ou ações.** A única interrupção automática é a de um teste parado há cinco minutos.
 - **Nada é publicado.** O parecer fica neste computador.

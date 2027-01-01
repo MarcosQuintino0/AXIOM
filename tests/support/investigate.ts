@@ -1,6 +1,7 @@
 /** A synthetic product with two versions, and an agent that follows a script instead of a model. */
 import { execFileSync, spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
@@ -8,7 +9,8 @@ import type { TestContext } from 'node:test'
 
 import type { Launcher } from '../../src/modules/axiom/advisor.js'
 
-const git = (folder: string, ...args: string[]) =>
+/** Git of the synthetic product, with an author of its own. */
+export const git = (folder: string, ...args: string[]) =>
   execFileSync('git', ['-C', folder, ...args], {
     encoding: 'utf8',
     env: {
@@ -58,7 +60,12 @@ export const entrarNaTela = async () => {}
 /** Repository with two commits, recipe and empty folders. Everything is removed at the end. */
 export function syntheticProduct(test: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'axiom-investigar-'))
-  test.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }))
+  // What a test opened inside the folder closes first, or else Windows would not remove it.
+  const open: (() => Promise<unknown>)[] = []
+  test.after(async () => {
+    for (const close of open) await close()
+    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+  })
   const product = join(root, 'produto')
   const recipe = join(root, 'receita')
   for (const folder of [join(product, 'docs'), recipe]) mkdirSync(folder, { recursive: true })
@@ -89,12 +96,15 @@ export function syntheticProduct(test: TestContext) {
         },
       ],
       pessoas: { ana: 'cliente' },
+      privado: '/itens',
       desligado: ['envio de e-mail'],
     }),
   )
   writeFileSync(join(recipe, 'apoio.mjs'), support)
   return {
     root,
+    /** Close this before the folder is removed. */
+    closing: (close: () => Promise<unknown>) => void open.push(close),
     product,
     recipe,
     before,
@@ -138,8 +148,9 @@ export const scriptedAgent =
       stdin,
       stdout,
       stderr,
+      // A dead client answers nothing, even when a command of the room is still running.
       kill: () => {
-        close()
+        closed.forEach((listener) => listener(null))
         return true
       },
       on: (event: string, listener: never) => {

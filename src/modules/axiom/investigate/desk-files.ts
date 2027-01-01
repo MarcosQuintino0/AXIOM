@@ -190,7 +190,7 @@ export class DeskFiles {
   }
   /** What an AXIOM that died in the middle left behind. The evidence stays. */
   tidy(id: string) {
-    clean(this.output(id))
+    return clean(this.output(id))
   }
   /** One more line of what is happening. */
   note(id: string, text: string) {

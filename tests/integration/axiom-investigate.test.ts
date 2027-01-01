@@ -133,10 +133,19 @@ void test('a recipe is proved without any agent, and a wrong one says what stopp
   const wrong = join(root, 'receita-errada')
   cpSync(recipe, wrong, { recursive: true })
   const file = join(wrong, 'receita.json')
-  writeFileSync(file, readFileSync(file, 'utf8').replace('servidor.mjs', 'nao-existe.mjs'))
-  const bad = await proveRecipe({ recipe: wrong, sources })
-  assert.equal(bad.works, false)
-  assert.match(bad.text, /não subiu/)
+  const mistakes: [string, string, RegExp][] = [
+    ['servidor.mjs', 'nao-existe.mjs', /não subiu/],
+    ['"DADOS":"{dados}"', '"DADOS":"{receita}"', /nada ficou na pasta \{dados\}/],
+    ['"privado":"/itens",', '', /não dá para provar que o login funciona/],
+    ['"privado":"/itens"', '"privado":"/pronto"', /a rota privada recusa: obtido false/],
+  ]
+  const original = readFileSync(file, 'utf8')
+  for (const [from, to, why] of mistakes) {
+    writeFileSync(file, original.replace(from, to))
+    const bad = await proveRecipe({ recipe: wrong, sources })
+    assert.equal(bad.works, false)
+    assert.match(bad.text, why)
+  }
   assert.equal((await proveRecipe({ recipe: root, sources })).works, false)
   assert.throws(() => checkRecipe({ restaurar: [] }, recipe), /"restaurar" não é um campo/)
 })

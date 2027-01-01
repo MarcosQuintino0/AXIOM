@@ -69,12 +69,13 @@ export const sampleReport = (change: Partial<Report> = {}): Report => ({
   cautions: [],
   discarded: [{ id: 'x', title: 'Teste do rodapé', why: 'Não prova nada sobre o total.' }],
   differences: ['total#2', 'total#4'].map((key) => ({ key, why: 'A data muda a cada leitura.' })),
+  doubts: ['O problema do pedido não apareceu na versão anterior: só acontece em julho.'],
   tests: [
     {
       id: 'total',
       title: 'Dois itens iguais',
-      before: '1 passaram',
-      after: '1 de 1 falharam',
+      before: '1 passou',
+      after: '1 de 1 falhou',
       runs: 2,
       files: [picture, video],
     },

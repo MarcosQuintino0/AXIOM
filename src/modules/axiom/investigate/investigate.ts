@@ -68,7 +68,6 @@ async function talk(
   return converse(
     {
       room: folder,
-      repositories: names.map((name) => name.split('/').at(-1)!),
       log: request.output,
       model: settings.model ?? 'claude-sonnet-5-6',
       effort: settings.effort ?? 'medium',
@@ -94,7 +93,9 @@ export async function investigate(
   const equipment = await equip(request, settings)
   const { room, recipe, egress } = equipment
   try {
+    settings.signal?.throwIfAborted()
     await room.open()
+    settings.signal?.throwIfAborted()
     settings.onProgress?.('Entendendo o pedido e procurando a entrega')
     const spent = await talk(request, settings, equipment)
     const report = reportOf({
@@ -112,6 +113,8 @@ export async function investigate(
     if (!room.pending.length) room.keepTests()
     return report
   } finally {
-    await equipment.close()
+    // The opinion is already in the folder. What could not be removed must not take it away.
+    for (const problem of await equipment.close())
+      settings.onProgress?.(`Não deu para limpar tudo: ${problem}`)
   }
 }

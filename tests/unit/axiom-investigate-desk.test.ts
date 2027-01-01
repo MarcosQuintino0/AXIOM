@@ -157,9 +157,9 @@ test('closing AXIOM in the middle leaves an interrupted record, also after a cra
   assert.equal(existsSync(left), true)
   writeFileSync(path, running)
   desk.cancel(desk.start({ request: 'três' }))
+  await desk.close()
   assert.equal(existsSync(left), false)
   assert.equal(JSON.parse(readFileSync(path, 'utf8')).state, 'interrupted')
-  await desk.close()
 })
 
 test('an error of the engine is told and the next one still runs', async (t) => {

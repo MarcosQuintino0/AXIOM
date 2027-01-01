@@ -100,12 +100,17 @@ export async function equip(request: RoomRequest, settings: EquipmentSettings = 
     onProgress: settings.onProgress ?? (() => undefined),
   })
   const door = await openDoor(folder, (name, args) => room.command(name, args))
+  /** Each part closes even when another one fails. Returns what went wrong. */
   const close = async () => {
-    await door.close()
-    await room.close()
-    await screen.close()
-    await egress.close()
-    clean(output)
+    const problems: string[] = []
+    const parts = [door.close, () => room.close(), () => screen.close(), egress.close]
+    for (const part of [...parts, () => clean(output)])
+      try {
+        await part()
+      } catch (error) {
+        problems.push(error instanceof Error ? error.message : String(error))
+      }
+    return problems
   }
   return { folder, recipe, room, egress, close }
 }
