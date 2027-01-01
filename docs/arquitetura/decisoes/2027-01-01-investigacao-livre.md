@@ -26,6 +26,7 @@ Alternativas descartadas:
 - **Explicação só do que sumiu, falhou ou virou acusação.** O que apenas mudou de valor aparece na resposta do teste e não volta como cobrança. A mesma perda em vários passos é uma linha só.
 - **Problema notado tem lugar.** O parecer separa defeito novo, defeito que já existia e suspeita sem prova.
 - **A origem do defeito vem da comparação.** Um resultado vazio nas duas versões não prova que o defeito é antigo quando o teste usa algo que a entrega criou.
+- **Defeito que só acontece às vezes também vale.** A AXIOM repete a prova. Se o resultado muda, a IA diz em que condição ele aparece, como duas ações ao mesmo tempo. Ele só é chamado de antigo se também falhou na versão anterior, e nunca é chamado de novo por uma passagem isolada.
 - **Outras configurações na receita.** Um teste escolhe uma delas, sem compilar de novo e com dados próprios.
 - **Imagens do chamado.** As que uma pessoa já abriu no Painel vão para a sala. A investigação não entra no Zoho.
 - **A memória guarda passos, nunca resultados.** Todo teste de um parecer aceito fica guardado. Ele só acrescenta verificação.
