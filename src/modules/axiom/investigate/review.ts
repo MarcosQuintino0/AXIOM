@@ -85,19 +85,23 @@ const lookedAt = (ran: Ran | undefined, { after }: Check) =>
 const wasRefused = (ran: Ran | undefined, check: Check) =>
   (lookedAt(ran, check)?.status ?? 0) >= 400
 
+/** Whether the previous version may have failed only because what is tested did not exist there. */
+function neverThere(result: TestResult, old: Check, now: Check) {
+  const same = isDeepStrictEqual(old.got, now.got)
+  if (isAbsent(old)) return !same || meetsNew(result, now)
+  // The same wrong value is the same defect. A plain "no" tells less, so the action decides.
+  if (same && old.got !== false) return false
+  return wasRefused(result.before, old) && !wasRefused(result.after, now)
+}
+
 function checkOrigin(result: TestResult, now: Check): Origin {
   const repeated = result.unsteady?.get(now)
   if (repeated) return repeated
   const old = twin(result, now)
   if (!old) return 'indeterminada'
   if (old.passed) return 'entrega'
-  const same = isDeepStrictEqual(old.got, now.got)
-  // Nothing in the previous version may only mean that what is tested did not exist there.
-  if (isAbsent(old)) return same && !meetsNew(result, now) ? 'antes' : 'indeterminada'
-  // The same wrong value is the same defect. A plain "no" tells less, so the action decides.
-  if (same && old.got !== false) return 'antes'
-  if (wasRefused(result.before, old) && !wasRefused(result.after, now)) return 'indeterminada'
-  return same ? 'antes' : 'mudou'
+  if (neverThere(result, old, now)) return 'indeterminada'
+  return isDeepStrictEqual(old.got, now.got) ? 'antes' : 'mudou'
 }
 
 /**

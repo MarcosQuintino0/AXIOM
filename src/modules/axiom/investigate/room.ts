@@ -310,11 +310,7 @@ export class Room {
 
   private async checking([name]: readonly string[]) {
     const opinion = readOpinion(this.json(name))
-    // Before the first test the memory cannot run, and the review already asks for one.
-    const early = this.pair && !this.results.size && opinion.verdict !== 'inconclusivo'
-    const moment = this.results.size ? 'com testes' : 'sem testes'
-    const missing = this.looked.has(moment) || early ? '' : await this.lookAgain(opinion)
-    if (!early) this.looked.add(moment)
+    const missing = await this.unseen(opinion)
     const problems = this.reviewed(opinion)
     if (problems.length) this.pending = problems
     else this.pending = missing ? [unseen] : await this.confirm(opinion)
@@ -332,6 +328,18 @@ export class Room {
         : []),
       'Depois rode `conferir` de novo.',
     ].join('\n\n')
+  }
+
+  /** What may have been missed. It is shown once without any test and once after the tests. */
+  private async unseen(opinion: Opinion) {
+    const tested = this.results.size > 0
+    // Before the first test the memory cannot run, and the review already asks for one.
+    const early = this.pair && !tested && opinion.verdict !== 'inconclusivo'
+    const moment = tested ? 'com testes' : 'sem testes'
+    if (early || this.looked.has(moment)) return ''
+    const missing = await this.lookAgain(opinion)
+    this.looked.add(moment)
+    return missing
   }
 
   private reviewed(opinion: Opinion) {
