@@ -56,6 +56,13 @@ void test('a name is followed inside its own function, and not in what only look
   ].join('\n')
   assert.deepEqual(reachOf(order, [2]).lines, ['save({ ...total, name })'])
   assert.deepEqual(reachOf(order, [4]).lines, ['save({ ...total, name })'])
+  const joined = [
+    'function show($total) {',
+    '  $sum = $total * 2;',
+    "  echo 'Total: '.$sum.' reais';",
+    '}',
+  ]
+  assert.equal(reachOf(joined.join('\n'), [2]).lines.length, 1)
   // A file that was written again has no old line to look at, and a huge one costs seconds.
   const copied = Array.from({ length: 30_000 }, (_, index) =>
     index % 3 ? '  const a = b' : `function f${index}(b) {`,

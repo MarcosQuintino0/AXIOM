@@ -26,6 +26,7 @@ export const sampleDefect = (change: Partial<Defect> = {}): Defect => ({
   source: 'docs/regras.md',
   proofs: [{ test: 'total', check: 'o total considera a quantidade' }],
   asked: true,
+  reduced: false,
   origin: 'entrega',
   evidence: {
     test: 'total',

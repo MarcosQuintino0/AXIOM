@@ -50,6 +50,42 @@ void test('a code that the product draws is learned once, and never hides anothe
   assert.deepEqual(found?.changed, ['sala: A → B'])
 })
 
+void test('a code learned in one request hides nothing in another one, nor beside one that stays', async () => {
+  const repeats = new Repeats(1)
+  const [ana, bia] = ['aa01a8f54013ffde0b0a7a8a180f', 'bb02a8f54013ffde0b0a7a8a180f']
+  const taught = product(reservation('A'), reservation('A'))
+  await repeats.compare(taught, 'a.mjs', await taught.run())
+  assert.match(repeats.learned(), /POST \/reservas referencia: #28/)
+  assert.equal(repeats.learned(), '')
+  const order = (referencia: string) => () => {
+    const { steps, ...rest } = ran({ referencia })
+    return { ...rest, steps: [{ ...steps[0]!, label: 'GET /pedidos/1' }] }
+  }
+  const moved = product(order(bia), order(ana))
+  const found = await repeats.compare(moved, 'b.mjs', await moved.run())
+  assert.match(JSON.stringify(found), /referencia: aa01.* → bb02/)
+  const list = (owner: string) => () => ran([{ ref: draw() }, { ref: owner }])
+  const swapped = product(list(bia), list(ana))
+  const seen = await repeats.compare(swapped, 'c.mjs', await swapped.run())
+  assert.match(JSON.stringify(seen), /ref: aa01.* → bb02/)
+})
+
+void test('a check that passed once and failed once is never only a pass', async () => {
+  const repeats = new Repeats(1)
+  let turn = 0
+  const check = (passed: boolean) => ({
+    checks: [{ name: 'total', got: passed, wanted: true, passed, rule: '', after: 1 }],
+  })
+  const race = product(
+    () => ran({ total: turn++ ? 0 : 10 }, check(turn === 1)),
+    () => ran({ total: 5 }, check(true)),
+  )
+  const [after, before] = await race.run()
+  await repeats.compare(race, 'a.mjs', [after, before])
+  assert.deepEqual(repeats.swung('a.mjs', after), ['total'])
+  assert.deepEqual(repeats.swung('b.mjs', after), [])
+})
+
 void test('a code that only one version draws is a change', async () => {
   const repeats = new Repeats(1)
   const fixed = 'aa01a8f54013ffde0b0a7a8a180f'
@@ -62,7 +98,10 @@ void test('a code that only one version draws is a change', async () => {
 
 void test('a test that stopped in both versions is corrected, and not repeated', async () => {
   const repeats = new Repeats(1)
-  const stopped = (sala: string) => () => ran({ sala }, { error: 'o botão não apareceu' })
+  const stopped =
+    (sala: string, error = 'o botão não apareceu') =>
+    () =>
+      ran({ sala }, { error })
   const broken = product(stopped('B'), stopped('A'))
   assert.deepEqual(await repeats.compare(broken, 'a.mjs', await broken.run()), [])
   assert.equal(broken.runs(), 1)
@@ -70,8 +109,12 @@ void test('a test that stopped in both versions is corrected, and not repeated',
   const result = { id: 'a', title: 'A', before, after, differences: [] }
   const text = answerText([result], () => undefined)
   assert.match(text, /A tela onde parou:\n.*Referência/)
-  assert.match(text, /Parou nas duas versões, então nada foi comparado/)
+  assert.match(text, /Parou no mesmo lugar nas duas versões, então nada foi comparado/)
   assert.equal(text.match(/A tela onde parou/g)?.length, 1)
+  // Two stops in different places are a difference, and the product may be the cause of one.
+  const apart = product(stopped('B', 'Erro interno'), stopped('A'))
+  const found = await repeats.compare(apart, 'b.mjs', await apart.run())
+  assert.match(JSON.stringify(found), /sala: A → B/)
 })
 
 void test('the proof of a defect runs again only when it ran once', async () => {

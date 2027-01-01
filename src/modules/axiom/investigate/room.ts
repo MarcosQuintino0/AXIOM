@@ -173,14 +173,14 @@ export class Room {
     const chosen = wanted.length ? wanted : ['HEAD']
     const found = await Promise.all(chosen.map((text) => this.delivery(text, alone)))
     await this.closeBench()
-    const same = isDeepStrictEqual(deliveredIn(this.deliveries), deliveredIn(found))
-    this.past.restart(same)
+    this.past.restart(isDeepStrictEqual(deliveredIn(this.deliveries), deliveredIn(found)))
+    const deliveries = found.map(({ repository, before, after }) => ({ repository, before, after }))
     // The changed lines and their rules are part of the plan, so another delivery asks for another one.
-    if (!same) this.dropPlan()
+    if (!isDeepStrictEqual(this.deliveries, deliveries)) this.dropPlan()
     this.results.clear()
     this.repeats.clear()
     this.pending = [unchecked]
-    this.deliveries = found.map(({ repository, before, after }) => ({ repository, before, after }))
+    this.deliveries = deliveries
     this.changes = []
     this.reaches = []
     const lists: string[] = []
@@ -302,10 +302,11 @@ export class Room {
     const results = await aFewAtOnce(files, this.settings.recipe?.together ?? 1, (file) =>
       this.test(pair, file),
     )
-    return answerText(results, (id, text) => {
+    const text = answerText(results, (id, whole) => {
       mkdirSync(join(this.settings.folder, 'saidas'), { recursive: true })
-      writeFileSync(join(this.settings.folder, 'saidas', `${id}.txt`), text)
+      writeFileSync(join(this.settings.folder, 'saidas', `${id}.txt`), whole)
     })
+    return text + this.repeats.learned()
   }
 
   private async test(pair: Pair, file: string): Promise<TestResult> {
@@ -331,6 +332,7 @@ export class Room {
       differences: await this.repeats.compare(pair, copy, [after, before]),
     }
     this.past.add(result, textOfTest(copy))
+    this.past.swung(id, this.repeats.swung(copy, after))
     this.results.set(id, result)
     this.pending = [unchecked]
     this.history.push({ id, title, at: new Date().toISOString(), folder })

@@ -67,11 +67,12 @@ function endOfFunction(lines: readonly string[], at: number) {
   return end
 }
 
-/** A property with the same name is another thing, and a list that is spread is not. */
-const uses = (line: string, name: string) =>
-  new RegExp(
-    String.raw`(?<![\w$]|(?<!\.\.)\.)${name.replaceAll('$', String.raw`\$`)}(?![\w$])`,
-  ).test(line)
+/** A property with the same name is another thing. A list that is spread and a text that PHP joins are not. */
+const uses = (line: string, name: string) => {
+  const apart = name.startsWith('$') ? '' : String.raw`|(?<!\.\.)\.`
+  const whole = name.replaceAll('$', String.raw`\$`)
+  return new RegExp(String.raw`(?<![\w$]${apart})${whole}(?![\w$])`).test(line)
+}
 
 /** Untouched lines of one stretch that use one of these names, with their position. */
 const linesUsing = (names: readonly string[], lines: readonly string[], stretch: Stretch) =>

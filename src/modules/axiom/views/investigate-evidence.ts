@@ -140,9 +140,9 @@ const origins = {
   indeterminada: ['warn', 'circle-help'],
 } as const
 
-function originMark({ origin }: Defect) {
-  const [tone, icon] = origins[origin]
-  return mark(tone, icon, sentence(originText[origin]))
+function originMark(defect: Defect) {
+  const [tone, icon] = origins[defect.origin]
+  return mark(tone, icon, sentence(originText(defect)))
 }
 
 const ruleOf = ({ rule, source }: Defect) =>

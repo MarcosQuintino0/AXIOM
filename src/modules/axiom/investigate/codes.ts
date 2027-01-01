@@ -12,26 +12,58 @@ const plain = (text: string) =>
  * run twice to learn the same thing again. A code that stays the same in a version is never here.
  */
 export type Codes = ReadonlySet<string>
-export const noCodes: Codes = new Set()
 
+/** The request, the field in it and the text around the code. Another request may show another record. */
 const keyOf = (place: string, value: string) =>
-  `${place.replaceAll(/\[\d+\]/g, '[]')} ${plain(value)}`
+  `${place.replaceAll(/\[\d+\]/g, '[]')}: ${plain(value)}`
 
 /** The same text without its codes, when they are known to be drawn in this place. */
 export const withoutCodes = (place: string, text: string, codes: Codes) =>
   codes.has(keyOf(place, text)) ? plain(text) : text
 
-/** The key of a field whose code changed between two runs of one version, or nothing. */
-export function drawnIn(place: string, one: unknown, two: unknown) {
-  if (typeof one !== 'string' || typeof two !== 'string' || one === two) return []
-  return plain(one) === plain(two) ? [keyOf(place, one)] : []
+/** What two runs of one version say about its codes. */
+export interface Drawn {
+  /** Places where the code changed. */
+  changed: string[]
+  /** Places where some code stayed, so that another one there is a change. */
+  kept: string[]
+}
+export const noDrawn: Drawn = { changed: [], kept: [] }
+
+const hasCode = (text: string) => plain(text) !== text
+
+/** The fields of one answer in the two runs. */
+export function drawnIn(
+  place: string,
+  one: ReadonlyMap<string, unknown>,
+  two: ReadonlyMap<string, unknown>,
+): Drawn {
+  const pairs = [...one].flatMap(([path, value]) => {
+    const other = two.get(path)
+    const texts = typeof value === 'string' && typeof other === 'string' && hasCode(value)
+    return texts ? [{ key: keyOf(`${place} ${path}`, value), value, other }] : []
+  })
+  return {
+    changed: pairs
+      .filter(({ value, other }) => value !== other && plain(value) === plain(other))
+      .map(({ key }) => key),
+    kept: pairs.filter(({ value, other }) => value === other).map(({ key }) => key),
+  }
 }
 
 /** The same for the lines of a screen, which have no name. */
-export function drawnAmong(lines: readonly string[], others: readonly string[]) {
+export function drawnAmong(
+  place: string,
+  lines: readonly string[],
+  others: readonly string[],
+): Drawn {
   const [own, now] = [new Set(lines), new Set(others)]
   const alike = new Set(others.filter((line) => !own.has(line)).map(plain))
-  return lines
-    .filter((line) => !now.has(line) && alike.has(plain(line)))
-    .map((line) => keyOf('', line))
+  const coded = lines.filter(hasCode)
+  return {
+    changed: coded
+      .filter((line) => !now.has(line) && alike.has(plain(line)))
+      .map((line) => keyOf(place, line)),
+    kept: coded.filter((line) => now.has(line)).map((line) => keyOf(place, line)),
+  }
 }

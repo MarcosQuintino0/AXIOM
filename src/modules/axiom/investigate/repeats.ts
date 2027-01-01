@@ -16,10 +16,15 @@ const passedIn = (ran: Ran | undefined, check: string) =>
 type Runs = readonly [after: Ran, before: Ran | undefined]
 type Runner = Pick<Pair, 'run'>
 
+/** The same stop in both versions is a mistake of the test, which is going to be corrected and run again. */
+export const stoppedAlike = (after: Ran, before: Ran) =>
+  after.error !== '' && after.error === before.error
+
 export class Repeats {
   /** Codes that the product draws, learned once and not in every test. */
   private readonly codes = new Set<string>()
   private readonly seconds = new Map<string, Runs>()
+  private news: string[] = []
 
   constructor(
     /** How many tests may run at the same time. */
@@ -32,18 +37,38 @@ export class Repeats {
     this.seconds.clear()
   }
 
+  /** The codes learned since the last time, because a wrong record in their place would not show. */
+  learned() {
+    const [shown, more] = [this.news.slice(0, 8), this.news.length - 8]
+    this.news = []
+    if (!shown.length) return ''
+    return `\n\nO produto sorteia estes códigos a cada corrida, então eles não contam como diferença. Se importa qual registro aparece, confira com \`ver\`:\n${shown.map((it) => `  ${it.slice(0, 160)}`).join('\n')}${more > 0 ? `\n  e mais ${more}` : ''}`
+  }
+
+  /** Checks that passed in one of the two runs of the delivered version and failed in the other. */
+  swung(file: string, { checks }: Ran): string[] {
+    const again = this.seconds.get(file)?.[0]
+    if (!again || again.error) return []
+    const names = new Set(checks.map(({ name }) => name))
+    return [...names].filter(
+      (name) => !isDeepStrictEqual(passedIn(again, name), passedIn({ ...again, checks }, name)),
+    )
+  }
+
   /** Both versions run again, because a value that changes by itself is not a difference. */
   async compare(pair: Runner, file: string, [after, before]: Runs): Promise<Difference[]> {
     this.seconds.delete(file)
-    // A test that stopped in both versions is going to be corrected and to run again.
-    if (!before || (before.error && after.error)) return []
+    if (!before || stoppedAlike(after, before)) return []
     const { codes } = this
     const quiet = { before: new Map(), after: new Map(), codes }
     if (!differences(before, after, quiet).length) return []
     const [newAgain, oldAgain] = await pair.run(file, dirname(file))
     this.seconds.set(file, [newAgain, oldAgain])
     if (!oldAgain) return []
-    for (const code of codesOf([before, oldAgain], [after, newAgain])) codes.add(code)
+    for (const code of codesOf([before, oldAgain], [after, newAgain])) {
+      if (!codes.has(code)) this.news.push(code)
+      codes.add(code)
+    }
     return differences(before, after, {
       before: noiseOf(before, oldAgain),
       after: noiseOf(after, newAgain),

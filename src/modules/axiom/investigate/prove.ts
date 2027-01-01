@@ -76,7 +76,9 @@ export async function proveRecipe(
       const up = await room.command('ambiente', delivery ? [delivery] : [])
       if (up.startsWith('NÃO FUNCIONOU')) return { works: false, text: up }
       const { works, text } = await visits(room, equipment.recipe, equipment.folder)
-      return { works, text: [up, text].join('\n\n') }
+      // The first part of the answer is for the investigator.
+      const changes = up.split('\n\n').slice(1)
+      return { works, text: [...changes, text].join('\n\n') }
     } finally {
       await equipment.close()
     }

@@ -69,7 +69,7 @@ A receita é feita uma vez por produto, e a IA pode escrevê-la: numa sessão do
 - `pronto` é um endereço que responde quando o serviço terminou de subir.
 - `privado` é um endereço que só responde a quem entrou. Com ele, a prova da receita mostra que o login funciona.
 - `guardar` e `repor` só são precisos quando os dados não ficam em arquivos de `{dados}`, como num banco externo. `guardar` roda uma vez, depois que os dados iniciais foram criados, e copia o banco para `{dados}`. `repor` roda antes de cada partida e devolve o banco ao que está em `{dados}`. Na primeira partida a pasta está vazia, então ele só limpa o banco. Use `{versao}` no nome do banco, porque as duas versões rodam ao mesmo tempo. Um precisa do outro, e a AXIOM recusa uma receita que só tenha `guardar`.
-- `juntos` é quantos testes rodam ao mesmo tempo. O padrão é 1. Cada teste sobe as duas versões só para ele, e mais um par já fica pronto para o seguinte, então um número maior é mais rápido e gasta mais memória. Com `repor`, só pode ser 1, porque os dados são um só.
+- `juntos` é quantos testes rodam ao mesmo tempo. O padrão é 1. Cada teste sobe as duas versões só para ele, e mais um par já fica pronto para o seguinte, então um número maior é mais rápido e gasta mais memória. Com `repor`, só pode ser 1, porque os dados são um só. Deixe 1 também se o produto grava arquivos na pasta `{copia}`, porque os testes da mesma versão a dividem.
 - `preparar` não pode deixar um programa aberto depois que termina, porque ele seguraria a pasta da cópia. A AXIOM já desliga os do Gradle, do .NET e do Nx.
 - `desligado` lista o que a receita desligou. O parecer avisa.
 

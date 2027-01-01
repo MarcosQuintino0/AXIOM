@@ -64,7 +64,15 @@ void test('a delivery is compared with the place where it began, and its proof k
     await room.command('plano', ['trabalho/plano.json']),
     /Rode `ambiente` com a entrega/,
   )
+  // Without the previous version nobody knows what changed, so this plan is not enough later.
+  await room.command('ambiente', [after, '--sem-anterior'])
+  assert.match(await room.command('plano', ['trabalho/plano.json']), /Plano aceito/)
   const up = await room.command('ambiente', [`${other}..${after}`])
+  write('parecer.json', { veredito: 'aprovar', resumo: 'Certo.' })
+  assert.match(
+    await room.command('conferir', ['trabalho/parecer.json']),
+    /Entregue o plano antes do parecer/,
+  )
   assert.match(up, new RegExp(`a anterior é ${before.slice(0, 9)}, de onde a entrega saiu`))
   assert.doesNotMatch(up, /novo\.md/)
   assert.match(await room.command('git', ['produto', 'log']), /Repositórios: loja/)

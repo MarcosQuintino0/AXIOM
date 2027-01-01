@@ -1,6 +1,6 @@
 /** What changed between the two versions in everything that a test received, and not only in what it checked. */
 import { isRecord } from '../../../contracts/record.js'
-import { type Codes, drawnIn, noCodes, withoutCodes } from './codes.js'
+import { type Codes, type Drawn, drawnIn, noDrawn, withoutCodes } from './codes.js'
 import type { Step, Transcript } from './kit.js'
 import {
   blur,
@@ -75,7 +75,8 @@ function isSame(path: string, old: unknown, now: unknown, quiet: Quiet, sides: S
   const moment = sameMoment(old, now, sides)
   if (moment !== undefined) return moment
   const still = (value: unknown, { masks }: Noise) =>
-    masks.get(path) ?? (typeof value === 'string' ? withoutCodes(path, value, quiet.codes) : value)
+    masks.get(path) ??
+    (typeof value === 'string' ? withoutCodes(`${quiet.place} ${path}`, value, quiet.codes) : value)
   return (
     isNoise(path, quiet) || sameOrClock(still(old, quiet.before), still(now, quiet.after), sides)
   )
@@ -177,12 +178,13 @@ function matchBy(key: (step: Step) => string, before: readonly Step[], after: re
   return { both, alone: [...waiting.values()].flat() }
 }
 const exact = ({ kind, label, who }: Step) => `${kind} ${label} ${who}`
-/** An address with an identifier that the product drew is the same action in both versions. */
-const loose = (step: Step) =>
-  exact(step).replaceAll(
+const withoutIds = (address: string) =>
+  address.replaceAll(
     /(?<=[/=])(?:\d+|[\da-f]{8}-[\da-f-]{27}|[\w-]*\d[\w-]{11,})(?=[/?&\s]|$)/gi,
     '#',
   )
+/** An address with an identifier that the product drew is the same action in both versions. */
+const loose = (step: Step) => withoutIds(exact(step))
 
 /** The same action in the two versions, even when one of them took another path. */
 function pairs(before: readonly Step[], after: readonly Step[]) {
@@ -217,13 +219,16 @@ export function noiseOf(first: Transcript, second: Transcript): Noises {
   return noisy
 }
 
-/** Places where this version drew another code in the second run. */
-function drawnBy(first: Transcript, second: Transcript) {
+/** Where a code is. The name that a test gives to a picture or to a printed value says nothing. */
+const placeOf = (step: Step) => (step.kind === 'pedido' ? withoutIds(step.label) : step.kind)
+
+/** What the two runs of one version say about the codes of each step. */
+function drawnBy([first, second]: Twice): Drawn[] {
   return pairs(first.steps, second.steps).both.flatMap(({ after: again, before: step }) => {
     if (!step) return []
-    const two = valuesOf(again)
-    const fields = [...valuesOf(step)].flatMap(([path, one]) => drawnIn(path, one, two.get(path)))
-    return isText(step) && isText(again) ? [...fields, ...drawnLines(step, again)] : fields
+    const place = placeOf(step)
+    const lines = isText(step) && isText(again) ? drawnLines(place, step, again) : noDrawn
+    return [drawnIn(place, valuesOf(step), valuesOf(again)), lines]
   })
 }
 
@@ -231,8 +236,11 @@ function drawnBy(first: Transcript, second: Transcript) {
 export type Twice = readonly [Transcript, Transcript]
 /** Codes that both versions draw again at each run. In only one of them, it would be a change. */
 export function codesOf(before: Twice, after: Twice): string[] {
-  const old = new Set(drawnBy(...before))
-  return drawnBy(...after).filter((key) => old.has(key))
+  const [old, now] = [drawnBy(before), drawnBy(after)]
+  const kept = new Set([...old, ...now].flatMap((it) => it.kept))
+  const both = new Set(old.flatMap(({ changed }) => changed))
+  const found = now.flatMap(({ changed }) => changed)
+  return [...new Set(found)].filter((key) => both.has(key) && !kept.has(key))
 }
 
 interface Quieter {
@@ -273,7 +281,8 @@ export function differences(
     const quiet = {
       before: noise.before.get(pair.before.n) ?? silence,
       after: noise.after.get(n) ?? silence,
-      codes: noise.codes ?? noCodes,
+      codes: noise.codes ?? new Set(),
+      place: placeOf(pair.after),
     }
     return { step, kind, label, ...between(pair.before, pair.after, quiet, { before, after }) }
   })

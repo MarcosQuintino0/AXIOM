@@ -81,10 +81,15 @@ const written = (kind: string, changes: object) => {
   const always = standing(plan.kind, []).filter(({ id }) => opinion.answers[id])
   return { plan: { ...plan, items: [...plan.items, ...always] }, opinion }
 }
-const asked = (found: TestResult, kind: string, changes: object) =>
+const asked = (
+  found: TestResult,
+  kind: string,
+  changes: object,
+  results = new Map([['a', found]]),
+) =>
   review({
     ...written(kind, changes),
-    results: new Map([['a', found]]),
+    results,
     changes: [],
     failed: new Map(),
     unstable: new Map(),
@@ -103,6 +108,15 @@ void test('something new that is lost beside an old field refuses the delivery',
   for (const kind of ['chamado', 'conferencia']) {
     assert.match(asked(lost, kind, found), /do próprio pedido, então o veredito é reprovar/)
     assert.equal(asked(lost, kind, { ...found, veredito: 'reprovar' }), '')
+    // The word alone is not a defect of the opinion, even beside another one.
+    const more = { ...found, veredito: 'reprovar', diferencas: { 'a#9': 'defeito: sumiu' } }
+    assert.equal(asked(lost, kind, more), '')
+    const other = new Map([
+      ['a', lost],
+      ['b', { ...lost, id: 'b', before: undefined, after: side(look('x', 1, 1)) }],
+    ])
+    const loose = { ...more, diferencas: { 'b#1': 'defeito: o telefone sumiu' } }
+    assert.match(asked(lost, kind, loose, other), /b#1: a diferença está explicada como defeito/)
   }
   const search = { ...found, veredito: 'responder' }
   assert.equal(asked(lost, 'busca', search), '')
@@ -139,6 +153,7 @@ void test('an old defect that reaches a case that used to work is a new one ther
   const ending = { product: 'loja', request: 'ver', root: '/', refused: [], turnedOff: [] }
   const report = reportOf({ ...ending, room, spent, untouched: true })
   assert.equal(verdictName(report), 'Aprovado com ressalva')
+  assert.match(reportText(report), /\(já existia antes\)/)
   assert.match(reportText(report), /a versão anterior tinha algo.*a lista só vai até sexta/)
 })
 

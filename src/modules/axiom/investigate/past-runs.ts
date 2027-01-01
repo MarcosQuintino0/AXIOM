@@ -31,6 +31,15 @@ export class PastRuns {
     ])
   }
 
+  /** What passed in one of two runs of the same file and failed in the other. */
+  swung(id: string, names: readonly string[]) {
+    more(
+      this.unstable,
+      id,
+      names.map((name) => `"${name}" falhou em uma de duas corridas`),
+    )
+  }
+
   /** The versions start again. What failed in the same delivery still waits for its test. */
   restart(sameDelivery: boolean) {
     if (sameDelivery)

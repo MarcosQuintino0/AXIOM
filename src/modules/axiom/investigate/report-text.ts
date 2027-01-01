@@ -34,11 +34,12 @@ function stepText({ label, who, sent, times, answers }: StepGroup) {
   return `${label}${who ? ` como ${who}` : ''}${sent ? ` ${show(sent)}` : ''}${times > 1 ? `, ${times} vezes` : ''} → ${answered.join(', ')}`
 }
 
-function defectText({ title, effect, rule, origin, asked, evidence }: Defect, index: number) {
+function defectText(defect: Defect, index: number) {
+  const { title, effect, rule, evidence } = defect
   const lines = [
     `${index ? '\n' : ''}### ${index + 1}. ${title}`,
     '',
-    `${effect} (${asked ? 'é o pedido, ' : ''}${originText[origin]})`,
+    `${effect} (${defect.asked ? 'é o pedido, ' : ''}${originText(defect)})`,
   ]
   if (rule) lines.push('', `Regra: ${rule}`)
   if (!evidence) return lines.join('\n')

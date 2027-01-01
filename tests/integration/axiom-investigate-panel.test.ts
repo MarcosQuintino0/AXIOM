@@ -182,7 +182,7 @@ test('a doubt of the record and a decision of a person are never hidden', async 
   )
   const pending = await settled(await follow('investigate', { request: 'ressalva' }))
   assert.match(pending, /tone-warn[\s\S]*Aprovado com ressalva<\/h2>/)
-  assert.match(pending, /Já existia antes[\s\S]*O registro desta prova não foi encontrado/)
+  assert.match(pending, /Falha nas duas versões[\s\S]*O registro desta prova não foi encontrado/)
   assert.match(pending, /Para decidir[\s\S]*Antes também estava errado, com outro resultado/)
   assert.doesNotMatch(pending, /Testes feitos \(|O que foi conferido \(/)
 })

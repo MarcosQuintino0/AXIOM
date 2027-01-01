@@ -1,6 +1,7 @@
 /** What the investigator reads after running tests. */
 import type { Ran } from './bench.js'
 import type { Difference } from './compare.js'
+import { stoppedAlike } from './repeats.js'
 import type { TestResult } from './review.js'
 
 /** Letters that the client of the investigator shows of one answer, with some room to spare. */
@@ -50,8 +51,8 @@ function comparisonText({ id, before, after, differences: found }: Omit<TestResu
     return ['  Diferenças entre as versões:', ...found.map((it) => differenceText(id, it))].join(
       '\n',
     )
-  if (before.error && after.error)
-    return '  Parou nas duas versões, então nada foi comparado. Corrija o teste e rode de novo.'
+  if (stoppedAlike(after, before))
+    return '  Parou no mesmo lugar nas duas versões, então nada foi comparado. Corrija o teste e rode de novo.'
   if (!after.steps.length) return '  Nenhum passo foi gravado, então nada foi comparado.'
   return before.error || after.error
     ? '  Comparado só até onde o teste parou.'
@@ -66,7 +67,9 @@ function resultText({ id, title, before, after, differences: found }: TestResult
   return [
     `${id} · ${title}`,
     // The same screen twice would only take room.
-    ...(before ? [runText('anterior', after.error ? { ...before, steps: [] } : before)] : []),
+    ...(before
+      ? [runText('anterior', stoppedAlike(after, before) ? { ...before, steps: [] } : before)]
+      : []),
     runText('entregue', after),
     ...shown,
     comparisonText({ id, before, after, differences: found }),

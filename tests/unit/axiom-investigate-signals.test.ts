@@ -136,14 +136,17 @@ void test('a failure that comes and goes is never approved in silence', () => {
   past.add(result(true), 'teste')
   assert.match(
     reviewed(past, result(true)),
-    /"total" falhou na entregue e depois passou, sem o arquivo mudar/,
+    /"total" falhou na entregue, e o mesmo arquivo também passou/,
   )
   assert.equal(reviewed(past, result(true), { 'instavel a': 'O sistema ainda subia.' }), '')
   const stopped = new PastRuns()
   const broken = result(false)
   stopped.add({ ...broken, after: { ...broken.after, checks: [], error: 'ECONNRESET' } }, 'teste')
   stopped.add(result(true), 'teste')
-  assert.match(reviewed(stopped, result(true)), /o teste parou \(ECONNRESET\) na entregue e depois/)
+  assert.match(
+    reviewed(stopped, result(true)),
+    /o teste parou \(ECONNRESET\) na entregue, e o mesmo/,
+  )
   // A test that was wrong and was corrected asks for nothing.
   const corrected = new PastRuns()
   corrected.add(result(false), 'teste')

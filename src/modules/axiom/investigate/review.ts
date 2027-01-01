@@ -228,7 +228,7 @@ const unstableProblems = ({ unstable, opinion }: Case) =>
   [...unstable].flatMap(([id, events]) => {
     if (opinion.discarded[id] || opinion.doubts[`instavel ${id}`]) return []
     return [
-      `Em ${id}, ${events.join(' e ')} na entregue e depois passou, sem o arquivo mudar. Pode ser um defeito que só aparece às vezes: ache a condição que o causa, ou diga por quê em "duvidas", na chave "instavel ${id}"`,
+      `Em ${id}, ${events.join(' e ')} na entregue, e o mesmo arquivo também passou. Pode ser um defeito que só aparece às vezes: ache a condição que o causa, ou diga por quê em "duvidas", na chave "instavel ${id}"`,
     ]
   })
 
@@ -292,7 +292,6 @@ function hiddenWorsening(work: Case) {
 /** A difference that is the defect itself needs a defect that shows it. */
 function unclaimedDefects({ results, opinion }: Case) {
   const accused = [...opinion.defects, ...opinion.cautions]
-  if (accused.some((it) => originOf(it, results) !== 'antes')) return []
   const shown = new Set(accused.flatMap(({ proofs }) => proofs.map(({ test }) => test)))
   const open = Object.entries(opinion.differences)
     .filter(([key, why]) => /^defeito\b/i.test(why) && !shown.has(key.split('#')[0]!))

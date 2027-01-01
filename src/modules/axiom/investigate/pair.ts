@@ -1,7 +1,10 @@
 /** The two versions of the product side by side, from the build to the last test. */
 import type { Instance, Ran } from './bench.js'
 
-/** Do the same work on each item, a few at a time, and keep the order of the answers. */
+/**
+ * Do the same work on each item, a few at a time, and keep the order of the answers. After a failure
+ * nothing else starts, and it only returns when what was running ended.
+ */
 export async function aFewAtOnce<Item, Answer>(
   items: readonly Item[],
   limit: number,
@@ -13,7 +16,15 @@ export async function aFewAtOnce<Item, Answer>(
     for (let next = waiting.shift(); next; next = waiting.shift())
       answers[next[0]] = await work(next[1])
   }
-  await Promise.all(Array.from({ length: Math.max(1, limit) }, worker))
+  const stop = (error: unknown) => {
+    waiting.length = 0
+    throw error
+  }
+  const ended = await Promise.allSettled(
+    Array.from({ length: Math.max(1, limit) }, () => worker().catch(stop)),
+  )
+  const failed = ended.find((it) => it.status === 'rejected')
+  if (failed) throw failed.reason
   return answers
 }
 

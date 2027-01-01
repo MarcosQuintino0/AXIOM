@@ -39,6 +39,8 @@ export interface Defect extends Accusation {
   /** Whether it is something that the request demands. */
   asked: boolean
   origin: Origin
+  /** Old, and the previous version also had something that this one does not have. The doubt tells. */
+  reduced: boolean
   evidence: Evidence | undefined
 }
 export interface TestLine {
@@ -223,7 +225,7 @@ function doubtTexts({ opinion, results }: Room) {
 }
 
 /** Old, but in one of its tests something left and the investigator says that nobody lost anything. */
-const worsened = (it: Accusation, { opinion, results }: Room) =>
+const reduced = (it: Accusation, { opinion, results }: Room) =>
   originOf(it, results) === 'antes' &&
   it.proofs.some(({ test }) => opinion?.doubts[`piorou ${test}`])
 
@@ -234,7 +236,8 @@ function conclusions(room: Room, root: string) {
   const detailed = (it: Accusation): Defect => ({
     ...it,
     asked: isAsked(it, { plan, results, opinion }),
-    origin: worsened(it, room) ? 'mudou' : originOf(it, results),
+    origin: originOf(it, results),
+    reduced: reduced(it, room),
     evidence: evidenceOf(it, results, root),
   })
   return {
@@ -302,12 +305,16 @@ const verdictText: Readonly<Record<Verdict, string>> = {
   inconclusivo: 'Inconclusivo',
 }
 /** How the origin of a defect is said to a person. */
-export const originText: Readonly<Record<Origin, string>> = {
+const originTexts: Readonly<Record<Origin, string>> = {
   entrega: 'novo, nasceu nesta entrega',
   antes: 'já existia antes',
   mudou: 'antes também estava errado, com outro resultado',
   indeterminada: 'não deu para comparar com a versão anterior',
 }
+/** Something that the delivery has to meet may not even exist in the previous version. */
+export const originText = ({ asked, origin }: Pick<Defect, 'asked' | 'origin'>) =>
+  asked && origin === 'antes' ? 'falha nas duas versões' : originTexts[origin]
+
 /** An approval that only saw the delivered version cannot say that nothing broke. */
 const isUncompared = ({ verdict, deliveries }: Pick<Report, 'verdict' | 'deliveries'>) =>
   verdict === 'aprovar' && !deliveries.some(({ before }) => before)
@@ -317,7 +324,7 @@ export function pendingOf(report: Omit<Named, 'kind'>) {
   if (verdict !== 'aprovar') return cautions.length
   const open = [
     // It was already wrong and is wrong in another way. Whether it became worse is for a person.
-    ...defects.filter(({ origin }) => origin === 'mudou'),
+    ...defects.filter(({ origin, reduced: less }) => origin === 'mudou' || less),
     // The delivery does not make it worse, and it also does not do what it says.
     ...items.filter(({ id, situation }) => id.startsWith('E') && situation === 'falhou'),
     ...discarded.filter(({ broke }) => broke),

@@ -16,6 +16,8 @@ export interface Quiet {
   before: Noise
   after: Noise
   codes: Codes
+  /** The request or the kind of step where the codes are. */
+  place: string
 }
 
 const markup = /<\w+[\s/>]/
@@ -99,7 +101,8 @@ export function learn(before: Step, after: Step): Noise {
 }
 
 /** Lines that only changed by a code that the product drew. */
-export const drawnLines = (first: Step, second: Step) => drawnAmong(linesOf(first), linesOf(second))
+export const drawnLines = (place: string, first: Step, second: Step) =>
+  drawnAmong(place, linesOf(first), linesOf(second))
 
 const short = (text: string) => (text.length > 90 ? `${text.slice(0, 90)}…` : text)
 
@@ -107,7 +110,10 @@ const short = (text: string) => (text.length > 90 ? `${text.slice(0, 90)}…` : 
 export function textChanges(before: Step, after: Step, quiet: Quiet, sides: Sides) {
   const read = (step: Step, { masks }: Noise) =>
     linesOf(step)
-      .map((line) => ({ line, mask: masks.get(line) ?? withoutCodes('', line, quiet.codes) }))
+      .map((line) => ({
+        line,
+        mask: masks.get(line) ?? withoutCodes(quiet.place, line, quiet.codes),
+      }))
       .filter(({ mask }) => mask)
   const [old, now] = [read(before, quiet.before), read(after, quiet.after)]
   const key = ({ mask }: { mask: string }) => mask
