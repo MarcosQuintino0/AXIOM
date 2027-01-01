@@ -234,13 +234,13 @@ function drawnBy([first, second]: Twice): Drawn[] {
 
 /** Two runs of one version. */
 export type Twice = readonly [Transcript, Transcript]
-/** Codes that both versions draw again at each run. In only one of them, it would be a change. */
-export function codesOf(before: Twice, after: Twice): string[] {
+/** Codes that both versions draw again at each run, which in only one would be a change, and the ones that stay. */
+export function codesOf(before: Twice, after: Twice) {
   const [old, now] = [drawnBy(before), drawnBy(after)]
   const kept = new Set([...old, ...now].flatMap((it) => it.kept))
   const both = new Set(old.flatMap(({ changed }) => changed))
   const found = now.flatMap(({ changed }) => changed)
-  return [...new Set(found)].filter((key) => both.has(key) && !kept.has(key))
+  return { drawn: [...new Set(found)].filter((key) => both.has(key) && !kept.has(key)), kept }
 }
 
 interface Quieter {

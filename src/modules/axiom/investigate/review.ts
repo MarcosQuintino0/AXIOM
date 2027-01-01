@@ -259,11 +259,13 @@ function differenceProblems({ results, opinion }: Case) {
   ]
 }
 
+/** Whether the investigator says that a difference is the defect itself. */
+export const isBlamed = (why = '') => /^defeito\b/i.test(why)
+
 /** What the previous version showed, or what was explained as a defect, in one test. */
 function losses(id: string, { results, opinion }: Case) {
   const found = (results.get(id)?.differences ?? []).filter(
-    ({ step, lost }) =>
-      lost.length || /^defeito\b/i.test(opinion.differences[`${id}#${step}`] ?? ''),
+    ({ step, lost }) => lost.length || isBlamed(opinion.differences[`${id}#${step}`]),
   )
   return found.flatMap(({ lost, changed }) => (lost.length ? lost : changed))
 }
@@ -294,12 +296,12 @@ function unclaimedDefects({ results, opinion }: Case) {
   const accused = [...opinion.defects, ...opinion.cautions]
   const shown = new Set(accused.flatMap(({ proofs }) => proofs.map(({ test }) => test)))
   const open = Object.entries(opinion.differences)
-    .filter(([key, why]) => /^defeito\b/i.test(why) && !shown.has(key.split('#')[0]!))
+    .filter(([key, why]) => isBlamed(why) && !shown.has(key.split('#')[0]!))
     .map(([key]) => key)
-    .filter((key) => results.has(key.split('#')[0]!))
+    .filter((key) => results.has(key.split('#')[0]!) && !opinion.discarded[key.split('#')[0]!])
   if (!open.length) return []
   return [
-    `${open.join(', ')}: a diferença está explicada como defeito, mas nenhum defeito do parecer tem prova desse teste. Prove com o valor que mudou, ou explique a diferença`,
+    `${open.join(', ')}: a diferença está explicada como defeito, mas nenhum defeito do parecer tem prova desse teste. Acrescente um defeito, ou uma prova desse teste ao defeito que já existe, com o valor que mudou. Se não é defeito, explique sem começar por "defeito"`,
   ]
 }
 

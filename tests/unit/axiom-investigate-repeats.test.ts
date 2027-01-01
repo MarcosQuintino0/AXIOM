@@ -68,13 +68,27 @@ void test('a code learned in one request hides nothing in another one, nor besid
   const swapped = product(list(bia), list(ana))
   const seen = await repeats.compare(swapped, 'c.mjs', await swapped.run())
   assert.match(JSON.stringify(seen), /ref: aa01.* → bb02/)
+  // What was learned is forgotten when the same place later keeps its code.
+  const same = product(
+    () => ran({ referencia: bia, sala: 'B' }),
+    () => ran({ referencia: ana, sala: 'A' }),
+  )
+  const late = await repeats.compare(same, 'd.mjs', await same.run())
+  assert.match(JSON.stringify(late), /referencia: aa01.* → bb02/)
 })
 
 void test('a check that passed once and failed once is never only a pass', async () => {
   const repeats = new Repeats(1)
   let turn = 0
-  const check = (passed: boolean) => ({
-    checks: [{ name: 'total', got: passed, wanted: true, passed, rule: '', after: 1 }],
+  const check = (...all: boolean[]) => ({
+    checks: all.map((passed) => ({
+      name: 'total',
+      got: passed,
+      wanted: true,
+      passed,
+      rule: '',
+      after: 1,
+    })),
   })
   const race = product(
     () => ran({ total: turn++ ? 0 : 10 }, check(turn === 1)),
@@ -84,6 +98,15 @@ void test('a check that passed once and failed once is never only a pass', async
   await repeats.compare(race, 'a.mjs', [after, before])
   assert.deepEqual(repeats.swung('a.mjs', after), ['total'])
   assert.deepEqual(repeats.swung('b.mjs', after), [])
+  // Looking twice in one run and three times in the other is not a failure.
+  let looks = 1
+  const list = product(
+    () => ran({ total: ++looks }, check(...Array.from({ length: looks }, () => true))),
+    () => ran({ total: 0 }, check(true)),
+  )
+  const [now, old] = await list.run()
+  await repeats.compare(list, 'c.mjs', [now, old])
+  assert.deepEqual(repeats.swung('c.mjs', now), [])
 })
 
 void test('a code that only one version draws is a change', async () => {

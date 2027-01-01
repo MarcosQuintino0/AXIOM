@@ -33,10 +33,12 @@ export class PastRuns {
 
   /** What passed in one of two runs of the same file and failed in the other. */
   swung(id: string, names: readonly string[]) {
+    const known = this.unstable.get(id) ?? []
+    const texts = names.map((name) => `"${name}" falhou em uma de duas corridas`)
     more(
       this.unstable,
       id,
-      names.map((name) => `"${name}" falhou em uma de duas corridas`),
+      texts.filter((text) => !known.includes(text)),
     )
   }
 

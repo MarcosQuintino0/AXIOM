@@ -117,6 +117,8 @@ void test('something new that is lost beside an old field refuses the delivery',
     ])
     const loose = { ...more, diferencas: { 'b#1': 'defeito: o telefone sumiu' } }
     assert.match(asked(lost, kind, loose, other), /b#1: a diferença está explicada como defeito/)
+    const refused = { ...loose, descartados: { b: 'o teste clica no lugar errado' } }
+    assert.equal(asked(lost, kind, refused, other), '')
   }
   const search = { ...found, veredito: 'responder' }
   assert.equal(asked(lost, 'busca', search), '')
@@ -155,6 +157,12 @@ void test('an old defect that reaches a case that used to work is a new one ther
   assert.equal(verdictName(report), 'Aprovado com ressalva')
   assert.match(reportText(report), /\(já existia antes\)/)
   assert.match(reportText(report), /a versão anterior tinha algo.*a lista só vai até sexta/)
+  assert.doesNotMatch(reportText(report), /O que a entrega mudou neste teste/)
+  // A second thing in the same test is not hidden behind the title of the defect.
+  const second = { ...told, diferencas: { 'a#5': 'defeito: o sábado sumiu' } }
+  Object.assign(room, written('conferencia', second))
+  const both = reportText(reportOf({ ...ending, room, spent, untouched: true }))
+  assert.match(both, /O que a entrega mudou neste teste:\n\n- mostrava: Reserva de sábado/)
 })
 
 void test('the title never says only approved when the request failed or a good test left', () => {

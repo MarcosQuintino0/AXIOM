@@ -373,6 +373,7 @@ void test('a search is answered with its defects, and only a ticket is approved 
     asked: false,
     origin: 'entrega' as const,
     reduced: false,
+    changed: [],
     evidence: undefined,
   }
   assert.equal(verdictName({ ...named, defects: [] }), 'Nenhum defeito encontrado')

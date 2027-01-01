@@ -34,14 +34,18 @@ function stepText({ label, who, sent, times, answers }: StepGroup) {
   return `${label}${who ? ` como ${who}` : ''}${sent ? ` ${show(sent)}` : ''}${times > 1 ? `, ${times} vezes` : ''} → ${answered.join(', ')}`
 }
 
+/** Above what one test showed beyond the value that proves the defect. */
+export const changedText = 'O que a entrega mudou neste teste'
+
 function defectText(defect: Defect, index: number) {
-  const { title, effect, rule, evidence } = defect
+  const { title, effect, rule, evidence, changed } = defect
   const lines = [
     `${index ? '\n' : ''}### ${index + 1}. ${title}`,
     '',
     `${effect} (${defect.asked ? 'é o pedido, ' : ''}${originText(defect)})`,
   ]
   if (rule) lines.push('', `Regra: ${rule}`)
+  if (changed.length) lines.push('', `${changedText}:`, '', ...changed.map((it) => `- ${it}`))
   if (!evidence) return lines.join('\n')
   const steps = stepGroups(evidence.steps)
   lines.push(

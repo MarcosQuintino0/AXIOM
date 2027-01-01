@@ -176,7 +176,8 @@ export class Room {
     this.past.restart(isDeepStrictEqual(deliveredIn(this.deliveries), deliveredIn(found)))
     const deliveries = found.map(({ repository, before, after }) => ({ repository, before, after }))
     // The changed lines and their rules are part of the plan, so another delivery asks for another one.
-    if (!isDeepStrictEqual(this.deliveries, deliveries)) this.dropPlan()
+    const planAgain = this.plan && !isDeepStrictEqual(this.deliveries, deliveries)
+    if (planAgain) this.dropPlan()
     this.results.clear()
     this.repeats.clear()
     this.pending = [unchecked]
@@ -196,6 +197,7 @@ export class Room {
         `Mudanças em ${this.shortName(repository)} (${before.slice(0, 9)}..${after.slice(0, 9)}):${note}\n${list}${reaches.length ? `\n\nO valor novo também entra em linhas que não mudaram:\n${reachText(reaches)}` : ''}`,
       )
     }
+    if (planAgain) lists.push('O plano anterior não vale para esta comparação: entregue outro.')
     return [await this.raise(alone), ...lists].join('\n\n')
   }
 

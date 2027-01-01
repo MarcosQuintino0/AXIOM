@@ -11,6 +11,7 @@ import {
   failedIn,
   failures,
   isAsked,
+  isBlamed,
   type Origin,
   originOf,
   reproduced,
@@ -41,6 +42,8 @@ export interface Defect extends Accusation {
   origin: Origin
   /** Old, and the previous version also had something that this one does not have. The doubt tells. */
   reduced: boolean
+  /** What the delivery changed in the same tests and the investigator explained as a defect. */
+  changed: string[]
   evidence: Evidence | undefined
 }
 export interface TestLine {
@@ -229,6 +232,16 @@ const reduced = (it: Accusation, { opinion, results }: Room) =>
   originOf(it, results) === 'antes' &&
   it.proofs.some(({ test }) => opinion?.doubts[`piorou ${test}`])
 
+/** One test may show two things at once, and the title of the defect may tell only one of them. */
+function blamed({ proofs }: Accusation, { opinion, results }: Room) {
+  const tests = [...new Set(proofs.map(({ test }) => test))]
+  return tests
+    .flatMap((id) => (results.get(id)?.differences ?? []).map((it) => ({ ...it, id })))
+    .filter(({ id, step }) => isBlamed(opinion?.differences[`${id}#${step}`]))
+    .flatMap(({ lost, changed }) => [...lost, ...changed])
+    .slice(0, 5)
+}
+
 /** What the investigator concluded, with the evidence of each accusation. */
 function conclusions(room: Room, root: string) {
   const { opinion, plan, results } = room
@@ -238,6 +251,7 @@ function conclusions(room: Room, root: string) {
     asked: isAsked(it, { plan, results, opinion }),
     origin: originOf(it, results),
     reduced: reduced(it, room),
+    changed: blamed(it, room),
     evidence: evidenceOf(it, results, root),
   })
   return {
@@ -250,7 +264,7 @@ function conclusions(room: Room, root: string) {
     cautions: opinion.cautions.map(detailed),
     discarded: discardedOf(room),
     differences: Object.entries(opinion.differences)
-      .filter(([, why]) => !/^defeito\b/i.test(why))
+      .filter(([, why]) => !isBlamed(why))
       .map(([key, why]) => ({ key, why })),
   }
 }

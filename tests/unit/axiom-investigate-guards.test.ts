@@ -205,6 +205,7 @@ void test('what was already wrong in another way is a reservation, and never a r
     asked: false,
     origin: 'mudou' as const,
     reduced: false,
+    changed: [],
     evidence: undefined,
   }
   const deliveries = [{ repository: 'a/b', before: 'e', after: 'f' }]

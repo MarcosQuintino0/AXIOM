@@ -49,9 +49,12 @@ export class Repeats {
   swung(file: string, { checks }: Ran): string[] {
     const again = this.seconds.get(file)?.[0]
     if (!again || again.error) return []
-    const names = new Set(checks.map(({ name }) => name))
-    return [...names].filter(
-      (name) => !isDeepStrictEqual(passedIn(again, name), passedIn({ ...again, checks }, name)),
+    // The number of times may change with the data, so what counts is whether all of them passed.
+    const good = (all: Ran['checks'], name: string) =>
+      all.filter((it) => it.name === name).every(({ passed }) => passed)
+    return [...new Set(again.checks.map(({ name }) => name))].filter(
+      (name) =>
+        checks.some((it) => it.name === name) && good(again.checks, name) !== good(checks, name),
     )
   }
 
@@ -65,7 +68,9 @@ export class Repeats {
     const [newAgain, oldAgain] = await pair.run(file, dirname(file))
     this.seconds.set(file, [newAgain, oldAgain])
     if (!oldAgain) return []
-    for (const code of codesOf([before, oldAgain], [after, newAgain])) {
+    const { drawn, kept } = codesOf([before, oldAgain], [after, newAgain])
+    for (const code of kept) codes.delete(code)
+    for (const code of drawn) {
       if (!codes.has(code)) this.news.push(code)
       codes.add(code)
     }
