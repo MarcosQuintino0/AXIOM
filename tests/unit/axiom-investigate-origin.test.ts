@@ -1,11 +1,15 @@
 /** What the record must never let through: a defect with the wrong origin, and a loss without a name. */
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 
-import type { Ran } from '../../src/modules/axiom/investigate/bench.js'
+import type { Instance, Ran } from '../../src/modules/axiom/investigate/bench.js'
 import { differences } from '../../src/modules/axiom/investigate/compare.js'
 import type { Check, Step } from '../../src/modules/axiom/investigate/kit.js'
 import { type Opinion, readOpinion } from '../../src/modules/axiom/investigate/opinion.js'
+import { Pair } from '../../src/modules/axiom/investigate/pair.js'
 import { Repeats } from '../../src/modules/axiom/investigate/repeats.js'
 import {
   alreadyWorked,
@@ -63,7 +67,12 @@ void test('a release is never approved without a proof of this investigation', (
   const proved = opinionOf('liberacao', 'aprovar', demands('a: salva'))
   assert.equal(reviewed(proved, good), '')
   // What came from the memory helps, and alone it is not an investigation.
+  const kept = { ...good, id: 'guardado-1', saved: true }
+  const byMemory = (...more: string[]) =>
+    reviewed(opinionOf('liberacao', 'aprovar', demands('guardado-1: salva', ...more)), kept, good)
   assert.match(reviewed(proved, { ...good, saved: true }), /Nenhum teste seu/)
+  assert.match(byMemory(), /"salvar" só tem prova de teste guardado/)
+  assert.equal(byMemory('a: salva'), '')
 })
 
 void test('a new defect with proof refuses the delivery, and is never left without a conclusion', () => {
@@ -80,8 +89,20 @@ void test('a defect behind an action that the previous version refused is not an
   const found = new Map([['a', result(before, after)]])
   const { defects: list } = opinionOf('liberacao', 'reprovar', defects('a: desconto'))
   assert.equal(originOf(list[0]!, found), 'indeterminada')
-  const both = new Map([['a', result(after, after)]])
-  assert.equal(originOf(list[0]!, both), 'antes')
+  const originIn = (older: Ran, newer: Ran) =>
+    originOf(list[0]!, new Map([['a', result(older, newer)]]))
+  assert.equal(originIn(after, after), 'antes')
+  // The check may come at the end, after another action.
+  const then = step(2, 'GET /itens', [])
+  const late = check('desconto', false, 2, null)
+  const path = (first: Step | undefined, ...checks: Check[]) =>
+    ran([...(first ? [first] : []), then], checks)
+  assert.equal(originIn(path(before.steps[0], late), path(after.steps[0], late)), 'indeterminada')
+  // The same wrong value in both is old, whatever else the test opened on the way.
+  const total = check('desconto', false, 2, 5)
+  const opened = (status: number) =>
+    ran([step(1, 'GET /total', { total: 5 }), step(2, 'POST /cupom', {}, status)], [total])
+  assert.equal(originIn(opened(404), opened(200)), 'antes')
 })
 
 void test('only what passed in both versions already worked', () => {
@@ -135,6 +156,25 @@ void test('the same loss under another name says where else it is', () => {
     text,
     /"a#1,2" GET \/a, GET \/b: autor\.nome sumiu \(era Ana\) \(também em usuario\.nome\)/,
   )
+  // Two fields of one answer are not two places.
+  const one = result(ran([step(1, 'GET /a', { a: 1, b: 2, c: 3 })]), {
+    ...ran([step(1, 'GET /a', { c: 3 })]),
+    checks: [check('ok', true)],
+  })
+  const alone = reviewed(opinionOf('busca', 'responder'), one)
+  assert.match(alone, /a sumiu \(era 1\); b sumiu \(era 2\)$/)
+})
+
+void test('many losses never make an answer that nobody can read', () => {
+  const steps = (field: (n: number) => object) =>
+    Array.from({ length: 80 }, (_, n) => step(n + 1, `GET /${n}x`, { ok: 1, ...field(n) }))
+  const both = result(ran(steps((n) => ({ [`campo${n}`]: 'a'.repeat(400) }))), {
+    ...ran(steps(() => ({}))),
+    checks: [check('ok', true)],
+  })
+  const text = reviewed(opinionOf('busca', 'responder'), both)
+  assert.ok(text.length < 11_500, String(text.length))
+  assert.match(text, /e mais \d+, que aparecem depois destas/)
 })
 
 void test('an accusation tells its own loss, and another one in the same test still asks', () => {
@@ -152,6 +192,22 @@ void test('an accusation tells its own loss, and another one in the same test st
   assert.match(accused({}), /"a#1" GET \/perfil: telefone sumiu/)
   assert.doesNotMatch(accused({}), /obs sumiu/)
   assert.equal(accused({ 'a#1': 'defeito: é o mesmo que tirou a observação' }), '')
+  // The same loss in another test is asked for, and may be an effect of the same defect.
+  const bill = (gone: boolean) => step(1, 'GET /nota', gone ? { id: 3 } : { id: 3, obs: 'x' })
+  const other = result(ran([bill(false)]), { ...ran([bill(true)]), checks: [check('ok', true)] })
+  const second = { ...other, id: 'b' }
+  const told = { 'a#1': 'defeito: o mesmo' }
+  const both2 = (explicacoes: object) =>
+    reviewed(
+      opinionOf('liberacao', 'reprovar', { ...defects('a: obs'), explicacoes }),
+      both,
+      second,
+    )
+  assert.match(both2(told), /"b#1" GET \/nota: obs sumiu/)
+  assert.equal(both2({ ...told, 'b#1': 'defeito: a observação some' }), '')
+  // Without an accusation nothing may be called a defect only in an explanation.
+  const quiet = opinionOf('busca', 'responder', { explicacoes: { 'b#1': 'defeito: some' } })
+  assert.match(reviewed(quiet, second), /"b#1"/)
 })
 
 void test('an old failure beside what proves the request asks for a narrower proof', () => {
@@ -197,6 +253,18 @@ void test('a failure that repeats is never hidden by another one that comes and 
     await origin([looks(false), looks(true)], [looks(true), looks(true)]),
     'indeterminada',
   )
+  // The previous version only stopped in one of the runs, and it never failed.
+  for (const [one, two] of [
+    [looks(true), looks()],
+    [looks(), looks(true)],
+  ] as const)
+    assert.equal(await origin([looks(false), one], [looks(false), two]), 'indeterminada')
+  // A failure that comes and goes here, beside another one that is always there, may be new.
+  const [now, later, fixedOld] = [looks(false, false), looks(true, false), looks(true, false)]
+  const found = new Map([['a', result(fixedOld, now)]])
+  const pair = { run: (): Promise<[Ran, Ran]> => Promise.resolve([later, fixedOld]) }
+  await new Repeats(1).confirm(pair, { defects: list, explanations: {} }, found, tools)
+  assert.equal(originOf(list[0]!, found), 'mudou')
 })
 
 void test('what came from the memory says which versions ran and fits in one answer', () => {
@@ -223,4 +291,28 @@ void test('what came from the memory says which versions ran and fits in one ans
   )
   assert.ok(shown(many).length < 25_000)
   assert.equal(kept.length, 30)
+})
+
+void test('a test that waited for the versions does not run after the end', async (context) => {
+  const folder = mkdtempSync(join(tmpdir(), 'axiom-par-'))
+  context.after(() => rmSync(folder, { recursive: true, force: true }))
+  const file = join(folder, 'a.mjs')
+  writeFileSync(file, 'export default async () => {}\n')
+  const gate = Promise.withResolvers<undefined>()
+  let runs = 0
+  const fake = {
+    build: () => Promise.resolve(),
+    fill: () => gate.promise,
+    close: () => Promise.resolve(),
+    run: () => Promise.resolve(void runs++),
+  }
+  // type rationale: a pair only calls these four, and a real version would build a product.
+  const pair = new Pair(fake as unknown as Instance, fake as unknown as Instance)
+  const waiting = pair.run(file, folder)
+  const closing = pair.close()
+  gate.resolve(undefined)
+  await assert.rejects(waiting, /A investigação foi encerrada/)
+  await closing
+  await assert.rejects(pair.run(file, folder), /encerrada/)
+  assert.equal(runs, 0)
 })

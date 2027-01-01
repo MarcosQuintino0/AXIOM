@@ -1,7 +1,7 @@
 /** The two versions of the product side by side, from the build to the last test. */
 import { readFileSync } from 'node:fs'
 
-import type { Instance, Ran } from './bench.js'
+import { ended, type Instance, type Ran } from './bench.js'
 import { type Setup, setupOf } from './recipe.js'
 
 /**
@@ -104,7 +104,7 @@ export class Pair {
 
   /** Who was waiting to run must not open anything after the end. */
   private stillOpen() {
-    if (this.closed) throw new Error('A investigação foi encerrada.')
+    if (this.closed) throw new Error(ended)
   }
 
   async close() {

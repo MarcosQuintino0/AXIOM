@@ -6,7 +6,7 @@
 import { isDeepStrictEqual } from 'node:util'
 
 import type { Ran } from './bench.js'
-import { type Difference, withoutIds } from './compare.js'
+import { type Difference, isClosed, isOpened, withoutIds } from './compare.js'
 import type { Check } from './kit.js'
 import { type Accusation, type Demand, judges, type Opinion, type Proof } from './opinion.js'
 
@@ -74,9 +74,10 @@ export function situationOf({ proofs }: Demand, results: Results): Situation {
 const fixed = (result: TestResult, check: Check) =>
   check.passed && twin(result, check)?.passed === false
 const isAbsent = ({ got }: Check) => got === null || got === undefined
-/** Whether the test goes through something that did not exist in the previous version. */
-const meetsNew = (result: TestResult) =>
-  result.after.checks.some((check) => fixed(result, check) && isAbsent(twin(result, check)!))
+/** Whether the test went through something that did not exist in the previous version. */
+const meetsNew = (result: TestResult, { after }: Check) =>
+  result.after.checks.some((check) => fixed(result, check) && isAbsent(twin(result, check)!)) ||
+  result.differences.some((it) => isOpened(it) && Number(it.step) <= after)
 
 /** The action or the screen that a check was looking at. */
 const lookedAt = (ran: Ran | undefined, { after }: Check) =>
@@ -90,11 +91,12 @@ function checkOrigin(result: TestResult, now: Check): Origin {
   const old = twin(result, now)
   if (!old) return 'indeterminada'
   if (old.passed) return 'entrega'
-  // The previous version refused the action itself, so it never showed this defect.
-  if (wasRefused(result.before, old) && !wasRefused(result.after, now)) return 'indeterminada'
   const same = isDeepStrictEqual(old.got, now.got)
   // Nothing in the previous version may only mean that what is tested did not exist there.
-  if (isAbsent(old) && (!same || meetsNew(result))) return 'indeterminada'
+  if (isAbsent(old)) return same && !meetsNew(result, now) ? 'antes' : 'indeterminada'
+  // The same wrong value is the same defect. A plain "no" tells less, so the action decides.
+  if (same && old.got !== false) return 'antes'
+  if (wasRefused(result.before, old) && !wasRefused(result.after, now)) return 'indeterminada'
   return same ? 'antes' : 'mudou'
 }
 
@@ -249,7 +251,7 @@ export const isBlamed = (why = '') =>
 /** What left, without the place in the answer, so that one reason serves every screen that shows it. */
 function lossKind({ label, lost }: Pick<Difference, 'label' | 'lost'>) {
   // Two actions that are refused now are two losses, even with the same message.
-  if (lost[0]?.startsWith('era aceito')) return `${withoutIds(label)} ${lost.join()}`
+  if (isClosed({ lost })) return `${withoutIds(label)} ${lost.join()}`
   const sizes = / tinha \d+ e ficou com \d+/
   const items = lost.filter((line) => !sizes.test(line))
   return (items.length ? items : lost)
@@ -263,18 +265,23 @@ function lossKind({ label, lost }: Pick<Difference, 'label' | 'lost'>) {
 
 /**
  * What an accusation that is not older than the delivery already tells: the loss in the answer that
- * its failed check was looking at, wherever the same loss appears. Another loss of the same test is
- * still asked for, and there the investigator may say that it comes from the defect.
+ * its failed check was looking at, and the same one in the rest of that test. Any other loss is still
+ * asked for. In this test, or where the same thing is gone, it may be an effect of the defect.
  */
 function toldLosses({ opinion, results }: Case) {
   const shown = accused(opinion)
     .filter((it) => originOf(it, results) !== 'antes')
     .flatMap((it) => failedIn(it, results))
-  const kinds = shown.flatMap(({ result, check }) => {
+  const told = shown.flatMap(({ result, check }) => {
     const step = String(lookedAt(result.after, check)?.n)
-    return result.differences.filter((it) => it.step === step && it.lost.length).map(lossKind)
+    const seen = result.differences.filter((it) => it.step === step && it.lost.length)
+    return seen.map((it) => ({ id: result.id, kind: lossKind(it) }))
   })
-  return { tests: new Set(shown.map(({ result }) => result.id)), kinds: new Set(kinds) }
+  const tests = new Set(shown.map(({ result }) => result.id))
+  return {
+    shows: (id: string, kind: string) => told.some((it) => it.id === id && it.kind === kind),
+    mayCause: (id: string, kind: string) => tests.has(id) || told.some((it) => it.kind === kind),
+  }
 }
 
 /** `a#3,5 b#2`, in the same way that the opinion may name many steps. */
@@ -287,30 +294,50 @@ function keysText(keys: readonly (readonly [string, string])[]) {
 interface Loss {
   keys: [string, string][]
   labels: Map<string, string>
-  paths: Set<string>
   text: string
+  /** Where the first one is, and where else the same thing is gone. */
+  first: ReadonlySet<string>
+  others: Set<string>
 }
 const clipped = (text: string) => (text.length > 600 ? `${text.slice(0, 600)}…` : text)
 
-function lossText({ keys, labels, paths, text }: Loss) {
-  const [, ...others] = paths
-  const also = others.length ? ` (também em ${others.join(', ')})` : ''
+function lossText({ keys, labels, others, text }: Loss) {
+  const also = others.size ? ` (também em ${[...others].slice(0, 8).join(', ')})` : ''
   return `  "${keysText(keys)}" ${[...labels.values()].join(', ')}: ${clipped(text)}${also}`
 }
+
+/** The fields of one loss, without the position in a list. */
+const pathsOf = (lost: readonly string[]) =>
+  new Set(
+    lost
+      .map((line) => /^\S*/.exec(line)?.[0].replaceAll(/\[\d+\]/g, '[]') ?? '')
+      .filter((path) => /[.\w]$/.test(path)),
+  )
 
 /** One more step with a loss that may be known. */
 function addLoss(found: Map<string, Loss>, id: string, { step, label, lost }: Difference) {
   const kind = lossKind({ label, lost })
-  const text = lost.join('; ')
-  const same: Loss = found.get(kind) ?? { keys: [], labels: new Map(), paths: new Set(), text }
+  const paths = pathsOf(lost)
+  const same: Loss = found.get(kind) ?? {
+    keys: [],
+    labels: new Map(),
+    text: lost.join('; '),
+    first: paths,
+    others: new Set(),
+  }
   same.keys.push([id, step])
   const action = withoutIds(label)
   if (!same.labels.has(action)) same.labels.set(action, label)
-  for (const line of lost) {
-    const path = /^\S*/.exec(line)?.[0].replaceAll(/\[\d+\]/g, '[]') ?? ''
-    if (/[.\w]$/.test(path)) same.paths.add(path)
-  }
+  for (const path of paths) if (!same.first.has(path)) same.others.add(path)
   found.set(kind, same)
+}
+
+/** As many lines as fit in one answer. The others are asked for after these. */
+function lossList(losses: readonly Loss[]) {
+  let room = 10_000
+  const shown = losses.map(lossText).filter((line) => (room -= line.length) >= 0)
+  const more = losses.length - shown.length
+  return shown.join('\n') + (more ? `\n  e mais ${more}, que aparecem depois destas` : '')
 }
 
 /** Something that the previous version had and this one does not have. Equal losses are one line. */
@@ -322,21 +349,25 @@ function lossProblems(work: Case) {
     if (opinion.discarded[id]) continue
     for (const difference of differences.filter(({ lost }) => lost.length)) {
       const why = opinion.explanations[`${id}#${difference.step}`]
-      const answered = why && (!isBlamed(why) || told.tests.has(id))
-      if (!answered && !told.kinds.has(lossKind(difference))) addLoss(found, id, difference)
+      const kind = lossKind(difference)
+      const answered = why && (!isBlamed(why) || told.mayCause(id, kind))
+      if (!answered && !told.shows(id, kind)) addLoss(found, id, difference)
     }
   }
   if (!found.size) return []
   return [
-    `A versão anterior tinha isto e a entregue não tem. Se quem usa perdeu algo que funcionava, é defeito novo, mesmo que um caso parecido já falhasse: acuse com a prova desse teste e com o valor que mudou. Se o pedido ou uma regra manda, diga qual em "explicacoes", com a chave entre aspas. Se é efeito de um defeito que você já acusou com esse teste, diga "defeito: " e qual:\n${[...found.values()].map(lossText).join('\n')}`,
+    `A versão anterior tinha isto e a entregue não tem. Se quem usa perdeu algo que funcionava, é defeito novo, mesmo que um caso parecido já falhasse: acuse com a prova desse teste e com o valor que mudou. Se o pedido ou uma regra manda, diga qual em "explicacoes", com a chave entre aspas. Se é efeito de um defeito que você já acusou, diga "defeito: " e qual:\n${lossList([...found.values()])}`,
   ]
 }
 
-/** A delivery is approved only with every demand proved. */
+/** A delivery is approved only with every demand proved by this investigation. */
 const approvalProblems = ({ results, opinion: { demands } }: Case) =>
   demands.flatMap((demand) => {
     const situation = situationOf(demand, results)
-    if (situation === 'provado') return []
+    const own = demand.proofs.some(({ test }) => !results.get(test)?.saved)
+    if (situation === 'provado' && own) return []
+    if (situation === 'provado')
+      return [`"${demand.text}" só tem prova de teste guardado. Prove também com um teste seu`]
     return [
       `Aprovar exige "${demand.text}" provado, e ele está como ${situation}. Se só parte do teste prova isso, cite "teste: verificação"`,
     ]

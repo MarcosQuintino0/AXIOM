@@ -23,6 +23,15 @@ export interface Difference {
   changed: string[]
 }
 
+const nowRefused = 'era aceito'
+const nowAccepted = 'era recusado'
+/** Whether the delivered version refuses an action that the previous one accepted. */
+export const isClosed = ({ lost }: Pick<Difference, 'lost'>) =>
+  lost[0]?.startsWith(nowRefused) === true
+/** Whether the delivered version accepts an action that the previous one refused. */
+export const isOpened = ({ changed }: Pick<Difference, 'changed'>) =>
+  changed[0]?.startsWith(nowAccepted) === true
+
 type Flat = Map<string, unknown>
 
 /** Every value of an answer with its path. A list also counts its items, and a page its lines. */
@@ -169,13 +178,13 @@ function between(before: Step, after: Step, quiet: Quiet, sides: Sides) {
     return refused(after)
       ? {
           lost: [
-            `era aceito (${before.status}) e passou a ser recusado (${after.status}): ${short(after.body)}`,
+            `${nowRefused} (${before.status}) e passou a ser recusado (${after.status}): ${short(after.body)}`,
           ],
           changed: [],
         }
       : {
           lost: [],
-          changed: [`era recusado (${before.status}) e passou a ser aceito (${after.status})`],
+          changed: [`${nowAccepted} (${before.status}) e passou a ser aceito (${after.status})`],
         }
   const status = before.status === after.status ? [] : [`status ${before.status} → ${after.status}`]
   const texts = [before, after].filter(isText).length

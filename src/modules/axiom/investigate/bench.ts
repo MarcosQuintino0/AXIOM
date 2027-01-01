@@ -45,6 +45,8 @@ export type Ran = Transcript & { folder: string }
 
 /** A test without any new step for this long is stuck. It is not a limit of the investigation. */
 const stuckMs = 5 * 60_000
+/** What anybody who was waiting receives after the end. */
+export const ended = 'A investigação foi encerrada.'
 const readyMs = 5 * 60_000
 
 const runner = () => {
@@ -122,7 +124,7 @@ export class Instance {
 
   /** Every program goes through here, so that closing ends all of them, also in the middle. */
   private launch(what: Parameters<typeof start>[0]): Running {
-    if (this.closed) throw new Error('A investigação foi encerrada.')
+    if (this.closed) throw new Error(ended)
     const running = start(what)
     this.working.add(running)
     void running.ended.then(() => this.working.delete(running))
@@ -192,7 +194,7 @@ export class Instance {
   }
 
   private newData(filled: boolean) {
-    if (this.closed) throw new Error('A investigação foi encerrada.')
+    if (this.closed) throw new Error(ended)
     const data = join(this.folder, `dados-${++this.turn}`)
     if (filled) cpSync(this.initial, data, { recursive: true })
     else mkdirSync(data, { recursive: true })

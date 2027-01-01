@@ -8,7 +8,7 @@ import { basename, join, resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 
 import { answerText, type Keep } from './answer.js'
-import { type BenchPlace, Instance, type Ran } from './bench.js'
+import { type BenchPlace, ended, Instance, type Ran } from './bench.js'
 import { type Change, changesBetween, changesText, usesOf } from './changes.js'
 import { contains, copyRepository, folderName, git, renew } from './copies.js'
 import { readGit } from './git-reader.js'
@@ -84,7 +84,8 @@ export class Room {
   pending: string[] = [unchecked]
   private readonly past = new PastRuns()
   /** What may be missing is shown once, after the investigator already has an opinion of its own. */
-  private looked = false
+  /** When the last step was shown: before the first test, without the memory, and after it. */
+  private readonly looked = new Set<'sem testes' | 'com testes'>()
   private closed = false
   private pair: Pair | undefined
   private readonly repeats: Repeats
@@ -131,7 +132,7 @@ export class Room {
   }
 
   private dispatch(name: string, args: readonly string[]): Promise<string> {
-    if (this.closed) throw new Error('A investigação foi encerrada.')
+    if (this.closed) throw new Error(ended)
     if (name === 'ambiente') return this.environment(args)
     if (name === 'testar') return this.testing(args)
     if (name === 'conferir') return this.checking(args)
@@ -187,7 +188,7 @@ export class Room {
     const found = await Promise.all(chosen.map((text) => this.delivery(text, alone)))
     await this.closeBench()
     this.past.restart(isDeepStrictEqual(deliveredIn(this.deliveries), deliveredIn(found)))
-    this.looked = false
+    this.looked.clear()
     this.results.clear()
     this.repeats.clear()
     this.pending = [unchecked]
@@ -216,7 +217,7 @@ export class Room {
     this.settings.onProgress('Subindo as versões do produto')
     const delivered = await this.copyVersions('entregue')
     const previous = alone ? undefined : await this.copyVersions('anterior')
-    if (this.closed) throw new Error('A investigação foi encerrada.')
+    if (this.closed) throw new Error(ended)
     this.pair = new Pair(
       new Instance(place, 'entregue', delivered),
       previous && new Instance(place, 'anterior', previous),
@@ -272,6 +273,7 @@ export class Room {
   }
 
   private async test(pair: Pair, file: string, saved = false): Promise<TestResult> {
+    if (this.closed) throw new Error(ended)
     const id = basename(file, '.mjs')
     const source = readFileSync(file, 'utf8')
     const setup = setupOf(source)
@@ -310,8 +312,9 @@ export class Room {
     const opinion = readOpinion(this.json(name))
     // Before the first test the memory cannot run, and the review already asks for one.
     const early = this.pair && !this.results.size && opinion.verdict !== 'inconclusivo'
-    const missing = this.looked || early ? '' : await this.lookAgain(opinion)
-    if (!early) this.looked = true
+    const moment = this.results.size ? 'com testes' : 'sem testes'
+    const missing = this.looked.has(moment) || early ? '' : await this.lookAgain(opinion)
+    if (!early) this.looked.add(moment)
     const problems = this.reviewed(opinion)
     if (problems.length) this.pending = problems
     else this.pending = missing ? [unseen] : await this.confirm(opinion)
@@ -384,8 +387,11 @@ export class Room {
       return await this.test(pair, file, true)
     } catch (error) {
       if (this.closed) throw error
-      const ran = neverRan(folder, error instanceof Error ? error.message : String(error))
-      const before = this.deliveries.some((it) => it.before) ? ran : undefined
+      const why = error instanceof Error ? error.message : String(error)
+      const ran = neverRan(folder, why)
+      // What only the delivered version could not open says nothing about the previous one.
+      const both = this.deliveries.some((it) => it.before) && !why.includes('na entregue')
+      const before = both ? ran : undefined
       const result = { id, title, before, after: ran, differences: [], saved: true }
       this.results.set(id, result)
       return result

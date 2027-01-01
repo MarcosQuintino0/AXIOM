@@ -1,5 +1,6 @@
 /** What runs a second time in both versions, and only when the first run is not enough to tell. */
 import { dirname, join } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 
 import type { Ran } from './bench.js'
 import { codesOf, type Difference, differences, noiseOf } from './compare.js'
@@ -30,10 +31,13 @@ function repeatedOrigin(
   const look = (ran: Ran | undefined) => passedIn(ran, check.name)
   const [second, before, beforeAgain] = [look(again), look(old), look(oldAgain)]
   const failedBefore = [...before, ...beforeAgain].includes(false)
-  if (second[at] !== false) return failedBefore ? 'antes' : 'indeterminada'
-  const varies = look(now).some((good, index) => good !== second[index])
-  const onlyByChance = varies && failedBefore && before[at]
-  return before[at] !== beforeAgain[at] || onlyByChance ? 'mudou' : undefined
+  // A previous version that never failed, and that may have stopped once, proves no old defect.
+  const changed = failedBefore ? 'mudou' : 'indeterminada'
+  const oldVaries = !isDeepStrictEqual(before, beforeAgain)
+  if (second[at] !== false) return failedBefore && (oldVaries || !before[at]) ? 'antes' : changed
+  if (before[at] !== beforeAgain[at]) return changed
+  const byChance = before[at] && failedBefore && !isDeepStrictEqual(look(now), second)
+  return byChance ? changed : undefined
 }
 
 /** The same stop in both versions is a mistake of the test, which is going to be corrected and run again. */

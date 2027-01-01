@@ -288,8 +288,10 @@ void test('closing with another setup on the way opens nothing else', async (con
   )
   const running = room.command('testar', ['trabalho/sem-fim.mjs', 'trabalho/noite.mjs'])
   const provas = join(output, 'provas')
-  while (!existsSync(provas) || !readdirSync(provas, { recursive: true }).some(isTask))
-    await new Promise((resolve) => setTimeout(resolve, 20))
+  const begun = () =>
+    existsSync(provas) ? readdirSync(provas, { recursive: true }).filter(isTask).length : 0
+  // The endless test is running in both versions, and the other one waits for its turn.
+  while (begun() < 2) await new Promise((resolve) => setTimeout(resolve, 20))
   assert.deepEqual(await close(), [])
   assert.match(await running, /A investigação foi encerrada/)
   assert.deepEqual(readdirSync(output), ['provas'])
