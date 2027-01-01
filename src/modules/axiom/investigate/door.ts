@@ -18,6 +18,7 @@ call.end(JSON.stringify(process.argv.slice(2)))
 
 async function body(request: IncomingMessage) {
   const chunks: Buffer[] = []
+  // type rationale: a request without encoding only gives buffers.
   for await (const chunk of request) chunks.push(Buffer.from(chunk as Buffer))
   const value: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'))
   return Array.isArray(value) ? value.map(String) : []

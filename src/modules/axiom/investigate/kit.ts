@@ -92,6 +92,7 @@ function closeNames() {
   dgram.createSocket = () => {
     throw outside('UDP')
   }
+  // type rationale: both modules are only read by the names of their functions, checked below.
   for (const target of [dns, dns.promises] as unknown as Record<string, Call>[]) {
     for (const name of Object.keys(target))
       if (/^(?:resolve|reverse|lookupService)/i.test(name) && typeof target[name] === 'function')
@@ -109,13 +110,15 @@ function closeNames() {
 }
 
 /** A test only talks to the product and to the browser. The rest is refused before the connection. */
-export function closeNetwork(addresses: readonly string[]) {
+function closeNetwork(addresses: readonly string[]) {
   closeNames()
   const ports = new Set(addresses.filter(Boolean).map((address) => new URL(address).port))
   const original = Socket.prototype.connect
   const guarded = function (this: Socket, ...args: unknown[]) {
     // Node passes the normalized list or the options themselves.
+    // type rationale: an array of unknown items, which the previous check does not tell.
     const first: unknown = Array.isArray(args[0]) ? (args[0] as unknown[])[0] : args[0]
+    // type rationale: the options of Node, in which each field may be missing.
     const options = (typeof first === 'object' && first !== null ? first : {}) as {
       host?: string
       port?: string | number
@@ -329,6 +332,7 @@ class Session {
   async run() {
     const file = pathToFileURL(this.job.test).href
     try {
+      // type rationale: the file of the test, checked right below.
       const loaded = (await import(file)) as { default?: (kit: unknown) => Promise<void> }
       if (typeof loaded.default !== 'function')
         throw new Error('O arquivo precisa de `export default async (kit) => { ... }`.')
@@ -399,9 +403,11 @@ function explain(error: unknown, file: string) {
 }
 
 /** Entry of the child process. */
-export async function main(jobFile: string) {
+async function main(jobFile: string) {
+  // type rationale: AXIOM wrote this file for this process right before starting it.
   const job = JSON.parse(readFileSync(jobFile, 'utf8')) as Job
   closeNetwork([...Object.values(job.services), job.browser])
+  // type rationale: the proof of the recipe shows that this file has what it needs.
   const support = (await import(pathToFileURL(job.support).href)) as Support
   const session = new Session(job, support)
   if (job.test) await session.run()

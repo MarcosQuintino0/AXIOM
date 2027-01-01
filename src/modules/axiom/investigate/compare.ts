@@ -26,7 +26,7 @@ export interface Difference {
 type Flat = Map<string, unknown>
 
 /** Every value of an answer with its path. A list also counts its items, and a page its lines. */
-export function flatten(value: unknown, path = '', into: Flat = new Map()): Flat {
+function flatten(value: unknown, path = '', into: Flat = new Map()): Flat {
   if (Array.isArray(value)) {
     into.set(`${path}[]`, value.length)
     for (const [index, item] of value.entries()) flatten(item, `${path}[${index}]`, into)
@@ -70,8 +70,15 @@ function isNoise(path: string, { before, after }: Quiet) {
 const sameOrClock = (old: unknown, now: unknown, sides: Sides) =>
   old === now || sameButClock(old, now, sides)
 
+/** One field in both versions. */
+interface Altered {
+  path: string
+  old: unknown
+  now: unknown
+}
+
 /** Whether two values only differ by the moment of each run or by what changes by itself. */
-function isSame(path: string, old: unknown, now: unknown, quiet: Quiet, sides: Sides) {
+function isSame({ path, old, now }: Altered, quiet: Quiet, sides: Sides) {
   const moment = sameMoment(old, now, sides)
   if (moment !== undefined) return moment
   const still = (value: unknown, { masks }: Noise) =>
@@ -117,10 +124,10 @@ function portrait(top: string, fields: readonly [string, unknown][]) {
 
 /** Fields that both sides have with another value, except what changes by itself. */
 const altered = (before: Flat, after: Flat, quiet: Quiet, sides: Sides) =>
-  [...before].flatMap(([path, old]) => {
-    const now = after.get(path)
-    const same = !after.has(path) || now === old
-    return same || isSame(path, old, now, quiet, sides) ? [] : [{ path, old, now }]
+  [...before].flatMap(([path, old]): Altered[] => {
+    const field = { path, old, now: after.get(path) }
+    const same = !after.has(path) || field.now === old
+    return same || isSame(field, quiet, sides) ? [] : [field]
   })
 
 function values(before: Flat, after: Flat, quiet: Quiet, sides: Sides) {

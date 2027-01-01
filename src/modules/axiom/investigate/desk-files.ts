@@ -38,7 +38,7 @@ export interface DeskTicket {
   title: string
 }
 /** What the list says about an investigation that ended, without opening the opinion. */
-export interface Outcome {
+interface Outcome {
   verdict: Verdict
   /** Title of the opinion, as the person reads it. */
   name: string

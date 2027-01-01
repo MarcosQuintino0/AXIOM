@@ -1,0 +1,23 @@
+[
+  {
+    "id": "9e5eefe5f581e9a262dcc00ed51998575bb8d5ed6c7e92b6eb19fad14ed43cc3",
+    "reason": "A página do chamado avisava que a AXIOM não investigava chamados reais, o que deixou de ser verdade. O mesmo teste agora confere que, sem receita, a página diz o que falta e deixa o botão desligado.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/170",
+    "replacement": "tests/integration/axiom-zoho-queue.test.ts",
+    "replacementHash": "1b8608653957739c432e8c50415ec6bd58a46366c9c7dcd3d31996f0f0f25816"
+  },
+  {
+    "id": "36c09ffcf06c7c05b3c1e6e584a4890b01b80fc03096b1c91eaec24244f3a16e",
+    "reason": "O aviso \"Contexto preparado, com lacunas\" saiu da página, porque o próximo passo agora é investigar. O mesmo teste continua conferindo a lista de lacunas (\"Os anexos não foram lidos\") e passa a conferir o que falta para investigar.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/170",
+    "replacement": "tests/integration/axiom-zoho-queue.test.ts",
+    "replacementHash": "1b8608653957739c432e8c50415ec6bd58a46366c9c7dcd3d31996f0f0f25816"
+  },
+  {
+    "id": "7710a881b7e9614061446e3c90a5f7896f0cb1b1a88c593d8debc39ec8dc5f9c",
+    "reason": "A página acrescenta o ano à data quando ela é de outro ano, então a verificação antiga falhava a partir de janeiro. A nova aceita a data com ou sem o ano e fixa também o dia.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/170",
+    "replacement": "tests/unit/axiom-views-runs.test.ts",
+    "replacementHash": "1524171e028bfd82963af5b25639f3db9dc14175cc86a06dee468af1f78714bc"
+  }
+]

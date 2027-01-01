@@ -179,6 +179,7 @@ function explanations(value: unknown) {
       .split(',')
       .flatMap((part) => stepsIn(part.trim()).map((step) => [`${test}#${step}`, why]))
   })
+  // type rationale: every value comes from `reasons`, which only keeps texts.
   return Object.fromEntries(all) as Record<string, string>
 }
 

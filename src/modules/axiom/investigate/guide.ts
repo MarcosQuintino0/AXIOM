@@ -16,7 +16,7 @@ export interface Guide {
 }
 
 /** The instruction is plain text, to be changed without code. */
-export const defaultInstruction = () =>
+const defaultInstruction = () =>
   readFileSync(fileURLToPath(new URL('./instrucao.md', import.meta.url)), 'utf8')
 
 /** Fixed rules that no text of a ticket can change. */

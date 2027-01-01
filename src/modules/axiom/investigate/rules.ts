@@ -87,7 +87,7 @@ function cited({ text }: Rule, plan: string) {
 }
 
 /** What the changed code speaks of, together with the words of the plan. */
-export function wantedWords(changes: readonly Change[], plan: string) {
+function wantedWords(changes: readonly Change[], plan: string) {
   const wanted = new Map<string, number>()
   const add = (text: string, weight: number, most: number) => {
     for (const root of roots(text))

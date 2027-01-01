@@ -288,6 +288,7 @@ export class Instance {
     }, 1000)
     const code = await running.ended.finally(() => clearInterval(watch))
     const record = join(folder, 'registro.json')
+    // type rationale: the kit of this same version writes the record.
     if (existsSync(record)) return JSON.parse(readFileSync(record, 'utf8')) as Transcript
     const why = code === null ? 'parou sem nenhum passo novo por cinco minutos' : 'não terminou'
     const stopped = `O teste ${why}. ${running.tail().slice(-800)}`

@@ -46,7 +46,7 @@ export interface Defect extends Accusation {
   changed: string[]
   evidence: Evidence | undefined
 }
-export interface TestLine {
+interface TestLine {
   id: string
   title: string
   before: string
