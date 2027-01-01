@@ -61,9 +61,9 @@ export interface Opinion {
  * memory, the investigator asks this in some tickets and forgets it in others.
  */
 export const together: readonly PlanItem[] = [
-  'o que é novo junto com os outros campos que a mesma ação já aceitava, no mesmo pedido: todos são gravados e voltam na leitura',
-  'o que é novo em um dado que não está no estado comum: já concluído, vazio, repetido ou sem o padrão',
-  'o que é novo em outra ordem, duas vezes seguidas ou com vários itens de uma vez',
+  'O que é novo junto com os outros campos que a mesma ação já aceitava, no mesmo pedido: todos são gravados e voltam na leitura',
+  'O que é novo em um dado que não está no estado comum: já concluído, vazio, repetido ou sem o padrão',
+  'O que é novo em outra ordem, duas vezes seguidas ou com vários itens de uma vez',
 ].map((text, index) => ({ id: `J${index + 1}`, text }))
 
 const kinds: ReadonlySet<string> = new Set(['chamado', 'busca', 'pergunta'])

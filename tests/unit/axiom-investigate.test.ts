@@ -12,7 +12,8 @@ import type { Check, Step } from '../../src/modules/axiom/investigate/kit.js'
 import { type Opinion, readOpinion, readPlan } from '../../src/modules/axiom/investigate/plan.js'
 import { openable } from '../../src/modules/axiom/investigate/processes.js'
 import { fill } from '../../src/modules/axiom/investigate/recipe.js'
-import { stepGroups, verdictName } from '../../src/modules/axiom/investigate/report.js'
+import { verdictName } from '../../src/modules/axiom/investigate/report.js'
+import { stepGroups } from '../../src/modules/axiom/investigate/report-text.js'
 import {
   type Case,
   originOf,

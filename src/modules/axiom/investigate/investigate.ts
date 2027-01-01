@@ -16,7 +16,8 @@ import {
   type RoomRequest,
 } from './equipment.js'
 import { firstMessage } from './guide.js'
-import { type Report, reportOf, reportText } from './report.js'
+import { type Report, reportOf } from './report.js'
+import { reportText } from './report-text.js'
 import type { Room } from './room.js'
 
 export type { OldTicket } from './equipment.js'

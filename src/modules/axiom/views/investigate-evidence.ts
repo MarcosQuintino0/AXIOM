@@ -3,13 +3,8 @@ import { esc, href, lucide, mark, sideBySide } from '../design/components.js'
 import { film, moments } from '../design/proof.js'
 import { block, disclosure } from '../design/v2-detail.js'
 import { plural } from '../format.js'
-import {
-  type Defect,
-  type Evidence,
-  originText,
-  type StepGroup,
-  stepGroups,
-} from '../investigate/report.js'
+import { type Defect, type Evidence, originText } from '../investigate/report.js'
+import { type StepGroup, stepGroups } from '../investigate/report-text.js'
 
 const longest = 600
 /** A value of the record for a person. Text stays as the product answered it. */

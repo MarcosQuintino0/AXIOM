@@ -12,13 +12,8 @@ import {
 } from '../design/components.js'
 import { disclosure, line } from '../design/v2-detail.js'
 import { plural } from '../format.js'
-import {
-  byReason,
-  type Defect,
-  pendingOf,
-  type Report,
-  verdictName,
-} from '../investigate/report.js'
+import { type Defect, pendingOf, type Report, verdictName } from '../investigate/report.js'
+import { byReason } from '../investigate/report-text.js'
 import { defectBlock, recordedMedia } from './investigate-evidence.js'
 import { verdictTone } from './investigate-parts.js'
 import { duration } from './mission-shared.js'
