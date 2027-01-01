@@ -42,6 +42,8 @@ export interface Step {
   headers?: Record<string, string>
   body: unknown
   picture?: string
+  /** Film of the same page. */
+  video?: string
 }
 export interface Check {
   name: string
@@ -294,22 +296,26 @@ class Session {
     return page
   }
 
-  private readonly seen = new WeakMap<Page, number>()
+  private readonly seen = new Map<Page, Step[]>()
 
   /** Keep the picture and the whole text of a screen. `marcar` gets a red circle. */
   readonly foto = async (page: Page, name: string, options: { marcar?: Locator } = {}) => {
     const picture = `${options.marcar ? 'marcada' : 'tela'}-${this.record.steps.length + 1}.png`
     const text = await page.locator('body').ariaSnapshot()
     await circled(page, options.marcar, join(this.job.folder, picture))
-    this.add({ kind: 'tela', label: name, who: '', body: this.neutral(text).split('\n'), picture })
-    this.seen.set(page, this.record.steps.length)
+    const body = this.neutral(text).split('\n')
+    const step = this.add({ kind: 'tela', label: name, who: '', body, picture })
+    this.seen.set(page, [...(this.seen.get(page) ?? []), step])
   }
 
   /** A test that only used `ver` still leaves the last state of each screen to compare. */
   private async lastScreens() {
     const pages = this.contexts.flatMap((context) => context.pages())
     for (const [index, page] of pages.entries())
-      if (this.seen.get(page) !== this.record.steps.length && page.url().startsWith('http'))
+      if (
+        this.seen.get(page)?.at(-1)?.n !== this.record.steps.length &&
+        page.url().startsWith('http')
+      )
         await this.foto(page, `fim da tela ${index + 1}`)
   }
 
@@ -339,12 +345,13 @@ class Session {
 
   private async close() {
     for (const [index, context] of this.contexts.entries()) {
-      const videos = context.pages().map((page) => page.video())
+      const films = context.pages().map((page) => ({ page, video: page.video() }))
       await context.close()
-      for (const [order, video] of videos.entries()) {
+      for (const [order, { page, video }] of films.entries()) {
         const name = `video-${index + 1}-${order + 1}.webm`
         await video?.saveAs(join(this.job.folder, name))
         this.record.videos.push(name)
+        for (const step of this.seen.get(page) ?? []) step.video = name
       }
     }
     await this.browser?.close()

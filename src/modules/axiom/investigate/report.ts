@@ -1,7 +1,8 @@
 /** The opinion for a person. Only what ran appears as proof. */
-import { basename, join, relative } from 'node:path'
+import { basename, dirname, join, relative } from 'node:path'
 
 import type { Spent } from './agent.js'
+import type { Ran } from './bench.js'
 import type { Change } from './changes.js'
 import type { Check, Step } from './kit.js'
 import type { Accusation, Kind, PlanItem, Verdict } from './plan.js'
@@ -28,7 +29,10 @@ export interface Evidence {
   before: unknown
   after: unknown
   wanted: unknown
-  /** Pictures and videos, relative to the folder of the investigation. */
+  /** The screen where it failed and its film, when the test was looking at one. */
+  picture?: string
+  video?: string
+  /** Every picture and video of the test, relative to the folder of the investigation. */
   files: string[]
 }
 export interface Defect extends Accusation {
@@ -87,12 +91,30 @@ const stateOf = (checks: readonly Check[], error: string) => {
   return `${total} ${one ? 'passou' : 'passaram'}`
 }
 
+const fileOf = (root: string, { folder }: Ran, name: string) =>
+  relative(root, join(folder, name)).replaceAll('\\', '/')
 const filesOf = ({ before, after }: TestResult, root: string) =>
-  [after, ...(before ? [before] : [])].flatMap(({ folder, steps, videos }) =>
-    [...steps.flatMap(({ picture }) => picture ?? []), ...videos].map((name) =>
-      relative(root, join(folder, name)).replaceAll('\\', '/'),
+  [after, ...(before ? [before] : [])].flatMap((ran) =>
+    [...ran.steps.flatMap(({ picture }) => picture ?? []), ...ran.videos].map((name) =>
+      fileOf(root, ran, name),
     ),
   )
+
+/** The screen of the step where it failed, or a close one. Another screen would mislead a person. */
+export function screenOf(
+  ran: Ran,
+  { after }: Check,
+  root: string,
+): Pick<Evidence, 'picture' | 'video'> {
+  const far = ({ n }: Step) => Math.abs(n - after)
+  const near = ran.steps
+    .filter((step) => step.picture && far(step) <= 2)
+    .toSorted((one, two) => far(one) - far(two))
+  const shown = near.find(({ picture }) => picture?.startsWith('marcada')) ?? near[0]
+  if (!shown?.picture) return {}
+  const picture = fileOf(root, ran, shown.picture)
+  return { picture, ...(shown.video && { video: fileOf(root, ran, shown.video) }) }
+}
 
 /** The first thing that failed, and something new before something old. */
 function evidenceOf(accusation: Accusation, results: Results, root: string): Evidence | undefined {
@@ -116,6 +138,7 @@ function evidenceOf(accusation: Accusation, results: Results, root: string): Evi
     before: before ? before.got : undefined,
     after: after.got,
     wanted: after.wanted,
+    ...screenOf(result.after, after, root),
     files: filesOf(result, root),
   }
 }
@@ -351,8 +374,11 @@ function defectText({ title, effect, rule, origin, asked, evidence }: Defect, in
     `Esperado ${show(evidence.wanted)}. Obtido ${show(evidence.after)}.`,
   )
   if (evidence.before !== undefined) lines.push(`Na versão anterior: ${show(evidence.before)}.`)
-  lines.push(...evidence.files.map((file) => `- [${basename(file)}](${file})`))
-  return lines.join('\n')
+  const shown = [evidence.picture, evidence.video].filter((file) => file !== undefined)
+  lines.push('', ...shown.map((file) => `- [${basename(file)}](${file})`))
+  const [other] = evidence.files.filter((file) => !shown.includes(file))
+  if (other) lines.push(`- Outras telas e vídeos do teste em ${dirname(dirname(other))}`)
+  return lines.join('\n').trimEnd()
 }
 
 /** The same explanation appears once, with every step that it covers. */

@@ -15,6 +15,7 @@ import type { Step } from '../../src/modules/axiom/investigate/kit.js'
 import { PastRuns } from '../../src/modules/axiom/investigate/past-runs.js'
 import { readOpinion, readPlan } from '../../src/modules/axiom/investigate/plan.js'
 import { checkRecipe } from '../../src/modules/axiom/investigate/recipe.js'
+import { screenOf } from '../../src/modules/axiom/investigate/report.js'
 import { review, type TestResult } from '../../src/modules/axiom/investigate/review.js'
 import { wasWritten } from '../../src/modules/axiom/investigate/written.js'
 import { approvedOnly } from '../../src/modules/axiom/knowledge-text.js'
@@ -187,6 +188,26 @@ void test('data kept elsewhere needs the way back', (context) => {
     /"guardar" precisa de "repor"/,
   )
   assert.ok(checkRecipe({ ...recipe, guardar: step, repor: step }, path))
+})
+
+void test('each defect shows the screen where it failed, and never another one', () => {
+  const screens = ran({})
+  const screen = (n: number, picture: string, video: string): Step => {
+    return { n, kind: 'tela', label: picture, who: '', body: [], picture, video }
+  }
+  screens.steps = [
+    ...screens.steps,
+    screen(2, 'marcada-2.png', 'video-1-1.webm'),
+    screen(3, 'marcada-3.png', 'video-2-1.webm'),
+    screen(9, 'tela-9.png', 'video-1-1.webm'),
+  ]
+  const shown = (after: number) =>
+    screenOf(screens, { name: 'x', got: 1, wanted: 2, passed: false, rule: '', after }, '/')
+  assert.deepEqual(
+    [2, 3, 6, 8].map((after) => shown(after).picture?.split('/').at(-1)),
+    ['marcada-2.png', 'marcada-3.png', undefined, 'tela-9.png'],
+  )
+  assert.match(shown(3).video ?? '', /video-2-1\.webm$/)
 })
 
 const git = (path: string, ...args: string[]) =>

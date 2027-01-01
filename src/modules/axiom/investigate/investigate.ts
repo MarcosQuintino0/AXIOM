@@ -2,7 +2,7 @@
  * One investigation from the request to the opinion, without anyone in the middle. The original
  * repositories are only read, and everything disposable is removed at the end.
  */
-import { writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type { Launcher } from '../advisor.js'
@@ -83,6 +83,17 @@ async function talk(
 const stateOf = async ({ sources }: InvestigationRequest) =>
   (await Promise.all(sources.map(({ folder }) => fingerprint(folder)))).join()
 
+/** Films take most of the space, and the opinion only shows the ones of the last run of each test. */
+function dropFilms(output: string, { tests }: Report) {
+  const shown = new Set(tests.flatMap(({ files }) => files))
+  const proofs = join(output, 'provas')
+  if (!existsSync(proofs)) return
+  for (const name of readdirSync(proofs, { recursive: true, encoding: 'utf8' })) {
+    const file = `provas/${name.replaceAll('\\', '/')}`
+    if (file.endsWith('.webm') && !shown.has(file)) rmSync(join(output, file), { force: true })
+  }
+}
+
 /** Investigate one request. */
 export async function investigate(
   request: InvestigationRequest,
@@ -111,6 +122,7 @@ export async function investigate(
     writeFileSync(join(request.output, 'parecer.json'), JSON.stringify(report, undefined, 2))
     writeFileSync(join(request.output, 'parecer.md'), reportText(report))
     if (!room.pending.length) room.keepTests()
+    dropFilms(request.output, report)
     return report
   } finally {
     // The opinion is already in the folder. What could not be removed must not take it away.

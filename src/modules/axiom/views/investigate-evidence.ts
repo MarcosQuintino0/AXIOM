@@ -22,12 +22,10 @@ export function shown(value: unknown): string {
 }
 
 interface MediaFile {
+  file: string
   src: string
   label: string
   video: boolean
-  delivered: boolean
-  /** The test drew the circle around the problem. */
-  circled: boolean
 }
 
 /** The name of the folder says which version the browser was showing. */
@@ -38,19 +36,12 @@ function mediaOf(id: string, files: readonly string[]): MediaFile[] {
     const number = /(\d+)\.\w+$/.exec(file)?.[1] ?? ''
     const version = delivered ? 'versão entregue' : 'versão anterior'
     return {
+      file,
       src: href('investigate-file', { id, file }),
       label: `${video ? 'Vídeo' : 'Tela'} ${number}, ${version}`,
       video,
-      delivered,
-      circled: /\/marcada-\d+\.png$/.test(file),
     }
   })
-}
-
-/** Where the problem shows: the circled picture, or the last one of the delivered version. */
-function pictureOf(media: readonly MediaFile[]) {
-  const pictures = media.filter(({ video, delivered }) => delivered && !video)
-  return pictures.findLast(({ circled }) => circled) ?? pictures.at(-1)
 }
 
 function mainPicture({ src, label }: MediaFile, title: string) {
@@ -60,10 +51,22 @@ function mainPicture({ src, label }: MediaFile, title: string) {
 const clip = ({ src, label }: MediaFile) =>
   `<figure class="v2-stage"><video controls playsinline preload="metadata" aria-label="${esc(label)}" src="${esc(src)}" width="1280" height="800"></video><figcaption><strong>${esc(label)}</strong></figcaption></figure>`
 
-/** The pictures that are not in evidence, and the videos, closed until the person asks. */
-function otherMedia(name: string, media: readonly MediaFile[], main: MediaFile | undefined) {
-  const videos = media.filter(({ video }) => video)
-  const pictures = media.filter((item) => !item.video && item !== main)
+function clips(name: string, label: string, videos: readonly MediaFile[]) {
+  if (!videos.length) return ''
+  const films = `<div class="v2-clips">${videos.map(clip).join('')}</div>`
+  return disclosure({ id: name, label, kind: 'more' }, films)
+}
+
+/** The film of the problem, and then everything else of the test, closed until the person asks. */
+function otherMedia(
+  name: string,
+  media: readonly MediaFile[],
+  { picture, video }: Pick<Evidence, 'picture' | 'video'> = {},
+) {
+  const films = media.filter((it) => it.video)
+  const own = films.filter(({ file }) => file === video)
+  const others = films.filter(({ file }) => file !== video)
+  const pictures = media.filter((it) => !it.video && it.file !== picture)
   const frames = pictures.map(({ src, label }) => ({
     href: src,
     label,
@@ -71,17 +74,17 @@ function otherMedia(name: string, media: readonly MediaFile[], main: MediaFile |
     current: false,
   }))
   return (
-    (videos.length
-      ? disclosure(
-          { id: `${name}-videos`, label: 'Ver o vídeo do teste', kind: 'more' },
-          `<div class="v2-clips">${videos.map(clip).join('')}</div>`,
-        )
-      : '') +
+    clips(`${name}-video`, 'Ver o vídeo do problema', own) +
+    clips(
+      `${name}-videos`,
+      own.length ? `Outros vídeos do teste (${others.length})` : 'Ver o vídeo do teste',
+      others,
+    ) +
     (frames.length
       ? disclosure(
           {
             id: `${name}-telas`,
-            label: `${main ? 'Outras telas' : 'Telas'} (${frames.length})`,
+            label: `${picture ? 'Outras telas' : 'Telas'} (${frames.length})`,
             kind: 'more',
           },
           film(frames),
@@ -92,7 +95,7 @@ function otherMedia(name: string, media: readonly MediaFile[], main: MediaFile |
 
 /** Everything that one test recorded on the screen, or empty when it only used the API. */
 export const recordedMedia = (id: string, name: string, files: readonly string[]) =>
-  otherMedia(name, mediaOf(id, files), undefined)
+  otherMedia(name, mediaOf(id, files))
 
 /** Whether the previous version already had the same result, in one sentence. */
 function beforeText({ before, after, wanted }: Evidence) {
@@ -156,7 +159,7 @@ const ruleOf = ({ rule, source }: Defect) =>
 export function defectBlock(id: string, defect: Defect, name: string) {
   const { title, effect, asked, evidence } = defect
   const media = evidence ? mediaOf(id, evidence.files) : []
-  const main = pictureOf(media)
+  const main = media.find(({ file }) => file === evidence?.picture)
   return block(
     { id: name, icon: 'bug', title, asideHtml: originMark(defect) },
     `<p class="v2-finding v2-literal">${esc(effect)}</p>`,
@@ -165,6 +168,6 @@ export function defectBlock(id: string, defect: Defect, name: string) {
     evidence ? comparison(defect, evidence) : '<p>O registro desta prova não foi encontrado.</p>',
     ruleOf(defect),
     evidence ? stepsOf(name, evidence) : '',
-    otherMedia(name, media, main),
+    otherMedia(name, media, evidence),
   )
 }

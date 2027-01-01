@@ -39,6 +39,8 @@ export const sampleDefect = (change: Partial<Defect> = {}): Defect => ({
     before: 20,
     after: 10,
     wanted: 20,
+    picture,
+    video,
     files: [picture, later, before, video],
   },
   ...change,

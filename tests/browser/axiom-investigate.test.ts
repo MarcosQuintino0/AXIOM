@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { statSync, writeFileSync } from 'node:fs'
+import { readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 
@@ -69,4 +69,12 @@ void test('a screen leaves its picture, its video and no way out of the computer
       const file = line.files.find((it) => it.includes(`-${kind}-`) && it.endsWith(type))
       assert.ok(file && statSync(join(output, file)).size > 1000, `${kind} ${type}`)
     }
+  // Nothing else of the films stays, because they take most of the space.
+  const films = readdirSync(join(output, 'provas'), { recursive: true, encoding: 'utf8' })
+    .map((name) => `provas/${name.replaceAll('\\', '/')}`)
+    .filter((name) => name.endsWith('.webm'))
+  assert.deepEqual(
+    films.filter((name) => !line.files.includes(name)),
+    [],
+  )
 })
