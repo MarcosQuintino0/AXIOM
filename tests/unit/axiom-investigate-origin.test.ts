@@ -98,6 +98,13 @@ void test('a defect behind an action that the previous version refused is not an
   const path = (first: Step | undefined, ...checks: Check[]) =>
     ran([...(first ? [first] : []), then], checks)
   assert.equal(originIn(path(before.steps[0], late), path(after.steps[0], late)), 'indeterminada')
+  // No, zero and empty are also what a missing action gives.
+  for (const got of [0, '', [], {}, false]) {
+    const counted = check('desconto', false, 1, got)
+    const list = (status: number) => ran([step(1, 'GET /cupons', {}, status)], [counted])
+    assert.equal(originIn(list(404), list(200)), 'indeterminada', JSON.stringify(got))
+    assert.equal(originIn(list(200), list(200)), 'antes')
+  }
   // The same wrong value in both is old, whatever else the test opened on the way.
   const total = check('desconto', false, 2, 5)
   const opened = (status: number) =>
@@ -267,10 +274,29 @@ void test('a failure that repeats is never hidden by another one that comes and 
   assert.equal(originOf(list[0]!, found), 'mudou')
 })
 
+void test('a change that no check saw is told once, and one that was seen is not', () => {
+  const change = (file: string, test = false) => {
+    return { file, functions: ['Cancel'], lines: [], added: 1, removed: 1, test, generated: false }
+  }
+  const looked = (passed: boolean, got: unknown) => ran([], [check('saldo', passed, 0, got)])
+  const shown = (own: TestResult, changes = [change('src/creditos.php')]) =>
+    secondLook({ own: [own], changes, saved: [], rules: [], others: 0, keep: () => undefined })
+  const same = result(looked(true, 5), looked(true, 5))
+  assert.match(shown(same), /ainda não apareceu:\n- src\/creditos\.php: Cancel/)
+  assert.match(shown(result(looked(false, 3), looked(false, 3))), /ainda não apareceu/)
+  assert.equal(shown(result(looked(true, 5), looked(false, 3))), '')
+  assert.equal(shown(result(looked(false, 2), looked(false, 3))), '')
+  // With nothing to compare or only tests in the change, there is nothing to say.
+  assert.equal(shown(result(undefined, looked(true, 5))), '')
+  assert.equal(shown(same, [change('tests/creditos.php', true)]), '')
+})
+
 void test('what came from the memory says which versions ran and fits in one answer', () => {
   const kept: string[] = []
   const shown = (saved: TestResult[]) =>
     secondLook({
+      own: [],
+      changes: [],
       saved: saved.map((it) => ({ ...it, saved: true })),
       rules: [],
       others: 0,

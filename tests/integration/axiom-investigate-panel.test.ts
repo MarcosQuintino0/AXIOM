@@ -93,7 +93,7 @@ test('one field starts an investigation and its page ends with the opinion', asy
   assert.match(html, /Esperado<\/small><strong>20<[\s\S]*Obtido<\/small><strong>10</)
   assert.match(html, /Na versão anterior estava certo: 20\./)
   assert.match(html, /POST \/itens como ana, 3 vezes → 201 \(3\)/)
-  assert.match(html, /tinha nos mesmos testes[\s\S]*desconto sumiu \(era 5\)/)
+  assert.match(html, /tinha nesses testes e sumiu[\s\S]*desconto sumiu \(era 5\)/)
   assert.match(html, /O que saiu e por que está certo \(1\)[\s\S]*iguais \(passos 2, 4\)/)
   assert.match(html, /Fuso &lt;b&gt;errado&lt;\/b&gt;[\s\S]*Lido no código/)
   assert.match(html, /Funciona, e já funcionava antes/)

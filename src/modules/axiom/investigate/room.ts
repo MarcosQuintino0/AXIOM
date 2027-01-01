@@ -358,9 +358,10 @@ export class Room {
     const { sources, knowledge } = this.settings
     // Without a delivery to judge, the last commit says nothing about the subject.
     const changes = judges(opinion.kind) ? this.changes : []
+    const own = [...this.results.values()]
     const subject = [
       JSON.stringify(opinion),
-      ...[...this.results.values()].flatMap(({ title, after }) => [
+      ...own.flatMap(({ title, after }) => [
         title,
         ...after.steps.map(({ label }) => label),
         ...after.checks.map(({ name, rule }) => `${name} ${rule}`),
@@ -372,7 +373,9 @@ export class Room {
     )
     const saved = await this.remember(changes, subject)
     const near = missingRules(documentation, changes, subject)
-    return secondLook({ saved, keep: this.keepWhole, ...near })
+    // Who looks for defects and compares two versions wants to know what the newer one did.
+    const compared = opinion.kind === 'pergunta' ? [] : this.changes
+    return secondLook({ own, changes: compared, saved, keep: this.keepWhole, ...near })
   }
 
   /** Run again, in both versions, the tests of other investigations that go through the same place. */

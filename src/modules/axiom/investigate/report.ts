@@ -10,6 +10,7 @@ import {
   failedIn,
   isAsked,
   isBlamed,
+  lossKind,
   type Origin,
   originOf,
   regressions,
@@ -224,8 +225,21 @@ function doubtTexts({ opinion, results }: Room) {
   })
 }
 
+/** The same thing gone in other tests, when the investigator said that it is an effect of this. */
+function effectsOf(tests: readonly string[], { opinion, results }: Room) {
+  const losses = [...results.values()].flatMap(({ id, differences }) =>
+    differences.filter(({ lost }) => lost.length).map((it) => ({ ...it, id, kind: lossKind(it) })),
+  )
+  const own = new Set(losses.filter(({ id }) => tests.includes(id)).map(({ kind }) => kind))
+  return losses
+    .filter(({ id, kind }) => !tests.includes(id) && own.has(kind))
+    .filter(({ id, step }) => isBlamed(opinion?.explanations[`${id}#${step}`]))
+    .flatMap(({ label, lost }) => lost.map((line) => `${label}: ${line}`))
+}
+
 /** What is gone in the tests of one accusation, unless the investigator explained it as right. */
-function lostIn({ proofs }: Accusation, { opinion, results }: Room) {
+function lostIn({ proofs }: Accusation, room: Room) {
+  const { opinion, results } = room
   const tests = [...new Set(proofs.map(({ test }) => test))]
   const lines = tests.flatMap((id) =>
     (results.get(id)?.differences ?? []).flatMap(({ step, lost }) => {
@@ -233,7 +247,7 @@ function lostIn({ proofs }: Accusation, { opinion, results }: Room) {
       return why && !isBlamed(why) ? [] : lost
     }),
   )
-  return [...new Set(lines)]
+  return [...new Set([...lines, ...effectsOf(tests, room)])]
 }
 
 /** Old, but in one of its tests something left and the investigator says that it is right. */

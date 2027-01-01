@@ -152,11 +152,22 @@ void test('an old defect that reaches a case that used to work is a new one ther
   assert.match(reportText(report), /## Defeitos que já existiam[^]*\(já existia antes\)/)
   assert.match(reportText(report), /O que saiu e por que está certo[^]*a lista só vai até sexta/)
   const inTests =
-    /O que a versão anterior tinha nos mesmos testes:\n\n- mostrava: Reserva de sábado/
+    /O que a versão anterior tinha nesses testes e sumiu:\n\n- mostrava: Reserva de sábado/
   assert.doesNotMatch(reportText(report), inTests)
   // A second thing in the same test is not hidden behind the title of the defect.
   const second = { ...told, explicacoes: { 'a#5': 'defeito: o sábado sumiu' } }
   assert.match(reportText(reported(second)), inTests)
+  // The same loss in another test, told as an effect of this defect, also reaches the person.
+  const other = {
+    step: '2',
+    label: 'GET /nota',
+    lost: ['mostrava: Reserva de sábado'],
+    changed: [],
+  }
+  room.results.set('b', { ...resultOf([look('ok', 1, 1)], [look('ok', 1, 1)], [other]), id: 'b' })
+  const effect = { ...told, explicacoes: { ...told.explicacoes, 'b#2': 'defeito: o sábado some' } }
+  assert.match(reportText(reported(effect)), /GET \/nota: mostrava: Reserva de sábado/)
+  assert.doesNotMatch(reportText(reported(told)), /GET \/nota/)
 })
 
 void test('the title never says only approved when the request failed or a good test left', () => {

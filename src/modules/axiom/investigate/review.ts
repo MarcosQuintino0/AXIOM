@@ -74,6 +74,9 @@ export function situationOf({ proofs }: Demand, results: Results): Situation {
 const fixed = (result: TestResult, check: Check) =>
   check.passed && twin(result, check)?.passed === false
 const isAbsent = ({ got }: Check) => got === null || got === undefined
+/** No, zero and empty are what a test gets from an action that does not exist. */
+const isEmpty = ({ got }: Check) =>
+  !got || (typeof got === 'object' && Object.keys(got).length === 0)
 /** Whether the test went through something that did not exist in the previous version. */
 const meetsNew = (result: TestResult, { after }: Check) =>
   result.after.checks.some((check) => fixed(result, check) && isAbsent(twin(result, check)!)) ||
@@ -89,8 +92,8 @@ const wasRefused = (ran: Ran | undefined, check: Check) =>
 function neverThere(result: TestResult, old: Check, now: Check) {
   const same = isDeepStrictEqual(old.got, now.got)
   if (isAbsent(old)) return !same || meetsNew(result, now)
-  // The same wrong value is the same defect. A plain "no" tells less, so the action decides.
-  if (same && old.got !== false) return false
+  // The same wrong value is the same defect. An empty one tells less, so the action decides.
+  if (same && !isEmpty(old)) return false
   return wasRefused(result.before, old) && !wasRefused(result.after, now)
 }
 
@@ -253,7 +256,7 @@ export const isBlamed = (why = '') =>
   /^defeito\b(?! (?:antigo )?(?:corrigido|resolvido)(?!.*\bparte\b))/i.test(why)
 
 /** What left, without the place in the answer, so that one reason serves every screen that shows it. */
-function lossKind({ label, lost }: Pick<Difference, 'label' | 'lost'>) {
+export function lossKind({ label, lost }: Pick<Difference, 'label' | 'lost'>) {
   // Two actions that are refused now are two losses, even with the same message.
   if (isClosed({ lost })) return `${withoutIds(label)} ${lost.join()}`
   const sizes = / tinha \d+ e ficou com \d+/

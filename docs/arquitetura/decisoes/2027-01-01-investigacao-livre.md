@@ -22,7 +22,7 @@ Alternativas descartadas:
 
 - **Sem plano.** A instrução diz qual pergunta cada tipo de pedido responde, como investigar e quando parar. Os comandos são `git`, `ambiente`, `testar` e `conferir`.
 - **Quatro tipos de pedido:** chamado, liberação, tela ou área e pergunta. Os dois primeiros são aprovados ou reprovados.
-- **O programa fala depois.** No primeiro `conferir`, uma vez só, a AXIOM roda os testes guardados nas duas versões e mostra só o que deu diferente, falhou ou não rodou, com as regras que a IA não citou. Sem novidade, o parecer segue direto. Nada disso é obrigação.
+- **O programa fala depois.** No primeiro `conferir`, uma vez só, a AXIOM roda os testes guardados nas duas versões e mostra só o que deu diferente, falhou ou não rodou, com as regras que a IA não citou. Se nenhuma verificação respondeu diferente nas duas versões, ela avisa que o efeito da mudança ainda não apareceu e mostra o que mudou. Isso não é uma pergunta fixa: vem do registro dos testes, e em 13 investigações de treino só apareceria nas duas que perderam a regressão. Sem novidade, o parecer segue direto. Nada disso é obrigação.
 - **Explicação só do que sumiu, falhou ou virou acusação.** O que apenas mudou de valor aparece na resposta do teste e não volta como cobrança. A mesma perda em vários passos é uma linha só.
 - **Problema notado tem lugar.** O parecer separa defeito novo, defeito que já existia e suspeita sem prova.
 - **Aprovar exige prova própria.** Chamado e liberação só são aprovados com o que a entrega promete provado por um teste desta investigação. Um teste da memória ajuda, mas sozinho não aprova. Um defeito novo provado reprova, e o parecer não pode fechar como inconclusivo.
@@ -33,6 +33,10 @@ Alternativas descartadas:
 - **A memória guarda passos, nunca resultados.** Todo teste de um parecer aceito fica guardado. Ele só acrescenta verificação.
 
 Continuam valendo as demais regras da decisão anterior: registro feito pela AXIOM, comparação com o ponto de onde a entrega saiu, terminal limitado, internet desligada, receita por produto e nenhum teto de tempo, custo ou ações.
+
+## Limite conhecido
+
+Quando um teste tem duas verificações com o mesmo nome, uma que sempre falha e outra que varia, a AXIOM não sabe qual é qual. O defeito aparece como "mudou com a entrega", a aprovação sai com ressalva e uma pessoa decide.
 
 ## Consequências
 

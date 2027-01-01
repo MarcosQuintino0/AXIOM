@@ -35,7 +35,7 @@ function stepText({ label, who, sent, times, answers }: StepGroup) {
 }
 
 /** Above what left in the same tests, beyond the value that proves the defect. */
-export const lostText = 'O que a versão anterior tinha nos mesmos testes'
+export const lostText = 'O que a versão anterior tinha nesses testes e sumiu'
 
 /** Defects born in the delivery apart from the older ones, which a person decides about in another moment. */
 export const newDefects = (defects: readonly Defect[]) =>
