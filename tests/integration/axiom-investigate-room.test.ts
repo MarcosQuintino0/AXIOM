@@ -130,10 +130,17 @@ void test('a date of the first start is the same in both versions, even when one
   prepareWith(product, "setTimeout(() => {}, process.argv[1] === 'anterior' ? 4000 : 0)")
   const { room, write } = await roomOf(product)
   await room.command('ambiente', [])
-  write('inicio.mjs', "export default async ({ pedir }) => { await pedir('GET /inicio') }\n")
+  // Each version has its own port, which a printed address also shows.
+  const test = `export default async ({ pedir, mostrar, url }) => {
+  await pedir('GET /inicio')
+  mostrar('endereço', { link: url + '/itens/1' })
+}
+`
+  write('inicio.mjs', test)
   await room.command('testar', ['trabalho/inicio.mjs'])
   const result = room.results.get('inicio')
   assert.match(JSON.stringify(result?.after.steps[0]?.body), /criadoEm/)
+  assert.match(JSON.stringify(result?.after.steps[1]?.body), /http:\/\/\w+\/itens\/1/)
   assert.deepEqual(result?.differences, [])
 })
 

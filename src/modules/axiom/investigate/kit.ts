@@ -267,7 +267,9 @@ class Session {
 
   /** Keep a value to compare between the versions, when no rule says what it should be. */
   readonly mostrar = (name: string, value: unknown) => {
-    this.add({ kind: 'valor', label: name, who: '', body: plain(value) })
+    // type rationale: the same JSON value, with the addresses of this run replaced in its texts.
+    const body = JSON.parse(this.neutral(JSON.stringify(plain(value)))) as unknown
+    this.add({ kind: 'valor', label: name, who: '', body })
   }
 
   /** Open the product in a browser, already signed in as the person. */
