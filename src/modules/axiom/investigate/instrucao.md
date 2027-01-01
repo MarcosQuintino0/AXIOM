@@ -25,6 +25,6 @@ Como investigar:
 
 Um caso que funcionava e parou é defeito novo, mesmo que um caso parecido já falhasse antes.
 Se um botão mudou de nome ou de lugar, ache o novo caminho e termine a tarefa.
-Antes de acusar, confirme que a recusa veio do produto, e não do seu teste.
+Antes de acusar, confirme que os passos anteriores do teste deram certo e que a recusa veio do produto, e não do seu teste.
 
 No fim, escreva o parecer e rode `conferir`. O programa mostra o que pode ter faltado: teste o que fizer sentido e entregue.
