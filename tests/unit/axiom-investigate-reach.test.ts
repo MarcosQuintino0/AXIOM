@@ -100,7 +100,7 @@ void test('each language fills a name in its own way', () => {
     assert.deepEqual(filledBy(other), [])
 })
 
-void test('a change tells its new lines, and only a search gets the usual weak points', () => {
+void test('a change tells its new lines, and with nothing new the last step shows nothing', () => {
   const diff = `diff --git a/src/painel.php b/src/painel.php
 --- a/src/painel.php
 +++ b/src/painel.php
@@ -115,7 +115,5 @@ void test('a change tells its new lines, and only a search gets the usual weak p
   const kinds = ['chamado', 'liberacao', 'busca', 'pergunta'] as const
   assert.deepEqual(kinds.map(judges), [true, true, false, false])
   const nothing = { saved: [], rules: [], others: 0, keep: () => undefined }
-  const shown = kinds.map((kind) => secondLook({ kind, ...nothing }))
-  assert.deepEqual(shown.map(Boolean), [false, false, true, false])
-  assert.match(shown[2] ?? '', /texto difícil/)
+  assert.equal(secondLook(nothing), '')
 })

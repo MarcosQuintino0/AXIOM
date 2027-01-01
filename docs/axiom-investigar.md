@@ -11,35 +11,35 @@ Não há mais nenhum passo até o parecer. O painel roda uma investigação por 
 
 ## O que acontece
 
-| Passo | O que acontece |
-| --- | --- |
-| Entender | A IA lê o pedido, as imagens, o código, o Acervo e os chamados antigos e acha a entrega no Git |
-| Subir as versões | A AXIOM sobe a entregue e a anterior em cópias descartáveis, com os mesmos dados, enquanto a IA lê |
-| Investigar | A IA testa o que quiser, do jeito que quiser, e anota todo problema que achar, novo ou antigo. Cada teste roda nas duas versões, do estado inicial, e a AXIOM mostra tudo o que mudou |
-| Ver o que faltou | Só depois do primeiro parecer, a AXIOM roda sozinha os testes guardados de outras investigações e mostra o que deu diferente, falhou ou não rodou, e as regras que a IA não citou. Em uma busca, lembra também onde telas costumam quebrar. Sem novidade, não mostra nada. A IA testa mais se fizer sentido |
-| Conferir as provas | A AXIOM recusa o que os testes não sustentam e pede explicação do que sumiu de uma versão para a outra |
+| Passo              | O que acontece                                                                                                                                                                                                                                     |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Entender           | A IA lê o pedido, as imagens, o código, o Acervo e os chamados antigos e acha a entrega no Git                                                                                                                                                     |
+| Subir as versões   | A AXIOM sobe a entregue e a anterior em cópias descartáveis, com os mesmos dados, enquanto a IA lê                                                                                                                                                 |
+| Investigar         | A IA testa o que quiser, do jeito que quiser, e anota todo problema que achar, novo ou antigo. Cada teste roda nas duas versões, do estado inicial, e a AXIOM mostra tudo o que mudou                                                              |
+| Ver o que faltou   | Só depois do primeiro parecer, a AXIOM roda sozinha os testes guardados de outras investigações e mostra o que deu diferente, falhou ou não rodou, e as regras que a IA não citou. Sem novidade, não mostra nada. A IA testa mais se fizer sentido |
+| Conferir as provas | A AXIOM recusa o que os testes não sustentam e pede explicação do que sumiu de uma versão para a outra                                                                                                                                             |
 
 Há quatro tipos de pedido. A IA reconhece o tipo pelo texto:
 
-| Pedido | O parecer responde |
-| --- | --- |
-| Chamado | Atendeu? Quebrou algo? |
-| Liberação | Dá para liberar? |
-| Tela ou área | O que está quebrado? |
-| Pergunta | É regra ou defeito? |
+| Pedido       | O parecer responde     |
+| ------------ | ---------------------- |
+| Chamado      | Atendeu? Quebrou algo? |
+| Liberação    | Dá para liberar?       |
+| Tela ou área | O que está quebrado?   |
+| Pergunta     | É regra ou defeito?    |
 
 O código original só é lido. O teste não sai deste computador, e o sistema sob teste recebe uma rede que recusa a internet.
 
 ## Ler o parecer
 
-| Resultado | Quando |
-| --- | --- |
-| Aprovado | O pedido foi provado e nada novo quebrou |
-| Aprovado com ressalva | Há uma perda que a documentação, o Acervo aprovado ou um texto do próprio produto já avisava antes da entrega, algo que já estava errado antes passou a falhar de outro jeito ou um teste que passava antes foi descartado. Uma pessoa decide |
-| Aprovado sem comparar com a versão anterior | O pedido foi provado, mas só a versão entregue rodou. Uma regressão pode ter passado |
-| Reprovado | O pedido não foi atendido, ou a entrega criou um defeito. Em "dá para liberar?", reprova só o defeito novo ou o que a entrega promete e não faz, e o que já existia aparece à parte. Um defeito antigo que passou a acontecer onde antes funcionava é novo |
-| Inconclusivo | Faltou prova. O parecer diz qual |
-| Defeitos encontrados, Nenhum defeito encontrado ou Respondido | Busca e pergunta, que não têm entrega para aprovar |
+| Resultado                                                     | Quando                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Aprovado                                                      | O pedido foi provado e nada novo quebrou                                                                                                                                                                                                                   |
+| Aprovado com ressalva                                         | Há uma perda que a documentação, o Acervo aprovado ou um texto do próprio produto já avisava antes da entrega, algo que já estava errado antes passou a falhar de outro jeito ou um teste que passava antes foi descartado. Uma pessoa decide              |
+| Aprovado sem comparar com a versão anterior                   | O pedido foi provado, mas só a versão entregue rodou. Uma regressão pode ter passado                                                                                                                                                                       |
+| Reprovado                                                     | O pedido não foi atendido, ou a entrega criou um defeito. Em "dá para liberar?", reprova só o defeito novo ou o que a entrega promete e não faz, e o que já existia aparece à parte. Um defeito antigo que passou a acontecer onde antes funcionava é novo |
+| Inconclusivo                                                  | Faltou prova. O parecer diz qual                                                                                                                                                                                                                           |
+| Defeitos encontrados, Nenhum defeito encontrado ou Respondido | Busca e pergunta, que não têm entrega para aprovar                                                                                                                                                                                                         |
 
 Cada defeito traz os passos, o esperado, o obtido e o valor na versão anterior. Defeito de tela traz também o print com o lugar circulado e o vídeo. O parecer separa quatro coisas: o defeito novo, o que já existia, a suspeita que nenhum teste provou e o que ficou sem testar. Ele também lista os testes descartados, com o motivo, e diz quais vieram de outras investigações.
 

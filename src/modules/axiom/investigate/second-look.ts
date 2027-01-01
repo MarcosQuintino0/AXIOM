@@ -3,19 +3,8 @@
  * comes before the investigation narrows it. Nothing here is an obligation: the review has its own.
  */
 import { fitTexts, type Keep, resultText } from './answer.js'
-import type { Opinion } from './opinion.js'
 import { failures, regressions, type TestResult } from './review.js'
 import type { Rule } from './rules.js'
-
-/** A search has no change to follow, so these say where a screen that looks fine usually breaks. */
-const ofSearches = [
-  'cada campo com texto difícil, relido depois de salvar: acento, aspas, < e &, só espaços, muito longo e vazio',
-  'o que a tela mostra e oferece bate com o que o sistema aceita, em cada situação do dado',
-  'a mesma coisa duas vezes: salvar de novo, item ou pessoa repetida, pedido enviado outra vez',
-  'voltar atrás: desfazer, cancelar, excluir e reabrir, e o que dependia disso',
-  'as bordas: começo e fim exatos, zero, máximo, virada do dia e do mês',
-  'quem pode e quem não pode fazer cada ação, pela tela e pelo serviço',
-]
 
 /** Letters for the tests with news, because the rules and the review come in the same answer. */
 const longestNews = 14_000
@@ -71,7 +60,6 @@ function savedText(results: readonly TestResult[], keep: Keep) {
 }
 
 export interface Missing {
-  kind: Opinion['kind']
   /** Tests of other investigations that AXIOM ran now. */
   saved: readonly TestResult[]
   rules: readonly Rule[]
@@ -81,7 +69,7 @@ export interface Missing {
 }
 
 /** The whole text, or empty when there is nothing to show. */
-export function secondLook({ kind, saved, rules, others, keep }: Missing) {
+export function secondLook({ saved, rules, others, keep }: Missing) {
   const more = others ? [`e mais ${others} trechos parecidos na documentação`] : []
   const parts = [
     ...savedText(saved, keep),
@@ -93,10 +81,6 @@ export function secondLook({ kind, saved, rules, others, keep }: Missing) {
         }),
         ...more,
       ],
-    ),
-    ...listed(
-      'Onde casos parecidos costumam quebrar. Teste o que existe aqui e você ainda não testou:',
-      kind === 'busca' ? ofSearches : [],
     ),
   ]
   return parts.join('\n\n')

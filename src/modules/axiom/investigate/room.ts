@@ -364,7 +364,7 @@ export class Room {
     )
     const saved = await this.remember(changes, subject)
     const near = missingRules(documentation, changes, subject)
-    return secondLook({ kind: opinion.kind, saved, keep: this.keepWhole, ...near })
+    return secondLook({ saved, keep: this.keepWhole, ...near })
   }
 
   /** Run again, in both versions, the tests of other investigations that go through the same place. */
