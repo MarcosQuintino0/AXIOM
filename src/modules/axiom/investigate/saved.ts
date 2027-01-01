@@ -39,6 +39,10 @@ function decode(value: unknown): SavedTest | undefined {
   }
 }
 
+/** What a delivery changed by itself, without its tests and what a program generated. */
+const ownFiles = (changes: readonly Change[]) =>
+  changes.filter((it) => !it.test && !it.generated).map(({ file }) => file)
+
 /** Saved tests of one product, each one in a folder with the note and the file. */
 export class SavedTests {
   constructor(private readonly folder: string) {}
@@ -64,18 +68,20 @@ export class SavedTests {
     ]
     const key = JSON.stringify([steps, ran.checks.map(({ name }) => name)])
     const id = createHash('sha256').update(key).digest('hex').slice(0, 10)
-    const files = changes.filter((it) => !it.test && !it.generated).map(({ file }) => file)
+    // A test that is kept again also belongs to what this delivery changed.
+    const known = this.list().find((it) => it.id === id)?.files ?? []
+    const files = [...new Set([...known, ...ownFiles(changes)])]
     const note: SavedTest = { id, title, files, steps, watch, savedAt: new Date().toISOString() }
     copyTest(file, join(this.folder, id), 'teste.mjs')
     writeFileSync(join(this.folder, id, 'nota.json'), JSON.stringify(note, undefined, 2))
     return id
   }
 
-  /** Tests that speak of the same files or of the same subject, the closest first. */
-  related(changes: readonly Change[], plan: string): SavedTest[] {
+  /** Tests born in the same files, or that do the same actions and speak of the same subject. */
+  related(changes: readonly Change[], subject: string): SavedTest[] {
     const all = this.list()
-    const touched = new Set(changes.map(({ file }) => file))
-    const wanted = new Map(roots(plan).map((root) => [root, 1]))
+    const touched = new Set(ownFiles(changes))
+    const wanted = new Map(roots(subject).map((root) => [root, 1]))
     const texts = all.map(({ title, steps, watch }) => [title, ...steps, ...watch].join('\n'))
     const order = rank(texts, wanted)
     const best = order[0]?.score ?? 0

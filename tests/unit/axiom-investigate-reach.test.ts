@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { readDiff } from '../../src/modules/axiom/investigate/changes.js'
-import { judges, standing } from '../../src/modules/axiom/investigate/plan.js'
+import { judges } from '../../src/modules/axiom/investigate/opinion.js'
 import { filledBy, reachOf } from '../../src/modules/axiom/investigate/reach.js'
+import { reminders } from '../../src/modules/axiom/investigate/second-look.js'
 
 const panel = `class Panel
 {
@@ -112,13 +113,11 @@ void test('the plan of a ticket asks for what receives the new value', () => {
 `
   assert.deepEqual(readDiff(diff)[0]?.lines, [6, 21, 22])
   const reaches = [{ file: 'src/painel.php', names: ['$today'] }]
-  const items = standing('chamado', reaches)
-  assert.match(items.at(-1)?.text ?? '', /\$today em painel\.php/)
-  assert.equal(standing('conferencia', []).length, items.length - 1)
-  assert.match(standing('busca', reaches)[0]?.text ?? '', /texto difícil/)
-  assert.deepEqual(standing('pergunta', reaches), [])
-  assert.deepEqual(
-    ['chamado', 'conferencia', 'busca'].map((kind) => judges(kind as 'busca')),
-    [true, true, false],
-  )
+  const lines = reminders('chamado', reaches)
+  assert.match(lines.at(-1) ?? '', /\$today em painel\.php/)
+  assert.equal(reminders('liberacao', []).length, lines.length - 1)
+  assert.match(reminders('busca', reaches)[0] ?? '', /texto difícil/)
+  assert.deepEqual(reminders('pergunta', reaches), [])
+  const kinds = ['chamado', 'liberacao', 'busca', 'pergunta'] as const
+  assert.deepEqual(kinds.map(judges), [true, true, false, false])
 })

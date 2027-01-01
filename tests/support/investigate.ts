@@ -38,7 +38,7 @@ export function listar(lista) {
 }
 createServer(async (request, response) => {
   const reply = (status, body) => response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
-  if (request.url === '/pronto') return reply(200, { ok: true })
+  if (request.url === '/pronto') return reply(200, { ok: true, modo: process.env.MODO })
   if (request.url === '/inicio') return reply(200, JSON.parse(readFileSync(first, 'utf8')))
   if (request.url === '/') return response.writeHead(200, { 'content-type': 'text/html' }).end('<h1>Carrinho</h1><p>Total: ' + somar(itens) + '</p>')
   if (!request.headers.authorization) return reply(401, { erro: 'entre' })
@@ -100,6 +100,7 @@ export function syntheticProduct(test: TestContext) {
         },
       ],
       pessoas: { ana: 'cliente' },
+      configuracoes: { noite: { descricao: 'loja à noite', ambiente: { MODO: 'noite' } } },
       privado: '/itens',
       desligado: ['envio de e-mail'],
     }),

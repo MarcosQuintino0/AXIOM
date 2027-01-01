@@ -1,5 +1,8 @@
 /** The two versions of the product side by side, from the build to the last test. */
+import { readFileSync } from 'node:fs'
+
 import type { Instance, Ran } from './bench.js'
+import { type Setup, setupOf } from './recipe.js'
 
 /**
  * Do the same work on each item, a few at a time, and keep the order of the answers. After a failure
@@ -28,44 +31,77 @@ export async function aFewAtOnce<Item, Answer>(
   return answers
 }
 
-/** It starts to build at once, so that the investigator reads and plans in the meantime. */
+/** Open the versions after the build, and close them if one does not work. */
+async function raise(versions: readonly Instance[], built: Promise<unknown>) {
+  try {
+    await built
+    await Promise.all(versions.map((it) => it.fill()))
+  } catch (error) {
+    await Promise.all(versions.map((it) => it.close()))
+    throw error
+  }
+}
+
+interface Raised {
+  versions: readonly [Instance, Instance | undefined]
+  ready: Promise<void>
+}
+const present = ([after, before]: Raised['versions']) => (before ? [after, before] : [after])
+
+/** It starts to build at once, so that the investigator reads in the meantime. */
 export class Pair {
-  private readonly ready: Promise<void>
+  private readonly built: Promise<unknown>
+  private readonly usual: Raised
+  /** Other setups of the recipe, each one opened by the first test that asks for it. */
+  private readonly others = new Map<string, Raised>()
 
   constructor(
-    private readonly after: Instance,
-    private readonly before: Instance | undefined,
+    after: Instance,
+    before: Instance | undefined,
+    private readonly setups: Readonly<Record<string, Setup>> = {},
   ) {
-    this.ready = this.raise()
-    // The first test receives the failure. Nobody may ask for one.
-    this.ready.catch(() => undefined)
-  }
-
-  private get versions() {
-    return [this.after, this.before].filter((it) => it !== undefined)
-  }
-
-  private async raise() {
-    const builds = this.versions.map((it) => it.build())
-    try {
-      await Promise.all(builds)
-      await Promise.all(this.versions.map((it) => it.fill()))
-    } catch (error) {
+    const versions = [after, before] as const
+    const builds = present(versions).map((it) => it.build())
+    this.built = Promise.all(builds).catch(async (error: unknown) => {
       // The other version may still be building, and closing makes it stop.
-      await Promise.all(this.versions.map((it) => it.close()))
+      await Promise.all(present(versions).map((it) => it.close()))
       await Promise.allSettled(builds)
       throw error
-    }
+    })
+    this.usual = this.open(versions)
   }
 
-  /** Run one test in both versions, from the initial data. */
+  private open(versions: Raised['versions']): Raised {
+    const ready = raise(present(versions), this.built)
+    // The first test receives the failure. Nobody may ask for one.
+    ready.catch(() => undefined)
+    return { versions, ready }
+  }
+
+  private inSetup(name: string): Raised {
+    if (!name) return this.usual
+    const setup = this.setups[name]
+    const names = Object.keys(this.setups).join(', ') || 'nenhuma'
+    if (!setup) throw new Error(`A receita não tem a configuração "${name}". Existem: ${names}.`)
+    const known = this.others.get(name)
+    if (known) return known
+    const [after, before] = this.usual.versions
+    const opened = this.open([after.inSetup(setup), before?.inSetup(setup)])
+    this.others.set(name, opened)
+    return opened
+  }
+
+  /** Run one test in both versions, from the initial data and in the setup that it asks for. */
   async run(file: string, folder: string): Promise<[Ran, Ran | undefined]> {
-    await this.ready
-    return Promise.all([this.after.run(file, folder), this.before?.run(file, folder)])
+    const { versions, ready } = this.inSetup(setupOf(readFileSync(file, 'utf8')))
+    await ready
+    const [after, before] = versions
+    return Promise.all([after.run(file, folder), before?.run(file, folder)])
   }
 
   async close() {
-    await Promise.all(this.versions.map((it) => it.close()))
-    await this.ready.catch(() => undefined)
+    const all = [this.usual, ...this.others.values()]
+    await Promise.all(all.flatMap(({ versions }) => present(versions).map((it) => it.close())))
+    await Promise.allSettled(all.map(({ ready }) => ready))
   }
 }

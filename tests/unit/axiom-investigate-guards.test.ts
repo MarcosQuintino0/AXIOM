@@ -12,7 +12,7 @@ import { differences, noiseOf } from '../../src/modules/axiom/investigate/compar
 import { folderName } from '../../src/modules/axiom/investigate/copies.js'
 import { readGit } from '../../src/modules/axiom/investigate/git-reader.js'
 import type { Check, Step } from '../../src/modules/axiom/investigate/kit.js'
-import { type Opinion, readOpinion, readPlan } from '../../src/modules/axiom/investigate/plan.js'
+import { type Opinion, readOpinion } from '../../src/modules/axiom/investigate/opinion.js'
 import { start } from '../../src/modules/axiom/investigate/processes.js'
 import { checkRecipe } from '../../src/modules/axiom/investigate/recipe.js'
 import { pendingOf, verdictName } from '../../src/modules/axiom/investigate/report.js'
@@ -116,12 +116,13 @@ void test('a printed value is told only when no answer already says the same', (
   assert.deepEqual(told(both(1, 1), both(2, 7)), ['total: 1 → 2', 'resposta: 1 → 7'])
 })
 
-const plan = readPlan({ tipo: 'chamado', entendi: 'o total', exige: ['somar'] })
 const opinionOf = (changes: object): Opinion =>
   readOpinion({
+    tipo: 'chamado',
+    entendi: 'o total',
     veredito: 'aprovar',
     resumo: 'Certo.',
-    itens: { E1: { provas: ['a: total'] } },
+    pedido: [{ exige: 'somar', provas: ['a: total'] }],
     ...changes,
   })
 const resultOf = (before: Ran | undefined, after: Ran): TestResult => {
@@ -129,13 +130,10 @@ const resultOf = (before: Ran | undefined, after: Ran): TestResult => {
 }
 const reviewed = (result: TestResult | undefined, opinion: Opinion, more: Partial<Case> = {}) =>
   review({
-    plan,
     results: new Map(result ? [[result.id, result]] : []),
     opinion,
-    changes: [],
     failed: new Map(),
     unstable: new Map(),
-    withdrawn: [],
     written: () => false,
     ...more,
   }).join('\n')
@@ -205,7 +203,7 @@ void test('what was already wrong in another way is a reservation, and never a r
     asked: false,
     origin: 'mudou' as const,
     reduced: false,
-    changed: [],
+    lost: [],
     evidence: undefined,
   }
   const deliveries = [{ repository: 'a/b', before: 'e', after: 'f' }]
@@ -221,21 +219,10 @@ void test('what was already wrong in another way is a reservation, and never a r
   assert.equal(pendingOf({ ...report, verdict: 'reprovar' }), 0)
 })
 
-void test('a demand that left the plan asks for a reason', () => {
-  const good = resultOf(ran([{}], [['total', 0, 1]]), ran([{}], [['total', 1, 1]]))
-  const withdrawn = ['avisar o cliente']
-  assert.match(reviewed(good, opinionOf({}), { withdrawn }), /exigia "avisar o cliente"/)
-  const said = opinionOf({ duvidas: { plano: 'não é deste pedido' } })
-  assert.equal(reviewed(good, said, { withdrawn }), '')
-})
-
 void test('a search where nothing ran has no answer', () => {
-  const search = readPlan({ tipo: 'busca', entendi: 'procurar', exige: ['somar'] })
-  const empty = opinionOf({
-    veredito: 'responder',
-    itens: { E1: { situacao: 'nao-testado', nota: 'não deu' } },
-  })
-  assert.match(reviewed(undefined, empty, { plan: search }), /o veredito é inconclusivo/)
+  const pedido = [{ exige: 'somar', nota: 'não deu' }]
+  const empty = opinionOf({ tipo: 'busca', veredito: 'responder', pedido })
+  assert.match(reviewed(undefined, empty), /o veredito é inconclusivo/)
 })
 
 void test('an approval without the previous version says it in the title', () => {

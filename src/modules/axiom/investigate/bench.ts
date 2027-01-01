@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url'
 import { remove } from './copies.js'
 import type { Job, Transcript } from './kit.js'
 import { freePort, type Running, start } from './processes.js'
-import { fill, type Preparation, type Recipe, type Service } from './recipe.js'
+import { fill, type Preparation, type Recipe, type Service, type Setup } from './recipe.js'
 import { textOfTest } from './test-files.js'
 
 export type Version = 'anterior' | 'entregue'
@@ -105,12 +105,19 @@ export class Instance {
     readonly version: Version,
     /** Copy of each repository at the commit of this version. */
     private readonly copies: Readonly<Record<string, string>>,
+    /** Another way of running the same copies. */
+    private readonly setup?: Setup,
   ) {
     // A start that failed may have left files behind, so each one has its own folder.
     const bench = join(place.folder, 'bancada')
     mkdirSync(bench, { recursive: true })
     this.folder = mkdtempSync(join(bench, `${version}-`))
     this.initial = join(this.folder, 'inicial')
+  }
+
+  /** The same build with other variables. It has its own data. */
+  inSetup(setup: Setup) {
+    return new Instance(this.place, this.version, this.copies, setup)
   }
 
   /** Every program goes through here, so that closing ends all of them, also in the middle. */
@@ -223,7 +230,7 @@ export class Instance {
       porta: new URL(address).port,
       ...urls,
     })
-    const own = filledIn(service.env, values)
+    const own = filledIn({ ...service.env, ...this.setup?.env }, values)
     const running = this.launch({
       command: service.start.map((part) => fill(part, values)),
       cwd: copia,

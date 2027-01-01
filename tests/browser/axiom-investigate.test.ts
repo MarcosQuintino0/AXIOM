@@ -18,19 +18,12 @@ export default async ({ pedir, tela, foto, ver, mostrar }) => {
 }
 `
 const opinion = {
+  tipo: 'chamado',
+  entendi: 'O total na tela.',
   veredito: 'aprovar',
   resumo: 'A tela mostra o total certo.',
-  itens: {
-    E1: { provas: ['tela'] },
-    ...Object.fromEntries(
-      ['J1', 'J2', 'J3', 'R1'].map((id) => [
-        id,
-        { situacao: 'nao-se-aplica', nota: 'não é da tela' },
-      ]),
-    ),
-  },
-  diferencas: { 'tela#2': 'foi pedida' },
-  mudancas: { 'servidor.mjs': 'tela' },
+  pedido: [{ exige: 'Total certo', provas: ['tela'] }],
+  explicacoes: { 'tela#2': 'o total novo foi pedido' },
 }
 
 void test('a screen leaves its picture, its video and no way out of the computer', async (context) => {
@@ -41,14 +34,10 @@ void test('a screen leaves its picture, its video and no way out of the computer
     const work = (name: string, value: string) =>
       writeFileSync(join(output, 'sala', 'trabalho', name), value)
     await run('ambiente', product.after)
-    work(
-      'plano.json',
-      JSON.stringify({ tipo: 'chamado', entendi: 'O total na tela.', exige: ['Total certo'] }),
-    )
-    await run('plano', 'trabalho/plano.json')
     work('tela.mjs', screenTest)
     answers.push(await run('testar', 'trabalho/tela.mjs'))
     work('parecer.json', JSON.stringify(opinion))
+    await run('conferir', 'trabalho/parecer.json')
     answers.push(await run('conferir', 'trabalho/parecer.json'))
   })
   const report = await investigate(

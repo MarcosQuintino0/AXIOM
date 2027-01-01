@@ -4,8 +4,8 @@ import test from 'node:test'
 
 import { answerText } from '../../src/modules/axiom/investigate/answer.js'
 import type { Ran } from '../../src/modules/axiom/investigate/bench.js'
+import { readOpinion } from '../../src/modules/axiom/investigate/opinion.js'
 import { aFewAtOnce } from '../../src/modules/axiom/investigate/pair.js'
-import { readOpinion } from '../../src/modules/axiom/investigate/plan.js'
 import { Repeats } from '../../src/modules/axiom/investigate/repeats.js'
 
 let drawn = 0
@@ -156,6 +156,8 @@ void test('the proof of a defect runs again only when it ran once', async () => 
       () => ran({ sala: 'A' }, check(true)),
     )
   const { defects } = readOpinion({
+    tipo: 'chamado',
+    entendi: 'x',
     veredito: 'reprovar',
     resumo: 'x',
     defeitos: [{ titulo: 'Sala errada', provas: ['a: sala'] }],

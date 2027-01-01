@@ -57,12 +57,14 @@ async function talk(
   { folder, recipe, room }: Equipment,
 ) {
   const names = request.sources.map(({ name }) => name)
+  const { pictures } = request
   const first = firstMessage({
     request: request.request,
     repositories: names,
     recipe,
     knowledge: request.knowledge !== undefined,
     tickets: request.tickets.length,
+    pictures: pictures ? readdirSync(pictures).toSorted() : [],
     instruction: request.instruction,
   })
   writeFileSync(join(request.output, 'pedido.md'), first)

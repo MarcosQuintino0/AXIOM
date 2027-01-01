@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import type { Check } from '../../src/modules/axiom/investigate/kit.js'
-import { readOpinion, readPlan, standing } from '../../src/modules/axiom/investigate/plan.js'
+import { readOpinion } from '../../src/modules/axiom/investigate/opinion.js'
 import {
   pendingOf,
   type Report,
@@ -36,32 +36,49 @@ const result: TestResult = {
   after: side(old, worse),
   differences: [],
 }
-const check = (kind: string, verdict: string, ...names: string[]) =>
+const opinionOf = (kind: string, changes: object) =>
+  readOpinion({
+    tipo: kind,
+    entendi: 'Ver se dá para liberar.',
+    veredito: 'aprovar',
+    resumo: 'Certo.',
+    ...changes,
+  })
+const asked = (found: TestResult, kind: string, changes: object) =>
   review({
-    plan: readPlan({ tipo: kind, entendi: 'Ver se dá para liberar.', exige: ['bloqueio'] }),
-    results: new Map([['a', result]]),
-    opinion: readOpinion({
-      veredito: verdict,
-      resumo: 'Há defeito.',
-      itens: { E1: { provas: ['a: sala bloqueada'] } },
-      defeitos: names.map((name) => ({ titulo: name, provas: [`a: ${name}`] })),
-    }),
-    changes: [],
+    results: new Map([['a', found]]),
+    opinion: opinionOf(kind, changes),
     failed: new Map(),
     unstable: new Map(),
-    withdrawn: [],
     written: () => false,
   }).join('\n')
+const demand = (...names: string[]) => [
+  { exige: 'bloqueio', provas: names.map((name) => `a: ${name}`) },
+]
 
-void test('what was already wrong does not stop a release that nobody complained about', () => {
-  assert.match(check('chamado', 'aprovar', 'sala bloqueada'), /o veredito é reprovar/)
-  const both = check('conferencia', 'aprovar', 'sala bloqueada')
-  assert.doesNotMatch(both, /reprovar|reproducao|Aprovar exige/)
-  assert.match(check('conferencia', 'reprovar', 'sala bloqueada'), /reprovar não se sustenta/)
-  // Something new refuses it, whoever asked.
+void test('what was already wrong does not stop a release, unless the delivery promised it', () => {
+  const check = (veredito: string, names: string[], pedido: object[] = []) =>
+    asked(result, 'liberacao', {
+      veredito,
+      pedido,
+      defeitos: names.map((name) => ({ titulo: name, provas: [`a: ${name}`] })),
+    })
   const names = ['sala bloqueada', 'sala livre']
-  assert.match(check('conferencia', 'aprovar', ...names), /"sala livre" tem prova de algo novo/)
-  assert.equal(check('conferencia', 'reprovar', ...names), '')
+  const before = { ...result, after: side(old), before: side(old) }
+  const one = [{ titulo: 'sala bloqueada', provas: ['a: sala bloqueada'] }]
+  assert.equal(asked(before, 'liberacao', { defeitos: one }), '')
+  assert.match(
+    asked(before, 'liberacao', { defeitos: one, veredito: 'reprovar' }),
+    /reprovar não se sustenta/,
+  )
+  // Something new refuses it, whoever asked.
+  assert.match(check('aprovar', names), /"sala livre" tem prova de algo novo/)
+  assert.equal(check('reprovar', names), '')
+  for (const kind of ['chamado', 'liberacao']) {
+    const promised = { defeitos: one, pedido: demand('sala bloqueada') }
+    assert.match(asked(before, kind, promised), /do próprio pedido, então o veredito é reprovar/)
+    assert.equal(asked(before, kind, { ...promised, veredito: 'reprovar' }), '')
+  }
 })
 
 const look = (name: string, got: unknown, wanted: unknown): Check => {
@@ -74,70 +91,40 @@ const resultOf = (
 ): TestResult => {
   return { id: 'a', title: 'Painel', before: side(...before), after: side(...after), differences }
 }
-const written = (kind: string, changes: object) => {
-  const plan = readPlan({ tipo: kind, entendi: 'Ver se dá para liberar.', exige: ['guardar'] })
-  const opinion = readOpinion({ veredito: 'aprovar', resumo: 'Certo.', ...changes })
-  // Only the question that the opinion answers, because the room asks for all of them.
-  const always = standing(plan.kind, []).filter(({ id }) => opinion.answers[id])
-  return { plan: { ...plan, items: [...plan.items, ...always] }, opinion }
-}
-const asked = (
-  found: TestResult,
-  kind: string,
-  changes: object,
-  results = new Map([['a', found]]),
-) =>
-  review({
-    ...written(kind, changes),
-    results,
-    changes: [],
-    failed: new Map(),
-    unstable: new Map(),
-    withdrawn: [],
-    written: () => false,
-  }).join('\n')
-
-void test('something new that is lost beside an old field refuses the delivery', () => {
+void test('something new that is lost beside an old field is never called old', () => {
   // The previous version did not have the field, so both answers are empty and look the same.
   const both = [look('sozinha', 'frágil', 'frágil'), look('com frete', undefined, 'frágil')]
   const lost = resultOf([look('sozinha', undefined, 'frágil'), both[1]!], both)
   const found = {
-    itens: { E1: { provas: ['a: sozinha'] }, J1: { provas: ['a: com frete'] } },
+    pedido: demand('sozinha'),
     defeitos: [{ titulo: 'Observação some com o frete', provas: ['a: com frete'] }],
   }
-  for (const kind of ['chamado', 'conferencia']) {
-    assert.match(asked(lost, kind, found), /do próprio pedido, então o veredito é reprovar/)
+  for (const kind of ['chamado', 'liberacao']) {
+    assert.match(asked(lost, kind, found), /pode nem existir lá\. Aprovar não se sustenta/)
     assert.equal(asked(lost, kind, { ...found, veredito: 'reprovar' }), '')
-    // The word alone is not a defect of the opinion, even beside another one.
-    const more = { ...found, veredito: 'reprovar', diferencas: { 'a#9': 'defeito: sumiu' } }
-    assert.equal(asked(lost, kind, more), '')
-    const other = new Map([
-      ['a', lost],
-      ['b', { ...lost, id: 'b', before: undefined, after: side(look('x', 1, 1)) }],
-    ])
-    const loose = { ...more, diferencas: { 'b#1': 'defeito: o telefone sumiu' } }
-    assert.match(asked(lost, kind, loose, other), /b#1: a diferença está explicada como defeito/)
-    const refused = { ...loose, descartados: { b: 'o teste clica no lugar errado' } }
-    assert.equal(asked(lost, kind, refused, other), '')
   }
-  const search = { ...found, veredito: 'responder' }
-  assert.equal(asked(lost, 'busca', search), '')
+  // The same absence without anything new in the test is an old defect.
+  const alone = resultOf([both[1]!], [both[1]!])
+  const older = { ...found, pedido: [] }
+  assert.equal(asked(alone, 'liberacao', older), '')
+  assert.match(asked(alone, 'liberacao', { ...older, veredito: 'reprovar' }), /não se sustenta/)
 })
 
 void test('an old defect that reaches a case that used to work is a new one there', () => {
   const same = [look('guarda', 1, 1), look('o sábado aparece', 0, 1)]
   const gone = resultOf(same, same, [
     { step: '5', label: 'tela painel', lost: ['mostrava: Reserva de sábado'], changed: [] },
+    { step: '6', label: 'GET /total', lost: [], changed: ['total: 3 → 4'] },
   ])
-  const old = {
-    itens: { E1: { provas: ['a: guarda'] } },
+  const accused = {
+    pedido: [{ exige: 'guardar', provas: ['a: guarda'] }],
     defeitos: [{ titulo: 'Painel sem o sábado', provas: ['a: o sábado aparece'] }],
-    diferencas: { 'a#5': 'é o defeito antigo, que já existia' },
   }
-  const text = asked(gone, 'conferencia', old)
-  assert.match(text, /está como defeito antigo, mas em a a anterior tinha algo.*Reserva de sábado/)
-  const told = { ...old, duvidas: { 'piorou a': 'a lista só vai até sexta' } }
-  assert.equal(asked(gone, 'conferencia', told), '')
+  const text = asked(gone, 'liberacao', accused)
+  assert.match(text, /a#5 tela painel: mostrava: Reserva de sábado/)
+  assert.doesNotMatch(text, /3 → 4/)
+  const told = { ...accused, explicacoes: { 'a#5': 'a lista só vai até sexta' } }
+  assert.equal(asked(gone, 'liberacao', told), '')
   // The explanation stays in front of the person who decides.
   const room = new Room({
     folder: '/sala',
@@ -148,62 +135,40 @@ void test('an old defect that reaches a case that used to work is a new one ther
     bench: { env: {}, offline: {}, browser: () => Promise.resolve('') },
     onProgress: () => undefined,
   })
-  Object.assign(room, written('conferencia', told), { pending: [] })
   room.deliveries = [{ repository: 'a/b', before: 'e', after: 'f' }]
   room.results.set('a', gone)
+  room.pending = []
   const spent = { turns: 1, ms: 1, costUsd: 0, model: '', denied: [], problem: '' }
   const ending = { product: 'loja', request: 'ver', root: '/', refused: [], turnedOff: [] }
-  const report = reportOf({ ...ending, room, spent, untouched: true })
-  assert.equal(verdictName(report), 'Aprovado com ressalva')
-  assert.match(reportText(report), /\(já existia antes\)/)
-  assert.match(reportText(report), /a versão anterior tinha algo.*a lista só vai até sexta/)
-  assert.doesNotMatch(reportText(report), /O que a entrega mudou no que foi testado/)
-  // A second thing in the same test is not hidden behind the title of the defect.
-  const second = { ...told, diferencas: { 'a#5': 'defeito: o sábado sumiu' } }
-  Object.assign(room, written('conferencia', second))
-  const both = reportText(reportOf({ ...ending, room, spent, untouched: true }))
-  assert.match(both, /O que a entrega mudou no que foi testado:\n\n- mostrava: Reserva de sábado/)
-  // What left is never cut, even behind many changes of value, and a correction is not a defect.
-  const values = Array.from({ length: 7 }, (_, index) => `valor ${index}: 1 → 2`)
-  const many = [
-    { step: '1', label: 'GET /painel', lost: [], changed: values },
-    { step: '5', label: 'tela painel', lost: ['mostrava: Reserva de sábado'], changed: [] },
-    { step: '6', label: 'GET /total', lost: [], changed: ['total: 3 → 4'] },
-    {
-      step: '7',
-      label: 'GET /senha',
-      lost: [],
-      changed: ['era recusado (403) e passou a ser aceito (200)'],
-    },
-  ]
-  room.results.set('a', resultOf(same, same, many))
-  const marks = {
-    'a#1': 'defeito',
-    'a#5': 'defeito',
-    'a#6': 'defeito corrigido: o total',
-    'a#7': 'defeito corrigido só em parte',
+  const reported = (changes: object) => {
+    room.opinion = opinionOf('liberacao', changes)
+    return reportOf({ ...ending, room, spent, untouched: true })
   }
-  Object.assign(room, written('conferencia', { ...told, diferencas: marks }))
-  const cut = reportText(reportOf({ ...ending, room, spent, untouched: true }))
-  const listed =
-    /testado:\n\n- mostrava: Reserva de sábado\n- valor 0.*\n- era recusado.*\n- valor 1.*\n- valor 2.*\n- e mais 4 mudanças/
-  assert.match(cut, listed)
-  assert.match(cut, /defeito corrigido: o total/)
+  const report = reported(told)
+  assert.equal(verdictName(report), 'Aprovado com ressalva')
+  assert.match(reportText(report), /## Defeitos que já existiam[^]*\(já existia antes\)/)
+  assert.match(reportText(report), /O que saiu e por que está certo[^]*a lista só vai até sexta/)
+  const inTests =
+    /O que a versão anterior tinha nos mesmos testes:\n\n- mostrava: Reserva de sábado/
+  assert.doesNotMatch(reportText(report), inTests)
+  // A second thing in the same test is not hidden behind the title of the defect.
+  const second = { ...told, explicacoes: { 'a#5': 'defeito: o sábado sumiu' } }
+  assert.match(reportText(reported(second)), inTests)
 })
 
 void test('the title never says only approved when the request failed or a good test left', () => {
   const named = (change: Partial<Report>) => {
     const deliveries = [{ repository: 'a/b', before: 'e', after: 'f' }]
-    const report = sampleReport({ verdict: 'aprovar', kind: 'conferencia', deliveries, ...change })
+    const report = sampleReport({ verdict: 'aprovar', kind: 'liberacao', deliveries, ...change })
     return verdictName({ ...report, defects: [] })
   }
-  const item = { id: 'E1', text: 'O cupom dá 10%', tests: ['a'], note: '' }
+  const item = { text: 'O cupom dá 10%', already: false, note: '' }
   assert.equal(named({ items: [{ ...item, situation: 'provado' }] }), 'Aprovado')
   assert.equal(named({ items: [{ ...item, situation: 'falhou' }] }), 'Aprovado com ressalva')
   const thrown = { id: 'a', title: 'A', why: 'x', broke: true }
   assert.equal(named({ items: [], discarded: [thrown] }), 'Aprovado com ressalva')
   assert.equal(pendingOf({ ...sampleReport(), verdict: 'reprovar', discarded: [thrown] }), 0)
-  const text = reportText(sampleReport({ kind: 'conferencia' }))
-  assert.match(text, /Olhado como conferência antes de liberar/)
-  assert.doesNotMatch(reportText(sampleReport({ kind: 'chamado' })), /Olhado como conferência/)
+  const text = reportText(sampleReport({ kind: 'liberacao' }))
+  assert.match(text, /Olhado para liberar/)
+  assert.doesNotMatch(reportText(sampleReport({ kind: 'chamado' })), /Olhado para liberar/)
 })

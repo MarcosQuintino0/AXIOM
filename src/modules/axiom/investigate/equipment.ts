@@ -28,6 +28,8 @@ export interface RoomRequest {
   /** Folder of the approved knowledge, or undefined. */
   knowledge: string | undefined
   tickets: readonly OldTicket[]
+  /** Folder with the pictures of the ticket that are already in this computer, or undefined. */
+  pictures?: string | undefined
   /** Folder of the saved tests of this product. */
   saved: string
   /** New folder that keeps the opinion and its evidence. */
@@ -62,9 +64,10 @@ function productEnvironment(source: NodeJS.ProcessEnv) {
   )
 }
 
-function furnish(folder: string, { knowledge, tickets }: RoomRequest) {
+function furnish(folder: string, { knowledge, tickets, pictures }: RoomRequest) {
   for (const name of ['trabalho', 'chamados']) mkdirSync(join(folder, name), { recursive: true })
   if (knowledge) cpSync(knowledge, join(folder, 'acervo'), { recursive: true })
+  if (pictures) cpSync(pictures, join(folder, 'imagens'), { recursive: true })
   for (const { code, text } of tickets)
     writeFileSync(join(folder, 'chamados', `${code.replaceAll(/[^\w-]/g, '_')}.md`), text)
 }

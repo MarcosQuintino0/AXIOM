@@ -4,8 +4,8 @@ import { isDeepStrictEqual } from 'node:util'
 
 import type { Ran } from './bench.js'
 import { codesOf, type Difference, differences, noiseOf } from './compare.js'
+import type { Opinion } from './opinion.js'
 import { aFewAtOnce, type Pair } from './pair.js'
-import type { Opinion } from './plan.js'
 import { failedIn, type Results, type TestResult } from './review.js'
 
 /** What happened each time that the test looked at one thing. */

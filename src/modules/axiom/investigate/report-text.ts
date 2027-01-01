@@ -34,18 +34,25 @@ function stepText({ label, who, sent, times, answers }: StepGroup) {
   return `${label}${who ? ` como ${who}` : ''}${sent ? ` ${show(sent)}` : ''}${times > 1 ? `, ${times} vezes` : ''} → ${answered.join(', ')}`
 }
 
-/** Above what one test showed beyond the value that proves the defect. */
-export const changedText = 'O que a entrega mudou no que foi testado'
+/** Above what left in the same tests, beyond the value that proves the defect. */
+export const lostText = 'O que a versão anterior tinha nos mesmos testes'
+
+/** Defects born in the delivery apart from the older ones, which a person decides about in another moment. */
+export const newDefects = (defects: readonly Defect[]) =>
+  defects.filter((it) => it.origin !== 'antes' || it.asked)
+/** Defects that the previous version already had. */
+export const oldDefects = (defects: readonly Defect[]) =>
+  defects.filter((it) => it.origin === 'antes' && !it.asked)
 
 function defectText(defect: Defect, index: number) {
-  const { title, effect, rule, evidence, changed } = defect
+  const { title, effect, rule, evidence, lost } = defect
   const lines = [
     `${index ? '\n' : ''}### ${index + 1}. ${title}`,
     '',
     `${effect} (${defect.asked ? 'é o pedido, ' : ''}${originText(defect)})`,
   ]
   if (rule) lines.push('', `Regra: ${rule}`)
-  if (changed.length) lines.push('', `${changedText}:`, '', ...changed.map((it) => `- ${it}`))
+  if (lost.length) lines.push('', `${lostText}:`, '', ...lost.map((it) => `- ${it}`))
   if (!evidence) return lines.join('\n')
   const steps = stepGroups(evidence.steps)
   lines.push(
@@ -63,28 +70,25 @@ function defectText(defect: Defect, index: number) {
 }
 
 /** The same explanation appears once, with every step that it covers. */
-export function byReason(differences: Report['differences']) {
+export function byReason(explained: Report['explained']) {
   const found = new Map<string, string[]>()
-  for (const { key, why } of differences) found.set(why, [...(found.get(why) ?? []), key])
+  for (const { key, why } of explained) found.set(why, [...(found.get(why) ?? []), key])
   return [...found].map(([why, keys]) => ({ why, keys }))
 }
 
 /** In this kind, what was already wrong does not refuse the delivery, and a person has to know. */
 export const releaseText =
-  'Olhado como conferência antes de liberar: o que já estava errado não reprova e aparece como ressalva ou defeito antigo.'
+  'Olhado para liberar: o que já estava errado não reprova e aparece como ressalva ou defeito que já existia.'
 
 const section = (title: string, lines: readonly string[]) =>
   lines.length ? [`## ${title}`, '', ...lines, ''] : []
 
 /** Everything that nobody tested, with the reason. */
-function untestedLines({ items, untested, unexercised, discarded, turnedOff, refused }: Report) {
-  const open = items.filter(({ situation }) => ['nao-testado', 'sem-resposta'].includes(situation))
+function untestedLines({ items, untested, discarded, turnedOff, refused }: Report) {
+  const open = items.filter(({ situation }) => situation === 'nao-testado')
   return [
     ...open.map((it) => `- ${it.text}: ${it.note || 'sem resposta'}`),
     ...untested.map((it) => `- ${it}`),
-    ...unexercised.map(
-      ({ file, why }) => `- Mudou e nenhum teste passa por ele, \`${file}\`: ${why}`,
-    ),
     ...discarded.map(({ title, why }) => `- Teste descartado, ${title}: ${why}`),
     ...turnedOff.map((it) => `- Desligado no laboratório: ${it}`),
     ...(refused.length
@@ -93,11 +97,14 @@ function untestedLines({ items, untested, unexercised, discarded, turnedOff, ref
   ]
 }
 
+/** How one thing that the request asks for ended, in words for a person. */
+export const itemText = ({ situation, already }: Report['items'][number]) =>
+  situation === 'falhou' ? 'Falhou' : already ? 'Funciona, e já funcionava antes' : 'Funciona'
+
 /** The same opinion as a text file. */
 export function reportText(report: Report) {
-  const { items, tests, notes, defects, cautions, spent } = report
-  const proven = items.filter(({ situation }) => situation === 'provado' || situation === 'falhou')
-  const apart = items.filter(({ situation }) => situation === 'nao-se-aplica')
+  const { items, tests, notes, defects, cautions, suspicions, spent } = report
+  const proven = items.filter(({ situation }) => situation !== 'nao-testado')
   return [
     `# ${verdictName(report)} · ${report.product}`,
     '',
@@ -105,22 +112,23 @@ export function reportText(report: Report) {
     '',
     `Entendi: ${report.understood}`,
     '',
-    ...(report.kind === 'conferencia' ? [releaseText, ''] : []),
-    ...section('Defeitos', defects.map(defectText)),
+    ...(report.kind === 'liberacao' ? [releaseText, ''] : []),
+    ...section('Defeitos', newDefects(defects).map(defectText)),
     ...section('Para decidir', cautions.map(defectText)),
+    ...section('Defeitos que já existiam', oldDefects(defects).map(defectText)),
     ...section(
-      'O que foi conferido',
-      proven.map((it) => `- ${it.situation === 'provado' ? 'Funciona' : 'FALHOU'}: ${it.text}`),
+      'Suspeitas, sem prova',
+      suspicions.map(({ title, why }) => `- ${title}${why && `: ${why}`}`),
     ),
     ...section(
-      'O que mudou e por que está certo',
-      byReason(report.differences).map(({ keys, why }) => `- ${why} (${keys.join(', ')})`),
+      'O que foi pedido',
+      proven.map((it) => `- ${itemText(it)}: ${it.text}`),
+    ),
+    ...section(
+      'O que saiu e por que está certo',
+      byReason(report.explained).map(({ keys, why }) => `- ${why} (${keys.join(', ')})`),
     ),
     ...section('O que não foi testado', untestedLines(report)),
-    ...section(
-      'O que não se aplica a este pedido',
-      apart.map(({ text, note }) => `- ${text}: ${note}`),
-    ),
     ...section(
       'Dúvidas que a AXIOM levantou',
       report.doubts.map((text) => `- ${text}`),
@@ -132,7 +140,10 @@ export function reportText(report: Report) {
     ...section('Testes', [
       '| Teste | Anterior | Entregue |',
       '| --- | --- | --- |',
-      ...tests.map((it) => `| ${it.title.replaceAll('|', '/')} | ${it.before} | ${it.after} |`),
+      ...tests.map(
+        (it) =>
+          `| ${it.title.replaceAll('|', '/')}${it.saved ? ' (guardado)' : ''} | ${it.before} | ${it.after} |`,
+      ),
     ]),
     `Tempo: ${Math.round(spent.ms / 1000)} s. Ações: ${spent.turns}. Custo estimado: ${spent.costUsd === undefined ? 'não informado' : `US$ ${spent.costUsd.toFixed(2)}`}.`,
     '',

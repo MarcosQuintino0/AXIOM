@@ -4,7 +4,7 @@ import { film, moments } from '../design/proof.js'
 import { block, disclosure } from '../design/v2-detail.js'
 import { plural } from '../format.js'
 import { type Defect, type Evidence, originText } from '../investigate/report.js'
-import { changedText, type StepGroup, stepGroups } from '../investigate/report-text.js'
+import { lostText, type StepGroup, stepGroups } from '../investigate/report-text.js'
 
 const longest = 600
 /** A value of the record for a person. Text stays as the product answered it. */
@@ -150,9 +150,9 @@ const ruleOf = ({ rule, source }: Defect) =>
     ? `<div class="v2-rule"><p class="v2-literal"><strong>Regra:</strong> ${esc(rule)}</p>${source && `<small>${esc(source)}</small>`}</div>`
     : ''
 
-const changedIn = ({ changed }: Defect) =>
-  changed.length
-    ? `<h3>${changedText}</h3><ul>${changed.map((it) => `<li class="v2-literal">${esc(it)}</li>`).join('')}</ul>`
+const lostIn = ({ lost }: Defect) =>
+  lost.length
+    ? `<h3>${lostText}</h3><ul>${lost.map((it) => `<li class="v2-literal">${esc(it)}</li>`).join('')}</ul>`
     : ''
 
 /** One accusation with everything that proves it. The picture comes before the details. */
@@ -167,7 +167,7 @@ export function defectBlock(id: string, defect: Defect, name: string) {
     main ? mainPicture(main, title) : '',
     evidence ? comparison(defect, evidence) : '<p>O registro desta prova não foi encontrado.</p>',
     ruleOf(defect),
-    changedIn(defect),
+    lostIn(defect),
     evidence ? stepsOf(name, evidence) : '',
     otherMedia(name, media, evidence),
   )

@@ -17,7 +17,7 @@ import { join } from 'node:path'
 
 import { isRecord } from '../../../contracts/record.js'
 import { clean, contains, hasCopies } from './copies.js'
-import type { Verdict } from './plan.js'
+import type { Verdict } from './opinion.js'
 import type { Report } from './report.js'
 
 const states = [
@@ -36,6 +36,12 @@ export interface DeskTicket {
   id: string
   code: string
   title: string
+}
+/** A picture of the ticket that this computer already read. */
+export interface TicketPicture {
+  /** Name of the file, already safe. */
+  name: string
+  body: Buffer
 }
 /** What the list says about an investigation that ended, without opening the opinion. */
 interface Outcome {
@@ -126,10 +132,10 @@ const lists = [
   'items',
   'defects',
   'cautions',
+  'suspicions',
   'discarded',
-  'differences',
+  'explained',
   'tests',
-  'unexercised',
   'untested',
   'refused',
   'turnedOff',
@@ -224,6 +230,15 @@ export class DeskFiles {
   }
   knowledge(id: string) {
     return join(this.folder(id), 'acervo')
+  }
+  /** Pictures of the ticket, each one with a name that says where it came from. */
+  keepPictures(id: string, pictures: readonly TicketPicture[]) {
+    const folder = this.pictures(id)
+    mkdirSync(folder, { recursive: true, mode: 0o700 })
+    for (const { name, body } of pictures) writeFileSync(join(folder, name), body)
+  }
+  pictures(id: string) {
+    return join(this.folder(id), 'imagens')
   }
   /** A picture or a video of the evidence. Nothing else leaves the folder. */
   media(id: string, path: string): Media | undefined {

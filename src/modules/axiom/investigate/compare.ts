@@ -293,13 +293,14 @@ export function differences(
     }
     return { step, kind, label, ...between(pair.before, pair.after, quiet, { before, after }) }
   })
+  // The test took another path because of an earlier answer, which already tells what is gone.
   const gone = alone.map(({ n, kind, label }) => {
     return {
       step: `anterior-${n}`,
       kind,
       label,
-      lost: ['só aconteceu na versão anterior'],
-      changed: [],
+      lost: [],
+      changed: ['só aconteceu na versão anterior'],
     }
   })
   const all = [...found, ...gone].filter(({ lost, changed }) => lost.length + changed.length)

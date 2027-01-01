@@ -1,6 +1,6 @@
 /*
- * Rules of the documentation that speak of the changed code. They are shown after the plan, and
- * only the ones that the investigator did not find, so that the ticket words never decide alone.
+ * Rules of the documentation that speak of the changed code. They are shown after the opinion, and
+ * only the ones that the investigator did not cite, so that the ticket words never decide alone.
  */
 import { readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -77,17 +77,17 @@ export const readRules = (repositories: readonly string[], knowledge: readonly s
 /** Only the words, so that a quote matches through line breaks and punctuation. */
 export const flat = (text: string) => (text.toLowerCase().match(/[\p{L}\d]+/gu) ?? []).join(' ')
 
-/** A rule was cited when one of its sentences is in the plan. */
-function cited({ text }: Rule, plan: string) {
-  const said = flat(plan)
+/** A rule was cited when one of its sentences is in the opinion or in the tests. */
+function cited({ text }: Rule, work: string) {
+  const said = flat(work)
   return text
     .split(/[.\n]/)
     .map(flat)
     .some((sentence) => sentence.split(' ').length >= 5 && said.includes(sentence))
 }
 
-/** What the changed code speaks of, together with the words of the plan. */
-function wantedWords(changes: readonly Change[], plan: string) {
+/** What the changed code speaks of, together with the words of the investigator. */
+function wantedWords(changes: readonly Change[], work: string) {
   const wanted = new Map<string, number>()
   const add = (text: string, weight: number, most: number) => {
     for (const root of roots(text))
@@ -95,24 +95,24 @@ function wantedWords(changes: readonly Change[], plan: string) {
   }
   for (const { file, functions, test, generated } of changes)
     if (!test && !generated) add(`${file} ${functions.join(' ')}`, 0.4, 0.8)
-  add(plan, 0.3, 1)
+  add(work, 0.3, 1)
   return wanted
 }
 
 const shown = 8
 
-/** Rules linked to the delivery that the plan does not mention. */
+/** Rules linked to the delivery that the work of the investigator does not mention. */
 export function missingRules(
   rules: readonly Rule[],
   changes: readonly Change[],
-  plan: string,
+  work: string,
 ): { rules: Rule[]; others: number } {
   const order = rank(
     rules.map(({ title, text }) => `${title}\n${text}`),
-    wantedWords(changes, plan),
+    wantedWords(changes, work),
   )
   const best = order[0]?.score ?? 0
   const near = order.filter(({ score }) => score >= best * 0.45).map(({ index }) => rules[index]!)
-  const missing = near.filter((rule) => !cited(rule, plan))
+  const missing = near.filter((rule) => !cited(rule, work))
   return { rules: missing.slice(0, shown), others: Math.max(0, missing.length - shown) }
 }

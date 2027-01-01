@@ -6,6 +6,7 @@ import test from 'node:test'
 
 import { equip } from '../../src/modules/axiom/investigate/equipment.js'
 import { investigate } from '../../src/modules/axiom/investigate/investigate.js'
+import { SavedTests } from '../../src/modules/axiom/investigate/saved.js'
 import { git, scriptedAgent, syntheticProduct } from '../support/investigate.js'
 
 type Product = ReturnType<typeof syntheticProduct>
@@ -58,54 +59,123 @@ void test('a delivery is compared with the place where it began, and its proof k
   const other = git(original, 'rev-parse', 'HEAD')
   git(original, 'checkout', '-q', 'main')
   const { room, write } = await roomOf(product)
-  write('plano.json', { tipo: 'chamado', entendi: 'obs', exige: ['mostrar', 'guardar'] })
-  // What changed is part of the plan, so the versions come first.
-  assert.match(
-    await room.command('plano', ['trabalho/plano.json']),
-    /Rode `ambiente` com a entrega/,
-  )
-  // Without the previous version nobody knows what changed, so this plan is not enough later.
-  await room.command('ambiente', [after, '--sem-anterior'])
-  assert.match(await room.command('plano', ['trabalho/plano.json']), /Plano aceito/)
   const up = await room.command('ambiente', [`${other}..${after}`])
-  write('parecer.json', { veredito: 'aprovar', resumo: 'Certo.' })
-  assert.match(
-    await room.command('conferir', ['trabalho/parecer.json']),
-    /Entregue o plano antes do parecer/,
-  )
   assert.match(up, new RegExp(`a anterior é ${before.slice(0, 9)}, de onde a entrega saiu`))
   assert.doesNotMatch(up, /novo\.md/)
   assert.match(await room.command('git', ['produto', 'log']), /Repositórios: loja/)
   assert.match(await room.command('git', ['loja', 'log', '--oneline']), /total considera/)
   assert.match(await room.command('git', ['loja', 'grep', '--open=x', 'a']), /só lê/)
+  assert.match(await room.command('plano', []), /Comandos: git, ambiente, testar e conferir/)
 
-  await room.command('plano', ['trabalho/plano.json'])
-  write('plano.json', { tipo: 'conferencia', entendi: 'obs', exige: ['mostrar', 'guardar'] })
-  await room.command('plano', ['trabalho/plano.json'])
-  write('plano.json', { tipo: 'chamado', entendi: 'obs', exige: ['mostrar'] })
-  await room.command('plano', ['trabalho/plano.json'])
   write('apoio.mjs', helper)
   write('obs.mjs', withHelper)
   assert.match(await room.command('testar', ['trabalho/obs.mjs']), /1 de 1 verificações falharam/)
-  const answers = Object.fromEntries(
-    (room.plan?.items ?? []).map(({ id }) => [id, { provas: ['obs'], nota: 'visto' }]),
-  )
-  const opinion = {
+  write('parecer.json', {
+    tipo: 'chamado',
+    entendi: 'obs',
     veredito: 'reprovar',
     resumo: 'A observação sumiu.',
-    itens: answers,
+    pedido: [{ exige: 'mostrar', provas: ['obs'] }],
     defeitos: [{ titulo: 'Sumiu', provas: ['obs: observação'] }],
-    diferencas: { 'obs#2': 'defeito' },
-  }
-  write('parecer.json', opinion)
-  assert.match(await room.command('conferir', ['trabalho/parecer.json']), /exigia "guardar"/)
-  write('parecer.json', { ...opinion, duvidas: { plano: 'é o mesmo item' } })
+    nao_testado: ['Dois itens iguais'],
+  })
+  // What may be missing comes once, after the opinion, and asks for nothing when all is proved.
+  const first = await room.command('conferir', ['trabalho/parecer.json'])
+  assert.match(first, /Você deixou isto em aberto[^]*Dois itens iguais/)
+  assert.match(first, /Regras ligadas[^]*observação de cada item precisa aparecer/)
+  assert.doesNotMatch(first, /Ainda falta|frete/)
   assert.equal(
     await room.command('conferir', ['trabalho/parecer.json']),
     'Parecer aceito. Termine com uma frase.',
   )
   const [id = ''] = room.keepTests()
   assert.equal(readFileSync(join(saved, id, 'apoio.mjs'), 'utf8'), helper)
+})
+
+void test('the memory runs only after the opinion, and shows what this investigation did not see', async (context) => {
+  const product = syntheticProduct(context)
+  const { saved, root, after } = product
+  const tests = new SavedTests(saved)
+  const old = join(root, 'antigo')
+  mkdirSync(old)
+  const keep = (name: string, label: string, code: string) => {
+    writeFileSync(join(old, name), code)
+    // Only the words and the files matter here, and the memory has no place for a result.
+    const step = { n: 1, kind: 'pedido' as const, label, who: 'ana', body: {} }
+    const nothing = { error: '', videos: [], born: 0, seeded: 0, started: 0, ended: 0, folder: '' }
+    const change = { file: 'servidor.mjs', functions: [], lines: [], added: 1, removed: 1 }
+    const title = /\/\/ (.*)/.exec(code)?.[1] ?? name
+    const changes = [{ ...change, test: false, generated: false }]
+    return tests.keep(join(old, name), title, { steps: [step], checks: [], ...nothing }, changes)
+  }
+  writeFileSync(join(old, 'apoio.mjs'), helper)
+  const lost = keep('obs.mjs', 'GET /itens', withHelper)
+  keep(
+    'igual.mjs',
+    'GET /pronto',
+    `// A loja diz que está pronta
+export default async ({ pedir, ver }) => ver('pronta', (await pedir('GET /pronto')).corpo.ok, true)
+`,
+  )
+  const { room, write } = await roomOf(product)
+  await room.command('ambiente', [after])
+  write(
+    'total.mjs',
+    `// O total considera a quantidade
+export default async ({ pedir, ver }) => {
+  await pedir('POST /itens', { como: 'ana', corpo: { nome: 'A', preco: 10, quantidade: 2 } })
+  const lista = await pedir('GET /itens', { como: 'ana' })
+  ver('total', lista.corpo.total, 21)
+}
+`,
+  )
+  await room.command('testar', ['trabalho/total.mjs'])
+  const opinion = {
+    tipo: 'chamado',
+    entendi: 'O total ignora a quantidade.',
+    veredito: 'aprovar',
+    resumo: 'O total está certo.',
+    pedido: [{ exige: 'somar', provas: ['total'] }],
+    explicacoes: { 'total#2': 'a lista ficou menor' },
+  }
+  write('parecer.json', opinion)
+  const shown = await room.command('conferir', ['trabalho/parecer.json'])
+  assert.match(shown, /testes guardados[^]*Total: 2\. Passaram e responderam igual: 1\./)
+  assert.match(shown, new RegExp(`guardado-${lost} · A observação continua na lista[^]*obs sumiu`))
+  assert.match(shown, new RegExp(`Ainda falta:[^]*Falhou em guardado-${lost}`))
+  const provas = [`guardado-${lost}: observação`]
+  write('parecer.json', {
+    ...opinion,
+    veredito: 'reprovar',
+    defeitos: [{ titulo: 'A observação sumiu', provas }],
+  })
+  const last = await room.command('conferir', ['trabalho/parecer.json'])
+  assert.match(last, /Parecer aceito/)
+  assert.doesNotMatch(last, /guardados de outras/)
+  assert.equal(room.results.get(`guardado-${lost}`)?.saved, true)
+})
+
+void test('a test chooses another setup of the recipe, with data of its own', async (context) => {
+  const product = syntheticProduct(context)
+  const { room, write } = await roomOf(product)
+  await room.command('ambiente', [])
+  const visit = (setup: string) => `// O modo da loja
+${setup}
+export default async ({ pedir, ver }) => {
+  const pronto = await pedir('GET /pronto')
+  ver('modo', pronto.corpo.modo ?? 'dia', '${setup ? 'noite' : 'dia'}')
+  await pedir('POST /itens', { como: 'ana', corpo: { nome: 'A', preco: 1, quantidade: 1 } })
+  ver('itens', (await pedir('GET /itens', { como: 'ana' })).corpo.itens.length, 2)
+}
+`
+  write('dia.mjs', visit(''))
+  write('noite.mjs', visit("export const configuracao = 'noite'"))
+  write('outra.mjs', visit("export const configuracao = 'tarde'"))
+  const both = await room.command('testar', ['trabalho/dia.mjs', 'trabalho/noite.mjs'])
+  assert.match(both, /noite · O modo da loja \[noite\]/)
+  assert.doesNotMatch(both, /falh/)
+  const unknown = await room.command('testar', ['trabalho/outra.mjs'])
+  assert.match(unknown, /não tem a configuração "tarde"\. Existem: noite/)
 })
 
 void test('a version that does not build stops the other one and leaves nothing behind', async (context) => {

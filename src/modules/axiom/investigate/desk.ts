@@ -12,7 +12,13 @@ import { Refusal } from '../missions/model.js'
 import type { Product } from '../products.js'
 import type { Workspace } from '../workspace.js'
 import { ticketText } from '../zoho/ticket-text.js'
-import { DeskFiles, type DeskRecord, type DeskState, type DeskTicket } from './desk-files.js'
+import {
+  DeskFiles,
+  type DeskRecord,
+  type DeskState,
+  type DeskTicket,
+  type TicketPicture,
+} from './desk-files.js'
 import { investigate, type OldTicket } from './investigate.js'
 import { loadRecipe, recipeFolder } from './recipe.js'
 import { pendingOf, type Report, verdictName } from './report.js'
@@ -24,6 +30,8 @@ export interface DeskOptions {
 export interface Order {
   request: string
   ticket?: DeskTicket | undefined
+  /** Pictures of the ticket that were already read in the panel. */
+  pictures?: readonly TicketPicture[]
   /** Every product of this computer. Their folders never hold the knowledge of another one. */
   products?: readonly Product[]
 }
@@ -116,7 +124,7 @@ export class Investigations {
   }
 
   /** Begin, or wait in line, and return the identifier. The same request twice is only one. */
-  start({ request, ticket, products = [] }: Order): string {
+  start({ request, ticket, pictures = [], products = [] }: Order): string {
     const text = request.replaceAll('\r\n', '\n').trim()
     if (!text) throw new Refusal('Escreva o que você quer investigar.')
     const [missing] = this.missing()
@@ -138,6 +146,7 @@ export class Investigations {
     }
     this.files.save(record)
     this.bringKnowledge(id, products)
+    if (pictures.length) this.files.keepPictures(id, pictures)
     const controller = new AbortController()
     const job: Job = { record, tickets: this.tickets(ticket?.id), controller }
     this.live.set(id, job)
@@ -194,6 +203,7 @@ export class Investigations {
   }
   private orderOf({ record, tickets }: Job) {
     const knowledge = this.files.knowledge(record.id)
+    const pictures = this.files.pictures(record.id)
     return {
       product: this.product,
       request: record.request,
@@ -201,6 +211,7 @@ export class Investigations {
       recipe: recipeFolder(this.home, this.product),
       knowledge: existsSync(knowledge) ? knowledge : undefined,
       tickets,
+      pictures: existsSync(pictures) ? pictures : undefined,
       saved: join(this.home, 'testes-guardados', this.product),
       output: this.files.output(record.id),
     }

@@ -7,13 +7,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 
+import { answerText } from '../../src/modules/axiom/investigate/answer.js'
 import type { Ran } from '../../src/modules/axiom/investigate/bench.js'
 import { differences, noiseOf } from '../../src/modules/axiom/investigate/compare.js'
 import { hasCopies, renew } from '../../src/modules/axiom/investigate/copies.js'
 import { readGit } from '../../src/modules/axiom/investigate/git-reader.js'
 import type { Step } from '../../src/modules/axiom/investigate/kit.js'
+import { readOpinion } from '../../src/modules/axiom/investigate/opinion.js'
 import { PastRuns } from '../../src/modules/axiom/investigate/past-runs.js'
-import { readOpinion, readPlan } from '../../src/modules/axiom/investigate/plan.js'
 import { checkRecipe } from '../../src/modules/axiom/investigate/recipe.js'
 import { screenOf } from '../../src/modules/axiom/investigate/report.js'
 import { review, type TestResult } from '../../src/modules/axiom/investigate/review.js'
@@ -97,13 +98,14 @@ void test('thousands of lines that vary are compared in a moment', () => {
   assert.ok(Date.now() - started < 3000)
 })
 
-const plan = readPlan({ tipo: 'busca', entendi: 'o total', exige: ['somar'] })
-const opinion = (doubts = {}) =>
+const opinion = (explanations = {}, more = {}) =>
   readOpinion({
+    tipo: 'busca',
+    entendi: 'o total',
     veredito: 'responder',
     resumo: 'Certo.',
-    itens: { E1: { provas: ['a: total'] } },
-    duvidas: doubts,
+    explicacoes: explanations,
+    ...more,
   })
 const result = (passed: boolean): TestResult => {
   const check = { name: 'total', got: passed ? 2 : 1, wanted: 2, passed, rule: '', after: 1 }
@@ -115,18 +117,15 @@ const result = (passed: boolean): TestResult => {
     differences: [],
   }
 }
-const reviewed = (past: PastRuns, last: TestResult | undefined, doubts = {}) =>
+const reviewed = (past: PastRuns, last: TestResult | undefined, explanations = {}) =>
   review({
-    plan,
     results: new Map([
       ['b', { ...result(true), id: 'b' }],
       ...(last ? [['a', last] as const] : []),
     ]),
-    opinion: opinion(doubts),
-    changes: [],
+    opinion: opinion(explanations),
     failed: past.failed,
     unstable: past.unstable,
-    withdrawn: [],
     written: () => false,
   }).join('\n')
 
@@ -163,41 +162,27 @@ void test('starting the versions again does not erase what failed in the same de
   assert.doesNotMatch(reviewed(past, undefined), /falhou na entregue/)
 })
 
-void test('a yes or no that fails in both versions does not hide that it got worse', () => {
-  const sides = (total: number, passed = false) => ({
+void test('a yes or no that fails in both versions still shows the value that got worse', () => {
+  const sides = (total: number) => ({
     ...ran({ body: { total } }),
-    checks: [{ name: 'total certo', got: passed, wanted: true, passed, rule: '', after: 1 }],
+    checks: [{ name: 'total certo', got: false, wanted: true, passed: false, rule: '', after: 1 }],
   })
-  const both = (now: Ran): TestResult => {
-    return {
-      id: 'a',
-      title: 'A',
-      before: sides(19),
-      after: now,
-      differences: differences(sides(19), now),
-    }
-  }
-  const check = (defects: object[], why: string) =>
-    review({
-      plan,
-      results: new Map([['a', both(sides(0))]]),
-      opinion: readOpinion({
-        veredito: 'responder',
-        resumo: 'Um defeito antigo.',
-        itens: { E1: { provas: ['a'] } },
-        defeitos: defects,
-        diferencas: { 'a#1': why },
-      }),
-      changes: [],
-      failed: new Map(),
-      unstable: new Map(),
-      withdrawn: [],
-      written: () => false,
-    }).join('\n')
-  const old = [{ titulo: 'Total', provas: ['a: total certo'] }]
-  assert.match(check(old, 'defeito'), /defeito antigo, mas em a a anterior tinha algo.*19 → 0/)
-  assert.equal(check(old, 'o preço do exemplo mudou'), '')
-  assert.match(check([], 'defeito'), /a#1: a diferença está explicada como defeito, mas nenhum/)
+  const [before, after] = [sides(19), sides(0)]
+  const both = { id: 'a', title: 'A', before, after, differences: differences(before, after) }
+  // The investigator reads it at once, and the opinion is not asked about what only changed.
+  assert.match(
+    answerText([both], () => undefined),
+    /total: 19 → 0/,
+  )
+  const defeitos = [{ titulo: 'Total', provas: ['a: total certo'] }]
+  const found = review({
+    results: new Map([['a', both]]),
+    opinion: opinion({}, { defeitos }),
+    failed: new Map(),
+    unstable: new Map(),
+    written: () => false,
+  })
+  assert.deepEqual(found, [])
 })
 
 void test('a warning of the product counts in any kind of file, and a comment in none', (context) => {

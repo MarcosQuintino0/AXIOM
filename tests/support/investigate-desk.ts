@@ -27,7 +27,7 @@ export const sampleDefect = (change: Partial<Defect> = {}): Defect => ({
   proofs: [{ test: 'total', check: 'o total considera a quantidade' }],
   asked: true,
   reduced: false,
-  changed: ['total: 20 → 10'],
+  lost: ['desconto sumiu (era 5)'],
   origin: 'entrega',
   evidence: {
     test: 'total',
@@ -59,22 +59,16 @@ export const sampleReport = (change: Partial<Report> = {}): Report => ({
   understood: 'Conferir se o carrinho soma certo.',
   deliveries: [{ repository: 'loja/web', before: 'a'.repeat(40), after: 'b'.repeat(40) }],
   items: [
-    { id: 'E1', text: 'Somar um item', situation: 'provado', tests: ['total'], note: '' },
-    { id: 'Q1', text: 'Frete grátis', situation: 'nao-testado', tests: [], note: 'Sem endereço.' },
-    {
-      id: 'R1',
-      text: 'Regra do desktop',
-      situation: 'nao-se-aplica',
-      tests: [],
-      note: 'Outro app',
-    },
+    { text: 'Somar um item', situation: 'provado', already: true, note: '' },
+    { text: 'Frete grátis', situation: 'nao-testado', already: false, note: 'Sem endereço.' },
   ],
   defects: [sampleDefect()],
   cautions: [],
+  suspicions: [{ title: 'Fuso <b>errado</b>', why: 'Lido no código.' }],
   discarded: [
     { id: 'x', title: 'Teste do rodapé', why: 'Não prova nada sobre o total.', broke: false },
   ],
-  differences: ['total#2', 'total#4'].map((key) => ({ key, why: 'A data muda a cada leitura.' })),
+  explained: ['total#2', 'total#4'].map((key) => ({ key, why: 'O pedido manda esconder.' })),
   doubts: ['O problema do pedido não apareceu na versão anterior: só acontece em julho.'],
   tests: [
     {
@@ -84,10 +78,10 @@ export const sampleReport = (change: Partial<Report> = {}): Report => ({
       after: '1 de 1 falhou',
       runs: 2,
       files: [picture, video],
+      saved: true,
     },
   ],
   changes: 1,
-  unexercised: [{ file: 'src/rodape.ts', why: 'Só muda a cor.' }],
   untested: ['Pagamento com cartão'],
   refused: ['fonts.example.test'],
   turnedOff: ['Envio de e-mail'],

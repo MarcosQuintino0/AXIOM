@@ -18,6 +18,12 @@ export interface Service {
   ready: string
   env: Record<string, string>
 }
+/** Another way of running the same build, such as another database or a feature turned on. */
+export interface Setup {
+  description: string
+  /** Added to the variables of every service. */
+  env: Record<string, string>
+}
 export interface Recipe {
   /** What the investigator must know to use the product. */
   description: string
@@ -31,6 +37,8 @@ export interface Recipe {
   restore: Preparation[]
   /** How many tests run at the same time. Each one has its own start of both versions. */
   together: number
+  /** Other setups by name. A test chooses one, and without a choice it runs in the usual one. */
+  setups: Record<string, Setup>
   /** Address that only answers to who signed in. The proof of the recipe uses it. */
   restricted: string
   /** What the recipe turned off, such as the sending of mail. */
@@ -91,6 +99,26 @@ function service(value: unknown): Service {
   }
 }
 
+function setup(value: unknown, name: string): Setup {
+  if (!/^[a-z][a-z0-9-]*$/.test(name) || !isRecord(value))
+    throw new Error(`Receita: configuração ${name} inválida.`)
+  onlyKnown(value, ['descricao', 'ambiente'], `configuracoes.${name}.`)
+  return {
+    description: text(value.descricao, `configuracoes.${name}.descricao`),
+    env: table(value.ambiente, `configuracoes.${name}.ambiente`),
+  }
+}
+function setups(value: unknown, restore: readonly Preparation[]) {
+  if (value === undefined) return {}
+  if (!isRecord(value)) throw new Error('Receita: configuracoes inválido.')
+  if (restore.length)
+    throw new Error('Receita: com "repor", os dados são um só, então não há outras configurações.')
+  return Object.fromEntries(Object.entries(value).map(([name, it]) => [name, setup(it, name)]))
+}
+/** The setup that a test asks for, or empty. It is read and never run. */
+export const setupOf = (source: string) =>
+  /^\s*export\s+const\s+configuracao\s*=\s*['"]([\w-]+)['"]/m.exec(source)?.[1] ?? ''
+
 const known = [
   'descricao',
   'servicos',
@@ -99,6 +127,7 @@ const known = [
   'guardar',
   'repor',
   'juntos',
+  'configuracoes',
   'desligado',
 ]
 
@@ -132,6 +161,7 @@ export function checkRecipe(value: unknown, folder: string): Recipe {
     save,
     restore,
     together: togetherOf(value.juntos, restore),
+    setups: setups(value.configuracoes, restore),
     restricted: value.privado === undefined ? '' : text(value.privado, 'privado'),
     turnedOff: value.desligado === undefined ? [] : texts(value.desligado, 'desligado'),
     folder,

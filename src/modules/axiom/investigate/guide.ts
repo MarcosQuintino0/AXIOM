@@ -11,6 +11,8 @@ export interface Guide {
   recipe: Recipe | undefined
   knowledge: boolean
   tickets: number
+  /** Names of the pictures of the ticket. */
+  pictures: readonly string[]
   /** Text of the team. The default comes with AXIOM. */
   instruction?: string | undefined
 }
@@ -31,40 +33,59 @@ const commands = `## Comandos
 
 \`node axiom.mjs git REPOSITORIO comando\` lê o histórico e o código de qualquer versão: \`log\`, \`show\`, \`diff\`, \`grep\`, \`blame\` e outros de leitura, com as opções de sempre. Exemplo: \`node axiom.mjs git web log --oneline -20 -S "palavra"\`. O \`git\` direto é negado.
 
-\`node axiom.mjs ambiente COMMIT\` sobe a entrega e a versão anterior a ela e lista o que mudou. Elas sobem enquanto você lê e planeja. Entrega com vários commits: \`ambiente ANTERIOR..ENTREGUE\`. Sem versão anterior para comparar: \`ambiente COMMIT --sem-anterior\`. Com mais de um repositório, ponha o nome antes: \`ambiente web:COMMIT api:COMMIT\`.
+\`node axiom.mjs ambiente COMMIT\` sobe a entrega e a versão anterior a ela e lista o que mudou. Elas sobem enquanto você lê. Entrega com vários commits: \`ambiente ANTERIOR..ENTREGUE\`. Sem versão anterior para comparar: \`ambiente COMMIT --sem-anterior\`. Com mais de um repositório, ponha o nome antes: \`ambiente web:COMMIT api:COMMIT\`.
 
-\`node axiom.mjs plano trabalho/plano.json\` registra o plano: \`{"tipo":"chamado","entendi":"","exige":["uma frase por item"],"pode_quebrar":["uma frase por item"]}\`. tipo: \`chamado\` (alguém relatou ou pediu algo, e a entrega diz que resolveu), \`conferencia\` (ninguém reclamou de nada: é olhar uma entrega antes de liberar), \`busca\` (procurar defeitos) ou \`pergunta\`. Se tirou um item de uma regra, copie a frase dela.
-
-\`node axiom.mjs testar trabalho/a.mjs trabalho/b.mjs\` roda cada arquivo nas duas versões, sempre do estado inicial, e compara tudo o que o produto respondeu. Escreva vários e mande todos de uma vez, porque eles rodam juntos. Um assunto por arquivo. Funções repetidas podem ficar em outro .mjs da mesma pasta:
+\`node axiom.mjs testar trabalho/a.mjs trabalho/b.mjs\` roda cada arquivo nas duas versões, sempre do estado inicial, e mostra o que você pediu para ver e tudo o que mudou de uma versão para a outra. Escreva vários e mande todos de uma vez, porque eles rodam juntos. Funções repetidas podem ficar em outro .mjs da mesma pasta:
 ~~~js
 // Editar só a prioridade mantém o resto da tarefa
 export default async ({ pedir, ver, mostrar }) => {
   const nova = await pedir('POST /api/itens', { como: 'ana', corpo: { nome: 'A' } })
   await pedir('PUT /api/itens/' + nova.corpo.id, { como: 'ana', corpo: { prioridade: 2 } })
   const lida = await pedir('GET /api/itens/' + nova.corpo.id, { como: 'ana' })
-  ver('o nome continua depois da edição', lida.corpo.nome, 'A', 'frase da regra')
   mostrar('item lido', lida.corpo)
+  ver('o nome continua depois da edição', lida.corpo.nome, 'A', 'frase da regra')
 }
 ~~~
-\`pedir\` devolve \`{ status, corpo, cabecalhos }\` e nunca para por causa de uma recusa. \`ver(nome, obtido, esperado, regra)\` afirma o comportamento CERTO. \`mostrar\` só imprime. A primeira linha do arquivo é o título do teste. Cada item do plano precisa de pelo menos um \`ver\`.
+\`pedir\` devolve \`{ status, corpo, cabecalhos }\` e nunca para por causa de uma recusa. \`mostrar\` imprime um valor: use à vontade para descobrir como o sistema responde, com muitos casos no mesmo arquivo. \`ver(nome, obtido, esperado, regra)\` afirma o comportamento CERTO e é o que vale como prova. Só use quando souber o que é certo. A primeira linha do arquivo é o título do teste.
 Tela: \`const pagina = await tela('/caminho', { como: 'ana' })\` devolve uma página do Playwright, e \`await foto(pagina, 'nome', { marcar: pagina.getByText('...') })\` guarda a tela inteira e circula o lugar. Ao provar um defeito na tela, tire a foto com \`marcar\`.
 
 \`node axiom.mjs conferir trabalho/parecer.json\` confronta o parecer com o que rodou:
-\`{"veredito":"","resumo":"","itens":{"E1":{"provas":["a"],"nota":""},"Q1":{"provas":["b: nome usado em ver"]}},"defeitos":[{"titulo":"","efeito":"","regra":"","provas":["b: nome usado em ver","c"]}],"atencao":[],"diferencas":{"a#3-7,9":"por que está certa"},"mudancas":{"caminho/do/arquivo":"a"},"descartados":{},"duvidas":{},"nao_testado":[]}\`
-- veredito: em chamado, \`aprovar\` ou \`reprovar\` (pedido não atendido ou defeito novo). Em conferência, os mesmos dois, e só defeito novo reprova. O que já estava errado antes de outro jeito vira ressalva no título e só reprova se o dano ficou maior. Em busca e pergunta, \`responder\`. Em qualquer um, \`inconclusivo\` se faltou prova.
+\`{"tipo":"","entendi":"","veredito":"","resumo":"","pedido":[{"exige":"","provas":["a"],"nota":""}],"defeitos":[{"titulo":"","efeito":"","regra":"","provas":["b: nome usado em ver","c"]}],"atencao":[],"suspeitas":[{"titulo":"","motivo":""}],"explicacoes":{"a#3-7,9":""},"descartados":{},"nao_testado":[]}\`
+- tipo: \`chamado\`, \`liberacao\`, \`busca\` (tela ou área) ou \`pergunta\`. entendi: uma frase com o que foi pedido.
+- veredito: em chamado, \`aprovar\` ou \`reprovar\` (pedido não atendido ou defeito novo). Em liberação, os mesmos dois, e só defeito novo reprova. Em busca e pergunta, \`responder\`. Em qualquer um, \`inconclusivo\` se faltou prova.
 - resumo: a conclusão para quem vai decidir, em até três frases e sem termo técnico. Do mais grave ao menos grave.
+- pedido: cada coisa que o chamado pede, ou que a entrega promete na liberação, com as provas. Falha em algo daqui reprova. O que só já existia fica fora. Em busca e pergunta é opcional.
 - provas: o nome do teste vale pelo teste inteiro, e \`teste: verificação\` vale por uma só. O programa lê se passou ou falhou.
-- itens: um para cada item do plano, inclusive os que o programa acrescentou. Sem prova: \`{"situacao":"nao-testado","nota":"motivo"}\` ou, só nos itens J e R, \`nao-se-aplica\`.
-- defeitos: um por causa, novo ou antigo. O programa diz se é novo. A primeira prova é \`teste: verificação\`. Tudo o que falhou na entregue precisa estar nas provas de algum defeito.
+- defeitos: um por causa, novo ou antigo, do mais grave ao menos grave. O programa diz se é novo. A primeira prova é \`teste: verificação\`. Tudo o que falhou na entregue precisa estar nas provas de algum defeito.
 - atencao: mesmo formato, com \`arquivo\` e a frase exata em \`regra\`, para a perda que a documentação, o Acervo ou um texto do produto já avisava antes da entrega. Comentário do código não serve. Não reprova: uma pessoa decide.
-- diferencas: uma chave por passo ou intervalo. Quando a diferença é o próprio defeito, escreva \`defeito\`.
-- mudancas: para aprovar, qual teste passa por cada arquivo ou pasta que mudou, ou por que nenhum passa.
+- suspeitas: problema que você viu ou leu no código e não conseguiu provar.
+- explicacoes: por que está certo algo que SUMIU de uma versão para a outra, pela chave do passo. O que só mudou não precisa de explicação.
 - descartados: \`{"c":"motivo"}\` para um teste que não prova nada.
 
 O terminal já está nesta pasta: use caminhos relativos, sem \`cd\`. Ele só aceita leitura e \`node axiom.mjs\`, sem \`sleep\` e sem gravar arquivo. Para escrever, use Write e Edit.`
 
-function places({ repositories, recipe, knowledge, tickets }: Guide) {
-  const people = Object.entries(recipe?.people ?? {})
+const named = (items: readonly (readonly [string, string])[]) =>
+  items.map(([name, text]) => `${name} (${text})`).join(', ')
+
+/** What the recipe says, with the people and the setups that a test may choose. */
+function productText(recipe: Recipe | undefined) {
+  if (!recipe) return 'Este produto ainda não tem receita, então nada roda.'
+  const people = Object.entries(recipe.people)
+  const setups = Object.entries(recipe.setups).map(
+    ([name, { description }]) => [name, description] as const,
+  )
+  return [
+    `## O produto\n\n${recipe.description}`,
+    people.length ? `Pessoas para \`como\`: ${named(people)}.` : '',
+    setups.length
+      ? `O produto também roda em outras configurações: ${named(setups)}. Para testar em uma delas, ponha no arquivo \`export const configuracao = '${setups[0]![0]}'\`. Sem isso, o teste roda na configuração de sempre.`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+function places({ repositories, knowledge, tickets, pictures }: Guide) {
   return [
     '## Nesta pasta',
     '',
@@ -76,20 +97,11 @@ function places({ repositories, recipe, knowledge, tickets }: Guide) {
     tickets
       ? `- \`chamados/\`: ${tickets} chamados do mesmo produto.`
       : '- Não há chamados antigos guardados.',
-    ...(recipe
+    ...(pictures.length
       ? [
-          '',
-          '## O produto',
-          '',
-          recipe.description,
-          ...(people.length
-            ? [
-                '',
-                `Pessoas para \`como\`: ${people.map(([name, role]) => `${name} (${role})`).join(', ')}.`,
-              ]
-            : []),
+          `- \`imagens/\`: as imagens deste chamado (${pictures.join(', ')}). Abra cada uma com Read antes de começar.`,
         ]
-      : ['', 'Este produto ainda não tem receita, então nada roda.']),
+      : []),
   ].join('\n')
 }
 
@@ -99,6 +111,7 @@ export const firstMessage = (guide: Guide) =>
     (guide.instruction ?? defaultInstruction()).trim(),
     commands,
     places(guide),
+    productText(guide.recipe),
     '## O pedido',
     guide.request.trim(),
   ].join('\n\n')

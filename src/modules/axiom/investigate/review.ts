@@ -1,20 +1,14 @@
-/** Confronts the opinion with what really ran. The investigator concludes, and the record decides. */
+/**
+ * Confronts the opinion with what really ran. The investigator concludes, and the record decides. It
+ * asks for the proof of what is accused and of what sustains the verdict, and for a reason only when
+ * something is gone or a failure left. What merely changed is shown to the investigator by the test.
+ */
 import { isDeepStrictEqual } from 'node:util'
 
 import type { Ran } from './bench.js'
-import type { Change } from './changes.js'
 import type { Difference } from './compare.js'
 import type { Check } from './kit.js'
-import {
-  type Accusation,
-  type Answer,
-  isDemand,
-  judges,
-  type Opinion,
-  type Plan,
-  type PlanItem,
-  type Proof,
-} from './plan.js'
+import { type Accusation, type Demand, judges, type Opinion, type Proof } from './opinion.js'
 
 export interface TestResult {
   id: string
@@ -23,23 +17,21 @@ export interface TestResult {
   before: Ran | undefined
   after: Ran
   differences: Difference[]
+  /** It came from another investigation, so only what it shows as new asks for an answer. */
+  saved?: boolean
 }
 export type Results = ReadonlyMap<string, TestResult>
 /** Born in this delivery, older than it, or without a previous version to tell. */
 export type Origin = 'entrega' | 'antes' | 'mudou' | 'indeterminada'
-export type Situation = 'provado' | 'falhou' | 'nao-testado' | 'nao-se-aplica' | 'sem-resposta'
+export type Situation = 'provado' | 'falhou' | 'nao-testado'
 
 export interface Case {
-  plan: Plan | undefined
   results: Results
   opinion: Opinion
-  changes: readonly Change[]
   /** Checks that already failed in the delivered version, in each earlier run of a test. */
   failed: ReadonlyMap<string, readonly Check[]>
   /** What failed or stopped and then passed with the same file. */
   unstable: ReadonlyMap<string, readonly string[]>
-  /** Demands that were in an earlier plan and are not in this one. */
-  withdrawn: readonly string[]
   /** Whether a sentence was already written in this file before the delivery. */
   written: (file: string, sentence: string) => boolean
 }
@@ -53,6 +45,9 @@ export const failures = ({ after }: Pick<TestResult, 'after'>) =>
 /** The same look at the same thing in the previous version. */
 export const twin = ({ before, after }: TestResult, check: Check): Check | undefined =>
   named(before, check.name)[named(after, check.name).indexOf(check)]
+/** What passed in the previous version and fails now. */
+export const regressions = (result: TestResult) =>
+  failures(result).filter((check) => twin(result, check)?.passed)
 
 /** The checks that one proof names. */
 function matched({ test, check }: Proof, results: Results): Check[] {
@@ -68,20 +63,27 @@ export const failedIn = ({ proofs }: Pick<Accusation, 'proofs'>, results: Result
   )
 
 /** AXIOM reads the record. The investigator only says where to look. */
-export function situationOf(answer: Answer | undefined, results: Results): Situation {
-  if (!answer) return 'sem-resposta'
-  if (answer.skipped) return answer.skipped
-  const checks = answer.proofs.flatMap((proof) => matched(proof, results))
-  if (!checks.length) return 'sem-resposta'
+export function situationOf({ proofs }: Demand, results: Results): Situation {
+  const checks = proofs.flatMap((proof) => matched(proof, results))
+  if (!checks.length) return 'nao-testado'
   return checks.every(({ passed }) => passed) ? 'provado' : 'falhou'
 }
 
-function checkOrigin(now: Check, old: Check | undefined): Origin {
+const fixed = (result: TestResult, check: Check) =>
+  check.passed && twin(result, check)?.passed === false
+const isAbsent = ({ got }: Check) => got === null || got === undefined
+/** Whether the test goes through something that did not exist in the previous version. */
+const meetsNew = (result: TestResult) =>
+  result.after.checks.some((check) => fixed(result, check) && isAbsent(twin(result, check)!))
+
+function checkOrigin(result: TestResult, now: Check): Origin {
+  const old = twin(result, now)
   if (!old) return 'indeterminada'
   if (old.passed) return 'entrega'
-  if (isDeepStrictEqual(old.got, now.got)) return 'antes'
-  // Nothing in the previous version may only mean that the action did not exist there.
-  return old.got === null || old.got === undefined ? 'indeterminada' : 'mudou'
+  const same = isDeepStrictEqual(old.got, now.got)
+  // Nothing in the previous version may only mean that what is tested did not exist there.
+  if (isAbsent(old) && (!same || meetsNew(result))) return 'indeterminada'
+  return same ? 'antes' : 'mudou'
 }
 
 /**
@@ -90,32 +92,33 @@ function checkOrigin(now: Check, old: Check | undefined): Origin {
  */
 export function originOf(accusation: Pick<Accusation, 'proofs'>, results: Results): Origin {
   const found = new Set(
-    failedIn(accusation, results).map(({ result, check }) =>
-      checkOrigin(check, twin(result, check)),
-    ),
+    failedIn(accusation, results).map(({ result, check }) => checkOrigin(result, check)),
   )
   const worst: Origin[] = ['entrega', 'indeterminada', 'mudou', 'antes']
   return worst.find((origin) => found.has(origin)) ?? 'indeterminada'
 }
 
-const fixed = (result: TestResult, check: Check) =>
-  check.passed && twin(result, check)?.passed === false
-
 /** The problem of the request was shown when a check that failed before passes now. */
 export const reproduced = (results: Results) =>
-  [...results.values()].some((result) => result.after.checks.some((check) => fixed(result, check)))
+  [...results.values()].some(
+    (result) => !result.saved && result.after.checks.some((check) => fixed(result, check)),
+  )
 
-const asks = ({ id }: PlanItem) => id.startsWith('E')
+/** It works now, and nothing shows that it did not work before. */
+export const alreadyWorked = ({ proofs }: Demand, results: Results) =>
+  proofs.some(({ test }) => results.get(test)?.before) &&
+  !proofs.some((proof) =>
+    matched(proof, results).some((check) => fixed(results.get(proof.test)!, check)),
+  )
 
-/** Whether the defect is a failure of something that the delivery has to meet. */
+/** Whether the defect is a failure of what the ticket asks for or of what the delivery promises. */
 export function isAsked(
   { proofs }: Pick<Accusation, 'proofs'>,
-  { plan, opinion, results }: Pick<Case, 'plan' | 'opinion' | 'results'>,
+  { opinion, results }: Pick<Case, 'opinion' | 'results'>,
 ) {
-  const demands = (plan?.items ?? [])
-    .filter(({ id }) => isDemand(plan?.kind, id))
-    .flatMap(({ id }) => opinion.answers[id]?.proofs ?? [])
-  const demanded = new Set(demands.flatMap((proof) => matched(proof, results)))
+  if (!judges(opinion.kind)) return false
+  const asked = opinion.demands.flatMap((demand) => demand.proofs)
+  const demanded = new Set(asked.flatMap((proof) => matched(proof, results)))
   return failedIn({ proofs }, results).some(({ check }) => demanded.has(check))
 }
 
@@ -131,37 +134,19 @@ function unfit({ test, check }: Proof, { results, opinion }: Case) {
     : ''
 }
 
-function skippedProblems(id: string, { skipped, note }: Answer) {
-  if (!note) return [`${id} está como ${skipped}, sem dizer o motivo em "nota"`]
-  if (skipped === 'nao-testado' || /^[RJ]/.test(id)) return []
-  return [
-    `${id} está no plano, então rode um teste que passe por ali. Se aqui não há como rodar, use nao-testado`,
-  ]
-}
-
-/** Something that the request demands and that already passed before was not delivered now. */
-function alreadyWorked({ proofs, note }: Answer, { results }: Case) {
-  const compared = proofs.filter(({ test }) => results.get(test)?.before)
-  if (note || !compared.length) return false
-  return !compared.some((proof) =>
-    matched(proof, results).some((check) => fixed(results.get(proof.test)!, check)),
-  )
-}
-
-function itemProblems(item: PlanItem, work: Case) {
-  const { id, text } = item
-  const answer = work.opinion.answers[id]
-  if (!answer || (!answer.proofs.length && !answer.skipped))
-    return [`Falta responder ${id}: ${text}`]
-  if (answer.skipped) return skippedProblems(id, answer)
-  const broken = answer.proofs.map((proof) => unfit(proof, work)).filter(Boolean)
-  if (broken.length) return broken.map((why) => `${id}: ${why}`)
-  const passed = situationOf(answer, work.results) === 'provado'
-  const complains = work.plan?.kind !== 'conferencia'
-  if (!asks(item) || !complains || !passed || !alreadyWorked(answer, work)) return []
-  return [
-    `${id}: nenhuma dessas verificações falhou na anterior e passou na entregue. Se isso já funcionava antes, diga em "nota"`,
-  ]
+function demandProblems(work: Case) {
+  const { kind, demands } = work.opinion
+  if (kind === 'chamado' && !demands.length)
+    return ['Falta "pedido": uma linha para cada coisa que o chamado pede, com as provas']
+  return demands.flatMap((demand) => {
+    const { text, proofs, note } = demand
+    if (!proofs.length)
+      return note ? [] : [`"${text}" está sem prova. Teste ou diga em "nota" por que não há como`]
+    return proofs
+      .map((proof) => unfit(proof, work))
+      .filter(Boolean)
+      .map((why) => `"${text}": ${why}`)
+  })
 }
 
 const accusationProblems = ({ title, proofs }: Accusation, work: Case) =>
@@ -186,180 +171,124 @@ const quoted = (checks: readonly Check[]) =>
   [...new Set(checks.map(({ name }) => `"${name}"`))].join(', ')
 const repair =
   'Se o teste está errado, corrija e rode de novo, ou ponha em "descartados" com o motivo'
+const accused = ({ defects, cautions }: Opinion) => [...defects, ...cautions]
+
+/** A test of another investigation may be too old for this version, and that is not news. */
+function stopped({ id, before, after, saved }: TestResult) {
+  if (!after.error || (saved && (!before || before.error))) return []
+  return [`${id} parou antes do fim (${after.error.slice(0, 200)}). ${repair}`]
+}
 
 /** A failure that nobody mentions is either a defect or a wrong test. */
-function looseFailures(work: Case) {
-  const { results, opinion } = work
-  const proofs = [...opinion.defects, ...opinion.cautions].flatMap((it) => it.proofs)
+function looseFailures({ results, opinion }: Case) {
+  const proofs = accused(opinion).flatMap((it) => it.proofs)
   return [...results.values()].flatMap((result) => {
-    const { id, after } = result
+    const { id, after, saved } = result
     if (opinion.discarded[id]) return []
-    if (after.error) return [`${id} parou antes do fim (${after.error.slice(0, 200)}). ${repair}`]
+    if (after.error) return stopped(result)
     const own = proofs.filter(({ test }) => test === id)
     if (own.some(({ check }) => !check)) return []
-    const open = failures(result).filter(({ name }) => !own.some(({ check }) => check === name))
+    const failed = saved ? regressions(result) : failures(result)
+    const open = failed.filter(({ name }) => !own.some(({ check }) => check === name))
     if (!open.length) return []
-    const names = quoted(open)
     return [
-      `Falhou em ${id} na entregue e não está nas provas de nenhum defeito: ${names}. ${repair}`,
+      `Falhou em ${id} na entregue e não está nas provas de nenhum defeito: ${quoted(open)}. ${repair}`,
     ]
   })
 }
+
+/** Checks of one test that failed earlier and that its last run no longer asks in the same way. */
+export const goneFrom = (after: Ran | undefined, failed: readonly Check[]) =>
+  failed.filter(
+    ({ name, wanted }) =>
+      !named(after, name).some((check) => isDeepStrictEqual(check.wanted, wanted)),
+  )
 
 /** A failure may leave because the test was wrong, but never in silence. */
 const droppedFailures = ({ failed, opinion, results }: Case) =>
   [...failed].flatMap(([id, checks]) => {
     const after = results.get(id)?.after
-    const gone = checks.filter(
-      ({ name, wanted }) =>
-        !named(after, name).some((check) => isDeepStrictEqual(check.wanted, wanted)),
-    )
-    if (!gone.length || opinion.discarded[id] || opinion.doubts[`sumiu ${id}`]) return []
+    const gone = goneFrom(after, checks)
+    if (!gone.length || opinion.discarded[id] || opinion.explanations[`sumiu ${id}`]) return []
     const how = after
       ? 'depois saiu do arquivo ou mudou o valor esperado. Diga'
       : 'não rodou de novo depois do último `ambiente`. Rode outra vez ou diga'
     return [
-      `Em ${id}, ${quoted(gone)} falhou na entregue e ${how} por quê em "duvidas", na chave "sumiu ${id}"`,
+      `Em ${id}, ${quoted(gone)} falhou na entregue e ${how} por quê em "explicacoes", na chave "sumiu ${id}"`,
     ]
   })
 
 /** The same file that failed and then passed met something that does not always happen. */
 const unstableProblems = ({ unstable, opinion }: Case) =>
   [...unstable].flatMap(([id, events]) => {
-    if (opinion.discarded[id] || opinion.doubts[`instavel ${id}`]) return []
+    if (opinion.discarded[id] || opinion.explanations[`instavel ${id}`]) return []
     return [
-      `Em ${id}, ${events.join(' e ')} na entregue, e o mesmo arquivo também passou. Pode ser um defeito que só aparece às vezes: ache a condição que o causa, ou diga por quê em "duvidas", na chave "instavel ${id}"`,
+      `Em ${id}, ${events.join(' e ')} na entregue, e o mesmo arquivo também passou. Pode ser um defeito que só aparece às vezes: ache a condição que o causa, ou diga por quê em "explicacoes", na chave "instavel ${id}"`,
     ]
   })
 
-/** A demand that left the plan would never be answered. */
-function withdrawnProblems({ withdrawn, opinion }: Case) {
-  if (!withdrawn.length || opinion.doubts.plano) return []
-  const items = withdrawn.map((text) => `"${text}"`).join(', ')
-  return [
-    `O plano anterior exigia ${items}, e o atual não. Devolva ao plano ou diga por quê em "duvidas", na chave "plano"`,
-  ]
-}
-
-/** Differences that the opinion does not explain. What is gone comes first. */
-function differenceProblems({ results, opinion }: Case) {
-  const lines = [...results.values()]
-    .filter(({ id }) => !opinion.discarded[id])
-    .flatMap(({ id, differences }) =>
-      differences.map((difference) => ({ ...difference, key: `${id}#${difference.step}` })),
-    )
-    .filter(({ key }) => !opinion.differences[key])
-    .toSorted((one, two) => Number(two.lost.length > 0) - Number(one.lost.length > 0))
-    .map(({ key, label, lost, changed }) => {
-      return `  ${key} ${label}: ${lost.length ? `SUMIU ${lost.join('; ')}` : changed.join('; ')}`
-    })
-  if (!lines.length) return []
-  return [
-    `Falta explicar em "diferencas" por que cada mudança está certa. Só está certa se o pedido ou uma regra manda. Se quem usa perdeu algo e ninguém pediu, é defeito:\n${lines.join('\n')}`,
-  ]
-}
-
-/** Whether the investigator says that a difference is the defect itself. */
+/** Whether the investigator says that what is gone is the defect itself. */
 export const isBlamed = (why = '') =>
   /^defeito\b(?! (?:antigo )?(?:corrigido|resolvido)(?!.*\bparte\b))/i.test(why)
 
-/** What the previous version showed, or what was explained as a defect, in one test. */
-function losses(id: string, { results, opinion }: Case) {
-  const found = (results.get(id)?.differences ?? []).filter(
-    ({ step, lost }) => lost.length || isBlamed(opinion.differences[`${id}#${step}`]),
-  )
-  return found.flatMap(({ lost, changed }) => (lost.length ? lost : changed))
+/** Tests whose loss is already told by an accusation that is not older than the delivery. */
+export function toldTests({ opinion, results }: Pick<Case, 'opinion' | 'results'>) {
+  const fresh = accused(opinion).filter((it) => originOf(it, results) !== 'antes')
+  return new Set(fresh.flatMap(({ proofs }) => proofs.map(({ test }) => test)))
 }
 
-/**
- * An old defect that now also happens where something used to work is a new one there. A check that
- * only says yes or no fails in the same way in both versions, so the record has to tell.
- */
-function hiddenWorsening(work: Case) {
-  const { opinion, results } = work
-  const accused = [...opinion.defects, ...opinion.cautions]
-  const old = accused.filter((it) => originOf(it, results) === 'antes')
-  const others = accused.filter((it) => !old.includes(it)).flatMap(({ proofs }) => proofs)
-  return old.flatMap(({ title, proofs }) =>
-    [...new Set(proofs.map(({ test }) => test))].flatMap((id) => {
-      const lost = losses(id, work)
-      const told = opinion.doubts[`piorou ${id}`] || others.some(({ test }) => test === id)
-      if (!lost.length || told) return []
-      return [
-        `"${title}" está como defeito antigo, mas em ${id} a anterior tinha algo que a entregue não tem: ${lost.slice(0, 2).join('; ')}. Um caso que funcionava e parou é defeito novo, mesmo que um caso parecido já falhasse. Prove com o valor que mudou, e não com sim ou não. Se ninguém perdeu nada, diga por quê em "duvidas", na chave "piorou ${id}"`,
-      ]
-    }),
-  )
-}
-
-/** A difference that is the defect itself needs a defect that shows it. */
-function unclaimedDefects({ results, opinion }: Case) {
-  const accused = [...opinion.defects, ...opinion.cautions]
-  const shown = new Set(accused.flatMap(({ proofs }) => proofs.map(({ test }) => test)))
-  const open = Object.entries(opinion.differences)
-    .filter(([key, why]) => isBlamed(why) && !shown.has(key.split('#')[0]!))
-    .map(([key]) => key)
-    .filter((key) => results.has(key.split('#')[0]!) && !opinion.discarded[key.split('#')[0]!])
-  if (!open.length) return []
+/** Something that the previous version had and this one does not have. Equal losses are one line. */
+function lossProblems(work: Case) {
+  const { results, opinion } = work
+  const told = toldTests(work)
+  const found = new Map<string, string[]>()
+  for (const { id, differences } of results.values()) {
+    if (opinion.discarded[id] || told.has(id)) continue
+    for (const { step, label, lost } of differences) {
+      const key = `${id}#${step}`
+      const why = opinion.explanations[key]
+      if (!lost.length || (why && !isBlamed(why))) continue
+      const text = `${label}: ${lost.join('; ')}`
+      found.set(text, [...(found.get(text) ?? []), key])
+    }
+  }
+  if (!found.size) return []
+  const lines = [...found].map(([text, keys]) => `  ${keys.join(', ')} ${text}`)
   return [
-    `${open.join(', ')}: a diferença está explicada como defeito, mas nenhum defeito do parecer tem prova desse teste. Acrescente um defeito, ou uma prova desse teste ao defeito que já existe, com o valor que mudou. Se não é defeito, explique sem começar por "defeito"`,
-  ]
-}
-
-/** The explanation given to a changed file, by its name or by a folder above it. */
-export const explained = (file: string, given: Readonly<Record<string, string>>) =>
-  Object.entries(given).find(
-    ([key]) =>
-      file === key ||
-      file.endsWith(`/${key}`) ||
-      file.includes(key.endsWith('/') ? key : `${key}/`),
-  )?.[1]
-
-/** A change that looks harmless is exactly the one that nobody tests. */
-function changeProblems({ changes, opinion, results }: Case) {
-  if (opinion.verdict !== 'aprovar' || ![...results.values()].some(({ before }) => before))
-    return []
-  const open = changes.filter(
-    ({ file, test, generated }) => !test && !generated && !explained(file, opinion.changes),
-  )
-  if (!open.length) return []
-  const names = open.map(({ file }) => file).join(', ')
-  return [
-    `Falta dizer em "mudancas" qual teste passa por cada arquivo que mudou, ou por que nenhum passa: ${names}`,
+    `A versão anterior tinha isto e a entregue não tem. Se quem usa perdeu algo que funcionava, é defeito novo, mesmo que um caso parecido já falhasse: acuse com a prova desse teste e com o valor que mudou. Se o pedido ou uma regra manda, diga qual em "explicacoes", na chave do passo:\n${lines.join('\n')}`,
   ]
 }
 
 /** A delivery is approved only with every demand proved. */
-function approvalProblems({ plan, results, opinion: { answers } }: Case) {
-  return (plan?.items ?? []).filter(asks).flatMap(({ id }) => {
-    const situation = situationOf(answers[id], results)
-    if (situation === 'provado' || situation === 'sem-resposta') return []
-    // Each failure of a check before a release is a defect, and its origin already decides.
-    if (situation === 'falhou' && plan?.kind === 'conferencia') return []
+const approvalProblems = ({ results, opinion: { demands } }: Case) =>
+  demands.flatMap((demand) => {
+    const situation = situationOf(demand, results)
+    if (situation === 'provado') return []
     return [
-      `Aprovar exige ${id} provado, e ele está como ${situation}. Se só parte do teste prova este item, cite "teste: verificação"`,
+      `Aprovar exige "${demand.text}" provado, e ele está como ${situation}. Se só parte do teste prova isso, cite "teste: verificação"`,
     ]
   })
-}
 
 /** What the evidence supports, when it is not what the opinion says. */
 function verdictProblems(work: Case) {
-  const { verdict } = work.opinion
-  if (judges(work.plan?.kind))
-    return verdict === 'responder'
-      ? ['Em chamado e conferência, o veredito é aprovar, reprovar ou inconclusivo']
-      : ticketProblems(work)
+  const { kind, verdict, discarded } = work.opinion
   if (verdict === 'inconclusivo') return []
+  if (judges(kind))
+    return verdict === 'responder'
+      ? ['Em chamado e liberação, o veredito é aprovar, reprovar ou inconclusivo']
+      : deliveryProblems(work)
   if (verdict !== 'responder')
     return ['Busca e pergunta não têm entrega para aprovar ou reprovar: o veredito é responder']
-  const tested = Object.values(work.opinion.answers).some((answer) =>
-    ['provado', 'falhou'].includes(situationOf(answer, work.results)),
+  const tested = [...work.results.values()].some(
+    ({ id, after, saved }) => !saved && !discarded[id] && !after.error && after.checks.length,
   )
-  return tested ? [] : ['Nenhum item do plano foi testado, então o veredito é inconclusivo']
+  return tested
+    ? []
+    : ['Nenhum teste seu verificou nada com `ver`, então o veredito é inconclusivo']
 }
 
-/** A delivery is refused by a new defect or by a demand that it does not meet. */
-function ticketProblems(work: Case) {
+/** A delivery is refused by a new defect or by something asked that it does not do. */
+function deliveryProblems(work: Case) {
   const { results, opinion } = work
   const { verdict, defects } = opinion
   const origins = defects.map((it) => ({
@@ -373,7 +302,7 @@ function ticketProblems(work: Case) {
   const changed = origins.some(({ origin }) => origin === 'mudou')
   if (verdict !== 'reprovar' && sure)
     return [
-      `"${sure.title}" tem prova de algo novo ou do próprio pedido, então o veredito é reprovar. Se as provas misturam uma causa antiga com uma nova, separe em dois defeitos. Se a falha é antiga e não envolve o que é novo, cite nos itens J só a verificação do que é novo`,
+      `"${sure.title}" tem prova de algo novo ou do próprio pedido, então o veredito é reprovar. Se as provas misturam uma causa antiga com uma nova, separe em dois defeitos`,
     ]
   if (verdict === 'reprovar' && !sure && !unknown && !changed)
     return [
@@ -382,55 +311,30 @@ function ticketProblems(work: Case) {
   if (verdict !== 'aprovar') return []
   if (unknown)
     return [
-      `"${unknown.title}" não tem com o que comparar na anterior, então não dá para dizer que já existia. Aprovar não se sustenta`,
+      `"${unknown.title}" não tem com o que comparar na anterior, porque o que o teste usa pode nem existir lá. Aprovar não se sustenta. Se o defeito é antigo, mostre em um teste que só use o que já existia`,
     ]
   return approvalProblems(work)
 }
 
-/** The step before a failed check was refused. The refusal may come from a wrong test. */
-function refusedDoubts({ results, opinion }: Case) {
-  return opinion.defects.flatMap(({ title, proofs: [{ test, check }] }) => {
-    const after = results.get(test)?.after
-    const last = named(after, check).find(({ passed }) => !passed)?.after ?? 0
-    const step = after?.steps.findLast(({ n, status }) => n <= last && (status ?? 0) >= 400)
-    if (!step || opinion.doubts[`recusa ${test}`]) return []
-    return [
-      `"${title}": antes dessa verificação o passo ${step.n} (${step.label}) foi recusado com ${step.status}. Confira o corpo que você enviou. Se a recusa é mesmo do produto, diga como sabe em "duvidas", na chave "recusa ${test}"`,
-    ]
-  })
-}
-
-function reproductionDoubts({ plan, results, opinion }: Case) {
+function reproductionDoubts({ results, opinion }: Case) {
   const compared = [...results.values()].some(({ before }) => before)
   const settled =
-    plan?.kind === 'conferencia' ||
-    opinion.verdict !== 'aprovar' ||
-    !compared ||
-    reproduced(results)
-  if (settled || opinion.doubts.reproducao) return []
+    opinion.kind !== 'chamado' || opinion.verdict !== 'aprovar' || !compared || reproduced(results)
+  if (settled || opinion.explanations.reproducao) return []
   return [
-    'Nenhuma verificação falhou na anterior e passou na entregue, então você não mostrou o problema do pedido. Reveja a condição e a entrega escolhida. Se o pedido não muda nada que dê para ver, explique em "duvidas", na chave "reproducao"',
+    'Nenhuma verificação falhou na anterior e passou na entregue, então você não mostrou o problema do pedido. Reveja a condição e a entrega escolhida. Se o pedido não muda nada que dê para ver, explique em "explicacoes", na chave "reproducao"',
   ]
 }
 
 /** Everything that the record does not support, at once, because each round costs a whole turn. */
-export function review(work: Case): string[] {
-  const { plan, opinion } = work
-  if (!plan) return ['Entregue o plano antes do parecer.']
-  return [
-    ...plan.items.flatMap((item) => itemProblems(item, work)),
-    ...[...opinion.defects, ...opinion.cautions].flatMap((it) => accusationProblems(it, work)),
-    ...opinion.cautions.flatMap((it) => cautionProblems(it, work)),
-    ...looseFailures(work),
-    ...droppedFailures(work),
-    ...unstableProblems(work),
-    ...withdrawnProblems(work),
-    ...differenceProblems(work),
-    ...hiddenWorsening(work),
-    ...unclaimedDefects(work),
-    ...changeProblems(work),
-    ...verdictProblems(work),
-    ...refusedDoubts(work),
-    ...reproductionDoubts(work),
-  ]
-}
+export const review = (work: Case): string[] => [
+  ...demandProblems(work),
+  ...accused(work.opinion).flatMap((it) => accusationProblems(it, work)),
+  ...work.opinion.cautions.flatMap((it) => cautionProblems(it, work)),
+  ...looseFailures(work),
+  ...droppedFailures(work),
+  ...unstableProblems(work),
+  ...lossProblems(work),
+  ...verdictProblems(work),
+  ...reproductionDoubts(work),
+]
