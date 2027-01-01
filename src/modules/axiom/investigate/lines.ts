@@ -1,5 +1,6 @@
 /** Screens, pages and spreadsheets, which are compared by their lines. */
 import type { Step } from './kit.js'
+import { sameButClock, type Sides } from './moments.js'
 
 /** What changes by itself in one step of one version, learned from two runs of it. */
 export interface Noise {
@@ -38,9 +39,25 @@ function without<Item>(
   })
 }
 
+/**
+ * Pair the items that match and return the ones left alone. What is left of `others` stays in it.
+ * It only looks at the nearest ones, because a page may have thousands.
+ */
+function pairOff<Item>(
+  items: readonly Item[],
+  others: Item[],
+  match: (item: Item, other: Item) => boolean,
+) {
+  return items.filter((item) => {
+    const at = others.slice(0, 50).findIndex((other) => match(item, other))
+    if (at >= 0) others.splice(at, 1)
+    return at < 0
+  })
+}
+
 /** The first text with only what is equal in both, and whether most of it is. */
 export function blur(one: string, two: string) {
-  const [left = [], right = []] = [one, two].map((text) => text.split(/([\s"'<>]+)/))
+  const [left = [], right = []] = [one, two].map((text) => text.split(/([\s"'<>,;|&?=/()]+)/))
   const most = Math.min(left.length, right.length)
   let start = 0
   while (start < most && left[start] === right[start]) start++
@@ -51,7 +68,7 @@ export function blur(one: string, two: string) {
     even ? token === right[at] : at < start || at >= left.length - end
   const text = left.map((token, at) => (stays(token, at) ? token : '…')).join('')
   return {
-    text: text.replaceAll(/…(?:[\s"'<>]*…)+/g, '…'),
+    text: text.replaceAll(/…(?:[\s"'<>,;|&?=/()]*…)+/g, '…'),
     near: left.filter(stays).length * 2 >= left.length,
   }
 }
@@ -62,11 +79,10 @@ export function learn(before: Step, after: Step): Noise {
   const same = (line: string) => line
   const others = without(two, one, same)
   const masks = new Map<string, string>()
-  const open = without(one, two, same).filter((line) => {
-    const at = others.findIndex((other) => blur(line, other).near)
-    if (at < 0) return true
-    masks.set(line, blur(line, others.splice(at, 1)[0]!).text)
-    return false
+  const open = pairOff(without(one, two, same), others, (line, other) => {
+    const { text, near } = blur(line, other)
+    if (near) masks.set(line, text)
+    return near
   })
   for (const line of open) {
     const other = others.shift()
@@ -78,17 +94,27 @@ export function learn(before: Step, after: Step): Noise {
 const short = (text: string) => (text.length > 90 ? `${text.slice(0, 90)}…` : text)
 
 /** What a person stopped seeing and what appeared, in any position. */
-export function textChanges(before: Step, after: Step, quiet: { before: Noise; after: Noise }) {
+export function textChanges(
+  before: Step,
+  after: Step,
+  quiet: { before: Noise; after: Noise },
+  sides: Sides,
+) {
   const read = (step: Step, { masks }: Noise) =>
     linesOf(step)
       .map((line) => ({ line, mask: masks.get(line) ?? line }))
       .filter(({ mask }) => mask)
   const [old, now] = [read(before, quiet.before), read(after, quiet.after)]
   const key = ({ mask }: { mask: string }) => mask
-  const lost = without(old, now, key).map(({ line }) => `mostrava: ${short(line)}`)
-  const changed = without(now, old, key).map(({ line }) => `passou a mostrar: ${short(line)}`)
-  const moved =
-    !lost.length && !changed.length && old.map(key).join('\n') !== now.map(key).join('\n')
+  const gained = without(now, old, key)
+  const left = pairOff(without(old, now, key), gained, (one, other) =>
+    sameButClock(one.mask, other.mask, sides),
+  )
+  const lost = left.map(({ line }) => `mostrava: ${short(line)}`)
+  const changed = gained.map(({ line }) => `passou a mostrar: ${short(line)}`)
+  const sorted = (list: typeof old) =>
+    list.map((it) => key(it).replaceAll(/\d+:\d\d\S*/g, '')).join('\n')
+  const moved = !lost.length && !changed.length && sorted(old) !== sorted(now)
   if (moved && !quiet.before.unordered && !quiet.after.unordered)
     changed.push('as mesmas linhas vieram em outra ordem')
   return { lost, changed }

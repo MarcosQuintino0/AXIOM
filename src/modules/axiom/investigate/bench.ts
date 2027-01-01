@@ -2,7 +2,15 @@
  * The bench holds the two versions of the product. AXIOM owns it: it builds, starts, restores the
  * initial data and runs each test, so that no result exists without a real run.
  */
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
@@ -11,6 +19,7 @@ import { remove } from './copies.js'
 import type { Job, Transcript } from './kit.js'
 import { freePort, type Running, start } from './processes.js'
 import { fill, type Preparation, type Recipe, type Service } from './recipe.js'
+import { textOfTest } from './test-files.js'
 
 export type Version = 'anterior' | 'entregue'
 
@@ -60,6 +69,14 @@ type Names = Record<string, string>
 const filledIn = (env: Names, values: Names): Names =>
   Object.fromEntries(Object.entries(env).map(([name, value]) => [name, fill(value, values)]))
 
+/** Build servers that stay open after the build would hold the folder of the copy. */
+const alone = {
+  GRADLE_OPTS: '-Dorg.gradle.daemon=false',
+  MSBUILDDISABLENODEREUSE: '1',
+  DOTNET_CLI_USE_MSBUILD_SERVER: '0',
+  NX_DAEMON: 'false',
+}
+
 /** One version of the product, with its own copy, data and ports. */
 export class Instance {
   private life: Promise<Life> | undefined
@@ -78,9 +95,11 @@ export class Instance {
     /** Copy of each repository at the commit of this version. */
     private readonly copies: Readonly<Record<string, string>>,
   ) {
-    this.folder = join(place.folder, 'bancada', version)
+    // A start that failed may have left files behind, so each one has its own folder.
+    const bench = join(place.folder, 'bancada')
+    mkdirSync(bench, { recursive: true })
+    this.folder = mkdtempSync(join(bench, `${version}-`))
     this.initial = join(this.folder, 'inicial')
-    mkdirSync(this.folder, { recursive: true })
   }
 
   /** Every program goes through here, so that closing ends all of them, also in the middle. */
@@ -108,7 +127,7 @@ export class Instance {
     const running = this.launch({
       command: command.map((part) => fill(part, values)),
       cwd,
-      env: { ...this.place.env, ...filled },
+      env: { ...this.place.env, ...alone, ...filled },
       log,
     })
     const code = await running.ended
@@ -116,19 +135,25 @@ export class Instance {
       throw new Error(`${command.join(' ')} não funcionou na ${this.version}:\n${running.tail()}`)
   }
 
-  /** Build the copies and create the initial data. Runs once. */
+  /** Build the copies and open the product for the first time, still without data. */
   async build() {
     for (const service of this.place.recipe.services) {
       const copia = this.copyOf(service)
       for (const step of service.prepare) await this.once(step, copia, this.values({ copia }))
     }
-    const data = this.newData(false)
-    const life = await this.open(data)
+    this.life = this.open(this.newData(false))
+    await this.life
+  }
+
+  /** Create the initial data. Both versions do it together, so that its dates are also the same. */
+  async fill() {
+    const life = await this.ready()
+    this.life = undefined
     this.born = Date.now()
     const created = await this.seed(life).finally(() => close(life))
     this.seeded = Date.now()
-    if (created) this.checkSeed(data)
-    cpSync(data, this.initial, { recursive: true })
+    if (created) this.checkSeed(life.data)
+    cpSync(life.data, this.initial, { recursive: true })
     this.warm()
   }
 
@@ -142,7 +167,7 @@ export class Instance {
 
   /** Data kept elsewhere would mix one test with the next one, and nobody would notice. */
   private checkSeed(data: string) {
-    if (this.place.recipe.restore.length || readdirSync(data).length) return
+    if (this.place.recipe.save.length || readdirSync(data).length) return
     throw new Error(
       'Receita: `semear` criou dados, mas nada ficou na pasta {dados}. Faça o produto gravar nela, ou use "guardar" e "repor".',
     )
@@ -224,7 +249,7 @@ export class Instance {
   private async child(life: Life, { test, folder }: Pick<Job, 'test' | 'folder'>) {
     mkdirSync(folder, { recursive: true })
     const { recipe } = this.place
-    const source = test ? readFileSync(test, 'utf8') : ''
+    const source = test ? textOfTest(test) : ''
     const browser = /\btela\b/.test(source) ? await this.place.browser() : ''
     const support = join(recipe.folder, 'apoio.mjs')
     const job: Job = {
@@ -284,7 +309,8 @@ export class Instance {
       return { ...record, folder: own }
     } finally {
       await close(life)
-      await remove(life.data)
+      // What does not leave now leaves with the whole bench.
+      await remove(life.data).catch(() => undefined)
       this.warm()
     }
   }
@@ -295,7 +321,6 @@ export class Instance {
     await Promise.all([...this.working].map((running) => running.stop()))
     const life = await this.life?.catch(() => undefined)
     if (life) await close(life)
-    await remove(this.folder)
   }
 }
 

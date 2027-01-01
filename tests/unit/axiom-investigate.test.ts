@@ -149,7 +149,7 @@ void test('a page is compared by line, even when another line changes at each ru
   }
   const [only] = differences(first, now, noise)
   assert.deepEqual(only, {
-    step: 1,
+    step: '1',
     label: 'GET /itens',
     lost: ['mostrava: Saldo baixo'],
     changed: [],
@@ -286,6 +286,7 @@ const reviewed = (only: TestResult, opinion: Opinion, more: Partial<Case> = {}) 
     opinion,
     changes: [],
     failed: new Map(),
+    unstable: new Map(),
     withdrawn: [],
     written: () => false,
     ...more,

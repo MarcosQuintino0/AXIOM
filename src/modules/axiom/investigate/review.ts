@@ -27,6 +27,8 @@ export interface Case {
   changes: readonly Change[]
   /** Checks that already failed in the delivered version, in each earlier run of a test. */
   failed: ReadonlyMap<string, readonly Check[]>
+  /** Checks that failed and then passed with the same file. */
+  unstable: ReadonlyMap<string, readonly Check[]>
   /** Demands that were in an earlier plan and are not in this one. */
   withdrawn: readonly string[]
   /** Whether a sentence was already written in this file before the delivery. */
@@ -34,7 +36,7 @@ export interface Case {
 }
 
 /** Checks with one name. A test that repeats an action looks at the same thing many times. */
-const named = (ran: Ran | undefined, name: string) =>
+export const named = (ran: Ran | undefined, name: string) =>
   (ran?.checks ?? []).filter((check) => check.name === name)
 /** The checks that failed in the delivered version. */
 export const failures = ({ after }: Pick<TestResult, 'after'>) =>
@@ -83,7 +85,7 @@ export function originOf(accusation: Pick<Accusation, 'proofs'>, results: Result
       checkOrigin(check, twin(result, check)),
     ),
   )
-  const worst: Origin[] = ['entrega', 'mudou', 'indeterminada', 'antes']
+  const worst: Origin[] = ['entrega', 'indeterminada', 'mudou', 'antes']
   return worst.find((origin) => found.has(origin)) ?? 'indeterminada'
 }
 
@@ -202,8 +204,20 @@ const droppedFailures = ({ failed, opinion, results }: Case) =>
         !named(after, name).some((check) => isDeepStrictEqual(check.wanted, wanted)),
     )
     if (!gone.length || opinion.discarded[id] || opinion.doubts[`sumiu ${id}`]) return []
+    const how = after
+      ? 'depois saiu do arquivo ou mudou o valor esperado. Diga'
+      : 'não rodou de novo depois do último `ambiente`. Rode outra vez ou diga'
     return [
-      `Em ${id}, ${quoted(gone)} falhou na entregue e depois saiu do arquivo ou mudou o valor esperado. Diga por quê em "duvidas", na chave "sumiu ${id}"`,
+      `Em ${id}, ${quoted(gone)} falhou na entregue e ${how} por quê em "duvidas", na chave "sumiu ${id}"`,
+    ]
+  })
+
+/** The same file that failed and then passed met something that does not always happen. */
+const unstableProblems = ({ unstable, opinion }: Case) =>
+  [...unstable].flatMap(([id, checks]) => {
+    if (opinion.discarded[id] || opinion.doubts[`instavel ${id}`]) return []
+    return [
+      `Em ${id}, ${quoted(checks)} falhou na entregue e depois passou, sem o arquivo mudar. Pode ser um defeito que só aparece às vezes: ache a condição que o causa, ou diga por quê em "duvidas", na chave "instavel ${id}"`,
     ]
   })
 
@@ -294,19 +308,21 @@ function ticketProblems(work: Case) {
     origin: originOf(it, results),
   }))
   const sure = origins.find(({ asked, origin }) => asked || origin === 'entrega')
-  const unsure = origins.find(({ origin }) => origin === 'indeterminada' || origin === 'mudou')
+  const unknown = origins.find(({ origin }) => origin === 'indeterminada')
+  // What was wrong and is wrong in another way may have become worse, and only then it rejects.
+  const changed = origins.some(({ origin }) => origin === 'mudou')
   if (verdict !== 'reprovar' && sure)
     return [
       `"${sure.title}" tem prova de algo novo ou do próprio pedido, então o veredito é reprovar. Se as provas misturam uma causa antiga com uma nova, separe em dois defeitos`,
     ]
-  if (verdict === 'reprovar' && !sure && !unsure)
+  if (verdict === 'reprovar' && !sure && !unknown && !changed)
     return [
       'Nenhum defeito novo nem pedido não atendido está provado, então reprovar não se sustenta. Defeito antigo que o pedido não cita não reprova',
     ]
   if (verdict !== 'aprovar') return []
-  if (unsure)
+  if (unknown)
     return [
-      `"${unsure.title}" não deu o mesmo resultado na anterior, então não dá para dizer que já existia. Aprovar não se sustenta`,
+      `"${unknown.title}" não tem com o que comparar na anterior, então não dá para dizer que já existia. Aprovar não se sustenta`,
     ]
   return approvalProblems(work)
 }
@@ -343,6 +359,7 @@ export function review(work: Case): string[] {
     ...opinion.cautions.flatMap((it) => cautionProblems(it, work)),
     ...looseFailures(work),
     ...droppedFailures(work),
+    ...unstableProblems(work),
     ...withdrawnProblems(work),
     ...differenceProblems(work),
     ...changeProblems(work),

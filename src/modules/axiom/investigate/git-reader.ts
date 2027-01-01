@@ -51,7 +51,9 @@ export async function readGit(folder: string, [verb = '', ...args]: readonly str
   // Git ends with 1 when it looked and found nothing.
   if (code !== 0 && code !== 1) throw new Error(stderr.trim().slice(0, 600))
   if (text.length <= longest) return text || '(sem resultado)'
-  const shown = text.slice(0, text.lastIndexOf('\n', longest))
-  const left = text.slice(shown.length + 1).split('\n').length
-  return `${shown}\n… mais ${left} linhas. Peça uma parte: um arquivo, um trecho ou menos commits.`
+  const end = text.lastIndexOf('\n', longest)
+  // One line may be longer than everything that fits.
+  const shown = text.slice(0, end > 0 ? end : longest)
+  const left = text.slice(shown.length).trim().split('\n').length
+  return `${shown}\n… cortado aqui, com mais ${left} ${left > 1 ? 'linhas' : 'linha'}. Peça uma parte: um arquivo, um trecho ou menos commits.`
 }

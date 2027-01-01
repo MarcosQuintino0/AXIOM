@@ -2,9 +2,10 @@
  * Disposable copies of the product. The original is only read: each copy borrows its objects and
  * has no remote, so nothing that happens in the room can reach it.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { isAbsolute, join, relative, sep } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
 
 import { run } from '../command.js'
 
@@ -79,8 +80,22 @@ export async function copyRepository(original: string, folder: string, commit = 
   writeFileSync(join(info, 'alternates'), objects.replaceAll('\\', '/') + '\n')
   const options = ['-q', '--no-tags', '--no-write-fetch-head', '--no-recurse-submodules']
   await git(folder, 'fetch', ...options, original.replaceAll('\\', '/'), ...names)
-  await git(folder, 'checkout', '-q', '--detach', id)
+  await git(folder, 'checkout', '-q', '--force', '--detach', id)
   return id
+}
+
+/** Put a clean copy in the place of another one, also when a program still holds its folder. */
+export async function renew(original: string, folder: string, commit: string) {
+  await remove(folder).catch(() => undefined)
+  const left = existsSync(folder)
+  await copyRepository(original, folder, commit)
+  if (!left) return
+  await gitResult(folder, 'clean', '-ffdxq')
+  const stuck = await git(folder, 'status', '--porcelain', '--ignored')
+  if (stuck)
+    throw new Error(
+      `Um programa da compilação anterior ainda usa arquivos desta cópia, e eles se misturariam com a nova:\n${stuck.slice(0, 400)}`,
+    )
 }
 
 /** What an investigation can never change in the original: references, commit and open work. */
@@ -104,11 +119,28 @@ export function readText(path: string) {
   }
 }
 
-/** Remove one folder. Windows refuses while a program that used it is still closing, so it insists. */
-export const remove = (path: string) =>
-  rm(path, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+const insist = { times: 25, pause: 150 }
+
+/**
+ * Remove one folder. Windows refuses while a program that used it is still closing, so it insists
+ * for a few seconds. The retries of Node happen in each level, and a deep folder would take minutes.
+ */
+export async function remove(path: string) {
+  for (let left = insist.times; left > 0; left--)
+    try {
+      return await rm(path, { recursive: true, force: true })
+    } catch {
+      await wait(insist.pause)
+    }
+  await rm(path, { recursive: true, force: true })
+}
+
+const disposable = ['sala', 'bancada']
 
 /** Remove the disposable folders. The opinion, the tests, the pictures and the session stay. */
 export async function clean(output: string) {
-  await Promise.all(['sala', 'bancada'].map((name) => remove(join(output, name))))
+  await Promise.all(disposable.map((name) => remove(join(output, name))))
 }
+/** Whether something that should have been removed is still there. */
+export const hasCopies = (output: string) =>
+  disposable.some((name) => existsSync(join(output, name)))

@@ -354,8 +354,13 @@ class Session {
 /** What goes in the request. Anything that is not already a body goes as JSON. */
 function encoded(value: unknown) {
   const ready =
-    typeof value === 'string' || value instanceof FormData || value instanceof URLSearchParams
-  if (ready || value === undefined) return { body: value, json: false }
+    typeof value === 'string' ||
+    value instanceof FormData ||
+    value instanceof URLSearchParams ||
+    value instanceof Blob ||
+    value instanceof Uint8Array
+  // type rationale: a `Buffer` of Node is a body, and only its generic parameter says otherwise.
+  if (ready || value === undefined) return { body: value as RequestInit['body'], json: false }
   return { body: JSON.stringify(value), json: true }
 }
 

@@ -185,6 +185,7 @@ function doubtTexts({ opinion, results }: Room) {
   const titleOf = (id: string) => results.get(id)?.title ?? id
   const about: Readonly<Record<string, (id: string) => string>> = {
     sumiu: (id) => `Uma verificação de "${titleOf(id)}" falhou e depois foi trocada`,
+    instavel: (id) => `Em "${titleOf(id)}", algo falhou uma vez e depois passou`,
     recusa: (id) => `Em "${titleOf(id)}", o sistema recusou um passo antes da falha`,
     plano: () => 'Uma exigência saiu do plano',
     reproducao: () => 'O problema do pedido não apareceu na versão anterior',
@@ -281,16 +282,23 @@ export const originText: Readonly<Record<Origin, string>> = {
 const isUncompared = ({ verdict, deliveries }: Pick<Report, 'verdict' | 'deliveries'>) =>
   verdict === 'aprovar' && !deliveries.some(({ before }) => before)
 /** How many things a person still has to decide before trusting an approval. */
-export const pendingOf = (report: Pick<Report, 'verdict' | 'deliveries' | 'cautions'>) =>
-  report.cautions.length + Number(isUncompared(report))
+export const pendingOf = (
+  report: Pick<Report, 'verdict' | 'deliveries' | 'cautions' | 'defects'>,
+) =>
+  report.cautions.length +
+  Number(isUncompared(report)) +
+  // It was already wrong and is wrong in another way. Whether it became worse is for a person.
+  (report.verdict === 'aprovar'
+    ? report.defects.filter(({ origin }) => origin === 'mudou').length
+    : 0)
 
 type Named = Pick<Report, 'kind' | 'verdict' | 'cautions' | 'defects' | 'deliveries'>
 
 /** Title of the opinion. An approval with something for a person to decide says so. */
 export function verdictName(report: Named) {
-  const { kind, verdict, cautions, defects } = report
+  const { kind, verdict, defects } = report
   if (isUncompared(report)) return 'Aprovado sem comparar com a versão anterior'
-  if (verdict === 'aprovar' && cautions.length) return 'Aprovado com ressalva'
+  if (verdict === 'aprovar' && pendingOf(report)) return 'Aprovado com ressalva'
   if (verdict !== 'responder' || kind !== 'busca') return verdictText[verdict]
   if (!defects.length) return 'Nenhum defeito encontrado'
   return defects.length === 1 ? '1 defeito encontrado' : `${defects.length} defeitos encontrados`

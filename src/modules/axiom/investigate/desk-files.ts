@@ -16,7 +16,7 @@ import {
 import { join } from 'node:path'
 
 import { isRecord } from '../../../contracts/record.js'
-import { clean, contains } from './copies.js'
+import { clean, contains, hasCopies } from './copies.js'
 import type { Verdict } from './plan.js'
 import type { Report } from './report.js'
 
@@ -191,6 +191,10 @@ export class DeskFiles {
   /** What an AXIOM that died in the middle left behind. The evidence stays. */
   tidy(id: string) {
     return clean(this.output(id))
+  }
+  /** Whether a copy of the product is still there. */
+  hasCopies(id: string) {
+    return hasCopies(this.output(id))
   }
   /** One more line of what is happening. */
   note(id: string, text: string) {

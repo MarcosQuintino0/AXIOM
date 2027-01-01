@@ -160,6 +160,14 @@ test('closing AXIOM in the middle leaves an interrupted record, also after a cra
   await desk.close()
   assert.equal(existsSync(left), false)
   assert.equal(JSON.parse(readFileSync(path, 'utf8')).state, 'interrupted')
+  // A finished one may also have left its copy, and it is still a finished one.
+  mkdirSync(left, { recursive: true })
+  writeFileSync(path, JSON.stringify({ ...JSON.parse(running), state: 'failed', error: 'Parou.' }))
+  const last = deskOf(space({ investigate: { investigate: endless } }))
+  last.cancel(last.start({ request: 'quatro' }))
+  await last.close()
+  assert.equal(existsSync(left), false)
+  assert.equal(stateOf(last, id), 'failed')
 })
 
 test('an error of the engine is told and the next one still runs', async (t) => {

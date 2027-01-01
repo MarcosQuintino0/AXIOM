@@ -51,7 +51,7 @@ Tela: \`const pagina = await tela('/caminho', { como: 'ana' })\` devolve uma pá
 
 \`node axiom.mjs conferir trabalho/parecer.json\` confronta o parecer com o que rodou:
 \`{"veredito":"","resumo":"","itens":{"E1":{"provas":["a"],"nota":""},"Q1":{"provas":["b: nome usado em ver"]}},"defeitos":[{"titulo":"","efeito":"","regra":"","provas":["b: nome usado em ver","c"]}],"atencao":[],"diferencas":{"a#3-7,9":"por que está certa"},"mudancas":{"caminho/do/arquivo":"a"},"descartados":{},"duvidas":{},"nao_testado":[]}\`
-- veredito: em chamado, \`aprovar\` ou \`reprovar\` (pedido não atendido ou defeito novo). Em busca e pergunta, \`responder\`. Em qualquer um, \`inconclusivo\` se faltou prova.
+- veredito: em chamado, \`aprovar\` ou \`reprovar\` (pedido não atendido ou defeito novo). O que já estava errado antes de outro jeito vira ressalva no título e só reprova se o dano ficou maior. Em busca e pergunta, \`responder\`. Em qualquer um, \`inconclusivo\` se faltou prova.
 - resumo: a conclusão para quem vai decidir, em até três frases e sem termo técnico. Do mais grave ao menos grave.
 - provas: o nome do teste vale pelo teste inteiro, e \`teste: verificação\` vale por uma só. O programa lê se passou ou falhou.
 - itens: um para cada item do plano, inclusive os que o programa acrescentou. Sem prova: \`{"situacao":"nao-testado","nota":"motivo"}\` ou, só nas regras, \`nao-se-aplica\`.

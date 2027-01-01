@@ -2,11 +2,11 @@
 import { isRecord } from '../../../contracts/record.js'
 import type { Step, Transcript } from './kit.js'
 import { blur, isText, learn, type Noise, silence, textChanges } from './lines.js'
-import { sameMoment, type Sides } from './moments.js'
+import { sameButClock, sameMoment, type Sides } from './moments.js'
 
 export interface Difference {
-  /** Number of the step in the delivered version, or in the previous one when it only exists there. */
-  step: number
+  /** Number of the step in the delivered version, or `anterior-2` when it only exists in the previous one. */
+  step: string
   label: string
   /** Something that existed before is gone or is refused now. It always comes first. */
   lost: string[]
@@ -62,6 +62,16 @@ function isNoise(path: string, { before, after }: Quiet) {
   return mask !== undefined && mask === after.masks.get(path)
 }
 
+/** Whether two values only differ by the moment of each run or by what changes by itself. */
+function isSame(path: string, old: unknown, now: unknown, quiet: Quiet, sides: Sides) {
+  const moment = sameMoment(old, now, sides)
+  if (moment !== undefined) return moment
+  const still = (value: unknown, { masks }: Noise) => masks.get(path) ?? value
+  return (
+    isNoise(path, quiet) || sameButClock(still(old, quiet.before), still(now, quiet.after), sides)
+  )
+}
+
 /** `a`, `a.b` and `a.b[2]` of `a.b[2].c`, from the outside in. */
 const ancestors = (path: string) =>
   [...path.matchAll(/[.[]/g)].map(({ index }) => path.slice(0, index)).filter(Boolean)
@@ -100,7 +110,7 @@ const altered = (before: Flat, after: Flat, quiet: Quiet, sides: Sides) =>
   [...before].flatMap(([path, old]) => {
     const now = after.get(path)
     const same = !after.has(path) || now === old
-    return same || (sameMoment(old, now, sides) ?? isNoise(path, quiet)) ? [] : [{ path, old, now }]
+    return same || isSame(path, old, now, quiet, sides) ? [] : [{ path, old, now }]
   })
 
 function values(before: Flat, after: Flat, quiet: Quiet, sides: Sides) {
@@ -139,7 +149,7 @@ function between(before: Step, after: Step, quiet: Quiet, sides: Sides) {
         }
   const status = before.status === after.status ? [] : [`status ${before.status} → ${after.status}`]
   const texts = [before, after].filter(isText).length
-  const shown = texts ? textChanges(before, after, quiet) : { lost: [], changed: [] }
+  const shown = texts ? textChanges(before, after, quiet, sides) : { lost: [], changed: [] }
   const found = values(valuesOf(before), valuesOf(after), quiet, sides)
   return {
     lost: [...shown.lost, ...found.lost],
@@ -204,10 +214,14 @@ const quietRuns: { before: Noises; after: Noises } = { before: new Map(), after:
 const event = (line: string) =>
   /(?:: | (?=sumiu \(|tinha |apareceu: ))(.*)$/s.exec(line)?.[1] ?? line
 
+/** Two fields may go from `false` to `true` without being the same news. */
+const common = /^(?:true|false|null) → (?:true|false|null)$/
+
 /** A value that the test printed usually repeats an answer, and the same news is told once. */
 function withoutEchoes(all: readonly (Difference & Pick<Step, 'kind'>)[]) {
   const news = ({ lost, changed }: Difference) => [...lost, ...changed].map(event)
-  const told = new Set(all.filter(({ kind }) => kind !== 'valor').flatMap(news))
+  const answers = all.filter(({ kind }) => kind !== 'valor').flatMap(news)
+  const told = new Set(answers.filter((line) => !common.test(line)))
   return all.filter((it) => it.kind !== 'valor' || news(it).some((line) => !told.has(line)))
 }
 
@@ -219,18 +233,25 @@ export function differences(
 ): Difference[] {
   const { both, alone } = pairs(before.steps, after.steps)
   const found = both.map((pair): Difference & Pick<Step, 'kind'> => {
-    const { n: step, label: name, kind } = pair.after
+    const { n, label: name, kind } = pair.after
+    const step = String(n)
     const label = kind === 'pedido' ? name : `${kind} ${name}`
     if (!pair.before)
       return { step, kind, label, lost: [], changed: ['só aconteceu na versão entregue'] }
     const quiet = {
       before: noise.before.get(pair.before.n) ?? silence,
-      after: noise.after.get(step) ?? silence,
+      after: noise.after.get(n) ?? silence,
     }
     return { step, kind, label, ...between(pair.before, pair.after, quiet, { before, after }) }
   })
-  const gone = alone.map(({ n: step, kind, label }) => {
-    return { step, kind, label, lost: ['só aconteceu na versão anterior'], changed: [] }
+  const gone = alone.map(({ n, kind, label }) => {
+    return {
+      step: `anterior-${n}`,
+      kind,
+      label,
+      lost: ['só aconteceu na versão anterior'],
+      changed: [],
+    }
   })
   const all = [...found, ...gone].filter(({ lost, changed }) => lost.length + changed.length)
   return withoutEchoes(all)

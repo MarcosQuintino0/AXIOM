@@ -10,15 +10,15 @@ import { answerText } from './answer.js'
 import { type BenchPlace, Instance, type Ran } from './bench.js'
 import { type Change, changesBetween, changesText, usesOf } from './changes.js'
 import { differences, noiseOf } from './compare.js'
-import { contains, copyRepository, folderName, git, remove } from './copies.js'
+import { contains, copyRepository, folderName, git, renew } from './copies.js'
 import { readGit } from './git-reader.js'
-import type { Check } from './kit.js'
+import { PastRuns } from './past-runs.js'
 import { type Opinion, type Plan, readOpinion, readPlan } from './plan.js'
 import type { Recipe } from './recipe.js'
-import { failedIn, failures, review, type TestResult } from './review.js'
+import { failedIn, review, type TestResult } from './review.js'
 import { flat, missingRules, readRules } from './rules.js'
 import type { SavedTests } from './saved.js'
-import { copyTest } from './test-files.js'
+import { copyTest, textOfTest } from './test-files.js'
 import { wasWritten } from './written.js'
 
 export interface Source {
@@ -45,6 +45,9 @@ export interface Delivery {
   after: string
 }
 
+const deliveredIn = (list: readonly Delivery[]) =>
+  list.map(({ repository, after }) => [repository, after])
+
 const unchecked = 'Falta rodar `conferir` com o parecer.'
 const titleOf = (source: string, file: string) =>
   source.match(/^\s*\/\/\s*(.+)$/m)?.[1]?.trim() ?? file
@@ -64,7 +67,7 @@ export class Room {
   readonly history: { id: string; title: string; at: string; folder: string }[] = []
   /** What the last check of the opinion still asked for. Any new run asks for another check. */
   pending: string[] = [unchecked]
-  private readonly failed = new Map<string, Check[]>()
+  private readonly past = new PastRuns()
   private withdrawn: string[] = []
   private closed = false
   private after: Instance | undefined
@@ -119,7 +122,7 @@ export class Room {
 
   // ------------------------------------------------------------------ ambiente
 
-  private async delivery(text: string): Promise<Delivery & { note: string }> {
+  private async delivery(text: string, alone: boolean): Promise<Delivery & { note: string }> {
     const { sources } = this.settings
     const [first = '', rest] = text.split(/:(.+)/)
     const named = rest ? sources.find(({ name }) => this.shortName(name) === first) : sources[0]
@@ -130,6 +133,8 @@ export class Room {
     const idOf = (it: string) =>
       git(code, 'rev-parse', '--verify', '--end-of-options', `${it}^{commit}`)
     const after = await idOf(right ?? left)
+    // The first commit has nothing before it, and a shallow copy does not know what it had.
+    if (alone) return { repository: named.name, before: undefined, after, note: '' }
     const asked = await idOf(right === undefined ? `${after}^` : left)
     if ((await git(code, 'rev-list', '--count', `${asked}..${after}`)) === '0')
       throw new Error('A versão anterior já contém a entrega. Confira a ordem dos commits.')
@@ -151,8 +156,7 @@ export class Room {
       const copy = join(folder, version, this.shortName(name))
       const at = commit ?? (await git(this.codeOf(name), 'rev-parse', 'HEAD'))
       // What the last build or run left behind must not reach another version.
-      await remove(copy)
-      await copyRepository(original, copy, at)
+      await renew(original, copy, at)
       copies[name] = copy
     }
     return copies
@@ -161,19 +165,16 @@ export class Room {
   private async environment(args: readonly string[]) {
     const alone = args.includes('--sem-anterior')
     const wanted = args.filter((arg) => !arg.startsWith('--'))
-    await this.closeBench()
-    this.results.clear()
-    this.failed.clear()
-    this.pending = [unchecked]
     const chosen = wanted.length ? wanted : ['HEAD']
-    const found = await Promise.all(chosen.map((text) => this.delivery(text)))
-    this.deliveries = found.map(({ repository, before, after }) => {
-      return { repository, before: alone ? undefined : before, after }
-    })
+    const found = await Promise.all(chosen.map((text) => this.delivery(text, alone)))
+    await this.closeBench()
+    this.past.restart(isDeepStrictEqual(deliveredIn(this.deliveries), deliveredIn(found)))
+    this.results.clear()
+    this.pending = [unchecked]
+    this.deliveries = found.map(({ repository, before, after }) => ({ repository, before, after }))
     this.changes = []
     const lists: string[] = []
     for (const { repository, before, after, note } of found) {
-      if (alone) break
       if (!before) continue
       const code = this.codeOf(repository)
       const changes = await changesBetween(code, before, after)
@@ -198,9 +199,11 @@ export class Room {
     if (this.closed) throw new Error('A investigação foi encerrada.')
     this.after = new Instance(place, 'entregue', delivered)
     if (previous) this.before = new Instance(place, 'anterior', previous)
-    const builds = [this.after.build(), this.before?.build()]
+    const both = [this.after, this.before].filter((it) => it !== undefined)
+    const builds = both.map((it) => it.build())
     try {
       await Promise.all(builds)
+      await Promise.all(both.map((it) => it.fill()))
     } catch (error) {
       // The other version may still be building, and closing makes it stop.
       await this.closeBench()
@@ -306,8 +309,7 @@ export class Room {
       after,
       differences: before ? await this.compare(copy, folder, before, after) : [],
     }
-    const earlier = this.results.get(id)
-    if (earlier) this.failed.set(id, [...(this.failed.get(id) ?? []), ...failures(earlier)])
+    this.past.add(result, textOfTest(copy))
     this.results.set(id, result)
     this.pending = [unchecked]
     this.history.push({ id, title, at: new Date().toISOString(), folder })
@@ -338,7 +340,8 @@ export class Room {
       results: this.results,
       opinion,
       changes: this.changes,
-      failed: this.failed,
+      failed: this.past.failed,
+      unstable: this.past.unstable,
       withdrawn: this.withdrawn,
       written: (source, sentence) => wasWritten(this.settings.folder, source, sentence),
     })

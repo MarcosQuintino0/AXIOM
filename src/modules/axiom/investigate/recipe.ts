@@ -97,6 +97,10 @@ export function checkRecipe(value: unknown, folder: string): Recipe {
   onlyKnown(value, known)
   const services = Array.isArray(value.servicos) ? value.servicos.map(service) : []
   if (!services.length) throw new Error('Receita: falta ao menos um serviço.')
+  if (value.guardar !== undefined && value.repor === undefined)
+    throw new Error(
+      'Receita: "guardar" precisa de "repor", senão os dados de um teste passam para o seguinte.',
+    )
   if (!existsSync(join(folder, 'apoio.mjs'))) throw new Error('Receita: falta o arquivo apoio.mjs.')
   return {
     description: text(value.descricao, 'descricao'),

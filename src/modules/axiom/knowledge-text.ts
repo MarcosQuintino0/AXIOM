@@ -32,9 +32,10 @@ function ruleText({ title, state, approved, hypothesis, observed, contests }: Ru
 export const knowledgeText = ({ rules }: KnowledgeModel) =>
   ['# Regras do produto', ...rules.filter(({ stale }) => !stale).map(ruleText)].join('\n\n') + '\n'
 
-/** The same document without the rules that nobody approved. The line of each rule stays. */
+/** The same document with only what a person approved. Each line stays in its place. */
 export const approvedOnly = (text: string) =>
   text
     .split(/^(?=## )/m)
     .map((rule) => (rule.includes(worthless) ? rule.replaceAll(/[^\n]/g, '') : rule))
     .join('')
+    .replaceAll(/^Observado: .*$/gm, '')

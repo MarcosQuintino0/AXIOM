@@ -111,16 +111,20 @@ function accusation(value: unknown): Accusation {
   }
 }
 
-const numbers = (part: string) => {
+const stepsIn = (part: string) => {
+  // A step that only the previous version has comes as `anterior-2`.
+  if (!/^\d+(?:-\d+)?$/.test(part)) return [part]
   const [from = 0, to = from] = part.split('-').map(Number)
-  return Array.from({ length: Math.max(0, to - from + 1) }, (_, index) => from + index)
+  return Array.from({ length: Math.max(0, to - from + 1) }, (_, index) => String(from + index))
 }
 
 /** `a#3`, `a#3,5` and `a#3-9` explain one or more steps of the test `a`. */
 function explanations(value: unknown) {
   const all = Object.entries(reasons(value)).flatMap(([key, why]) => {
     const [test = '', steps = ''] = key.split('#')
-    return steps.split(',').flatMap((part) => numbers(part).map((step) => [`${test}#${step}`, why]))
+    return steps
+      .split(',')
+      .flatMap((part) => stepsIn(part.trim()).map((step) => [`${test}#${step}`, why]))
   })
   return Object.fromEntries(all) as Record<string, string>
 }

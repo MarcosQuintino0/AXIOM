@@ -15,7 +15,7 @@ import type { Check, Step } from '../../src/modules/axiom/investigate/kit.js'
 import { type Opinion, readOpinion, readPlan } from '../../src/modules/axiom/investigate/plan.js'
 import { start } from '../../src/modules/axiom/investigate/processes.js'
 import { checkRecipe } from '../../src/modules/axiom/investigate/recipe.js'
-import { verdictName } from '../../src/modules/axiom/investigate/report.js'
+import { pendingOf, verdictName } from '../../src/modules/axiom/investigate/report.js'
 import {
   type Case,
   originOf,
@@ -134,6 +134,7 @@ const reviewed = (result: TestResult | undefined, opinion: Opinion, more: Partia
     opinion,
     changes: [],
     failed: new Map(),
+    unstable: new Map(),
     withdrawn: [],
     written: () => false,
     ...more,
@@ -178,6 +179,37 @@ void test('a new failure never hides behind an old one of the same defect', () =
       .defects[0]!
   assert.equal(originOf(proofs('antigo'), results), 'antes')
   assert.equal(originOf(proofs('antigo', 'novo'), results), 'entrega')
+})
+
+void test('what was already wrong in another way is a reservation, and never a regression', () => {
+  const before = ran(
+    [{}],
+    [
+      ['total', 0, 1],
+      ['busca', 'erro 400', 'só as dela'],
+    ],
+  )
+  const after = ran(
+    [{}],
+    [
+      ['total', 1, 1],
+      ['busca', 'todas', 'só as dela'],
+    ],
+  )
+  const result = resultOf(before, after)
+  const defeitos = [{ titulo: 'Busca', provas: ['a: busca'] }]
+  for (const veredito of ['aprovar', 'reprovar'])
+    assert.equal(reviewed(result, opinionOf({ veredito, defeitos })), '')
+  const defect = {
+    ...opinionOf({ defeitos }).defects[0]!,
+    asked: false,
+    origin: 'mudou' as const,
+    evidence: undefined,
+  }
+  const deliveries = [{ repository: 'a/b', before: 'e', after: 'f' }]
+  const report = { kind: 'chamado' as const, cautions: [], defects: [defect], deliveries }
+  assert.equal(verdictName({ ...report, verdict: 'aprovar' }), 'Aprovado com ressalva')
+  assert.equal(pendingOf({ ...report, verdict: 'reprovar' }), 0)
 })
 
 void test('a demand that left the plan asks for a reason', () => {

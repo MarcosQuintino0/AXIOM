@@ -148,7 +148,8 @@ export class Investigations {
   private tidy() {
     const left = this.files
       .list()
-      .filter((it) => unfinished.has(it.state) && !this.live.has(it.id) && !elsewhere(it))
+      .filter((it) => !this.live.has(it.id) && !elsewhere(it))
+      .filter((it) => unfinished.has(it.state) || this.files.hasCopies(it.id))
     this.tidying = this.tidying.then(async () => {
       for (const record of left) await this.leave(record)
     })
@@ -157,7 +158,7 @@ export class Investigations {
   private async leave(record: DeskRecord) {
     try {
       await this.files.tidy(record.id)
-      this.files.save({ ...record, state: 'interrupted' })
+      if (unfinished.has(record.state)) this.files.save({ ...record, state: 'interrupted' })
     } catch (error) {
       console.error('AXIOM · Sobrou a cópia de uma investigação interrompida. ' + reasonOf(error))
     }

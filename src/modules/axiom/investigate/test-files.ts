@@ -20,6 +20,12 @@ export function filesOfTest(file: string) {
   return found
 }
 
+/** Everything that runs when the test runs. */
+export const textOfTest = (file: string) =>
+  filesOfTest(file)
+    .map((path) => readFileSync(path, 'utf8'))
+    .join('\n')
+
 /** Copy the test with its helpers and return where the test is now. */
 export function copyTest(file: string, folder: string, name = basename(file)) {
   const [, ...helpers] = filesOfTest(file)
