@@ -1,0 +1,276 @@
+/** What changed between the two versions in everything that a test received, and not only in what it checked. */
+import { isRecord } from '../../../contracts/record.js'
+import type { Step, Transcript } from './kit.js'
+
+export interface Difference {
+  /** Number of the step in the delivered version, or in the previous one when it only exists there. */
+  step: number
+  label: string
+  /** Something that existed before is gone or is refused now. It always comes first. */
+  lost: string[]
+  changed: string[]
+}
+
+type Flat = Map<string, unknown>
+
+/** Every value of an answer with its path. A list also counts its items, and a page its lines. */
+export function flatten(value: unknown, path = '', into: Flat = new Map()): Flat {
+  if (Array.isArray(value)) {
+    into.set(`${path}[]`, value.length)
+    for (const [index, item] of value.entries()) flatten(item, `${path}[${index}]`, into)
+  } else if (isRecord(value)) {
+    if (!Object.keys(value).length) into.set(path, '{}')
+    for (const [key, item] of Object.entries(value))
+      flatten(item, path ? `${path}.${key}` : key, into)
+  } else into.set(path, value)
+  return into
+}
+
+const short = (value: unknown) => {
+  const text = typeof value === 'string' ? value : JSON.stringify(value ?? null)
+  return text.length > 90 ? `${text.slice(0, 90)}…` : text
+}
+const family = (path: string) => path.replaceAll(/\[\d+\]/g, '[]')
+const refused = (step: Step) => (step.status ?? 0) >= 400
+
+/** One line for each kind of field, so that a list of a hundred items does not repeat itself. */
+class Lines {
+  private readonly kinds = new Map<string, { text: string; more: number }>()
+  add(kind: string, text: string) {
+    const known = this.kinds.get(kind)
+    if (known) known.more++
+    else this.kinds.set(kind, { text, more: 0 })
+  }
+  list() {
+    return [...this.kinds.values()].map(({ text, more }) =>
+      more ? `${text} (e mais ${more} do mesmo tipo)` : text,
+    )
+  }
+}
+
+/** Lines of the first list that the second one does not have, counting the repeated ones. */
+function without(items: readonly string[], others: readonly string[]) {
+  const left = new Map<string, number>()
+  for (const line of others) left.set(line, (left.get(line) ?? 0) + 1)
+  return items.filter((line) => {
+    const count = left.get(line) ?? 0
+    left.set(line, count - 1)
+    return count <= 0
+  })
+}
+/** A screen, a page or a spreadsheet, and not an answer with fields. */
+const isText = ({ kind, body }: Step) =>
+  kind === 'tela' || (typeof body === 'string' && body.includes('\n'))
+const linesOf = ({ body }: Step) => {
+  const lines: unknown[] =
+    typeof body === 'string' ? body.split('\n') : Array.isArray(body) ? body : []
+  return lines.map((line) => String(line).trim()).filter(Boolean)
+}
+
+/** Values that changed by themselves in two runs of one version. */
+type Loose = ReadonlySet<string>
+interface Quiet {
+  before: Loose
+  after: Loose
+}
+
+/** A screen is compared by its lines, in any position. */
+function screens(before: Step, after: Step, quiet: Quiet) {
+  const [old, now] = [linesOf(before), linesOf(after)]
+  const missing = without(old, now).filter((line) => !quiet.before.has(line))
+  const added = without(now, old).filter((line) => !quiet.after.has(line))
+  return {
+    lost: missing.map((line) => `mostrava: ${short(line)}`),
+    changed: added.map((line) => `passou a mostrar: ${short(line)}`),
+  }
+}
+
+type Ran = Pick<Transcript, 'born' | 'started'>
+
+const dated = /^\d{4}-\d\d-\d\d[T ]\d\d:\d\d/
+
+/** Whether a date was written with the initial data or during the test. Any other date is a value. */
+function phase(value: unknown, { born, started }: Ran) {
+  if (typeof value !== 'string' || !dated.test(value)) return undefined
+  // A date without a zone may be local or universal. Products cut the fraction of the second.
+  for (const time of [Date.parse(value), Date.parse(`${value.replace(' ', 'T')}Z`)]) {
+    if (time >= born - 1000 && time <= started - 1000) return 'data'
+    if (time > started - 1000 && time <= started + 10 * 60_000) return 'test'
+  }
+  return undefined
+}
+
+interface Sides {
+  before: Ran
+  after: Ran
+}
+/** The two versions are not created in the same second, but each date must be of the same phase. */
+function sameMoment(old: unknown, now: unknown, sides: Sides) {
+  const found = phase(old, sides.before)
+  return found !== undefined && found === phase(now, sides.after)
+}
+
+/** What only the delivered version fixed in place is a change, and never noise. */
+const isNoise = (path: string, { before, after }: Quiet) => before.has(path) && after.has(path)
+
+/** `a`, `a.b` and `a.b[2]` of `a.b[2].c`, from the outside in. */
+const ancestors = (path: string) =>
+  [...path.matchAll(/[.[]/g)].map(({ index }) => path.slice(0, index)).filter(Boolean)
+
+/**
+ * What only one side has, by the outermost part that the other one does not have. An item that left
+ * a list is one piece of news, and not one for each of its thirty fields.
+ */
+function onlyIn(side: Flat, other: Flat) {
+  const parents = new Set([...other.keys()].flatMap(ancestors))
+  const whole = new Map<string, [string, unknown][]>()
+  for (const [path, value] of side) {
+    // Nothing that became something is told by what arrived.
+    const filledLater = parents.has(path) && (value === null || value === '{}')
+    if (other.has(path) || filledLater) continue
+    const top = ancestors(path).find((it) => !parents.has(it)) ?? path
+    whole.set(top, [...(whole.get(top) ?? []), [path, value]])
+  }
+  return whole
+}
+
+/** A few filled fields, enough to recognize what left or arrived. */
+function portrait(top: string, fields: readonly [string, unknown][]) {
+  const [first] = fields
+  if (fields.length === 1 && first?.[0] === top) return short(first[1])
+  const filled = fields.filter(([path, value]) => value && value !== '{}' && !path.endsWith('[]'))
+  const named = filled.map(
+    ([path, value]) => `${path.slice(top.length).replace(/^\./, '')} ${short(value)}`,
+  )
+  const more = fields.length - Math.min(named.length, 5)
+  return named.slice(0, 5).join(', ') + (more > 0 ? ` e mais ${more} campos` : '')
+}
+
+/** Fields that both sides have with another value, except what changes by itself. */
+const altered = (before: Flat, after: Flat, quiet: Quiet, sides: Sides) =>
+  [...before].flatMap(([path, old]) => {
+    const now = after.get(path)
+    const same = !after.has(path) || now === old
+    return same || isNoise(path, quiet) || sameMoment(old, now, sides) ? [] : [{ path, old, now }]
+  })
+
+function values(before: Flat, after: Flat, quiet: Quiet, sides: Sides) {
+  const lost = new Lines()
+  const changed = new Lines()
+  for (const { path, old, now } of altered(before, after, quiet, sides)) {
+    const shrank = path.endsWith('[]') && Number(now) < Number(old)
+    if (shrank) lost.add(family(path), `${path} tinha ${short(old)} e ficou com ${short(now)}`)
+    else changed.add(family(path), `${path || 'resposta'}: ${short(old)} → ${short(now)}`)
+  }
+  for (const [top, fields] of onlyIn(before, after))
+    lost.add(`only ${family(top)}`, `${top || 'resposta'} sumiu (era ${portrait(top, fields)})`)
+  for (const [top, fields] of onlyIn(after, before))
+    changed.add(`only ${family(top)}`, `${top || 'resposta'} apareceu: ${portrait(top, fields)}`)
+  return { lost: lost.list(), changed: changed.list() }
+}
+
+function valuesOf({ body, headers }: Step) {
+  const all = flatten(body)
+  for (const [name, value] of Object.entries(headers ?? {})) all.set(`cabeçalho ${name}`, value)
+  return all
+}
+
+function between(before: Step, after: Step, quiet: Quiet, sides: Sides) {
+  if (refused(before) !== refused(after))
+    return refused(after)
+      ? {
+          lost: [
+            `era aceito (${before.status}) e passou a ser recusado (${after.status}): ${short(after.body)}`,
+          ],
+          changed: [],
+        }
+      : {
+          lost: [],
+          changed: [`era recusado (${before.status}) e passou a ser aceito (${after.status})`],
+        }
+  const status = before.status === after.status ? [] : [`status ${before.status} → ${after.status}`]
+  if (isText(before) && isText(after)) {
+    const { lost, changed } = screens(before, after, quiet)
+    return { lost, changed: [...status, ...changed] }
+  }
+  const found = values(valuesOf(before), valuesOf(after), quiet, sides)
+  return { lost: found.lost, changed: [...status, ...found.changed] }
+}
+
+interface Pair {
+  after: Step
+  before: Step | undefined
+}
+function matchBy(key: (step: Step) => string, before: readonly Step[], after: readonly Step[]) {
+  const waiting = new Map<string, Step[]>()
+  for (const step of before) waiting.set(key(step), [...(waiting.get(key(step)) ?? []), step])
+  const both = after.map((step): Pair => ({ after: step, before: waiting.get(key(step))?.shift() }))
+  return { both, alone: [...waiting.values()].flat() }
+}
+const exact = ({ kind, label, who }: Step) => `${kind} ${label} ${who}`
+/** An address with an identifier that the product drew is the same action in both versions. */
+const loose = (step: Step) =>
+  exact(step).replaceAll(
+    /(?<=[/=])(?:\d+|[\da-f]{8}-[\da-f-]{27}|[\w-]*\d[\w-]{11,})(?=[/?&\s]|$)/gi,
+    '#',
+  )
+
+/** The same action in the two versions, even when one of them took another path. */
+function pairs(before: readonly Step[], after: readonly Step[]) {
+  const first = matchBy(exact, before, after)
+  const open = first.both.filter((pair) => !pair.before).map((pair) => pair.after)
+  const second = matchBy(loose, first.alone, open)
+  const found = new Map(second.both.map((pair) => [pair.after, pair.before]))
+  const both = first.both.map((pair) => ({ ...pair, before: pair.before ?? found.get(pair.after) }))
+  return { both, alone: second.alone }
+}
+
+type Noise = ReadonlyMap<number, Loose>
+
+/** Values that change by themselves, learned from two runs of the same version. */
+export function noiseOf(first: Transcript, second: Transcript): Noise {
+  const noisy = new Map<number, Loose>()
+  for (const { after, before } of pairs(first.steps, second.steps).both) {
+    if (!before) continue
+    if (isText(before) && isText(after)) {
+      const [one, two] = [linesOf(before), linesOf(after)]
+      noisy.set(before.n, new Set([...without(one, two), ...without(two, one)]))
+      continue
+    }
+    const [one, two] = [valuesOf(before), valuesOf(after)]
+    noisy.set(before.n, new Set([...one.keys()].filter((path) => two.get(path) !== one.get(path))))
+  }
+  return noisy
+}
+
+const none: Loose = new Set()
+const quietRuns: { before: Noise; after: Noise } = { before: new Map(), after: new Map() }
+
+/** Everything that differs, with what is gone first. */
+export function differences(
+  before: Transcript,
+  after: Transcript,
+  noise = quietRuns,
+): Difference[] {
+  const { both, alone } = pairs(before.steps, after.steps)
+  const found = both.map((pair): Difference & Pick<Step, 'kind'> => {
+    const { n: step, label: name, kind } = pair.after
+    const label = kind === 'pedido' ? name : `${kind} ${name}`
+    if (!pair.before)
+      return { step, kind, label, lost: [], changed: ['só aconteceu na versão entregue'] }
+    const quiet = {
+      before: noise.before.get(pair.before.n) ?? none,
+      after: noise.after.get(step) ?? none,
+    }
+    return { step, kind, label, ...between(pair.before, pair.after, quiet, { before, after }) }
+  })
+  const gone = alone.map(({ n: step, kind, label }) => {
+    return { step, kind, label, lost: ['só aconteceu na versão anterior'], changed: [] }
+  })
+  const all = [...found, ...gone].filter(({ lost, changed }) => lost.length + changed.length)
+  // A value that the test printed repeats an answer that is already in the list.
+  const direct = all.filter(({ kind }) => kind !== 'valor')
+  return (direct.length ? direct : all)
+    .map(({ step, label, lost, changed }) => ({ step, label, lost, changed }))
+    .toSorted((one, two) => Number(two.lost.length > 0) - Number(one.lost.length > 0))
+}

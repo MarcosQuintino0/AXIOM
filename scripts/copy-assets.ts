@@ -37,3 +37,9 @@ for (const location of ['suite', 'modelos']) {
     recursive: true,
   })
 }
+
+// The instruction of the investigator is plain text, so that a person can change it without code.
+copyFileSync(
+  new URL('../src/modules/axiom/investigate/instrucao.md', import.meta.url),
+  new URL('../dist/modules/axiom/investigate/instrucao.md', import.meta.url),
+)

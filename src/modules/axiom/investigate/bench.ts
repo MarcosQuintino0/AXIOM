@@ -1,0 +1,267 @@
+/*
+ * The bench holds the two versions of the product. AXIOM owns it: it builds, starts, restores the
+ * initial data and runs each test, so that no result exists without a real run.
+ */
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
+
+import type { Job, Transcript } from './kit.js'
+import { freePort, type Running, start } from './processes.js'
+import { fill, type Preparation, type Recipe, type Service } from './recipe.js'
+
+export type Version = 'anterior' | 'entregue'
+
+export interface BenchPlace {
+  recipe: Recipe
+  /** Disposable folder of this investigation, outside of the product. */
+  folder: string
+  /** Few variables of the computer, without any credential. */
+  env: Record<string, string>
+  /** Variables that take the running product off the internet. */
+  offline: Record<string, string>
+  /** Address of the browser, opened only when a test asks for a screen. */
+  browser: () => Promise<string>
+}
+
+interface Life {
+  services: Record<string, string>
+  running: Running[]
+  data: string
+}
+/** What one run left, and the folder with its pictures and videos. */
+export type Ran = Transcript & { folder: string }
+
+/** A test without any new step for this long is stuck. It is not a limit of the investigation. */
+const stuckMs = 5 * 60_000
+const readyMs = 5 * 60_000
+
+const runner = () => {
+  const typed = import.meta.url.endsWith('.ts')
+  return fileURLToPath(new URL(typed ? './kit.ts' : './kit.js', import.meta.url))
+}
+
+/** Folder that Node must read so that the runner finds the browser client. */
+const program = () => fileURLToPath(new URL('../../../../', import.meta.url))
+
+async function answers(address: string) {
+  try {
+    const { status } = await fetch(address, { signal: AbortSignal.timeout(3000) })
+    return status < 400
+  } catch {
+    return false
+  }
+}
+
+type Names = Record<string, string>
+const filledIn = (env: Names, values: Names): Names =>
+  Object.fromEntries(Object.entries(env).map(([name, value]) => [name, fill(value, values)]))
+
+/** One version of the product, with its own copy, data and ports. */
+export class Instance {
+  private life: Promise<Life> | undefined
+  private turn = 0
+  private runs = 0
+  private born = Date.now()
+  private readonly folder: string
+  private readonly initial: string
+
+  constructor(
+    private readonly place: BenchPlace,
+    readonly version: Version,
+    /** Copy of each repository at the commit of this version. */
+    private readonly copies: Readonly<Record<string, string>>,
+  ) {
+    this.folder = join(place.folder, 'bancada', version)
+    this.initial = join(this.folder, 'inicial')
+    mkdirSync(this.folder, { recursive: true })
+  }
+
+  private copyOf({ repository }: Service) {
+    const copy = this.copies[repository]
+    if (!copy) throw new Error(`O repositório ${repository} da receita não está no cadastro.`)
+    return copy
+  }
+
+  private values(extra: Record<string, string>) {
+    return { receita: this.place.recipe.folder, versao: this.version, ...extra }
+  }
+
+  private async once({ command, env }: Preparation, cwd: string, values: Record<string, string>) {
+    const filled = filledIn(env, values)
+    const log = join(this.folder, 'preparar.log')
+    const running = start({
+      command: command.map((part) => fill(part, values)),
+      cwd,
+      env: { ...this.place.env, ...filled },
+      log,
+    })
+    const code = await running.ended
+    if (code !== 0)
+      throw new Error(`${command.join(' ')} não funcionou na ${this.version}:\n${running.tail()}`)
+  }
+
+  /** Build the copies and create the initial data. Runs once. */
+  async build() {
+    for (const service of this.place.recipe.services) {
+      const copia = this.copyOf(service)
+      for (const step of service.prepare) await this.once(step, copia, this.values({ copia }))
+    }
+    const data = this.newData(false)
+    const life = await this.open(data)
+    this.born = Date.now()
+    try {
+      await this.child(life, { test: '', folder: join(this.folder, 'semente') })
+    } finally {
+      await close(life)
+    }
+    cpSync(data, this.initial, { recursive: true })
+    this.warm()
+  }
+
+  private newData(filled: boolean) {
+    const data = join(this.folder, `dados-${++this.turn}`)
+    if (filled) cpSync(this.initial, data, { recursive: true })
+    else mkdirSync(data, { recursive: true })
+    return data
+  }
+
+  private async open(data: string): Promise<Life> {
+    const { recipe } = this.place
+    for (const step of recipe.restore)
+      await this.once(step, recipe.folder, this.values({ dados: data }))
+    const ports = new Map<string, number>()
+    for (const { name } of recipe.services) ports.set(name, await freePort())
+    const services = Object.fromEntries(
+      [...ports].map(([name, port]) => [name, `http://127.0.0.1:${port}`]),
+    )
+    const life: Life = { services, running: [], data }
+    try {
+      for (const service of recipe.services) await this.startOne(service, data, life)
+    } catch (error) {
+      await close(life)
+      throw error
+    }
+    return life
+  }
+
+  private async startOne(service: Service, data: string, life: Life) {
+    const address = life.services[service.name]!
+    const copia = this.copyOf(service)
+    const urls: Names = Object.fromEntries(
+      Object.entries(life.services).map(([name, url]) => [`url:${name}`, url]),
+    )
+    const values = this.values({
+      copia,
+      dados: data,
+      porta: new URL(address).port,
+      ...urls,
+    })
+    const own = filledIn(service.env, values)
+    const running = start({
+      command: service.start.map((part) => fill(part, values)),
+      cwd: copia,
+      env: { ...this.place.env, ...this.place.offline, ...own },
+      log: join(this.folder, `${service.name}.log`),
+    })
+    life.running.push(running)
+    let over = false
+    void running.ended.then(() => (over = true))
+    const limit = Date.now() + readyMs
+    while (!(await answers(address + service.ready))) {
+      if (over || Date.now() > limit)
+        throw new Error(
+          `O serviço ${service.name} não subiu na ${this.version}:\n${running.tail()}`,
+        )
+      await wait(40)
+    }
+  }
+
+  /** Have the next clean start ready while the investigator thinks. */
+  private warm() {
+    this.life = this.open(this.newData(true))
+    // Whoever asks for it receives the failure. Nobody may ask.
+    this.life.catch(() => undefined)
+  }
+
+  /** Another program may take the port before the service does, so a new start has a second chance. */
+  private ready(): Promise<Life> {
+    if (!this.life) this.warm()
+    return this.life!.catch(() => this.open(this.newData(true)))
+  }
+
+  private async child(life: Life, { test, folder }: Pick<Job, 'test' | 'folder'>) {
+    mkdirSync(folder, { recursive: true })
+    const { recipe } = this.place
+    const source = test ? readFileSync(test, 'utf8') : ''
+    const browser = /\btela\b/.test(source) ? await this.place.browser() : ''
+    const support = join(recipe.folder, 'apoio.mjs')
+    const job: Job = {
+      test,
+      support,
+      services: life.services,
+      folder,
+      browser,
+      born: this.born,
+    }
+    const file = join(folder, 'tarefa.json')
+    writeFileSync(file, JSON.stringify(job))
+    const readable = [program(), folder, recipe.folder, ...(test ? [dirname(test)] : [])]
+    const running = start({
+      command: [
+        process.execPath,
+        '--permission',
+        ...readable.map((path) => `--allow-fs-read=${path}`),
+        `--allow-fs-write=${folder}`,
+        '--disable-warning=ExperimentalWarning',
+        '--disable-warning=SecurityWarning',
+        runner(),
+        file,
+      ],
+      cwd: folder,
+      env: this.place.env,
+      log: join(folder, 'saida.log'),
+    })
+    let last = Date.now()
+    running.onOutput(() => (last = Date.now()))
+    const watch = setInterval(() => {
+      if (Date.now() - last > stuckMs) void running.stop()
+    }, 1000)
+    const code = await running.ended.finally(() => clearInterval(watch))
+    const record = join(folder, 'registro.json')
+    if (existsSync(record)) return JSON.parse(readFileSync(record, 'utf8')) as Transcript
+    const why = code === null ? 'parou sem nenhum passo novo por cinco minutos' : 'não terminou'
+    const stopped = `O teste ${why}. ${running.tail().slice(-800)}`
+    if (!test) throw new Error(`Os dados iniciais não foram criados na ${this.version}. ${stopped}`)
+    return { steps: [], checks: [], error: stopped, videos: [], born: this.born, started: last }
+  }
+
+  /** Run one test from the initial data and leave another clean start on the way. */
+  async run(test: string, folder: string): Promise<Ran> {
+    const life = await this.ready()
+    this.life = undefined
+    try {
+      const own = join(
+        folder,
+        `${basename(test).replace(/\W+/g, '-')}-${this.version}-${++this.runs}`,
+      )
+      const record = await this.child(life, { test, folder: own })
+      return { ...record, folder: own }
+    } finally {
+      await close(life)
+      rmSync(life.data, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+      this.warm()
+    }
+  }
+
+  async close() {
+    const life = await this.life?.catch(() => undefined)
+    if (life) await close(life)
+    rmSync(this.folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+  }
+}
+
+const close = async (life: Life) => {
+  await Promise.all(life.running.map((running) => running.stop()))
+}

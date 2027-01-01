@@ -8,6 +8,7 @@ import { requestFile, screenPicture } from './coverage-files.js'
 import { assets } from './design/assets.js'
 import { isOpen } from './details.js'
 import { automations, branchWindow, recentRuns, runDate } from './health.js'
+import { sendInvestigationFile } from './investigate-files.js'
 import { report } from './journal.js'
 import { operate } from './operations.js'
 import { sendDelivery, sendMedia } from './proof-files.js'
@@ -160,6 +161,7 @@ async function page(place: Place, response: ServerResponse, call: Call) {
   const { params, key } = call
   const view = params.get('view') ?? ''
   if (proofFiles.has(view)) return proofFile(place, response, call)
+  if (view === 'investigate-file') return sendInvestigationFile(space, response, call)
   const file = fileViews.get(view)
   if (file) return file(space, response, params)
   await prepare(space, params)
@@ -200,9 +202,9 @@ function asset(request: IncomingMessage, response: ServerResponse, path: string)
 }
 
 /** Video only plays in the product that has evidence. */
-function allowMedia({ options }: Workspace, response: ServerResponse) {
+function allowMedia({ options, investigations }: Workspace, response: ServerResponse) {
   const name = 'content-security-policy'
-  if (options.desk?.proofs)
+  if (options.desk?.proofs || investigations)
     response.setHeader(name, `${response.getHeader(name)}; media-src 'self'`)
 }
 

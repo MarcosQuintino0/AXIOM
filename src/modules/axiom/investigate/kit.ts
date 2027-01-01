@@ -1,0 +1,377 @@
+/*
+ * Runs one test file against one running version, in a process of its own. Node executes this same
+ * file, so it imports nothing of AXIOM and uses only types that Node can erase. The names that a
+ * test receives are in Portuguese, because the person who asked for the investigation reads them.
+ */
+import dgram from 'node:dgram'
+import dns from 'node:dns'
+import { readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
+import { Socket } from 'node:net'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { isDeepStrictEqual, stripVTControlCharacters } from 'node:util'
+
+import type { Browser, BrowserContext, Locator, Page } from 'playwright'
+
+/** What AXIOM asks from this process. */
+export interface Job {
+  /** Test file, or empty when only the initial data is created. */
+  test: string
+  /** Module of the recipe with `semear`, `entrar` and `entrarNaTela`. */
+  support: string
+  /** Address of each service. The first one is the main address. */
+  services: Record<string, string>
+  /** Only folder where this process may write. */
+  folder: string
+  /** Address of the browser that AXIOM opened. */
+  browser: string
+  /** When the initial data of this version began to be created, in milliseconds. */
+  born: number
+}
+/** One thing that the test did and everything that the product answered. */
+export interface Step {
+  n: number
+  kind: 'pedido' | 'tela' | 'valor'
+  label: string
+  who: string
+  sent?: unknown
+  status?: number
+  /** Only the headers that change what a person gets, such as a redirect. */
+  headers?: Record<string, string>
+  body: unknown
+  picture?: string
+}
+export interface Check {
+  name: string
+  got: unknown
+  wanted: unknown
+  passed: boolean
+  rule: string
+  /** Number of the last step before this check. */
+  after: number
+}
+export interface Transcript {
+  steps: Step[]
+  checks: Check[]
+  /** Why the test stopped before its end, or empty. */
+  error: string
+  videos: string[]
+  /** When the initial data began and when this test began. Dates between them are of the data. */
+  born: number
+  started: number
+}
+
+interface Request {
+  como?: string
+  corpo?: unknown
+  cabecalhos?: Record<string, string>
+  /** Name of another service of the recipe. */
+  em?: string
+}
+type HeaderList = Record<string, string>
+interface Support {
+  semear?: (kit: unknown) => Promise<void>
+  entrar?: (kit: unknown, person: string) => Promise<HeaderList>
+  entrarNaTela?: (kit: unknown, person: string) => Promise<void>
+}
+
+const loopback = /^(?:localhost|127\.\d+\.\d+\.\d+|::1|\[::1\]|::ffff:127\.\d+\.\d+\.\d+)$/i
+
+const outside = (host: string) => new Error(`Endereço fora do laboratório: ${host}`)
+
+/** Names and datagrams leave the computer without a connection, so a test has neither. */
+function closeNames() {
+  dgram.createSocket = () => {
+    throw outside('UDP')
+  }
+  for (const target of [dns, dns.promises] as unknown as Record<string, unknown>[])
+    for (const name of Object.keys(target))
+      if (/^(?:resolve|reverse|lookupService)/.test(name) && typeof target[name] === 'function')
+        target[name] = () => {
+          throw outside('DNS')
+        }
+  syncBuiltinESMExports()
+}
+
+/** A test only talks to the product and to the browser. The rest is refused before the connection. */
+export function closeNetwork(addresses: readonly string[]) {
+  closeNames()
+  const ports = new Set(addresses.filter(Boolean).map((address) => new URL(address).port))
+  const original = Socket.prototype.connect
+  const guarded = function (this: Socket, ...args: unknown[]) {
+    // Node passes the normalized list or the options themselves.
+    const first: unknown = Array.isArray(args[0]) ? (args[0] as unknown[])[0] : args[0]
+    const options = (typeof first === 'object' && first !== null ? first : {}) as {
+      host?: string
+      port?: string | number
+      path?: string
+    }
+    const host = options.host ?? (typeof args[1] === 'string' ? args[1] : 'localhost')
+    const port = String(options.port ?? args[0])
+    if (!options.path && !(loopback.test(host) && ports.has(port))) {
+      this.destroy(outside(loopback.test(host) ? `${host}:${port}` : host))
+      return this
+    }
+    Reflect.apply(original, this, args)
+    return this
+  }
+  Socket.prototype.connect = guarded
+}
+
+const meaningful = /^(?:location|content-type|content-disposition|link|x-(?:pagination|total).*)$/i
+
+const plain = (value: unknown): unknown =>
+  // type rationale: a JSON value is validated by whoever reads the record.
+  value === undefined ? null : (JSON.parse(JSON.stringify(value) ?? 'null') as unknown)
+
+/** The red circle that shows a person where to look. */
+async function circled(page: Page, target: Locator | undefined, path: string) {
+  const box = await target?.first().boundingBox()
+  if (box)
+    await page.evaluate(({ x, y, width, height }) => {
+      const mark = document.createElement('div')
+      mark.id = 'axiom-circulo'
+      const gap = 10
+      mark.style.cssText = `position:fixed;z-index:2147483647;pointer-events:none;border:4px solid crimson;border-radius:18px;left:${x - gap}px;top:${y - gap}px;width:${width + gap * 2}px;height:${height + gap * 2}px;box-sizing:border-box`
+      document.body.append(mark)
+    }, box)
+  await page.screenshot({ path })
+  if (box) await page.evaluate(() => document.querySelector('#axiom-circulo')?.remove())
+}
+
+/** One session of one test. */
+class Session {
+  readonly record: Transcript
+  private readonly job: Job
+  private readonly support: Support
+  private browser: Browser | undefined
+  private readonly contexts: BrowserContext[] = []
+  private readonly main: string
+  /** Each person signs in once, because many products refuse a sequence of sign-ins. */
+  private readonly people = new Map<string, Promise<HeaderList>>()
+
+  constructor(job: Job, support: Support) {
+    this.job = job
+    const { born } = job
+    this.record = { steps: [], checks: [], error: '', videos: [], born, started: Date.now() }
+    this.support = support
+    this.main = Object.values(job.services)[0] ?? ''
+  }
+
+  /** The port changes at each start, so it never enters a comparison. */
+  private neutral(text: string) {
+    let clean = text
+    for (const [name, address] of Object.entries(this.job.services))
+      clean = clean.replaceAll(address, `http://${name}`).replaceAll(new URL(address).host, name)
+    return clean
+  }
+
+  private add(step: Omit<Step, 'n'>) {
+    const full = { n: this.record.steps.length + 1, ...step }
+    this.record.steps.push(full)
+    // AXIOM only notices that a test is stuck because these lines stop.
+    process.stdout.write(`passo ${full.n}\n`)
+    return full
+  }
+
+  private async headersOf(person: string) {
+    if (!person) return {}
+    if (!this.support.entrar) throw new Error('A receita não ensina a entrar com uma pessoa.')
+    const known = this.people.get(person)
+    if (known) return known
+    const entering = this.support.entrar({ pedir: this.quiet, url: this.main }, person)
+    this.people.set(person, entering)
+    return entering
+  }
+
+  private async send(address: string, options: Request, headers: HeaderList) {
+    const [method = 'GET', path = '/'] = address.trim().split(/\s+/, 2)
+    const base = options.em ? this.job.services[options.em] : this.main
+    if (!base) throw new Error(`A receita não tem o serviço ${options.em}.`)
+    const { corpo } = options
+    const raw = typeof corpo === 'string' || corpo instanceof FormData || corpo === undefined
+    // The name of a header ignores capital letters, so the last one replaces the others.
+    const all = new Headers(raw ? {} : { 'content-type': 'application/json' })
+    for (const [name, value] of Object.entries({ ...headers, ...options.cabecalhos }))
+      all.set(name, value)
+    const answer = await fetch(new URL(path, base), {
+      method: method.toUpperCase(),
+      headers: all,
+      redirect: 'manual',
+      ...(corpo === undefined ? {} : { body: raw ? (corpo as string) : JSON.stringify(corpo) }),
+    })
+    const text = await answer.text()
+    return { answer, text, label: `${method.toUpperCase()} ${path}` }
+  }
+
+  /** Same as `pedir`, without a record. The recipe uses it to sign a person in. */
+  private readonly quiet = async (address: string, options: Request = {}) => {
+    const { answer, text } = await this.send(address, options, {})
+    return {
+      status: answer.status,
+      corpo: read(text),
+      cabecalhos: Object.fromEntries(answer.headers),
+    }
+  }
+
+  /** One request. A refusal of the product is an answer, never an exception. */
+  readonly pedir = async (address: string, options: Request = {}) => {
+    const sent = options.corpo instanceof FormData ? '[formulário]' : plain(options.corpo)
+    const step = this.add({
+      kind: 'pedido',
+      label: address.trim().replace(/\s+/, ' '),
+      who: options.como ?? '',
+      sent,
+      body: null,
+    })
+    const headers = await this.headersOf(options.como ?? '')
+    const { answer, text, label } = await this.send(address, options, headers)
+    step.label = label
+    step.status = answer.status
+    step.headers = Object.fromEntries(
+      [...answer.headers]
+        .filter(([name]) => meaningful.test(name))
+        .map(([name, value]) => [name, this.neutral(value)]),
+    )
+    step.body = read(this.neutral(text))
+    return {
+      status: answer.status,
+      corpo: read(text),
+      cabecalhos: Object.fromEntries(answer.headers),
+    }
+  }
+
+  /** Compare what was read with what the rule asks for. The test goes on after a refusal. */
+  readonly ver = (name: string, got: unknown, wanted: unknown, rule = '') => {
+    const passed = isDeepStrictEqual(plain(got), plain(wanted))
+    const after = this.record.steps.length
+    this.record.checks.push({ name, got: plain(got), wanted: plain(wanted), passed, rule, after })
+    return passed
+  }
+
+  /** Keep a value to compare between the versions, when no rule says what it should be. */
+  readonly mostrar = (name: string, value: unknown) => {
+    this.add({ kind: 'valor', label: name, who: '', body: plain(value) })
+  }
+
+  /** Open the product in a browser, already signed in as the person. */
+  readonly tela = async (path = '/', options: { como?: string } = {}) => {
+    const { chromium } = await import('playwright')
+    this.browser ??= await chromium.connect(this.job.browser)
+    const size = { width: 1280, height: 800 }
+    const context = await this.browser.newContext({
+      baseURL: this.main,
+      viewport: size,
+      locale: 'pt-BR',
+      recordVideo: { dir: this.job.folder, size },
+    })
+    this.contexts.push(context)
+    await context.route(/^(?!https?:|data:|blob:|about:)/i, (route) => route.abort())
+    const page = await context.newPage()
+    page.setDefaultTimeout(15_000)
+    if (options.como) {
+      if (!this.support.entrarNaTela) throw new Error('A receita não ensina a entrar na tela.')
+      await this.support.entrarNaTela(
+        { pagina: page, pedir: this.quiet, url: this.main },
+        options.como,
+      )
+    }
+    await page.goto(path)
+    return page
+  }
+
+  private readonly seen = new WeakMap<Page, number>()
+
+  /** Keep the picture and the whole text of a screen. `marcar` gets a red circle. */
+  readonly foto = async (page: Page, name: string, options: { marcar?: Locator } = {}) => {
+    const picture = `${options.marcar ? 'marcada' : 'tela'}-${this.record.steps.length + 1}.png`
+    const text = await page.locator('body').ariaSnapshot()
+    await circled(page, options.marcar, join(this.job.folder, picture))
+    this.add({ kind: 'tela', label: name, who: '', body: this.neutral(text).split('\n'), picture })
+    this.seen.set(page, this.record.steps.length)
+  }
+
+  /** A test that only used `ver` still leaves the last state of each screen to compare. */
+  private async lastScreens() {
+    const pages = this.contexts.flatMap((context) => context.pages())
+    for (const [index, page] of pages.entries())
+      if (this.seen.get(page) !== this.record.steps.length && page.url().startsWith('http'))
+        await this.foto(page, `fim da tela ${index + 1}`)
+  }
+
+  async seed() {
+    await this.support.semear?.({ pedir: this.quiet, url: this.main, servicos: this.job.services })
+  }
+
+  async run() {
+    const file = pathToFileURL(this.job.test).href
+    try {
+      const loaded = (await import(file)) as { default?: (kit: unknown) => Promise<void> }
+      if (typeof loaded.default !== 'function')
+        throw new Error('O arquivo precisa de `export default async (kit) => { ... }`.')
+      const { pedir, ver, mostrar, tela, foto } = this
+      const { services } = this.job
+      await loaded.default({ pedir, ver, mostrar, tela, foto, url: this.main, servicos: services })
+    } catch (error) {
+      this.record.error = explain(error, file)
+    }
+    // The last screen also shows where a test stopped. A closed page has nothing to show.
+    await this.lastScreens().catch((error: unknown) => {
+      this.record.error ||= explain(error, file)
+    })
+    await this.close()
+  }
+
+  private async close() {
+    for (const [index, context] of this.contexts.entries()) {
+      const videos = context.pages().map((page) => page.video())
+      await context.close()
+      for (const [order, video] of videos.entries()) {
+        const name = `video-${index + 1}-${order + 1}.webm`
+        await video?.saveAs(join(this.job.folder, name))
+        this.record.videos.push(name)
+      }
+    }
+    await this.browser?.close()
+  }
+}
+
+function read(text: string): unknown {
+  try {
+    return text === '' ? null : JSON.parse(text)
+  } catch {
+    return text
+  }
+}
+
+/** The line that matters is the one of the test, not one inside this file. */
+function explain(error: unknown, file: string) {
+  const { message: raw, stack } = error instanceof Error ? error : new Error(String(error))
+  // The browser client colors its messages for a terminal.
+  const message = stripVTControlCharacters(raw)
+  const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : ''
+  const line = stack?.split('\n').find((text) => text.includes(file))
+  const place = line?.match(/:(\d+):\d+\)?$/)?.[1]
+  return `${place ? `linha ${place}: ` : ''}${message}${cause && ` (${cause})`}`.slice(0, 1500)
+}
+
+/** Entry of the child process. */
+export async function main(jobFile: string) {
+  const job = JSON.parse(readFileSync(jobFile, 'utf8')) as Job
+  closeNetwork([...Object.values(job.services), job.browser])
+  const support = (await import(pathToFileURL(job.support).href)) as Support
+  const session = new Session(job, support)
+  if (job.test) await session.run()
+  else await session.seed()
+  const draft = join(job.folder, 'registro.tmp')
+  writeFileSync(draft, JSON.stringify(session.record))
+  // AXIOM trusts the record only when it is whole.
+  renameSync(draft, join(job.folder, 'registro.json'))
+}
+
+if (process.argv[2] && process.argv[1]?.match(/kit\.[jt]s$/)) {
+  await main(process.argv[2])
+  // Leaving at once breaks on Windows while a connection closes. A test may also forget one open.
+  setTimeout(() => process.exit(0), 1000).unref()
+}

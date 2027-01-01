@@ -2,6 +2,7 @@ import type { Center } from './center.js'
 import { operateCoverage } from './coverage-operations.js'
 import type { FailureLab } from './failure-lab/lab.js'
 import { draftFrom } from './inbox.js'
+import { operateInvestigation } from './investigate-operations.js'
 import { returnedTo } from './list-place.js'
 import { operateMission } from './mission-operations.js'
 import { Refusal } from './missions/model.js'
@@ -147,6 +148,7 @@ const common = new Set(['sync', 'product-add', 'release-request', 'release-undo'
 const families = new Map([
   ['zoho-', operateZoho],
   ['coverage-', operateCoverage],
+  ['investigate', operateInvestigation],
 ])
 
 function apply(request: Request, op: string) {

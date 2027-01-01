@@ -62,12 +62,18 @@ export function sendMedia(
   // A record of the capture is data to keep, never a page to open.
   if (params.has('download') || mime === 'application/json')
     named(response, `axiom-prova-${id.slice(0, 12)}.${extensions[mime]}`)
-  response.setHeader('accept-ranges', 'bytes')
-  response.setHeader('cross-origin-resource-policy', 'same-origin')
   return sendPart(response, range, media.body, mime)
 }
 
-function sendPart(response: ServerResponse, range: string | undefined, body: Buffer, mime: string) {
+/** The whole file, or the part that a player asked for. */
+export function sendPart(
+  response: ServerResponse,
+  range: string | undefined,
+  body: Buffer,
+  mime: string,
+) {
+  response.setHeader('accept-ranges', 'bytes')
+  response.setHeader('cross-origin-resource-policy', 'same-origin')
   const part = readRange(range, body.length)
   if (part === null) {
     response.setHeader('content-range', `bytes */${body.length}`)

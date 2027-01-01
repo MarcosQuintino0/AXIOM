@@ -1,0 +1,117 @@
+/*
+ * One investigation from the request to the opinion, without anyone in the middle. The original
+ * repositories are only read, and everything disposable is removed at the end.
+ */
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import type { Launcher } from '../advisor.js'
+import { converse } from './agent.js'
+import { fingerprint } from './copies.js'
+import {
+  checkPlaces,
+  equip,
+  type Equipment,
+  type EquipmentSettings,
+  type RoomRequest,
+} from './equipment.js'
+import { firstMessage } from './guide.js'
+import { type Report, reportOf, reportText } from './report.js'
+import type { Room } from './room.js'
+
+export type { OldTicket } from './equipment.js'
+export interface InvestigationRequest extends RoomRequest {
+  /** Identifier of the registered product. */
+  product: string
+  /** Ticket or free text, exactly as the person wrote it. */
+  request: string
+  /** Text of the team. The default comes with AXIOM. */
+  instruction?: string | undefined
+}
+export interface InvestigationSettings extends EquipmentSettings {
+  launcher?: Launcher
+  model?: string
+  effort?: string
+  signal?: AbortSignal
+}
+
+const following = (pending: readonly string[]) =>
+  `A AXIOM conferiu o que você deixou e ainda falta:\n${pending.map((it) => `- ${it}`).join('\n')}\nContinue e rode \`conferir\` até o parecer ser aceito. Se não der para provar, o veredito é inconclusivo.`
+
+/** The same unresolved list twice means that insisting does not help. */
+function insist(room: Room) {
+  let last = ''
+  return () => {
+    const now = room.pending.join('\n')
+    if (!now || now === last) return undefined
+    last = now
+    return following(room.pending)
+  }
+}
+
+/** Hand over the request and wait for an opinion that the record supports. */
+async function talk(
+  request: InvestigationRequest,
+  settings: InvestigationSettings,
+  { folder, recipe, room }: Equipment,
+) {
+  const names = request.sources.map(({ name }) => name)
+  const first = firstMessage({
+    request: request.request,
+    repositories: names,
+    recipe,
+    knowledge: request.knowledge !== undefined,
+    tickets: request.tickets.length,
+    instruction: request.instruction,
+  })
+  writeFileSync(join(request.output, 'pedido.md'), first)
+  return converse(
+    {
+      room: folder,
+      repositories: names.map((name) => name.split('/').at(-1)!),
+      log: request.output,
+      model: settings.model ?? 'claude-sonnet-5-6',
+      effort: settings.effort ?? 'medium',
+      first,
+      next: insist(room),
+      signal: settings.signal ?? new AbortController().signal,
+    },
+    settings.environment,
+    settings.launcher,
+  )
+}
+
+const stateOf = async ({ sources }: InvestigationRequest) =>
+  (await Promise.all(sources.map(({ folder }) => fingerprint(folder)))).join()
+
+/** Investigate one request. */
+export async function investigate(
+  request: InvestigationRequest,
+  settings: InvestigationSettings = {},
+): Promise<Report> {
+  checkPlaces(request)
+  const before = await stateOf(request)
+  const equipment = await equip(request, settings)
+  const { room, recipe, egress } = equipment
+  try {
+    await room.open()
+    settings.onProgress?.('Entendendo o pedido e procurando a entrega')
+    const spent = await talk(request, settings, equipment)
+    const report = reportOf({
+      room,
+      product: request.product,
+      request: request.request,
+      root: request.output,
+      spent,
+      refused: egress.refused(),
+      turnedOff: recipe?.turnedOff ?? [],
+      untouched: (await stateOf(request)) === before,
+    })
+    writeFileSync(join(request.output, 'parecer.json'), JSON.stringify(report, undefined, 2))
+    writeFileSync(join(request.output, 'parecer.md'), reportText(report))
+    if (!room.pending.length) room.keepTests()
+    return report
+  } finally {
+    await equipment.close()
+  }
+}

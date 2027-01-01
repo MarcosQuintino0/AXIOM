@@ -153,7 +153,8 @@ function buildPrompt(context: string, role: AdvisorSettings['assignment']): stri
   ].join('\n')
 }
 
-function childEnvironment(
+/** Variables of the computer that a client may see. Keys and tokens never pass. */
+export function childEnvironment(
   source: Readonly<Record<string, string | undefined>>,
   platform: NodeJS.Platform,
 ): Record<string, string> {

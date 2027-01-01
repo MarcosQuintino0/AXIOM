@@ -1,9 +1,11 @@
-/** Side of a ticket: what an investigator would receive and what is still missing to run one. */
-import { esc, href, lucide, mark, v2Link } from '../design/components.js'
-import { block } from '../design/v2-detail.js'
-import type { Workspace } from '../workspace.js'
-import type { QueueTicket, TicketDetails } from '../zoho/board-model.js'
+/** Side of a ticket: what an investigator receives, the button and the investigations made. */
+import { esc, href, mark, v2Link } from '../design/components.js'
+import { block, line } from '../design/v2-detail.js'
+import { when } from '../format.js'
+import type { TicketDetails } from '../zoho/board-model.js'
 import { countsOf, gapsOf } from '../zoho/ticket-context.js'
+import { guardedForm, isOngoing, missingList, recordMark, runHref } from './investigate-parts.js'
+import type { Props } from './props.js'
 
 /** Quantities of the ticket beside those of its subitems, so that nobody adds them by mistake. */
 export function investigatorContext(details: TicketDetails) {
@@ -27,35 +29,51 @@ export function investigatorContext(details: TicketDetails) {
   )
 }
 
-const line = (ready: boolean, text: string) =>
-  `<li class="tone-${ready ? 'pass' : 'warn'}">${lucide(ready ? 'circle-check' : 'circle-help', 17)}<span>${esc(text)}</span></li>`
+const newestOf = ({ space, id }: Props) =>
+  (space.investigations?.list() ?? []).filter(({ ticket }) => ticket?.id === id)
 
-/** Says exactly what exists. No model is called and no result is made up here. */
-export function preparation(
-  { product }: Workspace,
-  { id }: QueueTicket,
-  details: TicketDetails | undefined,
-) {
-  const suites = product?.repositories.filter((item) => item.role === 'tests' && item.folder) ?? []
-  const complete = details && !gapsOf(details).length
-  const lines = [
-    line(
-      Boolean(complete),
-      details
-        ? complete
-          ? 'Contexto do chamado preparado'
-          : 'Contexto preparado, com lacunas'
-        : 'Contexto ainda não lido',
-    ),
-    line(
-      Boolean(product?.base),
-      product?.base ? 'Laboratório local cadastrado' : 'Sem laboratório local cadastrado',
-    ),
-    line(
-      suites.length > 0,
-      suites.length ? 'Repositório de testes com pasta local' : 'Sem testes com pasta local',
-    ),
-  ]
+/** One click starts the investigation. While one works, the same place opens it. */
+export function investigateAction(props: Props) {
+  const { space, key, id } = props
+  const { investigations } = space
+  if (!investigations) return ''
+  const working = newestOf(props).find(isOngoing)
+  if (working)
+    return v2Link({
+      href: runHref(working.id),
+      label: 'Ver andamento',
+      icon: 'scan-search',
+      kind: 'primary',
+      compact: true,
+    })
+  return guardedForm(investigations.missing(), {
+    csrf: key,
+    op: 'investigate-ticket',
+    id,
+    label: 'Investigar',
+    icon: 'scan-search',
+    kind: 'primary',
+    compact: true,
+  })
+}
+
+/** What goes to the investigator, or what is still missing to have one. */
+function readiness(missing: readonly string[], details: TicketDetails | undefined) {
+  if (missing.length) return missingList(missing)
+  const gaps = details && gapsOf(details).length
+  const reading = details
+    ? gaps
+      ? 'O chamado foi lido com lacunas, que vão junto no pedido.'
+      : 'Tudo o que foi lido do chamado vai no pedido.'
+    : 'O chamado ainda não foi lido. A AXIOM lê antes de começar.'
+  return `<p>${esc(reading)}</p><p>A AXIOM lê o código, sobe o sistema em uma cópia descartável, testa e escreve o parecer com as provas. Nada é alterado no produto nem no Zoho.</p>`
+}
+
+/** Side of the ticket about the investigation: its conditions and the ones already made. */
+export function preparation(props: Props, details: TicketDetails | undefined) {
+  const { space, id } = props
+  const { investigations } = space
+  if (!investigations) return ''
   const download = details
     ? v2Link({
         href: href('ticket-context', { id }),
@@ -64,11 +82,15 @@ export function preparation(
         kind: 'outline',
       })
     : ''
+  const made = newestOf(props)
+  const earlier = made.length
+    ? `<h3>Investigações deste chamado</h3>${made.map((record) => line({ title: when(record.askedAt), lines: [], markHtml: recordMark(record), href: runHref(record.id) })).join('')}`
+    : ''
   return block(
     { id: 'investigar', icon: 'scan-search', title: 'Investigar' },
-    `<ul class="v2-qa-ready">${lines.join('')}</ul>`,
-    '<p>A AXIOM prepara o contexto deste chamado, mas ainda não executa a investigação de chamados reais por esta tela. Nenhum teste foi feito.</p>',
-    '<p class="v2-fine">O arquivo fica neste computador e traz os textos completos do Zoho. Nada foi enviado a um modelo.</p>',
+    earlier,
+    readiness(investigations.missing(), details),
+    '<p class="v2-fine">Ao investigar, o texto do chamado e o código lido vão para o Claude, na sua conta. As imagens do chamado não vão.</p>',
     download,
   )
 }

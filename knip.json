@@ -6,6 +6,7 @@
     "scripts/engineering/navigation.ts",
     "scripts/knowledge-map/client.ts",
     "src/cli.ts",
+    "src/cli/recipe.ts",
     "src/modules/lifecycle-regression.ts",
     "src/modules/guide/guide.ts",
     "scripts/observatory/view/client.ts",
