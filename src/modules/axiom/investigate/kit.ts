@@ -221,8 +221,10 @@ class Session {
       redirect: 'manual',
       ...(body !== undefined && { body }),
     })
-    const text = await answer.text()
+    const { text, bytes } = await contentOf(answer)
     const result = { status: answer.status, corpo: read(text), cabecalhos: headersIn(answer) }
+    // Out of sight, so that printing the answer does not print every byte.
+    Object.defineProperty(result, 'arquivo', { value: bytes })
     return { answer, text, result, label: `${method.toUpperCase()} ${path}` }
   }
 
@@ -381,6 +383,14 @@ function encoded(value: unknown) {
 function headersIn({ headers }: Response) {
   const cookies = headers.getSetCookie().join('\n')
   return { ...Object.fromEntries(headers), ...(cookies && { 'set-cookie': cookies }) }
+}
+
+/** The text of an answer, and its bytes, because an exported file may be sent back or opened. */
+async function contentOf(answer: Response) {
+  const bytes = Buffer.from(await answer.arrayBuffer())
+  // No text has a zero byte. The size may vary with the dates inside, so it is not compared.
+  const text = bytes.includes(0) ? '[arquivo binário]' : new TextDecoder().decode(bytes)
+  return { bytes, text }
 }
 
 function read(text: string): unknown {

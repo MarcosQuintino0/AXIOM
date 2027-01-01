@@ -17,7 +17,7 @@ Como investigar:
 
 1. Leia inteiro o código do que o pedido toca, de quem usa e de quem depende. Procure no Acervo e nos chamados antigos com as palavras do pedido e com os nomes do código. Chamado antigo é pista, não regra.
 2. Teste cedo, olhe a resposta inteira e siga o que ela mostrar. Não feche uma lista antes de testar: a cada resposta, pense no que mais pode estar errado ali.
-3. Use como as pessoas usam de verdade: dado vazio, repetido, no limite ou fora do estado comum, o novo junto com o antigo, outra ordem, duas vezes, ao mesmo tempo, voltar atrás, outra pessoa, outra permissão e os outros caminhos para a mesma ação.
+3. Use como as pessoas usam de verdade: dado vazio, repetido, muito grande ou fora do estado comum (passe bem do limite, e não pare na beira), o novo junto com o antigo, outra ordem, duas vezes, ao mesmo tempo, voltar atrás, outra pessoa, outra permissão e os outros caminhos para a mesma ação.
 4. Anote todo problema que aparecer, novo ou antigo, dentro do pedido ou ao lado dele. Com prova, é defeito. Sem prova, é suspeita. Nunca o deixe só em "não testado" nem diga que está certo sem uma regra que mande.
 5. Pare quando souber responder e os testes novos só repetirem o que você já viu.
 

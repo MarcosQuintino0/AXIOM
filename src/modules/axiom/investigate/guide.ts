@@ -46,7 +46,7 @@ export default async ({ pedir, ver, mostrar }) => {
   ver('o nome continua depois da edição', lida.corpo.nome, 'A', 'frase da regra')
 }
 ~~~
-\`pedir\` devolve \`{ status, corpo, cabecalhos }\` e nunca para por causa de uma recusa. \`mostrar\` imprime um valor: use à vontade para descobrir como o sistema responde, com muitos casos no mesmo arquivo. \`ver(nome, obtido, esperado, regra)\` afirma o comportamento CERTO e é o que vale como prova. Só use quando souber o que é certo. A primeira linha do arquivo é o título do teste.
+\`pedir\` devolve \`{ status, corpo, cabecalhos }\` e nunca para por causa de uma recusa. Para arquivos, \`arquivo\` traz os bytes da resposta, e \`corpo\` aceita \`FormData\`. \`mostrar\` imprime um valor: use à vontade para descobrir como o sistema responde, com muitos casos no mesmo arquivo. \`ver(nome, obtido, esperado, regra)\` afirma o comportamento CERTO e é o que vale como prova. Só use quando souber o que é certo. A primeira linha do arquivo é o título do teste.
 Tela: \`const pagina = await tela('/caminho', { como: 'ana' })\` devolve uma página do Playwright, e \`await foto(pagina, 'nome', { marcar: pagina.getByText('...') })\` guarda a tela inteira e circula o lugar. Ao provar um defeito na tela, tire a foto com \`marcar\`.
 
 \`node axiom.mjs conferir trabalho/parecer.json\` confronta o parecer com o que rodou:

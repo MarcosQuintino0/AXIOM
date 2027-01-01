@@ -40,6 +40,12 @@ createServer(async (request, response) => {
   const reply = (status, body) => response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
   if (request.url === '/pronto') return reply(200, { ok: true, modo: process.env.MODO })
   if (request.url === '/inicio') return reply(200, JSON.parse(readFileSync(first, 'utf8')))
+  if (request.url === '/exportar') return response.writeHead(200, { 'content-type': 'application/zip' }).end(Buffer.from([80, 75, 0, 255, ...String(Date.now() + Math.random()).split('').map(Number)]))
+  if (request.url === '/importar') {
+    const parts = []
+    for await (const part of request) parts.push(part)
+    return reply(200, { inicio: [...Buffer.concat(parts).subarray(0, 4)] })
+  }
   if (request.url === '/') return response.writeHead(200, { 'content-type': 'text/html' }).end('<h1>Carrinho</h1><p>Total: ' + somar(itens) + '</p>')
   if (!request.headers.authorization) return reply(401, { erro: 'entre' })
   if (request.method === 'GET') return reply(200, listar(itens))

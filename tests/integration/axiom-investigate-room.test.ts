@@ -214,6 +214,26 @@ void test('a date of the first start is the same in both versions, even when one
   assert.deepEqual(result?.differences, [])
 })
 
+void test('a test receives a file, sends it back and never compares its bytes', async (context) => {
+  const { room, write } = await roomOf(syntheticProduct(context))
+  await room.command('ambiente', [])
+  const test = `export default async ({ pedir, ver, mostrar }) => {
+  const baixado = await pedir('GET /exportar')
+  mostrar('resposta inteira', baixado)
+  const { corpo } = await pedir('POST /importar', { corpo: baixado.arquivo })
+  ver('os mesmos bytes', corpo.inicio, [80, 75, 0, 255])
+}
+`
+  write('arquivo.mjs', test)
+  await room.command('testar', ['trabalho/arquivo.mjs'])
+  const result = room.results.get('arquivo')
+  assert.equal(result?.after.error, '')
+  assert.equal(result?.after.checks[0]?.passed, true)
+  assert.equal(result?.after.steps[0]?.body, '[arquivo binário]')
+  assert.doesNotMatch(JSON.stringify(result?.after.steps[1]?.body), /"arquivo"/)
+  assert.deepEqual(result?.differences, [])
+})
+
 void test('cancelling ends a test in the middle at once', async (context) => {
   const product = syntheticProduct(context)
   const controller = new AbortController()
