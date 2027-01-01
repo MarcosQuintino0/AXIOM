@@ -110,22 +110,26 @@ const stepsIn = (part: string) => {
   return Array.from({ length: Math.max(0, to - from + 1) }, (_, index) => String(from + index))
 }
 
-/** `a#3`, `a#3-9` and `a#3,5 b#2` explain steps of those tests. Any other key stays as it is. */
-function explanations(value: unknown) {
-  const all: [string, string][] = []
-  for (const [key, why] of Object.entries(reasons(value))) {
-    if (!key.includes('#')) all.push([key, why])
-    else {
-      let test = ''
-      for (const part of key.split(/[;,\s]+/).filter(Boolean)) {
-        if (part.includes('#')) test = part.split('#')[0] ?? ''
-        const steps = part.slice(part.indexOf('#') + 1)
-        all.push(...stepsIn(steps).map((step): [string, string] => [`${test}#${step}`, why]))
-      }
-    }
-  }
-  return Object.fromEntries(all)
+/** Every step that a key names: `a#3`, `a#3-9` and `a#3,5 b#2`. Any other key stays as it is. */
+function stepKeys(key: string) {
+  if (!key.includes('#')) return [key]
+  let test = ''
+  return key
+    .split(/[;,\s]+/)
+    .filter(Boolean)
+    .flatMap((part) => {
+      if (part.includes('#')) test = part.split('#')[0] ?? ''
+      return stepsIn(part.slice(part.indexOf('#') + 1)).map((step) => `${test}#${step}`)
+    })
 }
+
+/** The reason of each step, even when one key names many of them. */
+const explanations = (value: unknown) =>
+  Object.fromEntries(
+    Object.entries(reasons(value)).flatMap(([key, why]) =>
+      stepKeys(key).map((step) => [step, why] as const),
+    ),
+  )
 
 /** Read the opinion. An error says how to write it. */
 export function readOpinion(value: unknown): Opinion {
