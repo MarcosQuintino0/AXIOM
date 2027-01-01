@@ -232,14 +232,23 @@ const reduced = (it: Accusation, { opinion, results }: Room) =>
   originOf(it, results) === 'antes' &&
   it.proofs.some(({ test }) => opinion?.doubts[`piorou ${test}`])
 
+/** Changes of value shown with a defect. What left is always shown. */
+const mostChanges = 5
+
 /** One test may show two things at once, and the title of the defect may tell only one of them. */
 function blamed({ proofs }: Accusation, { opinion, results }: Room) {
   const tests = [...new Set(proofs.map(({ test }) => test))]
-  return tests
+  const all = tests
     .flatMap((id) => (results.get(id)?.differences ?? []).map((it) => ({ ...it, id })))
     .filter(({ id, step }) => isBlamed(opinion?.differences[`${id}#${step}`]))
-    .flatMap(({ lost, changed }) => [...lost, ...changed])
-    .slice(0, 5)
+  const named = (id: string) => (line: string) =>
+    tests.length > 1 ? `${results.get(id)?.title ?? id}: ${line}` : line
+  // What left comes first and always in full. A cut never happens in silence.
+  const lost = all.flatMap((it) => it.lost.map(named(it.id)))
+  const changed = all.flatMap((it) => it.changed.map(named(it.id)))
+  const shown = changed.slice(0, Math.max(0, mostChanges - lost.length))
+  const rest = changed.length - shown.length
+  return [...lost, ...shown, ...(rest ? [`e mais ${rest} que só mudaram de valor`] : [])]
 }
 
 /** What the investigator concluded, with the evidence of each accusation. */

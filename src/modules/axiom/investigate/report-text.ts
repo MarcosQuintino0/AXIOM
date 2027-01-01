@@ -35,7 +35,7 @@ function stepText({ label, who, sent, times, answers }: StepGroup) {
 }
 
 /** Above what one test showed beyond the value that proves the defect. */
-export const changedText = 'O que a entrega mudou neste teste'
+export const changedText = 'O que a entrega mudou no que foi testado'
 
 function defectText(defect: Defect, index: number) {
   const { title, effect, rule, evidence, changed } = defect

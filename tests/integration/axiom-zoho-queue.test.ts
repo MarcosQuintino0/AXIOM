@@ -317,13 +317,14 @@ test('one click sends the whole ticket to the investigation and keeps it beside 
 })
 
 test('a part that Zoho does not give becomes a gap and never an empty answer', async (t) => {
-  const { page, configure, service } = await panel(t)
+  const { page, configure, service, folder, space } = await panel(t, { allowAssistant: true })
+  prepared(space, folder)
   await configure()
   service.broken.set('3010/attachments', () => new Response('', { status: 404 }))
   const html = await page('?view=ticket&id=3010')
   assert.match(html, /FIM-DO-TEXTO/)
   assert.match(html, /Lacunas[\s\S]*Os anexos não foram lidos/)
-  assert.match(html, /Falta a receita/)
+  assert.match(html, /O chamado foi lido com lacunas, que vão junto no pedido/)
   service.broken.set('2010/?action=details', () => new Response('private body', { status: 500 }))
   const failed = await page('?view=ticket&id=2010')
   assert.match(failed, /Chamado sem leitura completa[\s\S]*Não foi possível falar com o Zoho/)

@@ -157,12 +157,27 @@ void test('an old defect that reaches a case that used to work is a new one ther
   assert.equal(verdictName(report), 'Aprovado com ressalva')
   assert.match(reportText(report), /\(já existia antes\)/)
   assert.match(reportText(report), /a versão anterior tinha algo.*a lista só vai até sexta/)
-  assert.doesNotMatch(reportText(report), /O que a entrega mudou neste teste/)
+  assert.doesNotMatch(reportText(report), /O que a entrega mudou no que foi testado/)
   // A second thing in the same test is not hidden behind the title of the defect.
   const second = { ...told, diferencas: { 'a#5': 'defeito: o sábado sumiu' } }
   Object.assign(room, written('conferencia', second))
   const both = reportText(reportOf({ ...ending, room, spent, untouched: true }))
-  assert.match(both, /O que a entrega mudou neste teste:\n\n- mostrava: Reserva de sábado/)
+  assert.match(both, /O que a entrega mudou no que foi testado:\n\n- mostrava: Reserva de sábado/)
+  // What left is never cut, even behind many changes of value, and a correction is not a defect.
+  const values = Array.from({ length: 7 }, (_, index) => `valor ${index}: 1 → 2`)
+  const many = [
+    { step: '1', label: 'GET /painel', lost: [], changed: values },
+    { step: '5', label: 'tela painel', lost: ['mostrava: Reserva de sábado'], changed: [] },
+    { step: '6', label: 'GET /total', lost: [], changed: ['total: 3 → 4'] },
+  ]
+  room.results.set('a', resultOf(same, same, many))
+  const marks = { 'a#1': 'defeito', 'a#5': 'defeito', 'a#6': 'defeito corrigido: o total' }
+  Object.assign(room, written('conferencia', { ...told, diferencas: marks }))
+  const cut = reportText(reportOf({ ...ending, room, spent, untouched: true }))
+  const listed =
+    /testado:\n\n- mostrava: Reserva de sábado\n- valor 0[\s\S]*- valor 3.*\n- e mais 3 que/
+  assert.match(cut, listed)
+  assert.match(cut, /defeito corrigido: o total/)
 })
 
 void test('the title never says only approved when the request failed or a good test left', () => {
