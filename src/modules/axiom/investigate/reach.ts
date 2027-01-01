@@ -11,6 +11,10 @@ export interface Reach {
 }
 
 const shown = 12
+/** With more than this, the file was written again or copied, and every line is new. */
+const mostChanged = 1000
+/** A longer line was written by a program. */
+const longest = 1000
 const comment = /^\s*(?:\/\/|\/?\*|#|--)/
 /** Markup and a named argument have no space there: `class="row"`. */
 const attribute = /\S=["'{]/
@@ -20,7 +24,14 @@ const indent = (line: string) => line.length - line.trimStart().length
 /** Local names that one line fills. What belongs to an object may be used anywhere, so it stays out. */
 export function filledBy(line: string): string[] {
   const at = comment.test(line) || attribute.test(line) ? -1 : line.search(sign)
-  const left = at < 0 ? '' : line.slice(0, at).replace(/[-+*/%.|&?]+$/, '')
+  const left =
+    at < 0
+      ? ''
+      : line
+          .slice(0, at)
+          .replace(/[-+*/%.|&?]+$/, '')
+          .replaceAll(/<(?:[^<>]|<[^<>]*>)*>/g, '')
+          .replace(/^(\s*var\s+\w+)\s+[\w.*[\]]+\s*$/, '$1')
   // With a parenthesis it is a condition, a call or a default value, and not a plain assignment.
   if (!left || left.includes('(')) return []
   return left
@@ -30,34 +41,45 @@ export function filledBy(line: string): string[] {
     .filter((name) => name && !['_', 'err'].includes(name))
 }
 
-/** Where the function around one line ends, by the indentation that every language here uses. */
-function endOfFunction(lines: readonly string[], at: number) {
-  const inside = indent(lines[at]!)
-  const top = lines.findLastIndex(
-    (line, index) =>
-      index < at && line.trim() && indent(line) < inside && functionName(line) && /\(/.test(line),
-  )
-  if (top < 0) return lines.length
-  const end = lines.findIndex(
-    (line, index) => index > at && /^\s*[^\s{)]/.test(line) && indent(line) <= indent(lines[top]!),
-  )
-  return end < 0 ? lines.length : end
+/** The lines that open or close a block, without the ones that only continue it. */
+const opens = (line: string) => /^\s*[^\s{)]/.test(line)
+/** It goes around a line and it is not a function, although it looks like a call. */
+const condition =
+  /^\s*(?:\}\s*)?(?:if|else|elif|elseif|for|foreach|while|switch|match|with|try|unless)\b/
+
+/** Indentation of the function around one line, which is what every language here uses. */
+function indentOfFunction(lines: readonly string[], at: number) {
+  let inside = indent(lines[at]!)
+  for (let index = at - 1; index >= 0 && inside > 0; index--) {
+    const line = lines[index]!
+    if (!opens(line) || indent(line) >= inside) continue
+    if (!condition.test(line) && functionName(line) && line.includes('(')) return indent(line)
+    inside = indent(line)
+  }
+  return -1
 }
 
+/** Where the function around one line ends. Outside of any function, it is the end of the file. */
+function endOfFunction(lines: readonly string[], at: number) {
+  const around = indentOfFunction(lines, at)
+  let end = at + 1
+  while (end < lines.length && !(opens(lines[end]!) && indent(lines[end]!) <= around)) end++
+  return end
+}
+
+/** A property with the same name is another thing, and a list that is spread is not. */
 const uses = (line: string, name: string) =>
-  new RegExp(String.raw`(?<![\w$])${name.replaceAll('$', String.raw`\$`)}(?![\w$])`).test(line)
+  new RegExp(
+    String.raw`(?<![\w$]|(?<!\.\.)\.)${name.replaceAll('$', String.raw`\$`)}(?![\w$])`,
+  ).test(line)
 
 /** Untouched lines of one stretch that use one of these names, with their position. */
 const linesUsing = (names: readonly string[], lines: readonly string[], stretch: Stretch) =>
-  lines.flatMap((line, at) =>
-    at > stretch.after &&
-    at < stretch.end &&
-    !stretch.touched.has(at) &&
-    !comment.test(line) &&
-    names.some((name) => uses(line, name))
-      ? [{ line, at }]
-      : [],
-  )
+  lines.slice(stretch.after + 1, stretch.end).flatMap((line, index) => {
+    const at = stretch.after + 1 + index
+    const open = !stretch.touched.has(at) && !comment.test(line)
+    return open && names.some((name) => uses(line, name)) ? [{ line, at }] : []
+  })
 
 interface Stretch {
   after: number
@@ -70,8 +92,8 @@ interface Stretch {
  * A change is usually tested in the line that changed, and it breaks in one that did not.
  */
 export function reachOf(text: string, changed: readonly number[]): Omit<Reach, 'file'> {
-  const lines = text.split(/\r?\n/)
-  const touched = new Set(changed.map((number) => number - 1))
+  const lines = text.split(/\r?\n/).map((line) => (line.length > longest ? '' : line))
+  const touched = new Set(changed.length > mostChanged ? [] : changed.map((number) => number - 1))
   const names = new Set<string>()
   const found = new Map<number, string>()
   for (const after of touched) {

@@ -1,7 +1,17 @@
 /** What changed between the two versions in everything that a test received, and not only in what it checked. */
 import { isRecord } from '../../../contracts/record.js'
+import { type Codes, drawnIn, noCodes, withoutCodes } from './codes.js'
 import type { Step, Transcript } from './kit.js'
-import { blur, isText, learn, type Noise, silence, textChanges } from './lines.js'
+import {
+  blur,
+  drawnLines,
+  isText,
+  learn,
+  type Noise,
+  type Quiet,
+  silence,
+  textChanges,
+} from './lines.js'
 import { sameButClock, sameMoment, type Sides } from './moments.js'
 
 export interface Difference {
@@ -50,11 +60,6 @@ class Lines {
   }
 }
 
-interface Quiet {
-  before: Noise
-  after: Noise
-}
-
 /** Whether only the part that changes by itself is different. */
 function isNoise(path: string, { before, after }: Quiet) {
   const mask = before.masks.get(path)
@@ -62,13 +67,17 @@ function isNoise(path: string, { before, after }: Quiet) {
   return mask !== undefined && mask === after.masks.get(path)
 }
 
+const sameOrClock = (old: unknown, now: unknown, sides: Sides) =>
+  old === now || sameButClock(old, now, sides)
+
 /** Whether two values only differ by the moment of each run or by what changes by itself. */
 function isSame(path: string, old: unknown, now: unknown, quiet: Quiet, sides: Sides) {
   const moment = sameMoment(old, now, sides)
   if (moment !== undefined) return moment
-  const still = (value: unknown, { masks }: Noise) => masks.get(path) ?? value
+  const still = (value: unknown, { masks }: Noise) =>
+    masks.get(path) ?? (typeof value === 'string' ? withoutCodes(path, value, quiet.codes) : value)
   return (
-    isNoise(path, quiet) || sameButClock(still(old, quiet.before), still(now, quiet.after), sides)
+    isNoise(path, quiet) || sameOrClock(still(old, quiet.before), still(now, quiet.after), sides)
   )
 }
 
@@ -208,7 +217,30 @@ export function noiseOf(first: Transcript, second: Transcript): Noises {
   return noisy
 }
 
-const quietRuns: { before: Noises; after: Noises } = { before: new Map(), after: new Map() }
+/** Places where this version drew another code in the second run. */
+function drawnBy(first: Transcript, second: Transcript) {
+  return pairs(first.steps, second.steps).both.flatMap(({ after: again, before: step }) => {
+    if (!step) return []
+    const two = valuesOf(again)
+    const fields = [...valuesOf(step)].flatMap(([path, one]) => drawnIn(path, one, two.get(path)))
+    return isText(step) && isText(again) ? [...fields, ...drawnLines(step, again)] : fields
+  })
+}
+
+/** Two runs of one version. */
+export type Twice = readonly [Transcript, Transcript]
+/** Codes that both versions draw again at each run. In only one of them, it would be a change. */
+export function codesOf(before: Twice, after: Twice): string[] {
+  const old = new Set(drawnBy(...before))
+  return drawnBy(...after).filter((key) => old.has(key))
+}
+
+interface Quieter {
+  before: Noises
+  after: Noises
+  codes?: Codes
+}
+const quietRuns: Quieter = { before: new Map(), after: new Map() }
 
 /** What happened to a field, without its name: `1 → 2`, `sumiu (era 1)`. */
 const event = (line: string) =>
@@ -229,7 +261,7 @@ function withoutEchoes(all: readonly (Difference & Pick<Step, 'kind'>)[]) {
 export function differences(
   before: Transcript,
   after: Transcript,
-  noise = quietRuns,
+  noise: Quieter = quietRuns,
 ): Difference[] {
   const { both, alone } = pairs(before.steps, after.steps)
   const found = both.map((pair): Difference & Pick<Step, 'kind'> => {
@@ -241,6 +273,7 @@ export function differences(
     const quiet = {
       before: noise.before.get(pair.before.n) ?? silence,
       after: noise.after.get(n) ?? silence,
+      codes: noise.codes ?? noCodes,
     }
     return { step, kind, label, ...between(pair.before, pair.after, quiet, { before, after }) }
   })

@@ -64,6 +64,10 @@ export function byReason(differences: Report['differences']) {
   return [...found].map(([why, keys]) => ({ why, keys }))
 }
 
+/** In this kind, what was already wrong does not refuse the delivery, and a person has to know. */
+export const releaseText =
+  'Olhado como conferência antes de liberar: o que já estava errado não reprova e aparece como ressalva ou defeito antigo.'
+
 const section = (title: string, lines: readonly string[]) =>
   lines.length ? [`## ${title}`, '', ...lines, ''] : []
 
@@ -96,6 +100,7 @@ export function reportText(report: Report) {
     '',
     `Entendi: ${report.understood}`,
     '',
+    ...(report.kind === 'conferencia' ? [releaseText, ''] : []),
     ...section('Defeitos', defects.map(defectText)),
     ...section('Para decidir', cautions.map(defectText)),
     ...section(

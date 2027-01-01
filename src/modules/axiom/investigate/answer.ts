@@ -11,6 +11,14 @@ function shownValue(value: unknown) {
   return text.length > 400 ? `${text.slice(0, 400)}…` : text
 }
 
+/** What was on the screen when the test stopped, so that the next try already knows its names. */
+function lastScreen({ steps }: Ran) {
+  const body = steps.findLast(({ kind }) => kind === 'tela')?.body
+  if (!Array.isArray(body) || !body.length) return []
+  const text = body.map((line) => `      ${String(line)}`).join('\n')
+  return ['    A tela onde parou:', text.length > 2500 ? `${text.slice(0, 2500)}…` : text]
+}
+
 function runText(name: string, ran: Ran) {
   const failed = ran.checks.filter(({ passed }) => !passed)
   const total = ran.checks.length
@@ -21,11 +29,12 @@ function runText(name: string, ran: Ran) {
       : total
         ? `${total} verificações passaram`
         : 'rodou, sem nenhuma verificação'
+  const screen = ran.error ? lastScreen(ran) : []
   const lines = failed.map(
     ({ name: check, got, wanted }) =>
       `    ✗ ${check}: obtido ${shownValue(got)}, esperado ${shownValue(wanted)}`,
   )
-  return [`  ${name}: ${state}`, ...lines].join('\n')
+  return [`  ${name}: ${state}`, ...lines, ...screen].join('\n')
 }
 
 const differenceText = (id: string, { step, label, lost, changed }: Difference) =>
@@ -41,6 +50,8 @@ function comparisonText({ id, before, after, differences: found }: Omit<TestResu
     return ['  Diferenças entre as versões:', ...found.map((it) => differenceText(id, it))].join(
       '\n',
     )
+  if (before.error && after.error)
+    return '  Parou nas duas versões, então nada foi comparado. Corrija o teste e rode de novo.'
   if (!after.steps.length) return '  Nenhum passo foi gravado, então nada foi comparado.'
   return before.error || after.error
     ? '  Comparado só até onde o teste parou.'
@@ -54,7 +65,8 @@ function resultText({ id, title, before, after, differences: found }: TestResult
     .map(({ label, body }) => `    ${label}: ${shownValue(body)}`)
   return [
     `${id} · ${title}`,
-    ...(before ? [runText('anterior', before)] : []),
+    // The same screen twice would only take room.
+    ...(before ? [runText('anterior', after.error ? { ...before, steps: [] } : before)] : []),
     runText('entregue', after),
     ...shown,
     comparisonText({ id, before, after, differences: found }),

@@ -234,7 +234,7 @@ export class Instance {
 
   /** Have the next clean start ready while the investigator thinks. */
   private warm() {
-    if (this.closed) return
+    if (this.closed || this.life) return
     this.life = this.open(this.newData(true))
     // Whoever asks for it receives the failure. Nobody may ask.
     this.life.catch(() => undefined)
@@ -298,8 +298,12 @@ export class Instance {
 
   /** Run one test from the initial data and leave another clean start on the way. */
   async run(test: string, folder: string): Promise<Ran> {
-    const life = await this.ready()
+    // Taken before waiting, because another test may start at the same time.
+    const taken = this.ready()
     this.life = undefined
+    const life = await taken
+    // The next clean start also takes memory, so only a recipe that allows it has two at a time.
+    if (this.place.recipe.together > 1) this.warm()
     try {
       const own = join(
         folder,

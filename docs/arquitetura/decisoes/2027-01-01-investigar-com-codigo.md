@@ -25,7 +25,7 @@ O fluxo tem um agente, um texto curto de instrução e quatro comandos:
 
 | Comando | O que a AXIOM faz |
 | --- | --- |
-| `ambiente` | Sobe a entrega e a versão anterior com os mesmos dados e lista arquivo, função e número de usos do que mudou |
+| `ambiente` | Lista arquivo, função e número de usos do que mudou e sobe a entrega e a versão anterior com os mesmos dados, enquanto a IA lê e planeja |
 | `plano` | Registra o que o pedido exige e o que a mudança pode quebrar. Só depois acrescenta as perguntas de toda entrega ou de toda busca, regras ligadas ao código e testes guardados |
 | `testar` | Roda cada teste nas duas versões, do estado inicial, e compara tudo o que o produto respondeu |
 | `conferir` | Confronta o parecer com o que rodou e devolve o que falta |
@@ -39,6 +39,8 @@ Regras que valem para todos:
 - **Algumas perguntas não dependem da memória da IA.** Nas medições, a mesma IA com o mesmo texto ora testava o campo novo junto com os antigos, ora esquecia, e a perda passava. Por isso a AXIOM cobra, em toda entrega, o que é novo junto com o que a ação já fazia, em um dado fora do estado comum, e repetido ou em outra ordem. Ela também segue, dentro da função, cada valor que a entrega passou a calcular de outro jeito e cobra as linhas que não mudaram e o recebem. Uma busca não tem mudança para seguir, então as perguntas dela são os lugares em que uma tela que parece boa costuma falhar. Cada pergunta termina em teste ou em um motivo que aparece no parecer.
 - **Cada produto tem uma receita.** Ela fica na área privada da AXIOM e diz como compilar, subir, criar os dados e entrar. Sem receita, nada roda e nada é dado como provado.
 - **Internet desligada.** O teste só fala com este computador e não grava fora da pasta de provas. O produto e o navegador recebem um proxy que recusa tudo, e o que o produto tentou acessar aparece no parecer. Envios que não passam por proxy, como SMTP, precisam ser desligados na receita. O parecer lista o que ela desligou.
+- **Um teste só se repete quando a repetição pode dizer algo novo.** Um valor que muda sozinho não é diferença, e por isso a AXIOM roda de novo o teste que mostrou uma. Nas medições, quase todos se repetiam por causa do código que o produto sorteia para cada registro. Agora ela aprende esse código uma vez por entrega e só o ignora se as duas versões o sorteiam. Se a receita permitir, vários testes rodam ao mesmo tempo, cada um com as suas duas versões. Nenhum teste deixa de rodar para ganhar tempo.
+- **Um defeito antigo não esconde uma perda nova.** Se um teste do defeito antigo mostra que a versão anterior tinha algo que a entregue não tem, a AXIOM cobra um defeito à parte ou o motivo, que aparece no parecer e vira ressalva no título.
 - **A receita é provada sem IA.** `npm run axiom:receita` sobe as duas versões, mostra que um endereço privado recusa quem não entrou, entra com cada pessoa e repete a partir do estado inicial. Dados criados fora da pasta de dados são recusados, porque um teste mudaria o seguinte.
 - **Teste guardado não tem resultado.** Ele guarda passos, o que observar e a regra. Volta em investigações futuras para ser rodado de novo e nunca dispensa teste.
 - **Sem limite de custo, tempo ou ações.** A única interrupção automática é a de um teste parado há cinco minutos.

@@ -366,7 +366,8 @@ void test('a search is answered with its defects, and only a ticket is approved 
   const refused = { ...found, verdict: 'reprovar' as const }
   assert.match(reviewed(broke, refused, { plan: search }), /o veredito é responder/)
   assert.match(reviewed(broke, found), /Em chamado e conferência, o veredito é aprovar, reprovar/)
-  const named = { kind: search.kind, verdict: found.verdict, cautions: [], deliveries: [] }
+  const empty = { cautions: [], deliveries: [], items: [], discarded: [] }
+  const named = { kind: search.kind, verdict: found.verdict, ...empty }
   const one = {
     ...found.defects[0]!,
     asked: false,

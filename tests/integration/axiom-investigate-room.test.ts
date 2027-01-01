@@ -58,6 +58,12 @@ void test('a delivery is compared with the place where it began, and its proof k
   const other = git(original, 'rev-parse', 'HEAD')
   git(original, 'checkout', '-q', 'main')
   const { room, write } = await roomOf(product)
+  write('plano.json', { tipo: 'chamado', entendi: 'obs', exige: ['mostrar', 'guardar'] })
+  // What changed is part of the plan, so the versions come first.
+  assert.match(
+    await room.command('plano', ['trabalho/plano.json']),
+    /Rode `ambiente` com a entrega/,
+  )
   const up = await room.command('ambiente', [`${other}..${after}`])
   assert.match(up, new RegExp(`a anterior é ${before.slice(0, 9)}, de onde a entrega saiu`))
   assert.doesNotMatch(up, /novo\.md/)
@@ -65,7 +71,8 @@ void test('a delivery is compared with the place where it began, and its proof k
   assert.match(await room.command('git', ['loja', 'log', '--oneline']), /total considera/)
   assert.match(await room.command('git', ['loja', 'grep', '--open=x', 'a']), /só lê/)
 
-  write('plano.json', { tipo: 'chamado', entendi: 'obs', exige: ['mostrar', 'guardar'] })
+  await room.command('plano', ['trabalho/plano.json'])
+  write('plano.json', { tipo: 'conferencia', entendi: 'obs', exige: ['mostrar', 'guardar'] })
   await room.command('plano', ['trabalho/plano.json'])
   write('plano.json', { tipo: 'chamado', entendi: 'obs', exige: ['mostrar'] })
   await room.command('plano', ['trabalho/plano.json'])
@@ -99,12 +106,15 @@ void test('a version that does not build stops the other one and leaves nothing 
     product,
     "process.argv[1] === 'entregue' ? process.exit(3) : setTimeout(() => {}, 60000)",
   )
-  const { room, output, close } = await roomOf(product)
+  const { room, output, write, close } = await roomOf(product)
+  write('nada.mjs', 'export default async () => {}\n')
   const began = Date.now()
-  assert.match(await room.command('ambiente', []), /NÃO FUNCIONOU.*na entregue/s)
+  // The versions go up while the investigator reads, so the first test is the one that tells.
+  assert.match(await room.command('ambiente', []), /As duas versões estão subindo/)
+  assert.match(await room.command('testar', ['trabalho/nada.mjs']), /NÃO FUNCIONOU.*na entregue/s)
   assert.ok(Date.now() - began < 30_000)
   assert.deepEqual(await close(), [])
-  assert.deepEqual(readdirSync(output), [])
+  assert.deepEqual(readdirSync(output), ['provas'])
 })
 
 void test('a date of the first start is the same in both versions, even when one builds slower', async (context) => {

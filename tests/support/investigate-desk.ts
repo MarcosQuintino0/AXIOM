@@ -69,7 +69,9 @@ export const sampleReport = (change: Partial<Report> = {}): Report => ({
   ],
   defects: [sampleDefect()],
   cautions: [],
-  discarded: [{ id: 'x', title: 'Teste do rodapé', why: 'Não prova nada sobre o total.' }],
+  discarded: [
+    { id: 'x', title: 'Teste do rodapé', why: 'Não prova nada sobre o total.', broke: false },
+  ],
   differences: ['total#2', 'total#4'].map((key) => ({ key, why: 'A data muda a cada leitura.' })),
   doubts: ['O problema do pedido não apareceu na versão anterior: só acontece em julho.'],
   tests: [

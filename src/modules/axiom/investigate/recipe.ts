@@ -29,6 +29,8 @@ export interface Recipe {
   save: Preparation[]
   /** Commands that bring that data back before each start. */
   restore: Preparation[]
+  /** How many tests run at the same time. Each one has its own start of both versions. */
+  together: number
   /** Address that only answers to who signed in. The proof of the recipe uses it. */
   restricted: string
   /** What the recipe turned off, such as the sending of mail. */
@@ -89,7 +91,26 @@ function service(value: unknown): Service {
   }
 }
 
-const known = ['descricao', 'servicos', 'pessoas', 'privado', 'guardar', 'repor', 'desligado']
+const known = [
+  'descricao',
+  'servicos',
+  'pessoas',
+  'privado',
+  'guardar',
+  'repor',
+  'juntos',
+  'desligado',
+]
+
+/** With data kept elsewhere, two tests of one version would share them. */
+function togetherOf(value: unknown, restore: readonly Preparation[]) {
+  if (value === undefined) return 1
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1)
+    throw new Error('Receita: "juntos" é quantos testes rodam ao mesmo tempo, um número inteiro.')
+  if (value > 1 && restore.length)
+    throw new Error('Receita: com "repor", os dados são um só, então "juntos" precisa ser 1.')
+  return value
+}
 
 /** Validate one recipe. The message says what is missing, for whoever writes it. */
 export function checkRecipe(value: unknown, folder: string): Recipe {
@@ -110,6 +131,7 @@ export function checkRecipe(value: unknown, folder: string): Recipe {
     people: table(value.pessoas, 'pessoas'),
     save,
     restore,
+    together: togetherOf(value.juntos, restore),
     restricted: value.privado === undefined ? '' : text(value.privado, 'privado'),
     turnedOff: value.desligado === undefined ? [] : texts(value.desligado, 'desligado'),
     folder,

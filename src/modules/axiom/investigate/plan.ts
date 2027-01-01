@@ -79,15 +79,25 @@ const ofSearches = [
   'Quem pode e quem não pode fazer cada ação, pela tela e pelo serviço',
 ]
 
+/** Whether the delivery has to meet this item, so that a failure of it refuses the delivery. */
+export const isDemand = (kind: Kind | undefined, id: string) =>
+  kind === 'chamado' && id.startsWith('E')
+    ? true
+    : judges(kind) && ofDeliveries.some((_, index) => id === `J${index + 1}`)
+
+const shownPlaces = 8
+
 /** What AXIOM asks besides the plan. Left to memory, the investigator asks it in some requests only. */
 export function standing(
   kind: Kind,
   reaches: readonly Pick<Reach, 'file' | 'names'>[],
 ): PlanItem[] {
-  const places = reaches.map(
-    ({ file, names }) => `${names.join(', ')} em ${file.split('/').at(-1)}`,
-  )
-  const further = `O que não mudou no código e recebe um valor calculado de outro jeito, num caso em que o valor antigo e o novo dão resultados diferentes: ${places.join('; ')}`
+  const places = reaches
+    .slice(0, shownPlaces)
+    .map(({ file, names }) => `${names.join(', ')} em ${file.split('/').at(-1)}`)
+  const more = reaches.length - places.length
+  if (more > 0) places.push(`e mais ${more} arquivos da lista do ambiente`)
+  const further = `O que não mudou no código e recebe um valor calculado de outro jeito: para cada conta que usa o valor, o caso em que o antigo e o novo mais se afastam, e o que deixa de aparecer ou de ser aceito nele: ${places.join('; ')}`
   const questions = judges(kind)
     ? [...ofDeliveries, ...(places.length ? [further] : [])]
     : kind === 'busca'

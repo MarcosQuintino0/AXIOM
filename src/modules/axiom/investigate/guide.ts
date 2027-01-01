@@ -31,11 +31,11 @@ const commands = `## Comandos
 
 \`node axiom.mjs git REPOSITORIO comando\` lê o histórico e o código de qualquer versão: \`log\`, \`show\`, \`diff\`, \`grep\`, \`blame\` e outros de leitura, com as opções de sempre. Exemplo: \`node axiom.mjs git web log --oneline -20 -S "palavra"\`. O \`git\` direto é negado.
 
-\`node axiom.mjs ambiente COMMIT\` sobe a entrega e a versão anterior a ela e lista o que mudou. Entrega com vários commits: \`ambiente ANTERIOR..ENTREGUE\`. Sem versão anterior para comparar: \`ambiente COMMIT --sem-anterior\`. Com mais de um repositório, ponha o nome antes: \`ambiente web:COMMIT api:COMMIT\`.
+\`node axiom.mjs ambiente COMMIT\` sobe a entrega e a versão anterior a ela e lista o que mudou. Elas sobem enquanto você lê e planeja. Entrega com vários commits: \`ambiente ANTERIOR..ENTREGUE\`. Sem versão anterior para comparar: \`ambiente COMMIT --sem-anterior\`. Com mais de um repositório, ponha o nome antes: \`ambiente web:COMMIT api:COMMIT\`.
 
 \`node axiom.mjs plano trabalho/plano.json\` registra o plano: \`{"tipo":"chamado","entendi":"","exige":["uma frase por item"],"pode_quebrar":["uma frase por item"]}\`. tipo: \`chamado\` (alguém relatou ou pediu algo, e a entrega diz que resolveu), \`conferencia\` (ninguém reclamou de nada: é olhar uma entrega antes de liberar), \`busca\` (procurar defeitos) ou \`pergunta\`. Se tirou um item de uma regra, copie a frase dela.
 
-\`node axiom.mjs testar trabalho/a.mjs trabalho/b.mjs\` roda cada arquivo nas duas versões, sempre do estado inicial, e compara tudo o que o produto respondeu. Um assunto por arquivo. Funções repetidas podem ficar em outro .mjs da mesma pasta:
+\`node axiom.mjs testar trabalho/a.mjs trabalho/b.mjs\` roda cada arquivo nas duas versões, sempre do estado inicial, e compara tudo o que o produto respondeu. Escreva vários e mande todos de uma vez, porque eles rodam juntos. Um assunto por arquivo. Funções repetidas podem ficar em outro .mjs da mesma pasta:
 ~~~js
 // Editar só a prioridade mantém o resto da tarefa
 export default async ({ pedir, ver, mostrar }) => {

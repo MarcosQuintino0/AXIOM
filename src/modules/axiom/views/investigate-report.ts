@@ -13,7 +13,7 @@ import {
 import { disclosure, line } from '../design/v2-detail.js'
 import { plural } from '../format.js'
 import { type Defect, pendingOf, type Report, verdictName } from '../investigate/report.js'
-import { byReason } from '../investigate/report-text.js'
+import { byReason, releaseText } from '../investigate/report-text.js'
 import { defectBlock, recordedMedia } from './investigate-evidence.js'
 import { verdictTone } from './investigate-parts.js'
 import { duration } from './mission-shared.js'
@@ -34,8 +34,9 @@ function verdictHtml(report: Report) {
     : ''
   const reasons = open ? notes.map((note) => notice('warn', note)).join('') : ''
   const told = understood ? `<p><strong>Entendi assim:</strong> ${esc(understood)}</p>` : ''
+  const release = report.kind === 'conferencia' ? `<p class="v2-quiet">${releaseText}</p>` : ''
   const effort = `${plural(tests.length, 'teste feito', 'testes feitos')} em ${duration(spent.ms)}. Custo: ${costOf(spent)}.`
-  return `${banner(tone, verdictName(report), summary, open ? { icon: 'ask' } : {})}${doubt}${reasons}<div class="v2-understood">${told}<p class="v2-quiet">${esc(effort)}</p></div>`
+  return `${banner(tone, verdictName(report), summary, open ? { icon: 'ask' } : {})}${doubt}${reasons}<div class="v2-understood">${told}${release}<p class="v2-quiet">${esc(effort)}</p></div>`
 }
 
 const accusations = (id: string, title: string, name: string, items: readonly Defect[]) =>

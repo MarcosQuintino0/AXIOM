@@ -26,6 +26,7 @@ Em cada ação que mudou, junte o que é novo com o que ela já fazia: outros ca
 Use o que o programa acrescentar ao plano.
 
 Toda prova passa por `testar`. Explique cada diferença entre as versões, e o que sumiu primeiro.
+Um caso que funcionava e parou é defeito novo, mesmo que um caso parecido já falhasse antes.
 Se um botão mudou de nome ou de lugar, ache o novo caminho e termine a tarefa.
 Antes de acusar, confirme que a recusa veio do produto, e não do seu teste.
 

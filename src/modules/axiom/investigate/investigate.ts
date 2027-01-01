@@ -95,6 +95,24 @@ function dropFilms(output: string, { tests }: Report) {
   }
 }
 
+/** The opinion is already in the folder, so a file that another program holds must not take it away. */
+function tidy(
+  room: Room,
+  output: string,
+  report: Report,
+  onProgress: InvestigationSettings['onProgress'],
+) {
+  const steps = [() => room.pending.length || room.keepTests(), () => dropFilms(output, report)]
+  for (const step of steps)
+    try {
+      step()
+    } catch (error) {
+      onProgress?.(
+        `Não deu para arrumar tudo: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    }
+}
+
 /** Investigate one request. */
 export async function investigate(
   request: InvestigationRequest,
@@ -122,8 +140,7 @@ export async function investigate(
     })
     writeFileSync(join(request.output, 'parecer.json'), JSON.stringify(report, undefined, 2))
     writeFileSync(join(request.output, 'parecer.md'), reportText(report))
-    if (!room.pending.length) room.keepTests()
-    dropFilms(request.output, report)
+    tidy(room, request.output, report, settings.onProgress)
     return report
   } finally {
     // The opinion is already in the folder. What could not be removed must not take it away.

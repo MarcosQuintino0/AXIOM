@@ -207,7 +207,14 @@ void test('what was already wrong in another way is a reservation, and never a r
     evidence: undefined,
   }
   const deliveries = [{ repository: 'a/b', before: 'e', after: 'f' }]
-  const report = { kind: 'chamado' as const, cautions: [], defects: [defect], deliveries }
+  const report = {
+    kind: 'chamado' as const,
+    cautions: [],
+    items: [],
+    discarded: [],
+    defects: [defect],
+    deliveries,
+  }
   assert.equal(verdictName({ ...report, verdict: 'aprovar' }), 'Aprovado com ressalva')
   assert.equal(pendingOf({ ...report, verdict: 'reprovar' }), 0)
 })
@@ -230,13 +237,13 @@ void test('a search where nothing ran has no answer', () => {
 })
 
 void test('an approval without the previous version says it in the title', () => {
-  const report = { kind: 'chamado', verdict: 'aprovar', cautions: [], defects: [] } as const
+  const report = { kind: 'chamado', verdict: 'aprovar' } as const
+  const empty = { cautions: [], defects: [], items: [], discarded: [] }
   const delivery = { repository: 'a/b', after: 'f'.repeat(40) }
   assert.match(
     verdictName({
       ...report,
-      cautions: [],
-      defects: [],
+      ...empty,
       deliveries: [{ ...delivery, before: undefined }],
     }),
     /sem comparar/,
@@ -244,8 +251,7 @@ void test('an approval without the previous version says it in the title', () =>
   assert.equal(
     verdictName({
       ...report,
-      cautions: [],
-      defects: [],
+      ...empty,
       deliveries: [{ ...delivery, before: 'e' }],
     }),
     'Aprovado',

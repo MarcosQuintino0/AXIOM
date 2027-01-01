@@ -1,4 +1,5 @@
 /** Screens, pages and spreadsheets, which are compared by their lines. */
+import { type Codes, drawnAmong, withoutCodes } from './codes.js'
 import type { Step } from './kit.js'
 import { sameButClock, type Sides } from './moments.js'
 
@@ -10,6 +11,12 @@ export interface Noise {
   unordered: boolean
 }
 export const silence: Noise = { masks: new Map(), unordered: false }
+/** What is known to change by itself in each version, and the codes that both of them draw. */
+export interface Quiet {
+  before: Noise
+  after: Noise
+  codes: Codes
+}
 
 const markup = /<\w+[\s/>]/
 
@@ -91,18 +98,16 @@ export function learn(before: Step, after: Step): Noise {
   return { masks, unordered: !masks.size && !others.length && one.join('\n') !== two.join('\n') }
 }
 
+/** Lines that only changed by a code that the product drew. */
+export const drawnLines = (first: Step, second: Step) => drawnAmong(linesOf(first), linesOf(second))
+
 const short = (text: string) => (text.length > 90 ? `${text.slice(0, 90)}…` : text)
 
 /** What a person stopped seeing and what appeared, in any position. */
-export function textChanges(
-  before: Step,
-  after: Step,
-  quiet: { before: Noise; after: Noise },
-  sides: Sides,
-) {
+export function textChanges(before: Step, after: Step, quiet: Quiet, sides: Sides) {
   const read = (step: Step, { masks }: Noise) =>
     linesOf(step)
-      .map((line) => ({ line, mask: masks.get(line) ?? line }))
+      .map((line) => ({ line, mask: masks.get(line) ?? withoutCodes('', line, quiet.codes) }))
       .filter(({ mask }) => mask)
   const [old, now] = [read(before, quiet.before), read(after, quiet.after)]
   const key = ({ mask }: { mask: string }) => mask

@@ -8,6 +8,7 @@ import type { Check } from './kit.js'
 import {
   type Accusation,
   type Answer,
+  isDemand,
   judges,
   type Opinion,
   type Plan,
@@ -106,13 +107,14 @@ export const reproduced = (results: Results) =>
 
 const asks = ({ id }: PlanItem) => id.startsWith('E')
 
-/** Whether the defect is a failure of something that the ticket demands. */
+/** Whether the defect is a failure of something that the delivery has to meet. */
 export function isAsked(
   { proofs }: Pick<Accusation, 'proofs'>,
   { plan, opinion, results }: Pick<Case, 'plan' | 'opinion' | 'results'>,
 ) {
-  if (plan?.kind !== 'chamado') return false
-  const demands = plan.items.filter(asks).flatMap(({ id }) => opinion.answers[id]?.proofs ?? [])
+  const demands = (plan?.items ?? [])
+    .filter(({ id }) => isDemand(plan?.kind, id))
+    .flatMap(({ id }) => opinion.answers[id]?.proofs ?? [])
   const demanded = new Set(demands.flatMap((proof) => matched(proof, results)))
   return failedIn({ proofs }, results).some(({ check }) => demanded.has(check))
 }
@@ -257,16 +259,48 @@ function differenceProblems({ results, opinion }: Case) {
   ]
 }
 
-/** A check that only says yes or no fails in the same way in both versions, also when it got worse. */
-function hiddenWorsening({ results, opinion }: Case) {
+/** What the previous version showed, or what was explained as a defect, in one test. */
+function losses(id: string, { results, opinion }: Case) {
+  const found = (results.get(id)?.differences ?? []).filter(
+    ({ step, lost }) =>
+      lost.length || /^defeito\b/i.test(opinion.differences[`${id}#${step}`] ?? ''),
+  )
+  return found.flatMap(({ lost, changed }) => (lost.length ? lost : changed))
+}
+
+/**
+ * An old defect that now also happens where something used to work is a new one there. A check that
+ * only says yes or no fails in the same way in both versions, so the record has to tell.
+ */
+function hiddenWorsening(work: Case) {
+  const { opinion, results } = work
+  const accused = [...opinion.defects, ...opinion.cautions]
+  const old = accused.filter((it) => originOf(it, results) === 'antes')
+  const others = accused.filter((it) => !old.includes(it)).flatMap(({ proofs }) => proofs)
+  return old.flatMap(({ title, proofs }) =>
+    [...new Set(proofs.map(({ test }) => test))].flatMap((id) => {
+      const lost = losses(id, work)
+      const told = opinion.doubts[`piorou ${id}`] || others.some(({ test }) => test === id)
+      if (!lost.length || told) return []
+      return [
+        `"${title}" está como defeito antigo, mas em ${id} a anterior tinha algo que a entregue não tem: ${lost.slice(0, 2).join('; ')}. Um caso que funcionava e parou é defeito novo, mesmo que um caso parecido já falhasse. Prove com o valor que mudou, e não com sim ou não. Se ninguém perdeu nada, diga por quê em "duvidas", na chave "piorou ${id}"`,
+      ]
+    }),
+  )
+}
+
+/** A difference that is the defect itself needs a defect that shows it. */
+function unclaimedDefects({ results, opinion }: Case) {
   const accused = [...opinion.defects, ...opinion.cautions]
   if (accused.some((it) => originOf(it, results) !== 'antes')) return []
+  const shown = new Set(accused.flatMap(({ proofs }) => proofs.map(({ test }) => test)))
   const open = Object.entries(opinion.differences)
-    .filter(([key, why]) => /^defeito\b/i.test(why) && results.has(key.split('#')[0]!))
+    .filter(([key, why]) => /^defeito\b/i.test(why) && !shown.has(key.split('#')[0]!))
     .map(([key]) => key)
+    .filter((key) => results.has(key.split('#')[0]!))
   if (!open.length) return []
   return [
-    `${open.join(', ')}: a diferença está explicada como defeito, mas nenhum defeito do parecer mudou de uma versão para a outra. Se algo piorou, prove com o valor que mudou, e não com sim ou não. Se não, explique a diferença`,
+    `${open.join(', ')}: a diferença está explicada como defeito, mas nenhum defeito do parecer tem prova desse teste. Prove com o valor que mudou, ou explique a diferença`,
   ]
 }
 
@@ -337,7 +371,7 @@ function ticketProblems(work: Case) {
   const changed = origins.some(({ origin }) => origin === 'mudou')
   if (verdict !== 'reprovar' && sure)
     return [
-      `"${sure.title}" tem prova de algo novo ou do próprio pedido, então o veredito é reprovar. Se as provas misturam uma causa antiga com uma nova, separe em dois defeitos`,
+      `"${sure.title}" tem prova de algo novo ou do próprio pedido, então o veredito é reprovar. Se as provas misturam uma causa antiga com uma nova, separe em dois defeitos. Se a falha é antiga e não envolve o que é novo, cite nos itens J só a verificação do que é novo`,
     ]
   if (verdict === 'reprovar' && !sure && !unknown && !changed)
     return [
@@ -391,6 +425,7 @@ export function review(work: Case): string[] {
     ...withdrawnProblems(work),
     ...differenceProblems(work),
     ...hiddenWorsening(work),
+    ...unclaimedDefects(work),
     ...changeProblems(work),
     ...verdictProblems(work),
     ...refusedDoubts(work),

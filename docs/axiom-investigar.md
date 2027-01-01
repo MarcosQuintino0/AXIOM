@@ -14,9 +14,9 @@ Não há mais nenhum passo até o parecer. O painel roda uma investigação por 
 | Passo | O que a AXIOM faz |
 | --- | --- |
 | Entender | A IA acha a entrega no Git e lê o código, o Acervo e os chamados antigos |
-| Ambiente | Sobe a versão entregue e a anterior, com os mesmos dados, em cópias descartáveis |
+| Ambiente | Lista o que mudou e sobe a versão entregue e a anterior, com os mesmos dados, em cópias descartáveis. Elas sobem enquanto a IA lê e planeja |
 | Plano | Lista o que o pedido exige e o que a mudança pode quebrar. Depois dele, a AXIOM acrescenta as perguntas que valem para toda entrega ou toda busca, regras ligadas ao código e testes guardados |
-| Testes | Roda cada teste nas duas versões, sempre do estado inicial, e compara tudo o que o sistema respondeu |
+| Testes | Roda cada teste nas duas versões, sempre do estado inicial, e compara tudo o que o sistema respondeu. Só repete o que mostrou diferença ou defeito |
 | Conferência | Recusa o parecer que os testes não sustentam e diz à IA o que falta |
 
 O código original só é lido. O teste não sai deste computador, e o sistema sob teste recebe uma rede que recusa a internet.
@@ -26,9 +26,9 @@ O código original só é lido. O teste não sai deste computador, e o sistema s
 | Resultado | Quando |
 | --- | --- |
 | Aprovado | O pedido foi provado e nada novo quebrou |
-| Aprovado com ressalva | Há uma perda que a documentação, o Acervo aprovado ou um texto do próprio produto já avisava antes da entrega, ou algo que já estava errado antes passou a falhar de outro jeito. Uma pessoa decide |
+| Aprovado com ressalva | Há uma perda que a documentação, o Acervo aprovado ou um texto do próprio produto já avisava antes da entrega, algo que já estava errado antes passou a falhar de outro jeito, uma parte do pedido não funciona e já não funcionava, ou um teste que passava antes foi descartado. Uma pessoa decide |
 | Aprovado sem comparar com a versão anterior | O pedido foi provado, mas só a versão entregue rodou. Uma regressão pode ter passado |
-| Reprovado | O pedido não foi atendido, ou a entrega criou um defeito. Em "dá para liberar?", só defeito novo reprova, e o que já existia aparece à parte |
+| Reprovado | O pedido não foi atendido, ou a entrega criou um defeito. Em "dá para liberar?", só defeito novo reprova, e o que já existia aparece à parte. Um defeito antigo que passou a acontecer onde antes funcionava é novo |
 | Inconclusivo | Faltou prova. O parecer diz qual |
 | Defeitos encontrados, Nenhum defeito encontrado ou Respondido | Busca e pergunta, que não têm entrega para aprovar |
 
@@ -59,6 +59,7 @@ A receita é feita uma vez por produto, e a IA pode escrevê-la: numa sessão do
   "privado": "/api/meus-pedidos",
   "guardar": [],
   "repor": [],
+  "juntos": 2,
   "desligado": ["envio de e-mail"]
 }
 ~~~
@@ -68,6 +69,7 @@ A receita é feita uma vez por produto, e a IA pode escrevê-la: numa sessão do
 - `pronto` é um endereço que responde quando o serviço terminou de subir.
 - `privado` é um endereço que só responde a quem entrou. Com ele, a prova da receita mostra que o login funciona.
 - `guardar` e `repor` só são precisos quando os dados não ficam em arquivos de `{dados}`, como num banco externo. `guardar` roda uma vez, depois que os dados iniciais foram criados, e copia o banco para `{dados}`. `repor` roda antes de cada partida e devolve o banco ao que está em `{dados}`. Na primeira partida a pasta está vazia, então ele só limpa o banco. Use `{versao}` no nome do banco, porque as duas versões rodam ao mesmo tempo. Um precisa do outro, e a AXIOM recusa uma receita que só tenha `guardar`.
+- `juntos` é quantos testes rodam ao mesmo tempo. O padrão é 1. Cada teste sobe as duas versões só para ele, e mais um par já fica pronto para o seguinte, então um número maior é mais rápido e gasta mais memória. Com `repor`, só pode ser 1, porque os dados são um só.
 - `preparar` não pode deixar um programa aberto depois que termina, porque ele seguraria a pasta da cópia. A AXIOM já desliga os do Gradle, do .NET e do Nx.
 - `desligado` lista o que a receita desligou. O parecer avisa.
 

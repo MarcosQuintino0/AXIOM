@@ -192,8 +192,9 @@ void test('a yes or no that fails in both versions does not hide that it got wor
       written: () => false,
     }).join('\n')
   const old = [{ titulo: 'Total', provas: ['a: total certo'] }]
-  assert.match(check(old, 'defeito'), /a#1: a diferença está explicada como defeito, mas nenhum/)
+  assert.match(check(old, 'defeito'), /defeito antigo, mas em a a anterior tinha algo.*19 → 0/)
   assert.equal(check(old, 'o preço do exemplo mudou'), '')
+  assert.match(check([], 'defeito'), /a#1: a diferença está explicada como defeito, mas nenhum/)
 })
 
 void test('a warning of the product counts in any kind of file, and a comment in none', (context) => {
@@ -239,6 +240,12 @@ void test('data kept elsewhere needs the way back', (context) => {
   assert.throws(() => checkRecipe({ ...recipe, guardar: step, repor: [] }, path), /precisa de/)
   assert.ok(checkRecipe({ ...recipe, guardar: [] }, path))
   assert.ok(checkRecipe({ ...recipe, guardar: step, repor: step }, path))
+  // Two tests at the same time need data of their own.
+  assert.equal(checkRecipe({ ...recipe, juntos: 3 }, path).together, 3)
+  assert.equal(checkRecipe(recipe, path).together, 1)
+  assert.throws(() => checkRecipe({ ...recipe, juntos: 2, repor: step }, path), /precisa ser 1/)
+  for (const juntos of [0, 1.5, '2'])
+    assert.throws(() => checkRecipe({ ...recipe, juntos }, path), /um número inteiro/)
 })
 
 void test('each defect shows the screen where it failed, and never another one', () => {
@@ -251,12 +258,15 @@ void test('each defect shows the screen where it failed, and never another one',
     screen(2, 'marcada-2.png', 'video-1-1.webm'),
     screen(3, 'marcada-3.png', 'video-2-1.webm'),
     screen(9, 'tela-9.png', 'video-1-1.webm'),
+    screen(20, 'marcada-20.png', 'video-1-1.webm'),
+    screen(21, 'tela-21.png', 'video-2-1.webm'),
   ]
   const shown = (after: number) =>
     screenOf(screens, { name: 'x', got: 1, wanted: 2, passed: false, rule: '', after }, '/')
   assert.deepEqual(
-    [2, 3, 6, 8].map((after) => shown(after).picture?.split('/').at(-1)),
-    ['marcada-2.png', 'marcada-3.png', undefined, 'tela-9.png'],
+    // The circle of step 20 is of another defect, and the last check looked at the screen after it.
+    [2, 3, 6, 8, 20, 21].map((after) => shown(after).picture?.split('/').at(-1)),
+    ['marcada-2.png', 'marcada-3.png', undefined, 'tela-9.png', 'marcada-20.png', 'tela-21.png'],
   )
   assert.match(shown(3).video ?? '', /video-2-1\.webm$/)
 })

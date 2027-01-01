@@ -65,8 +65,8 @@ export interface Report {
   defects: Defect[]
   /** Harm that an older rule of the product already announces. A person decides. */
   cautions: Defect[]
-  /** Tests that the investigator refused, with the reason. */
-  discarded: { id: string; title: string; why: string }[]
+  /** Tests that the investigator refused, with the reason and whether it was good before. */
+  discarded: { id: string; title: string; why: string; broke: boolean }[]
   differences: { key: string; why: string }[]
   /** What AXIOM doubted along the way and how the investigator answered. */
   doubts: string[]
@@ -110,7 +110,8 @@ export function screenOf(
   const near = ran.steps
     .filter((step) => step.picture && far(step) <= 2)
     .toSorted((one, two) => far(one) - far(two))
-  const shown = near.find(({ picture }) => picture?.startsWith('marcada')) ?? near[0]
+  const shown =
+    near.find(({ n, picture }) => n >= after && picture?.startsWith('marcada')) ?? near[0]
   if (!shown?.picture) return {}
   const picture = fileOf(root, ran, shown.picture)
   return { picture, ...(shown.video && { video: fileOf(root, ran, shown.video) }) }
@@ -185,22 +186,23 @@ function notesOf({ room, spent, untouched }: Ending) {
   return [
     ...room.pending.map((it) => `Ficou sem resolver: ${it}`),
     ...notes.filter(([holds]) => holds).map(([, text]) => text),
-    ...suspicious(room),
+    ...discardedOf(room)
+      .filter(({ broke }) => broke)
+      .map(
+        ({ title, why }) =>
+          `O teste "${title}" passava na anterior, falhou na entregue e foi descartado: ${why}`,
+      ),
   ]
 }
 
 const mentions = (text: string, id: string) => text.split(/[^\p{L}\p{N}_-]+/u).includes(id)
 
 /** A test that was good before and is bad now deserves a second look before it is thrown away. */
-const suspicious = ({ opinion, results }: Room) =>
-  Object.entries(opinion?.discarded ?? {}).flatMap(([id, why]) => {
+const discardedOf = ({ opinion, results }: Room) =>
+  Object.entries(opinion?.discarded ?? {}).map(([id, why]) => {
     const result = results.get(id)
-    const broke = result && failures(result).some((check) => twin(result, check)?.passed)
-    return broke
-      ? [
-          `O teste "${result.title}" passava na anterior, falhou na entregue e foi descartado: ${why}`,
-        ]
-      : []
+    const broke = Boolean(result && failures(result).some((check) => twin(result, check)?.passed))
+    return { id, title: result?.title ?? id, why, broke }
   })
 
 /** The answers to the doubts of AXIOM, in words for a person. */
@@ -208,6 +210,7 @@ function doubtTexts({ opinion, results }: Room) {
   const titleOf = (id: string) => results.get(id)?.title ?? id
   const about: Readonly<Record<string, (id: string) => string>> = {
     sumiu: (id) => `Uma verificação de "${titleOf(id)}" falhou e depois foi trocada`,
+    piorou: (id) => `Em "${titleOf(id)}", a versão anterior tinha algo que a entregue não tem`,
     instavel: (id) => `Em "${titleOf(id)}", algo falhou uma vez e depois passou`,
     recusa: (id) => `Em "${titleOf(id)}", o sistema recusou um passo antes da falha`,
     plano: () => 'Uma exigência saiu do plano',
@@ -219,13 +222,19 @@ function doubtTexts({ opinion, results }: Room) {
   })
 }
 
+/** Old, but in one of its tests something left and the investigator says that nobody lost anything. */
+const worsened = (it: Accusation, { opinion, results }: Room) =>
+  originOf(it, results) === 'antes' &&
+  it.proofs.some(({ test }) => opinion?.doubts[`piorou ${test}`])
+
 /** What the investigator concluded, with the evidence of each accusation. */
-function conclusions({ opinion, plan, results }: Room, root: string) {
+function conclusions(room: Room, root: string) {
+  const { opinion, plan, results } = room
   if (!opinion) return { items: [], defects: [], cautions: [], discarded: [], differences: [] }
   const detailed = (it: Accusation): Defect => ({
     ...it,
     asked: isAsked(it, { plan, results, opinion }),
-    origin: originOf(it, results),
+    origin: worsened(it, room) ? 'mudou' : originOf(it, results),
     evidence: evidenceOf(it, results, root),
   })
   return {
@@ -236,9 +245,7 @@ function conclusions({ opinion, plan, results }: Room, root: string) {
     }),
     defects: opinion.defects.map(detailed),
     cautions: opinion.cautions.map(detailed),
-    discarded: Object.entries(opinion.discarded).map(([id, why]) => {
-      return { id, title: results.get(id)?.title ?? id, why }
-    }),
+    discarded: discardedOf(room),
     differences: Object.entries(opinion.differences)
       .filter(([, why]) => !/^defeito\b/i.test(why))
       .map(([key, why]) => ({ key, why })),
@@ -305,17 +312,23 @@ export const originText: Readonly<Record<Origin, string>> = {
 const isUncompared = ({ verdict, deliveries }: Pick<Report, 'verdict' | 'deliveries'>) =>
   verdict === 'aprovar' && !deliveries.some(({ before }) => before)
 /** How many things a person still has to decide before trusting an approval. */
-export const pendingOf = (
-  report: Pick<Report, 'verdict' | 'deliveries' | 'cautions' | 'defects'>,
-) =>
-  report.cautions.length +
-  Number(isUncompared(report)) +
-  // It was already wrong and is wrong in another way. Whether it became worse is for a person.
-  (report.verdict === 'aprovar'
-    ? report.defects.filter(({ origin }) => origin === 'mudou').length
-    : 0)
+export function pendingOf(report: Omit<Named, 'kind'>) {
+  const { verdict, cautions, defects, items, discarded } = report
+  if (verdict !== 'aprovar') return cautions.length
+  const open = [
+    // It was already wrong and is wrong in another way. Whether it became worse is for a person.
+    ...defects.filter(({ origin }) => origin === 'mudou'),
+    // The delivery does not make it worse, and it also does not do what it says.
+    ...items.filter(({ id, situation }) => id.startsWith('E') && situation === 'falhou'),
+    ...discarded.filter(({ broke }) => broke),
+  ]
+  return cautions.length + Number(isUncompared(report)) + open.length
+}
 
-type Named = Pick<Report, 'kind' | 'verdict' | 'cautions' | 'defects' | 'deliveries'>
+type Named = Pick<
+  Report,
+  'kind' | 'verdict' | 'cautions' | 'defects' | 'deliveries' | 'items' | 'discarded'
+>
 
 /** Title of the opinion. An approval with something for a person to decide says so. */
 export function verdictName(report: Named) {
