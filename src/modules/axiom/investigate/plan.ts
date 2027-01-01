@@ -1,5 +1,6 @@
 /** The plan and the opinion that the investigator writes. Everything here is validated, not trusted. */
 import { isRecord } from '../../../contracts/record.js'
+import type { Reach } from './reach.js'
 
 export interface PlanItem {
   /**
@@ -9,8 +10,11 @@ export interface PlanItem {
   id: string
   text: string
 }
-/** A ticket is approved or refused. A search and a question are answered. */
-export type Kind = 'chamado' | 'busca' | 'pergunta'
+/**
+ * A ticket and a check before a release are approved or refused. In the second one nobody complained,
+ * so what was already wrong does not stop the release. A search and a question are answered.
+ */
+export type Kind = 'chamado' | 'conferencia' | 'busca' | 'pergunta'
 export interface Plan {
   kind: Kind
   understood: string
@@ -56,17 +60,30 @@ export interface Opinion {
   untested: string[]
 }
 
+const always = [
+  'O que é novo junto com os outros campos que a mesma ação já aceitava, no mesmo pedido: todos são gravados e voltam na leitura',
+  'O que é novo em um dado que não está no estado comum: já concluído, vazio, repetido ou sem o padrão',
+  'O que é novo em outra ordem, duas vezes seguidas ou com vários itens de uma vez',
+]
 /**
  * A new option is usually tested alone, and it breaks together with what was already there. Left to
  * memory, the investigator asks this in some tickets and forgets it in others.
  */
-export const together: readonly PlanItem[] = [
-  'O que é novo junto com os outros campos que a mesma ação já aceitava, no mesmo pedido: todos são gravados e voltam na leitura',
-  'O que é novo em um dado que não está no estado comum: já concluído, vazio, repetido ou sem o padrão',
-  'O que é novo em outra ordem, duas vezes seguidas ou com vários itens de uma vez',
-].map((text, index) => ({ id: `J${index + 1}`, text }))
+export function together(reaches: readonly Pick<Reach, 'file' | 'names'>[]): PlanItem[] {
+  const places = reaches.map(
+    ({ file, names }) => `${names.join(', ')} em ${file.split('/').at(-1)}`,
+  )
+  const further = `O que não mudou no código e recebe um valor calculado de outro jeito, num caso em que o valor antigo e o novo dão resultados diferentes: ${places.join('; ')}`
+  return [...always, ...(places.length ? [further] : [])].map((text, index) => ({
+    id: `J${index + 1}`,
+    text,
+  }))
+}
 
-const kinds: ReadonlySet<string> = new Set(['chamado', 'busca', 'pergunta'])
+/** Whether there is a delivery to approve or to refuse. */
+export const judges = (kind: Kind | undefined) => kind === 'chamado' || kind === 'conferencia'
+
+const kinds: ReadonlySet<string> = new Set(['chamado', 'conferencia', 'busca', 'pergunta'])
 const verdicts: ReadonlySet<string> = new Set(['aprovar', 'reprovar', 'responder', 'inconclusivo'])
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 const list = (value: unknown): unknown[] =>

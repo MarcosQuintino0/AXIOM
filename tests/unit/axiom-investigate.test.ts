@@ -59,6 +59,7 @@ const result = (before: Ran | undefined, after: Ran, id = 'a'): TestResult => ({
 })
 
 const change = (file: string, functions: string[]) => ({
+  lines: [],
   file,
   functions,
   added: 1,
@@ -364,7 +365,7 @@ void test('a search is answered with its defects, and only a ticket is approved 
   assert.equal(reviewed(broke, found, { plan: search }), '')
   const refused = { ...found, verdict: 'reprovar' as const }
   assert.match(reviewed(broke, refused, { plan: search }), /o veredito é responder/)
-  assert.match(reviewed(broke, found), /Em chamado, o veredito é aprovar, reprovar/)
+  assert.match(reviewed(broke, found), /Em chamado e conferência, o veredito é aprovar, reprovar/)
   const named = { kind: search.kind, verdict: found.verdict, cautions: [], deliveries: [] }
   const one = {
     ...found.defects[0]!,

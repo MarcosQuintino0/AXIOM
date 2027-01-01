@@ -5,7 +5,15 @@ import type { Ran } from './bench.js'
 import type { Change } from './changes.js'
 import type { Difference } from './compare.js'
 import type { Check } from './kit.js'
-import type { Accusation, Answer, Opinion, Plan, PlanItem, Proof } from './plan.js'
+import {
+  type Accusation,
+  type Answer,
+  judges,
+  type Opinion,
+  type Plan,
+  type PlanItem,
+  type Proof,
+} from './plan.js'
 
 export interface TestResult {
   id: string
@@ -147,7 +155,8 @@ function itemProblems(item: PlanItem, work: Case) {
   const broken = answer.proofs.map((proof) => unfit(proof, work)).filter(Boolean)
   if (broken.length) return broken.map((why) => `${id}: ${why}`)
   const passed = situationOf(answer, work.results) === 'provado'
-  if (!asks(item) || !passed || !alreadyWorked(answer, work)) return []
+  const complains = work.plan?.kind !== 'conferencia'
+  if (!asks(item) || !complains || !passed || !alreadyWorked(answer, work)) return []
   return [
     `${id}: nenhuma dessas verificações falhou na anterior e passou na entregue. Se isso já funcionava antes, diga em "nota"`,
   ]
@@ -289,6 +298,8 @@ function approvalProblems({ plan, results, opinion: { answers } }: Case) {
   return (plan?.items ?? []).filter(asks).flatMap(({ id }) => {
     const situation = situationOf(answers[id], results)
     if (situation === 'provado' || situation === 'sem-resposta') return []
+    // Each failure of a check before a release is a defect, and its origin already decides.
+    if (situation === 'falhou' && plan?.kind === 'conferencia') return []
     return [
       `Aprovar exige ${id} provado, e ele está como ${situation}. Se só parte do teste prova este item, cite "teste: verificação"`,
     ]
@@ -298,9 +309,9 @@ function approvalProblems({ plan, results, opinion: { answers } }: Case) {
 /** What the evidence supports, when it is not what the opinion says. */
 function verdictProblems(work: Case) {
   const { verdict } = work.opinion
-  if (work.plan?.kind === 'chamado')
+  if (judges(work.plan?.kind))
     return verdict === 'responder'
-      ? ['Em chamado, o veredito é aprovar, reprovar ou inconclusivo']
+      ? ['Em chamado e conferência, o veredito é aprovar, reprovar ou inconclusivo']
       : ticketProblems(work)
   if (verdict === 'inconclusivo') return []
   if (verdict !== 'responder')
@@ -353,9 +364,13 @@ function refusedDoubts({ results, opinion }: Case) {
   })
 }
 
-function reproductionDoubts({ results, opinion }: Case) {
+function reproductionDoubts({ plan, results, opinion }: Case) {
   const compared = [...results.values()].some(({ before }) => before)
-  const settled = opinion.verdict !== 'aprovar' || !compared || reproduced(results)
+  const settled =
+    plan?.kind === 'conferencia' ||
+    opinion.verdict !== 'aprovar' ||
+    !compared ||
+    reproduced(results)
   if (settled || opinion.doubts.reproducao) return []
   return [
     'Nenhuma verificação falhou na anterior e passou na entregue, então você não mostrou o problema do pedido. Reveja a condição e a entrega escolhida. Se o pedido não muda nada que dê para ver, explique em "duvidas", na chave "reproducao"',

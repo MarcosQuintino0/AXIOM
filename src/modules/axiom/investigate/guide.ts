@@ -33,7 +33,7 @@ const commands = `## Comandos
 
 \`node axiom.mjs ambiente COMMIT\` sobe a entrega e a versão anterior a ela e lista o que mudou. Entrega com vários commits: \`ambiente ANTERIOR..ENTREGUE\`. Sem versão anterior para comparar: \`ambiente COMMIT --sem-anterior\`. Com mais de um repositório, ponha o nome antes: \`ambiente web:COMMIT api:COMMIT\`.
 
-\`node axiom.mjs plano trabalho/plano.json\` registra o plano: \`{"tipo":"chamado","entendi":"","exige":["uma frase por item"],"pode_quebrar":["uma frase por item"]}\`. tipo: \`chamado\` (algo foi entregue e alguém vai aprovar), \`busca\` (procurar defeitos) ou \`pergunta\`. Se tirou um item de uma regra, copie a frase dela.
+\`node axiom.mjs plano trabalho/plano.json\` registra o plano: \`{"tipo":"chamado","entendi":"","exige":["uma frase por item"],"pode_quebrar":["uma frase por item"]}\`. tipo: \`chamado\` (alguém relatou ou pediu algo, e a entrega diz que resolveu), \`conferencia\` (ninguém reclamou de nada: é olhar uma entrega antes de liberar), \`busca\` (procurar defeitos) ou \`pergunta\`. Se tirou um item de uma regra, copie a frase dela.
 
 \`node axiom.mjs testar trabalho/a.mjs trabalho/b.mjs\` roda cada arquivo nas duas versões, sempre do estado inicial, e compara tudo o que o produto respondeu. Um assunto por arquivo. Funções repetidas podem ficar em outro .mjs da mesma pasta:
 ~~~js
@@ -51,7 +51,7 @@ Tela: \`const pagina = await tela('/caminho', { como: 'ana' })\` devolve uma pá
 
 \`node axiom.mjs conferir trabalho/parecer.json\` confronta o parecer com o que rodou:
 \`{"veredito":"","resumo":"","itens":{"E1":{"provas":["a"],"nota":""},"Q1":{"provas":["b: nome usado em ver"]}},"defeitos":[{"titulo":"","efeito":"","regra":"","provas":["b: nome usado em ver","c"]}],"atencao":[],"diferencas":{"a#3-7,9":"por que está certa"},"mudancas":{"caminho/do/arquivo":"a"},"descartados":{},"duvidas":{},"nao_testado":[]}\`
-- veredito: em chamado, \`aprovar\` ou \`reprovar\` (pedido não atendido ou defeito novo). O que já estava errado antes de outro jeito vira ressalva no título e só reprova se o dano ficou maior. Em busca e pergunta, \`responder\`. Em qualquer um, \`inconclusivo\` se faltou prova.
+- veredito: em chamado, \`aprovar\` ou \`reprovar\` (pedido não atendido ou defeito novo). Em conferência, os mesmos dois, e só defeito novo reprova. O que já estava errado antes de outro jeito vira ressalva no título e só reprova se o dano ficou maior. Em busca e pergunta, \`responder\`. Em qualquer um, \`inconclusivo\` se faltou prova.
 - resumo: a conclusão para quem vai decidir, em até três frases e sem termo técnico. Do mais grave ao menos grave.
 - provas: o nome do teste vale pelo teste inteiro, e \`teste: verificação\` vale por uma só. O programa lê se passou ou falhou.
 - itens: um para cada item do plano, inclusive os que o programa acrescentou. Sem prova: \`{"situacao":"nao-testado","nota":"motivo"}\` ou, só nos itens J e R, \`nao-se-aplica\`.

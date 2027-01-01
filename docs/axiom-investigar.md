@@ -5,7 +5,7 @@ O botão **Investigar** recebe um chamado, uma busca ou uma pergunta e devolve u
 ## Pedir
 
 - **Chamado da fila:** abra o chamado no Painel e clique em **Investigar**. O texto completo vai junto.
-- **Texto livre:** em **Investigações**, escreva o pedido. Exemplos: "procure bugs na tela de pedidos", "está certo que quem só lê consiga comentar?".
+- **Texto livre:** em **Investigações**, escreva o pedido. Exemplos: "procure bugs na tela de pedidos", "revisamos o perfil, dá para liberar?", "está certo que quem só lê consiga comentar?".
 
 Não há mais nenhum passo até o parecer. O painel roda uma investigação por vez, e as outras esperam na fila. Não há limite de tempo, custo ou ações. **Cancelar** encerra na hora o sistema que subiu e apaga as cópias.
 
@@ -15,7 +15,7 @@ Não há mais nenhum passo até o parecer. O painel roda uma investigação por 
 | --- | --- |
 | Entender | A IA acha a entrega no Git e lê o código, o Acervo e os chamados antigos |
 | Ambiente | Sobe a versão entregue e a anterior, com os mesmos dados, em cópias descartáveis |
-| Plano | Lista o que o pedido exige e o que a mudança pode quebrar. Depois dele, a AXIOM acrescenta três perguntas que valem para todo chamado, regras ligadas ao código e testes guardados |
+| Plano | Lista o que o pedido exige e o que a mudança pode quebrar. Depois dele, a AXIOM acrescenta as perguntas que valem para toda entrega, regras ligadas ao código e testes guardados |
 | Testes | Roda cada teste nas duas versões, sempre do estado inicial, e compara tudo o que o sistema respondeu |
 | Conferência | Recusa o parecer que os testes não sustentam e diz à IA o que falta |
 
@@ -28,11 +28,11 @@ O código original só é lido. O teste não sai deste computador, e o sistema s
 | Aprovado | O pedido foi provado e nada novo quebrou |
 | Aprovado com ressalva | Há uma perda que a documentação, o Acervo aprovado ou um texto do próprio produto já avisava antes da entrega, ou algo que já estava errado antes passou a falhar de outro jeito. Uma pessoa decide |
 | Aprovado sem comparar com a versão anterior | O pedido foi provado, mas só a versão entregue rodou. Uma regressão pode ter passado |
-| Reprovado | O pedido não foi atendido, ou a entrega criou um defeito |
+| Reprovado | O pedido não foi atendido, ou a entrega criou um defeito. Em "dá para liberar?", só defeito novo reprova, e o que já existia aparece à parte |
 | Inconclusivo | Faltou prova. O parecer diz qual |
 | Defeitos encontrados, Nenhum defeito encontrado ou Respondido | Busca e pergunta, que não têm entrega para aprovar |
 
-Cada defeito traz os passos, o esperado, o obtido e o valor na versão anterior. Defeito de tela traz também o print com o lugar circulado e o vídeo. Um chamado também mostra a resposta às três perguntas de sempre: o que é novo junto com o que a ação já fazia, em um dado fora do estado comum, e repetido ou em outra ordem. O parecer separa o defeito novo do que já existia e lista os testes descartados, o motivo, as dúvidas que a AXIOM levantou e o que ficou sem testar.
+Cada defeito traz os passos, o esperado, o obtido e o valor na versão anterior. Defeito de tela traz também o print com o lugar circulado e o vídeo. Quando há uma entrega, ele também mostra a resposta às perguntas de sempre: o que é novo junto com o que a ação já fazia, em um dado fora do estado comum, repetido ou em outra ordem, e o que não mudou no código mas recebe um valor calculado de outro jeito. O parecer separa o defeito novo do que já existia e lista os testes descartados, o motivo, as dúvidas que a AXIOM levantou e o que ficou sem testar.
 
 "Nenhum defeito encontrado" quer dizer que os testes daquela investigação não acharam nada. Não prova que a tela não tem defeito.
 

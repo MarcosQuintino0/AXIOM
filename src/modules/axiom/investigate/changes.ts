@@ -8,6 +8,8 @@ export interface Change {
   file: string
   /** Names around the changed lines, or empty when Git does not recognise the language. */
   functions: string[]
+  /** Numbers of the new lines in the delivered file. */
+  lines: number[]
   added: number
   removed: number
   test: boolean
@@ -43,10 +45,12 @@ const languages: Readonly<Record<string, string>> = {
   mjs: 'axiomscript',
   vue: 'axiomscript',
 }
+/** Whether the file is in a language that has functions and values. */
+export const isCode = (file: string) => (file.split('.').at(-1) ?? '') in languages
 const scriptFunctions = String.raw`^[[:space:]]*((export[[:space:]]+)?(default[[:space:]]+)?(async[[:space:]]+)?(function|class|const|let)[[:space:]]+[A-Za-z_$][A-Za-z0-9_$]*.*|(public|private|protected|static|async|get|set|readonly)?[[:space:]]*[A-Za-z_$][A-Za-z0-9_$]*\([^;]*\)[^;]*\{)$`
 
 const keywords = new Set(
-  'if for while switch catch return function class const let var func def public private protected static async export default final void int string bool boolean new type interface struct get set readonly else try do fn impl pub self this'.split(
+  'if elif elseif foreach using with lock synchronized when match until for while switch catch return function class const let var func def public private protected static async export default final void int string bool boolean new type interface struct get set readonly else try do fn impl pub self this'.split(
     ' ',
   ),
 )
@@ -81,8 +85,12 @@ export function readDiff(diff: string): Change[] {
         /^\+\s*(?:export\s+)?(?:async\s+)?(?:func|def|function|class|fn)\b/.test(line),
       )
       .map((line) => functionName(line.slice(1)))
+    const lines = [...part.matchAll(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/gm)].flatMap((it) =>
+      Array.from({ length: Number(it[2] ?? 1) }, (_, index) => Number(it[1]) + index),
+    )
     changes.push({
       file: file.trim(),
+      lines,
       functions: [...new Set([...contexts, ...born])].filter(Boolean),
       added: body.filter((line) => /^\+(?!\+\+ )/.test(line)).length,
       removed: body.filter((line) => /^-(?!-- )/.test(line)).length,

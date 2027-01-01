@@ -8,6 +8,9 @@ Se for um chamado: ache a entrega no Git e suba as duas versões com `ambiente`.
 Reproduza o pedido nas duas. Falhou nas duas: não foi atendido.
 Funcionou nas duas: você não reproduziu o problema, então reveja a condição e a entrega.
 
+Se for só conferir uma entrega antes de liberar: parta do que ela mudou, mesmo que pareça limpeza, e depois confira o que foi pedido.
+O que já era assim na versão anterior não impede a liberação. Registre à parte.
+
 Se for uma tela ou área: liste as ações e comece pelo que mudou há pouco.
 Em cada uma: uso normal, valor no limite, desfazer e reler depois de salvar.
 Achou defeito: repita na versão anterior para saber se é novo.

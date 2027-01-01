@@ -13,7 +13,8 @@ import { differences, noiseOf } from './compare.js'
 import { contains, copyRepository, folderName, git, renew } from './copies.js'
 import { readGit } from './git-reader.js'
 import { PastRuns } from './past-runs.js'
-import { type Opinion, type Plan, readOpinion, readPlan, together } from './plan.js'
+import { judges, type Opinion, type Plan, readOpinion, readPlan, together } from './plan.js'
+import { type Reach, reachesOf, reachText } from './reach.js'
 import type { Recipe } from './recipe.js'
 import { failedIn, review, type TestResult } from './review.js'
 import { flat, missingRules, readRules } from './rules.js'
@@ -60,6 +61,7 @@ const passedIn = (ran: Ran | undefined, check: string) =>
 export class Room {
   deliveries: Delivery[] = []
   changes: Change[] = []
+  private reaches: Reach[] = []
   plan: Plan | undefined
   opinion: Opinion | undefined
   readonly results = new Map<string, TestResult>()
@@ -173,6 +175,7 @@ export class Room {
     this.pending = [unchecked]
     this.deliveries = found.map(({ repository, before, after }) => ({ repository, before, after }))
     this.changes = []
+    this.reaches = []
     const lists: string[] = []
     for (const { repository, before, after, note } of found) {
       if (!before) continue
@@ -180,8 +183,10 @@ export class Room {
       const changes = await changesBetween(code, before, after)
       this.changes.push(...changes)
       const list = changesText(changes, await usesOf(code, after, changes))
+      const reaches = await reachesOf(code, after, changes)
+      this.reaches.push(...reaches)
       lists.push(
-        `Mudanças em ${this.shortName(repository)} (${before.slice(0, 9)}..${after.slice(0, 9)}):${note}\n${list}`,
+        `Mudanças em ${this.shortName(repository)} (${before.slice(0, 9)}..${after.slice(0, 9)}):${note}\n${list}${reaches.length ? `\n\nO valor novo também entra em linhas que não mudaram:\n${reachText(reaches)}` : ''}`,
       )
     }
     return [await this.raise(alone), ...lists].join('\n\n')
@@ -259,7 +264,7 @@ export class Room {
         `guardado-${test.id}.mjs`,
       )
     const extra = kept.map(({ id, text }) => ({ id, text }))
-    const always = plan.kind === 'chamado' ? together : []
+    const always = judges(plan.kind) ? together(this.reaches) : []
     this.plan = { ...plan, items: [...plan.items, ...always, ...added, ...extra] }
     return Promise.resolve(
       [
