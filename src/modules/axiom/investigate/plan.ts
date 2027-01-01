@@ -5,7 +5,7 @@ import type { Reach } from './reach.js'
 export interface PlanItem {
   /**
    * `E1` is asked by the request and `Q1` may have been broken. AXIOM adds `J1`, which is asked of every
-   * ticket, `R1`, which came from a rule, and `G1`, which came from a saved test.
+   * request of its kind, `R1`, which came from a rule, and `G1`, which came from a saved test.
    */
   id: string
   text: string
@@ -60,28 +60,41 @@ export interface Opinion {
   untested: string[]
 }
 
-const always = [
+/** Whether there is a delivery to approve or to refuse. */
+export const judges = (kind: Kind | undefined) => kind === 'chamado' || kind === 'conferencia'
+
+/** A new option is usually tested alone, and it breaks together with what was already there. */
+const ofDeliveries = [
   'O que é novo junto com os outros campos que a mesma ação já aceitava, no mesmo pedido: todos são gravados e voltam na leitura',
   'O que é novo em um dado que não está no estado comum: já concluído, vazio, repetido ou sem o padrão',
   'O que é novo em outra ordem, duas vezes seguidas ou com vários itens de uma vez',
 ]
-/**
- * A new option is usually tested alone, and it breaks together with what was already there. Left to
- * memory, the investigator asks this in some tickets and forgets it in others.
- */
-export function together(reaches: readonly Pick<Reach, 'file' | 'names'>[]): PlanItem[] {
+/** A search has no change to follow, so these say where a screen that looks fine usually breaks. */
+const ofSearches = [
+  'Cada campo com texto difícil, relido depois de salvar: acento, aspas, < e &, só espaços, muito longo e vazio',
+  'O que a tela mostra e oferece bate com o que o sistema aceita, em cada situação do dado: botões, avisos, indicadores, contagens e totais',
+  'A mesma coisa duas vezes: salvar de novo sem mudar nada, item ou pessoa repetida em duas listas, pedido enviado outra vez',
+  'Voltar atrás: desfazer, cancelar, excluir e reabrir, e o que dependia disso',
+  'As bordas: começo e fim exatos, valor quebrado, zero, máximo, virada do dia, da semana e do mês',
+  'Quem pode e quem não pode fazer cada ação, pela tela e pelo serviço',
+]
+
+/** What AXIOM asks besides the plan. Left to memory, the investigator asks it in some requests only. */
+export function standing(
+  kind: Kind,
+  reaches: readonly Pick<Reach, 'file' | 'names'>[],
+): PlanItem[] {
   const places = reaches.map(
     ({ file, names }) => `${names.join(', ')} em ${file.split('/').at(-1)}`,
   )
   const further = `O que não mudou no código e recebe um valor calculado de outro jeito, num caso em que o valor antigo e o novo dão resultados diferentes: ${places.join('; ')}`
-  return [...always, ...(places.length ? [further] : [])].map((text, index) => ({
-    id: `J${index + 1}`,
-    text,
-  }))
+  const questions = judges(kind)
+    ? [...ofDeliveries, ...(places.length ? [further] : [])]
+    : kind === 'busca'
+      ? ofSearches
+      : []
+  return questions.map((text, index) => ({ id: `J${index + 1}`, text }))
 }
-
-/** Whether there is a delivery to approve or to refuse. */
-export const judges = (kind: Kind | undefined) => kind === 'chamado' || kind === 'conferencia'
 
 const kinds: ReadonlySet<string> = new Set(['chamado', 'conferencia', 'busca', 'pergunta'])
 const verdicts: ReadonlySet<string> = new Set(['aprovar', 'reprovar', 'responder', 'inconclusivo'])

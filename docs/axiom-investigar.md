@@ -15,7 +15,7 @@ Não há mais nenhum passo até o parecer. O painel roda uma investigação por 
 | --- | --- |
 | Entender | A IA acha a entrega no Git e lê o código, o Acervo e os chamados antigos |
 | Ambiente | Sobe a versão entregue e a anterior, com os mesmos dados, em cópias descartáveis |
-| Plano | Lista o que o pedido exige e o que a mudança pode quebrar. Depois dele, a AXIOM acrescenta as perguntas que valem para toda entrega, regras ligadas ao código e testes guardados |
+| Plano | Lista o que o pedido exige e o que a mudança pode quebrar. Depois dele, a AXIOM acrescenta as perguntas que valem para toda entrega ou toda busca, regras ligadas ao código e testes guardados |
 | Testes | Roda cada teste nas duas versões, sempre do estado inicial, e compara tudo o que o sistema respondeu |
 | Conferência | Recusa o parecer que os testes não sustentam e diz à IA o que falta |
 
@@ -32,7 +32,7 @@ O código original só é lido. O teste não sai deste computador, e o sistema s
 | Inconclusivo | Faltou prova. O parecer diz qual |
 | Defeitos encontrados, Nenhum defeito encontrado ou Respondido | Busca e pergunta, que não têm entrega para aprovar |
 
-Cada defeito traz os passos, o esperado, o obtido e o valor na versão anterior. Defeito de tela traz também o print com o lugar circulado e o vídeo. Quando há uma entrega, ele também mostra a resposta às perguntas de sempre: o que é novo junto com o que a ação já fazia, em um dado fora do estado comum, repetido ou em outra ordem, e o que não mudou no código mas recebe um valor calculado de outro jeito. O parecer separa o defeito novo do que já existia e lista os testes descartados, o motivo, as dúvidas que a AXIOM levantou e o que ficou sem testar.
+Cada defeito traz os passos, o esperado, o obtido e o valor na versão anterior. Defeito de tela traz também o print com o lugar circulado e o vídeo. Quando há uma entrega, ele também mostra a resposta às perguntas de sempre: o que é novo junto com o que a ação já fazia, em um dado fora do estado comum, repetido ou em outra ordem, e o que não mudou no código mas recebe um valor calculado de outro jeito. Numa busca, as perguntas são outras: texto difícil nos campos, tela e sistema de acordo, repetir, voltar atrás, bordas e permissões. O parecer separa o defeito novo do que já existia e lista os testes descartados, o motivo, as dúvidas que a AXIOM levantou e o que ficou sem testar.
 
 "Nenhum defeito encontrado" quer dizer que os testes daquela investigação não acharam nada. Não prova que a tela não tem defeito.
 

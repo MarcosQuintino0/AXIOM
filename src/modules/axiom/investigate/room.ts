@@ -13,7 +13,7 @@ import { differences, noiseOf } from './compare.js'
 import { contains, copyRepository, folderName, git, renew } from './copies.js'
 import { readGit } from './git-reader.js'
 import { PastRuns } from './past-runs.js'
-import { judges, type Opinion, type Plan, readOpinion, readPlan, together } from './plan.js'
+import { type Opinion, type Plan, readOpinion, readPlan, standing } from './plan.js'
 import { type Reach, reachesOf, reachText } from './reach.js'
 import type { Recipe } from './recipe.js'
 import { failedIn, review, type TestResult } from './review.js'
@@ -264,13 +264,13 @@ export class Room {
         `guardado-${test.id}.mjs`,
       )
     const extra = kept.map(({ id, text }) => ({ id, text }))
-    const always = judges(plan.kind) ? together(this.reaches) : []
+    const always = standing(plan.kind, this.reaches)
     this.plan = { ...plan, items: [...plan.items, ...always, ...added, ...extra] }
     return Promise.resolve(
       [
         `Plano aceito: ${plan.items.map(({ id }) => id).join(', ')}.`,
         always.length
-          ? `\nPerguntas de todo chamado. Responda cada uma com um teste, que pode ser um dos seus. Se não existe neste caso, use nao-se-aplica, com o motivo:\n${always.map(({ id, text }) => `${id} ${text}`).join('\n')}`
+          ? `\nPerguntas de sempre. Responda cada uma com um teste, que pode ser um dos seus. Se não existe neste caso, use nao-se-aplica, com o motivo:\n${always.map(({ id, text }) => `${id} ${text}`).join('\n')}`
           : '',
         added.length
           ? `\nRegras ligadas ao código que mudou e que o seu plano não cita. Teste a que fizer sentido. Às outras responda nao-se-aplica, com o motivo:\n${added.map((it) => `${it.id} ${it.text}`).join('\n')}${others ? `\nHá mais ${others} trechos parecidos na documentação.` : ''}`

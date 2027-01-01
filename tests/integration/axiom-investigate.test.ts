@@ -77,10 +77,7 @@ void test('one click finds the lost field, proves it and keeps the test for the 
   const [environment = '', planned = '', tested = '', refused = '', accepted = ''] = answers
   assert.match(environment, /servidor\.mjs/)
   assert.match(environment, /somar/)
-  assert.match(
-    planned,
-    /Perguntas de todo chamado[\s\S]*J1 O que é novo junto com os outros campos/,
-  )
+  assert.match(planned, /Perguntas de sempre[\s\S]*J1 O que é novo junto com os outros campos/)
   assert.match(planned, /R1/)
   assert.match(planned, /observação de cada item/)
   assert.doesNotMatch(planned, /frete/)

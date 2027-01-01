@@ -7,7 +7,7 @@ import {
   judges,
   readOpinion,
   readPlan,
-  together,
+  standing,
 } from '../../src/modules/axiom/investigate/plan.js'
 import { filledBy, reachOf } from '../../src/modules/axiom/investigate/reach.js'
 import { review, type TestResult } from '../../src/modules/axiom/investigate/review.js'
@@ -74,9 +74,12 @@ void test('the plan of a ticket asks for what receives the new value', () => {
 +two
 `
   assert.deepEqual(readDiff(diff)[0]?.lines, [6, 21, 22])
-  const items = together([{ file: 'src/painel.php', names: ['$today'] }])
+  const reaches = [{ file: 'src/painel.php', names: ['$today'] }]
+  const items = standing('chamado', reaches)
   assert.match(items.at(-1)?.text ?? '', /\$today em painel\.php/)
-  assert.equal(together([]).length, items.length - 1)
+  assert.equal(standing('conferencia', []).length, items.length - 1)
+  assert.match(standing('busca', reaches)[0]?.text ?? '', /texto difícil/)
+  assert.deepEqual(standing('pergunta', reaches), [])
   assert.deepEqual(
     ['chamado', 'conferencia', 'busca'].map((kind) => judges(kind as 'busca')),
     [true, true, false],
