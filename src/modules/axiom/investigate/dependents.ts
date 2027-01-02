@@ -8,7 +8,7 @@ import { gitText } from './copies.js'
 import { hasData, isProduct } from './file-kinds.js'
 import { linesWith } from './grep.js'
 
-export interface Dependent {
+interface Dependent {
   /** With the repository before it, as in `web/src/a.ts`. */
   file: string
   /** Changed names that appear in the file. */

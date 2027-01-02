@@ -52,7 +52,7 @@ export const regressions = (result: TestResult) =>
   failures(result).filter((check) => twin(result, check)?.passed)
 
 /** The checks that one proof names. */
-export function matched({ test, check }: Proof, results: Results): Check[] {
+function matched({ test, check }: Proof, results: Results): Check[] {
   const after = results.get(test)?.after
   return check ? named(after, check) : (after?.checks ?? [])
 }

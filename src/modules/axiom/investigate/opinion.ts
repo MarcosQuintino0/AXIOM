@@ -177,8 +177,9 @@ export function readOpinion(value: unknown): Opinion {
   if (!verdicts.has(verdict)) throw new Error(`"veredito" precisa ser ${[...verdicts].join(', ')}.`)
   if (!summary) throw new Error('Falta "resumo": a conclusão para quem vai decidir.')
   return {
-    // type rationale: the sets above hold exactly the members of the two unions.
+    // type rationale: the set above holds exactly the members of the union.
     kind: kind as Kind,
+    // type rationale: the set above holds exactly the members of the union.
     verdict: verdict as Verdict,
     understood,
     summary,
