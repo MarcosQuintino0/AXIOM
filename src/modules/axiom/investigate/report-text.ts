@@ -124,17 +124,18 @@ const inOneLine = (first: string, rest: readonly string[]) =>
 type Place = Report['affected'][number]
 /** How one place that the delivery reaches was looked at. */
 export function affectedText({ tested, depth }: Place) {
-  if (!tested) return 'Só o código foi lido'
+  if (!tested)
+    return depth?.deep ? 'Pedia teste a fundo, e só o código foi lido' : 'Só o código foi lido'
   if (!depth) return 'Testado'
   return depth.deep ? 'Testado a fundo' : 'Testado no uso comum'
 }
 /** Why it was enough, in the words of the investigator, and what the code shows. */
 export const affectedLines = ({ depth, note }: Place) =>
-  [depth?.why ?? '', note].filter((text) => text !== '')
+  [...new Set([depth?.why ?? '', note])].filter((text) => text !== '')
 
-/** What nobody proved, with what stopped the test. */
+/** What nobody proved, and why. */
 export const suspicionLines = ({ why, blocked }: Report['suspicions'][number]) =>
-  [why, blocked ? `Não deu para testar: ${blocked}` : ''].filter((text) => text !== '')
+  [why, blocked ? `Ficou sem prova: ${blocked}` : ''].filter((text) => text !== '')
 
 /** The same opinion as a text file. */
 export function reportText(report: Report) {

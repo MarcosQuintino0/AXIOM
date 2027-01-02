@@ -19,7 +19,14 @@ import { aFewAtOnce, Pair } from './pair.js'
 import { PastRuns } from './past-runs.js'
 import { type Recipe, setupOf } from './recipe.js'
 import { Repeats } from './repeats.js'
-import { goneFrom, review, type TestResult, withdrawnProblems } from './review.js'
+import {
+  goneFrom,
+  review,
+  suspectedIn,
+  type TestResult,
+  withdrawnProblems,
+  withdrawnSuspicions,
+} from './review.js'
 import { missingRules, readRules } from './rules.js'
 import type { SavedTest, SavedTests } from './saved.js'
 import { secondLook } from './second-look.js'
@@ -87,6 +94,8 @@ export class Room {
   private readonly looked = new Set<'sem testes' | 'com testes'>()
   /** Everything that an opinion already read as asked. */
   private readonly demanded = new Set<string>()
+  /** What the last opinion suspected, and how many tests had run by then. */
+  private suspected = { titles: [] as readonly string[], accused: 0, tests: 0 }
   private closed = false
   private pair: Pair | undefined
   private readonly repeats: Repeats
@@ -290,6 +299,8 @@ export class Room {
     else this.pending = missing ? [unseen] : await this.confirm(opinion)
     this.opinion = opinion
     for (const { text } of opinion.demands) this.demanded.add(text)
+    if (!this.erased(opinion).length)
+      this.suspected = { ...suspectedIn(opinion), tests: this.tests }
     if (!this.pending.length) return 'Parecer aceito. Termine com uma frase.'
     return [
       ...(missing
@@ -317,6 +328,11 @@ export class Room {
     return missing
   }
 
+  /** Suspicions that left the opinion while nothing was tested. */
+  private erased(opinion: Opinion) {
+    return this.tests > this.suspected.tests ? [] : withdrawnSuspicions(this.suspected, opinion)
+  }
+
   private reviewed(opinion: Opinion) {
     const { results, past, settings, extent } = this
     const { kind, verdict } = opinion
@@ -331,6 +347,7 @@ export class Room {
         written: (source, sentence) => wasWritten(settings.folder, source, sentence),
       }),
       ...withdrawnProblems(this.demanded, opinion),
+      ...this.erased(opinion),
       ...(judges(kind) && verdict !== 'inconclusivo'
         ? affectedProblems(extent, opinion, results)
         : []),

@@ -77,8 +77,9 @@ function proven({ items }: Report) {
 /** Every place that the delivery reaches, because one that nobody looked at is where it breaks. */
 function affected({ affected: places }: Report) {
   const rows = places.map((place) => {
-    const { where, tested } = place
-    const look: [Tone, LucideName] = tested ? ['pass', 'circle-check'] : ['idle', 'search']
+    const { where, tested, depth } = place
+    const unseen: [Tone, LucideName] = [depth?.deep ? 'warn' : 'idle', 'search']
+    const look: [Tone, LucideName] = tested ? ['pass', 'circle-check'] : unseen
     return line({
       title: where,
       lines: affectedLines(place).map((text) => ({ text })),

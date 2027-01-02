@@ -404,6 +404,29 @@ export function withdrawnProblems(earlier: Iterable<string>, { demands, explanat
   ]
 }
 
+/** The key of the reason for a suspicion that left the opinion without any test. */
+export const leftSuspicion = 'saiu das suspeitas'
+/** What the last opinion suspected. A suspicion also leaves when it becomes an accusation. */
+export interface Suspected {
+  titles: readonly string[]
+  accused: number
+}
+export const suspectedIn = (opinion: Opinion): Suspected => ({
+  titles: opinion.suspicions.map(({ title }) => title),
+  accused: opinion.defects.length + opinion.cautions.length,
+})
+/** A suspicion that leaves without any new test was not disproved. It was only erased. */
+export function withdrawnSuspicions(earlier: Suspected, opinion: Opinion) {
+  const now = suspectedIn(opinion)
+  const gone = earlier.titles.filter((title) => !now.titles.includes(title))
+  const added = now.titles.length - (earlier.titles.length - gone.length)
+  const solved = added + Math.max(0, now.accused - earlier.accused)
+  if (gone.length <= solved || opinion.explanations[leftSuspicion]) return []
+  return [
+    `Saiu do parecer sem nenhum teste novo: ${gone.map((title) => `"${title}"`).join(', ')}. Teste, ponha de volta com o motivo em "impediu", ou diga em "explicacoes", na chave "${leftSuspicion}", o que mostra que não é problema`,
+  ]
+}
+
 const failuresOf = ({ proofs }: Demand, results: Results) =>
   proofs.flatMap((proof) => matched(proof, results)).filter(({ passed }) => !passed)
 /**
@@ -514,12 +537,12 @@ function reproductionDoubts({ results, opinion }: Case) {
   ]
 }
 
-/** A suspicion that nothing stops from being tested is a test that is missing. */
+/** A suspicion without the reason for having no proof is a test that is missing. */
 function openSuspicions({ opinion: { suspicions } }: Case) {
   const open = suspicions.filter(({ blocked }) => !blocked).map(({ title }) => `"${title}"`)
   if (!open.length) return []
   return [
-    `Falta testar o que você suspeita: ${open.join(', ')}. Se o teste provar, é defeito. Se desmentir, tire do parecer. Só fica como suspeita a que não dá para testar aqui, com o que faltou em "impediu"`,
+    `Falta testar o que você suspeita: ${open.join(', ')}. Tente também outro caminho, como os mesmos pedidos no servidor no lugar da tela. Se o teste provar, é defeito. Se desmentir, tire do parecer. Só fica como suspeita a que não dá para provar aqui, com o motivo em "impediu": o que falta para testar, não há regra que diga o certo, ou é de fora do pedido`,
   ]
 }
 

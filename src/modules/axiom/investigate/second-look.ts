@@ -79,7 +79,7 @@ export function secondLook({ suspicions, recent, saved, rules, others, keep }: M
   const more = others ? [`e mais ${others} trechos parecidos na documentação`] : []
   const parts = [
     ...listed(
-      'Você diz que isto não dá para testar aqui. Tente outro caminho, como os mesmos pedidos no servidor no lugar da tela:',
+      'Isto ficou como suspeita. Se é do pedido e há outro caminho para testar, como os mesmos pedidos no servidor no lugar da tela, teste agora:',
       suspicions.filter(({ blocked }) => blocked).map((it) => `${it.title}: ${it.blocked}`),
     ),
     ...listed(

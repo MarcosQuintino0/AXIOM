@@ -62,11 +62,11 @@ Decidido em 2027-01-02. A versão medida chegava aos lugares certos e testava ca
 - **A IA escreve a escolha e o motivo, e o parecer mostra.** Assim o QA vê onde ela passou rápido. Se um defeito escapar, dá para saber se ela escolheu errado ou se escolheu certo e testou mal.
 - **Não é um plano.** A escolha pode aumentar no meio da investigação. Uma versão antiga exigia uma lista antes dos testes, e a IA parava quando a lista acabava.
 - **O tamanho da mudança e o texto do chamado não decidem.** Uma mudança de nove linhas já escondeu um defeito grave.
-- **Suspeita que dá para testar não fica sem teste.** Se não dá para testar aqui, o parecer diz o que impediu.
+- **Suspeita que dá para testar não fica sem teste.** A que fica no parecer diz por que ficou sem prova.
 
 ## Grave e leve
 
-- **Grave:** no uso normal, a tarefa não termina. Ou o sistema perde, altera ou mostra errado um dado que a pessoa informou certo. Ou alguém vê ou faz o que não pode.
+- **Grave:** no uso normal, a tarefa não termina. Ou a pessoa informou tudo certo, e o sistema perde, altera, calcula ou mostra errado um dado. Ou alguém vê ou faz o que não pode.
 - **Leve:** o resto. Entra aqui o sistema aceitar um valor errado que a pessoa digitou e pode corrigir.
 
 A IA classifica e uma pessoa tem a palavra final. O dono ainda vai confirmar esta definição em casos reais, começando por este: depois de registrar a morte de um animal, o sistema aceita mudar o nascimento para uma data posterior. Por enquanto, conta como leve.

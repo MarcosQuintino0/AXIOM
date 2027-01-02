@@ -110,7 +110,9 @@ void test('each place says how far it was tested and why, and the report shows t
   }
   assert.match(shown(true), /Testado a fundo: Carrinho\. Grava o total\. Soma aqui\./)
   assert.match(shown(false), /Testado no uso comum: Carrinho/)
-  assert.match(shown(true, false), /Só o código foi lido: Carrinho/)
+  assert.match(shown(false, false), /- Só o código foi lido: Carrinho/)
+  // Who reads has to see that the risky place had no test.
+  assert.match(shown(true, false), /- Pedia teste a fundo, e só o código foi lido: Carrinho/)
 })
 
 void test('each way to define a function is read when it leaves', () => {
@@ -302,7 +304,10 @@ void test('an earlier investigation leaves what it proved, and never what passed
   assert.match(text, /procure bugs no carrinho[^]*O total <b>ignora<\/b>[^]*Regra: O total soma/)
   assert.doesNotMatch(text, /Somar um item|passou|Aprovado/)
   assert.match(reportText(sampleReport()), /Onde a mudança chega[^]*Testado: Carrinho/)
-  assert.match(reportText(sampleReport()), /Só o código foi lido: Nota fiscal\. Lê o total/)
+  assert.match(
+    reportText(sampleReport()),
+    /só o código foi lido: Nota fiscal\. Refaz o total\. Lê o total/,
+  )
 })
 
 void test('the names of data are read from the changed lines, in one spelling', () => {

@@ -34,7 +34,7 @@ export interface Accusation {
 export interface Suspicion {
   title: string
   why: string
-  /** What stopped a test here. Without it, the suspicion still waits for one. */
+  /** Why it has no proof. Without a reason, the suspicion still waits for a test. */
   blocked: string
 }
 /** How far a place was tested. It is the choice of the investigator, and a person reads the reason. */

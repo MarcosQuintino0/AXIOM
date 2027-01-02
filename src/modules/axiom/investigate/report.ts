@@ -15,6 +15,7 @@ import {
   isAsked,
   isBlamed,
   leftRequest,
+  leftSuspicion,
   lossKind,
   type Origin,
   originOf,
@@ -310,7 +311,9 @@ function conclusions(room: Room, root: string) {
     discarded: discardedOf(room),
     explained: Object.entries(opinion.explanations)
       .filter(([key, why]) =>
-        key.includes('#') ? !isBlamed(why) || !hasLoss(key, results) : key === leftRequest,
+        key.includes('#')
+          ? !isBlamed(why) || !hasLoss(key, results)
+          : [leftRequest, leftSuspicion].includes(key),
       )
       .map(([key, why]) => ({ key, why })),
   }

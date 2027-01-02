@@ -122,6 +122,6 @@ void test('a change tells its new lines, and with nothing new the last step show
     { title: 'Ordem', why: '', blocked: '' },
   ]
   const text = secondLook({ ...empty, suspicions })
-  assert.match(text, /Tente outro caminho[^]*Fuso: o relógio é fixo/)
+  assert.match(text, /há outro caminho para testar[^]*Fuso: o relógio é fixo/)
   assert.doesNotMatch(text, /Ordem/)
 })

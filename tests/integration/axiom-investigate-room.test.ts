@@ -243,7 +243,7 @@ export default async ({ pedir, ver, antigo }) => {
   const broken = await room.command('testar', ['trabalho/formato.mjs'])
   assert.match(broken, /entregue: 1 de 1 verificações falharam[^]*não abriu[^]*registro antigo sem/)
   const opens = 'formato: o sistema abre com os dados da versão anterior'
-  write('parecer.json', {
+  const opinion = {
     tipo: 'chamado',
     entendi: 'dado antigo',
     veredito: 'reprovar',
@@ -261,9 +261,17 @@ export default async ({ pedir, ver, antigo }) => {
     defeitos: [{ titulo: 'Não abre', gravidade: 'grave', regra: 'x', provas: [opens] }],
     explicacoes: { reproducao: 'ninguém reclamou' },
     descartados: { antigo: 'outro assunto', parado: 'parou' },
-  })
-  await room.command('conferir', ['trabalho/parecer.json'])
-  assert.match(await room.command('conferir', ['trabalho/parecer.json']), /Parecer aceito/)
+  }
+  const checked = (more: object) => {
+    write('parecer.json', { ...opinion, ...more })
+    return room.command('conferir', ['trabalho/parecer.json'])
+  }
+  // A suspicion cannot leave in silence, because nothing ran since it was written.
+  assert.match(await checked({ suspeitas: ['Ordem trocada'] }), /Falta testar[^]*"Ordem trocada"/)
+  for (const time of [1, 2])
+    assert.match(await checked({}), /sem nenhum teste novo: "Ordem trocada"/, String(time))
+  const why = { ...opinion.explicacoes, 'saiu das suspeitas': 'o chamado pede essa ordem' }
+  assert.match(await checked({ explicacoes: why }), /Parecer aceito/)
   // The next test starts again from the initial data.
   write(
     'limpo.mjs',

@@ -136,7 +136,7 @@ function depthProblems({ affected }: Work) {
   const open = affected.filter(({ depth }) => !depth).map(({ where }) => `"${where}"`)
   if (!open.length) return []
   return [
-    `Diga em "profundidade" se cada lugar foi testado \`raso\` ou \`fundo\`, e o motivo em "porque": ${open.join(', ')}`,
+    `Diga em "profundidade" se cada lugar pede teste \`raso\` ou \`fundo\`, e o motivo em "porque": ${open.join(', ')}`,
   ]
 }
 

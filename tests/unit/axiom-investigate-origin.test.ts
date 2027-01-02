@@ -15,8 +15,10 @@ import {
   alreadyWorked,
   originOf,
   review,
+  suspectedIn,
   type TestResult,
   withdrawnProblems,
+  withdrawnSuspicions,
 } from '../../src/modules/axiom/investigate/review.js'
 import { secondLook } from '../../src/modules/axiom/investigate/second-look.js'
 
@@ -282,6 +284,19 @@ void test('what was asked never leaves the opinion in silence', () => {
     withdrawnProblems(['avisar o cliente'], opinionOf('chamado', 'aprovar', said)),
     [],
   )
+})
+
+void test('a suspicion only leaves as an accusation, with another name or with a reason', () => {
+  const opinion = (suspeitas: string[], more: object = {}) =>
+    opinionOf('chamado', 'aprovar', { ...demands('a: ok'), suspeitas, ...more })
+  const earlier = suspectedIn(opinion(['Fuso', 'Ordem']))
+  const left = (...of: Parameters<typeof opinion>) => withdrawnSuspicions(earlier, opinion(...of))
+  assert.match(left(['Ordem']).join(), /sem nenhum teste novo: "Fuso"\. Teste/)
+  assert.deepEqual(left(['Ordem', 'Fuso do relatório']), [])
+  assert.deepEqual(left(['Ordem'], defects('a: ok')), [])
+  assert.equal(left([], defects('a: ok')).length, 1)
+  const explicacoes = { 'saiu das suspeitas': 'a regra 3 manda usar o fuso da sede' }
+  assert.deepEqual(left([], { explicacoes }), [])
 })
 
 void test('an old failure beside what proves the request asks for a narrower proof', () => {

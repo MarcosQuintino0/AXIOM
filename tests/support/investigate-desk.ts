@@ -65,7 +65,12 @@ export const sampleReport = (change: Partial<Report> = {}): Report => ({
   ],
   affected: [
     { where: 'Carrinho', tested: true, note: '' },
-    { where: 'Nota fiscal', tested: false, note: 'Lê o total <b>já gravado</b>.' },
+    {
+      where: 'Nota fiscal',
+      tested: false,
+      depth: { deep: true, why: 'Refaz o total.' },
+      note: 'Lê o total <b>já gravado</b>.',
+    },
   ],
   defects: [sampleDefect()],
   cautions: [],
