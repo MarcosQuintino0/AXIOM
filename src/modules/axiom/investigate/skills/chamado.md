@@ -12,6 +12,11 @@ A pergunta: o que foi pedido funciona, e a entrega quebrou alguma coisa?
 3. **Reproduza o relato nas duas versões.** Falhou nas duas: não atendeu. Funcionou nas duas: você ainda não reproduziu, então reveja a condição e a entrega.
 4. **Teste o uso comum do que foi pedido,** do começo ao fim, e o caso em que cada mudança age. Para cada trecho alterado, descubra o estado em que o código antigo e o novo respondem diferente, e teste nele. Se as duas versões responderam igual, você ainda não chegou nesse estado.
 5. **Onde é fundo, procure o que quebra.** Escolha os jeitos que podem mudar o resultado ali: dado vazio, repetido, no limite ou gravado antes da entrega, registro em outro estado, outra ordem, duas vezes, ao mesmo tempo, voltar atrás, outra pessoa, outra permissão e os outros caminhos para a mesma ação. Um roteiro só passa por muitos deles com `mostrar`. Depois prove com `ver` o que estranhou.
+   Exemplos, sem esgotar o assunto:
+   - a entrega grava algo novo ou diferente: o registro criado antes dela e cada caminho antigo que grava o mesmo registro;
+   - ela muda uma regra usada em mais de um lugar: o mesmo caso, no limite, em cada lugar;
+   - ela cria ou muda uma permissão: entrar só com ela e ver tudo o que aparece;
+   - ela apaga ou cancela em cadeia, ou reserva algo disputado: uma parte já naquele estado, e duas pessoas na tela ao mesmo tempo.
 6. **Teste quem usa o que mudou, com a mudança no meio.** Uma tela que não roda aqui também se testa: leia o que ela guarda e envia, e repita os mesmos pedidos no servidor, na mesma ordem. Se a entrega muda o que é gravado ou como é lido, crie o dado na versão anterior e abra na entregue.
 7. **Pare quando** cada lugar raso tiver um teste ou um motivo lido no código e, em cada lugar fundo, você já tiver testado todo jeito que acha que pode dar errado. Um lugar que depende da mudança e que você não conseguiu nem testar nem ler impede a aprovação.
 

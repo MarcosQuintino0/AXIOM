@@ -63,6 +63,20 @@ Decidido em 2027-01-02. A versão medida chegava aos lugares certos e testava ca
 - **Não é um plano.** A escolha pode aumentar no meio da investigação. Uma versão antiga exigia uma lista antes dos testes, e a IA parava quando a lista acabava.
 - **O tamanho da mudança e o texto do chamado não decidem.** Uma mudança de nove linhas já escondeu um defeito grave.
 - **Suspeita que dá para testar não fica sem teste.** A que fica no parecer diz por que ficou sem prova.
+- **A skill dá quatro exemplos, e não uma lista fechada:** registro antigo quando a entrega grava algo novo, o mesmo caso em cada lugar quando uma regra vale em vários, entrar só com a permissão criada, e duas pessoas ao mesmo tempo quando algo é disputado.
+
+O que a medição de 2027-01-02 mostrou, em nove entregas novas de três produtos de laboratório. Cinco delas rodaram mais de uma vez, o que dá 15 corridas por versão:
+
+| Versão                                          | Graves achados | Leves achados | Acusações falsas | Tempo médio |
+| ----------------------------------------------- | -------------- | ------------- | ---------------- | ----------- |
+| Sem a escolha de onde aprofundar                | 22 de 26       | 19 de 33      | 5                | 5,2 min     |
+| Com a escolha, sem exemplos                     | 21 de 26       | 20 de 33      | 4                | 5,0 min     |
+| Com a escolha e os quatro exemplos, a que ficou | 24 de 26       | 20 de 33      | 3                | 5,1 min     |
+
+- **Escolher, sozinho, não achou mais defeitos.** A escolha continua porque mostra ao QA onde a IA foi a fundo, sem custar tempo.
+- **Com os exemplos, o ganho foi pequeno.** Nos graves, ele vem de um caso só: duas pessoas disputando o mesmo horário, achado em três de três corridas, contra uma de três na versão anterior.
+- **Nos onze chamados já conhecidos, nenhum grave se perdeu.** Os leves achados foram de cinco para oito, de 15.
+- **O que ainda passa é quase todo leve,** com valor fora do comum, como zero dias, ano acima de 9999 ou período ao contrário.
 
 ## Grave e leve
 
@@ -75,13 +89,13 @@ A IA classifica e uma pessoa tem a palavra final. O dono ainda vai confirmar est
 
 Na ordem combinada em 2027-01-02. Os três primeiros podem andar juntos.
 
-| Objetivo                                        | Atingido quando                                                                                                                 | Se não funcionar                                 | Depende do dono          |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------ |
-| 1. Fechar grave e leve                          | O dono classifica doze defeitos sem ver a resposta, e a definição coincide em dez                                               | Mudar a definição, e não os casos                | Sim                      |
-| 2. Ler cerca de vinte chamados reais encerrados | A regra de onde aprofundar explica a maioria dos que voltaram com defeito                                                       | Rever a regra                                    | Sim, escolher o produto  |
-| 3. A IA decide onde aprofundar e explica        | Em casos novos, ela acha mais defeitos, não perde nada grave, não acusa à toa e o chamado simples fica no máximo 10% mais lento | Desfazer e manter só a regra da suspeita         | Não                      |
-| 4. Ligar um produto real                        | Cinco chamados já decididos rodam com um clique, e o parecer é comparado com o do QA                                            | Resolver a receita antes de qualquer outra coisa | Sim, acesso              |
-| 5. Montar um Acervo pequeno desse produto       | Uma regra ou um documento muda um veredito ou gera um teste que acha defeito                                                    | Parar de encher                                  | Sim, confirmar as regras |
+| Objetivo                                                            | Atingido quando                                                                                                                 | Se não funcionar                                 | Depende do dono          |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------ |
+| 1. Fechar grave e leve                                              | O dono classifica doze defeitos sem ver a resposta, e a definição coincide em dez                                               | Mudar a definição, e não os casos                | Sim                      |
+| 2. Ler cerca de vinte chamados reais encerrados                     | A regra de onde aprofundar explica a maioria dos que voltaram com defeito                                                       | Rever a regra                                    | Sim, escolher o produto  |
+| 3. A IA decide onde aprofundar e explica (feito, com ganho pequeno) | Em casos novos, ela acha mais defeitos, não perde nada grave, não acusa à toa e o chamado simples fica no máximo 10% mais lento | Desfazer e manter só a regra da suspeita         | Não                      |
+| 4. Ligar um produto real                                            | Cinco chamados já decididos rodam com um clique, e o parecer é comparado com o do QA                                            | Resolver a receita antes de qualquer outra coisa | Sim, acesso              |
+| 5. Montar um Acervo pequeno desse produto                           | Uma regra ou um documento muda um veredito ou gera um teste que acha defeito                                                    | Parar de encher                                  | Sim, confirmar as regras |
 
 No Acervo, a ordem é: regras aprovadas, documentos do produto divididos por seção e, por fim, chamados encerrados com decisão registrada, que servem de ideia de teste e nunca de regra. Se o próprio chamado muda uma regra, vale o chamado, e o parecer avisa que a regra ficou velha.
 

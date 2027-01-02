@@ -29,8 +29,8 @@ Alternativas descartadas:
 - **Acervo sob demanda.** Ele vai separado por área e com índice, e a IA procura quando precisa. Ler tudo no começo custava tempo e fazia a IA consultar em vez de testar.
 - **O programa fala depois.** No primeiro `conferir`, uma vez só, a AXIOM roda os testes guardados nas duas versões e mostra só o que deu diferente, falhou ou não rodou, com as regras que a IA não citou e as suspeitas que ficaram sem prova. Sem novidade, o parecer segue direto. Nada disso é obrigação.
 - **Explicação só do que sumiu, falhou ou virou acusação.** O que apenas mudou de valor aparece na resposta do teste e não volta como cobrança. A mesma perda em vários passos é uma linha só.
-- **A IA decide onde aprofundar, e explica.** Em um chamado, depois de ler a entrega, ela diz para cada lugar se basta o uso comum ou se outro dado, estado, pessoa ou ordem pode dar outro resultado ali. O motivo aparece no parecer. O programa cobra que a escolha exista, e não julga a escolha. Antes, um teste por lugar bastava para encerrar: nos onze chamados com entrega maior, a IA chegou a todos os lugares e perdeu oito de 24 defeitos por testar cada um de poucos jeitos. Nos cinco com entrega pequena não perdeu nenhum, e por isso a regra não pede mais teste em tudo.
-- **Problema notado tem lugar.** O parecer separa defeito novo, defeito que já existia e suspeita sem prova. Uma suspeita só fica no parecer com o motivo de não ter prova, e não pode sair sem teste nem explicação. Três dos oito defeitos perdidos estavam escritos como suspeita, sem ninguém ter testado.
+- **A IA decide onde aprofundar, e explica.** Em um chamado, depois de ler a entrega, ela diz para cada lugar se basta o uso comum ou se outro dado, estado, pessoa ou ordem pode dar outro resultado ali. O motivo aparece no parecer. O programa cobra que a escolha exista, e não julga a escolha. Antes, um teste por lugar bastava para encerrar: nos onze chamados com entrega maior, a IA chegou a todos os lugares e perdeu oito de 24 defeitos por testar cada um de poucos jeitos. Nos cinco com entrega pequena não perdeu nenhum, e por isso a regra não pede mais teste em tudo. A skill traz quatro exemplos do que costuma pedir teste a fundo, porque sem eles a escolha não achou mais defeitos do que antes ([medição](../../axiom-investigar-objetivos.md#onde-aprofundar)).
+- **Problema notado tem lugar.** O parecer separa defeito novo, defeito que já existia e suspeita sem prova. Uma suspeita só fica no parecer com o motivo de não ter prova, e a que sai sem nenhum teste novo pede explicação. Três dos oito defeitos perdidos estavam escritos como suspeita, sem ninguém ter testado.
 - **Aprovar exige prova própria.** Um chamado só é aprovado com o que a entrega promete provado por um teste desta investigação. Um teste da memória ajuda, mas sozinho não aprova. Um defeito novo e grave provado reprova, e o parecer não pode fechar como inconclusivo.
 - **A origem do defeito vem da comparação.** Um resultado vazio nas duas versões não prova que o defeito é antigo quando o teste usa algo que a entrega criou, ou uma ação que a versão anterior recusava.
 - **Defeito que só acontece às vezes também vale.** A AXIOM repete a prova. Se o resultado muda, a IA diz em que condição ele aparece, como duas ações ao mesmo tempo. Ele só é chamado de antigo se também falhou na versão anterior, e nunca é chamado de novo por uma passagem isolada.
@@ -40,9 +40,11 @@ Alternativas descartadas:
 
 Continuam valendo as demais regras da decisão anterior: registro feito pela AXIOM, comparação com o ponto de onde a entrega saiu, terminal limitado, internet desligada, receita por produto e nenhum teto de tempo, custo ou ações.
 
-## Limite conhecido
+## Limites conhecidos
 
 Quando um teste tem duas verificações com o mesmo nome, uma que sempre falha e outra que varia, a AXIOM não sabe qual é qual. O defeito aparece como "mudou com a entrega", a aprovação sai com ressalva e uma pessoa decide.
+
+Uma entrega sem defeito pode sair com ressalva quando o teste que mostra um defeito antigo também passa pela correção pedida, porque a AXIOM vê que algo sumiu naquele teste. Contar só o passo que a verificação olhou tiraria o aviso, mas esconderia uma perda nova em testes de tela. Ficou o aviso a mais.
 
 ## Consequências
 
