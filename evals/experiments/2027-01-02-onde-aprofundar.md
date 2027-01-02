@@ -22,13 +22,15 @@ Na primeira corrida das nove, a versão com exemplos acertou oito vereditos, ach
 
 Em onze chamados já conhecidos, só para ver perda, as três versões acharam os nove graves. Nos leves, a referência foi uma versão um pouco mais antiga: cinco, cinco e oito de 15.
 
-Corridas descartadas sem leitura: as de uma versão trocada depois da revisão do código e sete interrompidas por falta de memória nos servidores.
+Corridas descartadas sem leitura: as de uma versão que a revisão do código mandou trocar, antes de alguém ver os casos, e sete interrompidas por falta de memória nos servidores. O código integrado difere da versão medida em uma frase do guia, uma mensagem e textos do parecer.
 
 ## Decisão
 
 - A escolha sem exemplos não achou mais defeitos.
 - Com exemplos, o ganho nos graves vem de um caso só, a disputa do mesmo horário: três de três corridas, contra uma de três na referência.
 - A meta foi atingida em parte. Houve três acusações falsas e uma ressalva em entrega boa.
-- A versão com exemplos ficou no PR, à espera da decisão do dono.
+- Em 2027-01-02 o dono decidiu integrar a versão com exemplos, por ser a melhor até aqui. A próxima pergunta é por que a IA sozinha acha mais defeitos leves.
 
-Limites: produtos de laboratório, uma corrida na maioria das entregas, gravidade dada por um juiz que só leu o código. Nenhum produto real foi medido.
+- Uma auditoria posterior, cega, reviu 11 acusações da IA sozinha dadas como falsas em 20 chamados: três eram falsas, uma era defeito e sete eram discutíveis. Acusar menos à toa não é vantagem comprovada.
+
+Limites: produtos de laboratório, quatro das nove entregas com uma corrida só, gravidade dada por um juiz que só leu o código. Nenhum produto real foi medido.

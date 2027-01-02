@@ -60,21 +60,21 @@
     "reason": "O teste foi ampliado com outro título: defeito antigo não reprova uma liberação, defeito novo reprova, e a promessa da entrega não cumprida também.",
     "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
     "replacement": "tests/unit/axiom-investigate-release.test.ts",
-    "replacementHash": "0614a37aacaee3fcdbf2bb43f58eb1c49e19784b53b8821a5e8e337c4f1821c5"
+    "replacementHash": "20228aeb36bde29d85bde780d88f4d29650faa147ac20adf1bb494677c6ba669"
   },
   {
     "id": "fe148de7c2b174313d4790cbfcfc099c18e9320f4855d1bd354a3c964ee765b3",
-    "reason": "O teste \"something new that is lost beside an old field is never called old\", em axiom-investigate-release.test.ts, usa os mesmos dados e confere que aprovar não se sustenta. A diferença explicada como defeito sem nenhum defeito acusado é recusada em \"a changed value that is called a defect needs one in the opinion\".",
+    "reason": "O teste \"something new that is lost beside an old field is never called old\" usa os mesmos dados e confere que aprovar não se sustenta. Uma parte ficou mais frouxa de propósito: uma diferença só de valor chamada de defeito, em um teste sem prova, passa quando o parecer acusa outro defeito, e a frase vai para o relatório. O que sumiu continua cobrado: \"an old defect, or one about something else, never explains what is gone\" confere isso.",
     "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
-    "replacement": "tests/unit/axiom-investigate-origin.test.ts",
-    "replacementHash": "401fd4d13eba3958dbe6f1ba0110f57b4402ab1100e1ae6aab0344059e566847"
+    "replacement": "tests/unit/axiom-investigate-release.test.ts",
+    "replacementHash": "20228aeb36bde29d85bde780d88f4d29650faa147ac20adf1bb494677c6ba669"
   },
   {
     "id": "82f5710391656fd8f1317300cca7953b70244c33766fdf33b3609a07b52e9e5e",
-    "reason": "A cobrança agora vem da própria perda, com a tela e o valor. O mesmo teste confere a cobrança, a explicação aceita, o defeito antigo em seção própria e a perda no texto do defeito novo. \"Defeito corrigido\" e \"corrigido só em parte\" são conferidos em \"an accusation tells its own loss, and another one in the same test still asks\".",
+    "reason": "A cobrança agora vem da própria perda, com a tela e o valor. O mesmo teste confere a cobrança, a explicação aceita, o defeito antigo em seção própria e a perda no texto do relatório. \"Defeito: \" com um defeito antigo acusado é recusado em \"an old defect, or one about something else, never explains what is gone\". Ficou mais frouxo: uma explicação em outras palavras, como \"é o defeito antigo, que já existia\", é aceita, e o parecer sai com ressalva e mostra a frase à pessoa.",
     "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
-    "replacement": "tests/unit/axiom-investigate-origin.test.ts",
-    "replacementHash": "401fd4d13eba3958dbe6f1ba0110f57b4402ab1100e1ae6aab0344059e566847"
+    "replacement": "tests/unit/axiom-investigate-release.test.ts",
+    "replacementHash": "20228aeb36bde29d85bde780d88f4d29650faa147ac20adf1bb494677c6ba669"
   },
   {
     "id": "bef69bcc6225ec358e38c18bfedeb3b6fa5359e17a64eb712df019bcf5c81b67",

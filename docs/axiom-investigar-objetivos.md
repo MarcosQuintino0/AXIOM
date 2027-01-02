@@ -77,8 +77,10 @@ O que a medição de 2027-01-02 mostrou, em nove entregas novas de três produto
 - **Com os exemplos, o ganho foi pequeno.** Nos graves, ele vem de um caso só: duas pessoas disputando o mesmo horário, achado em três de três corridas, contra uma de três sem a escolha. Os exemplos foram escritos e congelados antes de alguém ver essas entregas, mas um caso só não prova muito.
 - **Nos onze chamados já conhecidos, nenhum grave se perdeu.** Os leves achados foram de cinco para oito, de 15.
 - **Os dois graves que ela não acusou são o mesmo defeito, em duas corridas:** um banco MySQL já em uso não ganhava a coluna nova. Não há MySQL no laboratório, e o parecer trouxe o problema como suspeita, com esse motivo.
-- **A meta foi atingida só em parte.** Achou um pouco mais, não perdeu nenhum grave que a versão sem a escolha achava e não ficou mais lenta. Mas fez três acusações falsas em 15 corridas e pôs ressalva em uma entrega boa. A regra escrita manda desfazer quando não funciona, e este é um meio-termo: falta o dono decidir se fica.
+- **A meta foi atingida só em parte.** Achou um pouco mais, não perdeu nenhum grave que a versão sem a escolha achava e não ficou mais lenta. Mas fez três acusações falsas em 15 corridas e pôs ressalva em uma entrega boa. A regra escrita manda desfazer quando não funciona, e este é um meio-termo. Em 2027-01-02 o dono decidiu que fica, por ser a melhor versão até aqui.
 - **O que ainda passa é quase todo leve,** com valor fora do comum, como zero dias, ano acima de 9999 ou período ao contrário.
+- **A IA sozinha ainda acha mais.** Na primeira corrida de cada uma das nove, ela achou 12 de 12 graves e 15 de 16 leves, contra 11 de 12 e 11 de 16. Levou 7,4 min, contra 5,1. O juiz contou seis acusações falsas dela e nenhuma da versão que ficou, mas uma auditoria posterior viu que a maior parte das acusações da IA sozinha era discutível, e não falsa.
+- **Estas nove entregas não servem mais como reserva cega,** porque os defeitos delas estão descritos aqui. Uma nova confirmação precisa de casos novos.
 
 ## Grave e leve
 

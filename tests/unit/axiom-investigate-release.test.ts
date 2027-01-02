@@ -49,9 +49,9 @@ const opinionOf = (
     resumo: 'Certo.',
     ...changes,
   })
-const asked = (found: TestResult, kind: string, changes: object) =>
+const asked = (found: TestResult, kind: string, changes: object, ...others: TestResult[]) =>
   review({
-    results: new Map([['a', found]]),
+    results: new Map([found, ...others].map((it) => [it.id, it])),
     opinion: opinionOf(kind, changes),
     failed: new Map(),
     unstable: new Map(),
@@ -126,6 +126,35 @@ void test('something new that is lost beside an old field is never called old', 
   const older = { ...found, pedido: demand('outra') }
   assert.equal(asked(alone, 'chamado', older), '')
   assert.match(asked(alone, 'chamado', { ...older, veredito: 'reprovar' }), /não se sustenta/)
+})
+
+void test('an old defect, or one about something else, never explains what is gone', () => {
+  const gone = [
+    { step: '5', label: 'tela painel', lost: ['mostrava: Reserva de sábado'], changed: [] },
+  ]
+  const same = [look('guarda', 1, 1), look('total', 0, 1)]
+  const blamed = (veredito: string, prova: string) => ({
+    veredito,
+    pedido: demand('guarda'),
+    defeitos: [{ titulo: 'Total errado', gravidade: 'grave', regra: 'x', provas: [prova] }],
+    explicacoes: { 'a#5': 'defeito: o sábado sumiu' },
+  })
+  const open = /"a#5" tela painel: mostrava: Reserva de sábado/
+  // The total was already wrong, so it is no cause of something that the delivery took away.
+  assert.match(asked(resultOf(same, same, gone), 'chamado', blamed('aprovar', 'a: total')), open)
+  // This one is new, but it is in another test, and nothing like the reservation is gone there.
+  const fine = [look('guarda', 1, 1)]
+  const broke = { ...resultOf([look('total', 1, 1)], [look('total', 0, 1)]), id: 'b' }
+  const elsewhere = asked(
+    resultOf(fine, fine, gone),
+    'chamado',
+    blamed('reprovar', 'b: total'),
+    broke,
+  )
+  assert.match(elsewhere, open)
+  // In the test of the new defect it may be an effect, and the sentence is accepted.
+  const beside = resultOf([look('guarda', 1, 1), look('total', 1, 1)], same, gone)
+  assert.equal(asked(beside, 'chamado', blamed('reprovar', 'a: total')), '')
 })
 
 void test('an old defect that reaches a case that used to work is a new one there', () => {
