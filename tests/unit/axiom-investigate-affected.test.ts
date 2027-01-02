@@ -95,6 +95,7 @@ void test('each way to define a function is read when it leaves', () => {
     '  async buscar(id: number): Promise<Item> {': 'buscar',
     'fun fechar(caixa: Caixa) {': 'fechar',
     'pub fn abrir(caixa: Caixa) {': 'abrir',
+    'export const pagar = async (um: Item, dois = (1 + 2)): Promise<void> => {': 'pagar',
   }
   for (const [line, name] of Object.entries(gone)) {
     const diff = `diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +0,0 @@\n-${line}\n`
@@ -105,6 +106,7 @@ void test('each way to define a function is read when it leaves', () => {
     '  } else if (dois) {',
     '  for (const a of b) {',
     '  constructor(a) {',
+    '  const ativos = (pedidos ?? []).filter((p) => p.ok)',
   ]) {
     const diff = `diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +0,0 @@\n-${line}\n`
     assert.deepEqual(readDiff(diff)[0]?.functions, [], line)
@@ -227,6 +229,20 @@ void test('a small new defect goes with the approval, and a serious one refuses 
   // When nothing of it works, the request was not met, whatever weight it received.
   const whole = { pedido: [{ exige: 'mostrar a cor', provas: ['cor: valor'] }] }
   assert.match(asked('leve', 'aprovar', whole), /o veredito é reprovar/)
+  // What only prepares the test also passes. Here the failure is the same one in both versions.
+  type Look = ReturnType<typeof ran>['checks'][number]
+  const look = (name: string, got: number, wanted: number): Look => {
+    return { ...ran(got, wanted).checks[0]!, name }
+  }
+  const verdictOf = (before: Look[], after: Look[]) => {
+    const sides = [before, after].map((checks) => ({ ...ran(1), checks })) as [Ran, Ran]
+    broke.set('cor', { ...result('cor', ...sides)[1] })
+    return asked('leve', 'aprovar', { pedido: [{ exige: 'mostrar a cor', provas: ['cor'] }] })
+  }
+  const [made, wrong] = [look('criou', 1, 1), look('valor', 10, 20)]
+  assert.match(verdictOf([made, wrong], [made, wrong]), /o veredito é reprovar/)
+  // With something that the delivery fixed, the corner that stayed wrong has its own weight.
+  assert.equal(verdictOf([look('lista', 1, 2), wrong], [look('lista', 2, 2), wrong]), '')
   const report = sampleReport({ verdict: 'aprovar', defects: [sampleDefect({ serious: false })] })
   assert.equal(verdictName(report), 'Aprovado com ressalva')
   const older = sampleDefect({ origin: 'antes', asked: false })
@@ -416,6 +432,33 @@ void test('a screen with many common names does not take the place of a rare one
   // The attributes of a screen are not data. What they receive is.
   const data = changes.find(({ file }) => file === 'Pedido.jsx')?.data
   assert.deepEqual(data, ['salvar_tudo', 'valor_cheio'])
+})
+
+void test('readers of a rare name that stayed out are counted, and the ones of a common name are not', async (context) => {
+  const many = (amount: number, name: string, text: string) =>
+    Array.from({ length: amount }, (_, n) => [`${name}${n}.js`, text] as const)
+  const read = oneRepository(
+    context,
+    {
+      'pago.js': '\n',
+      'form.component.html': '<input>\n',
+      ...Object.fromEntries(many(12, 'taxa', 'y.taxa_fixa\n')),
+      ...Object.fromEntries(many(30, 'comum', 'y.nome_cliente\n')),
+      ...Object.fromEntries(many(160, 'z', 'let a\n')),
+      'nota.js': 'x.a_um\nx.a_dois\nx.a_tres\nx.a_quatro\n',
+    },
+    {
+      'pago.js': 'y.taxa_fixa = y.nome_cliente\nx.a_um = x.a_dois + x.a_tres + x.a_quatro\n',
+      'form.component.html':
+        '<input [(ngModel)]="nota.valorCheio" (ngSubmit)="salvar()" *ngIf="ok">\n',
+    },
+  )
+  const { dependents, others, close, changes } = await read()
+  assert.equal(dependents.filter(({ names }) => names.includes('taxa_fixa')).length, 5)
+  assert.equal(close, 7)
+  assert.ok(others.slice(0, close).every((file) => file.startsWith('app/taxa')))
+  const form = changes.find(({ file }) => file === 'form.component.html')
+  assert.deepEqual(form?.data, ['valor_cheio'])
 })
 
 void test('a large delivery says how many places stayed out, and has no name too many', async (context) => {

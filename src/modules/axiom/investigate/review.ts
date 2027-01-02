@@ -372,11 +372,19 @@ function lossProblems(work: Case) {
 
 const failuresOf = ({ proofs }: Demand, results: Results) =>
   proofs.flatMap((proof) => matched(proof, results)).filter(({ passed }) => !passed)
-/** Nothing of this part of the request works. With something working, the failure has a weight. */
-const isUnmet = (demand: Demand, results: Results) =>
-  demand.proofs.length > 0 &&
-  failuresOf(demand, results).length ===
-    demand.proofs.flatMap((proof) => matched(proof, results)).length
+/**
+ * This part of the request was not delivered: nothing of it works, or what already failed still fails
+ * and the delivery fixed nothing there. What a test only prepares also passes, and proves no change.
+ */
+function isUnmet({ proofs }: Demand, results: Results) {
+  const looks = proofs.flatMap((proof) =>
+    matched(proof, results).map((check) => ({ result: results.get(proof.test)!, check })),
+  )
+  const failing = looks.filter(({ check }) => !check.passed)
+  const still = failing.some(({ result, check }) => twin(result, check)?.passed === false)
+  const changed = looks.some(({ result, check }) => fixed(result, check))
+  return failing.length > 0 && (failing.length === looks.length || (still && !changed))
+}
 
 /** A delivery is approved only with every demand proved by this investigation. */
 const approvalProblems = ({ results, opinion: { demands, defects } }: Case) => {

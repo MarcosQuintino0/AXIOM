@@ -60,7 +60,7 @@ const word = /(\.|->)?\b([A-Za-z_]\w{3,})\b(?!\s*(?:<[^<>]*>)?\()/g
 
 /** In the code of a screen, `className="a"` and `onClick={save}` are names of the screen. */
 const screen = /\.(?:[jt]sx|vue|svelte|astro|html?)$/i
-const attribute = /(?<=\s|^)[\w:@.-]+(?==["'{])/g
+const attribute = /(?<=\s|^)[\w:@.*()[\]#-]+(?==["'{])/g
 
 /** Names of more than one word in the lines of one change, all in the same spelling. */
 function dataIn(file: string, lines: readonly string[]) {
@@ -81,7 +81,7 @@ const definitions = [
   // In Java and in its relatives, a method has its type and no word that says what it is.
   /^[+-]\s*(?:public|private|protected|internal)\s[^=;(]*\w\s*\(/,
   // `export const add = (one, two) =>` and, inside a class, `add(one, two) {`.
-  /^[+-]\s*(?:export\s+)?(?:const|let|var)\s+[\w$]+\s*(?::[^=]+)?=\s*(?:async\s*)?(?:function\b|\([^;]*=>|[\w$]+\s*=>)/,
+  /^[+-]\s*(?:export\s+)?(?:const|let|var)\s+[\w$]+\s*(?::[^=]+)?=\s*(?:async\s*)?(?:function\b|\((?:[^()]|\([^()]*\))*\)\s*(?::[^=]+)?=>|[\w$]+\s*=>)/,
   /^[+-]\s+(?!(?:if|for|foreach|while|switch|catch|with)\b)(?:async\s+|static\s+)*[\w$]+\s*\([^;]*\)\s*(?::[^;{]+)?\{\s*$/,
 ]
 

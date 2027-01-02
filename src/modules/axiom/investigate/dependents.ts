@@ -18,7 +18,7 @@ export interface Dependents {
   dependents: Dependent[]
   /** What also shares a name and stayed out of the list, the nearest first. */
   others: string[]
-  /** How many of them are as near to the change as the ones in the list. */
+  /** How many of them are near to the change, or share a name that few files use. */
   close: number
 }
 /** One repository at the version where the delivery is. */
@@ -63,11 +63,12 @@ async function readersIn({ copy, commit }: Place) {
   return names.split('\n').filter(isReader).length
 }
 
-type Found = Dependent & { score: number; only: boolean }
+/** `fewest` is how many files use the rarest of its names. */
+type Found = Dependent & { score: number; fewest: number }
 
 /** In a list with the nearest first. */
-const isNear = ({ score, only }: Found, [best]: readonly Found[]) =>
-  only || score >= (best?.score ?? 0) * nearBest
+const isNear = ({ score, fewest }: Found, [best]: readonly Found[]) =>
+  fewest <= few || score >= (best?.score ?? 0) * nearBest
 
 /**
  * The places to look: first the only readers of a name, then some readers of each name, from the
@@ -80,7 +81,7 @@ function chosen(order: readonly Found[]) {
     .map((name) => order.filter((it) => it.names.includes(name)))
     .toSorted((one, two) => one.length - two.length)
     .flatMap((files) => files.slice(0, few))
-  return [...new Set([...near.filter(({ only }) => only), ...readers, ...near])].slice(
+  return [...new Set([...near.filter(({ fewest }) => fewest <= few), ...readers, ...near])].slice(
     0,
     mostDependents,
   )
@@ -104,22 +105,24 @@ export async function dependentsOf(
     if (users.size > Math.max(few, total * mostShare)) continue
     for (const file of users) {
       if (touched.has(file)) continue
-      const known = found.get(file) ?? { file, names: [], score: 0, only: false }
+      const known = found.get(file) ?? { file, names: [], score: 0, fewest: users.size }
       found.set(file, {
         file,
         names: [...known.names, name],
         score: known.score + Math.log(total / users.size),
-        only: known.only || users.size <= few,
+        fewest: Math.min(known.fewest, users.size),
       })
     }
   }
   const order = [...found.values()].toSorted((one, two) => two.score - one.score)
   const listed = chosen(order)
   const left = order.filter((it) => !listed.includes(it))
+  const isClose = (it: Found) => isNear(it, order) || it.fewest <= mostDependents
+  const close = left.filter(isClose)
   return {
     dependents: listed.map(({ file, names }) => ({ file, names })),
-    others: left.map(({ file }) => file),
-    close: left.filter((it) => isNear(it, order)).length,
+    others: [...close, ...left.filter((it) => !isClose(it))].map(({ file }) => file),
+    close: close.length,
   }
 }
 
