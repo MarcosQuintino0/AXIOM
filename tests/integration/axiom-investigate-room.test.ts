@@ -307,6 +307,15 @@ export default async ({ pedir, ver }) => ver('${title}', (await pedir('GET /pron
   assert.match(shown, /não chegaram ao fim[^]*não tem a configuração "estoque"/)
   assert.match(shown, /loja pronta quebrada: O serviço loja não subiu/)
   assert.match(await room.command('conferir', ['trabalho/parecer.json']), /Parecer aceito/)
+  const accepted = room.opinion
+  write('menor.json', { tipo: 'chamado', entendi: 'x', veredito: 'inconclusivo', resumo: 'x' })
+  assert.match(
+    await room.command('conferir', ['trabalho/menor.json']),
+    /exigia "loja pronta", e este não exige mais/,
+  )
+  assert.notEqual(room.opinion, accepted)
+  await room.command('conferir', ['trabalho/parecer.json'])
+  assert.deepEqual(room.pending, [])
   // The one that ran again is the same test, and what never ran stays as it was.
   room.keepTests()
   assert.equal(new SavedTests(product.saved).list().length, 4)

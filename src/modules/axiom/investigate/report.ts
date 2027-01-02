@@ -11,8 +11,10 @@ import type { Accusation, Kind, Suspicion, Verdict } from './opinion.js'
 import {
   alreadyWorked,
   failedIn,
+  hasLoss,
   isAsked,
   isBlamed,
+  leftRequest,
   lossKind,
   type Origin,
   originOf,
@@ -82,7 +84,7 @@ export interface Report {
   suspicions: Suspicion[]
   /** Tests that the investigator refused, with the reason and whether it was good before. */
   discarded: { id: string; title: string; why: string; broke: boolean }[]
-  /** What is gone and the investigator explained as right, by the step of the test. */
+  /** What the investigator explained, by the step of the test, and what left the request. */
   explained: { key: string; why: string }[]
   /** What AXIOM doubted along the way and how the investigator answered. */
   doubts: string[]
@@ -306,7 +308,9 @@ function conclusions(room: Room, root: string) {
     suspicions: opinion.suspicions,
     discarded: discardedOf(room),
     explained: Object.entries(opinion.explanations)
-      .filter(([key, why]) => key.includes('#') && !isBlamed(why))
+      .filter(([key, why]) =>
+        key.includes('#') ? !isBlamed(why) || !hasLoss(key, results) : key === leftRequest,
+      )
       .map(([key, why]) => ({ key, why })),
   }
 }

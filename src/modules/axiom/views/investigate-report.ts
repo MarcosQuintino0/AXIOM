@@ -204,6 +204,13 @@ export function opinion(id: string, report: Report) {
       byReason(report.explained).map(({ why, keys }) => explained(why, placesOf(tests, keys))),
     ),
     closed(
+      'efeitos',
+      'O que também mudou por causa de um defeito',
+      byReason(report.explained, true).map(({ why, keys }) =>
+        explained(why, placesOf(tests, keys)),
+      ),
+    ),
+    closed(
       'duvidas',
       'Dúvidas que a AXIOM levantou e a resposta da IA',
       report.doubts.map((text) => explained(text, '')),

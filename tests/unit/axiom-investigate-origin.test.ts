@@ -16,6 +16,7 @@ import {
   originOf,
   review,
   type TestResult,
+  withdrawnProblems,
 } from '../../src/modules/axiom/investigate/review.js'
 import { secondLook } from '../../src/modules/axiom/investigate/second-look.js'
 
@@ -228,6 +229,59 @@ void test('an accusation tells its own loss, and another one in the same test st
   // Without an accusation nothing may be called a defect only in an explanation.
   const quiet = opinionOf('procura', 'responder', { explicacoes: { 'b#1': 'defeito: some' } })
   assert.match(reviewed(quiet, second), /"b#1"/)
+  // What the delivery corrected is no defect, and what it corrected only in part still is.
+  const fixed = (why: string) =>
+    reviewed(opinionOf('procura', 'responder', { explicacoes: { 'b#1': why } }), second)
+  assert.equal(fixed('defeito corrigido: a nota repetia a observação'), '')
+  assert.match(fixed('defeito corrigido só em parte'), /"b#1" GET \/nota: obs sumiu/)
+})
+
+void test('a changed value that is called a defect needs one in the opinion', () => {
+  const total = (value: number) =>
+    ran([step(1, 'GET /total', { total: value })], [check('ok', true)])
+  const both = result(total(19), total(0))
+  const quiet = (why: string, more = {}) =>
+    reviewed(
+      opinionOf('chamado', 'aprovar', {
+        ...demands('a: ok'),
+        ...more,
+        explicacoes: { 'a#1': why },
+      }),
+      both,
+    )
+  assert.match(
+    quiet('defeito: o total zerou'),
+    /"a#1" está explicado como defeito, e o parecer não acusa/,
+  )
+  assert.equal(quiet('a promoção acabou'), '')
+  assert.equal(
+    quiet('defeito: o total zerou', { descartados: { a: 'dados errados' } }).includes('a#1'),
+    false,
+  )
+  // As an effect of a defect that another test proves, it is not asked for again.
+  const proof = result(total(1), { ...total(1), checks: [check('soma', false)] }, 'b')
+  const told = opinionOf('chamado', 'reprovar', {
+    ...defects('b: soma'),
+    explicacoes: { 'a#1': 'defeito: o total zerou' },
+  })
+  assert.equal(reviewed(told, both, proof), '')
+})
+
+void test('what was asked never leaves the opinion in silence', () => {
+  const now = opinionOf('chamado', 'aprovar', demands('a: ok'))
+  assert.deepEqual(withdrawnProblems(['salvar'], now), [])
+  assert.match(
+    withdrawnProblems(['salvar', 'avisar o cliente'], now).join(),
+    /exigia "avisar o cliente", e este/,
+  )
+  const said = {
+    ...demands('a: ok'),
+    explicacoes: { 'saiu do pedido': 'o aviso é de outro chamado' },
+  }
+  assert.deepEqual(
+    withdrawnProblems(['avisar o cliente'], opinionOf('chamado', 'aprovar', said)),
+    [],
+  )
 })
 
 void test('an old failure beside what proves the request asks for a narrower proof', () => {

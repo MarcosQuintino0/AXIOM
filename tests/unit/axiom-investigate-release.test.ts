@@ -195,6 +195,14 @@ void test('an old defect that reaches a case that used to work is a new one ther
   const effect = { ...told, explicacoes: { ...told.explicacoes, 'b#2': 'defeito: o sábado some' } }
   assert.match(reportText(reported(effect)), /GET \/nota: mostrava: Reserva de sábado/)
   assert.doesNotMatch(reportText(reported(told)), /GET \/nota/)
+  // A value that changed as an effect of the defect, and what left the request, are told too.
+  const more = { 'a#6': 'defeito: o total soma o sábado', 'saiu do pedido': 'o aviso é de outro' }
+  const all = reportText(reported({ ...told, explicacoes: { ...told.explicacoes, ...more } }))
+  assert.match(
+    all,
+    /O que também mudou por causa de um defeito\n\n- defeito: o total soma o sábado \(a#6\)/,
+  )
+  assert.match(all, /por que está certo[^]*- o aviso é de outro \(saiu do pedido\)/)
 })
 
 void test('the title never says only approved when the request failed or a good test left', () => {

@@ -2,6 +2,7 @@
 import { basename, dirname } from 'node:path'
 
 import { type Defect, type Evidence, originText, type Report, verdictName } from './report.js'
+import { isBlamed } from './review.js'
 
 const show = (value: unknown) => '`' + (JSON.stringify(value ?? null) ?? 'null').slice(0, 300) + '`'
 
@@ -74,10 +75,14 @@ function defectText(defect: Defect, index: number) {
   return lines.join('\n').trimEnd()
 }
 
-/** The same explanation appears once, with every step that it covers. */
-export function byReason(explained: Report['explained']) {
+/**
+ * The same explanation appears once, with every step that it covers. What the investigator calls an
+ * effect of a defect is apart from what it says is right.
+ */
+export function byReason(explained: Report['explained'], blamed = false) {
   const found = new Map<string, string[]>()
-  for (const { key, why } of explained) found.set(why, [...(found.get(why) ?? []), key])
+  const chosen = explained.filter(({ why }) => isBlamed(why) === blamed)
+  for (const { key, why } of chosen) found.set(why, [...(found.get(why) ?? []), key])
   return [...found].map(([why, keys]) => ({ why, keys }))
 }
 
@@ -95,6 +100,16 @@ function untestedLines({ items, untested, discarded, turnedOff, refused }: Repor
     ...(refused.length
       ? [`- O produto tentou acessar a internet e foi barrado: ${refused.join(', ')}`]
       : []),
+  ]
+}
+
+/** What the investigator says that is right, and what it says that a defect also changed. */
+function explainedSections({ explained }: Report) {
+  const lines = (blamed: boolean) =>
+    byReason(explained, blamed).map(({ keys, why }) => `- ${why} (${keys.join(', ')})`)
+  return [
+    ...section('O que saiu e por que está certo', lines(false)),
+    ...section('O que também mudou por causa de um defeito', lines(true)),
   ]
 }
 
@@ -132,10 +147,7 @@ export function reportText(report: Report) {
       'Onde a mudança chega',
       report.affected.map((it) => `- ${affectedText(it)}: ${it.where}${it.note && `. ${it.note}`}`),
     ),
-    ...section(
-      'O que saiu e por que está certo',
-      byReason(report.explained).map(({ keys, why }) => `- ${why} (${keys.join(', ')})`),
-    ),
+    ...explainedSections(report),
     ...section('O que não foi testado', untestedLines(report)),
     ...section(
       'Dúvidas que a AXIOM levantou',

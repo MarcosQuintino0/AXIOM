@@ -258,6 +258,12 @@ const unstableProblems = ({ unstable, opinion }: Case) =>
 export const isBlamed = (why = '') =>
   /^defeito\b(?! (?:antigo )?(?:corrigido|resolvido)(?!.*\bparte\b))/i.test(why)
 
+/** Whether something is gone in the step that one key names. */
+export const hasLoss = (key: string, results: Results) => {
+  const [id = '', step] = key.split('#')
+  return !!results.get(id)?.differences.some((it) => it.step === step && it.lost.length)
+}
+
 /** What left, without the place in the answer, so that one reason serves every screen that shows it. */
 export function lossKind({ label, lost }: Pick<Difference, 'label' | 'lost'>) {
   // Two actions that are refused now are two losses, even with the same message.
@@ -367,6 +373,34 @@ function lossProblems(work: Case) {
   if (!found.size) return []
   return [
     `A versão anterior tinha isto e a entregue não tem. Se quem usa perdeu algo que funcionava, é defeito novo, mesmo que um caso parecido já falhasse: acuse com a prova desse teste e com o valor que mudou. Se o pedido ou uma regra manda, diga qual em "explicacoes", com a chave entre aspas. Se é efeito de um defeito que você já acusou, diga "defeito: " e qual:\n${lossList([...found.values()])}`,
+  ]
+}
+
+/**
+ * A step that the investigator calls a defect needs a defect in the opinion. With one, the sentence
+ * goes to the report. What is gone is asked for by its own loss.
+ */
+function unclaimedDefects({ opinion, results }: Case) {
+  if (accused(opinion).length) return []
+  const open = Object.entries(opinion.explanations)
+    .filter(([key, why]) => key.includes('#') && isBlamed(why) && !hasLoss(key, results))
+    .filter(([key]) => !opinion.discarded[key.split('#')[0]!])
+    .map(([key]) => key)
+  if (!open.length) return []
+  return [
+    `"${open.join(' ')}" está explicado como defeito, e o parecer não acusa nenhum. Acuse o defeito com a prova e com o valor que mudou. Se não é defeito, explique sem começar por "defeito"`,
+  ]
+}
+
+/** The key of the reason for something asked that left the opinion. */
+export const leftRequest = 'saiu do pedido'
+/** What an earlier opinion read as asked and the last one does not ask any more. */
+export function withdrawnProblems(earlier: Iterable<string>, { demands, explanations }: Opinion) {
+  const now = new Set(demands.map(({ text }) => text))
+  const gone = [...earlier].filter((text) => !now.has(text)).map((text) => `"${text}"`)
+  if (!gone.length || explanations[leftRequest]) return []
+  return [
+    `Um parecer anterior seu exigia ${gone.join(', ')}, e este não exige mais. Ponha de volta com a prova, ou diga o que saiu e por quê em "explicacoes", na chave "${leftRequest}"`,
   ]
 }
 
@@ -489,6 +523,7 @@ export const review = (work: Case): string[] => [
   ...droppedFailures(work),
   ...unstableProblems(work),
   ...lossProblems(work),
+  ...unclaimedDefects(work),
   ...verdictProblems(work),
   ...reproductionDoubts(work),
 ]
