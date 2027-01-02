@@ -26,8 +26,6 @@ export interface InvestigationRequest extends RoomRequest {
   product: string
   /** Ticket or free text, exactly as the person wrote it. */
   request: string
-  /** Text of the team. The default comes with AXIOM. */
-  instruction?: string | undefined
 }
 export interface InvestigationSettings extends EquipmentSettings {
   launcher?: Launcher
@@ -57,13 +55,15 @@ async function talk(
   { folder, recipe, room }: Equipment,
 ) {
   const names = request.sources.map(({ name }) => name)
+  const { pictures } = request
   const first = firstMessage({
     request: request.request,
+    kind: request.kind,
     repositories: names,
     recipe,
     knowledge: request.knowledge !== undefined,
     tickets: request.tickets.length,
-    instruction: request.instruction,
+    pictures: pictures ? readdirSync(pictures).toSorted() : [],
   })
   writeFileSync(join(request.output, 'pedido.md'), first)
   return converse(

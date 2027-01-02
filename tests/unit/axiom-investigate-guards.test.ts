@@ -1,7 +1,7 @@
 /** Ways in which a wrong opinion could pass, each one closed by the record. */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
@@ -12,7 +12,7 @@ import { differences, noiseOf } from '../../src/modules/axiom/investigate/compar
 import { folderName } from '../../src/modules/axiom/investigate/copies.js'
 import { readGit } from '../../src/modules/axiom/investigate/git-reader.js'
 import type { Check, Step } from '../../src/modules/axiom/investigate/kit.js'
-import { type Opinion, readOpinion, readPlan } from '../../src/modules/axiom/investigate/plan.js'
+import { type Opinion, readOpinion } from '../../src/modules/axiom/investigate/opinion.js'
 import { start } from '../../src/modules/axiom/investigate/processes.js'
 import { checkRecipe } from '../../src/modules/axiom/investigate/recipe.js'
 import { pendingOf, verdictName } from '../../src/modules/axiom/investigate/report.js'
@@ -22,9 +22,10 @@ import {
   review,
   type TestResult,
 } from '../../src/modules/axiom/investigate/review.js'
+import { readRules, writeIndex } from '../../src/modules/axiom/investigate/rules.js'
 import { filesOfTest } from '../../src/modules/axiom/investigate/test-files.js'
 import { wasWritten } from '../../src/modules/axiom/investigate/written.js'
-import { knowledgeText } from '../../src/modules/axiom/knowledge-text.js'
+import { knowledgeFiles } from '../../src/modules/axiom/knowledge-text.js'
 
 const at = (time: string) => Date.parse(`2027-01-01T${time}Z`)
 const ran = (steps: Partial<Step>[], checks: [string, unknown, unknown][] = []): Ran => ({
@@ -116,12 +117,13 @@ void test('a printed value is told only when no answer already says the same', (
   assert.deepEqual(told(both(1, 1), both(2, 7)), ['total: 1 → 2', 'resposta: 1 → 7'])
 })
 
-const plan = readPlan({ tipo: 'chamado', entendi: 'o total', exige: ['somar'] })
 const opinionOf = (changes: object): Opinion =>
   readOpinion({
+    tipo: 'chamado',
+    entendi: 'o total',
     veredito: 'aprovar',
     resumo: 'Certo.',
-    itens: { E1: { provas: ['a: total'] } },
+    pedido: [{ exige: 'somar', provas: ['a: total'] }],
     ...changes,
   })
 const resultOf = (before: Ran | undefined, after: Ran): TestResult => {
@@ -129,13 +131,10 @@ const resultOf = (before: Ran | undefined, after: Ran): TestResult => {
 }
 const reviewed = (result: TestResult | undefined, opinion: Opinion, more: Partial<Case> = {}) =>
   review({
-    plan,
     results: new Map(result ? [[result.id, result]] : []),
     opinion,
-    changes: [],
     failed: new Map(),
     unstable: new Map(),
-    withdrawn: [],
     written: () => false,
     ...more,
   }).join('\n')
@@ -175,8 +174,11 @@ void test('a new failure never hides behind an old one of the same defect', () =
   )
   const results = new Map([['a', resultOf(before, after)]])
   const proofs = (...names: string[]) =>
-    opinionOf({ defeitos: [{ titulo: 'X', provas: names.map((name) => `a: ${name}`) }] })
-      .defects[0]!
+    opinionOf({
+      defeitos: [
+        { titulo: 'X', gravidade: 'grave', regra: 'x', provas: names.map((name) => `a: ${name}`) },
+      ],
+    }).defects[0]!
   assert.equal(originOf(proofs('antigo'), results), 'antes')
   assert.equal(originOf(proofs('antigo', 'novo'), results), 'entrega')
 })
@@ -186,18 +188,18 @@ void test('what was already wrong in another way is a reservation, and never a r
     [{}],
     [
       ['total', 0, 1],
-      ['busca', 'erro 400', 'só as dela'],
+      ['procura', 'erro 400', 'só as dela'],
     ],
   )
   const after = ran(
     [{}],
     [
       ['total', 1, 1],
-      ['busca', 'todas', 'só as dela'],
+      ['procura', 'todas', 'só as dela'],
     ],
   )
   const result = resultOf(before, after)
-  const defeitos = [{ titulo: 'Busca', provas: ['a: busca'] }]
+  const defeitos = [{ titulo: 'Busca', gravidade: 'grave', regra: 'x', provas: ['a: procura'] }]
   for (const veredito of ['aprovar', 'reprovar'])
     assert.equal(reviewed(result, opinionOf({ veredito, defeitos })), '')
   const defect = {
@@ -205,7 +207,7 @@ void test('what was already wrong in another way is a reservation, and never a r
     asked: false,
     origin: 'mudou' as const,
     reduced: false,
-    changed: [],
+    lost: [],
     evidence: undefined,
   }
   const deliveries = [{ repository: 'a/b', before: 'e', after: 'f' }]
@@ -221,21 +223,10 @@ void test('what was already wrong in another way is a reservation, and never a r
   assert.equal(pendingOf({ ...report, verdict: 'reprovar' }), 0)
 })
 
-void test('a demand that left the plan asks for a reason', () => {
-  const good = resultOf(ran([{}], [['total', 0, 1]]), ran([{}], [['total', 1, 1]]))
-  const withdrawn = ['avisar o cliente']
-  assert.match(reviewed(good, opinionOf({}), { withdrawn }), /exigia "avisar o cliente"/)
-  const said = opinionOf({ duvidas: { plano: 'não é deste pedido' } })
-  assert.equal(reviewed(good, said, { withdrawn }), '')
-})
-
 void test('a search where nothing ran has no answer', () => {
-  const search = readPlan({ tipo: 'busca', entendi: 'procurar', exige: ['somar'] })
-  const empty = opinionOf({
-    veredito: 'responder',
-    itens: { E1: { situacao: 'nao-testado', nota: 'não deu' } },
-  })
-  assert.match(reviewed(undefined, empty, { plan: search }), /o veredito é inconclusivo/)
+  const pedido = [{ exige: 'somar', nota: 'não deu' }]
+  const empty = opinionOf({ tipo: 'procura', veredito: 'responder', pedido })
+  assert.match(reviewed(undefined, empty), /o veredito é inconclusivo/)
 })
 
 void test('an approval without the previous version says it in the title', () => {
@@ -274,20 +265,33 @@ void test('a rule is in a document, in a text of the product or in an approved p
     return { title, state, [state]: statement, observed: [], contests: [] }
   }
   const rules = [
+    { ...known('Prazo', 'approved', 'a entrega leva sempre três dias'), stale: true },
+    { ...known('Nota', 'approved', 'a nota sai junto com o pedido'), area: 'Notas e Impostos' },
     known('Lista', 'approved', 'o frete depende somente da cidade'),
     known('Dúvida', 'hypothesis', 'o desconto vale para todo cliente'),
   ]
   // type rationale: the text only reads these fields of the rules.
-  const text = knowledgeText({ rules } as unknown as Parameters<typeof knowledgeText>[0])
-  writeFileSync(join(room, 'acervo/regras.md'), text)
+  const files = knowledgeFiles({ rules } as unknown as Parameters<typeof knowledgeFiles>[0])
+  for (const [name, text] of files) writeFileSync(join(room, 'acervo', name), text)
   const found = (source: string, sentence = rule) => wasWritten(room, source, sentence)
   assert.equal(found('docs/regras.md:3'), true)
   assert.equal(found('codigo/web/aviso.ts'), true)
   assert.equal(found('web/lista.ts'), false)
   assert.equal(found('codigo/web/novo.md'), false)
-  assert.equal(found('acervo/regras.md', 'o frete depende somente da cidade'), true)
-  assert.equal(found('acervo/regras.md', 'o desconto vale para todo cliente'), false)
+  assert.equal(found('acervo/geral.md', 'o frete depende somente da cidade'), true)
+  assert.equal(found('acervo/geral.md', 'o desconto vale para todo cliente'), false)
   assert.equal(found('../fora.md'), false)
+  // A stale rule stays in sight, and is never the expected behaviour.
+  assert.match(files.get('geral.md') ?? '', /três dias[^]*Regra vencida/)
+  assert.equal(found('acervo/geral.md', 'a entrega leva sempre três dias'), false)
+  assert.equal(found('acervo/notas-e-impostos.md', 'a nota sai junto com o pedido'), true)
+  writeIndex(join(room, 'acervo'))
+  const index = readFileSync(join(room, 'acervo/_indice.md'), 'utf8')
+  assert.match(
+    index,
+    /`acervo\/geral\.md`: Regras do produto: geral · Prazo \(vencida\) · Lista · Dúvida/,
+  )
+  assert.ok(readRules([], [join(room, 'acervo')]).every(({ file }) => file !== '_indice.md'))
 })
 
 const git = (path: string, ...args: string[]) =>

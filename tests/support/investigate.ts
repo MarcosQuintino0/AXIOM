@@ -30,6 +30,7 @@ const file = process.env.DADOS + '/itens.json'
 const first = process.env.DADOS + '/inicio.json'
 if (!existsSync(first)) writeFileSync(first, JSON.stringify({ criadoEm: new Date().toISOString() }))
 const itens = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : []
+${delivered ? "// The delivered version does not know how to read one kind of old record.\nif (itens.some(({ obs }) => obs === 'formato antigo')) throw new Error('registro antigo sem migração')" : ''}
 export function somar(lista) {
   ${delivered ? 'return lista.reduce((soma, item) => soma + item.preco * item.quantidade, 0)' : 'return lista.reduce((soma, item) => soma + item.preco, 0)'}
 }
@@ -38,8 +39,14 @@ export function listar(lista) {
 }
 createServer(async (request, response) => {
   const reply = (status, body) => response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
-  if (request.url === '/pronto') return reply(200, { ok: true })
+  if (request.url === '/pronto') return reply(200, { ok: true, modo: process.env.MODO })
   if (request.url === '/inicio') return reply(200, JSON.parse(readFileSync(first, 'utf8')))
+  if (request.url === '/exportar') return response.writeHead(200, { 'content-type': 'application/zip' }).end(Buffer.from([80, 75, 0, 255, ...String(Date.now() + Math.random()).split('').map(Number)]))
+  if (request.url === '/importar') {
+    const parts = []
+    for await (const part of request) parts.push(part)
+    return reply(200, { inicio: [...Buffer.concat(parts).subarray(0, 4)] })
+  }
   if (request.url === '/') return response.writeHead(200, { 'content-type': 'text/html' }).end('<h1>Carrinho</h1><p>Total: ' + somar(itens) + '</p>')
   if (!request.headers.authorization) return reply(401, { erro: 'entre' })
   if (request.method === 'GET') return reply(200, listar(itens))
@@ -100,6 +107,7 @@ export function syntheticProduct(test: TestContext) {
         },
       ],
       pessoas: { ana: 'cliente' },
+      configuracoes: { noite: { descricao: 'loja à noite', ambiente: { MODO: 'noite' } } },
       privado: '/itens',
       desligado: ['envio de e-mail'],
     }),

@@ -13,7 +13,15 @@ import {
 import { disclosure, line } from '../design/v2-detail.js'
 import { plural } from '../format.js'
 import { type Defect, pendingOf, type Report, verdictName } from '../investigate/report.js'
-import { byReason, releaseText } from '../investigate/report-text.js'
+import {
+  affectedLines,
+  affectedText,
+  byReason,
+  itemText,
+  newDefects,
+  oldDefects,
+  suspicionLines,
+} from '../investigate/report-text.js'
 import { defectBlock, recordedMedia } from './investigate-evidence.js'
 import { verdictTone } from './investigate-parts.js'
 import { duration } from './mission-shared.js'
@@ -34,9 +42,10 @@ function verdictHtml(report: Report) {
     : ''
   const reasons = open ? notes.map((note) => notice('warn', note)).join('') : ''
   const told = understood ? `<p><strong>Entendi assim:</strong> ${esc(understood)}</p>` : ''
-  const release = report.kind === 'conferencia' ? `<p class="v2-quiet">${releaseText}</p>` : ''
-  const effort = `${plural(tests.length, 'teste feito', 'testes feitos')} em ${duration(spent.ms)}. Custo: ${costOf(spent)}.`
-  return `${banner(tone, verdictName(report), summary, open ? { icon: 'ask' } : {})}${doubt}${reasons}<div class="v2-understood">${told}${release}<p class="v2-quiet">${esc(effort)}</p></div>`
+  const kept = tests.filter(({ saved }) => saved).length
+  const memory = kept ? `, ${kept} deles guardados de outras investigações,` : ''
+  const effort = `${plural(tests.length, 'teste feito', 'testes feitos')}${memory} em ${duration(spent.ms)}. Custo: ${costOf(spent)}.`
+  return `${banner(tone, verdictName(report), summary, open ? { icon: 'ask' } : {})}${doubt}${reasons}<div class="v2-understood">${told}<p class="v2-quiet">${esc(effort)}</p></div>`
 }
 
 const accusations = (id: string, title: string, name: string, items: readonly Defect[]) =>
@@ -49,21 +58,54 @@ const accusations = (id: string, title: string, name: string, items: readonly De
 const closed = (id: string, title: string, items: readonly string[], html = items.join('')) =>
   items.length ? disclosure({ id, label: `${title} (${items.length})`, kind: 'log' }, html) : ''
 
-const situations: Partial<
-  Record<Report['items'][number]['situation'], [Tone, LucideName, string]>
-> = {
-  provado: ['pass', 'circle-check', 'Funciona'],
-  falhou: ['fail', 'circle-x', 'Falhou'],
+const situations: Partial<Record<Report['items'][number]['situation'], [Tone, LucideName]>> = {
+  provado: ['pass', 'circle-check'],
+  falhou: ['fail', 'circle-x'],
 }
 
 function proven({ items }: Report) {
-  const rows = items.flatMap(({ text, situation, note }) => {
+  const rows = items.flatMap((item) => {
+    const { text, situation, note } = item
     const look = situations[situation]
     if (!look) return []
-    return line({ title: text, lines: note ? [{ text: note }] : [], markHtml: mark(...look) })
+    const markHtml = mark(...look, itemText(item))
+    return line({ title: text, lines: note ? [{ text: note }] : [], markHtml })
   })
-  return closed('conferido', 'O que foi conferido', rows)
+  return closed('pedido-conferido', 'O que foi pedido', rows)
 }
+
+/** Every place that the delivery reaches, because one that nobody looked at is where it breaks. */
+function affected({ affected: places }: Report) {
+  const rows = places.map((place) => {
+    const { where, tested, depth } = place
+    const unseen: [Tone, LucideName] = [depth?.deep ? 'warn' : 'idle', 'search']
+    const look: [Tone, LucideName] = tested ? ['pass', 'circle-check'] : unseen
+    return line({
+      title: where,
+      lines: affectedLines(place).map((text) => ({ text })),
+      markHtml: mark(...look, affectedText(place)),
+    })
+  })
+  const unseen = places.filter(({ depth, tested }) => depth?.deep && !tested).length
+  if (!unseen) return closed('alcance', 'Onde a mudança chega', rows)
+  const label = `Onde a mudança chega (${rows.length}), ${unseen} sem o teste a fundo que pedia`
+  return disclosure({ id: 'alcance', label, kind: 'log' }, rows.join(''))
+}
+
+/** Seen and not proved, so it is not a defect, and a person has to know. */
+const suspected = ({ suspicions }: Report) =>
+  suspicions.length
+    ? sectionTitle('Suspeitas, sem prova', suspicions.length) +
+      suspicions
+        .map((it) =>
+          line({
+            title: it.title,
+            lines: suspicionLines(it).map((text) => ({ text })),
+            markHtml: '',
+          }),
+        )
+        .join('')
+    : ''
 
 /** Pictures and videos of each test, also of the ones that passed. */
 const testMedia = (id: string, tests: Report['tests']) =>
@@ -76,8 +118,8 @@ const testMedia = (id: string, tests: Report['tests']) =>
     .join('')
 
 function testsTable(id: string, { tests }: Report) {
-  const rowsHtml = tests.map(({ title, before, after, runs }) => [
-    esc(title),
+  const rowsHtml = tests.map(({ title, before, after, runs, saved }) => [
+    esc(title) + (saved ? ' <small>guardado de outra investigação</small>' : ''),
     esc(before),
     esc(after),
     String(runs),
@@ -118,14 +160,11 @@ function placesOf(tests: Report['tests'], keys: readonly string[]) {
   return places.join('; ')
 }
 
-function untested({ items, untested: others, unexercised, turnedOff, refused }: Report) {
-  const open = items.filter(({ situation }) => ['nao-testado', 'sem-resposta'].includes(situation))
+function untested({ items, untested: others, turnedOff, refused }: Report) {
+  const open = items.filter(({ situation }) => situation === 'nao-testado')
   return closed('nao-testado', 'O que não foi testado', [
     ...open.map(({ text, note }) => explained(text, note || 'Ficou sem resposta.')),
     ...others.map((text) => explained(text, '')),
-    ...unexercised.map(({ file, why }) =>
-      explained(file, `Mudou e nenhum teste passa por ele. ${why}`),
-    ),
     ...turnedOff.map((text) => explained(text, 'Fica desligado no laboratório.')),
     ...refused.map((text) =>
       explained(text, 'O sistema tentou acessar este endereço na internet e a AXIOM barrou.'),
@@ -154,14 +193,16 @@ function about({ deliveries, changes, spent }: Report) {
 
 /** Everything that the investigation left, from the verdict to the numbers. */
 export function opinion(id: string, report: Report) {
-  const { defects, cautions, discarded, differences, tests, items, notes, verdict } = report
-  const apart = items.filter(({ situation }) => situation === 'nao-se-aplica')
+  const { defects, cautions, discarded, tests, notes, verdict } = report
   return [
     verdictHtml(report),
-    accusations(id, 'Defeitos', 'defeito', defects),
+    accusations(id, 'Defeitos', 'defeito', newDefects(defects)),
     accusations(id, 'Para decidir', 'decidir', cautions),
+    accusations(id, 'Defeitos que já existiam', 'antigo', oldDefects(defects)),
+    suspected(report),
     sectionTitle('O que foi feito', undefined),
     proven(report),
+    affected(report),
     testsTable(id, report),
     closed(
       'descartados',
@@ -171,18 +212,20 @@ export function opinion(id: string, report: Report) {
     untested(report),
     closed(
       'diferencas',
-      'O que mudou e por que está certo',
-      byReason(differences).map(({ why, keys }) => explained(why, placesOf(tests, keys))),
+      'O que saiu e por que está certo',
+      byReason(report.explained).map(({ why, keys }) => explained(why, placesOf(tests, keys))),
+    ),
+    closed(
+      'efeitos',
+      'O que também mudou por causa de um defeito',
+      byReason(report.explained, true).map(({ why, keys }) =>
+        explained(why, placesOf(tests, keys)),
+      ),
     ),
     closed(
       'duvidas',
       'Dúvidas que a AXIOM levantou e a resposta da IA',
       report.doubts.map((text) => explained(text, '')),
-    ),
-    closed(
-      'regras',
-      'O que não se aplica a este pedido',
-      apart.map(({ text, note }) => explained(text, note)),
     ),
     verdict === 'inconclusivo'
       ? ''

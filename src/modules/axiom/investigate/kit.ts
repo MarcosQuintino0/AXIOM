@@ -29,6 +29,10 @@ export interface Job {
   /** When the initial data of this version began and ended being created, in milliseconds. */
   born: number
   seeded: number
+  /** Run `antes`, which only leaves data for both versions to open. */
+  prepares?: boolean
+  /** What `antes` did and returned in the previous version. */
+  old?: Pick<Transcript, 'steps' | 'handed'> | undefined
 }
 /** One thing that the test did and everything that the product answered. */
 export interface Step {
@@ -44,6 +48,8 @@ export interface Step {
   picture?: string
   /** Film of the same page. */
   video?: string
+  /** It happened in the previous version, and only the data came to this one. */
+  old?: true
 }
 export interface Check {
   name: string
@@ -60,6 +66,8 @@ export interface Transcript {
   /** Why the test stopped before its end, or empty. */
   error: string
   videos: string[]
+  /** What `antes` returned, for the test that opens its data. */
+  handed?: unknown
   /** When the initial data and this test began and ended, to know what each date means. */
   born: number
   seeded: number
@@ -79,6 +87,12 @@ interface Support {
   semear?: (kit: unknown) => Promise<void>
   entrar?: (kit: unknown, person: string) => Promise<HeaderList>
   entrarNaTela?: (kit: unknown, person: string) => Promise<void>
+}
+
+interface TestFile {
+  default?: (kit: unknown) => Promise<void>
+  /** Leaves data in the previous version, before both versions run the test. */
+  antes?: (kit: unknown) => Promise<unknown>
 }
 
 const loopback = /^(?:localhost|127\.\d+\.\d+\.\d+|::1|\[::1\]|::ffff:127\.\d+\.\d+\.\d+)$/i
@@ -172,10 +186,16 @@ class Session {
 
   constructor(job: Job, support: Support) {
     this.job = job
-    const { born, seeded } = job
+    const { born, seeded, old } = job
     const started = Date.now()
     const moments = { born, seeded, started, ended: started }
-    this.record = { steps: [], checks: [], error: '', videos: [], ...moments }
+    this.record = {
+      steps: (old?.steps ?? []).map((it) => ({ ...it, old: true })),
+      checks: [],
+      error: '',
+      videos: [],
+      ...moments,
+    }
     this.support = support
     this.main = Object.values(job.services)[0] ?? ''
   }
@@ -221,8 +241,10 @@ class Session {
       redirect: 'manual',
       ...(body !== undefined && { body }),
     })
-    const text = await answer.text()
+    const { text, bytes } = await contentOf(answer)
     const result = { status: answer.status, corpo: read(text), cabecalhos: headersIn(answer) }
+    // Out of sight, so that printing the answer does not print every byte.
+    Object.defineProperty(result, 'arquivo', { value: bytes })
     return { answer, text, result, label: `${method.toUpperCase()} ${path}` }
   }
 
@@ -333,12 +355,17 @@ class Session {
     const file = pathToFileURL(this.job.test).href
     try {
       // type rationale: the file of the test, checked right below.
-      const loaded = (await import(file)) as { default?: (kit: unknown) => Promise<void> }
+      const loaded = (await import(file)) as TestFile
       if (typeof loaded.default !== 'function')
         throw new Error('O arquivo precisa de `export default async (kit) => { ... }`.')
-      const { pedir, ver, mostrar, tela, foto } = this
-      const { services } = this.job
-      await loaded.default({ pedir, ver, mostrar, tela, foto, url: this.main, servicos: services })
+      const { pedir, ver, mostrar, tela, foto, main } = this
+      const { services: servicos, prepares, old } = this.job
+      if (prepares)
+        this.record.handed = plain(await loaded.antes?.({ pedir, mostrar, url: main, servicos }))
+      else {
+        const antigo = old?.handed
+        await loaded.default({ pedir, ver, mostrar, tela, foto, url: main, servicos, antigo })
+      }
     } catch (error) {
       this.record.error = explain(error, file)
     }
@@ -381,6 +408,14 @@ function encoded(value: unknown) {
 function headersIn({ headers }: Response) {
   const cookies = headers.getSetCookie().join('\n')
   return { ...Object.fromEntries(headers), ...(cookies && { 'set-cookie': cookies }) }
+}
+
+/** The text of an answer, and its bytes, because an exported file may be sent back or opened. */
+async function contentOf(answer: Response) {
+  const bytes = Buffer.from(await answer.arrayBuffer())
+  // No text has a zero byte. The size may vary with the dates inside, so it is not compared.
+  const text = bytes.includes(0) ? '[arquivo binário]' : new TextDecoder().decode(bytes)
+  return { bytes, text }
 }
 
 function read(text: string): unknown {

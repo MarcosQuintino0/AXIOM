@@ -11,7 +11,7 @@ import {
 } from '../design/components.js'
 import { plural, when } from '../format.js'
 import type { DeskRecord, DeskState } from '../investigate/desk-files.js'
-import type { Verdict } from '../investigate/plan.js'
+import type { Verdict } from '../investigate/opinion.js'
 
 type Look = readonly [Tone, LucideName, string]
 

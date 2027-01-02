@@ -2,6 +2,8 @@
 
 Estado · Aceita · 2027-01-01
 
+Ajustada no mesmo dia por [Investigação livre](2027-01-01-investigacao-livre.md), que retira o comando `plano` e as perguntas obrigatórias
+
 ## Contexto
 
 O painel lia o chamado e parava ali. As [investigações do Mercado Demo](2026-12-25-investigacoes-reais.md) usam agentes sem ferramentas e deixaram o produto real para outra decisão. As medições do laboratório privado mostraram que uma IA com código, Git e o sistema rodando encontra cerca do dobro do que encontra sem eles.

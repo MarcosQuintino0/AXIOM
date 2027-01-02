@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url'
 import { remove } from './copies.js'
 import type { Job, Transcript } from './kit.js'
 import { freePort, type Running, start } from './processes.js'
-import { fill, type Preparation, type Recipe, type Service } from './recipe.js'
+import { fill, type Preparation, type Recipe, type Service, type Setup } from './recipe.js'
 import { textOfTest } from './test-files.js'
 
 export type Version = 'anterior' | 'entregue'
@@ -42,9 +42,16 @@ interface Life {
 }
 /** What one run left, and the folder with its pictures and videos. */
 export type Ran = Transcript & { folder: string }
+/** What `antes` did in the previous version, and a copy of the data that it left. */
+export type Old = Ran & { data: string }
+
+/** The product did not come up. With data of the previous version, that is what the test found. */
+export class Unopened extends Error {}
 
 /** A test without any new step for this long is stuck. It is not a limit of the investigation. */
 const stuckMs = 5 * 60_000
+/** What anybody who was waiting receives after the end. */
+export const ended = 'A investigação foi encerrada.'
 const readyMs = 5 * 60_000
 
 const runner = () => {
@@ -105,6 +112,8 @@ export class Instance {
     readonly version: Version,
     /** Copy of each repository at the commit of this version. */
     private readonly copies: Readonly<Record<string, string>>,
+    /** Another way of running the same copies. */
+    private readonly setup?: Setup,
   ) {
     // A start that failed may have left files behind, so each one has its own folder.
     const bench = join(place.folder, 'bancada')
@@ -113,9 +122,14 @@ export class Instance {
     this.initial = join(this.folder, 'inicial')
   }
 
+  /** The same build with other variables. It has its own data. */
+  inSetup(setup: Setup) {
+    return new Instance(this.place, this.version, this.copies, setup)
+  }
+
   /** Every program goes through here, so that closing ends all of them, also in the middle. */
   private launch(what: Parameters<typeof start>[0]): Running {
-    if (this.closed) throw new Error('A investigação foi encerrada.')
+    if (this.closed) throw new Error(ended)
     const running = start(what)
     this.working.add(running)
     void running.ended.then(() => this.working.delete(running))
@@ -171,23 +185,30 @@ export class Instance {
   /** Create the initial data through the product. Returns whether the recipe asked for any. */
   private async seed(life: Life) {
     const { steps } = await this.child(life, { test: '', folder: join(this.folder, 'semente') })
-    const { save, folder } = this.place.recipe
-    for (const step of save) await this.once(step, folder, this.values({ dados: life.data }))
+    await this.saveData(life)
     return steps.length > 0
+  }
+  private async saveData({ data }: Life) {
+    const { save, folder } = this.place.recipe
+    for (const step of save) await this.once(step, folder, this.values({ dados: data }))
+  }
+
+  private keepsData(data: string) {
+    return this.place.recipe.save.length > 0 || readdirSync(data).length > 0
   }
 
   /** Data kept elsewhere would mix one test with the next one, and nobody would notice. */
   private checkSeed(data: string) {
-    if (this.place.recipe.save.length || readdirSync(data).length) return
+    if (this.keepsData(data)) return
     throw new Error(
       'Receita: `semear` criou dados, mas nada ficou na pasta {dados}. Faça o produto gravar nela, ou use "guardar" e "repor".',
     )
   }
 
-  private newData(filled: boolean) {
-    if (this.closed) throw new Error('A investigação foi encerrada.')
+  private newData(filled: boolean, from = this.initial) {
+    if (this.closed) throw new Error(ended)
     const data = join(this.folder, `dados-${++this.turn}`)
-    if (filled) cpSync(this.initial, data, { recursive: true })
+    if (filled) cpSync(from, data, { recursive: true })
     else mkdirSync(data, { recursive: true })
     return data
   }
@@ -223,7 +244,7 @@ export class Instance {
       porta: new URL(address).port,
       ...urls,
     })
-    const own = filledIn(service.env, values)
+    const own = filledIn({ ...service.env, ...this.setup?.env }, values)
     const running = this.launch({
       command: service.start.map((part) => fill(part, values)),
       cwd: copia,
@@ -236,7 +257,7 @@ export class Instance {
     const limit = Date.now() + readyMs
     while (!(await answers(address + service.ready))) {
       if (over || Date.now() > limit)
-        throw new Error(
+        throw new Unopened(
           `O serviço ${service.name} não subiu na ${this.version}:\n${running.tail()}`,
         )
       await wait(40)
@@ -257,7 +278,22 @@ export class Instance {
     return this.life?.catch(() => this.open(this.newData(true))) ?? this.open(this.newData(true))
   }
 
-  private async child(life: Life, { test, folder }: Pick<Job, 'test' | 'folder'>) {
+  /** Open the data that the previous version left for one test. */
+  private async reopen(data: string) {
+    // With one test at a time the data may live outside of the folder, where only one start fits.
+    if (this.place.recipe.together === 1) {
+      const waiting = this.life
+      this.life = undefined
+      const other = await waiting?.catch(() => undefined)
+      if (other) await close(other)
+    }
+    return this.open(this.newData(true, data))
+  }
+
+  private async child(
+    life: Life,
+    { test, folder, ...part }: Pick<Job, 'test' | 'folder' | 'prepares' | 'old'>,
+  ) {
     mkdirSync(folder, { recursive: true })
     const { recipe } = this.place
     const source = test ? textOfTest(test) : ''
@@ -271,6 +307,7 @@ export class Instance {
       browser,
       born: this.born,
       seeded: this.seeded,
+      ...part,
     }
     const file = join(folder, 'tarefa.json')
     writeFileSync(file, JSON.stringify(job))
@@ -291,12 +328,7 @@ export class Instance {
       env: this.place.env,
       log: join(folder, 'saida.log'),
     })
-    let last = Date.now()
-    running.onOutput(() => (last = Date.now()))
-    const watch = setInterval(() => {
-      if (Date.now() - last > stuckMs) void running.stop()
-    }, 1000)
-    const code = await running.ended.finally(() => clearInterval(watch))
+    const { code, last } = await untilStuck(running)
     const record = join(folder, 'registro.json')
     // type rationale: the kit of this same version writes the record.
     if (existsSync(record)) return JSON.parse(readFileSync(record, 'utf8')) as Transcript
@@ -307,11 +339,45 @@ export class Instance {
     return { steps: [], checks: [], error: stopped, videos: [], ...moments }
   }
 
-  /** Run one test from the initial data and leave another clean start on the way. */
-  async run(test: string, folder: string): Promise<Ran> {
-    // Taken before waiting, because another test may start at the same time.
+  /** Run `antes` of one test from the initial data and keep a copy of what it left. */
+  async prepare(test: string, folder: string): Promise<Old> {
+    const data = join(this.folder, `antigos-${++this.runs}`)
+    const ran = await this.using(this.take(), test, folder, async (life, own) => {
+      const record = await this.child(life, { test, folder: own, prepares: true })
+      await this.saveData(life)
+      // The product may only write everything when it ends.
+      await close(life)
+      if (this.keepsData(life.data)) cpSync(life.data, data, { recursive: true })
+      else
+        record.error ||=
+          'O sistema não deixa os dados na pasta {dados} da receita, então `antes` não tem como levá-los para a outra versão.'
+      return record
+    })
+    return { ...ran, data }
+  }
+
+  /** Run one test from the initial data, or from the one that `antes` left. */
+  run(test: string, folder: string, old?: Old): Promise<Ran> {
+    const taken = old ? this.reopen(old.data) : this.take()
+    return this.using(taken, test, folder, (life, own) =>
+      this.child(life, { test, folder: own, old }),
+    )
+  }
+
+  /** The clean start that is ready. Taken before waiting, because another test may begin. */
+  private take() {
     const taken = this.ready()
     this.life = undefined
+    return taken
+  }
+
+  /** Work with one start, and leave another clean one on the way. */
+  private async using(
+    taken: Promise<Life>,
+    test: string,
+    folder: string,
+    work: (life: Life, own: string) => Promise<Transcript>,
+  ): Promise<Ran> {
     const life = await taken
     // The next clean start also takes memory, so only a recipe that allows it has two at a time.
     if (this.place.recipe.together > 1) this.warm()
@@ -320,8 +386,7 @@ export class Instance {
         folder,
         `${basename(test).replace(/\W+/g, '-')}-${this.version}-${++this.runs}`,
       )
-      const record = await this.child(life, { test, folder: own })
-      return { ...record, folder: own }
+      return { ...(await work(life, own)), folder: own }
     } finally {
       await close(life)
       // What does not leave now leaves with the whole bench.
@@ -337,6 +402,17 @@ export class Instance {
     const life = await this.life?.catch(() => undefined)
     if (life) await close(life)
   }
+}
+
+/** Wait for a test, and stop the one that does nothing new for too long. */
+async function untilStuck(running: Running) {
+  let last = Date.now()
+  running.onOutput(() => (last = Date.now()))
+  const watch = setInterval(() => {
+    if (Date.now() - last > stuckMs) void running.stop()
+  }, 1000)
+  const code = await running.ended.finally(() => clearInterval(watch))
+  return { code, last }
 }
 
 const close = async (life: Life) => {

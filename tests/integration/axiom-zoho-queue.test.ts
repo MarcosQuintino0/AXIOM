@@ -316,6 +316,64 @@ test('one click sends the whole ticket to the investigation and keeps it beside 
   assert.equal(received.length, 1, 'a ticket that was not read is never investigated')
 })
 
+test('pictures already read on this computer go to the investigation, and nothing else is read', async (t) => {
+  const clock = Date.now.bind(Date)
+  let ahead = 0
+  t.mock.method(Date, 'now', () => clock() + ahead)
+  const received: Parameters<Investigate>[0][] = []
+  const investigate: Investigate = async (request) => {
+    received.push(request)
+    return deliver(request, sampleReport())
+  }
+  const { space, service, configure, page, submit, folder } = await panel(t, {
+    allowAssistant: true,
+    investigate: { investigate },
+  })
+  const { Gallery } = await import('../../src/modules/axiom/zoho/gallery.js')
+  let reads = 0
+  const gallery = new Gallery('test', 'alpha', {
+    loginMedia: async () => {},
+    forgetMedia: async () => {},
+    readMedia: async (_, __, { refs }) => {
+      reads++
+      // Only the first one could be read.
+      return refs
+        .slice(0, 1)
+        .map(({ id }) => ({ id, mime: 'image/png', body: Buffer.from('fake image') }))
+    },
+  })
+  Object.defineProperty(space, 'gallery', { value: gallery })
+  const file = { TASK_ID: '3010', RESOURCE_ID: 'resource-private', SIZE: 10 }
+  const picture = { ...file, FILENAME: 'Total errado.png', EXTENSION: 'png' }
+  service.files.set('3010', [picture, { ...picture, RESOURCE_ID: 'resource-other' }])
+  prepared(space, folder)
+  await configure()
+  await page('?view=ticket&id=3010')
+  const finished = async () => {
+    while (space.investigations?.working()) await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+  await submit('investigate-ticket', { id: '3010' })
+  await finished()
+  assert.equal(reads, 0, 'the click never opens Zoho to get a picture')
+  // The ticket was read long ago, so the click reads it again and the gallery closes.
+  await submit('zoho-media-load', { ticket: '3010' })
+  const details = space.queue?.detail('3010').details
+  ahead = 15 * 60_000
+  await submit('investigate-ticket', { id: '3010' })
+  await finished()
+  assert.notEqual(space.queue?.detail('3010').details, details)
+  const [closed, open] = received
+  assert.equal(closed?.pictures, undefined)
+  const unread = /que não foram abertos:\n- Total errado\.png/
+  assert.match(closed?.request ?? '', unread)
+  assert.match(open?.request ?? '', /na pasta `imagens\/`:\n- Total errado\.png/)
+  // Another file with the same name was not read, and the request says it.
+  assert.match(open?.request ?? '', unread)
+  const shown = join(open?.pictures ?? '', '1-Total-errado.png')
+  assert.equal(readFileSync(shown, 'utf8'), 'fake image')
+  assert.equal(reads, 1)
+})
+
 test('a part that Zoho does not give becomes a gap and never an empty answer', async (t) => {
   const { page, configure, service, folder, space } = await panel(t, { allowAssistant: true })
   prepared(space, folder)

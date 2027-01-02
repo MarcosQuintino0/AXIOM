@@ -1,19 +1,25 @@
 /** The opinion for a person. Only what ran appears as proof. */
 import { join, relative } from 'node:path'
 
+import { goodProofs } from './affected.js'
 import type { Spent } from './agent.js'
 import type { Ran } from './bench.js'
-import type { Change } from './changes.js'
+import { wasDenied } from './compare.js'
+import type { Delivery } from './deliveries.js'
 import type { Check, Step } from './kit.js'
-import type { Accusation, Kind, PlanItem, Verdict } from './plan.js'
+import type { Accusation, Depth, Kind, Suspicion, Verdict } from './opinion.js'
 import {
-  explained,
+  alreadyWorked,
   failedIn,
-  failures,
+  hasLoss,
   isAsked,
   isBlamed,
+  leftRequest,
+  leftSuspicion,
+  lossKind,
   type Origin,
   originOf,
+  regressions,
   reproduced,
   type Results,
   type Situation,
@@ -21,12 +27,12 @@ import {
   type TestResult,
   twin,
 } from './review.js'
-import type { Delivery, Room } from './room.js'
+import type { Room } from './room.js'
 
 export interface Evidence {
   test: string
   title: string
-  steps: Pick<Step, 'label' | 'who' | 'status' | 'sent'>[]
+  steps: Pick<Step, 'label' | 'who' | 'status' | 'sent' | 'old'>[]
   before: unknown
   after: unknown
   wanted: unknown
@@ -40,10 +46,10 @@ export interface Defect extends Accusation {
   /** Whether it is something that the request demands. */
   asked: boolean
   origin: Origin
-  /** Old, and the previous version also had something that this one does not have. The doubt tells. */
+  /** Old, and the previous version also had something that this one does not have. */
   reduced: boolean
-  /** What the delivery changed in the same tests and the investigator explained as a defect. */
-  changed: string[]
+  /** What else the previous version had in the same tests and nobody explained as right. */
+  lost: string[]
   evidence: Evidence | undefined
 }
 interface TestLine {
@@ -54,11 +60,13 @@ interface TestLine {
   runs: number
   /** Pictures and videos of the two versions, the delivered one first. */
   files: string[]
+  /** It came from another investigation. */
+  saved: boolean
 }
 export interface Report {
   product: string
   request: string
-  /** Undefined when the investigation ended before the plan. */
+  /** Undefined when the investigation ended without an opinion. */
   kind: Kind | undefined
   verdict: Verdict
   /** What the investigator wrote, when the record did not support it. */
@@ -66,19 +74,24 @@ export interface Report {
   summary: string
   understood: string
   deliveries: Delivery[]
-  items: (PlanItem & { situation: Situation; tests: string[]; note: string })[]
+  /** What the request asks for. `already` means that it also worked in the previous version. */
+  items: { text: string; situation: Situation; already: boolean; note: string }[]
+  /** Where the delivery reaches, and whether a test went there or only the code was read. */
+  affected: { where: string; tested: boolean; depth?: Depth | undefined; note: string }[]
   defects: Defect[]
   /** Harm that an older rule of the product already announces. A person decides. */
   cautions: Defect[]
+  /** Problems that were seen and that no test proves. */
+  suspicions: Suspicion[]
   /** Tests that the investigator refused, with the reason and whether it was good before. */
   discarded: { id: string; title: string; why: string; broke: boolean }[]
-  differences: { key: string; why: string }[]
+  /** What the investigator explained, by the step of the test, and what left the request. */
+  explained: { key: string; why: string }[]
   /** What AXIOM doubted along the way and how the investigator answered. */
   doubts: string[]
   tests: TestLine[]
+  /** How many files the delivery changed, without tests and generated ones. */
   changes: number
-  /** Changed files that no test goes through. */
-  unexercised: { file: string; why: string }[]
   untested: string[]
   /** What the product tried to reach on the internet and AXIOM refused. */
   refused: string[]
@@ -135,9 +148,10 @@ function evidenceOf(accusation: Accusation, results: Results, root: string): Evi
     title: result.title,
     steps: result.after.steps
       .filter(({ n, kind }) => n <= after.after && kind === 'pedido')
-      .map(({ label, who, status, sent }) => ({
+      .map(({ label, who, status, sent, old }) => ({
         label,
         who,
+        ...(old && { old }),
         ...(status !== undefined && { status }),
         sent,
       })),
@@ -158,6 +172,7 @@ function line(result: TestResult, { room, root }: Ending): TestLine {
     after: stateOf(after.checks, after.error),
     runs: room.history.filter((run) => run.id === id).length,
     files: filesOf(result, root),
+    saved: Boolean(result.saved),
   }
 }
 
@@ -175,18 +190,20 @@ interface Ending {
 
 function notesOf({ room, spent, untouched }: Ending) {
   const compared = room.deliveries.some(({ before }) => before)
-  const ticket = room.plan?.kind === 'chamado'
+  const kind = room.opinion?.kind
+  const close = room.extent.others.slice(0, room.extent.close)
   const notes: [boolean, string][] = [
     [Boolean(spent.problem), `A conversa terminou antes do fim: ${spent.problem}`],
+    [!compared && kind !== 'pergunta', 'Sem versão anterior, a regressão não foi comparada.'],
     [
-      !compared && room.plan?.kind !== 'pergunta',
-      'Sem versão anterior, a regressão não foi comparada.',
-    ],
-    [
-      ticket && compared && !reproduced(room.results),
+      kind === 'chamado' && compared && !reproduced(room.results),
       'Nenhum teste mostrou o problema do pedido na versão anterior.',
     ],
     [!untouched, 'O repositório original mudou durante a investigação.'],
+    [
+      kind === 'chamado' && close.length > 0,
+      `A mudança chega em muitos lugares. Mais ${close.length} arquivos usam nomes que mudaram e ninguém conferiu: ${close.slice(0, 10).join(', ')}${close.length > 10 ? ' e outros' : ''}.`,
+    ],
   ]
   return [
     ...room.pending.map((it) => `Ficou sem resolver: ${it}`),
@@ -200,110 +217,127 @@ function notesOf({ room, spent, untouched }: Ending) {
   ]
 }
 
-const mentions = (text: string, id: string) => text.split(/[^\p{L}\p{N}_-]+/u).includes(id)
-
 /** A test that was good before and is bad now deserves a second look before it is thrown away. */
 const discardedOf = ({ opinion, results }: Room) =>
   Object.entries(opinion?.discarded ?? {}).map(([id, why]) => {
     const result = results.get(id)
-    const broke = Boolean(result && failures(result).some((check) => twin(result, check)?.passed))
+    const broke = Boolean(result && regressions(result).length)
     return { id, title: result?.title ?? id, why, broke }
   })
+
+/** What left the opinion has its own place, beside what left the answers of the product. */
+const departures: readonly string[] = [leftRequest, leftSuspicion]
 
 /** The answers to the doubts of AXIOM, in words for a person. */
 function doubtTexts({ opinion, results }: Room) {
   const titleOf = (id: string) => results.get(id)?.title ?? id
   const about: Readonly<Record<string, (id: string) => string>> = {
     sumiu: (id) => `Uma verificação de "${titleOf(id)}" falhou e depois foi trocada`,
-    piorou: (id) => `Em "${titleOf(id)}", a versão anterior tinha algo que a entregue não tem`,
     instavel: (id) => `Em "${titleOf(id)}", algo falhou uma vez e depois passou`,
-    recusa: (id) => `Em "${titleOf(id)}", o sistema recusou um passo antes da falha`,
-    plano: () => 'Uma exigência saiu do plano',
     reproducao: () => 'O problema do pedido não apareceu na versão anterior',
   }
-  return Object.entries(opinion?.doubts ?? {}).map(([key, why]) => {
+  return Object.entries(opinion?.explanations ?? {}).flatMap(([key, why]) => {
     const [kind = '', id = ''] = key.split(/ (.*)/s)
-    return `${about[kind]?.(id) ?? key}: ${why}`
+    return key.includes('#') || departures.includes(key)
+      ? []
+      : [`${about[kind]?.(id) ?? key}: ${why}`]
   })
 }
 
-/** Old, but in one of its tests something left and the investigator says that nobody lost anything. */
-const reduced = (it: Accusation, { opinion, results }: Room) =>
-  originOf(it, results) === 'antes' &&
-  it.proofs.some(({ test }) => opinion?.doubts[`piorou ${test}`])
-
-/** Lines shown with a defect before the less important ones become a count. */
-const mostChanges = 5
-
-/** One test may show two things at once, and the title of the defect may tell only one of them. */
-function blamed({ proofs }: Accusation, { opinion, results }: Room) {
-  const tests = [...new Set(proofs.map(({ test }) => test))]
-  const all = tests
-    .flatMap((id) => (results.get(id)?.differences ?? []).map((it) => ({ ...it, id })))
-    .filter(({ id, step }) => isBlamed(opinion?.differences[`${id}#${step}`]))
-  const named = (id: string) => (line: string) =>
-    tests.length > 1 ? `${results.get(id)?.title ?? id}: ${line}` : line
-  // What left and the first change of each step, which tells a refusal, are never cut.
-  const lost = all.flatMap((it) => it.lost.map(named(it.id)))
-  const first = all.flatMap((it) => it.changed.slice(0, 1).map(named(it.id)))
-  const others = all.flatMap((it) => it.changed.slice(1).map(named(it.id)))
-  const shown = others.slice(0, Math.max(0, mostChanges - lost.length - first.length))
-  const rest = others.length - shown.length
-  const more = rest > 1 ? [`e mais ${rest} mudanças nos mesmos passos`] : others.slice(shown.length)
-  return [...lost, ...first, ...shown, ...more]
+/** The same thing gone in other tests, when the investigator said that it is an effect of this. */
+function effectsOf(tests: readonly string[], { opinion, results }: Room) {
+  const losses = [...results.values()].flatMap(({ id, differences }) =>
+    differences.filter(({ lost }) => lost.length).map((it) => ({ ...it, id, kind: lossKind(it) })),
+  )
+  const own = new Set(losses.filter(({ id }) => tests.includes(id)).map(({ kind }) => kind))
+  return losses
+    .filter(({ id, kind }) => !tests.includes(id) && own.has(kind))
+    .filter(({ id, step }) => isBlamed(opinion?.explanations[`${id}#${step}`]))
+    .flatMap(({ label, lost }) => lost.map((line) => `${label}: ${line}`))
 }
+
+/** What is gone in the tests of one accusation, unless the investigator explained it as right. */
+function lostIn({ proofs }: Accusation, room: Room) {
+  const { opinion, results } = room
+  const tests = [...new Set(proofs.map(({ test }) => test))]
+  const lines = tests.flatMap((id) =>
+    (results.get(id)?.differences ?? []).flatMap(({ step, lost }) => {
+      const why = opinion?.explanations[`${id}#${step}`]
+      return why && !isBlamed(why) ? [] : lost
+    }),
+  )
+  return [...new Set([...lines, ...effectsOf(tests, room)])]
+}
+
+/** Old, but in one of its tests something left and the investigator says that it is right. */
+const reduced = (it: Accusation, { results }: Room) =>
+  originOf(it, results) === 'antes' &&
+  it.proofs.some(({ test }) =>
+    results.get(test)?.differences.some((found) => found.lost.length && !wasDenied(found)),
+  )
 
 /** What the investigator concluded, with the evidence of each accusation. */
 function conclusions(room: Room, root: string) {
-  const { opinion, plan, results } = room
-  if (!opinion) return { items: [], defects: [], cautions: [], discarded: [], differences: [] }
+  const { opinion, results } = room
+  if (!opinion)
+    return {
+      items: [],
+      affected: [],
+      defects: [],
+      cautions: [],
+      suspicions: [],
+      discarded: [],
+      explained: [],
+    }
   const detailed = (it: Accusation): Defect => ({
     ...it,
-    asked: isAsked(it, { plan, results, opinion }),
+    asked: isAsked(it, { results, opinion }),
     origin: originOf(it, results),
     reduced: reduced(it, room),
-    changed: blamed(it, room),
+    lost: lostIn(it, room),
     evidence: evidenceOf(it, results, root),
   })
   return {
-    items: (plan?.items ?? []).map((item) => {
-      const given = opinion.answers[item.id]
-      const tests = [...new Set((given?.proofs ?? []).map(({ test }) => test))]
-      return { ...item, situation: situationOf(given, results), tests, note: given?.note ?? '' }
-    }),
+    items: opinion.demands.map((demand) => ({
+      text: demand.text,
+      situation: situationOf(demand, results),
+      already: alreadyWorked(demand, results),
+      note: demand.note,
+    })),
+    affected: opinion.affected.map((item) => ({
+      where: item.where,
+      tested: goodProofs(item, results, opinion).length > 0,
+      depth: item.depth,
+      note: item.note,
+    })),
     defects: opinion.defects.map(detailed),
     cautions: opinion.cautions.map(detailed),
+    suspicions: opinion.suspicions,
     discarded: discardedOf(room),
-    differences: Object.entries(opinion.differences)
-      .filter(([, why]) => !isBlamed(why))
+    explained: Object.entries(opinion.explanations)
+      .filter(([key, why]) =>
+        key.includes('#') ? !isBlamed(why) || !hasLoss(key, results) : departures.includes(key),
+      )
       .map(([key, why]) => ({ key, why })),
   }
 }
 
-/** Changed files that the opinion names without any test that ran. */
-const unexercised = (real: readonly Change[], { opinion, results }: Room) =>
-  real.flatMap(({ file }) => {
-    const why = explained(file, opinion?.changes ?? {})
-    return why && ![...results.keys()].some((id) => mentions(why, id)) ? [{ file, why }] : []
-  })
-
 /** The opinion never concludes more than the record supports. */
-function answerOf({ opinion, plan, pending }: Room) {
+function answerOf({ opinion, pending }: Room) {
   const verdict = opinion && !pending.length ? opinion.verdict : 'inconclusivo'
   return {
-    kind: plan?.kind,
+    kind: opinion?.kind,
     verdict,
     written: opinion?.verdict === verdict ? undefined : opinion?.verdict,
     summary: opinion?.summary ?? 'A investigação terminou sem parecer.',
-    understood: plan?.understood ?? '',
+    understood: opinion?.understood ?? '',
   }
 }
 
 /** The whole report, from the record of the room. */
 export function reportOf(ending: Ending): Report {
   const { room, product, request, root, spent, refused, turnedOff } = ending
-  const { opinion, results, changes, deliveries } = room
-  const real = changes.filter((it) => !it.test && !it.generated)
+  const { opinion, results, extent, deliveries } = room
   return {
     product,
     request,
@@ -312,8 +346,7 @@ export function reportOf(ending: Ending): Report {
     ...conclusions(room, root),
     doubts: doubtTexts(room),
     tests: [...results.values()].map((it) => line(it, ending)),
-    changes: real.length,
-    unexercised: unexercised(real, room),
+    changes: extent.changes.filter((it) => !it.test && !it.generated).length,
     untested: opinion?.untested ?? [],
     refused,
     turnedOff,
@@ -345,29 +378,24 @@ const isUncompared = ({ verdict, deliveries }: Pick<Report, 'verdict' | 'deliver
   verdict === 'aprovar' && !deliveries.some(({ before }) => before)
 /** How many things a person still has to decide before trusting an approval. */
 export function pendingOf(report: Omit<Named, 'kind'>) {
-  const { verdict, cautions, defects, items, discarded } = report
+  const { verdict, cautions, defects, discarded } = report
   if (verdict !== 'aprovar') return cautions.length
   const open = [
-    // It was already wrong and is wrong in another way. Whether it became worse is for a person.
-    ...defects.filter(({ origin, reduced: less }) => origin === 'mudou' || less),
-    // The delivery does not make it worse, and it also does not do what it says.
-    ...items.filter(({ id, situation }) => id.startsWith('E') && situation === 'falhou'),
+    // A small new defect or one in the request, or something that was wrong and is wrong in another way.
+    ...defects.filter(({ origin, reduced: less, asked }) => asked || origin !== 'antes' || less),
     ...discarded.filter(({ broke }) => broke),
   ]
   return cautions.length + Number(isUncompared(report)) + open.length
 }
 
-type Named = Pick<
-  Report,
-  'kind' | 'verdict' | 'cautions' | 'defects' | 'deliveries' | 'items' | 'discarded'
->
+type Named = Pick<Report, 'kind' | 'verdict' | 'cautions' | 'defects' | 'deliveries' | 'discarded'>
 
 /** Title of the opinion. An approval with something for a person to decide says so. */
 export function verdictName(report: Named) {
   const { kind, verdict, defects } = report
   if (isUncompared(report)) return 'Aprovado sem comparar com a versão anterior'
   if (verdict === 'aprovar' && pendingOf(report)) return 'Aprovado com ressalva'
-  if (verdict !== 'responder' || kind !== 'busca') return verdictText[verdict]
+  if (verdict !== 'responder' || kind !== 'procura') return verdictText[verdict]
   if (!defects.length) return 'Nenhum defeito encontrado'
   return defects.length === 1 ? '1 defeito encontrado' : `${defects.length} defeitos encontrados`
 }

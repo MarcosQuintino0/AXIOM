@@ -63,7 +63,7 @@ const position = (html: string, ...texts: string[]) =>
 
 test('one field starts an investigation and its page ends with the opinion', async (context) => {
   const { main, follow, settled, open } = await panel(context, {
-    investigate: { investigate: scripted({ kind: 'busca', verdict: 'responder' }) },
+    investigate: { investigate: scripted({ kind: 'procura', verdict: 'responder' }) },
   })
   const first = await main('?view=investigate')
   assert.match(first, /O que você quer investigar\?[\s\S]*Nenhuma investigação ainda/)
@@ -79,10 +79,11 @@ test('one field starts an investigation and its page ends with the opinion', asy
     html,
     '1 defeito encontrado</h2>',
     'O total &lt;b&gt;ignora&lt;/b&gt; a quantidade</h2>',
-    'O que foi conferido (1)',
+    'Suspeitas, sem prova',
+    'O que foi pedido (1)',
     'Testes feitos (1)',
     'Testes descartados e por quê (1)',
-    'O que não foi testado (5)',
+    'O que não foi testado (4)',
   )
   assert.deepEqual(
     order,
@@ -92,9 +93,16 @@ test('one field starts an investigation and its page ends with the opinion', asy
   assert.match(html, /Esperado<\/small><strong>20<[\s\S]*Obtido<\/small><strong>10</)
   assert.match(html, /Na versão anterior estava certo: 20\./)
   assert.match(html, /POST \/itens como ana, 3 vezes → 201 \(3\)/)
-  assert.match(html, /O que a entrega mudou no que foi testado[\s\S]*total: 20 → 10/)
-  assert.match(html, /O que mudou e por que está certo \(1\)[\s\S]*iguais \(passos 2, 4\)/)
-  assert.match(html, /O que não se aplica a este pedido \(1\)/)
+  assert.match(html, /tinha nesses testes e sumiu[\s\S]*desconto sumiu \(era 5\)/)
+  assert.match(html, /O que saiu e por que está certo \(1\)[\s\S]*iguais \(passos 2, 4\)/)
+  assert.match(
+    html,
+    /Fuso &lt;b&gt;errado&lt;\/b&gt;[\s\S]*Lido no código[\s\S]*Ficou sem prova: O relógio é fixo/,
+  )
+  assert.match(html, /Onde a mudança chega \(2\), 1 sem o teste a fundo que pedia/)
+  assert.match(html, /Nota fiscal[\s\S]*Pedia teste a fundo, e só o código foi lido/)
+  assert.match(html, /Funciona, e já funcionava antes/)
+  assert.match(html, /1 teste feito, 1 deles guardados de outras investigações, em/)
   assert.match(html, /US\$ 0,62 estimados/)
   assert.match(html, /Testando: &lt;i&gt;carrinho/)
   assert.doesNotMatch(html, /<b>|<i>carrinho/)
@@ -179,11 +187,11 @@ test('a doubt of the record and a decision of a person are never hidden', async 
   const unsure = await settled(await follow('investigate', { request: 'dúvida' }))
   assert.match(
     unsure,
-    /Inconclusivo<\/h2>[\s\S]*A IA concluiu “Aprovado”[\s\S]*Nenhum teste mostrou/,
+    /Inconclusivo<\/h2>[\s\S]*A IA concluiu “Aprovado com ressalva”[\s\S]*Nenhum teste mostrou/,
   )
   const pending = await settled(await follow('investigate', { request: 'ressalva' }))
   assert.match(pending, /tone-warn[\s\S]*Aprovado com ressalva<\/h2>/)
   assert.match(pending, /Falha nas duas versões[\s\S]*O registro desta prova não foi encontrado/)
   assert.match(pending, /Para decidir[\s\S]*Antes também estava errado, com outro resultado/)
-  assert.doesNotMatch(pending, /Testes feitos \(|O que foi conferido \(/)
+  assert.doesNotMatch(pending, /Testes feitos \(|O que foi pedido \(/)
 })

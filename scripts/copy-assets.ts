@@ -38,8 +38,9 @@ for (const location of ['suite', 'modelos']) {
   })
 }
 
-// The instruction of the investigator is plain text, so that a person can change it without code.
-copyFileSync(
-  new URL('../src/modules/axiom/investigate/instrucao.md', import.meta.url),
-  new URL('../dist/modules/axiom/investigate/instrucao.md', import.meta.url),
+// The skills of the investigator are plain text, so that a person can change them without code.
+cpSync(
+  new URL('../src/modules/axiom/investigate/skills/', import.meta.url),
+  new URL('../dist/modules/axiom/investigate/skills/', import.meta.url),
+  { recursive: true },
 )

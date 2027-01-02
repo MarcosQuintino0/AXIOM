@@ -11,8 +11,11 @@ import { childEnvironment } from '../advisor.js'
 import { clean, contains } from './copies.js'
 import { openDoor } from './door.js'
 import { closeEgress } from './egress.js'
+import { copySkills } from './guide.js'
+import type { Kind } from './opinion.js'
 import { loadRecipe } from './recipe.js'
 import { Room, type Source } from './room.js'
+import { writeIndex } from './rules.js'
 import { SavedTests } from './saved.js'
 
 export interface OldTicket {
@@ -23,11 +26,15 @@ export interface OldTicket {
 /** What the room needs to know. */
 export interface RoomRequest {
   sources: readonly Source[]
+  /** Known when the request is a ticket of the queue. */
+  kind?: Kind | undefined
   /** Folder with the recipe. Without a recipe the investigation only reads. */
   recipe: string
   /** Folder of the approved knowledge, or undefined. */
   knowledge: string | undefined
   tickets: readonly OldTicket[]
+  /** Folder with the pictures of the ticket that are already in this computer, or undefined. */
+  pictures?: string | undefined
   /** Folder of the saved tests of this product. */
   saved: string
   /** New folder that keeps the opinion and its evidence. */
@@ -62,9 +69,14 @@ function productEnvironment(source: NodeJS.ProcessEnv) {
   )
 }
 
-function furnish(folder: string, { knowledge, tickets }: RoomRequest) {
+function furnish(folder: string, { knowledge, tickets, pictures }: RoomRequest) {
   for (const name of ['trabalho', 'chamados']) mkdirSync(join(folder, name), { recursive: true })
-  if (knowledge) cpSync(knowledge, join(folder, 'acervo'), { recursive: true })
+  copySkills(folder)
+  if (knowledge) {
+    cpSync(knowledge, join(folder, 'acervo'), { recursive: true })
+    writeIndex(join(folder, 'acervo'))
+  }
+  if (pictures) cpSync(pictures, join(folder, 'imagens'), { recursive: true })
   for (const { code, text } of tickets)
     writeFileSync(join(folder, 'chamados', `${code.replaceAll(/[^\w-]/g, '_')}.md`), text)
 }
@@ -90,6 +102,7 @@ export async function equip(request: RoomRequest, settings: EquipmentSettings = 
     folder,
     sources,
     recipe,
+    kind: request.kind,
     saved: new SavedTests(request.saved),
     knowledge: request.knowledge ? [join(folder, 'acervo')] : [],
     bench: {

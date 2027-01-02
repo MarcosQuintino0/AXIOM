@@ -4,7 +4,8 @@ import { join, resolve } from 'node:path'
 
 import { approvedOnly } from '../knowledge-text.js'
 import { contains, readText } from './copies.js'
-import { document, flat } from './rules.js'
+import { document } from './file-kinds.js'
+import { flat } from './rules.js'
 
 const comments = /\/\*[^]*?\*\/|<!--[^]*?-->|"""[^]*?"""|'''[^]*?'''|^\s*(?:\/\/|#|\*).*$/gm
 /** Files whose whole content, except the comments, is what the product says. */
@@ -43,7 +44,7 @@ export function wasWritten(room: string, source: string, sentence: string) {
     return contains(before, path) ? saidBy(path) : ''
   }
   const copies = existsSync(before) ? readdirSync(before) : []
-  return [room, before, ...copies.map((copy) => join(before, copy))]
+  return [room, before, acervo, ...copies.map((copy) => join(before, copy))]
     .map((folder) => flat(read(resolve(folder, name))))
     .some((text) => text.includes(said))
 }

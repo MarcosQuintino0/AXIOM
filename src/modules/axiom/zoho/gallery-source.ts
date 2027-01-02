@@ -33,6 +33,25 @@ export function rememberAttachment(file: Attachment, raw: Record<string, unknown
   attached.set(file, { kind: 'attachment', label: file.name, size, id })
 }
 
+/** Names of the attachments and pictures of one item whose content nobody opened yet. */
+export function unopened(
+  { attachments, images }: Pick<ItemRecord, 'attachments' | 'images'>,
+  opened: ReadonlySet<string>,
+) {
+  const files = attachments.filter((file) => !opened.has(attached.get(file)?.id ?? ''))
+  const known = embedded.get(images) ?? []
+  const closed = known.filter(({ id }) => !opened.has(id))
+  // A picture that came without an address that AXIOM knows cannot be told apart from the others.
+  const inText =
+    closed.length === known.length
+      ? images
+      : [
+          ...closed.map(({ label }) => label),
+          ...images.slice(known.length).map(() => 'Outra imagem da descrição'),
+        ]
+  return [...files.map(({ name }) => name), ...inText]
+}
+
 /** Resolve the current ticket into browser inputs without retaining a signed link. */
 export function gallerySource(
   board: Pick<Board, 'team' | 'project'>,

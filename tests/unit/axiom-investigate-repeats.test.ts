@@ -4,9 +4,10 @@ import test from 'node:test'
 
 import { answerText } from '../../src/modules/axiom/investigate/answer.js'
 import type { Ran } from '../../src/modules/axiom/investigate/bench.js'
+import { readOpinion } from '../../src/modules/axiom/investigate/opinion.js'
 import { aFewAtOnce } from '../../src/modules/axiom/investigate/pair.js'
-import { readOpinion } from '../../src/modules/axiom/investigate/plan.js'
 import { Repeats } from '../../src/modules/axiom/investigate/repeats.js'
+import { originOf } from '../../src/modules/axiom/investigate/review.js'
 
 let drawn = 0
 /** The product draws another code at each run, such as the reference of a reservation. */
@@ -155,10 +156,12 @@ void test('the proof of a defect runs again only when it ran once', async () => 
       () => ran({ sala }, check(false)),
       () => ran({ sala: 'A' }, check(true)),
     )
-  const { defects } = readOpinion({
+  const opinion = readOpinion({
+    tipo: 'chamado',
+    entendi: 'x',
     veredito: 'reprovar',
     resumo: 'x',
-    defeitos: [{ titulo: 'Sala errada', provas: ['a: sala'] }],
+    defeitos: [{ titulo: 'Sala errada', gravidade: 'grave', regra: 'x', provas: ['a: sala'] }],
   })
   const tools = { fileOf: (id: string) => `/provas/${id}/${id}.mjs`, onProgress: () => undefined }
   for (const [sala, runs] of [
@@ -171,15 +174,52 @@ void test('the proof of a defect runs again only when it ran once', async () => 
     const file = tools.fileOf('a')
     const differences = await repeats.compare(both, file, [after, before])
     const results = new Map([['a', { id: 'a', title: 'A', before, after, differences }]])
-    assert.deepEqual(await repeats.confirm(both, { defects }, results, tools), [])
+    assert.deepEqual(await repeats.confirm(both, opinion, results, tools), [])
     assert.equal(both.runs(), runs)
     // The second time it passed, so the condition is still unknown.
     const other = product(
       () => ran({ sala }, check(true)),
       () => ran({ sala: 'A' }, check(true)),
     )
-    const again = await new Repeats(1).confirm(other, { defects }, results, tools)
+    const again = await new Repeats(1).confirm(other, opinion, results, tools)
     assert.match(again.join(), /"Sala errada": na repetição, "sala" deu outro resultado/)
+  }
+})
+
+void test('a defect that only happens sometimes is accepted with its condition, and is never called new', async () => {
+  const check = (passed: boolean) => ({
+    checks: [{ name: 'sala', got: passed, wanted: true, passed, rule: '', after: 1 }],
+  })
+  const opinion = (explicacoes: object) =>
+    readOpinion({
+      tipo: 'chamado',
+      entendi: 'x',
+      veredito: 'aprovar',
+      resumo: 'x',
+      defeitos: [
+        { titulo: 'Duas na mesma sala', gravidade: 'grave', regra: 'x', provas: ['a: sala'] },
+      ],
+      explicacoes,
+    })
+  const tools = { fileOf: (id: string) => `/provas/${id}/${id}.mjs`, onProgress: () => undefined }
+  for (const [failsBefore, origin] of [
+    [true, 'antes'],
+    [false, 'indeterminada'],
+  ] as const) {
+    const [after, before] = [ran({}, check(false)), ran({}, check(true))]
+    const results = new Map([['a', { id: 'a', title: 'A', before, after, differences: [] }]])
+    const asked = opinion({})
+    assert.equal(originOf(asked.defects[0]!, results), 'entrega')
+    const again = product(
+      () => ran({}, check(true)),
+      () => ran({}, check(!failsBefore)),
+    )
+    const repeats = new Repeats(1)
+    const [problem = ''] = await repeats.confirm(again, asked, results, tools)
+    assert.match(problem, /às vezes[^]*"instavel a"/)
+    const told = opinion({ 'instavel a': 'Dois pedidos no mesmo instante.' })
+    assert.deepEqual(await repeats.confirm(again, told, results, tools), [])
+    assert.equal(originOf(told.defects[0]!, results), origin)
   }
 })
 

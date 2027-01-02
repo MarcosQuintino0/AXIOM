@@ -18,30 +18,29 @@ export default async ({ pedir, ver }) => {
   ver('observação continua na lista', lista.corpo.itens[1].obs, 'frágil', 'docs/regras.md')
 }
 `
-const plan = {
-  tipo: 'chamado',
-  entendi: 'O total ignora a quantidade.',
-  exige: ['Somar preço vezes quantidade'],
-  pode_quebrar: ['Listar os itens'],
-}
 const lost = {
   titulo: 'A observação sumiu da lista',
   efeito: 'Quem comprou não vê a observação.',
+  gravidade: 'grave',
+  regra: 'a observação de cada item precisa aparecer',
   provas: ['total: observação continua na lista'],
 }
 const opinion = (changes: object) => ({
+  tipo: 'chamado',
+  entendi: 'O total ignora a quantidade.',
   veredito: 'reprovar',
   resumo: 'O total foi corrigido, mas a observação sumiu.',
-  itens: {
-    E1: { provas: ['total: total'] },
-    Q1: { provas: ['total'] },
-    J1: { provas: ['total'] },
-    J2: { situacao: 'nao-se-aplica', nota: 'o item só tem um estado' },
-    J3: { provas: ['total'] },
-    R1: { provas: ['total'] },
-  },
+  pedido: [{ exige: 'Somar preço vezes quantidade', provas: ['total: total'] }],
+  alcance: [
+    {
+      onde: 'Carrinho',
+      profundidade: 'raso',
+      porque: 'Só a soma muda.',
+      arquivos: ['servidor.mjs'],
+      provas: ['total'],
+    },
+  ],
   defeitos: [lost],
-  diferencas: { 'total#2': 'defeito, e o total foi pedido' },
   ...changes,
 })
 
@@ -53,11 +52,9 @@ void test('one click finds the lost field, proves it and keeps the test for the 
       writeFileSync(join(product.root, 'saida', 'sala', 'trabalho', name), value)
     if (message.includes('## O pedido')) {
       answers.push(await run('ambiente', product.after))
-      work('plano.json', JSON.stringify(plan))
-      answers.push(await run('plano', 'trabalho/plano.json'))
       work('total.mjs', totalTest)
       answers.push(await run('testar', 'trabalho/total.mjs'))
-      work('parecer.json', JSON.stringify(opinion({ veredito: 'aprovar', diferencas: {} })))
+      work('parecer.json', JSON.stringify(opinion({ veredito: 'aprovar' })))
     } else work('parecer.json', JSON.stringify(opinion({})))
     answers.push(await run('conferir', 'trabalho/parecer.json'))
   })
@@ -74,17 +71,17 @@ void test('one click finds the lost field, proves it and keeps the test for the 
     },
     { launcher: agent },
   )
-  const [environment = '', planned = '', tested = '', refused = '', accepted = ''] = answers
+  const [environment = '', tested = '', refused = '', accepted = ''] = answers
   assert.match(environment, /servidor\.mjs/)
   assert.match(environment, /somar/)
-  assert.match(planned, /Perguntas de sempre[\s\S]*J1 O que é novo junto com os outros campos/)
-  assert.match(planned, /R1/)
-  assert.match(planned, /observação de cada item/)
-  assert.doesNotMatch(planned, /frete/)
+  // Before the opinion, nothing says what to test.
+  assert.doesNotMatch(environment + tested, /observação de cada item/)
+  assert.match(refused, /observação de cada item/)
+  assert.doesNotMatch(refused, /frete/)
   assert.match(tested, /obs sumiu/)
   assert.doesNotMatch(tested, /hora/)
   assert.match(refused, /o veredito é reprovar/)
-  assert.doesNotMatch(accepted, /- /)
+  assert.match(accepted, /^Parecer aceito/)
   assert.equal(report.verdict, 'reprovar')
   assert.deepEqual(
     report.defects.map(({ origin, evidence }) => [origin, evidence?.before, evidence?.after]),
@@ -150,6 +147,12 @@ void test('a recipe is proved without any agent, and a wrong one says what stopp
     assert.equal(bad.works, false)
     assert.match(bad.text, why)
   }
+  // A setup of its own that does not come up is a mistake of the recipe as well.
+  const more = '"configuracoes":{"quebrada":{"descricao":"x","ambiente":{"PORTA":"x"}},'
+  writeFileSync(file, original.replace('"configuracoes":{', more))
+  const setup = await proveRecipe({ recipe: wrong, sources })
+  assert.equal(setup.works, false)
+  assert.match(setup.text, /Configuração quebrada:\nNÃO FUNCIONOU/)
   assert.equal((await proveRecipe({ recipe: root, sources })).works, false)
   assert.throws(() => checkRecipe({ restaurar: [] }, recipe), /"restaurar" não é um campo/)
 })

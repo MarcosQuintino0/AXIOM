@@ -1,25 +1,36 @@
 /*
  * The room of one investigation: the code, the request, the bench and the four commands. The
- * investigator asks, and AXIOM does and records. Nothing here interprets the words of the request.
+ * investigator works freely, and AXIOM does what it asks and records. Only after the first opinion
+ * it shows what may be missing. Nothing here interprets the words of the request.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 
-import { answerText } from './answer.js'
-import { type BenchPlace, Instance } from './bench.js'
-import { type Change, changesBetween, changesText, usesOf } from './changes.js'
+import { affectedProblems, type Extent, unseenChanges } from './affected.js'
+import { answerText, fitTexts, type Keep } from './answer.js'
+import { type BenchPlace, ended, Instance, type Ran } from './bench.js'
+import type { Change } from './changes.js'
 import { contains, copyRepository, folderName, git, renew } from './copies.js'
+import { chosenDelivery, type Delivery, noExtent, readDeliveries } from './deliveries.js'
 import { readGit } from './git-reader.js'
+import { judges, type Kind, type Opinion, readOpinion } from './opinion.js'
 import { aFewAtOnce, Pair } from './pair.js'
 import { PastRuns } from './past-runs.js'
-import { judges, type Opinion, type Plan, readOpinion, readPlan, standing } from './plan.js'
-import { type Reach, reachesOf, reachText } from './reach.js'
-import type { Recipe } from './recipe.js'
+import { type Recipe, setupOf } from './recipe.js'
 import { Repeats } from './repeats.js'
-import { review, type TestResult } from './review.js'
-import { flat, missingRules, readRules } from './rules.js'
-import type { SavedTests } from './saved.js'
+import {
+  goneFrom,
+  review,
+  type Suspected,
+  suspectedIn,
+  type TestResult,
+  withdrawnProblems,
+  withdrawnSuspicions,
+} from './review.js'
+import { missingRules, readRules } from './rules.js'
+import type { SavedTest, SavedTests } from './saved.js'
+import { secondLook } from './second-look.js'
 import { copyTest, textOfTest } from './test-files.js'
 import { wasWritten } from './written.js'
 
@@ -34,6 +45,8 @@ export interface RoomSettings {
   folder: string
   sources: readonly Source[]
   recipe: Recipe | undefined
+  /** Known when the request came from a ticket, so that no other answer escapes the comparison. */
+  kind?: Kind | undefined
   saved: SavedTests
   /** Folders with the documentation kept in the Acervo. */
   knowledge: readonly string[]
@@ -41,26 +54,35 @@ export interface RoomSettings {
   /** Called after each command, so that the panel shows what is happening. */
   onProgress: (text: string) => void
 }
-export interface Delivery {
-  repository: string
-  before: string | undefined
-  after: string
-}
 
 const deliveredIn = (list: readonly Delivery[]) =>
   list.map(({ repository, after }) => [repository, after])
 
 const unchecked = 'Falta rodar `conferir` com o parecer.'
-const asTicket = 'tratar o pedido como chamado'
+const unseen = 'Falta olhar o que a AXIOM mostrou e rodar `conferir` de novo.'
 const titleOf = (source: string, file: string) =>
   source.match(/^\s*\/\/\s*(.+)$/m)?.[1]?.trim() ?? file
+
+/** Name of a test of another investigation inside this one. */
+const keptId = (note: string) => `guardado-${note}`
+/** The record of a test that could not even start. */
+const neverRan = (folder: string, error: string): Ran => ({
+  steps: [],
+  checks: [],
+  videos: [],
+  error,
+  folder,
+  born: 0,
+  seeded: 0,
+  started: 0,
+  ended: 0,
+})
 
 /** State and commands of one investigation. */
 export class Room {
   deliveries: Delivery[] = []
-  changes: Change[] = []
-  private reaches: Reach[] = []
-  plan: Plan | undefined
+  /** What the delivery changed and who uses it. */
+  extent: Extent = noExtent
   opinion: Opinion | undefined
   readonly results = new Map<string, TestResult>()
   /** Every run, including the ones that a correction replaced. */
@@ -68,9 +90,13 @@ export class Room {
   /** What the last check of the opinion still asked for. Any new run asks for another check. */
   pending: string[] = [unchecked]
   private readonly past = new PastRuns()
-  private withdrawn: string[] = []
-  /** Whether some plan said that it is a ticket, which asks for more than a check before a release. */
-  private asTicket = false
+  /** What may be missing is shown once, after the investigator already has an opinion of its own. */
+  /** When the last step was shown: before the first test, without the memory, and after it. */
+  private readonly looked = new Set<'sem testes' | 'com testes'>()
+  /** Everything that an opinion already read as asked. */
+  private readonly demanded = new Set<string>()
+  /** What the last opinion suspected, and how many tests had run by then. */
+  private suspected: Suspected & { tests: number } = { titles: [], accused: 0, tests: 0 }
   private closed = false
   private pair: Pair | undefined
   private readonly repeats: Repeats
@@ -117,39 +143,20 @@ export class Room {
   }
 
   private dispatch(name: string, args: readonly string[]): Promise<string> {
-    if (this.closed) throw new Error('A investigação foi encerrada.')
+    if (this.closed) throw new Error(ended)
     if (name === 'ambiente') return this.environment(args)
-    if (name === 'plano') return this.planning(args)
     if (name === 'testar') return this.testing(args)
     if (name === 'conferir') return this.checking(args)
-    return Promise.resolve('Comandos: git, ambiente, plano, testar e conferir.')
+    return Promise.resolve('Comandos: git, ambiente, testar e conferir.')
   }
 
   // ------------------------------------------------------------------ ambiente
 
-  private async delivery(text: string, alone: boolean): Promise<Delivery & { note: string }> {
-    const { sources } = this.settings
-    const [first = '', rest] = text.split(/:(.+)/)
-    const named = rest ? sources.find(({ name }) => this.shortName(name) === first) : sources[0]
-    if (!named)
-      throw new Error(`Repositórios: ${sources.map((it) => this.shortName(it.name)).join(', ')}.`)
-    const [left = '', right] = (rest ?? first).split('..')
-    const code = this.codeOf(named.name)
-    const idOf = (it: string) =>
-      git(code, 'rev-parse', '--verify', '--end-of-options', `${it}^{commit}`)
-    const after = await idOf(right ?? left)
-    // The first commit has nothing before it, and a shallow copy does not know what it had.
-    if (alone) return { repository: named.name, before: undefined, after, note: '' }
-    const asked = await idOf(right === undefined ? `${after}^` : left)
-    if ((await git(code, 'rev-list', '--count', `${asked}..${after}`)) === '0')
-      throw new Error('A versão anterior já contém a entrega. Confira a ordem dos commits.')
-    // What others delivered meanwhile would look like something that this delivery removed.
-    const before = await git(code, 'merge-base', asked, after)
-    const note =
-      before === asked
-        ? ''
-        : `\nA versão ${asked.slice(0, 9)} tem mudanças que não estão na entrega. Por isso a anterior é ${before.slice(0, 9)}, de onde a entrega saiu.`
-    return { repository: named.name, before, after, note }
+  /** Every repository, with its name inside the room and its copy. */
+  private repositories() {
+    return this.settings.sources.map(({ name }) => {
+      return { name, short: this.shortName(name), copy: this.codeOf(name) }
+    })
   }
 
   private async copyVersions(version: 'anterior' | 'entregue') {
@@ -171,34 +178,19 @@ export class Room {
     const alone = args.includes('--sem-anterior')
     const wanted = args.filter((arg) => !arg.startsWith('--'))
     const chosen = wanted.length ? wanted : ['HEAD']
-    const found = await Promise.all(chosen.map((text) => this.delivery(text, alone)))
+    const repositories = this.repositories()
+    const found = await Promise.all(chosen.map((text) => chosenDelivery(text, alone, repositories)))
     await this.closeBench()
     this.past.restart(isDeepStrictEqual(deliveredIn(this.deliveries), deliveredIn(found)))
-    const deliveries = found.map(({ repository, before, after }) => ({ repository, before, after }))
-    // The changed lines and their rules are part of the plan, so another delivery asks for another one.
-    const planAgain = this.plan && !isDeepStrictEqual(this.deliveries, deliveries)
-    if (planAgain) this.dropPlan()
+    this.looked.clear()
     this.results.clear()
     this.repeats.clear()
     this.pending = [unchecked]
-    this.deliveries = deliveries
-    this.changes = []
-    this.reaches = []
-    const lists: string[] = []
-    for (const { repository, before, after, note } of found) {
-      if (!before) continue
-      const code = this.codeOf(repository)
-      const changes = await changesBetween(code, before, after)
-      this.changes.push(...changes)
-      const list = changesText(changes, await usesOf(code, after, changes))
-      const reaches = await reachesOf(code, after, changes)
-      this.reaches.push(...reaches)
-      lists.push(
-        `Mudanças em ${this.shortName(repository)} (${before.slice(0, 9)}..${after.slice(0, 9)}):${note}\n${list}${reaches.length ? `\n\nO valor novo também entra em linhas que não mudaram:\n${reachText(reaches)}` : ''}`,
-      )
-    }
-    if (planAgain) lists.push('O plano anterior não vale para esta comparação: entregue outro.')
-    return [await this.raise(alone), ...lists].join('\n\n')
+    this.deliveries = found.map(({ repository, before, after }) => ({ repository, before, after }))
+    const { text, ...extent } = await readDeliveries(found, repositories)
+    this.extent = extent
+    const shown = text && fitTexts([{ id: 'ambiente', text }], this.keepWhole)
+    return [await this.raise(alone), shown].filter(Boolean).join('\n\n')
   }
 
   private async raise(alone: boolean) {
@@ -209,16 +201,15 @@ export class Room {
     this.settings.onProgress('Subindo as versões do produto')
     const delivered = await this.copyVersions('entregue')
     const previous = alone ? undefined : await this.copyVersions('anterior')
-    if (this.closed) throw new Error('A investigação foi encerrada.')
+    if (this.closed) throw new Error(ended)
     this.pair = new Pair(
       new Instance(place, 'entregue', delivered),
       previous && new Instance(place, 'anterior', previous),
+      recipe.setups,
     )
     const both = alone ? '' : ' e anterior/'
-    return `${alone ? 'Só a versão entregue está subindo.' : 'As duas versões estão subindo, com os mesmos dados iniciais.'} O código já está em entregue/${both}. Não espere: leia o que falta, entregue o plano e escreva os testes. \`testar\` aguarda o que ainda não terminou.`
+    return `${alone ? 'Só a versão entregue está subindo.' : 'As duas versões estão subindo, com os mesmos dados iniciais.'} O código já está em entregue/${both}. Não espere: continue lendo e escreva os primeiros testes. \`testar\` aguarda o que ainda não terminou.`
   }
-
-  // --------------------------------------------------------------------- plano
 
   /** A file that the investigator wrote inside the room. */
   private inside(name: string | undefined) {
@@ -238,60 +229,6 @@ export class Room {
     }
   }
 
-  /** What it demanded stays, so that the next plan answers for it. */
-  private dropPlan() {
-    const demands = (this.plan?.items ?? []).filter(({ id }) => id.startsWith('E'))
-    this.withdrawn.push(...demands.map(({ text }) => text))
-    this.plan = undefined
-  }
-
-  private async planning([name]: readonly string[]) {
-    const plan = readPlan(this.json(name))
-    if (judges(plan.kind) && !this.deliveries.length)
-      throw new Error(
-        'Rode `ambiente` com a entrega antes do plano, porque o que mudou entra nele. Não achou a entrega? Use `ambiente --sem-anterior`, que sobe a versão mais nova.',
-      )
-    const said = JSON.stringify(plan)
-    this.pending = [unchecked]
-    this.dropPlan()
-    const texts = new Set(plan.items.map(({ text }) => flat(text)))
-    this.asTicket ||= plan.kind === 'chamado'
-    const open = this.withdrawn.filter((text) => text !== asTicket && !texts.has(flat(text)))
-    this.withdrawn = this.asTicket && plan.kind !== 'chamado' ? [...open, asTicket] : open
-    const code = this.settings.sources.map((it) => this.codeOf(it.name))
-    const documentation = readRules(code, this.settings.knowledge)
-    const { rules, others } = missingRules(documentation, this.changes, said)
-    const saved = this.settings.saved.related(this.changes, said)
-    const added = rules.map((rule, index) => ({
-      id: `R${index + 1}`,
-      text: `${rule.file}:${rule.line} ${rule.title} · ${rule.text.replaceAll(/\s+/g, ' ').slice(0, 500)}`,
-    }))
-    const kept = saved.map((test, index) => ({ id: `G${index + 1}`, text: test.title, test }))
-    for (const { test } of kept)
-      copyTest(
-        this.settings.saved.fileOf(test.id),
-        join(this.settings.folder, 'guardados', test.id),
-        `guardado-${test.id}.mjs`,
-      )
-    const extra = kept.map(({ id, text }) => ({ id, text }))
-    const always = standing(plan.kind, this.reaches)
-    this.plan = { ...plan, items: [...plan.items, ...always, ...added, ...extra] }
-    return Promise.resolve(
-      [
-        `Plano aceito: ${plan.items.map(({ id }) => id).join(', ')}.`,
-        always.length
-          ? `\nPerguntas de sempre. Responda cada uma com um teste, que pode ser um dos seus. Se não existe neste caso, use nao-se-aplica, com o motivo:\n${always.map(({ id, text }) => `${id} ${text}`).join('\n')}`
-          : '',
-        added.length
-          ? `\nRegras ligadas ao código que mudou e que o seu plano não cita. Teste a que fizer sentido. Às outras responda nao-se-aplica, com o motivo:\n${added.map((it) => `${it.id} ${it.text}`).join('\n')}${others ? `\nHá mais ${others} trechos parecidos na documentação.` : ''}`
-          : '\nNenhuma regra nova na documentação.',
-        kept.length
-          ? `\nTestes guardados de outras investigações que passam por aqui. Rode todos:\n${kept.map(({ id, text, test }) => `${id} guardados/${test.id}/guardado-${test.id}.mjs · ${text} · olhar: ${test.watch.join('; ')}`).join('\n')}`
-          : '',
-      ].join('\n'),
-    )
-  }
-
   // -------------------------------------------------------------------- testar
 
   private async testing(names: readonly string[]) {
@@ -299,22 +236,32 @@ export class Room {
     if (!pair) throw new Error('Suba as versões com `ambiente` antes de testar.')
     if (!names.length) throw new Error('Informe o arquivo do teste.')
     const files = names.map((name) => this.inside(name))
-    if (files.some((file) => !file.endsWith('.mjs')))
-      throw new Error('O arquivo do teste precisa terminar em .mjs.')
-    const results = await aFewAtOnce(files, this.settings.recipe?.together ?? 1, (file) =>
-      this.test(pair, file),
-    )
-    const text = answerText(results, (id, whole) => {
-      mkdirSync(join(this.settings.folder, 'saidas'), { recursive: true })
-      writeFileSync(join(this.settings.folder, 'saidas', `${id}.txt`), whole)
-    })
-    return text + this.repeats.learned()
+    // The name is also the key of each step in the opinion.
+    if (files.some((file) => !/^[\p{L}\p{N}_.-]+\.mjs$/u.test(basename(file))))
+      throw new Error(
+        'O arquivo do teste precisa terminar em .mjs e ter só letras, números, ponto e traço no nome.',
+      )
+    const results = await this.fewAtOnce(files, (file) => this.test(pair, file))
+    const goneOf = ({ id, after }: TestResult) => goneFrom(after, this.past.failed.get(id) ?? [])
+    return answerText(results, this.keepWhole, goneOf) + this.repeats.learned()
   }
 
-  private async test(pair: Pair, file: string): Promise<TestResult> {
+  /** A text that is too long for one answer stays in a file of the room. */
+  private readonly keepWhole: Keep = (id, whole) => {
+    mkdirSync(join(this.settings.folder, 'saidas'), { recursive: true })
+    writeFileSync(join(this.settings.folder, 'saidas', `${id}.txt`), whole)
+  }
+
+  private fewAtOnce<Item>(items: readonly Item[], work: (item: Item) => Promise<TestResult>) {
+    return aFewAtOnce(items, this.settings.recipe?.together ?? 1, work)
+  }
+
+  private async test(pair: Pair, file: string, saved = false): Promise<TestResult> {
+    if (this.closed) throw new Error(ended)
     const id = basename(file, '.mjs')
     const source = readFileSync(file, 'utf8')
-    const title = titleOf(source, id)
+    const setup = setupOf(source)
+    const title = titleOf(source, id) + (setup && ` [${setup}]`)
     this.settings.onProgress(`Testando: ${title}`)
     const turn = ++this.tests
     const folder = join(
@@ -332,6 +279,7 @@ export class Room {
       before,
       after,
       differences: await this.repeats.compare(pair, copy, [after, before]),
+      ...(saved && { saved }),
     }
     this.past.add(result, textOfTest(copy))
     this.past.swung(id, this.repeats.swung(copy, after))
@@ -346,28 +294,132 @@ export class Room {
 
   private async checking([name]: readonly string[]) {
     const opinion = readOpinion(this.json(name))
-    const problems = review({
-      plan: this.plan,
-      results: this.results,
-      opinion,
-      changes: this.changes,
-      failed: this.past.failed,
-      unstable: this.past.unstable,
-      withdrawn: this.withdrawn,
-      written: (source, sentence) => wasWritten(this.settings.folder, source, sentence),
-    })
-    this.pending = problems.length ? problems : await this.confirm(opinion)
+    const missing = await this.unseen(opinion)
+    const problems = this.reviewed(opinion)
+    if (problems.length) this.pending = problems
+    else this.pending = missing ? [unseen] : await this.confirm(opinion)
     this.opinion = opinion
+    for (const { text } of opinion.demands) this.demanded.add(text)
+    if (!this.erased(opinion).length)
+      this.suspected = { ...suspectedIn(opinion), tests: this.tests }
     if (!this.pending.length) return 'Parecer aceito. Termine com uma frase.'
-    return `Ainda falta:\n${this.pending.map((it) => `- ${it}`).join('\n')}\nResolva e rode \`conferir\` de novo.`
+    return [
+      ...(missing
+        ? [
+            `Antes de fechar, veja o que pode ter faltado. Isto aparece uma vez só.\n\n${missing}`,
+            'Teste o que fizer sentido, sem repetir o que já provou, e atualize o parecer.',
+          ]
+        : []),
+      ...(problems.length || !missing
+        ? [`Ainda falta:\n${this.pending.map((it) => `- ${it}`).join('\n')}`]
+        : []),
+      'Depois rode `conferir` de novo.',
+    ].join('\n\n')
   }
 
-  private confirm(opinion: Opinion) {
+  /** What may have been missed. It is shown once without any test and once after the tests. */
+  private async unseen(opinion: Opinion) {
+    const tested = this.results.size > 0
+    // Before the first test the memory cannot run, and the review already asks for one.
+    const early = this.pair && !tested && opinion.verdict !== 'inconclusivo'
+    const moment = tested ? 'com testes' : 'sem testes'
+    if (early || this.looked.has(moment)) return ''
+    const missing = await this.lookAgain(opinion)
+    this.looked.add(moment)
+    return missing
+  }
+
+  /** Suspicions that left the opinion while nothing was tested. */
+  private erased(opinion: Opinion) {
+    return this.tests > this.suspected.tests ? [] : withdrawnSuspicions(this.suspected, opinion)
+  }
+
+  private reviewed(opinion: Opinion) {
+    const { results, past, settings, extent } = this
+    const { kind, verdict } = opinion
+    const wanted = settings.kind ?? kind
+    return [
+      ...(kind === wanted ? [] : [`Este pedido é um ${wanted}, então "tipo" é ${wanted}`]),
+      ...review({
+        results,
+        opinion,
+        failed: past.failed,
+        unstable: past.unstable,
+        written: (source, sentence) => wasWritten(settings.folder, source, sentence),
+      }),
+      ...withdrawnProblems(this.demanded, opinion),
+      ...this.erased(opinion),
+      ...(judges(kind) && verdict !== 'inconclusivo'
+        ? affectedProblems(extent, opinion, results)
+        : []),
+    ]
+  }
+
+  /** What the memory, the documentation and the change say that the investigator did not. */
+  private async lookAgain(opinion: Opinion) {
+    const { sources, knowledge } = this.settings
+    // Without a delivery to judge, the last commit says nothing about the subject.
+    const changes = judges(opinion.kind) ? this.extent.changes : []
+    const own = [...this.results.values()]
+    const subject = [
+      JSON.stringify(opinion),
+      ...own.flatMap(({ title, after }) => [
+        title,
+        ...after.steps.map(({ label }) => label),
+        ...after.checks.map(({ name, rule }) => `${name} ${rule}`),
+      ]),
+    ].join('\n')
+    const documentation = readRules(
+      sources.map((it) => this.codeOf(it.name)),
+      knowledge,
+    )
+    const saved = await this.remember(changes, subject)
+    const near = missingRules(documentation, changes, subject)
+    // Who looks for defects and compares two versions wants to know what the newer one did.
+    const recent = opinion.kind === 'procura' ? unseenChanges(this.extent, opinion.affected) : []
+    const { suspicions } = opinion
+    return secondLook({ suspicions, recent, saved, keep: this.keepWhole, ...near })
+  }
+
+  /** Run again, in both versions, the tests of other investigations that go through the same place. */
+  private async remember(changes: readonly Change[], subject: string) {
+    const { pair, settings } = this
+    // Without any test of its own, the product may not even have come up.
+    if (!pair || !this.results.size) return []
+    const found = settings.saved.related(changes, subject)
+    if (found.length)
+      settings.onProgress(`Rodando ${found.length} testes guardados de outras investigações`)
+    return this.fewAtOnce(found, (note) => this.testSaved(pair, note))
+  }
+
+  /** An old test may ask for something that no longer exists, and that stops nobody else. */
+  private async testSaved(pair: Pair, { id: note, title }: SavedTest): Promise<TestResult> {
+    const id = keptId(note)
+    const folder = join(this.settings.folder, 'guardados', note)
+    try {
+      const file = copyTest(this.settings.saved.fileOf(note), folder, `${id}.mjs`)
+      return await this.test(pair, file, true)
+    } catch (error) {
+      if (this.closed) throw error
+      const why = error instanceof Error ? error.message : String(error)
+      const ran = neverRan(folder, why)
+      // What only the delivered version could not open says nothing about the previous one.
+      const both = this.deliveries.some((it) => it.before) && !why.includes('na entregue')
+      const before = both ? ran : undefined
+      const result = { id, title, before, after: ran, differences: [], saved: true }
+      this.results.set(id, result)
+      return result
+    }
+  }
+
+  /** The repetition may show that a defect is not what it seemed, so the opinion is read again. */
+  private async confirm(opinion: Opinion) {
     if (!this.pair) return []
-    return this.repeats.confirm(this.pair, opinion, this.results, {
+    const open = await this.repeats.confirm(this.pair, opinion, this.results, {
       fileOf: (id) => this.fileOf(id),
       onProgress: this.settings.onProgress,
     })
+    return open.length ? open : this.reviewed(opinion)
   }
 
   /** The copy that ran last. What the investigator edits afterwards is not in it. */
@@ -375,19 +427,17 @@ export class Room {
     return join(this.history.findLast((it) => it.id === id)?.folder ?? '', `${id}.mjs`)
   }
 
-  /** Keep the steps of the tests that the opinion uses. No result goes with them. */
+  /** Keep the steps of every test that says something. No result goes with them. */
   keepTests() {
-    const used = new Set(
-      [
-        ...Object.values(this.opinion?.answers ?? {}).flatMap(({ proofs }) => proofs),
-        ...(this.opinion?.defects ?? []).flatMap(({ proofs }) => proofs),
-      ].map(({ test }) => test),
-    )
-    return [...used].flatMap((id) => {
-      const result = this.results.get(id)
-      if (!result || result.after.error || !result.after.checks.length) return []
-      return [this.settings.saved.keep(this.fileOf(id), result.title, result.after, this.changes)]
-    })
+    const discarded = this.opinion?.discarded ?? {}
+    const { changes } = this.extent
+    return [...this.results.values()]
+      .filter(({ id, after }) => !discarded[id] && !after.error && after.checks.length)
+      .map(({ id, title, after, saved }) =>
+        saved
+          ? this.settings.saved.share(id.slice(keptId('').length), changes)
+          : this.settings.saved.keep(this.fileOf(id), title, after, changes),
+      )
   }
 
   private async closeBench() {

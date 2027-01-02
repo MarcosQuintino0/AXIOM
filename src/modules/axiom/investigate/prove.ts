@@ -43,16 +43,25 @@ export default async ({ pedir, ver }) => {
 const unproved =
   'A receita tem pessoas, mas não diz em "privado" um endereço que só responde a quem entrou. Sem ele não dá para provar que o login funciona.'
 
-/** The same visit from two clean starts. */
+/** The same visit from two clean starts, and then once in each other setup of the recipe. */
 async function visits(room: Room, recipe: Recipe, folder: string) {
-  writeFileSync(join(folder, 'trabalho', 'receita.mjs'), visit(recipe))
+  const file = join(folder, 'trabalho', 'receita.mjs')
+  const turns = [
+    ['Primeira partida do estado inicial', ''],
+    ['Segunda partida do estado inicial', ''],
+    ...Object.keys(recipe.setups).map((name) => [`Configuração ${name}`, name] as const),
+  ] as const
   const texts: string[] = []
-  for (const turn of ['Primeira', 'Segunda']) {
+  for (const [turn, setup] of turns) {
+    const chosen = setup && `export const configuracao = '${setup}'\n`
+    writeFileSync(file, visit(recipe) + chosen)
     const text = await room.command('testar', ['trabalho/receita.mjs'])
-    texts.push(`${turn} partida do estado inicial:\n${text}`)
+    texts.push(`${turn}:\n${text}`)
     const result = room.results.get('receita')
     const runs = [result?.before, result?.after]
-    const good = runs.every((ran) => ran && !ran.error && ran.checks.every((it) => it.passed))
+    // A setup that does not come up leaves the record of the turn before it.
+    const ran = !text.startsWith('NÃO FUNCIONOU')
+    const good = ran && runs.every((it) => it && !it.error && it.checks.every((ok) => ok.passed))
     if (!good) return { works: false, text: texts.join('\n\n') }
   }
   return { works: true, text: texts.join('\n\n') }

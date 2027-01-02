@@ -1,6 +1,7 @@
 /** Where a value that the delivery now computes in another way goes next, in lines that did not change. */
-import { type Change, functionName, isCode } from './changes.js'
+import { type Change, functionName } from './changes.js'
 import { gitText } from './copies.js'
+import { isCode } from './file-kinds.js'
 
 export interface Reach {
   file: string

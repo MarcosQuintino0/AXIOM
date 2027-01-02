@@ -40,7 +40,7 @@ export interface Spent {
 const allowed = ['Bash(node axiom.mjs *)', 'Edit(./trabalho/**)']
 const refused = [
   'Bash(git *)',
-  ...['codigo', 'anterior', 'entregue', 'chamados', 'acervo', 'guardados'].map(
+  ...['codigo', 'anterior', 'entregue', 'chamados', 'imagens', 'acervo', 'guardados', 'skills'].map(
     (folder) => `Edit(./${folder}/**)`,
   ),
   'Edit(./axiom.mjs)',

@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { readDiff } from '../../src/modules/axiom/investigate/changes.js'
-import { judges, standing } from '../../src/modules/axiom/investigate/plan.js'
+import { judges } from '../../src/modules/axiom/investigate/opinion.js'
 import { filledBy, reachOf } from '../../src/modules/axiom/investigate/reach.js'
+import { secondLook } from '../../src/modules/axiom/investigate/second-look.js'
 
 const panel = `class Panel
 {
@@ -99,7 +100,7 @@ void test('each language fills a name in its own way', () => {
     assert.deepEqual(filledBy(other), [])
 })
 
-void test('the plan of a ticket asks for what receives the new value', () => {
+void test('a change tells its new lines, and with nothing new the last step shows nothing', () => {
   const diff = `diff --git a/src/painel.php b/src/painel.php
 --- a/src/painel.php
 +++ b/src/painel.php
@@ -111,14 +112,16 @@ void test('the plan of a ticket asks for what receives the new value', () => {
 +two
 `
   assert.deepEqual(readDiff(diff)[0]?.lines, [6, 21, 22])
-  const reaches = [{ file: 'src/painel.php', names: ['$today'] }]
-  const items = standing('chamado', reaches)
-  assert.match(items.at(-1)?.text ?? '', /\$today em painel\.php/)
-  assert.equal(standing('conferencia', []).length, items.length - 1)
-  assert.match(standing('busca', reaches)[0]?.text ?? '', /texto difícil/)
-  assert.deepEqual(standing('pergunta', reaches), [])
-  assert.deepEqual(
-    ['chamado', 'conferencia', 'busca'].map((kind) => judges(kind as 'busca')),
-    [true, true, false],
-  )
+  const kinds = ['chamado', 'procura', 'pergunta'] as const
+  assert.deepEqual(kinds.map(judges), [true, false, false])
+  const empty = { recent: [], saved: [], rules: [], others: 0, keep: () => undefined }
+  assert.equal(secondLook({ ...empty, suspicions: [] }), '')
+  // The review already asks for the ones without a reason, so they are not repeated here.
+  const suspicions = [
+    { title: 'Fuso', why: '', blocked: 'o relógio é fixo' },
+    { title: 'Ordem', why: '', blocked: '' },
+  ]
+  const text = secondLook({ ...empty, suspicions })
+  assert.match(text, /há outro caminho para testar[^]*Fuso: o relógio é fixo/)
+  assert.doesNotMatch(text, /Ordem/)
 })

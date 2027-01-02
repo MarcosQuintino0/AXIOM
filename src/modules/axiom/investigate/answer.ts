@@ -1,16 +1,19 @@
 /** What the investigator reads after running tests. */
 import type { Ran } from './bench.js'
 import type { Difference } from './compare.js'
+import type { Check } from './kit.js'
 import { stoppedAlike } from './repeats.js'
 import type { TestResult } from './review.js'
 
 /** Letters that the client of the investigator shows of one answer, with some room to spare. */
 const longest = 25_000
 
-function shownValue(value: unknown) {
+function shownValue(value: unknown, most = 400) {
   const text = JSON.stringify(value ?? null)
-  return text.length > 400 ? `${text.slice(0, 400)}…` : text
+  return text.length > most ? `${text.slice(0, most)}…` : text
 }
+/** What the investigator asked to see comes almost whole, because the defect is in the details. */
+const longestShown = 4000
 
 /** What was on the screen when the test stopped, so that the next try already knows its names. */
 function lastScreen({ steps }: Ran) {
@@ -18,6 +21,13 @@ function lastScreen({ steps }: Ran) {
   if (!Array.isArray(body) || !body.length) return []
   const text = body.map((line) => `      ${String(line)}`).join('\n')
   return ['    A tela onde parou:', text.length > 2500 ? `${text.slice(0, 2500)}…` : text]
+}
+
+/** The step before a failed check was refused. The refusal may come from a wrong test. */
+function refusalText({ steps }: Ran, { after }: Check) {
+  const step = steps.findLast(({ n, status }) => n <= after && (status ?? 0) >= 400)
+  if (!step) return ''
+  return ` (antes, o passo ${step.n} ${step.label} foi recusado com ${step.status})`
 }
 
 function runText(name: string, ran: Ran) {
@@ -31,10 +41,10 @@ function runText(name: string, ran: Ran) {
         ? `${total} verificações passaram`
         : 'rodou, sem nenhuma verificação'
   const screen = ran.error ? lastScreen(ran) : []
-  const lines = failed.map(
-    ({ name: check, got, wanted }) =>
-      `    ✗ ${check}: obtido ${shownValue(got)}, esperado ${shownValue(wanted)}`,
-  )
+  const lines = failed.map((check) => {
+    const { name: title, got, wanted } = check
+    return `    ✗ ${title}: obtido ${shownValue(got)}, esperado ${shownValue(wanted)}${refusalText(ran, check)}`
+  })
   return [`  ${name}: ${state}`, ...lines, ...screen].join('\n')
 }
 
@@ -68,11 +78,26 @@ function slowText({ started, ended }: Ran) {
   ]
 }
 
+/** A failure that left the test is told at once, while the investigator still knows why. */
+function goneText(id: string, gone: readonly Check[]) {
+  if (!gone.length) return []
+  return [
+    `  Isto falhou antes na entregue, e agora saiu do teste ou espera outro valor. Se o produto está errado, é defeito. Se o teste estava errado, diga por quê em "explicacoes", na chave "sumiu ${id}":`,
+    ...gone.map(
+      ({ name, got, wanted }) =>
+        `    ${name}: obtido ${shownValue(got)}, esperado ${shownValue(wanted)}`,
+    ),
+  ]
+}
+
 /** What one test showed, as the investigator reads it. */
-function resultText({ id, title, before, after, differences: found }: TestResult) {
+export function resultText(
+  { id, title, before, after, differences: found }: TestResult,
+  gone: readonly Check[] = [],
+) {
   const shown = after.steps
     .filter(({ kind }) => kind === 'valor')
-    .map(({ label, body }) => `    ${label}: ${shownValue(body)}`)
+    .map(({ label, body }) => `    ${label}: ${shownValue(body, longestShown)}`)
   return [
     `${id} · ${title}`,
     // The same screen twice would only take room.
@@ -81,24 +106,28 @@ function resultText({ id, title, before, after, differences: found }: TestResult
       : []),
     runText('entregue', after),
     ...slowText(after),
+    ...goneText(id, gone),
     ...shown,
     comparisonText({ id, before, after, differences: found }),
   ].join('\n')
 }
 
+/** Receives the whole text of a test that did not fit. */
+export type Keep = (id: string, text: string) => void
+
 /**
- * The answer of one command. The client cuts a long one without saying what is missing, so here each
+ * Many tests in one answer. The client cuts a long one without saying what is missing, so here each
  * test keeps its part and `keep` receives the whole text.
  */
-export function answerText(
-  results: readonly TestResult[],
-  keep: (id: string, text: string) => void,
+export function fitTexts(
+  texts: readonly { id: string; text: string }[],
+  keep: Keep,
+  room: number = longest,
 ) {
-  const texts = results.map((result) => ({ id: result.id, text: resultText(result) }))
   const total = texts.reduce((sum, { text }) => sum + text.length, 0)
-  const share = Math.floor(longest / texts.length)
+  const share = Math.floor(room / texts.length)
   const fitted = ({ id, text }: { id: string; text: string }) => {
-    if (total <= longest || text.length <= share) return text
+    if (total <= room || text.length <= share) return text
     keep(id, text)
     const shown = text.slice(0, text.lastIndexOf('\n', share))
     const left = text.slice(shown.length + 1).split('\n').length
@@ -106,3 +135,14 @@ export function answerText(
   }
   return texts.map(fitted).join('\n\n')
 }
+
+/** The answer of one command. */
+export const answerText = (
+  results: readonly TestResult[],
+  keep: Keep,
+  goneOf: (result: TestResult) => readonly Check[] = () => [],
+) =>
+  fitTexts(
+    results.map((it) => ({ id: it.id, text: resultText(it, goneOf(it)) })),
+    keep,
+  )
