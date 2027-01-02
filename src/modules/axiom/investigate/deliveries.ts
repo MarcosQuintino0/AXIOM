@@ -49,7 +49,8 @@ export async function chosenDelivery(
   return { repository, before, after, note }
 }
 
-const noExtent: Extent = { changes: [], dependents: [] }
+/** What is known before any delivery. */
+export const noExtent: Extent = { changes: [], dependents: [], others: [] }
 
 /** Everything that changed and every place that uses it, also in the other repositories. */
 export async function readDeliveries(
@@ -62,7 +63,7 @@ export async function readDeliveries(
   for (const { repository, before, after, note } of chosen) {
     const found = repositories.find(({ name }) => name === repository)
     if (!before || !found) continue
-    const own = await changesBetween(found.copy, before, after)
+    const own = await changesBetween(found.copy, before, after, found.short)
     const used = await usesOf(found.copy, after, own)
     const reaches = await reachesOf(found.copy, after, own)
     changes.push(...own)
@@ -75,13 +76,15 @@ export async function readDeliveries(
     )
   }
   if (!changes.length) return { ...noExtent, text: texts.join('\n\n') }
-  const places = repositories.map(({ name, copy }) => {
-    return { copy, commit: chosen.find(({ repository }) => repository === name)?.after ?? 'HEAD' }
+  const places = repositories.map(({ name, short, copy }) => {
+    const commit = chosen.find(({ repository }) => repository === name)?.after ?? 'HEAD'
+    return { short, copy, commit }
   })
-  const dependents = await dependentsOf(places, changes, uses)
-  if (dependents.length)
-    texts.push(
-      `Estes arquivos usam os mesmos dados ou funções, achados pelo nome. Podem quebrar sem ter mudado:\n${dependentsText(dependents)}`,
+  const found = await dependentsOf(places, changes, uses)
+  // It comes first, because the list of changes may be longer than what one answer shows.
+  if (found.dependents.length)
+    texts.unshift(
+      `Estes arquivos usam os mesmos dados ou funções que mudaram, achados pelo nome. Podem quebrar sem ter mudado:\n${dependentsText(found)}`,
     )
-  return { changes, dependents, text: texts.join('\n\n') }
+  return { changes, ...found, text: texts.join('\n\n') }
 }

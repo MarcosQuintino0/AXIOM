@@ -23,13 +23,13 @@ Os textos ficam em [`skills/`](../src/modules/axiom/investigate/skills/base.md).
 
 ## O que acontece
 
-| Passo              | O que acontece                                                                                                                                                                                                                                             |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Entender           | A IA lê o pedido, as imagens e o código, e acha a entrega no Git. O Acervo e os chamados antigos ficam à mão, com um índice, para consultar quando precisar                                                                                                |
-| Subir as versões   | A AXIOM sobe a entregue e a anterior em cópias descartáveis, com os mesmos dados, enquanto a IA lê. Ela também lista o que mudou e os arquivos que usam o que mudou, mesmo em outro repositório                                                            |
-| Investigar         | A IA testa o que quiser, do jeito que quiser, e anota todo problema que achar. Cada teste roda nas duas versões, do estado inicial, e a AXIOM mostra tudo o que mudou. Um teste também pode criar os dados na versão anterior e abri-los na entregue       |
-| Ver o que faltou   | Só depois do primeiro parecer, a AXIOM roda os testes guardados de outras investigações e mostra o que deu diferente, falhou ou não rodou, e as regras que a IA não citou. Sem novidade, não mostra nada                                                   |
-| Conferir as provas | A AXIOM recusa o que os testes não sustentam e pede explicação do que sumiu de uma versão para a outra. Em um chamado, cada lugar que mudou ou que depende da mudança precisa de um teste ou de um motivo lido no código. Sem isso, o parecer não é aceito |
+| Passo              | O que acontece                                                                                                                                                                                                                                                                                                        |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Entender           | A IA lê o pedido, as imagens e o código, e acha a entrega no Git. O Acervo e os chamados antigos ficam à mão, com um índice, para consultar quando precisar                                                                                                                                                           |
+| Subir as versões   | A AXIOM sobe a entregue e a anterior em cópias descartáveis, com os mesmos dados, enquanto a IA lê. Ela também lista o que mudou e os arquivos que usam o que mudou, mesmo em outro repositório                                                                                                                       |
+| Investigar         | A IA testa o que quiser, do jeito que quiser, e anota todo problema que achar. Cada teste roda nas duas versões, do estado inicial, e a AXIOM mostra tudo o que mudou. Um teste também pode criar os dados na versão anterior e abri-los na entregue. Se a entregue nem abre com eles, isso já é um defeito com prova |
+| Ver o que faltou   | Só depois do primeiro parecer, a AXIOM roda os testes guardados de outras investigações e mostra o que deu diferente, falhou ou não rodou, e as regras que a IA não citou. Sem novidade, não mostra nada                                                                                                              |
+| Conferir as provas | A AXIOM recusa o que os testes não sustentam e pede explicação do que sumiu de uma versão para a outra. Em um chamado, cada lugar que mudou ou que depende da mudança precisa de um teste ou de um motivo lido no código. Sem isso, o parecer não é aceito                                                            |
 
 O código original só é lido. O teste não sai deste computador, e o sistema sob teste recebe uma rede que recusa a internet.
 
@@ -127,6 +127,7 @@ O [Acervo](acervo.md) ligado ao produto vai para a investigação separado por �
 
 - O terminal da IA é limitado por regras de comando do Claude Code e não substitui uma máquina isolada. O Git passa pela AXIOM, que só deixa ler.
 - O teste com dados da versão anterior só funciona quando o produto guarda tudo em arquivos de `{dados}`, ou quando a receita tem `guardar` e `repor`. Com banco só em memória, ele avisa que não dá.
-- A lista do que depende da mudança procura os nomes de dados das linhas alteradas em todos os repositórios. Uma ligação que não usa o nome, como um cálculo feito dentro do banco, depende da leitura da IA.
-- Sem a versão anterior, o parecer não diz se o defeito é novo.
+- A lista do que depende da mudança procura, em todos os repositórios, as funções e os nomes de dados das linhas alteradas. Ficam de fora os nomes de uma palavra só, como `total`, e os que aparecem em mais de um quinto dos arquivos. Uma ligação que não usa o nome, como um cálculo feito dentro do banco, depende da leitura da IA.
+- A lista mostra até 20 arquivos, do mais ligado ao menos ligado. Se a mudança chega em mais do que isso, o parecer diz quantos ninguém conferiu.
+- Sem a versão anterior, o parecer não diz se o defeito é novo, e a AXIOM não sabe o que mudou para cobrar cada lugar.
 - É preciso ter o Claude Code instalado e abrir o painel com `AXIOM_AGENTS=1`.

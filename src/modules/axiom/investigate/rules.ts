@@ -5,9 +5,10 @@
 import { readdirSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
-import { approvedOnly } from '../knowledge-text.js'
+import { approvedOnly, isStale } from '../knowledge-text.js'
 import type { Change } from './changes.js'
 import { readText } from './copies.js'
+import { document } from './file-kinds.js'
 import { rank, roots } from './words.js'
 
 export interface Rule {
@@ -18,9 +19,7 @@ export interface Rule {
 }
 
 /** What each file of the Acervo has. It points to the rules and is not one of them. */
-const index = 'indice.md'
-/** Files that explain the product to a person. */
-export const document = /\.(?:md|mdx|rst|adoc|txt|feature)$/i
+const index = '_indice.md'
 const notRule =
   /(?:^|\/)(?:changelog|license|licence|code_of_conduct|contributing|security|authors|notice|third[-_]party|agents|claude|gemini|skill)[^/]*$/i
 const ignored = new Set(['node_modules', 'vendor', 'dist', 'build', 'target'])
@@ -79,8 +78,13 @@ export const readRules = (repositories: readonly string[], knowledge: readonly s
 /** One line for each file of the Acervo, so that the investigator opens only the one it needs. */
 export function writeIndex(folder: string) {
   const lines = [...files(folder)].map((path) => {
-    const titles = [...readText(path).matchAll(/^#{1,6}\s+(.+)$/gm)].map(([, title = '']) => title)
-    return `- \`${relative(folder, path).replaceAll('\\', '/')}\`: ${titles.join(' · ')}`
+    const titles = readText(path)
+      .split(/^(?=#{1,6}\s)/m)
+      .flatMap((part) => {
+        const title = /^#{1,6}\s+(.+)/.exec(part)?.[1]
+        return title ? [title.trim() + (isStale(part) ? ' (vencida)' : '')] : []
+      })
+    return `- \`acervo/${relative(folder, path).replaceAll('\\', '/')}\`: ${titles.join(' · ')}`
   })
   writeFileSync(join(folder, index), ['# Índice do Acervo', '', ...lines, ''].join('\n'))
 }

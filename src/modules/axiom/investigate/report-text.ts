@@ -10,16 +10,18 @@ export interface StepGroup {
   label: string
   who: string
   sent: unknown
+  /** Done in the previous version, before the delivered one opened the same data. */
+  old: boolean
   times: number
   answers: { status: number | undefined; times: number }[]
 }
 /** Group the steps of one proof, in their order. */
 export function stepGroups(steps: Evidence['steps']): StepGroup[] {
   const groups: StepGroup[] = []
-  for (const { label, who, status, sent } of steps) {
+  for (const { label, who, status, sent, old = false } of steps) {
     const last = groups.at(-1)
-    const same = last?.label === label && last.who === who
-    const group = same ? last : { label, who, sent, times: 0, answers: [] }
+    const same = last?.label === label && last.who === who && last.old === old
+    const group = same ? last : { label, who, sent, old, times: 0, answers: [] }
     if (!same) groups.push(group)
     group.times++
     const answer = group.answers.find((it) => it.status === status)
@@ -29,9 +31,12 @@ export function stepGroups(steps: Evidence['steps']): StepGroup[] {
   return groups
 }
 
-function stepText({ label, who, sent, times, answers }: StepGroup) {
+/** Said beside a step that only happened in the previous version. */
+export const oldStep = 'na versão anterior'
+
+function stepText({ label, who, sent, old, times, answers }: StepGroup) {
   const answered = answers.map((it) => `${it.status ?? ''}${times > 1 ? ` (${it.times})` : ''}`)
-  return `${label}${who ? ` como ${who}` : ''}${sent ? ` ${show(sent)}` : ''}${times > 1 ? `, ${times} vezes` : ''} → ${answered.join(', ')}`
+  return `${old ? `${oldStep}: ` : ''}${label}${who ? ` como ${who}` : ''}${sent ? ` ${show(sent)}` : ''}${times > 1 ? `, ${times} vezes` : ''} → ${answered.join(', ')}`
 }
 
 /** Above what left in the same tests, beyond the value that proves the defect. */
@@ -154,11 +159,14 @@ export function reportText(report: Report) {
 }
 
 /** What one investigation proved, as a clue for another. What passed stays out: it may fail today. */
-export function pastText({ request, defects, at }: Report) {
+export function pastText({ request, defects, at, written }: Report) {
+  // An opinion that was not accepted may accuse without having proved.
+  const proved = written ? [] : defects.filter(({ evidence }) => evidence)
+  if (!proved.length) return ''
   return [
     `# Investigação da AXIOM em ${at.slice(0, 10)}`,
     request,
     '## Defeitos provados naquela versão',
-    defects.map(({ title, effect, rule }) => `- ${title}. ${effect} Regra: ${rule}`).join('\n'),
+    proved.map(({ title, effect, rule }) => `- ${title}. ${effect} Regra: ${rule}`).join('\n'),
   ].join('\n\n')
 }

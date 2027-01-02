@@ -33,6 +33,7 @@ const result = (id: string, before: Ran | undefined, after: Ran): [string, TestR
   { id, title: id, before, after, differences: [] },
 ]
 const change = (file: string, more: Partial<Change> = {}): Change => ({
+  repository: 'loja',
   file,
   functions: ['salvar'],
   lines: [1],
@@ -61,24 +62,71 @@ const results = new Map([
 ])
 const extent = {
   changes: [change('src/tarefa.go'), change('src/tarefa_test.go', { test: true })],
-  dependents: [{ file: 'web/Detalhe.vue', names: ['percent_done'] }],
+  dependents: [{ file: 'web/telas/Detalhe.vue', names: ['percent_done'] }],
+  others: [],
 }
 const problems = (...alcance: object[]) =>
-  affectedProblems(extent, opinionOf({ alcance }).affected, results).join('\n')
+  affectedProblems(extent, opinionOf({ alcance }), results).join('\n')
 
 void test('every changed file and every file that uses it needs a test or a reason', () => {
   const empty = problems()
-  assert.match(empty, /Isto mudou e não está[^]*src\/tarefa\.go \(salvar\)/)
-  assert.match(empty, /Isto usa o que mudou[^]*web\/Detalhe\.vue: percent_done/)
+  assert.match(empty, /Isto mudou e não está[^]*loja\/src\/tarefa\.go \(salvar\)/)
+  assert.match(empty, /Isto usa o que mudou[^]*web\/telas\/Detalhe\.vue: percent_done/)
   assert.doesNotMatch(empty, /tarefa_test/)
   const code = { onde: 'Tarefa', arquivos: ['codigo/loja/src/tarefa.go:12-20'], provas: ['muda'] }
   const screen = { onde: 'Detalhe', arquivos: ['web/'], nota: 'só mostra o valor' }
   assert.equal(problems(code, screen), '')
   assert.match(problems(code, { onde: 'Detalhe', arquivos: ['Detalhe.vue'] }), /está sem prova/)
   const never = { onde: 'Detalhe', arquivos: ['Detalhe.vue'], provas: ['outro'] }
-  assert.match(problems(code, never), /nenhuma prova de "Detalhe" rodou/)
+  assert.match(problems(code, never), /"Detalhe": o teste outro não rodou/)
   // Another file that only ends with the same letters is another place.
-  assert.match(problems(code, { ...screen, arquivos: ['OutroDetalhe.vue'] }), /web\/Detalhe\.vue/)
+  assert.match(
+    problems(code, { ...screen, arquivos: ['OutroDetalhe.vue'] }),
+    /web\/telas\/Detalhe\.vue/,
+  )
+})
+
+void test('a folder is read as the investigator sees it, and one file never answers for another', () => {
+  const both = {
+    changes: ['api', 'web'].map((repository) => change('src/index.ts', { repository })),
+    dependents: [{ file: 'web/packages/tela/src/index.ts', names: ['valor_pago'] }],
+    others: [],
+  }
+  const missing = (...arquivos: string[]) => {
+    const alcance = [{ onde: 'x', arquivos, nota: 'lido' }]
+    const text = affectedProblems(both, opinionOf({ alcance }), results).join('\n')
+    return [...text.matchAll(/^ {2}([^\s:]+)/gm)].map(([, file]) => file)
+  }
+  const all = ['api/src/index.ts', 'web/src/index.ts', 'web/packages/tela/src/index.ts']
+  assert.deepEqual(missing('outro.ts'), all)
+  assert.deepEqual(missing('codigo/api/src/index.ts'), all.slice(1))
+  assert.deepEqual(missing('codigo/web/packages/tela/src/index.ts:10'), all.slice(0, 2))
+  assert.deepEqual(missing(String.raw`C:\sala\entregue\web\src\index.ts`), [all[0], all[2]])
+  assert.deepEqual(missing('codigo/web/'), all.slice(0, 1))
+  assert.deepEqual(missing('packages/tela/'), all.slice(0, 2))
+  // The same path in two repositories does not say which one was seen.
+  assert.deepEqual(missing('src/index.ts'), all)
+  assert.deepEqual(missing('src/'), all)
+})
+
+void test('a test that was thrown away or stopped in the middle does not prove a place', () => {
+  const screen = { onde: 'Detalhe', arquivos: ['web/'], nota: 'só mostra' }
+  const code = { onde: 'Tarefa', arquivos: ['src/tarefa.go'], provas: ['muda'] }
+  const thrown = opinionOf({ alcance: [code, screen], descartados: { muda: 'dado errado' } })
+  assert.match(affectedProblems(extent, thrown, results).join('\n'), /muda está em descartados/)
+  const half = new Map([result('muda', ran(1), { ...ran(2), error: 'parou' })])
+  const work = opinionOf({ alcance: [code, screen] })
+  assert.match(affectedProblems(extent, work, half).join('\n'), /parou antes do fim/)
+})
+
+void test('everything of the product is asked for, and what nobody runs is not', () => {
+  const files = ['tela.html', 'V3__taxa.sql', 'conf.yml', 'LEIA.md', 'logo.png', '.github/ci.yml']
+  const changes = files.map((file) => change(file, { functions: [] }))
+  assert.deepEqual(unseenChanges({ changes, dependents: [], others: [] }, []), [
+    'loja/tela.html',
+    'loja/V3__taxa.sql',
+    'loja/conf.yml',
+  ])
 })
 
 void test('a change that no proof saw acting asks for the state where it acts, or for the reason', () => {
@@ -89,7 +137,7 @@ void test('a change that no proof saw acting asks for the state where it acts, o
   assert.equal(problems({ ...code, nota: 'só troca o nome de uma variável' }, screen), '')
   // Without a previous version there is nothing to compare.
   assert.equal(problems({ ...code, provas: ['sozinho'] }, screen), '')
-  assert.deepEqual(unseenChanges(extent, []), ['src/tarefa.go (salvar)'])
+  assert.deepEqual(unseenChanges(extent, []), ['loja/src/tarefa.go (salvar)'])
 })
 
 void test('a small new defect goes with the approval, and a serious one refuses it', () => {
@@ -128,8 +176,20 @@ void test('an accusation says how much it hurts and which rule it breaks', () =>
   assert.throws(() => opinionOf({ alcance: [{ provas: ['a'] }] }), /precisa de "onde"/)
 })
 
+void test('a step done in the previous version says so, and is not one with the same of the new one', () => {
+  const defect = sampleDefect()
+  const post = { label: 'POST /itens', who: 'ana', status: 201, sent: null }
+  const steps = [{ ...post, old: true as const }, post]
+  const evidence = { ...defect.evidence!, steps }
+  const text = reportText(sampleReport({ defects: [{ ...defect, evidence }] }))
+  assert.match(text, /1\. na versão anterior: POST \/itens[^]*2\. POST \/itens/)
+})
+
 void test('an earlier investigation leaves what it proved, and never what passed', () => {
   const text = pastText(sampleReport())
+  // What the investigator wrote and AXIOM did not accept proves nothing.
+  assert.equal(pastText(sampleReport({ written: 'reprovar' })), '')
+  assert.equal(pastText(sampleReport({ defects: [sampleDefect({ evidence: undefined })] })), '')
   assert.match(text, /procure bugs no carrinho[^]*O total <b>ignora<\/b>[^]*Regra: O total soma/)
   assert.doesNotMatch(text, /Somar um item|passou|Aprovado/)
   assert.match(reportText(sampleReport()), /Onde a mudança chega[^]*Testado: Carrinho/)
@@ -147,6 +207,24 @@ void test('the names of data are read from the changed lines, in one spelling', 
   const java = ['+    HashMap<String, Money> byOwner = loadOwners(order.totalPrice);']
   assert.deepEqual(diff('A.java', ...java), ['by_owner', 'total_price'])
   assert.deepEqual(diff('a.md', '+some_name'), [])
+})
+
+void test('what left, a new name and a name with a space are read from the change', () => {
+  const [gone] = readDiff(
+    'diff --git a/c.php b/c.php\n--- a/c.php\n+++ /dev/null\n@@ -1,2 +0,0 @@\n-  public static function calcular($a)\n-    return 1;\n',
+    'loja',
+  )
+  assert.deepEqual([gone?.file, gone?.functions], ['c.php', ['calcular']])
+  const java = '@@ -1 +1 @@\n-  private List<Visit> abertas(Owner owner) {\n+  // x\n'
+  const [method] = readDiff(`diff --git a/V.java b/V.java\n--- a/V.java\n+++ b/V.java\n${java}`)
+  assert.deepEqual(method?.functions, ['abertas'])
+  const moved =
+    'diff --git a/a.js b/b.js\nsimilarity index 100%\nrename from a.js\nrename to b.js\n'
+  assert.equal(readDiff(moved)[0]?.file, 'b.js')
+  const [spaced] = readDiff(
+    'diff --git a/Tela de nota.js b/Tela de nota.js\n--- a/Tela de nota.js\t\n+++ b/Tela de nota.js\t\n@@ -1 +1 @@\n+x.taxa_fixa = 1\n',
+  )
+  assert.deepEqual([spaced?.file, spaced?.data], ['Tela de nota.js', ['taxa_fixa']])
 })
 
 /** A server and a screen in two repositories, which spell the same data in two ways. */
@@ -189,9 +267,74 @@ void test('who uses the changed data is found in another repository and in anoth
     changes.map(({ file }) => file),
     ['tarefa.go'],
   )
-  assert.deepEqual(dependents, [{ file: 'Detalhe.vue', names: ['percent_done'] }])
-  assert.match(text, /Mudanças em api[^]*Podem quebrar sem ter mudado:\n- Detalhe\.vue/)
+  assert.deepEqual(dependents, [{ file: 'web/Detalhe.vue', names: ['percent_done'] }])
+  assert.match(text, /Podem quebrar sem ter mudado:\n- web\/Detalhe\.vue[^]*Mudanças em api/)
   await assert.rejects(chosenDelivery('outra:HEAD', false, repositories), /Repositórios: api, web/)
   const alone = await chosenDelivery('web:HEAD', true, repositories)
   assert.deepEqual((await readDeliveries([alone], repositories)).changes, [])
+})
+
+/** One repository with a file for each name, and the delivery over them. */
+function oneRepository(
+  context: { after: (work: () => void) => void },
+  before: Record<string, string>,
+  after: Record<string, string | undefined>,
+) {
+  const root = mkdtempSync(join(tmpdir(), 'axiom-usos-'))
+  context.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }))
+  const folder = join(root, 'original')
+  mkdirSync(folder)
+  git(folder, 'init', '-q', '-b', 'main')
+  for (const files of [before, after]) {
+    for (const [name, text] of Object.entries(files))
+      if (text === undefined) rmSync(join(folder, name))
+      else writeFileSync(join(folder, name), text)
+    git(folder, 'add', '-A')
+    git(folder, 'commit', '-qm', 'x')
+  }
+  const repository = { name: 'loja/app', short: 'app', copy: join(root, 'copia') }
+  return async () => {
+    await copyRepository(folder, repository.copy)
+    return readDeliveries([await chosenDelivery('HEAD', false, [repository])], [repository])
+  }
+}
+
+void test('the only reader of one name is listed, although another file shares many more', async (context) => {
+  const many = ['a_um', 'a_dois', 'a_tres', 'a_quatro', 'a_cinco', 'a_seis']
+  const read = oneRepository(
+    context,
+    {
+      'nota.js': '\n',
+      'desconto.js': '\n',
+      'calculo.js': 'export function antigo() {}\n',
+      'resumo.js': many.map((name) => `x.${name}\n`).join(''),
+      'boleto.js': 'y.taxaFixa\n',
+      'tela.js': "import { antigo } from './calculo.js'\n",
+      // Only the same letters, and not the same name.
+      'outra.js': 'z.taxafixa\n',
+    },
+    {
+      'nota.js': many.map((name) => `x.${name} = 1\n`).join(''),
+      'desconto.js': 'y.taxa_fixa = 2\n',
+      'calculo.js': undefined,
+    },
+  )
+  const { dependents, changes } = await read()
+  const files = dependents.map(({ file }) => file).toSorted()
+  assert.deepEqual(files, ['app/boleto.js', 'app/resumo.js', 'app/tela.js'])
+  assert.deepEqual(changes.find(({ file }) => file === 'calculo.js')?.functions, ['antigo'])
+})
+
+void test('a large delivery says how many places stayed out, and has no name too many', async (context) => {
+  const readers = Array.from({ length: 25 }, (_, n) => [`tela${n}.js`, 'x.valor_pago\n'] as const)
+  const quiet = Array.from({ length: 150 }, (_, n) => [`z${n}.js`, 'let a\n'] as const)
+  const names = Array.from({ length: 4000 }, (_, n) => `x.campo_muito_comprido_${n} = 1\n`)
+  const read = oneRepository(
+    context,
+    { 'pago.js': '\n', ...Object.fromEntries([...readers, ...quiet]) },
+    { 'pago.js': 'x.valor_pago = 1\n' + names.join('') },
+  )
+  const { dependents, others, text } = await read()
+  assert.deepEqual([dependents.length, others.length], [20, 5])
+  assert.match(text, /com um nome mais comum: app\/tela\d+\.js/)
 })

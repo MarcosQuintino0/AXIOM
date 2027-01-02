@@ -46,7 +46,7 @@ Dez sem perda ainda permitem uma perda real de até um em cada quatro. Vinte e n
 - **Nada que depende da mudança fica em silêncio.** Um dependente que ninguém olhou impede a aprovação.
 - **Quebra pequena não reprova sozinha.** Ela vira "aprovado com ressalva". Reprova quando o pedido não foi atendido, o uso comum parou, um dado se perdeu ou ficou errado, ou alguém viu ou fez o que não podia.
 - **O Acervo é consultado quando a IA precisa.** Há um índice curto, e ela abre só o que interessa. Regra vencida aparece marcada, sem valor. Todo defeito cita a regra ou diz que não há regra escrita. O próprio pedido também vale como regra.
-- **A memória só acrescenta teste.** Ela guarda passos, nunca "testado, sem defeito", e entra depois da investigação própria da IA.
+- **A memória só acrescenta teste.** Ela guarda passos, nunca "testado, sem defeito", e entra depois da investigação própria da IA. Os defeitos já provados em outras investigações ficam junto dos chamados antigos, para a IA consultar quando quiser. O que passou não aparece.
 - **O programa não sabe a resposta certa.** Ele roda os testes nas duas versões, grava o que aconteceu e recusa o que o parecer diz sem ter testado. A IA decide o que é certo, com o chamado, o Acervo e o código, e uma pessoa lê o parecer.
 - **Nenhum teto de tempo, ações ou custo, e nenhuma pergunta no meio.** Dúvida vira a melhor escolha e um registro no parecer.
 - **Nada de regra nova para cada defeito perdido.** Corrige-se a causa geral.

@@ -48,6 +48,8 @@ export interface Step {
   picture?: string
   /** Film of the same page. */
   video?: string
+  /** It happened in the previous version, and only the data came to this one. */
+  old?: true
 }
 export interface Check {
   name: string
@@ -187,7 +189,13 @@ class Session {
     const { born, seeded, old } = job
     const started = Date.now()
     const moments = { born, seeded, started, ended: started }
-    this.record = { steps: [...(old?.steps ?? [])], checks: [], error: '', videos: [], ...moments }
+    this.record = {
+      steps: (old?.steps ?? []).map((it) => ({ ...it, old: true })),
+      checks: [],
+      error: '',
+      videos: [],
+      ...moments,
+    }
     this.support = support
     this.main = Object.values(job.services)[0] ?? ''
   }

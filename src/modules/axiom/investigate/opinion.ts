@@ -95,7 +95,9 @@ function affected(value: unknown): Affected {
   const data = isRecord(value) ? value : { onde: value }
   const where = text(data.onde)
   if (!where)
-    throw new Error('Cada item de "alcance" precisa de "onde": o lugar que mudou ou que usa a mudança.')
+    throw new Error(
+      'Cada item de "alcance" precisa de "onde": o lugar que mudou ou que usa a mudança.',
+    )
   const proofs = texts(data.provas).map(proof)
   return { where, files: texts(data.arquivos), proofs, note: text(data.nota) }
 }

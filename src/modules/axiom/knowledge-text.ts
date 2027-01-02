@@ -3,6 +3,9 @@ import type { KnowledgeModel, Rule } from './knowledge-rules.js'
 
 /** Written beside everything that nobody approved yet. */
 const worthless = 'Não vale como resultado esperado.'
+const old = 'Regra vencida:'
+/** Whether this part of the document is a rule that no longer holds. */
+export const isStale = (text: string) => text.includes(old)
 
 const states: Readonly<Record<Rule['state'], string>> = {
   approved: 'Regra aprovada.',
@@ -16,7 +19,7 @@ function ruleText({ title, state, stale, approved, hypothesis, observed, contest
     `## ${title}`,
     statement?.text,
     [
-      stale ? `Regra vencida: ela mudou ou a fonte não existe mais. ${worthless}` : states[state],
+      stale ? `${old} ela mudou ou a fonte não existe mais. ${worthless}` : states[state],
       ...contests,
       ...observed.map(({ text }) => `Observado: ${text}`),
       statement && `Fonte: ${statement.origin}.`,

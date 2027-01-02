@@ -128,7 +128,8 @@ export class Investigations {
     const past = this.files.list().flatMap(({ id, ticket, outcome }) => {
       if (!outcome?.defects || (own && ticket?.id === own)) return []
       const report = this.files.report(id)
-      return report ? [{ code: `AXIOM-${id}`, text: pastText(report) }] : []
+      const text = report && pastText(report)
+      return text ? [{ code: `AXIOM-${id}`, text }] : []
     })
     return [...read, ...past]
   }

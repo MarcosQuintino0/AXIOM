@@ -145,7 +145,10 @@ export function isAsked(
 }
 
 /** What stops a proof from proving anything. */
-function unfit({ test, check }: Proof, { results, opinion }: Case) {
+export function unfit(
+  { test, check }: Proof,
+  { results, opinion }: { results: Results; opinion: Pick<Opinion, 'discarded'> },
+) {
   const found = results.get(test)
   if (!found) return `o teste ${test} não rodou`
   if (opinion.discarded[test]) return `o teste ${test} está em descartados`

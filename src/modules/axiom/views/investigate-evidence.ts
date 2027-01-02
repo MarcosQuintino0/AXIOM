@@ -4,7 +4,7 @@ import { film, moments } from '../design/proof.js'
 import { block, disclosure } from '../design/v2-detail.js'
 import { plural } from '../format.js'
 import { type Defect, type Evidence, originText } from '../investigate/report.js'
-import { lostText, type StepGroup, stepGroups } from '../investigate/report-text.js'
+import { lostText, oldStep, type StepGroup, stepGroups } from '../investigate/report-text.js'
 
 const longest = 600
 /** A value of the record for a person. Text stays as the product answered it. */
@@ -102,14 +102,14 @@ function beforeText({ before, after, wanted }: Evidence) {
 }
 
 const shortList = 6
-function stepLine({ label, who, sent, times, answers }: StepGroup) {
+function stepLine({ label, who, sent, old, times, answers }: StepGroup) {
   const answered = answers
     .filter(({ status }) => status !== undefined)
     .map((answer) => `${answer.status}${times > 1 ? ` (${answer.times})` : ''}`)
   const again = times > 1 ? `, ${times} vezes` : ''
   const result = answered.length ? ` → ${answered.join(', ')}` : ''
   return {
-    label: `${label}${who && ` como ${who}`}${again}${result}`,
+    label: `${label}${who && ` como ${who}`}${old ? `, ${oldStep}` : ''}${again}${result}`,
     notes: sent === undefined || sent === null ? [] : [`Enviado: ${shown(sent)}`],
   }
 }

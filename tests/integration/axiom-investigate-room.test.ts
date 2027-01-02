@@ -40,6 +40,7 @@ function prepareWith({ recipe }: Product, code: string) {
 /** What the delivery of the synthetic product changes, so that its old tests come back. */
 const touched = [
   {
+    repository: 'loja',
     file: 'servidor.mjs',
     functions: [],
     data: [],
@@ -221,6 +222,24 @@ export default async ({ pedir, ver, antigo }) => {
   write('parado.mjs', old.replace('return { id: corpo.id }', "throw new Error('sem item')"))
   const stopped = await room.command('testar', ['trabalho/parado.mjs'])
   assert.match(stopped, /PAROU: linha 4: sem item[^]*Parou no mesmo lugar nas duas versões/)
+  // What only breaks when the delivered version opens the old data is a defect with proof.
+  write('formato.mjs', old.replaceAll('frágil', 'formato antigo'))
+  const broken = await room.command('testar', ['trabalho/formato.mjs'])
+  assert.match(broken, /entregue: 1 de 1 verificações falharam[^]*não abriu[^]*registro antigo sem/)
+  const opens = 'formato: o sistema abre com os dados da versão anterior'
+  write('parecer.json', {
+    tipo: 'chamado',
+    entendi: 'dado antigo',
+    veredito: 'reprovar',
+    resumo: 'Não abre com dado antigo.',
+    pedido: [{ exige: 'abrir', nota: 'não abre' }],
+    alcance: [{ onde: 'Carrinho', arquivos: ['codigo/loja/'], provas: ['formato'] }],
+    defeitos: [{ titulo: 'Não abre', gravidade: 'grave', regra: 'x', provas: [opens] }],
+    explicacoes: { reproducao: 'ninguém reclamou' },
+    descartados: { antigo: 'outro assunto', parado: 'parou' },
+  })
+  await room.command('conferir', ['trabalho/parecer.json'])
+  assert.match(await room.command('conferir', ['trabalho/parecer.json']), /Parecer aceito/)
   // The next test starts again from the initial data.
   write(
     'limpo.mjs',

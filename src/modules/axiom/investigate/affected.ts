@@ -4,33 +4,61 @@
  */
 import { isDeepStrictEqual } from 'node:util'
 
-import { type Change, isCode } from './changes.js'
-import type { Dependent } from './dependents.js'
-import type { Affected } from './opinion.js'
-import { matched, type Results, type TestResult, twin } from './review.js'
+import { type Change, placeOf } from './changes.js'
+import type { Dependents } from './dependents.js'
+import { hasData, isProduct } from './file-kinds.js'
+import type { Affected, Opinion } from './opinion.js'
+import { type Results, type TestResult, twin, unfit } from './review.js'
 
 /** Where the delivery reaches, as AXIOM found it in the code. */
-export interface Extent {
+export interface Extent extends Dependents {
   changes: readonly Change[]
-  dependents: readonly Dependent[]
 }
+type Work = Pick<Opinion, 'affected' | 'discarded'>
 
-/** `codigo/web/src/a.ts:12` and `src/a.ts` are the same file. */
+/** `codigo/web/src/a.ts:12` is `web/src/a.ts`. */
 const bare = (path: string) =>
   path
     .replaceAll('\\', '/')
+    .replace(/^.*\/(?=(?:codigo|anterior|entregue)\/)/, '')
     .replace(/^(?:\.?\/)?(?:codigo|anterior|entregue)\//, '')
     .replace(/:\d+(?:-\d+)?$/, '')
+const repositoryOf = (place: string) => place.slice(0, place.indexOf('/'))
+const insideOf = (place: string) => place.slice(place.indexOf('/') + 1)
 
-/** Whether one path of the opinion is this file, or a folder around it. */
-function covers(path: string, file: string) {
+/** The files that one path of the opinion means. A path that fits two places means none of them. */
+function meant(path: string, places: readonly string[]): readonly string[] {
   const name = bare(path)
-  if (!name || name === '/') return false
-  if (name.endsWith('/')) return `/${file}`.includes(`/${name.replace(/^\//, '')}`)
-  return `/${name}`.endsWith(`/${file}`) || `/${file}`.endsWith(`/${name}`)
+  if (!name || name === '/') return []
+  const folder = name.endsWith('/')
+  const ways: ((place: string) => boolean)[] = folder
+    ? [
+        (it) => it.startsWith(name),
+        (it) => insideOf(it).startsWith(name),
+        (it) => it.includes(`/${name}`),
+      ]
+    : [(it) => it === name, (it) => insideOf(it) === name, (it) => it.endsWith(`/${name}`)]
+  const found = ways.map((fits) => places.filter(fits)).find(({ length }) => length) ?? []
+  const apart = new Set(folder ? found.map(repositoryOf) : found)
+  return apart.size === 1 ? found : []
 }
-const placesOf = (file: string, affected: readonly Affected[]) =>
-  affected.filter(({ files }) => files.some((path) => covers(path, file)))
+
+const changedFiles = ({ changes }: Extent) => changes.filter(({ file }) => isProduct(file))
+
+/** In each file that the delivery reaches, the items of the opinion that speak of it. */
+function itemsByPlace(extent: Extent, affected: readonly Affected[]) {
+  const places = [
+    ...new Set([
+      ...changedFiles(extent).map(placeOf),
+      ...extent.dependents.map(({ file }) => file),
+    ]),
+  ]
+  const items = new Map(places.map((place) => [place, new Set<Affected>()]))
+  for (const item of affected)
+    for (const path of item.files)
+      for (const place of meant(path, places)) items.get(place)?.add(item)
+  return items
+}
 
 /** Whether the two versions answered something different to this test. */
 const answersApart = (result: TestResult) =>
@@ -40,27 +68,35 @@ const answersApart = (result: TestResult) =>
     return !old || old.passed !== check.passed || !isDeepStrictEqual(old.got, check.got)
   })
 
-const changedCode = ({ changes }: Extent) =>
-  changes.filter(({ file, test, generated }) => !test && !generated && isCode(file))
+const described = (change: Change) => {
+  const { functions } = change
+  return placeOf(change) + (functions.length ? ` (${functions.slice(0, 8).join(', ')})` : '')
+}
 
-const described = ({ file, functions }: Change) =>
-  functions.length ? `${file} (${functions.slice(0, 8).join(', ')})` : file
-
-/** Changed code that the opinion does not mention. */
-export const unseenChanges = (extent: Extent, affected: readonly Affected[]) =>
-  changedCode(extent)
-    .filter(({ file }) => !placesOf(file, affected).length)
+/** Changed files that the opinion does not mention. */
+export function unseenChanges(extent: Extent, affected: readonly Affected[]) {
+  const items = itemsByPlace(extent, affected)
+  return changedFiles(extent)
+    .filter((change) => !items.get(placeOf(change))?.size)
     .map(described)
+}
+
+/** The tests of one item that ran until the end and that the investigator did not throw away. */
+export const goodProofs = ({ proofs }: Affected, results: Results, { discarded }: Work) =>
+  proofs.filter((proof) => !unfit(proof, { results, opinion: { discarded } }))
 
 /** Changed code whose proofs answer the same in both versions, and nobody says why. */
-function silentChanges(extent: Extent, affected: readonly Affected[], results: Results) {
-  return changedCode(extent)
-    .filter(({ file }) => {
-      const places = placesOf(file, affected)
-      const tests = places.flatMap(({ proofs }) => proofs).map(({ test }) => results.get(test))
-      const compared = tests.filter((it) => it?.before)
-      if (!compared.length || places.some(({ note }) => note)) return false
-      return !compared.some((it) => it && answersApart(it))
+function silentChanges(extent: Extent, work: Work, results: Results) {
+  const items = itemsByPlace(extent, work.affected)
+  return changedFiles(extent)
+    .filter((change) => {
+      const own = [...(items.get(placeOf(change)) ?? [])]
+      if (!hasData(change.file) || own.some(({ note }) => note)) return false
+      const tests = own.flatMap((item) => goodProofs(item, results, work))
+      const compared = tests
+        .flatMap(({ test }) => results.get(test) ?? [])
+        .filter((it) => it.before)
+      return compared.length > 0 && !compared.some(answersApart)
     })
     .map(described)
 }
@@ -69,36 +105,37 @@ const listed = (title: string, lines: readonly string[]) =>
   lines.length ? [`${title}\n${lines.map((line) => `  ${line}`).join('\n')}`] : []
 
 /** A place needs a test that ran, or what the code says about it. */
-const emptyPlaces = (affected: readonly Affected[], results: Results) =>
-  affected.flatMap(({ where, proofs, note }) => {
-    const ran = proofs.some((proof) => matched(proof, results).length)
-    if (ran || (!proofs.length && note)) return []
-    return proofs.length
-      ? [`Em "alcance", nenhuma prova de "${where}" rodou com uma verificação`]
-      : [
-          `Em "alcance", "${where}" está sem prova. Teste, ou diga em "nota" o que o código dele mostra. Se a tela não roda aqui, leia o que ela guarda e envia e repita os mesmos pedidos no servidor`,
-        ]
+const emptyPlaces = (work: Work, results: Results) =>
+  work.affected.flatMap((item) => {
+    const { where, proofs, note } = item
+    if (goodProofs(item, results, work).length || (!proofs.length && note)) return []
+    if (!proofs.length)
+      return [
+        `Em "alcance", "${where}" está sem prova. Teste, ou diga em "nota" o que o código dele mostra. Se a tela não roda aqui, leia o que ela guarda e envia e repita os mesmos pedidos no servidor`,
+      ]
+    const opinion = { discarded: work.discarded }
+    return [
+      `Em "alcance", "${where}": ${proofs.map((proof) => unfit(proof, { results, opinion })).join('; ')}`,
+    ]
   })
 
 /** What an opinion about a delivery still has to say about the places that it reaches. */
-export function affectedProblems(
-  extent: Extent,
-  affected: readonly Affected[],
-  results: Results,
-): string[] {
-  const unseen = extent.dependents.filter(({ file }) => !placesOf(file, affected).length)
+export function affectedProblems(extent: Extent, work: Work, results: Results): string[] {
+  const items = itemsByPlace(extent, work.affected)
+  const unseen = extent.dependents.filter(({ file }) => !items.get(file)?.size)
   return [
-    ...listed('Isto mudou e não está nos "arquivos" de nenhum item de "alcance":', [
-      ...unseenChanges(extent, affected),
-    ]),
+    ...listed(
+      'Isto mudou e não está nos "arquivos" de nenhum item de "alcance". Escreva o caminho como aparece aqui, ou a pasta com `/` no fim:',
+      unseenChanges(extent, work.affected),
+    ),
     ...listed(
       'Isto usa o que mudou e não está em "alcance". Abra cada um: se ele grava, lê ou recalcula o dado, teste. Se só tem um nome igual, junte todos em um item com a nota:',
       unseen.map(({ file, names }) => `${file}: ${names.slice(0, 6).join(', ')}`),
     ),
     ...listed(
       'Isto mudou, e as provas dele responderam igual nas duas versões. Ache o estado ou a entrada em que a mudança age, ou diga em "nota" por que o efeito não dá para ver:',
-      silentChanges(extent, affected, results),
+      silentChanges(extent, work, results),
     ),
-    ...emptyPlaces(affected, results),
+    ...emptyPlaces(work, results),
   ]
 }

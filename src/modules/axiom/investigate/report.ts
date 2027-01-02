@@ -1,9 +1,11 @@
 /** The opinion for a person. Only what ran appears as proof. */
 import { join, relative } from 'node:path'
 
+import { goodProofs } from './affected.js'
 import type { Spent } from './agent.js'
 import type { Ran } from './bench.js'
 import type { Delivery } from './deliveries.js'
+import { mostDependents } from './dependents.js'
 import type { Check, Step } from './kit.js'
 import type { Accusation, Kind, Suspicion, Verdict } from './opinion.js'
 import {
@@ -12,7 +14,6 @@ import {
   isAsked,
   isBlamed,
   lossKind,
-  matched,
   type Origin,
   originOf,
   regressions,
@@ -28,7 +29,7 @@ import type { Room } from './room.js'
 export interface Evidence {
   test: string
   title: string
-  steps: Pick<Step, 'label' | 'who' | 'status' | 'sent'>[]
+  steps: Pick<Step, 'label' | 'who' | 'status' | 'sent' | 'old'>[]
   before: unknown
   after: unknown
   wanted: unknown
@@ -144,9 +145,10 @@ function evidenceOf(accusation: Accusation, results: Results, root: string): Evi
     title: result.title,
     steps: result.after.steps
       .filter(({ n, kind }) => n <= after.after && kind === 'pedido')
-      .map(({ label, who, status, sent }) => ({
+      .map(({ label, who, status, sent, old }) => ({
         label,
         who,
+        ...(old && { old }),
         ...(status !== undefined && { status }),
         sent,
       })),
@@ -186,6 +188,7 @@ interface Ending {
 function notesOf({ room, spent, untouched }: Ending) {
   const compared = room.deliveries.some(({ before }) => before)
   const kind = room.opinion?.kind
+  const { dependents, others } = room.extent
   const notes: [boolean, string][] = [
     [Boolean(spent.problem), `A conversa terminou antes do fim: ${spent.problem}`],
     [!compared && kind !== 'pergunta', 'Sem versão anterior, a regressão não foi comparada.'],
@@ -194,6 +197,10 @@ function notesOf({ room, spent, untouched }: Ending) {
       'Nenhum teste mostrou o problema do pedido na versão anterior.',
     ],
     [!untouched, 'O repositório original mudou durante a investigação.'],
+    [
+      kind === 'chamado' && dependents.length >= mostDependents && others.length > 0,
+      `A mudança chega em muitos lugares. Mais ${others.length} arquivos usam nomes que mudaram e ninguém conferiu: ${others.slice(0, 10).join(', ')}${others.length > 10 ? ' e outros' : ''}.`,
+    ],
   ]
   return [
     ...room.pending.map((it) => `Ficou sem resolver: ${it}`),
@@ -263,7 +270,15 @@ const reduced = (it: Accusation, { results }: Room) =>
 function conclusions(room: Room, root: string) {
   const { opinion, results } = room
   if (!opinion)
-    return { items: [], affected: [], defects: [], cautions: [], suspicions: [], discarded: [], explained: [] }
+    return {
+      items: [],
+      affected: [],
+      defects: [],
+      cautions: [],
+      suspicions: [],
+      discarded: [],
+      explained: [],
+    }
   const detailed = (it: Accusation): Defect => ({
     ...it,
     asked: isAsked(it, { results, opinion }),
@@ -279,10 +294,10 @@ function conclusions(room: Room, root: string) {
       already: alreadyWorked(demand, results),
       note: demand.note,
     })),
-    affected: opinion.affected.map(({ where, proofs, note }) => ({
-      where,
-      tested: proofs.some((proof) => matched(proof, results).length),
-      note,
+    affected: opinion.affected.map((item) => ({
+      where: item.where,
+      tested: goodProofs(item, results, opinion).length > 0,
+      note: item.note,
     })),
     defects: opinion.defects.map(detailed),
     cautions: opinion.cautions.map(detailed),

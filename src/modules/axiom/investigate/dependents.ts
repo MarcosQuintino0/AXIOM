@@ -3,58 +3,58 @@
  * name, and a piece of data by any spelling of its name, because a screen calls `percentDone` what
  * the server calls `percent_done`. The list is a place to look, and never says that something broke.
  */
-import { type Change, isCode, isOwn, type Use } from './changes.js'
-import { gitResult, gitText } from './copies.js'
+import { type Change, placeOf, type Use } from './changes.js'
+import { gitText } from './copies.js'
+import { hasData, isProduct } from './file-kinds.js'
+import { linesWith } from './grep.js'
 
 export interface Dependent {
+  /** With the repository before it, as in `web/src/a.ts`. */
   file: string
   /** Changed names that appear in the file. */
   names: string[]
 }
+export interface Dependents {
+  dependents: Dependent[]
+  /** What also shares a name and stayed out of the list, the nearest first. */
+  others: string[]
+}
 /** One repository at the version where the delivery is. */
 interface Place {
+  short: string
   copy: string
   commit: string
 }
 
-/** Files that also show or keep data, although Git does not know their functions. */
-const template = /\.(?:tpl|html?|svelte|astro|jsp|twig|erb|cshtml|graphql|proto)$/i
-const isReader = (file: string) => (isCode(file) || template.test(file)) && isOwn(file)
+const isReader = (file: string) => hasData(file) && isProduct(file)
+/** `percent_done` and `percentDone`, and never a word that only has the same letters. */
+const joined = /_|[a-z\d][A-Z]/
 const plain = (name: string) => name.replaceAll('_', '').toLowerCase()
 
 /** A name that is almost everywhere says nothing about this change. */
 const mostShare = 0.2
-const fewest = 5
-/** Files with less than this part of the best score only share one common name. */
+/** With so few files, each one may be the only place that uses the name. */
+const few = 5
+/** Files with less than this part of the best score only share common names. */
 const nearBest = 0.4
-const shown = 10
-
-async function grep({ copy, commit }: Place, names: readonly string[]) {
-  const pattern = names.map((name) => name.replaceAll('_', '_?')).join('|')
-  const options = ['-I', '-i', '-o', '-w', '-E', '--null', '--full-name']
-  // It ends with 1 when nothing was found, and the list is then empty.
-  const found = await gitResult(copy, 'grep', ...options, pattern, commit)
-  return found.stdout
-    .toString('utf8')
-    .split('\n')
-    .flatMap((line) => {
-      const [place = '', name] = line.split('\0')
-      return name ? [{ file: place.slice(commit.length + 1), name: plain(name) }] : []
-    })
-}
+/** With more than this, nobody would open each one. */
+export const mostDependents = 20
 
 /** In each name, the files that use it. */
 async function filesByName(places: readonly Place[], changes: readonly Change[]) {
   const names = new Map(changes.flatMap(({ data }) => data).map((name) => [plain(name), name]))
   const files = new Map<string, Set<string>>()
-  if (!names.size) return files
-  for (const place of places)
-    for (const { file, name } of await grep(place, [...names.values()])) {
-      const known = names.get(name)
-      if (known && isReader(file)) files.set(known, (files.get(known) ?? new Set()).add(file))
+  const patterns = [...names.values()].map((name) => name.replaceAll('_', '_?'))
+  for (const { short, copy, commit } of places)
+    for (const line of await linesWith(copy, commit, patterns, '-i', '-o', '--null')) {
+      const [file = '', found = ''] = line.split('\0')
+      const name = joined.test(found) ? names.get(plain(found)) : undefined
+      if (name && isReader(file)) add(files, name, placeOf({ repository: short, file }))
     }
   return files
 }
+const add = (files: Map<string, Set<string>>, name: string, file: string) =>
+  void files.set(name, (files.get(name) ?? new Set()).add(file))
 
 async function readersIn({ copy, commit }: Place) {
   const names = await gitText(copy, 'ls-tree', '-r', '--name-only', commit)
@@ -66,31 +66,47 @@ export async function dependentsOf(
   places: readonly Place[],
   changes: readonly Change[],
   uses: readonly Use[],
-): Promise<Dependent[]> {
+): Promise<Dependents> {
   const own = changes.filter(({ test, generated }) => !test && !generated)
   const files = await filesByName(places, own)
-  for (const { name, files: users } of uses) files.set(name, new Set(users.filter(isReader)))
+  for (const { name, files: users } of uses)
+    for (const file of users.filter(isReader)) add(files, name, file)
   const sizes = await Promise.all(places.map(readersIn))
   const total = sizes.reduce((sum, size) => sum + size, 0)
-  const touched = new Set(changes.map(({ file }) => file))
-  const scores = new Map<string, { score: number; names: string[] }>()
+  const touched = new Set(changes.map(placeOf))
+  const found = new Map<string, Dependent & { score: number; only: boolean }>()
   for (const [name, users] of files) {
-    if (users.size > Math.max(fewest, total * mostShare)) continue
+    if (users.size > Math.max(few, total * mostShare)) continue
     for (const file of users) {
-      const { score, names } = scores.get(file) ?? { score: 0, names: [] }
-      scores.set(file, { score: score + Math.log(total / users.size), names: [...names, name] })
+      if (touched.has(file)) continue
+      const known = found.get(file) ?? { file, names: [], score: 0, only: false }
+      found.set(file, {
+        file,
+        names: [...known.names, name],
+        score: known.score + Math.log(total / users.size),
+        only: known.only || users.size <= few,
+      })
     }
   }
-  const order = [...scores]
-    .filter(([file]) => !touched.has(file))
-    .toSorted(([, one], [, two]) => two.score - one.score)
-  const best = order[0]?.[1].score ?? 0
-  return order
-    .filter(([, { score }]) => score >= best * nearBest)
-    .slice(0, shown)
-    .map(([file, { names }]) => ({ file, names }))
+  const order = [...found.values()].toSorted((one, two) => two.score - one.score)
+  const best = order[0]?.score ?? 0
+  const near = order
+    .filter(({ score, only }) => only || score >= best * nearBest)
+    .slice(0, mostDependents)
+  const listed = new Set(near.map(({ file }) => file))
+  return {
+    dependents: near.map(({ file, names }) => ({ file, names })),
+    others: order.map(({ file }) => file).filter((file) => !listed.has(file)),
+  }
 }
 
 /** The same list for the investigator. */
-export const dependentsText = (dependents: readonly Dependent[]) =>
-  dependents.map(({ file, names }) => `- ${file}: ${names.slice(0, 6).join(', ')}`).join('\n')
+export function dependentsText({ dependents, others }: Dependents) {
+  const more = others.length > few ? ` e mais ${others.length - few} arquivos` : ''
+  return [
+    ...dependents.map(({ file, names }) => `- ${file}: ${names.slice(0, 6).join(', ')}`),
+    ...(others.length
+      ? [`- com um nome mais comum: ${others.slice(0, few).join(', ')}${more}`]
+      : []),
+  ].join('\n')
+}

@@ -286,9 +286,12 @@ void test('a rule is in a document, in a text of the product or in an approved p
   assert.equal(found('acervo/geral.md', 'a entrega leva sempre três dias'), false)
   assert.equal(found('acervo/notas-e-impostos.md', 'a nota sai junto com o pedido'), true)
   writeIndex(join(room, 'acervo'))
-  const index = readFileSync(join(room, 'acervo/indice.md'), 'utf8')
-  assert.match(index, /`geral\.md`: Regras do produto: geral · Prazo · Lista · Dúvida/)
-  assert.ok(readRules([], [join(room, 'acervo')]).every(({ file }) => file !== 'indice.md'))
+  const index = readFileSync(join(room, 'acervo/_indice.md'), 'utf8')
+  assert.match(
+    index,
+    /`acervo\/geral\.md`: Regras do produto: geral · Prazo \(vencida\) · Lista · Dúvida/,
+  )
+  assert.ok(readRules([], [join(room, 'acervo')]).every(({ file }) => file !== '_indice.md'))
 })
 
 const git = (path: string, ...args: string[]) =>

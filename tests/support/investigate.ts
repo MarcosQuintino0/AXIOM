@@ -30,6 +30,7 @@ const file = process.env.DADOS + '/itens.json'
 const first = process.env.DADOS + '/inicio.json'
 if (!existsSync(first)) writeFileSync(first, JSON.stringify({ criadoEm: new Date().toISOString() }))
 const itens = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : []
+${delivered ? "// The delivered version does not know how to read one kind of old record.\nif (itens.some(({ obs }) => obs === 'formato antigo')) throw new Error('registro antigo sem migração')" : ''}
 export function somar(lista) {
   ${delivered ? 'return lista.reduce((soma, item) => soma + item.preco * item.quantidade, 0)' : 'return lista.reduce((soma, item) => soma + item.preco, 0)'}
 }

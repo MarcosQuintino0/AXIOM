@@ -45,6 +45,9 @@ export type Ran = Transcript & { folder: string }
 /** What `antes` did in the previous version, and a copy of the data that it left. */
 export type Old = Ran & { data: string }
 
+/** The product did not come up. With data of the previous version, that is what the test found. */
+export class Unopened extends Error {}
+
 /** A test without any new step for this long is stuck. It is not a limit of the investigation. */
 const stuckMs = 5 * 60_000
 /** What anybody who was waiting receives after the end. */
@@ -254,7 +257,7 @@ export class Instance {
     const limit = Date.now() + readyMs
     while (!(await answers(address + service.ready))) {
       if (over || Date.now() > limit)
-        throw new Error(
+        throw new Unopened(
           `O serviço ${service.name} não subiu na ${this.version}:\n${running.tail()}`,
         )
       await wait(40)

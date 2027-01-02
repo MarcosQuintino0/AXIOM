@@ -8,11 +8,11 @@ import { basename, join, resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 
 import { affectedProblems, type Extent, unseenChanges } from './affected.js'
-import { answerText, type Keep } from './answer.js'
+import { answerText, fitTexts, type Keep } from './answer.js'
 import { type BenchPlace, ended, Instance, type Ran } from './bench.js'
 import type { Change } from './changes.js'
 import { contains, copyRepository, folderName, git, renew } from './copies.js'
-import { chosenDelivery, type Delivery, readDeliveries } from './deliveries.js'
+import { chosenDelivery, type Delivery, noExtent, readDeliveries } from './deliveries.js'
 import { readGit } from './git-reader.js'
 import { judges, type Kind, type Opinion, readOpinion } from './opinion.js'
 import { aFewAtOnce, Pair } from './pair.js'
@@ -74,7 +74,7 @@ const neverRan = (folder: string, error: string): Ran => ({
 export class Room {
   deliveries: Delivery[] = []
   /** What the delivery changed and who uses it. */
-  extent: Extent = { changes: [], dependents: [] }
+  extent: Extent = noExtent
   opinion: Opinion | undefined
   readonly results = new Map<string, TestResult>()
   /** Every run, including the ones that a correction replaced. */
@@ -167,9 +167,7 @@ export class Room {
     const wanted = args.filter((arg) => !arg.startsWith('--'))
     const chosen = wanted.length ? wanted : ['HEAD']
     const repositories = this.repositories()
-    const found = await Promise.all(
-      chosen.map((text) => chosenDelivery(text, alone, repositories)),
-    )
+    const found = await Promise.all(chosen.map((text) => chosenDelivery(text, alone, repositories)))
     await this.closeBench()
     this.past.restart(isDeepStrictEqual(deliveredIn(this.deliveries), deliveredIn(found)))
     this.looked.clear()
@@ -179,7 +177,8 @@ export class Room {
     this.deliveries = found.map(({ repository, before, after }) => ({ repository, before, after }))
     const { text, ...extent } = await readDeliveries(found, repositories)
     this.extent = extent
-    return [await this.raise(alone), text].filter(Boolean).join('\n\n')
+    const shown = text && fitTexts([{ id: 'ambiente', text }], this.keepWhole)
+    return [await this.raise(alone), shown].filter(Boolean).join('\n\n')
   }
 
   private async raise(alone: boolean) {
@@ -317,7 +316,7 @@ export class Room {
 
   private reviewed(opinion: Opinion) {
     const { results, past, settings, extent } = this
-    const { kind, verdict, affected } = opinion
+    const { kind, verdict } = opinion
     const wanted = settings.kind ?? kind
     return [
       ...(kind === wanted ? [] : [`Este pedido é um ${wanted}, então "tipo" é ${wanted}`]),
@@ -329,7 +328,7 @@ export class Room {
         written: (source, sentence) => wasWritten(settings.folder, source, sentence),
       }),
       ...(judges(kind) && verdict !== 'inconclusivo'
-        ? affectedProblems(extent, affected, results)
+        ? affectedProblems(extent, opinion, results)
         : []),
     ]
   }

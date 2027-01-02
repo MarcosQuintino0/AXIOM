@@ -72,7 +72,7 @@ Tela: \`const pagina = await tela('/caminho', { como: 'ana' })\` devolve uma pá
 - veredito: em chamado, \`aprovar\` ou \`reprovar\`. Reprova o pedido não atendido e o defeito novo e grave. Com defeito novo leve, aprove: o título já sai com ressalva. Em procura e pergunta, \`responder\`. Em qualquer um, \`inconclusivo\` se faltou prova.
 - resumo: a conclusão para quem vai decidir, em até três frases e sem termo técnico. Do mais grave ao menos grave.
 - pedido: cada coisa que o chamado pede ou que a entrega promete, com as provas. Falha em algo daqui reprova. O que só já existia fica fora. Em procura e pergunta é opcional.
-- alcance: em chamado, cada lugar que a entrega mudou e cada lugar que usa o que mudou: tela, rota, cálculo, relatório, exportação. \`arquivos\` são os caminhos do código, e um que termina em \`/\` vale pela pasta. \`provas\` são os testes que passaram por ali. \`nota\` diz o que o código mostra, quando não há teste ou quando o efeito não dá para ver. Um item pode juntar vários arquivos com o mesmo motivo. Em procura, serve para o que mudou há pouco na área.
+- alcance: em chamado, cada lugar que a entrega mudou e cada lugar que usa o que mudou: tela, rota, cálculo, relatório, exportação. \`arquivos\` são os caminhos do código com o repositório antes, como \`web/src/a.ts\`, e um que termina em \`/\` vale pela pasta. \`provas\` são os testes que passaram por ali. \`nota\` diz o que o código mostra, quando não há teste ou quando o efeito não dá para ver. Um item pode juntar vários arquivos com o mesmo motivo. Em procura, serve para o que mudou há pouco na área.
 - provas: o nome do teste vale pelo teste inteiro, e \`teste: verificação\` vale por uma só. O programa lê se passou ou falhou.
 - defeitos: um por causa, novo ou antigo, do mais grave ao menos grave. O programa diz se é novo. \`gravidade\` é \`grave\` quando o uso comum para, um dado se perde ou fica errado, ou alguém vê ou faz o que não pode. O resto é \`leve\`. Na dúvida, \`grave\`. \`regra\` é a frase que ele contraria, do pedido, do Acervo, da documentação ou do produto, com \`arquivo\` se houver. Se não existe, \`sem regra escrita\`. A primeira prova é \`teste: verificação\`. Tudo o que falhou na entregue precisa estar nas provas de algum defeito.
 - atencao: mesmo formato, com \`arquivo\` e a frase exata em \`regra\`, para a perda que a documentação, o Acervo ou um texto do produto já avisava antes da entrega. Comentário do código não serve. Não reprova: uma pessoa decide.
@@ -110,7 +110,7 @@ function places({ repositories, knowledge, tickets, pictures }: Guide) {
     `- \`codigo/\`: ${repositories.map((name) => `\`codigo/${folderName(name, repositories)}\``).join(', ')}, com o histórico inteiro do Git.`,
     '- `anterior/` e `entregue/`: o código das duas versões, depois do `ambiente`.',
     knowledge
-      ? '- `acervo/`: as regras do produto que a equipe conhece. `acervo/indice.md` diz o que há em cada arquivo. Consulte quando precisar.'
+      ? '- `acervo/`: as regras do produto que a equipe conhece. `acervo/_indice.md` diz o que há em cada arquivo. Consulte quando precisar.'
       : '- Este produto não tem Acervo ligado.',
     tickets
       ? `- \`chamados/\`: ${tickets} chamados do mesmo produto.`

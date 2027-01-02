@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import type { Instance, Ran } from '../../src/modules/axiom/investigate/bench.js'
+import { type Instance, type Ran, Unopened } from '../../src/modules/axiom/investigate/bench.js'
 import { differences } from '../../src/modules/axiom/investigate/compare.js'
 import type { Check, Step } from '../../src/modules/axiom/investigate/kit.js'
 import { type Opinion, readOpinion } from '../../src/modules/axiom/investigate/opinion.js'
@@ -335,4 +335,46 @@ void test('a test that waited for the versions does not run after the end', asyn
   await closing
   await assert.rejects(pair.run(file, folder), /encerrada/)
   assert.equal(runs, 0)
+})
+
+void test('a failure in one version waits for the other one, which would still be writing', async (context) => {
+  const folder = mkdtempSync(join(tmpdir(), 'axiom-solto-'))
+  context.after(() => rmSync(folder, { recursive: true, force: true }))
+  const file = join(folder, 'a.mjs')
+  const left = { ...ran([step(1, 'POST /itens', {})]), data: join(folder, 'dados') }
+  const gate = Promise.withResolvers<Ran>()
+  const version = (run: () => Promise<Ran>) => {
+    const nothing = () => Promise.resolve()
+    const prepare = () => Promise.resolve(left)
+    // type rationale: a pair only calls these five, and a real version would build a product.
+    return { build: nothing, fill: nothing, close: nothing, prepare, run } as unknown as Instance
+  }
+  const broken = (error: Error) => version(() => Promise.reject(error))
+  const slow = version(() => gate.promise)
+  const pairs = [
+    new Pair(broken(new Error('caiu')), slow),
+    new Pair(broken(new Unopened('x')), slow),
+  ]
+  let over = 0
+  const count = () => void over++
+  writeFileSync(file, 'export default async () => {}\n')
+  const [plain, old] = pairs
+  const first = plain!.run(file, folder)
+  first.catch(count)
+  const source = 'export const antes = async () => {}\nexport default async () => {}\n'
+  const other = join(folder, 'b.mjs')
+  writeFileSync(other, source)
+  const second = old!.run(other, folder)
+  void second.then(count)
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  assert.equal(over, 0)
+  gate.resolve(ran([step(1, 'POST /itens', {}), step(2, 'GET /itens', {})], [check('ok', true)]))
+  await assert.rejects(first, /caiu/)
+  const [after, before] = await second
+  assert.deepEqual(
+    [after, before].map((it) => it?.checks.map(({ passed }) => passed)),
+    [[false], [true]],
+  )
+  assert.equal(after.steps[0]?.old, true)
+  assert.equal(differences(before!, after).flatMap(({ lost }) => lost).length, 0)
 })

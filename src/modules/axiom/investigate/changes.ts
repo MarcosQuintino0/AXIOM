@@ -2,9 +2,13 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git, gitText } from './copies.js'
+import { gitText } from './copies.js'
+import { hasData, isGenerated, isTest, languages } from './file-kinds.js'
+import { linesWith } from './grep.js'
 
 export interface Change {
+  /** Short name of the repository, as in the room. */
+  repository: string
   file: string
   /** Names around the changed lines, or empty when Git does not recognise the language. */
   functions: string[]
@@ -21,36 +25,14 @@ export interface Change {
 export interface Use {
   name: string
   count: number
+  /** Each one with the repository before it. */
   files: string[]
 }
 
-/** A folder of tests or the ending that each language gives to their files. */
-const testFile =
-  /(?:^|\/)(?:tests?|__tests__|__mocks__|e2e|fixtures?|mocks?|testdata)\/|[._-](?:tests?|specs?|e2e|cy)\.\w+$|(?:^|\/)(?:test_[^/]*|conftest)\.py$|(?<=[a-z\d])(?:Tests?|IT)\.(?:java|kt|cs|php|scala)$/
-/** A `vendor` inside the code of the product is a subject, such as who sells something. */
-const generatedFile =
-  /(?:^|\/)(?:node_modules|generated)\/|^(?!(?:.*\/)?(?:src|app|lib|internal)\/)(?:.*\/)?(?:dist|vendor|build)\/|(?:\.lock|\.lockb|-lock\.\w+|\.(?:min|gen)\.\w+|\.snap|\.map|\.sum)$/i
-/** Whether the file is the product itself, and not what checks it or what a program wrote. */
-export const isOwn = (file: string) => !testFile.test(file) && !generatedFile.test(file)
-/** Languages that Git knows how to read, so that each change says in which function it is. */
-const languages: Readonly<Record<string, string>> = {
-  go: 'golang',
-  java: 'java',
-  kt: 'kotlin',
-  php: 'php',
-  py: 'python',
-  rb: 'ruby',
-  rs: 'rust',
-  cs: 'csharp',
-  ts: 'axiomscript',
-  tsx: 'axiomscript',
-  js: 'axiomscript',
-  jsx: 'axiomscript',
-  mjs: 'axiomscript',
-  vue: 'axiomscript',
-}
-/** Whether the file is in a language that has functions and values. */
-export const isCode = (file: string) => (file.split('.').at(-1) ?? '') in languages
+/** Two repositories may have the same path, so a file is always named with its repository. */
+export const placeOf = ({ repository, file }: Pick<Change, 'repository' | 'file'>) =>
+  repository ? `${repository}/${file}` : file
+
 const scriptFunctions = String.raw`^[[:space:]]*((export[[:space:]]+)?(default[[:space:]]+)?(async[[:space:]]+)?(function|class|const|let)[[:space:]]+[A-Za-z_$][A-Za-z0-9_$]*.*|(public|private|protected|static|async|get|set|readonly)?[[:space:]]*[A-Za-z_$][A-Za-z0-9_$]*\([^;]*\)[^;]*\{)$`
 
 const keywords = new Set(
@@ -88,45 +70,58 @@ function dataIn(file: string, lines: readonly string[]) {
   return [...new Set(names.map((words) => words.join('_')))]
 }
 
+/** A line that defines something, with what each language writes before it. */
+const definition =
+  /^[+-]\s*(?:(?:export|default|async|public|private|protected|internal|static|abstract|final|override)\s+)*(?:func|def|function|class|fn|interface|struct)\b/
+/** In Java and in its relatives, a method has its type and no word that says what it is. */
+const method = /^[+-]\s*(?:public|private|protected|internal)\s[^=;(]*\w\s*\(/
+
 /** Read the text of `git diff`. */
-export function readDiff(diff: string): Change[] {
+export function readDiff(diff: string, repository = ''): Change[] {
   const changes: Change[] = []
   for (const part of diff.split(/^diff --git /m).slice(1)) {
-    const file =
+    // Git puts a tab after a name that has a space.
+    const file = (
       part.match(/^\+\+\+ b\/(.+)$/m)?.[1] ??
+      part.match(/^rename to (.+)$/m)?.[1] ??
       part.match(/^--- a\/(.+)$/m)?.[1] ??
       part.match(/^a\/(.+?) b\//)?.[1] ??
       ''
+    ).trim()
     const body = part.split('\n')
     const contexts = [...part.matchAll(/^@@ [^@]* @@ ?(.*)$/gm)].map((it) =>
       functionName(it[1] ?? ''),
     )
-    // A function that was born in this delivery is not around any line: it is one of them.
-    const born = body
-      .filter((line) =>
-        /^\+\s*(?:export\s+)?(?:async\s+)?(?:func|def|function|class|fn)\b/.test(line),
-      )
+    // What was born or left in this delivery is not around any line: it is one of them.
+    const defined = body
+      .filter((line) => definition.test(line) || method.test(line))
       .map((line) => functionName(line.slice(1)))
     const lines = [...part.matchAll(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/gm)].flatMap((it) =>
       Array.from({ length: Number(it[2] ?? 1) }, (_, index) => Number(it[1]) + index),
     )
     const changed = body.filter((line) => /^[+-](?![+-]{2} )/.test(line))
     changes.push({
-      file: file.trim(),
+      repository,
+      file,
       lines,
-      data: isCode(file) ? dataIn(file, changed.map((line) => line.slice(1))) : [],
-      functions: [...new Set([...contexts, ...born])].filter(Boolean),
+      data: hasData(file)
+        ? dataIn(
+            file,
+            changed.map((line) => line.slice(1)),
+          )
+        : [],
+      functions: [...new Set([...contexts, ...defined])].filter(Boolean),
       added: body.filter((line) => /^\+(?!\+\+ )/.test(line)).length,
       removed: body.filter((line) => /^-(?!-- )/.test(line)).length,
-      test: testFile.test(file),
-      generated: generatedFile.test(file),
+      test: isTest(file),
+      generated: isGenerated(file),
     })
   }
   return changes
 }
 
 /** Changes between two commits of one copy. */
-export async function changesBetween(copy: string, before: string, after: string) {
+export async function changesBetween(copy: string, before: string, after: string, repository = '') {
   const attributes = join(copy, '.git', 'axiom-attributes')
   writeFileSync(
     attributes,
@@ -141,26 +136,31 @@ export async function changesBetween(copy: string, before: string, after: string
     `diff.axiomscript.xfuncname=${scriptFunctions}`,
   ]
   const options = ['--no-ext-diff', '--no-textconv', '--unified=0', '-M', before, after]
-  return readDiff(await gitText(copy, ...settings, 'diff', ...options))
+  return readDiff(await gitText(copy, ...settings, 'diff', ...options), repository)
 }
 
-/** Places that use each name, without the file that defines it and without tests. */
+/** Places that use each name, without the line that defines it and without tests. */
 export async function usesOf(copy: string, commit: string, changes: readonly Change[]) {
-  const names = new Map<string, string>()
-  for (const { file, functions, test, generated } of changes)
-    if (!test && !generated) for (const name of functions) names.set(name, file)
-  const uses: Use[] = []
-  for (const name of names.keys()) {
-    const found = await git(copy, 'grep', '-wIn', '-F', name, commit).catch(() => '')
-    const places = found
-      .split('\n')
-      .filter(Boolean)
-      .map((line) => line.slice(commit.length + 1))
-      .map((line) => ({ file: line.split(':', 1)[0]!, line }))
-      .filter(({ file, line }) => !testFile.test(file) && !isDefinition(line, name))
-    uses.push({ name, count: places.length, files: [...new Set(places.map(({ file }) => file))] })
+  const own = changes.filter(({ test, generated }) => !test && !generated)
+  const uses = new Map(
+    own.flatMap(({ repository, functions }) =>
+      functions.map((name) => [name, { repository, lines: 0, files: new Set<string>() }]),
+    ),
+  )
+  const names = [...uses.keys()].map((name) => name.replaceAll('$', String.raw`\$`))
+  for (const line of await linesWith(copy, commit, names, '-n')) {
+    const [, file = '', text = ''] = /^(.*?):\d+:(.*)$/s.exec(line) ?? []
+    if (!file || isTest(file)) continue
+    for (const name of new Set(text.match(/[\w$]+/g))) {
+      const use = uses.get(name)
+      if (!use || isDefinition(text, name)) continue
+      use.lines++
+      use.files.add(placeOf({ repository: use.repository, file }))
+    }
   }
-  return uses.toSorted((one, two) => two.count - one.count)
+  return [...uses]
+    .map(([name, { lines, files }]): Use => ({ name, count: lines, files: [...files] }))
+    .toSorted((one, two) => two.count - one.count)
 }
 
 const isDefinition = (line: string, name: string) =>

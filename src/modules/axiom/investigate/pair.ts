@@ -1,8 +1,9 @@
 /** The two versions of the product side by side, from the build to the last test. */
 import { readFileSync } from 'node:fs'
 
-import { ended, type Instance, type Ran } from './bench.js'
+import { ended, type Instance, type Old, type Ran, Unopened } from './bench.js'
 import { remove } from './copies.js'
+import type { Step } from './kit.js'
 import { type Setup, setupOf } from './recipe.js'
 import { leavesOld } from './test-files.js'
 
@@ -50,13 +51,44 @@ interface Raised {
 }
 const present = ([after, before]: Raised['versions']) => (before ? [after, before] : [after])
 
+/** Both answers, only after both ended, or else one version would still be writing in the next test. */
+async function together<One, Two>(one: Promise<One>, two: Promise<Two>): Promise<[One, Two]> {
+  await Promise.allSettled([one, two])
+  return Promise.all([one, two])
+}
+
+const openedCheck = 'o sistema abre com os dados da versão anterior'
+
+/** An update that does not open what was there is a defect, and it happens before any step. */
+function opening({ steps, ...old }: Old, problem = ''): Ran {
+  const check = {
+    name: openedCheck,
+    got: problem ? 'não abriu' : 'abriu',
+    wanted: 'abriu',
+    passed: !problem,
+    rule: 'Depois de uma atualização, o sistema abre com os dados que já existiam',
+    after: steps.length,
+  }
+  const done = steps.map((it): Step => ({ ...it, old: true }))
+  const said: Step[] = problem
+    ? [{ n: steps.length + 1, kind: 'valor', label: 'ao abrir', who: '', body: problem }]
+    : []
+  return { ...old, steps: [...done, ...said], checks: [check] }
+}
+
 /** Both versions open what the previous one left, as after an update of the product. */
 async function runFromOld([after, before]: Raised['versions'], file: string, folder: string) {
   if (!before) throw new Error('`antes` precisa da versão anterior. Suba as duas com `ambiente`.')
   const old = await before.prepare(file, folder)
   try {
     if (old.error) return [old, old] as const
-    return await Promise.all([after.run(file, folder, old), before.run(file, folder, old)])
+    const delivered = after.run(file, folder, old).catch((error: unknown) => {
+      if (error instanceof Unopened) return error
+      throw error
+    })
+    const [newer, older] = await together(delivered, before.run(file, folder, old))
+    if (!(newer instanceof Unopened)) return [newer, older] as const
+    return [opening(old, newer.message), opening(old)] as const
   } finally {
     await remove(old.data).catch(() => undefined)
   }
@@ -115,7 +147,10 @@ export class Pair {
     this.stillOpen()
     if (leavesOld(source)) return runFromOld(versions, file, folder)
     const [after, before] = versions
-    return Promise.all([after.run(file, folder), before?.run(file, folder)])
+    return together(
+      after.run(file, folder),
+      before?.run(file, folder) ?? Promise.resolve(undefined),
+    )
   }
 
   /** Who was waiting to run must not open anything after the end. */

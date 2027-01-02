@@ -59,6 +59,7 @@ const result = (before: Ran | undefined, after: Ran, id = 'a'): TestResult => ({
 })
 
 const change = (file: string, functions: string[]) => ({
+  repository: 'loja',
   lines: [],
   data: [],
   file,
