@@ -1,6 +1,6 @@
 # Investigar
 
-O botão **Investigar** recebe um chamado, uma busca ou uma pergunta e devolve um parecer com provas. A IA lê o código e o Git, a AXIOM sobe o sistema, e os testes rodam de verdade. O motivo do desenho está em duas decisões: [usar código e o sistema rodando](arquitetura/decisoes/2027-01-01-investigar-com-codigo.md) e [deixar a IA investigar livre](arquitetura/decisoes/2027-01-01-investigacao-livre.md).
+O botão **Investigar** recebe um chamado, uma busca ou uma pergunta e devolve um parecer com provas. A IA lê o código e o Git, a AXIOM sobe o sistema, e os testes rodam de verdade. O que ele precisa entregar, e como saber se está bom, está nos [objetivos](axiom-investigar-objetivos.md). O motivo do desenho está em duas decisões: [usar código e o sistema rodando](arquitetura/decisoes/2027-01-01-investigar-com-codigo.md) e [deixar a IA investigar livre](arquitetura/decisoes/2027-01-01-investigacao-livre.md).
 
 ## Pedir
 
