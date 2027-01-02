@@ -86,7 +86,9 @@ function affected({ affected: places }: Report) {
       markHtml: mark(...look, affectedText(place)),
     })
   })
-  return closed('alcance', 'Onde a mudança chega', rows)
+  const unseen = places.filter(({ depth, tested }) => depth?.deep && !tested).length
+  const title = unseen ? `Onde a mudança chega: ${unseen} sem o teste a fundo que pedia` : ''
+  return closed('alcance', title || 'Onde a mudança chega', rows)
 }
 
 /** Seen and not proved, so it is not a defect, and a person has to know. */

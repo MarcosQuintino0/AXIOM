@@ -203,6 +203,8 @@ void test('an old defect that reaches a case that used to work is a new one ther
     /O que também mudou por causa de um defeito\n\n- defeito: o total soma o sábado \(a#6\)/,
   )
   assert.match(all, /por que está certo[^]*- o aviso é de outro \(saiu do pedido\)/)
+  // It is said once, and not again among the doubts.
+  assert.equal(all.split('o aviso é de outro').length, 2)
 })
 
 void test('the title never says only approved when the request failed or a good test left', () => {

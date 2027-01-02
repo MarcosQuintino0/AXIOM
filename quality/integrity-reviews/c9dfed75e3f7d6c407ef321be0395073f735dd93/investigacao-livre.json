@@ -1,17 +1,17 @@
 [
   {
-    "id": "593917fabb072f1386f53dab9077886c93dc7bb4a4afd25e894486c07bbcf81b",
+    "id": "9c6b66d8fcf23cb8c0e1faa3c0b654aed808f5928c9a80841af2fae231490b04",
     "reason": "O parecer deixou de listar tudo o que mudou de valor e de ter itens que não se aplicam. O mesmo teste confere o que a anterior tinha e saiu, o que saiu com motivo, as suspeitas e o que já funcionava.",
     "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
     "replacement": "tests/integration/axiom-investigate-panel.test.ts",
-    "replacementHash": "0653e3c9a7eb0d83cbba044caa7b358c0dcc7a7cee74fe1b366cc7ebe915204c"
+    "replacementHash": "ff18cbd2fdb28ccfec2c4942860ab99f36c942adb44038a337266b9e7204e3de"
   },
   {
     "id": "b940c2c11292ef87600fea87aa7e39b189c1ece401114d6b6f525b8586aa279e",
     "reason": "O título da seção mudou para \"O que foi pedido\", e o mesmo teste confere que ela não aparece com o parecer pendente. O título do parecer passou a \"Aprovado com ressalva\" porque o exemplo tem pontos para a pessoa decidir.",
     "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
     "replacement": "tests/integration/axiom-investigate-panel.test.ts",
-    "replacementHash": "0653e3c9a7eb0d83cbba044caa7b358c0dcc7a7cee74fe1b366cc7ebe915204c"
+    "replacementHash": "ff18cbd2fdb28ccfec2c4942860ab99f36c942adb44038a337266b9e7204e3de"
   },
   {
     "id": "e390e4c13a31cd3a08c642ad4c4883e0213bb89af81532b3c5eee5aea1cdf372",
@@ -60,7 +60,7 @@
     "reason": "O teste foi ampliado com outro título: defeito antigo não reprova uma liberação, defeito novo reprova, e a promessa da entrega não cumprida também.",
     "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
     "replacement": "tests/unit/axiom-investigate-release.test.ts",
-    "replacementHash": "fa3b37616ef9fa1fc46b2f50ee3116e7ba2194bcffc4408f6254ecbf68b4a071"
+    "replacementHash": "0614a37aacaee3fcdbf2bb43f58eb1c49e19784b53b8821a5e8e337c4f1821c5"
   },
   {
     "id": "fe148de7c2b174313d4790cbfcfc099c18e9320f4855d1bd354a3c964ee765b3",
@@ -70,7 +70,7 @@
     "replacementHash": "401fd4d13eba3958dbe6f1ba0110f57b4402ab1100e1ae6aab0344059e566847"
   },
   {
-    "id": "bdd674bd827708efa041fd3a610155b1eeb07899ad0f5afb42d9dc767b174190",
+    "id": "82f5710391656fd8f1317300cca7953b70244c33766fdf33b3609a07b52e9e5e",
     "reason": "A cobrança agora vem da própria perda, com a tela e o valor. O mesmo teste confere a cobrança, a explicação aceita, o defeito antigo em seção própria e a perda no texto do defeito novo. \"Defeito corrigido\" e \"corrigido só em parte\" são conferidos em \"an accusation tells its own loss, and another one in the same test still asks\".",
     "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
     "replacement": "tests/unit/axiom-investigate-origin.test.ts",

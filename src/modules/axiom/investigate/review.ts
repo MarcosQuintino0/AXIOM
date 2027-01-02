@@ -423,7 +423,7 @@ export function withdrawnSuspicions(earlier: Suspected, opinion: Opinion) {
   const solved = added + Math.max(0, now.accused - earlier.accused)
   if (gone.length <= solved || opinion.explanations[leftSuspicion]) return []
   return [
-    `Saiu do parecer sem nenhum teste novo: ${gone.map((title) => `"${title}"`).join(', ')}. Teste, ponha de volta com o motivo em "impediu", ou diga em "explicacoes", na chave "${leftSuspicion}", o que mostra que não é problema`,
+    `Saiu do parecer sem nenhum teste novo: ${gone.map((title) => `"${title}"`).join(', ')}. Teste, ponha de volta com o motivo em "impediu", ou diga em "explicacoes", na chave "${leftSuspicion}", qual suspeita saiu e o que mostra que não é problema`,
   ]
 }
 

@@ -225,6 +225,9 @@ const discardedOf = ({ opinion, results }: Room) =>
     return { id, title: result?.title ?? id, why, broke }
   })
 
+/** What left the opinion has its own place, beside what left the answers of the product. */
+const departures: readonly string[] = [leftRequest, leftSuspicion]
+
 /** The answers to the doubts of AXIOM, in words for a person. */
 function doubtTexts({ opinion, results }: Room) {
   const titleOf = (id: string) => results.get(id)?.title ?? id
@@ -235,7 +238,9 @@ function doubtTexts({ opinion, results }: Room) {
   }
   return Object.entries(opinion?.explanations ?? {}).flatMap(([key, why]) => {
     const [kind = '', id = ''] = key.split(/ (.*)/s)
-    return key.includes('#') ? [] : [`${about[kind]?.(id) ?? key}: ${why}`]
+    return key.includes('#') || departures.includes(key)
+      ? []
+      : [`${about[kind]?.(id) ?? key}: ${why}`]
   })
 }
 
@@ -311,9 +316,7 @@ function conclusions(room: Room, root: string) {
     discarded: discardedOf(room),
     explained: Object.entries(opinion.explanations)
       .filter(([key, why]) =>
-        key.includes('#')
-          ? !isBlamed(why) || !hasLoss(key, results)
-          : [leftRequest, leftSuspicion].includes(key),
+        key.includes('#') ? !isBlamed(why) || !hasLoss(key, results) : departures.includes(key),
       )
       .map(([key, why]) => ({ key, why })),
   }
