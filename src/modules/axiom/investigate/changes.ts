@@ -36,7 +36,7 @@ export const placeOf = ({ repository, file }: Pick<Change, 'repository' | 'file'
 const scriptFunctions = String.raw`^[[:space:]]*((export[[:space:]]+)?(default[[:space:]]+)?(async[[:space:]]+)?(function|class|const|let)[[:space:]]+[A-Za-z_$][A-Za-z0-9_$]*.*|(public|private|protected|static|async|get|set|readonly)?[[:space:]]*[A-Za-z_$][A-Za-z0-9_$]*\([^;]*\)[^;]*\{)$`
 
 const keywords = new Set(
-  'if elif elseif foreach using with lock synchronized when match until for while switch catch return function class const let var func def public private protected static async export default final void int string bool boolean new type interface struct get set readonly else try do fn impl pub self this'.split(
+  'if elif elseif foreach using with lock synchronized when match until for while switch catch constructor __construct __init__ return function class const let var func def public private protected static async export default final void int string bool boolean new type interface struct get set readonly else try do fn impl pub self this'.split(
     ' ',
   ),
 )
@@ -46,7 +46,7 @@ export function functionName(context: string) {
   const line = context.replace(/^\s*func\s*\([^)]*\)\s*/, 'func ')
   const called = line.match(/([A-Za-z_$][\w$]*)\s*(?:\(|=\s*(?:async\s*)?\(|<[^>]*>\()/)
   const named = line.match(
-    /\b(?:function|class|const|let|func|def|type|interface|struct|fn)\s+([A-Za-z_$][\w$]*)/,
+    /\b(?:function|class|const|let|var|func|fun|def|type|interface|struct|fn)\s+([A-Za-z_$][\w$]*)/,
   )
   const name = named?.[1] ?? called?.[1] ?? ''
   return keywords.has(name) ? '' : name
@@ -58,10 +58,15 @@ const capitals = /\.(?:go|cs)$/
 /** A name that is not being called. What comes before it says whether it belongs to something. */
 const word = /(\.|->)?\b([A-Za-z_]\w{3,})\b(?!\s*(?:<[^<>]*>)?\()/g
 
+/** In the code of a screen, `className="a"` and `onClick={save}` are names of the screen. */
+const screen = /\.(?:[jt]sx|vue|svelte|astro|html?)$/i
+const attribute = /(?<=\s|^)[\w:@.-]+(?==["'{])/g
+
 /** Names of more than one word in the lines of one change, all in the same spelling. */
 function dataIn(file: string, lines: readonly string[]) {
   const names = lines
     .filter((line) => !comment.test(line))
+    .map((line) => (screen.test(file) ? line.replaceAll(attribute, '') : line))
     .flatMap((line) => [...line.matchAll(word)])
     .filter(([, owner, name = '']) => owner || capitals.test(file) || !/^[A-Z][a-z]/.test(name))
     .map(([, , name = '']) => name.replaceAll(/([a-z\d])([A-Z])/g, '$1_$2').toLowerCase())
@@ -70,11 +75,15 @@ function dataIn(file: string, lines: readonly string[]) {
   return [...new Set(names.map((words) => words.join('_')))]
 }
 
-/** A line that defines something, with what each language writes before it. */
-const definition =
-  /^[+-]\s*(?:(?:export|default|async|public|private|protected|internal|static|abstract|final|override)\s+)*(?:func|def|function|class|fn|interface|struct)\b/
-/** In Java and in its relatives, a method has its type and no word that says what it is. */
-const method = /^[+-]\s*(?:public|private|protected|internal)\s[^=;(]*\w\s*\(/
+/** Each way to define something. What is not a name here, as in `if (x) {`, leaves later. */
+const definitions = [
+  /^[+-]\s*(?:(?:export|default|async|public|private|protected|internal|static|abstract|final|override|pub|suspend|open)\s+)*(?:func|fun|def|function|class|fn|interface|struct)\b/,
+  // In Java and in its relatives, a method has its type and no word that says what it is.
+  /^[+-]\s*(?:public|private|protected|internal)\s[^=;(]*\w\s*\(/,
+  // `export const add = (one, two) =>` and, inside a class, `add(one, two) {`.
+  /^[+-]\s*(?:export\s+)?(?:const|let|var)\s+[\w$]+\s*(?::[^=]+)?=\s*(?:async\s*)?(?:function\b|\([^;]*=>|[\w$]+\s*=>)/,
+  /^[+-]\s+(?!(?:if|for|foreach|while|switch|catch|with)\b)(?:async\s+|static\s+)*[\w$]+\s*\([^;]*\)\s*(?::[^;{]+)?\{\s*$/,
+]
 
 /** Read the text of `git diff`. */
 export function readDiff(diff: string, repository = ''): Change[] {
@@ -94,7 +103,7 @@ export function readDiff(diff: string, repository = ''): Change[] {
     )
     // What was born or left in this delivery is not around any line: it is one of them.
     const defined = body
-      .filter((line) => definition.test(line) || method.test(line))
+      .filter((line) => definitions.some((it) => it.test(line)))
       .map((line) => functionName(line.slice(1)))
     const lines = [...part.matchAll(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/gm)].flatMap((it) =>
       Array.from({ length: Number(it[2] ?? 1) }, (_, index) => Number(it[1]) + index),
@@ -165,7 +174,7 @@ export async function usesOf(copy: string, commit: string, changes: readonly Cha
 
 const isDefinition = (line: string, name: string) =>
   new RegExp(
-    String.raw`\b(?:func(?:\s*\([^)]*\))?|def|function|class|fn|const|let)\s+${name.replaceAll('$', String.raw`\$`)}\b`,
+    String.raw`\b(?:func(?:\s*\([^)]*\))?|fun|def|function|class|fn|const|let)\s+${name.replaceAll('$', String.raw`\$`)}\b`,
   ).test(line)
 
 /** The list as the investigator reads it. */

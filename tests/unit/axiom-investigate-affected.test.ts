@@ -86,6 +86,30 @@ void test('every changed file and every file that uses it needs a test or a reas
   )
 })
 
+void test('each way to define a function is read when it leaves', () => {
+  const gone = {
+    'export const calcular = (x) => x * 2': 'calcular',
+    'const somar = async valor => {': 'somar',
+    '  juntar(um, dois) {': 'juntar',
+    '  async buscar(id: number): Promise<Item> {': 'buscar',
+    'fun fechar(caixa: Caixa) {': 'fechar',
+    'pub fn abrir(caixa: Caixa) {': 'abrir',
+  }
+  for (const [line, name] of Object.entries(gone)) {
+    const diff = `diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +0,0 @@\n-${line}\n`
+    assert.deepEqual(readDiff(diff)[0]?.functions, [name], line)
+  }
+  for (const line of [
+    '  if (um) {',
+    '  } else if (dois) {',
+    '  for (const a of b) {',
+    '  constructor(a) {',
+  ]) {
+    const diff = `diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +0,0 @@\n-${line}\n`
+    assert.deepEqual(readDiff(diff)[0]?.functions, [], line)
+  }
+})
+
 void test('a folder is read as the investigator sees it, and one file never answers for another', () => {
   const both = {
     changes: ['api', 'web'].map((repository) => change('src/index.ts', { repository })),
@@ -107,6 +131,36 @@ void test('a folder is read as the investigator sees it, and one file never answ
   // The same path in two repositories does not say which one was seen.
   assert.deepEqual(missing('src/index.ts'), all)
   assert.deepEqual(missing('src/'), all)
+})
+
+void test('a product may have a folder with the name of one of the room', () => {
+  const places = ['app/anterior/listar.php', 'app/atual/listar.php']
+  const both = { changes: places.map((file) => change(file)), dependents: [], others: [] }
+  const left = (...arquivos: string[]) =>
+    unseenChanges(both, opinionOf({ alcance: [{ onde: 'x', arquivos, nota: 'x' }] }).affected).map(
+      (it) => it.split(' ')[0],
+    )
+  const old = ['loja/app/anterior/listar.php']
+  for (const path of [
+    'loja/app/atual/listar.php',
+    'codigo/loja/app/atual/',
+    'anterior/loja/app/atual/',
+  ])
+    assert.deepEqual(left(path), old, path)
+  assert.deepEqual(left('codigo/loja/app/anterior/listar.php:3'), ['loja/app/atual/listar.php'])
+  assert.deepEqual(left('loja/app/anterior/'), ['loja/app/atual/listar.php'])
+  // Two folders with the same name are two places.
+  const apart = { changes: ['a/tela/x.js', 'b/tela/y.js'].map((it) => change(it)), dependents: [] }
+  const work = opinionOf({ alcance: [{ onde: 'x', arquivos: ['tela/'], nota: 'x' }] }).affected
+  assert.equal(unseenChanges({ ...apart, others: [] }, work).length, 2)
+})
+
+void test('hundreds of files without an answer ask for the folders', () => {
+  const changes = Array.from({ length: 700 }, (_, n) => change(`src/modulo${n}/arquivo.ts`))
+  const all = { changes, dependents: [], others: [] }
+  const text = affectedProblems(all, opinionOf({ alcance: [] }), results).join('\n')
+  assert.match(text, /e mais 640\. Cite as pastas inteiras/)
+  assert.ok(text.length < 10_000)
 })
 
 void test('a test that was thrown away or stopped in the middle does not prove a place', () => {
@@ -323,6 +377,32 @@ void test('the only reader of one name is listed, although another file shares m
   const files = dependents.map(({ file }) => file).toSorted()
   assert.deepEqual(files, ['app/boleto.js', 'app/resumo.js', 'app/tela.js'])
   assert.deepEqual(changes.find(({ file }) => file === 'calculo.js')?.functions, ['antigo'])
+})
+
+void test('a screen with many common names does not take the place of a rare one', async (context) => {
+  const line = (text: string) =>
+    `<input htmlFor="a" className="b" onChange={salvarTudo} defaultValue={nota.valor_cheio}>${text}</input>\n`
+  const screens = Array.from({ length: 38 }, (_, n) => [`tela${n}.jsx`, line('x')] as const)
+  const six = Array.from({ length: 6 }, (_, n) => [`leitor${n}.js`, 'y.prazo_final\n'] as const)
+  const read = oneRepository(
+    context,
+    {
+      'Pedido.jsx': line('Salvar'),
+      'desconto.js': '\n',
+      'boleto.js': 'y.taxaFixa\n',
+      ...Object.fromEntries([...screens, ...six]),
+      ...Object.fromEntries(Array.from({ length: 200 }, (_, n) => [`z${n}.js`, 'let a\n'])),
+    },
+    { 'Pedido.jsx': line('Gravar'), 'desconto.js': 'y.taxa_fixa = 2\ny.prazo_final = 3\n' },
+  )
+  const { dependents, changes } = await read()
+  const files = dependents.map(({ file }) => file)
+  assert.equal(files[0], 'app/boleto.js')
+  assert.equal(files.filter((file) => file.startsWith('app/leitor')).length, 5)
+  assert.equal(files.length, 20)
+  // The attributes of a screen are not data. What they receive is.
+  const data = changes.find(({ file }) => file === 'Pedido.jsx')?.data
+  assert.deepEqual(data, ['salvar_tudo', 'valor_cheio'])
 })
 
 void test('a large delivery says how many places stayed out, and has no name too many', async (context) => {

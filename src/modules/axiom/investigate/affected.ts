@@ -16,31 +16,36 @@ export interface Extent extends Dependents {
 }
 type Work = Pick<Opinion, 'affected' | 'discarded'>
 
-/** `codigo/web/src/a.ts:12` is `web/src/a.ts`. */
-const bare = (path: string) =>
-  path
+/**
+ * The path as it was written, and then without each folder of the room that may come before it.
+ * `codigo/web/src/a.ts:12` is `web/src/a.ts`. The product may also have a folder with that name.
+ */
+function readings(path: string) {
+  const whole = path
     .replaceAll('\\', '/')
-    .replace(/^.*\/(?=(?:codigo|anterior|entregue)\/)/, '')
-    .replace(/^(?:\.?\/)?(?:codigo|anterior|entregue)\//, '')
+    .replace(/^\.\//, '')
     .replace(/:\d+(?:-\d+)?$/, '')
-const repositoryOf = (place: string) => place.slice(0, place.indexOf('/'))
+  const room = [...whole.matchAll(/(?<=^|\/)(?:codigo|anterior|entregue)\//g)]
+  const shorter = room.map((it) => whole.slice(it.index + it[0].length))
+  return [whole, ...shorter].filter((it) => it && it !== '/')
+}
 const insideOf = (place: string) => place.slice(place.indexOf('/') + 1)
 
 /** The files that one path of the opinion means. A path that fits two places means none of them. */
 function meant(path: string, places: readonly string[]): readonly string[] {
-  const name = bare(path)
-  if (!name || name === '/') return []
-  const folder = name.endsWith('/')
-  const ways: ((place: string) => boolean)[] = folder
-    ? [
-        (it) => it.startsWith(name),
-        (it) => insideOf(it).startsWith(name),
-        (it) => it.includes(`/${name}`),
-      ]
-    : [(it) => it === name, (it) => insideOf(it) === name, (it) => it.endsWith(`/${name}`)]
-  const found = ways.map((fits) => places.filter(fits)).find(({ length }) => length) ?? []
-  const apart = new Set(folder ? found.map(repositoryOf) : found)
-  return apart.size === 1 ? found : []
+  for (const name of readings(path)) {
+    const folder = name.endsWith('/')
+    const fits = (text: string) => (folder ? text.startsWith(name) : text === name)
+    const inside = (text: string) =>
+      folder ? text.includes(`/${name}`) : text.endsWith(`/${name}`)
+    const ways = [fits, (place: string) => fits(insideOf(place)), inside]
+    const found = ways.map((way) => places.filter(way)).find(({ length }) => length)
+    if (!found) continue
+    // A folder is one place, although it has many files.
+    const apart = new Set(found.map((it) => (folder ? it.slice(0, it.indexOf(name)) : it)))
+    return apart.size === 1 ? found : []
+  }
+  return []
 }
 
 const changedFiles = ({ changes }: Extent) => changes.filter(({ file }) => isProduct(file))
@@ -101,8 +106,15 @@ function silentChanges(extent: Extent, work: Work, results: Results) {
     .map(described)
 }
 
-const listed = (title: string, lines: readonly string[]) =>
-  lines.length ? [`${title}\n${lines.map((line) => `  ${line}`).join('\n')}`] : []
+/** With more than this, it is time to speak of folders. */
+const mostListed = 60
+function listed(title: string, lines: readonly string[]) {
+  if (!lines.length) return []
+  const left = lines.length - mostListed
+  const more = left > 0 ? [`e mais ${left}. Cite as pastas inteiras, com \`/\` no fim`] : []
+  const shown = [...lines.slice(0, mostListed), ...more].map((line) => `  ${line}`)
+  return [`${title}\n${shown.join('\n')}`]
+}
 
 /** A place needs a test that ran, or what the code says about it. */
 const emptyPlaces = (work: Work, results: Results) =>

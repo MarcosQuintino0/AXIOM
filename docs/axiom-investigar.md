@@ -127,7 +127,7 @@ O [Acervo](acervo.md) ligado ao produto vai para a investigação separado por �
 
 - O terminal da IA é limitado por regras de comando do Claude Code e não substitui uma máquina isolada. O Git passa pela AXIOM, que só deixa ler.
 - O teste com dados da versão anterior só funciona quando o produto guarda tudo em arquivos de `{dados}`, ou quando a receita tem `guardar` e `repor`. Com banco só em memória, ele avisa que não dá.
-- A lista do que depende da mudança procura, em todos os repositórios, as funções e os nomes de dados das linhas alteradas. Ficam de fora os nomes de uma palavra só, como `total`, e os que aparecem em mais de um quinto dos arquivos. Uma ligação que não usa o nome, como um cálculo feito dentro do banco, depende da leitura da IA.
-- A lista mostra até 20 arquivos, do mais ligado ao menos ligado. Se a mudança chega em mais do que isso, o parecer diz quantos ninguém conferiu.
+- A lista do que depende da mudança procura, em todos os repositórios, as funções e os nomes de dados das linhas alteradas. Ficam de fora os nomes de uma palavra só, como `total`, e os que aparecem em mais de um quinto dos arquivos. Uma ligação que não usa o nome, como um cálculo feito dentro do banco ou o caminho antigo de um arquivo que mudou de pasta, depende da leitura da IA.
+- A lista mostra até 20 arquivos. Primeiro entram os que são quase os únicos a usar um nome, depois alguns de cada nome e, no fim, os mais ligados. A IA sabe quantos ficaram de fora. Se a lista encheu, o parecer também diz quantos ninguém conferiu.
 - Sem a versão anterior, o parecer não diz se o defeito é novo, e a AXIOM não sabe o que mudou para cobrar cada lugar.
 - É preciso ter o Claude Code instalado e abrir o painel com `AXIOM_AGENTS=1`.

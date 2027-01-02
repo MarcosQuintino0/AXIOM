@@ -61,6 +61,26 @@ async function readersIn({ copy, commit }: Place) {
   return names.split('\n').filter(isReader).length
 }
 
+type Found = Dependent & { score: number; only: boolean }
+
+/**
+ * The places to look: first the only readers of a name, then some readers of each name, from the
+ * rarest to the most common, and then who shares the most. `order` has the nearest first.
+ */
+function chosen(order: readonly Found[]) {
+  const best = order[0]?.score ?? 0
+  const near = order.filter(({ score, only }) => only || score >= best * nearBest)
+  const names = [...new Set(order.flatMap((it) => it.names))]
+  const readers = names
+    .map((name) => order.filter((it) => it.names.includes(name)))
+    .toSorted((one, two) => one.length - two.length)
+    .flatMap((files) => files.slice(0, few))
+  return [...new Set([...near.filter(({ only }) => only), ...readers, ...near])].slice(
+    0,
+    mostDependents,
+  )
+}
+
 /** The files nearest to the change, the ones that share the rarest names first. */
 export async function dependentsOf(
   places: readonly Place[],
@@ -74,7 +94,7 @@ export async function dependentsOf(
   const sizes = await Promise.all(places.map(readersIn))
   const total = sizes.reduce((sum, size) => sum + size, 0)
   const touched = new Set(changes.map(placeOf))
-  const found = new Map<string, Dependent & { score: number; only: boolean }>()
+  const found = new Map<string, Found>()
   for (const [name, users] of files) {
     if (users.size > Math.max(few, total * mostShare)) continue
     for (const file of users) {
@@ -89,14 +109,10 @@ export async function dependentsOf(
     }
   }
   const order = [...found.values()].toSorted((one, two) => two.score - one.score)
-  const best = order[0]?.score ?? 0
-  const near = order
-    .filter(({ score, only }) => only || score >= best * nearBest)
-    .slice(0, mostDependents)
-  const listed = new Set(near.map(({ file }) => file))
+  const listed = chosen(order)
   return {
-    dependents: near.map(({ file, names }) => ({ file, names })),
-    others: order.map(({ file }) => file).filter((file) => !listed.has(file)),
+    dependents: listed.map(({ file, names }) => ({ file, names })),
+    others: order.filter((it) => !listed.includes(it)).map(({ file }) => file),
   }
 }
 

@@ -8,8 +8,8 @@ import { gitResult } from './copies.js'
 const together = 500
 
 /**
- * The lines of `git grep`, each one after `COMMIT:`. A name is an expression. They go in a file, because a large delivery
- * has more of them than one command line takes.
+ * The lines of `git grep`, each one after `COMMIT:`. A name is an expression. They go in a file,
+ * because a large delivery has more of them than one command line takes.
  */
 export async function linesWith(
   copy: string,
@@ -23,7 +23,9 @@ export async function linesWith(
     names.slice(at * together, (at + 1) * together).join('|'),
   )
   writeFileSync(list, lines.join('\n') + '\n')
-  const found = await gitResult(copy, 'grep', '-I', '-w', '-E', ...options, '-f', list, commit)
+  // One line of a compressed file may have the whole program.
+  const searched = ['-f', list, commit, '--', ':(exclude)*.min.*']
+  const found = await gitResult(copy, 'grep', '-I', '-w', '-E', ...options, ...searched)
   // It ends with 1 when nothing was found.
   if (found.code !== 0 && found.code !== 1)
     throw new Error(`A busca no código não funcionou: ${found.stderr.trim().slice(0, 300)}`)
