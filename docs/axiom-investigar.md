@@ -121,7 +121,7 @@ Cada teste de um parecer aceito também fica em `testes-guardados/PRODUTO`, só 
 
 ## O Acervo
 
-O [Acervo](acervo.md) ligado ao produto vai para a investigação separado por área, com um índice do que há em cada arquivo. A IA consulta quando precisa de uma regra. Uma regra vencida aparece marcada e não vale como resultado esperado. Um produto sem Acervo é investigado do mesmo jeito, e o parecer diz quais defeitos não têm regra escrita.
+O [Acervo](engenharia/acervo.md) ligado ao produto vai para a investigação separado por área, com um índice do que há em cada arquivo. A IA consulta quando precisa de uma regra. Uma regra vencida aparece marcada e não vale como resultado esperado. Um produto sem Acervo é investigado do mesmo jeito, e o parecer diz quais defeitos não têm regra escrita.
 
 ## Limites
 
