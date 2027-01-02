@@ -112,8 +112,8 @@ void test('a change tells its new lines, and with nothing new the last step show
 +two
 `
   assert.deepEqual(readDiff(diff)[0]?.lines, [6, 21, 22])
-  const kinds = ['chamado', 'liberacao', 'busca', 'pergunta'] as const
-  assert.deepEqual(kinds.map(judges), [true, true, false, false])
-  const nothing = { own: [], changes: [], saved: [], rules: [], others: 0, keep: () => undefined }
+  const kinds = ['chamado', 'procura', 'pergunta'] as const
+  assert.deepEqual(kinds.map(judges), [true, false, false])
+  const nothing = { recent: [], saved: [], rules: [], others: 0, keep: () => undefined }
   assert.equal(secondLook(nothing), '')
 })

@@ -46,8 +46,22 @@ const result = (before: Ran | undefined, after: Ran, id = 'a'): TestResult => ({
   after,
   differences: before ? differences(before, after) : [],
 })
-const opinionOf = (tipo: string, veredito: string, more: object = {}): Opinion =>
-  readOpinion({ tipo, veredito, entendi: 'x', resumo: 'x', ...more })
+/** Nobody complained in these, so there is no problem to reproduce. */
+const calm = { reproducao: 'ninguém reclamou' }
+const opinionOf = (
+  tipo: string,
+  veredito: string,
+  { explicacoes, ...more }: { explicacoes?: object; [field: string]: unknown } = {},
+): Opinion =>
+  readOpinion({
+    tipo,
+    veredito,
+    entendi: 'x',
+    resumo: 'x',
+    pedido: [{ exige: 'salvar', nota: 'não sobe aqui' }],
+    explicacoes: { ...calm, ...explicacoes },
+    ...more,
+  })
 const reviewed = (opinion: Opinion, ...results: TestResult[]) =>
   review({
     results: new Map(results.map((it) => [it.id, it])),
@@ -56,20 +70,23 @@ const reviewed = (opinion: Opinion, ...results: TestResult[]) =>
     unstable: new Map(),
     written: () => false,
   }).join('\n')
-const defects = (...provas: string[]) => ({ defeitos: [{ titulo: 'Quebrou', provas }] })
+const defects = (...provas: string[]) => ({
+  defeitos: [{ titulo: 'Quebrou', gravidade: 'grave', regra: 'x', provas }],
+})
 const demands = (...provas: string[]) => ({ pedido: [{ exige: 'salvar', provas }] })
 
 void test('a release is never approved without a proof of this investigation', () => {
-  assert.match(reviewed(opinionOf('liberacao', 'aprovar')), /Falta "pedido"[^]*Nenhum teste seu/)
+  const empty = opinionOf('chamado', 'aprovar', { pedido: [] })
+  assert.match(reviewed(empty), /Falta "pedido"[^]*Nenhum teste seu/)
   const printed = result(ran([step(1, 'GET /a', {})]), ran([step(1, 'GET /a', {})]))
-  assert.match(reviewed(opinionOf('liberacao', 'aprovar'), printed), /Falta "pedido"/)
+  assert.match(reviewed(empty, printed), /Falta "pedido"/)
   const good = result(ran([], [check('salva', true)]), ran([], [check('salva', true)]))
-  const proved = opinionOf('liberacao', 'aprovar', demands('a: salva'))
+  const proved = opinionOf('chamado', 'aprovar', demands('a: salva'))
   assert.equal(reviewed(proved, good), '')
   // What came from the memory helps, and alone it is not an investigation.
   const kept = { ...good, id: 'guardado-1', saved: true }
   const byMemory = (...more: string[]) =>
-    reviewed(opinionOf('liberacao', 'aprovar', demands('guardado-1: salva', ...more)), kept, good)
+    reviewed(opinionOf('chamado', 'aprovar', demands('guardado-1: salva', ...more)), kept, good)
   assert.match(reviewed(proved, { ...good, saved: true }), /Nenhum teste seu/)
   assert.match(byMemory(), /"salvar" só tem prova de teste guardado/)
   assert.equal(byMemory('a: salva'), '')
@@ -77,9 +94,9 @@ void test('a release is never approved without a proof of this investigation', (
 
 void test('a new defect with proof refuses the delivery, and is never left without a conclusion', () => {
   const broke = result(ran([], [check('salva', true)]), ran([], [check('salva', false)]))
-  const open = opinionOf('liberacao', 'inconclusivo', defects('a: salva'))
+  const open = opinionOf('chamado', 'inconclusivo', defects('a: salva'))
   assert.match(reviewed(open, broke), /o veredito é reprovar/)
-  assert.equal(reviewed(opinionOf('liberacao', 'inconclusivo')), '')
+  assert.equal(reviewed(opinionOf('chamado', 'inconclusivo')), '')
 })
 
 void test('a defect behind an action that the previous version refused is not an old one', () => {
@@ -87,7 +104,7 @@ void test('a defect behind an action that the previous version refused is not an
   const before = ran([step(1, 'GET /cupons', 'não existe', 404)], [look])
   const after = ran([step(1, 'GET /cupons', { nome: 'x' })], [look])
   const found = new Map([['a', result(before, after)]])
-  const { defects: list } = opinionOf('liberacao', 'reprovar', defects('a: desconto'))
+  const { defects: list } = opinionOf('chamado', 'reprovar', defects('a: desconto'))
   assert.equal(originOf(list[0]!, found), 'indeterminada')
   const originIn = (older: Ran, newer: Ran) =>
     originOf(list[0]!, new Map([['a', result(older, newer)]]))
@@ -145,7 +162,7 @@ void test('each action that is refused now is told by its name', () => {
     )
   const both = result(answers(200), answers(403))
   const asked = (explicacoes: object) =>
-    reviewed(opinionOf('busca', 'responder', { explicacoes }), both)
+    reviewed(opinionOf('procura', 'responder', { explicacoes }), both)
   assert.match(asked({}), /"a#1" GET \/relatorios: [^\n]*\n {2}"a#2" POST \/comentarios: /)
   assert.match(asked({}), /"a#3,4" DELETE \/itens\/1: era aceito/)
   assert.match(asked({ 'a#1,3,4': 'o pedido manda' }), /"a#2" POST \/comentarios/)
@@ -158,7 +175,7 @@ void test('the same loss under another name says where else it is', () => {
     ...answer({ id: 1 }),
     checks: [check('ok', true)],
   })
-  const text = reviewed(opinionOf('busca', 'responder'), both)
+  const text = reviewed(opinionOf('procura', 'responder'), both)
   assert.match(
     text,
     /"a#1,2" GET \/a, GET \/b: autor\.nome sumiu \(era Ana\) \(também em usuario\.nome\)/,
@@ -168,7 +185,7 @@ void test('the same loss under another name says where else it is', () => {
     ...ran([step(1, 'GET /a', { c: 3 })]),
     checks: [check('ok', true)],
   })
-  const alone = reviewed(opinionOf('busca', 'responder'), one)
+  const alone = reviewed(opinionOf('procura', 'responder'), one)
   assert.match(alone, /a sumiu \(era 1\); b sumiu \(era 2\)$/)
 })
 
@@ -179,7 +196,7 @@ void test('many losses never make an answer that nobody can read', () => {
     ...ran(steps(() => ({}))),
     checks: [check('ok', true)],
   })
-  const text = reviewed(opinionOf('busca', 'responder'), both)
+  const text = reviewed(opinionOf('procura', 'responder'), both)
   assert.ok(text.length < 11_500, String(text.length))
   assert.match(text, /e mais \d+, que aparecem depois destas/)
 })
@@ -195,7 +212,7 @@ void test('an accusation tells its own loss, and another one in the same test st
     ran(steps(true), [check('obs', false, 2)]),
   )
   const accused = (explicacoes: object) =>
-    reviewed(opinionOf('liberacao', 'reprovar', { ...defects('a: obs'), explicacoes }), both)
+    reviewed(opinionOf('chamado', 'reprovar', { ...defects('a: obs'), explicacoes }), both)
   assert.match(accused({}), /"a#1" GET \/perfil: telefone sumiu/)
   assert.doesNotMatch(accused({}), /obs sumiu/)
   assert.equal(accused({ 'a#1': 'defeito: é o mesmo que tirou a observação' }), '')
@@ -205,15 +222,11 @@ void test('an accusation tells its own loss, and another one in the same test st
   const second = { ...other, id: 'b' }
   const told = { 'a#1': 'defeito: o mesmo' }
   const both2 = (explicacoes: object) =>
-    reviewed(
-      opinionOf('liberacao', 'reprovar', { ...defects('a: obs'), explicacoes }),
-      both,
-      second,
-    )
+    reviewed(opinionOf('chamado', 'reprovar', { ...defects('a: obs'), explicacoes }), both, second)
   assert.match(both2(told), /"b#1" GET \/nota: obs sumiu/)
   assert.equal(both2({ ...told, 'b#1': 'defeito: a observação some' }), '')
   // Without an accusation nothing may be called a defect only in an explanation.
-  const quiet = opinionOf('busca', 'responder', { explicacoes: { 'b#1': 'defeito: some' } })
+  const quiet = opinionOf('procura', 'responder', { explicacoes: { 'b#1': 'defeito: some' } })
   assert.match(reviewed(quiet, second), /"b#1"/)
 })
 
@@ -221,9 +234,9 @@ void test('an old failure beside what proves the request asks for a narrower pro
   const both = [check('salva', true), check('cor', false)]
   const mixed = result(ran([], both), ran([], both))
   const old = { ...demands('a'), ...defects('a: cor') }
-  assert.match(reviewed(opinionOf('liberacao', 'aprovar', old), mixed), /cite "teste: verificação"/)
+  assert.match(reviewed(opinionOf('chamado', 'aprovar', old), mixed), /cite "teste: verificação"/)
   const narrow = { ...demands('a: salva'), ...defects('a: cor') }
-  assert.equal(reviewed(opinionOf('liberacao', 'aprovar', narrow), mixed), '')
+  assert.equal(reviewed(opinionOf('chamado', 'aprovar', narrow), mixed), '')
 })
 
 void test('a failure that repeats is never hidden by another one that comes and goes', async () => {
@@ -232,7 +245,7 @@ void test('a failure that repeats is never hidden by another one that comes and 
       [],
       all.map((passed) => check('sala', passed)),
     )
-  const { defects: list } = opinionOf('liberacao', 'reprovar', defects('a: sala'))
+  const { defects: list } = opinionOf('chamado', 'reprovar', defects('a: sala'))
   const tools = { fileOf: () => '/provas/a.mjs', onProgress: () => undefined }
   const origin = async (first: [Ran, Ran], second: [Ran, Ran]) => {
     const [after, before] = first
@@ -274,29 +287,11 @@ void test('a failure that repeats is never hidden by another one that comes and 
   assert.equal(originOf(list[0]!, found), 'mudou')
 })
 
-void test('a change that no check saw is told once, and one that was seen is not', () => {
-  const change = (file: string, test = false) => {
-    return { file, functions: ['Cancel'], lines: [], added: 1, removed: 1, test, generated: false }
-  }
-  const looked = (passed: boolean, got: unknown) => ran([], [check('saldo', passed, 0, got)])
-  const shown = (own: TestResult, changes = [change('src/creditos.php')]) =>
-    secondLook({ own: [own], changes, saved: [], rules: [], others: 0, keep: () => undefined })
-  const same = result(looked(true, 5), looked(true, 5))
-  assert.match(shown(same), /ainda não apareceu:\n- src\/creditos\.php: Cancel/)
-  assert.match(shown(result(looked(false, 3), looked(false, 3))), /ainda não apareceu/)
-  assert.equal(shown(result(looked(true, 5), looked(false, 3))), '')
-  assert.equal(shown(result(looked(false, 2), looked(false, 3))), '')
-  // With nothing to compare or only tests in the change, there is nothing to say.
-  assert.equal(shown(result(undefined, looked(true, 5))), '')
-  assert.equal(shown(same, [change('tests/creditos.php', true)]), '')
-})
-
 void test('what came from the memory says which versions ran and fits in one answer', () => {
   const kept: string[] = []
   const shown = (saved: TestResult[]) =>
     secondLook({
-      own: [],
-      changes: [],
+      recent: [],
       saved: saved.map((it) => ({ ...it, saved: true })),
       rules: [],
       others: 0,

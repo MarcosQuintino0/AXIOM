@@ -1,7 +1,7 @@
 /** Ways in which a wrong opinion could pass, each one closed by the record. */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
@@ -22,9 +22,10 @@ import {
   review,
   type TestResult,
 } from '../../src/modules/axiom/investigate/review.js'
+import { readRules, writeIndex } from '../../src/modules/axiom/investigate/rules.js'
 import { filesOfTest } from '../../src/modules/axiom/investigate/test-files.js'
 import { wasWritten } from '../../src/modules/axiom/investigate/written.js'
-import { knowledgeText } from '../../src/modules/axiom/knowledge-text.js'
+import { knowledgeFiles } from '../../src/modules/axiom/knowledge-text.js'
 
 const at = (time: string) => Date.parse(`2027-01-01T${time}Z`)
 const ran = (steps: Partial<Step>[], checks: [string, unknown, unknown][] = []): Ran => ({
@@ -173,8 +174,11 @@ void test('a new failure never hides behind an old one of the same defect', () =
   )
   const results = new Map([['a', resultOf(before, after)]])
   const proofs = (...names: string[]) =>
-    opinionOf({ defeitos: [{ titulo: 'X', provas: names.map((name) => `a: ${name}`) }] })
-      .defects[0]!
+    opinionOf({
+      defeitos: [
+        { titulo: 'X', gravidade: 'grave', regra: 'x', provas: names.map((name) => `a: ${name}`) },
+      ],
+    }).defects[0]!
   assert.equal(originOf(proofs('antigo'), results), 'antes')
   assert.equal(originOf(proofs('antigo', 'novo'), results), 'entrega')
 })
@@ -184,18 +188,18 @@ void test('what was already wrong in another way is a reservation, and never a r
     [{}],
     [
       ['total', 0, 1],
-      ['busca', 'erro 400', 'só as dela'],
+      ['procura', 'erro 400', 'só as dela'],
     ],
   )
   const after = ran(
     [{}],
     [
       ['total', 1, 1],
-      ['busca', 'todas', 'só as dela'],
+      ['procura', 'todas', 'só as dela'],
     ],
   )
   const result = resultOf(before, after)
-  const defeitos = [{ titulo: 'Busca', provas: ['a: busca'] }]
+  const defeitos = [{ titulo: 'Busca', gravidade: 'grave', regra: 'x', provas: ['a: procura'] }]
   for (const veredito of ['aprovar', 'reprovar'])
     assert.equal(reviewed(result, opinionOf({ veredito, defeitos })), '')
   const defect = {
@@ -221,7 +225,7 @@ void test('what was already wrong in another way is a reservation, and never a r
 
 void test('a search where nothing ran has no answer', () => {
   const pedido = [{ exige: 'somar', nota: 'não deu' }]
-  const empty = opinionOf({ tipo: 'busca', veredito: 'responder', pedido })
+  const empty = opinionOf({ tipo: 'procura', veredito: 'responder', pedido })
   assert.match(reviewed(undefined, empty), /o veredito é inconclusivo/)
 })
 
@@ -261,20 +265,30 @@ void test('a rule is in a document, in a text of the product or in an approved p
     return { title, state, [state]: statement, observed: [], contests: [] }
   }
   const rules = [
+    { ...known('Prazo', 'approved', 'a entrega leva sempre três dias'), stale: true },
+    { ...known('Nota', 'approved', 'a nota sai junto com o pedido'), area: 'Notas e Impostos' },
     known('Lista', 'approved', 'o frete depende somente da cidade'),
     known('Dúvida', 'hypothesis', 'o desconto vale para todo cliente'),
   ]
   // type rationale: the text only reads these fields of the rules.
-  const text = knowledgeText({ rules } as unknown as Parameters<typeof knowledgeText>[0])
-  writeFileSync(join(room, 'acervo/regras.md'), text)
+  const files = knowledgeFiles({ rules } as unknown as Parameters<typeof knowledgeFiles>[0])
+  for (const [name, text] of files) writeFileSync(join(room, 'acervo', name), text)
   const found = (source: string, sentence = rule) => wasWritten(room, source, sentence)
   assert.equal(found('docs/regras.md:3'), true)
   assert.equal(found('codigo/web/aviso.ts'), true)
   assert.equal(found('web/lista.ts'), false)
   assert.equal(found('codigo/web/novo.md'), false)
-  assert.equal(found('acervo/regras.md', 'o frete depende somente da cidade'), true)
-  assert.equal(found('acervo/regras.md', 'o desconto vale para todo cliente'), false)
+  assert.equal(found('acervo/geral.md', 'o frete depende somente da cidade'), true)
+  assert.equal(found('acervo/geral.md', 'o desconto vale para todo cliente'), false)
   assert.equal(found('../fora.md'), false)
+  // A stale rule stays in sight, and is never the expected behaviour.
+  assert.match(files.get('geral.md') ?? '', /três dias[^]*Regra vencida/)
+  assert.equal(found('acervo/geral.md', 'a entrega leva sempre três dias'), false)
+  assert.equal(found('acervo/notas-e-impostos.md', 'a nota sai junto com o pedido'), true)
+  writeIndex(join(room, 'acervo'))
+  const index = readFileSync(join(room, 'acervo/indice.md'), 'utf8')
+  assert.match(index, /`geral\.md`: Regras do produto: geral · Prazo · Lista · Dúvida/)
+  assert.ok(readRules([], [join(room, 'acervo')]).every(({ file }) => file !== 'indice.md'))
 })
 
 const git = (path: string, ...args: string[]) =>

@@ -20,17 +20,22 @@ Alternativas descartadas:
 
 ## Decisão
 
-- **Sem plano.** A instrução diz qual pergunta cada tipo de pedido responde, como investigar e quando parar. Os comandos são `git`, `ambiente`, `testar` e `conferir`.
-- **Quatro tipos de pedido:** chamado, liberação, tela ou área e pergunta. Os dois primeiros são aprovados ou reprovados.
-- **O programa fala depois.** No primeiro `conferir`, uma vez só, a AXIOM roda os testes guardados nas duas versões e mostra só o que deu diferente, falhou ou não rodou, com as regras que a IA não citou. Se nenhuma verificação respondeu diferente nas duas versões, ela avisa que o efeito da mudança ainda não apareceu e mostra o que mudou. Isso não é uma pergunta fixa: vem do registro dos testes, e em 13 investigações de treino só apareceria nas duas que perderam a regressão. Sem novidade, o parecer segue direto. Nada disso é obrigação.
+- **Sem plano.** A skill diz qual pergunta o pedido responde, como investigar e quando parar. Os comandos são `git`, `ambiente`, `testar` e `conferir`.
+- **Três skills com a mesma base:** chamado ou entrega, procura de bugs e pergunta. O clique no chamado fixa a primeira, e no texto livre a IA escolhe. Uma instrução só para tudo fazia o chamado simples procurar defeito em telas que ele não toca, e a procura parar no primeiro achado.
+- **Nada que depende da mudança fica em silêncio.** O programa lê as linhas alteradas, procura em todos os repositórios quem usa os mesmos dados e cobra, em um chamado, um teste ou um motivo para cada lugar. Ele também cobra a mudança cujas provas responderam igual nas duas versões, porque nenhuma delas viu a mudança agir. Sem isso, o parecer não é aceito. É uma conta sobre o diff e o registro dos testes, sem nenhuma lista escrita à mão.
+- **Defeito novo leve não reprova.** Ele sai como aprovado com ressalva. Reprova o pedido não atendido e o defeito novo que para o uso comum, perde ou erra um dado ou fura uma permissão.
+- **Todo defeito cita a regra que contraria** ou diz "sem regra escrita". Assim quem lê sabe o que é erro e o que é opinião.
+- **Dados da versão anterior.** Um teste pode criar os dados na anterior e abri-los nas duas, como depois de uma atualização. É o único jeito de ver um defeito que só atinge o que já estava gravado.
+- **Acervo sob demanda.** Ele vai separado por área e com índice, e a IA procura quando precisa. Ler tudo no começo custava tempo e fazia a IA consultar em vez de testar.
+- **O programa fala depois.** No primeiro `conferir`, uma vez só, a AXIOM roda os testes guardados nas duas versões e mostra só o que deu diferente, falhou ou não rodou, com as regras que a IA não citou. Sem novidade, o parecer segue direto. Nada disso é obrigação.
 - **Explicação só do que sumiu, falhou ou virou acusação.** O que apenas mudou de valor aparece na resposta do teste e não volta como cobrança. A mesma perda em vários passos é uma linha só.
 - **Problema notado tem lugar.** O parecer separa defeito novo, defeito que já existia e suspeita sem prova.
-- **Aprovar exige prova própria.** Chamado e liberação só são aprovados com o que a entrega promete provado por um teste desta investigação. Um teste da memória ajuda, mas sozinho não aprova. Um defeito novo provado reprova, e o parecer não pode fechar como inconclusivo.
+- **Aprovar exige prova própria.** Um chamado só é aprovado com o que a entrega promete provado por um teste desta investigação. Um teste da memória ajuda, mas sozinho não aprova. Um defeito novo e grave provado reprova, e o parecer não pode fechar como inconclusivo.
 - **A origem do defeito vem da comparação.** Um resultado vazio nas duas versões não prova que o defeito é antigo quando o teste usa algo que a entrega criou, ou uma ação que a versão anterior recusava.
 - **Defeito que só acontece às vezes também vale.** A AXIOM repete a prova. Se o resultado muda, a IA diz em que condição ele aparece, como duas ações ao mesmo tempo. Ele só é chamado de antigo se também falhou na versão anterior, e nunca é chamado de novo por uma passagem isolada.
 - **Outras configurações na receita.** Um teste escolhe uma delas, sem compilar de novo e com dados próprios.
 - **Imagens do chamado.** As que uma pessoa já abriu no Painel vão para a sala. A investigação não entra no Zoho.
-- **A memória guarda passos, nunca resultados.** Todo teste de um parecer aceito fica guardado. Ele só acrescenta verificação.
+- **A memória guarda passos, nunca resultados.** Todo teste de um parecer aceito fica guardado. Ele só acrescenta verificação. Os defeitos provados antes aparecem com os chamados antigos, e o que passou não aparece.
 
 Continuam valendo as demais regras da decisão anterior: registro feito pela AXIOM, comparação com o ponto de onde a entrega saiu, terminal limitado, internet desligada, receita por produto e nenhum teto de tempo, custo ou ações.
 

@@ -161,7 +161,7 @@ void test('the proof of a defect runs again only when it ran once', async () => 
     entendi: 'x',
     veredito: 'reprovar',
     resumo: 'x',
-    defeitos: [{ titulo: 'Sala errada', provas: ['a: sala'] }],
+    defeitos: [{ titulo: 'Sala errada', gravidade: 'grave', regra: 'x', provas: ['a: sala'] }],
   })
   const tools = { fileOf: (id: string) => `/provas/${id}/${id}.mjs`, onProgress: () => undefined }
   for (const [sala, runs] of [
@@ -196,7 +196,9 @@ void test('a defect that only happens sometimes is accepted with its condition, 
       entendi: 'x',
       veredito: 'aprovar',
       resumo: 'x',
-      defeitos: [{ titulo: 'Duas na mesma sala', provas: ['a: sala'] }],
+      defeitos: [
+        { titulo: 'Duas na mesma sala', gravidade: 'grave', regra: 'x', provas: ['a: sala'] },
+      ],
       explicacoes,
     })
   const tools = { fileOf: (id: string) => `/provas/${id}/${id}.mjs`, onProgress: () => undefined }

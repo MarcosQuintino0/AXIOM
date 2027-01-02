@@ -42,6 +42,7 @@ const touched = [
   {
     file: 'servidor.mjs',
     functions: [],
+    data: [],
     lines: [],
     added: 1,
     removed: 1,
@@ -89,7 +90,8 @@ void test('a delivery is compared with the place where it began, and its proof k
     veredito: 'reprovar',
     resumo: 'A observação sumiu.',
     pedido: [{ exige: 'mostrar', provas: ['obs'] }],
-    defeitos: [{ titulo: 'Sumiu', provas: ['obs: observação'] }],
+    defeitos: [{ titulo: 'Sumiu', gravidade: 'grave', regra: 'x', provas: ['obs: observação'] }],
+    alcance: [{ onde: 'Carrinho', arquivos: ['servidor.mjs'], provas: ['obs'] }],
     nao_testado: ['Dois itens iguais'],
   })
   // What may be missing comes once, after the opinion, and asks for nothing when all is proved.
@@ -146,6 +148,7 @@ export default async ({ pedir, ver }) => {
     veredito: 'aprovar',
     resumo: 'O total está certo.',
     pedido: [{ exige: 'somar', provas: ['total'] }],
+    alcance: [{ onde: 'Carrinho', arquivos: ['servidor.mjs'], provas: ['total'] }],
     explicacoes: { 'total#2': 'a lista ficou menor' },
   }
   write('parecer.json', opinion)
@@ -157,7 +160,7 @@ export default async ({ pedir, ver }) => {
   write('parecer.json', {
     ...opinion,
     veredito: 'reprovar',
-    defeitos: [{ titulo: 'A observação sumiu', provas }],
+    defeitos: [{ titulo: 'A observação sumiu', gravidade: 'grave', regra: 'x', provas }],
   })
   const last = await room.command('conferir', ['trabalho/parecer.json'])
   assert.match(last, /Parecer aceito/)
@@ -186,6 +189,46 @@ export default async ({ pedir, ver }) => {
   assert.doesNotMatch(both, /falh/)
   const unknown = await room.command('testar', ['trabalho/outra.mjs'])
   assert.match(unknown, /não tem a configuração "tarde"\. Existem: noite/)
+})
+
+void test('data created in the previous version is opened by both, as after an update', async (context) => {
+  const product = syntheticProduct(context)
+  const { room, write } = await roomOf(product)
+  const old = `// Um item antigo continua com a observação
+export const antes = async ({ pedir }) => {
+  const { corpo } = await pedir('POST /itens', { como: 'ana', corpo: { nome: 'A', preco: 1, quantidade: 1, obs: 'frágil' } })
+  return { id: corpo.id }
+}
+export default async ({ pedir, ver, antigo }) => {
+  const { corpo } = await pedir('GET /itens', { como: 'ana' })
+  ver('o item antigo está na lista', corpo.itens.length, antigo.id)
+  ver('observação', corpo.itens.at(-1).obs, 'frágil')
+}
+`
+  write('antigo.mjs', old)
+  await room.command('ambiente', ['HEAD', '--sem-anterior'])
+  const alone = await room.command('testar', ['trabalho/antigo.mjs'])
+  assert.match(alone, /`antes` precisa da versão anterior/)
+  await room.command('ambiente', [product.after])
+  const text = await room.command('testar', ['trabalho/antigo.mjs'])
+  assert.match(text, /anterior: 2 verificações passaram/)
+  assert.match(text, /entregue: 1 de 2 verificações falharam[^]*observação: obtido null/)
+  const steps = room.results.get('antigo')?.after.steps.map(({ n, label }) => [n, label])
+  assert.deepEqual(steps, [
+    [1, 'POST /itens'],
+    [2, 'GET /itens'],
+  ])
+  write('parado.mjs', old.replace('return { id: corpo.id }', "throw new Error('sem item')"))
+  const stopped = await room.command('testar', ['trabalho/parado.mjs'])
+  assert.match(stopped, /PAROU: linha 4: sem item[^]*Parou no mesmo lugar nas duas versões/)
+  // The next test starts again from the initial data.
+  write(
+    'limpo.mjs',
+    `export default async ({ pedir, ver }) =>
+  ver('itens', (await pedir('GET /itens', { como: 'ana' })).corpo.itens.length, 1)
+`,
+  )
+  assert.match(await room.command('testar', ['trabalho/limpo.mjs']), /entregue: 1 verificações/)
 })
 
 /** A setup that never answers, because the service cannot even open. */
@@ -225,11 +268,13 @@ export default async ({ pedir, ver }) => ver('${title}', (await pedir('GET /pron
   const { room, write } = await roomOf(product)
   await room.command('ambiente', [])
   write('parecer.json', {
-    tipo: 'liberacao',
+    tipo: 'chamado',
     entendi: 'Ver se a loja pronta abre.',
     veredito: 'aprovar',
     resumo: 'Certo.',
     pedido: [{ exige: 'loja pronta', provas: ['pronta'] }],
+    alcance: [{ onde: 'Carrinho', arquivos: ['servidor.mjs'], nota: 'não muda a abertura' }],
+    explicacoes: { reproducao: 'ninguém reclamou' },
   })
   const early = await room.command('conferir', ['trabalho/parecer.json'])
   assert.match(early, /o teste pronta não rodou/)

@@ -1,6 +1,6 @@
 # Investigar
 
-O botão **Investigar** recebe um chamado, uma busca ou uma pergunta e devolve um parecer com provas. A IA lê o código e o Git, a AXIOM sobe o sistema, e os testes rodam de verdade. O que ele precisa entregar, e como saber se está bom, está nos [objetivos](axiom-investigar-objetivos.md). O motivo do desenho está em duas decisões: [usar código e o sistema rodando](arquitetura/decisoes/2027-01-01-investigar-com-codigo.md) e [deixar a IA investigar livre](arquitetura/decisoes/2027-01-01-investigacao-livre.md).
+O botão **Investigar** recebe um chamado, uma procura ou uma pergunta e devolve um parecer com provas. A IA lê o código e o Git, a AXIOM sobe o sistema, e os testes rodam de verdade. O que ele precisa entregar, e como saber se está bom, está nos [objetivos](axiom-investigar-objetivos.md). O motivo do desenho está em duas decisões: [usar código e o sistema rodando](arquitetura/decisoes/2027-01-01-investigar-com-codigo.md) e [deixar a IA investigar livre](arquitetura/decisoes/2027-01-01-investigacao-livre.md).
 
 ## Pedir
 
@@ -9,39 +9,42 @@ O botão **Investigar** recebe um chamado, uma busca ou uma pergunta e devolve u
 
 Não há mais nenhum passo até o parecer. O painel roda uma investigação por vez, e as outras esperam na fila. Não há limite de tempo, custo ou ações. **Cancelar** encerra na hora o sistema que subiu e apaga as cópias.
 
+## Três skills
+
+Cada situação tem a sua skill, com a mesma base. O clique em um chamado usa sempre a primeira. Em texto livre, a IA lê o pedido e escolhe.
+
+| Skill              | Responde               | Até onde vai                                                                                                                                                                                |
+| ------------------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chamado ou entrega | Atendeu? Quebrou algo? | O pedido, o uso comum e os casos ruins dele, tudo o que depende do que mudou e as regressões. Um defeito antigo de outra tela fica de fora. Um do mesmo caminho entra à parte, sem reprovar |
+| Procura de bugs    | O que está quebrado?   | A área pedida inteira, com defeitos novos e antigos                                                                                                                                         |
+| Pergunta           | É regra ou defeito?    | O caso da pergunta e os vizinhos que mudariam a resposta                                                                                                                                    |
+
+Os textos ficam em [`skills/`](../src/modules/axiom/investigate/skills/base.md).
+
 ## O que acontece
 
-| Passo              | O que acontece                                                                                                                                                                                                                                                                                                                                                                  |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Entender           | A IA lê o pedido, as imagens, o código, o Acervo e os chamados antigos e acha a entrega no Git                                                                                                                                                                                                                                                                                  |
-| Subir as versões   | A AXIOM sobe a entregue e a anterior em cópias descartáveis, com os mesmos dados, enquanto a IA lê                                                                                                                                                                                                                                                                              |
-| Investigar         | A IA testa o que quiser, do jeito que quiser, e anota todo problema que achar, novo ou antigo. Cada teste roda nas duas versões, do estado inicial, e a AXIOM mostra tudo o que mudou                                                                                                                                                                                           |
-| Ver o que faltou   | Só depois do primeiro parecer, a AXIOM roda sozinha os testes guardados de outras investigações e mostra o que deu diferente, falhou ou não rodou, e as regras que a IA não citou. Avisa também quando nenhuma verificação respondeu diferente nas duas versões, porque o efeito da mudança ainda não apareceu. Sem novidade, não mostra nada. A IA testa mais se fizer sentido |
-| Conferir as provas | A AXIOM recusa o que os testes não sustentam e pede explicação do que sumiu de uma versão para a outra                                                                                                                                                                                                                                                                          |
-
-Há quatro tipos de pedido. A IA reconhece o tipo pelo texto:
-
-| Pedido       | O parecer responde     |
-| ------------ | ---------------------- |
-| Chamado      | Atendeu? Quebrou algo? |
-| Liberação    | Dá para liberar?       |
-| Tela ou área | O que está quebrado?   |
-| Pergunta     | É regra ou defeito?    |
+| Passo              | O que acontece                                                                                                                                                                                                                                             |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Entender           | A IA lê o pedido, as imagens e o código, e acha a entrega no Git. O Acervo e os chamados antigos ficam à mão, com um índice, para consultar quando precisar                                                                                                |
+| Subir as versões   | A AXIOM sobe a entregue e a anterior em cópias descartáveis, com os mesmos dados, enquanto a IA lê. Ela também lista o que mudou e os arquivos que usam o que mudou, mesmo em outro repositório                                                            |
+| Investigar         | A IA testa o que quiser, do jeito que quiser, e anota todo problema que achar. Cada teste roda nas duas versões, do estado inicial, e a AXIOM mostra tudo o que mudou. Um teste também pode criar os dados na versão anterior e abri-los na entregue       |
+| Ver o que faltou   | Só depois do primeiro parecer, a AXIOM roda os testes guardados de outras investigações e mostra o que deu diferente, falhou ou não rodou, e as regras que a IA não citou. Sem novidade, não mostra nada                                                   |
+| Conferir as provas | A AXIOM recusa o que os testes não sustentam e pede explicação do que sumiu de uma versão para a outra. Em um chamado, cada lugar que mudou ou que depende da mudança precisa de um teste ou de um motivo lido no código. Sem isso, o parecer não é aceito |
 
 O código original só é lido. O teste não sai deste computador, e o sistema sob teste recebe uma rede que recusa a internet.
 
 ## Ler o parecer
 
-| Resultado                                                     | Quando                                                                                                                                                                                                                                                     |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Aprovado                                                      | O pedido foi provado e nada novo quebrou                                                                                                                                                                                                                   |
-| Aprovado com ressalva                                         | Há uma perda que a documentação, o Acervo aprovado ou um texto do próprio produto já avisava antes da entrega, algo que já estava errado antes passou a falhar de outro jeito ou um teste que passava antes foi descartado. Uma pessoa decide              |
-| Aprovado sem comparar com a versão anterior                   | O pedido foi provado, mas só a versão entregue rodou. Uma regressão pode ter passado                                                                                                                                                                       |
-| Reprovado                                                     | O pedido não foi atendido, ou a entrega criou um defeito. Em "dá para liberar?", reprova só o defeito novo ou o que a entrega promete e não faz, e o que já existia aparece à parte. Um defeito antigo que passou a acontecer onde antes funcionava é novo |
-| Inconclusivo                                                  | Faltou prova. O parecer diz qual                                                                                                                                                                                                                           |
-| Defeitos encontrados, Nenhum defeito encontrado ou Respondido | Busca e pergunta, que não têm entrega para aprovar                                                                                                                                                                                                         |
+| Resultado                                                     | Quando                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Aprovado                                                      | O pedido foi provado e nada novo quebrou                                                                                                                                                                                                                                                              |
+| Aprovado com ressalva                                         | O pedido foi provado e a entrega criou um defeito leve, há uma perda que a documentação, o Acervo aprovado ou um texto do próprio produto já avisava antes da entrega, algo que já estava errado antes passou a falhar de outro jeito ou um teste que passava antes foi descartado. Uma pessoa decide |
+| Aprovado sem comparar com a versão anterior                   | O pedido foi provado, mas só a versão entregue rodou. Uma regressão pode ter passado                                                                                                                                                                                                                  |
+| Reprovado                                                     | O pedido não foi atendido, ou a entrega criou um defeito grave: o uso comum parou, um dado se perdeu ou ficou errado, ou alguém vê ou faz o que não pode. O que já existia aparece à parte e não reprova. Um defeito antigo que passou a acontecer onde antes funcionava é novo                       |
+| Inconclusivo                                                  | Faltou prova. O parecer diz qual                                                                                                                                                                                                                                                                      |
+| Defeitos encontrados, Nenhum defeito encontrado ou Respondido | Procura e pergunta, que não têm entrega para aprovar                                                                                                                                                                                                                                                  |
 
-Cada defeito traz os passos, o esperado, o obtido e o valor na versão anterior. Defeito de tela traz também o print com o lugar circulado e o vídeo. O parecer separa quatro coisas: o defeito novo, o que já existia, a suspeita que nenhum teste provou e o que ficou sem testar. Ele também lista os testes descartados, com o motivo, e diz quais vieram de outras investigações.
+Cada defeito traz a gravidade, a regra que ele contraria ou "sem regra escrita", os passos, o esperado, o obtido e o valor na versão anterior. Defeito de tela traz também o print com o lugar circulado e o vídeo. O parecer separa quatro coisas: o defeito novo, o que já existia, a suspeita que nenhum teste provou e o que ficou sem testar. Em um chamado, "Onde a mudança chega" mostra cada lugar afetado e diz se ele foi testado ou se só o código foi lido. O parecer também lista os testes descartados, com o motivo, e diz quais vieram de outras investigações.
 
 "Nenhum defeito encontrado" quer dizer que os testes daquela investigação não acharam nada. Não prova que a tela não tem defeito.
 
@@ -114,11 +117,16 @@ Use apenas contas e dados sintéticos. Um serviço que envia mensagens ou cobra 
 
 Cada investigação fica em `investigacoes/PRODUTO`, com o pedido, a conversa, os testes, os prints, os vídeos e o parecer. Só existe neste computador.
 
-Cada teste de um parecer aceito também fica em `testes-guardados/PRODUTO`, só com os passos e o que observar. Quando outra investigação passa pelo mesmo código ou pelas mesmas ações, a AXIOM o roda de novo nas duas versões, depois que a IA já investigou por conta própria. Um teste guardado só acrescenta: ele não diz que algo está certo nem dispensa outro teste.
+Cada teste de um parecer aceito também fica em `testes-guardados/PRODUTO`, só com os passos e o que observar. Quando outra investigação passa pelo mesmo código ou pelas mesmas ações, a AXIOM o roda de novo nas duas versões, depois que a IA já investigou por conta própria. Um teste guardado só acrescenta: ele não diz que algo está certo nem dispensa outro teste. Os defeitos provados em investigações anteriores do mesmo produto aparecem junto dos chamados antigos.
+
+## O Acervo
+
+O [Acervo](acervo.md) ligado ao produto vai para a investigação separado por área, com um índice do que há em cada arquivo. A IA consulta quando precisa de uma regra. Uma regra vencida aparece marcada e não vale como resultado esperado. Um produto sem Acervo é investigado do mesmo jeito, e o parecer diz quais defeitos não têm regra escrita.
 
 ## Limites
 
 - O terminal da IA é limitado por regras de comando do Claude Code e não substitui uma máquina isolada. O Git passa pela AXIOM, que só deixa ler.
-- Um defeito que só aparece ao migrar dados antigos fica de fora, porque os dados nascem em cada versão.
+- O teste com dados da versão anterior só funciona quando o produto guarda tudo em arquivos de `{dados}`, ou quando a receita tem `guardar` e `repor`. Com banco só em memória, ele avisa que não dá.
+- A lista do que depende da mudança procura os nomes de dados das linhas alteradas em todos os repositórios. Uma ligação que não usa o nome, como um cálculo feito dentro do banco, depende da leitura da IA.
 - Sem a versão anterior, o parecer não diz se o defeito é novo.
 - É preciso ter o Claude Code instalado e abrir o painel com `AXIOM_AGENTS=1`.

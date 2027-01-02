@@ -24,6 +24,7 @@ export const sampleDefect = (change: Partial<Defect> = {}): Defect => ({
   effect: 'Quem compra dois itens paga só um.',
   rule: 'O total soma preço vezes quantidade.',
   source: 'docs/regras.md',
+  serious: true,
   proofs: [{ test: 'total', check: 'o total considera a quantidade' }],
   asked: true,
   reduced: false,
@@ -61,6 +62,10 @@ export const sampleReport = (change: Partial<Report> = {}): Report => ({
   items: [
     { text: 'Somar um item', situation: 'provado', already: true, note: '' },
     { text: 'Frete grátis', situation: 'nao-testado', already: false, note: 'Sem endereço.' },
+  ],
+  affected: [
+    { where: 'Carrinho', tested: true, note: '' },
+    { where: 'Nota fiscal', tested: false, note: 'Lê o total <b>já gravado</b>.' },
   ],
   defects: [sampleDefect()],
   cautions: [],

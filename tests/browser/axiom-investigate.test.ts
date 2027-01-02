@@ -23,6 +23,7 @@ const opinion = {
   veredito: 'aprovar',
   resumo: 'A tela mostra o total certo.',
   pedido: [{ exige: 'Total certo', provas: ['tela'] }],
+  alcance: [{ onde: 'Carrinho', arquivos: ['servidor.mjs'], provas: ['tela'] }],
   explicacoes: { 'tela#2': 'o total novo foi pedido' },
 }
 

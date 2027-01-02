@@ -100,7 +100,7 @@ void test('thousands of lines that vary are compared in a moment', () => {
 
 const opinion = (explanations = {}, more = {}) =>
   readOpinion({
-    tipo: 'busca',
+    tipo: 'procura',
     entendi: 'o total',
     veredito: 'responder',
     resumo: 'Certo.',
@@ -174,7 +174,7 @@ void test('a yes or no that fails in both versions still shows the value that go
     answerText([both], () => undefined),
     /total: 19 → 0/,
   )
-  const defeitos = [{ titulo: 'Total', provas: ['a: total certo'] }]
+  const defeitos = [{ titulo: 'Total', gravidade: 'grave', regra: 'x', provas: ['a: total certo'] }]
   const found = review({
     results: new Map([['a', both]]),
     opinion: opinion({}, { defeitos }),

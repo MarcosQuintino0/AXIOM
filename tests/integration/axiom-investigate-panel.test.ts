@@ -63,7 +63,7 @@ const position = (html: string, ...texts: string[]) =>
 
 test('one field starts an investigation and its page ends with the opinion', async (context) => {
   const { main, follow, settled, open } = await panel(context, {
-    investigate: { investigate: scripted({ kind: 'busca', verdict: 'responder' }) },
+    investigate: { investigate: scripted({ kind: 'procura', verdict: 'responder' }) },
   })
   const first = await main('?view=investigate')
   assert.match(first, /O que você quer investigar\?[\s\S]*Nenhuma investigação ainda/)
@@ -182,7 +182,7 @@ test('a doubt of the record and a decision of a person are never hidden', async 
   const unsure = await settled(await follow('investigate', { request: 'dúvida' }))
   assert.match(
     unsure,
-    /Inconclusivo<\/h2>[\s\S]*A IA concluiu “Aprovado”[\s\S]*Nenhum teste mostrou/,
+    /Inconclusivo<\/h2>[\s\S]*A IA concluiu “Aprovado com ressalva”[\s\S]*Nenhum teste mostrou/,
   )
   const pending = await settled(await follow('investigate', { request: 'ressalva' }))
   assert.match(pending, /tone-warn[\s\S]*Aprovado com ressalva<\/h2>/)

@@ -60,6 +60,7 @@ const result = (before: Ran | undefined, after: Ran, id = 'a'): TestResult => ({
 
 const change = (file: string, functions: string[]) => ({
   lines: [],
+  data: [],
   file,
   functions,
   added: 1,
@@ -358,7 +359,7 @@ void test('one reason serves the same item that left many screens, with the key 
   const asked = (explicacoes: object) =>
     review({
       results,
-      opinion: opinionOf({ tipo: 'busca', veredito: 'responder', pedido: [], explicacoes }),
+      opinion: opinionOf({ tipo: 'procura', veredito: 'responder', pedido: [], explicacoes }),
       failed: new Map(),
       unstable: new Map(),
       written: () => false,
@@ -379,7 +380,7 @@ const broke = result(
   ran([step(1, {})], [check('obs', true), good]),
   ran([step(1, {})], [check('obs', false), good]),
 )
-const defect = { titulo: 'Perdeu', provas: ['a: obs'] }
+const defect = { titulo: 'Perdeu', gravidade: 'grave', regra: 'x', provas: ['a: obs'] }
 const listed = [{ exige: 'listar', provas: ['a: lista'] }]
 
 void test('a new defect forbids the approval and an old one does not reject', () => {
@@ -410,12 +411,12 @@ void test('another wrong result in the previous version is said as it is', () =>
 })
 
 void test('a search is answered with its defects, and only a ticket is approved or refused', () => {
-  const searched = { tipo: 'busca', veredito: 'responder', pedido: undefined }
+  const searched = { tipo: 'procura', veredito: 'responder', pedido: undefined }
   const found = opinionOf({ ...searched, defeitos: [defect] })
   assert.equal(reviewed(broke, found), '')
   assert.match(reviewed(broke, { ...found, verdict: 'reprovar' }), /o veredito é responder/)
   const ticket = opinionOf({ veredito: 'responder', defeitos: [defect] })
-  assert.match(reviewed(broke, ticket), /Em chamado e liberação, o veredito é aprovar, reprovar/)
+  assert.match(reviewed(broke, ticket), /Em chamado, o veredito é aprovar, reprovar/)
   const empty = { cautions: [], deliveries: [], items: [], discarded: [] }
   const named = { kind: found.kind, verdict: found.verdict, ...empty }
   const one = {
@@ -514,7 +515,7 @@ void test('a saved test only asks for an answer when it shows something new', ()
   assert.match(asked(news), /Falhou em a na entregue/)
   assert.match(asked(news, { defeitos: [defect] }), /o veredito é reprovar/)
   // Alone, it does not show the problem of the request, and it does not answer a search.
-  const alone = opinionOf({ tipo: 'busca', veredito: 'responder', pedido: undefined })
+  const alone = opinionOf({ tipo: 'procura', veredito: 'responder', pedido: undefined })
   const calm = { ...fixed, differences: [], saved: true }
   assert.match(reviewed(calm, alone), /o veredito é inconclusivo/)
   assert.match(reviewed(calm, opinionOf()), /você não mostrou o problema do pedido/)
@@ -527,9 +528,12 @@ void test('a problem without proof has its own place, and a defect without proof
     { title: 'Ordem', why: '' },
   ])
   assert.equal(reviewed(fixed, read), '')
-  assert.throws(() => opinionOf({ defeitos: [{ titulo: 'Fuso' }] }), /Sem prova, é suspeita/)
+  assert.throws(
+    () => opinionOf({ defeitos: [{ titulo: 'Fuso', gravidade: 'leve', regra: 'x' }] }),
+    /Sem prova, é suspeita/,
+  )
   assert.throws(() => opinionOf({ entendi: '' }), /Falta "entendi"/)
-  assert.throws(() => opinionOf({ tipo: 'conferencia' }), /"tipo" precisa ser chamado, liberacao/)
+  assert.throws(() => opinionOf({ tipo: 'conferencia' }), /"tipo" precisa ser chamado, procura/)
 })
 
 void test('a recipe refuses a name that does not exist', () => {

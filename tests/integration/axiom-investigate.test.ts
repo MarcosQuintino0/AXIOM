@@ -21,6 +21,8 @@ export default async ({ pedir, ver }) => {
 const lost = {
   titulo: 'A observação sumiu da lista',
   efeito: 'Quem comprou não vê a observação.',
+  gravidade: 'grave',
+  regra: 'a observação de cada item precisa aparecer',
   provas: ['total: observação continua na lista'],
 }
 const opinion = (changes: object) => ({
@@ -29,6 +31,7 @@ const opinion = (changes: object) => ({
   veredito: 'reprovar',
   resumo: 'O total foi corrigido, mas a observação sumiu.',
   pedido: [{ exige: 'Somar preço vezes quantidade', provas: ['total: total'] }],
+  alcance: [{ onde: 'Carrinho', arquivos: ['servidor.mjs'], provas: ['total'] }],
   defeitos: [lost],
   ...changes,
 })
