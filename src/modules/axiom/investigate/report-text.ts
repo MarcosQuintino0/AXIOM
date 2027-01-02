@@ -117,9 +117,24 @@ function explainedSections({ explained }: Report) {
 export const itemText = ({ situation, already }: Report['items'][number]) =>
   situation === 'falhou' ? 'Falhou' : already ? 'Funciona, e já funcionava antes' : 'Funciona'
 
+/** Several short texts in one line, each one ending as a sentence. */
+const inOneLine = (first: string, rest: readonly string[]) =>
+  rest.reduce((line, text) => `${/[.!?:]$/.test(line) ? line : `${line}.`} ${text}`, first)
+
+type Place = Report['affected'][number]
 /** How one place that the delivery reaches was looked at. */
-export const affectedText = ({ tested }: Report['affected'][number]) =>
-  tested ? 'Testado' : 'Só o código foi lido'
+export function affectedText({ tested, depth }: Place) {
+  if (!tested) return 'Só o código foi lido'
+  if (!depth) return 'Testado'
+  return depth.deep ? 'Testado a fundo' : 'Testado no uso comum'
+}
+/** Why it was enough, in the words of the investigator, and what the code shows. */
+export const affectedLines = ({ depth, note }: Place) =>
+  [depth?.why ?? '', note].filter((text) => text !== '')
+
+/** What nobody proved, with what stopped the test. */
+export const suspicionLines = ({ why, blocked }: Report['suspicions'][number]) =>
+  [why, blocked ? `Não deu para testar: ${blocked}` : ''].filter((text) => text !== '')
 
 /** The same opinion as a text file. */
 export function reportText(report: Report) {
@@ -137,7 +152,7 @@ export function reportText(report: Report) {
     ...section('Defeitos que já existiam', oldDefects(defects).map(defectText)),
     ...section(
       'Suspeitas, sem prova',
-      suspicions.map(({ title, why }) => `- ${title}${why && `: ${why}`}`),
+      suspicions.map((it) => `- ${inOneLine(it.title, suspicionLines(it))}`),
     ),
     ...section(
       'O que foi pedido',
@@ -145,7 +160,9 @@ export function reportText(report: Report) {
     ),
     ...section(
       'Onde a mudança chega',
-      report.affected.map((it) => `- ${affectedText(it)}: ${it.where}${it.note && `. ${it.note}`}`),
+      report.affected.map(
+        (it) => `- ${affectedText(it)}: ${inOneLine(it.where, affectedLines(it))}`,
+      ),
     ),
     ...explainedSections(report),
     ...section('O que não foi testado', untestedLines(report)),

@@ -92,7 +92,15 @@ void test('a delivery is compared with the place where it began, and its proof k
     resumo: 'A observação sumiu.',
     pedido: [{ exige: 'mostrar', provas: ['obs'] }],
     defeitos: [{ titulo: 'Sumiu', gravidade: 'grave', regra: 'x', provas: ['obs: observação'] }],
-    alcance: [{ onde: 'Carrinho', arquivos: ['servidor.mjs'], provas: ['obs'] }],
+    alcance: [
+      {
+        onde: 'Carrinho',
+        profundidade: 'raso',
+        porque: 'Só a soma muda.',
+        arquivos: ['servidor.mjs'],
+        provas: ['obs'],
+      },
+    ],
     nao_testado: ['Dois itens iguais'],
   })
   // What may be missing comes once, after the opinion, and asks for nothing when all is proved.
@@ -149,7 +157,15 @@ export default async ({ pedir, ver }) => {
     veredito: 'aprovar',
     resumo: 'O total está certo.',
     pedido: [{ exige: 'somar', provas: ['total'] }],
-    alcance: [{ onde: 'Carrinho', arquivos: ['servidor.mjs'], provas: ['total'] }],
+    alcance: [
+      {
+        onde: 'Carrinho',
+        profundidade: 'raso',
+        porque: 'Só a soma muda.',
+        arquivos: ['servidor.mjs'],
+        provas: ['total'],
+      },
+    ],
     explicacoes: { 'total#2': 'a lista ficou menor' },
   }
   write('parecer.json', opinion)
@@ -233,7 +249,15 @@ export default async ({ pedir, ver, antigo }) => {
     veredito: 'reprovar',
     resumo: 'Não abre com dado antigo.',
     pedido: [{ exige: 'abrir', nota: 'não abre' }],
-    alcance: [{ onde: 'Carrinho', arquivos: ['codigo/loja/'], provas: ['formato'] }],
+    alcance: [
+      {
+        onde: 'Carrinho',
+        profundidade: 'raso',
+        porque: 'Só a soma muda.',
+        arquivos: ['codigo/loja/'],
+        provas: ['formato'],
+      },
+    ],
     defeitos: [{ titulo: 'Não abre', gravidade: 'grave', regra: 'x', provas: [opens] }],
     explicacoes: { reproducao: 'ninguém reclamou' },
     descartados: { antigo: 'outro assunto', parado: 'parou' },
@@ -292,7 +316,15 @@ export default async ({ pedir, ver }) => ver('${title}', (await pedir('GET /pron
     veredito: 'aprovar',
     resumo: 'Certo.',
     pedido: [{ exige: 'loja pronta', provas: ['pronta'] }],
-    alcance: [{ onde: 'Carrinho', arquivos: ['servidor.mjs'], nota: 'não muda a abertura' }],
+    alcance: [
+      {
+        onde: 'Carrinho',
+        profundidade: 'raso',
+        porque: 'Só a soma muda.',
+        arquivos: ['servidor.mjs'],
+        nota: 'não muda a abertura',
+      },
+    ],
     explicacoes: { reproducao: 'ninguém reclamou' },
   })
   const early = await room.command('conferir', ['trabalho/parecer.json'])

@@ -34,10 +34,18 @@ export interface Accusation {
 export interface Suspicion {
   title: string
   why: string
+  /** What stopped a test here. Without it, the suspicion still waits for one. */
+  blocked: string
+}
+/** How far a place was tested. It is the choice of the investigator, and a person reads the reason. */
+export interface Depth {
+  deep: boolean
+  why: string
 }
 /** A place that the delivery changed, or that uses what it changed. */
 export interface Affected {
   where: string
+  depth?: Depth | undefined
   /** Files of this place. One that ends with a bar is a whole folder. */
   files: string[]
   proofs: Proof[]
@@ -91,6 +99,14 @@ function demand(value: unknown): Demand {
   return { text: asked, proofs: texts(data.provas).map(proof), note: text(data.nota) }
 }
 
+/** `fundo` and the reason. Anything else is not a choice, and the review asks for it. */
+function depthOf(data: Record<string, unknown>): Depth | undefined {
+  const [depth, why] = [text(data.profundidade), text(data.porque)]
+  return (depth === 'raso' || depth === 'fundo') && why
+    ? { deep: depth === 'fundo', why }
+    : undefined
+}
+
 function affected(value: unknown): Affected {
   const data = isRecord(value) ? value : { onde: value }
   const where = text(data.onde)
@@ -99,7 +115,8 @@ function affected(value: unknown): Affected {
       'Cada item de "alcance" precisa de "onde": o lugar que mudou ou que usa a mudança.',
     )
   const proofs = texts(data.provas).map(proof)
-  return { where, files: texts(data.arquivos), proofs, note: text(data.nota) }
+  const depth = depthOf(data)
+  return { where, depth, files: texts(data.arquivos), proofs, note: text(data.nota) }
 }
 
 /** An accusation says how much it hurts and which rule it breaks, because a person decides by both. */
@@ -135,7 +152,7 @@ function suspicion(value: unknown): Suspicion {
   const data = isRecord(value) ? value : { titulo: value }
   const title = text(data.titulo)
   if (!title) throw new Error('Cada suspeita precisa de "titulo" e de "motivo".')
-  return { title, why: text(data.motivo) }
+  return { title, why: text(data.motivo), blocked: text(data.impediu) }
 }
 
 const stepsIn = (part: string) => {

@@ -131,6 +131,15 @@ const emptyPlaces = (work: Work, results: Results) =>
     ]
   })
 
+/** Places without the choice of the investigator. AXIOM does not judge the choice, it only shows it. */
+function depthProblems({ affected }: Work) {
+  const open = affected.filter(({ depth }) => !depth).map(({ where }) => `"${where}"`)
+  if (!open.length) return []
+  return [
+    `Diga em "profundidade" se cada lugar foi testado \`raso\` ou \`fundo\`, e o motivo em "porque": ${open.join(', ')}`,
+  ]
+}
+
 /** What an opinion about a delivery still has to say about the places that it reaches. */
 export function affectedProblems(extent: Extent, work: Work, results: Results): string[] {
   const items = itemsByPlace(extent, work.affected)
@@ -149,5 +158,6 @@ export function affectedProblems(extent: Extent, work: Work, results: Results): 
       silentChanges(extent, work, results),
     ),
     ...emptyPlaces(work, results),
+    ...depthProblems(work),
   ]
 }

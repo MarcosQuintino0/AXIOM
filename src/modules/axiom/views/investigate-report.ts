@@ -14,11 +14,13 @@ import { disclosure, line } from '../design/v2-detail.js'
 import { plural } from '../format.js'
 import { type Defect, pendingOf, type Report, verdictName } from '../investigate/report.js'
 import {
+  affectedLines,
   affectedText,
   byReason,
   itemText,
   newDefects,
   oldDefects,
+  suspicionLines,
 } from '../investigate/report-text.js'
 import { defectBlock, recordedMedia } from './investigate-evidence.js'
 import { verdictTone } from './investigate-parts.js'
@@ -75,11 +77,11 @@ function proven({ items }: Report) {
 /** Every place that the delivery reaches, because one that nobody looked at is where it breaks. */
 function affected({ affected: places }: Report) {
   const rows = places.map((place) => {
-    const { where, tested, note } = place
+    const { where, tested } = place
     const look: [Tone, LucideName] = tested ? ['pass', 'circle-check'] : ['idle', 'search']
     return line({
       title: where,
-      lines: note ? [{ text: note }] : [],
+      lines: affectedLines(place).map((text) => ({ text })),
       markHtml: mark(...look, affectedText(place)),
     })
   })
@@ -91,7 +93,13 @@ const suspected = ({ suspicions }: Report) =>
   suspicions.length
     ? sectionTitle('Suspeitas, sem prova', suspicions.length) +
       suspicions
-        .map(({ title, why }) => line({ title, lines: why ? [{ text: why }] : [], markHtml: '' }))
+        .map((it) =>
+          line({
+            title: it.title,
+            lines: suspicionLines(it).map((text) => ({ text })),
+            markHtml: '',
+          }),
+        )
         .join('')
     : ''
 

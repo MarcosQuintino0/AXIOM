@@ -514,6 +514,15 @@ function reproductionDoubts({ results, opinion }: Case) {
   ]
 }
 
+/** A suspicion that nothing stops from being tested is a test that is missing. */
+function openSuspicions({ opinion: { suspicions } }: Case) {
+  const open = suspicions.filter(({ blocked }) => !blocked).map(({ title }) => `"${title}"`)
+  if (!open.length) return []
+  return [
+    `Falta testar o que você suspeita: ${open.join(', ')}. Se o teste provar, é defeito. Se desmentir, tire do parecer. Só fica como suspeita a que não dá para testar aqui, com o que faltou em "impediu"`,
+  ]
+}
+
 /** Everything that the record does not support, at once, because each round costs a whole turn. */
 export const review = (work: Case): string[] => [
   ...demandProblems(work),
@@ -524,6 +533,7 @@ export const review = (work: Case): string[] => [
   ...unstableProblems(work),
   ...lossProblems(work),
   ...unclaimedDefects(work),
+  ...openSuspicions(work),
   ...verdictProblems(work),
   ...reproductionDoubts(work),
 ]

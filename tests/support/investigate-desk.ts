@@ -69,7 +69,9 @@ export const sampleReport = (change: Partial<Report> = {}): Report => ({
   ],
   defects: [sampleDefect()],
   cautions: [],
-  suspicions: [{ title: 'Fuso <b>errado</b>', why: 'Lido no código.' }],
+  suspicions: [
+    { title: 'Fuso <b>errado</b>', why: 'Lido no código.', blocked: 'O relógio é fixo.' },
+  ],
   discarded: [
     { id: 'x', title: 'Teste do rodapé', why: 'Não prova nada sobre o total.', broke: false },
   ],

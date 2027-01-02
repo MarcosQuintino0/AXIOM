@@ -114,6 +114,14 @@ void test('a change tells its new lines, and with nothing new the last step show
   assert.deepEqual(readDiff(diff)[0]?.lines, [6, 21, 22])
   const kinds = ['chamado', 'procura', 'pergunta'] as const
   assert.deepEqual(kinds.map(judges), [true, false, false])
-  const nothing = { recent: [], saved: [], rules: [], others: 0, keep: () => undefined }
-  assert.equal(secondLook(nothing), '')
+  const empty = { recent: [], saved: [], rules: [], others: 0, keep: () => undefined }
+  assert.equal(secondLook({ ...empty, suspicions: [] }), '')
+  // The review already asks for the ones without a reason, so they are not repeated here.
+  const suspicions = [
+    { title: 'Fuso', why: '', blocked: 'o relógio é fixo' },
+    { title: 'Ordem', why: '', blocked: '' },
+  ]
+  const text = secondLook({ ...empty, suspicions })
+  assert.match(text, /Tente outro caminho[^]*Fuso: o relógio é fixo/)
+  assert.doesNotMatch(text, /Ordem/)
 })

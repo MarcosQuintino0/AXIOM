@@ -345,6 +345,7 @@ void test('what came from the memory says which versions ran and fits in one ans
   const kept: string[] = []
   const shown = (saved: TestResult[]) =>
     secondLook({
+      suspicions: [],
       recent: [],
       saved: saved.map((it) => ({ ...it, saved: true })),
       rules: [],

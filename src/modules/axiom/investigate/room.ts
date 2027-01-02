@@ -359,7 +359,8 @@ export class Room {
     const near = missingRules(documentation, changes, subject)
     // Who looks for defects and compares two versions wants to know what the newer one did.
     const recent = opinion.kind === 'procura' ? unseenChanges(this.extent, opinion.affected) : []
-    return secondLook({ recent, saved, keep: this.keepWhole, ...near })
+    const { suspicions } = opinion
+    return secondLook({ suspicions, recent, saved, keep: this.keepWhole, ...near })
   }
 
   /** Run again, in both versions, the tests of other investigations that go through the same place. */

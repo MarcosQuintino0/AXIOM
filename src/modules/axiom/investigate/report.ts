@@ -7,7 +7,7 @@ import type { Ran } from './bench.js'
 import { wasDenied } from './compare.js'
 import type { Delivery } from './deliveries.js'
 import type { Check, Step } from './kit.js'
-import type { Accusation, Kind, Suspicion, Verdict } from './opinion.js'
+import type { Accusation, Depth, Kind, Suspicion, Verdict } from './opinion.js'
 import {
   alreadyWorked,
   failedIn,
@@ -76,7 +76,7 @@ export interface Report {
   /** What the request asks for. `already` means that it also worked in the previous version. */
   items: { text: string; situation: Situation; already: boolean; note: string }[]
   /** Where the delivery reaches, and whether a test went there or only the code was read. */
-  affected: { where: string; tested: boolean; note: string }[]
+  affected: { where: string; tested: boolean; depth?: Depth | undefined; note: string }[]
   defects: Defect[]
   /** Harm that an older rule of the product already announces. A person decides. */
   cautions: Defect[]
@@ -301,6 +301,7 @@ function conclusions(room: Room, root: string) {
     affected: opinion.affected.map((item) => ({
       where: item.where,
       tested: goodProofs(item, results, opinion).length > 0,
+      depth: item.depth,
       note: item.note,
     })),
     defects: opinion.defects.map(detailed),

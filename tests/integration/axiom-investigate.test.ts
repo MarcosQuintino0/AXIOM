@@ -31,7 +31,15 @@ const opinion = (changes: object) => ({
   veredito: 'reprovar',
   resumo: 'O total foi corrigido, mas a observação sumiu.',
   pedido: [{ exige: 'Somar preço vezes quantidade', provas: ['total: total'] }],
-  alcance: [{ onde: 'Carrinho', arquivos: ['servidor.mjs'], provas: ['total'] }],
+  alcance: [
+    {
+      onde: 'Carrinho',
+      profundidade: 'raso',
+      porque: 'Só a soma muda.',
+      arquivos: ['servidor.mjs'],
+      provas: ['total'],
+    },
+  ],
   defeitos: [lost],
   ...changes,
 })

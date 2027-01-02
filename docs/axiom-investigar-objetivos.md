@@ -1,6 +1,6 @@
 # Investigar: objetivos e o que foi decidido
 
-Este texto guarda o que foi combinado em 2027-01-01 entre o dono do projeto e quem constrói, antes de montar a versão com três skills. O uso do botão está no [guia](axiom-investigar.md). O desenho técnico está na [decisão](arquitetura/decisoes/2027-01-01-investigacao-livre.md).
+Este texto guarda o que foi combinado em 2027-01-01 e 2027-01-02 entre o dono do projeto e quem constrói. Ele vale como régua: uma mudança que não serve a um destes objetivos fica de fora. O uso do botão está no [guia](axiom-investigar.md). O desenho técnico está na [decisão](arquitetura/decisoes/2027-01-01-investigacao-livre.md).
 
 ## Objetivo
 
@@ -44,13 +44,55 @@ Dez sem perda ainda permitem uma perda real de até um em cada quatro. Vinte e n
 
 - **O chamado é focado.** Ele olha o que foi pedido, o que pode dar errado ali, quem depende da mudança e o que ela quebrou. Não percorre o sistema inteiro. Um erro antigo de outra tela fica de fora.
 - **Nada que depende da mudança fica em silêncio.** Um dependente que ninguém olhou impede a aprovação.
-- **Quebra pequena não reprova sozinha.** Ela vira "aprovado com ressalva". Reprova quando o pedido não foi atendido, o uso comum parou, um dado se perdeu ou ficou errado, ou alguém viu ou fez o que não podia.
+- **Quebra pequena não reprova sozinha.** Ela vira "aprovado com ressalva". Reprova o pedido não atendido e o defeito novo e grave, como definido abaixo.
+- **Quem decide onde aprofundar é a IA.** Ela lê o chamado, acha os commits, vê quem usa o que mudou e só então escolhe. O resto da regra está em [Onde aprofundar](#onde-aprofundar).
 - **O Acervo é consultado quando a IA precisa.** Há um índice curto, e ela abre só o que interessa. Regra vencida aparece marcada, sem valor. Todo defeito cita a regra ou diz que não há regra escrita. O próprio pedido também vale como regra.
 - **A memória só acrescenta teste.** Ela guarda passos, nunca "testado, sem defeito", e entra depois da investigação própria da IA. Os defeitos já provados em outras investigações ficam junto dos chamados antigos, para a IA consultar quando quiser. O que passou não aparece.
 - **O programa não sabe a resposta certa.** Ele roda os testes nas duas versões, grava o que aconteceu e recusa o que o parecer diz sem ter testado. A IA decide o que é certo, com o chamado, o Acervo e o código, e uma pessoa lê o parecer.
 - **Nenhum teto de tempo, ações ou custo, e nenhuma pergunta no meio.** Dúvida vira a melhor escolha e um registro no parecer.
 - **Nada de regra nova para cada defeito perdido.** Corrige-se a causa geral.
 - **Dados antigos.** Uma entrega pode funcionar com registro novo e quebrar os que já existiam. O teste precisa poder criar na versão anterior e abrir na entregue.
+
+## Onde aprofundar
+
+Decidido em 2027-01-02. A versão medida chegava aos lugares certos e testava cada um de poucos jeitos. Nos cinco chamados com mudança pequena ela não perdeu nada. As oito perdas estavam nos onze chamados com mudança maior. Um chamado simples não precisa de mais teste, e mais teste em tudo só custaria tempo.
+
+- **A decisão vale por lugar, e não pelo chamado inteiro.** Um chamado pode ser raso em quase tudo e fundo em uma parte só.
+- **Raso:** o uso comum e o caso em que a mudança age já respondem. **Fundo:** outro dado, outro estado, outra pessoa ou outra ordem pode dar outro resultado, e a IA testa esses jeitos.
+- **A IA escreve a escolha e o motivo, e o parecer mostra.** Assim o QA vê onde ela passou rápido. Se um defeito escapar, dá para saber se ela escolheu errado ou se escolheu certo e testou mal.
+- **Não é um plano.** A escolha pode aumentar no meio da investigação. Uma versão antiga exigia uma lista antes dos testes, e a IA parava quando a lista acabava.
+- **O tamanho da mudança e o texto do chamado não decidem.** Uma mudança de nove linhas já escondeu um defeito grave.
+- **Suspeita que dá para testar não fica sem teste.** Se não dá para testar aqui, o parecer diz o que impediu.
+
+## Grave e leve
+
+- **Grave:** no uso normal, a tarefa não termina. Ou o sistema perde, altera ou mostra errado um dado que a pessoa informou certo. Ou alguém vê ou faz o que não pode.
+- **Leve:** o resto. Entra aqui o sistema aceitar um valor errado que a pessoa digitou e pode corrigir.
+
+A IA classifica e uma pessoa tem a palavra final. O dono ainda vai confirmar esta definição em casos reais, começando por este: depois de registrar a morte de um animal, o sistema aceita mudar o nascimento para uma data posterior. Por enquanto, conta como leve.
+
+## Próximos objetivos
+
+Na ordem combinada em 2027-01-02. Os três primeiros podem andar juntos.
+
+| Objetivo                                        | Atingido quando                                                                                                                 | Se não funcionar                                 | Depende do dono          |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------ |
+| 1. Fechar grave e leve                          | O dono classifica doze defeitos sem ver a resposta, e a definição coincide em dez                                               | Mudar a definição, e não os casos                | Sim                      |
+| 2. Ler cerca de vinte chamados reais encerrados | A regra de onde aprofundar explica a maioria dos que voltaram com defeito                                                       | Rever a regra                                    | Sim, escolher o produto  |
+| 3. A IA decide onde aprofundar e explica        | Em casos novos, ela acha mais defeitos, não perde nada grave, não acusa à toa e o chamado simples fica no máximo 10% mais lento | Desfazer e manter só a regra da suspeita         | Não                      |
+| 4. Ligar um produto real                        | Cinco chamados já decididos rodam com um clique, e o parecer é comparado com o do QA                                            | Resolver a receita antes de qualquer outra coisa | Sim, acesso              |
+| 5. Montar um Acervo pequeno desse produto       | Uma regra ou um documento muda um veredito ou gera um teste que acha defeito                                                    | Parar de encher                                  | Sim, confirmar as regras |
+
+No Acervo, a ordem é: regras aprovadas, documentos do produto divididos por seção e, por fim, chamados encerrados com decisão registrada, que servem de ideia de teste e nunca de regra. Se o próprio chamado muda uma regra, vale o chamado, e o parecer avisa que a regra ficou velha.
+
+Ficam de fora por agora: mais skills, mais cobranças do programa, trazer todos os chamados antigos e um objetivo só para a procura de bugs. Os 10% são uma régua de medição, e não um teto para a investigação.
+
+## Antes de mudar qualquer coisa
+
+1. Qual dos objetivos acima esta mudança serve?
+2. Ela corrige uma causa geral ou só o último defeito perdido?
+3. O que ela custa em um chamado simples?
+4. Como vamos saber que não ajudou, e o que será desfeito?
 
 ## O que ficou em aberto
 

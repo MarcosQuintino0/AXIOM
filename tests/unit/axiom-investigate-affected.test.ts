@@ -66,8 +66,11 @@ const extent = {
   others: [],
   close: 0,
 }
-const problems = (...alcance: object[]) =>
-  affectedProblems(extent, opinionOf({ alcance }), results).join('\n')
+const common = { profundidade: 'raso', porque: 'só muda o texto' }
+const problems = (...places: object[]) => {
+  const alcance = places.map((place) => ({ ...common, ...place }))
+  return affectedProblems(extent, opinionOf({ alcance }), results).join('\n')
+}
 
 void test('every changed file and every file that uses it needs a test or a reason', () => {
   const empty = problems()
@@ -85,6 +88,29 @@ void test('every changed file and every file that uses it needs a test or a reas
     problems(code, { ...screen, arquivos: ['OutroDetalhe.vue'] }),
     /web\/telas\/Detalhe\.vue/,
   )
+})
+
+void test('each place says how far it was tested and why, and the report shows the choice', () => {
+  const code = { onde: 'Tarefa', arquivos: ['src/tarefa.go'], provas: ['muda'] }
+  const screen = { onde: 'Detalhe', arquivos: ['web/'], nota: 'só mostra o valor' }
+  const silent = { profundidade: undefined }
+  assert.match(problems({ ...code, ...silent }, screen), /`raso` ou `fundo`[^]*"porque": "Tarefa"$/)
+  assert.match(problems({ ...code, profundidade: 'médio' }, screen), /"Tarefa"$/)
+  assert.match(problems({ ...code, porque: '' }, { ...screen, porque: '' }), /"Tarefa", "Detalhe"$/)
+  assert.equal(problems({ ...code, profundidade: 'fundo' }, screen), '')
+  const [place] = opinionOf({
+    alcance: [{ ...code, profundidade: 'fundo', porque: 'grava' }],
+  }).affected
+  assert.deepEqual(place?.depth, { deep: true, why: 'grava' })
+  const shown = (deep: boolean, tested = true) => {
+    const depth = { deep, why: 'Grava o total.' }
+    return reportText(
+      sampleReport({ affected: [{ where: 'Carrinho', tested, depth, note: 'Soma aqui.' }] }),
+    )
+  }
+  assert.match(shown(true), /Testado a fundo: Carrinho\. Grava o total\. Soma aqui\./)
+  assert.match(shown(false), /Testado no uso comum: Carrinho/)
+  assert.match(shown(true, false), /Só o código foi lido: Carrinho/)
 })
 
 void test('each way to define a function is read when it leaves', () => {

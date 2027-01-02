@@ -523,12 +523,15 @@ void test('a saved test only asks for an answer when it shows something new', ()
 })
 
 void test('a problem without proof has its own place, and a defect without proof is refused', () => {
-  const read = opinionOf({ suspeitas: [{ titulo: 'Fuso', motivo: 'lido no código' }, 'Ordem'] })
+  const zone = { titulo: 'Fuso', motivo: 'lido no código', impediu: 'o relógio é fixo' }
+  const read = opinionOf({ suspeitas: [zone, 'Ordem'] })
   assert.deepEqual(read.suspicions, [
-    { title: 'Fuso', why: 'lido no código' },
-    { title: 'Ordem', why: '' },
+    { title: 'Fuso', why: 'lido no código', blocked: 'o relógio é fixo' },
+    { title: 'Ordem', why: '', blocked: '' },
   ])
-  assert.equal(reviewed(fixed, read), '')
+  // What can be tested here is a test that is missing.
+  assert.match(reviewed(fixed, read), /Falta testar o que você suspeita: "Ordem"\./)
+  assert.equal(reviewed(fixed, opinionOf({ suspeitas: [zone] })), '')
   assert.throws(
     () => opinionOf({ defeitos: [{ titulo: 'Fuso', gravidade: 'leve', regra: 'x' }] }),
     /Sem prova, é suspeita/,

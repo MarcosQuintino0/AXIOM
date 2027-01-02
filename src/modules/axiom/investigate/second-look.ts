@@ -3,6 +3,7 @@
  * comes before the investigation narrows it. Nothing here is an obligation: the review has its own.
  */
 import { fitTexts, type Keep, resultText } from './answer.js'
+import type { Suspicion } from './opinion.js'
 import { failures, regressions, type TestResult } from './review.js'
 import type { Rule } from './rules.js'
 
@@ -62,6 +63,7 @@ function savedText(results: readonly TestResult[], keep: Keep) {
 }
 
 export interface Missing {
+  suspicions: readonly Suspicion[]
   /** Recent changes that the opinion does not mention, when there is no delivery to judge. */
   recent: readonly string[]
   /** Tests of other investigations that AXIOM ran now. */
@@ -73,9 +75,13 @@ export interface Missing {
 }
 
 /** The whole text, or empty when there is nothing to show. */
-export function secondLook({ recent, saved, rules, others, keep }: Missing) {
+export function secondLook({ suspicions, recent, saved, rules, others, keep }: Missing) {
   const more = others ? [`e mais ${others} trechos parecidos na documentação`] : []
   const parts = [
+    ...listed(
+      'Você diz que isto não dá para testar aqui. Tente outro caminho, como os mesmos pedidos no servidor no lugar da tela:',
+      suspicions.filter(({ blocked }) => blocked).map((it) => `${it.title}: ${it.blocked}`),
+    ),
     ...listed(
       'Isto mudou na última versão e não está em "alcance". Se é da área pedida, ache o caso em que a versão anterior e a nova respondem diferente:',
       recent.length > mostRecent
