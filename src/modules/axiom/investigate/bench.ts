@@ -328,12 +328,7 @@ export class Instance {
       env: this.place.env,
       log: join(folder, 'saida.log'),
     })
-    let last = Date.now()
-    running.onOutput(() => (last = Date.now()))
-    const watch = setInterval(() => {
-      if (Date.now() - last > stuckMs) void running.stop()
-    }, 1000)
-    const code = await running.ended.finally(() => clearInterval(watch))
+    const { code, last } = await untilStuck(running)
     const record = join(folder, 'registro.json')
     // type rationale: the kit of this same version writes the record.
     if (existsSync(record)) return JSON.parse(readFileSync(record, 'utf8')) as Transcript
@@ -407,6 +402,17 @@ export class Instance {
     const life = await this.life?.catch(() => undefined)
     if (life) await close(life)
   }
+}
+
+/** Wait for a test, and stop the one that does nothing new for too long. */
+async function untilStuck(running: Running) {
+  let last = Date.now()
+  running.onOutput(() => (last = Date.now()))
+  const watch = setInterval(() => {
+    if (Date.now() - last > stuckMs) void running.stop()
+  }, 1000)
+  const code = await running.ended.finally(() => clearInterval(watch))
+  return { code, last }
 }
 
 const close = async (life: Life) => {

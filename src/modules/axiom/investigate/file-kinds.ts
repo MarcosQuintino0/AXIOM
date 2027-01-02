@@ -32,7 +32,9 @@ export const languages: Readonly<Record<string, string>> = {
   vue: 'axiomscript',
 }
 
+/** Whether the file only checks the product. */
 export const isTest = (file: string) => testFile.test(file)
+/** Whether a tool wrote the file, or it came from somebody else. */
 export const isGenerated = (file: string) => generatedFile.test(file)
 /** Whether the file is in a language that has functions and values. */
 export const isCode = (file: string) => (file.split('.').at(-1) ?? '') in languages
