@@ -1,0 +1,170 @@
+[
+  {
+    "id": "f634157ee7cb595c3a6e3734cabd91045910c1fe18acde4a0cb5a06423c2619e",
+    "reason": "O parecer deixou de listar tudo o que mudou de valor e de ter itens que não se aplicam. O mesmo teste confere o que a anterior tinha e saiu, o que saiu com motivo, as suspeitas e o que já funcionava.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/integration/axiom-investigate-panel.test.ts",
+    "replacementHash": "d31e2fd40afb117b2e94c166243c51773d0eaf275439391951aca9f8aa994c7e"
+  },
+  {
+    "id": "b940c2c11292ef87600fea87aa7e39b189c1ece401114d6b6f525b8586aa279e",
+    "reason": "O título da seção mudou para \"O que foi pedido\". O mesmo teste confere que ela não aparece quando o parecer está pendente.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/integration/axiom-investigate-panel.test.ts",
+    "replacementHash": "d31e2fd40afb117b2e94c166243c51773d0eaf275439391951aca9f8aa994c7e"
+  },
+  {
+    "id": "14340fd18fd7efa3b35438d4bca37004695fad3708c20a2032b35a32c90a22eb",
+    "reason": "O comando de plano saiu do fluxo. O mesmo teste confere que ele não é mais aceito, que o parecer segue sem ele e que as regras ligadas ao código aparecem depois do primeiro parecer.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/integration/axiom-investigate-room.test.ts",
+    "replacementHash": "54758d20cec82bae8202ed94ec20dbecf00bfd92c439763dbd64de63468d919a"
+  },
+  {
+    "id": "9b2c7911da436a62039ae3d11c6fb3efcae4759513f0798a0d546892f3076a65",
+    "reason": "O plano e as perguntas fixas saíram. O mesmo teste confere que a regra ligada ao código e o campo perdido são cobrados depois da investigação, e que o parecer é aceito com a prova.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/integration/axiom-investigate.test.ts",
+    "replacementHash": "00f903cfa84348c31087f93e08be9c25da1e6beb6b668571fbb85b6023688411"
+  },
+  {
+    "id": "42012747e7f4fc9557fbddbd533d1f457ce58c483e2adef6b4fd3fdcbe38325b",
+    "reason": "Sem plano, não há exigência que possa sair dele. O que o pedido exige fica no parecer, e o teste \"a demand without proof\" recusa exigência ausente ou sem prova.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/unit/axiom-investigate.test.ts",
+    "replacementHash": "6240ac1f60f3d291396949ee62d0eda797009e909e55bd9eea104a72dfeb9b3f"
+  },
+  {
+    "id": "3872e2441a08544f4afc0348749ccc4005887e518c41e0aa46664d81bb6d77a3",
+    "reason": "A mesma recusa é conferida no mesmo teste, com o tipo escrito no parecer e não em um plano.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/unit/axiom-investigate-guards.test.ts",
+    "replacementHash": "619857c5828e485a822ca825058b998194c5ab23a26eb8327c4d305733716fe4"
+  },
+  {
+    "id": "68aea36b793402ad2e6d9c8c88d9c672391a78718e6de3fa640dbf7971a57efd",
+    "reason": "O Acervo passou a ser dividido por área, então a regra é procurada em acervo/geral.md e não em acervo/regras.md. O mesmo teste confere a regra aprovada, a dúvida recusada, a regra vencida, a área própria e o índice.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/unit/axiom-investigate-guards.test.ts",
+    "replacementHash": "619857c5828e485a822ca825058b998194c5ab23a26eb8327c4d305733716fe4"
+  },
+  {
+    "id": "b89c2fe2dc1c2f63a6d26844cfe7205ad75548dc65bdd3abed7ddc56e6141f89",
+    "reason": "As perguntas fixas das entregas saíram porque não acharam defeito na medição. O teste \"a change tells its new lines\" confere as linhas da mudança e que só a busca recebe a lista de casos comuns.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/unit/axiom-investigate-reach.test.ts",
+    "replacementHash": "0b55f742a571f019a6a9e19a3b701cc97c04b6fee66061866c31f0c2da8e2a2b"
+  },
+  {
+    "id": "3a1942b56251bef886f1ce805a6b7ad523e21a2746eef2492d82797036f160fb",
+    "reason": "O teste foi ampliado com outro título: defeito antigo não reprova uma liberação, defeito novo reprova, e a promessa da entrega não cumprida também.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/unit/axiom-investigate-release.test.ts",
+    "replacementHash": "4d3e25e39c4a0b0e146edd4f9557f9ea30e9729a68959db4933fb7a9825eb96e"
+  },
+  {
+    "id": "fe148de7c2b174313d4790cbfcfc099c18e9320f4855d1bd354a3c964ee765b3",
+    "reason": "O teste \"something new that is lost beside an old field is never called old\" usa os mesmos dados e confere que aprovar não se sustenta.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/unit/axiom-investigate-release.test.ts",
+    "replacementHash": "4d3e25e39c4a0b0e146edd4f9557f9ea30e9729a68959db4933fb7a9825eb96e"
+  },
+  {
+    "id": "473650a499d525ab1c6783b1824c48222a15a4392e2d46e4400910215425ed74",
+    "reason": "A cobrança agora vem da própria perda, com a tela e o valor. O mesmo teste confere a cobrança, a explicação aceita, o defeito antigo em seção própria e a perda no texto do defeito novo.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/unit/axiom-investigate-release.test.ts",
+    "replacementHash": "4d3e25e39c4a0b0e146edd4f9557f9ea30e9729a68959db4933fb7a9825eb96e"
+  },
+  {
+    "id": "bef69bcc6225ec358e38c18bfedeb3b6fa5359e17a64eb712df019bcf5c81b67",
+    "reason": "O tipo passou a se chamar liberação. O mesmo teste confere a frase nova e que o chamado não a recebe.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/unit/axiom-investigate-release.test.ts",
+    "replacementHash": "4d3e25e39c4a0b0e146edd4f9557f9ea30e9729a68959db4933fb7a9825eb96e"
+  },
+  {
+    "id": "67b44b2ff43f176ad0afa7a1794166dd9b0f2370674757362e15470d45a14f84",
+    "reason": "A mesma conferência recebe agora o parecer inteiro, porque também lê as explicações. O teste novo ao lado confere o defeito que só acontece às vezes.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/unit/axiom-investigate-repeats.test.ts",
+    "replacementHash": "528b1560fc6ecc5aa44738fcd9a13baf0f64bf12ab429831718041062a191bd9"
+  },
+  {
+    "id": "89d37cc5d3d43e4da5e4c2378a5ac511f9a33e8c6748d4670431960c43a3720d",
+    "reason": "O valor que piorou aparece na resposta do teste e no parecer, sem virar cobrança. O teste \"a yes or no that fails in both versions still shows the value that got worse\" confere isso.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/unit/axiom-investigate-signals.test.ts",
+    "replacementHash": "fdbbb4203a9997280f065e3c93d484e622eb83c329bf0258e9f55ff1c64760a0"
+  },
+  {
+    "id": "fe76531d6e8a3c7fa97235c60e22f8e1959c5e05af04f661c5ffcc8c986ba71f",
+    "reason": "Um passo que só aconteceu na anterior deixou de ser perda e passou a ser mudança. O mesmo teste confere os dois lugares.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/unit/axiom-investigate.test.ts",
+    "replacementHash": "6240ac1f60f3d291396949ee62d0eda797009e909e55bd9eea104a72dfeb9b3f"
+  },
+  {
+    "id": "ab230fdd6288b15b43fd88c2e9a4519b62b291ac79e4cbcbf047b2876f5969a7",
+    "reason": "O teste mudou de título e de origem do texto: a regra some quando a investigação a cita, e não mais o plano.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/unit/axiom-investigate.test.ts",
+    "replacementHash": "6240ac1f60f3d291396949ee62d0eda797009e909e55bd9eea104a72dfeb9b3f"
+  },
+  {
+    "id": "b17576f2ad1b7cd2804ad10c5bebac9b4e0e24d3d177fa38426dd53b30d3de2f",
+    "reason": "O mesmo caso está em \"an opinion that the record supports is accepted, and a changed value asks for nothing\", com o parecer no formato novo.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/unit/axiom-investigate.test.ts",
+    "replacementHash": "6240ac1f60f3d291396949ee62d0eda797009e909e55bd9eea104a72dfeb9b3f"
+  },
+  {
+    "id": "63c817c977f9a5958d2c3326877cae96dcbf57de14df3cb26d89dc1ef6fe6663",
+    "reason": "O teste \"a demand without proof, a test that never ran and a silent loss are refused\" confere as três recusas no formato novo, e que só a perda pede explicação.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/unit/axiom-investigate.test.ts",
+    "replacementHash": "6240ac1f60f3d291396949ee62d0eda797009e909e55bd9eea104a72dfeb9b3f"
+  },
+  {
+    "id": "f5124e3cde3d6ad49fb15c6838cd33df4f1b2128cdf20e499535a536e26fc7c0",
+    "reason": "A mesma recusa é conferida no mesmo teste, com a exigência escrita no parecer.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/unit/axiom-investigate.test.ts",
+    "replacementHash": "6240ac1f60f3d291396949ee62d0eda797009e909e55bd9eea104a72dfeb9b3f"
+  },
+  {
+    "id": "4f8578e92fd8063ca10edcfee8559f53946cdfebf419d8332f3f0f007fbdef1a",
+    "reason": "O mesmo caso é conferido no mesmo teste, com a exigência escrita no parecer.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/unit/axiom-investigate.test.ts",
+    "replacementHash": "6240ac1f60f3d291396949ee62d0eda797009e909e55bd9eea104a72dfeb9b3f"
+  },
+  {
+    "id": "0a6a71dd7761a79d48de8dc01177f1aa5a888efc81991ef813e38eae40180876",
+    "reason": "As três recusas são conferidas no mesmo teste, com o tipo escrito no parecer.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/unit/axiom-investigate.test.ts",
+    "replacementHash": "6240ac1f60f3d291396949ee62d0eda797009e909e55bd9eea104a72dfeb9b3f"
+  },
+  {
+    "id": "ffb4ced2655580110e4919931f863cfbd4cab0c81978a0ecff72a7e4a76e795e",
+    "reason": "A mesma recusa é conferida no mesmo teste, com o parecer no formato novo.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/unit/axiom-investigate.test.ts",
+    "replacementHash": "6240ac1f60f3d291396949ee62d0eda797009e909e55bd9eea104a72dfeb9b3f"
+  },
+  {
+    "id": "beb80491badc3feba6c0b170cca5d82753a0877db1b19565184c4b8819b5ec6b",
+    "reason": "A lista de arquivos por teste saiu do parecer: era preenchida sem teste que a sustentasse. A perda de comportamento é conferida pela comparação das duas versões em \"a demand without proof, a test that never ran and a silent loss are refused\".",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/unit/axiom-investigate.test.ts",
+    "replacementHash": "6240ac1f60f3d291396949ee62d0eda797009e909e55bd9eea104a72dfeb9b3f"
+  },
+  {
+    "id": "f1b84119f63b5f1643bedbbacf5faa3c686ab8fe732057b54f379638981ee2c1",
+    "reason": "A pergunta deixou de ser cobrança e passou a aparecer na resposta do próprio teste. O teste \"the answer of a test tells a refusal before the failure\" confere isso.",
+    "reference": "https://github.com/MarcosQuintino0/AXIOM/pull/171",
+    "replacement": "tests/unit/axiom-investigate.test.ts",
+    "replacementHash": "6240ac1f60f3d291396949ee62d0eda797009e909e55bd9eea104a72dfeb9b3f"
+  }
+]
