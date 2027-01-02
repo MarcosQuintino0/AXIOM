@@ -99,7 +99,7 @@ test('one field starts an investigation and its page ends with the opinion', asy
     html,
     /Fuso &lt;b&gt;errado&lt;\/b&gt;[\s\S]*Lido no código[\s\S]*Ficou sem prova: O relógio é fixo/,
   )
-  assert.match(html, /Onde a mudança chega: 1 sem o teste a fundo que pedia/)
+  assert.match(html, /Onde a mudança chega \(2\), 1 sem o teste a fundo que pedia/)
   assert.match(html, /Nota fiscal[\s\S]*Pedia teste a fundo, e só o código foi lido/)
   assert.match(html, /Funciona, e já funcionava antes/)
   assert.match(html, /1 teste feito, 1 deles guardados de outras investigações, em/)

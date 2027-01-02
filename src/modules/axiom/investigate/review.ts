@@ -543,7 +543,7 @@ function openSuspicions({ opinion: { suspicions } }: Case) {
   const open = suspicions.filter(({ blocked }) => !blocked).map(({ title }) => `"${title}"`)
   if (!open.length) return []
   return [
-    `Falta testar o que você suspeita: ${open.join(', ')}. Tente também outro caminho, como os mesmos pedidos no servidor no lugar da tela. Se o teste provar, é defeito. Se desmentir, tire do parecer. Só fica como suspeita a que não dá para provar aqui, com o motivo em "impediu": o que falta para testar, não há regra que diga o certo, ou é de fora do pedido`,
+    `Falta testar o que você suspeita: ${open.join(', ')}. Tente também outro caminho, como os mesmos pedidos no servidor no lugar da tela. Se o teste provar, é defeito. Se desmentir, tire do parecer. Só fica como suspeita a que não dá para provar aqui, com o motivo em "impediu": o que falta para testar, é só estranho e nenhuma regra diz o certo, ou é de fora do pedido`,
   ]
 }
 

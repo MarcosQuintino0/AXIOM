@@ -46,6 +46,8 @@ Quando um teste tem duas verificações com o mesmo nome, uma que sempre falha e
 
 Uma entrega sem defeito pode sair com ressalva quando o teste que mostra um defeito antigo também passa pela correção pedida, porque a AXIOM vê que algo sumiu naquele teste. Contar só o passo que a verificação olhou tiraria o aviso, mas esconderia uma perda nova em testes de tela. Ficou o aviso a mais.
 
+Uma suspeita ainda pode sair do parecer sem explicação quando outro teste rodou depois dela, ou quando outra suspeita ou acusação entrou no lugar. O programa conta quantas havia, e não sabe se são do mesmo assunto.
+
 ## Consequências
 
 Impacto MINOR. Receitas e testes guardados continuam valendo sem mudança. Um parecer gravado pela versão anterior tem outro formato e aparece no painel como arquivo que não pôde ser lido.

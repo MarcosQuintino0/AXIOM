@@ -87,8 +87,9 @@ function affected({ affected: places }: Report) {
     })
   })
   const unseen = places.filter(({ depth, tested }) => depth?.deep && !tested).length
-  const title = unseen ? `Onde a mudança chega: ${unseen} sem o teste a fundo que pedia` : ''
-  return closed('alcance', title || 'Onde a mudança chega', rows)
+  if (!unseen) return closed('alcance', 'Onde a mudança chega', rows)
+  const label = `Onde a mudança chega (${rows.length}), ${unseen} sem o teste a fundo que pedia`
+  return disclosure({ id: 'alcance', label, kind: 'log' }, rows.join(''))
 }
 
 /** Seen and not proved, so it is not a defect, and a person has to know. */
