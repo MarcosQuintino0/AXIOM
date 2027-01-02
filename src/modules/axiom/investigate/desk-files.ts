@@ -130,6 +130,7 @@ function recordFrom(id: string, value: unknown): DeskRecord | undefined {
 const lists = [
   'deliveries',
   'items',
+  'affected',
   'defects',
   'cautions',
   'suspicions',
@@ -223,10 +224,10 @@ export class DeskFiles {
     return reportFrom(readJson(join(this.output(id), 'parecer.json')))
   }
   /** What the team knows about the product, as a folder that the investigator can read. */
-  keepKnowledge(id: string, text: string) {
+  keepKnowledge(id: string, files: ReadonlyMap<string, string>) {
     const folder = this.knowledge(id)
     mkdirSync(folder, { recursive: true })
-    writeFileSync(join(folder, 'regras.md'), text)
+    for (const [name, text] of files) writeFileSync(join(folder, name), text)
   }
   knowledge(id: string) {
     return join(this.folder(id), 'acervo')

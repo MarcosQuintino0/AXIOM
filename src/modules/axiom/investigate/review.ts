@@ -52,7 +52,7 @@ export const regressions = (result: TestResult) =>
   failures(result).filter((check) => twin(result, check)?.passed)
 
 /** The checks that one proof names. */
-function matched({ test, check }: Proof, results: Results): Check[] {
+export function matched({ test, check }: Proof, results: Results): Check[] {
   const after = results.get(test)?.after
   return check ? named(after, check) : (after?.checks ?? [])
 }
@@ -157,11 +157,11 @@ function unfit({ test, check }: Proof, { results, opinion }: Case) {
 }
 
 function demandProblems(work: Case) {
-  const { kind, verdict, demands } = work.opinion
+  const { kind, demands } = work.opinion
   if (kind === 'chamado' && !demands.length)
-    return ['Falta "pedido": uma linha para cada coisa que o chamado pede, com as provas']
-  if (kind === 'liberacao' && verdict === 'aprovar' && !demands.length)
-    return ['Falta "pedido": uma linha para cada coisa que a entrega promete, com as provas']
+    return [
+      'Falta "pedido": uma linha para cada coisa que o chamado pede ou que a entrega promete, com as provas',
+    ]
   return demands.flatMap((demand) => {
     const { text, proofs, note } = demand
     if (!proofs.length)
@@ -385,12 +385,12 @@ function verdictProblems(work: Case) {
   const { kind, verdict } = work.opinion
   if (judges(kind))
     return verdict === 'responder'
-      ? ['Em chamado e liberação, o veredito é aprovar, reprovar ou inconclusivo']
+      ? ['Em chamado, o veredito é aprovar, reprovar ou inconclusivo']
       : deliveryProblems(work)
   if (verdict === 'inconclusivo') return []
   return verdict === 'responder'
     ? idleProblems(work)
-    : ['Busca e pergunta não têm entrega para aprovar ou reprovar: o veredito é responder']
+    : ['Procura e pergunta não têm entrega para aprovar ou reprovar: o veredito é responder']
 }
 
 /** An answer needs a test of this investigation that checked something. */
@@ -406,7 +406,10 @@ function idleProblems({ results, opinion: { discarded } }: Case) {
 /** An old failure inside what proves the request usually is another part of the same test. */
 const narrower = ' Se só parte do teste prova o pedido, cite "teste: verificação" em "pedido"'
 
-/** A delivery is refused by a new defect or by something asked that it does not do. */
+/**
+ * A delivery is refused by something asked that it does not do and by a serious new defect. A small
+ * one goes with the approval, and the report tells it to the person who decides.
+ */
 function deliveryProblems(work: Case) {
   const { results, opinion } = work
   const { verdict, defects } = opinion
@@ -414,18 +417,20 @@ function deliveryProblems(work: Case) {
     title: it.title,
     asked: isAsked(it, work),
     origin: originOf(it, results),
+    serious: it.serious,
   }))
-  const sure = origins.find(({ asked, origin }) => asked || origin === 'entrega')
-  const unknown = origins.find(({ origin }) => origin === 'indeterminada')
+  const heavy = origins.filter(({ asked, serious }) => asked || serious)
+  const sure = heavy.find(({ asked, origin }) => asked || origin === 'entrega')
+  const unknown = heavy.find(({ origin }) => origin === 'indeterminada')
   // What was wrong and is wrong in another way may have become worse, and only then it rejects.
-  const changed = origins.some(({ origin }) => origin === 'mudou')
+  const changed = heavy.some(({ origin }) => origin === 'mudou')
   if (verdict !== 'reprovar' && sure)
     return [
-      `"${sure.title}" tem prova de algo novo ou do próprio pedido, então o veredito é reprovar. Se as provas misturam uma causa antiga com uma nova, separe em dois defeitos.${sure.origin === 'antes' ? narrower : ''}`,
+      `"${sure.title}" tem prova de algo grave e novo ou do próprio pedido, então o veredito é reprovar. Se as provas misturam uma causa antiga com uma nova, separe em dois defeitos.${sure.origin === 'antes' ? narrower : ''}`,
     ]
   if (verdict === 'reprovar' && !sure && !unknown && !changed)
     return [
-      'Nenhum defeito novo nem pedido não atendido está provado, então reprovar não se sustenta. Defeito antigo que o pedido não cita não reprova',
+      'Nenhum defeito grave e novo nem pedido não atendido está provado, então reprovar não se sustenta. Defeito antigo que o pedido não cita não reprova, e com um defeito novo leve a entrega é aprovada com ressalva',
     ]
   if (verdict !== 'aprovar') return []
   if (unknown)

@@ -3,6 +3,7 @@ import { join, relative } from 'node:path'
 
 import type { Spent } from './agent.js'
 import type { Ran } from './bench.js'
+import type { Delivery } from './deliveries.js'
 import type { Check, Step } from './kit.js'
 import type { Accusation, Kind, Suspicion, Verdict } from './opinion.js'
 import {
@@ -11,6 +12,7 @@ import {
   isAsked,
   isBlamed,
   lossKind,
+  matched,
   type Origin,
   originOf,
   regressions,
@@ -21,7 +23,7 @@ import {
   type TestResult,
   twin,
 } from './review.js'
-import type { Delivery, Room } from './room.js'
+import type { Room } from './room.js'
 
 export interface Evidence {
   test: string
@@ -70,6 +72,8 @@ export interface Report {
   deliveries: Delivery[]
   /** What the request asks for. `already` means that it also worked in the previous version. */
   items: { text: string; situation: Situation; already: boolean; note: string }[]
+  /** Where the delivery reaches, and whether a test went there or only the code was read. */
+  affected: { where: string; tested: boolean; note: string }[]
   defects: Defect[]
   /** Harm that an older rule of the product already announces. A person decides. */
   cautions: Defect[]
@@ -259,7 +263,7 @@ const reduced = (it: Accusation, { results }: Room) =>
 function conclusions(room: Room, root: string) {
   const { opinion, results } = room
   if (!opinion)
-    return { items: [], defects: [], cautions: [], suspicions: [], discarded: [], explained: [] }
+    return { items: [], affected: [], defects: [], cautions: [], suspicions: [], discarded: [], explained: [] }
   const detailed = (it: Accusation): Defect => ({
     ...it,
     asked: isAsked(it, { results, opinion }),
@@ -274,6 +278,11 @@ function conclusions(room: Room, root: string) {
       situation: situationOf(demand, results),
       already: alreadyWorked(demand, results),
       note: demand.note,
+    })),
+    affected: opinion.affected.map(({ where, proofs, note }) => ({
+      where,
+      tested: proofs.some((proof) => matched(proof, results).length),
+      note,
     })),
     defects: opinion.defects.map(detailed),
     cautions: opinion.cautions.map(detailed),
@@ -300,7 +309,7 @@ function answerOf({ opinion, pending }: Room) {
 /** The whole report, from the record of the room. */
 export function reportOf(ending: Ending): Report {
   const { room, product, request, root, spent, refused, turnedOff } = ending
-  const { opinion, results, changes, deliveries } = room
+  const { opinion, results, extent, deliveries } = room
   return {
     product,
     request,
@@ -309,7 +318,7 @@ export function reportOf(ending: Ending): Report {
     ...conclusions(room, root),
     doubts: doubtTexts(room),
     tests: [...results.values()].map((it) => line(it, ending)),
-    changes: changes.filter((it) => !it.test && !it.generated).length,
+    changes: extent.changes.filter((it) => !it.test && !it.generated).length,
     untested: opinion?.untested ?? [],
     refused,
     turnedOff,
@@ -344,8 +353,8 @@ export function pendingOf(report: Omit<Named, 'kind'>) {
   const { verdict, cautions, defects, discarded } = report
   if (verdict !== 'aprovar') return cautions.length
   const open = [
-    // It was already wrong and is wrong in another way. Whether it became worse is for a person.
-    ...defects.filter(({ origin, reduced: less }) => origin === 'mudou' || less),
+    // A small new defect, or something that was wrong and is wrong in another way.
+    ...defects.filter(({ origin, reduced: less }) => origin !== 'antes' || less),
     ...discarded.filter(({ broke }) => broke),
   ]
   return cautions.length + Number(isUncompared(report)) + open.length
@@ -358,7 +367,7 @@ export function verdictName(report: Named) {
   const { kind, verdict, defects } = report
   if (isUncompared(report)) return 'Aprovado sem comparar com a versão anterior'
   if (verdict === 'aprovar' && pendingOf(report)) return 'Aprovado com ressalva'
-  if (verdict !== 'responder' || kind !== 'busca') return verdictText[verdict]
+  if (verdict !== 'responder' || kind !== 'procura') return verdictText[verdict]
   if (!defects.length) return 'Nenhum defeito encontrado'
   return defects.length === 1 ? '1 defeito encontrado' : `${defects.length} defeitos encontrados`
 }

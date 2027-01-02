@@ -1,25 +1,41 @@
-/** What the investigator receives: the text of the team, the request and how to use the room. */
-import { readFileSync } from 'node:fs'
+/** What the investigator receives: the skill of the request and how to use the room. */
+import { cpSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { folderName } from './copies.js'
+import type { Kind } from './opinion.js'
 import type { Recipe } from './recipe.js'
 
 export interface Guide {
   request: string
+  /** Known when the request is a ticket of the queue. In free text, the investigator chooses. */
+  kind: Kind | undefined
   repositories: readonly string[]
   recipe: Recipe | undefined
   knowledge: boolean
   tickets: number
   /** Names of the pictures of the ticket. */
   pictures: readonly string[]
-  /** Text of the team. The default comes with AXIOM. */
-  instruction?: string | undefined
 }
 
-/** The instruction is plain text, to be changed without code. */
-const defaultInstruction = () =>
-  readFileSync(fileURLToPath(new URL('./instrucao.md', import.meta.url)), 'utf8')
+/** The skills are plain text, to be changed without code. */
+const skills = fileURLToPath(new URL('./skills/', import.meta.url))
+const skill = (name: string) => readFileSync(join(skills, `${name}.md`), 'utf8').trim()
+
+/** Leave the skills in the room, for a request whose kind nobody said. */
+export const copySkills = (room: string) =>
+  cpSync(skills, join(room, 'skills'), { recursive: true })
+
+const choice = `# Escolha a skill
+
+Veja qual é a situação do pedido, abra o arquivo dela com Read antes de qualquer outra coisa e siga-o do começo ao fim. O \`tipo\` do parecer é o nome do arquivo.
+
+- \`skills/chamado.md\`: alguém relatou ou pediu algo e quer saber se foi resolvido, ou quer saber se dá para liberar uma entrega.
+- \`skills/procura.md\`: analisar uma tela, um fluxo, um cálculo ou o sistema, e achar o que está quebrado.
+- \`skills/pergunta.md\`: saber se um comportamento é regra ou defeito, ou por que algo acontece.
+
+Se há uma entrega para aprovar ou reprovar, é \`chamado\`, mesmo que o texto seja uma pergunta.`
 
 /** Fixed rules that no text of a ticket can change. */
 export const limits = `Você trabalha sozinho, sem ninguém para responder perguntas. Aja até concluir o pedido.
@@ -47,16 +63,18 @@ export default async ({ pedir, ver, mostrar }) => {
 }
 ~~~
 \`pedir\` devolve \`{ status, corpo, cabecalhos }\` e nunca para por causa de uma recusa. Para arquivos, \`arquivo\` traz os bytes da resposta, e \`corpo\` aceita \`FormData\`. \`mostrar\` imprime um valor: use à vontade para descobrir como o sistema responde, com muitos casos no mesmo arquivo. \`ver(nome, obtido, esperado, regra)\` afirma o comportamento CERTO e é o que vale como prova. Só use quando souber o que é certo. A primeira linha do arquivo é o título do teste.
+Para levar dados da versão anterior para a entregue, ponha no mesmo arquivo \`export const antes = async ({ pedir }) => { ...; return { id } }\`. Ele roda só na anterior. Depois as duas versões abrem os dados que ele deixou e rodam o teste, que recebe o que ele devolveu em \`antigo\`.
 Tela: \`const pagina = await tela('/caminho', { como: 'ana' })\` devolve uma página do Playwright, e \`await foto(pagina, 'nome', { marcar: pagina.getByText('...') })\` guarda a tela inteira e circula o lugar. Ao provar um defeito na tela, tire a foto com \`marcar\`.
 
 \`node axiom.mjs conferir trabalho/parecer.json\` confronta o parecer com o que rodou:
-\`{"tipo":"","entendi":"","veredito":"","resumo":"","pedido":[{"exige":"","provas":["a"],"nota":""}],"defeitos":[{"titulo":"","efeito":"","regra":"","provas":["b: nome usado em ver","c"]}],"atencao":[],"suspeitas":[{"titulo":"","motivo":""}],"explicacoes":{"a#3-7,9 b#2":""},"descartados":{},"nao_testado":[]}\`
-- tipo: \`chamado\`, \`liberacao\`, \`busca\` (tela ou área) ou \`pergunta\`. entendi: uma frase com o que foi pedido.
-- veredito: em chamado, \`aprovar\` ou \`reprovar\` (pedido não atendido ou defeito novo). Em liberação, os mesmos dois, e só defeito novo reprova. Em busca e pergunta, \`responder\`. Em qualquer um, \`inconclusivo\` se faltou prova.
+\`{"tipo":"","entendi":"","veredito":"","resumo":"","pedido":[{"exige":"","provas":["a"],"nota":""}],"alcance":[{"onde":"","arquivos":[""],"provas":["a"],"nota":""}],"defeitos":[{"titulo":"","efeito":"","gravidade":"grave","regra":"","provas":["b: nome usado em ver","c"]}],"atencao":[],"suspeitas":[{"titulo":"","motivo":""}],"explicacoes":{"a#3-7,9 b#2":""},"descartados":{},"nao_testado":[]}\`
+- tipo: \`chamado\`, \`procura\` ou \`pergunta\`. entendi: uma frase com o que foi pedido.
+- veredito: em chamado, \`aprovar\` ou \`reprovar\`. Reprova o pedido não atendido e o defeito novo e grave. Com defeito novo leve, aprove: o título já sai com ressalva. Em procura e pergunta, \`responder\`. Em qualquer um, \`inconclusivo\` se faltou prova.
 - resumo: a conclusão para quem vai decidir, em até três frases e sem termo técnico. Do mais grave ao menos grave.
-- pedido: cada coisa que o chamado pede, ou que a entrega promete na liberação, com as provas. Sem ele não há como aprovar, e falha em algo daqui reprova. O que só já existia fica fora. Em busca e pergunta é opcional.
+- pedido: cada coisa que o chamado pede ou que a entrega promete, com as provas. Falha em algo daqui reprova. O que só já existia fica fora. Em procura e pergunta é opcional.
+- alcance: em chamado, cada lugar que a entrega mudou e cada lugar que usa o que mudou: tela, rota, cálculo, relatório, exportação. \`arquivos\` são os caminhos do código, e um que termina em \`/\` vale pela pasta. \`provas\` são os testes que passaram por ali. \`nota\` diz o que o código mostra, quando não há teste ou quando o efeito não dá para ver. Um item pode juntar vários arquivos com o mesmo motivo. Em procura, serve para o que mudou há pouco na área.
 - provas: o nome do teste vale pelo teste inteiro, e \`teste: verificação\` vale por uma só. O programa lê se passou ou falhou.
-- defeitos: um por causa, novo ou antigo, do mais grave ao menos grave. O programa diz se é novo. A primeira prova é \`teste: verificação\`. Tudo o que falhou na entregue precisa estar nas provas de algum defeito.
+- defeitos: um por causa, novo ou antigo, do mais grave ao menos grave. O programa diz se é novo. \`gravidade\` é \`grave\` quando o uso comum para, um dado se perde ou fica errado, ou alguém vê ou faz o que não pode. O resto é \`leve\`. Na dúvida, \`grave\`. \`regra\` é a frase que ele contraria, do pedido, do Acervo, da documentação ou do produto, com \`arquivo\` se houver. Se não existe, \`sem regra escrita\`. A primeira prova é \`teste: verificação\`. Tudo o que falhou na entregue precisa estar nas provas de algum defeito.
 - atencao: mesmo formato, com \`arquivo\` e a frase exata em \`regra\`, para a perda que a documentação, o Acervo ou um texto do produto já avisava antes da entrega. Comentário do código não serve. Não reprova: uma pessoa decide.
 - suspeitas: problema que você viu ou leu no código e não conseguiu provar.
 - explicacoes: por que está certo algo que SUMIU de uma versão para a outra, pela chave do passo. Uma chave serve para todos os passos com o mesmo motivo. Se é efeito de um defeito já acusado, diga \`defeito:\` e qual. O que só mudou não precisa de explicação.
@@ -92,7 +110,7 @@ function places({ repositories, knowledge, tickets, pictures }: Guide) {
     `- \`codigo/\`: ${repositories.map((name) => `\`codigo/${folderName(name, repositories)}\``).join(', ')}, com o histórico inteiro do Git.`,
     '- `anterior/` e `entregue/`: o código das duas versões, depois do `ambiente`.',
     knowledge
-      ? '- `acervo/`: o que a equipe sabe do produto.'
+      ? '- `acervo/`: as regras do produto que a equipe conhece. `acervo/indice.md` diz o que há em cada arquivo. Consulte quando precisar.'
       : '- Este produto não tem Acervo ligado.',
     tickets
       ? `- \`chamados/\`: ${tickets} chamados do mesmo produto.`
@@ -108,7 +126,8 @@ function places({ repositories, knowledge, tickets, pictures }: Guide) {
 /** The whole first message. */
 export const firstMessage = (guide: Guide) =>
   [
-    (guide.instruction ?? defaultInstruction()).trim(),
+    skill('base'),
+    guide.kind ? skill(guide.kind) : choice,
     commands,
     places(guide),
     productText(guide.recipe),

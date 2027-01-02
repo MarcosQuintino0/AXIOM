@@ -2,17 +2,14 @@
  * What the investigator may have left out. It is shown once, after the first opinion, because what
  * comes before the investigation narrows it. Nothing here is an obligation: the review has its own.
  */
-import { isDeepStrictEqual } from 'node:util'
-
 import { fitTexts, type Keep, resultText } from './answer.js'
-import type { Change } from './changes.js'
-import { failures, regressions, type TestResult, twin } from './review.js'
+import { failures, regressions, type TestResult } from './review.js'
 import type { Rule } from './rules.js'
 
 /** Letters for the tests with news, because the rules and the review come in the same answer. */
 const longestNews = 14_000
 /** Files of a large change. The whole list came with the versions. */
-const mostFiles = 40
+const mostRecent = 40
 
 const listed = (title: string, lines: readonly string[]) =>
   lines.length ? [`${title}\n${lines.map((line) => `- ${line}`).join('\n')}`] : []
@@ -64,33 +61,9 @@ function savedText(results: readonly TestResult[], keep: Keep) {
   ]
 }
 
-const answersApart = (result: TestResult) =>
-  result.after.checks.some((check) => {
-    const old = twin(result, check)
-    return old && (old.passed !== check.passed || !isDeepStrictEqual(old.got, check.got))
-  })
-
-/** The change is there and nobody saw what it does: every check answered the same in both versions. */
-function silentText(own: readonly TestResult[], changes: readonly Change[]) {
-  const main = changes.filter(({ test, generated }) => !test && !generated)
-  if (!main.length || !own.some(({ before }) => before) || own.some(answersApart)) return []
-  const files = main.slice(0, mostFiles).map(({ file, functions }) => {
-    return functions.length ? `${file}: ${functions.join(', ')}` : file
-  })
-  return [
-    ...listed(
-      'Nenhuma verificação sua respondeu diferente nas duas versões, então o efeito desta mudança ainda não apareceu:',
-      main.length > mostFiles ? [...files, `e mais ${main.length - mostFiles} arquivos`] : files,
-    ),
-    'Releia a mudança e ache o estado ou a entrada em que ela age. Se ela não for deste assunto, ou se o efeito não der para ver aqui, diga isso em `nao_testado`.',
-  ]
-}
-
 export interface Missing {
-  /** Tests of this investigation. */
-  own: readonly TestResult[]
-  /** What the delivered version changed, or nothing when the request is not about a version. */
-  changes: readonly Change[]
+  /** Recent changes that the opinion does not mention, when there is no delivery to judge. */
+  recent: readonly string[]
   /** Tests of other investigations that AXIOM ran now. */
   saved: readonly TestResult[]
   rules: readonly Rule[]
@@ -100,10 +73,15 @@ export interface Missing {
 }
 
 /** The whole text, or empty when there is nothing to show. */
-export function secondLook({ own, changes, saved, rules, others, keep }: Missing) {
+export function secondLook({ recent, saved, rules, others, keep }: Missing) {
   const more = others ? [`e mais ${others} trechos parecidos na documentação`] : []
   const parts = [
-    ...silentText(own, changes),
+    ...listed(
+      'Isto mudou na última versão e não está em "alcance". Se é da área pedida, ache o caso em que a versão anterior e a nova respondem diferente:',
+      recent.length > mostRecent
+        ? [...recent.slice(0, mostRecent), `e mais ${recent.length - mostRecent} arquivos`]
+        : recent,
+    ),
     ...savedText(saved, keep),
     ...listed(
       'Regras ligadas a este caso que você não citou. Confira as que puderem estar quebradas:',

@@ -2,7 +2,9 @@
 import { readFileSync } from 'node:fs'
 
 import { ended, type Instance, type Ran } from './bench.js'
+import { remove } from './copies.js'
 import { type Setup, setupOf } from './recipe.js'
+import { leavesOld } from './test-files.js'
 
 /**
  * Do the same work on each item, a few at a time, and keep the order of the answers. After a failure
@@ -47,6 +49,18 @@ interface Raised {
   ready: Promise<void>
 }
 const present = ([after, before]: Raised['versions']) => (before ? [after, before] : [after])
+
+/** Both versions open what the previous one left, as after an update of the product. */
+async function runFromOld([after, before]: Raised['versions'], file: string, folder: string) {
+  if (!before) throw new Error('`antes` precisa da versão anterior. Suba as duas com `ambiente`.')
+  const old = await before.prepare(file, folder)
+  try {
+    if (old.error) return [old, old] as const
+    return await Promise.all([after.run(file, folder, old), before.run(file, folder, old)])
+  } finally {
+    await remove(old.data).catch(() => undefined)
+  }
+}
 
 /** It starts to build at once, so that the investigator reads in the meantime. */
 export class Pair {
@@ -93,11 +107,13 @@ export class Pair {
   }
 
   /** Run one test in both versions, from the initial data and in the setup that it asks for. */
-  async run(file: string, folder: string): Promise<[Ran, Ran | undefined]> {
+  async run(file: string, folder: string): Promise<readonly [Ran, Ran | undefined]> {
     this.stillOpen()
-    const { versions, ready } = this.inSetup(setupOf(readFileSync(file, 'utf8')))
+    const source = readFileSync(file, 'utf8')
+    const { versions, ready } = this.inSetup(setupOf(source))
     await ready
     this.stillOpen()
+    if (leavesOld(source)) return runFromOld(versions, file, folder)
     const [after, before] = versions
     return Promise.all([after.run(file, folder), before?.run(file, folder)])
   }

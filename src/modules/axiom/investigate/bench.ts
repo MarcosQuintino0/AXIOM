@@ -42,6 +42,8 @@ interface Life {
 }
 /** What one run left, and the folder with its pictures and videos. */
 export type Ran = Transcript & { folder: string }
+/** What `antes` did in the previous version, and a copy of the data that it left. */
+export type Old = Ran & { data: string }
 
 /** A test without any new step for this long is stuck. It is not a limit of the investigation. */
 const stuckMs = 5 * 60_000
@@ -180,23 +182,30 @@ export class Instance {
   /** Create the initial data through the product. Returns whether the recipe asked for any. */
   private async seed(life: Life) {
     const { steps } = await this.child(life, { test: '', folder: join(this.folder, 'semente') })
-    const { save, folder } = this.place.recipe
-    for (const step of save) await this.once(step, folder, this.values({ dados: life.data }))
+    await this.saveData(life)
     return steps.length > 0
+  }
+  private async saveData({ data }: Life) {
+    const { save, folder } = this.place.recipe
+    for (const step of save) await this.once(step, folder, this.values({ dados: data }))
+  }
+
+  private keepsData(data: string) {
+    return this.place.recipe.save.length > 0 || readdirSync(data).length > 0
   }
 
   /** Data kept elsewhere would mix one test with the next one, and nobody would notice. */
   private checkSeed(data: string) {
-    if (this.place.recipe.save.length || readdirSync(data).length) return
+    if (this.keepsData(data)) return
     throw new Error(
       'Receita: `semear` criou dados, mas nada ficou na pasta {dados}. Faça o produto gravar nela, ou use "guardar" e "repor".',
     )
   }
 
-  private newData(filled: boolean) {
+  private newData(filled: boolean, from = this.initial) {
     if (this.closed) throw new Error(ended)
     const data = join(this.folder, `dados-${++this.turn}`)
-    if (filled) cpSync(this.initial, data, { recursive: true })
+    if (filled) cpSync(from, data, { recursive: true })
     else mkdirSync(data, { recursive: true })
     return data
   }
@@ -266,7 +275,22 @@ export class Instance {
     return this.life?.catch(() => this.open(this.newData(true))) ?? this.open(this.newData(true))
   }
 
-  private async child(life: Life, { test, folder }: Pick<Job, 'test' | 'folder'>) {
+  /** Open the data that the previous version left for one test. */
+  private async reopen(data: string) {
+    // With one test at a time the data may live outside of the folder, where only one start fits.
+    if (this.place.recipe.together === 1) {
+      const waiting = this.life
+      this.life = undefined
+      const other = await waiting?.catch(() => undefined)
+      if (other) await close(other)
+    }
+    return this.open(this.newData(true, data))
+  }
+
+  private async child(
+    life: Life,
+    { test, folder, ...part }: Pick<Job, 'test' | 'folder' | 'prepares' | 'old'>,
+  ) {
     mkdirSync(folder, { recursive: true })
     const { recipe } = this.place
     const source = test ? textOfTest(test) : ''
@@ -280,6 +304,7 @@ export class Instance {
       browser,
       born: this.born,
       seeded: this.seeded,
+      ...part,
     }
     const file = join(folder, 'tarefa.json')
     writeFileSync(file, JSON.stringify(job))
@@ -316,11 +341,45 @@ export class Instance {
     return { steps: [], checks: [], error: stopped, videos: [], ...moments }
   }
 
-  /** Run one test from the initial data and leave another clean start on the way. */
-  async run(test: string, folder: string): Promise<Ran> {
-    // Taken before waiting, because another test may start at the same time.
+  /** Run `antes` of one test from the initial data and keep a copy of what it left. */
+  async prepare(test: string, folder: string): Promise<Old> {
+    const data = join(this.folder, `antigos-${++this.runs}`)
+    const ran = await this.using(this.take(), test, folder, async (life, own) => {
+      const record = await this.child(life, { test, folder: own, prepares: true })
+      await this.saveData(life)
+      // The product may only write everything when it ends.
+      await close(life)
+      if (this.keepsData(life.data)) cpSync(life.data, data, { recursive: true })
+      else
+        record.error ||=
+          'O sistema não deixa os dados na pasta {dados} da receita, então `antes` não tem como levá-los para a outra versão.'
+      return record
+    })
+    return { ...ran, data }
+  }
+
+  /** Run one test from the initial data, or from the one that `antes` left. */
+  run(test: string, folder: string, old?: Old): Promise<Ran> {
+    const taken = old ? this.reopen(old.data) : this.take()
+    return this.using(taken, test, folder, (life, own) =>
+      this.child(life, { test, folder: own, old }),
+    )
+  }
+
+  /** The clean start that is ready. Taken before waiting, because another test may begin. */
+  private take() {
     const taken = this.ready()
     this.life = undefined
+    return taken
+  }
+
+  /** Work with one start, and leave another clean one on the way. */
+  private async using(
+    taken: Promise<Life>,
+    test: string,
+    folder: string,
+    work: (life: Life, own: string) => Promise<Transcript>,
+  ): Promise<Ran> {
     const life = await taken
     // The next clean start also takes memory, so only a recipe that allows it has two at a time.
     if (this.place.recipe.together > 1) this.warm()
@@ -329,8 +388,7 @@ export class Instance {
         folder,
         `${basename(test).replace(/\W+/g, '-')}-${this.version}-${++this.runs}`,
       )
-      const record = await this.child(life, { test, folder: own })
-      return { ...record, folder: own }
+      return { ...(await work(life, own)), folder: own }
     } finally {
       await close(life)
       // What does not leave now leaves with the whole bench.

@@ -2,7 +2,7 @@
  * Rules of the documentation that speak of the changed code. They are shown after the opinion, and
  * only the ones that the investigator did not cite, so that the ticket words never decide alone.
  */
-import { readdirSync } from 'node:fs'
+import { readdirSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 import { approvedOnly } from '../knowledge-text.js'
@@ -17,6 +17,8 @@ export interface Rule {
   text: string
 }
 
+/** What each file of the Acervo has. It points to the rules and is not one of them. */
+const index = 'indice.md'
 /** Files that explain the product to a person. */
 export const document = /\.(?:md|mdx|rst|adoc|txt|feature)$/i
 const notRule =
@@ -29,7 +31,7 @@ function* files(folder: string): Generator<string> {
     if (ignored.has(entry.name) || entry.name.startsWith('.') || entry.isSymbolicLink()) continue
     const path = join(folder, entry.name)
     if (entry.isDirectory()) yield* files(path)
-    else if (document.test(entry.name)) yield path
+    else if (document.test(entry.name) && entry.name !== index) yield path
   }
 }
 
@@ -73,6 +75,15 @@ export const readRules = (repositories: readonly string[], knowledge: readonly s
         return paragraphs(knowledge.includes(folder) ? approvedOnly(text) : text, name)
       }),
   )
+
+/** One line for each file of the Acervo, so that the investigator opens only the one it needs. */
+export function writeIndex(folder: string) {
+  const lines = [...files(folder)].map((path) => {
+    const titles = [...readText(path).matchAll(/^#{1,6}\s+(.+)$/gm)].map(([, title = '']) => title)
+    return `- \`${relative(folder, path).replaceAll('\\', '/')}\`: ${titles.join(' · ')}`
+  })
+  writeFileSync(join(folder, index), ['# Índice do Acervo', '', ...lines, ''].join('\n'))
+}
 
 /** Only the words, so that a quote matches through line breaks and punctuation. */
 export const flat = (text: string) => (text.toLowerCase().match(/[\p{L}\d]+/gu) ?? []).join(' ')

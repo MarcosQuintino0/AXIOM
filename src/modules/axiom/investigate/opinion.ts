@@ -2,11 +2,10 @@
 import { isRecord } from '../../../contracts/record.js'
 
 /**
- * The four kinds of request, each one with its question. A ticket and a check before a release are
- * approved or refused. In the second one nobody complained, so what was already wrong does not stop
- * it. A search and a question are answered.
+ * The three kinds of request, each one with its skill. A ticket or a delivery is approved or refused.
+ * A search for defects and a question are answered.
  */
-export type Kind = 'chamado' | 'liberacao' | 'busca' | 'pergunta'
+export type Kind = 'chamado' | 'procura' | 'pergunta'
 export type Verdict = 'aprovar' | 'reprovar' | 'responder' | 'inconclusivo'
 /** One check of one test. Without a name it means the whole test. */
 export interface Proof {
@@ -26,6 +25,8 @@ export interface Accusation {
   rule: string
   /** File where the rule is written, when there is one. */
   source: string
+  /** The common use stopped, data is lost or wrong, or somebody does what is not allowed. */
+  serious: boolean
   /** The first one always names a check, which becomes the evidence. */
   proofs: [Proof, ...Proof[]]
 }
@@ -34,12 +35,22 @@ export interface Suspicion {
   title: string
   why: string
 }
+/** A place that the delivery changed, or that uses what it changed. */
+export interface Affected {
+  where: string
+  /** Files of this place. One that ends with a bar is a whole folder. */
+  files: string[]
+  proofs: Proof[]
+  /** What the code shows, when no test goes through it or when the change does not appear there. */
+  note: string
+}
 export interface Opinion {
   kind: Kind
   understood: string
   verdict: Verdict
   summary: string
   demands: Demand[]
+  affected: Affected[]
   defects: Accusation[]
   /** It harms somebody, but a rule older than the delivery says that it is so. A person decides. */
   cautions: Accusation[]
@@ -52,9 +63,9 @@ export interface Opinion {
 }
 
 /** Whether there is a delivery to approve or to refuse. */
-export const judges = (kind: Kind | undefined) => kind === 'chamado' || kind === 'liberacao'
+export const judges = (kind: Kind | undefined) => kind === 'chamado'
 
-const kinds: ReadonlySet<string> = new Set(['chamado', 'liberacao', 'busca', 'pergunta'])
+const kinds: ReadonlySet<string> = new Set(['chamado', 'procura', 'pergunta'])
 const verdicts: ReadonlySet<string> = new Set(['aprovar', 'reprovar', 'responder', 'inconclusivo'])
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 const list = (value: unknown): unknown[] =>
@@ -80,6 +91,27 @@ function demand(value: unknown): Demand {
   return { text: asked, proofs: texts(data.provas).map(proof), note: text(data.nota) }
 }
 
+function affected(value: unknown): Affected {
+  const data = isRecord(value) ? value : { onde: value }
+  const where = text(data.onde)
+  if (!where)
+    throw new Error('Cada item de "alcance" precisa de "onde": o lugar que mudou ou que usa a mudança.')
+  const proofs = texts(data.provas).map(proof)
+  return { where, files: texts(data.arquivos), proofs, note: text(data.nota) }
+}
+
+/** An accusation says how much it hurts and which rule it breaks, because a person decides by both. */
+function weightOf(title: string, data: Record<string, unknown>) {
+  const [weight, rule] = [text(data.gravidade), text(data.regra)]
+  if (weight !== 'grave' && weight !== 'leve')
+    throw new Error(`"${title}" precisa de "gravidade": grave ou leve.`)
+  if (!rule)
+    throw new Error(
+      `"${title}" precisa de "regra": a frase do pedido, do Acervo, da documentação ou do produto que ele contraria. Se não existe, escreva "sem regra escrita".`,
+    )
+  return { serious: weight === 'grave', rule }
+}
+
 function accusation(value: unknown): Accusation {
   const data = isRecord(value) ? value : {}
   const title = text(data.titulo)
@@ -91,7 +123,7 @@ function accusation(value: unknown): Accusation {
   return {
     title,
     effect: text(data.efeito),
-    rule: text(data.regra),
+    ...weightOf(title, data),
     source: text(data.arquivo),
     proofs: [first, ...others],
   }
@@ -149,6 +181,7 @@ export function readOpinion(value: unknown): Opinion {
     understood,
     summary,
     demands: list(value.pedido).map(demand),
+    affected: list(value.alcance).map(affected),
     defects: list(value.defeitos).map(accusation),
     cautions: list(value.atencao).map(accusation),
     suspicions: list(value.suspeitas).map(suspicion),

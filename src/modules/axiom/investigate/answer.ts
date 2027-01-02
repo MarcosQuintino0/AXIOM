@@ -8,10 +8,12 @@ import type { TestResult } from './review.js'
 /** Letters that the client of the investigator shows of one answer, with some room to spare. */
 const longest = 25_000
 
-function shownValue(value: unknown) {
+function shownValue(value: unknown, most = 400) {
   const text = JSON.stringify(value ?? null)
-  return text.length > 400 ? `${text.slice(0, 400)}…` : text
+  return text.length > most ? `${text.slice(0, most)}…` : text
 }
+/** What the investigator asked to see comes almost whole, because the defect is in the details. */
+const longestShown = 4000
 
 /** What was on the screen when the test stopped, so that the next try already knows its names. */
 function lastScreen({ steps }: Ran) {
@@ -95,7 +97,7 @@ export function resultText(
 ) {
   const shown = after.steps
     .filter(({ kind }) => kind === 'valor')
-    .map(({ label, body }) => `    ${label}: ${shownValue(body)}`)
+    .map(({ label, body }) => `    ${label}: ${shownValue(body, longestShown)}`)
   return [
     `${id} · ${title}`,
     // The same screen twice would only take room.

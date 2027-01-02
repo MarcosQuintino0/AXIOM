@@ -14,11 +14,11 @@ import { disclosure, line } from '../design/v2-detail.js'
 import { plural } from '../format.js'
 import { type Defect, pendingOf, type Report, verdictName } from '../investigate/report.js'
 import {
+  affectedText,
   byReason,
   itemText,
   newDefects,
   oldDefects,
-  releaseText,
 } from '../investigate/report-text.js'
 import { defectBlock, recordedMedia } from './investigate-evidence.js'
 import { verdictTone } from './investigate-parts.js'
@@ -40,11 +40,10 @@ function verdictHtml(report: Report) {
     : ''
   const reasons = open ? notes.map((note) => notice('warn', note)).join('') : ''
   const told = understood ? `<p><strong>Entendi assim:</strong> ${esc(understood)}</p>` : ''
-  const release = report.kind === 'liberacao' ? `<p class="v2-quiet">${releaseText}</p>` : ''
   const kept = tests.filter(({ saved }) => saved).length
   const memory = kept ? `, ${kept} deles guardados de outras investigações,` : ''
   const effort = `${plural(tests.length, 'teste feito', 'testes feitos')}${memory} em ${duration(spent.ms)}. Custo: ${costOf(spent)}.`
-  return `${banner(tone, verdictName(report), summary, open ? { icon: 'ask' } : {})}${doubt}${reasons}<div class="v2-understood">${told}${release}<p class="v2-quiet">${esc(effort)}</p></div>`
+  return `${banner(tone, verdictName(report), summary, open ? { icon: 'ask' } : {})}${doubt}${reasons}<div class="v2-understood">${told}<p class="v2-quiet">${esc(effort)}</p></div>`
 }
 
 const accusations = (id: string, title: string, name: string, items: readonly Defect[]) =>
@@ -71,6 +70,20 @@ function proven({ items }: Report) {
     return line({ title: text, lines: note ? [{ text: note }] : [], markHtml })
   })
   return closed('pedido-conferido', 'O que foi pedido', rows)
+}
+
+/** Every place that the delivery reaches, because one that nobody looked at is where it breaks. */
+function affected({ affected: places }: Report) {
+  const rows = places.map((place) => {
+    const { where, tested, note } = place
+    const look: [Tone, LucideName] = tested ? ['pass', 'circle-check'] : ['idle', 'search']
+    return line({
+      title: where,
+      lines: note ? [{ text: note }] : [],
+      markHtml: mark(...look, affectedText(place)),
+    })
+  })
+  return closed('alcance', 'Onde a mudança chega', rows)
 }
 
 /** Seen and not proved, so it is not a defect, and a person has to know. */
@@ -177,6 +190,7 @@ export function opinion(id: string, report: Report) {
     suspected(report),
     sectionTitle('O que foi feito', undefined),
     proven(report),
+    affected(report),
     testsTable(id, report),
     closed(
       'descartados',

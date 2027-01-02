@@ -49,7 +49,7 @@ function defectText(defect: Defect, index: number) {
   const lines = [
     `${index ? '\n' : ''}### ${index + 1}. ${title}`,
     '',
-    `${effect} (${defect.asked ? 'é o pedido, ' : ''}${originText(defect)})`,
+    `${effect} (${defect.serious ? 'grave' : 'leve'}, ${defect.asked ? 'é o pedido, ' : ''}${originText(defect)})`,
   ]
   if (rule) lines.push('', `Regra: ${rule}`)
   if (lost.length) lines.push('', `${lostText}:`, '', ...lost.map((it) => `- ${it}`))
@@ -76,10 +76,6 @@ export function byReason(explained: Report['explained']) {
   return [...found].map(([why, keys]) => ({ why, keys }))
 }
 
-/** In this kind, what was already wrong does not refuse the delivery, and a person has to know. */
-export const releaseText =
-  'Olhado para liberar: o que já estava errado não reprova e aparece como ressalva ou defeito que já existia.'
-
 const section = (title: string, lines: readonly string[]) =>
   lines.length ? [`## ${title}`, '', ...lines, ''] : []
 
@@ -101,6 +97,10 @@ function untestedLines({ items, untested, discarded, turnedOff, refused }: Repor
 export const itemText = ({ situation, already }: Report['items'][number]) =>
   situation === 'falhou' ? 'Falhou' : already ? 'Funciona, e já funcionava antes' : 'Funciona'
 
+/** How one place that the delivery reaches was looked at. */
+export const affectedText = ({ tested }: Report['affected'][number]) =>
+  tested ? 'Testado' : 'Só o código foi lido'
+
 /** The same opinion as a text file. */
 export function reportText(report: Report) {
   const { items, tests, notes, defects, cautions, suspicions, spent } = report
@@ -112,7 +112,6 @@ export function reportText(report: Report) {
     '',
     `Entendi: ${report.understood}`,
     '',
-    ...(report.kind === 'liberacao' ? [releaseText, ''] : []),
     ...section('Defeitos', newDefects(defects).map(defectText)),
     ...section('Para decidir', cautions.map(defectText)),
     ...section('Defeitos que já existiam', oldDefects(defects).map(defectText)),
@@ -123,6 +122,10 @@ export function reportText(report: Report) {
     ...section(
       'O que foi pedido',
       proven.map((it) => `- ${itemText(it)}: ${it.text}`),
+    ),
+    ...section(
+      'Onde a mudança chega',
+      report.affected.map((it) => `- ${affectedText(it)}: ${it.where}${it.note && `. ${it.note}`}`),
     ),
     ...section(
       'O que saiu e por que está certo',
@@ -148,4 +151,14 @@ export function reportText(report: Report) {
     `Tempo: ${Math.round(spent.ms / 1000)} s. Ações: ${spent.turns}. Custo estimado: ${spent.costUsd === undefined ? 'não informado' : `US$ ${spent.costUsd.toFixed(2)}`}.`,
     '',
   ].join('\n')
+}
+
+/** What one investigation proved, as a clue for another. What passed stays out: it may fail today. */
+export function pastText({ request, defects, at }: Report) {
+  return [
+    `# Investigação da AXIOM em ${at.slice(0, 10)}`,
+    request,
+    '## Defeitos provados naquela versão',
+    defects.map(({ title, effect, rule }) => `- ${title}. ${effect} Regra: ${rule}`).join('\n'),
+  ].join('\n\n')
 }

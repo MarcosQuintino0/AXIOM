@@ -29,6 +29,10 @@ export interface Job {
   /** When the initial data of this version began and ended being created, in milliseconds. */
   born: number
   seeded: number
+  /** Run `antes`, which only leaves data for both versions to open. */
+  prepares?: boolean
+  /** What `antes` did and returned in the previous version. */
+  old?: Pick<Transcript, 'steps' | 'handed'> | undefined
 }
 /** One thing that the test did and everything that the product answered. */
 export interface Step {
@@ -60,6 +64,8 @@ export interface Transcript {
   /** Why the test stopped before its end, or empty. */
   error: string
   videos: string[]
+  /** What `antes` returned, for the test that opens its data. */
+  handed?: unknown
   /** When the initial data and this test began and ended, to know what each date means. */
   born: number
   seeded: number
@@ -79,6 +85,12 @@ interface Support {
   semear?: (kit: unknown) => Promise<void>
   entrar?: (kit: unknown, person: string) => Promise<HeaderList>
   entrarNaTela?: (kit: unknown, person: string) => Promise<void>
+}
+
+interface TestFile {
+  default?: (kit: unknown) => Promise<void>
+  /** Leaves data in the previous version, before both versions run the test. */
+  antes?: (kit: unknown) => Promise<unknown>
 }
 
 const loopback = /^(?:localhost|127\.\d+\.\d+\.\d+|::1|\[::1\]|::ffff:127\.\d+\.\d+\.\d+)$/i
@@ -172,10 +184,10 @@ class Session {
 
   constructor(job: Job, support: Support) {
     this.job = job
-    const { born, seeded } = job
+    const { born, seeded, old } = job
     const started = Date.now()
     const moments = { born, seeded, started, ended: started }
-    this.record = { steps: [], checks: [], error: '', videos: [], ...moments }
+    this.record = { steps: [...(old?.steps ?? [])], checks: [], error: '', videos: [], ...moments }
     this.support = support
     this.main = Object.values(job.services)[0] ?? ''
   }
@@ -335,12 +347,17 @@ class Session {
     const file = pathToFileURL(this.job.test).href
     try {
       // type rationale: the file of the test, checked right below.
-      const loaded = (await import(file)) as { default?: (kit: unknown) => Promise<void> }
+      const loaded = (await import(file)) as TestFile
       if (typeof loaded.default !== 'function')
         throw new Error('O arquivo precisa de `export default async (kit) => { ... }`.')
-      const { pedir, ver, mostrar, tela, foto } = this
-      const { services } = this.job
-      await loaded.default({ pedir, ver, mostrar, tela, foto, url: this.main, servicos: services })
+      const { pedir, ver, mostrar, tela, foto, main } = this
+      const { services: servicos, prepares, old } = this.job
+      if (prepares)
+        this.record.handed = plain(await loaded.antes?.({ pedir, mostrar, url: main, servicos }))
+      else {
+        const antigo = old?.handed
+        await loaded.default({ pedir, ver, mostrar, tela, foto, url: main, servicos, antigo })
+      }
     } catch (error) {
       this.record.error = explain(error, file)
     }

@@ -7,15 +7,16 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 
+import { affectedProblems, type Extent, unseenChanges } from './affected.js'
 import { answerText, type Keep } from './answer.js'
 import { type BenchPlace, ended, Instance, type Ran } from './bench.js'
-import { type Change, changesBetween, changesText, usesOf } from './changes.js'
+import type { Change } from './changes.js'
 import { contains, copyRepository, folderName, git, renew } from './copies.js'
+import { chosenDelivery, type Delivery, readDeliveries } from './deliveries.js'
 import { readGit } from './git-reader.js'
-import { judges, type Opinion, readOpinion } from './opinion.js'
+import { judges, type Kind, type Opinion, readOpinion } from './opinion.js'
 import { aFewAtOnce, Pair } from './pair.js'
 import { PastRuns } from './past-runs.js'
-import { reachesOf, reachText } from './reach.js'
 import { type Recipe, setupOf } from './recipe.js'
 import { Repeats } from './repeats.js'
 import { goneFrom, review, type TestResult } from './review.js'
@@ -36,17 +37,14 @@ export interface RoomSettings {
   folder: string
   sources: readonly Source[]
   recipe: Recipe | undefined
+  /** Known when the request came from a ticket, so that no other answer escapes the comparison. */
+  kind?: Kind | undefined
   saved: SavedTests
   /** Folders with the documentation kept in the Acervo. */
   knowledge: readonly string[]
   bench: Omit<BenchPlace, 'recipe' | 'folder'>
   /** Called after each command, so that the panel shows what is happening. */
   onProgress: (text: string) => void
-}
-export interface Delivery {
-  repository: string
-  before: string | undefined
-  after: string
 }
 
 const deliveredIn = (list: readonly Delivery[]) =>
@@ -75,7 +73,8 @@ const neverRan = (folder: string, error: string): Ran => ({
 /** State and commands of one investigation. */
 export class Room {
   deliveries: Delivery[] = []
-  changes: Change[] = []
+  /** What the delivery changed and who uses it. */
+  extent: Extent = { changes: [], dependents: [] }
   opinion: Opinion | undefined
   readonly results = new Map<string, TestResult>()
   /** Every run, including the ones that a correction replaced. */
@@ -141,29 +140,11 @@ export class Room {
 
   // ------------------------------------------------------------------ ambiente
 
-  private async delivery(text: string, alone: boolean): Promise<Delivery & { note: string }> {
-    const { sources } = this.settings
-    const [first = '', rest] = text.split(/:(.+)/)
-    const named = rest ? sources.find(({ name }) => this.shortName(name) === first) : sources[0]
-    if (!named)
-      throw new Error(`Repositórios: ${sources.map((it) => this.shortName(it.name)).join(', ')}.`)
-    const [left = '', right] = (rest ?? first).split('..')
-    const code = this.codeOf(named.name)
-    const idOf = (it: string) =>
-      git(code, 'rev-parse', '--verify', '--end-of-options', `${it}^{commit}`)
-    const after = await idOf(right ?? left)
-    // The first commit has nothing before it, and a shallow copy does not know what it had.
-    if (alone) return { repository: named.name, before: undefined, after, note: '' }
-    const asked = await idOf(right === undefined ? `${after}^` : left)
-    if ((await git(code, 'rev-list', '--count', `${asked}..${after}`)) === '0')
-      throw new Error('A versão anterior já contém a entrega. Confira a ordem dos commits.')
-    // What others delivered meanwhile would look like something that this delivery removed.
-    const before = await git(code, 'merge-base', asked, after)
-    const note =
-      before === asked
-        ? ''
-        : `\nA versão ${asked.slice(0, 9)} tem mudanças que não estão na entrega. Por isso a anterior é ${before.slice(0, 9)}, de onde a entrega saiu.`
-    return { repository: named.name, before, after, note }
+  /** Every repository, with its name inside the room and its copy. */
+  private repositories() {
+    return this.settings.sources.map(({ name }) => {
+      return { name, short: this.shortName(name), copy: this.codeOf(name) }
+    })
   }
 
   private async copyVersions(version: 'anterior' | 'entregue') {
@@ -185,7 +166,10 @@ export class Room {
     const alone = args.includes('--sem-anterior')
     const wanted = args.filter((arg) => !arg.startsWith('--'))
     const chosen = wanted.length ? wanted : ['HEAD']
-    const found = await Promise.all(chosen.map((text) => this.delivery(text, alone)))
+    const repositories = this.repositories()
+    const found = await Promise.all(
+      chosen.map((text) => chosenDelivery(text, alone, repositories)),
+    )
     await this.closeBench()
     this.past.restart(isDeepStrictEqual(deliveredIn(this.deliveries), deliveredIn(found)))
     this.looked.clear()
@@ -193,20 +177,9 @@ export class Room {
     this.repeats.clear()
     this.pending = [unchecked]
     this.deliveries = found.map(({ repository, before, after }) => ({ repository, before, after }))
-    this.changes = []
-    const lists: string[] = []
-    for (const { repository, before, after, note } of found) {
-      if (!before) continue
-      const code = this.codeOf(repository)
-      const changes = await changesBetween(code, before, after)
-      this.changes.push(...changes)
-      const list = changesText(changes, await usesOf(code, after, changes))
-      const reaches = await reachesOf(code, after, changes)
-      lists.push(
-        `Mudanças em ${this.shortName(repository)} (${before.slice(0, 9)}..${after.slice(0, 9)}):${note}\n${list}${reaches.length ? `\n\nO valor novo também entra em linhas que não mudaram:\n${reachText(reaches)}` : ''}`,
-      )
-    }
-    return [await this.raise(alone), ...lists].join('\n\n')
+    const { text, ...extent } = await readDeliveries(found, repositories)
+    this.extent = extent
+    return [await this.raise(alone), text].filter(Boolean).join('\n\n')
   }
 
   private async raise(alone: boolean) {
@@ -343,21 +316,29 @@ export class Room {
   }
 
   private reviewed(opinion: Opinion) {
-    const { results, past, settings } = this
-    return review({
-      results,
-      opinion,
-      failed: past.failed,
-      unstable: past.unstable,
-      written: (source, sentence) => wasWritten(settings.folder, source, sentence),
-    })
+    const { results, past, settings, extent } = this
+    const { kind, verdict, affected } = opinion
+    const wanted = settings.kind ?? kind
+    return [
+      ...(kind === wanted ? [] : [`Este pedido é um ${wanted}, então "tipo" é ${wanted}`]),
+      ...review({
+        results,
+        opinion,
+        failed: past.failed,
+        unstable: past.unstable,
+        written: (source, sentence) => wasWritten(settings.folder, source, sentence),
+      }),
+      ...(judges(kind) && verdict !== 'inconclusivo'
+        ? affectedProblems(extent, affected, results)
+        : []),
+    ]
   }
 
   /** What the memory, the documentation and the change say that the investigator did not. */
   private async lookAgain(opinion: Opinion) {
     const { sources, knowledge } = this.settings
     // Without a delivery to judge, the last commit says nothing about the subject.
-    const changes = judges(opinion.kind) ? this.changes : []
+    const changes = judges(opinion.kind) ? this.extent.changes : []
     const own = [...this.results.values()]
     const subject = [
       JSON.stringify(opinion),
@@ -374,8 +355,8 @@ export class Room {
     const saved = await this.remember(changes, subject)
     const near = missingRules(documentation, changes, subject)
     // Who looks for defects and compares two versions wants to know what the newer one did.
-    const compared = opinion.kind === 'pergunta' ? [] : this.changes
-    return secondLook({ own, changes: compared, saved, keep: this.keepWhole, ...near })
+    const recent = opinion.kind === 'procura' ? unseenChanges(this.extent, opinion.affected) : []
+    return secondLook({ recent, saved, keep: this.keepWhole, ...near })
   }
 
   /** Run again, in both versions, the tests of other investigations that go through the same place. */
@@ -427,12 +408,13 @@ export class Room {
   /** Keep the steps of every test that says something. No result goes with them. */
   keepTests() {
     const discarded = this.opinion?.discarded ?? {}
+    const { changes } = this.extent
     return [...this.results.values()]
       .filter(({ id, after }) => !discarded[id] && !after.error && after.checks.length)
       .map(({ id, title, after, saved }) =>
         saved
-          ? this.settings.saved.share(id.slice(keptId('').length), this.changes)
-          : this.settings.saved.keep(this.fileOf(id), title, after, this.changes),
+          ? this.settings.saved.share(id.slice(keptId('').length), changes)
+          : this.settings.saved.keep(this.fileOf(id), title, after, changes),
       )
   }
 

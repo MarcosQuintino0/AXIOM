@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { readProductKnowledge } from '../knowledge-link.js'
-import { knowledgeText } from '../knowledge-text.js'
+import { knowledgeFiles } from '../knowledge-text.js'
 import { Refusal } from '../missions/model.js'
 import type { Product } from '../products.js'
 import type { Workspace } from '../workspace.js'
@@ -22,6 +22,7 @@ import {
 import { investigate, type OldTicket } from './investigate.js'
 import { loadRecipe, recipeFolder } from './recipe.js'
 import { pendingOf, type Report, verdictName } from './report.js'
+import { pastText } from './report-text.js'
 
 export interface DeskOptions {
   /** The real investigation by default. Tests inject one that follows a script. */
@@ -114,13 +115,22 @@ export class Investigations {
       .filter(({ role, folder }) => role === 'product' && folder && existsSync(folder))
       .map(({ name, folder }) => ({ name, folder }))
   }
-  /** Tickets of the same queue that were already read. The one under investigation stays out. */
+  /**
+   * Tickets of the same queue that were already read, and what AXIOM proved in earlier ones. The one
+   * under investigation stays out, so that an old opinion about it does not answer for the new one.
+   */
   private tickets(own: string | undefined): OldTicket[] {
     const { queue } = this.space
-    return (queue?.reading?.tickets ?? []).flatMap(({ id }) => {
+    const read = (queue?.reading?.tickets ?? []).flatMap(({ id }) => {
       const details = id === own ? undefined : queue?.detail(id).details
       return details ? [{ code: details.code, text: ticketText(details) }] : []
     })
+    const past = this.files.list().flatMap(({ id, ticket, outcome }) => {
+      if (!outcome?.defects || (own && ticket?.id === own)) return []
+      const report = this.files.report(id)
+      return report ? [{ code: `AXIOM-${id}`, text: pastText(report) }] : []
+    })
+    return [...read, ...past]
   }
 
   /** Begin, or wait in line, and return the identifier. The same request twice is only one. */
@@ -174,7 +184,7 @@ export class Investigations {
   }
   private bringKnowledge(id: string, products: readonly Product[]) {
     const reading = readProductKnowledge(this.space, products)
-    if (reading.state === 'ready') this.files.keepKnowledge(id, knowledgeText(reading.model))
+    if (reading.state === 'ready') this.files.keepKnowledge(id, knowledgeFiles(reading.model))
     if (reading.state === 'failed')
       this.files.note(id, 'O Acervo deste produto não pôde ser lido. A investigação segue sem ele.')
   }
@@ -207,6 +217,7 @@ export class Investigations {
     return {
       product: this.product,
       request: record.request,
+      kind: record.ticket ? ('chamado' as const) : undefined,
       sources: this.sources(),
       recipe: recipeFolder(this.home, this.product),
       knowledge: existsSync(knowledge) ? knowledge : undefined,

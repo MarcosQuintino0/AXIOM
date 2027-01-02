@@ -26,6 +26,10 @@ export const textOfTest = (file: string) =>
     .map((path) => readFileSync(path, 'utf8'))
     .join('\n')
 
+/** Whether the test first leaves data in the previous version. It is read and never run. */
+export const leavesOld = (source: string) =>
+  /^\s*export\s+(?:const\s+antes\b|(?:async\s+)?function\s+antes\b)/m.test(source)
+
 /** Copy the test with its helpers and return where the test is now. */
 export function copyTest(file: string, folder: string, name = basename(file)) {
   const [, ...helpers] = filesOfTest(file)

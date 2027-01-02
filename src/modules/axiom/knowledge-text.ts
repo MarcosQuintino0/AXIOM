@@ -10,13 +10,13 @@ const states: Readonly<Record<Rule['state'], string>> = {
   divergence: `Em disputa. ${worthless}`,
 }
 
-function ruleText({ title, state, approved, hypothesis, observed, contests }: Rule) {
+function ruleText({ title, state, stale, approved, hypothesis, observed, contests }: Rule) {
   const statement = approved ?? hypothesis
   return [
     `## ${title}`,
     statement?.text,
     [
-      states[state],
+      stale ? `Regra vencida: ela mudou ou a fonte não existe mais. ${worthless}` : states[state],
       ...contests,
       ...observed.map(({ text }) => `Observado: ${text}`),
       statement && `Fonte: ${statement.origin}.`,
@@ -28,9 +28,28 @@ function ruleText({ title, state, approved, hypothesis, observed, contests }: Ru
     .join('\n\n')
 }
 
-/** Rules of the product, saying which ones a person approved. A stale one is left out. */
-export const knowledgeText = ({ rules }: KnowledgeModel) =>
-  ['# Regras do produto', ...rules.filter(({ stale }) => !stale).map(ruleText)].join('\n\n') + '\n'
+const plainName = (text: string) =>
+  text
+    .normalize('NFD')
+    .replaceAll(/\p{M}/gu, '')
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, '-')
+    .replaceAll(/^-|-$/g, '')
+
+/**
+ * Rules of the product by file, one for each area, saying which ones a person approved. A stale one
+ * stays in sight and worth nothing, because without it nobody would know that the rule changed.
+ */
+export function knowledgeFiles({ rules }: Pick<KnowledgeModel, 'rules'>): Map<string, string> {
+  const byArea = Map.groupBy(rules, ({ area }) => area?.trim() || 'geral')
+  const files = new Map<string, string>()
+  for (const [area, own] of byArea) {
+    const name = `${plainName(area) || 'geral'}.md`
+    const text = [`# Regras do produto: ${area}`, ...own.map(ruleText)].join('\n\n') + '\n'
+    files.set(name, (files.get(name) ?? '') + text)
+  }
+  return files
+}
 
 /** The same document with only what a person approved. Each line stays in its place. */
 export const approvedOnly = (text: string) =>

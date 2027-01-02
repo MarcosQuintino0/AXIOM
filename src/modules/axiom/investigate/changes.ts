@@ -10,6 +10,8 @@ export interface Change {
   functions: string[]
   /** Numbers of the new lines in the delivered file. */
   lines: number[]
+  /** Names of data in the changed lines, as `percent_done`. A name of one word is too common. */
+  data: string[]
   added: number
   removed: number
   test: boolean
@@ -27,7 +29,9 @@ const testFile =
   /(?:^|\/)(?:tests?|__tests__|__mocks__|e2e|fixtures?|mocks?|testdata)\/|[._-](?:tests?|specs?|e2e|cy)\.\w+$|(?:^|\/)(?:test_[^/]*|conftest)\.py$|(?<=[a-z\d])(?:Tests?|IT)\.(?:java|kt|cs|php|scala)$/
 /** A `vendor` inside the code of the product is a subject, such as who sells something. */
 const generatedFile =
-  /(?:^|\/)node_modules\/|^(?!(?:.*\/)?(?:src|app|lib|internal)\/)(?:.*\/)?(?:dist|vendor|build)\/|(?:\.lock|\.lockb|-lock\.\w+|\.min\.\w+|\.snap|\.map|\.sum)$/i
+  /(?:^|\/)(?:node_modules|generated)\/|^(?!(?:.*\/)?(?:src|app|lib|internal)\/)(?:.*\/)?(?:dist|vendor|build)\/|(?:\.lock|\.lockb|-lock\.\w+|\.(?:min|gen)\.\w+|\.snap|\.map|\.sum)$/i
+/** Whether the file is the product itself, and not what checks it or what a program wrote. */
+export const isOwn = (file: string) => !testFile.test(file) && !generatedFile.test(file)
 /** Languages that Git knows how to read, so that each change says in which function it is. */
 const languages: Readonly<Record<string, string>> = {
   go: 'golang',
@@ -66,6 +70,24 @@ export function functionName(context: string) {
   return keywords.has(name) ? '' : name
 }
 
+const comment = /^\s*(?:\/\/|\/?\*|#|--|import\b|using\b|use\b|package\b|require\b)/
+/** In these, a name with a capital letter is also data. In the others, it is a type. */
+const capitals = /\.(?:go|cs)$/
+/** A name that is not being called. What comes before it says whether it belongs to something. */
+const word = /(\.|->)?\b([A-Za-z_]\w{3,})\b(?!\s*(?:<[^<>]*>)?\()/g
+
+/** Names of more than one word in the lines of one change, all in the same spelling. */
+function dataIn(file: string, lines: readonly string[]) {
+  const names = lines
+    .filter((line) => !comment.test(line))
+    .flatMap((line) => [...line.matchAll(word)])
+    .filter(([, owner, name = '']) => owner || capitals.test(file) || !/^[A-Z][a-z]/.test(name))
+    .map(([, , name = '']) => name.replaceAll(/([a-z\d])([A-Z])/g, '$1_$2').toLowerCase())
+    .map((name) => name.split('_').filter(Boolean))
+    .filter((words) => words.length > 1)
+  return [...new Set(names.map((words) => words.join('_')))]
+}
+
 /** Read the text of `git diff`. */
 export function readDiff(diff: string): Change[] {
   const changes: Change[] = []
@@ -88,9 +110,11 @@ export function readDiff(diff: string): Change[] {
     const lines = [...part.matchAll(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/gm)].flatMap((it) =>
       Array.from({ length: Number(it[2] ?? 1) }, (_, index) => Number(it[1]) + index),
     )
+    const changed = body.filter((line) => /^[+-](?![+-]{2} )/.test(line))
     changes.push({
       file: file.trim(),
       lines,
+      data: isCode(file) ? dataIn(file, changed.map((line) => line.slice(1))) : [],
       functions: [...new Set([...contexts, ...born])].filter(Boolean),
       added: body.filter((line) => /^\+(?!\+\+ )/.test(line)).length,
       removed: body.filter((line) => /^-(?!-- )/.test(line)).length,
