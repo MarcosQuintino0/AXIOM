@@ -22,6 +22,7 @@ import { Repeats } from './repeats.js'
 import {
   goneFrom,
   review,
+  type Suspected,
   suspectedIn,
   type TestResult,
   withdrawnProblems,
@@ -95,7 +96,7 @@ export class Room {
   /** Everything that an opinion already read as asked. */
   private readonly demanded = new Set<string>()
   /** What the last opinion suspected, and how many tests had run by then. */
-  private suspected = { titles: [] as readonly string[], accused: 0, tests: 0 }
+  private suspected: Suspected & { tests: number } = { titles: [], accused: 0, tests: 0 }
   private closed = false
   private pair: Pair | undefined
   private readonly repeats: Repeats

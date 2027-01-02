@@ -411,6 +411,7 @@ export interface Suspected {
   titles: readonly string[]
   accused: number
 }
+/** What this opinion suspects now, to compare with the next one. */
 export const suspectedIn = (opinion: Opinion): Suspected => ({
   titles: opinion.suspicions.map(({ title }) => title),
   accused: opinion.defects.length + opinion.cautions.length,
