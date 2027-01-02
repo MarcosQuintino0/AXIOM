@@ -4,8 +4,8 @@ import { join, relative } from 'node:path'
 import { goodProofs } from './affected.js'
 import type { Spent } from './agent.js'
 import type { Ran } from './bench.js'
+import { wasDenied } from './compare.js'
 import type { Delivery } from './deliveries.js'
-import { mostDependents } from './dependents.js'
 import type { Check, Step } from './kit.js'
 import type { Accusation, Kind, Suspicion, Verdict } from './opinion.js'
 import {
@@ -188,7 +188,7 @@ interface Ending {
 function notesOf({ room, spent, untouched }: Ending) {
   const compared = room.deliveries.some(({ before }) => before)
   const kind = room.opinion?.kind
-  const { dependents, others } = room.extent
+  const close = room.extent.others.slice(0, room.extent.close)
   const notes: [boolean, string][] = [
     [Boolean(spent.problem), `A conversa terminou antes do fim: ${spent.problem}`],
     [!compared && kind !== 'pergunta', 'Sem versão anterior, a regressão não foi comparada.'],
@@ -198,8 +198,8 @@ function notesOf({ room, spent, untouched }: Ending) {
     ],
     [!untouched, 'O repositório original mudou durante a investigação.'],
     [
-      kind === 'chamado' && dependents.length >= mostDependents && others.length > 0,
-      `A mudança chega em muitos lugares. Mais ${others.length} arquivos usam nomes que mudaram e ninguém conferiu: ${others.slice(0, 10).join(', ')}${others.length > 10 ? ' e outros' : ''}.`,
+      kind === 'chamado' && close.length > 0,
+      `A mudança chega em muitos lugares. Mais ${close.length} arquivos usam nomes que mudaram e ninguém conferiu: ${close.slice(0, 10).join(', ')}${close.length > 10 ? ' e outros' : ''}.`,
     ],
   ]
   return [
@@ -264,7 +264,9 @@ function lostIn({ proofs }: Accusation, room: Room) {
 /** Old, but in one of its tests something left and the investigator says that it is right. */
 const reduced = (it: Accusation, { results }: Room) =>
   originOf(it, results) === 'antes' &&
-  it.proofs.some(({ test }) => results.get(test)?.differences.some(({ lost }) => lost.length))
+  it.proofs.some(({ test }) =>
+    results.get(test)?.differences.some((found) => found.lost.length && !wasDenied(found)),
+  )
 
 /** What the investigator concluded, with the evidence of each accusation. */
 function conclusions(room: Room, root: string) {
@@ -368,8 +370,8 @@ export function pendingOf(report: Omit<Named, 'kind'>) {
   const { verdict, cautions, defects, discarded } = report
   if (verdict !== 'aprovar') return cautions.length
   const open = [
-    // A small new defect, or something that was wrong and is wrong in another way.
-    ...defects.filter(({ origin, reduced: less }) => origin !== 'antes' || less),
+    // A small new defect or one in the request, or something that was wrong and is wrong in another way.
+    ...defects.filter(({ origin, reduced: less, asked }) => asked || origin !== 'antes' || less),
     ...discarded.filter(({ broke }) => broke),
   ]
   return cautions.length + Number(isUncompared(report)) + open.length

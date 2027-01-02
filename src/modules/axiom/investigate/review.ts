@@ -370,10 +370,23 @@ function lossProblems(work: Case) {
   ]
 }
 
+const failuresOf = ({ proofs }: Demand, results: Results) =>
+  proofs.flatMap((proof) => matched(proof, results)).filter(({ passed }) => !passed)
+/** Nothing of this part of the request works. With something working, the failure has a weight. */
+const isUnmet = (demand: Demand, results: Results) =>
+  demand.proofs.length > 0 &&
+  failuresOf(demand, results).length ===
+    demand.proofs.flatMap((proof) => matched(proof, results)).length
+
 /** A delivery is approved only with every demand proved by this investigation. */
-const approvalProblems = ({ results, opinion: { demands } }: Case) =>
-  demands.flatMap((demand) => {
-    const situation = situationOf(demand, results)
+const approvalProblems = ({ results, opinion: { demands, defects } }: Case) => {
+  const light = defects.filter(({ serious }) => !serious).flatMap((it) => failedIn(it, results))
+  const small = new Set(light.map(({ check }) => check))
+  const isSmall = (demand: Demand) =>
+    !isUnmet(demand, results) && failuresOf(demand, results).every((it) => small.has(it))
+  return demands.flatMap((demand) => {
+    const found = situationOf(demand, results)
+    const situation = found === 'falhou' && isSmall(demand) ? 'provado' : found
     const own = demand.proofs.some(({ test }) => !results.get(test)?.saved)
     if (situation === 'provado' && own) return []
     if (situation === 'provado')
@@ -382,6 +395,7 @@ const approvalProblems = ({ results, opinion: { demands } }: Case) =>
       `Aprovar exige "${demand.text}" provado, e ele está como ${situation}. Se só parte do teste prova isso, cite "teste: verificação"`,
     ]
   })
+}
 
 /** What the evidence supports, when it is not what the opinion says. */
 function verdictProblems(work: Case) {
@@ -411,18 +425,22 @@ const narrower = ' Se só parte do teste prova o pedido, cite "teste: verificaç
 
 /**
  * A delivery is refused by something asked that it does not do and by a serious new defect. A small
- * one goes with the approval, and the report tells it to the person who decides.
+ * one, new or in a corner of the request, goes with the approval, and the report tells it to the
+ * person who decides.
  */
 function deliveryProblems(work: Case) {
   const { results, opinion } = work
-  const { verdict, defects } = opinion
+  const { verdict, defects, demands } = opinion
+  const unmet = new Set(
+    demands.filter((it) => isUnmet(it, results)).flatMap((it) => failuresOf(it, results)),
+  )
   const origins = defects.map((it) => ({
     title: it.title,
     asked: isAsked(it, work),
     origin: originOf(it, results),
-    serious: it.serious,
+    serious: it.serious || failedIn(it, results).some(({ check }) => unmet.has(check)),
   }))
-  const heavy = origins.filter(({ asked, serious }) => asked || serious)
+  const heavy = origins.filter(({ serious }) => serious)
   const sure = heavy.find(({ asked, origin }) => asked || origin === 'entrega')
   const unknown = heavy.find(({ origin }) => origin === 'indeterminada')
   // What was wrong and is wrong in another way may have become worse, and only then it rejects.
@@ -431,7 +449,8 @@ function deliveryProblems(work: Case) {
     return [
       `"${sure.title}" tem prova de algo grave e novo ou do próprio pedido, então o veredito é reprovar. Se as provas misturam uma causa antiga com uma nova, separe em dois defeitos.${sure.origin === 'antes' ? narrower : ''}`,
     ]
-  if (verdict === 'reprovar' && !sure && !unknown && !changed)
+  const doubtful = unknown || changed || origins.some(({ asked }) => asked)
+  if (verdict === 'reprovar' && !sure && !doubtful)
     return [
       'Nenhum defeito grave e novo nem pedido não atendido está provado, então reprovar não se sustenta. Defeito antigo que o pedido não cita não reprova, e com um defeito novo leve a entrega é aprovada com ressalva',
     ]

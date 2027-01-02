@@ -18,6 +18,8 @@ export interface Dependents {
   dependents: Dependent[]
   /** What also shares a name and stayed out of the list, the nearest first. */
   others: string[]
+  /** How many of them are as near to the change as the ones in the list. */
+  close: number
 }
 /** One repository at the version where the delivery is. */
 interface Place {
@@ -38,7 +40,7 @@ const few = 5
 /** Files with less than this part of the best score only share common names. */
 const nearBest = 0.4
 /** With more than this, nobody would open each one. */
-export const mostDependents = 20
+const mostDependents = 20
 
 /** In each name, the files that use it. */
 async function filesByName(places: readonly Place[], changes: readonly Change[]) {
@@ -63,13 +65,16 @@ async function readersIn({ copy, commit }: Place) {
 
 type Found = Dependent & { score: number; only: boolean }
 
+/** In a list with the nearest first. */
+const isNear = ({ score, only }: Found, [best]: readonly Found[]) =>
+  only || score >= (best?.score ?? 0) * nearBest
+
 /**
  * The places to look: first the only readers of a name, then some readers of each name, from the
  * rarest to the most common, and then who shares the most. `order` has the nearest first.
  */
 function chosen(order: readonly Found[]) {
-  const best = order[0]?.score ?? 0
-  const near = order.filter(({ score, only }) => only || score >= best * nearBest)
+  const near = order.filter((it) => isNear(it, order))
   const names = [...new Set(order.flatMap((it) => it.names))]
   const readers = names
     .map((name) => order.filter((it) => it.names.includes(name)))
@@ -110,9 +115,11 @@ export async function dependentsOf(
   }
   const order = [...found.values()].toSorted((one, two) => two.score - one.score)
   const listed = chosen(order)
+  const left = order.filter((it) => !listed.includes(it))
   return {
     dependents: listed.map(({ file, names }) => ({ file, names })),
-    others: order.filter((it) => !listed.includes(it)).map(({ file }) => file),
+    others: left.map(({ file }) => file),
+    close: left.filter((it) => isNear(it, order)).length,
   }
 }
 

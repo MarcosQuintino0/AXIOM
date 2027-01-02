@@ -171,6 +171,11 @@ void test('an old defect that reaches a case that used to work is a new one ther
   }
   const report = reported(told)
   assert.equal(verdictName(report), 'Aprovado com ressalva')
+  // Only the message of a refusal left, and the action was already refused.
+  const refusal = { lost: ['errors sumiu'], changed: ['status 422 → 403'] }
+  room.results.set('a', { ...gone, differences: [{ step: '5', label: 'POST /a', ...refusal }] })
+  assert.equal(verdictName(reported(accused)), 'Aprovado')
+  room.results.set('a', gone)
   assert.match(reportText(report), /## Defeitos que já existiam[^]*\(grave, já existia antes\)/)
   assert.match(reportText(report), /O que saiu e por que está certo[^]*a lista só vai até sexta/)
   const inTests =

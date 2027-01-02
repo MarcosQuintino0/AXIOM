@@ -50,7 +50,7 @@ export async function chosenDelivery(
 }
 
 /** What is known before any delivery. */
-export const noExtent: Extent = { changes: [], dependents: [], others: [] }
+export const noExtent: Extent = { changes: [], dependents: [], others: [], close: 0 }
 
 /** Everything that changed and every place that uses it, also in the other repositories. */
 export async function readDeliveries(

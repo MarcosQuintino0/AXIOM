@@ -64,6 +64,7 @@ const extent = {
   changes: [change('src/tarefa.go'), change('src/tarefa_test.go', { test: true })],
   dependents: [{ file: 'web/telas/Detalhe.vue', names: ['percent_done'] }],
   others: [],
+  close: 0,
 }
 const problems = (...alcance: object[]) =>
   affectedProblems(extent, opinionOf({ alcance }), results).join('\n')
@@ -115,6 +116,7 @@ void test('a folder is read as the investigator sees it, and one file never answ
     changes: ['api', 'web'].map((repository) => change('src/index.ts', { repository })),
     dependents: [{ file: 'web/packages/tela/src/index.ts', names: ['valor_pago'] }],
     others: [],
+    close: 0,
   }
   const missing = (...arquivos: string[]) => {
     const alcance = [{ onde: 'x', arquivos, nota: 'lido' }]
@@ -135,7 +137,7 @@ void test('a folder is read as the investigator sees it, and one file never answ
 
 void test('a product may have a folder with the name of one of the room', () => {
   const places = ['app/anterior/listar.php', 'app/atual/listar.php']
-  const both = { changes: places.map((file) => change(file)), dependents: [], others: [] }
+  const both = { changes: places.map((file) => change(file)), dependents: [], others: [], close: 0 }
   const left = (...arquivos: string[]) =>
     unseenChanges(both, opinionOf({ alcance: [{ onde: 'x', arquivos, nota: 'x' }] }).affected).map(
       (it) => it.split(' ')[0],
@@ -152,12 +154,12 @@ void test('a product may have a folder with the name of one of the room', () => 
   // Two folders with the same name are two places.
   const apart = { changes: ['a/tela/x.js', 'b/tela/y.js'].map((it) => change(it)), dependents: [] }
   const work = opinionOf({ alcance: [{ onde: 'x', arquivos: ['tela/'], nota: 'x' }] }).affected
-  assert.equal(unseenChanges({ ...apart, others: [] }, work).length, 2)
+  assert.equal(unseenChanges({ ...apart, others: [], close: 0 }, work).length, 2)
 })
 
 void test('hundreds of files without an answer ask for the folders', () => {
   const changes = Array.from({ length: 700 }, (_, n) => change(`src/modulo${n}/arquivo.ts`))
-  const all = { changes, dependents: [], others: [] }
+  const all = { changes, dependents: [], others: [], close: 0 }
   const text = affectedProblems(all, opinionOf({ alcance: [] }), results).join('\n')
   assert.match(text, /e mais 640\. Cite as pastas inteiras/)
   assert.ok(text.length < 10_000)
@@ -176,7 +178,7 @@ void test('a test that was thrown away or stopped in the middle does not prove a
 void test('everything of the product is asked for, and what nobody runs is not', () => {
   const files = ['tela.html', 'V3__taxa.sql', 'conf.yml', 'LEIA.md', 'logo.png', '.github/ci.yml']
   const changes = files.map((file) => change(file, { functions: [] }))
-  assert.deepEqual(unseenChanges({ changes, dependents: [], others: [] }, []), [
+  assert.deepEqual(unseenChanges({ changes, dependents: [], others: [], close: 0 }, []), [
     'loja/tela.html',
     'loja/V3__taxa.sql',
     'loja/conf.yml',
@@ -199,10 +201,11 @@ void test('a small new defect goes with the approval, and a serious one refuses 
     ['muda', { ...result('muda', ran(1), ran(1))[1] }],
     ['cor', { ...result('cor', ran(1), ran(2, 1))[1] }],
   ])
-  const asked = (gravidade: string, veredito: string) =>
+  const asked = (gravidade: string, veredito: string, more: object = {}) =>
     review({
       results: broke,
       opinion: opinionOf({
+        ...more,
         veredito,
         defeitos: [
           { titulo: 'Cor', gravidade, regra: 'sem regra escrita', provas: ['cor: valor'] },
@@ -216,9 +219,19 @@ void test('a small new defect goes with the approval, and a serious one refuses 
   assert.match(asked('leve', 'reprovar'), /aprovada com ressalva/)
   assert.match(asked('grave', 'aprovar'), /o veredito é reprovar/)
   assert.equal(asked('grave', 'reprovar'), '')
+  // A corner of the request with a small flaw is a caveat, and a person may still refuse it.
+  const corner = { pedido: [{ exige: 'mostrar a cor', provas: ['muda', 'cor: valor'] }] }
+  assert.equal(asked('leve', 'aprovar', corner), '')
+  assert.equal(asked('leve', 'reprovar', corner), '')
+  assert.match(asked('grave', 'aprovar', corner), /o veredito é reprovar/)
+  // When nothing of it works, the request was not met, whatever weight it received.
+  const whole = { pedido: [{ exige: 'mostrar a cor', provas: ['cor: valor'] }] }
+  assert.match(asked('leve', 'aprovar', whole), /o veredito é reprovar/)
   const report = sampleReport({ verdict: 'aprovar', defects: [sampleDefect({ serious: false })] })
   assert.equal(verdictName(report), 'Aprovado com ressalva')
-  assert.equal(pendingOf({ ...report, defects: [sampleDefect({ origin: 'antes' })] }), 0)
+  const older = sampleDefect({ origin: 'antes', asked: false })
+  assert.equal(pendingOf({ ...report, defects: [older] }), 0)
+  assert.equal(pendingOf({ ...report, defects: [{ ...older, asked: true }] }), 1)
   assert.match(reportText(report), /\(leve, é o pedido, novo/)
 })
 
@@ -414,7 +427,7 @@ void test('a large delivery says how many places stayed out, and has no name too
     { 'pago.js': '\n', ...Object.fromEntries([...readers, ...quiet]) },
     { 'pago.js': 'x.valor_pago = 1\n' + names.join('') },
   )
-  const { dependents, others, text } = await read()
-  assert.deepEqual([dependents.length, others.length], [20, 5])
+  const { dependents, others, close, text } = await read()
+  assert.deepEqual([dependents.length, others.length, close], [20, 5, 5])
   assert.match(text, /com um nome mais comum: app\/tela\d+\.js/)
 })

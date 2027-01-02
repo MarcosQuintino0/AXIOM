@@ -31,6 +31,9 @@ export const isClosed = ({ lost }: Pick<Difference, 'lost'>) =>
 /** Whether the delivered version accepts an action that the previous one refused. */
 export const isOpened = ({ changed }: Pick<Difference, 'changed'>) =>
   changed[0]?.startsWith(nowAccepted) === true
+/** Whether the previous version already refused the action, so that only its message could leave. */
+export const wasDenied = ({ changed }: Pick<Difference, 'changed'>) =>
+  isOpened({ changed }) || changed.some((line) => /^status [45]\d\d /.test(line))
 
 type Flat = Map<string, unknown>
 
